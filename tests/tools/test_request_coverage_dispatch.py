@@ -72,6 +72,9 @@ class RequestDispatchTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
 
+    def test_export_page_change_runs_the_selected_items_probe(self):
+        self.dispatch('automation_snmp.php', 'SelectedItemsCoverage.php')
+
     def test_two_factor_change_runs_the_guard_fixture(self):
         self.dispatch('auth_2fa.php', 'ConstantTimeGuardMatrix.php')
 
@@ -131,7 +134,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
-                           'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
+                           'SsFpingLostProbeCoverage.php', 'Core/SelectedItemsCoverage.php', 'BoostBulkDrainCoverage.php',
                            'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
