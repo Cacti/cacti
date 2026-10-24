@@ -32,6 +32,8 @@ class RequestDispatchTest(unittest.TestCase):
         for path in ['poller.php', 'poller_commands.php', 'tests/fixtures/Core/PollerHardening.php']:
             with self.subTest(path=path):
                 expected = ['PollerHardening.php']
+                if path == 'poller.php':
+                    expected.insert(0, 'HttpPollerActionCoverage.php')
                 if path == 'poller_commands.php':
                     expected.append('data-query')
                 self.dispatch(path, expected)
@@ -52,7 +54,7 @@ class RequestDispatchTest(unittest.TestCase):
     def test_retired_theme_cleanup_runs_for_upgrade_and_pruning_changes(self):
         for path, expected in [
                 ('install/functions.php', ['installer', 'RetiredThemeCleanup.php', 'RrdcheckUserLogKeys.php']),
-                ('install/upgrades/1_3_0.php', ['queue', 'RetiredThemeCleanup.php', 'RrdcheckUserLogKeys.php']),
+                ('install/upgrades/1_3_0.php', ['queue', 'HttpPollerActionCoverage.php', 'RetiredThemeCleanup.php', 'RrdcheckUserLogKeys.php']),
                 ('tests/fixtures/Installer/RetiredThemeCleanup.php', ['RetiredThemeCleanup.php']),
                 ('tests/fixtures/Installer/RrdcheckUserLogKeys.php', ['RrdcheckUserLogKeys.php'])]:
             with self.subTest(path=path):
@@ -132,6 +134,18 @@ class RequestDispatchTest(unittest.TestCase):
         for path in ['scripts/ss_fping.php', 'tests/fixtures/SsFpingLostProbeCoverage.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
+
+    def test_http_poller_change_runs_the_http_action_probe(self):
+        for path in ['cmd.php', 'poller.php', 'remote_agent.php', 'lib/CactiHttpPoller.php',
+                     'tests/fixtures/Core/HttpPollerActionCoverage.php']:
+            with self.subTest(path=path):
+                if path == 'cmd.php':
+                    expected = ['ScriptServerLogMaskingCoverage.php', 'HttpPollerActionCoverage.php']
+                elif path == 'poller.php':
+                    expected = ['HttpPollerActionCoverage.php', 'PollerHardening.php']
+                else:
+                    expected = 'HttpPollerActionCoverage.php'
+                self.dispatch(path, expected)
 
     def test_session_change_runs_the_session_cleanup_fixture(self):
         for path in ['include/session.php', 'tests/fixtures/DbSessionCleanCoverage.php']:
@@ -213,7 +227,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php', 'Core/PollerHardening.php',
                            'Core/SecretFieldSaveMatrix.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
-                           'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
+                           'Core/HttpPollerActionCoverage.php', 'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
                            'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
                            'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
                            'Installer/RrdcheckUserLogKeys.php', 'Core/SelectedItemsCoverage.php', 'DbSessionCleanCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
