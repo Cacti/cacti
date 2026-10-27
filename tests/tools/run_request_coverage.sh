@@ -227,6 +227,7 @@ run_php_probe tests/fixtures/Core/AuthHardeningMatrix.php '^(auth_2fa\.php|lib/a
 run_php_probe tests/fixtures/Core/FilterActionCoverage.php '^(lib/html_filter\.php|tests/fixtures/Core/FilterActionCoverage\.php)'
 run_php_probe tests/fixtures/Core/FormTargetCoverage.php '^((graphs|links)\.php|lib/(html_filter|html_form)\.php|tests/fixtures/Core/FormTargetCoverage\.php)'
 run_php_probe tests/fixtures/Core/PollerHardening.php '^(poller(_commands)?\.php|tests/fixtures/Core/PollerHardening\.php)'
+run_php_probe tests/fixtures/Core/MysqlClientCredentials.php '^(lib/database\.php|scripts/(ss_sql|sql)\.php|tests/fixtures/Core/MysqlClientCredentials\.php)'
 run_php_probe tests/Unit/fixtures/document_direction_probe.php '^(include/global_languages\.php|include/top_general_header\.php|lib/auth\.php|tests/Unit/fixtures/(document_direction_probe|i18n_probe_bootstrap)\.php)'
 
 mfa_files='^(lib/Auth/(FreshAuthentication|OpenIdLoginProvider|SamlLoginProvider)\.php|tests/(e2e/mfa-settings\.sh|fixtures/Mfa(ProviderRequest|SsoCallback)\.php))$'
