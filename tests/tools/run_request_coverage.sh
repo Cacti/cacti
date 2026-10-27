@@ -197,7 +197,11 @@ for row_guard_mode in auth-changepassword add-device reports-edit; do
 	run_php_probe tests/fixtures/Core/RowGuardMatrix.php "$row_guard_files" "$row_guard_mode"
 done
 
+run_php_probe tests/fixtures/Core/ReportsListSortCoverage.php '^(lib/html_reports\.php|lib/reports\.php|tests/fixtures/Core/ReportsListSortCoverage\.php)'
+
 run_php_probe tests/fixtures/Core/SelectedItemsCoverage.php '^((automation_(graph_rules|networks|snmp|templates|tree_rules)|data_source_profiles|host_templates)\.php|lib/html_form\.php|tests/fixtures/Core/SelectedItems)'
+
+run_php_probe tests/fixtures/Core/ReportsListSortCoverage.php '^(lib/html_reports\.php|lib/reports\.php|tests/fixtures/Core/ReportsListSortCoverage\.php)'
 
 run_probe tests/e2e/installer-coverage.sh '^(lib/installer\.php|cli/(install_cacti|upgrade_database)\.php|install/(functions|preflight|report|background|install)\.php|tests/e2e/installer)' 18277
 
@@ -210,6 +214,7 @@ run_probe tests/e2e/basic_auth_identity_docker.sh '^(include/(auth|global)\.php|
 
 run_php_probe tests/fixtures/Core/DataInputCommand.php '^(data_input\.php|lib/(functions|import)\.php|tests/fixtures/Core/DataInputCommand\.php)'
 run_php_probe tests/fixtures/Core/AutomationImportFields.php '^(lib/api_automation\.php|tests/fixtures/Core/AutomationImportFields\.php)'
+run_php_probe tests/fixtures/Core/ReportOwnership.php '^(lib/(reports|html_reports)\.php|tests/fixtures/Core/ReportOwnership\.php)'
 run_php_probe tests/fixtures/Core/AuthHardeningMatrix.php '^(auth_2fa\.php|lib/auth\.php|lib/Auth/(LocalAuthLoginProvider|SamlLoginProvider)\.php|tests/fixtures/(Core/AuthHardeningMatrix|AuthProviderHardeningProbe|AuthSecondFactorBootstrap|AuthSecondFactorProbe)\.php)'
 run_php_probe tests/fixtures/Core/FilterActionCoverage.php '^(lib/html_filter\.php|tests/fixtures/Core/FilterActionCoverage\.php)'
 run_php_probe tests/fixtures/Core/PollerHardening.php '^(poller(_commands)?\.php|tests/fixtures/Core/PollerHardening\.php)'
