@@ -198,6 +198,7 @@ for row_guard_mode in auth-changepassword add-device reports-edit; do
 done
 
 run_php_probe tests/fixtures/Core/SelectedItemsCoverage.php '^((automation_(graph_rules|networks|snmp|templates|tree_rules)|data_source_profiles|host_templates)\.php|lib/html_form\.php|tests/fixtures/Core/SelectedItems)'
+run_php_probe tests/fixtures/ScriptServerSecurityCoverage.php '^(cmd(_realtime)?\.php|remote_agent\.php|script_server\.php|include/global_constants\.php|lib/(poller|script_server|SnmpStateStore)\.php|scripts/ss_net_snmp_disk_(bytes|io)\.php|tests/(fixtures/(script_server_bootstrap|script_server_invariant_probe|ScriptServerSecurityCoverage)\.php|Unit/DataCollection/Poller/ScriptServer|Unit/Scripts/NetSnmpDiskStateFile))'
 
 run_probe tests/e2e/installer-coverage.sh '^(lib/installer\.php|cli/(install_cacti|upgrade_database)\.php|install/(functions|preflight|report|background|install)\.php|tests/e2e/installer)' 18277
 
