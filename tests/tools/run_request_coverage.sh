@@ -198,6 +198,8 @@ run_php_probe tests/fixtures/Core/ImportExportLibraries.php '^(lib/(api_automati
 
 run_php_probe tests/fixtures/CoreBulkActionPostGuardCoverage.php '^(aggregate_graphs\.php|aggregate_templates\.php|cdef\.php|color\.php|color_templates\.php|data_input\.php|data_queries\.php|data_source_profiles\.php|data_sources\.php|data_templates\.php|gprint_presets\.php|graph_templates\.php|graphs\.php|host_templates\.php|pollers\.php|sites\.php|vdef\.php|tests/fixtures/(CoreBulkActionPostGuardCoverage|BulkActionPostGuardProbe)\.php)'
 
+run_php_probe tests/fixtures/AdministrationBulkActionPostGuardCoverage.php '^(host\.php|layouts\.php|lib/html_reports\.php|links\.php|login_providers\.php|managers\.php|package_keys\.php|package_repos\.php|tree\.php|user_admin\.php|user_group_admin\.php|tests/fixtures/(AdministrationBulkActionPostGuardCoverage|BulkActionPostGuardProbe)\.php)'
+
 row_guard_files='^(aggregate_graphs|auth_changepassword|auth_profile|color|data_input|data_source_profiles|graph_templates)\.php|^cli/add_device\.php|^lib/(api_tree|auth|dsstats|html_reports|plugins|poller|reports|template)\.php|^tests/fixtures/Core/RowGuardMatrix\.php'
 run_php_probe tests/fixtures/Core/RowGuardMatrix.php "$row_guard_files"
 for row_guard_mode in auth-changepassword add-device reports-edit; do
