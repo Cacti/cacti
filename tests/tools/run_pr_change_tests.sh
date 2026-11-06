@@ -155,6 +155,17 @@ if [[ -f tests/fixtures/Core/DocumentDirectionShells.php ]]; then
 	run_probe DocumentDirectionShells.php document-shells-rtl-unsupported he-IL modern
 	run_probe DocumentDirectionShells.php document-shells-unknown xx-XX modern
 fi
+run_probe ../CoreBulkActionPostGuardCoverage.php core-bulk-post
+run_probe ../AdministrationBulkActionPostGuardCoverage.php administration-bulk-post
+if [[ -f tests/fixtures/Core/CsrfPostGuardBatch3Probe.php ]]; then
+	# csrf_require_post() exits, so every guard decision runs in its own process.
+	case_number=0
+	while read -r file kind mode; do
+		run_probe CsrfPostGuardBatch3Probe.php "csrf-post-$case_number" "$file" "$kind" "$mode" < /dev/null
+		case_number=$((case_number + 1))
+	done < <("$php_binary" tests/fixtures/Core/CsrfPostGuardBatch3Probe.php --list)
+fi
+
 if [[ -f tests/fixtures/Core/RealtimeDocumentShell.php ]]; then
 	for mode in disabled missing unwritable page; do
 		run_probe RealtimeDocumentShell.php "realtime-shell-$mode" "$mode"
@@ -403,6 +414,9 @@ if (( ${#theme_specs[@]} )); then
 			break
 		fi
 	done < <(git diff --name-only "$base_commit" -- include/themes include/css)
+fi
+if [[ -f tests/e2e/tests/post-action-transport.spec.js ]]; then
+	browser_specs+=("tests/post-action-transport.spec.js")
 fi
 if (( theme_coverage )); then
 	for spec in "${theme_specs[@]}"; do
