@@ -261,6 +261,8 @@ function automation_import_process() : void {
 }
 
 function form_save() : void {
+	csrf_require_post();
+
 	if (isrv('save_component_automation_graph_rule')) {
 		// ================= input validation =================
 		gfrv('id');
