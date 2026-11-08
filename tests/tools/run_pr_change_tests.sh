@@ -60,6 +60,11 @@ if [[ -f tests/fixtures/Core/SpikekillRequestGate.php ]]; then
 	run_probe SpikekillRequestGate.php spike-setting-get GET '' settings
 	run_probe SpikekillRequestGate.php spike-setting-post POST '' settings
 fi
+if [[ -f tests/fixtures/Core/ScriptQueryPath.php ]]; then
+	run_probe ScriptQueryPath.php script-path-win32 win32 'C:\x\ss.php & calc.exe' ''
+	run_probe ScriptQueryPath.php script-path-win32-split win32 '/cacti/scripts/."."/x.php' ''
+	run_probe ScriptQueryPath.php script-path-unix unix '/srv/cacti/scripts/ss.php ss' 'get total'
+fi
 if [[ -f tests/fixtures/Core/Rrd/AggregateCdefDefs.php ]]; then
 	run_probe Rrd/AggregateCdefDefs.php aggregate-cdef-defs
 fi
@@ -277,6 +282,11 @@ mkdir -p "$library_coverage"
 CACTI_LIBRARY_NATIVE_COVERAGE="$library_coverage" bash tests/tools/run_library_regressions.sh
 php_coverage+=("$library_coverage"/*.json)
 
+for fixture in ScriptQueryCommand ScriptQueryCommandWin32 ScriptQueryRejectedPath ScriptQueryRejectedCallers ScriptQuoteGrammar ScriptServerResultMatrix; do
+	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
+		run_probe "$fixture.php" "$fixture"
+	fi
+done
 if [[ -f tests/fixtures/Core/ScriptServerRequestLoop.php ]]; then
 	for mode in work standalone; do
 		run_probe ScriptServerRequestLoop.php "script-server-loop-$mode" "$mode"
@@ -306,6 +316,14 @@ if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD --
 	XDEBUG_MODE=coverage "$php_binary" -d memory_limit=2G include/vendor/bin/pest --configuration="$coverage_dir/phpunit-changed.xml" \
 		--testsuite=Unit,Integration --coverage-clover="$coverage_dir/pest-clover.xml"
 	clover_args=(--clover "$coverage_dir/pest-clover.xml")
+	# The SNMP suite needs its own database doubles. Its script-query tests run
+	# without an SNMP daemon and cover the worker's device credential cache.
+	if ! git diff --quiet "$(git merge-base "$base_commit" HEAD)" HEAD -- lib/snmp.php; then
+		XDEBUG_MODE=coverage "$php_binary" -d memory_limit=1G include/vendor/bin/pest --configuration=tests/phpunit-snmp.xml \
+			--filter='script data query SNMP fields' --coverage-clover="$coverage_dir/snmp-script-clover.xml"
+		clover_args+=("$coverage_dir/snmp-script-clover.xml")
+	fi
+	XDEBUG_MODE=coverage "$php_binary" tests/tools/test_normalize_request_coverage.php
 
 	# Raw Xdebug credits only the first line of a wrapped statement. Normalize the
 	# fixture and request evidence with the analyser that wrote the Clover report,
@@ -338,6 +356,14 @@ for name in sys.argv[2:]:
 PY
 	if compgen -G "$request_raw/*.json" > /dev/null; then
 		cp "$request_raw"/*.json "$native/"
+	fi
+	if [[ -n "${CACTI_PR_PLATFORM_COVERAGE_DIR:-}" ]]; then
+		if ! compgen -G "$CACTI_PR_PLATFORM_COVERAGE_DIR/*.json" > /dev/null; then
+			printf 'Native platform coverage contains no reports.\n' >&2
+
+			exit 1
+		fi
+		cp "$CACTI_PR_PLATFORM_COVERAGE_DIR"/*.json "$native/"
 	fi
 	"$php_binary" tests/tools/normalize_request_coverage.php "$native" "$coverage_dir/native-normalized" "$coverage_dir/pest-clover.xml"
 
