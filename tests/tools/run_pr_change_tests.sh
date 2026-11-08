@@ -110,6 +110,11 @@ if [[ -f tests/fixtures/Core/ManagementSave.php ]]; then
 		run_probe ManagementSave.php "management-save-$scenario" "$scenario" > /dev/null
 	done
 fi
+for fixture in HttpTransportCoverage HttpPollerActionCoverage HttpDnsCoverage; do
+	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
+		run_probe "$fixture.php" "$fixture"
+	fi
+done
 if [[ -f tests/fixtures/Core/SnmpWalkOidGuard.php ]]; then
 	run_probe SnmpWalkOidGuard.php snmp-walk-oid-guard > /dev/null
 fi
