@@ -285,6 +285,9 @@ if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
 	run_probe BulkActionPostOnly.php bulk-action-post-only
 fi
 run_probe ThemeGraphPalette.php theme-graph-palette
+if [[ -f tests/fixtures/Core/MysqlClientCredentials.php ]]; then
+	run_probe MysqlClientCredentials.php MysqlClientCredentials
+fi
 run_probe DbSessionWrite.php db-session-write
 
 run_probe LibraryDataUpdates.php library-data-updates
