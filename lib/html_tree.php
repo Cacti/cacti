@@ -924,7 +924,7 @@ function create_data_query_branch(array $leaf, int $site_id = -1, int $ht = -1) 
 				$sql_order = 'gtg.title_cache';
 			}
 
-			$ntg_where = 'gl.host_id=' . (int) $leaf['host_id'] . ' AND gl.snmp_query_id=0';
+			$ntg_where = 'gl.host_id=' . $leaf['host_id'] . ' AND gl.snmp_query_id=0';
 		} else {
 			if (read_config_option('dsstats_enable') == 'on' && grv('graph_source') != '' && grv('graph_order') != '') {
 				$sql_order = [
@@ -1910,7 +1910,8 @@ function get_host_graph_list(int $host_id, string $graph_template_id, int $data_
  * branch object.
  */
 function get_matching_nodes() : void {
-	$str = (string) gnrv('str');
+	$my_matches = [];
+	$str        = (string) gnrv('str');
 
 	header('Content-Type: application/json; charset=utf-8');
 
@@ -1923,7 +1924,7 @@ function get_matching_nodes() : void {
 
 	$filter = '%' . $str . '%';
 
-	$matching = db_fetch_assoc_prepared('SELECT gti.parent, gti.graph_tree_id, gti.local_graph_id
+	$matching = db_fetch_assoc_prepared('SELECT gti.parent, gti.graph_tree_id
 		FROM graph_tree_items AS gti
 		LEFT JOIN host AS h
 		ON h.id = gti.host_id
@@ -1980,37 +1981,10 @@ function get_matching_nodes() : void {
 			$parents[(int) $item['graph_tree_id']][(int) $item['id']] = (int) $item['parent'];
 		}
 
-		// A matched graph only opens its branch when the user may view the graph.
-		// This is the check is_graph_allowed() makes, run once for all matched
-		// graphs of the allowed trees instead of once per graph, and skipped for
-		// simple graph permissions as get_tree_visible_branches() does.
-		$graphs = [];
-
-		foreach ($matching as $row) {
-			if ($row['local_graph_id'] > 0 && isset($parents[(int) $row['graph_tree_id']])) {
-				$graphs[(int) $row['local_graph_id']] = false;
-			}
-		}
-
-		if (cacti_sizeof($graphs)) {
-			if (get_simple_graph_perms((int) ($_SESSION[SESS_USER_ID] ?? 0))) {
-				$graphs = array_fill_keys(array_keys($graphs), true);
-			} else {
-				foreach (array_chunk(array_keys($graphs), 1000) as $chunk) {
-					$total_rows = -1;
-
-					foreach (get_allowed_graphs('gl.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows) as $graph) {
-						$graphs[(int) $graph['local_graph_id']] = true;
-					}
-				}
-			}
-		}
-
-		// Cache validity, not complete ancestor prefixes. Every parent link is
-		// checked once and every result node is emitted once, even for deep trees.
-		$valid       = [];
-		$seen        = [];
-		$final_array = [];
+		// $paths[tree][branch] holds the branch ids from the root down to the
+		// branch, or false when its parents loop, leave the tree or are missing
+		$paths = [];
+		$seen  = [];
 
 		foreach ($matching as $row) {
 			$tree_id = (int) $row['graph_tree_id'];
@@ -2020,16 +1994,13 @@ function get_matching_nodes() : void {
 				continue;
 			}
 
-			if ($row['local_graph_id'] > 0 && !$graphs[(int) $row['local_graph_id']]) {
-				continue;
-			}
-
 			$seen[$tree_id][$branch] = true;
-			$chain                   = [];
-			$visited                 = [];
-			$current                 = $branch;
 
-			while ($current != 0 && !isset($valid[$tree_id][$current])) {
+			$chain   = [];
+			$visited = [];
+			$current = $branch;
+
+			while ($current != 0 && !isset($paths[$tree_id][$current])) {
 				if (isset($visited[$current]) || !isset($parents[$tree_id][$current])) {
 					$current = -1;
 
@@ -2041,21 +2012,52 @@ function get_matching_nodes() : void {
 				$current           = $parents[$tree_id][$current];
 			}
 
-			$connected = $current == 0 || ($current != -1 && $valid[$tree_id][$current]);
-			$anchor    = 'tree_anchor-' . $tree_id;
-
-			if ($connected) {
-				$final_array[$anchor][$anchor] = 1;
+			if ($current == 0) {
+				$path = [];
+			} elseif ($current == -1) {
+				$path = false;
+			} else {
+				$path = $paths[$tree_id][$current];
 			}
 
-			// Valid cached ancestors are already in the result. Append only the
-			// new suffix, keeping every parent before the children it opens.
 			for ($i = cacti_sizeof($chain) - 1; $i >= 0; $i--) {
-				$valid[$tree_id][$chain[$i]] = $connected;
-
-				if ($connected) {
-					$final_array[$anchor]['tbranch-' . $chain[$i]] = 1;
+				if ($path !== false) {
+					$path[] = 'tbranch-' . $chain[$i];
 				}
+
+				$paths[$tree_id][$chain[$i]] = $path;
+			}
+
+			if ($branch != 0) {
+				$path = $paths[$tree_id][$branch];
+			}
+
+			if ($path !== false) {
+				$my_matches[] = array_merge(['tree_anchor-' . $tree_id], $path);
+			}
+		}
+
+		// Now flatten the list of nodes
+		$final_array = [];
+		$level       = 0;
+
+		while (true) {
+			$found = 0;
+
+			foreach ($my_matches as $match) {
+				if (isset($match[$level])) {
+					if ($level == 0) {
+						$final_array[$match[$level]][$match[$level]] = 1;
+					} else {
+						$final_array[$match[0]][$match[$level]] = 1;
+					}
+					$found++;
+				}
+			}
+			$level++;
+
+			if ($found == 0) {
+				break;
 			}
 		}
 
