@@ -163,6 +163,16 @@ class RequestDispatchTest(unittest.TestCase):
     def test_package_import_change_runs_the_diff_boundary_probe(self):
         self.dispatch('tests/fixtures/Core/PackageDiffBoundary.php', 'PackageDiffBoundary.php')
 
+    def test_reports_list_change_runs_the_sort_fixture(self):
+        cases = {
+            'lib/html_reports.php': ['MessageFormatting.php', 'ReportsListSortCoverage.php'],
+            'lib/reports.php': ['ReportMessageDelivery.php', 'MessageFormatting.php', 'ReportsListSortCoverage.php'],
+            'tests/fixtures/Core/ReportsListSortCoverage.php': 'ReportsListSortCoverage.php',
+        }
+        for path, expected in cases.items():
+            with self.subTest(path=path):
+                self.dispatch(path, expected)
+
     def test_automation_rule_change_runs_every_field_check_scenario(self):
         # the stub records a probe's last argument, which is the scenario here
         scenarios = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
@@ -211,6 +221,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php', 'Core/PollerHardening.php',
+                           'Core/ReportsListSortCoverage.php',
                            'Core/SecretFieldSaveMatrix.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
