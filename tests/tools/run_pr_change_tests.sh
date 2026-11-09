@@ -60,6 +60,11 @@ if [[ -f tests/fixtures/Core/SpikekillRequestGate.php ]]; then
 	run_probe SpikekillRequestGate.php spike-setting-get GET '' settings
 	run_probe SpikekillRequestGate.php spike-setting-post POST '' settings
 fi
+for fixture in AggregateAutomationDetachProbe AggregateAutomationRuleProbe AggregateAutomationReconcileProbe AggregateAutomationOwnershipProbe AggregateAutomationReindexProbe AggregateApiCoverage; do
+	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
+		run_probe "$fixture.php" "$fixture"
+	fi
+done
 if [[ -f tests/fixtures/Core/Rrd/AggregateCdefDefs.php ]]; then
 	run_probe Rrd/AggregateCdefDefs.php aggregate-cdef-defs
 fi
@@ -172,6 +177,19 @@ if [[ -f tests/fixtures/Core/DataInputCommand.php ]]; then
 	run_probe DataInputCommand.php data-input-import
 	run_probe DataInputCommand.php data-input-form-safe form "$(printf '%s' '<path_php_binary> <path_cacti>/scripts/query.php <hostname>' | base64 | tr -d '\n')"
 	run_probe DataInputCommand.php data-input-form-unsafe form "$(printf '%s' 'echo alpha; label' | base64 | tr -d '\n')"
+fi
+if [[ -f tests/fixtures/Core/PestSuiteCoverage.php && -f tests/phpunit-aggregate-coverage.xml && -x include/vendor/bin/pest ]]; then
+	run_probe PestSuiteCoverage.php aggregate-suite tests/phpunit-aggregate-coverage.xml
+fi
+if [[ -f tests/fixtures/Core/AggregateGraphsRequest.php ]]; then
+	for request in save-graph save-template-item save-graph-item save-invalid save-legend-type save-vanished edit-template edit-graph edit-unrelated; do
+		run_probe AggregateGraphsRequest.php "aggregate-graphs-$request" "$request"
+	done
+fi
+if [[ -f tests/fixtures/Core/AggregateTemplatesRequest.php ]]; then
+	for request in save save-items template-missing missing-row delete list; do
+		run_probe AggregateTemplatesRequest.php "aggregate-templates-$request" "$request"
+	done
 fi
 
 run_probe RrdInfoHtmlEscape.php RrdInfoHtmlEscape
@@ -386,6 +404,12 @@ for spec in develop-theme-correctness develop-theme-cleanup; do
 		theme_specs+=("tests/e2e/tests/$spec.spec.ts")
 	fi
 done
+if [[ -f tests/e2e/tests/aggregate-template-automation.spec.js ]]; then
+	browser_specs+=("tests/aggregate-template-automation.spec.js")
+fi
+if [[ -f tests/e2e/tests/aggregate-item-override-editor.spec.js ]]; then
+	browser_specs+=("tests/aggregate-item-override-editor.spec.js")
+fi
 browser_specs+=("tests/authorized-post-actions.spec.js")
 theme_coverage=0
 if (( ${#theme_specs[@]} )); then
