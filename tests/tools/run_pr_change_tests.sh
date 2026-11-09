@@ -60,6 +60,13 @@ if [[ -f tests/fixtures/Core/SpikekillRequestGate.php ]]; then
 	run_probe SpikekillRequestGate.php spike-setting-get GET '' settings
 	run_probe SpikekillRequestGate.php spike-setting-post POST '' settings
 fi
+if [[ -f tests/fixtures/Core/ReportOwnership.php ]]; then
+	run_probe ReportOwnership.php report-ownership
+	# Each form request ends its own process, so record it separately.
+	for mode in parent item item-parent-mismatch read-other read-parent-mismatch read-report-other edit-other bulk-other bulk-own bulk-admin bulk-reportit-admin; do
+		run_probe ReportOwnership.php "report-form-$mode" form "$mode"
+	done
+fi
 if [[ -f tests/fixtures/Core/Rrd/AggregateCdefDefs.php ]]; then
 	run_probe Rrd/AggregateCdefDefs.php aggregate-cdef-defs
 fi
@@ -176,6 +183,11 @@ fi
 
 run_probe RrdInfoHtmlEscape.php RrdInfoHtmlEscape
 run_probe GraphItemsListMarkup.php GraphItemsListMarkup
+for fixture in ReportsPostGuard ReportsListSortCoverage SanitizeSqlColumnAllowlist; do
+	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
+		run_probe "$fixture.php" "$fixture"
+	fi
+done
 if [[ -f tests/fixtures/Core/GraphItemLabelMarkup.php ]]; then
 	run_probe GraphItemLabelMarkup.php graph-item-label-aggregate label '<em>Literal label</em>'
 	run_probe GraphItemLabelMarkup.php graph-item-label-graph graph '<em>Literal label</em>'
@@ -371,6 +383,9 @@ PY
 fi
 
 browser_specs=()
+if [[ -f tests/e2e/tests/reports-post-transport.spec.js ]]; then
+	browser_specs+=("tests/reports-post-transport.spec.js")
+fi
 for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice aggregate-template-totals; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
