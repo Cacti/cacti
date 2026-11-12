@@ -257,6 +257,13 @@ for page in user_admin user_group_admin rrdcleaner; do
 	run_probe CollectorCleanupGates.php "collector-cleanup-get-$page" refused "$page.php"
 done
 run_probe CollectorCleanupGates.php collector-cleanup-token refused rrdcleaner.php POST
+# The installer runs against a real MariaDB; its request coverage joins the fixture evidence.
+if [[ -f tests/e2e/installer-coverage.sh ]] && git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD | grep -Eq '^(lib/installer\.php|install/(functions|background|install)\.php|cli/install_cacti\.php|tests/e2e/installer-coverage\.sh|tests/fixtures/Installer/)'; then
+	installer_requests="$coverage_dir/installer-requests"
+	CACTI_PR_COVERAGE_OUTPUT="$installer_requests" bash tests/e2e/installer-coverage.sh
+	"$php_binary" tests/fixtures/Installer/RequestCoverageToFixture.php "$installer_requests" "$coverage_dir/installer.json"
+	php_coverage+=("$coverage_dir/installer.json")
+fi
 for mode in requests denied reorder oauth; do
 	run_probe AuthorizedActions.php "authorized-actions-$mode" "$mode"
 done
@@ -400,6 +407,9 @@ if (( theme_coverage )); then
 	for spec in "${theme_specs[@]}"; do
 		browser_specs+=("${spec#tests/e2e/}")
 	done
+fi
+if [[ -f tests/e2e/tests/installer-page-load.spec.js ]]; then
+	browser_specs+=("tests/installer-page-load.spec.js")
 fi
 browser_args=()
 if (( ${#browser_specs[@]} )); then
