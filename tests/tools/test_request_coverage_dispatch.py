@@ -169,6 +169,9 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
         self.dispatch('automation_tree_rules.php', ['SelectedItemsCoverage.php'] + scenarios)
 
+    def test_aggregate_library_change_runs_the_native_aggregate_fixture(self):
+        self.dispatch('lib/api_aggregate.php', 'AggregateApiCoverage.php')
+
     def test_secret_field_change_runs_the_save_fixture(self):
         for path, expected in [
                 ('settings.php', ['MessageFormatting.php', 'SecretFieldSaveMatrix.php']),
@@ -210,7 +213,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/HardeningCoreBulkMatrix.php', 'Core/HostReindexCommand.php', 'Core/TrustedActionMessages.php',
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
-                           'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php', 'Core/PollerHardening.php',
+                           'Core/AggregateApiCoverage.php', 'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php', 'Core/PollerHardening.php',
                            'Core/SecretFieldSaveMatrix.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
