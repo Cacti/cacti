@@ -19,6 +19,7 @@ on:
       - 'lib/html_reports.php'
       - 'lib/reports.php'
       - 'include/layout.js'
+      - 'install/install.js'
       - 'include/css/graph_drilldown.css'
       - 'include/themes/**/main.css'
       - 'tests/Helpers/FixtureCoverage.php'
