@@ -71,6 +71,11 @@ fi
 for fixture in PackageArchive PackageDiffBoundary PackageRepositoryWorkspace PackageImportFileStatus; do
 	run_probe "$fixture.php" "$fixture"
 done
+if [[ -f tests/fixtures/Core/LocalAuthDecoyProbe.php ]]; then
+	for scenario in known unknown unknown-empty legacy current; do
+		run_probe LocalAuthDecoyProbe.php "local-auth-$scenario" "$scenario"
+	done
+fi
 if [[ -f tests/fixtures/Core/RraContainmentMatrix.php ]]; then
 	run_probe RraContainmentMatrix.php rra-normal normal
 	run_probe RraContainmentMatrix.php rra-missing missing
@@ -88,6 +93,11 @@ fi
 if [[ -f tests/fixtures/Core/Rrd/TickFraction.php ]]; then
 	run_probe Rrd/TickFraction.php rrd-tick-fraction > /dev/null
 fi
+for fixture in CompatPasswordMatrix LoginWorkMatrix; do
+	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
+		run_probe "$fixture.php" "$fixture"
+	fi
+done
 if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
 	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
 fi
