@@ -1,6 +1,7 @@
 Cacti CHANGELOG
 
 1.3.0-dev
+-issue#3698: Record each registered background process's database connection, and end that connection when the process is killed for a timeout or found to have exited, so its statement stops running and its locks are released
 -security: Use a shared locked plugin test harness and cache Composer downloads in coverage jobs
 -security#8158: Harden - Reject SHA-1 signatures across every package import path
 -security#8158: Harden - Confine automation sorting and pagination before SQL and HTML rendering
