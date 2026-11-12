@@ -16,7 +16,7 @@
  * Two brute-force defenses: the failed-attempt counter must increment atomically
  * in the database (a read-modify-write in PHP lets concurrent guesses undercount
  * past the lockout threshold), and an unknown username must cost the same as a
- * known one (otherwise the bcrypt-vs-immediate-return timing delta enumerates
+ * known one (otherwise the hash-vs-immediate-return timing delta enumerates
  * valid usernames).
  */
 
@@ -56,14 +56,14 @@ test('the lockout counter is incremented atomically in SQL', function () use ($a
 	expect($body)->not->toContain('failed_attempts = ?');
 });
 
-test('an unknown username costs one password check at the default bcrypt cost', function () {
+test('an unknown username costs one check at the cost used for new local passwords', function () {
 	// The probe runs LocalAuthLoginProvider::verifyCredential() in its own
 	// process and records the cost of every hash it is asked to check.
 	$probe   = dirname(__DIR__) . '/fixtures/AuthProviderHardeningProbe.php';
 	$missing = cacti_test_isolated_probe($probe, ['missing']);
 
 	expect($missing['verifications'])->toBe(1)
-		->and($missing['costs'])->toBe([password_get_info(password_hash('x', PASSWORD_DEFAULT))['options']['cost']]);
+		->and($missing['costs'])->toBe([password_get_info(compat_password_hash('x', PASSWORD_DEFAULT))['options']['cost']]);
 });
 
 test('the throw-away hash is bcrypt at the running PHP\'s default cost', function () {
