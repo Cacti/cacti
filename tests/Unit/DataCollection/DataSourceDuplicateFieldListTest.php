@@ -27,6 +27,28 @@ $struct_data_source = [
 $struct_data_source_item = [];
 $GLOBALS['saves']        = [];
 
+// the copy runs in a transaction on the session connection
+$database_hostname = 'localhost';
+$database_port     = 3306;
+$database_default  = 'cacti';
+$database_sessions = ['localhost:3306:cacti' => new PDO('sqlite::memory:')];
+
+function db_begin_transaction($db_conn = false) {
+	return true;
+}
+
+function db_commit_transaction($db_conn = false) {
+	$GLOBALS['committed'] = true;
+
+	return true;
+}
+
+function db_rollback_transaction($db_conn = false) {
+	$GLOBALS['saves'] = [];
+
+	return true;
+}
+
 function cacti_sizeof($array) {
 	return (is_array($array) || $array instanceof Countable) ? count($array) : 0;
 }
@@ -59,8 +81,9 @@ require $argv[1];
 api_data_source_duplicate(0, 3, '<template_title> copy');
 
 print json_encode([
-	'fields' => array_keys($struct_data_source),
-	'saved'  => array_keys($GLOBALS['saves']['data_template_data']),
+	'committed' => $GLOBALS['committed'] ?? false,
+	'fields'    => array_keys($struct_data_source),
+	'saved'     => array_keys($GLOBALS['saves']['data_template_data']),
 ]);
 PHP;
 
@@ -81,7 +104,8 @@ PHP;
 
 	$result = json_decode(implode("\n", $output), true);
 
-	expect($result['fields'])->toBe(['name', 'data_source_path'])
+	expect($result['committed'])->toBeTrue()
+		->and($result['fields'])->toBe(['name', 'data_source_path'])
 		->and($result['saved'])->toContain('name')
 		->and($result['saved'])->not->toContain('data_source_path');
 });
