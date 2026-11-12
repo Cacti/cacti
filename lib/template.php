@@ -326,89 +326,163 @@ function data_input_field_always_checked(int $data_input_field_id = 0, bool $ret
  * @param int   $local_data_id    The id of the data source to change the data template for
  * @param int   $data_template_id Id the of the data template to change to. specify '0' for no
  * @param array $profile          A structure of data source profile attributes data template
+ *
+ * @return bool True on success, false if the template is incompatible or a write fails
  */
-function change_data_template(int $local_data_id, int $data_template_id, array $profile = []) : void {
+function change_data_template(int $local_data_id, int $data_template_id, array $profile = []) : bool {
 	global $struct_data_source, $struct_data_source_item;
+	global $database_sessions, $database_hostname, $database_port, $database_default, $database_last_error;
 
-	// always update tables to new data template (or no data template)
-	db_execute_prepared('UPDATE data_local
-		SET data_template_id = ? WHERE id = ?',
-		[$data_template_id, $local_data_id]);
+	$db_conn = $database_sessions["$database_hostname:$database_port:$database_default"] ?? false;
 
-	// get data about the template and the data source
-	$data = db_fetch_row_prepared('SELECT *
-		FROM data_template_data
-		WHERE local_data_id = ?' ,
-		[$local_data_id]);
+	if (!($db_conn instanceof PDO)) {
+		return false;
+	}
 
-	if ($data_template_id == 0) {
-		$template_data = $data;
-	} else {
-		$template_data = db_fetch_row_prepared('SELECT *
+	// a caller's transaction is kept; this change then rolls back to its own savepoint
+	$nested              = $db_conn->inTransaction();
+	$began               = false;
+	$complete            = false;
+	$previous_error      = $database_last_error ?? '';
+	$database_last_error = '';
+
+	try {
+		$began = $nested ? db_execute('SAVEPOINT change_data_template') : db_begin_transaction($db_conn);
+
+		if (!$began) {
+			return false;
+		}
+
+		// get data about the template and the data source
+		$data = db_fetch_row_prepared('SELECT *
 			FROM data_template_data
-			WHERE local_data_id = 0
-			AND data_template_id = ?',
-			[$data_template_id]);
-	}
+			WHERE local_data_id = ?' ,
+			[$local_data_id]);
 
-	// determine if we are here for the first time, or coming back
-	$exists = db_fetch_cell_prepared('SELECT local_data_template_data_id
-		FROM data_template_data
-		WHERE local_data_id = ?',
-		[$local_data_id]);
+		if ($data_template_id == 0) {
+			$template_data = $data;
+		} else {
+			$template_data = db_fetch_row_prepared('SELECT *
+				FROM data_template_data
+				WHERE local_data_id = 0
+				AND data_template_id = ?',
+				[$data_template_id]);
+		}
 
-	if (empty($exists)) {
-		$new_save = true;
-	} else {
-		$new_save = false;
-	}
+		if (!cacti_sizeof($template_data)) {
+			return false;
+		}
 
-	// some basic field values that ALL data sources should have
-	$save['id']                          = ($data['id'] ?? 0);
-	$save['local_data_template_data_id'] = $template_data['id'];
-	$save['local_data_id']               = $local_data_id;
-	$save['data_template_id']            = $data_template_id;
+		$data_rrds_list = db_fetch_assoc_prepared('SELECT *
+			FROM data_template_rrd
+			WHERE local_data_id = ?',
+			[$local_data_id]);
 
-	// loop through the 'templated field names' to find to the rest...
-	foreach ($struct_data_source as $field_name => $field_array) {
-		// handle the data source profile
-		if ($field_name == 'rrd_step' && cacti_sizeof($profile)) {
-			$save[$field_name] = $profile['step'];
-		} elseif ((isset($data[$field_name])) || (isset($template_data[$field_name]))) {
-			if ((!empty($template_data['t_' . $field_name])) && ($new_save == false)) {
-				$save[$field_name] = $data[$field_name];
-			} else {
-				$save[$field_name] = $template_data[$field_name];
+		if ($data_template_id == 0) {
+			$template_rrds_list = $data_rrds_list;
+		} else {
+			$template_rrds_list = db_fetch_assoc_prepared('SELECT *
+				FROM data_template_rrd
+				WHERE local_data_id = 0
+				AND data_template_id = ?',
+				[$data_template_id]);
+		}
+
+		// existing items keep their ids, so they are matched to the template by name
+		$template_rrds = [];
+
+		foreach ($template_rrds_list as $item) {
+			if (isset($template_rrds[$item['data_source_name']])) {
+				return false;
+			}
+
+			$template_rrds[$item['data_source_name']] = $item;
+		}
+
+		if (cacti_sizeof($data_rrds_list)) {
+			$names = array_column($data_rrds_list, 'data_source_name');
+
+			if (count(array_unique($names)) != count($names) ||
+				count($names)                  != count($template_rrds) ||
+				cacti_sizeof(array_diff($names, array_keys($template_rrds)))) {
+				return false;
 			}
 		}
-	}
 
-	// these fields should never be overwritten by the template
-	$save['data_source_path'] = ($data['data_source_path'] ?? '');
+		// always update tables to new data template (or no data template)
+		if (!db_execute_prepared('UPDATE data_local
+			SET data_template_id = ? WHERE id = ?',
+			[$data_template_id, $local_data_id])) {
+			return false;
+		}
 
-	$data_template_data_id = sql_save($save, 'data_template_data');
+		// determine if we are here for the first time, or coming back
+		$exists = db_fetch_cell_prepared('SELECT local_data_template_data_id
+			FROM data_template_data
+			WHERE local_data_id = ?',
+			[$local_data_id]);
 
-	$data_rrds_list = db_fetch_assoc_prepared('SELECT *
-		FROM data_template_rrd
-		WHERE local_data_id = ?',
-		[$local_data_id]);
+		if (empty($exists)) {
+			$new_save = true;
+		} else {
+			$new_save = false;
+		}
 
-	if ($data_template_id == 0) {
-		$template_rrds_list = $data_rrds_list;
-	} else {
-		$template_rrds_list = db_fetch_assoc_prepared('SELECT *
-			FROM data_template_rrd
-			WHERE local_data_id = 0
-			AND data_template_id = ?',
-			[$data_template_id]);
-	}
+		// some basic field values that ALL data sources should have
+		$save['id']                          = ($data['id'] ?? 0);
+		$save['local_data_template_data_id'] = $data_template_id == 0 ? 0 : $template_data['id'];
+		$save['local_data_id']               = $local_data_id;
+		$save['data_template_id']            = $data_template_id;
 
-	if (cacti_sizeof($data_rrds_list)) {
-		// this data source already has 'child' items
-	} else {
-		/* this data source does NOT have 'child' items; loop through each item in the template
-		and write it exactly to each item */
-		if (cacti_sizeof($template_rrds_list)) {
+		// loop through the 'templated field names' to find to the rest...
+		foreach ($struct_data_source as $field_name => $field_array) {
+			// handle the data source profile
+			if ($field_name == 'rrd_step' && cacti_sizeof($profile)) {
+				$save[$field_name] = $profile['step'];
+			} elseif ((isset($data[$field_name])) || (isset($template_data[$field_name]))) {
+				if ((!empty($template_data['t_' . $field_name])) && ($new_save == false)) {
+					$save[$field_name] = $data[$field_name];
+				} else {
+					$save[$field_name] = $template_data[$field_name];
+				}
+			}
+		}
+
+		// these fields should never be overwritten by the template
+		$save['data_source_path'] = ($data['data_source_path'] ?? '');
+
+		$data_template_data_id = sql_save($save, 'data_template_data');
+
+		if ($data_template_data_id === false) {
+			return false;
+		}
+
+		if (cacti_sizeof($data_rrds_list)) {
+			// keep the local RRD ids and paths, and take the new template's ancestry
+			foreach ($data_rrds_list as $item) {
+				$template_rrd = $template_rrds[$item['data_source_name']];
+
+				$save = [
+					'id'                         => $item['id'],
+					'data_template_id'           => $data_template_id,
+					'local_data_template_rrd_id' => $data_template_id == 0 ? 0 : $template_rrd['id']
+				];
+
+				foreach ($struct_data_source_item as $field_name => $field_array) {
+					if ($field_name == 'rrd_heartbeat' && cacti_sizeof($profile)) {
+						$save[$field_name] = $profile['heartbeat'];
+					} elseif (isset($template_rrd[$field_name]) && empty($template_rrd['t_' . $field_name])) {
+						$save[$field_name] = $template_rrd[$field_name];
+					}
+				}
+
+				if (sql_save($save, 'data_template_rrd') === false) {
+					return false;
+				}
+			}
+		} else {
+			/* this data source does NOT have 'child' items; loop through each item in the template
+			and write it exactly to each item */
 			foreach ($template_rrds_list as $template_rrd) {
 				unset($save);
 
@@ -426,32 +500,32 @@ function change_data_template(int $local_data_id, int $data_template_id, array $
 					}
 				}
 
-				sql_save($save, 'data_template_rrd');
+				if (sql_save($save, 'data_template_rrd') === false) {
+					return false;
+				}
 			}
 		}
-	}
 
-	// make sure to copy down script data (data_input_data) as well
-	$host_id = db_fetch_cell_prepared('SELECT host_id
-		FROM data_local
-		WHERE id = ?',
-		[$local_data_id]);
+		// make sure to copy down script data (data_input_data) as well
+		$host_id = db_fetch_cell_prepared('SELECT host_id
+			FROM data_local
+			WHERE id = ?',
+			[$local_data_id]);
 
-	$data_input_data = db_fetch_assoc_prepared('SELECT *
-		FROM data_input_data
-		WHERE data_template_data_id = ?',
-		[$template_data['id']]);
+		$data_input_data = db_fetch_assoc_prepared('SELECT *
+			FROM data_input_data
+			WHERE data_template_data_id = ?',
+			[$template_data['id']]);
 
-	/* this section is before most everything else so we can determine if this is a new save, by checking
-	the status of the 'local_data_template_data_id' column */
-	if (cacti_sizeof($data_input_data)) {
+		/* this section is before most everything else so we can determine if this is a new save, by checking
+		the status of the 'local_data_template_data_id' column */
 		foreach ($data_input_data as $item) {
 			/**
 			 * always propagate on a new save, only propagate templated fields thereafter
 			 * noting that always checked should not be propagated after the initial save.
 			 */
 			if ($new_save == true || (empty($item['t_value']) && !data_input_field_always_checked($item['data_input_field_id']))) {
-				db_execute_prepared('REPLACE INTO data_input_data
+				if (!db_execute_prepared('REPLACE INTO data_input_data
 					(data_input_field_id, data_template_data_id, data_template_id, local_data_id, host_id, t_value, value)
 					VALUES (?, ?, ?, ?, ?, ?, ?)',
 					[
@@ -462,8 +536,39 @@ function change_data_template(int $local_data_id, int $data_template_id, array $
 						$host_id,
 						$item['t_value'],
 						$item['value']
-					]
-				);
+					])) {
+					return false;
+				}
+			}
+		}
+
+		// a failed write in a nested helper is reported only through the last error
+		if ($database_last_error != '') {
+			return false;
+		}
+
+		if ($nested) {
+			$complete = db_execute('RELEASE SAVEPOINT change_data_template');
+		} else {
+			$complete = db_commit_transaction($db_conn);
+		}
+
+		return $complete;
+	} catch (Throwable $e) {
+		cacti_log('ERROR: change_data_template failed: ' . $e->getMessage(), false, 'WEBUI');
+
+		return false;
+	} finally {
+		if ($database_last_error == '') {
+			$database_last_error = $previous_error;
+		}
+
+		if ($began && !$complete) {
+			if ($nested) {
+				db_execute('ROLLBACK TO SAVEPOINT change_data_template');
+				db_execute('RELEASE SAVEPOINT change_data_template');
+			} else {
+				db_rollback_transaction($db_conn);
 			}
 		}
 	}
@@ -1014,6 +1119,86 @@ function retemplate_graphs(int $graph_template_id, int $local_graph_id = 0, bool
 }
 
 /**
+ * graph_template_item_sources - map each template data source item to the data source
+ * item that a graph uses for it.
+ *
+ * Only data sources that the graph already uses are considered. The template ancestry
+ * recorded in local_data_template_rrd_id decides the match. Data sources retemplated on
+ * earlier releases can still carry the ancestry of their previous template, so a template
+ * item that ancestry does not resolve falls back to the graph's data source item with the
+ * same data_source_name, as earlier releases bound it. Both paths map to zero when several
+ * of the graph's data source items match, since multiple local instances of the same
+ * template require an explicit graph input.
+ *
+ * @param int $local_graph_id    The graph whose data sources are matched
+ * @param int $graph_template_id The graph template whose items are resolved, or zero to
+ *                               skip the data_source_name fallback
+ *
+ * @return array The graph's data_template_rrd id, or zero when ambiguous, keyed by template item id
+ */
+function graph_template_item_sources(int $local_graph_id, int $graph_template_id = 0) : array {
+	$items = db_fetch_assoc_prepared('SELECT DISTINCT child.id, parent.id AS template_item_id
+		FROM data_template_rrd AS child
+		INNER JOIN data_template_rrd AS parent
+		ON parent.id = child.local_data_template_rrd_id
+		AND parent.data_template_id = child.data_template_id
+		WHERE parent.local_data_id = 0
+		AND child.local_data_id > 0
+		AND child.local_data_id IN (
+			SELECT used.local_data_id
+			FROM data_template_rrd AS used
+			INNER JOIN graph_templates_item AS gti
+			ON gti.task_item_id = used.id
+			WHERE gti.local_graph_id = ?
+		)',
+		[$local_graph_id]);
+
+	$sources = [];
+
+	foreach ($items as $item) {
+		$parent           = $item['template_item_id'];
+		$sources[$parent] = isset($sources[$parent]) ? 0 : $item['id'];
+	}
+
+	if ($graph_template_id > 0) {
+		$named = db_fetch_assoc_prepared('SELECT DISTINCT child.id, parent.id AS template_item_id
+			FROM data_template_rrd AS parent
+			INNER JOIN data_template_rrd AS child
+			ON child.data_source_name = parent.data_source_name
+			WHERE parent.local_data_id = 0
+			AND child.local_data_id > 0
+			AND parent.id IN (
+				SELECT task_item_id
+				FROM graph_templates_item
+				WHERE local_graph_id = 0
+				AND graph_template_id = ?
+			)
+			AND child.local_data_id IN (
+				SELECT used.local_data_id
+				FROM data_template_rrd AS used
+				INNER JOIN graph_templates_item AS gti
+				ON gti.task_item_id = used.id
+				WHERE gti.local_graph_id = ?
+			)',
+			[$graph_template_id, $local_graph_id]);
+
+		$fallback = [];
+
+		foreach ($named as $item) {
+			$parent = $item['template_item_id'];
+
+			if (!isset($sources[$parent])) {
+				$fallback[$parent] = isset($fallback[$parent]) ? 0 : $item['id'];
+			}
+		}
+
+		$sources += $fallback;
+	}
+
+	return $sources;
+}
+
+/**
  * change_graph_template - generic routine that changes the graph template for a particular
  *   graph to a specific graph_template_id which can be considered a generic
  *   re-templating function.
@@ -1120,6 +1305,18 @@ function change_graph_template(int $local_graph_id, int $graph_template_id, bool
 		ORDER BY id',
 		[$local_graph_id]);
 
+	// the first item bound to each template item wins, as before
+	$existing_items = [];
+
+	foreach ($graph_items_list as $item) {
+		if (!isset($existing_items[$item['local_graph_template_item_id']])) {
+			$existing_items[$item['local_graph_template_item_id']] = $item;
+		}
+	}
+
+	// resolved only when an item has to be added, since most graphs already have every item
+	$source_items = null;
+
 	if ($graph_template_id == 0) {
 		$template_items_list = $graph_items_list;
 	} else {
@@ -1144,20 +1341,9 @@ function change_graph_template(int $local_graph_id, int $graph_template_id, bool
 			$save['graph_template_id']            = $template_item['graph_template_id'];
 			$save['sequence']                     = $template_item['sequence'];
 
-			// go through the existing graph_items and look for the matching local_graph_template_item_id
-			$found      = false;
-			$found_item = [];
-
-			if (cacti_sizeof($graph_items_list) && $new_save == false) {
-				foreach ($graph_items_list as $item) {
-					if ($item['local_graph_template_item_id'] == $template_item['id']) {
-						$found_item = $item;
-						$found      = true;
-
-						break;
-					}
-				}
-			}
+			// look for the existing graph item bound to this template item
+			$found      = !$new_save && isset($existing_items[$template_item['id']]);
+			$found_item = $found ? $existing_items[$template_item['id']] : [];
 
 			if ($found) {
 				foreach ($found_item as $column => $value) {
@@ -1187,38 +1373,11 @@ function change_graph_template(int $local_graph_id, int $graph_template_id, bool
 				}
 			} else {
 				// no graph item at this position, tack it on
-				$save['id'] = 0;
+				// a new graph has no data sources yet; graph_template_connect_task_items() wires them
+				$source_items ??= $new_save ? [] : graph_template_item_sources($local_graph_id, $graph_template_id);
 
-				// attempt to discover the task_item_id
-				$local_data_ids = db_fetch_cell_prepared('SELECT
-					GROUP_CONCAT(DISTINCT local_data_id) AS ids
-					FROM data_template_rrd
-					WHERE id IN (
-						SELECT DISTINCT task_item_id
-						FROM graph_templates_item
-						WHERE local_graph_id = ?
-					)',
-					[$local_graph_id]);
-
-				$data_source_name = db_fetch_cell_prepared('SELECT data_source_name
-					FROM data_template_rrd WHERE id = ?',
-					[$template_item['task_item_id']]);
-
-				if ($data_source_name != '' && $local_data_ids != '') {
-					$task_item_id = db_fetch_cell_prepared('SELECT DISTINCT id
-						FROM data_template_rrd
-						WHERE local_data_id IN (' . $local_data_ids . ')
-						AND data_source_name = ?
-						LIMIT 1', [$data_source_name]);
-
-					if (!empty($task_item_id)) {
-						$save['task_item_id'] = $task_item_id;
-					} else {
-						$save['task_item_id'] = 0;
-					}
-				} else {
-					$save['task_item_id'] = 0;
-				}
+				$save['id']           = 0;
+				$save['task_item_id'] = $source_items[$template_item['task_item_id']] ?? 0;
 
 				foreach ($template_item as $column => $value) {
 					switch($column) {
@@ -1290,51 +1449,66 @@ function update_graph_template_items(int $graph_template_id, int $graph_template
 		ORDER BY id',
 		[$graph_template_id, $graph_template_item_id]);
 
-	if (!$task_item_changed) {
-		if (cacti_sizeof($template_items_list)) {
-			$sql        = 'UPDATE graph_templates_item ';
-			$sql_params = [];
+	// a column bound to a graph input keeps each graph's own value
+	$input_columns = array_rekey(
+		db_fetch_assoc_prepared('SELECT DISTINCT gti.column_name
+			FROM graph_template_input AS gti
+			INNER JOIN graph_template_input_defs AS defs
+			ON defs.graph_template_input_id = gti.id
+			WHERE defs.graph_template_item_id = ?',
+			[$graph_template_item_id]),
+		'column_name', 'column_name'
+	);
 
-			foreach ($template_items_list as $template_item) {
-				foreach ($template_item as $column => $value) {
-					switch($column) {
-						case 'color_id':
-						case 'color2_id':
-						case 'alpha':
-						case 'alpha2':
-						case 'gradheight':
-						case 'graph_type_id':
-						case 'line_width':
-						case 'dashes':
-						case 'dash_offset':
-						case 'cdef_id':
-						case 'vdef_id':
-						case 'shift':
-						case 'consolidation_function_id':
-						case 'textalign':
-						case 'legend':
-						case 'text_format':
-						case 'value':
-						case 'hard_return':
-						case 'gprint_id':
-							$sql .= (cacti_sizeof($sql_params) ? ', ' : 'SET ') . "`$column` = ?";
-							$sql_params[] = $value;
+	if (cacti_sizeof($template_items_list)) {
+		$sql        = 'UPDATE graph_templates_item ';
+		$sql_params = [];
 
+		foreach ($template_items_list as $template_item) {
+			foreach ($template_item as $column => $value) {
+				switch($column) {
+					case 'color_id':
+					case 'color2_id':
+					case 'alpha':
+					case 'alpha2':
+					case 'gradheight':
+					case 'graph_type_id':
+					case 'line_width':
+					case 'dashes':
+					case 'dash_offset':
+					case 'cdef_id':
+					case 'vdef_id':
+					case 'shift':
+					case 'consolidation_function_id':
+					case 'textalign':
+					case 'legend':
+					case 'text_format':
+					case 'value':
+					case 'hard_return':
+					case 'gprint_id':
+						if (isset($input_columns[$column])) {
 							break;
-						default:
-							break;
-					}
+						}
+
+						$sql .= (cacti_sizeof($sql_params) ? ', ' : 'SET ') . "`$column` = ?";
+						$sql_params[] = $value;
+
+						break;
+					default:
+						break;
 				}
 			}
-
-			if (cacti_sizeof($sql_params)) {
-				$sql .= ' WHERE local_graph_template_item_id = ?';
-				$sql_params[] = $graph_template_item_id;
-
-				db_execute_prepared($sql, $sql_params);
-			}
 		}
-	} else {
+
+		if (cacti_sizeof($sql_params)) {
+			$sql .= ' WHERE local_graph_template_item_id = ?';
+			$sql_params[] = $graph_template_item_id;
+
+			db_execute_prepared($sql, $sql_params);
+		}
+	}
+
+	if ($task_item_changed) {
 		if (!cacti_sizeof($cols)) {
 			$cols = db_get_table_column_types('graph_templates_item');
 		}
@@ -1349,6 +1523,9 @@ function update_graph_template_items(int $graph_template_id, int $graph_template
 
 		if (cacti_sizeof($graphs)) {
 			foreach ($graphs as $local_graph_id) {
+				// resolved only when this graph lacks the item
+				$source_items = null;
+
 				$graph_items_list = db_fetch_assoc_prepared('SELECT *
 					FROM graph_templates_item
 					WHERE local_graph_id = ?
@@ -1407,38 +1584,10 @@ function update_graph_template_items(int $graph_template_id, int $graph_template
 							}
 						} else {
 							// no graph item at this position, tack it on
-							$save['id'] = 0;
+							$source_items ??= graph_template_item_sources($local_graph_id, $graph_template_id);
 
-							// attempt to discover the task_item_id
-							$local_data_ids = db_fetch_cell_prepared('SELECT
-								GROUP_CONCAT(DISTINCT local_data_id) AS ids
-								FROM data_template_rrd
-								WHERE id IN (
-									SELECT DISTINCT task_item_id
-									FROM graph_templates_item
-									WHERE local_graph_id = ?
-								)',
-								[$local_graph_id]);
-
-							$data_source_name = db_fetch_cell_prepared('SELECT data_source_name
-								FROM data_template_rrd WHERE id = ?',
-								[$template_item['task_item_id']]);
-
-							if ($data_source_name != '' && $local_data_ids != '') {
-								$task_item_id = db_fetch_cell_prepared('SELECT DISTINCT id
-									FROM data_template_rrd
-									WHERE local_data_id IN (' . $local_data_ids . ')
-									AND data_source_name = ?
-									LIMIT 1', [$data_source_name]);
-
-								if (!empty($task_item_id)) {
-									$save['task_item_id'] = $task_item_id;
-								} else {
-									$save['task_item_id'] = 0;
-								}
-							} else {
-								$save['task_item_id'] = 0;
-							}
+							$save['id']           = 0;
+							$save['task_item_id'] = $source_items[$template_item['task_item_id']] ?? 0;
 
 							foreach ($template_item as $column => $value) {
 								switch($column) {
@@ -1613,10 +1762,12 @@ function data_source_to_data_template(int $local_data_id, string $data_source_ti
  * @param int   $graph_template_id The graph template the graph was created from
  * @param array $cache_array       The create cache (local_graph_id + local_data_id map)
  * @param mixed $db_conn           The connection to use or false for the default
+ *
+ * @return bool False when a graph item of a created data source could not be wired
  */
-function graph_template_connect_task_items(int $graph_template_id, array $cache_array, mixed $db_conn = false) : void {
+function graph_template_connect_task_items(int $graph_template_id, array $cache_array, mixed $db_conn = false) : bool {
 	if (!isset($cache_array['local_graph_id'])) {
-		return;
+		return true;
 	}
 
 	$template_item_list = db_fetch_assoc_prepared('SELECT
@@ -1630,7 +1781,7 @@ function graph_template_connect_task_items(int $graph_template_id, array $cache_
 		[$graph_template_id], true, $db_conn);
 
 	if (!cacti_sizeof($template_item_list)) {
-		return;
+		return true;
 	}
 
 	// new graph_templates_item ids for this graph, keyed by template item id
@@ -1676,14 +1827,19 @@ function graph_template_connect_task_items(int $graph_template_id, array $cache_
 			$graph_template_item_id = $new_graph_items[$template_item['id']] ?? 0;
 			$data_template_rrd_id   = $new_rrd_items[$template_item['data_template_rrd_id'] . ':' . $local_data_id] ?? 0;
 
-			if (!empty($data_template_rrd_id) && !empty($graph_template_item_id)) {
-				db_execute_prepared('UPDATE graph_templates_item
-					SET task_item_id = ?
-					WHERE id = ?',
-					[$data_template_rrd_id, $graph_template_item_id], true, $db_conn);
+			// an unwired item would leave the new graph without its data source
+			if (empty($data_template_rrd_id) || empty($graph_template_item_id)) {
+				return false;
 			}
+
+			db_execute_prepared('UPDATE graph_templates_item
+				SET task_item_id = ?
+				WHERE id = ?',
+				[$data_template_rrd_id, $graph_template_item_id], true, $db_conn);
 		}
 	}
+
+	return true;
 }
 
 /**
@@ -1711,9 +1867,102 @@ function graph_template_connect_task_items(int $graph_template_id, array $cache_
  * $values['sg'][data_query_id][graph_template_id]['graph_template_item'][graph_template_item_id][field_name] = $value  // graph template item (w/ data query)
  * $values['sg'][data_query_id][data_template_id]['data_template'][field_name] = $value  // data template (w/ data query)
  *
+ * @param int $local_graph_id An existing empty graph shell to resume, or zero for a new graph.
+ *
  * @return mixed False if failing, otherwise the local_data_id data in a cache array
  */
-function create_complete_graph_from_template(int $graph_template_id, int $host_id, array $snmp_query_array, mixed &$suggested_vals) : mixed {
+function create_complete_graph_from_template(int $graph_template_id, int $host_id, array $snmp_query_array, mixed &$suggested_vals, int $local_graph_id = 0) : mixed {
+	global $database_sessions, $database_hostname, $database_port, $database_default, $database_last_error;
+
+	$db_conn = $database_sessions["$database_hostname:$database_port:$database_default"] ?? false;
+
+	if (!($db_conn instanceof PDO)) {
+		return false;
+	}
+
+	// Hooks publish tree and cache changes, so they must run only after this transaction commits.
+	if ($db_conn->inTransaction()) {
+		// name the caller, since plugins that wrap graph creation in their own transaction fail here
+		$caller = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1);
+		$from   = isset($caller[0]['file']) ? basename($caller[0]['file']) . ':' . ($caller[0]['line'] ?? 0) : 'unknown';
+
+		cacti_log('ERROR: Graph creation for Device[' . $host_id . '], GT[' . $graph_template_id . '] requires its own transaction, but ' . $from . ' called it inside an open transaction.', false, 'AUTOM8');
+
+		return false;
+	}
+
+	$previous_error       = $database_last_error ?? '';
+	$database_last_error  = '';
+	$began                = false;
+	$committed            = false;
+	$result               = false;
+	$created_graph        = [];
+	$created_data_sources = [];
+
+	try {
+		$began = db_begin_transaction($db_conn);
+
+		if (!$began) {
+			return false;
+		}
+
+		$result = create_graph_from_template($graph_template_id, $host_id, $snmp_query_array, $suggested_vals, $local_graph_id, $created_graph, $created_data_sources);
+
+		// The template helpers report failed SQL through $database_last_error, which also
+		// catches failed writes in their nested calls.
+		if ($result === false || $database_last_error != '') {
+			return false;
+		}
+
+		// refused when a nested call already ended the transaction
+		$committed = db_commit_transaction($db_conn);
+
+		if (!$committed) {
+			return false;
+		}
+	} catch (Throwable $e) {
+		cacti_log('ERROR: Graph creation failed for Device[' . $host_id . '], GT[' . $graph_template_id . ']: ' . $e->getMessage(), false, 'AUTOM8');
+
+		return false;
+	} finally {
+		if ($began && !$committed) {
+			db_rollback_transaction($db_conn);
+		}
+
+		if ($database_last_error == '') {
+			$database_last_error = $previous_error;
+		}
+	}
+
+	foreach ($created_data_sources as $data_source_id) {
+		api_plugin_hook_function('update_data_source_title_cache', $data_source_id);
+	}
+
+	if (cacti_sizeof($created_graph)) {
+		// provide automation services
+		automation_hook_graph_create_tree($created_graph);
+
+		api_plugin_hook_function('create_complete_graph_from_template', $created_graph);
+	}
+
+	return $result;
+}
+
+/**
+ * create_graph_from_template - write the graph and data source records for
+ * create_complete_graph_from_template() inside its transaction.
+ *
+ * @param int   $graph_template_id    The id of the graph template to create the graph from.
+ * @param int   $host_id              The id of the host to associate the graph and data sources with.
+ * @param array $snmp_query_array     The data query details, see create_complete_graph_from_template().
+ * @param mixed $suggested_vals       The suggested values, see create_complete_graph_from_template().
+ * @param int   $local_graph_id       An existing empty graph shell to resume, or zero for a new graph.
+ * @param array $created_graph        Set to the graph details passed to the creation hooks.
+ * @param array $created_data_sources Set to the ids of the data sources created for the graph.
+ *
+ * @return mixed False if failing, otherwise the local_data_id data in a cache array
+ */
+function create_graph_from_template(int $graph_template_id, int $host_id, array $snmp_query_array, mixed &$suggested_vals, int $local_graph_id, array &$created_graph, array &$created_data_sources) : mixed {
 	include_once(CACTI_PATH_LIBRARY . '/data_query.php');
 
 	if (!graph_template_whitelist_check($graph_template_id)) {
@@ -1744,7 +1993,7 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
 	}
 
 	// create the graph
-	$save['id']                  = 0;
+	$save['id']                  = $local_graph_id;
 	$save['graph_template_id']   = $graph_template_id;
 	$save['host_id']             = $host_id;
 
@@ -1769,6 +2018,10 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
 
 	$cache_array['local_graph_id'] = sql_save($save, 'graph_local');
 
+	if (empty($cache_array['local_graph_id'])) {
+		return false;
+	}
+
 	/**
 	 * Save the last time a graph was created/deleted
 	 * for Caching.
@@ -1776,7 +2029,9 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
 	set_config_option('time_last_change_graph', time());
 
 	// apply graph items
-	change_graph_template($cache_array['local_graph_id'], $graph_template_id, true);
+	if (!change_graph_template($cache_array['local_graph_id'], $graph_template_id, true)) {
+		return false;
+	}
 
 	// perform graph replacement based upon suggested values
 	if (cacti_sizeof($snmp_query_array)) {
@@ -1837,7 +2092,8 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
 			}
 
 			if (cacti_sizeof($previous_data_source)) {
-				$use_previous_data = create_graph_custom_data_compatible($suggested_vals, $previous_data_source);
+				// only this graph template's suggestions describe the data source to reuse
+				$use_previous_data = create_graph_custom_data_compatible(isset($suggested_vals[$graph_template_id]) ? [$graph_template_id => $suggested_vals[$graph_template_id]] : [], $previous_data_source);
 			} else {
 				$use_previous_data = false;
 			}
@@ -1867,6 +2123,10 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
 				}
 
 				$cache_array['local_data_id'][$data_template['id']] = sql_save($save, 'data_local');
+
+				if (empty($cache_array['local_data_id'][$data_template['id']])) {
+					return false;
+				}
 
 				/**
 				 * Save the last time a data_source was created/deleted
@@ -1900,7 +2160,9 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
 					$profile    = [];
 				}
 
-				change_data_template($cache_array['local_data_id'][$data_template['id']], $data_template['id'], $profile);
+				if (!change_data_template($cache_array['local_data_id'][$data_template['id']], $data_template['id'], $profile)) {
+					return false;
+				}
 
 				$data_template_data_id = db_fetch_cell_prepared('SELECT id
 					FROM data_template_data
@@ -1993,7 +2255,7 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
 					api_reapply_suggested_data_source_data($cache_array['local_data_id'][$data_template['id']]);
 
 					// now that we have put data into the 'data_input_data' table, update the snmp cache for ds's
-					update_data_source_data_query_cache($cache_array['local_data_id'][$data_template['id']]);
+					update_data_source_data_query_cache($cache_array['local_data_id'][$data_template['id']], 0, 0, '', false);
 				}
 
 				// suggested values: data source, passed from parent
@@ -2042,13 +2304,18 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
 					}
 				}
 
-				update_data_source_title_cache($cache_array['local_data_id'][$data_template['id']]);
+				// plugins are notified once the transaction commits
+				update_data_source_title_cache($cache_array['local_data_id'][$data_template['id']], false);
+
+				$created_data_sources[] = $cache_array['local_data_id'][$data_template['id']];
 			}
 		}
 	}
 
 	// connect the dots: graph -> data source(s)
-	graph_template_connect_task_items($graph_template_id, $cache_array);
+	if (!graph_template_connect_task_items($graph_template_id, $cache_array)) {
+		return false;
+	}
 
 	// this will not work until the ds->graph dots are connected
 	if (cacti_sizeof($snmp_query_array)) {
@@ -2074,10 +2341,8 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
 			$save['snmp_query_graph_id'] = 0;
 		}
 
-		// provide automation services
-		automation_hook_graph_create_tree($save);
-
-		api_plugin_hook_function('create_complete_graph_from_template', $save);
+		// the caller runs the creation hooks after the transaction commits
+		$created_graph = $save;
 	}
 
 	return $cache_array;
@@ -2103,232 +2368,90 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
  * @param array $previous_data_source The data source to compare to
  */
 function create_graph_custom_data_compatible(mixed $suggested_vals, array $previous_data_source) : bool {
-	$compatible = true;
-
 	if (!cacti_sizeof($suggested_vals)) {
-		return $compatible;
+		return true;
 	}
 
+	$data = db_fetch_row_prepared('SELECT *
+		FROM data_template_data
+		WHERE local_data_id = ?',
+		[$previous_data_source['id']]);
+
+	if (!is_array($data) || !cacti_sizeof($data)) {
+		return false;
+	}
+
+	$rrds = array_column(
+		db_fetch_assoc_prepared('SELECT parent.id AS template_item_id, child.*
+			FROM data_template_rrd AS parent
+			LEFT JOIN data_template_rrd AS child
+			ON child.local_data_template_rrd_id = parent.id
+			AND child.local_data_id = ?
+			WHERE parent.data_template_id = ?
+			AND parent.local_data_id = 0',
+			[$previous_data_source['id'], $data['data_template_id']]),
+		null, 'template_item_id'
+	);
+
+	$custom = array_rekey(
+		db_fetch_assoc_prepared('SELECT data_input_field_id, value
+			FROM data_input_data
+			WHERE data_template_data_id = ?',
+			[$data['id']]),
+		'data_input_field_id', 'value'
+	);
+
 	foreach ($suggested_vals as $items) {
-		if (cacti_sizeof($items)) {
-			foreach ($items as $type => $item) {
-				if (read_config_option('data_source_trace') == 'on') {
-					cacti_log('Type: "' . $type . '"', false, 'DSTRACE');
-					cacti_log('Item Keys: "' . implode('", "', array_keys($item)) . '"', false, 'DSTRACE');
+		// older callers group overrides by template or item id before the type
+		$groups = [];
+
+		foreach ($items as $type => $item) {
+			if (is_numeric($type)) {
+				foreach ($item as $kind => $values) {
+					$groups[] = [$kind, $type, $values];
+				}
+			} else {
+				foreach ($item as $id => $values) {
+					$groups[] = [$type, $id, $values];
+				}
+			}
+		}
+
+		foreach ($groups as [$type, $id, $values]) {
+			if ($type == 'data_template' || $type == 'custom_data') {
+				if ($id != $data['data_template_id']) {
+					continue;
 				}
 
-				foreach ($item as $key => $values) {
-					if ($type == 'data_template') {
-						if (read_config_option('data_source_trace') == 'on') {
-							cacti_log('Item Element Key1: "' . $key . '"', false, 'DSTRACE');
-						}
+				$previous = $type == 'data_template' ? $data : $custom;
+			} elseif ($type == 'data_template_item') {
+				if (!isset($rrds[$id])) {
+					continue;
+				}
 
-						if (is_array($values)) {
-							foreach ($values as $vkey => $vvalue) {
-								if (read_config_option('data_source_trace') == 'on') {
-									cacti_log('Item Sub Element Key: "' . $vkey . '"', false, 'DSTRACE');
-									cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
-								}
+				if (empty($rrds[$id]['id'])) {
+					return false;
+				}
 
-								$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
-									FROM data_template_data
-									WHERE local_data_id = ?
-									AND `$vkey` = ?",
-									[$previous_data_source['id'], $vvalue]);
+				$previous = $rrds[$id];
+			} else {
+				continue;
+			}
 
-								if (read_config_option('data_source_trace') == 'on') {
-									cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
-								}
-
-								if ($previous_value != $vvalue) {
-									if (read_config_option('data_source_trace') == 'on') {
-										cacti_log('Not Compatible', false, 'DSTRACE');
-									}
-
-									return false;
-								}
-							}
-						}
-					} elseif ($type == 'data_template_item') {
-						if (read_config_option('data_source_trace') == 'on') {
-							cacti_log('Item Element Key2: "' . $key . '"', false, 'DSTRACE');
-						}
-
-						if (is_array($values)) {
-							foreach ($values as $vkey => $vvalue) {
-								if (read_config_option('data_source_trace') == 'on') {
-									cacti_log('Item Sub Element Key: "' . $vkey . '"', false, 'DSTRACE');
-									cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
-								}
-
-								$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
-									FROM data_template_rrd
-									WHERE local_data_id = ?
-									AND `$vkey` = ?",
-									[$previous_data_source['id'], $vvalue]);
-
-								if (read_config_option('data_source_trace') == 'on') {
-									cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
-								}
-
-								if ($previous_value != $vvalue) {
-									if (read_config_option('data_source_trace') == 'on') {
-										cacti_log('Not Compatible', false, 'DSTRACE');
-									}
-
-									return false;
-								}
-							}
-						}
-					} elseif ($type == 'custom_data') {
-						if (read_config_option('data_source_trace') == 'on') {
-							cacti_log('Item Element Key3: "' . $key . '"', false, 'DSTRACE');
-						}
-
-						if (is_array($values)) {
-							foreach ($values as $vkey => $vvalue) {
-								if (read_config_option('data_source_trace') == 'on') {
-									cacti_log('Item Sub Element Key: "' . $vkey . '"', false, 'DSTRACE');
-									cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
-								}
-
-								$data_template_data_id = db_fetch_cell_prepared('SELECT id
-									FROM data_template_data
-									WHERE local_data_id = ?',
-									[$previous_data_source['id']]);
-
-								$previous_value = db_fetch_cell_prepared('SELECT value
-									FROM data_input_data
-									WHERE data_template_data_id = ?
-									AND data_input_field_id = ?
-									AND value = ?',
-									[$data_template_data_id, $vkey, $vvalue]);
-
-								if (read_config_option('data_source_trace') == 'on') {
-									cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
-								}
-
-								if ($previous_value != $vvalue) {
-									if (read_config_option('data_source_trace') == 'on') {
-										cacti_log('Not Compatible', false, 'DSTRACE');
-									}
-
-									return false;
-								}
-							}
-						}
-					} elseif (is_numeric($type)) {
-						if (cacti_sizeof($item)) {
-							foreach ($item as $ftype => $fitem) {
-								if ($ftype == 'data_template') {
-									if (read_config_option('data_source_trace') == 'on') {
-										cacti_log('Item Element Key4: "' . $key . '"', false, 'DSTRACE');
-									}
-
-									if (is_array($fitem)) {
-										foreach ($fitem as $vkey => $vvalue) {
-											if (read_config_option('data_source_trace') == 'on') {
-												cacti_log('Item Sub Element Key: "' . $vkey . '"', false, 'DSTRACE');
-												cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
-											}
-
-											$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
-												FROM data_template_data
-												WHERE local_data_id = ?
-												AND `$vkey` = ?",
-												[$previous_data_source['id'], $vvalue]);
-
-											if (read_config_option('data_source_trace') == 'on') {
-												cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
-											}
-
-											if ($previous_value != $vvalue) {
-												if (read_config_option('data_source_trace') == 'on') {
-													cacti_log('Not Compatible', false, 'DSTRACE');
-												}
-
-												return false;
-											}
-										}
-									}
-								} elseif ($ftype == 'data_template_item') {
-									if (read_config_option('data_source_trace') == 'on') {
-										cacti_log('Item Element Key5: "' . $key . '"', false, 'DSTRACE');
-									}
-
-									if (is_array($fitem)) {
-										foreach ($fitem as $vkey => $vvalue) {
-											if (read_config_option('data_source_trace') == 'on') {
-												cacti_log('Item Sub Element Key: "' . $vkey . '"', false, 'DSTRACE');
-												cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
-											}
-
-											$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
-												FROM data_template_rrd
-												WHERE local_data_id = ?
-												AND `$vkey` = ?",
-												[$previous_data_source['id'], $vvalue]);
-
-											if (read_config_option('data_source_trace') == 'on') {
-												cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
-											}
-
-											if ($previous_value != $vvalue) {
-												if (read_config_option('data_source_trace') == 'on') {
-													cacti_log('Not Compatible', false, 'DSTRACE');
-												}
-
-												return false;
-											}
-										}
-									}
-								} elseif ($ftype == 'custom_data') {
-									if (read_config_option('data_source_trace') == 'on') {
-										cacti_log('Item Element Key6: "' . $key . '"', false, 'DSTRACE');
-									}
-
-									if (is_array($fitem)) {
-										foreach ($fitem as $vkey => $vvalue) {
-											if (read_config_option('data_source_trace') == 'on') {
-												cacti_log('Item Sub Element Key: "' . $vkey . '"', false, 'DSTRACE');
-												cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
-											}
-
-											$data_template_data_id = db_fetch_cell_prepared('SELECT id
-												FROM data_template_data
-												WHERE local_data_id = ?',
-												[$previous_data_source['id']]);
-
-											$previous_value = db_fetch_cell_prepared('SELECT value
-												FROM data_input_data
-												WHERE data_template_data_id = ?
-												AND data_input_field_id = ?
-												AND value = ?',
-												[$data_template_data_id, $vkey, $vvalue]);
-
-											if (read_config_option('data_source_trace') == 'on') {
-												cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
-											}
-
-											if ($previous_value != $vvalue) {
-												if (read_config_option('data_source_trace') == 'on') {
-													cacti_log('Not Compatible', false, 'DSTRACE');
-												}
-
-												return false;
-											}
-										}
-									}
-								}
-							}
-						}
+			foreach ($values as $field => $value) {
+				// a missing row must not compare equal to a requested empty string or zero
+				if (!array_key_exists($field, $previous) || (string) $previous[$field] !== (string) $value) {
+					if (read_config_option('data_source_trace') == 'on') {
+						cacti_log('Not Compatible: "' . $type . '" field "' . $field . '"', false, 'DSTRACE');
 					}
+
+					return false;
 				}
 			}
 		}
 	}
 
-	return $compatible;
+	return true;
 }
 
 function create_save_graph(int $host_id, string $form_type, int $form_id1, array $form_array2, mixed $values) : void {
@@ -2444,17 +2567,21 @@ function data_source_exists(int $graph_template_id, int $host_id, array &$data_t
 		$input_fields = db_fetch_cell_prepared('SELECT
 			GROUP_CONCAT(DISTINCT snmp_field_name ORDER BY snmp_field_name) AS input_fields
 			FROM snmp_query_graph_rrd
-			WHERE snmp_query_graph_id = ?',
-			[$snmp_query_array['snmp_query_graph_id']]);
+			WHERE snmp_query_graph_id = ?
+			AND data_template_id = ?',
+			[$snmp_query_array['snmp_query_graph_id'], $data_template['id']]);
 
+		// only the template outputs this graph actually maps decide reuse
 		$find_data_source_names = db_fetch_cell_prepared('SELECT
 			GROUP_CONCAT(DISTINCT data_source_name ORDER BY data_source_name) AS data_source_names
 			FROM data_template_rrd AS dtr
 			INNER JOIN snmp_query_graph_rrd AS sqgr
-			ON sqgr.data_template_id = dtr.data_template_id
-			WHERE dtr.data_template_id = ?
+			ON sqgr.data_template_rrd_id = dtr.id
+			AND sqgr.data_template_id = dtr.data_template_id
+			WHERE sqgr.snmp_query_graph_id = ?
+			AND dtr.data_template_id = ?
 			AND dtr.local_data_id = 0',
-			[$data_template['id']]);
+			[$snmp_query_array['snmp_query_graph_id'], $data_template['id']]);
 
 		// Interfaces are a special case where we can change from 32 to 64 bits on the fly
 		if (str_contains($input_fields, 'ifHCInOctets,ifHCOutOctets') ||
@@ -2463,13 +2590,14 @@ function data_source_exists(int $graph_template_id, int $host_id, array &$data_t
 				cacti_log('Data Source Exists Special Case "' . $input_fields . '"', false, 'DSTRACE');
 			}
 
-			$case_where = 'AND input_fields LIKE ?';
+			// counter width may change without creating a second traffic data source
+			$case_where = "AND REPLACE(REPLACE(input_fields, 'ifHCInOctets', 'ifInOctets'), 'ifHCOutOctets', 'ifOutOctets') LIKE ?";
 			$case_array = [
 				$host_id,
 				$data_template['id'],
 				$snmp_query_array['snmp_query_id'],
 				$snmp_query_array['snmp_index'],
-				'%' . $input_fields . '%',
+				'%' . str_replace(['ifHCInOctets', 'ifHCOutOctets'], ['ifInOctets', 'ifOutOctets'], $input_fields) . '%',
 				$find_data_source_names
 			];
 		} else {
@@ -2498,8 +2626,13 @@ function data_source_exists(int $graph_template_id, int $host_id, array &$data_t
 			ON dtd.local_data_id = dtr.local_data_id
 			INNER JOIN data_input_fields AS dif
 			ON dif.data_input_id = dtd.data_input_id
+			INNER JOIN data_input_data AS did
+			ON did.data_template_data_id = dtd.id
+			AND did.data_input_field_id = dif.id
 			INNER JOIN snmp_query_graph_rrd AS sqgr
 			ON sqgr.data_template_id = dtd.data_template_id
+			AND sqgr.snmp_query_graph_id = did.value
+			AND sqgr.data_template_rrd_id = dtr.local_data_template_rrd_id
 			WHERE input_output = 'in'
 			AND type_code = 'output_type'
 			AND dl.host_id = ?

@@ -411,23 +411,31 @@ function api_tree_delete_node(int $tree_id, int|string $node_id) : void {
 		return;
 	}
 
-	$data = api_tree_parse_node_data($node_id);
+	if (!api_tree_acquire_write_lock($tree_id)) {
+		return;
+	}
 
-	if (isset($data['leaf_id']) && $data['leaf_id'] > 0) {
-		if ($data['host'] == 0 && $data['graph'] == 0 && $data['site'] == 0) {
-			api_tree_delete_node_content($tree_id, $data['leaf_id'], false);
+	try {
+		$data = api_tree_parse_node_data($node_id);
+
+		if (isset($data['leaf_id']) && $data['leaf_id'] > 0) {
+			if ($data['host'] == 0 && $data['graph'] == 0 && $data['site'] == 0) {
+				api_tree_delete_node_content($tree_id, $data['leaf_id'], false);
+			}
+
+			db_execute_prepared('DELETE FROM graph_tree_items
+				WHERE graph_tree_id = ?
+				AND id = ?',
+				[$tree_id, $data['leaf_id']]);
+
+			/**
+			 * Save the last time a tree branch was created/updated
+			 * for Caching.
+			 */
+			set_config_option('time_last_change_branch', time());
 		}
-
-		db_execute_prepared('DELETE FROM graph_tree_items
-			WHERE graph_tree_id = ?
-			AND id = ?',
-			[$tree_id, $data['leaf_id']]);
-
-		/**
-		 * Save the last time a tree branch was created/updated
-		 * for Caching.
-		 */
-		set_config_option('time_last_change_branch', time());
+	} finally {
+		api_tree_release_write_lock($tree_id);
 	}
 }
 
@@ -860,6 +868,58 @@ function api_tree_get_node(int $tree_id, string $node_id, bool $editing = false)
 }
 
 /**
+ * api_tree_acquire_write_lock - serialize writes to one tree on this database. The
+ * lock is owned by the database connection, so it cannot outlive a worker that dies.
+ *
+ * @param int $tree_id The ID of the tree to lock.
+ *
+ * @return bool True if the lock was acquired within 10 seconds.
+ */
+function api_tree_acquire_write_lock(int $tree_id) : bool {
+	return db_fetch_cell_prepared("SELECT GET_LOCK(CONCAT('cacti.tree.', SHA1(CONCAT(DATABASE(), ':', ?))), 10)", [$tree_id]) == 1;
+}
+
+/**
+ * api_tree_release_write_lock - release a lock taken by api_tree_acquire_write_lock().
+ *
+ * @param int $tree_id The ID of the tree to unlock.
+ *
+ * @return void
+ */
+function api_tree_release_write_lock(int $tree_id) : void {
+	db_fetch_cell_prepared("SELECT RELEASE_LOCK(CONCAT('cacti.tree.', SHA1(CONCAT(DATABASE(), ':', ?))))", [$tree_id]);
+}
+
+/**
+ * api_tree_valid_parent - check that a parent can hold new tree items. The root (0)
+ * is valid only for an existing tree, and any other parent must be a header in it.
+ *
+ * @param int $tree_id The ID of the tree.
+ * @param int $parent  The ID of the parent tree item, or 0 for the root.
+ *
+ * @return bool True if items may be added under the parent.
+ */
+function api_tree_valid_parent(int $tree_id, int $parent) : bool {
+	if ($parent == 0) {
+		return db_fetch_cell_prepared('SELECT id
+			FROM graph_tree
+			WHERE id = ?',
+			[$tree_id]) > 0;
+	}
+
+	return db_fetch_cell_prepared('SELECT gti.id
+		FROM graph_tree_items AS gti
+		INNER JOIN graph_tree AS gt
+		ON gt.id = gti.graph_tree_id
+		WHERE gti.id = ?
+		AND gti.graph_tree_id = ?
+		AND gti.local_graph_id = 0
+		AND gti.host_id = 0
+		AND gti.site_id = 0',
+		[$parent, $tree_id]) > 0;
+}
+
+/**
  * Saves the tree object and then resorts the tree
  *
  * @param int    $id                  The ID of the tree item.
@@ -874,85 +934,108 @@ function api_tree_get_node(int $tree_id, string $node_id, bool $editing = false)
  * @param int    $sort_children_type  The type of sorting for children.
  * @param bool   $propagate_changes   Whether to propagate changes.
  *
- * @return int|false The ID of the saved tree item, or false if the item already exists.
+ * @return int|false The ID of the saved tree item, the ID of the matching item when a new item
+ *                   already exists under the parent, or false if the save fails or the parent
+ *                   is not a header of the tree.
  */
 function api_tree_item_save(int $id, int $tree_id, int $type, int $parent_tree_item_id, string $title, int $local_graph_id,
 int $host_id, int $site_id, int $host_grouping_type, int $sort_children_type, bool $propagate_changes) : int|false {
 	input_validate_input_number($tree_id, 'tree_id');
 	input_validate_input_number($parent_tree_item_id, 'parent_tree_item_id');
 
-	// api_tree_get_lock('tree-lock', 10);
-
-	if ($local_graph_id > 0) {
-		$exists = db_fetch_cell_prepared('SELECT id
-			FROM graph_tree_items
-			WHERE local_graph_id = ?
-			AND parent = ?
-			AND graph_tree_id = ?',
-			[$local_graph_id, $parent_tree_item_id, $tree_id]);
-
-		if ($exists) {
-			return false;
-		}
-	} elseif ($site_id > 0) {
-		$exists = db_fetch_cell_prepared('SELECT id
-			FROM graph_tree_items
-			WHERE site_id = ?
-			AND parent = ?
-			AND graph_tree_id = ?',
-			[$site_id, $parent_tree_item_id, $tree_id]);
-
-		if ($exists) {
-			return false;
-		}
-	} elseif ($host_id > 0) {
-		$exists = db_fetch_cell_prepared('SELECT id
-			FROM graph_tree_items
-			WHERE host_id = ?
-			AND parent = ?
-			AND graph_tree_id = ?',
-			[$host_id, $parent_tree_item_id, $tree_id]);
-
-		if ($exists) {
-			return false;
-		}
+	if (!api_tree_acquire_write_lock($tree_id)) {
+		return false;
 	}
-
-	$save['id']                 = $id;
-	$save['graph_tree_id']      = $tree_id;
-	$save['title']              = form_input_validate($title, 'title', '', ($type == TREE_ITEM_TYPE_HEADER ? false : true), 3);
-	$save['parent']             = $parent_tree_item_id;
-	$save['local_graph_id']     = form_input_validate($local_graph_id, 'local_graph_id', '', true, 3);
-	$save['host_id']            = form_input_validate($host_id, 'host_id', '', true, 3);
-	$save['site_id']            = form_input_validate($site_id, 'site_id', '^[-0-9]+$', true, 3);
-	$save['host_grouping_type'] = form_input_validate($host_grouping_type, 'host_grouping_type', '', true, 3);
-	$save['sort_children_type'] = form_input_validate($sort_children_type, 'sort_children_type', '', true, 3);
 
 	$tree_item_id = 0;
 
-	if (!is_error_message()) {
-		$tree_item_id = sql_save($save, 'graph_tree_items');
-
-		if ($tree_item_id) {
-			raise_message(1);
-
-			api_tree_sort_branch($tree_item_id, $tree_id, true, false);
-		} else {
-			raise_message(2);
+	try {
+		if (!api_tree_valid_parent($tree_id, $parent_tree_item_id)) {
+			return false;
 		}
 
-		if (empty($save['id'])) {
-			/**
-			 * Save the last time a tree branch was created/updated
-			 * for Caching.
-			 */
-			set_config_option('time_last_change_branch', time());
+		/**
+		 * A new item that already exists under this parent returns the existing id,
+		 * so concurrent or repeated automation passes converge on one tree item.
+		 */
+		$exists = false;
+
+		if ($local_graph_id > 0) {
+			$exists = db_fetch_cell_prepared('SELECT id
+				FROM graph_tree_items
+				WHERE local_graph_id = ?
+				AND parent = ?
+				AND graph_tree_id = ?
+				AND id != ?',
+				[$local_graph_id, $parent_tree_item_id, $tree_id, $id]);
+		} elseif ($site_id > 0) {
+			$exists = db_fetch_cell_prepared('SELECT id
+				FROM graph_tree_items
+				WHERE site_id = ?
+				AND parent = ?
+				AND graph_tree_id = ?
+				AND id != ?',
+				[$site_id, $parent_tree_item_id, $tree_id, $id]);
+		} elseif ($host_id > 0) {
+			$exists = db_fetch_cell_prepared('SELECT id
+				FROM graph_tree_items
+				WHERE host_id = ?
+				AND parent = ?
+				AND graph_tree_id = ?
+				AND id != ?',
+				[$host_id, $parent_tree_item_id, $tree_id, $id]);
+		} elseif ($type == TREE_ITEM_TYPE_HEADER) {
+			$exists = db_fetch_cell_prepared('SELECT id
+				FROM graph_tree_items
+				WHERE graph_tree_id = ?
+				AND parent = ?
+				AND title = ?
+				AND local_graph_id = 0
+				AND host_id = 0
+				AND site_id = 0
+				AND id != ?',
+				[$tree_id, $parent_tree_item_id, $title, $id]);
 		}
+
+		if ($exists) {
+			return empty($id) ? (int) $exists : false;
+		}
+
+		$save['id']                 = $id;
+		$save['graph_tree_id']      = $tree_id;
+		$save['title']              = form_input_validate($title, 'title', '', ($type == TREE_ITEM_TYPE_HEADER ? false : true), 3);
+		$save['parent']             = $parent_tree_item_id;
+		$save['local_graph_id']     = form_input_validate($local_graph_id, 'local_graph_id', '', true, 3);
+		$save['host_id']            = form_input_validate($host_id, 'host_id', '', true, 3);
+		$save['site_id']            = form_input_validate($site_id, 'site_id', '^[-0-9]+$', true, 3);
+		$save['host_grouping_type'] = form_input_validate($host_grouping_type, 'host_grouping_type', '', true, 3);
+		$save['sort_children_type'] = form_input_validate($sort_children_type, 'sort_children_type', '', true, 3);
+
+		if (!is_error_message()) {
+			$tree_item_id = (int) sql_save($save, 'graph_tree_items');
+
+			if ($tree_item_id) {
+				raise_message(1);
+
+				// Sorted under the tree's write lock, so concurrent saves cannot interleave positions.
+				api_tree_sort_branch($tree_item_id, $tree_id, true, false);
+			} else {
+				raise_message(2);
+			}
+
+			if (empty($save['id'])) {
+				/**
+				 * Save the last time a tree branch was created/updated
+				 * for Caching.
+				 */
+				set_config_option('time_last_change_branch', time());
+			}
+		}
+	} finally {
+		api_tree_release_write_lock($tree_id);
 	}
 
-	// api_tree_release_lock('tree-lock');
-
-	return $tree_item_id;
+	return $tree_item_id > 0 ? $tree_item_id : false;
 }
 
 /**
