@@ -100,7 +100,7 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, 'UsersGroupsHardeningCoverage.php')
 
     def test_auth_change_runs_the_native_auth_probe(self):
-        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php', 'CopiedUserPasswordTest.php'])
+        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'PermissionCacheResetCoverage.php', 'document_direction_probe.php', 'CopiedUserPasswordTest.php'])
 
     def test_copy_user_change_runs_the_copied_password_tests(self):
         for path, expected in [
@@ -132,6 +132,21 @@ class RequestDispatchTest(unittest.TestCase):
         for path in ['scripts/ss_fping.php', 'tests/fixtures/SsFpingLostProbeCoverage.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
+
+    def test_permission_page_change_runs_the_cache_reset_fixture(self):
+        for path in ['user_admin.php', 'user_group_admin.php', 'lib/auth.php', 'tests/fixtures/PermissionCacheResetCoverage.php']:
+            with self.subTest(path=path):
+                expected = ['PermissionCacheResetCoverage.php']
+                if path == 'lib/auth.php':
+                    expected.insert(0, 'BoundaryContracts.php')
+                    expected.extend(['document_direction_probe.php', 'CopiedUserPasswordTest.php'])
+                if path.endswith('_admin.php') and '/' not in path:
+                    expected = ['accessibility'] + expected
+                if path == 'user_admin.php':
+                    expected.insert(1, 'UserAdministrationAuditCoverage.php')
+                if path.endswith('_admin.php') and '/' not in path:
+                    expected.extend(['UsersGroupsHardeningCoverage.php', 'PageRequestIdOutput.php'])
+                self.dispatch(path, expected)
 
     def test_session_change_runs_the_session_cleanup_fixture(self):
         for path in ['include/session.php', 'tests/fixtures/DbSessionCleanCoverage.php']:
@@ -216,7 +231,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
                            'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
                            'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
-                           'Installer/RrdcheckUserLogKeys.php', 'Core/SelectedItemsCoverage.php', 'DbSessionCleanCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
+                           'Installer/RrdcheckUserLogKeys.php', 'Core/SelectedItemsCoverage.php', 'PermissionCacheResetCoverage.php', 'DbSessionCleanCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')

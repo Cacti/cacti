@@ -150,6 +150,7 @@ run_php_probe tests/fixtures/DsstatsHourlyRollupCoverage.php '^(poller_dsstats\.
 
 run_php_probe tests/fixtures/UserAdministrationAuditCoverage.php '^(user_admin\.php|lib/functions\.php|tests/fixtures/UserAdministrationAudit)'
 
+run_php_probe tests/fixtures/PermissionCacheResetCoverage.php '^(user_admin\.php|user_group_admin\.php|lib/auth\.php|tests/fixtures/PermissionCacheResetCoverage\.php)'
 # The account save scenarios use the disposable cacti_dq_test MariaDB database.
 run_php_probe tests/fixtures/UsersGroupsHardeningCoverage.php '^((auth_changepassword|auth_profile|user_admin|user_group_admin)\.php|tests/fixtures/(UsersGroupsHardeningCoverage|UsersGroupsPageProbe|UserPasswordSessionProbe)\.php)$'
 
