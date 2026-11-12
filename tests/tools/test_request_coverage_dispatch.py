@@ -110,6 +110,12 @@ class RequestDispatchTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.dispatch(path, expected)
 
+    def test_request_utility_change_runs_the_accessor_probe(self):
+        self.dispatch('lib/html_utility.php', ['MessageFormatting.php', 'RequestAccessorMatrix.php', 'LayoutActionsMatrix.php'])
+
+    def test_layouts_change_runs_the_layout_action_probe(self):
+        self.dispatch('layouts.php', 'LayoutActionsMatrix.php')
+
     def test_script_server_change_runs_the_log_masking_probe(self):
         for path, expected in [
                 ('script_server.php', ['ScriptServerLogMaskingCoverage.php', 'work', 'standalone']),
@@ -211,6 +217,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php', 'Core/PollerHardening.php',
+                           'Core/RequestAccessorMatrix.php', 'Core/LayoutActionsMatrix.php',
                            'Core/SecretFieldSaveMatrix.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',

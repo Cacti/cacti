@@ -28,6 +28,11 @@ for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDel
 		run_probe "$fixture.php" "$fixture"
 	fi
 done
+for fixture in RequestAccessorMatrix LayoutActionsMatrix; do
+	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
+		run_probe "$fixture.php" "$fixture"
+	fi
+done
 if [[ -f tests/fixtures/Core/ValidationErrorPage.php ]]; then
 	for mode in array scalar; do
 		run_probe ValidationErrorPage.php "validation-error-$mode" "$mode"
