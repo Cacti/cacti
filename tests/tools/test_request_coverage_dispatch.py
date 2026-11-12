@@ -100,7 +100,11 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, 'UsersGroupsHardeningCoverage.php')
 
     def test_auth_change_runs_the_native_auth_probe(self):
-        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php', 'CopiedUserPasswordTest.php'])
+        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'AuthAuthorizeMatrix.php', 'document_direction_probe.php', 'CopiedUserPasswordTest.php'])
+
+    def test_package_import_change_runs_the_authorization_probe(self):
+        self.dispatch('package_import.php', ['BoundaryContracts.php', 'MessageFormatting.php', 'PackageManifestMatrix.php',
+                                             'AuthAuthorizeMatrix.php', 'PackageRepositoryWorkspace.php', 'PackageDiffBoundary.php'])
 
     def test_copy_user_change_runs_the_copied_password_tests(self):
         for path, expected in [
@@ -211,6 +215,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php', 'Core/PollerHardening.php',
+                           'Core/AuthAuthorizeMatrix.php',
                            'Core/SecretFieldSaveMatrix.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
