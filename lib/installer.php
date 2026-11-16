@@ -149,8 +149,6 @@ class Installer implements JsonSerializable {
 	 *
 	 */
 	public function __construct(array $install_params = []) {
-		log_install_high('step', 'Install Parameters: ' . clean_up_lines(var_export($install_params, true)));
-
 		$this->old_cacti_version = get_cacti_db_version_raw();
 		$this->setRuntime($install_params['Runtime'] ?? 'unknown');
 
@@ -524,7 +522,7 @@ class Installer implements JsonSerializable {
 				case 'Runtime':
 					break;
 				default:
-					log_install_always('badkey', "$key => $value");
+					log_install_always('badkey', 'Ignoring unknown installer option');
 			}
 		}
 	}
@@ -554,8 +552,6 @@ class Installer implements JsonSerializable {
 		$this->snmpOptions = $this->getSnmpOptions();
 		$this->setAdminEmailAddress($this->getAdminEmailAddress());
 		$this->setMode($this->getMode());
-
-		log_install_high('', 'Installer::processParameters(' . clean_up_lines(json_encode($install_params)) . ')');
 
 		if (!empty($install_params)) {
 			$this->processParameters($install_params);
@@ -1224,8 +1220,6 @@ class Installer implements JsonSerializable {
 			if (db_table_exists('automation_networks')) {
 				$row = db_fetch_row('SELECT id, enabled FROM automation_networks LIMIT 1');
 
-				log_install_debug('automation', 'Network data: ' . clean_up_lines(var_export($row, true)));
-
 				if (!empty($row)) {
 					if ($row['enabled'] == 'on') {
 						$enabled = 1;
@@ -1329,7 +1323,6 @@ class Installer implements JsonSerializable {
 
 			$enabled = 0;
 			$network = '';
-			log_install_debug('automation', "getAutomationRange(): found '" . clean_up_lines(var_export($row, true)));
 
 			if (!empty($row)) {
 				$range = $row['subnet_range'];
@@ -1395,8 +1388,6 @@ class Installer implements JsonSerializable {
 			$options[$key] = $row['value'];
 		}
 
-		log_install_debug('snmp_options', 'Option array: ' . clean_up_lines(var_export($options, true)));
-
 		return $options;
 	}
 
@@ -1416,7 +1407,6 @@ class Installer implements JsonSerializable {
 		db_execute('DELETE FROM settings WHERE name like \'install_snmp_option_%\'');
 
 		log_install_medium('snmp_options', 'Updating snmp_options');
-		log_install_debug('snmp_options', 'Parameter data:' . clean_up_lines(var_export($param_snmp_options, true)));
 
 		$known_map = [
 			'SnmpVersion'         => 'snmp_version',
@@ -1445,8 +1435,6 @@ class Installer implements JsonSerializable {
 
 				if (array_key_exists($key, $known_snmp_options)) {
 					$bad_option = false;
-					log_install_high('snmp_options', 'snmp_option set:' . clean_up_lines(var_export($option_value, true)));
-					log_install_debug('snmp_options', "Set snmp_option: install_snmp_option_$key = $option_value");
 					set_install_config_option("install_snmp_option_$key", $option_value);
 				}
 			}
@@ -1706,7 +1694,6 @@ class Installer implements JsonSerializable {
 		db_execute("DELETE FROM settings WHERE name LIKE 'install_tp_%'");
 
 		log_install_medium('templates', 'setTemplates(): Updating templates');
-		log_install_debug('templates', 'setTemplates(): Parameter data:' . clean_up_lines(var_export($param_templates, true)));
 		log_install_debug('templates', 'setTemplates(): Template data:' . clean_up_lines(var_export($known_templates, true)));
 
 		$param_all = false;
@@ -1850,7 +1837,6 @@ class Installer implements JsonSerializable {
 		db_execute('DELETE FROM settings WHERE name like \'install_table_%\'');
 
 		log_install_medium('tables', 'setTables(): Updating Tables');
-		log_install_debug('tables', 'setTables(): Parameter data:' . clean_up_lines(var_export($param_tables, true)));
 
 		$param_all = false;
 
@@ -3886,163 +3872,6 @@ class Installer implements JsonSerializable {
 
 	// The following functions perform the leg work for installation
 
-	/**
-	 * refreshVendorDependencies() - runs composer install when the configured
-	 * composer binary reports the committed lock file is ahead of the
-	 * include/vendor tree.  A missing or failing composer is never fatal:
-	 * the vendor tree was complete enough to boot the installer, so the
-	 * outcome is logged and the install continues.
-	 */
-	private function refreshVendorDependencies() : void {
-		$composer = read_config_option('path_composer', true);
-
-		if (empty($composer) || !file_exists($composer)) {
-			return;
-		}
-
-		$env = [];
-
-		/* Composer refuses to run without a home for its configuration and
-		   cache.  The shared temporary directory is writable by every local
-		   user, so the fallback is a directory under the Cacti cache path that
-		   only the web server user can read or write.  That keeps the package
-		   cache in use instead of passing --no-cache, which still reads the
-		   Composer configuration from the home directory. */
-		if (getenv('COMPOSER_HOME') == '' && getenv('HOME') == '') {
-			$home = self::composerHome(CACTI_PATH_CACHE);
-
-			if ($home === false) {
-				log_install_always('', __('WARNING: Composer needs a private directory at %s that the web server user can create and own with mode 0700.  Run \'composer install --no-dev\' from the Cacti directory manually.', CACTI_PATH_CACHE . '/composer'));
-
-				return;
-			}
-
-			putenv('COMPOSER_HOME=' . $home);
-			$env = ['COMPOSER_HOME' => $home];
-		}
-
-		$command = self::composerInstallCommand($composer);
-		$result  = $this->runCommand([...$command, '--dry-run'], $env);
-		$check   = implode(PHP_EOL, $result['output']);
-
-		if ($result['exitCode'] !== 0) {
-			log_install_always('', __('WARNING: Composer could not be executed.  Run \'composer install\' from the Cacti directory manually and check its output.'));
-
-			return;
-		}
-
-		if (str_contains((string) $check, 'Nothing to install, update or remove')) {
-			log_install_always('', __('Composer dependencies are current, no vendor refresh needed.'));
-
-			return;
-		}
-
-		/* only a dry-run that lists package operations proves the vendor tree
-		   is stale; any other output means composer itself has a problem */
-		if (!preg_match('/Package operations: (\d+) installs?, (\d+) updates?, (\d+) removals?/', $check, $ops)) {
-			log_install_always('', __('WARNING: Composer could not determine the vendor state.  Run \'composer install\' from the Cacti directory manually and check its output.'));
-
-			return;
-		}
-
-		/* a checkout without vendor produces installs only.  Updates or
-		   removals mean the committed tree differs from the lock file; that
-		   is a repository question, not something to change during install */
-		if ($ops[1] == 0 || $ops[2] > 0 || $ops[3] > 0) {
-			log_install_always('', __('NOTE: Composer reports the vendor state as \'%s\'.  No refresh was attempted.', trim($ops[0])));
-
-			return;
-		}
-
-		// composer writes into include/vendor, or creates it under include/
-		$vendor_dir = CACTI_PATH_INCLUDE . '/vendor';
-		$write_path = is_dir($vendor_dir) ? $vendor_dir . '/' : CACTI_PATH_INCLUDE . '/';
-
-		if (!is_resource_writable($write_path)) {
-			log_install_always('', __('WARNING: Composer reports include/vendor is missing packages, but it is not writable by the web server.  Run \'composer install\' from the Cacti directory manually.'));
-
-			return;
-		}
-
-		log_install_always('', __('Refreshing Composer dependencies in include/vendor.'));
-
-		$result = $this->runCommand([...$command, '--no-progress'], $env);
-
-		if ($result['output'] !== []) {
-			log_install_debug('composer', implode(PHP_EOL, $result['output']));
-		}
-
-		if ($result['exitCode'] !== 0 || !is_file(CACTI_PATH_INCLUDE . '/vendor/autoload.php')) {
-			log_install_always('', __('WARNING: Composer refresh did not complete.  Run \'composer install\' from the Cacti directory manually.'));
-		} else {
-			log_install_always('', __('Composer dependencies refreshed.'));
-		}
-	}
-
-	/**
-	 * Builds the composer install command for the vendor refresh.  Only the
-	 * production packages are installed, from dist archives, and Composer
-	 * plugins and package scripts do not run as the web server user.
-	 *
-	 * @param string $composer The configured composer binary.
-	 *
-	 * @return list<string> The command and its arguments, without --dry-run.
-	 */
-	private static function composerInstallCommand(string $composer) : array {
-		return [
-			$composer,
-			'install',
-			'--no-interaction',
-			'--no-dev',
-			'--no-plugins',
-			'--no-scripts',
-			'--prefer-dist',
-			'--working-dir=' . CACTI_PATH_BASE,
-		];
-	}
-
-	/**
-	 * Returns the private Composer home under the Cacti cache path, creating
-	 * it with mode 0700 when it does not exist.
-	 *
-	 * @param string $cache_path The Cacti cache directory.
-	 *
-	 * @return string|false The directory, or false when it is a link, not a
-	 *                      directory, owned by another user, or cannot be
-	 *                      restricted to its owner.
-	 */
-	private static function composerHome(string $cache_path) : string|false {
-		$home = rtrim($cache_path, '/') . '/composer';
-
-		if (!file_exists($home) && !is_link($home) && !@mkdir($home, 0700)) {
-			return false;
-		}
-
-		clearstatcache(true, $home);
-
-		if (is_link($home) || !is_dir($home)) {
-			return false;
-		}
-
-		// Windows has no owner or mode bits to check
-		if (CACTI_SERVER_OS == 'win32') {
-			return $home;
-		}
-
-		// lstat() so a link swapped in after the checks above is not followed
-		$stat = lstat($home);
-
-		if ($stat === false || ($stat['mode'] & 0170000) !== 0040000 || (function_exists('posix_geteuid') && $stat['uid'] !== posix_geteuid())) {
-			return false;
-		}
-
-		if (($stat['mode'] & 0077) !== 0 && !chmod($home, 0700)) {
-			return false;
-		}
-
-		return $home;
-	}
-
 	private function install() : void {
 		$this->runReport = new \Cacti\Installer\RunReport();
 		$failure         = $this->runOperation('preflight', static fn () : string => implode(PHP_EOL, (new \Cacti\Installer\DependencyPreflight(CACTI_PATH_BASE))->report(static fn (string $warning) => log_install_always('', $warning))));
@@ -4074,9 +3903,11 @@ class Installer implements JsonSerializable {
 		if ($failure === '') {
 			$this->runOperation('csrf', fn () => $this->setCSRFSecret());
 
-			$this->refreshVendorDependencies();
-
-			$failure = $this->convertDatabase();
+			if (!install_validate_vendor_dependencies(CACTI_PATH_BASE)) {
+				$failure = __('Production dependencies are incomplete or differ from composer.lock. Run composer install --no-dev before retrying.');
+			} else {
+				$failure = $this->convertDatabase();
+			}
 
 			if ($failure === '') {
 				if ($this->mode == Installer::MODE_POLLER) {
@@ -4398,7 +4229,6 @@ class Installer implements JsonSerializable {
 
 		$this->setProgress(Installer::PROGRESS_AUTOMATION_START);
 		$automation_row = db_fetch_row('SELECT id, enabled, subnet_range FROM automation_networks ORDER BY id LIMIT 1');
-		log_install_debug('automation', 'Automation Row:' . clean_up_lines(var_export($automation_row, true)));
 
 		if (!empty($automation_row)) {
 			log_install_always('', __(
