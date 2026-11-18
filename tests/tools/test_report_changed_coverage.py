@@ -122,6 +122,22 @@ class CoverageEvidenceTest(unittest.TestCase):
                 source = '<?php\n' + directive + '\nreturn true;\n'
                 self.assertEqual(self.evaluate({3: 1}, (2, 3), source_text=source), 1)
 
+    WRAPPED = '<?php\nfunction example($a, $b) {\nreturn check($a,\n$b);\n}\n'
+
+    def test_unanalysed_wrapped_argument_fails_closed(self):
+        # Without the analyser a missing statement-like line may belong to an
+        # uninstrumented slice of the file, so it cannot be skipped.
+        self.assertEqual(self.evaluate({3: 1}, (3, 4), source_text=self.WRAPPED), 1)
+
+    def test_analysed_wrapped_argument_follows_the_clover_line_set(self):
+        self.assertEqual(self.evaluate({3: 1}, (3, 4), clover={3: 0}, source_text=self.WRAPPED), 0)
+        self.assertEqual(self.evaluate({3: 1}, (3, 4), clover={3: 0, 4: 0}, source_text=self.WRAPPED), 1)
+        self.assertEqual(self.evaluate({3: 1, 4: 1}, (3, 4), clover={3: 0, 4: 0}, source_text=self.WRAPPED), 0)
+
+    def test_clover_hits_cover_lines_without_other_evidence(self):
+        self.assertEqual(self.evaluate({}, (3, 4), clover={3: 2, 4: 2}, source_text=self.WRAPPED), 0)
+        self.assertEqual(self.evaluate(None, (3, 4), clover={3: 0, 4: 0}, source_text=self.WRAPPED), 1)
+
     def test_string_continuation_lines_need_no_opcode(self):
         for opener, closer in [("'", "'"), ('"', '"'), ('<<<SQL\n', '\nSQL'), ("<<<'SQL'\n", '\nSQL')]:
             with self.subTest(opener=opener):

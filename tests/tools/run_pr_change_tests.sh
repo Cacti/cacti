@@ -96,6 +96,9 @@ if [[ -f tests/fixtures/BoostBulkDrainFailureProbe.php ]]; then
 		run_probe ../BoostBulkDrainFailureProbe.php "boost-bulk-drain-$scenario" "$scenario" > /dev/null
 	done
 fi
+if [[ -f tests/fixtures/Core/TreeSortSave.php ]]; then
+	run_probe TreeSortSave.php TreeSortSave
+fi
 if [[ -f tests/fixtures/Core/TreeUserNames.php ]]; then
 	run_probe TreeUserNames.php tree-user-names
 fi
@@ -311,6 +314,7 @@ if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD --
 	XDEBUG_MODE=coverage "$php_binary" -d memory_limit=2G include/vendor/bin/pest --configuration="$coverage_dir/phpunit-changed.xml" \
 		--testsuite=Unit,Integration --coverage-clover="$coverage_dir/pest-clover.xml"
 	clover_args=(--clover "$coverage_dir/pest-clover.xml")
+	XDEBUG_MODE=coverage "$php_binary" tests/tools/test_normalize_request_coverage.php
 
 	# Raw Xdebug credits only the first line of a wrapped statement. Normalize the
 	# fixture and request evidence with the analyser that wrote the Clover report,
