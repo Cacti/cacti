@@ -1073,6 +1073,8 @@ function resequence_graphs(int $graph_template_id, int $local_graph_id = 0, bool
  * @param bool $sequence_only     Optional only perform a resequence on graphs that have a mismatch on graph items
  */
 function retemplate_graphs(int $graph_template_id, int $local_graph_id = 0, bool $sequence_only = false) : void {
+	$_SESSION['sess_gt_repairs'] = 0;
+
 	if (!$sequence_only || $local_graph_id > 0) {
 		if ($local_graph_id == 0) {
 			$graphs = db_fetch_assoc_prepared('SELECT id
@@ -1093,28 +1095,8 @@ function retemplate_graphs(int $graph_template_id, int $local_graph_id = 0, bool
 			}
 		}
 	} else {
-		$items = db_fetch_cell_prepared('SELECT COUNT(*)
-			FROM graph_templates_item
-			WHERE local_graph_id = 0
-			AND graph_template_id = ?',
-			[$graph_template_id]);
-
-		$graphs = array_rekey(
-			db_fetch_assoc_prepared('SELECT local_graph_id, COUNT(*) AS items
-				FROM graph_templates_item
-				WHERE graph_template_id = ?
-				AND local_graph_id > 0
-				GROUP BY local_graph_id
-				HAVING items != ?',
-				[$graph_template_id, $items]),
-			'local_graph_id', 'local_graph_id'
-		);
-
-		if (cacti_sizeof($graphs)) {
-			foreach ($graphs as $graph) {
-				resequence_graphs($graph_template_id, $graph, true);
-			}
-		}
+		// correct counts do not imply correct order or unique template ancestry
+		resequence_graphs($graph_template_id, 0, true);
 	}
 }
 
@@ -1314,8 +1296,7 @@ function change_graph_template(int $local_graph_id, int $graph_template_id, bool
 		}
 	}
 
-	// resolved only when an item has to be added, since most graphs already have every item
-	$source_items = null;
+	$source_items = graph_template_item_sources($local_graph_id, $graph_template_id);
 
 	if ($graph_template_id == 0) {
 		$template_items_list = $graph_items_list;
@@ -1373,9 +1354,6 @@ function change_graph_template(int $local_graph_id, int $graph_template_id, bool
 				}
 			} else {
 				// no graph item at this position, tack it on
-				// a new graph has no data sources yet; graph_template_connect_task_items() wires them
-				$source_items ??= $new_save ? [] : graph_template_item_sources($local_graph_id, $graph_template_id);
-
 				$save['id']           = 0;
 				$save['task_item_id'] = $source_items[$template_item['task_item_id']] ?? 0;
 
@@ -1523,8 +1501,7 @@ function update_graph_template_items(int $graph_template_id, int $graph_template
 
 		if (cacti_sizeof($graphs)) {
 			foreach ($graphs as $local_graph_id) {
-				// resolved only when this graph lacks the item
-				$source_items = null;
+				$source_items = graph_template_item_sources($local_graph_id, $graph_template_id);
 
 				$graph_items_list = db_fetch_assoc_prepared('SELECT *
 					FROM graph_templates_item
@@ -1584,8 +1561,6 @@ function update_graph_template_items(int $graph_template_id, int $graph_template
 							}
 						} else {
 							// no graph item at this position, tack it on
-							$source_items ??= graph_template_item_sources($local_graph_id, $graph_template_id);
-
 							$save['id']           = 0;
 							$save['task_item_id'] = $source_items[$template_item['task_item_id']] ?? 0;
 
