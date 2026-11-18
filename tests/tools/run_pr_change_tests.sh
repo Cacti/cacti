@@ -47,6 +47,15 @@ if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
 		run_probe RowGuardMatrix.php "row-guard-$mode" "$mode"
 	done
 fi
+if [[ -f tests/phpunit-changed-components.xml && -x include/vendor/bin/pest ]]; then
+	clover="$coverage_dir/changed-components.xml"
+	XDEBUG_MODE=coverage "$php_binary" -d memory_limit=1G include/vendor/bin/pest \
+		--configuration=tests/phpunit-changed-components.xml --colors=never --coverage-clover="$clover"
+	php_coverage+=("$clover")
+fi
+if [[ -f tests/fixtures/Core/DeviceRepositoryContracts.php ]]; then
+	run_probe DeviceRepositoryContracts.php DeviceRepositoryContracts
+fi
 if [[ -f tests/fixtures/Core/Auth/BoundaryContracts.php ]]; then
 	run_probe Auth/BoundaryContracts.php AuthBoundaryContracts
 fi
