@@ -84,6 +84,17 @@ try {
 	normalization_expect($normalized['hashes'] === $report['hashes'], 'Production source hashes are preserved');
 	normalization_expect($normalized['normalization']['input_sha256'] === hash('sha256', $bytes), 'Original raw evidence remains identifiable');
 	normalization_expect(file_get_contents($temporary . '/raw/request.json') === $bytes, 'Raw evidence is unchanged');
+	$windowsRoot = 'D:/a/cacti/cacti';
+	$windowsFile = $windowsRoot . '/tests/fixtures/Core/RequestCoverageNormalization.php';
+	$windows     = ['root' => $windowsRoot, 'coverage' => [$windowsFile => $raw[$fixture]],
+		'hashes'              => [$windowsFile => hash_file('sha256', $fixture)]];
+	mkdir($temporary . '/windows');
+	file_put_contents($temporary . '/windows/request.json', json_encode($windows, JSON_THROW_ON_ERROR));
+	normalization_expect(normalization_run($temporary . '/windows', $temporary . '/windows-normalized') === 0, 'Native Windows source paths relocate to the same checkout');
+	$relocated   = json_decode(file_get_contents($temporary . '/windows-normalized/request.json'), true, 512, JSON_THROW_ON_ERROR);
+	$windowsHits = array_keys(array_filter($relocated['coverage'][$windowsFile], static fn (int $hits): bool => $hits > 0));
+	sort($windowsHits);
+	normalization_expect($windowsHits === $expected, 'Relocated Windows evidence has the same executable line model');
 	// A reused coverage directory holds the normalizer's own earlier output; a second run replaces it.
 	copy($temporary . '/normalized/request.json', $temporary . '/normalized/stale.json');
 	normalization_expect(normalization_run($temporary . '/raw', $temporary . '/normalized') === 0, 'A previous normalized output directory is replaced');
@@ -109,6 +120,13 @@ try {
 	$report['root'] = $root . '/outside';
 	file_put_contents($temporary . '/raw/z-outside.json', json_encode($report, JSON_THROW_ON_ERROR));
 	normalization_expect(normalization_run($temporary . '/raw', $temporary . '/outside') !== 0, 'Files outside the recorded root are rejected');
+	// A probe that ran no in-scope source still writes a report. The merge step
+	// in run_pr_change_tests.sh iterates coverage and hashes as JSON objects.
+	mkdir($temporary . '/unused');
+	file_put_contents($temporary . '/unused/request.json', json_encode(['root' => $root, 'coverage' => new stdClass(), 'hashes' => new stdClass()], JSON_THROW_ON_ERROR));
+	normalization_expect(normalization_run($temporary . '/unused', $temporary . '/unused-normalized') === 0, 'A report without in-scope evidence normalizes');
+	$unused = json_decode(file_get_contents($temporary . '/unused-normalized/request.json'), false, 512, JSON_THROW_ON_ERROR);
+	normalization_expect($unused->coverage instanceof stdClass && $unused->hashes instanceof stdClass, 'Empty coverage and hashes stay JSON objects');
 	// PHPUnit writes no Clover report when no production PHP changed, as in a test-only pull request.
 	normalization_expect(normalization_run($temporary . '/raw', $temporary . '/no-scope', $temporary . '/absent.xml') === 0, 'Request reports without a Clover report pass when no production PHP changed');
 	normalization_expect(!file_exists($temporary . '/no-scope'), 'Without a Clover report nothing is normalized');
