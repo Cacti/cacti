@@ -265,6 +265,8 @@ if [[ -f tests/fixtures/Core/GroupUserSettings.php ]]; then
 		run_probe GroupUserSettings.php "group-user-settings-$mode" "$mode"
 	done
 fi
+run_probe ThemeNameHardening.php theme-name-hardening
+run_probe ThemeNameHardening.php theme-name-web-guard web-guard
 if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
 	run_probe BulkActionPostOnly.php bulk-action-post-only
 fi

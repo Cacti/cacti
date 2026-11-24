@@ -201,6 +201,10 @@ run_php_probe tests/fixtures/Core/SelectedItemsCoverage.php '^((automation_(grap
 
 run_probe tests/e2e/installer-coverage.sh '^(lib/installer\.php|cli/(install_cacti|upgrade_database)\.php|install/(functions|preflight|report|background|install)\.php|tests/e2e/installer)' 18277
 
+theme_name_files='^(auth_profile\.php|include/(global|global_session)\.php|include/themes/.*index\.php|include/themes/midwinter/update_hash\.php|lib/(boost|functions)\.php|tests/fixtures/Core/ThemeNameHardening\.php)'
+run_php_probe tests/fixtures/Core/ThemeNameHardening.php "$theme_name_files"
+run_php_probe tests/fixtures/Core/ThemeNameHardening.php "$theme_name_files" web-guard
+
 run_php_probe tests/fixtures/Installer/RetiredThemeCleanup.php '^(install/(functions\.php|upgrades/1_3_0\.php)|tests/fixtures/Installer/RetiredThemeCleanup\.php)'
 run_php_probe tests/fixtures/Installer/RrdcheckUserLogKeys.php '^(install/(functions\.php|upgrades/1_3_0\.php)|tests/fixtures/Installer/RrdcheckUserLogKeys\.php)'
 
