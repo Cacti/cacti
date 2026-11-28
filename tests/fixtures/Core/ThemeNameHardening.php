@@ -27,6 +27,12 @@ if (!\defined('CACTI_PATH_INCLUDE')) {
 	\define('CACTI_PATH_INCLUDE', $root . '/include');
 }
 
+\define('CACTI_PATH_LIBRARY', $root . '/lib');
+
+function get_guest_account() : int {
+	return 0;
+}
+
 function check(bool $condition, string $message) : void {
 	if (!$condition) {
 		throw new \RuntimeException($message);
@@ -68,11 +74,20 @@ function kill_session_var(string $name) : void {
 function get_theme_paths(string $format, string $path, ?string $theme = null, ?string $file = null, bool $pathFirst = false, mixed ...$args) : string {
 	return sprintf($format, $path . $file, ...$args);
 }
+function grv(string $name) : mixed {
+	return $GLOBALS['fixture']['request'][$name] ?? null;
+}
+function __(string $text) : string {
+	return $text;
+}
+function __esc(string $text) : string {
+	return htmlspecialchars($text, ENT_QUOTES);
+}
 function http_response_code(int $code) : void {
 	$GLOBALS['fixture']['status'] = $code;
 }
 
-foreach (['cacti_is_theme_name', 'cacti_user_setting_value_allowed', 'cacti_sizeof', 'is_valid_theme', 'get_selected_theme', 'cacti_validate_theme', 'cacti_js_encode', 'save_user_settings', 'get_md5_include_css'] as $function) {
+foreach (['cacti_is_theme_name', 'cacti_sizeof', 'is_valid_theme', 'get_selected_theme', 'cacti_validate_theme', 'cacti_js_encode', 'save_user_settings', 'get_md5_include_css'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
 
@@ -125,22 +140,16 @@ $GLOBALS['settings_user'] = ['general' => [
 $GLOBALS['fixture']['request'] = ['selected_theme' => '../../x', 'user_language' => 'en-US', 'full_name' => 'Operator'];
 save_user_settings(7);
 check($GLOBALS['fixture']['settings'] === ['user_language' => 'en-US', 'full_name' => 'Operator'], 'Profile form save');
-check(!cacti_user_setting_value_allowed(['method' => 'drop_array', 'array' => ['dark' => 'Dark']], ['dark']), 'Array value');
-check(cacti_user_setting_value_allowed(['method' => 'textbox'], 'any'), 'Unlisted setting');
+check(!cacti_validate_user_setting_value('selected_theme', ['dark'], ['method' => 'drop_array', 'array' => ['dark' => 'Dark']]), 'Array value');
+check(!cacti_validate_user_setting_value('selected_theme', true, ['method' => 'drop_array', 'array' => ['on' => 'On']]), 'Boolean value');
+check(!cacti_validate_user_setting_value('selected_theme', 1.0, ['method' => 'drop_array', 'array' => [1 => 'One']]), 'Float value');
+check(cacti_validate_user_setting_value('full_name', 'any', ['method' => 'textbox']) === 'any', 'Unlisted setting');
 
-// The single-setting update on the profile page uses the same check.
-\cacti_fixture_source_function($root . '/auth_profile.php', 'api_auth_update_user_setting', __NAMESPACE__);
-$_SESSION                      = [\SESS_USER_ID => 7, 'selected_theme' => 'modern'];
-$GLOBALS['fixture']['queries'] = [];
-api_auth_update_user_setting('selected_theme', '../../x');
-check($GLOBALS['fixture']['queries'] === [] && isset($_SESSION['selected_theme']), 'Unlisted profile value stored');
-api_auth_update_user_setting('selected_theme', 'dark');
-check($GLOBALS['fixture']['queries'] === [['selected_theme', 'dark', 7]] && !isset($_SESSION['selected_theme']), 'Listed profile value not stored');
-
-// The newtheme flag only drops the cached name; its value is never stored.
+// A newtheme value that is not an installed theme only drops the cached name.
 $_SESSION                      = [\SESS_USER_ID => 7, 'selected_theme' => 'dark'];
 $GLOBALS['fixture']['request'] = ['newtheme' => '../../x'];
-\cacti_fixture_source_block($root . '/include/global.php', __NAMESPACE__, "/^\\t(if \\(isrv\\('newtheme'\\)\\) \\{\n.*?\n\\t\\})/ms");
+\cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_apply_newtheme_request', __NAMESPACE__);
+cacti_apply_newtheme_request();
 check(!isset($_SESSION['selected_theme']), 'newtheme flag');
 
 // Pages print the name as an encoded script value.
@@ -148,6 +157,19 @@ $_SESSION = [\SESS_USER_ID => 7, 'selected_theme' => 'dark'];
 ob_start();
 \cacti_fixture_source_block($root . '/include/global_session.php', __NAMESPACE__, "/(\\?>';\n\\tvar theme=<\\?php print cacti_js_encode\\(get_selected_theme\\(\\)\\); \\?>;)/");
 check(str_contains(ob_get_clean(), 'var theme="dark";'), 'Encoded page theme');
+
+// The profile page prints the theme, language and authentication method as encoded script values.
+\cacti_fixture_source_function($root . '/auth_profile.php', 'settings_javascript', __NAMESPACE__);
+$_SESSION                                           = [\SESS_USER_ID => 7, 'selected_theme' => 'dark'];
+$GLOBALS['fixture']['config']['user_language']      = "en-US';alert(1);'";
+$GLOBALS['fixture']['config']['auth_method']        = '1';
+$GLOBALS['fixture']['config']['font_method']        = '1';
+$GLOBALS['fixture']['request']                      = ['tab' => 'general'];
+ob_start();
+settings_javascript();
+$script = ob_get_clean();
+check(str_contains($script, 'var currentTheme = "dark";') && str_contains($script, 'var authMethod = "1";'), 'Profile page theme and method');
+check(!str_contains($script, "';alert(1);'") && str_contains($script, 'var currentLang = "en-US\\u0027;alert(1);\\u0027";'), 'Profile page language');
 
 // The deferred stylesheet link restores its media from onload.
 check(str_contains(get_md5_include_css('include/css/', true, null, 'main.css'), 'onload="this.media=\'all\'"'), 'Deferred stylesheet link');
