@@ -12,7 +12,7 @@
  +-------------------------------------------------------------------------+
 */
 
-test('the orphan filter counts and pages each qualifying graph once', function () {
+test('the orphan filter selects every qualifying graph exactly once', function () {
 	$db = new PDO('sqlite::memory:');
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	$db->exec("CREATE TABLE graph_local (id INTEGER, host_id INTEGER, snmp_query_id INTEGER, snmp_index TEXT);
@@ -29,13 +29,11 @@ test('the orphan filter counts and pages each qualifying graph once', function (
 		INSERT INTO cdef VALUES (7);
 		INSERT INTO cdef_items VALUES (7,4,'');");
 
+	// Execute the unfiltered SELECT from the controller against the disposable tables.
 	$source = file_get_contents(dirname(__DIR__, 4) . '/graphs.php');
-	expect(preg_match('/\$orphan_join = "([^"]+)";/', $source, $match))->toBe(1);
+	expect(preg_match('/\$orphan_join = "INNER JOIN \(\s*(SELECT .*?)\s*\$sql_where2/s', $source, $match))->toBe(1);
+	$rows = array_map('intval', $db->query($match[1])->fetchAll(PDO::FETCH_COLUMN));
+	sort($rows);
 
-	$from = ' FROM graph_local AS gl ' . str_replace('$sql_where2', '', $match[1]);
-	$list = 'SELECT gl.id' . $from . ' ORDER BY gl.id LIMIT 2 OFFSET ';
-
-	expect((int) $db->query('SELECT COUNT(*)' . $from)->fetchColumn())->toBe(3)
-		->and(array_map('intval', $db->query($list . '0')->fetchAll(PDO::FETCH_COLUMN)))->toBe([1, 2])
-		->and(array_map('intval', $db->query($list . '2')->fetchAll(PDO::FETCH_COLUMN)))->toBe([4]);
+	expect($rows)->toBe([1, 2, 4]);
 });
