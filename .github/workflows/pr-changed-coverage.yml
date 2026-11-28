@@ -162,6 +162,8 @@ jobs:
             tests/Unit/DataCollection/Poller/ScriptServerRequestTest.php \
             tests/Unit/DataCollection/Poller/ScriptServerResponseTest.php \
             tests/Unit/Scripts/NetSnmpDiskStateFileTest.php
+          php include/vendor/bin/pest --configuration=tests/phpunit.xml \
+            tests/Unit/DataCollection/DataQuery/ScriptQueryCommandTest.php --filter 'keep Windows paths intact'
           php tests/fixtures/Core/CollectorEntrypointContracts.php cgi
       - name: Preserve native Windows evidence
         if: always()

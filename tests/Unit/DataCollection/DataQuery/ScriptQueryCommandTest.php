@@ -29,8 +29,12 @@ test('script query base commands keep Windows paths intact and refuse cmd.exe me
 
 	expect($result['accepted']['stock'])->toBe('C:\\php\\php.exe -q "C:\\Program Files (x86)\\Apache24\\htdocs\\cacti\\scripts\\ss_host_disk.php" "index"')
 		->and($result['accepted']['plain'])->toBe('c:\\php\\php.exe -q "C:\\Apache24\\htdocs\\cacti\\scripts\\query.php" ')
-		->and($result['rejected'])->toBe(array_fill(0, 7, ''))
-		->and($result['logs'])->toBe(7);
+		->and($result['rejected'])->toBe(array_fill(0, 8, ''))
+		->and($result['logs'])->toBe(8);
+
+	if (PHP_OS_FAMILY === 'Windows') {
+		expect($result['native_output'])->toBe(['selected fixture']);
+	}
 });
 
 test('a rejected script query path is never executed by test_data_source()', function () {

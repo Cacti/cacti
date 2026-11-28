@@ -75,8 +75,31 @@ $accepted = [
 
 $rejected = [];
 
-foreach (['|path_cacti|/scripts/a.php & calc', '|path_cacti|/scripts/a.php | more', '|path_cacti|/scripts/a.php > out', '|path_cacti|/scripts/a^b.php', '|path_cacti|/scripts/%PATH%.php', '"|path_cacti|/scripts/a.php', '|path_cacti|/../a.php'] as $path) {
+foreach (['|path_cacti|/scripts/a.php & calc', '|path_cacti|/scripts/a.php | more', '|path_cacti|/scripts/a.php > out', '|path_cacti|/scripts/a^b.php', '|path_cacti|/scripts/%PATH%.php', '"|path_cacti|/scripts/a.php', '|path_cacti|/../a.php', 'C:/Cacti[Lab]/query.php'] as $path) {
 	$rejected[] = get_script_query_path('', $path, 0);
 }
 
-print json_encode(['accepted' => $accepted, 'rejected' => $rejected, 'logs' => $GLOBALS['query_command_logs']], JSON_THROW_ON_ERROR) . "\n";
+$native_output = null;
+
+if (PHP_OS_FAMILY === 'Windows') {
+	$directory = sys_get_temp_dir() . '/Cacti path (test) ' . bin2hex(random_bytes(6));
+	mkdir($directory);
+	$script = $directory . '/query.php';
+
+	try {
+		file_put_contents($script, '<?php print "selected fixture";');
+		$command = get_script_query_path('', '"' . PHP_BINARY . '" -q "' . $script . '"', 0);
+		exec($command, $lines, $status);
+
+		if ($status !== 0) {
+			throw new \RuntimeException('Windows could not run the selected query script');
+		}
+
+		$native_output = $lines;
+	} finally {
+		unlink($script);
+		rmdir($directory);
+	}
+}
+
+print json_encode(['accepted' => $accepted, 'rejected' => $rejected, 'logs' => $GLOBALS['query_command_logs'], 'native_output' => $native_output], JSON_THROW_ON_ERROR) . "\n";
