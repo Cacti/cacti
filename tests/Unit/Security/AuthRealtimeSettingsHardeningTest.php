@@ -31,43 +31,10 @@
 
 $repoRoot = dirname(__DIR__, 3);
 
+require_once dirname(__DIR__, 2) . '/Helpers/SecurityTestHelpers.php';
+
 if (!function_exists('cacti_path_is_within')) {
 	require_once $repoRoot . '/lib/functions.php';
-}
-
-/**
- * Extract a named PHP function body from a source file for targeted assertions.
- */
-function extract_php_function_source(string $filePath, string $functionName) : string {
-	$src   = (string) file_get_contents($filePath);
-	$start = strpos($src, 'function ' . $functionName . '(');
-
-	if ($start === false) {
-		return '';
-	}
-
-	$bracePos = strpos($src, '{', $start);
-
-	if ($bracePos === false) {
-		return '';
-	}
-
-	$depth = 0;
-	$len   = strlen($src);
-
-	for ($i = $bracePos; $i < $len; $i++) {
-		if ($src[$i] === '{') {
-			$depth++;
-		} elseif ($src[$i] === '}') {
-			$depth--;
-
-			if ($depth === 0) {
-				return substr($src, $start, $i - $start + 1);
-			}
-		}
-	}
-
-	return '';
 }
 
 /**
@@ -104,42 +71,11 @@ function assert_source_slice_contains(string $src, string $startNeedle, string $
 	}
 }
 
-/**
- * Execute a self-contained PHP snippet in an isolated child process and decode JSON output.
- *
- * @return array<string, mixed>
- */
-function run_sec_isolated_php_json(string $code) : array {
-	$process = proc_open([PHP_BINARY], [
-		0 => ['pipe', 'r'],
-		1 => ['pipe', 'w'],
-		2 => ['pipe', 'w'],
-	], $pipes);
-
-	expect(is_resource($process))->toBeTrue();
-
-	fwrite($pipes[0], "<?php\nerror_reporting(E_ALL);\nini_set('display_errors', '0');\n" . $code);
-	fclose($pipes[0]);
-
-	$stdout = (string) stream_get_contents($pipes[1]);
-	$stderr = (string) stream_get_contents($pipes[2]);
-	fclose($pipes[1]);
-	fclose($pipes[2]);
-
-	$exitCode = proc_close($process);
-	expect($exitCode)->toBe(0, "Child PHP exited with {$exitCode}. STDERR: {$stderr}\nSTDOUT: {$stdout}");
-
-	$decoded = json_decode($stdout, true);
-	expect(is_array($decoded))->toBeTrue("Expected JSON object, got: {$stdout}\nSTDERR: {$stderr}");
-
-	return $decoded;
-}
-
 describe('lib/auth.php authorization hardening', function () use ($repoRoot) {
 	$authFile = $repoRoot . '/lib/auth.php';
 
 	it('requires enabled groups in cacti_authorize_has_realm()', function () use ($authFile) {
-		$fn = extract_php_function_source($authFile, 'cacti_authorize_has_realm');
+		$fn = cacti_test_extract_php_function($authFile, 'cacti_authorize_has_realm');
 
 		expect($fn)->not->toBe('')
 			->and($fn)->toContain('INNER JOIN user_auth_group AS uag')
@@ -148,7 +84,7 @@ describe('lib/auth.php authorization hardening', function () use ($repoRoot) {
 	});
 
 	it('fails closed in get_allowed_tree_content() when no trees are allowed or requested tree is denied', function () use ($authFile) {
-		$fn = extract_php_function_source($authFile, 'get_allowed_tree_content');
+		$fn = cacti_test_extract_php_function($authFile, 'get_allowed_tree_content');
 
 		expect($fn)->not->toBe('')
 			->and($fn)->toMatch('/if\s*\(\s*!cacti_sizeof\(\$trees\)\s*\)\s*\{\s*return\s+\[\]\s*;/s')
@@ -157,7 +93,7 @@ describe('lib/auth.php authorization hardening', function () use ($repoRoot) {
 	});
 
 	it('fails closed in get_allowed_branches() when no trees or no permitted devices exist', function () use ($authFile) {
-		$fn = extract_php_function_source($authFile, 'get_allowed_branches');
+		$fn = cacti_test_extract_php_function($authFile, 'get_allowed_branches');
 
 		expect($fn)->not->toBe('')
 			->and($fn)->toMatch('/if\s*\(\s*!cacti_sizeof\(\$trees\)\s*\)\s*\{[^}]*return\s+\[\]\s*;/s')
@@ -165,7 +101,7 @@ describe('lib/auth.php authorization hardening', function () use ($repoRoot) {
 	});
 
 	it('filters get_allowed_sites() by permitted devices and fails closed when none are allowed', function () use ($authFile) {
-		$fn = extract_php_function_source($authFile, 'get_allowed_sites');
+		$fn = cacti_test_extract_php_function($authFile, 'get_allowed_sites');
 
 		expect($fn)->not->toBe('')
 			->and($fn)->toContain('get_simple_device_perms($user_id)')
@@ -356,7 +292,7 @@ describe('user_admin.php session invalidation, permission token expiry, and filt
 	});
 
 	it('validates group filter as integer and constrains sort_column to an allowlist', function () use ($repoRoot) {
-		$userFn = extract_php_function_source($repoRoot . '/user_admin.php', 'user');
+		$userFn = cacti_test_extract_php_function($repoRoot . '/user_admin.php', 'user');
 
 		expect($userFn)->toMatch("/'group'\s*=>\s*\[\s*'filter'\s*=>\s*FILTER_VALIDATE_INT/s")
 			->and($userFn)->toContain("\$group_id = (int) get_request_var('group');")
@@ -377,7 +313,7 @@ describe('automation rules sensitive host credential column rejection', function
 	it('rejects all sensitive host SNMP credential columns and allows normal columns', function () use ($repoRoot) {
 		$authFile = var_export($repoRoot . '/lib/auth.php', true);
 
-		$res = run_sec_isolated_php_json(<<<PHP
+		$res = cacti_test_run_isolated_php_json(<<<PHP
 require_once {$authFile};
 
 \$sensitive = [
@@ -481,7 +417,7 @@ describe('lib/auth.php cookie lifecycle, basic auth, permission reset, and domai
 	$authFile = var_export($repoRoot . '/lib/auth.php', true);
 
 	it('hardens remember-me cookie parsing, revocation order, disabled-account rejection, and 90-day retention', function () use ($authFile) {
-		$res = run_sec_isolated_php_json(<<<PHP
+		$res = cacti_test_run_isolated_php_json(<<<PHP
 \$GLOBALS['events']         = [];
 \$GLOBALS['cell_queries']   = [];
 \$GLOBALS['exec_queries']   = [];
@@ -575,7 +511,7 @@ PHP);
 	});
 
 	it('revokes auth cache tokens on permission resets and ignores disabled groups in auth_user_has_access()', function () use ($authFile) {
-		$res = run_sec_isolated_php_json(<<<PHP
+		$res = cacti_test_run_isolated_php_json(<<<PHP
 \$_SESSION = ['sess_user_id' => 99];
 \$GLOBALS['exec_queries']  = [];
 \$GLOBALS['assoc_queries'] = [];
@@ -633,7 +569,7 @@ PHP);
 	});
 
 	it('hardens get_basic_auth_username(), auth_basic_session_recheck(), and cacti_auth_transition()', function () use ($authFile) {
-		$res = run_sec_isolated_php_json(<<<PHP
+		$res = cacti_test_run_isolated_php_json(<<<PHP
 \$config = [];
 \$GLOBALS['auth_method'] = '2';
 \$GLOBALS['guest_id']    = 50;
@@ -730,7 +666,7 @@ PHP);
 	});
 
 	it('rejects non-domain realms and unconfigured templates in domains_login_process()', function () use ($authFile) {
-		$res = run_sec_isolated_php_json(<<<PHP
+		$res = cacti_test_run_isolated_php_json(<<<PHP
 \$GLOBALS['req']        = [];
 \$GLOBALS['ldap_calls'] = 0;
 
