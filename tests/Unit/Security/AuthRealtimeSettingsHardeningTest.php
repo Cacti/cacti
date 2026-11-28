@@ -666,10 +666,11 @@ require_once {$authFile};
 \$prefersRemote = get_basic_auth_username();
 
 \$_SERVER = ['PHP_AUTH_USER' => 'phpuser'];
-\$allowsPhpAuth = get_basic_auth_username();
-\$config['auth_basic_allow_php_auth_user'] = false;
-\$blocksPhpAuth = get_basic_auth_username();
+\$defaultBlocksPhpAuth = get_basic_auth_username();
 \$config['auth_basic_allow_php_auth_user'] = true;
+\$optInAllowsPhpAuth = get_basic_auth_username();
+\$config['auth_basic_allow_php_auth_user'] = false;
+\$explicitBlocksPhpAuth = get_basic_auth_username();
 
 \$_SERVER = ['REMOTE_USER' => 'alice'];
 \$_SESSION = [];
@@ -695,26 +696,28 @@ cacti_auth_transition(10, 'login');
 \$dropUnbound = auth_basic_session_recheck('alice', ['id' => 10, 'enabled' => 'on', 'locked' => '']);
 
 echo json_encode([
-	'forgedHeaders'   => \$forgedHeaders,
-	'prefersRemote'   => \$prefersRemote,
-	'allowsPhpAuth'   => \$allowsPhpAuth,
-	'blocksPhpAuth'   => \$blocksPhpAuth,
-	'transitionBound' => \$transitionBound,
-	'keepValid'       => \$keepValid,
-	'keepGuest'       => \$keepGuest,
-	'dropChanged'     => \$dropChanged,
-	'dropDisabled'    => \$dropDisabled,
-	'dropLocked'      => \$dropLocked,
-	'dropUnbound'     => \$dropUnbound,
-	'destroyed'       => \$GLOBALS['destroyed'],
-	'restarted'       => \$GLOBALS['restarted'],
+	'forgedHeaders'         => \$forgedHeaders,
+	'prefersRemote'         => \$prefersRemote,
+	'defaultBlocksPhpAuth'  => \$defaultBlocksPhpAuth,
+	'optInAllowsPhpAuth'    => \$optInAllowsPhpAuth,
+	'explicitBlocksPhpAuth' => \$explicitBlocksPhpAuth,
+	'transitionBound'       => \$transitionBound,
+	'keepValid'             => \$keepValid,
+	'keepGuest'             => \$keepGuest,
+	'dropChanged'           => \$dropChanged,
+	'dropDisabled'          => \$dropDisabled,
+	'dropLocked'            => \$dropLocked,
+	'dropUnbound'           => \$dropUnbound,
+	'destroyed'             => \$GLOBALS['destroyed'],
+	'restarted'             => \$GLOBALS['restarted'],
 ]);
 PHP);
 
 		expect($res['forgedHeaders'])->toBeFalse()
 			->and($res['prefersRemote'])->toBe('realuser')
-			->and($res['allowsPhpAuth'])->toBe('phpuser')
-			->and($res['blocksPhpAuth'])->toBeFalse()
+			->and($res['defaultBlocksPhpAuth'])->toBeFalse()
+			->and($res['optInAllowsPhpAuth'])->toBe('phpuser')
+			->and($res['explicitBlocksPhpAuth'])->toBeFalse()
 			->and($res['transitionBound'])->toBe('alice')
 			->and($res['keepValid'])->toBeTrue()
 			->and($res['keepGuest'])->toBeTrue()

@@ -266,14 +266,15 @@ function get_basic_auth_username() {
 
 	/* REMOTE_USER and REDIRECT_REMOTE_USER are set by the web server's own
 	 * authentication module, so they take precedence. PHP populates PHP_AUTH_USER
-	 * by decoding the Authorization header itself; deployments whose web server
-	 * sets REMOTE_USER can disable it via config.php. Forgeable HTTP_-prefixed
-	 * client request headers are never trusted. */
+	 * by decoding the Authorization header itself without verifying credentials,
+	 * so it is disabled by default; deployments that require it can opt in via
+	 * $config['auth_basic_allow_php_auth_user'] = true in config.php. Forgeable
+	 * HTTP_-prefixed client request headers are never trusted. */
 	if (isset($_SERVER['REMOTE_USER']) && $_SERVER['REMOTE_USER'] !== '') {
 		$username = str_replace('\\', '\\\\', $_SERVER['REMOTE_USER']);
 	} elseif (isset($_SERVER['REDIRECT_REMOTE_USER']) && $_SERVER['REDIRECT_REMOTE_USER'] !== '') {
 		$username = str_replace('\\', '\\\\', $_SERVER['REDIRECT_REMOTE_USER']);
-	} elseif (isset($_SERVER['PHP_AUTH_USER']) && $_SERVER['PHP_AUTH_USER'] !== '' && ($config['auth_basic_allow_php_auth_user'] ?? true) !== false) {
+	} elseif (isset($_SERVER['PHP_AUTH_USER']) && $_SERVER['PHP_AUTH_USER'] !== '' && ($config['auth_basic_allow_php_auth_user'] ?? false) === true) {
 		$username = str_replace('\\', '\\\\', $_SERVER['PHP_AUTH_USER']);
 	} else {
 		$username = false;
