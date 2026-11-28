@@ -579,7 +579,7 @@ function update_poller_cache($data_source, $commit = false) {
 							}
 						}
 
-						if (isset($script_path)) {
+						if (isset($script_path) && $script_path !== false) {
 							$poller_items[] = api_poller_cache_item_add($data_source['host_id'], $host_fields, $data_source['id'], $data_input['rrd_step'], $action, get_data_source_item_name($output['data_template_rrd_id']), cacti_sizeof($outputs), $script_path);
 						}
 					}

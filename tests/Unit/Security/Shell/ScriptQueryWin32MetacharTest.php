@@ -20,7 +20,9 @@ $source = file_get_contents(dirname(__DIR__, 4) . '/lib/data_query.php');
 test('get_script_query_path strips cmd.exe metacharacters on win32 before quoting', function () use ($source) {
 	$start = strpos($source, 'function get_script_query_path(');
 	expect($start)->not->toBeFalse();
-	$body = substr($source, $start, 1200);
+	$end = strpos($source, "\n}", $start);
+	expect($end)->not->toBeFalse();
+	$body = substr($source, $start, $end - $start);
 
 	// the strip is gated to win32 and runs before cacti_escapeshellarg
 	$strip = strpos($body, "str_replace(array('\"', '&', '|', '^', '<', '>', '(', ')'), '', \$part)");
