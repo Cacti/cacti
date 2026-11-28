@@ -2767,10 +2767,8 @@ function api_clone_device_template($template_id, $template_name, $include_gt, $c
 
 										db_execute_prepared('UPDATE graph_templates_item
 											SET task_item_id = ?
-											WHERE task_item_id = ?
-											AND graph_template_id = ?
-											AND local_graph_id = 0',
-											[$dt_rrd_id, $rrd['data_template_rrd_id'], $new_gt]);
+											WHERE task_item_id = ?',
+											array($dt_rrd_id, $rrd['data_template_rrd_id']));
 									}
 								}
 

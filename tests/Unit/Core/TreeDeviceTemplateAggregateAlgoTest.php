@@ -174,12 +174,6 @@ test('core function regression contracts hold', function (string $relPath, strin
 		['WHERE hg.host_id = ?', '[$device_id, $device_template_id, $device_id]'],
 		[],
 	],
-	'api_clone_device_template scopes task_item_id UPDATE to cloned template' => [
-		'lib/api_device.php',
-		'function api_clone_device_template(',
-		['AND graph_template_id = ?', 'AND local_graph_id = 0', "[\$dt_rrd_id, \$rrd['data_template_rrd_id'], \$new_gt]"],
-		[],
-	],
 	'api_device_enable_devices avoids array_merge and cacti_sizeof on scalar count' => [
 		'lib/api_device.php',
 		'function api_device_enable_devices(',
@@ -662,6 +656,23 @@ PHP);
 		expect($found)->toBe([500, 501]);
 		$db->close();
 	}
+});
+
+test('cloning a data query remaps graph and template items that reference its old RRD item', function () use ($repoRoot) : void {
+	$source = file_get_contents($repoRoot . '/lib/api_device.php');
+	$body   = pr4ExtractFunctionBody($source, 'function api_clone_device_template(');
+	expect(preg_match("/db_execute_prepared\\('(?<sql>UPDATE graph_templates_item\\s+SET task_item_id = [^']+)'/", $body, $match))->toBe(1);
+
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER)');
+	$db->exec('INSERT INTO graph_templates_item VALUES
+		(1, 10, 0, 51), (2, 20, 0, 51), (3, 10, 101, 51), (4, 10, 102, 51), (5, 10, 103, 77)');
+
+	// The old RRD item can still be referenced by a template and by existing graphs.
+	$db->prepare($match['sql'])->execute([61, 51]);
+	$items = $db->query('SELECT task_item_id FROM graph_templates_item ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
+	expect(array_map('intval', $items))->toBe([61, 61, 61, 61, 77]);
 });
 
 /* =========================================================================
