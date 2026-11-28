@@ -2968,61 +2968,11 @@ function cactiIsPostActionUrl(href) {
 		"move_page_up",
 		"move_page_down"
 	],
-	"automation_templates.php": [
-		"item_movedown",
-		"item_moveup",
-		"movedown",
-		"moveup",
-		"item_add_agr",
-		"item_add_atr",
-		"item_add_ttr",
-		"item_remove_agr",
-		"item_remove_atr",
-		"item_remove_ttr",
-		"ajax_dnd",
-		"graph_dnd",
-		"tree_dnd",
-		"exitonchange"
-	],
-	"automation_graph_rules.php": [
-		"qedit"
-	],
-	"auth_profile.php": [
-		"logout_everywhere",
-		"clear_user_settings",
-		"reset_default"
-	],
-	"automation_snmp.php": [
-		"item_movedown",
-		"item_moveup",
-		"item_remove",
-		"ajax_dnd"
-	],
-	"cdef.php": [
-		"item_movedown",
-		"item_moveup",
-		"item_remove",
-		"ajax_dnd"
-	],
-	"color_templates.php": [
-		"item_movedown",
-		"item_moveup",
-		"item_remove",
-		"ajax_dnd"
-	],
-	"graph_templates.php": [
-		"ajax_dnd",
-		"input_remove"
-	],
-	"graphs.php": [
-		"ajax_dnd"
-	],
-	"vdef.php": [
-		"item_movedown",
-		"item_moveup",
-		"item_remove",
-		"ajax_dnd"
-	],
+	"automation_graph_rules.php": ["qedit"],
+	"automation_snmp.php": ["item_movedown", "item_moveup", "item_remove", "ajax_dnd"],
+	"cdef.php": ["item_movedown", "item_moveup", "item_remove", "ajax_dnd"],
+	"color_templates.php": ["item_movedown", "item_moveup", "item_remove", "ajax_dnd"],
+	"vdef.php": ["item_movedown", "item_moveup", "item_remove", "ajax_dnd"],
 	"reports.php": [
 		"send",
 		"remove_history",
