@@ -114,7 +114,9 @@ function sql($query, $params = array()) {
 }
 function get_data_query_array($id) { return $GLOBALS['xml']; }
 function call_remote_data_collector($poller_id, $url) { return $GLOBALS['dq_remote_response']; }
-function get_script_query_path($args, $script_path, $host_id) { return $args; }
+function get_script_query_path($args, $script_path, $host_id) {
+	return $script_path === 'unsupported' || $args === ($GLOBALS['dq_reject_args'] ?? null) ? false : $args;
+}
 function exec_into_array($command_line) {
 	if (!array_key_exists($command_line, $GLOBALS['script'])) throw new \RuntimeException('Unexpected script ' . $command_line);
 	return $GLOBALS['script'][$command_line];
@@ -219,7 +221,7 @@ function reset_fixture($count = 2) {
 	$GLOBALS['walks'] = array();
 	$GLOBALS['fail_second_walk'] = false;
 	$GLOBALS['dq_sessions'] = $GLOBALS['dq_purges'] = array();
-	unset($GLOBALS['dq_session_failure_size'], $GLOBALS['dq_automation_callback']);
+	unset($GLOBALS['dq_session_failure_size'], $GLOBALS['dq_automation_callback'], $GLOBALS['dq_reject_args']);
 	unset($GLOBALS['benchmark_walks']);
 	$inserts = array(
 		'data_local (id,host_id,snmp_query_id,snmp_index,orphan,data_template_id)' => array(),

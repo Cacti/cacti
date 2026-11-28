@@ -17,6 +17,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
+require_once dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
 $root = dirname(__DIR__, 3);
 require $root . '/include/global_constants.php';
 require $root . '/lib/functions.php';

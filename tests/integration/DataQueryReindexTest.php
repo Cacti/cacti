@@ -47,6 +47,35 @@ function cache_snapshot($table = 'host_snmp_cache') {
 	return sql('SELECT ' . $columns . ' FROM ' . $table . ' ORDER BY 1,2,3,4,5,6')->fetchAll(\PDO::FETCH_ASSOC);
 }
 
+test('rejected discovery commands leave the existing index cache intact', function ($args) {
+	$before = cache_snapshot();
+	$GLOBALS['dq_reject_args'] = $args;
+	expect(query_script_host(1, 1))->toBeFalse()->and(cache_snapshot())->toBe($before);
+})->with(['count', 'index', 'query ifName']);
+
+test('replacing a reindex command with an unsupported path retires it', function ($mode, $type, $count_arg, $expected) {
+	sql('UPDATE data_input SET type_id = ?', [$type]);
+	sql('UPDATE host_snmp_query SET reindex_method = ?', [$mode]);
+	$GLOBALS['xml']['script_function'] = 'sample';
+	$GLOBALS['xml']['arg_get'] = 'get';
+
+	if (!$count_arg) {
+		unset($GLOBALS['xml']['arg_num_indexes']);
+	}
+
+	update_reindex_cache(1, 1);
+	expect(sql('SELECT arg1 FROM poller_reindex ORDER BY arg1')->fetchAll(\PDO::FETCH_COLUMN))->toBe($expected);
+
+	$GLOBALS['xml']['script_path'] = 'unsupported';
+	update_reindex_cache(1, 1);
+	expect(cache_snapshot('poller_reindex'))->toBe([]);
+})->with([
+	'index count' => [DATA_QUERY_AUTOINDEX_INDEX_NUM_CHANGE, DATA_INPUT_TYPE_SCRIPT_QUERY, true, ['count']],
+	'index list' => [DATA_QUERY_AUTOINDEX_INDEX_NUM_CHANGE, DATA_INPUT_TYPE_SCRIPT_QUERY, false, ['index']],
+	'script server' => [DATA_QUERY_AUTOINDEX_INDEX_NUM_CHANGE, DATA_INPUT_TYPE_QUERY_SCRIPT_SERVER, true, ['sample count']],
+	'field values' => [DATA_QUERY_AUTOINDEX_FIELD_VERIFICATION, DATA_INPUT_TYPE_SCRIPT_QUERY, false, ['get ifName "1"', 'get ifName "2"']]
+]);
+
 test('a complete unchanged query preserves all data-source identities', function () {
 	expect(run_data_query(1, 1))->toBeTrue()
 		->and(sql('SELECT id,snmp_index,orphan FROM data_local ORDER BY id')->fetchAll(\PDO::FETCH_NUM))->toBe(array(array(1, '1', 0), array(2, '2', 0)))
