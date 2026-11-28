@@ -6,6 +6,7 @@ Backported changes
 -issue#8557: Avoid the PHP 8.4+ $http_response_header deprecation in cacti_http()
 -issue#8603: Restore RRDproxy encryption with the bundled phpseclib 3
 -issue#8604: Guard three divisors that are fatal on PHP 8 (aggregate color templates, report mail time, MySQL recommendations)
+-issue#8653: Keep quoted Windows data query paths intact and reject unsupported paths before running or caching them
 -issue#8839: Use non-backtracking Log Viewer regex search: supports grouping, alternatives, character classes, anchors, and basic quantifiers; unsupported PCRE constructs are treated as literal text.
 -issue#8853: Run Log Viewer regex searches through PCRE under a match limit instead of stepping every byte in PHP, keeping the NFA for lines that reach the limit, and parse the matcher on PHP 7.0
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
