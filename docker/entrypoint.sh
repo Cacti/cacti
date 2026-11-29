@@ -75,6 +75,10 @@ PHPCONFIG
     chown root:www-data "$config_tmp"
     chmod 0640 "$config_tmp"
     mv -nT "$config_tmp" /var/www/html/cacti/include/config.php
+    if [ ! -f /var/www/html/cacti/include/config.php ]; then
+        echo 'ERROR: could not publish a regular include/config.php' >&2
+        exit 1
+    fi
     rm -f "$config_tmp"
     trap - EXIT
 else
