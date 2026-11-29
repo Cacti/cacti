@@ -1,8 +1,5 @@
-# PHP-FPM image for the Cacti E2E stack. PHP 7.4 matches the 1.2.x branch
-# floor. Vendor tree is already committed under include/vendor, so Composer
-# is intentionally not installed here.
-
-FROM php:7.4-fpm-alpine
+# Exercise the release on PHP 8 using the maintenance CI image.
+FROM php:8.2.34-fpm-alpine3.24@sha256:67d419a46a0f68727fa387817eabb448db7ffc48ac8b6146adaa2009974324f4
 
 LABEL org.opencontainers.image.title="cacti-e2e-php" \
       org.opencontainers.image.source="https://github.com/Cacti/cacti" \
@@ -38,7 +35,8 @@ RUN set -eux; \
         net-snmp-dev \
         freetype-dev \
         libjpeg-turbo-dev \
-        oniguruma-dev; \
+        oniguruma-dev \
+        linux-headers; \
     docker-php-ext-configure gd --with-freetype --with-jpeg; \
     docker-php-ext-install -j"$(nproc)" \
         pdo_mysql \
