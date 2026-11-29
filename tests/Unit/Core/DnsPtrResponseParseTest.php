@@ -69,3 +69,17 @@ test('RDATA declared longer than the reply is rejected', function () {
 
 	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('');
 });
+
+test('get_dns_from_ip resolves a PTR answer and falls back to the IP on a short REFUSED reply', function () {
+	$responder = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/DnsResponder.php', 'ptr', 'refused'], [1 => ['pipe', 'w']], $pipes);
+	$server    = trim((string) fgets($pipes[1]));
+
+	try {
+		// The error handler throws even for @-suppressed warnings, as the 1.2.x handler logged them on PHP 8.
+		expect(get_dns_from_ip('192.168.1.10', $server, 2000))->toBe('HOST.EXAMPLE.COM')
+			->and(get_dns_from_ip('192.168.1.10', $server, 2000))->toBe('192.168.1.10');
+	} finally {
+		fclose($pipes[1]);
+		proc_close($responder);
+	}
+});
