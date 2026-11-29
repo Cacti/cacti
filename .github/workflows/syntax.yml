@@ -47,7 +47,7 @@ jobs:
           git -C "$GITHUB_WORKSPACE" archive --format=tar --prefix=cacti/ HEAD | gzip -n > cacti.tar.gz
           sha256sum cacti.tar.gz > cacti.tar.gz.sha256
         shell: bash
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cacti-candidate
           path: |
@@ -83,7 +83,7 @@ jobs:
         
     name: PHP ${{ matrix.php }} Test on ${{ matrix.php == '8.1' && 'ubuntu-22.04' || 'ubuntu-24.04' }}
     steps:
-    - uses: actions/download-artifact@v4
+    - uses: actions/download-artifact@v8
       with:
         name: cacti-candidate
         path: ${{ runner.temp }}/candidate
@@ -125,7 +125,9 @@ jobs:
 
     - name: Enable packages for the selected Apache PHP module
       run: |
-        sudo add-apt-repository -y ppa:ondrej/php
+        if [[ "${{ matrix.php }}" != 8.1 ]] && ! grep -Rqs 'ppa.launchpadcontent.net/ondrej/php' /etc/apt/sources.list.d; then
+          sudo add-apt-repository -y ppa:ondrej/php
+        fi
         sudo apt-get update -q
 
     - name: Install Apache and Tools
@@ -201,6 +203,12 @@ jobs:
       if: matrix.php == '8.1'
       run: bash tests/tools/check_maintenance_profiles.sh
 
+    - name: Install Cacti through the CLI
+      if: matrix.php != '8.1'
+      run: |
+        cd ${{ github.workspace }}
+        sudo php cli/install_cacti.php --accept-eula --install --force
+
     - name: Check install code for validity
       run: |
         cd ${{ github.workspace }}
@@ -210,12 +218,6 @@ jobs:
       run: |
         cd ${{ github.workspace }}
         sudo bash tests/tools/check_cli_version.sh
-
-    - name: Install Cacti through the CLI
-      if: matrix.php != '8.1'
-      run: |
-        cd ${{ github.workspace }}
-        sudo php cli/install_cacti.php --accept-eula --install --force
 
     - name: Audit the Installation Schema
       run: |
