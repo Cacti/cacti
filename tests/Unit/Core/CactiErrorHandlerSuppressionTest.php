@@ -65,7 +65,7 @@ function __(string $text, mixed ...$args) : string { return $text; }
 
 $source = file_get_contents(dirname(__DIR__, 3) . '/lib/functions.php');
 preg_match('/function CactiErrorHandler\(.*?^}\R/ms', $source, $matches);
-eval('namespace CactiErrorHandlerSuppressionTest;' . $matches[0]);
+eval('namespace CactiErrorHandlerSuppressionTest;' . $matches[0]); // NOSONAR evaluates Cacti's own lib/functions.php source to sandbox the handler against namespaced stubs
 
 beforeEach(function () {
 	$GLOBALS['ceh_log_calls']       = [];
