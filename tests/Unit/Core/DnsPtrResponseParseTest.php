@@ -1,0 +1,64 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+namespace DnsPtrResponseParseTest;
+
+function cacti_strtoupper(string $string) : string {
+	return strtoupper($string);
+}
+
+$source = file_get_contents(dirname(__DIR__, 3) . '/lib/functions.php');
+preg_match('/function get_dns_parse_ptr_response\(.*?^}\R/ms', $source, $matches);
+
+eval('namespace DnsPtrResponseParseTest;' . $matches[0]);
+
+// The query get_dns_from_ip() sends for 192.168.1.10.
+const QUERY = "12\1\0\0\1\0\0\0\0\0\0\00210\0011\003168\003192\7in-addr\4arpa\0\0\x0C\0\1";
+
+/**
+ * Builds a reply that echoes the query and carries one PTR answer.
+ */
+function ptr_reply(string $rdata) : string {
+	return QUERY . "\xC0\x0C\0\x0C\0\1\0\0\x0E\x10" . pack('n', strlen($rdata)) . $rdata;
+}
+
+beforeEach(function () {
+	set_error_handler(function (int $level, string $message) : bool {
+		throw new \ErrorException($message, 0, $level);
+	});
+});
+
+afterEach(function () {
+	restore_error_handler();
+});
+
+test('a PTR answer yields the upper cased hostname', function () {
+	$reply = ptr_reply("\4host\7example\3com\0");
+
+	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('HOST.EXAMPLE.COM');
+});
+
+test('an error reply shorter than the query is rejected without a warning', function () {
+	// A REFUSED header with no question or answer section.
+	$reply = "12\x81\x05\0\0\0\0\0\0\0\0";
+
+	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('');
+});
+
+test('a reply truncated inside the hostname is rejected without a warning', function () {
+	$reply = substr(ptr_reply("\4host\7example\3com\0"), 0, -6);
+
+	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('');
+});
+
+test('a compression pointer in the hostname is rejected rather than misread', function () {
+	$reply = ptr_reply("\4host\xC0\x0C");
+
+	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('');
+});

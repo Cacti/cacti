@@ -7479,44 +7479,63 @@ function get_dns_from_ip(string $ip, string $dns, int $timeout = 1000) : string 
 		return $ip;
 	}
 
-	// parse the response and find the response type
-	$type = @unpack('s', substr($response, $requestsize + 2));
+	$host = get_dns_parse_ptr_response($response, $requestsize);
 
-	if (isset($type[1]) && $type[1] == 0x0C00) {
-		// set up our variables
-		$host = '';
-		$len  = 0;
-
-		/* set our pointer at the beginning of the hostname uses the request
-		   size from earlier rather than work it out.
-		*/
-		$position = $requestsize + 12;
-
-		// reconstruct the hostname
-		do {
-			// get segment size
-			$len = unpack('c', substr($response, $position));
-
-			if ($len === false) {
-				break;
-			}
-
-			// null terminated string, so length 0 = finished
-			if ($len[1] == 0) {
-				// return the hostname, without the trailing '.'
-				return cacti_strtoupper(substr($host, 0, strlen($host) - 1));
-			}
-
-			// add the next segment to our host
-			$host .= substr($response, $position + 1, $len[1]) . '.';
-
-			// move pointer on to the next segment
-			$position += $len[1] + 1;
-		} while ($len != false);
+	if ($host !== '') {
+		return $host;
 	}
 
 	// error - return the hostname
 	return cacti_strtoupper($ip);
+}
+
+/**
+ * Extracts the hostname from the reply to a reverse (PTR) DNS query. The
+ * reply echoes the query ahead of its answer, so the answer is located from
+ * the size of the query rather than by walking the question section.
+ *
+ * @param string $response    The raw DNS reply
+ * @param int    $requestsize The size of the query that was sent
+ *
+ * @return string The upper cased hostname, or '' when the reply carries no usable PTR answer
+ */
+function get_dns_parse_ptr_response(string $response, int $requestsize) : string {
+	$length = strlen($response);
+
+	/* The answer TYPE follows its 2 byte compressed NAME. Error replies such
+	 * as REFUSED or SERVFAIL can be shorter than the query and have no answer. */
+	if ($length < $requestsize + 4) {
+		return '';
+	}
+
+	$type = unpack('s', substr($response, $requestsize + 2, 2));
+
+	if ($type === false || $type[1] != 0x0C00) {
+		return '';
+	}
+
+	// skip NAME, TYPE, CLASS, TTL and RDLENGTH to reach the hostname
+	$host     = '';
+	$position = $requestsize + 12;
+
+	while ($position < $length) {
+		$len = ord($response[$position]);
+
+		// null terminated, return the hostname without the trailing '.'
+		if ($len == 0) {
+			return cacti_strtoupper(substr($host, 0, -1));
+		}
+
+		// labels are at most 63 bytes, larger values are compression pointers, which this parser does not follow
+		if ($len > 63 || $position + 1 + $len > $length) {
+			return '';
+		}
+
+		$host .= substr($response, $position + 1, $len) . '.';
+		$position += $len + 1;
+	}
+
+	return '';
 }
 
 function poller_maintenance() : void {
