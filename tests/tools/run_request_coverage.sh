@@ -102,3 +102,8 @@ run_probe tests/e2e/basic_auth_identity_docker.sh '^(include/(auth|global)\.php|
 
 run_probe tests/tools/run_discovery_request_coverage.sh '^(poller_automation\.php|automation_graph_rules\.php|lib/api_automation\.php|tests/e2e/discovery/|tests/Unit/Core/Automation/|tests/Coverage/DiscoveryWorkerPingCoverageTest\.php|tests/fixtures/(discovery_|automation_matching_)|tests/Helpers/(SourceSlice|RequestCoverage|IsolatedProbe)\.php|tests/tools/(run_discovery_request_coverage\.sh|verify_discovery_coverage\.py))' 18278
 run_php_probe tests/Unit/fixtures/document_direction_probe.php '^(include/global_languages\.php|include/top_general_header\.php|lib/auth\.php|tests/Unit/fixtures/(document_direction_probe|i18n_probe_bootstrap)\.php)'
+
+user_settings_realtime_files='^(auth_profile\.php|graph_realtime\.php|lib/(functions|html_tree|user_setting_validation)\.php|tests/fixtures/Core/UserSettingsAndRealtimeHardening\.php)$'
+for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied; do
+	run_php_probe tests/fixtures/Core/UserSettingsAndRealtimeHardening.php "$user_settings_realtime_files" "$mode"
+done
