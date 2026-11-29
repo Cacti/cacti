@@ -39,7 +39,7 @@ test('concurrent password attempts across names share an address budget', functi
 	}
 	$counts = array_count_values(throttleTestAttempts($requests));
 	expect($counts['allow'])->toBe(6)->and($counts['deny'])->toBe(2);
-})->skip(!getenv('CACTI_THROTTLE_TEST_DATABASE'), 'Requires a disposable Cacti database.');
+})->group('throttle-database')->skip(!getenv('CACTI_THROTTLE_TEST_DATABASE'), 'Requires a disposable Cacti database.');
 
 test('one normalized identifier has a separate budget at each trusted client address', function () {
 	$ip      = throttleTestAddress();
@@ -50,7 +50,7 @@ test('one normalized identifier has a separate budget at each trusted client add
 	]);
 	expect(array_count_values(array_slice($results, 0, 3)))->toMatchArray(['allow' => 2, 'deny' => 1])
 		->and(array_slice($results, 3))->toBe(['allow', 'allow']);
-})->skip(!getenv('CACTI_THROTTLE_TEST_DATABASE'), 'Requires a disposable Cacti database.');
+})->group('throttle-database')->skip(!getenv('CACTI_THROTTLE_TEST_DATABASE'), 'Requires a disposable Cacti database.');
 
 test('untrusted forwarded addresses share the peer budget and expiry restores access', function () {
 	$peer     = throttleTestAddress();
@@ -62,11 +62,11 @@ test('untrusted forwarded addresses share the peer budget and expiry restores ac
 	expect(array_count_values(throttleTestAttempts($requests, 3)))->toMatchArray(['allow' => 2, 'deny' => 1]);
 	sleep(3);
 	expect(throttleTestAttempts([[$peer, '', 'Pat']], 3))->toBe(['allow']);
-})->skip(!getenv('CACTI_THROTTLE_TEST_DATABASE'), 'Requires a disposable Cacti database.');
+})->group('throttle-database')->skip(!getenv('CACTI_THROTTLE_TEST_DATABASE'), 'Requires a disposable Cacti database.');
 
 test('successful overlapping logins release only their own reservation in the same window', function () {
 	expect(throttleTestAttempts([[throttleTestAddress(), '', '--reservations']], 2))->toBe(['ok']);
-})->skip(!getenv('CACTI_THROTTLE_TEST_DATABASE'), 'Requires a disposable Cacti database.');
+})->group('throttle-database')->skip(!getenv('CACTI_THROTTLE_TEST_DATABASE'), 'Requires a disposable Cacti database.');
 
 function throttleTestBrowserLogin(string $password) : array {
 	$url = getenv('CACTI_THROTTLE_TEST_URL');

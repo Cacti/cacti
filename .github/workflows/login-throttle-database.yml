@@ -1,0 +1,76 @@
+name: Login throttle database integration
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/login-throttle-database.yml'
+      - 'auth_login.php'
+      - 'lib/Auth/LoginThrottle.php'
+      - 'tests/integration/LoginThrottleTest.php'
+      - 'tests/integration/fixtures/LoginThrottleAttempt.php'
+      - 'cacti.sql'
+      - 'install/upgrades/1_3_0.php'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      mariadb:
+        # Copied by ci-images.yml; services pull before any step can set a mirror.
+        image: ghcr.io/cacti/ci-images/mariadb:11.4@sha256:611a2fcc5fa7c6ceb8644c6f74b25ede004ff6c3a6b38c8f8c23d3bbf6c26430
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: throttle_test_ci
+          MARIADB_USER: cacti
+          MARIADB_PASSWORD: cacti
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP 8.4
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.4'
+          coverage: none
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          dependency-mode: locked
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Exercise overlapping attempts on independent database connections
+        env:
+          CACTI_THROTTLE_TEST_DATABASE: throttle_test_ci
+          MYSQL_PWD: cacti
+        run: |
+          mysql --host=127.0.0.1 --user=cacti "$CACTI_THROTTLE_TEST_DATABASE" < cacti.sql
+          test ! -e include/config.php
+          cat > include/config.php <<'PHP'
+          <?php
+          $database_type = 'mysql';
+          $database_hostname = '127.0.0.1';
+          $database_default = getenv('CACTI_THROTTLE_TEST_DATABASE');
+          $database_username = 'cacti';
+          $database_password = getenv('MYSQL_PWD');
+          $url_path = '/';
+          $poller_id = 1;
+          PHP
+          include/vendor/bin/pest --configuration=tests/phpunit.xml --group=throttle-database \
+            --fail-on-skipped --fail-on-empty-test-suite tests/integration/LoginThrottleTest.php
