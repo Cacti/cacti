@@ -4406,9 +4406,11 @@ function move_item_up($table_name, $current_id, $group_query = '') {
  * @return array (array) an array containing the command output.
  */
 function exec_into_array($command_line, &$exit_code = null) {
-	$out       = array();
-	$exit_code = 0;
-	exec($command_line, $out, $exit_code);
+	$out = array();
+	$err = 0;
+	exec($command_line,$out,$err);
+
+	$exit_code = $err;
 
 	return array_values($out);
 }
