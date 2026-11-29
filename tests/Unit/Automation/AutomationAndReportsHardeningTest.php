@@ -514,15 +514,16 @@ describe('reports authorization, scheduling, and tree expansion', function () us
 			->and($treeBody)->toContain('reports_graph_area($nested_graphs,');
 	});
 
-	it('converts PNG streams to JPEG and GIF in memory without /tmp scratch files and escapes device messages', function () use ($repoRoot, $reportsSource) {
+	it('converts PNG streams to JPEG and GIF in memory without /tmp scratch files and avoids double-escaping raise_message() arguments', function () use ($repoRoot, $reportsSource) {
 		$reportsPath = var_export($repoRoot . '/lib/reports.php', true);
 
 		expect($reportsSource)->not->toContain("'/tmp/' . time()")
 			->and($reportsSource)->not->toContain('imagedestroy(');
 
 		$addDevBody = automation_reports_function_body($reportsSource, 'function reports_add_devices(');
-		expect($addDevBody)->toContain("__esc('Device \\'%s\\' successfully added to Report.', \$description)")
-			->and($addDevBody)->toContain("__esc('Device \\'%s\\' not added to Report as it already exists on report.', \$description)");
+		expect($addDevBody)->toContain("__('Device \\'%s\\' successfully added to Report.', \$description)")
+			->and($addDevBody)->toContain("__('Device \\'%s\\' not added to Report as it already exists on report.', \$description)")
+			->and($addDevBody)->not->toContain('__esc(');
 
 		$result = automation_reports_run_isolated(<<<PHP
 			require_once {$reportsPath};
