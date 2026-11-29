@@ -37,6 +37,11 @@ $GLOBALS['config'] = array(
 
 require_once $root . '/include/global_constants.php';
 require_once $root . '/lib/functions.php';
+require_once $root . '/lib/user_setting_validation.php';
+
+function get_guest_account() {
+	return 0;
+}
 
 function db_execute_prepared($sql, $params = array()) {
 	$GLOBALS['queries'][] = array(preg_replace('/\s+/', ' ', $sql), $params);
