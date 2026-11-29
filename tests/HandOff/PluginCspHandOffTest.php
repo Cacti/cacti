@@ -14,28 +14,24 @@
  * a Playwright TypeScript spec (csp-plugins.spec.ts). Pest cannot exercise
  * those directly. Instead, this file pins the contract each layer relies on:
  *
- *   1. Plugin staging copies sources from /opt/cacti-plugins into the
- *      bind-mounted plugins/<dir>, lands setup.php at the expected path,
- *      preserves world-readable permissions for the php-fpm user, and
- *      is idempotent unless CACTI_FORCE_PLUGINS=1 forces a wipe.
- *   2. A plugin_config row at status=1 is recognized by Cacti's plugin API
+ *   1. A plugin_config row at status=1 is recognized by Cacti's plugin API
  *      (api_plugin_get_dependencies parses INFO) but does NOT fire the
  *      activate hook. Status 1 = installed-not-active in lib/plugins.php;
  *      status 5 = active, which the harness explicitly avoids.
- *   3. A synthetic CSP report POST body parses with the same field
+ *   2. A synthetic CSP report POST body parses with the same field
  *      extraction the Playwright listener performs (document-uri,
  *      source-file, violated-directive). The TS listener uses JSON.parse
  *      and reads csp-report.* keys; this test mirrors that walk in PHP
  *      so a future change to the report schema breaks both layers
  *      together rather than diverging silently.
- *   4. The Playwright spec's request matcher (/\/csp_report\.php(\?|$)/)
+ *   3. The Playwright spec's request matcher (/\/csp_report\.php(\?|$)/)
  *      resolves correctly under the docker $url_path setting that
  *      entrypoint.sh writes ('/'). A non-root url_path (e.g. /cacti)
  *      would prefix the report endpoint and miss the listener regex;
  *      this test pins that pairing so the bash and the TS stay aligned.
  *
- * Scope: file-system + parsing only. No DB, no network, no docker. The
- * harness uses tmp dirs to fake /opt/cacti-plugins and the bind mount.
+ * Scope: file-system + parsing only. No DB, no network, no docker. The Compose workflow
+ * exercises plugin staging against both running containers.
  */
 
 if (!function_exists('cacti_log')) {
@@ -72,55 +68,6 @@ function _handoff_rmrf($path) {
 		return;
 	}
 	unlink($path);
-}
-
-/**
- * Replicates entrypoint.sh step 4: copy /opt/cacti-plugins/<plugin>/. into
- * <cacti>/plugins/<plugin>/, skip when the destination already exists
- * unless $force is true. Returns the final destination path.
- */
-function _handoff_stage_plugin($srcRoot, $dstRoot, $plugin, $force) {
-	$src = $srcRoot . '/' . $plugin;
-	$dst = $dstRoot . '/' . $plugin;
-	if (!is_dir($src)) {
-		return null;
-	}
-	if (is_dir($dst) && !$force) {
-		return $dst;
-	}
-	if (is_dir($dst)) {
-		_handoff_rmrf($dst);
-	}
-	mkdir($dst, 0755, true);
-	$it = new RecursiveIteratorIterator(
-		new RecursiveDirectoryIterator($src, RecursiveDirectoryIterator::SKIP_DOTS),
-		RecursiveIteratorIterator::SELF_FIRST
-	);
-	foreach ($it as $f) {
-		$rel = substr($f->getPathname(), strlen($src) + 1);
-		$target = $dst . '/' . $rel;
-		if ($f->isDir()) {
-			if (!is_dir($target)) {
-				mkdir($target, 0755, true);
-			}
-		} else {
-			copy($f->getPathname(), $target);
-		}
-	}
-	/* Mirror the chmod -R a+rX in entrypoint.sh step 6. The bash uses
-	 * a+rX (read for everyone, execute only on dirs). PHP has no exact
-	 * equivalent; walking the tree and OR-ing in 0444/0555 is the
-	 * faithful translation. */
-	$walk = new RecursiveIteratorIterator(
-		new RecursiveDirectoryIterator($dst, RecursiveDirectoryIterator::SKIP_DOTS),
-		RecursiveIteratorIterator::SELF_FIRST
-	);
-	foreach ($walk as $f) {
-		$cur = fileperms($f->getPathname()) & 07777;
-		$mode = $f->isDir() ? ($cur | 0555) : ($cur | 0444);
-		chmod($f->getPathname(), $mode);
-	}
-	return $dst;
 }
 
 /**
@@ -184,62 +131,7 @@ function _handoff_listener_matches_url($url) {
 	return (bool) preg_match('#/csp_report\.php(\?|$)#', $url);
 }
 
-/* ---- 1. plugin staging contract ---- */
-
-test('staging copies setup.php into the bind-mounted plugins dir', function () {
-	$srcRoot = _handoff_make_tmp_root('handoff-src');
-	$dstRoot = _handoff_make_tmp_root('handoff-dst');
-	try {
-		mkdir($srcRoot . '/thold', 0755, true);
-		file_put_contents($srcRoot . '/thold/setup.php', "<?php /* thold setup */\n");
-		file_put_contents($srcRoot . '/thold/INFO', "[info]\nrequires = settings:1.1\n");
-
-		$dst = _handoff_stage_plugin($srcRoot, $dstRoot, 'thold', false);
-
-		expect($dst)->toBe($dstRoot . '/thold');
-		expect(file_exists($dst . '/setup.php'))->toBeTrue();
-		expect(file_exists($dst . '/INFO'))->toBeTrue();
-
-		/* The php-fpm user is www-data, not the runner. The bash chmods
-		 * a+rX; here we assert the world-read bit is present on files
-		 * and world-read+execute on directories. */
-		$fileMode = fileperms($dst . '/setup.php') & 07777;
-		$dirMode  = fileperms($dst) & 07777;
-		expect($fileMode & 0004)->toBe(0004);
-		expect($dirMode & 0005)->toBe(0005);
-	} finally {
-		_handoff_rmrf($srcRoot);
-		_handoff_rmrf($dstRoot);
-	}
-});
-
-test('staging is idempotent unless CACTI_FORCE_PLUGINS=1', function () {
-	$srcRoot = _handoff_make_tmp_root('handoff-src');
-	$dstRoot = _handoff_make_tmp_root('handoff-dst');
-	try {
-		mkdir($srcRoot . '/monitor', 0755, true);
-		file_put_contents($srcRoot . '/monitor/setup.php', "<?php /* v1 */\n");
-
-		_handoff_stage_plugin($srcRoot, $dstRoot, 'monitor', false);
-
-		/* Edit the destination as a host developer would. A re-run with
-		 * force=false must leave the edit in place. */
-		$dst = $dstRoot . '/monitor/setup.php';
-		file_put_contents($dst, "<?php /* host edit */\n");
-		_handoff_stage_plugin($srcRoot, $dstRoot, 'monitor', false);
-		expect(file_get_contents($dst))->toContain('host edit');
-
-		/* Same call with force=true (CACTI_FORCE_PLUGINS=1) must wipe
-		 * the destination and replace it with the image's source. */
-		_handoff_stage_plugin($srcRoot, $dstRoot, 'monitor', true);
-		expect(file_get_contents($dst))->toContain('v1');
-	} finally {
-		_handoff_rmrf($srcRoot);
-		_handoff_rmrf($dstRoot);
-	}
-});
-
-/* ---- 2. plugin_config row at status=1 contract ---- */
+/* ---- 1. plugin_config row at status=1 contract ---- */
 
 test('plugin at status=1 is visible to api_plugin_get_dependencies but activate is not fired', function () {
 	$pluginsRoot = _handoff_make_tmp_root('handoff-plugins');
@@ -273,7 +165,7 @@ test('plugin at status=1 is visible to api_plugin_get_dependencies but activate 
 	}
 });
 
-/* ---- 3. CSP report body parsing parity with the TS listener ---- */
+/* ---- 2. CSP report body parsing parity with the TS listener ---- */
 
 test('synthetic CSP report POST body parses with the listener field walk', function () {
 	$body = json_encode(array(
@@ -314,7 +206,7 @@ test('Reporting API body shape (no csp-report wrapper) still extracts directive 
 	expect($walk['source'])->toBe('http://localhost:8080/plugins/monitor/monitor.js');
 });
 
-/* ---- 4. url_path → /csp_report.php route resolution ---- */
+/* ---- 3. url_path → /csp_report.php route resolution ---- */
 
 test('listener regex matches /csp_report.php under the docker url_path setting', function () {
 	/* entrypoint.sh writes $url_path = '/' (step 1, sed rule for
