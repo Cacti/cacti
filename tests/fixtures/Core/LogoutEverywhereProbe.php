@@ -38,6 +38,11 @@ function session_id() {
 	return 'current-session-id';
 }
 
+function get_guest_account() {
+	return 0;
+}
+
+\cacti_fixture_source_function($root . '/lib/user_setting_validation.php', 'cacti_user_is_guest_account', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/auth_profile.php', 'api_auth_logout_everywhere', __NAMESPACE__);
 
 function logout_everywhere($user_id) {
