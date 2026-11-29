@@ -58,7 +58,7 @@ jobs:
 
   check:
     needs: archive
-    runs-on: ${{ matrix.php == '8.1' && 'ubuntu-22.04' || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.php == '8.1' && 'ubuntu-22.04' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -81,7 +81,7 @@ jobs:
           - 3306:3306
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
         
-    name: PHP ${{ matrix.php }} Test on ${{ matrix.php == '8.1' && 'ubuntu-22.04' || 'ubuntu-latest' }}
+    name: PHP ${{ matrix.php }} Test on ${{ matrix.php == '8.1' && 'ubuntu-22.04' || 'ubuntu-24.04' }}
     steps:
     - uses: actions/download-artifact@v4
       with:
@@ -123,15 +123,21 @@ jobs:
     - name: Check PHP syntax
       run: find . -path './tests/vendor' -prune -o -name '*.php' -print0 | xargs -0 -P 4 -n 1 php -l > /dev/null
 
-    - name: Update package index
-      run: sudo apt-get update -q
+    - name: Enable packages for the selected Apache PHP module
+      run: |
+        sudo add-apt-repository -y ppa:ondrej/php
+        sudo apt-get update -q
 
     - name: Install Apache and Tools
       run: |
-        sudo apt-get install \
-        -o Acquire::http::Timeout="10" \
-        -o Acquire::https::Timeout="10" \
-        -o Acquire::Retries="30" apache2 snmp snmpd rrdtool libapache2-mod-php${{ matrix.php }}
+        php_version=${{ matrix.php }}
+        sudo apt-get install -y -o Acquire::Retries=3 apache2 snmp snmpd rrdtool \
+          "libapache2-mod-php$php_version" "php$php_version"-{mysql,gd,ldap,gmp,xml,curl,mbstring,intl,sqlite3}
+        for module in /etc/apache2/mods-enabled/php*.load; do
+          [[ -e "$module" ]] || continue
+          sudo a2dismod "$(basename "$module" .load)"
+        done
+        sudo a2enmod "php$php_version"
 
     - name: Start SNMPD Agent and Test Agent
       run: |
@@ -170,6 +176,10 @@ jobs:
     - name: Prime Cacti config.php File
       run: |
         cat ${{ github.workspace }}/include/config.php.dist | sed -r "s/localhost/127.0.0.1/g" > ${{ github.workspace }}/include/config.php
+        sudo install -d -o www-data -g www-data -m 750 /var/lib/cacti-ci
+        # Keep the PHP variable literal in the generated configuration.
+        # shellcheck disable=SC2016
+        echo '$path_csrf_secret = "/var/lib/cacti-ci/csrf-secret.php";' >> include/config.php
         chmod 644 include/config.php
 
     - name: Check out stock 1.2.31 for the upgrade
@@ -250,5 +260,6 @@ jobs:
         cd ${{ github.workspace }}
         sudo tests/tools/check_all_pages.sh -df "$HOME/.my.cnf" -vmstat 10
 
-    - name: View Contents of Logs
-      run: sudo cat ${{ github.workspace }}/log/cacti.log
+    - name: Show Apache errors on failure
+      if: failure()
+      run: sudo tail -n 50 /var/log/apache2/error.log

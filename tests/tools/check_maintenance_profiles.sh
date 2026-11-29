@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run only against the disposable, upgraded Cacti CI database.
 set -euo pipefail
+trap 'echo "HTTP profile check failed at line $LINENO" >&2' ERR
 base=${CACTI_TEST_URL:-http://127.0.0.1/cacti}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -38,7 +39,7 @@ sql "UPDATE user_auth SET password='$hash', must_change_password='', password_ch
 request admin -fL -o "$tmp/login" "$base/index.php"
 login_token=$(token "$tmp/login")
 request admin -fL -o "$tmp/dashboard" --data-urlencode "__csrf_magic=$login_token" \
-    --data-urlencode "login_password=$password" -d 'action=login&login_username=admin&realm=local' "$base/index.php"
+    --data-urlencode "login_password=$password" -d 'action=login&login_username=admin&realm=0' "$base/index.php"
 request admin -fL -o "$tmp/profile" "$base/auth_profile.php"
 admin_token=$(token "$tmp/profile")
 [[ $(save_preference admin "$admin_token") == 200 ]]
