@@ -1,11 +1,11 @@
 # IF-MIB interface catalog
 
-The interface catalog makes the existing interface query reproducible from a
-schema-checked definition and checks its bindings to existing native templates.
-It covers one family: Cacti's shipped IF-MIB/IF-X-MIB interface query. Monitoring
-and installation continue to use the existing XML, package and PHP code.
+Edit the shipped interface query XML and signed template package when changing
+the IF-MIB/IF-X-MIB interface family. The JSON fixture records the expected
+fields, identities and dependencies so CI can verify those artifacts. The
+importer and poller continue to read the native files.
 
-`resource/catalogs/interface.json` declares the query's 42 fields in their
+`tests/fixtures/interface-catalog/interface.json` declares the query's 42 fields in their
 existing order, three existing query/data/graph identities, their native
 references, and the inbound/outbound traffic contracts. Each traffic source
 has explicit 32-bit and 64-bit query bindings. The build checker rejects
@@ -75,7 +75,7 @@ bindings. After regenerating either file:
    EOF
    ```
 
-2. In `resource/catalogs/interface.json`, set `package.sha256` to the package
+2. In `tests/fixtures/interface-catalog/interface.json`, set `package.sha256` to the package
    digest, `query.sha256` to the standalone query digest, and
    `package.embedded_query_sha256` to the digest the script prints.
 3. If the standalone query changed, update `query.header` and `query.fields`

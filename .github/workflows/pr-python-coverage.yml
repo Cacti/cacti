@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - '**.py'
-      - 'resource/catalogs/**'
+      - 'tests/fixtures/interface-catalog/**'
       - 'resource/snmp_queries/interface.xml'
       - 'install/templates/Generic_SNMP_Device.xml.gz'
       - '.github/scripts/catalog/requirements.txt'
