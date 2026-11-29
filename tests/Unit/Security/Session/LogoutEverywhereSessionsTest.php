@@ -34,6 +34,10 @@ test('the login tokens and the other sessions of the user are removed', function
 	));
 });
 
+test('the shared guest account cannot remove sessions', function () {
+	expect(logout_everywhere(7, '7'))->toBe(array());
+});
+
 test('nothing is removed without a logged in user', function () {
 	expect(logout_everywhere(0))->toBe(array());
 });

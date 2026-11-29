@@ -18,6 +18,11 @@ on:
       - 'lib/auth.php'
       - 'lib/functions.php'
       - 'logout.php'
+      - 'auth_profile.php'
+      - 'lib/user_setting_validation.php'
+      - 'tests/e2e/maintenance_hardening.py'
+      - 'tests/fixtures/Core/LogoutEverywhereProbe.php'
+      - 'tests/Unit/Security/Session/LogoutEverywhereSessionsTest.php'
       - 'tests/Helpers/AuthCookieProbe.php'
       - 'tests/integration/AuthSystemRegressionIntegrationTest.php'
       - 'tests/js/cookie_helpers.test.js'
@@ -41,6 +46,11 @@ on:
       - 'lib/auth.php'
       - 'lib/functions.php'
       - 'logout.php'
+      - 'auth_profile.php'
+      - 'lib/user_setting_validation.php'
+      - 'tests/e2e/maintenance_hardening.py'
+      - 'tests/fixtures/Core/LogoutEverywhereProbe.php'
+      - 'tests/Unit/Security/Session/LogoutEverywhereSessionsTest.php'
       - 'tests/Helpers/AuthCookieProbe.php'
       - 'tests/integration/AuthSystemRegressionIntegrationTest.php'
       - 'tests/js/cookie_helpers.test.js'
@@ -96,3 +106,9 @@ jobs:
 
       - name: Run browser cookie helpers
         run: node --test tests/js/cookie_helpers.test.js
+
+      - name: Exercise profile logout against a disposable database
+        run: |
+          docker pull mariadb:11.8
+          CACTI_SESSION_MODE=files python3 tests/e2e/maintenance_hardening.py
+          CACTI_SESSION_MODE=database python3 tests/e2e/maintenance_hardening.py
