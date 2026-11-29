@@ -62,15 +62,45 @@ test('the orphan filter counts and pages multi-item orphaned graphs once and sup
 		INSERT INTO data_template_rrd VALUES (10,100),(30,300),(40,400);
 		INSERT INTO data_local VALUES (100,1),(300,0),(400,1);");
 
-	$subquery = $joinMatch[1];
-	$baseFrom = 'FROM graph_local AS gl'
-		. ' INNER JOIN graph_templates_graph AS gtg ON gl.id = gtg.local_graph_id'
-		. ' INNER JOIN (' . $subquery . ') AS dtr ON gl.id = dtr.local_graph_id';
+	$orphanIds = array_map('intval', $db->query($joinMatch[1])->fetchAll(PDO::FETCH_COLUMN));
+	$db->exec('CREATE TABLE orphan_ids (local_graph_id INTEGER)');
+	$insert = $db->prepare('INSERT INTO orphan_ids (local_graph_id) VALUES (?)');
 
-	$total       = (int) $db->query('SELECT COUNT(gtg.id) ' . $baseFrom)->fetchColumn();
-	$page1       = array_map('intval', $db->query('SELECT gl.id ' . $baseFrom . ' ORDER BY gl.id LIMIT 2 OFFSET 0')->fetchAll(PDO::FETCH_COLUMN));
-	$page2       = array_map('intval', $db->query('SELECT gl.id ' . $baseFrom . ' ORDER BY gl.id LIMIT 2 OFFSET 2')->fetchAll(PDO::FETCH_COLUMN));
-	$untemplated = array_map('intval', $db->query('SELECT gl.id ' . $baseFrom . ' WHERE IFNULL(gtg.graph_template_id, 0) = 0 ORDER BY gl.id')->fetchAll(PDO::FETCH_COLUMN));
+	foreach ($orphanIds as $orphanId) {
+		$insert->execute([$orphanId]);
+	}
+
+	$total = (int) $db->query(
+		'SELECT COUNT(gtg.id)
+		FROM graph_local AS gl
+		INNER JOIN graph_templates_graph AS gtg ON gl.id = gtg.local_graph_id
+		INNER JOIN orphan_ids AS dtr ON gl.id = dtr.local_graph_id'
+	)->fetchColumn();
+
+	$page1 = array_map('intval', $db->query(
+		'SELECT gl.id
+		FROM graph_local AS gl
+		INNER JOIN graph_templates_graph AS gtg ON gl.id = gtg.local_graph_id
+		INNER JOIN orphan_ids AS dtr ON gl.id = dtr.local_graph_id
+		ORDER BY gl.id LIMIT 2 OFFSET 0'
+	)->fetchAll(PDO::FETCH_COLUMN));
+
+	$page2 = array_map('intval', $db->query(
+		'SELECT gl.id
+		FROM graph_local AS gl
+		INNER JOIN graph_templates_graph AS gtg ON gl.id = gtg.local_graph_id
+		INNER JOIN orphan_ids AS dtr ON gl.id = dtr.local_graph_id
+		ORDER BY gl.id LIMIT 2 OFFSET 2'
+	)->fetchAll(PDO::FETCH_COLUMN));
+
+	$untemplated = array_map('intval', $db->query(
+		'SELECT gl.id
+		FROM graph_local AS gl
+		INNER JOIN graph_templates_graph AS gtg ON gl.id = gtg.local_graph_id
+		INNER JOIN orphan_ids AS dtr ON gl.id = dtr.local_graph_id
+		WHERE IFNULL(gtg.graph_template_id, 0) = 0
+		ORDER BY gl.id'
+	)->fetchAll(PDO::FETCH_COLUMN));
 
 	expect($total)->toBe(3)
 		->and($page1)->toBe([1, 2])
