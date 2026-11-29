@@ -34,8 +34,9 @@
  *   Default is false.
  * @param bool $force Whether to force the re-indexing and cache updates. Default is false.
  *
- * @return mixed Returns false if the query fails or the host is down/disabled. Returns true or
- *   the result of the query execution otherwise.
+ * @return mixed Returns false if the query fails. Returns null when a script or script server
+ *   query completed successfully but legitimately returned no indexes. Returns true when the
+ *   host is down/disabled, or the result of the query execution otherwise.
  *
  * @global array $config      Global configuration array.
  * @global array $input_types Global array of input types.
@@ -62,7 +63,7 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 	if (!cacti_sizeof($status)) {
 		return false;
 	} elseif ($status['status'] == HOST_DOWN || $status['disabled'] == 'on') {
-		return false;
+		return true;
 	}
 
 	$poller_id = $status['poller_id'];
@@ -148,9 +149,9 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 		}
 	}
 
-	// If re-indexing fails, don't continue
+	// If re-indexing fails, or there is legitimately nothing to index, don't continue
 	if (!$result) {
-		return false;
+		return $result === null ? null : false;
 	}
 
 	// SNMP Queries can specify the index as a 'source' column
@@ -755,7 +756,8 @@ function get_data_query_array($snmp_query_id) {
  * @param int $host_id The ID of the host for which the data query is executed.
  * @param int $snmp_query_id The ID of the SNMP query associated with the data query.
  *
- * @return bool Returns true on successful execution and data retrieval, or false on failure.
+ * @return bool|null Returns true on successful execution and data retrieval, null when the
+ *   script exits cleanly without returning any indexes, or false on failure.
  */
 function query_script_host($host_id, $snmp_query_id) {
 	global $data_query_rewrite_indexes_cache;
@@ -816,10 +818,17 @@ function query_script_host($host_id, $snmp_query_id) {
 	$script_path = get_script_query_path((isset($script_queries['arg_prepend']) ? $script_queries['arg_prepend'] . ' ': '') . $script_queries['arg_index'], $script_queries['script_path'], $host_id);
 
 	/* fetch specified index */
-	$script_index_array = exec_into_array($script_path);
+	$exit_code          = 0;
+	$script_index_array = exec_into_array($script_path, $exit_code);
 
 	if (!cacti_sizeof($script_index_array)) {
-		query_debug_timer_offset('data_query', __esc('ERROR: Data Query returned no indexes.'));
+		/* a clean exit with no output means the device has nothing to index, not a failure */
+		if ($exit_code == 0) {
+			query_debug_timer_offset('data_query', __esc('Data Query returned no indexes.'));
+			return null;
+		}
+
+		query_debug_timer_offset('data_query', __esc('ERROR: Data Query returned no indexes, exit code %s.', $exit_code));
 		return false;
 	}
 

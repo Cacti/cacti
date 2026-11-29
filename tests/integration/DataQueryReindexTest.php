@@ -347,12 +347,10 @@ test('long identity values are never truncated into false matches', function () 
 	expect(array_column($rows, 'current_index', 'local_data_id'))->toBe(array(1 => '', 2 => '2'));
 });
 
-test('an unavailable host keeps its reindex request until it can run', function ($disabled) {
+test('an unavailable host acknowledges its reindex request', function ($disabled) {
 	sql('UPDATE host SET status=?,disabled=?', array($disabled ? HOST_UP : HOST_DOWN, $disabled ? 'on' : ''));
 	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),1,'1:1')");
-	worker_fixture();
-	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(1);
-	sql("UPDATE host SET status=3,disabled=''");
+	expect(run_data_query(1, 1))->toBeTrue();
 	worker_fixture();
 	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(0);
 })->with(array(false, true));
@@ -419,11 +417,25 @@ test('a failed reindex command remains queued and is acknowledged after recovery
 	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),1,'1:1')");
 	$complete = $GLOBALS['script'];
 	$GLOBALS['script']['index'] = array();
+	$GLOBALS['script_exit']['index'] = 1;
 	worker_fixture();
 	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(1);
 	$GLOBALS['script'] = $complete;
+	$GLOBALS['script_exit'] = array();
 	worker_fixture();
 	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(0);
+});
+
+test('a script that exits cleanly without indexes acknowledges the request and keeps the cache', function () {
+	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),1,'1:1')");
+	$before = cache_snapshot();
+	$GLOBALS['script']['index'] = array();
+	expect(run_data_query(1, 1))->toBeNull()
+		->and(cache_snapshot())->toBe($before)
+		->and((int) sql('SELECT SUM(orphan) FROM data_local')->fetchColumn())->toBe(0);
+	worker_fixture();
+	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(0)
+		->and(cache_snapshot())->toBe($before);
 });
 
 test('a worker deadline leaves unprocessed requests in the queue', function () {

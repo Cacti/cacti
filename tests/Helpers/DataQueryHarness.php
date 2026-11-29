@@ -115,8 +115,9 @@ function sql($query, $params = array()) {
 function get_data_query_array($id) { return $GLOBALS['xml']; }
 function call_remote_data_collector($poller_id, $url) { return $GLOBALS['dq_remote_response']; }
 function get_script_query_path($args, $script_path, $host_id) { return $args; }
-function exec_into_array($command_line) {
+function exec_into_array($command_line, &$exit_code = null) {
 	if (!array_key_exists($command_line, $GLOBALS['script'])) throw new \RuntimeException('Unexpected script ' . $command_line);
+	$exit_code = $GLOBALS['script_exit'][$command_line] ?? 0;
 	return $GLOBALS['script'][$command_line];
 }
 function read_config_option($name, $force = false) { return $name === 'boost_rrd_update_enable' ? 'on' : ''; }
@@ -206,6 +207,7 @@ function reset_fixture($count = 2) {
 		'ifDescr' => array('direction' => 'input', 'query_name' => 'ifDescr'),
 	));
 	$GLOBALS['script'] = array('index' => array(), 'count' => array((string) $count), 'query ifName' => array(), 'query ifDescr' => array());
+	$GLOBALS['script_exit'] = array();
 	$GLOBALS['pushes'] = $GLOBALS['poller_updates'] = $GLOBALS['dq_logs'] = $GLOBALS['dq_queries'] = $GLOBALS['dq_replicated'] = array();
 	$GLOBALS['dq_begin_failure'] = $GLOBALS['dq_commit_failure'] = $GLOBALS['reverse'] = false;
 	$GLOBALS['dq_failure'] = null;
