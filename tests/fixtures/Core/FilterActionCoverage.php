@@ -59,9 +59,10 @@ foreach (['legacy', 'modern'] as $format) {
 			[['rows' => [[]]], ''],
 			[['rows' => [[
 				'enabled' => ['method' => 'filter_checkbox', 'friendly_name' => 'Enabled', 'value' => 'on'],
-				'filter'  => ['method' => 'textbox', 'friendly_name' => 'Search', 'value' => 'hello', 'max_length' => '120'],
+				'level'   => ['method' => 'drop_array', 'friendly_name' => 'Level', 'value' => 'all', 'array' => ['all' => 'All']],
+				'filter'  => ['method' => 'textbox', 'friendly_name' => 'Search', 'value' => 'switch & router', 'max_length' => '120'],
 				'rfilter' => ['method' => 'textbox', 'friendly_name' => 'Regular expression', 'value' => 'hello', 'max_length' => '120']
-			]]], 'enabled=true&filter=hello&rfilter=aGVsbG8='],
+			]]], 'enabled=true&level=all&filter=switch%20%26%20router&rfilter=aGVsbG8='],
 			// A raw regular expression is sent URI-encoded rather than base64 encoded.
 			[['rows' => [[
 				'rfilter' => ['method' => 'textbox', 'friendly_name' => 'Regular expression', 'value' => 'a b&c=d+e', 'max_length' => '120', 'filter' => FILTER_UNSAFE_RAW]
