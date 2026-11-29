@@ -167,6 +167,12 @@ jobs:
         # docker compose up --build above runs the clone.
         run: npx playwright test tests/csp-plugins.spec.ts
 
+      - name: Check existing graphs after cloning a device template
+        working-directory: tests/e2e
+        run: |
+          docker compose exec -T php php cli/import_package.php --filename=install/templates/Generic_SNMP_Device.xml.gz
+          docker compose exec -T -e CACTI_E2E_GRAPH_CLONE=1 php php tests/e2e/docker/probes/clone_graph_bindings.php
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08  # v4.6.0
