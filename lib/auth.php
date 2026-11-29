@@ -350,8 +350,12 @@ function auth_basic_session_recheck($username, $current_user) : bool {
 	if (!$valid) {
 		cacti_log('NOTE: Web Basic session for user id ' . $user_id . ' ended, it no longer matches the identity passed by the web server', false, 'AUTH');
 
+		/* Start the replacement session before regenerating its ID: 1.2.31's
+		 * cacti_session_start(true) invokes cacti_session_regenerate() before
+		 * session_start(), which emits a warning after cacti_session_destroy(). */
 		cacti_session_destroy();
-		cacti_session_start(true);
+		cacti_session_start();
+		cacti_session_regenerate();
 	}
 
 	return $valid;

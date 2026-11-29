@@ -575,6 +575,7 @@ PHP);
 \$GLOBALS['guest_id']    = 50;
 \$GLOBALS['destroyed']   = 0;
 \$GLOBALS['restarted']   = 0;
+\$GLOBALS['active']      = true;
 
 function cacti_sizeof(mixed \$v) : int { return is_array(\$v) ? count(\$v) : 0; }
 function read_config_option(string \$k) : string { return \$k === 'auth_method' ? \$GLOBALS['auth_method'] : ''; }
@@ -584,12 +585,21 @@ function kill_session_var(string \$k) : void {}
 function db_fetch_cell_prepared(string \$sql, array \$params = []) : string { return ''; }
 function cacti_session_destroy() : void {
 	\$GLOBALS['destroyed']++;
+	\$GLOBALS['active'] = false;
 	\$_SESSION = [];
 }
 function cacti_session_start(bool \$regen = false) : void {
-	if (\$regen) {
-		\$GLOBALS['restarted']++;
+	if (\$regen && !\$GLOBALS['active']) {
+		throw new RuntimeException('cacti_session_start(true) called while session inactive');
 	}
+	\$GLOBALS['active'] = true;
+}
+function cacti_session_regenerate() : array {
+	if (!\$GLOBALS['active']) {
+		throw new RuntimeException('cacti_session_regenerate() called while session inactive');
+	}
+	\$GLOBALS['restarted']++;
+	return \$_SESSION;
 }
 if (!defined('POLLER_VERBOSITY_MEDIUM')) { define('POLLER_VERBOSITY_MEDIUM', 3); }
 
