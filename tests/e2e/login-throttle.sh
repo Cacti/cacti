@@ -15,7 +15,7 @@ REPLACE INTO settings(name,value) VALUES ('auth_method','1'),('secpass_lockfaile
 SQL
 cd "$root"
 export CACTI_THROTTLE_TEST_PASSWORD="$password" CACTI_THROTTLE_TEST_URL="http://127.0.0.1:$HOST_PORT"
-pest=(php include/vendor/bin/pest --configuration tests/phpunit.xml --do-not-cache-result tests/integration/LoginThrottleTest.php)
+pest=(php include/vendor/bin/pest --configuration tests/phpunit.xml --do-not-cache-result --fail-on-skipped --fail-on-empty-test-suite tests/integration/LoginThrottleTest.php)
 "${pest[@]}" --filter 'password login form keeps'
 "${compose[@]}" exec -T mariadb mariadb -ucactiuser -pcactiuser cacti -e 'UPDATE auth_login_windows SET expires_at=UNIX_TIMESTAMP()-1'
 CACTI_THROTTLE_TEST_EXPIRED=1 "${pest[@]}" --filter 'password login form recovers'
