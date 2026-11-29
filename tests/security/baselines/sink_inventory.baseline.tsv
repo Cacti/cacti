@@ -774,7 +774,6 @@ header_redirect	./gprint_presets.php:173			header('Location: gprint_presets.php?
 header_redirect	./gprint_presets.php:93				header('Location: gprint_presets.php?header=false&action=edit&id=' . (empty($gprint_preset_id) ? get_nfilter_request_var('id') : $gprint_preset_id));
 header_redirect	./gprint_presets.php:96				header('Location: gprint_presets.php?header=false');
 header_redirect	./graph.php:74		header('Location: permission_denied.php');
-header_redirect	./graph_realtime.php:217			header('Location: permission_denied.php');
 header_redirect	./graph_templates.php:218		header('Location: graph_templates.php?header=false&action=template_edit&id=' . (empty($graph_template_id) ? get_nfilter_request_var('graph_template_id') : $graph_template_id));
 header_redirect	./graph_templates.php:356			header('Location: graph_templates.php?header=false');
 header_redirect	./graph_templates.php:446			header('Location: graph_templates.php?header=false');
