@@ -205,6 +205,17 @@ jobs:
           docker compose -f tests/e2e/docker-compose.yml logs --tail=200 || true
           exit 1
 
+      - name: Verify the isolated browser fixture
+        working-directory: tests/e2e
+        run: |
+          test ! -e ../../include/config.php
+          docker compose exec -T php test -s include/config.php
+          docker compose exec -T nginx test ! -e /var/www/html/cacti/include/config.php
+          assets=(plugins/{thold,monitor}/{setup.php,INFO})
+          php_files=$(docker compose exec -T php sha256sum "${assets[@]}")
+          web_files=$(docker compose exec -T -w /var/www/html/cacti nginx sha256sum "${assets[@]}")
+          test "$php_files" = "$web_files"
+
       - name: Dump Cacti container logs (diagnostic)
         if: always()
         working-directory: tests/e2e
