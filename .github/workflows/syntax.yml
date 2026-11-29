@@ -151,8 +151,10 @@ jobs:
         sudo ln -s "$GITHUB_WORKSPACE" /var/www/html/cacti
         chmod o+x "$GITHUB_WORKSPACE" "$HOME" "$HOME/work" "$(dirname "$GITHUB_WORKSPACE")"
         chmod -R a+rX "$GITHUB_WORKSPACE"
-        sudo chown -R www-data:runner log rra cache resource scripts
-        sudo chmod -R g+rwX log rra cache resource scripts
+        runtime_dirs=(log rra cache resource scripts
+          include/vendor/ezyang/htmlpurifier/library/HTMLPurifier/DefinitionCache/Serializer)
+        sudo chown -R www-data:runner "${runtime_dirs[@]}"
+        sudo chmod -R g+rwX "${runtime_dirs[@]}"
         for logfile in log/cacti.log log/cacti.stderr.log; do
           sudo install -o www-data -g runner -m 664 /dev/null "$logfile"
         done
