@@ -205,6 +205,17 @@ jobs:
           docker compose -f tests/e2e/docker-compose.yml logs --tail=200 || true
           exit 1
 
+      - name: Verify the isolated browser fixture
+        working-directory: tests/e2e
+        run: |
+          test ! -e ../../include/config.php
+          docker compose exec -T php test -s include/config.php
+          docker compose exec -T nginx test ! -e /var/www/html/cacti/include/config.php
+          assets=(plugins/{thold,monitor}/{setup.php,INFO})
+          php_files=$(docker compose exec -T php sha256sum "${assets[@]}")
+          web_files=$(docker compose exec -T -w /var/www/html/cacti nginx sha256sum "${assets[@]}")
+          test "$php_files" = "$web_files"
+
       - name: Dump Cacti container logs (diagnostic)
         if: always()
         working-directory: tests/e2e
@@ -268,9 +279,12 @@ jobs:
       - name: Run native account audit regressions
         working-directory: tests/e2e
         env:
-          CACTI_USER_AUDIT_LOG: ../../log/cacti.log
+          CACTI_USER_AUDIT_LOG: ${{ runner.temp }}/cacti-user-audit.log
         run: |
           bash test-user-action-log.sh
+          docker compose exec -T php tail -n +1 -f log/cacti.log > "$CACTI_USER_AUDIT_LOG" &
+          log_reader=$!
+          trap 'kill "$log_reader" 2>/dev/null || true' EXIT
           node node_modules/@playwright/test/cli.js test tests/user-action-audit.spec.ts
 
       - name: Enable real-time popup in disposable fixture
@@ -282,7 +296,7 @@ jobs:
 
       - name: Run client state browser regressions
         working-directory: tests/e2e
-        run: node ./node_modules/@playwright/test/cli.js test tests/client-state.spec.ts
+        run: node ./node_modules/@playwright/test/cli.js test tests/client-state.spec.ts tests/theme-shared-wiring.spec.ts
 
       - name: Run consolidated accessibility browser regressions
         working-directory: tests/e2e
@@ -292,7 +306,9 @@ jobs:
         run: |
           docker compose exec -T php php cli/import_package.php --filename=install/templates/Generic_SNMP_Device.xml.gz
           # Restore package-carried files so the browser exercises the checkout.
-          git -C ../.. restore --source=HEAD --worktree -- scripts/ss_hstats.php scripts/ping.pl resource/snmp_queries/interface.xml
+          for file in scripts/ss_hstats.php scripts/ping.pl resource/snmp_queries/interface.xml; do
+            docker compose exec -T php sh -c 'cat > "$1"' sh "$file" < "../../$file"
+          done
           docker compose exec -T php php cli/add_device.php --description="E2E renderer device" --ip=127.0.0.1 --template=0 --version=0 --avail=none --disable=0
           docker compose exec -T php php cli/add_graphs.php --graph-type=cg --graph-template-id=1 --host-id=1 --graph-title="E2E renderer graph"
           docker compose exec -T php php cli/add_data_query.php --host-id=1 --data-query-id=1 --reindex-method=0

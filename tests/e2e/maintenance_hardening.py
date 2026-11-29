@@ -22,6 +22,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from aggregate_member_order import check_aggregate_member_order
+
 ROOT = Path(os.environ.get('CACTI_AUTH_ROOT', Path(__file__).resolve().parents[2]))
 OUT = Path(tempfile.mkdtemp(prefix='cacti-maintenance-hardening-'))
 (OUT / 'sessions').mkdir(mode=0o700)
@@ -123,6 +125,16 @@ try:
     subject=Client()
     status,_=subject.login()
     assert status == 302, 'Control login failed'
+    # Sort by the displayed aggregate count, then return to alphabetical order.
+    sql("INSERT INTO user_auth_group (id, name, description) VALUES (9001, 'Alpha Test Group', ''), (9002, 'Zulu Test Group', '');")
+    sql("INSERT INTO user_auth_group_members (group_id, user_id) VALUES (9001, 1);")
+    status, body = subject.request('/user_group_admin.php')
+    assert status == 200 and "sort-column='members'" in body
+    for column, first, second in [('members', 'Zulu Test Group', 'Alpha Test Group'),
+                                  ('name', 'Alpha Test Group', 'Zulu Test Group')]:
+        status, body = subject.request('/user_group_admin.php?header=false&add=reset&sort_direction=ASC&sort_column=' + column)
+        assert status == 200 and 0 <= body.find(first) < body.find(second), f'Wrong group order for {column}'
+    record('group_list_sorts_by_member_count_and_name', True)
     actions=['clear_poller_cache','rebuild_resource_cache','clear_logfile','purge_logfile','purge_data_source_statistics','rebuild_snmpagent_cache']
     canary=OUT/'canary.log'
     canary.write_text('synthetic log preservation control\n')
@@ -154,6 +166,8 @@ try:
     query=urllib.parse.urlencode({'action':'edit','tab':'logs','id':'9001','severity':'1','filter':"MIB'control",'header':'false'})
     status,body=subject.request('/managers.php?'+query)
     record('quoted_log_filter_keeps_severity_scope',status==200 and 'quoted-log' in body and 'other-log' not in body)
+    check_aggregate_member_order(subject, sql)
+    record('aggregate_member_order_survives_rebuild', True)
     if os.environ.get('CACTI_MAINTENANCE_BROWSER') == '1':
         sql("REPLACE INTO settings (name,value) VALUES ('enable_snmp_agent','on')")
         env['E2E_BASE_URL'] = f'http://127.0.0.1:{webport}'

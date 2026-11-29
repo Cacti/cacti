@@ -56,6 +56,7 @@ if (isset_request_var('update_policy')) {
 
 		break;
 	case 'perm_remove':
+		csrf_require_post();
 		perm_remove();
 
 		break;
@@ -68,7 +69,7 @@ if (isset_request_var('update_policy')) {
 	case 'checkpass':
 		$error = secpass_check_pass(get_nfilter_request_var('password'));
 
-		if ($error == '') {
+		if ($error != '') {
 			print $error;
 		} else {
 			print 'ok';

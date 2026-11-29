@@ -2560,6 +2560,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 	/* variables for use below */
 	$graph_defs       = '';
 	$txt_graph_items  = '';
+	$xport_legends    = array();
 	$pad_number       = 0;
 
 	/* override: graph start time */
@@ -3473,7 +3474,10 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					$stacked_columns['col' . $j] = ($graph_item_types[$graph_item['graph_type_id']] == 'STACK') ? 1 : 0;
 					$j++;
 
-					$txt_graph_items .= 'XPORT:' . cacti_escapeshellarg($data_source_name) . ':' . str_replace(':', '', cacti_escapeshellarg($legend_name)) ;
+					/* RRDtool embeds this field verbatim in its XML response. */
+					$column                 = 'col' . (cacti_count($xport_legends) + 1);
+					$xport_legends[$column] = $legend_name;
+					$txt_graph_items       .= 'XPORT:' . cacti_escapeshellarg($data_source_name) . ':' . $column;
 				} else {
 					$need_rrd_nl = false;
 				}
@@ -3572,6 +3576,10 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 				),
 				'data' => array(),
 			);
+		}
+
+		if (isset($xport_array['meta']['legend'])) {
+			$xport_array['meta']['legend'] = array_intersect_key($xport_legends, $xport_array['meta']['legend']);
 		}
 
 		/* add host and graph information */
@@ -3707,7 +3715,7 @@ function rrdtool_function_theme_font_options(&$graph_data_array) {
 	if (isset($graph_data_array['graph_theme'])) {
 		$theme = cacti_validate_theme($graph_data_array['graph_theme']);
 	} else {
-		$theme = get_selected_theme();
+		$theme = cacti_validate_theme(get_selected_theme());
 	}
 
 	$rrdtheme = $config['base_path'] . '/include/themes/' . $theme . '/rrdtheme.php';

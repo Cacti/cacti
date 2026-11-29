@@ -398,28 +398,28 @@ function utilities_view_tech() {
 		print '</td>';
 		form_end_row();
 
-		$processes = db_fetch_cell('SELECT
-			GROUP_CONCAT(
-				CONCAT("' . __('Name: ') . '", name, ", ' . __('Procs: ') . '", processes) SEPARATOR "<br>"
-			) AS poller
+		$pollers = db_fetch_assoc('SELECT name, processes, threads
 			FROM poller
-			WHERE disabled=""');
+			WHERE disabled=""
+			ORDER BY id');
 
-		$threads = db_fetch_cell('SELECT
-			GROUP_CONCAT(
-				CONCAT("' . __('Name: ') . '", name, ", ' . __('Threads: ') . '", threads) SEPARATOR "<br>"
-			) AS poller
-			FROM poller
-			WHERE disabled=""');
+		$processes = array();
+		$threads   = array();
+
+		// Data Collector names are stored text, so print them as text
+		foreach ($pollers as $poller) {
+			$processes[] = __('Name: ') . html_escape($poller['name']) . ', ' . __('Procs: ') . html_escape($poller['processes']);
+			$threads[]   = __('Name: ') . html_escape($poller['name']) . ', ' . __('Threads: ') . html_escape($poller['threads']);
+		}
 
 		form_alternate_row();
 		print '<td>' . __('Concurrent Processes') . '</td>';
-		print '<td>' . $processes . '</td>';
+		print '<td>' . implode('<br>', $processes) . '</td>';
 		form_end_row();
 
 		form_alternate_row();
 		print '<td>' . __('Max Threads') . '</td>';
-		print '<td>' . $threads . '</td>';
+		print '<td>' . implode('<br>', $threads) . '</td>';
 		form_end_row();
 
 		$script_servers = read_config_option('php_servers');
@@ -1325,7 +1325,7 @@ function utilities_view_logfile() {
 
 	if (!clog_validate_filename($logfile, $logpath, $logname, true)) {
 		raise_message('clog_invalid');
-		header('Location: utilities.php?action=view_logfile&filename=' . $logbase);
+		header('Location: utilities.php?action=view_logfile&filename=' . rawurlencode($logbase));
 		exit(0);
 	} else {
 		$logfile = $logpath . '/' . $logfile;
@@ -1368,7 +1368,7 @@ function utilities_view_logfile() {
 	$page_nr = get_request_var('page');
 
 	$page = 'utilities.php?action=view_logfile&header=false';
-	$page .= '&filename=' . basename($logfile) . '&page=' . $page_nr;
+	$page .= '&filename=' . rawurlencode(basename($logfile)) . '&page=' . $page_nr;
 
 	$refresh = array(
 		'seconds' => get_request_var('refresh'),
@@ -1384,7 +1384,7 @@ function utilities_view_logfile() {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
 	function purgeLog() {
-		strURL = urlPath+'utilities.php?action=purge_logfile&header=false&filename='+$('#filename').val();
+		strURL = urlPath+'utilities.php?action=purge_logfile&header=false&filename='+encodeURIComponent($('#filename').val());
 		loadPageUsingPostUrl(strURL, 'main');
 	}
 
@@ -1414,7 +1414,7 @@ function utilities_view_logfile() {
 			'&refresh=' + $('#refresh').val() +
 			'&reverse=' + $('#reverse').val() +
 			'&rfilter=' + base64_encode($('#rfilter').val()) +
-			'&filename=' + $('#filename').val() +
+			'&filename=' + encodeURIComponent($('#filename').val()) +
 			'&action=view_logfile' +
 			'&header=false';
 		refreshMSeconds=$('#refresh').val()*1000;
@@ -1563,7 +1563,7 @@ function utilities_view_logfile() {
 	$refreshTime  = get_request_var('refresh');
 	$message_type = get_request_var('message_type');
 	$tail_lines   = get_request_var('tail_lines');
-	$base_url     = 'utilities.php?action=view_logfile&filename='.basename($logfile);
+	$base_url     = 'utilities.php?action=view_logfile&filename='.rawurlencode(basename($logfile));
 
 	$nav = html_nav_bar($base_url, MAX_DISPLAY_PAGES, $page_nr, $number_of_lines, $total_rows, 13, __('Entries'), 'page', 'main');
 

@@ -7,6 +7,7 @@
     </source>
     <testsuites>
         <testsuite name="RrdCapabilities">
+            <file>Unit/DataCollection/DataQuery/WindowsQueryPathTest.php</file>
             <file>integration/AggregateCreationIntegrationTest.php</file>
             <file>Unit/Ui/Aggregate/AggregatePtileTypeTest.php</file>
             <file>Unit/Core/ScriptQueryPathTest.php</file>
@@ -33,6 +34,7 @@
             <file>Unit/Security/Session/LogoutEverywhereSessionsTest.php</file>
             <file>Unit/Security/Import/ImportPackageLimitsTest.php</file>
             <file>Unit/Security/PathTraversal/ReportImageConversionTest.php</file>
+            <file>Unit/Security/Misc/ThemeNameHardeningTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

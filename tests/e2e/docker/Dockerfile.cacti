@@ -80,7 +80,7 @@ set -euo pipefail
 ROLE="${ROLE:-master}"
 
 if [ "$ROLE" = "poller" ]; then
-    if [ ! -f /var/cacti-state/tls/poller.crt ]; then
+    if [ ! -s /var/cacti-state/tls/poller.key ] || ! openssl x509 -checkend 86400 -noout -in /var/cacti-state/tls/poller.crt >/dev/null 2>&1; then
         mkdir -p -m 700 /var/cacti-state/tls
         openssl req -x509 -nodes -newkey rsa:2048 -days 30 \
             -subj "/CN=cacti-poller" \
