@@ -137,17 +137,26 @@ try:
     record('group_list_sorts_by_member_count_and_name', True)
     status,body=subject.request('/auth_profile.php')
     assert status == 200 and 'logout_everywhere' in body, 'Profile form did not load'
+    control = Client()
+    status, _ = control.login('admin', remember=True)
+    assert status == 302, 'Independent account login failed'
+    status, body = control.request('/auth_profile.php')
+    assert status == 200 and 'logout_everywhere' in body, 'Control profile did not load'
+    control_tokens = sql("SELECT token FROM user_auth_cache WHERE user_id=1 ORDER BY token")
+    assert control_tokens, 'The control login did not issue a remember-me token'
     # Exercise the profile handler with a real login and independent stored records.
-    sql("INSERT INTO user_auth_cache (user_id,token) VALUES (9001,'logout-subject'),(1,'logout-control')")
+    sql("INSERT INTO user_auth_cache (user_id,token) VALUES (9001,'logout-subject')")
     sql("INSERT INTO sessions (id,user_id) VALUES ('logout-other-session',9001),('logout-control-session',1)")
     status,_=subject.request('/auth_profile.php', {'action':'logout_everywhere','__csrf_magic':subject.csrf})
     assert status == 200, 'Logout everywhere POST status '+str(status)
     record('logout_removes_own_tokens', sql("SELECT COUNT(*) FROM user_auth_cache WHERE user_id=9001") == '0')
     record('logout_removes_other_session', sql("SELECT COUNT(*) FROM sessions WHERE id='logout-other-session'") == '0')
-    record('logout_preserves_control_token', sql("SELECT COUNT(*) FROM user_auth_cache WHERE token='logout-control'") == '1')
+    record('logout_preserves_control_token', sql("SELECT token FROM user_auth_cache WHERE user_id=1 ORDER BY token") == control_tokens)
     record('logout_preserves_control_session', sql("SELECT COUNT(*) FROM sessions WHERE id='logout-control-session'") == '1')
     status,body=subject.request('/auth_profile.php')
     record('logout_keeps_requesting_session', status == 200 and 'logout_everywhere' in body)
+    status, body = control.request('/auth_profile.php')
+    record('logout_keeps_independent_browser_session', status == 200 and 'logout_everywhere' in body)
     actions=['clear_poller_cache','rebuild_resource_cache','clear_logfile','purge_logfile','purge_data_source_statistics','rebuild_snmpagent_cache']
     canary=OUT/'canary.log'
     canary.write_text('synthetic log preservation control\n')
