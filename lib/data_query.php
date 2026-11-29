@@ -34,8 +34,9 @@
  *   Default is false.
  * @param bool $force Whether to force the re-indexing and cache updates. Default is false.
  *
- * @return mixed Returns false if the query fails or the host is down/disabled. Returns true or
- *   the result of the query execution otherwise.
+ * @return mixed Returns false if the query fails. Returns null when a script or script server
+ *   query completed successfully but legitimately returned no indexes. Returns true when the
+ *   host is down/disabled, or the result of the query execution otherwise.
  *
  * @global array $config      Global configuration array.
  * @global array $input_types Global array of input types.
@@ -62,7 +63,7 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 	if (!cacti_sizeof($status)) {
 		return false;
 	} elseif ($status['status'] == HOST_DOWN || $status['disabled'] == 'on') {
-		return false;
+		return true;
 	}
 
 	$poller_id = $status['poller_id'];
@@ -84,8 +85,14 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 				$_SESSION['debug_log']['data_query'] = $response['data_query'];
 			}
 
-			if (isset($response['result'])) {
+			if (is_array($response) && array_key_exists('result', $response)) {
 				$result = $response['result'];
+
+				/* the remote poller ran the query cleanly, but there was nothing to index */
+				if ($result === null) {
+					return null;
+				}
+
 				if (!$result) {
 					return false;
 				}
@@ -148,8 +155,13 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 		}
 	}
 
-	// If re-indexing fails, don't continue
+	// If re-indexing fails, or there is legitimately nothing to index, don't continue
 	if (!$result) {
+		if ($result === null) {
+			data_query_remote_result(null);
+			return null;
+		}
+
 		return false;
 	}
 
@@ -361,15 +373,7 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 		api_plugin_hook_function('run_data_query', array('host_id' => $host_id, 'snmp_query_id' => $snmp_query_id));
 		query_debug_timer_offset('data_query', __esc('Plugin Hooks complete'));
 
-		if (!isset($_SESSION)) {
-			$config['debug_log']['result'] = $result;
-			print json_encode($config['debug_log']);
-		} else {
-			$_SESSION['debug_log']['result'] = $result;
-			print json_encode($_SESSION['debug_log']);
-
-			kill_session_var('debug_log');
-		}
+		data_query_remote_result($result);
 	}
 
 	// Remove orphans only if the data query expressly calls for it
@@ -379,6 +383,32 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 	}
 
 	return (isset($result) ? $result : true);
+}
+
+/**
+ * Prints the data query result for the main poller when this online remote poller ran the
+ * data query on its behalf. Used as part of Cacti's lib functionality.
+ *
+ * @param mixed $result The result of the data query, null when it legitimately found nothing.
+ *
+ * @return void No value is returned.
+ */
+function data_query_remote_result($result) {
+	global $config;
+
+	if ($config['poller_id'] == 1 || !isset($config['connection']) || $config['connection'] != 'online') {
+		return;
+	}
+
+	if (!isset($_SESSION)) {
+		$config['debug_log']['result'] = $result;
+		print json_encode($config['debug_log']);
+	} else {
+		$_SESSION['debug_log']['result'] = $result;
+		print json_encode($_SESSION['debug_log']);
+
+		kill_session_var('debug_log');
+	}
 }
 
 /**
@@ -755,7 +785,9 @@ function get_data_query_array($snmp_query_id) {
  * @param int $host_id The ID of the host for which the data query is executed.
  * @param int $snmp_query_id The ID of the SNMP query associated with the data query.
  *
- * @return bool Returns true on successful execution and data retrieval, or false on failure.
+ * @return bool|null Returns true on successful execution and data retrieval, null when the
+ *   index script exits with code 0 without returning any indexes, or false on failure,
+ *   including any script that exits with a non-zero code.
  */
 function query_script_host($host_id, $snmp_query_id) {
 	global $data_query_rewrite_indexes_cache;
@@ -824,11 +856,20 @@ function query_script_host($host_id, $snmp_query_id) {
 	}
 
 	/* fetch specified index */
-	$script_index_array = exec_into_array($script_path);
+	$exit_code          = 0;
+	$script_index_array = exec_into_array($script_path, $exit_code);
 
-	if (!cacti_sizeof($script_index_array)) {
-		query_debug_timer_offset('data_query', __esc('ERROR: Data Query returned no indexes.'));
+	/* a non-zero exit is a failure even when the script printed some indexes */
+	if ($exit_code != 0) {
+		cacti_log(sprintf('WARNING: Device[%s] DQ[%s] index script exited with code %s.  Retaining the previous data query cache.', $host_id, $snmp_query_id, $exit_code), false, 'REINDEX');
+		query_debug_timer_offset('data_query', __esc('ERROR: Data Query index script exited with code %s.', $exit_code));
 		return false;
+	}
+
+	/* a clean exit with no output means the device has nothing to index, not a failure */
+	if (!cacti_sizeof($script_index_array)) {
+		query_debug_timer_offset('data_query', __esc('Data Query returned no indexes.'));
+		return null;
 	}
 
 	query_debug_timer_offset('data_query', __esc('Executing script for list of indexes \'%s\', Index Count: %s', $script_path, cacti_sizeof($script_index_array)));
@@ -857,7 +898,15 @@ function query_script_host($host_id, $snmp_query_id) {
 
 			debug_log_insert_section_start('data_query', __esc('Click to show Data Query output for field \'%s\'', $field_name), true);
 
-			$script_data_array = exec_into_array($script_path);
+			$exit_code         = 0;
+			$script_data_array = exec_into_array($script_path, $exit_code);
+
+			if ($exit_code != 0) {
+				debug_log_insert_section_end('data_query');
+				cacti_log(sprintf('WARNING: Device[%s] DQ[%s] query script for field [%s] exited with code %s.  Retaining the previous data query cache.', $host_id, $snmp_query_id, $field_name, $exit_code), false, 'REINDEX');
+				query_debug_timer_offset('data_query', __esc('ERROR: Data Query script for field %s exited with code %s.', $field_name, $exit_code));
+				return false;
+			}
 
 			if (!cacti_sizeof($script_data_array) && $field_name == $sort_field) {
 				query_debug_timer_offset('data_query', __esc('Sort field returned no data for field name %s, skipping', $field_name));

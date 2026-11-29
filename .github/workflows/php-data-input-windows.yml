@@ -13,6 +13,8 @@ on:
       - 'lib/poller.php'
       - 'lib/utility.php'
       - 'tests/fixtures/Core/WindowsQueryPath.php'
+      - 'tests/security/verify_win32_argument_escaping.php'
+      - 'tests/fixtures/win32_argv.php'
       - 'tests/Helpers/DataInputHttpServer.php'
       - 'tests/fixtures/DataInput/**'
       - 'tests/Unit/DataCollection/DataInput/**'
@@ -32,6 +34,8 @@ on:
       - 'lib/poller.php'
       - 'lib/utility.php'
       - 'tests/fixtures/Core/WindowsQueryPath.php'
+      - 'tests/security/verify_win32_argument_escaping.php'
+      - 'tests/fixtures/win32_argv.php'
       - 'tests/Helpers/DataInputHttpServer.php'
       - 'tests/fixtures/DataInput/**'
       - 'tests/Unit/DataCollection/DataInput/**'
@@ -80,6 +84,9 @@ jobs:
 
       - name: Execute the configured data query from a Windows path with spaces
         run: php tests/fixtures/Core/WindowsQueryPath.php
+
+      - name: Verify native shell argument boundaries
+        run: php tests/security/verify_win32_argument_escaping.php
 
       - name: Run portable scripts and unavailable Unix collectors
         working-directory: tests

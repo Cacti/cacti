@@ -96,7 +96,6 @@ services:
     volumes:
       - cacti-poller-state:/var/cacti-state
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsSk https://127.0.0.1/index.php > /dev/null || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 30

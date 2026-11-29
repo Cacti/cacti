@@ -115,6 +115,9 @@ function header($value, $replace = true, $response_code = 0) {
 function cacti_authorize_resource($user_id, $id, $type) {
 	return true;
 }
+function is_realm_allowed($realm, $check_user = false) {
+	return true;
+}
 function get_graph_title($id) {
 	return $GLOBALS['name'];
 }

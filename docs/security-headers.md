@@ -159,25 +159,22 @@ are not covered by this nonce reporting because the policy keeps
 surface and jQuery `.css()` and the legacy inline `style=""` attributes
 across Cacti pages depend on it).
 
-Plugin sources are cloned into the PHP image at build time via the
-`PLUGIN_THOLD_REPO`, `PLUGIN_THOLD_REF`, `PLUGIN_MONITOR_REPO`, and
-`PLUGIN_MONITOR_REF` build args. Defaults track `develop-1.2.x` on both
-plugins. The container entrypoint copies the cloned trees into
-`plugins/<dir>` and seeds `plugin_config` rows with `status=1` (installed,
-not active). Status 1 is enough for `plugins.php?plugin=<dir>` to render
-the plugin's UI hooks, which is where most CSP-relevant inline tags
-surface; full activation is intentionally not done because thold and
-monitor's install hooks reach into rrdtool and poller paths the harness
-does not seed.
+The PHP and nginx images share a build stage that installs thold and monitor
+under `plugins/`. The build uses each plugin’s local checkout if present.
+Otherwise it uses the source selected by `PLUGIN_THOLD_REPO`, `PLUGIN_THOLD_REF`,
+`PLUGIN_MONITOR_REPO`, and `PLUGIN_MONITOR_REF`. Both refs default to pinned commits.
 
-To add another plugin to the matrix:
+At startup the PHP entrypoint seeds each plugin’s `plugin_config` row with
+`status=1`. This lets the suite visit the plugin UI without running installation
+hooks that depend on poller and rrdtool services.
 
-1. Extend `tests/e2e/Dockerfile` with a `git clone` for the plugin into
-   `/opt/cacti-plugins/<dir>` plus matching `ARG` lines so CI can pin the
-   ref.
-2. Pass the build args from `tests/e2e/docker-compose.yml`.
-3. Add a `plugin_config` insert and a stage-from-image copy in
-   `tests/e2e/entrypoint.sh`.
+To add a plugin to the matrix, update these files.
+
+1. In the shared stage of `tests/e2e/Dockerfile`, fetch the plugin into
+   `/opt/cacti-plugins/<dir>` and include it in the loop that populates
+   `plugins/` before the PHP and nginx stages split.
+2. Pass its repository and ref from `tests/e2e/docker-compose.yml`.
+3. Seed its `plugin_config` row in `tests/e2e/entrypoint.sh`.
 4. Add a `PluginWalk` entry to `tests/e2e/tests/csp-plugins.spec.ts`
    listing the URLs the spec should walk. Start with
    `/plugins.php?plugin=<dir>`; add plugin-specific pages once you confirm
