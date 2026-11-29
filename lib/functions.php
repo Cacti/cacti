@@ -6624,11 +6624,21 @@ function get_dns_from_ip ($ip, $dns, $timeout = 1000) {
 	/* create UDP socket */
 	$handle = @fsockopen("udp://$dns", 53);
 
+	if ($handle === false) {
+		return $ip;
+	}
+
 	@stream_set_timeout($handle, floor($timeout/1000), ($timeout*1000)%1000000);
 	@stream_set_blocking($handle, 1);
 
 	/* send our request (and store request size so we can cheat later) */
 	$requestsize = @fwrite($handle, $data);
+
+	if ($requestsize === false) {
+		@fclose($handle);
+
+		return $ip;
+	}
 
 	/* get the response */
 	$response = @fread($handle, 1000);
@@ -6646,43 +6656,71 @@ function get_dns_from_ip ($ip, $dns, $timeout = 1000) {
 	/* more error handling */
 	if ($response == '') { return $ip; }
 
-	/* parse the response and find the response type */
-	$type = @unpack('s', substr($response, $requestsize+2));
+	$host = get_dns_parse_ptr_response($response, $requestsize);
 
-	if (isset($type[1]) && $type[1] == 0x0C00) {
-		/* set up our variables */
-		$host = '';
-		$len = 0;
-
-		/* set our pointer at the beginning of the hostname uses the request
-		   size from earlier rather than work it out.
-		*/
-		$position = $requestsize + 12;
-
-		/* reconstruct the hostname */
-		do {
-			/* get segment size */
-			$len = unpack('c', substr($response, $position));
-
-			/* null terminated string, so length 0 = finished */
-			if ($len[1] == 0) {
-				/* return the hostname, without the trailing '.' */
-				return strtoupper(substr($host, 0, strlen($host) -1));
-			}
-
-			/* add the next segment to our host */
-			$host .= substr($response, $position+1, $len[1]) . '.';
-
-			/* move pointer on to the next segment */
-			$position += $len[1] + 1;
-		} while ($len != 0);
-
-		/* error - return the hostname we constructed (without the . on the end) */
-		return strtoupper($ip);
+	if ($host != '') {
+		return $host;
 	}
 
 	/* error - return the hostname */
 	return strtoupper($ip);
+}
+
+/**
+ * Extracts the hostname from the reply to a reverse (PTR) DNS query. The
+ * reply echoes the query ahead of its answer, so the answer is located from
+ * the size of the query rather than by walking the question section.
+ *
+ * @param string $response    The raw DNS reply.
+ * @param int    $requestsize The size of the query that was sent.
+ *
+ * @return string The upper cased hostname, or '' when the reply carries no usable PTR answer.
+ */
+function get_dns_parse_ptr_response($response, $requestsize) {
+	$length = strlen($response);
+
+	/* the answer is a 2 byte compressed NAME followed by TYPE, CLASS, TTL and
+	 * RDLENGTH; error replies such as REFUSED or SERVFAIL can be shorter than
+	 * the query and carry no answer at all */
+	if ($length < $requestsize + 12) {
+		return '';
+	}
+
+	$answer = unpack('ntype/nclass/Nttl/nrdlength', substr($response, $requestsize + 2, 10));
+
+	if ($answer === false || $answer['type'] != 12) {
+		return '';
+	}
+
+	/* bound the hostname to the declared RDATA so a truncated record cannot
+	 * borrow bytes from the next one */
+	$host     = '';
+	$position = $requestsize + 12;
+	$end      = $position + $answer['rdlength'];
+
+	if ($end > $length) {
+		return '';
+	}
+
+	while ($position < $end) {
+		$len = ord($response[$position]);
+
+		/* null terminated, return the hostname without the trailing '.' */
+		if ($len == 0) {
+			return strtoupper(substr($host, 0, -1));
+		}
+
+		/* labels are at most 63 bytes, larger values are compression
+		 * pointers, which this parser does not follow */
+		if ($len > 63 || $position + 1 + $len > $end) {
+			return '';
+		}
+
+		$host .= substr($response, $position + 1, $len) . '.';
+		$position += $len + 1;
+	}
+
+	return '';
 }
 
 /**
@@ -7270,7 +7308,9 @@ function CactiErrorHandler($level, $message, $file, $line, $context = array()) {
 		return true;
 	}
 
-	if (error_reporting() == 0) {
+	// Honor the @ operator: PHP 8 sets error_reporting() to a non-zero bitmask
+	// that excludes the suppressed level rather than to 0 as PHP 7 did.
+	if (!(error_reporting() & $level)) {
 		return true;
 	}
 
