@@ -179,24 +179,12 @@ for plugin in thold monitor; do
     log "seeded plugin_config row for ${plugin} (status=1, installed)"
 done
 
-# 6. Make Cacti's writable directories world-writable. CI checks out the
-#    repo as the runner user; the php-fpm container runs as www-data. The
-#    bind mount preserves host UIDs, so without this Cacti dies on its
-#    very first log line with "System log file is not available for
-#    writing", killing emitHeaders() before it runs.
+# 6. The fixture runs as the checkout owner. PHP-FPM writes its own runtime data.
 for d in log cache rra resource; do
     if [ -d "${CACTI_ROOT}/${d}" ]; then
-        chmod -R a+w "${CACTI_ROOT}/${d}" 2>/dev/null || true
+        chmod -R u+rwX "${CACTI_ROOT}/${d}"
     fi
 done
-# Plugin dirs need to be readable by the php-fpm user; copy from the image
-# preserves the build user's UID, which won't match www-data.
-for plugin in thold monitor; do
-    if [ -d "${CACTI_ROOT}/plugins/${plugin}" ]; then
-        chmod -R a+rX "${CACTI_ROOT}/plugins/${plugin}" 2>/dev/null || true
-    fi
-done
-
 # 7. Hand off to php-fpm.
 log "exec: $*"
 exec "$@"
