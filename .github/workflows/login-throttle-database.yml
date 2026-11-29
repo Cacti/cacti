@@ -60,6 +60,7 @@ jobs:
           CACTI_THROTTLE_TEST_DATABASE: throttle_test_ci
           MYSQL_PWD: cacti
         run: |
+          set -euo pipefail
           mysql --host=127.0.0.1 --user=cacti "$CACTI_THROTTLE_TEST_DATABASE" < cacti.sql
           test ! -e include/config.php
           cat > include/config.php <<'PHP'
