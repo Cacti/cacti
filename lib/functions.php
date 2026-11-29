@@ -7502,23 +7502,29 @@ function get_dns_from_ip(string $ip, string $dns, int $timeout = 1000) : string 
 function get_dns_parse_ptr_response(string $response, int $requestsize) : string {
 	$length = strlen($response);
 
-	/* The answer TYPE follows its 2 byte compressed NAME. Error replies such
-	 * as REFUSED or SERVFAIL can be shorter than the query and have no answer. */
-	if ($length < $requestsize + 4) {
+	/* The answer is a 2 byte compressed NAME followed by TYPE, CLASS, TTL and
+	 * RDLENGTH. Error replies such as REFUSED or SERVFAIL can be shorter than
+	 * the query and carry no answer at all. */
+	if ($length < $requestsize + 12) {
 		return '';
 	}
 
-	$type = unpack('s', substr($response, $requestsize + 2, 2));
+	$answer = unpack('ntype/nclass/Nttl/nrdlength', substr($response, $requestsize + 2, 10));
 
-	if ($type === false || $type[1] != 0x0C00) {
+	if ($answer === false || $answer['type'] != 12) {
 		return '';
 	}
 
-	// skip NAME, TYPE, CLASS, TTL and RDLENGTH to reach the hostname
+	// bound the hostname to the declared RDATA so a truncated record cannot borrow bytes from the next one
 	$host     = '';
 	$position = $requestsize + 12;
+	$end      = $position + $answer['rdlength'];
 
-	while ($position < $length) {
+	if ($end > $length) {
+		return '';
+	}
+
+	while ($position < $end) {
 		$len = ord($response[$position]);
 
 		// null terminated, return the hostname without the trailing '.'
@@ -7527,7 +7533,7 @@ function get_dns_parse_ptr_response(string $response, int $requestsize) : string
 		}
 
 		// labels are at most 63 bytes, larger values are compression pointers, which this parser does not follow
-		if ($len > 63 || $position + 1 + $len > $length) {
+		if ($len > 63 || $position + 1 + $len > $end) {
 			return '';
 		}
 
