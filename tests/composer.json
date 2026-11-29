@@ -4,7 +4,7 @@
     "description": "Test-runner deps for the CSP nonce migration suite.",
     "type": "project",
     "require-dev": {
-        "pestphp/pest": "^1.23"
+        "pestphp/pest": "^1.23 || ^2.36 || ^3.8"
     },
     "config": {
         "allow-plugins": {
