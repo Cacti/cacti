@@ -4,6 +4,19 @@
 # Tags are unpinned here for readability. CI pins via --pull=always plus a
 # digest-pinned override in the workflow if reproducibility is required.
 
+x-fixture-build: &fixture-build
+  context: ../..
+  dockerfile: tests/e2e/Dockerfile
+  args:
+    # Pinning is intentionally loose; CI overrides via
+    # `docker compose build --build-arg PLUGIN_*_REF=<sha>` when a
+    # specific commit is needed. Public Cacti plugin repos clone over
+    # HTTPS without auth.
+    PLUGIN_THOLD_REPO: ${PLUGIN_THOLD_REPO:-https://github.com/Cacti/plugin_thold.git}
+    PLUGIN_THOLD_REF: ${PLUGIN_THOLD_REF:-develop}
+    PLUGIN_MONITOR_REPO: ${PLUGIN_MONITOR_REPO:-https://github.com/Cacti/plugin_monitor.git}
+    PLUGIN_MONITOR_REF: ${PLUGIN_MONITOR_REF:-develop}
+
 services:
   mariadb:
     image: mariadb:10.11
@@ -29,18 +42,8 @@ services:
 
   php:
     build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        CACTI_E2E_UID: ${CACTI_E2E_UID:-1001}
-        # Pinning is intentionally loose; CI overrides via
-        # `docker compose build --build-arg PLUGIN_*_REF=<sha>` when a
-        # specific commit is needed. Public Cacti plugin repos clone over
-        # HTTPS without auth.
-        PLUGIN_THOLD_REPO: ${PLUGIN_THOLD_REPO:-https://github.com/Cacti/plugin_thold.git}
-        PLUGIN_THOLD_REF: ${PLUGIN_THOLD_REF:-develop}
-        PLUGIN_MONITOR_REPO: ${PLUGIN_MONITOR_REPO:-https://github.com/Cacti/plugin_monitor.git}
-        PLUGIN_MONITOR_REF: ${PLUGIN_MONITOR_REF:-develop}
+      <<: *fixture-build
+      target: php
     container_name: cacti-e2e-php
     depends_on:
       mariadb:
@@ -53,24 +56,18 @@ services:
       CACTI_DB_PORT: "3306"
       CACTI_CSP_MODE: nonce-report
       CACTI_FORCE_CONFIG: "1"
-    # Mount the repo root read-write: Cacti writes into cache/, log/, and
-    # resource/ at runtime. The entrypoint creates include/config.php from
-    # the .dist template, so mounting rw is required.
-    volumes:
-      - ../..:/var/www/html/cacti
     networks:
       - cacti-e2e
 
   nginx:
-    image: nginx:alpine
+    build:
+      <<: *fixture-build
+      target: web
     container_name: cacti-e2e-nginx
     depends_on:
       - php
     ports:
       - "${HOST_PORT:-8080}:80"
-    volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ../..:/var/www/html/cacti:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/"]
       interval: 5s

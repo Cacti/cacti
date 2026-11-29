@@ -1,5 +1,5 @@
-# Exercise the release on PHP 8 using the maintenance CI image.
-FROM php:8.2.34-fpm-alpine3.24@sha256:67d419a46a0f68727fa387817eabb448db7ffc48ac8b6146adaa2009974324f4
+# PHP-FPM runtime for the disposable browser fixture.
+FROM php:8.1-fpm-alpine@sha256:a84e0422af72d9a60a8f73756b622bcd37c5a8f85609e43e0a6e16c0a1a7820e AS fixture
 
 LABEL org.opencontainers.image.title="cacti-e2e-php" \
       org.opencontainers.image.source="https://github.com/Cacti/cacti" \
@@ -52,12 +52,6 @@ RUN set -eux; \
     apk del --no-network .build-deps; \
     rm -rf /var/cache/apk/*
 
-# Plugin clone for the CSP harness. Build args let CI pin a branch/tag without
-# editing the Dockerfile. Defaults track the 1.2.x development line because
-# that matches the Cacti branch this harness exercises. Clones go into a
-# staging directory; the entrypoint copies them into place under the bind-
-# mounted plugins/ tree at first start (the bind mount would otherwise hide
-# anything baked into the image).
 ARG PLUGIN_THOLD_REPO=https://github.com/Cacti/plugin_thold.git
 ARG PLUGIN_THOLD_REF=develop
 ARG PLUGIN_MONITOR_REPO=https://github.com/Cacti/plugin_monitor.git
@@ -71,22 +65,23 @@ RUN set -eux; \
         "${PLUGIN_MONITOR_REPO}" /opt/cacti-plugins/monitor; \
     rm -rf /opt/cacti-plugins/thold/.git /opt/cacti-plugins/monitor/.git
 
-COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY tests/e2e/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-# Match the checkout owner so the bind-mounted fixture remains writable without
-# a root entrypoint or world-writable application directories.
-ARG CACTI_E2E_UID=1001
-RUN test "$CACTI_E2E_UID" -gt 0 \
- && addgroup -S cacti \
- && adduser -S -D -H -u "$CACTI_E2E_UID" -G cacti cacti \
- && sed -i '/^user =/d; /^group =/d' /usr/local/etc/php-fpm.d/www.conf
-
-USER cacti
-
 WORKDIR /var/www/html/cacti
+COPY --chown=www-data:www-data . .
+# Keep local plugin sources when supplied, otherwise use the fixture revisions.
+RUN install -d -o www-data -g www-data log rra cache/boost cache/mibcache cache/realtime cache/spikekill \
+    && for plugin in thold monitor; do \
+        if [ ! -d "plugins/$plugin" ]; then cp -a "/opt/cacti-plugins/$plugin" plugins/; fi; \
+    done \
+    && php -r 'require "include/vendor/autoload.php";'
 
-EXPOSE 9000
+FROM nginx:alpine AS web
+COPY --from=fixture /var/www/html/cacti /var/www/html/cacti
+COPY tests/e2e/nginx.conf /etc/nginx/conf.d/default.conf
 
+FROM fixture AS php
+USER www-data
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["php-fpm", "-F"]
