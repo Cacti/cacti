@@ -10,7 +10,7 @@ on:
       - 'composer.lock'
       - 'cacti.sql'
       - 'install/templates/Generic_SNMP_Device.xml.gz'
-      - 'resource/catalogs/**'
+      - 'tests/fixtures/interface-catalog/**'
       - 'resource/snmp_queries/interface.xml'
       - 'lib/import.php'
       - 'lib/database.php'

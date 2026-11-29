@@ -20,8 +20,8 @@ from jsonschema.exceptions import SchemaError, ValidationError
 from referencing import Registry
 
 ROOT = Path(__file__).resolve().parents[3]
-CATALOG = Path('resource/catalogs/interface.json')
-SCHEMA = Path('resource/catalogs/interface.schema.json')
+CATALOG = Path('tests/fixtures/interface-catalog/interface.json')
+SCHEMA = Path('tests/fixtures/interface-catalog/interface.schema.json')
 HASH = re.compile(r'hash_[a-f0-9]{38}')
 # IF-MIB octet counter columns. Other ifXTable columns, such as the multicast and
 # broadcast packet counters .2 through .5, are Counter32 despite their table.
