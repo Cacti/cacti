@@ -53,7 +53,7 @@ load_functions($root . '/lib/data_query.php', [
 	'data_query_remove_disabled_items', 'rewrite_snmp_enum_value',
 	'data_query_local_data', 'data_query_identity_complete', 'data_query_index_key',
 	'data_query_index_lookup', 'data_query_index_exists', 'data_query_index_cached',
-	'data_query_cache_collations', 'data_query_cache_compare',
+	'data_query_cache_collations', 'data_query_cache_compare', 'data_query_remote_result',
 ]);
 load_functions($root . '/lib/api_device.php', ['api_device_dq_remove']);
 load_functions($root . '/lib/poller.php', ['update_reindex_cache', 'poller_update_poller_reindex_from_buffer']);
@@ -129,6 +129,7 @@ function debug_log_insert($type, $text) {}
 function debug_log_insert_section_start($type, $text, $allowcopy = false) {}
 function debug_log_insert_section_end($type) {}
 function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') { $GLOBALS['dq_logs'][] = $string; }
+function kill_session_var($var) { unset($_SESSION[$var]); }
 function update_data_source_title_cache_from_host($host_id, $query_id = 0, $ids = []) {}
 function update_graph_title_cache_from_host($host_id, $query_id = 0, $ids = []) {}
 function automation_execute_data_query($host_id, $snmp_query_id) {

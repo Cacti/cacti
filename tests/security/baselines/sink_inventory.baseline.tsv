@@ -28,7 +28,7 @@ cmd_exec	./lib/functions.php:2416						$output = shell_exec($php . ' -q ' . $scr
 cmd_exec	./lib/functions.php:2700							$output = shell_exec($script_path);
 cmd_exec	./lib/functions.php:3033					 * that is ever embedded in a shell_exec()'d command below; strip
 cmd_exec	./lib/functions.php:3697			return exec('whoami');
-cmd_exec	./lib/functions.php:4375		exec($command_line,$out,$err);
+cmd_exec	./lib/functions.php:4375		exec($command_line, $out, $exit_code);
 cmd_exec	./lib/functions.php:5547	 * Escape an argument that will reach cmd.exe on Windows. On Windows, exec()/shell_exec()/popen()
 cmd_exec	./lib/functions.php:8164				$shell = shell_exec(cacti_escapeshellarg($rrdtool) . ' -v 2>&1');
 cmd_exec	./lib/functions.php:8452				exec('id -nu', $o, $r);

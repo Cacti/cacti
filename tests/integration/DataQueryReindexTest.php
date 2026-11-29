@@ -364,6 +364,7 @@ test('remote discovery acknowledges only a successful response', function ($resp
 })->with(array(
 	'failure' => array('{"result":false,"data_query":"failed"}', false),
 	'success' => array('{"result":true,"data_query":"complete"}', true),
+	'nothing to index' => array('{"result":null,"data_query":"empty"}', null),
 	'missing log' => array('{"result":true}', true),
 	'malformed' => array('{', false),
 	'missing result' => array('{}', false),
@@ -436,6 +437,38 @@ test('a script that exits cleanly without indexes acknowledges the request and k
 	worker_fixture();
 	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(0)
 		->and(cache_snapshot())->toBe($before);
+});
+
+test('a script that exits non-zero is a failure even when it prints output', function ($command) {
+	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),1,'1:1')");
+	$before = cache_snapshot();
+	$GLOBALS['script_exit'][$command] = 2;
+	expect(query_script_host(1, 1))->toBeFalse()
+		->and(cache_snapshot())->toBe($before)
+		->and(end($GLOBALS['dq_logs']))->toContain('exited with code 2');
+	worker_fixture();
+	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(1);
+})->with(array('index', 'query ifDescr'));
+
+test('an online remote poller reports a clean empty discovery to the main poller', function () {
+	$config = $GLOBALS['config'];
+	unset($_SESSION);
+	sql('UPDATE host SET poller_id=2');
+	$GLOBALS['config']['poller_id'] = 2;
+	$GLOBALS['config']['connection'] = 'online';
+	$GLOBALS['script']['index'] = array();
+	ob_start();
+	try {
+		$result = run_data_query(1, 1);
+	} finally {
+		$output = ob_get_clean();
+		$GLOBALS['config'] = $config;
+	}
+	$response = json_decode($output, true);
+	expect($result)->toBeNull()
+		->and($response)->toBeArray()
+		->and(array_key_exists('result', $response))->toBeTrue()
+		->and($response['result'])->toBeNull();
 });
 
 test('a worker deadline leaves unprocessed requests in the queue', function () {
