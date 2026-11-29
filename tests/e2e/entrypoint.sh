@@ -90,12 +90,14 @@ fi
 log "marking Cacti version as ${CACTI_VER} (was new_install)"
 
 mysql_cmd() {
+    # The disposable Compose database has no TLS listener.
     mariadb \
         --host="${DB_HOST}" \
         --port="${DB_PORT}" \
         --user="${DB_USER}" \
         --password="${DB_PASS}" \
         --protocol=TCP \
+        --skip-ssl \
         --batch --silent \
         "${DB_NAME}" \
         --execute="$1"
