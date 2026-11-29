@@ -28,7 +28,16 @@ save_preference() {
 sql "REPLACE INTO settings (name,value) VALUES ('guest_user','3')"
 sql "UPDATE user_auth SET enabled='on' WHERE username='guest'"
 request guest -fL -o "$tmp/graphs" "$base/graph_view.php?action=list&page=1"
-grep -q "id='graph_list'" "$tmp/graphs"
+if ! grep -q "id='graph_list'" "$tmp/graphs"; then
+    echo 'Expected the guest graph list. The server returned:' >&2
+    # shellcheck disable=SC2016 # PHP variables must reach the interpreter literally.
+
+    php -r '
+        $html = preg_replace("~<(script|style)\\b[^>]*>.*?</\\1>~is", "", file_get_contents($argv[1]));
+        echo substr(trim(preg_replace("/\\s+/", " ", strip_tags($html))), 0, 350), PHP_EOL;
+    ' "$tmp/graphs" >&2
+    exit 1
+fi
 guest_token=$(token "$tmp/graphs")
 [[ $(save_preference guest "$guest_token") == 403 ]]
 [[ $(sql "SELECT COUNT(*) FROM settings_user WHERE user_id=3 AND name='show_graph_title'") == 0 ]]

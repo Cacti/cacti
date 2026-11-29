@@ -162,8 +162,15 @@ jobs:
         cat ${{ github.workspace }}/tests/tools/cacti.conf | sed -r 's#GITHUB_WORKSPACE#${{ github.workspace }}#g' > /tmp/cacti.conf
         sudo cp /tmp/cacti.conf /etc/apache2/sites-available/000-default.conf
 
-    - name: Restart Apache2
-      run: sudo systemctl restart apache2
+    - name: Verify Apache serves the selected PHP version
+      run: |
+        sudo systemctl restart apache2
+        probe=$(mktemp "$GITHUB_WORKSPACE/ci-php-XXXXXX.php")
+        trap 'rm -f "$probe"' EXIT
+        echo '<?php echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;' > "$probe"
+        chmod 644 "$probe"
+        version=$(curl -fsS "http://127.0.0.1/cacti/$(basename "$probe")")
+        [[ "$version" == "${{ matrix.php }}" ]] || { echo "Unexpected Apache PHP version"; exit 1; }
       
     - name: Create and Initialize Database
       run: |
