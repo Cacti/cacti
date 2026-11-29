@@ -15,7 +15,7 @@ REPLACE INTO settings(name,value) VALUES ('auth_method','1'),('auth_cache_enable
 SQL
 cd "$root"
 CACTI_MFA_TEST_PASSWORD="$password" CACTI_MFA_TEST_USER=admin CACTI_MFA_TEST_URL="http://127.0.0.1:$HOST_PORT" \
-	php include/vendor/bin/pest --configuration tests/phpunit.xml --do-not-cache-result tests/integration/MfaSettingsChallengeTest.php
+	php include/vendor/bin/pest --configuration tests/phpunit.xml --do-not-cache-result --fail-on-skipped --fail-on-empty-test-suite tests/integration/MfaSettingsChallengeTest.php
 if [[ "${CACTI_TEST_COVERAGE:-0}" == 1 ]]; then
 	mkdir -p "${CACTI_PR_COVERAGE_OUTPUT:?Coverage directory is required}"
 	"${compose[@]}" cp cacti:/tmp/cacti-pr-coverage/. "$CACTI_PR_COVERAGE_OUTPUT"
