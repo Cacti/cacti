@@ -153,6 +153,9 @@ jobs:
         chmod -R a+rX "$GITHUB_WORKSPACE"
         sudo chown -R www-data:runner log rra cache resource scripts
         sudo chmod -R g+rwX log rra cache resource scripts
+        for logfile in log/cacti.log log/cacti.stderr.log; do
+          sudo install -o www-data -g runner -m 664 /dev/null "$logfile"
+        done
 
     - name: Configure Apache Site
       run: |
@@ -166,7 +169,8 @@ jobs:
       run: |
         echo -e "[client]\nuser = root\npassword = cactiroot\nhost = 127.0.0.1\n" >> ~/.my.cnf
         chmod 600 ~/.my.cnf
-        mysql -e 'CREATE DATABASE IF NOT EXISTS cacti;'
+        # Match the explicit timestamp semantics of the shipped schema.
+        mysql -e 'SET GLOBAL explicit_defaults_for_timestamp = ON;'
         mysql -e "CREATE USER 'cactiuser'@'localhost' IDENTIFIED BY 'cactiuser';"
         mysql -e "GRANT ALL PRIVILEGES ON cacti.* TO 'cactiuser'@'localhost';"
         mysql -e "FLUSH PRIVILEGES;"
@@ -178,7 +182,7 @@ jobs:
     - name: Prime Cacti config.php File
       run: |
         cat ${{ github.workspace }}/include/config.php.dist | sed -r "s/localhost/127.0.0.1/g" > ${{ github.workspace }}/include/config.php
-        sudo install -d -o www-data -g www-data -m 750 /var/lib/cacti-ci
+        sudo install -d -o runner -g www-data -m 2770 /var/lib/cacti-ci
         # Keep the PHP variable literal in the generated configuration.
         # shellcheck disable=SC2016
         echo '$path_csrf_secret = "/var/lib/cacti-ci/csrf-secret.php";' >> include/config.php

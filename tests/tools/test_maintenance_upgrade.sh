@@ -10,7 +10,9 @@ sql() { mysql --batch --skip-column-names cacti "$@"; }
 
 cp include/config.php "$stock/include/config.php"
 sql < "$stock/cacti.sql"
-php "$stock/cli/install_cacti.php" --accept-eula --install --force
+# Keep runtime logs at the same location across both source trees.
+php "$stock/cli/install_cacti.php" --accept-eula --install --force \
+    --path="cactilog:$PWD/log/cacti.log" --path="stderrlog:$PWD/log/cacti.stderr.log"
 [[ $(sql -e 'SELECT cacti FROM version') == 1.2.31 ]]
 sql -e "INSERT INTO settings (name,value) VALUES ('ci_upgrade_marker','preserved')"
 php cli/upgrade_database.php
