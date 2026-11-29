@@ -6,7 +6,7 @@ shape, pilot-page nonce match, and browser behavior per mode.
 ## What this directory ships
 
 - `docker-compose.yml` + `Dockerfile` + `entrypoint.sh` + `nginx.conf`:
-  a three-service stack (MariaDB 10.11, PHP 7.4-FPM, nginx) that serves
+  a three-service stack (MariaDB 10.11, PHP 8.1-FPM, nginx) that serves
   Cacti with `content_security_policy_script` preset via
   `CACTI_CSP_MODE` env (default `nonce-report`).
 - `docker-compose.enforce.yml`: overlay that flips `CACTI_CSP_MODE` to
@@ -24,7 +24,7 @@ Requirements: Docker (with Compose v2) and Node.js 18+.
 ```bash
 cd tests/e2e
 
-# First run builds the PHP image (~90s).
+# Build both fixture images from the current checkout.
 docker compose up -d --build
 
 # Wait for the stack; compose has a healthcheck but this is the
@@ -80,10 +80,11 @@ E2E_BASE_URL=http://localhost:8090 npm test
    clears the default admin's `must_change_password` flag so
    `admin/admin` works through the login form.
 3. nginx proxies `*.php` to `php:9000` and serves static files directly
-   from the repo mount with correct MIME types.
+   from the same build snapshot as PHP with correct MIME types.
 
 `CACTI_FORCE_CONFIG=1` (default in the shipped compose) overwrites an
-existing `include/config.php` on every container start. Unset it if
+existing `include/config.php` inside the PHP container on every start.
+Rebuild the images after editing the checkout. Set the service variable to 0 if
 you want the container to keep hand-edited credentials across
 restarts.
 
