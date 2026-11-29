@@ -198,7 +198,7 @@ function ss_netsnmp_lmsensors($host_id = '', $sensor_type = '', $cacti_request =
 			(is_numeric($snmp_test) == false) ||
 			($snmp_test == '')) {
 			if (is_device_debug_enabled($host_id) || read_config_option('spine_log_level') == 2) {
-				cacti_log(sprintf('WARNING: Device with ID %s Does not appear to have lmsensors installed!', $host_id), false, 'LMSENSORS');
+				cacti_log(sprintf('WARNING: lmsensor Device[%s] response for OID %s did not return good data', $host_id, $snmp_get_arguments[2]), false, 'LMSENSORS');
 			}
 
 			return 'U';
@@ -238,7 +238,7 @@ function ss_netsnmp_lmsensors($host_id = '', $sensor_type = '', $cacti_request =
 			(trim($snmp_array[0]['value']) == '')) {
 
 			if (is_device_debug_enabled($host_id) || read_config_option('spine_log_level') == 2) {
-				cacti_log(sprintf('WARNING: Device with ID %s Does not appear to have lmsensors installed!', $host_id), false, 'LMSENSORS');
+				cacti_log(sprintf('WARNING: Device[%s] Does not appear to have lmsensors installed!', $host_id), false, 'LMSENSORS');
 			}
 
 			return;
