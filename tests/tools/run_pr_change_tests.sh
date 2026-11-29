@@ -98,6 +98,12 @@ if [[ -f tests/fixtures/Core/DataInputCommand.php ]]; then
 	run_probe DataInputCommand.php data-input-form-unsafe form "$(printf '%s' 'echo alpha; label' | base64 | tr -d '\n')"
 fi
 
+if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
+	for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied; do
+		run_probe UserSettingsAndRealtimeHardening.php "user-settings-realtime-$mode" "$mode"
+	done
+fi
+
 run_probe ConfiguredCommands.php configured-commands
 run_probe ConfiguredCommands.php deprecated-rebuild deprecated
 run_probe DisplayAndValidation.php display-validation

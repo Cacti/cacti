@@ -102,3 +102,8 @@ run_probe tests/e2e/basic_auth_identity_docker.sh '^(include/(auth|global)\.php|
 
 run_php_probe tests/fixtures/Core/DataInputCommand.php '^(data_input\.php|lib/(functions|import)\.php|tests/fixtures/Core/DataInputCommand\.php)'
 run_php_probe tests/Unit/fixtures/document_direction_probe.php '^(include/global_languages\.php|include/top_general_header\.php|lib/auth\.php|tests/Unit/fixtures/(document_direction_probe|i18n_probe_bootstrap)\.php)'
+
+user_settings_realtime_files='^(auth_profile\.php|graph_realtime\.php|lib/(functions|html_tree|user_setting_validation)\.php|tests/fixtures/Core/UserSettingsAndRealtimeHardening\.php)$'
+for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied; do
+	run_php_probe tests/fixtures/Core/UserSettingsAndRealtimeHardening.php "$user_settings_realtime_files" "$mode"
+done
