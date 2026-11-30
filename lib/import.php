@@ -513,6 +513,40 @@ function import_read_package_data($xmlfile, &$public_key) {
 }
 
 /**
+ * import_package_preserve_existing_files - returns true when importing a
+ * package should not overwrite already-present shipped files under scripts/
+ * or resource/ (#8783).
+ *
+ * @param  (string) $xmlfile         Path to the package being imported.
+ * @param  (bool)   $overwrite_files Caller override (false from the installer).
+ * @param  (array)  $import_files    Explicit file selection from Package Import UI.
+ *
+ * @return (bool)
+ */
+function import_package_preserve_existing_files($xmlfile, $overwrite_files = true, $import_files = array()) {
+	global $config;
+
+	if (!$overwrite_files) {
+		return true;
+	}
+
+	if (cacti_sizeof($import_files)) {
+		return false;
+	}
+
+	$templates_dir = realpath($config['base_path'] . '/install/templates');
+	$resolved_pkg  = realpath($xmlfile);
+
+	if ($templates_dir === false || $resolved_pkg === false) {
+		return false;
+	}
+
+	$prefix = rtrim($templates_dir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+
+	return strncmp($resolved_pkg, $prefix, strlen($prefix)) === 0;
+}
+
+/**
  * import_package - This function will selectively import some or all of the
  *   components of a Cacti, Provide a preview of the import, or provide information
  *   about the Package depending upon the settings provided below.
@@ -534,10 +568,11 @@ function import_read_package_data($xmlfile, &$public_key) {
  * @param  (array)       $import_hashes - The hashes to import from the package
  * @param  (array)       $import_files - The XML resource files and script files to import from the package
  * @param  (string)      $class - The Class of the Package in the case of a Device Template
+ * @param  (bool)        $overwrite_files - Whether to overwrite existing files under scripts/ and resource/
  *
  */
 function import_package($xmlfile, $profile_id = 1, $remove_orphans = false, $replace_svalues = false,
-	$preview = false, $info_only = false, $limitex = true, $import_hashes = array(), $import_files = array(), $class = '') {
+	$preview = false, $info_only = false, $limitex = true, $import_hashes = array(), $import_files = array(), $class = '', $overwrite_files = true) {
 
 	global $config, $preview_only;
 
@@ -592,6 +627,8 @@ function import_package($xmlfile, $profile_id = 1, $remove_orphans = false, $rep
 		cacti_log('Processing Files for Preview', false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
 	}
 
+	$preserve_existing = import_package_preserve_existing_files($xmlfile, $overwrite_files, $import_files);
+
 	foreach ($data['files']['file'] as $f) {
 		$fdata = base64_decode($f['data']);
 		$name = $f['name'];
@@ -601,30 +638,36 @@ function import_package($xmlfile, $profile_id = 1, $remove_orphans = false, $rep
 
 			if (!$preview) {
 				if (!cacti_sizeof($import_files) || in_array($name, $import_files)) {
-					cacti_log('Writing file: ' . $filename, false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
+					if ($preserve_existing && file_exists($filename)) {
+						cacti_log('Preserving existing file: ' . $filename, false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
 
-					if ((is_writeable(dirname($filename)) && !file_exists($filename)) || is_writable($filename)) {
-						$file = fopen($filename, 'wb');
-
-						if (is_resource($file)) {
-							fwrite($file , $fdata, strlen($fdata));
-							fclose($file);
-							clearstatcache();
-							$filestatus[$filename] = __('written');
-						} else {
-							$filestatus[$filename] = __('could not open');
-						}
-
-						if (!file_exists($filename)) {
-							cacti_log('FATAL: Unable to create directory: ' . $filename, true, 'IMPORT', POLLER_VERBOSITY_LOW);
-
-							$filestatus[$filename] = __('not exists');
-						}
+						$filestatus[$filename] = __('preserved');
 					} else {
-						$filestatus[$filename] = __('not writable');
-					}
+						cacti_log('Writing file: ' . $filename, false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
 
-					cacti_log('Write Status file: ' . $filename . ', with Status ' . $filestatus[$filename], false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
+						if ((is_writeable(dirname($filename)) && !file_exists($filename)) || is_writable($filename)) {
+							$file = fopen($filename, 'wb');
+
+							if (is_resource($file)) {
+								fwrite($file , $fdata, strlen($fdata));
+								fclose($file);
+								clearstatcache();
+								$filestatus[$filename] = __('written');
+							} else {
+								$filestatus[$filename] = __('could not open');
+							}
+
+							if (!file_exists($filename)) {
+								cacti_log('FATAL: Unable to create directory: ' . $filename, true, 'IMPORT', POLLER_VERBOSITY_LOW);
+
+								$filestatus[$filename] = __('not exists');
+							}
+						} else {
+							$filestatus[$filename] = __('not writable');
+						}
+
+						cacti_log('Write Status file: ' . $filename . ', with Status ' . $filestatus[$filename], false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
+					}
 				}
 			} else {
 				cacti_log('Previewing file: ' . $filename, false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
