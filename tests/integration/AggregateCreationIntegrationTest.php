@@ -87,6 +87,10 @@ test('totals stack and reorder combinations produce stable complete graphs', fun
 	$r = aggregate_probe('matrix', $total, $type, $graph, $order);
 	expect($r['returned'])->toBeTrue()->and($r['repeat'])->toBeTrue()->and($r['count'])->toBeGreaterThan(0)
 		->and($r['sequences_unique'])->toBeTrue()->and($r['stable'])->toBeTrue();
+	if ($order === 2 && $total !== 3) {
+		// Both members use the same source name and item sequence.
+		expect($r['member_order'])->toBe([102, 101]);
+	}
 	$members = $r['member_order'];
 	sort($members);
 	expect($members)->toBe([101, 102]);
