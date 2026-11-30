@@ -133,211 +133,31 @@ function disabled_plugin_with_db(callable $callback) : void {
  */
 function disabled_plugin_run_auth_probe(array $scenario) : array {
 	$root    = dirname(__DIR__, 3);
-	$helper  = dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
+	$probe   = dirname(__DIR__, 2) . '/fixtures/Core/DisabledPluginAuthProbe.php';
 	$payload = base64_encode((string) json_encode($scenario));
 
-	$script = <<<'PHP'
-<?php
-$scenario = json_decode((string) base64_decode($argv[1]), true);
-$root     = $scenario['root'];
+	$cmd  = [PHP_BINARY, $probe, $payload];
+	$spec = [
+		0 => ['pipe', 'r'],
+		1 => ['pipe', 'w'],
+		2 => ['pipe', 'w'],
+	];
 
-require_once $scenario['helper'];
+	$proc = proc_open($cmd, $spec, $pipes, $root);
+	expect($proc)->not->toBeFalse();
 
-class AuthProbeStatement extends PDOStatement {
-	private ?array $rows = null;
-	private int $cursor  = 0;
-	protected function __construct() {}
-	public function execute(?array $params = null) : bool {
-		$result       = parent::execute($params);
-		$this->cursor = 0;
-		$this->rows   = $this->columnCount() > 0 ? parent::fetchAll(PDO::FETCH_ASSOC) : null;
-		return $result;
-	}
-	public function rowCount() : int {
-		return $this->rows === null ? parent::rowCount() : count($this->rows);
-	}
-	public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0) : mixed {
-		if ($this->rows === null) {
-			return parent::fetch($mode, $cursorOrientation, $cursorOffset);
-		}
-		if (!isset($this->rows[$this->cursor])) {
-			return false;
-		}
-		$row = $this->rows[$this->cursor++];
-		if ($mode === PDO::FETCH_NUM) {
-			return array_values($row);
-		}
-		return $row;
-	}
-	public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args) : array {
-		return $this->rows ?? parent::fetchAll($mode, ...$args);
-	}
-}
+	fclose($pipes[0]);
+	$stdout = stream_get_contents($pipes[1]);
+	$stderr = stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	$exit_code = proc_close($proc);
 
-$_SERVER['SCRIPT_FILENAME'] = $scenario['script_filename'];
-$_SERVER['SCRIPT_NAME']     = $scenario['script_name'];
-$_SERVER['PHP_SELF']        = $scenario['script_name'];
-$_SERVER['REQUEST_METHOD']  = 'GET';
-$_SERVER['HTTP_USER_AGENT'] = 'CactiTestAgent';
-$_SERVER['REMOTE_ADDR']     = '127.0.0.1';
-
-if (!empty($scenario['ajax'])) {
-	$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
-}
-
-if (!empty($scenario['auth_json'])) {
-	$auth_json = true;
-}
-
-if (!empty($scenario['auth_text'])) {
-	$auth_text = true;
-}
-
-if (!defined('CACTI_WEB')) {
-	define('CACTI_WEB', true);
-}
-
-if (!defined('CACTI_CLI')) {
-	define('CACTI_CLI', false);
-}
-
-if (!defined('CACTI_SERVER_OS')) {
-	define('CACTI_SERVER_OS', (str_starts_with(PHP_OS, 'WIN')) ? 'win32' : 'unix');
-}
-
-if (!defined('POLLER_ID')) {
-	define('POLLER_ID', 1);
-}
-
-if (!defined('CACTI_CONNECTION')) {
-	define('CACTI_CONNECTION', 'online');
-}
-
-if (!defined('CACTI_VERSION')) {
-	define('CACTI_VERSION', '1.3.0');
-}
-
-if (!defined('CACTI_VERSION_FULL')) {
-	define('CACTI_VERSION_FULL', '1.3.0');
-}
-
-if (!defined('CACTI_PHP_VERSION')) {
-	define('CACTI_PHP_VERSION', PHP_VERSION);
-}
-
-$no_http_headers = true;
-$config = [
-	'is_web'           => true,
-	'cacti_db_version' => '1.3.0',
-];
-
-$db = new FakeMySQLPDO();
-$db->setAttribute(PDO::ATTR_STATEMENT_CLASS, [AuthProbeStatement::class, []]);
-$db->exec('CREATE TABLE version (cacti TEXT)');
-$db->exec("INSERT INTO version VALUES ('1.3.0')");
-$db->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
-$db->exec("INSERT INTO settings VALUES ('auth_method', '1'), ('secpass_2fa_enabled', ''), ('cacti_lockout_status', ''), ('guest_user', '0')");
-$db->exec('CREATE TABLE plugin_config (id INTEGER PRIMARY KEY, directory TEXT, name TEXT, status INTEGER, author TEXT, webpage TEXT, version TEXT, last_updated TEXT)');
-$db->exec('CREATE TABLE plugin_realms (id INTEGER PRIMARY KEY, plugin TEXT, file TEXT, display TEXT)');
-$db->exec('CREATE TABLE plugin_hooks (id INTEGER PRIMARY KEY, name TEXT, hook TEXT, file TEXT, function TEXT, status INTEGER)');
-$db->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, enabled TEXT, realm INTEGER, reset_perms INTEGER, tfa_enabled TEXT, graph_settings TEXT, show_tree TEXT, show_list TEXT, show_preview TEXT)');
-$db->exec('CREATE TABLE user_auth_realm (realm_id INTEGER, user_id INTEGER)');
-$db->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT, graph_settings TEXT, show_tree TEXT, show_list TEXT, show_preview TEXT)');
-$db->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
-$db->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER)');
-$db->exec('CREATE TABLE external_links (id INTEGER PRIMARY KEY, enabled TEXT, title TEXT, contentfile TEXT, style TEXT, extendedstyle TEXT, refresh INTEGER, sortorder INTEGER)');
-$db->exec('CREATE TABLE settings_user (user_id INTEGER, name TEXT, value TEXT)');
-$db->exec('CREATE TABLE user_domains (domain_id INTEGER PRIMARY KEY, domain_name TEXT, type INTEGER, enabled TEXT, defdomain INTEGER)');
-
-$db->exec("INSERT INTO plugin_realms VALUES (1, 'internal', 'plugins.php', 'Plugin Management')");
-$db->exec("INSERT INTO plugin_realms VALUES (5, 'monitor', 'monitor.php', 'View Monitoring')");
-$db->exec("INSERT INTO plugin_realms VALUES (6, 'thold', 'thold_graph.php', 'View Thresholds')");
-$db->prepare("INSERT INTO plugin_config VALUES (1, 'monitor', 'Monitor', ?, 'Cacti', '', '2.6', '')")->execute([$scenario['monitor_status']]);
-$db->exec("INSERT INTO plugin_config VALUES (2, 'thold', 'Thresholds', 1, 'Cacti', '', '1.8', '')");
-$db->exec("INSERT INTO user_auth VALUES (1, 'admin', 'on', 0, 0, '', 'on', 'on', 'on', 'on')");
-$db->exec('INSERT INTO user_auth_realm VALUES (101, 1), (105, 1), (106, 1), (8, 1), (15, 1)');
-
-require_once $root . '/include/vendor/autoload.php';
-require_once $root . '/include/global_path.php';
-require_once $root . '/lib/database.php';
-
-$database_type          = 'mysql';
-$database_default       = 'auth_probe_db';
-$database_hostname      = 'auth_probe_host';
-$database_username      = 'cacti';
-$database_password      = '';
-$database_port          = '3306';
-$database_ssl           = false;
-$database_sessions      = ['auth_probe_host:3306:auth_probe_db' => $db];
-$database_total_queries = 0;
-
-require_once $root . '/lib/functions.php';
-require_once $root . '/lib/headers_secure.php';
-require_once $root . '/include/global_constants.php';
-require_once $root . '/lib/htmx.php';
-require_once $root . '/lib/html.php';
-require_once $root . '/lib/html_utility.php';
-require_once $root . '/include/global_languages.php';
-require_once $root . '/lib/auth.php';
-require_once $root . '/lib/plugins.php';
-require_once $root . '/include/plugins.php';
-require_once $root . '/include/global_arrays.php';
-require_once $root . '/include/global_settings.php';
-
-api_plugin_load_realms();
-
-$_SESSION[SESS_USER_ID]  = 1;
-$_SESSION[SESS_USER_2FA] = time();
-
-// Pre-mark include/global.php as already loaded so include/auth.php runs
-// against our in-memory database without opening a live MySQL socket.
-$auth_source = file_get_contents($root . '/include/auth.php');
-$auth_source = str_replace("require_once('global.php');", '// global preloaded by probe', $auth_source);
-$auth_source = str_replace("include_once('global_session.php');", '// session js skipped by probe', $auth_source);
-$auth_source = str_replace('filter_layouts_handle_request();', '// filter layouts skipped by probe', $auth_source);
-
-$tmp = tempnam(sys_get_temp_dir(), 'cacti_auth_probe_');
-file_put_contents($tmp, $auth_source);
-
-register_shutdown_function(static function () use ($tmp) : void {
-	@unlink($tmp);
-	$code = http_response_code();
-	fwrite(STDERR, 'HTTP_STATUS=' . ($code === false ? 200 : $code) . "\n");
-});
-
-require $tmp;
-print 'PROBE_ALLOWED_REACHED';
-PHP;
-
-	$runner = tempnam(sys_get_temp_dir(), 'cacti_auth_runner_');
-	file_put_contents($runner, $script);
-
-	try {
-		$cmd  = [PHP_BINARY, $runner, $payload];
-		$spec = [
-			0 => ['pipe', 'r'],
-			1 => ['pipe', 'w'],
-			2 => ['pipe', 'w'],
-		];
-
-		$proc = proc_open($cmd, $spec, $pipes, $root);
-		expect($proc)->not->toBeFalse();
-
-		fclose($pipes[0]);
-		$stdout = stream_get_contents($pipes[1]);
-		$stderr = stream_get_contents($pipes[2]);
-		fclose($pipes[1]);
-		fclose($pipes[2]);
-		$exit_code = proc_close($proc);
-
-		return [
-			'exit_code' => $exit_code,
-			'stdout'    => $stdout === false ? '' : $stdout,
-			'stderr'    => $stderr === false ? '' : $stderr,
-		];
-	} finally {
-		@unlink($runner);
-	}
+	return [
+		'exit_code' => $exit_code,
+		'stdout'    => $stdout === false ? '' : $stdout,
+		'stderr'    => $stderr === false ? '' : $stderr,
+	];
 }
 
 test('api_plugin_get_script_plugin extracts plugin directories and ignores core or sibling paths (#1406)', function () : void {
