@@ -4,25 +4,24 @@ error_reporting(0);
 
 include(dirname(__FILE__) . '/../include/cli_check.php');
 
-global $database_hostname, $database_username, $database_password;
+print sql_questions();
 
-$args = array(
-	'--host=' . $database_hostname,
-	'--user=' . $database_username
-);
+/**
+ * sql_questions - read the Questions server status variable over Cacti's
+ * existing database connection so no client process is spawned and database
+ * credentials are never exposed on argv.
+ *
+ * @return string The Questions counter, or 'U' when it cannot be read
+ */
+function sql_questions() {
+	global $local_db_cnn_id;
 
-if ($database_password != '') {
-	$args[] = '--password=' . $database_password;
-}
+	$questions = db_fetch_row("SHOW GLOBAL STATUS LIKE 'Questions'", false, (is_object($local_db_cnn_id) ? $local_db_cnn_id : false));
 
-$args[] = 'status';
+	// Cacti expects 'U' on error, not empty string or 0.
+	if (!isset($questions['Value']) || $questions['Value'] === '') {
+		return 'U';
+	}
 
-$output = cacti_exec_string('mysqladmin', $args);
-
-if ($output === null || $output === '') {
-	print 'U';
-} else {
-	// Extract the 6th field (Queries per second avg), matching original awk '{print $6}'
-	$parts = preg_split('/\s+/', trim($output));
-	print isset($parts[5]) ? $parts[5] : 'U';
+	return (string) $questions['Value'];
 }

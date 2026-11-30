@@ -191,10 +191,37 @@ foreach ($data_sources as $info) {
 	$old_rrd_path  = $info['rrd_path'];
 	$local_data_id = $info['local_data_id'];
 
-    /* acquire lock in order to prevent race conditions */
-    while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds.$local_data_id', 1)")) {
-        usleep(50000);
-    }
+	/* acquire lock in order to prevent race conditions */
+	$lock_name     = 'boost.single_ds.' . (int) $local_data_id;
+	$lock_acquired = false;
+	$lock_attempts = 0;
+	$max_attempts  = 60;
+
+	while ($lock_attempts < $max_attempts) {
+		$lock_result = db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)', array($lock_name));
+
+		if ($lock_result === '1' || $lock_result === 1) {
+			$lock_acquired = true;
+
+			break;
+		}
+
+		if ($lock_result === null || $lock_result === false) {
+			cacti_log("WARNING: Database error acquiring GET_LOCK '$lock_name' for local_data_id $local_data_id", false, 'SYSTEM');
+
+			break;
+		}
+
+		$lock_attempts++;
+		usleep(50000);
+	}
+
+	if (!$lock_acquired) {
+		cacti_log("WARNING: Unable to acquire GET_LOCK '$lock_name' for local_data_id $local_data_id; skipping RRD move", false, 'SYSTEM');
+		$skip_count++;
+
+		continue;
+	}
 
 	/* create one subfolder for every host */
 	if (!is_dir($new_base_path)) {
@@ -287,7 +314,7 @@ foreach ($data_sources as $info) {
 		}
 	}
 
-    db_fetch_cell("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+	db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array($lock_name));
 }
 
 $end = microtime(true);
