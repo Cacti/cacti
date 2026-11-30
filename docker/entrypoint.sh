@@ -14,7 +14,18 @@ for dir in /var/www/html/cacti/cache \
 done
 
 if [ ! -f /var/www/html/cacti/include/config.php ]; then
-    cat > /var/www/html/cacti/include/config.php <<'PHPCONFIG'
+    # Reject quotes/backslashes that would break the PHP string literals below
+    for _var in DB_NAME DB_HOST DB_USER DB_PASS DB_PORT; do
+        _val="${!_var:-}"
+        if [[ "$_val" =~ [\'\\] ]]; then
+            echo "ERROR: $_var contains unsafe characters (single quote or backslash)" >&2
+            exit 1
+        fi
+    done
+
+    config_tmp=$(mktemp /var/www/html/cacti/include/.config.php.XXXXXX)
+    trap 'rm -f "$config_tmp"' EXIT
+    cat > "$config_tmp" <<'PHPCONFIG'
 <?php
 /*
  +-------------------------------------------------------------------------+
@@ -42,16 +53,7 @@ if [ ! -f /var/www/html/cacti/include/config.php ]; then
 $database_type     = 'mysql';
 PHPCONFIG
 
-    # Reject quotes/backslashes that would break the PHP string literals below
-    for _var in DB_NAME DB_HOST DB_USER DB_PASS DB_PORT; do
-        _val="${!_var:-}"
-        if [[ "$_val" =~ [\'\\] ]]; then
-            echo "ERROR: $_var contains unsafe characters (single quote or backslash)" >&2
-            exit 1
-        fi
-    done
-
-    cat >> /var/www/html/cacti/include/config.php <<PHPCONFIG
+    cat >> "$config_tmp" <<PHPCONFIG
 \$database_default  = '${DB_NAME:-cacti}';
 \$database_hostname = '${DB_HOST:-localhost}';
 \$database_username = '${DB_USER:-cacti}';
@@ -59,7 +61,7 @@ PHPCONFIG
 \$database_port     = '${DB_PORT:-3306}';
 PHPCONFIG
 
-    cat >> /var/www/html/cacti/include/config.php <<'PHPCONFIG'
+    cat >> "$config_tmp" <<'PHPCONFIG'
 $database_retries  = 5;
 $database_ssl      = false;
 $database_persist  = false;
@@ -70,8 +72,15 @@ $cacti_session_name = 'Cacti';
 PHPCONFIG
 
     # The file holds the DB password; php-fpm and the poller only need to read it.
-    chown root:www-data /var/www/html/cacti/include/config.php
-    chmod 0640 /var/www/html/cacti/include/config.php
+    chown root:www-data "$config_tmp"
+    chmod 0640 "$config_tmp"
+    mv -nT "$config_tmp" /var/www/html/cacti/include/config.php
+    if [ ! -f /var/www/html/cacti/include/config.php ]; then
+        echo 'ERROR: could not publish a regular include/config.php' >&2
+        exit 1
+    fi
+    rm -f "$config_tmp"
+    trap - EXIT
 else
     echo "NOTICE: include/config.php already exists; DB_* environment variables are ignored" >&2
 fi
