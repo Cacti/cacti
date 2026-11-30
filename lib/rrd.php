@@ -4290,13 +4290,8 @@ function rrdtool_create_error_image($string, $width = '', $height = '') {
 	/* get the image from the buffer */
 	$image_data = ob_get_contents();
 
-	/* destroy the image object */
-	imagedestroy($image);
-	imagedestroy($logo);
-
-	if (isset($nimage)) {
-		imagedestroy($nimage);
-	}
+	/* release GdImage objects without deprecated imagedestroy() on PHP 8.5+ */
+	unset($image, $logo, $nimage);
 
 	/* flush the buffer */
 	ob_end_clean();
