@@ -1439,22 +1439,77 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 			}
 
 			/* check for status changes */
-			$status += compare_data($save, $previous_data, 'snmp_query_graph');
+			if (!empty($_data_query_id) && empty($_data_query_graph_id)) {
+				$status++;
+				$import_debug_info['differences'][] = 'Table: snmp_query_graph, Column: name, New Value: ' . html_escape($save['name'] ?? '') . ', Old Value: ' . __('New');
+			} else {
+				$status += compare_data($save, $previous_data, 'snmp_query_graph');
+
+				if ($preview_only && !empty($_data_query_graph_id) && isset($item_array['graph_template_id'])) {
+					$incoming_gt_hash = parse_xml_hash($item_array['graph_template_id']);
+					$existing_gt      = db_fetch_row_prepared('SELECT hash, name
+						FROM graph_templates
+						WHERE id = ?',
+						array($previous_data['graph_template_id'] ?? 0));
+
+					if (is_array($incoming_gt_hash) && ($existing_gt['hash'] ?? '') !== $incoming_gt_hash['hash']) {
+						$new_gt_name = db_fetch_cell_prepared('SELECT name
+							FROM graph_templates
+							WHERE hash = ?',
+							array($incoming_gt_hash['hash']));
+
+						if ($new_gt_name === false || $new_gt_name === null || $new_gt_name === '') {
+							$new_gt_name = $incoming_gt_hash['hash'];
+						}
+
+						$status++;
+						$import_debug_info['differences'][] = 'Table: snmp_query_graph, Column: graph_template_id, New Value: ' . html_escape((string) $new_gt_name) . ', Old Value: ' . html_escape((string) ($existing_gt['name'] ?? ''));
+					}
+				}
+			}
 
 			if (!$preview_only) {
 				$data_query_graph_id = sql_save($save, 'snmp_query_graph');
 
 				$hash_cache['data_query_graph'][$parsed_hash['hash']] = $data_query_graph_id;
+			} else {
+				$data_query_graph_id = $_data_query_graph_id;
 
-				/* import into: snmp_query_graph_rrd */
-				if (is_array($item_array['rrd'])) {
-					foreach ($item_array['rrd'] as $sub_item_hash => $sub_item_array) {
-						unset($save);
-						$save['snmp_query_graph_id']  = $data_query_graph_id;
-						$save['data_template_id']     = resolve_hash_to_id($sub_item_array['data_template_id'], $hash_cache, 'snmp_query_graph_rrd');
-						$save['data_template_rrd_id'] = resolve_hash_to_id($sub_item_array['data_template_rrd_id'], $hash_cache, 'snmp_query_graph_rrd');
-						$save['snmp_field_name']      = $sub_item_array['snmp_field_name'];
+				$hash_cache['data_query_graph'][$parsed_hash['hash']] = $_data_query_graph_id;
+			}
 
+			/* import into: snmp_query_graph_rrd */
+			if (isset($item_array['rrd']) && is_array($item_array['rrd'])) {
+				foreach ($item_array['rrd'] as $sub_item_hash => $sub_item_array) {
+					unset($save);
+					$save['snmp_query_graph_id']  = $data_query_graph_id;
+					$save['data_template_id']     = resolve_hash_to_id($sub_item_array['data_template_id'], $hash_cache, 'snmp_query_graph_rrd');
+					$save['data_template_rrd_id'] = resolve_hash_to_id($sub_item_array['data_template_rrd_id'], $hash_cache, 'snmp_query_graph_rrd');
+					$save['snmp_field_name']      = $sub_item_array['snmp_field_name'];
+
+					if (!empty($_data_query_graph_id)) {
+						if (!empty($save['data_template_id']) && !empty($save['data_template_rrd_id'])) {
+							$previous_rrd = db_fetch_row_prepared('SELECT snmp_field_name
+								FROM snmp_query_graph_rrd
+								WHERE snmp_query_graph_id = ?
+								AND data_template_id = ?
+								AND data_template_rrd_id = ?',
+								array($_data_query_graph_id, $save['data_template_id'], $save['data_template_rrd_id']));
+
+							if (!cacti_sizeof($previous_rrd)) {
+								$status++;
+								$import_debug_info['differences'][] = 'Table: snmp_query_graph_rrd, Column: snmp_field_name, New Value: ' . html_escape($save['snmp_field_name']) . ', Old Value: ' . __('New');
+							} elseif ($previous_rrd['snmp_field_name'] != $save['snmp_field_name']) {
+								$status++;
+								$import_debug_info['differences'][] = 'Table: snmp_query_graph_rrd, Column: snmp_field_name, New Value: ' . html_escape($save['snmp_field_name']) . ', Old Value: ' . html_escape($previous_rrd['snmp_field_name']);
+							}
+						} elseif ($preview_only) {
+							$status++;
+							$import_debug_info['differences'][] = 'Table: snmp_query_graph_rrd, Column: snmp_field_name, New Value: ' . html_escape($save['snmp_field_name']) . ', Old Value: ' . __('New');
+						}
+					}
+
+					if (!$preview_only) {
 						if (!empty($save['data_template_id']) && !empty($save['data_template_rrd_id'])) {
 							sql_save($save, 'snmp_query_graph_rrd', array('snmp_query_graph_id', 'data_template_id', 'data_template_rrd_id'), false);
 						} else {
@@ -1462,10 +1517,6 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 						}
 					}
 				}
-			} else {
-				$data_query_graph_id = $_data_query_graph_id;
-
-				$hash_cache['data_query_graph'][$parsed_hash['hash']] = $_data_query_graph_id;
 			}
 
 			/* import into: snmp_query_graph_sv */
