@@ -1576,6 +1576,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 	/* variables for use below */
 	$graph_defs       = '';
 	$txt_graph_items  = '';
+	$xport_legends    = array();
 	$pad_number       = 0;
 
 	/* override: graph start time */
@@ -2518,7 +2519,10 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					$stacked_columns['col' . $j] = ($graph_item_types[$graph_item['graph_type_id']] == 'STACK') ? 1 : 0;
 					$j++;
 
-					$txt_graph_items .= 'XPORT:' . cacti_escapeshellarg($data_source_name) . ':' . str_replace(':', '', cacti_escapeshellarg($legend_name)) ;
+					/* RRDtool embeds this field verbatim in its XML response. */
+					$column                 = 'col' . (cacti_count($xport_legends) + 1);
+					$xport_legends[$column] = $legend_name;
+					$txt_graph_items       .= 'XPORT:' . cacti_escapeshellarg($data_source_name) . ':' . $column;
 				} else {
 					$need_rrd_nl = false;
 				}
@@ -2596,6 +2600,10 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 		$output_flag = RRDTOOL_OUTPUT_STDOUT;
 
 		$xport_array = rrdxport2array(rrdtool_execute("xport $graph_opts$graph_defs$txt_graph_items", false, $output_flag, $rrdtool_pipe));
+
+		if (isset($xport_array['meta']['legend'])) {
+			$xport_array['meta']['legend'] = array_intersect_key($xport_legends, $xport_array['meta']['legend']);
+		}
 
 		/* add host and graph information */
 		$xport_array['meta']['stacked_columns']= $stacked_columns;
