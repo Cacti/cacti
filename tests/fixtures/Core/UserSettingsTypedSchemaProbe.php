@@ -61,18 +61,26 @@ function probe_assert($condition, $label) {
 }
 
 /**
- * Run a batch of expected validation outcomes for a single schema definition.
+ * Verify that each candidate validates to its expected string (or itself).
  *
  * @param string $name
  * @param array  $schema
- * @param array  $cases
+ * @param array  $accepted List of scalar values (input === expected) or array(input, expected) pairs.
+ * @param array  $rejected List of inputs that must return false.
  *
  * @return void
  */
-function probe_check_cases($name, $schema, $cases) {
-	foreach ($cases as $label => $entry) {
-		$actual = cacti_validate_user_setting_value($name, $entry[0], $schema);
-		probe_assert($actual === $entry[1], $name . ': ' . $label);
+function probe_verify_schema($name, $schema, $accepted, $rejected) {
+	foreach ($accepted as $entry) {
+		$input    = is_array($entry) ? $entry[0] : $entry;
+		$expected = is_array($entry) ? $entry[1] : (string) $entry;
+		$actual   = cacti_validate_user_setting_value($name, $input, $schema);
+		probe_assert($actual === $expected, $name . ' accepts ' . var_export($input, true));
+	}
+
+	foreach ($rejected as $input) {
+		$actual = cacti_validate_user_setting_value($name, $input, $schema);
+		probe_assert($actual === false, $name . ' rejects ' . var_export($input, true));
 	}
 }
 
@@ -115,34 +123,23 @@ foreach ($settings_user as $section => $fields) {
 		probe_assert(!array_key_exists('type', $field), 'unexpected HTML type key on ' . $field_name);
 
 		if (isset($field['value_type']) && $field['value_type'] === 'time') {
-			probe_check_cases($field_name, $field, array(
-				'00:00'    => array('00:00', '00:00'),
-				'07:00'    => array('07:00', '07:00'),
-				'23:59'    => array('23:59', '23:59'),
-				'24:00'    => array('24:00', false),
-				'25:99'    => array('25:99', false),
-				'7:00'     => array('7:00', false),
-				'newline'  => array("07:00\n", false),
-				'empty'    => array('', false),
-				'non-scal' => array(array('07:00'), false),
-			));
+			probe_verify_schema(
+				$field_name,
+				$field,
+				array('00:00', '07:00', '23:59'),
+				array('24:00', '25:99', '7:00', "07:00\n", '', array('07:00'))
+			);
 		} elseif (isset($field['value_type']) && $field['value_type'] === 'positive_int') {
 			$min = $field['min'];
 			$max = $field['max'];
 			$mid = (int) (($min + $max) / 2);
 
-			probe_check_cases($field_name, $field, array(
-				'min'       => array((string) $min, (string) $min),
-				'mid'       => array((string) $mid, (string) $mid),
-				'max'       => array((string) $max, (string) $max),
-				'zero'      => array('0', false),
-				'neg'       => array('-1', false),
-				'above max' => array((string) ($max + 1), false),
-				'decimal'   => array('12.5', false),
-				'injection' => array('50; extra', false),
-				'newline'   => array("10\n", false),
-				'null'      => array(null, false),
-			));
+			probe_verify_schema(
+				$field_name,
+				$field,
+				array((string) $min, (string) $mid, (string) $max),
+				array('0', '-1', (string) ($max + 1), '12.5', '50; extra', "10\n", null)
+			);
 		}
 	}
 }
@@ -163,230 +160,59 @@ foreach ($expected_textboxes as $name => $spec) {
 probe_assert(!function_exists('cacti_numeric_user_setting_names'), 'legacy cacti_numeric_user_setting_names removed');
 
 /* Verify real non-textbox definitions in $settings_user still validate cleanly */
-probe_check_cases('selected_theme', $settings_user['general']['selected_theme'], array(
-	'valid'   => array('modern', 'modern'),
-	'invalid' => array('../outside', false),
-));
-probe_check_cases('user_language', $settings_user['general']['user_language'], array(
-	'valid'   => array('en-US', 'en-US'),
-	'invalid' => array('xx-ZZ', false),
-));
-probe_check_cases('show_graph_title', $settings_user['general']['show_graph_title'], array(
-	'on'      => array('on', 'on'),
-	'false'   => array('false', ''),
-	'invalid' => array('bogus', false),
-));
-probe_check_cases('default_tree_id', $settings_user['tree']['default_tree_id'], array(
-	'zero'     => array('0', '0'),
-	'negative' => array('-1', false),
-));
-probe_check_cases('title_font', $settings_user['fonts']['title_font'], array(
-	'valid' => array('DejaVuSans', 'DejaVuSans'),
-	'meta'  => array('DejaVu;id', false),
-));
+probe_verify_schema('selected_theme', $settings_user['general']['selected_theme'], array('modern'), array('../outside'));
+probe_verify_schema('user_language', $settings_user['general']['user_language'], array('en-US'), array('xx-ZZ'));
+probe_verify_schema('show_graph_title', $settings_user['general']['show_graph_title'], array('on', array('false', '')), array('bogus'));
+probe_verify_schema('default_tree_id', $settings_user['tree']['default_tree_id'], array('0'), array('-1'));
+probe_verify_schema('title_font', $settings_user['fonts']['title_font'], array('DejaVuSans'), array('DejaVu;id'));
 
 /* 2. Exercise every declared value_type schema, boundaries, fallbacks, and rejections */
-$schema_matrix = array(
-	array(
-		'label',
-		array('method' => 'textbox', 'value_type' => 'string', 'max_length' => '10'),
-		array(
-			'empty'     => array('', ''),
-			'exact max' => array('1234567890', '1234567890'),
-			'over max'  => array('12345678901', false),
-			'nul'       => array("bad\x00nul", false),
-			'crlf'      => array("bad\r\n", false),
-			'del'       => array("bad\x7f", false),
-		),
-	),
-	array(
-		'note_default_max',
-		array('method' => 'textbox', 'value_type' => 'string'),
-		array(
-			'255' => array(str_repeat('a', 255), str_repeat('a', 255)),
-			'256' => array(str_repeat('a', 256), false),
-		),
-	),
-	array(
-		'note_bad_max',
-		array('method' => 'textbox', 'value_type' => 'string', 'max_length' => '0'),
-		array(
-			'255' => array(str_repeat('b', 255), str_repeat('b', 255)),
-			'256' => array(str_repeat('b', 256), false),
-		),
-	),
-	array(
-		'offset',
-		array('method' => 'textbox', 'value_type' => 'int', 'min' => -50, 'max' => 50),
-		array(
-			'min'      => array('-50', '-50'),
-			'zero'     => array('0', '0'),
-			'max'      => array('50', '50'),
-			'below'    => array('-51', false),
-			'above'    => array('51', false),
-			'float'    => array('12.5', false),
-			'overflow' => array('99999999999999999999999999999', false),
-		),
-	),
-	array(
-		'delta',
-		array('method' => 'textbox', 'value_type' => 'int'),
-		array(
-			'neg large' => array('-250000', '-250000'),
-			'pos large' => array('250000', '250000'),
-		),
-	),
-	array(
-		'pos_default',
-		array('method' => 'textbox', 'value_type' => 'positive_int'),
-		array(
-			'min 1'      => array('1', '1'),
-			'max 100000' => array('100000', '100000'),
-			'zero'       => array('0', false),
-			'neg'        => array('-1', false),
-			'over max'   => array('100001', false),
-		),
-	),
-	array(
-		'pos_floor',
-		array('method' => 'textbox', 'value_type' => 'positive_int', 'min' => 0, 'max' => 20),
-		array(
-			'floor blocks 0' => array('0', false),
-			'accepts 1'      => array('1', '1'),
-			'custom max'     => array('20', '20'),
-			'above custom'   => array('21', false),
-		),
-	),
-	array(
-		'nn_default',
-		array('method' => 'textbox', 'value_type' => 'non_negative_int'),
-		array(
-			'zero'     => array('0', '0'),
-			'100000'   => array('100000', '100000'),
-			'neg'      => array('-1', false),
-			'over max' => array('100001', false),
-		),
-	),
-	array(
-		'nn_floor',
-		array('method' => 'textbox', 'value_type' => 'non_negative_int', 'min' => -10, 'max' => 25),
-		array(
-			'floor blocks -1' => array('-1', false),
-			'accepts 0'       => array('0', '0'),
-			'custom max'      => array('25', '25'),
-			'above custom'    => array('26', false),
-		),
-	),
-	array(
-		'ratio',
-		array('method' => 'textbox', 'value_type' => 'double', 'min' => -10.5, 'max' => 99.5),
-		array(
-			'min'      => array('-10.5', '-10.5'),
-			'neg zero' => array('-0.0', '0'),
-			'valid'    => array('42.25', '42.25'),
-			'max'      => array('99.5', '99.5'),
-			'below'    => array('-10.6', false),
-			'above'    => array('99.6', false),
-			'nan'      => array('NAN', false),
-			'inf'      => array('INF', false),
-			'neg inf'  => array('-INF', false),
-			'overflow' => array('1e309', false),
-			'bad'      => array('bad', false),
-		),
-	),
-	array(
-		'weight',
-		array('method' => 'textbox', 'value_type' => 'float', 'min' => 0.0, 'max' => 1.0),
-		array(
-			'mid'   => array('0.5', '0.5'),
-			'max'   => array('1.0', '1'),
-			'below' => array('-0.01', false),
-			'above' => array('1.01', false),
-		),
-	),
-	array(
-		'shift',
-		array('method' => 'textbox', 'value_type' => 'time', 'max_length' => '5'),
-		array(
-			'00:00'  => array('00:00', '00:00'),
-			'08:30'  => array('08:30', '08:30'),
-			'23:59'  => array('23:59', '23:59'),
-			'24:00'  => array('24:00', false),
-			'12:60'  => array('12:60', false),
-			'8:30'   => array('8:30', false),
-		),
-	),
-	array(
-		'plugin_timeout',
-		array('method' => 'textbox', 'default' => '100', 'max_length' => '5'),
-		array(
-			'zero'      => array('0', '0'),
-			'valid'     => array('200', '200'),
-			'neg'       => array('-5', false),
-			'over max'  => array('100001', false),
-			'injection' => array('200; extra', false),
-		),
-	),
-	array(
-		'plugin_ratio',
-		array('method' => 'textbox', 'default' => '0.75'),
-		array(
-			'pos'      => array('1.25', '1.25'),
-			'neg'      => array('-2.5', '-2.5'),
-			'bad'      => array('invalid', false),
-			'overflow' => array('1e309', false),
-		),
-	),
-	array(
-		'plugin_float',
-		array('method' => 'textbox', 'default' => 2.5),
-		array('valid' => array('3.5', '3.5')),
-	),
-	array(
-		'plugin_label',
-		array('method' => 'textbox', 'default' => 'custom', 'max_length' => '8'),
-		array(
-			'valid'    => array('12345678', '12345678'),
-			'too long' => array('123456789', false),
-		),
-	),
-	array(
-		'plugin_note',
-		array('method' => 'textbox'),
-		array('plain' => array('plain text', 'plain text')),
-	),
-);
+probe_verify_schema('label', array('method' => 'textbox', 'value_type' => 'string', 'max_length' => '10'), array('', '1234567890'), array('12345678901', "bad\x00nul", "bad\r\n", "bad\x7f"));
+probe_verify_schema('note_default', array('method' => 'textbox', 'value_type' => 'string'), array(str_repeat('a', 255)), array(str_repeat('a', 256)));
+probe_verify_schema('note_bad_max', array('method' => 'textbox', 'value_type' => 'string', 'max_length' => '0'), array(str_repeat('b', 255)), array(str_repeat('b', 256)));
 
-foreach ($schema_matrix as $entry) {
-	probe_check_cases($entry[0], $entry[1], $entry[2]);
-}
+probe_verify_schema('offset', array('method' => 'textbox', 'value_type' => 'int', 'min' => -50, 'max' => 50), array('-50', '0', '50'), array('-51', '51', '12.5', '99999999999999999999999999999'));
+probe_verify_schema('delta', array('method' => 'textbox', 'value_type' => 'int'), array('-250000', '250000'), array('99999999999999999999999999999'));
+
+probe_verify_schema('pos_default', array('method' => 'textbox', 'value_type' => 'positive_int'), array('1', '100000'), array('0', '-1', '100001'));
+probe_verify_schema('pos_floor', array('method' => 'textbox', 'value_type' => 'positive_int', 'min' => 0, 'max' => 20), array('1', '20'), array('0', '21'));
+
+probe_verify_schema('nn_default', array('method' => 'textbox', 'value_type' => 'non_negative_int'), array('0', '100000'), array('-1', '100001'));
+probe_verify_schema('nn_floor', array('method' => 'textbox', 'value_type' => 'non_negative_int', 'min' => -10, 'max' => 25), array('0', '25'), array('-1', '26'));
+
+probe_verify_schema('ratio', array('method' => 'textbox', 'value_type' => 'double', 'min' => -10.5, 'max' => 99.5), array('-10.5', array('-0.0', '0'), '42.25', '99.5'), array('-10.6', '99.6', 'NAN', 'INF', '-INF', '1e309', 'bad'));
+probe_verify_schema('weight', array('method' => 'textbox', 'value_type' => 'float', 'min' => 0.0, 'max' => 1.0), array('0.5', array('1.0', '1')), array('-0.01', '1.01', '1e309'));
+probe_verify_schema('shift', array('method' => 'textbox', 'value_type' => 'time', 'max_length' => '5'), array('00:00', '08:30', '23:59'), array('24:00', '12:60', '8:30'));
+
+/* Plugin fallback inference when value_type is omitted */
+probe_verify_schema('plugin_timeout', array('method' => 'textbox', 'default' => '100', 'max_length' => '5'), array('0', '200'), array('-5', '100001', '200; extra'));
+probe_verify_schema('plugin_ratio', array('method' => 'textbox', 'default' => '0.75'), array('1.25', '-2.5'), array('invalid', '1e309'));
+probe_verify_schema('plugin_float', array('method' => 'textbox', 'default' => 2.5), array('3.5'), array('bad'));
+probe_verify_schema('plugin_label', array('method' => 'textbox', 'default' => 'custom', 'max_length' => '8'), array('12345678'), array('123456789'));
+probe_verify_schema('plugin_note', array('method' => 'textbox'), array('plain text'), array());
 
 /* Fail-closed rejection paths */
-$reject_cases = array(
-	array('unknown value_type', 'x', '10', array('method' => 'textbox', 'value_type' => 'bogus')),
-	array('non-string value_type', 'x', '10', array('method' => 'textbox', 'value_type' => 123)),
-	array('invalid int min', 'x', '10', array('method' => 'textbox', 'value_type' => 'int', 'min' => 'bad')),
-	array('invalid int max', 'x', '10', array('method' => 'textbox', 'value_type' => 'int', 'max' => 'bad')),
-	array('invalid double min', 'x', '10', array('method' => 'textbox', 'value_type' => 'double', 'min' => 'bad')),
-	array('invalid double max', 'x', '10', array('method' => 'textbox', 'value_type' => 'double', 'max' => 'bad')),
-	array('empty name', '', '10', array('method' => 'textbox', 'value_type' => 'int')),
-	array('missing method', 'x', '10', array()),
-	array('unknown method', 'x', '10', array('method' => 'unsupported')),
-	array('array value', 'x', array('10'), array('method' => 'textbox', 'value_type' => 'int')),
-	array('null value', 'x', null, array('method' => 'textbox', 'value_type' => 'int')),
-	array('object value', 'x', new stdClass(), array('method' => 'textbox', 'value_type' => 'string')),
+probe_verify_schema('x', array('method' => 'textbox', 'value_type' => 'int'), array(), array(array('10'), null, new stdClass()));
+probe_assert(cacti_validate_user_setting_value('', '10', array('method' => 'textbox', 'value_type' => 'int')) === false, 'reject empty name');
+
+$bad_schemas = array(
+	'unknown value_type'    => array('method' => 'textbox', 'value_type' => 'bogus'),
+	'non-string value_type' => array('method' => 'textbox', 'value_type' => 123),
+	'invalid int min'       => array('method' => 'textbox', 'value_type' => 'int', 'min' => 'bad'),
+	'invalid int max'       => array('method' => 'textbox', 'value_type' => 'int', 'max' => 'bad'),
+	'invalid double min'    => array('method' => 'textbox', 'value_type' => 'double', 'min' => 'bad'),
+	'invalid double max'    => array('method' => 'textbox', 'value_type' => 'double', 'max' => 'bad'),
+	'missing method'        => array(),
+	'unknown method'        => array('method' => 'unsupported'),
 );
 
-foreach ($reject_cases as $case) {
-	probe_assert(cacti_validate_user_setting_value($case[1], $case[2], $case[3]) === false, 'reject: ' . $case[0]);
+foreach ($bad_schemas as $label => $schema) {
+	probe_assert(cacti_validate_user_setting_value('x', '10', $schema) === false, 'reject ' . $label);
 }
 
 /* Direct textbox helper control-character defense */
 foreach (array("08:30\n", "ok\x00bad", "ok\nbad", "ok\rbad") as $ctrl_val) {
-	probe_assert(
-		cacti_validate_textbox_setting_value($ctrl_val, array('value_type' => 'string')) === false,
-		'direct textbox rejects control char'
-	);
+	probe_assert(cacti_validate_textbox_setting_value($ctrl_val, array('value_type' => 'string')) === false, 'direct textbox rejects control char');
 }
 
 $verdict = array(
