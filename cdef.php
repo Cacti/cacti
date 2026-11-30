@@ -675,7 +675,7 @@ function cdef_edit() {
 					});
 
 					$('#cdialog').dialog({
-						title: '<?php print __('Delete CDEF Item');?>',
+						title: <?php print json_encode(__('Delete CDEF Item'), JSON_HEX_TAG);?>,
 						minHeight: 80,
 						minWidth: 500
 					});

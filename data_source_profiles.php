@@ -690,7 +690,7 @@ function profile_edit() {
 
         $('#consolidation_function_id').multiselect({
             selectedList: 4,
-            noneSelectedText: '<?php print __('Select Consolidation Function(s)');?>',
+            noneSelectedText: <?php print json_encode(__('Select Consolidation Function(s)'), JSON_HEX_TAG);?>,
             header: false,
             groupColumns: true,
             groupColumnsWidth: 90,
@@ -730,7 +730,7 @@ function profile_edit() {
 					});
 
 					$('#cdialog').dialog({
-						title: '<?php print __('Delete Data Source Profile Item');?>',
+						title: <?php print json_encode(__('Delete Data Source Profile Item'), JSON_HEX_TAG);?>,
 						close: function () { $('.delete').blur(); $('.selectable').removeClass('selected'); },
 						minHeight: 80,
 						minWidth: 500
