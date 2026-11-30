@@ -23,13 +23,16 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix; do
+for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
 done
 if [[ -f tests/fixtures/Core/RemoveSpikesHelp.php ]]; then
 	run_probe RemoveSpikesHelp.php RemoveSpikesHelp
+fi
+if [[ -f tests/fixtures/Core/AddDataQueryHelp.php ]]; then
+	run_probe AddDataQueryHelp.php AddDataQueryHelp
 fi
 if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
 	for mode in auth-changepassword add-device reports-edit; do
@@ -53,10 +56,16 @@ fi
 if [[ -f tests/fixtures/Core/Boost/FailedDataSourceIsolation.php ]]; then
 	run_probe Boost/FailedDataSourceIsolation.php boost-failed-data-source-isolation
 fi
+if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
+	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
+fi
 if [[ -f tests/fixtures/BoostBulkDrainFailureProbe.php ]]; then
 	for scenario in middle boundary tail none; do
 		run_probe ../BoostBulkDrainFailureProbe.php "boost-bulk-drain-$scenario" "$scenario" > /dev/null
 	done
+fi
+if [[ -f tests/fixtures/Core/TreeUserNames.php ]]; then
+	run_probe TreeUserNames.php tree-user-names
 fi
 if [[ -f tests/fixtures/BoostOnDemandFailureProbe.php ]]; then
 	for scenario in first middle ok-substring archive-copy temp-create tail ack-create ack-insert ack-delete archive-ok ack-empty; do
@@ -91,6 +100,11 @@ if [[ -f tests/fixtures/Core/TableColumnSizing.php ]]; then
 			done
 		done
 	done
+fi
+if [[ -f tests/fixtures/Core/DataInputCommand.php ]]; then
+	run_probe DataInputCommand.php data-input-import
+	run_probe DataInputCommand.php data-input-form-safe form "$(printf '%s' '<path_php_binary> <path_cacti>/scripts/query.php <hostname>' | base64 | tr -d '\n')"
+	run_probe DataInputCommand.php data-input-form-unsafe form "$(printf '%s' 'echo alpha; label' | base64 | tr -d '\n')"
 fi
 
 if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
