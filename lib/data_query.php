@@ -822,6 +822,10 @@ function query_script_host($host_id, $snmp_query_id) {
 	if (isset($script_queries['arg_num_indexes'])) {
 		$script_path = get_script_query_path((isset($script_queries['arg_prepend']) ? $script_queries['arg_prepend'] . ' ': '') . $script_queries['arg_num_indexes'], $script_queries['script_path'], $host_id);
 
+		if ($script_path === false) {
+			return false;
+		}
+
 		/* fetch specified index at specified OID */
 		$script_num_index_array = exec_into_array($script_path);
 
@@ -846,6 +850,10 @@ function query_script_host($host_id, $snmp_query_id) {
 
 	/* provide data for index, mandatory */
 	$script_path = get_script_query_path((isset($script_queries['arg_prepend']) ? $script_queries['arg_prepend'] . ' ': '') . $script_queries['arg_index'], $script_queries['script_path'], $host_id);
+
+	if ($script_path === false) {
+		return false;
+	}
 
 	/* fetch specified index */
 	$exit_code          = 0;
@@ -883,6 +891,10 @@ function query_script_host($host_id, $snmp_query_id) {
 		if ($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') {
 			$rewrite_value = isset($field_array['rewrite_value']) ? $field_array['rewrite_value'] : null;
 			$script_path = get_script_query_path((isset($script_queries['arg_prepend']) ? $script_queries['arg_prepend'] . ' ': '') . $script_queries['arg_query'] . ' ' . $field_array['query_name'], $script_queries['script_path'], $host_id);
+
+			if ($script_path === false) {
+				return false;
+			}
 
 			debug_log_insert_section_start('data_query', __esc('Click to show Data Query output for field \'%s\'', $field_name), true);
 
@@ -2900,28 +2912,22 @@ function get_script_query_path($args, $script_path, $host_id) {
 	/* SECURITY: The base script path MUST be sanitized to prevent RCE from malicious templates */
 	$parsed_script_path = substitute_script_query_path($script_path);
 
-	/* cacti_escapeshellcmd() neutralizes shell metacharacters by replacing
-	 * each one with a space. On Windows that replacement set includes the
-	 * backslash path separator, so a path such as
-	 * 'C:\Apache24\htdocs\cacti\scripts\ss_host_disk.php' is turned into
-	 * 'C: Apache24 htdocs cacti scripts ss_host_disk.php'. The script server
-	 * then splits the include file at the first space, leaving only 'C:',
-	 * which the path containment check rejects as outside the base path. A
-	 * Windows script path never legitimately contains shell metacharacters,
-	 * so strip them while preserving the backslash path separator. '%' is
-	 * stripped as well because cmd.exe expands %VAR% even inside quotes.
-	 * Double quotes are kept so a path containing spaces can be quoted. On
-	 * other platforms escapeshellcmd() is safe for the forward-slash paths
-	 * used there, so it is retained. */
+	/* Deleting punctuation could select a different script. Keep Windows
+	 * command text intact, including quoted paths with spaces and parentheses. */
 	if ($config['cacti_server_os'] == 'win32') {
-		$safe_script_path = str_replace(array('#', '&', ';', '`', '|', '*', '?', '<', '>', '^', '(', ')', '[', ']', '{', '}', '$', '%'), '', $parsed_script_path);
+		$unquoted = preg_replace('/"[^"]*"/', '', $parsed_script_path);
+		if (preg_match('/[\x00-\x1f\x7f&|<>^%!;$`#*?\[\]{}]/', $parsed_script_path)
+			|| strpbrk($unquoted, '()"') !== false) {
+			cacti_log('ERROR: Invalid Data Query script path rejected.', false, 'REINDEX');
+			return false;
+		}
+
+		$safe_script_path = $parsed_script_path;
 	} else {
 		$safe_script_path = cacti_escapeshellcmd($parsed_script_path);
 	}
 
-	/* Validate the final path because removing metacharacters can join path
-	 * components. Check a copy without double quotes, since the shell drops
-	 * them and '."".' would arrive as '..'; the quoted path is returned as is. */
+	/* The shell removes quotes, so validate the path it will see. */
 	if (strpos(str_replace('"', '', $safe_script_path), '..') !== false) {
 		cacti_log('FATAL: Malicious path traversal detected in Data Query script path: ' . $parsed_script_path, true, 'REINDEX');
 
