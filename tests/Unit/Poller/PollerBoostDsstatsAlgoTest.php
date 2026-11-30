@@ -316,7 +316,7 @@ test('lib/boost.php and poller_boost.php fix stale timestamps, undefined vars, a
 	);
 
 	algo_assert_contract($pollerBoostSrc, 'boost_kill_running_processes', ["if (cacti_process_still_running(\$p['pid']))", "cacti_process_kill(\$p['pid'], null, 'BOOST');"], ["posix_kill(\$p['pid']"]);
-	algo_assert_contract($pollerBoostSrc, 'boost_process_local_data_ids', ["cacti_version_compare(\$rrdtool_version, '1.5', '<') && \$current_lock !== false", "SELECT RELEASE_LOCK('boost.single_ds.\$current_lock')", "if (\$item['timestamp'] <= \$last_update && cacti_version_compare(get_rrdtool_version(), '1.5', '<'))"], ["SELECT RELEASE_LOCK('boost.single_ds.\$local_data_id')", 'if ($time < $last_update']);
+	algo_assert_contract($pollerBoostSrc, 'boost_process_local_data_ids', ["cacti_version_compare(\$rrdtool_version, '1.5', '<') && \$current_lock !== false", "db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . (int) \$current_lock))", "if (\$item['timestamp'] <= \$last_update && cacti_version_compare(get_rrdtool_version(), '1.5', '<'))"], ["SELECT RELEASE_LOCK('boost.single_ds.\$local_data_id')", 'if ($time < $last_update']);
 });
 
 test('get_data_query_array passes $xml_data to calculate_or_set_index_order and derives index_order', function () use ($repoRoot) : void {

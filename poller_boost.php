@@ -318,7 +318,7 @@ function sig_handler($signo) {
 
 			if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
 				if ($current_lock !== false && $child) {
-					db_execute("SELECT RELEASE_LOCK('boost.single_ds.$current_lock')");
+					db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . (int) $current_lock));
 				} elseif (!$child) {
 					db_execute('SELECT RELEASE_ALL_LOCKS()');
 				}
@@ -328,6 +328,41 @@ function sig_handler($signo) {
 		default:
 			/* ignore all other signals */
 	}
+}
+
+/**
+ * boost_acquire_single_ds_lock - acquire the per-data-source MySQL named lock
+ * with a bounded retry loop and explicit handling for NULL/false error returns.
+ *
+ * @param  int $local_data_id The local_data_id to lock
+ * @param  int $max_attempts  Maximum 1-second GET_LOCK attempts before giving up
+ *
+ * @return bool True when the lock was acquired, false on error or timeout
+ */
+function boost_acquire_single_ds_lock($local_data_id, $max_attempts = 60) {
+	$lock_name     = 'boost.single_ds.' . (int) $local_data_id;
+	$lock_attempts = 0;
+
+	while ($lock_attempts < $max_attempts) {
+		$lock_result = db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)', array($lock_name));
+
+		if ($lock_result === '1' || $lock_result === 1) {
+			return true;
+		}
+
+		if ($lock_result === null || $lock_result === false) {
+			cacti_log("WARNING: Database error acquiring GET_LOCK '$lock_name' for local_data_id " . (int) $local_data_id, false, 'BOOST');
+
+			return false;
+		}
+
+		$lock_attempts++;
+		usleep(50000);
+	}
+
+	cacti_log("WARNING: Timed out acquiring GET_LOCK '$lock_name' for local_data_id " . (int) $local_data_id, false, 'BOOST');
+
+	return false;
 }
 
 function boost_kill_running_processes() {
@@ -833,8 +868,8 @@ function boost_process_local_data_ids($last_id, $child, $rrdtool_pipe) {
 			if (!$locked) {
 				/* acquire lock in order to prevent race conditions, only a problem pre-rrdtool 1.5 */
 				if (cacti_version_compare($rrdtool_version, '1.5', '<')) {
-					while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds." . $item['local_data_id'] . "', 1)")) {
-						usleep(50000);
+					if (!boost_acquire_single_ds_lock($item['local_data_id'])) {
+						continue;
 					}
 				}
 
@@ -870,19 +905,10 @@ function boost_process_local_data_ids($last_id, $child, $rrdtool_pipe) {
 
 				/* release the previous lock */
 				if (cacti_version_compare($rrdtool_version, '1.5', '<') && $current_lock !== false) {
-					db_execute("SELECT RELEASE_LOCK('boost.single_ds.$current_lock')");
+					db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . (int) $current_lock));
 				}
 
 				$current_lock = false;
-
-				/* acquire lock in order to prevent race conditions, only a problem pre-rrdtool 1.5 */
-				if (cacti_version_compare($rrdtool_version, '1.5', '<')) {
-					while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds." . $item['local_data_id'] . "', 1)")) {
-						usleep(50000);
-					}
-				}
-
-				$current_lock = $item['local_data_id'];
 
 				/* update the rrd for the previous local_data_id */
 				if ($vals_in_buffer) {
@@ -896,6 +922,17 @@ function boost_process_local_data_ids($last_id, $child, $rrdtool_pipe) {
 					$vals_in_buffer = 0;
 					$outarray = array();
 				}
+
+				/* acquire lock in order to prevent race conditions, only a problem pre-rrdtool 1.5 */
+				if (cacti_version_compare($rrdtool_version, '1.5', '<')) {
+					if (!boost_acquire_single_ds_lock($item['local_data_id'])) {
+						$locked = false;
+
+						continue;
+					}
+				}
+
+				$current_lock = $item['local_data_id'];
 
 				/* reset the rrd file path and templates, assume non multi output */
 				boost_timer('rrd_filename_and_template', BOOST_TIMER_START);
@@ -1181,7 +1218,7 @@ function boost_process_local_data_ids($last_id, $child, $rrdtool_pipe) {
 
 		/* release the last lock */
 		if (cacti_version_compare(get_rrdtool_version(), '1.5', '<') && $current_lock !== false) {
-			db_execute("SELECT RELEASE_LOCK('boost.single_ds.$current_lock')");
+			db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . (int) $current_lock));
 		}
 
 		$current_lock = false;
