@@ -1,0 +1,33 @@
+name: Windows data query path
+on:
+  pull_request:
+    branches: ['1.2.31']
+    paths:
+      - '.github/workflows/windows-query-path.yml'
+      - 'lib/data_query.php'
+      - 'lib/functions.php'
+      - 'lib/poller.php'
+      - 'lib/utility.php'
+      - 'tests/fixtures/Core/WindowsQueryPath.php'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  query:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        php: ['8.0', '8.4']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Execute the configured data query from a Windows path with spaces
+        run: php tests/fixtures/Core/WindowsQueryPath.php
