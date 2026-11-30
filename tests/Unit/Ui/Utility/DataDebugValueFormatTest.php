@@ -47,6 +47,7 @@ test('a value that is not text is shown as text', function () {
 test('the repair box waits only while the check is running', function () {
 	expect(dsdebug_repair_status(array()))->toBe('Waiting on Data Source Check to Complete');
 	expect(dsdebug_repair_status(array('done' => 0, 'info' => array('rrd_exists' => 1))))->toBe('Waiting on Data Source Check to Complete');
+	expect(dsdebug_repair_status(array('done' => 0, 'info' => array('rrd_match' => ''))))->toBe('Waiting on Data Source Check to Complete');
 	expect(dsdebug_repair_status(array('done' => 0, 'info' => array('rrd_match' => 1))))->toBe('No Repair Recommendations');
 	expect(dsdebug_repair_status(array('done' => 1, 'info' => array())))->toBe('No Repair Recommendations');
 });

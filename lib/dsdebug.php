@@ -442,7 +442,7 @@ function dsdebug_format_value($value, $length = 100) {
  * @return string The text to show.
  */
 function dsdebug_repair_status($check) {
-	if (!empty($check['done']) || isset($check['info']['rrd_match'])) {
+	if (!empty($check['done']) || (isset($check['info']['rrd_match']) && $check['info']['rrd_match'] !== '')) {
 		return __('No Repair Recommendations');
 	}
 
