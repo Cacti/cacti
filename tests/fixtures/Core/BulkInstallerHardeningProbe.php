@@ -215,14 +215,20 @@ try {
 	$rc   = new ReflectionClass('Installer');
 	$inst = $rc->newInstanceWithoutConstructor();
 
-	$setProp = static function ($name, $val) use ($rc, $inst) {
+	$makeAccessible = static function ($reflector) {
+		if (PHP_VERSION_ID < 80100) {
+			$reflector->setAccessible(true);
+		}
+	};
+
+	$setProp = static function ($name, $val) use ($rc, $inst, $makeAccessible) {
 		$p = $rc->getProperty($name);
-		$p->setAccessible(true);
+		$makeAccessible($p);
 		$p->setValue($inst, $val);
 	};
-	$getProp = static function ($name) use ($rc, $inst) {
+	$getProp = static function ($name) use ($rc, $inst, $makeAccessible) {
 		$p = $rc->getProperty($name);
-		$p->setAccessible(true);
+		$makeAccessible($p);
 		return $p->getValue($inst);
 	};
 
@@ -238,7 +244,7 @@ try {
 
 	// 1. setPaths: reject non-PHP binary name, reject wrong cli_test output, accept valid PHP binary
 	$mSetPaths = $rc->getMethod('setPaths');
-	$mSetPaths->setAccessible(true);
+	$makeAccessible($mSetPaths);
 	$mSetPaths->invoke($inst, array('path_php_binary' => $notPhpBin));
 	$errNonPhp = $getProp('errors');
 
@@ -254,7 +260,7 @@ try {
 
 	// 2. setAutomationRange: reject invalid range, accept valid range
 	$mSetRange = $rc->getMethod('setAutomationRange');
-	$mSetRange->setAccessible(true);
+	$makeAccessible($mSetRange);
 	$mSetRange->invoke($inst, 'invalid-cidr');
 	$rangeAfterBad = $getProp('automationRange');
 	$mSetRange->invoke($inst, '10.0.0.0/24');
@@ -262,12 +268,12 @@ try {
 
 	// 3. exitDbTooOld escapes database_username & database_default
 	$mTooOld = $rc->getMethod('exitDbTooOld');
-	$mTooOld->setAccessible(true);
+	$makeAccessible($mTooOld);
 	$tooOldHtml = $mTooOld->invoke($inst);
 
 	// 4. installServer with valid PHP binary and invalid PHP binary
 	$mInstallServer = $rc->getMethod('installServer');
-	$mInstallServer->setAccessible(true);
+	$makeAccessible($mInstallServer);
 	$GLOBALS['inst_php_bin'] = PHP_BINARY;
 	$mInstallServer->invoke($inst);
 	$GLOBALS['inst_php_bin'] = $notPhpBin;
@@ -275,7 +281,7 @@ try {
 
 	// 5. convertDatabase with valid PHP binary
 	$mConvert = $rc->getMethod('convertDatabase');
-	$mConvert->setAccessible(true);
+	$makeAccessible($mConvert);
 	$GLOBALS['inst_php_bin'] = PHP_BINARY;
 	$mConvert->invoke($inst);
 
@@ -285,26 +291,26 @@ try {
 	foreach (array('rrdfile' => '-dash.rrd', 'errors' => array(), 'strout' => '', 'html' => false, 'avgnan' => '', 'dmethod' => 1, 'dnumspike' => 10, 'dstddev' => 10, 'dpercent' => 500, 'doutliers' => 5, 'davgnan' => 'last', 'method' => '', 'numspike' => '', 'stddev' => '', 'percent' => '', 'outliers' => '', 'dsfilter' => '') as $k => $v) {
 		if ($src->hasProperty($k)) {
 			$pr = $src->getProperty($k);
-			$pr->setAccessible(true);
+			$makeAccessible($pr);
 			$pr->setValue($sk, $v);
 		}
 	}
 	$mInit = $src->getMethod('initialize_spikekill');
-	$mInit->setAccessible(true);
+	$makeAccessible($mInit);
 	$mInit->invoke($sk);
 	$skDashErr = $sk->get_errors();
 
 	$prRrd = $src->getProperty('rrdfile');
-	$prRrd->setAccessible(true);
+	$makeAccessible($prRrd);
 	$prErr = $src->getProperty('errors');
-	$prErr->setAccessible(true);
+	$makeAccessible($prErr);
 	$prErr->setValue($sk, array());
 	$prRrd->setValue($sk, '/etc/passwd');
 	$mInit->invoke($sk);
 	$skOutsideErr = $sk->get_errors();
 
 	$mCreate = $src->getMethod('createRRDFileFromXML');
-	$mCreate->setAccessible(true);
+	$makeAccessible($mCreate);
 
 	$skCreateDash = $mCreate->invoke($sk, '-bad.xml', $tmpBase . '/rra/a.rrd');
 	$GLOBALS['config']['cacti_server_os'] = 'win32';
@@ -317,7 +323,7 @@ try {
 	foreach (array('dryrun' => true, 'method' => 'stddev', 'avgnan' => 'last', 'numspike' => 10, 'stddev' => 10, 'percent' => 500, 'outliers' => 5, 'username' => 'admin') as $k => $v) {
 		if ($src->hasProperty($k)) {
 			$pr = $src->getProperty($k);
-			$pr->setAccessible(true);
+			$makeAccessible($pr);
 			$pr->setValue($sk, $v);
 		}
 	}
