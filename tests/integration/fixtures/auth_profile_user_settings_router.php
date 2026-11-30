@@ -52,109 +52,22 @@ if (!is_string($db_path) || $db_path === '' || !is_string($docroot) || !is_dir($
 
 $pdo = new PDO('sqlite:' . $db_path);
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$GLOBALS['cacti_e2e_pdo'] = $pdo;
-
-$config = array(
-	'is_web'               => true,
-	'base_path'            => $root,
-	'url_path'             => '/',
-	'cacti_server_os'      => 'unix',
-	'poller_id'            => 1,
-	'connection'           => 'online',
-	'config_options_array' => array(
-		'storage_location'             => 0,
-		'selected_theme'               => 'modern',
-		'default_date_format'          => '1',
-		'default_datechar'             => '1',
-		'tree_site_includes_templates' => '',
-		'min_tree_width'               => '100',
-		'max_tree_width'               => '300',
-		'auth_method'                  => '1',
-		'auth_cache_enabled'           => '',
-		'rrdtool_version'              => '1.7.0',
-	),
-);
-$GLOBALS['config'] = &$config;
-$no_http_header_files = array();
-
-$test_user_id = isset($_SERVER['HTTP_X_TEST_USER_ID']) ? (int) $_SERVER['HTTP_X_TEST_USER_ID'] : 0;
-$test_guest   = isset($_SERVER['HTTP_X_TEST_GUEST_ACCOUNT']) ? (int) $_SERVER['HTTP_X_TEST_GUEST_ACCOUNT'] : 0;
-$test_perm    = !isset($_SERVER['HTTP_X_TEST_ALLOW_GRAPH_SETTINGS']) || $_SERVER['HTTP_X_TEST_ALLOW_GRAPH_SETTINGS'] !== '0';
-
-$GLOBALS['cacti_e2e_guest_account']        = $test_guest;
-$GLOBALS['cacti_e2e_allow_graph_settings'] = $test_perm;
+$GLOBALS['cacti_e2e_pdo']                  = $pdo;
+$GLOBALS['cacti_test_is_web']              = true;
+$GLOBALS['cacti_e2e_guest_account']        = isset($_SERVER['HTTP_X_TEST_GUEST_ACCOUNT']) ? (int) $_SERVER['HTTP_X_TEST_GUEST_ACCOUNT'] : 0;
+$GLOBALS['cacti_e2e_allow_graph_settings'] = !isset($_SERVER['HTTP_X_TEST_ALLOW_GRAPH_SETTINGS']) || $_SERVER['HTTP_X_TEST_ALLOW_GRAPH_SETTINGS'] !== '0';
 
 $_SESSION = array(
-	'sess_user_id'           => $test_user_id,
+	'sess_user_id'           => isset($_SERVER['HTTP_X_TEST_USER_ID']) ? (int) $_SERVER['HTTP_X_TEST_USER_ID'] : 0,
 	'sess_user_config_array' => array('cached' => true),
 	'selected_theme'         => 'modern',
 	'sess_user_language'     => 'en-US',
 );
 
-function __($text) {
-	return $text;
-}
-
-function __x($context, $text) {
-	return $text;
-}
-
-function __n($singular, $plural, $number) {
-	return $number == 1 ? $singular : $plural;
-}
-
-function __esc($text) {
-	return $text;
-}
-
-function db_table_exists($table) {
-	return false;
-}
-
-function db_fetch_assoc($sql) {
-	return array();
-}
-
-function db_fetch_cell($sql) {
-	return '';
-}
-
-function db_qstr($value) {
-	return $GLOBALS['cacti_e2e_pdo']->quote((string) $value);
-}
-
 function db_execute_prepared($sql, $params = array()) {
 	$stmt = $GLOBALS['cacti_e2e_pdo']->prepare($sql);
 	$stmt->execute(array_values($params));
 
-	return true;
-}
-
-function read_config_option($name, $force = false) {
-	if (isset($GLOBALS['config']['config_options_array'][$name])) {
-		return $GLOBALS['config']['config_options_array'][$name];
-	}
-
-	return '';
-}
-
-function get_installed_locales() {
-	return array('en-US' => 'English (United States)');
-}
-
-function get_new_user_default_language() {
-	return 'en-US';
-}
-
-function api_plugin_hook($name) {
-	return null;
-}
-
-function api_plugin_hook_function($name, $param = '') {
-	return $param;
-}
-
-function is_realm_allowed($realm) {
 	return true;
 }
 
@@ -168,34 +81,6 @@ function is_view_allowed($realm) {
 
 function get_guest_account() {
 	return $GLOBALS['cacti_e2e_guest_account'];
-}
-
-function get_cacti_version() {
-	return '1.2.30';
-}
-
-function get_rrdtool_version() {
-	return '1.7.0';
-}
-
-function get_auth_realms() {
-	return array();
-}
-
-function cacti_version_compare($a, $b, $op = null) {
-	return $op === null ? version_compare($a, $b) : version_compare($a, $b, $op);
-}
-
-function cacti_sizeof($value) {
-	return is_array($value) ? count($value) : 0;
-}
-
-function array_rekey($array, $key, $value) {
-	return array();
-}
-
-function get_daysfromtime($time) {
-	return '';
 }
 
 function set_default_action($default = '') {
@@ -232,9 +117,7 @@ require_once $root . '/tests/Helpers/SourceSlice.php';
 cacti_fixture_source_function($root . '/include/csrf.php', 'csrf_require_post', '');
 cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_user_setting_value_allowed', '');
 
-require $root . '/include/global_constants.php';
-require $root . '/include/global_arrays.php';
-require $root . '/include/global_settings.php';
+require $root . '/tests/fixtures/Core/UserSettingsGlobalBootstrap.php';
 
 chdir($docroot);
 require $root . '/auth_profile.php';

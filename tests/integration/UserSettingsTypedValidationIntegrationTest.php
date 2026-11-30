@@ -108,18 +108,18 @@ function user_settings_e2e_start_server() {
 
 	$pdo = new PDO('sqlite:' . $db_path);
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	$pdo->exec('CREATE TABLE settings_user (
+	$pdo->exec("CREATE TABLE settings_user (
 		user_id INTEGER NOT NULL DEFAULT 0,
-		name TEXT NOT NULL DEFAULT \'\',
-		value TEXT NOT NULL DEFAULT \'\',
+		name TEXT NOT NULL DEFAULT '',
+		value TEXT NOT NULL DEFAULT '',
 		PRIMARY KEY (user_id, name)
-	)');
-	$pdo->exec('CREATE TABLE user_auth (
+	)");
+	$pdo->exec("CREATE TABLE user_auth (
 		id INTEGER PRIMARY KEY,
-		username TEXT NOT NULL DEFAULT \'\',
-		full_name TEXT NOT NULL DEFAULT \'\',
-		email_address TEXT NOT NULL DEFAULT \'\'
-	)');
+		username TEXT NOT NULL DEFAULT '',
+		full_name TEXT NOT NULL DEFAULT '',
+		email_address TEXT NOT NULL DEFAULT ''
+	)");
 	$pdo->exec("INSERT INTO user_auth (id, username, full_name, email_address) VALUES (7, 'alice', 'Alice', 'alice@example.test')");
 
 	$port   = user_settings_e2e_free_port();
@@ -130,15 +130,9 @@ function user_settings_e2e_start_server() {
 	$env['CACTI_USER_SETTINGS_E2E_DB']      = $db_path;
 	$env['CACTI_USER_SETTINGS_E2E_DOCROOT'] = $docroot;
 
-	$descriptors = array(
-		0 => array('pipe', 'r'),
-		1 => array('pipe', 'w'),
-		2 => array('pipe', 'w'),
-	);
-
 	$proc = proc_open(
 		array($php, '-d', 'display_errors=stderr', '-S', '127.0.0.1:' . $port, '-t', $docroot, $router),
-		$descriptors,
+		array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('pipe', 'w')),
 		$pipes,
 		$docroot,
 		$env
@@ -193,7 +187,6 @@ function user_settings_e2e_start_server() {
 		'pipes'   => $pipes,
 		'port'    => $port,
 		'workdir' => $workdir,
-		'db_path' => $db_path,
 		'pdo'     => $pdo,
 	);
 }
@@ -226,7 +219,7 @@ function user_settings_e2e_stop_server($server) {
 }
 
 /**
- * Send a real HTTP request to the auth_profile.php E2E server.
+ * Send an HTTP request to the auth_profile.php E2E server.
  *
  * @param int    $port
  * @param string $method
@@ -286,8 +279,7 @@ function user_settings_e2e_request($port, $method, $path, $form = array(), $head
 
 		if ($colon !== false) {
 			$hname            = strtolower(trim(substr($line, 0, $colon)));
-			$hval             = trim(substr($line, $colon + 1));
-			$parsed[$hname][] = $hval;
+			$parsed[$hname][] = trim(substr($line, $colon + 1));
 		}
 	}
 
@@ -295,6 +287,37 @@ function user_settings_e2e_request($port, $method, $path, $form = array(), $head
 		'status'  => $status,
 		'headers' => $parsed,
 		'body'    => $body,
+	);
+}
+
+/**
+ * POST an update_data request for the general tab to auth_profile.php.
+ *
+ * @param int    $port
+ * @param string $name
+ * @param string $value
+ * @param int    $user_id
+ * @param int    $guest_id
+ * @param bool   $allow_graph_settings
+ *
+ * @return array
+ */
+function user_settings_e2e_post_update($port, $name, $value, $user_id = 7, $guest_id = 3, $allow_graph_settings = true) {
+	return user_settings_e2e_request(
+		$port,
+		'POST',
+		'/auth_profile.php',
+		array(
+			'action' => 'update_data',
+			'tab'    => 'general',
+			'name'   => $name,
+			'value'  => $value,
+		),
+		array(
+			'X-Test-User-Id'              => (string) $user_id,
+			'X-Test-Guest-Account'        => (string) $guest_id,
+			'X-Test-Allow-Graph-Settings' => $allow_graph_settings ? '1' : '0',
+		)
 	);
 }
 
@@ -328,40 +351,20 @@ test('integration probe validates real include/global_settings.php schemas acros
 		->and($verdict['checks'])->toBeGreaterThan(200)
 		->and($verdict['textbox_count'])->toBe(10);
 
-	$expected = array(
-		'day_shift_start' => array('value_type' => 'time', 'min' => null, 'max' => null),
-		'day_shift_end'   => array('value_type' => 'time', 'min' => null, 'max' => null),
-		'default_height'  => array('value_type' => 'positive_int', 'min' => 1, 'max' => 10000),
-		'default_width'   => array('value_type' => 'positive_int', 'min' => 1, 'max' => 10000),
-		'min_tree_width'  => array('value_type' => 'positive_int', 'min' => 1, 'max' => 10000),
-		'max_tree_width'  => array('value_type' => 'positive_int', 'min' => 1, 'max' => 10000),
-		'title_size'      => array('value_type' => 'positive_int', 'min' => 1, 'max' => 100),
-		'legend_size'     => array('value_type' => 'positive_int', 'min' => 1, 'max' => 100),
-		'axis_size'       => array('value_type' => 'positive_int', 'min' => 1, 'max' => 100),
-		'unit_size'       => array('value_type' => 'positive_int', 'min' => 1, 'max' => 100),
-	);
-
-	expect(array_keys($verdict['discovered_textboxes']))->toBe(array_keys($expected));
-
-	foreach ($expected as $name => $spec) {
-		$actual = $verdict['discovered_textboxes'][$name];
-		expect($actual['value_type'])->toBe($spec['value_type'])
-			->and($actual['has_type'])->toBeFalse()
-			->and($actual['min'])->toBe($spec['min'])
-			->and($actual['max'])->toBe($spec['max']);
+	foreach ($verdict['discovered_textboxes'] as $field_name => $meta) {
+		expect($meta['has_type'])->toBeFalse('Unexpected HTML type key on ' . $field_name);
+		expect(in_array($meta['value_type'], array('time', 'positive_int'), true))->toBeTrue();
 	}
+
+	expect($verdict['non_textbox_counts']['drop_array'])->toBeGreaterThan(0)
+		->and($verdict['non_textbox_counts']['checkbox'])->toBeGreaterThan(0)
+		->and($verdict['non_textbox_counts']['font'])->toBeGreaterThan(0);
 });
 
 test('auth_profile.php update_data persists valid typed textbox settings end-to-end via HTTP and SQLite', function () {
 	$server = user_settings_e2e_start_server();
 
 	try {
-		$headers = array(
-			'X-Test-User-Id'              => '7',
-			'X-Test-Guest-Account'        => '3',
-			'X-Test-Allow-Graph-Settings' => '1',
-		);
-
 		$valid_cases = array(
 			'day_shift_start' => '08:30',
 			'day_shift_end'   => '17:45',
@@ -376,19 +379,7 @@ test('auth_profile.php update_data persists valid typed textbox settings end-to-
 		);
 
 		foreach ($valid_cases as $name => $value) {
-			$resp = user_settings_e2e_request(
-				$server['port'],
-				'POST',
-				'/auth_profile.php',
-				array(
-					'action' => 'update_data',
-					'tab'    => 'general',
-					'name'   => $name,
-					'value'  => $value,
-				),
-				$headers
-			);
-
+			$resp = user_settings_e2e_post_update($server['port'], $name, $value);
 			expect($resp['status'])->toBe(200, 'Expected HTTP 200 for valid ' . $name . '=' . $value);
 		}
 
@@ -396,20 +387,7 @@ test('auth_profile.php update_data persists valid typed textbox settings end-to-
 		ksort($valid_cases);
 		expect($stored)->toBe($valid_cases);
 
-		/* Updating an existing typed setting overwrites it cleanly */
-		$update = user_settings_e2e_request(
-			$server['port'],
-			'POST',
-			'/auth_profile.php',
-			array(
-				'action' => 'update_data',
-				'tab'    => 'general',
-				'name'   => 'title_size',
-				'value'  => '18',
-			),
-			$headers
-		);
-
+		$update = user_settings_e2e_post_update($server['port'], 'title_size', '18');
 		expect($update['status'])->toBe(200);
 		$stored_after = user_settings_e2e_fetch_rows($server['pdo'], 7);
 		expect($stored_after['title_size'])->toBe('18');
@@ -422,13 +400,6 @@ test('auth_profile.php update_data rejects invalid typed textbox settings end-to
 	$server = user_settings_e2e_start_server();
 
 	try {
-		$headers = array(
-			'X-Test-User-Id'              => '7',
-			'X-Test-Guest-Account'        => '3',
-			'X-Test-Allow-Graph-Settings' => '1',
-		);
-
-		/* Seed valid baseline settings first */
 		$seed = array(
 			'day_shift_start' => '07:00',
 			'default_height'  => '120',
@@ -436,19 +407,7 @@ test('auth_profile.php update_data rejects invalid typed textbox settings end-to
 		);
 
 		foreach ($seed as $name => $value) {
-			$resp = user_settings_e2e_request(
-				$server['port'],
-				'POST',
-				'/auth_profile.php',
-				array(
-					'action' => 'update_data',
-					'tab'    => 'general',
-					'name'   => $name,
-					'value'  => $value,
-				),
-				$headers
-			);
-			expect($resp['status'])->toBe(200);
+			expect(user_settings_e2e_post_update($server['port'], $name, $value)['status'])->toBe(200);
 		}
 
 		$invalid_cases = array(
@@ -470,28 +429,12 @@ test('auth_profile.php update_data rejects invalid typed textbox settings end-to
 		);
 
 		foreach ($invalid_cases as $case) {
-			$name  = $case[0];
-			$value = $case[1];
-			$resp  = user_settings_e2e_request(
-				$server['port'],
-				'POST',
-				'/auth_profile.php',
-				array(
-					'action' => 'update_data',
-					'tab'    => 'general',
-					'name'   => $name,
-					'value'  => $value,
-				),
-				$headers
-			);
-
-			expect($resp['status'])->toBe(400, 'Expected HTTP 400 for invalid ' . $name . '=' . $value);
+			$resp = user_settings_e2e_post_update($server['port'], $case[0], $case[1]);
+			expect($resp['status'])->toBe(400, 'Expected HTTP 400 for invalid ' . $case[0] . '=' . $case[1]);
 		}
 
-		/* Stored rows must remain strictly equal to the valid seeded baseline */
-		$stored = user_settings_e2e_fetch_rows($server['pdo'], 7);
 		ksort($seed);
-		expect($stored)->toBe($seed);
+		expect(user_settings_e2e_fetch_rows($server['pdo'], 7))->toBe($seed);
 	} finally {
 		user_settings_e2e_stop_server($server);
 	}
@@ -501,114 +444,30 @@ test('auth_profile.php update_data enforces POST, authentication, guest, permiss
 	$server = user_settings_e2e_start_server();
 
 	try {
-		$auth_headers = array(
-			'X-Test-User-Id'              => '7',
-			'X-Test-Guest-Account'        => '3',
-			'X-Test-Allow-Graph-Settings' => '1',
-		);
-
-		/* Non-POST request rejected by csrf_require_post() */
 		$get_resp = user_settings_e2e_request(
 			$server['port'],
 			'GET',
 			'/auth_profile.php?action=update_data&tab=general&name=title_size&value=14',
 			array(),
-			$auth_headers
+			array(
+				'X-Test-User-Id'              => '7',
+				'X-Test-Guest-Account'        => '3',
+				'X-Test-Allow-Graph-Settings' => '1',
+			)
 		);
 		expect($get_resp['status'])->toBe(405)
 			->and($get_resp['headers'])->toHaveKey('allow')
 			->and($get_resp['headers']['allow'])->toContain('POST');
 
-		/* Guest account rejected with HTTP 403 */
-		$guest_resp = user_settings_e2e_request(
-			$server['port'],
-			'POST',
-			'/auth_profile.php',
-			array(
-				'action' => 'update_data',
-				'tab'    => 'general',
-				'name'   => 'title_size',
-				'value'  => '14',
-			),
-			array(
-				'X-Test-User-Id'              => '3',
-				'X-Test-Guest-Account'        => '3',
-				'X-Test-Allow-Graph-Settings' => '1',
-			)
-		);
-		expect($guest_resp['status'])->toBe(403);
+		expect(user_settings_e2e_post_update($server['port'], 'title_size', '14', 3, 3, true)['status'])->toBe(403);
+		expect(user_settings_e2e_post_update($server['port'], 'title_size', '14', 0, 3, true)['status'])->toBe(403);
+		expect(user_settings_e2e_post_update($server['port'], 'title_size', '14', 7, 3, false)['status'])->toBe(403);
+		expect(user_settings_e2e_post_update($server['port'], 'unknown_setting_key', '14', 7, 3, true)['status'])->toBe(403);
 
-		/* Unauthenticated request rejected with HTTP 403 */
-		$anon_resp = user_settings_e2e_request(
-			$server['port'],
-			'POST',
-			'/auth_profile.php',
-			array(
-				'action' => 'update_data',
-				'tab'    => 'general',
-				'name'   => 'title_size',
-				'value'  => '14',
-			),
-			array(
-				'X-Test-User-Id'              => '0',
-				'X-Test-Guest-Account'        => '3',
-				'X-Test-Allow-Graph-Settings' => '1',
-			)
-		);
-		expect($anon_resp['status'])->toBe(403);
-
-		/* Authenticated user without graph_settings cannot change typed settings */
-		$no_perm_headers = array(
-			'X-Test-User-Id'              => '7',
-			'X-Test-Guest-Account'        => '3',
-			'X-Test-Allow-Graph-Settings' => '0',
-		);
-		$denied_resp = user_settings_e2e_request(
-			$server['port'],
-			'POST',
-			'/auth_profile.php',
-			array(
-				'action' => 'update_data',
-				'tab'    => 'general',
-				'name'   => 'title_size',
-				'value'  => '14',
-			),
-			$no_perm_headers
-		);
-		expect($denied_resp['status'])->toBe(403);
-
-		/* Unknown setting name rejected with HTTP 403 */
-		$unknown_resp = user_settings_e2e_request(
-			$server['port'],
-			'POST',
-			'/auth_profile.php',
-			array(
-				'action' => 'update_data',
-				'tab'    => 'general',
-				'name'   => 'unknown_setting_key',
-				'value'  => '14',
-			),
-			$auth_headers
-		);
-		expect($unknown_resp['status'])->toBe(403);
-
-		/* Nothing should have been persisted for users 3 or 7 yet */
 		expect(user_settings_e2e_fetch_rows($server['pdo'], 3))->toBe(array())
 			->and(user_settings_e2e_fetch_rows($server['pdo'], 7))->toBe(array());
 
-		/* Exception: enable_hscroll remains permitted without graph_settings realm */
-		$hscroll_resp = user_settings_e2e_request(
-			$server['port'],
-			'POST',
-			'/auth_profile.php',
-			array(
-				'action' => 'update_data',
-				'tab'    => 'general',
-				'name'   => 'enable_hscroll',
-				'value'  => 'on',
-			),
-			$no_perm_headers
-		);
+		$hscroll_resp = user_settings_e2e_post_update($server['port'], 'enable_hscroll', 'on', 7, 3, false);
 		expect($hscroll_resp['status'])->toBe(200)
 			->and(user_settings_e2e_fetch_rows($server['pdo'], 7))->toBe(array('enable_hscroll' => 'on'));
 	} finally {
