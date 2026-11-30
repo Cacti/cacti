@@ -134,3 +134,10 @@ test('rule setup checks the main database and automation associations before wri
 	'existing linked rules reused' => ['linked-all', 'apply', 0, 'Installed 0 new rules', 'main=1 writes=0'],
 	'empty Automation Template permits ordinary rules' => ['empty-template', 'apply', 0, 'Installed 27 new rules', 'main=1 writes=78'],
 ]);
+
+
+test('binary health process returns numeric data and enforces a timeout without a shell', function () {
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/Helpers/CiscoBinaryProcess.php'), $output, $status);
+	$this->assertSame(0, $status);
+	$this->assertStringContainsString('PASS: direct numeric process and bounded timeout', implode("\n", $output));
+});

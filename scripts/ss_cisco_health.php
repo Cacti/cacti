@@ -52,7 +52,7 @@ function cisco_health_temperature(mixed $value, mixed $scale, mixed $precision, 
 /** Preserve explicit missing OIDs before Cacti normalizes them to an empty string. */
 function cisco_health_unit_response(string $raw) : string {
 	if (stripos($raw, 'No Such') !== false) {
-		return 'No Such Object';
+		return cisco_health_missing_response($raw);
 	}
 
 	$value = format_snmp_string($raw, false);
@@ -60,6 +60,16 @@ function cisco_health_unit_response(string $raw) : string {
 	// Older binary readers can append Cisco's UNITS text. The QFP unit column
 	// remains authoritative; stripping the suffix must not scale a second time.
 	return preg_replace('/^([0-9]+)\s+(?:kilo )?bytes$/iD', '$1', $value) ?? 'U';
+}
+/** Keep absent objects distinct from absent instances and ambiguous SNMPv1 errors. */
+function cisco_health_missing_response(string $raw) : string {
+	if (stripos($raw, 'No Such Instance') !== false) {
+		return 'No Such Instance';
+	}
+	if (stripos($raw, 'noSuchName') !== false || stripos($raw, 'No Such Name') !== false) {
+		return 'No Such Name';
+	}
+	return 'No Such Object';
 }
 function cisco_health_qfp_factor(int|float|null $unit) : ?int {
 	// Unit 4 is bytes on the verified IOS XE C1100 implementations.
@@ -132,7 +142,7 @@ function ss_cisco_health(int|string $host_id = 0, string $kind = '', string $cmd
 			$a[]          = $engine;
 
 			// Preserve missing columns for memory fallbacks and legacy QFP units.
-			if ($kind === 'cellular' && !str_starts_with($oid, '.1.3.6.1.2.1.47.') || preg_match('/^\.1\.3\.6\.1\.4\.1\.9\.9\.715\.1\.1\.7\.1\.(2|3|4|8|9|10|11|12|13|16)\./', $oid)
+			if ($oid === '.1.3.6.1.4.1.9.9.221.1.1.1.1.3' || $kind === 'cellular' && !str_starts_with($oid, '.1.3.6.1.2.1.47.') || preg_match('/^\.1\.3\.6\.1\.4\.1\.9\.9\.715\.1\.1\.7\.1\.(2|3|4|8|9|10|11|12|13|16)\./', $oid)
 				|| preg_match('/^\.1\.3\.6\.1\.4\.1\.9\.9\.48\.1\.1\.1\.(5|6)\./', $oid)
 				|| preg_match('/^\.1\.3\.6\.1\.4\.1\.9\.9\.221\.1\.1\.1\.1\.(7|8|17|18|19|20)\./', $oid)) {
 				$raw          = cisco_health_snmp_get_raw(...$a, numeric_value: true);
@@ -317,7 +327,10 @@ function cisco_health_query(string $kind, string $cmd, string $field, string $in
 		}
 
 		// Do not merge two unrelated index spaces: they may describe the same pools.
-		if (!$enhanced) {
+		// A GET of the column must report an absent object. NoSuchInstance
+		// (supported column, no instance), SNMPv1 noSuchName and failures
+		// cannot establish that the enhanced table is unsupported.
+		if (!$enhanced && $get($mem . '3') === 'No Such Object') {
 			foreach ($walk($legacyMem . '2') as $idx=>$name) {
 				if (ctype_digit((string)$idx)) {
 					$labels[$idx] = $name;
@@ -418,8 +431,61 @@ if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE
 	print ss_cisco_health(...$args);
 }
 
+/** Windows pipe reads may block even after stream_set_blocking(false). */
+function cisco_health_binary_get_files(array $command, int|float $timeout, string $version, bool $numeric) : string {
+	$stdout = tmpfile();
+	$stderr = tmpfile();
+	if ($stdout === false || $stderr === false) {
+		if (is_resource($stdout)) {
+			fclose($stdout);
+		}
+		if (is_resource($stderr)) {
+			fclose($stderr);
+		}
+		return 'U';
+	}
+	$process = null;
+	try {
+		$process = @proc_open($command, [0 => ['pipe', 'r'], 1 => $stdout, 2 => $stderr], $pipes, null, null, ['bypass_shell' => true]);
+		if (!is_resource($process)) {
+			return 'U';
+		}
+		fclose($pipes[0]);
+		$deadline = hrtime(true) + max(1, $timeout) * 1000000000;
+		while (true) {
+			$status = proc_get_status($process);
+			$out_stat = fstat($stdout);
+			$err_stat = fstat($stderr);
+			if (!$status || !$out_stat || !$err_stat || $out_stat['size'] + $err_stat['size'] > 1048576 || hrtime(true) >= $deadline) {
+				proc_terminate($process, 9);
+				return 'U';
+			}
+			if (!$status['running']) {
+				$exit = $status['exitcode'];
+				break;
+			}
+			usleep(2000);
+		}
+		$closed = proc_close($process);
+		$process = null;
+		rewind($stdout);
+		rewind($stderr);
+		return cisco_health_binary_response((string)stream_get_contents($stdout, 1048577),
+			(string)stream_get_contents($stderr, 1048577), $exit >= 0 ? $exit : $closed, $version, $numeric);
+	} finally {
+		if (is_resource($process)) {
+			proc_close($process);
+		}
+		fclose($stdout);
+		fclose($stderr);
+	}
+}
+
 /** Run one binary GET, retaining stderr without exposing credentials or changing core. */
 function cisco_health_binary_get(array|string $command, int|float $timeout, string $version, bool $numeric) : string {
+	if (PHP_OS_FAMILY === 'Windows') {
+		return is_array($command) ? cisco_health_binary_get_files($command, $timeout, $version, $numeric) : 'U';
+	}
 	$process = @proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	if (!is_resource($process)) {
 		return 'U';
@@ -469,7 +535,7 @@ function cisco_health_binary_response(string $stdout, string $stderr, int $exit,
 	if ($numeric && $version === '1' && $exit === 2 && trim($stdout) === ''
 		&& preg_match('/^Reason: \(noSuchName\)/m', $stderr)
 		&& !preg_match('/timeout|authentication|authorization|no response/i', $stderr)) {
-		return 'No Such Object';
+		return 'No Such Name';
 	}
 	$value = trim(preg_replace('/[\r\n]+/', ' ', $stdout));
 	return $exit === 0 && $value !== '' && stripos($value . $stderr, 'Timeout') === false ? $value : 'U';
@@ -549,7 +615,7 @@ function cisco_health_snmp_get_raw($hostname, $community, $oid, $version, $auth_
 		}
 
 		if ($snmp_value === false && $numeric_value && preg_match('/No Such (?:Object|Instance)|noSuchName/i', $snmp_error)) {
-			$snmp_value = 'No Such Object';
+			$snmp_value = cisco_health_missing_response($snmp_error);
 		}
 
 		if ($snmp_value === false) {
@@ -563,29 +629,32 @@ function cisco_health_snmp_get_raw($hostname, $community, $oid, $version, $auth_
 		/* net snmp want the timeout in seconds */
 		$timeout_s = (int) ceil($timeout_ms / 1000);
 
-		// Develop still uses the string-based SNMP command API. Keep this
-		// compatibility path inside the collector, not in Cacti core.
+		// Older branches expose v3 credential arrays but not the full GET builder.
+		// Pass arguments directly: a POSIX shell/exec prefix does not run on Windows.
 		if (!function_exists('cacti_get_snmp_auth_args')) {
 			if ($version == '1' || $version == '2') {
-				$snmp_auth = '-c ' . snmp_escape_string($community);
+				$snmp_auth = ['-c', (string)$community];
 				$version = $version == '2' ? '2c' : '1';
 			} elseif ($version == '3') {
-				$snmp_auth = cacti_get_snmpv3_auth($auth_proto, $auth_user, $auth_pass, $priv_proto, $priv_pass, $context, $engineid);
+				$snmp_auth = snmp_build_v3_cred_args($auth_proto, $auth_user, $auth_pass, $priv_proto, $priv_pass);
+				if (!$snmp_auth) {
+					return 'U';
+				}
+				if ($context !== '') {
+					$snmp_auth = array_merge($snmp_auth, ['-n', (string)$context]);
+				}
+				if ($engineid !== '') {
+					$snmp_auth = array_merge($snmp_auth, ['-e', (string)$engineid]);
+				}
 			} else {
 				return 'U';
 			}
-			if (empty($snmp_auth)) {
-				return 'U';
-			}
-			$command = cacti_escapeshellcmd(read_config_option('path_snmpget'))
-				. ($numeric_value ? ' -m ' . escapeshellarg('') . ' -OU' : '')
-				. ' -Ofntev' . ($value_output_format == SNMP_STRING_OUTPUT_HEX ? 'x' : '')
-				. ' ' . $snmp_auth . ' -v ' . $version
-				. ' -t ' . (int)$timeout_s . ' -r ' . (int)$retries
-				. ' ' . cacti_escapeshellarg_cmd($hostname, true, true) . ':' . (int)$port
-				. ' ' . cacti_escapeshellarg($oid);
-			// exec replaces the shell so the timeout also terminates snmpget.
-			return cisco_health_binary_get('exec ' . $command, ($timeout_s * ($retries + 1)) + 2, (string)$version, $numeric_value);
+			$command = array_merge([read_config_option('path_snmpget')],
+				$numeric_value ? ['-m', '', '-OU'] : [],
+				['-Ofntev' . ($value_output_format == SNMP_STRING_OUTPUT_HEX ? 'x' : '')],
+				$snmp_auth, ['-v', (string)$version, '-t', (string)$timeout_s,
+					'-r', (string)$retries, $hostname . ':' . (int)$port, $oid]);
+			return cisco_health_binary_get($command, ($timeout_s * ($retries + 1)) + 2, (string)$version, $numeric_value);
 		}
 
 		$snmp_auth = cacti_get_snmp_auth_args($version, $community, $auth_proto, $auth_user,
