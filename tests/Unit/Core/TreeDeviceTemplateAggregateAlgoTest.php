@@ -589,24 +589,39 @@ PHP);
 	]);
 });
 
-test('api_delete_graphs fixes SQL 3VL orphan cleanup, moves local_data_id to WHERE, and avoids double aggregate removal', function () use ($repoRoot) : void {
+test('api_delete_graphs removes aggregate items before deletion, fixes SQL 3VL orphan cleanup, and moves local_data_id to WHERE', function () use ($repoRoot) : void {
 	$libFile = var_export($repoRoot . '/lib/api_graph.php', true);
 
 	$result = pr4RunPhpProbe(<<<PHP
 \$GLOBALS['sql_log']        = [];
 \$GLOBALS['disassoc_calls'] = 0;
 \$GLOBALS['ds_removed']     = [];
+\$GLOBALS['agg_items']      = [10 => [99], 11 => [99]];
+\$GLOBALS['events']         = [];
 
 function set_config_option(\$k, \$v) {}
 function api_plugin_hook_function(\$hook, \$args = []) {}
 function array_to_sql_or(\$arr, \$col) { return \$col . ' IN (' . implode(', ', array_map('intval', \$arr)) . ')'; }
-function api_aggregate_disassociate(\$ag, \$lgid) { \$GLOBALS['disassoc_calls']++; }
-function api_data_source_remove_multi(\$ds) { \$GLOBALS['ds_removed'][] = array_values(\$ds); }
+function api_aggregate_disassociate(\$ag, \$lgid) {
+	\$GLOBALS['disassoc_calls']++;
+	\$lgid = (int) \$lgid;
+	\$GLOBALS['events'][] = 'disassoc:' . \$lgid;
+	\$GLOBALS['agg_items'][\$lgid] = array_values(array_diff(\$GLOBALS['agg_items'][\$lgid] ?? [], [(int) \$ag]));
+}
+function api_data_source_remove_multi(\$ds) {
+	\$GLOBALS['events'][]     = 'ds_remove';
+	\$GLOBALS['ds_removed'][] = array_values(\$ds);
+}
 function db_execute(\$sql) {}
 function db_fetch_assoc_prepared(\$sql, \$params = []) {
-	return str_contains(\$sql, 'aggregate_graphs_items') ? [['aggregate_graph_id' => 99]] : [];
+	if (!str_contains(\$sql, 'aggregate_graphs_items')) {
+		return [];
+	}
+	\$lgid = (int) (\$params[0] ?? 0);
+	return array_map(static fn (int \$ag) => ['aggregate_graph_id' => \$ag], \$GLOBALS['agg_items'][\$lgid] ?? []);
 }
 function db_fetch_assoc(\$sql) {
+	\$GLOBALS['events'][]  = 'sql';
 	\$GLOBALS['sql_log'][] = \$sql;
 	return str_contains(\$sql, 'COUNT(DISTINCT gti.local_graph_id)') ? [] : [['local_data_id' => 500]];
 }
@@ -618,12 +633,14 @@ api_delete_graphs(\$ids, '2');
 
 echo json_encode([
 	'disassoc_calls' => \$GLOBALS['disassoc_calls'],
+	'events'         => \$GLOBALS['events'],
 	'sql_log'        => \$GLOBALS['sql_log'],
 	'ds_removed'     => \$GLOBALS['ds_removed'],
 ]);
 PHP);
 
 	expect($result['disassoc_calls'])->toBe(2);
+	expect(array_slice($result['events'], 0, 3))->toBe(['disassoc:10', 'disassoc:11', 'sql']);
 	expect($result['ds_removed'])->toBe([[500]]);
 
 	$countSql = $result['sql_log'][1];

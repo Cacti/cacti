@@ -30,6 +30,8 @@ function api_delete_graphs(&$local_graph_ids, $delete_type) {
 		return;
 	}
 
+	api_graph_remove_aggregate_items($local_graph_ids);
+
 	switch ($delete_type) {
 	case '2': // delete all data sources referenced by this graph
 		$all_data_sources = array_rekey(
