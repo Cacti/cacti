@@ -23,6 +23,8 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
+require_once dirname(__DIR__) . '/Helpers/DataDebugSqliteRuntime.php';
+
 /*
  * End-to-end HTTP test for data_debug.php rendering, dsdebug_poller_bottom()
  * completion transitions, and user_group_admin.php Graph Perms queries on
@@ -41,38 +43,37 @@ function e2e_check(bool $condition, string $label) : void {
 	$passed++;
 }
 
-function e2e_http_request(string $url, string $method = 'GET') : array {
-	$context = stream_context_create(array(
-		'http' => array(
-			'method'        => $method,
-			'ignore_errors' => true,
-			'timeout'       => 10
-		)
-	));
+function e2e_http_request(string $address, string $requestTarget, string $method = 'GET') : array {
+	$socket = stream_socket_client('tcp://' . $address, $errno, $errstr, 10);
 
-	$stream = fopen($url, 'rb', false, $context);
-
-	if ($stream === false) {
-		throw new RuntimeException('HTTP request failed: ' . $method . ' ' . $url);
+	if ($socket === false) {
+		throw new RuntimeException('Loopback connection failed: ' . $errstr . ' (' . $errno . ')');
 	}
 
-	$meta = stream_get_meta_data($stream);
-	$body = stream_get_contents($stream);
-	fclose($stream);
+	$request = $method . ' ' . $requestTarget . " HTTP/1.1\r\n"
+		. "Host: 127.0.0.1\r\n"
+		. "Content-Length: 0\r\n"
+		. "Connection: close\r\n\r\n";
 
-	$headers = isset($meta['wrapper_data']) && is_array($meta['wrapper_data']) ? $meta['wrapper_data'] : array();
+	fwrite($socket, $request);
+	$raw = stream_get_contents($socket);
+	fclose($socket);
+
+	$parts = explode("\r\n\r\n", (string) $raw, 2);
+	$headerBlock = $parts[0];
+	$body = isset($parts[1]) ? $parts[1] : '';
 	$status = 0;
 
-	if (isset($headers[0]) && preg_match('/^HTTP\/\S+\s+(\d{3})/', $headers[0], $matches)) {
+	if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $headerBlock, $matches)) {
 		$status = (int) $matches[1];
 	}
 
-	return array('status' => $status, 'body' => (string) $body);
+	return array('status' => $status, 'body' => $body);
 }
 
-$tmpDir = sys_get_temp_dir() . '/cacti-e2e-dsdebug-' . getmypid() . '-' . bin2hex(random_bytes(4));
-$rraDir = $tmpDir . '/rra';
-$dbPath = $tmpDir . '/cacti.sqlite';
+$tmpDir  = sys_get_temp_dir() . '/cacti-e2e-dsdebug-' . getmypid() . '-' . bin2hex(random_bytes(4));
+$rraDir  = $tmpDir . '/rra';
+$dbPath  = $tmpDir . '/cacti.sqlite';
 $rrdFile = $rraDir . '/router_traffic_in_14.rrd';
 
 mkdir($rraDir, 0700, true);
@@ -81,17 +82,10 @@ file_put_contents($rrdFile, 'rrd');
 $server = null;
 
 try {
-	$db = new PDO('sqlite:' . $dbPath);
-	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-	$db->exec('CREATE TABLE data_debug (id INTEGER PRIMARY KEY, started INTEGER, done INTEGER, user INTEGER, datasource INTEGER, info TEXT, issue TEXT)');
-	$db->exec('CREATE TABLE data_template_data (local_data_id INTEGER PRIMARY KEY, name_cache TEXT, data_source_path TEXT, active TEXT, rrd_step INTEGER)');
-	$db->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, name TEXT, enabled TEXT, policy_graphs INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER)');
-	$db->exec('CREATE TABLE graph_templates_graph (local_graph_id INTEGER, graph_template_id INTEGER, title_cache TEXT, width INTEGER, height INTEGER)');
-	$db->exec('CREATE TABLE graph_local (id INTEGER, host_id INTEGER, graph_template_id INTEGER, snmp_index TEXT, snmp_query_id INTEGER)');
-	$db->exec('CREATE TABLE graph_templates (id INTEGER, name TEXT)');
-	$db->exec('CREATE TABLE host (id INTEGER, description TEXT, disabled TEXT, deleted TEXT)');
-	$db->exec('CREATE TABLE user_auth_group_perms (group_id INTEGER, item_id INTEGER, type INTEGER)');
+	$db = DataDebugSqliteRuntime::open('sqlite:' . $dbPath);
+	DataDebugSqliteRuntime::createDataDebugSchema($db);
+	DataDebugSqliteRuntime::createGroupPermsSchema($db);
+	DataDebugSqliteRuntime::seedDefaultGroupPermsData($db);
 
 	$stmtDtd = $db->prepare('INSERT INTO data_template_data (local_data_id, name_cache, data_source_path, active, rrd_step) VALUES (?, ?, ?, ?, ?)');
 	$stmtDtd->execute(array(12, 'Router <b>&amp; Traffic', '<path_rra>/router_traffic_in_12.rrd', 'on', 300));
@@ -147,13 +141,6 @@ try {
 		)),
 		null
 	));
-
-	$db->exec("INSERT INTO user_auth_group VALUES (3, 'Operators', 'on', 2, 2, 2), (4, 'Disabled Ops', '', 2, 2, 2)");
-	$db->exec("INSERT INTO host VALUES (1, 'router', '', '')");
-	$db->exec("INSERT INTO graph_templates VALUES (5, 'Traffic')");
-	$db->exec("INSERT INTO graph_local VALUES (10, 1, 5, '', 0), (11, 1, 5, '', 0)");
-	$db->exec("INSERT INTO graph_templates_graph VALUES (10, 5, 'router - eth0', 500, 120), (11, 5, 'router - eth1', 500, 120)");
-	$db->exec('INSERT INTO user_auth_group_perms VALUES (3, 10, 1), (4, 10, 1)');
 	$db = null;
 
 	$probe = stream_socket_server('tcp://127.0.0.1:0');
@@ -204,10 +191,8 @@ try {
 		throw new RuntimeException('Built-in PHP HTTP server did not start in time');
 	}
 
-	$origin = 'http://' . $address;
-
 	/* 1. Finished data_debug.php view over HTTP. */
-	$res = e2e_http_request($origin . '/data_debug.php?action=view&id=12');
+	$res = e2e_http_request($address, '/data_debug.php?action=view&id=12');
 	e2e_check($res['status'] === 200, 'GET /data_debug.php?action=view&id=12 returns 200');
 	e2e_check(strpos($res['body'], "traffic_in = 10<br>\ntraffic_out = &lt;b&gt;&amp;20") !== false, 'HTTP view renders poller output one per line with single escaping');
 	e2e_check(strpos($res['body'], '&lt;br&gt;') === false, 'HTTP view does not emit escaped <br> tags');
@@ -218,39 +203,39 @@ try {
 	e2e_check(strpos($res['body'], 'Waiting on Data Source Check to Complete') === false, 'HTTP view does not stay waiting on completed check');
 
 	/* 2. Long value truncation before escaping on a running check. */
-	$res = e2e_http_request($origin . '/data_debug.php?action=view&id=13');
+	$res = e2e_http_request($address, '/data_debug.php?action=view&id=13');
 	e2e_check($res['status'] === 200, 'GET /data_debug.php?action=view&id=13 returns 200');
 	e2e_check(strpos($res['body'], '>in = ' . str_repeat('a', 94) . '&amp;</span>') !== false, 'HTTP view shortens long value before escaping');
 	e2e_check(strpos($res['body'], "title='in = " . str_repeat('a', 94) . "&amp;bc'") !== false, 'HTTP view preserves full escaped tooltip');
 	e2e_check(strpos($res['body'], 'Waiting on Data Source Check to Complete') !== false, 'HTTP view still waits while check is running');
 
 	/* 3. Live transition from running check -> dsdebug_poller_bottom() -> completed check over HTTP. */
-	$before = e2e_http_request($origin . '/data_debug.php?action=view&id=14');
+	$before = e2e_http_request($address, '/data_debug.php?action=view&id=14');
 	e2e_check($before['status'] === 200 && strpos($before['body'], 'Waiting on Data Source Check to Complete') !== false, 'running check waits before poller bottom');
 
-	$pollerRes = e2e_http_request($origin . '/dsdebug_poller_bottom', 'POST');
+	$pollerRes = e2e_http_request($address, '/dsdebug_poller_bottom', 'POST');
 	e2e_check($pollerRes['status'] === 200 && strpos($pollerRes['body'], '"ok":true') !== false, 'POST /dsdebug_poller_bottom completes cleanly');
 
-	$after = e2e_http_request($origin . '/data_debug.php?action=view&id=14');
+	$after = e2e_http_request($address, '/data_debug.php?action=view&id=14');
 	e2e_check($after['status'] === 200, 'GET /data_debug.php?action=view&id=14 returns 200 after poller bottom');
 	e2e_check(strpos($after['body'], 'No Repair Recommendations') !== false, 'check transitions to No Repair Recommendations after poller bottom');
 	e2e_check(strpos($after['body'], 'Waiting on Data Source Check to Complete') === false, 'waiting text disappears after poller bottom');
 	e2e_check(strpos($after['body'], "traffic_in = 42<br>\ntraffic_out = 84") !== false, 'poller results render one per line after poller bottom');
 
 	/* 4. Disabled group Graph Perms tab over HTTP: listing all graphs (associated=true) and granted-only (associated=false) across all 4 auth methods. */
-	$disabledAll = e2e_http_request($origin . '/user_group_admin.php?action=edit&tab=permsg&id=4&associated=true&graph_auth_method=1');
+	$disabledAll = e2e_http_request($address, '/user_group_admin.php?action=edit&tab=permsg&id=4&associated=true&graph_auth_method=1');
 	e2e_check($disabledAll['status'] === 200, 'disabled group Graph Perms listing returns 200');
 	e2e_check(strpos($disabledAll['body'], 'router - eth0') !== false && strpos($disabledAll['body'], 'router - eth1') !== false, 'disabled group lists every graph when associated=true');
 	e2e_check(strpos($disabledAll['body'], '<td>Unknown</td>') !== false, 'disabled group renders Unknown permission label without SQL error');
 
 	foreach (array(1, 2, 3, 4) as $method) {
-		$disabledGranted = e2e_http_request($origin . '/user_group_admin.php?action=edit&tab=permsg&id=4&associated=false&graph_auth_method=' . $method);
+		$disabledGranted = e2e_http_request($address, '/user_group_admin.php?action=edit&tab=permsg&id=4&associated=false&graph_auth_method=' . $method);
 		e2e_check($disabledGranted['status'] === 200, 'disabled group associated=false returns 200 for method ' . $method);
 		e2e_check(strpos($disabledGranted['body'], 'data-graph-id=') === false, 'disabled group grants zero graphs for method ' . $method);
 	}
 
 	/* 5. Enabled group Graph Perms tab over HTTP: associated=false shows only granted graph with accessGranted. */
-	$enabledGranted = e2e_http_request($origin . '/user_group_admin.php?action=edit&tab=permsg&id=3&associated=false&graph_auth_method=1');
+	$enabledGranted = e2e_http_request($address, '/user_group_admin.php?action=edit&tab=permsg&id=3&associated=false&graph_auth_method=1');
 	e2e_check($enabledGranted['status'] === 200, 'enabled group associated=false returns 200');
 	e2e_check(strpos($enabledGranted['body'], 'router - eth0') !== false && strpos($enabledGranted['body'], 'router - eth1') === false, 'enabled group shows only granted graph');
 	e2e_check(strpos($enabledGranted['body'], "class='accessGranted'") !== false, 'enabled group renders Granted badge');

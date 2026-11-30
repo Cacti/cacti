@@ -27,6 +27,7 @@ if (!function_exists('__')) {
 }
 
 require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
+require_once dirname(__DIR__) . '/Helpers/DataDebugSqliteRuntime.php';
 require_once dirname(__DIR__, 2) . '/lib/auth.php';
 require_once dirname(__DIR__, 2) . '/lib/dsdebug.php';
 
@@ -43,60 +44,41 @@ test('UserGroupGraphPolicy probe verifies lib/auth.php policy helpers against SQ
 });
 
 test('lib/auth.php and lib/dsdebug.php integrate cleanly against SQLite PDO', function () {
-	$db = new PDO('sqlite::memory:');
-	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db = DataDebugSqliteRuntime::open('sqlite::memory:');
+	DataDebugSqliteRuntime::createGroupPermsSchema($db);
+	DataDebugSqliteRuntime::createDataDebugSchema($db);
+	DataDebugSqliteRuntime::seedDefaultGroupPermsData($db);
 
-	$db->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, name TEXT, enabled TEXT, policy_graphs INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER)');
-	$db->exec('CREATE TABLE graph_templates_graph (local_graph_id INTEGER, graph_template_id INTEGER, title_cache TEXT, width INTEGER, height INTEGER)');
-	$db->exec('CREATE TABLE graph_local (id INTEGER, host_id INTEGER, graph_template_id INTEGER, snmp_index TEXT, snmp_query_id INTEGER)');
-	$db->exec('CREATE TABLE graph_templates (id INTEGER, name TEXT)');
-	$db->exec('CREATE TABLE host (id INTEGER, description TEXT, disabled TEXT, deleted TEXT)');
-	$db->exec('CREATE TABLE user_auth_group_perms (group_id INTEGER, item_id INTEGER, type INTEGER)');
-	$db->exec('CREATE TABLE data_debug (id INTEGER PRIMARY KEY, datasource INTEGER, done INTEGER, info TEXT, issue TEXT)');
-
-	$db->exec("INSERT INTO user_auth_group VALUES (3, 'Operators', 'on', 2, 2, 2), (4, 'Disabled Ops', '', 2, 2, 2)");
-	$db->exec("INSERT INTO host VALUES (1, 'router', '', '')");
-	$db->exec("INSERT INTO graph_templates VALUES (5, 'Traffic')");
-	$db->exec("INSERT INTO graph_local VALUES (10, 1, 5, '', 0), (11, 1, 5, '', 0)");
-	$db->exec("INSERT INTO graph_templates_graph VALUES (10, 5, 'router - eth0', 500, 120), (11, 5, 'router - eth1', 500, 120)");
-	$db->exec('INSERT INTO user_auth_group_perms VALUES (3, 10, 1), (4, 10, 1)');
-
-	$stmt = $db->prepare('INSERT INTO data_debug (id, datasource, done, info, issue) VALUES (?, ?, ?, ?, ?)');
-	$stmt->execute(array(
-		1,
-		12,
-		1,
-		serialize(array(
-			'last_result' => array('in' => '100', 'out' => '<b>&200'),
-			'rrd_match'   => 1
-		)),
-		''
-	));
+	DataDebugSqliteRuntime::executePrepared(
+		'INSERT INTO data_debug (id, started, done, user, datasource, info, issue) VALUES (?, ?, ?, ?, ?, ?, ?)',
+		array(
+			1,
+			time(),
+			1,
+			1,
+			12,
+			serialize(array(
+				'last_result' => array('in' => '100', 'out' => '<b>&200'),
+				'rrd_match'   => 1
+			)),
+			''
+		),
+		$db
+	);
 
 	/* Query disabled group policies as user_group_admin.php does */
-	$disabledPolicies = $db->query("SELECT uag.id, 'group' AS type, uag.name,
-		uag.policy_graphs, uag.policy_hosts, uag.policy_graph_templates
-		FROM user_auth_group AS uag
-		WHERE uag.enabled = 'on'
-		AND uag.id = 4")->fetchAll(PDO::FETCH_ASSOC);
-
+	$disabledPolicies = DataDebugSqliteRuntime::fetchGroupPolicies($db, 4);
 	expect($disabledPolicies)->toBe(array());
 
 	$details  = get_policy_join_select($disabledPolicies);
 	$sqlWhere = get_policy_where(1, $disabledPolicies, 'WHERE (gtg.local_graph_id > 0)');
+	$sql      = DataDebugSqliteRuntime::buildGraphPermsSql($details, $sqlWhere);
 
-	$grantedRows = $db->query("SELECT gtg.local_graph_id, {$details['sql_select']}
-		FROM graph_templates_graph AS gtg
-		INNER JOIN graph_local AS gl ON gl.id = gtg.local_graph_id
-		LEFT JOIN host AS h ON h.id = gl.host_id
-		{$details['sql_join']}
-		$sqlWhere")->fetchAll(PDO::FETCH_ASSOC);
-
-	expect($grantedRows)->toBe(array());
+	expect(DataDebugSqliteRuntime::fetchAll($sql, $db))->toBe(array());
 
 	/* Query stored data_debug row from SQLite and format through lib/dsdebug.php */
-	$debugRow = $db->query('SELECT * FROM data_debug WHERE datasource = 12')->fetch(PDO::FETCH_ASSOC);
-	$debugRow['info'] = unserialize($debugRow['info'], array('allowed_classes' => false));
+	$debugRow = DataDebugSqliteRuntime::fetchRowPrepared('SELECT * FROM data_debug WHERE datasource = ?', array(12), $db);
+	$debugRow['info'] = DataDebugSqliteRuntime::safeUnserialize($debugRow['info']);
 
 	$pollerLines = array();
 

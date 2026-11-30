@@ -17,9 +17,9 @@
  +-------------------------------------------------------------------------+
 */
 
-namespace Cacti\Test\DataDebugView;
+namespace Cacti\Test\DataDebug;
 
-use PDO;
+use DataDebugSqliteRuntime;
 use RuntimeException;
 
 if (PHP_SAPI !== 'cli') {
@@ -29,7 +29,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+require_once dirname(__DIR__, 2) . '/Helpers/DataDebugFixtureEnv.php';
 
 /*
  * Renders the Data Source Troubleshooter view (debug_view() in data_debug.php)
@@ -38,103 +38,22 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
  * original line numbers.
  */
 
-$root = dirname(__DIR__, 3);
-
 $GLOBALS['config'] = array(
 	'rra_path'        => '/var/lib/cacti/rra',
 	'cacti_server_os' => 'unix'
 );
-$GLOBALS['passed'] = 0;
-$GLOBALS['cells']  = array();
-$GLOBALS['boxes']  = array();
-$GLOBALS['status'] = 'complete';
-$GLOBALS['title']  = 'Router - Traffic';
+$GLOBALS['passed']   = 0;
+$GLOBALS['cells']    = array();
+$GLOBALS['boxes']    = array();
+$GLOBALS['status']   = 'complete';
+$GLOBALS['title']    = 'Router - Traffic';
 $GLOBALS['rrd_path'] = '';
 
-class CactiSecureHeaders {
-	public static function getNonceAttribute() : string {
-		return '';
-	}
-}
+$db = DataDebugSqliteRuntime::open('sqlite::memory:');
+DataDebugSqliteRuntime::createDataDebugSchema($db);
 
-$db = new PDO('sqlite::memory:');
-$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$db->exec('CREATE TABLE data_debug (id INTEGER PRIMARY KEY, started INTEGER, done INTEGER, user INTEGER, datasource INTEGER, info TEXT, issue TEXT)');
-$db->exec('CREATE TABLE data_template_data (local_data_id INTEGER PRIMARY KEY, data_source_path TEXT, active TEXT, rrd_step INTEGER)');
-$GLOBALS['db'] = $db;
-
-function __(string $text) : string {
-	$args = func_get_args();
-	array_shift($args);
-
-	return empty($args) ? $text : vsprintf($text, $args);
-}
-
-function __esc(string $text) : string {
-	$args = func_get_args();
-
-	return html_escape(call_user_func_array(__NAMESPACE__ . '\\__', $args));
-}
-
-function cacti_sizeof($value) : int {
-	return is_countable($value) ? count($value) : 0;
-}
-
-function cacti_unserialize($value) {
-	if (!is_string($value) || $value === '') {
-		return array();
-	}
-
-	return unserialize($value, array('allowed_classes' => false));
-}
-
-function get_filter_request_var(string $name) {
+function get_filter_request_var(string $name) : int {
 	return isset($_REQUEST[$name]) ? (int) $_REQUEST[$name] : 0;
-}
-
-function read_config_option(string $name) : string {
-	if ($name === 'path_rrdtool') {
-		return '/usr/bin/rrdtool';
-	}
-
-	return '';
-}
-
-function db_table_exists(string $table) : bool {
-	$stmt = $GLOBALS['db']->prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?");
-	$stmt->execute(array($table));
-
-	return $stmt->fetchColumn() !== false;
-}
-
-function db_fetch_assoc(string $sql) : array {
-	return $GLOBALS['db']->query($sql)->fetchAll(PDO::FETCH_ASSOC);
-}
-
-function db_fetch_row_prepared(string $sql, array $params = array()) : array {
-	$stmt = $GLOBALS['db']->prepare($sql);
-	$stmt->execute(array_values($params));
-	$row = $stmt->fetch(PDO::FETCH_ASSOC);
-
-	return is_array($row) ? $row : array();
-}
-
-function db_execute_prepared(string $sql, array $params = array()) : bool {
-	$stmt = $GLOBALS['db']->prepare($sql);
-
-	return $stmt->execute(array_values($params));
-}
-
-function set_error_handler($callback) {
-	if (is_string($callback) && function_exists(__NAMESPACE__ . '\\' . $callback)) {
-		$callback = __NAMESPACE__ . '\\' . $callback;
-	}
-
-	return \set_error_handler($callback);
-}
-
-function dsdebug_error_handler($errno, $errmsg, $filename, $linenum, $vars = array()) : bool {
-	return false;
 }
 
 function debug_icon($result) : string {
@@ -154,33 +73,7 @@ function get_data_source_title($id) : string {
 }
 
 function get_data_source_path($id, bool $expand) : string {
-	if ($GLOBALS['rrd_path'] !== '') {
-		return $GLOBALS['rrd_path'];
-	}
-
-	return '/nonexistent/' . $id . '.rrd';
-}
-
-function is_resource_writable(string $path) : bool {
-	return is_writable($path);
-}
-
-function get_running_user() : string {
-	return 'poller';
-}
-
-function rrdtool_function_info($id) : array {
-	return array('last_update' => 2000);
-}
-
-function rrdtool_cacti_compare($id, array $rrdinfo) : array {
-	return array();
-}
-
-function log_dsdebug_statistics(string $type, int $checks, int $issues) : void {
-}
-
-function cacti_log(string $message, bool $output = false, string $environ = 'SYSTEM') : void {
+	return $GLOBALS['rrd_path'] !== '' ? $GLOBALS['rrd_path'] : '/nonexistent/' . $id . '.rrd';
 }
 
 function html_start_box(string $title) : void {
@@ -199,7 +92,6 @@ function form_alternate_row() : void {
 function form_end_row() : void {
 }
 
-/* form_selectable_cell() prints its value as HTML, form_selectable_ecell() escapes it first. */
 function form_selectable_cell($value, $id, string $width = '', string $style = '', string $title = '') : void {
 	$GLOBALS['cells'][] = array('html' => (string) $value, 'title' => $title);
 }
@@ -216,31 +108,27 @@ function check(bool $condition, string $label) : void {
 	$GLOBALS['passed']++;
 }
 
-\cacti_fixture_source_function($root . '/data_debug.php', 'debug_view', __NAMESPACE__);
-\cacti_fixture_source_function($root . '/lib/dsdebug.php', 'dsdebug_format_value', __NAMESPACE__);
-\cacti_fixture_source_function($root . '/lib/dsdebug.php', 'dsdebug_repair_status', __NAMESPACE__);
-\cacti_fixture_source_function($root . '/lib/dsdebug.php', 'dsdebug_poller_bottom', __NAMESPACE__);
-\cacti_fixture_source_function($root . '/lib/html.php', 'html_escape', __NAMESPACE__);
-
 function seed_check(int $id, array $check, string $data_source_path = '<path_rra>/router_traffic_in_12.rrd') : void {
-	$db = $GLOBALS['db'];
+	DataDebugSqliteRuntime::executePrepared('DELETE FROM data_debug WHERE datasource = ?', array($id));
+	DataDebugSqliteRuntime::executePrepared('DELETE FROM data_template_data WHERE local_data_id = ?', array($id));
 
-	$db->prepare('DELETE FROM data_debug WHERE datasource = ?')->execute(array($id));
-	$db->prepare('DELETE FROM data_template_data WHERE local_data_id = ?')->execute(array($id));
+	DataDebugSqliteRuntime::executePrepared(
+		'INSERT INTO data_debug (id, started, done, user, datasource, info, issue) VALUES (?, ?, ?, ?, ?, ?, ?)',
+		array(
+			isset($check['id']) ? (int) $check['id'] : $id,
+			isset($check['started']) ? (int) $check['started'] : time(),
+			isset($check['done']) ? (int) $check['done'] : 0,
+			1,
+			$id,
+			isset($check['info']) ? $check['info'] : serialize(array()),
+			isset($check['issue']) ? $check['issue'] : ''
+		)
+	);
 
-	$stmt = $db->prepare('INSERT INTO data_debug (id, started, done, user, datasource, info, issue) VALUES (?, ?, ?, ?, ?, ?, ?)');
-	$stmt->execute(array(
-		isset($check['id']) ? (int) $check['id'] : $id,
-		isset($check['started']) ? (int) $check['started'] : time(),
-		isset($check['done']) ? (int) $check['done'] : 0,
-		1,
-		$id,
-		isset($check['info']) ? $check['info'] : serialize(array()),
-		isset($check['issue']) ? $check['issue'] : ''
-	));
-
-	$stmt = $db->prepare('INSERT INTO data_template_data (local_data_id, data_source_path, active, rrd_step) VALUES (?, ?, ?, ?)');
-	$stmt->execute(array($id, $data_source_path, 'on', 300));
+	DataDebugSqliteRuntime::executePrepared(
+		'INSERT INTO data_template_data (local_data_id, name_cache, data_source_path, active, rrd_step) VALUES (?, ?, ?, ?, ?)',
+		array($id, 'Router', $data_source_path, 'on', 300)
+	);
 }
 
 function view_datasource(int $id, string $status, string $title = 'Router - Traffic') : array {
@@ -350,7 +238,7 @@ try {
 		))
 	), '<path_rra>/router_traffic_in_14.rrd');
 
-	$GLOBALS['db']->exec('DELETE FROM data_debug WHERE datasource <> 14');
+	DataDebugSqliteRuntime::executePrepared('DELETE FROM data_debug WHERE datasource <> ?', array(14));
 	dsdebug_poller_bottom();
 
 	$row = db_fetch_row_prepared('SELECT done, issue FROM data_debug WHERE datasource = ?', array(14));
