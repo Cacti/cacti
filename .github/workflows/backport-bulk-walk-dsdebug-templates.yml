@@ -37,9 +37,12 @@ jobs:
       - name: Install Pest test runner
         working-directory: tests
         run: composer install --no-interaction --prefer-dist
-      - name: Run unit and SQLite integration tests
+      - name: Run unit tests
         working-directory: tests
-        run: vendor/bin/pest --bootstrap bootstrap-unit.php Unit/Core/BackportBulkWalkDsdebugTemplatesTest.php integration/BackportBulkWalkDsdebugTemplatesIntegrationTest.php
+        run: vendor/bin/pest --bootstrap bootstrap-unit.php Unit/Core/BackportBulkWalkDsdebugTemplatesTest.php
+      - name: Run SQLite integration tests
+        working-directory: tests
+        run: vendor/bin/pest --bootstrap bootstrap-unit.php integration/BackportBulkWalkDsdebugTemplatesIntegrationTest.php
 
   http-e2e:
     runs-on: ubuntu-24.04
