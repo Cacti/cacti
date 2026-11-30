@@ -16,8 +16,8 @@
 $pollerSource = file_get_contents(dirname(__DIR__, 4) . '/poller_automation.php');
 
 test('the discovery system name check binds the resolved host name', function () use ($pollerSource) {
-	expect($pollerSource)->toContain('AND (hostname = ? OR hostname LIKE ?)')
-		->and($pollerSource)->toContain("array(\$snmp_sysName, \$device['ip_address'], \$hostname . '%')")
+	expect($pollerSource)->toContain('AND (hostname = ? OR hostname = ? OR hostname LIKE ?)')
+		->and($pollerSource)->toContain("array(\$snmp_sysName, \$device['ip_address'], \$hostname, \$hostname . '.%')")
 		->and($pollerSource)->not->toContain('hostname LIKE "\' . $hostname . \'%"');
 });
 
