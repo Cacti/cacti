@@ -3797,14 +3797,17 @@ function move_item_up($table_name, $current_id, $group_query = '') {
  * exec_into_array - executes a command and puts each line of its output into
  * an array
  *
- * @param $command_line - the command to execute
+ * @param string   $command_line The command to execute.
+ * @param int|null $exit_code    Optional. Receives the exit code of the command.
  *
- * @return - (array) an array containing the command output
+ * @return array an array containing the command output
  */
-function exec_into_array($command_line) {
+function exec_into_array($command_line, &$exit_code = null) {
 	$out = array();
 	$err = 0;
 	exec($command_line,$out,$err);
+
+	$exit_code = $err;
 
 	return array_values($out);
 }

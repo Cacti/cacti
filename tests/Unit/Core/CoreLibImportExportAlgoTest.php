@@ -721,4 +721,28 @@ PHP);
 			'import_is_array' => true,
 		]);
 	});
+
+	it('populates optional exit_code in exec_into_array() (#9049)', function () use ($repoRoot) : void {
+		$functionsFile = var_export($repoRoot . '/lib/functions.php', true);
+		$result        = runCoreAlgoSubprocess(<<<PHP
+require_once $functionsFile;
+\$okCode = -1;
+\$okOut  = exec_into_array(escapeshellarg(PHP_BINARY) . ' -r "echo \"line1\\nline2\\n\";"', \$okCode);
+\$failCode = 0;
+\$failOut  = exec_into_array(escapeshellarg(PHP_BINARY) . ' -r "exit(7);"', \$failCode);
+print json_encode([
+	'ok_out'    => \$okOut,
+	'ok_code'   => \$okCode,
+	'fail_out'  => \$failOut,
+	'fail_code' => \$failCode,
+]);
+PHP);
+
+		expect($result)->toBe([
+			'ok_out'    => ['line1', 'line2'],
+			'ok_code'   => 0,
+			'fail_out'  => [],
+			'fail_code' => 7,
+		]);
+	});
 });
