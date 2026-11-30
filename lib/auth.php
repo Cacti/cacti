@@ -3875,6 +3875,8 @@ function ldap_login_process($username) {
 			$error_msg =  __('Access Denied!  LDAP Search Error: %s', $ldap_dn_search_response['error_text']);
 
 			cacti_log('LOGIN FAILED: LDAP Error: ' . $ldap_dn_search_response['error_text'], false, 'AUTH');
+
+			auth_process_lockout($username, $realm);
 		}
 
 		if (!$error) {
@@ -3966,6 +3968,8 @@ function domains_login_process($username) {
 			$error_msg = __('Access Denied!  Login Failed.');
 
 			cacti_log('LOGIN FAILED: LDAP Error: ' . (is_array($ldap_dn_search_response) ? $ldap_dn_search_response['error_text'] : 'No LDAP configuration for realm'), false, 'AUTH');
+
+			auth_process_lockout($username, $realm);
 		}
 
 		if (!$error) {
@@ -4531,6 +4535,10 @@ function reset_group_perms($group_id) {
 			WHERE user_id IN ($placeholders)",
 			$user_ids);
 
+		db_execute_prepared("DELETE FROM user_auth_row_cache
+			WHERE user_id IN ($placeholders)",
+			$user_ids);
+
 		db_execute_prepared("UPDATE user_auth
 			SET reset_perms = FLOOR(RAND() * 4294967295) + 1
 			WHERE id IN ($placeholders)",
@@ -4550,12 +4558,17 @@ function reset_user_perms($user_id) {
 		WHERE user_id = ?',
 		[$user_id]);
 
+	db_execute_prepared('DELETE FROM user_auth_row_cache
+		WHERE user_id = ?',
+		[$user_id]);
+
 	db_execute_prepared('UPDATE user_auth
 		SET reset_perms = FLOOR(RAND() * 4294967295) + 1
 		WHERE id = ?',
 		[$user_id]);
 
-	if ($user_id == $_SESSION['sess_user_id']) {
+	/* the command line has no session to refresh */
+	if (isset($_SESSION['sess_user_id']) && $user_id == $_SESSION['sess_user_id']) {
 		kill_session_var('sess_user_realms');
 		kill_session_var('sess_user_config_array');
 		kill_session_var('sess_config_array');

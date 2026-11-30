@@ -554,13 +554,17 @@ echo json_encode([
 ]);
 PHP);
 
-		expect($res['exec_queries'])->toHaveCount(4)
+		expect($res['exec_queries'])->toHaveCount(6)
 			->and($res['exec_queries'][0]['sql'])->toContain('DELETE FROM user_auth_cache')
 			->and($res['exec_queries'][0]['params'])->toBe([11, 12])
-			->and($res['exec_queries'][1]['sql'])->toContain('UPDATE user_auth')
+			->and($res['exec_queries'][1]['sql'])->toContain('DELETE FROM user_auth_row_cache')
 			->and($res['exec_queries'][1]['params'])->toBe([11, 12])
-			->and($res['exec_queries'][2]['sql'])->toContain('DELETE FROM user_auth_cache')
-			->and($res['exec_queries'][2]['params'])->toBe([11])
+			->and($res['exec_queries'][2]['sql'])->toContain('UPDATE user_auth')
+			->and($res['exec_queries'][2]['params'])->toBe([11, 12])
+			->and($res['exec_queries'][3]['sql'])->toContain('DELETE FROM user_auth_cache')
+			->and($res['exec_queries'][3]['params'])->toBe([11])
+			->and($res['exec_queries'][4]['sql'])->toContain('DELETE FROM user_auth_row_cache')
+			->and($res['exec_queries'][4]['params'])->toBe([11])
 			->and($res['group_access_sql'])->toContain('INNER JOIN user_auth_group AS uag')
 			->and($res['group_access_sql'])->toContain("AND uag.enabled = 'on'")
 			->and($res['group_access_sql'])->toContain('uag.show_tree, uag.show_list, uag.show_preview')
