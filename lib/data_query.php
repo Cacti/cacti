@@ -721,7 +721,15 @@ function query_script_host($host_id, $snmp_query_id) {
 	}
 
 	/* fetch specified index */
-	$script_index_array = exec_into_array($script_path);
+	$exit_code          = 0;
+	$script_index_array = exec_into_array($script_path, $exit_code);
+
+	/* a non-zero exit is a failure even when the script printed some indexes */
+	if ($exit_code != 0) {
+		cacti_log(sprintf('WARNING: Device[%s] DQ[%s] index script exited with code %s.  Retaining the previous data query cache.', $host_id, $snmp_query_id, $exit_code), false, 'REINDEX');
+		query_debug_timer_offset('data_query', __esc('ERROR: Data Query index script exited with code %s.', $exit_code));
+		return false;
+	}
 
 	if (!cacti_sizeof($script_index_array)) {
 		query_debug_timer_offset('data_query', __esc('ERROR: Data Query returned no indexes.'));
@@ -754,7 +762,15 @@ function query_script_host($host_id, $snmp_query_id) {
 
 			debug_log_insert_section_start('data_query', __esc('Click to show Data Query output for field \'%s\'', $field_name), true);
 
-			$script_data_array = exec_into_array($script_path);
+			$exit_code         = 0;
+			$script_data_array = exec_into_array($script_path, $exit_code);
+
+			if ($exit_code != 0) {
+				debug_log_insert_section_end('data_query');
+				cacti_log(sprintf('WARNING: Device[%s] DQ[%s] query script for field [%s] exited with code %s.  Retaining the previous data query cache.', $host_id, $snmp_query_id, $field_name, $exit_code), false, 'REINDEX');
+				query_debug_timer_offset('data_query', __esc('ERROR: Data Query script for field %s exited with code %s.', $field_name, $exit_code));
+				return false;
+			}
 
 			if (!cacti_sizeof($script_data_array) && $field_name == $sort_field) {
 				$empty_types[] = $field_name;
