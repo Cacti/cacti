@@ -615,7 +615,7 @@ test('query_script_host rejects non-zero script exit codes before updating cache
 	$src  = (string) file_get_contents($repoRoot . '/lib/data_query.php');
 	$body = (string) algo_extract_function_body($src, 'query_script_host');
 
-	expect($body)->toContain('$script_index_array = exec_into_array($script_path, $exit_code);')
-		->and($body)->toContain('$script_data_array = exec_into_array($script_path, $exit_code);')
+	expect($body)->toContain('$script_index_array = data_query_exec_into_array($script_path, $exit_code);')
+		->and($body)->toContain('$script_data_array = data_query_exec_into_array($script_path, $exit_code);')
 		->and(substr_count($body, 'if ($exit_code != 0)'))->toBe(2);
 });

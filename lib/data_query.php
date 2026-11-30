@@ -657,6 +657,26 @@ function get_data_query_array($snmp_query_id) {
 	return $data_query_xml_arrays[$snmp_query_id];
 }
 
+/**
+ * data_query_exec_into_array - executes a data query script command, returning
+ *   its output lines and capturing its exit code without changing lib/functions.php
+ *   in this PR.
+ *
+ * @param string   $command_line The command to execute.
+ * @param int|null $exit_code    Optional. Receives the command exit code.
+ *
+ * @return array Output lines from the command.
+ */
+function data_query_exec_into_array($command_line, &$exit_code = null) {
+	$out = array();
+	$err = 0;
+	exec($command_line, $out, $err);
+
+	$exit_code = $err;
+
+	return array_values($out);
+}
+
 function query_script_host($host_id, $snmp_query_id) {
 	$script_queries = get_data_query_array($snmp_query_id);
 
@@ -722,7 +742,7 @@ function query_script_host($host_id, $snmp_query_id) {
 
 	/* fetch specified index */
 	$exit_code          = 0;
-	$script_index_array = exec_into_array($script_path, $exit_code);
+	$script_index_array = data_query_exec_into_array($script_path, $exit_code);
 
 	/* a non-zero exit is a failure even when the script printed some indexes */
 	if ($exit_code != 0) {
@@ -763,7 +783,7 @@ function query_script_host($host_id, $snmp_query_id) {
 			debug_log_insert_section_start('data_query', __esc('Click to show Data Query output for field \'%s\'', $field_name), true);
 
 			$exit_code         = 0;
-			$script_data_array = exec_into_array($script_path, $exit_code);
+			$script_data_array = data_query_exec_into_array($script_path, $exit_code);
 
 			if ($exit_code != 0) {
 				debug_log_insert_section_end('data_query');
