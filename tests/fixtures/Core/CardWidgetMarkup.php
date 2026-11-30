@@ -30,6 +30,31 @@ foreach (['card_finite', 'card_severity', 'card_gauge', 'card_bar', 'card_stat',
 	\cacti_fixture_source_function($source, $function, __NAMESPACE__);
 }
 
+if (($argv[1] ?? '') === 'browser') {
+	print json_encode([
+		'gaugeZero'      => card_gauge(0, 'Idle', '', 'none'),
+		'gaugeNan'       => card_gauge(NAN, 'Unknown', '', 'warn'),
+		'gaugeUnknown'   => card_gauge('U', 'RRD U', '', 'none'),
+		'gaugeSmall'     => card_gauge(0.5, 'Low', '', 'up'),
+		'gaugeClamped'   => card_gauge(150, 'Full', 'clamped', 'down'),
+		'barNan'         => card_bar(NAN, 'No sample', 'none'),
+		'barUnknown'     => card_bar('U', 'Unknown', 'warn'),
+		'barNormal'      => card_bar(75, 'Load', 'up'),
+		'barOver'        => card_bar(200, 'Over', 'down'),
+		'stackMixed'     => card_stackbar([
+			['percent' => 40, 'severity' => 'up', 'label' => 'Up'],
+			['percent' => NAN, 'severity' => 'warn', 'label' => 'Invalid'],
+			['percent' => 'U', 'severity' => 'down', 'label' => 'Unknown'],
+		], true),
+		'bulletNormal'   => card_bullet(10, 50, 90, 'Latency', '10/50/90', 'warn', 0, 100),
+		'bulletNanBound' => card_bullet(NAN, 50, 90, 'No range', '', 'warn', 0, 100),
+		'bulletInfAvg'   => card_bullet(10, INF, 90, 'No marker', '', 'up', 0, 100),
+		'bulletUnknown'  => card_bullet('U', 'U', 'U', 'Unknown', '', 'none', 0, 100),
+		'bulletInfScale' => card_bullet(10, 50, 90, 'Bad scale', '', 'none', -INF, INF),
+	], JSON_THROW_ON_ERROR) . "\n";
+	exit;
+}
+
 $passed = 0;
 
 // --- card_severity: every token family normalises to its modifier suffix ----
