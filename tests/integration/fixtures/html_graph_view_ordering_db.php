@@ -282,9 +282,10 @@ function html_graph_ordering_seed_db(string $dsstats_enable = 'on') : HtmlGraphV
 		show_preview TEXT,
 		show_list TEXT,
 		show_tree TEXT,
-		graph_settings TEXT
+		graph_settings TEXT,
+		reset_perms INTEGER DEFAULT 0
 	)');
-	$db->exec("INSERT INTO user_auth VALUES (1, 'admin', 1, 1, 1, 1, 'on', 'on', 'on', 'on')");
+	$db->exec("INSERT INTO user_auth VALUES (1, 'admin', 1, 1, 1, 1, 'on', 'on', 'on', 'on', 0)");
 
 	$db->exec('CREATE TABLE user_auth_perms (user_id INTEGER, item_id INTEGER, type INTEGER)');
 	$db->exec('CREATE TABLE user_auth_realm (realm_id INTEGER, user_id INTEGER)');
@@ -324,25 +325,27 @@ function html_graph_ordering_seed_db(string $dsstats_enable = 'on') : HtmlGraphV
  * @return void
  */
 function html_graph_ordering_wire_env(PDO $conn) : void {
-	$GLOBALS['database_hostname']      = 'unittest';
-	$GLOBALS['database_port']          = 0;
-	$GLOBALS['database_default']       = 'unittest';
-	$GLOBALS['database_total_queries'] = 0;
-	$GLOBALS['database_sessions']      = ['unittest:0:unittest' => $conn];
-	$GLOBALS['config']                 = $GLOBALS['config'] ?? [];
-	$GLOBALS['config'][OPTIONS_CLI]    = [];
-	$GLOBALS['settings_user']          = $GLOBALS['settings_user'] ?? [];
-	$GLOBALS['no_session_write']       = $GLOBALS['no_session_write'] ?? [];
-	$GLOBALS['is_request_ajax']        = true;
-	$GLOBALS['item_rows']              = [-1 => 'Default', 2 => '2', 4 => '4', 10 => '10', 20 => '20'];
-	$GLOBALS['graphs_per_page']        = [2 => '2', 4 => '4', 10 => '10', 20 => '20'];
-	$GLOBALS['realtime_window']        = [60 => '1 Minute'];
-	$GLOBALS['realtime_refresh']       = [5 => '5 Seconds'];
-	$GLOBALS['graph_timespans']        = [1 => 'Last Half Hour'];
-	$GLOBALS['graph_timeshifts']       = [1 => '30 Minutes'];
-	$GLOBALS['alignment']              = [1 => 'Center'];
-	$GLOBALS['graph_sources']          = [0 => 'Not Templated', 1 => 'Data Query', 2 => 'Template'];
-	$GLOBALS['navigation']             = [
+	$GLOBALS['database_hostname']          = 'unittest';
+	$GLOBALS['database_port']              = 0;
+	$GLOBALS['database_default']           = 'unittest';
+	$GLOBALS['database_total_queries']     = 0;
+	$GLOBALS['database_sessions']          = ['unittest:0:unittest' => $conn];
+	$GLOBALS['config']                     = $GLOBALS['config'] ?? [];
+	$GLOBALS['config'][OPTIONS_CLI]        = [];
+	$GLOBALS['config']['cacti_version']    = defined('CACTI_VERSION') ? CACTI_VERSION : '1.3.0';
+	$GLOBALS['config']['cacti_db_version'] = defined('CACTI_VERSION') ? CACTI_VERSION : '1.3.0';
+	$GLOBALS['settings_user']              = $GLOBALS['settings_user'] ?? [];
+	$GLOBALS['no_session_write']           = $GLOBALS['no_session_write'] ?? [];
+	$GLOBALS['is_request_ajax']            = true;
+	$GLOBALS['item_rows']                  = [-1 => 'Default', 2 => '2', 4 => '4', 10 => '10', 20 => '20'];
+	$GLOBALS['graphs_per_page']            = [2 => '2', 4 => '4', 10 => '10', 20 => '20'];
+	$GLOBALS['realtime_window']            = [60 => '1 Minute'];
+	$GLOBALS['realtime_refresh']           = [5 => '5 Seconds'];
+	$GLOBALS['graph_timespans']            = [1 => 'Last Half Hour'];
+	$GLOBALS['graph_timeshifts']           = [1 => '30 Minutes'];
+	$GLOBALS['alignment']                  = [1 => 'Center'];
+	$GLOBALS['graph_sources']              = [0 => 'Not Templated', 1 => 'Data Query', 2 => 'Template'];
+	$GLOBALS['navigation']                 = [
 		'index.php:'             => ['title' => 'Console', 'mapping' => '', 'url' => 'index.php', 'level' => 0],
 		'graph_view.php:'        => ['title' => 'Graphs', 'mapping' => '', 'url' => 'graph_view.php', 'level' => 0],
 		'graph_view.php:preview' => ['title' => 'Preview Mode', 'mapping' => 'graph_view.php:', 'url' => 'graph_view.php', 'level' => 1],
@@ -365,6 +368,7 @@ function html_graph_ordering_wire_env(PDO $conn) : void {
 		'show_graph_title'          => 'on',
 	];
 	$_SESSION[SESS_USER_ID]                      = 1;
+	$_SESSION[SESS_USER_PERMS_KEY]               = 0;
 	$_SESSION[SESS_SIMPLE_PERMS]                 = true;
 	$_SESSION['refresh']                         = ['seconds' => 300, 'page' => '/graph_view.php', 'logout' => 'false'];
 	$_SESSION['sess_current_timespan']           = 1;
