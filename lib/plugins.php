@@ -879,13 +879,15 @@ function api_plugin_enable($plugin) {
 			SET status = 1
 			WHERE directory = ?',
 			array($plugin));
+
+		api_plugin_is_enabled($plugin, true);
 	}
 }
 
-function api_plugin_is_enabled($plugin) {
-	static $pstatus = array();;
+function api_plugin_is_enabled($plugin, $force = false) {
+	static $pstatus = array();
 
-	if (isset($pstatus[$plugin])) {
+	if (!$force && isset($pstatus[$plugin])) {
 		return $pstatus[$plugin];
 	}
 
@@ -905,6 +907,131 @@ function api_plugin_is_enabled($plugin) {
 	return false;
 }
 
+/**
+ * api_plugin_get_script_plugin - extract the plugin directory name when the
+ * current request executes a script inside the plugins directory.
+ *
+ * @param  string|null $script_filename Optional override for $_SERVER['SCRIPT_FILENAME']
+ * @param  string|null $script_name     Optional override for $_SERVER['SCRIPT_NAME']
+ * @param  string|null $plugins_path    Optional override for $config['base_path'] . '/plugins'
+ * @param  string|null $url_path        Optional override for $config['url_path']
+ *
+ * @return string The plugin directory name, or '' for non-plugin scripts
+ */
+function api_plugin_get_script_plugin($script_filename = null, $script_name = null, $plugins_path = null, $url_path = null) {
+	global $config;
+
+	$filename = $script_filename !== null ? (string) $script_filename : (is_string($_SERVER['SCRIPT_FILENAME'] ?? null) ? $_SERVER['SCRIPT_FILENAME'] : '');
+	$base     = $plugins_path !== null ? (string) $plugins_path : (!empty($config['base_path']) ? $config['base_path'] . '/plugins' : '');
+
+	if ($filename !== '' && $base !== '') {
+		$candidates = array(
+			array(str_replace('\\', '/', $filename), str_replace('\\', '/', $base)),
+		);
+
+		$real_script = realpath($filename);
+		$real_base   = realpath($base);
+
+		if ($real_script !== false && $real_base !== false) {
+			$candidates[] = array(str_replace('\\', '/', $real_script), str_replace('\\', '/', $real_base));
+		}
+
+		foreach ($candidates as $pair) {
+			$candidate_script = $pair[0];
+			$candidate_base   = $pair[1];
+			$prefix           = rtrim($candidate_base, '/') . '/';
+
+			if (strpos($candidate_script, $prefix) === 0) {
+				$relative = substr($candidate_script, strlen($prefix));
+				$parts    = explode('/', ltrim($relative, '/'));
+
+				if (isset($parts[1]) && $parts[0] !== '' && $parts[0] !== '.' && $parts[0] !== '..') {
+					return $parts[0];
+				}
+			}
+		}
+	}
+
+	$name = $script_name !== null ? (string) $script_name : (is_string($_SERVER['SCRIPT_NAME'] ?? null) ? $_SERVER['SCRIPT_NAME'] : '');
+
+	if ($name !== '') {
+		$base_url   = $url_path !== null ? (string) $url_path : (!empty($config['url_path']) ? (string) $config['url_path'] : '/');
+		$url_prefix = rtrim(str_replace('\\', '/', $base_url), '/') . '/plugins/';
+		$norm_name  = preg_replace('#/+#', '/', str_replace('\\', '/', $name));
+
+		if (is_string($norm_name) && strpos($norm_name, $url_prefix) === 0) {
+			$relative = substr($norm_name, strlen($url_prefix));
+			$parts    = explode('/', ltrim($relative, '/'));
+
+			if (isset($parts[1]) && $parts[0] !== '' && $parts[0] !== '.' && $parts[0] !== '..') {
+				return $parts[0];
+			}
+		}
+	}
+
+	return '';
+}
+
+/**
+ * api_plugin_realm_is_disabled - return true when the given realm ID belongs
+ * to a non-internal, non-integrated plugin that is currently disabled.
+ *
+ * @param  int  $realm_id The Cacti realm ID being authorized
+ * @param  bool $force    Bypass the per-request plugin status cache when true
+ *
+ * @return bool
+ */
+function api_plugin_realm_is_disabled($realm_id, $force = false) {
+	global $plugins_integrated;
+
+	$realm_id = (int) $realm_id;
+
+	if ($realm_id <= 100 || $realm_id >= 10000) {
+		return false;
+	}
+
+	$plugin = db_fetch_cell_prepared('SELECT plugin
+		FROM plugin_realms
+		WHERE id = ?',
+		array($realm_id - 100), '', false);
+
+	if (!is_string($plugin) || $plugin === '' || $plugin === 'internal') {
+		return false;
+	}
+
+	if (is_array($plugins_integrated) && in_array($plugin, $plugins_integrated, true)) {
+		return false;
+	}
+
+	return !api_plugin_is_enabled($plugin, $force);
+}
+
+/**
+ * api_plugin_request_is_disabled - return true when the current web request
+ * targets a disabled or uninstalled plugin, either by script path inside
+ * plugins/ or by plugin realm ID.
+ *
+ * @param  int         $realm_id        The resolved realm ID for the current page
+ * @param  string|null $script_filename Optional override for $_SERVER['SCRIPT_FILENAME']
+ * @param  string|null $script_name     Optional override for $_SERVER['SCRIPT_NAME']
+ * @param  bool        $force           Bypass the per-request plugin status cache when true
+ *
+ * @return bool
+ */
+function api_plugin_request_is_disabled($realm_id = 0, $script_filename = null, $script_name = null, $force = false) {
+	global $plugins_integrated;
+
+	$plugin = api_plugin_get_script_plugin($script_filename, $script_name);
+
+	if ($plugin !== '' && $plugin !== 'internal' && (!is_array($plugins_integrated) || !in_array($plugin, $plugins_integrated, true))) {
+		if (!api_plugin_is_enabled($plugin, $force)) {
+			return true;
+		}
+	}
+
+	return api_plugin_realm_is_disabled($realm_id, $force);
+}
+
 function api_plugin_disable($plugin) {
 	api_plugin_disable_hooks($plugin);
 
@@ -912,6 +1039,8 @@ function api_plugin_disable($plugin) {
 		SET status = 4
 		WHERE directory = ?',
 		array($plugin));
+
+	api_plugin_is_enabled($plugin, true);
 
 	api_plugin_replicate_config();
 }
@@ -1290,7 +1419,13 @@ function api_plugin_user_realm_auth($filename = '') {
 	/* list all realms that this user has access to */
 
 	if ($filename != '' && isset($user_auth_realm_filenames[basename($filename)])) {
-		if (is_realm_allowed($user_auth_realm_filenames[basename($filename)])) {
+		$realm_id = (int) $user_auth_realm_filenames[basename($filename)];
+
+		if (api_plugin_realm_is_disabled($realm_id)) {
+			return false;
+		}
+
+		if (is_realm_allowed($realm_id)) {
 			return true;
 		}
 	}
