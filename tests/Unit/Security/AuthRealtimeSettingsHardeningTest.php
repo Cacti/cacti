@@ -615,12 +615,15 @@ require_once {$authFile};
 \$_SERVER = ['REMOTE_USER' => 'realuser', 'PHP_AUTH_USER' => 'fallback'];
 \$prefersRemote = get_basic_auth_username();
 
+\$_SERVER = ['REDIRECT_REMOTE_USER' => 'redirectuser', 'PHP_AUTH_USER' => 'fallback'];
+\$prefersRedirectRemote = get_basic_auth_username();
+
 \$_SERVER = ['PHP_AUTH_USER' => 'phpuser'];
-\$defaultBlocksPhpAuth = get_basic_auth_username();
-\$config['auth_basic_allow_php_auth_user'] = true;
-\$optInAllowsPhpAuth = get_basic_auth_username();
+\$defaultAllowsPhpAuth = get_basic_auth_username();
 \$config['auth_basic_allow_php_auth_user'] = false;
 \$explicitBlocksPhpAuth = get_basic_auth_username();
+\$config['auth_basic_allow_php_auth_user'] = true;
+\$explicitAllowsPhpAuth = get_basic_auth_username();
 
 \$_SERVER = ['REMOTE_USER' => 'alice'];
 \$_SESSION = [];
@@ -648,9 +651,10 @@ cacti_auth_transition(10, 'login');
 echo json_encode([
 	'forgedHeaders'         => \$forgedHeaders,
 	'prefersRemote'         => \$prefersRemote,
-	'defaultBlocksPhpAuth'  => \$defaultBlocksPhpAuth,
-	'optInAllowsPhpAuth'    => \$optInAllowsPhpAuth,
+	'prefersRedirectRemote' => \$prefersRedirectRemote,
+	'defaultAllowsPhpAuth'  => \$defaultAllowsPhpAuth,
 	'explicitBlocksPhpAuth' => \$explicitBlocksPhpAuth,
+	'explicitAllowsPhpAuth' => \$explicitAllowsPhpAuth,
 	'transitionBound'       => \$transitionBound,
 	'keepValid'             => \$keepValid,
 	'keepGuest'             => \$keepGuest,
@@ -663,11 +667,17 @@ echo json_encode([
 ]);
 PHP);
 
+		$globalSource     = file_get_contents(dirname(__DIR__, 3) . '/include/global.php');
+		$configDistSource = file_get_contents(dirname(__DIR__, 3) . '/include/config.php.dist');
+
 		expect($res['forgedHeaders'])->toBeFalse()
 			->and($res['prefersRemote'])->toBe('realuser')
-			->and($res['defaultBlocksPhpAuth'])->toBeFalse()
-			->and($res['optInAllowsPhpAuth'])->toBe('phpuser')
+			->and($res['prefersRedirectRemote'])->toBe('redirectuser')
+			->and($res['defaultAllowsPhpAuth'])->toBe('phpuser')
 			->and($res['explicitBlocksPhpAuth'])->toBeFalse()
+			->and($res['explicitAllowsPhpAuth'])->toBe('phpuser')
+			->and($globalSource)->toContain("\$config['auth_basic_allow_php_auth_user'] = (!isset(\$auth_basic_allow_php_auth_user) || \$auth_basic_allow_php_auth_user !== false);")
+			->and($configDistSource)->toContain('//$auth_basic_allow_php_auth_user = false;')
 			->and($res['transitionBound'])->toBe('alice')
 			->and($res['keepValid'])->toBeTrue()
 			->and($res['keepGuest'])->toBeTrue()
