@@ -1,6 +1,7 @@
 Cacti CHANGELOG
 
 Backported changes
+-issue#5454: List each orphaned graph once, including graphs whose graph item refers to a missing data source
 -issue#7212: Address a few small memory leaks in realtime graphing
 -issue#7809: Undefined array key "source" warning reindexing SNMP data queries with output-only fields
 -issue#8557: Avoid the PHP 8.4+ $http_response_header deprecation in cacti_http()
