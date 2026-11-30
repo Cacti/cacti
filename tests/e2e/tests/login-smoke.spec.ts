@@ -79,6 +79,19 @@ for (const scenario of [
 	});
 }
 
+for (const locale of ['en-US', 'ar-EG', 'ar-MA']) {
+	test.describe(`login in ${locale}`, () => {
+		test.use({ locale });
+		test('renders the requested language with the default theme direction', async ({ page }) => {
+			await page.goto('/');
+			await expect(page.locator('form#auth')).toBeVisible();
+			await expect(page.locator('html')).toHaveAttribute('lang', locale);
+			// The shipped default theme retains its left-to-right layout for these locales.
+			await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+		});
+	});
+}
+
 test('login page renders form controls without browser errors', async ({ page }) => {
 	const errors: string[] = [];
 
