@@ -1,0 +1,59 @@
+name: Backport bulk_walk_size, dsdebug, and template import tests
+on:
+  pull_request:
+    branches: ['1.2.31']
+    paths:
+      - '.github/workflows/backport-bulk-walk-dsdebug-templates.yml'
+      - 'SECURITY.md'
+      - 'include/global_arrays.php'
+      - 'lib/dsdebug.php'
+      - 'templates_import.php'
+      - 'tests/Unit/Core/BackportBulkWalkDsdebugTemplatesTest.php'
+      - 'tests/integration/BackportBulkWalkDsdebugTemplatesIntegrationTest.php'
+      - 'tests/e2e/backport_bulk_walk_dsdebug_templates_http.py'
+      - 'tests/e2e/disposable_http.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.0', '8.1', '8.4']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite, sqlite3, mbstring, intl, json, openssl, curl, xml
+          coverage: none
+      - name: Install Pest test runner
+        working-directory: tests
+        run: composer install --no-interaction --prefer-dist
+      - name: Run unit and SQLite integration tests
+        working-directory: tests
+        run: vendor/bin/pest --bootstrap bootstrap-unit.php Unit/Core/BackportBulkWalkDsdebugTemplatesTest.php integration/BackportBulkWalkDsdebugTemplatesIntegrationTest.php
+
+  http-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122
+        with:
+          php-version: '8.1'
+          extensions: intl, mysqli, pdo_mysql, gd, ldap, gmp, xml, curl, mbstring, sockets, snmp, sqlite3
+          coverage: none
+      - name: Install RRDtool
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rrdtool
+      - name: Run end-to-end HTTP and CLI verification
+        run: python3 tests/e2e/backport_bulk_walk_dsdebug_templates_http.py
