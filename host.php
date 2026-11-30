@@ -1260,7 +1260,7 @@ function device_javascript() {
 					applySkin();
 
 					$('#cdialog').dialog({
-						title: '<?php print __('Delete Item from Device');?>',
+						title: <?php print json_encode(__('Delete Item from Device'), JSON_HEX_TAG);?>,
 						close: function () { $('.delete').blur(); $('.selectable').removeClass('selected'); },
 						minHeight: 80,
 						minWidth: 500

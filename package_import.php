@@ -63,10 +63,10 @@ function check_tmp_dir() {
 	} else {
 		?>
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-		var mixedReasonTitle = '<?php print __('Key Generation Required to Use Plugin');?>';
+		var mixedReasonTitle = <?php print json_encode(__('Key Generation Required to Use Plugin'), JSON_HEX_TAG);?>;
 		var mixedOnPage      = '<?php print __esc('Package Key Information Not Found');?>';
 		sessionMessage   = {
-			message: '<?php print __('In order to use this Plugin, you must first run the <b><i class="deviceUp">genkey.php</i></b> script in the plugin directory.  Once that is complete, you will have a public and private key used to sign your packages.');?>',
+			message: <?php print json_encode(__('In order to use this Plugin, you must first run the <b><i class="deviceUp">genkey.php</i></b> script in the plugin directory.  Once that is complete, you will have a public and private key used to sign your packages.'), JSON_HEX_TAG);?>,
 			level: MESSAGE_LEVEL_MIXED
 		};
 
