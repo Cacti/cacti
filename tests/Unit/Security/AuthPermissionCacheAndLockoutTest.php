@@ -177,3 +177,31 @@ PHP);
 		])
 		->and($result['realms'])->toBe([7, 8]);
 });
+
+test('user_admin.php checkpass reports failed password rules instead of ok (#8985)', function () : void {
+	$userAdminFile = var_export(dirname(__DIR__, 3) . '/user_admin.php', true);
+
+	$result = run_auth_probe_php(<<<PHP
+\$src = file_get_contents($userAdminFile);
+preg_match("/case 'checkpass':\\n(.*?^\\t+\\}$)/ms", \$src, \$m);
+\$block = \$m[1];
+
+function get_nfilter_request_var(\$n) { return \$GLOBALS['pw']; }
+function secpass_check_pass(\$p) { return \$p === 'weak' ? 'Password too weak' : 'ok'; }
+
+\$GLOBALS['pw'] = 'weak';
+ob_start();
+eval(\$block);
+\$weakOut = ob_get_clean();
+
+\$GLOBALS['pw'] = 'Str0ng!Pass';
+ob_start();
+eval(\$block);
+\$strongOut = ob_get_clean();
+
+echo json_encode(array('weak' => \$weakOut, 'strong' => \$strongOut));
+PHP);
+
+	expect($result['weak'])->toBe('Password too weak')
+		->and($result['strong'])->toBe('ok');
+});
