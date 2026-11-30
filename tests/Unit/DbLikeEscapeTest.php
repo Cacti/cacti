@@ -55,6 +55,6 @@ test('poller_automation binds the PTR hostname with db_like_escape', function ()
 
 	// the reverse-DNS hostname must reach LIKE via a bound parameter, not concat
 	expect($src)->toContain('hostname = ? OR hostname LIKE ?');
-	expect($src)->toContain('db_like_escape($hostname) . \'%\'');
+	expect($src)->toContain('db_like_escape($hostname) . \'.%\'');
 	expect($src)->not->toContain('hostname LIKE "\' . $hostname . \'%"');
 });
