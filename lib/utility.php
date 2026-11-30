@@ -849,6 +849,30 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 }
 
 /**
+ * Returns the host table column that push_out_host() copies into a data source
+ * input field. A host field follows the device unless the data template enables
+ * 'Use Per-Data Source Value' and also supplies a value. A per-data source field
+ * that the template leaves empty, such as <ip> in the packaged 'Unix - Ping Host'
+ * template, still follows the device.
+ *
+ * @param array $template_field The data template input field, with its type_code,
+ *   t_value and value.
+ *
+ * @return string The host column to copy, or an empty string to leave the field alone.
+ */
+function push_out_host_field_column(array $template_field) : string {
+	if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', (string) $template_field['type_code'])) {
+		return '';
+	}
+
+	if ($template_field['t_value'] == 'on' && (string) $template_field['value'] !== '') {
+		return '';
+	}
+
+	return $template_field['type_code'] == 'host_id' ? 'id' : $template_field['type_code'];
+}
+
+/**
  * for a given data template, update all input data and the poller cache
  *
  * @param int $host_id          The id of host, if any
@@ -948,30 +972,13 @@ function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_
 
 			/**
 			 * loop through each field contained in the data template and push out a host value if:
-			 * - the field is a valid "host field" and it's not set to be over-written
-			 * - in other words the t_value is not checked
+			 * - the field is a valid "host field" and the data template does not supply
+			 *   its own per-data source value for it
 			 */
 			if (cacti_sizeof($template_fields[$data_source['local_data_template_data_id']])) {
 				foreach ($template_fields[$data_source['local_data_template_data_id']] as $template_field) {
-					$update = false;
-					$field  = '';
-
-					// handle special case type_code
-					if ($template_field['type_code'] == 'host_id') {
-						$field = 'id';
-					}
-
-					// Only override if the template value is null as this point
-					if (preg_match('/^' . VALID_HOST_FIELDS . '$/i', $template_field['type_code'])) {
-						if ($template_field['t_value'] != 'on') {
-							// It's a valid host type-code
-							$update = true;
-
-							if ($template_field['type_code'] != 'host_id') {
-								$field = $template_field['type_code'];
-							}
-						}
-					}
+					$field  = push_out_host_field_column($template_field);
+					$update = ($field !== '');
 
 					if ($update) {
 						// Don't mess with a field that does not exist
