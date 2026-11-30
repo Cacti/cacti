@@ -54,6 +54,7 @@ test('enhanced memory wins over overlapping legacy pools', function () {
 
 test('legacy memory is discoverable and zero free memory remains zero', function () {
 	[$get, $walk] = ciscoHealthFixture([
+		'.1.3.6.1.4.1.9.9.221.1.1.1.1.3' => 'No Such Object',
 		'.1.3.6.1.4.1.9.9.48.1.1.1.4.1' => '1',
 		'.1.3.6.1.4.1.9.9.48.1.1.1.6.1' => '0',
 	], ['.1.3.6.1.4.1.9.9.48.1.1.1.2' => ['1' => 'Processor']]);
@@ -227,4 +228,21 @@ test('targeted labels use only the bound resource without walking the inventory'
 		$this->assertCount(count($values), $seen);
 	}
 	$this->assertSame('U', cisco_health_label('memory', '1;bad', static fn () => throw new RuntimeException('Invalid index polled')));
+});
+
+
+test('failed enhanced memory discovery cannot change pool identity to legacy indexes', function () {
+	$column = '.1.3.6.1.4.1.9.9.221.1.1.1.1.3';
+	$legacy = '.1.3.6.1.4.1.9.9.48.1.1.1.2';
+	foreach (['U', '', 'No Such Instance', 'No Such Name'] as $probe) {
+		foreach ([true, false, true] as $available) {
+			[$get, $walk] = ciscoHealthFixture([$column => $probe], [
+				$column => $available ? ['100.1' => 'Processor'] : [],
+				$legacy => ['1' => 'Processor'],
+			]);
+			$this->assertSame($available ? "100.1\n" : '', cisco_health_query('memory', 'index', '', '', $get, $walk));
+		}
+	}
+	$this->assertSame('No Such Instance', cisco_health_unit_response('No Such Instance currently exists at this OID'));
+	$this->assertSame('No Such Name', cisco_health_missing_response('Reason: (noSuchName)'));
 });

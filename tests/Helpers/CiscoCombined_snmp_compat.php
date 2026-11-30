@@ -20,6 +20,7 @@ if (($argv[1] ?? '') === 'array') {
 function cacti_format_ipv6_colon($h){return $h;}
 function snmp_escape_string($s){return escapeshellarg($s);}
 function cacti_get_snmpv3_auth(...$a){return '-u '.escapeshellarg($a[1]).' -l authPriv -A '.escapeshellarg($a[2]);}
+function snmp_build_v3_cred_args($proto,$user,$pass,$priv,$privpass){return ['-u',$user,'-a',$proto,'-A',$pass,'-x',$priv,'-X',$privpass,'-l','authPriv'];}
 function cacti_escapeshellcmd($s){return escapeshellcmd($s);}
 function cacti_escapeshellarg_cmd($s,...$a){return escapeshellarg($s);}
 function cacti_escapeshellarg($s){return escapeshellarg($s);}
@@ -41,6 +42,9 @@ file_put_contents($binary,'#!'.PHP_BINARY."\n<?php array_shift(\$argv);echo json
 chmod($binary,0700);
 try {
  $n=0;
+ foreach ([['echo 42;', '42'], ['sleep(5);', 'U']] as [$body, $expected]) {
+  if (cisco_health_binary_get_files([PHP_BINARY, '-r', $body], 1, '2', true) !== $expected) throw new RuntimeException('File-backed execution failed');
+ }
  set_error_handler(static function($severity,$message){throw new RuntimeException($message);});
  if(function_exists('cacti_get_snmp_auth_args') && cisco_health_snmp_get_raw('127.0.0.1','invalid-auth-fixture','.1','2',auth_proto:'SHA',priv_proto:'AES')!=='U')throw new RuntimeException('Invalid auth must return unknown');
  foreach(['1','2','3'] as $v)foreach([false,true] as $numeric){
@@ -59,7 +63,7 @@ try {
  // Real child processes exercise stderr and nonzero exit handling in both APIs.
  $missing = "Error in packet\nReason: (noSuchName) There is no such variable name in this MIB.\nFailed object: .1.2.3\n";
  $cases = [
-  ['', $missing, 2, '1', true, 'No Such Object'],
+  ['', $missing, 2, '1', true, 'No Such Name'],
   ['', $missing, 2, '1', false, 'U'],
   ['', $missing, 2, '2', true, 'U'],
   ['', $missing, 2, '3', true, 'U'],
