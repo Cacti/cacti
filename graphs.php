@@ -2882,7 +2882,6 @@ function graphs() : void {
 
 	if (grv('template_id') == '0') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' IFNULL(gtg.graph_template_id, 0) = 0';
-		$sql_where2 .= ' AND gtg.graph_template_id = 0';
 	} elseif (!ierv('template_id') && grv('template_id') != '-1') {
 		$parts = explode('_', grv('template_id'));
 
@@ -2918,13 +2917,13 @@ function graphs() : void {
 
 	if (grv('orphans') == 'true') {
 		$orphan_join = "INNER JOIN (
-			SELECT DISTINCT gti.local_graph_id, dtr.local_data_id
+			SELECT DISTINCT gti.local_graph_id
 			FROM graph_templates_item AS gti
 			INNER JOIN graph_local AS gl
 			ON gl.id = gti.local_graph_id
 			LEFT JOIN data_template_rrd AS dtr
 			ON dtr.id = gti.task_item_id
-			INNER JOIN data_local AS dl
+			LEFT JOIN data_local AS dl
 			ON dl.id = dtr.local_data_id
 			LEFT JOIN host AS h
 			ON h.id = gl.host_id

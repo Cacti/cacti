@@ -80,7 +80,7 @@ test('inconsistent counters fall back to the sample instead of dividing', functi
 test('a failed write cannot be used as a parse offset', function () use ($src) {
 	$write  = strpos($src, '$requestsize = @fwrite($handle, $data);');
 	$guard  = strpos($src, 'if ($requestsize === false) {');
-	$parse  = strpos($src, "@unpack('s', substr(\$response, \$requestsize + 2))");
+	$parse  = strpos($src, 'get_dns_parse_ptr_response($response, $requestsize)');
 
 	expect($write)->not->toBeFalse()
 		->and($guard)->not->toBeFalse()

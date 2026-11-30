@@ -5938,7 +5938,9 @@ function sanitize_sql_column(string $column, string $default = 'id') : string {
  * a data_input.input_string template.
  *
  * Remove recognized field placeholders before checking the surrounding text.
- * Characters blocked outside placeholders: ; & | ` $ \ newline carriage-return ' " < > ( ) { }. Paired
+ * Characters blocked outside placeholders: ; & | ` $ \ ' " < > ( ) { } and
+ * every control character except tab, which includes newline, carriage-return,
+ * NUL and DEL. Paired
  * quotes surrounding a placeholder ("<x>" or '<x>') are removed together with
  * the placeholder so legitimate argument quoting such as
  * <path_cacti>/scripts/x.php "<reason>" is kept.
@@ -5959,7 +5961,7 @@ function cacti_input_string_is_safe(mixed $input_string) : bool {
 
 	$bare = preg_replace('/"<[a-zA-Z0-9_]+>"|\'<[a-zA-Z0-9_]+>\'|<[a-zA-Z0-9_]+>/', '', $input_string);
 
-	return $bare !== null && preg_match('/[;&|`$\\\\\n\r\'"<>(){}]/', $bare) === 0;
+	return $bare !== null && preg_match('/[;&|`$\\\\\'"<>(){}\x00-\x08\x0a-\x1f\x7f]/', $bare) === 0;
 }
 
 /**
@@ -7479,44 +7481,69 @@ function get_dns_from_ip(string $ip, string $dns, int $timeout = 1000) : string 
 		return $ip;
 	}
 
-	// parse the response and find the response type
-	$type = @unpack('s', substr($response, $requestsize + 2));
+	$host = get_dns_parse_ptr_response($response, $requestsize);
 
-	if (isset($type[1]) && $type[1] == 0x0C00) {
-		// set up our variables
-		$host = '';
-		$len  = 0;
-
-		/* set our pointer at the beginning of the hostname uses the request
-		   size from earlier rather than work it out.
-		*/
-		$position = $requestsize + 12;
-
-		// reconstruct the hostname
-		do {
-			// get segment size
-			$len = unpack('c', substr($response, $position));
-
-			if ($len === false) {
-				break;
-			}
-
-			// null terminated string, so length 0 = finished
-			if ($len[1] == 0) {
-				// return the hostname, without the trailing '.'
-				return cacti_strtoupper(substr($host, 0, strlen($host) - 1));
-			}
-
-			// add the next segment to our host
-			$host .= substr($response, $position + 1, $len[1]) . '.';
-
-			// move pointer on to the next segment
-			$position += $len[1] + 1;
-		} while ($len != false);
+	if ($host !== '') {
+		return $host;
 	}
 
 	// error - return the hostname
 	return cacti_strtoupper($ip);
+}
+
+/**
+ * Extracts the hostname from the reply to a reverse (PTR) DNS query. The
+ * reply echoes the query ahead of its answer, so the answer is located from
+ * the size of the query rather than by walking the question section.
+ *
+ * @param string $response    The raw DNS reply
+ * @param int    $requestsize The size of the query that was sent
+ *
+ * @return string The upper cased hostname, or '' when the reply carries no usable PTR answer
+ */
+function get_dns_parse_ptr_response(string $response, int $requestsize) : string {
+	$length = strlen($response);
+
+	/* The answer is a 2 byte compressed NAME followed by TYPE, CLASS, TTL and
+	 * RDLENGTH. Error replies such as REFUSED or SERVFAIL can be shorter than
+	 * the query and carry no answer at all. */
+	if ($length < $requestsize + 12) {
+		return '';
+	}
+
+	$answer = unpack('ntype/nclass/Nttl/nrdlength', substr($response, $requestsize + 2, 10));
+
+	if ($answer === false || $answer['type'] != 12) {
+		return '';
+	}
+
+	// bound the hostname to the declared RDATA so a truncated record cannot borrow bytes from the next one
+	$host     = '';
+	$position = $requestsize + 12;
+	$end      = $position + $answer['rdlength'];
+
+	if ($end > $length) {
+		return '';
+	}
+
+	while ($position < $end) {
+		$len = ord($response[$position]);
+
+		// null terminated, return the hostname without the trailing '.'
+		if ($len == 0) {
+			return cacti_strtoupper(substr($host, 0, -1));
+		}
+
+		// labels are at most 63 bytes, larger values are compression pointers, which this parser does not follow
+		if ($len > 63 || $position + 1 + $len > $end) {
+			return '';
+		}
+
+		$host .= substr($response, $position + 1, $len) . '.';
+		$position += $len + 1;
+	}
+
+	return '';
 }
 
 function poller_maintenance() : void {
