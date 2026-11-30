@@ -92,10 +92,15 @@ function theme_graph_palette_contrast(string $a, string $b): float {
  * @return string
  */
 function theme_graph_palette_rrd_options(string $theme, ?string $color_mode = null): string {
-	$saved_config = $GLOBALS['config'];
+	$saved_config = isset($GLOBALS['config']) ? $GLOBALS['config'] : null;
 	$saved_cookie = $_COOKIE;
 
 	try {
+		if (!isset($GLOBALS['config']) || !is_array($GLOBALS['config'])) {
+			$GLOBALS['config'] = [];
+		}
+
+		$GLOBALS['config']['is_web']          = false;
 		$GLOBALS['config']['base_path']       = dirname(__DIR__, 4);
 		$GLOBALS['config']['cacti_server_os'] = 'unix';
 
@@ -117,8 +122,12 @@ function theme_graph_palette_rrd_options(string $theme, ?string $color_mode = nu
 
 		return rrdtool_function_theme_font_options($graph_data_array);
 	} finally {
-		$GLOBALS['config'] = $saved_config;
-		$_COOKIE           = $saved_cookie;
+		if ($saved_config === null) {
+			unset($GLOBALS['config']);
+		} else {
+			$GLOBALS['config'] = $saved_config;
+		}
+		$_COOKIE = $saved_cookie;
 	}
 }
 
