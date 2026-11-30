@@ -950,3 +950,53 @@ PHP);
 	expect($result['html'])->not->toContain('Tree </script><img');
 	expect($result['html'])->toContain('DOMPurify.sanitize(navBar)');
 });
+
+test('get_host_graph_list binds integer host_id and data_query_id with prepared SQL (#9001)', function () use ($repoRoot) : void {
+	$libFile = var_export($repoRoot . '/lib/html_tree.php', true);
+
+	$result = pr4RunPhpProbe(<<<PHP
+define('HOST_GROUPING_GRAPH_TEMPLATE', 1);
+define('HOST_GROUPING_DATA_QUERY_INDEX', 2);
+
+\$GLOBALS['prepared_calls'] = [];
+\$GLOBALS['raw_calls']      = [];
+
+function __(\$s) { return \$s; }
+function cacti_sizeof(\$x) { return is_array(\$x) ? count(\$x) : 0; }
+function get_request_var(\$k) { return ''; }
+function read_user_setting(\$k, \$default = '') { return 'off'; }
+function naturally_sort_graphs(\$a, \$b) { return 0; }
+function db_fetch_assoc(\$sql) {
+	\$GLOBALS['raw_calls'][] = \$sql;
+	return [];
+}
+function db_fetch_assoc_prepared(\$sql, \$params = []) {
+	\$GLOBALS['prepared_calls'][] = ['sql' => \$sql, 'params' => \$params];
+	return [];
+}
+function get_allowed_graphs(\$sql_where) { return []; }
+function get_allowed_aggregate_graphs(\$sql_where) { return []; }
+
+require_once $libFile;
+
+get_host_graph_list('7', -1, '3 OR 1=1', HOST_GROUPING_DATA_QUERY_INDEX);
+
+echo json_encode([
+	'prepared' => \$GLOBALS['prepared_calls'],
+	'raw'      => \$GLOBALS['raw_calls'],
+]);
+PHP);
+
+	expect($result['raw'])->toBeEmpty();
+	expect($result['prepared'])->toHaveCount(1);
+	expect($result['prepared'][0]['sql'])->toContain('gl.host_id = ?')
+		->toContain('sq.id = ?');
+	expect($result['prepared'][0]['params'])->toBe([7, 3]);
+});
+
+test('aggregate_reorder_ds_graph breaks sort-key ties by member sequence and local_graph_id (#9036)', function () use ($repoRoot) : void {
+	$source = file_get_contents($repoRoot . '/lib/api_aggregate.php');
+
+	expect($source)->toContain('SELECT DISTINCT dtr.local_data_id, $sql_order, agi.sequence AS member_sequence, agi.local_graph_id')
+		->and($source)->toContain('ORDER BY $sql_order, member_sequence, agi.local_graph_id, dtr.local_data_id');
+});
