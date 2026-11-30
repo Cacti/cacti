@@ -52,6 +52,20 @@ $presets = [
 		'script_name'     => '/cacti/plugins/monitor/monitor.php',
 		'monitor_status'  => 1,
 	],
+	'denied' => [
+		'root'            => $root,
+		'script_filename' => $root . '/settings.php',
+		'script_name'     => '/cacti/settings.php',
+		'monitor_status'  => 4,
+		'deny_user'       => true,
+	],
+	'plugins' => [
+		'root'            => $root,
+		'script_filename' => $root . '/plugins/monitor/monitor.php',
+		'script_name'     => '/cacti/plugins/monitor/monitor.php',
+		'monitor_status'  => 4,
+		'mode'            => 'plugins',
+	],
 ];
 
 if (isset($presets[$arg])) {
@@ -184,14 +198,35 @@ $db->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGE
 $db->exec('CREATE TABLE external_links (id INTEGER PRIMARY KEY, enabled TEXT, title TEXT, contentfile TEXT, style TEXT, extendedstyle TEXT, refresh INTEGER, sortorder INTEGER)');
 $db->exec('CREATE TABLE settings_user (user_id INTEGER, name TEXT, value TEXT)');
 $db->exec('CREATE TABLE user_domains (domain_id INTEGER PRIMARY KEY, domain_name TEXT, type INTEGER, enabled TEXT, defdomain INTEGER)');
+$db->exec('CREATE TABLE poller (id INTEGER, last_status TEXT, disabled TEXT)');
 
 $db->exec("INSERT INTO plugin_realms VALUES (1, 'internal', 'plugins.php', 'Plugin Management')");
 $db->exec("INSERT INTO plugin_realms VALUES (5, 'monitor', 'monitor.php', 'View Monitoring')");
 $db->exec("INSERT INTO plugin_realms VALUES (6, 'thold', 'thold_graph.php', 'View Thresholds')");
+$db->exec("INSERT INTO plugin_realms VALUES (7, 'spikekill', 'spikekill.php', 'SpikeKill')");
 $db->prepare("INSERT INTO plugin_config VALUES (1, 'monitor', 'Monitor', ?, 'Cacti', '', '2.6', '')")->execute([$scenario['monitor_status']]);
 $db->exec("INSERT INTO plugin_config VALUES (2, 'thold', 'Thresholds', 1, 'Cacti', '', '1.8', '')");
 $db->exec("INSERT INTO user_auth VALUES (1, 'admin', 'on', 0, 0, '', 'on', 'on', 'on', 'on')");
-$db->exec('INSERT INTO user_auth_realm VALUES (101, 1), (105, 1), (106, 1), (8, 1), (15, 1)');
+
+if (!empty($scenario['deny_user'])) {
+	$db->exec('INSERT INTO user_auth_realm VALUES (101, 1), (105, 1), (106, 1), (8, 1)');
+} else {
+	$db->exec('INSERT INTO user_auth_realm VALUES (101, 1), (105, 1), (106, 1), (8, 1), (15, 1)');
+}
+
+$tmp_plugins = null;
+
+if (($scenario['mode'] ?? '') === 'plugins') {
+	$tmp_plugins = sys_get_temp_dir() . '/cacti_disabled_plugin_probe_' . getmypid() . '_' . bin2hex(random_bytes(4));
+	mkdir($tmp_plugins . '/monitor', 0700, true);
+	file_put_contents($tmp_plugins . '/monitor/setup.php', "<?php\n");
+	$plugins_path = $tmp_plugins;
+	register_shutdown_function(static function () use ($tmp_plugins) : void {
+		@unlink($tmp_plugins . '/monitor/setup.php');
+		@rmdir($tmp_plugins . '/monitor');
+		@rmdir($tmp_plugins);
+	});
+}
 
 require_once $root . '/include/vendor/autoload.php';
 require_once $root . '/include/global_path.php';
@@ -224,6 +259,48 @@ api_plugin_load_realms();
 
 $_SESSION[SESS_USER_ID]  = 1;
 $_SESSION[SESS_USER_2FA] = time();
+
+if (($scenario['mode'] ?? '') === 'plugins') {
+	$plugins_integrated = ['spikekill', 'clog', 'realtime'];
+	$assert             = static function (bool $condition, string $message) : void {
+		if (!$condition) {
+			throw new RuntimeException($message);
+		}
+	};
+
+	$assert(api_plugin_get_script_plugin($tmp_plugins . '/monitor/setup.php', '/plugins/monitor/setup.php', $tmp_plugins, '/') === 'monitor', 'realpath plugin match');
+	$assert(api_plugin_get_script_plugin('C:\\cacti\\plugins\\thold\\thold_graph.php', '/plugins/thold/thold_graph.php', 'C:\\cacti\\plugins', '/') === 'thold', 'windows plugin match');
+	$assert(api_plugin_get_script_plugin('/opt/external-plugins/monitor/monitor.php', '/cacti/plugins/monitor/monitor.php', '/var/www/cacti/plugins', '/cacti/') === 'monitor', 'url fallback match');
+	$assert(api_plugin_get_script_plugin('/var/www/cacti/settings.php', '/settings.php', '/var/www/cacti/plugins', '/') === '', 'core script empty');
+
+	$assert(api_plugin_realm_is_disabled(15, true) === false, 'core realm allowed');
+	$assert(api_plugin_realm_is_disabled(10001, true) === false, 'external link realm allowed');
+	$assert(api_plugin_realm_is_disabled(101, true) === false, 'internal realm allowed');
+	$assert(api_plugin_realm_is_disabled(999, true) === false, 'unknown realm allowed');
+	$assert(api_plugin_realm_is_disabled(107, true) === false, 'integrated plugin realm allowed');
+	$assert(api_plugin_realm_is_disabled(105, true) === true, 'disabled plugin realm blocked');
+	$assert(api_plugin_realm_is_disabled(106, true) === false, 'enabled plugin realm allowed');
+
+	$assert(api_plugin_request_is_disabled(8, $tmp_plugins . '/monitor/setup.php', '/plugins/monitor/setup.php', true) === true, 'disabled plugin script blocked');
+	$assert(api_plugin_request_is_disabled(106, $tmp_plugins . '/thold/thold_graph.php', '/plugins/thold/thold_graph.php', true) === false, 'enabled plugin script allowed');
+
+	$_SESSION[SESS_USER_REALMS] = [101 => true, 105 => true, 106 => true];
+	api_plugin_is_enabled('monitor', true);
+	api_plugin_is_enabled('thold', true);
+	$assert(api_plugin_is_enabled('monitor') === false, 'cached disabled status');
+	$assert(api_plugin_user_realm_auth('monitor.php') === false, 'disabled plugin realm auth denied');
+	$assert(api_plugin_user_realm_auth('thold_graph.php') === true, 'enabled plugin realm auth allowed');
+
+	api_plugin_enable('monitor');
+	$assert(api_plugin_is_enabled('monitor') === true, 'enable refreshes plugin cache');
+
+	api_plugin_disable('thold');
+	$assert(api_plugin_is_enabled('thold') === false, 'disable refreshes plugin cache');
+
+	print json_encode(['passed' => 'plugins'], JSON_THROW_ON_ERROR) . "\n";
+
+	exit(0);
+}
 
 // Pre-mark include/global.php as already loaded while keeping original line numbers
 // so RequestCoverage attributes executed lines directly to include/auth.php.

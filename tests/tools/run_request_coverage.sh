@@ -114,6 +114,6 @@ for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2f
 done
 
 disabled_plugin_auth_files='^(include/auth\.php|lib/plugins\.php|tests/fixtures/Core/DisabledPluginAuthProbe\.php)$'
-for mode in html json text ajax allowed; do
+for mode in html json text ajax allowed denied plugins; do
 	run_php_probe tests/fixtures/Core/DisabledPluginAuthProbe.php "$disabled_plugin_auth_files" "$mode"
 done
