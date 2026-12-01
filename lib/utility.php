@@ -856,7 +856,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
  * template, still follows the device.
  *
  * @param array $template_field The data template input field, with its type_code,
- *   t_value and value.
+ *                              t_value and value.
  *
  * @return string The host column to copy, or an empty string to leave the field alone.
  */
