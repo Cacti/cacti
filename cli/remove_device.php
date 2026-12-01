@@ -54,6 +54,7 @@ if (cacti_sizeof($parms)) {
 	$confirm     = false;
 	$quiet       = false;
 	$debug       = false;
+	$regex       = false;
 
 	foreach($parms as $parameter) {
 		if (strpos($parameter, '=')) {
@@ -72,6 +73,10 @@ if (cacti_sizeof($parms)) {
 			break;
 		case '--confirm':
 			$confirm=true;
+
+			break;
+		case '--regex':
+			$regex = true;
 
 			break;
 		case '--description':
@@ -113,11 +118,14 @@ if (cacti_sizeof($parms)) {
 		}
 	}
 
-	/* process the various lists into validation arrays */
-	$hosts     = getHostsByDescription();
-	$addresses = getAddresses();
-	$ids_host  = array();
-	$ids_ip    = array();
+	/* descriptions and hostnames are not unique, so keep every device row rather than a label => id map */
+	$devices  = db_fetch_assoc('SELECT id, hostname, description FROM host ORDER BY id');
+	$ids_host = array();
+	$ids_ip   = array();
+
+	if (!is_array($devices)) {
+		$devices = array();
+	}
 
 	/* process host description */
 	if ($description != '') {
@@ -125,10 +133,14 @@ if (cacti_sizeof($parms)) {
 			print "Searching hosts by description..." . PHP_EOL;
 		}
 
-		$ids_host = preg_array_key_match("/$description/", $hosts);
+		$ids_host = match_device_ids($description, $devices, 'description', $regex);
 		if (cacti_sizeof($ids_host) == 0) {
 			print "ERROR: Unable to find host in the database matching description ($description)" . PHP_EOL;
 			exit(1);
+		}
+
+		if (!$regex && cacti_sizeof($ids_host) > 1) {
+			report_ambiguous_match('description', $description, $devices, $ids_host);
 		}
 	}
 
@@ -137,10 +149,14 @@ if (cacti_sizeof($parms)) {
 			print "Searching hosts by IP..." . PHP_EOL;
 		}
 
-		$ids_ip = preg_array_key_match("/$ip/", $addresses);
+		$ids_ip = match_device_ids($ip, $devices, 'hostname', $regex);
 		if (cacti_sizeof($ids_ip) == 0) {
 			print "ERROR: Unable to find host in the database matching IP ($ip)" . PHP_EOL;
 			exit(1);
+		}
+
+		if (!$regex && cacti_sizeof($ids_ip) > 1) {
+			report_ambiguous_match('IP', $ip, $devices, $ids_ip);
 		}
 	}
 
@@ -226,15 +242,16 @@ function display_help() {
 
 	print PHP_EOL;
 	print 'usage: remove_device.php --description=\'S\' | --ip=\'S\' | --id=N,N,N,...' . PHP_EOL;
-	print '    [--confirm] [--quiet]' . PHP_EOL . PHP_EOL;
+	print '    [--regex] [--confirm] [--quiet]' . PHP_EOL . PHP_EOL;
 
 	print 'Required: (on or more)' . PHP_EOL;
-	print "    --description='S' A substring or regular expression of the hostname or description." . PHP_EOL;
-	print "    --ip='S'          A IP or hostname (can also be a FQDN)." . PHP_EOL;
+	print "    --description='S' Exact device description." . PHP_EOL;
+	print "    --ip='S'          Exact IP or hostname (can also be a FQDN)." . PHP_EOL;
 	print '    --id=N,N,...      A column delimited list of device ids.' . PHP_EOL . PHP_EOL;
 
-	print '   (both --description and --ip can be a regex)' . PHP_EOL . PHP_EOL;
 	print 'Optional:' . PHP_EOL;
+	print '    --regex             treat --description and --ip as regular expressions' . PHP_EOL;
+	print '                        (escape / as \/ in patterns)' . PHP_EOL;
 	print '    --confirm           confirms that you wish to remove matches' . PHP_EOL . PHP_EOL;
 
 	print 'List Options:' . PHP_EOL;
@@ -242,36 +259,49 @@ function display_help() {
 }
 
 /**
- * Handles the preg array key match. Used as part of Cacti's CLI functionality.
+ * Finds devices whose column exactly matches the needle, or matches it as a regular expression.
  *
- * @param string $needle The needle.
- * @param mixed $haystack The haystack.
+ * @param string $needle The exact value or regular expression.
+ * @param array $devices Device rows with id, hostname and description.
+ * @param string $column The device column to compare.
+ * @param bool $regex Treat the needle as a regular expression.
  *
- * @return array An array of results.
+ * @return array The id of every matching device.
  */
-function preg_array_key_match($needle, $haystack) {
+function match_device_ids($needle, $devices, $column, $regex) {
 	global $debug;
 
 	$matches = array();
+	$pattern = "/$needle/";
 
-	if (isset($haystack)) {
-		if (!is_array($haystack)) {
-			$haystack = array($haystack);
-		}
-	} else {
-		$haystack = array();
+	if ($regex && @preg_match($pattern, '') === false) {
+		print "ERROR: Invalid regular expression ($needle)" . PHP_EOL;
+		exit(1);
 	}
 
 	if ($debug) {
-		print "Attempting to match against '$needle' against " . cacti_sizeof($haystack) . " entries" . PHP_EOL;
+		print "Attempting to match against '$needle' against " . cacti_sizeof($devices) . " entries" . PHP_EOL;
 	}
 
-	foreach ($haystack as $str => $value) {
+	foreach ($devices as $device) {
+		$str   = (string) $device[$column];
+		$value = $device['id'];
+
 		if ($debug) {
 			print " - Key $str => Value $value" . PHP_EOL;
 		}
 
-		if (preg_match ($needle, $str, $m)) {
+		if ($regex) {
+			$matched = @preg_match($pattern, (string) $str);
+			if ($matched === false) {
+				print "ERROR: Failed to match regular expression ($needle)" . PHP_EOL;
+				exit(1);
+			}
+		} else {
+			$matched = $str === $needle;
+		}
+
+		if ($matched) {
 			if ($debug) {
 				print "   + $str: $value" . PHP_EOL;
 			}
@@ -281,5 +311,27 @@ function preg_array_key_match($needle, $haystack) {
 	}
 
 	return $matches;
+}
+
+/**
+ * Lists the devices an exact selector matched and stops, so a shared label never picks a device to remove.
+ *
+ * @param string $selector The selector name shown to the user.
+ * @param string $needle The value that was matched.
+ * @param array $devices Device rows with id, hostname and description.
+ * @param array $ids The ids of the matching devices.
+ *
+ * @return void Exits without returning.
+ */
+function report_ambiguous_match($selector, $needle, $devices, $ids) {
+	print "ERROR: $selector ($needle) matches " . cacti_sizeof($ids) . " devices, use --id to choose which to remove" . PHP_EOL;
+
+	foreach ($devices as $device) {
+		if (in_array($device['id'], $ids)) {
+			printf('%8d | %30s | %30s' . PHP_EOL, $device['id'], $device['hostname'], $device['description']);
+		}
+	}
+
+	exit(1);
 }
 

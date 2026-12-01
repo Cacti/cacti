@@ -18,11 +18,18 @@ require_once dirname(__DIR__, 3) . '/lib/installer.php';
 function installer_polled($runtime, $step, $params, $error) {
 	$installer = (new ReflectionClass(Installer::class))->newInstanceWithoutConstructor();
 	$property  = new ReflectionProperty(Installer::class, 'runtime');
-	$property->setAccessible(true);
+
+	if (PHP_VERSION_ID < 80100) {
+		$property->setAccessible(true);
+	}
+
 	$property->setValue($installer, $runtime);
 
 	$method = new ReflectionMethod(Installer::class, 'isFailedInstallBeingPolled');
-	$method->setAccessible(true);
+
+	if (PHP_VERSION_ID < 80100) {
+		$method->setAccessible(true);
+	}
 
 	return $method->invoke($installer, $step, $params, $error);
 }
