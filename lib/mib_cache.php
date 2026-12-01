@@ -32,7 +32,6 @@ class MibCache{
 
 	public function __construct($mib='CACTI-MIB') {
 		$this->active_mib = $mib;
-		return $this;
 	}
 
 	public function __destruct() {
