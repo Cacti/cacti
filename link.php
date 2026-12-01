@@ -22,6 +22,8 @@
  +-------------------------------------------------------------------------+
 */
 
+$guest_account = true;
+
 include_once('./include/global.php');
 
 /* External links enforce per-link realms (10000 + id) below; mark link.php
