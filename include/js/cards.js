@@ -128,9 +128,14 @@ window.CactiCards = window.CactiCards || (function() {
 	 * any card whose box spans y: a .ccH2/.ccH3 card begins in an earlier row
 	 * but covers the bands below it, and must not capture the drop there. Grid
 	 * auto-placement keeps DOM order monotonic in row start, so the first card
-	 * that starts below the pointer's row ends it. */
+	 * that starts below the pointer's row ends it.
+	 *
+	 * The dragged card still occupies its slot, so it counts towards the row
+	 * starts and the grid's extent; otherwise a card alone in its row would
+	 * resolve the pointer to the row above and jump up. It is never itself an
+	 * insertion reference. */
 	function dragReference(grid, adapter, x, y) {
-		var cards = Array.prototype.slice.call(grid.querySelectorAll(cardSel(adapter) + ':not(.ccCardDragging)'));
+		var cards = Array.prototype.slice.call(grid.querySelectorAll(cardSel(adapter)));
 		var boxes = cards.map(function(card) {
 			return card.getBoundingClientRect();
 		});
@@ -150,6 +155,9 @@ window.CactiCards = window.CactiCards || (function() {
 		}
 
 		for (var i = 0; i < cards.length; i++) {
+			if (cards[i].classList.contains('ccCardDragging')) {
+				continue;
+			}
 			var box = boxes[i];
 			// Sub-pixel layout can leave cards in one row a fraction apart.
 			if (Math.abs(box.top - rowTop) < 1) {

@@ -256,6 +256,7 @@ Cacti CHANGELOG
 -issue#8693: Keep the Card API widget helpers in lib/html.php from failing or emitting nan on unknown (U), empty, non-numeric or non-finite values, and draw no gauge arc at 0%
 -issue#8694: Defer a Card API card refresh until an in-flight grow or shrink settles so the refresh no longer reverts the resize
 -issue#8695: Target Card API drops by row start so a taller card no longer captures a drop in a later row, and bind the add-card control once so a re-initialised grid receives added cards
+-issue#8695: Keep a dragged Card API card in the drop row calculation so a card alone in its row no longer jumps up a row while it is dragged
 -issue#8697: Correct the Dark theme session message dialog action buttons (Ok/Pause) to the theme's #31442b primary-action green, and style the Modern theme User Language selectmenu so the closed control matches the other dropdowns
 -issue#8700: Preserve a Card API card's live expand/collapse state when its refresh or resize response lands (include/js/cards.js replaceCard), so toggling a card while a refresh is in flight is no longer reverted
 -issue#8701: Match the language selectmenu (the jQuery UI dropdown rendered by the custom languageselect widget) to each theme's select2 controls - restore the 6px border-radius squared off by .ui-corner-all and apply the themed gradient/transparent background and open-state colours - in the classic, dark, deepness, midwinter, paper-plane, paw and sunrise themes
