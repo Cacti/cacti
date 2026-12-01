@@ -917,7 +917,7 @@ function debug_view() {
 		}
 
 		/* values are plain text, escaped once here, where line breaks become tags */
-		list($value, $value_title) = dsdebug_format_value($value);
+		[$value, $value_title] = dsdebug_format_value($value);
 
 		form_selectable_cell($value, $i, '', '', $value_title);
 		form_selectable_cell($icon, $i);

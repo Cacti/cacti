@@ -24,7 +24,7 @@ if (!function_exists('__')) {
 require_once dirname(__DIR__, 4) . '/lib/dsdebug.php';
 
 test('poller results are shown one per line and escaped once', function () {
-	list($value, $title) = dsdebug_format_value("traffic_in = 10\ntraffic_out = <b>&20");
+	[$value, $title] = dsdebug_format_value("traffic_in = 10\ntraffic_out = <b>&20");
 
 	expect($value)->toBe("traffic_in = 10<br>\ntraffic_out = &lt;b&gt;&amp;20");
 	expect($title)->toBe($value);
@@ -33,7 +33,7 @@ test('poller results are shown one per line and escaped once', function () {
 });
 
 test('a long value is shortened before it is escaped', function () {
-	list($value, $title) = dsdebug_format_value(str_repeat('a', 98) . "&\nb", 100);
+	[$value, $title] = dsdebug_format_value(str_repeat('a', 98) . "&\nb", 100);
 
 	expect($value)->toBe(str_repeat('a', 98) . '&amp;<br>' . "\n");
 	expect($title)->toBe(str_repeat('a', 98) . "&amp;<br>\nb");

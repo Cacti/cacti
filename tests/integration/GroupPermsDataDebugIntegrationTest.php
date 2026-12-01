@@ -86,7 +86,7 @@ test('lib/auth.php and lib/dsdebug.php integrate cleanly against SQLite PDO', fu
 		$pollerLines[] = $metric . ' = ' . $val;
 	}
 
-	list($cellHtml, $cellTitle) = dsdebug_format_value(implode("\n", $pollerLines));
+	[$cellHtml, $cellTitle] = dsdebug_format_value(implode("\n", $pollerLines));
 
 	expect($cellHtml)->toBe("in = 100<br>\nout = &lt;b&gt;&amp;200")
 		->and($cellTitle)->toBe($cellHtml)
