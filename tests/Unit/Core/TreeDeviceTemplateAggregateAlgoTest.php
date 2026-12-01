@@ -62,7 +62,7 @@ if (!function_exists('array_rekey')) {
 }
 PHP;
 
-	file_put_contents((string) $tmpFile, "<?php\nerror_reporting(E_ALL);\n" . $commonHelpers . "\n" . $phpBody . "\n");
+	file_put_contents((string) $tmpFile, "<?php\nerror_reporting(E_ALL);\nrequire " . var_export(dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php', true) . ";\n" . $commonHelpers . "\n" . $phpBody . "\n");
 
 	try {
 		$descriptors = [
@@ -321,6 +321,108 @@ PHP);
 	expect(substr_count($moveBody, 'api_tree_sort_branch($data[\'leaf_id\'], $tree_id, true, false)'))->toBe(2);
 });
 
+test('api_tree move, delete and sort run against a real graph_tree_items table', function () use ($repoRoot) : void {
+	$libFile = var_export($repoRoot . '/lib/api_tree.php', true);
+
+	$result = pr4RunPhpProbe(<<<PHP
+define('TREE_ORDERING_INHERIT', 0);
+define('TREE_ORDERING_NONE', 1);
+define('TREE_ORDERING_ALPHABETIC', 2);
+define('TREE_ORDERING_NUMERIC', 3);
+define('TREE_ORDERING_NATURAL', 4);
+
+\$GLOBALS['pdo'] = new PDO('sqlite::memory:');
+\$GLOBALS['pdo']->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+\$GLOBALS['pdo']->exec("CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, parent INTEGER NOT NULL DEFAULT 0,
+	position INTEGER, graph_tree_id INTEGER NOT NULL DEFAULT 0, local_graph_id INTEGER NOT NULL DEFAULT 0,
+	title TEXT NOT NULL DEFAULT '', host_id INTEGER NOT NULL DEFAULT 0, site_id INTEGER NOT NULL DEFAULT 0,
+	sort_children_type INTEGER NOT NULL DEFAULT 0)");
+\$GLOBALS['pdo']->exec('CREATE TABLE graph_tree (id INTEGER PRIMARY KEY, sort_type INTEGER NOT NULL DEFAULT 1)');
+\$GLOBALS['pdo']->exec('CREATE TABLE sites (id INTEGER PRIMARY KEY, name TEXT)');
+\$GLOBALS['pdo']->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, description TEXT)');
+\$GLOBALS['pdo']->exec('CREATE TABLE graph_templates_graph (local_graph_id INTEGER, title_cache TEXT)');
+\$GLOBALS['pdo']->exec('INSERT INTO graph_tree (id, sort_type) VALUES (1, 1), (2, 1)');
+// tree 1: PA(30) alphabetic, PN(31) manual with inheriting M(32) holding c, b, a; PU(40) numeric with 10, 9, 100
+// tree 2: an unrelated root item that a tree 1 move must not renumber
+\$GLOBALS['pdo']->exec("INSERT INTO graph_tree_items (id, parent, position, graph_tree_id, title, sort_children_type) VALUES
+	(30, 0, 1, 1, 'PA', 2), (31, 0, 2, 1, 'PN', 1), (32, 31, 1, 1, 'M', 0),
+	(33, 32, 1, 1, 'c', 0), (34, 32, 2, 1, 'b', 0), (35, 32, 3, 1, 'a', 0),
+	(36, 31, 2, 1, 'N', 1), (37, 36, 1, 1, 'n2', 0), (38, 36, 2, 1, 'n1', 0),
+	(40, 0, 3, 1, 'PU', 3), (41, 40, 1, 1, '10', 0), (42, 40, 2, 1, '9', 0), (43, 40, 3, 1, '100', 0),
+	(50, 0, 1, 2, 'other', 0)");
+
+\$GLOBALS['config_sets'] = 0;
+
+function tree_probe_run(\$sql, \$params) {
+	\$statement = \$GLOBALS['pdo']->prepare(\$sql);
+	\$statement->execute(array_values(\$params));
+	return \$statement;
+}
+function input_validate_input_number(&\$v) { return true; }
+function cacti_log(\$msg, \$out = false) {}
+function set_config_option(\$k, \$v) { \$GLOBALS['config_sets']++; }
+function db_fetch_cell_prepared(\$sql, \$params = []) {
+	\$row = tree_probe_run(\$sql, \$params)->fetch(PDO::FETCH_NUM);
+	return \$row === false ? false : \$row[0];
+}
+function db_fetch_row_prepared(\$sql, \$params = []) {
+	\$row = tree_probe_run(\$sql, \$params)->fetch(PDO::FETCH_ASSOC);
+	return \$row === false ? [] : \$row;
+}
+function db_fetch_assoc_prepared(\$sql, \$params = []) {
+	return tree_probe_run(\$sql, \$params)->fetchAll(PDO::FETCH_ASSOC);
+}
+function db_execute_prepared(\$sql, \$params = []) { tree_probe_run(\$sql, \$params); return true; }
+function db_execute(\$sql) { tree_probe_run(\$sql, []); return true; }
+
+\$titles = static function (int \$parent, int \$tree_id = 1) : array {
+	return array_column(db_fetch_assoc_prepared('SELECT title FROM graph_tree_items WHERE parent = ? AND graph_tree_id = ? ORDER BY position, id', [\$parent, \$tree_id]), 'title');
+};
+
+require_once $libFile;
+
+// cross-parent move of an inheriting branch re-sorts its children by the new parent's ordering
+api_tree_move_node(1, 'tbranch:32', 'tbranch:30', 0);
+\$moved = \$titles(32);
+
+// an explicitly ordered branch keeps its own order when it moves
+api_tree_move_node(1, 'tbranch:36', 'tbranch:30', 0);
+\$explicit = \$titles(36);
+
+// same-parent move puts the item at the requested position within its own tree only
+api_tree_move_node(1, 'tbranch:31', '#', 0);
+\$root  = \$titles(0);
+\$other = (int) db_fetch_cell_prepared('SELECT position FROM graph_tree_items WHERE id = 50');
+
+// numeric ordering
+api_tree_sort_branch(41, 1);
+\$numeric = \$titles(40);
+
+// deleting a branch removes its whole subtree and records one change
+\$GLOBALS['config_sets'] = 0;
+api_tree_delete_node(1, 'tbranch:30');
+\$remaining = array_map('intval', array_column(db_fetch_assoc_prepared('SELECT id FROM graph_tree_items ORDER BY id'), 'id'));
+
+echo json_encode([
+	'moved'       => \$moved,
+	'explicit'    => \$explicit,
+	'root'        => \$root,
+	'other'       => \$other,
+	'numeric'     => \$numeric,
+	'remaining'   => \$remaining,
+	'config_sets' => \$GLOBALS['config_sets'],
+]);
+PHP);
+
+	expect($result['moved'])->toBe(['a', 'b', 'c']);
+	expect($result['explicit'])->toBe(['n2', 'n1']);
+	expect($result['root'][0])->toBe('PN');
+	expect($result['other'])->toBe(1);
+	expect($result['numeric'])->toBe(['9', '10', '100']);
+	expect($result['remaining'])->toBe([31, 40, 41, 42, 43, 50]);
+	expect($result['config_sets'])->toBe(1);
+});
+
 test('api_tree_delete_node_content hoists set_config_option out of recursion and api_tree_sort_branch avoids cascading re-sorts', function () use ($repoRoot) : void {
 	$libFile = var_export($repoRoot . '/lib/api_tree.php', true);
 
@@ -544,6 +646,51 @@ PHP);
 	expect($result['has_host_down'])->toBeTrue();
 	expect($result['class_unknown'])->toBe('deviceUnknown');
 	expect($result['class_missing'])->toBe('');
+});
+
+test('create_host_branch appends expanded graph template and data query branches for each grouping type', function () use ($repoRoot) : void {
+	$libFile = var_export($repoRoot . '/lib/html_tree.php', true);
+
+	$result = pr4RunPhpProbe(<<<PHP
+define('HOST_UNKNOWN', 0);
+define('HOST_DOWN', 1);
+define('HOST_RECOVERING', 2);
+define('HOST_UP', 3);
+define('HOST_ERROR', 4);
+define('HOST_GROUPING_GRAPH_TEMPLATE', 1);
+define('HOST_GROUPING_DATA_QUERY_INDEX', 2);
+
+\$config    = ['base_path' => sys_get_temp_dir(), 'url_path' => '/'];
+\$unique_id = 0;
+
+@mkdir(sys_get_temp_dir() . '/lib', 0777, true);
+file_put_contents(sys_get_temp_dir() . '/lib/data_query.php', "<?php\n");
+
+function __(\$s) { return \$s; }
+function html_escape(\$s) { return htmlspecialchars((string) \$s, ENT_QUOTES, 'UTF-8'); }
+function strip_domain(\$s) { return \$s; }
+function read_config_option(\$k, \$force = false) { return ''; }
+function read_user_setting(\$k, \$default = '') { return \$k === 'expand_hosts' ? 'on' : \$default; }
+function get_allowed_graph_templates(\$where, \$order, \$limit, &\$total_rows) { return [['id' => 5, 'name' => 'Traffic']]; }
+function get_allowed_graphs(\$where = '') { return [['local_graph_id' => 1]]; }
+function get_allowed_aggregate_graphs(\$where = '') { return []; }
+function db_fetch_assoc_prepared(\$sql, \$params = []) { return []; }
+function db_fetch_cell_prepared(\$sql, \$params = []) { return false; }
+
+require_once $libFile;
+
+\$out = [];
+foreach ([1 => HOST_GROUPING_GRAPH_TEMPLATE, 2 => HOST_GROUPING_DATA_QUERY_INDEX, 3 => 3] as \$id => \$grouping) {
+	\$leaf     = ['id' => \$id, 'host_id' => 100 + \$id, 'hostname' => 'h' . \$id, 'host_grouping_type' => \$grouping];
+	\$out[\$id] = implode('', create_host_branch(\$leaf, -1, -1, HOST_UP));
+}
+
+echo json_encode(\$out);
+PHP);
+
+	expect($result['1'])->toContain("class='deviceUp'")->toContain('-gt-5-')->not->toContain('-dq-0-');
+	expect($result['2'])->toContain('-dq-0-')->not->toContain('-gt-5-');
+	expect($result['3'])->toContain('-gt-5-')->toContain('-dq-0-');
 });
 
 /* =========================================================================
