@@ -160,7 +160,7 @@ test.describe('Browser behavior depends on mode', () => {
     });
 });
 
-test('a report action warning preserves its formatting and sanitizes the message in the dialog', async ({ page }) => {
+test('a report action warning preserves its formatting and shows the report name as text in the dialog', async ({ page }) => {
     await loginAsAdmin(page);
     await page.goto('/reports_admin.php?action=edit');
     const form = page.locator('form').filter({ has: page.locator('[name="save_component_report"]') });
@@ -192,7 +192,8 @@ test('a report action warning preserves its formatting and sanitizes the message
         await page.goto('/host.php');
         const dialog = page.locator('#messageContainer');
         await expect(dialog.locator('.deviceDown')).toContainText('Device not found');
-        await expect(dialog.locator('.deviceWarning')).toContainText("Unable to add some Devices to Report 'QA West & East'");
+        // 1.2.x raise_message() escapes plain text, so the name is shown as typed and its markup is never rendered
+        await expect(dialog.locator('.deviceWarning')).toContainText("Unable to add some Devices to Report 'QA <cacti-region>West</cacti-region> & East'");
         await expect(dialog.locator('cacti-region')).toHaveCount(0);
     } finally {
         const removed = await page.request.post('/reports_admin.php', {
