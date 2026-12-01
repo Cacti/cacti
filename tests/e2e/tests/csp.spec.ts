@@ -159,3 +159,47 @@ test.describe('Browser behavior depends on mode', () => {
         }
     });
 });
+
+test('a report action warning preserves its formatting and shows the report name as text in the dialog', async ({ page }) => {
+    await loginAsAdmin(page);
+    await page.goto('/reports_admin.php?action=edit');
+    const form = page.locator('form').filter({ has: page.locator('[name="save_component_report"]') });
+    const title = 'QA <cacti-region>West</cacti-region> & East';
+    await form.locator('[name="name"]').fill(title);
+    await form.locator('[name="email"]').fill('report@example.invalid');
+    await form.locator('[name="enabled"]').uncheck();
+
+    // Submit the rendered form with the defaults and token from this installation.
+    const fields = await form.evaluate(el =>
+        Object.fromEntries(Array.from(new FormData(el as HTMLFormElement), ([key, value]) => [key, String(value)])));
+    const csrf = await page.evaluate(() => (window as Window & { csrfMagicToken: string }).csrfMagicToken);
+    const saved = await page.request.post('/reports_admin.php', {
+        form: { ...fields, __csrf_magic: csrf }, maxRedirects: 0,
+    });
+    expect(saved.status()).toBe(302);
+    const id = new URL(saved.headers().location, page.url()).searchParams.get('id');
+    if (!id || !/^[1-9]\d*$/.test(id)) throw new Error('The saved report redirect has no report ID');
+
+    try {
+        // A device removed between selection and confirmation produces both messages.
+        const result = await page.request.post('/host.php', {
+            form: {
+                action: 'actions', drp_action: '8', selected_items: 'a:1:{i:0;i:2147483647;}',
+                report_id: id, timespan: '1', align: '1', __csrf_magic: csrf,
+            }, maxRedirects: 0,
+        });
+        expect(result.status()).toBe(302);
+        await page.goto('/host.php');
+        const dialog = page.locator('#messageContainer');
+        await expect(dialog.locator('.deviceDown')).toContainText('Device not found');
+        // 1.2.x raise_message() escapes plain text, so the name is shown as typed and its markup is never rendered
+        await expect(dialog.locator('.deviceWarning')).toContainText("Unable to add some Devices to Report 'QA <cacti-region>West</cacti-region> & East'");
+        await expect(dialog.locator('cacti-region')).toHaveCount(0);
+    } finally {
+        const removed = await page.request.post('/reports_admin.php', {
+            form: { action: 'actions', drp_action: '99', selected_items: 'a:1:{i:0;i:' + id + ';}', __csrf_magic: csrf },
+            maxRedirects: 0,
+        });
+        expect(removed.status()).toBe(302);
+    }
+});

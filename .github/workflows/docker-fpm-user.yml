@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - tests/e2e/Dockerfile
+      - tests/e2e/Dockerfile.dockerignore
       - tests/e2e/entrypoint.sh
       - tests/e2e/docker-compose.yml
       - tests/e2e/test-fpm-user.sh
@@ -31,8 +32,8 @@ jobs:
           jq '."registry-mirrors" = (["https://mirror.gcr.io"] + (."registry-mirrors" // []) | unique)' "$configuration" > "$configuration.tmp"
           sudo install -m 644 "$configuration.tmp" /etc/docker/daemon.json
           sudo systemctl restart docker
-      - name: Build Cacti FPM image for the checkout owner
+      - name: Build Cacti FPM fixture
         run: |
-          docker build --build-arg CACTI_E2E_UID=1001 -f tests/e2e/Dockerfile -t cacti-fpm-user tests/e2e
+          docker build -f tests/e2e/Dockerfile -t cacti-fpm-user .
       - name: Verify unprivileged FPM master and workers
-        run: bash tests/e2e/test-fpm-user.sh cacti-fpm-user 1001
+        run: bash tests/e2e/test-fpm-user.sh cacti-fpm-user

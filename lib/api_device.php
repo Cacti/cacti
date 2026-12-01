@@ -784,7 +784,8 @@ function api_device_replicate_out($device_id, $poller_id = 1) {
 		array($device_id));
 
 	if ($poller_id > 1) {
-		replicate_table_to_poller($rcnn_id, $data, 'poller_item', $poller_id);
+		// keep the Remote Data Collector's own poll schedule for existing items
+		replicate_table_to_poller($rcnn_id, $data, 'poller_item', array('rrd_next_step'));
 	}
 
 	$data = db_fetch_assoc_prepared('SELECT h.*
@@ -1003,6 +1004,10 @@ function api_device_save($id, $device_template_id, $description, $hostname, $snm
 
 	$save['description']          = form_input_validate($description, 'description', '', false, 3);
 	$save['hostname']             = form_input_validate(trim($hostname), 'hostname', '', false, 3);
+	if ($save['hostname'] !== '' && ($save['hostname'][0] === '-' || preg_match('/[\x00-\x1f\x7f\s]/', $save['hostname']))) {
+		raise_message(3);
+		$_SESSION['sess_error_fields']['hostname'] = 'hostname';
+	}
 	$save['notes']                = form_input_validate($notes, 'notes', '', true, 3);
 	$save['location']             = form_input_validate($location, 'location', '', true, 3);
 

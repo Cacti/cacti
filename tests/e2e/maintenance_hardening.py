@@ -22,6 +22,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from aggregate_member_order import check_aggregate_member_order
+
 ROOT = Path(os.environ.get('CACTI_AUTH_ROOT', Path(__file__).resolve().parents[2]))
 OUT = Path(tempfile.mkdtemp(prefix='cacti-maintenance-hardening-'))
 (OUT / 'sessions').mkdir(mode=0o700)
@@ -57,7 +59,7 @@ created = False
 config = ROOT / 'include/config.php'
 assert not config.exists()
 try:
-    run(['docker', 'run', '--pull=never', '-d', '--name', NAME, '-p', '127.0.0.1::3306', '-e', 'MARIADB_ROOT_PASSWORD', 'mariadb:11.8', '--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci'])
+    run(['docker', 'run', '--pull=never', '--tmpfs', '/var/lib/mysql:rw,size=1g', '-d', '--name', NAME, '-p', '127.0.0.1::3306', '-e', 'MARIADB_ROOT_PASSWORD', 'mariadb:11.8', '--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci'])
     created = True
     port = run(['docker', 'port', NAME, '3306']).stdout.decode().strip().rsplit(':', 1)[1]
     env['CACTI_AUDIT_DB_PORT'] = port
@@ -133,6 +135,28 @@ try:
         status, body = subject.request('/user_group_admin.php?header=false&add=reset&sort_direction=ASC&sort_column=' + column)
         assert status == 200 and 0 <= body.find(first) < body.find(second), f'Wrong group order for {column}'
     record('group_list_sorts_by_member_count_and_name', True)
+    status,body=subject.request('/auth_profile.php')
+    assert status == 200 and 'logout_everywhere' in body, 'Profile form did not load'
+    control = Client()
+    status, _ = control.login('admin', remember=True)
+    assert status == 302, 'Independent account login failed'
+    status, body = control.request('/auth_profile.php')
+    assert status == 200 and 'logout_everywhere' in body, 'Control profile did not load'
+    control_tokens = sql("SELECT token FROM user_auth_cache WHERE user_id=1 ORDER BY token")
+    assert control_tokens, 'The control login did not issue a remember-me token'
+    # Exercise the profile handler with a real login and independent stored records.
+    sql("INSERT INTO user_auth_cache (user_id,token) VALUES (9001,'logout-subject')")
+    sql("INSERT INTO sessions (id,user_id) VALUES ('logout-other-session',9001),('logout-control-session',1)")
+    status,_=subject.request('/auth_profile.php', {'action':'logout_everywhere','__csrf_magic':subject.csrf})
+    assert status == 200, 'Logout everywhere POST status '+str(status)
+    record('logout_removes_own_tokens', sql("SELECT COUNT(*) FROM user_auth_cache WHERE user_id=9001") == '0')
+    record('logout_removes_other_session', sql("SELECT COUNT(*) FROM sessions WHERE id='logout-other-session'") == '0')
+    record('logout_preserves_control_token', sql("SELECT token FROM user_auth_cache WHERE user_id=1 ORDER BY token") == control_tokens)
+    record('logout_preserves_control_session', sql("SELECT COUNT(*) FROM sessions WHERE id='logout-control-session'") == '1')
+    status,body=subject.request('/auth_profile.php')
+    record('logout_keeps_requesting_session', status == 200 and 'logout_everywhere' in body)
+    status, body = control.request('/auth_profile.php')
+    record('logout_keeps_independent_browser_session', status == 200 and 'logout_everywhere' in body)
     actions=['clear_poller_cache','rebuild_resource_cache','clear_logfile','purge_logfile','purge_data_source_statistics','rebuild_snmpagent_cache']
     canary=OUT/'canary.log'
     canary.write_text('synthetic log preservation control\n')
@@ -164,6 +188,8 @@ try:
     query=urllib.parse.urlencode({'action':'edit','tab':'logs','id':'9001','severity':'1','filter':"MIB'control",'header':'false'})
     status,body=subject.request('/managers.php?'+query)
     record('quoted_log_filter_keeps_severity_scope',status==200 and 'quoted-log' in body and 'other-log' not in body)
+    check_aggregate_member_order(subject, sql)
+    record('aggregate_member_order_survives_rebuild', True)
     if os.environ.get('CACTI_MAINTENANCE_BROWSER') == '1':
         sql("REPLACE INTO settings (name,value) VALUES ('enable_snmp_agent','on')")
         env['E2E_BASE_URL'] = f'http://127.0.0.1:{webport}'

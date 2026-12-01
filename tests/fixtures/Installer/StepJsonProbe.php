@@ -35,7 +35,11 @@ function probe_request(string $path, ?array $post, string &$cookie) : string {
 	]]);
 	$body = (string) file_get_contents("http://127.0.0.1:$port$path", false, $context);
 
-	foreach ($http_response_header ?? [] as $header) {
+	$headers = function_exists('http_get_last_response_headers')
+		? (http_get_last_response_headers() ?? [])
+		: ($http_response_header ?? []);
+
+	foreach ($headers as $header) {
 		if (stripos($header, 'Set-Cookie:') === 0) {
 			$cookie = trim(explode(';', substr($header, 11))[0]);
 		}

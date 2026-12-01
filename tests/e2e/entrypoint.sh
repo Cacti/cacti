@@ -24,20 +24,6 @@ case "$CSP_MODE" in
     *) log 'unsupported CACTI_CSP_MODE'; exit 1 ;;
 esac
 
-# The minimal e2e image doesn't install every ext-* composer.json declares
-# (e.g. pcntl, posix, sqlite3), so the committed Composer platform check
-# would fail here even though the code paths this harness exercises don't
-# need those extensions.
-platform_check="${CACTI_ROOT}/include/vendor/composer/platform_check.php"
-if [ -f "${platform_check}" ]; then
-    log "disabling Composer platform check for the minimal e2e runtime"
-    cat > "${platform_check}" <<'PHP'
-<?php
-// Disabled by the CSP e2e harness: this image doesn't install every
-// extension composer.json declares (see entrypoint.sh).
-PHP
-fi
-
 # 1. Seed include/config.php from the .dist template. CACTI_FORCE_CONFIG=1
 #    overwrites an existing file so dev re-runs and CI always start with
 #    DB creds matching this compose stack. Developer installs with the
@@ -135,35 +121,7 @@ mysql_cmd "UPDATE user_auth SET must_change_password='', password_change='', las
 
 log "post-seed SQL complete; CSP mode=${CSP_MODE}"
 
-# 4. Stage CSP-harness plugins into the bind-mounted plugins/ tree. Plugin
-#    sources are baked into /opt/cacti-plugins at image build time; the bind
-#    mount of the repo root would otherwise hide them. Copy is idempotent:
-#    re-running on an existing volume leaves the tree alone unless
-#    CACTI_FORCE_PLUGINS=1 is set, which deletes and re-copies. This way a
-#    developer editing thold or monitor source on the host doesn't get
-#    silently overwritten on container restart.
-FORCE_PLUGINS="${CACTI_FORCE_PLUGINS:-0}"
-for plugin in thold monitor; do
-    src="/opt/cacti-plugins/${plugin}"
-    dst="${CACTI_ROOT}/plugins/${plugin}"
-    if [ ! -d "${src}" ]; then
-        log "skip ${plugin}: ${src} not present in image"
-        continue
-    fi
-    if [ -d "${dst}" ] && [ "${FORCE_PLUGINS}" != "1" ]; then
-        log "plugin ${plugin} already staged at ${dst}; leaving it alone"
-        continue
-    fi
-    if [ -d "${dst}" ]; then
-        log "CACTI_FORCE_PLUGINS=1: removing existing ${dst}"
-        rm -rf "${dst}"
-    fi
-    log "staging ${plugin} from ${src} to ${dst}"
-    mkdir -p "${dst}"
-    cp -a "${src}/." "${dst}/"
-done
-
-# 5. Seed plugin_config rows so the plugin admin pages render. Status=1 is
+# 4. Seed plugin_config rows so the plugin admin pages render. Status=1 is
 #    "installed but not active" and status=5 is "active" in lib/plugins.php;
 #    we use 1 because activating runs the plugin's install hook, which on
 #    thold and monitor reaches into rrdtool / poller paths the harness does
@@ -198,21 +156,6 @@ for plugin in thold monitor; do
     log "seeded plugin_config row for ${plugin} (status=1, installed)"
 done
 
-# 6. Keep the fixture writable by its owner. The image UID matches the
-#    checkout owner, so application directories do not need global write access.
-for d in log cache rra resource; do
-    if [ -d "${CACTI_ROOT}/${d}" ]; then
-        chmod -R u+rwX "${CACTI_ROOT}/${d}"
-    fi
-done
-# Plugin dirs need to be readable by the php-fpm user; copy from the image
-# preserves the build user's UID, which won't match www-data.
-for plugin in thold monitor; do
-    if [ -d "${CACTI_ROOT}/plugins/${plugin}" ]; then
-        chmod -R a+rX "${CACTI_ROOT}/plugins/${plugin}" 2>/dev/null || true
-    fi
-done
-
-# 7. Hand off to php-fpm.
+# 5. Hand off to php-fpm.
 log "exec: $*"
 exec "$@"
