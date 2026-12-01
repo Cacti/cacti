@@ -201,7 +201,9 @@ function reports_add_graphs(int $report_id, int $local_graph_id, array $timespan
 		raise_message('reports_not_owner');
 
 		return false;
-	} elseif (!is_graph_allowed($local_graph_id, (int) $_SESSION[SESS_USER_ID])) {
+	}
+
+	if (!is_graph_allowed($local_graph_id, (int) $_SESSION[SESS_USER_ID])) {
 		raise_message('reports_graph_not_found');
 
 		return false;

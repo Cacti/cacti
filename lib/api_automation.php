@@ -1202,20 +1202,20 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 		$sdisabled = "'' AS site_disabled,";
 	}
 
-	$rows_query = "SELECT DISTINCT h.id AS host_id, h.hostname, h.description,
+	$rows_sql = "SELECT DISTINCT h.id AS host_id, h.hostname, h.description,
 		h.disabled AS disabled, $sdisabled
 		h.status, ht.name AS host_template_name, $sql_field
 		$sql_tables
 		$sql_where AND ($sql_filter)";
 
-	$total_rows = (int) db_fetch_cell("SELECT COUNT(*) FROM ($rows_query) AS a", '', false);
+	$total_rows = (int) db_fetch_cell("SELECT COUNT(*) FROM ($rows_sql) AS a", '', false);
 
 	$sort_column    = sanitize_sql_column((string) grv('sort_column'), '');
 	$sort_column    = api_automation_column_exists($sort_column, ['host', 'graph_local', 'sites', 'graph_templates', 'graph_templates_graph', 'host_template']) ? $sort_column : 'description';
 	$sort_direction = strtoupper((string) grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC';
 	$sortby         = str_ends_with($sort_column, 'hostname') ? 'INET_ATON(' . $sort_column . ')' : $sort_column;
 
-	$sql_query = "$rows_query ORDER BY $sortby " .
+	$sql_query = "$rows_sql ORDER BY $sortby " .
 		$sort_direction . ' LIMIT ' .
 		($rows * (gfrv('page') - 1)) . ',' . $rows;
 
@@ -4395,7 +4395,7 @@ function automation_parse_dns_name(string $response, int $position) : string|fal
 		}
 
 		// add the next segment to our host
-		$host     .= substr($response, $position + 1, $label_len) . '.';
+		$host .= substr($response, $position + 1, $label_len) . '.';
 		$position += $label_len + 1;
 	}
 
