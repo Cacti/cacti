@@ -161,18 +161,39 @@ if ($auth_method != 0) {
 	 * the guest account.
 	 */
 	if (isset($guest_account)) {
-		$guest_user_id = get_guest_account();
+		$guest_user_id = (int) get_guest_account();
 
 		/* find guest user */
-		if (!empty($guest_user_id)) {
+		if ($guest_user_id > 0) {
 			if (empty($_SESSION['sess_user_id'])) {
-				$_SESSION['sess_user_id'] = $guest_user_id;
-			}
+				/* only bind a new session to the guest account while it is enabled */
+				$guest_user = db_fetch_row_prepared('SELECT *
+					FROM user_auth
+					WHERE id = ?
+					AND enabled = "on"',
+					array($guest_user_id));
 
-			$current_user = db_fetch_row_prepared('SELECT *
-				FROM user_auth
-				WHERE id = ?',
-				array($_SESSION['sess_user_id']));
+				if (cacti_sizeof($guest_user)) {
+					$_SESSION['sess_user_id'] = $guest_user_id;
+					$current_user             = $guest_user;
+				}
+			} else {
+				$current_user = db_fetch_row_prepared('SELECT *
+					FROM user_auth
+					WHERE id = ?',
+					array($_SESSION['sess_user_id']));
+
+				/* end an existing guest session once the guest account is disabled */
+				if ((int) $_SESSION['sess_user_id'] === $guest_user_id &&
+					(!cacti_sizeof($current_user) || $current_user['enabled'] != 'on')) {
+					kill_session_var('sess_user_id');
+					cacti_session_destroy();
+					cacti_session_start();
+					cacti_session_regenerate();
+
+					$current_user = array();
+				}
+			}
 
 			/* GHSA-4rmr-wvjq-qxc2: fall through to the per-page realm check below
 			 * instead of returning, so the guest account's access to this page is
@@ -306,10 +327,51 @@ if ($auth_method != 0) {
 			$authorized = false;
 		}
 
-		if ($realm_id != -1 && !$authorized) {
-			if (api_plugin_hook_function('custom_denied', OPER_MODE_NATIVE) == OPER_MODE_RESKIN) {
+		$plugin_disabled = function_exists('api_plugin_request_is_disabled') && api_plugin_request_is_disabled((int) $realm_id);
+
+		if ($plugin_disabled) {
+			$authorized = false;
+		}
+
+		if ($plugin_disabled || ($realm_id != -1 && !$authorized)) {
+			if (!$plugin_disabled && api_plugin_hook_function('custom_denied', OPER_MODE_NATIVE) == OPER_MODE_RESKIN) {
 				exit;
 			}
+
+			if ($plugin_disabled) {
+				if (isset($auth_json) && $auth_json == true) {
+					http_response_code(403);
+					print json_encode(
+						array(
+							'status'       => '403',
+							'statusText'   => __('Plugin Disabled'),
+							'responseText' => __('This plugin is currently disabled.')
+						)
+					);
+
+					exit;
+				}
+
+				if (isset($auth_text) && $auth_text == true) {
+					http_response_code(403);
+					print __('FATAL: This plugin is currently disabled.');
+
+					exit;
+				}
+
+				if (is_page_ajax()) {
+					header('HTTP/1.1 403 ' . __('Plugin Disabled'));
+					print __('This plugin is currently disabled.') . '  ' . __('If you feel that this is an error, please contact your Cacti Administrator.');
+
+					exit;
+				}
+
+				http_response_code(403);
+			} else {
+				raise_ajax_permission_denied();
+			}
+
+			$goBack = '';
 
 			if (isset($_SERVER['HTTP_REFERER'])) {
 				$goBack = "<td colspan='2' class='center'>[<a href='" . validate_redirect_url($_SERVER['HTTP_REFERER'], $_SERVER['SCRIPT_NAME']) . "'>" . __('Return') . "</a> | <a href='" . $config['url_path'] . "logout.php'>" . __('Login Again') . "</a>]</td>";
@@ -317,12 +379,13 @@ if ($auth_method != 0) {
 				$goBack = "<td colspan='2' class='center'>[<a href='" . $config['url_path'] . "logout.php'>" . __('Login Again') . "</a>]</td>";
 			}
 
-			raise_ajax_permission_denied();
-
 			$title_header = __('Permission Denied');
 			$title_body = '<p>' . __('You are not permitted to access this section of Cacti.') . '</p><p>' . __('If you feel that this is an error. Please contact your Cacti Administrator.');
 
-			if ($realm_id == 26) {
+			if ($plugin_disabled) {
+				$title_header = __('Plugin Disabled');
+				$title_body   = '<p>' . __('This plugin is currently disabled.') . '</p><p>' . __('If you feel that this is an error, please contact your Cacti Administrator.');
+			} elseif ($realm_id == 26) {
 				$title_header = __('Installation In Progress');
 				$title_body = '<p>' . __('There is an Installation or Upgrade in progress.') . '</p><p>' . __('Only Cacti Administrators with Install/Upgrade privilege may login at this time') . '</p>';
 			}

@@ -1351,10 +1351,17 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 		'id', 'name'
 	);
 
+	/* fail closed when the user has no allowed trees or asks for a tree outside that set */
+	if (!cacti_sizeof($trees)) {
+		return array();
+	}
+
 	if ($tree_id > 0) {
-		if (cacti_sizeof($trees)) {
-			$sql_where .= ' AND gt.id IN (' . implode(', ', array_keys($trees)) . ')';
+		if (!isset($trees[(int) $tree_id])) {
+			return array();
 		}
+
+		$sql_where .= " AND gt.enabled = 'on' AND gt.id IN (" . implode(', ', array_keys($trees)) . ')';
 
 		$hierarchy = db_fetch_assoc("SELECT gti.graph_tree_id AS tree_id, gti.id, gti.title, gti.host_id, gti.site_id,
 			gti.local_graph_id, gti.host_grouping_type, h.description AS hostname, s.name AS sitename
@@ -1367,7 +1374,7 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 			ON gti.site_id=s.id
 			$sql_where
 			ORDER BY gti.position");
-	} elseif (cacti_sizeof($trees)) {
+	} else {
 		$hierarchy = db_fetch_assoc("SELECT gt.id AS tree_id, '0' AS id, gt.name AS title, '0' AS host_id, '0' AS site_id,
 			'0' AS local_graph_id, '1' AS host_grouping_type, '' AS hostname, '' AS sitename
 			FROM graph_tree AS gt
@@ -2736,6 +2743,16 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 		}
 	}
 
+	$tree_rows = -1;
+	$trees     = get_allowed_trees(false, false, '', '', '', $tree_rows, $user_id);
+
+	/* fail closed when the user has no allowed trees */
+	if (!cacti_sizeof($trees)) {
+		$total_rows = 0;
+
+		return array();
+	}
+
 	$simple_perms = get_simple_device_perms($user_id);
 
 	/* get policies for all groups and user */
@@ -2744,11 +2761,9 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 	$sql_hosts_where = '';
 
 	if (!$simple_perms) {
-		$hosts = get_allowed_devices('', 'description', '', $total_rows);
-
-		if (cacti_sizeof($hosts)) {
-			$hosts = array_rekey($hosts, 'id', 'description');
-		}
+		$host_rows = -1;
+		$hosts     = get_allowed_devices('', 'description', '', $host_rows, $user_id);
+		$hosts     = cacti_sizeof($hosts) ? array_rekey($hosts, 'id', 'description') : array();
 
 		$tree_hosts = db_fetch_assoc("SELECT DISTINCT h.id, h.description
 			FROM graph_tree_items AS gti
@@ -2756,18 +2771,16 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 			ON gti.graph_tree_id = gt.id
 			INNER JOIN host AS h
 			ON gti.host_id = h.id
-			WHERE gti.host_id > 0
-			AND $sql_where", false);
+			WHERE gti.host_id > 0" .
+			($sql_where != '' ? " AND $sql_where" : ''), false);
 
-		if (cacti_sizeof($tree_hosts)) {
-			$tree_hosts = array_rekey($tree_hosts, 'id', 'description');
-		}
+		$tree_hosts = cacti_sizeof($tree_hosts) ? array_rekey($tree_hosts, 'id', 'description') : array();
+		$hosts      = array_intersect_key($hosts, $tree_hosts);
 
-		$hosts = array_intersect_key($hosts, $tree_hosts);
-
-		if (cacti_sizeof($hosts) > 0) {
-			$sql_hosts_where =  'AND h.id IN (' . implode(',', array_keys($hosts)) . ')';
-		}
+		/* no permitted devices on any tree means no device branches */
+		$sql_hosts_where = cacti_sizeof($hosts) > 0
+			? 'AND h.id IN (' . implode(',', array_keys($hosts)) . ')'
+			: 'AND 1 = 0';
 	}
 
 	if ($auth_method != 0) {
@@ -3013,7 +3026,7 @@ function get_allowed_sites($sql_where = '', $sql_order = 'name', $sql_limit = ''
 	}
 
 	if ($site_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . " s.id=$site_id";
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' s.id=' . (int) $site_id;
 	}
 
 	if ($user_id === -1) {
@@ -3022,10 +3035,27 @@ function get_allowed_sites($sql_where = '', $sql_order = 'name', $sql_limit = ''
 		$auth_method = read_config_option('auth_method');
 	}
 
-	if (isset($_SESSION['sess_user_id']) && $user_id === 0) {
+	if ($auth_method > 0 && $user_id === 0) {
+		if (!isset($_SESSION['sess_user_id'])) {
+			return array();
+		}
+
 		$user_id = $_SESSION['sess_user_id'];
-	} elseif ($auth_method > 0) {
-		return array();
+	}
+
+	/* without simple device permissions, only list sites holding a permitted device */
+	if ($auth_method != 0 && !get_simple_device_perms($user_id)) {
+		$host_rows = -1;
+		$hosts     = get_allowed_devices('', 'description', '', $host_rows, $user_id);
+
+		if (!cacti_sizeof($hosts)) {
+			$total_rows = 0;
+
+			return array();
+		}
+
+		$host_ids   = array_map('intval', array_column($hosts, 'id'));
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'h.id IN (' . implode(', ', $host_ids) . ')';
 	}
 
 	$sites = db_fetch_assoc("SELECT s.id, s.name
@@ -5283,7 +5313,8 @@ function cacti_authorize_has_realm($user_id, $realm_id) {
 		return $realm_cache[$key];
 	}
 
-	$has = (bool) db_fetch_cell_prepared('SELECT 1
+	/* a disabled group grants no realms */
+	$has = (bool) db_fetch_cell_prepared("SELECT 1
 		FROM user_auth_realm
 		WHERE user_id = ?
 		AND realm_id = ?
@@ -5292,9 +5323,12 @@ function cacti_authorize_has_realm($user_id, $realm_id) {
 		FROM user_auth_group_realm AS ugr
 		INNER JOIN user_auth_group_members AS ugm
 		ON ugm.group_id = ugr.group_id
+		INNER JOIN user_auth_group AS uag
+		ON uag.id = ugr.group_id
 		WHERE ugm.user_id = ?
 		AND ugr.realm_id = ?
-		LIMIT 1',
+		AND uag.enabled = 'on'
+		LIMIT 1",
 		array($user_id, $realm_id, $user_id, $realm_id)
 	);
 
@@ -5332,4 +5366,30 @@ function cacti_authorize_is_admin($user_id) {
 	$admin_cache[$user_id] = $is_admin;
 
 	return $is_admin;
+}
+
+/**
+ * Returns true when an automation rule field targets a sensitive host SNMP credential column.
+ *
+ * @param string|null $field Field name, optionally prefixed with a table alias.
+ *
+ * @return bool
+ */
+function cacti_automation_is_sensitive_host_field($field) {
+	static $sensitive_host_columns = array(
+		'snmp_community',
+		'snmp_username',
+		'snmp_password',
+		'snmp_auth_protocol',
+		'snmp_priv_passphrase',
+		'snmp_priv_protocol',
+		'snmp_context',
+		'snmp_engine_id',
+	);
+
+	$normalized = strtolower(trim((string) $field));
+	$position   = strrpos($normalized, '.');
+	$column     = ($position !== false) ? substr($normalized, $position + 1) : $normalized;
+
+	return in_array($column, $sensitive_host_columns, true);
 }

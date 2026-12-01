@@ -1080,6 +1080,10 @@ msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
+
+#: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
 msgstr ""
 
@@ -5503,8 +5507,24 @@ msgstr ""
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr ""
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
+msgstr ""
+
+#: include/auth.php
+msgid "Plugin Disabled"
+msgstr ""
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
 msgstr ""
 
 #: include/auth.php
