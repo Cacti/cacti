@@ -1176,7 +1176,8 @@ function reports_expand_device(&$report, $item, $device_id, $output, $format_ok,
 
 	if (cacti_sizeof($graph_templates)) {
 		foreach($graph_templates AS $id => $name) {
-			if (!is_graph_template_allowed($id, $user)) {
+			// the (No Graph Template) group is not a template; each of its graphs is checked below
+			if ($id != 0 && !is_graph_template_allowed($id, $user)) {
 				unset($graph_templates[$id]);
 			}
 		}
@@ -1488,7 +1489,8 @@ function reports_expand_tree(&$report, $item, $parent, $output, $format_ok, $the
 
 						if (cacti_sizeof($graph_templates)) {
 							foreach($graph_templates AS $id => $name) {
-								if (!is_graph_template_allowed($id, $user)) {
+								// the (No Graph Template) group is not a template; each of its graphs is checked below
+								if ($id != 0 && !is_graph_template_allowed($id, $user)) {
 									unset($graph_templates[$id]);
 								}
 							}
