@@ -47,6 +47,35 @@ function cache_snapshot($table = 'host_snmp_cache') {
 	return sql('SELECT ' . $columns . ' FROM ' . $table . ' ORDER BY 1,2,3,4,5,6')->fetchAll(\PDO::FETCH_ASSOC);
 }
 
+test('rejected discovery commands leave the existing index cache intact', function ($args) {
+	$before = cache_snapshot();
+	$GLOBALS['dq_reject_args'] = $args;
+	expect(query_script_host(1, 1))->toBeFalse()->and(cache_snapshot())->toBe($before);
+})->with(['count', 'index', 'query ifName']);
+
+test('replacing a reindex command with an unsupported path retires it', function ($mode, $type, $count_arg, $expected) {
+	sql('UPDATE data_input SET type_id = ?', [$type]);
+	sql('UPDATE host_snmp_query SET reindex_method = ?', [$mode]);
+	$GLOBALS['xml']['script_function'] = 'sample';
+	$GLOBALS['xml']['arg_get'] = 'get';
+
+	if (!$count_arg) {
+		unset($GLOBALS['xml']['arg_num_indexes']);
+	}
+
+	update_reindex_cache(1, 1);
+	expect(sql('SELECT arg1 FROM poller_reindex ORDER BY arg1')->fetchAll(\PDO::FETCH_COLUMN))->toBe($expected);
+
+	$GLOBALS['xml']['script_path'] = 'unsupported';
+	update_reindex_cache(1, 1);
+	expect(cache_snapshot('poller_reindex'))->toBe([]);
+})->with([
+	'index count' => [DATA_QUERY_AUTOINDEX_INDEX_NUM_CHANGE, DATA_INPUT_TYPE_SCRIPT_QUERY, true, ['count']],
+	'index list' => [DATA_QUERY_AUTOINDEX_INDEX_NUM_CHANGE, DATA_INPUT_TYPE_SCRIPT_QUERY, false, ['index']],
+	'script server' => [DATA_QUERY_AUTOINDEX_INDEX_NUM_CHANGE, DATA_INPUT_TYPE_QUERY_SCRIPT_SERVER, true, ['sample count']],
+	'field values' => [DATA_QUERY_AUTOINDEX_FIELD_VERIFICATION, DATA_INPUT_TYPE_SCRIPT_QUERY, false, ['get ifName "1"', 'get ifName "2"']]
+]);
+
 test('a complete unchanged query preserves all data-source identities', function () {
 	expect(run_data_query(1, 1))->toBeTrue()
 		->and(sql('SELECT id,snmp_index,orphan FROM data_local ORDER BY id')->fetchAll(\PDO::FETCH_NUM))->toBe(array(array(1, '1', 0), array(2, '2', 0)))
@@ -347,12 +376,10 @@ test('long identity values are never truncated into false matches', function () 
 	expect(array_column($rows, 'current_index', 'local_data_id'))->toBe(array(1 => '', 2 => '2'));
 });
 
-test('an unavailable host keeps its reindex request until it can run', function ($disabled) {
+test('an unavailable host acknowledges its reindex request', function ($disabled) {
 	sql('UPDATE host SET status=?,disabled=?', array($disabled ? HOST_UP : HOST_DOWN, $disabled ? 'on' : ''));
 	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),1,'1:1')");
-	worker_fixture();
-	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(1);
-	sql("UPDATE host SET status=3,disabled=''");
+	expect(run_data_query(1, 1))->toBeTrue();
 	worker_fixture();
 	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(0);
 })->with(array(false, true));
@@ -366,6 +393,7 @@ test('remote discovery acknowledges only a successful response', function ($resp
 })->with(array(
 	'failure' => array('{"result":false,"data_query":"failed"}', false),
 	'success' => array('{"result":true,"data_query":"complete"}', true),
+	'nothing to index' => array('{"result":null,"data_query":"empty"}', null),
 	'missing log' => array('{"result":true}', true),
 	'malformed' => array('{', false),
 	'missing result' => array('{}', false),
@@ -419,11 +447,57 @@ test('a failed reindex command remains queued and is acknowledged after recovery
 	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),1,'1:1')");
 	$complete = $GLOBALS['script'];
 	$GLOBALS['script']['index'] = array();
+	$GLOBALS['script_exit']['index'] = 1;
 	worker_fixture();
 	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(1);
 	$GLOBALS['script'] = $complete;
+	$GLOBALS['script_exit'] = array();
 	worker_fixture();
 	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(0);
+});
+
+test('a script that exits cleanly without indexes acknowledges the request and keeps the cache', function () {
+	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),1,'1:1')");
+	$before = cache_snapshot();
+	$GLOBALS['script']['index'] = array();
+	expect(run_data_query(1, 1))->toBeNull()
+		->and(cache_snapshot())->toBe($before)
+		->and((int) sql('SELECT SUM(orphan) FROM data_local')->fetchColumn())->toBe(0);
+	worker_fixture();
+	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(0)
+		->and(cache_snapshot())->toBe($before);
+});
+
+test('a script that exits non-zero is a failure even when it prints output', function ($command) {
+	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),1,'1:1')");
+	$before = cache_snapshot();
+	$GLOBALS['script_exit'][$command] = 2;
+	expect(query_script_host(1, 1))->toBeFalse()
+		->and(cache_snapshot())->toBe($before)
+		->and(end($GLOBALS['dq_logs']))->toContain('exited with code 2');
+	worker_fixture();
+	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(1);
+})->with(array('index', 'query ifDescr'));
+
+test('an online remote poller reports a clean empty discovery to the main poller', function () {
+	$config = $GLOBALS['config'];
+	unset($_SESSION);
+	sql('UPDATE host SET poller_id=2');
+	$GLOBALS['config']['poller_id'] = 2;
+	$GLOBALS['config']['connection'] = 'online';
+	$GLOBALS['script']['index'] = array();
+	ob_start();
+	try {
+		$result = run_data_query(1, 1);
+	} finally {
+		$output = ob_get_clean();
+		$GLOBALS['config'] = $config;
+	}
+	$response = json_decode($output, true);
+	expect($result)->toBeNull()
+		->and($response)->toBeArray()
+		->and(array_key_exists('result', $response))->toBeTrue()
+		->and($response['result'])->toBeNull();
 });
 
 test('a worker deadline leaves unprocessed requests in the queue', function () {

@@ -8,6 +8,7 @@
     </source>
     <testsuites>
         <testsuite name="PollerMapping">
+            <file>Unit/DataCollection/DataQuery/WindowsQueryPathTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
             <file>Unit/Core/Rrd/PollerOutputRetentionTest.php</file>
             <file>Unit/PollerMappingCacheTest.php</file>

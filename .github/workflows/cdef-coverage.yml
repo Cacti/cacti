@@ -12,6 +12,8 @@ on:
       - 'cli/repair_database.php'
       - 'lib/aggregate.php'
       - 'lib/api_aggregate.php'
+      - 'tests/e2e/aggregate_member_order.py'
+      - 'tests/e2e/maintenance_hardening.py'
       - 'lib/cdef.php'
       - 'lib/rrd.php'
       - 'tests/phpunit-cdef.xml'
@@ -39,6 +41,8 @@ on:
       - 'cli/repair_database.php'
       - 'lib/aggregate.php'
       - 'lib/api_aggregate.php'
+      - 'tests/e2e/aggregate_member_order.py'
+      - 'tests/e2e/maintenance_hardening.py'
       - 'lib/cdef.php'
       - 'lib/rrd.php'
       - 'tests/phpunit-cdef.xml'
@@ -152,3 +156,9 @@ jobs:
           CACTI_TEST_DB_USER: cacti
           CACTI_TEST_DB_PASS: cacti
         run: vendor/bin/pest --colors=never --configuration=phpunit-cdef-integration.xml
+
+      - name: Create and rebuild an aggregate through its web forms
+        working-directory: .
+        run: |
+          docker pull mariadb:11.8
+          CACTI_SESSION_MODE=database python3 tests/e2e/maintenance_hardening.py

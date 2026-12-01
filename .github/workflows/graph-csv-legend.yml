@@ -1,0 +1,33 @@
+name: Graph CSV legend integration
+on:
+  pull_request:
+    branches: ['1.2.x']
+    paths:
+      - '.github/workflows/graph-csv-legend.yml'
+      - 'lib/rrd.php'
+      - 'lib/xml.php'
+      - 'graph_xport.php'
+      - 'tests/e2e/csv_legend_http.py'
+      - 'tests/e2e/disposable_http.py'
+      - 'install/templates/Local_Linux_Machine.xml.gz'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  http:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122
+        with:
+          php-version: '8.2'
+          extensions: intl, mysqli, pdo_mysql, gd, ldap, gmp, xml, curl, mbstring, sockets, snmp
+          coverage: none
+      - name: Install RRDtool
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rrdtool
+      - run: python3 tests/e2e/csv_legend_http.py

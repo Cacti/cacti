@@ -22,6 +22,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from aggregate_member_order import check_aggregate_member_order
+
 ROOT = Path(os.environ.get('CACTI_AUTH_ROOT', Path(__file__).resolve().parents[2]))
 OUT = Path(tempfile.mkdtemp(prefix='cacti-maintenance-hardening-'))
 (OUT / 'sessions').mkdir(mode=0o700)
@@ -164,6 +166,8 @@ try:
     query=urllib.parse.urlencode({'action':'edit','tab':'logs','id':'9001','severity':'1','filter':"MIB'control",'header':'false'})
     status,body=subject.request('/managers.php?'+query)
     record('quoted_log_filter_keeps_severity_scope',status==200 and 'quoted-log' in body and 'other-log' not in body)
+    check_aggregate_member_order(subject, sql)
+    record('aggregate_member_order_survives_rebuild', True)
     if os.environ.get('CACTI_MAINTENANCE_BROWSER') == '1':
         sql("REPLACE INTO settings (name,value) VALUES ('enable_snmp_agent','on')")
         env['E2E_BASE_URL'] = f'http://127.0.0.1:{webport}'
