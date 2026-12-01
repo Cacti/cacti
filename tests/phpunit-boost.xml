@@ -21,11 +21,16 @@
 			<file>Unit/Security/Auth/CactiAuthorizeTest.php</file>
 			<file>Unit/Security/Csp/CspReportEndpointTest.php</file>
 			<file>Unit/Security/Csrf/CsrfRuntimeSecurityTest.php</file>
+			<file>Unit/Security/InputValidation/UserSettingsAndRealtimeHardeningTest.php</file>
 			<file>Unit/Security/Shell/RrdEscapeCommandNewlineTest.php</file>
 			<file>Unit/Security/SqlInjection/CactiValidateSortColumnTest.php</file>
 			<file>Unit/Security/Xss/CactiHtmlContextEscapeTest.php</file>
 			<file>Unit/Ui/Theme/CactiValidateThemeTest.php</file>
 			<file>Unit/Ui/Utility/MysqlCapabilityMatrixTest.php</file>
+			<file>integration/UserSettingsTypedValidationIntegrationTest.php</file>
+		</testsuite>
+		<testsuite name="Import and export hardening E2E">
+			<file>integration/ImportExportHardeningE2eTest.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>

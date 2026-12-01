@@ -380,7 +380,7 @@ dynamic_include	./lib/html_tree.php:554		include_once($config['base_path'] . '/l
 dynamic_include	./lib/html_tree.php:992		include($config['include_path'] . '/global_arrays.php');
 dynamic_include	./lib/html_tree.php:993		include_once($config['library_path'] . '/data_query.php');
 dynamic_include	./lib/html_tree.php:994		include_once($config['library_path'] . '/html_utility.php');
-dynamic_include	./lib/import.php:2368		include_once($config['library_path'] . '/vdef.php');
+dynamic_include	./lib/import.php:2429		include_once($config['library_path'] . '/vdef.php');
 dynamic_include	./lib/import.php:42		include_once($config['library_path'] . '/xml.php');
 dynamic_include	./lib/installer.php:3744			require_once($config['base_path'] . '/install/upgrades/1_2_32.php');
 dynamic_include	./lib/installer.php:4204					include_once($upgrade_file);
@@ -535,7 +535,6 @@ fs_write	./cli/audit_database.php:213		if (file_put_contents($path, $contents) =
 fs_write	./cli/change_device.php:1169		$fh = fopen($file, 'r');
 fs_write	./cli/float_rrdfiles.php:359				$fp = fopen($tmp_file, 'w');
 fs_write	./cli/float_rrdfiles.php:363					$lf     = @fopen('php://stderr', 'w');
-fs_write	./cli/import_package.php:159				$fp   = fopen($filename, 'r');
 fs_write	./cli/import_template.php:121				$fp = fopen($filename,'r');
 fs_write	./cli/input_whitelist.php:195			if ($tmp_file === false || file_put_contents($tmp_file, $encoded, LOCK_EX) === false || !rename($tmp_file, $config['input_whitelist'])) {
 fs_write	./cli/md5sum.php:180		if (file_put_contents($md5_file,$output) === false) {
@@ -572,8 +571,8 @@ fs_write	./lib/functions.php:766					file_put_contents(sys_get_temp_dir() . '/ca
 fs_write	./lib/functions.php:8455			if (($f = @fopen($path, 'a'))) {
 fs_write	./lib/functions.php:8464		if (($f = @fopen($path, 'w'))) {
 fs_write	./lib/functions.php:8574				file_put_contents($tmp_file, 'cacti');
-fs_write	./lib/import.php:596		$f   = fopen($filename, 'r');
-fs_write	./lib/import.php:826							$file = fopen($filename, 'wb');
+fs_write	./lib/import.php:631		$f   = fopen($filename, 'r');
+fs_write	./lib/import.php:877							$file = fopen($filename, 'wb');
 fs_write	./lib/installer.php:3543				$file = fopen($cacheFile, "r");
 fs_write	./lib/poller.php:1596									if (file_put_contents($tmpfile, $contents) !== false) {
 fs_write	./lib/poller.php:1608												file_put_contents($mypath, $contents);
@@ -581,7 +580,7 @@ fs_write	./lib/poller.php:1637								file_put_contents($mypath, $contents);
 fs_write	./lib/rrd.php:3525					if ($fp = fopen($graph_data_array['export_realtime'], 'w')) {
 fs_write	./lib/spikekill.php:893			return @file_put_contents($xmlfile, $output);
 fs_write	./package_import.php:108		if (file_put_contents($xmlfile, $_SESSION['sess_import_package']) === false) {
-fs_write	./package_import.php:414					file_put_contents($xmlfile, $data);
+fs_write	./package_import.php:417					file_put_contents($xmlfile, $data);
 fs_write	./script_server.php:49		define('STDIN', fopen('php://stdin', 'r'));
 fs_write	./script_server.php:50		define('STDOUT', fopen('php://stdout', 'w'));
 fs_write	./scripts/ss_net_snmp_disk_bytes.php:200			if (file_put_contents($temp, $data) === false || !rename($temp, $file)) {
@@ -931,10 +930,10 @@ header_redirect	./managers.php:898				header('Location: managers.php?action=edit
 header_redirect	./managers.php:951		header('Location: managers.php?action=edit&header=false&id=' . (empty($manager_id) ? get_nfilter_request_var('id') : $manager_id) );
 header_redirect	./managers.php:985				header('Location: managers.php');
 header_redirect	./mibs/index.php:25	header("Location:../index.php");
-header_redirect	./package_import.php:145					header('Location: package_import.php');
-header_redirect	./package_import.php:151				header('Location: package_import.php');
-header_redirect	./package_import.php:161				header('Location: package_import.php?package_location=0');
-header_redirect	./package_import.php:266				header('Location: package_import.php');
+header_redirect	./package_import.php:148					header('Location: package_import.php');
+header_redirect	./package_import.php:154				header('Location: package_import.php');
+header_redirect	./package_import.php:164				header('Location: package_import.php?package_location=0');
+header_redirect	./package_import.php:269				header('Location: package_import.php');
 header_redirect	./plugins.php:104				header('Location: plugins.php' . ($option != '' ? '?' . $option:''));
 header_redirect	./plugins.php:126					header('Location: plugins.php' . ($option != '' ? '?' . $option:''));
 header_redirect	./plugins.php:141					header('Location: plugins.php' . ($option != '' ? '?' . $option:''));
@@ -972,8 +971,9 @@ header_redirect	./sites.php:279			header('Location: sites.php?header=false&actio
 header_redirect	./sites.php:367						header('Location: sites.php?header=false');
 header_redirect	./sites.php:394			header('Location: sites.php?header=false');
 header_redirect	./sites.php:444			header('Location: sites.php?header=false');
-header_redirect	./templates_export.php:78					header('Location: templates_export.php');
-header_redirect	./templates_import.php:128				header('Location: templates_import.php');
+header_redirect	./templates_export.php:65				header('Location: templates_export.php');
+header_redirect	./templates_export.php:85					header('Location: templates_export.php');
+header_redirect	./templates_import.php:134				header('Location: templates_import.php');
 header_redirect	./templates_import.php:77				header('Location: templates_import.php'); exit;
 header_redirect	./tree.php:102			header('Location: tree.php?header=false');
 header_redirect	./tree.php:122				header('Location: tree.php');
@@ -1046,5 +1046,5 @@ header_redirect	./vdef.php:59			header('Location: vdef.php?header=false&action=e
 header_redirect	./vdef.php:645		header('Location: vdef.php?action=edit&header=false&id=' . get_request_var('id'));
 header_redirect	./vdef.php:67			header('Location: vdef.php?header=false&action=edit&id=' . get_request_var('vdef_id'));
 xml_parse	./install/functions.php:674				$xmlget = simplexml_load_string($xml);
-xml_parse	./lib/import.php:502		$xmlget = simplexml_load_string($data);
-xml_parse	./lib/import.php:663		$xmlget = simplexml_load_string($xml);
+xml_parse	./lib/import.php:537		$xmlget = simplexml_load_string($data);
+xml_parse	./lib/import.php:705		$xmlget = simplexml_load_string($xml);
