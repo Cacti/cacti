@@ -535,6 +535,38 @@ function api_tree_renumber_siblings(int $tree_id, int $parent, int $leaf_id, int
 }
 
 /**
+ * Re-sort the children of a branch that was moved under a new parent when the branch inherits its
+ * ordering, since the inherited ordering may have changed. Descendants that inherit are re-sorted
+ * too, stopping at branches with an explicit ordering.
+ *
+ * @param int $tree_id The tree id.
+ * @param int $leaf_id The moved branch id.
+ *
+ * @return void No value is returned.
+ */
+function api_tree_sort_moved_subtree(int $tree_id, int $leaf_id) : void {
+	$sort_type = db_fetch_cell_prepared('SELECT sort_children_type
+		FROM graph_tree_items
+		WHERE id = ?
+		AND graph_tree_id = ?',
+		array($leaf_id, $tree_id));
+
+	if (!is_numeric($sort_type) || (int) $sort_type !== TREE_ORDERING_INHERIT) {
+		return;
+	}
+
+	$first_child = db_fetch_cell_prepared('SELECT MIN(id)
+		FROM graph_tree_items
+		WHERE graph_tree_id = ?
+		AND parent = ?',
+		array($tree_id, $leaf_id));
+
+	if (!empty($first_child)) {
+		api_tree_sort_branch($first_child, $tree_id, false, true);
+	}
+}
+
+/**
  * Given the current node information and it's new branch, move it. * @arg $variable - The request
  * variable to parse * @returns - array of information about the variable. Used as part of Cacti's
  * lib functionality.
@@ -589,6 +621,7 @@ function api_tree_move_node($tree_id, $node_id, $new_parent, $new_position) {
 		api_tree_renumber_siblings($tree_id, $pdata['leaf_id'], $data['leaf_id'], $new_position);
 
 		api_tree_sort_branch($data['leaf_id'], $tree_id, true, false);
+		api_tree_sort_moved_subtree($tree_id, $data['leaf_id']);
 	} elseif (isset($data['leaf_id']) && $data['leaf_id'] > 0 && isset($pdata['leaf_id']) && $pdata['leaf_id'] >= 0) {
 		db_execute_prepared('UPDATE graph_tree_items
 			SET position = ?
@@ -832,22 +865,26 @@ function api_tree_get_main($tree_id, $parent = 0) {
 		return;
 	}
 
+	// branch expansion requests must not reach the content of an unpublished tree either
+	$name = '';
+	if ($tree_id > 0) {
+		$name = db_fetch_cell_prepared("SELECT name
+			FROM graph_tree
+			WHERE id = ?
+			AND enabled = 'on'",
+			[$tree_id]);
+
+		if ($name === false || $name === null || $name === '') {
+			return;
+		}
+	}
+
 	$is_root = false;
 	if ($parent == -1) {
 		$parent  = 0;
 		$is_root = true;
 
 		if ($tree_id > 0) {
-			$name = db_fetch_cell_prepared("SELECT name
-				FROM graph_tree
-				WHERE id = ?
-				AND enabled = 'on'",
-				[$tree_id]);
-
-			if ($name === false || $name === null || $name === '') {
-				return;
-			}
-
 			print "<ul><li class='jstree-closed' id='tree_anchor-$tree_id' data-jstree='{ \"type\" : \"tree\" }'><a href='" . html_escape('graph_view.php?action=tree&node=tree_anchor-' . $tree_id). "'>" . html_escape($name) . "</a>\n";
 
 			$hierarchy = draw_dhtml_tree_level_graphing($tree_id, $parent);
