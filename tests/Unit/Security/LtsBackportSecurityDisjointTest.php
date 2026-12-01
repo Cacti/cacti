@@ -30,71 +30,7 @@
 
 $repoRoot = dirname(__DIR__, 3);
 
-/**
- * Extract a named PHP function definition from a source file without using eval().
- */
-function lts_extract_function(string $filePath, string $functionName) : string {
-	$src   = (string) file_get_contents($filePath);
-	$start = strpos($src, 'function ' . $functionName . '(');
-
-	if ($start === false) {
-		return '';
-	}
-
-	$bracePos = strpos($src, '{', $start);
-
-	if ($bracePos === false) {
-		return '';
-	}
-
-	$depth = 0;
-	$len   = strlen($src);
-
-	for ($i = $bracePos; $i < $len; $i++) {
-		if ($src[$i] === '{') {
-			$depth++;
-		} elseif ($src[$i] === '}') {
-			$depth--;
-
-			if ($depth === 0) {
-				return substr($src, $start, $i - $start + 1);
-			}
-		}
-	}
-
-	return '';
-}
-
-/**
- * Execute a self-contained PHP script in an isolated child process and decode JSON output.
- *
- * @return array<string, mixed>
- */
-function lts_run_isolated_php_json(string $code) : array {
-	$process = proc_open([PHP_BINARY], [
-		0 => ['pipe', 'r'],
-		1 => ['pipe', 'w'],
-		2 => ['pipe', 'w'],
-	], $pipes);
-
-	expect(is_resource($process))->toBeTrue();
-
-	fwrite($pipes[0], "<?php\nerror_reporting(E_ALL);\nini_set('display_errors', '0');\n" . $code);
-	fclose($pipes[0]);
-
-	$stdout = (string) stream_get_contents($pipes[1]);
-	$stderr = (string) stream_get_contents($pipes[2]);
-	fclose($pipes[1]);
-	fclose($pipes[2]);
-
-	$exitCode = proc_close($process);
-	expect($exitCode)->toBe(0, "Child PHP exited with {$exitCode}. STDERR: {$stderr}\nSTDOUT: {$stdout}");
-
-	$decoded = json_decode($stdout, true);
-	expect(is_array($decoded))->toBeTrue("Expected JSON object, got: {$stdout}\nSTDERR: {$stderr}");
-
-	return $decoded;
-}
+require_once dirname(__DIR__, 2) . '/Helpers/SecurityTestHelpers.php';
 
 test('auth_login.php rejects invalid or forged domain realms and orders remember-me cookies after login transition', function () use ($repoRoot) {
 	$file = $repoRoot . '/auth_login.php';
@@ -110,10 +46,10 @@ test('auth_login.php rejects invalid or forged domain realms and orders remember
 	expect($cookiePos)->not->toBeFalse();
 	expect($cookiePos)->toBeGreaterThan($transitionPos);
 
-	$fnSource = lts_extract_function($file, 'auth_login_is_valid_domain_realm');
+	$fnSource = cacti_test_extract_php_function($file, 'auth_login_is_valid_domain_realm');
 	expect($fnSource)->not->toBe('');
 
-	$result = lts_run_isolated_php_json(<<<PHP
+	$result = cacti_test_run_isolated_php_json(<<<PHP
 \$GLOBALS['mock_realms'] = [
 	'0'  => ['name' => 'Local'],
 	1001 => ['name' => 'Corp LDAP'],
@@ -173,12 +109,12 @@ test('cli/audit_database.php keeps DB credentials in a 0600 defaults file and es
 	expect($src)->not->toContain("' -p' . cacti_escapeshellarg(\$database_password)");
 	expect($src)->toContain('cacti_sizeof(report_audit_results()) ? 1 : 0');
 
-	$optFn = lts_extract_function($file, 'audit_database_option_value');
-	$defFn = lts_extract_function($file, 'audit_database_defaults_file');
+	$optFn = cacti_test_extract_php_function($file, 'audit_database_option_value');
+	$defFn = cacti_test_extract_php_function($file, 'audit_database_defaults_file');
 	expect($optFn)->not->toBe('');
 	expect($defFn)->not->toBe('');
 
-	$result = lts_run_isolated_php_json(<<<PHP
+	$result = cacti_test_run_isolated_php_json(<<<PHP
 {$optFn}
 {$defFn}
 \$escaped = audit_database_option_value("p\\a\"s\ns\rt\t");
@@ -222,19 +158,19 @@ PHP);
 test('remote_agent.php authorizes on REMOTE_ADDR and validates delegated effective_user accounts', function () use ($repoRoot) {
 	$file = $repoRoot . '/remote_agent.php';
 
-	$authFn = lts_extract_function($file, 'remote_client_authorized');
+	$authFn = cacti_test_extract_php_function($file, 'remote_client_authorized');
 	expect($authFn)->toContain("\$_SERVER['REMOTE_ADDR'] ?? false");
 	$authCodeOnly = preg_replace('~/\*.*?\*/~s', '', $authFn);
 	expect($authCodeOnly)->not->toContain('get_client_addr');
 
-	$graphFn = lts_extract_function($file, 'get_graph_data');
+	$graphFn = cacti_test_extract_php_function($file, 'get_graph_data');
 	expect($graphFn)->toContain("remote_agent_validate_effective_user(get_request_var('effective_user'))");
 	expect($graphFn)->toContain('http_response_code(403)');
 
-	$valFn = lts_extract_function($file, 'remote_agent_validate_effective_user');
+	$valFn = cacti_test_extract_php_function($file, 'remote_agent_validate_effective_user');
 	expect($valFn)->not->toBe('');
 
-	$result = lts_run_isolated_php_json(<<<PHP
+	$result = cacti_test_run_isolated_php_json(<<<PHP
 function db_fetch_cell_prepared(string \$sql, array \$params) {
 	\$users = [1 => 'on', 2 => '', 3 => null];
 	return \$users[\$params[0]] ?? false;
@@ -276,10 +212,10 @@ test('color.php hardens CSV import against SQLi/XSS, protects CSV export formula
 	expect($src)->toContain("cacti_csv_safe(\$color['name'])");
 	expect($src)->toContain("cacti_csv_safe(\$color['hex'])");
 
-	$fnSource = lts_extract_function($file, 'color_import_processor');
+	$fnSource = cacti_test_extract_php_function($file, 'color_import_processor');
 	expect($fnSource)->not->toBe('');
 
-	$result = lts_run_isolated_php_json(<<<PHP
+	$result = cacti_test_run_isolated_php_json(<<<PHP
 \$GLOBALS['executed'] = [];
 \$GLOBALS['existing'] = ['ABCDEF'];
 \$GLOBALS['allow_update'] = false;
@@ -352,10 +288,10 @@ test('graphs_items.php validates alpha, dashes, textalign, hard_return, and SHIF
 	expect($src)->toContain("'textalign', '^(left|right|justified|center)\$'");
 	expect($src)->toContain("'hard_return', '^((on)|)\$'");
 
-	$fnSource = lts_extract_function($file, 'graphs_items_value_pattern');
+	$fnSource = cacti_test_extract_php_function($file, 'graphs_items_value_pattern');
 	expect($fnSource)->not->toBe('');
 
-	$result = lts_run_isolated_php_json(<<<PHP
+	$result = cacti_test_run_isolated_php_json(<<<PHP
 define('GRAPH_ITEM_TYPE_TIC', 30);
 define('GRAPH_ITEM_TYPE_HRULE', 2);
 define('GRAPH_ITEM_TYPE_LINE1', 4);

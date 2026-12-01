@@ -66,7 +66,13 @@ if (cacti_sizeof($parms)) {
 
 		switch ($arg) {
 			case '--child':
-				$child = $value;
+				if (preg_match('/^[1-9]\d*$/D', $value) !== 1) {
+					print "ERROR: Child identifier must be a positive integer.\n\n";
+					display_help();
+					exit(1);
+				}
+
+				$child = (int) $value;
 				break;
 			case '-d':
 			case '--debug':
@@ -137,7 +143,8 @@ if ($child == false) {
 		$next_run_time = $boost_next_run_time;
 	}
 
-	$seconds_offset = read_config_option('boost_rrd_update_interval') * 60;
+	$interval_minutes = (int) read_config_option('boost_rrd_update_interval');
+	$seconds_offset   = ($interval_minutes > 0 ? $interval_minutes : 120) * 60;
 
 	$run_now = boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time);
 
@@ -301,28 +308,61 @@ function sig_handler($signo) {
 		case SIGINT:
 			cacti_log('WARNING: Boost Poller terminated by user', true, 'BOOST');
 
-			/* tell the main poller that we are done */
-			set_config_option('boost_poller_status', 'terminated - end time:' . date('Y-m-d H:i:s'));
-
 			if ($child) {
 				unregister_process('boost', 'child', $child, getmypid());
 			} else {
+				/* only the master owns the global Boost lifecycle status */
+				set_config_option('boost_poller_status', 'terminated - end time:' . date('Y-m-d H:i:s'));
 				unregister_process('boost', 'master', $config['poller_id'], getmypid());
 			}
 
-			exit;
-			break;
+			if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
+				if ($current_lock !== false && $child) {
+					db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . (int) $current_lock));
+				} elseif (!$child) {
+					db_execute('SELECT RELEASE_ALL_LOCKS()');
+				}
+			}
+
+			exit(1);
 		default:
 			/* ignore all other signals */
 	}
+}
 
-	if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
-		if ($current_lock !== false && $child) {
-			db_execute("SELECT RELEASE_LOCK('boost.single_ds.$current_lock')");
-		} elseif (!$child) {
-			db_execute("SELECT RELEASE_ALL_LOCKS()");
+/**
+ * boost_acquire_single_ds_lock - acquire the per-data-source MySQL named lock
+ * with a bounded retry loop and explicit handling for NULL/false error returns.
+ *
+ * @param  int $local_data_id The local_data_id to lock
+ * @param  int $max_attempts  Maximum 1-second GET_LOCK attempts before giving up
+ *
+ * @return bool True when the lock was acquired, false on error or timeout
+ */
+function boost_acquire_single_ds_lock($local_data_id, $max_attempts = 60) {
+	$lock_name     = 'boost.single_ds.' . (int) $local_data_id;
+	$lock_attempts = 0;
+
+	while ($lock_attempts < $max_attempts) {
+		$lock_result = db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)', array($lock_name));
+
+		if ($lock_result === '1' || $lock_result === 1) {
+			return true;
 		}
+
+		if ($lock_result === null || $lock_result === false) {
+			cacti_log("WARNING: Database error acquiring GET_LOCK '$lock_name' for local_data_id " . (int) $local_data_id, false, 'BOOST');
+
+			return false;
+		}
+
+		$lock_attempts++;
+		usleep(50000);
 	}
+
+	cacti_log("WARNING: Timed out acquiring GET_LOCK '$lock_name' for local_data_id " . (int) $local_data_id, false, 'BOOST');
+
+	return false;
 }
 
 function boost_kill_running_processes() {
@@ -330,13 +370,14 @@ function boost_kill_running_processes() {
 		FROM processes
 		WHERE tasktype = "boost"
 		AND pid != ?',
-		array(getmypid()));
+		[getmypid()]);
 
 	if (cacti_sizeof($processes)) {
-		foreach($processes as $p) {
-			cacti_log(sprintf('WARNING: Killing Boost %s PID %d due to another boost process starting.', ucfirst($p['taskname']), $p['pid']), true, 'BOOST');
-
-			posix_kill($p['pid'], SIGTERM);
+		foreach ($processes as $p) {
+			if (cacti_process_still_running($p['pid'])) {
+				cacti_log(sprintf('WARNING: Killing Boost %s PID %s due to another boost process starting.', ucfirst($p['taskname']), cacti_process_pid_for_log($p['pid'])), true, 'BOOST');
+				cacti_process_kill($p['pid'], null, 'BOOST');
+			}
 
 			unregister_process($p['tasktype'], $p['taskname'], $p['taskid'], $p['pid']);
 		}
@@ -534,7 +575,8 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 			set_config_option('boost_rrd_update_system_enable', 'on');
 		}
 
-		$seconds_offset = read_config_option('boost_rrd_update_interval') * 60;
+		$interval_minutes = (int) read_config_option('boost_rrd_update_interval');
+		$seconds_offset   = ($interval_minutes > 0 ? $interval_minutes : 120) * 60;
 
 		/* Initialize seconds offset, if not set to 2 hours */
 		if (empty($seconds_offset)) {
@@ -578,7 +620,7 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 			set_config_option('boost_next_run_time', $next_run_time);
 		}
 	} else {
-		$pollers = db_fetch_cell('SELECT COUNT(*) FROM pollers WHERE disabled = ""');
+		$pollers = db_fetch_cell('SELECT COUNT(*) FROM poller WHERE disabled = ""');
 
 		if ($pollers > 1) {
 			boost_debug('Someone attempted to disable boost through there are multiple Data Collectors Defined!');
@@ -826,8 +868,8 @@ function boost_process_local_data_ids($last_id, $child, $rrdtool_pipe) {
 			if (!$locked) {
 				/* acquire lock in order to prevent race conditions, only a problem pre-rrdtool 1.5 */
 				if (cacti_version_compare($rrdtool_version, '1.5', '<')) {
-					while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds." . $item['local_data_id'] . "', 1)")) {
-						usleep(50000);
+					if (!boost_acquire_single_ds_lock($item['local_data_id'])) {
+						continue;
 					}
 				}
 
@@ -862,20 +904,11 @@ function boost_process_local_data_ids($last_id, $child, $rrdtool_pipe) {
 				}
 
 				/* release the previous lock */
-				if (cacti_version_compare($rrdtool_version, '1.5', '<')) {
-					db_execute("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+				if (cacti_version_compare($rrdtool_version, '1.5', '<') && $current_lock !== false) {
+					db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . (int) $current_lock));
 				}
 
 				$current_lock = false;
-
-				/* acquire lock in order to prevent race conditions, only a problem pre-rrdtool 1.5 */
-				if (cacti_version_compare($rrdtool_version, '1.5', '<')) {
-					while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds." . $item['local_data_id'] . "', 1)")) {
-						usleep(50000);
-					}
-				}
-
-				$current_lock = $item['local_data_id'];
 
 				/* update the rrd for the previous local_data_id */
 				if ($vals_in_buffer) {
@@ -889,6 +922,17 @@ function boost_process_local_data_ids($last_id, $child, $rrdtool_pipe) {
 					$vals_in_buffer = 0;
 					$outarray = array();
 				}
+
+				/* acquire lock in order to prevent race conditions, only a problem pre-rrdtool 1.5 */
+				if (cacti_version_compare($rrdtool_version, '1.5', '<')) {
+					if (!boost_acquire_single_ds_lock($item['local_data_id'])) {
+						$locked = false;
+
+						continue;
+					}
+				}
+
+				$current_lock = $item['local_data_id'];
 
 				/* reset the rrd file path and templates, assume non multi output */
 				boost_timer('rrd_filename_and_template', BOOST_TIMER_START);
@@ -931,8 +975,8 @@ function boost_process_local_data_ids($last_id, $child, $rrdtool_pipe) {
 			}
 
 			/* don't generate error messages if the RRD has already been updated */
-			if ($time < $last_update && cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
-				cacti_log("WARNING: Stale Poller Data Found! Item Time:'" . $time . "', RRD Time:'" . $last_update . "' Ignoring Value!", true, 'BOOST', POLLER_VERBOSITY_HIGH);
+			if ($item['timestamp'] <= $last_update && cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
+				cacti_log("WARNING: Stale Poller Data Found! Item Time:'" . $item['timestamp'] . "', RRD Time:'" . $last_update . "' Ignoring Value!", true, 'BOOST', POLLER_VERBOSITY_HIGH);
 
 				$value = 'DNP';
 			} else {
@@ -1173,8 +1217,8 @@ function boost_process_local_data_ids($last_id, $child, $rrdtool_pipe) {
 		}
 
 		/* release the last lock */
-		if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
-			db_execute("SELECT RELEASE_LOCK('boost.single_ds." . $item['local_data_id'] . "')");
+		if (cacti_version_compare(get_rrdtool_version(), '1.5', '<') && $current_lock !== false) {
+			db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . (int) $current_lock));
 		}
 
 		$current_lock = false;
