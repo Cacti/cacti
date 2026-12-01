@@ -1,0 +1,668 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Child-process probe for TreeDeviceTemplateAggregateAlgoTest (#9018 port).
+ *
+ * Each scenario declares only the Cacti runtime fakes it needs, requires the
+ * real production library, exercises it and prints a JSON verdict. Running in
+ * its own process keeps these fakes away from the Pest collection process.
+ */
+
+error_reporting(E_ALL);
+
+$repo     = dirname(__DIR__, 2);
+$scenario = $argv[1] ?? '';
+
+require_once $repo . '/include/global_constants.php';
+
+function cacti_sizeof(mixed $v) : int {
+	return is_array($v) ? count($v) : 0;
+}
+
+function array_rekey(mixed $array, string $key, string|array $value) : array {
+	$ret = [];
+
+	if (is_array($array)) {
+		foreach ($array as $item) {
+			if (is_array($value)) {
+				foreach ($value as $v) {
+					$ret[$item[$key]][$v] = $item[$v];
+				}
+			} else {
+				$ret[$item[$key]] = $item[$value];
+			}
+		}
+	}
+
+	return $ret;
+}
+
+function cacti_log(...$args) : void {
+}
+
+function __(string $s, ...$args) : string {
+	return $args ? vsprintf($s, $args) : $s;
+}
+
+function htmle(mixed $s) : string {
+	return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+}
+
+switch ($scenario) {
+	case 'tree_get_main':
+		$GLOBALS['queries']      = [];
+		$GLOBALS['view_allowed'] = false;
+		$GLOBALS['tree_allowed'] = true;
+		$GLOBALS['tree_name']    = 'Secret Tree';
+
+		function is_view_allowed(string $view = 'show_tree') : bool {
+			return $GLOBALS['view_allowed'];
+		}
+
+		function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
+			return $GLOBALS['tree_allowed'];
+		}
+
+		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			$GLOBALS['queries'][] = ['sql' => $sql, 'params' => $params];
+
+			return $GLOBALS['tree_name'];
+		}
+
+		function draw_dhtml_tree_level_graphing(int $tree_id, int $parent = 0) : array {
+			return ['<ul><li>child</li></ul>'];
+		}
+
+		require_once $repo . '/lib/api_tree.php';
+
+		$run = static function () : string {
+			ob_start();
+			api_tree_get_main(5, -1);
+
+			return (string) ob_get_clean();
+		};
+
+		$out_no_view     = $run();
+		$queries_no_view = count($GLOBALS['queries']);
+
+		$GLOBALS['view_allowed'] = true;
+		$GLOBALS['tree_allowed'] = false;
+		$out_no_tree             = $run();
+		$queries_no_tree         = count($GLOBALS['queries']);
+
+		$GLOBALS['tree_allowed'] = true;
+		$GLOBALS['tree_name']    = false;
+		$out_disabled            = $run();
+		$disabled_sql            = $GLOBALS['queries'][0]['sql'];
+
+		$GLOBALS['tree_name'] = 'Prod Tree';
+		$out_allowed          = $run();
+
+		print json_encode([
+			'out_no_view'     => $out_no_view,
+			'queries_no_view' => $queries_no_view,
+			'out_no_tree'     => $out_no_tree,
+			'queries_no_tree' => $queries_no_tree,
+			'out_disabled'    => $out_disabled,
+			'disabled_sql'    => $disabled_sql,
+			'out_allowed'     => $out_allowed,
+		]);
+
+		break;
+	case 'tree_move_node':
+		$GLOBALS['selects'] = [];
+		$GLOBALS['updates'] = [];
+
+		function input_validate_input_number(mixed $value, string $variable_name = '') : void {
+		}
+
+		function set_config_option(string $name, mixed $value) : void {
+		}
+
+		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			return str_contains($sql, 'SELECT sort_type') ? TREE_ORDERING_NONE : 0;
+		}
+
+		function db_fetch_row_prepared(string $sql, array $params = []) : array {
+			return str_contains($sql, 'SELECT parent, graph_tree_id') ? ['parent' => 0, 'graph_tree_id' => 7] : [];
+		}
+
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			$GLOBALS['selects'][] = ['sql' => $sql, 'params' => $params];
+
+			return str_contains($sql, 'AND position >= ?') ? [['id' => 20], ['id' => 21]] : [];
+		}
+
+		function db_execute_prepared(string $sql, array $params = []) : bool {
+			$GLOBALS['updates'][] = ['sql' => $sql, 'params' => $params];
+
+			return true;
+		}
+
+		function db_execute(string $sql) : bool {
+			$GLOBALS['updates'][] = ['sql' => $sql, 'params' => []];
+
+			return true;
+		}
+
+		require_once $repo . '/lib/api_tree.php';
+
+		api_tree_move_node(7, 'tbranch:10', '#', 0);
+
+		print json_encode(['selects' => $GLOBALS['selects'], 'updates' => $GLOBALS['updates']]);
+
+		break;
+	case 'tree_delete_and_sort':
+		$GLOBALS['config_sets']   = 0;
+		$GLOBALS['deletes']       = [];
+		$GLOBALS['sort_queries']  = [];
+		$GLOBALS['batch_updates'] = [];
+
+		function set_config_option(string $name, mixed $value) : void {
+			if ($name === 'time_last_change_branch') {
+				$GLOBALS['config_sets']++;
+			}
+		}
+
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			if (str_contains($sql, 'SELECT id, host_id, local_graph_id')) {
+				return match ((int) $params[1]) {
+					1       => [['id' => 2, 'host_id' => 0, 'local_graph_id' => 0], ['id' => 3, 'host_id' => 10, 'local_graph_id' => 0]],
+					2       => [['id' => 4, 'host_id' => 11, 'local_graph_id' => 0], ['id' => 5, 'host_id' => 12, 'local_graph_id' => 0]],
+					default => [],
+				};
+			}
+
+			$GLOBALS['sort_queries'][] = ['sql' => $sql, 'params' => $params];
+
+			if (str_contains($sql, 'MIN(id) AS first_child')) {
+				return [['parent' => 100, 'first_child' => 200]];
+			}
+
+			if (str_contains($sql, 'SELECT id, title, position, sort_children_type')) {
+				return match ((int) $params[0]) {
+					0 => [
+						['id' => 100, 'title' => 'Beta', 'position' => 1, 'sort_children_type' => TREE_ORDERING_INHERIT],
+						['id' => 101, 'title' => 'Alpha', 'position' => 2, 'sort_children_type' => TREE_ORDERING_INHERIT],
+					],
+					100 => [
+						['id' => 200, 'title' => 'Child2', 'position' => 1, 'sort_children_type' => TREE_ORDERING_NONE],
+						['id' => 201, 'title' => 'Child1', 'position' => 2, 'sort_children_type' => TREE_ORDERING_NONE],
+					],
+					default => [],
+				};
+			}
+
+			return [];
+		}
+
+		function db_fetch_row_prepared(string $sql, array $params = []) : array {
+			return ($params[0] == 200) ? ['parent' => 100, 'graph_tree_id' => 1] : ['parent' => 0, 'graph_tree_id' => 1];
+		}
+
+		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			$GLOBALS['sort_queries'][] = ['sql' => $sql, 'params' => $params];
+
+			return TREE_ORDERING_NATURAL;
+		}
+
+		function db_execute_prepared(string $sql, array $params = []) : bool {
+			if (str_contains($sql, 'DELETE')) {
+				$GLOBALS['deletes'][] = ['sql' => $sql, 'params' => $params];
+			}
+
+			return true;
+		}
+
+		function db_execute(string $sql) : bool {
+			$GLOBALS['batch_updates'][] = $sql;
+
+			return true;
+		}
+
+		require_once $repo . '/lib/api_tree.php';
+
+		api_tree_delete_node_content(1, 1);
+
+		api_tree_sort_branch(0, 1, false, false);
+		$non_recursive_queries = $GLOBALS['sort_queries'];
+		$non_recursive_updates = $GLOBALS['batch_updates'];
+
+		$GLOBALS['sort_queries']  = [];
+		$GLOBALS['batch_updates'] = [];
+		api_tree_sort_branch(0, 1, false, true);
+
+		print json_encode([
+			'config_sets'                => $GLOBALS['config_sets'],
+			'deletes'                    => $GLOBALS['deletes'],
+			'non_recursive_min_queries'  => count(array_filter($non_recursive_queries, static fn (array $q) : bool => str_contains($q['sql'], 'MIN(id)'))),
+			'non_recursive_updates'      => $non_recursive_updates,
+			'recursive_ordering_lookups' => count(array_filter($GLOBALS['sort_queries'], static fn (array $q) : bool => str_contains($q['sql'], 'SELECT sort_children_type, parent'))),
+			'recursive_updates'          => $GLOBALS['batch_updates'],
+		]);
+
+		break;
+	case 'host_graph_list':
+		$GLOBALS['captured_where'] = [];
+
+		function grv(string $name, mixed $default = '') : mixed {
+			return '';
+		}
+
+		function read_config_option(string $name, bool $force = false) : mixed {
+			return '';
+		}
+
+		function read_user_setting(string $name, mixed $default = false, bool $force = false, int $user = 0) : mixed {
+			return 'off';
+		}
+
+		function html_transform_graph_template_ids(mixed $ids) : string {
+			return (string) $ids;
+		}
+
+		function naturally_sort_graphs(array $a, array $b) : int {
+			return strnatcasecmp($a['title_cache'], $b['title_cache']);
+		}
+
+		function get_allowed_graph_templates(string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int &$total_rows = 0) : array {
+			return [
+				['id' => '5', 'name' => 'Interface Traffic'],
+				['id' => '9', 'name' => 'CPU Usage'],
+			];
+		}
+
+		function get_allowed_graphs(string $sql_where = '', mixed $sql_order = '') : array {
+			$GLOBALS['captured_where'][] = $sql_where;
+
+			return [
+				['local_graph_id' => 10, 'title_cache' => 'A - Traffic', 'template_name' => 'Interface Traffic', 'graph_template_id' => 5],
+				['local_graph_id' => 11, 'title_cache' => 'B - CPU', 'template_name' => 'CPU Usage', 'graph_template_id' => 9],
+				['local_graph_id' => 12, 'title_cache' => 'C - Custom', 'template_name' => null, 'graph_template_id' => 0],
+			];
+		}
+
+		function get_allowed_aggregate_graphs(string $sql_where = '') : array {
+			return [];
+		}
+
+		require_once $repo . '/lib/html_tree.php';
+
+		get_host_graph_list(1, '5', -1, (string) HOST_GROUPING_GRAPH_TEMPLATE);
+		$all = get_host_graph_list(1, '-1', -1, (string) HOST_GROUPING_GRAPH_TEMPLATE);
+		get_host_graph_list(1, '0', -1, (string) HOST_GROUPING_GRAPH_TEMPLATE);
+
+		print json_encode([
+			'where_filtered' => $GLOBALS['captured_where'][0],
+			'where_all'      => $GLOBALS['captured_where'][1],
+			'where_zero'     => $GLOBALS['captured_where'][2],
+			'names'          => array_column($all, 'graph_template_name'),
+		]);
+
+		break;
+	case 'tree_level_graphing':
+		define('CACTI_PATH_LIBRARY', $repo . '/lib');
+		define('CACTI_PATH_URL', '/');
+
+		$unique_id                 = 0;
+		$GLOBALS['cell_queries']   = 0;
+		$GLOBALS['assoc_queries']  = [];
+
+		function strip_domain(string $hostname) : string {
+			return $hostname;
+		}
+
+		function read_user_setting(string $name, mixed $default = false, bool $force = false, int $user = 0) : mixed {
+			return 'off';
+		}
+
+		function get_allowed_tree_content(int $tree_id, int $parent = 0) : array {
+			return [
+				['id' => 10, 'site_id' => 0, 'host_id' => 0, 'title' => 'Branch A'],
+				['id' => 11, 'site_id' => 0, 'host_id' => 0, 'title' => 'Branch B'],
+				['id' => 12, 'site_id' => 0, 'host_id' => 101, 'hostname' => 'host-1', 'host_grouping_type' => 1],
+				['id' => 13, 'site_id' => 0, 'host_id' => 102, 'hostname' => 'host-2', 'host_grouping_type' => 1],
+				['id' => 14, 'site_id' => 5, 'host_id' => 0, 'sitename' => 'HQ'],
+			];
+		}
+
+		function get_allowed_site_devices(int $site_id, string $sql_where = '', string $sql_order = 'description') : array {
+			return [
+				['id' => 201, 'description' => 'sw1', 'host_template_id' => 1, 'host_template_name' => 'Switch', 'status' => HOST_UP],
+				['id' => 202, 'description' => 'sw2', 'host_template_id' => 1, 'host_template_name' => 'Switch', 'status' => HOST_DOWN],
+			];
+		}
+
+		function get_allowed_graph_templates(string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int &$total_rows = 0) : array {
+			return [];
+		}
+
+		function db_fetch_assoc(string $sql) : array {
+			$GLOBALS['assoc_queries'][] = $sql;
+
+			if (str_contains($sql, 'GROUP BY parent')) {
+				return [['parent' => 10, 'totals' => 2]];
+			}
+
+			if (str_contains($sql, 'FROM host')) {
+				return [['id' => 101, 'status' => HOST_UP], ['id' => 102, 'status' => HOST_DOWN]];
+			}
+
+			return [];
+		}
+
+		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			$GLOBALS['cell_queries']++;
+
+			return false;
+		}
+
+		require_once $repo . '/lib/html_tree.php';
+
+		$html = implode('', draw_dhtml_tree_level_graphing(1, 0));
+
+		print json_encode([
+			'cell_queries'        => $GLOBALS['cell_queries'],
+			'assoc_query_count'   => count($GLOBALS['assoc_queries']),
+			'has_branch_a_closed' => str_contains($html, "id='tbranch-10' class='jstree-closed'"),
+			'has_branch_b_open'   => str_contains($html, "id='tbranch-11' >"),
+			'has_host_up'         => str_contains($html, "class='deviceUp'"),
+			'has_host_down'       => str_contains($html, "class='deviceDown'"),
+			'class_unknown'       => get_device_leaf_class(1, '0'),
+			'class_missing'       => get_device_leaf_class(1, false),
+		]);
+
+		break;
+	case 'enable_devices':
+		$GLOBALS['buffer_calls'] = [];
+		$GLOBALS['cache_count']  = '5';
+		$GLOBALS['ds_count']     = 1200;
+
+		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			if (str_contains($sql, 'SELECT poller_id')) {
+				return 1;
+			}
+
+			if (str_contains($sql, 'COUNT(local_data_id)')) {
+				return $GLOBALS['cache_count'];
+			}
+
+			return 0;
+		}
+
+		function db_execute_prepared(string $sql, array $params = []) : bool {
+			return true;
+		}
+
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			return array_map(static fn (int $i) : array => ['id' => $i], range(1, $GLOBALS['ds_count']));
+		}
+
+		function update_poller_cache(mixed $local_data, bool $commit = false, int $poller_id = 1) : array {
+			return ['item_' . (is_array($local_data) ? $local_data['id'] : $local_data)];
+		}
+
+		function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$poller_items, int $poller_id = 1) : void {
+			$GLOBALS['buffer_calls'][] = ['ids' => count($local_data_ids), 'items' => count($poller_items)];
+		}
+
+		require_once $repo . '/lib/api_device.php';
+
+		api_device_enable_devices([10]);
+		$calls_when_populated = $GLOBALS['buffer_calls'];
+
+		$GLOBALS['cache_count'] = '0';
+		api_device_enable_devices([10]);
+
+		print json_encode(['when_populated' => $calls_when_populated, 'when_empty' => $GLOBALS['buffer_calls']]);
+
+		break;
+	case 'delete_graphs':
+		$GLOBALS['sql_log']        = [];
+		$GLOBALS['disassoc_calls'] = 0;
+		$GLOBALS['ds_removed']     = [];
+		$GLOBALS['agg_items']      = [10 => [99], 11 => [99]];
+		$GLOBALS['events']         = [];
+
+		function set_config_option(string $name, mixed $value) : void {
+		}
+
+		function api_plugin_hook_function(string $name, mixed $parm = null) : mixed {
+			return $parm;
+		}
+
+		function db_in_clause(string $sql_column, mixed $values, bool $numeric = true) : string {
+			$list = array_values(array_unique(array_map('intval', is_array($values) ? $values : explode(',', (string) $values))));
+
+			return '(' . $sql_column . ' IN (' . implode(',', $list) . '))';
+		}
+
+		function api_aggregate_disassociate(int $aggregate_graph_id, array $local_graph_ids) : void {
+			$GLOBALS['disassoc_calls']++;
+
+			foreach ($local_graph_ids as $lgid) {
+				$lgid                          = (int) $lgid;
+				$GLOBALS['events'][]           = 'disassoc:' . $lgid;
+				$GLOBALS['agg_items'][$lgid]   = array_values(array_diff($GLOBALS['agg_items'][$lgid] ?? [], [$aggregate_graph_id]));
+			}
+		}
+
+		function api_data_source_remove_multi(array $local_data_ids, bool $delete_files = true) : void {
+			$GLOBALS['events'][]     = 'ds_remove';
+			$GLOBALS['ds_removed'][] = array_values($local_data_ids);
+		}
+
+		function db_execute(string $sql) : bool {
+			return true;
+		}
+
+		function db_execute_prepared(string $sql, array $params = []) : bool {
+			return true;
+		}
+
+		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			return 0;
+		}
+
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			if (!str_contains($sql, 'aggregate_graphs_items')) {
+				return [];
+			}
+
+			$lgid = (int) ($params[0] ?? 0);
+
+			return array_map(static fn (int $ag) : array => ['aggregate_graph_id' => $ag], $GLOBALS['agg_items'][$lgid] ?? []);
+		}
+
+		function db_fetch_assoc(string $sql) : array {
+			$GLOBALS['events'][]  = 'sql';
+			$GLOBALS['sql_log'][] = $sql;
+
+			return str_contains($sql, 'COUNT(DISTINCT gti.local_graph_id)') ? [] : [['local_data_id' => 500]];
+		}
+
+		require_once $repo . '/lib/api_graph.php';
+
+		$ids = [10, 11];
+		api_delete_graphs($ids, 2, false);
+
+		print json_encode([
+			'disassoc_calls' => $GLOBALS['disassoc_calls'],
+			'events'         => $GLOBALS['events'],
+			'sql_log'        => $GLOBALS['sql_log'],
+			'ds_removed'     => $GLOBALS['ds_removed'],
+		]);
+
+		break;
+	case 'resequence_graphs':
+		$_SESSION            = [];
+		$GLOBALS['updates']  = [];
+
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			if (str_contains($sql, 'AND local_graph_id = 0')) {
+				return [['id' => 10, 'sequence' => 1], ['id' => 11, 'sequence' => 2]];
+			}
+
+			if (str_contains($sql, 'FROM graph_local')) {
+				return [['id' => 101], ['id' => 102], ['id' => 103]];
+			}
+
+			return [['id' => 1, 'local_graph_template_item_id' => 10], ['id' => 2, 'local_graph_template_item_id' => 11]];
+		}
+
+		function db_execute_prepared(string $sql, array $params = []) : bool {
+			$GLOBALS['updates'][] = ['sql' => $sql, 'params' => $params];
+
+			return true;
+		}
+
+		require_once $repo . '/lib/template.php';
+
+		resequence_graphs(5, 0, true);
+
+		print json_encode(['updates' => $GLOBALS['updates']]);
+
+		break;
+	case 'push_out_custom_data':
+		if (!defined('VALID_HOST_FIELDS')) {
+			define('VALID_HOST_FIELDS', '(hostname|host_id)');
+		}
+
+		$GLOBALS['inserts'] = [];
+
+		function db_qstr(mixed $s) : string {
+			return "'" . $s . "'";
+		}
+
+		function db_fetch_row_prepared(string $sql, array $params = []) : array {
+			return ['id' => 1, 'data_input_id' => 7];
+		}
+
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			if (str_contains($sql, 'WHERE hash IN')) {
+				return [];
+			}
+
+			if (str_contains($sql, 'SELECT data_template_data.id')) {
+				return [['id' => 100], ['id' => 101], ['id' => 102]];
+			}
+
+			if (str_contains($sql, 'local_data_template_data_id = 0')) {
+				return [['id' => 50, 'value' => 'new_val', 't_value' => '', 'type_code' => 'custom_arg']];
+			}
+
+			return [
+				['id' => 50, 'value' => 'old_1', 't_value' => '', 'type_code' => 'custom_arg', 'data_template_data_id' => 100, 'data_template_id' => 7, 'local_data_id' => 1000, 'host_id' => 3],
+				['id' => 50, 'value' => 'old_2', 't_value' => '', 'type_code' => 'custom_arg', 'data_template_data_id' => 101, 'data_template_id' => 7, 'local_data_id' => 1001, 'host_id' => 3],
+				['id' => 60, 'value' => 'stray', 't_value' => '', 'type_code' => 'custom_arg', 'data_template_data_id' => 102, 'data_template_id' => 7, 'local_data_id' => 1002, 'host_id' => 3],
+			];
+		}
+
+		function db_execute(string $sql) : bool {
+			$GLOBALS['inserts'][] = $sql;
+
+			return true;
+		}
+
+		require_once $repo . '/lib/template.php';
+
+		push_out_data_source_custom_data(7);
+
+		print json_encode(['inserts' => $GLOBALS['inserts']]);
+
+		break;
+	case 'aggregate_helpers':
+		$GLOBALS['queries'] = [];
+		$GLOBALS['deletes'] = [];
+
+		function db_fetch_row(string $sql) : array {
+			$GLOBALS['queries'][] = ['fn' => 'row', 'sql' => $sql, 'params' => []];
+
+			return [];
+		}
+
+		function db_fetch_row_prepared(string $sql, array $params = []) : array {
+			$GLOBALS['queries'][] = ['fn' => 'row_prepared', 'sql' => $sql, 'params' => $params];
+
+			if (str_contains($sql, 'FROM color_template_items') && $params[0] == 42) {
+				return ['sequence' => 9];
+			}
+
+			return [];
+		}
+
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			$GLOBALS['queries'][] = ['fn' => 'assoc', 'sql' => $sql, 'params' => $params];
+
+			return str_contains($sql, 'FROM aggregate_graphs_items AS pagi') ? [['aggregate_graph_id' => 88, 'local_graph_id' => 701]] : [];
+		}
+
+		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			$GLOBALS['queries'][] = ['fn' => 'cell', 'sql' => $sql, 'params' => $params];
+
+			if (str_contains($sql, 'SELECT id') && str_contains($sql, 'FROM aggregate_graphs')) {
+				return 88;
+			}
+
+			if (str_contains($sql, 'SELECT local_graph_id') && str_contains($sql, 'FROM aggregate_graphs')) {
+				return 555;
+			}
+
+			return 0;
+		}
+
+		function db_execute(string $sql) : bool {
+			$GLOBALS['deletes'][] = $sql;
+
+			return true;
+		}
+
+		function db_execute_prepared(string $sql, array $params = []) : bool {
+			$GLOBALS['deletes'][] = $sql;
+
+			return true;
+		}
+
+		require_once $repo . '/lib/aggregate.php';
+
+		$seq_found    = get_next_sequence(42, 'sequence', 'color_template_items', 'color_template_id=7', 'color_template_id');
+		$seq_missing  = get_next_sequence(99, 'sequence', 'color_template_items', 'color_template_id=7', 'color_template_id');
+		$stacked_zero = aggregate_is_stacked_graph(0);
+		aggregate_prune_graphs(555);
+
+		print json_encode([
+			'seq_found'    => $seq_found,
+			'seq_missing'  => $seq_missing,
+			'stacked_zero' => $stacked_zero,
+			'queries'      => $GLOBALS['queries'],
+			'deletes'      => $GLOBALS['deletes'],
+		]);
+
+		break;
+	default:
+		fwrite(STDERR, "unknown scenario: $scenario\n");
+
+		exit(2);
+}
