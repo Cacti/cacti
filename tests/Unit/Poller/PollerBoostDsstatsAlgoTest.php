@@ -566,6 +566,102 @@ test('boost_append_update_value emits timestamp lazily and prevents bare timesta
 	expect($outlen)->toBe(strlen($outbuf));
 });
 
+test('boost_load_multi_field_names queries once per data template, not per data source (#9016)', function () use ($repoRoot) : void {
+	$fn = algo_extract_function_body((string) file_get_contents($repoRoot . '/lib/boost.php'), 'boost_load_multi_field_names');
+	expect($fn)->not->toBeFalse();
+
+	// Run in a child process so the counting database stubs never shadow Cacti's real helpers.
+	$child = '<?php
+		$GLOBALS["calls"] = [];
+		$GLOBALS["fail"]  = false;
+
+		function db_fetch_assoc_prepared($sql, $params = []) {
+			$GLOBALS["calls"][] = [str_contains($sql, "poller_data_template_field_mappings") ? "template" : "instance", (int) $params[0]];
+
+			if ($GLOBALS["fail"]) {
+				return false;
+			}
+
+			if (str_contains($sql, "poller_data_template_field_mappings")) {
+				return $params[0] === 10 ? [
+					["data_name" => "in", "data_source_name" => "traffic_in"],
+					["data_name" => "out", "data_source_name" => "traffic_out"],
+				] : [];
+			}
+
+			return [["data_name" => "a", "data_source_name" => "ds_a"]];
+		}
+
+		function array_rekey($rows, $key, $value) {
+			$out = [];
+			foreach ($rows as $row) {
+				$out[$row[$key]] = $row[$value];
+			}
+			return $out;
+		}
+
+		' . $fn . '
+
+		$results = [];
+
+		foreach ([101, 102, 103, 104] as $ldi) {
+			$results["dt10"][] = boost_load_multi_field_names($ldi, 10);
+		}
+
+		foreach ([201, 202, 203] as $ldi) {
+			$results["dt20_empty"][] = boost_load_multi_field_names($ldi, 20);
+		}
+
+		foreach ([301, 301, 302] as $ldi) {
+			$results["manual"][] = boost_load_multi_field_names($ldi, 0);
+		}
+
+		$GLOBALS["fail"] = true;
+		$results["failed"][] = boost_load_multi_field_names(401, 30);
+		$results["failed"][] = boost_load_multi_field_names(402, 30);
+
+		echo json_encode(["calls" => $GLOBALS["calls"], "results" => $results]);
+	';
+
+	$proc = proc_open([PHP_BINARY], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	expect($proc)->not->toBeFalse();
+
+	fwrite($pipes[0], $child);
+	fclose($pipes[0]);
+
+	$stdout = stream_get_contents($pipes[1]);
+	$stderr = stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+
+	expect(proc_close($proc))->toBe(0, $stderr . $stdout);
+
+	$out = json_decode((string) $stdout, true);
+	expect($out)->toBeArray($stdout);
+
+	// One template query per data_template_id (including an empty mapping), and one
+	// per-instance query per distinct manual data source. A failed read is retried.
+	expect($out['calls'])->toBe([
+		['template', 10],
+		['template', 20],
+		['instance', 301],
+		['instance', 302],
+		['template', 30],
+		['template', 30],
+	]);
+
+	foreach ($out['results']['dt10'] as $result) {
+		expect($result)->toBe([['in' => 'traffic_in', 'out' => 'traffic_out'], []]);
+	}
+
+	foreach ($out['results']['dt20_empty'] as $result) {
+		expect($result)->toBe([[], []]);
+	}
+
+	expect($out['results']['manual'][0])->toBe([['a' => 'ds_a'], []]);
+	expect($out['results']['failed'])->toBe([[[], []], [[], []]]);
+});
+
 test('dsstats_rrdtool_execute waits via stream_select and stops only at complete status lines', function () : void {
 	$pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
 	expect($pair)->not->toBeFalse();

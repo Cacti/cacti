@@ -667,25 +667,6 @@ function boost_get_arch_table_names($latest_table = '') {
 }
 
 /**
- * boost_process_poller_output - grabs data from the 'poller_output' and 'poller_output_boost*'
- *   table and feeds to RRDtool for processing.  This function has been repurposed for a
- *   single local_data_id.  In the past, it was designed to handle one to many local_data_ids.
- *
- * The process works as follows:
- *
- * 1) Gather all the rows for the local_data_id from the archive tables on archive table
- *    at a time.
- * 2) Gather all the rows from the main boost table
- * 3) Delete those entries from all the aforementioned tables
- * 4) Merge the results together
- * 5) Process the entire result set
- *
- * @param  (int)      local_data_id - the local data id to update
- * @param  (resource) rrdtool_pipe - a pointer to the rrdtool process
- *
- * @return (void)
- */
-/**
  * boost_append_update_value - append one RRDtool update value to the buffer,
  *   emitting the pending timestamp prefix lazily so bare timestamps without
  *   values are never sent to rrdtool update.
@@ -714,52 +695,81 @@ function boost_append_update_value(string &$outbuf, int &$outlen, int|string|nul
  * boost_load_multi_field_names - load input field mappings and unused data source
  *   names for a multi-value Boost poller output item.
  *
+ * The Data Template dictates the field names for every one of its instances, so
+ * templated data sources (data_template_id > 0) resolve from the template-scoped
+ * poller_data_template_field_mappings table and are cached per data_template_id.
+ * Only the first data source of a template costs a query in this process; empty
+ * results are cached too. That table is built only from fields that are on a
+ * graph template, so templated sources need no separate unused-name list. This
+ * matches boost_process_local_data_ids() in poller_boost.php and
+ * process_poller_output() in lib/poller.php.
+ *
+ * Non-templated (data_template_id == 0) data sources are a rare exception and
+ * are resolved and cached per local_data_id. A failed read is never cached.
+ *
  * @param int $local_data_id    The local data source ID.
  * @param int $data_template_id The data template ID (0 for non-templated).
  *
  * @return array{0: array, 1: array} Tuple of [$rrd_field_names, $unused_data_source_names].
  */
 function boost_load_multi_field_names(int $local_data_id, int $data_template_id) : array {
+	static $template_cache = [];
+	static $nt_cache       = [];
+
 	if ($data_template_id > 0) {
-		$rrd_field_names = array_rekey(
-			db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dif.data_name
-				FROM graph_templates_item AS gti
-				INNER JOIN data_template_rrd AS dtr
-				ON gti.task_item_id = dtr.id
-				INNER JOIN data_input_fields AS dif
-				ON dtr.data_input_field_id = dif.id
-				WHERE dtr.local_data_id = ?',
-				[$local_data_id]),
-			'data_name', 'data_source_name'
-		);
+		if (!array_key_exists($data_template_id, $template_cache)) {
+			$rows = db_fetch_assoc_prepared('SELECT data_name, data_source_names AS data_source_name
+				FROM poller_data_template_field_mappings
+				WHERE data_template_id = ?',
+				[$data_template_id]);
 
-		$unused_data_source_names = array_rekey(
-			db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dtr.data_source_name
-				FROM data_template_rrd AS dtr
-				LEFT JOIN graph_templates_item AS gti
-				ON dtr.id = gti.task_item_id
-				WHERE dtr.local_data_id = ?
-				AND gti.task_item_id IS NULL',
-				[$local_data_id]),
-			'data_source_name', 'data_source_name'
-		);
-	} else {
-		$rrd_field_names = array_rekey(
-			db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dif.data_name
-				FROM data_template_rrd AS dtr
-				INNER JOIN data_input_fields AS dif
-				ON dtr.data_input_field_id = dif.id
-				WHERE dtr.local_data_id = ?',
-				[$local_data_id]),
-			'data_name', 'data_source_name'
-		);
+			if (!is_array($rows)) {
+				return [[], []];
+			}
 
-		$unused_data_source_names = [];
+			$template_cache[$data_template_id] = [array_rekey($rows, 'data_name', 'data_source_name'), []];
+		}
+
+		return $template_cache[$data_template_id];
 	}
 
-	return [$rrd_field_names, $unused_data_source_names];
+	if (!array_key_exists($local_data_id, $nt_cache)) {
+		$rows = db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dif.data_name
+			FROM data_template_rrd AS dtr
+			INNER JOIN data_input_fields AS dif
+			ON dtr.data_input_field_id = dif.id
+			WHERE dtr.local_data_id = ?',
+			[$local_data_id]);
+
+		if (!is_array($rows)) {
+			return [[], []];
+		}
+
+		$nt_cache[$local_data_id] = [array_rekey($rows, 'data_name', 'data_source_name'), []];
+	}
+
+	return $nt_cache[$local_data_id];
 }
 
+/**
+ * boost_process_poller_output - grabs data from the 'poller_output' and 'poller_output_boost*'
+ *   table and feeds to RRDtool for processing.  This function has been repurposed for a
+ *   single local_data_id.  In the past, it was designed to handle one to many local_data_ids.
+ *
+ * The process works as follows:
+ *
+ * 1) Gather all the rows for the local_data_id from the archive tables on archive table
+ *    at a time.
+ * 2) Gather all the rows from the main boost table
+ * 3) Delete those entries from all the aforementioned tables
+ * 4) Merge the results together
+ * 5) Process the entire result set
+ *
+ * @param  (int)      local_data_id - the local data id to update
+ * @param  (resource) rrdtool_pipe - a pointer to the rrdtool process
+ *
+ * @return (void)
+ */
 function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 	global $config, $database_default, $boost_sock, $boost_timeout, $debug, $get_memory, $memory_used;
 
