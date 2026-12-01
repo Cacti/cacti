@@ -200,7 +200,10 @@ test('#9017: link.php authenticates before loading the external link', function 
 test('#9017: include/auth.php only binds an enabled guest account and ends disabled guest sessions', function () {
 	$block = access_check_hardening_slice(access_check_hardening_source('include/auth.php'), 'if (isset($guest_account)) {', 'If we are a guest user in a non-guest area');
 
-	expect($block)->toContain('AND enabled = "on"')
+	/* get_guest_account() returns 0 for a disabled guest, which would skip revocation */
+	expect($block)->not->toContain('(int) get_guest_account()')
+		->and($block)->toMatch('/\$guest_user_id = \(int\) db_fetch_cell_prepared\(\'SELECT id\s+FROM user_auth\s+WHERE username = \?\s+OR id = \?\'/')
+		->and($block)->toContain('AND enabled = "on"')
 		->and($block)->toMatch('/if \(cacti_sizeof\(\$guest_user\)\) \{\s*\$_SESSION\[\'sess_user_id\'\] = \$guest_user_id;/')
 		->and($block)->toContain("\$current_user['enabled'] != 'on'")
 		->and($block)->toContain('cacti_session_destroy();')

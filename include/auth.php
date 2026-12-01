@@ -161,7 +161,14 @@ if ($auth_method != 0) {
 	 * the guest account.
 	 */
 	if (isset($guest_account)) {
-		$guest_user_id = (int) get_guest_account();
+		/* resolve the configured guest account whether or not it is enabled, since
+		 * get_guest_account() returns 0 once it is disabled and an existing guest
+		 * session must still be ended */
+		$guest_user_id = (int) db_fetch_cell_prepared('SELECT id
+			FROM user_auth
+			WHERE username = ?
+			OR id = ?',
+			array(read_config_option('guest_user'), read_config_option('guest_user')));
 
 		/* find guest user */
 		if ($guest_user_id > 0) {
