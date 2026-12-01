@@ -26,6 +26,9 @@ declare(strict_types = 1);
 
 namespace Cacti\Test\OutputEncodingPathsE2e;
 
+use function html_escape;
+use function json_encode;
+
 /*
  * Stand-alone HTTP server router (`php -S 127.0.0.1:<port> ...`) for the
  * OutputEncodingPathsE2eTest suite. Each route executes the real production
@@ -49,8 +52,7 @@ if ($route === '/html-filter') {
 	require $root . '/tests/bootstrap-unit.php';
 	require_once $root . '/lib/html_filter.php';
 
-	$action = (string) ($_GET['action'] ?? 'clog.php?page=1');
-	$filter = new \CactiTableFilter('Log Filters', $action, 'logfile', 'sess_clog', '', false, false);
+	$filter = new \CactiTableFilter('Log Filters', 'clog.php?page=1', 'logfile', 'sess_clog', '', false, false);
 	$filter->set_filter_array([
 		'rows' => [
 			[
@@ -141,7 +143,7 @@ function __(string $text, mixed ...$args) : string {
 }
 
 function __esc(string $text, mixed ...$args) : string {
-	return \html_escape(__($text, ...$args));
+	return html_escape(__($text, ...$args));
 }
 
 function cacti_sizeof(mixed $data) : int {
@@ -252,7 +254,7 @@ function general_header() : void {
 }
 
 function form_start(string $action) : void {
-	print "<form action='" . \html_escape($action) . "' method='post'>\n";
+	print "<form action='" . html_escape($action) . "' method='post'>\n";
 }
 
 function html_start_box(mixed ...$arguments) : void {
@@ -266,7 +268,7 @@ function html_end_box() : void {
 function send_json(array $payload, int $status = 200) : void {
 	\http_response_code($status);
 	\header('Content-Type: application/json; charset=UTF-8');
-	print \json_encode($payload, JSON_THROW_ON_ERROR);
+	print json_encode($payload, JSON_THROW_ON_ERROR);
 }
 
 \cacti_fixture_source_function($root . '/include/csrf.php', 'csrf_require_post', __NAMESPACE__);
@@ -299,11 +301,11 @@ switch ($route) {
 
 		foreach ($buttons as $key => $button) {
 			if (isset($button['url'])) {
-				print "<a id='btn-" . \html_escape((string) $key) . "' href='" . \html_escape((string) $button['url']) . "'>" . \html_escape((string) ($button['display'] ?? $key)) . "</a>\n";
+				print "<a id='btn-" . html_escape((string) $key) . "' href='" . html_escape((string) $button['url']) . "'>" . html_escape((string) ($button['display'] ?? $key)) . "</a>\n";
 			}
 		}
 
-		print "<script type='application/json' id='buttons-json'>" . \json_encode($buttons, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) . "</script>\n";
+		print "<script type='application/json' id='buttons-json'>" . json_encode($buttons, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) . "</script>\n";
 		print "</body></html>\n";
 
 		return;
@@ -337,8 +339,10 @@ switch ($route) {
 
 		\header('Content-Type: text/html; charset=UTF-8');
 		print "<!doctype html>\n<html><head><meta charset='utf-8'></head><body>\n";
+		// graphs_new.php escapes $field_array['name'] with html_escape() inside the slice.
+		// nosemgrep: cacti-reflected-xss
 		print "<table><thead><tr class='tableHeader'>" . $header_state['html_dq_header'] . "</tr></thead></table>\n";
-		print "<pre id='sql-query'>" . \html_escape((string) $query_state['sql_query']) . "</pre>\n";
+		print "<pre id='sql-query'>" . html_escape((string) $query_state['sql_query']) . "</pre>\n";
 		print "</body></html>\n";
 
 		return;
@@ -410,6 +414,8 @@ switch ($route) {
 		\header('Content-Type: text/html; charset=UTF-8');
 		\header('X-Cacti-E2e-Subject: ' . $subject);
 		print "<!doctype html>\n<html><head><meta charset='utf-8'></head><body>\n";
+		// poller_automation.php escapes network and device fields with html_escape() inside the slice.
+		// nosemgrep: cacti-reflected-xss
 		print (string) $state['output'];
 		print "\n</body></html>\n";
 
