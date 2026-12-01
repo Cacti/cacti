@@ -24,6 +24,12 @@
 
 require_once('./include/global.php');
 
+// External links enforce per-link realms (10000 + id) below; mark link.php
+// as requiring authentication without a static filename realm entry.
+$user_auth_realm_filenames['link.php'] = -1;
+
+require('./include/auth.php');
+
 $page = db_fetch_row_prepared('SELECT
 	id, title, style, contentfile, enabled, refresh
 	FROM external_links AS el

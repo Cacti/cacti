@@ -1315,6 +1315,10 @@ msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
+
+#: automation_graph_rules.php
 msgid "Click 'Continue' to Delete the following Graph Rule."
 msgstr ""
 
@@ -2570,6 +2574,10 @@ msgstr ""
 
 #: automation_tree_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph Tree automation"
+msgstr ""
+
+#: automation_tree_rules.php
+msgid "Invalid or restricted field specified in Graph Tree automation"
 msgstr ""
 
 #: automation_tree_rules.php

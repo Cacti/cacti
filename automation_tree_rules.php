@@ -317,10 +317,12 @@ function form_save() : void {
 		$save['operator']  = CactiValidator::validateInput((isrv('operator') ? gnrv('operator') : ''), 'operator', [new Assert\Regex('/^[0-9]+$/')], 3);
 		$save['pattern']   = CactiValidator::validateInput((isrv('pattern') ? gnrv('pattern') : ''), 'pattern', [], 3);
 
-		// Test for SQL injections
+		// Test for SQL injections and sensitive credential columns
 		$field_name = str_replace(['ht.', 'h.', 'gt.'], '', $save['field']);
 
-		if (!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name)) {
+		if (!cacti_automation_is_field_identifier($save['field']) ||
+			cacti_automation_is_sensitive_host_field($save['field']) ||
+			(!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name))) {
 			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Tree automation'), MESSAGE_LEVEL_ERROR);
 
 			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Tree automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
@@ -367,25 +369,37 @@ function form_save() : void {
 
 		$field_name = str_replace(['ht.', 'h.', 'gt.', 'gtg.'], '', $save['field']);
 
+		if (cacti_automation_is_sensitive_host_field($save['field'])) {
+			raise_message('sql_injection', __('Invalid or restricted field specified in Graph Tree automation'), MESSAGE_LEVEL_ERROR);
+
+			cacti_log(sprintf('ERROR: Restricted credential field specified in Graph Tree Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
+
+			header('Location: automation_tree_rules.php?header=false&action=edit&id=' . grv('id'));
+
+			exit;
+		}
+
 		$exists = db_fetch_cell_prepared('SELECT field_name
 			FROM host_snmp_cache
 			WHERE field_name = ?
 			LIMIT 1',
 			[$field_name]);
 
-		if (!$exists) {
-			// check the case where there is no entry in the host_snmp_cache table yet
-			if ("'$field_name'" != db_qstr($field_name)) {
-				if (!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name) && !db_column_exists('graph_templates_graph', $field_name)) {
-					raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph Tree automation'), MESSAGE_LEVEL_ERROR);
+		// require a plain, optionally alias-prefixed identifier; columns missing from host_snmp_cache must exist in the schema
+		if ($save['field'] != AUTOMATION_TREE_ITEM_TYPE_STRING && $save['field'] !== '' &&
+			(!cacti_automation_is_field_identifier($save['field']) ||
+			(!$exists &&
+			!db_column_exists('host', $field_name) &&
+			!db_column_exists('host_template', $field_name) &&
+			!db_column_exists('graph_templates', $field_name) &&
+			!db_column_exists('graph_templates_graph', $field_name)))) {
+			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph Tree automation'), MESSAGE_LEVEL_ERROR);
 
-					cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Tree Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
+			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Tree Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
 
-					header('Location: automation_tree_rules.php?header=false&action=edit&id=' . get_request_var('id'));
+			header('Location: automation_tree_rules.php?header=false&action=edit&id=' . grv('id'));
 
-					exit;
-				}
-			}
+			exit;
 		}
 
 		if (!is_error_message()) {

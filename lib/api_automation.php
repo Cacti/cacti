@@ -6666,3 +6666,42 @@ function api_networks_save(array $post) : mixed {
 
 	return false;
 }
+
+/**
+ * Returns true when an automation rule field targets a sensitive host SNMP
+ * credential column.
+ *
+ * @param string|null $field Field name, optionally prefixed with a table alias.
+ *
+ * @return bool
+ */
+function cacti_automation_is_sensitive_host_field(?string $field) : bool {
+	static $sensitive_host_columns = [
+		'snmp_community',
+		'snmp_username',
+		'snmp_password',
+		'snmp_auth_protocol',
+		'snmp_priv_passphrase',
+		'snmp_priv_protocol',
+		'snmp_context',
+		'snmp_engine_id',
+	];
+
+	$normalized = strtolower(trim($field ?? ''));
+	$dot        = strrpos($normalized, '.');
+	$column     = $dot !== false ? substr($normalized, $dot + 1) : $normalized;
+
+	return in_array($column, $sensitive_host_columns, true);
+}
+
+/**
+ * Returns true when an automation rule field is a plain column identifier with
+ * an optional ht., h., gt., gl. or gtg. table alias prefix.
+ *
+ * @param string $field Field name as submitted.
+ *
+ * @return bool
+ */
+function cacti_automation_is_field_identifier(string $field) : bool {
+	return preg_match('/^(?:(?:ht|h|gt|gl|gtg)\.)?[A-Za-z0-9_]+$/D', $field) === 1;
+}
