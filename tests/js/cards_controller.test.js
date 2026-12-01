@@ -409,3 +409,66 @@ test('drop targeting ignores a tall card from an earlier row and skips repeated 
 
 	card.X.dispatch('dragend');
 });
+
+test('drop targeting keeps a dragged card that is alone in its row in place', () => {
+	const { cards, doc } = loadCards();
+	const grid = new Element(doc, { class: 'ccGrid' });
+	// One card per row (a single-column grid, or full-width cards): A, B, C.
+	const card = {};
+	['A', 'B', 'C'].forEach((id, row) => {
+		card[id] = grid.appendChild(makeCard(doc, id, 1));
+		place(card[id], 0, row, 1);
+	});
+	cards.init(grid, {});
+
+	card.B.draggable = true;
+	card.B.dispatch('dragstart');
+
+	// Pointer over the left half of B's own row: B still occupies that row, so
+	// the drop stays between A and C rather than resolving to A's row above.
+	grid.dispatch('dragover', { clientX: 20, clientY: 130 });
+	assert.deepEqual(grid.children.map((c) => c.getAttribute('data-card')), ['A', 'B', 'C']);
+
+	// Over A's row, left of its centre: now B moves above A.
+	grid.dispatch('dragover', { clientX: 20, clientY: 20 });
+	assert.deepEqual(grid.children.map((c) => c.getAttribute('data-card')), ['B', 'A', 'C']);
+
+	card.B.dispatch('dragend');
+});
+
+test('a refresh deferred behind a grow that rejects or throws still runs once the grow settles', async () => {
+	for (const failure of ['reject', 'throw']) {
+		const { cards, doc } = loadCards();
+		const grid = new Element(doc, { class: 'ccGrid' });
+		grid.appendChild(makeCard(doc, 'a', 1));
+
+		let fail = null;
+		const fetches = [];
+		cards.init(grid, {
+			onResize() {
+				if (failure === 'throw') {
+					throw new Error('resize failed');
+				}
+
+				return new Promise((resolve, reject) => { fail = reject; });
+			},
+			fetchCard(id, state) {
+				fetches.push(state.height);
+
+				return cardMarkup(id, state.height);
+			},
+		});
+
+		clickTool(grid, 'grow');
+		clickTool(grid, 'refresh');
+		assert.deepEqual(fetches, [], failure + ': refresh must wait for the grow');
+
+		if (fail) {
+			fail(new Error('resize failed'));
+		}
+		await settle();
+		await settle();
+
+		assert.equal(fetches.length, 1, failure + ': the queued refresh must run exactly once');
+	}
+});
