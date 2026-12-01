@@ -88,10 +88,14 @@ test('PHP card widgets render finite bounds and omit invalid arcs, ranges and ma
 		const arc = card.locator('.ccGaugeValue');
 		await expect(arc).toHaveCount(1);
 		await expect(arc).toHaveAttribute('stroke-dasharray', expectedDash);
-		const bodyBox = await card.locator('.ccCardBody').boundingBox();
-		const svgBox = await card.locator('.ccGaugeSvg').boundingBox();
-		expect(svgBox.width).toBeGreaterThan(0);
-		expect(svgBox.right).toBeLessThanOrEqual(bodyBox.right + 1);
+		const geom = await card.evaluate((el) => {
+			const body = el.querySelector('.ccCardBody').getBoundingClientRect();
+			const svg = el.querySelector('.ccGaugeSvg').getBoundingClientRect();
+			return { body, svg };
+		});
+		expect(Number.isFinite(geom.svg.width) && geom.svg.width > 0).toBe(true);
+		expect(geom.svg.left).toBeGreaterThanOrEqual(geom.body.left - 1);
+		expect(geom.svg.right).toBeLessThanOrEqual(geom.body.right + 1);
 	}
 
 	// Non-finite and unknown bars clamp to 0px; normal and over-100% bars stay within track bounds.
