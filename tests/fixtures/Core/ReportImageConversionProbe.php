@@ -47,12 +47,12 @@ function unlink($filename) {
 	return \unlink($filename);
 }
 
-/* the two functions are declared with a space before the parenthesis, which
- * the shared source loader does not match */
+/* png2jpeg() and png2gif() wrap reports_convert_png_image(), so load all
+ * three; the shared source loader does not match every declaration style */
 $source = file_get_contents($root . '/lib/reports.php');
 
-foreach (array('png2jpeg', 'png2gif') as $function) {
-	if (!preg_match('/^function ' . $function . ' \(.*?^\}/ms', $source, $match, PREG_OFFSET_CAPTURE)) {
+foreach (array('reports_convert_png_image', 'png2jpeg', 'png2gif') as $function) {
+	if (!preg_match('/^function ' . $function . ' ?\(.*?^\}/ms', $source, $match, PREG_OFFSET_CAPTURE)) {
 		throw new \RuntimeException('Cannot locate source function ' . $function);
 	}
 
