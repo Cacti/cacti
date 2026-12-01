@@ -75,7 +75,8 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 		/* PHP 8.4 moved the driver constants onto Pdo\Mysql and 8.5 deprecates the
 		 * PDO:: spellings, so resolve whichever one this runtime owns. */
-		$found_rows_const = PHP_VERSION_ID >= 80400 ? 'Pdo\Mysql::ATTR_FOUND_ROWS' : 'PDO::MYSQL_ATTR_FOUND_ROWS';
+		$mysql_attr       = PHP_VERSION_ID >= 80400 ? 'Pdo\Mysql::ATTR_' : 'PDO::MYSQL_ATTR_';
+		$found_rows_const = $mysql_attr . 'FOUND_ROWS';
 
 		if (!defined($found_rows_const)) {
 			if (!empty($config['DEBUG_READ_CONFIG_OPTION'])) {
@@ -97,22 +98,22 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 		if ($db_ssl) {
 			if ($db_ssl_ca != '') {
 				if (file_exists($db_ssl_ca)) {
-					$flags[PDO::MYSQL_ATTR_SSL_CA] = $db_ssl_ca;
+					$flags[constant($mysql_attr . 'SSL_CA')] = $db_ssl_ca;
 				}
 			} elseif ($db_ssl_capath != '') {
 				if (is_dir($db_ssl_capath)) {
-					$flags[PDO::MYSQL_ATTR_SSL_CAPATH] = $db_ssl_capath;
+					$flags[constant($mysql_attr . 'SSL_CAPATH')] = $db_ssl_capath;
 				}
 			}
 
 			if ($db_ssl_verify_server_cert) {
-				$flags[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = $db_ssl_verify_server_cert;
+				$flags[constant($mysql_attr . 'SSL_VERIFY_SERVER_CERT')] = $db_ssl_verify_server_cert;
 			}
 
 			if ($db_ssl_key != '' && $db_ssl_cert != '') {
 				if (file_exists($db_ssl_key) && file_exists($db_ssl_cert)) {
-					$flags[PDO::MYSQL_ATTR_SSL_KEY]  = $db_ssl_key;
-					$flags[PDO::MYSQL_ATTR_SSL_CERT] = $db_ssl_cert;
+					$flags[constant($mysql_attr . 'SSL_KEY')]  = $db_ssl_key;
+					$flags[constant($mysql_attr . 'SSL_CERT')] = $db_ssl_cert;
 				}
 			}
 		}
