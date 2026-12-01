@@ -384,6 +384,23 @@ function reports_form_save() {
 		$save['id']                = get_nfilter_request_var('id');
 		$save['report_id']         = form_input_validate(get_nfilter_request_var('report_id'), 'report_id', '^[0-9]+$', false, 3);
 
+		/* the destination report, and the existing item when editing, must belong to the user */
+		if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) $save['report_id'], 'reports')) {
+			raise_message('permission_denied');
+			header('Location: ' . get_reports_page());
+			exit;
+		}
+
+		if (!isempty_request_var('id')) {
+			$existing_report_id = db_fetch_cell_prepared('SELECT report_id FROM reports_items WHERE id = ?', array($save['id']));
+
+			if ($existing_report_id === false || !cacti_authorize_resource($_SESSION['sess_user_id'], (int) $existing_report_id, 'reports')) {
+				raise_message('permission_denied');
+				header('Location: ' . get_reports_page());
+				exit;
+			}
+		}
+
 		if (isempty_request_var('id')) {
 			$save['sequence'] = db_fetch_cell_prepared('SELECT MAX(sequence)+1
 				FROM reports_items
@@ -528,6 +545,11 @@ function reports_form_actions() {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
+			/* list, and post back, only the reports the action branch above will act on */
+			if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) $matches[1], 'reports')) {
+				continue;
+			}
+
 			$reports_list .= '<li>' . html_escape(db_fetch_cell_prepared('SELECT name FROM reports WHERE id = ?', array($matches[1]))) . '</li>';
 
 			$reports_array[$i] = $matches[1];
@@ -642,7 +664,7 @@ function reports_send($id) {
 
 	if (!cacti_sizeof($report)) {
 		/* set error condition */
-	} elseif ($report['user_id'] == $_SESSION['sess_user_id']) {
+	} elseif ($report['user_id'] == $_SESSION['sess_user_id'] || is_realm_allowed(21)) {
 		reports_log(__FUNCTION__ . ', send now, report_id: ' . $id, false, 'REPORTS TRACE', POLLER_VERBOSITY_MEDIUM);
 
 		/* use report name as default EMail title */
@@ -849,7 +871,7 @@ function reports_item_validate() {
 						$valid = db_fetch_cell_prepared('SELECT id
 							FROM graph_local
 							WHERE graph_template_id = ?
-							AND id = ?',
+							AND host_id = ?',
 							array(get_request_var('graph_template_id'), get_request_var('host_id')));
 
 						if (empty($valid)) {
@@ -979,7 +1001,21 @@ function reports_item_edit() {
 		$report_item = db_fetch_row_prepared('SELECT *
 			FROM reports_items WHERE id = ?',
 			array(get_request_var('item_id')));
+
+		/* the item must belong to the requested report, and that report to the user */
+		if (!cacti_sizeof($report_item) || $report_item['report_id'] != get_request_var('id') ||
+			!cacti_authorize_resource($_SESSION['sess_user_id'], (int) $report_item['report_id'], 'reports')) {
+			raise_message('permission_denied');
+			header('Location: ' . get_reports_page());
+			exit;
+		}
 	} else {
+		if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('id'), 'reports')) {
+			raise_message('permission_denied');
+			header('Location: ' . get_reports_page());
+			exit;
+		}
+
 		$report_item['report_id']      = get_request_var('id');
 		$report_item['local_graph_id'] = 0;
 
@@ -1437,17 +1473,17 @@ function reports_item_edit() {
 		}
 
 		if (data.host_id) {
-			$('#host_id_input').val('<?php print __('None');?>');
+			$('#host_id_input').val(<?php print json_encode(__('None'));?>);
 			$('#host_id').val(0);
 		}
 
 		if (data.graph_template_id) {
-			$('#graph_template_id_input').val('<?php print __('None');?>');
+			$('#graph_template_id_input').val(<?php print json_encode(__('None'));?>);
 			$('#graph_template_id').val(0);
 		}
 
 		if (data.local_graph_id) {
-			$('#local_graph_id_input').val('<?php print __('None');?>');
+			$('#local_graph_id_input').val(<?php print json_encode(__('None'));?>);
 			$('#local_graph_id').val(0);
 		}
 	}
@@ -2138,7 +2174,7 @@ function reports() {
 
 	form_start(get_reports_page(), 'chk');
 
-	$nav = html_nav_bar(get_reports_page() . 'filter=' . get_request_var('filter') . '&host_id=' . get_request_var('host_id'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 10, __('Reports'), 'page', 'main');
+	$nav = html_nav_bar(get_reports_page() . '?filter=' . rawurlencode((string) get_request_var('filter')) . '&host_id=' . (int) get_request_var('host_id'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 10, __('Reports'), 'page', 'main');
 
 	print $nav;
 

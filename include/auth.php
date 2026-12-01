@@ -41,6 +41,11 @@ $auth_method = read_config_option('auth_method');
  */
 check_reset_no_authentication($auth_method);
 
+/* No Authentication mode no longer exists, so the request that migrates it uses Builtin too */
+if ($auth_method == 0) {
+	$auth_method = 1;
+}
+
 /**
  * Check to see if the Database Cacti version is different
  * from the installed Cacti version and start the install
@@ -322,7 +327,7 @@ if ($auth_method != 0) {
 				$title_body = '<p>' . __('There is an Installation or Upgrade in progress.') . '</p><p>' . __('Only Cacti Administrators with Install/Upgrade privilege may login at this time') . '</p>';
 			}
 			print "<!DOCTYPE html>\n";
-			print "<html>\n";
+			print "<html lang='" . CACTI_LOCALE . "' dir='" . get_locale_direction() . "'>\n";
 			print "<head>\n";
 			html_common_header($title_header);
 			print "</head>\n";

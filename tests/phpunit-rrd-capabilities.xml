@@ -7,11 +7,25 @@
     </source>
     <testsuites>
         <testsuite name="RrdCapabilities">
+            <file>Unit/DataCollection/DataQuery/WindowsQueryPathTest.php</file>
             <file>integration/AggregateCreationIntegrationTest.php</file>
             <file>Unit/Ui/Aggregate/AggregatePtileTypeTest.php</file>
             <file>Unit/Core/ScriptQueryPathTest.php</file>
             <file>Unit/Core/Php85CompatibilityTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
+            <file>Unit/Core/Rrd/RrdGraphItemColorTest.php</file>
+            <file>Unit/Core/Rrd/RrdAreaGradientTest.php</file>
+            <file>Unit/Core/Rrd/RrdGradientNamesTest.php</file>
+            <file>Unit/Ui/Colors/ColorSaveTest.php</file>
+            <file>Unit/Ui/Colors/ColorHexOutputTest.php</file>
+            <file>Unit/Ui/Colors/ColorInUseTest.php</file>
+            <file>Unit/Ui/Colors/ColorDuplicateHexTest.php</file>
+            <file>Unit/Ui/Colors/ColorMissingRowTest.php</file>
+            <file>Unit/Ui/Colors/ColorTemplateSyncTest.php</file>
+            <file>Unit/Ui/Colors/ColorDropdownOrderTest.php</file>
+            <file>Unit/Ui/Colors/ColorTemplateItemColorTest.php</file>
+            <file>Unit/Ui/Colors/GraphItemAlphaTest.php</file>
+            <file>Unit/Ui/Colors/ColorTemplateInUseTest.php</file>
             <file>Unit/Core/MessageCallersTest.php</file>
             <file>Unit/Security/Xss/RaiseMessageNameEscapeTest.php</file>
             <file>Unit/Core/Rrd/PollerOutputRetentionTest.php</file>
@@ -33,6 +47,7 @@
             <file>Unit/Security/Session/LogoutEverywhereSessionsTest.php</file>
             <file>Unit/Security/Import/ImportPackageLimitsTest.php</file>
             <file>Unit/Security/PathTraversal/ReportImageConversionTest.php</file>
+            <file>Unit/Security/Misc/ThemeNameHardeningTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

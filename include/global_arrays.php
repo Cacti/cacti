@@ -854,7 +854,8 @@ $device_change_fields = array(
 		'availability_method',
 		'device_threads',
 		'location',
-		'max_oids'
+		'max_oids',
+		'bulk_walk_size'
 	)
 );
 

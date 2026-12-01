@@ -884,7 +884,7 @@ function template_edit() {
 
 				// Data Query Key fields
 				if (data_input_field_always_checked($field['id'])) {
-					$message = __esc('This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations.');
+					$message = __esc('This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations.');
 
 					if (cacti_sizeof($data_input_data)) {
 						$old_value  = $data_input_data['value'];
@@ -1000,7 +1000,7 @@ function template_edit() {
 
 		$('.customDataCheckbox').find('input').on('change', function() {
 			if ($(this).prop('checked') == false) {
-				mixedReasonTitle = '<?php print __('Custom Data Warning Message');?>';
+				mixedReasonTitle = <?php print json_encode(__('Custom Data Warning Message'));?>;
 				mixedOnPage      = '<?php print __esc('WARNING: Data Loss can Occur');?>';
 				sessionMessage   = {
 					message: '<?php print __esc('After you uncheck this checkbox and then Save the Data Template, any existing Data Sources based on this Data Template will loose their Custom Data.  This can result in broken Data Collection and Graphs');?>',

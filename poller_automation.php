@@ -528,8 +528,9 @@ function discoverDevices($network_id, $thread) {
 						db_execute_prepared('UPDATE automation_ips
 							SET hostname = ?
 							WHERE ip_address = ?',
-							array($device['hostname'], $device['ip_address']));
+							[$netbios, $device['ip_address']]);
 
+						$device['hostname']      = $netbios;
 						$device['dnsname']       = $netbios;
 						$device['dnsname_short'] = $netbios;
 					}
@@ -569,8 +570,9 @@ function discoverDevices($network_id, $thread) {
 						db_execute_prepared('UPDATE automation_ips
 							SET hostname = ?
 							WHERE ip_address = ?',
-							array($device['hostname'], $device['ip_address']));
+							[$netbios, $device['ip_address']]);
 
+						$device['hostname']      = $netbios;
 						$device['dnsname']       = $netbios;
 						$device['dnsname_short'] = $netbios;
 					}
@@ -702,17 +704,17 @@ function discoverDevices($network_id, $thread) {
 
 						if ($snmp_sysName != '') {
 							$hostname = gethostbyaddr($device['ip_address']);
-							if ($hostname != $device['ip_address']) {
-								if (strpos($hostname, '.')) {
-									$hostname = substr($hostname, 0, strpos($hostname, '.') - 1);
-								}
+							if ($hostname === false) {
+								$hostname = $device['ip_address'];
+							} elseif ($hostname !== $device['ip_address'] && str_contains($hostname, '.')) {
+								$hostname = strstr($hostname, '.', true);
 							}
 
 							$isCactiSysName = db_fetch_cell_prepared('SELECT COUNT(*)
 								FROM host
 								WHERE snmp_sysName = ?
-								AND (hostname = ? OR hostname LIKE "' . $hostname . '%")',
-								array($snmp_sysName, $device['ip_address']));
+								AND (hostname = ? OR hostname = ? OR hostname LIKE ?)',
+								array($snmp_sysName, $device['ip_address'], $hostname, $hostname . '.%'));
 
 							if ($isCactiSysName) {
 								automation_debug(", Skipping sysName '" . $snmp_sysName . "' already in Cacti!\n");
@@ -1125,7 +1127,7 @@ function reportNetworkStatus($network_id, $old_devices) {
 						return false;
 					}
 
-					$details = db_fetch_cell_prepared('SELECT email_address AS notification_email, full_name
+					$details = db_fetch_row_prepared('SELECT email_address AS notification_email, full_name
 						FROM user_auth
 						WHERE id = ?',
 						array($admin_user));
@@ -1169,9 +1171,9 @@ function reportNetworkStatus($network_id, $old_devices) {
 
 			foreach ($new_devices as $device) {
 				$id = $device['ip'];
-				$html_line = '<tr><td>' . $device['hostname'] .
-					'</td><td>' . $device['ip'] .
-					'</td><td>' . (empty($device['sysName']) ? '<i><u>None</u></i>' : $device['sysName']) .
+				$html_line = '<tr><td>' . html_escape($device['hostname']) .
+					'</td><td>' . html_escape($device['ip']) .
+					'</td><td>' . (empty($device['sysName']) ? '<i><u>None</u></i>' : html_escape($device['sysName'])) .
 					'</td><td>' . ($device['snmp'] ? $font_up : $font_down) .
 					'</td><td>' . ($device['up'] ? $font_up : $font_down) .
 					'</td></tr>';
@@ -1212,9 +1214,9 @@ function reportNetworkStatus($network_id, $old_devices) {
 			}
 
 			$subject = 'Discovery of ' . $network['name'] . ' (' . $network['subnet_range'] . ') - ' . $status;
-			$output = '<h1>Discovery of ' . $network['name'] . '</h1><hr><br>' .
+			$output = '<h1>Discovery of ' . html_escape($network['name']) . '</h1><hr><br>' .
 				'<h2>Summary</h2><table>' .
-				'<tr><td>Network:</td><td>' . $network['subnet_range'] . '</td></tr>'.
+				'<tr><td>Network:</td><td>' . html_escape($network['subnet_range']) . '</td></tr>'.
 				'<tr><td>Started:</td><td>' . $network['last_started'] . '</td></tr>' .
 				'<tr><td>Duration:</td><td>' . intval($network['last_runtime']) . '</td></tr>' .
 				'<tr><td>Existing:</td><td>' . $count_exist . ' devices</td></tr>' .
@@ -1295,8 +1297,9 @@ function clearTask($network_id, $pid) {
 
 	db_execute_prepared('DELETE
 		FROM automation_ips
-		WHERE network_id = ?',
-		array($network_id));
+		WHERE pid = ?
+		AND network_id = ?',
+		[$pid, $network_id]);
 }
 
 /**

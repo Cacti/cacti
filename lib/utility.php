@@ -314,7 +314,10 @@ function update_poller_cache($data_source, $commit = false) {
 					$data_source_item_name = '';
 				}
 
-				$poller_items[] = api_poller_cache_item_add($data_source['host_id'], array(), $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				// get_full_script_path() has already logged why no command could be built
+				if ($script_path !== false) {
+					$poller_items[] = api_poller_cache_item_add($data_source['host_id'], array(), $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				}
 			} elseif ($data_input['type_id'] == DATA_INPUT_TYPE_SNMP) {
 				/* get the host override fields */
 				if (!isset($data_source['data_template_id'])) {
@@ -579,7 +582,7 @@ function update_poller_cache($data_source, $commit = false) {
 							}
 						}
 
-						if (isset($script_path)) {
+						if (isset($script_path) && $script_path !== false) {
 							$poller_items[] = api_poller_cache_item_add($data_source['host_id'], $host_fields, $data_source['id'], $data_input['rrd_step'], $action, get_data_source_item_name($output['data_template_rrd_id']), cacti_sizeof($outputs), $script_path);
 						}
 					}
@@ -899,6 +902,30 @@ function poller_update_poller_cache_from_buffer($local_data_ids, &$poller_items,
 }
 
 /**
+ * Returns the host table column that push_out_host() copies into a data source
+ * input field. A host field follows the device unless the data template enables
+ * 'Use Per-Data Source Value' and also supplies a value. A per-data source field
+ * that the template leaves empty, such as <ip> in the packaged 'Unix - Ping Host'
+ * template, still follows the device.
+ *
+ * @param array $template_field The data template input field, with its type_code,
+ *   t_value and value.
+ *
+ * @return string The host column to copy, or an empty string to leave the field alone.
+ */
+function push_out_host_field_column($template_field) {
+	if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', (string) $template_field['type_code'])) {
+		return '';
+	}
+
+	if ($template_field['t_value'] == 'on' && (string) $template_field['value'] !== '') {
+		return '';
+	}
+
+	return $template_field['type_code'] == 'host_id' ? 'id' : $template_field['type_code'];
+}
+
+/**
  * For a given data template, update all input data and the poller cache. Used as part of Cacti's
  * lib functionality.
  *
@@ -1000,30 +1027,13 @@ function push_out_host($host_id, $local_data_id = 0, $data_template_id = 0) {
 
 			/**
 			 * loop through each field contained in the data template and push out a host value if:
-			 * - the field is a valid "host field" and it's not set to be over-written
-			 * - in other words the t_value is not checked
+			 * - the field is a valid "host field" and the data template does not supply
+			 *   its own per-data source value for it
 			 */
 			if (cacti_sizeof($template_fields[$data_source['local_data_template_data_id']])) {
 				foreach ($template_fields[$data_source['local_data_template_data_id']] as $template_field) {
-					$update = false;
-					$field  = '';
-
-					// handle special case type_code
-					if ($template_field['type_code'] == 'host_id') {
-						$field = 'id';
-					}
-
-					// Only override if the template value is null as this point
-					if (preg_match('/^' . VALID_HOST_FIELDS . '$/i', $template_field['type_code'])) {
-						if ($template_field['t_value'] != 'on') {
-							// It's a valid host type-code
-							$update = true;
-
-							if ($template_field['type_code'] != 'host_id') {
-								$field = $template_field['type_code'];
-							}
-						}
-					}
+					$field  = push_out_host_field_column($template_field);
+					$update = ($field !== '');
 
 					if ($update) {
 						// Don't mess with a field that does not exist
@@ -1367,6 +1377,7 @@ function utilities_mysql_variable_capabilities() {
 		),
 		'innodb_buffer_pool_size' => array(
 			'description' => __('Total memory InnoDB uses to cache table and index data.'),
+			/* xgettext:no-php-format */
 			'settings'    => __('Bytes; commonly 25%-80% of total system memory.'),
 			'MariaDB'     => array(),
 			'MySQL'       => array(),

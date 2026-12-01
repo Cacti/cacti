@@ -56,6 +56,7 @@ if (isset_request_var('update_policy')) {
 
 		break;
 	case 'perm_remove':
+		csrf_require_post();
 		perm_remove();
 
 		break;
@@ -68,7 +69,7 @@ if (isset_request_var('update_policy')) {
 	case 'checkpass':
 		$error = secpass_check_pass(get_nfilter_request_var('password'));
 
-		if ($error == '') {
+		if ($error != '') {
 			print $error;
 		} else {
 			print 'ok';
@@ -2043,12 +2044,12 @@ function user_edit() {
 				$('#passconfirm').remove();
 			} else if ($('#password').val().length < minChars) {
 				$('#pass').remove();
-				$('#password').after('<span id="pass"><i class="badpassword fa fa-times"></i><span style="padding-left:4px;"><?php print __('Password Too Short')?></span></span>');
+				$('#password').after('<span id="pass"><i class="badpassword fa fa-times"></i><span style="padding-left:4px;">' + <?php print json_encode(__esc('Password Too Short'));?> + '</span></span>');
 			} else {
 				$.post('user_admin.php?action=checkpass', { password: $('#password').val(), password_confirm: $('#password_confirm').val(), __csrf_magic: csrfMagicToken } ).done(function(data) {
 					if (data == 'ok') {
 						$('#pass').remove();
-						$('#password').after('<span id="pass"><i class="goodpassword fa fa-check"></i><span style="padding-left:4px;"><?php print __('Password Validation Passes');?></span></span>');
+						$('#password').after('<span id="pass"><i class="goodpassword fa fa-check"></i><span style="padding-left:4px;">' + <?php print json_encode(__esc('Password Validation Passes'));?> + '</span></span>');
 						checkPasswordConfirm();
 					} else {
 						$('#pass').remove();
@@ -2062,10 +2063,10 @@ function user_edit() {
 			if ($('#password_confirm').val().length > 0) {
 				if ($('#password').val() != $('#password_confirm').val()) {
 					$('#passconfirm').remove();
-					$('#password_confirm').after('<span id="passconfirm"><i class="badpassword fa fa-times"></i><span style="padding-left:4px;"><?php print __('Passwords do Not Match');?></span></span>');
+					$('#password_confirm').after('<span id="passconfirm"><i class="badpassword fa fa-times"></i><span style="padding-left:4px;">' + <?php print json_encode(__esc('Passwords do Not Match'));?> + '</span></span>');
 				} else {
 					$('#passconfirm').remove();
-					$('#password_confirm').after('<span id="passconfirm"><i class="goodpassword fa fa-check"></i><span style="padding-left:4px;"><?php print __('Passwords Match');?></span></span>');
+					$('#password_confirm').after('<span id="passconfirm"><i class="goodpassword fa fa-check"></i><span style="padding-left:4px;">' + <?php print json_encode(__esc('Passwords Match'));?> + '</span></span>');
 				}
 			} else {
 				$('#passconfirm').remove();
