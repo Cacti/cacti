@@ -314,13 +314,13 @@ Cacti CHANGELOG
 -issue#8903: Parse --site-id in add_tree.php and save the site of a site node; describe the already-associated error in the add_data_query.php help; correct the spelling of Sunday in the Re-Index All Device Schedule option
 -issue#8922: Stop priming discovery addresses at the first failed insert, log the failure and end the run, so a network that fills the automation_ips MEMORY table is no longer scanned in part without an error
 -issue#8924: Fix broken core gettext domains, English source HTML/plural/typo defects, false php-format flags, and refresh locales/po/cacti.pot
+-issue#8965: Stop Remote Data Collectors pushing every poller_item row back to the main database each polling cycle, and keep each Remote Data Collector's rrd_next_step schedule when the main server replicates poller_item to it
 -issue#9021: Restore regular expression matching for automation device rules and harden automation discovery, DNS lookups, schedules and reports
 -issue#9041: Isolate browser test containers from the checkout and verify the poller certificate in Compose
 -issue#9045: Allow mass changes to the bulk walk size
 -issue#9058: Push device values into host fields that a data template marks 'Use Per-Data Source Value' but leaves empty, so Ping Host no longer polls with an empty address
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
--issue: Stop Remote Data Collectors pushing every poller_item row back to the main database each polling cycle, and keep each Remote Data Collector's rrd_next_step schedule when the main server replicates poller_item to it
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
 -feature#7364: Allow Users to Choose to Hide Graph Template on Site Trees
 -feature#7388: Allow admin to pass CSV file to change device script for bulk changes
