@@ -84,6 +84,8 @@ $GLOBALS['domains']          = $scenario['domains'];
 $GLOBALS['ldap_ok']          = $scenario['ldap_ok'];
 $GLOBALS['search_ok']        = $scenario['search_ok'];
 $GLOBALS['search_false']     = $scenario['search_false'];
+$GLOBALS['search_error_num'] = $scenario['search_error_num'];
+$GLOBALS['alert_calls']      = 0;
 $GLOBALS['auth_false']       = $scenario['auth_false'];
 $GLOBALS['auth_error_num']   = $scenario['auth_error_num'];
 $GLOBALS['user_row']         = $scenario['user_row'];
@@ -105,6 +107,15 @@ $error_msg = '';
 
 function get_nfilter_request_var($name, $default = '') {
 	return $GLOBALS['req'][$name] ?? $default;
+}
+
+/* integer validation, like the shipped helper's default FILTER_VALIDATE_INT */
+function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = array()) {
+	if (!isset($GLOBALS['req'][$name])) {
+		return '';
+	}
+
+	return filter_var($GLOBALS['req'][$name], FILTER_VALIDATE_INT);
 }
 
 function __(...$args) {
@@ -151,10 +162,20 @@ function domains_ldap_search_dn($username, $realm) {
 	}
 
 	if (empty($GLOBALS['search_ok'])) {
-		return array('error_num' => '14', 'error_text' => 'Unable to find users DN');
+		return array('error_num' => $GLOBALS['search_error_num'], 'error_text' => 'Search failed');
 	}
 
 	return array('error_num' => '0', 'error_text' => '', 'dn' => 'uid=' . $username . ',dc=example,dc=com');
+}
+
+function auth_ldap_search_account_failed($response) {
+	return is_array($response) && in_array((int) $response['error_num'], array(1, 16), true);
+}
+
+function auth_ldap_search_account_rejected($source, $error_text) {
+	$GLOBALS['alert_calls']++;
+
+	return 'contact support';
 }
 
 function domains_ldap_auth($username, $password = '', $dn = '', $realm = 0) {
@@ -232,7 +253,8 @@ PHP;
 	$harness .= "\t'user'          => \$user,\n";
 	$harness .= "\t'ldap_calls'    => \$GLOBALS['ldap_calls'],\n";
 	$harness .= "\t'lockout_calls' => \$GLOBALS['lockout_calls'],\n";
-	$harness .= "\t'copy_calls'    => \$GLOBALS['copy_calls']\n";
+	$harness .= "\t'copy_calls'    => \$GLOBALS['copy_calls'],\n";
+	$harness .= "\t'alert_calls'   => \$GLOBALS['alert_calls']\n";
 	$harness .= ']);' . "\n";
 
 	$file = tempnam(sys_get_temp_dir(), 'cacti_login_');
@@ -245,6 +267,7 @@ PHP;
 		'ldap_ok'         => true,
 		'search_ok'       => true,
 		'search_false'    => false,
+		'search_error_num' => '14',
 		'auth_false'      => false,
 		'auth_error_num'  => 1,
 		'user_row'        => [],

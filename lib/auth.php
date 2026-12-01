@@ -3904,6 +3904,49 @@ function local_auth_login_process($username) {
  *
  * @return array $user - The valid user information, or empty array if user must be created.
  */
+/**
+ * Tells whether an LDAP DN search failed because the directory rejected the
+ * search account (Specific Searching DN and password), or because that
+ * account is not configured. The user's own password is not checked by the
+ * search, so these failures are configuration errors rather than login attempts.
+ *
+ * @param mixed $response The response from Ldap::Search().
+ *
+ * @return bool True when the search account was rejected or is not configured.
+ */
+function auth_ldap_search_account_failed($response) {
+	if (!is_array($response) || !isset($response['error_num'])) {
+		return false;
+	}
+
+	return in_array((int) $response['error_num'], array(1, 16), true);
+}
+
+/**
+ * Records a rejected or missing LDAP search account as a critical error and
+ * notifies the primary administrator, at most once an hour.
+ *
+ * @param string $source     The authentication source, for example a domain name.
+ * @param string $error_text The directory error text.
+ *
+ * @return string The message to show the user.
+ */
+function auth_ldap_search_account_rejected($source, $error_text) {
+	cacti_log(sprintf('CRITICAL: The LDAP search account for %s was rejected or is not configured, so no LDAP user can log in: %s', $source, $error_text), false, 'AUTH');
+
+	/* notify once an hour rather than on every login attempt */
+	$last_alert = (int) read_config_option('ldap_search_account_alert', true);
+
+	if ($last_alert < time() - 3600) {
+		set_config_option('ldap_search_account_alert', time());
+
+		admin_email(__('Cacti LDAP Search Account Error'),
+			__('The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s', html_escape($source), html_escape($error_text)));
+	}
+
+	return __('Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support.');
+}
+
 function ldap_login_process($username) {
 	global $error, $error_msg;
 
@@ -3939,6 +3982,11 @@ function ldap_login_process($username) {
 			$error_msg = __('Access Denied!  Login Failed.');
 
 			cacti_log('LOGIN FAILED: LDAP Error: ' . $ldap_dn_search_response['error_text'], false, 'AUTH');
+
+			/* the search account, not the user, failed; this does not count toward the user's lockout */
+			if (auth_ldap_search_account_failed($ldap_dn_search_response)) {
+				$error_msg = auth_ldap_search_account_rejected(__('LDAP Authentication'), $ldap_dn_search_response['error_text']);
+			}
 		}
 
 		if (!$error) {
@@ -4030,6 +4078,11 @@ function domains_login_process($username) {
 			$error_msg = __('Access Denied!  Login Failed.');
 
 			cacti_log('LOGIN FAILED: LDAP Error: ' . (is_array($ldap_dn_search_response) ? $ldap_dn_search_response['error_text'] : 'No LDAP configuration for realm'), false, 'AUTH');
+
+			/* the search account, not the user, failed; this does not count toward the user's lockout */
+			if (auth_ldap_search_account_failed($ldap_dn_search_response)) {
+				$error_msg = auth_ldap_search_account_rejected(__('Domain %s', $realm - 1000), $ldap_dn_search_response['error_text']);
+			}
 		}
 
 		if (!$error) {

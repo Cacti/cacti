@@ -6203,6 +6203,7 @@ msgstr ""
 msgid "Web Basic Authentication"
 msgstr ""
 
+#: lib/auth.php
 #: include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr ""
@@ -20146,4 +20147,22 @@ msgstr ""
 
 #: vdef.php
 msgid "No VDEFs"
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "Domain %s"
+msgstr ""
+
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
+
+#: lib/auth.php
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr ""
