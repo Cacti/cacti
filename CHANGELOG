@@ -210,7 +210,6 @@ Cacti CHANGELOG
 -issue#8596: Keep device credentials out of Script Server and cmd.php log messages that describe a script's arguments
 -issue#8676: Store the first line of a script's output instead of U when the script ends its output with a newline
 -issue#8676: Keep device credentials out of the warnings logged when a script exits with an error
--issue#9021: Restore regular expression matching for automation device rules and harden automation discovery, DNS lookups, schedules and reports
 -issue#9041: Publish the initial Docker database configuration atomically after validating its settings
 -issue#9058: Push device values into host fields that a data template marks 'Use Per-Data Source Value' but leaves empty, so Ping Host no longer polls with an empty address
 -feature#8683: Extend the Card API chart-widget library (include/css/card-widgets.css) with gauge min/max ticks (.ccGaugeTick), a bullet historical-average marker (.ccBulletAvgMarker) and status-pill severity colours (.ccPill--up/--warn/--down/--none), so card bodies can draw these richer primitives from the shared .cc* contract

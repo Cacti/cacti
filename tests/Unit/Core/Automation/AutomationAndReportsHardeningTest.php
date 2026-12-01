@@ -521,3 +521,93 @@ describe('html_reports validation, permissions, and pagination', function () use
 		expect($body)->toContain('is_reports_admin()');
 	});
 });
+
+describe('reports standalone graph permissions', function () use ($repoRoot) {
+	it('keeps an allowed graph without a template when the report owner can see no graph templates', function () use ($repoRoot) {
+		$child = <<<'PHP'
+			$source = file_get_contents(__REPORTS__);
+			$dir    = sys_get_temp_dir() . '/cacti-report-standalone-' . getmypid();
+			@mkdir($dir);
+			foreach (['global_arrays.php', 'data_query.php', 'html_tree.php', 'html_utility.php'] as $file) {
+				file_put_contents("$dir/$file", "<?php\n");
+			}
+
+			define('CACTI_PATH_INCLUDE', $dir);
+			define('CACTI_PATH_LIBRARY', $dir);
+			define('REPORTS_OUTPUT_STDOUT', 1);
+			define('HOST_GROUPING_GRAPH_TEMPLATE', 1);
+			define('HOST_GROUPING_DATA_QUERY_INDEX', 2);
+			$config    = ['include_path' => $dir, 'library_path' => $dir];
+			$alignment = [1 => 'left'];
+
+			function __($text, ...$args) { return $text; }
+			function html_escape($text) { return htmlspecialchars((string) $text); }
+			function htmle($text) { return htmlspecialchars((string) $text); }
+			function read_user_setting($name, $default = false) { return 0; }
+			function get_timespan(&$span, $time, $timespan, $first) { $span = ['begin_now' => 0, 'end_now' => 0]; }
+			function db_qstr_rlike($regex) { return "RLIKE ''"; }
+			function cacti_sizeof($value) { return is_countable($value) ? count($value) : 0; }
+			function array_rekey($rows, $key, $value) {
+				$out = [];
+				foreach ($rows as $row) {
+					$out[$row[$key]] = $row[$value];
+				}
+				return $out;
+			}
+			function necturally_sort_graphs($a, $b) { return strnatcasecmp($a['title_cache'], $b['title_cache']); }
+			function reports_graph_area($graphs, ...$rest) { return 'GRAPHS[' . implode(',', array_column($graphs, 'local_graph_id')) . ']'; }
+			function is_device_allowed($id, $user = 0) { return true; }
+			function is_graph_allowed($id, $user = 0) { return (int) $id === 101; }
+
+			/* mirrors get_allowed_graph_templates(): ID 0 asks whether any real template is visible */
+			function is_graph_template_allowed($id, $user = 0) {
+				return $id > 0 ? in_array((int) $id, $GLOBALS['visible_templates'], true) : count($GLOBALS['visible_templates']) > 0;
+			}
+
+			function db_fetch_cell_prepared($sql, $params = []) {
+				if (str_contains($sql, 'SELECT host_id')) { return 5; }
+				if (str_contains($sql, 'h.description')) { return 'router'; }
+				return '';
+			}
+			function db_fetch_assoc_prepared($sql, $params = []) {
+				if (str_contains($sql, 'graph_templates AS gt')) { return []; }
+				if (str_contains($sql, 'FROM graph_tree_items')) {
+					return [['id' => 10, 'local_graph_id' => 0, 'host_id' => 5, 'host_grouping_type' => HOST_GROUPING_GRAPH_TEMPLATE, 'title' => '']];
+				}
+				if (str_contains($sql, 'gl.graph_template_id = ?') && (int) $params[0] === 0) {
+					return [['local_graph_id' => 101, 'title_cache' => 'Allowed'], ['local_graph_id' => 102, 'title_cache' => 'Denied']];
+				}
+				return [];
+			}
+			function db_fetch_assoc($sql) { return []; }
+			function db_fetch_row($sql) { return []; }
+			function db_fetch_cell($sql) { return ''; }
+
+			foreach (['reports_expand_device', 'reports_expand_tree'] as $function) {
+				preg_match('/^function ' . $function . ' ?\(.*?^\}$/ms', $source, $match);
+				eval($match[0]);
+			}
+
+			$GLOBALS['visible_templates'] = [];
+			$report = ['user_id' => 7];
+			$item   = ['graph_template_id' => -1, 'graph_name_regexp' => '', 'timespan' => 0, 'align' => 1, 'font_size' => 10, 'tree_id' => 1, 'branch_id' => 10, 'tree_cascade' => 'on'];
+
+			$result = [
+				'device' => reports_expand_device($report, $item, 5, REPORTS_OUTPUT_STDOUT, true, 'classic'),
+				'tree'   => reports_expand_tree($report, $item, 10, REPORTS_OUTPUT_STDOUT, true, 'classic', false),
+			];
+
+			array_map('unlink', glob("$dir/*.php"));
+			rmdir($dir);
+
+			echo json_encode($result);
+			PHP;
+
+		$result = automation_reports_run_isolated(str_replace('__REPORTS__', var_export($repoRoot . '/lib/reports.php', true), $child));
+
+		expect($result['device'])->toContain('GRAPHS[101]')
+			->and($result['device'])->not->toContain('102')
+			->and($result['tree'])->toContain('GRAPHS[101]')
+			->and($result['tree'])->not->toContain('102');
+	});
+});
