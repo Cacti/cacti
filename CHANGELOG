@@ -314,7 +314,7 @@ Cacti CHANGELOG
 -issue#8903: Parse --site-id in add_tree.php and save the site of a site node; describe the already-associated error in the add_data_query.php help; correct the spelling of Sunday in the Re-Index All Device Schedule option
 -issue#8922: Stop priming discovery addresses at the first failed insert, log the failure and end the run, so a network that fills the automation_ips MEMORY table is no longer scanned in part without an error
 -issue#8924: Fix broken core gettext domains, English source HTML/plural/typo defects, false php-format flags, and refresh locales/po/cacti.pot
--issue#9010: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
+-issue#9010: Match device descriptions and IP addresses exactly by default in remove_device.php, use --regex for regular expressions, and require --id when an exact description or IP matches more than one device
 -issue#9021: Restore regular expression matching for automation device rules and harden automation discovery, DNS lookups, schedules and reports
 -issue#9041: Isolate browser test containers from the checkout and verify the poller certificate in Compose
 -issue#9045: Allow mass changes to the bulk walk size
