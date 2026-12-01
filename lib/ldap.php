@@ -424,12 +424,9 @@ class Ldap {
 		$this->search_filter     = read_config_option('ldap_search_filter');
 		$this->specific_dn       = read_config_option('ldap_specific_dn');
 		$this->specific_password = read_config_option('ldap_specific_password');
-
-		return true;
 	}
 
 	function __destruct() {
-		return true;
 	}
 
 	function ErrorHandler($level, $message, $file, $line, $context = []) {
