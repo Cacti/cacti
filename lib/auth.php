@@ -4035,6 +4035,49 @@ function basic_auth_login_process(string $username) : array {
 }
 
 /**
+ * Tells whether an LDAP DN search failed because the directory rejected the
+ * search account (Specific Searching DN and password), or because that
+ * account is not configured. The user's own password is not checked by the
+ * search, so these failures are configuration errors rather than login attempts.
+ *
+ * @param mixed $response The response from Ldap::Search().
+ *
+ * @return bool True when the search account was rejected or is not configured.
+ */
+function auth_ldap_search_account_failed(mixed $response) : bool {
+	if (!is_array($response) || !isset($response['error_num'])) {
+		return false;
+	}
+
+	return in_array((int) $response['error_num'], [1, 16], true);
+}
+
+/**
+ * Records a rejected or missing LDAP search account as a critical error and
+ * notifies the primary administrator, at most once an hour.
+ *
+ * @param string $source     The authentication source, for example the Login Provider name.
+ * @param string $error_text The directory error text.
+ *
+ * @return string The message to show the user.
+ */
+function auth_ldap_search_account_rejected(string $source, string $error_text) : string {
+	cacti_log(sprintf('CRITICAL: The LDAP search account for %s was rejected or is not configured, so no LDAP user can log in: %s', $source, $error_text), false, 'AUTH');
+
+	// Notify once an hour rather than on every login attempt.
+	$last_alert = (int) read_config_option('ldap_search_account_alert', true);
+
+	if ($last_alert < time() - 3600) {
+		set_config_option('ldap_search_account_alert', time());
+
+		admin_email(__('Cacti LDAP Search Account Error'),
+			__('The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s', html_escape($source), html_escape($error_text)));
+	}
+
+	return __('Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support.');
+}
+
+/**
  * Login through a Login Provider (LDAP, Active Directory, SAML2, or OpenID).
  *
  * SAML2 and OpenID are redirect-only flows and cannot authenticate from a
