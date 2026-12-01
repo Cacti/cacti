@@ -70,9 +70,9 @@ function api_delete_graphs(&$local_graph_ids, $delete_type) {
 
 			api_graph_remove_multi($local_graph_ids);
 
-			/* Remove orphaned data sources */
+			/* Remove data sources that no surviving non-aggregate graph uses through any of their items */
 			$data_sources = array_rekey(
-				db_fetch_assoc('SELECT DISTINCT dtd.local_data_id
+				db_fetch_assoc('SELECT dtd.local_data_id
 					FROM data_template_data AS dtd
 					INNER JOIN data_template_rrd AS dtr
 					ON dtd.local_data_id=dtr.local_data_id
@@ -84,8 +84,9 @@ function api_delete_graphs(&$local_graph_ids, $delete_type) {
 						WHERE ag.local_graph_id = gti.local_graph_id
 					)
 					WHERE ' . array_to_sql_or($all_data_sources, 'dtd.local_data_id') . '
-					AND gti.local_graph_id IS NULL
-					AND dtd.local_data_id > 0'),
+					AND dtd.local_data_id > 0
+					GROUP BY dtd.local_data_id
+					HAVING COUNT(gti.local_graph_id) = 0'),
 				'local_data_id', 'local_data_id'
 			);
 

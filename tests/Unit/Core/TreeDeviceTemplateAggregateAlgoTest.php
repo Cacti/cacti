@@ -240,14 +240,21 @@ require_once $libFile;
 \$GLOBALS['tree_name'] = 'Prod Tree';
 \$outAllowed = \$run();
 
+// a branch expansion request for an unpublished tree must return nothing either
+\$GLOBALS['tree_name'] = false;
+ob_start();
+api_tree_get_main(5, 7);
+\$outDisabledBranch = (string) ob_get_clean();
+
 echo json_encode([
-	'outNoView'     => \$outNoView,
-	'queriesNoView' => \$queriesNoView,
-	'outNoTree'     => \$outNoTree,
-	'queriesNoTree' => \$queriesNoTree,
-	'outDisabled'   => \$outDisabled,
-	'disabledSql'   => \$disabledSql,
-	'outAllowed'    => \$outAllowed,
+	'outNoView'         => \$outNoView,
+	'queriesNoView'     => \$queriesNoView,
+	'outNoTree'         => \$outNoTree,
+	'queriesNoTree'     => \$queriesNoTree,
+	'outDisabled'       => \$outDisabled,
+	'disabledSql'       => \$disabledSql,
+	'outAllowed'        => \$outAllowed,
+	'outDisabledBranch' => \$outDisabledBranch,
 ]);
 PHP);
 
@@ -259,6 +266,7 @@ PHP);
 	expect($result['disabledSql'])->toContain("enabled = 'on'");
 	expect($result['outAllowed'])->toContain('Prod Tree');
 	expect($result['outAllowed'])->toContain('</li></ul>');
+	expect($result['outDisabledBranch'])->toBe('');
 });
 
 test('api_tree_move_node scopes sibling renumbering by graph_tree_id and ORDER BY position', function () use ($repoRoot) : void {
@@ -318,6 +326,67 @@ PHP);
 	$moveBody = pr4ExtractFunctionBody((string) file_get_contents($repoRoot . '/lib/api_tree.php'), 'function api_tree_move_node(');
 	expect(substr_count($moveBody, 'api_tree_renumber_siblings($tree_id, $pdata[\'leaf_id\'], $data[\'leaf_id\'], $new_position)'))->toBe(2);
 	expect(substr_count($moveBody, 'api_tree_sort_branch($data[\'leaf_id\'], $tree_id, true, false)'))->toBe(2);
+});
+
+test('moving an inheriting branch under a new parent re-sorts its children by the new ordering', function () use ($repoRoot) : void {
+	$libFile = var_export($repoRoot . '/lib/api_tree.php', true);
+
+	$result = pr4RunPhpProbe(<<<PHP
+define('TREE_ORDERING_INHERIT', 0);
+define('TREE_ORDERING_NONE', 1);
+define('TREE_ORDERING_ALPHABETIC', 2);
+define('TREE_ORDERING_NUMERIC', 3);
+define('TREE_ORDERING_NATURAL', 4);
+
+\$GLOBALS['pdo'] = new PDO('sqlite::memory:');
+\$GLOBALS['pdo']->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+\$GLOBALS['pdo']->exec("CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, parent INTEGER NOT NULL DEFAULT 0,
+	position INTEGER, graph_tree_id INTEGER NOT NULL DEFAULT 0, local_graph_id INTEGER NOT NULL DEFAULT 0,
+	title TEXT NOT NULL DEFAULT '', host_id INTEGER NOT NULL DEFAULT 0, site_id INTEGER NOT NULL DEFAULT 0,
+	sort_children_type INTEGER NOT NULL DEFAULT 0)");
+\$GLOBALS['pdo']->exec('CREATE TABLE graph_tree (id INTEGER PRIMARY KEY, sort_type INTEGER NOT NULL DEFAULT 1)');
+\$GLOBALS['pdo']->exec('CREATE TABLE sites (id INTEGER PRIMARY KEY, name TEXT)');
+\$GLOBALS['pdo']->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, description TEXT)');
+\$GLOBALS['pdo']->exec('CREATE TABLE graph_templates_graph (local_graph_id INTEGER, title_cache TEXT)');
+\$GLOBALS['pdo']->exec('INSERT INTO graph_tree (id, sort_type) VALUES (1, 1)');
+// PA(30) sorts alphabetically, PN(31) keeps manual order; M(32) inherits and holds c, b, a
+\$GLOBALS['pdo']->exec("INSERT INTO graph_tree_items (id, parent, position, graph_tree_id, title, sort_children_type) VALUES
+	(30, 0, 1, 1, 'PA', 2), (31, 0, 2, 1, 'PN', 1), (32, 31, 1, 1, 'M', 0),
+	(33, 32, 1, 1, 'c', 0), (34, 32, 2, 1, 'b', 0), (35, 32, 3, 1, 'a', 0)");
+
+function tree_probe_run(\$sql, \$params) {
+	\$statement = \$GLOBALS['pdo']->prepare(\$sql);
+	\$statement->execute(array_values(\$params));
+	return \$statement;
+}
+function input_validate_input_number(&\$v) { return true; }
+function cacti_log(\$msg, \$out = false) {}
+function set_config_option(\$k, \$v) {}
+function db_fetch_cell_prepared(\$sql, \$params = []) {
+	\$row = tree_probe_run(\$sql, \$params)->fetch(PDO::FETCH_NUM);
+	return \$row === false ? false : \$row[0];
+}
+function db_fetch_row_prepared(\$sql, \$params = []) {
+	\$row = tree_probe_run(\$sql, \$params)->fetch(PDO::FETCH_ASSOC);
+	return \$row === false ? [] : \$row;
+}
+function db_fetch_assoc_prepared(\$sql, \$params = []) {
+	return tree_probe_run(\$sql, \$params)->fetchAll(PDO::FETCH_ASSOC);
+}
+function db_execute_prepared(\$sql, \$params = []) { tree_probe_run(\$sql, \$params); return true; }
+function db_execute(\$sql) { tree_probe_run(\$sql, []); return true; }
+
+require_once $libFile;
+api_tree_move_node(1, 'tbranch:32', 'tbranch:30', 0);
+
+echo json_encode([
+	'parent'   => (int) db_fetch_cell_prepared('SELECT parent FROM graph_tree_items WHERE id = 32'),
+	'children' => array_column(db_fetch_assoc_prepared('SELECT title FROM graph_tree_items WHERE parent = 32 ORDER BY position, id'), 'title'),
+]);
+PHP);
+
+	expect($result['parent'])->toBe(30);
+	expect($result['children'])->toBe(['a', 'b', 'c']);
 });
 
 test('api_tree_delete_node_content hoists set_config_option out of recursion and api_tree_sort_branch avoids cascading re-sorts', function () use ($repoRoot) : void {
@@ -652,27 +721,23 @@ PHP);
 	expect($orphanSql)->toContain('NOT EXISTS');
 	expect($orphanSql)->not->toContain('gti.local_graph_id NOT IN');
 
-	if (class_exists('SQLite3')) {
-		$db = new SQLite3(':memory:');
-		$db->exec('CREATE TABLE data_template_data (local_data_id INT)');
-		$db->exec('CREATE TABLE data_template_rrd (id INT, local_data_id INT)');
-		$db->exec('CREATE TABLE graph_templates_item (local_graph_id INT, task_item_id INT)');
-		$db->exec('CREATE TABLE aggregate_graphs (local_graph_id INT)');
-		$db->exec('INSERT INTO data_template_data VALUES (500), (501), (502)');
-		$db->exec('INSERT INTO data_template_rrd VALUES (1, 500), (2, 501), (3, 502)');
-		$db->exec('INSERT INTO aggregate_graphs VALUES (99)');
-		$db->exec('INSERT INTO graph_templates_item VALUES (99, 2), (77, 3)');
+	expect($orphanSql)->toContain('HAVING COUNT(gti.local_graph_id) = 0');
 
-		$sql   = str_replace('dtd.local_data_id IN (500)', 'dtd.local_data_id IN (500, 501, 502)', $orphanSql);
-		$res   = $db->query($sql);
-		$found = [];
-		while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
-			$found[] = (int) $row['local_data_id'];
-		}
-		sort($found);
-		expect($found)->toBe([500, 501]);
-		$db->close();
-	}
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE data_template_data (local_data_id INT)');
+	$db->exec('CREATE TABLE data_template_rrd (id INT, local_data_id INT)');
+	$db->exec('CREATE TABLE graph_templates_item (local_graph_id INT, task_item_id INT)');
+	$db->exec('CREATE TABLE aggregate_graphs (local_graph_id INT)');
+	$db->exec('INSERT INTO data_template_data VALUES (500), (501), (502), (503)');
+	// 503 has two RRD items: a surviving graph uses item 4, nothing uses item 5
+	$db->exec('INSERT INTO data_template_rrd VALUES (1, 500), (2, 501), (3, 502), (4, 503), (5, 503)');
+	$db->exec('INSERT INTO aggregate_graphs VALUES (99)');
+	$db->exec('INSERT INTO graph_templates_item VALUES (99, 2), (77, 3), (88, 4)');
+
+	$sql   = str_replace('dtd.local_data_id IN (500)', 'dtd.local_data_id IN (500, 501, 502, 503)', $orphanSql);
+	$found = array_map('intval', $db->query($sql)->fetchAll(PDO::FETCH_COLUMN));
+	sort($found);
+	expect($found)->toBe([500, 501]);
 });
 
 test('cloning a data query remaps graph and template items that reference its old RRD item', function () use ($repoRoot) : void {
