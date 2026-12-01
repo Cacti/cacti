@@ -420,7 +420,7 @@ function dsdebug_format_value(mixed $value, int $length = 100) : array {
  * @return string The text to show.
  */
 function dsdebug_repair_status(array $check) : string {
-	if (!empty($check['done']) || isset($check['info']['rrd_match'])) {
+	if (!empty($check['done']) || (isset($check['info']['rrd_match']) && $check['info']['rrd_match'] !== '')) {
 		return __('No Repair Recommendations');
 	}
 
