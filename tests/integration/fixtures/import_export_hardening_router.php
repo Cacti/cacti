@@ -476,13 +476,11 @@ if ($isWeb) {
 
 	session_name('Cacti');
 	session_save_path($sessionDir);
-	session_set_cookie_params(array(
-		'lifetime' => 0,
-		'path'     => '/',
-		'secure'   => true,
-		'httponly' => true,
-		'samesite' => 'Strict',
-	));
+	ini_set('session.cookie_lifetime', '0');
+	ini_set('session.cookie_path', '/');
+	ini_set('session.cookie_secure', '1');
+	ini_set('session.cookie_httponly', '1');
+	ini_set('session.cookie_samesite', 'Strict');
 
 	if (session_status() !== PHP_SESSION_ACTIVE) {
 		session_start();
