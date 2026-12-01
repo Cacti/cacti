@@ -148,6 +148,7 @@ switch ($argv[1]) {
 		message('report_message', 'e-mail subject', MESSAGE_LEVEL_ERROR);
 		query('UPDATE reports SET name = ?, email = ?, subject = ?, from_name = ?, from_email = ? WHERE id = 1', [$name, 'to@example.test', 'Subject', 'Sender', 'from@example.test']);
 		cacti_fixture_source_function($root . '/lib/reports.php', 'generate_report', __NAMESPACE__);
+		cacti_fixture_source_function($root . '/lib/reports.php', 'reports_parse_graph_tags', __NAMESPACE__);
 		$request = ['id' => 1];
 		foreach (['SMTP <b>unavailable</b> & retry', ''] as $mail_error) {
 			$report = db_fetch_row_prepared('SELECT * FROM reports WHERE id = 1');
