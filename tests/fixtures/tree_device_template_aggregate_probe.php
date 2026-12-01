@@ -35,6 +35,9 @@ error_reporting(E_ALL);
 $repo     = dirname(__DIR__, 2);
 $scenario = $argv[1] ?? '';
 
+// records request coverage only when CACTI_PR_RAW_COVERAGE is set by the coverage runner
+require dirname(__DIR__) . '/Helpers/RequestCoverage.php';
+
 require_once $repo . '/include/global_constants.php';
 
 function cacti_sizeof(mixed $v) : int {
@@ -386,18 +389,76 @@ switch ($scenario) {
 			return [];
 		}
 
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			$GLOBALS['dq_queries'][] = ['sql' => $sql, 'params' => $params];
+
+			return [];
+		}
+
 		require_once $repo . '/lib/html_tree.php';
 
 		get_host_graph_list(1, '5', -1, (string) HOST_GROUPING_GRAPH_TEMPLATE);
 		$all = get_host_graph_list(1, '-1', -1, (string) HOST_GROUPING_GRAPH_TEMPLATE);
 		get_host_graph_list(1, '0', -1, (string) HOST_GROUPING_GRAPH_TEMPLATE);
+		get_host_graph_list(4, '', 6, (string) HOST_GROUPING_DATA_QUERY_INDEX);
 
 		print json_encode([
 			'where_filtered' => $GLOBALS['captured_where'][0],
 			'where_all'      => $GLOBALS['captured_where'][1],
 			'where_zero'     => $GLOBALS['captured_where'][2],
 			'names'          => array_column($all, 'graph_template_name'),
+			'dq_query'       => $GLOBALS['dq_queries'][0] ?? null,
 		]);
+
+		break;
+	case 'host_branch_expand':
+		define('CACTI_PATH_LIBRARY', $repo . '/lib');
+		define('CACTI_PATH_URL', '/');
+
+		$unique_id = 0;
+
+		function strip_domain(string $hostname) : string {
+			return $hostname;
+		}
+
+		function read_config_option(string $name, bool $force = false) : mixed {
+			return '';
+		}
+
+		function read_user_setting(string $name, mixed $default = false, bool $force = false, int $user = 0) : mixed {
+			return $name === 'expand_hosts' ? 'on' : $default;
+		}
+
+		function get_allowed_graph_templates(string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int &$total_rows = 0) : array {
+			return [['id' => 5, 'name' => 'Traffic']];
+		}
+
+		function get_allowed_graphs(string $sql_where = '', mixed $sql_order = '') : array {
+			return [['local_graph_id' => 1]];
+		}
+
+		function get_allowed_aggregate_graphs(string $sql_where = '') : array {
+			return [];
+		}
+
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			return [];
+		}
+
+		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			return false;
+		}
+
+		require_once $repo . '/lib/html_tree.php';
+
+		$out = [];
+
+		foreach ([1 => HOST_GROUPING_GRAPH_TEMPLATE, 2 => HOST_GROUPING_DATA_QUERY_INDEX, 3 => 3] as $id => $grouping) {
+			$leaf     = ['id' => $id, 'host_id' => 100 + $id, 'hostname' => 'h' . $id, 'host_grouping_type' => $grouping];
+			$out[$id] = implode('', create_host_branch($leaf, -1, -1, HOST_UP));
+		}
+
+		print json_encode($out);
 
 		break;
 	case 'tree_level_graphing':
@@ -652,13 +713,19 @@ switch ($scenario) {
 			}
 
 			if (str_contains($sql, 'local_data_template_data_id = 0')) {
-				return [['id' => 50, 'value' => 'new_val', 't_value' => '', 'type_code' => 'custom_arg']];
+				return [
+					['id' => 50, 'value' => 'new_val', 't_value' => '', 'type_code' => 'custom_arg'],
+					['id' => 70, 'value' => 'tmpl_host', 't_value' => '', 'type_code' => 'hostname'],
+				];
 			}
 
 			return [
 				['id' => 50, 'value' => 'old_1', 't_value' => '', 'type_code' => 'custom_arg', 'data_template_data_id' => 100, 'data_template_id' => 7, 'local_data_id' => 1000, 'host_id' => 3],
 				['id' => 50, 'value' => 'old_2', 't_value' => '', 'type_code' => 'custom_arg', 'data_template_data_id' => 101, 'data_template_id' => 7, 'local_data_id' => 1001, 'host_id' => 3],
 				['id' => 60, 'value' => 'stray', 't_value' => '', 'type_code' => 'custom_arg', 'data_template_data_id' => 102, 'data_template_id' => 7, 'local_data_id' => 1002, 'host_id' => 3],
+				// a host field is pushed only where it deviates from the template
+				['id' => 70, 'value' => 'tmpl_host', 't_value' => '', 'type_code' => 'hostname', 'data_template_data_id' => 100, 'data_template_id' => 7, 'local_data_id' => 1000, 'host_id' => 3],
+				['id' => 70, 'value' => 'other_host', 't_value' => '', 'type_code' => 'hostname', 'data_template_data_id' => 101, 'data_template_id' => 7, 'local_data_id' => 1001, 'host_id' => 3],
 			];
 		}
 

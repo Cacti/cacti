@@ -174,7 +174,18 @@ test('get_host_graph_list only adds non-templated graphs when requested and labe
 	expect($result['where_filtered'])->toContain('gl.graph_template_id IN (5)')
 		->and($result['where_all'])->toContain('gl.graph_template_id IN (5, 9, 0)')
 		->and($result['where_zero'])->toContain('gl.graph_template_id IN (0)')
-		->and($result['names'])->toBe(['Interface Traffic', 'CPU Usage', '(Non Graph Template)']);
+		->and($result['names'])->toBe(['Interface Traffic', 'CPU Usage', '(Non Graph Template)'])
+		->and($result['dq_query']['sql'])->toContain('gl.host_id = ?')
+		->and($result['dq_query']['sql'])->toContain('sq.id = ?')
+		->and($result['dq_query']['params'])->toBe([4, 6]);
+});
+
+test('create_host_branch appends expanded graph template and data query branches for each grouping type (#9018)', function () use ($probe) : void {
+	$result = cacti_test_isolated_probe($probe, ['host_branch_expand']);
+
+	expect($result['1'])->toContain("class='deviceUp'")->toContain('-gt-5-')->not->toContain('-dq-0-')
+		->and($result['2'])->toContain('-dq-0-')->not->toContain('-gt-5-')
+		->and($result['3'])->toContain('-gt-5-')->toContain('-dq-0-');
 });
 
 test('draw_dhtml_tree_level_graphing batches child counts and host statuses (#9018)', function () use ($probe) : void {
@@ -255,7 +266,9 @@ test('push_out_data_source_custom_data pushes templated values to every matching
 	expect($result['inserts'])->toHaveCount(1)
 		->and($result['inserts'][0])->toContain("(50, 100, 7, 1000, 3, 'new_val')")
 		->and($result['inserts'][0])->toContain("(50, 101, 7, 1001, 3, 'new_val')")
-		->and($result['inserts'][0])->not->toContain('stray');
+		->and($result['inserts'][0])->not->toContain('stray')
+		->and($result['inserts'][0])->toContain("(70, 101, 7, 1001, 3, 'tmpl_host')")
+		->and($result['inserts'][0])->not->toContain('(70, 100,');
 });
 
 test('aggregate helpers bind get_next_sequence, return false for unstacked graphs and prune per aggregate (#9018)', function () use ($probe) : void {

@@ -1201,7 +1201,13 @@ function api_tree_sort_branch(int|string $leaf_id, int $tree_id = 0, bool $lock 
 			WHERE id = ?',
 			[$leaf_id]);
 
-		if (!is_array($pdata) || !cacti_sizeof($pdata)) {
+		if (!is_array($pdata)) {
+			cacti_log('Error Sorting Tree');
+
+			return;
+		}
+
+		if (!cacti_sizeof($pdata)) {
 			return;
 		}
 
