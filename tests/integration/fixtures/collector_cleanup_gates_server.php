@@ -156,6 +156,8 @@ if (!class_exists('CollectorCleanupGatesPDO', false)) {
 			$trim = preg_replace('/\bDATE_SUB\s*\(\s*datetime\(\'now\'\)\s*,\s*INTERVAL\s+(\d+)\s+HOUR\s*\)/i', "datetime('now', '-$1 hours')", $trim);
 			$trim = preg_replace('/\bDATE_SUB\s*\(\s*datetime\(\'now\'\)\s*,\s*INTERVAL\s+(\d+)\s+SECOND\s*\)/i', "datetime('now', '-$1 seconds')", $trim);
 			$trim = preg_replace('/\bIFNULL\s*\(/i', 'COALESCE(', $trim);
+			// SQLite 3.45 (Ubuntu 24.04) has iif(), not the SQLite 3.48 IF() alias.
+			$trim = preg_replace('/\bIF\s*\(/i', 'iif(', $trim);
 
 			// SQLite accepts single quotes for string literals; rewrite Cacti's
 			// double-quoted empty strings and 'on' literals in WHERE/SET clauses.
