@@ -612,12 +612,16 @@ function draw_dhtml_tree_level_graphing(int $tree_id, int $parent = 0) : array {
 			$branch_children = [];
 
 			if (cacti_sizeof($branch_ids)) {
+				$branch_ids = array_values(array_unique($branch_ids));
+				$in_sql     = implode(', ', array_fill(0, count($branch_ids), '?'));
+
 				$branch_children = array_rekey(
-					db_fetch_assoc('SELECT parent, COUNT(*) AS totals
+					db_fetch_assoc_prepared('SELECT parent, COUNT(*) AS totals
 						FROM graph_tree_items
-						WHERE parent IN (' . implode(', ', array_unique($branch_ids)) . ')
+						WHERE parent IN (' . $in_sql . ')
 						AND local_graph_id = 0
-						GROUP BY parent'),
+						GROUP BY parent',
+						$branch_ids),
 					'parent', 'totals'
 				);
 			}
@@ -625,10 +629,14 @@ function draw_dhtml_tree_level_graphing(int $tree_id, int $parent = 0) : array {
 			$host_statuses = [];
 
 			if (cacti_sizeof($host_ids)) {
+				$host_ids = array_values(array_unique($host_ids));
+				$in_sql   = implode(', ', array_fill(0, count($host_ids), '?'));
+
 				$host_statuses = array_rekey(
-					db_fetch_assoc('SELECT id, status
+					db_fetch_assoc_prepared('SELECT id, status
 						FROM host
-						WHERE id IN (' . implode(', ', array_unique($host_ids)) . ')'),
+						WHERE id IN (' . $in_sql . ')',
+						$host_ids),
 					'id', 'status'
 				);
 			}

@@ -123,7 +123,15 @@ test('api_tree_get_main enforces show_tree, is_tree_allowed and enabled trees (#
 		->and($result['out_disabled'])->toBe('')
 		->and($result['disabled_sql'])->toContain("enabled = 'on'")
 		->and($result['out_allowed'])->toContain('Prod Tree')
-		->and($result['out_allowed'])->toContain('</li></ul>');
+		->and($result['out_allowed'])->toContain('</li></ul>')
+		->and($result['out_disabled_branch'])->toBe('');
+});
+
+test('moving an inheriting branch under a new parent re-sorts its children by the new ordering (#9018)', function () use ($probe) : void {
+	$result = cacti_test_isolated_probe($probe, ['tree_move_inherit']);
+
+	expect($result['parent'])->toBe(30)
+		->and($result['children'])->toBe(['a', 'b', 'c']);
 });
 
 test('api_tree_move_node renumbers siblings within the same tree only (#9018)', function () use ($probe) : void {
@@ -209,32 +217,23 @@ test('api_delete_graphs filters data sources in WHERE and excludes aggregates in
 	$orphanSql = $result['sql_log'][2];
 
 	expect($orphanSql)->toContain('NOT EXISTS')
-		->and($orphanSql)->not->toContain('gti.local_graph_id NOT IN');
+		->and($orphanSql)->not->toContain('gti.local_graph_id NOT IN')
+		->and($orphanSql)->toContain('HAVING COUNT(gti.local_graph_id) = 0');
 
-	if (!class_exists('SQLite3')) {
-		return;
-	}
-
-	// A data source used only by an aggregate graph is orphaned; one used by a regular graph is not.
-	$db = new SQLite3(':memory:');
+	// A data source used only by an aggregate graph is orphaned; one used by a regular graph is not,
+	// including a data source whose second RRD item no graph uses.
+	$db = new PDO('sqlite::memory:');
 	$db->exec('CREATE TABLE data_template_data (local_data_id INT)');
 	$db->exec('CREATE TABLE data_template_rrd (id INT, local_data_id INT)');
 	$db->exec('CREATE TABLE graph_templates_item (local_graph_id INT, task_item_id INT)');
 	$db->exec('CREATE TABLE aggregate_graphs (local_graph_id INT)');
-	$db->exec('INSERT INTO data_template_data VALUES (500), (501), (502)');
-	$db->exec('INSERT INTO data_template_rrd VALUES (1, 500), (2, 501), (3, 502)');
+	$db->exec('INSERT INTO data_template_data VALUES (500), (501), (502), (503)');
+	$db->exec('INSERT INTO data_template_rrd VALUES (1, 500), (2, 501), (3, 502), (4, 503), (5, 503)');
 	$db->exec('INSERT INTO aggregate_graphs VALUES (99)');
-	$db->exec('INSERT INTO graph_templates_item VALUES (99, 2), (77, 3)');
+	$db->exec('INSERT INTO graph_templates_item VALUES (99, 2), (77, 3), (88, 4)');
 
-	$res   = $db->query(str_replace('IN (500)', 'IN (500, 501, 502)', $orphanSql));
-	$found = [];
-
-	while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
-		$found[] = (int) $row['local_data_id'];
-	}
-
+	$found = array_map('intval', $db->query(str_replace('IN (500)', 'IN (500, 501, 502, 503)', $orphanSql))->fetchAll(PDO::FETCH_COLUMN));
 	sort($found);
-	$db->close();
 
 	expect($found)->toBe([500, 501]);
 });

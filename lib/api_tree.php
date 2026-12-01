@@ -519,6 +519,39 @@ function api_tree_renumber_siblings(int $tree_id, int $parent, int $leaf_id, int
 }
 
 /**
+ * Re-sort the children of a branch moved under a new parent when the branch
+ * inherits its ordering, since the inherited ordering may have changed.
+ * Inheriting descendants are re-sorted too, stopping at explicitly ordered
+ * branches.
+ *
+ * @param int $tree_id The tree id
+ * @param int $leaf_id The moved branch id
+ *
+ * @return void
+ */
+function api_tree_sort_moved_subtree(int $tree_id, int $leaf_id) : void {
+	$sort_type = db_fetch_cell_prepared('SELECT sort_children_type
+		FROM graph_tree_items
+		WHERE id = ?
+		AND graph_tree_id = ?',
+		[$leaf_id, $tree_id]);
+
+	if (!is_numeric($sort_type) || (int) $sort_type !== TREE_ORDERING_INHERIT) {
+		return;
+	}
+
+	$first_child = db_fetch_cell_prepared('SELECT MIN(id)
+		FROM graph_tree_items
+		WHERE graph_tree_id = ?
+		AND parent = ?',
+		[$tree_id, $leaf_id]);
+
+	if (is_numeric($first_child) && $first_child > 0) {
+		api_tree_sort_branch((int) $first_child, $tree_id, false, true);
+	}
+}
+
+/**
  * Moves a node to a new parent and position within a tree.
  *
  * @param int        $tree_id      The ID of the tree.
@@ -571,6 +604,7 @@ function api_tree_move_node(int $tree_id, int|string $node_id, int|string $new_p
 		api_tree_renumber_siblings($tree_id, (int) $pdata['leaf_id'], (int) $data['leaf_id'], $new_position);
 
 		api_tree_sort_branch($data['leaf_id'], $tree_id, true, false);
+		api_tree_sort_moved_subtree($tree_id, (int) $data['leaf_id']);
 	} elseif (isset($data['leaf_id']) && $data['leaf_id'] > 0 && isset($pdata['leaf_id']) && $pdata['leaf_id'] >= 0) {
 		db_execute_prepared('UPDATE graph_tree_items
 			SET position = ?
@@ -769,6 +803,21 @@ function api_tree_get_main(mixed $tree_id, int $parent = 0) : void {
 		return;
 	}
 
+	// branch expansion requests must not reach the content of an unpublished tree either
+	$name = '';
+
+	if ($tree_id > 0) {
+		$name = db_fetch_cell_prepared("SELECT name
+			FROM graph_tree
+			WHERE id = ?
+			AND enabled = 'on'",
+			[$tree_id]);
+
+		if ($name === false || $name === null || $name === '') {
+			return;
+		}
+	}
+
 	$is_root = false;
 
 	if ($parent == -1) {
@@ -776,16 +825,6 @@ function api_tree_get_main(mixed $tree_id, int $parent = 0) : void {
 		$is_root = true;
 
 		if ($tree_id > 0) {
-			$name = db_fetch_cell_prepared("SELECT name
-				FROM graph_tree
-				WHERE id = ?
-				AND enabled = 'on'",
-				[$tree_id]);
-
-			if ($name === false || $name === null || $name === '') {
-				return;
-			}
-
 			print "<ul><li class='jstree-closed' id='tree_anchor-$tree_id' data-jstree='{ \"type\" : \"tree\" }'><a href='" . htmle('graph_view.php?action=tree&node=tree_anchor-' . $tree_id) . "'>" . htmle($name) . "</a>\n";
 
 			$hierarchy = draw_dhtml_tree_level_graphing($tree_id, $parent);
@@ -1237,17 +1276,23 @@ function api_tree_sort_branch(int|string $leaf_id, int $tree_id = 0, bool $lock 
 	api_tree_sort_rows($rows, 'title_cache', $sort_style, $tree_id, $recurse, $sequence, $updates, false);
 
 	foreach (array_chunk($updates, 500, true) as $chunk) {
-		$cases = [];
-		$ids   = [];
+		$case_sql = '';
+		$params   = [];
+		$ids      = [];
 
 		foreach ($chunk as $item_id => $pos) {
-			$cases[] = 'WHEN ' . (int) $item_id . ' THEN ' . (int) $pos;
-			$ids[]   = (int) $item_id;
+			$case_sql .= ' WHEN ? THEN ?';
+			$params[]  = (int) $item_id;
+			$params[]  = (int) $pos;
+			$ids[]     = (int) $item_id;
 		}
 
-		db_execute('UPDATE graph_tree_items
-			SET position = CASE id ' . implode(' ', $cases) . ' END
-			WHERE id IN (' . implode(', ', $ids) . ')');
+		$in_sql = implode(', ', array_fill(0, count($ids), '?'));
+
+		db_execute_prepared('UPDATE graph_tree_items
+			SET position = CASE id' . $case_sql . ' END
+			WHERE id IN (' . $in_sql . ')',
+			array_merge($params, $ids));
 	}
 
 	if ($lock) {

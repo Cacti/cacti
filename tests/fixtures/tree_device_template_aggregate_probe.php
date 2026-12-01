@@ -120,14 +120,87 @@ switch ($scenario) {
 		$GLOBALS['tree_name'] = 'Prod Tree';
 		$out_allowed          = $run();
 
+		// a branch expansion request for an unpublished tree must return nothing either
+		$GLOBALS['tree_name'] = false;
+		ob_start();
+		api_tree_get_main(5, 7);
+		$out_disabled_branch = (string) ob_get_clean();
+
 		print json_encode([
-			'out_no_view'     => $out_no_view,
-			'queries_no_view' => $queries_no_view,
-			'out_no_tree'     => $out_no_tree,
-			'queries_no_tree' => $queries_no_tree,
-			'out_disabled'    => $out_disabled,
-			'disabled_sql'    => $disabled_sql,
-			'out_allowed'     => $out_allowed,
+			'out_no_view'         => $out_no_view,
+			'queries_no_view'     => $queries_no_view,
+			'out_no_tree'         => $out_no_tree,
+			'queries_no_tree'     => $queries_no_tree,
+			'out_disabled'        => $out_disabled,
+			'disabled_sql'        => $disabled_sql,
+			'out_allowed'         => $out_allowed,
+			'out_disabled_branch' => $out_disabled_branch,
+		]);
+
+		break;
+	case 'tree_move_inherit':
+		// a real SQLite graph_tree_items table behind the db_* layer
+		$GLOBALS['pdo'] = new PDO('sqlite::memory:');
+		$GLOBALS['pdo']->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+		$GLOBALS['pdo']->exec("CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, parent INTEGER NOT NULL DEFAULT 0,
+			position INTEGER, graph_tree_id INTEGER NOT NULL DEFAULT 0, local_graph_id INTEGER NOT NULL DEFAULT 0,
+			title TEXT NOT NULL DEFAULT '', host_id INTEGER NOT NULL DEFAULT 0, site_id INTEGER NOT NULL DEFAULT 0,
+			sort_children_type INTEGER NOT NULL DEFAULT 0)");
+		$GLOBALS['pdo']->exec('CREATE TABLE graph_tree (id INTEGER PRIMARY KEY, sort_type INTEGER NOT NULL DEFAULT 1)');
+		$GLOBALS['pdo']->exec('CREATE TABLE sites (id INTEGER PRIMARY KEY, name TEXT)');
+		$GLOBALS['pdo']->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, description TEXT)');
+		$GLOBALS['pdo']->exec('CREATE TABLE graph_templates_graph (local_graph_id INTEGER, title_cache TEXT)');
+		$GLOBALS['pdo']->exec('INSERT INTO graph_tree (id, sort_type) VALUES (1, ' . TREE_ORDERING_NONE . ')');
+
+		// PA(30) sorts alphabetically, PN(31) keeps manual order; M(32) inherits and holds c, b, a
+		$GLOBALS['pdo']->exec('INSERT INTO graph_tree_items (id, parent, position, graph_tree_id, title, sort_children_type) VALUES
+			(30, 0, 1, 1, \'PA\', ' . TREE_ORDERING_ALPHABETIC . '),
+			(31, 0, 2, 1, \'PN\', ' . TREE_ORDERING_NONE . '),
+			(32, 31, 1, 1, \'M\', ' . TREE_ORDERING_INHERIT . "),
+			(33, 32, 1, 1, 'c', 0), (34, 32, 2, 1, 'b', 0), (35, 32, 3, 1, 'a', 0)");
+
+		function tree_probe_run(string $sql, array $params) : PDOStatement {
+			$statement = $GLOBALS['pdo']->prepare($sql);
+			$statement->execute(array_values($params));
+
+			return $statement;
+		}
+
+		function input_validate_input_number(mixed $value, string $variable_name = '') : void {
+		}
+
+		function set_config_option(string $name, mixed $value) : void {
+		}
+
+		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			$row = tree_probe_run($sql, $params)->fetch(PDO::FETCH_NUM);
+
+			return $row === false ? false : $row[0];
+		}
+
+		function db_fetch_row_prepared(string $sql, array $params = []) : array {
+			$row = tree_probe_run($sql, $params)->fetch(PDO::FETCH_ASSOC);
+
+			return $row === false ? [] : $row;
+		}
+
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			return tree_probe_run($sql, $params)->fetchAll(PDO::FETCH_ASSOC);
+		}
+
+		function db_execute_prepared(string $sql, array $params = []) : bool {
+			tree_probe_run($sql, $params);
+
+			return true;
+		}
+
+		require_once $repo . '/lib/api_tree.php';
+
+		api_tree_move_node(1, 'tbranch:32', 'tbranch:30', 0);
+
+		print json_encode([
+			'parent'   => (int) db_fetch_cell_prepared('SELECT parent FROM graph_tree_items WHERE id = 32'),
+			'children' => array_column(db_fetch_assoc_prepared('SELECT title FROM graph_tree_items WHERE parent = 32 ORDER BY position, id'), 'title'),
 		]);
 
 		break;
@@ -231,6 +304,11 @@ switch ($scenario) {
 		function db_execute_prepared(string $sql, array $params = []) : bool {
 			if (str_contains($sql, 'DELETE')) {
 				$GLOBALS['deletes'][] = ['sql' => $sql, 'params' => $params];
+			} elseif (str_contains($sql, 'CASE id')) {
+				// render the bound values so the batch can be asserted as SQL text
+				$GLOBALS['batch_updates'][] = preg_replace_callback('/\?/', static function () use (&$params) : string {
+					return (string) array_shift($params);
+				}, $sql);
 			}
 
 			return true;
@@ -359,7 +437,7 @@ switch ($scenario) {
 			return [];
 		}
 
-		function db_fetch_assoc(string $sql) : array {
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
 			$GLOBALS['assoc_queries'][] = $sql;
 
 			if (str_contains($sql, 'GROUP BY parent')) {
@@ -371,6 +449,10 @@ switch ($scenario) {
 			}
 
 			return [];
+		}
+
+		function db_fetch_assoc(string $sql) : array {
+			return db_fetch_assoc_prepared($sql);
 		}
 
 		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
