@@ -479,6 +479,7 @@ if ($isWeb) {
 	session_set_cookie_params(array(
 		'lifetime' => 0,
 		'path'     => '/',
+		'secure'   => true,
 		'httponly' => true,
 		'samesite' => 'Strict',
 	));

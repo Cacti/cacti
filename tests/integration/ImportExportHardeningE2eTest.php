@@ -211,8 +211,9 @@ function _ie_e2e_seed_sqlite($dbPath, $stageDir) {
 	}
 
 	/* Seed Data Source Profiles. */
-	$pdo->exec("INSERT INTO data_source_profiles (id, hash, name, `default`) VALUES (1, '" . str_repeat('1', 32) . "', 'System Default', 'on')");
-	$pdo->exec("INSERT INTO data_source_profiles (id, hash, name, `default`) VALUES (2, '" . str_repeat('5', 32) . "', 'High <Collection>', '')");
+	$profileStmt = $pdo->prepare('INSERT INTO data_source_profiles (id, hash, name, `default`) VALUES (?, ?, ?, ?)');
+	$profileStmt->execute(array(1, str_repeat('1', 32), 'System Default', 'on'));
+	$profileStmt->execute(array(2, str_repeat('5', 32), 'High <Collection>', ''));
 
 	/* Seed Devices with SNMP credentials and a CSV formula payload in description. */
 	$hostStmt = $pdo->prepare(
@@ -227,8 +228,9 @@ function _ie_e2e_seed_sqlite($dbPath, $stageDir) {
 	$keptHash   = str_repeat('1', 32);
 	$dropped    = str_repeat('2', 32);
 
-	$pdo->exec("INSERT INTO graph_templates (id, hash, name) VALUES (1, '{$tplHash}', 'Traffic')");
-	$pdo->exec("INSERT INTO graph_templates (id, hash, name) VALUES (2, '{$copyHash}', 'Traffic Copy')");
+	$tplStmt = $pdo->prepare('INSERT INTO graph_templates (id, hash, name) VALUES (?, ?, ?)');
+	$tplStmt->execute(array(1, $tplHash, 'Traffic'));
+	$tplStmt->execute(array(2, $copyHash, 'Traffic Copy'));
 	$pdo->exec('INSERT INTO graph_templates_graph (id, graph_template_id, local_graph_id, title) VALUES (1, 1, 0, \'Traffic\')');
 
 	$itemStmt = $pdo->prepare(
@@ -243,11 +245,16 @@ function _ie_e2e_seed_sqlite($dbPath, $stageDir) {
 	$itemStmt->execute(array(12, $dropped, 2, 0, 0, 4, 'copy-template', '', 1));
 
 	/* Seed Data Query with XML metacharacters in snmp_field_name for export escaping checks. */
-	$pdo->exec("INSERT INTO data_input (id, hash, name, type_id) VALUES (1, '" . str_repeat('9', 32) . "', 'Get SNMP Data (Indexed)', 3)");
-	$pdo->exec("INSERT INTO data_template (id, hash, name) VALUES (3, '" . str_repeat('3', 32) . "', 'Interface Traffic')");
-	$pdo->exec("INSERT INTO data_template_rrd (id, hash, data_template_id, data_source_name) VALUES (4, '" . str_repeat('4', 32) . "', 3, 'traffic_in')");
-	$pdo->exec("INSERT INTO snmp_query (id, hash, name, description, xml_path, data_input_id) VALUES (1, '" . str_repeat('6', 32) . "', 'Interfaces', 'SNMP Interfaces', '<path_cacti>/resource/snmp_queries/interface.xml', 1)");
-	$pdo->exec("INSERT INTO snmp_query_graph (id, hash, snmp_query_id, name, graph_template_id) VALUES (2, '" . str_repeat('7', 32) . "', 1, 'In/Out Bits', 1)");
+	$pdo->prepare('INSERT INTO data_input (id, hash, name, type_id) VALUES (?, ?, ?, ?)')
+		->execute(array(1, str_repeat('9', 32), 'Get SNMP Data (Indexed)', 3));
+	$pdo->prepare('INSERT INTO data_template (id, hash, name) VALUES (?, ?, ?)')
+		->execute(array(3, str_repeat('3', 32), 'Interface Traffic'));
+	$pdo->prepare('INSERT INTO data_template_rrd (id, hash, data_template_id, data_source_name) VALUES (?, ?, ?, ?)')
+		->execute(array(4, str_repeat('4', 32), 3, 'traffic_in'));
+	$pdo->prepare('INSERT INTO snmp_query (id, hash, name, description, xml_path, data_input_id) VALUES (?, ?, ?, ?, ?, ?)')
+		->execute(array(1, str_repeat('6', 32), 'Interfaces', 'SNMP Interfaces', '<path_cacti>/resource/snmp_queries/interface.xml', 1));
+	$pdo->prepare('INSERT INTO snmp_query_graph (id, hash, snmp_query_id, name, graph_template_id) VALUES (?, ?, ?, ?, ?)')
+		->execute(array(2, str_repeat('7', 32), 1, 'In/Out Bits', 1));
 
 	$dqRrdStmt = $pdo->prepare('INSERT INTO snmp_query_graph_rrd (snmp_query_graph_id, data_template_id, data_template_rrd_id, snmp_field_name) VALUES (?, ?, ?, ?)');
 	$dqRrdStmt->execute(array(2, 3, 4, 'ifIn<Octets>&x'));
