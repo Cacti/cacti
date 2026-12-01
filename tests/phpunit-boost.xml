@@ -25,6 +25,7 @@
 			<file>Unit/Security/Shell/RrdEscapeCommandNewlineTest.php</file>
 			<file>Unit/Security/SqlInjection/CactiValidateSortColumnTest.php</file>
 			<file>Unit/Security/Xss/CactiHtmlContextEscapeTest.php</file>
+			<file>Unit/Ui/Graph/ThemeGraphPaletteTest.php</file>
 			<file>Unit/Ui/Theme/CactiValidateThemeTest.php</file>
 			<file>Unit/Ui/Utility/MysqlCapabilityMatrixTest.php</file>
 			<file>integration/UserSettingsTypedValidationIntegrationTest.php</file>

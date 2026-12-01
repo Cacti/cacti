@@ -38,7 +38,7 @@ test('installer headings and layout fit desktop and narrow screens', async ({ pa
     expect(await style(page, '.cactiInstallTable', 'width')).toBe('900px');
 });
 
-for (const theme of ['deepness', 'paw']) {
+for (const theme of ['deepness', 'paper-plane', 'paw', 'sunrise']) {
     test(`${theme} graph headings use valid white text`, async ({ page }) => {
         await stylesheet(page, `${theme}/main.css`);
         expect(await style(page, '.graphSubHeaderColumn', 'color')).toBe('rgb(255, 255, 255)');
@@ -457,3 +457,194 @@ for (const theme of maintainedThemes) {
         expect(widths.title / widths.parent).toBeLessThan(0.73);
     });
 }
+
+for (const [theme, rgb] of [
+    ['classic', 'rgb(0, 67, 140)'],
+    ['paper-plane', 'rgb(92, 184, 92)'],
+    ['paw', 'rgb(63, 117, 162)'],
+]) {
+    test(`${theme} pace progress bar parses box-shadow and opacity`, async ({ page }) => {
+        await page.goto('/tests/e2e/theme-style-regressions.html');
+        await page.setContent('<!doctype html><head><style>.pace .pace-progress-inner { opacity: 0.2; }</style></head>' +
+            '<body><div class="pace"><div class="pace-progress"><div class="pace-progress-inner"></div></div></div></body>');
+        await page.addStyleTag({ url: `/include/themes/${theme}/pace.css` });
+        expect(await style(page, '.pace-progress-inner', 'boxShadow')).toContain(rgb);
+        expect(await style(page, '.pace-progress-inner', 'opacity')).toBe('1');
+    });
+}
+
+test('Dark deviceUnknown, deviceError and moveArrow rules parse and stay readable', async ({ page }) => {
+    await accessibilityFixture(page, 'dark');
+    await page.locator('tbody').evaluate(body => {
+        body.innerHTML =
+            '<tr class="odd tableRow"><td><span class="deviceUnknown">Unknown</span></td><td><span class="deviceError">Error</span></td></tr>' +
+            '<tr class="even tableRow"><td><span class="deviceUnknown">Unknown</span></td><td><span class="deviceError">Error</span></td></tr>';
+    });
+    for (const row of ['odd', 'even']) {
+        const unknown = page.locator(`tbody tr.${row} .deviceUnknown`);
+        const error = page.locator(`tbody tr.${row} .deviceError`);
+        await expect(unknown).toHaveCSS('color', 'rgb(116, 180, 226)');
+        await expect(error).toHaveCSS('color', 'rgb(207, 143, 214)');
+        expect(await unknown.evaluate(textContrast), `dark ${row} .deviceUnknown`).toBeGreaterThanOrEqual(4.5);
+        expect(await error.evaluate(textContrast), `dark ${row} .deviceError`).toBeGreaterThanOrEqual(4.5);
+    }
+    await page.locator('main').evaluate(element => {
+        element.insertAdjacentHTML('beforeend', '<a class="moveArrow" href="#move" style="width: 40px">Move</a>');
+    });
+    const moveWidth = parseFloat(await style(page, '.moveArrow', 'width'));
+    expect(moveWidth).toBeGreaterThan(11);
+    expect(moveWidth).toBeLessThan(12.5);
+    const widthPriority = await page.evaluate(() => {
+        for (const sheet of Array.from(document.styleSheets)) {
+            if (!sheet.href || !sheet.href.endsWith('/dark/main.css')) continue;
+            for (const rule of Array.from(sheet.cssRules)) {
+                if (rule instanceof CSSStyleRule && rule.selectorText === '.moveArrow') {
+                    return rule.style.getPropertyPriority('width');
+                }
+            }
+        }
+        return '';
+    });
+    expect(widthPriority).toBe('important');
+});
+
+test('Paper Plane header and footer retain box-shadow, background color and gradient', async ({ page }) => {
+    await page.goto('/tests/e2e/theme-style-regressions.html');
+    await page.setContent('<!doctype html><body><div class="cactiPageHead"></div><div class="cactiPageBottom"></div></body>');
+    await page.addStyleTag({ url: '/include/themes/paper-plane/main.css' });
+    for (const selector of ['.cactiPageHead', '.cactiPageBottom']) {
+        expect(await style(page, selector, 'boxShadow'), selector).not.toBe('none');
+        expect(await style(page, selector, 'backgroundColor'), selector).toBe('rgb(16, 0, 0)');
+        expect(await style(page, selector, 'backgroundImage'), selector).toContain('linear-gradient(');
+    }
+});
+
+test('Sunrise header declarations and unknown device status color stay valid and readable', async ({ page }) => {
+    await page.goto('/tests/e2e/theme-style-regressions.html');
+    await page.setContent('<!doctype html><body>' +
+        '<div class="cactiPageHead"></div>' +
+        '<div id="sunrise-surface" style="background-color:#04335b"><span class="deviceUnknown">Unknown</span></div>' +
+        '</body>');
+    await page.addStyleTag({ url: '/include/themes/sunrise/main.css' });
+    expect(await style(page, '.cactiPageHead', 'boxShadow')).not.toBe('none');
+    expect(await style(page, '.cactiPageHead', 'backgroundColor')).toBe('rgb(0, 0, 0)');
+    expect(await style(page, '.cactiPageHead', 'backgroundImage')).toContain('linear-gradient(');
+    const unknown = page.locator('#sunrise-surface .deviceUnknown');
+    await expect(unknown).toHaveCSS('color', 'rgb(143, 182, 232)');
+    expect(await unknown.evaluate(textContrast)).toBeGreaterThanOrEqual(4.5);
+});
+
+test('Midwinter fade-in fallback, checkbox focus-visible ring, unknown status contrast and zoom tooltip', async ({ page }) => {
+    const failedThemeRequests = [];
+    page.on('response', response => {
+        if (response.url().includes('/include/themes/midwinter/') && response.status() >= 400) {
+            failedThemeRequests.push(`${response.status()} ${response.url()}`);
+        }
+    });
+
+    await page.goto('/tests/e2e/theme-style-regressions.html');
+    await page.setContent('<!doctype html><html data-theme-color="dark" data-theme-mode="compact"><body>' +
+        '<div id="cactiContent"><div id="main">' +
+        '<button id="before-cb" type="button">Before</button>' +
+        '<input id="mw-checkbox" type="checkbox"><label id="mw-label" for="mw-checkbox">Enable</label>' +
+        '<span class="deviceUnknown">Unknown</span>' +
+        '<div class="zoom-marker-tooltip" style="display:block"><span class="zoom-marker-tooltip-value">12:00</span></div>' +
+        '</div></div></body></html>');
+    await page.addStyleTag({ url: '/include/themes/midwinter/main.css' });
+    await page.addStyleTag({ url: '/include/themes/midwinter/jquery.zoom.css' });
+
+    expect(failedThemeRequests).toEqual([]);
+
+    // No-script fallback before data-theme-state="ready" is set.
+    expect(await style(page, 'body', 'animationName')).toBe('fadeInAnimation');
+    expect(await style(page, 'body', 'animationDelay')).toBe('3s');
+    expect(await style(page, 'body', 'animationFillMode')).toBe('forwards');
+
+    // @keyframes fadeInAnimation has no 50% opacity-0 hold.
+    const keyframeStops = await page.evaluate(() => {
+        const stops = [];
+        const walk = (sheet) => {
+            for (const rule of Array.from(sheet.cssRules)) {
+                if (rule instanceof CSSImportRule && rule.styleSheet) {
+                    walk(rule.styleSheet);
+                } else if (rule instanceof CSSKeyframesRule && rule.name === 'fadeInAnimation') {
+                    for (const frame of Array.from(rule.cssRules)) {
+                        stops.push([frame.keyText, frame.style.opacity]);
+                    }
+                }
+            }
+        };
+        for (const sheet of Array.from(document.styleSheets)) walk(sheet);
+        return stops;
+    });
+    expect(keyframeStops).toEqual([['0%', '0'], ['100%', '1']]);
+
+    // Ready state switches to fast 0.2s fade-in and reveals the page.
+    await page.evaluate(() => {
+        document.documentElement.setAttribute('data-theme-state', 'ready');
+    });
+    await expect(page.locator('body')).toHaveCSS('animation-duration', '0.2s');
+    await expect(page.locator('body')).toHaveCSS('opacity', '1');
+
+    // Dark surface uses readable #8fb6e8; light surface keeps #0000ff.
+    const unknown = page.locator('.deviceUnknown');
+    await expect(unknown).toHaveCSS('color', 'rgb(143, 182, 232)');
+    expect(await unknown.evaluate(textContrast), 'midwinter dark .deviceUnknown').toBeGreaterThanOrEqual(4.5);
+
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme-color', 'light'));
+    await expect(unknown).toHaveCSS('color', 'rgb(0, 0, 255)');
+    expect(await unknown.evaluate(textContrast), 'midwinter light .deviceUnknown').toBeGreaterThanOrEqual(4.5);
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme-color', 'dark'));
+
+    // Keyboard focus on the visually hidden checkbox outlines label::before.
+    await page.locator('#before-cb').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#mw-checkbox')).toBeFocused();
+    const checkboxOutline = await page.locator('#mw-label').evaluate(label => {
+        const pseudo = getComputedStyle(label, '::before');
+        return { style: pseudo.outlineStyle, width: pseudo.outlineWidth };
+    });
+    expect(checkboxOutline).toEqual({ style: 'solid', width: '2px' });
+
+    // jquery.zoom.css tooltip parses both padding and border after missing semicolon fix.
+    expect(await style(page, '.zoom-marker-tooltip-value', 'paddingTop')).toBe('6px');
+    expect(await style(page, '.zoom-marker-tooltip-value', 'paddingLeft')).toBe('6px');
+    expect(await style(page, '.zoom-marker-tooltip-value', 'borderTopWidth')).toBe('1px');
+    expect(await style(page, '.zoom-marker-tooltip-value', 'borderTopStyle')).toBe('solid');
+    expect(await style(page, '.zoom-marker-tooltip-value', 'borderRadius')).toBe('4px');
+});
+
+test('Midwinter print stylesheet releases viewport-height constraints and hides navigation chrome', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto('/tests/e2e/theme-style-regressions.html');
+    await page.setContent('<!doctype html><html data-theme-color="dark" data-theme-mode="compact"><body>' +
+        '<div id="cactiPageHead">Header</div>' +
+        '<div id="breadCrumbBar">Breadcrumbs</div>' +
+        '<div id="navigation">Navigation</div>' +
+        '<div class="cactiShadow">Shadow</div>' +
+        '<div id="cactiContent" class="cactiContent" style="height:500px;max-height:500px;overflow:hidden">' +
+        '<div id="navigation_right"><div id="main"><div style="height:1600px">Tall report</div></div></div>' +
+        '</div>' +
+        '<div id="cactiPageBottom">Footer</div>' +
+        '</body></html>');
+    await page.addStyleTag({ url: '/include/themes/midwinter/main.css' });
+
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(page.locator('body')).toHaveCSS('color', 'rgb(17, 17, 17)');
+    await expect(page.locator('body')).toHaveCSS('opacity', '1');
+    await expect(page.locator('body')).toHaveCSS('animation-name', 'none');
+
+    for (const selector of ['html', 'body', '#cactiContent', '#navigation_right', '#main']) {
+        expect(await style(page, selector, 'overflow'), `${selector} overflow`).toBe('visible');
+        expect(await style(page, selector, 'maxHeight'), `${selector} maxHeight`).toBe('none');
+    }
+
+    const contentHeight = await page.locator('#cactiContent').evaluate(element => element.getBoundingClientRect().height);
+    expect(contentHeight).toBeGreaterThanOrEqual(1600);
+
+    for (const selector of ['#cactiPageHead', '#breadCrumbBar', '#navigation', '.cactiShadow', '#cactiPageBottom']) {
+        expect(await style(page, selector, 'display'), `${selector} display`).toBe('none');
+    }
+});
