@@ -123,6 +123,11 @@ if (!class_exists('CollectorCleanupGatesPDO', false)) {
 				return "SELECT 'version' AS Variable_name, '8.0.0' AS Value UNION ALL SELECT 'max_allowed_packet', '4194304'";
 			}
 
+			// SHOW TABLE STATUS LIKE '...' -> synthetic status row for rrdcleaner_lastupdate().
+			if (preg_match('/^SHOW\s+TABLE\s+STATUS\s+LIKE\s+/i', $trim)) {
+				return "SELECT '2026-01-01 00:00:00' AS Update_time";
+			}
+
 			// SHOW COLUMNS FROM table -> lowercase Type to match MySQL's type
 			// casing so sql_save() classifies integer columns accurately.
 			if (preg_match('/^SHOW\s+COLUMNS\s+FROM\s+`?([A-Za-z0-9_]+)`?(?:\s+LIKE\s+(.+))?\s*;?\s*$/is', $trim, $m)) {
@@ -131,6 +136,12 @@ if (!class_exists('CollectorCleanupGatesPDO', false)) {
 				$where = $like !== null ? ' WHERE name = ' . $this->quote($like) : '';
 
 				return "SELECT name AS Field, LOWER(type) AS Type, CASE WHEN \"notnull\" = 0 THEN 'YES' ELSE 'NO' END AS \"Null\", '' AS Collation, '' AS Key, dflt_value AS \"Default\", '' AS Extra FROM pragma_table_info('$table')$where";
+			}
+
+			// MySQL resolves ORDER BY `name` to rc.name when dt.name is aliased;
+			// SQLite rejects the unqualified column name as ambiguous.
+			if (str_contains($trim, 'data_source_purge_temp AS rc')) {
+				$trim = preg_replace('/ORDER\s+BY\s+(?:`name`|name\b)/i', 'ORDER BY rc.name', $trim);
 			}
 
 			// MySQL time zone catalog table used by pollers.php edit form.

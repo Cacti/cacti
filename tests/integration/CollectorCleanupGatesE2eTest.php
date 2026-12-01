@@ -640,9 +640,15 @@ test('pollers.php enforces realm 15 on bulk sync actions, edit form fields, conn
 			->and($op_list['body'])->toContain('Clear Statistics')
 			->and($op_list['body'])->not->toContain('Full Sync')
 			->and($op_list['body'])->not->toContain('Auth Sync')
+			->and($op_list['body'])->toContain('</html>')
+			->and($op_list['body'])->not->toContain('Fatal error')
+			->and($op_list['body'])->not->toContain('PDOException')
 			->and($admin_list['status'])->toBe(200)
 			->and($admin_list['body'])->toContain('Full Sync')
-			->and($admin_list['body'])->toContain('Auth Sync');
+			->and($admin_list['body'])->toContain('Auth Sync')
+			->and($admin_list['body'])->toContain('</html>')
+			->and($admin_list['body'])->not->toContain('Fatal error')
+			->and($admin_list['body'])->not->toContain('PDOException');
 
 		// 2. Edit form for remote collector id=2: operator does not see remote DB fields or connection test spacer; admin does.
 		$op_edit    = collector_e2e_http($server['port'], 'GET', '/cacti/pollers.php?action=edit&id=2', $operator_jar);
@@ -653,10 +659,16 @@ test('pollers.php enforces realm 15 on bulk sync actions, edit form fields, conn
 			->and($op_edit['body'])->not->toContain("name='dbhost'")
 			->and($op_edit['body'])->not->toContain("name='dbpass'")
 			->and($op_edit['body'])->not->toContain("id='row_spacertest'")
+			->and($op_edit['body'])->toContain('</html>')
+			->and($op_edit['body'])->not->toContain('Fatal error')
+			->and($op_edit['body'])->not->toContain('PDOException')
 			->and($admin_edit['status'])->toBe(200)
 			->and($admin_edit['body'])->toContain("name='dbhost'")
 			->and($admin_edit['body'])->toContain("name='dbuser'")
-			->and($admin_edit['body'])->toContain("id='row_spacertest'");
+			->and($admin_edit['body'])->toContain("id='row_spacertest'")
+			->and($admin_edit['body'])->toContain('</html>')
+			->and($admin_edit['body'])->not->toContain('Fatal error')
+			->and($admin_edit['body'])->not->toContain('PDOException');
 
 		// 3. Connection test (action=ping): ignored without realm 15, executed with realm 15.
 		$op_ping    = collector_e2e_http($server['port'], 'GET', '/cacti/pollers.php?action=ping', $operator_jar);
@@ -816,7 +828,10 @@ test('rrdcleaner.php POST-gates bulk queue actions over HTTP and poller_maintena
 			->and($page['body'])->toContain("postUrl({ url: 'rrdcleaner.php?action=remall&raction=3&clear=1'")
 			->and($page['body'])->toContain("postUrl({ url: 'rrdcleaner.php?action=arcall&raction=3&clear=1'")
 			->and($page['body'])->toContain('__csrf_magic: csrfMagicToken')
-			->and($page['body'])->toContain('rrdcleaner.php?action=rescan');
+			->and($page['body'])->toContain('rrdcleaner.php?action=rescan')
+			->and($page['body'])->toContain('</html>')
+			->and($page['body'])->not->toContain('Fatal error')
+			->and($page['body'])->not->toContain('PDOException');
 
 		// 2. GET remall and GET arcall must return 405 Allow: POST and leave queue untouched.
 		foreach (['remall&raction=1', 'arcall&raction=3'] as $query) {
@@ -852,6 +867,9 @@ test('rrdcleaner.php POST-gates bulk queue actions over HTTP and poller_maintena
 		);
 
 		expect($post_remall['status'])->toBe(200)
+			->and($post_remall['body'])->toContain('</html>')
+			->and($post_remall['body'])->not->toContain('Fatal error')
+			->and($post_remall['body'])->not->toContain('PDOException')
 			->and((int) $pdo->query('SELECT COUNT(*) FROM data_source_purge_temp WHERE in_cacti = 0')->fetchColumn())->toBe(0)
 			->and((int) $pdo->query("SELECT action FROM data_source_purge_action WHERE name = 'delete_me.rrd'")->fetchColumn())->toBe(1);
 
@@ -868,6 +886,9 @@ test('rrdcleaner.php POST-gates bulk queue actions over HTTP and poller_maintena
 		);
 
 		expect($post_arcall['status'])->toBe(200)
+			->and($post_arcall['body'])->toContain('</html>')
+			->and($post_arcall['body'])->not->toContain('Fatal error')
+			->and($post_arcall['body'])->not->toContain('PDOException')
 			->and((int) $pdo->query("SELECT action FROM data_source_purge_action WHERE name = 'archive_me.rrd'")->fetchColumn())->toBe(3);
 
 		// 6. Also queue a <path_rra> entry and three out-of-root attack entries directly in data_source_purge_action.
