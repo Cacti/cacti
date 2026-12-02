@@ -147,8 +147,18 @@ function save() {
 		$save['operator']  = form_input_validate((isset_request_var('operator') ? get_nfilter_request_var('operator') : ''), 'operator', '^[0-9]+$', true, 3);
 		$save['pattern']   = form_input_validate((isset_request_var('pattern') ? get_nfilter_request_var('pattern') : ''), 'pattern', '', true, 3);
 
-		/* Test for SQL injections */
+		/* Test for SQL injections and sensitive credential columns */
 		$field_name = str_replace(array('ht.', 'h.', 'gt.', 'gtg.'), '', $save['field']);
+
+		if (cacti_automation_is_sensitive_host_field($save['field'])) {
+			raise_message('sql_injection', __('Invalid or restricted field specified in Graph automation'), MESSAGE_LEVEL_ERROR);
+
+			cacti_log(sprintf('ERROR: Restricted credential field specified in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
+
+			header('Location: automation_graph_rules.php?header=false&action=edit&id=' . get_request_var('id'));
+
+			exit;
+		}
 
 		$exists = db_fetch_cell_prepared('SELECT field_name
 			FROM host_snmp_cache
@@ -208,11 +218,11 @@ function save() {
 		$save['operator']  = form_input_validate((isset_request_var('operator') ? get_nfilter_request_var('operator') : ''), 'operator', '^[0-9]+$', true, 3);
 		$save['pattern']   = form_input_validate((isset_request_var('pattern') ? get_nfilter_request_var('pattern') : ''), 'pattern', '', true, 3);
 
-		/* Test for SQL injections */
+		/* Test for SQL injections and sensitive credential columns */
 		$field_valid = ($save['field'] === '') || preg_match('/^(?:(?:h|ht|gt|gl|gtg)\.)?[A-Za-z0-9_]+$/', $save['field']) === 1;
 		$field_name  = $field_valid ? preg_replace('/^(?:h|ht|gt|gl|gtg)\./', '', $save['field']) : '';
 
-		if (!$field_valid || ($field_name !== '' &&
+		if (!$field_valid || cacti_automation_is_sensitive_host_field($save['field']) || ($field_name !== '' &&
 			!db_column_exists('host', $field_name) &&
 			!db_column_exists('host_template', $field_name) &&
 			!db_column_exists('graph_templates', $field_name) &&

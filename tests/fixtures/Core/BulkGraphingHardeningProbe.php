@@ -416,6 +416,7 @@ function db_fetch_cell($sql) {
 \cacti_fixture_source_function($root . '/lib/dsstats.php', 'dsstats_poller_output', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/vdef.php', 'vdef_form_save', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/vdef.php', 'vdef_item_remove', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/auth.php', 'cacti_automation_is_sensitive_host_field', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/automation_graph_rules.php', 'save', __NAMESPACE__);
 
 $mode = isset($argv[1]) ? $argv[1] : 'main';
