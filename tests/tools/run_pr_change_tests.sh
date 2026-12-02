@@ -31,6 +31,9 @@ done
 if [[ -f tests/fixtures/Core/RemoveSpikesHelp.php ]]; then
 	run_probe RemoveSpikesHelp.php RemoveSpikesHelp
 fi
+if [[ -f tests/fixtures/Core/AddDataQueryHelp.php ]]; then
+	run_probe AddDataQueryHelp.php AddDataQueryHelp
+fi
 if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
 	for mode in auth-changepassword add-device reports-edit; do
 		run_probe RowGuardMatrix.php "row-guard-$mode" "$mode"
@@ -53,10 +56,16 @@ fi
 if [[ -f tests/fixtures/Core/Boost/FailedDataSourceIsolation.php ]]; then
 	run_probe Boost/FailedDataSourceIsolation.php boost-failed-data-source-isolation
 fi
+if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
+	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
+fi
 if [[ -f tests/fixtures/BoostBulkDrainFailureProbe.php ]]; then
 	for scenario in middle boundary tail none; do
 		run_probe ../BoostBulkDrainFailureProbe.php "boost-bulk-drain-$scenario" "$scenario" > /dev/null
 	done
+fi
+if [[ -f tests/fixtures/Core/TreeUserNames.php ]]; then
+	run_probe TreeUserNames.php tree-user-names
 fi
 if [[ -f tests/fixtures/BoostOnDemandFailureProbe.php ]]; then
 	for scenario in first middle ok-substring archive-copy temp-create tail ack-create ack-insert ack-delete archive-ok ack-empty; do
@@ -92,10 +101,21 @@ if [[ -f tests/fixtures/Core/TableColumnSizing.php ]]; then
 		done
 	done
 fi
+if [[ -f tests/fixtures/Core/DataInputCommand.php ]]; then
+	run_probe DataInputCommand.php data-input-import
+	run_probe DataInputCommand.php data-input-form-safe form "$(printf '%s' '<path_php_binary> <path_cacti>/scripts/query.php <hostname>' | base64 | tr -d '\n')"
+	run_probe DataInputCommand.php data-input-form-unsafe form "$(printf '%s' 'echo alpha; label' | base64 | tr -d '\n')"
+fi
 
 if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
 	for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied; do
 		run_probe UserSettingsAndRealtimeHardening.php "user-settings-realtime-$mode" "$mode"
+	done
+fi
+
+if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
+	for mode in html json text ajax allowed denied plugins; do
+		run_probe DisabledPluginAuthProbe.php "disabled-plugin-auth-$mode" "$mode"
 	done
 fi
 

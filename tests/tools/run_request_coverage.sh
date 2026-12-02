@@ -56,6 +56,7 @@ run_php_probe tests/fixtures/Core/PackageSaveMatrix.php '^(package_repos\.php|te
 run_php_probe tests/fixtures/Core/GraphDrilldownMarkup.php '^(lib/html\.php|tests/fixtures/Core/GraphDrilldownMarkup\.php)'
 run_php_probe tests/fixtures/Core/SpikekillMutationMatrix.php '^(lib/spikekill\.php|tests/fixtures/Core/SpikekillMutationMatrix\.php)'
 run_php_probe tests/fixtures/Core/RemoveSpikesHelp.php '^(cli/removespikes\.php|tests/fixtures/Core/RemoveSpikesHelp\.php)$'
+run_php_probe tests/fixtures/Core/AddDataQueryHelp.php '^(cli/add_data_query\.php|tests/fixtures/Core/AddDataQueryHelp\.php)$'
 run_php_probe tests/fixtures/Core/SpikekillRequestGate.php '^(spikekill\.php|tests/fixtures/Core/SpikekillRequestGate\.php)'
 
 run_php_probe tests/fixtures/Core/Boost/FailedDataSourceIsolation.php '^(poller_boost\.php|tests/fixtures/Core/Boost/FailedDataSourceIsolation\.php)'
@@ -70,6 +71,8 @@ run_php_probe tests/fixtures/ScriptServerLogMaskingCoverage.php '^(cmd\.php|scri
 
 run_php_probe tests/fixtures/BoostBulkDrainCoverage.php '^(poller_boost\.php|lib/boost\.php|tests/fixtures/(Boost(BulkDrain(Coverage|FailureProbe)|OnDemandFailureProbe|SourceExistenceProbe)|ProbeLoader)\.php)'
 
+run_php_probe tests/fixtures/SsFpingLostProbeCoverage.php '^(scripts/ss_fping\.php|tests/fixtures/SsFpingLostProbeCoverage\.php)'
+
 run_php_probe tests/fixtures/UserAdministrationAuditCoverage.php '^(user_admin\.php|lib/functions\.php|tests/fixtures/UserAdministrationAudit)'
 
 run_php_probe tests/fixtures/Core/GraphViewCrossFilterCoverage.php '^(lib/html\.php|lib/html_graph\.php|tests/fixtures/Core/GraphViewCrossFilterCoverage\.php)'
@@ -77,6 +80,8 @@ run_php_probe tests/fixtures/Core/GraphViewCrossFilterCoverage.php '^(lib/html\.
 run_php_probe tests/fixtures/Core/HtmlGraphMarkup.php '^(lib/html_graph\.php|tests/fixtures/Core/HtmlGraphMarkup\.php)'
 
 run_php_probe tests/fixtures/Core/TreeFilterDeviceTemplateCoverage.php '^(lib/html_tree\.php|tests/fixtures/Core/TreeFilterDeviceTemplateCoverage\.php)'
+
+run_php_probe tests/fixtures/Core/StoredTextAndPasswordHint.php '^((package|support|user_admin)\.php|lib/html\.php|tests/fixtures/Core/StoredTextAndPasswordHint\.php)'
 
 run_php_probe tests/fixtures/Core/DataSourceRrdRepairCoverage.php '^(data_sources\.php|tests/fixtures/Core/DataSourceRrdRepairCoverage\.php)'
 
@@ -101,9 +106,15 @@ run_php_probe tests/Unit/fixtures/graph_group_probe.php '^(lib/functions\.php|te
 run_probe tests/e2e/basic_auth_identity_docker.sh '^(include/(auth|global)\.php|lib/auth\.php|tests/e2e/basic_auth_identity_docker\.sh)' 18392
 
 run_probe tests/tools/run_discovery_request_coverage.sh '^(poller_automation\.php|automation_graph_rules\.php|lib/api_automation\.php|tests/e2e/discovery/|tests/Unit/Core/Automation/|tests/Coverage/DiscoveryWorkerPingCoverageTest\.php|tests/fixtures/(discovery_|automation_matching_)|tests/Helpers/(SourceSlice|RequestCoverage|IsolatedProbe)\.php|tests/tools/(run_discovery_request_coverage\.sh|verify_discovery_coverage\.py))' 18278
+run_php_probe tests/fixtures/Core/DataInputCommand.php '^(data_input\.php|lib/(functions|import)\.php|tests/fixtures/Core/DataInputCommand\.php)'
 run_php_probe tests/Unit/fixtures/document_direction_probe.php '^(include/global_languages\.php|include/top_general_header\.php|lib/auth\.php|tests/Unit/fixtures/(document_direction_probe|i18n_probe_bootstrap)\.php)'
 
 user_settings_realtime_files='^(auth_profile\.php|graph_realtime\.php|lib/(functions|html_tree|user_setting_validation)\.php|tests/fixtures/Core/UserSettingsAndRealtimeHardening\.php)$'
 for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied; do
 	run_php_probe tests/fixtures/Core/UserSettingsAndRealtimeHardening.php "$user_settings_realtime_files" "$mode"
+done
+
+disabled_plugin_auth_files='^(include/auth\.php|lib/plugins\.php|tests/fixtures/Core/DisabledPluginAuthProbe\.php)$'
+for mode in html json text ajax allowed denied plugins; do
+	run_php_probe tests/fixtures/Core/DisabledPluginAuthProbe.php "$disabled_plugin_auth_files" "$mode"
 done

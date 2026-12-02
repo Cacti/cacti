@@ -436,25 +436,26 @@ function api_scheduler_is_time_to_start(array $schedule, string $table = 'automa
 			return false;
 		case SCHEDULE_HOURLY:
 		case SCHEDULE_DAILY:
+			// a zero or negative recurrence would never advance the target
+			$recur_every = max(1, (int) $schedule['recur_every']);
+
 			if ($schedule['sched_type'] == SCHEDULE_HOURLY) {
-				$recur = $schedule['recur_every'] * 3600; // days
+				$recur = $recur_every * 3600; // hours
 			} else {
-				$recur = $schedule['recur_every'] * 86400; // days
+				$recur = $recur_every * 86400; // days
 			}
 
-			$start = strtotime($schedule['start_at']);
-			$next  = strtotime($schedule['next_start']);
+			$start  = strtotime($schedule['start_at']);
+			$next   = strtotime($schedule['next_start']);
+			$target = ($schedule['next_start'] == '0000-00-00 00:00:00' || $next === false) ? $start : $next;
 
-			if ($schedule['next_start'] == '0000-00-00 00:00:00') {
-				$target = $start;
-			} else {
-				$target = $next;
+			if ($target === false) {
+				return false;
 			}
 
 			if ($now > $target) {
-				while ($now > $target) {
-					$target += $recur;
-				}
+				// advance stale schedules in whole intervals rather than one step at a time
+				$target += ((int) floor(($now - $target) / $recur) + 1) * $recur;
 
 				db_execute_prepared("UPDATE $table
 					SET next_start = ?
@@ -466,33 +467,53 @@ function api_scheduler_is_time_to_start(array $schedule, string $table = 'automa
 
 			return false;
 		case SCHEDULE_WEEKLY:
-			$recur = $schedule['recur_every'] * 86400 * 7; // weeks
-			$start = strtotime($schedule['start_at']);
-			$next  = strtotime($schedule['next_start']);
-			$days  = explode(',', $schedule['day_of_week']);
-			$day   = 86400;
-			$week  = 86400 * 7;
+			$recur_every = max(1, (int) $schedule['recur_every']);
+			$day         = 86400;
+			$week        = $day * 7;
+			$recur       = $recur_every * $week; // weeks
+			$start       = strtotime($schedule['start_at']);
+			$next        = strtotime($schedule['next_start']);
+			$days        = array_values(array_unique(array_filter(
+				array_map('intval', explode(',', (string) $schedule['day_of_week'])),
+				static fn (int $d) : bool => $d >= 1 && $d <= 7
+			)));
 
-			if ($schedule['next_start'] == '0000-00-00 00:00:00') {
-				$target = $start;
-			} else {
-				$target = $next;
+			sort($days);
+
+			// without a valid day of the week the search below could never finish
+			if (!cacti_sizeof($days)) {
+				return false;
+			}
+
+			$target = ($schedule['next_start'] == '0000-00-00 00:00:00' || $next === false) ? $start : $next;
+
+			if ($target === false) {
+				return false;
 			}
 
 			if ($now > $target) {
-				while (true) {
-					$target += $day;
-					$cur_day = date('w', $target) + 1;
+				if ($now - $target > $recur) {
+					$target += (int) floor(($now - $target) / $recur) * $recur;
+				}
 
-					$key = array_search($cur_day, $days, false);
+				for ($i = 0; $i < 21; $i++) {
+					$target += $day;
+					$cur_day = (int) date('w', $target) + 1;
+					$key     = array_search($cur_day, $days, true);
 
 					if ($key !== false) {
-						if ($key == 0) {
+						if ($key === 0) {
 							$target += $recur - $week;
 						}
 
-						break;
+						if ($target > $now) {
+							break;
+						}
 					}
+				}
+
+				if ($target <= $now) {
+					return false;
 				}
 
 				db_execute_prepared("UPDATE $table

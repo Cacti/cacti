@@ -178,7 +178,7 @@ function display_matching_hosts(array $rule, int $rule_type, string $url) : void
 		'host_id', 'data_sources'
 	);
 
-	$total_rows     = cacti_sizeof(db_fetch_assoc($details['rows_query'], false));
+	$total_rows     = (int) db_fetch_cell('SELECT COUNT(*) FROM (' . $details['rows_query'] . ') AS a', '', false);
 	$sort_column    = sanitize_sql_column((string) grv('sort_column'), '');
 	$sort_column    = api_automation_column_exists($sort_column, ['host', 'graph_local', 'sites', 'graph_templates', 'graph_templates_graph', 'host_template']) ? $sort_column : 'description';
 	$sort_direction = strtoupper((string) grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC';
@@ -359,7 +359,6 @@ function automation_get_matching_device_sql(array &$rule, int $rule_type) : arra
 
 	// now we build up a new query for counting the rows
 	$rows_query = $sql_query . $sql_where . $sql_filter;
-	$total_rows = cacti_sizeof(db_fetch_assoc($rows_query, false));
 
 	$sortby = sanitize_sql_column(grv('sort_column'));
 
@@ -934,17 +933,16 @@ function display_new_graphs(array $rule, string $url) : void {
 	$created_graphs = get_created_graphs($rule);
 
 	if (isset($details['rows_query']) && $details['rows_query'] != '') {
-		$total_rows = cacti_sizeof(db_fetch_assoc($details['rows_query'], false));
+		$rows       = $details['rows'];
+		$name       = $details['name'];
+		$total_rows = (int) db_fetch_cell('SELECT COUNT(*) FROM (' . $details['rows_query'] . ') AS b', '', false);
 
-		if ($total_rows < (gfrv('rows') * (gfrv('page') - 1)) + 1) {
+		if ($total_rows < ($rows * (gfrv('page') - 1)) + 1) {
 			srv('page', '1');
 		}
 
 		$dq_indexes = db_fetch_assoc($details['indexes_query'], false);
 		$xml_array  = $details['xml_array'];
-
-		$rows = $details['rows'];
-		$name = $details['name'];
 
 		$nav = html_nav_bar('automation_graph_rules.php?action=edit&id=' . $rule['id'], MAX_DISPLAY_PAGES, gfrv('page'), $rows, $total_rows, 30, __('Matching Indexes'), 'page', 'main');
 
@@ -1204,20 +1202,20 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 		$sdisabled = "'' AS site_disabled,";
 	}
 
-	$rows_query = "SELECT DISTINCT h.id AS host_id, h.hostname, h.description,
+	$rows_sql = "SELECT DISTINCT h.id AS host_id, h.hostname, h.description,
 		h.disabled AS disabled, $sdisabled
 		h.status, ht.name AS host_template_name, $sql_field
 		$sql_tables
 		$sql_where AND ($sql_filter)";
 
-	$total_rows = cacti_sizeof(db_fetch_assoc($rows_query, false));
+	$total_rows = (int) db_fetch_cell("SELECT COUNT(*) FROM ($rows_sql) AS a", '', false);
 
 	$sort_column    = sanitize_sql_column((string) grv('sort_column'), '');
 	$sort_column    = api_automation_column_exists($sort_column, ['host', 'graph_local', 'sites', 'graph_templates', 'graph_templates_graph', 'host_template']) ? $sort_column : 'description';
 	$sort_direction = strtoupper((string) grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC';
 	$sortby         = str_ends_with($sort_column, 'hostname') ? 'INET_ATON(' . $sort_column . ')' : $sort_column;
 
-	$sql_query = "$rows_query ORDER BY $sortby " .
+	$sql_query = "$rows_sql ORDER BY $sortby " .
 		$sort_direction . ' LIMIT ' .
 		($rows * (gfrv('page') - 1)) . ',' . $rows;
 
@@ -1249,7 +1247,7 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 			'sort'    => 'ASC'
 		],
 		'source' => [
-			'display' => $item['field'],
+			'display' => htmle($item['field']),
 			'sort'    => 'ASC'
 		],
 		'result' => [
@@ -1303,6 +1301,25 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 }
 
 /**
+ * Returns the host table columns that carry SNMP credentials. Automation rules
+ * must never be able to select, filter, or display these columns.
+ *
+ * @return array The lower case names of the credential bearing host columns
+ */
+function api_automation_sensitive_host_columns() : array {
+	return [
+		'snmp_community',
+		'snmp_username',
+		'snmp_password',
+		'snmp_auth_protocol',
+		'snmp_priv_passphrase',
+		'snmp_priv_protocol',
+		'snmp_context',
+		'snmp_engine_id',
+	];
+}
+
+/**
  * Checks if a specified column exists in the given tables.
  *
  * @param  string $column The name of the column to check for.
@@ -1318,6 +1335,14 @@ function api_automation_column_exists(string $column, array $tables) : bool {
 	}
 
 	$column = str_replace(['h.', 'ht.', 'gt.', 'gl.', 'gtg.'], ['', '', '', '', ''], $column);
+
+	if (!preg_match('/^[a-zA-Z0-9_]+$/', $column)) {
+		return false;
+	}
+
+	if (in_array(strtolower($column), api_automation_sensitive_host_columns(), true)) {
+		return false;
+	}
 
 	if (cacti_sizeof($tables)) {
 		foreach ($tables as $table) {
@@ -1899,7 +1924,7 @@ function build_data_query_sql(array $rule) : string {
 	$sql_query .= "\n\tON s.id = h.site_id";
 	$sql_query .= "\n\tLEFT JOIN host_template AS ht";
 	$sql_query .= "\n\tON h.host_template_id = ht.id";
-	$sql_query .= "\n\tWHERE snmp_query_id = " . $rule['snmp_query_id'];
+	$sql_query .= "\n\tWHERE snmp_query_id = " . (int) $rule['snmp_query_id'];
 	$sql_query .= "\n\tAND ($sql_where)";
 	$sql_query .= "\n\tGROUP BY host_id, snmp_query_id, snmp_index";
 
@@ -2018,6 +2043,13 @@ function build_rule_item_filter(array $automation_rule_items, string $prefix = '
 				if (!cacti_sizeof($field_parts)) {
 					// The operation token may already be present; complete it with a
 					// predicate that fails closed instead of leaving invalid SQL.
+					$sql_filter .= ' 1 = 0';
+
+					continue;
+				}
+
+				// refuse credential columns the same way so a rule can not probe SNMP secrets
+				if (in_array(strtolower((string) end($field_parts)), api_automation_sensitive_host_columns(), true)) {
 					$sql_filter .= ' 1 = 0';
 
 					continue;
@@ -2306,6 +2338,10 @@ function get_query_fields(string $table, array $excluded_fields) : array {
 		$fields = array_rekey(db_fetch_assoc($sql), 'Field', 'Type');
 
 		// remove unwanted entries
+		if ($table == 'host') {
+			$excluded_fields = array_merge($excluded_fields, api_automation_sensitive_host_columns());
+		}
+
 		$fields = array_minus($fields, $excluded_fields);
 	} else {
 		$fields = array_rekey(
@@ -2368,8 +2404,10 @@ function get_field_names(string $snmp_query_id) : array {
 	cacti_log($function . " called: $snmp_query_id", false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
 	// get the unique field values from the database
-	$sql    = 'SELECT DISTINCT field_name FROM host_snmp_cache WHERE snmp_query_id=' . $snmp_query_id;
-	$fields = db_fetch_assoc($sql);
+	$fields = db_fetch_assoc_prepared('SELECT DISTINCT field_name
+		FROM host_snmp_cache
+		WHERE snmp_query_id = ?',
+		[(int) $snmp_query_id]);
 
 	cacti_log($function . ' returns: ' . cacti_sizeof($fields), false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
@@ -2899,10 +2937,10 @@ function automation_execute_graph_template(int $host_id, int $graph_template_id)
 		$input_fields = getInputFields($graph_template_id);
 
 		if (cacti_sizeof($input_fields)) {
-			$suggested_vals[$graph_template_id]['custom_data'] = [];
+			$suggested_values[$graph_template_id]['custom_data'] = [];
 
 			foreach ($input_fields as $field) {
-				$suggested_vals[$graph_template_id]['custom_data'][$field['data_template_id']][$field['data_input_field_id']] = $field['default'];
+				$suggested_values[$graph_template_id]['custom_data'][$field['data_template_id']][$field['data_input_field_id']] = $field['default'];
 			}
 		}
 	}
@@ -3732,21 +3770,21 @@ function automation_find_os(string $sysDescr, string $sysObject, string $sysName
 	$params     = [];
 
 	if ($sysDescr != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "(? REGEXP CONCAT('/', sysDescr, '/') OR ? LIKE CONCAT('%', sysDescr, '%'))";
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((sysDescr != '' AND ? REGEXP sysDescr) OR ? LIKE CONCAT('%', sysDescr, '%'))";
 
 		$params[] = $sysDescr;
 		$params[] = $sysDescr;
 	}
 
 	if ($sysObject != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "(? REGEXP CONCAT('/', sysOid, '/') OR ? LIKE CONCAT('%', sysOid, '%'))";
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((sysOid != '' AND ? REGEXP sysOid) OR ? LIKE CONCAT('%', sysOid, '%'))";
 
 		$params[] = $sysObject;
 		$params[] = $sysObject;
 	}
 
 	if ($sysName != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "(? REGEXP CONCAT('/', sysName, '/') OR ? LIKE CONCAT('%', sysName, '%'))";
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((sysName != '' AND ? REGEXP sysName) OR ? LIKE CONCAT('%', sysName, '%'))";
 
 		$params[] = $sysName;
 		$params[] = $sysName;
@@ -4408,6 +4446,67 @@ function automation_valid_snmp_device(array &$device) : bool {
 }
 
 /**
+ * Decodes a possibly compressed DNS name from a raw DNS response. Labels are
+ * read as unsigned lengths and RFC 1035 compression pointers are followed with
+ * bounded hops, so a cyclic, truncated, or malformed packet can not loop or
+ * read past the end of the response.
+ *
+ * @param string $response The raw DNS response
+ * @param int    $position The offset of the first label of the name
+ *
+ * @return string|false The upper cased name without the trailing '.', or false when the name is invalid
+ */
+function automation_parse_dns_name(string $response, int $position) : string|false {
+	$response_len = strlen($response);
+	$host         = '';
+	$hops         = 0;
+	$labels       = 0;
+	$visited      = [];
+
+	while ($position >= 0 && $position < $response_len) {
+		if (isset($visited[$position]) || ++$labels > 128) {
+			return false;
+		}
+
+		$visited[$position] = true;
+		$label_len          = ord($response[$position]);
+
+		// null terminated string, so length 0 = finished
+		if ($label_len === 0) {
+			return $host !== '' ? cacti_strtoupper(rtrim($host, '.')) : false;
+		}
+
+		// RFC 1035 DNS compression pointer (top two bits set: 0xC0)
+		if (($label_len & 0xC0) === 0xC0) {
+			if ($position + 1 >= $response_len || ++$hops > 16) {
+				return false;
+			}
+
+			$offset = (($label_len & 0x3F) << 8) | ord($response[$position + 1]);
+
+			if ($offset >= $response_len) {
+				return false;
+			}
+
+			$position = $offset;
+
+			continue;
+		}
+
+		// reject reserved label flags or a truncated packet
+		if (($label_len & 0xC0) !== 0 || $position + 1 + $label_len > $response_len) {
+			return false;
+		}
+
+		// add the next segment to our host
+		$host .= substr($response, $position + 1, $label_len) . '.';
+		$position += $label_len + 1;
+	}
+
+	return false;
+}
+
+/**
  * Retrieves the DNS name associated with a given IP address.
  *
  * @param  string $ip      The IP address to look up.
@@ -4481,49 +4580,24 @@ function automation_get_dns_from_ip(string $ip, string $dns, int $timeout = 1000
 	// close the socket
 	@fclose($handle);
 
-	if ($info['timed_out'] == true) {
+	if (!empty($info['timed_out'])) {
 		return 'timed_out';
 	}
 
 	// more error handling
-	if ($response == '' || $requestsize == false || strlen($response) <= $requestsize) {
+	if ($response == '' || $requestsize === false || strlen($response) <= $requestsize + 12) {
 		return $ip;
 	}
 
-	// parse the response and find the response type
-	$type = @unpack('s', substr($response, $requestsize + 2));
+	// parse the response and find the response type (big-endian PTR = 12)
+	$type = @unpack('n', substr($response, $requestsize + 2, 2));
 
-	if (isset($type[1]) && $type[1] == 0x0C00) {
-		// set up our variables
-		$host = '';
-		$len  = 0;
+	if (is_array($type) && ($type[1] ?? null) === 12) {
+		$host = automation_parse_dns_name($response, $requestsize + 12);
 
-		/* set our pointer at the beginning of the hostname uses the request
-		   size from earlier rather than work it out.
-		*/
-		$position = $requestsize + 12;
-
-		// reconstruct the hostname
-		do {
-			// get segment size
-			$len = unpack('c', substr($response, $position));
-
-			if (!is_array($len)) {
-				break;
-			}
-
-			// null terminated string, so length 0 = finished
-			if ($len[1] == 0) {
-				// return the hostname, without the trailing '.'
-				return cacti_strtoupper(substr($host, 0, strlen($host) - 1));
-			}
-
-			// add the next segment to our host
-			$host .= substr($response, $position + 1, $len[1]) . '.';
-
-			// move pointer on to the next segment
-			$position += $len[1] + 1;
-		} while ($len != false);
+		if ($host !== false) {
+			return $host;
+		}
 	}
 
 	// error - return the hostname
@@ -4728,8 +4802,9 @@ function automation_change_tree_rule_leaf_type(string $leaf_type, string $rule_i
 			$match_items = db_fetch_assoc_prepared('SELECT *
 				FROM automation_match_rule_items
 				WHERE rule_id = ?
+				AND rule_type = ?
 				AND (field like \'gtg.%\' or field like \'gt.%\')',
-				[$rule_id]);
+				[$rule_id, AUTOMATION_RULE_TYPE_TREE_MATCH]);
 
 			if (cacti_sizeof($match_items)) {
 				cacti_log($function . ' ' . cacti_sizeof($match_items) . ' invalid Object Selection rule items found for TreeRule[' . $rule_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_DEBUG);
@@ -4739,8 +4814,9 @@ function automation_change_tree_rule_leaf_type(string $leaf_type, string $rule_i
 
 					db_execute_prepared('DELETE
 						FROM automation_match_rule_items
-						WHERE id = ?',
-						[$match_item['id']]);
+						WHERE id = ?
+						AND rule_type = ?',
+						[$match_item['id'], AUTOMATION_RULE_TYPE_TREE_MATCH]);
 				}
 			} else {
 				cacti_log($function . ' No invalid Object Selection rule items found for TreeRule[' . $rule_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_DEBUG);

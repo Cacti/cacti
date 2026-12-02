@@ -856,6 +856,10 @@ msgstr ""
 msgid "Method not allowed"
 msgstr ""
 
+#: auth_profile.php include/auth.php lib/functions.php permission_denied.php
+msgid "Permission Denied"
+msgstr ""
+
 #: auth_profile.php
 msgid "User Account Details"
 msgstr ""
@@ -6554,12 +6558,24 @@ msgstr ""
 msgid "FATAL: You must be logged in to access this area of Cacti."
 msgstr ""
 
-#: include/auth.php lib/auth.php permission_denied.php
-msgid "Login Again"
+#: include/auth.php
+msgid "Plugin Disabled"
 msgstr ""
 
-#: include/auth.php lib/functions.php permission_denied.php
-msgid "Permission Denied"
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr ""
+
+#: include/auth.php lib/auth.php permission_denied.php
+msgid "Login Again"
 msgstr ""
 
 #: include/auth.php lib/functions.php permission_denied.php
@@ -15415,11 +15431,6 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Got SNMP get result for data @ '%s' [value='%s'] (index: %s)"
-msgstr ""
-
-#: lib/data_query.php
-#, php-format
-msgid "Executing SNMP get for data @ '%s' [value='$value']"
 msgstr ""
 
 #: lib/data_query.php
