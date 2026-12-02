@@ -179,6 +179,15 @@ try {
 	$reg_index_php   = api_plugin_register_realm('sample', 'index.php', 'Index OK');
 	$reg_own_file    = api_plugin_register_realm('sample', 'sample_page.php', 'Sample Page');
 
+	// A list that mixes a core filename with the plugin's own files keeps the
+	// plugin's files and drops only the reserved one.
+	$GLOBALS['bulk_plugin_sql']  = array();
+	$GLOBALS['bulk_plugin_logs'] = array();
+	$reg_mixed      = api_plugin_register_realm('sample', 'sample_a.php, host.php,sample_b.php,', 'Sample Mixed');
+	$reg_mixed_sql  = $GLOBALS['bulk_plugin_sql'];
+	$reg_mixed_logs = $GLOBALS['bulk_plugin_logs'];
+	$reg_only_empty = api_plugin_register_realm('sample', ' , ', 'Sample Empty');
+
 	// Exercise api_plugin_load_realms
 	$GLOBALS['user_auth_realms'] = array();
 	$GLOBALS['user_auth_realm_filenames'] = array(
@@ -210,6 +219,10 @@ try {
 		'reg_core_host'   => $reg_core_host,
 		'reg_index_php'   => $reg_index_php,
 		'reg_own_file'    => $reg_own_file,
+		'reg_mixed'       => $reg_mixed,
+		'reg_mixed_sql'   => $reg_mixed_sql,
+		'reg_mixed_logs'  => $reg_mixed_logs,
+		'reg_only_empty'  => $reg_only_empty,
 		'realms'          => $GLOBALS['user_auth_realms'],
 		'realm_files'     => $GLOBALS['user_auth_realm_filenames'],
 		'logs_first'      => $logs_first,
