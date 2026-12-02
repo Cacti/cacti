@@ -13,7 +13,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 /*
  * Changed-line coverage probe for the shared card-widget render helpers in
  * lib/html.php.  card_gauge(), card_bar(), card_bullet(), card_stackbar(),
- * card_stat(), card_severity() and card_finite() are pure string builders reached only from a
+ * card_stat(), card_sparkline(), card_severity() and card_finite() are pure string builders reached only from a
  * loaded page or poller, so the unit/e2e suites do not drive them.  Each helper
  * is loaded in isolation with its lone dependency (html_escape) stubbed, then
  * called across the inputs that reach every branch so the production markup -
@@ -26,7 +26,7 @@ function html_escape($value) {
 
 $source = dirname(__DIR__, 3) . '/lib/html.php';
 
-foreach (['card_finite', 'card_severity', 'card_gauge', 'card_bar', 'card_stat', 'card_stackbar', 'card_bullet'] as $function) {
+foreach (['card_finite', 'card_severity', 'card_gauge', 'card_bar', 'card_stat', 'card_stackbar', 'card_bullet', 'card_sparkline'] as $function) {
 	\cacti_fixture_source_function($source, $function, __NAMESPACE__);
 }
 
@@ -153,6 +153,19 @@ if (str_contains(card_gauge(0, 'Idle'), 'ccGaugeValue ') || str_contains(card_ga
 }
 if (!str_contains(card_gauge(0.5, 'Low'), 'stroke-dasharray="0.50 100"')) {
 	throw new \RuntimeException('card_gauge dropped a small non-zero value arc');
+}
+$passed++;
+
+// --- card_sparkline: scaled series, flat series and the empty placeholder ----
+$spark = card_sparkline([3, 'x', 9, 6], 'Latency', 'up');
+if (!str_contains($spark, 'ccSparkLine--up') || !str_contains($spark, 'points="0.00,26.00 50.00,2.00 100.00,14.00"')) {
+	throw new \RuntimeException('card_sparkline did not scale the numeric samples');
+}
+if (!str_contains(card_sparkline([4, 4], 'Flat'), '0.00,14.00 100.00,14.00')) {
+	throw new \RuntimeException('card_sparkline did not centre a flat series');
+}
+if (!str_contains(card_sparkline([1], 'One'), 'ccSpark--empty')) {
+	throw new \RuntimeException('card_sparkline drew a line from a single sample');
 }
 $passed++;
 
