@@ -849,6 +849,36 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 }
 
 /**
+ * Returns the host table column that push_out_host() copies into a data source
+ * input field. A host field follows the device unless the data template enables
+ * 'Use Per-Data Source Value' and also supplies a value. A per-data source field
+ * that the template leaves empty, such as <ip> in the packaged 'Unix - Ping Host'
+ * template, still follows the device.
+ *
+ * @param array $template_field The data template input field, with its type_code,
+ *                              t_value and value.
+ *
+ * @return string The host column to copy, or an empty string to leave the field alone.
+ */
+function push_out_host_field_column(array $template_field) : string {
+	$type_code = strtolower((string) ($template_field['type_code'] ?? ''));
+
+	if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', $type_code)) {
+		return '';
+	}
+
+	if ($type_code === 'host_id') {
+		return 'id';
+	}
+
+	if (($template_field['t_value'] ?? '') == 'on' && (string) ($template_field['value'] ?? '') !== '') {
+		return '';
+	}
+
+	return $type_code;
+}
+
+/**
  * for a given data template, update all input data and the poller cache
  *
  * @param int $host_id          The id of host, if any
@@ -933,45 +963,30 @@ function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_
 			/**
 			 * get field information FROM the data template
 			 */
-			if (!isset($template_fields[$data_source['local_data_template_data_id']])) {
-				$template_fields[$data_source['local_data_template_data_id']] = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . '
+			$template_key = $data_source['local_data_template_data_id'] . ':' . $data_source['data_input_id'];
+
+			if ($data_source['local_data_template_data_id'] > 0 && !isset($template_fields[$template_key])) {
+				$template_fields[$template_key] = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . "
 					did.value, did.t_value, dif.id, dif.type_code
 					FROM data_input_fields AS dif
-					INNER JOIN data_input_data AS did
+					LEFT JOIN data_input_data AS did
 					ON dif.id = did.data_input_field_id
-					WHERE dif.data_input_id = ?
 					AND did.data_template_data_id = ?
-					AND (did.t_value = "" OR did.t_value IS NULL OR (did.t_value = "on" AND did.value = ""))
-					AND dif.input_output = "in"',
-					[$data_source['data_input_id'], $data_source['local_data_template_data_id']]);
+					WHERE dif.data_input_id = ?
+					AND (did.t_value = '' OR did.t_value IS NULL OR (did.t_value = 'on' AND did.value = '') OR LOWER(dif.type_code) = 'host_id')
+					AND dif.input_output = 'in'",
+					[$data_source['local_data_template_data_id'], $data_source['data_input_id']]);
 			}
 
 			/**
 			 * loop through each field contained in the data template and push out a host value if:
-			 * - the field is a valid "host field" and it's not set to be over-written
-			 * - in other words the t_value is not checked
+			 * - the field is a valid "host field" and the data template does not supply
+			 *   its own per-data source value for it
 			 */
-			if (cacti_sizeof($template_fields[$data_source['local_data_template_data_id']])) {
-				foreach ($template_fields[$data_source['local_data_template_data_id']] as $template_field) {
-					$update = false;
-					$field  = '';
-
-					// handle special case type_code
-					if ($template_field['type_code'] == 'host_id') {
-						$field = 'id';
-					}
-
-					// Only override if the template value is null as this point
-					if (preg_match('/^' . VALID_HOST_FIELDS . '$/i', $template_field['type_code'])) {
-						if ($template_field['t_value'] != 'on') {
-							// It's a valid host type-code
-							$update = true;
-
-							if ($template_field['type_code'] != 'host_id') {
-								$field = $template_field['type_code'];
-							}
-						}
-					}
+			if (!empty($template_fields[$template_key])) {
+				foreach ($template_fields[$template_key] as $template_field) {
+					$field  = push_out_host_field_column($template_field);
+					$update = ($field !== '');
 
 					if ($update) {
 						// Don't mess with a field that does not exist
@@ -983,8 +998,12 @@ function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_
 								AND data_template_data_id = ?',
 								[$template_field['id'], $data_source['id']]);
 
-							if (isset($old_value['value']) && $old_data['value'] != $host[$field]) {
-								cacti_log("WARNING: Poller Cache updated Device[{$host['id']}], Field[$field], Old[{$old_data['value']}], New[{$host[$field]}]", false, 'PCACHE', POLLER_VERBOSITY_MEDIUM);
+							if (isset($old_data['value']) && $old_data['value'] != $host[$field]) {
+								$sensitive = in_array($field, ['snmp_community', 'snmp_password', 'snmp_priv_passphrase', 'snmp_context'], true);
+								$old_log   = $sensitive ? '[REDACTED]' : $old_data['value'];
+								$new_log   = $sensitive ? '[REDACTED]' : $host[$field];
+
+								cacti_log("WARNING: Poller Cache updated Device[{$host['id']}], Field[$field], Old[$old_log], New[$new_log]", false, 'PCACHE', POLLER_VERBOSITY_MEDIUM);
 							}
 
 							db_execute_prepared('REPLACE INTO data_input_data
