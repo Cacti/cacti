@@ -117,3 +117,19 @@ disabled_plugin_auth_files='^(include/auth\.php|lib/plugins\.php|tests/fixtures/
 for mode in html json text ajax allowed denied plugins; do
 	run_php_probe tests/fixtures/Core/DisabledPluginAuthProbe.php "$disabled_plugin_auth_files" "$mode"
 done
+
+automation_rule_field_files='^((automation_graph_rules|automation_tree_rules)\.php|lib/api_automation\.php|tests/fixtures/Core/AutomationRuleFieldMatrix\.php)$'
+for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
+	run_php_probe tests/fixtures/Core/AutomationRuleFieldMatrix.php "$automation_rule_field_files" "$mode"
+done
+
+run_php_probe tests/fixtures/Core/AuthPermissionScopeMatrix.php '^(lib/auth\.php|lib/Auth/LdapLoginProvider\.php|tests/fixtures/Core/AuthPermissionScopeMatrix\.php)$'
+
+graph_permission_gate_files='^((graph_image|graph_json|graph_realtime|graph_xport)\.php|lib/html_(graph|tree)\.php|tests/fixtures/Core/GraphPermissionGates\.php)$'
+for mode in gates reports-denied properties-denied tree-denied; do
+	run_php_probe tests/fixtures/Core/GraphPermissionGates.php "$graph_permission_gate_files" "$mode"
+done
+
+run_php_probe tests/fixtures/Core/RealtimeDocumentShell.php '^(graph_realtime\.php|tests/fixtures/Core/RealtimeDocumentShell\.php)$' disabled
+
+run_php_probe tests/fixtures/Core/AdministrationHardening.php '^((settings|user_group_admin)\.php|cli/add_perms\.php|include/auth\.php|tests/fixtures/Core/AdministrationHardening\.php)$'
