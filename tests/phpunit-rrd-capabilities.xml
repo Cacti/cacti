@@ -53,6 +53,8 @@
             <file>Unit/Security/Misc/BulkDevicesAndInstallerHardeningTest.php</file>
             <file>Unit/Security/PathTraversal/BulkCliHardeningTest.php</file>
             <file>Unit/Security/Misc/ThemeNameHardeningTest.php</file>
+            <file>Unit/Core/TreeDeviceTemplateAggregateAlgoTest.php</file>
+            <file>Unit/TreeStructureIntegrityTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

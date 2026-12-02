@@ -32,7 +32,7 @@ TreeSqliteFixture::install(__NAMESPACE__);
 
 $root = dirname(__DIR__, 2);
 
-foreach (['api_tree_move_node', 'api_tree_move_allowed', 'api_tree_parse_node_data', 'api_tree_sort_branch', 'api_tree_get_branch_ordering', 'api_tree_delete_node_content'] as $function) {
+foreach (['api_tree_move_node', 'api_tree_move_allowed', 'api_tree_parse_node_data', 'api_tree_renumber_siblings', 'api_tree_sort_moved_subtree', 'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering', 'api_tree_delete_node_content'] as $function) {
 	cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 }
 
@@ -127,6 +127,23 @@ test('a valid move still reparents the branch', function () {
 	api_tree_move_node(1, 'tbranch:2', '#', 0);
 
 	expect(TreeSqliteFixture::parents()[2])->toBe(0);
+});
+
+test('moving an inheriting branch under a new parent re-sorts its children by the new ordering', function () {
+	// PA(30) sorts alphabetically, PN(31) keeps manual order; M(32) inherits and holds c, b, a
+	TreeSqliteFixture::items([
+		['id' => 30, 'parent' => 0, 'position' => 3, 'graph_tree_id' => 1, 'title' => 'PA', 'sort_children_type' => TREE_ORDERING_ALPHABETIC],
+		['id' => 31, 'parent' => 0, 'position' => 4, 'graph_tree_id' => 1, 'title' => 'PN', 'sort_children_type' => TREE_ORDERING_NONE],
+		['id' => 32, 'parent' => 31, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'M', 'sort_children_type' => TREE_ORDERING_INHERIT],
+		['id' => 33, 'parent' => 32, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'c'],
+		['id' => 34, 'parent' => 32, 'position' => 2, 'graph_tree_id' => 1, 'title' => 'b'],
+		['id' => 35, 'parent' => 32, 'position' => 3, 'graph_tree_id' => 1, 'title' => 'a'],
+	]);
+
+	api_tree_move_node(1, 'tbranch:32', 'tbranch:30', 0);
+
+	expect(TreeSqliteFixture::parents()[32])->toBe(30)
+		->and(TreeSqliteFixture::childTitles(32))->toBe(['a', 'b', 'c']);
 });
 
 test('branch ordering lookup stops on a parent cycle', function () {

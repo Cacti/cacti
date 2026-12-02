@@ -62,6 +62,7 @@ set_request_var('id', $source_id);
 foreach (array('debug_view', 'debug_icon', 'debug_icon_valid_result', 'debug_process_status') as $function) {
 	cacti_fixture_source_function('data_debug.php', $function, '');
 }
+cacti_fixture_source_function('lib/dsdebug.php', 'dsdebug_format_value', '');
 ob_start();
 debug_view();
 check_render(ob_get_clean(), 'Lab &amp; office');
