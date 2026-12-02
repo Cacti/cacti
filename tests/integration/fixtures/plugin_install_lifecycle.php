@@ -253,6 +253,18 @@ try {
 		$assert(db_fetch_cell_prepared('SELECT display FROM plugin_realms WHERE plugin = ? AND file = ?', [$name, $file]) === 'Filename fixture', 'Target realm must receive its new caption');
 	}
 
+	// A core filename in the list keeps its Cacti realm while the plugin's own
+	// files still register. A realm saved before the check existed is
+	// rewritten in place, as for package_import.php in the package plugin.
+	$mixed = 'pinstall_mixed_a.php,package_import.php,pinstall_mixed_b.php';
+	$create('pinstall_mixed', $cases['null']);
+	db_execute_prepared('INSERT INTO plugin_realms (plugin, file, display) VALUES (?, ?, ?)', ['pinstall_mixed', $mixed, 'Original']);
+	$id = db_fetch_cell_prepared('SELECT id FROM plugin_realms WHERE plugin = ?', ['pinstall_mixed']);
+	$assert(plugin_realm_filename_setup('pinstall_mixed', $mixed) !== false, 'A reserved filename must not reject the whole realm');
+	$assert(db_fetch_cell_prepared('SELECT file FROM plugin_realms WHERE id = ?', [$id]) === 'pinstall_mixed_a.php,pinstall_mixed_b.php', 'Reserved filename must be dropped from the existing realm');
+	$assert((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_realms WHERE plugin = ?', ['pinstall_mixed']) === 1, 'Mixed registration must not add a realm');
+	$assert(plugin_realm_filename_setup('pinstall_mixed', 'host.php') === false, 'A realm with only reserved filenames must be rejected');
+
 	print json_encode(['assertions' => $assertions, 'result' => 'passed']) . PHP_EOL;
 } finally {
 	foreach ($fixtures as $name) {

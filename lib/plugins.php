@@ -1567,13 +1567,32 @@ function api_plugin_register_realm($plugin, $file, $display, $admin = true) {
 	}
 
 	if ($plugin !== 'internal') {
+		/* Skip only the reserved names so that one collision does not leave
+		 * the plugin's other pages without a realm. */
+		$registrable = array();
+
 		foreach ($files as $tfile) {
 			$tfile = trim($tfile);
-			if ($tfile === '' || $tfile === 'plugins.php' || ($tfile !== 'index.php' && isset($user_auth_realm_filenames[$tfile]) && (int) $user_auth_realm_filenames[$tfile] <= 101)) {
-				cacti_log(sprintf('ERROR: Plugin \'%s\' attempted to register reserved realm filename \'%s\'.', $plugin, $tfile), false, 'SECURITY');
-				return false;
+
+			if ($tfile === '') {
+				continue;
 			}
+
+			if ($tfile === 'plugins.php' || ($tfile !== 'index.php' && isset($user_auth_realm_filenames[$tfile]) && (int) $user_auth_realm_filenames[$tfile] <= 101)) {
+				cacti_log(sprintf('WARNING: Plugin \'%s\' attempted to register reserved realm filename \'%s\'.  The file keeps its Cacti realm.', $plugin, $tfile), false, 'SECURITY');
+				continue;
+			}
+
+			$registrable[] = $tfile;
 		}
+
+		if (!cacti_sizeof($registrable)) {
+			cacti_log(sprintf('ERROR: Plugin \'%s\' realm \'%s\' has no filenames left to register.', $plugin, $display), false, 'SECURITY');
+			return false;
+		}
+
+		$files = $registrable;
+		$file  = implode(',', $files);
 	}
 
 	$params = array($plugin);
