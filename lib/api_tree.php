@@ -616,12 +616,12 @@ function api_tree_move_node($tree_id, $node_id, $new_parent, $new_position) {
 			SET parent = ?, position = ?
 			WHERE id = ?
 			AND graph_tree_id = ?',
-			array($pdata['leaf_id'], $new_position, $data['leaf_id'], $tree_id));
+			array((int) $pdata['leaf_id'], $new_position, $data['leaf_id'], $tree_id));
 
-		api_tree_renumber_siblings($tree_id, $pdata['leaf_id'], $data['leaf_id'], $new_position);
+		api_tree_renumber_siblings($tree_id, (int) $pdata['leaf_id'], (int) $data['leaf_id'], $new_position);
 
 		api_tree_sort_branch($data['leaf_id'], $tree_id, true, false);
-		api_tree_sort_moved_subtree($tree_id, $data['leaf_id']);
+		api_tree_sort_moved_subtree($tree_id, (int) $data['leaf_id']);
 	} elseif (isset($data['leaf_id']) && $data['leaf_id'] > 0 && isset($pdata['leaf_id']) && $pdata['leaf_id'] >= 0) {
 		db_execute_prepared('UPDATE graph_tree_items
 			SET position = ?
@@ -629,7 +629,7 @@ function api_tree_move_node($tree_id, $node_id, $new_parent, $new_position) {
 			AND id = ?',
 			array($new_position, $tree_id, $data['leaf_id']));
 
-		api_tree_renumber_siblings($tree_id, $pdata['leaf_id'], $data['leaf_id'], $new_position);
+		api_tree_renumber_siblings($tree_id, (int) $pdata['leaf_id'], (int) $data['leaf_id'], $new_position);
 
 		/**
  	 	 * Save the last time a tree branch was created/updated

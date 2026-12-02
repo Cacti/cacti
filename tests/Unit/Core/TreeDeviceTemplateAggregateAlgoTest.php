@@ -317,7 +317,7 @@ PHP);
 	expect(count($siblingUpdates))->toBeGreaterThanOrEqual(3);
 
 	$moveBody = pr4ExtractFunctionBody((string) file_get_contents($repoRoot . '/lib/api_tree.php'), 'function api_tree_move_node(');
-	expect(substr_count($moveBody, 'api_tree_renumber_siblings($tree_id, $pdata[\'leaf_id\'], $data[\'leaf_id\'], $new_position)'))->toBe(2);
+	expect(substr_count($moveBody, 'api_tree_renumber_siblings($tree_id, (int) $pdata[\'leaf_id\'], (int) $data[\'leaf_id\'], $new_position)'))->toBe(2);
 	expect(substr_count($moveBody, 'api_tree_sort_branch($data[\'leaf_id\'], $tree_id, true, false)'))->toBe(2);
 });
 
