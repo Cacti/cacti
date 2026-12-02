@@ -13,10 +13,13 @@
 */
 
 /*
- * #9017: automation rule and action items name a host, template or data
+ * #9017: automation rule and action items name a host, template, site or data
  * query column that is interpolated into the rule SQL. Every save path must
- * require an anchored identifier and refuse the host SNMP credential columns,
- * which would otherwise let a rule match on, or display, SNMP secrets.
+ * accept only the fields its editor offers and refuse the host SNMP credential
+ * columns, which would otherwise let a rule match on, or display, SNMP secrets.
+ *
+ * The helpers are evaluated in this namespace, so the database and data query
+ * lookups below resolve to these stubs rather than to the global functions.
  */
 
 namespace AutomationRuleFieldValidationTest;
@@ -24,7 +27,41 @@ namespace AutomationRuleFieldValidationTest;
 $root   = dirname(__DIR__, 4);
 $source = file_get_contents($root . '/lib/api_automation.php');
 
-foreach (['cacti_automation_is_sensitive_host_field', 'cacti_automation_is_field_identifier'] as $helper) {
+function db_column_exists(string $table, string $column) : bool {
+	return in_array($column, $GLOBALS['__automation_columns'][$table] ?? [], true);
+}
+
+function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+	if (str_contains($sql, 'FROM host_snmp_cache')) {
+		return in_array($params[0], $GLOBALS['__automation_cached'], true) ? $params[0] : false;
+	}
+
+	return $GLOBALS['__automation_rule_queries'][$params[0]] ?? false;
+}
+
+function get_data_query_array(int $snmp_query_id) : array {
+	return $GLOBALS['__automation_queries'][$snmp_query_id] ?? [];
+}
+
+$GLOBALS['__automation_columns'] = [
+	'host'                  => ['description', 'hostname', 'snmp_community', 'snmp_version'],
+	'host_template'         => ['name'],
+	'sites'                 => ['name', 'city'],
+	'graph_templates'       => ['name'],
+	'graph_local'           => ['snmp_index'],
+	'graph_templates_graph' => ['title', 'title_cache'],
+];
+$GLOBALS['__automation_cached']       = ['ifAlias'];
+$GLOBALS['__automation_rule_queries'] = [5 => 1];
+$GLOBALS['__automation_queries']      = [
+	1 => ['fields' => [
+		'ifName'   => ['direction' => 'input'],
+		'ifIndex'  => ['direction' => 'input-output'],
+		'ifInOctets' => ['direction' => 'output'],
+	]],
+];
+
+foreach (['api_automation_sensitive_host_columns', 'cacti_automation_is_sensitive_host_field', 'cacti_automation_rule_field_is_valid', 'cacti_automation_graph_rule_field_is_valid'] as $helper) {
 	if (preg_match('/function ' . $helper . '\(.*?^}\R/ms', $source, $matches) !== 1) {
 		throw new \RuntimeException('Unable to extract ' . $helper . '() from lib/api_automation.php.');
 	}
@@ -64,14 +101,26 @@ test('sensitive host SNMP credential columns are recognised with or without an a
 		->and(cacti_automation_is_sensitive_host_field(null))->toBeFalse();
 });
 
-test('field identifiers allow only a known alias prefix and a plain column name', function () : void {
-	foreach (['description', 'h.hostname', 'ht.name', 'gt.name', 'gl.snmp_index', 'gtg.title_cache', 'ifName'] as $field) {
-		expect(cacti_automation_is_field_identifier($field))->toBeTrue();
+test('rule fields accept every alias the rule editor offers when the column exists', function () : void {
+	foreach (['h.description', 'ht.name', 's.name', 's.city', 'gt.name', 'gtg.title_cache', 'gl.snmp_index', 'hsc.ifAlias', 'description', 'ifAlias'] as $field) {
+		expect(cacti_automation_rule_field_is_valid($field))->toBeTrue();
 	}
+});
 
-	foreach (['', 'h.', 'x.description', 'h.h.description', "description' OR 1=1 -- ", 'description)', 'h.desc ription', "ifName\n"] as $field) {
-		expect(cacti_automation_is_field_identifier($field))->toBeFalse();
+test('rule fields refuse unknown aliases, missing columns, credentials and non-identifiers', function () : void {
+	foreach (['', 'h.', 'x.description', 's.description', 'hsc.ifName', 'h.missing', 'h.h.description', "description' OR 1=1 -- ", 'description)', 'h.desc ription', "ifAlias\n", 'h.snmp_community', 'hsc.snmp_community'] as $field) {
+		expect(cacti_automation_rule_field_is_valid($field))->toBeFalse();
 	}
+});
+
+test('graph rule items accept the input fields of the rule data query before any device is polled', function () : void {
+	expect(cacti_automation_graph_rule_field_is_valid(5, 'ifName'))->toBeTrue()
+		->and(cacti_automation_graph_rule_field_is_valid(5, 'ifIndex'))->toBeTrue()
+		->and(cacti_automation_graph_rule_field_is_valid(5, 'ifInOctets'))->toBeFalse()
+		->and(cacti_automation_graph_rule_field_is_valid(6, 'ifName'))->toBeFalse()
+		->and(cacti_automation_graph_rule_field_is_valid(5, 'ifAlias'))->toBeTrue()
+		->and(cacti_automation_graph_rule_field_is_valid(5, 'snmp_community'))->toBeFalse()
+		->and(cacti_automation_graph_rule_field_is_valid(5, "ifName'"))->toBeFalse();
 });
 
 test('every automation rule item save path validates the field name', function () use ($root) : void {
@@ -79,15 +128,14 @@ test('every automation rule item save path validates the field name', function (
 	$tree  = file_get_contents($root . '/automation_tree_rules.php');
 
 	$branches = [
-		save_branch($graph, 'save_component_automation_graph_rule_item'),
-		save_branch($graph, 'save_component_automation_match_item'),
-		save_branch($tree, 'save_component_automation_match_item'),
-		save_branch($tree, 'save_component_automation_tree_rule_item'),
+		[save_branch($graph, 'save_component_automation_graph_rule_item'), 'cacti_automation_graph_rule_field_is_valid((int) $save[\'rule_id\'], $save[\'field\'])'],
+		[save_branch($graph, 'save_component_automation_match_item'), 'cacti_automation_rule_field_is_valid($save[\'field\'])'],
+		[save_branch($tree, 'save_component_automation_match_item'), 'cacti_automation_rule_field_is_valid($save[\'field\'])'],
+		[save_branch($tree, 'save_component_automation_tree_rule_item'), 'cacti_automation_rule_field_is_valid($save[\'field\'])'],
 	];
 
-	foreach ($branches as $branch) {
-		expect($branch)->toContain('cacti_automation_is_field_identifier($save[\'field\'])')
-			->and($branch)->toContain('cacti_automation_is_sensitive_host_field($save[\'field\'])')
+	foreach ($branches as [$branch, $check]) {
+		expect($branch)->toContain($check)
 			->and($branch)->not->toContain('db_qstr($field_name)');
 	}
 });
