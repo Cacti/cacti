@@ -45,7 +45,8 @@ cacti_fixture_source_function($root . '/lib/auth.php', 'is_tree_branch_empty', _
 $GLOBALS['tree_integrity_request'] = [];
 
 function input_validate_input_number(mixed $value, string $name = '') : void {
-	if (!is_numeric($value)) {
+	// mirrors lib/html_validate.php, which lets an empty value through
+	if (!is_numeric($value) && $value != '') {
 		throw new \RuntimeException("invalid $name");
 	}
 }
@@ -127,6 +128,13 @@ test('a valid move still reparents the branch', function () {
 	api_tree_move_node(1, 'tbranch:2', '#', 0);
 
 	expect(TreeSqliteFixture::parents()[2])->toBe(0);
+});
+
+test('a move to an empty parent id is treated as the root instead of raising a TypeError', function () {
+	// input_validate_input_number() accepts '', so 'tbranch:' parses to an empty leaf id
+	api_tree_move_node(1, 'tbranch:2', 'tbranch:', 0);
+
+	expect(TreeSqliteFixture::childTitles(0))->toContain('B');
 });
 
 test('moving an inheriting branch under a new parent re-sorts its children by the new ordering', function () {
