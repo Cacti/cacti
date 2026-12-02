@@ -11,7 +11,8 @@
  | Cacti: The Complete RRDtool-based Graphing Solution                     |
  +-------------------------------------------------------------------------+
  |
- | Tests for PHP 8.5 deprecation removals: curl_close(), imagedestroy().
+ | Tests for PHP 8.5 deprecation removals: curl_close(), imagedestroy() and
+ | the PDO::MYSQL_ATTR_* driver constants (moved to Pdo\Mysql in PHP 8.4).
  | PR #6772 removes explicit calls; resources are freed when out of scope.
  +-------------------------------------------------------------------------+
 */
@@ -53,4 +54,34 @@ test('lib/rrd.php contains no imagedestroy calls', function () use ($basePath) {
 	$contents = file_get_contents($path);
 
 	expect($contents)->not->toContain('imagedestroy(');
+});
+
+test('tests/integration/ContentSecurityPolicyTest.php contains no curl_close calls', function () use ($basePath) {
+	$path = $basePath . '/tests/integration/ContentSecurityPolicyTest.php';
+	$contents = file_get_contents($path);
+
+	expect($contents)->not->toContain('curl_close(');
+});
+
+test('lib/database.php does not reference PDO::MYSQL_ATTR_* constants directly', function () use ($basePath) {
+	$contents = file_get_contents($basePath . '/lib/database.php');
+
+	expect($contents)->not->toMatch('/PDO::MYSQL_ATTR_\w+\s*\]/');
+});
+
+test('lib/database.php resolves every MySQL driver attribute on this runtime', function () use ($basePath) {
+	if (!extension_loaded('pdo_mysql')) {
+		$this->markTestSkipped('pdo_mysql extension is not loaded');
+	}
+
+	preg_match_all('/\$mysql_attr\s*\.\s*\'(\w+)\'/', file_get_contents($basePath . '/lib/database.php'), $matches);
+	$suffixes = array_unique($matches[1]);
+
+	expect($suffixes)->toContain('FOUND_ROWS', 'SSL_CA', 'SSL_CAPATH', 'SSL_VERIFY_SERVER_CERT', 'SSL_KEY', 'SSL_CERT');
+
+	$prefix = PHP_VERSION_ID >= 80400 ? 'Pdo\Mysql::ATTR_' : 'PDO::MYSQL_ATTR_';
+
+	foreach ($suffixes as $suffix) {
+		expect(defined($prefix . $suffix))->toBeTrue("$prefix$suffix is not defined");
+	}
 });

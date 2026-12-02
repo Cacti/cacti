@@ -115,6 +115,12 @@ fi
 
 run_probe ThemeNameHardening.php theme-name-hardening
 run_probe ThemeNameHardening.php theme-name-web-guard web-guard
+if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
+	for mode in html json text ajax allowed denied plugins; do
+		run_probe DisabledPluginAuthProbe.php "disabled-plugin-auth-$mode" "$mode"
+	done
+fi
+
 run_probe ConfiguredCommands.php configured-commands
 run_probe ConfiguredCommands.php deprecated-rebuild deprecated
 run_probe DisplayAndValidation.php display-validation
