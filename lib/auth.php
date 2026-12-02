@@ -4535,8 +4535,7 @@ function reset_group_perms(int $group_id) : void {
 			$user_ids);
 
 		db_execute_prepared("DELETE FROM user_auth_row_cache
-			WHERE user_id IN ($placeholders)",
-			$user_ids);
+			WHERE user_id IN ($placeholders)", $user_ids);
 
 		db_execute_prepared("UPDATE user_auth
 			SET reset_perms=FLOOR(RAND() * 4294967295) + 1
