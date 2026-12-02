@@ -742,6 +742,73 @@ switch ($scenario) {
 		print json_encode(['inserts' => $GLOBALS['inserts']]);
 
 		break;
+	case 'aggregate_member_ties':
+		// real tables: two members whose items have identical sort keys, stored in member order 102, 101
+		$GLOBALS['pdo'] = new PDO('sqlite::memory:');
+		$GLOBALS['pdo']->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+		$GLOBALS['pdo']->sqliteCreateFunction('FIELD', static function (mixed $value, mixed ...$list) : int {
+			$position = array_search((string) $value, array_map('strval', $list), true);
+
+			return $position === false ? 0 : $position + 1;
+		});
+		$GLOBALS['pdo']->exec('CREATE TABLE data_template_rrd (id INTEGER PRIMARY KEY, local_data_id INTEGER, data_source_name TEXT)');
+		$GLOBALS['pdo']->exec('CREATE TABLE graph_templates_item (id INTEGER PRIMARY KEY, local_graph_id INTEGER, task_item_id INTEGER,
+			graph_type_id INTEGER, color_id INTEGER, sequence INTEGER, graph_template_id INTEGER DEFAULT 0)');
+		$GLOBALS['pdo']->exec('CREATE TABLE graph_templates_graph (local_graph_id INTEGER, title_cache TEXT)');
+		$GLOBALS['pdo']->exec('CREATE TABLE aggregate_graphs (id INTEGER PRIMARY KEY, local_graph_id INTEGER)');
+		$GLOBALS['pdo']->exec('CREATE TABLE aggregate_graphs_items (aggregate_graph_id INTEGER, local_graph_id INTEGER, sequence INTEGER)');
+		$GLOBALS['pdo']->exec("INSERT INTO data_template_rrd VALUES (101, 101, 'traffic'), (102, 102, 'traffic')");
+		$GLOBALS['pdo']->exec("INSERT INTO graph_templates_graph VALUES (101, 'Same title'), (102, 'Same title')");
+		$GLOBALS['pdo']->exec('INSERT INTO aggregate_graphs VALUES (1, 900)');
+		// rows inserted against member order, so an unbroken tie falls the wrong way
+		$GLOBALS['pdo']->exec('INSERT INTO aggregate_graphs_items VALUES (1, 101, 2), (1, 102, 1)');
+		// member graphs and the aggregate's items, the aggregate items currently in the wrong order
+		$GLOBALS['pdo']->exec('INSERT INTO graph_templates_item VALUES
+			(1, 101, 101, 4, 1, 1, 0), (2, 102, 102, 4, 1, 1, 0),
+			(11, 900, 101, 4, 1, 1, 0), (12, 900, 102, 4, 1, 2, 0)');
+
+		function tie_probe_run(string $sql, array $params = []) : PDOStatement {
+			$statement = $GLOBALS['pdo']->prepare($sql);
+			$statement->execute(array_values($params));
+
+			return $statement;
+		}
+
+		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			$row = tie_probe_run($sql, $params)->fetch(PDO::FETCH_NUM);
+
+			return $row === false ? false : $row[0];
+		}
+
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			return tie_probe_run($sql, $params)->fetchAll(PDO::FETCH_ASSOC);
+		}
+
+		function db_fetch_assoc(string $sql) : array {
+			return tie_probe_run($sql)->fetchAll(PDO::FETCH_ASSOC);
+		}
+
+		function db_execute(string $sql) : bool {
+			tie_probe_run($sql);
+
+			return true;
+		}
+
+		require_once $repo . '/lib/aggregate.php';
+		require_once $repo . '/lib/api_aggregate.php';
+
+		$order = static function () : array {
+			return array_map('intval', array_column(db_fetch_assoc('SELECT task_item_id FROM graph_templates_item WHERE local_graph_id = 900 ORDER BY sequence'), 'task_item_id'));
+		};
+
+		aggregate_reorder_ds_graph(0, '0', 900, AGGREGATE_ORDER_DS_GRAPH, 0);
+		$by_source = $order();
+		aggregate_reorder_ds_graph(0, '0', 900, AGGREGATE_ORDER_GRAPH_DS, 0);
+		$by_graph = $order();
+
+		print json_encode(['by_source' => $by_source, 'by_graph' => $by_graph]);
+
+		break;
 	case 'aggregate_helpers':
 		$GLOBALS['queries'] = [];
 		$GLOBALS['deletes'] = [];

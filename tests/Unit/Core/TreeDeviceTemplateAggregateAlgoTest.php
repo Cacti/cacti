@@ -271,6 +271,13 @@ test('push_out_data_source_custom_data pushes templated values to every matching
 		->and($result['inserts'][0])->not->toContain('(70, 100,');
 });
 
+test('aggregate rebuilds keep the stored member order when sort keys tie (#9036)', function () use ($probe) : void {
+	$result = cacti_test_isolated_probe($probe, ['aggregate_member_ties']);
+
+	expect($result['by_source'])->toBe([102, 101])
+		->and($result['by_graph'])->toBe([102, 101]);
+});
+
 test('aggregate helpers bind get_next_sequence, return false for unstacked graphs and prune per aggregate (#9018)', function () use ($probe) : void {
 	$result = cacti_test_isolated_probe($probe, ['aggregate_helpers']);
 
