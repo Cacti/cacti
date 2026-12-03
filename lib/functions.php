@@ -1569,7 +1569,7 @@ function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
 	}
 
 	/* print output to standard out if required */
-	if ($output == true && isset($_SERVER['argv'][0])) {
+	if ($output == true && PHP_SAPI === 'cli') {
 		print $omessage;
 	}
 

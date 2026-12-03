@@ -23,7 +23,7 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics DnsPtrResponseMatrix; do
+for fixture in ScriptSubstitutionMatrix PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics DnsPtrResponseMatrix CactiLogOutputProbe FollowupSinkMarkup; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
