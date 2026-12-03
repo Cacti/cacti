@@ -1,0 +1,1 @@
+Cast validated request ids to integers where page scripts print them, and print the permissions tab name from its case
