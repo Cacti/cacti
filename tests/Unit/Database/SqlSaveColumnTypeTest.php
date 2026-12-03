@@ -15,8 +15,10 @@
 /*
  * sql_save() looked for 'int', 'float', 'double' or 'decimal' anywhere in a
  * column type, so an enum('normal','double','triple') column was treated as
- * numeric: saving 'normal' logged "contains an invalid value" and stored 0.
+ * numeric: saving 'normal' logged "contains an invalid value" and stored an empty value.
  */
+
+require_once dirname(__DIR__, 3) . '/lib/database.php';
 
 test('numeric column types are numeric', function () {
 	foreach (array(
