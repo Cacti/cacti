@@ -106,6 +106,9 @@ run_probe DisplayAndValidation.php input-method-save save
 for mode in requests denied reorder oauth; do
 	run_probe AuthorizedActions.php "authorized-actions-$mode" "$mode"
 done
+if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
+	run_probe BulkActionPostOnly.php bulk-action-post-only
+fi
 
 browser_specs=()
 for spec in graph-drilldown graph-spikekill filter-dialog-theme table-column-widths; do
