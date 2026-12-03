@@ -4,7 +4,19 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: Cacti 1.2.20\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-04 11:45-0800\nPO-Revision-Date: 2026-11-26 05:54+0000\nLast-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\nLanguage-Team: Latvian <https://translate.cacti.net/projects/cacti/core-v1-2-x/lv/>\nLanguage: lv-LV\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=3; plural=(n % 10 == 0 || n % 100 >= 11 && n % 100 <= 19) ? 0 : ((n % 10 == 1 && n % 100 != 11) ? 1 : 2);\nX-Generator: Weblate 5.11.4\n"
+msgstr ""
+"Project-Id-Version: Cacti 1.2.20\n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
+"PO-Revision-Date: 2026-11-26 05:54+0000\n"
+"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
+"Language-Team: Latvian <https://translate.cacti.net/projects/cacti/core-v1-2-x/lv/>\n"
+"Language: lv-LV\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n % 10 == 0 || n % 100 >= 11 && n % 100 <= 19) ? 0 : ((n % 10 == 1 && n % 100 != 11) ? 1 : 2);\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: about.php include/global_arrays.php lib/html.php
 msgid "About Cacti"
@@ -278,7 +290,8 @@ msgstr "[labot: %s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "Apkopotā diagramma neeksistē"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "Detalizētāka informācija"
 
@@ -749,7 +762,7 @@ msgstr "Pieeja noliegta!  Lietotāja konts ir atspējots."
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "Jums nav piekļuves nevienai Cacti sadaļai.  Sazinieties ar savu Cacti administratoru."
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 msgid "Access Denied! User account locked."
 msgstr "Piekļuve liegta! Lietotāja konts bloķēts."
 
@@ -1069,6 +1082,10 @@ msgstr "Atspējot"
 
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
+msgstr ""
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
@@ -1456,7 +1473,9 @@ msgid "Notification Enabled"
 msgstr "Paziņošana iespējota"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "Ja atzīmēta, kad automatizācijas tīkls tiek skenēts, ziņojums tiks nosūtīts uz paziņojumu e-pasta kontu."
 
 #: automation_networks.php
@@ -2961,8 +2980,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "Noklikšķiniet uz 'Turpināt', lai dzēstu tālāk norādītās datu ievades metodes"
 msgstr[1] "Noklikšķiniet uz 'Turpināt', lai dzēstu tālāk norādīto datu ievades metodi"
 msgstr[2] "Noklikšķiniet uz 'Turpināt', lai dzēstu tālāk norādītās datu ievades metodes"
@@ -3966,7 +3988,9 @@ msgid "Data Source Item [%s]"
 msgstr "Datu avota elements [%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "Šī vērtība ir atspējota, jo tās vērtība ir iegūta no ierīces vai īpaša datu vaicājuma objekta, kas seko līdz kritiskiem datiem datu vaicājuma asociācijās."
 
 #: data_templates.php
@@ -4136,9 +4160,11 @@ msgstr[2] "Minūtes"
 msgid "2 Years (%s Average)"
 msgstr ""
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "Grafika informācija, tālummaiņas un atkļūdošanas utilītas"
+#: graph.php include/global_settings.php lib/html.php
+#, fuzzy
+#| msgid "Graph Options"
+msgid "Graph Actions"
+msgstr "Grafika opcijas"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4148,9 +4174,9 @@ msgstr "CSV izgūšana"
 msgid "Edit Graph Template"
 msgstr "Rediģēt grafika veidni"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "Noklikšķiniet, lai skatītu tikai šo grafiku reāllaikā"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "Reāllaiks"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4974,8 +5000,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "BRĪDINĀJUMS: Cacti lapa:%1$s lietotājam:%2$s izraisīja fatālu kļūdu %3$d!"
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr "Dokumentācijas lapa nav sasniegta '%s' reizes.  Cacti dokumentācijas vietne nav sasniedzama.  HTTP kļūda bija '%s'.  Apsveriet iespēju lejupielādēt oficiālu izlaidumu, lai iegūtu jaunāko dokumentāciju, un hostēt to lokāli uz servera."
 
 #: help.php
@@ -4992,8 +5019,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "%s palīga fails netika atrasts Cacti dokumentācijas vietnē."
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr "Lokālā dokumentācijas lapa nav sasniegta '%s' reizes."
 
 #: host.php
@@ -5538,9 +5566,29 @@ msgstr "Atļauja liegta"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "Ja jūtat, ka tā ir kļūda. Lūdzu, sazinieties ar savu Cacti administratoru."
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "Jums nav atļauts piekļūt šai Cacti sadaļai."
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "Paslēpt atspējoto"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "Ja jūtat, ka tā ir kļūda. Lūdzu, sazinieties ar savu Cacti administratoru."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -6224,7 +6272,7 @@ msgstr "Iebūvēta autentifikācija"
 msgid "Web Basic Authentication"
 msgstr "Web pamata autentifikācija"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "LDAP autentifikācija"
 
@@ -8244,7 +8292,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "Labās ass formāts (--labās ass-formāts &lt;format&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "Pēc noklusējuma asu etiķešu formāts tiek noteikts automātiski. Ja vēlaties to izdarīt pats, izmantojiet šo opciju ar tiem pašiem %lf argumentiem, ko zināt no komandām PRINT un GPRINT."
 
@@ -9823,7 +9871,9 @@ msgid "Ping Type"
 msgstr "Ping veids"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "Noklusējuma ping veids visām jaunajām ierīcēm.</i>"
 
 #: include/global_settings.php
@@ -10793,8 +10843,10 @@ msgstr "Iespējot vai atspējot LDAP novirzīšanu. Ja tas ir atspējots, tas va
 msgid "Mode"
 msgstr "Režīms"
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+#, fuzzy
+#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "Režīms, kādā Cacti mēģinās autentificēties LDAP serverī.<blockquote><i>Bez meklēšanas</i> - Atšķirīgā nosaukuma (DN) meklēšana nenotiek, tiek veikts tikai piesaistes mēģinājums ar norādīto atšķirīgā nosaukuma (DN) formātu.<br><br><i>Anonīma meklēšana</i> - Mēģina meklēt lietotājvārdu LDAP direktorijā, izmantojot anonīmu piesaisti, lai atrastu lietotāja atšķirīgo nosaukumu (DN).<br><br><i>Specifiska meklēšana</i> - Mēģina meklēt lietotājvārdu LDAP direktorijā, izmantojot noteiktu atšķirīgo nosaukumu (DN) un noteiktu paroli piesaistei, lai atrastu lietotāja atšķirīgo nosaukumu (DN).<br><br><i>Vienreizējās paroles (OTP/MFA)</i> - Cacti piesaista lietotāja paroli tikai vienu reizi — galīgās autentifikācijas laikā.  <i>Bez meklēšanas</i> neveic direktorija uzmeklēšanu un piesaista tieši, izmantojot atšķirīgā nosaukuma (DN) veidni, tāpēc tas ir droši OTP lietošanai, ja DN veidne viena pati identificē lietotāju.  Ja DN atrisināšanai ir nepieciešama direktorija uzmeklēšana, izmantojiet opciju <i>Specifiska meklēšana</i> ar atsevišķu pakalpojuma kontu (vai <i>Anonīma meklēšana</i>, ja direktorijs to atļauj), lai uzmeklēšana nekad neizmantotu lietotāja vienreizējo kodu.  Noturīgām OTP izvietošanām laukā Serveris(-i) izmantojiet vienu DNS slodzes balansētāja nosaukumu, nevis ar atstarpēm atdalītu vairāku serveru sarakstu, kas atkārtoti mēģinātu piesaisti ar jau izmantotu vienreizējo paroli."
 
 #: include/global_settings.php user_domains.php
@@ -10864,7 +10916,6 @@ msgstr "Meklēšanas filtrs"
 #: include/global_settings.php
 msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
 msgstr "Meklēšanas filtrs, ko izmantot, lai atrastu lietotāju LDAP direktorijā, piemēram, logiem: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;lietotājvārds&gt;*))'</i> vai OpenLDAP: <i>'(&amp;(objectClass =konts)(uid=&lt;lietotājvārds&gt;))'</i> . “&lt;lietotājvārds&gt;” tiek aizstāts ar lietotājvārdu, kas tika norādīts pieteikšanās uzvednē. "
-
 
 #: include/global_settings.php user_domains.php
 msgid "Search Distinguished Name (DN)"
@@ -11573,6 +11624,20 @@ msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile. 
 msgstr "Kad SpikeKill novāc grafikas pīķus, tas izveido RRD faila kopiju.  Cik ilgi šos kopijas failus uzglabāt?"
 
 #: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr ""
+
+#: include/global_settings.php
+#, fuzzy
+#| msgid "Console Menu"
+msgid "Collapsed Menu"
+msgstr "Konsoles izvēlne"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr ""
+
+#: include/global_settings.php
 msgid "Default View Mode"
 msgstr "Noklusējuma skata režīms"
 
@@ -11917,6 +11982,10 @@ msgstr "Ceļš %s"
 #: install/functions.php
 msgid "New Poller"
 msgstr "Jauns aptaujātais"
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr ""
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12295,16 +12364,6 @@ msgstr "Tīmekļa pamata autentifikācija ir konfigurēta, taču no tīmekļa se
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr "%s autentificējis tīmekļa serveris, taču programmā Cacti nav definēti gan veidnes, gan vieslietotāji."
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "Pieeja noliegta! LDAP meklēšanas kļūda: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "Pieeja noliegta! LDAP kļūda: %s"
 
 #: lib/auth.php
 msgid "Access Denied!  No password provided by user."
@@ -13179,26 +13238,12 @@ msgid "Data Query:"
 msgstr "Datu vaicājums:"
 
 #: lib/html.php
-#, fuzzy
-#| msgid "Graph Options"
-msgid "Graph Actions"
-msgstr "Grafika opcijas"
-
-#: lib/html.php
 msgid "Time View"
 msgstr "Laika skats"
 
 #: lib/html.php
 msgid "Edit Device"
 msgstr "Rediģēt ierīci"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "Reāllaiks"
-
-#: lib/html.php
-msgid "Stop Realtime"
-msgstr "Apturēt reāllaiku"
 
 #: lib/html.php
 #, fuzzy
@@ -13317,6 +13362,10 @@ msgstr "Laika grafika skats"
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "SpikeKill rezultāti"
+
+#: lib/html.php
+msgid "Stop Realtime"
+msgstr "Apturēt reāllaiku"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13615,6 +13664,16 @@ msgid "Reset filter to default values"
 msgstr "Atiestatīt filtra noklusējuma vērtības"
 
 #: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "Notīrīt filtrēto"
+
+#: lib/html_form.php
 msgid "File Found"
 msgstr "Fails atrasts"
 
@@ -13816,7 +13875,6 @@ msgstr "Izmantotais faila formāts"
 #: lib/html_reports.php
 msgid "Choose the custom html wrapper and CSS file to use.  This file contains both html and CSS to wrap around your report.  If it contains more than simply CSS, you need to place a special <REPORT> tag inside of the file.  This format tag will be replaced by the report content.  These files are located in the 'formats' directory."
 msgstr "Izvēlieties pielāgotu HTML noformējuma un CSS failu.  Šis fails satur gan HTML, gan CSS kodu, kas noformē jūsu atskaites izskatu.  Ja tas satur kaut ko vairāk par CSS kodu, tad failā jāievieto īpašs tags <REPORT>.  Šis formāta tags tiks aizstāts ar atskaites saturu.   Šie faili atrodas 'formats' mapē."
-
 
 #: lib/html_reports.php
 msgid "Default Text Font Size"
@@ -14353,6 +14411,12 @@ msgstr ""
 #: lib/import.php
 msgid "path traversal rejected"
 msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "neeksistē"
 
 #: lib/import.php
 msgid "written"
@@ -16405,6 +16469,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr ""
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr ""
 
@@ -17729,6 +17794,10 @@ msgid "Test Database Connection"
 msgstr "Pārbaudīt datu bāzes savienojumu"
 
 #: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
+
+#: pollers.php
 msgid "Collector Name"
 msgstr "Kolekcionāra vārds"
 
@@ -19026,18 +19095,28 @@ msgstr[1] "Atspējot lietotāju domēnu"
 msgstr[2] "Atspējot lietotāju domēnus"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "Noklikšķiniet uz \"Turpināt\", lai iespējotu šādu lietotāja domēnu."
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "Noklikšķiniet uz \"Turpināt\", lai iespējotu šādu lietotāja domēnu."
+msgstr[1] "Noklikšķiniet uz \"Turpināt\", lai iespējotu šādu lietotāja domēnu."
+msgstr[2] "Noklikšķiniet uz \"Turpināt\", lai iespējotu šādu lietotāja domēnu."
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "Iespējot lietotāju domēnus"
 msgstr[1] "Iespējot lietotāju domēnu"
 msgstr[2] "Iespējot lietotāju domēnus"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "Noklikšķiniet uz \"Turpināt\", lai tālāk norādīto lietotāja domēnu padarītu par noklusējuma domēnu."
 
 #: user_domains.php
@@ -19090,17 +19169,12 @@ msgid "Encryption that the server supports. TLS is only supported by Protocol Ve
 msgstr "Šifrēšana, ko atbalsta serveris. TLS atbalsta tikai protokola 3. versija."
 
 #: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "Režīms, kādā Cacti mēģinās autentificēties LDAP serverī.<blockquote><i>Bez meklēšanas</i> - Atšķirīgā nosaukuma (DN) meklēšana nenotiek, tiek veikts tikai piesaistes mēģinājums ar norādīto atšķirīgā nosaukuma (DN) formātu.<br><br><i>Anonīma meklēšana</i> - Mēģina meklēt lietotājvārdu LDAP direktorijā, izmantojot anonīmu piesaisti, lai atrastu lietotāja atšķirīgo nosaukumu (DN).<br><br><i>Specifiska meklēšana</i> - Mēģina meklēt lietotājvārdu LDAP direktorijā, izmantojot noteiktu atšķirīgo nosaukumu (DN) un noteiktu paroli piesaistei, lai atrastu lietotāja atšķirīgo nosaukumu (DN).<br><br><i>Vienreizējās paroles (OTP/MFA)</i> - Cacti piesaista lietotāja paroli tikai vienu reizi — galīgās autentifikācijas laikā.  <i>Bez meklēšanas</i> neveic direktorija uzmeklēšanu un piesaista tieši, izmantojot atšķirīgā nosaukuma (DN) veidni, tāpēc tas ir droši OTP lietošanai, ja DN veidne viena pati identificē lietotāju.  Ja DN atrisināšanai ir nepieciešama direktorija uzmeklēšana, izmantojiet opciju <i>Specifiska meklēšana</i> ar atsevišķu pakalpojuma kontu (vai <i>Anonīma meklēšana</i>, ja direktorijs to atļauj), lai uzmeklēšana nekad neizmantotu lietotāja vienreizējo kodu.  Noturīgām OTP izvietošanām laukā Serveris(-i) izmantojiet vienu DNS slodzes balansētāja nosaukumu, nevis ar atstarpēm atdalītu vairāku serveru sarakstu, kas atkārtoti mēģinātu piesaisti ar jau izmantotu vienreizējo paroli."
-
-#: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
 msgstr "Meklēšanas bāze meklēšanai LDAP direktorijā, piemēram, <i>\"dc=win2kdomain,dc=local\"</i> vai <i>\"ou=people,dc=domain,dc=local\"</i> ."
 
 #: user_domains.php
 msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>\"(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))\"</i> or for OpenLDAP: <i>\"(&(objectClass=account)(uid=&lt;username&gt))\"</i>.  \"&lt;username&gt\" is replaced with the username that was supplied at the login prompt."
 msgstr "Meklēšanas filtrs, ko izmantot, lai atrastu lietotāju LDAP direktorijā, piemēram, logiem: <i>\"(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;lietotājvārds&gt;*))\"</i> vai OpenLDAP: <i>\"(&amp;(objectClass =konts)(uid=&lt;lietotājvārds&gt;))\"</i> . \"&lt;lietotājvārds&gt;\" tiek aizstāts ar lietotājvārdu, kas tika norādīts pieteikšanās uzvednē."
-
 
 #: user_domains.php
 msgid "eMail"
@@ -19517,6 +19591,7 @@ msgid "Max Total Memory Possible"
 msgstr "Maksimālā kopējā atmiņa iespējama"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr "Samaziniet MySQL/MariaDB atmiņu līdz mazāk nekā 80% no sistēmas atmiņas. Saglabājiet papildu kešatmiņu RRDfiles failiem, ja datubāze atrodas tajā pašā sistēmā kur RRDfiles faili. Aprēķina metodes skaidrojumu skatiet zemāk sadaļā Kodola un klienta kopsummas."
 
@@ -20267,23 +20342,45 @@ msgstr "Grafiku veidņu skaits, kas izmanto šo VDEF."
 msgid "No VDEFs"
 msgstr "Nav VDEF"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr ""
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domains"
+msgid "Domain %s"
+msgstr "Domēni"
 
-#: include/global_settings.php
+#: lib/auth.php
 #, fuzzy
-#| msgid "Console Menu"
-msgid "Collapsed Menu"
-msgstr "Konsoles izvēlne"
+#| msgid "LDAP Search Error: %s"
+msgid "Cacti LDAP Search Account Error"
+msgstr "LDAP meklēšanas kļūda: %s"
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
 msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr ""
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "Piekļuve liegta! Domēna veidne nav konfigurēta. Lūdzu, sazinieties ar administratoru."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "Grafika informācija, tālummaiņas un atkļūdošanas utilītas"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "Noklikšķiniet, lai skatītu tikai šo grafiku reāllaikā"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "Pieeja noliegta! LDAP meklēšanas kļūda: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "Pieeja noliegta! LDAP kļūda: %s"
+
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "Režīms, kādā Cacti mēģinās autentificēties LDAP serverī.<blockquote><i>Bez meklēšanas</i> - Atšķirīgā nosaukuma (DN) meklēšana nenotiek, tiek veikts tikai piesaistes mēģinājums ar norādīto atšķirīgā nosaukuma (DN) formātu.<br><br><i>Anonīma meklēšana</i> - Mēģina meklēt lietotājvārdu LDAP direktorijā, izmantojot anonīmu piesaisti, lai atrastu lietotāja atšķirīgo nosaukumu (DN).<br><br><i>Specifiska meklēšana</i> - Mēģina meklēt lietotājvārdu LDAP direktorijā, izmantojot noteiktu atšķirīgo nosaukumu (DN) un noteiktu paroli piesaistei, lai atrastu lietotāja atšķirīgo nosaukumu (DN).<br><br><i>Vienreizējās paroles (OTP/MFA)</i> - Cacti piesaista lietotāja paroli tikai vienu reizi — galīgās autentifikācijas laikā.  <i>Bez meklēšanas</i> neveic direktorija uzmeklēšanu un piesaista tieši, izmantojot atšķirīgā nosaukuma (DN) veidni, tāpēc tas ir droši OTP lietošanai, ja DN veidne viena pati identificē lietotāju.  Ja DN atrisināšanai ir nepieciešama direktorija uzmeklēšana, izmantojiet opciju <i>Specifiska meklēšana</i> ar atsevišķu pakalpojuma kontu (vai <i>Anonīma meklēšana</i>, ja direktorijs to atļauj), lai uzmeklēšana nekad neizmantotu lietotāja vienreizējo kodu.  Noturīgām OTP izvietošanām laukā Serveris(-i) izmantojiet vienu DNS slodzes balansētāja nosaukumu, nevis ar atstarpēm atdalītu vairāku serveru sarakstu, kas atkārtoti mēģinātu piesaisti ar jau izmantotu vienreizējo paroli."
 
 #~ msgid "Click to view just this Graph in Realtime"
 #~ msgstr "Noklikšķiniet, lai skatītu tikai šo grafiku reāllaikā"
@@ -20322,9 +20419,6 @@ msgstr ""
 #~ msgid "RRDfiles"
 #~ msgstr "RRD faili"
 
-#~ msgid "Domains"
-#~ msgstr "Domēni"
-
 #~ msgid "SNMP Rules"
 #~ msgstr "SNMP noteikumi"
 
@@ -20357,10 +20451,6 @@ msgstr ""
 
 #~ msgid "A space delimited list of DNS hostnames or IP address of for valid LDAP servers.  Cacti will attempt to use the LDAP servers from left to right to authenticate a user."
 #~ msgstr "Derīgu LDAP serveru DNS saimniekdatoru nosaukumu vai IP adrešu saraksts ar atstarpi. Cacti mēģinās izmantot LDAP serverus no kreisās puses uz labo, lai autentificētu lietotāju."
-
-#, php-format
-#~ msgid "LDAP Search Error: %s"
-#~ msgstr "LDAP meklēšanas kļūda: %s"
 
 #~ msgid "Attempted SQL Injection"
 #~ msgstr "SQL injekcijas mēģinājums"
