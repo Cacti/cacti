@@ -4,7 +4,19 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-04 11:45-0800\nPO-Revision-Date: 2026-11-26 05:54+0000\nLast-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\nLanguage-Team: Turkish <https://translate.cacti.net/projects/cacti/core-v1-2-x/tr/>\nLanguage: tr-TR\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
+"PO-Revision-Date: 2026-11-26 05:54+0000\n"
+"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
+"Language-Team: Turkish <https://translate.cacti.net/projects/cacti/core-v1-2-x/tr/>\n"
+"Language: tr-TR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: about.php include/global_arrays.php lib/html.php
 msgid "About Cacti"
@@ -13,7 +25,6 @@ msgstr "Cacti hakkında"
 #: about.php
 msgid "Cacti is designed to be a complete graphing solution based on the RRDtool Time Series Database (TSDB) and Graphing solution. Its goal is to make the Network Administrator's job easier by taking care of all the important details necessary to create meaningful Graphs."
 msgstr "Cacti, RRDtool'un çerçevesine dayalı eksiksiz bir grafik çözümü olacak şekilde tasarlanmıştır. Amacı, anlamlı grafikler oluşturmak için gerekli tüm gerekli ayrıntılara dikkat ederek bir ağ yöneticisinin işini kolaylaştırmaktır."
-
 
 #: about.php
 #, php-format
@@ -62,7 +73,6 @@ msgstr "Cacti kullanıcıları"
 #: about.php
 msgid "Especially anyone who has taken the time to create an issue report, or otherwise help fix a Cacti related problems. Also to anyone who has contributed to supporting Cacti."
 msgstr "Özellikle, bir sorun raporu oluşturmak için zaman harcayan ya da Cacti ile ilgili bir sorunu çözmede yardımcı olan herkes. Ayrıca Cacti'yi desteklemeye katkıda bulunan herkese."
-
 
 #: about.php
 msgid "License"
@@ -126,7 +136,6 @@ msgstr "Ağaca Yerleştir ( %s)"
 msgid "Click 'Continue' to delete the following Aggregate Graph(s)."
 msgstr "Aşağıdaki Toplam Grafiği / Grafikleri silmek için 'Devam Et'i tıklayın."
 
-
 #: aggregate_graphs.php aggregate_templates.php automation_devices.php
 #: automation_graph_rules.php automation_networks.php automation_snmp.php
 #: automation_templates.php automation_tree_rules.php cdef.php color.php
@@ -164,7 +173,6 @@ msgstr "Seçilen Toplam Grafikler, birden fazla Grafik Şablonundan gelen öğel
 msgid "In order to migrate the Aggregate Graphs below to a Template based Aggregate, they must only be using one Graph Template.  Please press 'Return' and then select only Aggregate Graph that utilize the same Graph Template."
 msgstr "Aşağıdaki Toplam Grafikleri, Şablon tabanlı bir Toplam'a geçirmek için, yalnızca bir Grafik Şablonu kullanmaları gerekir. Lütfen 'Geri Dön' düğmesine basın ve yalnızca aynı Grafik Şablonunu kullanan Toplam Grafiği seçin."
 
-
 #: aggregate_graphs.php auth_changepassword.php auth_profile.php
 #: automation_networks.php automation_snmp.php graphs.php host.php
 #: include/auth.php lib/api_aggregate.php lib/html_form.php
@@ -180,11 +188,9 @@ msgstr "Seçilen Toplu Grafiklerin eşleşen herhangi bir Toplu Şablonu yok gib
 msgid "In order to migrate the Aggregate Graphs below use an Aggregate Template, one must already exist.  Please press 'Return' and then first create your Aggregate Template before retrying."
 msgstr "Aşağıdaki Toplam Grafikleri, Şablon tabanlı bir Toplam'a geçirmek için, yalnızca bir Grafik Şablonu kullanmaları gerekir. Lütfen 'Geri Dön' düğmesine basın ve yalnızca aynı Grafik Şablonunu kullanan Toplam Grafiği seçin."
 
-
 #: aggregate_graphs.php
 msgid "Click 'Continue' and the following Aggregate Graph(s) will be migrated to use the Aggregate Template that you choose below."
 msgstr "'Devam Et'i tıklayın; aşağıda seçtiğiniz Toplu Şablonu kullanmak için aşağıdaki Toplam Grafik (ler) taşınacaktır."
-
 
 #: aggregate_graphs.php
 msgid "Aggregate Template:"
@@ -203,11 +209,9 @@ msgstr "Aşağıdaki Toplam Grafikleri Şablon tabanlı bir Toplam'a geçirmek i
 msgid "Please press 'Return' to continue."
 msgstr "Devam etmek için lütfen 'Geri Dön' düğmesine basın."
 
-
 #: aggregate_graphs.php
 msgid "Click 'Continue' to combine the following Aggregate Graph(s) into a single Aggregate Graph."
 msgstr "Aşağıdaki Toplam Grafiği / Grafikleri tek bir Toplam Grafiğe eklemek için 'Devam Et'i tıklayın."
-
 
 #: aggregate_graphs.php
 msgid "Aggregate Name:"
@@ -220,7 +224,6 @@ msgstr "Yeni toplu"
 #: aggregate_graphs.php graphs.php host.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
 msgstr "Seçilen Grafikleri aşağıdaki Rapora eklemek için 'Devam Et'i tıklayın."
-
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
 msgid "Report Name"
@@ -262,7 +265,6 @@ msgstr "Ortak Grafikleri"
 msgid "Click 'Continue' to disassociate the following Graph(s) from the Aggregate."
 msgstr "Aşağıdaki Grafik (ler) i Toplamdan ayırmak için 'Devam Et'i tıklayın."
 
-
 #: aggregate_graphs.php
 msgid "Dis-Associate Graph(s)"
 msgstr "Grafik(ler)in İlişkisini Kaldır"
@@ -270,7 +272,6 @@ msgstr "Grafik(ler)in İlişkisini Kaldır"
 #: aggregate_graphs.php
 msgid "Click 'Continue' to place the following Aggregate Graph(s) under the Tree Branch."
 msgstr "Aşağıdaki Toplam Grafiği / Grafikleri Ağaç Dalının altına yerleştirmek için 'Devam Et'i tıklayın."
-
 
 #: aggregate_graphs.php host.php
 msgid "Destination Branch:"
@@ -289,7 +290,8 @@ msgstr "[değiştir: %s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "Toplu Grafik Mevcut Değil"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "Detaylar"
 
@@ -570,7 +572,6 @@ msgstr "Toplama Şablonu Bulunamadı."
 msgid "Click 'Continue' to Delete the following Aggregate Graph Template(s)."
 msgstr "Aşağıdaki Toplam Grafik Şablonlarını silmek için 'Devam Et'i tıklayın."
 
-
 #: aggregate_templates.php
 msgid "Delete Color Template(s)"
 msgstr "Renk Şablonlarını Sil"
@@ -759,7 +760,7 @@ msgstr "Erişim Reddedildi, kullanıcı hesabı devre dışı bırakıldı."
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "Cacti'nin hiçbir alanına erişiminiz yok. Yöneticinizle iletişime geçin."
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 #, fuzzy
 #| msgid "Access Denied!  User account disabled."
 msgid "Access Denied! User account locked."
@@ -768,7 +769,6 @@ msgstr "Erişim Reddedildi, kullanıcı hesabı devre dışı bırakıldı."
 #: auth_login.php lib/html_tree.php
 msgid "Login to Cacti"
 msgstr "Cacti'ye giriş yapın"
-
 
 #: auth_login.php
 msgid "User Login"
@@ -936,7 +936,6 @@ msgstr "Cacti Automation veritabanından kaldırılan cihazlar"
 msgid "Click 'Continue' to add the following Discovered device(s)."
 msgstr "Aşağıdaki Keşfedilen cihazları eklemek için 'Devam Et'i tıklayın."
 
-
 #: automation_devices.php pollers.php
 msgid "Pollers"
 msgstr "Pollers"
@@ -1085,14 +1084,16 @@ msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
+
+#: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
 msgstr "Aşağıdaki Grafik Kurallarını silmek için 'Devam' düğmesine basın."
-
 
 #: automation_graph_rules.php
 msgid "Click 'Continue' to duplicate the following Rule(s). You can optionally change the title format for the new Graph Rules."
 msgstr "Aşağıdaki Kuralı / Kuralları kopyalamak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni Grafik Kuralları için başlık formatını değiştirebilirsiniz."
-
 
 #: automation_graph_rules.php automation_tree_rules.php graphs.php
 msgid "Title Format"
@@ -1106,7 +1107,6 @@ msgstr "Kural Adı"
 msgid "Click 'Continue' to enable the following Rule(s)."
 msgstr "Aşağıdaki Kuralı / Kuralları etkinleştirmek için 'Devam Et'i tıklayın."
 
-
 #: automation_graph_rules.php automation_tree_rules.php
 msgid "Make sure, that those rules have successfully been tested!"
 msgstr "Bu kuralların başarıyla test edildiğinden emin olun!"
@@ -1114,7 +1114,6 @@ msgstr "Bu kuralların başarıyla test edildiğinden emin olun!"
 #: automation_graph_rules.php automation_tree_rules.php
 msgid "Click 'Continue' to disable the following Rule(s)."
 msgstr "Aşağıdaki Kural (lar) ı devre dışı bırakmak için 'Devam Et'i tıklayın."
-
 
 #: automation_graph_rules.php automation_tree_rules.php
 msgid "Apply requested action"
@@ -1250,26 +1249,21 @@ msgstr "HATA: '%s' Ağı geçersiz."
 msgid "Click 'Continue' to delete the following Network(s)."
 msgstr "Aşağıdaki Ağları silmek için 'Devam Et'i tıklayın."
 
-
 #: automation_networks.php
 msgid "Click 'Continue' to enable the following Network(s)."
 msgstr "Aşağıdaki Ağları etkinleştirmek için 'Devam Et'i tıklayın."
-
 
 #: automation_networks.php
 msgid "Click 'Continue' to disable the following Network(s)."
 msgstr "Aşağıdaki Ağları devre dışı bırakmak için 'Devam Et'i tıklayın."
 
-
 #: automation_networks.php
 msgid "Click 'Continue' to discover the following Network(s)."
 msgstr "Aşağıdaki Ağları keşfetmek için 'Devam Et'i tıklayın."
 
-
 #: automation_networks.php
 msgid "Run discover in debug mode"
 msgstr "Discover'ı hata ayıklama modunda çalıştır"
-
 
 #: automation_networks.php
 msgid "Click 'Continue' to cancel on going Network Discovery(s)."
@@ -1341,7 +1335,6 @@ msgstr "Veri Toplayıcı"
 msgid "Choose the Cacti Data Collector/Poller to be used to gather data from this Device."
 msgstr "Bu Cihazdan veri toplamak için kullanılacak Cacti Veri Toplayıcı / Yoklayıcı'yı seçin."
 
-
 #: automation_networks.php
 msgid "Associated Site"
 msgstr "İlişkili Site"
@@ -1377,7 +1370,6 @@ msgstr "DNS çözümlemesi için kullanılacak alternatif DNS Sunucularının bo
 #: automation_networks.php
 msgid "Enter IPs or FQDNs of DNS Servers"
 msgstr "DNS Sunucularının IP'lerini veya FQDN'lerini girin"
-
 
 #: automation_networks.php
 msgid "Schedule Type"
@@ -1443,7 +1435,6 @@ msgstr "Bu Ağ Aralığını etkinleştirin."
 msgid "Enable NetBIOS"
 msgstr "NetBIOS'u Etkinleştir"
 
-
 #: automation_networks.php
 msgid "Use NetBIOS to attempt to resolve the hostname of up hosts."
 msgstr "Ana bilgisayarların ana bilgisayar adını çözümlemeye çalışmak için NetBIOS kullanın."
@@ -1456,11 +1447,9 @@ msgstr "Cacti'ye Otomatik Olarak Ekle"
 msgid "For any newly discovered Devices that are reachable using SNMP and who match a Device Rule, add them to Cacti."
 msgstr "Yeni keşfedilen ve SNMP kullanılarak erişilebilen ve bir Aygıt Kuralı ile eşleşen Aygıtlar için, Cacti'ye ekleyin."
 
-
 #: automation_networks.php
 msgid "Allow same sysName on different hosts"
 msgstr "Farklı ana bilgisayarlarda aynı sysName'e izin ver"
-
 
 #: automation_networks.php
 msgid "When discovering devices, allow duplicate sysnames to be added on different hosts"
@@ -1474,7 +1463,6 @@ msgstr "Veri Sorgularını Yeniden Çalıştır"
 msgid "If a device previously added to Cacti is found, rerun its data queries."
 msgstr "Cacti'ye daha önce eklenmiş bir cihaz bulunursa, veri sorgularını yeniden çalıştırın."
 
-
 #: automation_networks.php
 msgid "Notification Settings"
 msgstr "Bildirim Ayarları"
@@ -1484,7 +1472,9 @@ msgid "Notification Enabled"
 msgstr "Bildirim Etkin"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "İşaretlenirse, Otomasyon Ağı tarandığında, Bildirim E-postası hesabına bir rapor gönderilir."
 
 #: automation_networks.php
@@ -1697,7 +1687,6 @@ msgstr "Ping Zaman Aşımı Değeri"
 msgid "The timeout value to use for host ICMP and UDP pinging.  This host SNMP timeout value applies for SNMP pings."
 msgstr "Ana bilgisayar ICMP ve UDP ping işlemi için kullanılacak zamanaşımı değeri. Bu ana bilgisayar SNMP zaman aşımı değeri, SNMP ping'leri için geçerlidir."
 
-
 #: automation_networks.php include/global_form.php include/global_settings.php
 msgid "Ping Retry Count"
 msgstr "Ping Yeniden Deneme Sayısı"
@@ -1834,11 +1823,9 @@ msgstr "Filtreyi Temizle"
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "Aşağıdaki SNMP Seçeneklerini silmek için 'Devam Et'i tıklayın."
 
-
 #: automation_snmp.php
 msgid "Click 'Continue' to duplicate the following SNMP Options. You can optionally change the title format for the new SNMP Options."
 msgstr "Aşağıdaki SNMP Seçeneklerini çoğaltmak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni SNMP Seçenekleri için başlık formatını değiştirebilirsiniz."
-
 
 #: automation_snmp.php
 msgid "Name Format"
@@ -1859,7 +1846,6 @@ msgstr "Otomasyon Öğesi mevcut değil. Kopyalanamaz."
 #: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option Item."
 msgstr "Aşağıdaki SNMP Seçenek Öğesini silmek için 'Devam Et'i tıklayın."
-
 
 #: automation_snmp.php
 msgid "SNMP Option:"
@@ -2037,7 +2023,6 @@ msgstr "SNMP Seçenek Ayarı Bulunamadı"
 msgid "Click 'Continue' to delete the following Automation Template(s)."
 msgstr "Katlanan Otomasyon Şablonlarını silmek için 'Devam Et'i tıklayın."
 
-
 #: automation_templates.php
 msgid "Delete Automation Template(s)"
 msgstr "Otomasyon Şablonlarını Sil"
@@ -2129,11 +2114,9 @@ msgstr "Ağaç Kuralı Öğesi için geçersiz Alan Adı belirtildi."
 msgid "Click 'Continue' to delete the following Rule(s)."
 msgstr "Aşağıdaki Kuralları silmek için 'Devam Et'i tıklayın."
 
-
 #: automation_tree_rules.php
 msgid "Click 'Continue' to duplicate the following Rule(s). You can optionally change the title format for the new Rules."
 msgstr "Aşağıdaki Kuralı / Kuralları kopyalamak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni Kurallar için başlık biçimini değiştirebilirsiniz."
-
 
 #: automation_tree_rules.php
 msgid "Created Trees"
@@ -2177,7 +2160,6 @@ msgstr "UYARI:"
 msgid "You are changing the leaf type to \"Device\" which does not support Graph-based object matching/creation."
 msgstr "Yaprak tipini, Grafik tabanlı nesne eşleştirme / yaratmayı desteklemeyen \"Aygıt\" olarak değiştiriyorsunuz."
 
-
 #: automation_tree_rules.php
 msgid "By changing the leaf type, all invalid rules will be automatically removed and will not be recoverable."
 msgstr "Yaprak tipini değiştirerek, tüm geçersiz kurallar otomatik olarak kaldırılacak ve kurtarılamaz."
@@ -2197,7 +2179,6 @@ msgstr "Ağacın içine kanca"
 #: automation_tree_rules.php
 msgid "At Subtree"
 msgstr "Subtree'de"
-
 
 #: automation_tree_rules.php
 msgid "This Type"
@@ -2248,20 +2229,17 @@ msgid_plural "Click 'Continue' to delete all following CDEFs."
 msgstr[0] "Aşağıdaki CDEF'yi silmek için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki tüm CDEF'leri silmek için 'Devam Et'i tıklayın."
 
-
 #: cdef.php
 msgid "Delete CDEF"
 msgid_plural "Delete CDEFs"
 msgstr[0] "CDEF'i sil"
 msgstr[1] "CDEF’leri sil"
 
-
 #: cdef.php
 msgid "Click 'Continue' to duplicate the following CDEF. You can optionally change the title format for the new CDEF."
 msgid_plural "Click 'Continue' to duplicate the following CDEFs. You can optionally change the title format for the new CDEFs."
 msgstr[0] "Aşağıdaki CDEF'yi kopyalamak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni CDEF için başlık formatını değiştirebilirsiniz."
 msgstr[1] "Aşağıdaki CDEF'leri kopyalamak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni CDEF'ler için başlık formatını değiştirebilirsiniz."
-
 
 #: cdef.php color_templates.php data_source_profiles.php data_templates.php
 #: graph_templates.php host_templates.php vdef.php
@@ -2274,11 +2252,9 @@ msgid_plural "Duplicate CDEFs"
 msgstr[0] "Yinelenen CDEF"
 msgstr[1] "Yinelenen CDEF'ler"
 
-
 #: cdef.php
 msgid "Click 'Continue' to delete the following CDEF Item."
 msgstr "Aşağıdaki CDEF Öğesini silmek için 'Devam Et'i tıklayın."
-
 
 #: cdef.php
 #, php-format
@@ -2362,16 +2338,13 @@ msgstr "CDEF Adı"
 msgid "The name of this CDEF."
 msgstr "Bu CDEF'in adı."
 
-
 #: cdef.php
 msgid "CDEFs that are in use cannot be Deleted.  In use is defined as being referenced by a Graph or a Graph Template."
 msgstr "Kullanımda olan CDEF'ler Silinemez. Kullanımda, bir Grafik veya Grafik Şablonu tarafından referans olarak tanımlanır."
 
-
 #: cdef.php
 msgid "The number of Graphs using this CDEF."
 msgstr "Bu CDEF'i kullanan Grafiklerin sayısı."
-
 
 #: cdef.php color.php data_input.php data_queries.php data_source_profiles.php
 #: gprint_presets.php vdef.php
@@ -2381,7 +2354,6 @@ msgstr "Şablonları kullanma"
 #: cdef.php
 msgid "The number of Graphs Templates using this CDEF."
 msgstr "Bu CDEF'i kullanan Grafik Şablonları sayısı."
-
 
 #: cdef.php
 msgid "No CDEFs"
@@ -2396,7 +2368,6 @@ msgid "Click 'Continue' to delete the following Color"
 msgid_plural "Click 'Continue' to delete the following Colors"
 msgstr[0] "Aşağıdaki Rengi silmek için 'Devam Et'i tıklayın"
 msgstr[1] "Aşağıdaki Renkleri silmek için 'Devam Et'i tıklayın"
-
 
 #: color.php
 msgid "Delete Color"
@@ -2550,7 +2521,6 @@ msgid_plural "Click 'Continue' to delete following Color Templates"
 msgstr[0] "Aşağıdaki Renk Şablonunu silmek için 'Devam Et'i tıklayın"
 msgstr[1] "Aşağıdaki Renk Şablonlarını silmek için 'Devam Et'i tıklayın"
 
-
 #: color_templates.php
 msgid "Delete Color Template"
 msgid_plural "Delete Color Templates"
@@ -2562,7 +2532,6 @@ msgid "Click 'Continue' to duplicate the following Color Template. You can optio
 msgid_plural "Click 'Continue' to duplicate following Color Templates. You can optionally change the title format for the new color templates."
 msgstr[0] "Aşağıdaki Renk Şablonunu çoğaltmak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni renk şablonu için başlık formatını değiştirebilirsiniz."
 msgstr[1] "Aşağıdaki Renk Şablonlarını çoğaltmak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni renk şablonları için başlık biçimini değiştirebilirsiniz."
-
 
 #: color_templates.php
 msgid "Duplicate Color Template"
@@ -2637,7 +2606,6 @@ msgstr "Renk Şablonu veya Öğe bulunamadı."
 #: color_templates_items.php
 msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Aşağıdaki Renk Şablonu Rengini silmek için 'Devam Et'i tıklayın."
-
 
 #: color_templates_items.php
 msgid "Color Name:"
@@ -2734,7 +2702,6 @@ msgstr "Yazılabilir"
 #: data_debug.php
 msgid "Determines if the Data Collector or the Web Site have Write access."
 msgstr "Veri Toplayıcı'nın veya Web Sitesinin Yazma erişiminin olup olmadığını belirler."
-
 
 #: data_debug.php templates_import.php
 msgid "Exists"
@@ -2999,15 +2966,17 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "Aşağıdaki Veri Girişi Yöntemini silmek için 'Devam Et'i tıklayın"
 msgstr[1] "Aşağıdaki Veri Girişi Yöntemlerini silmek için 'Devam Et'i tıklayın"
 
 #: data_input.php
 msgid "Click 'Continue' to duplicate the following Data Input Method(s). You can optionally change the title format for the new Data Input Method(s)."
 msgstr "Aşağıdaki Veri Girişi Yöntemlerini çoğaltmak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni Veri Giriş Yöntemi (ler) i için başlık formatını değiştirebilirsiniz."
-
 
 #: data_input.php
 msgid "Input Name:"
@@ -3022,7 +2991,6 @@ msgstr[1] "Veri Girişi Yöntemlerini Sil"
 #: data_input.php
 msgid "Click 'Continue' to delete the following Data Input Field."
 msgstr "Aşağıdaki Veri Girişi Alanını silmek için 'Devam Et'i tıklayın."
-
 
 #: data_input.php
 #, php-format
@@ -3093,7 +3061,6 @@ msgstr "Beyaz Liste Doğrulaması Başarısız Oldu. Düzeltmek için CLI betiğ
 msgid "Input String does not exist in White List.  Run CLI script input_whitelist.php to correct."
 msgstr "Giriş Dizesi Beyaz Liste'de mevcut değil. Düzeltmek için CLI betiğini input_whitelist.php çalıştırın."
 
-
 #: data_input.php
 msgid "Input Fields"
 msgstr "Giriş Alanları"
@@ -3121,7 +3088,6 @@ msgstr "Çıkış alanları"
 #: data_input.php
 msgid "Update RRA"
 msgstr "RRA'yı Güncelle"
-
 
 #: data_input.php
 msgid "Output Fields can not be removed when Data Sources are present"
@@ -3155,7 +3121,6 @@ msgstr "Veri Girişi Adı"
 msgid "The name of this Data Input Method."
 msgstr "Bu Veri Giriş Yöntemi'nin adı."
 
-
 #: data_input.php
 msgid "The internal database ID for this Data Input Method.  Useful when performing automation or debugging."
 msgstr "Bu Veri Giriş Yönteminin dahili veritabanı kimliği. Otomasyon veya hata ayıklama gerçekleştirirken kullanışlıdır."
@@ -3172,11 +3137,9 @@ msgstr "Veri Kaynakları Kullanımı"
 msgid "The number of Data Sources that use this Data Input Method."
 msgstr "Bu Veri Girişi Yöntemi'ni kullanan Veri Kaynağı sayısı."
 
-
 #: data_input.php
 msgid "The number of Data Templates that use this Data Input Method."
 msgstr "Bu Veri Girişi Yöntemi'ni kullanan Veri Şablonlarının sayısı."
-
 
 #: data_input.php data_queries.php include/global_arrays.php
 #: include/global_form.php
@@ -3196,7 +3159,6 @@ msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Aşağıdaki Veri Sorgusunu silmek için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki Veri Sorgularını silmek için 'Devam Et'i tıklayın."
-
 
 #: data_queries.php
 msgid "Delete Data Query"
@@ -3223,7 +3185,6 @@ msgstr[1] "Veri Sorgularını Çoğalt"
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
 msgstr "Aşağıdaki Veri Sorgusu Grafiği Birliği'ni silmek için 'Devam Et'i tıklayın."
-
 
 #: data_queries.php
 #, php-format
@@ -3391,7 +3352,6 @@ msgid_plural "Click 'Continue' to delete following Data Source Profiles"
 msgstr[0] "Aşağıdaki Veri Kaynağı Profilini silmek için 'Devam Et'i tıklayın"
 msgstr[1] "Aşağıdaki Veri Kaynağı Profillerini silmek için 'Devam Et'i tıklayın"
 
-
 #: data_source_profiles.php
 msgid "Delete Data Source Profile"
 msgid_plural "Delete Data Source Profiles"
@@ -3403,7 +3363,6 @@ msgid "Click 'Continue' to duplicate the following Data Source Profile. You can 
 msgid_plural "Click 'Continue' to duplicate following Data Source Profiles. You can optionally change the title format for the new Data Source Profiles."
 msgstr[0] "Aşağıdaki Veri Kaynağı Profilini kopyalamak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni Veri Kaynağı Profili için başlık formatını değiştirebilirsiniz"
 msgstr[1] "Aşağıdaki Veri Kaynağı Profillerini çoğaltmak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni Veri Kaynağı Profilleri için başlık formatını değiştirebilirsiniz."
-
 
 #: data_source_profiles.php
 msgid "Duplicate Data Source Profile"
@@ -3418,7 +3377,6 @@ msgstr "Veri Kaynağı Profili çoğaltılamadı. Hatalar için Cacti Günlüğ�
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile RRA."
 msgstr "Aşağıdaki Veri Kaynağı Profili RRA'sını silmek için 'Devam Et'i tıklayın."
-
 
 #: data_source_profiles.php
 #, php-format
@@ -3455,11 +3413,9 @@ msgstr "Veri Kaynağı Profili [yeni]"
 msgid "Data Source Profile RRAs (press save to update timespans)"
 msgstr "Veri Kaynağı Profili RRA'ları (zaman aralıklarını güncellemek için kaydet düğmesine basın)"
 
-
 #: data_source_profiles.php
 msgid "Data Source Profile RRAs (Read Only)"
 msgstr "Veri Kaynağı Profil RRA'ları (Salt Okunur)"
-
 
 #: data_source_profiles.php include/global_form.php
 msgid "Data Retention"
@@ -3616,7 +3572,6 @@ msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "Aşağıdaki Veri Kaynağını silmek için 'Devam Et'i tıklayın"
 msgstr[1] "Aşağıdaki Veri Kaynaklarını silmek için 'Devam Et'i tıklayın"
 
-
 #: data_sources.php
 msgid "The following graph is using these data sources:"
 msgid_plural "The following graphs are using these data sources:"
@@ -3653,7 +3608,6 @@ msgid_plural "Choose a new Device for these Data Sources and click 'Continue'"
 msgstr[0] "Bu Veri Kaynağı için yeni bir Cihaz seçin ve 'Devam Et'i tıklayın."
 msgstr[1] "Bu Veri Kaynakları için yeni bir Cihaz seçin ve 'Devam Et'i tıklayın"
 
-
 #: data_sources.php
 msgid "New Device:"
 msgstr "Yeni cihaz:"
@@ -3663,7 +3617,6 @@ msgid "Click 'Continue' to enable the following Data Source."
 msgid_plural "Click 'Continue' to enable all following Data Sources."
 msgstr[0] "Aşağıdaki Veri Kaynağını etkinleştirmek için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki tüm Veri Kaynaklarını etkinleştirmek için 'Devam Et'i tıklayın."
-
 
 #: data_sources.php
 msgid "Enable Data Source"
@@ -3677,7 +3630,6 @@ msgid_plural "Click 'Continue' to disable all following Data Sources."
 msgstr[0] "Aşağıdaki Veri Kaynağını devre dışı bırakmak için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki tüm Veri Kaynaklarını devre dışı bırakmak için 'Devam Et'i tıklayın."
 
-
 #: data_sources.php
 msgid "Disable Data Source"
 msgid_plural "Disable Data Sources"
@@ -3689,7 +3641,6 @@ msgid "Click 'Continue' to re-apply the suggested name to the following Data Sou
 msgid_plural "Click 'Continue' to re-apply the suggested names to all following Data Sources."
 msgstr[0] "Önerilen adı aşağıdaki Veri Kaynağına yeniden uygulamak için 'Devam Et'i tıklayın."
 msgstr[1] "Önerilen adları aşağıdaki tüm Veri Kaynaklarına yeniden uygulamak için 'Devam Et'i tıklayın."
-
 
 #: data_sources.php
 msgid "Reapply Suggested Naming to Data Source"
@@ -3945,7 +3896,6 @@ msgstr "Veri Şablonlarını Sil"
 msgid "Click 'Continue' to duplicate the following Data Template(s). You can optionally change the title format for the new Data Template(s)."
 msgstr "Aşağıdaki Veri Şablonlarını çoğaltmak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni Veri Şablonları için başlık formatını değiştirebilirsiniz."
 
-
 #: data_templates.php
 msgid "template_title"
 msgstr "Şablon Başlığı"
@@ -3957,7 +3907,6 @@ msgstr "Yinelenen Veri Şablonları"
 #: data_templates.php
 msgid "Click 'Continue' to change the default Data Source Profile for the following Data Template(s)."
 msgstr "Aşağıdaki Veri Şablonları için varsayılan Veri Kaynağı Profilini değiştirmek için 'Devam Et'i tıklayın."
-
 
 #: data_templates.php
 msgid "New Data Source Profile"
@@ -4002,7 +3951,9 @@ msgid "Data Source Item [%s]"
 msgstr "Veri Kaynağı Öğesi [ %s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "Bu değer, ya Cihazdan türetilen değer ya da kritik veri Veri Sorgusu ilişkilendirmelerini takip eden özel Veri Sorgusu nesnesi nedeniyle devre dışı bırakılır."
 
 #: data_templates.php
@@ -4057,7 +4008,6 @@ msgstr "Girdi Yöntemi"
 msgid "The method that is used to place Data into the Data Source RRDfile."
 msgstr "Verileri Veri Kaynağı RRDdosyası'na yerleştirmek için kullanılan yöntem."
 
-
 #: data_templates.php
 msgid "Profile Name"
 msgstr "Profil dı"
@@ -4077,7 +4027,6 @@ msgstr "Veri Şablonu Bulunamadı"
 #: gprint_presets.php
 msgid "Click 'Continue' to delete the following GPRINT Preset(s)."
 msgstr "Katlama GPRINT Hazır Ayarlarını silmek için 'Devam Et'i tıklayın."
-
 
 #: gprint_presets.php
 msgid "Delete GPRINT Preset(s)"
@@ -4120,16 +4069,13 @@ msgstr "GPRINT biçiminde dize."
 msgid "GPRINTs that are in use cannot be Deleted.  In use is defined as being referenced by either a Graph or a Graph Template."
 msgstr "Kullanılan GPRINT'ler Silinemez. Kullanımda, bir Grafik veya Grafik Şablonu tarafından referans olarak tanımlanır."
 
-
 #: gprint_presets.php
 msgid "The number of Graphs using this GPRINT."
 msgstr "Bu GPRINT'i kullanan Grafik sayısı."
 
-
 #: gprint_presets.php
 msgid "The number of Graphs Templates using this GPRINT."
 msgstr "Bu GPRINT'i kullanan Grafik Şablonları sayısı."
-
 
 #: gprint_presets.php include/global_arrays.php
 msgid "GPRINTs"
@@ -4174,9 +4120,11 @@ msgstr[1] "Dakikalar"
 msgid "2 Years (%s Average)"
 msgstr ""
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "Grafik Ayrıntıları, Yakınlaştırma ve Hata Ayıklama Araçları"
+#: graph.php include/global_settings.php lib/html.php
+#, fuzzy
+#| msgid "Graph Options"
+msgid "Graph Actions"
+msgstr "Grafik Seçenekleri"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4186,9 +4134,9 @@ msgstr "CSV Dışa Aktar"
 msgid "Edit Graph Template"
 msgstr "Grafik Şablonu Düzenle"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "Sadece bu Grafiği Gerçek Zamanlı olarak görüntülemek için tıklayın"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "Gerçek Zamanlı"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4278,7 +4226,6 @@ msgstr "'%s' Grafik Şablonunun Senkronizasyonu Hiçbir Onarımla Sonuçlanmadı
 msgid "Click 'Continue' to delete the following Graph Template(s).  Any Graph(s) associated with the Template(s) will become individual Graph(s)."
 msgstr "Aşağıdaki Grafik Şablonlarını silmek için 'Devam Et'i tıklayın. Şablon (lar) ile ilişkili herhangi bir Grafik (ler) bireysel Grafik (ler) olacaktır."
 
-
 #: graph_templates.php
 msgid "Delete Graph Template(s)"
 msgstr "Grafik Şablonlarını Sil"
@@ -4294,7 +4241,6 @@ msgstr "Yinelenen Grafik Şablonları"
 #: graph_templates.php
 msgid "Click 'Continue' to resize the following Graph Template(s) and Graph(s) to the Height and Width below.  The defaults below are maintained in Settings."
 msgstr "Aşağıdaki Grafik Şablonlarını ve Grafiklerini aşağıdaki Yükseklik ve Genişliğe yeniden boyutlandırmak için 'Devam Et'i tıklayın. Aşağıdaki varsayılanlar Ayarlar'da korunur."
-
 
 #: graph_templates.php lib/html_reports.php
 msgid "Graph Height"
@@ -4315,7 +4261,6 @@ msgstr "Seçilen Grafik Şablonlarını Yeniden Boyutlandır"
 #: graph_templates.php
 msgid "Click 'Continue' to perform a Full Synchronization between your Graphs and the chosen Graph Templates(s). If you simply have a situation where the Graph Items don't match the Graph Template, try the Quick Sync Graphs option first as it will take much less time.  This function is important if you have Graphs that exist with multiple versions of a Graph Template and wish to make them all common in appearance."
 msgstr "Grafiklerinizi aşağıdaki Grafik Şablonları ile Senkronize etmek için 'Devam Et'i tıklayın. Bu işlev, bir Grafik Şablonunun birden fazla sürümünde bulunan Grafiklere sahipseniz ve bunların hepsini görünüşte yaygınlaştırmak istiyorsanız önemlidir."
-
 
 #: graph_templates.php
 msgid "Synchronize Graphs to Graph Template(s)"
@@ -4514,7 +4459,6 @@ msgstr "Grafik Adı"
 msgid "The Title of this Graph.  Generally programmatically generated from the Graph Template definition or Suggested Naming rules.  The max length of the Title is controlled under Settings->Visual."
 msgstr "Bu Grafiğin Başlığı. Genel olarak programlı olarak Grafik Şablonu tanımından veya Önerilen Adlandırma kurallarından oluşturulur. Başlığın maksimum uzunluğu Ayarlar-> Görsel altında kontrol edilir."
 
-
 #: graph_view.php
 msgid "The device for this Graph."
 msgstr "Bu Grafik için cihaz."
@@ -4678,7 +4622,6 @@ msgstr "Toplu grafik güncellemesi uygulanamadı."
 msgid "Click 'Continue' to delete the following Graph(s).  Note that if you choose to Delete Data Sources, only those Data Sources not in use elsewhere will also be Deleted."
 msgstr "Aşağıdaki Grafiği / Grafikleri silmek için 'Devam Et'i tıklayın. Veri Kaynaklarını Silmeyi seçerseniz, yalnızca başka bir yerde kullanılmayan Veri Kaynaklarının da Silineceğini unutmayın."
 
-
 #: graphs.php
 msgid "The following Data Source(s) are in use by these Graph(s)."
 msgstr "Aşağıdaki Veri Kaynakları bu Grafikler tarafından kullanılıyor."
@@ -4694,7 +4637,6 @@ msgstr "Veri Kaynaklarına dokunmadan bırakın."
 #: graphs.php
 msgid "Choose a Graph Template and click 'Continue' to change the Graph Template for the following Graph(s). Please note, that only compatible Graph Templates will be displayed.  Compatible is identified by those having identical Data Sources."
 msgstr "Bir Grafik Şablonu seçin ve aşağıdaki Grafik (ler) için Grafik Şablonunu değiştirmek için 'Devam Et'i tıklayın. Lütfen yalnızca uyumlu Grafik Şablonlarının görüntüleneceğini unutmayın. Uyumlu, aynı Veri Kaynaklarına sahip olanlar tarafından belirlenir."
-
 
 #: graphs.php graphs_new.php
 msgid "New Graph Template"
@@ -4724,7 +4666,6 @@ msgstr "<graph_title> şablon"
 msgid "Click 'Continue' to place the following Graph(s) under the Tree Branch selected below."
 msgstr "Aşağıdaki Grafik (ler) i aşağıda seçilen Ağaç Dalının altına yerleştirmek için 'Devam Et'i tıklayın."
 
-
 #: graphs.php
 msgid "Destination Branch"
 msgstr "Hedef Şubesi"
@@ -4732,7 +4673,6 @@ msgstr "Hedef Şubesi"
 #: graphs.php
 msgid "Choose a new Device for these Graph(s) and click 'Continue'."
 msgstr "Bu Grafik (ler) için yeni bir Aygıt seçin ve 'Devam Et'i tıklayın."
-
 
 #: graphs.php include/global_arrays.php
 msgid "New Device"
@@ -4746,7 +4686,6 @@ msgstr "Grafik (ler) İlgili Aygıtı Değiştir"
 msgid "Click 'Continue' to re-apply suggested naming to the following Graph(s)."
 msgstr "Önerilen isimlendirmeyi aşağıdaki Grafik (ler) e tekrar uygulamak için 'Devam Et'i tıklayın."
 
-
 #: graphs.php
 msgid "Reapply Suggested Naming to Graph(s)"
 msgstr "Grafiğe Önerilen Adlandırmayı Yeniden Uygula"
@@ -4754,7 +4693,6 @@ msgstr "Grafiğe Önerilen Adlandırmayı Yeniden Uygula"
 #: graphs.php
 msgid "Click 'Continue' to create an Aggregate Graph from the selected Graph(s)."
 msgstr "Seçilen Grafiklerden bir Grafik Oluşturmak için 'Devam Et'i tıklayın."
-
 
 #: graphs.php
 msgid "The following Data Sources are in use by these Graphs:"
@@ -4768,7 +4706,6 @@ msgstr "Lütfen onaylayın"
 msgid "Select the Aggregate Template to use and press 'Continue' to create your Aggregate Graph.  Otherwise press 'Cancel' to return."
 msgstr "Kullanılacak Toplama Şablonunu seçin ve Toplama Grafiğinizi oluşturmak için 'Devam Et'e basın. Aksi halde geri dönmek için 'İptal'e basın."
 
-
 #: graphs.php
 msgid "There are presently no Aggregate Templates defined for this Graph Template.  Please either first create an Aggregate Template for the selected Graphs Graph Template and try again, or simply crease an un-templated Aggregate Graph."
 msgstr "Şu anda, bu Grafik Şablonu için tanımlanmış Toplam Şablon bulunmamaktadır. Lütfen önce seçilen Grafikler Grafik Şablonu için bir Genel Şablon oluşturun ve tekrar deneyin ya da yalnızca şablonlanmamış bir Genel Grafik oluşturun."
@@ -4777,11 +4714,9 @@ msgstr "Şu anda, bu Grafik Şablonu için tanımlanmış Toplam Şablon bulunma
 msgid "Press 'Return' to return and select different Graphs."
 msgstr "Geri dönmek ve farklı Grafikler seçmek için 'Geri Dön' düğmesine basın."
 
-
 #: graphs.php
 msgid "Click 'Continue' to apply Automation Rules to the following Graphs."
 msgstr "Otomasyon Kurallarını aşağıdaki Grafiklere uygulamak için 'Devam Et'i tıklayın."
-
 
 #: graphs.php
 msgid "Graph Items [new]"
@@ -5025,8 +4960,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "UYARI: Kullanıcı:%2$s için Cacti Sayfası:%1$s Ölümcül Hata %3$d Oluşturdu!"
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr "'%1$s' belge sayfasına ulaşılamadı. Cacti Belgelendirme sitesine erişilemiyor. HTTP hatası '%2$s' idi. En güncel belgeleri edinmek ve belgeleri yerel olarak barındırmak için resmi bir sürüm indirmeyi düşünebilirsiniz."
 
 #: help.php
@@ -5043,8 +4979,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "Yardım Dosyası %s Cacti Dokümantasyon Web Sitesinde bulunamadı."
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr "'%s' belge sayfasına yerel olarak ulaşılamadı."
 
 #: host.php
@@ -5117,7 +5054,6 @@ msgstr "Aygıtları Devre Dışı Bırak"
 msgid "Click 'Continue' to change the Device options below for multiple Device(s).  Please check the box next to the fields you want to update, and then fill in the new value."
 msgstr "Birden fazla Cihaz için aşağıdaki Cihaz seçeneklerini değiştirmek üzere 'Devam Et'i tıklayın. Lütfen güncellemek istediğiniz alanların yanındaki kutuyu işaretleyin ve ardından yeni değeri girin."
 
-
 #: host.php
 msgid "Update this Field"
 msgstr "Bu alanı güncelle"
@@ -5130,7 +5066,6 @@ msgstr "Aygıtları değiştir SNMP Seçenekleri"
 msgid "Click 'Continue' to clear the counters for the following Device(s)."
 msgstr "Aşağıdaki Cihazların sayaçlarını temizlemek için 'Devam Et'i tıklayın."
 
-
 #: host.php
 msgid "Clear Statistics on Device(s)"
 msgstr "Cihazlardaki İstatistikleri Temizle"
@@ -5138,7 +5073,6 @@ msgstr "Cihazlardaki İstatistikleri Temizle"
 #: host.php
 msgid "Click 'Continue' to Synchronize the following Device(s) to their Device Template."
 msgstr "Aşağıdaki Cihazları Cihaz Şablonlarıyla Eşitlemek için 'Devam Et'i tıklayın."
-
 
 #: host.php
 msgid "Synchronize Device(s)"
@@ -5160,7 +5094,6 @@ msgstr "Tüm ilişkili Grafikleri ve Veri Kaynaklarını silin."
 msgid "Click 'Continue' to place the following Device(s) under the branch selected below."
 msgstr "Aşağıdaki Aygıtları aşağıda seçilen dalın altına yerleştirmek için 'Devam Et'i tıklayın."
 
-
 #: host.php
 msgid "Place Device(s) on Tree"
 msgstr "Aygıtları Ağaç Üzerine Yerleştir"
@@ -5168,7 +5101,6 @@ msgstr "Aygıtları Ağaç Üzerine Yerleştir"
 #: host.php
 msgid "Click 'Continue' to apply Automation Rules to the following Devices(s)."
 msgstr "Otomasyon Kurallarını aşağıdaki Cihazlara uygulamak için 'Devam Et'i tıklayın."
-
 
 #: host.php
 msgid "Run Automation on Device(s)"
@@ -5202,7 +5134,6 @@ msgstr "Aygıt Hata Ayıklamasını Etkinleştir"
 #: host.php
 msgid "Repopulate Poller Cache"
 msgstr "Poller Cache'i Yeniden Oluştur"
-
 
 #: host.php include/global_arrays.php utilities.php
 msgid "View Poller Cache"
@@ -5400,7 +5331,6 @@ msgstr "Bu Cihazdan üretilen toplam Veri Kaynağı sayısı."
 msgid "The monitoring status of the Device based upon ping results.  If this Device is a special type Device, by using the hostname \"localhost\", or due to the setting to not perform an Availability Check, it will always remain Up.  When using cmd.php data collector, a Device with no Graphs, is not pinged by the data collector and will remain in an \"Unknown\" state."
 msgstr "Ping sonuçlarına göre Cihazın izleme durumu. Bu Aygıt özel bir Aygıt ise, \"localhost\" ana bilgisayar adını kullanarak veya bir Uygunluk Denetimi yapmama ayarı nedeniyle, her zaman Yukarı kalır. Cmd.php veri toplayıcısı kullanılırken, Grafiksiz bir Aygıt veri toplayıcı tarafından pinge edilmez ve \"Bilinmeyen\" durumda kalır."
 
-
 #: host.php
 msgid "In State"
 msgstr "Durumda"
@@ -5453,7 +5383,6 @@ msgstr "Cihazları Eşitle"
 msgid "Click 'Continue' to delete the following Device Template(s)."
 msgstr "Aşağıdaki Cihaz Şablonlarını silmek için 'Devam Et'i tıklayın."
 
-
 #: host_templates.php
 msgid "Delete Device Template(s)"
 msgstr "Aygıt Şablonlarını Sil"
@@ -5461,7 +5390,6 @@ msgstr "Aygıt Şablonlarını Sil"
 #: host_templates.php
 msgid "Click 'Continue' to duplicate the following Device Template(s).  Optionally change the title for the new Device Template(s)."
 msgstr "Aşağıdaki Cihaz Şablonlarını çoğaltmak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni Aygıt Şablonları için başlığı değiştirin."
-
 
 #: host_templates.php
 msgid "Duplicate Device Template(s)"
@@ -5471,7 +5399,6 @@ msgstr "Yinelenen Aygıt Şablonları"
 msgid "Click 'Continue' to Synchronize Devices associated with the selected Device Template(s).  Note that this action may take some time depending on the number of Devices mapped to the Device Template."
 msgstr "Seçili Cihaz Şablonlarıyla İlişkili Cihazları Senkronize Etmek için 'Devam Et'i tıklayın. Bu işlemin, Aygıt Şablonuyla eşlenen Aygıt sayısına bağlı olarak biraz zaman alabileceğini unutmayın."
 
-
 #: host_templates.php
 msgid "Sync Devices to Device Template(s)"
 msgstr "Aygıtları Aygıt Şablonlarıyla Eşitle"
@@ -5479,7 +5406,6 @@ msgstr "Aygıtları Aygıt Şablonlarıyla Eşitle"
 #: host_templates.php
 msgid "Click 'Continue' to delete the following Graph Template will be disassociated from the Device Template."
 msgstr "Aşağıdaki Grafik Şablonunu silmek için 'Devam Et'i tıklayın, Aygıt Şablonundan ayrıştırılacak."
-
 
 #: host_templates.php
 #, php-format
@@ -5489,7 +5415,6 @@ msgstr "Grafik Şablonu Adı: %s"
 #: host_templates.php
 msgid "Click 'Continue' to delete the following Data Queries will be disassociated from the Device Template."
 msgstr "Aşağıdaki Veri Sorgularını silmek için 'Devam Et'i tıklayın, Cihaz Şablonundan ayrılacaksınız."
-
 
 #: host_templates.php
 #, php-format
@@ -5601,9 +5526,29 @@ msgstr "Izin reddedildi"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "Bunun bir hata olduğunu düşünüyorsanız. Lütfen Cacti Yöneticinizle görüşün."
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "Cacti'nin bu bölümüne erişim izniniz yok."
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "Devre Dışı Bırakılanları Gizle"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "Bunun bir hata olduğunu düşünüyorsanız. Lütfen Cacti Yöneticinizle görüşün."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -5680,7 +5625,6 @@ msgstr "Vurgulanan dizin mevcut değil. Lütfen geçerli bir dizin girin."
 msgid "The Cacti log file must have the extension '.log'"
 msgstr "Cacti günlük dosyası '.log' uzantısına sahip olmalı"
 
-
 #: include/global_arrays.php
 msgid "Data Input for method does not appear to be whitelisted."
 msgstr "Yöntem için Veri Girişi beyaz listeye alınmıyor."
@@ -5737,7 +5681,6 @@ msgstr "Belirtilen grafik dışa aktarma kullanıcısı için kullanıcının si
 msgid "Data Template includes deleted Data Source Profile.  Please resave the Data Template with an existing Data Source Profile."
 msgstr "Veri Şablonu, silinen Veri Kaynağı Profili'ni içerir. Lütfen Veri Şablonunu mevcut bir Veri Kaynağı Profili ile yeniden kaydedin."
 
-
 #: include/global_arrays.php
 msgid "Graph Template includes deleted GPrint Prefix.  Please run database repair script to identify and/or correct."
 msgstr "Grafik Şablonu silinmiş GPrint Öneki içerir. Lütfen tanımlamak ve / veya düzeltmek için veritabanı onarım komut dosyasını çalıştırın."
@@ -5746,11 +5689,9 @@ msgstr "Grafik Şablonu silinmiş GPrint Öneki içerir. Lütfen tanımlamak ve 
 msgid "Graph Template includes deleted CDEFs.  Please run database repair script to identify and/or correct."
 msgstr "Grafik Şablonu silinmiş CDEF'leri içerir. Lütfen tanımlamak ve / veya düzeltmek için veritabanı onarım komut dosyasını çalıştırın."
 
-
 #: include/global_arrays.php
 msgid "Graph Template includes deleted Data Input Method.  Please run database repair script to identify."
 msgstr "Grafik Şablonu silinmiş Veri Giriş Yöntemi'ni içerir. Lütfen tanımlamak için veritabanı onarım komut dosyasını çalıştırın."
-
 
 #: include/global_arrays.php
 msgid "Data Template not found during Export.  Please run database repair script to identify."
@@ -5922,11 +5863,9 @@ msgstr "Eşitleme Merkezi Cacti Veritabanı sunucusunu içermez."
 msgid "When saving a Remote Data Collector, the Database Hostname must be unique from all others."
 msgstr "Uzak Veri Toplayıcı'yı kaydederken, Veritabanı Ana Bilgisayar adı diğerlerinden benzersiz olmalıdır."
 
-
 #: include/global_arrays.php
 msgid "Your Remote Database Hostname must be something other than 'localhost' for each Remote Data Collector."
 msgstr "Uzak Veritabanı Ana Bilgisayar Adınız, her Uzak Veri Toplayıcı için 'localhost' dışında bir şey olmalıdır."
-
 
 #: include/global_arrays.php
 msgid "Path variables on this page were only saved locally."
@@ -6092,11 +6031,9 @@ msgstr "Merkez"
 msgid "Top -> Down"
 msgstr "Yukarı -> Aşağı"
 
-
 #: include/global_arrays.php
 msgid "Bottom -> Up"
 msgstr "Alt -> Yukarı"
-
 
 #: include/global_arrays.php tree.php
 msgid "Numeric"
@@ -6293,7 +6230,7 @@ msgstr "Yerleşik Kimlik Doğrulama"
 msgid "Web Basic Authentication"
 msgstr "Web Temel Kimlik Doğrulama"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "LDAP Kimlik Doğrulama"
 
@@ -7872,7 +7809,6 @@ msgstr "Birleştirme İşlevleri"
 msgid "How data is to be entered in RRAs."
 msgstr "RRA'larda verinin nasıl girileceği."
 
-
 #: include/global_form.php
 msgid "Is this the default storage profile?"
 msgstr "Bu varsayılan depolama profili mi?"
@@ -7884,7 +7820,6 @@ msgstr "RRDdosya Boyutu (Bayt cinsinden)"
 #: include/global_form.php
 msgid "Based upon the number of Rows in all RRAs and the number of Consolidation Functions selected, the size of this entire in the RRDfile."
 msgstr "Tüm RRA'lardaki Satır sayısına ve seçilen Konsolidasyon İşlevlerinin sayısına, RRD dosyasındaki tümünün büyüklüğüne göre."
-
 
 #: include/global_form.php
 msgid "New Profile RRA"
@@ -7902,7 +7837,6 @@ msgstr "RRA şartnamesinde bir satırı doldurmadan önce gereken örnek sayıs�
 msgid "How many generations data is kept in the RRA."
 msgstr "RRA'da kaç nesil veri tutulur."
 
-
 #: include/global_form.php include/global_settings.php
 msgid "Default Timespan"
 msgstr "Varsayılan Zaman Aralığı"
@@ -7911,11 +7845,9 @@ msgstr "Varsayılan Zaman Aralığı"
 msgid "When viewing a Graph based upon the RRA in question, the default Timespan to show for that Graph."
 msgstr "Söz konusu RRA'ya göre bir Grafik görüntülerken, söz konusu Grafik için gösterilecek varsayılan Zaman Aralığı."
 
-
 #: include/global_form.php
 msgid "Based upon the Aggregation Level, the Rows, and the Polling Interval the amount of data that will be retained in the RRA"
 msgstr "Toplama Düzeyi, Satırlar ve Yoklama Aralığı'na bağlı olarak, RRA'da tutulacak veri miktarı"
-
 
 #: include/global_form.php
 msgid "RRA Size (in Bytes)"
@@ -7924,7 +7856,6 @@ msgstr "RRA Boyutu (Bayt cinsinden)"
 #: include/global_form.php
 msgid "Based upon the number of Rows and the number of Consolidation Functions selected, the size of this RRA in the RRDfile."
 msgstr "Satır sayısına ve seçilen Konsolidasyon Fonksiyonu sayısına bağlı olarak, bu RRA'nın RRD dosyasındaki boyutu."
-
 
 #: include/global_form.php
 msgid "A useful name for this CDEF."
@@ -8058,7 +7989,6 @@ msgstr "Veri Kaynağı Aktif"
 msgid "Whether Cacti should gather data for this data source or not."
 msgstr "Cacti'nin bu veri kaynağı için veri toplayıp toplamaması gerektiği."
 
-
 #: include/global_form.php
 msgid "Internal Data Source Name"
 msgstr "Dahili Veri Kaynağı Adı"
@@ -8071,7 +8001,6 @@ msgstr "Bu veri parçasını RRD dosyasının içinde temsil etmek için benzers
 msgid "Minimum Value (\"U\" for No Minimum)"
 msgstr "Minimum Değer (Minimum Yok \"U\")"
 
-
 #: include/global_form.php
 msgid "The minimum value of data that is allowed to be collected."
 msgstr "Toplanmasına izin verilen asgari veri değeri."
@@ -8079,7 +8008,6 @@ msgstr "Toplanmasına izin verilen asgari veri değeri."
 #: include/global_form.php
 msgid "Maximum Value (\"U\" for No Maximum)"
 msgstr "Maksimum Değer (Maksimum Yok için \"U\")"
-
 
 #: include/global_form.php
 msgid "The maximum value of data that is allowed to be collected."
@@ -8093,11 +8021,9 @@ msgstr "Veri Kaynağı Türü"
 msgid "How data is represented in the RRA."
 msgstr "Verilerin RRA'da nasıl temsil edildiği."
 
-
 #: include/global_form.php
 msgid "The maximum amount of time that can pass before data is entered as 'unknown'. (Usually 2x300=600)"
 msgstr "Verilerden önce geçebilecek azami süre 'bilinmeyen' olarak girilir. (Genellikle 2x300 = 600)"
-
 
 #: include/global_form.php lib/html_utility.php
 msgid "Not Selected"
@@ -8147,7 +8073,6 @@ msgstr "Görüntü Biçimi (--imgformat)"
 msgid "The type of graph that is generated; PNG, GIF or SVG.  The selection of graph image type is very RRDtool dependent."
 msgstr "Üretilen grafiğin türü; PNG, GIF veya SVG. Grafik görüntü tipinin seçimi çok RRDtool'a bağlıdır."
 
-
 #: include/global_form.php
 msgid "Height (--height)"
 msgstr "Yükseklik (--height)"
@@ -8179,7 +8104,6 @@ msgstr "Eğim Modu (--slope-mode)"
 #: include/global_form.php
 msgid "Using Slope Mode evens out the shape of the graphs at the expense of some on screen resolution."
 msgstr "Eğim Modu'nu kullanmak, bazı ekran çözünürlüğü pahasına grafiklerin şeklini dengeler."
-
 
 #: include/global_form.php
 msgid "Scaling Options"
@@ -8277,7 +8201,6 @@ msgstr "Birim Üs Değeri (--units-exponent)"
 msgid "What unit Cacti should use on the Y-axis. Use 3 to display everything in \"k\" or -6 to display everything in \"u\" (micro)."
 msgstr "Cacti'nin Y ekseninde hangi birimi kullanması gerektiği. Her şeyi \"u\" (mikro) ile görüntülemek için 3'ü \"k\" veya -6'da görüntülemek için kullanın."
 
-
 #: include/global_form.php
 msgid "Unit Length (--units-length &lt;length&gt;)"
 msgstr "Birim Uzunluğu (--units-length &lt;length&gt;)"
@@ -8327,7 +8250,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "Sağ Eksen Formatı (--right-axis-formatı &lt;format&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "Varsayılan olarak eksen etiketlerinin biçimi otomatik olarak belirlenir. Bunu kendiniz yapmak istiyorsanız, PRINT ve GPRINT komutlarından bildiğiniz aynı %lf argümanlarıyla bu seçeneği kullanın."
 
@@ -8455,7 +8378,6 @@ msgstr "Veriyi Kaydır"
 msgid "Offset your data on the time axis (x-axis) by the amount specified in the 'value' field."
 msgstr "Verilerinizi zaman ekseninde (x ekseni) 'değer' alanında belirtilen miktarla dengeleyin."
 
-
 #: include/global_form.php
 msgid "[HRULE|VRULE]: The value of the graph item.<br/> [TICK]: The fraction for the tick line.<br/> [SHIFT]: The time offset in seconds."
 msgstr "[HRULE | VRULE]: Grafik öğesinin değeri. <br/> [TICK]: Onay çizgisinin kesri. <br/> [SHIFT]: Zaman saniye cinsinden mahsup edilir."
@@ -8467,7 +8389,6 @@ msgstr "GPRINT Türü"
 #: include/global_form.php
 msgid "If this graph item is a GPRINT, you can optionally choose another format here. You can define additional types under \"GPRINT Presets\"."
 msgstr "Bu grafik öğesi bir GPRINT ise, isteğe bağlı olarak burada başka bir format seçebilirsiniz. \"GPRINT Presets\" altında ilave tipler tanımlayabilirsiniz."
-
 
 #: include/global_form.php
 msgid "Text Alignment (TEXTALIGN)"
@@ -8612,7 +8533,6 @@ msgstr "Düşmüş Cihaz Algılama"
 #: include/global_form.php
 msgid "The method Cacti will use to determine if a host is available for polling.  <br><i>NOTE: It is recommended that, at a minimum, SNMP always be selected.</i>"
 msgstr "Cacti yöntemi, bir sunucunun yoklama için uygun olup olmadığını belirlemek için kullanacaktır. <br> <i>NOT: En azından SNMP'nin daima seçilmesi önerilir.</i>"
-
 
 #: include/global_form.php
 msgid "The type of ping packet to sent.  <br><i>NOTE: ICMP on Linux/UNIX requires root privileges.</i>  <br><i>NOTE: TCP Ping Closed - Even if the tcp ping is not successful, the device can be considered UP.</i>"
@@ -8870,7 +8790,6 @@ msgstr "SNMP Mesaj Tipi"
 msgid "SNMP traps are always unacknowledged. To send out acknowledged SNMP notifications, formally called \"INFORMS\", SNMPv2 or above will be required."
 msgstr "SNMP tuzakları her zaman onaylanmadı. Resmen \"INFORMS\", SNMPv2 veya üzeri olarak adlandırılan SNMP bildirimlerini göndermek için gerekli olacaktır."
 
-
 #: include/global_form.php
 msgid "The new Title of the aggregated Graph."
 msgstr "Toplanan Grafiğin yeni Başlığı."
@@ -8895,7 +8814,6 @@ msgstr "Kaynak Grafikler GPRINT Başlık Metnini Toplu Grafiklerle birlikte ekle
 msgid "Use this Option to create e.g. STACKed graphs.<br>AREA/STACK: 1st graph keeps AREA/STACK items, others convert to STACK<br>LINE1: all items convert to LINE1 items<br>LINE2: all items convert to LINE2 items<br>LINE3: all items convert to LINE3 items"
 msgstr "STACKed grafikler oluşturmak için bu Seçeneği kullanın. <br> AREA / STACK: 1. grafik AREA / STACK öğelerini tutar, diğerleri STACK'e dönüştürülür <br> LINE1: tüm öğeler LINE1 öğelerine dönüştürülür <br> LINE2: tüm öğeler LINE2 öğelerine dönüştürülür <br> LINE3: tüm öğeler LINE3 öğelere dönüştürülür"
 
-
 #: include/global_form.php
 msgid "Totaling"
 msgstr "tutarında"
@@ -8903,7 +8821,6 @@ msgstr "tutarında"
 #: include/global_form.php
 msgid "Please check those Items that shall be totaled in the \"Total\" column, when selecting any totaling option here."
 msgstr "Lütfen burada herhangi bir toplama seçeneğini seçerken, \"Toplam\" sütununda toplanacak Öğeleri kontrol edin."
-
 
 #: include/global_form.php
 msgid "Total Type"
@@ -9072,7 +8989,6 @@ msgstr "Değişiklikleri Yay"
 #: include/global_form.php
 msgid "Propagate all options on this form (except for 'Title') to all child 'Header' items."
 msgstr "Bu formdaki tüm seçenekleri ('Başlık' hariç) tüm alt 'Başlık' öğelerine yay."
-
 
 #: include/global_form.php
 msgid "The String Pattern (Regular Expression) to match against.<br>Enclosing '/' must <strong>NOT</strong> be provided!"
@@ -9246,7 +9162,6 @@ msgstr "Poller Standart Hata Günlüğü Yolu"
 msgid "If you are having issues with Cacti's Data Collectors, set this file path and the Data Collectors standard error will be redirected to this file"
 msgstr "Cacti'nin Veri Toplayıcıları ile ilgili sorunlarınız varsa, bu dosya yolunu ayarlayın ve Veri Toplayıcıları standart hatası bu dosyaya yönlendirilecek"
 
-
 #: include/global_settings.php
 msgid "Rotate the Cacti Log"
 msgstr "Cacti Günlüğünü Döndür"
@@ -9291,7 +9206,6 @@ msgstr "Spine Yapılandırma Dosyası Yolu"
 msgid "The path to Spine configuration file.  By default, in the cwd of Spine, or /etc if not specified."
 msgstr "Spine yapılandırma dosyasının yolu. Varsayılan olarak, Spine'da veya belirtilmemişse / etc içinde."
 
-
 #: include/global_settings.php
 msgid "RRDfile Auto Clean"
 msgstr "RRDfile Otomatik Temizleme"
@@ -9300,7 +9214,6 @@ msgstr "RRDfile Otomatik Temizleme"
 msgid "Automatically archive or delete RRDfiles when their corresponding Data Sources are removed from Cacti"
 msgstr "Karşılık gelen Veri Kaynakları Cacti'den kaldırıldığında RRD dosyalarını otomatik olarak arşivle veya sil"
 
-
 #: include/global_settings.php
 msgid "RRDfile Auto Clean Method"
 msgstr "RRDfile Otomatik Temizleme Yöntemi"
@@ -9308,7 +9221,6 @@ msgstr "RRDfile Otomatik Temizleme Yöntemi"
 #: include/global_settings.php
 msgid "The method used to Clean RRDfiles from Cacti after their Data Sources are deleted."
 msgstr "Veri Kaynakları silindikten sonra RRD dosyalarını Cacti'den temizlemek için kullanılan yöntem."
-
 
 #: include/global_settings.php
 msgid "Archive"
@@ -9446,7 +9358,6 @@ msgstr "Otomatik Dil Tespiti"
 msgid "Allow to automatically determine the 'default' language of the user and provide it at login time if that language is supported by Cacti. If disabled, the default language will be in force until the user elects another language."
 msgstr "Kullanıcının 'varsayılan' dilini otomatik olarak belirlemeye izin ver ve bu dil Cacti tarafından destekleniyorsa giriş zamanında verilmesine izin ver. Devre dışı bırakılırsa, varsayılan dil, kullanıcı başka bir dil seçinceye kadar yürürlükte kalacaktır."
 
-
 #: include/global_settings.php
 msgid "Preferred Language Processor"
 msgstr "Tercih Edilen Dil İşlemcisi"
@@ -9471,7 +9382,6 @@ msgstr "Tarih görüntüleme biçimi"
 msgid "The System default date format to use in Cacti."
 msgstr "Cacti'de kullanılacak Sistem varsayılan tarih formatı."
 
-
 #: include/global_settings.php
 msgid "Date Separator"
 msgstr "Tarih Ayırıcı"
@@ -9479,7 +9389,6 @@ msgstr "Tarih Ayırıcı"
 #: include/global_settings.php
 msgid "The System default date separator to be used in Cacti."
 msgstr "Cacti'de kullanılacak Sistem varsayılan tarih ayırıcısı."
-
 
 #: include/global_settings.php
 msgid "Other Settings"
@@ -9601,16 +9510,13 @@ msgstr "Cacti Panosunu Gizle"
 msgid "For use with Cacti's External Link Support.  Using this setting, you can hide the Cacti Dashboard, so you can display just your own page."
 msgstr "Cacti'nin Harici Bağlantı Desteği ile kullanmak için. Bu ayarı kullanarak Cacti Dashboard'u gizleyebilirsiniz, böylece sadece kendi sayfanızı görüntüleyebilirsiniz."
 
-
 #: include/global_settings.php
 msgid "Enable Drag-N-Drop"
 msgstr "Drag-N-Drop'u Etkinleştir"
 
-
 #: include/global_settings.php
 msgid "Some of Cacti's interfaces support Drag-N-Drop.  If checked this option will be enabled.  Note: For visually impaired user, this option may be disabled."
 msgstr "Cacti'nin arabirimlerinin bazıları Drag-N-Drop özelliğini destekliyor. İşaretliyse bu seçenek etkinleştirilecektir. Not: Görme engelli kullanıcılar için bu seçenek devre dışı bırakılabilir."
-
 
 #: include/global_settings.php
 msgid "Site Security"
@@ -9623,7 +9529,6 @@ msgstr "HTTPS Üzerindeki Bağlantıları Zorla"
 #: include/global_settings.php
 msgid "When checked, any attempts to access Cacti will be redirected to HTTPS to ensure high security."
 msgstr "İşaretlendiğinde, yüksek güvenlik sağlamak için Cacti'ye erişme girişimleri HTTPS'ye yönlendirilir."
-
 
 #: include/global_settings.php
 msgid "Allow Unsafe Remote Data Collector HTTPS"
@@ -9917,29 +9822,27 @@ msgstr "Kullanılabilirlik / erişilebilirlik"
 msgid "Default Availability/Reachability for all new Devices.  The method Cacti will use to determine if a Device is available for polling.  <br><i>NOTE: It is recommended that, at a minimum, SNMP always be selected.</i>"
 msgstr "Tüm yeni cihazlar için varsayılan uygunluk / erişilebilirlik. Cacti yöntemi, bir aygıtın yoklama için uygun olup olmadığını belirlemek için kullanacaktır. <br> <i>NOT: En azından SNMP'nin daima seçilmesi önerilir.</i>"
 
-
 #: include/global_settings.php
 msgid "Ping Type"
 msgstr "Ping Türü"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "Tüm yeni Cihazlar için varsayılan Ping türü.</i>"
 
 #: include/global_settings.php
 msgid "Default Ping Port for all new Devices.  With TCP, Cacti will attempt to Syn the port.  With UDP, Cacti requires either a successful connection, or a 'port not reachable' error to determine if the Device is up or not."
 msgstr "Tüm yeni cihazlar için varsayılan ping portu. TCP ile Cacti portu senkronize etmeye çalışacaktır. UDP ile Cacti, cihazın başarılı olup olmadığını veya bağlantı kurulup kurulmadığını belirlemek için 'bağlantıya ulaşılamıyor' hatası gerektiriyor."
 
-
 #: include/global_settings.php
 msgid "Default Ping Timeout value in milli-seconds for all new Devices.  The timeout values to use for Device SNMP, ICMP, UDP and TCP pinging.  ICMP Pings will be rounded up to the nearest second.  TCP and UDP connection timeouts on Windows are controlled by the operating system, and are therefore not recommended on Windows."
 msgstr "Tüm yeni Aygıtlar için varsayılan Ping Zaman Aşımı değeri mili-saniye olarak. Aygıt SNMP, ICMP, UDP ve TCP ping için kullanılacak zaman aşımı değerleri. ICMP Pings, en yakın saniyeye yuvarlanır. Windows'taki TCP ve UDP bağlantı zaman aşımları işletim sistemi tarafından kontrol edilir ve bu nedenle Windows'ta önerilmez."
 
-
 #: include/global_settings.php
 msgid "The number of times Cacti will attempt to ping a Device before marking it as down."
 msgstr "Cacti'nin, bir Cihazı aşağı olarak işaretlemeden önce bir cihazı pinglemeye çalışacağı sayı."
-
 
 #: include/global_settings.php
 msgid "Up/Down Settings"
@@ -9972,7 +9875,6 @@ msgstr "Tema"
 #: include/global_settings.php
 msgid "Please select one of the available Themes to skin your Cacti with."
 msgstr "Lütfen Cacti'nizi ciltlemek için mevcut Temalardan birini seçin."
-
 
 #: include/global_settings.php
 msgid "Table Settings"
@@ -10118,7 +10020,6 @@ msgstr "Sayfa başına maksimum satır sayısı"
 msgid "User defined number of lines for the CLOG to tail when selecting 'All lines'."
 msgstr "CLOG için 'Tüm satırlar' seçildiğinde kullanıcı tarafından tanımlanacak satır sayısı."
 
-
 #: include/global_settings.php
 msgid "Log Tail Refresh"
 msgstr "Günlük Kuyruk Yenile"
@@ -10139,7 +10040,6 @@ msgstr "Dışlama Regex"
 msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
 msgstr "Bu regex ile eşleşen dizeler kullanıcı ekranından çıkarılır. <strong>Örneğin, 'Yönetici' veya 'Giriş' kelimelerini içeren tüm günlük satırlarını hariç tutmak istiyorsanız 'yazarsınız (Yönetici || Giriş)'</strong>"
 
-
 #: include/global_settings.php
 msgid "Real-time Graphs"
 msgstr "Gerçek Zamanlı Grafikler"
@@ -10151,7 +10051,6 @@ msgstr "Gerçek Zamanlı Grafiği Etkinleştir"
 #: include/global_settings.php
 msgid "When an option is checked, users will be able to put Cacti into Real-time mode."
 msgstr "Bir seçenek işaretlendiğinde, kullanıcılar Cacti'yi Gerçek Zamanlı moda sokabilir."
-
 
 #: include/global_settings.php
 msgid "This timespan you wish to see on the default graph."
@@ -10396,7 +10295,6 @@ msgstr "Hata Ayıklama Çıkışı Genişliği"
 msgid "If you choose this option, Cacti will check for output that exceeds Cacti's ability to store it and issue a warning when it finds it."
 msgstr "Bu seçeneği tercih ederseniz, Cacti, Cacti'nin saklama kapasitesini aşan çıktıyı kontrol eder ve bulduğu zaman bir uyarı verir."
 
-
 #: include/global_settings.php
 msgid "Remote Agent Timeout"
 msgstr "Uzak Ajan Zaman Aşımı"
@@ -10510,7 +10408,6 @@ msgstr "Komut Dosyası ve Komut Dosyası Sunucusu Zaman Aşımı Değeri"
 #: include/global_settings.php
 msgid "The maximum time that spine will wait on a script to complete.  This timeout value is in seconds and is only valid for the spine Data Collector."
 msgstr "Cacti'nin bir betiğin tamamlanması için bekleyeceği maksimum süre. Bu zaman aşımı değeri saniye cinsindendir."
-
 
 #: include/global_settings.php
 msgid "Periodic All Device Re-Index"
@@ -10627,7 +10524,6 @@ msgstr "Veri Toplayıcı İşlemleri"
 msgid "The default number of concurrent processes to execute per Data Collector.  NOTE: Starting from Cacti 1.2, this setting is maintained in the Data Collector.  Moving forward, this value is only a preset for the Data Collector.  Using a higher number when using cmd.php will improve performance.  Performance improvements in Spine are best resolved with the threads parameter.  When using Spine, we recommend a lower number and leveraging threads instead.  When using cmd.php, use no more than 2x the number of CPU cores."
 msgstr "Veri Toplayıcıya göre yürütülecek varsayılan eşzamanlı işlem sayısı. NOT: Cacti 1.2'den başlayarak, bu ayar Veri Toplayıcı'da tutulur. İlerlerken, bu değer yalnızca Veri Toplayıcı için bir ön ayardır. Cmd.php kullanırken daha yüksek bir sayı kullanmak performansı artıracaktır. Spine'deki performans iyileştirmeleri, dizi parametresiyle en iyi şekilde çözümlenir. Spine kullanırken, daha düşük bir sayı ve bunun yerine diş kaldıraçları öneririz. Cmd.php kullanırken, en fazla 2 kat CPU çekirdeği kullanın."
 
-
 #: include/global_settings.php
 msgid "Threads per Process"
 msgstr "İşlem Başına İş Parçacığı"
@@ -10635,7 +10531,6 @@ msgstr "İşlem Başına İş Parçacığı"
 #: include/global_settings.php
 msgid "The Default Threads allowed per process.  NOTE: Starting in Cacti 1.2+, this setting is maintained in the Data Collector, and this is simply the Preset.  Using a higher number when using Spine will improve performance.  However, ensure that you have enough MySQL/MariaDB connections to support the following equation: connections = data collectors * processes * (threads + script servers).  You must also ensure that you have enough spare connections for user login connections as well."
 msgstr "Her işlem için varsayılan konulara izin verilir. NOT: Cacti 1.2+ ile başlayarak, bu ayar Veri Toplayıcı'da tutulur ve bu sadece Ön Ayar'tır. Spine kullanırken daha yüksek bir sayı kullanmak performansı artıracaktır. Bununla birlikte, aşağıdaki denklemi desteklemek için yeterli MySQL / MariaDB bağlantınız olduğundan emin olun: links = data collectors * process * (thread + script server). Ayrıca kullanıcı girişi bağlantıları için de yeterli yedek bağlantınızın olduğundan emin olmalısınız."
-
 
 #: include/global_settings.php
 msgid "Authentication Method"
@@ -10652,7 +10547,6 @@ msgstr "Kimlik Doğrulama Çerezlerini Destekleyin"
 #: include/global_settings.php
 msgid "If a user authenticates and selects 'Keep me signed in', an authentication cookie will be created on the user's computer allowing that user to stay logged in.  The authentication cookie expires after 90 days of non-use."
 msgstr "Bir kullanıcı \"Beni oturumumu açık tut\" seçeneğini onaylarsa ve seçerse, kullanıcının bilgisayarında oturumun kalmasına izin veren bir kimlik doğrulama çerezi oluşturulur. Kimlik doğrulama çerezi, kullanımdan 90 gün sonra sona erer."
-
 
 #: include/global_settings.php
 msgid "Special Users"
@@ -10678,7 +10572,6 @@ msgstr "Misafir kullanıcı"
 msgid "The name of the guest user for viewing graphs; is 'No User' by default."
 msgstr "Grafikleri görüntülemek için konuk kullanıcının adı; varsayılan olarak 'Kullanıcı Yok' şeklindedir."
 
-
 #: include/global_settings.php user_domains.php
 msgid "User Template"
 msgstr "Kullanıcı kalıbı"
@@ -10686,7 +10579,6 @@ msgstr "Kullanıcı kalıbı"
 #: include/global_settings.php
 msgid "The name of the user that Cacti will use as a template for new Web Basic and LDAP users; is 'guest' by default.  This user account will be disabled from logging in upon being selected."
 msgstr "Cacti'nin yeni Web Basic ve LDAP kullanıcıları için şablon olarak kullanacağı kullanıcının adı; varsayılan olarak 'konuk' şeklindedir. Bu kullanıcı hesabı seçildikten sonra giriş yapamaz."
-
 
 #: include/global_settings.php
 msgid "Basic Authentication Settings"
@@ -10908,8 +10800,10 @@ msgstr "LDAP yönlendirmelerini etkinleştirme veya devre dışı bırakma. Devr
 msgid "Mode"
 msgstr "Mod"
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+#, fuzzy
+#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "Cacti'nin LDAP sunucusuyla kimlik doğrulaması yapmaya çalışacağı kip.<blockquote><i>Arama Yok</i> - Ayırt Edici Ad (DN) araması yapılmaz, yalnızca sağlanan Ayırt Edici Ad (DN) biçimiyle bağlanmaya çalışılır.<br><br><i>Anonim Arama</i> - Kullanıcının Ayırt Edici Adını (DN) bulmak için anonim bağlanma yoluyla LDAP dizininde kullanıcı adını aramaya çalışır.<br><br><i>Belirli Arama</i> - Kullanıcının Ayırt Edici Adını (DN) bulmak üzere bağlanmak için Belirli Ayırt Edici Ad (DN) ve Belirli Parola kullanarak LDAP dizininde kullanıcı adını aramaya çalışır.<br><br><i>Tek Kullanımlık Parolalar (OTP/MFA)</i> - Cacti kullanıcının parolasını yalnızca son kimlik doğrulama sırasında bir kez bağlar.  <i>Arama Yok</i> seçeneği dizin araması yapmaz ve doğrudan Ayırt Edici Ad (DN) şablonunu kullanarak bağlanır; bu nedenle DN şablonunun tek başına kullanıcıyı tanımladığı durumlarda OTP için güvenlidir.  DN'yi çözümlemek için bir dizin araması gerektiğinde, aramanın kullanıcının tek kullanımlık kodunu tüketmemesi için özel bir hizmet hesabıyla <i>Belirli Arama</i> (veya dizinin izin verdiği yerlerde <i>Anonim Arama</i>) kullanın.  Dayanıklı OTP dağıtımları için, Sunucu(lar) alanında boşlukla ayrılmış çoklu sunucu listesi yerine tek bir DNS yük dengeleyici adı kullanın; aksi takdirde önceden tüketilmiş bir tek kullanımlık parolayla bağlanma yeniden denenir."
 
 #: include/global_settings.php user_domains.php
@@ -10972,7 +10866,6 @@ msgstr "Arama Tabanı"
 msgid "Search base for searching the LDAP directory, such as <i>'dc=win2kdomain,dc=local'</i> or <i>'ou=people,dc=domain,dc=local'</i>."
 msgstr "<i>'Dc = win2kdomain, dc = local'</i> veya <i>'ou = people, dc = domain, dc = local'</i> gibi LDAP dizinini aramak için arama tabanı."
 
-
 #: include/global_settings.php user_domains.php
 msgid "Search Filter"
 msgstr "Arama Filtresi"
@@ -11013,7 +10906,6 @@ msgstr "E-posta"
 msgid "Field that will replace the Email taken from LDAP. (on windows: mail)"
 msgstr "LDAP'den alınan E-postanın yerini alacak alan. (pencerelerde: posta)"
 
-
 #: include/global_settings.php
 msgid "URL Linking"
 msgstr "URL Bağlantısı"
@@ -11021,7 +10913,6 @@ msgstr "URL Bağlantısı"
 #: include/global_settings.php
 msgid "Server Base URL"
 msgstr "Sunucu Tabanı URL'si"
-
 
 #: include/global_settings.php
 msgid "This is a the server location that will be used for links to the Cacti site. This should include the subdirectory if Cacti does not run from root folder."
@@ -11038,7 +10929,6 @@ msgstr "Birincil Yöneticiyi Sorunlar Hakkında Bilgilendir"
 #: include/global_settings.php
 msgid "In cases where the Cacti server is experiencing problems, should the Primary Administrator be notified by Email?  The Primary Administrator's Cacti user account is specified under the Authentication tab on Cacti's settings page. It defaults to the 'admin' account."
 msgstr "Cacti sunucusunun sorun yaşadığı durumlarda, Birincil Yöneticiye E-posta ile bildirilmeli mi? Birincil Yöneticinin Cacti kullanıcı hesabı, Cacti'nin ayarlar sayfasındaki Kimlik Doğrulama sekmesi altında belirtilmiştir. Varsayılan olarak 'admin' hesabına."
-
 
 #: include/global_settings.php
 msgid "Test Email"
@@ -11099,7 +10989,6 @@ msgstr "Sendmail Yolu"
 #: include/global_settings.php
 msgid "This is the path to sendmail on your server. (Only used if Sendmail is selected as the Mail Service)"
 msgstr "Bu, sunucunuzda sendmail'in yoludur. (Yalnızca Posta Hizmeti olarak Sendmail seçilmişse kullanılır)"
-
 
 #: include/global_settings.php
 msgid "SMTP Options"
@@ -11197,7 +11086,6 @@ msgstr "Lotus Notes (R) ayarını etkinleştirme"
 msgid "Enable code tweak for specific handling of Lotus Notes Mail Clients."
 msgstr "Lotus Notes Posta İstemcileri'nin özel kullanımı için kod ayarını etkinleştirin."
 
-
 #: include/global_settings.php
 msgid "DNS Options"
 msgstr "DNS Seçenekleri"
@@ -11238,7 +11126,6 @@ msgstr "İsteğe Bağlı RRD Güncellemesini Etkinleştir"
 msgid "Should Boost enable on demand RRD updating in Cacti?  If you disable, this change will not take affect until after the next polling cycle.  When you have Remote Data Collectors, this settings is required to be on."
 msgstr "Boost, talep üzerine RRD güncellemesinin Cacti'de yapılmasına izin vermeli mi? Devre dışı bırakırsanız, bu değişiklik bir sonraki yoklama döngüsüne kadar geçerli olmaz. Uzak Veri Toplayıcılarınız olduğunda, bu ayarların açık olması gerekir."
 
-
 #: include/global_settings.php
 msgid "System Level RRD Updater"
 msgstr "Sistem Seviyesi RRD Güncelleyici"
@@ -11263,7 +11150,6 @@ msgstr "Takviye İşlem Sayısı"
 msgid "The number of concurrent boost processes to use to use to process all of the RRDs in the boost table."
 msgstr "Takviye tablosundaki tüm RRD'leri işlemek için kullanılacak eşzamanlı artırma işlemlerinin sayısı."
 
-
 #: include/global_settings.php
 msgid "Maximum Records"
 msgstr "Maksimum Kayıtlar"
@@ -11287,7 +11173,6 @@ msgstr "Maksimum Bağımsız Değişken Uzunluğu"
 #: include/global_settings.php
 msgid "When boost sends update commands to RRDtool, it must not exceed the operating systems Maximum Argument Length.  This varies by operating system and kernel level.  For example: Windows 2000 <= 2048, FreeBSD <= 65535, Linux 2.6.22-- <= 131072, Linux 2.6.23++ unlimited"
 msgstr "Yükseltme, RRDtool'a güncelleme komutları gönderdiğinde, işletim sistemleri Maksimum Bağımsız Değişken Uzunluğunu geçmemelidir. Bu işletim sistemi ve çekirdek seviyesine göre değişir. Örneğin: Windows 2000 <= 2048, FreeBSD <= 65535, Linux 2.6.22 - <= 131072, Linux 2.6.23 ++ sınırsız"
-
 
 #: include/global_settings.php
 msgid "Memory Limit for Boost and Poller"
@@ -11364,7 +11249,6 @@ msgstr "Görüntü Dosyalarının Konumu"
 #: include/global_settings.php
 msgid "Specify the location where Boost should place your image files.  These files will be automatically purged by the poller when they expire."
 msgstr "Boost'un görüntü dosyalarınızı yerleştireceği yeri belirtin. Bu dosyalar zaman aşımına uğradığında yoklayıcı tarafından otomatik olarak temizlenir."
-
 
 #: include/global_settings.php
 msgid "Data Sources Statistics"
@@ -11454,7 +11338,6 @@ msgstr "Veri Depolama Ayarları"
 msgid "Choose if RRDs will be stored locally or being handled by an external RRDtool proxy server."
 msgstr "RRD'lerin yerel olarak mı depolanacağını veya harici bir RRDtool proxy sunucusu tarafından mı işleneceğini seçin."
 
-
 #: include/global_settings.php
 msgid "RRDtool Proxy Server"
 msgstr "RRDtool Proxy Sunucusu"
@@ -11527,7 +11410,6 @@ msgstr "RSA Parmak İzi"
 msgid "The fingerprint of the current public RSA key the proxy is using. This is required to establish a trusted connection."
 msgstr "Proxy'nin kullandığı geçerli RSA anahtarının parmak izi. Güvenilir bir bağlantı kurmak için bu gereklidir."
 
-
 #: include/global_settings.php
 msgid "RRDtool Proxy Server - Backup"
 msgstr "RRDtool Proxy Sunucusu - Yedekleme"
@@ -11539,7 +11421,6 @@ msgstr "Yük dengeleme"
 #: include/global_settings.php
 msgid "If both main and backup proxy are receivable this option allows to spread all requests against RRDtool."
 msgstr "Hem ana hem de yedek proxy alınabilirse, bu seçenek tüm istekleri RRDtool'a karşı yaymaya izin verir."
-
 
 #: include/global_settings.php
 msgid "The DNS hostname or IP address of the RRDtool backup proxy server if proxy is running in MSR mode."
@@ -11553,7 +11434,6 @@ msgstr "Yedek proxy ile şifreli iletişim için TCP portu."
 msgid "The fingerprint of the current public RSA key the backup proxy is using. This required to establish a trusted connection."
 msgstr "Yedek proxy'nin kullandığı geçerli ortak RSA anahtarının parmak izi. Bu güvenilir bir bağlantı kurmak için gerekli."
 
-
 #: include/global_settings.php
 msgid "Spike Kill Settings"
 msgstr "Spike Kill Ayarları"
@@ -11565,7 +11445,6 @@ msgstr "Kaldırma yöntemi"
 #: include/global_settings.php
 msgid "There are two removal methods.  The first, Standard Deviation, will remove any sample that is X number of standard deviations away from the average of samples.  The second method, Variance, will remove any sample that is X% more than the Variance average.  The Variance method takes into account a certain number of 'outliers'.  Those are exceptional samples, like the spike, that need to be excluded from the Variance Average calculation."
 msgstr "İki tane kaldırma yöntemi var. Birincisi, Standart Sapma, X sayısının standart sapma sayısı olan numuneleri, numunelerin ortalamalarından uzaklaştırır. İkinci yöntem olan Variance, Varyans ortalamasından% X daha fazla olan herhangi bir örneği kaldıracaktır. Varyans yöntemi, belirli sayıda 'aykırı değeri' dikkate alır. Bunlar, Spike gibi, Variance Average hesaplamasından çıkarılması gereken istisnai örneklerdir."
-
 
 #: include/global_settings.php
 msgid "Standard Deviation"
@@ -11638,7 +11517,6 @@ msgstr "RRA Başına Max Kills"
 msgid "This value represents the maximum number of spikes to remove from a Graph RRA."
 msgstr "Bu değer, bir Grafik RRA'sından kaldırılacak maksimum çivilerin sayısını temsil eder."
 
-
 #: include/global_settings.php
 #, php-format
 msgid "%d Spikes"
@@ -11680,7 +11558,6 @@ msgstr "Baz zamanı"
 msgid "The Base Time for Spike removal to occur.  For example, if you use '12:00am' and you choose once per day, the batch removal would begin at approximately midnight every day."
 msgstr "Spike kaldırma için Temel Zaman oluşması. Örneğin, '12: 00 'kullanırsanız ve günde bir kez seçerseniz, parti kaldırma işlemi her gün yaklaşık gece yarısında başlar."
 
-
 #: include/global_settings.php
 msgid "Graph Templates to Spike Kill"
 msgstr "Öldürmek Spike Grafik Şablonları"
@@ -11700,6 +11577,20 @@ msgstr "Yedek Saklama Süresi"
 #: include/global_settings.php
 msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile.  How long should these backup files be retained?"
 msgstr "SpikeKill grafiklerdeki ani uçları öldürdüğünde RRDdosyasının bir yedeğini oluşturur. Bu yedekleme dosyaları ne kadar süreyle saklanmalıdır?"
+
+#: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr ""
+
+#: include/global_settings.php
+#, fuzzy
+#| msgid "Console Menu"
+msgid "Collapsed Menu"
+msgstr "Konsol Menüsü"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr ""
 
 #: include/global_settings.php
 msgid "Default View Mode"
@@ -11769,11 +11660,9 @@ msgstr "Duyarlı Sütun Görünürlüğünü Devre Dışı Bırakarak Tabloları
 msgid "The date format to use in Cacti."
 msgstr "Cacti'de kullanılacak tarih formatı."
 
-
 #: include/global_settings.php
 msgid "The date separator to be used in Cacti."
 msgstr "Cacti'de kullanılacak tarih ayırıcısı."
-
 
 #: include/global_settings.php
 msgid "Page Refresh"
@@ -11819,7 +11708,6 @@ msgstr "Grafiğin Geleceğe Uzatmasına İzin Ver"
 msgid "When displaying Graphs, allow Graph Dates to extend 'to future'"
 msgstr "Grafikleri görüntülerken, Grafik Tarihlerinin 'geleceğe' uzanmasına izin ver"
 
-
 #: include/global_settings.php
 msgid "First Day of the Week"
 msgstr "Haftanın ilk günü"
@@ -11851,7 +11739,6 @@ msgstr "Küçük Resim Bölümleri"
 #: include/global_settings.php
 msgid "Which portions of Cacti display Thumbnails by default."
 msgstr "Cacti'nin hangi bölümleri varsayılan olarak Küçük Resimler'i görüntüler."
-
 
 #: include/global_settings.php
 msgid "Preview Thumbnail Columns"
@@ -11970,7 +11857,6 @@ msgstr "Gerçek Zamanlı Görüntüleme Modu"
 msgid "How do you wish to view Realtime Graphs?"
 msgstr "Realtime Graphs'ı nasıl görmek istersiniz?"
 
-
 #: include/global_settings.php
 msgid "Inline"
 msgstr "Çizgide"
@@ -12039,11 +11925,9 @@ msgstr "Çevrimdışı Kayıt Sayısı:"
 msgid "<strong>NOTE:</strong> You are logged into a Remote Data Collector.  When <b>'online'</b>, you will be able to view and control much of the Main Cacti Web Site just as if you were logged into it.  Also, it's important to note that Remote Data Collectors are required to use the Cacti's Performance Boosting Services <b>'On Demand Updating'</b> feature, and we always recommend using Spine.  When the Remote Data Collector is <b>'offline'</b>, the Remote Data Collectors Web Site will contain much less information.  However, it will cache all updates until the Main Cacti Database and Web Server are reachable.  Then it will dump it's Boost table output back to the Main Cacti Database for updating."
 msgstr "<strong>NOT:</strong> Uzak Veri Toplayıcıya giriş yaptınız. <b>'Online'</b> olduğunda, Ana Cacti Web Sitesinin çoğunu, sanki giriş yapmış gibi görüntüleyebilir ve kontrol edebilirsiniz. Ayrıca, Uzaktan Veri Toplayıcıların Cacti'nin Performans Artırma Hizmetleri <b>'İsteğe Bağlı Güncelleme'</b> özelliğini kullanması gerektiğini unutmayın ve daima Spine kullanmanızı öneririz. Uzak Veri Toplayıcı <b>'çevrimdışı'</b> olduğunda, Uzak Veri Toplayıcıları Web Sitesi çok daha az bilgi içerir. Bununla birlikte, Ana Kaktüs Veri Tabanı ve Web Sunucusu erişilinceye kadar tüm güncellemeleri önbelleğe alır. Ardından, Boost tablo çıkışını güncelleme için Ana Kaktüs Veri Tabanına geri gönderir."
 
-
 #: index.php
 msgid "<strong>NOTE:</strong> None of the Core Cacti Plugins, to date, have been re-designed to work with Remote Data Collectors.  Therefore, Plugins such as MacTrack, and HMIB, which require direct access to devices will not work with Remote Data Collectors at this time.  However, plugins such as Thold will work so long as the Remote Data Collector is in <b>'online'</b> mode."
 msgstr "<strong>NOT:</strong> Bugüne kadar, Core Cacti Eklentilerinden hiçbiri Uzak Veri Toplayıcılarla çalışmak üzere yeniden tasarlanmamıştır. Bu nedenle, cihazlara doğrudan erişim gerektiren MacTrack ve HMIB gibi Eklentiler şu anda Uzak Veri Toplayıcılarla çalışmaz. Ancak, Thold gibi eklentiler, Uzak Veri Toplayıcı <b>'çevrimiçi'</b> modda olduğu sürece çalışacaktır."
-
 
 #: install/functions.php
 #, php-format
@@ -12053,6 +11937,10 @@ msgstr "%s yolu"
 #: install/functions.php
 msgid "New Poller"
 msgstr "Yeni Poller"
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr ""
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12116,7 +12004,6 @@ msgstr "Aşağıdaki Toplam Grafik için seçilen Grafikler, birden fazla Grafik
 #: lib/api_aggregate.php
 msgid "Press 'Return' to return and select different Graphs"
 msgstr "Geri dönmek ve farklı Grafikler seçmek için 'Geri Dön'e basın"
-
 
 #: lib/api_aggregate.php
 msgid "The Graphs chosen for the Aggregate Graph do not use Graph Templates.  Aggregate does not support creating Aggregate Graphs from non-templated graphs."
@@ -12433,17 +12320,6 @@ msgstr "Web Temel Kimlik Doğrulaması yapılandırıldı, ancak web sunucusunda
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr "%s Web Sunucusu tarafından doğrulandı, ancak hem Şablon hem de Konuk Kullanıcılar Cacti'de tanımlanmadı."
 
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "Erişim Reddedildi! LDAP Arama Hatası: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "Erişim Reddedildi! LDAP Hatası: %s"
-
 #: lib/auth.php
 msgid "Access Denied!  No password provided by user."
 msgstr "Erişim reddedildi! Kullanıcı tarafından sağlanan şifre yok."
@@ -12509,7 +12385,6 @@ msgstr "%s - WEB ARAYÜZÜ NOTU: Cacti Günlüğü Web Yönetim Arayüzünden Te
 #: lib/clog_webapi.php
 msgid "Click 'Continue' to purge the Log File.<br><br><br>Note: If logging is set to both Cacti and Syslog, the log information will remain in Syslog."
 msgstr "Günlük Dosyasını temizlemek için 'Devam Et'i tıklayın. <br><br><br> Not: Günlük kaydı hem Cacti hem de Syslog olarak ayarlanmışsa, günlük bilgisi Syslog'da kalacaktır."
-
 
 #: lib/clog_webapi.php utilities.php
 msgid "Purge Log"
@@ -12647,7 +12522,6 @@ msgstr "Tür Bulundu = '%1$s' [%2$s]."
 #, php-format
 msgid "Unknown Type = '%s'."
 msgstr "Bilinmeyen Tür = ' %s'."
-
 
 #: lib/data_query.php
 msgid "WARNING: Sort Field Association has Changed.  Re-mapping issues may occur!"
@@ -12790,11 +12664,9 @@ msgstr "Bulunan endeks sayısı: %s"
 msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' not supported"
 msgstr "XML dosyasında &lt;arg_num_indexes&gt; eksik, 'Dizin Sayısı Değiştirildi' desteklenmiyor"
 
-
 #: lib/data_query.php
 msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' emulated by counting arg_index entries"
 msgstr "&lt;arg_num_indexes&gt; XML dosyasında eksik, arg_index girişleri sayılarak taklit edilen 'Dizin Sayısı Değiştirildi&#39"
-
 
 #: lib/data_query.php
 msgid "ERROR: Data Query returned no indexes."
@@ -12808,7 +12680,6 @@ msgstr "'%1$s' dizin listesi için betik yürütülüyor, Dizin Sayısı: %2$s"
 #: lib/data_query.php
 msgid "Click to show Data Query output for 'index'"
 msgstr "'İndex' için Data Query çıktısını göstermek için tıklayın"
-
 
 #: lib/data_query.php
 #, php-format
@@ -12880,7 +12751,6 @@ msgstr "'%1$s' konumundaki dizin sayısı için SNMP get yürütülüyor Dizin S
 #: lib/data_query.php
 msgid "&lt;oid_num_indexes&gt; missing in XML file, 'Index Count Changed' emulated by counting oid_index entries"
 msgstr "&lt;oid_num_indexes&gt; XML dosyasında eksik, oid_index girişleri sayılarak taklit edilen 'Dizin Sayısı Değiştirildi&#39"
-
 
 #: lib/data_query.php
 #, php-format
@@ -13211,7 +13081,6 @@ msgstr "SMTP hatası: "
 msgid "This is a test message generated from Cacti.  This message was sent to test the configuration of your Mail Settings."
 msgstr "Bu Cacti'den üretilen bir test mesajıdır. Bu mesaj, Posta Ayarlarınızın yapılandırmasını test etmek için gönderildi."
 
-
 #: lib/functions.php
 msgid "Your email settings are currently set as follows"
 msgstr "E-posta ayarlarınız şu anda aşağıdaki gibi ayarlanmış"
@@ -13227,7 +13096,6 @@ msgstr "Yapılandırma Denetleniyor ... <br>"
 #: lib/functions.php
 msgid "PHP's Mailer Class"
 msgstr "PHP'nin Mailer Sınıfı"
-
 
 #: lib/functions.php
 msgid "Method: SMTP"
@@ -13324,26 +13192,12 @@ msgid "Data Query:"
 msgstr "Veri sorgusu:"
 
 #: lib/html.php
-#, fuzzy
-#| msgid "Graph Options"
-msgid "Graph Actions"
-msgstr "Grafik Seçenekleri"
-
-#: lib/html.php
 msgid "Time View"
 msgstr "Zaman Görünümü"
 
 #: lib/html.php
 msgid "Edit Device"
 msgstr "Cihazı Düzenle"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "Gerçek Zamanlı"
-
-#: lib/html.php
-msgid "Stop Realtime"
-msgstr "Gerçek Zamanlıyı Durdur"
 
 #: lib/html.php
 msgid "Kill Spikes"
@@ -13462,6 +13316,10 @@ msgid "SpikeKill Results"
 msgstr "SpikeKill Sonuçları"
 
 #: lib/html.php
+msgid "Stop Realtime"
+msgstr "Gerçek Zamanlıyı Durdur"
+
+#: lib/html.php
 msgid "Standard Mode"
 msgstr "Standart Kip"
 
@@ -13556,7 +13414,6 @@ msgstr "Cacti"
 #: lib/html.php
 msgid "Click to Show/Hide Filter"
 msgstr "Filtreyi Göster / Gizle'yi tıkla"
-
 
 #: lib/html.php
 msgid "Clear Current Filter"
@@ -13759,6 +13616,16 @@ msgid "Reset filter to default values"
 msgstr "Filtreyi varsayılan değerlere sıfırla"
 
 #: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "Filtreyi Temizle"
+
+#: lib/html_form.php
 msgid "File Found"
 msgstr "Dosya bulundu"
 
@@ -13935,7 +13802,6 @@ msgstr "Yeni Rapor"
 msgid "Give this Report a descriptive Name"
 msgstr "Bu Rapor'a açıklayıcı bir Ad verin"
 
-
 #: lib/html_reports.php
 msgid "Enable Report"
 msgstr "Raporu Etkinleştir"
@@ -13963,7 +13829,6 @@ msgstr "Kullanılacak Dosyayı Biçimlendir"
 #: lib/html_reports.php
 msgid "Choose the custom html wrapper and CSS file to use.  This file contains both html and CSS to wrap around your report.  If it contains more than simply CSS, you need to place a special <REPORT> tag inside of the file.  This format tag will be replaced by the report content.  These files are located in the 'formats' directory."
 msgstr "Kullanılacak özel html sarıcısını ve CSS dosyasını seçin. Bu dosya, raporunuzu sarmak için hem html hem de CSS içeriyor. CSS'den daha fazlasını içeriyorsa, özel bir <REPORT> Dosyanın içindeki etiketi kullanın. Bu biçim etiketi rapor içeriği ile değiştirilecektir. Bu dosyalar 'formatları' dizininde bulunur."
-
 
 #: lib/html_reports.php
 msgid "Default Text Font Size"
@@ -14037,7 +13902,6 @@ msgstr "Yukarıda verilen Posta Zamanına göre bir Rapor Sıklığı tanımlar.
 msgid "e.g. 'Week(s)' represents a weekly Reporting Interval."
 msgstr "örneğin 'Haftalar', haftalık bir Raporlama Aralığını temsil eder."
 
-
 #: lib/html_reports.php
 msgid "Interval Frequency"
 msgstr "Aralık Frekansı"
@@ -14106,21 +13970,17 @@ msgstr "Tarih / Saat aynı saate taşındı Yarın"
 msgid "Click 'Continue' to delete the following Report(s)."
 msgstr "Aşağıdaki Raporları silmek için 'Devam Et'i tıklayın."
 
-
 #: lib/html_reports.php
 msgid "Click 'Continue' to take ownership of the following Report(s)."
 msgstr "Aşağıdaki Raporlara sahip olmak için 'Devam Et'i tıklayın."
-
 
 #: lib/html_reports.php
 msgid "Click 'Continue' to duplicate the following Report(s).  You may optionally change the title for the new Reports"
 msgstr "Aşağıdaki Raporları çoğaltmak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni Raporların başlığını değiştirebilirsiniz"
 
-
 #: lib/html_reports.php
 msgid "Click 'Continue' to enable the following Report(s)."
 msgstr "Aşağıdaki Raporları etkinleştirmek için 'Devam Et'i tıklayın."
-
 
 #: lib/html_reports.php
 msgid "Please be certain that those Report(s) have successfully been tested first!"
@@ -14130,23 +13990,19 @@ msgstr "Lütfen önce bu Raporların başarıyla test edildiğinden emin olun!"
 msgid "Click 'Continue' to disable the following Reports."
 msgstr "Aşağıdaki Raporları devre dışı bırakmak için 'Devam Et'i tıklayın."
 
-
 #: lib/html_reports.php
 msgid "Click 'Continue' to send the following Report(s) now."
 msgstr "Aşağıdaki Raporları şimdi göndermek için 'Devam Et'i tıklayın."
-
 
 #: lib/html_reports.php
 #, php-format
 msgid "Unable to send Report '%s'.  Please set destination e-mail addresses"
 msgstr "%s 'raporu gönderilemedi. Lütfen hedef e-posta adreslerini ayarlayın"
 
-
 #: lib/html_reports.php
 #, php-format
 msgid "Unable to send Report '%s'.  Please set an e-mail subject"
 msgstr "%s 'raporu gönderilemedi. Lütfen bir e-posta konusu belirleyin"
-
 
 #: lib/html_reports.php
 #, php-format
@@ -14511,6 +14367,12 @@ msgid "path traversal rejected"
 msgstr ""
 
 #: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "yok"
+
+#: lib/import.php
 msgid "written"
 msgstr "yazılı"
 
@@ -14711,11 +14573,9 @@ msgstr "Bilinmeyen Sebep: %s"
 msgid "You are attempting to install Cacti %s onto a 0.6.x database. Unfortunately, this can not be performed."
 msgstr "Cacti %s'yi 0.6.x veritabanına yüklemeye çalışıyorsunuz. Ne yazık ki, bu yapılamaz."
 
-
 #: lib/installer.php
 msgid "To be able continue, you <b>MUST</b> create a new database, import \"cacti.sql\" into it:"
 msgstr "Mümkün bunu içine yeni bir veritabanı, ithalat \"cacti.sql\" oluşturmak <b>GEREKİR</b> devam olmak için:"
-
 
 #: lib/installer.php
 msgid "You <b>MUST</b> then update \"include/config.php\" to point to the new database."
@@ -14729,7 +14589,6 @@ msgstr "NOT: Mevcut verileriniz değiştirilmeyecek, ya da yeni kurulum için he
 msgid "You have created a new database, but have not yet imported the 'cacti.sql' file. At the command line, execute the following to continue:"
 msgstr "Yeni bir veritabanı oluşturdunuz, ancak 'cacti.sql' dosyasını henüz içe aktarmadınız. Komut satırında, devam etmek için aşağıdakileri yürütün:"
 
-
 #: lib/installer.php
 msgid "This error may also be generated if the cacti database user does not have correct permissions on the Cacti database. Please ensure that the Cacti database user has the ability to SELECT, INSERT, DELETE, UPDATE, CREATE, ALTER, DROP, INDEX on the Cacti database."
 msgstr "Bu hata, Cacti veritabanı kullanıcısının Cacti veritabanı üzerinde doğru izinlere sahip olmaması durumunda da oluşabilir. Lütfen Cacti veritabanı kullanıcısının Cacti veritabanı üzerinde SELECT, INSERT, DELETE, UPDATE, CREATE, ALTER, DROP, INDEX yetkilerine sahip olduğundan emin olun."
@@ -14742,11 +14601,9 @@ msgstr "Ayrıca MySQL Saat Dilimi bilgilerini MySQL'e aktarmanız ve Cacti kulla
 msgid "On Linux/UNIX, run the following as 'root' in a shell:"
 msgstr "Linux / UNIX'de, aşağıdakileri bir kabukta 'root' olarak çalıştırın:"
 
-
 #: lib/installer.php
 msgid "On Windows, you must follow the instructions here <a target='_blank' href='https://dev.mysql.com/downloads/timezones.html'>Time zone description table</a>.  Once that is complete, you can issue the following command to grant the Cacti user access to the tables:"
 msgstr "Windows'ta, <a target='_blank' href='https://dev.mysql.com/downloads/timezones.html'>Saat dilimi açıklama tablosundaki</a> talimatları uygulamanız gerekir. Bu işlem tamamlandıktan sonra, Cacti kullanıcısının tablolara erişmesini sağlamak için aşağıdaki komutu verebilirsiniz:"
-
 
 #: lib/installer.php
 msgid "Then run the following within MySQL as an administrator:"
@@ -14785,12 +14642,10 @@ msgstr "Cacti'nin bu sürümü ( %s) geçerli bir sürüm koduna sahip görünm�
 msgid "Thanks for taking the time to download and install Cacti, the complete graphing solution for your network. Before you can start making cool graphs, there are a few pieces of data that Cacti needs to know."
 msgstr "Ağınız için eksiksiz bir grafik çözümü olan Cacti'yi indirmek ve yüklemek için zaman ayırdığınızdan dolayı teşekkür ederiz. Harika grafikler çizmeye başlamadan önce, Cacti'nin bilmesi gereken birkaç veri parçası var."
 
-
 #: lib/installer.php
 #, php-format
 msgid "Make sure you have read and followed the required steps needed to install Cacti before continuing. Install information can be found for <a href=\"%s\">Unix</a> and <a href=\"%s\">Win32</a>-based operating systems."
 msgstr "Devam etmeden önce Cacti'yi yüklemek için gereken adımları okuduğunuzdan ve uyguladığınızdan emin olun. <a href=\"%s\">Unix</a> ve <a href=\"%s\">Win32</a> tabanlı işletim sistemleri için yükleme bilgilerini bulabilirsiniz."
-
 
 #: lib/installer.php
 #, php-format
@@ -14837,7 +14692,6 @@ msgstr "HATA:"
 #: lib/installer.php
 msgid "Please update config.php with the correct relative URI location of Cacti (url_path)."
 msgstr "Lütfen config.php dosyasını, Cacti'nin (url_path) doğru URI konumu ile güncelleyin."
-
 
 #: lib/installer.php
 msgid "Your Cacti configuration has the relative correct path (url_path) in config.php."
@@ -14898,7 +14752,6 @@ msgstr "PHP - Modül Desteği (Gerekli)"
 msgid "Cacti requires several PHP Modules to be installed to work properly. If any of these are not installed, you will be unable to continue the installation until corrected. In addition, for optimal system performance Cacti should be run with certain MySQL system variables set.  Please follow the MySQL recommendations at your discretion.  Always seek the MySQL documentation if you have any questions."
 msgstr "Cacti'nin düzgün çalışması için birkaç PHP Modülünün kurulu olması gerekiyor. Bunlardan herhangi biri kurulmazsa, düzeltmeye kadar yüklemeye devam edemezsiniz. Ek olarak, optimum sistem performansı için Cacti, belirlenmiş MySQL sistem değişkenleriyle çalışılmalıdır. Lütfen MySQL önerilerini takdirinize göre takip edin. Herhangi bir sorunuz olursa daima MySQL dokümantasyonunu arayın."
 
-
 #: lib/installer.php
 msgid "The following PHP extensions are mandatory, and MUST be installed before continuing your Cacti install."
 msgstr "Aşağıdaki PHP uzantıları zorunludur ve Cacti kurulumunuza devam etmeden önce yüklenmelidir."
@@ -14923,7 +14776,6 @@ msgstr "PHP - Modül Desteği (İsteğe bağlı)"
 msgid "The following PHP extensions are recommended, and should be installed before continuing your Cacti install.  NOTE: If you are planning on supporting SNMPv3 with IPv6, you should not install the php-snmp module at this time."
 msgstr "Aşağıdaki PHP uzantıları önerilmektedir ve Cacti kurulumunuza devam etmeden önce kurulmalıdır. NOT: SNMPv3'ü IPv6 ile desteklemeyi planlıyorsanız, php-snmp modülünü şu anda yüklememelisiniz."
 
-
 #: lib/installer.php
 msgid "Optional Modules"
 msgstr "İsteğe bağlı modüller"
@@ -14943,7 +14795,6 @@ msgstr "MySQL TimeZone veritabanınız doldurulmamış. Lütfen devam etmeden ö
 #: lib/installer.php
 msgid "Your Cacti database login account does not have access to the MySQL TimeZone database.  Please provide the Cacti database account \"select\" access to the \"time_zone_name\" table in the \"mysql\" database, and populate MySQL's TimeZone information before proceeding."
 msgstr "Cacti veritabanı giriş hesabınızın MySQL TimeZone veritabanına erişimi yok. Lütfen \"mysql\" veritabanındaki \"time_zone_name\" tablosuna \"select\" erişimini sağlayın ve devam etmeden önce MySQL'in TimeZone bilgilerini doldurun."
-
 
 #: lib/installer.php
 msgid "Your Cacti database account has access to the MySQL TimeZone database and that database is populated with global TimeZone information."
@@ -15019,7 +14870,6 @@ msgstr "Uzaktan Pollers, Birincil siteye kolayca erişilemeyen ağlara erişmek 
 msgid "The following information has been determined from Cacti's configuration file. If it is not correct, please edit \"include/config.php\" before continuing."
 msgstr "Aşağıdaki bilgiler Cacti'nin yapılandırma dosyasından belirlenmiştir. Doğru değilse, lütfen devam etmeden önce \"include / config.php\" dosyasını düzenleyin."
 
-
 #: lib/installer.php
 msgid "Local Database Connection Information"
 msgstr "Yerel Veri Tabanı Bağlantı Bilgisi"
@@ -15061,7 +14911,6 @@ msgstr "Yapılandırma Salt Okunur!"
 msgid "Your config.php file must be writable by the web server during install in order to configure the Remote poller.  Once installation is complete, you must set this file to Read Only to prevent possible security issues."
 msgstr "Remote Poller'ı yapılandırmak için config.php dosyanızın kurulum sırasında web sunucusu tarafından yazılabilir olması gerekir. Yükleme tamamlandığında, olası güvenlik sorunlarını önlemek için bu dosyayı Salt Okunur'a ayarlamanız gerekir."
 
-
 #: lib/installer.php
 msgid "Configuration of Poller"
 msgstr "Poller yapılandırması"
@@ -15086,7 +14935,6 @@ msgstr "Yükleyici otomatik olarak bir $ poller_id atar ve config.php dosyasına
 msgid "Once the variables are all set in the config.php file, you must also grant the $rdatabase_username access to the main Cacti database server.  Follow the same procedure you would with any other Cacti install.  You may then press the 'Test Connection' button.  If the test is successful you will be able to proceed and complete the install."
 msgstr "Değişkenlerin tümü config.php dosyasında ayarlandıktan sonra, ana Cacti veritabanı sunucusuna $ rdatabase_username erişimini de vermelisiniz. Diğer Cacti kurulumlarıyla aynı prosedürü uygulayın. Daha sonra 'Test Connection' düğmesine basabilirsiniz. Sınama başarılı olursa, yükleme işlemine devam edip tamamlayabilirsiniz."
 
-
 #: lib/installer.php
 msgid "Additional Steps After Installation"
 msgstr "Kurulumdan Sonra Ek Adımlar"
@@ -15094,7 +14942,6 @@ msgstr "Kurulumdan Sonra Ek Adımlar"
 #: lib/installer.php
 msgid "It is essential that the Central Cacti server can communicate via MySQL to each remote Cacti database server.  Once the install is complete, you must edit the Remote Data Collector and ensure the settings are correct.  You can verify using the 'Test Connection' when editing the Remote Data Collector."
 msgstr "Central Cacti sunucusunun MySQL yoluyla her uzak Cacti veritabanı sunucusuyla iletişim kurabilmesi önemlidir. Kurulum tamamlandıktan sonra, Uzak Veri Toplayıcı'yı düzenlemeli ve ayarların doğru olduğundan emin olmalısınız. Uzak Veri Toplayıcı'yı düzenlerken 'Test Bağlantısı'nı kullanarak doğrulayabilirsiniz."
-
 
 #: lib/installer.php
 msgid "Critical Binary Locations and Versions"
@@ -15115,7 +14962,6 @@ msgstr "Dizin İzin Kontrolleri"
 #: lib/installer.php
 msgid "Please ensure the directory permissions below are correct before proceeding.  During the install, these directories need to be owned by the Web Server user.  These permission changes are required to allow the Installer to install Device Template packages which include XML and script files that will be placed in these directories.  If you choose not to install the packages, there is an 'install_package.php' cli script that can be used from the command line after the install is complete."
 msgstr "Lütfen devam etmeden önce aşağıdaki dizin izinlerinin doğru olduğundan emin olun. Yükleme sırasında bu dizinlerin Web Sunucusu kullanıcısına ait olması gerekir. Bu izin değişiklikleri, Yükleyicinin, bu dizinlere yerleştirilecek XML ve komut dosyalarını içeren Aygıt Şablonu paketlerini yüklemesine izin vermek için gereklidir. Paketleri kurmamayı seçerseniz, kurulum tamamlandıktan sonra komut satırından kullanılabilecek bir 'install_package.php' cli betiği vardır."
-
 
 #: lib/installer.php
 msgid "After the install is complete, you can make some of these directories read only to increase security."
@@ -15298,7 +15144,6 @@ msgstr "Halihazırda değişiklik yaptığınız Şablonları güncellemeniz ön
 msgid "Please select the Device Templates that you wish to use after the Install.  If you Operating System is Windows, you need to ensure that you select the 'Windows Device' Template.  If your Operating System is Linux/UNIX, make sure you select the 'Local Linux Machine' Device Template."
 msgstr "Lütfen Kurulumdan sonra kullanmak istediğiniz Cihaz Şablonlarını seçin. İşletim Sistemi Windows ise, 'Windows Aygıt' Şablonu'nu seçtiğinizden emin olmanız gerekir. İşletim Sisteminiz Linux / UNIX ise, 'Yerel Linux Makinesi' Aygıt Şablonu'nu seçtiğinizden emin olun."
 
-
 #: lib/installer.php package_import.php plugins.php
 msgid "Author"
 msgstr "Yazar"
@@ -15343,7 +15188,6 @@ msgstr "Veritabanı varsayılan harmanlamanızın UTF8 uyumlu olduğu görünmü
 msgid "Any tables created by plugins may have issues linked against Cacti Core tables if the collation is not matched.   Please ensure your database is changed to 'utf8mb4_unicode_ci' by running the following: "
 msgstr "Eklentiler tarafından oluşturulan tabloların, harmanlamanın eşleşmemesi durumunda Cacti Core tablolarıyla ilgili sorunları olabilir. Lütfen aşağıdakileri çalıştırarak veritabanınızın 'utf8mb4_unicode_ci' olarak değiştirildiğinden emin olun: "
 
-
 #: lib/installer.php
 msgid "Table Setup"
 msgstr "Tablo Kurulumu"
@@ -15356,7 +15200,6 @@ msgstr "PHP yapılandırmanızın görüntülememize / dönüştürmemize izin v
 #: lib/installer.php
 msgid "Conversion of tables may take some time especially on larger tables.  The conversion of these tables will occur in the background but will not prevent the installer from completing.  This may slow down some servers if there are not enough resources for MySQL to handle the conversion."
 msgstr "Tabloların dönüştürülmesi, özellikle büyük tablolarda biraz zaman alabilir. Bu tabloların dönüşümü arka planda gerçekleşecek, ancak yükleyicinin tamamlanmasını engellemeyecektir. Bu, MySQL'in dönüşümü gerçekleştirmesi için yeterli kaynak yoksa, bazı sunucuları yavaşlatabilir."
-
 
 #: lib/installer.php
 msgid "Tables"
@@ -15409,7 +15252,6 @@ msgstr "SÜRÜM DÜŞÜRME ALGILANDI"
 #: lib/installer.php
 msgid "YOU MUST MANUALLY CHANGE THE CACTI DATABASE TO REVERT ANY UPGRADE CHANGES THAT HAVE BEEN MADE.<br/>THE INSTALLER HAS NO METHOD TO DO THIS AUTOMATICALLY FOR YOU"
 msgstr "YAPILAN BİR YÜKSELTME DEĞİŞTİRMESİNİ DEĞİŞTİRMEK İÇİN CACTI DATABASE'İ MANUEL DEĞİŞTİRMELİDİR. <br/> KURULUMCU SİZİN İÇİN OTOMATİK OLARAK BU YAPIM YÖNTEMİ YOK"
-
 
 #: lib/installer.php
 msgid "Downgrading should only be performed when absolutely necessary and doing so may break your installation"
@@ -15605,7 +15447,6 @@ msgstr "Yerel ana bilgisayar için ilk kez veri sorgusu çalıştırma"
 msgid "Repopulating poller cache"
 msgstr "Poller Cache'i Yeniden Oluştur"
 
-
 #: lib/installer.php
 msgid "Repopulating SNMP Agent cache"
 msgstr "SNMPAgent Önbelleğini Yeniden Oluştur"
@@ -15776,7 +15617,6 @@ msgstr "Birden fazla eşleşen kullanıcı bulundu"
 #: lib/ldap.php
 msgid "Unable to find user from DN"
 msgstr "DN'den kullanıcı bulunamıyor"
-
 
 #: lib/ldap.php
 msgid "Unable to find users DN"
@@ -15976,12 +15816,10 @@ msgstr "'<i>%s</i>' Rapor Grafik Öğesi Oluşturuldu"
 msgid "Failed Adding Report Graph Item '<i>%s</i>' Already Exists"
 msgstr "Rapor Grafiği Öğesi Eklenemedi ' <i> %s</i> ' Zaten Var"
 
-
 #: lib/reports.php
 #, php-format
 msgid "Skipped Report Graph Item '<i>%s</i>' Already Exists"
 msgstr "Atlanan Rapor Grafiği Öğesi ' <i> %s</i> ' Zaten Var"
-
 
 #: lib/rrd.php
 #, php-format
@@ -16063,7 +15901,6 @@ msgstr "Cacti RRA kimliği '%1$s' için satır sayısı hatalı. Satır sayısı
 msgid "The RRA '%s' missing in the existing Cacti RRDfile"
 msgstr "RRA ' %s', RRD dosyasında eksik"
 
-
 #: lib/rrd.php
 #, php-format
 msgid "RRA '%s' missing in Cacti definition"
@@ -16140,7 +15977,6 @@ msgstr "Geçerli bir dosya yolu girin"
 msgid "Error while parsing the XML of rrdtool dump"
 msgstr "Rrdtool dökümü XML'sini ayrıştırırken hata oluştu"
 
-
 #: lib/rrd.php
 #, php-format
 msgid "ERROR while writing XML file: %s"
@@ -16154,7 +15990,6 @@ msgstr "HATA: RRDfile %s yazılabilir değil"
 #: lib/rrd.php
 msgid "Error while parsing the XML of RRDtool dump"
 msgstr "RRDtool dökümü XML'sini ayrıştırırken hata oluştu"
-
 
 #: lib/rrd.php
 #, php-format
@@ -16587,6 +16422,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr ""
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr ""
 
@@ -16758,17 +16594,14 @@ msgstr "5.5.3 sürümünden daha yeni tüm %s sürümlerinde InnoDB'yi etkinleş
 msgid "When using Cacti with languages other than English, it is important to use the utf8mb4_unicode_ci collation type as some characters take more than a single byte."
 msgstr "Cacti'yi İngilizce dışındaki dillerle kullanırken, bazı karakterler tek bayttan daha fazla sürdüğü için utf8mb4_unicode_ci harmanlama türünü kullanmak önemlidir."
 
-
 #: lib/utility.php
 msgid "When using Cacti with languages other than English, it is important to use the utf8mb4 character set as some characters take more than a single byte."
 msgstr "Cacti'yi İngilizce dışındaki dillerle kullanırken, bazı karakterler tek bir bayttan daha fazla sürdüğünde utf8mb4 karakter kümesini kullanmak önemlidir."
-
 
 #: lib/utility.php
 #, php-format
 msgid "It is recommended that you enable InnoDB in any %s version greater than 5.1."
 msgstr "InnoDB'yi 5.1'den büyük herhangi bir %s sürümünde etkinleştirmeniz önerilir."
-
 
 #: lib/utility.php
 #, php-format
@@ -16782,7 +16615,6 @@ msgstr "Tablo önbelleğini daha büyük tutmak, innodb_file_per_table kullanıl
 #: lib/utility.php
 msgid "With Remote polling capabilities, large amounts of data will be synced from the main server to the remote pollers.  Therefore, keep this value at or above 16M."
 msgstr "Uzaktan yoklama yetenekleriyle, ana sunucudan uzak yoklayıcılara büyük miktarda veri senkronize edilir. Bu nedenle, bu değeri 16M'de veya üstünde tutun."
-
 
 #: lib/utility.php
 #, php-format
@@ -16837,7 +16669,6 @@ msgstr "Sayfaları temizlemek için O_DIRECT yöntemini kullandığınızda maks
 #, php-format
 msgid "Setting this value to 2 means that you will flush all transactions every second rather than at commit.  This allows %s to perform writing less often."
 msgstr "Bu değerin 2'ye ayarlanması, tüm işlemleri taahhütte bulunmak yerine her saniye sifonlayacağınız anlamına gelir. Bu, %s'nin daha az yazı yazmasını sağlar."
-
 
 #: lib/utility.php
 msgid "With modern SSD type storage, having multiple io threads is advantageous for applications with high io characteristics."
@@ -16953,7 +16784,6 @@ msgstr ""
 msgid "Click 'Continue' to Enable the following Page(s)."
 msgstr "Sonraki Sayfaları Etkinleştirmek için 'Devam Et'i tıklayın."
 
-
 #: links.php
 msgid "Enable Page(s)"
 msgstr "Sayfaları Etkinleştir"
@@ -16962,7 +16792,6 @@ msgstr "Sayfaları Etkinleştir"
 msgid "Click 'Continue' to Disable the following Page(s)."
 msgstr "Sonraki Sayfaları Devre Dışı Bırakmak için 'Devam Et'i tıklayın."
 
-
 #: links.php
 msgid "Disable Page(s)"
 msgstr "Sayfaları Devre Dışı Bırak"
@@ -16970,7 +16799,6 @@ msgstr "Sayfaları Devre Dışı Bırak"
 #: links.php
 msgid "Click 'Continue' to Delete the following Page(s)."
 msgstr "Sonraki Sayfaları silmek için 'Devam Et'i tıklayın."
-
 
 #: links.php
 msgid "Delete Page(s)"
@@ -17068,11 +16896,9 @@ msgstr "İçerik Dosyası / URL"
 msgid "Web URL Below"
 msgstr "Aşağıda Web URL'si"
 
-
 #: links.php
 msgid "The file that contains the content for this page. This file needs to be in the Cacti 'include/content/' directory."
 msgstr "Bu sayfanın içeriğini içeren dosya. Bu dosyanın Cacti 'include / content /' dizininde olması gerekiyor."
-
 
 #: links.php
 msgid "Web URL Location"
@@ -17081,7 +16907,6 @@ msgstr "Web URL Konumu"
 #: links.php
 msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
 msgstr "Bu harici bağlantı için kullanılacak geçerli URL. Türü içermelidir, örneğin http://www.cacti.net. Birçok web sitesinin yabancı bir siteden iframe içine gömülmelerine izin vermediğini ve bu nedenle External Linking'in çalışmayabileceğini unutmayın."
-
 
 #: links.php
 msgid "If checked, the page will be available immediately to the admin user."
@@ -17227,7 +17052,6 @@ msgid_plural "Click 'Continue' to enable following Notification Receiver"
 msgstr[0] "Aşağıdaki Bildirim Alıcıyı etkinleştirmek için 'Devam Et'i tıklayın"
 msgstr[1] "Aşağıdaki Bildirim Alıcısını etkinleştirmek için 'Devam Et'i tıklayın"
 
-
 #: managers.php
 msgid "Click 'Continue' to disable the following Notification Receiver"
 msgid_plural "Click 'Continue' to disable following Notification Receiver"
@@ -17243,11 +17067,9 @@ msgstr "%s Bildirim Alıcıları"
 msgid "Click 'Continue' to forward the following Notification Objects to this Notification Receiver."
 msgstr "Aşağıdaki Bildirim Nesnelerini bu Bildirim Alıcısına iletmek için 'Devam Et'i tıklayın."
 
-
 #: managers.php
 msgid "Click 'Continue' to disable forwarding the following Notification Objects to this Notification Receiver."
 msgstr "Aşağıdaki Bildirim Nesnelerini bu Bildirim Alıcısına iletmeyi devre dışı bırakmak için 'Devam Et'i tıklayın."
-
 
 #: managers.php
 msgid "Disable Notification Objects"
@@ -17472,7 +17294,6 @@ msgstr "Yapılandırma sorunları"
 msgid "Actions available include 'Install', 'Activate', 'Disable', 'Enable', 'Uninstall'."
 msgstr "Mevcut eylemler 'Kur', 'Etkinleştir', 'Devre Dışı Bırak', 'Etkinleştir', 'Kaldır' seçeneklerini içerir."
 
-
 #: plugins.php
 msgid "Plugin Name"
 msgstr "Eklenti Adı"
@@ -17528,7 +17349,6 @@ msgstr "Eklenti Bulunamadı"
 #: plugins.php
 msgid "Uninstalling this Plugin will remove all Plugin Data and Settings.  If you really want to Uninstall the Plugin, click 'Uninstall' below.  Otherwise click 'Cancel'"
 msgstr "Bu Eklentiyi kaldırmak, tüm Eklenti Verilerini ve Ayarlarını kaldırır. Eklentiyi gerçekten kaldırmak istiyorsanız, aşağıdaki 'Kaldır'ı tıklayın. Aksi takdirde 'İptal'i tıklayın"
-
 
 #: plugins.php
 msgid "Are you sure you want to Uninstall?"
@@ -17708,7 +17528,6 @@ msgstr "Veri Toplayıcı Ana Bilgisayar Adı"
 msgid "The hostname for Data Collector.  It may have to be a Fully Qualified Domain name for the remote Pollers to contact it for activities such as re-indexing, Real-time graphing, etc."
 msgstr "Veri Toplayıcı için ana bilgisayar adı. Uzak Pollers'ın, yeniden indeksleme, Gerçek zamanlı grafik oluşturma, vb. Etkinlikler için onunla iletişim kurması için Tam Nitelikli Alan Adı olması gerekebilir."
 
-
 #: pollers.php sites.php
 msgid "TimeZone"
 msgstr "Saat dilimi"
@@ -17732,7 +17551,6 @@ msgstr "Süreçler"
 #: pollers.php
 msgid "The number of Data Collector processes to use to spawn."
 msgstr "Veri Toplayıcı'nın sayısı üremek için kullanılacak şekilde işler."
-
 
 #: pollers.php
 msgid "The number of Spine Threads to use per Data Collector process."
@@ -17863,7 +17681,6 @@ msgid_plural "Click 'Continue' to disable the following Data Collectors."
 msgstr[0] "Aşağıdaki Veri Toplayıcıyı devre dışı bırakmak için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki Veri Toplayıcıları devre dışı bırakmak için 'Devam Et'i tıklayın."
 
-
 #: pollers.php
 msgid "Disable Data Collector"
 msgid_plural "Disable Data Collectors"
@@ -17876,7 +17693,6 @@ msgid_plural "Click 'Continue' to enable the following Data Collectors."
 msgstr[0] "Aşağıdaki Veri Toplayıcı'yı etkinleştirmek için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki Veri Toplayıcıları etkinleştirmek için 'Devam Et'i tıklayın."
 
-
 #: pollers.php
 msgid "Enable Data Collector"
 msgid_plural "Enable Data Collectors"
@@ -17888,7 +17704,6 @@ msgid "Click 'Continue' to Synchronize the Remote Data Collector for Offline Ope
 msgid_plural "Click 'Continue' to Synchronize the Remote Data Collectors for Offline Operation."
 msgstr[0] "Çevrimdışı İşlem için Uzak Veri Toplayıcıyı Senkronize Etmek İçin 'Devam Et'i tıklayın."
 msgstr[1] "Çevrimdışı İşlem İçin Uzak Veri Toplayıcıları Senkronize Etmek İçin 'Devam Et'i tıklayın."
-
 
 #: pollers.php
 msgid "Click 'Continue' to Clear Data Collector Statistics for the Data Collector."
@@ -17915,10 +17730,13 @@ msgstr "Site [yeni]"
 msgid "Remote Data Collectors must be able to communicate to the Main Data Collector, and vice versa.  Use this button to verify that the Main Data Collector can communicate to this Remote Data Collector."
 msgstr "Uzak Veri Toplayıcıları, Ana Veri Toplayıcı ile iletişim kurabilmelidir ve bunun tersi de geçerlidir. Ana Veri Toplayıcı'nın bu Uzak Veri Toplayıcı ile iletişim kurabildiğini doğrulamak için bu düğmeyi kullanın."
 
-
 #: pollers.php
 msgid "Test Database Connection"
 msgstr "Veri Tabanı Bağlantısını Test Et"
+
+#: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
 
 #: pollers.php
 msgid "Collector Name"
@@ -17936,11 +17754,9 @@ msgstr "Bu Veri Toplayıcı ile ilişkilendirilmiş benzersiz kimlik."
 msgid "The Hostname where the Data Collector is running."
 msgstr "Veri Toplayıcı'nın çalıştığı ana bilgisayar adı."
 
-
 #: pollers.php
 msgid "The Status of this Data Collector."
 msgstr "Bu Veri Toplayıcı'nın Durumu."
-
 
 #: pollers.php
 msgid "Proc/Threads"
@@ -18002,7 +17818,6 @@ msgstr "Son biten"
 msgid "The last time this Data Collector completed."
 msgstr "Bu Veri Toplayıcı'nın en son tamamlandığı zaman."
 
-
 #: pollers.php
 msgid "Last Update"
 msgstr "Son Güncelleme"
@@ -18018,7 +17833,6 @@ msgstr "Son Eşzamanlama"
 #: pollers.php
 msgid "The last time this Data Collector was full synced with main Cacti site."
 msgstr "Bu Veri Toplayıcı'nın en son ana Cacti sitesiyle tam olarak eşitlendiği."
-
 
 #: pollers.php
 msgid "No Data Collectors Found"
@@ -18446,7 +18260,6 @@ msgstr "Ne ihraç etmek istiyorsunuz?"
 msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Cacti'den vermek istediğiniz Şablon türünü seçin."
 
-
 #: templates_export.php
 msgid "Device Template to Export"
 msgstr "Verilecek Aygıt Şablonu"
@@ -18455,7 +18268,6 @@ msgstr "Verilecek Aygıt Şablonu"
 msgid "Choose the Template to export to XML."
 msgstr "XML'e dışa aktarılacak Şablonu seçin."
 
-
 #: templates_export.php
 msgid "Include Dependencies"
 msgstr "Bağımlılıkları Dahil Et"
@@ -18463,7 +18275,6 @@ msgstr "Bağımlılıkları Dahil Et"
 #: templates_export.php
 msgid "Some templates rely on other items in Cacti to function properly. It is highly recommended that you select this box or the resulting import may fail."
 msgstr "Bazı şablonlar, düzgün çalışması için Cacti'deki diğer öğelere dayanır. Bu kutuyu seçmeniz şiddetle tavsiye edilir, aksi takdirde elde edilen içe aktarma başarısız olabilir."
-
 
 #: templates_export.php
 msgid "Output Format"
@@ -18610,7 +18421,6 @@ msgid_plural "Click 'Continue' to delete following Trees."
 msgstr[0] "Aşağıdaki Ağacı silmek için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki Ağaçları silmek için 'Devam Et'i tıklayın."
 
-
 #: tree.php
 msgid "Delete Tree"
 msgid_plural "Delete Trees"
@@ -18623,7 +18433,6 @@ msgid_plural "Click 'Continue' to publish following Trees."
 msgstr[0] "Aşağıdaki Ağacı yayınlamak için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki Ağaçları yayınlamak için 'Devam Et'i tıklayın."
 
-
 #: tree.php
 msgid "Publish Tree"
 msgid_plural "Publish Trees"
@@ -18635,7 +18444,6 @@ msgid "Click 'Continue' to un-publish the following Tree."
 msgid_plural "Click 'Continue' to un-publish following Trees."
 msgstr[0] "Aşağıdaki Ağacı kaldırmak için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki Ağaçları kaldırmak için 'Devam Et'i tıklayın."
-
 
 #: tree.php
 msgid "Un-publish Tree"
@@ -18837,7 +18645,6 @@ msgstr "Geçerli oturum açma hesabını devre dışı bırakmanıza izin verilm
 msgid "Click 'Continue' to delete the selected User(s)."
 msgstr "Seçilen Kullanıcıları silmek için 'Devam Et'i tıklayın."
 
-
 #: user_admin.php
 msgid "Delete User(s)"
 msgstr "Kullanıcıları Sil"
@@ -18845,7 +18652,6 @@ msgstr "Kullanıcıları Sil"
 #: user_admin.php
 msgid "Click 'Continue' to copy the selected User to a new User below."
 msgstr "Seçili Kullanıcı'yı aşağıdaki yeni Kullanıcıya kopyalamak için 'Devam Et'i tıklayın."
-
 
 #: user_admin.php
 msgid "Template Username:"
@@ -18871,7 +18677,6 @@ msgstr "Kullanıcıyı kopyala"
 msgid "Click 'Continue' to enable the selected User(s)."
 msgstr "Seçilen Kullanıcıları etkinleştirmek için 'Devam Et'i tıklayın."
 
-
 #: user_admin.php
 msgid "Enable User(s)"
 msgstr "Kullanıcıları Etkinleştir"
@@ -18887,7 +18692,6 @@ msgstr "Kullanıcıları Devre Dışı Bırak"
 #: user_admin.php
 msgid "Click 'Continue' to overwrite the User(s) settings with the selected template User settings and permissions.  The original users Full Name, Password, Realm and Enable status will be retained, all other fields will be overwritten from Template User."
 msgstr "Seçilen ayarları Kullanıcı ayarları ve izinleri ile Kullanıcı ayarlarını değiştirmek için 'Devam Et'i tıklayın. Asıl kullanıcılar Tam Ad, Şifre, Bölge ve Etkinleştirme durumu korunur, diğer tüm alanların Şablon Kullanıcının üzerine yazılması sağlanır."
-
 
 #: user_admin.php
 msgid "Template User:"
@@ -18909,11 +18713,9 @@ msgstr "Reddet"
 msgid "<b>Note:</b> System Graph Policy is 'Permissive' meaning the User must have access to at least one of Graph, Device, or Graph Template to gain access to the Graph"
 msgstr "<b>Not:</b> Sistem Grafiği Politikası 'İzin Vericidir' anlamına gelir, yani Kullanıcı Grafiğe erişmek için Grafik, Aygıt veya Grafik Şablonundan en az birine erişebilmelidir"
 
-
 #: user_admin.php user_group_admin.php
 msgid "<b>Note:</b> System Graph Policy is 'Restrictive' meaning the User must have access to either the Graph or the Device and Graph Template to gain access to the Graph"
 msgstr "<b>Not:</b> Sistem Grafiği Politikası 'Kısıtlayıcı'dır; yani, Grafiğe erişebilmek için Kullanıcının Grafiğe veya Cihaz ve Grafik Şablonuna erişebilmesi gerekir"
-
 
 #: user_admin.php user_group_admin.php
 msgid "<b>Note:</b> System Graph Policy is 'Device' meaning the User must have access to the Graph or Device to gain access to the Graph"
@@ -19196,7 +18998,6 @@ msgid_plural "Click 'Continue' to delete following User Domains."
 msgstr[0] "Aşağıdaki Kullanıcı Alanını silmek için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki Kullanıcı Etki Alanlarını silmek için 'Devam Et'i tıklayın."
 
-
 #: user_domains.php
 msgid "Delete User Domain"
 msgid_plural "Delete User Domains"
@@ -19209,7 +19010,6 @@ msgid_plural "Click 'Continue' to disable following User Domains."
 msgstr[0] "Aşağıdaki Kullanıcı Etki Alanını devre dışı bırakmak için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki Kullanıcı Etki Alanlarını devre dışı bırakmak için 'Devam Et'i tıklayın."
 
-
 #: user_domains.php
 msgid "Disable User Domain"
 msgid_plural "Disable User Domains"
@@ -19217,18 +19017,26 @@ msgstr[0] "Kullanıcı Etki Alanını Devre Dışı Bırak"
 msgstr[1] "Kullanıcı Etki Alanlarını Devre Dışı Bırak"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "Aşağıdaki Kullanıcı Alanını etkinleştirmek için 'Devam Et'i tıklayın."
-
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "Aşağıdaki Kullanıcı Alanını etkinleştirmek için 'Devam Et'i tıklayın."
+msgstr[1] "Aşağıdaki Kullanıcı Alanını etkinleştirmek için 'Devam Et'i tıklayın."
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "Etkin Kullanıcı Etki Alanı"
 msgstr[1] "Kullanıcı Etki Alanlarını Etkinleştir"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "Aşağıdaki Kullanıcı Etki Alanını varsayılan yapmak için 'Devam' düğmesine tıklayın."
 
 #: user_domains.php
@@ -19260,7 +19068,6 @@ msgstr "Bunun ne tür bir etki alanı olduğunu seçin."
 msgid "The name of the user that Cacti will use as a template for new user accounts."
 msgstr "Cacti'nin yeni kullanıcı hesapları için şablon olarak kullanacağı kullanıcının adı."
 
-
 #: user_domains.php
 msgid "If this checkbox is checked, users will be able to login using this domain."
 msgstr "Bu onay kutusu işaretliyse, kullanıcılar bu etki alanını kullanarak giriş yapabilir."
@@ -19282,13 +19089,8 @@ msgid "Encryption that the server supports. TLS is only supported by Protocol Ve
 msgstr "Sunucunun desteklediği şifreleme. TLS sadece Protokol Versiyon 3 tarafından desteklenmektedir."
 
 #: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "Cacti'nin LDAP sunucusunda kimlik doğrulaması yapmayı deneyeceği kip.<blockquote><i>Arama Yok</i> - Ayırt Edici Ad (DN) araması yapılmaz, yalnızca sağlanan Ayırt Edici Ad (DN) biçimiyle bağlanmayı dener.<br><br><i>Anonim Arama</i> - Kullanıcının Ayırt Edici Adını (DN) bulmak için anonim bağlanma yoluyla LDAP dizininde kullanıcı adını aramayı dener.<br><br><i>Belirli Arama</i> - Kullanıcının Ayırt Edici Adını (DN) bulmak üzere bağlanmak için Belirli Ayırt Edici Ad (DN) ve Belirli Parola kullanarak LDAP dizininde kullanıcı adını aramayı dener.<br><br><i>Tek Kullanımlık Parolalar (OTP/MFA)</i> - Cacti, kullanıcının parolasını yalnızca son kimlik doğrulama sırasında bir kez bağlar. <i>Arama Yok</i>, dizin araması gerçekleştirmez ve doğrudan Ayırt Edici Ad (DN) şablonunu kullanarak bağlanır; bu nedenle DN şablonu tek başına kullanıcıyı tanımladığında OTP için güvenlidir. DN'yi çözümlemek için bir dizin araması gerektiğinde, aramanın kullanıcının tek kullanımlık kodunu asla tüketmemesi için ayrılmış bir hizmet hesabıyla <i>Belirli Arama</i> (veya dizinin izin verdiği yerlerde <i>Anonim Arama</i>) kullanın. Dayanıklı OTP dağıtımları için, Sunucu(lar) alanında boşlukla ayrılmış çoklu sunucu listesi yerine tek bir DNS yük dengeleyici adı kullanın; aksi takdirde zaten tüketilmiş bir tek kullanımlık parolayla bağlama yeniden denenir."
-
-#: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
 msgstr "<i>\"Dc = win2kdomain, dc = local\"</i> veya <i>\"ou = people, dc = domain, dc = local\"</i> gibi LDAP dizinini aramak için arama tabanı."
-
 
 #: user_domains.php
 msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>\"(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))\"</i> or for OpenLDAP: <i>\"(&(objectClass=account)(uid=&lt;username&gt))\"</i>.  \"&lt;username&gt\" is replaced with the username that was supplied at the login prompt."
@@ -19416,7 +19218,6 @@ msgid_plural "Click 'Continue' to delete following User Groups"
 msgstr[0] "Aşağıdaki Kullanıcı Grubunu silmek için 'Devam Et'i tıklayın"
 msgstr[1] "Aşağıdaki Kullanıcı Gruplarını silmek için 'Devam Et'i tıklayın"
 
-
 #: user_group_admin.php
 msgid "Delete User Group"
 msgid_plural "Delete User Groups"
@@ -19428,7 +19229,6 @@ msgid "Click 'Continue' to Copy the following User Group to a new User Group."
 msgid_plural "Click 'Continue' to Copy following User Groups to new User Groups."
 msgstr[0] "Aşağıdaki Kullanıcı Grubunu yeni bir Kullanıcı Grubuna kopyalamak için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki Kullanıcı Gruplarını yeni Kullanıcı Gruplarına kopyalamak için 'Devam Et'i tıklayın."
-
 
 #: user_group_admin.php
 msgid "Group Prefix:"
@@ -19450,7 +19250,6 @@ msgid_plural "Click 'Continue' to enable following User Groups."
 msgstr[0] "Aşağıdaki Kullanıcı Grubunu etkinleştirmek için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki Kullanıcı Gruplarını etkinleştirmek için 'Devam Et'i tıklayın."
 
-
 #: user_group_admin.php
 msgid "Enable User Group"
 msgid_plural "Enable User Groups"
@@ -19462,7 +19261,6 @@ msgid "Click 'Continue' to disable the following User Group."
 msgid_plural "Click 'Continue' to disable following User Groups."
 msgstr[0] "Aşağıdaki Kullanıcı Grubunu devre dışı bırakmak için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki Kullanıcı Gruplarını devre dışı bırakmak için 'Devam Et'i tıklayın."
-
 
 #: user_group_admin.php
 msgid "Disable User Group"
@@ -19705,6 +19503,7 @@ msgid "Max Total Memory Possible"
 msgstr "Olası En Yüksek Toplam Bellek"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr ""
 
@@ -19759,7 +19558,6 @@ msgstr "Yüklü."
 #: utilities.php
 msgid "You've set memory limit to 'unlimited'."
 msgstr "Hafıza sınırını 'sınırsız' olarak ayarladınız."
-
 
 #: utilities.php
 #, php-format
@@ -19971,11 +19769,9 @@ msgstr "Bu, her çalıştırıldığında sorgulayıcıya aktarılan verilerdir.
 msgid "The Data Query Cache stores information gathered from Data Query input types. The values from these fields can be used in the text area of Graphs for Legends, Vertical Labels, and GPRINTS as well as in CDEF's."
 msgstr "Veri Sorgu Önbelleği, Veri Sorgu girdi türlerinden toplanan bilgileri depolar. Bu alanlardaki değerler, Efsaneler, Dikey Etiketler ve GPRINTS Grafikleri metin alanında ve CDEF'lerde kullanılabilir."
 
-
 #: utilities.php
 msgid "Rebuild Poller Cache"
 msgstr "Poller Cache'i Yeniden Oluştur"
-
 
 #: utilities.php
 msgid "The Poller Cache will be re-generated if you select this option. Use this option only in the event of a database crash if you are experiencing issues after the crash and have already run the database repair tools.  Alternatively, if you are having problems with a specific Device, simply re-save that Device to rebuild its Poller Cache.  There is also a command line interface equivalent to this command that is recommended for large systems."
@@ -19992,7 +19788,6 @@ msgstr "Kaynak Önbelleğini Yeniden Oluştur"
 #: utilities.php
 msgid "When operating multiple Data Collectors in Cacti, Cacti will attempt to maintain state for key files on all Data Collectors.  This includes all core, non-install related website and plugin files.  When you force a Resource Cache rebuild, Cacti will clear the local Resource Cache, and then rebuild it at the next scheduled poller start.  This will trigger all Remote Data Collectors to recheck their website and plugin files for consistency."
 msgstr "Cacti'de birden fazla Veri Toplayıcıyı çalıştırırken, Cacti tüm Veri Toplayıcıları'ndaki anahtar dosyalar için durumunu korumaya çalışacaktır. Bu, tüm çekirdek, yüklenmeyen ilgili web sitesi ve eklenti dosyalarını içerir. Bir Kaynak Önbelleği yeniden oluşturmaya zorladığınızda, Cacti yerel Kaynak Önbelleğini temizler ve ardından bir sonraki zamanlanmış yoklama başlangıcında yeniden oluşturur. Bu, tüm Uzak Veri Toplayıcılarının web sitelerini ve eklenti dosyalarını tutarlılık açısından yeniden denetlemelerini tetikler."
-
 
 #: utilities.php
 msgid "Boost Utilities"
@@ -20030,7 +19825,6 @@ msgstr "RRDfile Temizleyici"
 msgid "When you delete Data Sources from Cacti, the corresponding RRDfiles are not removed automatically.  Use this utility to facilitate the removal of these old files."
 msgstr "Veri Kaynakları'nı Cacti'den sildiğinizde, karşılık gelen RRD dosyaları otomatik olarak kaldırılmaz. Bu eski dosyaların kaldırılmasını kolaylaştırmak için bu yardımcı programı kullanın."
 
-
 #: utilities.php
 msgid "Use this utility to display problems with missing rrd files or missing values in rrdfiles. You need enable rrdcheck in Configuration->Settings->Data"
 msgstr ""
@@ -20054,7 +19848,6 @@ msgstr "Bu seçeneği tercih ederseniz SNMP önbelleği silinecek ve yeniden olu
 #: utilities.php
 msgid "This menu pick allows you to view the latest events SNMP Agent has handled in relation to the registered notification receivers."
 msgstr "Bu menü seçimi, SNMPAgent'ın kayıtlı bildirim alıcıları ile ilgili olarak ele aldığı en son olayları görüntülemenizi sağlar."
-
 
 #: utilities.php
 msgid "Allows Administrators to maintain SNMP notification receivers."
@@ -20237,7 +20030,6 @@ msgstr "RRD Güncellemeleri:"
 msgid "MBytes"
 msgstr "MBytes'ı"
 
-
 #: utilities.php
 msgid "Peak Poller Memory:"
 msgstr "Tepe Poller Bellek:"
@@ -20357,13 +20149,11 @@ msgid_plural "Click 'Continue' to delete following VDEFs."
 msgstr[0] "Aşağıdaki VDEF'i silmek için 'Devam Et'i tıklayın."
 msgstr[1] "Aşağıdaki VDEF'leri silmek için 'Devam Et'i tıklayın."
 
-
 #: vdef.php
 msgid "Delete VDEF"
 msgid_plural "Delete VDEFs"
 msgstr[0] "VDEF'i sil"
 msgstr[1] "VDEF'leri Sil"
-
 
 #: vdef.php
 msgid "Click 'Continue' to duplicate the following VDEF. You can optionally change the title format for the new VDEF."
@@ -20371,13 +20161,11 @@ msgid_plural "Click 'Continue' to duplicate following VDEFs. You can optionally 
 msgstr[0] "Aşağıdaki VDEF'i kopyalamak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni VDEF için başlık formatını değiştirebilirsiniz."
 msgstr[1] "Aşağıdaki VDEF'leri kopyalamak için 'Devam Et'i tıklayın. İsteğe bağlı olarak yeni VDEF'ler için başlık formatını değiştirebilirsiniz."
 
-
 #: vdef.php
 msgid "Duplicate VDEF"
 msgid_plural "Duplicate VDEFs"
 msgstr[0] "Yinelenen VDEF"
 msgstr[1] "Yinelenen VDEF'ler"
-
 
 #: vdef.php
 msgid "VDEF or VDEF Item not found."
@@ -20386,7 +20174,6 @@ msgstr ""
 #: vdef.php
 msgid "Click 'Continue' to delete the following VDEF's."
 msgstr "Aşağıdaki VDEF'leri silmek için 'Devam Et'i tıklayın."
-
 
 #: vdef.php
 #, php-format
@@ -20431,11 +20218,9 @@ msgstr "Bu VDEF maddesi için bir değer girin."
 msgid "VDEFs [edit: %s]"
 msgstr "VDEF'ler [değiştir: %s]"
 
-
 #: vdef.php
 msgid "VDEFs [new]"
 msgstr "VDEF'ler [yeni]"
-
 
 #: vdef.php
 msgid "Delete VDEF Item"
@@ -20445,7 +20230,6 @@ msgstr "VDEF Öğesini Sil"
 msgid "The name of this VDEF."
 msgstr "Bu VDEF'in adı."
 
-
 #: vdef.php
 msgid "VDEF Name"
 msgstr "VDEF Adı"
@@ -20454,38 +20238,57 @@ msgstr "VDEF Adı"
 msgid "VDEFs that are in use cannot be Deleted. In use is defined as being referenced by a Graph or a Graph Template."
 msgstr "Kullanımda olan VDEF'ler Silinemez. Kullanımda, bir Grafik veya Grafik Şablonu tarafından referans olarak tanımlanır."
 
-
 #: vdef.php
 msgid "The number of Graphs using this VDEF."
 msgstr "Bu VDEF'i kullanan Grafik sayısı."
-
 
 #: vdef.php
 msgid "The number of Graphs Templates using this VDEF."
 msgstr "Bu VDEF'i kullanan Grafik Şablonları sayısı."
 
-
 #: vdef.php
 msgid "No VDEFs"
 msgstr "VDEF yok"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr ""
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domains"
+msgid "Domain %s"
+msgstr "Alan Adları"
 
-#: include/global_settings.php
+#: lib/auth.php
 #, fuzzy
-#| msgid "Console Menu"
-msgid "Collapsed Menu"
-msgstr "Konsol Menüsü"
+#| msgid "LDAP Search Error: %s"
+msgid "Cacti LDAP Search Account Error"
+msgstr "LDAP Arama Hatası: %s"
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
 msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr ""
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "Erişim Reddedildi! Etki alanı şablonu yapılandırılmamış. Lütfen Yöneticinizle iletişime geçin."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "Grafik Ayrıntıları, Yakınlaştırma ve Hata Ayıklama Araçları"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "Sadece bu Grafiği Gerçek Zamanlı olarak görüntülemek için tıklayın"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "Erişim Reddedildi! LDAP Arama Hatası: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "Erişim Reddedildi! LDAP Hatası: %s"
+
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "Cacti'nin LDAP sunucusunda kimlik doğrulaması yapmayı deneyeceği kip.<blockquote><i>Arama Yok</i> - Ayırt Edici Ad (DN) araması yapılmaz, yalnızca sağlanan Ayırt Edici Ad (DN) biçimiyle bağlanmayı dener.<br><br><i>Anonim Arama</i> - Kullanıcının Ayırt Edici Adını (DN) bulmak için anonim bağlanma yoluyla LDAP dizininde kullanıcı adını aramayı dener.<br><br><i>Belirli Arama</i> - Kullanıcının Ayırt Edici Adını (DN) bulmak üzere bağlanmak için Belirli Ayırt Edici Ad (DN) ve Belirli Parola kullanarak LDAP dizininde kullanıcı adını aramayı dener.<br><br><i>Tek Kullanımlık Parolalar (OTP/MFA)</i> - Cacti, kullanıcının parolasını yalnızca son kimlik doğrulama sırasında bir kez bağlar. <i>Arama Yok</i>, dizin araması gerçekleştirmez ve doğrudan Ayırt Edici Ad (DN) şablonunu kullanarak bağlanır; bu nedenle DN şablonu tek başına kullanıcıyı tanımladığında OTP için güvenlidir. DN'yi çözümlemek için bir dizin araması gerektiğinde, aramanın kullanıcının tek kullanımlık kodunu asla tüketmemesi için ayrılmış bir hizmet hesabıyla <i>Belirli Arama</i> (veya dizinin izin verdiği yerlerde <i>Anonim Arama</i>) kullanın. Dayanıklı OTP dağıtımları için, Sunucu(lar) alanında boşlukla ayrılmış çoklu sunucu listesi yerine tek bir DNS yük dengeleyici adı kullanın; aksi takdirde zaten tüketilmiş bir tek kullanımlık parolayla bağlama yeniden denenir."
 
 #~ msgid "Click to view just this Graph in Realtime"
 #~ msgstr "Sadece bu Grafiği Gerçek Zamanlı olarak görüntülemek için tıklayın"
@@ -20524,9 +20327,6 @@ msgstr ""
 #~ msgid "RRDfiles"
 #~ msgstr "RRDfiles"
 
-#~ msgid "Domains"
-#~ msgstr "Alan Adları"
-
 #~ msgid "SNMP Rules"
 #~ msgstr "SNMP Kuralları"
 
@@ -20559,10 +20359,6 @@ msgstr ""
 
 #~ msgid "A space delimited list of DNS hostnames or IP address of for valid LDAP servers.  Cacti will attempt to use the LDAP servers from left to right to authenticate a user."
 #~ msgstr "Geçerli LDAP sunucuları için DNS ana bilgisayar adlarının veya IP adreslerinin boşlukla ayrılmış listesi. Cacti, bir kullanıcının kimliğini doğrulamak için LDAP sunucularını soldan sağa doğru kullanmayı dener."
-
-#, php-format
-#~ msgid "LDAP Search Error: %s"
-#~ msgstr "LDAP Arama Hatası: %s"
 
 #~ msgid "Attempted SQL Injection"
 #~ msgstr "SQL Enjeksiyonu Denendi"
