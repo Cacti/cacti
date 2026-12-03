@@ -328,6 +328,7 @@ Cacti CHANGELOG
 -issue#9045: Allow mass changes to the bulk walk size
 -issue#9058: Push device values into host fields that a data template marks 'Use Per-Data Source Value' but leaves empty, so Ping Host no longer polls with an empty address
 -issue#9078: Skip only the reserved file names when a plugin registers a realm, so the package plugin's other pages keep their realm
+-issue#9089: Acknowledge the re-index request when an SNMP data query's index table is empty but the agent still responds, so the poller no longer re-runs it every cycle
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
