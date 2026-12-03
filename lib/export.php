@@ -873,6 +873,32 @@ function data_query_to_xml($data_query_id) {
 	return $xml_text;
 }
 
+/**
+ * export_order_inherited_cdefs - appends a cdef to $ordered after the cdefs it inherits
+ *
+ * @param int   $cdef_id         the cdef to place
+ * @param array $inherited_cdefs map of parent cdef id => array of inherited cdef ids
+ * @param array $seen            cdefs already visited, used to stop inheritance cycles
+ * @param array $ordered         dependency-first list of cdef ids
+ *
+ * @return void
+ */
+function export_order_inherited_cdefs($cdef_id, &$inherited_cdefs, &$seen, &$ordered) {
+	if (isset($seen[$cdef_id])) {
+		return;
+	}
+
+	$seen[$cdef_id] = true;
+
+	if (isset($inherited_cdefs[$cdef_id])) {
+		foreach ($inherited_cdefs[$cdef_id] as $inherited_id) {
+			export_order_inherited_cdefs($inherited_id, $inherited_cdefs, $seen, $ordered);
+		}
+	}
+
+	$ordered[$cdef_id] = $cdef_id;
+}
+
 function resolve_dependencies($type, $id, $dep_array) {
 	/* make sure we define our variables */
 	if (!isset($dep_array[$type])) {
@@ -907,61 +933,48 @@ function resolve_dependencies($type, $id, $dep_array) {
 			AND cdef_id > 0
 			GROUP BY cdef_id', array($id));
 
-		$recursive = true;
-		/* in the first turn, search all inherited cdef items related to all cdef's known on highest recursion level */
-		$search_cdef_items = array_rekey($cdef_items, 'cdef_id', 'cdef_id');
-		$visited_cdefs     = $search_cdef_items;
-
 		if (cacti_sizeof($cdef_items) > 0) {
-			while ($recursive && cacti_sizeof($search_cdef_items) > 0) {
-				/* are there any inherited cdef's within those referenced by any graph item?
-				 * search for all cdef_items of type = 5 (inherited cdef)
-				 * but fetch only those related to already given cdef's */
-				$sql = 'SELECT value as cdef_id ' .
-					'FROM cdef_items ' .
-					'WHERE type = 5 ' .
-					'AND ' . array_to_sql_or($search_cdef_items, 'cdef_id');
+			$graph_cdefs       = array_rekey($cdef_items, 'cdef_id', 'cdef_id');
+			$visited_cdefs     = $graph_cdefs;
+			$search_cdef_items = $graph_cdefs;
+			$inherited_cdefs   = array();
 
-				$inherited_cdef_items = db_fetch_assoc($sql);
+			/* collect the inherited cdef (cdef_items.type = 5) edges one level at a time */
+			while (cacti_sizeof($search_cdef_items) > 0) {
+				$inherited_cdef_items = db_fetch_assoc('SELECT cdef_id AS parent_id, value AS cdef_id
+					FROM cdef_items
+					WHERE type = 5
+					AND ' . array_to_sql_or($search_cdef_items, 'cdef_id'));
 
-				/* in case we found any */
+				$search_cdef_items = array();
+
 				if (cacti_sizeof($inherited_cdef_items) > 0) {
-					$new_cdef_items  = [];
-					$next_search_ids = [];
-
 					foreach ($inherited_cdef_items as $inherited_item) {
+						$parent_id    = $inherited_item['parent_id'];
 						$inherited_id = $inherited_item['cdef_id'];
+
+						$inherited_cdefs[$parent_id][$inherited_id] = $inherited_id;
+
 						if (!isset($visited_cdefs[$inherited_id])) {
-							$visited_cdefs[$inherited_id]   = $inherited_id;
-							$next_search_ids[$inherited_id] = $inherited_id;
-							$new_cdef_items[]               = $inherited_item;
+							$visited_cdefs[$inherited_id]     = $inherited_id;
+							$search_cdef_items[$inherited_id] = $inherited_id;
 						}
 					}
-
-					if (!cacti_sizeof($new_cdef_items)) {
-						/* all discovered cdef's were already visited; stop recursion */
-						break;
-					}
-
-					/* join all cdef's found
-					 * ATTENTION!
-					 * sequence of parameters matters!
-					 * we must place the newly found inherited items first
-					 * reason is, that during import, the leaves have to be tackled first,
-					 * that is, the inherited items must be placed first so that they are "resolved" (decoded)
-					 * first during re-import */
-					$cdef_items        = array_merge($new_cdef_items, $cdef_items);
-					/* for the next turn, search only new cdef's */
-					$search_cdef_items = $next_search_ids;
-				} else {
-					/* else stop recursion */
-					$recursive = false;
 				}
 			}
 
-			foreach ($cdef_items as $item) {
-				if (!isset($dep_array['cdef'][$item['cdef_id']])) {
-					$dep_array = resolve_dependencies('cdef', $item['cdef_id'], $dep_array);
+			/* xml_to_cdef() resolves inherited cdefs by hash, so each inherited cdef
+			 * must be exported before every cdef that references it */
+			$ordered_cdefs = array();
+			$seen_cdefs    = array();
+
+			foreach ($graph_cdefs as $cdef_id) {
+				export_order_inherited_cdefs($cdef_id, $inherited_cdefs, $seen_cdefs, $ordered_cdefs);
+			}
+
+			foreach ($ordered_cdefs as $cdef_id) {
+				if (!isset($dep_array['cdef'][$cdef_id])) {
+					$dep_array = resolve_dependencies('cdef', $cdef_id, $dep_array);
 				}
 			}
 		}

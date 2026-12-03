@@ -562,12 +562,21 @@ describe('lib/export.php and lib/import.php fixes', function () use ($repoRoot) 
 
 	it('resolves transitive CDEF inheritance at depth >= 2 and guards cycles in resolve_dependencies()', function () use ($libFunc, $libExp) {
 		$result = runCoreAlgoSubprocess(<<<PHP
+\$graphCdefs = [
+	100 => [1],
+	200 => [10],
+	300 => [20, 21],
+	400 => [30, 32],
+];
 \$cdefEdges = [
 	1  => [2],
 	2  => [3],
 	3  => [4],
 	10 => [11],
 	11 => [10],
+	20 => [21],
+	30 => [31],
+	31 => [32],
 ];
 \$seenSql = [];
 
@@ -579,9 +588,11 @@ function array_to_sql_or(\$array, \$sql_column) {
 	return \$sql_column . ' IN (' . implode(', ', array_map('db_qstr', \$array)) . ')';
 }
 function db_fetch_assoc_prepared(\$sql, \$params = []) {
-	return str_contains(\$sql, 'SELECT cdef_id')
-		? [['cdef_id' => \$params[0] === 100 ? 1 : 10]]
-		: [];
+	global \$graphCdefs;
+	if (!str_contains(\$sql, 'SELECT cdef_id')) {
+		return [];
+	}
+	return array_map(static fn(int \$id) : array => ['cdef_id' => \$id], \$graphCdefs[\$params[0]] ?? []);
 }
 function db_fetch_assoc(\$sql) {
 	global \$cdefEdges, \$seenSql;
@@ -595,7 +606,7 @@ function db_fetch_assoc(\$sql) {
 	\$out = [];
 	foreach (\$ids as \$id) {
 		foreach (\$cdefEdges[(int) \$id] ?? [] as \$target) {
-			\$out[] = ['cdef_id' => \$target];
+			\$out[] = ['parent_id' => (int) \$id, 'cdef_id' => \$target];
 		}
 	}
 	return \$out;
@@ -608,18 +619,172 @@ require_once $libExp;
 
 \$chainDeps = resolve_dependencies('graph_template', 100, []);
 \$cycleDeps = resolve_dependencies('graph_template', 200, []);
+\$directDeps = resolve_dependencies('graph_template', 300, []);
+\$multiDeps  = resolve_dependencies('graph_template', 400, []);
 
 print json_encode([
-	'chain_cdefs' => array_keys(\$chainDeps['cdef']),
-	'cycle_cdefs' => array_keys(\$cycleDeps['cdef']),
-	'had_array'   => count(array_filter(\$seenSql, static fn(string \$s) : bool => str_contains(\$s, 'Array'))),
+	'chain_cdefs'  => array_keys(\$chainDeps['cdef']),
+	'cycle_cdefs'  => array_keys(\$cycleDeps['cdef']),
+	'direct_cdefs' => array_keys(\$directDeps['cdef']),
+	'multi_cdefs'  => array_keys(\$multiDeps['cdef']),
+	'had_array'    => count(array_filter(\$seenSql, static fn(string \$s) : bool => str_contains(\$s, 'Array'))),
 ]);
 PHP);
 
 		/* Leaves must appear before parents for import order */
 		expect($result['chain_cdefs'])->toBe([4, 3, 2, 1])
 			->and($result['cycle_cdefs'])->toBe([11, 10])
+			->and($result['direct_cdefs'])->toBe([21, 20])
+			->and($result['multi_cdefs'])->toBe([32, 31, 30])
 			->and($result['had_array'])->toBe(0);
+	});
+
+	it('round-trips a graph that references a CDEF and the CDEF it inherits through export and import', function () use ($libFunc, $libExp, $libXml, $libImp, $libDir) {
+		$result = runCoreAlgoSubprocess(<<<PHP
+define('CACTI_VERSION', '1.2.31');
+define('POLLER_VERBOSITY_NONE', 1);
+define('POLLER_VERBOSITY_LOW', 2);
+define('POLLER_VERBOSITY_MEDIUM', 3);
+define('POLLER_VERBOSITY_HIGH', 4);
+define('POLLER_VERBOSITY_DEBUG', 5);
+define('POLLER_VERBOSITY_DEVDBG', 6);
+
+\$config = [
+	'library_path'         => $libDir,
+	'is_web'               => false,
+	'config_options_array' => [
+		'log_verbosity'   => POLLER_VERBOSITY_NONE,
+		'log_destination' => 0,
+	],
+];
+
+\$fields_cdef_edit    = ['name' => []];
+\$hash_type_codes     = ['cdef' => '05', 'cdef_item' => '14'];
+\$cacti_version_codes = ['1.2.31' => '0102'];
+\$hash_version_codes  = ['0102' => '1.2.31'];
+\$preview_only        = false;
+\$import_messages     = [];
+
+/* source system: graph template 100 references CDEF 1 and CDEF 2, CDEF 1 inherits CDEF 2 */
+\$source = [
+	'cdef' => [
+		1 => ['id' => 1, 'hash' => str_repeat('1', 32), 'name' => 'Parent CDEF'],
+		2 => ['id' => 2, 'hash' => str_repeat('2', 32), 'name' => 'Inherited CDEF'],
+	],
+	'cdef_items' => [
+		1 => [['id' => 11, 'hash' => str_repeat('a', 32), 'cdef_id' => 1, 'sequence' => 1, 'type' => 5, 'value' => 2]],
+		2 => [['id' => 21, 'hash' => str_repeat('b', 32), 'cdef_id' => 2, 'sequence' => 1, 'type' => 4, 'value' => 'CURRENT_DATA_SOURCE']],
+	],
+];
+\$target = ['cdef' => [], 'cdef_items' => []];
+\$phase  = 'export';
+
+function db_qstr(\$s) { return "'" . addslashes((string) \$s) . "'"; }
+function array_to_sql_or(\$array, \$sql_column) {
+	return \$sql_column . ' IN (' . implode(', ', array_map('db_qstr', \$array)) . ')';
+}
+function db_fetch_assoc_prepared(\$sql, \$params = []) {
+	global \$source;
+	if (str_contains(\$sql, 'FROM graph_templates_item') && str_contains(\$sql, 'SELECT cdef_id')) {
+		return [['cdef_id' => 1], ['cdef_id' => 2]];
+	}
+	if (str_contains(\$sql, 'FROM cdef_items')) {
+		return \$source['cdef_items'][\$params[0]] ?? [];
+	}
+	return [];
+}
+function db_fetch_assoc(\$sql) {
+	global \$source, \$phase;
+	\$out = [];
+	if (\$phase === 'export' && preg_match('/cdef_id IN \\(([^)]+)\\)/', \$sql, \$m)) {
+		foreach (explode(',', \$m[1]) as \$id) {
+			foreach (\$source['cdef_items'][(int) trim(\$id, " '")] ?? [] as \$item) {
+				if (\$item['type'] == 5) {
+					\$out[] = ['parent_id' => \$item['cdef_id'], 'cdef_id' => \$item['value']];
+				}
+			}
+		}
+	}
+	return \$out;
+}
+function db_fetch_row_prepared(\$sql, \$params = []) {
+	global \$source, \$phase;
+	if (\$phase === 'export' && str_contains(\$sql, 'FROM cdef')) {
+		return \$source['cdef'][\$params[0]] ?? [];
+	}
+	return [];
+}
+function db_fetch_cell_prepared(\$sql, \$params = []) {
+	global \$source, \$target, \$phase;
+	if (\$phase === 'export') {
+		if (str_contains(\$sql, 'SELECT hash FROM cdef_items')) {
+			foreach (\$source['cdef_items'] as \$items) {
+				foreach (\$items as \$item) {
+					if (\$item['id'] == \$params[0]) {
+						return \$item['hash'];
+					}
+				}
+			}
+		} elseif (str_contains(\$sql, 'SELECT hash FROM cdef')) {
+			return \$source['cdef'][\$params[0]]['hash'] ?? false;
+		}
+		return false;
+	}
+	if (preg_match('/FROM cdef\\s+WHERE hash/', \$sql)) {
+		foreach (\$target['cdef'] as \$id => \$row) {
+			if (\$row['hash'] === \$params[0]) {
+				return \$id;
+			}
+		}
+	}
+	return false;
+}
+function sql_save(\$save, \$table) {
+	global \$target;
+	\$id = count(\$target[\$table]) + 100;
+	\$target[\$table][\$id] = \$save;
+	return \$id;
+}
+function api_plugin_hook_function(\$hook, \$data = null) { return \$data; }
+function html_escape(\$s) { return htmlspecialchars((string) \$s, ENT_QUOTES, 'UTF-8'); }
+function __() { return func_get_arg(0); }
+
+require_once $libFunc;
+require_once $libXml;
+require_once $libExp;
+require_once $libImp;
+
+\$deps = resolve_dependencies('graph_template', 100, []);
+\$xml  = '<cacti>';
+foreach (\$deps['cdef'] as \$cdef_id) {
+	\$xml .= "\\n" . cdef_to_xml(\$cdef_id);
+}
+\$xml .= "\\n</cacti>";
+
+\$phase = 'import';
+import_xml_data(\$xml, false, 1, false);
+
+\$importedIds = [];
+foreach (\$target['cdef'] as \$id => \$row) {
+	\$importedIds[\$row['hash']] = \$id;
+}
+\$inheritValue = null;
+foreach (\$target['cdef_items'] as \$item) {
+	if (\$item['hash'] === str_repeat('a', 32)) {
+		\$inheritValue = \$item['value'];
+	}
+}
+
+print json_encode([
+	'export_order'   => array_keys(\$deps['cdef']),
+	'inherit_value'  => \$inheritValue,
+	'inherited_cdef' => \$importedIds[str_repeat('2', 32)] ?? null,
+]);
+PHP);
+
+		expect($result['export_order'])->toBe([2, 1])
+			->and($result['inherited_cdef'])->not->toBeNull()
+			->and($result['inherit_value'])->toBe($result['inherited_cdef']);
 	});
 
 	it('guards false xml_to_* return, fixes data_source_profiles table/cache key, and preserves _cdef_id in lib/import.php', function () use ($repoRoot, $libFunc, $libXml, $libImp, $libDir) {
