@@ -46,6 +46,7 @@ run_php_probe tests/fixtures/Core/ScriptSubstitutionMatrix.php '^(lib/functions\
 run_php_probe tests/fixtures/Core/DeviceCollectorMessages.php '^(lib/api_device\.php|tests/fixtures/Core/DeviceCollectorMessages\.php)'
 run_php_probe tests/fixtures/Core/ReportMessageDelivery.php '^(lib/(functions|reports)\.php|tests/fixtures/Core/ReportMessageDelivery\.php)'
 run_php_probe tests/fixtures/Core/ExternalLinkMessage.php '^(link\.php|tests/fixtures/Core/ExternalLinkMessage\.php)$'
+run_php_probe tests/fixtures/Core/HostReindexCommand.php '^(host\.php|tests/fixtures/Core/HostReindexCommand\.php)$'
 run_php_probe tests/fixtures/Core/TrustedActionMessages.php '^(aggregate_graphs\.php|lib/plugins\.php|tests/fixtures/Core/TrustedActionMessages\.php)$'
 message_pages='automation_devices|automation_networks|color_templates|data_source_profiles|data_templates|graph_templates|graphs|graphs_new|host|host_templates|package|package_import|package_repos|plugins|pollers|settings|support'
 message_libraries='api_automation|api_data_source|api_device|api_scheduler|clog_webapi|data_query|functions|html_reports|html_utility|package|plugins|reports|template|timespan_settings|utility'
@@ -55,6 +56,7 @@ run_php_probe tests/fixtures/Core/PackageManifestMatrix.php '^(package_import\.p
 run_php_probe tests/fixtures/Core/PackageSaveMatrix.php '^(package_repos\.php|tests/fixtures/Core/PackageSaveMatrix\.php)'
 run_php_probe tests/fixtures/Core/GraphDrilldownMarkup.php '^(lib/html\.php|tests/fixtures/Core/GraphDrilldownMarkup\.php)'
 run_php_probe tests/fixtures/Core/CardWidgetMarkup.php '^(lib/html\.php|tests/fixtures/Core/CardWidgetMarkup\.php)'
+run_php_probe tests/fixtures/Core/FormHelperEscaping.php '^(lib/html_form\.php|tests/fixtures/Core/FormHelperEscaping\.php)'
 run_php_probe tests/fixtures/Core/SpikekillMutationMatrix.php '^(lib/spikekill\.php|tests/fixtures/Core/SpikekillMutationMatrix\.php)'
 run_php_probe tests/fixtures/Core/RemoveSpikesHelp.php '^(cli/removespikes\.php|tests/fixtures/Core/RemoveSpikesHelp\.php)$'
 run_php_probe tests/fixtures/Core/AddDataQueryHelp.php '^(cli/add_data_query\.php|tests/fixtures/Core/AddDataQueryHelp\.php)$'
@@ -112,7 +114,7 @@ run_php_probe tests/fixtures/Core/FilterActionCoverage.php '^(lib/html_filter\.p
 run_php_probe tests/Unit/fixtures/document_direction_probe.php '^(include/global_languages\.php|include/top_general_header\.php|lib/auth\.php|tests/Unit/fixtures/(document_direction_probe|i18n_probe_bootstrap)\.php)'
 
 user_settings_realtime_files='^(auth_profile\.php|graph_realtime\.php|lib/(functions|html_tree|user_setting_validation)\.php|tests/fixtures/Core/UserSettingsAndRealtimeHardening\.php)$'
-for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied; do
+for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied tree-unpublished; do
 	run_php_probe tests/fixtures/Core/UserSettingsAndRealtimeHardening.php "$user_settings_realtime_files" "$mode"
 done
 
@@ -121,8 +123,8 @@ for mode in html json text ajax allowed denied plugins; do
 	run_php_probe tests/fixtures/Core/DisabledPluginAuthProbe.php "$disabled_plugin_auth_files" "$mode"
 done
 
-tree_device_template_files='^(lib/(aggregate|api_aggregate|api_device|api_graph|api_tree|html_tree|template)\.php|tests/fixtures/tree_device_template_aggregate_probe\.php)$'
-for scenario in tree_get_main tree_move_inherit tree_move_node tree_delete_and_sort host_graph_list host_branch_expand tree_level_graphing enable_devices delete_graphs resequence_graphs push_out_custom_data aggregate_member_ties aggregate_helpers; do
+tree_device_template_files='^(lib/(aggregate|api_aggregate|api_device|api_graph|api_tree|html_tree|template)\.php|tests/fixtures/tree_(device_template_aggregate_probe|right_pane_probe_stubs)\.php)$'
+for scenario in tree_get_main tree_move_inherit tree_move_node tree_delete_and_sort host_graph_list host_branch_expand tree_level_graphing enable_devices delete_graphs resequence_graphs push_out_custom_data aggregate_member_ties aggregate_helpers update_host_template grow_right_pane_tree; do
 	run_php_probe tests/fixtures/tree_device_template_aggregate_probe.php "$tree_device_template_files" "$scenario" > /dev/null
 done
 
