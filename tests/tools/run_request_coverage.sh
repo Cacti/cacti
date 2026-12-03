@@ -151,3 +151,14 @@ done
 run_php_probe tests/fixtures/Core/RealtimeDocumentShell.php '^(graph_realtime\.php|tests/fixtures/Core/RealtimeDocumentShell\.php)$' disabled
 
 run_php_probe tests/fixtures/Core/AdministrationHardening.php '^((settings|user_group_admin)\.php|cli/add_perms\.php|include/auth\.php|tests/fixtures/Core/AdministrationHardening\.php)$'
+
+script_server_loop_files='^(script_server\.php|tests/fixtures/Core/ScriptServerRequestLoop\.php)$'
+run_php_probe tests/fixtures/Core/ScriptServerRequestLoop.php "$script_server_loop_files" work
+run_php_probe tests/fixtures/Core/ScriptServerRequestLoop.php "$script_server_loop_files" standalone
+
+# The data query tests load their production functions as source slices and
+# need the disposable cacti_dq_test MariaDB database that the workflow provides.
+data_query_files='^(lib/(api_device|data_query|poller)\.php|poller_commands\.php|tests/(Helpers/DataQueryHarness\.php|fixtures/Core/DataQuery[A-Za-z]*\.php|integration/DataQueryReindexTest\.php|phpunit-data-query-integration\.xml|tools/run_data_query_coverage\.sh))$'
+if [[ -f tests/tools/run_data_query_coverage.sh ]] && grep -Eq "$data_query_files" <<< "$changed_paths"; then
+	bash tests/tools/run_data_query_coverage.sh "$CACTI_PR_COVERAGE_OUTPUT"
+fi
