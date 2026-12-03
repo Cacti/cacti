@@ -34,11 +34,15 @@ function get_vdef_item_value(mixed $vdef_item) : string {
 
 	$value = $vdef_item['value'];
 
-	return match ((int) $vdef_item['type']) {
-		1       => (string) ($vdef_functions[$value] ?? ''),
-		4, 6    => (string) ($value ?? ''),
-		default => '',
-	};
+	switch ((int) $vdef_item['type']) {
+		case 1:
+			return (string) ($vdef_functions[$value] ?? '');
+		case 4:
+		case 6:
+			return (string) ($value ?? '');
+		default:
+			return '';
+	}
 }
 
 /* get_vdef_item_name - resolves a single VDEF item into its text-based representation

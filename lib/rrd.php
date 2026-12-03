@@ -1479,7 +1479,9 @@ function rrdtool_select_best_fit_rra(array|false|null $rras, int|float $ds_step,
 		return null;
 	}
 
-	$now ??= time();
+	if ($now === null) {
+		$now = time();
+	}
 
 	$effective_start = ($graph_start < 0) ? ($now + $graph_start) : $graph_start;
 	$effective_end   = ($graph_end < 0) ? ($now + $graph_end) : $graph_end;
@@ -2328,8 +2330,11 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 
 						$cdef_rrd_step = (string) $rrd_step_cache[$cdef_ldi];
 					} else {
-						$poller_interval ??= (string) read_config_option('poller_interval');
-						$cdef_rrd_step     = $poller_interval;
+						if (!isset($poller_interval)) {
+							$poller_interval = (string) read_config_option('poller_interval');
+						}
+
+						$cdef_rrd_step = $poller_interval;
 					}
 
 					$cdef_string = str_replace(
@@ -2371,18 +2376,24 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 						}
 
 						if ($by_ds) {
-							$cdef_rpn_cache[$cf_id][$token][$item_ds_name] ??= rrdtool_build_cdef_magic_rpn(
-								$cdef_magic_index[$bucket][$cf_id][$item_ds_name] ?? [],
-								$cdef_time_now,
-								$is_count
-							);
+							if (!isset($cdef_rpn_cache[$cf_id][$token][$item_ds_name])) {
+								$cdef_rpn_cache[$cf_id][$token][$item_ds_name] = rrdtool_build_cdef_magic_rpn(
+									$cdef_magic_index[$bucket][$cf_id][$item_ds_name] ?? [],
+									$cdef_time_now,
+									$is_count
+								);
+							}
+
 							$magic_item[$token] = $cdef_rpn_cache[$cf_id][$token][$item_ds_name];
 						} else {
-							$cdef_rpn_cache[$cf_id][$token] ??= rrdtool_build_cdef_magic_rpn(
-								$cdef_magic_index[$bucket][$cf_id] ?? [],
-								$cdef_time_now,
-								$is_count
-							);
+							if (!isset($cdef_rpn_cache[$cf_id][$token])) {
+								$cdef_rpn_cache[$cf_id][$token] = rrdtool_build_cdef_magic_rpn(
+									$cdef_magic_index[$bucket][$cf_id] ?? [],
+									$cdef_time_now,
+									$is_count
+								);
+							}
+
 							$magic_item[$token] = $cdef_rpn_cache[$cf_id][$token];
 						}
 					}
