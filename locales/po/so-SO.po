@@ -10574,6 +10574,24 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "Marka la adeegsanayo xaqiijinta aasaasiga ah, haddii koontada aasaasiga ah ay u baahan tahay in loo beddelo koonto gelitaan oo kale, waxaad halkan ku cayimi kartaa fayl CSV ah si aad koontada aasaasiga ah ugu khariidayso koontada gelitaanka ee la rabo."
 
 #: include/global_settings.php
+#, fuzzy
+#| msgid "Web Basic Authentication"
+msgid "Enable Basic Authentication Logout"
+msgstr "Xaqiijinta Aasaasiga ah ee Web-ka"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr "Shuruudaha Adkaanta Koontada Maxalliga ah"
 
@@ -13010,7 +13028,7 @@ msgstr "Waxaa loogu soo galay sida %s"
 msgid "Edit Profile"
 msgstr "Wax ka beddel Astaanta"
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr "Ka bax"
 
@@ -16892,6 +16910,22 @@ msgstr "Ka-bixid Otomaatig ah"
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr "Fadlan xir biraawsarkaaga ama %1$sMar Kale Gal%2$s"
+
+#: logout.php
+#, fuzzy
+#| msgid "You have been logged out of Cacti due to a session timeout."
+msgid "You have been logged out of Cacti."
+msgstr "Waxaa lagaa saaray Cacti sababtoo ah waqtigii fadhigu wuu dhacay."
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+#, fuzzy
+#| msgid "Please close your browser or %sLogin Again%s"
+msgid "Please close your browser window to complete the logout."
 msgstr "Fadlan xir biraawsarkaaga ama %1$sMar Kale Gal%2$s"
 
 #: logout.php utilities.php
