@@ -18,7 +18,19 @@
  * numeric: saving 'normal' logged "contains an invalid value" and stored an empty value.
  */
 
-require_once dirname(__DIR__, 2) . '/lib/database.php';
+// Load only the helper: other unit tests define global stubs for lib/database.php functions.
+if (!function_exists('db_column_type_is_numeric')) {
+	$source = file_get_contents(dirname(__DIR__, 2) . '/lib/database.php');
+
+	if (!preg_match('/^function db_column_type_is_numeric\\(.*?^\\}\\n/ms', $source, $match)) {
+		throw new RuntimeException('db_column_type_is_numeric() not found in lib/database.php');
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'cacti-sql-save-');
+	file_put_contents($file, "<?php\n" . $match[0]);
+	require $file;
+	unlink($file);
+}
 
 test('numeric column types are numeric', function () {
 	foreach (array(
