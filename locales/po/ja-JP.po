@@ -20215,6 +20215,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "アクセスが拒否されました! ドメインテンプレートが設定されていません。管理者に連絡してください。"
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "合計タイプ"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "このデータクエリに関連付けられたデータソースのデータを収集するために使用されるデータ入力メソッド。"
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "グラフの詳細、ズーミングおよびデバッグユーティリティ"
 
