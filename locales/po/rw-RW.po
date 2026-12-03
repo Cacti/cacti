@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti 1.2.32\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-04 11:45-0800\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
 "PO-Revision-Date: 2026-11-24 18:25+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Kinyarwanda <developers@cacti.net>\n"
@@ -286,7 +286,8 @@ msgstr "[hindura: %s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "Igishushanyo cyegeranyijwe ntigihari"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "Ibisobanuro birambuye"
 
@@ -755,7 +756,7 @@ msgstr "Uburenganzira bwanzwe! Konti y'ukoresha yarahagaritswe."
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "Nta burenganzira ufite bwo kugera ku gice na kimwe cya Cacti. Vugana n'umuyobozi wawe."
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 msgid "Access Denied! User account locked."
 msgstr "Uburenganzira bwanzwe! Konti y'ukoresha yarafunzwe."
 
@@ -1075,6 +1076,10 @@ msgstr "Hagarika"
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Habayeho kugerageza kwinjiza amabwiriza ya SQL mu buryo bwikoresha bw'ibishushanyo"
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
 
 #: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
@@ -1461,7 +1466,9 @@ msgid "Notification Enabled"
 msgstr "Imenyesha rifunguye"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "Niba hashyizweho akamenyetso, igihe umuyoboro w'ikoreshaburyo bwikora usuzumwe, raporo izoherezwa kuri konti ya imeyili y'imenyesha."
 
 #: automation_networks.php
@@ -2951,8 +2958,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Umwanya wo kwinjirizamo <%1$s> usaba Kode y'ubwoko bwihariye \"%2$s\"."
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "Kanda 'Komeza' kugira ngo usibe uburyo bwo kwinjiza amakuru bukurikira"
 msgstr[1] "Kanda 'Komeza' kugira ngo usibe uburyo bwo kwinjiza amakuru bukurikira"
 
@@ -3931,7 +3941,9 @@ msgid "Data Source Item [%s]"
 msgstr "Ikigize inkomoko y'amakuru [%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "Iyi ndangagaciro yahagaritswe bitewe n'uko agaciro kayo gaturuka ku Gikoresho cyangwa ku kintu cyihariye cy'Isaba ry'amakuru gikurikirana amasano y'ingenzi y'Isaba ry'amakuru."
 
 #: data_templates.php
@@ -4098,9 +4110,9 @@ msgstr[1] "Iminota"
 msgid "2 Years (%s Average)"
 msgstr "Imyaka 2 (Impuzandengo ya %s)"
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "Ibisobanuro by'igishushanyo, ibikoresho byo kwagura no gukosora amakosa"
+#: graph.php include/global_settings.php lib/html.php
+msgid "Graph Actions"
+msgstr "Ibikorwa ku gishushanyo"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4110,9 +4122,9 @@ msgstr "Kohereza muri CSV"
 msgid "Edit Graph Template"
 msgstr "Hindura Inyandikorugero y'Igishushanyo"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "Kanda kugira ngo urebe iki Gishushanyo gusa mu gihe nyacyo"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "Igihe nyacyo"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4936,8 +4948,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "IBURIRA: Ipaji ya Cacti:%1$s y'ukoresha:%2$s yateye ikosa rikomeye %3$d!"
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr "Ipaji y'inyandiko '%1$s' ntiyashoboye kugerwaho. Urubuga rw'inyandiko za Cacti ntirubasha kugerwaho. Ikosa rya http ryari '%2$s'. Tekereza gukurura verisiyo yemewe kugira ngo ubone inyandiko nshya kandi uzishyire imbere muri sisitemu yawe."
 
 #: help.php
@@ -4954,8 +4967,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "Idosiye y'ubufasha %s ntiyabonetse ku rubuga rw'inyandiko za Cacti."
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr "Ipaji y'inyandiko '%s' ntiyashoboye kugerwaho imbere muri sisitemu."
 
 #: host.php
@@ -5500,9 +5514,29 @@ msgstr "Uburenganzira bwimwe"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "Niba utekereza ko ari ikosa. Nyamuneka vugana n'umuyobozi wawe wa Cacti."
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "Ntabwo wemerewe kugera kuri iki gice cya Cacti."
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "Hisha ibyahagaritswe"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "Niba utekereza ko ari ikosa. Nyamuneka vugana n'umuyobozi wawe wa Cacti."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -6180,7 +6214,7 @@ msgstr "Iyemeza ry'umwirondoro ryubatswemo"
 msgid "Web Basic Authentication"
 msgstr "Kwemeza umwirondoro k'ibanze kwa Web"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "Iyemeza ry'umwirondoro rya LDAP"
 
@@ -8200,7 +8234,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "Imiterere y'umurongo ngenderwaho w'iburyo (--right-axis-format &lt;format&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "Ku buryo busanzwe, imiterere y'inyandiko z'imirongo ngenderwaho igenwa mu buryo bwikora. Niba ushaka kubikora ubwawe, koresha iri hitamo hamwe n'ibipimo bya %lf bimwe n'ibyo uzi mu mabwiriza ya PRINT na GPRINT."
 
@@ -9775,7 +9809,9 @@ msgid "Ping Type"
 msgstr "Ubwoko bwa Ping"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "Ubwoko bwa Ping mbanziriza ku bikoresho bishya byose.</i>"
 
 #: include/global_settings.php
@@ -10735,8 +10771,10 @@ msgstr "Gushoboza cyangwa guhagarika iyohereza ahandi rya LDAP. Iyo rihagaritswe
 msgid "Mode"
 msgstr "Uburyo"
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+#, fuzzy
+#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "Uburyo Cacti izagerageza kwemeza umwirondoro kuri seriveri ya LDAP.<blockquote><i>Nta gushakisha</i> - Nta gushakisha Izina Ritandukanya (DN) kubaho, ahubwo igerageza guhuza ikoresheje imiterere y'Izina Ritandukanya (DN) yatanzwe.<br><br><i>Gushakisha mu buryo butazwi</i> - Igerageza gushakisha izina ry'ukoresha mu bubiko bwa LDAP binyuze mu guhuza mu buryo butazwi kugira ngo ibone Izina Ritandukanya (DN) ry'ukoresha.<br><br><i>Gushakisha mu buryo bwihariye</i> - Igerageza gushakisha izina ry'ukoresha mu bubiko bwa LDAP ikoresheje Izina Ritandukanya (DN) ryihariye n'Ijambobanga ryihariye mu guhuza kugira ngo ibone Izina Ritandukanya (DN) ry'ukoresha.<br><br><i>Amagambobanga akoreshwa rimwe (OTP/MFA)</i> - Cacti ihuza ijambobanga ry'ukoresha rimwe gusa, mu gihe cyo kwemeza umwirondoro bwa nyuma.  <i>Nta gushakisha</i> ntishakisha mu bubiko kandi ihuza mu buryo butaziguye ikoresheje inyandikorugero y'Izina Ritandukanya (DN), bityo ikaba yizewe kuri OTP igihe inyandikorugero ya DN yonyine igaragaza ukoresha.  Iyo gushakisha mu bubiko bikenewe kugira ngo DN iboneke, koresha <i>Gushakisha mu buryo bwihariye</i> hamwe na konti ya serivisi yabigenewe (cyangwa <i>Gushakisha mu buryo butazwi</i> aho ububiko bubyemera) kugira ngo ishakisha ritigera rikoresha kode y'ukoresha ikoreshwa rimwe.  Kugira ngo imikoreshereze ya OTP yihanganire ibibazo, koresha izina rimwe rya DNS load balancer mu mwanya wa Server(s) aho gukoresha urutonde rwa seriveri nyinshi zitandukanyijwe n'umwanya, ibyo byakongera kugerageza guhuza hakoreshejwe ijambobanga rikoreshwa rimwe ryamaze gukoreshwa."
 
 #: include/global_settings.php user_domains.php
@@ -11512,6 +11550,18 @@ msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile. 
 msgstr "Iyo SpikeKill isibye amazamuka akabije mu bishushanyo, ikora ikopi y'umutekano ya RRDfile. Aya madosiye y'ikopi y'umutekano agomba kubikwa igihe kingana iki?"
 
 #: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr "Erekana ibikorwa ku gishushanyo mu bikubiyemo byikunze cyangwa nk'udushushondanga tugaragara buri gihe iruhande rwa buri gishushanyo."
+
+#: include/global_settings.php
+msgid "Collapsed Menu"
+msgstr "Ibikubiyemo byikunze"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr "Udushushondanga tugaragara buri gihe"
+
+#: include/global_settings.php
 msgid "Default View Mode"
 msgstr "Uburyo bwo kureba busanzwe"
 
@@ -11856,6 +11906,10 @@ msgstr "Inzira ya %s"
 #: install/functions.php
 msgid "New Poller"
 msgstr "Poller nshya"
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr "Ntibishobotse gutangiza amagenamiterere y'ishyiramo. Suzuma ububiko bw'amakuru wongere ugerageze."
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12234,16 +12288,6 @@ msgstr "Kwemeza umwirondoro kw'ibanze ku rubuga (Web Basic Authentication) kwash
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr "%s yemejwe na seriveri ya Web, ariko abakoresha b'Icyitegererezo n'Abashyitsi bombi ntibashyizwe muri Cacti."
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "Kwinjira byangiwe! Ikosa ryo gushakisha muri LDAP: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "Kwinjira byangiwe! Ikosa rya LDAP: %s"
 
 #: lib/auth.php
 msgid "Access Denied!  No password provided by user."
@@ -12683,6 +12727,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr "Gukora SNMP walk ku rutonde rw'indekisi @ '%1$s' Umubare w'indekisi: %2$s"
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr "Nta makuru ya SNMP yagarutse"
 
@@ -13117,24 +13165,12 @@ msgid "Data Query:"
 msgstr "Ishakisha ry'amakuru:"
 
 #: lib/html.php
-msgid "Graph Actions"
-msgstr "Ibikorwa ku gishushanyo"
-
-#: lib/html.php
 msgid "Time View"
 msgstr "Igaragaza ry'igihe"
 
 #: lib/html.php
 msgid "Edit Device"
 msgstr "Hindura igikoresho"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "Igihe nyacyo"
-
-#: lib/html.php
-msgid "Stop Realtime"
-msgstr "Hagarika igihe nyacyo"
 
 #: lib/html.php
 msgid "Kill Spikes"
@@ -13251,6 +13287,10 @@ msgstr "Imigaragarire y'igishushanyo cy'igihe"
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "Ibisubizo bya SpikeKill"
+
+#: lib/html.php
+msgid "Stop Realtime"
+msgstr "Hagarika igihe nyacyo"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13547,6 +13587,16 @@ msgstr "Koresha muyunguruzo ku mbonerahamwe"
 #: lib/html_filter.php
 msgid "Reset filter to default values"
 msgstr "Subiza muyunguruzo ku ndangagaciro zisanzwe"
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "Siba ibyayunguruwe"
 
 #: lib/html_form.php
 msgid "File Found"
@@ -14284,6 +14334,12 @@ msgstr "igifuniko cy'umuyoboro w'amakuru (stream wrapper) cyanzwe"
 #: lib/import.php
 msgid "path traversal rejected"
 msgstr "kurenga inzira y'ububiko (path traversal) byanzwe"
+
+#: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "ntibibaho"
 
 #: lib/import.php
 msgid "written"
@@ -16316,6 +16372,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr "Ububiko bwose InnoDB ikoresha mu kubika by'agateganyo amakuru y'imbonerahamwe na indeksi."
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr "Bayite; akenshi iba 25%-80% y'ububiko bwose bwa sisitemu."
 
@@ -17611,6 +17668,10 @@ msgid "Test Database Connection"
 msgstr "Gerageza ihuza ry'ububikoshingiro"
 
 #: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
+
+#: pollers.php
 msgid "Collector Name"
 msgstr "Izina rya Mukusanya amakuru"
 
@@ -18887,17 +18948,26 @@ msgstr[0] "Hagarika idomeni y'abakoresha"
 msgstr[1] "Hagarika amadomeni y'abakoresha"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "Kanda 'Komeza' kugira ngo ushoboze Ikibanza cy'Umukoresha gikurikira."
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "Kanda 'Komeza' kugira ngo ushoboze Ikibanza cy'Umukoresha gikurikira."
+msgstr[1] "Kanda 'Komeza' kugira ngo ushoboze Ikibanza cy'Umukoresha gikurikira."
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "Shoboza idomeni y'abakoresha"
 msgstr[1] "Shoboza amadomeni y'abakoresha"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "Kanda 'Komeza' kugira ngo ugire Ikibanza cy'Umukoresha gikurikira icy'ibanze."
 
 #: user_domains.php
@@ -18948,10 +19018,6 @@ msgstr "Verisiyo ya porotokole seriveri ishyigikira."
 #: user_domains.php
 msgid "Encryption that the server supports. TLS is only supported by Protocol Version 3."
 msgstr "Uburyo bwo gushyira amakuru mu ibanga seriveri ishyigikira. TLS ishyigikirwa gusa na Verisiyo ya Porotokole ya 3."
-
-#: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "Uburyo Cacti izagerageza kwemeza umwirondoro kuri seriveri ya LDAP.<blockquote><i>Nta gushakisha</i> - Nta gushakisha Izina Riranga (DN) bibaho, igerageza gusa guhuza ikoresheje imiterere y'Izina Riranga (DN) yatanzwe.<br><br><i>Gushakisha bitazwi</i> - Igerageza gushakisha izina ry'ukoresha mu bubiko bwa LDAP ikoresheje guhuza kutazwi kugira ngo ibone Izina Riranga (DN) ry'ukoresha.<br><br><i>Gushakisha kwihariye</i> - Igerageza gushakisha izina ry'ukoresha mu bubiko bwa LDAP ikoresheje Izina Riranga (DN) ryihariye n'Ijambobanga ryihariye mu guhuza kugira ngo ibone Izina Riranga (DN) ry'ukoresha.<br><br><i>Amagambobanga akoreshwa rimwe (OTP/MFA)</i> - Cacti ihuza ijambobanga ry'ukoresha rimwe gusa, mu gihe cyo kwemeza umwirondoro bwa nyuma. <i>Nta gushakisha</i> ntikora ishakisha mu bubiko kandi ihuza mu buryo butaziguye ikoresheje inyandikorugero ya Izina Riranga (DN), bityo ikaba yizewe kuri OTP igihe inyandikorugero ya DN yonyine igaragaza ukoresha. Iyo gushakisha mu bubiko bikenewe kugira ngo haboneke DN, koresha <i>Gushakisha kwihariye</i> hamwe na konti ya serivisi yihariye (cyangwa <i>Gushakisha bitazwi</i> aho ububiko bubyemera) kugira ngo ishakisha ritigera rikoresha kode y'ukoresha ikoreshwa rimwe. Ku mikoreshereze ihamye ya OTP, koresha izina rimwe rya DNS igabanya umutwaro mu mwanya wa Seriveri aho gukoresha urutonde rwa seriveri nyinshi zitandukanyijwe n'umwanya, ibyo bikaba byakongera kugerageza guhuza hakoreshejwe ijambobanga rikoreshwa rimwe ryamaze gukoreshwa."
 
 #: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
@@ -19368,6 +19434,7 @@ msgid "Max Total Memory Possible"
 msgstr "Ububiko bwose bushoboka bwa ntarengwa"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr "Gabanya ububiko bwa MySQL/MariaDB bujye munsi ya 80% by'ububiko bwa sisitemu.  Bika ububiko bw'agateganyo bw'inyongera kuri RRDfiles niba ububiko bw'amakuru buri kuri sisitemu imwe na RRDfiles.  Reba Igiteranyo cy'ibanze n'icy'abakiriya hasi aho kugira ngo usobanukirwe uburyo bwo kubara."
 
@@ -20111,18 +20178,40 @@ msgstr "Umubare w'Inyandikorugero z'Ibishushanyo zikoresha iyi VDEF."
 msgid "No VDEFs"
 msgstr "Nta VDEF zihari"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr "Erekana ibikorwa ku gishushanyo mu bikubiyemo byikunze cyangwa nk'udushushondanga tugaragara buri gihe iruhande rwa buri gishushanyo."
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domain"
+msgid "Domain %s"
+msgstr "Indomayini"
 
-#: include/global_settings.php
-msgid "Collapsed Menu"
-msgstr "Ibikubiyemo byikunze"
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
-msgstr "Udushushondanga tugaragara buri gihe"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr "Ntibishobotse gutangiza amagenamiterere y'ishyiramo. Suzuma ububiko bw'amakuru wongere ugerageze."
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "Kwinjira byangiwe! Inyandikorugero ya domaine ntabwo yateguwe. Nyamuneka vugana n'Umuyobozi wa sisitemu wawe."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "Ibisobanuro by'igishushanyo, ibikoresho byo kwagura no gukosora amakosa"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "Kanda kugira ngo urebe iki Gishushanyo gusa mu gihe nyacyo"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "Kwinjira byangiwe! Ikosa ryo gushakisha muri LDAP: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "Kwinjira byangiwe! Ikosa rya LDAP: %s"
+
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "Uburyo Cacti izagerageza kwemeza umwirondoro kuri seriveri ya LDAP.<blockquote><i>Nta gushakisha</i> - Nta gushakisha Izina Riranga (DN) bibaho, igerageza gusa guhuza ikoresheje imiterere y'Izina Riranga (DN) yatanzwe.<br><br><i>Gushakisha bitazwi</i> - Igerageza gushakisha izina ry'ukoresha mu bubiko bwa LDAP ikoresheje guhuza kutazwi kugira ngo ibone Izina Riranga (DN) ry'ukoresha.<br><br><i>Gushakisha kwihariye</i> - Igerageza gushakisha izina ry'ukoresha mu bubiko bwa LDAP ikoresheje Izina Riranga (DN) ryihariye n'Ijambobanga ryihariye mu guhuza kugira ngo ibone Izina Riranga (DN) ry'ukoresha.<br><br><i>Amagambobanga akoreshwa rimwe (OTP/MFA)</i> - Cacti ihuza ijambobanga ry'ukoresha rimwe gusa, mu gihe cyo kwemeza umwirondoro bwa nyuma. <i>Nta gushakisha</i> ntikora ishakisha mu bubiko kandi ihuza mu buryo butaziguye ikoresheje inyandikorugero ya Izina Riranga (DN), bityo ikaba yizewe kuri OTP igihe inyandikorugero ya DN yonyine igaragaza ukoresha. Iyo gushakisha mu bubiko bikenewe kugira ngo haboneke DN, koresha <i>Gushakisha kwihariye</i> hamwe na konti ya serivisi yihariye (cyangwa <i>Gushakisha bitazwi</i> aho ububiko bubyemera) kugira ngo ishakisha ritigera rikoresha kode y'ukoresha ikoreshwa rimwe. Ku mikoreshereze ihamye ya OTP, koresha izina rimwe rya DNS igabanya umutwaro mu mwanya wa Seriveri aho gukoresha urutonde rwa seriveri nyinshi zitandukanyijwe n'umwanya, ibyo bikaba byakongera kugerageza guhuza hakoreshejwe ijambobanga rikoreshwa rimwe ryamaze gukoreshwa."
