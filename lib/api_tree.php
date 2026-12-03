@@ -827,7 +827,8 @@ function api_tree_item_save($id, $tree_id, $type, $parent_tree_item_id, $title, 
 		if ($tree_item_id) {
 			raise_message(1);
 
-			api_tree_sort_branch($tree_item_id, $tree_id, true, false);
+			// Recurse: a branch edited to inherit its sort order must re-sort its existing children.
+			api_tree_sort_branch($tree_item_id, $tree_id, true, true);
 		} else {
 			raise_message(2);
 		}

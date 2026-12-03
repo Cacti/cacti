@@ -482,6 +482,59 @@ PHP);
 	expect($result['recursive_updates'])->toHaveCount(2);
 });
 
+test('api_tree_item_save re-sorts the existing children of a branch edited to inherit its sort order', function () use ($repoRoot) : void {
+	$libFile = var_export($repoRoot . '/lib/api_tree.php', true);
+
+	$result = pr4RunPhpProbe(<<<PHP
+define('TREE_ORDERING_INHERIT', 0);
+define('TREE_ORDERING_NONE', 1);
+define('TREE_ORDERING_ALPHABETIC', 2);
+define('TREE_ORDERING_NUMERIC', 3);
+define('TREE_ORDERING_NATURAL', 4);
+define('TREE_ITEM_TYPE_HEADER', 1);
+
+\$GLOBALS['batch_updates'] = [];
+
+function cacti_log(\$msg, \$out = false) {}
+function input_validate_input_number(&\$v) { return true; }
+function form_input_validate(\$v, \$name, \$regex, \$allow_null, \$field_id) { return \$v; }
+function is_error_message() { return false; }
+function raise_message(\$id) {}
+function set_config_option(\$k, \$v) {}
+function sql_save(\$save, \$table) { return 100; }
+function db_fetch_cell_prepared(\$sql, \$params = []) { return TREE_ORDERING_ALPHABETIC; }
+function db_fetch_row_prepared(\$sql, \$params = []) {
+	return (\$params[0] == 200) ? ['parent' => 100, 'graph_tree_id' => 1] : ['parent' => 0, 'graph_tree_id' => 1];
+}
+function db_fetch_assoc_prepared(\$sql, \$params = []) {
+	if (str_contains(\$sql, 'MIN(id) AS first_child')) {
+		return [['parent' => 100, 'first_child' => 200]];
+	}
+	if (str_contains(\$sql, 'SELECT id, title, position, sort_children_type')) {
+		// Rows are returned in the SQL ORDER BY title order, with stale positions.
+		return match ((int) \$params[0]) {
+			0       => [['id' => 100, 'title' => 'Branch', 'position' => 1, 'sort_children_type' => TREE_ORDERING_INHERIT]],
+			100     => [['id' => 201, 'title' => 'Alpha', 'position' => 2, 'sort_children_type' => TREE_ORDERING_NONE],
+				['id' => 200, 'title' => 'Zulu', 'position' => 1, 'sort_children_type' => TREE_ORDERING_NONE]],
+			default => [],
+		};
+	}
+	return [];
+}
+function db_execute(\$sql) { \$GLOBALS['batch_updates'][] = \$sql; }
+
+require_once $libFile;
+
+\$saved = api_tree_item_save(100, 1, TREE_ITEM_TYPE_HEADER, 0, 'Branch', 0, 0, 0, 0, TREE_ORDERING_INHERIT, '');
+
+echo json_encode(['saved' => \$saved, 'updates' => \$GLOBALS['batch_updates']]);
+PHP);
+
+	expect($result['saved'])->toBe(100);
+	expect($result['updates'])->toHaveCount(1);
+	expect($result['updates'][0])->toContain('CASE id WHEN 201 THEN 1 WHEN 200 THEN 2 END');
+});
+
 /* =========================================================================
  * 2. lib/html_tree.php: graph listing, batch lookups, status class match
  * ========================================================================= */
