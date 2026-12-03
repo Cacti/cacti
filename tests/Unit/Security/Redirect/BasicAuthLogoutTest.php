@@ -124,6 +124,7 @@ test('logout without a valid request token keeps the session and asks to confirm
 	expect($res['headers'])->toBe([]);
 	expect($res['auth_page'])->toBe(['section' => 'logout', 'legend' => 'Logout', 'title' => 'Logout of Cacti and your identity provider?']);
 	expect($res['page'])->toContain("<button type='submit'")
+		->toContain("formaction='logout.php?action=logout'")
 		->toContain('<a href="index.php">Cancel</a>')
 		->not->toContain('idp.example.com');
 })->with([
@@ -142,6 +143,18 @@ test('a bare logout.php from a recovery path ends only the Cacti session, even w
 	'no token'   => [[]],
 	'with token' => [['request' => ['__csrf_magic' => 'probe-token/abc+123']]],
 ]);
+
+test('the admin lockout is released by the SLO logout but kept while asking to confirm', function () {
+	$probe = dirname(__DIR__, 3) . '/fixtures/Core/BasicAuthLogoutProbe.php';
+
+	$logout = cacti_test_isolated_probe($probe, ['logout-link']);
+	expect($logout['unlocked'])->toBeTrue();
+	expect($logout['headers'])->toBe(['Location: https://idp.example.com/slo']);
+
+	$confirm = cacti_test_isolated_probe($probe, ['logout-confirm']);
+	expect($confirm['unlocked'])->toBeFalse();
+	expect($confirm['destroyed'])->toBe(0);
+});
 
 test('logout without SLO enabled keeps returning to index.php', function () {
 	$res = basic_logout_probe(['options' => basic_logout_options(['basic_auth_logout' => '']), 'action' => 'logout', 'request' => ['__csrf_magic' => 'probe-token/abc+123']]);

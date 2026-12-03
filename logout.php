@@ -77,9 +77,10 @@ if (!$slo_confirm && api_plugin_hook_function('custom_logout_message', OPER_MODE
 }
 
 if ($slo_confirm) {
-	// The guard adds the request token to this local POST form
+	// The guard adds the request token to this local POST form. The button posts to
+	// action=logout so a rejected token redirects back to this confirmation.
 	html_auth_header('logout', __('Logout of Cacti'), __('Logout'), __('Logout of Cacti and your identity provider?'));
-	print "<tr><td><button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' value='logout'>" . __esc('Logout') . '</button> [<a href="index.php">' . __('Cancel') . '</a>]</td></tr>';
+	print "<tr><td><button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' formaction='logout.php?action=logout' value='logout'>" . __esc('Logout') . '</button> [<a href="index.php">' . __('Cancel') . '</a>]</td></tr>';
 	html_auth_footer('logout', '', '');
 } elseif (grv('action') == 'slo') {
 	html_auth_header('logout', __('Logout of Cacti'), __('Logout'), __('You have been logged out of Cacti.'));

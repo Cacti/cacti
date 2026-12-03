@@ -16,6 +16,9 @@
  * Runs the unchanged Web Basic Single Logout code from lib/auth.php,
  * draw_login_status() and logout.php for one scenario, and reports the
  * redirect, the session teardown, the rendered page and the user menu.
+ *
+ * The scenario is a JSON object, or the name of one of the scenarios below,
+ * which the coverage runners use to exercise every changed line.
  */
 
 namespace CactiBasicAuthLogoutProbe;
@@ -26,10 +29,29 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
-require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+require dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
-$root     = dirname(__DIR__, 3);
-$scenario = json_decode($argv[1] ?? '{}', true, 8, JSON_THROW_ON_ERROR);
+const PROBE_TOKEN = 'probe-token/abc+123';
+
+$root    = dirname(__DIR__, 3);
+$enabled = ['auth_method' => '2', 'basic_auth_logout' => 'on', 'basic_auth_logout_url' => 'https://idp.example.com/slo'];
+$lockout = ['admin_user' => '7', 'cacti_lockout_status' => '{"session":"probe-session"}'];
+$named   = [
+	'validate'       => ['mode' => 'validate', 'urls' => ['ok' => 'https://idp.example.com/slo', 'empty' => '', 'array' => [], 'invalid' => 'not a url', 'scheme' => 'ftp://idp.example.com/slo']],
+	'menu-basic'     => ['mode' => 'menu', 'options' => $enabled],
+	'menu-basic-off' => ['mode' => 'menu', 'options' => ['auth_method' => '2']],
+	'menu-builtin'   => ['mode' => 'menu', 'options' => ['auth_method' => '1']],
+	'menu-guest'     => ['mode' => 'menu', 'guest' => 7, 'options' => $enabled],
+	'logout-link'    => ['action' => 'logout', 'options' => $enabled + $lockout, 'request' => ['__csrf_magic' => PROBE_TOKEN]],
+	'logout-post'    => ['action' => 'logout', 'method' => 'POST', 'options' => $enabled, 'request' => ['__csrf_magic' => PROBE_TOKEN]],
+	'logout-confirm' => ['action' => 'logout', 'options' => $enabled + $lockout],
+	'logout-bare'    => ['action' => '', 'options' => $enabled],
+	'slo'            => ['action' => 'slo', 'options' => $enabled],
+	'timeout'        => ['action' => 'timeout', 'options' => $enabled],
+];
+$argument = $argv[1] ?? '{}';
+$scenario = $named[$argument] ?? json_decode($argument, true, 8, JSON_THROW_ON_ERROR);
 
 \define('OPER_MODE_NATIVE', 0);
 \define('OPER_MODE_RESKIN', 1);
@@ -38,9 +60,7 @@ $scenario = json_decode($argv[1] ?? '{}', true, 8, JSON_THROW_ON_ERROR);
 \define('CACTI_PATH_URL', '/cacti/');
 \define('CACTI_VERSION', '1.3.0');
 
-const PROBE_TOKEN = 'probe-token/abc+123';
-
-$GLOBALS['probe'] = ['headers' => [], 'destroyed' => 0, 'auth_page' => null];
+$GLOBALS['probe'] = ['headers' => [], 'destroyed' => 0, 'auth_page' => null, 'unlocked' => false];
 
 final class CactiCsrfGuard {
 	public const INPUT_NAME = '__csrf_magic';
@@ -56,6 +76,14 @@ final class CactiCsrfGuard {
 
 function csrf_guard() : CactiCsrfGuard {
 	return new CactiCsrfGuard();
+}
+
+function session_id() {
+	return 'probe-session';
+}
+
+function set_config_option($name, $value) {
+	$GLOBALS['probe']['unlocked'] = ($name == 'cacti_lockout_status' && $value === '');
 }
 
 function csrf_check(bool $fatal = true) : bool {
@@ -143,6 +171,7 @@ $GLOBALS['probe_request'] = $scenario['request'] ?? [];
 $GLOBALS['probe_guest']   = $scenario['guest'] ?? 0;
 
 $_SERVER['REQUEST_METHOD'] = $scenario['method'] ?? 'GET';
+$_SESSION                  = [SESS_USER_ID => 7];
 
 if (($scenario['mode'] ?? '') == 'validate') {
 	$result = [];
@@ -157,8 +186,6 @@ if (($scenario['mode'] ?? '') == 'validate') {
 }
 
 if (($scenario['mode'] ?? '') == 'menu') {
-	$_SESSION = [SESS_USER_ID => 7];
-
 	ob_start();
 	draw_login_status();
 
@@ -176,6 +203,7 @@ register_shutdown_function(static function () : void {
 	print json_encode([
 		'headers'   => $GLOBALS['probe']['headers'],
 		'destroyed' => $GLOBALS['probe']['destroyed'],
+		'unlocked'  => $GLOBALS['probe']['unlocked'],
 		'auth_page' => $GLOBALS['probe']['auth_page'],
 		'page'      => $page,
 	], JSON_THROW_ON_ERROR) . "\n";
