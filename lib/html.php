@@ -3615,11 +3615,12 @@ function card_sparkline($values, $label, $severity = 'none') {
 
 	$polyline = implode(' ', $line);
 
-	return '<div class="ccSpark">'
-		. '<svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape($label) . '">'
+	$svg = '<svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape($label) . '">'
 		. '<polygon class="ccSparkArea ccSparkArea--' . $sev . '" points="0,28 ' . $polyline . ' 100,28" />'
 		. '<polyline class="ccSparkLine ccSparkLine--' . $sev . '" points="' . $polyline . '" fill="none" vector-effect="non-scaling-stroke" />'
-		. '</svg></div>';
+		. '</svg>';
+
+	return '<div class="ccSpark">' . $svg . '</div>';
 }
 
 /**
