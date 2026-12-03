@@ -18,7 +18,7 @@
  * write, so a caller-supplied string stays text in its HTML or JavaScript
  * context. form_callback() and form_continue_confirmation() need the database
  * and the page shell, so tests/fixtures/Core/FormHelperEscaping.php checks
- * them with those replaced.
+ * them, and the other helpers again, with those replaced.
  */
 
 namespace CactiFormHelperEscapingTest;
@@ -73,7 +73,7 @@ test('a template_drop_array field writes its display value as text', function ()
 	expect($html)->toContain('<em>x&apos;&gt;&lt;b id=injected&gt;</em>')->and($html)->not->toContain('<b id=injected>');
 });
 
-test('form_callback and form_continue_confirmation encode their output', function () {
+test('the form helper escaping fixture passes every check', function () {
 	$pipes   = [];
 	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/FormHelperEscaping.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
@@ -82,5 +82,5 @@ test('form_callback and form_continue_confirmation encode their output', functio
 	fclose($pipes[1]);
 	fclose($pipes[2]);
 	expect(proc_close($process))->toBe(0, $output . $errors)->and($errors)->toBe('');
-	expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(2);
+	expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(6);
 });

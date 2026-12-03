@@ -2,10 +2,11 @@
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 /*
- * form_callback() and form_continue_confirmation() encode the class, the
- * 'none' entry, the hidden action fields and the cancel target they write.
- * The helpers and the real encoders are loaded unchanged; only the page shell,
- * configuration, translation and database are replaced.
+ * The form helpers encode the class, names, option values, the 'none' entry,
+ * the accept list, a template_drop_array display value, the hidden action
+ * fields, the confirm title and the cancel target they write. The helpers and
+ * the real encoders are loaded unchanged; only the page shell, configuration,
+ * translation and database are replaced.
  */
 
 namespace Cacti\Test\FormHelperEscaping;
@@ -27,16 +28,20 @@ foreach (['html_escape', 'htmle', 'html_escape_attr'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/html.php', $function, __NAMESPACE__);
 }
 
-foreach (['cacti_js_encode', 'cacti_sizeof'] as $function) {
+foreach (['cacti_js_encode', 'cacti_sizeof', 'cacti_count'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
 
-foreach (['form_callback', 'form_continue_confirmation'] as $function) {
+foreach (['draw_edit_control', 'form_file', 'form_hidden_box', 'form_dropdown', 'form_dropicon', 'form_callback', 'form_multi_dropdown', 'form_continue_confirmation'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/html_form.php', $function, __NAMESPACE__);
 }
 
 if (!defined('SESS_ERROR_FIELDS')) {
 	define('SESS_ERROR_FIELDS', 'sess_error_fields');
+}
+
+if (!defined('SESS_FIELD_VALUES')) {
+	define('SESS_FIELD_VALUES', 'sess_field_values');
 }
 
 function __($text) {
@@ -53,6 +58,9 @@ function read_config_option($name) {
 }
 function db_fetch_assoc($sql) {
 	return [];
+}
+function db_fetch_cell_prepared($sql, $params = []) {
+	return '';
 }
 function html_create_list($form_data, $column_display, $column_id, $prev_val) {
 }
@@ -78,6 +86,41 @@ function check(bool $condition, string $message) : void {
 		throw new \RuntimeException($message);
 	}
 }
+
+ob_start();
+form_dropdown('f', [], '', '', '', $markup, '');
+form_dropicon('f', [], '', '', '', $markup, '');
+$html = (string) ob_get_clean();
+
+check(!str_contains($html, '<b id=injected>'), 'a dropdown wrote markup');
+check(substr_count($html, '&lt;b id=injected&gt;</option>') === 2, 'a dropdown did not encode the none entry');
+$passed++;
+
+ob_start();
+form_file("f'x", 30, $markup);
+$html = (string) ob_get_clean();
+
+check(str_contains($html, "for='f&apos;x'") && str_contains($html, "id='f&apos;x' name='f&apos;x'"), 'form_file did not encode its name');
+check(str_contains($html, "accept='$encoded'"), 'form_file did not encode the accept list');
+$passed++;
+
+ob_start();
+form_multi_dropdown("f'x", [$markup => 'One'], [], 'id', 'multiselect ' . $markup);
+$html = (string) ob_get_clean();
+
+check(!str_contains($html, '<b id=injected>'), 'form_multi_dropdown wrote markup');
+check(str_contains($html, "id='f&apos;x' name='f&apos;x[]'"), 'form_multi_dropdown did not encode its name');
+check(str_contains($html, "<option value='$encoded'>One</option>"), 'form_multi_dropdown did not encode an option value');
+$passed++;
+
+$field = ['method' => 'template_drop_array', 'array' => [1 => $markup], 'value' => 1];
+
+ob_start();
+draw_edit_control('f', $field);
+$html = (string) ob_get_clean();
+
+check(str_contains($html, "<em>$encoded</em>"), 'template_drop_array did not encode its display value');
+$passed++;
 
 ob_start();
 form_callback('f', 'SELECT 1', 'name', 'id', '', '', '', $markup, '', $markup);

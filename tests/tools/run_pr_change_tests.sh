@@ -34,6 +34,9 @@ fi
 if [[ -f tests/fixtures/Core/AddDataQueryHelp.php ]]; then
 	run_probe AddDataQueryHelp.php AddDataQueryHelp
 fi
+if [[ -f tests/fixtures/Core/FormHelperEscaping.php ]]; then
+	run_probe FormHelperEscaping.php FormHelperEscaping
+fi
 if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
 	for mode in auth-changepassword add-device reports-edit; do
 		run_probe RowGuardMatrix.php "row-guard-$mode" "$mode"
