@@ -159,7 +159,7 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
 		}
 
 		if ($url_or_buttons != '' && !is_array($url_or_buttons)) {
-			print "<span class='cactiFilterAdd' title='$add_label'><a class='linkOverDark' href='" . htmle($url_or_buttons) . "'><i class='ti ti-plus plusAdd'></i></a></span>";
+			print "<span class='cactiFilterAdd' title='" . htmle($add_label) . "'><a class='linkOverDark' href='" . htmle($url_or_buttons) . "'><i class='ti ti-plus plusAdd'></i></a></span>";
 		} else {
 			if (is_array($url_or_buttons)) {
 				if (cacti_sizeof($url_or_buttons)) {
