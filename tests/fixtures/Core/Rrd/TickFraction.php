@@ -2,11 +2,27 @@
 // Copyright (C) 2026 The Cacti Group. GPL-2.0-or-later.
 
 require dirname(__DIR__, 3) . '/Helpers/FixtureCoverage.php';
-require dirname(__DIR__, 3) . '/bootstrap-unit.php';
-require_once CACTI_PATH_LIBRARY . '/rrd.php';
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
+$root = dirname(__DIR__, 4);
+require_once $root . '/include/global_constants.php';
+require_once $root . '/lib/rrd_graph_item.php';
+
+// Load only what the TICK case calls; the full application makes the coverage dump too large.
+cacti_fixture_source_function($root . '/lib/rrd.php', 'rrdtool_escape_string', '');
+
+/** Escape a legend for HTML the way lib/html.php does. */
+function htmle(mixed $string) : string {
+	return htmlspecialchars((string) $string, ENT_QUOTES | ENT_HTML5, 'UTF-8', false);
+}
+
+/** Quote one shell argument the way lib/functions.php does on Unix. */
+function cacti_escapeshellarg(string $string, bool $quote = true) : string {
+	return escapeshellarg($string);
+}
 
 // Compile the TICK case at its original line numbers so coverage maps back to lib/rrd.php.
-$file   = CACTI_PATH_LIBRARY . '/rrd.php';
+$file   = $root . '/lib/rrd.php';
 $source = file_get_contents($file);
 
 if (!preg_match('/case GRAPH_ITEM_TYPE_TIC:\n(\s*\$_fraction .*?)\n\s*break;/s', $source, $match, PREG_OFFSET_CAPTURE)) {
