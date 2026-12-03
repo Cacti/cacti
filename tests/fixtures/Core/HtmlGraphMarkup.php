@@ -53,20 +53,40 @@ $GLOBALS['hgm_graph'] = [
 ];
 
 // --- Stubbed I/O boundaries -------------------------------------------------
-function html_graph_single_validate() {}
-function html_graph_check_access() {}
-function html_graph_get_info() { return ['rras' => $GLOBALS['hgm_rras'], 'title' => $GLOBALS['hgm_graph']['title_cache']]; }
-function get_current_page() { return 'graph.php'; }
-function top_header() {}
-function top_graph_header() {}
-function general_header() {}
-function bottom_footer() {}
-function html_start_box() {}
-function html_end_box() {}
-function api_plugin_hook_function($name, $data = []) { return $data; }
-function api_plugin_hook($name, $data = []) { return $data; }
-function aggregate_build_children_url() { return ''; }
-function is_realm_allowed($realm) { return true; }
+function html_graph_single_validate() {
+}
+function html_graph_check_access() {
+}
+function html_graph_get_info() {
+	return ['rras' => $GLOBALS['hgm_rras'], 'title' => $GLOBALS['hgm_graph']['title_cache']];
+}
+function get_current_page() {
+	return 'graph.php';
+}
+function top_header() {
+}
+function top_graph_header() {
+}
+function general_header() {
+}
+function bottom_footer() {
+}
+function html_start_box() {
+}
+function html_end_box() {
+}
+function api_plugin_hook_function($name, $data = []) {
+	return $data;
+}
+function api_plugin_hook($name, $data = []) {
+	return $data;
+}
+function aggregate_build_children_url() {
+	return '';
+}
+function is_realm_allowed($realm) {
+	return true;
+}
 function read_user_setting($name, $default = '') {
 	if ($name === 'graph_actions_display') {
 		return $GLOBALS['hgm_graph_actions'] ?? $default;
@@ -80,19 +100,45 @@ function read_user_setting($name, $default = '') {
 		return 'on';
 	}
 
+	if (isset($GLOBALS['hgm_title_size']) && in_array($name, ['custom_fonts', 'title_size'], true)) {
+		return $name === 'custom_fonts' ? 'on' : $GLOBALS['hgm_title_size'];
+	}
+
 	return $default;
 }
-function read_config_option($name) { return ''; }
-function cacti_sizeof($value) { return is_countable($value) ? count($value) : 0; }
-function grv($name, $default = '') { return $GLOBALS['hgm_request'][$name] ?? $default; }
-function gnrv($name, $default = '') { return $GLOBALS['hgm_request'][$name] ?? $default; }
-function isrv($name) { return isset($GLOBALS['hgm_request'][$name]); }
-function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = []) { return (int) ($GLOBALS['hgm_request'][$name] ?? 0); }
-function gfrv($name, $filter = FILTER_VALIDATE_INT, $options = []) { return get_filter_request_var($name, $filter, $options); }
-function htmle($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
-function htmlerv($name) { return htmlspecialchars((string) ($GLOBALS['hgm_request'][$name] ?? ''), ENT_QUOTES, 'UTF-8'); }
-function __esc($text, ...$args) { return htmlspecialchars($args !== [] ? vsprintf($text, $args) : $text, ENT_QUOTES, 'UTF-8'); }
-function db_fetch_cell_prepared($sql, $params = []) { return 300; }
+function read_config_option($name) {
+	return '';
+}
+function cacti_sizeof($value) {
+	return is_countable($value) ? count($value) : 0;
+}
+function grv($name, $default = '') {
+	return $GLOBALS['hgm_request'][$name] ?? $default;
+}
+function gnrv($name, $default = '') {
+	return $GLOBALS['hgm_request'][$name] ?? $default;
+}
+function isrv($name) {
+	return isset($GLOBALS['hgm_request'][$name]);
+}
+function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = []) {
+	return (int) ($GLOBALS['hgm_request'][$name] ?? 0);
+}
+function gfrv($name, $filter = FILTER_VALIDATE_INT, $options = []) {
+	return get_filter_request_var($name, $filter, $options);
+}
+function htmle($value) {
+	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+function htmlerv($name) {
+	return htmlspecialchars((string) ($GLOBALS['hgm_request'][$name] ?? ''), ENT_QUOTES, 'UTF-8');
+}
+function __esc($text, ...$args) {
+	return htmlspecialchars($args !== [] ? vsprintf($text, $args) : $text, ENT_QUOTES, 'UTF-8');
+}
+function db_fetch_cell_prepared($sql, $params = []) {
+	return 300;
+}
 function db_fetch_row_prepared($sql, $params = []) {
 	if (str_contains($sql, 'data_source_profiles_rra')) {
 		return ['id' => 1, 'step' => 300, 'steps' => 1, 'name' => 'Daily (5 Minute Average)', 'rows' => 600];
@@ -101,6 +147,7 @@ function db_fetch_row_prepared($sql, $params = []) {
 	return $GLOBALS['hgm_graph'];
 }
 
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', 'html_escape_attr', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html_graph.php', 'html_graph_single_view', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html_graph.php', 'html_graph_zoom', __NAMESPACE__);
 
@@ -163,17 +210,34 @@ $passed++;
 // Both detail renderers must honour the preference and reject unknown modes.
 foreach (['icons' => 'graphDrillDownAlways', 'menu' => 'graphDrillDownToggle', 'unknown' => 'graphDrillDownToggle'] as $mode => $class) {
 	$GLOBALS['hgm_graph_actions'] = $mode;
+
 	foreach (['html_graph_single_view', 'html_graph_zoom'] as $view) {
 		$xpath = hgm_render(__NAMESPACE__ . '\\' . $view);
+
 		if ($xpath->query("//div[contains(@class, '$class')]//div[contains(@class, 'iconWrapper')]//a")->length === 0) {
 			throw new RuntimeException("$view did not render actions for $mode");
 		}
 		$other = $class === 'graphDrillDownAlways' ? 'graphDrillDownToggle' : 'graphDrillDownAlways';
+
 		if ($xpath->query("//div[contains(@class, '$other')]")->length !== 0) {
 			throw new RuntimeException("$view mixed action display modes");
 		}
 		$passed++;
 	}
 }
+
+// The title font size is free text in the settings; it must stay inside its attribute.
+$GLOBALS['hgm_title_size'] = "10' data-injected='1";
+
+foreach (['html_graph_single_view', 'html_graph_zoom'] as $view) {
+	$xpath   = hgm_render(__NAMESPACE__ . '\\' . $view);
+	$wrapper = $xpath->query("//div[@class='graphWrapper']")->item(0);
+
+	if ($wrapper === null || $wrapper->getAttribute('title_font_size') !== $GLOBALS['hgm_title_size'] || $wrapper->hasAttribute('data-injected')) {
+		throw new RuntimeException("$view did not escape the title font size");
+	}
+	$passed++;
+}
+unset($GLOBALS['hgm_title_size']);
 
 print json_encode(['passed' => $passed], JSON_THROW_ON_ERROR) . "\n";
