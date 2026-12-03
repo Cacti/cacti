@@ -20199,6 +20199,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "An Hana Shiga! Ba a saita samfurin yanki ba. Da fatan za a tuntuɓi Mai Gudanarwa naka."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Nau'in Jimilla"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Hanyar Shigar da Bayanai da aka yi amfani da ita don tattara bayanai na Tusoshin Bayanai masu alaƙa da wannan Tambayar Bayanai."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Bayanin Jadawali, Zuƙowa da Kayan Aikin Gyaran Kuskure"
 

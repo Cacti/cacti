@@ -20199,6 +20199,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "Ufikiaji Umekataliwa!  Kiolezo cha kikoa hakijasanidiwa.  Tafadhali wasiliana na Msimamizi wako."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Aina ya Jumla"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Mbinu ya Ingizo la Data inayotumika kukusanya data kwa ajili ya Vyanzo vya Data vinavyohusishwa na Hoja hii ya Data."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Maelezo ya Grafu, Kukuza na Zana za Utatuzi"
 

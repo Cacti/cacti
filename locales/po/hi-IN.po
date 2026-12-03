@@ -20254,6 +20254,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "एक्सेस अस्वीकृत! डोमेन टेम्पलेट कॉन्फ़िगर नहीं किया गया है। कृपया अपने व्यवस्थापक से संपर्क करें।"
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "कुल प्रकार"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "डेटा इनपुट विधि इस डेटा क्वेरी से जुड़े डेटा स्रोतों के लिए डेटा एकत्र करने के लिए उपयोग की जाती है।"
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "ग्राफ विवरण, ज़ूमिंग और डिबगिंग यूटिलिटीज"
 

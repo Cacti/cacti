@@ -20118,6 +20118,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "Àṣẹ Ìwọlé Kọ̀!  A kò tíì ṣètò àdàkọ ìbùdó (Domain template).  Jọ̀wọ́ kàn sí Olùṣàkóso rẹ."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Irú Àpapọ̀"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Ọ̀nà Àbáwọlé Dátà tí a lò láti kó dátà jọ fún Àwọn Orísun Dátà tí ó sopọ̀ mọ́ Ìbéèrè Dátà yìí."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Àlàyé Àwòrán-ìṣirò, Sísúnmọ́ àti Àwọn Irinṣẹ́ Àtúnṣe-àṣìṣe"
 

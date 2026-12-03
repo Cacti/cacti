@@ -20409,6 +20409,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "Доступ запрещен! Шаблон домена не настроен. Обратитесь к администратору."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Всего Тип"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Метод ввода данных, используемый для сбора данных для источников данных, связанных с настоящим Запросом данных."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Подробная информация о графике, Утилиты масштабирования и отладки"
 

@@ -20202,6 +20202,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "Åtkomst nekad! Domänmallen är inte konfigurerad. Kontakta din administratör."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Summeringstyp"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Datainmatningsmetoden som används för att samla in data till datakällor som är kopplade till datafrågan."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Diagramdetaljer, zoomning och felsökningsverktyg"
 

@@ -20118,6 +20118,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "E Kweghị Nbanye!  Ahazibeghị ndebiri ngalaba.  Biko kpọtụrụ Onye Nchịkwa gị."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Ụdị Ngụkọta"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Ụzọ Ntinye Data e ji anakọta data maka Isi Iyi Data jikọtara na Ajụjụ Data a."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Nkọwa Eserese, Mbugharị na Ngwa Nchọpụta Mperi"
 

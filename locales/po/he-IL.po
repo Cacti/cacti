@@ -20445,6 +20445,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "הגישה נדחתה! תבנית הדומיין אינה מוגדרת. אנא פנה למנהל המערכת שלך."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "סך הכל סוג"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "שיטת קלט הנתונים המשמשת לאיסוף נתונים עבור מקורות נתונים המשויכים לשאילתת נתונים זו."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "גרף פרטים, התקרבות ו Debugging כלי עזר"
 

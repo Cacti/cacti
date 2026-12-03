@@ -82,6 +82,14 @@ jobs:
         SECRET_DB_PASSWORD: cactiroot
       run: php vendor/bin/pest --configuration=phpunit.xml integration/SecretFieldSaveMariaDbTest.php Unit/Ui/Html/FormSecretFieldTest.php --colors=never
 
+    - name: Run plugin database helper contracts
+      working-directory: tests
+      env:
+        HELPER_DB_HOST: 127.0.0.1
+        HELPER_DB_USER: root
+        HELPER_DB_PASSWORD: cactiroot
+      run: php vendor/bin/pest --configuration=phpunit.xml integration/DbPluginHelpersMariaDbTest.php Unit/Database/DbInParamsTest.php Unit/Database/DbInsertBatchTest.php Unit/Database/DbInClauseLikeEscapeTest.php Unit/Core/ConfigOptionSharedStateTest.php --colors=never
+
     - name: Run database process termination contracts
       working-directory: tests
       env:
