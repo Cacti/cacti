@@ -10644,6 +10644,24 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "Izmantojot pamata autentifikāciju, ja pamata konts ir jāpārtulko uz citu pieteikšanās kontu, šeit varat norādīt CSV failu, lai pamata kontu kartētu ar vēlamo pieteikšanās kontu."
 
 #: include/global_settings.php
+#, fuzzy
+#| msgid "Web Basic Authentication"
+msgid "Enable Basic Authentication Logout"
+msgstr "Web pamata autentifikācija"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr "Vietējā konta sarežģītības prasības"
 
@@ -13087,7 +13105,7 @@ msgstr "Autorizējies kā %s"
 msgid "Edit Profile"
 msgstr "Rediģēt"
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr "Iziet"
 
@@ -17003,6 +17021,22 @@ msgstr "Automātiska atteikšanās"
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr "Lūdzu, aizveriet pārlūkprogrammu vai %spiesakieties vēlreiz%s"
+
+#: logout.php
+#, fuzzy
+#| msgid "You have been logged out of Cacti due to a session timeout."
+msgid "You have been logged out of Cacti."
+msgstr "Jūs esat atteicies no Cacti sesijas noildzes dēļ."
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+#, fuzzy
+#| msgid "Please close your browser or %sLogin Again%s"
+msgid "Please close your browser window to complete the logout."
 msgstr "Lūdzu, aizveriet pārlūkprogrammu vai %spiesakieties vēlreiz%s"
 
 #: logout.php utilities.php
