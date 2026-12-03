@@ -1486,6 +1486,11 @@ function validate_data_source_vars() {
 			'pageset' => true,
 			'default' => '-1'
 			),
+		'input_type' => array(
+			'filter' => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+			),
 		'orphans' => array(
 			'filter' => FILTER_CALLBACK,
 			'pageset' => true,
@@ -1504,7 +1509,7 @@ function validate_data_source_vars() {
  * @return void No value is returned.
  */
 function ds() {
-	global $ds_actions, $item_rows, $sampling_intervals;
+	global $ds_actions, $item_rows, $sampling_intervals, $input_types;
 
 	if (get_request_var('rows') == -1) {
 		$rows = read_config_option('num_rows_table');
@@ -1531,6 +1536,7 @@ function ds() {
 			'&rows=' + $('#rows').val() +
 			'&status=' + $('#status').val() +
 			'&profile=' + $('#profile').val() +
+			'&input_type=' + $('#input_type').val() +
 			'&orphans=' + $('#orphans').is(':checked') +
 			'&template_id=' + $('#template_id').val() +
 			'&header=false';
@@ -1546,7 +1552,7 @@ function ds() {
 		// host_id already reloads via its own select2-callback data-callback wiring;
 		// select2 also fires a native change event, so including it here would
 		// apply the filter twice per selection
-		$('#site_id, #rows, #status, #profile, #orphans, #template_id').on('change', function() {
+		$('#site_id, #rows, #status, #profile, #input_type, #orphans, #template_id').on('change', function() {
 			applyFilter();
 		});
 
@@ -1663,6 +1669,19 @@ function ds() {
 						</select>
 					</td>
 					<td>
+						<label for='input_type'><?php print __('Data Type');?></label>
+					</td>
+					<td>
+						<select id='input_type' name='input_type'>
+							<option value='-1'<?php print (get_request_var('input_type') == '-1' ? ' selected>':'>') . __('All');?></option>
+							<?php
+							foreach ($input_types as $key => $value) {
+								print "<option value='" . $key . "'"; if (get_request_var('input_type') == $key) { print ' selected'; } print '>' . html_escape($value) . '</option>';
+							}
+							?>
+						</select>
+					</td>
+					<td>
 						<span>
 							<input type='checkbox' id='orphans' <?php print (get_request_var('orphans') == 'true' || get_request_var('orphans') == 'on' ? 'checked':'');?>>
    	                    	<label for='orphans' title='<?php print __esc('Note that this query may take some time to run.');?>'><?php print __('Orphaned');?></label>
@@ -1747,6 +1766,10 @@ function ds() {
 		$sql_where1 .= ($sql_where1 != '' ? ' AND':'WHERE') . ' dtd.data_source_profile_id=' . get_request_var('profile');
 	}
 
+	if (get_request_var('input_type') > 0) {
+		$sql_where1 .= ($sql_where1 != '' ? ' AND':'WHERE') . ' di.type_id=' . get_request_var('input_type');
+	}
+
 	if (get_request_var('status') == '-1') {
 		/* Show all items */
 	} elseif (get_request_var('status') == '1') {
@@ -1784,6 +1807,8 @@ function ds() {
 			ON dl.id = dtd.local_data_id
 			INNER JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$orphan_join
@@ -1793,12 +1818,14 @@ function ds() {
 
 		$data_sources = db_fetch_assoc("SELECT dtd.local_data_id,
 			dtd.name_cache, dtd.active, dtd.rrd_step, dt.name AS data_template_name,
-			dl.host_id, dtd.data_source_profile_id
+			dl.host_id, dtd.data_source_profile_id, di.type_id
 			FROM data_local AS dl
 			INNER JOIN data_template_data AS dtd
 			ON dl.id = dtd.local_data_id
 			INNER JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$orphan_join
@@ -1812,6 +1839,8 @@ function ds() {
 			ON dl.id=dtd.local_data_id
 			LEFT JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$sql_where1";
@@ -1819,12 +1848,14 @@ function ds() {
 		$total_rows = get_total_row_data($_SESSION['sess_user_id'], $sql, array(), 'data_source');
 
 		$data_sources = db_fetch_assoc("SELECT dtd.local_data_id, dtd.name_cache, dtd.active,
-			dtd.rrd_step, dt.name AS data_template_name, dl.host_id, dtd.data_source_profile_id
+			dtd.rrd_step, dt.name AS data_template_name, dl.host_id, dtd.data_source_profile_id, di.type_id
 			FROM data_local AS dl
 			INNER JOIN data_template_data AS dtd
 			ON dl.id=dtd.local_data_id
 			LEFT JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$sql_where1
@@ -1864,6 +1895,12 @@ function ds() {
 			'align'   => 'left',
 			'sort'    => 'ASC',
 			'tip'     => __('The frequency that data is collected for this Data Source.')
+		),
+		'type_id' => array(
+		'display' => __('Data Type'),
+		'align'   => 'left',
+		'sort'    => 'ASC',
+		'tip'     => __('The Data Input Method type used to collect data for this Data Source.')
 		),
 		'nosort2' => array(
 			'display' => __('Deletable'),
@@ -1935,6 +1972,7 @@ function ds() {
 			form_selectable_cell($graphs_aggregates_url, $data_source['local_data_id'], '', 'center');
 
 			form_selectable_cell(get_poller_interval($data_source['rrd_step'], $data_source['data_source_profile_id']), $data_source['local_data_id']);
+			form_selectable_cell(isset($input_types[$data_source['type_id']]) ? $input_types[$data_source['type_id']] : __('None'), $data_source['local_data_id']);
 			form_selectable_cell(api_data_source_deletable($data_source['local_data_id']) ? __('Yes') : __('No'), $data_source['local_data_id']);
 			form_selectable_cell(($data_source['active'] == 'on' ? __('Yes'):__('No')), $data_source['local_data_id']);
 			form_selectable_cell($data_template_name, $data_source['local_data_id']);
