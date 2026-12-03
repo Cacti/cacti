@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti 1.2.32\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-04 11:45-0800\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
 "PO-Revision-Date: 2026-11-24 18:25+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Arabic (Morocco) <developers@cacti.net>\n"
@@ -286,7 +286,8 @@ msgstr "[عدل: %s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "اعدادات الرسم الكلي"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "التفاصيل"
 
@@ -755,7 +756,7 @@ msgstr "تم رفض الوصول! حساب المستخدم معطّل."
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "إذا كنت تشعر أن هذا خطأ. يرجى الاتصال بمدير Cacti."
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 msgid "Access Denied! User account locked."
 msgstr "تم رفض الوصول! حساب المستخدم مقفل."
 
@@ -1075,6 +1076,10 @@ msgstr "تعطيل"
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "حدثت محاولة لتنفيذ حقن SQL في أتمتة الرسوم البيانية"
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
 
 #: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
@@ -1461,7 +1466,9 @@ msgid "Notification Enabled"
 msgstr "إعلام ممكن"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "إذا تم تحديده ، عندما يتم فحص شبكة الأتمتة ، سيتم إرسال تقرير إلى حساب البريد الإلكتروني للإشعار .."
 
 #: automation_networks.php
@@ -3003,8 +3010,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "يتطلب حقل الإدخال <%1$s> رمز النوع الخاص \"%2$s\"."
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "انقر على 'متابعة' لحذف طرق إدخال البيانات التالية"
 msgstr[1] "انقر على 'متابعة' لحذف طريقة إدخال البيانات التالية"
 msgstr[2] "انقر على 'متابعة' لحذف طريقتي إدخال البيانات التاليتين"
@@ -4075,7 +4085,9 @@ msgid "Data Source Item [%s]"
 msgstr "عنصر مصدر البيانات [%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "يتم تعطيل هذه القيمة بسبب اشتقاق القيمة من الجهاز أو كائن استعلام البيانات الخاص الذي يتعقب اقترانات استعلام البيانات الهامة."
 
 #: data_templates.php
@@ -4254,9 +4266,9 @@ msgstr[5] "دقيقة"
 msgid "2 Years (%s Average)"
 msgstr "سنتان (متوسط %s)"
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "تفاصيل الرسم البياني ، وتصغير المرافق وتصحيح الأخطاء"
+#: graph.php include/global_settings.php lib/html.php
+msgid "Graph Actions"
+msgstr "إجراءات الرسم البياني"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4266,9 +4278,9 @@ msgstr "تصديرCSV"
 msgid "Edit Graph Template"
 msgstr "تعديل قالب الرسم البياني"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "انقر لعرض هذا الرسم البياني في الوقت الفعلي"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "الوقت الفعلي"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -5092,8 +5104,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "تحذير: صفحة Cacti:%1$s للمستخدم:%2$s أحدثت خطأً فادحًا %3$d!"
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr "تعذر الوصول إلى صفحة المستند '%1$s'. موقع وثائق Cacti غير متاح. كان خطأ HTTP هو '%2$s'. يُرجى التفكير في تنزيل إصدار رسمي للحصول على أحدث الوثائق واستضافتها محليًا."
 
 #: help.php
@@ -5110,8 +5123,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "لم يتم العثور على ملف المساعدة %s على موقع وثائق Cacti."
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr "تعذر الوصول إلى صفحة المستند '%s' محليًا."
 
 #: host.php
@@ -5656,9 +5670,29 @@ msgstr "تم رفض الإذن"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "إذا كنت تشعر أن هذا خطأ. يرجى الاتصال بمدير Cacti."
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "لا يسمح لك بالوصول إلى هذا القسم من Cacti."
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "إخفاء المعاقين"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "إذا كنت تشعر أن هذا خطأ. يرجى الاتصال بمدير Cacti."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -6336,7 +6370,7 @@ msgstr "مصادقة مدمجة"
 msgid "Web Basic Authentication"
 msgstr "مصادقة الويب الأساسية"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "مصادقة LDAP"
 
@@ -8356,7 +8390,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "تنسيق المحور الأيمن (- محور - تنسيق - تنسيق &lt;تنسيق&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "بشكل افتراضي ، يتم تحديد تنسيق تسميات المحور تلقائيا.  إذا كنت تريد القيام بذلك بنفسك، فاستخدم هذا الخيار مع نفس وسيطات %lf التي تعرفها من الأمرين PRINT وGPRINT."
 
@@ -9931,7 +9965,9 @@ msgid "Ping Type"
 msgstr "نوع بينغ"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "نوع Ping الافتراضي لجميع الأجهزة الجديدة.</i>"
 
 #: include/global_settings.php
@@ -10891,8 +10927,10 @@ msgstr "تمكين أو تعطيل إحالات LDAP. إذا تم تعطيله �
 msgid "Mode"
 msgstr "الوضع"
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+#, fuzzy
+#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "الوضع الذي سيحاول Cacti من خلاله المصادقة مع خادم LDAP.<blockquote><i>بدون بحث</i> - لا يتم البحث عن الاسم المميز (DN)، بل تتم محاولة الربط فقط باستخدام تنسيق الاسم المميز (DN) المقدم.<br><br><i>بحث مجهول</i> - يحاول البحث عن اسم المستخدم في دليل LDAP عبر ربط مجهول لتحديد الاسم المميز (DN) للمستخدم.<br><br><i>بحث محدد</i> - يحاول البحث عن اسم المستخدم في دليل LDAP عبر اسم مميز (DN) محدد وكلمة مرور محددة للربط من أجل تحديد الاسم المميز (DN) للمستخدم.<br><br><i>كلمات المرور لمرة واحدة (OTP/MFA)</i> - يربط Cacti كلمة مرور المستخدم مرة واحدة فقط، وذلك أثناء المصادقة النهائية. لا يجري وضع <i>بدون بحث</i> أي استعلام في الدليل ويرتبط مباشرةً باستخدام قالب الاسم المميز (DN)، لذا فهو آمن لـ OTP عندما يحدد قالب DN وحده هوية المستخدم. عند الحاجة إلى استعلام في الدليل لتحديد DN، استخدم <i>بحث محدد</i> مع حساب خدمة مخصص (أو <i>بحث مجهول</i> حيثما يسمح الدليل بذلك) حتى لا يستهلك الاستعلام الرمز أحادي الاستخدام الخاص بالمستخدم. ولنشر OTP بشكل مرن، استخدم اسم موازن تحميل DNS واحداً في حقل الخادم (أو الخوادم) بدلاً من قائمة خوادم متعددة مفصولة بمسافات، والتي قد تعيد محاولة الربط بكلمة مرور لمرة واحدة مستهلكة بالفعل."
 
 #: include/global_settings.php user_domains.php
@@ -11668,6 +11706,18 @@ msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile. 
 msgstr "عندما يقتل SpikeKill التموجات في الرسوم البيانية ، فإنه يقوم بعمل نسخة احتياطية من RRDfile. كم من الوقت ينبغي الاحتفاظ بهذه الملفات الاحتياطية؟"
 
 #: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr "إظهار إجراءات الرسم البياني في قائمة مطوية أو كأيقونات مرئية دائمًا بجانب كل رسم بياني."
+
+#: include/global_settings.php
+msgid "Collapsed Menu"
+msgstr "قائمة مطوية"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr "أيقونات مرئية دائمًا"
+
+#: include/global_settings.php
 msgid "Default View Mode"
 msgstr "وضع العرض الافتراضي"
 
@@ -12012,6 +12062,10 @@ msgstr "مسار %s"
 #: install/functions.php
 msgid "New Poller"
 msgstr "بولير جديد"
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr "تعذر تهيئة إعدادات المثبت. تحقق من قاعدة البيانات وأعد المحاولة."
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12390,16 +12444,6 @@ msgstr "تم تكوين مصادقة الويب الأساسية ، ولكن ل�
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr "%s مصادقته بواسطة خادم الويب ، ولكن لم يتم تعريف كل من المستخدمين القالب والمستخدمين الضيوف في Cacti."
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "تم رفض الوصول!  خطأ في بحث LDAP: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "تم رفض الوصول!  خطأ LDAP: %s"
 
 #: lib/auth.php
 msgid "Access Denied!  No password provided by user."
@@ -12839,6 +12883,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr "تنفيذ مسيرة SNMP لقائمة الفهارس @ '%1$s' عدد الفهرسات: %2$s"
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr "لم يتم إرجاع أي بيانات SNMP"
 
@@ -13273,24 +13321,12 @@ msgid "Data Query:"
 msgstr "استعلام البيانات:"
 
 #: lib/html.php
-msgid "Graph Actions"
-msgstr "إجراءات الرسم البياني"
-
-#: lib/html.php
 msgid "Time View"
 msgstr "العرض الزمني"
 
 #: lib/html.php
 msgid "Edit Device"
 msgstr "تحرير الجهاز"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "الوقت الفعلي"
-
-#: lib/html.php
-msgid "Stop Realtime"
-msgstr "إيقاف الوضع الفوري"
 
 #: lib/html.php
 msgid "Kill Spikes"
@@ -13407,6 +13443,10 @@ msgstr "عرض الرسم البياني الزمني"
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "SpikeKill النتائج"
+
+#: lib/html.php
+msgid "Stop Realtime"
+msgstr "إيقاف الوضع الفوري"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13703,6 +13743,16 @@ msgstr "تطبيق مرشح لجدول"
 #: lib/html_filter.php
 msgid "Reset filter to default values"
 msgstr "إعادة تعيين عامل التصفية إلى القيم الافتراضية"
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "مسح تصفيتها"
 
 #: lib/html_form.php
 msgid "File Found"
@@ -14440,6 +14490,12 @@ msgstr "تم رفض غلاف التدفق (stream wrapper)"
 #: lib/import.php
 msgid "path traversal rejected"
 msgstr "تم رفض اجتياز المسار (path traversal)"
+
+#: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "لا يوجد"
 
 #: lib/import.php
 msgid "written"
@@ -16472,6 +16528,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr "إجمالي الذاكرة التي يستخدمها InnoDB للتخزين المؤقت لبيانات الجداول والفهارس."
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr "بالبايت؛ عادةً 25%-80% من إجمالي ذاكرة النظام."
 
@@ -17815,6 +17872,10 @@ msgid "Test Database Connection"
 msgstr "اختبار اتصال قاعدة البيانات"
 
 #: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
+
+#: pollers.php
 msgid "Collector Name"
 msgstr "اسم جامع"
 
@@ -19155,11 +19216,22 @@ msgstr[4] "تعطيل نطاقات المستخدم"
 msgstr[5] "تعطيل نطاقات المستخدم"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "انقر فوق &quot;متابعة&quot; لتمكين نطاق المستخدم التالي."
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "انقر فوق &quot;متابعة&quot; لتمكين نطاق المستخدم التالي."
+msgstr[1] "انقر فوق &quot;متابعة&quot; لتمكين نطاق المستخدم التالي."
+msgstr[2] "انقر فوق &quot;متابعة&quot; لتمكين نطاق المستخدم التالي."
+msgstr[3] "انقر فوق &quot;متابعة&quot; لتمكين نطاق المستخدم التالي."
+msgstr[4] "انقر فوق &quot;متابعة&quot; لتمكين نطاق المستخدم التالي."
+msgstr[5] "انقر فوق &quot;متابعة&quot; لتمكين نطاق المستخدم التالي."
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "تمكين نطاقات المستخدم"
 msgstr[1] "تمكين نطاق المستخدم"
@@ -19169,7 +19241,9 @@ msgstr[4] "تمكين نطاقات المستخدم"
 msgstr[5] "تمكين نطاقات المستخدم"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "انقر فوق &quot;متابعة&quot; لجعل ما يلي مجال المستخدم التالي."
 
 #: user_domains.php
@@ -19220,10 +19294,6 @@ msgstr "إصدار البروتوكول الذي يدعمه الخادم."
 #: user_domains.php
 msgid "Encryption that the server supports. TLS is only supported by Protocol Version 3."
 msgstr "تشفير يدعم الخادم. لا يتم دعم TLS إلا من خلال بروتوكول الإصدار 3."
-
-#: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "الوضع الذي سيحاول Cacti من خلاله المصادقة مع خادم LDAP.<blockquote><i>بدون بحث</i> - لا يتم البحث عن الاسم المميز (DN)، بل تتم محاولة الربط مباشرة باستخدام تنسيق الاسم المميز (DN) المقدم.<br><br><i>بحث مجهول</i> - يحاول البحث عن اسم المستخدم في دليل LDAP عبر ربط مجهول لتحديد موقع الاسم المميز (DN) الخاص بالمستخدم.<br><br><i>بحث محدد</i> - يحاول البحث عن اسم المستخدم في دليل LDAP عبر اسم مميز (DN) محدد وكلمة مرور محددة للربط من أجل تحديد موقع الاسم المميز (DN) الخاص بالمستخدم.<br><br><i>كلمات المرور لمرة واحدة (OTP/MFA)</i> - يقوم Cacti بربط كلمة مرور المستخدم مرة واحدة فقط، أثناء المصادقة النهائية. لا يجري وضع <i>بدون بحث</i> أي استعلام في الدليل ويربط مباشرة باستخدام قالب الاسم المميز (DN)، لذا فهو آمن لرموز OTP عندما يحدد قالب DN وحده هوية المستخدم. وعند الحاجة إلى استعلام في الدليل لحل الاسم المميز (DN)، استخدم <i>بحث محدد</i> مع حساب خدمة مخصص (أو <i>بحث مجهول</i> حيثما يسمح الدليل بذلك) حتى لا يستهلك الاستعلام الرمز أحادي الاستخدام الخاص بالمستخدم أبدًا. لنشر كلمات المرور لمرة واحدة (OTP) بمرونة، استخدم اسم موازن تحميل DNS واحدًا في حقل الخادم (الخوادم) بدلًا من قائمة متعددة الخوادم مفصولة بمسافات، والتي قد تعيد محاولة الربط بكلمة مرور لمرة واحدة مستهلكة بالفعل."
 
 #: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
@@ -19672,6 +19742,7 @@ msgid "Max Total Memory Possible"
 msgstr "أقصى إجمالي ممكن للذاكرة"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr "قم بتقليل ذاكرة MySQL/MariaDB إلى أقل من 80% من ذاكرة النظام. احتفظ بذاكرة تخزين مؤقت إضافية لملفات RRD إذا كانت قاعدة البيانات على نفس النظام الموجود عليه ملفات RRD. راجع إجماليات النواة والعميل أدناه لشرح طريقة الحساب."
 
@@ -20431,18 +20502,40 @@ msgstr "عدد قوالب الرسوم البيانية باستخدام هذا 
 msgid "No VDEFs"
 msgstr "لا VDEFs"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr "إظهار إجراءات الرسم البياني في قائمة مطوية أو كأيقونات مرئية دائمًا بجانب كل رسم بياني."
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domain"
+msgid "Domain %s"
+msgstr "الموقع"
 
-#: include/global_settings.php
-msgid "Collapsed Menu"
-msgstr "قائمة مطوية"
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
-msgstr "أيقونات مرئية دائمًا"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr "تعذر تهيئة إعدادات المثبت. تحقق من قاعدة البيانات وأعد المحاولة."
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "تم رفض الوصول! قالب النطاق غير مُعدّ. يرجى الاتصال بالمسؤول."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "تفاصيل الرسم البياني ، وتصغير المرافق وتصحيح الأخطاء"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "انقر لعرض هذا الرسم البياني في الوقت الفعلي"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "تم رفض الوصول!  خطأ في بحث LDAP: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "تم رفض الوصول!  خطأ LDAP: %s"
+
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "الوضع الذي سيحاول Cacti من خلاله المصادقة مع خادم LDAP.<blockquote><i>بدون بحث</i> - لا يتم البحث عن الاسم المميز (DN)، بل تتم محاولة الربط مباشرة باستخدام تنسيق الاسم المميز (DN) المقدم.<br><br><i>بحث مجهول</i> - يحاول البحث عن اسم المستخدم في دليل LDAP عبر ربط مجهول لتحديد موقع الاسم المميز (DN) الخاص بالمستخدم.<br><br><i>بحث محدد</i> - يحاول البحث عن اسم المستخدم في دليل LDAP عبر اسم مميز (DN) محدد وكلمة مرور محددة للربط من أجل تحديد موقع الاسم المميز (DN) الخاص بالمستخدم.<br><br><i>كلمات المرور لمرة واحدة (OTP/MFA)</i> - يقوم Cacti بربط كلمة مرور المستخدم مرة واحدة فقط، أثناء المصادقة النهائية. لا يجري وضع <i>بدون بحث</i> أي استعلام في الدليل ويربط مباشرة باستخدام قالب الاسم المميز (DN)، لذا فهو آمن لرموز OTP عندما يحدد قالب DN وحده هوية المستخدم. وعند الحاجة إلى استعلام في الدليل لحل الاسم المميز (DN)، استخدم <i>بحث محدد</i> مع حساب خدمة مخصص (أو <i>بحث مجهول</i> حيثما يسمح الدليل بذلك) حتى لا يستهلك الاستعلام الرمز أحادي الاستخدام الخاص بالمستخدم أبدًا. لنشر كلمات المرور لمرة واحدة (OTP) بمرونة، استخدم اسم موازن تحميل DNS واحدًا في حقل الخادم (الخوادم) بدلًا من قائمة متعددة الخوادم مفصولة بمسافات، والتي قد تعيد محاولة الربط بكلمة مرور لمرة واحدة مستهلكة بالفعل."
