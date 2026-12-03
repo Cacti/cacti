@@ -47,6 +47,12 @@ $actions = [
 // set default action
 set_default_action();
 
+// Reordering template items and removing a template input change stored
+// data, so they must arrive by POST with a CSRF token.
+if (in_array(grv('action'), ['ajax_dnd', 'input_remove'], true)) {
+	csrf_require_post();
+}
+
 switch (grv('action')) {
 	case 'save':
 		form_save();
@@ -1145,6 +1151,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
