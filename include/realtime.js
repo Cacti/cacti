@@ -37,6 +37,12 @@ var prevTotalGraphs = null;
 var url;
 var local_graph_id  = null;
 
+function getRealtimeSize() {
+	const size = $('#size').val();
+
+	return size == null ? null : Number.parseInt(size, 10);
+}
+
 function realtimeDetectBrowser() {
 	var browser;
 	if (navigator.userAgent.indexOf('MSIE') >= 0) {
@@ -58,12 +64,12 @@ function imageOptionsChanged(action) {
 	const graph_start  = $('#graph_start').val();
 
 	const ds_step      = $('#ds_step').val();
-	var size           = $('#size').val();
+	var size           = getRealtimeSize();
 	const isThumb      = $('#thumbnails').is(':checked');
 	var url            = '';
 
 	if (size == null) {
-		size = 100;
+		size = 50;
 	}
 
 	local_graph_id = $('#local_graph_id').val();
@@ -249,14 +255,12 @@ function realtimeGrapher() {
 	const graph_start = $('#graph_start').val();
 
 	const ds_step     = $('#ds_step').val();
-	var size        = $('#size').val();
+	const size        = getRealtimeSize();
+	// without a size control, let the server fall back to the saved preference
+	const sizeOption  = size == null ? '' : `&size=${size}`;
     const isThumb     = $('#thumbnails').is(':checked');
 	const totalGraphs = countRealtimeGraphs();
 	var key;
-
-	if (size == null) {
-		size = 100;
-	}
 
 	if (graphsRendered === null || graphsRendered >= totalGraphs || prevTotalGraphs !== totalGraphs) {
 		//console.log('Rendering: Total Graphs:' + totalGraphs + ', Rendered Graphs:' + graphsRendered);
@@ -285,7 +289,7 @@ function realtimeGrapher() {
 						position = $('body').position();
 					}
 
-					$.getJSON(`${urlPath}graph_realtime.php?action=countdown&top=${Number.parseInt(position.top)}&left=${Number.parseInt(position.left)}${isThumb ? '&graph_nolegend=true':'&graph_nolegend=false'}&graph_end=0&graph_start=-${Number.parseInt(graph_start) > 0 ? graph_start:'60'}&local_graph_id=${local_graph_id}&ds_step=${ds_step}&count=${count}&size=${size}`)
+					$.getJSON(`${urlPath}graph_realtime.php?action=countdown&top=${Number.parseInt(position.top)}&left=${Number.parseInt(position.left)}${isThumb ? '&graph_nolegend=true':'&graph_nolegend=false'}&graph_end=0&graph_start=-${Number.parseInt(graph_start) > 0 ? graph_start:'60'}&local_graph_id=${local_graph_id}&ds_step=${ds_step}&count=${count}${sizeOption}`)
 						.done(function(data) {
 							if (cycle !== realtimeGrapher.cycle) return;
 							var results = data;

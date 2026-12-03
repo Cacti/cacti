@@ -458,7 +458,13 @@ function draw_graphs_preview_filter(bool $render = false, string $page = '', str
 }
 
 function inject_realtime_form() : string {
-	global $graphs_per_page, $realtime_window, $realtime_refresh, $graph_timeshifts, $graph_timespans;
+	global $graphs_per_page, $realtime_window, $realtime_refresh, $realtime_sizes, $graph_timeshifts, $graph_timespans;
+
+	require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
+
+	$realtime_size = cacti_sanitize_realtime_size($_SESSION['sess_realtime_size'] ?? read_user_setting('realtime_size'));
+
+	$_SESSION['sess_realtime_size'] = $realtime_size;
 
 	$content = "<div class='filterTable'>
 		<div id='realtime' class='filterRow' style='display:none;'>
@@ -478,6 +484,15 @@ function inject_realtime_form() : string {
 
 	foreach ($realtime_refresh as $interval => $text) {
 		$content .= sprintf('<option value="%d"%s>%s</option>', $interval, $interval == $_SESSION['sess_realtime_dsstep'] ? ' selected="selected"' : '', $text);
+	}
+	$content .= "</select>
+			</div>
+			<div class='filterColumn'>" . __('Size') . "</div>
+			<div class='filterColumn'>
+				<select name='size' id='size' onChange='realtimeGrapher()' data-defaultLabel='" . __esc('Size') . "'>";
+
+	foreach ($realtime_sizes as $size => $text) {
+		$content .= sprintf('<option value="%d"%s>%s</option>', $size, $size == $realtime_size ? ' selected="selected"' : '', $text);
 	}
 	$content .= "</select>
 			</div>
