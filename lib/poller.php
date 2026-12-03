@@ -284,6 +284,202 @@ function exec_background_process($filename, $args = array()) {
 }
 
 /**
+ * Runs a program from an argument list, without a shell, and returns its exit code
+ * and output.
+ *
+ * Each element of $argv reaches the program as one argument exactly as given, so a
+ * value holding spaces, quotes, ';' or '$' needs no quoting. $argv[0] is the program.
+ * Give its full path: a bare name is looked up in PATH. Unlike cacti_exec(), this
+ * keeps stderr, bounds the output it holds, limits the total run time rather than
+ * the time between output, and does not log. Use exec_background() or
+ * exec_background_process() to start a program without waiting for it.
+ *
+ * On Unix the program runs in a session of its own when setsid is installed, so a
+ * timeout kills it together with every process it started. Without setsid only the
+ * program itself is killed. On Windows PHP hands the arguments to CreateProcess with
+ * the standard quoting and no cmd.exe, so cmd.exe metacharacters are inert, but a
+ * .bat or .cmd program is still run by cmd.exe and must not be given untrusted
+ * arguments. A timeout there ends only the program itself.
+ *
+ * @param array       $argv       The program followed by its arguments.
+ * @param int         $timeout    Seconds before the program is killed, or 0 to wait for it.
+ * @param string|null $cwd        Working directory for the program, or null for the current one.
+ * @param int         $max_output Bytes kept from each of stdout and stderr. Output past
+ *                                this is read and discarded so the program never blocks.
+ *
+ * @return array{exit_code: int, stdout: string, stderr: string, timed_out: bool, truncated: bool}
+ *   exit_code is -1 when the program could not be started, was killed or ended on a signal.
+ */
+function cacti_exec_argv(array $argv, int $timeout = 0, ?string $cwd = null, int $max_output = 1048576) : array {
+	global $config;
+	static $setsid = null;
+
+	$result = array(
+		'exit_code' => -1,
+		'stdout'    => '',
+		'stderr'    => '',
+		'timed_out' => false,
+		'truncated' => false
+	);
+
+	$argv  = array_values($argv);
+	$valid = cacti_sizeof($argv) > 0 && $timeout >= 0 && $max_output >= 0;
+
+	foreach ($argv as $index => $arg) {
+		if (!is_scalar($arg) || str_contains((string) $arg, "\0")) {
+			$valid = false;
+
+			break;
+		}
+
+		$argv[$index] = (string) $arg;
+	}
+
+	if (!$valid || $argv[0] === '' || ($cwd !== null && !is_dir($cwd))) {
+		cacti_log('WARNING: cacti_exec_argv() refused an invalid argument list or working directory', false, 'SYSTEM');
+
+		return $result;
+	}
+
+	$windows = $config['cacti_server_os'] == 'win32';
+
+	if ($setsid === null) {
+		$setsid = '';
+
+		if (!$windows) {
+			foreach (array('/usr/bin/setsid', '/bin/setsid') as $path) {
+				if (is_executable($path)) {
+					$setsid = $path;
+
+					break;
+				}
+			}
+		}
+	}
+
+	/* A process that is not a group leader, which a proc_open() child never is,
+	 * calls setsid() and execs the program in place, so the pid PHP reports leads
+	 * the new process group. */
+	$command = ($setsid !== '' ? array_merge(array($setsid, '--'), $argv) : $argv);
+	$spec    = array(
+		0 => array('file', $windows ? 'NUL' : '/dev/null', 'r'),
+		1 => array('pipe', 'w'),
+		2 => array('pipe', 'w')
+	);
+
+	$process = @proc_open($command, $spec, $pipes, $cwd);
+
+	if (!is_resource($process)) {
+		cacti_log('WARNING: cacti_exec_argv() could not start ' . basename($argv[0]), false, 'SYSTEM');
+
+		return $result;
+	}
+
+	$deadline = ($timeout > 0 ? microtime(true) + $timeout : null);
+	$open     = array(1 => $pipes[1], 2 => $pipes[2]);
+	$output   = array(1 => '', 2 => '');
+	$status   = false;
+
+	foreach ($open as $pipe) {
+		stream_set_blocking($pipe, false);
+	}
+
+	while (cacti_sizeof($open)) {
+		$sec  = null;
+		$usec = 0;
+
+		if ($deadline !== null) {
+			$left = $deadline - microtime(true);
+
+			if ($left <= 0) {
+				$result['timed_out'] = true;
+
+				break;
+			}
+
+			$sec  = (int) $left;
+			$usec = (int) (($left - $sec) * 1000000);
+		}
+
+		$read   = array_values($open);
+		$write  = null;
+		$except = null;
+
+		/* false means a signal interrupted the wait, so wait again */
+		if (@stream_select($read, $write, $except, $sec, $usec) === false) {
+			continue;
+		}
+
+		foreach ($open as $fd => $pipe) {
+			if (!in_array($pipe, $read, true)) {
+				continue;
+			}
+
+			$chunk = fread($pipe, 65536);
+
+			if ($chunk === false || ($chunk === '' && feof($pipe))) {
+				fclose($pipe);
+				unset($open[$fd]);
+
+				continue;
+			}
+
+			$room = $max_output - strlen($output[$fd]);
+
+			if (strlen($chunk) > $room) {
+				$result['truncated'] = true;
+				$chunk               = substr($chunk, 0, max(0, $room));
+			}
+
+			$output[$fd] .= $chunk;
+		}
+	}
+
+	/* the program can close its output and keep running */
+	while (!$result['timed_out']) {
+		$status = proc_get_status($process);
+
+		if (!is_array($status) || !$status['running']) {
+			break;
+		}
+
+		if ($deadline !== null && microtime(true) >= $deadline) {
+			$result['timed_out'] = true;
+
+			break;
+		}
+
+		usleep(10000);
+	}
+
+	if ($result['timed_out']) {
+		$status = proc_get_status($process);
+
+		if ($setsid !== '' && is_array($status) && $status['pid'] > 0 && function_exists('posix_kill')) {
+			posix_kill(-$status['pid'], 9);
+		}
+
+		proc_terminate($process, 9);
+	}
+
+	foreach ($open as $pipe) {
+		fclose($pipe);
+	}
+
+	$closed = proc_close($process);
+
+	if (!$result['timed_out']) {
+		/* proc_close() reports -1 once proc_get_status() has seen the exit */
+		$result['exit_code'] = (is_array($status) && $status['exitcode'] >= 0 ? (int) $status['exitcode'] : (int) $closed);
+	}
+
+	$result['stdout'] = $output[1];
+	$result['stderr'] = $output[2];
+
+	return $result;
+}
+
+/**
  * Configures a long-running Unix parent to let the kernel reap child exits. Used as part of
  * Cacti's lib functionality.
  *

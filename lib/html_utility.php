@@ -428,6 +428,20 @@ function isempty_request_var($variable) {
 }
 
 /**
+ * Reports whether the request arrived by POST.
+ *
+ * Plugin hooks run for every request method, so a hook that changes state checks
+ * the method itself rather than whether $_POST holds values. To refuse any other
+ * method outright, call csrf_require_post(), which answers 405 with an Allow
+ * header like the core pages that accept only POST.
+ *
+ * @return bool True for a POST request.
+ */
+function is_post_request() : bool {
+	return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+}
+
+/**
  * Sets a given $_REQUEST variable and Cacti global. Used as part of Cacti's lib functionality.
  *
  * @param string $variable The variable to set.
@@ -686,10 +700,20 @@ function get_request_var_post($name, $default = '') {
  *   FILTER_SANITIZE_URL - Remove all characters except letters, digits, etc. FILTER_UNSAFE_RAW -
  *   Nothing and optional strip or encode.
  *
+ * @param array $sort_columns The columns the page's table can be sorted by, either as the
+ *   header array it passes to html_header_sort() or as a list of column names. They are
+ *   accepted from the first request, before the header has been drawn. A sort column
+ *   that neither these, a drawn header nor the filter's default lists falls back to
+ *   that default.
+ *
  * @return void The $_REQUEST variable validated and sanitized.
  */
-function validate_store_request_vars($filters, $sess_prefix = '') {
+function validate_store_request_vars($filters, $sess_prefix = '', $sort_columns = array()) {
 	global $_CACTI_REQUEST;
+
+	if (cacti_sizeof($sort_columns)) {
+		register_sort_columns($sort_columns);
+	}
 
 	$changed = 0;
 	$custom_error = '';
@@ -1035,9 +1059,17 @@ function update_order_string($inplace = false) {
 /**
  * Returns a valid order string for a table. Used as part of Cacti's lib functionality.
  *
+ * @param array $sort_columns The columns the page's table can be sorted by, as for
+ *   validate_store_request_vars(). A stored or requested column that neither these
+ *   nor a drawn header lists is left out of the order string.
+ *
  * @return string The order string.
  */
-function get_order_string() {
+function get_order_string($sort_columns = array()) {
+	if (cacti_sizeof($sort_columns)) {
+		register_sort_columns($sort_columns);
+	}
+
 	$page        = get_order_string_page(true);
 
 	/* Revalidate persisted sorts against the script's current sortable columns,
@@ -1150,6 +1182,22 @@ function validate_sort_column($column, $page = '') {
 	}
 
 	return $column;
+}
+
+/**
+ * Adds a page's sortable columns to the list validate_sort_column() checks.
+ *
+ * A page that validates its sort before drawing the table header passes its
+ * columns here so they are accepted on the first request, the same way the header
+ * adds them when it is drawn.
+ *
+ * @param array $columns The header array the page passes to html_header_sort(), or
+ *   a list of column names.
+ *
+ * @return void
+ */
+function register_sort_columns(array $columns) : void {
+	html_header_sort_register(array_is_list($columns) ? array_flip(array_map('strval', $columns)) : $columns);
 }
 
 /**

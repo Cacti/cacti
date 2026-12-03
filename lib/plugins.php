@@ -1820,6 +1820,59 @@ function api_plugin_user_realm_auth($filename = '') {
 }
 
 /**
+ * Requires the current user to hold a realm the plugin registered, or ends the request.
+ *
+ * include/auth.php authorizes each page by its file name against the realm the file
+ * is registered in, and refuses a file that is in no realm, even to an administrator.
+ * A plugin therefore registers every page it serves from its install function, and
+ * again from its upgrade function so that existing installs gain new pages:
+ *
+ *   api_plugin_register_realm('example', 'example.php,example_ajax.php', __('View Example', 'example'), true);
+ *   api_plugin_register_realm('example', 'example_admin.php', __('Manage Example', 'example'), true);
+ *
+ * Call this function where a page needs another of the plugin's realms than the one
+ * its file is in, for instance before the management actions of a page that viewers
+ * may open. A realm that the plugin did not register, or that belongs to a disabled
+ * plugin, is refused to everyone and logged, so a missing registration fails closed.
+ * Denial matches auth.php and the core pages that check a permission themselves: an
+ * Ajax request gets 401 and a message, any other request is sent to
+ * permission_denied.php.
+ *
+ * @param int|string $realm  A plugin realm id as is_realm_allowed() takes it, or a
+ *                           file name registered with api_plugin_register_realm().
+ * @param string     $plugin The directory name of the plugin that registered the realm.
+ *
+ * @return bool True when the user holds the realm. The request ends otherwise.
+ */
+function api_plugin_require_realm($realm, $plugin) {
+	global $config, $user_auth_realm_filenames;
+
+	if (is_int($realm)) {
+		$realm_id = $realm;
+	} else {
+		$realm_id = (int) ($user_auth_realm_filenames[basename((string) $realm)] ?? 0);
+	}
+
+	$registered = $realm_id > 100 && db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM plugin_realms
+		WHERE id = ?
+		AND plugin = ?',
+		array($realm_id - 100, $plugin)) > 0;
+
+	if (!$registered) {
+		cacti_log(sprintf('WARNING: Plugin \'%s\' requires realm \'%s\', which it has not registered', $plugin, $realm), false, 'AUTH');
+	} elseif (!api_plugin_realm_is_disabled($realm_id) && is_realm_allowed($realm_id)) {
+		return true;
+	}
+
+	raise_ajax_permission_denied();
+
+	header('Location: ' . $config['url_path'] . 'permission_denied.php');
+
+	exit;
+}
+
+/**
  * Handles the plugin config arrays. Used as part of Cacti's lib functionality.
  *
  * @return void No value is returned.

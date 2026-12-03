@@ -1,0 +1,8 @@
+[info]
+name = reqprobe
+version = 1.0
+longname = Plugin request helper probe
+author = Cacti tests
+homepage = https://www.cacti.net
+compat = 1.2.32
+capabilities =
