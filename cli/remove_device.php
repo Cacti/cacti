@@ -46,7 +46,6 @@ if (cacti_sizeof($parms)) {
 	// setup defaults
 	$description = '';
 	$ip          = '';
-	$host_id     = '';
 
 	$ids_id      = [];
 	$quietMode   = false;
@@ -83,11 +82,13 @@ if (cacti_sizeof($parms)) {
 			case '--id':
 				$id = trim($value);
 
-				if (str_contains($id, ',')) {
-					$ids_id = explode(',', $id);
-				} else {
-					$ids_id = [$id];
+				if (!preg_match('/^[1-9][0-9]*(?:,[1-9][0-9]*)*$/D', $id)) {
+					print 'ERROR: Supply a comma-separated list of positive device IDs.' . PHP_EOL;
+
+					exit(1);
 				}
+
+				$ids_id = explode(',', $id);
 
 				break;
 			case '--version':
@@ -157,39 +158,25 @@ if (cacti_sizeof($parms)) {
 		}
 	}
 
-	if (cacti_sizeof($ids_host) == 0 && cacti_sizeof($ids_ip) == 0) {
-		print 'ERROR: No matches found, was IP or Description set properly?' . PHP_EOL;
+	$ids = array_merge($ids_host, $ids_ip, $ids_id);
+
+	if (!$ids) {
+		print 'ERROR: Supply an IP, description or device ID.' . PHP_EOL;
 
 		exit(1);
 	}
 
-	$ids = array_merge($ids_host, $ids_ip);
-	$ids = array_unique($ids, SORT_NUMERIC);
-
-	if (cacti_sizeof($ids_id)) {
-		$ids = array_merge($ids, $ids_id);
-		$ids = array_unique($ids, SORT_NUMERIC);
-	}
-
-	$ids_sql = implode(',', $ids);
-
-	debug("Finding devices with ids $ids_sql");
-
-	$ids_found = [];
-
-	$hosts = db_fetch_assoc_prepared('SELECT id, hostname, description
+	$hosts = db_fetch_assoc('SELECT id, hostname, description
 		FROM host
-		WHERE id IN (?)',
-		[$ids_found]);
+		WHERE ' . db_in_clause('id', $ids));
+	$ids_found = array_column($hosts, 'id');
 
 	if (!$quietMode) {
 		if (cacti_sizeof($hosts)) {
-			printf('%8.s | %30.s | %30.s' . PHP_EOL, 'id', 'host', 'description');
+			printf('%8s | %30s | %30s' . PHP_EOL, 'id', 'host', 'description');
 
 			foreach ($hosts as $host) {
-				printf('%8.d | %30.s | %30.s' . PHP_EOL, $host['id'], $host['hostname'], $host['description']);
-
-				$ids_found[] = $host['id'];
+				printf('%8d | %30s | %30s' . PHP_EOL, $host['id'], $host['hostname'], $host['description']);
 			}
 
 			print PHP_EOL;
@@ -204,7 +191,7 @@ if (cacti_sizeof($parms)) {
 				print "Removing devices with ids: $ids_confirm" . PHP_EOL;
 			}
 
-			api_device_remove_multi($ids);
+			api_device_remove_multi($ids_found);
 
 			if (is_error_message()) {
 				print 'ERROR: Failed to remove devices' . PHP_EOL;
@@ -235,28 +222,6 @@ if (cacti_sizeof($parms)) {
 }
 
 exit(0);
-
-function preg_array_key_match(string $needle, mixed $haystack) : array {
-	$matches = [];
-
-	if (!is_array($haystack)) {
-		$haystack = [$haystack];
-	}
-
-	debug("Attempting to match against '$needle' against " . cacti_sizeof($haystack) . ' entries');
-
-	foreach ($haystack as $str => $value) {
-		debug(" - Key $str => Value $value");
-
-		if (preg_match($needle, $str, $m)) {
-			debug("   + $str: $value");
-
-			$matches[] = $value;
-		}
-	}
-
-	return $matches;
-}
 
 function debug(string $message) : void {
 	global $debug;
