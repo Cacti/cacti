@@ -139,9 +139,10 @@ if ($execute) {
 }
 
 // Get all graphs for supplied graph template
-$graph = db_fetch_assoc('SELECT *
+$graph = db_fetch_assoc_prepared('SELECT *
 	FROM graph_local
-	WHERE ' . (!isset($host_id) ? '' : 'host_id=' . $host_id . ' AND ') . ' graph_template_id=' . $graph_template_id . '');
+	WHERE ' . (!isset($host_id) ? '' : 'host_id = ? AND ') . 'graph_template_id = ?',
+	(!isset($host_id) ? [$graph_template_id] : [$host_id, $graph_template_id]));
 
 if (cacti_sizeof($graph)) {
 	if (!$show_sql) {
@@ -154,10 +155,8 @@ if (cacti_sizeof($graph)) {
 		$task_item_id         = 0;
 
 		// Get datasource for supplied data template for current host
-		$ds = db_fetch_assoc('SELECT * FROM data_local where host_id=' .
-			$g['host_id'] .
-			' and data_template_id=' .
-			$data_template_id);
+		$ds = db_fetch_assoc_prepared('SELECT * FROM data_local where host_id = ? and data_template_id = ?',
+			[$g['host_id'], $data_template_id]);
 
 		if (!cacti_sizeof($ds)) {
 			continue;
@@ -165,7 +164,7 @@ if (cacti_sizeof($graph)) {
 		$ds = $ds[0];
 
 		// Get rrd for found datasource
-		$rrd_data = db_fetch_assoc('SELECT * FROM data_template_rrd where local_data_id=' . $ds['id']);
+		$rrd_data = db_fetch_assoc_prepared('SELECT * FROM data_template_rrd where local_data_id = ?', [$ds['id']]);
 
 		if (!cacti_sizeof($rrd_data)) {
 			print 'Could not get correct rrd id for datasource=' . $ds['id'] . PHP_EOL;
