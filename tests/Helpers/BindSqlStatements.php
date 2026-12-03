@@ -173,6 +173,16 @@ function run_statements(string $file, array $needles, array $locals = []) : arra
 		$line            = $start + substr_count($code, "\n");
 	}
 
+	return include_served($path, $served, $locals);
+}
+
+/**
+ * Includes $served as if it were the contents of $path.
+ *
+ * @param  array<string, mixed> $locals
+ * @return array<string, mixed> the locals after the code ran
+ */
+function include_served(string $path, string $served, array $locals) : array {
 	ServedSource::$files[$path] = $served;
 
 	extract($locals, EXTR_SKIP);
@@ -187,6 +197,44 @@ function run_statements(string $file, array $needles, array $locals = []) : arra
 	}
 
 	return get_defined_vars();
+}
+
+/**
+ * Runs the if or while condition on the line that holds $anchor, with $body
+ * as its body, so the whole condition is exercised and not only its query.
+ *
+ * @param  array<string, mixed> $locals
+ * @return array<string, mixed> the locals after the code ran
+ */
+function run_condition(string $file, string $anchor, string $body, array $locals = []) : array {
+	$path   = dirname(__DIR__, 2) . '/' . $file;
+	$source = source_of($path);
+	$offset = strpos($source, $anchor);
+
+	if ($offset === false) {
+		throw new \RuntimeException('Cannot find ' . $anchor);
+	}
+
+	$line_start = strrpos(substr($source, 0, $offset), "\n") + 1;
+
+	if (!preg_match('/\b(if|while) *\(/', substr($source, $line_start, $offset - $line_start), $match, PREG_OFFSET_CAPTURE)) {
+		throw new \RuntimeException('No condition before ' . $anchor);
+	}
+
+	$start = $line_start + $match[0][1];
+	$depth = 0;
+
+	for ($end = $start + strlen($match[0][0]) - 1; $end < strlen($source); $end++) {
+		$depth += $source[$end] === '(' ? 1 : ($source[$end] === ')' ? -1 : 0);
+
+		if ($depth === 0) {
+			break;
+		}
+	}
+
+	$line = substr_count(substr($source, 0, $start), "\n") + 1;
+
+	return include_served($path, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", $line - 1) . substr($source, $start, $end - $start + 1) . ' ' . $body, $locals);
 }
 
 /**
@@ -218,6 +266,9 @@ function load_function(string $file, string $name) : void {
 		unset(ServedSource::$files[$path]);
 	}
 }
+
+// The production constant is empty when the test bootstrap runs without a database type.
+define(__NAMESPACE__ . '\\SQL_NO_CACHE', 'SQL_NO_CACHE');
 
 function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false, $execute_name = 'Exec', $default_value = true, $return_func = 'no_return_function', $return_params = [], $redact = false) {
 	return Recorder::record('db_execute_prepared', $sql, $params, true, $db_conn);

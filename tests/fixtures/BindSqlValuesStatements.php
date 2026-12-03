@@ -2616,7 +2616,7 @@ return [
 			],
 		],
 		'function' => 'db_fetch_cell_prepared',
-		'sql' => 'SELECT id FROM data_template_data WHERE local_data_id IN (?,?,?)',
+		'sql' => 'SELECT SQL_NO_CACHE id FROM data_template_data WHERE local_data_id IN (?,?,?)',
 		'params' => [
 			101,
 			102,

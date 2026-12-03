@@ -274,11 +274,53 @@ test('removing data sources copies full batches of rows and the boost table to a
 		->and($input[0][1])->toBe(range(1, 1000))
 		->and($input[0][2])->toBeFalse()
 		->and($input[1][1])->toBe(range(1, 1000))
-		->and($input[1][2])->toBe('conn');
+		->and($input[1][2])->toBe('conn')
+		->and($input[0][0])->toBe(delete_where('data_input_data', 'data_template_data_id', 'IN (' . implode(',', array_fill(0, 1000, '?')) . ')'))
+		->and($input[1][0])->toBe($input[0][0]);
 
 	$boost = array_values(array_filter(ran(), static fn (array $q) : bool => str_starts_with($q[0], 'DELETE FROM poller_output_boost')));
 	expect($boost)->toBe([
 		[delete_where('poller_output_boost', 'local_data_id', 'IN (?, ?)'), ['41', '42'], false],
 		[delete_where('poller_output_boost', 'local_data_id', 'IN (?, ?)'), ['41', '42'], 'conn'],
 	]);
+});
+
+test('id lists with gaps in their keys still bind as plain lists', function (string $file, array $needles, array $locals, array $expected) : void {
+	run_statements($file, $needles, $locals);
+
+	$last = Recorder::$queries[array_key_last(Recorder::$queries)];
+	expect($last[2])->toBe($expected)
+		->and(substr_count($last[1], '?'))->toBe(count($expected));
+})->with([
+	'remove_device' => ['cli/remove_device.php', [['$hosts = db_fetch_assoc_prepared(']], ['ids' => [3 => 31, 7 => 71]], [31, 71]],
+	'poller_spikekill' => ['poller_spikekill.php', [['$rrdfiles = array_rekey(db_fetch_assoc_prepared(']], ['templates' => [4 => 41, 9 => 91]], [41, 91]],
+	'variables local data ids' => ['lib/variables.php', [['$data_template_data_id = db_fetch_cell_prepared(']], ['local_data_ids' => [2 => 21, 5 => 51]], [21, 51]],
+]);
+
+test('cmd_realtime binds the data source ids and then the device ids as one list', function () : void {
+	Recorder::$results = [[['id' => 1], ['id' => 2]]];
+	run_statements('cmd_realtime.php', [['$polling_items = db_fetch_assoc_prepared(']], ['ids' => [6 => 61, 8 => 81], 'hosts' => [5 => 5, 9 => 9]]);
+
+	expect(Recorder::$queries[0][2])->toBe([61, 81, 5, 9]);
+});
+
+test('add_perms rejects a missing, zero or unknown host before it lists graphs', function (array $locals, bool $found, bool $rejected) : void {
+	Recorder::$results = [$found ? 5 : 0];
+	$result = run_condition('cli/add_perms.php', "db_fetch_cell_prepared('SELECT id FROM host WHERE id = ?'", '$rejected = true; else $rejected = false;', $locals + ['rejected' => null]);
+	$result = $result['rejected'];
+
+	expect($result)->toBe($rejected);
+})->with([
+	'unset host'   => [[], true, true],
+	'host zero'    => [['hostId' => 0], true, true],
+	'unknown host' => [['hostId' => 9], false, true],
+	'known host'   => [['hostId' => 5], true, false],
+]);
+
+test('structure_rra_paths waits until it holds the boost lock', function () : void {
+	Recorder::$results = [0, 1];
+	run_condition('cli/structure_rra_paths.php', "db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)'", '{ $tries = ($tries ?? 0) + 1; }', ['local_data_id' => 77]);
+
+	expect(count(Recorder::$queries))->toBe(2)
+		->and(Recorder::$queries[0][2])->toBe(['boost.single_ds.77']);
 });
