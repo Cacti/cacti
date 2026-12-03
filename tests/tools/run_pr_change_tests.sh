@@ -56,6 +56,9 @@ fi
 if [[ -f tests/fixtures/Core/Boost/FailedDataSourceIsolation.php ]]; then
 	run_probe Boost/FailedDataSourceIsolation.php boost-failed-data-source-isolation
 fi
+if [[ -f tests/fixtures/Core/Rrd/TickFraction.php ]]; then
+	run_probe Rrd/TickFraction.php rrd-tick-fraction > /dev/null
+fi
 if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
 	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
 fi

@@ -125,9 +125,9 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 	while ($i <= $retries) {
 		try {
 			if (str_contains($device, '/') && filetype($device) == 'socket') {
-				$cnn_id = new PDO("$db_type:unix_socket=$device;dbname=$db_name;charset=utf8", $user, $pass, $flags);
+				$cnn_id = new PDO("$db_type:unix_socket=$device;dbname=$db_name;charset=utf8mb4", $user, $pass, $flags);
 			} else {
-				$cnn_id = new PDO("$db_type:host=$device;port=$port;dbname=$db_name;charset=utf8", $user, $pass, $flags);
+				$cnn_id = new PDO("$db_type:host=$device;port=$port;dbname=$db_name;charset=utf8mb4", $user, $pass, $flags);
 			}
 
 			if (!empty($config['DEBUG_SQL_CONNECT'])) {

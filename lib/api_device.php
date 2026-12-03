@@ -472,21 +472,35 @@ function api_device_enable_devices(array $device_ids) : void {
 		 * Only reprime poller cache if empty this allows support for pre 1.2.16
 		 * enable behavior.
 		 */
-		if (!cacti_sizeof($poller_cache)) {
+		if ((int) $poller_cache === 0) {
 			// update poller cache
 			$data_sources = db_fetch_assoc_prepared('SELECT id
 				FROM data_local
 				WHERE host_id = ?',
 				[$device_id]);
 
-			$poller_items = $local_data_ids = [];
+			$poller_items   = [];
+			$local_data_ids = [];
 
 			if (cacti_sizeof($data_sources)) {
 				foreach ($data_sources as $data_source) {
 					$local_data_ids[] = $data_source['id'];
 
 					// $poller_id was already looked up above for this $device_id
-					$poller_items = array_merge($poller_items, update_poller_cache($data_source['id'], false, $poller_id));
+					$items = update_poller_cache($data_source['id'], false, $poller_id);
+
+					if (cacti_sizeof($items)) {
+						foreach ($items as $item) {
+							$poller_items[] = $item;
+						}
+					}
+
+					if (cacti_sizeof($local_data_ids) >= 500) {
+						poller_update_poller_cache_from_buffer($local_data_ids, $poller_items, $poller_id);
+
+						$poller_items   = [];
+						$local_data_ids = [];
+					}
 				}
 			}
 
@@ -1517,10 +1531,11 @@ function api_device_update_host_template(int $device_id, int $device_template_id
 			WHERE htg.host_template_id = ?
 		) AS result
 		ON hg.graph_template_id=result.gtid
-		WHERE gt.id NOT IN (SELECT graph_template_id FROM snmp_query_graph)
+		WHERE hg.host_id = ?
+		AND gt.id NOT IN (SELECT graph_template_id FROM snmp_query_graph)
 	    HAVING gtid IS NULL
 	    ORDER BY gt.name',
-		[$device_id, $device_template_id]
+		[$device_id, $device_template_id, $device_id]
 	);
 
 	if (cacti_sizeof($unused_graph_templates)) {
