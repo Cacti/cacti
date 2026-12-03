@@ -54,7 +54,7 @@ load_functions($root . '/lib/data_query.php', [
 	'data_query_local_data', 'data_query_identity_complete', 'data_query_index_key',
 	'data_query_index_lookup', 'data_query_index_exists', 'data_query_index_cached',
 	'data_query_cache_collations', 'data_query_cache_compare', 'data_query_remote_result',
-	'data_query_snmp_agent_responds',
+	'data_query_snmp_walk_empty',
 ]);
 load_functions($root . '/lib/api_device.php', ['api_device_dq_remove']);
 load_functions($root . '/lib/poller.php', ['update_reindex_cache', 'poller_update_poller_reindex_from_buffer']);
@@ -151,19 +151,40 @@ function microtime($as_float = false) {
 	if (!empty($GLOBALS['clock_samples'])) return array_shift($GLOBALS['clock_samples']);
 	return \microtime($as_float);
 }
+/* Stands in for the ext-snmp parent class, so sessions report the status of their last request. */
+class FixtureNativeSnmpSession {
+	public $bulk_walk_size;
+	public $closed = false;
+	public $errno = 0;
+	public $error = '';
+	public function getErrno() { return $this->errno; }
+	public function getError() { return $this->error; }
+}
 function cacti_snmp_session($hostname, $community, $version, $auth_user = '', $auth_pass = '', $auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '', $engineid = '', $port = 161, $timeout_ms = 500, $retries = 0, $max_oids = 10, $bulk_walk_size = 10) {
 	if (($GLOBALS['dq_session_failure_size'] ?? null) === $bulk_walk_size) return false;
-	$session = new class($bulk_walk_size) {
-		public $bulk_walk_size;
-		public $closed = false;
-		public function __construct($size) { $this->bulk_walk_size = $size; }
-		public function close() { $this->closed = true; }
-	};
+	if (!empty($GLOBALS['dq_binary_session'])) {
+		$session = new class($bulk_walk_size) {
+			public $bulk_walk_size;
+			public $closed = false;
+			public function __construct($size) { $this->bulk_walk_size = $size; }
+			public function close() { $this->closed = true; }
+			public function getErrno() { return 0; }
+			public function getError() { return ''; }
+		};
+	} else {
+		$session = new class($bulk_walk_size) extends FixtureNativeSnmpSession {
+			public function __construct($size) { $this->bulk_walk_size = $size; }
+			public function close() { $this->closed = true; }
+		};
+	}
 	$GLOBALS['dq_sessions'][] = $session;
 	return $session;
 }
 function cacti_snmp_session_walk($session, $oid, $dummy = false, $max_repetitions = null, $non_repeaters = null, $value_output_format = SNMP_STRING_OUTPUT_GUESS) {
 	$GLOBALS['walks'][] = ['oid' => $oid, 'size' => $session->bulk_walk_size];
+	if ($session instanceof FixtureNativeSnmpSession) {
+		[$session->errno, $session->error] = $GLOBALS['dq_walk_status'];
+	}
 	if (isset($GLOBALS['benchmark_walks'])) return $GLOBALS['benchmark_walks'][$oid];
 	if ($oid === '.1.2.1') {
 		if ($session->bulk_walk_size === 5 && $GLOBALS['fail_second_walk']) return [];
@@ -174,7 +195,12 @@ function cacti_snmp_session_walk($session, $oid, $dummy = false, $max_repetition
 }
 function cacti_snmp_session_get($session, $oid, $strip_alpha = false) {
 	$GLOBALS['dq_gets'][] = $oid;
-	return $GLOBALS['dq_agent_uptime'];
+	/* a successful get replaces the status left by the preceding walk */
+	if ($session instanceof FixtureNativeSnmpSession) {
+		$session->errno = 0;
+		$session->error = '';
+	}
+	return '2';
 }
 function connect_fixture() {
 	global $database_sessions, $database_default, $database_hostname, $database_port;
@@ -230,7 +256,8 @@ function reset_fixture($count = 2) {
 	$GLOBALS['fail_second_walk'] = false;
 	$GLOBALS['dq_sessions'] = $GLOBALS['dq_purges'] = array();
 	$GLOBALS['dq_gets'] = array();
-	$GLOBALS['dq_agent_uptime'] = '12345';
+	$GLOBALS['dq_walk_status'] = array(0, '');
+	$GLOBALS['dq_binary_session'] = false;
 	unset($GLOBALS['dq_session_failure_size'], $GLOBALS['dq_automation_callback'], $GLOBALS['dq_reject_args']);
 	unset($GLOBALS['benchmark_walks']);
 	$inserts = array(

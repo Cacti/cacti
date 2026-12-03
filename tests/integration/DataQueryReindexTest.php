@@ -468,45 +468,62 @@ test('a script that exits cleanly without indexes acknowledges the request and k
 		->and(cache_snapshot())->toBe($before);
 });
 
-test('an SNMP agent that answers with an empty index table acknowledges the request and keeps the cache', function ($walk_size) {
+function empty_snmp_index_fixture($walk_size, $status, $num_indexes = false) {
 	sql('UPDATE data_input SET type_id=?', array(DATA_INPUT_TYPE_SNMP_QUERY));
 	sql('UPDATE host SET bulk_walk_size=?', array($walk_size));
 	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),1,'1:1')");
-	$before = cache_snapshot();
 	$GLOBALS['xml'] = array('oid_index' => '.1.2.1', 'index_order' => 'ifName', 'fields' => array(
 		'ifName' => array('direction' => 'input', 'source' => 'value', 'method' => 'walk', 'oid' => '.1.2.2'),
 	));
+	if ($num_indexes) $GLOBALS['xml']['oid_num_indexes'] = '.1.2.3.0';
 	$GLOBALS['benchmark_walks'] = array('.1.2.1' => array());
+	$GLOBALS['dq_walk_status'] = $status;
+}
+
+test('an SNMP agent that reports an empty index table acknowledges the request and keeps the cache', function ($walk_size, $status) {
+	$before = cache_snapshot();
+	empty_snmp_index_fixture($walk_size, $status);
 	expect(run_data_query(1, 1))->toBeNull()
-		->and($GLOBALS['dq_gets'])->toBe(array('.1.3.6.1.2.1.1.3.0'))
+		->and($GLOBALS['dq_gets'])->toBe(array())
 		->and(cache_snapshot())->toBe($before)
 		->and((int) sql('SELECT bulk_walk_size FROM host')->fetchColumn())->toBe($walk_size);
 	foreach ($GLOBALS['dq_sessions'] as $session) expect($session->closed)->toBeTrue();
 	worker_fixture();
 	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(0)
 		->and(cache_snapshot())->toBe($before);
-})->with(array('fixed' => 10, 'automatic' => 0));
+})->with(array(
+	'fixed no such instance' => array(10, array(8, "Error in packet at '.1.2.1': No Such Instance currently exists at this OID")),
+	'fixed no such object' => array(10, array(8, "Error in packet at '.1.2.1': No Such Object available on this agent at this OID")),
+	'fixed v1 noSuchName' => array(10, array(8, 'Error in packet. Reason: (noSuchName) There is no such variable name in this MIB.')),
+	'fixed end of mib' => array(10, array(8, "Error in packet at '.1.2.1': No more variables left in this MIB View (It is past the end of the MIB tree)")),
+	'fixed clean empty walk' => array(10, array(0, '')),
+	'automatic no such instance' => array(0, array(8, "Error in packet at '.1.2.1': No Such Instance currently exists at this OID")),
+));
 
-test('an empty SNMP walk from an unresponsive agent is a failure and stays queued', function ($walk_size, $uptime) {
-	sql('UPDATE data_input SET type_id=?', array(DATA_INPUT_TYPE_SNMP_QUERY));
-	sql('UPDATE host SET bulk_walk_size=?', array($walk_size));
-	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),1,'1:1')");
+test('a failed SNMP index walk is a failure and stays queued', function ($walk_size, $status, $num_indexes) {
 	$before = cache_snapshot();
-	$GLOBALS['xml'] = array('oid_index' => '.1.2.1', 'index_order' => 'ifName', 'fields' => array(
-		'ifName' => array('direction' => 'input', 'source' => 'value', 'method' => 'walk', 'oid' => '.1.2.2'),
-	));
-	$GLOBALS['benchmark_walks'] = array('.1.2.1' => array());
-	$GLOBALS['dq_agent_uptime'] = $uptime;
+	empty_snmp_index_fixture($walk_size, $status, $num_indexes);
 	expect(run_data_query(1, 1))->toBeFalse()
 		->and(cache_snapshot())->toBe($before);
 	worker_fixture();
 	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(1);
 })->with(array(
-	'fixed timeout' => array(10, false),
-	'fixed empty' => array(10, ''),
-	'fixed unknown' => array(10, 'U'),
-	'automatic timeout' => array(0, false),
+	'fixed timeout' => array(10, array(4, 'No response from fixture.invalid'), false),
+	'fixed timeout then a successful get' => array(10, array(4, 'No response from fixture.invalid'), true),
+	'fixed generic error' => array(10, array(2, 'Fatal error: Unknown user name'), false),
+	'fixed other error in reply' => array(10, array(8, 'Error in packet. Reason: authorizationError (access denied to that object)'), false),
+	'automatic timeout' => array(0, array(4, 'No response from fixture.invalid'), false),
 ));
+
+test('an empty walk from the binary SNMP session cannot be confirmed and stays queued', function ($walk_size) {
+	$before = cache_snapshot();
+	$GLOBALS['dq_binary_session'] = true;
+	empty_snmp_index_fixture($walk_size, array(0, ''));
+	expect(run_data_query(1, 1))->toBeFalse()
+		->and(cache_snapshot())->toBe($before);
+	worker_fixture();
+	expect((int) sql('SELECT COUNT(*) FROM poller_command')->fetchColumn())->toBe(1);
+})->with(array('fixed' => 10, 'automatic' => 0));
 
 test('a script that exits non-zero is a failure even when it prints output', function ($command) {
 	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),1,'1:1')");
