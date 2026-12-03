@@ -120,7 +120,7 @@ function import_xml_data(&$xml_data, $import_as_new, $profile_id, $remove_orphan
 		'vdef_item' => array(
 			'table' => 'vdef_items',
 		),
-		'data_source_profiles' => array(
+		'data_source_profile' => array(
 			'table' => 'data_source_profiles',
 		),
 		'data_source_profile_rra' => array(
@@ -227,55 +227,56 @@ function import_xml_data(&$xml_data, $import_as_new, $profile_id, $remove_orphan
 					return false;
 				}
 
-				switch($type) {
-				case 'graph_template':
-					$hash_cache += xml_to_graph_template($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache, $dep_hash_cache[$type][$i]['version'], $remove_orphans);
-					break;
-				case 'data_template':
-					$hash_cache += xml_to_data_template($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache, $import_as_new, $profile_id);
-					$repair++;
-					break;
-				case 'host_template':
-					$hash_cache += xml_to_host_template($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache, $host_template_data, $class);
-					break;
-				case 'data_input_method':
-					$hash_cache += xml_to_data_input_method($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache);
-					$repair++;
-					break;
-				case 'data_query':
-					$hash_cache += xml_to_data_query($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache, $files, $replace_svalues);
-					break;
-				case 'gprint_preset':
-					$hash_cache += xml_to_gprint_preset($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache);
-					break;
-				case 'cdef':
-					$return = xml_to_cdef($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache);
-					if ($return !== false) {
-						$hash_cache += $return;
-					}
-					break;
-				case 'vdef':
-					$hash_cache += xml_to_vdef($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache);
-					break;
-				case 'data_source_profile':
-					$cache_add = xml_to_data_source_profile($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache, $import_as_new, $profile_id);
-					if ($cache_add !== false) {
-						$hash_cache += $cache_add;
-					}
-					break;
-				case 'round_robin_archive':
-					// Deprecated
-					break;
-				default:
-					$param = array();
-					$param['hash']       = $dep_hash_cache[$type][$i]['hash'];
-					$param['xml_array']  = $hash_array;
-					$param['hash_cache'] = $hash_cache;
-					$param['type']       = $type;
-					$param['version']    = $dep_hash_cache[$type][$i]['version'];
-					$param = api_plugin_hook_function('import_action', $param);
-					$hash_cache += $param['hash_cache'];
-					break;
+				$entry     = $dep_hash_cache[$type][$i];
+				$cache_add = null;
+
+				switch ($type) {
+					case 'graph_template':
+						$cache_add = xml_to_graph_template($entry['hash'], $hash_array, $hash_cache, $entry['version'], $remove_orphans);
+						break;
+					case 'data_template':
+						$cache_add = xml_to_data_template($entry['hash'], $hash_array, $hash_cache, $import_as_new, $profile_id);
+						$repair++;
+						break;
+					case 'host_template':
+						$cache_add = xml_to_host_template($entry['hash'], $hash_array, $hash_cache, $host_template_data, $class);
+						break;
+					case 'data_input_method':
+						$cache_add = xml_to_data_input_method($entry['hash'], $hash_array, $hash_cache);
+						$repair++;
+						break;
+					case 'data_query':
+						$cache_add = xml_to_data_query($entry['hash'], $hash_array, $hash_cache, $files, $replace_svalues);
+						break;
+					case 'gprint_preset':
+						$cache_add = xml_to_gprint_preset($entry['hash'], $hash_array, $hash_cache);
+						break;
+					case 'cdef':
+						$cache_add = xml_to_cdef($entry['hash'], $hash_array, $hash_cache);
+						break;
+					case 'vdef':
+						$cache_add = xml_to_vdef($entry['hash'], $hash_array, $hash_cache);
+						break;
+					case 'data_source_profile':
+						$cache_add = xml_to_data_source_profile($entry['hash'], $hash_array, $hash_cache, $import_as_new, $profile_id);
+						break;
+					case 'round_robin_archive':
+						// Deprecated
+						break;
+					default:
+						$param = api_plugin_hook_function('import_action', [
+							'hash'       => $entry['hash'],
+							'xml_array'  => $hash_array,
+							'hash_cache' => $hash_cache,
+							'type'       => $type,
+							'version'    => $entry['version'],
+						]);
+						$cache_add = is_array($param) ? ($param['hash_cache'] ?? null) : null;
+						break;
+				}
+
+				if (is_array($cache_add)) {
+					$hash_cache += $cache_add;
 				}
 
 				if (cacti_sizeof($import_debug_info)) {
@@ -512,6 +513,40 @@ function import_read_package_data($xmlfile, &$public_key) {
 }
 
 /**
+ * import_package_preserve_existing_files - returns true when importing a
+ * package should not overwrite already-present shipped files under scripts/
+ * or resource/ (#8783).
+ *
+ * @param  (string) $xmlfile         Path to the package being imported.
+ * @param  (bool)   $overwrite_files Caller override (false from the installer).
+ * @param  (array)  $import_files    Explicit file selection from Package Import UI.
+ *
+ * @return (bool)
+ */
+function import_package_preserve_existing_files($xmlfile, $overwrite_files = true, $import_files = array()) {
+	global $config;
+
+	if (!$overwrite_files) {
+		return true;
+	}
+
+	if (cacti_sizeof($import_files)) {
+		return false;
+	}
+
+	$templates_dir = realpath($config['base_path'] . '/install/templates');
+	$resolved_pkg  = realpath($xmlfile);
+
+	if ($templates_dir === false || $resolved_pkg === false) {
+		return false;
+	}
+
+	$prefix = rtrim($templates_dir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+
+	return strncmp($resolved_pkg, $prefix, strlen($prefix)) === 0;
+}
+
+/**
  * import_package - This function will selectively import some or all of the
  *   components of a Cacti, Provide a preview of the import, or provide information
  *   about the Package depending upon the settings provided below.
@@ -533,10 +568,11 @@ function import_read_package_data($xmlfile, &$public_key) {
  * @param  (array)       $import_hashes - The hashes to import from the package
  * @param  (array)       $import_files - The XML resource files and script files to import from the package
  * @param  (string)      $class - The Class of the Package in the case of a Device Template
+ * @param  (bool)        $overwrite_files - Whether to overwrite existing files under scripts/ and resource/
  *
  */
 function import_package($xmlfile, $profile_id = 1, $remove_orphans = false, $replace_svalues = false,
-	$preview = false, $info_only = false, $limitex = true, $import_hashes = array(), $import_files = array(), $class = '') {
+	$preview = false, $info_only = false, $limitex = true, $import_hashes = array(), $import_files = array(), $class = '', $overwrite_files = true) {
 
 	global $config, $preview_only;
 
@@ -591,6 +627,8 @@ function import_package($xmlfile, $profile_id = 1, $remove_orphans = false, $rep
 		cacti_log('Processing Files for Preview', false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
 	}
 
+	$preserve_existing = import_package_preserve_existing_files($xmlfile, $overwrite_files, $import_files);
+
 	foreach ($data['files']['file'] as $f) {
 		$fdata = base64_decode($f['data']);
 		$name = $f['name'];
@@ -600,30 +638,36 @@ function import_package($xmlfile, $profile_id = 1, $remove_orphans = false, $rep
 
 			if (!$preview) {
 				if (!cacti_sizeof($import_files) || in_array($name, $import_files)) {
-					cacti_log('Writing file: ' . $filename, false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
+					if ($preserve_existing && file_exists($filename)) {
+						cacti_log('Preserving existing file: ' . $filename, false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
 
-					if ((is_writeable(dirname($filename)) && !file_exists($filename)) || is_writable($filename)) {
-						$file = fopen($filename, 'wb');
-
-						if (is_resource($file)) {
-							fwrite($file , $fdata, strlen($fdata));
-							fclose($file);
-							clearstatcache();
-							$filestatus[$filename] = __('written');
-						} else {
-							$filestatus[$filename] = __('could not open');
-						}
-
-						if (!file_exists($filename)) {
-							cacti_log('FATAL: Unable to create directory: ' . $filename, true, 'IMPORT', POLLER_VERBOSITY_LOW);
-
-							$filestatus[$filename] = __('not exists');
-						}
+						$filestatus[$filename] = __('preserved');
 					} else {
-						$filestatus[$filename] = __('not writable');
-					}
+						cacti_log('Writing file: ' . $filename, false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
 
-					cacti_log('Write Status file: ' . $filename . ', with Status ' . $filestatus[$filename], false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
+						if ((is_writeable(dirname($filename)) && !file_exists($filename)) || is_writable($filename)) {
+							$file = fopen($filename, 'wb');
+
+							if (is_resource($file)) {
+								fwrite($file , $fdata, strlen($fdata));
+								fclose($file);
+								clearstatcache();
+								$filestatus[$filename] = __('written');
+							} else {
+								$filestatus[$filename] = __('could not open');
+							}
+
+							if (!file_exists($filename)) {
+								cacti_log('FATAL: Unable to create directory: ' . $filename, true, 'IMPORT', POLLER_VERBOSITY_LOW);
+
+								$filestatus[$filename] = __('not exists');
+							}
+						} else {
+							$filestatus[$filename] = __('not writable');
+						}
+
+						cacti_log('Write Status file: ' . $filename . ', with Status ' . $filestatus[$filename], false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
+					}
 				}
 			} else {
 				cacti_log('Previewing file: ' . $filename, false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
@@ -1395,22 +1439,78 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 			}
 
 			/* check for status changes */
-			$status += compare_data($save, $previous_data, 'snmp_query_graph');
+			if (!empty($_data_query_id) && empty($_data_query_graph_id)) {
+				$status++;
+				$import_debug_info['differences'][] = 'Table: snmp_query_graph, Column: name, New Value: ' . html_escape($save['name'] ?? '') . ', Old Value: ' . __('New');
+			} else {
+				$status += compare_data($save, $previous_data, 'snmp_query_graph');
+
+				if ($preview_only && !empty($_data_query_graph_id) && isset($item_array['graph_template_id'])) {
+					$incoming_gt_hash = parse_xml_hash($item_array['graph_template_id']);
+					$existing_gt      = db_fetch_row_prepared('SELECT hash, name
+						FROM graph_templates
+						WHERE id = ?',
+						array($previous_data['graph_template_id'] ?? 0));
+
+					if (is_array($incoming_gt_hash) && ($existing_gt['hash'] ?? '') !== $incoming_gt_hash['hash']) {
+						$new_gt_name = db_fetch_cell_prepared('SELECT name
+							FROM graph_templates
+							WHERE hash = ?',
+							array($incoming_gt_hash['hash']));
+
+						if ($new_gt_name === false || $new_gt_name === null || $new_gt_name === '') {
+							$new_gt_name = $incoming_gt_hash['hash'];
+						}
+
+						$status++;
+						$import_debug_info['differences'][] = 'Table: snmp_query_graph, Column: graph_template_id, New Value: ' . html_escape((string) $new_gt_name) . ', Old Value: ' . html_escape((string) ($existing_gt['name'] ?? ''));
+					}
+				}
+			}
 
 			if (!$preview_only) {
 				$data_query_graph_id = sql_save($save, 'snmp_query_graph');
 
 				$hash_cache['data_query_graph'][$parsed_hash['hash']] = $data_query_graph_id;
+			} else {
+				$data_query_graph_id = $_data_query_graph_id;
 
-				/* import into: snmp_query_graph_rrd */
-				if (is_array($item_array['rrd'])) {
-					foreach ($item_array['rrd'] as $sub_item_hash => $sub_item_array) {
-						unset($save);
-						$save['snmp_query_graph_id']  = $data_query_graph_id;
-						$save['data_template_id']     = resolve_hash_to_id($sub_item_array['data_template_id'], $hash_cache, 'snmp_query_graph_rrd');
-						$save['data_template_rrd_id'] = resolve_hash_to_id($sub_item_array['data_template_rrd_id'], $hash_cache, 'snmp_query_graph_rrd');
-						$save['snmp_field_name']      = $sub_item_array['snmp_field_name'];
+				$hash_cache['data_query_graph'][$parsed_hash['hash']] = $_data_query_graph_id;
+			}
 
+			/* import into: snmp_query_graph_rrd; a preview of a new query graph has nothing to diff and
+			   its data template hashes are not in the database yet, so do not resolve them */
+			if (isset($item_array['rrd']) && is_array($item_array['rrd']) && (!$preview_only || !empty($_data_query_graph_id))) {
+				foreach ($item_array['rrd'] as $sub_item_hash => $sub_item_array) {
+					unset($save);
+					$save['snmp_query_graph_id']  = $data_query_graph_id;
+					$save['data_template_id']     = resolve_hash_to_id($sub_item_array['data_template_id'], $hash_cache, 'snmp_query_graph_rrd');
+					$save['data_template_rrd_id'] = resolve_hash_to_id($sub_item_array['data_template_rrd_id'], $hash_cache, 'snmp_query_graph_rrd');
+					$save['snmp_field_name']      = $sub_item_array['snmp_field_name'];
+
+					if (!empty($_data_query_graph_id)) {
+						if (!empty($save['data_template_id']) && !empty($save['data_template_rrd_id'])) {
+							$previous_rrd = db_fetch_row_prepared('SELECT snmp_field_name
+								FROM snmp_query_graph_rrd
+								WHERE snmp_query_graph_id = ?
+								AND data_template_id = ?
+								AND data_template_rrd_id = ?',
+								array($_data_query_graph_id, $save['data_template_id'], $save['data_template_rrd_id']));
+
+							if (!cacti_sizeof($previous_rrd)) {
+								$status++;
+								$import_debug_info['differences'][] = 'Table: snmp_query_graph_rrd, Column: snmp_field_name, New Value: ' . html_escape($save['snmp_field_name']) . ', Old Value: ' . __('New');
+							} elseif ($previous_rrd['snmp_field_name'] != $save['snmp_field_name']) {
+								$status++;
+								$import_debug_info['differences'][] = 'Table: snmp_query_graph_rrd, Column: snmp_field_name, New Value: ' . html_escape($save['snmp_field_name']) . ', Old Value: ' . html_escape($previous_rrd['snmp_field_name']);
+							}
+						} elseif ($preview_only) {
+							$status++;
+							$import_debug_info['differences'][] = 'Table: snmp_query_graph_rrd, Column: snmp_field_name, New Value: ' . html_escape($save['snmp_field_name']) . ', Old Value: ' . __('New');
+						}
+					}
+
+					if (!$preview_only) {
 						if (!empty($save['data_template_id']) && !empty($save['data_template_rrd_id'])) {
 							sql_save($save, 'snmp_query_graph_rrd', array('snmp_query_graph_id', 'data_template_id', 'data_template_rrd_id'), false);
 						} else {
@@ -1418,10 +1518,6 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 						}
 					}
 				}
-			} else {
-				$data_query_graph_id = $_data_query_graph_id;
-
-				$hash_cache['data_query_graph'][$parsed_hash['hash']] = $_data_query_graph_id;
 			}
 
 			/* import into: snmp_query_graph_sv */
@@ -1634,7 +1730,7 @@ function xml_to_data_source_profile($hash, &$xml_array, &$hash_cache, $import_as
 					array($dsp_id, $import_template_id));
 			}
 
-			$hash_cache['data_source_profiles'][$hash] = $dsp_id;
+			$hash_cache['data_source_profile'][$hash] = $dsp_id;
 
 			/* import into: data_source_profiles_cf */
 			$hash_items = explode('|', $xml_array['cf_items']);
@@ -1950,12 +2046,12 @@ function xml_to_cdef($hash, &$xml_array, &$hash_cache) {
 						}
 
 						if (!$damaged_item) {
-							$_cdef_id = db_fetch_cell_prepared('SELECT id
+							$inherited_cdef_id = db_fetch_cell_prepared('SELECT id
 								FROM cdef
 								WHERE hash = ?',
 								array($parsed_item_hash['hash']));
 
-							$save[$field_name] = $_cdef_id;
+							$save[$field_name] = $inherited_cdef_id;
 						}
 					} else {
 						$save[$field_name] = xml_character_decode($item_array[$field_name]);
@@ -2449,7 +2545,7 @@ function hash_to_friendly_name($hash, $display_type_name) {
 			array($parsed_hash['hash'])));
 		case 'data_source_profile':
 			return $prepend . html_escape(db_fetch_cell_prepared('SELECT name
-			FROM data_source_profile
+			FROM data_source_profiles
 			WHERE hash = ?',
 			array($parsed_hash['hash'])));
 		case 'round_robin_archive':
