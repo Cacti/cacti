@@ -88,6 +88,7 @@ function grv($name, $default = '') { return $GLOBALS['hgm_request'][$name] ?? $d
 function gnrv($name, $default = '') { return $GLOBALS['hgm_request'][$name] ?? $default; }
 function isrv($name) { return isset($GLOBALS['hgm_request'][$name]); }
 function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = []) { return (int) ($GLOBALS['hgm_request'][$name] ?? 0); }
+function gfrv($name, $filter = FILTER_VALIDATE_INT, $options = []) { return get_filter_request_var($name, $filter, $options); }
 function htmle($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function htmlerv($name) { return htmlspecialchars((string) ($GLOBALS['hgm_request'][$name] ?? ''), ENT_QUOTES, 'UTF-8'); }
 function __esc($text, ...$args) { return htmlspecialchars($args !== [] ? vsprintf($text, $args) : $text, ENT_QUOTES, 'UTF-8'); }
