@@ -772,7 +772,7 @@ function aggregate_reorder_ds_graph($base, $graph_template_id, $aggregate, $reor
 			array($aggregate));
 
 		$list = array_rekey(
-			db_fetch_assoc_prepared("SELECT DISTINCT dtr.local_data_id
+			db_fetch_assoc_prepared("SELECT DISTINCT dtr.local_data_id, $sql_order, agi.sequence AS member_sequence, agi.local_graph_id
 				FROM data_template_rrd AS dtr
 				INNER JOIN graph_templates_item AS gti
 				ON gti.task_item_id = dtr.id
@@ -781,7 +781,7 @@ function aggregate_reorder_ds_graph($base, $graph_template_id, $aggregate, $reor
 				INNER JOIN graph_templates_graph AS gtg
 				ON gtg.local_graph_id = gti.local_graph_id
 				WHERE agi.aggregate_graph_id = ?
-				ORDER BY $sql_order",
+				ORDER BY $sql_order, member_sequence, agi.local_graph_id, dtr.local_data_id",
 				array($aggregate_graph_id)),
 			'local_data_id', 'local_data_id'
 		);
@@ -1938,7 +1938,8 @@ function draw_aggregate_template_graph_config($aggregate_template_id, $graph_tem
 
 	$graph_templates_graph = db_fetch_row_prepared('SELECT *
 		FROM graph_templates_graph
-		WHERE graph_template_id = ?',
+		WHERE graph_template_id = ?
+		AND local_graph_id = 0',
 		array($graph_template_id));
 
 	$form_array = array();
