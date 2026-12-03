@@ -120,6 +120,14 @@ function is_tree_allowed(mixed $tree_id) : bool {
 }
 
 function grow_right_pane_tree(mixed $tree_id, mixed $leaf_id, string $host_group_data) : void {
+	$GLOBALS['fixture_grown_trees'][] = (int) $tree_id;
+}
+
+function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+	$GLOBALS['fixture_queries'][] = [$sql, $params];
+
+	// the tree content pane asks whether the tree is published
+	return $GLOBALS['fixture_tree_published'] ?? 1;
 }
 
 function read_config_option(string $name, bool $force = false) : mixed {
@@ -331,6 +339,22 @@ if ($mode === 'realtime-denied') {
 		'/(\\/\\/ call poller.*?\\$return_array = \\[.*?\\];)/ms',
 		['graph_data_array' => $graph_data_array, 'realtime_refresh' => $realtime_refresh, 'size' => $size]
 	);
+	exit;
+}
+
+if ($mode === 'tree-unpublished') {
+	\cacti_fixture_source_function($root . '/lib/html_tree.php', 'html_tree_get_content', __NAMESPACE__);
+	$GLOBALS['fixture_tree_published'] = 0;
+	$GLOBALS['fixture_request']        = ['node' => 'tree_anchor-7', 'hgd' => ''];
+	$GLOBALS['fixture_views']          = ['show_tree' => true];
+	$_SERVER['REQUEST_URI']            = '/cacti/graph_view.php?action=tree_content';
+	ob_start();
+	register_shutdown_function(static function () : void {
+		ob_end_clean();
+		check(in_array('Location: permission_denied.php', $GLOBALS['fixture_headers'] ?? [], true), 'Expected a permission denied redirect for an unpublished tree');
+		check(($GLOBALS['fixture_grown_trees'] ?? []) === [], 'An unpublished tree must not render its content pane');
+	});
+	html_tree_get_content();
 	exit;
 }
 
@@ -565,6 +589,7 @@ ob_start();
 html_tree_init();
 html_tree_get_content();
 ob_end_clean();
+check(($GLOBALS['fixture_grown_trees'] ?? []) === [1], 'a published tree renders its content pane');
 
 // 5. lib/functions.php save_user_settings()
 $GLOBALS['settings_user'] = [
