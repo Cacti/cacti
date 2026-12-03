@@ -17,7 +17,7 @@ test('bulk walk parsing does not fall through to the version action', function (
 
 	expect($source)->toBeString();
 	expect(preg_match(
-		"/case '--bulk_walk':.*?\\bbreak;\\s*case '-V':/s",
+		"/case '--bulk_walk':.*?\\bbreak;\\s*case '--version':/s",
 		$source
 	))->toBe(1);
 });

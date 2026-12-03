@@ -289,6 +289,7 @@ foreach ($parms as $parameter) {
 			}
 
 			break;
+		case '--version':
 		case '-V':
 		case '-v':
 			display_version();

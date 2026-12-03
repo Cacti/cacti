@@ -139,6 +139,20 @@ switch (grv('action')) {
 		get_allowed_ajax_hosts(false, true, $sql_where);
 
 		break;
+	case 'ajax_graph_items':
+		$sql_where = '';
+
+		if (!ierv('host_id')) {
+			$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'dl.host_id=' . gfrv('host_id');
+		}
+
+		if (!ierv('data_template_id')) {
+			$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'dtd.data_template_id=' . gfrv('data_template_id');
+		}
+
+		get_allowed_ajax_graph_items(true, $sql_where);
+
+		break;
 	case 'ajax_dnd':
 		$local_graph_id = gfrv('id');
 		$sequences      = gnrv('item_ids');
