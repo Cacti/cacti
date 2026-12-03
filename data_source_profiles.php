@@ -883,7 +883,7 @@ function profile_item_remove_confirm() : void {
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='cancel'  onClick='$("#cdialog").dialog("close");' name='cancel'><?php print __esc('Cancel'); ?></button>
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='continue' title='<?php print __esc('Remove Data Source Profile RRA'); ?>'><?php print __esc('Continue'); ?></button>
 			<input type='hidden' id='rra_profile_id' value='<?php print $profile['data_source_profile_id']; ?>'>
-			<input type='hidden' id='rra_id' value='<?php print gfrv('id'); ?>'>
+			<?php print html_hidden_input('rra_id', gfrv('id'), ['id' => 'rra_id']); ?>
 		</td>
 	</tr>
 	<?php

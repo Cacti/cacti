@@ -553,7 +553,7 @@ function data_query_item_remove_confirm() : void {
 		<td class='right'>
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='cancel' onClick='$("#cdialog").dialog("close");' name='cancel'><?php print __esc('Cancel'); ?></button>
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='continue' name='continue' title='<?php print __esc('Remove Data Query Graph Template'); ?>'><?php print __esc('Continue'); ?></button>
-			<input type='hidden' id='snmp_query_graph_id' value='<?php print gfrv('id'); ?>'>
+			<?php print html_hidden_input('snmp_query_graph_id', gfrv('id'), ['id' => 'snmp_query_graph_id']); ?>
 		</td>
 	</tr>
 	<?php

@@ -50,6 +50,8 @@ final class PageRequestIdFixture {
 			case 'html_escape':
 			case 'html_escape_url':
 				return htmlspecialchars((string) $args[0], ENT_QUOTES, 'UTF-8');
+			case 'html_hidden_input':
+				return \html_hidden_input(...$args);
 			case '__':
 			case '__esc':
 				return (string) $args[0];
@@ -158,7 +160,7 @@ $removeConfirm = [
 	'cdef item'                 => ['cdef.php', 'cdef_item_remove_confirm', ['id', 'cdef_id'], ['cdef_id: 1,', 'id: 1', 'action=edit&id=1']],
 	'data input field'          => ['data_input.php', 'field_remove_confirm', ['id', 'data_input_id'], ['data_input_id: 1,', 'id: 1', 'action=edit&id=1']],
 	'data query graph'          => ['data_queries.php', 'data_query_item_remove_confirm', ['id', 'snmp_query_id'], ["value='1'", 'snmp_query_id: 1,', 'id: 1', 'action=edit&id=1']],
-	'data source profile item'  => ['data_source_profiles.php', 'profile_item_remove_confirm', ['id', 'profile_id'], ["id='rra_id' value='1'", 'id: 1']],
+	'data source profile item'  => ['data_source_profiles.php', 'profile_item_remove_confirm', ['id', 'profile_id'], ["name='rra_id' value='1' id='rra_id'", 'id: 1']],
 	'device template graph'     => ['host_templates.php', 'template_item_remove_gt_confirm', ['id', 'host_template_id'], ['host_template_id: 1,', 'id: 1']],
 	'device template query'     => ['host_templates.php', 'template_item_remove_dq_confirm', ['id', 'host_template_id'], ['host_template_id: 1,', 'id: 1']],
 	'vdef item'                 => ['vdef.php', 'vdef_item_remove_confirm', ['id', 'vdef_id'], ['vdef_id: 1,', 'id: 1', 'action=edit&id=1']],
