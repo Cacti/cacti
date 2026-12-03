@@ -118,16 +118,6 @@ if (cacti_sizeof($parms)) {
 				$community = trim($value);
 
 				break;
-			case '--version':
-				if (cacti_sizeof($parms) == 1) {
-					display_version();
-
-					exit(0);
-				} else {
-					$snmp_ver = trim($value);
-				}
-
-				break;
 			case '--notes':
 				$notes = trim($value);
 
@@ -311,6 +301,12 @@ if (cacti_sizeof($parms)) {
 			case '--version':
 			case '-V':
 			case '-v':
+				if ($arg === '--version' && cacti_sizeof($parms) > 1) {
+					$snmp_ver = trim($value);
+
+					break;
+				}
+
 				display_version();
 
 				exit(0);
