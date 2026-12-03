@@ -23,13 +23,19 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix; do
+for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
 done
 if [[ -f tests/fixtures/Core/RemoveSpikesHelp.php ]]; then
 	run_probe RemoveSpikesHelp.php RemoveSpikesHelp
+fi
+if [[ -f tests/fixtures/Core/AddDataQueryHelp.php ]]; then
+	run_probe AddDataQueryHelp.php AddDataQueryHelp
+fi
+if [[ -f tests/fixtures/Core/FormHelperEscaping.php ]]; then
+	run_probe FormHelperEscaping.php FormHelperEscaping
 fi
 if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
 	for mode in auth-changepassword add-device reports-edit; do
@@ -56,10 +62,19 @@ fi
 if [[ -f tests/fixtures/Core/Boost/FailedDataSourceIsolation.php ]]; then
 	run_probe Boost/FailedDataSourceIsolation.php boost-failed-data-source-isolation
 fi
+if [[ -f tests/fixtures/Core/Rrd/TickFraction.php ]]; then
+	run_probe Rrd/TickFraction.php rrd-tick-fraction > /dev/null
+fi
+if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
+	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
+fi
 if [[ -f tests/fixtures/BoostBulkDrainFailureProbe.php ]]; then
 	for scenario in middle boundary tail none; do
 		run_probe ../BoostBulkDrainFailureProbe.php "boost-bulk-drain-$scenario" "$scenario" > /dev/null
 	done
+fi
+if [[ -f tests/fixtures/Core/TreeUserNames.php ]]; then
+	run_probe TreeUserNames.php tree-user-names
 fi
 if [[ -f tests/fixtures/BoostOnDemandFailureProbe.php ]]; then
 	for scenario in first middle ok-substring archive-copy temp-create tail ack-create ack-insert ack-delete archive-ok ack-empty; do
@@ -95,10 +110,33 @@ if [[ -f tests/fixtures/Core/TableColumnSizing.php ]]; then
 		done
 	done
 fi
+if [[ -f tests/fixtures/Core/DataInputCommand.php ]]; then
+	run_probe DataInputCommand.php data-input-import
+	run_probe DataInputCommand.php data-input-form-safe form "$(printf '%s' '<path_php_binary> <path_cacti>/scripts/query.php <hostname>' | base64 | tr -d '\n')"
+	run_probe DataInputCommand.php data-input-form-unsafe form "$(printf '%s' 'echo alpha; label' | base64 | tr -d '\n')"
+fi
 
 if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
-	for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied; do
+	for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied tree-unpublished; do
 		run_probe UserSettingsAndRealtimeHardening.php "user-settings-realtime-$mode" "$mode"
+	done
+fi
+
+if [[ -f tests/fixtures/Core/AutomationRuleFieldMatrix.php ]]; then
+	for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
+		run_probe AutomationRuleFieldMatrix.php "automation-rule-fields-$mode" "$mode"
+	done
+fi
+
+if [[ -f tests/fixtures/Core/GraphPermissionGates.php ]]; then
+	for mode in gates reports-denied properties-denied tree-denied; do
+		run_probe GraphPermissionGates.php "graph-permission-gates-$mode" "$mode"
+	done
+fi
+
+if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
+	for mode in html json text ajax allowed denied plugins; do
+		run_probe DisabledPluginAuthProbe.php "disabled-plugin-auth-$mode" "$mode"
 	done
 fi
 
@@ -108,7 +146,7 @@ run_probe DisplayAndValidation.php display-validation
 run_probe DisplayAndValidation.php input-method-save save
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill filter-dialog-theme table-column-widths; do
+for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi

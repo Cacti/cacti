@@ -75,7 +75,8 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 		/* PHP 8.4 moved the driver constants onto Pdo\Mysql and 8.5 deprecates the
 		 * PDO:: spellings, so resolve whichever one this runtime owns. */
-		$found_rows_const = PHP_VERSION_ID >= 80400 ? 'Pdo\Mysql::ATTR_FOUND_ROWS' : 'PDO::MYSQL_ATTR_FOUND_ROWS';
+		$mysql_attr       = PHP_VERSION_ID >= 80400 ? 'Pdo\Mysql::ATTR_' : 'PDO::MYSQL_ATTR_';
+		$found_rows_const = $mysql_attr . 'FOUND_ROWS';
 
 		if (!defined($found_rows_const)) {
 			if (!empty($config['DEBUG_READ_CONFIG_OPTION'])) {
@@ -97,22 +98,22 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 		if ($db_ssl) {
 			if ($db_ssl_ca != '') {
 				if (file_exists($db_ssl_ca)) {
-					$flags[PDO::MYSQL_ATTR_SSL_CA] = $db_ssl_ca;
+					$flags[constant($mysql_attr . 'SSL_CA')] = $db_ssl_ca;
 				}
 			} elseif ($db_ssl_capath != '') {
 				if (is_dir($db_ssl_capath)) {
-					$flags[PDO::MYSQL_ATTR_SSL_CAPATH] = $db_ssl_capath;
+					$flags[constant($mysql_attr . 'SSL_CAPATH')] = $db_ssl_capath;
 				}
 			}
 
 			if ($db_ssl_verify_server_cert) {
-				$flags[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = $db_ssl_verify_server_cert;
+				$flags[constant($mysql_attr . 'SSL_VERIFY_SERVER_CERT')] = $db_ssl_verify_server_cert;
 			}
 
 			if ($db_ssl_key != '' && $db_ssl_cert != '') {
 				if (file_exists($db_ssl_key) && file_exists($db_ssl_cert)) {
-					$flags[PDO::MYSQL_ATTR_SSL_KEY]  = $db_ssl_key;
-					$flags[PDO::MYSQL_ATTR_SSL_CERT] = $db_ssl_cert;
+					$flags[constant($mysql_attr . 'SSL_KEY')]  = $db_ssl_key;
+					$flags[constant($mysql_attr . 'SSL_CERT')] = $db_ssl_cert;
 				}
 			}
 		}
@@ -124,9 +125,9 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 	while ($i <= $retries) {
 		try {
 			if (str_contains($device, '/') && filetype($device) == 'socket') {
-				$cnn_id = new PDO("$db_type:unix_socket=$device;dbname=$db_name;charset=utf8", $user, $pass, $flags);
+				$cnn_id = new PDO("$db_type:unix_socket=$device;dbname=$db_name;charset=utf8mb4", $user, $pass, $flags);
 			} else {
-				$cnn_id = new PDO("$db_type:host=$device;port=$port;dbname=$db_name;charset=utf8", $user, $pass, $flags);
+				$cnn_id = new PDO("$db_type:host=$device;port=$port;dbname=$db_name;charset=utf8mb4", $user, $pass, $flags);
 			}
 
 			if (!empty($config['DEBUG_SQL_CONNECT'])) {
@@ -2384,6 +2385,25 @@ function _db_replace(mixed $db_conn, string $table, array $fieldArray, mixed $ke
 }
 
 /**
+ * Report whether a SHOW COLUMNS type is numeric
+ *
+ * Only the base type is compared, so an enum or set whose value list holds a
+ * word such as 'double' or 'int' is not mistaken for a numeric column.
+ *
+ * @param mixed $type The column type, for example "int(10) unsigned" or "enum('normal','double')"
+ *
+ * @return bool True for integer, fixed-point and floating-point columns
+ */
+function db_column_type_is_numeric(mixed $type) : bool {
+	$base = strtolower((string) strtok(trim((string) $type), '( '));
+
+	return in_array($base, [
+		'tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint',
+		'decimal', 'dec', 'numeric', 'fixed', 'float', 'double', 'real',
+	], true);
+}
+
+/**
  * sql_save - saves data to an sql table
  *
  * @param array  $array_items An array containing each column -> value mapping in the row
@@ -2429,10 +2449,7 @@ function sql_save(array $array_items, string $table_name, mixed $key_cols = 'id'
 			return false;
 		}
 
-		if (str_contains($cols[$key]['type'], 'int') ||
-			str_contains($cols[$key]['type'], 'float') ||
-			str_contains($cols[$key]['type'], 'double') ||
-			str_contains($cols[$key]['type'], 'decimal')) {
+		if (db_column_type_is_numeric($cols[$key]['type'])) {
 			if ($value === '' || is_null($value)) {
 				if ($cols[$key]['null'] == 'YES') {
 					$array_items[$key] = 'NULL';

@@ -1674,14 +1674,13 @@ function html_graph_list_view() : void {
 
 							$(this).dialog('close');
 
-							strURL = 'graph_view.php?action=ajax_reports' +
-								'&header=false' +
-								'&report_id='   + $('#report_id').val()   +
-								'&timespan='    + $('#timespan').val()    +
-								'&align='       + $('#align').val()       +
-								'&graph_list='  + $('#graph_list').val();
-
-							loadUrl({url:strURL});
+							postUrl({ url: 'graph_view.php?action=ajax_reports&header=false' }, {
+								__csrf_magic: csrfMagicToken,
+								report_id:    $('#report_id').val(),
+								timespan:     $('#timespan').val(),
+								align:        $('#align').val(),
+								graph_list:   $('#graph_list').val()
+							});
 						}
 					}
 				],
@@ -1741,6 +1740,14 @@ function html_graph_update_timespan() : void {
 }
 
 function html_graph_get_reports() : void {
+	csrf_require_post();
+
+	if (!is_realm_allowed(21) && !is_realm_allowed(22)) {
+		http_response_code(403);
+
+		exit;
+	}
+
 	// Add to a report
 	gfrv('report_id');
 	gfrv('timespan');
@@ -1753,7 +1760,9 @@ function html_graph_get_reports() : void {
 			$good = true;
 
 			foreach ($items as $item) {
-				if (!reports_add_graphs(gfrv('report_id'), intval($item), grv('timespan'), grv('align'))) {
+				$local_graph_id = (int) trim($item);
+
+				if ($local_graph_id <= 0 || !is_graph_allowed($local_graph_id) || !reports_add_graphs(gfrv('report_id'), $local_graph_id, grv('timespan'), grv('align'))) {
 					raise_message('reports_add_error');
 					$good = false;
 
@@ -2431,6 +2440,16 @@ function html_graph_zoom() : void {
 }
 
 function html_graph_properties() : void {
+	if (!is_realm_allowed(27)) {
+		if (!headers_sent()) {
+			http_response_code(403);
+		}
+
+		print '<strong><font class="txtErrorTextBox">' . __('You are not permitted to access this section of Cacti.') . '</font></strong>';
+
+		exit;
+	}
+
 	html_graph_single_validate();
 
 	html_graph_check_access();
