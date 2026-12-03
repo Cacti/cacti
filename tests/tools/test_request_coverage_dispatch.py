@@ -96,7 +96,7 @@ class RequestDispatchTest(unittest.TestCase):
         # the stub records a probe's last argument, which is the scenario here
         scenarios = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
         self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
-        self.dispatch('automation_tree_rules.php', scenarios)
+        self.dispatch('automation_tree_rules.php', ['SelectedItemsCoverage.php'] + scenarios)
 
     def dispatch(self, changed, expected):
         with tempfile.TemporaryDirectory() as temporary:
