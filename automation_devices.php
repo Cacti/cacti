@@ -188,9 +188,10 @@ function form_actions() : void {
 				$poller_id = $pollers[0]['id'];
 			}
 
-			$devices = db_fetch_assoc('SELECT id, sysName, sysDescr
+			$devices = db_fetch_assoc_prepared('SELECT id, sysName, sysDescr
 				FROM automation_devices
-				WHERE id IN (' . implode(',', $iarray) . ')');
+				WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($iarray), '?')) . ')',
+				$iarray);
 
 			foreach ($devices as $device) {
 				$os = automation_find_os($device['sysDescr'], '', $device['sysName']);
