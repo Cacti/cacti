@@ -20266,6 +20266,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "Accesso negato! Il modello di dominio non è configurato. Contattare l'amministratore."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Totale Tipo"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Il metodo di inserimento dati utilizzato per raccogliere i dati per le fonti di dati associate a questa query di dati."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Dettagli del grafico, utilità di zoom e debug"
 
