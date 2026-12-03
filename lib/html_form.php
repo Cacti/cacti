@@ -621,7 +621,7 @@ function form_submit(string $form_name, string $value, string $title = '', mixed
  */
 function form_file(string $form_name, int $form_size = 30, string $form_accept = '') : void {
 	print '<div>';
-	print "<label class='import_label' for='$form_name'>" . __('Select a File') . '</label>';
+	print "<label class='import_label' for='" . html_escape_attr($form_name) . "'>" . __('Select a File') . '</label>';
 	print "<input type='file'";
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS]) && !empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
@@ -631,7 +631,7 @@ function form_file(string $form_name, int $form_size = 30, string $form_accept =
 		print " class='import_button ui-state-default ui-corner-all'";
 	}
 
-	print " id='$form_name' name='$form_name' size='$form_size'" . ($form_accept != '' ? " accept='" . html_escape_attr($form_accept) . "'" : '') . '>';
+	print " id='" . html_escape_attr($form_name) . "' name='" . html_escape_attr($form_name) . "' size='$form_size'" . ($form_accept != '' ? " accept='" . html_escape_attr($form_accept) . "'" : '') . '>';
 	print "<span class='import_text'></span>";
 	print '</div>';
 }
@@ -1887,7 +1887,7 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 	print "<input type='hidden' name='selected_items' form='action_confirm' value='" . (isset($iarray) ? serialize($iarray) : '') . "'>";
 	print "<input type='hidden' name='drp_action' form='action_confirm' value='" . htmle($drpval) . "'>";
 	print "<button type='button' class='ui-button ui-corner-all ui-widget' value='cancel' onClick='cactiReturnTo(" . html_escape_attr(cacti_js_encode($page)) . ")' title='" . __esc('Return to previous page') . "'>" . __esc('Cancel') . '</button>';
-	print "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' value='continue' title='$title' form='action_confirm'>" . __esc('Continue') . '</button>';
+	print "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' value='continue' title='" . html_escape_attr($title) . "' form='action_confirm'>" . __esc('Continue') . '</button>';
 	print '</div>';
 
 	html_end_box(false, true);

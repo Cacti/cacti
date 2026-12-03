@@ -14,6 +14,10 @@ if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
 	exit;
 }
+$GLOBALS['cacti_fixture_contract'] = [
+	'name'      => 'form-helper-escaping', 'complete' => false, 'assertions' => 0,
+	'producers' => ['tests/fixtures/Core/FormHelperEscaping.php', 'tests/Helpers/FixtureCoverage.php', 'tests/Helpers/RequestCoverage.php'],
+];
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
@@ -98,16 +102,18 @@ form_continue_confirmation([
 		'eactionid'  => $markup,
 	],
 	'options' => [
-		1 => ['message' => 'Continue', 'eaction' => $markup, 'eactionid' => $markup],
+		1 => ['message' => 'Continue', 'cont' => $markup, 'eaction' => $markup, 'eactionid' => $markup],
 	],
 ]);
 $html = (string) ob_get_clean();
 
 check(!str_contains($html, '<b id=injected>'), 'form_continue_confirmation wrote markup');
 check(substr_count($html, "name='$encoded' value='$encoded'") === 2, 'form_continue_confirmation did not encode the action fields');
+check(str_contains($html, "value='continue' title='$encoded'"), 'form_continue_confirmation did not encode the continue title');
 check(str_contains($html, "onClick='cactiReturnTo(&quot;page.php?a=1\\u0027\\u0022x&quot;)'"), 'form_continue_confirmation did not encode the cancel target');
 $passed++;
 
-$GLOBALS['cacti_fixture_contract'] = ['complete' => true, 'assertions' => $passed];
+$GLOBALS['cacti_fixture_contract']['assertions'] = $passed;
+$GLOBALS['cacti_fixture_contract']['complete']   = true;
 
 print json_encode(['passed' => $passed], JSON_THROW_ON_ERROR) . "\n";

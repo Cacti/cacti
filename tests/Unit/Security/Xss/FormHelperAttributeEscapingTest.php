@@ -46,17 +46,20 @@ test('a translated none entry that is already encoded is not encoded twice', fun
 	expect($html)->toContain('>Tom &amp; Jerry</option>');
 });
 
-test('form_file writes the accept list as an attribute value', function () {
-	$html = render(fn () => \form_file('f', 30, MARKUP));
+test('form_file writes its name and accept list as attribute values', function () {
+	$html = render(fn () => \form_file("f'x", 30, MARKUP));
 
-	expect($html)->toContain("accept='x&apos;&gt;&lt;b id=injected&gt;'")->and($html)->not->toContain('<b id=injected>');
+	expect($html)->toContain("accept='x&apos;&gt;&lt;b id=injected&gt;'")
+		->and($html)->toContain("for='f&apos;x'")
+		->and($html)->toContain("id='f&apos;x' name='f&apos;x'")
+		->and($html)->not->toContain('<b id=injected>');
 });
 
 test('form_multi_dropdown encodes its class, name and option values', function () {
-	$html = render(fn () => \form_multi_dropdown('f', [MARKUP => 'One', 2 => 'Two'], [], 'id', 'multiselect ' . MARKUP));
+	$html = render(fn () => \form_multi_dropdown("f'x", [MARKUP => 'One', 2 => 'Two'], [], 'id', 'multiselect ' . MARKUP));
 
 	expect($html)->not->toContain('<b id=injected>')
-		->and($html)->toContain("name='f[]'")
+		->and($html)->toContain("id='f&apos;x' name='f&apos;x[]'")
 		->and($html)->toContain("<option value='x&apos;&gt;&lt;b id=injected&gt;'>One</option>");
 });
 
