@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Run msgcheck with Devanagari purna viram (।, U+0964) support.
+"""Run msgcheck with script-specific end punctuation support.
 
-msgcheck 4.2.0 only maps '.' to '。' (ja, zh) in end-punctuation checks and
-rejects Devanagari purna viram ('।') in Hindi and other Devanagari catalogs.
-For Devanagari PO files, this wrapper stages a temporary copy that normalizes
-only the terminal '।' of each msgstr/msgstr[n] value to '.' while preserving
-line numbers and rewriting reported paths back to the original catalog path.
+msgcheck 4.2.0 only maps '.' to '。' (ja, zh) in end-punctuation checks, so it
+rejects correct terminal punctuation in other scripts: Devanagari purna viram
+('।'), the Ethiopic full stop and colons ('።', '፦', '፡') and the full-width
+CJK colon, question and exclamation marks ('：', '？', '！'). For those
+catalogs this wrapper stages a temporary copy that normalizes only the terminal
+character of each msgstr/msgstr[n] value to its ASCII equivalent while
+preserving line numbers and rewriting reported paths back to the original
+catalog path.
 
 Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 """
@@ -21,6 +24,27 @@ import tempfile
 
 DEVANAGARI_LANGUAGES = frozenset({'hi', 'mr', 'ne', 'sa'})
 DEVANAGARI_DANDA = '\u0964'
+
+# Terminal punctuation msgcheck does not recognise, mapped to the ASCII mark
+# it stands for, per language code.
+_DEVANAGARI_MAP = {DEVANAGARI_DANDA: '.'}
+_ETHIOPIC_MAP = {
+    '\u1362': '.',  # ። full stop
+    '\u1366': ':',  # ፦ preface colon
+    '\u1361': ':',  # ፡ wordspace, used as a colon
+}
+_CJK_MAP = {
+    '\uff1a': ':',  # ： full-width colon
+    '\uff1f': '?',  # ？ full-width question mark
+    '\uff01': '!',  # ！ full-width exclamation mark
+}
+TERMINAL_PUNCTUATION = {
+    **{lang: _DEVANAGARI_MAP for lang in DEVANAGARI_LANGUAGES},
+    'am': _ETHIOPIC_MAP,
+    'ti': _ETHIOPIC_MAP,
+    'ja': _CJK_MAP,
+    'zh': _CJK_MAP,
+}
 
 _LANGUAGE_RE = re.compile(
     r'"Language:\s*([A-Za-z]+)(?:[-_][^"\\]*)?\\n"',
@@ -174,16 +198,29 @@ def _read_git_base_file(base: str, file_path: str) -> str | None:
         return None
 
 
+def po_language(content: str) -> str | None:
+    """Return the lower-case language code declared in the PO header."""
+    match = _LANGUAGE_RE.search(content)
+    return None if match is None else match.group(1).lower()
+
+
+def terminal_punctuation_map(content: str) -> dict[str, str]:
+    """Return the terminal punctuation to normalize for the PO's language."""
+    return TERMINAL_PUNCTUATION.get(po_language(content) or '', {})
+
+
 def is_devanagari_po(content: str) -> bool:
     """Return True when the PO header declares a Devanagari language."""
-    match = _LANGUAGE_RE.search(content)
-    if match is None:
-        return False
-    return match.group(1).lower() in DEVANAGARI_LANGUAGES
+    return po_language(content) in DEVANAGARI_LANGUAGES
 
 
 def normalize_devanagari_danda(content: str) -> str:
-    """Replace a terminal Devanagari purna viram in msgstr values with '.'.
+    """Replace a terminal Devanagari purna viram in msgstr values with '.'."""
+    return normalize_terminal_punctuation(content, _DEVANAGARI_MAP)
+
+
+def normalize_terminal_punctuation(content: str, mapping: dict[str, str]) -> str:
+    """Replace the terminal character of msgstr values using mapping.
 
     Line counts and all non-terminal characters, msgid strings, headers, and
     comments remain unchanged so msgcheck line numbers stay exact.
@@ -198,8 +235,8 @@ def normalize_devanagari_danda(content: str) -> str:
         raw = lines[last_nonempty_idx]
         stripped = raw.rstrip('\r\n')
         newline = raw[len(stripped):]
-        if stripped.endswith(f'{DEVANAGARI_DANDA}"'):
-            lines[last_nonempty_idx] = stripped[:-2] + '."' + newline
+        if len(stripped) >= 2 and stripped.endswith('"') and stripped[-2] in mapping:
+            lines[last_nonempty_idx] = stripped[:-2] + mapping[stripped[-2]] + '"' + newline
 
     for idx, line in enumerate(lines):
         stripped = line.rstrip('\r\n')
@@ -264,7 +301,7 @@ def run_msgcheck(
     argv: list[str],
     msgcheck_cmd: str = 'msgcheck',
 ) -> tuple[int, str, str]:
-    """Run msgcheck, staging filtered or Devanagari-normalized copies as needed."""
+    """Run msgcheck, staging filtered or punctuation-normalized copies as needed."""
     options, file_args, base_ref = _split_args(argv)
     forwarded_files: list[str] = []
     replacements: list[tuple[str, str]] = []
@@ -284,8 +321,9 @@ def run_msgcheck(
                         staged_content = filter_po_to_changed_entries(staged_content, base_content)
                         needs_stage = True
 
-                if is_devanagari_po(staged_content):
-                    staged_content = normalize_devanagari_danda(staged_content)
+                mapping = terminal_punctuation_map(staged_content)
+                if mapping:
+                    staged_content = normalize_terminal_punctuation(staged_content, mapping)
                     needs_stage = True
 
                 if needs_stage:
