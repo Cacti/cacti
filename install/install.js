@@ -160,7 +160,7 @@ function setFieldData(fields, fieldData) {
 		if (field.type == "checkbox") {
 			for (var propName in fieldData) {
 				if (fieldData.hasOwnProperty(propName)) {
-					propValue = fieldData[propName];
+					const propValue = fieldData[propName];
 					if (propValue !== undefined) {
 						element = $(`#${propName}`);
 						if (element !== null && element.length > 0) {
@@ -238,7 +238,7 @@ function toggleHeader(key, initial) {
 	if (key != null) {
 		header = $(key);
 		if (header !== null && header.length > 0) {
-			firstSibling = header.next();
+			const firstSibling = header.next();
 
 			if (initial !== null) {
 				firstSibling.hide();
@@ -266,7 +266,7 @@ function toggleSection(key, initial) {
 				initial = !header.visible;
 			}
 
-			firstSibling = header.next();
+			const firstSibling = header.next();
 			if (!initial) {
 				firstSibling.hide();
 				header.hide();
@@ -302,7 +302,7 @@ function collapseHeadings(headingStates) {
 		const enabled = headingStates[key];
 		const element = $(`#${key}`);
 		if (element !== null && element.length > 0) {
-			fa_icon = 'ti ti-alert-triangle-filled';
+			let fa_icon = 'ti ti-alert-triangle-filled';
 			if (enabled == DB_STATUS_ERROR) {
 				fa_icon = 'ti ti-thumb-down cactiInstallSqlFailure';
 			} else if (enabled == DB_STATUS_WARNING) {
@@ -564,9 +564,9 @@ function prepareInstallData(installStep, stepOnly) {
 	} else {
 		newData = getDefaultInstallData();
 
-		props = [ 'Step' , 'Eula' ];
-		for (i = 0; i < props.length; i++) {
-			propName = props[i];
+		const props = [ 'Step' , 'Eula' ];
+		for (let i = 0; i < props.length; i++) {
+			const propName = props[i];
 			if (installData.hasOwnProperty(propName)) {
 				newData[propName] = installData[propName];
 			}
@@ -677,7 +677,7 @@ function performStep(installStep, suppressRefresh, forceReload, csrfRetry) {
 	}
 
 	installData = prepareInstallData(installStep);
-	installJson = JSON.parse(`{"data":${installData}, "__csrf_magic":"${csrfMagicToken}"}`);
+	const installJson = JSON.parse(`{"data":${installData}, "__csrf_magic":"${csrfMagicToken}"}`);
 	url = 'step_json.php'; //?data=' + installData;
 
 	$.post(url, installJson)
@@ -701,7 +701,7 @@ function performStep(installStep, suppressRefresh, forceReload, csrfRetry) {
 			$('#installContent').show();
 
 			if ($('#installData').data('debug') !== undefined) {
-				debugData = data;
+				const debugData = data;
 				debugData.Html = '';
 				debug = $('#installDebug');
 				debug.empty();
@@ -766,11 +766,10 @@ function performStep(installStep, suppressRefresh, forceReload, csrfRetry) {
 				var errors = data.Errors;
 				for (var propIndex in errors) {
 					if (errors.hasOwnProperty(propIndex)) {
-						propArray = errors[propIndex];
+						const propArray = errors[propIndex];
 						if (propArray) {
 							for (var propName in propArray) {
 								if (propArray.hasOwnProperty(propName)) {
-									propValue = propArray[propName];
 									element = $(`#${propName.replace(/\//g,'_').replace(/\./g,'_')}`);
 									if (element !== null && element.length > 0) {
 										element.trigger('focus');
@@ -810,7 +809,7 @@ function performTestConnection(csrfRetry) {
 		$('#buttonTest').after('<label id="labelTest" class="installTestLabel"></label>');
 	}
 
-	installJson = JSON.parse(`{"data":{"step":"${STEP_TEST_REMOTE}"}, "__csrf_magic":"${csrfMagicToken}"}`);
+	const installJson = JSON.parse(`{"data":{"step":"${STEP_TEST_REMOTE}"}, "__csrf_magic":"${csrfMagicToken}"}`);
 	url = 'step_json.php'; //?data=' + installData;
 
 	$.post(url, installJson)
@@ -897,11 +896,9 @@ $(function() {
 				if (buttonData.Step == STEP_GO_SITE) {
 					window.location.assign('../');
 				} else if (buttonData.Step == STEP_GO_FORUMS) {
-					var win = window.open('https://forums.cacti.net/');
-					win.focus;
+					window.open('https://forums.cacti.net/', '_blank', 'noopener,noreferrer');
 				} else if (buttonData.Step == STEP_GO_GITHUB) {
-					var win = window.open('https://github.com/cacti/cacti/issues/');
-					win.focus;
+					window.open('https://github.com/cacti/cacti/issues/', '_blank', 'noopener,noreferrer');
 				} else if (buttonData.Step == STEP_TEST_REMOTE) {
 					performTestConnection();
 				} else {
