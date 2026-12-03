@@ -20276,6 +20276,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "Toegang geweigerd! Domeinsjabloon is niet geconfigureerd. Neem contact op met uw beheerder."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Totaal Type"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "De data invoer methode die gebruikt wordt om data the verzamelen voor de data bronnen die gekoppeld zijn met deze data query."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Grafiek details, zoom en debug utilities"
 
