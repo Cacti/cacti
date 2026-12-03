@@ -48,9 +48,9 @@ function db_qstr(string $value) : string {
 }
 
 $GLOBALS['__automation_columns'] = [
-	'host'                  => ['description', 'hostname', 'snmp_community', 'snmp_version'],
+	'host'                  => ['description', 'hostname', 'notes', 'snmp_community', 'snmp_version'],
 	'host_template'         => ['name'],
-	'sites'                 => ['name', 'city'],
+	'sites'                 => ['name', 'city', 'notes'],
 	'graph_templates'       => ['name'],
 	'graph_local'           => ['snmp_index'],
 	'graph_templates_graph' => ['title', 'title_cache'],
@@ -145,8 +145,10 @@ test('every automation rule item save path validates the field name', function (
 });
 
 test('#9084: tree creation headers read site and cached data query fields from their own source', function () : void {
-	expect(automation_tree_header_field_sql('s.name', TREE_ITEM_TYPE_HOST))->toBe('s.name')
-		->and(automation_tree_header_field_sql('h.description', TREE_ITEM_TYPE_GRAPH))->toBe('h.description');
+	expect(automation_tree_header_field_sql('s.name', TREE_ITEM_TYPE_HOST))->toBe("COALESCE(s.name, '')")
+		->and(automation_tree_header_field_sql('h.description', TREE_ITEM_TYPE_GRAPH))->toBe("COALESCE(h.description, '')")
+		->and(automation_tree_header_field_sql('notes', TREE_ITEM_TYPE_HOST))->toBe("COALESCE(h.notes, '')")
+		->and(automation_tree_header_field_sql('name', TREE_ITEM_TYPE_HOST))->toBe("COALESCE(ht.name, '')");
 
 	$device = automation_tree_header_field_sql('hsc.ifAlias', TREE_ITEM_TYPE_HOST);
 	$graph  = automation_tree_header_field_sql('hsc.ifAlias', TREE_ITEM_TYPE_GRAPH);

@@ -136,9 +136,9 @@ function save_check(string $file, string $pattern, string $field) : bool {
 }
 
 $GLOBALS['fixture_columns'] = [
-	'host'                  => ['description', 'hostname', 'snmp_community', 'snmp_version'],
+	'host'                  => ['description', 'hostname', 'notes', 'snmp_community', 'snmp_version'],
 	'host_template'         => ['name'],
-	'sites'                 => ['name', 'city'],
+	'sites'                 => ['name', 'city', 'notes'],
 	'graph_templates'       => ['name'],
 	'graph_local'           => ['snmp_index'],
 	'graph_templates_graph' => ['title', 'title_cache'],
@@ -236,16 +236,20 @@ check(save_check($treeFile, $treeItemCheck, 'hsc.ifAlias'), 'The tree rule item 
 check($GLOBALS['fixture_logs'] === [], 'An accepted field was logged as a security event');
 
 // Tree creation headers resolve each alias against its own source (#9084).
-check(automation_tree_header_field_sql('s.name', TREE_ITEM_TYPE_HOST) === 's.name', 'A site header was not read from the site');
-check(automation_tree_header_field_sql('h.description', TREE_ITEM_TYPE_GRAPH) === 'h.description', 'A device header was not read from the device');
-check(automation_tree_header_field_sql('description', TREE_ITEM_TYPE_HOST) === 'description', 'An unprefixed device column was not read from the device');
+check(automation_tree_header_field_sql('s.name', TREE_ITEM_TYPE_HOST) === "COALESCE(s.name, '')", 'A site header was not read from the site');
+check(automation_tree_header_field_sql('h.description', TREE_ITEM_TYPE_GRAPH) === "COALESCE(h.description, '')", 'A device header was not read from the device');
+
+// Unprefixed columns keep the table they resolved to before sites was joined.
+foreach ([['description', TREE_ITEM_TYPE_HOST, 'h.description'], ['notes', TREE_ITEM_TYPE_HOST, 'h.notes'], ['name', TREE_ITEM_TYPE_HOST, 'ht.name'], ['title_cache', TREE_ITEM_TYPE_GRAPH, 'gtg.title_cache']] as [$field, $leaf, $qualified]) {
+	check(automation_tree_header_field_sql($field, $leaf) === "COALESCE($qualified, '')", 'The unprefixed ' . $field . ' was not read from ' . $qualified);
+}
 
 foreach (['hsc.ifAlias', 'ifAlias'] as $field) {
 	$device = automation_tree_header_field_sql($field, TREE_ITEM_TYPE_HOST);
 	$graph  = automation_tree_header_field_sql($field, TREE_ITEM_TYPE_GRAPH);
 
-	check(is_string($device) && str_contains($device, 'hsc_f.host_id = h.id') && str_contains($device, "hsc_f.field_name = 'ifAlias'") && !str_contains($device, 'GROUP BY'), $field . ' was not read with one device lookup');
-	check(is_string($graph) && str_contains($graph, 'hsc_f.snmp_index = gl.snmp_index') && str_contains($graph, 'hsc_f.snmp_query_id = gl.snmp_query_id') && str_contains($graph, 'ELSE (SELECT MAX'), $field . ' was not read from the graph index');
+	check(is_string($device) && str_starts_with($device, 'COALESCE(') && str_contains($device, 'hsc_f.host_id = h.id') && str_contains($device, "hsc_f.field_name = 'ifAlias'") && !str_contains($device, 'GROUP BY'), $field . ' was not read with one device lookup');
+	check(is_string($graph) && str_starts_with($graph, 'COALESCE(CASE') && str_contains($graph, 'hsc_f.snmp_index = gl.snmp_index') && str_contains($graph, 'hsc_f.snmp_query_id = gl.snmp_query_id') && str_contains($graph, 'ELSE (SELECT MAX'), $field . ' was not read from the graph index');
 }
 
 foreach (['h.snmp_community', 'hsc.snmp_community', 's.description', 'hsc.ifName', "s.name' OR 1=1"] as $field) {
@@ -278,7 +282,7 @@ foreach ([TREE_ITEM_TYPE_HOST => 'WHERE h.id=7 ', TREE_ITEM_TYPE_GRAPH => 'WHERE
 		check(str_contains($sql, 'LEFT JOIN sites AS s') && str_contains($sql, $where) && !str_contains($sql, ' AND ('), 'A header query did not join sites or reapplied the match filter: ' . $sql);
 	}
 
-	check(str_starts_with($GLOBALS['fixture_cells'][0], 'SELECT s.name AS source '), 'The site header did not read the site name');
+	check(str_starts_with($GLOBALS['fixture_cells'][0], "SELECT COALESCE(s.name, '') AS source "), 'The site header did not read the site name');
 	check(str_contains($GLOBALS['fixture_cells'][1], 'hsc_f.field_name = \'ifAlias\''), 'The cached header did not read the cached field');
 	check($GLOBALS['fixture_targets'] === ['value-1', 'value-2', 'Fixed String', ''], 'The headers did not receive their values: ' . json_encode($GLOBALS['fixture_targets']));
 }

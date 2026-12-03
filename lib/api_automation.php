@@ -6749,6 +6749,10 @@ function cacti_automation_rule_field_is_valid(string $field) : bool {
  * a data query, reads the highest value cached for the device, which is what
  * the device's pivoted hsc column holds when a rule is matched.
  *
+ * An unprefixed table column is qualified with the alias it resolved to
+ * before the sites join was added, and a missing value reads as an empty
+ * string, since a device may have no site or no cached value.
+ *
  * @param string $field     The field saved with the tree rule item.
  * @param int    $leaf_type TREE_ITEM_TYPE_HOST or TREE_ITEM_TYPE_GRAPH.
  *
@@ -6763,8 +6767,20 @@ function automation_tree_header_field_sql(string $field, int $leaf_type) : strin
 	$alias  = $dot === false ? '' : substr($field, 0, $dot);
 	$column = $dot === false ? $field : substr($field, $dot + 1);
 
-	if ($alias !== 'hsc' && ($alias !== '' || api_automation_column_exists($field, ['host', 'host_template', 'graph_local', 'graph_templates_graph', 'graph_templates']))) {
-		return $field;
+	if ($alias === '') {
+		$tables = ['h' => 'host', 'ht' => 'host_template'];
+
+		if ($leaf_type == TREE_ITEM_TYPE_GRAPH) {
+			$tables += ['gl' => 'graph_local', 'gtg' => 'graph_templates_graph', 'gt' => 'graph_templates'];
+		}
+
+		foreach ($tables as $table_alias => $table) {
+			if (db_column_exists($table, $column)) {
+				return "COALESCE($table_alias.$column, '')";
+			}
+		}
+	} elseif ($alias !== 'hsc') {
+		return "COALESCE($field, '')";
 	}
 
 	$name   = db_qstr($column);
@@ -6774,15 +6790,15 @@ function automation_tree_header_field_sql(string $field, int $leaf_type) : strin
 		AND hsc_f.field_name = $name)";
 
 	if ($leaf_type != TREE_ITEM_TYPE_GRAPH) {
-		return $device;
+		return "COALESCE($device, '')";
 	}
 
-	return "(CASE WHEN gl.snmp_query_id > 0 THEN (SELECT hsc_f.field_value
+	return "COALESCE(CASE WHEN gl.snmp_query_id > 0 THEN (SELECT hsc_f.field_value
 		FROM host_snmp_cache AS hsc_f
 		WHERE hsc_f.host_id = gl.host_id
 		AND hsc_f.snmp_query_id = gl.snmp_query_id
 		AND hsc_f.snmp_index = gl.snmp_index
-		AND hsc_f.field_name = $name) ELSE $device END)";
+		AND hsc_f.field_name = $name) ELSE $device END, '')";
 }
 
 /**
