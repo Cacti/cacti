@@ -2232,6 +2232,10 @@ function html_graph_zoom() : void {
 		general_header();
 	}
 
+	// The page script only compares these flags with 'true'.
+	$thumbnails     = grv('thumbnails') == 'true' ? 'true' : 'false';
+	$business_hours = grv('business_hours') == 'true' ? 'true' : 'false';
+
 	print "<div class='cactiTable'>";
 
 	html_start_box(__esc('Graph Utility View for Graph: %s', $graph_title), '100%', true, 3, 'center', '');
@@ -2270,8 +2274,8 @@ function html_graph_zoom() : void {
 			<input type='hidden' id='date2' value=''>
 			<input type='hidden' id='graph_start' value='<?php print (int) $graph_start; ?>'>
 			<input type='hidden' id='graph_end' value='<?php print (int) $graph_end; ?>'>
-			<input type='hidden' id='thumbnails' value='<?php print grv('thumbnails') == 'true' ? 'true' : 'false'; ?>'>
-			<input type='hidden' id='business_hours' value='<?php print grv('business_hours') == 'true' ? 'true' : 'false'; ?>'>
+			<input type='hidden' id='thumbnails' value='<?php print $thumbnails; ?>'>
+			<input type='hidden' id='business_hours' value='<?php print $business_hours; ?>'>
 		</div>
 	</div>
 	<?php
