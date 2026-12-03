@@ -10590,6 +10590,24 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "मूल प्रमाणीकरण का उपयोग करते समय, यदि मूल खाते को एक अलग लॉगिन खाते में अनुवाद करने की आवश्यकता होती है, तो आप मूल खाते को वांछित लॉगिन खाते में मैप करने के लिए यहां एक सीएसवी फ़ाइल निर्दिष्ट कर सकते हैं।"
 
 #: include/global_settings.php
+#, fuzzy
+#| msgid "Web Basic Authentication"
+msgid "Enable Basic Authentication Logout"
+msgstr "वेब मूल प्रमाणीकरण"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr "स्थानीय खाता जटिलता आवश्यकताएँ"
 
@@ -13030,7 +13048,7 @@ msgstr "के रूप में दाखिल%s"
 msgid "Edit Profile"
 msgstr "संपादित करें"
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr "लॉगआउट"
 
@@ -16933,6 +16951,22 @@ msgstr "स्वचालित लॉगआउट"
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr "कृपया अपना ब्राउज़र या %sLogin फिर से %s को बंद करें"
+
+#: logout.php
+#, fuzzy
+#| msgid "You have been logged out of Cacti due to a session timeout."
+msgid "You have been logged out of Cacti."
+msgstr "सत्र समय समाप्त होने के कारण आप कैक्टि से लॉग आउट हो गए हैं।"
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+#, fuzzy
+#| msgid "Please close your browser or %sLogin Again%s"
+msgid "Please close your browser window to complete the logout."
 msgstr "कृपया अपना ब्राउज़र या %sLogin फिर से %s को बंद करें"
 
 #: logout.php utilities.php
