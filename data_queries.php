@@ -597,12 +597,12 @@ function data_query_sv_check_sequences($type, $snmp_query_graph_id, $field_name)
 	if ($bad_seq > 0 || $dup_seq > 0) {
 		// resequence the list so it has no gaps, and 0 values will appear at the top
 		// since that's where they would have been displayed
-		db_execute_prepared("SET @seq = 0;
-			UPDATE $table
+		db_execute('SET @seq := 0');
+		db_execute_prepared("UPDATE $table
 			SET sequence = (@seq:=@seq+1)
 			WHERE field_name = ?
 			AND snmp_query_graph_id = ?
-			ORDER BY sequence, id;",
+			ORDER BY sequence, id",
 			array($field_name, $snmp_query_graph_id));
 	}
 }
