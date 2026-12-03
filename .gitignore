@@ -127,3 +127,5 @@ docs/superpowers/
 CLAUDE.md
 reproduce_ghsa_*.php
 verify_task*.php
+
+__pycache__/
