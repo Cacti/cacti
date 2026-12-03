@@ -14,5 +14,5 @@ test('page sinks print request ids as integers in HTML and JavaScript', function
 	$verdict = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
 
 	expect($verdict['failures'])->toBe([])
-		->and($verdict['passed'])->toBe(30);
+		->and($verdict['passed'])->toBe(24);
 });

@@ -872,7 +872,7 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 				</td>
 				<td>
 					<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' name='update_policy'><?php print __esc('Update'); ?></button>
-					<input type='hidden' name='tab' value='permsg'>
+					<input type='hidden' name='tab' value='<?php print $tab; ?>'>
 					<input type='hidden' name='id' value='<?php print (int) grv('id'); ?>'>
 					<input type='hidden' name='update_policy' value='1'>
 				</td>
@@ -1163,8 +1163,8 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 				</td>
 				<td>
 					<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' name='update_policy'><?php print __esc('Update'); ?></button>
-					<input type='hidden' name='tab' value='permsd'>
-					<input type='hidden' name='id' value='<?php print (int) grv('id'); ?>'>
+					<input type='hidden' name='tab' value='<?php print $tab; ?>'>
+					<input type='hidden' name='id' value='<?php print grv('id'); ?>'>
 					<input type='hidden' name='update_policy' value='1'>
 				</td>
 				</tr></table></td>
@@ -1333,8 +1333,8 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 				</td>
 				<td>
 					<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' name='update_policy'><?php print __esc('Update'); ?></button>
-					<input type='hidden' name='tab' value='permste'>
-					<input type='hidden' name='id' value='<?php print (int) grv('id'); ?>'>
+					<input type='hidden' name='tab' value='<?php print $tab; ?>'>
+					<input type='hidden' name='id' value='<?php print grv('id'); ?>'>
 					<input type='hidden' name='update_policy' value='1'>
 				</td>
 				</tr></table></td>
@@ -1489,8 +1489,8 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 				</td>
 				<td>
 					<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' name='update_policy'><?php print __esc('Update'); ?></button>
-					<input type='hidden' name='tab' value='permstr'>
-					<input type='hidden' name='id' value='<?php print (int) grv('id'); ?>'>
+					<input type='hidden' name='tab' value='<?php print $tab; ?>'>
+					<input type='hidden' name='id' value='<?php print grv('id'); ?>'>
 					<input type='hidden' name='update_policy' value='1'>
 				</td>
 			</tr></table></td>

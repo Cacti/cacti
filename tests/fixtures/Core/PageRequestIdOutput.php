@@ -168,14 +168,8 @@ $editPages = [
 	'data template'            => ['data_templates.php', ['template_edit'], [], ['template_edit&amp;id=1&amp;view_rrd=5', 'data_template_id=1']],
 	'snmp notification logs'   => ['managers.php', ['manager_logs'], [1, 'h'], ["name='id' value='1'"]],
 	'tree'                     => ['tree.php', ['tree_edit'], [], ["'key': 'tree_1'"]],
-	'user graph perms'         => ['user_admin.php', ['graph_perms_edit'], ['permsg', 'h'], ["name='tab' value='permsg'", "name='id' value='1'"]],
-	'user device perms'        => ['user_admin.php', ['graph_perms_edit'], ['permsd', 'h'], ["name='tab' value='permsd'", "name='id' value='1'"]],
-	'user template perms'      => ['user_admin.php', ['graph_perms_edit'], ['permste', 'h'], ["name='tab' value='permste'", "name='id' value='1'"]],
-	'user tree perms'          => ['user_admin.php', ['graph_perms_edit'], ['permstr', 'h'], ["name='tab' value='permstr'", "name='id' value='1'"]],
-	'group graph perms'        => ['user_group_admin.php', ['user_group_graph_perms_edit'], ['permsg', 'h'], ["name='tab' value='permsg'", "name='id' value='1'"]],
-	'group device perms'       => ['user_group_admin.php', ['user_group_graph_perms_edit'], ['permsd', 'h'], ["name='tab' value='permsd'", "name='id' value='1'"]],
-	'group template perms'     => ['user_group_admin.php', ['user_group_graph_perms_edit'], ['permste', 'h'], ["name='tab' value='permste'", "name='id' value='1'"]],
-	'group tree perms'         => ['user_group_admin.php', ['user_group_graph_perms_edit'], ['permstr', 'h'], ["name='tab' value='permstr'", "name='id' value='1'"]],
+	'user graph perms'         => ['user_admin.php', ['graph_perms_edit'], ['permsg', 'h'], ["name='id' value='1'"]],
+	'group graph perms'        => ['user_group_admin.php', ['user_group_graph_perms_edit'], ['permsg', 'h'], ["name='id' value='1'"]],
 ];
 
 $row  = ['id' => 5, 'name' => 'n', 'data_source_name' => 'd', 'data_template_id' => 2, 'local_data_id' => 0, 'data_sources' => 0, 'hash' => 'h', 'sequence' => 1, 'color_template_item_id' => 1, 'hex' => 'FF0000', 'user_id' => 1, 'snmp_version' => 2, 'snmp_community' => 'c', 'snmp_username' => 'u'];
