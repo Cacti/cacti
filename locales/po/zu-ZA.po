@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti 1.2.32\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-04 11:45-0800\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
 "PO-Revision-Date: 2026-11-24 18:25+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Zulu <developers@cacti.net>\n"
@@ -286,7 +286,8 @@ msgstr "[hlela: %s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "Igrafu Ehlanganisiwe Ayikho"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "Imininingwane"
 
@@ -755,7 +756,7 @@ msgstr "Ukufinyelela Kwenqatshelwe! I-akhawunti yomsebenzisi ikhutshaziwe."
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "Awunakho ukufinyelela kunoma iyiphi indawo ye-Cacti. Xhumana nomlawuli wakho."
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 msgid "Access Denied! User account locked."
 msgstr "Ukufinyelela Kwenqatshelwe! I-akhawunti yomsebenzisi ikhiyiwe."
 
@@ -1075,6 +1076,10 @@ msgstr "Khubaza"
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Kwenziwe umzamo wokwenza i-SQL injection ekuzenzakaleleni kwegrafu"
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
 
 #: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
@@ -1461,7 +1466,9 @@ msgid "Notification Enabled"
 msgstr "Izaziso Zinikwe Amandla"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "Uma kumakiwe, lapho i-Automation Network ihlolwa, umbiko uzothunyelwa ku-akhawunti ye-imeyili Yezaziso."
 
 #: automation_networks.php
@@ -2951,8 +2958,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Inkundla yokufaka <%1$s> idinga Ikhodi Yohlobo Olukhethekile \"%2$s\"."
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "Chofoza u-'Qhubeka' ukuze ususe Indlela Yokufaka Idatha elandelayo"
 msgstr[1] "Chofoza u-'Qhubeka' ukuze ususe Izindlela Zokufaka Idatha ezilandelayo"
 
@@ -3931,7 +3941,9 @@ msgid "Data Source Item [%s]"
 msgstr "Into Yomthombo Wedatha [%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "Leli nani likhutshaziwe ngenxa yokuthi inani lalo lisuselwa Kudivayisi noma kunto ekhethekile Yombuzo Wedatha elandelela ukuhlotshaniswa okubalulekile Kombuzo Wedatha."
 
 #: data_templates.php
@@ -4098,9 +4110,9 @@ msgstr[1] "Imizuzu"
 msgid "2 Years (%s Average)"
 msgstr "Iminyaka Emi-2 (Isilinganiso se-%s)"
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "Imininingwane Yegrafu, Ukusondeza Nezinsiza Zokususa Iphutha"
+#: graph.php include/global_settings.php lib/html.php
+msgid "Graph Actions"
+msgstr "Izenzo Zegrafu"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4110,9 +4122,9 @@ msgstr "Ukuthekelisa kwe-CSV"
 msgid "Edit Graph Template"
 msgstr "Hlela Ithempleyithi Yegrafu"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "Chofoza ukuze ubuke le Grafu kuphela Ngesikhathi Sangempela"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "Ngesikhathi sangempela"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4936,8 +4948,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "ISEXWAYISO: Ikhasi le-Cacti:%1$s lomsebenzisi:%2$s likhiqize Iphutha Elibucayi %3$d!"
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr "Ikhasi ledokhumenti '%1$s' alikwazanga ukufinyeleleka. Isayithi Lemibhalo ye-Cacti alifinyeleleki. Iphutha le-http beliyi-'%2$s'. Cabanga ukulanda ukukhishwa okusemthethweni ukuze uthole imibhalo yakamuva futhi usingathe imibhalo endaweni yakho."
 
 #: help.php
@@ -4954,8 +4967,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "Ifayela Losizo %s alitholakalanga kuWebhusayithi Yemibhalo ye-Cacti."
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr "Ikhasi ledokhumenti '%s' alikwazanga ukufinyeleleka endaweni."
 
 #: host.php
@@ -5500,9 +5514,29 @@ msgstr "Imvume Yenqatshiwe"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "Uma uzwa ukuthi lokhu kuyiphutha. Sicela uthinte Umlawuli wakho we-Cacti."
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "Awuvunyelwe ukufinyelela kulesi sigaba se-Cacti."
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "Fihla Okukhutshaziwe"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "Uma uzwa ukuthi lokhu kuyiphutha. Sicela uthinte Umlawuli wakho we-Cacti."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -6180,7 +6214,7 @@ msgstr "Ukuqinisekiswa Okwakhelwe Ngaphakathi"
 msgid "Web Basic Authentication"
 msgstr "Ukuqinisekiswa okuyisisekelo kwewebhu"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "Ukuqinisekiswa Kwe-LDAP"
 
@@ -8200,7 +8234,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "Ifomethi Ye-eksisi Yangakwesokudla (--right-axis-format &lt;format&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "Ngokuzenzakalelayo, ifomethi yamalebula e-eksisi inqunywa ngokuzenzakalelayo. Uma ufuna ukukwenza lokhu ngokwakho, sebenzisa le nketho ngezimpikiswano ezifanayo ze-%lf ozaziyo emiyalweni ye-PRINT ne-GPRINT."
 
@@ -9775,7 +9809,9 @@ msgid "Ping Type"
 msgstr "Uhlobo lwe-Ping"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "Uhlobo oluzenzakalelayo lwe-Ping lwawo wonke Amadivayisi amasha.</i>"
 
 #: include/global_settings.php
@@ -10735,8 +10771,10 @@ msgstr "Nika amandla noma khubaza ukudluliselwa kwe-LDAP. Uma kukhutshaziwe, kun
 msgid "Mode"
 msgstr "Imodi"
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+#, fuzzy
+#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "Indlela lapho i-Cacti izozama khona ukuqinisekisa ukuba ngumsebenzisi kweseva ye-LDAP.<blockquote><i>Akukho Ukusesha</i> - Akukho ukusesha kwe-Distinguished Name (DN) okwenzekayo, izama nje ukuxhuma ngefomethi ye-Distinguished Name (DN) enikeziwe.<br><br><i>Ukusesha Okungaziwa</i> - Izama ukusesha igama lomsebenzisi kuhla lwemibhalo lwe-LDAP ngokuxhuma okungaziwa ukuthola i-Distinguished Name (DN) yomsebenzisi.<br><br><i>Ukusesha Okuqondile</i> - Izama ukusesha igama lomsebenzisi kuhla lwemibhalo lwe-LDAP nge-Distinguished Name (DN) Eqondile kanye Nephasiwedi Eqondile yokuxhuma ukuze ithole i-Distinguished Name (DN) yomsebenzisi.<br><br><i>Amaphasiwedi Esikhathi Esinye (OTP/MFA)</i> - I-Cacti ixhuma iphasiwedi yomsebenzisi kanye kuphela, ngesikhathi sokuqinisekisa okokugcina. <i>Akukho Ukusesha</i> akwenzi ukuhlola kohla lwemibhalo futhi kuxhuma ngqo kusetshenziswa isifanekiso se-Distinguished Name (DN), ngakho kuphephile ku-OTP uma isifanekiso se-DN sodwa sikhomba umsebenzisi. Uma ukuhlola kohla lwemibhalo kudingeka ukuxazulula i-DN, sebenzisa <i>Ukusesha Okuqondile</i> nge-akhawunti yesevisi ezinikele (noma <i>Ukusesha Okungaziwa</i> lapho uhla lwemibhalo lukuvumela khona) ukuze ukuhlola kungaze kudle ikhodi yomsebenzisi esetshenziswa kanye kuphela. Ekusetshenzisweni kwe-OTP okuqinile sebenzisa igama elilodwa le-load balancer ye-DNS enkundleni ethi Amaseva kunohlu lwamaseva amaningi oluhlukaniswe ngezikhala, olungazama ukuxhuma futhi ngephasiwedi yesikhathi esinye esesetshenzisiwe."
 
 #: include/global_settings.php user_domains.php
@@ -11512,6 +11550,18 @@ msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile. 
 msgstr "Uma i-SpikeKill isusa ukwenyuka okuzumayo kumagrafu, yenza isipele se-RRDfile. Kufanele agcinwe isikhathi esingakanani la mafayela esipele?"
 
 #: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr "Bonisa izenzo zegrafu kumenyu egoqiwe noma njengezithonjana ezihlala zibonakala eceleni kwegrafu ngayinye."
+
+#: include/global_settings.php
+msgid "Collapsed Menu"
+msgstr "Imenyu Egoqiwe"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr "Izithonjana Ezihlala Zibonakala"
+
+#: include/global_settings.php
 msgid "Default View Mode"
 msgstr "Imodi Yokubuka Okuzenzakalelayo"
 
@@ -11856,6 +11906,10 @@ msgstr "Indlela ye-%s"
 #: install/functions.php
 msgid "New Poller"
 msgstr "I-Poller Entsha"
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr "Ayikwazi ukuqalisa izilungiselelo zesifaki. Hlola isizindalwazi bese uzama futhi."
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12234,16 +12288,6 @@ msgstr "Ukuqinisekiswa Okuyisisekelo Kwewebhu kulungisiwe, kodwa alikho igama lo
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr "%s uqinisekiswe yiSeva yeWebhu, kodwa kokubili Abasebenzisi Besifanekiso Nabasebenzisi Bezivakashi abachaziwe ku-Cacti."
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "Ukufinyelela Kwenqatshiwe! Iphutha Lokusesha le-LDAP: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "Ukufinyelela Kwenqatshiwe! Iphutha le-LDAP: %s"
 
 #: lib/auth.php
 msgid "Access Denied!  No password provided by user."
@@ -12683,6 +12727,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr "Kwenziwa i-SNMP walk yohlu lwezinkomba ku-'%1$s' Isibalo Sezinkomba: %2$s"
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr "Ayikho idatha ye-SNMP ebuyisiwe"
 
@@ -13117,24 +13165,12 @@ msgid "Data Query:"
 msgstr "Umbuzo wedatha:"
 
 #: lib/html.php
-msgid "Graph Actions"
-msgstr "Izenzo Zegrafu"
-
-#: lib/html.php
 msgid "Time View"
 msgstr "Ukubuka kwesikhathi"
 
 #: lib/html.php
 msgid "Edit Device"
 msgstr "Hlela Idivayisi"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "Ngesikhathi sangempela"
-
-#: lib/html.php
-msgid "Stop Realtime"
-msgstr "Misa Isikhathi Sangempela"
 
 #: lib/html.php
 msgid "Kill Spikes"
@@ -13251,6 +13287,10 @@ msgstr "Ukubuka Kwegrafu Yesikhathi"
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "Imiphumela ye-SpikeKill"
+
+#: lib/html.php
+msgid "Stop Realtime"
+msgstr "Misa Isikhathi Sangempela"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13547,6 +13587,16 @@ msgstr "Sebenzisa isihlungi kuthebula"
 #: lib/html_filter.php
 msgid "Reset filter to default values"
 msgstr "Setha kabusha isihlungi kumanani ezenzakalelayo"
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "Sula Okuhlungiwe"
 
 #: lib/html_form.php
 msgid "File Found"
@@ -14284,6 +14334,12 @@ msgstr "isembozo sokusakaza sinqatshiwe"
 #: lib/import.php
 msgid "path traversal rejected"
 msgstr "ukudabula indlela kunqatshiwe"
+
+#: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "akukho"
 
 #: lib/import.php
 msgid "written"
@@ -16316,6 +16372,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr "Imemori ephelele esetshenziswa yi-InnoDB uku-cache idatha yethebula neye-index."
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr "Amabhayithi; ngokuvamile u-25%-80% wememori ephelele yesistimu."
 
@@ -17611,6 +17668,10 @@ msgid "Test Database Connection"
 msgstr "Hlola Ukuxhumana Kwesizindalwazi"
 
 #: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
+
+#: pollers.php
 msgid "Collector Name"
 msgstr "Igama Lomqoqi"
 
@@ -18887,17 +18948,26 @@ msgstr[0] "Khubaza Isizinda Somsebenzisi"
 msgstr[1] "Khubaza Izizinda Zomsebenzisi"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "Chofoza u-'Qhubeka' ukuze unike amandla lesi Sizinda Somsebenzisi esilandelayo."
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "Chofoza u-'Qhubeka' ukuze unike amandla lesi Sizinda Somsebenzisi esilandelayo."
+msgstr[1] "Chofoza u-'Qhubeka' ukuze unike amandla lesi Sizinda Somsebenzisi esilandelayo."
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "Isizinda Somsebenzisi Esinikwe Amandla"
 msgstr[1] "Nika Amandla Izizinda Zomsebenzisi"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "Chofoza u-'Qhubeka' ukuze wenze lesi Sizinda Somsebenzisi esilandelayo sibe esizenzakalelayo."
 
 #: user_domains.php
@@ -18948,10 +19018,6 @@ msgstr "Inguqulo yephrothokholi esekelwa yiseva."
 #: user_domains.php
 msgid "Encryption that the server supports. TLS is only supported by Protocol Version 3."
 msgstr "Ukubethela okusekelwa yiseva. I-TLS isekelwa kuphela Yinguqulo Yephrothokholi 3."
-
-#: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "Imodi lapho i-Cacti izozama khona ukuqinisekisa ubuqiniso ngokumelene neseva ye-LDAP.<blockquote><i>Akukho Ukusesha</i> - Akukho ukusesha kwe-Distinguished Name (DN) okwenzekayo, zama nje ukubopha ngefomethi ye-Distinguished Name (DN) enikeziwe.<br><br><i>Ukusesha Okungaziwa</i> - Izama ukusesha igama lomsebenzisi kuhlu lwemibhalo lwe-LDAP ngokubopha okungaziwa ukuthola i-Distinguished Name (DN) yomsebenzisi.<br><br><i>Ukusesha Okuthile</i> - Izama ukusesha igama lomsebenzisi kuhlu lwemibhalo lwe-LDAP nge-Specific Distinguished Name (DN) kanye ne-Specific Password yokubopha ukuthola i-Distinguished Name (DN) yomsebenzisi.<br><br><i>Amaphasiwedi Esikhathi Esinye (OTP/MFA)</i> - I-Cacti ibopha iphasiwedi yomsebenzisi kanye kuphela, ngesikhathi sokuqinisekisa kokugcina. <i>Akukho Ukusesha</i> akwenzi ukusesha kohlu lwemibhalo futhi kubopha ngokuqondile usebenzisa isifanekiso se-Distinguished Name (DN), ngakho kuphephile ku-OTP lapho isifanekiso se-DN sodwa sihlonza umsebenzisi. Uma kudingeka ukusesha kohlu lwemibhalo ukuxazulula i-DN, sebenzisa <i>Ukusesha Okuthile</i> nge-akhawunti yesevisi ezinikele (noma <i>Ukusesha Okungaziwa</i> lapho uhlu lwemibhalo lukuvumela khona) ukuze ukusesha kungaze kudle ikhodi yomsebenzisi esetshenziswa kanye. Ukuze uthole ukusetshenziswa kwe-OTP okuqinile sebenzisa igama elilodwa le-DNS load balancer enkundleni ethi Iseva (Amaseva) kunohlu lwamaseva amaningi oluhlukaniswe ngesikhala, okungazama futhi ukubopha ngephasiwedi yesikhathi esinye esivele isetshenzisiwe."
 
 #: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
@@ -19368,6 +19434,7 @@ msgid "Max Total Memory Possible"
 msgstr "Ubuningi benkumbulo ephelele engenzeka"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr "Yehlisa Inkumbulo ye-MySQL/MariaDB ibe ngaphansi kwe-80% Yenkumbulo Yesistimu.  Gcina Inkumbulo Yekheshi eyengeziwe yama-RRDfiles uma Isizindalwazi sikusistimu efanayo nama-RRDfiles.  Bheka Izamba Eziyinhloko Nezeklayenti ngezansi ukuze uthole incazelo yendlela yokubala."
 
@@ -20111,18 +20178,40 @@ msgstr "Inani Lamathempulethi Amagrafu asebenzisa le VDEF."
 msgid "No VDEFs"
 msgstr "Akukho ma-VDEF"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr "Bonisa izenzo zegrafu kumenyu egoqiwe noma njengezithonjana ezihlala zibonakala eceleni kwegrafu ngayinye."
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domain"
+msgid "Domain %s"
+msgstr "Isizinda"
 
-#: include/global_settings.php
-msgid "Collapsed Menu"
-msgstr "Imenyu Egoqiwe"
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
-msgstr "Izithonjana Ezihlala Zibonakala"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr "Ayikwazi ukuqalisa izilungiselelo zesifaki. Hlola isizindalwazi bese uzama futhi."
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "Ukufinyelela Kwenqatshiwe! Ithemplethi yesizinda ayilungiselelwe. Sicela uxhumane Nomlawuli wakho."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "Imininingwane Yegrafu, Ukusondeza Nezinsiza Zokususa Iphutha"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "Chofoza ukuze ubuke le Grafu kuphela Ngesikhathi Sangempela"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "Ukufinyelela Kwenqatshiwe! Iphutha Lokusesha le-LDAP: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "Ukufinyelela Kwenqatshiwe! Iphutha le-LDAP: %s"
+
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "Imodi lapho i-Cacti izozama khona ukuqinisekisa ubuqiniso ngokumelene neseva ye-LDAP.<blockquote><i>Akukho Ukusesha</i> - Akukho ukusesha kwe-Distinguished Name (DN) okwenzekayo, zama nje ukubopha ngefomethi ye-Distinguished Name (DN) enikeziwe.<br><br><i>Ukusesha Okungaziwa</i> - Izama ukusesha igama lomsebenzisi kuhlu lwemibhalo lwe-LDAP ngokubopha okungaziwa ukuthola i-Distinguished Name (DN) yomsebenzisi.<br><br><i>Ukusesha Okuthile</i> - Izama ukusesha igama lomsebenzisi kuhlu lwemibhalo lwe-LDAP nge-Specific Distinguished Name (DN) kanye ne-Specific Password yokubopha ukuthola i-Distinguished Name (DN) yomsebenzisi.<br><br><i>Amaphasiwedi Esikhathi Esinye (OTP/MFA)</i> - I-Cacti ibopha iphasiwedi yomsebenzisi kanye kuphela, ngesikhathi sokuqinisekisa kokugcina. <i>Akukho Ukusesha</i> akwenzi ukusesha kohlu lwemibhalo futhi kubopha ngokuqondile usebenzisa isifanekiso se-Distinguished Name (DN), ngakho kuphephile ku-OTP lapho isifanekiso se-DN sodwa sihlonza umsebenzisi. Uma kudingeka ukusesha kohlu lwemibhalo ukuxazulula i-DN, sebenzisa <i>Ukusesha Okuthile</i> nge-akhawunti yesevisi ezinikele (noma <i>Ukusesha Okungaziwa</i> lapho uhlu lwemibhalo lukuvumela khona) ukuze ukusesha kungaze kudle ikhodi yomsebenzisi esetshenziswa kanye. Ukuze uthole ukusetshenziswa kwe-OTP okuqinile sebenzisa igama elilodwa le-DNS load balancer enkundleni ethi Iseva (Amaseva) kunohlu lwamaseva amaningi oluhlukaniswe ngesikhala, okungazama futhi ukubopha ngephasiwedi yesikhathi esinye esivele isetshenzisiwe."
