@@ -311,3 +311,17 @@ test('aggregate helpers bind get_next_sequence, return false for unstacked graph
 	expect($pruneDeletes[0])->toContain('aggregate_graph_id IN (88)')
 		->and($pruneDeletes[0])->toContain('local_graph_id IN (701)');
 });
+
+test('api_device_update_host_template binds the device, template and device ids when dropping unused graph templates (#9018)', function () use ($probe) : void {
+	$result = cacti_test_isolated_probe($probe, ['update_host_template']);
+
+	expect($result['unused_params'])->toBe([5, 2, 5])
+		->and($result['executes'])->toContain(['sql' => 'DELETE FROM host_graph WHERE host_id = ? AND graph_template_id = ?', 'params' => [5, 33]]);
+});
+
+test('grow_right_pane_tree JS-encodes the navigation bar markup it hands to DOMPurify (#9018)', function () use ($probe) : void {
+	$result = cacti_test_isolated_probe($probe, ['grow_right_pane_tree']);
+
+	expect($result['nav_bar'])->not->toContain('<')
+		->and(json_decode((string) $result['nav_bar']))->toBe("<div id='navBar' class='navBar'><a href='graph_view.php'>Graphs</a></div>");
+});
