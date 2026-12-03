@@ -329,6 +329,7 @@ Cacti CHANGELOG
 -issue#9058: Push device values into host fields that a data template marks 'Use Per-Data Source Value' but leaves empty, so Ping Host no longer polls with an empty address
 -issue#9078: Skip only the reserved file names when a plugin registers a realm, so the package plugin's other pages keep their realm
 -issue#9085: Do not save a file path setting that fails the path name check
+-issue#9090: Report a plugin realm file name collision once a day instead of on every request and poller process, and remove reserved file names from stored plugin realms
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query

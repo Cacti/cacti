@@ -4,7 +4,19 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-04 11:45-0800\nPO-Revision-Date: 2026-11-26 05:54+0000\nLast-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\nLanguage-Team: Chinese (Traditional Han script) <https://translate.cacti.net/projects/cacti/core-v1-2-x/zh_Hant/>\nLanguage: zh-TW\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=1; plural=0;\nX-Generator: Weblate 5.11.4\n"
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
+"PO-Revision-Date: 2026-11-26 05:54+0000\n"
+"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
+"Language-Team: Chinese (Traditional Han script) <https://translate.cacti.net/projects/cacti/core-v1-2-x/zh_Hant/>\n"
+"Language: zh-TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: about.php include/global_arrays.php lib/html.php
 msgid "About Cacti"
@@ -191,7 +203,6 @@ msgstr "目前沒有為選定的舊聚合定義聚合模板。"
 msgid "In order to migrate the Aggregate Graphs below to a Template based Aggregate, first create an Aggregate Template for the Graph Template '%s'."
 msgstr "為了將下面的聚合圖遷移到基於模板的聚合，首先為圖形模板'%s'創建聚合模板。"
 
-
 #: aggregate_graphs.php
 msgid "Please press 'Return' to continue."
 msgstr "請按“返回”繼續。"
@@ -277,7 +288,8 @@ msgstr "[編輯：%s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "彙總圖表不存在"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "詳細資料"
 
@@ -746,7 +758,7 @@ msgstr "拒絕訪問，禁用用戶帳戶。"
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "您沒有存取 Cacti 任何區域的權限。請聯絡您的管理員。"
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 #, fuzzy
 #| msgid "Access Denied!  User account disabled."
 msgid "Access Denied! User account locked."
@@ -1070,6 +1082,10 @@ msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
+
+#: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
 msgstr "按“繼續”以刪除以下圖表規則。"
 
@@ -1202,12 +1218,10 @@ msgstr "取消發現"
 msgid "Can Not Restart Discovery for Discovery in Progress for Network '%s'"
 msgstr "無法為網絡'%s'正在進行的發現重新啟動發現"
 
-
 #: automation_networks.php
 #, php-format
 msgid "Can Not Perform Discovery for Disabled Network '%s'"
 msgstr "無法為禁用的網絡'%s'執行發現"
-
 
 #: automation_networks.php
 #, php-format
@@ -1228,7 +1242,6 @@ msgstr "錯誤：您必須指定月份，月份周和星期幾。禁用網絡%s�
 #, php-format
 msgid "ERROR: Network '%s' is Invalid."
 msgstr "錯誤：網絡'%s'無效。"
-
 
 #: automation_networks.php
 msgid "Click 'Continue' to delete the following Network(s)."
@@ -1457,7 +1470,9 @@ msgid "Notification Enabled"
 msgstr "通知已啟用"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "如果選中，則掃描自動化網絡時，報告將發送到通知電子郵件帳戶。"
 
 #: automation_networks.php
@@ -2936,8 +2951,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "單擊“繼續”以刪除以下數據輸入方法"
 
 #: data_input.php
@@ -3894,7 +3912,9 @@ msgid "Data Source Item [%s]"
 msgstr "數據來源項目[%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "此值被禁用，因為它的值是從設備或特殊數據查詢對象派生的，該對象跟踪關鍵數據數據查詢關聯。"
 
 #: data_templates.php
@@ -4062,9 +4082,10 @@ msgstr[0] "1 分鐘"
 msgid "2 Years (%s Average)"
 msgstr ""
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "圖表詳細資訊、縮放與偵錯公用程式"
+#: graph.php include/global_settings.php lib/html.php
+#, fuzzy
+msgid "Graph Actions"
+msgstr "圖表選項"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4074,9 +4095,9 @@ msgstr "CSV匯出"
 msgid "Edit Graph Template"
 msgstr "編輯圖表模板"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "按一下以即時檢視此圖表"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "即時"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4901,7 +4922,7 @@ msgstr ""
 
 #: help.php
 #, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr ""
 
 #: help.php
@@ -4919,7 +4940,7 @@ msgstr ""
 
 #: help.php
 #, php-format
-msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr ""
 
 #: host.php
@@ -5464,9 +5485,29 @@ msgstr "存取被拒"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "如果你覺得這是一個錯誤。請聯繫您的Cacti管理員。"
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "您無權訪問此Cacti部分。"
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "隱藏已禁用"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "如果你覺得這是一個錯誤。請聯繫您的Cacti管理員。"
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -5950,7 +5991,6 @@ msgstr "上 -> 下"
 msgid "Bottom -> Up"
 msgstr "底部 - >向上"
 
-
 #: include/global_arrays.php tree.php
 msgid "Numeric"
 msgstr "數值"
@@ -6146,7 +6186,7 @@ msgstr "內置身份驗證"
 msgid "Web Basic Authentication"
 msgstr "Web基本身份驗證"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "LDAP身份驗證"
 
@@ -7877,7 +7917,6 @@ msgstr "為此數據模板指定的名稱。"
 msgid "Choose a name for this data source.  It can include replacement variables such as |host_description| or |query_fieldName|.  For a complete list of supported replacement tags, please see the Cacti documentation."
 msgstr "選擇此數據源的名稱。它可以包含替換變量，例如|host_description|或|query_fieldName|。有關支持的替換標籤的完整列表，請參閱Cacti文檔。"
 
-
 #: include/global_form.php
 msgid "Data Source Path"
 msgstr "數據源路徑"
@@ -7973,7 +8012,6 @@ msgstr "標題 (--title)"
 #: include/global_form.php
 msgid "The name that is printed on the graph.  It can include replacement variables such as |host_description| or |query_fieldName|.  For a complete list of supported replacement tags, please see the Cacti documentation."
 msgstr "圖表上打印的名稱。它可以包含替換變量，例如|host_description|或|query_fieldName|。有關支持的替換標籤的完整列表，請參閱Cacti文檔。"
-
 
 #: include/global_form.php
 msgid "Vertical Label (--vertical-label)"
@@ -8168,7 +8206,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "右軸格式 (--right-axis-format &lt;format&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "默認情況下，軸標籤的格式會自動確定。如果您想自己執行此操作，請將此選項與PRINT和GPRINT命令中使用的相同 %lf 參數一起使用。"
 
@@ -9745,7 +9783,9 @@ msgid "Ping Type"
 msgstr "Ping類型"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "所有新裝置的預設 Ping 類型。</i>"
 
 #: include/global_settings.php
@@ -10490,7 +10530,6 @@ msgstr "使用者範本"
 msgid "The name of the user that Cacti will use as a template for new Web Basic and LDAP users; is 'guest' by default.  This user account will be disabled from logging in upon being selected."
 msgstr "Cacti將用作新Web Basic和LDAP用戶模板的用戶名;默認為'來賓'。被選中時，將禁止此用戶帳戶登錄。"
 
-
 #: include/global_settings.php
 msgid "Basic Authentication Settings"
 msgstr "基本驗證設定"
@@ -10710,10 +10749,10 @@ msgstr "啟用或禁用LDAP引用。如果禁用，則可能會提高搜索速�
 msgid "Mode"
 msgstr "模式"
 
-#: include/global_settings.php
+#: include/global_settings.php user_domains.php
 #, fuzzy
 #| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN)."
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "cacti將嘗試針對LDAP服務器進行身份驗證的模式。 <blockquote> <i>沒有搜索</i> - 沒有可分辨名稱（DN）搜索，只是嘗試使用提供的專有名稱（DN）格式進行綁定。 <br><br> <i>匿名搜索</i> - 嘗試通過匿名綁定搜索LDAP目錄的用戶名，以找到用戶的專有名稱（DN）。 <br><br> <i>特定搜索</i> - 嘗試通過特定可分辨名稱（DN）和特定密碼搜索LDAP目錄，以進行綁定以找到用戶的可分辨名稱（DN）。"
 
 #: include/global_settings.php user_domains.php
@@ -10783,7 +10822,6 @@ msgstr "搜索過濾器"
 #: include/global_settings.php
 msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
 msgstr "搜索過濾器用於在LDAP目錄中定位用戶，例如對於windows： <i>'（＆（objectclass = user）（objectcategory = user）（userPrincipalName = &lt;username&gt; *））'</i>或OpenLDAP： <i>'（＆（objectClass） = account）（uid = &lt;username&gt;））'</i> 。 '&lt;username&gt;'將替換為登錄提示符下提供的用戶名。 "
-
 
 #: include/global_settings.php user_domains.php
 msgid "Search Distinguished Name (DN)"
@@ -11085,7 +11123,6 @@ msgstr "最大參數長度"
 msgid "When boost sends update commands to RRDtool, it must not exceed the operating systems Maximum Argument Length.  This varies by operating system and kernel level.  For example: Windows 2000 <= 2048, FreeBSD <= 65535, Linux 2.6.22-- <= 131072, Linux 2.6.23++ unlimited"
 msgstr "當boost向RRDtool發送更新命令時，它不得超過操作系統Maximum Argument Length。這取決於操作系統和內核級別。例如：Windows 2000 <= 2048，FreeBSD <= 65535，Linux 2.6.22-- <= 131072，Linux 2.6.23 ++無限制"
 
-
 #: include/global_settings.php
 msgid "Memory Limit for Boost and Poller"
 msgstr "Boost和Poller的內存限制"
@@ -11374,7 +11411,6 @@ msgstr "更換方法"
 msgid "There are three replacement methods.  The first method replaces the spike with the average of the data source in question.  The second method replaces the spike with a 'NaN'.  The last replaces the spike with the last known good value found."
 msgstr "有三種替代方法。第一種方法用所討論的數據源的平均值替換峰值。第二種方法用'NaN'替換尖峰。最後一個用最後已知的良好值替換尖峰。"
 
-
 #: include/global_settings.php lib/html.php
 msgid "Average"
 msgstr "平均"
@@ -11471,7 +11507,6 @@ msgstr "基準時間"
 msgid "The Base Time for Spike removal to occur.  For example, if you use '12:00am' and you choose once per day, the batch removal would begin at approximately midnight every day."
 msgstr "發生尖峰移除的基準時間。例如，如果您使用'12：00am'並且您每天選擇一次，則批量刪除將在每天大約午夜開始。"
 
-
 #: include/global_settings.php
 msgid "Graph Templates to Spike Kill"
 msgstr "要執行尖峰消除的圖表範本"
@@ -11491,6 +11526,19 @@ msgstr "備份保留"
 #: include/global_settings.php
 msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile.  How long should these backup files be retained?"
 msgstr "當SpikeKill消除圖形中的峰值時，它將備份RRDfile。這些備份文件應保留多長時間？"
+
+#: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr ""
+
+#: include/global_settings.php
+#, fuzzy
+msgid "Collapsed Menu"
+msgstr "控制台菜單"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr ""
 
 #: include/global_settings.php
 msgid "Default View Mode"
@@ -11837,6 +11885,10 @@ msgstr "%s的路徑"
 #: install/functions.php
 msgid "New Poller"
 msgstr "新的Poller"
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr ""
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12217,16 +12269,6 @@ msgid "%s authenticated by Web Server, but both Template and Guest Users are not
 msgstr "%s由Web Server進行身份驗證，但模板和來賓用戶都未在Cacti中定義。"
 
 #: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "存取遭拒！LDAP 搜尋錯誤：%s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "存取遭拒！LDAP 錯誤：%s"
-
-#: lib/auth.php
 msgid "Access Denied!  No password provided by user."
 msgstr "拒絕訪問！用戶未提供密碼。"
 
@@ -12528,12 +12570,10 @@ msgstr "新的排序字段已驗證。排序字段將更新。"
 msgid "Could not find data query XML file at '%s'"
 msgstr "無法在'%s'找到數據查詢XML文件"
 
-
 #: lib/data_query.php
 #, php-format
 msgid "Found data query XML file at '%s'"
 msgstr "在'%s'找到數據查詢XML文件"
-
 
 #: lib/data_query.php
 msgid "Error parsing XML file into an array."
@@ -12601,7 +12641,6 @@ msgstr "找到索引：%s"
 msgid "Click to show Data Query output for field '%s'"
 msgstr "單擊以顯示字段'%s'的數據查詢輸出"
 
-
 #: lib/data_query.php
 #, php-format
 msgid "Sort field returned no data for field name %s, skipping"
@@ -12611,7 +12650,6 @@ msgstr "排序欄位未傳回欄位名稱 %s 的資料，略過"
 #, php-format
 msgid "Executing script query '%s'"
 msgstr "執行腳本查詢'%s&#39"
-
 
 #: lib/data_query.php
 #, php-format
@@ -12702,7 +12740,6 @@ msgstr "篩選後的索引位於 OID：'%1$s' 值：'%2$s'"
 #, php-format
 msgid "Fixing wrong 'method' field for '%s' since 'rewrite_index' or 'oid_suffix' is defined"
 msgstr "修復'%s'錯誤的'方法'字段，因為'rewrite_index'或'oid_suffix'已定義"
-
 
 #: lib/data_query.php
 #, php-format
@@ -13105,25 +13142,12 @@ msgid "Data Query:"
 msgstr "數據查詢:"
 
 #: lib/html.php
-#, fuzzy
-msgid "Graph Actions"
-msgstr "圖表選項"
-
-#: lib/html.php
 msgid "Time View"
 msgstr "時間檢視"
 
 #: lib/html.php
 msgid "Edit Device"
 msgstr "編輯設備"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "即時"
-
-#: lib/html.php
-msgid "Stop Realtime"
-msgstr "停止即時檢視"
 
 #: lib/html.php
 #, fuzzy
@@ -13241,6 +13265,10 @@ msgstr "時間圖表檢視"
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "SpikeKill結果"
+
+#: lib/html.php
+msgid "Stop Realtime"
+msgstr "停止即時檢視"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13537,6 +13565,16 @@ msgstr "將過濾器應用於表格"
 #: lib/html_filter.php
 msgid "Reset filter to default values"
 msgstr "將過濾器重置為默認值"
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "清除已篩選"
 
 #: lib/html_form.php
 msgid "File Found"
@@ -14279,6 +14317,12 @@ msgid "path traversal rejected"
 msgstr ""
 
 #: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "不存在"
+
+#: lib/import.php
 msgid "written"
 msgstr "已寫入"
 
@@ -14495,7 +14539,6 @@ msgstr "注意：您的現有數據不會被修改，新安裝也不會修改它
 msgid "You have created a new database, but have not yet imported the 'cacti.sql' file. At the command line, execute the following to continue:"
 msgstr "您已創建新數據庫，但尚未導入'cacti.sql'文件。在命令行中，執行以下命令以繼續:"
 
-
 #: lib/installer.php
 msgid "This error may also be generated if the cacti database user does not have correct permissions on the Cacti database. Please ensure that the Cacti database user has the ability to SELECT, INSERT, DELETE, UPDATE, CREATE, ALTER, DROP, INDEX on the Cacti database."
 msgstr "如果cacti數據庫用戶對Cacti數據庫沒有正確的權限，也可能會生成此錯誤。請確保Cacti數據庫用戶能夠在Cacti數據庫上進行SELECT，INSERT，DELETE，UPDATE，CREATE，ALTER，DROP，INDEX。"
@@ -14558,7 +14601,6 @@ msgstr "確保您已閱讀並遵循安裝Cacti所需的步驟，然後再繼續�
 #, php-format
 msgid "This process will guide you through the steps for upgrading from version '%s'. "
 msgstr "此過程將指導您完成從版本'%s'升級的步驟。 "
-
 
 #: lib/installer.php
 #, php-format
@@ -14914,7 +14956,6 @@ msgstr "如果您的服務器上啟用了SELinux，您可以永久禁用它，�
 msgid "The user '%s' should have MODIFY permission to enable read/write."
 msgstr "用戶'%s'應具有MODIFY權限以啟用讀/寫。"
 
-
 #: lib/installer.php
 msgid "An example of how to set folder permissions is shown here, though you may need to adjust this depending on your operating system, user accounts and desired permissions."
 msgstr "此處顯示瞭如何設置文件夾權限的示例，但您可能需要根據操作系統，用戶帳戶和所需權限進行調整。"
@@ -15078,7 +15119,6 @@ msgstr "您的服務器排序規則似乎不完全符合UTF8標準。 "
 #: lib/installer.php
 msgid "Under the [mysqld] section, locate the entries named 'character-set-server' and 'collation-server' and set them as follows:"
 msgstr "在[mysqld]部分下，找到名為'character-set-server'和'collation-server'的條目，並按如下所示進行設置:"
-
 
 #: lib/installer.php
 msgid "Database Collation"
@@ -15654,7 +15694,6 @@ msgstr "外掛"
 msgid "Requires: Cacti >= %s"
 msgstr "需要：Cacti> =%s"
 
-
 #: lib/plugins.php
 msgid "Legacy Plugin"
 msgstr "傳統插件"
@@ -15725,12 +15764,10 @@ msgstr "已建立報表圖表項目 '<i>%s</i>'"
 msgid "Failed Adding Report Graph Item '<i>%s</i>' Already Exists"
 msgstr "添加報表圖項' <i>%s</i> '失敗已經存在"
 
-
 #: lib/reports.php
 #, php-format
 msgid "Skipped Report Graph Item '<i>%s</i>' Already Exists"
 msgstr "已跳過的報告圖表項' <i>%s</i> '已存在"
-
 
 #: lib/rrd.php
 #, php-format
@@ -15812,12 +15849,10 @@ msgstr "Cacti RRA ID '%1$s' 的列數不正確。目前的列數為 '%2$s'，但
 msgid "The RRA '%s' missing in the existing Cacti RRDfile"
 msgstr "RRD文件中缺少RRA'%s&#39"
 
-
 #: lib/rrd.php
 #, php-format
 msgid "RRA '%s' missing in Cacti definition"
 msgstr "Cacti定義中缺少RRA'%s&#39"
-
 
 #: lib/rrd.php
 msgid "RRD File Information"
@@ -16323,6 +16358,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr ""
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr ""
 
@@ -16516,7 +16552,6 @@ msgstr "使用遠程輪詢功能，大量數據將從主服務器同步到遠程
 #, php-format
 msgid "If using the Cacti Performance Booster and choosing a memory storage engine, you have to be careful to flush your Performance Booster buffer before the system runs out of memory table space.  This is done two ways, first reducing the size of your output column to just the right size.  This column is in the tables poller_output, and poller_output_boost.  The second thing you can do is allocate more memory to memory tables.  We have arbitrarily chosen a recommended value of 10%% of system memory, but if you are using SSD disk drives, or have a smaller system, you may ignore this recommendation or choose a different storage engine.  You may see the expected consumption of the Performance Booster tables under Console -> System Utilities -> View Boost Status."
 msgstr "如果使用Cacti Performance Booster並選擇內存存儲引擎，則必須小心在系統內存表空間耗盡之前刷新Performance Booster緩衝區。這有兩種方法，首先將輸出列的大小減小到恰當的大小。此列位於表poller_output和poller_output_boost中。您可以做的第二件事是為內存表分配更多內存。我們已經任意選擇了10 %%系統內存的推薦值，但如果您使用的是SSD磁盤驅動器，或者係統較小，則可以忽略此建議或選擇其他存儲引擎。您可能會在Console  - > System Utilities  - > View Boost Status下看到Performance Booster表的預期消耗。"
-
 
 #: lib/utility.php
 msgid "When executing subqueries, having a larger temporary table size, keep those temporary tables in memory."
@@ -17287,7 +17322,6 @@ msgstr "啟用外掛程式"
 msgid "Plugin directory '%s' is missing setup.php"
 msgstr "插件目錄'%s'缺少setup.php"
 
-
 #: plugins.php
 #, php-format
 msgid "Unable to Force Uninstall.  This Plugin is required by: %s"
@@ -17613,6 +17647,10 @@ msgstr "遠程數據收集器必須能夠與主數據收集器通信，反之亦
 #: pollers.php
 msgid "Test Database Connection"
 msgstr "測試數據庫連接"
+
+#: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
 
 #: pollers.php
 msgid "Collector Name"
@@ -18115,7 +18153,6 @@ msgstr "找不到網站"
 #, php-format
 msgid "FATAL: Spike Kill method '%s' is Invalid"
 msgstr "致命：Spike Kill方法'%s'無效"
-
 
 #: spikekill.php
 msgid "FATAL: Spike Kill Not Allowed"
@@ -18877,16 +18914,24 @@ msgid_plural "Disable User Domains"
 msgstr[0] "禁用用戶域"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "單擊“繼續”以啟用以下用戶域。"
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "單擊“繼續”以啟用以下用戶域。"
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "啟用用戶域"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "點擊「繼續」以將以下使用者網域設為預設網域。"
 
 #: user_domains.php
@@ -18937,12 +18982,6 @@ msgstr "服務器支持的協議版本。"
 #: user_domains.php
 msgid "Encryption that the server supports. TLS is only supported by Protocol Version 3."
 msgstr "服務器支持的加密。 TLS僅受協議版本3支持。"
-
-#: user_domains.php
-#, fuzzy
-#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN)."
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "cacti將嘗試針對LDAP服務器進行身份驗證的模式。 <blockquote> <i>沒有搜索</i> - 沒有可分辨名稱（DN）搜索，只是嘗試使用提供的專有名稱（DN）格式進行綁定。 <br><br> <i>匿名搜索</i> - 嘗試通過匿名綁定搜索LDAP目錄的用戶名，以找到用戶的專有名稱（DN）。 <br><br> <i>特定搜索</i> - 嘗試通過特定可分辨名稱（DN）和特定密碼搜索LDAP目錄，以進行綁定以找到用戶的可分辨名稱（DN）。"
 
 #: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
@@ -19351,6 +19390,7 @@ msgid "Max Total Memory Possible"
 msgstr "最大可用總記憶體"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr ""
 
@@ -20091,22 +20131,45 @@ msgstr "使用此VDEF的圖表模板數。"
 msgid "No VDEFs"
 msgstr "沒有VDEF"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr ""
+#: lib/auth.php
+#, fuzzy, php-format
+msgid "Domain %s"
+msgstr "網域"
 
-#: include/global_settings.php
+#: lib/auth.php
 #, fuzzy
-msgid "Collapsed Menu"
-msgstr "控制台菜單"
+msgid "Cacti LDAP Search Account Error"
+msgstr "LDAP搜索錯誤：%s"
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
 msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr ""
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Template user id %s does not exist.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "訪問被拒絕，請與您聯繫Cacti管理員。"
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "圖表詳細資訊、縮放與偵錯公用程式"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "按一下以即時檢視此圖表"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "存取遭拒！LDAP 搜尋錯誤：%s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "存取遭拒！LDAP 錯誤：%s"
+
+#, fuzzy
+#~| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN)."
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "cacti將嘗試針對LDAP服務器進行身份驗證的模式。 <blockquote> <i>沒有搜索</i> - 沒有可分辨名稱（DN）搜索，只是嘗試使用提供的專有名稱（DN）格式進行綁定。 <br><br> <i>匿名搜索</i> - 嘗試通過匿名綁定搜索LDAP目錄的用戶名，以找到用戶的專有名稱（DN）。 <br><br> <i>特定搜索</i> - 嘗試通過特定可分辨名稱（DN）和特定密碼搜索LDAP目錄，以進行綁定以找到用戶的可分辨名稱（DN）。"
 
 #, fuzzy
 #~ msgid "Click to view just this Graph in Realtime"
@@ -20155,10 +20218,6 @@ msgstr ""
 #~ msgstr "RRDfiles"
 
 #, fuzzy
-#~ msgid "Domains"
-#~ msgstr "網域"
-
-#, fuzzy
 #~ msgid "SNMP Rules"
 #~ msgstr "SNMP規則"
 
@@ -20195,10 +20254,6 @@ msgstr ""
 
 #~ msgid "A space delimited list of DNS hostnames or IP address of for valid LDAP servers.  Cacti will attempt to use the LDAP servers from left to right to authenticate a user."
 #~ msgstr "有效 LDAP 服務器的 DNS 主機名或 IP 地址的空格分隔列表。 Cacti 將嘗試從左到右使用 LDAP 服務器來驗證用戶。"
-
-#, fuzzy, php-format
-#~ msgid "LDAP Search Error: %s"
-#~ msgstr "LDAP搜索錯誤：%s"
 
 #, fuzzy, php-format
 #~ msgid "SNMP Command is: %s"

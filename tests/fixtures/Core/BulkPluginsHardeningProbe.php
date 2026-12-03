@@ -73,7 +73,13 @@ function db_execute_prepared($sql, $params = array()) {
 	return true;
 }
 
-function debounce_run_notification($key) {
+function debounce_run_notification($key, $frequency = 7200) {
+	if (isset($GLOBALS['bulk_plugin_debounce'][$key])) {
+		return false;
+	}
+
+	$GLOBALS['bulk_plugin_debounce'][$key] = $frequency;
+
 	return true;
 }
 
@@ -200,8 +206,12 @@ try {
 		array('id' => 11, 'plugin' => 'enabled_a', 'file' => 'enabled_a.php, ,host.php', 'display' => 'Enabled A', 'plugin_status' => 1),
 		array('id' => 12, 'plugin' => 'enabled_b', 'file' => 'enabled_a.php,enabled_b.php', 'display' => 'Enabled B', 'plugin_status' => 1),
 	);
-	$GLOBALS['bulk_plugin_logs'] = array();
+	$GLOBALS['bulk_plugin_logs']     = array();
+	$GLOBALS['bulk_plugin_sql']      = array();
+	$GLOBALS['bulk_plugin_debounce'] = array();
 	api_plugin_load_realms();
+	$load_logs  = $GLOBALS['bulk_plugin_logs'];
+	$load_sql   = $GLOBALS['bulk_plugin_sql'];
 	$logs_first = count($GLOBALS['bulk_plugin_logs']);
 	api_plugin_load_realms();
 	$logs_second = count($GLOBALS['bulk_plugin_logs']);
@@ -225,6 +235,9 @@ try {
 		'reg_only_empty'  => $reg_only_empty,
 		'realms'          => $GLOBALS['user_auth_realms'],
 		'realm_files'     => $GLOBALS['user_auth_realm_filenames'],
+		'load_logs'       => $load_logs,
+		'load_sql'        => $load_sql,
+		'load_debounce'   => $GLOBALS['bulk_plugin_debounce'],
 		'logs_first'      => $logs_first,
 		'logs_second'     => $logs_second,
 	), JSON_THROW_ON_ERROR);
