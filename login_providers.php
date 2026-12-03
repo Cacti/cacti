@@ -491,8 +491,8 @@ function provider_edit() : void {
 		'sp_entity_id' => [
 			'friendly_name' => __('SP Entity ID'),
 			'description'   => __('Uniquely identifies this Cacti installation to the Identity Provider. Leave blank to default to the Metadata URL below.') . ' ' .
-				__('Assertion Consumer Service (ACS) URL: %s', rtrim((string) read_config_option('base_url'), '/') . '/login_sso.php?action=acs&realm={realm}') . ' ' .
-				__('Metadata URL: %s', rtrim((string) read_config_option('base_url'), '/') . '/login_sso.php?action=metadata&realm={realm}'),
+				__('Assertion Consumer Service (ACS) URL: %s', htmle(rtrim((string) read_config_option('base_url'), '/')) . '/login_sso.php?action=acs&realm={realm}') . ' ' .
+				__('Metadata URL: %s', htmle(rtrim((string) read_config_option('base_url'), '/')) . '/login_sso.php?action=metadata&realm={realm}'),
 			'method'        => 'textbox',
 			'value'         => '|arg1:sp_entity_id|',
 			'max_length'    => '255',
@@ -632,7 +632,7 @@ function provider_edit() : void {
 		],
 		'oidc_redirect_uri' => [
 			'friendly_name' => __('Redirect URI'),
-			'description'   => __('Register this callback URL with your Identity Provider: %s', rtrim((string) read_config_option('base_url'), '/') . '/login_sso.php?action=callback&realm={realm}'),
+			'description'   => __('Register this callback URL with your Identity Provider: %s', htmle(rtrim((string) read_config_option('base_url'), '/')) . '/login_sso.php?action=callback&realm={realm}'),
 			'method'        => 'spacer'
 		],
 		'client_id' => [

@@ -15246,7 +15246,11 @@ msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' emulat
 msgstr ""
 
 #: lib/data_query.php
-msgid "ERROR: Data Query returned no indexes."
+msgid "ERROR: Data Query index script exited with code %s."
+msgstr ""
+
+#: lib/data_query.php
+msgid "ERROR: Data Query script for field %s exited with code %s."
 msgstr ""
 
 #: lib/data_query.php
@@ -15335,6 +15339,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr ""
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr ""
 
@@ -15369,6 +15377,10 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Filtered Index found at OID: '%s' value: '%s'"
+msgstr ""
+
+#: lib/data_query.php
+msgid "No SNMP indexes remain after filtering.  Nothing to index."
 msgstr ""
 
 #: lib/data_query.php
@@ -25569,4 +25581,12 @@ msgstr ""
 
 #: lib/auth.php
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr ""
+
+#: data_sources.php:1765 data_sources.php:2045
+msgid "Data Type"
+msgstr ""
+
+#: data_sources.php:1768
+msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr ""

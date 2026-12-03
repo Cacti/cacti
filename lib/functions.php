@@ -1905,7 +1905,7 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 	}
 
 	// print output to standard out if required
-	if ($output == true && isset($_SERVER['argv'][0])) {
+	if ($output == true && PHP_SAPI === 'cli') {
 		print $omessage;
 	}
 
