@@ -818,7 +818,7 @@ function user_group_graph_perms_edit(string $tab, string $header_label) : void {
 				<td>
 					<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' name='update_policy'><?php print __esc('Update'); ?></button>
 					<input type='hidden' name='tab' value='<?php print $tab; ?>'>
-					<input type='hidden' name='id' value='<?php print grv('id'); ?>'>
+					<?php print html_hidden_input('id', gfrv('id')); ?>
 					<input type="hidden" name='update_policy' value='1'>
 				</td>
 				</tr></table></td>
@@ -1867,7 +1867,7 @@ function group_edit() : void {
 		foreach ($tabs as $id => $name) {
 			print "<li class='subTab'><a class='tab" . (($id == $current_tab) ? " selected'" : "'") .
 				" href='" . htmle(CACTI_PATH_URL .
-				'user_group_admin.php?action=edit&id=' . grv('id') .
+				'user_group_admin.php?action=edit&id=' . gfrv('id') .
 				'&tab=' . $id) .
 				"'>" . $name . '</a></li>';
 		}

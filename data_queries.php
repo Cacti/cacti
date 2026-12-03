@@ -502,12 +502,12 @@ function data_query_sv_check_sequences(string $type, int $snmp_query_graph_id, s
 	if ($bad_seq > 0 || $dup_seq > 0) {
 		// resequence the list so it has no gaps, and 0 values will appear at the top
 		// since that's where they would have been displayed
-		db_execute_prepared("SET @seq = 0;
-			UPDATE $table
+		db_execute('SET @seq := 0');
+		db_execute_prepared("UPDATE $table
 			SET sequence = (@seq:=@seq+1)
 			WHERE field_name = ?
 			AND snmp_query_graph_id = ?
-			ORDER BY sequence, id;",
+			ORDER BY sequence, id",
 			[$field_name, $snmp_query_graph_id]);
 	}
 
@@ -553,7 +553,7 @@ function data_query_item_remove_confirm() : void {
 		<td class='right'>
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='cancel' onClick='$("#cdialog").dialog("close");' name='cancel'><?php print __esc('Cancel'); ?></button>
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='continue' name='continue' title='<?php print __esc('Remove Data Query Graph Template'); ?>'><?php print __esc('Continue'); ?></button>
-			<input type='hidden' id='snmp_query_graph_id' value='<?php print grv('id'); ?>'>
+			<?php print html_hidden_input('snmp_query_graph_id', gfrv('id'), ['id' => 'snmp_query_graph_id']); ?>
 		</td>
 	</tr>
 	<?php
@@ -573,8 +573,8 @@ function data_query_item_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				snmp_query_id: <?php print grv('snmp_query_id'); ?>,
-				id: <?php print grv('id'); ?>
+				snmp_query_id: <?php print gfrv('snmp_query_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -584,7 +584,7 @@ function data_query_item_remove_confirm() : void {
 
 	function removeDataQueryItemFinalize(data) {
 		$('#cdialog').dialog('close');
-		loadUrl({url:'data_queries.php?action=edit&id=<?php print grv('snmp_query_id'); ?>'})
+		loadUrl({url:'data_queries.php?action=edit&id=<?php print gfrv('snmp_query_id'); ?>'})
 	}
 	</script>
 	<?php
