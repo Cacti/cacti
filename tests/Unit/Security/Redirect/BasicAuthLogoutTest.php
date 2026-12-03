@@ -56,6 +56,21 @@ test('accepts only absolute http and https SLO URLs', function () {
 	}
 });
 
+test('the SLO settings sit in the Basic Authentication section and reject unsafe URLs on save', function () {
+	$res = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/BasicAuthLogoutSettingsProbe.php');
+
+	expect($res['toggle_method'])->toBe('checkbox');
+	expect($res['url_method'])->toBe('textbox');
+	expect($res['url_callback'])->toBeTrue();
+	expect($res['after_mapfile'])->toBe(array('basic_auth_logout', 'basic_auth_logout_url'));
+	expect($res['saved'])->toBe(array(
+		'https'      => 'https://idp.example.com/slo',
+		'empty'      => '',
+		'javascript' => false,
+		'relative'   => false,
+	));
+});
+
 test('shows Logout in the user menu for Web Basic only when SLO logout is enabled with a valid URL', function (array $options, bool $logout) {
 	expect(basic_logout_probe(array('mode' => 'menu', 'options' => $options))['logout'])->toBe($logout);
 })->with(array(
