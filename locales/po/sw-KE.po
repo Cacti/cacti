@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti 1.2.32\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-04 11:45-0800\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
 "PO-Revision-Date: 2026-11-24 18:25+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Swahili <developers@cacti.net>\n"
@@ -286,7 +286,8 @@ msgstr "[hariri: %s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "Grafu Jumuishi Haipo"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "Maelezo"
 
@@ -755,7 +756,7 @@ msgstr "Ufikiaji Umekataliwa! Akaunti ya mtumiaji imezimwa."
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "Huna ruhusa ya kufikia eneo lolote la Cacti. Wasiliana na msimamizi wako."
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 msgid "Access Denied! User account locked."
 msgstr "Ufikiaji Umekataliwa! Akaunti ya mtumiaji imefungwa."
 
@@ -1075,6 +1076,10 @@ msgstr "Lemaza"
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Kulikuwa na jaribio la kufanya uingizaji wa SQL katika uotomatishaji wa Grafu"
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
 
 #: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
@@ -1461,7 +1466,9 @@ msgid "Notification Enabled"
 msgstr "Arifa Imewezeshwa"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "Ikiwa imetiwa alama, Mtandao wa Otomatiki utakapochanganuliwa, ripoti itatumwa kwenye akaunti ya Barua pepe ya Arifa."
 
 #: automation_networks.php
@@ -2951,8 +2958,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Sehemu ya kuingiza <%1$s> inahitaji Msimbo Maalum wa Aina \"%2$s\"."
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "Bofya 'Endelea' ili kufuta Mbinu ya Kuingiza Data ifuatayo"
 msgstr[1] "Bofya 'Endelea' ili kufuta Mbinu za Kuingiza Data zifuatazo"
 
@@ -3931,7 +3941,9 @@ msgid "Data Source Item [%s]"
 msgstr "Kipengee cha Chanzo cha Data [%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "Thamani hii imelemazwa kwa sababu thamani yake inatokana na Kifaa au kipengee maalum cha Hoja ya Data kinachofuatilia uhusiano muhimu wa Hoja ya Data."
 
 #: data_templates.php
@@ -4098,9 +4110,9 @@ msgstr[1] "Dakika"
 msgid "2 Years (%s Average)"
 msgstr "Miaka 2 (Wastani wa %s)"
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "Maelezo ya Grafu, Kukuza na Zana za Utatuzi"
+#: graph.php include/global_settings.php lib/html.php
+msgid "Graph Actions"
+msgstr "Vitendo vya Grafu"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4110,9 +4122,9 @@ msgstr "Hamisha CSV"
 msgid "Edit Graph Template"
 msgstr "Hariri Kiolezo cha Grafu"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "Bofya ili kuangalia Grafu hii pekee kwa Wakati Halisi"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "Muda Halisi"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4936,8 +4948,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "ONYO: Ukurasa wa Cacti:%1$s kwa Mtumiaji:%2$s Umezalisha Hitilafu Mbaya %3$d!"
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr "Ukurasa wa hati '%1$s' haukuweza kufikiwa. Tovuti ya Nyaraka za Cacti haifikiki. Hitilafu ya http ilikuwa '%2$s'. Fikiria kupakua toleo rasmi ili kupata nyaraka za hivi punde na kupangisha nyaraka hizo katika mfumo wa ndani."
 
 #: help.php
@@ -4954,8 +4967,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "Faili ya Usaidizi %s haikupatikana kwenye Tovuti ya Nyaraka za Cacti."
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr "Ukurasa wa hati '%s' haukuweza kufikiwa katika mfumo wa ndani."
 
 #: host.php
@@ -5500,9 +5514,29 @@ msgstr "Ruhusa Imekataliwa"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "Ikiwa unahisi kuwa hii ni hitilafu. Tafadhali wasiliana na Msimamizi wako wa Cacti."
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "Huruhusiwi kufikia sehemu hii ya Cacti."
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "Ficha Zilizozimwa"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "Ikiwa unahisi kuwa hii ni hitilafu. Tafadhali wasiliana na Msimamizi wako wa Cacti."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -6180,7 +6214,7 @@ msgstr "Uthibitishaji Uliojengwa Ndani"
 msgid "Web Basic Authentication"
 msgstr "Uthibitishaji wa Msingi wa Wavuti"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "Uthibitishaji wa LDAP"
 
@@ -8200,7 +8234,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "Umbizo la Mhimili wa Kulia (--right-axis-format &lt;format&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "Kwa chaguomsingi, umbizo la lebo za mhimili huamuliwa kiotomatiki.  Ikiwa unataka kufanya hivi mwenyewe, tumia chaguo hili ukitumia hoja zilezile za %lf unazozijua kutoka kwa amri za PRINT na GPRINT."
 
@@ -9775,7 +9809,9 @@ msgid "Ping Type"
 msgstr "Aina ya Ping"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "Aina chaguomsingi ya Ping kwa Vifaa vyote vipya.</i>"
 
 #: include/global_settings.php
@@ -10735,8 +10771,10 @@ msgstr "Washa au Zima marejeleo ya LDAP. Yakizimwa, yanaweza kuongeza kasi ya ut
 msgid "Mode"
 msgstr "Hali"
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+#, fuzzy
+#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "Hali ambayo Cacti itajaribu kuthibitisha utambulisho dhidi ya seva ya LDAP.<blockquote><i>Kutotafuta</i> - Hakuna utafutaji wa Jina Bainifu (DN) unaofanyika, inajaribu tu kuunganisha kwa kutumia umbizo la Jina Bainifu (DN) lililotolewa.<br><br><i>Utafutaji Bila Utambulisho</i> - Hujaribu kutafuta jina la mtumiaji katika saraka ya LDAP kupitia muunganisho usiojulikana ili kupata Jina Bainifu (DN) la mtumiaji.<br><br><i>Utafutaji Maalum</i> - Hujaribu kutafuta jina la mtumiaji katika saraka ya LDAP kupitia Jina Bainifu (DN) Maalum na Nywila Maalum ya kuunganisha ili kupata Jina Bainifu (DN) la mtumiaji.<br><br><i>Nywila za Matumizi ya Mara Moja (OTP/MFA)</i> - Cacti huunganisha nywila ya mtumiaji mara moja tu, wakati wa uthibitishaji wa mwisho. <i>Kutotafuta</i> haifanyi utafutaji wowote wa saraka na huunganisha moja kwa moja kwa kutumia kiolezo cha Jina Bainifu (DN), kwa hivyo ni salama kwa OTP wakati kiolezo cha DN pekee kinamtambulisha mtumiaji. Wakati utafutaji wa saraka unahitajika ili kutatua DN, tumia <i>Utafutaji Maalum</i> na akaunti maalum ya huduma (au <i>Utafutaji Bila Utambulisho</i> ambapo saraka inaruhusu) ili utafutaji usiwahi kutumia msimbo wa matumizi ya mara moja wa mtumiaji. Kwa usambazaji thabiti wa OTP tumia jina moja la msawazishaji wa mzigo wa DNS katika sehemu ya Seva badala ya orodha ya seva nyingi zilizotenganishwa kwa nafasi, ambayo ingejaribu tena kuunganisha na nywila ya matumizi ya mara moja ambayo tayari imetumika."
 
 #: include/global_settings.php user_domains.php
@@ -11512,6 +11550,18 @@ msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile. 
 msgstr "SpikeKill inapoondoa vilele vya ghafla kwenye grafu, hutengeneza hifadhi nakala ya RRDfile. Faili hizi za hifadhi nakala zinapaswa kuhifadhiwa kwa muda gani?"
 
 #: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr "Onyesha vitendo vya grafu katika menyu iliyokunjwa au kama aikoni zinazoonekana kila wakati kando ya kila grafu."
+
+#: include/global_settings.php
+msgid "Collapsed Menu"
+msgstr "Menyu Iliyokunjwa"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr "Aikoni Zinazoonekana Kila Wakati"
+
+#: include/global_settings.php
 msgid "Default View Mode"
 msgstr "Hali Chaguomsingi ya Mwonekano"
 
@@ -11856,6 +11906,10 @@ msgstr "Njia ya %s"
 #: install/functions.php
 msgid "New Poller"
 msgstr "Poller Mpya"
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr "Imeshindwa kuanzisha mipangilio ya kisakinishi. Kagua hifadhidata na ujaribu tena."
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12234,16 +12288,6 @@ msgstr "Uthibitishaji Msingi wa Wavuti umesanidiwa, lakini hakuna jina la mtumia
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr "%s amethibitishwa na Seva ya Wavuti, lakini Watumiaji wa Kigezo na Wageni wote hawajabainishwa katika Cacti."
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "Ufikiaji Umekataliwa!  Hitilafu ya Utafutaji wa LDAP: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "Ufikiaji Umekataliwa!  Hitilafu ya LDAP: %s"
 
 #: lib/auth.php
 msgid "Access Denied!  No password provided by user."
@@ -12683,6 +12727,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr "Inatekeleza SNMP walk kwa orodha ya fahirisi @ '%1$s' Idadi ya Fahirisi: %2$s"
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr "Hakuna data ya SNMP iliyorudishwa"
 
@@ -13117,24 +13165,12 @@ msgid "Data Query:"
 msgstr "Hoja ya Data:"
 
 #: lib/html.php
-msgid "Graph Actions"
-msgstr "Vitendo vya Grafu"
-
-#: lib/html.php
 msgid "Time View"
 msgstr "Mwonekano wa Muda"
 
 #: lib/html.php
 msgid "Edit Device"
 msgstr "Hariri Kifaa"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "Muda Halisi"
-
-#: lib/html.php
-msgid "Stop Realtime"
-msgstr "Simamisha Wakati Halisi"
 
 #: lib/html.php
 msgid "Kill Spikes"
@@ -13251,6 +13287,10 @@ msgstr "Mwonekano wa Grafu kwa Wakati"
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "Matokeo ya SpikeKill"
+
+#: lib/html.php
+msgid "Stop Realtime"
+msgstr "Simamisha Wakati Halisi"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13547,6 +13587,16 @@ msgstr "Tekeleza kichujio kwenye jedwali"
 #: lib/html_filter.php
 msgid "Reset filter to default values"
 msgstr "Weka upya kichujio kwa thamani chaguo-msingi"
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "Futa Vilivyochujwa"
 
 #: lib/html_form.php
 msgid "File Found"
@@ -14284,6 +14334,12 @@ msgstr "kifungashio cha mtiririko kimekataliwa"
 #: lib/import.php
 msgid "path traversal rejected"
 msgstr "upitaji wa njia umekataliwa"
+
+#: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "haipo"
 
 #: lib/import.php
 msgid "written"
@@ -16316,6 +16372,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr "Jumla ya kumbukumbu ambayo InnoDB hutumia kuhifadhi data ya majedwali na faharasa kwenye kache."
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr "Baiti; kwa kawaida 25%-80% ya jumla ya kumbukumbu ya mfumo."
 
@@ -17611,6 +17668,10 @@ msgid "Test Database Connection"
 msgstr "Jaribu Muunganisho wa Hifadhidata"
 
 #: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
+
+#: pollers.php
 msgid "Collector Name"
 msgstr "Jina la Mkusanyaji"
 
@@ -18887,17 +18948,26 @@ msgstr[0] "Lemaza Kikoa cha Mtumiaji"
 msgstr[1] "Lemaza Vikoa vya Watumiaji"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "Bofya 'Endelea' ili kuwezesha Kikoa cha Mtumiaji kifuatacho."
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "Bofya 'Endelea' ili kuwezesha Kikoa cha Mtumiaji kifuatacho."
+msgstr[1] "Bofya 'Endelea' ili kuwezesha Kikoa cha Mtumiaji kifuatacho."
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "Kikoa cha Mtumiaji Kilichowezeshwa"
 msgstr[1] "Wezesha Vikoa vya Watumiaji"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "Bofya 'Endelea' ili kufanya Kikoa cha Mtumiaji kifuatacho kuwa chaguo-msingi."
 
 #: user_domains.php
@@ -18948,10 +19018,6 @@ msgstr "Toleo la Itifaki ambalo seva inaunga mkono."
 #: user_domains.php
 msgid "Encryption that the server supports. TLS is only supported by Protocol Version 3."
 msgstr "Usimbaji fiche ambao seva inaunga mkono. TLS inaungwa mkono na Toleo la Itifaki 3 pekee."
-
-#: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "Hali ambayo Cacti itajaribu kuthibitisha utambulisho dhidi ya seva ya LDAP.<blockquote><i>Hakuna Utafutaji</i> - Hakuna utafutaji wa Jina Bainifu (DN) unaofanyika, inajaribu tu kuunganisha kwa kutumia muundo wa Jina Bainifu (DN) uliotolewa.<br><br><i>Utafutaji Bila Jina</i> - Inajaribu kutafuta jina la mtumiaji katika saraka ya LDAP kupitia muunganisho bila jina ili kupata Jina Bainifu (DN) la mtumiaji.<br><br><i>Utafutaji Mahususi</i> - Inajaribu kutafuta jina la mtumiaji katika saraka ya LDAP kupitia Jina Bainifu (DN) Mahususi na Nenosiri Mahususi kwa ajili ya kuunganisha ili kupata Jina Bainifu (DN) la mtumiaji.<br><br><i>Manenosiri ya Mara Moja (OTP/MFA)</i> - Cacti huunganisha nenosiri la mtumiaji mara moja tu, wakati wa uthibitishaji wa mwisho. <i>Hakuna Utafutaji</i> haifanyi utafutaji wowote wa saraka na huunganisha moja kwa moja kwa kutumia kiolezo cha Jina Bainifu (DN), kwa hivyo ni salama kwa OTP wakati kiolezo cha DN pekee kinapomtambulisha mtumiaji. Wakati utafutaji wa saraka unahitajika ili kutambua DN, tumia <i>Utafutaji Mahususi</i> ukiwa na akaunti maalum ya huduma (au <i>Utafutaji Bila Jina</i> pale ambapo saraka inaruhusu) ili utafutaji usiwahi kutumia msimbo wa matumizi ya mara moja wa mtumiaji. Kwa utekelezaji thabiti wa OTP, tumia jina moja la msawazishaji wa mzigo wa DNS katika sehemu ya Seva badala ya orodha ya seva nyingi iliyotenganishwa kwa nafasi, ambayo ingejaribu kuunganisha tena kwa kutumia nenosiri la mara moja ambalo tayari limetumika."
 
 #: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
@@ -19368,6 +19434,7 @@ msgid "Max Total Memory Possible"
 msgstr "Upeo wa Jumla ya Kumbukumbu Unaowezekana"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr "Punguza Kumbukumbu ya MySQL/MariaDB hadi chini ya 80% ya Kumbukumbu ya Mfumo.  Hifadhi Kumbukumbu ya Akiba ya ziada kwa RRDfiles ikiwa Hifadhidata iko kwenye mfumo sawa na RRDfiles.  Tazama Jumla za Msingi na Mteja hapa chini kwa maelezo ya njia ya ukokotoaji."
 
@@ -20111,18 +20178,40 @@ msgstr "Idadi ya Vigezo vya Grafu vinavyotumia VDEF hii."
 msgid "No VDEFs"
 msgstr "Hakuna VDEF"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr "Onyesha vitendo vya grafu katika menyu iliyokunjwa au kama aikoni zinazoonekana kila wakati kando ya kila grafu."
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domain"
+msgid "Domain %s"
+msgstr "Kikoa"
 
-#: include/global_settings.php
-msgid "Collapsed Menu"
-msgstr "Menyu Iliyokunjwa"
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
-msgstr "Aikoni Zinazoonekana Kila Wakati"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr "Imeshindwa kuanzisha mipangilio ya kisakinishi. Kagua hifadhidata na ujaribu tena."
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "Ufikiaji Umekataliwa!  Kiolezo cha kikoa hakijasanidiwa.  Tafadhali wasiliana na Msimamizi wako."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "Maelezo ya Grafu, Kukuza na Zana za Utatuzi"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "Bofya ili kuangalia Grafu hii pekee kwa Wakati Halisi"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "Ufikiaji Umekataliwa!  Hitilafu ya Utafutaji wa LDAP: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "Ufikiaji Umekataliwa!  Hitilafu ya LDAP: %s"
+
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "Hali ambayo Cacti itajaribu kuthibitisha utambulisho dhidi ya seva ya LDAP.<blockquote><i>Hakuna Utafutaji</i> - Hakuna utafutaji wa Jina Bainifu (DN) unaofanyika, inajaribu tu kuunganisha kwa kutumia muundo wa Jina Bainifu (DN) uliotolewa.<br><br><i>Utafutaji Bila Jina</i> - Inajaribu kutafuta jina la mtumiaji katika saraka ya LDAP kupitia muunganisho bila jina ili kupata Jina Bainifu (DN) la mtumiaji.<br><br><i>Utafutaji Mahususi</i> - Inajaribu kutafuta jina la mtumiaji katika saraka ya LDAP kupitia Jina Bainifu (DN) Mahususi na Nenosiri Mahususi kwa ajili ya kuunganisha ili kupata Jina Bainifu (DN) la mtumiaji.<br><br><i>Manenosiri ya Mara Moja (OTP/MFA)</i> - Cacti huunganisha nenosiri la mtumiaji mara moja tu, wakati wa uthibitishaji wa mwisho. <i>Hakuna Utafutaji</i> haifanyi utafutaji wowote wa saraka na huunganisha moja kwa moja kwa kutumia kiolezo cha Jina Bainifu (DN), kwa hivyo ni salama kwa OTP wakati kiolezo cha DN pekee kinapomtambulisha mtumiaji. Wakati utafutaji wa saraka unahitajika ili kutambua DN, tumia <i>Utafutaji Mahususi</i> ukiwa na akaunti maalum ya huduma (au <i>Utafutaji Bila Jina</i> pale ambapo saraka inaruhusu) ili utafutaji usiwahi kutumia msimbo wa matumizi ya mara moja wa mtumiaji. Kwa utekelezaji thabiti wa OTP, tumia jina moja la msawazishaji wa mzigo wa DNS katika sehemu ya Seva badala ya orodha ya seva nyingi iliyotenganishwa kwa nafasi, ambayo ingejaribu kuunganisha tena kwa kutumia nenosiri la mara moja ambalo tayari limetumika."
