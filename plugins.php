@@ -1945,6 +1945,8 @@ function plugin_display_compat(string $compat) : string {
 }
 
 function plugin_get_install_links(array $plugin, string $table) : string {
+	global $config;
+
 	$path = CACTI_PATH_PLUGINS . '/' . $plugin['plugin'];
 
 	$link = '';
