@@ -5838,8 +5838,10 @@ function automation_validate_import_match_fields(mixed $rules, string $item_key,
 				continue;
 			}
 
-			// SNMP query field names may be imported before any device has polled.
-			if (!is_string($field) || strlen($field) > 255 || preg_match('/\A(?:(?:' . $prefixes . ')\.)?[a-zA-Z_][a-zA-Z0-9_]*\z/', $field) !== 1) {
+			/* SNMP query field names may be imported before any device has polled,
+			 * so the column is not looked up. Credential columns are refused with
+			 * the same check the rule editors use. */
+			if (!is_string($field) || strlen($field) > 255 || preg_match('/\A(?:(?:' . $prefixes . ')\.)?[a-zA-Z_][a-zA-Z0-9_]*\z/', $field) !== 1 || cacti_automation_is_sensitive_host_field($field)) {
 				$valid = false;
 
 				break 2;

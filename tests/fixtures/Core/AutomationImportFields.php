@@ -71,7 +71,7 @@ function sql_save($data, $table): int {
 	return 10;
 }
 
-foreach (['automation_query_field_table_aliases', 'get_query_fields', 'array_minus', 'automation_validate_import_match_fields', 'automation_graph_rule_import', 'automation_tree_rule_import', 'automation_template_import', 'automation_graph_rule_export', 'automation_tree_rule_export'] as $function) {
+foreach (['automation_query_field_table_aliases', 'get_query_fields', 'array_minus', 'api_automation_sensitive_host_columns', 'cacti_automation_is_sensitive_host_field', 'automation_validate_import_match_fields', 'automation_graph_rule_import', 'automation_tree_rule_import', 'automation_template_import', 'automation_graph_rule_export', 'automation_tree_rule_export'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/api_automation.php', $function, __NAMESPACE__);
 }
 $cases = 0;
@@ -196,6 +196,25 @@ foreach ([['', '0'], ['', 0], ['', '5'], ['', null], ['', '1 '], ['x.name', '1']
 		throw new \RuntimeException('Invalid match item was accepted.');
 	}
 	$cases++;
+}
+
+// Credential columns are refused on import exactly as the rule editors refuse them, with or without an alias.
+foreach (api_automation_sensitive_host_columns() as $column) {
+	foreach ([$column, 'h.' . $column, 'hsc.' . $column] as $field) {
+		foreach (['graph' => ['graph_match_items', 'graph_rule_items'], 'tree' => ['tree_match_items', 'tree_rule_items']] as $type => $item_keys) {
+			foreach ($item_keys as $item_key) {
+				$rules                    = [[$item_key => [['field' => $field, 'operation' => '1']]]];
+				$GLOBALS['import_writes'] = [];
+				$GLOBALS['import_reads']  = 0;
+				$result                   = $type === 'graph' ? automation_graph_rule_import(['graph_rules' => $rules]) : automation_tree_rule_import(['tree_rules' => $rules]);
+
+				if (empty($result['errors']) || $GLOBALS['import_writes'] !== [] || $GLOBALS['import_reads'] !== 0) {
+					throw new \RuntimeException('Credential column ' . $field . ' was accepted on import.');
+				}
+				$cases++;
+			}
+		}
+	}
 }
 
 // A rule list, rule or match item list of the wrong shape is refused before any field is read.
