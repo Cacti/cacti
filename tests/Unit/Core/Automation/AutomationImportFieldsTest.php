@@ -31,7 +31,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 test('automation imports reject malformed fields before writes and preserve exported identifiers (#7470)', function () {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationImportFields.php');
-	expect($result['cases'])->toBe(178);
+	expect($result['cases'])->toBe(242);
 });
 
 test('every import field alias is the alias the matching SQL joins that table under (#7470)', function () {
@@ -52,7 +52,7 @@ test('import refuses every column the rule editors treat as a credential (#7470)
 	require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
 
 	foreach (api_automation_sensitive_host_columns() as $column) {
-		foreach ([$column, 'h.' . $column, 'hsc.' . $column] as $field) {
+		foreach ([$column, 'h.' . $column, 'hsc.' . $column, 'h.' . strtoupper($column), 'h.SNMP_Community'] as $field) {
 			$debug = [];
 
 			expect(automation_validate_import_match_fields([['items' => [['field' => $field, 'operation' => '1']]]], 'items', $debug))->toBeFalse()

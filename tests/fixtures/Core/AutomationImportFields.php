@@ -200,7 +200,7 @@ foreach ([['', '0'], ['', 0], ['', '5'], ['', null], ['', '1 '], ['x.name', '1']
 
 // Credential columns are refused on import exactly as the rule editors refuse them, with or without an alias.
 foreach (api_automation_sensitive_host_columns() as $column) {
-	foreach ([$column, 'h.' . $column, 'hsc.' . $column] as $field) {
+	foreach ([$column, 'h.' . $column, 'hsc.' . $column, 'h.' . strtoupper($column), 'H.' . ucwords($column, '_')] as $field) {
 		foreach (['graph' => ['graph_match_items', 'graph_rule_items'], 'tree' => ['tree_match_items', 'tree_rule_items']] as $type => $item_keys) {
 			foreach ($item_keys as $item_key) {
 				$rules                    = [[$item_key => [['field' => $field, 'operation' => '1']]]];
