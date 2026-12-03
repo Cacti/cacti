@@ -34,12 +34,12 @@ final class PageRequestIdFixture {
 				return self::$request[$args[0]] ?? ($args[1] ?? '');
 			case 'gfrv':
 			case 'get_filter_request_var':
-				if (!isset(self::$request[$args[0]])) {
-					return null;
+				// Mirrors gfrv(): the default integer filter with no options returns an int
+				if (($args[1] ?? FILTER_VALIDATE_INT) === FILTER_VALIDATE_INT && empty($args[2])) {
+					return (int) (self::$request[$args[0]] ?? 0);
 				}
 
-				// The default FILTER_VALIDATE_INT filter only ever yields an integer
-				return ($args[1] ?? FILTER_VALIDATE_INT) === FILTER_VALIDATE_INT ? (int) self::$request[$args[0]] : self::$request[$args[0]];
+				return self::$request[$args[0]] ?? null;
 			case 'isrv':
 			case 'isset_request_var':
 				return isset(self::$request[$args[0]]);
