@@ -87,6 +87,50 @@ class DevanagariNormalizationTest(unittest.TestCase):
         self.assertEqual(RUN_MSGCHECK.normalize_devanagari_danda(source), source)
 
 
+def _header(language: str) -> str:
+    return HI_HEADER.replace('hi_IN', language)
+
+
+class ScriptPunctuationNormalizationTest(unittest.TestCase):
+    def test_maps_languages_to_their_terminal_punctuation(self) -> None:
+        self.assertEqual(RUN_MSGCHECK.terminal_punctuation_map(_header('am_ET'))['\u1362'], '.')
+        self.assertEqual(RUN_MSGCHECK.terminal_punctuation_map(_header('zh_Hant'))['\uff1a'], ':')
+        self.assertEqual(RUN_MSGCHECK.terminal_punctuation_map(_header('ja'))['\uff1f'], '?')
+        self.assertEqual(RUN_MSGCHECK.terminal_punctuation_map(HI_HEADER), {'\u0964': '.'})
+        self.assertEqual(RUN_MSGCHECK.terminal_punctuation_map(DE_HEADER), {})
+        self.assertEqual(RUN_MSGCHECK.terminal_punctuation_map('msgid "a"\nmsgstr "b"\n'), {})
+
+    def test_normalizes_ethiopic_terminal_full_stop_and_colons_only(self) -> None:
+        source = (
+            _header('am_ET')
+            + '\nmsgid "Review the log. Then continue."\n'
+            + 'msgstr "ምዝግብ ማስታወሻውን ይገምግሙ። ከዚያ ይቀጥሉ።"\n'
+            + '\nmsgid "Three fields:"\nmsgstr "ሦስት መስኮች፦"\n'
+            + '\nmsgid "Detail:"\nmsgstr "ዝርዝር፡"\n'
+        )
+        mapping = RUN_MSGCHECK.terminal_punctuation_map(source)
+        normalized = RUN_MSGCHECK.normalize_terminal_punctuation(source, mapping)
+
+        self.assertEqual(len(normalized.splitlines()), len(source.splitlines()))
+        self.assertIn('msgstr "ምዝግብ ማስታወሻውን ይገምግሙ። ከዚያ ይቀጥሉ."\n', normalized)
+        self.assertIn('msgstr "ሦስት መስኮች:"\n', normalized)
+        self.assertIn('msgstr "ዝርዝር:"\n', normalized)
+
+    def test_normalizes_cjk_full_width_colon_but_leaves_ideographic_full_stop(self) -> None:
+        source = (
+            _header('zh_CN')
+            + '\nmsgid "Device Type Prefix:"\nmsgstr "设备类型前缀："\n'
+            + '\nmsgid "Saved."\nmsgstr "已保存。"\n'
+        )
+        normalized = RUN_MSGCHECK.normalize_terminal_punctuation(
+            source, RUN_MSGCHECK.terminal_punctuation_map(source)
+        )
+
+        self.assertIn('msgstr "设备类型前缀:"\n', normalized)
+        # msgcheck already accepts '。' for '.' in ja and zh.
+        self.assertIn('msgstr "已保存。"\n', normalized)
+
+
 class RunnerBehaviorTest(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory(prefix='cacti-run-msgcheck-')
@@ -160,6 +204,99 @@ class RunnerBehaviorTest(unittest.TestCase):
         self.assertEqual(err.getvalue(), 'warn\n')
 
 
+class BaseFilteringTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory(prefix='cacti-run-msgcheck-base-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def test_filters_unchanged_fuzzy_and_translated_entries_preserving_line_count(self) -> None:
+        base = (
+            DE_HEADER
+            + '\n'
+            + '#, fuzzy, php-format\n'
+            + 'msgid "Old fuzzy %s."\n'
+            + 'msgstr ""\n'
+            + '"Alt unscharf %s"\n'
+            + '\n'
+            + 'msgid "Unchanged."\n'
+            + 'msgstr "Unveraendert"\n'
+            + '\n'
+            + 'msgid "Updated."\n'
+            + 'msgstr "Alt"\n'
+            + '\n'
+            + '#~ msgid "Obsolete"\n'
+            + '#~ msgstr "Veraltet"\n'
+        )
+        head = base.replace('msgstr "Alt"\n', 'msgstr "Neu."\n')
+
+        filtered = RUN_MSGCHECK.filter_po_to_changed_entries(head, base)
+
+        self.assertEqual(len(filtered.splitlines()), len(head.splitlines()))
+        self.assertIn('#, php-format\nmsgid "Old fuzzy %s."\nmsgstr ""\n""\n', filtered)
+        self.assertIn('msgid "Unchanged."\nmsgstr ""\n', filtered)
+        self.assertIn('msgid "Updated."\nmsgstr "Neu."\n', filtered)
+        self.assertIn('#~ msgstr "Veraltet"\n', filtered)
+
+    def test_base_option_reads_git_commit_and_strips_base_flag_from_msgcheck_args(self) -> None:
+        import subprocess
+
+        repo = self.root / 'repo'
+        repo.mkdir()
+        subprocess.run(['git', 'init', '-q'], cwd=repo, check=True)
+        subprocess.run(['git', 'config', 'user.email', 'test@example.com'], cwd=repo, check=True)
+        subprocess.run(['git', 'config', 'user.name', 'Test'], cwd=repo, check=True)
+        po_file = repo / 'hi-IN.po'
+        po_file.write_text(
+            HI_HEADER
+            + '\n#, fuzzy\nmsgid "Old."\nmsgstr "पुराना"\n'
+            + '\nmsgid "Changed."\nmsgstr "पहले"\n',
+            encoding='utf-8',
+        )
+        subprocess.run(['git', 'add', 'hi-IN.po'], cwd=repo, check=True)
+        subprocess.run(['git', 'commit', '-q', '--no-gpg-sign', '-m', 'base'], cwd=repo, check=True)
+        base_sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip()
+
+        po_file.write_text(
+            HI_HEADER
+            + '\n#, fuzzy\nmsgid "Old."\nmsgstr "पुराना"\n'
+            + '\nmsgid "Changed."\nmsgstr "बाद में।"\n',
+            encoding='utf-8',
+        )
+
+        fake = self.root / 'fake-msgcheck'
+        fake.write_text(
+            f'#!{sys.executable}\n'
+            'import pathlib, sys\n'
+            'args = sys.argv[1:]\n'
+            'assert "--base" not in args\n'
+            'staged = pathlib.Path(args[-1]).read_text(encoding="utf-8")\n'
+            'assert "fuzzy" not in staged\n'
+            'assert \'msgstr "बाद में."\' in staged\n'
+            'print("CLEAN")\n',
+            encoding='utf-8',
+        )
+        fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+
+        orig_cwd = os.getcwd()
+        os.chdir(repo)
+        self.addCleanup(os.chdir, orig_cwd)
+
+        rc, stdout, stderr = RUN_MSGCHECK.run_msgcheck(
+            [f'--base={base_sha}', '--error-on-fuzzy', '--no-lines', 'hi-IN.po'],
+            msgcheck_cmd=str(fake),
+        )
+        self.assertEqual(rc, 0, stderr)
+        self.assertEqual(stdout, 'CLEAN\n')
+
+        # Missing base ref falls back cleanly to checking the full file
+        rc2, stdout2, _ = RUN_MSGCHECK.run_msgcheck(
+            ['--base', '0000000000000000000000000000000000000000', '--no-lines', 'hi-IN.po'],
+            msgcheck_cmd=str(fake),
+        )
+        self.assertNotEqual(rc2, 0)
+
+
 @unittest.skipUnless(shutil.which('msgcheck'), 'msgcheck required')
 class RealMsgcheckIntegrationTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -191,6 +328,22 @@ class RealMsgcheckIntegrationTest(unittest.TestCase):
         self.assertNotEqual(rc, 0, stdout + stderr)
         self.assertIn(str(bad_po.resolve()), stdout)
         self.assertIn('2 errors', stdout)
+
+    def test_accepts_ethiopic_and_cjk_terminal_punctuation(self) -> None:
+        for name, language, body in (
+            ('am-ET.po', 'am_ET', 'msgid "Review the log."\nmsgstr "ምዝግብ ማስታወሻውን ይገምግሙ።"\n'
+                                  '\nmsgid "Detail:"\nmsgstr "ዝርዝር፦"\n'),
+            ('zh-TW.po', 'zh_Hant', 'msgid "Device Type Prefix:"\nmsgstr "設備類型前綴："\n'),
+        ):
+            po = self.root / name
+            po.write_text(_header(language) + '\n' + body, encoding='utf-8')
+            rc, stdout, stderr = RUN_MSGCHECK.run_msgcheck(['--error-on-fuzzy', '--no-lines', str(po)])
+            self.assertEqual(rc, 0, stdout + stderr)
+
+        missing = self.root / 'am-ET-bad.po'
+        missing.write_text(_header('am_ET') + '\nmsgid "Review the log."\nmsgstr "ምዝግብ ማስታወሻውን ይገምግሙ"\n', encoding='utf-8')
+        rc, stdout, stderr = RUN_MSGCHECK.run_msgcheck(['--error-on-fuzzy', '--no-lines', str(missing)])
+        self.assertNotEqual(rc, 0, stdout + stderr)
 
 
 if __name__ == '__main__':
