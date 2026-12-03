@@ -124,6 +124,9 @@ function isrv($name) {
 function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = []) {
 	return (int) ($GLOBALS['hgm_request'][$name] ?? 0);
 }
+function gfrv($name, $filter = FILTER_VALIDATE_INT, $options = []) {
+	return get_filter_request_var($name, $filter, $options);
+}
 function htmle($value) {
 	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
