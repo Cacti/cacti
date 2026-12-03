@@ -426,7 +426,7 @@ function sig_handler($signo) {
 
 			if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
 				if ($current_lock !== false && $child) {
-					db_execute("SELECT RELEASE_LOCK('boost.single_ds.$current_lock')");
+					db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $current_lock));
 				} elseif (!$child) {
 					db_execute('SELECT RELEASE_ALL_LOCKS()');
 				}
@@ -1465,7 +1465,7 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 
 				/* release the previous lock */
 				if (cacti_version_compare($rrdtool_version, '1.5', '<') && $current_lock !== false) {
-					db_execute("SELECT RELEASE_LOCK('boost.single_ds.$current_lock')");
+					db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $current_lock));
 				}
 
 				$current_lock = false;
@@ -1474,7 +1474,7 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 				if (cacti_version_compare($rrdtool_version, '1.5', '<')) {
 					$lock_deadline = microtime(true) + max(1, min(30, (int) $max_run_duration));
 
-					while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds." . $item['local_data_id'] . "', 1)")) {
+					while (!db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)', array('boost.single_ds.' . $item['local_data_id']))) {
 						if (microtime(true) >= $lock_deadline) {
 							cacti_log('ERROR: Boost timed out acquiring the RRD lock for Local Data ID ' . $item['local_data_id'] . '; queued rows were retained.', true, 'BOOST');
 							restore_error_handler();
@@ -1740,7 +1740,7 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 
 		/* release the last lock */
 		if (cacti_version_compare(get_rrdtool_version(), '1.5', '<') && $current_lock !== false) {
-			db_execute("SELECT RELEASE_LOCK('boost.single_ds.$current_lock')");
+			db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $current_lock));
 		}
 
 		$current_lock = false;

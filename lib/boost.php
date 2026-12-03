@@ -2493,7 +2493,7 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 	}
 
 	if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
-		db_execute("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+		db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $local_data_id));
 	}
 
 	/* restore original error handler */
