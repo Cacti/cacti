@@ -12,8 +12,10 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
  * Page functions that print request ids into HTML and JavaScript are loaded
  * unchanged into per-function fixture namespaces. Every other function the
  * page calls is replaced by a namespaced stub, so no database or session is
- * needed and no production function is shadowed. The request accessors return
- * the fixture request unvalidated, which shows that each sink casts the id.
+ * needed and no production function is shadowed. The unfiltered request accessors
+ * return the fixture request unvalidated, while gfrv() returns an integer as
+ * its default FILTER_VALIDATE_INT filter does, which shows that each sink
+ * reads the id through gfrv().
  */
 
 final class PageRequestIdFixture {
@@ -29,9 +31,15 @@ final class PageRequestIdFixture {
 			case 'gnrv':
 			case 'get_request_var':
 			case 'get_nfilter_request_var':
+				return self::$request[$args[0]] ?? ($args[1] ?? '');
 			case 'gfrv':
 			case 'get_filter_request_var':
-				return self::$request[$args[0]] ?? ($args[1] ?? '');
+				if (!isset(self::$request[$args[0]])) {
+					return null;
+				}
+
+				// The default FILTER_VALIDATE_INT filter only ever yields an integer
+				return ($args[1] ?? FILTER_VALIDATE_INT) === FILTER_VALIDATE_INT ? (int) self::$request[$args[0]] : self::$request[$args[0]];
 			case 'isrv':
 			case 'isset_request_var':
 				return isset(self::$request[$args[0]]);

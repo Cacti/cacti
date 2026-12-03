@@ -1304,7 +1304,7 @@ function tree_edit(bool $partial = false) : void {
 					'url' : true,
 					'dots' : false
 				},
-				'state': { 'key': 'tree_<?php print (int) grv('id'); ?>' },
+				'state': { 'key': 'tree_<?php print gfrv('id'); ?>' },
 				'plugins' : plugins
 			})
 			.on('ready.jstree', function(e, data) {

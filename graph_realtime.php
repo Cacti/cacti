@@ -487,7 +487,7 @@ foreach ($sizes as $key => $value) {
 		</div>
 		<div id='image' class='center' style='padding:2px;'></div>
 		<input type='hidden' id='url_path' name='url_path' value='<?php print CACTI_PATH_URL; ?>'/>
-		<input type='hidden' id='local_graph_id' name='local_graph_id' value='<?php print (int) grv('local_graph_id'); ?>'/>
+		<input type='hidden' id='local_graph_id' name='local_graph_id' value='<?php print gfrv('local_graph_id'); ?>'/>
 		<script type='text/javascript'>
 
 		var url;

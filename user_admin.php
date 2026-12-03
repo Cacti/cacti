@@ -873,7 +873,7 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 				<td>
 					<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' name='update_policy'><?php print __esc('Update'); ?></button>
 					<input type='hidden' name='tab' value='<?php print $tab; ?>'>
-					<input type='hidden' name='id' value='<?php print (int) grv('id'); ?>'>
+					<input type='hidden' name='id' value='<?php print gfrv('id'); ?>'>
 					<input type='hidden' name='update_policy' value='1'>
 				</td>
 				</tr></table></td>
@@ -1966,7 +1966,7 @@ function user_edit() : void {
 		foreach (array_keys($tabs) as $tab_short_name) {
 			print "<li class='subTab'><a class='tab" . (($tab_short_name == $current_tab) ? " selected'" : "'") .
 				" href='" . htmle(CACTI_PATH_URL .
-				'user_admin.php?action=user_edit&id=' . (int) grv('id') .
+				'user_admin.php?action=user_edit&id=' . gfrv('id') .
 				'&tab=' . $tab_short_name) .
 				"'>" . $tabs[$tab_short_name] . '</a></li>';
 

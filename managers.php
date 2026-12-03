@@ -214,7 +214,7 @@ function manager_edit() : void {
 			} else {
 				print "<li class='subTab'><a " . (($tab_short_name == grv('tab')) ? "class='selected'" : '') .
 					" href='" . htmle(CACTI_PATH_URL .
-					'managers.php?action=edit&id=' . (int) grv('id') .
+					'managers.php?action=edit&id=' . gfrv('id') .
 					'&tab=' . $tab_short_name) .
 					"'>" . $tabs_manager_edit[$tab_short_name] . '</a></li>';
 			}

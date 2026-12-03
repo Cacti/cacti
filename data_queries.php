@@ -553,7 +553,7 @@ function data_query_item_remove_confirm() : void {
 		<td class='right'>
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='cancel' onClick='$("#cdialog").dialog("close");' name='cancel'><?php print __esc('Cancel'); ?></button>
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='continue' name='continue' title='<?php print __esc('Remove Data Query Graph Template'); ?>'><?php print __esc('Continue'); ?></button>
-			<input type='hidden' id='snmp_query_graph_id' value='<?php print (int) grv('id'); ?>'>
+			<input type='hidden' id='snmp_query_graph_id' value='<?php print gfrv('id'); ?>'>
 		</td>
 	</tr>
 	<?php
@@ -573,8 +573,8 @@ function data_query_item_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				snmp_query_id: <?php print (int) grv('snmp_query_id'); ?>,
-				id: <?php print (int) grv('id'); ?>
+				snmp_query_id: <?php print gfrv('snmp_query_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -584,7 +584,7 @@ function data_query_item_remove_confirm() : void {
 
 	function removeDataQueryItemFinalize(data) {
 		$('#cdialog').dialog('close');
-		loadUrl({url:'data_queries.php?action=edit&id=<?php print (int) grv('snmp_query_id'); ?>'})
+		loadUrl({url:'data_queries.php?action=edit&id=<?php print gfrv('snmp_query_id'); ?>'})
 	}
 	</script>
 	<?php

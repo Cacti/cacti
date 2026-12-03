@@ -751,9 +751,9 @@ function automation_remove_ttr_confirm() : void {
 
 		var data = {
 			__csrf_magic: csrfMagicToken,
-			id: <?php print (int) grv('id'); ?>,
-			template_id: <?php print (int) grv('template_id'); ?>,
-			rule_id: <?php print (int) grv('rule_id'); ?>
+			id: <?php print gfrv('id'); ?>,
+			template_id: <?php print gfrv('template_id'); ?>,
+			rule_id: <?php print gfrv('rule_id'); ?>
 		}
 
 		$('#cdialog').dialog('close');
@@ -817,8 +817,8 @@ function automation_remove_agr_confirm() : void {
 
 		var data = {
 			__csrf_magic: csrfMagicToken,
-			template_id: <?php print (int) grv('template_id'); ?>,
-			rule_id: <?php print (int) grv('rule_id'); ?>
+			template_id: <?php print gfrv('template_id'); ?>,
+			rule_id: <?php print gfrv('rule_id'); ?>
 		}
 
 		$('#cdialog').dialog('close');
@@ -941,8 +941,8 @@ function automation_remove_atr_confirm() : void {
 
 		var data = {
 			__csrf_magic: csrfMagicToken,
-			template_id: <?php print (int) grv('template_id'); ?>,
-			rule_id: <?php print (int) grv('rule_id'); ?>
+			template_id: <?php print gfrv('template_id'); ?>,
+			rule_id: <?php print gfrv('rule_id'); ?>
 		}
 
 		$('#cdialog').dialog('close');

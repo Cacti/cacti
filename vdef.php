@@ -346,15 +346,15 @@ function vdef_item_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				vdef_id: <?php print (int) grv('vdef_id'); ?>,
-				id: <?php print (int) grv('id'); ?>
+				vdef_id: <?php print gfrv('vdef_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 		});
 	});
 
 	function removeVdefItemFinalize(data) {
 		$('#cdialog').dialog('close');
-		loadUrl({url:'vdef.php?action=edit&id=<?php print (int) grv('id'); ?>'})
+		loadUrl({url:'vdef.php?action=edit&id=<?php print gfrv('id'); ?>'})
 	}
 	</script>
 	<?php
@@ -662,7 +662,7 @@ function vdef_edit() : void {
 		$('#vdef_item').find('tr:first').addClass('nodrag').addClass('nodrop');
 		$('#vdef_item').unbind().tableDnD({
 			onDrop: function(table, row) {
-				loadUrl({url:'vdef.php?action=ajax_dnd&id=<?php print (int) grv('id'); ?>&'+$.tableDnD.serialize()})
+				loadUrl({url:'vdef.php?action=ajax_dnd&id=<?php print gfrv('id'); ?>&'+$.tableDnD.serialize()})
 			}
 		});
 		<?php } ?>
