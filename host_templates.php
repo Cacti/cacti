@@ -454,8 +454,8 @@ function template_item_remove_gt_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				host_template_id: <?php print grv('host_template_id'); ?>,
-				id: <?php print grv('id'); ?>
+				host_template_id: <?php print (int) grv('host_template_id'); ?>,
+				id: <?php print (int) grv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -520,8 +520,8 @@ function template_item_remove_dq_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				host_template_id: <?php print grv('host_template_id'); ?>,
-				id: <?php print grv('id'); ?>
+				host_template_id: <?php print (int) grv('host_template_id'); ?>,
+				id: <?php print (int) grv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -620,7 +620,7 @@ function template_edit() : void {
 					<strong><?php print $i; ?>)</strong> <?php print htmle($item['name']); ?>
 				</td>
 				<td class='right'>
-					<a class='delete deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('host_templates.php?action=item_remove_gt_confirm&id=' . $item['id'] . '&host_template_id=' . grv('id')); ?>'></a>
+					<a class='delete deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('host_templates.php?action=item_remove_gt_confirm&id=' . $item['id'] . '&host_template_id=' . (int) grv('id')); ?>'></a>
 				</td>
 				<?php
 				form_end_row();
@@ -678,7 +678,7 @@ function template_edit() : void {
 					<strong><?php print $i; ?>)</strong> <?php print htmle($item['name']); ?>
 				</td>
 				<td class='right'>
-					<a class='delete deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('host_templates.php?action=item_remove_dq_confirm&id=' . $item['id'] . '&host_template_id=' . grv('id')); ?>'></a>
+					<a class='delete deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('host_templates.php?action=item_remove_dq_confirm&id=' . $item['id'] . '&host_template_id=' . (int) grv('id')); ?>'></a>
 				</td>
 				<?php
 				form_end_row();

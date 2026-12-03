@@ -1458,10 +1458,10 @@ function item() : void {
 			form_alternate_row('', true);
 			?>
 			<td>
-				<a class='linkEditMain' href='<?php print htmle('graph_templates.php?action=input_edit&id=' . $item['id'] . '&graph_template_id=' . grv('id')); ?>'><?php print htmle($item['name']); ?></a>
+				<a class='linkEditMain' href='<?php print htmle('graph_templates.php?action=input_edit&id=' . $item['id'] . '&graph_template_id=' . (int) grv('id')); ?>'><?php print htmle($item['name']); ?></a>
 			</td>
 			<td class='right'>
-				<a class='deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('graph_templates.php?action=input_remove&id=' . $item['id'] . '&graph_template_id=' . grv('id') . '&nostate=true'); ?>'></a>
+				<a class='deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('graph_templates.php?action=input_remove&id=' . $item['id'] . '&graph_template_id=' . (int) grv('id') . '&nostate=true'); ?>'></a>
 			</td>
 		</tr>
 		<?php
@@ -1482,7 +1482,7 @@ function item() : void {
 		$('#item_ids').find('tr:first').addClass('nodrag').addClass('nodrop');
 		$('#item_ids').tableDnD({
 			onDrop: function(table, row) {
-				loadUrl({url:'graph_templates.php?action=ajax_dnd&id=<?php isrv('id') ? print grv('id') : print 0; ?>&'+$.tableDnD.serialize()});
+				loadUrl({url:'graph_templates.php?action=ajax_dnd&id=<?php print (int) grv('id'); ?>&'+$.tableDnD.serialize()});
 			}
 		});
 	});

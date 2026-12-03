@@ -214,7 +214,7 @@ function manager_edit() : void {
 			} else {
 				print "<li class='subTab'><a " . (($tab_short_name == grv('tab')) ? "class='selected'" : '') .
 					" href='" . htmle(CACTI_PATH_URL .
-					'managers.php?action=edit&id=' . grv('id') .
+					'managers.php?action=edit&id=' . (int) grv('id') .
 					'&tab=' . $tab_short_name) .
 					"'>" . $tabs_manager_edit[$tab_short_name] . '</a></li>';
 			}
@@ -677,7 +677,7 @@ function manager_logs(int $id, string $header_label) : void {
 	}
 
 	?>
-	<input type='hidden' name='id' value='<?php print gfrv('id'); ?>'>
+	<input type='hidden' name='id' value='<?php print (int) gfrv('id'); ?>'>
 	<div style='display:none' id='snmpagentTooltip'></div>
 	<?php
 }
