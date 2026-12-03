@@ -48,7 +48,20 @@ test('plugin hook callback validation, realm loading, and raw INFO parsing enfor
 		->and($res['realm_files']['enabled_a.php'])->toBe(111)
 		->and($res['realm_files']['enabled_b.php'])->toBe(112)
 		->and($res['realms'][110])->toBe('Disabled Plugin')
-		->and($res['logs_second'])->toBe($res['logs_first'] * 2);
+		->and($res['load_logs'])->toBe([
+			"SECURITY: WARNING: Plugin 'enabled_a' realm filename 'host.php' collides with an existing realm and was ignored.",
+			"SECURITY: WARNING: Plugin 'enabled_b' realm filename 'enabled_a.php' collides with an existing realm and was ignored.",
+		])
+		->and($res['load_debounce'])->toBe([
+			'realm_collision:enabled_a:host.php'      => 86400,
+			'realm_collision:enabled_b:enabled_a.php' => 86400,
+		])
+		// the reserved core name is dropped from the stored row; a name another plugin owns is left alone
+		->and($res['load_sql'])->toHaveCount(1)
+		->and($res['load_sql'][0][0])->toContain('UPDATE plugin_realms')
+		->and($res['load_sql'][0][1])->toBe(['enabled_a.php', 11])
+		// a second load in the same window logs nothing new
+		->and($res['logs_second'])->toBe($res['logs_first']);
 });
 
 test('lib/plugins.php fails closed on hook file validation and uses INI_SCANNER_RAW everywhere', function () use ($root) {

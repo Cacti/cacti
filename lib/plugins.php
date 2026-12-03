@@ -1750,6 +1750,8 @@ function api_plugin_load_realms() {
 
 			if ($is_enabled) {
 				$plugin_files = explode(',', $plugin_realm['file']);
+				$kept_files   = array();
+				$reserved     = false;
 
 				foreach($plugin_files as $plugin_file) {
 					$plugin_file = trim($plugin_file);
@@ -1758,11 +1760,31 @@ function api_plugin_load_realms() {
 					}
 
 					if (!$is_internal && isset($user_auth_realm_filenames[$plugin_file]) && (int) $user_auth_realm_filenames[$plugin_file] !== $target_realm_id) {
-						cacti_log(sprintf('WARNING: Plugin \'%s\' realm filename \'%s\' collides with an existing realm and was ignored.', $plugin_realm['plugin'], $plugin_file), false, 'SECURITY');
+						if ((int) $user_auth_realm_filenames[$plugin_file] <= 101) {
+							$reserved = true;
+						}
+
+						/* this runs in every request and poller process, so report each collision once a day */
+						if (debounce_run_notification('realm_collision:' . $plugin_realm['plugin'] . ':' . $plugin_file, 86400)) {
+							cacti_log(sprintf('WARNING: Plugin \'%s\' realm filename \'%s\' collides with an existing realm and was ignored.', $plugin_realm['plugin'], $plugin_file), false, 'SECURITY');
+						}
+
 						continue;
 					}
 
+					$kept_files[] = $plugin_file;
+
 					$user_auth_realm_filenames[$plugin_file] = $target_realm_id;
+				}
+
+				/* A row stored before registration skipped reserved names keeps
+				 * them until the plugin registers again.  Drop them here so the
+				 * collision is not found on every load. */
+				if ($reserved && cacti_sizeof($kept_files)) {
+					db_execute_prepared('UPDATE plugin_realms
+						SET file = ?
+						WHERE id = ?',
+						array(implode(',', $kept_files), $plugin_realm['id']));
 				}
 			}
 
