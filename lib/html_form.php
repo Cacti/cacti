@@ -633,7 +633,7 @@ function form_file($form_name, $form_size = 30, $form_accept = '') {
  * @return void
  */
 function form_filepath_box($form_name, $form_previous_value, $form_default_value, $form_max_length, $form_size = 30, $type = 'text', $current_id = 0, $data = false) {
-	if (empty($current_id) && empty($form_previous_value)) {
+	if (empty($current_id) && (string) $form_previous_value === '') {
 		$form_previous_value = $form_default_value;
 	}
 
@@ -707,7 +707,7 @@ function form_filepath_box($form_name, $form_previous_value, $form_default_value
  * @return void
  */
 function form_dirpath_box($form_name, $form_previous_value, $form_default_value, $form_max_length, $form_size = 30, $type = 'text', $current_id = 0) {
-	if (empty($current_id) && empty($form_previous_value)) {
+	if (empty($current_id) && (string) $form_previous_value === '') {
 		$form_previous_value = $form_default_value;
 	}
 
@@ -761,7 +761,7 @@ function form_dirpath_box($form_name, $form_previous_value, $form_default_value,
  * @return void
  */
 function form_text_box($form_name, $form_previous_value, $form_default_value, $form_max_length, $form_size = 30, $type = 'text', $current_id = 0, $placeholder = '', $title = '') {
-	if (empty($current_id) && empty($form_previous_value)) {
+	if (empty($current_id) && (string) $form_previous_value === '') {
 		$form_previous_value = $form_default_value;
 	}
 
@@ -1317,7 +1317,7 @@ function form_color_dropdown($form_name, $form_previous_value, $form_none_entry,
 function form_font_box($form_name, $form_previous_value, $form_default_value, $form_max_length, $form_size = 30, $type = 'text', $current_id = 0, $placeholder = '') {
 	global $config;
 
-	if (empty($current_id) && empty($form_previous_value)) {
+	if (empty($current_id) && (string) $form_previous_value === '') {
 		$form_previous_value = $form_default_value;
 	}
 
