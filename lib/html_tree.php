@@ -2174,7 +2174,14 @@ function html_tree_get_content() : void {
 	}
 
 	if ($tree_id > 0) {
-		if (!is_tree_allowed($tree_id)) {
+		// an unpublished tree is hidden from the content pane as it is from the navigation
+		$published = db_fetch_cell_prepared("SELECT COUNT(*)
+			FROM graph_tree
+			WHERE id = ?
+			AND enabled = 'on'",
+			[$tree_id]);
+
+		if (!is_tree_allowed($tree_id) || !$published) {
 			header('Location: permission_denied.php');
 
 			exit;
