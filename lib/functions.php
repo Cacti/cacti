@@ -4977,6 +4977,13 @@ function draw_login_status(bool $using_guest_account = false) : void {
 		print "<li class='menuHr'><hr class='menu'></li>";
 		print "<li id='userCommunity'><a href='https://forums.cacti.net' target='_blank' rel='noopener'>" . __('User Community') . '</a></li>';
 		print "<li id='userDocumentation'><a href='https://github.com/Cacti/documentation/blob/develop/README.md' target='_blank' rel='noopener'>" . __('Documentation') . '</a></li>';
+
+		// Web Basic identities without an account are signed in as the guest account
+		if ($auth_method == AUTH_METHOD_BASIC && auth_basic_logout_url() != '') {
+			print "<li class='menuHr'><hr class='menu'></li>";
+			print "<li><a href='" . htmle(CACTI_PATH_URL . 'logout.php?action=logout&' . CactiCsrfGuard::INPUT_NAME . '=' . rawurlencode(csrf_guard()->token())) . "'>" . __('Logout') . '</a></li>';
+		}
+
 		print '</ul>';
 
 		api_plugin_hook('nav_login_after');
@@ -5007,7 +5014,14 @@ function draw_login_status(bool $using_guest_account = false) : void {
 			print "<li class='menuHr'><hr class='menu'></li>";
 		}
 
-		print($auth_method != AUTH_METHOD_BASIC ? "<li><a href='" . htmle(CACTI_PATH_URL . 'logout.php') . "'>" . __('Logout') . '</a></li>' : '');
+		if ($auth_method == AUTH_METHOD_BASIC) {
+			// Web Basic Single Logout also ends the identity provider session, so the link carries a request token
+			$logout_url = (auth_basic_logout_url() != '' ? CACTI_PATH_URL . 'logout.php?action=logout&' . CactiCsrfGuard::INPUT_NAME . '=' . rawurlencode(csrf_guard()->token()) : '');
+		} else {
+			$logout_url = CACTI_PATH_URL . 'logout.php';
+		}
+
+		print($logout_url != '' ? "<li><a href='" . htmle($logout_url) . "'>" . __('Logout') . '</a></li>' : '');
 		print '</ul>';
 
 		api_plugin_hook('nav_login_after');
