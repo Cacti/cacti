@@ -34,8 +34,8 @@
  *   Default is false.
  * @param bool $force Whether to force the re-indexing and cache updates. Default is false.
  *
- * @return mixed Returns false if the query fails. Returns null when a script or script server
- *   query completed successfully but legitimately returned no indexes. Returns true when the
+ * @return mixed Returns false if the query fails. Returns null when an SNMP, script or script
+ *   server query completed successfully but legitimately returned no indexes. Returns true when the
  *   host is down/disabled, or the result of the query execution otherwise.
  *
  * @global array $config      Global configuration array.
@@ -1011,13 +1011,52 @@ function query_debug_timer_stop($section, $message) {
 }
 
 /**
+ * An empty index walk is ambiguous: the table may be empty, or the walk may have
+ * failed.  Inspect the status the walk left on the session and report an empty
+ * table only when the agent replied without error, or replied that the index OID
+ * has no instances or lies past the end of its MIB view.  The binary compatibility
+ * session cannot report a walk status, so its empty walks remain failures.
+ *
+ * @param object $session The SNMP session used for the index walk.
+ *
+ * @return bool True when the agent confirmed the index table is empty.
+ */
+function data_query_snmp_walk_empty($session) {
+	if (get_parent_class($session) === false) {
+		return false;
+	}
+
+	$errno = $session->getErrno();
+
+	/* the native SNMP class constants are unavailable without php-snmp; their values are stable */
+	if ($errno == (class_exists('SNMP') ? \SNMP::ERRNO_NOERROR : 0)) {
+		return true;
+	}
+
+	if ($errno != (class_exists('SNMP') ? \SNMP::ERRNO_ERROR_IN_REPLY : 8)) {
+		return false;
+	}
+
+	$error = strtolower((string) $session->getError());
+
+	foreach (array('no such instance', 'no such object', 'nosuchname', 'end of mib', 'no more variables') as $reply) {
+		if (strpos($error, $reply) !== false) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
  * Queries SNMP data for a specific host and SNMP query ID. Used as part of Cacti's lib
  * functionality.
  *
  * @param int $host_id The ID of the host to query.
  * @param int $snmp_query_id The ID of the SNMP query to execute.
  *
- * @return bool Returns true on success, or false on failure.
+ * @return bool|null Returns true on success, null when the agent responded but the index
+ *   table is empty, or false on failure.
  *
  * @throws Exception If there are issues with the SNMP session or query execution.
  */
@@ -1065,6 +1104,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 		$low_total  = INF;
 		$selected_session = false;
 		$selected_indexes = array();
+		$index_table_empty = false;
 
 		query_debug_timer_offset('data_query', __esc('Auto Bulk Walk Size Selected.'));
 
@@ -1089,6 +1129,10 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 			$total = $end - $start;
 			if (!cacti_sizeof($snmp_indexes) || $total > $low_total) {
+				if ($selected_session === false && !cacti_sizeof($snmp_indexes)) {
+					$index_table_empty = data_query_snmp_walk_empty($session);
+				}
+
 				$session->close();
 				break;
 			} else {
@@ -1103,6 +1147,12 @@ function query_snmp_host($host_id, $snmp_query_id) {
 		}
 
 		if ($selected_session === false) {
+			if ($index_table_empty) {
+				query_debug_timer_offset('data_query', __esc('No SNMP data returned, the agent reports an empty index table.  Nothing to index.'));
+
+				return null;
+			}
+
 			return false;
 		}
 
@@ -1141,6 +1191,9 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 		/* fetch specified index at specified OID */
 		$snmp_indexes = cacti_snmp_session_walk($session, $snmp_queries['oid_index']);
+
+		/* read the walk status before another request replaces it */
+		$index_table_empty = !cacti_sizeof($snmp_indexes) && data_query_snmp_walk_empty($session);
 	}
 
 	/* provide data for oid_num_indexes, if given */
@@ -1156,8 +1209,16 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 	/* no data found; get out */
 	if (!cacti_sizeof($snmp_indexes)) {
-		query_debug_timer_offset('data_query', __esc('No SNMP data returned'));
 		$session->close();
+
+		if ($index_table_empty) {
+			query_debug_timer_offset('data_query', __esc('No SNMP data returned, the agent reports an empty index table.  Nothing to index.'));
+
+			return null;
+		}
+
+		query_debug_timer_offset('data_query', __esc('No SNMP data returned'));
+
 		return false;
 	} else {
 		/* show list of indices found */
