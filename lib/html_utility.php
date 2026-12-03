@@ -428,6 +428,20 @@ function isempty_request_var($variable) {
 }
 
 /**
+ * Reports whether the request arrived by POST.
+ *
+ * Plugin hooks run for every request method, so a hook that changes state checks
+ * the method itself rather than whether $_POST holds values. To refuse any other
+ * method outright, call csrf_require_post(), which answers 405 with an Allow
+ * header like the core pages that accept only POST.
+ *
+ * @return bool True for a POST request.
+ */
+function is_post_request() : bool {
+	return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+}
+
+/**
  * Sets a given $_REQUEST variable and Cacti global. Used as part of Cacti's lib functionality.
  *
  * @param string $variable The variable to set.
