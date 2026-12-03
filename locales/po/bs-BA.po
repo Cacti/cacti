@@ -20280,6 +20280,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "Pristup odbijen! Šablon domene nije konfigurisan. Molimo kontaktirajte svog administratora."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Tip sumiranja"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Metoda unosa podataka koja se koristi za prikupljanje podataka za izvore podataka povezane s ovim upitom podataka."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Detalji grafikona, alati za zumiranje i otklanjanje grešaka"
 

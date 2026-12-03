@@ -20277,6 +20277,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "Erişim Reddedildi! Etki alanı şablonu yapılandırılmamış. Lütfen Yöneticinizle iletişime geçin."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Toplam türü"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Bu Veri Sorgusu ile ilişkili Veri Kaynakları için veri toplamak için kullanılan Veri Girişi Yöntemi."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Grafik Ayrıntıları, Yakınlaştırma ve Hata Ayıklama Araçları"
 

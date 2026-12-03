@@ -20197,6 +20197,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "Truy cập bị từ chối, vui lòng liên hệ với bạn Quản trị viên Cacti."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Tổng số loại"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Phương thức nhập dữ liệu được sử dụng để thu thập dữ liệu cho các nguồn dữ liệu được liên kết với truy vấn dữ liệu này."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Chi tiết đồ thị, thu phóng và gỡ lỗi tiện ích"
 

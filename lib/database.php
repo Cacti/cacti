@@ -2625,6 +2625,25 @@ function _db_replace($db_conn, $table, $fieldArray, $keyCols) {
 }
 
 /**
+ * Report whether a SHOW COLUMNS type is numeric. Used as part of Cacti's lib functionality.
+ *
+ * Only the base type is compared, so an enum or set whose value list holds a
+ * word such as 'double' or 'int' is not mistaken for a numeric column.
+ *
+ * @param string $type The column type, for example "int(10) unsigned" or "enum('normal','double')".
+ *
+ * @return bool True for integer, fixed-point and floating-point columns.
+ */
+function db_column_type_is_numeric($type) {
+	$base = strtolower(strtok(trim((string) $type), '( '));
+
+	return in_array($base, array(
+		'tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint',
+		'decimal', 'dec', 'numeric', 'fixed', 'float', 'double', 'real',
+	), true);
+}
+
+/**
  * Saves data to an sql table. Used as part of Cacti's lib functionality.
  *
  * @param array $array_items An array containing each column -> value mapping in the row.
@@ -2666,10 +2685,7 @@ function sql_save($array_items, $table_name, $key_cols = 'id', $autoinc = true, 
 			return false;
 		}
 
-		if (strstr($cols[$key]['type'], 'int') !== false ||
-			strstr($cols[$key]['type'], 'float') !== false ||
-			strstr($cols[$key]['type'], 'double') !== false ||
-			strstr($cols[$key]['type'], 'decimal') !== false) {
+		if (db_column_type_is_numeric($cols[$key]['type'])) {
 			if ($value == '') {
 				if ($cols[$key]['null'] == 'YES') {
 					// TODO: We should make 'NULL', but there are issues that need to be addressed first

@@ -20201,6 +20201,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "拒绝访问！未配置域模板。请联系您的管理员。"
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "总类型"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "用于收集与此数据查询关联的数据源的数据的数据输入方法。"
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "图形细节,缩放和调试工具"
 

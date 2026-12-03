@@ -20156,6 +20156,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "訪問被拒絕，請與您聯繫Cacti管理員。"
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "總類型"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "用於收集與此數據查詢關聯的數據源的數據的數據輸入方法。"
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "圖表詳細資訊、縮放與偵錯公用程式"
 

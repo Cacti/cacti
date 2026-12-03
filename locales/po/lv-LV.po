@@ -20369,6 +20369,18 @@ msgstr ""
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr "Piekļuve liegta! Domēna veidne nav konfigurēta. Lūdzu, sazinieties ar administratoru."
 
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Total Type"
+msgid "Data Type"
+msgstr "Kopējais veids"
+
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Datu ievades metode, ko izmanto, lai vāktu datus par datu avotiem, kas saistīti ar šo datu vaicājumu."
+
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Grafika informācija, tālummaiņas un atkļūdošanas utilītas"
 
