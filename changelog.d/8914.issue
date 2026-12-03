@@ -1,0 +1,1 @@
+Restore $config scope for plugin setup.php and hook files included by the plugin API, and log install hook exception details
