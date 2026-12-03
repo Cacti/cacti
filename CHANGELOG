@@ -369,6 +369,7 @@ Cacti CHANGELOG
 -feature#8858: Update bundled billboard.js to 4.1.5
 -feature#8950: Add 15 African locales (af-ZA, am-ET, ar-EG, ar-MA, fr-MA, fr-SN, ha-NG, ig-NG, mg-MG, rw-RW, so-SO, sw-KE, xh-ZA, yo-NG, zu-ZA)
 -feature#9087: Add card_sparkline() to the Card API, an inline SVG trend line for card bodies styled by include/css/card-widgets.css
+-feature#9096: Add an optional Single Logout (SLO) redirect for Web Basic Authentication, with settings to show Logout and set the SLO URL
 -feature#9098: Add a Data Type column and filter to the Data Sources list
 -feature#9106: Add plugin helpers for bound IN lists, batched prepared inserts, settings shared between processes, realm checks, POST detection, sort column lists and running a program from an argument list, with db_in_clause() and db_like_escape() from develop
 

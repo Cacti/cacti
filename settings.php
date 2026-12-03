@@ -685,6 +685,10 @@ default:
 				initAuth();
 			});
 
+			$('#basic_auth_logout').on('change', function() {
+				initBasicLogout();
+			});
+
 			$('#ldap_mode').on('change', function() {
 				initSearch();
 			});
@@ -950,6 +954,14 @@ default:
 		}
 	}
 
+	function initBasicLogout() {
+		if ($('#basic_auth_logout').is(':checked')) {
+			$('#row_basic_auth_logout_url').show();
+		} else {
+			$('#row_basic_auth_logout_url').hide();
+		}
+	}
+
 	function initAuth() {
 		switch($('#auth_method').val()) {
 		case '0': // None
@@ -998,6 +1010,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1048,6 +1062,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1099,6 +1115,8 @@ default:
 			$('#row_basic_header').show();
 			$('#row_basic_auth_fail_message').show();
 			$('#row_path_basic_mapfile').show();
+			$('#row_basic_auth_logout').show();
+			initBasicLogout();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1150,6 +1168,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1201,6 +1221,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1254,6 +1276,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
