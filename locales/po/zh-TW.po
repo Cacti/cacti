@@ -10551,6 +10551,24 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "使用基本身份驗證時，如果需要將基本帳戶轉換為其他登錄帳戶，則可以在此處指定CSV文件，以將基本帳戶映射到所需的登錄帳戶。"
 
 #: include/global_settings.php
+#, fuzzy
+#| msgid "Web Basic Authentication"
+msgid "Enable Basic Authentication Logout"
+msgstr "Web基本身份驗證"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr "本地帳戶複雜性要求"
 
@@ -12991,7 +13009,7 @@ msgstr "已使用 %s 名義登入"
 msgid "Edit Profile"
 msgstr "編輯個人資料"
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr "登出"
 
@@ -16886,6 +16904,22 @@ msgstr "自動註銷"
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr "請關閉您的瀏覽器或%1$s重新登入%2$s"
+
+#: logout.php
+#, fuzzy
+#| msgid "You have been logged out of Cacti due to a session timeout."
+msgid "You have been logged out of Cacti."
+msgstr "由於會話超時，您已退出Cacti。"
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+#, fuzzy
+#| msgid "Please close your browser or %sLogin Again%s"
+msgid "Please close your browser window to complete the logout."
 msgstr "請關閉您的瀏覽器或%1$s重新登入%2$s"
 
 #: logout.php utilities.php
