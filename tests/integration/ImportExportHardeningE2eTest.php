@@ -695,7 +695,7 @@ test('package_import.php enforces POST and CSRF gates and HTML-escapes preview o
 		$cookie = _ie_e2e_cookie_header($formResp['cookies']);
 		expect(_ie_e2e_extract_csrf($formResp['body']))->not->toBe('');
 
-		/* 2. POST without cookies fails closed at the CSRF session cookie check. */
+		/* 2. POST without cookies or a CSRF token fails closed at csrf_check(). */
 		$noCookieResp = _ie_e2e_http($server['port'], 'POST', '/package_import.php', array(
 			'form' => array(
 				'action'                => 'save',
@@ -703,7 +703,8 @@ test('package_import.php enforces POST and CSRF gates and HTML-escapes preview o
 				'data_source_profile'   => '1',
 			),
 		));
-		expect($noCookieResp['status'])->toBe(403);
+		expect($noCookieResp['status'])->toBe(302)
+			->and(is_file($ctx['stage'] . '/scripts/ss_session.php'))->toBeFalse();
 
 		/* 3. POST with session cookie but missing CSRF token fails closed at csrf_check(). */
 		$noCsrfResp = _ie_e2e_http($server['port'], 'POST', '/package_import.php', array(
