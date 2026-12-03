@@ -18,8 +18,11 @@ class RequestDispatchTest(unittest.TestCase):
     def test_queue_change_runs_the_queue_probe_without_ripgrep(self):
         self.dispatch('cli/queue_worker.php', 'queue')
 
-    def test_html_change_runs_the_browser_probe(self):
-        self.dispatch('lib/html.php', 'accessibility')
+    def test_html_change_runs_the_browser_and_card_markup_probes(self):
+        self.dispatch('lib/html.php', ['accessibility', 'CardWidgetMarkup.php'])
+
+    def test_card_markup_fixture_change_runs_its_probe(self):
+        self.dispatch('tests/fixtures/Core/CardWidgetMarkup.php', 'CardWidgetMarkup.php')
 
     def test_locale_change_runs_the_document_shell_probe(self):
         self.dispatch('include/global_languages.php', 'document_direction_probe.php')
@@ -129,7 +132,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
-                           'Core/AutomationRuleFieldMatrix.php']:
+                           'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')
