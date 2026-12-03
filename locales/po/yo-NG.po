@@ -10535,6 +10535,24 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "Nígbà tí o bá ń lo ìjẹ́rìísí ìpìlẹ̀, tí àkọọ́lẹ̀ ìpìlẹ̀ bá nílò ìyípadà sí àkọọ́lẹ̀ ìwọlé mìíràn, o lè tọ́ka sí fáìlì CSV kan níbí láti so àkọọ́lẹ̀ ìpìlẹ̀ pọ̀ mọ́ àkọọ́lẹ̀ ìwọlé tí o fẹ́."
 
 #: include/global_settings.php
+#, fuzzy
+#| msgid "Web Basic Authentication"
+msgid "Enable Basic Authentication Logout"
+msgstr "Ìdánimọ̀ Ìpìlẹ̀ Wẹ́ẹ̀bù"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr "Àwọn Ìbéèrè Ìdíjú Àkọọ́lẹ̀ Abẹ́lé"
 
@@ -12971,7 +12989,7 @@ msgstr "Ti wọlé gẹ́gẹ́ bí %s"
 msgid "Edit Profile"
 msgstr "Ṣàtúnṣe Profáìlì"
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr "Jáde"
 
@@ -16853,6 +16871,22 @@ msgstr "Ìjáde Aládàáṣe"
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr "Jọ̀wọ́ pa aṣàwárí rẹ tàbí %1$sWọlé Lẹ́ẹ̀kan Si%2$s"
+
+#: logout.php
+#, fuzzy
+#| msgid "You have been logged out of Cacti due to a session timeout."
+msgid "You have been logged out of Cacti."
+msgstr "A ti mú ọ jáde kúrò ní Cacti nítorí àkókò ìpàdé ti parí."
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+#, fuzzy
+#| msgid "Please close your browser or %sLogin Again%s"
+msgid "Please close your browser window to complete the logout."
 msgstr "Jọ̀wọ́ pa aṣàwárí rẹ tàbí %1$sWọlé Lẹ́ẹ̀kan Si%2$s"
 
 #: logout.php utilities.php
