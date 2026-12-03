@@ -72,10 +72,10 @@ describe('lib/functions.php core fixes', function () use ($repoRoot) {
 	$lib      = var_export($repoRoot . '/lib/functions.php', true);
 	$basePath = var_export($repoRoot, true);
 
-	it('indexes config cache arrays in set_config_option() and guards scalar session caches in prime_common_config_settings()', function () use ($lib, $basePath) {
+	it('drops only the saved key from the config cache in set_config_option() and guards scalar session caches in prime_common_config_settings()', function () use ($lib, $basePath) {
 		$result = runCoreAlgoSubprocess(<<<PHP
-\$config   = ['base_path' => $basePath, 'is_web' => true, 'poller_id' => 1, 'config_options_array' => ['existing_cli' => 'keep_cli']];
-\$_SESSION = ['sess_config_array' => ['existing_web' => 'keep_web']];
+\$config   = ['base_path' => $basePath, 'is_web' => true, 'poller_id' => 1, 'config_options_array' => ['existing_cli' => 'keep_cli', 'new_cli_key' => 7]];
+\$_SESSION = ['sess_config_array' => ['existing_web' => 'keep_web', 'new_web_key' => 5]];
 
 function db_execute_prepared(\$sql, \$params = [], \$log = true, \$db_conn = false) { return true; }
 function db_fetch_assoc_prepared(\$sql, \$params = [], \$log = true, \$db_conn = false) {
@@ -109,8 +109,8 @@ print json_encode([
 ]);
 PHP);
 
-		expect($result['web_after'])->toBe(['existing_web' => 'keep_web', 'new_web_key' => 'web_val'])
-			->and($result['cli_after'])->toBe(['existing_cli' => 'keep_cli', 'new_cli_key' => 'cli_val'])
+		expect($result['web_after'])->toBe(['existing_web' => 'keep_web'])
+			->and($result['cli_after'])->toBe(['existing_cli' => 'keep_cli'])
 			->and($result['cli_primed']['auth_method'])->toBe('1')
 			->and($result['cli_primed']['selected_theme'])->toBe('modern');
 	});

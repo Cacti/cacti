@@ -512,19 +512,15 @@ function set_config_option($config_name, $value, $remote = false) {
 		}
 	}
 
-	// Store the value back in the config cache array for later retrieval
+	// Drop the cached entry so the next read_config_option() reads the stored
+	// string from the database, rather than a PHP-typed value that may not have
+	// been saved.
 	if ($config['is_web']) {
-		if (!is_array($_SESSION['sess_config_array'] ?? null)) {
-			$_SESSION['sess_config_array'] = [];
+		if (is_array($_SESSION['sess_config_array'] ?? null)) {
+			unset($_SESSION['sess_config_array'][$config_name]);
 		}
-
-		$_SESSION['sess_config_array'][$config_name] = $value;
-	} else {
-		if (!is_array($config['config_options_array'] ?? null)) {
-			$config['config_options_array'] = [];
-		}
-
-		$config['config_options_array'][$config_name] = $value;
+	} elseif (is_array($config['config_options_array'] ?? null)) {
+		unset($config['config_options_array'][$config_name]);
 	}
 
 	if (!empty($config['DEBUG_SET_CONFIG_OPTION'])) {
