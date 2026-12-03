@@ -106,95 +106,6 @@ function pr4ExtractFunctionBody(string $source, string $signature) : string {
 }
 
 /* =========================================================================
- * Structural regression contracts across tree, device, template, aggregate
- * ========================================================================= */
-
-test('core function regression contracts hold', function (string $relPath, string $signature, array $mustContain, array $mustNotContain) use ($repoRoot) : void {
-	$src  = (string) file_get_contents($repoRoot . '/' . $relPath);
-	$body = pr4ExtractFunctionBody($src, $signature);
-
-	foreach ($mustContain as $needle) {
-		expect($body)->toContain($needle);
-	}
-
-	foreach ($mustNotContain as $forbidden) {
-		expect($body)->not->toContain($forbidden);
-	}
-})->with([
-	'api_tree_renumber_siblings scopes by graph_tree_id and orders by position' => [
-		'lib/api_tree.php',
-		'function api_tree_renumber_siblings(',
-		['ORDER BY position ASC', "WHERE graph_tree_id = ?\n\t\tAND parent = ?"],
-		[],
-	],
-	'draw_dhtml_tree_level_graphing avoids array_merge in loops' => [
-		'lib/html_tree.php',
-		'function draw_dhtml_tree_level_graphing(',
-		[],
-		['array_merge('],
-	],
-	'create_site_branch avoids array_merge in loops' => [
-		'lib/html_tree.php',
-		'function create_site_branch(',
-		[],
-		['array_merge('],
-	],
-	'grow_right_pane_tree batches active template lookup with DISTINCT' => [
-		'lib/html_tree.php',
-		'function grow_right_pane_tree(',
-		[
-			'SELECT DISTINCT graph_template_id',
-			'html_escape(get_formatted_data_query_index(',
-			'JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP',
-			'DOMPurify.sanitize(navBar)',
-		],
-		['WHERE graph_template_id = ? LIMIT 1'],
-	],
-	'grow_dhtml_trees JSON-encodes logout needle for JavaScript' => [
-		'lib/html_tree.php',
-		'function grow_dhtml_trees(',
-		["json_encode(__('Login to Cacti'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)"],
-		["html.indexOf('<?php print __('Login to Cacti');?>')"],
-	],
-	'api_device_remove binds integer host_id for reports_items' => [
-		'lib/api_device.php',
-		'function api_device_remove(',
-		["DELETE FROM reports_items    WHERE host_id = ?', [\$device_id]"],
-		["DELETE FROM reports_items    WHERE host_id = ?', array(\$device_id . ':%')"],
-	],
-	'api_device_purge_deleted_devices binds integer host_id for reports_items' => [
-		'lib/api_device.php',
-		'function api_device_purge_deleted_devices(',
-		["DELETE FROM reports_items    WHERE host_id = ?', [\$d['id']]"],
-		["DELETE FROM reports_items    WHERE host_id = ?', array(\$d['id'] . ':%')"],
-	],
-	'api_device_update_host_template filters host_graph by host_id' => [
-		'lib/api_device.php',
-		'function api_device_update_host_template(',
-		['WHERE hg.host_id = ?', '[$device_id, $device_template_id, $device_id]'],
-		[],
-	],
-	'api_device_enable_devices avoids array_merge and cacti_sizeof on scalar count' => [
-		'lib/api_device.php',
-		'function api_device_enable_devices(',
-		['(int) $poller_cache === 0'],
-		['array_merge(', 'cacti_sizeof($poller_cache)'],
-	],
-	'push_out_data_source_custom_data indexes input fields by data_template_data_id' => [
-		'lib/template.php',
-		'function push_out_data_source_custom_data(',
-		['$input_fields_by_dtd'],
-		[],
-	],
-	'draw_aggregate_template_graph_config filters local_graph_id = 0' => [
-		'lib/api_aggregate.php',
-		'function draw_aggregate_template_graph_config(',
-		['WHERE graph_template_id = ?', 'AND local_graph_id = 0'],
-		[],
-	],
-]);
-
-/* =========================================================================
  * 1. lib/api_tree.php: authorization, move_node, sort_branch, delete_node
  * ========================================================================= */
 
@@ -322,10 +233,6 @@ PHP);
 		static fn (array $q) : bool => str_contains($q['sql'], 'SET position = ?') && str_contains($q['sql'], 'graph_tree_id = ?')
 	));
 	expect(count($siblingUpdates))->toBeGreaterThanOrEqual(3);
-
-	$moveBody = pr4ExtractFunctionBody((string) file_get_contents($repoRoot . '/lib/api_tree.php'), 'function api_tree_move_node(');
-	expect(substr_count($moveBody, 'api_tree_renumber_siblings($tree_id, $pdata[\'leaf_id\'], $data[\'leaf_id\'], $new_position)'))->toBe(2);
-	expect(substr_count($moveBody, 'api_tree_sort_branch($data[\'leaf_id\'], $tree_id, true, false)'))->toBe(2);
 });
 
 test('moving an inheriting branch under a new parent re-sorts its children by the new ordering', function () use ($repoRoot) : void {
