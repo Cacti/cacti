@@ -89,6 +89,8 @@ run_php_probe tests/fixtures/Core/StoredTextAndPasswordHint.php '^((package|supp
 
 run_php_probe tests/fixtures/Core/DataSourceRrdRepairCoverage.php '^(data_sources\.php|tests/fixtures/Core/DataSourceRrdRepairCoverage\.php)'
 
+run_php_probe tests/fixtures/DataSourceDataTypeCoverage.php '^(data_sources\.php|tests/fixtures/DataSourceDataTypeCoverage\.php)'
+
 run_php_probe tests/fixtures/Core/PackageArchive.php '^(lib/package\.php|tests/fixtures/Core/PackageArchive\.php)'
 
 run_php_probe tests/fixtures/Core/PackageRepositoryWorkspace.php '^((package_import|lib/package)\.php|tests/fixtures/Core/PackageRepositoryWorkspace\.php)'
