@@ -196,7 +196,7 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
 							$title = $add_label;
 						}
 
-						print "<span class='cactiFilterAdd' title='$title'><a" . (isset($icon['id']) ? " id='" . $icon['id'] . "'" : '') . " class='" . trim($classo) . "' href='$href'$data_url><i class='$classi'></i></a></span>";
+						print "<span class='cactiFilterAdd' title='" . htmle($title) . "'><a" . (isset($icon['id']) ? " id='" . htmle($icon['id']) . "'" : '') . " class='" . htmle(trim($classo)) . "' href='$href'$data_url><i class='" . htmle($classi) . "'></i></a></span>";
 					}
 				}
 			} else {
@@ -574,7 +574,7 @@ function graph_drilldown_icons(int $local_graph_id, string $type = 'graph_button
 	print "<a class='iconLink mrtg' href='#' id='graph_" . $local_graph_id . "_mrtg'><i class='drillDown ti ti-table threeBars' title='" . __esc('Time View') . "'></i></a><br>";
 
 	if (is_realm_allowed(3)) {
-		$host_id = db_fetch_cell_prepared('SELECT host_id
+		$host_id = (int) db_fetch_cell_prepared('SELECT host_id
 			FROM graph_local
 			WHERE id = ?',
 			[$local_graph_id]);
@@ -2365,7 +2365,7 @@ function html_graph_tabs_right() : void {
 				if ($tab['image'] != '') {
 					print "<li><a id='treeview' role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . htmle($tab['title']) . '</a></li>';
 				}
 
 				break;
@@ -2373,7 +2373,7 @@ function html_graph_tabs_right() : void {
 				if ($tab['image'] != '') {
 					print "<li><a id='listview' role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . htmle($tab['title']) . '</a></li>';
 				}
 
 				break;
@@ -2381,7 +2381,7 @@ function html_graph_tabs_right() : void {
 				if ($tab['image'] != '') {
 					print "<li><a role='tab' id='preview' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . htmle($tab['title']) . '</a></li>';
 				}
 
 				break;

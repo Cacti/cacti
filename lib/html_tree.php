@@ -1428,7 +1428,7 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 	var timeOffset  = <?php print date('Z'); ?>;
 	var pageAction  = 'tree';
 	var graphPage   = '<?php print CACTI_PATH_URL; ?>graph_view.php';
-	var hgd         = '<?php print $host_group_data; ?>';
+	var hgd         = <?php print cacti_js_encode($host_group_data); ?>;
 	var date1Open   = false;
 	var date2Open   = false;
 

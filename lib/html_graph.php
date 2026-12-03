@@ -1915,15 +1915,15 @@ function html_graph_single_view() : void {
 			print "<div class='graphWrapper' id='wrapper_" . $graph['local_graph_id'] . "' graph_id='" . $graph['local_graph_id'] . "' rra_id='" . $rra['id'] . "' graph_width='" . $graph['width'] . "' graph_height='" . $graph['height'] . "' graph_start='" . $graph_start . "' graph_end='" . $graph_end . "' title_font_size='" . ((read_user_setting('custom_fonts') == 'on') ? read_user_setting('title_size') : read_config_option('title_size')) . "'></div>";
 
 			if (is_realm_allowed(27)) {
-				print "<div id='dd" . htmle(get_filter_request_var('local_graph_id')) . "' class='graphDrillDown " . graph_drilldown_display_class() . " noprint'>";
+				print "<div id='dd" . (int) get_filter_request_var('local_graph_id') . "' class='graphDrillDown " . graph_drilldown_display_class() . " noprint'>";
 
 				print "<span class='graphDrillDownMenu noprint' role='button' tabindex='0' aria-haspopup='true' aria-expanded='false' aria-label='" . __esc('Graph Actions') . "'><i class='fa fa-bars'></i></span>";
 				print "<div class='iconWrapper'>";
 
-				print "<a class='iconLink utils' href='#' id='graph_" . grv('local_graph_id') . "_util' graph_start='" . $graph_start . "' graph_end='" . $graph_end . "' rra_id='" . $rra['id'] . "'>";
+				print "<a class='iconLink utils' href='#' id='graph_" . (int) grv('local_graph_id') . "_util' graph_start='" . $graph_start . "' graph_end='" . $graph_end . "' rra_id='" . $rra['id'] . "'>";
 				print "<i class='drillDown ti ti-settings-filled actionCog' title='" . __esc('Details') . "'></i></a><br>";
 
-				print "<a id='graph_" . $rra['id'] . "_csv' class='iconLink csv' href='" . htmle(CACTI_PATH_URL . 'graph_xport.php?local_graph_id=' . grv('local_graph_id') . '&rra_id=' . $rra['id'] . '&view_type=' . grv('view_type') . '&graph_start=' . $graph_start . '&graph_end=' . $graph_end) . "'>";
+				print "<a id='graph_" . $rra['id'] . "_csv' class='iconLink csv' href='" . htmle(CACTI_PATH_URL . 'graph_xport.php?local_graph_id=' . (int) grv('local_graph_id') . '&rra_id=' . $rra['id'] . '&view_type=' . rawurlencode((string) grv('view_type')) . '&graph_start=' . $graph_start . '&graph_end=' . $graph_end) . "'>";
 				print "<i class='drillDown ti ti-file-type-csv fileCSV' title='" . __esc('CSV Export') . "'></i></a><br>";
 
 				if (is_realm_allowed(10) && $graph_template_id > 0) {
@@ -1933,7 +1933,7 @@ function html_graph_single_view() : void {
 				}
 
 				if (read_config_option('realtime_enabled') == 'on' || is_realm_allowed(25)) {
-					print "<a class='iconLink' href='#' onclick=\"window.open('" . CACTI_PATH_URL . 'graph_realtime.php?top=0&left=0&local_graph_id=' . grv('local_graph_id') . "', 'popup_" . grv('local_graph_id') . "', 'directories=no,toolbar=no,menubar=no,resizable=yes,location=no,scrollbars=no,status=no,titlebar=no,width=650,height=300');return false\"><i class='drillDown ti ti-chart-area realTime' title='" . __esc('Realtime') . "'></i></a><br>";
+					print "<a class='iconLink' href='#' onclick=\"window.open('" . CACTI_PATH_URL . 'graph_realtime.php?top=0&left=0&local_graph_id=' . (int) grv('local_graph_id') . "', 'popup_" . (int) grv('local_graph_id') . "', 'directories=no,toolbar=no,menubar=no,resizable=yes,location=no,scrollbars=no,status=no,titlebar=no,width=650,height=300');return false\"><i class='drillDown ti ti-chart-area realTime' title='" . __esc('Realtime') . "'></i></a><br>";
 				}
 
 				print($aggregate_url != '' ? $aggregate_url : '');
@@ -1946,8 +1946,8 @@ function html_graph_single_view() : void {
 			}
 
 			print '</div><div>' . htmle($rra['name']) . '</div>';
-			print "<div><input type='hidden' id='thumbnails' value='" . htmle(grv('thumbnails')) . "'></div>";
-			print "<div><input type='hidden' id='business_hours' value='" . htmle(grv('business_hours')) . "'></div>";
+			print "<div><input type='hidden' id='thumbnails' value='" . (grv('thumbnails') == 'true' ? 'true' : 'false') . "'></div>";
+			print "<div><input type='hidden' id='business_hours' value='" . (grv('business_hours') == 'true' ? 'true' : 'false') . "'></div>";
 			print '</div>';
 
 			$i++;
@@ -2241,7 +2241,7 @@ function html_graph_zoom() : void {
 			<div>
 				<div class='graphWrapper' id='wrapper_<?php print $graph['local_graph_id'] ?>' graph_id='<?php print $graph['local_graph_id']; ?>' rra_id='<?php print $rra['id']; ?>' graph_width='<?= $graph_width ?>' graph_height='<?= $graph_height ?>' title_font_size='<?= $title_font_size ?>'></div>
 				<?php if (is_realm_allowed(27)) { ?>
-				<div id='dd<?php print htmle(get_filter_request_var('local_graph_id')); ?>' class='graphDrillDown <?php print graph_drilldown_display_class(); ?> noprint'>
+				<div id='dd<?php print (int) get_filter_request_var('local_graph_id'); ?>' class='graphDrillDown <?php print graph_drilldown_display_class(); ?> noprint'>
 					<span class='graphDrillDownMenu noprint' role='button' tabindex='0' aria-haspopup='true' aria-expanded='false' aria-label='<?php print __esc('Graph Actions'); ?>'><i class='fa fa-bars'></i></span>
 					<div class='iconWrapper'>
 					<a href='#' id='graph_<?php print $graph['local_graph_id']; ?>_properties' class='iconLink properties'>
@@ -2268,10 +2268,10 @@ function html_graph_zoom() : void {
 		<div>
 			<input type='hidden' id='date1' value=''>
 			<input type='hidden' id='date2' value=''>
-			<input type='hidden' id='graph_start' value='<?php print $graph_start; ?>'>
-			<input type='hidden' id='graph_end' value='<?php print $graph_end; ?>'>
-			<input type='hidden' id='thumbnails' value='<?php print htmlerv('thumbnails'); ?>'>
-			<input type='hidden' id='business_hours' value='<?php print htmlerv('business_hours'); ?>'>
+			<input type='hidden' id='graph_start' value='<?php print (int) $graph_start; ?>'>
+			<input type='hidden' id='graph_end' value='<?php print (int) $graph_end; ?>'>
+			<input type='hidden' id='thumbnails' value='<?php print grv('thumbnails') == 'true' ? 'true' : 'false'; ?>'>
+			<input type='hidden' id='business_hours' value='<?php print grv('business_hours') == 'true' ? 'true' : 'false'; ?>'>
 		</div>
 	</div>
 	<?php
