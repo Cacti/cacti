@@ -1,6 +1,7 @@
 Cacti CHANGELOG
 
 Backported changes
+-issue#4311: Resolve the DEF names in an aggregate graph CDEF against each member graph instead of numbering them across all members
 -issue#5454: List each orphaned graph once, including graphs whose graph item refers to a missing data source
 -issue#7212: Address a few small memory leaks in realtime graphing
 -issue#7809: Undefined array key "source" warning reindexing SNMP data queries with output-only fields
@@ -15,6 +16,9 @@ Backported changes
 -issue#9041: Run the browser fixture on PHP 8.1 and exclude local configuration from Docker test images
 -issue#9058: Push device values into host fields that a data template marks 'Use Per-Data Source Value' but leaves empty, so Ping Host no longer polls with an empty address
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
+-issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
+-issue: Fix RRDtool graph, VDEF, RRDcheck and SpikeKill defects, use 1024-based percentile and bandwidth scaling on 1024-base graphs, and validate graph item alpha and dash values
+-issue: Fix core, import, export and utility defects, keep shipped scripts and resource files when importing bundled packages, and re-read saved settings from the database
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting
