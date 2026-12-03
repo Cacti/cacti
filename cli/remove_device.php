@@ -167,7 +167,7 @@ if (cacti_sizeof($parms)) {
 	}
 
 	$placeholders = implode(', ', array_fill(0, count($ids), '?'));
-	$hosts = db_fetch_assoc_prepared('SELECT id, hostname, description
+	$hosts        = db_fetch_assoc_prepared('SELECT id, hostname, description
 		FROM host
 		WHERE id IN (' . $placeholders . ')',
 		$ids);
