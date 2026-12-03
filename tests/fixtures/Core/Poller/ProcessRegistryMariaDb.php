@@ -118,8 +118,17 @@ try {
 	check(register_process_start('test', 'duplicated', 1, 300) === true, 'An exited holder was not replaced');
 	check((int) $pdo->query("SELECT pid FROM processes WHERE taskname = 'duplicated'")->fetchColumn() === getmypid(), 'The replacement row does not name this process');
 
+	// A running process started from a different script than the one that prunes, as a Boost or
+	// plugin process is when poller_maintenance.php runs.
+	$other_script = tempnam(sys_get_temp_dir(), 'cacti_registry_') . '.php';
+	file_put_contents($other_script, '<?php sleep(60);');
+	$other = proc_open([PHP_BINARY, $other_script], [], $other_pipes);
+	$other_pid = proc_get_status($other)['pid'];
+	$pdo->exec("INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update) VALUES ('test', 'elsewhere', 4, $other_pid, 300, NOW(), NOW())");
+
 	// Rows for processes that are gone are removed; rows for running processes stay.
 	check(cacti_process_registry_prune() === 1, 'Prune did not remove exactly the one dead row');
+	check((int) $pdo->query("SELECT COUNT(*) FROM processes WHERE taskname = 'elsewhere'")->fetchColumn() === 1, 'Prune removed the row of a running process started from another script');
 	check((int) $pdo->query("SELECT COUNT(*) FROM processes WHERE taskname = 'other'")->fetchColumn() === 0, 'The dead row survived the prune');
 	check((int) $pdo->query('SELECT COUNT(*) FROM processes WHERE pid = ' . getmypid())->fetchColumn() === 2, 'Prune removed a row for a running process');
 
@@ -144,6 +153,14 @@ try {
 	$state = table_state($pdo);
 	check($state['engine'] === 'InnoDB' && $state['unique'] === 3, 'Fresh install is not InnoDB with the unique task key');
 } finally {
+	if (isset($other) && is_resource($other)) {
+		proc_terminate($other);
+		proc_close($other);
+	}
+	if (isset($other_script)) {
+		@unlink($other_script);
+		@unlink(substr($other_script, 0, -4));
+	}
 	foreach ($workers as $worker) {
 		foreach ($worker[1] as $pipe) {
 			if (is_resource($pipe)) {

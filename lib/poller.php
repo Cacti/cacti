@@ -3182,14 +3182,20 @@ function cacti_process_registry_ensure_table() {
 }
 
 /**
- * Remove registry rows whose process is no longer running on this host. A process that is
- * killed, or a host that restarts, leaves its rows behind now that they are no longer held in
- * memory. Used as part of Cacti's lib functionality.
+ * Remove registry rows whose process no longer exists on this host. A process that is killed, or
+ * a host that restarts, leaves its rows behind now that they are no longer held in memory.
+ *
+ * Only the existence of the pid is tested. cacti_process_still_running() also compares the
+ * target with the calling script, which suits a task checking its own previous run but would
+ * report every other task's process as gone when called from here. A pid that has been reused
+ * by an unrelated program keeps its row until the task's timeout retires it. Used as part of
+ * Cacti's lib functionality.
  *
  * @return int The number of rows removed.
  */
 function cacti_process_registry_prune() {
-	if (!db_table_exists('processes')) {
+	/* without a way to test a pid, every row would look dead */
+	if (!function_exists('posix_kill') || !db_table_exists('processes')) {
 		return 0;
 	}
 
@@ -3198,13 +3204,12 @@ function cacti_process_registry_prune() {
 
 	if (cacti_sizeof($processes)) {
 		foreach ($processes as $r) {
-			if (cacti_process_still_running($r['pid'])) {
+			/* a pid this account may not signal still exists */
+			if (cacti_process_signalable($r['pid'])) {
 				continue;
 			}
 
 			cacti_log(sprintf('NOTE: Removing registered process that is no longer running! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], cacti_process_pid_for_log($r['pid'])), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
-
-			cacti_process_kill_db_connection($r);
 
 			unregister_process($r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']);
 
