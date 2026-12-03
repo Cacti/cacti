@@ -10600,6 +10600,24 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "Als u basisverificatie gebruikt en als het basisaccount moet worden vertaald naar een ander inlogaccount, kunt u hier een CSV-bestand specificeren om het basisaccount toe te wijzen aan het gewenste inlogaccount."
 
 #: include/global_settings.php
+#, fuzzy
+#| msgid "Web Basic Authentication"
+msgid "Enable Basic Authentication Logout"
+msgstr "Web basic authenticatie"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr "Complexiteitsvereisten voor lokaal account"
 
@@ -13040,7 +13058,7 @@ msgstr "Ingelogd als %s"
 msgid "Edit Profile"
 msgstr "Wijzig profiel"
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr "Uitloggen"
 
@@ -16955,6 +16973,22 @@ msgstr "Automatisch uitloggen"
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr "Sluit alstublieft uw browser of %sLog opnieuw in%s"
+
+#: logout.php
+#, fuzzy
+#| msgid "You have been logged out of Cacti due to a session timeout."
+msgid "You have been logged out of Cacti."
+msgstr "U bent uitgelogd uit Cacti omdat de sessie is verlopen."
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+#, fuzzy
+#| msgid "Please close your browser or %sLogin Again%s"
+msgid "Please close your browser window to complete the logout."
 msgstr "Sluit alstublieft uw browser of %sLog opnieuw in%s"
 
 #: logout.php utilities.php
