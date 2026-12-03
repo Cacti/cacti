@@ -505,6 +505,12 @@ function db_close(mixed &$db_conn = false) : bool {
 		db_execute('KILL CONNECTION CONNECTION_ID()', false, $db_conn);
 	}
 
+	/*
+	 * The details hold a reference to the connection, so keeping them would
+	 * leak one dead connection per db_check_reconnect() in a long-running process.
+	 */
+	unset($database_details[cacti_object_hash($db_conn)]);
+
 	// unset the variables which should do the same
 	$db_conn = null;
 
