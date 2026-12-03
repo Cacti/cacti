@@ -46,6 +46,18 @@ gfrv('left');
 
 global $realtime_refresh, $realtime_window;
 
+if (read_config_option('realtime_enabled') != 'on') {
+	http_response_code(403);
+
+	print '<html' . get_html_document_attributes() . ">\n";
+	print "<body>\n";
+	print '	<p><strong>' . __('Real-time has been disabled by your administrator.') . "</strong></p>\n";
+	print "</body>\n";
+	print "</html>\n";
+
+	exit;
+}
+
 set_default_action();
 
 switch (grv('action')) {
@@ -165,7 +177,7 @@ switch (grv('action')) {
 		}
 
 		// print RRDtool graph source?
-		if (!ierv('show_source')) {
+		if (!ierv('show_source') && is_realm_allowed(27)) {
 			$graph_data_array['print_source'] = grv('show_source');
 		}
 
@@ -389,16 +401,6 @@ if (!cacti_user_is_guest_account($_SESSION[SESS_USER_ID] ?? 0, get_guest_account
 	set_user_setting('realtime_gwindow', cacti_sanitize_positive_int_setting(abs((int) grv('graph_start')), 60, 1, 86400));
 	set_user_setting('realtime_size', cacti_sanitize_positive_int_setting(grv('size'), 100, 10, 100));
 	set_user_setting('realtime_nolegend', (grv('graph_nolegend') == 'true') ? 'true' : 'false');
-}
-
-if (read_config_option('realtime_enabled') == '') {
-	print '<html' . get_html_document_attributes() . ">\n";
-	print "<body>\n";
-	print '	<p><strong>' . __('Real-time has been disabled by your administrator.') . "</strong></p>\n";
-	print "</body>\n";
-	print "</html>\n";
-
-	exit;
 }
 
 if (!is_dir(read_config_option('realtime_cache_path'))) {

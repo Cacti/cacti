@@ -3573,6 +3573,57 @@ function card_bullet($min, $avg, $max, $label, $summary = '', $severity = 'none'
 }
 
 /**
+ * Render a small trend line (sparkline) for a card body. The series is scaled
+ * to its own min..max, so it shows shape rather than absolute values; pair it
+ * with card_stat() or text that carries the number. Non-numeric samples are
+ * skipped, and fewer than two usable samples render an empty placeholder of
+ * the same size so card layouts do not jump.
+ *
+ * @param array  $values   The samples, oldest first.
+ * @param string $label    Accessible name of the trend (e.g. 'Latency, 24 hours').
+ * @param string $severity Severity token colouring the line and its fill.
+ *
+ * @return string The sparkline HTML.
+ */
+function card_sparkline($values, $label, $severity = 'none') {
+	$sev    = card_severity($severity);
+	$points = [];
+
+	foreach ((array) $values as $value) {
+		if (is_numeric($value) && is_finite((float) $value)) {
+			$points[] = (float) $value;
+		}
+	}
+
+	$count = count($points);
+
+	if ($count < 2) {
+		return '<div class="ccSpark ccSpark--empty" role="img" aria-label="' . html_escape($label) . '"></div>';
+	}
+
+	$min  = min($points);
+	$span = max($points) - $min;
+	$line = [];
+
+	foreach ($points as $index => $value) {
+		$x = ($index / ($count - 1)) * 100;
+		// a flat series draws through the middle instead of along an edge
+		$y = ($span == 0) ? 14 : 26 - (($value - $min) / $span) * 24;
+
+		$line[] = number_format($x, 2, '.', '') . ',' . number_format($y, 2, '.', '');
+	}
+
+	$polyline = implode(' ', $line);
+
+	$svg = '<svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape($label) . '">'
+		. '<polygon class="ccSparkArea ccSparkArea--' . $sev . '" points="0,28 ' . $polyline . ' 100,28" />'
+		. '<polyline class="ccSparkLine ccSparkLine--' . $sev . '" points="' . $polyline . '" fill="none" vector-effect="non-scaling-stroke" />'
+		. '</svg>';
+
+	return '<div class="ccSpark">' . $svg . '</div>';
+}
+
+/**
  * Generates the URL for the help page corresponding to the given page.
  *
  * This function maps a given page to its corresponding help documentation URL.

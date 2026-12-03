@@ -1315,6 +1315,10 @@ msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
+
+#: automation_graph_rules.php
 msgid "Click 'Continue' to Delete the following Graph Rule."
 msgstr ""
 
@@ -2570,6 +2574,10 @@ msgstr ""
 
 #: automation_tree_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph Tree automation"
+msgstr ""
+
+#: automation_tree_rules.php
+msgid "Invalid or restricted field specified in Graph Tree automation"
 msgstr ""
 
 #: automation_tree_rules.php
@@ -25552,4 +25560,17 @@ msgstr ""
 
 #: vdef.php
 msgid "No VDEFs"
+msgstr ""
+
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
+
+#: lib/auth.php
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr ""

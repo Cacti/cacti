@@ -18,8 +18,11 @@ class RequestDispatchTest(unittest.TestCase):
     def test_queue_change_runs_the_queue_probe_without_ripgrep(self):
         self.dispatch('cli/queue_worker.php', 'queue')
 
-    def test_html_change_runs_the_browser_probe(self):
-        self.dispatch('lib/html.php', 'accessibility')
+    def test_html_change_runs_the_browser_and_card_markup_probes(self):
+        self.dispatch('lib/html.php', ['accessibility', 'CardWidgetMarkup.php'])
+
+    def test_card_markup_fixture_change_runs_its_probe(self):
+        self.dispatch('tests/fixtures/Core/CardWidgetMarkup.php', 'CardWidgetMarkup.php')
 
     def test_locale_change_runs_the_document_shell_probe(self):
         self.dispatch('include/global_languages.php', 'document_direction_probe.php')
@@ -39,7 +42,12 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, expected)
 
     def test_graph_change_runs_the_native_graph_probe(self):
-        self.dispatch('lib/rrd.php', 'FallbackSourceIdentity.php')
+        self.dispatch('lib/rrd.php', ['FallbackSourceIdentity.php', 'TickFraction.php'])
+
+    def test_graph_item_change_runs_the_tick_fraction_probe(self):
+        for path in ['lib/rrd_graph_item.php', 'tests/fixtures/Core/Rrd/TickFraction.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'TickFraction.php')
 
     def test_device_change_runs_the_collector_notification_probe(self):
         self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php'])
@@ -81,6 +89,12 @@ class RequestDispatchTest(unittest.TestCase):
     def test_package_import_change_runs_the_diff_boundary_probe(self):
         self.dispatch('tests/fixtures/Core/PackageDiffBoundary.php', 'PackageDiffBoundary.php')
 
+    def test_automation_rule_change_runs_every_field_check_scenario(self):
+        # the stub records a probe's last argument, which is the scenario here
+        scenarios = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
+        self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
+        self.dispatch('automation_tree_rules.php', scenarios)
+
     def dispatch(self, changed, expected):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -110,14 +124,15 @@ class RequestDispatchTest(unittest.TestCase):
                 path = repository / 'tests/e2e' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('printf "%s\\n" ' + name + ' >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
-            for script in ['Core/Auth/BoundaryContracts.php', 'Core/Rrd/FallbackSourceIdentity.php',
+            for script in ['Core/Auth/BoundaryContracts.php', 'Core/Rrd/FallbackSourceIdentity.php', 'Core/Rrd/TickFraction.php',
                            'UserAdministrationAuditCoverage.php', 'Core/ScriptSubstitutionMatrix.php', 'Core/ReportMessageDelivery.php', 'Core/DeviceCollectorMessages.php',
                            'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/TrustedActionMessages.php',
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
-                           'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php']:
+                           'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
+                           'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')

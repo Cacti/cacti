@@ -1376,10 +1376,13 @@ function save_settings() : void {
 						$errors[9]                                  = 9;
 						$continue                                   = false;
 					}
-				} elseif (gnrv($field_name) != '' && !is_valid_pathname(gnrv($field_name))) {
+				}
+
+				if ($continue && gnrv($field_name) != '' && !is_valid_pathname(gnrv($field_name))) {
 					$_SESSION['sess_error_fields'][$field_name] = $field_name;
 					$_SESSION['sess_field_values'][$field_name] = gnrv($field_name);
 					$errors[36]                                 = 36;
+					$continue                                   = false;
 				}
 
 				if ($continue) {
