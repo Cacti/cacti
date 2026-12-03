@@ -281,18 +281,21 @@ function tree_check_sequences() : void {
 	if ($bad_seq > 0 || $dup_seq > 0) {
 		// resequence the list so it has no gaps, and 0 values will appear at the top
 		// since that's where they would have been displayed
-		db_execute('SET @seq = 0; UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY sequence, id;');
+		db_execute('SET @seq := 0');
+		db_execute('UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY sequence, id');
 	}
 }
 
 function tree_sort_name_asc() : void {
 	// resequence the list so it has no gaps, alphabetically ascending
-	db_execute('SET @seq = 0; UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name;');
+	db_execute('SET @seq := 0');
+	db_execute('UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name');
 }
 
 function tree_sort_name_desc() : void {
 	// resequence the list so it has no gaps, alphabetically ascending
-	db_execute('SET @seq = 0; UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name DESC;');
+	db_execute('SET @seq := 0');
+	db_execute('UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name DESC');
 }
 
 function tree_down() : void {
