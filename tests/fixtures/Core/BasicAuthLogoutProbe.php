@@ -112,7 +112,7 @@ function get_locale_direction() {
 }
 
 function get_guest_account() {
-	return 0;
+	return $GLOBALS['probe_guest'];
 }
 
 function db_fetch_row_prepared($sql, $params = array()) {
@@ -137,6 +137,7 @@ class CactiSecureHeaders {
 $GLOBALS['probe_options'] = $scenario['options'] ?? array();
 $GLOBALS['probe_action']  = $scenario['action'] ?? '';
 $GLOBALS['probe_request'] = $scenario['request'] ?? array();
+$GLOBALS['probe_guest']   = $scenario['guest'] ?? 0;
 
 $_SERVER['REQUEST_METHOD'] = $scenario['method'] ?? 'GET';
 

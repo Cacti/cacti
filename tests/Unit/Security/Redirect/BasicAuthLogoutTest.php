@@ -16,9 +16,11 @@
  * Web Basic Single Logout (SLO): when enabled, the user menu offers Logout,
  * logout.php destroys the session and redirects to the configured SLO URL,
  * and logout.php?action=slo tells the user to close the browser window. The
-  * URL is sent to the browser, so only absolute http(s) URLs are accepted. An
-  * SLO also ends the identity provider session, so it needs a request token;
-  * without one logout.php keeps the session and asks for a POST confirmation.
+ * URL is sent to the browser, so only absolute http(s) URLs are accepted. An
+ * SLO also ends the identity provider session, so it needs action=logout and
+ * a request token; without the token logout.php keeps the session and asks
+ * for a POST confirmation. A bare logout.php, used by recovery paths, never
+ * redirects to the SLO URL.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
@@ -85,13 +87,13 @@ test('shows Logout in the user menu for Web Basic only when SLO logout is enable
 
 test('the Web Basic Logout link carries the request token, other methods keep the plain link', function () {
 	expect(basic_logout_probe(array('mode' => 'menu', 'options' => basic_logout_options()))['href'])
-		->toBe('/cacti/logout.php?__csrf_magic=sid%3Aabc%2C123');
+		->toBe('/cacti/logout.php?action=logout&__csrf_magic=sid%3Aabc%2C123');
 	expect(basic_logout_probe(array('mode' => 'menu', 'options' => array('auth_method' => '1')))['href'])
 		->toBe('/cacti/logout.php');
 });
 
 test('logout with a valid request token destroys the session and then redirects to the SLO URL', function (array $request) {
-	$res = basic_logout_probe(array('options' => basic_logout_options(), 'action' => '') + $request);
+	$res = basic_logout_probe(array('options' => basic_logout_options(), 'action' => 'logout') + $request);
 
 	expect($res['destroyed'])->toBe(1);
 	expect($res['headers'])->toBe(array('Location: https://idp.example.com/slo'));
@@ -102,19 +104,36 @@ test('logout with a valid request token destroys the session and then redirects 
 ));
 
 test('logout without a valid request token keeps the session and asks to confirm the SLO', function (array $request) {
-	$res = basic_logout_probe(array('options' => basic_logout_options(), 'action' => '') + $request);
+	$res = basic_logout_probe(array('options' => basic_logout_options(), 'action' => 'logout') + $request);
 
 	expect($res['destroyed'])->toBe(0);
 	expect($res['headers'])->toBe(array());
 	expect($res['page'])->toContain('<legend>Logout</legend>')
 		->toContain('<p>Logout of Cacti and your identity provider?</p>')
-		->toContain("<form method='post' action='logout.php'>")
+		->toContain("<form method='post' action='logout.php'><input type='hidden' name='action' value='logout'>")
 		->not->toContain('idp.example.com');
 })->with(array(
 	'no token'      => array(array()),
 	'forged token'  => array(array('request' => array('__csrf_magic' => 'sid:forged,123'))),
 	'token array'   => array(array('request' => array('__csrf_magic' => array('sid:abc,123')))),
 	'post no token' => array(array('method' => 'POST')),
+));
+
+test('a bare logout.php from a recovery path ends only the Cacti session, even with a request token', function (array $request) {
+	$res = basic_logout_probe(array('options' => basic_logout_options(), 'action' => '') + $request);
+
+	expect($res['destroyed'])->toBe(1);
+	expect($res['headers'])->toBe(array('Location: index.php'));
+})->with(array(
+	'no token'   => array(array()),
+	'with token' => array(array('request' => array('__csrf_magic' => 'sid:abc,123'))),
+));
+
+test('a Web Basic identity signed in as the guest account gets the SLO Logout link', function (array $options, ?string $href) {
+	expect(basic_logout_probe(array('mode' => 'menu', 'guest' => 7, 'options' => $options))['href'])->toBe($href);
+})->with(array(
+	'enabled'    => array(basic_logout_options(), '/cacti/logout.php?action=logout&__csrf_magic=sid%3Aabc%2C123'),
+	'option off' => array(basic_logout_options(array('basic_auth_logout' => '')), null),
 ));
 
 test('logout without SLO enabled keeps returning to index.php', function () {

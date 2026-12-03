@@ -29,8 +29,12 @@ global $config;
 
 set_default_action();
 
-/* Web Basic Single Logout applies only to a user initiated logout */
-$slo_url = get_request_var('action') == '' ? auth_basic_logout_url() : '';
+/**
+ * Web Basic Single Logout applies only to the user menu Logout. A bare
+ * logout.php is also used by recovery paths, which must not end the
+ * identity provider session.
+ */
+$slo_url = get_request_var('action') == 'logout' ? auth_basic_logout_url() : '';
 
 /* A Single Logout also ends the identity provider session, so without a request token ask first */
 $slo_confirm = $slo_url != '' && !auth_basic_logout_request_valid();
@@ -88,7 +92,7 @@ if ($slo_confirm || get_request_var('action') == 'timeout' || get_request_var('a
 
 	if ($slo_confirm) {
 		/* csrf-magic adds the request token to this local POST form */
-		$close = "<form method='post' action='logout.php'><input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Logout') . "'></form><center>[<a href='index.php'>" . __('Cancel') . '</a>]</center>';
+		$close = "<form method='post' action='logout.php'><input type='hidden' name='action' value='logout'><input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Logout') . "'></form><center>[<a href='index.php'>" . __('Cancel') . '</a>]</center>';
 	} elseif (get_request_var('action') == 'slo') {
 		$close = '<p>' . __('Please close your browser window to complete the logout.') . '</p>';
 	} else {

@@ -458,7 +458,7 @@ function setupTheme() {
 	})
 
 	$('.compact_nav_icon:not(.mdw_logout)').off().on( "click", toggleCactiNavigationBox );
-	$('.compact_nav_icon.mdw_logout').off().on('click', {url: urlPath+'logout.php'}, redirect);
+	$('.compact_nav_icon.mdw_logout').off().on('click', {url: urlPath+'logout.php?action=logout'}, redirect);
 
 	$('.dialog_client').off().on('click', {id: 'dialog_client'}, dialog_client);
 
