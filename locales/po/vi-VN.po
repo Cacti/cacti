@@ -12722,6 +12722,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr "Đang thực thi SNMP walk cho danh sách chỉ mục tại '%1$s' Số chỉ mục: %2$s"
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr "Không có dữ liệu SNMP được trả về"
 
