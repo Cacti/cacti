@@ -608,6 +608,8 @@ test('a failed SNMP index walk is a failure and stays queued (#9089)', function 
 	'fixed generic error'                 => [10, [2, 'Fatal error: Unknown user name'], false],
 	'fixed other error in reply'          => [10, [8, 'Error in packet. Reason: authorizationError (access denied to that object)'], false],
 	'automatic timeout'                   => [0, [4, 'No response from fixture.invalid'], false],
+	'fixed warning-only failure'          => [10, [0, '', true], false],
+	'automatic warning-only failure'      => [0, [0, '', true], false],
 ]);
 
 test('an empty walk from the binary SNMP session cannot be confirmed and stays queued (#9089)', function ($walk_size) {
@@ -682,6 +684,53 @@ test('an SNMP walk that loses an identity value retains the previous cache', fun
 	expect(query_snmp_host(1, 1))->toBeFalse()
 		->and(cache_snapshot())->toBe($before)
 		->and(end($GLOBALS['dq_logs']))->toContain('identity field [ifName] is missing for index [2]');
+});
+
+test('a failed identity GET retains the previous cache, but an empty value does not', function ($value, $expected) {
+	sql('UPDATE data_input SET type_id=?', [DATA_INPUT_TYPE_SNMP_QUERY]);
+	$before         = cache_snapshot();
+	$GLOBALS['xml'] = ['oid_index' => '.1.2.1', 'index_order' => 'ifName', 'fields' => [
+		'ifName' => ['direction' => 'input', 'source' => 'value', 'method' => 'get', 'oid' => '.1.2.2'],
+	]];
+	$GLOBALS['benchmark_walks']           = ['.1.2.1' => ['.1.2.1.1' => '1', '.1.2.1.2' => '2']];
+	$GLOBALS['dq_get_values']['.1.2.2.2'] = $value;
+
+	expect(query_snmp_host(1, 1))->toBe($expected);
+
+	if ($expected) {
+		expect(sql("SELECT field_value FROM host_snmp_cache WHERE field_name='ifName' AND snmp_index='2'")->fetchColumn())->toBe('');
+	} else {
+		expect(cache_snapshot())->toBe($before)
+			->and(end($GLOBALS['dq_logs']))->toContain('identity field [ifName] is missing for index [2]');
+	}
+})->with([
+	'failed get' => [false, false],
+	'empty value' => ['', true],
+]);
+
+test('a walk whose filters exclude every index acknowledges the request and keeps the cache', function () {
+	$before = cache_snapshot();
+	empty_snmp_index_fixture(10, [0, '']);
+	$GLOBALS['xml']['value_index_parse'] = 'VALUE/REGEXP:^([12])$';
+	$GLOBALS['benchmark_walks']          = ['.1.2.1' => ['.1.2.1.7' => '7']];
+
+	expect(run_data_query(1, 1))->toBeNull()
+		->and(cache_snapshot())->toBe($before)
+		->and($GLOBALS['dq_sessions'][0]->closed)->toBeTrue();
+
+	worker_fixture();
+	expect(command_count())->toBe(0);
+});
+
+test('a failed cached index read stops the reindex before any source is orphaned', function () {
+	$GLOBALS['xml']['index_orphan_removal'] = 'true';
+	$GLOBALS['script']['query ifName']      = ['1!port1', '2!renamed'];
+	$GLOBALS['dq_failure']                  = '/SELECT DISTINCT snmp_index/';
+
+	expect(run_data_query(1, 1))->toBeFalse()
+		->and(sql('SELECT id,snmp_index,orphan FROM data_local ORDER BY id')->fetchAll(\PDO::FETCH_NUM))->toBe([[1, '1', 0], [2, '2', 0]])
+		->and((int) sql('SELECT COUNT(*) FROM poller_item WHERE local_data_id=2')->fetchColumn())->toBe(1)
+		->and(end($GLOBALS['dq_logs']))->toContain('failed to read the cached indexes');
 });
 
 test('the identity check never approves a refresh without indexes or source identities', function () {

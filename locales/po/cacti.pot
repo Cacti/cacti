@@ -15380,6 +15380,10 @@ msgid "Filtered Index found at OID: '%s' value: '%s'"
 msgstr ""
 
 #: lib/data_query.php
+msgid "No SNMP indexes remain after filtering.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 #, php-format
 msgid "Fixing wrong 'method' field for '%s' since 'rewrite_index' or 'oid_suffix' is defined"
 msgstr ""

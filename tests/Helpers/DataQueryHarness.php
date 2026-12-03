@@ -104,7 +104,7 @@ load_functions($root . '/lib/data_query.php', [
 	'update_data_query_sort_cache', 'verify_index_order', 'data_query_remap_indexes',
 	'data_query_remove_disabled_items', 'rewrite_snmp_enum_value',
 	'data_query_local_data', 'data_query_identity_complete',
-	'data_query_index_lookup', 'data_query_index_exists', 'data_query_index_cached',
+	'data_query_index_lookup', 'data_query_index_exists', 'data_query_cached_indexes',
 	'data_query_cache_collations', 'data_query_cache_compare', 'data_query_remote_result',
 	'data_query_snmp_walk_empty', 'oid_index_should_strip_trailing_zero_padding',
 	'oid_index_strip_trailing_zero_padding',
@@ -363,6 +363,8 @@ class FixtureNativeSnmpSession {
 
 	public $error = '';
 
+	public $walk_failed = false;
+
 	public function getErrno() {
 		return $this->errno;
 	}
@@ -422,6 +424,9 @@ function cacti_snmp_session_walk($session, $oid, $dummy = false, $max_repetition
 
 	if ($session instanceof FixtureNativeSnmpSession) {
 		[$session->errno, $session->error] = $GLOBALS['dq_walk_status'];
+
+		// Like cacti_snmp_session_walk(), record a walk that failed with only a warning.
+		$session->walk_failed = $GLOBALS['dq_walk_status'][2] ?? false;
 	}
 
 	if (isset($GLOBALS['benchmark_walks'])) {
@@ -452,7 +457,7 @@ function cacti_snmp_session_get($session, $oid, $strip_alpha = false) {
 		$session->error = '';
 	}
 
-	return '2';
+	return $GLOBALS['dq_get_values'][$oid] ?? '2';
 }
 
 function connect_fixture() : void {
@@ -531,6 +536,7 @@ function reset_fixture(int $count = 2) : void {
 	$GLOBALS['fail_second_walk']                 = false;
 	$GLOBALS['dq_sessions']                      = $GLOBALS['dq_purges'] = [];
 	$GLOBALS['dq_gets']                          = [];
+	$GLOBALS['dq_get_values']                    = [];
 	$GLOBALS['dq_walk_status']                   = [0, ''];
 	$GLOBALS['dq_binary_session']                = false;
 
