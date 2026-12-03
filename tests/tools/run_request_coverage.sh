@@ -48,6 +48,7 @@ run_php_probe tests/fixtures/Core/ReportMessageDelivery.php '^(lib/(functions|re
 run_php_probe tests/fixtures/Core/ExternalLinkMessage.php '^(link\.php|tests/fixtures/Core/ExternalLinkMessage\.php)$'
 run_php_probe tests/fixtures/Core/HostReindexCommand.php '^(host\.php|tests/fixtures/Core/HostReindexCommand\.php)$'
 run_php_probe tests/fixtures/Core/TrustedActionMessages.php '^(aggregate_graphs\.php|lib/plugins\.php|tests/fixtures/Core/TrustedActionMessages\.php)$'
+run_php_probe tests/fixtures/Core/PluginSetupConfigScope.php '^((lib/)?plugins\.php|tests/fixtures/Core/PluginSetupConfigScope\.php)$'
 message_pages='automation_devices|automation_networks|color_templates|data_source_profiles|data_templates|graph_templates|graphs|graphs_new|host|host_templates|package|package_import|package_repos|plugins|pollers|settings|support'
 message_libraries='api_automation|api_data_source|api_device|api_scheduler|clog_webapi|data_query|functions|html_reports|html_utility|package|plugins|reports|template|timespan_settings|utility'
 run_php_probe tests/fixtures/Core/MessageFormatting.php "^((${message_pages}|lib/(${message_libraries}))\.php|tests/fixtures/Core/(MessageFormatting\.php|message-formatting-expected\.json))$"
@@ -55,6 +56,8 @@ run_php_probe tests/fixtures/Core/ConstantTimeGuardMatrix.php '^(auth_2fa\.php|a
 run_php_probe tests/fixtures/Core/PackageManifestMatrix.php '^(package_import\.php|package_repos\.php|lib/import\.php|tests/fixtures/Core/PackageManifestMatrix\.php)'
 run_php_probe tests/fixtures/Core/PackageSaveMatrix.php '^(package_repos\.php|tests/fixtures/Core/PackageSaveMatrix\.php)'
 run_php_probe tests/fixtures/Core/GraphDrilldownMarkup.php '^(lib/html\.php|tests/fixtures/Core/GraphDrilldownMarkup\.php)'
+run_php_probe tests/fixtures/Core/FollowupSinkMarkup.php '^(login_providers\.php|lib/(html|html_form)\.php|tests/fixtures/Core/FollowupSinkMarkup\.php)'
+run_php_probe tests/fixtures/Core/CactiLogOutputProbe.php '^(lib/functions\.php|tests/fixtures/Core/CactiLogOutputProbe\.php)'
 run_php_probe tests/fixtures/Core/CardWidgetMarkup.php '^(lib/html\.php|tests/fixtures/Core/CardWidgetMarkup\.php)'
 run_php_probe tests/fixtures/Core/FormHelperEscaping.php '^(lib/html_form\.php|tests/fixtures/Core/FormHelperEscaping\.php)'
 run_php_probe tests/fixtures/Core/SpikekillMutationMatrix.php '^(lib/spikekill\.php|tests/fixtures/Core/SpikekillMutationMatrix\.php)'
@@ -66,6 +69,8 @@ run_php_probe tests/fixtures/Core/Boost/FailedDataSourceIsolation.php '^(poller_
 
 run_php_probe tests/fixtures/Core/Rrd/FallbackSourceIdentity.php '^(lib/rrd\.php|tests/fixtures/Core/Rrd/FallbackSourceIdentity\.php)'
 run_php_probe tests/fixtures/Core/Rrd/TickFraction.php '^(lib/(rrd|rrd_graph_item)\.php|tests/fixtures/Core/Rrd/TickFraction\.php)'
+
+run_php_probe tests/fixtures/Core/Rrd/AggregateCdefDefs.php '^(lib/rrd\.php|tests/fixtures/Core/Rrd/AggregateCdefDefs\.php)'
 
 run_php_probe tests/fixtures/SnmpAgentGlobalSettingsCoverage.php '^(lib/snmpagent\.php|tests/fixtures/SnmpAgentGlobalSettingsCoverage\.php)'
 
@@ -83,11 +88,17 @@ run_php_probe tests/fixtures/Core/GraphViewCrossFilterCoverage.php '^(lib/html\.
 
 run_php_probe tests/fixtures/Core/HtmlGraphMarkup.php '^(lib/html_graph\.php|tests/fixtures/Core/HtmlGraphMarkup\.php)'
 
+run_php_probe tests/fixtures/Core/RenderOutputContext.php '^(lib/(html|html_graph|html_reports|html_tree)\.php|tests/fixtures/Core/RenderOutputContext\.php)'
+
+run_php_probe tests/fixtures/Core/FilterRequestVarInt.php '^(lib/html_utility\.php|tests/fixtures/Core/FilterRequestVarInt\.php)'
+
 run_php_probe tests/fixtures/Core/TreeFilterDeviceTemplateCoverage.php '^(lib/html_tree\.php|tests/fixtures/Core/TreeFilterDeviceTemplateCoverage\.php)'
 
 run_php_probe tests/fixtures/Core/StoredTextAndPasswordHint.php '^((package|support|user_admin)\.php|lib/html\.php|tests/fixtures/Core/StoredTextAndPasswordHint\.php)'
 
 run_php_probe tests/fixtures/Core/DataSourceRrdRepairCoverage.php '^(data_sources\.php|tests/fixtures/Core/DataSourceRrdRepairCoverage\.php)'
+
+run_php_probe tests/fixtures/DataSourceDataTypeCoverage.php '^(data_sources\.php|tests/fixtures/DataSourceDataTypeCoverage\.php)'
 
 run_php_probe tests/fixtures/Core/PackageArchive.php '^(lib/package\.php|tests/fixtures/Core/PackageArchive\.php)'
 
@@ -143,3 +154,17 @@ done
 run_php_probe tests/fixtures/Core/RealtimeDocumentShell.php '^(graph_realtime\.php|tests/fixtures/Core/RealtimeDocumentShell\.php)$' disabled
 
 run_php_probe tests/fixtures/Core/AdministrationHardening.php '^((settings|user_group_admin)\.php|cli/add_perms\.php|include/auth\.php|tests/fixtures/Core/AdministrationHardening\.php)$'
+
+script_server_loop_files='^(script_server\.php|tests/fixtures/Core/ScriptServerRequestLoop\.php)$'
+run_php_probe tests/fixtures/Core/ScriptServerRequestLoop.php "$script_server_loop_files" work
+run_php_probe tests/fixtures/Core/ScriptServerRequestLoop.php "$script_server_loop_files" standalone
+
+# The data query tests load their production functions as source slices and
+# need the disposable cacti_dq_test MariaDB database that the workflow provides.
+data_query_files='^(lib/(api_device|data_query|poller)\.php|poller_commands\.php|tests/(Helpers/DataQueryHarness\.php|fixtures/Core/DataQuery[A-Za-z]*\.php|integration/DataQueryReindexTest\.php|phpunit-data-query-integration\.xml|tools/run_data_query_coverage\.sh))$'
+if [[ -f tests/tools/run_data_query_coverage.sh ]] && grep -Eq "$data_query_files" <<< "$changed_paths"; then
+	bash tests/tools/run_data_query_coverage.sh "$CACTI_PR_COVERAGE_OUTPUT"
+fi
+
+page_request_id_files='^((automation_snmp|automation_templates|cdef|color_templates|data_input|data_queries|data_source_profiles|data_templates|graph_templates|host_templates|managers|tree|user_admin|user_group_admin|vdef)\.php|tests/fixtures/Core/PageRequestIdOutput\.php)$'
+run_php_probe tests/fixtures/Core/PageRequestIdOutput.php "$page_request_id_files" > /dev/null

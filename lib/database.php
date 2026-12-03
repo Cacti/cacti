@@ -95,6 +95,16 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 		$flags[constant($found_rows_const)] = true;
 
+		/* Disable stacked (multi-) statements. Cacti issues one statement per
+		 * db_execute()/db_execute_prepared() call, so an injection into an
+		 * unparameterised query (an unescaped identifier, for example) cannot
+		 * append a second statement such as UPDATE settings SET value = ...
+		 * WHERE name = 'path_rrdtool', which would turn a read-only SQL
+		 * injection into settings-driven command execution. The resequencing
+		 * sites that used 'SET @seq = 0; UPDATE ...' now run the SET and the
+		 * UPDATE as two calls on the same connection. */
+		$flags[constant($mysql_attr . 'MULTI_STATEMENTS')] = false;
+
 		if ($db_ssl) {
 			if ($db_ssl_ca != '') {
 				if (file_exists($db_ssl_ca)) {
@@ -2385,6 +2395,25 @@ function _db_replace(mixed $db_conn, string $table, array $fieldArray, mixed $ke
 }
 
 /**
+ * Report whether a SHOW COLUMNS type is numeric
+ *
+ * Only the base type is compared, so an enum or set whose value list holds a
+ * word such as 'double' or 'int' is not mistaken for a numeric column.
+ *
+ * @param mixed $type The column type, for example "int(10) unsigned" or "enum('normal','double')"
+ *
+ * @return bool True for integer, fixed-point and floating-point columns
+ */
+function db_column_type_is_numeric(mixed $type) : bool {
+	$base = strtolower((string) strtok(trim((string) $type), '( '));
+
+	return in_array($base, [
+		'tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint',
+		'decimal', 'dec', 'numeric', 'fixed', 'float', 'double', 'real',
+	], true);
+}
+
+/**
  * sql_save - saves data to an sql table
  *
  * @param array  $array_items An array containing each column -> value mapping in the row
@@ -2430,10 +2459,7 @@ function sql_save(array $array_items, string $table_name, mixed $key_cols = 'id'
 			return false;
 		}
 
-		if (str_contains($cols[$key]['type'], 'int') ||
-			str_contains($cols[$key]['type'], 'float') ||
-			str_contains($cols[$key]['type'], 'double') ||
-			str_contains($cols[$key]['type'], 'decimal')) {
+		if (db_column_type_is_numeric($cols[$key]['type'])) {
 			if ($value === '' || is_null($value)) {
 				if ($cols[$key]['null'] == 'YES') {
 					$array_items[$key] = 'NULL';

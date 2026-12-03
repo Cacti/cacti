@@ -1870,7 +1870,7 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 
 	if (isset($form_data['general']['eaction'])) {
 		if (!isset($form_data['general']['eactionid'])) {
-			$form_data['eactionid'] = 1;
+			$form_data['general']['eactionid'] = 1;
 		}
 
 		print "<input type='hidden' name='" . html_escape_attr($form_data['general']['eaction']) . "' value='" . html_escape_attr($form_data['general']['eactionid']) . "' form='action_confirm'>";

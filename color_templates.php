@@ -625,7 +625,7 @@ function color_item() : void {
 
 	html_start_box($header_label, '100%', false, 3, 'center', 'color_templates.php?action=item_edit&color_template_id=' . htmlerv('color_template_id'));
 
-	draw_color_template_items_list($template_item_list, 'color_templates.php', 'color_template_id=' . htmlerv('color_template_id'), false);
+	draw_color_template_items_list($template_item_list, 'color_templates.php', 'color_template_id=' . gfrv('color_template_id'), false);
 
 	html_end_box();
 
@@ -640,7 +640,7 @@ function color_item() : void {
 		<?php if (read_config_option('drag_and_drop') == 'on') { ?>
 		$('#color_item').tableDnD({
 			onDrop: function(table, row) {
-				loadUrl({url:'color_templates.php?action=ajax_dnd&id=<?php isrv('color_template_id') ? print grv('color_template_id') : print 0; ?>&'+$.tableDnD.serialize()})
+				loadUrl({url:'color_templates.php?action=ajax_dnd&id=<?php print gfrv('color_template_id'); ?>&'+$.tableDnD.serialize()})
 			}
 		});
 		<?php } ?>
