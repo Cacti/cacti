@@ -1044,6 +1044,56 @@ function db_affected_rows(mixed $db_conn = false) : mixed {
 }
 
 /**
+ * db_is_safe_identifier - check that a table or column name is safe to quote
+ *   with backticks
+ *
+ * @param mixed $identifier The name to check
+ *
+ * @return bool true when the name has only letters, digits and underscores
+ */
+function db_is_safe_identifier(mixed $identifier) : bool {
+	return is_string($identifier) && preg_match('/^[A-Za-z0-9_]+$/', $identifier) === 1;
+}
+
+/**
+ * db_format_qualified_identifier - validate and quote a table name,
+ *   optionally qualified by a database
+ *
+ * Each part may already be quoted with backticks.
+ *
+ * @param mixed $identifier A table name, or database.table
+ *
+ * @return string|false The quoted identifier, or false when it is invalid
+ */
+function db_format_qualified_identifier(mixed $identifier) : string|false {
+	if (!is_string($identifier)) {
+		return false;
+	}
+
+	$parts = explode('.', $identifier);
+
+	if (count($parts) > 2) {
+		return false;
+	}
+
+	$quoted_parts = [];
+
+	foreach ($parts as $part) {
+		if (preg_match('/^`([A-Za-z0-9_]+)`$/D', $part, $matches) === 1) {
+			$part = $matches[1];
+		}
+
+		if (!db_is_safe_identifier($part)) {
+			return false;
+		}
+
+		$quoted_parts[] = "`$part`";
+	}
+
+	return implode('.', $quoted_parts);
+}
+
+/**
  * db_add_column - add a column to table
  *
  * @param string $table   The name of the table
