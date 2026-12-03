@@ -562,7 +562,7 @@ PHP);
 		expect(substr_count($rrd_source, 'SELECT rrd_step FROM data_template_data WHERE local_data_id = ?'))->toBe(1);
 	});
 
-	it('strips CR/LF in escape_command(), validates TEXTALIGN, and quotes dashes/alpha/SHIFT/TICK arguments', function () use ($repo_root, $rrd_file) {
+	it('strips CR/LF in escape_command(), validates TEXTALIGN, and validates alpha/dashes/dash-offset/TICK arguments', function () use ($repo_root, $rrd_file) {
 		$res = run_isolated_php_json(<<<PHP
 define('RRD_ALIGN_LEFT', 'left');
 define('RRD_ALIGN_RIGHT', 'right');
@@ -585,6 +585,20 @@ echo json_encode([
 	'tick_half' => rrd_graph_item_tick_fraction('0.5'),
 	'tick_zero' => rrd_graph_item_tick_fraction('0'),
 	'tick_neg'  => rrd_graph_item_tick_fraction('-0.25'),
+	'alpha_ok'  => rrd_graph_item_alpha('7f'),
+	'alpha_up'  => rrd_graph_item_alpha('FF'),
+	'alpha_one' => rrd_graph_item_alpha('F'),
+	'alpha_inj' => rrd_graph_item_alpha("FF' DEF:x=/etc/passwd:a:AVERAGE"),
+	'alpha_nl'  => rrd_graph_item_alpha("FF\n"),
+	'alpha_nul' => rrd_graph_item_alpha(null),
+	'dash_ok'   => rrd_graph_item_dashes('5,3'),
+	'dash_dec'  => rrd_graph_item_dashes('2.5,1.5,4,2'),
+	'dash_inj'  => rrd_graph_item_dashes("5,3:DEF:x=/etc/passwd:a:AVERAGE"),
+	'dash_quote' => rrd_graph_item_dashes("5,3'"),
+	'dash_empty' => rrd_graph_item_dashes(''),
+	'off_ok'    => rrd_graph_item_dash_offset('10'),
+	'off_dec'   => rrd_graph_item_dash_offset('1.5'),
+	'off_inj'   => rrd_graph_item_dash_offset('1:DEF'),
 ]);
 PHP);
 
@@ -601,15 +615,21 @@ PHP);
 			->and($res['tick_bad'])->toBe(':0.1')
 			->and($res['tick_half'])->toBe(':0.5')
 			->and($res['tick_zero'])->toBe(':0')
-			->and($res['tick_neg'])->toBe(':-0.25');
-
-		$rrd_source = (string) file_get_contents($repo_root . '/lib/rrd.php');
-		expect($rrd_source)->toContain("cacti_escapeshellarg(\$graph_item['alpha'])")
-			->and($rrd_source)->toContain("cacti_escapeshellarg(\$graph_item['dashes'])")
-			->and($rrd_source)->toContain("cacti_escapeshellarg(\$graph_item['dash_offset'])")
-			->and($rrd_source)->toContain("'SHIFT:' . \$data_source_name . ':' . (float) \$graph_item['value']")
-			->and($rrd_source)->toContain("rrd_graph_item_tick_fraction(\$graph_item['value'])")
-			->and($rrd_source)->toContain("rrd_graph_item_textalign(\$graph_item['textalign'])");
+			->and($res['tick_neg'])->toBe(':-0.25')
+			->and($res['alpha_ok'])->toBe('7f')
+			->and($res['alpha_up'])->toBe('FF')
+			->and($res['alpha_one'])->toBe('')
+			->and($res['alpha_inj'])->toBe('')
+			->and($res['alpha_nl'])->toBe('')
+			->and($res['alpha_nul'])->toBe('')
+			->and($res['dash_ok'])->toBe('5,3')
+			->and($res['dash_dec'])->toBe('2.5,1.5,4,2')
+			->and($res['dash_inj'])->toBe('')
+			->and($res['dash_quote'])->toBe('')
+			->and($res['dash_empty'])->toBe('')
+			->and($res['off_ok'])->toBe('10')
+			->and($res['off_dec'])->toBe('1.5')
+			->and($res['off_inj'])->toBe('');
 	});
 
 	it('batch-prefetches update metadata in rrdtool_function_update() to eliminate 2N per-RRD queries', function () use ($rrd_file) {

@@ -2564,7 +2564,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 			/* initialize color support */
 			$graph_item_color_code = '';
 			if (!empty($graph_item['hex'])) {
-				$graph_item_color_code = '#' . $graph_item['hex'] . cacti_escapeshellarg($graph_item['alpha']);
+				$graph_item_color_code = '#' . $graph_item['hex'] . rrd_graph_item_alpha($graph_item['alpha']);
 			}
 
 			/* initialize dash support */
@@ -2575,12 +2575,16 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 				$graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_LINESTACK ||
 				$graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_HRULE ||
 				$graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_VRULE) {
-				if (!empty($graph_item['dashes'])) {
-					$dash .= ':dashes=' . cacti_escapeshellarg($graph_item['dashes']);
+				$graph_item_dashes = rrd_graph_item_dashes($graph_item['dashes']);
+
+				if ($graph_item_dashes !== '') {
+					$dash .= ':dashes=' . $graph_item_dashes;
 				}
 
-				if (!empty($graph_item['dash_offset'])) {
-					$dash .= ':dash-offset=' . cacti_escapeshellarg($graph_item['dash_offset']);
+				$graph_item_dash_offset = rrd_graph_item_dash_offset($graph_item['dash_offset']);
+
+				if ($graph_item_dash_offset !== '') {
+					$dash .= ':dash-offset=' . $graph_item_dash_offset;
 				}
 			}
 
@@ -2688,7 +2692,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					if (read_config_option('enable_rrdtool_gradient_support') == 'on') {
 						/* End color is a 40% (0.4) darkened (negative number) version of the original color */
 						$end_color        = colourBrightness('#' . $graph_item['hex'], -0.4);
-						$txt_graph_items .= gradient($data_source_name, $graph_item_color_code, $end_color . $graph_item['alpha'], $text_format, 20, false, $graph_item['alpha']);
+						$txt_graph_items .= gradient($data_source_name, $graph_item_color_code, $end_color . rrd_graph_item_alpha($graph_item['alpha']), $text_format, 20, false, rrd_graph_item_alpha($graph_item['alpha']));
 					} else {
 						$txt_graph_items .= $graph_item_types[$graph_item['graph_type_id']] . ':' . $data_source_name . $graph_item_color_code . ':' . cacti_escapeshellarg($text_format . $hardreturn[$graph_item_id]) . ' ';
 					}
@@ -3725,6 +3729,61 @@ function rrd_graph_item_tick_fraction(mixed $value) : string {
 	}
 
 	return ':0.1';
+}
+
+/**
+ * Returns the two hex digit alpha channel of a graph item, or an empty string
+ * (an opaque color) when the stored value is not exactly two hex digits. The
+ * value is validated rather than shell-quoted so it can never carry quote or
+ * delimiter characters into an RRDtool argument.
+ *
+ * @param mixed $value The stored graph item alpha.
+ *
+ * @return string The alpha digits, or an empty string.
+ */
+function rrd_graph_item_alpha(mixed $value) : string {
+	if (is_string($value) && preg_match('/^[0-9A-Fa-f]{2}$/D', $value)) {
+		return $value;
+	}
+
+	return '';
+}
+
+/**
+ * Returns the comma separated on/off lengths for the RRDtool dashes option, or
+ * an empty string when the stored value contains anything but digits, dots and
+ * commas, in which case the option is skipped.
+ *
+ * @param mixed $value The stored graph item dashes.
+ *
+ * @return string The validated dashes lengths, or an empty string.
+ */
+function rrd_graph_item_dashes(mixed $value) : string {
+	if (is_string($value) || is_int($value)) {
+		$value = (string) $value;
+
+		if (preg_match('/^[0-9.,]+$/D', $value)) {
+			return $value;
+		}
+	}
+
+	return '';
+}
+
+/**
+ * Returns the RRDtool dash-offset value, or an empty string when it is not a
+ * plain number, in which case the option is skipped.
+ *
+ * @param mixed $value The stored graph item dash offset.
+ *
+ * @return string The validated offset, or an empty string.
+ */
+function rrd_graph_item_dash_offset(mixed $value) : string {
+	if ((is_string($value) || is_int($value) || is_float($value)) && preg_match('/^[0-9.]+$/D', (string) $value)) {
+		return (string) $value;
+	}
+
+	return '';
 }
 
 /**
