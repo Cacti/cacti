@@ -1,7 +1,7 @@
 <?php
 // Copyright (C) 2026 The Cacti Group. GPL-2.0-or-later.
 
-require dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 3) . '/Helpers/FixtureCoverage.php';
 require dirname(__DIR__, 3) . '/bootstrap-unit.php';
 require_once CACTI_PATH_LIBRARY . '/rrd.php';
 
