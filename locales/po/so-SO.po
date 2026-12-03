@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti 1.2.32\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-04 11:45-0800\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
 "PO-Revision-Date: 2026-11-24 18:25+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Somali <developers@cacti.net>\n"
@@ -286,7 +286,8 @@ msgstr "[wax ka beddel: %s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "Jaantuska Isku-darka ah ma jiro"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "Faahfaahin"
 
@@ -755,7 +756,7 @@ msgstr "Gelitaanka waa la diiday! Akoonka isticmaalaha waa la joojiyay."
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "Xaq uma lihid inaad gasho meel ka mid ah Cacti. La xiriir maamulahaaga."
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 msgid "Access Denied! User account locked."
 msgstr "Gelitaanka waa la diiday! Akoonka isticmaalaha waa la xiray."
 
@@ -1075,6 +1076,10 @@ msgstr "Hawl-jooji"
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Waxaa la isku dayay in la sameeyo duritaan SQL gudaha otomaatigga Garaafka"
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
 
 #: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
@@ -1461,7 +1466,9 @@ msgid "Notification Enabled"
 msgstr "Ogeysiisku Waa Hawlgalsan Yahay"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "Haddii la calaamadeeyo, marka Shabakadda Otomaatigga la baaro, warbixin waxaa loo diri doonaa akoonka Iimaylka Ogeysiiska."
 
 #: automation_networks.php
@@ -2951,8 +2958,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Goobta gelinta <%1$s> waxay u baahan tahay Koodhka Nooca Gaarka ah \"%2$s\"."
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "Guji 'Sii wad' si aad u tirtirto Habka Gelinta Xogta ee soo socda"
 msgstr[1] "Guji 'Sii wad' si aad u tirtirto Hababka Gelinta Xogta ee soo socda"
 
@@ -3931,7 +3941,9 @@ msgid "Data Source Item [%s]"
 msgstr "Shayga Isha Xogta [%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "Qiimahani waa hawl-gab sababtoo ah qiimihiisa waxaa laga soo dheegtay Qalabka ama shay gaar ah oo Weydiinta Xogta ah oo la socda xidhiidhada muhiimka ah ee Weydiinta Xogta."
 
 #: data_templates.php
@@ -4098,9 +4110,9 @@ msgstr[1] "Daqiiqadood"
 msgid "2 Years (%s Average)"
 msgstr "2 Sano (Celceliska %s)"
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "Faahfaahinta Jaantuska, Soo-dhaweynta iyo Qalabka Cilad-saarka"
+#: graph.php include/global_settings.php lib/html.php
+msgid "Graph Actions"
+msgstr "Ficilada Garaafka"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4110,9 +4122,9 @@ msgstr "Dhoofinta CSV"
 msgid "Edit Graph Template"
 msgstr "Wax ka beddel Qaab-dhismeedka Garaafka"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "Guji si aad u eegto Jaantuskan oo keliya waqtiga-dhabta ah"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "Waqti-dhab ah"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4936,8 +4948,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "DIGNIIN: Bogga Cacti:%1$s ee Isticmaalaha:%2$s wuxuu keenay Khalad Halis ah %3$d!"
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr "Bogga Dukumiintiga '%1$s' lama gaari karin. Goobta Dukumiintiyada Cacti lama gaari karo. Khaladka http wuxuu ahaa '%2$s'. Ka fiirso inaad soo dejiso nooc rasmi ah si aad u hesho dukumiintiyadii ugu dambeeyay oo aad ugu martigeliso dukumiintiyada gudaha."
 
 #: help.php
@@ -4954,8 +4967,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "Faylka Caawinta %s lagama helin Bogga Dukumiintiyada Cacti."
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr "Bogga Dukumiintiga '%s' lagama gaari karin gudaha."
 
 #: host.php
@@ -5500,9 +5514,29 @@ msgstr "Ogolaanshaha Waa La Diiday"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "Haddii aad u malaynayso in tani tahay qalad, fadlan la xiriir Maamulahaaga Cacti."
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "Laguma oggola inaad gasho qaybtan Cacti."
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "Qari Kuwa La Damiyay"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "Haddii aad u malaynayso in tani tahay qalad, fadlan la xiriir Maamulahaaga Cacti."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -6180,7 +6214,7 @@ msgstr "Xaqiijinta Gudaha"
 msgid "Web Basic Authentication"
 msgstr "Xaqiijinta Aasaasiga ah ee Web-ka"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "Xaqiijinta LDAP"
 
@@ -8200,7 +8234,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "Qaabka Dhidibka Midig (--right-axis-format &lt;format&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "Si caadi ah, qaabka calaamadaha dhidibka waxaa loo go'aamiyaa si otomaatig ah. Haddii aad rabto inaad adigu tan samayso, isticmaal ikhtiyaarkan adigoo adeegsanaya isla doodaha %lf ee aad ka taqaanno amarrada PRINT iyo GPRINT."
 
@@ -9775,7 +9809,9 @@ msgid "Ping Type"
 msgstr "Nooca Ping"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "Nooca Ping ee caadiga ah dhammaan Aaladaha cusub.</i>"
 
 #: include/global_settings.php
@@ -10735,8 +10771,10 @@ msgstr "Daar ama Dami u-gudbinta LDAP. Haddii la damiyo, waxay kordhin kartaa xa
 msgid "Mode"
 msgstr "Habka"
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+#, fuzzy
+#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "Qaabka uu Cacti isku dayi doono inuu ku xaqiijiyo aqoonsiga server-ka LDAP.<blockquote><i>Raadin La'aan</i> - Ma jirto raadin Distinguished Name (DN) ah oo dhacaysa, kaliya waxaa la isku dayaa in lagu xiro qaabka Distinguished Name (DN) ee la bixiyay.<br><br><i>Raadin Qarsoon (Anonymous Searching)</i> - Waxay isku daydaa inay ka raadiso magaca isticmaalaha buugga LDAP iyadoo la adeegsanayo xiriir qarsoon si loo helo Distinguished Name (DN) ee isticmaalaha.<br><br><i>Raadin Gaar ah (Specific Searching)</i> - Waxay isku daydaa inay ka raadiso magaca isticmaalaha buugga LDAP iyadoo la adeegsanayo Distinguished Name (DN) Gaar ah iyo Eray Sir ah oo Gaar ah oo lagu xirayo si loo helo Distinguished Name (DN) ee isticmaalaha.<br><br><i>Erayada Sirta ah ee Hal-mar ah (OTP/MFA)</i> - Cacti waxay ku xirtaa erayga sirta ah ee isticmaalaha hal mar oo keliya, inta lagu jiro xaqiijinta ugu dambeysa. <i>Raadin La'aan</i> ma samayso wax baaris buug ah waxayna si toos ah ugu xirtaa iyadoo adeegsanaysa qaabka Distinguished Name (DN), sidaas darteed way u badbaado badan tahay OTP marka qaabka DN kaligiis uu aqoonsado isticmaalaha. Marka baaris buug loo baahdo si loo xalliyo DN, isticmaal <i>Raadin Gaar ah (Specific Searching)</i> oo leh koonto adeeg oo u gaar ah (ama <i>Raadin Qarsoon (Anonymous Searching)</i> halka uu buuggu oggolaado) si baaristu aysan waligeed u isticmaalin koodhka hal-mar la isticmaalo ee isticmaalaha. Si loo helo hirgelin OTP oo adkeysi leh, isticmaal hal magac DNS load balancer ah oo ku jira goobta Server(s) halkii aad ka isticmaali lahayd liis server-yo badan oo meel bannaan u dhexeyso, taasoo dib u isku dayi lahayd xiriirka iyadoo adeegsanaysa eray sir ah oo hal-mar ah oo horay loo isticmaalay."
 
 #: include/global_settings.php user_domains.php
@@ -11512,6 +11550,18 @@ msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile. 
 msgstr "Marka SpikeKill ay ka saarto kor u kacyada degdegga ah ee garaafyada, waxay samaysaa kayd ka mid ah faylka RRD. Mudo intee le'eg ayaa la haynayaa faylashan kaydka ah?"
 
 #: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr "Ku muuji ficilada garaafka liis laaban ama astaamo had iyo jeer muuqda oo ku xiga garaaf kasta."
+
+#: include/global_settings.php
+msgid "Collapsed Menu"
+msgstr "Liis Laaban"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr "Astaamo Had iyo Jeer Muuqda"
+
+#: include/global_settings.php
 msgid "Default View Mode"
 msgstr "Habka Muuqaalka ee Caadiga ah"
 
@@ -11856,6 +11906,10 @@ msgstr "Waddada loogu talagalay %s"
 #: install/functions.php
 msgid "New Poller"
 msgstr "Poller Cusub"
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr "Waa la awoodi waayay in la bilaabo dejinta rakibaha. Hubi kaydka xogta oo mar kale isku day."
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12234,16 +12288,6 @@ msgstr "Xaqiijinta Aasaasiga ah ee Webka waa la habeeyey, laakiin wax magac-isti
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr "%s waxaa xaqiijiyay Adeegaha Webka, laakiin labadaba Isticmaalayaasha Qaabka iyo Martida laguma qeexin Cacti."
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "Gelitaanka waa la diiday! Khaladka Raadinta LDAP: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "Gelitaanka waa la diiday! Khaladka LDAP: %s"
 
 #: lib/auth.php
 msgid "Access Denied!  No password provided by user."
@@ -12683,6 +12727,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr "Waxaa la fulinayaa SNMP walk ee liiska tusmooyinka @ '%1$s' Tirada Tusmooyinka: %2$s"
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr "Wax xog SNMP ah lama soo celin"
 
@@ -13117,24 +13165,12 @@ msgid "Data Query:"
 msgstr "Weydiinta Xogta:"
 
 #: lib/html.php
-msgid "Graph Actions"
-msgstr "Ficilada Garaafka"
-
-#: lib/html.php
 msgid "Time View"
 msgstr "Muuqaalka Waqtiga"
 
 #: lib/html.php
 msgid "Edit Device"
 msgstr "Wax ka beddel Qalabka"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "Waqti-dhab ah"
-
-#: lib/html.php
-msgid "Stop Realtime"
-msgstr "Jooji Waqtiga-Dhabta ah"
 
 #: lib/html.php
 msgid "Kill Spikes"
@@ -13251,6 +13287,10 @@ msgstr "Muuqaalka Garaafka Waqtiga"
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "Natiijooyinka SpikeKill"
+
+#: lib/html.php
+msgid "Stop Realtime"
+msgstr "Jooji Waqtiga-Dhabta ah"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13547,6 +13587,16 @@ msgstr "Ku dabaq shaandhaynta shaxda"
 #: lib/html_filter.php
 msgid "Reset filter to default values"
 msgstr "Ku celi shaandhaynta qiimayaasha caadiga ah"
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "Nadiifi kuwa la shaandheeyay"
 
 #: lib/html_form.php
 msgid "File Found"
@@ -14284,6 +14334,12 @@ msgstr "daboolaha qulqulka (stream wrapper) waa la diiday"
 #: lib/import.php
 msgid "path traversal rejected"
 msgstr "ka-gudubka waddada (path traversal) waa la diiday"
+
+#: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "ma jiro"
 
 #: lib/import.php
 msgid "written"
@@ -16316,6 +16372,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr "Wadarta xusuusta uu InnoDB u isticmaalo inuu ku kaydiyo xogta jadwalka iyo tusmada."
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr "Baytyo; badanaa waa 25%-80% wadarta xusuusta nidaamka."
 
@@ -17611,6 +17668,10 @@ msgid "Test Database Connection"
 msgstr "Tijaabi Xiriirka Kaydka Xogta"
 
 #: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
+
+#: pollers.php
 msgid "Collector Name"
 msgstr "Magaca Ururiyaha"
 
@@ -18887,17 +18948,26 @@ msgstr[0] "Hawl-jooji Domain-ka Isticmaalaha"
 msgstr[1] "Hawl-jooji Domain-nada Isticmaalaha"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "Guji 'Sii wad' si aad u hawlgeliso Domain-ka Isticmaalaha soo socda."
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "Guji 'Sii wad' si aad u hawlgeliso Domain-ka Isticmaalaha soo socda."
+msgstr[1] "Guji 'Sii wad' si aad u hawlgeliso Domain-ka Isticmaalaha soo socda."
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "Domain-ka Isticmaalaha ee La Hawl-geliyay"
 msgstr[1] "Hawl-geli Domain-nada Isticmaalaha"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "Guji 'Sii wad' si aad uga dhigto Domain-ka Isticmaalaha soo socda midka caadiga ah."
 
 #: user_domains.php
@@ -18948,10 +19018,6 @@ msgstr "Nooca Hab-maamuuska ee uu adeeguhu taageero."
 #: user_domains.php
 msgid "Encryption that the server supports. TLS is only supported by Protocol Version 3."
 msgstr "Siraynta uu adeeguhu taageero. TLS waxaa keliya oo taageera Nooca Hab-maamuuska 3."
-
-#: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "Habka uu Cacti isku dayayo inuu ku xaqiijiyo aqoonsiga adeegaha LDAP.<blockquote><i>Raadin La'aan</i> - Ma jirto raadin Magaca La Soocay (DN) ah oo dhacda, kaliya isku day in lagu xiro qaabka Magaca La Soocay (DN) ee la bixiyay.<br><br><i>Raadin Qarsoodi ah</i> - Waxay isku daydaa inay ka raadiso magaca isticmaalaha diiwaanka LDAP iyadoo loo marayo xirid qarsoodi ah si loo helo Magaca La Soocay (DN) ee isticmaalaha.<br><br><i>Raadin Gaar ah</i> - Waxay isku daydaa inay ka raadiso magaca isticmaalaha diiwaanka LDAP iyadoo loo marayo Magac La Soocay (DN) oo Gaar ah iyo Fure Sireed Gaar ah oo lagu xiro si loo helo Magaca La Soocay (DN) ee isticmaalaha.<br><br><i>Furayaasha Sirta ah ee Hal-Mar ah (OTP/MFA)</i> - Cacti waxay xirtaa furaha sirta ah ee isticmaalaha hal mar oo keliya, inta lagu jiro xaqiijinta kama dambaysta ah.  <i>Raadin La'aan</i> ma samayso wax raadin diiwaan ah waxayna si toos ah ugu xirtaa iyadoo adeegsanaysa qaab-dhismeedka Magaca La Soocay (DN), sidaas darteed way u badbaado qabtaa OTP marka qaab-dhismeedka DN keliya uu aqoonsado isticmaalaha.  Marka loo baahdo raadin diiwaan si loo xalliyo DN, isticmaal <i>Raadin Gaar ah</i> oo leh akoon adeeg oo u go'an (ama <i>Raadin Qarsoodi ah</i> halka uu diiwaanku oggol yahay) si aanay raadintu waligeed u isticmaalin koodhka hal-mar la adeegsado ee isticmaalaha.  Hirgelinta adkaysiga leh ee OTP, ku isticmaal hal magac oo DNS ah oo dheellitiraha culayska gudaha goobta Server(s) halkii aad ka isticmaali lahayd liis adeegayaal badan oo meel bannaan lagu kala soocay, taas oo mar kale isku dayi lahayd xiridda iyadoo leh fure hal-mar ah oo horay loo isticmaalay."
 
 #: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
@@ -19368,6 +19434,7 @@ msgid "Max Total Memory Possible"
 msgstr "Wadarta Xusuusta Ugu Badan ee Suurtogalka ah"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr "Yaree Xusuusta MySQL/MariaDB si ay uga yaraato 80% Xusuusta Nidaamka. U keydi Xusuus Kayd-ku-meelgaar ah (Cache) oo dheeraad ah faylasha RRD haddii Kaydka Xogtu uu ku yaallo isla nidaamka ay ku yaallaan faylasha RRD. Eeg Wadarta Xudunta iyo Macmiilka ee hoose si aad u hesho sharaxaadda habka xisaabinta."
 
@@ -20111,18 +20178,40 @@ msgstr "Tirada Qaababka Jaantusyada ee adeegsanaya VDEF-kan."
 msgid "No VDEFs"
 msgstr "Ma jiraan VDEFs"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr "Ku muuji ficilada garaafka liis laaban ama astaamo had iyo jeer muuqda oo ku xiga garaaf kasta."
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domain"
+msgid "Domain %s"
+msgstr "Domain"
 
-#: include/global_settings.php
-msgid "Collapsed Menu"
-msgstr "Liis Laaban"
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
-msgstr "Astaamo Had iyo Jeer Muuqda"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr "Waa la awoodi waayay in la bilaabo dejinta rakibaha. Hubi kaydka xogta oo mar kale isku day."
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "Gelitaanka waa la diiday! Qaab-dhismeedka domain-ka lama habeyn. Fadlan la xiriir Maamulahaaga."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "Faahfaahinta Jaantuska, Soo-dhaweynta iyo Qalabka Cilad-saarka"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "Guji si aad u eegto Jaantuskan oo keliya waqtiga-dhabta ah"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "Gelitaanka waa la diiday! Khaladka Raadinta LDAP: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "Gelitaanka waa la diiday! Khaladka LDAP: %s"
+
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "Habka uu Cacti isku dayayo inuu ku xaqiijiyo aqoonsiga adeegaha LDAP.<blockquote><i>Raadin La'aan</i> - Ma jirto raadin Magaca La Soocay (DN) ah oo dhacda, kaliya isku day in lagu xiro qaabka Magaca La Soocay (DN) ee la bixiyay.<br><br><i>Raadin Qarsoodi ah</i> - Waxay isku daydaa inay ka raadiso magaca isticmaalaha diiwaanka LDAP iyadoo loo marayo xirid qarsoodi ah si loo helo Magaca La Soocay (DN) ee isticmaalaha.<br><br><i>Raadin Gaar ah</i> - Waxay isku daydaa inay ka raadiso magaca isticmaalaha diiwaanka LDAP iyadoo loo marayo Magac La Soocay (DN) oo Gaar ah iyo Fure Sireed Gaar ah oo lagu xiro si loo helo Magaca La Soocay (DN) ee isticmaalaha.<br><br><i>Furayaasha Sirta ah ee Hal-Mar ah (OTP/MFA)</i> - Cacti waxay xirtaa furaha sirta ah ee isticmaalaha hal mar oo keliya, inta lagu jiro xaqiijinta kama dambaysta ah.  <i>Raadin La'aan</i> ma samayso wax raadin diiwaan ah waxayna si toos ah ugu xirtaa iyadoo adeegsanaysa qaab-dhismeedka Magaca La Soocay (DN), sidaas darteed way u badbaado qabtaa OTP marka qaab-dhismeedka DN keliya uu aqoonsado isticmaalaha.  Marka loo baahdo raadin diiwaan si loo xalliyo DN, isticmaal <i>Raadin Gaar ah</i> oo leh akoon adeeg oo u go'an (ama <i>Raadin Qarsoodi ah</i> halka uu diiwaanku oggol yahay) si aanay raadintu waligeed u isticmaalin koodhka hal-mar la adeegsado ee isticmaalaha.  Hirgelinta adkaysiga leh ee OTP, ku isticmaal hal magac oo DNS ah oo dheellitiraha culayska gudaha goobta Server(s) halkii aad ka isticmaali lahayd liis adeegayaal badan oo meel bannaan lagu kala soocay, taas oo mar kale isku dayi lahayd xiridda iyadoo leh fure hal-mar ah oo horay loo isticmaalay."
