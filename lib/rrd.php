@@ -2721,7 +2721,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 
 					break;
 				case GRAPH_ITEM_TYPE_TIC:
-					$_fraction = (empty($graph_item['graph_type_id']) ? '' : (':' . (float) $graph_item['value']));
+					$_fraction = (empty($graph_item['graph_type_id']) ? '' : rrd_graph_item_tick_fraction($graph_item['value']));
 					$_legend   = ':' . cacti_escapeshellarg(rrdtool_escape_string(html_escape($graph_variables['text_format'][$graph_item_id])) . $hardreturn[$graph_item_id]);
 					$txt_graph_items .= $graph_item_types[$graph_item['graph_type_id']] . ':' . $data_source_name . $graph_item_color_code . $_fraction . $_legend;
 
@@ -3696,6 +3696,24 @@ function rrd_graph_item_textalign(mixed $textalign) : string {
 	}
 
 	return '';
+}
+
+/**
+ * Returns the ':fraction' field of a TICK graph item. A blank or non-numeric
+ * value falls back to RRDtool's documented default of 0.1, because RRDtool
+ * 1.7 rejects an empty fraction field and a float cast would draw zero-length
+ * ticks.
+ *
+ * @param mixed $value The stored graph item value.
+ *
+ * @return string The fraction field, including its leading colon.
+ */
+function rrd_graph_item_tick_fraction(mixed $value) : string {
+	if (is_numeric($value)) {
+		return ':' . (float) $value;
+	}
+
+	return ':0.1';
 }
 
 /**

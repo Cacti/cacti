@@ -579,6 +579,12 @@ echo json_encode([
 	'align_ctr' => rrd_graph_item_textalign('center'),
 	'align_bad' => rrd_graph_item_textalign('left DEF:x=/etc/passwd:a:AVERAGE'),
 	'align_arr' => rrd_graph_item_textalign(['left']),
+	'tick_none' => rrd_graph_item_tick_fraction(''),
+	'tick_null' => rrd_graph_item_tick_fraction(null),
+	'tick_bad'  => rrd_graph_item_tick_fraction('0.5:DEF:x=/etc/passwd:a:AVERAGE'),
+	'tick_half' => rrd_graph_item_tick_fraction('0.5'),
+	'tick_zero' => rrd_graph_item_tick_fraction('0'),
+	'tick_neg'  => rrd_graph_item_tick_fraction('-0.25'),
 ]);
 PHP);
 
@@ -589,14 +595,20 @@ PHP);
 			->and($res['align_ok'])->toBe('left')
 			->and($res['align_ctr'])->toBe('center')
 			->and($res['align_bad'])->toBe('')
-			->and($res['align_arr'])->toBe('');
+			->and($res['align_arr'])->toBe('')
+			->and($res['tick_none'])->toBe(':0.1')
+			->and($res['tick_null'])->toBe(':0.1')
+			->and($res['tick_bad'])->toBe(':0.1')
+			->and($res['tick_half'])->toBe(':0.5')
+			->and($res['tick_zero'])->toBe(':0')
+			->and($res['tick_neg'])->toBe(':-0.25');
 
 		$rrd_source = (string) file_get_contents($repo_root . '/lib/rrd.php');
 		expect($rrd_source)->toContain("cacti_escapeshellarg(\$graph_item['alpha'])")
 			->and($rrd_source)->toContain("cacti_escapeshellarg(\$graph_item['dashes'])")
 			->and($rrd_source)->toContain("cacti_escapeshellarg(\$graph_item['dash_offset'])")
 			->and($rrd_source)->toContain("'SHIFT:' . \$data_source_name . ':' . (float) \$graph_item['value']")
-			->and($rrd_source)->toContain("(':' . (float) \$graph_item['value'])")
+			->and($rrd_source)->toContain("rrd_graph_item_tick_fraction(\$graph_item['value'])")
 			->and($rrd_source)->toContain("rrd_graph_item_textalign(\$graph_item['textalign'])");
 	});
 
