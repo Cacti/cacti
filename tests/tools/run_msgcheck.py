@@ -140,11 +140,24 @@ def _blank_block_translations(block_lines: list[str]) -> list[str]:
     return out
 
 
+def _physical_lines(content: str) -> list[str]:
+    """Split PO text on newline characters only, keeping each line ending.
+
+    str.splitlines() also breaks on U+2028, U+0085 and other separators that
+    are valid inside translations, which would split one PO line into several.
+    """
+    lines = content.split('\n')
+    physical = [line + '\n' for line in lines[:-1]]
+    if lines[-1]:
+        physical.append(lines[-1])
+    return physical
+
+
 def _split_po_blocks(content: str) -> list[list[str]]:
     """Split PO text into alternating entry and blank-line blocks preserving every line."""
     blocks: list[list[str]] = []
     current: list[str] = []
-    for line in content.splitlines(keepends=True):
+    for line in _physical_lines(content):
         if not line.strip():
             if current:
                 blocks.append(current)
@@ -225,7 +238,7 @@ def normalize_terminal_punctuation(content: str, mapping: dict[str, str]) -> str
     Line counts and all non-terminal characters, msgid strings, headers, and
     comments remain unchanged so msgcheck line numbers stay exact.
     """
-    lines = content.splitlines(keepends=True)
+    lines = _physical_lines(content)
     in_msgstr = False
     last_nonempty_idx: int | None = None
 

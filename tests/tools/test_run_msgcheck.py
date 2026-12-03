@@ -238,6 +238,28 @@ class BaseFilteringTest(unittest.TestCase):
         self.assertIn('msgid "Updated."\nmsgstr "Neu."\n', filtered)
         self.assertIn('#~ msgstr "Veraltet"\n', filtered)
 
+    def test_unicode_line_separator_inside_a_translation_does_not_split_the_entry(self) -> None:
+        base = (
+            DE_HEADER
+            + '\nmsgid "Line one. Line two."\nmsgstr "Zeile eins\u2028Zeile zwei"\n'
+            + '\nmsgid "Updated."\nmsgstr "Alt"\n'
+        )
+        head = base.replace('msgstr "Alt"\n', 'msgstr "Neu."\n')
+
+        filtered = RUN_MSGCHECK.filter_po_to_changed_entries(head, base)
+
+        # The unchanged entry is blanked like any other, not left to fail msgcheck.
+        self.assertIn('msgid "Line one. Line two."\nmsgstr ""\n', filtered)
+        self.assertNotIn('Zeile', filtered)
+        self.assertEqual(filtered.count('\n'), head.count('\n'))
+
+    def test_unicode_line_separator_is_kept_when_normalizing_end_punctuation(self) -> None:
+        source = HI_HEADER + '\nmsgid "One. Two."\nmsgstr "एक\u2028दो।"\n'
+        normalized = RUN_MSGCHECK.normalize_devanagari_danda(source)
+
+        self.assertIn('msgstr "एक\u2028दो."\n', normalized)
+        self.assertEqual(normalized.count('\n'), source.count('\n'))
+
     def test_base_option_reads_git_commit_and_strips_base_flag_from_msgcheck_args(self) -> None:
         import subprocess
 
