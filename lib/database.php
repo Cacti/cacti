@@ -84,6 +84,17 @@ function db_connect_real($device, $user, $pass, $db_name, $db_type = 'mysql', $p
 		}
 
 		$flags[class_exists('Pdo\\Mysql') ? \Pdo\Mysql::ATTR_FOUND_ROWS : PDO::MYSQL_ATTR_FOUND_ROWS] = true;
+
+		/* Disable stacked (multi-) statements. Cacti issues one statement per
+		 * db_execute()/db_execute_prepared() call, so an injection into an
+		 * unparameterised query (an unescaped identifier, for example) cannot
+		 * append a second statement such as UPDATE settings SET value = ...
+		 * WHERE name = 'path_rrdtool', which would turn a read-only SQL
+		 * injection into settings-driven command execution. The resequencing
+		 * sites that used 'SET @seq = 0; UPDATE ...' now run the SET and the
+		 * UPDATE as two calls on the same connection. */
+		$flags[class_exists('Pdo\\Mysql') ? \Pdo\Mysql::ATTR_MULTI_STATEMENTS : PDO::MYSQL_ATTR_MULTI_STATEMENTS] = false;
+
 		if ($db_ssl) {
 			if ($db_ssl_ca != '') {
 				if (file_exists($db_ssl_ca)) {
@@ -2387,6 +2398,25 @@ function _db_replace($db_conn, $table, $fieldArray, $keyCols) {
 }
 
 /**
+ * Report whether a SHOW COLUMNS type is numeric. Used as part of Cacti's lib functionality.
+ *
+ * Only the base type is compared, so an enum or set whose value list holds a
+ * word such as 'double' or 'int' is not mistaken for a numeric column.
+ *
+ * @param string $type The column type, for example "int(10) unsigned" or "enum('normal','double')".
+ *
+ * @return bool True for integer, fixed-point and floating-point columns.
+ */
+function db_column_type_is_numeric($type) {
+	$base = strtolower(strtok(trim((string) $type), '( '));
+
+	return in_array($base, array(
+		'tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint',
+		'decimal', 'dec', 'numeric', 'fixed', 'float', 'double', 'real',
+	), true);
+}
+
+/**
  * Saves data to an sql table. Used as part of Cacti's lib functionality.
  *
  * @param array $array_items An array containing each column -> value mapping in the row.
@@ -2428,10 +2458,7 @@ function sql_save($array_items, $table_name, $key_cols = 'id', $autoinc = true, 
 			return false;
 		}
 
-		if (strstr($cols[$key]['type'], 'int') !== false ||
-			strstr($cols[$key]['type'], 'float') !== false ||
-			strstr($cols[$key]['type'], 'double') !== false ||
-			strstr($cols[$key]['type'], 'decimal') !== false) {
+		if (db_column_type_is_numeric($cols[$key]['type'])) {
 			if ($value == '') {
 				if ($cols[$key]['null'] == 'YES') {
 					// TODO: We should make 'NULL', but there are issues that need to be addressed first
