@@ -143,44 +143,38 @@ Enterprise Networks and Data Centers.
 
 ## Requirements
 
-Cacti should be able to run on any Linux, UNIX, or Windows based operating
-system with the following requirements:
+For a checkout of the 1.2.x maintenance branch, install:
 
-- PHP 8.2+
-
-- MariaDB 10.5+, MySQL 8.0+
-
+- PHP 8.2 through 8.5 with the extensions listed in [composer.json](composer.json)
+- MariaDB 10.5+ or MySQL 8.0+
 - RRDtool 1.7+
-
 - Net-SNMP 5.9+
+- A PHP-capable web server and a separate PHP binary for scheduled polling
 
-- Web Server with PHP support
-
-PHP Must also be compiled as a standalone cgi or cli binary. This is required
-for data gathering via cron.
+The bundled libraries require PHP 8.2 or newer. The HTML Purifier version in
+[composer.lock](composer.lock) declares support through PHP 8.5. On Unix,
+run `composer check-platform-reqs --lock --no-dev` in the Cacti directory to
+check CLI PHP against the lock file. Use the installer to check web PHP.
 
 ### php-snmp
 
-We mark the php-snmp module as fully supported, including IPv6 devices and
-SNMPv3 engine IDs and contexts.  If both php-snmp and the Net-SNMP binaries are
-available, php-snmp is used by default; to force the Net-SNMP binaries, set
-`$php_snmp_support = false;` in `include/config.php`.
-
-Full support for the upcoming PHP 8.6 release is planned, which brings
-significant performance improvements that speed up data collection in Script and
-Script Server data input methods.
+The PHP SNMP extension is optional. The PHP poller uses it for requests it
+can handle and uses the Net-SNMP tools for SNMPv3 contexts and engine IDs,
+hex output, and protocols the extension cannot handle. Walks also use the
+tools when the configured `snmpbulkwalk` binary is present. To use the tools
+for every request, set `$php_snmp_support = false;` in `include/config.php`.
 
 ### RRDtool
 
-RRDtool is available in multiple versions and a majority of them are supported
-by Cacti. Please remember to confirm your Cacti settings for the RRDtool version
-if you having problem rendering graphs.
+Check the RRDtool executable path and version in Cacti's settings if a graph
+does not render.
 
 ## Documentation
 
-Documentation is available with the Cacti releases and also available for
-viewing on the [Documentation
-Repository](https://github.com/Cacti/documentation/blob/develop/README.md).
+Use the [Cacti 1.2.x manual](https://github.com/Cacti/documentation/tree/1.2.x)
+for installation, upgrades, and operation. The
+[requirements guide](https://github.com/Cacti/documentation/blob/1.2.x/Requirements.md)
+lists the dependencies for released Cacti 1.2.31 and the maintenance branch.
 
 ## Contribute
 
