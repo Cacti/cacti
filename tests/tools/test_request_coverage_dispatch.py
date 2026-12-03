@@ -60,6 +60,10 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('link.php', 'ExternalLinkMessage.php')
         self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'MessageFormatting.php'])
 
+    def test_host_change_runs_the_reindex_command_probe(self):
+        self.dispatch('host.php', ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php'])
+        self.dispatch('tests/fixtures/Core/HostReindexCommand.php', 'HostReindexCommand.php')
+
     def test_account_change_runs_the_native_audit_probe(self):
         self.dispatch('lib/functions.php', ['ScriptSubstitutionMatrix.php', 'ReportMessageDelivery.php', 'MessageFormatting.php', 'UserAdministrationAuditCoverage.php', 'graph_group_probe.php'])
 
@@ -130,7 +134,7 @@ class RequestDispatchTest(unittest.TestCase):
                 path.write_text('printf "%s\\n" ' + name + ' >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
             for script in ['Core/Auth/BoundaryContracts.php', 'Core/Rrd/FallbackSourceIdentity.php', 'Core/Rrd/TickFraction.php',
                            'UserAdministrationAuditCoverage.php', 'Core/ScriptSubstitutionMatrix.php', 'Core/ReportMessageDelivery.php', 'Core/DeviceCollectorMessages.php',
-                           'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/TrustedActionMessages.php',
+                           'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/HostReindexCommand.php', 'Core/TrustedActionMessages.php',
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
