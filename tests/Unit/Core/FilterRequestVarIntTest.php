@@ -1,36 +1,30 @@
 <?php
-// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
 
-function filter_request_var_int_reset(string $name, ?string $raw) : void {
-	global $_CACTI_REQUEST;
+/*
+ * Runs the get_filter_request_var() integer probe in its own process, so its
+ * request helper stubs stay out of the suite.
+ */
 
-	unset($_CACTI_REQUEST[$name], $_REQUEST[$name], $_POST[$name], $_GET[$name]);
-
-	if ($raw !== null) {
-		$_REQUEST[$name] = $raw;
-	}
-}
-
-test('gfrv returns an int with the default filter and no options', function (?string $raw, int $expected) {
-	filter_request_var_int_reset('gfrv_int_probe', $raw);
-
-	expect(gfrv('gfrv_int_probe'))->toBe($expected)
-		->and(get_filter_request_var('gfrv_int_probe'))->toBe($expected);
-})->with([
-	'valid id'  => ['42', 42],
-	'zero'      => ['0', 0],
-	'empty'     => ['', 0],
-	'undefined' => ['undefined', 0],
-	'unset'     => [null, 0],
-]);
-
-test('gfrv keeps the uncast result when options or another filter are given', function () {
-	filter_request_var_int_reset('gfrv_int_probe', null);
-	expect(gfrv('gfrv_int_probe', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]))->toBeNull();
-
-	filter_request_var_int_reset('gfrv_int_probe', 'undefined');
-	expect(gfrv('gfrv_int_probe', FILTER_VALIDATE_INT, ['default' => -1]))->toBe(-1);
-
-	filter_request_var_int_reset('gfrv_int_probe', 'abc');
-	expect(gfrv('gfrv_int_probe', FILTER_DEFAULT))->toBe('abc');
+test('gfrv returns an int with the default filter and no options', function () {
+	$pipes   = [];
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/Core/FilterRequestVarInt.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	expect(is_resource($process))->toBeTrue();
+	$output = stream_get_contents($pipes[1]);
+	$errors = stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	expect(proc_close($process))->toBe(0)->and($errors)->toBe('');
+	expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(9);
 });

@@ -95,6 +95,16 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 		$flags[constant($found_rows_const)] = true;
 
+		/* Disable stacked (multi-) statements. Cacti issues one statement per
+		 * db_execute()/db_execute_prepared() call, so an injection into an
+		 * unparameterised query (an unescaped identifier, for example) cannot
+		 * append a second statement such as UPDATE settings SET value = ...
+		 * WHERE name = 'path_rrdtool', which would turn a read-only SQL
+		 * injection into settings-driven command execution. The resequencing
+		 * sites that used 'SET @seq = 0; UPDATE ...' now run the SET and the
+		 * UPDATE as two calls on the same connection. */
+		$flags[constant($mysql_attr . 'MULTI_STATEMENTS')] = false;
+
 		if ($db_ssl) {
 			if ($db_ssl_ca != '') {
 				if (file_exists($db_ssl_ca)) {
