@@ -54,6 +54,7 @@ load_functions($root . '/lib/data_query.php', [
 	'data_query_local_data', 'data_query_identity_complete', 'data_query_index_key',
 	'data_query_index_lookup', 'data_query_index_exists', 'data_query_index_cached',
 	'data_query_cache_collations', 'data_query_cache_compare', 'data_query_remote_result',
+	'data_query_snmp_agent_responds',
 ]);
 load_functions($root . '/lib/api_device.php', ['api_device_dq_remove']);
 load_functions($root . '/lib/poller.php', ['update_reindex_cache', 'poller_update_poller_reindex_from_buffer']);
@@ -171,6 +172,10 @@ function cacti_snmp_session_walk($session, $oid, $dummy = false, $max_repetition
 	if ($oid === '.1.2.2') return ['.1.2.2.1' => 'port1', '.1.2.2.2' => 'port2'];
 	throw new \RuntimeException('Unexpected walk ' . $oid);
 }
+function cacti_snmp_session_get($session, $oid, $strip_alpha = false) {
+	$GLOBALS['dq_gets'][] = $oid;
+	return $GLOBALS['dq_agent_uptime'];
+}
 function connect_fixture() {
 	global $database_sessions, $database_default, $database_hostname, $database_port;
 	$database_default = getenv('CACTI_DQ_DB_NAME') ?: 'cacti_dq_test';
@@ -224,6 +229,8 @@ function reset_fixture($count = 2) {
 	$GLOBALS['walks'] = array();
 	$GLOBALS['fail_second_walk'] = false;
 	$GLOBALS['dq_sessions'] = $GLOBALS['dq_purges'] = array();
+	$GLOBALS['dq_gets'] = array();
+	$GLOBALS['dq_agent_uptime'] = '12345';
 	unset($GLOBALS['dq_session_failure_size'], $GLOBALS['dq_automation_callback'], $GLOBALS['dq_reject_args']);
 	unset($GLOBALS['benchmark_walks']);
 	$inserts = array(

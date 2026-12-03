@@ -34,8 +34,8 @@
  *   Default is false.
  * @param bool $force Whether to force the re-indexing and cache updates. Default is false.
  *
- * @return mixed Returns false if the query fails. Returns null when a script or script server
- *   query completed successfully but legitimately returned no indexes. Returns true when the
+ * @return mixed Returns false if the query fails. Returns null when an SNMP, script or script
+ *   server query completed successfully but legitimately returned no indexes. Returns true when the
  *   host is down/disabled, or the result of the query execution otherwise.
  *
  * @global array $config      Global configuration array.
@@ -1011,13 +1011,29 @@ function query_debug_timer_stop($section, $message) {
 }
 
 /**
+ * An empty index walk is ambiguous: the table may be empty, or the agent may not
+ * have answered.  Treat the walk as a clean empty result only when the agent still
+ * answers a sysUpTime get on the same session.
+ *
+ * @param object $session The SNMP session used for the index walk.
+ *
+ * @return bool True when the agent responded.
+ */
+function data_query_snmp_agent_responds($session) {
+	$uptime = cacti_snmp_session_get($session, '.1.3.6.1.2.1.1.3.0');
+
+	return $uptime !== false && $uptime !== '' && $uptime !== 'U';
+}
+
+/**
  * Queries SNMP data for a specific host and SNMP query ID. Used as part of Cacti's lib
  * functionality.
  *
  * @param int $host_id The ID of the host to query.
  * @param int $snmp_query_id The ID of the SNMP query to execute.
  *
- * @return bool Returns true on success, or false on failure.
+ * @return bool|null Returns true on success, null when the agent responded but the index
+ *   table is empty, or false on failure.
  *
  * @throws Exception If there are issues with the SNMP session or query execution.
  */
@@ -1065,6 +1081,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 		$low_total  = INF;
 		$selected_session = false;
 		$selected_indexes = array();
+		$agent_responds   = false;
 
 		query_debug_timer_offset('data_query', __esc('Auto Bulk Walk Size Selected.'));
 
@@ -1089,6 +1106,10 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 			$total = $end - $start;
 			if (!cacti_sizeof($snmp_indexes) || $total > $low_total) {
+				if ($selected_session === false && !cacti_sizeof($snmp_indexes)) {
+					$agent_responds = data_query_snmp_agent_responds($session);
+				}
+
 				$session->close();
 				break;
 			} else {
@@ -1103,6 +1124,12 @@ function query_snmp_host($host_id, $snmp_query_id) {
 		}
 
 		if ($selected_session === false) {
+			if ($agent_responds) {
+				query_debug_timer_offset('data_query', __esc('No SNMP data returned, but the agent responded.  Nothing to index.'));
+
+				return null;
+			}
+
 			return false;
 		}
 
@@ -1156,8 +1183,17 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 	/* no data found; get out */
 	if (!cacti_sizeof($snmp_indexes)) {
-		query_debug_timer_offset('data_query', __esc('No SNMP data returned'));
+		$agent_responds = data_query_snmp_agent_responds($session);
 		$session->close();
+
+		if ($agent_responds) {
+			query_debug_timer_offset('data_query', __esc('No SNMP data returned, but the agent responded.  Nothing to index.'));
+
+			return null;
+		}
+
+		query_debug_timer_offset('data_query', __esc('No SNMP data returned'));
+
 		return false;
 	} else {
 		/* show list of indices found */
