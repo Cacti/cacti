@@ -18,7 +18,12 @@
  * numeric: saving 'normal' logged "contains an invalid value" and stored an empty value.
  */
 
-require_once dirname(__DIR__, 3) . '/lib/database.php';
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+// Load only the helper: other unit tests define global stubs for lib/database.php functions.
+if (!function_exists('db_column_type_is_numeric')) {
+	cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/database.php', 'db_column_type_is_numeric', '');
+}
 
 test('numeric column types are numeric', function () {
 	foreach (array(
