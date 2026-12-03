@@ -23,7 +23,7 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix SelectedItemsRoundTrip; do
+for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening SelectedItemsRoundTrip; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
@@ -55,6 +55,9 @@ if [[ -f tests/fixtures/Core/RraContainmentMatrix.php ]]; then
 fi
 if [[ -f tests/fixtures/Core/Boost/FailedDataSourceIsolation.php ]]; then
 	run_probe Boost/FailedDataSourceIsolation.php boost-failed-data-source-isolation
+fi
+if [[ -f tests/fixtures/Core/Rrd/TickFraction.php ]]; then
+	run_probe Rrd/TickFraction.php rrd-tick-fraction > /dev/null
 fi
 if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
 	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
@@ -113,6 +116,18 @@ if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/AutomationRuleFieldMatrix.php ]]; then
+	for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
+		run_probe AutomationRuleFieldMatrix.php "automation-rule-fields-$mode" "$mode"
+	done
+fi
+
+if [[ -f tests/fixtures/Core/GraphPermissionGates.php ]]; then
+	for mode in gates reports-denied properties-denied tree-denied; do
+		run_probe GraphPermissionGates.php "graph-permission-gates-$mode" "$mode"
+	done
+fi
+
 if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
 	for mode in html json text ajax allowed denied plugins; do
 		run_probe DisabledPluginAuthProbe.php "disabled-plugin-auth-$mode" "$mode"
@@ -125,7 +140,7 @@ run_probe DisplayAndValidation.php display-validation
 run_probe DisplayAndValidation.php input-method-save save
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill filter-dialog-theme table-column-widths; do
+for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi

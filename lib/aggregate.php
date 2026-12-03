@@ -434,9 +434,9 @@ function get_next_sequence(int $id, string $field, string $table_name, string $g
 			return $data['seq'];
 		}
 	} else {
-		$data = db_fetch_row("SELECT $field FROM $table_name WHERE $key_field = id");
+		$data = db_fetch_row_prepared("SELECT $field FROM $table_name WHERE $key_field = ?", [$id]);
 
-		return (int) $data[$field];
+		return (int) ($data[$field] ?? 1);
 	}
 }
 
@@ -483,8 +483,7 @@ function aggregate_is_pure_stacked_graph(int $_local_graph_id) : bool {
 function aggregate_is_stacked_graph(int $_local_graph_id) : bool {
 	cacti_log(__FUNCTION__ . ' local_graph: ' . $_local_graph_id, true, 'AGGREGATE', POLLER_VERBOSITY_DEVDBG);
 
-	$_pure_stacked_graph = false;
-	$_stacked_graph      = false;
+	$_stacked_graph = false;
 
 	if (!empty($_local_graph_id)) {
 		// fetch all AREA graph items
@@ -1084,7 +1083,7 @@ function aggregate_prune_graphs(int $local_graph_id = 0) : void {
 	$sql_params       = [];
 
 	if ($local_graph_id > 0) {
-		$sql_where    = 'AND pagi.local_graph_id = ?';
+		$sql_where    = 'AND ag.local_graph_id = ?';
 		$sql_params[] = $local_graph_id;
 	}
 
@@ -1093,20 +1092,28 @@ function aggregate_prune_graphs(int $local_graph_id = 0) : void {
 		pagi.aggregate_graph_id,
 		pagi.local_graph_id
 		FROM aggregate_graphs_items AS pagi
+		INNER JOIN aggregate_graphs AS ag
+		ON pagi.aggregate_graph_id = ag.id
 		LEFT JOIN graph_local AS gl
 		ON pagi.local_graph_id = gl.id
 		WHERE gl.id IS NULL
 		$sql_where",
 		$sql_params);
 
-	foreach ($pruneme as $p) {
-		$local_graph_ids[$p['local_graph_id']]      = $p['local_graph_id'];
-		$aggregate_graphs[$p['aggregate_graph_id']] = $p['aggregate_graph_id'];
+	if (cacti_sizeof($pruneme)) {
+		foreach ($pruneme as $p) {
+			$local_graph_ids[$p['local_graph_id']]      = (int) $p['local_graph_id'];
+			$aggregate_graphs[$p['aggregate_graph_id']] = (int) $p['aggregate_graph_id'];
+		}
 	}
 
 	if (cacti_sizeof($local_graph_ids)) {
+		$scope = ($local_graph_id > 0 && cacti_sizeof($aggregate_graphs))
+			? 'aggregate_graph_id IN (' . implode(',', $aggregate_graphs) . ') AND '
+			: '';
+
 		db_execute('DELETE FROM aggregate_graphs_items
-			WHERE local_graph_id IN (' . implode(',', $local_graph_ids) . ')');
+			WHERE ' . $scope . 'local_graph_id IN (' . implode(',', $local_graph_ids) . ')');
 	}
 
 	if (cacti_sizeof($aggregate_graphs) || $local_graph_id > 0) {

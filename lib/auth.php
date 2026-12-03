@@ -436,7 +436,8 @@ function get_basic_auth_username() : string|false {
 				}
 			}
 
-			if (!$found) {
+			// this runs on every request, so only log when signing in
+			if (!$found && !isset($_SESSION[SESS_USER_ID])) {
 				cacti_log("WARNING: Username $username not found in basic mapfile.", false, 'AUTH');
 			}
 		}
@@ -1469,10 +1470,16 @@ function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_whe
 
 	$hierarchy = [];
 
+	if (!cacti_sizeof($trees)) {
+		return [];
+	}
+
 	if ($tree_id > 0) {
-		if (cacti_sizeof($trees)) {
-			$sql_where .= ' AND gt.id IN (' . implode(', ', array_keys($trees)) . ')';
+		if (!isset($trees[$tree_id])) {
+			return [];
 		}
+
+		$sql_where .= " AND gt.enabled = 'on' AND gt.id IN (" . implode(', ', array_keys($trees)) . ')';
 
 		$hierarchy = db_fetch_assoc("SELECT gti.graph_tree_id AS tree_id, gti.id, gti.title, gti.host_id, gti.site_id,
 			gti.local_graph_id, gti.host_grouping_type, h.description AS hostname, s.name AS sitename
@@ -1485,7 +1492,7 @@ function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_whe
 			ON gti.site_id=s.id
 			$sql_where
 			ORDER BY gti.position");
-	} elseif (cacti_sizeof($trees)) {
+	} else {
 		$hierarchy = db_fetch_assoc("SELECT gt.id AS tree_id, '0' AS id, gt.name AS title, '0' AS host_id, '0' AS site_id,
 			'0' AS local_graph_id, '1' AS host_grouping_type, '' AS hostname, '' AS sitename
 			FROM graph_tree AS gt
@@ -2864,6 +2871,15 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		}
 	}
 
+	$tree_rows = -1;
+	$trees     = get_allowed_trees(false, false, '', '', '', $tree_rows, $user_id);
+
+	if (!cacti_sizeof($trees)) {
+		$total_rows = 0;
+
+		return [];
+	}
+
 	$simple_perms = get_simple_device_perms($user_id);
 
 	// get policies for all groups and user
@@ -2872,34 +2888,26 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 	$sql_hosts_where = '';
 
 	if (!$simple_perms) {
-		$hosts = get_allowed_devices('', 'description', '', $total_rows);
+		$host_rows = -1;
+		$hosts     = get_allowed_devices('', 'description', '', $host_rows, $user_id);
+		$hosts     = cacti_sizeof($hosts) ? array_rekey($hosts, 'id', 'description') : [];
 
-		if (cacti_sizeof($hosts)) {
-			$hosts = array_rekey($hosts, 'id', 'description');
-		}
-
-		$tree_hosts = db_fetch_assoc("SELECT DISTINCT h.id, h.description
+		$tree_hosts = db_fetch_assoc('SELECT DISTINCT h.id, h.description
 			FROM graph_tree_items AS gti
 			INNER JOIN graph_tree AS gt
 			ON gti.graph_tree_id = gt.id
 			INNER JOIN host AS h
 			ON gti.host_id = h.id
-			WHERE gti.host_id > 0
-			AND $sql_where", false);
+			WHERE gti.host_id > 0' .
+			($sql_where != '' ? " AND $sql_where" : ''), false);
 
-		if (cacti_sizeof($tree_hosts)) {
-			$tree_hosts = array_rekey($tree_hosts, 'id', 'description');
-		}
+		$tree_hosts = cacti_sizeof($tree_hosts) ? array_rekey($tree_hosts, 'id', 'description') : [];
+		$hosts      = array_intersect_key($hosts, $tree_hosts);
 
-		if (!is_array($tree_hosts)) {
-			$tree_hosts = [];
-		}
-
-		$hosts = array_intersect_key($hosts, $tree_hosts);
-
-		if (cacti_sizeof($hosts) > 0) {
-			$sql_hosts_where =  'AND h.id IN (' . implode(',', array_keys($hosts)) . ')';
-		}
+		// fail closed when no permitted device is on a permitted tree
+		$sql_hosts_where = cacti_sizeof($hosts) > 0
+			? 'AND h.id IN (' . implode(',', array_keys($hosts)) . ')'
+			: 'AND 1 = 0';
 	}
 
 	$i          = 0;
@@ -3101,15 +3109,32 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 	}
 
 	if ($site_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . " s.id=$site_id";
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' s.id=' . (int) $site_id;
 	}
 
 	$auth_method = read_config_option('auth_method');
 
-	if (isset($_SESSION[SESS_USER_ID]) && $user_id == 0) {
-		$user_id = $_SESSION[SESS_USER_ID];
-	} else {
-		return [];
+	if ($auth_method > 0 && $user_id == 0) {
+		if (!isset($_SESSION[SESS_USER_ID])) {
+			return [];
+		}
+
+		$user_id = (int) $_SESSION[SESS_USER_ID];
+	}
+
+	// with per-device permissions, only list sites holding a permitted device
+	if ($auth_method != 0 && !get_simple_device_perms($user_id)) {
+		$host_rows = -1;
+		$hosts     = get_allowed_devices('', '', '', $host_rows, $user_id);
+
+		if (!cacti_sizeof($hosts)) {
+			$total_rows = 0;
+
+			return [];
+		}
+
+		$host_ids   = array_map('intval', array_column($hosts, 'id'));
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'h.id IN (' . implode(', ', $host_ids) . ')';
 	}
 
 	$sites = db_fetch_assoc("SELECT s.id, s.name
@@ -4010,6 +4035,49 @@ function basic_auth_login_process(string $username) : array {
 }
 
 /**
+ * Tells whether an LDAP DN search failed because the directory rejected the
+ * search account (Specific Searching DN and password), or because that
+ * account is not configured. The user's own password is not checked by the
+ * search, so these failures are configuration errors rather than login attempts.
+ *
+ * @param mixed $response The response from Ldap::Search().
+ *
+ * @return bool True when the search account was rejected or is not configured.
+ */
+function auth_ldap_search_account_failed(mixed $response) : bool {
+	if (!is_array($response) || !isset($response['error_num'])) {
+		return false;
+	}
+
+	return in_array((int) $response['error_num'], [1, 16], true);
+}
+
+/**
+ * Records a rejected or missing LDAP search account as a critical error and
+ * notifies the primary administrator, at most once an hour.
+ *
+ * @param string $source     The authentication source, for example the Login Provider name.
+ * @param string $error_text The directory error text.
+ *
+ * @return string The message to show the user.
+ */
+function auth_ldap_search_account_rejected(string $source, string $error_text) : string {
+	cacti_log(sprintf('CRITICAL: The LDAP search account for %s was rejected or is not configured, so no LDAP user can log in: %s', $source, $error_text), false, 'AUTH');
+
+	// Notify once an hour rather than on every login attempt.
+	$last_alert = (int) read_config_option('ldap_search_account_alert', true);
+
+	if ($last_alert < time() - 3600) {
+		set_config_option('ldap_search_account_alert', time());
+
+		admin_email(__('Cacti LDAP Search Account Error'),
+			__('The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s', html_escape($source), html_escape($error_text)));
+	}
+
+	return __('Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support.');
+}
+
+/**
  * Login through a Login Provider (LDAP, Active Directory, SAML2, or OpenID).
  *
  * SAML2 and OpenID are redirect-only flows and cannot authenticate from a
@@ -4444,8 +4512,9 @@ function cacti_decrypt_secret_with_key(string $ciphertext, string $key) : string
 }
 
 /**
- * Expires persistent authentication tokens for all group members and sets a
- * flag so logged-in members reload their permissions from the database.
+ * Expires persistent authentication tokens and cached permission rows for all
+ * group members and sets a flag so logged-in members reload their permissions
+ * from the database.
  *
  * @param int $group_id The ID of the group whose users' permissions need to be reset.
  *
@@ -4465,6 +4534,9 @@ function reset_group_perms(int $group_id) : void {
 			WHERE user_id IN ($placeholders)",
 			$user_ids);
 
+		db_execute_prepared("DELETE FROM user_auth_row_cache
+			WHERE user_id IN ($placeholders)", $user_ids);
+
 		db_execute_prepared("UPDATE user_auth
 			SET reset_perms=FLOOR(RAND() * 4294967295) + 1
 			WHERE id IN ($placeholders)",
@@ -4473,8 +4545,9 @@ function reset_group_perms(int $group_id) : void {
 }
 
 /**
- * Expires persistent authentication tokens and sets a flag for all users logged
- * in as this user that their permissions need to be reloaded from the database.
+ * Expires persistent authentication tokens and cached permission rows and sets
+ * a flag for all users logged in as this user that their permissions need to
+ * be reloaded from the database.
  *
  * @param int $user_id The ID of the user whose permissions are to be reset.
  *
@@ -4483,12 +4556,15 @@ function reset_group_perms(int $group_id) : void {
 function reset_user_perms(int $user_id) : void {
 	db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$user_id]);
 
+	db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', [$user_id]);
+
 	db_execute_prepared('UPDATE user_auth
 		SET reset_perms=FLOOR(RAND() * 4294967295) + 1
 		WHERE id = ?',
 		[$user_id]);
 
-	if ($user_id == $_SESSION[SESS_USER_ID]) {
+	// the command line has no session to refresh
+	if (isset($_SESSION[SESS_USER_ID]) && $user_id == $_SESSION[SESS_USER_ID]) {
 		kill_session_var(SESS_USER_REALMS);
 		kill_session_var(OPTIONS_USER);
 		kill_session_var(OPTIONS_WEB);
