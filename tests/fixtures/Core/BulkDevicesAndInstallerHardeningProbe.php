@@ -365,6 +365,7 @@ function extension_loaded($ext) {
 \cacti_fixture_source_function($root . '/lib/snmp.php', 'cacti_snmp_getnext', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/snmp.php', 'cacti_snmp_walk', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/database.php', '_db_replace', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/database.php', 'db_column_type_is_numeric', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/database.php', 'sql_save', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/api_device.php', 'api_device_save', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/host_templates.php', 'form_actions', __NAMESPACE__);
