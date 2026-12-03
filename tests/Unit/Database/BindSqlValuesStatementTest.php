@@ -266,8 +266,12 @@ test('spikekill binds keyed template lists as a list', function () : void {
 
 	expect(kill_spikes([5 => '1', 9 => '3'], $found))->toBe(2)
 		->and($found)->toBe(2)
-		->and(only_query()[1])->toBe(['1', '3'])
 		->and($GLOBALS['bind_sql_unit']['commands'])->toHaveCount(2);
+
+	[$sql, $params] = only_query();
+	expect($params)->toBe(['1', '3'])
+		->and($sql)->toStartWith('SELECT DISTINCT rrd_path')
+		->and(preg_replace('/\s+/', ' ', $sql))->toEndWith('WHERE gt.id IN (?,?)');
 });
 
 test('plugin dependency lookup binds the LIKE pattern', function () : void {
