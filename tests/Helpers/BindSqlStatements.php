@@ -70,7 +70,7 @@ final class ServedSource {
 
 /** Everything the stubs below were asked to run, in order. */
 final class Recorder {
-	/** @var array<int, array{0: string, 1: string, 2: array<int, mixed>}> */
+	/** @var array<int, array{0: string, 1: string, 2: array<int, mixed>, 3: mixed}> function, SQL, values, connection */
 	public static array $queries = [];
 
 	/** @var array<int, mixed> results handed to the next fetch calls */
@@ -89,10 +89,11 @@ final class Recorder {
 		self::$request = [];
 	}
 
-	public static function record(string $function, string $sql, array $params, mixed $default) : mixed {
-		self::$queries[] = [$function, $sql, $params];
+	public static function record(string $function, string $sql, array $params, mixed $default, mixed $connection = false) : mixed {
+		self::$queries[] = [$function, $sql, $params, $connection];
 
-		return self::$results === [] ? $default : array_shift(self::$results);
+		// only fetches consume queued results; a write always succeeds
+		return $function === 'db_execute_prepared' || self::$results === [] ? $default : array_shift(self::$results);
 	}
 }
 
@@ -177,20 +178,50 @@ function run_statements(string $file, array $needles, array $locals = []) : arra
 	return get_defined_vars();
 }
 
+/**
+ * Defines the named function from its real file in this namespace, keeping its
+ * line numbers, so a function body can run against the stubs below.
+ */
+function load_function(string $file, string $name) : void {
+	if (function_exists(__NAMESPACE__ . '\\' . $name)) {
+		return;
+	}
+
+	$path   = dirname(__DIR__, 2) . '/' . $file;
+	$source = file_get_contents($path);
+
+	if (preg_match_all('/^function ' . preg_quote($name, '/') . '\(.*?^\}/ms', $source, $match, PREG_OFFSET_CAPTURE) !== 1) {
+		throw new \RuntimeException('Cannot locate function ' . $name);
+	}
+
+	[$code, $offset] = $match[0][0];
+	ServedSource::$files[$path] = '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($source, 0, $offset), "\n")) . $code;
+
+	stream_wrapper_unregister('file');
+	stream_wrapper_register('file', ServedSource::class);
+
+	try {
+		include $path;
+	} finally {
+		stream_wrapper_restore('file');
+		unset(ServedSource::$files[$path]);
+	}
+}
+
 function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false, $execute_name = 'Exec', $default_value = true, $return_func = 'no_return_function', $return_params = [], $redact = false) {
-	return Recorder::record('db_execute_prepared', $sql, $params, true);
+	return Recorder::record('db_execute_prepared', $sql, $params, true, $db_conn);
 }
 
 function db_fetch_cell_prepared($sql, $params = [], $col_name = '', $log = true, $db_conn = false) {
-	return Recorder::record('db_fetch_cell_prepared', $sql, $params, 1);
+	return Recorder::record('db_fetch_cell_prepared', $sql, $params, 1, $db_conn);
 }
 
 function db_fetch_row_prepared($sql, $params = [], $log = true, $db_conn = false) {
-	return Recorder::record('db_fetch_row_prepared', $sql, $params, []);
+	return Recorder::record('db_fetch_row_prepared', $sql, $params, [], $db_conn);
 }
 
 function db_fetch_assoc_prepared($sql, $params = [], $log = true, $db_conn = false) {
-	return Recorder::record('db_fetch_assoc_prepared', $sql, $params, []);
+	return Recorder::record('db_fetch_assoc_prepared', $sql, $params, [], $db_conn);
 }
 
 function header($header) {
@@ -199,4 +230,23 @@ function header($header) {
 
 function get_nfilter_request_var($name, $default = '') {
 	return Recorder::$request[$name] ?? $default;
+}
+
+function read_config_option($config_name, $force = false) {
+	return Recorder::$request['config'][$config_name] ?? '';
+}
+
+function api_plugin_hook_function($name, $parm = null) {
+	return $parm;
+}
+
+function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
+}
+
+function poller_push_to_remote_db_connect($device_or_poller, $is_poller = false) {
+	return Recorder::$request['remote'] ?? false;
+}
+
+function api_data_source_cache_crc_update($poller_id, $variable = 'poller_replicate_data_source_cache_crc') {
+	Recorder::$request['crc'][] = $poller_id;
 }
