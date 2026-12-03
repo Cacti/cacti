@@ -53,7 +53,8 @@ function __(\$t, ...\$a) { return \$t; }
 function html_escape(\$s) { return htmlspecialchars((string) \$s, ENT_QUOTES, 'UTF-8'); }
 function cacti_sizeof(\$v) { return is_array(\$v) ? count(\$v) : 0; }
 function cacti_version_compare(\$a, \$b, \$op) { return version_compare(\$a, \$b, \$op); }
-function cacti_log(\$m, \$o = false, \$f = '', \$l = 0) {}
+\$GLOBALS['logs'] = array();
+function cacti_log(\$m, \$o = false, \$f = '', \$l = 0) { \$GLOBALS['logs'][] = \$m; }
 function update_replication_crc(\$i, \$k) {}
 
 function db_get_table_column_types(\$table) {
@@ -205,7 +206,27 @@ function run_dq_preview(array \$graphs) : array {
 \$rrdChangedGraph['rrd']['item_0']['snmp_field_name']    = 'ifHCInOctets';
 \$rrdChanged                                             = run_dq_preview(array('hash_110103bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' => \$rrdChangedGraph));
 
+/* a new query graph whose data templates are not in the database yet must not log or flag unmet dependencies */
+\$newWithRrd = run_dq_preview(array(
+	'hash_110103bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' => \$baseGraph,
+	'hash_110103eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee' => array(
+		'name'              => 'In/Out Unicast Packets',
+		'graph_template_id' => 'hash_000103dddddddddddddddddddddddddddddddd',
+		'rrd'               => array(
+			'item_0' => array(
+				'data_template_id'     => 'hash_010103' . str_repeat('9', 32),
+				'data_template_rrd_id' => 'hash_080103' . str_repeat('8', 32),
+				'snmp_field_name'      => 'ifInUcastPkts',
+			),
+		),
+		'sv_graph'          => '',
+		'sv_data_source'    => '',
+	),
+));
+
 print json_encode(array(
+	'logs'        => \$GLOBALS['logs'],
+	'newWithRrd'  => \$newWithRrd,
 	'unchanged'  => \$unchanged,
 	'renamed'    => \$renamed,
 	'added'      => \$added,
@@ -223,7 +244,10 @@ PHP);
 	expect($exitCode)->toBe(0, $raw);
 
 	$data = json_decode($raw, true);
-	expect($data['unchanged']['type'])->toBe('unchanged')
+	expect($data['logs'])->toBe(array())
+		->and($data['newWithRrd']['dep'] ?? array())->not->toContain('unmet')
+		->and(implode("\n", $data['newWithRrd']['differences']))->toContain('Table: snmp_query_graph, Column: name, New Value: In/Out Unicast Packets, Old Value: New')
+		->and($data['unchanged']['type'])->toBe('unchanged')
 		->and($data['unchanged']['differences'] ?? array())->toBe(array())
 		->and($data['renamed']['type'])->toBe('updated')
 		->and(implode("\n", $data['renamed']['differences']))->toContain('Table: snmp_query_graph, Column: name, New Value: In/Out Bits (64-bit Counters), Old Value: In/Out Bits')

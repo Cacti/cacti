@@ -1478,8 +1478,9 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 				$hash_cache['data_query_graph'][$parsed_hash['hash']] = $_data_query_graph_id;
 			}
 
-			/* import into: snmp_query_graph_rrd */
-			if (isset($item_array['rrd']) && is_array($item_array['rrd'])) {
+			/* import into: snmp_query_graph_rrd; a preview of a new query graph has nothing to diff and
+			   its data template hashes are not in the database yet, so do not resolve them */
+			if (isset($item_array['rrd']) && is_array($item_array['rrd']) && (!$preview_only || !empty($_data_query_graph_id))) {
 				foreach ($item_array['rrd'] as $sub_item_hash => $sub_item_array) {
 					unset($save);
 					$save['snmp_query_graph_id']  = $data_query_graph_id;
