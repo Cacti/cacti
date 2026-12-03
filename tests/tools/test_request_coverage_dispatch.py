@@ -58,7 +58,7 @@ class RequestDispatchTest(unittest.TestCase):
 
     def test_ui_messages_run_their_rendering_probes(self):
         self.dispatch('link.php', 'ExternalLinkMessage.php')
-        self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'MessageFormatting.php'])
+        self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'PluginSetupConfigScope.php', 'MessageFormatting.php'])
 
     def test_host_change_runs_the_reindex_command_probe(self):
         self.dispatch('host.php', ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php'])
