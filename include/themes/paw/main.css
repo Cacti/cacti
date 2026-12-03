@@ -529,7 +529,6 @@ label {
 	display: block;
 	padding: 2px 15px 2px 15px;
 	font-size: 14px;
-	font-weight: light;
 	color: rgba(0,0,0,0.9);
 	text-decoration: none;
 }
@@ -559,7 +558,6 @@ label {
 	display: block;
 	padding: 2px 15px 2px 15px;
 	font-size: 14px;
-	font-weight: light;
 	color: rgba(0,0,0,0.9);
 	text-decoration: none;
 }
@@ -991,7 +989,6 @@ legend {
 	padding: 10px 3px;
 	display: inline-block;
 	vertical-align: top;
-	align-self: left;
 	z-index: 4;
 	height: 100%;
 	height: 200px;

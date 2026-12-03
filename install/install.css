@@ -113,7 +113,7 @@ label {
 }
 
 .cactiInstallSectionCode, .cactiInstallSqlResults {
-	font-family: consolas,courier new;
+	font-family: consolas, 'Courier New', monospace;
 	border: 1px dashed #999;
 	margin: 10px;
 	padding: 5px;
@@ -219,8 +219,6 @@ label {
 }
 
 .cactiInstallSectionNote {
-	font-family: consolas;
-	font-family: courier-new;
 	font-family: monospace;
 	font-style: italic;
 }
@@ -253,8 +251,6 @@ label {
 	left: 50%;
 	top: 45%;
 	z-index: 1;
-	width: 150px;
-	height: 150px;
 	margin: -75px 0 0 -75px;
 	border: 16px solid #f3f3f3;
 	border-radius: 50%;
