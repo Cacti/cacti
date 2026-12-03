@@ -10,6 +10,7 @@ Backported changes
 -issue#8653: Keep quoted Windows data query paths intact and reject unsupported paths before running or caching them
 -issue#8839: Use non-backtracking Log Viewer regex search: supports grouping, alternatives, character classes, anchors, and basic quantifiers; unsupported PCRE constructs are treated as literal text.
 -issue#8853: Run Log Viewer regex searches through PCRE under a match limit instead of stepping every byte in PHP, keeping the NFA for lines that reach the limit, and parse the matcher on PHP 7.0
+-issue#8952: Draw a stored zero in text, path and font fields instead of replacing it with the field default
 -issue#9021: Keep graphs without a graph template in device and tree reports when the report owner cannot see any graph template
 -issue#9037: Exercise maintenance release archives and upgrades on supported PHP versions
 -issue#9041: Run the browser fixture on PHP 8.1 and exclude local configuration from Docker test images
