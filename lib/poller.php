@@ -2230,6 +2230,10 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 		$data = db_fetch_assoc('SELECT * FROM user_auth_group_realm');
 		replicate_out_table($rcnn_id, $data, 'user_auth_group_realm', $remote_poller_id);
 
+		$data = db_fetch_assoc('SELECT * FROM user_auth_perms');
+		$data = is_array($data) ? $data : [];
+		replicate_out_table($rcnn_id, $data, 'user_auth_perms', $remote_poller_id);
+
 		$data = db_fetch_assoc('SELECT * FROM user_auth_realm');
 		replicate_out_table($rcnn_id, $data, 'user_auth_realm', $remote_poller_id);
 
