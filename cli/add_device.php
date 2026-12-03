@@ -308,7 +308,6 @@ if (cacti_sizeof($parms)) {
 				}
 
 				break;
-			case '--version':
 			case '-V':
 			case '-v':
 				display_version();

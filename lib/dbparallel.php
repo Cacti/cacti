@@ -514,14 +514,6 @@ function db_query_parallelize(string $sql, bool $log = true, mixed $db_conn = fa
 					$bits  = explode('AS', $o);
 					$alias = trim($bits[1]);
 				}
-
-				if ($aggregate == 'AVG') {
-					// Handle AVG Aggregator
-				} elseif ($aggregate == 'COUNT') {
-					// Handle COUNT Aggregator
-				} else {
-					// Handle Aggregators MIN, MAX, SUM
-				}
 			}
 
 			$inner .= ($inner != '' ? ', ' : '') . $outer[$index];
