@@ -286,6 +286,14 @@ foreach ([TREE_ITEM_TYPE_HOST => 'WHERE h.id=7 ', TREE_ITEM_TYPE_GRAPH => 'WHERE
 check($GLOBALS['fixture_filters'] === [], 'The header lookup applied the match filter again');
 check(count($GLOBALS['fixture_messages']) === 2 && $GLOBALS['fixture_messages'][0][0] === 'sql_injection', 'A credential header was not refused');
 
+// The tree creation preview reads each header through the same expression.
+$previewBlock = '/^(\t\$source_sql = automation_tree_header_field_sql\(\$item\[\'field\'\], \(int\) \$leaf_type\);\n.*?\n\t\}\n)/ms';
+$GLOBALS['fixture_messages'] = [];
+$preview = \cacti_fixture_source_block($root . '/lib/api_automation.php', __NAMESPACE__, $previewBlock, ['item' => ['field' => 'hsc.ifAlias'], 'leaf_type' => (string) TREE_ITEM_TYPE_GRAPH]);
+check(str_contains($preview['sql_field'], 'hsc_f.snmp_index = gl.snmp_index') && str_ends_with($preview['sql_field'], ' AS source '), 'The preview did not read the cached header from the graph index');
+$preview = \cacti_fixture_source_block($root . '/lib/api_automation.php', __NAMESPACE__, $previewBlock, ['item' => ['field' => 's.snmp_community'], 'leaf_type' => (string) TREE_ITEM_TYPE_HOST]);
+check($preview['sql_field'] === '"SQL Injection" AS source ' && count($GLOBALS['fixture_messages']) === 1, 'The preview did not refuse a credential header');
+
 // The graph match query keeps a space between its last join and WHERE.
 $GLOBALS['fixture_assoc'] = [];
 get_matching_graphs(['id' => 3], AUTOMATION_RULE_TYPE_TREE_MATCH, 'gl.id=7');
