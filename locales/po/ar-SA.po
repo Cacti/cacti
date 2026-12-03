@@ -10754,6 +10754,24 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "عند استخدام المصادقة الأساسية ، إذا كان الحساب الأساسي بحاجة إلى أن تتم ترجمته إلى حساب تسجيل دخول مختلف ، يمكنك تحديد ملف CSV هنا لتعيين الحساب الأساسي لحساب تسجيل الدخول المطلوب."
 
 #: include/global_settings.php
+#, fuzzy
+#| msgid "Web Basic Authentication"
+msgid "Enable Basic Authentication Logout"
+msgstr "مصادقة الويب الأساسية"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr "متطلبات تعقيد حساب محلي"
 
@@ -13195,7 +13213,7 @@ msgstr "مسجل دخول كـ %s"
 msgid "Edit Profile"
 msgstr "تحرير الملف الشخصي"
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr "تسجيل خروج"
 
@@ -17109,6 +17127,22 @@ msgstr "تسجيل الخروج التلقائي"
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr "يرجى إغلاق المتصفح أو %1$sتسجيل الدخول مجدداً%2$s"
+
+#: logout.php
+#, fuzzy
+#| msgid "You have been logged out of Cacti due to a session timeout."
+msgid "You have been logged out of Cacti."
+msgstr "لقد تم تسجيل خروجك من Cacti بسبب انتهاء مهلة الجلسة."
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+#, fuzzy
+#| msgid "Please close your browser or %sLogin Again%s"
+msgid "Please close your browser window to complete the logout."
 msgstr "يرجى إغلاق المتصفح أو %1$sتسجيل الدخول مجدداً%2$s"
 
 #: logout.php utilities.php
