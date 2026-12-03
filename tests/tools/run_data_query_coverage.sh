@@ -2,8 +2,9 @@
 # Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 #
 # Runs the data query discovery and reindex MariaDB tests with request coverage.
-# They load lib/data_query.php, lib/poller.php, lib/api_device.php and the
-# poller_commands.php worker as source slices, which a PHPUnit coverage report
+# They load lib/data_query.php, lib/poller.php, lib/api_device.php, the
+# poller_commands.php worker and cacti_snmp_session_walk() from lib/snmp.php as
+# source slices, which a PHPUnit coverage report
 # cannot attribute to the real files; RequestCoverage maps the slices back.
 # Each test process, including the child fixtures, writes one report into the
 # output directory. Needs the disposable cacti_dq_test database (CACTI_DQ_DB_*).

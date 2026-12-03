@@ -107,7 +107,7 @@ load_functions($root . '/lib/data_query.php', [
 	'data_query_index_lookup', 'data_query_index_exists', 'data_query_cached_indexes',
 	'data_query_cache_collations', 'data_query_cache_compare', 'data_query_remote_result',
 	'data_query_snmp_walk_empty', 'oid_index_should_strip_trailing_zero_padding',
-	'oid_index_strip_trailing_zero_padding',
+	'oid_index_strip_trailing_zero_padding', 'data_query_rewrite_indexes',
 ]);
 load_functions($root . '/lib/api_device.php', ['api_device_dq_remove']);
 load_functions($root . '/lib/poller.php', ['update_reindex_cache', 'poller_update_poller_reindex_from_buffer']);
@@ -460,6 +460,18 @@ function cacti_snmp_session_get($session, $oid, $strip_alpha = false) {
 	return $GLOBALS['dq_get_values'][$oid] ?? '2';
 }
 
+// lib/snmp.php defines these; it is not loaded, so the GET paths that choose an output format resolve them here.
+const SNMP_STRING_OUTPUT_GUESS = 1;
+const SNMP_STRING_OUTPUT_ASCII = 2;
+const SNMP_STRING_OUTPUT_HEX   = 3;
+
+// Like the real cacti_snmp_get(), a failed request returns 'U'.
+function cacti_snmp_get(...$args) {
+	$GLOBALS['dq_gets'][] = $args[2];
+
+	return $GLOBALS['dq_get_values'][$args[2]] ?? '2';
+}
+
 function connect_fixture() : void {
 	global $database_sessions, $database_default, $database_hostname, $database_port;
 
@@ -625,3 +637,29 @@ function worker_fixture(?float $started = null) : void {
 		unlink($temporary);
 	}
 }
+
+/*
+ * The production cacti_snmp_session_walk(), loaded on its own so a test can
+ * check the walk status it records for data_query_snmp_walk_empty(). Only the
+ * ext-snmp call and its logging are replaced.
+ */
+
+namespace Cacti\Test\DataQuery\SnmpWalk;
+
+const SNMP_STRING_OUTPUT_GUESS = 1;
+
+function cacti_snmp_session_call($session, $method, $args, &$warning, $fallback_handler = null) {
+	$warning = $GLOBALS['dq_walk_warning'];
+
+	return $GLOBALS['dq_walk_result'];
+}
+
+function cacti_snmp_log_session_error($session, $info, $oid, $warning = '') {
+	$GLOBALS['dq_walk_errors'][] = $warning;
+}
+
+function format_snmp_string($string, $snmp_oid_included = false, $value_output_format = SNMP_STRING_OUTPUT_GUESS, $strip_alpha = false) {
+	return $string;
+}
+
+\cacti_fixture_source_function($GLOBALS['dq_source_root'] . '/lib/snmp.php', 'cacti_snmp_session_walk', __NAMESPACE__);

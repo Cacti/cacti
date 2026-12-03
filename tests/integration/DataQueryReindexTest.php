@@ -708,6 +708,52 @@ test('a failed identity GET retains the previous cache, but an empty value does 
 	'empty value' => ['', true],
 ]);
 
+test('every SNMP GET path keeps a failed identity from replacing the cache', function ($field, $failure) {
+	sql('UPDATE data_input SET type_id=?', [DATA_INPUT_TYPE_SNMP_QUERY]);
+	$before         = cache_snapshot();
+	$GLOBALS['xml'] = ['oid_index' => '.1.2.1', 'index_order' => 'ifName', 'fields' => [
+		'ifName' => $field + ['direction' => 'input', 'method' => 'get', 'oid' => '.1.2.2'],
+	]];
+	$GLOBALS['benchmark_walks'] = ['.1.2.1' => ['.1.2.1.1' => '1', '.1.2.1.2' => '2']];
+	$GLOBALS['dq_get_values']   = ['.1.2.2.1' => 'port1', '.1.2.2.2' => $failure];
+
+	expect(query_snmp_host(1, 1))->toBeFalse()
+		->and(cache_snapshot())->toBe($before)
+		->and(end($GLOBALS['dq_logs']))->toContain('identity field [ifName] is missing for index [2]');
+
+	$GLOBALS['dq_get_values']['.1.2.2.2'] = 'port2';
+
+	expect(query_snmp_host(1, 1))->toBeTrue()
+		->and(sql("SELECT field_value FROM host_snmp_cache WHERE field_name='ifName' ORDER BY snmp_index")->fetchAll(\PDO::FETCH_COLUMN))->toBe(['port1', 'port2']);
+})->with([
+	'session regexp'       => [['source' => 'VALUE/REGEXP:^(.*)$'], false],
+	'output format value'  => [['source' => 'value', 'output_format' => 'ascii'], 'U'],
+	'output format regexp' => [['source' => 'VALUE/REGEXP:^(.*)$', 'output_format' => 'hex'], 'U'],
+	'rewrite index'        => [['source' => 'VALUE/REGEXP:^(.*)$', 'rewrite_index' => '|index|'], 'U'],
+]);
+
+test('the SNMP walk wrapper records a failed walk for the empty table check', function () {
+	$session = new class extends FixtureNativeSnmpSession {
+		public $info = ['hostname' => 'fixture.invalid', 'timeout' => 500];
+
+		public $value_output_format = 1;
+	};
+
+	$session->bulk_walk_size    = 10;
+	$GLOBALS['dq_walk_result']  = false;
+	$GLOBALS['dq_walk_warning'] = 'Could not open snmp connection';
+
+	expect(SnmpWalk\cacti_snmp_session_walk($session, '.1.2.1'))->toBe([])
+		->and($session->walk_failed)->toBeTrue()
+		->and(data_query_snmp_walk_empty($session))->toBeFalse();
+
+	$GLOBALS['dq_walk_result'] = ['.1.2.1.1' => '1'];
+
+	expect(SnmpWalk\cacti_snmp_session_walk($session, '.1.2.1'))->toBe(['.1.2.1.1' => '1'])
+		->and($session->walk_failed)->toBeFalse()
+		->and(data_query_snmp_walk_empty($session))->toBeTrue();
+});
+
 test('a walk whose filters exclude every index acknowledges the request and keeps the cache', function () {
 	$before = cache_snapshot();
 	empty_snmp_index_fixture(10, [0, '']);
