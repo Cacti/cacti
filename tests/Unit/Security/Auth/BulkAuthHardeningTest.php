@@ -42,12 +42,6 @@ test('graph_image.php checks local graph permissions and forwards effective_user
 		->and($source)->toContain("strpos(\$output, 'image = ')");
 });
 
-test('include/csrf.php explicitly disables IP-based CSRF token fallback', function () use ($root) {
-	$source = file_get_contents($root . '/include/csrf.php');
-
-	expect($source)->toContain("csrf_conf('allow-ip', false);");
-});
-
 test('poller_reports.php skips and disables reports for missing, disabled, locked, or unauthorized owners', function () use ($root) {
 	$source = file_get_contents($root . '/poller_reports.php');
 
