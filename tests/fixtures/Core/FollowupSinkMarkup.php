@@ -98,6 +98,7 @@ $root = dirname(__DIR__, 3);
 \cacti_fixture_source_function($root . '/lib/html_form.php', 'form_continue_confirmation', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/html.php', 'html_graph_area', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/html.php', 'html_escape_attr', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_js_encode', __NAMESPACE__);
 
 function fsm_assert(bool $ok, string $message) : void {
 	if (!$ok) {
@@ -122,7 +123,7 @@ foreach (['sp_entity_id', 'oidc_redirect_uri'] as $name) {
 
 // A missing action id falls back to 1 under the key the form later reads.
 $form_data = [
-	'general' => ['page' => 'x.php', 'actions' => [], 'optvar' => 'drp_action', 'item_array' => [3], 'item_list' => '', 'eaction' => 'save_me'],
+	'general' => ['page' => 'x.php', 'actions' => ['1' => 'Go'], 'optvar' => 'drp_action', 'item_array' => [3], 'item_list' => '', 'eaction' => 'save_me'],
 	'options' => ['1' => ['message' => 'Go', 'cont' => 'Go']],
 ];
 ob_start();
