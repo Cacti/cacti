@@ -1,5 +1,17 @@
 msgid ""
-msgstr "Project-Id-Version: Cacti\nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-04 11:45-0800\nPO-Revision-Date: 2026-11-26 05:53+0000\nLast-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\nLanguage-Team: Bulgarian <https://translate.cacti.net/projects/cacti/core-v1-2-x/bg/>\nLanguage: bg-BG\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr ""
+"Project-Id-Version: Cacti\n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
+"PO-Revision-Date: 2026-11-26 05:53+0000\n"
+"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
+"Language-Team: Bulgarian <https://translate.cacti.net/projects/cacti/core-v1-2-x/bg/>\n"
+"Language: bg-BG\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: about.php include/global_arrays.php lib/html.php
 msgid "About Cacti"
@@ -154,7 +166,6 @@ msgstr "Избраните обобщени графики представля�
 msgid "In order to migrate the Aggregate Graphs below to a Template based Aggregate, they must only be using one Graph Template.  Please press 'Return' and then select only Aggregate Graph that utilize the same Graph Template."
 msgstr "За да мигрират агрегираните графики по-долу към съвкупност от шаблони, те трябва да използват само един графичен шаблон. Моля, натиснете 'Return' и след това изберете само агрегираща графика, която използва един и същ шаблон на графиката."
 
-
 #: aggregate_graphs.php auth_changepassword.php auth_profile.php
 #: automation_networks.php automation_snmp.php graphs.php host.php
 #: include/auth.php lib/api_aggregate.php lib/html_form.php
@@ -190,7 +201,6 @@ msgstr "За да мигрирате по-долу агрегираните гр
 #: aggregate_graphs.php
 msgid "Please press 'Return' to continue."
 msgstr "Моля, натиснете 'Връщане', за да продължите."
-
 
 #: aggregate_graphs.php
 msgid "Click 'Continue' to combine the following Aggregate Graph(s) into a single Aggregate Graph."
@@ -273,7 +283,8 @@ msgstr "[редактиране: %s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "Обобщената графика не съществува"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "Детайли"
 
@@ -674,7 +685,6 @@ msgstr "Моля, въведете текущата си парола и нов�
 msgid "Please enter your new Cacti password."
 msgstr "Моля, въведете новата си Cacti парола."
 
-
 #: auth_changepassword.php auth_login.php include/global_settings.php
 #: lib/functions.php
 msgid "Username"
@@ -743,7 +753,7 @@ msgstr "Отказан достъп, потребителският профил
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "Нямате достъп до никоя област на Cacti. Свържете се с вашия администратор."
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 #, fuzzy
 #| msgid "Access Denied!  User account disabled."
 msgid "Access Denied! User account locked."
@@ -1067,6 +1077,10 @@ msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
+
+#: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
 msgstr "Натиснете „Напред“, за да изтриете следните правила за графика."
 
@@ -1198,7 +1212,6 @@ msgstr "Отказ от откриването"
 #, php-format
 msgid "Can Not Restart Discovery for Discovery in Progress for Network '%s'"
 msgstr "Не може да се рестартира Discovery за откриване в процес на работа за мрежата \" %s&quot"
-
 
 #: automation_networks.php
 #, php-format
@@ -1452,7 +1465,9 @@ msgid "Notification Enabled"
 msgstr "Известие е активирано"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "Ако е отметнато, при сканиране на мрежата за автоматизация ще бъде изпратен отчет в профила за имейли за уведомяване .."
 
 #: automation_networks.php
@@ -1801,7 +1816,6 @@ msgstr "Изчисти филтрирано"
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "Натиснете 'Продължи', за да изтриете следните SNMP опции."
 
-
 #: automation_snmp.php
 msgid "Click 'Continue' to duplicate the following SNMP Options. You can optionally change the title format for the new SNMP Options."
 msgstr "Кликнете върху „Напред“, за да дублирате следните опции за SNMP. По желание можете да промените формата на заглавието за новите опции за SNMP."
@@ -1825,7 +1839,6 @@ msgstr "Елементът за автоматизация не съществу
 #: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option Item."
 msgstr "Кликнете върху \"Продължи\", за да изтриете следната SNMP опция."
-
 
 #: automation_snmp.php
 msgid "SNMP Option:"
@@ -2946,8 +2959,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "Кликнете върху „Напред“, за да изтриете следния метод за въвеждане на данни"
 msgstr[1] "Кликнете върху „Напред“, за да изтриете следните методи за въвеждане на данни"
 
@@ -3928,7 +3944,9 @@ msgid "Data Source Item [%s]"
 msgstr "Елемент на източник на данни [%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "Тази стойност е деактивирана поради това, че стойността е извлечена от устройството или специален обект Data Query, който следи асоциациите на критични данни към Data Query."
 
 #: data_templates.php
@@ -4095,9 +4113,11 @@ msgstr[1] "Минути"
 msgid "2 Years (%s Average)"
 msgstr ""
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "Подробности за графиката, Мащабиране и отстраняване на грешки"
+#: graph.php include/global_settings.php lib/html.php
+#, fuzzy
+#| msgid "Graph Options"
+msgid "Graph Actions"
+msgstr "Опции на графиката"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4107,9 +4127,9 @@ msgstr "Експортиране в CSV"
 msgid "Edit Graph Template"
 msgstr "Редактиране на шаблона на графиката"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "Кликнете, за да видите само тази графика в реално време"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "В реално време"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4432,7 +4452,6 @@ msgstr "Име на графиката"
 msgid "The Title of this Graph.  Generally programmatically generated from the Graph Template definition or Suggested Naming rules.  The max length of the Title is controlled under Settings->Visual."
 msgstr "Заглавието на тази графика. Обикновено се генерира програмно от дефиницията на графичния шаблон или от предложените правила за наименуване. Максималната дължина на заглавието се контролира от Настройки-> Визуално."
 
-
 #: graph_view.php
 msgid "The device for this Graph."
 msgstr "Устройството за тази графика."
@@ -4690,7 +4709,6 @@ msgstr "Понастоящем няма дефинирани агрегиран�
 msgid "Press 'Return' to return and select different Graphs."
 msgstr "Натиснете 'Return', за да се върнете и изберете различни графики."
 
-
 #: graphs.php
 msgid "Click 'Continue' to apply Automation Rules to the following Graphs."
 msgstr "Кликнете върху „Напред“, за да приложите правилата за автоматизация към следните графики."
@@ -4937,8 +4955,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "ПРЕДУПРЕЖДЕНИЕ: Страница на Cacti:%1$s за потребител:%2$s генерира фатална грешка %3$d!"
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr "Страницата с документация '%1$s' не може да бъде достъпена. Сайтът с документация на Cacti не е достъпен. HTTP грешката беше '%2$s'. Обмислете изтеглянето на официално издание, за да получите най-новата документация и да я хоствате локално."
 
 #: help.php
@@ -4955,8 +4974,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "Помощният файл %s не беше намерен на уебсайта с документация на Cacti."
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr "Страницата с документация '%s' не може да бъде достъпена локално."
 
 #: host.php
@@ -5306,7 +5326,6 @@ msgstr "Общият брой на източниците на данни, ге�
 msgid "The monitoring status of the Device based upon ping results.  If this Device is a special type Device, by using the hostname \"localhost\", or due to the setting to not perform an Availability Check, it will always remain Up.  When using cmd.php data collector, a Device with no Graphs, is not pinged by the data collector and will remain in an \"Unknown\" state."
 msgstr "Статусът на наблюдение на устройството въз основа на резултатите от ping. Ако това устройство е специален тип устройство, като използвате името на хоста \"localhost\", или поради настройката, която не изпълнява проверка за наличност, тя винаги ще остане нагоре. Когато се използва колектор данни cmd.php, Устройство без графики не се пигира от колектора на данни и ще остане в състояние \"Неизвестно\"."
 
-
 #: host.php
 msgid "In State"
 msgstr "Област"
@@ -5502,9 +5521,29 @@ msgstr "Отказано разрешение"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "Ако смятате, че това е грешка. Моля, свържете се с вашия Cacti Administrator."
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "Нямате достъп до този раздел на Cacti."
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "Скриване на деактивираните"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "Ако смятате, че това е грешка. Моля, свържете се с вашия Cacti Administrator."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -5580,7 +5619,6 @@ msgstr "Осветената директория не съществува. М�
 #: include/global_arrays.php
 msgid "The Cacti log file must have the extension '.log'"
 msgstr "Дневникът на Cacti трябва да има разширение \".log&quot"
-
 
 #: include/global_arrays.php
 msgid "Data Input for method does not appear to be whitelisted."
@@ -5824,7 +5862,6 @@ msgstr "Когато запазвате отдалечен колектор да
 msgid "Your Remote Database Hostname must be something other than 'localhost' for each Remote Data Collector."
 msgstr "Името на хоста на отдалечената база данни трябва да е нещо различно от \"localhost\" за всеки отдалечен колектор данни."
 
-
 #: include/global_arrays.php
 msgid "Path variables on this page were only saved locally."
 msgstr "Променливите на пътя на тази страница бяха запазени само локално."
@@ -5989,11 +6026,9 @@ msgstr "Център"
 msgid "Top -> Down"
 msgstr "Горе -> надолу"
 
-
 #: include/global_arrays.php
 msgid "Bottom -> Up"
 msgstr "Отдолу -> нагоре"
-
 
 #: include/global_arrays.php tree.php
 msgid "Numeric"
@@ -6190,7 +6225,7 @@ msgstr "Вградена удостоверяване"
 msgid "Web Basic Authentication"
 msgstr "Уеб основно удостоверяване"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "LDAP удостоверяване"
 
@@ -7921,7 +7956,6 @@ msgstr "Името зададено за този шаблон за данни."
 msgid "Choose a name for this data source.  It can include replacement variables such as |host_description| or |query_fieldName|.  For a complete list of supported replacement tags, please see the Cacti documentation."
 msgstr "Изберете име за този източник на данни. Тя може да включва заместващи променливи, като например |host_description| или |query_fieldName|. За пълен списък на поддържаните маркери за подмяна, моля вижте документацията на Cacti."
 
-
 #: include/global_form.php
 msgid "Data Source Path"
 msgstr "Път до източник на данни"
@@ -8018,7 +8052,6 @@ msgstr "Заглавие (- заглавие)"
 msgid "The name that is printed on the graph.  It can include replacement variables such as |host_description| or |query_fieldName|.  For a complete list of supported replacement tags, please see the Cacti documentation."
 msgstr "Името, което е отпечатано на графиката. Тя може да включва заместващи променливи, като например |host_description| или |query_fieldName|. За пълен списък на поддържаните маркери за подмяна, моля вижте документацията на Cacti."
 
-
 #: include/global_form.php
 msgid "Vertical Label (--vertical-label)"
 msgstr "Вертикален етикет (- вертикален етикет)"
@@ -8066,7 +8099,6 @@ msgstr "Наклонен режим (--slope-mode)"
 #: include/global_form.php
 msgid "Using Slope Mode evens out the shape of the graphs at the expense of some on screen resolution."
 msgstr "Използването на режим \"Наклон\" изравнява формата на графиките за сметка на някои разделителни способности на екрана."
-
 
 #: include/global_form.php
 msgid "Scaling Options"
@@ -8164,7 +8196,6 @@ msgstr "Единична стойност на елемента (- единич�
 msgid "What unit Cacti should use on the Y-axis. Use 3 to display everything in \"k\" or -6 to display everything in \"u\" (micro)."
 msgstr "Каква единица трябва да използва Cacti по Y-оста. Използвайте 3, за да покажете всичко в \"k\" или -6, за да покажете всичко в \"u\" (микро)."
 
-
 #: include/global_form.php
 msgid "Unit Length (--units-length &lt;length&gt;)"
 msgstr "Дължина на елемента (- дължини на единиците &lt;дължина&gt;)"
@@ -8214,7 +8245,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "Формат на дясната ос (- формат с права ос &lt;format&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "По подразбиране форматът на етикетите на осите се определя автоматично. Ако искате да го зададете сами, използвайте тази опция със същите %lf аргументи, които познавате от командите PRINT и GPRINT."
 
@@ -8754,7 +8785,6 @@ msgstr "Тип на съобщението SNMP"
 msgid "SNMP traps are always unacknowledged. To send out acknowledged SNMP notifications, formally called \"INFORMS\", SNMPv2 or above will be required."
 msgstr "SNMP traps са винаги непотвърдени. За да изпратите потвърдени SNMP известия, официално наречени \"INFORMS\", ще се изисква SNMPv2 или по-висока."
 
-
 #: include/global_form.php
 msgid "The new Title of the aggregated Graph."
 msgstr "Новото заглавие на обобщената графика."
@@ -8786,7 +8816,6 @@ msgstr "От общо"
 #: include/global_form.php
 msgid "Please check those Items that shall be totaled in the \"Total\" column, when selecting any totaling option here."
 msgstr "Моля, проверете тези елементи, които ще бъдат сумирани в графата \"Общо\", когато избирате каквато и да е опция за сумиране."
-
 
 #: include/global_form.php
 msgid "Total Type"
@@ -8955,7 +8984,6 @@ msgstr "Пропагандирайте Промени"
 #: include/global_form.php
 msgid "Propagate all options on this form (except for 'Title') to all child 'Header' items."
 msgstr "Разпространете всички опции в този формуляр (с изключение на \"Заглавие\") за всички елементи на заглавния ред."
-
 
 #: include/global_form.php
 msgid "The String Pattern (Regular Expression) to match against.<br>Enclosing '/' must <strong>NOT</strong> be provided!"
@@ -9128,7 +9156,6 @@ msgstr "Път на журнала за грешки в Полиращия ст�
 #: include/global_settings.php
 msgid "If you are having issues with Cacti's Data Collectors, set this file path and the Data Collectors standard error will be redirected to this file"
 msgstr "Ако имате проблеми с Cacti's Data Collectors, задайте този път на файла и стандартната грешка на Data Collectors ще бъде пренасочена към този файл"
-
 
 #: include/global_settings.php
 msgid "Rotate the Cacti Log"
@@ -9478,7 +9505,6 @@ msgstr "Скриване на таблото на Cacti"
 msgid "For use with Cacti's External Link Support.  Using this setting, you can hide the Cacti Dashboard, so you can display just your own page."
 msgstr "За използване с Cacti's External Link Support. С помощта на тази настройка можете да скриете таблото на Cacti, така че да можете да показвате само собствената си страница."
 
-
 #: include/global_settings.php
 msgid "Enable Drag-N-Drop"
 msgstr "Активиране на Drag-N-Drop"
@@ -9796,13 +9822,14 @@ msgid "Ping Type"
 msgstr "Тип пинг"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "Тип на Ping по подразбиране за всички нови устройства.</i>"
 
 #: include/global_settings.php
 msgid "Default Ping Port for all new Devices.  With TCP, Cacti will attempt to Syn the port.  With UDP, Cacti requires either a successful connection, or a 'port not reachable' error to determine if the Device is up or not."
 msgstr "По подразбиране Ping порт за всички нови устройства. С TCP, Cacti ще се опита да синхронизира порта. С UDP, Cacti изисква или успешно свързване, или грешка \"port not reachable\", за да определи дали устройството е готово или не."
-
 
 #: include/global_settings.php
 msgid "Default Ping Timeout value in milli-seconds for all new Devices.  The timeout values to use for Device SNMP, ICMP, UDP and TCP pinging.  ICMP Pings will be rounded up to the nearest second.  TCP and UDP connection timeouts on Windows are controlled by the operating system, and are therefore not recommended on Windows."
@@ -9990,7 +10017,6 @@ msgstr "Максимален брой редове на страница"
 msgid "User defined number of lines for the CLOG to tail when selecting 'All lines'."
 msgstr "Потребителски зададен брой редове, които CLOG може да прекъсне при избиране на \"Всички линии\"."
 
-
 #: include/global_settings.php
 msgid "Log Tail Refresh"
 msgstr "Обновяване на опашката на регистрационния файл"
@@ -10062,7 +10088,6 @@ msgstr "Персонализиран формат на датата"
 #: include/global_settings.php
 msgid "To be used when formatting |date_time| on a graph"
 msgstr "Да се използва при форматиране |date_time| върху графика"
-
 
 #: include/global_settings.php
 msgid "Disable RRDtool Watermark"
@@ -10770,8 +10795,10 @@ msgstr "Активиране или деактивиране на LDAP преп�
 msgid "Mode"
 msgstr "Режим"
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+#, fuzzy
+#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "Режим, по който Cacti ще се опитва да удостоверява потребители пред LDAP сървъра.<blockquote><i>Без търсене</i> - Не се извършва търсене на отличаващо име (DN), а само опит за свързване с предоставения формат на отличаващо име (DN).<br><br><i>Анонимно търсене</i> - Опитва да търси потребителското име в LDAP директорията чрез анонимно свързване, за да намери отличаващото име (DN) на потребителя.<br><br><i>Специфично търсене</i> - Опитва да търси потребителското име в LDAP директорията чрез специфично отличаващо име (DN) и специфична парола за свързване, за да намери отличаващото име (DN) на потребителя.<br><br><i>Еднократни пароли (OTP/MFA)</i> - Cacti изпраща паролата на потребителя за свързване само веднъж, по време на окончателното удостоверяване. <i>Без търсене</i> не извършва проверка в директорията и се свързва директно чрез шаблона за отличаващо име (DN), така че е безопасно за OTP, когато самият DN шаблон идентифицира потребителя. Когато е необходимо търсене в директорията за определяне на DN, използвайте <i>Специфично търсене</i> със специален служебен акаунт (или <i>Анонимно търсене</i>, когато директорията го позволява), така че търсенето никога да не изразходва еднократния код на потребителя. За отказоустойчиви OTP внедрявания използвайте едно DNS име на балансьор на натоварването в полето „Сървър(и)“, вместо списък с множество сървъри, разделени с интервали, което би повторило опита за свързване с вече изразходвана еднократна парола."
 
 #: include/global_settings.php user_domains.php
@@ -10833,7 +10860,6 @@ msgstr "Търсене на база"
 #: include/global_settings.php
 msgid "Search base for searching the LDAP directory, such as <i>'dc=win2kdomain,dc=local'</i> or <i>'ou=people,dc=domain,dc=local'</i>."
 msgstr "Търсете базата за търсене в LDAP директорията, като <i>'dc = win2kdomain, dc = local'</i> или <i>'ou = people, dc = domain, dc = local'</i> ."
-
 
 #: include/global_settings.php user_domains.php
 msgid "Search Filter"
@@ -11143,7 +11169,6 @@ msgstr "Максимална дължина на аргумента"
 msgid "When boost sends update commands to RRDtool, it must not exceed the operating systems Maximum Argument Length.  This varies by operating system and kernel level.  For example: Windows 2000 <= 2048, FreeBSD <= 65535, Linux 2.6.22-- <= 131072, Linux 2.6.23++ unlimited"
 msgstr "Когато boost изпраща команди за обновяване в RRDtool, то не трябва да надвишава максималната дължина на аргумента на операционните системи. Това зависи от нивото на операционната система и ядрото. Например: Windows 2000 <= 2048, FreeBSD <= 65535, Linux 2.6.22-- <= 131072, Linux 2.6.23 ++ неограничен"
 
-
 #: include/global_settings.php
 msgid "Memory Limit for Boost and Poller"
 msgstr "Ограничение на паметта за Boost и Poller"
@@ -11432,7 +11457,6 @@ msgstr "Метод на заместване"
 msgid "There are three replacement methods.  The first method replaces the spike with the average of the data source in question.  The second method replaces the spike with a 'NaN'.  The last replaces the spike with the last known good value found."
 msgstr "Има три метода за подмяна. Първият метод замества скока със средната стойност на въпросния източник на данни. Вторият метод замества шипа с \"NaN\". Последният заменя скока с последната известна добра стойност."
 
-
 #: include/global_settings.php lib/html.php
 msgid "Average"
 msgstr "Средно"
@@ -11529,7 +11553,6 @@ msgstr "Основно време"
 msgid "The Base Time for Spike removal to occur.  For example, if you use '12:00am' and you choose once per day, the batch removal would begin at approximately midnight every day."
 msgstr "Основното време за отстраняване на Спайк. Например, ако използвате '12: 00 'и избирате веднъж на ден, отстраняването на партидата започва всеки ден около полунощ."
 
-
 #: include/global_settings.php
 msgid "Graph Templates to Spike Kill"
 msgstr "Шаблони за графики за Спайк Кил"
@@ -11549,6 +11572,20 @@ msgstr "Запазване на данни"
 #: include/global_settings.php
 msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile.  How long should these backup files be retained?"
 msgstr "Когато SpikeKill убива скокове в графики, той прави резервно копие на RRDфайла. Колко дълго трябва да се запазят тези архивни файлове?"
+
+#: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr ""
+
+#: include/global_settings.php
+#, fuzzy
+#| msgid "Console Menu"
+msgid "Collapsed Menu"
+msgstr "Конзолно меню"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr ""
 
 #: include/global_settings.php
 msgid "Default View Mode"
@@ -11897,6 +11934,10 @@ msgid "New Poller"
 msgstr "New Poller"
 
 #: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr ""
+
+#: install/install.php
 msgid "Cacti Install Help"
 msgstr "Помощ за инсталирането на Cacti"
 
@@ -11958,7 +11999,6 @@ msgstr "Избраните графики по-долу представлява
 #: lib/api_aggregate.php
 msgid "Press 'Return' to return and select different Graphs"
 msgstr "Натиснете 'Return', за да се върнете и изберете различни графики"
-
 
 #: lib/api_aggregate.php
 msgid "The Graphs chosen for the Aggregate Graph do not use Graph Templates.  Aggregate does not support creating Aggregate Graphs from non-templated graphs."
@@ -12276,16 +12316,6 @@ msgid "%s authenticated by Web Server, but both Template and Guest Users are not
 msgstr "%s удостоверено от Web Server, но както шаблонът, така и гостът не са дефинирани в Cacti."
 
 #: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "Грешка при LDAP търсене: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "Грешка в LDAP: %s"
-
-#: lib/auth.php
 msgid "Access Denied!  No password provided by user."
 msgstr "Отказан достъп! Не е предоставена парола от потребителя."
 
@@ -12488,7 +12518,6 @@ msgstr "Открит тип = '%1$s' [%2$s]."
 msgid "Unknown Type = '%s'."
 msgstr "Неизвестен тип = ' %s'."
 
-
 #: lib/data_query.php
 msgid "WARNING: Sort Field Association has Changed.  Re-mapping issues may occur!"
 msgstr "ВНИМАНИЕ: Сортирането на полето за сортиране е променено. Възможно е да възникнат проблеми с повторното картографиране!"
@@ -12630,11 +12659,9 @@ msgstr "Намерен е брой индекси: %s"
 msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' not supported"
 msgstr "&lt;arg_num_indexes&gt; липсва в XML файл, 'Index Count Changed' не се поддържа"
 
-
 #: lib/data_query.php
 msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' emulated by counting arg_index entries"
 msgstr "&lt;arg_num_indexes&gt; липсва в XML файл, \"индексът е променен\" е емулиран чрез преброяване на аргументи"
-
 
 #: lib/data_query.php
 msgid "ERROR: Data Query returned no indexes."
@@ -12719,7 +12746,6 @@ msgstr "Изпълнение на SNMP get за брой индекси @ '%1$s'
 #: lib/data_query.php
 msgid "&lt;oid_num_indexes&gt; missing in XML file, 'Index Count Changed' emulated by counting oid_index entries"
 msgstr "&lt;oid_num_indexes&gt; липсва в XML файл, \"Промяната на индекса е променена\" емитирана чрез броене на записи в oid_index"
-
 
 #: lib/data_query.php
 #, php-format
@@ -12834,7 +12860,6 @@ msgstr "Намиращо се поле за въвеждане „ %s“ [раз
 #, php-format
 msgid "Executing SNMP walk for data @ '%s'"
 msgstr "Изпълнение на SNMP разходка за данни @ ' %s&#39"
-
 
 #: lib/data_query.php
 #, php-format
@@ -13163,12 +13188,6 @@ msgstr "Вземане на данни:"
 
 #: lib/html.php
 #, fuzzy
-#| msgid "Graph Options"
-msgid "Graph Actions"
-msgstr "Опции на графиката"
-
-#: lib/html.php
-#, fuzzy
 #| msgid "Tree View"
 msgid "Time View"
 msgstr "Дървовиден изглед"
@@ -13176,14 +13195,6 @@ msgstr "Дървовиден изглед"
 #: lib/html.php
 msgid "Edit Device"
 msgstr "Редактиране на устройството"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "В реално време"
-
-#: lib/html.php
-msgid "Stop Realtime"
-msgstr "Спиране в реално време"
 
 #: lib/html.php
 #, fuzzy
@@ -13302,6 +13313,10 @@ msgstr "Графичен изглед на времето"
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "SpikeKill Резултати"
+
+#: lib/html.php
+msgid "Stop Realtime"
+msgstr "Спиране в реално време"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13600,6 +13615,16 @@ msgid "Reset filter to default values"
 msgstr "Нулиране на филтъра към стойностите по подразбиране"
 
 #: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "Изчисти филтрирано"
+
+#: lib/html_form.php
 msgid "File Found"
 msgstr "Намерен файл"
 
@@ -13802,7 +13827,6 @@ msgstr "Форматирайте файла за използване"
 msgid "Choose the custom html wrapper and CSS file to use.  This file contains both html and CSS to wrap around your report.  If it contains more than simply CSS, you need to place a special <REPORT> tag inside of the file.  This format tag will be replaced by the report content.  These files are located in the 'formats' directory."
 msgstr "Изберете потребителската html обвивка и CSS файла, който да използвате. Този файл съдържа както html, така и CSS за пренасяне на отчета. Ако съдържа повече от просто CSS, трябва да поставите специален <REPORT> вътре във файла. Този етикет за формат ще бъде заменен от съдържанието на отчета. Тези файлове се намират в директорията 'formats'."
 
-
 #: lib/html_reports.php
 msgid "Default Text Font Size"
 msgstr "Размер на шрифта по подразбиране"
@@ -13875,7 +13899,6 @@ msgstr "Дефинира честота на отчета спрямо даде�
 msgid "e.g. 'Week(s)' represents a weekly Reporting Interval."
 msgstr "напр. \"Седмица (и)\" представлява седмичен интервал на отчитане."
 
-
 #: lib/html_reports.php
 msgid "Interval Frequency"
 msgstr "Интервална честота"
@@ -13887,7 +13910,6 @@ msgstr "Въз основа на периода от време на интер�
 #: lib/html_reports.php
 msgid "e.g. If the Report Interval is 'Month(s)', then '2' indicates Every '2 Month(s) from the next Mailtime.' Lastly, if using the Month(s) Report Intervals, the 'Day of Week' and the 'Day of Month' are both calculated based upon the Mailtime you specify above."
 msgstr "напр. ако интервалът на отчета е \"Месец (и)\", тогава \"2\" показва всеки \"2 Месец (и) от следващото Поща\". И накрая, ако се използват интервалите от доклада за месец / а, „Ден от седмицата“ и „Ден на месеца“ се изчисляват въз основа на посоченото по-горе време по пощата."
-
 
 #: lib/html_reports.php
 msgid "Email Sender/Receiver Details"
@@ -14342,6 +14364,12 @@ msgid "path traversal rejected"
 msgstr ""
 
 #: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "не съществува"
+
+#: lib/import.php
 msgid "written"
 msgstr "писмен"
 
@@ -14546,11 +14574,9 @@ msgstr "Опитвате се да инсталирате Cacti %s на база
 msgid "To be able continue, you <b>MUST</b> create a new database, import \"cacti.sql\" into it:"
 msgstr "За да можете да продължите, трябва <b>да</b> създадете нова база данни, да импортирате \"cacti.sql\" в нея:"
 
-
 #: lib/installer.php
 msgid "You <b>MUST</b> then update \"include/config.php\" to point to the new database."
 msgstr "След това <b>трябва</b> да актуализирате \"include / config.php\", за да сочи към новата база данни."
-
 
 #: lib/installer.php
 msgid "NOTE: Your existing data will not be modified, nor will it or any history be available to the new install"
@@ -14571,7 +14597,6 @@ msgstr "Вие също <b>трябва</b> да импортирате MySQL и
 #: lib/installer.php
 msgid "On Linux/UNIX, run the following as 'root' in a shell:"
 msgstr "На Linux / UNIX изпълнете следното като \"root\" в черупката:"
-
 
 #: lib/installer.php
 msgid "On Windows, you must follow the instructions here <a target='_blank' href='https://dev.mysql.com/downloads/timezones.html'>Time zone description table</a>.  Once that is complete, you can issue the following command to grant the Cacti user access to the tables:"
@@ -14766,7 +14791,6 @@ msgstr "Вашата база данни за MySQL TimeZone не е насел�
 msgid "Your Cacti database login account does not have access to the MySQL TimeZone database.  Please provide the Cacti database account \"select\" access to the \"time_zone_name\" table in the \"mysql\" database, and populate MySQL's TimeZone information before proceeding."
 msgstr "Вашият акаунт за вход в базата данни на Cacti няма достъп до базата данни на MySQL TimeZone. Моля, предоставете на базата данни на Cacti \"изберете\" достъп до таблицата \"time_zone_name\" в базата данни \"mysql\" и попълнете информацията за TimeSone на MySQL, преди да продължите."
 
-
 #: lib/installer.php
 msgid "Your Cacti database account has access to the MySQL TimeZone database and that database is populated with global TimeZone information."
 msgstr "Вашият акаунт на базата данни на Cacti има достъп до базата данни на MySQL TimeZone и тази база данни се попълва с глобална информация за TimeZone."
@@ -14841,7 +14865,6 @@ msgstr "Remote Pollers се използват за достъп до мрежи
 msgid "The following information has been determined from Cacti's configuration file. If it is not correct, please edit \"include/config.php\" before continuing."
 msgstr "Следната информация е определена от конфигурационния файл на Cacti. Ако не е правилно, моля, редактирайте \"include / config.php\", преди да продължите."
 
-
 #: lib/installer.php
 msgid "Local Database Connection Information"
 msgstr "Информация за връзка с локална база данни"
@@ -14915,7 +14938,6 @@ msgstr "Допълнителни стъпки след инсталацията"
 msgid "It is essential that the Central Cacti server can communicate via MySQL to each remote Cacti database server.  Once the install is complete, you must edit the Remote Data Collector and ensure the settings are correct.  You can verify using the 'Test Connection' when editing the Remote Data Collector."
 msgstr "Важно е централният Cacti сървър да комуникира чрез MySQL към всеки отдалечен Cacti сървър на база данни. След като инсталацията приключи, трябва да редактирате Remote Data Collector и да се уверите, че настройките са правилни. Можете да проверите с помощта на \"Test Connection\", когато редактирате Remote Data Collector."
 
-
 #: lib/installer.php
 msgid "Critical Binary Locations and Versions"
 msgstr "Критични двоични местоположения и версии"
@@ -14935,7 +14957,6 @@ msgstr "Проверки за разрешение за директория"
 #: lib/installer.php
 msgid "Please ensure the directory permissions below are correct before proceeding.  During the install, these directories need to be owned by the Web Server user.  These permission changes are required to allow the Installer to install Device Template packages which include XML and script files that will be placed in these directories.  If you choose not to install the packages, there is an 'install_package.php' cli script that can be used from the command line after the install is complete."
 msgstr "Моля, уверете се, че разрешенията по-долу са правилни, преди да продължите. По време на инсталирането, тези директории трябва да са собственост на потребителя на уеб сървъра. Тези промени на разрешението са необходими, за да позволят на инсталатора да инсталира пакети с шаблони на устройства, които включват XML и скриптови файлове, които ще бъдат поставени в тези директории. Ако решите да не инсталирате пакетите, има скрипт \"install_package.php\", който може да се използва от командния ред, след като инсталацията приключи."
-
 
 #: lib/installer.php
 msgid "After the install is complete, you can make some of these directories read only to increase security."
@@ -15118,7 +15139,6 @@ msgstr "Актуализирането на шаблони, в които веч
 msgid "Please select the Device Templates that you wish to use after the Install.  If you Operating System is Windows, you need to ensure that you select the 'Windows Device' Template.  If your Operating System is Linux/UNIX, make sure you select the 'Local Linux Machine' Device Template."
 msgstr "Моля, изберете шаблоните за устройства, които искате да използвате след инсталирането. Ако операционната система е Windows, трябва да се уверите, че сте избрали шаблона за Windows устройство. Ако вашата операционна система е Linux / UNIX, уверете се, че сте избрали 'Local Linux Machine' Шаблон на устройството."
 
-
 #: lib/installer.php package_import.php plugins.php
 msgid "Author"
 msgstr "Автор"
@@ -15147,7 +15167,6 @@ msgstr "Съпоставянето на сървъра НЕ изглежда н�
 msgid "Under the [mysqld] section, locate the entries named 'character-set-server' and 'collation-server' and set them as follows:"
 msgstr "Под секцията [mysqld] намерете записите, наречени 'character-set-server' и 'collation-server' и ги задайте както следва:"
 
-
 #: lib/installer.php
 msgid "Database Collation"
 msgstr "Съпоставяне на база данни"
@@ -15163,7 +15182,6 @@ msgstr "По подразбиране сортирането по база да�
 #: lib/installer.php
 msgid "Any tables created by plugins may have issues linked against Cacti Core tables if the collation is not matched.   Please ensure your database is changed to 'utf8mb4_unicode_ci' by running the following: "
 msgstr "Всички таблици, създадени от приставки, могат да имат проблеми, свързани с таблици на Cacti Core, ако съпоставянето не е съвместимо. Моля, уверете се, че вашата база данни е променена на \"utf8mb4_unicode_ci\", като изпълните следното: "
-
 
 #: lib/installer.php
 msgid "Table Setup"
@@ -15722,7 +15740,6 @@ msgstr "Плъгини"
 #, php-format
 msgid "Requires: Cacti >= %s"
 msgstr "Изисква: Cacti> = %s"
-
 
 #: lib/plugins.php
 msgid "Legacy Plugin"
@@ -16399,6 +16416,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr ""
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr ""
 
@@ -16598,7 +16616,6 @@ msgstr "С възможностите за дистанционно проучв
 #, php-format
 msgid "If using the Cacti Performance Booster and choosing a memory storage engine, you have to be careful to flush your Performance Booster buffer before the system runs out of memory table space.  This is done two ways, first reducing the size of your output column to just the right size.  This column is in the tables poller_output, and poller_output_boost.  The second thing you can do is allocate more memory to memory tables.  We have arbitrarily chosen a recommended value of 10%% of system memory, but if you are using SSD disk drives, or have a smaller system, you may ignore this recommendation or choose a different storage engine.  You may see the expected consumption of the Performance Booster tables under Console -> System Utilities -> View Boost Status."
 msgstr "Ако използвате Cacti Performance Booster и изберете механизъм за съхранение на памет, трябва да внимавате да изчистите буфера за производителност, преди системата да изчерпи пространството за памет. Това се прави по два начина, като първо се намалява размерът на изходната колона до точния размер. Тази колона е в таблиците poller_output и poller_output_boost. Второто нещо, което можете да направите, е да отделите повече памет за таблиците с памет. Ние произволно избрахме препоръчителна стойност от 10%% от системната памет, но ако използвате SSD дискове или имате по-малка система, можете да игнорирате тази препоръка или да изберете различен механизъм за съхранение. Може да видите очакваното потребление на таблиците за подсилване на производителността под Console -> System Utilities -> View Boost Status."
-
 
 #: lib/utility.php
 msgid "When executing subqueries, having a larger temporary table size, keep those temporary tables in memory."
@@ -16874,7 +16891,6 @@ msgstr "Уеб URL по-долу"
 #: links.php
 msgid "The file that contains the content for this page. This file needs to be in the Cacti 'include/content/' directory."
 msgstr "Файлът, който съдържа съдържанието на тази страница. Този файл трябва да бъде в директорията Cacti 'include / content /'."
-
 
 #: links.php
 msgid "Web URL Location"
@@ -17681,7 +17697,6 @@ msgid_plural "Click 'Continue' to Synchronize the Remote Data Collectors for Off
 msgstr[0] "Кликнете върху \"Продължи\", за да синхронизирате отдалечения колектор данни за офлайн операция."
 msgstr[1] "Кликнете върху „Напред“, за да синхронизирате отдалечените колектори данни за офлайн операция."
 
-
 #: pollers.php
 msgid "Click 'Continue' to Clear Data Collector Statistics for the Data Collector."
 msgid_plural "Click 'Continue' to Clear DAta Collector Statistics for the Data Collectors."
@@ -17710,6 +17725,10 @@ msgstr "Дистанционните колектори за данни тряб
 #: pollers.php
 msgid "Test Database Connection"
 msgstr "Свързване с базата данни за тестове"
+
+#: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
 
 #: pollers.php
 msgid "Collector Name"
@@ -18990,17 +19009,26 @@ msgstr[0] "Деактивирайте потребителския домейн"
 msgstr[1] "Деактивирайте потребителските домейни"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "Кликнете върху „Напред“, за да активирате следния потребителски домейн."
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "Кликнете върху „Напред“, за да активирате следния потребителски домейн."
+msgstr[1] "Кликнете върху „Напред“, за да активирате следния потребителски домейн."
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "Активиран потребителски домейн"
 msgstr[1] "Активирайте потребителските домейни"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "Кликнете върху „Напред“, за да направите следното потребителско поле по подразбиране."
 
 #: user_domains.php
@@ -19053,13 +19081,8 @@ msgid "Encryption that the server supports. TLS is only supported by Protocol Ve
 msgstr "Шифроване, което сървърът поддържа. TLS се поддържа само от Версия на протокол 3."
 
 #: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "Режим, в който Cacti ще се опитва да удостоверява автентичността спрямо LDAP сървъра.<blockquote><i>Без търсене</i> - Не се извършва търсене на отличително име (DN), а само опит за свързване с предоставения формат на отличителното име (DN).<br><br><i>Анонимно търсене</i> - Опитва да търси потребителското име в LDAP директорията чрез анонимно свързване, за да намери отличителното име (DN) на потребителя.<br><br><i>Конкретно търсене</i> - Опитва да търси потребителското име в LDAP директорията чрез конкретно отличително име (DN) и конкретна парола за свързване, за да намери отличителното име (DN) на потребителя.<br><br><i>Еднократни пароли (OTP/MFA)</i> - Cacti свързва паролата на потребителя само веднъж, по време на окончателното удостоверяване. <i>Без търсене</i> не извършва справка в директорията и се свързва директно чрез шаблона за отличително име (DN), така че е безопасно за OTP, когато само шаблонът за DN идентифицира потребителя. Когато е необходима справка в директорията за определяне на DN, използвайте <i>Конкретно търсене</i> със специален служебен акаунт (или <i>Анонимно търсене</i>, където директорията го позволява), така че справката никога да не изразходва еднократния код на потребителя. За устойчиви OTP внедрявания използвайте едно DNS име на балансьор на натоварването в полето „Сървър(и)“ вместо списък с множество сървъри, разделени с интервал, което би повторило опита за свързване с вече изразходвана еднократна парола."
-
-#: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
 msgstr "Търсете база за търсене в LDAP директорията, като <i>\"dc = win2kdomain, dc = local\"</i> или <i>\"ou = people, dc = domain, dc = local\"</i> ."
-
 
 #: user_domains.php
 msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>\"(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))\"</i> or for OpenLDAP: <i>\"(&(objectClass=account)(uid=&lt;username&gt))\"</i>.  \"&lt;username&gt\" is replaced with the username that was supplied at the login prompt."
@@ -19472,6 +19495,7 @@ msgid "Max Total Memory Possible"
 msgstr "Максимална позволена памет"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr "Намалете паметта на MySQL/MariaDB до по-малко от 80% от системната памет. Запазете допълнителна кеш памет за RRDfiles, ако базата данни се намира на същата система като RRDfiles. Вижте общите стойности за ядра и клиенти по-долу за обяснение на метода на изчисление."
 
@@ -20219,23 +20243,45 @@ msgstr "Броят на шаблоните с графики, използващ
 msgid "No VDEFs"
 msgstr "Няма VDEF"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr ""
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domains"
+msgid "Domain %s"
+msgstr "Домейни"
 
-#: include/global_settings.php
+#: lib/auth.php
 #, fuzzy
-#| msgid "Console Menu"
-msgid "Collapsed Menu"
-msgstr "Конзолно меню"
+#| msgid "LDAP Search Error: %s"
+msgid "Cacti LDAP Search Account Error"
+msgstr "Грешка при LDAP търсене: %s"
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
 msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr ""
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "Достъпът е отказан! Шаблонът на домейн не е конфигуриран. Моля, свържете се с вашия администратор."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "Подробности за графиката, Мащабиране и отстраняване на грешки"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "Кликнете, за да видите само тази графика в реално време"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "Грешка при LDAP търсене: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "Грешка в LDAP: %s"
+
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "Режим, в който Cacti ще се опитва да удостоверява автентичността спрямо LDAP сървъра.<blockquote><i>Без търсене</i> - Не се извършва търсене на отличително име (DN), а само опит за свързване с предоставения формат на отличителното име (DN).<br><br><i>Анонимно търсене</i> - Опитва да търси потребителското име в LDAP директорията чрез анонимно свързване, за да намери отличителното име (DN) на потребителя.<br><br><i>Конкретно търсене</i> - Опитва да търси потребителското име в LDAP директорията чрез конкретно отличително име (DN) и конкретна парола за свързване, за да намери отличителното име (DN) на потребителя.<br><br><i>Еднократни пароли (OTP/MFA)</i> - Cacti свързва паролата на потребителя само веднъж, по време на окончателното удостоверяване. <i>Без търсене</i> не извършва справка в директорията и се свързва директно чрез шаблона за отличително име (DN), така че е безопасно за OTP, когато само шаблонът за DN идентифицира потребителя. Когато е необходима справка в директорията за определяне на DN, използвайте <i>Конкретно търсене</i> със специален служебен акаунт (или <i>Анонимно търсене</i>, където директорията го позволява), така че справката никога да не изразходва еднократния код на потребителя. За устойчиви OTP внедрявания използвайте едно DNS име на балансьор на натоварването в полето „Сървър(и)“ вместо списък с множество сървъри, разделени с интервал, което би повторило опита за свързване с вече изразходвана еднократна парола."
 
 #~ msgid "Click to view just this Graph in Realtime"
 #~ msgstr "Кликнете, за да видите само тази графика в реално време"
@@ -20274,9 +20320,6 @@ msgstr ""
 #~ msgid "RRDfiles"
 #~ msgstr "RRDfiles"
 
-#~ msgid "Domains"
-#~ msgstr "Домейни"
-
 #~ msgid "SNMP Rules"
 #~ msgstr "SNMP правила"
 
@@ -20309,10 +20352,6 @@ msgstr ""
 
 #~ msgid "A space delimited list of DNS hostnames or IP address of for valid LDAP servers.  Cacti will attempt to use the LDAP servers from left to right to authenticate a user."
 #~ msgstr "Списък с разделени с интервал имена на хостове на DNS или IP адрес на за валидни LDAP сървъри. Кактусите ще се опитат да използват LDAP сървърите отляво надясно за удостоверяване на потребител."
-
-#, php-format
-#~ msgid "LDAP Search Error: %s"
-#~ msgstr "Грешка при LDAP търсене: %s"
 
 #~ msgid "Attempted SQL Injection"
 #~ msgstr "Опит за SQL инжектиране"

@@ -1,5 +1,17 @@
 msgid ""
-msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-11-04 11:45-0800\nPO-Revision-Date: 2026-11-26 05:54+0000\nLast-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/core-v1-2-x/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: developers@cacti.net\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
+"PO-Revision-Date: 2026-11-26 05:54+0000\n"
+"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
+"Language-Team: Swedish <https://translate.cacti.net/projects/cacti/core-v1-2-x/sv/>\n"
+"Language: sv-SE\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: about.php include/global_arrays.php lib/html.php
 msgid "About Cacti"
@@ -271,7 +283,8 @@ msgstr "[redigera: %s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "Den aggregerade grafen finns inte"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "Detaljer"
 
@@ -740,7 +753,7 @@ msgstr "Åtkomst nekad! Användarkontot är inaktiverat."
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "Du har inte åtkomst till någon del av Cacti. Kontakta din administratör."
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 msgid "Access Denied! User account locked."
 msgstr "Åtkomst nekad! Användarkontot är låst."
 
@@ -1060,6 +1073,10 @@ msgstr "Inaktivera"
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Ett försök till SQL-injektion gjordes i grafautomatiseringen"
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
 
 #: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
@@ -1446,7 +1463,9 @@ msgid "Notification Enabled"
 msgstr "Avisering aktiverad"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "Skicka en rapport till aviseringens e-postadress när automationsnätverket genomsöks."
 
 #: automation_networks.php
@@ -2936,8 +2955,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Inmatningsfältet <%s> kräver specialtypskoden \"%s\"."
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "Klicka på ”Fortsätt” för att ta bort följande datainmatningsmetod"
 msgstr[1] "Klicka på ”Fortsätt” för att ta bort följande datainmatningsmetoder"
 
@@ -3319,7 +3341,6 @@ msgid_plural "Click 'Continue' to delete following Data Source Profiles"
 msgstr[0] "Klicka på \"Fortsätt\" för att radera följande datakällaprofil"
 msgstr[1] "Klicka på \"Fortsätt\" för att radera följande datakällaprofiler"
 
-
 #: data_source_profiles.php
 msgid "Delete Data Source Profile"
 msgid_plural "Delete Data Source Profiles"
@@ -3331,7 +3352,6 @@ msgid "Click 'Continue' to duplicate the following Data Source Profile. You can 
 msgid_plural "Click 'Continue' to duplicate following Data Source Profiles. You can optionally change the title format for the new Data Source Profiles."
 msgstr[0] "Klicka på \"Fortsätt\" för att duplicera följande datakällaprofil. Du kan valfritt ändra titelformat för den nya datakällaprofilen"
 msgstr[1] "Klicka på \"Fortsätt\" för att duplicera följande datakällaprofiler. Du kan valfritt ändra titelformat för de nya datakällaprofilerna."
-
 
 #: data_source_profiles.php
 msgid "Duplicate Data Source Profile"
@@ -3541,7 +3561,6 @@ msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "Klicka på \"Fortsätt\" för att radera följande datakälla"
 msgstr[1] "Klicka på \"Fortsätt\" för att radera följande datakällor"
 
-
 #: data_sources.php
 msgid "The following graph is using these data sources:"
 msgid_plural "The following graphs are using these data sources:"
@@ -3578,7 +3597,6 @@ msgid_plural "Choose a new Device for these Data Sources and click 'Continue'"
 msgstr[0] "Välj en ny enhet för den här datakällan och klicka på \"Fortsätt\"."
 msgstr[1] "Välj en ny enhet för dessa datakällor och klicka på \"Fortsätt\""
 
-
 #: data_sources.php
 msgid "New Device:"
 msgstr "Ny enhet:"
@@ -3588,7 +3606,6 @@ msgid "Click 'Continue' to enable the following Data Source."
 msgid_plural "Click 'Continue' to enable all following Data Sources."
 msgstr[0] "Klicka på \"Fortsätt\" för att aktivera följande datakälla."
 msgstr[1] "Klicka på \"Fortsätt\" för att aktivera alla följande datakällor."
-
 
 #: data_sources.php
 msgid "Enable Data Source"
@@ -3602,7 +3619,6 @@ msgid_plural "Click 'Continue' to disable all following Data Sources."
 msgstr[0] "Klicka på \"Fortsätt\" för att inaktivera följande datakälla."
 msgstr[1] "Klicka på \"Fortsätt\" för att inaktivera alla följande datakällor."
 
-
 #: data_sources.php
 msgid "Disable Data Source"
 msgid_plural "Disable Data Sources"
@@ -3614,7 +3630,6 @@ msgid "Click 'Continue' to re-apply the suggested name to the following Data Sou
 msgid_plural "Click 'Continue' to re-apply the suggested names to all following Data Sources."
 msgstr[0] "Klicka på \"Fortsätt\" för att tillämpa det föreslagna namnet på följande datakälla."
 msgstr[1] "Klicka på Fortsätt för att tillämpa de föreslagna namnen på alla följande datakällor."
-
 
 #: data_sources.php
 msgid "Reapply Suggested Naming to Data Source"
@@ -3923,7 +3938,9 @@ msgid "Data Source Item [%s]"
 msgstr "Datakällobjekt [%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "Detta värde är inaktiverat eftersom det härleds antingen från enheten eller från ett särskilt datafrågeobjekt som håller reda på viktiga kopplingar mellan datafrågor."
 
 #: data_templates.php
@@ -4090,9 +4107,9 @@ msgstr[1] "Minuter"
 msgid "2 Years (%s Average)"
 msgstr "2 år (%s i genomsnitt)"
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "Diagramdetaljer, zoomning och felsökningsverktyg"
+#: graph.php include/global_settings.php lib/html.php
+msgid "Graph Actions"
+msgstr "Grafåtgärder"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4102,9 +4119,9 @@ msgstr "CSV-export"
 msgid "Edit Graph Template"
 msgstr "Redigera grafmall"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "Klicka för att visa just denna graf i realtid"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "Realtid"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4928,8 +4945,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "VARNING: Cacti-sidan %s för användaren %s orsakade det allvarliga felet %d!"
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr "Dokumentationssidan ”%s” kunde inte nås. Webbplatsen för Cacti-dokumentation är inte tillgänglig. HTTP-felet var ”%s”. Överväg att hämta en officiell utgåva för att få den senaste dokumentationen och tillhandahålla den lokalt."
 
 #: help.php
@@ -4946,8 +4964,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "Hjälpfilen %s hittades inte på webbplatsen för Cacti-dokumentation."
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr "Dokumentationssidan ”%s” kunde inte nås lokalt."
 
 #: host.php
@@ -5492,9 +5511,29 @@ msgstr "Åtkomst nekad"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "Kontakta din Cacti-administratör om du tror att detta är ett fel."
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "Du har inte tillåtelse att komma åt den här delen av Cacti."
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "Dölj inaktiverade"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "Kontakta din Cacti-administratör om du tror att detta är ett fel."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -6172,7 +6211,7 @@ msgstr "Inbyggd autentisering"
 msgid "Web Basic Authentication"
 msgstr "Grundläggande webbautentisering"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "LDAP-autentisering"
 
@@ -7943,7 +7982,6 @@ msgstr "Välj ett unikt namn för denna datadel i RRD-filen."
 msgid "Minimum Value (\"U\" for No Minimum)"
 msgstr "Minsta värde (\"U\" för inget minimum)"
 
-
 #: include/global_form.php
 msgid "The minimum value of data that is allowed to be collected."
 msgstr "Minsta värdet på data som får samlas in."
@@ -7951,7 +7989,6 @@ msgstr "Minsta värdet på data som får samlas in."
 #: include/global_form.php
 msgid "Maximum Value (\"U\" for No Maximum)"
 msgstr "Högsta värde (\"U\" för ingen övre gräns)"
-
 
 #: include/global_form.php
 msgid "The maximum value of data that is allowed to be collected."
@@ -7968,7 +8005,6 @@ msgstr "Hur data representeras i RRA."
 #: include/global_form.php
 msgid "The maximum amount of time that can pass before data is entered as 'unknown'. (Usually 2x300=600)"
 msgstr "Den längsta tid som får gå innan data registreras som \"okända\". (Vanligen 2 × 300 = 600)"
-
 
 #: include/global_form.php lib/html_utility.php
 msgid "Not Selected"
@@ -8146,7 +8182,6 @@ msgstr "Enhetsexponent (--units-exponent)"
 msgid "What unit Cacti should use on the Y-axis. Use 3 to display everything in \"k\" or -6 to display everything in \"u\" (micro)."
 msgstr "Vilken enhet Cacti ska använda på Y-axeln. Använd 3 för att visa allt i \"k\" eller -6 för att visa allt i \"u\" (mikro)."
 
-
 #: include/global_form.php
 msgid "Unit Length (--units-length &lt;length&gt;)"
 msgstr "Enhetslängd (--units-length &lt;length&gt;)"
@@ -8196,7 +8231,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "Högeraxelns format (--right-axis-format &lt;format&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "Som standard bestäms formatet för axelrubriker automatiskt. Om du vill ange det själv använder du det här alternativet med samma %lf-argument som används i kommandona PRINT och GPRINT."
 
@@ -9771,7 +9806,9 @@ msgid "Ping Type"
 msgstr "Ping-typ"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "Standardtyp för ping för alla nya enheter.</i>"
 
 #: include/global_settings.php
@@ -10731,8 +10768,10 @@ msgstr "Aktivera eller inaktivera LDAP-hänvisningar. Sökningar kan gå snabbar
 msgid "Mode"
 msgstr "Läge"
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+#, fuzzy
+#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "Läge som Cacti använder för att försöka autentisera mot LDAP-servern.<blockquote><i>Ingen sökning</i> – ingen sökning efter Distinguished Name (DN) utförs, utan Cacti försöker bara binda med det angivna formatet för Distinguished Name (DN).<br><br><i>Anonym sökning</i> – Cacti försöker söka efter användarnamnet i LDAP-katalogen via anonym bindning för att hitta användarens Distinguished Name (DN).<br><br><i>Specifik sökning</i> – Cacti försöker söka efter användarnamnet via specifikt Distinguished Name (DN) och specifikt lösenord för bindning för att hitta användarens Distinguished Name (DN).<br><br><i>Engångslösenord (OTP/MFA)</i> – Cacti binder användarens lösenord endast en gång, under den slutliga autentiseringen. <i>Ingen sökning</i> gör ingen kataloguppslagning och binder direkt med mallen för Distinguished Name (DN), vilket är säkert för OTP när enbart DN-mallen identifierar användaren. När en kataloguppslagning krävs för att lösa DN använder du <i>Specifik sökning</i> med ett särskilt tjänstekonto (eller <i>Anonym sökning</i> där katalogen tillåter det), så att uppslagningen aldrig förbrukar användarens engångskod. Använd ett enda DNS-namn för en DNS-lastbalanserare i fältet Server(ar) för feltåliga OTP-installationer, i stället för en blankstegsavgränsad lista med flera servrar som skulle försöka binda på nytt med ett redan förbrukat engångslösenord."
 
 #: include/global_settings.php user_domains.php
@@ -11508,6 +11547,20 @@ msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile. 
 msgstr "När SpikeKill tar bort toppar i grafer säkerhetskopieras RRD-filen. Hur länge ska säkerhetskopiorna sparas?"
 
 #: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr ""
+
+#: include/global_settings.php
+#, fuzzy
+#| msgid "Console Menu"
+msgid "Collapsed Menu"
+msgstr "Konsolmeny"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr ""
+
+#: include/global_settings.php
 msgid "Default View Mode"
 msgstr "Standardvisningsläge"
 
@@ -11852,6 +11905,10 @@ msgstr "Sökväg för %s"
 #: install/functions.php
 msgid "New Poller"
 msgstr "Ny datainsamlare"
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr ""
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12230,16 +12287,6 @@ msgstr "Grundläggande webbautentisering är konfigurerad, men webbservern skick
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr "%s autentiserades av webbservern, men varken mallanvändare eller gästanvändare är definierad i Cacti."
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "Åtkomst nekad! LDAP-sökfel: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "Åtkomst nekad! LDAP-fel: %s"
 
 #: lib/auth.php
 msgid "Access Denied!  No password provided by user."
@@ -13113,26 +13160,12 @@ msgid "Data Query:"
 msgstr "Datafråga:"
 
 #: lib/html.php
-msgid "Graph Actions"
-msgstr "Grafåtgärder"
-
-#: lib/html.php
 msgid "Time View"
 msgstr "Tidsvy"
 
 #: lib/html.php
 msgid "Edit Device"
 msgstr "Redigera enhet"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "Realtid"
-
-#: lib/html.php
-#, fuzzy
-#| msgid "Realtime"
-msgid "Stop Realtime"
-msgstr "Realtid"
 
 #: lib/html.php
 msgid "Kill Spikes"
@@ -13249,6 +13282,12 @@ msgstr "Tidsvy för graf"
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "SpikeKill-resultat"
+
+#: lib/html.php
+#, fuzzy
+#| msgid "Realtime"
+msgid "Stop Realtime"
+msgstr "Realtid"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13545,6 +13584,16 @@ msgstr "Tillämpa filter på tabellen"
 #: lib/html_filter.php
 msgid "Reset filter to default values"
 msgstr "Återställ filtret till standardvärden"
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "Rensa filtret"
 
 #: lib/html_form.php
 msgid "File Found"
@@ -14282,6 +14331,12 @@ msgstr "Strömomslutare avvisades"
 #: lib/import.php
 msgid "path traversal rejected"
 msgstr "Sökvägstraversering avvisades"
+
+#: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "finns inte"
 
 #: lib/import.php
 msgid "written"
@@ -16314,6 +16369,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr "Totalt minne som InnoDB använder för att cachelagra tabell- och indexdata."
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr "Byte; vanligen 25–80 % av systemets totala minne."
 
@@ -17169,7 +17225,6 @@ msgstr "Konfigurationsproblem"
 msgid "Actions available include 'Install', 'Activate', 'Disable', 'Enable', 'Uninstall'."
 msgstr "Tillgängliga åtgärder inkluderar \"Installera\", \"Aktivera\", \"Inaktivera\", \"Aktivera\", \"Avinstallera\"."
 
-
 #: plugins.php
 msgid "Plugin Name"
 msgstr "Insticksmodulens namn"
@@ -17608,6 +17663,10 @@ msgstr "Fjärranslutna datainsamlare måste kunna kommunicera med huvuddatainsam
 #: pollers.php
 msgid "Test Database Connection"
 msgstr "Testa databasanslutningen"
+
+#: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
 
 #: pollers.php
 msgid "Collector Name"
@@ -18886,17 +18945,26 @@ msgstr[0] "Inaktivera användardomän"
 msgstr[1] "Inaktivera användardomäner"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "Klicka på ”Fortsätt” för att aktivera följande användardomän."
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "Klicka på ”Fortsätt” för att aktivera följande användardomän."
+msgstr[1] "Klicka på ”Fortsätt” för att aktivera följande användardomän."
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "Aktiverad användardomän"
 msgstr[1] "Aktivera användardomäner"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "Klicka på ”Fortsätt” för att göra följande användardomän till standarddomän."
 
 #: user_domains.php
@@ -18947,10 +19015,6 @@ msgstr "Protokollversion som servern stöder."
 #: user_domains.php
 msgid "Encryption that the server supports. TLS is only supported by Protocol Version 3."
 msgstr "Kryptering som servern stöder. TLS stöds endast av protokollversion 3."
-
-#: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "Läge som Cacti använder för att försöka autentisera mot LDAP-servern.<blockquote><i>Ingen sökning</i> – ingen sökning efter Distinguished Name (DN) utförs, utan Cacti försöker bara binda med det angivna formatet för Distinguished Name (DN).<br><br><i>Anonym sökning</i> – Cacti försöker söka efter användarnamnet i LDAP-katalogen via anonym bindning för att hitta användarens Distinguished Name (DN).<br><br><i>Specifik sökning</i> – Cacti försöker söka efter användarnamnet via specifikt Distinguished Name (DN) och specifikt lösenord för bindning för att hitta användarens Distinguished Name (DN).<br><br><i>Engångslösenord (OTP/MFA)</i> – Cacti binder användarens lösenord endast en gång, under den slutliga autentiseringen. <i>Ingen sökning</i> gör ingen kataloguppslagning och binder direkt med mallen för Distinguished Name (DN), vilket är säkert för OTP när enbart DN-mallen identifierar användaren. När en kataloguppslagning krävs för att lösa DN använder du <i>Specifik sökning</i> med ett särskilt tjänstekonto (eller <i>Anonym sökning</i> där katalogen tillåter det), så att uppslagningen aldrig förbrukar användarens engångskod. Använd ett enda DNS-namn för en DNS-lastbalanserare i fältet Server(ar) för feltåliga OTP-installationer, i stället för en blankstegsavgränsad lista med flera servrar som skulle försöka binda på nytt med ett redan förbrukat engångslösenord."
 
 #: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
@@ -19367,6 +19431,7 @@ msgid "Max Total Memory Possible"
 msgstr "Största möjliga totala minne"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr "Minska MySQL/MariaDB-minnet till mindre än 80 % av systemminnet. Reservera ytterligare cacheminne för RRD-filer om databasen och RRD-filerna finns på samma system. Se de totala värdena för kärna och klienter nedan för en förklaring av beräkningsmetoden."
 
@@ -20110,23 +20175,45 @@ msgstr "Antalet grafmallar som använder denna VDEF."
 msgid "No VDEFs"
 msgstr "Inga VDEF:er"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr ""
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domains"
+msgid "Domain %s"
+msgstr "Domäner"
 
-#: include/global_settings.php
+#: lib/auth.php
 #, fuzzy
-#| msgid "Console Menu"
-msgid "Collapsed Menu"
-msgstr "Konsolmeny"
+#| msgid "LDAP Search Error: %s"
+msgid "Cacti LDAP Search Account Error"
+msgstr "LDAP-sökfel: %s"
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
 msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr ""
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "Åtkomst nekad! Domänmallen är inte konfigurerad. Kontakta din administratör."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "Diagramdetaljer, zoomning och felsökningsverktyg"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "Klicka för att visa just denna graf i realtid"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "Åtkomst nekad! LDAP-sökfel: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "Åtkomst nekad! LDAP-fel: %s"
+
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "Läge som Cacti använder för att försöka autentisera mot LDAP-servern.<blockquote><i>Ingen sökning</i> – ingen sökning efter Distinguished Name (DN) utförs, utan Cacti försöker bara binda med det angivna formatet för Distinguished Name (DN).<br><br><i>Anonym sökning</i> – Cacti försöker söka efter användarnamnet i LDAP-katalogen via anonym bindning för att hitta användarens Distinguished Name (DN).<br><br><i>Specifik sökning</i> – Cacti försöker söka efter användarnamnet via specifikt Distinguished Name (DN) och specifikt lösenord för bindning för att hitta användarens Distinguished Name (DN).<br><br><i>Engångslösenord (OTP/MFA)</i> – Cacti binder användarens lösenord endast en gång, under den slutliga autentiseringen. <i>Ingen sökning</i> gör ingen kataloguppslagning och binder direkt med mallen för Distinguished Name (DN), vilket är säkert för OTP när enbart DN-mallen identifierar användaren. När en kataloguppslagning krävs för att lösa DN använder du <i>Specifik sökning</i> med ett särskilt tjänstekonto (eller <i>Anonym sökning</i> där katalogen tillåter det), så att uppslagningen aldrig förbrukar användarens engångskod. Använd ett enda DNS-namn för en DNS-lastbalanserare i fältet Server(ar) för feltåliga OTP-installationer, i stället för en blankstegsavgränsad lista med flera servrar som skulle försöka binda på nytt med ett redan förbrukat engångslösenord."
 
 #~ msgid "Click to view just this Graph in Realtime"
 #~ msgstr "Klicka för att visa just denna graf i realtid"
@@ -20165,9 +20252,6 @@ msgstr ""
 #~ msgid "RRDfiles"
 #~ msgstr "RRD-filer"
 
-#~ msgid "Domains"
-#~ msgstr "Domäner"
-
 #~ msgid "SNMP Rules"
 #~ msgstr "SNMP-regler"
 
@@ -20200,10 +20284,6 @@ msgstr ""
 
 #~ msgid "A space delimited list of DNS hostnames or IP address of for valid LDAP servers.  Cacti will attempt to use the LDAP servers from left to right to authenticate a user."
 #~ msgstr "En rymdavgränsad lista med DNS -värdnamn eller IP -adress för giltiga LDAP -servrar. Cacti kommer att försöka använda LDAP -servrarna från vänster till höger för att autentisera en användare."
-
-#, php-format
-#~ msgid "LDAP Search Error: %s"
-#~ msgstr "LDAP-sökfel: %s"
 
 #~ msgid "Attempted SQL Injection"
 #~ msgstr "Försök till SQL-injektion"
