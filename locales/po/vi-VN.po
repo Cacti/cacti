@@ -10563,6 +10563,24 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "Khi sử dụng xác thực cơ bản, nếu tài khoản cơ bản cần được dịch sang tài khoản đăng nhập khác, bạn có thể chỉ định tệp CSV ở đây để ánh xạ tài khoản cơ bản đến tài khoản đăng nhập mong muốn."
 
 #: include/global_settings.php
+#, fuzzy
+#| msgid "Web Basic Authentication"
+msgid "Enable Basic Authentication Logout"
+msgstr "Xác thực cơ bản web"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr "Yêu cầu về độ phức tạp của tài khoản cục bộ"
 
@@ -13005,7 +13023,7 @@ msgstr "Đăng nhập như %s"
 msgid "Edit Profile"
 msgstr "Chỉnh sửa hồ sơ"
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr "Đăng xuất"
 
@@ -16918,6 +16936,22 @@ msgstr "Đăng xuất tự động"
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr "Vui lòng đóng trình duyệt của bạn hoặc %1$sĐăng nhập lại%2$s"
+
+#: logout.php
+#, fuzzy
+#| msgid "You have been logged out of Cacti due to a session timeout."
+msgid "You have been logged out of Cacti."
+msgstr "Bạn đã đăng xuất khỏi Cacti do hết thời gian phiên."
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+#, fuzzy
+#| msgid "Please close your browser or %sLogin Again%s"
+msgid "Please close your browser window to complete the logout."
 msgstr "Vui lòng đóng trình duyệt của bạn hoặc %1$sĐăng nhập lại%2$s"
 
 #: logout.php utilities.php
