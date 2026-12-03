@@ -43,6 +43,7 @@
             <file>Unit/Security/Ssrf/RemoteCollectorTransportTest.php</file>
             <file>Unit/Security/Auth/RemoteAgentEffectiveUserTest.php</file>
             <file>Unit/Security/Shell/GraphItemTextAlignTest.php</file>
+            <file>Unit/Security/Shell/GraphItemTickFractionTest.php</file>
             <file>Unit/Security/SqlInjection/AutomationPreviewFieldNameTest.php</file>
             <file>Unit/Security/Session/LogoutEverywhereSessionsTest.php</file>
             <file>Unit/Security/Import/ImportPackageLimitsTest.php</file>
