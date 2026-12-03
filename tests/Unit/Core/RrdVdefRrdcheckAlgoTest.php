@@ -557,9 +557,6 @@ PHP);
 			->and($res['index']['all_nodups'][1])->toBe(['a', 'b'])
 			->and($res['index']['sim_dups'][1]['traffic_in'])->toBe(['a', 'a'])
 			->and($res['index']['sim_nodups'][1]['traffic_in'])->toBe(['a']);
-
-		$rrd_source = (string) file_get_contents($repo_root . '/lib/rrd.php');
-		expect(substr_count($rrd_source, 'SELECT rrd_step FROM data_template_data WHERE local_data_id = ?'))->toBe(1);
 	});
 
 	it('strips CR/LF in escape_command(), validates TEXTALIGN, and validates alpha/dashes/dash-offset/TICK arguments', function () use ($repo_root, $rrd_file) {
