@@ -98,6 +98,17 @@ final class Recorder {
 }
 
 /**
+ * Reads a production file once per process. Reading it again after the file
+ * stream wrapper was swapped and restored would bypass any tool that serves
+ * altered source through its own wrapper.
+ */
+function source_of(string $path) : string {
+	static $sources = [];
+
+	return $sources[$path] ??= (string) file_get_contents($path);
+}
+
+/**
  * Finds the statement that starts at the nth occurrence of $needle in $source.
  * The statement ends at the first semicolon outside brackets and strings, or
  * where the enclosing expression closes (a call inside if () or while ()).
@@ -151,7 +162,7 @@ function cut_statement(string $source, string $needle, int $nth) : array {
  */
 function run_statements(string $file, array $needles, array $locals = []) : array {
 	$path   = dirname(__DIR__, 2) . '/' . $file;
-	$source = file_get_contents($path);
+	$source = source_of($path);
 	$served = '<?php namespace ' . __NAMESPACE__ . ';';
 	$line   = 1;
 
@@ -188,7 +199,7 @@ function load_function(string $file, string $name) : void {
 	}
 
 	$path   = dirname(__DIR__, 2) . '/' . $file;
-	$source = file_get_contents($path);
+	$source = source_of($path);
 
 	if (preg_match_all('/^function ' . preg_quote($name, '/') . '\(.*?^\}/ms', $source, $match, PREG_OFFSET_CAPTURE) !== 1) {
 		throw new \RuntimeException('Cannot locate function ' . $name);
