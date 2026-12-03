@@ -328,6 +328,7 @@ Cacti CHANGELOG
 -issue#9045: Allow mass changes to the bulk walk size
 -issue#9058: Push device values into host fields that a data template marks 'Use Per-Data Source Value' but leaves empty, so Ping Host no longer polls with an empty address
 -issue#9078: Skip only the reserved file names when a plugin registers a realm, so the package plugin's other pages keep their realm
+-issue#9085: Do not save a file path setting that fails the path name check
 -issue#9090: Report a plugin realm file name collision once a day instead of on every request and poller process, and remove reserved file names from stored plugin realms
 -issue#9094: Acknowledge the re-index request when the SNMP agent reports a data query's index table is empty, so the poller no longer re-runs it every cycle
 -issue: Fix Script Server performance issues with continual checks to the file include file path
