@@ -289,7 +289,6 @@ foreach ($parms as $parameter) {
 			}
 
 			break;
-		case '--version':
 		case '-V':
 		case '-v':
 			display_version();
@@ -303,10 +302,6 @@ foreach ($parms as $parameter) {
 
 			exit(0);
 
-		case '--quiet':
-			$quietMode = true;
-
-			break;
 		default:
 			print "ERROR: Invalid Argument: ($arg)" . PHP_EOL . PHP_EOL;
 			display_help();

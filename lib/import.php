@@ -969,8 +969,6 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 						} else {
 							$filestatus[$filename] = 'writable, differences';
 						}
-					} elseif (file_exists($filename) && is_writable($filename)) {
-						$filestatus[$filename] = 'writable, new';
 					} elseif (file_exists($filename) && !is_writable($filename)) {
 						if ($new == $existing) {
 							$filestatus[$filename] = 'not writable, identical';
