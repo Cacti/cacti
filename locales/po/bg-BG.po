@@ -10596,6 +10596,24 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "Когато използвате основно удостоверяване, ако основният акаунт трябва да бъде преведен в друг акаунт за вход, можете да посочите CSV файл тук, за да съпоставите основния акаунт с желания акаунт за вход."
 
 #: include/global_settings.php
+#, fuzzy
+#| msgid "Web Basic Authentication"
+msgid "Enable Basic Authentication Logout"
+msgstr "Уеб основно удостоверяване"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr "Изисквания към сложността на локалния профил"
 
@@ -13036,7 +13054,7 @@ msgstr "Влезли сте като %s"
 msgid "Edit Profile"
 msgstr "Редактирай Профила"
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr "Изход"
 
@@ -16948,6 +16966,22 @@ msgstr "Автоматично излизане"
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr "Моля, затворете браузъра си или %1$sвлезте отново%2$s"
+
+#: logout.php
+#, fuzzy
+#| msgid "You have been logged out of Cacti due to a session timeout."
+msgid "You have been logged out of Cacti."
+msgstr "Вие сте излезли от Cacti поради прекъсване на сесията."
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+#, fuzzy
+#| msgid "Please close your browser or %sLogin Again%s"
+msgid "Please close your browser window to complete the logout."
 msgstr "Моля, затворете браузъра си или %1$sвлезте отново%2$s"
 
 #: logout.php utilities.php
