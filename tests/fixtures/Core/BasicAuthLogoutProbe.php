@@ -50,6 +50,22 @@ function get_request_var($name, $default = '') {
 	return $name == 'action' ? $GLOBALS['probe_action'] : $default;
 }
 
+function get_nfilter_request_var($name, $default = '') {
+	return $GLOBALS['probe_request'][$name] ?? $default;
+}
+
+function csrf_get_tokens() {
+	return 'sid:abc,123';
+}
+
+function csrf_check_tokens($tokens) {
+	return $tokens === 'sid:abc,123';
+}
+
+function csrf_check($fatal = true) {
+	return csrf_check_tokens($GLOBALS['probe_request']['__csrf_magic'] ?? '');
+}
+
 function __($text, ...$args) {
 	return $args ? vsprintf($text, $args) : $text;
 }
@@ -115,10 +131,14 @@ class CactiSecureHeaders {
 
 \cacti_fixture_source_function($root . '/lib/auth.php', 'auth_basic_logout_url_validate', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/auth.php', 'auth_basic_logout_url', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/auth.php', 'auth_basic_logout_request_valid', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/functions.php', 'draw_login_status', __NAMESPACE__);
 
 $GLOBALS['probe_options'] = $scenario['options'] ?? array();
 $GLOBALS['probe_action']  = $scenario['action'] ?? '';
+$GLOBALS['probe_request'] = $scenario['request'] ?? array();
+
+$_SERVER['REQUEST_METHOD'] = $scenario['method'] ?? 'GET';
 
 if (($scenario['mode'] ?? '') == 'validate') {
 	$result = array();
@@ -138,7 +158,10 @@ if (($scenario['mode'] ?? '') == 'menu') {
 	ob_start();
 	draw_login_status();
 
-	print json_encode(array('logout' => str_contains(ob_get_clean(), 'logout.php')), JSON_THROW_ON_ERROR) . "\n";
+	$menu = ob_get_clean();
+	$href = preg_match("/href='([^']*logout\\.php[^']*)'/", $menu, $match) ? html_entity_decode($match[1], ENT_QUOTES) : null;
+
+	print json_encode(array('logout' => $href !== null, 'href' => $href), JSON_THROW_ON_ERROR) . "\n";
 
 	exit;
 }

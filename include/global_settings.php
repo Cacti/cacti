@@ -1624,7 +1624,7 @@ $settings = array(
 			'friendly_name' => __('Single Logout (SLO) URL'),
 			'description' => __('The absolute http or https URL of your identity provider\'s Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo.'),
 			'method' => 'textbox',
-			'max_length' => 255,
+			'max_length' => 2048,
 			'size' => 80,
 			'default' => '',
 			'filter' => FILTER_CALLBACK,

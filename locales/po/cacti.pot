@@ -16897,6 +16897,10 @@ msgid "You have been logged out of Cacti."
 msgstr ""
 
 #: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
 msgid "Please close your browser window to complete the logout."
 msgstr ""
 

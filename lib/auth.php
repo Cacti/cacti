@@ -437,6 +437,24 @@ function auth_basic_logout_url() {
 }
 
 /**
+ * Check that a Web Basic Single Logout (SLO) request came from Cacti. An SLO also ends
+ * the identity provider session, so it requires either a POST, whose token csrf-magic
+ * has verified, or the token carried by the Logout link in the user menu. Used as part
+ * of Cacti's lib functionality.
+ *
+ * @return bool True when the request carries a valid token.
+ */
+function auth_basic_logout_request_valid() {
+	if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+		return csrf_check(false);
+	}
+
+	$token = get_nfilter_request_var('__csrf_magic');
+
+	return is_string($token) && $token !== '' && csrf_check_tokens($token);
+}
+
+/**
  * Copies user account. Used as part of Cacti's lib functionality.
  *
  * @param string $template_user Username of the user account that should be used as the template.

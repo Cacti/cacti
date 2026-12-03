@@ -32,40 +32,48 @@ set_default_action();
 /* Web Basic Single Logout applies only to a user initiated logout */
 $slo_url = get_request_var('action') == '' ? auth_basic_logout_url() : '';
 
-api_plugin_hook('logout_pre_session_destroy');
+/* A Single Logout also ends the identity provider session, so without a request token ask first */
+$slo_confirm = $slo_url != '' && !auth_basic_logout_request_valid();
 
-/* Revoke persistent authentication on every logout path, before browser state. */
-clear_auth_cookie();
+if (!$slo_confirm) {
+	api_plugin_hook('logout_pre_session_destroy');
 
-/* Note: logout is reachable via GET without CSRF token. Impact is limited
- * to forced-logout (annoyance, no privilege escalation). SameSite=Strict
- * on the session cookie prevents cross-site exploitation on modern browsers.
- * Tracked in issue #7051 (csrf-magic evaluation). */
+	/* Revoke persistent authentication on every logout path, before browser state. */
+	clear_auth_cookie();
+
+	/* Note: logout is reachable via GET without CSRF token. Impact is limited
+	 * to forced-logout (annoyance, no privilege escalation). SameSite=Strict
+	 * on the session cookie prevents cross-site exploitation on modern browsers.
+	 * Tracked in issue #7051 (csrf-magic evaluation). */
 
 
-/* Clear session */
-cacti_cookie_logout();
-cacti_session_destroy();
+	/* Clear session */
+	cacti_cookie_logout();
+	cacti_session_destroy();
+
+	api_plugin_hook('logout_post_session_destroy');
+}
 
 $version = get_cacti_version();
 
-api_plugin_hook('logout_post_session_destroy');
-
-if ($slo_url != '') {
+if ($slo_url != '' && !$slo_confirm) {
 	header('Location: ' . $slo_url);
 	exit;
 }
 
 /* allow for plugin based logout page */
-if (api_plugin_hook_function('custom_logout_message', OPER_MODE_NATIVE) === OPER_MODE_RESKIN) {
+if (!$slo_confirm && api_plugin_hook_function('custom_logout_message', OPER_MODE_NATIVE) === OPER_MODE_RESKIN) {
 	exit;
 }
 
 /* Check to see if we are using Web Basic Auth */
-if (get_request_var('action') == 'timeout' || get_request_var('action') == 'disabled' || get_request_var('action') == 'remote' || get_request_var('action') == 'slo') {
+if ($slo_confirm || get_request_var('action') == 'timeout' || get_request_var('action') == 'disabled' || get_request_var('action') == 'remote' || get_request_var('action') == 'slo') {
 	$title = __('Automatic Logout');
 
-	if (get_request_var('action') == 'timeout') {
+	if ($slo_confirm) {
+		$title   = __('Logout');
+		$message = __('Logout of Cacti and your identity provider?');
+	} elseif (get_request_var('action') == 'timeout') {
 		$message = __('You have been logged out of Cacti due to a session timeout.');
 	} elseif (get_request_var('action') == 'disabled') {
 		$message = __('You have been logged out of Cacti due to an account suspension.');
@@ -78,7 +86,10 @@ if (get_request_var('action') == 'timeout' || get_request_var('action') == 'disa
 		$message = '';
 	}
 
-	if (get_request_var('action') == 'slo') {
+	if ($slo_confirm) {
+		/* csrf-magic adds the request token to this local POST form */
+		$close = "<form method='post' action='logout.php'><input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Logout') . "'></form><center>[<a href='index.php'>" . __('Cancel') . '</a>]</center>';
+	} elseif (get_request_var('action') == 'slo') {
 		$close = '<p>' . __('Please close your browser window to complete the logout.') . '</p>';
 	} else {
 		$close = '<p>' . __('Please close your browser or %sLogin Again%s', '</p><center>[<a href="index.php">', '</a>]</center>');
