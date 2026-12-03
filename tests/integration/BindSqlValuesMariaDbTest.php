@@ -14,5 +14,5 @@ test('bound IN lists and string values select the same rows against MariaDB', fu
 	$status = 0;
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/fixtures/BindSqlValues.php') . ' 2>&1', $output, $status);
 	expect($status)->toBe(0, implode("\n", $output));
-	expect(json_decode(implode("\n", $output), true))->toBe(['passed' => 13]);
+	expect(json_decode(implode("\n", $output), true))->toBe(['passed' => 48]);
 })->skip(getenv('CACTI_BIND_REAL_DB') !== '1', 'Set CACTI_BIND_REAL_DB=1 with CACTI_TEST_DB_* to run the MariaDB proof');
