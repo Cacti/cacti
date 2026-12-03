@@ -691,6 +691,49 @@ function set_config_option(string $config_name, mixed $value, bool $remote = fal
 }
 
 /**
+ * set_config_option_if_exists - update a Cacti setting only when its row
+ *   already exists
+ *
+ * Use it for state that several processes share through the settings table,
+ * such as a run marker that a finished process must not recreate after
+ * another process removed it.  The existence check and the update are one
+ * statement, so no other process can delete the row in between.  Other
+ * processes read the value with read_config_option($config_name, true).
+ *
+ * The write goes to this server's database only.  Use set_config_option()
+ * with $remote for configuration that remote data collectors need.
+ *
+ * @param string $config_name The name of the setting
+ * @param mixed  $value       The value to store
+ *
+ * @return bool true when the setting exists and now holds the value, false
+ *              when it does not exist or the update failed
+ */
+function set_config_option_if_exists(string $config_name, mixed $value) : bool {
+	global $config;
+
+	if (db_execute_prepared('UPDATE settings SET value = ? WHERE name = ?', [$value, $config_name]) === false) {
+		return false;
+	}
+
+	// Cacti connects with FOUND_ROWS, so a row that already held the value counts.
+	if (db_affected_rows() < 1) {
+		return false;
+	}
+
+	// The next read loads the stored value instead of a stale cached one.
+	if (CACTI_WEB) {
+		if (isset($_SESSION[OPTIONS_WEB]) && is_array($_SESSION[OPTIONS_WEB])) {
+			unset($_SESSION[OPTIONS_WEB][$config_name]);
+		}
+	} elseif (isset($config[OPTIONS_CLI]) && is_array($config[OPTIONS_CLI])) {
+		unset($config[OPTIONS_CLI][$config_name]);
+	}
+
+	return true;
+}
+
+/**
  * Determines if a value exists for the current user/setting specified
  *
  * @param string $config_name The name of the configuration setting as
@@ -887,7 +930,10 @@ function cache_common_config_settings() : array {
  * @param string $config_name The name of the configuration setting as
  *                            specified $settings array in
  *                            'include/global_settings.php'
- * @param bool   $force       Pull the data from the database if true ignoring session
+ * @param bool   $force       Pull the data from the database if true ignoring
+ *                            session.  Use it to see a value that another
+ *                            process may have changed since this one cached
+ *                            it; the value read replaces the cached one.
  *
  * @return mixed The current value of the configuration option
  */
