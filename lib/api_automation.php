@@ -1187,8 +1187,10 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 
 	$templates = [];
 
-	if (api_automation_column_exists($item['field'], ['host', 'host_template', 'graph_local', 'graph_templates_graph', 'graph_templates'])) {
-		$sql_field = $item['field'] . ' AS source ';
+	$source_sql = automation_tree_header_field_sql($item['field'], (int) $leaf_type);
+
+	if ($source_sql !== false) {
+		$sql_field = $source_sql . ' AS source ';
 	} else {
 		$sql_field = '"SQL Injection" AS source ';
 		cacti_log("Attempted SQL Injection found in Tree Automation for the field variable {$item['field']}.", false, 'AUTOM8');
@@ -2217,7 +2219,7 @@ function get_matching_graphs(array $rule, int $rule_type, string $sql_where = ''
 		ON h.host_template_id = ht.id";
 
 	// get the WHERE clause for matching graphs
-	$sql_filter = 'WHERE gl.id=gtg.local_graph_id AND ' . build_matching_objects_filter($rule['id'], $rule_type);
+	$sql_filter = ' WHERE gl.id=gtg.local_graph_id AND ' . build_matching_objects_filter($rule['id'], $rule_type);
 
 	if ($sql_where != '') {
 		$sql_filter .= ' AND ' . $sql_where;
@@ -3397,6 +3399,8 @@ function create_all_header_nodes(int $item_id, array $rule) : int {
 		 * for matching hosts JOIN tables host and host_template */
 		if ($rule['leaf_type'] == TREE_ITEM_TYPE_HOST) {
 			$sql_tables = 'FROM host AS h
+				LEFT JOIN sites AS s
+				ON h.site_id = s.id
 				LEFT JOIN host_template AS ht
 				ON h.host_template_id=ht.id ';
 
@@ -3404,6 +3408,8 @@ function create_all_header_nodes(int $item_id, array $rule) : int {
 		} elseif ($rule['leaf_type'] == TREE_ITEM_TYPE_GRAPH) {
 			// graphs require a different set of tables to be joined
 			$sql_tables = 'FROM host AS h
+				LEFT JOIN sites AS s
+				ON h.site_id = s.id
 				LEFT JOIN host_template AS ht
 				ON h.host_template_id=ht.id
 				LEFT JOIN graph_local AS gl
@@ -3416,22 +3422,19 @@ function create_all_header_nodes(int $item_id, array $rule) : int {
 			$sql_where = 'WHERE gl.id=' . $item_id . ' AND h.deleted = "" ';
 		}
 
-		// get the WHERE clause for matching hosts
-		$sql_filter = build_matching_objects_filter($rule['id'], AUTOMATION_RULE_TYPE_TREE_MATCH);
-
+		/* The callers only get here once get_matching_hosts() or
+		 * get_matching_graphs() has matched this object against the rule, so
+		 * the match filter is not applied again. It may name site and cached
+		 * data query fields that this single row query does not join. */
 		foreach ($tree_items as $tree_item) {
+			$source_sql = $tree_item['field'] === AUTOMATION_TREE_ITEM_TYPE_STRING ? false : automation_tree_header_field_sql($tree_item['field'], (int) $rule['leaf_type']);
+
 			if ($tree_item['field'] === AUTOMATION_TREE_ITEM_TYPE_STRING) {
 				// for a fixed string, use the given text
 				$sql    = '';
 				$target = $automation_tree_header_types[AUTOMATION_TREE_ITEM_TYPE_STRING];
-			} elseif (api_automation_column_exists($tree_item['field'], ['host', 'host_template', 'graph_local', 'graph_templates_graph', 'graph_templates'])) {
-				$sql_field = $tree_item['field'] . ' AS source ';
-
-				// now we build up a new query for counting the rows
-				$sql = 'SELECT ' .
-				$sql_field .
-				$sql_tables .
-				$sql_where . ' AND (' . $sql_filter . ')';
+			} elseif ($source_sql !== false) {
+				$sql = 'SELECT ' . $source_sql . ' AS source ' . $sql_tables . $sql_where;
 
 				$target = db_fetch_cell($sql, '', false);
 			} else {
@@ -6733,6 +6736,69 @@ function cacti_automation_rule_field_is_valid(string $field) : bool {
 	}
 
 	return false;
+}
+
+/**
+ * Returns the SQL expression that reads a tree rule header field for the
+ * device (h) or graph (gl) row of a tree creation query, which joins host,
+ * sites, host_template and, for graph leaves, the graph tables.
+ *
+ * A cached data query field (hsc. or an unprefixed field name) is read with
+ * one indexed host_snmp_cache lookup instead of pivoting the whole table. A
+ * graph from a data query reads its own index; a device, or a graph without
+ * a data query, reads the highest value cached for the device, which is what
+ * the device's pivoted hsc column holds when a rule is matched.
+ *
+ * An unprefixed table column is qualified with the alias it resolved to
+ * before the sites join was added, and a missing value reads as an empty
+ * string, since a device may have no site or no cached value.
+ *
+ * @param string $field     The field saved with the tree rule item.
+ * @param int    $leaf_type TREE_ITEM_TYPE_HOST or TREE_ITEM_TYPE_GRAPH.
+ *
+ * @return string|false The SQL expression, or false when the field is not a valid rule field.
+ */
+function automation_tree_header_field_sql(string $field, int $leaf_type) : string|false {
+	if (!cacti_automation_rule_field_is_valid($field)) {
+		return false;
+	}
+
+	$dot    = strpos($field, '.');
+	$alias  = $dot === false ? '' : substr($field, 0, $dot);
+	$column = $dot === false ? $field : substr($field, $dot + 1);
+
+	if ($alias === '') {
+		$tables = ['h' => 'host', 'ht' => 'host_template'];
+
+		if ($leaf_type == TREE_ITEM_TYPE_GRAPH) {
+			$tables += ['gl' => 'graph_local', 'gtg' => 'graph_templates_graph', 'gt' => 'graph_templates'];
+		}
+
+		foreach ($tables as $table_alias => $table) {
+			if (db_column_exists($table, $column)) {
+				return "COALESCE($table_alias.$column, '')";
+			}
+		}
+	} elseif ($alias !== 'hsc') {
+		return "COALESCE($field, '')";
+	}
+
+	$name   = db_qstr($column);
+	$device = "(SELECT MAX(hsc_f.field_value)
+		FROM host_snmp_cache AS hsc_f
+		WHERE hsc_f.host_id = h.id
+		AND hsc_f.field_name = $name)";
+
+	if ($leaf_type != TREE_ITEM_TYPE_GRAPH) {
+		return "COALESCE($device, '')";
+	}
+
+	return "COALESCE(CASE WHEN gl.snmp_query_id > 0 THEN (SELECT hsc_f.field_value
+		FROM host_snmp_cache AS hsc_f
+		WHERE hsc_f.host_id = gl.host_id
+		AND hsc_f.snmp_query_id = gl.snmp_query_id
+		AND hsc_f.snmp_index = gl.snmp_index
+		AND hsc_f.field_name = $name) ELSE $device END, '')";
 }
 
 /**

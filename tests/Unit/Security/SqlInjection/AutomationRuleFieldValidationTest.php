@@ -43,10 +43,14 @@ function get_data_query_array(int $snmp_query_id) : array {
 	return $GLOBALS['__automation_queries'][$snmp_query_id] ?? [];
 }
 
+function db_qstr(string $value) : string {
+	return "'" . addslashes($value) . "'";
+}
+
 $GLOBALS['__automation_columns'] = [
-	'host'                  => ['description', 'hostname', 'snmp_community', 'snmp_version'],
+	'host'                  => ['description', 'hostname', 'notes', 'snmp_community', 'snmp_version'],
 	'host_template'         => ['name'],
-	'sites'                 => ['name', 'city'],
+	'sites'                 => ['name', 'city', 'notes'],
 	'graph_templates'       => ['name'],
 	'graph_local'           => ['snmp_index'],
 	'graph_templates_graph' => ['title', 'title_cache'],
@@ -61,7 +65,7 @@ $GLOBALS['__automation_queries']      = [
 	]],
 ];
 
-foreach (['api_automation_sensitive_host_columns', 'cacti_automation_is_sensitive_host_field', 'cacti_automation_rule_field_is_valid', 'cacti_automation_graph_rule_field_is_valid'] as $helper) {
+foreach (['api_automation_sensitive_host_columns', 'cacti_automation_is_sensitive_host_field', 'cacti_automation_rule_field_is_valid', 'cacti_automation_graph_rule_field_is_valid', 'api_automation_column_exists', 'automation_tree_header_field_sql'] as $helper) {
 	if (preg_match('/function ' . $helper . '\(.*?^}\R/ms', $source, $matches) !== 1) {
 		throw new \RuntimeException('Unable to extract ' . $helper . '() from lib/api_automation.php.');
 	}
@@ -138,4 +142,34 @@ test('every automation rule item save path validates the field name', function (
 		expect($branch)->toContain($check)
 			->and($branch)->not->toContain('db_qstr($field_name)');
 	}
+});
+
+test('#9084: tree creation headers read site and cached data query fields from their own source', function () : void {
+	expect(automation_tree_header_field_sql('s.name', TREE_ITEM_TYPE_HOST))->toBe("COALESCE(s.name, '')")
+		->and(automation_tree_header_field_sql('h.description', TREE_ITEM_TYPE_GRAPH))->toBe("COALESCE(h.description, '')")
+		->and(automation_tree_header_field_sql('notes', TREE_ITEM_TYPE_HOST))->toBe("COALESCE(h.notes, '')")
+		->and(automation_tree_header_field_sql('name', TREE_ITEM_TYPE_HOST))->toBe("COALESCE(ht.name, '')");
+
+	$device = automation_tree_header_field_sql('hsc.ifAlias', TREE_ITEM_TYPE_HOST);
+	$graph  = automation_tree_header_field_sql('hsc.ifAlias', TREE_ITEM_TYPE_GRAPH);
+
+	expect($device)->toContain('hsc_f.host_id = h.id')
+		->and($device)->toContain("hsc_f.field_name = 'ifAlias'")
+		->and($device)->not->toContain('GROUP BY')
+		->and($graph)->toContain('hsc_f.snmp_index = gl.snmp_index')
+		->and($graph)->toContain('hsc_f.snmp_query_id = gl.snmp_query_id');
+
+	foreach (['h.snmp_community', 'hsc.snmp_community', 's.description', 'hsc.ifName', "s.name' OR 1=1"] as $field) {
+		expect(automation_tree_header_field_sql($field, TREE_ITEM_TYPE_HOST))->toBeFalse();
+	}
+});
+
+test('#9084: tree creation joins sites, does not reapply the match filter, and the graph match query keeps its WHERE', function () use ($source) : void {
+	preg_match('/^function create_all_header_nodes\(.*?^}\R/ms', $source, $create);
+	preg_match('/^function get_matching_graphs\(.*?^}\R/ms', $source, $graphs);
+
+	expect(substr_count($create[0], 'LEFT JOIN sites AS s'))->toBe(2)
+		->and($create[0])->not->toContain('build_matching_objects_filter(')
+		->and($create[0])->toContain('automation_tree_header_field_sql($tree_item[\'field\']')
+		->and($graphs[0])->toContain("\$sql_filter = ' WHERE gl.id=gtg.local_graph_id AND '");
 });
