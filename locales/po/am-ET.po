@@ -10574,6 +10574,24 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "መሰረታዊ ማረጋገጫን ሲጠቀሙ፣ መሰረታዊው መለያ ወደ ሌላ የመግቢያ መለያ መተርጎም ካስፈለገው፣ መሰረታዊውን መለያ ከተፈለገው የመግቢያ መለያ ጋር ለማዛመድ እዚህ የCSV ፋይል መግለጽ ይችላሉ."
 
 #: include/global_settings.php
+#, fuzzy
+#| msgid "Web Basic Authentication"
+msgid "Enable Basic Authentication Logout"
+msgstr "የድር መሠረታዊ ማረጋገጫ"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr "የአካባቢ መለያ ውስብስብነት መስፈርቶች"
 
@@ -13010,7 +13028,7 @@ msgstr "እንደ %s ገብተዋል"
 msgid "Edit Profile"
 msgstr "መገለጫን ያርትዑ"
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr "ውጣ"
 
@@ -16892,6 +16910,22 @@ msgstr "ራስ-ሰር መውጣት"
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr "እባክዎ አሳሽዎን ይዝጉ ወይም %1$sእንደገና ይግቡ%2$s"
+
+#: logout.php
+#, fuzzy
+#| msgid "You have been logged out of Cacti due to a session timeout."
+msgid "You have been logged out of Cacti."
+msgstr "በክፍለ-ጊዜ ማብቂያ (session timeout) ምክንያት ከCacti ወጥተዋል."
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+#, fuzzy
+#| msgid "Please close your browser or %sLogin Again%s"
+msgid "Please close your browser window to complete the logout."
 msgstr "እባክዎ አሳሽዎን ይዝጉ ወይም %1$sእንደገና ይግቡ%2$s"
 
 #: logout.php utilities.php
