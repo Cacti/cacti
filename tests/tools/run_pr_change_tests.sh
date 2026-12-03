@@ -140,6 +140,12 @@ if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/BasicAuthLogoutProbe.php ]]; then
+	for scenario in validate menu-basic menu-basic-off menu-builtin menu-guest logout-link logout-post logout-confirm logout-bare slo timeout; do
+		run_probe BasicAuthLogoutProbe.php "basic-auth-logout-$scenario" "$scenario" > /dev/null
+	done
+fi
+
 run_probe ConfiguredCommands.php configured-commands
 run_probe ConfiguredCommands.php deprecated-rebuild deprecated
 run_probe DisplayAndValidation.php display-validation
@@ -161,7 +167,7 @@ if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(gi
 fi
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths; do
+for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi
