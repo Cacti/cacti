@@ -12708,6 +12708,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr "正在對索引清單 @ '%1$s' 執行 SNMP walk，索引計數：%2$s"
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr "沒有返回SNMP數據"
 
