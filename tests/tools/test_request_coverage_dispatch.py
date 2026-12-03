@@ -81,6 +81,12 @@ class RequestDispatchTest(unittest.TestCase):
     def test_package_import_change_runs_the_diff_boundary_probe(self):
         self.dispatch('tests/fixtures/Core/PackageDiffBoundary.php', 'PackageDiffBoundary.php')
 
+    def test_automation_rule_change_runs_every_field_check_scenario(self):
+        # the stub records a probe's last argument, which is the scenario here
+        scenarios = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
+        self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
+        self.dispatch('automation_tree_rules.php', scenarios)
+
     def dispatch(self, changed, expected):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -117,7 +123,8 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
-                           'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php']:
+                           'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
+                           'Core/AutomationRuleFieldMatrix.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')

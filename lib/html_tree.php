@@ -2035,6 +2035,12 @@ function html_tree_init() : void {
 }
 
 function html_tree_get_node() : void {
+	if (!is_view_allowed('show_tree')) {
+		http_response_code(403);
+
+		exit;
+	}
+
 	$parent  = -1;
 	$tree_id = 0;
 

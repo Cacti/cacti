@@ -6666,3 +6666,105 @@ function api_networks_save(array $post) : mixed {
 
 	return false;
 }
+
+/**
+ * Returns true when an automation rule field targets a sensitive host SNMP
+ * credential column, with or without a table alias.
+ *
+ * @param string|null $field Field name, optionally prefixed with a table alias.
+ *
+ * @return bool
+ */
+function cacti_automation_is_sensitive_host_field(?string $field) : bool {
+	$normalized = strtolower(trim($field ?? ''));
+	$dot        = strrpos($normalized, '.');
+	$column     = $dot !== false ? substr($normalized, $dot + 1) : $normalized;
+
+	return in_array($column, api_automation_sensitive_host_columns(), true);
+}
+
+/**
+ * Validates a field offered by the device and tree rule item editors.
+ *
+ * get_query_fields() emits `alias.column` for host (h), host_template (ht),
+ * sites (s), graph_templates (gt) and graph_templates_graph (gtg) columns,
+ * and `hsc.name` for cached data query fields. Fields saved by older
+ * releases may be unprefixed, or use the graph_local (gl) alias.
+ *
+ * @param string $field The field saved with the rule item.
+ *
+ * @return bool True when the field names an existing, non-credential column or cached field.
+ */
+function cacti_automation_rule_field_is_valid(string $field) : bool {
+	if (cacti_automation_is_sensitive_host_field($field) ||
+		preg_match('/^(?:(h|ht|s|gt|gl|gtg|hsc)\.)?([A-Za-z0-9_]+)$/D', $field, $matches) !== 1) {
+		return false;
+	}
+
+	$alias  = $matches[1];
+	$column = $matches[2];
+
+	if ($alias === 'hsc' || $alias === '') {
+		$cached = db_fetch_cell_prepared('SELECT field_name
+			FROM host_snmp_cache
+			WHERE field_name = ?
+			LIMIT 1',
+			[$column]);
+
+		if ($cached != '' || $alias === 'hsc') {
+			return $cached != '';
+		}
+	}
+
+	$tables = [
+		'h'   => ['host'],
+		'ht'  => ['host_template'],
+		's'   => ['sites'],
+		'gt'  => ['graph_templates'],
+		'gl'  => ['graph_local'],
+		'gtg' => ['graph_templates_graph'],
+		''    => ['host', 'host_template', 'graph_templates', 'graph_local', 'graph_templates_graph'],
+	];
+
+	foreach ($tables[$alias] as $table) {
+		if (db_column_exists($table, $column)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Validates a graph rule action item field. The editor offers the input and
+ * input-output fields of the rule's data query XML, which are valid before
+ * any device has been polled and cached them.
+ *
+ * @param int    $rule_id The automation graph rule the item belongs to.
+ * @param string $field   The field saved with the rule item.
+ *
+ * @return bool True when the field is a query input field, or otherwise a valid rule field.
+ */
+function cacti_automation_graph_rule_field_is_valid(int $rule_id, string $field) : bool {
+	if (cacti_automation_is_sensitive_host_field($field)) {
+		return false;
+	}
+
+	if (preg_match('/^[A-Za-z0-9_]+$/D', $field) === 1) {
+		$snmp_query_id = (int) db_fetch_cell_prepared('SELECT snmp_query_id
+			FROM automation_graph_rules
+			WHERE id = ?',
+			[$rule_id]);
+
+		if ($snmp_query_id > 0) {
+			$xml_array = get_data_query_array($snmp_query_id);
+			$direction = $xml_array['fields'][$field]['direction'] ?? '';
+
+			if ($direction === 'input' || $direction === 'input-output') {
+				return true;
+			}
+		}
+	}
+
+	return cacti_automation_rule_field_is_valid($field);
+}
