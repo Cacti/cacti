@@ -424,20 +424,28 @@ function get_tree_path() {
 }
 
 function get_device_leaf_class($host_id, $status = null) {
-	$status ??= db_fetch_cell_prepared('SELECT status FROM host WHERE id = ?', [$host_id]);
+	if ($status === null) {
+		$status = db_fetch_cell_prepared('SELECT status FROM host WHERE id = ?', [$host_id]);
+	}
 
 	if (!is_numeric($status)) {
 		return '';
 	}
 
-	return match ((int) $status) {
-		HOST_DOWN       => 'deviceDown',
-		HOST_RECOVERING => 'deviceRecovering',
-		HOST_UP         => 'deviceUp',
-		HOST_UNKNOWN    => 'deviceUnknown',
-		HOST_ERROR      => 'deviceError',
-		default         => '',
-	};
+	switch ((int) $status) {
+		case HOST_DOWN:
+			return 'deviceDown';
+		case HOST_RECOVERING:
+			return 'deviceRecovering';
+		case HOST_UP:
+			return 'deviceUp';
+		case HOST_UNKNOWN:
+			return 'deviceUnknown';
+		case HOST_ERROR:
+			return 'deviceError';
+		default:
+			return '';
+	}
 }
 
 function draw_dhtml_tree_level($tree_id, $parent = 0, $editing = false) {
@@ -613,11 +621,13 @@ function create_branch($leaf, $children = null) {
 
 	$dhtml_tree = [];
 
-	$children ??= db_fetch_cell_prepared('SELECT COUNT(*)
-		FROM graph_tree_items
-		WHERE parent = ?
-		AND local_graph_id=0',
-		[$leaf['id']]);
+	if ($children === null) {
+		$children = db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM graph_tree_items
+			WHERE parent = ?
+			AND local_graph_id=0',
+			[$leaf['id']]);
+	}
 
 	$dhtml_tree[] = "\t\t\t\t<li id='tbranch-" . $leaf['id'] . "' " . ($children > 0 ? "class='jstree-closed'":"") . "><a href=\"" . html_escape($config['url_path'] . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&site_id=-1&host_id=-1&host_template_id=-1&hgd=') . '">' . html_escape($leaf['title']) . "</a></li>\n";
 
