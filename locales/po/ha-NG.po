@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti 1.2.32\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-04 11:45-0800\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
 "PO-Revision-Date: 2026-11-24 18:25+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Hausa <developers@cacti.net>\n"
@@ -286,7 +286,8 @@ msgstr "[gyara: %s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "Haɗaɗɗen Jadawali ba ya Wanzuwa"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "Cikakkun Bayanai"
 
@@ -755,7 +756,7 @@ msgstr "An hana shiga! An kashe asusun mai amfani."
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "Ba ku da damar shiga kowane sashe na Cacti. Tuntuɓi mai kula da ku."
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 msgid "Access Denied! User account locked."
 msgstr "An hana shiga! An kulle asusun mai amfani."
 
@@ -1075,6 +1076,10 @@ msgstr "Kashe"
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "An yi yunƙurin aiwatar da SQL injection a cikin sarrafa Jadwali ta atomatik"
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
 
 #: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
@@ -1461,7 +1466,9 @@ msgid "Notification Enabled"
 msgstr "An Kunna Sanarwa"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "Idan an yi alama, lokacin da aka bincika Cibiyar Sadarwa ta Atomatik, za a aika da rahoto zuwa asusun Imel na Sanarwa."
 
 #: automation_networks.php
@@ -2951,8 +2958,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Filin shigarwa <%1$s> yana buƙatar Lambar Nau'i ta Musamman \"%2$s\"."
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "Danna 'Ci gaba' don share Hanyar Shigar da Bayanai mai zuwa"
 msgstr[1] "Danna 'Ci gaba' don share Hanyoyin Shigar da Bayanai masu zuwa"
 
@@ -3931,7 +3941,9 @@ msgid "Data Source Item [%s]"
 msgstr "Abin Tushen Bayanai [%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "An kashe wannan ƙimar saboda ko dai an samo ƙimar ne daga Na'ura ko kuma daga wani abu na Tambayar Bayanai na musamman da ke bin diddigin muhimman alaƙar Tambayar Bayanai."
 
 #: data_templates.php
@@ -4098,9 +4110,9 @@ msgstr[1] "Mintuna"
 msgid "2 Years (%s Average)"
 msgstr "Shekaru 2 (Matsakaicin %s)"
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "Bayanin Jadawali, Zuƙowa da Kayan Aikin Gyaran Kuskure"
+#: graph.php include/global_settings.php lib/html.php
+msgid "Graph Actions"
+msgstr "Ayyukan Jadawali"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4110,9 +4122,9 @@ msgstr "Fitar da CSV"
 msgid "Edit Graph Template"
 msgstr "Gyara Samfurin Jadawalin Zane"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "Danna don ganin wannan Jadawalin kaɗai a Lokaci-gaske"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "Kai Tsaye"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4936,8 +4948,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "GARGAƊI: Shafin Cacti:%1$s na Mai Amfani:%2$s Ya Haifar da Mummunan Kuskure %3$d!"
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr "Ba a iya samun shafin Takardu '%1$s' ba. Ba a iya samun shafin Takardun Cacti ba. Kuskuren http shi ne '%2$s'. Yi la'akari da sauke sigar hukuma don samun sabbin takardu da ajiye takardun a na'urar gida."
 
 #: help.php
@@ -4954,8 +4967,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "Ba a sami Fayil ɗin Taimako %s a Shafin Yanar Gizo na Takardun Cacti ba."
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr "Ba a iya samun shafin Takardu '%s' a na'urar gida ba."
 
 #: host.php
@@ -5500,9 +5514,29 @@ msgstr "An Hana Izini"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "Idan kana ganin wannan kuskure ne. Da fatan za a tuntuɓi Mai Kula da Cacti naka."
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "Ba a ba ka izinin shiga wannan ɓangaren na Cacti ba."
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "Ɓoye Waɗanda Aka Kashe"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "Idan kana ganin wannan kuskure ne. Da fatan za a tuntuɓi Mai Kula da Cacti naka."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -6180,7 +6214,7 @@ msgstr "Tabbatarwa ta Ciki"
 msgid "Web Basic Authentication"
 msgstr "Tabbatar da Shiga na Asali na Yanar Gizo"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "Tabbatarwa ta LDAP"
 
@@ -8200,7 +8234,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "Tsarin Gatar Dama (--right-axis-format &lt;format&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "Ta tsohuwa, ana ƙayyade tsarin alamun axis da kansa.  Idan kana son yin wannan da kanka, yi amfani da wannan zaɓi tare da sigogin %lf iri ɗaya da ka sani daga umarnin PRINT da GPRINT."
 
@@ -9775,7 +9809,9 @@ msgid "Ping Type"
 msgstr "Nau'in Ping"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "Tsohon nau'in Ping ga duk sabbin Na'urori.</i>"
 
 #: include/global_settings.php
@@ -10735,8 +10771,10 @@ msgstr "Kunna ko Kashe turawar LDAP. Idan an kashe, hakan na iya ƙara saurin bi
 msgid "Mode"
 msgstr "Yanayi"
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+#, fuzzy
+#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "Yanayin da Cacti zai yi ƙoƙarin tantancewa da uwar garken LDAP.<blockquote><i>Babu Bincike</i> - Ba a yin binciken Distinguished Name (DN), kawai a yi ƙoƙarin haɗawa (bind) da tsarin Distinguished Name (DN) da aka bayar.<br><br><i>Bincike Ba Tare da Suna Ba</i> - Yana ƙoƙarin nemo sunan mai amfani a cikin kundin adireshi na LDAP ta hanyar haɗawa ba tare da suna ba domin gano Distinguished Name (DN) na mai amfani.<br><br><i>Takamaiman Bincike</i> - Yana ƙoƙarin nemo sunan mai amfani a cikin kundin adireshi na LDAP ta hanyar Takamaiman Distinguished Name (DN) da Takamaiman Kalmar Sirri don haɗawa domin gano Distinguished Name (DN) na mai amfani.<br><br><i>Kalmomin Sirri na Lokaci Guda (OTP/MFA)</i> - Cacti yana haɗa kalmar sirrin mai amfani sau ɗaya tak, yayin tantancewar ƙarshe. <i>Babu Bincike</i> ba ya yin binciken kundin adireshi kuma yana haɗawa kai tsaye ta amfani da samfurin Distinguished Name (DN), don haka yana da aminci ga OTP idan samfurin DN kaɗai ya isa gano mai amfani. Idan ana buƙatar binciken kundin adireshi don gano DN, yi amfani da <i>Takamaiman Bincike</i> tare da asusun sabis na musamman (ko <i>Bincike Ba Tare da Suna Ba</i> inda kundin adireshi ya yarda da hakan) domin binciken kada ya ƙare lambar amfani sau ɗaya ta mai amfani. Don ingantaccen tsarin OTP mai juriya, yi amfani da sunan DNS load balancer guda ɗaya a filin Uwar Garke (Server(s)) maimakon jerin sabobin da aka raba da sarari, wanda zai sake ƙoƙarin haɗawa da kalmar sirri ta lokaci guda da aka riga aka yi amfani da ita."
 
 #: include/global_settings.php user_domains.php
@@ -11512,6 +11550,18 @@ msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile. 
 msgstr "Lokacin da SpikeKill ya cire ƙaruwar ba-zata a cikin jadawalai, yana yin ajiyar baya ta RRDfile. Har tsawon wane lokaci ya kamata a riƙe waɗannan fayilolin ajiyar baya?"
 
 #: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr "Nuna ayyukan jadawali a cikin menu da aka naɗe ko kuma a matsayin gumaka masu bayyana koyaushe a gefen kowane jadawali."
+
+#: include/global_settings.php
+msgid "Collapsed Menu"
+msgstr "Menu da Aka Naɗe"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr "Gumaka Masu Bayyana Koyaushe"
+
+#: include/global_settings.php
 msgid "Default View Mode"
 msgstr "Yanayin Kallo na Asali"
 
@@ -11856,6 +11906,10 @@ msgstr "Hanya don %s"
 #: install/functions.php
 msgid "New Poller"
 msgstr "Sabon Poller"
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr "Ba a iya fara saitunan mai sakawa ba. Duba rumbun adana bayanai sannan ka sake gwadawa."
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12234,16 +12288,6 @@ msgstr "An saita Tabbatarwar Asali ta Yanar Gizo, amma ba a turo sunan mai amfan
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr "%s ya samu tantancewa daga Sabar Yanar Gizo, amma ba a bayyana Masu Amfani na Samfuri da na Baƙo a cikin Cacti ba."
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "An Hana Shiga! Kuskuren Binciken LDAP: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "An Hana Shiga! Kuskuren LDAP: %s"
 
 #: lib/auth.php
 msgid "Access Denied!  No password provided by user."
@@ -12683,6 +12727,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr "Ana gudanar da SNMP walk don jerin fihirisoshi @ '%1$s' Adadin Fihirisa: %2$s"
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr "Ba a dawo da bayanan SNMP ba"
 
@@ -13117,24 +13165,12 @@ msgid "Data Query:"
 msgstr "Tambayar Bayanai:"
 
 #: lib/html.php
-msgid "Graph Actions"
-msgstr "Ayyukan Jadawali"
-
-#: lib/html.php
 msgid "Time View"
 msgstr "Duban Lokaci"
 
 #: lib/html.php
 msgid "Edit Device"
 msgstr "Gyara Na'ura"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "Kai Tsaye"
-
-#: lib/html.php
-msgid "Stop Realtime"
-msgstr "Dakatar da Aikin Lokaci-guda"
 
 #: lib/html.php
 msgid "Kill Spikes"
@@ -13251,6 +13287,10 @@ msgstr "Kallon Jadawalin Lokaci"
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "Sakamakon SpikeKill"
+
+#: lib/html.php
+msgid "Stop Realtime"
+msgstr "Dakatar da Aikin Lokaci-guda"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13547,6 +13587,16 @@ msgstr "Aiwatar da tacewa ga tebur"
 #: lib/html_filter.php
 msgid "Reset filter to default values"
 msgstr "Sake saita tacewa zuwa tsoffin ƙimomi"
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "Share Waɗanda Aka Tace"
 
 #: lib/html_form.php
 msgid "File Found"
@@ -14284,6 +14334,12 @@ msgstr "an ƙi maƙunsar rafi (stream wrapper)"
 #: lib/import.php
 msgid "path traversal rejected"
 msgstr "an ƙi keta hanyar fayil (path traversal)"
+
+#: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "ba ya wanzu"
 
 #: lib/import.php
 msgid "written"
@@ -16316,6 +16372,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr "Jimlar ƙwaƙwalwar da InnoDB ke amfani da ita don adana bayanan teburi da fihirisa."
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr "Baiti; yawanci 25%-80% na jimlar ƙwaƙwalwar na'ura."
 
@@ -17611,6 +17668,10 @@ msgid "Test Database Connection"
 msgstr "Gwada Haɗin Rumbun Bayanai"
 
 #: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
+
+#: pollers.php
 msgid "Collector Name"
 msgstr "Sunan Mai Tattarawa"
 
@@ -18887,17 +18948,26 @@ msgstr[0] "Kashe Yankin Mai Amfani"
 msgstr[1] "Kashe Yankunan Masu Amfani"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "Danna 'Ci gaba' don kunna wannan Yankin Mai Amfani."
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "Danna 'Ci gaba' don kunna wannan Yankin Mai Amfani."
+msgstr[1] "Danna 'Ci gaba' don kunna wannan Yankin Mai Amfani."
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "An Kunna Yankin Mai Amfani"
 msgstr[1] "Kunna Yankunan Masu Amfani"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "Danna 'Ci gaba' don sanya wannan Yankin Mai Amfani ya zama tsohon zaɓi."
 
 #: user_domains.php
@@ -18948,10 +19018,6 @@ msgstr "Sigar Ka'ida da saba ke goyon baya."
 #: user_domains.php
 msgid "Encryption that the server supports. TLS is only supported by Protocol Version 3."
 msgstr "Nau'in ɓoye bayanai da saba ke goyon baya. Sigar Ka'ida ta 3 ce kawai ke goyon bayan TLS."
-
-#: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "Yanayin da Cacti zai yi ƙoƙarin tantancewa da uwar garken LDAP.<blockquote><i>Babu Bincike</i> - Ba a yin binciken Distinguished Name (DN), kawai a yi ƙoƙarin haɗawa da tsarin Distinguished Name (DN) da aka bayar.<br><br><i>Bincike Ba Tare da Suna Ba</i> - Yana ƙoƙarin nemo sunan mai amfani a cikin kundin adireshi na LDAP ta hanyar haɗawa ba tare da suna ba don gano Distinguished Name (DN) na mai amfani.<br><br><i>Ƙayyadadden Bincike</i> - Yana ƙoƙarin nemo sunan mai amfani a cikin kundin adireshi na LDAP ta hanyar Ƙayyadadden Distinguished Name (DN) da Ƙayyadaddiyar Kalmar Sirri don haɗawa don gano Distinguished Name (DN) na mai amfani.<br><br><i>Kalmomin Sirri na Lokaci Ɗaya (OTP/MFA)</i> - Cacti yana haɗa kalmar sirrin mai amfani sau ɗaya kawai, a lokacin tantancewa ta ƙarshe.  <i>Babu Bincike</i> ba ya yin binciken kundin adireshi kuma yana haɗawa kai tsaye ta amfani da samfurin Distinguished Name (DN), don haka yana da aminci ga OTP lokacin da samfurin DN kaɗai ke gano mai amfani.  Lokacin da ake buƙatar binciken kundin adireshi don warware DN, yi amfani da <i>Ƙayyadadden Bincike</i> tare da keɓaɓɓen asusun sabis (ko <i>Bincike Ba Tare da Suna Ba</i> inda kundin adireshin ya ba da izini) domin binciken kada ya cinye lambar amfani sau ɗaya ta mai amfani.  Don tura OTP mai juriya, yi amfani da sunan mai daidaita nauyi na DNS guda ɗaya a cikin filin Uwar Garke(s) maimakon jerin uwar garke da aka raba da sarari, wanda zai sake gwada haɗawa da kalmar sirri ta lokaci ɗaya da aka riga aka yi amfani da ita."
 
 #: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
@@ -19368,6 +19434,7 @@ msgid "Max Total Memory Possible"
 msgstr "Matsakaicin Jimillar Ƙwaƙwalwa Mai Yiwuwa"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr "Rage Ƙwaƙwalwar MySQL/MariaDB zuwa ƙasa da kashi 80% na Ƙwaƙwalwar Tsari. Adana ƙarin Ƙwaƙwalwar Cache don RRDfiles idan Rumbun Bayanai yana kan tsari ɗaya da RRDfiles. Duba Jimillar Core da Client a ƙasa don bayanin hanyar lissafi."
 
@@ -20111,18 +20178,40 @@ msgstr "Adadin Samfuran Jadawalai da ke amfani da wannan VDEF."
 msgid "No VDEFs"
 msgstr "Babu VDEF"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr "Nuna ayyukan jadawali a cikin menu da aka naɗe ko kuma a matsayin gumaka masu bayyana koyaushe a gefen kowane jadawali."
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domain"
+msgid "Domain %s"
+msgstr "Yanki"
 
-#: include/global_settings.php
-msgid "Collapsed Menu"
-msgstr "Menu da Aka Naɗe"
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
-msgstr "Gumaka Masu Bayyana Koyaushe"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr "Ba a iya fara saitunan mai sakawa ba. Duba rumbun adana bayanai sannan ka sake gwadawa."
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "An Hana Shiga! Ba a saita samfurin yanki ba. Da fatan za a tuntuɓi Mai Gudanarwa naka."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "Bayanin Jadawali, Zuƙowa da Kayan Aikin Gyaran Kuskure"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "Danna don ganin wannan Jadawalin kaɗai a Lokaci-gaske"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "An Hana Shiga! Kuskuren Binciken LDAP: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "An Hana Shiga! Kuskuren LDAP: %s"
+
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "Yanayin da Cacti zai yi ƙoƙarin tantancewa da uwar garken LDAP.<blockquote><i>Babu Bincike</i> - Ba a yin binciken Distinguished Name (DN), kawai a yi ƙoƙarin haɗawa da tsarin Distinguished Name (DN) da aka bayar.<br><br><i>Bincike Ba Tare da Suna Ba</i> - Yana ƙoƙarin nemo sunan mai amfani a cikin kundin adireshi na LDAP ta hanyar haɗawa ba tare da suna ba don gano Distinguished Name (DN) na mai amfani.<br><br><i>Ƙayyadadden Bincike</i> - Yana ƙoƙarin nemo sunan mai amfani a cikin kundin adireshi na LDAP ta hanyar Ƙayyadadden Distinguished Name (DN) da Ƙayyadaddiyar Kalmar Sirri don haɗawa don gano Distinguished Name (DN) na mai amfani.<br><br><i>Kalmomin Sirri na Lokaci Ɗaya (OTP/MFA)</i> - Cacti yana haɗa kalmar sirrin mai amfani sau ɗaya kawai, a lokacin tantancewa ta ƙarshe.  <i>Babu Bincike</i> ba ya yin binciken kundin adireshi kuma yana haɗawa kai tsaye ta amfani da samfurin Distinguished Name (DN), don haka yana da aminci ga OTP lokacin da samfurin DN kaɗai ke gano mai amfani.  Lokacin da ake buƙatar binciken kundin adireshi don warware DN, yi amfani da <i>Ƙayyadadden Bincike</i> tare da keɓaɓɓen asusun sabis (ko <i>Bincike Ba Tare da Suna Ba</i> inda kundin adireshin ya ba da izini) domin binciken kada ya cinye lambar amfani sau ɗaya ta mai amfani.  Don tura OTP mai juriya, yi amfani da sunan mai daidaita nauyi na DNS guda ɗaya a cikin filin Uwar Garke(s) maimakon jerin uwar garke da aka raba da sarari, wanda zai sake gwada haɗawa da kalmar sirri ta lokaci ɗaya da aka riga aka yi amfani da ita."
