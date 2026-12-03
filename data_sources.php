@@ -1783,6 +1783,13 @@ function ds() {
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
+	$sql_columns = 'dtd.local_data_id, dtd.name_cache, dtd.active, dtd.rrd_step,
+		dt.name AS data_template_name, dl.host_id, dtd.data_source_profile_id, di.type_id';
+
+	/* the row count only needs data_input when filtering on Data Type */
+	$input_join       = 'LEFT JOIN data_input AS di ON di.id = dtd.data_input_id';
+	$count_input_join = (get_request_var('input_type') > 0 ? $input_join : '');
+
 	if (get_request_var('orphans') == 'true') {
 		$sql_where1 .= ($sql_where1 != '' ? ' AND ':'WHERE ') . '((dl.snmp_index = "" AND dl.snmp_query_id > 0) OR graph_items = 0 IS NULL OR dl.orphan = 1)';
 
@@ -1807,8 +1814,7 @@ function ds() {
 			ON dl.id = dtd.local_data_id
 			INNER JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
-			LEFT JOIN data_input AS di
-			ON di.id = dtd.data_input_id
+			$count_input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$orphan_join
@@ -1816,16 +1822,13 @@ function ds() {
 
 		$total_rows = get_total_row_data($_SESSION['sess_user_id'], $sql, array(), 'data_source');
 
-		$data_sources = db_fetch_assoc("SELECT dtd.local_data_id,
-			dtd.name_cache, dtd.active, dtd.rrd_step, dt.name AS data_template_name,
-			dl.host_id, dtd.data_source_profile_id, di.type_id
+		$data_sources = db_fetch_assoc("SELECT $sql_columns
 			FROM data_local AS dl
 			INNER JOIN data_template_data AS dtd
 			ON dl.id = dtd.local_data_id
 			INNER JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
-			LEFT JOIN data_input AS di
-			ON di.id = dtd.data_input_id
+			$input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$orphan_join
@@ -1839,23 +1842,20 @@ function ds() {
 			ON dl.id=dtd.local_data_id
 			LEFT JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
-			LEFT JOIN data_input AS di
-			ON di.id = dtd.data_input_id
+			$count_input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$sql_where1";
 
 		$total_rows = get_total_row_data($_SESSION['sess_user_id'], $sql, array(), 'data_source');
 
-		$data_sources = db_fetch_assoc("SELECT dtd.local_data_id, dtd.name_cache, dtd.active,
-			dtd.rrd_step, dt.name AS data_template_name, dl.host_id, dtd.data_source_profile_id, di.type_id
+		$data_sources = db_fetch_assoc("SELECT $sql_columns
 			FROM data_local AS dl
 			INNER JOIN data_template_data AS dtd
 			ON dl.id=dtd.local_data_id
 			LEFT JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
-			LEFT JOIN data_input AS di
-			ON di.id = dtd.data_input_id
+			$input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$sql_where1
