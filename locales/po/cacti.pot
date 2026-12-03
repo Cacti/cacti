@@ -10562,6 +10562,22 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr ""
 
 #: include/global_settings.php
+msgid "Enable Basic Authentication Logout"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr ""
 
@@ -12996,7 +13012,7 @@ msgstr ""
 msgid "Edit Profile"
 msgstr ""
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr ""
 
@@ -16874,6 +16890,14 @@ msgstr ""
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr ""
+
+#: logout.php
+msgid "You have been logged out of Cacti."
+msgstr ""
+
+#: logout.php
+msgid "Please close your browser window to complete the logout."
 msgstr ""
 
 #: logout.php utilities.php

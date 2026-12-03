@@ -29,6 +29,9 @@ global $config;
 
 set_default_action();
 
+/* Web Basic Single Logout applies only to a user initiated logout */
+$slo_url = get_request_var('action') == '' ? auth_basic_logout_url() : '';
+
 api_plugin_hook('logout_pre_session_destroy');
 
 /* Revoke persistent authentication on every logout path, before browser state. */
@@ -48,21 +51,37 @@ $version = get_cacti_version();
 
 api_plugin_hook('logout_post_session_destroy');
 
+if ($slo_url != '') {
+	header('Location: ' . $slo_url);
+	exit;
+}
+
 /* allow for plugin based logout page */
 if (api_plugin_hook_function('custom_logout_message', OPER_MODE_NATIVE) === OPER_MODE_RESKIN) {
 	exit;
 }
 
 /* Check to see if we are using Web Basic Auth */
-if (get_request_var('action') == 'timeout' || get_request_var('action') == 'disabled' || get_request_var('action') == 'remote') {
+if (get_request_var('action') == 'timeout' || get_request_var('action') == 'disabled' || get_request_var('action') == 'remote' || get_request_var('action') == 'slo') {
+	$title = __('Automatic Logout');
+
 	if (get_request_var('action') == 'timeout') {
 		$message = __('You have been logged out of Cacti due to a session timeout.');
 	} elseif (get_request_var('action') == 'disabled') {
 		$message = __('You have been logged out of Cacti due to an account suspension.');
 	} elseif (get_request_var('action') == 'remove') {
 		$message = __('You have been logged out of Cacti due to a Remote Data Collector state change');
+	} elseif (get_request_var('action') == 'slo') {
+		$title   = __('Logout');
+		$message = __('You have been logged out of Cacti.');
 	} else {
 		$message = '';
+	}
+
+	if (get_request_var('action') == 'slo') {
+		$close = '<p>' . __('Please close your browser window to complete the logout.') . '</p>';
+	} else {
+		$close = '<p>' . __('Please close your browser or %sLogin Again%s', '</p><center>[<a href="index.php">', '</a>]</center>');
 	}
 
 	print "<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01 Transitional//EN' 'http://www.w3.org/TR/html4/loose.dtd'>";
@@ -75,10 +94,10 @@ if (get_request_var('action') == 'timeout' || get_request_var('action') == 'disa
 	<div class='logoutCenter'>
 		<div class='logoutArea'>
 			<div class='cactiLogoutLogo'></div>
-			<legend>" . __('Automatic Logout') . "</legend>
+			<legend>" . $title . "</legend>
 			<div class='logoutTitle'>
 				<p>" . $message . "</p>
-				<p>" . __('Please close your browser or %sLogin Again%s', '</p><center>[<a href="index.php">', '</a>]</center>') . "
+				" . $close . "
 			</div>
 			<div class='logoutErrors'></div>
 		</div>

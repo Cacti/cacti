@@ -1,0 +1,101 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Web Basic Single Logout (SLO): when enabled, the user menu offers Logout,
+ * logout.php destroys the session and redirects to the configured SLO URL,
+ * and logout.php?action=slo tells the user to close the browser window. The
+ * URL is sent to the browser, so only absolute http(s) URLs are accepted.
+ */
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+function basic_logout_probe(array $scenario): array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/BasicAuthLogoutProbe.php', array(json_encode($scenario)));
+}
+
+function basic_logout_options(array $override = array()): array {
+	return array_merge(array(
+		'auth_method'           => '2',
+		'basic_auth_logout'     => 'on',
+		'basic_auth_logout_url' => 'https://idp.example.com/slo',
+	), $override);
+}
+
+test('accepts only absolute http and https SLO URLs', function () {
+	$res = basic_logout_probe(array('mode' => 'validate', 'urls' => array(
+		'https'             => ' https://idp.example.com/slo?ReturnTo=https%3A%2F%2Fcacti%2Flogout.php%3Faction%3Dslo ',
+		'http'              => 'HTTP://idp.example.com/logout',
+		'empty'             => '   ',
+		'javascript'        => 'javascript:alert(1)',
+		'data'              => 'data:text/html,hi',
+		'ftp'               => 'ftp://idp.example.com/slo',
+		'relative'          => '/logout.php',
+		'protocol relative' => '//idp.example.com/slo',
+		'header injection'  => "https://idp.example.com/slo\r\nSet-Cookie: x=1",
+		'not a string'      => array('https://idp.example.com/slo'),
+	)));
+
+	expect($res['https'])->toBe('https://idp.example.com/slo?ReturnTo=https%3A%2F%2Fcacti%2Flogout.php%3Faction%3Dslo');
+	expect($res['http'])->toBe('HTTP://idp.example.com/logout');
+	expect($res['empty'])->toBe('');
+
+	foreach (array('javascript', 'data', 'ftp', 'relative', 'protocol relative', 'header injection', 'not a string') as $case) {
+		expect($res[$case])->toBeFalse();
+	}
+});
+
+test('shows Logout in the user menu for Web Basic only when SLO logout is enabled with a valid URL', function (array $options, bool $logout) {
+	expect(basic_logout_probe(array('mode' => 'menu', 'options' => $options))['logout'])->toBe($logout);
+})->with(array(
+	'enabled'        => array(basic_logout_options(), true),
+	'option off'     => array(basic_logout_options(array('basic_auth_logout' => '')), false),
+	'no url'         => array(basic_logout_options(array('basic_auth_logout_url' => '')), false),
+	'invalid url'    => array(basic_logout_options(array('basic_auth_logout_url' => 'javascript:alert(1)')), false),
+	'builtin auth'   => array(basic_logout_options(array('auth_method' => '1', 'basic_auth_logout' => '')), true),
+));
+
+test('logout destroys the session and then redirects to the SLO URL', function () {
+	$res = basic_logout_probe(array('options' => basic_logout_options(), 'action' => ''));
+
+	expect($res['destroyed'])->toBe(1);
+	expect($res['headers'])->toBe(array('Location: https://idp.example.com/slo'));
+	expect($res['page'])->toBe('');
+});
+
+test('logout without SLO enabled keeps returning to index.php', function () {
+	$res = basic_logout_probe(array('options' => basic_logout_options(array('basic_auth_logout' => '')), 'action' => ''));
+
+	expect($res['destroyed'])->toBe(1);
+	expect($res['headers'])->toBe(array('Location: index.php'));
+});
+
+test('the SLO return page reports the logout and asks the user to close the browser', function () {
+	$res = basic_logout_probe(array('options' => basic_logout_options(), 'action' => 'slo'));
+
+	expect($res['destroyed'])->toBe(1);
+	expect($res['headers'])->toBe(array());
+	expect($res['page'])->toContain('<legend>Logout</legend>')
+		->toContain('<p>You have been logged out of Cacti.</p>')
+		->toContain('<p>Please close your browser window to complete the logout.</p>')
+		->not->toContain('Login Again');
+});
+
+test('a session timeout does not redirect to the SLO URL', function () {
+	$res = basic_logout_probe(array('options' => basic_logout_options(), 'action' => 'timeout'));
+
+	expect($res['headers'])->toBe(array());
+	expect($res['page'])->toContain('<legend>Automatic Logout</legend>')
+		->toContain('<p>Please close your browser or </p><center>[<a href="index.php">Login Again</a>]</center>');
+});

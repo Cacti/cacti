@@ -20,6 +20,7 @@
             <file>Unit/Security/Auth/RemoteAgentEffectiveUserTest.php</file>
             <file>Unit/Security/InputValidation/BulkGraphingHardeningTest.php</file>
             <file>Unit/Security/InputValidation/SettingsPathSaveTest.php</file>
+            <file>Unit/Security/Redirect/BasicAuthLogoutTest.php</file>
             <file>Unit/Security/Misc/BulkDevicesAndInstallerHardeningTest.php</file>
             <file>Unit/Security/PathTraversal/BulkCliHardeningTest.php</file>
         </testsuite>

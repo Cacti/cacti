@@ -386,6 +386,57 @@ function auth_basic_session_recheck($username, $current_user) {
 }
 
 /**
+ * Validate a Web Basic Single Logout (SLO) URL. The URL is sent to the browser as a
+ * redirect, so only absolute http and https URLs are accepted. Used as part of Cacti's
+ * lib functionality.
+ *
+ * @param mixed $url The URL to validate.
+ *
+ * @return string|false The trimmed URL, an empty string when no URL is set, or false when
+ *   the URL is not valid.
+ */
+function auth_basic_logout_url_validate($url) {
+	if (!is_string($url)) {
+		return false;
+	}
+
+	$url = trim($url);
+
+	if ($url === '') {
+		return '';
+	}
+
+	if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+		return false;
+	}
+
+	$scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+
+	if ($scheme !== 'http' && $scheme !== 'https') {
+		return false;
+	}
+
+	return $url;
+}
+
+/**
+ * Return the Single Logout (SLO) URL to redirect to when a Web Basic user logs out. Used
+ * as part of Cacti's lib functionality.
+ *
+ * @return string The validated SLO URL, or an empty string when Web Basic logout is not
+ *   enabled or the URL is not set or not valid.
+ */
+function auth_basic_logout_url() {
+	if (read_config_option('auth_method') != 2 || read_config_option('basic_auth_logout') != 'on') {
+		return '';
+	}
+
+	$url = auth_basic_logout_url_validate(read_config_option('basic_auth_logout_url'));
+
+	return $url === false ? '' : $url;
+}
+
+/**
  * Copies user account. Used as part of Cacti's lib functionality.
  *
  * @param string $template_user Username of the user account that should be used as the template.
