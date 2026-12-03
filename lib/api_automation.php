@@ -1466,7 +1466,7 @@ function display_match_rule_items(string $title, array $rule, int $rule_type, st
 
 	html_end_box(true);
 
-	print '<div id="sql_device_query" style="display:none"><div style="white-space:pre">' . str_replace(["\n", "\t"], ['<br>', '&nbsp;&nbsp;&nbsp;&nbsp;'], $details['rows_query']) . '</div><br><hr><br><div>' . db_error() . '</div></div>';
+	print '<div id="sql_device_query" style="display:none"><div style="white-space:pre">' . str_replace(["\n", "\t"], ['<br>', '&nbsp;&nbsp;&nbsp;&nbsp;'], html_escape($details['rows_query'])) . '</div><br><hr><br><div>' . html_escape(db_error()) . '</div></div>';
 }
 
 /**
@@ -1561,9 +1561,9 @@ function display_graph_rule_items(string $title, array &$rule, int $rule_type, s
 	if (isset($details['indexes_query']) && $details['indexes_query'] != '') {
 		$data = db_fetch_assoc(trim($details['indexes_query']));
 
-		print '<div id="sql_query" style="display:none"><div style="white-space:pre">' . str_replace(["\n"], ['<br>'], $details['indexes_query']) . '</div><br><hr><br><div>' . db_error() . '</div></div>';
+		print '<div id="sql_query" style="display:none"><div style="white-space:pre">' . str_replace(["\n"], ['<br>'], html_escape($details['indexes_query'])) . '</div><br><hr><br><div>' . html_escape(db_error()) . '</div></div>';
 	} else {
-		print '<div id="sql_query" style="display:none"><div style="white-space:pre">' . __('Warning matching Graph Rule returned no matches') . '</div><br><hr><br><div>' . db_error() . '</div></div>';
+		print '<div id="sql_query" style="display:none"><div style="white-space:pre">' . __('Warning matching Graph Rule returned no matches') . '</div><br><hr><br><div>' . html_escape(db_error()) . '</div></div>';
 	}
 }
 
