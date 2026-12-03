@@ -487,11 +487,9 @@ function data_query_local_data(int $host_id, int $snmp_query_id, string $old_sor
 	$local_data = db_fetch_assoc_prepared('SELECT dl.id AS local_data_id, dl.host_id,
 		dl.snmp_query_id, dl.snmp_index, dl.orphan,
 		did.data_input_field_id, did.data_template_data_id, did.value AS query_index,
-		' . $index_type . ' AS index_type,
 		index_type.data_input_field_id AS previous_field_id,
 		index_type.data_template_data_id AS previous_template_id,
-		COALESCE(cache.snmp_index, "") AS current_index,
-		COALESCE(new_cache.field_value, "") AS new_field_value
+		' . $index_type . ' AS index_type, COALESCE(cache.snmp_index, "") AS current_index, COALESCE(new_cache.field_value, "") AS new_field_value
 		FROM data_local AS dl
 		INNER JOIN data_template_data AS dtd
 		ON dl.id = dtd.local_data_id

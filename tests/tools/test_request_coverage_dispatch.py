@@ -42,7 +42,7 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/rrd.php', 'FallbackSourceIdentity.php')
 
     def test_device_change_runs_the_collector_notification_probe(self):
-        self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php'])
+        self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php', 'data-query'])
 
     def test_ui_messages_run_their_rendering_probes(self):
         self.dispatch('link.php', 'ExternalLinkMessage.php')
@@ -55,9 +55,22 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php'])
 
     def test_script_server_change_runs_the_log_masking_probe(self):
-        for path in ['script_server.php', 'lib/poller.php', 'tests/fixtures/ScriptServerLogMaskingCoverage.php']:
+        for path, expected in [
+                ('script_server.php', ['ScriptServerLogMaskingCoverage.php', 'work', 'standalone']),
+                ('lib/poller.php', ['ScriptServerLogMaskingCoverage.php', 'data-query']),
+                ('tests/fixtures/ScriptServerLogMaskingCoverage.php', ['ScriptServerLogMaskingCoverage.php']),
+                ('tests/fixtures/Core/ScriptServerRequestLoop.php', ['work', 'standalone'])]:
             with self.subTest(path=path):
-                self.dispatch(path, 'ScriptServerLogMaskingCoverage.php')
+                self.dispatch(path, expected)
+
+    def test_data_query_change_runs_the_mariadb_coverage(self):
+        for path, expected in [
+                ('lib/data_query.php', ['MessageFormatting.php', 'data-query']),
+                ('poller_commands.php', ['data-query']),
+                ('tests/integration/DataQueryReindexTest.php', ['data-query']),
+                ('lib/data_query_extra.php', [])]:
+            with self.subTest(path=path):
+                self.dispatch(path, expected)
 
     def test_advanced_ping_change_runs_the_lost_probe_fixture(self):
         for path in ['scripts/ss_fping.php', 'tests/fixtures/SsFpingLostProbeCoverage.php']:
@@ -124,10 +137,13 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
-                           'Core/AutomationRuleFieldMatrix.php']:
+                           'Core/AutomationRuleFieldMatrix.php', 'Core/ScriptServerRequestLoop.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')
+            runner = repository / 'tests/tools/run_data_query_coverage.sh'
+            runner.parent.mkdir(parents=True, exist_ok=True)
+            runner.write_text('printf "%s\\n" data-query >> "$1/probes"\n')
             probe = repository / 'tests/Unit/fixtures/graph_group_probe.php'
             probe.parent.mkdir(parents=True, exist_ok=True)
             probe.write_text('<?php // dispatch fixture\n')

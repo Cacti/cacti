@@ -210,6 +210,15 @@ function db_commit_transaction($db_conn = false) {
 	return \db_commit_transaction($db_conn);
 }
 
+function db_rollback_transaction($db_conn = false) {
+	// A server that already rolled the transaction back makes PDO throw here.
+	if (!empty($GLOBALS['dq_rollback_failure'])) {
+		throw new \PDOException('There is no active transaction');
+	}
+
+	return \db_rollback_transaction($db_conn);
+}
+
 function db_column_exists($table, $column, $log = true, $db_conn = false) {
 	return true;
 }
@@ -314,7 +323,11 @@ function poller_item_delete_for_data_source($local_data_ids, $db_conn = false, $
 }
 
 function remote_poller_up($poller_id) {
-	return false;
+	return !empty($GLOBALS['dq_remote_db']);
+}
+
+function poller_push_to_remote_db_connect($device_or_poller_id, $is_poller = false) {
+	return $GLOBALS['dq_remote_db'] ?? false;
 }
 
 function raise_message($message_id, $message = '', $message_level = 0) {
@@ -504,7 +517,7 @@ function reset_fixture(int $count = 2) : void {
 	$GLOBALS['script_exit'] = [];
 
 	$GLOBALS['pushes']           = $GLOBALS['poller_updates']   = $GLOBALS['dq_logs'] = $GLOBALS['dq_queries'] = $GLOBALS['dq_replicated'] = [];
-	$GLOBALS['dq_begin_failure'] = $GLOBALS['dq_commit_failure'] = $GLOBALS['reverse'] = false;
+	$GLOBALS['dq_begin_failure'] = $GLOBALS['dq_commit_failure'] = $GLOBALS['dq_rollback_failure'] = $GLOBALS['reverse'] = false;
 
 	$GLOBALS['dq_failure']                       = null;
 	$GLOBALS['dq_failure_hits']                  = 0;
@@ -521,7 +534,7 @@ function reset_fixture(int $count = 2) : void {
 	$GLOBALS['dq_walk_status']                   = [0, ''];
 	$GLOBALS['dq_binary_session']                = false;
 
-	unset($GLOBALS['dq_session_failure_size'], $GLOBALS['dq_automation_callback'], $GLOBALS['benchmark_walks']);
+	unset($GLOBALS['dq_session_failure_size'], $GLOBALS['dq_automation_callback'], $GLOBALS['benchmark_walks'], $GLOBALS['dq_remote_db']);
 
 	$inserts = [
 		'data_local (id,host_id,snmp_query_id,snmp_index,orphan,data_template_id)'                => [],
@@ -576,7 +589,7 @@ function reset_fixture(int $count = 2) : void {
  */
 function worker_fixture(?float $started = null) : void {
 	$source = file_get_contents($GLOBALS['dq_source_root'] . '/poller_commands.php');
-	$offset = strpos($source, "\tif (cacti_sizeof(\$poller_commands)) {", strpos($source, 'Register the child process'));
+	$offset = strpos($source, "\t\$poller_commands = db_fetch_assoc_prepared(", strpos($source, 'Register the child process'));
 	$end    = $offset === false ? false : strpos($source, "\n\tunregister_process('commands', 'child'", $offset);
 
 	if ($offset === false || $end === false) {
@@ -589,7 +602,6 @@ function worker_fixture(?float $started = null) : void {
 	file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", $line) . substr($source, $offset, $end - $offset));
 	$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath($GLOBALS['dq_source_root'] . '/poller_commands.php');
 
-	$poller_commands  = sql('SELECT action,command,time,last_updated FROM poller_command ORDER BY command')->fetchAll(\PDO::FETCH_ASSOC);
 	$poller_id        = $host_id = 1;
 	$last_host_id     = $verbosity = 0;
 	$first_host       = true;

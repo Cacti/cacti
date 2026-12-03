@@ -474,21 +474,22 @@ test('automatic walks keep the selected successful session and close every trial
 		'ifIndex' => ['direction' => 'input', 'source' => 'index'],
 		'ifName'  => ['direction' => 'input', 'source' => 'value', 'method' => 'walk', 'oid' => '.1.2.2'],
 	]];
-	$GLOBALS['clock_samples']    = [0.0, 0.001, 1.0, 1.01];
+	$GLOBALS['clock_samples']    = $failure === 'faster' ? [0.0, 0.01, 1.0, 1.005, 2.0, 3.0] : [0.0, 0.001, 1.0, 1.01];
 	$GLOBALS['fail_second_walk'] = $failure === 'walk';
+	$selected                    = $failure === 'faster' ? 5 : 1;
 
 	if ($failure === 'session') {
 		$GLOBALS['dq_session_failure_size'] = 5;
 	}
 
 	expect(query_snmp_host(1, 1))->toBeTrue()
-		->and((int) sql('SELECT bulk_walk_size FROM host')->fetchColumn())->toBe(1)
-		->and(end($GLOBALS['walks']))->toBe(['oid' => '.1.2.2', 'size' => 1]);
+		->and((int) sql('SELECT bulk_walk_size FROM host')->fetchColumn())->toBe($selected)
+		->and(end($GLOBALS['walks']))->toBe(['oid' => '.1.2.2', 'size' => $selected]);
 
 	foreach ($GLOBALS['dq_sessions'] as $session) {
 		expect($session->closed)->toBeTrue();
 	}
-})->with(['slower', 'walk', 'session']);
+})->with(['slower', 'faster', 'walk', 'session']);
 
 test('a completely failed automatic discovery leaves cache and settings intact', function () {
 	sql('UPDATE host SET bulk_walk_size=0');
@@ -634,8 +635,8 @@ test('a script that exits non-zero is a failure even when it prints output (#904
 	expect(command_count())->toBe(1);
 })->with(['index', 'query ifDescr']);
 
-test('an online remote poller reports a clean empty discovery to the main poller (#9049)', function () {
-	[$process, $pipes] = fixture_process(dirname(__DIR__) . '/fixtures/Core/DataQueryRemoteDiscovery.php');
+test('an online remote poller reports its discovery result to the main poller (#9049)', function ($mode, $expected, $log) {
+	[$process, $pipes] = fixture_process(dirname(__DIR__) . '/fixtures/Core/DataQueryRemoteDiscovery.php', [$mode]);
 	$output            = stream_get_contents($pipes[1]);
 	$errors            = stream_get_contents($pipes[2]);
 
@@ -649,10 +650,142 @@ test('an online remote poller reports a clean empty discovery to the main poller
 	$response = json_decode($lines[0], true);
 	$result   = json_decode($lines[1], true);
 
-	expect($result)->toBe(['result' => null])
+	expect($result)->toBe(['result' => $expected, 'session' => false])
 		->and($response)->toBeArray()
 		->and(array_key_exists('result', $response))->toBeTrue()
-		->and($response['result'])->toBeNull();
+		->and($response['result'])->toBe($expected)
+		->and($response['data_query'] ?? null)->toBe($log);
+})->with([
+	'nothing to index'       => ['empty', null, null],
+	'complete'               => ['complete', true, null],
+	'complete from a session' => ['session', true, 'fixture log'],
+]);
+
+test('a failed data source lookup stops the reindex before any source changes', function () {
+	$GLOBALS['dq_failure'] = '/dl\.id AS local_data_id/';
+
+	expect(run_data_query(1, 1))->toBeFalse()
+		->and(sql('SELECT id,snmp_index,orphan FROM data_local ORDER BY id')->fetchAll(\PDO::FETCH_NUM))->toBe([[1, '1', 0], [2, '2', 0]]);
+});
+
+test('an SNMP walk that loses an identity value retains the previous cache', function () {
+	sql('UPDATE data_input SET type_id=?', [DATA_INPUT_TYPE_SNMP_QUERY]);
+	$before         = cache_snapshot();
+	$GLOBALS['xml'] = ['oid_index' => '.1.2.1', 'index_order' => 'ifName', 'fields' => [
+		'ifName' => ['direction' => 'input', 'source' => 'value', 'method' => 'walk', 'oid' => '.1.2.2'],
+	]];
+	$GLOBALS['benchmark_walks'] = [
+		'.1.2.1' => ['.1.2.1.1' => '1', '.1.2.1.2' => '2'],
+		'.1.2.2' => ['.1.2.2.1' => 'port1'],
+	];
+
+	expect(query_snmp_host(1, 1))->toBeFalse()
+		->and(cache_snapshot())->toBe($before)
+		->and(end($GLOBALS['dq_logs']))->toContain('identity field [ifName] is missing for index [2]');
+});
+
+test('the identity check never approves a refresh without indexes or source identities', function () {
+	expect(data_query_identity_complete(1, 1, [], 'ifName', $GLOBALS['xml']['fields']))->toBeFalse();
+
+	$GLOBALS['dq_failure'] = '/COALESCE\(did\.value/';
+
+	expect(data_query_identity_complete(1, 1, ['1', '2'], 'ifName', $GLOBALS['xml']['fields']))->toBeFalse();
+});
+
+test('fields without data keep their cached rows through a replacement', function ($failure) {
+	$before  = cache_snapshot();
+	$records = [
+		data_query_format_record(1, 1, 'ifName', null, 'port1', '1', ''),
+		data_query_format_record(1, 1, 'ifName', null, 'port2', '2', ''),
+	];
+	$empty                 = ['ifDescr'];
+	$GLOBALS['dq_failure'] = $failure ? '/SET present = 1/' : null;
+
+	expect(data_query_update_host_cache_from_buffer(1, 1, $records, $empty))->toBe(!$failure)
+		->and(cache_snapshot())->toBe($before);
+})->with(['retained' => false, 'retention fails' => true]);
+
+test('a rollback the server already performed still reports the failed refresh', function () {
+	$before                         = cache_snapshot();
+	$records                        = [data_query_format_record(1, 1, 'ifName', null, 'changed', '1', '')];
+	$empty                          = [];
+	$stack                          = ["(1,1,1,'=','3','count',1)"];
+	$GLOBALS['dq_commit_failure']   = true;
+	$GLOBALS['dq_rollback_failure'] = true;
+
+	try {
+		expect(data_query_update_host_cache_from_buffer(1, 1, $records, $empty))->toBeFalse();
+		$GLOBALS['db']->rollBack();
+		expect(poller_update_poller_reindex_from_buffer(1, 1, $stack))->toBeFalse();
+	} finally {
+		if ($GLOBALS['db']->inTransaction()) {
+			$GLOBALS['db']->rollBack();
+		}
+	}
+
+	expect(cache_snapshot())->toBe($before)
+		->and(cache_snapshot('poller_reindex'))->toBe([])
+		->and($GLOBALS['dq_replicated'])->toBe([]);
+});
+
+test('a reindex baseline that cannot start or lock keeps the old baseline', function ($stage) {
+	sql("INSERT INTO poller_reindex (host_id,data_query_id,action,op,assert_value,arg1,present) VALUES (1,1,1,'=','2','count',1)");
+	$before = cache_snapshot('poller_reindex');
+	$stack  = ["(1,1,1,'=','3','count',1)"];
+
+	if ($stage === 'begin') {
+		$GLOBALS['dq_begin_failure'] = true;
+	} else {
+		sql('DELETE FROM host_snmp_query');
+	}
+
+	expect(poller_update_poller_reindex_from_buffer(1, 1, $stack))->toBeFalse()
+		->and(cache_snapshot('poller_reindex'))->toBe($before)
+		->and($GLOBALS['dq_replicated'])->toBe([]);
+})->with(['begin', 'missing association']);
+
+test('a reindex baseline failure after a successful batch also rolls back that batch', function () {
+	$stack = [];
+
+	for ($i = 1; $i <= 2000; $i++) {
+		$stack[] = "(1,1,1,'=','" . str_repeat('a', 90) . "','$i-" . str_repeat('b', 150) . "',1)";
+	}
+
+	$GLOBALS['dq_failure']    = '/INSERT INTO poller_reindex/';
+	$GLOBALS['dq_failure_at'] = 2;
+
+	expect(poller_update_poller_reindex_from_buffer(1, 1, $stack))->toBeFalse()
+		->and($GLOBALS['dq_failure_hits'])->toBe(2)
+		->and(cache_snapshot('poller_reindex'))->toBe([]);
+
+	$GLOBALS['dq_failure'] = null;
+
+	expect(poller_update_poller_reindex_from_buffer(1, 1, $stack))->toBeTrue()
+		->and((int) sql('SELECT COUNT(*) FROM poller_reindex')->fetchColumn())->toBe(2000);
+});
+
+test('a completed purge command is acknowledged', function () {
+	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (1,NOW(),?,'1')", [POLLER_COMMAND_PURGE]);
+
+	worker_fixture();
+	expect($GLOBALS['dq_purges'])->toBe(['1'])
+		->and(command_count())->toBe(0);
+});
+
+test('removing a data query from a remote device drops its queued reindex there too', function () {
+	sql('UPDATE host SET poller_id=2');
+	sql("INSERT INTO poller_command (poller_id,time,action,command) VALUES (2,NOW(),1,'1:1')");
+	$GLOBALS['dq_remote_db'] = $GLOBALS['db'];
+	$GLOBALS['dq_capture']   = true;
+
+	api_device_dq_remove(1, 1);
+
+	$deletes = array_filter($GLOBALS['dq_queries'], function ($query) {
+		return str_contains($query, 'DELETE FROM poller_command');
+	});
+
+	expect(count($deletes))->toBe(2)
+		->and(command_count())->toBe(0);
 });
 
 test('a worker deadline leaves unprocessed requests in the queue', function () {
