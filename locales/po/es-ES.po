@@ -10601,6 +10601,24 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr "Al utilizar la autenticación básica, si la cuenta básica necesita ser traducida a una cuenta de inicio de sesión diferente, puede especificar un archivo CSV aquí para asignar la cuenta básica a la cuenta de inicio de sesión deseada."
 
 #: include/global_settings.php
+#, fuzzy
+#| msgid "Web Basic Authentication"
+msgid "Enable Basic Authentication Logout"
+msgstr "Autenticación Web básica"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr "Requisitos de complejidad de contraseñas para cuentas locales"
 
@@ -13042,7 +13060,7 @@ msgstr "Conectado como %s"
 msgid "Edit Profile"
 msgstr "Editar Perfil"
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr "Salir"
 
@@ -16953,6 +16971,22 @@ msgstr "Cierre de sesión automático"
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr "Cierra tu navegador o %sVuelve a Ingresar%s"
+
+#: logout.php
+#, fuzzy
+#| msgid "You have been logged out of Cacti due to a session timeout."
+msgid "You have been logged out of Cacti."
+msgstr "Has sido desconectado de Cacti por inactividad."
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+#, fuzzy
+#| msgid "Please close your browser or %sLogin Again%s"
+msgid "Please close your browser window to complete the logout."
 msgstr "Cierra tu navegador o %sVuelve a Ingresar%s"
 
 #: logout.php utilities.php
