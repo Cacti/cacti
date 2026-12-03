@@ -25570,3 +25570,11 @@ msgstr ""
 #: lib/auth.php
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
 msgstr ""
+
+#: data_sources.php:1765 data_sources.php:2045
+msgid "Data Type"
+msgstr ""
+
+#: data_sources.php:1768
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr ""
