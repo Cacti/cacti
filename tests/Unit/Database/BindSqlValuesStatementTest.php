@@ -196,7 +196,7 @@ test('the remote poller lookups bind the graph, data source and device ids', fun
 });
 
 test('poller output cleanup binds the ids found for each queued item', function () : void {
-	run_statements('lib/poller.php', [["\$ids = explode(',', \$item['local_data_ids']);"], ["db_execute_prepared('DELETE FROM poller_output WHERE local_data_id IN("]], ['item' => ['local_data_ids' => '31,32,33']]);
+	run_statements('lib/poller.php', [['$ids = explode('], ["db_execute_prepared('DELETE FROM poller_output WHERE local_data_id IN("]], ['item' => ['local_data_ids' => '31,32,33']]);
 
 	expect(ran())->toBe([[delete_where('poller_output', 'local_data_id', 'IN(?,?,?)'), ['31', '32', '33'], false]]);
 });
