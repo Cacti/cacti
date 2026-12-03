@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti 1.2.32\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-04 11:45-0800\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
 "PO-Revision-Date: 2026-11-24 18:25+0000\n"
 "Last-Translator: Thomas Vincent <thomasvincent@gmail.com>\n"
 "Language-Team: Yoruba <developers@cacti.net>\n"
@@ -286,7 +286,8 @@ msgstr "[àtúnṣe: %s]"
 msgid "Aggregate Graph does not Exist"
 msgstr "Gíráàfù Àkójọpọ̀ kò sí"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "Àwọn Àlàyé"
 
@@ -755,7 +756,7 @@ msgstr "A kọ̀ Ìwọlé! Àkọọ́lẹ̀ olùlò ti di àìṣiṣẹ́."
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "O kò ní àǹfààní wíwọlé sí apá kankan nínú Cacti. Kàn sí olùṣàkóso rẹ."
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 msgid "Access Denied! User account locked."
 msgstr "A kọ̀ Ìwọlé! Àkọọ́lẹ̀ olùlò ti wà ní títìpa."
 
@@ -1075,6 +1076,10 @@ msgstr "Dá Dúró"
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Ìgbìyànjú wáyé láti ṣe ìfibọ̀ SQL nínú ìṣiṣẹ́ aládàáṣe Àwòrán"
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
 
 #: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
@@ -1461,7 +1466,9 @@ msgid "Notification Enabled"
 msgstr "Ìfitónilétí Ti Wà Ní Ìṣiṣẹ́"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "Tí a bá ṣàmì sí i, nígbà tí a bá ṣàyẹ̀wò Nẹ́tíwọ́ọ̀kì Aládàáṣe, a óò fi ìròyìn ránṣẹ́ sí àkáǹtì Ímeèlì Ìfitónilétí.."
 
 #: automation_networks.php
@@ -2938,8 +2945,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Pápá ìgbéwọlé <%1$s> nílò Àmì Irú Pàtàkì \"%2$s\"."
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "Tẹ 'Tẹ̀síwájú' láti pa Ọ̀nà Ìtẹ̀wọlé Dátà tí ó tẹ̀lé e yìí rẹ́"
 
 #: data_input.php
@@ -3895,7 +3905,9 @@ msgid "Data Source Item [%s]"
 msgstr "Ohun Orísun Dátà [%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "A dá ìní yìí dúró nítorí pé yálà ìní rẹ̀ wá láti ọ̀dọ̀ Ẹ̀rọ tàbí ohun Ìbéèrè Dátà pàtàkì tí ó ń tọpa àwọn ìbáṣepọ̀ Ìbéèrè Dátà pàtàkì."
 
 #: data_templates.php
@@ -4059,9 +4071,9 @@ msgstr[0] "Ìṣẹ́jú"
 msgid "2 Years (%s Average)"
 msgstr "Ọdún 2 (Ìpíndọ́gba %s)"
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "Àlàyé Àwòrán-ìṣirò, Sísúnmọ́ àti Àwọn Irinṣẹ́ Àtúnṣe-àṣìṣe"
+#: graph.php include/global_settings.php lib/html.php
+msgid "Graph Actions"
+msgstr "Àwọn Ìgbésẹ̀ Àwòrán"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4071,9 +4083,9 @@ msgstr "Ìgbéjáde CSV"
 msgid "Edit Graph Template"
 msgstr "Ṣàtúnṣe Àdàkọ Àwòrán"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "Tẹ láti wo Àwòrán-ìṣirò yìí nìkan ní Àkókò-gidi"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr "Àkókò Gidi"
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4897,8 +4909,9 @@ msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr "ÌKÌLỌ̀: Ojú-ìwé Cacti:%1$s fún Olùmúlò:%2$s mú Àṣìṣe Pàtàkì %3$d jáde!"
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr "Ojú-ìwé Àkọsílẹ̀ '%1$s' kò ṣeé dé.  Ojú-òpó Àkọsílẹ̀ Cacti kò ṣeé dé.  Àṣìṣe http ni '%2$s'.  Gbìyànjú láti gba ìtúsílẹ̀ àṣẹ sílẹ̀ láti rí àkọsílẹ̀ tuntun kí o sì gbà á lálejò lórí ẹ̀rọ rẹ."
 
 #: help.php
@@ -4915,8 +4928,9 @@ msgid "The Help File %s was not located on the Cacti Documentation Website."
 msgstr "Fáìlì Ìrànlọ́wọ́ %s kò sí lórí Ojú-òpó Àkọsílẹ̀ Cacti."
 
 #: help.php
-#, php-format
-msgid "The Document page '%s' count not be reached locally."
+#, fuzzy, php-format
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr "Ojú-ìwé Àkọsílẹ̀ '%s' kò ṣeé dé lórí ẹ̀rọ."
 
 #: host.php
@@ -5461,9 +5475,29 @@ msgstr "A kọ Àṣẹ"
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr "Tí o bá rò pé àṣìṣe ni èyí. Jọ̀wọ́ kàn sí Olùṣàkóso Cacti rẹ."
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr "A kò fún ọ láṣẹ láti ráyè sí apá yìí ní Cacti."
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Hide Disabled"
+msgid "Plugin Disabled"
+msgstr "Fi Àwọn Tí A Dádúró Pamọ́"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "If you feel that this is an error. Please contact your Cacti Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "Tí o bá rò pé àṣìṣe ni èyí. Jọ̀wọ́ kàn sí Olùṣàkóso Cacti rẹ."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -6141,7 +6175,7 @@ msgstr "Ìdánimọ̀ Abẹ́nú"
 msgid "Web Basic Authentication"
 msgstr "Ìdánimọ̀ Ìpìlẹ̀ Wẹ́ẹ̀bù"
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr "Ìdánimọ̀ LDAP"
 
@@ -8161,7 +8195,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr "Ìṣètò Ààlà Ọ̀tún (--right-axis-format &lt;format&gt;)"
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr "Ní ìbẹ̀rẹ̀, a máa ń ṣe àgbékalẹ̀ ìṣàmì ìlà àwọ̀n fúnra rẹ̀.  Tí o bá fẹ́ ṣe èyí fúnra rẹ, lo àṣàyàn yìí pẹ̀lú àwọn àríyànjiyàn %lf kan náà tí o mọ̀ láti inú àwọn àṣẹ PRINT àti GPRINT."
 
@@ -9736,7 +9770,9 @@ msgid "Ping Type"
 msgstr "Irú Ping"
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr "Irú Ping àìyípadà fún gbogbo Àwọn Ẹ̀rọ tuntun.</i>"
 
 #: include/global_settings.php
@@ -10696,8 +10732,10 @@ msgstr "Mú àwọn ìtọ́kasí LDAP ṣiṣẹ́ tàbí pa á tì. Tó bá w�
 msgid "Mode"
 msgstr "Ìpo Ìṣiṣẹ́"
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+#, fuzzy
+#| msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr "Ìpò tí Cacti yóò gbìyànjú láti fìdí ìdánimọ̀ múlẹ̀ pẹ̀lú olùpèsè LDAP.<blockquote><i>Kò sí Ìwádìí</i> - Kò sí ìwádìí Orúkọ Ìyàsọ́tọ̀ (DN) tí yóò wáyé, kàn gbìyànjú láti so mọ́ pẹ̀lú ìlànà Orúkọ Ìyàsọ́tọ̀ (DN) tí a pèsè.<br><br><i>Ìwádìí Aláìlórúkọ</i> - Ń gbìyànjú láti wá orúkọ olùmúlò nínú àtòjọ LDAP nípasẹ̀ ìsopọ̀ aláìlórúkọ láti rí Orúkọ Ìyàsọ́tọ̀ (DN) olùmúlò.<br><br><i>Ìwádìí Pàtó</i> - Ń gbìyànjú ìwádìí fún orúkọ olùmúlò nínú àtòjọ LDAP nípasẹ̀ Orúkọ Ìyàsọ́tọ̀ (DN) Pàtó àti Ọ̀rọ̀ìpamọ́ Pàtó fún ìsopọ̀ láti rí Orúkọ Ìyàsọ́tọ̀ (DN) olùmúlò.<br><br><i>Ọ̀rọ̀ìpamọ́ Ìgbà Kan Ṣoṣo (OTP/MFA)</i> - Cacti ń so ọ̀rọ̀ìpamọ́ olùmúlò pọ̀ lẹ́ẹ̀kan ṣoṣo, nígbà ìfìdí-ìdánimọ̀-múlẹ̀ ìkẹyìn. <i>Kò sí Ìwádìí</i> kì í ṣe àyẹ̀wò àtòjọ kankan, ó sì ń so pọ̀ tààrà nípa lílo àdàkọ Orúkọ Ìyàsọ́tọ̀ (DN), nítorí náà ó dára fún OTP nígbà tí àdàkọ DN nìkan bá ti dá olùmúlò mọ̀. Nígbà tí a bá nílò àyẹ̀wò àtòjọ láti yanju DN, lo <i>Ìwádìí Pàtó</i> pẹ̀lú àkáùntì iṣẹ́ àkànṣe (tàbí <i>Ìwádìí Aláìlórúkọ</i> níbi tí àtòjọ bá ti gbà á láyè) kí àyẹ̀wò náà má baà lo kóòdù ìlò-ẹ̀ẹ̀kan-ṣoṣo ti olùmúlò. Fún ìgbékalẹ̀ OTP tó lágbára, lo orúkọ olùpín-ẹrù DNS kan ṣoṣo nínú ààyè Server(s) dípò àtòjọ àwọn olùpèsè púpọ̀ tí àlàfo pín, èyí tí yóò tún gbìyànjú ìsopọ̀ náà pẹ̀lú ọ̀rọ̀ìpamọ́ ìgbà kan ṣoṣo tí a ti lò tẹ́lẹ̀."
 
 #: include/global_settings.php user_domains.php
@@ -11473,6 +11511,18 @@ msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile. 
 msgstr "Nígbà tí SpikeKill bá pa àwọn òkè gíga nínú àwọn àwòrán, ó máa ń ṣe àfipamọ́ RRDfile náà. Báwo ni ó ṣe yẹ kí a pa àwọn fáìlì àfipamọ́ yìí mọ́ pẹ́ tó?"
 
 #: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr "Fi àwọn ìgbésẹ̀ àwòrán hàn nínú àtòjọ tí a ṣẹ́po tàbí gẹ́gẹ́ bí àwọn àmì tí ó hàn nígbà gbogbo lẹ́gbẹ̀ẹ́ àwòrán kọ̀ọ̀kan."
+
+#: include/global_settings.php
+msgid "Collapsed Menu"
+msgstr "Àtòjọ Tí A Ṣẹ́po"
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr "Àwọn Àmì Tí Ó Hàn Nígbà Gbogbo"
+
+#: include/global_settings.php
 msgid "Default View Mode"
 msgstr "Ìpo Ìwò Àkọ́ṣe"
 
@@ -11817,6 +11867,10 @@ msgstr "Ọ̀nà fún %s"
 #: install/functions.php
 msgid "New Poller"
 msgstr "Olùṣàkójọ Tuntun"
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr "Kò ṣeé ṣe láti bẹ̀rẹ̀ àwọn ètò olùfi-sílẹ̀. Ṣàyẹ̀wò ibi ìpamọ́ dátà kí o sì tún gbìyànjú."
 
 #: install/install.php
 msgid "Cacti Install Help"
@@ -12195,16 +12249,6 @@ msgstr "A ti ṣètò Ìfọwọ́sí Ìpìlẹ̀ Wẹ́ẹ̀bù, ṣùgbọ́n 
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr "%s jẹ́ fífọwọ́sí látọwọ́ Olùpèsè Wẹ́ẹ̀bù, ṣùgbọ́n a kò ṣàlàyé Àwòṣe àti Àwọn Olùṣàmúlò Àlejò nínú Cacti."
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "Àṣẹ Ìwọlé Kọ̀!  Àṣìṣe Ìwádìí LDAP: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "Àṣẹ Ìwọlé Kọ̀!  Àṣìṣe LDAP: %s"
 
 #: lib/auth.php
 msgid "Access Denied!  No password provided by user."
@@ -12644,6 +12688,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr "Ń ṣiṣẹ́ SNMP walk fún àtòkọ àwọn àtọ́ka @ '%1$s' Iye Àtọ́ka: %2$s"
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr "Kò sí dátà SNMP tí a dá padà"
 
@@ -13078,24 +13126,12 @@ msgid "Data Query:"
 msgstr "Ìbéèrè Dátà:"
 
 #: lib/html.php
-msgid "Graph Actions"
-msgstr "Àwọn Ìgbésẹ̀ Àwòrán"
-
-#: lib/html.php
 msgid "Time View"
 msgstr "Ìwò Àkókò"
 
 #: lib/html.php
 msgid "Edit Device"
 msgstr "Ṣàtúnṣe Ẹ̀rọ"
-
-#: lib/html.php
-msgid "Realtime"
-msgstr "Àkókò Gidi"
-
-#: lib/html.php
-msgid "Stop Realtime"
-msgstr "Dá Àkókò-gidi Dúró"
 
 #: lib/html.php
 msgid "Kill Spikes"
@@ -13212,6 +13248,10 @@ msgstr "Ìwò Gíráfù Àkókò"
 #: lib/html.php
 msgid "SpikeKill Results"
 msgstr "Àwọn Èsì SpikeKill"
+
+#: lib/html.php
+msgid "Stop Realtime"
+msgstr "Dá Àkókò-gidi Dúró"
 
 #: lib/html.php
 msgid "Standard Mode"
@@ -13508,6 +13548,16 @@ msgstr "Mú àlẹ̀mọ́ ṣiṣẹ́ lórí tábìlì"
 #: lib/html_filter.php
 msgid "Reset filter to default values"
 msgstr "Tún àlẹ̀mọ́ ṣètò sí àwọn iye ìpìlẹ̀"
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "Ko Àwọn Tí A Sẹ̀ Kúrò"
 
 #: lib/html_form.php
 msgid "File Found"
@@ -14245,6 +14295,12 @@ msgstr "a kọ̀ olùbò ìṣàn (stream wrapper)"
 #: lib/import.php
 msgid "path traversal rejected"
 msgstr "a kọ̀ ìrìn-àjò ojú-ọ̀nà (path traversal)"
+
+#: lib/import.php
+#, fuzzy
+#| msgid "not exists"
+msgid "kept existing"
+msgstr "kò sí"
 
 #: lib/import.php
 msgid "written"
@@ -16277,6 +16333,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr "Àpapọ̀ ìrántí tí InnoDB ń lò láti fi détà tábìlì àti àtọ́ka pamọ́ sí àpamọ́."
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr "Báìtì; lọ́pọ̀ ìgbà 25%-80% àpapọ̀ ìrántí ètò náà."
 
@@ -17560,6 +17617,10 @@ msgid "Test Database Connection"
 msgstr "Dán Ìsopọ̀ Ibùdó Dátà Wò"
 
 #: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
+
+#: pollers.php
 msgid "Collector Name"
 msgstr "Orúkọ Olùkójọpọ̀"
 
@@ -18820,16 +18881,24 @@ msgid_plural "Disable User Domains"
 msgstr[0] "Mú Agbègbè Olùlò má ṣiṣẹ́"
 
 #: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following User Domain."
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr "Tẹ 'Tẹ̀síwájú' láti mú kí Àgbègbè Olùlò tí ó tẹ̀lé e yìí ṣiṣẹ́."
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] "Tẹ 'Tẹ̀síwájú' láti mú kí Àgbègbè Olùlò tí ó tẹ̀lé e yìí ṣiṣẹ́."
 
 #: user_domains.php
-msgid "Enabled User Domain"
+#, fuzzy
+#| msgid "Enabled User Domain"
+#| msgid_plural "Enable User Domains"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] "Mú Agbègbè Olùlò ṣiṣẹ́"
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+#, fuzzy
+#| msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr "Tẹ 'Tẹ̀síwájú' láti sọ Àgbègbè Olùlò tí ó tẹ̀lé e yìí di ti ìbẹ̀rẹ̀."
 
 #: user_domains.php
@@ -18880,10 +18949,6 @@ msgstr "Ẹ̀dà Ìlànà tí olùpèsè ń ṣe àtìlẹ́yìn fún."
 #: user_domains.php
 msgid "Encryption that the server supports. TLS is only supported by Protocol Version 3."
 msgstr "Ìfipamọ́ àṣírí tí olùpèsè ń ṣe àtìlẹ́yìn fún. Ẹ̀dà Ìlànà 3 nìkan ni ó ṣe àtìlẹ́yìn fún TLS."
-
-#: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
-msgstr "Ìpo tí Cacti yóò gbìyànjú láti fìdí àṣẹ múlẹ̀ pẹ̀lú olùpèsè LDAP.<blockquote><i>Kò sí Ìwádìí</i> - Kò sí ìwádìí Orúkọ Pàtó (DN) kankan tí yóò wáyé, kan gbìyànjú láti so pọ̀ pẹ̀lú ìlànà Orúkọ Pàtó (DN) tí a pèsè.<br><br><i>Ìwádìí Àìdámọ̀</i> - Ń gbìyànjú láti wá orúkọ olùmúlò nínú àkójọ LDAP nípa ìsopọ̀ àìdámọ̀ láti rí Orúkọ Pàtó (DN) olùmúlò.<br><br><i>Ìwádìí Pàtó</i> - Ń gbìyànjú láti wá orúkọ olùmúlò nínú àkójọ LDAP nípa Orúkọ Pàtó (DN) Pàtó àti Ọ̀rọ̀ Aṣínà Pàtó fún ìsopọ̀ láti rí Orúkọ Pàtó (DN) olùmúlò.<br><br><i>Àwọn Ọ̀rọ̀ Aṣínà Ìgbà Kan (OTP/MFA)</i> - Cacti ń so ọ̀rọ̀ aṣínà olùmúlò pọ̀ ní ẹ̀ẹ̀kan ṣoṣo péré, nígbà ìfìdí-àṣẹ-múlẹ̀ ìkẹyìn.  <i>Kò sí Ìwádìí</i> kì í ṣe ìwádìí àkójọ kankan, ó sì ń so pọ̀ tààrà nípa lílo àwòkọ Orúkọ Pàtó (DN), nítorí náà ó wà ní ààbò fún OTP nígbà tí àwòkọ DN nìkan bá dá olùmúlò mọ̀.  Nígbà tí ìwádìí àkójọ bá ṣe pàtàkì láti yanjú DN, lo <i>Ìwádìí Pàtó</i> pẹ̀lú àkọọ́lẹ̀ iṣẹ́ pàtó kan (tàbí <i>Ìwádìí Àìdámọ̀</i> níbi tí àkójọ bá gbà á láyè) kí ìwádìí náà má baà lo kóòdù ìgbà-kan olùmúlò dànù.  Fún ìgbékalẹ̀ OTP tó lágbára, lo orúkọ olùpín-ẹrù DNS kan ṣoṣo nínú ààyè Olùpèsè dípò àtòjọ olùpèsè púpọ̀ tí àlàfo yà sọ́tọ̀, èyí tí yóò tún gbìyànjú ìsopọ̀ pẹ̀lú ọ̀rọ̀ aṣínà ìgbà kan tí a ti lò tẹ́lẹ̀."
 
 #: user_domains.php
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
@@ -19292,6 +19357,7 @@ msgid "Max Total Memory Possible"
 msgstr "Àpapọ̀ Ìrántí Púpọ̀ Jùlọ tí ó ṣeé ṣe"
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr "Dín Ìrántí MySQL/MariaDB kù sí kéré ju 80% ti Ìrántí Ètò. Pa Ìrántí Cache àfikún mọ́ fún àwọn RRDfiles bí Ibùdó Dátà bá wà lórí ètò kan náà pẹ̀lú àwọn RRDfiles. Wo Àpapọ̀ Core àti Oníbàárà ní ìsàlẹ̀ fún àlàyé ọ̀nà ìṣirò."
 
@@ -20031,18 +20097,40 @@ msgstr "Iye Àwọn Àdàkọ Àwòrán-ìtọ́ka tí ó ń lo VDEF yìí."
 msgid "No VDEFs"
 msgstr "Kò sí àwọn VDEF"
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
-msgstr "Fi àwọn ìgbésẹ̀ àwòrán hàn nínú àtòjọ tí a ṣẹ́po tàbí gẹ́gẹ́ bí àwọn àmì tí ó hàn nígbà gbogbo lẹ́gbẹ̀ẹ́ àwòrán kọ̀ọ̀kan."
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domain"
+msgid "Domain %s"
+msgstr "Dòméènì"
 
-#: include/global_settings.php
-msgid "Collapsed Menu"
-msgstr "Àtòjọ Tí A Ṣẹ́po"
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
-msgstr "Àwọn Àmì Tí Ó Hàn Nígbà Gbogbo"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr "Kò ṣeé ṣe láti bẹ̀rẹ̀ àwọn ètò olùfi-sílẹ̀. Ṣàyẹ̀wò ibi ìpamọ́ dátà kí o sì tún gbìyànjú."
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "Àṣẹ Ìwọlé Kọ̀!  A kò tíì ṣètò àdàkọ ìbùdó (Domain template).  Jọ̀wọ́ kàn sí Olùṣàkóso rẹ."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "Àlàyé Àwòrán-ìṣirò, Sísúnmọ́ àti Àwọn Irinṣẹ́ Àtúnṣe-àṣìṣe"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "Tẹ láti wo Àwòrán-ìṣirò yìí nìkan ní Àkókò-gidi"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "Àṣẹ Ìwọlé Kọ̀!  Àṣìṣe Ìwádìí LDAP: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "Àṣẹ Ìwọlé Kọ̀!  Àṣìṣe LDAP: %s"
+
+#~ msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#~ msgstr "Ìpo tí Cacti yóò gbìyànjú láti fìdí àṣẹ múlẹ̀ pẹ̀lú olùpèsè LDAP.<blockquote><i>Kò sí Ìwádìí</i> - Kò sí ìwádìí Orúkọ Pàtó (DN) kankan tí yóò wáyé, kan gbìyànjú láti so pọ̀ pẹ̀lú ìlànà Orúkọ Pàtó (DN) tí a pèsè.<br><br><i>Ìwádìí Àìdámọ̀</i> - Ń gbìyànjú láti wá orúkọ olùmúlò nínú àkójọ LDAP nípa ìsopọ̀ àìdámọ̀ láti rí Orúkọ Pàtó (DN) olùmúlò.<br><br><i>Ìwádìí Pàtó</i> - Ń gbìyànjú láti wá orúkọ olùmúlò nínú àkójọ LDAP nípa Orúkọ Pàtó (DN) Pàtó àti Ọ̀rọ̀ Aṣínà Pàtó fún ìsopọ̀ láti rí Orúkọ Pàtó (DN) olùmúlò.<br><br><i>Àwọn Ọ̀rọ̀ Aṣínà Ìgbà Kan (OTP/MFA)</i> - Cacti ń so ọ̀rọ̀ aṣínà olùmúlò pọ̀ ní ẹ̀ẹ̀kan ṣoṣo péré, nígbà ìfìdí-àṣẹ-múlẹ̀ ìkẹyìn.  <i>Kò sí Ìwádìí</i> kì í ṣe ìwádìí àkójọ kankan, ó sì ń so pọ̀ tààrà nípa lílo àwòkọ Orúkọ Pàtó (DN), nítorí náà ó wà ní ààbò fún OTP nígbà tí àwòkọ DN nìkan bá dá olùmúlò mọ̀.  Nígbà tí ìwádìí àkójọ bá ṣe pàtàkì láti yanjú DN, lo <i>Ìwádìí Pàtó</i> pẹ̀lú àkọọ́lẹ̀ iṣẹ́ pàtó kan (tàbí <i>Ìwádìí Àìdámọ̀</i> níbi tí àkójọ bá gbà á láyè) kí ìwádìí náà má baà lo kóòdù ìgbà-kan olùmúlò dànù.  Fún ìgbékalẹ̀ OTP tó lágbára, lo orúkọ olùpín-ẹrù DNS kan ṣoṣo nínú ààyè Olùpèsè dípò àtòjọ olùpèsè púpọ̀ tí àlàfo yà sọ́tọ̀, èyí tí yóò tún gbìyànjú ìsopọ̀ pẹ̀lú ọ̀rọ̀ aṣínà ìgbà kan tí a ti lò tẹ́lẹ̀."
