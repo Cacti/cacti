@@ -217,6 +217,72 @@ test('a failing chunk leaves earlier chunks written unless the caller uses a tra
 	expect(db_plugin_helpers_rows($this->other))->toBe([]);
 });
 
+test('a deadlock inside a transaction fails the batch instead of committing the rest', function () {
+	$this->other->exec('CREATE TABLE deadlock_rows (id INT PRIMARY KEY) ENGINE=InnoDB');
+
+	$flag = sys_get_temp_dir() . '/cacti_db_helpers_deadlock_' . getmypid();
+	if (file_exists($flag)) {
+		unlink($flag);
+	}
+
+	/*
+	 * A second session inserts many rows, so InnoDB picks this smaller
+	 * transaction as the deadlock victim, then waits on a row this one holds.
+	 * It reads the server from the CACTI_TEST_DB_* environment it inherits.
+	 */
+	$child = <<<'PHP'
+		[$database, $flag] = array_slice($argv, 1);
+		$b = new PDO('mysql:host=' . getenv('CACTI_TEST_DB_HOST') . ';port=' . (getenv('CACTI_TEST_DB_PORT') ?: 3306) . ";dbname=$database", getenv('CACTI_TEST_DB_USER') ?: 'root', getenv('CACTI_TEST_DB_PASS') ?: '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+		$b->beginTransaction();
+		$b->exec('INSERT INTO deadlock_rows VALUES ' . implode(',', array_map(fn ($i) => "($i)", range(1000, 1100))));
+		touch($flag);
+		sleep(1);
+		try {
+			$b->exec('INSERT INTO deadlock_rows VALUES (1)');
+		} catch (PDOException $e) {
+		}
+		$b->rollBack();
+		PHP;
+
+	$proc = proc_open([PHP_BINARY, '-r', $child, '--', $this->database, $flag], [], $pipes);
+
+	for ($wait = 0; $wait < 100 && !file_exists($flag); $wait++) {
+		usleep(100000);
+	}
+
+	expect(file_exists($flag))->toBeTrue();
+
+	global $config;
+
+	// db_insert_batch() logs the failed chunk; give cacti_log() a base path.
+	$base_path           = $config['base_path'] ?? null;
+	$config['base_path'] = sys_get_temp_dir() . '/cacti_db_helpers_log_' . getmypid();
+	if (!is_dir($config['base_path'] . '/log')) {
+		mkdir($config['base_path'] . '/log', 0700, true);
+	}
+
+	db_begin_transaction();
+	// The first chunk writes 1 and 2; the second waits on 1050, then deadlocks.
+	$result = db_insert_batch('deadlock_rows', ['id'], [[1], [2], [1050], [3]], 2);
+
+	// The server already rolled back; MySQL's PDO then has no transaction to end.
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	if ($database_sessions["$database_hostname:$database_port:$database_default"]->inTransaction()) {
+		db_rollback_transaction();
+	}
+
+	proc_close($proc);
+
+	$config['base_path'] = $base_path;
+	if (file_exists($flag)) {
+		unlink($flag);
+	}
+
+	expect($result)->toBeFalse()
+		->and((int) $this->other->query('SELECT COUNT(*) FROM deadlock_rows')->fetchColumn())->toBe(0);
+});
+
 test('a forced read sees a setting another session changed after it was cached', function () {
 	$this->other->exec("INSERT INTO settings (name, value) VALUES ('helper_state', 'idle')");
 

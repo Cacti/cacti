@@ -2398,7 +2398,8 @@ function db_in_params(array $values, bool $numeric = true) : array {
  *
  * Each chunk is its own statement.  When one fails the batch stops and the
  * earlier chunks stay written; call this inside db_begin_transaction() when the
- * batch must be all or nothing.
+ * batch must be all or nothing.  Inside a transaction a deadlock or a lost
+ * connection is not retried: the batch returns false and the caller rolls back.
  *
  * $update_columns adds ON DUPLICATE KEY UPDATE `col` = VALUES(`col`) for each
  * listed column, which must be one of $columns.  It cannot be combined with
@@ -2518,11 +2519,23 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 		$suffix = ' ON DUPLICATE KEY UPDATE ' . implode(', ', $updates);
 	}
 
+	/*
+	 * db_execute_prepared() retries a deadlock or a lost connection when it
+	 * logs.  Inside a transaction the server has already rolled the
+	 * transaction back by then, so a retry would commit the remaining chunks
+	 * on their own.  Inside a transaction, fail instead and log here.
+	 */
+	$in_transaction = $db_conn->inTransaction();
+
 	// $chunk was checked above; max() carries that to static analysis.
 	foreach (array_chunk($values, max(1, $chunk)) as $batch) {
 		$sql = $prefix . implode(', ', array_fill(0, cacti_sizeof($batch), $row_sql)) . $suffix;
 
-		if (db_execute_prepared($sql, array_merge(...$batch), $log, $db_conn, 'Insert Batch') === false) {
+		if (db_execute_prepared($sql, array_merge(...$batch), $log && !$in_transaction, $db_conn, 'Insert Batch') === false) {
+			if ($log && $in_transaction) {
+				cacti_log('ERROR: ' . $database_last_error . ', Table: ' . $table, false, 'DBCALL');
+			}
+
 			$result = false;
 
 			break;
