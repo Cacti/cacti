@@ -31,6 +31,11 @@ class RequestDispatchTest(unittest.TestCase):
     def test_locale_change_runs_the_document_shell_probe(self):
         self.dispatch('include/global_languages.php', 'document_direction_probe.php')
 
+    def test_page_request_id_change_runs_its_probe(self):
+        for path in ['vdef.php', 'tests/fixtures/Core/PageRequestIdOutput.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'PageRequestIdOutput.php')
+
     def test_documentation_change_runs_no_request_probe(self):
         self.dispatch('README.md', None)
 
@@ -158,7 +163,8 @@ class RequestDispatchTest(unittest.TestCase):
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
                            'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
-                           'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php']:
+                           'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
+                           'Core/PageRequestIdOutput.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')

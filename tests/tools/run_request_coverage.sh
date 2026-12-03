@@ -164,3 +164,6 @@ data_query_files='^(lib/(api_device|data_query|poller)\.php|poller_commands\.php
 if [[ -f tests/tools/run_data_query_coverage.sh ]] && grep -Eq "$data_query_files" <<< "$changed_paths"; then
 	bash tests/tools/run_data_query_coverage.sh "$CACTI_PR_COVERAGE_OUTPUT"
 fi
+
+page_request_id_files='^((automation_snmp|automation_templates|cdef|color_templates|data_input|data_queries|data_source_profiles|data_templates|graph_templates|host_templates|managers|tree|user_admin|user_group_admin|vdef)\.php|tests/fixtures/Core/PageRequestIdOutput\.php)$'
+run_php_probe tests/fixtures/Core/PageRequestIdOutput.php "$page_request_id_files" > /dev/null
