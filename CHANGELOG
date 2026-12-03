@@ -17,6 +17,7 @@ Backported changes
 -issue#9058: Push device values into host fields that a data template marks 'Use Per-Data Source Value' but leaves empty, so Ping Host no longer polls with an empty address
 -issue#9128: Print cacti_log output only under the CLI and escape the graph title font size attribute
 -issue#9137: Treat only numeric column types as numbers in sql_save(), so an enum column whose values include a word such as double (for example a plugin panel height of normal, double or triple) saves its value instead of logging an invalid value and storing an empty string
+-issue#9150: Process a login that arrives without the session cookie instead of refusing it with a 403
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
 
 1.2.31

@@ -37,7 +37,6 @@ test('auth_login.php rejects invalid or forged domain realms and orders remember
 	$src  = (string) file_get_contents($file);
 
 	expect($src)->toContain("get_filter_request_var('realm')");
-	expect($src)->toContain('auth_login_session_cookie_failure(!empty($_COOKIE))');
 	expect($src)->toContain("!auth_login_is_valid_domain_realm(\$frv_realm) || get_nfilter_request_var('login_password') == ''");
 
 	$transitionPos = strpos($src, "cacti_auth_transition((int)\$user['id'], 'login')");

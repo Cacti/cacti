@@ -25,39 +25,6 @@
 /* include ldap support */
 include_once(__DIR__ . '/lib/ldap.php');
 
-if (!function_exists('auth_login_session_cookie_failure')) {
-	/**
-	 * Fail closed when a browser submits a login without returning the session cookie.
-	 *
-	 * @param bool $write_log Whether to log the missing-cookie failure.
-	 *
-	 * @return void
-	 */
-	function auth_login_session_cookie_failure(bool $write_log = true) : void {
-		global $config;
-
-		if (function_exists('cacti_session_cookie_failure')) {
-			cacti_session_cookie_failure($write_log);
-
-			return;
-		}
-
-		if ($write_log) {
-			cacti_log('ERROR: Browser did not return the Cacti session cookie during login; verify url_path and cacti_cookie_domain.', false, 'AUTH');
-		}
-
-		while (ob_get_level()) {
-			ob_end_clean();
-		}
-
-		http_response_code(403);
-		header('Content-Type: text/plain; charset=UTF-8');
-		print __('The browser did not return the Cacti session cookie. Ensure cookies are enabled and verify the configured URL path and cookie domain.') . PHP_EOL;
-		print __('Return to Cacti: %s', $config['url_path'] . 'index.php') . PHP_EOL;
-		exit;
-	}
-}
-
 if (!function_exists('auth_login_is_valid_domain_realm')) {
 	/**
 	 * Verify that a submitted domain realm belongs to an enabled LDAP domain.
@@ -101,17 +68,6 @@ $error_msg     = '';                                  // The errors message in c
 
 /* global variables for exception handling */
 global $error, $error_msg;
-
-/* The IP fallback can validate a login CSRF token when a clean browser rejects
- * a mis-scoped session cookie. Stop before authenticating so that successful
- * credentials do not redirect back to a fresh unauthenticated session. */
-if ($auth_method != 2 && get_nfilter_request_var('action') == 'login') {
-	$session_name = session_name();
-
-	if ($session_name !== '' && !isset($_COOKIE[$session_name])) {
-		auth_login_session_cookie_failure(!empty($_COOKIE));
-	}
-}
 
 if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 	if ($auth_method > 2 && $frv_realm <= 1) {
