@@ -69,7 +69,7 @@ if (cacti_sizeof($parms)) {
 
 					exit(1);
 				} else {
-					$data_template_id__valid = db_fetch_cell('SELECT id FROM data_template WHERE id =' . $data_template_id);
+					$data_template_id__valid = db_fetch_cell_prepared('SELECT id FROM data_template WHERE id = ?', [$data_template_id]);
 
 					if ($data_template_id__valid === null) {
 						print 'ERROR: You must supply a valid data template id to run this script!' . PHP_EOL;
