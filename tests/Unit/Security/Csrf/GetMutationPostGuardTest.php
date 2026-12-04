@@ -49,7 +49,7 @@ test('mutating actions are refused unless they arrive by CSRF-checked POST', fun
 	'graph templates' => ['graph_templates.php', ['ajax_dnd', 'input_remove']],
 	'graphs'          => ['graphs.php', ['ajax_dnd']],
 	'automation'      => ['automation_templates.php', ['ajax_dnd', 'graph_dnd', 'tree_dnd', 'exitonchange', 'item_add_agr', 'item_add_atr', 'item_add_ttr', 'item_remove_agr', 'item_remove_atr', 'item_remove_ttr']],
-	'data debug'      => ['data_debug.php', ['purge']],
+	'data debug'      => ['data_debug.php', ['purge', 'runall']],
 	'utilities'       => ['utilities.php', ['purge_snmpagent_events']],
 	'auth profile'    => ['auth_profile.php', ['logout_everywhere', 'clear_user_settings', 'reset_default']],
 	'trees'           => ['tree.php', ['sortasc', 'sortdesc', 'ajax_dnd', 'lock', 'unlock', 'set_host_sort', 'set_branch_sort']],
