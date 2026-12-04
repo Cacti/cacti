@@ -115,7 +115,8 @@ class RequestDispatchTest(unittest.TestCase):
                      'tests/Helpers/CdefCoverageBootstrap.php',
                      'tests/Unit/Core/Rrd/CdefResolverTest.php']:
             with self.subTest(path=path):
-                self.dispatch(path, 'pest --configuration=tests/phpunit-cdef.xml')
+                # the stub records a probe's last argument, which names the suite's configuration
+                self.dispatch(path, 'phpunit-cdef.xml')
 
     def test_two_factor_change_runs_the_guard_fixture(self):
         self.dispatch('auth_2fa.php', 'ConstantTimeGuardMatrix.php')
@@ -151,11 +152,8 @@ class RequestDispatchTest(unittest.TestCase):
                 (tools / command).symlink_to(shutil.which(command))
             php = tools / 'php'
             php.write_text('#!' + shutil.which('bash') + '\n'
-                           'while [[ "$1" == "-d" ]]; do shift 2; done\n'
-                           'script="$1"; shift\n'
-                           'printf "%s" "${script##*/}" >> "$CACTI_PR_RAW_COVERAGE/probes"\n'
-                           'if (( $# )); then printf " %s" "$@" >> "$CACTI_PR_RAW_COVERAGE/probes"; fi\n'
-                           'printf "\\n" >> "$CACTI_PR_RAW_COVERAGE/probes"\n')
+                           'script="${!#}"\n'
+                           'printf "%s\\n" "${script##*/}" >> "$CACTI_PR_RAW_COVERAGE/probes"\n')
             php.chmod(0o700)
             env = dict(os.environ, PATH=str(tools))
 
