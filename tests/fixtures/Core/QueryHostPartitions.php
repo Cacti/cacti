@@ -29,7 +29,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
-require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 
 const SNMP_POLLER = 0;
 
@@ -47,7 +47,7 @@ function cacti_snmp_get($hostname, $community, $oid, $version, $username, $passw
 $source = dirname(__DIR__, 3) . '/scripts/query_host_partitions.php';
 $code   = file_get_contents($source);
 
-// Keep original line numbers intact so RequestCoverage maps Xdebug hits back to scripts/query_host_partitions.php.
+// Keep original line numbers intact so FixtureCoverage maps Xdebug hits back to scripts/query_host_partitions.php.
 $code = preg_replace('/^<\?php\b/', '<?php namespace ' . __NAMESPACE__ . ';', $code, 1);
 $code = preg_replace('/^include\((?:dirname\(__FILE__\)|__DIR__)\s*\.\s*\'\/\.\.\/(?:include\/cli_check|lib\/snmp)\.php\'\);$/m', '', $code);
 

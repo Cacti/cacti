@@ -6,7 +6,7 @@ namespace Cacti\Test\SnmpWalkOidGuard;
 
 use RuntimeException;
 
-require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 require dirname(__DIR__, 2) . '/bootstrap-unit.php';
 $root = dirname(__DIR__, 3);
