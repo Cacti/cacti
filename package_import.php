@@ -1824,14 +1824,7 @@ function package_import() : void {
 						}
 					});
 				} else if (data.status == 'fileerror') {
-					var mixedReasonTitle = data.title;
-					var mixedOnPage      = data.header;
-					sessionMessage   = {
-						message: data.message,
-						level: MESSAGE_LEVEL_MIXED
-					};
-
-					displayMessages();
+					raiseMessage(data.title, data.header, data.message, MESSAGE_LEVEL_MIXED);
 				} else if ($('#package_location').val() != '0') {
 					packagesChanged();
 				}
