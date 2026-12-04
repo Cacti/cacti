@@ -230,11 +230,11 @@ function cacti_validate_user_setting_value(string $name, mixed $value, array $fi
 		return false;
 	}
 
-	$method  = $field_array['method'];
-	$allowed = $field_array['array'] ?? null;
+	$method = $field_array['method'];
 
-	// a setting chosen from a fixed list accepts only a key of that list, compared without type juggling
-	if ($method === 'drop_array' && is_array($allowed) && $allowed && ((!is_string($value) && !is_int($value)) || !array_key_exists($value, $allowed))) {
+	// a setting chosen from a fixed list is a string or an integer; the list
+	// lookup below then returns one of its declared keys or rejects the value
+	if ($method === 'drop_array' && !is_string($value) && !is_int($value)) {
 		return false;
 	}
 

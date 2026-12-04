@@ -127,9 +127,12 @@ test('a fixed dropdown accepts only its declared keys', function () use ($root) 
 		expect(cacti_validate_user_setting_value('selected_theme', $value, $field))->toBe((string) $value);
 	}
 
-	foreach (['Modern', '05', ['modern'], null, 5.0, true] as $value) {
+	foreach (['Modern', '6', ['modern'], null, 5.0, true] as $value) {
 		expect(cacti_validate_user_setting_value('selected_theme', $value, $field))->toBeFalse();
 	}
+
+	// an integer key written with leading zeros is stored as the declared key
+	expect(cacti_validate_user_setting_value('selected_theme', '05', $field))->toBe('5');
 });
 
 test('the theme name is encoded where pages print it into script', function () use ($root) {
