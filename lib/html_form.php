@@ -1507,16 +1507,14 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
 
 	$on_change = " onChange='this.style.backgroundColor=this.options[this.selectedIndex].style.backgroundColor;$on_change'";
 
+	// red, then green, then blue: the six digit hex sorts in that order by itself
 	$colors_sql = 'SELECT *
 		FROM colors
-		ORDER BY
-			SUBSTRING(hex,0,2) ASC,
-			SUBSTRING(hex,2,2) ASC,
-			SUBSTRING(hex,4,2) ASC';
+		ORDER BY hex ASC';
 
 	$colors_list = db_fetch_assoc($colors_sql);
 
-	print "<select style='background-color: #$current_color;' id='$form_name' name='$form_name'" . $class . $on_change . '>';
+	print "<select style='background-color: #" . html_escape($current_color) . ";' id='$form_name' name='$form_name'" . $class . $on_change . '>';
 
 	if ($none_entry != '') {
 		print "<option value='0'>$none_entry</option>";
@@ -1530,7 +1528,7 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
 				$display = $color['name'] . ' (' . $color['hex'] . ')';
 			}
 
-			print "<option data-color='" . $color['hex'] . "' style='background-color: #" . $color['hex'] . ";' value='" . $color['id'] . "'";
+			print "<option data-color='" . htmle($color['hex']) . "' style='background-color: #" . htmle($color['hex']) . ";' value='" . $color['id'] . "'";
 
 			if ($prev_val == $color['id']) {
 				print ' selected';
@@ -1884,7 +1882,7 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 		print "<input type='hidden' name='" . html_escape_attr($data['eaction']) . "' value='" . html_escape_attr($data['eactionid']) . "' form='action_confirm'>";
 	}
 
-	print "<input type='hidden' name='selected_items' form='action_confirm' value='" . (isset($iarray) ? serialize($iarray) : '') . "'>";
+	print "<input type='hidden' name='selected_items' form='action_confirm' value='" . (isset($iarray) ? html_escape_attr(serialize($iarray)) : '') . "'>";
 	print "<input type='hidden' name='drp_action' form='action_confirm' value='" . htmle($drpval) . "'>";
 	print "<button type='button' class='ui-button ui-corner-all ui-widget' value='cancel' onClick='cactiReturnTo(" . html_escape_attr(cacti_js_encode($page)) . ")' title='" . __esc('Return to previous page') . "'>" . __esc('Cancel') . '</button>';
 	print "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' value='continue' title='" . html_escape_attr($title) . "' form='action_confirm'>" . __esc('Continue') . '</button>';
