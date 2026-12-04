@@ -116,7 +116,7 @@ duplicate_reports(2, 'Fixture');
 reports_send(2);
 reports_send(999);
 
-if (reports_add_devices(2, [], [], '') !== false || reports_add_graphs(2, 1, [], '') !== false) {
+if (reports_add_devices(2, [], 0, '') !== false || reports_add_graphs(2, 1, 0, '') !== false) {
 	throw new \RuntimeException('Direct report operation bypassed ownership.');
 }
 
