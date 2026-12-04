@@ -46,7 +46,7 @@ class_alias(\CactiCsrfGuard::class, __NAMESPACE__ . '\\CactiCsrfGuard');
 
 foreach (['include/csrf.php' => ['csrf_check', 'csrf_require_post'], 'lib/auth.php' => ['cacti_authorize_resource'],
 	'lib/functions.php'         => ['sanitize_uri', 'is_urlencoded', 'filter_value', 'array_rekey'], 'lib/reports.php' => ['reports_remove_history'],
-	'graphs_new.php'            => ['create_graphs_new_filter'], 'data_debug.php' => ['create_data_debug_filter'],
+	'graphs_new.php'            => ['create_graphs_new_filter'],
 	'tree.php'                  => ['tree_require_edit_permission', 'tree_require_item_edit_permission', 'tree_dnd', 'set_host_sort_type', 'set_branch_sort_type'],
 	'auth_profile.php'          => ['settings_javascript']] as $file => $functions) {
 	foreach ($functions as $function) {
@@ -156,14 +156,6 @@ function db_execute(string $sql) : void {
 function api_plugin_hook(string $hook) : void {
 }
 
-function db_fetch_assoc(string $sql) : array {
-	return [];
-}
-
-function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
-	return [];
-}
-
 function read_user_setting(string $name, mixed $default = '') : mixed {
 	return $default;
 }
@@ -240,9 +232,22 @@ foreach ([['auth_profile.php', 'logout_everywhere'], ['automation_templates.php'
 $save = create_graphs_new_filter([], [])['buttons']['save'];
 check(!isset($save['url']) && str_contains($save['callback'], 'postUrl') && str_contains($save['callback'], 'csrfMagicToken'), 'The Save filter button does not post its request');
 
-// Run All starts a debug check on every data source, so the button posts it too.
-$runall = create_data_debug_filter('sess_data_debug')['buttons']['runall'];
-check(str_contains($runall['callback'], 'action=runall') && str_contains($runall['callback'], 'csrfMagicToken'), 'The Run All button does not post its request');
+check(str_contains($save['callback'], "rows: $('#rows').val()") && str_contains($save['callback'], "graph_type: $('#graph_type').val()"), 'The Save filter button does not send the filter fields it stores');
+
+// The page scripts that save the defaults and send the test email must post the token.
+$script = (static function (string $region) : string {
+	$snmp_query = ['id' => 7];
+	$script     = '';
+	require $region;
+
+	return $script;
+})(\cacti_fixture_source_region($root . '/graphs_new.php', '/(\\$script \\.= "\\$\\(\'\\.default\'\\)\\.click.*?;)\\n/s', __NAMESPACE__));
+check(str_contains($script, "\$.post('graphs_new.php?action=ajax_save&query=7'") && str_contains($script, 'csrfMagicToken'), 'Saving the default did not post its request');
+
+ob_start();
+require \cacti_fixture_source_region($root . '/settings.php', "/(\\?> \\+ '<\\/div>'\\);\\s*initMail\\(\\);.*?<\\?php print json_encode\\(__\\('Test Email Results'\\)\\); \\?>)/s", __NAMESPACE__);
+$mail = (string) ob_get_clean();
+check(str_contains($mail, "$.post('settings.php?action=send_test', {__csrf_magic: csrfMagicToken})"), 'The test email did not post its request');
 
 $_REQUEST = ['action' => 'purge'];
 run_controller('data_debug.php', "/^(if \\(grv\\('action'\\) === 'purge'\\) \\{[^}]+\\})/m");

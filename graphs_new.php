@@ -388,7 +388,7 @@ function create_graphs_new_filter(array $host, array $snmp_queries) : array {
 				'display'  => __('Save'),
 				'title'    => __('Save the Filter for the User'),
 				'status'   => __('Filter Settings Saved'),
-				'callback' => 'postUrl({ url: \'graphs_new.php?action=ajax_save_filter\', funcEnd: \'finishFinalize\' }, { __csrf_magic: csrfMagicToken })'
+				'callback' => 'postUrl({ url: \'graphs_new.php?action=ajax_save_filter\', funcEnd: \'finishFinalize\' }, { __csrf_magic: csrfMagicToken, rows: $(\'#rows\').val(), graph_type: $(\'#graph_type\').val() })'
 			]
 		],
 		'links' => [

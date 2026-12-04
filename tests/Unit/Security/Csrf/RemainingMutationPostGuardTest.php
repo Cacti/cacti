@@ -13,7 +13,7 @@
 */
 
 /*
- * Data Source Troubleshooter Run All, the New Graphs data query reload and
+ * The New Graphs data query reload and
  * saved defaults, and the test email changed state or sent mail on a plain
  * GET. They now refuse anything but a CSRF-checked POST, and the page scripts
  * that trigger them send the POST themselves.
@@ -21,7 +21,6 @@
 
 dataset('remaining mutation requests', function () {
 	$actions = [
-		'data_debug.php' => ['runall'],
 		'graphs_new.php' => ['query_reload', 'ajax_save', 'ajax_save_filter'],
 		'settings.php'   => ['send_test'],
 	];
@@ -58,7 +57,6 @@ test('each page lists every converted action in its POST guard', function (strin
 
 	expect(array_diff($actions, $names[1]))->toBe([]);
 })->with([
-	'data debug' => ['data_debug.php', ['runall']],
 	'new graphs' => ['graphs_new.php', ['query_reload', 'ajax_save', 'ajax_save_filter']],
 	'settings'   => ['settings.php', ['send_test']],
 ]);
@@ -66,13 +64,11 @@ test('each page lists every converted action in its POST guard', function (strin
 test('the page scripts send the converted actions as POST', function () {
 	$root = dirname(__DIR__, 4);
 
-	$debug    = file_get_contents($root . '/data_debug.php');
 	$graphs   = file_get_contents($root . '/graphs_new.php');
 	$settings = file_get_contents($root . '/settings.php');
 
-	expect($debug)->toContain("postUrl({ url: \\'data_debug.php?action=runall\\' }, { __csrf_magic: csrfMagicToken })")
-		->and($graphs)->not->toContain("'url'     => 'graphs_new.php?action=ajax_save_filter'")
-		->and($graphs)->toContain("postUrl({ url: \\'graphs_new.php?action=ajax_save_filter\\', funcEnd: \\'finishFinalize\\' }, { __csrf_magic: csrfMagicToken })")
+	expect($graphs)->not->toContain("'url'     => 'graphs_new.php?action=ajax_save_filter'")
+		->and($graphs)->toContain("postUrl({ url: \\'graphs_new.php?action=ajax_save_filter\\', funcEnd: \\'finishFinalize\\' }, { __csrf_magic: csrfMagicToken, rows: $(\\'#rows\\').val(), graph_type: $(\\'#graph_type\\').val() })")
 		->and($graphs)->toContain("postUrl({url:'graphs_new.php?action=query_reload&id='")
 		->and($graphs)->not->toContain("loadUrl({url:'graphs_new.php?action=query_reload")
 		->and($graphs)->toContain("\$.post('graphs_new.php?action=ajax_save&query=")

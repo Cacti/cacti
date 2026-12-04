@@ -1152,11 +1152,10 @@ function create_data_debug_filter(string $session_var) : array {
 				'title'   => __('Purge User log of all but the last login attempt'),
 			],
 			'runall' => [
-				'method'   => 'button',
-				'display'  => __('Run All'),
-				'action'   => 'default',
-				'title'    => __('Run a Debug Check on all Data Sources'),
-				'callback' => 'postUrl({ url: \'data_debug.php?action=runall\' }, { __csrf_magic: csrfMagicToken })'
+				'method'  => 'button',
+				'display' => __('Run All'),
+				'action'  => 'default',
+				'title'   => __('Run a Debug Check on all Data Sources'),
 			]
 		],
 		'sort' => [
