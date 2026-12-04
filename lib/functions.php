@@ -8973,8 +8973,9 @@ function cacti_csv_safe($value) {
  * ' " < > ( ) { } and every control character except tab, which includes newline, carriage-return,
  * NUL and DEL. Tab stays allowed as an argument separator. These cover the original set plus
  * single-quote, double-quote, redirect operators (<>), and subshell delimiters ((){}), which were
- * absent before and allowed bypass payloads such as /bin/sh -c 'id' or cmd > /tmp/x. Placeholder names match [a-zA-Z0-9_]+, the
- * same grammar that generate_data_input_field_sequences() and get_full_script_path() use, so
+ * absent before and allowed bypass payloads such as /bin/sh -c 'id' or cmd > /tmp/x. Placeholder
+ * names match [a-zA-Z0-9_]+, the same grammar that generate_data_input_field_sequences() and
+ * get_full_script_path() use, so
  * digit-suffixed tokens such as <arg1> and <host_id2> are recognised. Paired surrounding quotes
  * ("<x>" or '<x>') are stripped together with the placeholder so that legitimate shell-arg
  * quoting in templates such as <path_cacti>/scripts/x.php "<reason>" is preserved.

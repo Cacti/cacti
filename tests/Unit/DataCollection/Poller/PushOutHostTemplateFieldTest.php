@@ -21,6 +21,10 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('a host field whose template row was omitted still follows the device', function () {
+	if ((getenv('PROCESS_DB_HOST') ?: '') === '') {
+		test()->markTestSkipped('no disposable MariaDB server; set PROCESS_DB_HOST, PROCESS_DB_USER and PROCESS_DB_PASSWORD to run this test.');
+	}
+
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/PushOutHostTemplateField.php');
 
 	expect($result['value'])->toBe('192.0.2.77');

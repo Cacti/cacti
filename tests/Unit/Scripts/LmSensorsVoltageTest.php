@@ -95,3 +95,11 @@ test('lm-sensors query leaves failed readings empty without arithmetic', functio
 	expect($query)->toBe('1:' . PHP_EOL)
 		->and($GLOBALS['lmsensors_voltage_calls'])->toBe(['cacti_snmp_walk', 'cacti_snmp_get']);
 })->with(['voltage', 'temperature', 'fan'])->with(['', 'No Such Instance currently exists at this OID', 'not numeric']);
+
+test('lm-sensors query leaves failed readings empty when run as its own process', function () {
+	require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
+
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/LmSensorsFailedReading.php');
+
+	expect($verdict['failed_readings'])->toBe(9);
+});
