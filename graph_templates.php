@@ -528,7 +528,8 @@ function item() {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	$(function() {
-		$('.deleteMarker, .moveArrow').on('click', function(event) {
+		/* only the graph input links; the graph item links are POST actions handled by layout.js */
+		$('.deleteMarker, .moveArrow').not('.cactiPostAction').on('click', function(event) {
 			event.preventDefault();
 			loadPageNoHeader($(this).attr('href'));
 		});
