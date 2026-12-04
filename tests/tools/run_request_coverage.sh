@@ -189,6 +189,18 @@ run_php_probe tests/fixtures/Core/RealtimeDocumentShell.php '^(graph_realtime\.p
 
 run_php_probe tests/fixtures/Core/AdministrationHardening.php '^((settings|user_group_admin)\.php|cli/add_perms\.php|include/auth\.php|tests/fixtures/Core/AdministrationHardening\.php)$'
 
+management_save_files='^((sites)\.php|lib/(api_device|variables)\.php|tests/fixtures/Core/ManagementSave\.php)$'
+for scenario in device-invalid device-save-failure device-disable device-migrate device-unchanged limited-titles site-rename site-notes site-save-failure site-delete site-delete-failure site-rename-lookup-failure site-delete-lookup-failure; do
+	run_php_probe tests/fixtures/Core/ManagementSave.php "$management_save_files" "$scenario" > /dev/null
+done
+run_php_probe tests/fixtures/Core/SnmpWalkOidGuard.php '^(lib/(snmp|poller)\.php|tests/fixtures/Core/SnmpWalkOidGuard\.php)$' > /dev/null
+run_php_probe tests/fixtures/Core/Rrd/XportLegends.php '^(lib/rrd\.php|tests/fixtures/Core/Rrd/XportLegends\.php)$' > /dev/null
+query_host_partitions_files='^(scripts/query_host_partitions\.php|tests/fixtures/Core/QueryHostPartitions\.php)$'
+run_php_probe tests/fixtures/Core/QueryHostPartitions.php "$query_host_partitions_files" total 4096 100 > /dev/null
+run_php_probe tests/fixtures/Core/QueryHostPartitions.php "$query_host_partitions_files" used 4096 U > /dev/null
+run_php_probe tests/fixtures/Core/QueryHostPartitions.php "$query_host_partitions_files" total '' 100 > /dev/null
+run_php_probe tests/fixtures/Core/QueryHostPartitions.php "$query_host_partitions_files" description '' /var > /dev/null
+
 script_server_loop_files='^(script_server\.php|tests/fixtures/Core/ScriptServerRequestLoop\.php)$'
 run_php_probe tests/fixtures/Core/ScriptServerRequestLoop.php "$script_server_loop_files" work
 run_php_probe tests/fixtures/Core/ScriptServerRequestLoop.php "$script_server_loop_files" standalone
