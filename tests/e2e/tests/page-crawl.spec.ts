@@ -17,10 +17,10 @@ const notPages: Record<string, string> = {
 // Pages that fail today. Each entry is a defect to fix, not an exemption to
 // keep: remove the entry with the fix so the crawl guards the page from then on.
 const knownDefects: Record<string, string> = {
-	'graph_image.php': 'uncaught TypeError from rrdtool_function_graph() when local_graph_id is missing',
-	'graph_json.php': 'uncaught TypeError from rrdtool_function_graph() when local_graph_id is missing',
-	'graph_xport.php': 'uncaught TypeError from rrdtool_function_xport() when local_graph_id is missing',
-	'package.php': 'script error: MESSAGE_LEVEL_MIXED is not defined',
+	'graph_image.php': '#9166: uncaught TypeError when local_graph_id is missing',
+	'graph_json.php': '#9166: uncaught TypeError when local_graph_id is missing',
+	'graph_xport.php': '#9166: uncaught TypeError when local_graph_id is missing',
+	'package.php': '#9167: blank page and script error when no packaging key exists',
 };
 
 // PHP prints these when display_errors is on; the log check covers the rest.

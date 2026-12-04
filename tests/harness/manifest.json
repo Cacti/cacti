@@ -169,7 +169,7 @@
             "title": "Support page diagnostics",
             "command": ["bash", "tests/e2e/support_diagnostics_docker.sh"],
             "profiles": ["nightly", "release"],
-            "blocking": false,
+            "blocking": true,
             "timeout_minutes": 10
         },
         {
@@ -187,7 +187,7 @@
             "title": "Support page process tables",
             "command": ["bash", "tests/e2e/support_process_tables_docker.sh"],
             "profiles": ["nightly", "release"],
-            "blocking": false,
+            "blocking": true,
             "timeout_minutes": 10
         },
         {

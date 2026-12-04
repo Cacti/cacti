@@ -92,6 +92,12 @@ is registered. The spec keeps two short lists: files that are not pages a
 browser opens with a plain GET, and pages with a known defect. An entry in the
 second list is a bug to fix, and is removed with the fix.
 
+## Advisory suites
+
+`graph-subsystem`, `support-lockout` and `support-triage` wrap existing
+scripts that fail on develop today (#9168). They are advisory so the gate
+reports them without blocking, and become blocking once they pass.
+
 ## Adding a suite
 
 Add an object to `manifest.json`:
