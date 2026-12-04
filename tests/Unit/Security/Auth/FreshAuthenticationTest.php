@@ -51,3 +51,20 @@ test('the SSO callback binds confirmation to the active account before any login
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($probe) . ' ' . escapeshellarg($mode), $output, $status);
 	expect($status)->toBe(0)->and($output)->toBe(['ok']);
 })->with(['success', 'wrong-account', 'stale', 'cancelled', 'failed']);
+
+test('the MFA action gate reads the validated action for every request shape', function (string $mode, int|false $status, bool $passed, bool $confirmed, array $log) {
+	$probe = dirname(__DIR__, 3) . '/fixtures/MfaActionGate.php';
+	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=0 ' . escapeshellarg($probe) . ' ' . escapeshellarg($mode) . ' 2>/dev/null', $output, $code);
+	$result = json_decode($output[0] ?? '', true);
+	expect($code)->toBe(0)
+		->and($result['status'])->toBe($status)
+		->and($result['passed'])->toBe($passed)
+		->and($result['confirmed'])->toBe($confirmed)
+		->and($result['log'])->toBe($log);
+})->with([
+	'stale scalar action'       => ['scalar', 403, false, false, []],
+	'stale array action'        => ['array', 403, false, false, ["WARNING: Request variable 'action' was passed as array in /auth_profile.php."]],
+	'identity confirmation'     => ['confirm', false, false, true, []],
+	'fresh authentication'      => ['fresh', false, true, false, []],
+	'request without an action' => ['none', false, true, false, []],
+]);
