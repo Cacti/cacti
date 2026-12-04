@@ -766,9 +766,9 @@ function automation_remove_ttr_confirm() : void {
 
 		var data = {
 			__csrf_magic: csrfMagicToken,
-			id: <?php print grv('id'); ?>,
-			template_id: <?php print grv('template_id'); ?>,
-			rule_id: <?php print grv('rule_id'); ?>
+			id: <?php print gfrv('id'); ?>,
+			template_id: <?php print gfrv('template_id'); ?>,
+			rule_id: <?php print gfrv('rule_id'); ?>
 		}
 
 		$('#cdialog').dialog('close');
@@ -832,8 +832,8 @@ function automation_remove_agr_confirm() : void {
 
 		var data = {
 			__csrf_magic: csrfMagicToken,
-			template_id: <?php print grv('template_id'); ?>,
-			rule_id: <?php print grv('rule_id'); ?>
+			template_id: <?php print gfrv('template_id'); ?>,
+			rule_id: <?php print gfrv('rule_id'); ?>
 		}
 
 		$('#cdialog').dialog('close');
@@ -956,8 +956,8 @@ function automation_remove_atr_confirm() : void {
 
 		var data = {
 			__csrf_magic: csrfMagicToken,
-			template_id: <?php print grv('template_id'); ?>,
-			rule_id: <?php print grv('rule_id'); ?>
+			template_id: <?php print gfrv('template_id'); ?>,
+			rule_id: <?php print gfrv('rule_id'); ?>
 		}
 
 		$('#cdialog').dialog('close');
@@ -1308,7 +1308,7 @@ function template_edit() : void {
 				form_alternate_row($id, true);
 
 				form_selectable_ecell($rule['name'], $id);
-				form_selectable_cell(filter_value($exit_text, '', $exit_on_url), $id);
+				form_selectable_cell(filter_value($exit_text, '', $exit_on_url, '', true), $id);
 				form_selectable_cell($rule['sequence'], $id, '', 'right');
 
 				$action = '';

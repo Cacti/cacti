@@ -128,13 +128,11 @@ function _csp_fetch($port): array {
 
 	if ($raw === false) {
 		$err = curl_error($ch);
-		curl_close($ch);
 
 		throw new RuntimeException('curl failed: ' . $err);
 	}
 	$status      = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 	$header_size = (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE);
-	curl_close($ch);
 
 	$body    = substr($raw, $header_size);
 	$headers = [];

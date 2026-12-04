@@ -337,8 +337,8 @@ function field_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				data_input_id: <?php print grv('data_input_id'); ?>,
-				id: <?php print grv('id'); ?>
+				data_input_id: <?php print gfrv('data_input_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -346,7 +346,7 @@ function field_remove_confirm() : void {
 	});
 
 	function removeDataInputFieldFinalize(data) {
-		loadUrl({url:'data_input.php?action=edit&id=<?php print grv('data_input_id'); ?>'})
+		loadUrl({url:'data_input.php?action=edit&id=<?php print gfrv('data_input_id'); ?>'})
 	}
 
 	</script>

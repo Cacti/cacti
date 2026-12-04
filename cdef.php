@@ -362,8 +362,8 @@ function cdef_item_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				cdef_id: <?php print grv('cdef_id'); ?>,
-				id: <?php print grv('id'); ?>
+				cdef_id: <?php print gfrv('cdef_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -373,7 +373,7 @@ function cdef_item_remove_confirm() : void {
 	function removeCdefItemFinalize(data) {
 		$('#cdialog').dialog('close');
 		$('.deleteMarker').blur();
-		loadUrl({url:'cdef.php?action=edit&id=<?php print grv('id'); ?>'})
+		loadUrl({url:'cdef.php?action=edit&id=<?php print gfrv('id'); ?>'})
 	};
 	</script>
 	<?php
@@ -674,7 +674,7 @@ function cdef_edit() : void {
 		$('#cdef_item').find('tr:first').addClass('nodrag').addClass('nodrop');
 		$('#cdef_item').tableDnD({
 			onDrop: function(table, row) {
-				loadUrl({url:'cdef.php?action=ajax_dnd&id=<?php isrv('id') ? print grv('id') : print 0; ?>&'+$.tableDnD.serialize()})
+				loadUrl({url:'cdef.php?action=ajax_dnd&id=<?php print gfrv('id'); ?>&'+$.tableDnD.serialize()})
 			}
 		});
 		<?php } ?>

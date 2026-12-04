@@ -1407,7 +1407,7 @@ function ds_edit() : void {
 				print "<div class='tabs' style='float:left;'><nav><ul role='tablist'>";
 
 				foreach ($template_data_rrds as $template_data_rrd) {
-					print "<li class='subTab'><a " . (($template_data_rrd['id'] == grv('view_rrd')) ? "class='pic selected'" : "class='pic'") . " href='" . htmle('data_sources.php?action=ds_edit&id=' . grv('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>$i: " . htmle($template_data_rrd['data_source_name']) . '</a>' . ($use_data_template == false ? " <a class='pic deleteMarker ti ti-x cactiPostAction' href='#' data-url='" . html_escape_url('data_sources.php?action=rrd_remove&id=' . $template_data_rrd['id'] . '&local_data_id=' . grv('id')) . "' title='" . __esc('Delete') . "'></a>" : '') . '</li>';
+					print "<li class='subTab'><a " . (($template_data_rrd['id'] == gfrv('view_rrd')) ? "class='pic selected'" : "class='pic'") . " href='" . htmle('data_sources.php?action=ds_edit&id=' . gfrv('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>$i: " . htmle($template_data_rrd['data_source_name']) . '</a>' . ($use_data_template == false ? " <a class='pic deleteMarker ti ti-x cactiPostAction' href='#' data-url='" . html_escape_url('data_sources.php?action=rrd_remove&id=' . (int) $template_data_rrd['id'] . '&local_data_id=' . gfrv('id')) . "' title='" . __esc('Delete') . "'></a>" : '') . '</li>';
 
 					$i++;
 				}
@@ -1556,7 +1556,7 @@ function get_poller_interval(int $seconds, int $data_source_profile_id) : string
 }
 
 function data_sources() : void {
-	global $actions, $item_rows, $sampling_intervals;
+	global $actions, $item_rows, $sampling_intervals, $input_types;
 
 	draw_data_source_filter(true);
 
@@ -1632,6 +1632,11 @@ function data_sources() : void {
 		$sql_params1[] = grv('profile');
 	}
 
+	if (grv('input_type') > 0) {
+		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' di.type_id = ?';
+		$sql_params1[] = grv('input_type');
+	}
+
 	if (grv('status') == '1') {
 		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' (dtd.active = "on" AND h.disabled = "")';
 	} elseif (grv('status') == '2') {
@@ -1642,6 +1647,13 @@ function data_sources() : void {
 
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows;
+
+	$sql_columns = 'dtd.local_data_id, dtd.name_cache, dtd.active, dtd.rrd_step,
+		dt.name AS data_template_name, dl.host_id, dtd.data_source_profile_id, di.type_id';
+
+	// The row count only needs data_input when filtering on Data Type
+	$input_join       = 'LEFT JOIN data_input AS di ON di.id = dtd.data_input_id';
+	$count_input_join = (grv('input_type') > 0 ? $input_join : '');
 
 	if (grv('orphans') == 'true') {
 		$sql_where1 .= ($sql_where1 != '' ? ' AND ' : 'WHERE ') . '((dl.snmp_index = "" AND dl.snmp_query_id > 0) OR graph_items = 0 IS NULL OR dl.orphan = 1)';
@@ -1667,6 +1679,7 @@ function data_sources() : void {
 			ON dl.id = dtd.local_data_id
 			INNER JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			$count_input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$orphan_join
@@ -1680,14 +1693,13 @@ function data_sources() : void {
 
 		$total_rows = get_total_row_data($_SESSION[SESS_USER_ID], $sql, $merged_params, 'data_source');
 
-		$data_sources = db_fetch_assoc_prepared("SELECT dtd.local_data_id,
-			dtd.name_cache, dtd.active, dtd.rrd_step, dt.name AS data_template_name,
-			dl.host_id, dtd.data_source_profile_id
+		$data_sources = db_fetch_assoc_prepared("SELECT $sql_columns
 			FROM data_local AS dl
 			INNER JOIN data_template_data AS dtd
 			ON dl.id = dtd.local_data_id
 			INNER JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			$input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$orphan_join
@@ -1702,19 +1714,20 @@ function data_sources() : void {
 			ON dl.id=dtd.local_data_id
 			LEFT JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			$count_input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$sql_where1";
 
 		$total_rows = get_total_row_data($_SESSION[SESS_USER_ID], $sql, $sql_params1, 'data_source');
 
-		$data_sources = db_fetch_assoc_prepared("SELECT dtd.local_data_id, dtd.name_cache, dtd.active,
-			dtd.rrd_step, dt.name AS data_template_name, dl.host_id, dtd.data_source_profile_id
+		$data_sources = db_fetch_assoc_prepared("SELECT $sql_columns
 			FROM data_local AS dl
 			INNER JOIN data_template_data AS dtd
 			ON dl.id=dtd.local_data_id
 			LEFT JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			$input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$sql_where1
@@ -1755,6 +1768,12 @@ function data_sources() : void {
 			'align'   => 'left',
 			'sort'    => 'ASC',
 			'tip'     => __('The frequency that data is collected for this Data Source.')
+		],
+		'type_id' => [
+			'display' => __('Data Type'),
+			'align'   => 'left',
+			'sort'    => 'ASC',
+			'tip'     => __('The Data Input Method type used to collect data for this Data Source.')
 		],
 		'nosort2' => [
 			'display' => __('Deletable'),
@@ -1825,6 +1844,7 @@ function data_sources() : void {
 			form_selectable_cell($graphs_aggregates_url, $data_source['local_data_id'], '', 'center');
 
 			form_selectable_cell(get_poller_interval($data_source['rrd_step'], $data_source['data_source_profile_id']), $data_source['local_data_id']);
+			form_selectable_cell($input_types[$data_source['type_id']] ?? __('None'), $data_source['local_data_id']);
 			form_selectable_cell(api_data_source_deletable($data_source['local_data_id']) ? __('Yes') : __('No'), $data_source['local_data_id']);
 			form_selectable_cell(($data_source['active'] == 'on' ? __('Yes') : __('No')), $data_source['local_data_id']);
 			form_selectable_cell($data_template_name, $data_source['local_data_id']);
@@ -1894,7 +1914,7 @@ function get_graphs_aggregates_url(int $local_data_id) : string {
 }
 
 function create_data_sources_filter(string $session_var) : array {
-	global $item_rows, $page_refresh_interval;
+	global $item_rows, $page_refresh_interval, $input_types;
 
 	$all     = ['-1' => __('All')];
 	$any     = ['-1' => __('Any')];
@@ -2026,6 +2046,15 @@ function create_data_sources_filter(string $session_var) : array {
 					'default'       => '-1',
 					'pageset'       => true,
 					'array'         => $status,
+					'value'         => '-1'
+				],
+				'input_type' => [
+					'method'        => 'drop_array',
+					'friendly_name' => __('Data Type'),
+					'filter'        => FILTER_VALIDATE_INT,
+					'default'       => '-1',
+					'pageset'       => true,
+					'array'         => $all + $input_types,
 					'value'         => '-1'
 				],
 				'orphans' => [

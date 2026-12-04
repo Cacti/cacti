@@ -577,8 +577,8 @@ function automation_snmp_item_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				item_id: <?php print grv('item_id'); ?>,
-				id: <?php print grv('id'); ?>
+				item_id: <?php print gfrv('item_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -587,7 +587,7 @@ function automation_snmp_item_remove_confirm() : void {
 
 	function automationSnmpRemoveItemFinalize(data) {
 		$('#cdialog').dialog('close');
-		loadUrl({url:'automation_snmp.php?action=edit&id=<?php print grv('id'); ?>'})
+		loadUrl({url:'automation_snmp.php?action=edit&id=<?php print gfrv('id'); ?>'})
 	}
 
 	</script>
@@ -876,7 +876,7 @@ function automation_snmp_edit() : void {
 		<?php if (read_config_option('drag_and_drop') == 'on') { ?>
 		$('#snmp_item').tableDnD({
 			onDrop: function(table, row) {
-				loadUrl({url:'automation_snmp.php?action=ajax_dnd&id=<?php isrv('id') ? print grv('id') : print 0; ?>&'+$.tableDnD.serialize()})
+				loadUrl({url:'automation_snmp.php?action=ajax_dnd&id=<?php print gfrv('id'); ?>&'+$.tableDnD.serialize()})
 			}
 		});
 		<?php } ?>

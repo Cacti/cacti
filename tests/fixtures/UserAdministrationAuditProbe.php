@@ -81,6 +81,9 @@ function input_validate_input_number(...$args) {
 function cacti_count($value) {
 	return count($value);
 }
+// The bulk scenarios model an accepted POST; BulkActionPostOnly.php covers the guard.
+function csrf_require_post() {
+}
 function sanitize_unserialize_selected_items($value) {
 	return unserialize($value, ['allowed_classes' => false]);
 }

@@ -190,8 +190,9 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 			[$data_source]);
 	}
 
-	$poller_items = [];
-	$outputs      = [];
+	$poller_items    = [];
+	$outputs         = [];
+	$script_rejected = false;
 
 	if (!cacti_sizeof($data_source)) {
 		return $poller_items;
@@ -290,7 +291,12 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 					$data_source_item_name = '';
 				}
 
-				$poller_items[] = api_poller_cache_item_add($data_source['host_id'], [], $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				// get_full_script_path() has already logged why no command could be built
+				if ($script_path !== false) {
+					$poller_items[] = api_poller_cache_item_add($data_source['host_id'], [], $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				} else {
+					$script_rejected = true;
+				}
 			} elseif ($data_input['type_id'] == DATA_INPUT_TYPE_SNMP) {
 				// get the host override fields
 				if (!isset($data_source['data_template_id'])) {
@@ -586,7 +592,8 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 		}
 	}
 
-	if ($commit && cacti_sizeof($poller_items)) {
+	// a rejected command still flushes, so the source's previous command is removed
+	if ($commit && (cacti_sizeof($poller_items) || $script_rejected)) {
 		poller_update_poller_cache_from_buffer([$data_source['id']], $poller_items, $poller_id);
 	} elseif (!$commit) {
 		return $poller_items;
@@ -856,20 +863,26 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
  * template, still follows the device.
  *
  * @param array $template_field The data template input field, with its type_code,
- *   t_value and value.
+ *                              t_value and value.
  *
  * @return string The host column to copy, or an empty string to leave the field alone.
  */
 function push_out_host_field_column(array $template_field) : string {
-	if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', (string) $template_field['type_code'])) {
+	$type_code = strtolower((string) ($template_field['type_code'] ?? ''));
+
+	if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', $type_code)) {
 		return '';
 	}
 
-	if ($template_field['t_value'] == 'on' && (string) $template_field['value'] !== '') {
+	if ($type_code === 'host_id') {
+		return 'id';
+	}
+
+	if (($template_field['t_value'] ?? '') == 'on' && (string) ($template_field['value'] ?? '') !== '') {
 		return '';
 	}
 
-	return $template_field['type_code'] == 'host_id' ? 'id' : $template_field['type_code'];
+	return $type_code;
 }
 
 /**
@@ -957,17 +970,19 @@ function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_
 			/**
 			 * get field information FROM the data template
 			 */
-			if (!isset($template_fields[$data_source['local_data_template_data_id']])) {
-				$template_fields[$data_source['local_data_template_data_id']] = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . '
+			$template_key = $data_source['local_data_template_data_id'] . ':' . $data_source['data_input_id'];
+
+			if ($data_source['local_data_template_data_id'] > 0 && !isset($template_fields[$template_key])) {
+				$template_fields[$template_key] = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . "
 					did.value, did.t_value, dif.id, dif.type_code
 					FROM data_input_fields AS dif
-					INNER JOIN data_input_data AS did
+					LEFT JOIN data_input_data AS did
 					ON dif.id = did.data_input_field_id
-					WHERE dif.data_input_id = ?
 					AND did.data_template_data_id = ?
-					AND (did.t_value = "" OR did.t_value IS NULL OR (did.t_value = "on" AND did.value = ""))
-					AND dif.input_output = "in"',
-					[$data_source['data_input_id'], $data_source['local_data_template_data_id']]);
+					WHERE dif.data_input_id = ?
+					AND (did.t_value = '' OR did.t_value IS NULL OR (did.t_value = 'on' AND did.value = '') OR LOWER(dif.type_code) = 'host_id')
+					AND dif.input_output = 'in'",
+					[$data_source['local_data_template_data_id'], $data_source['data_input_id']]);
 			}
 
 			/**
@@ -975,8 +990,8 @@ function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_
 			 * - the field is a valid "host field" and the data template does not supply
 			 *   its own per-data source value for it
 			 */
-			if (cacti_sizeof($template_fields[$data_source['local_data_template_data_id']])) {
-				foreach ($template_fields[$data_source['local_data_template_data_id']] as $template_field) {
+			if (!empty($template_fields[$template_key])) {
+				foreach ($template_fields[$template_key] as $template_field) {
 					$field  = push_out_host_field_column($template_field);
 					$update = ($field !== '');
 
@@ -990,8 +1005,12 @@ function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_
 								AND data_template_data_id = ?',
 								[$template_field['id'], $data_source['id']]);
 
-							if (isset($old_value['value']) && $old_data['value'] != $host[$field]) {
-								cacti_log("WARNING: Poller Cache updated Device[{$host['id']}], Field[$field], Old[{$old_data['value']}], New[{$host[$field]}]", false, 'PCACHE', POLLER_VERBOSITY_MEDIUM);
+							if (isset($old_data['value']) && $old_data['value'] != $host[$field]) {
+								$sensitive = in_array($field, ['snmp_community', 'snmp_password', 'snmp_priv_passphrase', 'snmp_context'], true);
+								$old_log   = $sensitive ? '[REDACTED]' : $old_data['value'];
+								$new_log   = $sensitive ? '[REDACTED]' : $host[$field];
+
+								cacti_log("WARNING: Poller Cache updated Device[{$host['id']}], Field[$field], Old[$old_log], New[$new_log]", false, 'PCACHE', POLLER_VERBOSITY_MEDIUM);
 							}
 
 							db_execute_prepared('REPLACE INTO data_input_data
