@@ -45,7 +45,7 @@ function api_user_realm_auth(string $filename = '') : bool {
  * @return array The function args to be passed to the next plugin
  */
 function api_plugin_hook(string $name) : array {
-	global $plugin_hooks, $plugins_integrated;
+	global $config, $plugin_hooks, $plugins_integrated;
 
 	static $hook_cache = [];
 
@@ -111,7 +111,7 @@ function api_plugin_hook(string $name) : array {
 }
 
 function api_plugin_hook_function(string $name, mixed $parm = null) : mixed {
-	global $plugin_hooks, $plugins_integrated;
+	global $config, $plugin_hooks, $plugins_integrated;
 
 	static $hook_cache = [];
 
@@ -717,6 +717,10 @@ function api_plugin_can_install(string $plugin, string &$message) : bool {
 }
 
 function api_plugin_install(string $plugin) : bool {
+	// Plugin files run in the including function's scope, and legacy
+	// setup.php files reference $config at file level.
+	global $config;
+
 	if (!defined('IN_CACTI_INSTALL')) {
 		define('IN_CACTI_INSTALL', 1);
 		define('IN_PLUGIN_INSTALL', 1);
@@ -796,7 +800,7 @@ function api_plugin_install(string $plugin) : bool {
 		try {
 			$installed = $function();
 		} catch (Throwable $e) {
-			cacti_log(sprintf("ERROR: Plugin '%s' install hook threw %s.", $plugin, get_class($e)), false, 'PLUGIN');
+			cacti_log(sprintf("ERROR: Plugin '%s' install hook threw %s: %s in %s on line %d.", $plugin, get_class($e), $e->getMessage(), str_replace(CACTI_PATH_BASE, '', $e->getFile()), $e->getLine()), false, 'PLUGIN');
 			$installed = false;
 		}
 
@@ -909,6 +913,8 @@ function api_plugin_realms_found(string $plugin) : mixed {
 }
 
 function api_plugin_uninstall(string $plugin, bool $tables = true) : void {
+	global $config;
+
 	$plugin_found = false;
 
 	if (file_exists(CACTI_PATH_PLUGINS . "/$plugin/setup.php")) {
@@ -954,6 +960,8 @@ function api_plugin_uninstall(string $plugin, bool $tables = true) : void {
 
 // Null is an invalid legacy hook response diagnosed by the plugin UI.
 function api_plugin_check_config(string $plugin) : ?bool {
+	global $config;
+
 	clearstatcache();
 
 	if (file_exists(CACTI_PATH_PLUGINS . "/$plugin/setup.php")) {
@@ -993,16 +1001,18 @@ function api_plugin_enable(string $plugin) : void {
 			WHERE directory = ?',
 			[$plugin]);
 
+		api_plugin_is_enabled($plugin, true);
+
 		$username = get_username();
 
 		cacti_log(sprintf('NOTE: Cacti Plugin %s has been enabled by %s', $plugin, $username != '' ? $username : 'cli user'), false, 'PLUGIN');
 	}
 }
 
-function api_plugin_is_enabled(string $plugin) : bool {
+function api_plugin_is_enabled(string $plugin, bool $force = false) : bool {
 	static $pstatus = [];
 
-	if (isset($pstatus[$plugin])) {
+	if (!$force && isset($pstatus[$plugin])) {
 		return $pstatus[$plugin];
 	}
 
@@ -1022,6 +1032,123 @@ function api_plugin_is_enabled(string $plugin) : bool {
 	return false;
 }
 
+/**
+ * Extracts the plugin directory name when the current request executes a script
+ * inside the plugins directory.
+ *
+ * @param ?string $script_filename Optional override for $_SERVER['SCRIPT_FILENAME'].
+ * @param ?string $script_name     Optional override for $_SERVER['SCRIPT_NAME'].
+ * @param ?string $plugins_path    Optional override for CACTI_PATH_PLUGINS.
+ * @param ?string $url_path        Optional override for CACTI_PATH_URL.
+ *
+ * @return string The plugin directory name, or an empty string for non-plugin scripts.
+ */
+function api_plugin_get_script_plugin(?string $script_filename = null, ?string $script_name = null, ?string $plugins_path = null, ?string $url_path = null) : string {
+	$filename = $script_filename ?? (is_string($_SERVER['SCRIPT_FILENAME'] ?? null) ? $_SERVER['SCRIPT_FILENAME'] : '');
+	$base     = $plugins_path ?? (defined('CACTI_PATH_PLUGINS') ? (string) CACTI_PATH_PLUGINS : '');
+
+	if ($filename !== '' && $base !== '') {
+		$candidates = [
+			[str_replace('\\', '/', $filename), str_replace('\\', '/', $base)],
+		];
+
+		$real_script = realpath($filename);
+		$real_base   = realpath($base);
+
+		if ($real_script !== false && $real_base !== false) {
+			$candidates[] = [str_replace('\\', '/', $real_script), str_replace('\\', '/', $real_base)];
+		}
+
+		foreach ($candidates as [$candidate_script, $candidate_base]) {
+			$prefix = rtrim($candidate_base, '/') . '/';
+
+			if (str_starts_with($candidate_script, $prefix)) {
+				$relative = substr($candidate_script, strlen($prefix));
+				$parts    = explode('/', ltrim($relative, '/'));
+
+				if (isset($parts[1]) && $parts[0] !== '' && $parts[0] !== '.' && $parts[0] !== '..') {
+					return $parts[0];
+				}
+			}
+		}
+	}
+
+	$name = $script_name ?? (is_string($_SERVER['SCRIPT_NAME'] ?? null) ? $_SERVER['SCRIPT_NAME'] : '');
+
+	if ($name !== '') {
+		$url_prefix = rtrim(str_replace('\\', '/', $url_path ?? (defined('CACTI_PATH_URL') ? (string) CACTI_PATH_URL : '/')), '/') . '/plugins/';
+		$norm_name  = preg_replace('#/+#', '/', str_replace('\\', '/', $name));
+
+		if (is_string($norm_name) && str_starts_with($norm_name, $url_prefix)) {
+			$relative = substr($norm_name, strlen($url_prefix));
+			$parts    = explode('/', ltrim($relative, '/'));
+
+			if (isset($parts[1]) && $parts[0] !== '' && $parts[0] !== '.' && $parts[0] !== '..') {
+				return $parts[0];
+			}
+		}
+	}
+
+	return '';
+}
+
+/**
+ * Returns true when the given realm ID belongs to a non-internal,
+ * non-integrated plugin that is currently disabled.
+ *
+ * @param int  $realm_id The Cacti realm ID being authorized.
+ * @param bool $force    Bypass the per-request plugin status cache when true.
+ *
+ * @return bool
+ */
+function api_plugin_realm_is_disabled(int $realm_id, bool $force = false) : bool {
+	global $plugins_integrated;
+
+	if ($realm_id <= 100 || $realm_id >= 10000) {
+		return false;
+	}
+
+	$plugin = db_fetch_cell_prepared('SELECT plugin
+		FROM plugin_realms
+		WHERE id = ?',
+		[$realm_id - 100], '', false);
+
+	if (!is_string($plugin) || $plugin === '' || $plugin === 'internal') {
+		return false;
+	}
+
+	if (is_array($plugins_integrated) && in_array($plugin, $plugins_integrated, true)) {
+		return false;
+	}
+
+	return !api_plugin_is_enabled($plugin, $force);
+}
+
+/**
+ * Returns true when the current web request targets a disabled (or uninstalled)
+ * plugin, either by script path inside CACTI_PATH_PLUGINS or by plugin realm ID.
+ *
+ * @param int     $realm_id        The resolved realm ID for the current page.
+ * @param ?string $script_filename Optional override for $_SERVER['SCRIPT_FILENAME'].
+ * @param ?string $script_name     Optional override for $_SERVER['SCRIPT_NAME'].
+ * @param bool    $force           Bypass the per-request plugin status cache when true.
+ *
+ * @return bool
+ */
+function api_plugin_request_is_disabled(int $realm_id = 0, ?string $script_filename = null, ?string $script_name = null, bool $force = false) : bool {
+	global $plugins_integrated;
+
+	$plugin = api_plugin_get_script_plugin($script_filename, $script_name);
+
+	if ($plugin !== '' && $plugin !== 'internal' && (!is_array($plugins_integrated) || !in_array($plugin, $plugins_integrated, true))) {
+		if (!api_plugin_is_enabled($plugin, $force)) {
+			return true;
+		}
+	}
+
+	return api_plugin_realm_is_disabled($realm_id, $force);
+}
+
 function api_plugin_disable(string $plugin) : void {
 	api_plugin_disable_hooks($plugin);
 
@@ -1030,12 +1157,16 @@ function api_plugin_disable(string $plugin) : void {
 		WHERE directory = ?',
 		[$plugin]);
 
+	api_plugin_is_enabled($plugin, true);
+
 	api_plugin_replicate_config();
 
 	cacti_log(sprintf('WARNING: Cacti Plugin %s has been disabled by %s', $plugin, get_username()), false, 'PLUGIN');
 }
 
 function api_plugin_remove_data(string $plugin) : void {
+	global $config;
+
 	$setup_file = CACTI_PATH_BASE . "/plugins/$plugin/setup.php";
 
 	if (file_exists($setup_file)) {
@@ -1443,7 +1574,13 @@ function api_plugin_user_realm_auth(string $filename = '') : bool {
 	// list all realms that this user has access to
 
 	if ($filename != '' && isset($user_auth_realm_filenames[basename($filename)])) {
-		if (is_realm_allowed($user_auth_realm_filenames[basename($filename)])) {
+		$realm_id = (int) $user_auth_realm_filenames[basename($filename)];
+
+		if (api_plugin_realm_is_disabled($realm_id)) {
+			return false;
+		}
+
+		if (is_realm_allowed($realm_id)) {
 			return true;
 		}
 	}

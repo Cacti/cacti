@@ -143,6 +143,19 @@ test('wireless registrations map the data query fields and graph uptime in secon
 	});
 });
 
+// The poller records zero for disconnected registrations and malformed samples.
+test('wireless registration polling preserves zero for invalid readings on a present row', function () {
+	mikrotik_script_database(function () {
+		db_execute_prepared('UPDATE plugin_mikrotik_wireless_registrations
+			SET Uptime = ?, TxBytes = ?, RxStrengthChl = ?
+			WHERE host_id = ? AND `index` = ?', ['unavailable', null, 0, 1, 'AA:BB:CC:DD:EE:FF']);
+
+		foreach (['Uptime', 'TxBytes', 'RxStrengthCh1'] as $field) {
+			expect(ss_mikrotik_wireless_reg(1, 'get', $field, 'AA:BB:CC:DD:EE:FF'))->toBe('0');
+		}
+	});
+});
+
 test('snmpget returns U for a bad device or OID', function () {
 	mikrotik_script_database(function () {
 		expect(ss_mikrotik_snmpget(0, '.1.3.6.1.2.1.1.3.0'))->toBe('U')
