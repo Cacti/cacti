@@ -107,8 +107,8 @@ function load_block(string $file, string $pattern) : \Closure {
 /**
  * Runs an isolated probe in a child process and returns its JSON verdict.
  *
- * With coverage enabled the child records its own line hits, which are
- * merged into this probe's evidence once it has been written.
+ * With coverage enabled the child records its own line hits, which
+ * FixtureCoverage merges into this probe's evidence.
  *
  * @param string   $script The probe script.
  * @param string[] $args   The probe arguments.
@@ -141,24 +141,6 @@ function run_child(string $script, array $args = []) : mixed {
 	}
 
 	return json_decode($output, true, 512, JSON_THROW_ON_ERROR);
-}
-
-if (getenv('CACTI_COVERAGE_FILE')) {
-	// Registered after FixtureCoverage's writer, so it runs once that file exists.
-	register_shutdown_function(static function () : void {
-		$target = getenv('CACTI_COVERAGE_FILE');
-		$data   = json_decode(file_get_contents($target), true, 512, JSON_THROW_ON_ERROR);
-
-		foreach ($GLOBALS['cacti_child_coverage'] ?? [] as $coverage) {
-			foreach (json_decode(file_get_contents($coverage), true, 512, JSON_THROW_ON_ERROR) as $file => $child) {
-				foreach ($child['lines'] as $line => $hits) {
-					$data[$file]['lines'][$line] = max($hits, $data[$file]['lines'][$line] ?? -2);
-				}
-			}
-			unlink($coverage);
-		}
-		file_put_contents($target, json_encode($data, JSON_THROW_ON_ERROR));
-	});
 }
 
 // ---------------------------------------------------------------------------
