@@ -806,10 +806,9 @@ function handleTableNav() {
 		cactiReturnTo(url);
 	});
 
-	$('.cactiPostAction').on('click', function(event) {
+	$('.cactiPostAction').off('click.cactiPostAction').on('click.cactiPostAction', function(event) {
 		event.preventDefault();
-		var url = $(this).data('url') || $(this).attr('href');
-		submitPageUsingPost(url);
+		cactiPostActionClick(this);
 	});
 }
 
@@ -2711,6 +2710,68 @@ function submitPageUsingPost(href) {
 	form[0].submit();
 }
 
+/** cactiPostActionClick - Send a .cactiPostAction link's action as a POST. The
+ *  result is shown in the running page, as loadPage() does for a GET, because the
+ *  handlers redirect to a header=false URL that is only a page fragment. A link
+ *  whose result changes the surrounding page (data-full-page, as the plugin
+ *  actions do for the menu) navigates with a form submit instead. */
+function cactiPostActionClick(element) {
+	var url = $(element).data('url') || $(element).attr('href');
+
+	if ($(element).data('fullPage')) {
+		submitPageUsingPost(url);
+	} else {
+		loadPageUsingPostAction(url);
+	}
+}
+
+/** loadPageUsingPostAction - POST the action in a URL's query string and show the
+ *  page the handler redirects to, whether that is a header=false fragment or a
+ *  whole page. */
+function loadPageUsingPostAction(href) {
+	var request = cactiPreparePostRequestFromUrl(href);
+	var url     = appendHeaderSuppression(request.url);
+
+	closeDateFilters();
+
+	clearAllTimeouts();
+
+	$.ajaxQ.abortAll();
+	$.post(url, request.data)
+		.done(function(html) {
+			checkForRedirects(html, url);
+
+			var matches = html.match(/<title>(.*?)<\/title>/);
+
+			if (matches != null) {
+				var htmlObject  = $(html);
+				var breadCrumbs = htmlObject.find('#breadcrumbs').html();
+				var content     = htmlObject.find('#main').html();
+
+				$('#main').empty().hide();
+				$('title').text(decodeHtmlEntities(matches[1]));
+				cactiSetBreadcrumbs(breadCrumbs);
+				$('div[class^="ui-"]').remove();
+				$('#main').html(content);
+			} else {
+				$('#main').empty().hide();
+				$('div[class^="ui-"]').remove();
+				$('#main').html(html);
+			}
+
+			applySkin();
+
+			if (isMobile.any() != null) {
+				window.scrollTo(0,1);
+			} else {
+				window.scrollTo(0,0);
+			}
+		})
+		.fail(function(data) {
+			getPresentHTTPErrorOrRedirect(data, url);
+		});
+}
+
 function loadPageUsingPostUrl(href, returnLocation) {
 	var request = cactiPreparePostRequestFromUrl(href);
 
@@ -3243,7 +3304,7 @@ function ajaxAnchors() {
 
 		if ($(this).hasClass('cactiPostAction')) {
 			event.stopImmediatePropagation();
-			submitPageUsingPost($(this).data('url') || href);
+			cactiPostActionClick(this);
 
 			return false;
 		}
