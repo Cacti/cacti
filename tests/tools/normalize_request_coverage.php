@@ -83,7 +83,10 @@ try {
 			$raw->keepLineCoverageDataOnlyForLines($file, array_keys($map));
 			$raw->markExecutableLineByBranch($file, $map);
 		}
-		$report['coverage']      = $raw->lineCoverage();
+		// Keep the JSON object shape for a report without in-scope evidence;
+		// json_encode() writes an empty array as a list.
+		$report['coverage']      = (object) $raw->lineCoverage();
+		$report['hashes']        = (object) ($report['hashes'] ?? []);
 		$report['normalization'] = [
 			'input_sha256'         => hash('sha256', $bytes),
 			'normalizer_sha256'    => hash_file('sha256', __FILE__),
