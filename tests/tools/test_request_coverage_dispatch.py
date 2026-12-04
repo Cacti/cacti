@@ -10,6 +10,10 @@ import tempfile
 import unittest
 
 
+# the field check probe runs once per scenario; develop added it for the automation rule pages
+AUTOMATION_RULE_SCENARIOS = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
+
+
 class RequestDispatchTest(unittest.TestCase):
     def test_package_change_runs_the_signed_archive_probe(self):
         self.dispatch('lib/package.php', ['MessageFormatting.php', 'PackageArchive.php', 'PackageRepositoryWorkspace.php', 'PackageImportFileStatus.php'])
@@ -32,10 +36,10 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('poller_automation.php', 'discovery')
 
     def test_criteria_change_runs_the_discovery_probe(self):
-        self.dispatch('automation_graph_rules.php', 'discovery')
+        self.dispatch('automation_graph_rules.php', ['discovery'] + AUTOMATION_RULE_SCENARIOS)
 
     def test_discovery_library_change_runs_the_discovery_probe(self):
-        self.dispatch('lib/api_automation.php', ['MessageFormatting.php', 'discovery'])
+        self.dispatch('lib/api_automation.php', ['MessageFormatting.php', 'discovery'] + AUTOMATION_RULE_SCENARIOS)
 
     def test_discovery_fixture_change_runs_the_discovery_probe(self):
         self.dispatch('tests/fixtures/discovery_worker_ping_coverage.php', 'discovery')
@@ -135,9 +139,8 @@ class RequestDispatchTest(unittest.TestCase):
 
     def test_automation_rule_change_runs_every_field_check_scenario(self):
         # the stub records a probe's last argument, which is the scenario here
-        scenarios = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
-        self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
-        self.dispatch('automation_tree_rules.php', scenarios)
+        self.dispatch('lib/api_automation.php', ['MessageFormatting.php', 'discovery'] + AUTOMATION_RULE_SCENARIOS)
+        self.dispatch('automation_tree_rules.php', AUTOMATION_RULE_SCENARIOS)
 
     def dispatch(self, changed, expected):
         with tempfile.TemporaryDirectory() as temporary:
