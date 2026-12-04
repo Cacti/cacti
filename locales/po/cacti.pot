@@ -7331,7 +7331,7 @@ msgstr ""
 msgid "Cacti Builtin Authentication"
 msgstr ""
 
-#: include/global_arrays.php
+#: include/global_arrays.php lib/Auth/BasicAuthLoginProvider.php
 msgid "Web Basic Authentication"
 msgstr ""
 
@@ -13236,7 +13236,8 @@ msgstr ""
 msgid "Choose if RRDs will be stored locally or being handled by an external RRDtool proxy server."
 msgstr ""
 
-#: include/global_settings.php lib/auth.php user_admin.php
+#: include/global_settings.php lib/Auth/LocalAuthLoginProvider.php lib/auth.php
+#: user_admin.php
 msgid "Local"
 msgstr ""
 
@@ -14094,6 +14095,20 @@ msgstr ""
 msgid "No Layouts Found"
 msgstr ""
 
+#: lib/Auth/LdapLoginProvider.php lib/Auth/LocalAuthLoginProvider.php
+#: lib/Auth/OpenIdLoginProvider.php lib/Auth/SamlLoginProvider.php lib/auth.php
+#: login_sso.php
+msgid "Access Denied!  Login Failed."
+msgstr ""
+
+#: lib/Auth/LocalAuthLoginProvider.php
+msgid "Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now."
+msgstr ""
+
+#: lib/Auth/OpenIdLoginProvider.php lib/Auth/SamlLoginProvider.php
+msgid "Access Denied!  You are not a member of the required group."
+msgstr ""
+
 #: lib/CactiValidator.php
 msgid "Invalid RRDtool axis option."
 msgstr ""
@@ -14838,10 +14853,6 @@ msgstr ""
 
 #: lib/auth.php
 msgid "Access Denied!  Login Disabled."
-msgstr ""
-
-#: lib/auth.php login_sso.php
-msgid "Access Denied!  Login Failed."
 msgstr ""
 
 #: lib/auth.php
