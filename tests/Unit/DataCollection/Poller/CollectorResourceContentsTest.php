@@ -41,14 +41,37 @@ function file_get_contents(string $path) : string|false {
 	return \file_get_contents($path);
 }
 
-function sql_save(array $row, string $table) : int|false {
+function md5_file(string $path) : string|false {
+	if ($path === ($GLOBALS['resource_md5_failure'] ?? null)) {
+		return false;
+	}
+
+	return \md5_file($path);
+}
+
+function is_readable(string $path) : bool {
+	if ($path === ($GLOBALS['resource_unreadable'] ?? null)) {
+		return false;
+	}
+
+	return \is_readable($path);
+}
+
+function db_execute_prepared(string $sql, array $params = [], bool $log = true, mixed $db_conn = false) : bool {
 	if ($GLOBALS['resource_save_failure'] ?? false) {
 		return false;
 	}
 
-	$GLOBALS['resource_saved'][$row['path']] = $row;
+	$GLOBALS['resource_saved'][$params[2]] = [
+		'resource_type' => $params[0],
+		'md5sum'        => $params[1],
+		'path'          => $params[2],
+		'update_time'   => $params[3],
+		'contents'      => $params[4],
+		'attributes'    => $params[5],
+	];
 
-	return 1;
+	return true;
 }
 
 function cacti_log(string $message) : void {
@@ -145,6 +168,33 @@ test('a failed nested resource save leaves the directory eligible for retry', fu
 		rmdir($path);
 	}
 });
+
+test('a failed nested resource checksum leaves the directory eligible for retry', function (string $failure) : void {
+	$path = CACTI_PATH_BASE . '/cacti-unreadable-' . bin2hex(random_bytes(8));
+	mkdir($path . '/sub', 0755, true);
+
+	try {
+		file_put_contents($path . '/sub/child.txt', 'nested');
+		$GLOBALS['resource_settings'] = [];
+		$GLOBALS['resource_saved']    = [];
+
+		$GLOBALS[$failure] = $path . '/sub/child.txt';
+
+		cache_in_path($path, 'scripts');
+		expect($GLOBALS['resource_settings'])->toBe([])
+			->and($GLOBALS['resource_saved'])->toBe([]);
+
+		unset($GLOBALS[$failure]);
+		cache_in_path($path, 'scripts');
+		expect($GLOBALS['resource_settings']['md5dirsum_scripts'])->toBe(md5sum_path($path))
+			->and($GLOBALS['resource_saved'][basename($path) . '/sub/child.txt']['md5sum'])->toBe(md5('nested'));
+	} finally {
+		unset($GLOBALS['resource_md5_failure'], $GLOBALS['resource_unreadable'], $GLOBALS['resource_settings'], $GLOBALS['resource_saved']);
+		unlink($path . '/sub/child.txt');
+		rmdir($path . '/sub');
+		rmdir($path);
+	}
+})->with(['failed hash read' => 'resource_md5_failure', 'unreadable file' => 'resource_unreadable']);
 
 test('a shallow resource digest skips nested files and archive extensions', function () : void {
 	$path = CACTI_PATH_BASE . '/cacti-digest-' . bin2hex(random_bytes(8));

@@ -1724,17 +1724,18 @@ function poller_cache_resource_file(string $path, string $relative_path, string 
 		return false;
 	}
 
-	$id = db_fetch_cell_prepared('SELECT id FROM poller_resource_cache WHERE `path` = ?', [$relative_path]);
-
-	return sql_save([
-		'id'            => $id,
-		'path'          => $relative_path,
-		'resource_type' => $type,
-		'md5sum'        => md5($contents),
-		'update_time'   => date('Y-m-d H:i:s'),
-		'attributes'    => fileperms($path) ?: 33188,
-		'contents'      => base64_encode($contents)
-	], 'poller_resource_cache') !== false;
+	return db_execute_prepared('INSERT INTO poller_resource_cache
+		(resource_type, md5sum, `path`, update_time, contents, attributes)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE resource_type = VALUES(resource_type), md5sum = VALUES(md5sum),
+			update_time = VALUES(update_time), contents = VALUES(contents), attributes = VALUES(attributes)', [
+		$type,
+		md5($contents),
+		$relative_path,
+		date('Y-m-d H:i:s'),
+		base64_encode($contents),
+		fileperms($path) ?: 33188,
+	], true) !== false;
 }
 
 /**
@@ -1925,12 +1926,20 @@ function md5sum_path(string $path, bool $recursive = true) : string|false {
 			} else {
 				cacti_log("WARNING: Unable to read file '$entry_path' into Cacti resource cache.", false, 'REPLICATE');
 
-				continue;
+				$pobject->close();
+
+				return false;
 			}
 
-			if ($hash !== false) {
-				$filemd5s[] = $hash;
+			if ($hash === false) {
+				cacti_log("WARNING: Unable to calculate resource checksum for '$entry_path'.", false, 'REPLICATE');
+
+				$pobject->close();
+
+				return false;
 			}
+
+			$filemd5s[] = $hash;
 		}
 	}
 
