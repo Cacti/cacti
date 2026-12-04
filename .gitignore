@@ -168,3 +168,5 @@ verify_task*.php
 
 # Pinned first-party plugin checkouts for theme browser fixtures
 .theme-plugins/
+
+__pycache__/

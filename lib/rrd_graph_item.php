@@ -91,3 +91,23 @@ function rrd_graph_item_textalign(mixed $align) : string {
 
 	return in_array($align, $allowed, true) ? $align : '';
 }
+
+/**
+ * rrd_graph_item_tick_fraction - formats the fraction field of a TICK item
+ *
+ * The value column defaults to an empty string and the TICK editor does not
+ * require it.  RRDtool 1.7 rejects an empty fraction field and dropping the
+ * field shifts the legend into its place, so a blank or non-numeric value
+ * falls back to RRDtool's documented default of 0.1.
+ *
+ * @param mixed $value The stored graph item value
+ *
+ * @return string The fraction field, including its leading colon
+ */
+function rrd_graph_item_tick_fraction(mixed $value) : string {
+	if (is_numeric($value)) {
+		return ':' . (float) $value;
+	}
+
+	return ':0.1';
+}
