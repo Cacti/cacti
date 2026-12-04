@@ -110,7 +110,7 @@ Add an object to `manifest.json`:
 | `command` | Argument list run from the repository root. No shell is involved. |
 | `profiles` | `nightly`, `release` or both. |
 | `blocking` | `true` if a failure must fail the gate. |
-| `timeout_minutes` | The suite and the processes it started are killed after this long. |
+| `timeout_minutes` | After this long the suite and the processes it started are asked to stop, then killed a minute later. |
 | `requires` | Optional. `["droplet"]` for a suite that needs a dedicated host. |
 
 The command must exit non-zero when its check fails. Wrap an existing script
