@@ -12,6 +12,7 @@ on:
       - 'tests/Unit/DataCollection/Poller/KilledProcessDbConnectionTest.php'
       - 'tests/fixtures/Core/Poller/KilledProcessDbConnection.php'
       - 'tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php'
+      - 'tests/fixtures/Core/ReplicateUserPermissions.php'
       - 'tests/Helpers/IsolatedProbe.php'
       - 'tests/Unit/PollerMappingCacheTest.php'
       - 'tests/fixtures/PollerMappingCache.php'
@@ -99,7 +100,7 @@ jobs:
           php tests/fixtures/PollerMappingCache.php
           php tests/fixtures/PollerMappingCache.php retry
           php tests/fixtures/Core/SnmpWalkOidGuard.php
-      - name: Capture process registry coverage
+      - name: Capture process registry and permission replication coverage
         env:
           XDEBUG_MODE: coverage
           CACTI_PR_RAW_COVERAGE: ${{ runner.temp }}/request-coverage
@@ -107,7 +108,9 @@ jobs:
           PROCESS_DB_PORT: 3306
           PROCESS_DB_USER: root
           PROCESS_DB_PASSWORD: cactiroot
-        run: php tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php
+        run: |
+          php tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php
+          php tests/fixtures/Core/ReplicateUserPermissions.php
       - name: Exercise graph diagnostics and RRA path migration
         env:
           MYSQL_PWD: cactiroot
