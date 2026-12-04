@@ -80,6 +80,13 @@ test('a large nested branch is removed and the change recorded once', function (
 		->and(config_writes())->toBe(1);
 });
 
+test('a caller that records the change itself gets no second write', function () {
+	api_tree_delete_node_content(1, 1, false);
+
+	expect(array_keys(TreeSqliteFixture::parents()))->toBe([1, 5, 6, 7])
+		->and(config_writes())->toBe(0);
+});
+
 test('an empty branch records no change', function () {
 	api_tree_delete_node_content(1, 6);
 
