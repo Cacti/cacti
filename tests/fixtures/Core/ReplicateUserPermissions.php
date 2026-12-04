@@ -1,7 +1,7 @@
 <?php
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
-// Use a disposable MariaDB server whose test account can create databases and users.
+// Use a disposable MariaDB server whose test account can create databases.
 if (PHP_SAPI !== 'cli') {
 	exit;
 }
@@ -24,7 +24,7 @@ function cacti_log($message, $output = false, $facility = 'SYSTEM', $level = 2) 
 }
 
 function cacti_debug_backtrace($message, $output = false, $log = true, $level = 0, $skip = 0) {
-	// The restricted connection deliberately cannot read one table.
+	// The final case generates an expected database read error.
 }
 
 function item_ids($db) {
@@ -36,57 +36,61 @@ $database_port     = getenv('PROCESS_DB_PORT') ?: '3306';
 $user              = getenv('PROCESS_DB_USER') ?: 'root';
 $password          = getenv('PROCESS_DB_PASSWORD') ?: '';
 $dsn               = "mysql:host=$database_hostname;port=$database_port;charset=utf8mb4";
-$admin             = new PDO($dsn, $user, $password);
-$suffix            = bin2hex(random_bytes(8));
-$database_default  = 'perms_source_' . $suffix;
-$collector         = 'perms_remote_' . $suffix;
-$reader            = 'perms_' . $suffix;
-$reader_password   = bin2hex(random_bytes(16));
-$key               = "$database_hostname:$database_port:$database_default";
+$admin             = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$database_default  = 'cacti_test_perm_source';
+$owns_source       = false;
+$owns_collector    = false;
+
+if ((int) $admin->query("SELECT GET_LOCK('cacti_test_permission_replication', 30)")->fetchColumn() !== 1) {
+	throw new RuntimeException('Could not acquire the permission replication fixture lock');
+}
 
 try {
-	$admin->exec("CREATE DATABASE `$database_default`");
-	$admin->exec("CREATE DATABASE `$collector`");
-	$admin->exec("CREATE USER '$reader'@'%' IDENTIFIED BY " . $admin->quote($reader_password));
-	$source          = new PDO("$dsn;dbname=$database_default", $user, $password);
-	// A collector syncing its own ID uses its local connection for the destination.
-	$local_db_cnn_id = new PDO("$dsn;dbname=$collector", $user, $password);
-	$config          = ['poller_id' => 2, 'is_web' => false];
-	$tables          = ['user_auth', 'user_auth_group', 'user_auth_group_members', 'user_auth_group_perms',
-		'user_auth_group_realm', 'user_auth_perms', 'user_auth_realm', 'user_auth_row_cache',
-		'user_domains', 'user_domains_ldap'];
+	$admin->exec('CREATE DATABASE cacti_test_perm_source');
+	$owns_source = true;
+	$admin->exec('CREATE DATABASE cacti_test_perm_collector');
+	$owns_collector = true;
 
-	foreach ($tables as $table) {
-		if ($table === 'user_auth_perms') {
-			$source->exec("CREATE TABLE $table (user_id INT, item_id INT, type INT, PRIMARY KEY (user_id, item_id, type))");
-		} elseif ($table === 'user_auth_realm') {
-			$source->exec("CREATE TABLE $table (realm_id INT, user_id INT, PRIMARY KEY (realm_id, user_id))");
-		} else {
-			$source->exec("CREATE TABLE $table (id INT PRIMARY KEY)");
-		}
-		$local_db_cnn_id->exec("CREATE TABLE $table LIKE `$database_default`.$table");
-		// INSERT permits SHOW CREATE TABLE independently of the SELECT privilege.
-		$privilege = $table === 'user_auth_perms' ? 'INSERT' : 'SELECT';
-		$admin->exec("GRANT $privilege ON `$database_default`.$table TO '$reader'@'%'");
+	$source          = new PDO("$dsn;dbname=cacti_test_perm_source", $user, $password);
+	$local_db_cnn_id = new PDO("$dsn;dbname=cacti_test_perm_collector", $user, $password);
+	$schema = [
+		'CREATE TABLE user_auth (id INT PRIMARY KEY)',
+		'CREATE TABLE user_auth_group LIKE user_auth',
+		'CREATE TABLE user_auth_group_members LIKE user_auth',
+		'CREATE TABLE user_auth_group_perms LIKE user_auth',
+		'CREATE TABLE user_auth_group_realm LIKE user_auth',
+		'CREATE TABLE user_auth_perms (user_id INT, item_id INT, type INT, PRIMARY KEY (user_id, item_id, type)) ENGINE=InnoDB',
+		'CREATE TABLE user_auth_realm (realm_id INT, user_id INT, PRIMARY KEY (realm_id, user_id))',
+		'CREATE TABLE user_auth_row_cache LIKE user_auth',
+		'CREATE TABLE user_domains LIKE user_auth',
+		'CREATE TABLE user_domains_ldap LIKE user_auth',
+		'CREATE TABLE poller_item (poller_id INT, action INT)',
+		'CREATE TABLE poller (id INT, snmp INT, script INT, server INT)',
+	];
+	foreach ($schema as $statement) {
+		$source->exec($statement);
+		$local_db_cnn_id->exec($statement);
 	}
-	$source->exec('CREATE TABLE poller_item (poller_id INT, action INT)');
-	$source->exec('CREATE TABLE poller (id INT, snmp INT, script INT, server INT)');
-	$admin->exec("GRANT SELECT ON `$database_default`.poller_item TO '$reader'@'%'");
-	$admin->exec("GRANT UPDATE, SELECT ON `$database_default`.poller TO '$reader'@'%'");
-	$restricted = new PDO("$dsn;dbname=$database_default", $reader, $reader_password,
-		[PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT]);
 
-	foreach (['failed', 'empty', 'populated'] as $case) {
+	// A collector syncing its own ID uses its local connection for the destination.
+	$config = ['poller_id' => 2, 'is_web' => false];
+	$database_sessions["$database_hostname:$database_port:$database_default"] = $source;
+
+	$source->exec('DELETE FROM user_auth_realm');
+	$source->exec('INSERT INTO user_auth_realm (realm_id, user_id) VALUES (8, 3)');
+	foreach (['empty', 'populated', 'failed'] as $case) {
 		$source->exec('DELETE FROM user_auth_perms');
-		$source->exec('REPLACE INTO user_auth_realm VALUES (8, 3)');
 		$local_db_cnn_id->exec('DELETE FROM user_auth_realm');
 		$local_db_cnn_id->exec('DELETE FROM user_auth_perms');
-		$local_db_cnn_id->exec('INSERT INTO user_auth_perms VALUES (3, 7, 1)');
+		$local_db_cnn_id->exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (3, 7, 1)');
 		if ($case === 'populated') {
-			$source->exec('INSERT INTO user_auth_perms VALUES (3, 9, 1)');
+			$source->exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (3, 9, 1)');
+		} elseif ($case === 'failed') {
+			// SHOW CREATE TABLE still succeeds, but InnoDB can no longer read this table.
+			$source->exec('ALTER TABLE user_auth_perms DISCARD TABLESPACE');
+			$source->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
 		}
 
-		$database_sessions[$key] = $case === 'failed' ? $restricted : $source;
 		$replication_messages    = [];
 		$result                  = db_fetch_assoc('SELECT * FROM user_auth_perms', false);
 		$source_items            = is_array($result) ? array_map('intval', array_column($result, 'item_id')) : $result;
@@ -112,9 +116,13 @@ try {
 		}
 	}
 } finally {
-	$admin->exec("DROP USER IF EXISTS '$reader'@'%'");
-	$admin->exec("DROP DATABASE IF EXISTS `$collector`");
-	$admin->exec("DROP DATABASE IF EXISTS `$database_default`");
+	if ($owns_collector) {
+		$admin->exec('DROP DATABASE cacti_test_perm_collector');
+	}
+	if ($owns_source) {
+		$admin->exec('DROP DATABASE cacti_test_perm_source');
+	}
+	$admin->query("SELECT RELEASE_LOCK('cacti_test_permission_replication')");
 }
 
-print "Passed failed, empty and populated permission replication\n";
+print "Passed empty, populated and failed permission replication\n";
