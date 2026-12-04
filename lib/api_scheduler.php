@@ -230,6 +230,9 @@ function api_scheduler_javascript() : void {
 			stepMinute: 5,
 			timeFormat: 'HH:mm',
 			dateFormat: 'yy-mm-dd',
+			// use the server offset so the add-on's Now action matches the server
+			// wall time; start_at is submitted and stored as a wall-time string
+			timezone: <?php print intval(date('Z') / 60); ?>,
 			minDateTime: new Date(<?php print date('Y') . ', ' . (date('m') - 1) . ', ' . date('d, H') . ', ' . date('i', intval(ceil(time() / 300)) * 300) . ', 0, 0'; ?>)
 		});
 
