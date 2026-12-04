@@ -45,7 +45,7 @@ function api_user_realm_auth(string $filename = '') : bool {
  * @return array The function args to be passed to the next plugin
  */
 function api_plugin_hook(string $name) : array {
-	global $plugin_hooks, $plugins_integrated;
+	global $config, $plugin_hooks, $plugins_integrated;
 
 	static $hook_cache = [];
 
@@ -111,7 +111,7 @@ function api_plugin_hook(string $name) : array {
 }
 
 function api_plugin_hook_function(string $name, mixed $parm = null) : mixed {
-	global $plugin_hooks, $plugins_integrated;
+	global $config, $plugin_hooks, $plugins_integrated;
 
 	static $hook_cache = [];
 
@@ -717,6 +717,10 @@ function api_plugin_can_install(string $plugin, string &$message) : bool {
 }
 
 function api_plugin_install(string $plugin) : bool {
+	// Plugin files run in the including function's scope, and legacy
+	// setup.php files reference $config at file level.
+	global $config;
+
 	if (!defined('IN_CACTI_INSTALL')) {
 		define('IN_CACTI_INSTALL', 1);
 		define('IN_PLUGIN_INSTALL', 1);
@@ -796,7 +800,7 @@ function api_plugin_install(string $plugin) : bool {
 		try {
 			$installed = $function();
 		} catch (Throwable $e) {
-			cacti_log(sprintf("ERROR: Plugin '%s' install hook threw %s.", $plugin, get_class($e)), false, 'PLUGIN');
+			cacti_log(sprintf("ERROR: Plugin '%s' install hook threw %s: %s in %s on line %d.", $plugin, get_class($e), $e->getMessage(), str_replace(CACTI_PATH_BASE, '', $e->getFile()), $e->getLine()), false, 'PLUGIN');
 			$installed = false;
 		}
 
@@ -909,6 +913,8 @@ function api_plugin_realms_found(string $plugin) : mixed {
 }
 
 function api_plugin_uninstall(string $plugin, bool $tables = true) : void {
+	global $config;
+
 	$plugin_found = false;
 
 	if (file_exists(CACTI_PATH_PLUGINS . "/$plugin/setup.php")) {
@@ -954,6 +960,8 @@ function api_plugin_uninstall(string $plugin, bool $tables = true) : void {
 
 // Null is an invalid legacy hook response diagnosed by the plugin UI.
 function api_plugin_check_config(string $plugin) : ?bool {
+	global $config;
+
 	clearstatcache();
 
 	if (file_exists(CACTI_PATH_PLUGINS . "/$plugin/setup.php")) {
@@ -1157,6 +1165,8 @@ function api_plugin_disable(string $plugin) : void {
 }
 
 function api_plugin_remove_data(string $plugin) : void {
+	global $config;
+
 	$setup_file = CACTI_PATH_BASE . "/plugins/$plugin/setup.php";
 
 	if (file_exists($setup_file)) {

@@ -114,7 +114,7 @@ if (!ierv('graph_nolegend')) {
 }
 
 // print RRDtool graph source?
-if (!ierv('show_source')) {
+if (!ierv('show_source') && is_realm_allowed(27)) {
 	$graph_data_array['print_source'] = grv('show_source');
 }
 
