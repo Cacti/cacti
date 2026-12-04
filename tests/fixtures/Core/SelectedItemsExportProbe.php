@@ -60,6 +60,9 @@ function gfrv($key, ...$args) {
 function isrv($key) {
 	return isset($GLOBALS['request'][$key]);
 }
+// the probe models a request that has already passed the POST and token check
+function csrf_require_post() {
+}
 function top_header() {
 }
 function bottom_footer() {
