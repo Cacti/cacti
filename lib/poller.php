@@ -2230,9 +2230,14 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 		$data = db_fetch_assoc('SELECT * FROM user_auth_group_realm');
 		replicate_out_table($rcnn_id, $data, 'user_auth_group_realm', $remote_poller_id);
 
+		// an empty result truncates the collector's table, so never treat a failed read as one
 		$data = db_fetch_assoc('SELECT * FROM user_auth_perms');
-		$data = is_array($data) ? $data : [];
-		replicate_out_table($rcnn_id, $data, 'user_auth_perms', $remote_poller_id);
+
+		if (is_array($data)) {
+			replicate_out_table($rcnn_id, $data, 'user_auth_perms', $remote_poller_id);
+		} else {
+			cacti_log('WARNING: Unable to read user_auth_perms, not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+		}
 
 		$data = db_fetch_assoc('SELECT * FROM user_auth_realm');
 		replicate_out_table($rcnn_id, $data, 'user_auth_realm', $remote_poller_id);

@@ -273,13 +273,6 @@ function realtimeGrapher() {
 			if (realtimeArray[key] === true) {
 				local_graph_id = key
 
-				if (isThumb) {
-					if (rtWidth === 0) {
-						rtWidth    = $('#wrapper_'+local_graph_id).find('img').width();
-						rtHeight   = $('#wrapper_'+local_graph_id).find('img').height();
-					}
-				}
-
 				var position = $('#wrapper_'+local_graph_id).find('img').position();
 
 				Pace.ignore(function() {
@@ -296,13 +289,14 @@ function realtimeGrapher() {
 
 							if (realtimeArray[results.local_graph_id] === true) {
 								const image_format = (results.image_format === 'svg+xml') ? 'svg+xml' : 'png';
-								$(`#graph_${results.local_graph_id}`).attr('src', `data:image/${image_format};base64,${results.data}`).trigger('change');
 
-								if (isThumb) {
-									$(`#graph_${results.local_graph_id}`).width(rtWidth).height(rtHeight);
-								} else {
-									$(`#graph_${results.local_graph_id}`);
-								}
+								// the server already scaled the image to the selected size, so drop
+								// the display dimensions the page first rendered it with
+								$(`#graph_${results.local_graph_id}`)
+									.removeAttr('width height')
+									.css({ width: '', height: '' })
+									.attr('src', `data:image/${image_format};base64,${results.data}`)
+									.trigger('change');
 							}
 
 							destroy(data);
