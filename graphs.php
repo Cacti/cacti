@@ -1387,17 +1387,6 @@ function item() {
 
 	draw_graph_items_list($template_item_list, 'graphs_items.php', $anchor_link, (empty($graph_template_id) || empty($host_id) ? false : true));
 
-	?>
-	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-	$(function() {
-		$('.deleteMarker, .moveArrow').on('click', function(event) {
-			event.preventDefault();
-			loadPageNoHeader($(this).attr('href'));
-		});
-	});
-	</script>
-	<?php
-
 	html_end_box();
 }
 

@@ -170,3 +170,31 @@ test('the cactiPostAction handler posts the token and refuses another origin', f
         ->and($body)->toContain('__csrf_magic')
         ->and($body)->toContain('Refusing to send a CSRF token to a different origin');
 });
+
+test('a POST action link is shown in the running page instead of a bare form submit', function () {
+	$js = file_get_contents(dirname(__DIR__, 4) . '/include/layout.js');
+
+	expect($js)->not->toBeFalse();
+
+	/* Both click handlers have to go through the page loader. Handlers redirect
+	   to header=false URLs, which a browser form submit would show as the whole
+	   document with no menu or styles. */
+	expect($js)->toContain('function loadPageUsingPostAction(')
+		->and($js)->toContain('function cactiPostActionClick(')
+		->and($js)->not->toContain('submitPageUsingPost($(this).data(')
+		->and(substr_count($js, 'cactiPostActionClick(this)'))->toBe(2);
+});
+
+test('plugin actions keep a full page navigation so the menu is rebuilt', function () {
+	$plugins = file_get_contents(dirname(__DIR__, 4) . '/plugins.php');
+
+	expect($plugins)->not->toBeFalse();
+
+	preg_match_all('/<a\b[^>]*cactiPostAction[^>]*>/', $plugins, $matches);
+
+	expect($matches[0])->not->toBe(array());
+
+	foreach ($matches[0] as $anchor) {
+		expect($anchor)->toContain("data-full-page='true'");
+	}
+});
