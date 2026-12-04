@@ -402,10 +402,10 @@ describe('report expansion and graph additions', function () {
 				unset($_SESSION[SESS_USER_REALMS], $_SESSION[SESS_USER_PERMS_KEY]);
 
 				$_SESSION[SESS_USER_ID] = 7;
-				expect(reports_add_graphs(1, 3, [], '1'))->toBeFalse();
+				expect(reports_add_graphs(1, 3, 1, '1'))->toBeFalse();
 
 				$_SESSION[SESS_USER_ID] = 8;
-				expect(reports_add_graphs(1, 3, [], '1'))->toBeFalse();
+				expect(reports_add_graphs(1, 3, 1, '1'))->toBeFalse();
 			} finally {
 				foreach ($keys as $key) {
 					unset($_SESSION[$key]);

@@ -1,0 +1,1 @@
+Install git in the shell coverage container so the gettext script tests can run
