@@ -101,10 +101,12 @@ function exec_into_array($command, &$return_code = 0) {
  * @param int   $data_query_id The data query id
  * @param array $recache_stack The queued entries
  *
- * @return void
+ * @return bool Always true, as the real function returns after a successful write
  */
 function poller_update_poller_reindex_from_buffer($host_id, $data_query_id, &$recache_stack) {
 	$GLOBALS['fixture_recache'] = $recache_stack;
+
+	return true;
 }
 
 /**
