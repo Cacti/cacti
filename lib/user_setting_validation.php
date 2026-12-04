@@ -292,3 +292,23 @@ function cacti_sanitize_realtime_interval(mixed $value, array $allowed_intervals
 
 	return $int;
 }
+
+/**
+ * Sanitize a realtime graph size percentage against the offered sizes.
+ *
+ * @param mixed $value The raw size from the request, session or user settings.
+ *
+ * @return int One of the $realtime_sizes keys, or $realtime_default_size.
+ */
+function cacti_sanitize_realtime_size(mixed $value) : int {
+	global $realtime_sizes, $realtime_default_size;
+
+	$default = (int) ($realtime_default_size ?? 50);
+	$int     = filter_var($value, FILTER_VALIDATE_INT);
+
+	if ($int === false || !is_array($realtime_sizes) || !array_key_exists($int, $realtime_sizes)) {
+		return $default;
+	}
+
+	return $int;
+}
