@@ -21,6 +21,17 @@ test('html_graph_sql_limit builds valid offset and row count pairs', function ()
 		->and(html_graph_sql_limit(2, 10))->toBe('10,10');
 });
 
+test('html_graph_sql_limit keeps the offset an integer for a page too large to multiply', function () {
+	foreach ([PHP_INT_MAX, (string) PHP_INT_MAX, intdiv(PHP_INT_MAX, 20) + 2] as $page) {
+		$limit = html_graph_sql_limit($page, 20);
+
+		expect($limit)->toMatch('/^[0-9]+,20$/');
+		expect((int) explode(',', $limit)[0])->toBeLessThanOrEqual(PHP_INT_MAX - 20);
+	}
+
+	expect(html_graph_sql_limit(PHP_INT_MAX, 1))->toMatch('/^[0-9]+,1$/');
+});
+
 test('html_graph_sql_limit clamps invalid, zero, and negative pages to page 1', function () {
 	expect(html_graph_sql_limit(0, 20))->toBe('0,20')
 		->and(html_graph_sql_limit(-4, 20))->toBe('0,20')

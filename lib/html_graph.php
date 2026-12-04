@@ -94,6 +94,9 @@ function html_graph_sql_limit(mixed $page, int $graph_rows) : string {
 
 	$rows = max(1, $graph_rows);
 
+	// Past this page the offset no longer fits an integer and PHP would print a float
+	$page_number = min($page_number, intdiv(PHP_INT_MAX - $rows, $rows));
+
 	return ($rows * ($page_number - 1)) . ',' . $rows;
 }
 
