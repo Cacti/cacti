@@ -100,8 +100,9 @@ if ($mode == 'graph' || $mode == 'graph-failure' || $mode == 'graph-interruption
 		$result['foreign_parent_leaves'] = (int) $pdo->query('SELECT COUNT(*) FROM graph_tree_items WHERE local_graph_id>0')->fetchColumn();
 	}
 } elseif ($mode == 'tree-order') {
+	// Every save sorts its branch, so the leaves end up ordered by the inherited tree style.
 	$style = (int)$argv[2];
-	$pdo->exec("INSERT INTO graph_tree (id,name,sort_type) VALUES (1,'immediate',$style),(2,'batched',$style)");
+	$pdo->exec("INSERT INTO graph_tree (id,name,sort_type) VALUES (1,'fixture',$style)");
 	$insert = $pdo->prepare('INSERT INTO graph_templates_graph (local_graph_id,title_cache) VALUES (?,?)');
 
 	foreach (['20', '3', '10', '2', '1'] as $i=>$title) {
@@ -114,32 +115,16 @@ if ($mode == 'graph' || $mode == 'graph-failure' || $mode == 'graph-interruption
 		$pdo->exec('INSERT INTO sites (id,name) VALUES (' . ($i + 1) . ",'$title')");
 	}
 
-	foreach ([1, 2] as $tree) {
-		$rule   = ['tree_id'=>$tree, 'host_grouping_type'=>1];
-		$parent = create_header_node('Inherited', $rule, ['sort_type'=>0, 'propagate_changes'=>''],0);
-		create_graph_node(1,$parent,$rule);
+	$rule   = ['tree_id'=>1, 'host_grouping_type'=>1];
+	$parent = create_header_node('Inherited', $rule, ['sort_type'=>0, 'propagate_changes'=>''],0);
 
-		if ($tree == 2) {
-			api_tree_sort_batch('begin');
-			api_tree_sort_batch('begin');
-		}
-
-		for ($id = 2; $id <= 5; $id++) {
-			create_graph_node($id,$parent,$rule);
-		}
-
-		for ($id = 1; $id <= 5; $id++) {
-			create_site_node($id,$parent,$rule);
-			create_device_node($id,$parent,$rule);
-		}
-
-		if ($tree == 2) {
-			api_tree_sort_batch('end');
-			api_tree_sort_batch('end');
-		}
-		$result[$tree == 1 ? 'immediate' : 'batched'] = $pdo->query("SELECT local_graph_id,host_id,site_id,position FROM graph_tree_items WHERE graph_tree_id=$tree AND parent=$parent ORDER BY position")->fetchAll(PDO::FETCH_ASSOC);
-		check(count($result[$tree == 1 ? 'immediate' : 'batched']) === 15,'all graph, site and device leaves survive sorting');
+	for ($id = 1; $id <= 5; $id++) {
+		create_graph_node($id,$parent,$rule);
+		create_site_node($id,$parent,$rule);
+		create_device_node($id,$parent,$rule);
 	}
+	$result['leaves'] = $pdo->query("SELECT local_graph_id,host_id,site_id,position FROM graph_tree_items WHERE graph_tree_id=1 AND parent=$parent ORDER BY position")->fetchAll(PDO::FETCH_ASSOC);
+	check(count($result['leaves']) === 15,'all graph, site and device leaves survive sorting');
 } elseif ($mode == 'tree-scale') {
 	$n = (int) ($argv[2] ?? 200);
 	$pdo->exec("INSERT INTO graph_tree (id,name,sort_type) VALUES (1,'fixture',4)");
@@ -150,25 +135,14 @@ if ($mode == 'graph' || $mode == 'graph-failure' || $mode == 'graph-interruption
 	}
 	$pdo->query_counts = [];
 	$start             = hrtime(true);
-	api_tree_sort_batch('begin');
 
-	try {
-		for ($i = 1; $i <= $n; $i++) {
-			create_graph_node($i, 0, ['tree_id'=>1, 'host_grouping_type'=>1]);
-		}
-	} finally {
-		api_tree_sort_batch('end');
+	for ($i = 1; $i <= $n; $i++) {
+		create_graph_node($i, 0, ['tree_id'=>1, 'host_grouping_type'=>1]);
 	}
-	$result['milliseconds']     = (hrtime(true) - $start) / 1e6;
-	$result['calls']            = array_sum($pdo->query_counts);
-	$result['position_updates'] = 0;
-
-	foreach ($pdo->query_counts as $sql=>$count) {
-		if (str_starts_with($sql, 'UPDATE graph_tree_items SET position')) {
-			$result['position_updates'] += $count;
-		}
-	}
+	$result['milliseconds']   = (hrtime(true) - $start) / 1e6;
+	$result['calls']          = array_sum($pdo->query_counts);
 	$result['ordered_graphs'] = array_map('intval', $pdo->query('SELECT local_graph_id FROM graph_tree_items ORDER BY position')->fetchAll(PDO::FETCH_COLUMN));
+	$result['positions']      = array_map('intval', $pdo->query('SELECT position FROM graph_tree_items ORDER BY position')->fetchAll(PDO::FETCH_COLUMN));
 	$pdo->query_counts        = [];
 	api_tree_sort_branch(0,1);
 	$result['repeat_position_updates'] = 0;

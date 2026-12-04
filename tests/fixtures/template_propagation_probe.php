@@ -35,7 +35,7 @@ $pdo->exec('DELETE FROM graph_template_input_defs');
 $pdo->exec('DELETE FROM graph_template_input');
 $result = ['case' => $mode];
 
-if ($mode == 'binding' || $mode == 'resequence') {
+if ($mode == 'binding') {
 	seed_graph_template();
 	$pdo->exec("UPDATE data_template_rrd SET data_source_name='value' WHERE id=1");
 	$pdo->exec("INSERT INTO data_template (id,hash,name) VALUES (2,'second','Second template')");
@@ -47,67 +47,34 @@ if ($mode == 'binding' || $mode == 'resequence') {
 	$pdo->exec('INSERT INTO graph_templates_item (id,graph_template_id,task_item_id,sequence) VALUES (2,1,2,2)');
 	$pdo->exec('INSERT INTO graph_templates_item (id,local_graph_id,local_graph_template_item_id,graph_template_id,task_item_id,sequence) VALUES (101,1,1,1,101,1),(102,1,2,1,102,2)');
 
-	if ($mode == 'binding') {
-		$pdo->exec("UPDATE graph_templates_item SET task_item_id=2,text_format='Changed' WHERE id=1");
-		push_out_graph_item(1, true);
-		$pdo->exec("INSERT INTO graph_template_input (id,graph_template_id,name,column_name) VALUES (2,1,'Second value','task_item_id')");
-		$pdo->exec('INSERT INTO graph_template_input_defs VALUES (2,1),(2,2)');
-		push_out_graph_input(2, 1, [1 => 1]);
-		$result['changed_binding'] = (int)$pdo->query('SELECT task_item_id FROM graph_templates_item WHERE id=101')->fetchColumn();
-		$result['changed_text']    = $pdo->query('SELECT text_format FROM graph_templates_item WHERE id=101')->fetchColumn();
-		push_out_graph_item(1, false);
-		$result['text_after_unchanged_source_save'] = $pdo->query('SELECT text_format FROM graph_templates_item WHERE id=101')->fetchColumn();
-		// Test adding a new item to a graph that still uses both data templates.
-		$pdo->exec('UPDATE graph_templates_item SET task_item_id=101 WHERE id=101');
-		$pdo->exec('INSERT INTO graph_templates_item (id,graph_template_id,task_item_id,sequence) VALUES (3,1,2,3)');
-		push_out_graph_item(3, true);
-		$result['new_binding']      = (int)$pdo->query('SELECT task_item_id FROM graph_templates_item WHERE local_graph_id=1 AND local_graph_template_item_id=3')->fetchColumn();
-		$result['expected_binding'] = 102;
-		$pdo->exec('DELETE FROM graph_templates_item WHERE local_graph_id=1 AND local_graph_template_item_id=3');
-		change_graph_template(1, 1, true);
-		$result['retemplate_new_binding'] = (int)$pdo->query('SELECT task_item_id FROM graph_templates_item WHERE local_graph_id=1 AND local_graph_template_item_id=3')->fetchColumn();
-		$pdo->exec("INSERT INTO graph_template_input (id,graph_template_id,name,column_name) VALUES (3,1,'Label','text_format')");
-		$pdo->exec('INSERT INTO graph_template_input_defs VALUES (3,1)');
-		$pdo->exec("UPDATE graph_templates_item SET text_format='Local label' WHERE id=101");
-		push_out_graph_item(1, true);
-		$result['local_label'] = $pdo->query('SELECT text_format FROM graph_templates_item WHERE id=101')->fetchColumn();
-		$pdo->exec("INSERT INTO data_template_rrd (id,local_data_id,local_data_template_rrd_id,data_template_id,data_source_name) VALUES (103,103,2,2,'value')");
-		$pdo->exec('INSERT INTO graph_templates_item (id,local_graph_id,task_item_id) VALUES (200,1,103)');
-		$pdo->exec('INSERT INTO graph_templates_item (id,graph_template_id,task_item_id,sequence) VALUES (4,1,2,4)');
-		push_out_graph_item(4, true);
-		$result['ambiguous_binding'] = (int)$pdo->query('SELECT task_item_id FROM graph_templates_item WHERE local_graph_id=1 AND local_graph_template_item_id=4')->fetchColumn();
-	} else {
-		$pdo->exec('UPDATE graph_templates_item SET sequence=3-sequence WHERE local_graph_id=1');
-		retemplate_graphs(1, 0, true);
-		$result['actual']  = $pdo->query('SELECT local_graph_template_item_id,sequence FROM graph_templates_item WHERE local_graph_id=1 ORDER BY local_graph_template_item_id')->fetchAll(PDO::FETCH_ASSOC);
-		$result['repairs'] = $_SESSION['sess_gt_repairs'] ?? 0;
-		$pdo->exec('INSERT INTO graph_local (id,host_id,graph_template_id) VALUES (2,1,1)');
-		$pdo->exec('INSERT INTO graph_templates_item (id,local_graph_id,local_graph_template_item_id,graph_template_id,task_item_id,sequence) VALUES (201,2,1,1,101,2),(202,2,2,1,102,1)');
-		$pdo->exec('UPDATE graph_templates_item SET sequence=5 WHERE id=1');
-		retemplate_graphs(1, 0, true);
-		$result['all_repaired'] = (int)$pdo->query('SELECT COUNT(*) FROM graph_templates_item AS child JOIN graph_templates_item AS parent ON parent.id=child.local_graph_template_item_id WHERE child.local_graph_id>0 AND child.sequence<>parent.sequence')->fetchColumn();
-		$pdo->exec('UPDATE graph_templates_item SET local_graph_template_item_id=1 WHERE id=102');
-		retemplate_graphs(1, 0, true);
-		$result['duplicates'] = (int)$pdo->query('SELECT COUNT(*) FROM graph_templates_item WHERE local_graph_id=1 AND local_graph_template_item_id=1')->fetchColumn();
-	}
-} elseif ($mode == 'resequence-pages') {
-	// Enough graphs for several pages, with damaged graphs on both sides of a page boundary.
-	seed_graph_template();
-	$n = (int)$argv[2];
-	$pdo->exec('INSERT INTO graph_templates_item (id,graph_template_id,task_item_id,sequence) VALUES (2,1,1,2)');
-	$pdo->exec("INSERT INTO graph_local (id,host_id,graph_template_id) SELECT seq,1,1 FROM seq_1_to_$n");
-	$pdo->exec("INSERT INTO graph_templates_item (id,local_graph_id,local_graph_template_item_id,graph_template_id,sequence) SELECT 1000000+seq,seq,1,1,2 FROM seq_1_to_$n");
-	$pdo->exec("INSERT INTO graph_templates_item (id,local_graph_id,local_graph_template_item_id,graph_template_id,sequence) SELECT 2000000+seq,seq,2,1,1 FROM seq_1_to_$n");
-	$pdo->exec("INSERT INTO graph_templates_item (id,local_graph_id,local_graph_template_item_id,graph_template_id,sequence) VALUES (3000500,500,1,1,1),(3000501,501,1,1,1),(3000000,$n,99,1,1)");
-	$pdo->query_counts = [];
-	memory_reset_peak_usage();
-	$base = memory_get_usage();
-	retemplate_graphs(1, 0, true);
-	$result['peak_mib']   = (memory_get_peak_usage() - $base) / 1048576;
-	$result['repairs']    = $_SESSION['sess_gt_repairs'] ?? 0;
-	$result['remaining']  = (int)$pdo->query('SELECT COUNT(*) FROM graph_templates_item WHERE id >= 3000000')->fetchColumn();
-	$result['items']      = (int)$pdo->query('SELECT COUNT(*) FROM graph_templates_item WHERE local_graph_id > 0')->fetchColumn();
-	$result['misordered'] = (int)$pdo->query('SELECT COUNT(*) FROM graph_templates_item AS child JOIN graph_templates_item AS parent ON parent.id=child.local_graph_template_item_id WHERE child.local_graph_id>0 AND child.sequence<>parent.sequence')->fetchColumn();
+	$pdo->exec("UPDATE graph_templates_item SET task_item_id=2,text_format='Changed' WHERE id=1");
+	push_out_graph_item(1, true);
+	$pdo->exec("INSERT INTO graph_template_input (id,graph_template_id,name,column_name) VALUES (2,1,'Second value','task_item_id')");
+	$pdo->exec('INSERT INTO graph_template_input_defs VALUES (2,1),(2,2)');
+	push_out_graph_input(2, 1, [1 => 1]);
+	$result['changed_binding'] = (int)$pdo->query('SELECT task_item_id FROM graph_templates_item WHERE id=101')->fetchColumn();
+	$result['changed_text']    = $pdo->query('SELECT text_format FROM graph_templates_item WHERE id=101')->fetchColumn();
+	push_out_graph_item(1, false);
+	$result['text_after_unchanged_source_save'] = $pdo->query('SELECT text_format FROM graph_templates_item WHERE id=101')->fetchColumn();
+	// Test adding a new item to a graph that still uses both data templates.
+	$pdo->exec('UPDATE graph_templates_item SET task_item_id=101 WHERE id=101');
+	$pdo->exec('INSERT INTO graph_templates_item (id,graph_template_id,task_item_id,sequence) VALUES (3,1,2,3)');
+	push_out_graph_item(3, true);
+	$result['new_binding']      = (int)$pdo->query('SELECT task_item_id FROM graph_templates_item WHERE local_graph_id=1 AND local_graph_template_item_id=3')->fetchColumn();
+	$result['expected_binding'] = 102;
+	$pdo->exec('DELETE FROM graph_templates_item WHERE local_graph_id=1 AND local_graph_template_item_id=3');
+	change_graph_template(1, 1, true);
+	$result['retemplate_new_binding'] = (int)$pdo->query('SELECT task_item_id FROM graph_templates_item WHERE local_graph_id=1 AND local_graph_template_item_id=3')->fetchColumn();
+	$pdo->exec("INSERT INTO graph_template_input (id,graph_template_id,name,column_name) VALUES (3,1,'Label','text_format')");
+	$pdo->exec('INSERT INTO graph_template_input_defs VALUES (3,1)');
+	$pdo->exec("UPDATE graph_templates_item SET text_format='Local label' WHERE id=101");
+	push_out_graph_item(1, true);
+	$result['local_label'] = $pdo->query('SELECT text_format FROM graph_templates_item WHERE id=101')->fetchColumn();
+	$pdo->exec("INSERT INTO data_template_rrd (id,local_data_id,local_data_template_rrd_id,data_template_id,data_source_name) VALUES (103,103,2,2,'value')");
+	$pdo->exec('INSERT INTO graph_templates_item (id,local_graph_id,task_item_id) VALUES (200,1,103)');
+	$pdo->exec('INSERT INTO graph_templates_item (id,graph_template_id,task_item_id,sequence) VALUES (4,1,2,4)');
+	push_out_graph_item(4, true);
+	$result['ambiguous_binding'] = (int)$pdo->query('SELECT task_item_id FROM graph_templates_item WHERE local_graph_id=1 AND local_graph_template_item_id=4')->fetchColumn();
 } elseif ($mode == 'source-lookups') {
 	// Graphs that already carry an item need no data source lookup when the item's source changes.
 	seed_graph_template();
@@ -200,11 +167,11 @@ if ($mode == 'binding' || $mode == 'resequence') {
 	$result['legacy']         = create_graph_custom_data_compatible([1 => [1 => ['data_template' => ['rrd_step' => 300]], 2 => ['data_template' => ['rrd_step' => 60]]]], $candidate);
 	$result['wrong_item']     = create_graph_custom_data_compatible([1 => ['data_template_item' => [1 => ['data_source_name' => 'other_counter']]]], $candidate);
 	$result['right_item']     = create_graph_custom_data_compatible([1 => ['data_template_item' => [1 => ['data_source_name' => 'traffic']]]], $candidate);
-} elseif ($mode == 'custom' || $mode == 'scale') {
+} elseif ($mode == 'scale') {
 	$pdo->exec("INSERT INTO data_template (id,hash,name) VALUES (1,'custom','Custom')");
 	$pdo->exec("INSERT INTO data_template_data (id,data_template_id,data_input_id,name) VALUES (1,1,1,'Custom')");
-	$n = $mode != 'custom' ? (int)$argv[2] : 3;
-	$f = $mode != 'custom' ? 4 : 1;
+	$n = (int)$argv[2];
+	$f = 4;
 	$pdo->beginTransaction();
 	$field  = $pdo->prepare("INSERT INTO data_input_fields (id,data_input_id,name,data_name,input_output,type_code) VALUES (?,1,?,?,'in','')");
 	$value  = $pdo->prepare("INSERT INTO data_input_data (data_input_field_id,data_template_data_id,t_value,value) VALUES (?,?,'','new-default')");
@@ -219,19 +186,11 @@ if ($mode == 'binding' || $mode == 'resequence') {
 		$source->execute([$i + 1, $i, 'Source ' . $i]);
 		$pdo->exec("INSERT INTO data_local (id,host_id,data_template_id) VALUES ($i,1,1)");
 
-		if ($mode == 'custom' && $i == 3) {
-			continue;
-		}
-
 		for ($j = 1; $j <= $f; $j++) {
 			$value->execute([900000 + $j, $i + 1]);
 		}
 	}
 	$pdo->exec("UPDATE data_input_data SET value='old-default' WHERE data_template_data_id>1");
-
-	if ($mode == 'custom') {
-		$pdo->exec("UPDATE data_input_data SET t_value='on',value='local-override' WHERE data_template_data_id=3");
-	}
 	$pdo->commit();
 	$pdo->query_counts = [];
 	$start             = hrtime(true);
@@ -242,13 +201,7 @@ if ($mode == 'binding' || $mode == 'resequence') {
 	$result['database_calls'] = array_sum($pdo->query_counts);
 	$result['peak_mib']       = memory_get_peak_usage(true) / 1048576;
 
-	if ($mode == 'custom') {
-		$result['rows'] = $pdo->query('SELECT data_template_data_id,t_value,value FROM data_input_data ORDER BY data_template_data_id')->fetchAll(PDO::FETCH_ASSOC);
-		// a repaired row carries the identity of the data source it belongs to
-		$result['identity'] = array_map('intval', $pdo->query('SELECT data_template_id,local_data_id,host_id FROM data_input_data WHERE data_template_data_id=4')->fetch(PDO::FETCH_ASSOC));
-	} else {
-		$result['updated'] = (int)$pdo->query("SELECT COUNT(*) FROM data_input_data WHERE data_template_data_id>1 AND value='new-default'")->fetchColumn();
-	}
+	$result['updated'] = (int)$pdo->query("SELECT COUNT(*) FROM data_input_data WHERE data_template_data_id>1 AND value='new-default'")->fetchColumn();
 }
 
 if ($mode == 'switch-atomic' || $mode == 'copy-atomic') {

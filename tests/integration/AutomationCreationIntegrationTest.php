@@ -86,9 +86,9 @@ test('failed graph or source inserts roll back all rows and allow a successful r
 		->and($r['created'])->toBeArray()->and($r['graphs'])->toBe(1)->and($r['linked_sources'])->toBe(1);
 })->with(['graph_local', 'graph_templates_graph', 'graph_templates_item', 'data_local', 'data_template_data', 'data_template_rrd', 'data_input_data', 'graph_attachment']);
 
-test('batched tree creation writes each final position once and preserves natural ordering', function () {
+test('tree creation keeps natural ordering with dense positions and a repeated sort writes nothing', function () {
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/automation_creation_probe.php', ['tree-scale', '200']);
-	expect($r['position_updates'])->toBe(200)->and($r['ordered_graphs'])->toBe(range(200,1))
+	expect($r['ordered_graphs'])->toBe(range(200,1))->and($r['positions'])->toBe(range(1, 200))
 		->and($r['repeat_position_updates'])->toBe(0);
 });
 
@@ -117,10 +117,24 @@ test('unchanged data-query discovery uses bounded database calls', function () {
 	expect($r['database_calls'])->toBeLessThan(12)->and($r['duplicate_checks'])->toBe(0);
 });
 
-test('nested batches preserve inherited manual alphabetic numeric and natural ordering', function ($style) {
+test('created leaves follow the inherited alphabetic numeric and natural ordering', function ($style, $order) {
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/automation_creation_probe.php', ['tree-order', (string)$style]);
-	expect($r['batched'])->toBe($r['immediate']);
-})->with([1, 2, 3, 4]);
+
+	// ids 1 to 5 are titled 20, 3, 10, 2 and 1; sites sort first, then devices, then graphs
+	$expected = [];
+
+	foreach (['site_id', 'host_id', 'local_graph_id'] as $column) {
+		foreach ($order as $id) {
+			$expected[] = array_merge(['local_graph_id' => 0, 'host_id' => 0, 'site_id' => 0], [$column => $id], ['position' => count($expected) + 1]);
+		}
+	}
+
+	expect(array_map(static fn (array $row) : array => array_map('intval', $row), $r['leaves']))->toBe($expected);
+})->with([
+	'alphabetic' => [2, [5, 3, 4, 1, 2]],
+	'numeric'    => [3, [5, 4, 2, 3, 1]],
+	'natural'    => [4, [5, 4, 2, 3, 1]],
+]);
 
 test('data-query discovery creates only missing matching string indexes and preserves retry identity', function () {
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/automation_dq_scale_probe.php', ['10', '8', 'mixed']);

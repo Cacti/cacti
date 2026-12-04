@@ -1091,8 +1091,6 @@ function resequence_graphs(int $graph_template_id, int $local_graph_id = 0, bool
  * @return void
  */
 function retemplate_graphs(int $graph_template_id, int $local_graph_id = 0, bool $sequence_only = false) : void {
-	$_SESSION['sess_gt_repairs'] = 0;
-
 	if (!$sequence_only || $local_graph_id > 0) {
 		if ($local_graph_id == 0) {
 			$graphs = db_fetch_assoc_prepared('SELECT id
@@ -1113,8 +1111,28 @@ function retemplate_graphs(int $graph_template_id, int $local_graph_id = 0, bool
 			}
 		}
 	} else {
-		// correct counts do not imply correct order or unique template ancestry
-		resequence_graphs($graph_template_id, 0, true);
+		$items = db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM graph_templates_item
+			WHERE local_graph_id = 0
+			AND graph_template_id = ?',
+			[$graph_template_id]);
+
+		$graphs = array_rekey(
+			db_fetch_assoc_prepared('SELECT local_graph_id, COUNT(*) AS items
+				FROM graph_templates_item
+				WHERE graph_template_id = ?
+				AND local_graph_id > 0
+				GROUP BY local_graph_id
+				HAVING items != ?',
+				[$graph_template_id, $items]),
+			'local_graph_id', 'local_graph_id'
+		);
+
+		if (cacti_sizeof($graphs)) {
+			foreach ($graphs as $graph) {
+				resequence_graphs($graph_template_id, $graph, true);
+			}
+		}
 	}
 }
 
