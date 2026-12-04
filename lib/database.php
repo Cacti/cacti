@@ -505,6 +505,17 @@ function db_close(mixed &$db_conn = false) : bool {
 		db_execute('KILL CONNECTION CONNECTION_ID()', false, $db_conn);
 	}
 
+	/*
+	 * The details hold a reference to the connection, so keeping them would
+	 * leak one dead connection per db_check_reconnect() in a long-running
+	 * process.  A session slot that still owns the handle can hand it out
+	 * again, and db_check_reconnect() then needs the details to reach the
+	 * same server, so keep them in that case.
+	 */
+	if (!in_array($db_conn, (array) $database_sessions, true)) {
+		unset($database_details[cacti_object_hash($db_conn)]);
+	}
+
 	// unset the variables which should do the same
 	$db_conn = null;
 
@@ -2525,7 +2536,7 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 	 * transaction back by then, so a retry would commit the remaining chunks
 	 * on their own.  Inside a transaction, fail instead and log here.
 	 */
-	$in_transaction = $db_conn->inTransaction();
+	$in_transaction = $db_conn instanceof PDO && $db_conn->inTransaction();
 
 	// $chunk was checked above; max() carries that to static analysis.
 	foreach (array_chunk($values, max(1, $chunk)) as $batch) {

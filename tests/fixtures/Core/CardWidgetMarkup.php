@@ -13,7 +13,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 /*
  * Changed-line coverage probe for the shared card-widget render helpers in
  * lib/html.php.  card_gauge(), card_bar(), card_bullet(), card_stackbar(),
- * card_stat(), card_sparkline() and card_severity() are pure string builders reached only from a
+ * card_stat(), card_sparkline(), card_severity() and card_finite() are pure string builders reached only from a
  * loaded page or poller, so the unit/e2e suites do not drive them.  Each helper
  * is loaded in isolation with its lone dependency (html_escape) stubbed, then
  * called across the inputs that reach every branch so the production markup -
@@ -26,8 +26,33 @@ function html_escape($value) {
 
 $source = dirname(__DIR__, 3) . '/lib/html.php';
 
-foreach (['card_severity', 'card_gauge', 'card_bar', 'card_stat', 'card_stackbar', 'card_bullet', 'card_sparkline'] as $function) {
+foreach (['card_finite', 'card_severity', 'card_gauge', 'card_bar', 'card_stat', 'card_stackbar', 'card_bullet', 'card_sparkline'] as $function) {
 	\cacti_fixture_source_function($source, $function, __NAMESPACE__);
+}
+
+if (($argv[1] ?? '') === 'browser') {
+	print json_encode([
+		'gaugeZero'      => card_gauge(0, 'Idle', '', 'none'),
+		'gaugeNan'       => card_gauge(NAN, 'Unknown', '', 'warn'),
+		'gaugeUnknown'   => card_gauge('U', 'RRD U', '', 'none'),
+		'gaugeSmall'     => card_gauge(0.5, 'Low', '', 'up'),
+		'gaugeClamped'   => card_gauge(150, 'Full', 'clamped', 'down'),
+		'barNan'         => card_bar(NAN, 'No sample', 'none'),
+		'barUnknown'     => card_bar('U', 'Unknown', 'warn'),
+		'barNormal'      => card_bar(75, 'Load', 'up'),
+		'barOver'        => card_bar(200, 'Over', 'down'),
+		'stackMixed'     => card_stackbar([
+			['percent' => 40, 'severity' => 'up', 'label' => 'Up'],
+			['percent' => NAN, 'severity' => 'warn', 'label' => 'Invalid'],
+			['percent' => 'U', 'severity' => 'down', 'label' => 'Unknown'],
+		], true),
+		'bulletNormal'   => card_bullet(10, 50, 90, 'Latency', '10/50/90', 'warn', 0, 100),
+		'bulletNanBound' => card_bullet(NAN, 50, 90, 'No range', '', 'warn', 0, 100),
+		'bulletInfAvg'   => card_bullet(10, INF, 90, 'No marker', '', 'up', 0, 100),
+		'bulletUnknown'  => card_bullet('U', 'U', 'U', 'Unknown', '', 'none', 0, 100),
+		'bulletInfScale' => card_bullet(10, 50, 90, 'Bad scale', '', 'none', -INF, INF),
+	], JSON_THROW_ON_ERROR) . "\n";
+	exit;
 }
 
 $passed = 0;
@@ -84,6 +109,50 @@ if (!str_contains(card_bullet(10, 50, 90, 'Latency', '10/50/90', 'warn', 0, 100)
 $flat = card_bullet(5, 5, 5, 'Flat', '', 'none', 5, 5);
 if (str_contains($flat, 'ccBulletAvg') || !str_contains($flat, 'ccBulletMarker')) {
 	throw new \RuntimeException('card_bullet mishandled a zero-span scale');
+}
+$passed++;
+
+// --- Unknown and non-finite samples: RRD 'U', '', NULL, NAN and INF ---------
+// None may throw, and none may leak 'nan' or 'inf' into the emitted CSS/SVG.
+$unknowns = ['U', '', null, NAN, INF, -INF];
+$outputs  = [];
+
+foreach ($unknowns as $unknown) {
+	$outputs[] = card_gauge($unknown, 'Load');
+	$outputs[] = card_bar($unknown);
+	$outputs[] = card_stackbar([['percent' => $unknown]]);
+	$outputs[] = card_bullet($unknown, $unknown, $unknown, 'L');
+	$outputs[] = card_bullet(10, 50, 90, 'L', '', 'none', $unknown, $unknown);
+	$outputs[] = card_bullet($unknown, 50, 90, 'L');
+}
+
+foreach ($outputs as $output) {
+	if (preg_match('/\b(nan|inf)\b/i', $output)) {
+		throw new \RuntimeException('card widget emitted a non-finite value: ' . $output);
+	}
+}
+
+// A non-finite min/max drops the range; a non-finite avg drops the marker.
+$no_range = card_bullet(NAN, 50, 90, 'L');
+if (str_contains($no_range, 'ccBulletRange') || !str_contains($no_range, 'ccBulletMarker')) {
+	throw new \RuntimeException('card_bullet did not omit the range for a non-finite bound');
+}
+$no_mark = card_bullet(10, INF, 90, 'L');
+if (str_contains($no_mark, 'ccBulletMarker') || !str_contains($no_mark, 'ccBulletRange')) {
+	throw new \RuntimeException('card_bullet did not omit the marker for a non-finite average');
+}
+// Non-numeric strings cast to 0 rather than throwing a TypeError.
+if (!str_contains(card_bullet('U', 'U', 'U', 'L'), 'left:0.00%')) {
+	throw new \RuntimeException('card_bullet did not cast an unknown sample to 0');
+}
+$passed++;
+
+// --- card_gauge: 0% draws no value arc (a round cap would paint a dot) -------
+if (str_contains(card_gauge(0, 'Idle'), 'ccGaugeValue ') || str_contains(card_gauge(NAN, 'Idle'), 'ccGaugeValue ')) {
+	throw new \RuntimeException('card_gauge drew a value arc at 0%');
+}
+if (!str_contains(card_gauge(0.5, 'Low'), 'stroke-dasharray="0.50 100"')) {
+	throw new \RuntimeException('card_gauge dropped a small non-zero value arc');
 }
 $passed++;
 
