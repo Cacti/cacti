@@ -1017,7 +1017,7 @@ function graphs() : void {
 		$script .= "$(function() {
 			$('[id^=\'reload\']').click(function(data) {
 				$(this).addClass('fa-spin');
-				postUrl({url:'graphs_new.php?action=query_reload&id='+$(this).attr('data-id')+'&host_id='+$('#host_id').val()}, {__csrf_magic: csrfMagicToken})
+				window.postUrl({url:'graphs_new.php?action=query_reload&id='+$(this).attr('data-id')+'&host_id='+$('#host_id').val()}, {__csrf_magic: csrfMagicToken})
 			});
 		});";
 

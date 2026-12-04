@@ -13,10 +13,13 @@
 */
 
 /*
- * The New Graphs data query reload and
- * saved defaults, and the test email changed state or sent mail on a plain
- * GET. They now refuse anything but a CSRF-checked POST, and the page scripts
- * that trigger them send the POST themselves.
+ * The New Graphs data query reload and saved defaults, and the test email,
+ * changed state or sent mail on a plain GET. They now refuse anything but a
+ * CSRF-checked POST, and their page scripts send the POST themselves.
+ *
+ * The Data Source Troubleshooter Run All action (runall) is guarded the same
+ * way in data_debug.php; GetMutationPostGuardTest lists it, and loadUrl()
+ * posts it through the include/layout.js transport map.
  */
 
 dataset('remaining mutation requests', function () {
@@ -69,10 +72,10 @@ test('the page scripts send the converted actions as POST', function () {
 
 	expect($graphs)->not->toContain("'url'     => 'graphs_new.php?action=ajax_save_filter'")
 		->and($graphs)->toContain("postUrl({ url: \\'graphs_new.php?action=ajax_save_filter\\', funcEnd: \\'finishFinalize\\' }, { __csrf_magic: csrfMagicToken, rows: $(\\'#rows\\').val(), graph_type: $(\\'#graph_type\\').val() })")
-		->and($graphs)->toContain("postUrl({url:'graphs_new.php?action=query_reload&id='")
+		->and($graphs)->toContain("window.postUrl({url:'graphs_new.php?action=query_reload&id='")
 		->and($graphs)->not->toContain("loadUrl({url:'graphs_new.php?action=query_reload")
 		->and($graphs)->toContain("\$.post('graphs_new.php?action=ajax_save&query=")
 		->and($graphs)->not->toContain("\$.get('graphs_new.php?action=ajax_save")
-		->and($settings)->toContain("\$.post('settings.php?action=send_test', {__csrf_magic: csrfMagicToken})")
+		->and($settings)->toContain("\$.post(<?php print json_encode('settings.php?action=send_test'); ?>, {__csrf_magic: csrfMagicToken})")
 		->and($settings)->not->toContain("\$.get('settings.php?action=send_test')");
 });

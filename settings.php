@@ -375,7 +375,7 @@ function display_settings() : void {
 			});
 
 			$('#emailtest').click(function() {
-				$.post('settings.php?action=send_test', {__csrf_magic: csrfMagicToken})
+				$.post(<?php print json_encode('settings.php?action=send_test'); ?>, {__csrf_magic: csrfMagicToken})
 					.done(function(data) {
 						$('body').append($('<div id="testmail"></div>').attr('title', <?php print json_encode(__('Test Email Results')); ?>));
 						$('#testmail').html(data);

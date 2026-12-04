@@ -244,10 +244,18 @@ $script = (static function (string $region) : string {
 })(\cacti_fixture_source_region($root . '/graphs_new.php', '/(\\$script \\.= "\\$\\(\'\\.default\'\\)\\.click.*?;)\\n/s', __NAMESPACE__));
 check(str_contains($script, "\$.post('graphs_new.php?action=ajax_save&query=7'") && str_contains($script, 'csrfMagicToken'), 'Saving the default did not post its request');
 
+$reload = (static function (string $region) : string {
+	$script = '';
+	require $region;
+
+	return $script;
+})(\cacti_fixture_source_region($root . '/graphs_new.php', '/(\\$script \\.= "\\$\\(function\\(\\) \\{\\s*\\$\\(\'\\[id\\^=.*?\\}\\);";)/s', __NAMESPACE__));
+check(str_contains($reload, "window.postUrl({url:'graphs_new.php?action=query_reload&id='") && str_contains($reload, 'csrfMagicToken'), 'Reloading a data query did not post its request');
+
 ob_start();
 require \cacti_fixture_source_region($root . '/settings.php', "/(\\?> \\+ '<\\/div>'\\);\\s*initMail\\(\\);.*?<\\?php print json_encode\\(__\\('Test Email Results'\\)\\); \\?>)/s", __NAMESPACE__);
 $mail = (string) ob_get_clean();
-check(str_contains($mail, "$.post('settings.php?action=send_test', {__csrf_magic: csrfMagicToken})"), 'The test email did not post its request');
+check(str_contains($mail, '$.post("settings.php?action=send_test", {__csrf_magic: csrfMagicToken})'), 'The test email did not post its request');
 
 $_REQUEST = ['action' => 'purge'];
 run_controller('data_debug.php', "/^(if \\(grv\\('action'\\) === 'purge'\\) \\{[^}]+\\})/m");
