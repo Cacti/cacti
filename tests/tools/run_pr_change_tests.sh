@@ -23,7 +23,7 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix BoostSkipPastUpdates RrdVersionFloorOptions RrdVersionFallback DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions; do
+for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix BoostSkipPastUpdates RrdVersionFloorOptions RrdVersionFallback DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints AuthHardeningMatrix; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
@@ -62,6 +62,9 @@ if [[ -f tests/fixtures/Core/RraContainmentMatrix.php ]]; then
 	run_probe RraContainmentMatrix.php rra-normal normal
 	run_probe RraContainmentMatrix.php rra-missing missing
 fi
+for fixture in ColorMarkup ColorPage ColorTemplatePage ColorQueries; do
+	run_probe "$fixture.php" "$fixture"
+done
 if [[ -f tests/fixtures/Core/Boost/FailedDataSourceIsolation.php ]]; then
 	run_probe Boost/FailedDataSourceIsolation.php boost-failed-data-source-isolation
 fi
@@ -78,6 +81,23 @@ if [[ -f tests/fixtures/BoostBulkDrainFailureProbe.php ]]; then
 fi
 if [[ -f tests/fixtures/Core/TreeUserNames.php ]]; then
 	run_probe TreeUserNames.php tree-user-names
+fi
+if [[ -f tests/fixtures/Core/ManagementSave.php ]]; then
+	for scenario in device-invalid device-save-failure device-disable device-migrate device-unchanged limited-titles site-rename site-notes site-save-failure site-delete site-delete-failure site-rename-lookup-failure site-delete-lookup-failure; do
+		run_probe ManagementSave.php "management-save-$scenario" "$scenario" > /dev/null
+	done
+fi
+if [[ -f tests/fixtures/Core/SnmpWalkOidGuard.php ]]; then
+	run_probe SnmpWalkOidGuard.php snmp-walk-oid-guard > /dev/null
+fi
+if [[ -f tests/fixtures/Core/Rrd/XportLegends.php ]]; then
+	run_probe Rrd/XportLegends.php rrd-xport-legends > /dev/null
+fi
+if [[ -f tests/fixtures/Core/QueryHostPartitions.php ]]; then
+	run_probe QueryHostPartitions.php query-host-partitions-total total 4096 100 > /dev/null
+	run_probe QueryHostPartitions.php query-host-partitions-failed used 4096 U > /dev/null
+	run_probe QueryHostPartitions.php query-host-partitions-missing-unit total '' 100 > /dev/null
+	run_probe QueryHostPartitions.php query-host-partitions-passthrough description '' /var > /dev/null
 fi
 if [[ -f tests/fixtures/BoostOnDemandFailureProbe.php ]]; then
 	for scenario in first middle ok-substring archive-copy temp-create tail ack-create ack-insert ack-delete archive-ok ack-empty; do
@@ -119,6 +139,13 @@ if [[ -f tests/fixtures/Core/DataInputCommand.php ]]; then
 	run_probe DataInputCommand.php data-input-form-unsafe form "$(printf '%s' 'echo alpha; label' | base64 | tr -d '\n')"
 fi
 
+run_probe RrdInfoHtmlEscape.php RrdInfoHtmlEscape
+run_probe GraphItemsListMarkup.php GraphItemsListMarkup
+if [[ -f tests/fixtures/Core/GraphItemLabelMarkup.php ]]; then
+	run_probe GraphItemLabelMarkup.php graph-item-label-aggregate label '<em>Literal label</em>'
+	run_probe GraphItemLabelMarkup.php graph-item-label-graph graph '<em>Literal label</em>'
+fi
+
 if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
 	for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied tree-unpublished; do
 		run_probe UserSettingsAndRealtimeHardening.php "user-settings-realtime-$mode" "$mode"
@@ -137,10 +164,20 @@ if [[ -f tests/fixtures/Core/GraphPermissionGates.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/DirectPageLoad.php ]]; then
+	for mode in pages pageless; do
+		run_probe DirectPageLoad.php "direct-page-load-$mode" "$mode"
+	done
+fi
+
 if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
 	for mode in html json text ajax allowed denied plugins; do
 		run_probe DisabledPluginAuthProbe.php "disabled-plugin-auth-$mode" "$mode"
 	done
+fi
+
+if [[ -f tests/fixtures/Core/SelectedItemsCoverage.php ]]; then
+	run_probe SelectedItemsCoverage.php selected-items
 fi
 
 if [[ -f tests/fixtures/Core/BasicAuthLogoutProbe.php ]]; then
@@ -159,6 +196,13 @@ done
 if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
 	run_probe BulkActionPostOnly.php bulk-action-post-only
 fi
+run_probe ThemeGraphPalette.php theme-graph-palette
+
+run_probe LibraryDataUpdates.php library-data-updates
+library_coverage="$coverage_dir/library-regressions"
+mkdir -p "$library_coverage"
+CACTI_LIBRARY_NATIVE_COVERAGE="$library_coverage" bash tests/tools/run_library_regressions.sh
+php_coverage+=("$library_coverage"/*.json)
 
 if [[ -f tests/fixtures/Core/ScriptServerRequestLoop.php ]]; then
 	for mode in work standalone; do
@@ -187,7 +231,7 @@ if [[ -f phpunit-rrd-components.xml ]]; then
 fi
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size; do
+for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi
