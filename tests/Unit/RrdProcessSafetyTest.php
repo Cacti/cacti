@@ -247,6 +247,34 @@ test('Windows-shaped replies end only at their complete status line', function (
 	'PRINT text ending in OK with CRLF'     => ["PRINT:BOOK\r\n", null],
 ]);
 
+// Status line shapes that sit one byte inside or outside the accepted character
+// classes: only printable ASCII ends a line of PRINT text, so only a byte
+// outside 0x20-0x7E may sit directly before the OK of an image reply.
+test('the status line character classes stop at their exact boundaries', function (string $stdout, ?array $expected) {
+	expect(rrdtool_reply_status($stdout))->toBe($expected);
+})->with([
+	'control byte before OK'          => ["\x1FOK\n", ['OK', 1]],
+	'DEL before OK'                   => ["\x7FOK\n", ['OK', 1]],
+	'space before OK'                 => ["A OK\n", null],
+	'tilde before OK'                 => ["~OK\n", null],
+	'closing brace before OK'         => ["}OK\n", null],
+	'hyphen before OK'                => ["-OK\n", null],
+	'lowercase ok'                    => ["ok\n", null],
+	'usage tail without its colon'    => ["OK u0.00\n", null],
+	'usage tail with a control byte'  => ["OK u:\x1F\n", null],
+	'usage tail with DEL'             => ["OK u:\x7F\n", null],
+	'usage tail with a high byte'     => ["OK u:\x89\n", null],
+	'usage tail ending in a tilde'    => ["OK u:~\n", ['OK u:~', 0]],
+	'usage tail that is empty'        => ["OK u:\n", ['OK u:', 0]],
+	'ERROR without its colon'         => ["ERROR bad\n", null],
+	'ERROR with an empty message'     => ["ERROR:\n", ['ERROR:', 0]],
+	'ERROR with no space after colon' => ["ERROR:x\n", ['ERROR:x', 0]],
+	'ERROR with a UTF-8 message'      => ["ERROR: caf\xC3\xA9.rrd\n", ["ERROR: caf\xC3\xA9.rrd", 0]],
+	'two carriage returns'            => ["OK\r\r\n", null],
+	'a blank line after the status'   => ["OK\n\n", null],
+	'a blank CRLF line after status'  => ["1700000060\nOK\r\n\r\n", null],
+]);
+
 test('a Windows-shaped reply split at any byte is complete only at its last byte', function (string $reply, array $expected) {
 	// A Windows pipe read returns only what PeekNamedPipe reports as available,
 	// so a reply can arrive cut at any byte.
