@@ -1,0 +1,1 @@
+Acknowledge re-index commands for down or disabled devices and for Script and Script Server data queries that cleanly return no indexes, and keep commands whose index scripts exit with an error queued for retry

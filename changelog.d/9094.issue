@@ -1,0 +1,1 @@
+Acknowledge the re-index request when the SNMP agent reports a data query's index table is empty, so the poller no longer re-runs it every cycle
