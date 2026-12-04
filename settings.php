@@ -33,6 +33,12 @@ gfrv('filter', FILTER_CALLBACK, ['options' => 'sanitize_search_string']);
 
 global $disable_log_rotation, $local_db_cnn_id;
 
+// Sending a test email sends mail on the server's behalf, so it must arrive
+// by POST with a CSRF token.
+if (in_array(grv('action'), ['send_test'], true)) {
+	csrf_require_post();
+}
+
 switch (grv('action')) {
 	case 'save':
 		save_settings();
@@ -369,7 +375,7 @@ function display_settings() : void {
 			});
 
 			$('#emailtest').click(function() {
-				$.get('settings.php?action=send_test')
+				$.post(<?php print json_encode('settings.php?action=send_test'); ?>, {__csrf_magic: csrfMagicToken})
 					.done(function(data) {
 						$('body').append($('<div id="testmail"></div>').attr('title', <?php print json_encode(__('Test Email Results')); ?>));
 						$('#testmail').html(data);
