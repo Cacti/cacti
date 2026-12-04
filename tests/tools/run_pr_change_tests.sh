@@ -23,7 +23,7 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix ScriptQueryCommand ScriptQueryCommandWin32 ScriptQueryRejectedPath ScriptQueryRejectedCallers ScriptQuoteGrammar ScriptServerResultMatrix; do
+for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints ScriptQueryCommand ScriptQueryCommandWin32 ScriptQueryRejectedPath ScriptQueryRejectedCallers ScriptQuoteGrammar ScriptServerResultMatrix; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
@@ -34,11 +34,17 @@ fi
 if [[ -f tests/fixtures/Core/AddDataQueryHelp.php ]]; then
 	run_probe AddDataQueryHelp.php AddDataQueryHelp
 fi
+if [[ -f tests/fixtures/Core/FormHelperEscaping.php ]]; then
+	run_probe FormHelperEscaping.php FormHelperEscaping
+fi
 if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
 	for mode in auth-changepassword add-device reports-edit; do
 		run_probe RowGuardMatrix.php "row-guard-$mode" "$mode"
 	done
 fi
+for fixture in DataDebugView UserGroupGraphPolicy; do
+	run_probe "$fixture.php" "$fixture"
+done
 if [[ -f tests/fixtures/Core/SpikekillRequestGate.php ]]; then
 	run_probe SpikekillRequestGate.php spike-get GET '' mutation
 	run_probe SpikekillRequestGate.php spike-dry GET dryrun mutation
@@ -51,6 +57,9 @@ if [[ -f tests/fixtures/Core/ScriptQueryPath.php ]]; then
 	run_probe ScriptQueryPath.php script-path-win32-split win32 '/cacti/scripts/."."/x.php' ''
 	run_probe ScriptQueryPath.php script-path-unix unix '/srv/cacti/scripts/ss.php ss' 'get total'
 fi
+if [[ -f tests/fixtures/Core/Rrd/AggregateCdefDefs.php ]]; then
+	run_probe Rrd/AggregateCdefDefs.php aggregate-cdef-defs
+fi
 for fixture in PackageArchive PackageDiffBoundary PackageRepositoryWorkspace PackageImportFileStatus; do
 	run_probe "$fixture.php" "$fixture"
 done
@@ -58,8 +67,14 @@ if [[ -f tests/fixtures/Core/RraContainmentMatrix.php ]]; then
 	run_probe RraContainmentMatrix.php rra-normal normal
 	run_probe RraContainmentMatrix.php rra-missing missing
 fi
+for fixture in ColorMarkup ColorPage ColorTemplatePage ColorQueries; do
+	run_probe "$fixture.php" "$fixture"
+done
 if [[ -f tests/fixtures/Core/Boost/FailedDataSourceIsolation.php ]]; then
 	run_probe Boost/FailedDataSourceIsolation.php boost-failed-data-source-isolation
+fi
+if [[ -f tests/fixtures/Core/Rrd/TickFraction.php ]]; then
+	run_probe Rrd/TickFraction.php rrd-tick-fraction > /dev/null
 fi
 if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
 	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
@@ -112,9 +127,34 @@ if [[ -f tests/fixtures/Core/DataInputCommand.php ]]; then
 	run_probe DataInputCommand.php data-input-form-unsafe form "$(printf '%s' 'echo alpha; label' | base64 | tr -d '\n')"
 fi
 
+run_probe RrdInfoHtmlEscape.php RrdInfoHtmlEscape
+run_probe GraphItemsListMarkup.php GraphItemsListMarkup
+if [[ -f tests/fixtures/Core/GraphItemLabelMarkup.php ]]; then
+	run_probe GraphItemLabelMarkup.php graph-item-label-aggregate label '<em>Literal label</em>'
+	run_probe GraphItemLabelMarkup.php graph-item-label-graph graph '<em>Literal label</em>'
+fi
+
 if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
-	for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied; do
+	for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied tree-unpublished; do
 		run_probe UserSettingsAndRealtimeHardening.php "user-settings-realtime-$mode" "$mode"
+	done
+fi
+
+if [[ -f tests/fixtures/Core/AutomationRuleFieldMatrix.php ]]; then
+	for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
+		run_probe AutomationRuleFieldMatrix.php "automation-rule-fields-$mode" "$mode"
+	done
+fi
+
+if [[ -f tests/fixtures/Core/GraphPermissionGates.php ]]; then
+	for mode in gates reports-denied properties-denied tree-denied; do
+		run_probe GraphPermissionGates.php "graph-permission-gates-$mode" "$mode"
+	done
+fi
+
+if [[ -f tests/fixtures/Core/DirectPageLoad.php ]]; then
+	for mode in pages pageless; do
+		run_probe DirectPageLoad.php "direct-page-load-$mode" "$mode"
 	done
 fi
 
@@ -124,10 +164,46 @@ if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/SelectedItemsCoverage.php ]]; then
+	run_probe SelectedItemsCoverage.php selected-items
+fi
+
+if [[ -f tests/fixtures/Core/BasicAuthLogoutProbe.php ]]; then
+	for scenario in validate menu-basic menu-basic-off menu-builtin menu-guest logout-link logout-post logout-confirm logout-bare slo timeout; do
+		run_probe BasicAuthLogoutProbe.php "basic-auth-logout-$scenario" "$scenario" > /dev/null
+	done
+fi
+
 run_probe ConfiguredCommands.php configured-commands
 run_probe ConfiguredCommands.php deprecated-rebuild deprecated
 run_probe DisplayAndValidation.php display-validation
 run_probe DisplayAndValidation.php input-method-save save
+for mode in requests denied reorder oauth; do
+	run_probe AuthorizedActions.php "authorized-actions-$mode" "$mode"
+done
+if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
+	run_probe BulkActionPostOnly.php bulk-action-post-only
+fi
+run_probe LibraryDataUpdates.php library-data-updates
+library_coverage="$coverage_dir/library-regressions"
+mkdir -p "$library_coverage"
+CACTI_LIBRARY_NATIVE_COVERAGE="$library_coverage" bash tests/tools/run_library_regressions.sh
+php_coverage+=("$library_coverage"/*.json)
+
+if [[ -f tests/fixtures/Core/ScriptServerRequestLoop.php ]]; then
+	for mode in work standalone; do
+		run_probe ScriptServerRequestLoop.php "script-server-loop-$mode" "$mode"
+	done
+fi
+
+# The data query tests load their production functions as source slices and
+# need the disposable cacti_dq_test MariaDB database that the workflow provides.
+# They write request coverage, which the report verifies against each source.
+data_query_files='^(lib/(api_device|data_query|poller)\.php|poller_commands\.php|tests/(Helpers/DataQueryHarness\.php|fixtures/Core/DataQuery[A-Za-z]*\.php|integration/DataQueryReindexTest\.php|phpunit-data-query-integration\.xml|tools/run_data_query_coverage\.sh))$'
+if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD | grep -Eq "$data_query_files"; then
+	CACTI_TEST_PHP="$php_binary" bash tests/tools/run_data_query_coverage.sh "$coverage_dir/data-query"
+	php_coverage+=("$coverage_dir"/data-query/*.json)
+fi
 
 # Library code is exercised by Pest and the Docker request probes. Reuse the
 # 80 percent gate's suites, changed-file scope and probe dispatcher so both gates
@@ -219,7 +295,7 @@ PY
 fi
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill filter-dialog-theme table-column-widths; do
+for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi
@@ -234,6 +310,7 @@ for spec in develop-theme-correctness develop-theme-cleanup; do
 		theme_specs+=("tests/e2e/tests/$spec.spec.ts")
 	fi
 done
+browser_specs+=("tests/authorized-post-actions.spec.js")
 theme_coverage=0
 if (( ${#theme_specs[@]} )); then
 	while IFS= read -r changed; do

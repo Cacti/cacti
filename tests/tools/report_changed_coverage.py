@@ -6,6 +6,7 @@ Run in the PR checkout, with --base set to the PR base commit. This reports
 changed-line coverage, not whole-project, branch or path coverage.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -35,6 +36,21 @@ def added_lines(base):
         elif not record.startswith(('-', '\\')):
             line += 1
     return {name: lines for name, lines in files.items() if lines}
+
+
+def request_coverage(request):
+    """Return the line hits of a RequestCoverage report for the sources it measured.
+
+    RequestCoverage already maps source-sliced fixtures back to the real files.
+    A report taken from a different revision of a file cannot credit it.
+    """
+    lines = {}
+    for file, hits in (request['coverage'] or {}).items():
+        path = Path(file)
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != request['hashes'].get(file):
+            raise ValueError(f'Request coverage source does not match {file}')
+        lines[file] = hits or {}
+    return lines
 
 
 def inline_script_lines(source):
@@ -112,7 +128,10 @@ def main():
     php = {}
     browser = []
     for name in args.php_coverage:
-        for file, data in json.loads(Path(name).read_text()).items():
+        evidence = json.loads(Path(name).read_text())
+        if isinstance(evidence, dict) and {'root', 'coverage', 'hashes'} <= evidence.keys():
+            evidence = request_coverage(evidence)
+        for file, data in evidence.items():
             lines = data.get('lines', data)
             target = php.setdefault(str(Path(file).resolve()), {})
             for number, hits in lines.items():

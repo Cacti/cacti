@@ -45,7 +45,7 @@ function api_user_realm_auth(string $filename = '') : bool {
  * @return array The function args to be passed to the next plugin
  */
 function api_plugin_hook(string $name) : array {
-	global $plugin_hooks, $plugins_integrated;
+	global $config, $plugin_hooks, $plugins_integrated;
 
 	static $hook_cache = [];
 
@@ -111,7 +111,7 @@ function api_plugin_hook(string $name) : array {
 }
 
 function api_plugin_hook_function(string $name, mixed $parm = null) : mixed {
-	global $plugin_hooks, $plugins_integrated;
+	global $config, $plugin_hooks, $plugins_integrated;
 
 	static $hook_cache = [];
 
@@ -717,6 +717,10 @@ function api_plugin_can_install(string $plugin, string &$message) : bool {
 }
 
 function api_plugin_install(string $plugin) : bool {
+	// Plugin files run in the including function's scope, and legacy
+	// setup.php files reference $config at file level.
+	global $config;
+
 	if (!defined('IN_CACTI_INSTALL')) {
 		define('IN_CACTI_INSTALL', 1);
 		define('IN_PLUGIN_INSTALL', 1);
@@ -796,7 +800,7 @@ function api_plugin_install(string $plugin) : bool {
 		try {
 			$installed = $function();
 		} catch (Throwable $e) {
-			cacti_log(sprintf("ERROR: Plugin '%s' install hook threw %s.", $plugin, get_class($e)), false, 'PLUGIN');
+			cacti_log(sprintf("ERROR: Plugin '%s' install hook threw %s: %s in %s on line %d.", $plugin, get_class($e), $e->getMessage(), str_replace(CACTI_PATH_BASE, '', $e->getFile()), $e->getLine()), false, 'PLUGIN');
 			$installed = false;
 		}
 
@@ -909,6 +913,8 @@ function api_plugin_realms_found(string $plugin) : mixed {
 }
 
 function api_plugin_uninstall(string $plugin, bool $tables = true) : void {
+	global $config;
+
 	$plugin_found = false;
 
 	if (file_exists(CACTI_PATH_PLUGINS . "/$plugin/setup.php")) {
@@ -954,6 +960,8 @@ function api_plugin_uninstall(string $plugin, bool $tables = true) : void {
 
 // Null is an invalid legacy hook response diagnosed by the plugin UI.
 function api_plugin_check_config(string $plugin) : ?bool {
+	global $config;
+
 	clearstatcache();
 
 	if (file_exists(CACTI_PATH_PLUGINS . "/$plugin/setup.php")) {
@@ -1157,6 +1165,8 @@ function api_plugin_disable(string $plugin) : void {
 }
 
 function api_plugin_remove_data(string $plugin) : void {
+	global $config;
+
 	$setup_file = CACTI_PATH_BASE . "/plugins/$plugin/setup.php";
 
 	if (file_exists($setup_file)) {
@@ -1696,8 +1706,7 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 	}
 
 	if ($archive != '') {
-		$tmpfile  = sys_get_temp_dir() . '/' . $plugin . '_' . random_int(0, mt_getrandmax()) . '.tar.gz';
-		$pharfile = "phar://{$tmpfile}";
+		$tmpfile = sys_get_temp_dir() . '/' . $plugin . '_' . random_int(0, mt_getrandmax()) . '.tar.gz';
 
 		$file_data = base64_decode($archive, true);
 
@@ -1709,7 +1718,8 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 			file_put_contents($tmpfile, $file_data);
 
 			// open the archive
-			$archive = new PharData($tmpfile);
+			$archive  = new PharData($tmpfile);
+			$pharfile = 'phar://' . $archive->getPath();
 
 			// create directory if required
 			if (!is_dir($restore_path)) {
@@ -1752,7 +1762,7 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 
 					$archive_files[$tfile] = $pfile;
 				} else {
-					$tfile = str_replace("phar://{$tmpfile}", '', $file->getPathname());
+					$tfile = str_replace($pharfile, '', $file->getPathname());
 
 					$archive_files[$tfile] = $tfile;
 				}
@@ -1799,9 +1809,6 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 				}
 			}
 
-			// load the archive into memory
-			Phar::loadPhar($tmpfile, 'my.tgz');
-
 			/**
 			 * put yourself into the base directory in order to
 			 * be able to use basenames to create things like
@@ -1810,7 +1817,8 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 			chdir($restore_path);
 
 			foreach ($archive_files as $basefile => $pharpath) {
-				$output = file_get_contents("phar://my.tgz{$pharpath}");
+				// read through this archive's own path; a fixed alias stays bound to the first archive loaded
+				$output = file_get_contents("{$pharfile}{$pharpath}");
 
 				if (strlen((string) $output)) {
 					$rfile = ltrim($basefile, '/');

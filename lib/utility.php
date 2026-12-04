@@ -190,8 +190,9 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 			[$data_source]);
 	}
 
-	$poller_items = [];
-	$outputs      = [];
+	$poller_items    = [];
+	$outputs         = [];
+	$script_rejected = false;
 
 	if (!cacti_sizeof($data_source)) {
 		return $poller_items;
@@ -290,7 +291,12 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 					$data_source_item_name = '';
 				}
 
-				$poller_items[] = api_poller_cache_item_add($data_source['host_id'], [], $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				// get_full_script_path() has already logged why no command could be built
+				if ($script_path !== false) {
+					$poller_items[] = api_poller_cache_item_add($data_source['host_id'], [], $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				} else {
+					$script_rejected = true;
+				}
 			} elseif ($data_input['type_id'] == DATA_INPUT_TYPE_SNMP) {
 				// get the host override fields
 				if (!isset($data_source['data_template_id'])) {
@@ -591,7 +597,8 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 		}
 	}
 
-	if ($commit && cacti_sizeof($poller_items)) {
+	// a rejected command still flushes, so the source's previous command is removed
+	if ($commit && (cacti_sizeof($poller_items) || $script_rejected)) {
 		poller_update_poller_cache_from_buffer([$data_source['id']], $poller_items, $poller_id);
 	} elseif (!$commit) {
 		return $poller_items;
@@ -1590,21 +1597,6 @@ function utilities_get_mysql_recommendations() : int {
 	];
 
 	if (isset($variables['innodb_version']) && version_compare($variables['innodb_version'], '5.6', '<')) {
-		if (version_compare($link_ver, '5.5', '>=')) {
-			if (!isset($variables['innodb_version'])) {
-				$recommendations += [
-					'innodb' => [
-						'value'   => 'ON',
-						'class'   => 'warning',
-						'measure' => 'equalint',
-						'comment' => __('It is STRONGLY recommended that you enable InnoDB in any %s version greater than 5.5.3.', $database)
-					]
-				];
-
-				$variables['innodb'] = 'UNSET';
-			}
-		}
-
 		$recommendations += [
 			'collation_server' => [
 				'value'   => 'utf8mb4_unicode_ci',
@@ -3521,9 +3513,10 @@ function object_cache_update_graph_totals() : void {
 
 				break;
 			case 'colors':
-				// 'graphs', 'templates'
-				$items = array_rekey(
-					db_fetch_assoc('SELECT color_id AS id,
+				// 'graphs', 'templates' in one statement; colors no graph item uses get zero
+				db_execute('UPDATE colors AS c
+					LEFT JOIN (
+						SELECT color_id AS id,
 						SUM(CASE WHEN local_graph_id > 0 THEN 1 ELSE 0 END) AS graphs,
 						SUM(CASE WHEN local_graph_id = 0 THEN 1 ELSE 0 END) AS templates
 						FROM (
@@ -3531,32 +3524,10 @@ function object_cache_update_graph_totals() : void {
 							FROM graph_templates_item
 							WHERE color_id > 0
 						) AS rs
-						GROUP BY color_id'),
-					'id', ['graphs', 'templates']
-				);
-
-				$colors = db_fetch_assoc('SELECT id FROM colors');
-
-				if (cacti_sizeof($colors)) {
-					foreach ($colors as $c) {
-						if (!isset($items[$c['id']])) {
-							db_execute_prepared('UPDATE colors
-								SET graphs = 0, templates = 0
-								WHERE id = ?',
-								[$c['id']]);
-						} else {
-							db_execute_prepared('UPDATE colors
-								SET graphs = ?, templates = ?
-								WHERE id = ?',
-								[
-									$items[$c['id']]['graphs'],
-									$items[$c['id']]['templates'],
-									$c['id']
-								]
-							);
-						}
-					}
-				}
+						GROUP BY color_id
+					) AS t
+					ON t.id = c.id
+					SET c.graphs = IFNULL(t.graphs, 0), c.templates = IFNULL(t.templates, 0)');
 
 				break;
 			case 'graph_templates':
