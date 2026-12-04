@@ -1,0 +1,1 @@
+Target Card API drops by row start so a taller card no longer captures a drop in a later row and a dragged card alone in its row stays in place, and bind the add-card control once so a re-initialised grid receives added cards

@@ -87,6 +87,11 @@ if ($reports > 0) {
 
 $actions = api_plugin_hook_function('graphs_action_array', $actions);
 
+// Reordering graph items changes stored sequences, so it must arrive by POST.
+if (in_array(grv('action'), ['ajax_dnd'], true)) {
+	csrf_require_post();
+}
+
 switch (grv('action')) {
 	case 'save':
 		form_save();
@@ -1420,6 +1425,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -2188,9 +2195,9 @@ function graph_aggregate_javascript() : void {
 
 	function changeTotalsType() {
 		if (($('#aggregate_total_type').val() == <?php print AGGREGATE_TOTAL_TYPE_SIMILAR; ?>)) {
-			$('#aggregate_total_prefix').attr('value', '<?php print __('Total'); ?>');
+			$('#aggregate_total_prefix').attr('value', <?php print json_encode(__('Total')); ?>);
 		} else if (($('#aggregate_total_type').val() == <?php print AGGREGATE_TOTAL_TYPE_ALL; ?>)) {
-			$('#aggregate_total_prefix').attr('value', '<?php print __('All Items'); ?>');
+			$('#aggregate_total_prefix').attr('value', <?php print json_encode(__('All Items')); ?>);
 		}
 	}
 
@@ -2874,7 +2881,6 @@ function graphs() : void {
 
 	if (grv('template_id') == '0') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' IFNULL(gtg.graph_template_id, 0) = 0';
-		$sql_where2 .= ' AND gtg.graph_template_id = 0';
 	} elseif (!ierv('template_id') && grv('template_id') != '-1') {
 		$parts = explode('_', grv('template_id'));
 
@@ -2910,13 +2916,13 @@ function graphs() : void {
 
 	if (grv('orphans') == 'true') {
 		$orphan_join = "INNER JOIN (
-			SELECT DISTINCT gti.local_graph_id, dtr.local_data_id
+			SELECT DISTINCT gti.local_graph_id
 			FROM graph_templates_item AS gti
 			INNER JOIN graph_local AS gl
 			ON gl.id = gti.local_graph_id
 			LEFT JOIN data_template_rrd AS dtr
 			ON dtr.id = gti.task_item_id
-			INNER JOIN data_local AS dl
+			LEFT JOIN data_local AS dl
 			ON dl.id = dtr.local_data_id
 			LEFT JOIN host AS h
 			ON h.id = gl.host_id

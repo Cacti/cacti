@@ -856,6 +856,10 @@ msgstr ""
 msgid "Method not allowed"
 msgstr ""
 
+#: auth_profile.php include/auth.php lib/functions.php permission_denied.php
+msgid "Permission Denied"
+msgstr ""
+
 #: auth_profile.php
 msgid "User Account Details"
 msgstr ""
@@ -1308,6 +1312,10 @@ msgstr ""
 
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
+msgstr ""
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
@@ -2062,8 +2070,8 @@ msgstr ""
 #: automation_snmp.php automation_templates.php cdef.php color_templates.php
 #: data_input.php data_queries.php data_source_profiles.php host_templates.php
 #: lib/clog_webapi.php lib/html.php lib/html_filter.php lib/html_form.php
-#: lib/html_graph.php package_import.php package_keys.php package_repos.php
-#: plugins.php user_log.php vdef.php
+#: lib/html_graph.php logout.php package_import.php package_keys.php
+#: package_repos.php plugins.php user_log.php vdef.php
 msgid "Cancel"
 msgstr ""
 
@@ -2567,6 +2575,10 @@ msgstr ""
 
 #: automation_tree_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph Tree automation"
+msgstr ""
+
+#: automation_tree_rules.php
+msgid "Invalid or restricted field specified in Graph Tree automation"
 msgstr ""
 
 #: automation_tree_rules.php
@@ -6555,12 +6567,24 @@ msgstr ""
 msgid "FATAL: You must be logged in to access this area of Cacti."
 msgstr ""
 
-#: include/auth.php lib/auth.php permission_denied.php
-msgid "Login Again"
+#: include/auth.php
+msgid "Plugin Disabled"
 msgstr ""
 
-#: include/auth.php lib/functions.php permission_denied.php
-msgid "Permission Denied"
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr ""
+
+#: include/auth.php lib/auth.php permission_denied.php
+msgid "Login Again"
 msgstr ""
 
 #: include/auth.php lib/functions.php permission_denied.php
@@ -12511,6 +12535,22 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr ""
 
 #: include/global_settings.php
+msgid "Enable Basic Authentication Logout"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr ""
 
@@ -15271,7 +15311,11 @@ msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' emulat
 msgstr ""
 
 #: lib/data_query.php
-msgid "ERROR: Data Query returned no indexes."
+msgid "ERROR: Data Query index script exited with code %s."
+msgstr ""
+
+#: lib/data_query.php
+msgid "ERROR: Data Query script for field %s exited with code %s."
 msgstr ""
 
 #: lib/data_query.php
@@ -15360,6 +15404,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr ""
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr ""
 
@@ -15394,6 +15442,10 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Filtered Index found at OID: '%s' value: '%s'"
+msgstr ""
+
+#: lib/data_query.php
+msgid "No SNMP indexes remain after filtering.  Nothing to index."
 msgstr ""
 
 #: lib/data_query.php
@@ -15459,11 +15511,6 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Got SNMP get result for data @ '%s' [value='%s'] (index: %s)"
-msgstr ""
-
-#: lib/data_query.php
-#, php-format
-msgid "Executing SNMP get for data @ '%s' [value='$value']"
 msgstr ""
 
 #: lib/data_query.php
@@ -15674,7 +15721,7 @@ msgstr ""
 msgid "Edit Profile"
 msgstr ""
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr ""
 
@@ -19195,6 +19242,10 @@ msgid "You have been rate limited by Google.  Please create yourself a personal 
 msgstr ""
 
 #: lib/reports.php
+msgid "The report history entry could not be found."
+msgstr ""
+
+#: lib/reports.php
 #, php-format
 msgid "Device '%s' successfully added to Report."
 msgstr ""
@@ -20087,7 +20138,7 @@ msgid "If your tables have very large indexes, you must operate with the Barracu
 msgstr ""
 
 #: lib/utility.php
-#, php-format
+#, no-php-format
 msgid "InnoDB will hold as much tables and indexes in system memory as is possible.  Therefore, you should make the innodb_buffer_pool large enough to hold as much of the tables and index in memory.  Checking the size of the /var/lib/mysql/cacti directory will help in determining this value.  We are recommending 25%% of your systems total memory, but your requirements will vary depending on your systems size.  If you database is very large or remote, you can consider increasing this size.  If remote, it can by as high as 80% of the systems memory.  However, cautions must be taken to reduce the swappiness of the system, or to remove swap to keep the system from swapping."
 msgstr ""
 
@@ -20999,6 +21050,18 @@ msgstr ""
 
 #: logout.php
 msgid "Logout of Cacti"
+msgstr ""
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+msgid "You have been logged out of Cacti."
+msgstr ""
+
+#: logout.php
+msgid "Please close your browser window to complete the logout."
 msgstr ""
 
 #: logout.php
@@ -23834,6 +23897,7 @@ msgid "Max Total Memory Possible"
 msgstr ""
 
 #: support.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr ""
 
@@ -25585,4 +25649,25 @@ msgstr ""
 
 #: vdef.php
 msgid "No VDEFs"
+msgstr ""
+
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
+
+#: lib/auth.php
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr ""
+
+#: data_sources.php:1765 data_sources.php:2045
+msgid "Data Type"
+msgstr ""
+
+#: data_sources.php:1768
+msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr ""

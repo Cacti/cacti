@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Cacti 1.2.20\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-11-25 10:18+0000\n"
+"PO-Revision-Date: 2026-11-26 19:34+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Latvian <https://translate.cacti.net/projects/cacti/core/lv/>"
 "\n"
@@ -43,7 +43,7 @@ msgstr "Izstrādātāji, kas strādā pie Cacti, tās arhitektūras, dokumentāc
 
 #: about.php:63
 msgid "Honorable Mentions"
-msgstr "Īpašas atzinības"
+msgstr "Godājami pieminēt"
 
 #: about.php:64
 msgid "Contributors to Docuemntation, QA, Packaging, the Forums and our YouTube page."
@@ -56,8 +56,9 @@ msgstr "Grupas dalībnieks"
 #: about.php:75
 msgid "Members of the original Cacti Group that have since moved on in their careers.  We continue to wish them the best."
 msgstr ""
-"Sākotnējās Cacti Group dalībnieki, kuri kopš tā laika ir devušies tālāk savā "
-"karjerā.  Mēs arī turpmāk novēlam viņiem visu to labāko."
+"Sākotnējie Cacti grupas dalībnieki, kuri devušies citos savas profesionālas "
+"karjeras izaugsmes virzienos.  Mēs novēlam viņiem visu to labāko savas "
+"karjeras attīstībā."
 
 #: about.php:85
 msgid "Thanks"
@@ -3769,7 +3770,7 @@ msgstr "Krāsu veidne [jauna]"
 #, php-format
 msgid "Color Template '%s' had %d Aggregate Templates pushed out and %d Non-Templated Aggregates pushed out"
 msgstr ""
-"Krāsu veidnei “%1$s” bija izstumtas %2$d apkopotās veidnes un %3$d neveidnes "
+"Krāsu veidnei “%s” bija izstumtas %d apkopotās veidnes un %d neveidnes "
 "apkopotās veidnes"
 
 #: color_templates.php:764
@@ -4844,9 +4845,10 @@ msgstr[2] "Sekojošie grafiki izmanto šos datu avotus."
 #: data_sources.php:551
 msgid "Leave the Graph Untouched"
 msgid_plural "Leave all Graphs untouched."
-msgstr[0] "Atstāt <strong>grafiku</strong> neskartu."
-msgstr[1] "Atstāt <strong>grafiku</strong> neskartu."
-msgstr[2] "Atstāt visus <strong>grafikus</strong> neskartus."
+msgstr[0] "Atstāt grafiku neskartu."
+msgstr[1] "Atstāt grafiku neskartu."
+msgstr[2] "Atstāt visus grafikus neskartus."
+
 
 #: data_sources.php:555
 msgid "Delete all Graph Items that reference this Data Source."
@@ -5830,7 +5832,7 @@ msgstr "Pievienojiet pārskatam atlasītos grafikus"
 
 #: graph_view.php:1132 lib/html.php:3119
 msgid "Ok"
-msgstr "Labi"
+msgstr "Kārtībā"
 
 #: graph_xport.php:122 graph_xport.php:161 include/global_form.php:1955
 #: include/global_form.php:2223 lib/html.php:2167 links.php:377
@@ -6383,8 +6385,7 @@ msgstr "Iestatīt noklusējumu"
 #: help.php:44
 #, php-format
 msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
-msgstr ""
-"BRĪDINĀJUMS: Cacti lapa:%1$s lietotājam:%2$s izraisīja fatālu kļūdu %3$d!"
+msgstr "BRĪDINĀJUMS: Cacti lapa:%s lietotājam:%s izraisīja fatālu kļūdu %d!"
 
 #: help.php:74
 #, php-format
@@ -6741,7 +6742,7 @@ msgstr "Nav noteikts"
 #: host.php:1538 host.php:1541 host.php:1796 include/global_settings.php:795
 #: lib/html.php:2566 lib/html.php:2569 lib/html_reports.php:1099
 msgid "Site"
-msgstr "Atrašanās vieta"
+msgstr "Objekts"
 
 #: host.php:1625
 msgid "Export Devices"
@@ -8148,7 +8149,7 @@ msgstr "Problēmu novēršana"
 
 #: include/global_arrays.php:1139 rrdcheck.php:106
 msgid "RRDfile Checker"
-msgstr "RRDfile tīrītājs"
+msgstr "RRDfile pārbaudītājs"
 
 #: include/global_arrays.php:1140
 msgid "Technical Info"
@@ -10136,7 +10137,7 @@ msgstr "Kreisās ass formāts (--left-axis-format &lt;format&gt;)"
 
 #: include/global_form.php:923
 msgid "Left Axis Formatter (--left-axis-formatter &lt;formatname&gt;)"
-msgstr "Left Axis Formatter (--left-axis-formatter &lt;formatname&gt;)"
+msgstr "Kreisās ass formatētājs (--left-axis-formatter &lt;formatname&gt;)"
 
 #: include/global_form.php:928
 msgid "When you setup the left axis labeling, apply a rule to the data format.  Supported formats include \"numeric\" where data is treated as numeric, \"timestamp\" where values are interpreted as UNIX timestamps (number of seconds since January 1970) and expressed using strftime format (default is \"%Y-%m-%d %H:%M:%S\").  See also --units-length.  Finally \"duration\" where values are interpreted as duration in milliseconds.  Formatting follows the rules of valstrfduration qualified PRINT/GPRINT."
@@ -10172,7 +10173,7 @@ msgstr "Zīmējiet līniju marķierus kā līniju."
 
 #: include/global_form.php:948
 msgid "Force Rules Legend (--force-rules-legend)"
-msgstr "Force Rules Legend (--force-rules-legend)"
+msgstr "Piespiest noteikumu leģendu (--force-rules-legend)"
 
 #: include/global_form.php:951
 msgid "Force the generation of HRULE and VRULE legends."
@@ -10344,7 +10345,7 @@ msgstr "Ja tika izvēlēta LĪNIJA, šeit norādiet līnijas platumu. Ir jāiek�
 
 #: include/global_form.php:1120
 msgid "Dashes (dashes[=on_s[,off_s[,on_s,off_s]...]])"
-msgstr "Svītras (domuzīmes[=on_s[,off_s[,on_s,off_s]...]])"
+msgstr "Svītras (dashes[=on_s[,off_s[,on_s,off_s]...]])"
 
 #: include/global_form.php:1125
 msgid "The dashes modifier enables dashed line style."
@@ -10352,7 +10353,7 @@ msgstr "Domuzīmju modifikators iespējo pārtraukto līniju stilu."
 
 #: include/global_form.php:1128
 msgid "Dash Offset (dash-offset=offset)"
-msgstr "Domuzīmes nobīde (dash-offset=nobīde)"
+msgstr "Domuzīmes nobīde (dash-offset=offset)"
 
 #: include/global_form.php:1133 include/global_form.php:1141
 msgid "The dash-offset parameter specifies an offset into the pattern at which the stroke begins."
@@ -10470,7 +10471,8 @@ msgstr "Ja ierīce nedarbojas, izmantojiet šo SNMP opciju kopu, lai mēģinātu
 
 #: include/global_form.php:1344
 msgid "The type of ping packet to sent.  <br><i>NOTE: ICMP on Linux/UNIX requires root privileges.</i>  <br><i>NOTE: TCP Ping Closed - Even if the tcp ping is not successful, the device can be considered UP.</i>"
-msgstr "Nosūtāmās ping pakotnes veids.<br> <i>PIEZĪME. ICMP operētājsistēmā Linux/UNIX ir nepieciešamas root tiesības.</i>"
+msgstr "Nosūtāmās ping pakotnes veids.<br><i>PIEZĪME. ICMP operētājsistēmā Linux/UNIX ir nepieciešamas root tiesības.</i> <br><i>PIEZĪME. TCP Ping Closed - pat ja TCP ping nav veiksmīgs, ierīce var tikt uzskatīta par UP.</i>"
+
 
 #: include/global_form.php:1381 include/global_form.php:1931
 msgid "Additional Options"
@@ -12512,7 +12514,7 @@ msgstr ""
 
 #: include/global_settings.php:1544
 msgid "Poller Output Not Empty Debouncing"
-msgstr "Poller Output Not Empty Debouncing"
+msgstr "Aptaujātāja netukšas izvades atkārtojumu slāpēšana"
 
 #: include/global_settings.php:1545
 msgid "If you are having issues with some data sources, your Email could be flooded with 'Poller Output Not Empty' warnings.  If this is happening, you can debounce the setting based upon this interval."
@@ -14920,7 +14922,8 @@ msgstr "Fails"
 
 #: lib/clog_webapi.php:541 lib/clog_webapi.php:544
 msgid "Head Lines"
-msgstr "%d rindas"
+msgstr "Sākuma rindas"
+
 
 #: lib/clog_webapi.php:541 lib/clog_webapi.php:544 utilities.php:323
 #: utilities.php:326
@@ -15259,7 +15262,7 @@ msgstr "Lielapjoma pastaigas lielums ir fiksēts uz %d."
 #: lib/data_query.php:935
 #, php-format
 msgid "Executing SNMP get for num of indexes @ '%s' Index Count: %s"
-msgstr "Izpilda SNMP get indeksu skaitam @ '%1$s' Indeksu skaits: %2$s"
+msgstr "Izpilda SNMP get indeksu skaitam @ '%s' Indeksu skaits: %s"
 
 #: lib/data_query.php:937
 msgid "&lt;oid_num_indexes&gt; missing in XML file, 'Index Count Changed' emulated by counting oid_index entries"
@@ -15327,7 +15330,7 @@ msgstr "oid_rewrite pie OID: '%s' jauns OID: '%s'"
 #: lib/data_query.php:1064
 #, php-format
 msgid "Executing SNMP get for data @ '%s' [value='%s']"
-msgstr "Izpilda SNMP get datiem @ '%1$s' [value='%2$s']"
+msgstr "Izpilda SNMP get datiem @ '%s' [value='%s']"
 
 #: lib/data_query.php:1076
 #, php-format
@@ -15417,7 +15420,7 @@ msgstr "Nevarēja parsēt tulkojuma karti (rewrite_value)"
 #: lib/data_query.php:1750
 #, php-format
 msgid "rewrite_value: '%s' => '%s'"
-msgstr "rewrite_value: '%1$s' => '%2$s'"
+msgstr "rewrite_value: '%s' => '%s'"
 
 #: lib/data_query.php:1856
 msgid "Update graph data query cache complete"
@@ -15697,8 +15700,8 @@ msgid ""
 "Reason: %s.\n"
 "See Cacti Log for details."
 msgstr ""
-"Neizdevās sazināties ar attālo aģentu %1$s\n"
-"Iemesls: %2$s.\n"
+"Neizdevās sazināties ar attālo aģentu %s\n"
+"Iemesls: %s.\n"
 "Plašāku informāciju skatiet Cacti žurnālā."
 
 #: lib/functions.php:7247
@@ -15720,8 +15723,8 @@ msgstr "Versija %s %s"
 #, php-format
 msgid "WARNING: Key Cacti Include File \"%s\" missing.  Please locate and replace this file as we checked in \"%s\""
 msgstr ""
-"BRĪDINĀJUMS: trūkst galvenā Cacti iekļaušanas faila \"%1$s\". Lūdzu, "
-"atrodiet un aizstājiet šo failu, kā pārbaudījām mapē \"%2$s\""
+"BRĪDINĀJUMS: trūkst galvenā Cacti iekļaušanas faila \"%s\". Lūdzu, atrodiet "
+"un aizstājiet šo failu, kā pārbaudījām mapē \"%s\""
 
 #: lib/functions.php:8996
 msgid "System Device"
@@ -15941,7 +15944,7 @@ msgstr "Absolūtais maksimums"
 
 #: lib/html.php:2817
 msgid "Dry Run StdDev"
-msgstr "Dry Run StdDev"
+msgstr "Izmēģinājuma palaišanas standartnovirze"
 
 #: lib/html.php:2818
 #, fuzzy
@@ -15950,11 +15953,11 @@ msgstr "Dry Run Variance"
 
 #: lib/html.php:2819
 msgid "Dry Run Gap Fill Range"
-msgstr "Dry Run Gap Fill Range"
+msgstr "Izmēģinājuma palaišanas robu aizpildīšanas diapazons"
 
 #: lib/html.php:2820
 msgid "Dry Run Float Range"
-msgstr "Dry Run Float Range"
+msgstr "Izmēģinājuma palaišanas peldošā komata diapazons"
 
 #: lib/html.php:2821
 msgid "Dry Run Absolute Maximum"
@@ -16521,7 +16524,8 @@ msgstr "Izmantotais faila formāts"
 
 #: lib/html_reports.php:67
 msgid "Choose the custom html wrapper and CSS file to use.  This file contains both html and CSS to wrap around your report.  If it contains more than simply CSS, you need to place a special <REPORT> tag inside of the file.  This format tag will be replaced by the report content.  These files are located in the 'formats' directory."
-msgstr "Izvēlieties pielāgotu HTML noformējuma un CSS failu.  Šis fails satur gan HTML, gan CSS kodu, kas noformē jūsu atskaites izskatu.  Ja tas satur kaut ko vairāk par CSS kodu, tad failā jāievieto īpašs tags <REPORT>.  Šis <REPORT> tags tiks aizstāts ar atskaites saturu.   Šie faili atrodas 'formats' mapē."
+msgstr "Izvēlieties pielāgotu HTML noformējuma un CSS failu.  Šis fails satur gan HTML, gan CSS kodu, kas noformē jūsu atskaites izskatu.  Ja tas satur kaut ko vairāk par CSS kodu, tad failā jāievieto īpašs tags <REPORT>.  Šis formāta tags tiks aizstāts ar atskaites saturu.   Šie faili atrodas 'formats' mapē."
+
 
 #: lib/html_reports.php:72
 msgid "Default Text Font Size"
@@ -18124,7 +18128,7 @@ msgstr "Jūsu Cacti Server tagad tiek instalēts"
 #: lib/installer.php:3165
 #, php-format
 msgid "Spawning background process: %s %s"
-msgstr "Tiek palaists fona process: %1$s %2$s"
+msgstr "Tiek palaists fona process: %s %s"
 
 #: lib/installer.php:3192
 msgid "Complete"
@@ -18836,13 +18840,13 @@ msgstr "RRA failam '%s' ir tik pat CF/soļi (%s, %s) kā '%s'"
 #, php-format
 msgid "The pdp_per_row of '%s' is invalid for RRA '%s' should be '%s'.  Consider deleting and allowing Cacti to re-create RRDfile."
 msgstr ""
-"pdp_per_row vērtība '%1$s' RRA '%2$s' nav derīga, tai jābūt '%3$s'. "
-"Apsveriet iespēju izdzēst un ļaut Cacti atkārtoti izveidot RRD failu."
+"pdp_per_row vērtība '%s' RRA '%s' nav derīga, tai jābūt '%s'. Apsveriet "
+"iespēju izdzēst un ļaut Cacti atkārtoti izveidot RRD failu."
 
 #: lib/rrd.php:3454
 #, php-format
 msgid "The XFF for Cacti RRA id is '%s' but should be '%s'"
-msgstr "Cacti RRA ID XFF vērtība ir '%1$s', bet tai jābūt '%2$s'"
+msgstr "Cacti RRA ID XFF vērtība ir '%s', bet tai jābūt '%s'"
 
 #: lib/rrd.php:3458
 #, php-format
@@ -18877,7 +18881,7 @@ msgstr "Min"
 
 #: lib/rrd.php:3540
 msgid "Max"
-msgstr "Maks"
+msgstr "Maks."
 
 #: lib/rrd.php:3541
 msgid "Last DS"
@@ -19060,7 +19064,7 @@ msgstr ""
 "pirms sistēmā beigsies vieta atmiņas tabulā. Tas tiek darīts divos veidos, "
 "vispirms samazinot izvades kolonnas izmēru līdz pareizajam izmēram. Šī "
 "kolonna atrodas tabulās poller_output un poller_output_boost. Otra lieta, ko "
-"varat darīt, ir piešķirt vairāk atmiņas atmiņas tabulām. Mēs esam patvaļīgi "
+"varat darīt, ir piešķirt papildu atmiņu atmiņas tabulām. Mēs esam patvaļīgi "
 "izvēlējušies ieteicamo sistēmas atmiņas vērtību — 10%%, taču, ja izmantojat "
 "SSD diskdziņus vai jums ir mazāka sistēma, varat ignorēt šo ieteikumu vai "
 "izvēlēties citu krātuves programmu. Varat redzēt paredzamo Performance "
@@ -19096,7 +19100,7 @@ msgid "If your tables have very large indexes, you must operate with the Barracu
 msgstr "Ja jūsu tabulām ir ļoti lieli indeksi, jums ir jādarbojas ar Barracuda innodb_file_format un innodb_large_prefiksu, kas ir vienāds ar 1. Ja to neizdarīsit, spraudņi var nespēt pareizi izveidot tabulas."
 
 #: lib/utility.php:1254
-#, php-format
+#, no-php-format
 msgid "InnoDB will hold as much tables and indexes in system memory as is possible.  Therefore, you should make the innodb_buffer_pool large enough to hold as much of the tables and index in memory.  Checking the size of the /var/lib/mysql/cacti directory will help in determining this value.  We are recommending 25%% of your systems total memory, but your requirements will vary depending on your systems size.  If you database is very large or remote, you can consider increasing this size.  If remote, it can by as high as 80% of the systems memory.  However, cautions must be taken to reduce the swappiness of the system, or to remove swap to keep the system from swapping."
 msgstr ""
 
@@ -19129,9 +19133,9 @@ msgstr "Izmantojot moderno SSD tipa krātuvi, vairāki io pavedieni ir izdevīgi
 #, php-format
 msgid "As of %s %s, the you can control how often %s flushes transactions to disk.  The default is 1 second, but in high I/O systems setting to a value greater than 1 can allow disk I/O to be more sequential"
 msgstr ""
-"No %1$s %2$s varat kontrolēt, cik bieži %3$s izskalo darījumus diskā. "
-"Noklusējums ir 1 sekunde, bet augstās I/O sistēmās, iestatot vērtību, kas "
-"lielāka par 1, diska ievade/izvade var būt vairāk secīga"
+"No %s %s varat kontrolēt, cik bieži %s izskalo darījumus diskā. Noklusējums "
+"ir 1 sekunde, bet augstās I/O sistēmās, iestatot vērtību, kas lielāka par 1, "
+"diska ievade/izvade var būt vairāk secīga"
 
 #: lib/utility.php:1303
 msgid "With modern SSD type storage, having multiple read io threads is advantageous for applications with high io characteristics.  Depending on your MariaDB/MySQL versions, this value can go as high as 64.  But try to keep the number less than your total SMT threads on the database server."
@@ -19500,7 +19504,7 @@ msgstr "OID"
 
 #: managers.php:586
 msgid "Kind"
-msgstr "Laipni"
+msgstr "Veids"
 
 #: managers.php:587 utilities.php:2014
 msgid "Max-Access"
@@ -19884,7 +19888,8 @@ msgstr "Vienas vai vairāku paku paraksts nav uzticams.<br>"
 #: package_import.php:762
 #, php-format
 msgid "<b>Author:</b> &lt;%s&gt; %s.<br>"
-msgstr "<b>Autors:</b> <%s> %s.<br>"
+msgstr "<b>Autors:</b> &lt;%s&gt; %s.<br>"
+
 
 #: package_import.php:766
 #, php-format
@@ -20895,8 +20900,7 @@ msgstr "BRĪDINĀJUMS: Pollera izvades tabula nav tukša pollera ID %d. Problēm
 #, php-format
 msgid "ERROR: The spine path: %s is invalid for Poller[%d].  Poller can not continue!"
 msgstr ""
-"KĻŪDA: spine ceļš: %1$s nav derīgs Poller[%2$d].  Poller nevar turpināt "
-"darbu!"
+"KĻŪDA: spine ceļš: %s nav derīgs Poller[%d].  Poller nevar turpināt darbu!"
 
 #: poller.php:819
 #, php-format
@@ -20994,7 +20998,7 @@ msgstr "Gadījumos, kad jums jāveic atkļūdošana tikai vienam datu kolektoram
 
 #: pollers.php:89 sites.php:119
 msgid "TimeZone"
-msgstr "Laika zona"
+msgstr "Laika josla"
 
 #: pollers.php:90
 msgid "The TimeZone for the Data Collector."
@@ -21359,7 +21363,7 @@ msgstr "Resursdatora apraksts"
 
 #: rrdcheck.php:163
 msgid "Local Data ID"
-msgstr "Lokālo datu ID"
+msgstr "Lokālais datu ID"
 
 #: rrdcheck.php:168
 msgid "Message"
@@ -21943,7 +21947,7 @@ msgstr "Datu vaicājumi nav atrasti"
 
 #: support.php:503 support.php:650
 msgid "Cacti Poller"
-msgstr "Cacti Poller"
+msgstr "Cacti aptaujātājs"
 
 #: support.php:504
 msgid "Cacti Process"
@@ -23314,7 +23318,8 @@ msgstr "Meklēšanas filtrs"
 
 #: user_domains.php:439
 msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>\"(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))\"</i> or for OpenLDAP: <i>\"(&(objectClass=account)(uid=&lt;username&gt))\"</i>.  \"&lt;username&gt\" is replaced with the username that was supplied at the login prompt."
-msgstr "Meklēšanas filtrs, ko izmantot, lai atrastu lietotāju LDAP direktorijā, piemēram, logiem: <i>&quot;(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;lietotājvārds&gt;*))&quot;</i> vai OpenLDAP: <i>&quot;(&amp;(objectClass =konts)(uid=&lt;lietotājvārds&gt;))&quot;</i> . &quot;&lt;lietotājvārds&gt;&quot; tiek aizstāts ar lietotājvārdu, kas tika norādīts pieteikšanās uzvednē."
+msgstr "Meklēšanas filtrs, ko izmantot, lai atrastu lietotāju LDAP direktorijā, piemēram, logiem: <i>\"(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;lietotājvārds&gt;*))\"</i> vai OpenLDAP: <i>\"(&amp;(objectClass =konts)(uid=&lt;lietotājvārds&gt;))\"</i> . \"&lt;lietotājvārds&gt;\" tiek aizstāts ar lietotājvārdu, kas tika norādīts pieteikšanās uzvednē."
+
 
 #: user_domains.php:445
 msgid "Search Distinguished Name (DN)"
@@ -23858,7 +23863,7 @@ msgstr ""
 
 #: utilities.php:1260
 msgid "Boost Utilities"
-msgstr "Boost Utilities"
+msgstr "Boost rīki"
 
 #: utilities.php:1261
 msgid "View Boost Status"
@@ -24074,9 +24079,9 @@ msgstr "Procesi: %d"
 #, php-format
 msgid "Status: <span class=\"deviceUp\"><b>Running</b></span>, Remaining: %s (dses), CurrentRuntime: %s (secs), PrevRuntime: %s (secs), PrevProcessed: %10s (ds rows)"
 msgstr ""
-"Statuss: <span class=\"deviceUp\"><b>Darbojas</b></span>, Atlicis: %1$s ("
-"datu avoti), Pašreizējais izpildes laiks: %2$s (sek.), Iepriekšējais "
-"izpildes laiks: %3$s (sek.), Iepriekš apstrādāts: %4$10s (datu avota rindas)"
+"Statuss: <span class=\"deviceUp\"><b>Darbojas</b></span>, Atlicis: %s (datu "
+"avoti), Pašreizējais izpildes laiks: %s (sek.), Iepriekšējais izpildes laiks:"
+" %s (sek.), Iepriekš apstrādāts: %10s (datu avota rindas)"
 
 #: utilities.php:1781
 #, php-format

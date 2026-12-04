@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-11-25 10:19+0000\n"
+"PO-Revision-Date: 2026-11-26 19:34+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Swedish <https://translate.cacti.net/projects/cacti/core/sv/>"
 "\n"
@@ -1234,7 +1234,7 @@ msgstr "Aktiverad"
 
 #: auth_profile.php:604
 msgid "Enabling..."
-msgstr "Aktiverar ..."
+msgstr "Aktiverar …"
 
 #: auth_profile.php:697
 msgid "Private Data Cleared"
@@ -2287,7 +2287,7 @@ msgstr "Veckodagar"
 
 #: automation_networks.php:912 automation_networks.php:970
 msgid "What Day(s) of the week will this Network Range be discovered."
-msgstr "Vilka veckodagar ska nätverksintervallet genomsökas?."
+msgstr "Veckodagar då nätverksintervallet ska genomsökas."
 
 #: automation_networks.php:914 automation_networks.php:972
 #: include/global_arrays.php:2080
@@ -2330,7 +2330,7 @@ msgstr "Årets månader"
 
 #: automation_networks.php:928
 msgid "What Months(s) of the Year will this Network Range be discovered."
-msgstr "Vilka månader ska nätverksintervallet genomsökas?."
+msgstr "Månader då nätverksintervallet ska genomsökas."
 
 #: automation_networks.php:930 include/global_arrays.php:2034
 msgid "January"
@@ -2386,7 +2386,7 @@ msgstr "Månadens dagar"
 
 #: automation_networks.php:949
 msgid "What Day(s) of the Month will this Network Range be discovered."
-msgstr "Vilka dagar i månaden ska nätverksintervallet genomsökas?."
+msgstr "Dagar i månaden då nätverksintervallet ska genomsökas."
 
 #: automation_networks.php:950 automation_networks.php:962
 msgid "Last"
@@ -2398,7 +2398,7 @@ msgstr "Veckor i månaden"
 
 #: automation_networks.php:957
 msgid "What Week(s) of the Month will this Network Range be discovered."
-msgstr "Vilka veckor i månaden ska nätverksintervallet genomsökas?."
+msgstr "Veckor i månaden då nätverksintervallet ska genomsökas."
 
 #: automation_networks.php:959
 msgid "First"
@@ -4985,13 +4985,13 @@ msgstr[1] "Följande grafer använder dessa datakällor."
 #: data_sources.php:551
 msgid "Leave the Graph Untouched"
 msgid_plural "Leave all Graphs untouched."
-msgstr[0] "Lämna grafen orörd."
+msgstr[0] "Lämna grafen orörd"
 msgstr[1] "Lämna alla grafer orörda."
 
 #: data_sources.php:555
 msgid "Delete all Graph Items that reference this Data Source."
 msgid_plural "Delete all Graph Items that reference these Data Sources"
-msgstr[0] "Ta bort alla grafobjekt som refererar till denna datakälla"
+msgstr[0] "Ta bort alla grafobjekt som refererar till denna datakälla."
 msgstr[1] "Ta bort alla grafobjekt som hänvisar till dessa datakällor"
 
 #: data_sources.php:559
@@ -6536,19 +6536,19 @@ msgstr "Välj alla rader"
 #: graphs_new.php:678
 #, php-format
 msgid "Error Parsing Data Query Resource XML file for Data Query '%s' with id of '%s'"
-msgstr "Fel vid tolkning av XML-resursfilen för datafrågan ”%1$s” med ID ”%2$s”"
+msgstr "Fel vid tolkning av XML-resursfilen för datafrågan ”%s” med ID ”%s”"
 
 #: graphs_new.php:695
 #, php-format
 msgid "Error Parsing Data Query Resource XML file for Data Query '%s' with id '%s'.  Field Name '%s' missing a 'direction' attribute"
 msgstr ""
-"Fel vid tolkning av XML-resursfilen för datafrågan ”%1$s” med ID ”%2$s”. "
-"Fältet ”%3$s” saknar attributet ”direction”"
+"Fel vid tolkning av XML-resursfilen för datafrågan ”%s” med ID ”%s”. Fältet "
+"”%s” saknar attributet ”direction”"
 
 #: graphs_new.php:699
 #, php-format
 msgid "Error Parsing Data Query Resource XML file for Data Query '%s' with id '%s'"
-msgstr "Fel vid tolkning av XML-resursfilen för datafrågan ”%1$s” med ID ”%2$s”"
+msgstr "Fel vid tolkning av XML-resursfilen för datafrågan ”%s” med ID ”%s”"
 
 #: graphs_new.php:740
 #, php-format
@@ -9958,7 +9958,7 @@ msgstr "Insamlingsintervall"
 
 #: include/global_form.php:234
 msgid "The frequency that data will be collected from the Data Source?"
-msgstr "Hur ofta data ska samlas in från datakällan"
+msgstr "Hur ofta ska data samlas in från datakällan?"
 
 #: include/global_form.php:242
 msgid "How long can data be missing before RRDtool records unknown data.  Increase this value if your Data Source is unstable and you wish to carry forward old data rather than show gaps in your graphs.  This value is multiplied by the X-Files Factor to determine the actual amount of time."
@@ -10196,7 +10196,8 @@ msgstr "Välj ett unikt namn för denna datadel i RRD-filen."
 
 #: include/global_form.php:638
 msgid "Minimum Value (\"U\" for No Minimum)"
-msgstr "Minsta värde (&quot;U&quot; för inget minimum)"
+msgstr "Minsta värde (\"U\" för inget minimum)"
+
 
 #: include/global_form.php:643
 msgid "The minimum value of data that is allowed to be collected."
@@ -10204,7 +10205,8 @@ msgstr "Minsta värdet på data som får samlas in."
 
 #: include/global_form.php:646
 msgid "Maximum Value (\"U\" for No Maximum)"
-msgstr "Högsta värde (&quot;U&quot; för ingen övre gräns)"
+msgstr "Högsta värde (\"U\" för ingen övre gräns)"
+
 
 #: include/global_form.php:651
 msgid "The maximum value of data that is allowed to be collected."
@@ -10220,9 +10222,8 @@ msgstr "Hur data representeras i RRA."
 
 #: include/global_form.php:666
 msgid "The maximum amount of time that can pass before data is entered as 'unknown'. (Usually 2x300=600)"
-msgstr ""
-"Den längsta tid som får gå innan data registreras som &quot;okända&quot;. ("
-"Vanligen 2 × 300 = 600)"
+msgstr "Den längsta tid som får gå innan data registreras som \"okända\". (Vanligen 2 × 300 = 600)"
+
 
 #: include/global_form.php:672 lib/html_utility.php:335
 msgid "Not Selected"
@@ -10420,9 +10421,8 @@ msgstr "Enhetsexponent (--units-exponent)"
 
 #: include/global_form.php:854
 msgid "What unit Cacti should use on the Y-axis. Use 3 to display everything in \"k\" or -6 to display everything in \"u\" (micro)."
-msgstr ""
-"Vilken enhet Cacti ska använda på y-axeln. Använd 3 för att visa allt i "
-"&quot;k&quot; eller -6 för att visa allt i &quot;u&quot; (mikro)."
+msgstr "Vilken enhet Cacti ska använda på y-axeln. Använd 3 för att visa allt i \"k\" eller -6 för att visa allt i \"u\" (mikro)."
+
 
 #: include/global_form.php:858
 msgid "Unit Length (--units-length &lt;length&gt;)"
@@ -11928,7 +11928,8 @@ msgstr "”Har grafer” och ”Har datakällor” markerade"
 
 #: include/global_settings.php:492
 msgid "Should the Has Graphs and Has Data Sources be Checked by Default."
-msgstr "Ska ”Har grafer” och ”Har datakällor” vara markerade som standard?."
+msgstr ""
+"Anger om ”Har grafer” och ”Har datakällor” ska vara markerade som standard."
 
 #: include/global_settings.php:497 lib/installer.php:2994 support.php:1218
 #: support.php:1223
@@ -14075,7 +14076,7 @@ msgstr "Maximal körtid för RRD-uppdateringsskript"
 msgid "If the boost poller exceeds this runtime, a warning will be placed in the cacti log,"
 msgstr ""
 "Om Boost-processen överskrider denna körtid skrivs en varning till Cactis "
-"logg.,"
+"logg"
 
 #: include/global_settings.php:2377
 msgid "Enable Direct Population of Boost Table"
@@ -16022,7 +16023,7 @@ msgstr "Ogiltigt fält &lt;index_order&gt;%s&lt;/index_order&gt;"
 msgid "Must contain &lt;direction&gt;input&lt;/direction&gt; or &lt;direction&gt;input-output&lt;/direction&gt; fields only"
 msgstr ""
 "Får endast innehålla fälten &lt;direction&gt;input&lt;/direction&gt; eller "
-"&lt;direction&gt;input-output&lt;/direction&gt"
+"&lt;direction&gt;input-output&lt;/direction&gt;"
 
 #: lib/data_query.php:686
 msgid "Data Query returned no indexes."
@@ -16081,7 +16082,7 @@ msgstr "Klicka för att visa datafrågans utdata för fältet ”%s”"
 #: lib/data_query.php:741
 #, php-format
 msgid "Sort field returned no data for field name %s, skipping"
-msgstr "Sorteringsfältet returnerade inga data för fältnamnet %s. Hoppar över"
+msgstr "Sorteringsfältet returnerade inga data för fältnamnet %s, hoppar över"
 
 #: lib/data_query.php:743
 #, php-format
@@ -16616,8 +16617,8 @@ msgstr "Version %s %s"
 #, php-format
 msgid "WARNING: Key Cacti Include File \"%s\" missing.  Please locate and replace this file as we checked in \"%s\""
 msgstr ""
-"VARNING: Den viktiga Cacti-inkluderingsfilen ”%1$s” saknas. Leta reda på och "
-"återställ filen. Följande sökvägar kontrollerades: ”%2$s”"
+"VARNING: Den viktiga Cacti-inkluderingsfilen ”%s” saknas. Leta reda på och "
+"återställ filen. Följande sökvägar kontrollerades: ”%s”"
 
 #: lib/functions.php:8996
 msgid "System Device"
@@ -18848,8 +18849,8 @@ msgstr ""
 #: lib/installer.php:2683
 msgid "If your devices require a different set of options to be used first, you may define them below and they will be utilized before the defaults"
 msgstr ""
-"Om enheterna först kräver andra alternativ kan du ange dem nedan. De används "
-"då före standardalternativen"
+"Om enheterna först kräver andra alternativ kan du ange dem nedan så används "
+"de före standardalternativen"
 
 #: lib/installer.php:2684
 msgid "All options may be adjusted post installation"
@@ -18908,11 +18909,8 @@ msgstr ""
 
 #: lib/installer.php:2753
 msgid "Please select the Device Templates that you wish to use after the Install.  If you Operating System is Windows, you need to ensure that you select the 'Windows Device' Template.  If your Operating System is Linux/UNIX, make sure you select the 'Local Linux Machine' Device Template."
-msgstr ""
-"Var god välj Enhetsmallar som du vill använda efter Installera. Om "
-"operativsystemet är Windows måste du se till att du väljer &quot;Windows "
-"Device&quot; -mall. Om ditt operativsystem är Linux / UNIX, se till att du "
-"väljer &quot;Local Linux Machine&quot; Device Template."
+msgstr "Var god välj Enhetsmallar som du vill använda efter Installera. Om operativsystemet är Windows måste du se till att du väljer \"Windows Device\" -mall. Om ditt operativsystem är Linux / UNIX, se till att du väljer \"Local Linux Machine\" Device Template."
+
 
 #: lib/installer.php:2759 package.php:793 package_import.php:1040
 msgid "Homepage"
@@ -19408,7 +19406,7 @@ msgstr "Installationen avbröts eftersom licensavtalet inte godkändes"
 #: lib/installer.php:3920
 #, php-format
 msgid "Background was already started at %s, this attempt at %s was skipped"
-msgstr "Bakgrundsprocessen startades redan %1$s. Försöket %2$s hoppades över"
+msgstr "Bakgrundsprocessen startades redan %s. Försöket %s hoppades över"
 
 #: lib/installer.php:3946
 #, php-format
@@ -20261,7 +20259,7 @@ msgstr ""
 "problem med att skapa tabeller."
 
 #: lib/utility.php:1254
-#, php-format
+#, no-php-format
 msgid "InnoDB will hold as much tables and indexes in system memory as is possible.  Therefore, you should make the innodb_buffer_pool large enough to hold as much of the tables and index in memory.  Checking the size of the /var/lib/mysql/cacti directory will help in determining this value.  We are recommending 25%% of your systems total memory, but your requirements will vary depending on your systems size.  If you database is very large or remote, you can consider increasing this size.  If remote, it can by as high as 80% of the systems memory.  However, cautions must be taken to reduce the swappiness of the system, or to remove swap to keep the system from swapping."
 msgstr ""
 "InnoDB håller så många tabeller och index i systemminnet som möjligt. Därför "
@@ -20314,9 +20312,9 @@ msgstr ""
 #, php-format
 msgid "As of %s %s, the you can control how often %s flushes transactions to disk.  The default is 1 second, but in high I/O systems setting to a value greater than 1 can allow disk I/O to be more sequential"
 msgstr ""
-"Från och med %1$s %2$s kan du styra hur ofta %3$s skriver transaktioner till "
-"disk. Standardvärdet är 1 sekund, men i system med hög I/O-belastning kan "
-"ett högre värde göra diskskrivningarna mer sekventiella"
+"Från och med %s %s kan du styra hur ofta %s skriver transaktioner till disk. "
+"Standardvärdet är 1 sekund, men i system med hög I/O-belastning kan ett "
+"högre värde göra diskskrivningarna mer sekventiella"
 
 #: lib/utility.php:1303
 msgid "With modern SSD type storage, having multiple read io threads is advantageous for applications with high io characteristics.  Depending on your MariaDB/MySQL versions, this value can go as high as 64.  But try to keep the number less than your total SMT threads on the database server."
@@ -20633,7 +20631,7 @@ msgstr "Automatisk siduppdatering"
 
 #: links.php:585
 msgid "How often do you wish this page to be refreshed automatically."
-msgstr "Hur ofta ska sidan uppdateras automatiskt?."
+msgstr "Anger hur ofta den här sidan ska uppdateras automatiskt."
 
 #: links.php:593
 #, php-format
@@ -20945,7 +20943,7 @@ msgid "Some Packages require additional changes outside of Cacti's scope such as
 msgstr ""
 "Vissa paket kräver ytterligare ändringar utanför Cactis räckvidd, t.ex. att "
 "konfigurera ett SNMP-agenttillägg på de enheter som ska övervakas.  Du bör "
-"lägga till dessa instruktioner här."
+"lägga till dessa instruktioner här..."
 
 #: package.php:781
 msgid "Author Information"
@@ -21830,9 +21828,8 @@ msgstr "Datum då insticksmodulen senast installerades eller uppgraderades."
 
 #: plugins.php:1135 plugins.php:1212
 msgid "Actions available include 'Install', 'Activate', 'Disable', 'Enable', 'Uninstall'."
-msgstr ""
-"Tillgängliga åtgärder inkluderar &quot;Installera&quot;, &quot;Aktivera&quot;"
-", &quot;Inaktivera&quot;, &quot;Aktivera&quot;, &quot;Avinstallera&quot;."
+msgstr "Tillgängliga åtgärder inkluderar \"Installera\", \"Aktivera\", \"Inaktivera\", \"Aktivera\", \"Avinstallera\"."
+
 
 #: plugins.php:1153
 msgid "The status of this Plugin."
@@ -23562,13 +23559,13 @@ msgid "Max Total Memory Possible"
 msgstr "Största möjliga totala minne"
 
 #: support.php:1594
-#, php-format
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr ""
-"Minska minnet för MySQL/MariaDB till mindre än 80% av systemminnet. Bevara "
-"ytterligare cacheminne för RRD-filer om databasen finns på samma system som "
-"RRD-filerna. Se Kärn- och klientsummor nedan för en förklaring av "
-"beräkningsmetoden."
+"Minska MySQL/MariaDB-minnet till mindre än 80 % av systemminnet. Reservera "
+"ytterligare cacheminne för RRD-filer om databasen och RRD-filerna finns på "
+"samma system. Se de totala värdena för kärna och klienter nedan för en "
+"förklaring av beräkningsmetoden."
 
 #: support.php:1612 support.php:1617 support.php:1645
 msgid "Max Core Memory Possible"
@@ -24480,7 +24477,8 @@ msgstr "Inaktivera användardomäner"
 
 #: user_domains.php:240
 msgid "Click 'Continue' to Enable the following User Domain."
-msgstr "Klicka på &quot;Fortsätt&quot; för att aktivera följande användardomän."
+msgstr "Klicka på \"Fortsätt\" för att aktivera följande användardomän."
+
 
 #: user_domains.php:241
 msgid "Click 'Continue' to Enable following User Domains."
@@ -24496,9 +24494,8 @@ msgstr "Aktivera användardomäner"
 
 #: user_domains.php:246
 msgid "Click 'Continue' to make the following the following User Domain the default one."
-msgstr ""
-"Klicka på &quot;Fortsätt&quot; för att göra följande följande användardomän "
-"som standard."
+msgstr "Klicka på \"Fortsätt\" för att göra följande följande användardomän som standard."
+
 
 #: user_domains.php:247
 msgid "Make Selected Domain Default"
@@ -24597,15 +24594,8 @@ msgstr "Läge"
 
 #: user_domains.php:382
 msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN)."
-msgstr ""
-"Läge vilken Cacti försöker autentisera mot LDAP-servern. <blockquote> "
-"<i>Ingen sökning</i> - <i>Sökning utan</i> Distinguished Name (DN) sker, "
-"försök bara binda med det angivna Distinguished Name-formatet (DN). <br><br> "
-"<i>Anonym Sökning</i> - Försök att söka efter användarnamn mot LDAP-katalog "
-"via anonym bindning för att hitta användarna Distinguished Name (DN). "
-"<br><br> <i>Särskild</i> sökning - Försök söka efter användarnamn mot LDAP-"
-"katalog via Specifikt Distinguished Name (DN) och Specifikt lösenord för "
-"bindning för att hitta användarnas Distinguished Name (DN)."
+msgstr "Läge vilken Cacti försöker autentisera mot LDAP-servern. <blockquote> <i>Ingen sökning</i> - Sökning utan Distinguished Name (DN) sker, försök bara binda med det angivna Distinguished Name-formatet (DN). <br><br> <i>Anonym Sökning</i> - Försök att söka efter användarnamn mot LDAP-katalog via anonym bindning för att hitta användarna Distinguished Name (DN). <br><br> <i>Särskild</i> sökning - Försök söka efter användarnamn mot LDAP-katalog via Specifikt Distinguished Name (DN) och Specifikt lösenord för bindning för att hitta användarnas Distinguished Name (DN)."
+
 
 #: user_domains.php:388
 msgid "Distinguished Name (DN)"

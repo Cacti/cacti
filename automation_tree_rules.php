@@ -317,10 +317,8 @@ function form_save() : void {
 		$save['operator']  = CactiValidator::validateInput((isrv('operator') ? gnrv('operator') : ''), 'operator', [new Assert\Regex('/^[0-9]+$/')], 3);
 		$save['pattern']   = CactiValidator::validateInput((isrv('pattern') ? gnrv('pattern') : ''), 'pattern', [], 3);
 
-		// Test for SQL injections
-		$field_name = str_replace(['ht.', 'h.', 'gt.'], '', $save['field']);
-
-		if (!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name)) {
+		// Test for SQL injections and sensitive credential columns
+		if (!cacti_automation_rule_field_is_valid($save['field'])) {
 			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Tree automation'), MESSAGE_LEVEL_ERROR);
 
 			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Tree automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
@@ -365,27 +363,25 @@ function form_save() : void {
 
 		$automation_graph_rule_item_id = null;
 
-		$field_name = str_replace(['ht.', 'h.', 'gt.', 'gtg.'], '', $save['field']);
+		if (cacti_automation_is_sensitive_host_field($save['field'])) {
+			raise_message('sql_injection', __('Invalid or restricted field specified in Graph Tree automation'), MESSAGE_LEVEL_ERROR);
 
-		$exists = db_fetch_cell_prepared('SELECT field_name
-			FROM host_snmp_cache
-			WHERE field_name = ?
-			LIMIT 1',
-			[$field_name]);
+			cacti_log(sprintf('ERROR: Restricted credential field specified in Graph Tree Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
 
-		if (!$exists) {
-			// check the case where there is no entry in the host_snmp_cache table yet
-			if ("'$field_name'" != db_qstr($field_name)) {
-				if (!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name) && !db_column_exists('graph_templates_graph', $field_name)) {
-					raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph Tree automation'), MESSAGE_LEVEL_ERROR);
+			header('Location: automation_tree_rules.php?header=false&action=edit&id=' . grv('id'));
 
-					cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Tree Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
+			exit;
+		}
 
-					header('Location: automation_tree_rules.php?header=false&action=edit&id=' . get_request_var('id'));
+		// a site, device, template or cached data query field the rule editor offers
+		if ($save['field'] != AUTOMATION_TREE_ITEM_TYPE_STRING && $save['field'] !== '' && !cacti_automation_rule_field_is_valid($save['field'])) {
+			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph Tree automation'), MESSAGE_LEVEL_ERROR);
 
-					exit;
-				}
-			}
+			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Tree Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
+
+			header('Location: automation_tree_rules.php?header=false&action=edit&id=' . grv('id'));
+
+			exit;
 		}
 
 		if (!is_error_message()) {
@@ -414,6 +410,8 @@ function automation_tree_rules_form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -859,7 +857,7 @@ function automation_tree_rules_edit() : void {
 		$('#show_device_sql').click(function(event) {
 			event.stopPropagation();
 			$('#sql_device_query').dialog({
-				'title': '<?php print __('SQL Debug Output'); ?>',
+				'title': <?php print json_encode(__('SQL Debug Output')); ?>,
 				'autoOpen': true,
 				'width': 700
 			});
@@ -868,7 +866,7 @@ function automation_tree_rules_edit() : void {
 		$('#show_sql').click(function(event) {
 			event.stopPropagation();
 			$('#sql_query').dialog({
-				'title': '<?php print __('SQL Debug Output'); ?>',
+				'title': <?php print json_encode(__('SQL Debug Output')); ?>,
 				'autoOpen': true,
 				'width': 700
 			});
@@ -901,14 +899,14 @@ function automation_tree_rules_edit() : void {
 			if (automationLeafTypeNew == 3) {
 				var automationLeafTypeButtons = {
 					'Yes': {
-						text: '<?php print __('Yes'); ?>',
+						text: <?php print json_encode(__('Yes')); ?>,
 						id: 'btnAutomationLeafTypeYes',
 						click: function() {
 							applyTreeChange('change_leaf',true);
 						}
 					},
 					'No': {
-						text: '<?php print __('No'); ?>',
+						text: <?php print json_encode(__('No')); ?>,
 						id: 'btnAutomationLeafTypeNo',
 						click: function() {
 							$(this).dialog('close');
@@ -922,13 +920,13 @@ function automation_tree_rules_edit() : void {
 					}
 				};
 
-				var automationLeafTypeTitle = '<?php print __('Change Leaf Type'); ?>';
+				var automationLeafTypeTitle = <?php print json_encode(__('Change Leaf Type')); ?>;
 				var automationLeafTypeContainer = '<div id="automationLeafTypeContainer" style="display:none">' +
 					'<p style="display:table-cell;overflow:auto"> ' +
-					'<b><?php print __('WARNING:'); ?></b>' +
-					'<?php print __('You are changing the leaf type to "Device" which does not support Graph-based object matching/creation.'); ?>' +
-					'<?php print __('By changing the leaf type, all invalid rules will be automatically removed and will not be recoverable.'); ?> <br/><br/>' +
-					'<?php print __('Are you sure you wish to continue?'); ?>' +
+					'<b>' + <?php print json_encode(__('WARNING:')); ?> + '</b>' +
+					<?php print json_encode(__('You are changing the leaf type to "Device" which does not support Graph-based object matching/creation.')); ?> +
+					<?php print json_encode(__('By changing the leaf type, all invalid rules will be automatically removed and will not be recoverable.')); ?> + ' <br/><br/>' +
+					<?php print json_encode(__('Are you sure you wish to continue?')); ?> +
 					'</p>' +
 					'</div>';
 

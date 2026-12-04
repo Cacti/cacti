@@ -208,7 +208,7 @@ function host_reindex() : void {
 	$start = microtime(true);
 
 	$host_id = gfrv('host_id');
-	shell_exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_CLI . '/poller_reindex_hosts.php') . ' --qid=all --id=' . $host_id);
+	shell_exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_CLI . '/poller_reindex_hosts.php') . ' --qid=all --id=' . cacti_escapeshellarg((string) $host_id));
 
 	$end = microtime(true);
 
@@ -339,6 +339,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -1041,8 +1043,8 @@ function host_edit() : void {
 					</div>
 					<div class='cactiTableButton'>
 						<span>
-							<a class='linkCopyDark cactiTableCopy ti ti-copy' id='copyToClipboard<?php print $dbg_copy_uid; ?>' title='<?php print __('Copy All Data to Clipboard'); ?>'></a>
-							<a id='dbghide' class='ti ti-trash' href='#' title='<?php print __('Remove Debug Output'); ?>'></a>
+							<a class='linkCopyDark cactiTableCopy ti ti-copy' id='copyToClipboard<?php print $dbg_copy_uid; ?>' title='<?php print __esc('Copy All Data to Clipboard'); ?>'></a>
+							<a id='dbghide' class='ti ti-trash' href='#' title='<?php print __esc('Remove Debug Output'); ?>'></a>
 						</span>
 					</div>
 				</div>
@@ -1482,7 +1484,7 @@ function device_javascript(bool $hasHost = true) : void {
 					hostInfoHeight = $('.hostInfoHeader').height();
 				});
 			} else {
-					$('#ping_results').html('<?php print __('Device Status will appear once created'); ?>');
+					$('#ping_results').html(<?php print json_encode(__esc('Device Status will appear once created')); ?>);
 			}
 		});
 

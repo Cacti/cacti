@@ -260,7 +260,7 @@ function display_settings() : void {
 	var smtpPath       = '';
 	var currentTab     = '<?php print $current_tab; ?>';
 	var dataCollectors = '<?php print $data_collectors; ?>';
-	var permsTitle     = '<?php print __esc('Changing Permission Model Warning'); ?>';
+	var permsTitle     = <?php print json_encode(__('Changing Permission Model Warning')); ?>;
 	var permsHeader    = <?php print cacti_js_encode(__esc('Changing Permission Model will alter a users effective Graph ' .
 		'permissions.')); ?>;
 	var permsMessage   = <?php print cacti_js_encode(__esc('After you change the Graph Permission Model you should audit your ' .
@@ -295,7 +295,7 @@ function display_settings() : void {
 			event.preventDefault();
 
 			if (parseInt($('#cron_interval').val()) < parseInt($('#poller_interval').val())) {
-				$('#message_container').html('<div id="message" class="textError messageBox"><?php print __('Poller Interval must be less than Cron Interval'); ?></div>').show().delay(4000).slideUp('fast', function() {
+				$('#message_container').html('<div id="message" class="textError messageBox">' + <?php print json_encode(__esc('Poller Interval must be less than Cron Interval')); ?> + '</div>').show().delay(4000).slideUp('fast', function() {
 					$('#message_container').empty();
 				});
 				return false;
@@ -359,8 +359,8 @@ function display_settings() : void {
 				}
 			}).trigger('change');
 		} else if (currentTab == 'mail') {
-			$('#row_settings_email_header div.formHeaderText').append('<div id="emailtest" class="emailtest"><?php print __('Send a Test Email'); ?></div>');
-			$('#row_settings_oauth2_header div.formHeaderText').append('<div id="oauth2token" class="emailtest"><?php print __('Generate OAuth2 Refresh Token in new window'); ?></div>');
+			$('#row_settings_email_header div.formHeaderText').append('<div id="emailtest" class="emailtest">' + <?php print json_encode(__esc('Send a Test Email')); ?> + '</div>');
+			$('#row_settings_oauth2_header div.formHeaderText').append('<div id="oauth2token" class="emailtest">' + <?php print json_encode(__esc('Generate OAuth2 Refresh Token in new window')); ?> + '</div>');
 
 			initMail();
 
@@ -371,7 +371,7 @@ function display_settings() : void {
 			$('#emailtest').click(function() {
 				$.get('settings.php?action=send_test')
 					.done(function(data) {
-						$('body').append('<div id="testmail" title="<?php print __esc('Test Email Results'); ?>"></div>');
+						$('body').append($('<div id="testmail"></div>').attr('title', <?php print json_encode(__('Test Email Results')); ?>));
 						$('#testmail').html(data);
 
 						$('#testmail').dialog({
@@ -438,6 +438,10 @@ function display_settings() : void {
 
 			$('#auth_method').change(function() {
 				initAuth();
+			});
+
+			$('#basic_auth_logout').change(function() {
+				initBasicLogout();
 			});
 
 			$('#ldap_mode').change(function() {
@@ -819,6 +823,14 @@ function display_settings() : void {
 		}
 	}
 
+	function initBasicLogout() {
+		if ($('#basic_auth_logout').is(':checked')) {
+			$('#row_basic_auth_logout_url').show();
+		} else {
+			$('#row_basic_auth_logout_url').hide();
+		}
+	}
+
 	function initAuth() {
 		switch($('#auth_method').val()) {
 		case '0': // None
@@ -867,6 +879,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -917,6 +931,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -968,6 +984,8 @@ function display_settings() : void {
 			$('#row_basic_header').show();
 			$('#row_basic_auth_fail_message').show();
 			$('#row_path_basic_mapfile').show();
+			$('#row_basic_auth_logout').show();
+			initBasicLogout();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1019,6 +1037,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1070,6 +1090,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1123,6 +1145,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1376,10 +1400,13 @@ function save_settings() : void {
 						$errors[9]                                  = 9;
 						$continue                                   = false;
 					}
-				} elseif (gnrv($field_name) != '' && !is_valid_pathname(gnrv($field_name))) {
+				}
+
+				if ($continue && gnrv($field_name) != '' && !is_valid_pathname(gnrv($field_name))) {
 					$_SESSION['sess_error_fields'][$field_name] = $field_name;
 					$_SESSION['sess_field_values'][$field_name] = gnrv($field_name);
 					$errors[36]                                 = 36;
+					$continue                                   = false;
 				}
 
 				if ($continue) {

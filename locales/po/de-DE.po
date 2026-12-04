@@ -13,7 +13,7 @@ msgstr ""
 "Project-Id-Version: Cacti German Language File\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-11-25 10:18+0000\n"
+"PO-Revision-Date: 2026-11-26 19:34+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: German <https://translate.cacti.net/projects/cacti/core/de/>\n"
 "Language: de-DE\n"
@@ -829,7 +829,7 @@ msgstr "Graphen mit"
 #: include/global_arrays.php:1499 include/global_form.php:1545
 #: include/global_form.php:1781 lib/html_reports.php:1139 tree.php:1864
 msgid "Graph Template"
-msgstr "Diagrammvorlage"
+msgstr "Graph-Vorlage"
 
 #: aggregate_templates.php:709
 msgid "No Aggregate Templates Found"
@@ -1375,7 +1375,7 @@ msgstr "Betriebsystem"
 
 #: automation_devices.php:343 host.php:1814 include/global_arrays.php:535
 msgid "Uptime"
-msgstr "Laufzeit"
+msgstr "Betriebszeit"
 
 #: automation_devices.php:348 automation_devices.php:659
 #: automation_devices.php:662 include/global_arrays.php:1110 utilities.php:1036
@@ -1467,7 +1467,7 @@ msgstr "Erkannte Geräte löschen"
 #: utilities.php:1710 utilities.php:1721 utilities.php:1744 utilities.php:1790
 #: utilities.php:2034
 msgid "N/A"
-msgstr "Nicht verfügbar"
+msgstr "Nicht zutreffend"
 
 #: automation_graph_rules.php:30 automation_networks.php:34
 #: automation_snmp.php:31 automation_tree_rules.php:30 cdef.php:30
@@ -2210,7 +2210,8 @@ msgstr "Wochentage"
 #: automation_networks.php:912 automation_networks.php:970
 msgid "What Day(s) of the week will this Network Range be discovered."
 msgstr ""
-"An welchem/welchen Wochentag(en) wird dieser Netzwerkbereich ermittelt?."
+"Legt fest, an welchem/welchen Wochentag(en) dieser Netzwerkbereich ermittelt "
+"wird."
 
 #: automation_networks.php:914 automation_networks.php:972
 #: include/global_arrays.php:2080
@@ -2254,8 +2255,8 @@ msgstr "Monate des Jahres"
 #: automation_networks.php:928
 msgid "What Months(s) of the Year will this Network Range be discovered."
 msgstr ""
-"In welchem/welchen Monat(en) des Jahres wird dieser Netzwerkbereich "
-"ermittelt?."
+"Legt fest, in welchem/welchen Monat(en) des Jahres dieser Netzwerkbereich "
+"ermittelt wird."
 
 #: automation_networks.php:930 include/global_arrays.php:2034
 msgid "January"
@@ -2312,7 +2313,8 @@ msgstr "Tage des Monats"
 #: automation_networks.php:949
 msgid "What Day(s) of the Month will this Network Range be discovered."
 msgstr ""
-"An welchem/welchen Tag(en) des Monats wird dieser Netzwerkbereich ermittelt?."
+"Legt fest, an welchem/welchen Tag(en) des Monats dieser Netzwerkbereich "
+"ermittelt wird."
 
 #: automation_networks.php:950 automation_networks.php:962
 msgid "Last"
@@ -2325,8 +2327,8 @@ msgstr "Woche(n) des Monats"
 #: automation_networks.php:957
 msgid "What Week(s) of the Month will this Network Range be discovered."
 msgstr ""
-"In welcher/welchen Woche(n) des Monats wird dieser Netzwerkbereich "
-"ermittelt?."
+"Legt fest, in welcher/welchen Woche(n) des Monats dieser Netzwerkbereich "
+"ermittelt wird."
 
 #: automation_networks.php:959
 msgid "First"
@@ -2556,7 +2558,7 @@ msgstr "Keine Netzwerke gefunden"
 #: support.php:335 support.php:579 support.php:616 utilities.php:372
 #: utilities.php:375 utilities.php:1412
 msgid "Refresh"
-msgstr "Aktualisieren"
+msgstr "Neu laden"
 
 #: automation_networks.php:1542 automation_networks.php:1543
 #: automation_networks.php:1544 automation_networks.php:1545
@@ -3501,7 +3503,7 @@ msgstr "Keine CDEFs"
 
 #: changelog.php:58
 msgid "Highlights"
-msgstr "Highlights"
+msgstr "Hervorhebungen"
 
 #: changelog.php:59
 msgid "Full"
@@ -3626,8 +3628,8 @@ msgstr "Benannte Farbe"
 #: color.php:670
 msgid "Is this color a named color which are read only."
 msgstr ""
-"Handelt es sich bei dieser Farbe um eine benannte Farbe, die "
-"schreibgeschützt ist?."
+"Gibt an, ob es sich bei dieser Farbe um eine benannte, schreibgeschützte "
+"Farbe handelt."
 
 #: color.php:673 color_templates.php:118 include/global_arrays.php:1099
 #: include/global_form.php:2235
@@ -3767,8 +3769,8 @@ msgstr "Farbvorlage [neu]"
 #, php-format
 msgid "Color Template '%s' had %d Aggregate Templates pushed out and %d Non-Templated Aggregates pushed out"
 msgstr ""
-"Für die Farbvorlage '%1$s' wurden %2$d Aggregatvorlagen und %3$d Aggregate "
-"ohne Vorlage übertragen"
+"Für die Farbvorlage '%s' wurden %d Aggregatvorlagen und %d Aggregate ohne "
+"Vorlage übertragen"
 
 #: color_templates.php:764
 #, php-format
@@ -4056,7 +4058,7 @@ msgstr "Problem"
 #: data_debug.php:910
 #, php-format
 msgid "For attribute '%s', issue found '%s'"
-msgstr "Für Attribut '%1$s' wurde ein Problem gefunden: '%2$s'"
+msgstr "Für Attribut '%s' wurde ein Problem gefunden: '%s'"
 
 #: data_debug.php:925
 msgid "Apply Suggested Fixes"
@@ -4463,7 +4465,7 @@ msgstr "Name des Graph Templates"
 
 #: data_queries.php:1143
 msgid "Mapping ID"
-msgstr "Mapping ID"
+msgstr "Zuordnungs-ID"
 
 #: data_queries.php:1168
 msgid "Association Read Only until XML file located"
@@ -4840,19 +4842,19 @@ msgstr[1] "Die folgenden Diagramme verwenden diese Datenquellen."
 #: data_sources.php:551
 msgid "Leave the Graph Untouched"
 msgid_plural "Leave all Graphs untouched."
-msgstr[0] "Lassen Sie das Diagramm unberührt."
+msgstr[0] "Lassen Sie das Diagramm unberührt"
 msgstr[1] "Lassen Sie alle Diagramme unverändert."
 
 #: data_sources.php:555
 msgid "Delete all Graph Items that reference this Data Source."
 msgid_plural "Delete all Graph Items that reference these Data Sources"
-msgstr[0] "Löschen Sie alle Diagrammelemente, die auf diese Datenquelle verweisen"
+msgstr[0] "Löschen Sie alle Diagrammelemente, die auf diese Datenquelle verweisen."
 msgstr[1] "Löschen Sie alle Diagrammelemente, die auf diese Datenquellen verweisen"
 
 #: data_sources.php:559
 msgid "Delete all Graphs that reference this Data Source."
 msgid_plural "Delete all Graphs that reference these Data Sources"
-msgstr[0] "Löschen Sie alle Diagramme, die auf diese Datenquelle verweisen"
+msgstr[0] "Löschen Sie alle Diagramme, die auf diese Datenquelle verweisen."
 msgstr[1] "Löschen Sie alle Diagramme, die auf diese Datenquellen verweisen"
 
 #: data_sources.php:566
@@ -5044,7 +5046,7 @@ msgstr "Fehleranalyse für Datenquellen"
 
 #: data_sources.php:1189
 msgid "RRDtool Tune Info"
-msgstr "RRDtool Tune Info"
+msgstr "RRDtool-Tune-Informationen"
 
 #: data_sources.php:1217 data_templates.php:1329 include/global_form.php:605
 msgid "External"
@@ -5096,7 +5098,9 @@ msgstr "Die interne Datenbank-ID für diese Datenquelle. Nützlich bei der Autom
 
 #: data_sources.php:1658
 msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
-msgstr "Die Anzahl der Diagramme und aggregierten Diagramme, die die Datenquelle verwenden."
+msgstr ""
+"Die Anzahl der Diagramme und aggregierten Diagramme, welche die Datenquelle "
+"verwenden."
 
 #: data_sources.php:1664
 msgid "The frequency that data is collected for this Data Source."
@@ -5458,7 +5462,8 @@ msgstr "%d Sekunden übrig."
 
 #: graph_realtime.php:456
 msgid " seconds left."
-msgstr " %d Sekunden übrig."
+msgstr " Sekunden übrig."
+
 
 #: graph_templates.php:39
 msgid "Change Settings"
@@ -5474,7 +5479,7 @@ msgstr "Schnelle Synchronisierung von Diagrammen"
 
 #: graph_templates.php:339 graph_templates.php:365 graphs.php:568
 msgid "Cur:"
-msgstr "Aktuell:"
+msgstr "Akt.:"
 
 #: graph_templates.php:346 graph_templates.php:372 graphs.php:575
 msgid "Avg:"
@@ -6309,8 +6314,8 @@ msgstr "Fehler beim Parsen der XML-Datei der Datenabfrageressource für die Date
 msgid "Error Parsing Data Query Resource XML file for Data Query '%s' with id '%s'.  Field Name '%s' missing a 'direction' attribute"
 msgstr ""
 "Fehler beim Parsen der XML-Datei der Datenabfrageressource für die "
-"Datenabfrage „%1$s“ mit der ID „%2$s“. Dem Feldnamen „%3$s“ fehlt das "
-"Attribut „direction“"
+"Datenabfrage „%s“ mit der ID „%s“. Dem Feldnamen „%s“ fehlt das Attribut "
+"„direction“"
 
 #: graphs_new.php:699
 #, php-format
@@ -6362,15 +6367,15 @@ msgstr "Als Standard"
 #, php-format
 msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr ""
-"WARNUNG: Cacti-Seite:%1$s für Benutzer:%2$s hat einen schwerwiegenden Fehler "
-"%3$d verursacht!"
+"WARNUNG: Cacti-Seite:%s für Benutzer:%s hat einen schwerwiegenden Fehler %d "
+"verursacht!"
 
 #: help.php:74
 #, php-format
 msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr ""
-"Die Dokumentationsseite '%1$s' konnte nicht erreicht werden. Die Cacti-"
-"Dokumentationswebsite ist nicht erreichbar. Der HTTP-Fehler lautete '%2$s'. "
+"Die Dokumentationsseite '%s' konnte nicht erreicht werden. Die Cacti-"
+"Dokumentationswebsite ist nicht erreichbar. Der HTTP-Fehler lautete '%s'. "
 "Erwägen Sie, eine offizielle Version herunterzuladen, um die neueste "
 "Dokumentation zu erhalten und lokal zu hosten."
 
@@ -6791,7 +6796,7 @@ msgstr ""
 
 #: host.php:1808
 msgid "In State"
-msgstr "Im Staat"
+msgstr "Im Zustand"
 
 #: host.php:1811
 msgid "The amount of time that this Device has been in its current state."
@@ -6799,7 +6804,7 @@ msgstr "Die Zeit, die sich dieses Gerät in seinem aktuellen Zustand befunden ha
 
 #: host.php:1817
 msgid "The current amount of time that the host has been up."
-msgstr "Die aktuelle Zeit, die der Host aktiv war."
+msgstr "Die aktuelle Zeitspanne, in welcher der Host hochgefahren ist."
 
 #: host.php:1820
 msgid "Poll Time"
@@ -7773,7 +7778,8 @@ msgstr "Täglich"
 
 #: include/global_arrays.php:899
 msgid "1 Thread"
-msgstr "1 Faden"
+msgstr "1 Thread"
+
 
 #: include/global_arrays.php:943
 msgid "Cacti Builtin Authentication"
@@ -7867,7 +7873,7 @@ msgstr "Numerische Sortierung"
 
 #: include/global_arrays.php:1032 lib/rrd.php:3508
 msgid "Header"
-msgstr "Header"
+msgstr "Kopfzeile"
 
 #: include/global_arrays.php:1033 include/global_arrays.php:1096
 #: include/global_arrays.php:1830 include/global_arrays.php:1999
@@ -8058,7 +8064,7 @@ msgstr "Pakete erstellen"
 
 #: include/global_arrays.php:1121 package_keys.php:183 package_repos.php:462
 msgid "Repositories"
-msgstr "Repositories"
+msgstr "Repositorys"
 
 #: include/global_arrays.php:1122
 msgid "Public Keys"
@@ -8101,7 +8107,7 @@ msgstr "Systemwerkzeuge"
 
 #: include/global_arrays.php:1132
 msgid "RRDfile Cleaner"
-msgstr "RRDfile Cleaner"
+msgstr "RRD-Datei-Bereinigung"
 
 #: include/global_arrays.php:1133
 msgid "SNMP Managers"
@@ -8186,7 +8192,7 @@ msgstr "Linux-bezogen"
 
 #: include/global_arrays.php:1195
 msgid "Load Balancer"
-msgstr "Load Balancer"
+msgstr "Lastverteiler"
 
 #: include/global_arrays.php:1196
 msgid "Network Switch"
@@ -8590,13 +8596,13 @@ msgstr "%d MByte"
 
 #: include/global_arrays.php:1680
 msgid "1 GByte"
-msgstr "1 GByte"
+msgstr "1 Gigabyte"
 
 #: include/global_arrays.php:1681 include/global_arrays.php:1744
 #: lib/boost.php:62
 #, php-format
 msgid "%s GBytes"
-msgstr "%s GByte"
+msgstr "%s Gigabyte"
 
 #: include/global_arrays.php:1682 include/global_arrays.php:1683
 #: include/global_arrays.php:1745 include/global_arrays.php:1746
@@ -8664,7 +8670,7 @@ msgstr "%s Stunden"
 #: include/global_arrays.php:1743
 #, php-format
 msgid "%d GByte"
-msgstr "%d GByte"
+msgstr "%d Gigabyte"
 
 #: include/global_arrays.php:1751 utilities.php:1656 utilities.php:1657
 #: utilities.php:1706
@@ -9451,7 +9457,7 @@ msgstr "Wählen Sie die SNMP-Version für diesen Host."
 
 #: include/global_form.php:44
 msgid "SNMP Community String"
-msgstr "SNMP-Community-String"
+msgstr "SNMP-Community-Zeichenkette"
 
 #: include/global_form.php:45
 msgid "Fill in the SNMP read community for this device."
@@ -10051,7 +10057,8 @@ msgstr "Welche Einheit soll Cacti auf der Y-Achse verwenden? Verwenden Sie 3, um
 
 #: include/global_form.php:858
 msgid "Unit Length (--units-length &lt;length&gt;)"
-msgstr "Einheitenlänge (--units-length <Länge>)"
+msgstr "Einheitenlänge (--units-length &lt;Länge&gt;)"
+
 
 #: include/global_form.php:863
 msgid "How many digits should RRDtool assume the y-axis labels to be? You may have to use this option to make enough space once you start fiddling with the y-axis labeling."
@@ -10085,7 +10092,8 @@ msgstr "Achsenoptionen"
 
 #: include/global_form.php:883
 msgid "Right Axis (--right-axis &lt;scale:shift&gt;)"
-msgstr "Rechte Achse (--right-axis <scale:shift>)"
+msgstr "Rechte Achse (--right-axis &lt;scale:shift&gt;)"
+
 
 #: include/global_form.php:888
 msgid "A second axis will be drawn to the right of the graph. It is tied to the left axis via the scale and shift parameters."
@@ -10093,7 +10101,8 @@ msgstr "Rechts neben dem Diagramm wird eine zweite Achse gezeichnet. Diese ist �
 
 #: include/global_form.php:891
 msgid "Right Axis Label (--right-axis-label &lt;string&gt;)"
-msgstr "Beschriftung der rechten Achse (--right-axis-label <string>)"
+msgstr "Beschriftung der rechten Achse (--right-axis-label &lt;string&gt;)"
+
 
 #: include/global_form.php:896
 msgid "The label for the right axis."
@@ -10101,7 +10110,8 @@ msgstr "Die Beschriftung für die rechte Achse."
 
 #: include/global_form.php:899
 msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
-msgstr "Format der rechten Achse (--right-axis-format <Format>)"
+msgstr "Format der rechten Achse (--right-axis-format &lt;Format&gt;)"
+
 
 #: include/global_form.php:904 include/global_form.php:920
 #, php-format
@@ -10110,7 +10120,8 @@ msgstr "Standardmäßig wird das Format der Achsenbeschriftungen automatisch bes
 
 #: include/global_form.php:907
 msgid "Right Axis Formatter (--right-axis-formatter &lt;formatname&gt;)"
-msgstr "Formatierer für die rechte Achse (--right-axis-formatter <Formatname>)"
+msgstr "Formatierer für die rechte Achse (--right-axis-formatter &lt;Formatname&gt;)"
+
 
 #: include/global_form.php:912
 msgid "When you setup the right axis labeling, apply a rule to the data format.  Supported formats include \"numeric\" where data is treated as numeric, \"timestamp\" where values are interpreted as UNIX timestamps (number of seconds since January 1970) and expressed using strftime format (default is \"%Y-%m-%d %H:%M:%S\").  See also --units-length and --right-axis-format.  Finally \"duration\" where values are interpreted as duration in milliseconds.  Formatting follows the rules of valstrfduration qualified PRINT/GPRINT."
@@ -10118,7 +10129,8 @@ msgstr "Beim Einrichten der Beschriftung der rechten Achse wenden Sie eine Regel
 
 #: include/global_form.php:915
 msgid "Left Axis Format (--left-axis-format &lt;format&gt;)"
-msgstr "Format der linken Achse (--left-axis-format <Format>)"
+msgstr "Format der linken Achse (--left-axis-format &lt;Format&gt;)"
+
 
 #: include/global_form.php:923
 msgid "Left Axis Formatter (--left-axis-formatter &lt;formatname&gt;)"
@@ -10158,7 +10170,8 @@ msgstr "Erzwingen Sie die Generierung von HRULE- und VRULE-Legenden."
 
 #: include/global_form.php:954
 msgid "Tab Width (--tabwidth &lt;pixels&gt;)"
-msgstr "Tabulatorbreite (--tabwidth <Pixel>)"
+msgstr "Tabulatorbreite (--tabwidth &lt;Pixel&gt;)"
+
 
 #: include/global_form.php:959
 msgid "By default the tab-width is 40 pixels, use this option to change it."
@@ -10166,7 +10179,8 @@ msgstr "Standardmäßig beträgt die Tabulatorbreite 40 Pixel. Verwenden Sie die
 
 #: include/global_form.php:962
 msgid "Legend Position (--legend-position=&lt;position&gt;)"
-msgstr "Legendenposition (--legend-position=<position>)"
+msgstr "Legendenposition (--legend-position=&lt;position&gt;)"
+
 
 #: include/global_form.php:966
 msgid "Place the legend at the given side of the graph."
@@ -10174,7 +10188,8 @@ msgstr "Platzieren Sie die Legende auf der angegebenen Seite des Diagramms."
 
 #: include/global_form.php:969
 msgid "Legend Direction (--legend-direction=&lt;direction&gt;)"
-msgstr "Legendenrichtung (--legend-direction=<Richtung>)"
+msgstr "Legendenrichtung (--legend-direction=&lt;Richtung&gt;)"
+
 
 #: include/global_form.php:973
 msgid "Place the legend items in the given vertical order."
@@ -10258,7 +10273,7 @@ msgstr "Eine VDEF-Funktion (mathematische Funktion), die auf dieses Element in d
 
 #: include/global_form.php:1061
 msgid "Shift Data"
-msgstr "Nach links verschieben"
+msgstr "Daten verschieben"
 
 #: include/global_form.php:1064
 msgid "Offset your data on the time axis (x-axis) by the amount specified in the 'value' field."
@@ -10332,7 +10347,7 @@ msgstr "Der Strichmodifikator aktiviert den gestrichelten Linienstil."
 
 #: include/global_form.php:1128
 msgid "Dash Offset (dash-offset=offset)"
-msgstr "Strich-Abstand (dash-offset=Abstand)"
+msgstr "Strich-Abstand (dash-offset=offset)"
 
 #: include/global_form.php:1133 include/global_form.php:1141
 msgid "The dash-offset parameter specifies an offset into the pattern at which the stroke begins."
@@ -10400,7 +10415,7 @@ msgstr "Der physische Standort des Geräts. Dieser Freitext kann ein Raum, ein R
 
 #: include/global_form.php:1274
 msgid "Poller Association"
-msgstr "Poller-Vereinigung"
+msgstr "Poller-Zuordnung"
 
 #: include/global_form.php:1282
 msgid "Device Site Association"
@@ -10408,7 +10423,7 @@ msgstr "Gerätestandortzuordnung"
 
 #: include/global_form.php:1283
 msgid "What Site is this Device associated with."
-msgstr "Mit welcher Site ist dieses Gerät verbunden?."
+msgstr "Die Site, der dieses Gerät zugeordnet ist."
 
 #: include/global_form.php:1292
 msgid "Choose the Device Template to use to define the default Graph Templates and Data Queries associated with this Device."
@@ -10578,7 +10593,7 @@ msgstr "Soll dieser Baum veröffentlicht werden, damit Benutzer darauf zugreifen
 
 #: include/global_form.php:1657
 msgid "An Email Address where the User can be reached."
-msgstr "Eine E-Mail-Adresse, unter der der Benutzer erreichbar ist."
+msgstr "Eine E-Mail-Adresse, unter welcher der Benutzer erreichbar ist."
 
 #: include/global_form.php:1666
 msgid "Enter the password for this user twice. Remember that passwords are case sensitive!"
@@ -10807,7 +10822,7 @@ msgstr "Gesamttyp"
 #: include/global_form.php:1995 include/global_form.php:2082
 #: include/global_form.php:2187
 msgid "Which type of totaling shall be performed."
-msgstr "Welche Art der Summierung soll durchgeführt werden?."
+msgstr "Art der durchzuführenden Summierung."
 
 #: include/global_form.php:2002 include/global_form.php:2090
 #: include/global_form.php:2195
@@ -11040,7 +11055,7 @@ msgstr "Ausreißer"
 
 #: include/global_settings.php:49
 msgid "Mail/Reporting/DNS/Proxy"
-msgstr "Mail/Reporting/DNS/Proxy"
+msgstr "E-Mail/Berichtswesen/DNS/Proxy"
 
 #: include/global_settings.php:54
 msgid "Time Spanning/Shifting"
@@ -11189,7 +11204,7 @@ msgstr "Der Pfad zur Spine-Konfigurationsdatei. Standardmäßig im cwd von Spine
 
 #: include/global_settings.php:278
 msgid "RRDfile Auto Clean"
-msgstr "RRDfile Auto Clean"
+msgstr "Automatische RRD-Datei-Bereinigung"
 
 #: include/global_settings.php:279
 msgid "Automatically archive or delete RRDfiles when their corresponding Data Sources are removed from Cacti"
@@ -11227,7 +11242,7 @@ msgstr "Ziel für Log"
 
 #: include/global_settings.php:310
 msgid "How will Cacti handle event logging."
-msgstr "Wie wird Cacti die Ereignisprotokollierung handhaben?."
+msgstr "Legt fest, wie Cacti die Ereignisprotokollierung handhabt."
 
 #: include/global_settings.php:316
 msgid "Generic Log Level"
@@ -11249,7 +11264,7 @@ msgstr ""
 
 #: include/global_settings.php:330
 msgid "Log Input Validation Issues"
-msgstr "Probleme bei der Validierung der Protokolleingabe"
+msgstr "Eingabevalidierungsprobleme protokollieren"
 
 #: include/global_settings.php:331
 msgid "Record when request fields are accessed without going through proper input validation"
@@ -11390,8 +11405,8 @@ msgstr "Client-Zeitzonen-Support"
 #: include/global_settings.php:457
 msgid "How should Cacti support Client Dates based upon the Client browsers timezone."
 msgstr ""
-"Wie sollte Cacti Client-Daten basierend auf der Zeitzone des Client-Browsers "
-"unterstützen?."
+"Legt fest, wie Cacti Client-Daten basierend auf der Zeitzone des Client-"
+"Browsers unterstützt."
 
 #: include/global_settings.php:466 include/global_settings.php:2936
 msgid "Date Display Format"
@@ -11428,7 +11443,8 @@ msgstr "Hat Diagramme/Datenquellen überprüft"
 #: include/global_settings.php:492
 msgid "Should the Has Graphs and Has Data Sources be Checked by Default."
 msgstr ""
-"Sollte „Hat Diagramme“ und „Hat Datenquellen“ standardmäßig aktiviert sein?."
+"Legt fest, ob „Hat Diagramme“ und „Hat Datenquellen“ standardmäßig aktiviert "
+"sind."
 
 #: include/global_settings.php:497 lib/installer.php:2994 support.php:1218
 #: support.php:1223
@@ -11801,10 +11817,9 @@ msgstr "Standard-Schnittstellengeschwindigkeit"
 #: include/global_settings.php:837
 msgid "If Cacti can not determine the interface speed due to either ifSpeed or ifHighSpeed not being set or being zero, what maximum value do you wish on the resulting RRDfiles."
 msgstr ""
-"Wenn Cacti die Schnittstellengeschwindigkeit nicht bestimmen kann, weil "
-"entweder „ifSpeed“ oder „ifHighSpeed“ nicht festgelegt ist oder Null "
-"beträgt, welchen Maximalwert wünschen Sie für die resultierenden RRD-"
-"Dateien?."
+"Maximalwert für die resultierenden RRD-Dateien, wenn Cacti die "
+"Schnittstellengeschwindigkeit nicht bestimmen kann, weil entweder „ifSpeed“ "
+"oder „ifHighSpeed“ nicht festgelegt ist oder Null beträgt."
 
 #: include/global_settings.php:841
 msgid "100 Mbps Ethernet"
@@ -11872,7 +11887,7 @@ msgstr "Standard-SNMP v3-Autorisierungsbenutzer für alle neuen Geräte."
 
 #: include/global_settings.php:892
 msgid "Auth Passphrase (v3)"
-msgstr "Authentifizierungspassphrase (v3)"
+msgstr "Authentifizierungs-Passphrase (v3)"
 
 #: include/global_settings.php:893
 msgid "Default SNMP v3 Authorization Passphrase for all new Devices."
@@ -12145,7 +12160,7 @@ msgid "Any strings that match this regex will be excluded from the user display.
 msgstr ""
 "Alle Zeichenketten, die diesem regulären Ausdruck entsprechen, werden aus "
 "der Benutzeranzeige ausgeschlossen. <strong>Wenn Sie beispielsweise alle "
-"Protokollzeilen ausschließen möchten, die die Wörter 'Admin' oder 'Login' "
+"Protokollzeilen ausschließen möchten, welche die Wörter 'Admin' oder 'Login' "
 "enthalten, geben Sie '(Admin || Login)' ein</strong>"
 
 #: include/global_settings.php:1196
@@ -12388,7 +12403,12 @@ msgstr "Cron/Daemon-Intervall"
 
 #: include/global_settings.php:1418
 msgid "The frequency that the Cacti data collector will be started.  You can use either crontab, a scheduled task (for windows), or the cactid systemd service to control launching the Cacti data collector.  For instructions on using the cactid daemon, review the README.md file in the service directory."
-msgstr "Die Häufigkeit, mit der der Cacti-Datensammler gestartet wird. Sie können entweder crontab, eine geplante Aufgabe (für Windows) oder den Cactid-Systemd-Dienst verwenden, um den Start des Cacti-Datensammlers zu steuern. Anweisungen zur Verwendung des Cactid-Daemons finden Sie in der Datei README.md im Serviceverzeichnis."
+msgstr ""
+"Die Häufigkeit, mit welcher der Cacti-Datenkollektor gestartet wird. Sie "
+"können entweder crontab, eine geplante Aufgabe (für Windows) oder den cactid "
+"systemd-Dienst verwenden, um den Start des Cacti-Datenkollektors zu steuern. "
+"Anweisungen zur Verwendung des cactid-Daemons finden Sie in der Datei "
+"README.md im Serviceverzeichnis."
 
 #: include/global_settings.php:1424
 msgid "Balance Process Load"
@@ -12404,7 +12424,10 @@ msgstr "Breite der Debug-Ausgabe"
 
 #: include/global_settings.php:1431
 msgid "If you choose this option, Cacti will check for output that exceeds Cacti's ability to store it and issue a warning when it finds it."
-msgstr "Wenn Sie diese Option wählen, sucht Cacti nach Ausgaben, die die Speicherkapazität von Cacti überschreiten, und gibt eine Warnung aus, wenn es welche findet."
+msgstr ""
+"Wenn Sie diese Option wählen, prüft Cacti, ob die Ausgabe die Fähigkeit von "
+"Cacti, diese zu speichern, übersteigt, und gibt eine Warnung aus, wenn es "
+"diese findet."
 
 #: include/global_settings.php:1436
 msgid "Disable increasing OID Check"
@@ -12412,7 +12435,9 @@ msgstr "Deaktivieren Sie die Überprüfung der zunehmenden OID"
 
 #: include/global_settings.php:1437
 msgid "Controls disabling check for increasing OID while walking OID tree."
-msgstr "Steuert die Deaktivierung der Prüfung auf zunehmende OID beim Durchlaufen des OID-Baums."
+msgstr ""
+"Steuerelemente, welche die Überprüfung auf Erhöhung der OID beim Durchlaufen "
+"der OID-Struktur deaktivieren."
 
 #: include/global_settings.php:1442
 msgid "Remote Agent Timeout"
@@ -12812,7 +12837,7 @@ msgstr "%d Versuche"
 
 #: include/global_settings.php:1828
 msgid "Auto Unlock"
-msgstr "Auto Unlock"
+msgstr "Automatisch entsperren"
 
 #: include/global_settings.php:1829
 msgid "An account will automatically be unlocked after this many minutes.  Even if the correct password is entered, the account will not unlock until this time limit has been met.  Max of 1440 minutes (1 Day)"
@@ -12835,7 +12860,7 @@ msgstr "Wie lange das Zwei-Faktor-Authentifizierungstoken gültig ist, bevor es 
 
 #: include/global_settings.php:1873
 msgid "Pwned Checks (Online)"
-msgstr "Pwned Checks (Online)"
+msgstr "Pwned-Prüfungen (Online)"
 
 #: include/global_settings.php:1878
 msgid "Pwned Check"
@@ -12867,7 +12892,7 @@ msgstr "Wenn bei der Standardauthentifizierung Probleme bei der Zuordnung des Be
 
 #: include/global_settings.php:1905
 msgid "Basic Auth Mapfile"
-msgstr "Grundlegende Authentifizierungs-Mapdatei"
+msgstr "Basic-Auth-Zuordnungsdatei"
 
 #: include/global_settings.php:1906
 msgid "When using basic authentication, if the basic account needs to be translated to a different login account, you can specify a CSV file here to map the basic account to the desired login account."
@@ -13068,7 +13093,7 @@ msgstr "Mail-Dienste"
 
 #: include/global_settings.php:2096
 msgid "Which mail service to use in order to send mail"
-msgstr "Welcher Mail-Dienst soll zum Senden von E-Mails verwendet werden?"
+msgstr "Zu verwendender E-Mail-Dienst für den E-Mail-Versand"
 
 #: include/global_settings.php:2102
 msgid "Ping Mail Server"
@@ -13187,8 +13212,8 @@ msgstr "Standardmäßiges Diagrammbildformat"
 #: include/global_settings.php:2203
 msgid "When creating a new report, what image type should be used for the inline graphs."
 msgstr ""
-"Welcher Bildtyp soll beim Erstellen eines neuen Berichts für die Inline-"
-"Diagramme verwendet werden?."
+"Bildtyp, der beim Erstellen eines neuen Berichts für die Inline-Diagramme "
+"verwendet werden soll."
 
 #: include/global_settings.php:2209
 msgid "Maximum E-Mail Size"
@@ -13294,7 +13319,7 @@ msgstr ""
 
 #: include/global_settings.php:2305
 msgid "How Often Should Boost Update All RRDs"
-msgstr "Wie oft sollte Boost alle RRDs aktualisieren?"
+msgstr "Aktualisierungsintervall von Boost für alle RRDs"
 
 #: include/global_settings.php:2306
 msgid "When you enable boost, your RRD files are only updated when they are requested by a user, or when this time period elapses."
@@ -13560,7 +13585,7 @@ msgstr "RRDtool-Proxyserver"
 
 #: include/global_settings.php:2594
 msgid "Structure RRDfile Paths"
-msgstr "Strukturieren Sie RRDfile-Pfade"
+msgstr "RRDfile-Pfade strukturieren"
 
 #: include/global_settings.php:2599
 msgid "Enable Structured Paths"
@@ -13642,7 +13667,7 @@ msgstr "Der Fingerabdruck des aktuellen öffentlichen RSA-Schlüssels, den der P
 
 #: include/global_settings.php:2651
 msgid "RRDtool Proxy Server - Backup"
-msgstr "RRDtool Proxy Server - Backup"
+msgstr "RRDtool-Proxyserver - Sicherung"
 
 #: include/global_settings.php:2656
 msgid "Load Balancing"
@@ -14046,7 +14071,9 @@ msgstr "Thumbnail Bereich"
 
 #: include/global_settings.php:3025
 msgid "Which portions of Cacti display Thumbnails by default."
-msgstr "Welche Teile von Cacti zeigen standardmäßig Miniaturansichten an?."
+msgstr ""
+"Bereiche von Cacti, in denen standardmäßig Miniaturansichten angezeigt "
+"werden."
 
 #: include/global_settings.php:3039
 msgid "Preview Thumbnail Columns"
@@ -14479,7 +14506,7 @@ msgstr "Baumregel erstellen (Diagramm)"
 #: lib/api_automation.php:2435
 #, php-format
 msgid "Rule Item [edit rule item for %s: %s]"
-msgstr "Regelelement [Regelelement für %s bearbeiten: %s]"
+msgstr "Regelposition [Eintrag bearbeiten für %s: %s]"
 
 #: lib/api_automation.php:2437
 #, php-format
@@ -14877,12 +14904,12 @@ msgstr "2FA wurde aktiviert und verifiziert"
 #: lib/boost.php:64 utilities.php:1708
 #, php-format
 msgid "%s MBytes"
-msgstr "%s MBytes"
+msgstr "%s Megabyte"
 
 #: lib/boost.php:67
 #, php-format
 msgid "%s KBytes"
-msgstr "%s KBytes"
+msgstr "%s Kilobyte"
 
 #: lib/boost.php:70
 #, php-format
@@ -15291,7 +15318,7 @@ msgstr "Die Bulk Walk-Größe ist auf %d festgelegt."
 #: lib/data_query.php:935
 #, php-format
 msgid "Executing SNMP get for num of indexes @ '%s' Index Count: %s"
-msgstr "Führe SNMP-Get für Anzahl der Indizes @ '%1$s' Indexanzahl: %2$s aus"
+msgstr "Führe SNMP-Get für Anzahl der Indizes @ '%s' Indexanzahl: %s aus"
 
 #: lib/data_query.php:937
 msgid "&lt;oid_num_indexes&gt; missing in XML file, 'Index Count Changed' emulated by counting oid_index entries"
@@ -15302,7 +15329,7 @@ msgstr ""
 #: lib/data_query.php:940
 #, php-format
 msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
-msgstr "Führe SNMP-Walk für Indexliste @ '%1$s' Indexanzahl: %2$s aus"
+msgstr "Führe SNMP-Walk für Indexliste @ '%s' Indexanzahl: %s aus"
 
 #: lib/data_query.php:944
 msgid "No SNMP data returned"
@@ -15316,7 +15343,7 @@ msgstr "Index gefunden bei OID: '%s' Wert: '%s'"
 #: lib/data_query.php:966
 #, php-format
 msgid "List of indexes filtered by value @ '%s' Index Count: %s"
-msgstr "Liste der nach Wert gefilterten Indizes @ '%1$s' Indexanzahl: %2$s"
+msgstr "Liste der nach Wert gefilterten Indizes @ '%s' Indexanzahl: %s"
 
 #: lib/data_query.php:970
 #, php-format
@@ -15326,7 +15353,7 @@ msgstr "Gefilterter Index nach Wert gefunden bei OID: „%s“ Wert: „%s“"
 #: lib/data_query.php:987
 #, php-format
 msgid "Filtering list of indexes @ '%s' Index Count: %s"
-msgstr "Filtere Indexliste @ '%1$s' Indexanzahl: %2$s"
+msgstr "Filtere Indexliste @ '%s' Indexanzahl: %s"
 
 #: lib/data_query.php:991
 #, php-format
@@ -15363,7 +15390,7 @@ msgstr "oid_rewrite bei OID: „%s“ neue OID: „%s“"
 #: lib/data_query.php:1064
 #, php-format
 msgid "Executing SNMP get for data @ '%s' [value='%s']"
-msgstr "Führe SNMP-Get für Daten @ '%1$s' [Wert='%2$s'] aus"
+msgstr "Führe SNMP-Get für Daten @ '%s' [Wert='%s'] aus"
 
 #: lib/data_query.php:1076
 #, php-format
@@ -15373,7 +15400,7 @@ msgstr "Feld '%s' %s"
 #: lib/data_query.php:1140
 #, php-format
 msgid "Executing SNMP get for %s oids (%s)"
-msgstr "Führe SNMP-Get für %1$s OIDs (%2$s) aus"
+msgstr "Führe SNMP-Get für %s OIDs (%s) aus"
 
 #: lib/data_query.php:1167 lib/data_query.php:1260 lib/data_query.php:1269
 #, php-format
@@ -15400,8 +15427,7 @@ msgstr "Übersprungenes Ergebnis für Daten @ '%s' [Schlüssel='%s', Wert='%s']"
 #: lib/data_query.php:1197
 #, php-format
 msgid "Got SNMP get result for data @ '%s' [value='%s'] (index: %s)"
-msgstr ""
-"SNMP-Get-Ergebnis für Daten @ '%1$s' [Wert='%2$s'] (Index: %3$s) erhalten"
+msgstr "SNMP-Get-Ergebnis für Daten @ '%s' [Wert='%s'] (Index: %s) erhalten"
 
 #: lib/data_query.php:1227
 #, php-format
@@ -15648,7 +15674,8 @@ msgstr "Mailer-Fehler: Keine Empfängeradresse festgelegt!!<br> Wenn Sie den <i>
 #: lib/functions.php:5812
 #, php-format
 msgid "Authentication failed: %s"
-msgstr "Authentifizierung fehlgeschlagen:% s"
+msgstr "Authentifizierung fehlgeschlagen: %s"
+
 
 #: lib/functions.php:5816
 #, php-format
@@ -15674,7 +15701,8 @@ msgstr "Ihre e-Mail-Einstellungen sind derzeit wie folgt festgelegt"
 
 #: lib/functions.php:5839
 msgid "Checking Configuration...<br>"
-msgstr "Konfiguration wird geprüft...<br>"
+msgstr "Konfiguration prüfen...<br>"
+
 
 #: lib/functions.php:5849
 msgid "PHP's Mailer Class"
@@ -15732,7 +15760,9 @@ msgstr "Cacti hat das Plugin %s aufgrund des folgenden Fehlers deaktiviert: %s! 
 #: lib/functions.php:6752
 #, php-format
 msgid "WARNING: PollerID:%s has an invalid hostname:%s.  Is it not reachable via DNS!"
-msgstr "WARNUNG: PollerID:%s hat einen ungültigen Hostnamen:%s. Ist er nicht über DNS erreichbar?"
+msgstr ""
+"WARNUNG: PollerID:%s hat einen ungültigen Hostnamen:%s. Er ist nicht über "
+"DNS erreichbar!"
 
 #: lib/functions.php:6781
 #, php-format
@@ -15764,8 +15794,8 @@ msgstr "Version %s %s"
 #, php-format
 msgid "WARNING: Key Cacti Include File \"%s\" missing.  Please locate and replace this file as we checked in \"%s\""
 msgstr ""
-"WARNUNG: Die Cacti-Schlüsseldatei \"%1$s\" fehlt. Bitte suchen und ersetzen "
-"Sie diese Datei, da wir \"%2$s\" eingecheckt haben"
+"WARNUNG: Die Cacti-Schlüsseldatei \"%s\" fehlt. Bitte suchen und ersetzen "
+"Sie diese Datei, da wir \"%s\" eingecheckt haben"
 
 #: lib/functions.php:8996
 msgid "System Device"
@@ -15849,7 +15879,7 @@ msgstr "Keine %s gefunden"
 
 #: lib/html.php:1400
 msgid "Seq#"
-msgstr "Seq#"
+msgstr "Seq.#"
 
 #: lib/html.php:1408
 msgid "Consolidation"
@@ -16001,7 +16031,7 @@ msgstr "Trockenlauf Absolutes Maximum"
 
 #: lib/html.php:3047
 msgid "Charts"
-msgstr "Charts"
+msgstr "Diagramme"
 
 #: lib/html.php:3048
 msgid "Client"
@@ -16013,7 +16043,7 @@ msgstr "Zum Cacti-Projekt beitragen"
 
 #: lib/html.php:3053
 msgid "Panels"
-msgstr "Panels"
+msgstr "Bereiche"
 
 #: lib/html.php:3054
 msgid "Help in Developing"
@@ -16045,7 +16075,7 @@ msgstr "RRDProxy"
 
 #: lib/html.php:3065
 msgid "Shortcuts"
-msgstr "Shortcuts"
+msgstr "Tastenkürzel"
 
 #: lib/html.php:3066
 msgid "Spine"
@@ -16955,7 +16985,7 @@ msgstr "Artikeldetails"
 #: lib/html_reports.php:1727
 #, php-format
 msgid "Graph: %s"
-msgstr "Graph: %s"
+msgstr "Diagramm: %s"
 
 #: lib/html_reports.php:1730 lib/html_reports.php:1758
 #: lib/html_reports.php:1771 lib/html_reports.php:1772
@@ -17279,7 +17309,7 @@ msgstr "Unerwarteter Pfadparameter"
 #: lib/installer.php:968
 #, php-format
 msgid "Failed to apply specified profile %s != %s"
-msgstr "Das Anwenden des angegebenen Profils %1$s != %2$s ist fehlgeschlagen"
+msgstr "Das Anwenden des angegebenen Profils %s != %s ist fehlgeschlagen"
 
 #: lib/installer.php:1015
 #, php-format
@@ -17382,7 +17412,7 @@ msgstr "Anfang"
 #: lib/installer.php:1792 lib/installer.php:2238 lib/installer.php:2249
 #: lib/installer.php:2906 lib/installer.php:2972
 msgid "Upgrade"
-msgstr "Upgrade"
+msgstr "Aktualisierung"
 
 #: lib/installer.php:1794 lib/installer.php:2911 lib/installer.php:2975
 msgid "Downgrade"
@@ -17584,7 +17614,7 @@ msgstr "Installationsart"
 #: lib/installer.php:2239
 #, php-format
 msgid "Upgrade from <strong>%s</strong> to <strong>%s</strong>"
-msgstr "Upgrade von <strong>%1$s</strong> auf <strong>%2$s</strong>"
+msgstr "Upgrade von <strong>%s</strong> auf <strong>%s</strong>"
 
 #: lib/installer.php:2241
 msgid "In the event of issues, It is highly recommended that you clear your browser cache, closing then reopening your browser (not just the tab Cacti is on) and retrying, before raising an issue with The Cacti Group"
@@ -17605,7 +17635,7 @@ msgstr "Wenn nach dem Leeren des Caches und dem Neustart des Browsers weiterhin 
 #: lib/installer.php:2250
 #, php-format
 msgid "Downgrade from <strong>%s</strong> to <strong>%s</strong>"
-msgstr "Downgrade von <strong>%1$s</strong> auf <strong>%2$s</strong>"
+msgstr "Downgrade von <strong>%s</strong> auf <strong>%s</strong>"
 
 #: lib/installer.php:2251
 msgid "You appear to be downgrading to a previous version.  Database changes made for the newer version will not be reversed and <i>could</i> cause issues."
@@ -18184,7 +18214,7 @@ msgstr "Ihr Cacti Server installiert sich gerade"
 #: lib/installer.php:3165
 #, php-format
 msgid "Spawning background process: %s %s"
-msgstr "Hintergrundprozess wird gestartet: %1$s %2$s"
+msgstr "Hintergrundprozess wird gestartet: %s %s"
 
 #: lib/installer.php:3192
 msgid "Complete"
@@ -18413,7 +18443,7 @@ msgstr "Während der Installation ist eine Ausnahme aufgetreten: #%s - %s"
 #: lib/installer.php:3956
 #, php-format
 msgid "Installation was started at %s, completed at %s"
-msgstr "Die Installation wurde um %1$s gestartet und um %2$s abgeschlossen"
+msgstr "Die Installation wurde um %s gestartet und um %s abgeschlossen"
 
 #: lib/installer.php:3997
 msgid "Both"
@@ -18440,7 +18470,7 @@ msgstr "%s - Nein"
 
 #: lib/installer.php:4010
 msgid "Cli"
-msgstr "Cli"
+msgstr "Befehlszeile"
 
 #: lib/installer.php:4015
 #, php-format
@@ -18451,8 +18481,7 @@ msgstr "Festlegen der PHP-Option %s = %s"
 #, php-format
 msgid "Failed to set PHP option %s, is %s (should be %s)"
 msgstr ""
-"Die PHP-Option %1$s konnte nicht festgelegt werden. Sie ist %2$s (sollte %3$"
-"s sein)"
+"Die PHP-Option %s konnte nicht festgelegt werden. Sie ist %s (sollte %s sein)"
 
 #: lib/installer.php:4043
 msgid "No Remote Data Collectors found for full synchronization"
@@ -18483,8 +18512,8 @@ msgstr "Protokollfehler, Version (%s) kann auf Server (%s) nicht festgelegt werd
 #, php-format
 msgid "Protocol Error, Unable to set referrals option (%s) on Server (%s)"
 msgstr ""
-"Protokollfehler. Die Empfehlungsoption (%1$s) konnte auf dem Server (%2$s) "
-"nicht festgelegt werden"
+"Protokollfehler. Die Empfehlungsoption (%s) konnte auf dem Server (%s) nicht "
+"festgelegt werden"
 
 #: lib/ldap.php:420
 #, php-format
@@ -18613,7 +18642,7 @@ msgstr "TCP-Ping erfolgreich (%s ms)"
 
 #: lib/ping.php:604
 msgid "TCP ping timed out"
-msgstr "TCP-Ping-Zeitüberschreitung"
+msgstr "Zeitüberschreitung beim TCP-Ping"
 
 #: lib/ping.php:631
 msgid "Ping not performed due to setting."
@@ -18623,8 +18652,8 @@ msgstr "Ping aufgrund der Einstellung nicht ausgeführt."
 #, php-format
 msgid "'%s' versions '%s' above or in range are required to install '%s'. "
 msgstr ""
-"Für die Installation von '%3$s' sind '%1$s'-Versionen '%2$s' oder höher bzw. "
-"innerhalb des Bereichs erforderlich. "
+"'%s'-Versionen '%s' oder höher bzw. innerhalb des Bereichs sind für die "
+"Installation von '%s' erforderlich. "
 
 #: lib/plugins.php:685
 #, php-format
@@ -18680,15 +18709,14 @@ msgstr "Wiederherstellung fehlgeschlagen! Das Laden des verfügbaren Plug-Ins �
 msgid "Restore failed!  The archived Plugin '%s' Restore failed. Unable to create directory %s"
 msgstr ""
 "Wiederherstellung fehlgeschlagen! Die Wiederherstellung des archivierten "
-"Plug-Ins „%1$s“ ist fehlgeschlagen. Verzeichnis %2$s konnte nicht erstellt "
-"werden"
+"Plug-Ins „%s“ ist fehlgeschlagen. Verzeichnis %s konnte nicht erstellt werden"
 
 #: lib/plugins.php:1594
 #, php-format
 msgid "Load failed!  The available Plugin '%s' Load failed. Unable to create directory %s"
 msgstr ""
-"Laden fehlgeschlagen! Das Laden des verfügbaren Plugins „%1$s“ ist "
-"fehlgeschlagen. Verzeichnis %2$s konnte nicht erstellt werden"
+"Laden fehlgeschlagen! Das Laden des verfügbaren Plugins „%s“ ist "
+"fehlgeschlagen. Verzeichnis %s konnte nicht erstellt werden"
 
 #: lib/plugins.php:1614
 #, php-format
@@ -18747,7 +18775,7 @@ msgstr "Erfordert: Cacti >= %s"
 
 #: lib/plugins.php:1752
 msgid "Legacy Plugin"
-msgstr "Legacy-Plugin"
+msgstr "Veraltetes Plugin"
 
 #: lib/plugins.php:1857
 msgid "Not Stated"
@@ -18810,8 +18838,8 @@ msgstr "Gerät „%s“ wurde nicht zum Bericht hinzugefügt, da es bereits im B
 #, php-format
 msgid "Problems sending Report '%s' Problem with e-mail Subsystem Error is '%s'"
 msgstr ""
-"Probleme beim Senden des Berichts „%1$s“. Problem mit dem E-Mail-"
-"Subsystemfehler ist „%2$s“"
+"Probleme beim Senden des Berichts „%s“. Problem mit dem E-Mail-"
+"Subsystemfehler ist „%s“"
 
 #: lib/reports.php:634
 #, php-format
@@ -18876,13 +18904,13 @@ msgstr "RRDtool-Befehl abgestürzt"
 #, php-format
 msgid "The required RRDfile step size is '%s' but observed step is '%s'"
 msgstr ""
-"Die erforderliche RRD-Datei-Schrittweite ist „%1$s“, aber der beobachtete "
-"Schritt ist „%2$s“"
+"Die erforderliche RRD-Datei-Schrittweite ist „%s“, aber der beobachtete "
+"Schritt ist „%s“"
 
 #: lib/rrd.php:3359
 #, php-format
 msgid "Type for Data Source '%s' should be '%s'"
-msgstr "Der Typ für die Datenquelle „%1$s“ sollte „%2$s“ sein"
+msgstr "Der Typ für die Datenquelle „%s“ sollte „%s“ sein"
 
 #: lib/rrd.php:3365
 #, php-format
@@ -18892,7 +18920,7 @@ msgstr "Heartbeat für Datenquelle '%s' sollte '%s' sein"
 #: lib/rrd.php:3377
 #, php-format
 msgid "RRD minimum for Data Source '%s' should be '%s'"
-msgstr "Das RRD-Minimum für die Datenquelle „%1$s“ sollte „%2$s“ sein"
+msgstr "Das RRD-Minimum für die Datenquelle „%s“ sollte „%s“ sein"
 
 #: lib/rrd.php:3386
 #, php-format
@@ -18902,7 +18930,7 @@ msgstr "DS „%s“ fehlt in der Cacti-Definition"
 #: lib/rrd.php:3400 lib/rrd.php:3401
 #, php-format
 msgid "Cacti RRA '%s' has same CF/steps (%s, %s) as '%s'"
-msgstr "Cacti RRA „%s“ hat dieselben CF/Schritte (%s, %s) wie „%s“"
+msgstr "Cacti RRA '%s' hat die gleichen CF/Schritte (%s, %s) wie '%s'"
 
 #: lib/rrd.php:3415 lib/rrd.php:3416
 #, php-format
@@ -18917,14 +18945,14 @@ msgstr "Der pdp_per_row von „%s“ ist für RRA „%s“ ungültig und sollte 
 #: lib/rrd.php:3454
 #, php-format
 msgid "The XFF for Cacti RRA id is '%s' but should be '%s'"
-msgstr "Die XFF für die Cacti RRA-ID ist „%1$s“, sollte aber „%2$s“ sein"
+msgstr "Die XFF für die Cacti RRA-ID ist „%s“, sollte aber „%s“ sein"
 
 #: lib/rrd.php:3458
 #, php-format
 msgid "The number of rows for Cacti RRA id '%s' is incorrect.  The number of rows are '%s' but should be '%s'"
 msgstr ""
-"Die Anzahl der Zeilen für die Cacti RRA-ID „%1$s“ ist falsch. Die "
-"Zeilenanzahl beträgt „%2$s“, sollte aber „%3$s“ sein"
+"Die Anzahl der Zeilen für die Cacti RRA-ID „%s“ ist falsch. Die Zeilenanzahl "
+"beträgt „%s“, sollte aber „%s“ sein"
 
 #: lib/rrd.php:3476
 #, php-format
@@ -18966,7 +18994,7 @@ msgstr "Unbekannte Sekunde"
 
 #: lib/rrd.php:3594
 msgid "Round Robin Archive"
-msgstr "Round Robin Archive"
+msgstr "Round-Robin-Archiv"
 
 #: lib/rrd.php:3597
 msgid "Cur Row"
@@ -19080,7 +19108,7 @@ msgstr "Aufgrund fehlerhafter Daten konnte für %s kein Diagramm erstellt werden
 #, php-format
 msgid "NOTE: Graph not added for Data Query %s and index %s due to Data Source verification failure"
 msgstr ""
-"HINWEIS: Für die Datenabfrage %1$s und den Index %2$s wurde kein Diagramm "
+"HINWEIS: Für die Datenabfrage %s und den Index %s wurde kein Diagramm "
 "hinzugefügt, da die Überprüfung der Datenquelle fehlgeschlagen ist"
 
 #: lib/timespan_settings.php:136
@@ -19166,7 +19194,7 @@ msgid "If your tables have very large indexes, you must operate with the Barracu
 msgstr "Wenn Ihre Tabellen sehr große Indizes haben, müssen Sie mit dem Barracuda-Dateiformat innodb_file_format und dem innodb_large_prefix gleich 1 arbeiten. Andernfalls kann es sein, dass Plugins Tabellen nicht richtig erstellen können."
 
 #: lib/utility.php:1254
-#, php-format
+#, no-php-format
 msgid "InnoDB will hold as much tables and indexes in system memory as is possible.  Therefore, you should make the innodb_buffer_pool large enough to hold as much of the tables and index in memory.  Checking the size of the /var/lib/mysql/cacti directory will help in determining this value.  We are recommending 25%% of your systems total memory, but your requirements will vary depending on your systems size.  If you database is very large or remote, you can consider increasing this size.  If remote, it can by as high as 80% of the systems memory.  However, cautions must be taken to reduce the swappiness of the system, or to remove swap to keep the system from swapping."
 msgstr "InnoDB speichert so viele Tabellen und Indizes wie möglich im Systemspeicher. Daher sollten Sie den innodb_buffer_pool groß genug machen, um möglichst viele Tabellen und Indizes im Speicher unterzubringen. Die Größe des Verzeichnisses /var/lib/mysql/cacti hilft bei der Bestimmung dieses Werts. Wir empfehlen 25%% des Gesamtspeichers Ihres Systems, Ihr Bedarf hängt jedoch von der Größe Ihres Systems ab. Wenn Ihre Datenbank sehr groß oder remote ist, können Sie diese Größe erhöhen. Bei Remote-Datenbanken kann sie bis zu 80% o des Systemspeichers betragen. Sie müssen jedoch darauf achten, die Auslagerungshäufigkeit des Systems zu reduzieren oder Swap zu entfernen, um das Auslagern des Systems zu verhindern."
 
@@ -19199,9 +19227,9 @@ msgstr "Bei modernen SSD-Speichern ist das Vorhandensein mehrerer E/A-Threads f�
 #, php-format
 msgid "As of %s %s, the you can control how often %s flushes transactions to disk.  The default is 1 second, but in high I/O systems setting to a value greater than 1 can allow disk I/O to be more sequential"
 msgstr ""
-"Ab %1$s %2$s können Sie steuern, wie oft %3$s Transaktionen auf die "
-"Festplatte schreibt. Der Standardwert ist 1 Sekunde. In Systemen mit hohem I/"
-"O-Aufkommen kann ein Wert größer als 1 jedoch zu einer sequentielleren "
+"Ab %s %s können Sie steuern, wie oft %s Transaktionen auf die Festplatte "
+"schreibt. Der Standardwert ist 1 Sekunde. In Systemen mit hohem I/O-"
+"Aufkommen kann ein Wert größer als 1 jedoch zu einer sequentielleren "
 "Festplatten-E/A führen"
 
 #: lib/utility.php:1303
@@ -19253,7 +19281,7 @@ msgstr "Wenn Sie MariaDB 10.2.4 und höher verwenden, können Sie atomare Schrei
 #: lib/utility.php:1405
 #, php-format
 msgid "%s Tuning"
-msgstr "%s Abstimmung"
+msgstr "%s-Optimierung"
 
 #: lib/utility.php:1405
 msgid "Note: Many changes below require a database restart"
@@ -19476,7 +19504,7 @@ msgstr "Automatische Seitenaktualisierung"
 
 #: links.php:585
 msgid "How often do you wish this page to be refreshed automatically."
-msgstr "Wie oft soll diese Seite automatisch aktualisiert werden?."
+msgstr "Intervall, in dem diese Seite automatisch aktualisiert werden soll."
 
 #: links.php:593
 #, php-format
@@ -19510,13 +19538,12 @@ msgstr "Abmelden von Cacti"
 #: logout.php:60
 #, php-format
 msgid "You have been logged out of Cacti due to %s."
-msgstr "Sie wurden aufgrund von %s von Cacti abgemeldet."
+msgstr "Sie wurden wegen %s von Cacti abgemeldet."
 
 #: logout.php:61
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
-msgstr ""
-"Bitte schließen Sie Ihren Browser oder %1$smelden Sie sich erneut an%2$s"
+msgstr "Bitte schließen Sie Ihren Browser oder %smelden Sie sich erneut an%s"
 
 #: logout.php:62
 msgid "Cookies have been cleared"
@@ -20875,8 +20902,7 @@ msgstr "Plugin-Verzeichnisse dürfen keine Leerzeichen enthalten"
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr ""
-"Das Plugin-Verzeichnis ist nicht korrekt. Es sollte „%1$s“ sein, ist aber "
-"„%2$s“"
+"Das Plugin-Verzeichnis ist nicht korrekt. Es sollte „%s“ sein, ist aber „%s“"
 
 #: plugins.php:1881
 msgid "Plugin is integrated into Cacti core"
@@ -20936,7 +20962,8 @@ msgstr "WARNUNG: Die durchschnittliche Laufzeit des 24-Stunden-Pollers[%d] betr�
 #: poller.php:1269
 #, php-format
 msgid "WARNING: In last hour Poller[%d] run time %d times reached more than %d &#37; of time limit"
-msgstr "WARNUNG: In der letzten Stunde hat die Laufzeit von Poller[%d] %d Mal mehr als %d %% des Zeitlimits erreicht"
+msgstr "WARNUNG: In der letzten Stunde hat die Laufzeit von Poller[%d] %d Mal mehr als %d %%des Zeitlimits erreicht"
+
 
 #: poller.php:1291
 msgid "Cacti System Notification"
@@ -20953,7 +20980,7 @@ msgstr "WARNUNG: Cacti-Hauptdatenbank %s offline oder in Wiederherstellung"
 
 #: poller_automation.php:1037 poller_automation.php:1091
 msgid "Cacti Primary Admin"
-msgstr "Cacti Primäradministrator"
+msgstr "Primärer Cacti-Administrator"
 
 #: poller_automation.php:1189
 msgid "Cacti Automation Report requires an html based Email client"
@@ -21276,7 +21303,7 @@ msgstr "Der Status dieses Datensammlers."
 
 #: pollers.php:1082
 msgid "Proc/Threads"
-msgstr "Prozesse/Threads"
+msgstr "Proz./Threads"
 
 #: pollers.php:1085
 msgid "The Number of Poller Processes and Threads for this Data Collector."
@@ -21619,7 +21646,7 @@ msgstr "Geben Sie die Stadt oder Ortschaft ein"
 
 #: sites.php:92 sites.php:662
 msgid "State"
-msgstr "Bundesland"
+msgstr "Zustand"
 
 #: sites.php:93
 msgid "The state for the Site."
@@ -21999,7 +22026,7 @@ msgstr "Poller:"
 
 #: support.php:698 support.php:707
 msgid "Collector"
-msgstr "Collector"
+msgstr "Sammler"
 
 #: support.php:763
 msgid "The Type of Task.  Generally represents the plugin and task within the plugin."
@@ -23011,7 +23038,7 @@ msgstr "Geräteberechtigungen"
 
 #: user_admin.php:1814 user_group_admin.php:1669
 msgid "Template Perms"
-msgstr "Vorlagen-Perms"
+msgstr "Vorlagenberechtigungen"
 
 #: user_admin.php:1815 user_group_admin.php:1670
 msgid "Tree Perms"
@@ -23056,7 +23083,7 @@ msgstr "Vor > 4 Monaten"
 
 #: user_admin.php:2138
 msgid "Basic"
-msgstr "Basic"
+msgstr "Basis"
 
 #: user_admin.php:2139
 msgid "LDAP/AD"
@@ -23064,7 +23091,7 @@ msgstr "LDAP/AD"
 
 #: user_admin.php:2140
 msgid "Domain"
-msgstr "Domain"
+msgstr "Domäne"
 
 #: user_admin.php:2257
 msgid "User ID"
@@ -23328,7 +23355,8 @@ msgstr "Suche-Filter"
 
 #: user_domains.php:439
 msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>\"(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))\"</i> or for OpenLDAP: <i>\"(&(objectClass=account)(uid=&lt;username&gt))\"</i>.  \"&lt;username&gt\" is replaced with the username that was supplied at the login prompt."
-msgstr "Suchfilter zum Auffinden des Benutzers im LDAP-Verzeichnis, z. B. für Windows: <i>&quot;(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))&quot;</i> oder für OpenLDAP: <i>&quot;(&amp;(objectClass=account)(uid=&lt;username&gt;))&quot;</i> . &quot;&lt;username&gt;&quot; wird durch den Benutzernamen ersetzt, der bei der Anmeldeaufforderung angegeben wurde."
+msgstr "Suchfilter zum Auffinden des Benutzers im LDAP-Verzeichnis, z. B. für Windows: <i>\"(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))\"</i> oder für OpenLDAP: <i>\"(&amp;(objectClass=account)(uid=&lt;username&gt;))\"</i> . \"&lt;username&gt;\" wird durch den Benutzernamen ersetzt, der bei der Anmeldeaufforderung angegeben wurde."
+
 
 #: user_domains.php:445
 msgid "Search Distinguished Name (DN)"
@@ -23473,7 +23501,9 @@ msgstr "Sollten Benutzer dieser Gruppe Zugriff auf die Diagrammvorschau haben?"
 
 #: user_group_admin.php:133
 msgid "What to do when a User from this User Group logs in."
-msgstr "Was zu tun ist, wenn sich ein Benutzer aus dieser Benutzergruppe anmeldet."
+msgstr ""
+"Aktion, die ausgeführt wird, wenn sich ein Benutzer aus dieser "
+"Benutzergruppe anmeldet."
 
 #: user_group_admin.php:455
 msgid "Click 'Continue' to Delete the following User Group."
@@ -24074,16 +24104,16 @@ msgstr "Prozess: %d"
 #, php-format
 msgid "Status: <span class=\"deviceUp\"><b>Running</b></span>, Remaining: %s (dses), CurrentRuntime: %s (secs), PrevRuntime: %s (secs), PrevProcessed: %10s (ds rows)"
 msgstr ""
-"Status: <span class=\"deviceUp\"><b>Läuft</b></span>, Verbleibend: %1$s (DS)"
-", Akt. Laufzeit: %2$s (Sek.), Vorh. Laufzeit: %3$s (Sek.), Vorh. verarbeitet:"
-" %4$10s (DS-Zeilen)"
+"Status: <span class=\"deviceUp\"><b>Läuft</b></span>, Verbleibend: %s (DS), "
+"Akt. Laufzeit: %s (Sek.), Vorh. Laufzeit: %s (Sek.), Vorh. verarbeitet: %10s "
+"(DS-Zeilen)"
 
 #: utilities.php:1781
 #, php-format
 msgid "Status: <span class=\"deviceRecovering\"><b>Idle</b></span>, PrevRuntime: %s (secs), PrevProcessed: %10s (ds rows)"
 msgstr ""
 "Status: <span class=\"deviceRecovering\"><b>Leerlauf</b></span>, Vorh. "
-"Laufzeit: %1$s (Sek.), Vorh. verarbeitet: %2$10s (DS-Zeilen)"
+"Laufzeit: %s (Sek.), Vorh. verarbeitet: %10s (DS-Zeilen)"
 
 #: utilities.php:1787
 msgid "Run Time Configuration"
