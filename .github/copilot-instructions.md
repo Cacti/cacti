@@ -118,7 +118,7 @@ Use these notes to navigate and contribute productively to this PHP codebase.
 
 ## Pending upstream dependency: select2 multi-select dropdown search
 - `include/layout.js` (`select2-multi-count` init, both this branch and `feature/select2-select-conversion`)
-  works around select2 4.1.0 not natively supporting "search from the dropdown
+  works around select2 4.2.0 not natively supporting "search from the dropdown
   panel instead of an inline box" for multi-selects. It manually builds custom
   `dropdownAdapter`/`selectionAdapter` combinations via
   `$.fn.select2.amd.require('select2/...')` (synchronous string-form require -
