@@ -40,7 +40,8 @@ jobs:
               set -eu
               if [ -f tests/tools/test_gettext_scripts.py ]; then
                 apt-get update -qq
-                apt-get install -y -qq gettext
+                # the template check tests build a repository with git init
+                apt-get install -y -qq gettext git
                 python3 tests/tools/test_gettext_scripts.py
               fi
               if [ -f tests/tools/test_prepare_install.py ]; then
