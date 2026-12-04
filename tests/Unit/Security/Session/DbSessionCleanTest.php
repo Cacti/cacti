@@ -22,12 +22,19 @@
 
 function db_session_clean_results() : array {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/DbSessionCleanCoverage.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, '-d', 'display_errors=0', dirname(__DIR__, 3) . '/fixtures/DbSessionCleanCoverage.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);
 	fclose($pipes[1]);
 	fclose($pipes[2]);
+
+	// PHP 8.6 announces that session handlers will need create_sid() and
+	// validateId() in PHP 9.0. The handler class predates that notice and it
+	// says nothing about the cleanup, so only those lines are dropped; any
+	// other output on stderr still fails the test.
+	$errors = preg_replace('/^PHP (?:Warning|Deprecated):  .*\b(?:create_sid|validateId)\(\) method .*\R/m', '', $errors);
+
 	expect(proc_close($process))->toBe(0)->and($errors)->toBe('');
 
 	return json_decode($output, true, 512, JSON_THROW_ON_ERROR);
