@@ -114,9 +114,11 @@ switch (get_request_var('action')) {
 		display_graphs();
 		break;
 	case 'tree_up':
+		csrf_require_post();
 		tree_up();
 		break;
 	case 'tree_down':
+		csrf_require_post();
 		tree_down();
 		break;
 	case 'ajax_dnd':
@@ -491,6 +493,8 @@ function set_branch_sort_type() {
     The Save Function
    -------------------------- */
 function form_save() {
+	csrf_require_post();
+
 	/* clear graph tree cache on save - affects current user only, other users should see changes in <5 minutes */
 	if (isset($_SESSION['dhtml_tree'])) {
 		unset($_SESSION['dhtml_tree']);
@@ -617,6 +621,8 @@ function form_actions() {
 
 	/* if we are to save this form, instead of display it */
 	if (isset_request_var('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		/* Drop any tree id the current user is not authorised to mutate so

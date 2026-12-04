@@ -223,6 +223,8 @@ function parse_validate_graph_template_id($variable) {
 }
 
 function form_save() {
+	csrf_require_post();
+
 	/* ================= input validation ================= */
 	get_filter_request_var('local_graph_id');
 	get_filter_request_var('host_id_prev');
@@ -557,6 +559,8 @@ function form_actions() {
 
 	/* if we are to save this form, instead of display it */
 	if (isset_request_var('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
