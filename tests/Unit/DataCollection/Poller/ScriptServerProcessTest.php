@@ -236,6 +236,32 @@ test('complete invalid frames remain aligned and incomplete overlong frames reti
 		->and($healthy)->toBeFalse();
 });
 
+test('a response is still read when the pipes cannot be passed to stream_select', function () {
+	// In-memory streams stand in for the anonymous pipes Windows cannot select():
+	// stream_select drops them and throws a ValueError for the empty set.
+	$process = proc_open([PHP_BINARY, '-r', 'usleep(500000);'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $unused);
+
+	expect($process)->toBeResource();
+
+	$stdout = fopen('php://memory', 'w+');
+	$stderr = fopen('php://memory', 'w+');
+	fwrite($stdout, "ready\n");
+	rewind($stdout);
+
+	$healthy = true;
+	$reply   = script_server_read_response([1 => $stdout, 2 => $stderr], $process, $healthy, 2.0);
+
+	script_server_terminate($process);
+
+	foreach ($unused as $pipe) {
+		fclose($pipe);
+	}
+
+	proc_close($process);
+
+	expect($reply)->toBe('ready')->and($healthy)->toBeTrue();
+});
+
 test('canonical traversal and symlink aliases stay bound to the same script', function () {
 	if (DIRECTORY_SEPARATOR === '\\' || !function_exists('symlink')) {
 		$this->markTestSkipped('requires symbolic links');
