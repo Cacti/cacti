@@ -167,6 +167,17 @@ class ChangedPhpCoverageTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'contains no reports'):
                 GATE.measure({}, report, root, root)
 
+    def test_test_only_change_with_request_reports_needs_no_clover_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            requests = root / 'requests'
+            requests.mkdir()
+            (requests / 'one.json').write_text(json.dumps({'root': '/var/www/html', 'coverage': {
+                '/var/www/html/plugins.php': {'2': 1}}, 'hashes': {}}))
+            result = GATE.measure({}, root / 'not-created.xml', root, requests)
+            self.assertEqual(result['executable'], 0)
+            self.assertTrue(GATE.passes(result, 80))
+
     def test_bootstrap_instructions_remain_in_the_coverage_denominator(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

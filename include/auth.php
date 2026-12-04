@@ -227,6 +227,25 @@ if (CACTI_WEB && isset($_SESSION[SESS_USER_ID])) {
 }
 
 /**
+ * get_guest_account() only returns an enabled guest account, so a new session
+ * is never bound to a disabled one.  End any session that was bound to the
+ * guest account before it was disabled.
+ */
+if (!empty($_SESSION[SESS_USER_ID]) && read_config_option('guest_user') != '' && get_guest_account() === 0) {
+	$disabled_guest_id = (int) db_fetch_cell_prepared("SELECT id
+		FROM user_auth
+		WHERE (username = ? OR id = ?)
+		AND enabled != 'on'",
+		[read_config_option('guest_user'), read_config_option('guest_user')]);
+
+	if ($disabled_guest_id > 0 && (int) $_SESSION[SESS_USER_ID] === $disabled_guest_id) {
+		kill_session_var(SESS_USER_ID);
+		cacti_session_destroy();
+		cacti_session_start();
+	}
+}
+
+/**
  * If the special boolean $guest_account is set for a page, then the guest
  * account can be used.  Where this may not be the case is with basic auth
  * where to enter the Cacti website, you must first have a valid account.
@@ -392,9 +411,48 @@ if (empty($_SESSION[SESS_USER_ID])) {
 		$authorized = false;
 	}
 
-	if ($realm_id != -1 && !$authorized) {
-		if (api_plugin_hook_function('custom_denied', OPER_MODE_NATIVE) == OPER_MODE_RESKIN) {
+	$plugin_disabled = api_plugin_request_is_disabled((int) $realm_id);
+
+	if ($plugin_disabled) {
+		$authorized = false;
+	}
+
+	if ($plugin_disabled || ($realm_id != -1 && !$authorized)) {
+		if (!$plugin_disabled && api_plugin_hook_function('custom_denied', OPER_MODE_NATIVE) == OPER_MODE_RESKIN) {
 			exit;
+		}
+
+		if ($plugin_disabled) {
+			if (isset($auth_json) && $auth_json == true) {
+				http_response_code(403);
+				print json_encode(
+					[
+						'status'       => '403',
+						'statusText'   => __('Plugin Disabled'),
+						'responseText' => __('This plugin is currently disabled.')
+					]
+				);
+
+				exit;
+			}
+
+			if (isset($auth_text) && $auth_text == true) {
+				http_response_code(403);
+				print __('FATAL: This plugin is currently disabled.');
+
+				exit;
+			}
+
+			if (is_page_ajax()) {
+				header('HTTP/1.1 403 ' . __('Plugin Disabled'));
+				print __('This plugin is currently disabled.') . '  ' . __('If you feel that this is an error, please contact your Cacti Administrator.');
+
+				exit;
+			}
+
+			http_response_code(403);
+		} else {
+			raise_ajax_permission_denied();
 		}
 
 		if (isset($_SERVER['HTTP_REFERER'])) {
@@ -405,18 +463,19 @@ if (empty($_SESSION[SESS_USER_ID])) {
 			$goBack = '';
 		}
 
-		raise_ajax_permission_denied();
-
 		$title_header = __('Permission Denied');
 		$title_body   = '<p>' . __('You are not permitted to access this section of Cacti.') . '</p><p>' . __('If you feel that this is an error. Please contact your Cacti Administrator.');
 
-		if ($realm_id == 26) {
+		if ($plugin_disabled) {
+			$title_header = __('Plugin Disabled');
+			$title_body   = '<p>' . __('This plugin is currently disabled.') . '</p><p>' . __('If you feel that this is an error, please contact your Cacti Administrator.');
+		} elseif ($realm_id == 26) {
 			$title_header = __('Installation In Progress');
 			$title_body   = '<p>' . __('There is an Installation or Upgrade in progress.') . '</p><p>' . __('Only Cacti Administrators with Install/Upgrade privilege may login at this time') . '</p>';
 		}
 
 		print "<!DOCTYPE html>\n";
-		print "<html>\n";
+		print '<html' . get_html_document_attributes() . ">\n";
 		print "<head>\n";
 		html_common_header($title_header);
 		print "</head>\n";

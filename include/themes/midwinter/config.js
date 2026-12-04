@@ -71,7 +71,8 @@ const uiConfig = {
             title: window.cactiUser,
             helper: 'user',
             layout: { height: 'half' },
-            header: $('.loggedInAs').text(),
+            // text() returns the decoded name, so encode it again before the box writes it as markup
+            header: midwinter.navigationBox._escape($('.loggedInAs').text()),
             contentLoader: `${content}.user`
         },
         {
