@@ -123,6 +123,17 @@ test('closing an explicitly passed connection forgets its details (#9080)', func
 		->and($reference->get())->toBeNull();
 });
 
+test('closing a cached explicit connection keeps its reconnect details (#9080)', function () {
+	$remote = new \stdClass();
+	$hash   = spl_object_hash($remote);
+
+	$GLOBALS['database_sessions']['remote:3306:cacti'] = $remote;
+	$GLOBALS['database_details'][$hash]                = ['database_conn' => $remote, 'database_hostname' => 'remote'];
+
+	expect(db_close($remote))->toBeTrue()
+		->and($GLOBALS['database_details'][$hash]['database_hostname'] ?? null)->toBe('remote');
+});
+
 test('repeated reconnects do not accumulate connection details (#9080)', function () {
 	for ($i = 0; $i < 50; $i++) {
 		register_connection();
