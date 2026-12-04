@@ -12,7 +12,7 @@ namespace CactiBindSqlValuesUnit;
 require_once dirname(__DIR__, 2) . '/Helpers/BindSqlStatements.php';
 
 /*
- * Each row of tests/fixtures/BindSqlValuesStatements.php names a statement in
+ * Each row of tests/fixtures/BindSqlValuesStatements.json names a statement in
  * a production file, the variables it reads and the SQL and values it must
  * send. The statement runs unchanged against recording stubs.
  */
@@ -21,7 +21,9 @@ require_once dirname(__DIR__, 2) . '/Helpers/BindSqlStatements.php';
 function statement_rows() : array {
 	$rows = [];
 
-	foreach (require dirname(__DIR__, 2) . '/fixtures/BindSqlValuesStatements.php' as $index => $row) {
+	$fixture = file_get_contents(dirname(__DIR__, 2) . '/fixtures/BindSqlValuesStatements.json');
+
+	foreach (json_decode($fixture, true, 512, JSON_THROW_ON_ERROR) as $index => $row) {
 		$rows[$row['file'] . ' #' . $index] = [$row];
 	}
 
