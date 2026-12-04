@@ -420,6 +420,12 @@ it('starts a worker whose pid a dead worker left in the process registry', funct
 
 	require_once dirname(__DIR__, 2) . '/lib/poller.php';
 
+	// The table below is the cacti.sql definition, whose zero-date default a
+	// strict server refuses. Cacti's own connection drops these modes
+	// (db_connect_real() in lib/database.php); this plain PDO has to as well.
+	$modes = array_diff(explode(',', (string) $this->db->query('SELECT @@sql_mode')->fetchColumn()), ['NO_ZERO_DATE', 'NO_ZERO_IN_DATE']);
+	$this->db->prepare('SET SESSION sql_mode = ?')->execute([implode(',', $modes)]);
+
 	$this->db->exec('DROP TABLE IF EXISTS processes');
 	$this->db->exec("CREATE TABLE processes (
 		id bigint unsigned NOT NULL AUTO_INCREMENT,
