@@ -1,0 +1,103 @@
+name: Data Query Reindex
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/data-query-reindex.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'cacti.sql'
+      - 'poller_commands.php'
+      - 'lib/api_device.php'
+      - 'lib/data_query.php'
+      - 'lib/database.php'
+      - 'lib/poller.php'
+      - 'tests/phpunit-data-query-integration.xml'
+      - 'tests/Helpers/DataQueryHarness.php'
+      - 'tests/Helpers/SourceSlice.php'
+      - 'tests/fixtures/Core/DataQuery*.php'
+      - 'tests/integration/DataQueryReindexTest.php'
+      - 'tests/Unit/DataCollection/DataQuery/DataQueryIndexLookupTest.php'
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/data-query-reindex.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'cacti.sql'
+      - 'poller_commands.php'
+      - 'lib/api_device.php'
+      - 'lib/data_query.php'
+      - 'lib/database.php'
+      - 'lib/poller.php'
+      - 'tests/phpunit-data-query-integration.xml'
+      - 'tests/Helpers/DataQueryHarness.php'
+      - 'tests/Helpers/SourceSlice.php'
+      - 'tests/fixtures/Core/DataQuery*.php'
+      - 'tests/integration/DataQueryReindexTest.php'
+      - 'tests/Unit/DataCollection/DataQuery/DataQueryIndexLookupTest.php'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-query-reindex-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+
+jobs:
+  integration:
+    name: Data query discovery and reindex on MariaDB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+
+    services:
+      mariadb:
+        # Copied by ci-images.yml; services pull before any step can set a mirror.
+        image: ghcr.io/cacti/ci-images/mariadb:11.4@sha256:611a2fcc5fa7c6ceb8644c6f74b25ede004ff6c3a6b38c8f8c23d3bbf6c26430
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: cacti_dq_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP 8.3
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.3'
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          dependency-mode: locked
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      # The concurrency case reads information_schema.innodb_trx, which needs PROCESS.
+      - name: Run data query reindex integration tests
+        env:
+          CACTI_DQ_DB_HOST: 127.0.0.1
+          CACTI_DQ_DB_PORT: '3306'
+          CACTI_DQ_DB_NAME: cacti_dq_test
+          CACTI_DQ_DB_USER: root
+          CACTI_DQ_DB_PASSWORD: root
+        run: include/vendor/bin/pest --configuration=tests/phpunit-data-query-integration.xml

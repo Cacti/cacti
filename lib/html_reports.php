@@ -476,6 +476,8 @@ function reports_form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = reports_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -684,7 +686,7 @@ function reports_send(int $id) : void {
 
 	if (!is_array($report) || !cacti_sizeof($report)) {
 		// set error condition
-	} elseif ($report['user_id'] == $_SESSION[SESS_USER_ID]) {
+	} elseif ($report['user_id'] == $_SESSION[SESS_USER_ID] || is_reports_admin()) {
 		reports_log(__FUNCTION__ . ', send now, report_id: ' . $id, false, 'REPORTS TRACE', POLLER_VERBOSITY_MEDIUM);
 
 		// use report name as default EMail title
@@ -953,7 +955,7 @@ function reports_item_validate() : string {
 							$valid = db_fetch_cell_prepared('SELECT id
 								FROM graph_local
 								WHERE graph_template_id = ?
-								AND id = ?',
+								AND host_id = ?',
 								[grv('graph_template_id'), grv('host_id')]
 							);
 
@@ -1654,12 +1656,12 @@ function reports_tabs(mixed $report_id) : void {
 		foreach ($tabs as $tab => $name) {
 			print "<li class='subTab'><a class='tab" . ($tab == $current_tab ? " selected'" : "'") .
 				" href='" . htmle(CACTI_PATH_URL . get_reports_page() . '?action=edit' .
-					'&id=' . grv('id') . '&tab=' . $tab) .
+					'&id=' . (int) grv('id') . '&tab=' . $tab) .
 				"'>" . $name . '</a></li>';
 		}
 
 		if (!ierv('id')) {
-			print "<li style='float:right;position:relative;'><a class='tab' href='" . htmle(get_reports_page() . '?action=send&id=' . grv('id') . '&tab=' . grv('tab')) . "'>" . __('Send Report') . '</a></li>';
+			print "<li style='float:right;position:relative;'><a class='tab' href='" . htmle(get_reports_page() . '?action=send&id=' . (int) grv('id') . '&tab=' . rawurlencode((string) grv('tab'))) . "'>" . __('Send Report') . '</a></li>';
 		}
 
 		print '</ul></nav></div>';
@@ -2440,7 +2442,7 @@ function reports() : void {
 		],
 	];
 
-	$nav = html_nav_bar(get_reports_page() . 'filter=' . grv('filter'), MAX_DISPLAY_PAGES, grv('page'), $rows, $total_rows, (cacti_sizeof($display_text) + 1), __('Reports'), 'page', 'main');
+	$nav = html_nav_bar(get_reports_page() . '?filter=' . rawurlencode((string) grv('filter')), MAX_DISPLAY_PAGES, grv('page'), $rows, $total_rows, (cacti_sizeof($display_text) + 1), __('Reports'), 'page', 'main');
 
 	form_start(get_reports_page(), 'chk');
 

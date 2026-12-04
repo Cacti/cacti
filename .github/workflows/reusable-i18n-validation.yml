@@ -118,14 +118,22 @@ jobs:
         if: inputs.run_po_audit && steps.changed.outputs.po_count != '0'
         run: xargs -a /tmp/changed_po.txt -I{} msgfmt -c -v -o /dev/null {}
 
-      - name: Run Devanagari-safe msgcheck linter
+      - name: Run msgcheck linter on changed .po entries
         if: inputs.run_po_audit && steps.changed.outputs.po_count != '0'
+        env:
+          BASE: ${{ steps.changed.outputs.base }}
         run: |
           set -euo pipefail
+          # Check only the entries this change touches, as the audits below do,
+          # so existing problems elsewhere in a catalog do not fail the run.
+          BASE_ARGS=()
+          if [ -n "$BASE" ]; then
+            BASE_ARGS=(--base "$BASE")
+          fi
           if [ -f tests/tools/run_msgcheck.py ]; then
-            xargs -a /tmp/changed_po.txt python3 tests/tools/run_msgcheck.py --error-on-fuzzy --no-lines
+            xargs -a /tmp/changed_po.txt python3 tests/tools/run_msgcheck.py "${BASE_ARGS[@]}" --error-on-fuzzy --no-lines
           elif [ -f .cacti-i18n-tools/tests/tools/run_msgcheck.py ]; then
-            xargs -a /tmp/changed_po.txt python3 .cacti-i18n-tools/tests/tools/run_msgcheck.py --error-on-fuzzy --no-lines
+            xargs -a /tmp/changed_po.txt python3 .cacti-i18n-tools/tests/tools/run_msgcheck.py "${BASE_ARGS[@]}" --error-on-fuzzy --no-lines
           else
             xargs -a /tmp/changed_po.txt msgcheck --error-on-fuzzy --no-lines
           fi
