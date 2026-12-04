@@ -28,6 +28,15 @@ run_php_probe() {
 	fi
 }
 
+# A probe that is a command with its own arguments rather than a PHP script.
+run_command_probe() {
+	local script="$1" pattern="$2"
+	shift 2
+	if [[ -f "$script" ]] && grep -Eq "$pattern" <<< "$changed_paths"; then
+		bash "$script" "$@"
+	fi
+}
+
 # Each probe group is a file in request_coverage.d, so a change adds a file
 # there instead of a line here. A group names the changed paths that must reach
 # it in "# dispatch:" lines, which test_request_coverage_dispatch.py verifies.

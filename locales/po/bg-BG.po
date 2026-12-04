@@ -4,7 +4,7 @@ msgstr ""
 "Project-Id-Version: Cacti\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-11-26 05:54+0000\n"
+"PO-Revision-Date: 2026-11-26 09:54+0000\n"
 "Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
 "Language-Team: Bulgarian <https://translate.cacti.net/projects/cacti/core/bg/"
 ">\n"
@@ -27,7 +27,7 @@ msgstr "Cacti е проектиран да бъде цялостно графи�
 #, php-format
 msgid "Please see the official %sCacti website%s for information on how to use Cacti, get support, and updates."
 msgstr ""
-"Моля, посетете официалния %1$sуебсайт на Cacti%2$s за информация как да "
+"Моля, посетете официалния %sуебсайт на Cacti%s за информация как да "
 "използвате Cacti, да получите поддръжка и актуализации."
 
 #: about.php:50
@@ -64,8 +64,8 @@ msgstr "Благодарим"
 #, php-format
 msgid "A very special thanks to %sTobi Oetiker%s, the creator of %sRRDtool%s and the very popular %sMRTG%s."
 msgstr ""
-"Специални благодарности на %1$sTobi Oetiker%2$s, създателя на %3$sRRDtool%4$"
-"s и много популярния %5$sMRTG%6$s."
+"Специални благодарности на %sTobi Oetiker%s, създателя на %sRRDtool%s и "
+"много популярния %sMRTG%s."
 
 #: about.php:91
 msgid "The users of Cacti"
@@ -85,7 +85,11 @@ msgstr "Cacti е лицензиран под GNU GPL:"
 
 #: about.php:101 lib/installer.php:1921
 msgid "This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version."
-msgstr "This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version."
+msgstr ""
+"Тази програма е свободен софтуер; можете да я разпространявате и/или "
+"променяте съгласно условията на GNU General Public License, публикуван от "
+"Free Software Foundation; или версия 2 на лиценза, или (по ваш избор) всяка "
+"следваща версия."
 
 #: about.php:103
 msgid "This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details."
@@ -828,7 +832,7 @@ msgstr "Агрегираните шаблони, които се използв�
 #: gprint_presets.php:357 graph_templates.php:1808 host_templates.php:971
 #: vdef.php:876
 msgid "Deletable"
-msgstr "Deletable"
+msgstr "Изтриваем"
 
 #: aggregate_templates.php:686 cdef.php:874 color.php:685 data_queries.php:1142
 #: data_queries.php:1411 gprint_presets.php:362 graph_templates.php:1819
@@ -929,7 +933,8 @@ msgstr "Моля, въведете текущата си парола и нов�
 
 #: auth_changepassword.php:412 auth_resetpassword.php:263
 msgid "Please enter your new Cacti password."
-msgstr "Моля, въведете текущата си парола и новата си <br> Cacti парола."
+msgstr "Моля, въведете новата си Cacti парола."
+
 
 #: auth_changepassword.php:415 include/global_form.php:1698
 #: lib/functions.php:4080 lib/html.php:3070
@@ -1802,9 +1807,8 @@ msgstr "Импортиране на правило за откриване на 
 #: automation_networks.php:366
 #, php-format
 msgid "Can Not Restart Discovery for Discovery in Progress for Network '%s'"
-msgstr ""
-"Не може да се рестартира Discovery за откриване в процес на работа за "
-"мрежата &quot; %s&quot"
+msgstr "Не може да се рестартира Discovery за откриване в процес на работа за мрежата \" %s&quot"
+
 
 #: automation_networks.php:370
 #, php-format
@@ -2646,11 +2650,13 @@ msgstr "Импортиране на опции за SNMP"
 
 #: automation_snmp.php:409
 msgid "Click 'Continue' to Delete the following SNMP Option."
-msgstr "Натиснете &#39;Продължи&#39;, за да изтриете следните SNMP опции."
+msgstr "Натиснете 'Продължи', за да изтриете следните SNMP опции."
+
 
 #: automation_snmp.php:410
 msgid "Click 'Continue' to Delete following SNMP Options."
-msgstr "Натиснете &#39;Продължи&#39;, за да изтриете следните SNMP опции."
+msgstr "Натиснете 'Продължи', за да изтриете следните SNMP опции."
+
 
 #: automation_snmp.php:411
 msgid "Delete SNMP Option"
@@ -2706,7 +2712,8 @@ msgstr "Елементът за автоматизация не съществу
 
 #: automation_snmp.php:535
 msgid "Click 'Continue' to delete the following SNMP Option Item."
-msgstr "Кликнете върху &quot;Продължи&quot;, за да изтриете следната SNMP опция."
+msgstr "Кликнете върху \"Продължи\", за да изтриете следната SNMP опция."
+
 
 #: automation_snmp.php:536
 msgid "SNMP Option:"
@@ -2832,7 +2839,7 @@ msgstr "Auth Protocol"
 
 #: automation_snmp.php:726
 msgid "Priv Passphrase"
-msgstr "Priv Passphrase"
+msgstr "Тайна фраза за поверителност"
 
 #: automation_snmp.php:727
 msgid "Priv Protocol"
@@ -3814,8 +3821,8 @@ msgstr "Шаблон за цвят [нов]"
 #, php-format
 msgid "Color Template '%s' had %d Aggregate Templates pushed out and %d Non-Templated Aggregates pushed out"
 msgstr ""
-"Шаблонът на цветове '%1$s' приложи %2$d шаблона на агрегати и %3$d "
-"нешаблонни агрегата"
+"Шаблонът на цветове '%s' приложи %d шаблона на агрегати и %d нешаблонни "
+"агрегата"
 
 #: color_templates.php:764
 #, php-format
@@ -3932,7 +3939,7 @@ msgstr "Определя дали източникът на данни е акт
 
 #: data_debug.php:498
 msgid "RRD Match"
-msgstr "RRD Match"
+msgstr "Съвпадение с RRD"
 
 #: data_debug.php:501
 msgid "Determines if the RRDfile matches the Data Source Template."
@@ -3948,7 +3955,7 @@ msgstr "Определя дали RRDfile получава добри после
 
 #: data_debug.php:510
 msgid "RRD Updated"
-msgstr "RRD Updated"
+msgstr "RRD обновен"
 
 #: data_debug.php:513
 msgid "Determines if the RRDfile has been written to properly."
@@ -4106,7 +4113,7 @@ msgstr "Издание"
 #: data_debug.php:910
 #, php-format
 msgid "For attribute '%s', issue found '%s'"
-msgstr "За атрибут '%1$s' е открит проблем '%2$s'"
+msgstr "За атрибут '%s' е открит проблем '%s'"
 
 #: data_debug.php:925
 msgid "Apply Suggested Fixes"
@@ -4648,7 +4655,7 @@ msgstr "(Някои елементи само за четене)"
 #: data_source_profiles.php:524
 #, php-format
 msgid "RRA [edit: %s %s]"
-msgstr "RRA [редактиране: %1$s %2$s]"
+msgstr "RRA [редактиране: %s %s]"
 
 #: data_source_profiles.php:614
 #, php-format
@@ -4697,7 +4704,7 @@ msgstr "Изтриване на елемент от профила на изто
 #: data_source_profiles.php:799
 #, php-format
 msgid "%s KBytes per Data Sources and %s Bytes for the Header"
-msgstr "%1$s килобайта на източник на данни и %2$s байта за заглавната част"
+msgstr "%s килобайта на източник на данни и %s байта за заглавната част"
 
 #: data_source_profiles.php:808
 #, php-format
@@ -4843,7 +4850,7 @@ msgstr "Честотата на анкетата за профила"
 #: data_source_profiles.php:1050 include/global_form.php:241
 #: include/global_form.php:661 pollers.php:49
 msgid "Heartbeat"
-msgstr "Heartbeat"
+msgstr "Пулс"
 
 #: data_source_profiles.php:1053
 msgid "The Amount of Time, in seconds, without good data before Data is stored as Unknown"
@@ -5114,7 +5121,7 @@ msgstr "Отстраняване на грешки в източника на д
 
 #: data_sources.php:1189
 msgid "RRDtool Tune Info"
-msgstr "RRDtool Tune Info"
+msgstr "Информация за настройка на RRDtool"
 
 #: data_sources.php:1217 data_templates.php:1329 include/global_form.php:605
 msgid "External"
@@ -5575,7 +5582,7 @@ msgstr "Този филтър ще ограничи източниците на 
 #: graph_templates.php:1163 graph_templates.php:1178
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
-msgstr "Синхронизирането на шаблона за графика '%1$s' доведе до %2$s поправки!"
+msgstr "Синхронизирането на шаблона за графика '%s' доведе до %s поправки!"
 
 #: graph_templates.php:1165 graph_templates.php:1180
 #, php-format
@@ -5835,7 +5842,8 @@ msgstr "Име на графиката"
 
 #: graph_view.php:868 graph_view.php:906 graphs.php:3060
 msgid "The Title of this Graph.  Generally programmatically generated from the Graph Template definition or Suggested Naming rules.  The max length of the Title is controlled under Settings->Visual."
-msgstr "Заглавието на тази графика. Обикновено се генерира програмно от дефиницията на графичния шаблон или от предложените правила за наименуване. Максималната дължина на заглавието се контролира от Настройки-&gt; Визуално."
+msgstr "Заглавието на тази графика. Обикновено се генерира програмно от дефиницията на графичния шаблон или от предложените правила за наименуване. Максималната дължина на заглавието се контролира от Настройки-> Визуално."
+
 
 #: graph_view.php:871 sites.php:426 sites.php:632 tree.php:885
 msgid "Site Name"
@@ -5925,7 +5933,7 @@ msgstr "Идентификатор на хоста"
 
 #: graph_xport.php:134 graph_xport.php:211
 msgid "Nth Percentile"
-msgstr "Nth Percentile"
+msgstr "N-ти персентил"
 
 #: graph_xport.php:140 graph_xport.php:226
 msgid "Summation"
@@ -6388,22 +6396,22 @@ msgstr "Изберете Всички редове"
 msgid "Error Parsing Data Query Resource XML file for Data Query '%s' with id of '%s'"
 msgstr ""
 "Грешка при анализиране на XML файла с ресурси на заявката за данни за заявка "
-"за данни '%1$s' с идентификатор '%2$s'"
+"за данни '%s' с идентификатор '%s'"
 
 #: graphs_new.php:695
 #, php-format
 msgid "Error Parsing Data Query Resource XML file for Data Query '%s' with id '%s'.  Field Name '%s' missing a 'direction' attribute"
 msgstr ""
 "Грешка при анализиране на XML файла с ресурси на заявката за данни за заявка "
-"за данни '%1$s' с идентификатор '%2$s'.  На полето с име '%3$s' липсва "
-"атрибут 'direction'"
+"за данни '%s' с идентификатор '%s'.  На полето с име '%s' липсва атрибут "
+"'direction'"
 
 #: graphs_new.php:699
 #, php-format
 msgid "Error Parsing Data Query Resource XML file for Data Query '%s' with id '%s'"
 msgstr ""
 "Грешка при анализиране на XML файла с ресурси на заявката за данни за заявка "
-"за данни '%1$s' с идентификатор '%2$s'"
+"за данни '%s' с идентификатор '%s'"
 
 #: graphs_new.php:740
 #, php-format
@@ -6450,15 +6458,15 @@ msgstr "Настройки по подразбиране"
 #, php-format
 msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
 msgstr ""
-"ПРЕДУПРЕЖДЕНИЕ: Страница на Cacti:%1$s за потребител:%2$s генерира фатална "
-"грешка %3$d!"
+"ПРЕДУПРЕЖДЕНИЕ: Страница на Cacti:%s за потребител:%s генерира фатална "
+"грешка %d!"
 
 #: help.php:74
 #, php-format
 msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr ""
-"Страницата с документация '%1$s' не може да бъде достъпена. Сайтът с "
-"документация на Cacti не е достъпен. HTTP грешката беше '%2$s'. Обмислете "
+"Страницата с документация '%s' не може да бъде достъпена. Сайтът с "
+"документация на Cacti не е достъпен. HTTP грешката беше '%s'. Обмислете "
 "изтеглянето на официално издание, за да получите най-новата документация и "
 "да я хоствате локално."
 
@@ -6524,8 +6532,8 @@ msgstr "ГРЕШКА: Невалиден ID на устройство."
 #, php-format
 msgid "Device Reindex Completed in %0.2f seconds.  There were %d items updated."
 msgstr ""
-"Преиндексирането на устройството завърши за %1$0.2f секунди.  Бяха "
-"актуализирани %2$d елемента."
+"Преиндексирането на устройството завърши за %0.2f секунди.  Бяха "
+"актуализирани %d елемента."
 
 #: host.php:360
 #, php-format
@@ -6770,7 +6778,7 @@ msgstr "Метод на повторния индекс"
 #: host.php:982
 #, php-format
 msgid " [%d Items, %d Rows]"
-msgstr " [%1$d елемента, %2$d реда]"
+msgstr " [%d елемента, %d реда]"
 
 #: host.php:982
 msgid "Fail"
@@ -6872,7 +6880,8 @@ msgstr "Общият брой на източниците на данни, ге�
 
 #: host.php:1793
 msgid "The monitoring status of the Device based upon ping results.  If this Device is a special type Device, by using the hostname \"localhost\", or due to the setting to not perform an Availability Check, it will always remain Up.  When using cmd.php data collector, a Device with no Graphs, is not pinged by the data collector and will remain in an \"Unknown\" state."
-msgstr "Статусът на наблюдение на устройството въз основа на резултатите от ping. Ако това устройство е специален тип устройство, като използвате името на хоста &quot;localhost&quot;, или поради настройката, която не изпълнява проверка за наличност, тя винаги ще остане нагоре. Когато се използва колектор данни cmd.php, Устройство без графики не се пигира от колектора на данни и ще остане в състояние &quot;Неизвестно&quot;."
+msgstr "Статусът на наблюдение на устройството въз основа на резултатите от ping. Ако това устройство е специален тип устройство, като използвате името на хоста \"localhost\", или поради настройката, която не изпълнява проверка за наличност, тя винаги ще остане нагоре. Когато се използва колектор данни cmd.php, Устройство без графики не се пигира от колектора на данни и ще остане в състояние \"Неизвестно\"."
+
 
 #: host.php:1799
 msgid "The site associated to this Device"
@@ -7203,7 +7212,8 @@ msgstr "Осветената директория не съществува. М�
 
 #: include/global_arrays.php:174
 msgid "The Cacti log file must have the extension '.log'"
-msgstr "Дневникът на Cacti трябва да има разширение &quot;.log&quot"
+msgstr "Дневникът на Cacti трябва да има разширение \".log&quot"
+
 
 #: include/global_arrays.php:177
 msgid "Data Input for method does not appear to be whitelisted."
@@ -7443,7 +7453,8 @@ msgstr "Когато запазвате отдалечен колектор да
 
 #: include/global_arrays.php:354
 msgid "Your Remote Database Hostname must be something other than 'localhost' for each Remote Data Collector."
-msgstr "Името на хоста на отдалечената база данни трябва да е нещо различно от &quot;localhost&quot; за всеки отдалечен колектор данни."
+msgstr "Името на хоста на отдалечената база данни трябва да е нещо различно от \"localhost\" за всеки отдалечен колектор данни."
+
 
 #: include/global_arrays.php:357
 msgid "Path variables on this page were only saved locally."
@@ -7608,7 +7619,7 @@ msgstr "Дясно"
 
 #: include/global_arrays.php:595
 msgid "Justified"
-msgstr "Justified"
+msgstr "Двустранно подравнен"
 
 #: include/global_arrays.php:596 lib/html.php:3139
 msgid "Center"
@@ -7616,11 +7627,13 @@ msgstr "Център"
 
 #: include/global_arrays.php:600
 msgid "Top -> Down"
-msgstr "Горе -&gt; надолу"
+msgstr "Горе -> надолу"
+
 
 #: include/global_arrays.php:601
 msgid "Bottom -> Up"
-msgstr "Отдолу -&gt; нагоре"
+msgstr "Отдолу -> нагоре"
+
 
 #: include/global_arrays.php:605 tree.php:1686
 msgid "Numeric"
@@ -7739,7 +7752,7 @@ msgstr "SNMP време на работа"
 
 #: include/global_arrays.php:694
 msgid "SNMP Desc"
-msgstr "SNMP Desc"
+msgstr "SNMP описание"
 
 #: include/global_arrays.php:695
 msgid "SNMP getNext"
@@ -8199,7 +8212,7 @@ msgstr "Утилити"
 
 #: include/global_arrays.php:1132
 msgid "RRDfile Cleaner"
-msgstr "RRDfile Cleaner"
+msgstr "Почистване на RRD файлове"
 
 #: include/global_arrays.php:1133
 msgid "SNMP Managers"
@@ -8688,7 +8701,7 @@ msgstr "%d мегабайта"
 
 #: include/global_arrays.php:1680
 msgid "1 GByte"
-msgstr "1 GByte"
+msgstr "1 Гбайт"
 
 #: include/global_arrays.php:1681 include/global_arrays.php:1744
 #: lib/boost.php:62
@@ -9368,7 +9381,7 @@ msgstr "Шаблони за елементи на графиката"
 
 #: include/global_arrays.php:2487
 msgid "Round Robin Archives"
-msgstr "Round Robin Archives"
+msgstr "Кръгови архиви"
 
 #: include/global_arrays.php:2529
 msgid "Data Input Fields"
@@ -9381,7 +9394,7 @@ msgstr "(Премахни артикул)"
 #: include/global_arrays.php:2571 include/global_settings.php:273
 #: rrdcleaner.php:328
 msgid "RRD Cleaner"
-msgstr "RRD Cleaner"
+msgstr "Почистване на RRD"
 
 #: include/global_arrays.php:2583
 msgid "List unused Files"
@@ -9897,7 +9910,8 @@ msgstr "Името зададено за този шаблон за данни."
 
 #: include/global_form.php:580
 msgid "Choose a name for this data source.  It can include replacement variables such as |host_description| or |query_fieldName|.  For a complete list of supported replacement tags, please see the Cacti documentation."
-msgstr "Изберете име за този източник на данни. Тя може да включва заместващи променливи, като например host_description | или | query_fieldName |. За пълен списък на поддържаните маркери за подмяна, моля вижте документацията на Cacti."
+msgstr "Изберете име за този източник на данни. Тя може да включва заместващи променливи, като например |host_description| или |query_fieldName|. За пълен списък на поддържаните маркери за подмяна, моля вижте документацията на Cacti."
+
 
 #: include/global_form.php:584
 msgid "Data Source Path"
@@ -9994,7 +10008,8 @@ msgstr "Заглавие (- заглавие)"
 
 #: include/global_form.php:717
 msgid "The name that is printed on the graph.  It can include replacement variables such as |host_description| or |query_fieldName|.  For a complete list of supported replacement tags, please see the Cacti documentation."
-msgstr "Името, което е отпечатано на графиката. Тя може да включва заместващи променливи, като например host_description | или | query_fieldName |. За пълен списък на поддържаните маркери за подмяна, моля вижте документацията на Cacti."
+msgstr "Името, което е отпечатано на графиката. Тя може да включва заместващи променливи, като например |host_description| или |query_fieldName|. За пълен списък на поддържаните маркери за подмяна, моля вижте документацията на Cacti."
+
 
 #: include/global_form.php:721
 msgid "Vertical Label (--vertical-label)"
@@ -10042,7 +10057,8 @@ msgstr "Наклонен режим (--slope-mode)"
 
 #: include/global_form.php:763
 msgid "Using Slope Mode evens out the shape of the graphs at the expense of some on screen resolution."
-msgstr "Използването на режим &quot;Наклон&quot; изравнява формата на графиките за сметка на някои разделителни способности на екрана."
+msgstr "Използването на режим \"Наклон\" изравнява формата на графиките за сметка на някои разделителни способности на екрана."
+
 
 #: include/global_form.php:766
 msgid "Scaling Options"
@@ -10138,7 +10154,8 @@ msgstr "Единична стойност на елемента (- единич�
 
 #: include/global_form.php:854
 msgid "What unit Cacti should use on the Y-axis. Use 3 to display everything in \"k\" or -6 to display everything in \"u\" (micro)."
-msgstr "Каква единица трябва да използва Cacti по Y-оста. Използвайте 3, за да покажете всичко в &quot;k&quot; или -6, за да покажете всичко в &quot;u&quot; (микро)."
+msgstr "Каква единица трябва да използва Cacti по Y-оста. Използвайте 3, за да покажете всичко в \"k\" или -6, за да покажете всичко в \"u\" (микро)."
+
 
 #: include/global_form.php:858
 msgid "Unit Length (--units-length &lt;length&gt;)"
@@ -10635,7 +10652,7 @@ msgstr "Описание на тази заявка за данни."
 
 #: include/global_form.php:1517
 msgid "XML Path"
-msgstr "XML Path"
+msgstr "XML път"
 
 #: include/global_form.php:1518
 msgid "The full path to the XML file containing definitions for this data query."
@@ -10859,7 +10876,8 @@ msgstr "Тип на съобщението SNMP"
 
 #: include/global_form.php:1923
 msgid "SNMP traps are always unacknowledged. To send out acknowledged SNMP notifications, formally called \"INFORMS\", SNMPv2 or above will be required."
-msgstr "SNMP traps са винаги непотвърдени. За да изпратите потвърдени SNMP известия, официално наречени &quot;INFORMS&quot;, ще се изисква SNMPv2 или по-висока."
+msgstr "SNMP traps са винаги непотвърдени. За да изпратите потвърдени SNMP известия, официално наречени \"INFORMS\", ще се изисква SNMPv2 или по-висока."
+
 
 #: include/global_form.php:1956
 msgid "The new Title of the aggregated Graph."
@@ -10897,7 +10915,8 @@ msgstr "От общо"
 #: include/global_form.php:1987 include/global_form.php:2073
 #: include/global_form.php:2178
 msgid "Please check those Items that shall be totaled in the \"Total\" column, when selecting any totaling option here."
-msgstr "Моля, проверете тези елементи, които ще бъдат сумирани в графата &quot;Общо&quot;, когато избирате каквато и да е опция за сумиране."
+msgstr "Моля, проверете тези елементи, които ще бъдат сумирани в графата \"Общо\", когато избирате каквато и да е опция за сумиране."
+
 
 #: include/global_form.php:1994 include/global_form.php:2081
 #: include/global_form.php:2186
@@ -11074,7 +11093,8 @@ msgstr "Пропагандирайте Промени"
 
 #: include/global_form.php:2464
 msgid "Propagate all options on this form (except for 'Title') to all child 'Header' items."
-msgstr "Разпространете всички опции в този формуляр (с изключение на &quot;Заглавие&quot;) за всички елементи на заглавния ред."
+msgstr "Разпространете всички опции в този формуляр (с изключение на \"Заглавие\") за всички елементи на заглавния ред."
+
 
 #: include/global_form.php:2472
 msgid "The String Pattern (Regular Expression) to match against.<br>Enclosing '/' must <strong>NOT</strong> be provided!"
@@ -11252,7 +11272,8 @@ msgstr "Път на журнала за грешки в Полиращия ст�
 
 #: include/global_settings.php:235
 msgid "If you are having issues with Cacti's Data Collectors, set this file path and the Data Collectors standard error will be redirected to this file"
-msgstr "Ако имате проблеми с Cacti&#39;s Data Collectors, задайте този път на файла и стандартната грешка на Data Collectors ще бъде пренасочена към този файл"
+msgstr "Ако имате проблеми с Cacti's Data Collectors, задайте този път на файла и стандартната грешка на Data Collectors ще бъде пренасочена към този файл"
+
 
 #: include/global_settings.php:244
 msgid "Boost Debug Log"
@@ -11621,7 +11642,8 @@ msgstr "Скриване на таблото на Cacti"
 
 #: include/global_settings.php:563
 msgid "For use with Cacti's External Link Support.  Using this setting, you can hide the Cacti Dashboard, so you can display just your own page."
-msgstr "За използване с Cacti&#39;s External Link Support. С помощта на тази настройка можете да скриете таблото на Cacti, така че да можете да показвате само собствената си страница."
+msgstr "За използване с Cacti's External Link Support. С помощта на тази настройка можете да скриете таблото на Cacti, така че да можете да показвате само собствената си страница."
+
 
 #: include/global_settings.php:568
 msgid "Enable Drag-N-Drop"
@@ -12027,7 +12049,8 @@ msgstr "Тип на Ping по подразбиране за всички нов�
 
 #: include/global_settings.php:992
 msgid "Default Ping Port for all new Devices.  With TCP, Cacti will attempt to Syn the port.  With UDP, Cacti requires either a successful connection, or a 'port not reachable' error to determine if the Device is up or not."
-msgstr "По подразбиране Ping порт за всички нови устройства. С TCP, Cacti ще се опита да синхронизира порта. С UDP, Cacti изисква или успешно свързване, или грешка &quot;port not reachable&quot;, за да определи дали устройството е готово или не."
+msgstr "По подразбиране Ping порт за всички нови устройства. С TCP, Cacti ще се опита да синхронизира порта. С UDP, Cacti изисква или успешно свързване, или грешка \"port not reachable\", за да определи дали устройството е готово или не."
+
 
 #: include/global_settings.php:1000
 msgid "Default Ping Timeout value in milli-seconds for all new Devices.  The timeout values to use for Device SNMP, ICMP, UDP and TCP pinging.  ICMP Pings will be rounded up to the nearest second.  TCP and UDP connection timeouts on Windows are controlled by the operating system, and are therefore not recommended on Windows."
@@ -12198,7 +12221,8 @@ msgstr "Максимален брой редове на страница"
 
 #: include/global_settings.php:1169
 msgid "User defined number of lines for the CLOG to tail when selecting 'All lines'."
-msgstr "Потребителски зададен брой редове, които CLOG може да прекъсне при избиране на &quot;Всички линии&quot;."
+msgstr "Потребителски зададен брой редове, които CLOG може да прекъсне при избиране на \"Всички линии\"."
+
 
 #: include/global_settings.php:1176
 msgid "Log Tail Refresh"
@@ -12270,7 +12294,8 @@ msgstr "Персонализиран формат на датата"
 
 #: include/global_settings.php:1243
 msgid "To be used when formatting |date_time| on a graph"
-msgstr "Да се използва при форматиране | date_time | върху графика"
+msgstr "Да се използва при форматиране |date_time| върху графика"
+
 
 #: include/global_settings.php:1250
 msgid "Disable RRDtool Watermark"
@@ -12468,7 +12493,7 @@ msgstr "Ако изберете тази опция, Cacti ще се опита 
 
 #: include/global_settings.php:1430
 msgid "Debug Output Width"
-msgstr "Debug Output Width"
+msgstr "Ширина на изхода за отстраняване на грешки"
 
 #: include/global_settings.php:1431
 msgid "If you choose this option, Cacti will check for output that exceeds Cacti's ability to store it and issue a warning when it finds it."
@@ -12783,7 +12808,8 @@ msgstr "Специфични параметри за изпълнение на �
 
 #: include/global_settings.php:1741
 msgid "How would you like Spine output errors logged?  The options are: 'Detailed' which is similar to cmd.php logging; 'Summary' which provides the number of output errors per Device; and 'None', which does not provide error counts."
-msgstr "Как бихте искали грешките в изхода на гръбнака да са записани? Опциите са: &quot;Подробно&quot;, което е подобно на регистрирането в cmd.php; „Резюме“, което осигурява броя на изходните грешки за Устройство; и „Няма“, което не съдържа брой грешки."
+msgstr "Как бихте искали грешките в изхода на гръбнака да са записани? Опциите са: \"Подробно\", което е подобно на регистрирането в cmd.php; „Резюме“, което осигурява броя на изходните грешки за Устройство; и „Няма“, което не съдържа брой грешки."
+
 
 #: include/global_settings.php:1750
 msgid "Threads per Process"
@@ -13377,7 +13403,8 @@ msgstr "Максимална дължина на аргумента"
 
 #: include/global_settings.php:2356
 msgid "When boost sends update commands to RRDtool, it must not exceed the operating systems Maximum Argument Length.  This varies by operating system and kernel level.  For example: Windows 2000 <= 2048, FreeBSD <= 65535, Linux 2.6.22-- <= 131072, Linux 2.6.23++ unlimited"
-msgstr "Когато boost изпраща команди за обновяване в RRDtool, то не трябва да надвишава максималната дължина на аргумента на операционните системи. Това зависи от нивото на операционната система и ядрото. Например: Windows 2000 &lt;= 2048, FreeBSD &lt;= 65535, Linux 2.6.22-- &lt;= 131072, Linux 2.6.23 ++ неограничен"
+msgstr "Когато boost изпраща команди за обновяване в RRDtool, то не трябва да надвишава максималната дължина на аргумента на операционните системи. Това зависи от нивото на операционната система и ядрото. Например: Windows 2000 <= 2048, FreeBSD <= 65535, Linux 2.6.22-- <= 131072, Linux 2.6.23 ++ неограничен"
+
 
 #: include/global_settings.php:2363
 msgid "Memory Limit for Boost and Poller"
@@ -13720,7 +13747,8 @@ msgstr "Метод на заместване"
 
 #: include/global_settings.php:2702
 msgid "There are three replacement methods.  The first method replaces the spike with the average of the data source in question.  The second method replaces the spike with a 'NaN'.  The last replaces the spike with the last known good value found."
-msgstr "Има три метода за подмяна. Първият метод замества скока със средната стойност на въпросния източник на данни. Вторият метод замества шипа с &quot;NaN&quot;. Последният заменя скока с последната известна добра стойност."
+msgstr "Има три метода за подмяна. Първият метод замества скока със средната стойност на въпросния източник на данни. Вторият метод замества шипа с \"NaN\". Последният заменя скока с последната известна добра стойност."
+
 
 #: include/global_settings.php:2706 lib/html.php:2431 lib/html.php:2441
 #: lib/html.php:2449 lib/html.php:2766
@@ -13883,7 +13911,7 @@ msgstr ""
 
 #: include/global_settings.php:2829
 msgid "RRDfile Backup Directory"
-msgstr "RRDfile Backup Directory"
+msgstr "Директория за резервни копия на RRD файлове"
 
 #: include/global_settings.php:2830
 msgid "If this directory is not empty, then your original RRDfiles will be backed up to this location."
@@ -13915,7 +13943,8 @@ msgstr "Основно време"
 
 #: include/global_settings.php:2856
 msgid "The Base Time for Spike removal to occur.  For example, if you use '12:00am' and you choose once per day, the batch removal would begin at approximately midnight every day."
-msgstr "Основното време за отстраняване на Спайк. Например, ако използвате &#39;12: 00 &#39;и избирате веднъж на ден, отстраняването на партидата започва всеки ден около полунощ."
+msgstr "Основното време за отстраняване на Спайк. Например, ако използвате '12: 00 'и избирате веднъж на ден, отстраняването на партидата започва всеки ден около полунощ."
+
 
 #: include/global_settings.php:2863
 msgid "Graph Templates to Spike Kill"
@@ -14302,7 +14331,7 @@ msgstr "Път за %s"
 
 #: install/functions.php:1199
 msgid "New Poller"
-msgstr "New Poller"
+msgstr "Нов събирач"
 
 #: install/install.php:91
 msgid "Cacti Install Help"
@@ -14528,12 +14557,12 @@ msgstr "Създаване на правило за дърво (графика)"
 #: lib/api_automation.php:2435
 #, php-format
 msgid "Rule Item [edit rule item for %s: %s]"
-msgstr "Елемент на правило [редактиране на елемент на правило за %1$s: %2$s]"
+msgstr "Елемент на правило [редактиране на елемент на правило за %s: %s]"
 
 #: lib/api_automation.php:2437
 #, php-format
 msgid "Rule Item [new rule item for %s: %s]"
-msgstr "Елемент на правило [нов елемент на правило за %1$s: %2$s]"
+msgstr "Елемент на правило [нов елемент на правило за %s: %s]"
 
 #: lib/api_automation.php:3457
 msgid "Added by Cacti Automation"
@@ -14632,7 +14661,7 @@ msgstr "Неизвестен шаблон"
 #: lib/api_automation.php:5404 lib/api_automation.php:5406
 #, php-format
 msgid "Automation Network Rule '%s' %s!"
-msgstr "Мрежово правило за автоматизация '%1$s' %2$s!"
+msgstr "Мрежово правило за автоматизация '%s' %s!"
 
 #: lib/api_automation.php:5410 lib/api_automation.php:5412
 #, php-format
@@ -14746,7 +14775,7 @@ msgstr "Нов клон"
 
 #: lib/auth.php:575
 msgid "Web Basic"
-msgstr "Web Basic"
+msgstr "Уеб Basic"
 
 #: lib/auth.php:2336
 msgid "Device:(Hide Disabled)"
@@ -14755,29 +14784,29 @@ msgstr "Устройството е забранено"
 #: lib/auth.php:2355 lib/auth.php:2357 lib/auth.php:2363 lib/auth.php:2365
 #, php-format
 msgid "Graph:(%s%s)"
-msgstr "Графика:(%1$s%2$s)"
+msgstr "Графика:(%s%s)"
 
 #: lib/auth.php:2378 lib/auth.php:2384 lib/auth.php:2451 lib/auth.php:2453
 #: lib/auth.php:2457 lib/auth.php:2459
 #, php-format
 msgid "Device:(%s%s)"
-msgstr "Устройство:(%1$s%2$s)"
+msgstr "Устройство:(%s%s)"
 
 #: lib/auth.php:2392 lib/auth.php:2398 lib/auth.php:2467 lib/auth.php:2469
 #: lib/auth.php:2473 lib/auth.php:2475
 #, php-format
 msgid "Template:(%s%s)"
-msgstr "Шаблон:(%1$s%2$s)"
+msgstr "Шаблон:(%s%s)"
 
 #: lib/auth.php:2405
 #, php-format
 msgid "Graph+Device+Template:(%s%s)"
-msgstr "Графика+Устройство+Шаблон:(%1$s%2$s)"
+msgstr "Графика+Устройство+Шаблон:(%s%s)"
 
 #: lib/auth.php:2442 lib/auth.php:2444
 #, php-format
 msgid "Device+Template:(%s%s)"
-msgstr "Устройство+Шаблон:(%1$s%2$s)"
+msgstr "Устройство+Шаблон:(%s%s)"
 
 #: lib/auth.php:2488 lib/auth.php:2495 lib/auth.php:2504
 msgid "Restricted By: "
@@ -14975,12 +15004,12 @@ msgstr " - Администраторски изглед"
 #: lib/clog_webapi.php:290
 #, php-format
 msgid "Log [Total Lines: %d %s - Filter active]"
-msgstr "Дневник [Общо редове: %1$d %2$s - Активен филтър]"
+msgstr "Дневник [Общо редове: %d %s - Активен филтър]"
 
 #: lib/clog_webapi.php:292
 #, php-format
 msgid "Log [Total Lines: %d %s - Unfiltered]"
-msgstr "Дневник [Общо редове: %1$d %2$s - Нефилтриран]"
+msgstr "Дневник [Общо редове: %d %s - Нефилтриран]"
 
 #: lib/clog_webapi.php:297 utilities.php:430 utilities.php:791
 #: utilities.php:1042 utilities.php:1045 utilities.php:1141 utilities.php:2008
@@ -15103,12 +15132,13 @@ msgstr "Извършване на заявка за данни [ %s]."
 #: lib/data_query.php:113
 #, php-format
 msgid "Found Type = '%s' [%s]."
-msgstr "Открит тип = '%1$s' [%2$s]."
+msgstr "Открит тип = '%s' [%s]."
 
 #: lib/data_query.php:135
 #, php-format
 msgid "Unknown Type = '%s'."
-msgstr "Неизвестен тип = &#39; %s&#39;."
+msgstr "Неизвестен тип = ' %s'."
+
 
 #: lib/data_query.php:172
 msgid "WARNING: Sort Field Association has Changed.  Re-mapping issues may occur!"
@@ -15126,7 +15156,7 @@ msgstr "Намерени са%s локални идентификационни 
 #: lib/data_query.php:303
 #, php-format
 msgid "Index Change Detected! CurrentIndex: %s, PreviousIndex: %s"
-msgstr "Открита е промяна на индекса! Текущ индекс: %1$s, Предишен индекс: %2$s"
+msgstr "Открита е промяна на индекса! Текущ индекс: %s, Предишен индекс: %s"
 
 #: lib/data_query.php:323
 #, php-format
@@ -15149,7 +15179,7 @@ msgstr "Проверката на %s локални идентификатора
 #, php-format
 msgid "Found Changed %s and %s Orphaned Local Data ID's to Re-map."
 msgstr ""
-"Открити са %1$s променени и %2$s осиротели локални идентификатора на данни ("
+"Открити са %s променени и %s осиротели локални идентификатора на данни ("
 "Local Data ID) за пресъпоставяне."
 
 #: lib/data_query.php:366
@@ -15172,8 +15202,8 @@ msgstr "Индексиране на асоциацията с местните �
 #, php-format
 msgid "Update Re-Index Cache complete. There were %s index changes, and %s orphaned indexes."
 msgstr ""
-"Обновяването на кеша за преиндексиране завърши. Имаше %1$s промени на "
-"индекси и %2$s осиротели индекси."
+"Обновяването на кеша за преиндексиране завърши. Имаше %s промени на индекси "
+"и %s осиротели индекси."
 
 #: lib/data_query.php:396
 msgid "Update Poller Cache for Query complete"
@@ -15198,7 +15228,7 @@ msgstr "Проверка за промяна на полето за сортир
 #: lib/data_query.php:509
 #, php-format
 msgid "Detected New Sort Field: '%s' Old Sort Field '%s'"
-msgstr "Открито е ново поле за сортиране: '%1$s' Старо поле за сортиране '%2$s'"
+msgstr "Открито е ново поле за сортиране: '%s' Старо поле за сортиране '%s'"
 
 #: lib/data_query.php:526
 msgid "ERROR: New Sort Field not suitable.  Sort Field will not change."
@@ -15259,11 +15289,13 @@ msgstr "Намерен е брой индекси: %s"
 
 #: lib/data_query.php:697
 msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' not supported"
-msgstr "&lt;arg_num_indexes&gt; липсва в XML файл, &#39;Index Count Changed&#39; не се поддържа"
+msgstr "&lt;arg_num_indexes&gt; липсва в XML файл, 'Index Count Changed' не се поддържа"
+
 
 #: lib/data_query.php:699
 msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' emulated by counting arg_index entries"
-msgstr "&lt;arg_num_indexes&gt; липсва в XML файл, &quot;индексът е променен&quot; е емулиран чрез преброяване на аргументи"
+msgstr "&lt;arg_num_indexes&gt; липсва в XML файл, \"индексът е променен\" е емулиран чрез преброяване на аргументи"
+
 
 #: lib/data_query.php:710
 msgid "ERROR: Data Query returned no indexes."
@@ -15272,7 +15304,7 @@ msgstr "ГРЕШКА: Данните не показват индекси."
 #: lib/data_query.php:715
 #, php-format
 msgid "Executing script for list of indexes '%s', Index Count: %s"
-msgstr "Изпълнение на скрипт за списък с индекси '%1$s', Брой индекси: %2$s"
+msgstr "Изпълнение на скрипт за списък с индекси '%s', Брой индекси: %s"
 
 #: lib/data_query.php:717
 msgid "Click to show Data Query output for 'index'"
@@ -15301,12 +15333,12 @@ msgstr "Изпълнението на заявката за скрипт „ %s�
 #: lib/data_query.php:754 lib/data_query.php:761
 #, php-format
 msgid "Found item [%s='%s'] index: %s"
-msgstr "Открит елемент [%1$s='%2$s'] индекс: %3$s"
+msgstr "Открит елемент [%s='%s'] индекс: %s"
 
 #: lib/data_query.php:799 lib/data_query.php:814
 #, php-format
 msgid "Total: %f, Delta: %f, %s"
-msgstr "Общо: %1$f, Делта: %2$f, %3$s"
+msgstr "Общо: %f, Делта: %f, %s"
 
 #: lib/data_query.php:839
 #, php-format
@@ -15324,7 +15356,7 @@ msgstr "Неуспешно зареждане на SNMP сесия."
 #: lib/data_query.php:886
 #, php-format
 msgid "Tested Bulk Walk Size %d with a response of %2.4f."
-msgstr "Тестван размер на Bulk Walk %1$d с отговор %2$2.4f."
+msgstr "Тестван размер на Bulk Walk %d с отговор %2.4f."
 
 #: lib/data_query.php:898
 #, php-format
@@ -15343,16 +15375,17 @@ msgstr "Размерът на масовото ходене е фиксиран 
 #: lib/data_query.php:935
 #, php-format
 msgid "Executing SNMP get for num of indexes @ '%s' Index Count: %s"
-msgstr "Изпълнение на SNMP get за брой индекси @ '%1$s' Брой индекси: %2$s"
+msgstr "Изпълнение на SNMP get за брой индекси @ '%s' Брой индекси: %s"
 
 #: lib/data_query.php:937
 msgid "&lt;oid_num_indexes&gt; missing in XML file, 'Index Count Changed' emulated by counting oid_index entries"
-msgstr "&lt;oid_num_indexes&gt; липсва в XML файл, &quot;Промяната на индекса е променена&quot; емитирана чрез броене на записи в oid_index"
+msgstr "&lt;oid_num_indexes&gt; липсва в XML файл, \"Промяната на индекса е променена\" емитирана чрез броене на записи в oid_index"
+
 
 #: lib/data_query.php:940
 #, php-format
 msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
-msgstr "Изпълнение на SNMP walk за списък с индекси @ '%1$s' Брой индекси: %2$s"
+msgstr "Изпълнение на SNMP walk за списък с индекси @ '%s' Брой индекси: %s"
 
 #: lib/data_query.php:944
 msgid "No SNMP data returned"
@@ -15361,27 +15394,27 @@ msgstr "Не са върнати SNMP данни"
 #: lib/data_query.php:950
 #, php-format
 msgid "Index found at OID: '%s' value: '%s'"
-msgstr "Открит е индекс при OID: '%1$s' стойност: '%2$s'"
+msgstr "Открит е индекс при OID: '%s' стойност: '%s'"
 
 #: lib/data_query.php:966
 #, php-format
 msgid "List of indexes filtered by value @ '%s' Index Count: %s"
-msgstr "Списък с индекси, филтрирани по стойност @ '%1$s' Брой индекси: %2$s"
+msgstr "Списък с индекси, филтрирани по стойност @ '%s' Брой индекси: %s"
 
 #: lib/data_query.php:970
 #, php-format
 msgid "Filtered Index by value found at OID: '%s' value: '%s'"
-msgstr "Филтриран индекс по стойност, намерена на OID: '%1$s' стойност: '%2$s'"
+msgstr "Филтриран индекс по стойност, намерена на OID: '%s' стойност: '%s'"
 
 #: lib/data_query.php:987
 #, php-format
 msgid "Filtering list of indexes @ '%s' Index Count: %s"
-msgstr "Филтриране на списък с индекси @ '%1$s' Брой индекси: %2$s"
+msgstr "Филтриране на списък с индекси @ '%s' Брой индекси: %s"
 
 #: lib/data_query.php:991
 #, php-format
 msgid "Filtered Index found at OID: '%s' value: '%s'"
-msgstr "Филтриран индекс, намерен на OID: '%1$s' стойност: '%2$s'"
+msgstr "Филтриран индекс, намерен на OID: '%s' стойност: '%s'"
 
 #: lib/data_query.php:1011
 #, php-format
@@ -15393,7 +15426,7 @@ msgstr ""
 #: lib/data_query.php:1018
 #, php-format
 msgid "Inserting index data for field '%s' [value='%s']"
-msgstr "Вмъкване на индексни данни за поле '%1$s' [стойност='%2$s']"
+msgstr "Вмъкване на индексни данни за поле '%s' [стойност='%s']"
 
 #: lib/data_query.php:1023
 #, php-format
@@ -15403,27 +15436,27 @@ msgstr "Намиращо се поле за въвеждане „ %s“ [get]"
 #: lib/data_query.php:1032
 #, php-format
 msgid "Found OID rewrite rule: 's/%s/%s/'"
-msgstr "Открито правило за презаписване на OID: 's/%1$s/%2$s/'"
+msgstr "Открито правило за презаписване на OID: 's/%s/%s/'"
 
 #: lib/data_query.php:1043
 #, php-format
 msgid "oid_rewrite at OID: '%s' new OID: '%s'"
-msgstr "oid_rewrite при OID: '%1$s' нов OID: '%2$s'"
+msgstr "oid_rewrite при OID: '%s' нов OID: '%s'"
 
 #: lib/data_query.php:1064
 #, php-format
 msgid "Executing SNMP get for data @ '%s' [value='%s']"
-msgstr "Изпълнение на SNMP get за данни @ '%1$s' [стойност='%2$s']"
+msgstr "Изпълнение на SNMP get за данни @ '%s' [стойност='%s']"
 
 #: lib/data_query.php:1076
 #, php-format
 msgid "Field '%s' %s"
-msgstr "Полето '%1$s' %2$s"
+msgstr "Полето '%s' %s"
 
 #: lib/data_query.php:1140
 #, php-format
 msgid "Executing SNMP get for %s oids (%s)"
-msgstr "Изпълнение на SNMP get за %1$s OID (%2$s)"
+msgstr "Изпълнение на SNMP get за %s OID (%s)"
 
 #: lib/data_query.php:1167 lib/data_query.php:1260 lib/data_query.php:1269
 #, php-format
@@ -15433,24 +15466,23 @@ msgstr "Полето за сортиране не върна данни за OID
 #: lib/data_query.php:1171
 #, php-format
 msgid "Found result for data @ '%s' [value='%s']"
-msgstr "Открит резултат за данни @ '%1$s' [стойност='%2$s']"
+msgstr "Открит резултат за данни @ '%s' [стойност='%s']"
 
 #: lib/data_query.php:1179
 #, php-format
 msgid "Setting result for data @ '%s' [key='%s', value='%s']"
-msgstr "Задаване на резултат за данни @ '%1$s' [ключ='%2$s', стойност='%3$s']"
+msgstr "Задаване на резултат за данни @ '%s' [ключ='%s', стойност='%s']"
 
 #: lib/data_query.php:1183
 #, php-format
 msgid "Skipped result for data @ '%s' [key='%s', value='%s']"
-msgstr "Пропуснат резултат за данни @ '%1$s' [ключ='%2$s', стойност='%3$s']"
+msgstr "Пропуснат резултат за данни @ '%s' [ключ='%s', стойност='%s']"
 
 #: lib/data_query.php:1197
 #, php-format
 msgid "Got SNMP get result for data @ '%s' [value='%s'] (index: %s)"
 msgstr ""
-"Получен резултат от SNMP get за данни @ '%1$s' [стойност='%2$s'] (индекс: "
-"%3$s)"
+"Получен резултат от SNMP get за данни @ '%s' [стойност='%s'] (индекс: %s)"
 
 #: lib/data_query.php:1227
 #, php-format
@@ -15465,7 +15497,8 @@ msgstr "Намиращо се поле за въвеждане „ %s“ [раз
 #: lib/data_query.php:1275
 #, php-format
 msgid "Executing SNMP walk for data @ '%s'"
-msgstr "Изпълнение на SNMP разходка за данни @ &#39; %s&#39"
+msgstr "Изпълнение на SNMP разходка за данни @ ' %s&#39"
+
 
 #: lib/data_query.php:1295 lib/data_query.php:1359 lib/data_query.php:1410
 #: lib/data_query.php:1463
@@ -15476,25 +15509,24 @@ msgstr "Няма индекс[%s] в value_index_parse, прескачане."
 #: lib/data_query.php:1342
 #, php-format
 msgid "Found item [%s='%s'] index: %s [from %s]"
-msgstr "Открит елемент [%1$s='%2$s'] индекс: %3$s [от %4$s]"
+msgstr "Открит елемент [%s='%s'] индекс: %s [от %s]"
 
 #: lib/data_query.php:1386
 #, php-format
 msgid "Found OCTET STRING '%s' decoded value: '%s'"
-msgstr "Открит OCTET STRING '%1$s' декодирана стойност: '%2$s'"
+msgstr "Открит OCTET STRING '%s' декодирана стойност: '%s'"
 
 #: lib/data_query.php:1392 lib/data_query.php:1443
 #, php-format
 msgid "Found item [%s='%s'] index: %s [from regexp oid parse]"
 msgstr ""
-"Открит елемент [%1$s='%2$s'] индекс: %3$s "
-"[от разбор на OID с регулярен израз]"
+"Открит елемент [%s='%s'] индекс: %s [от разбор на OID с регулярен израз]"
 
 #: lib/data_query.php:1472
 #, php-format
 msgid "Found item [%s='%s'] index: %s [from regexp oid value parse]"
 msgstr ""
-"Открит елемент [%1$s='%2$s'] индекс: %3$s "
+"Открит елемент [%s='%s'] индекс: %s "
 "[от разбор на стойност на OID с регулярен израз]"
 
 #: lib/data_query.php:1710
@@ -15509,7 +15541,7 @@ msgstr "Не можа да се анализира картата на прев�
 #: lib/data_query.php:1750
 #, php-format
 msgid "rewrite_value: '%s' => '%s'"
-msgstr "rewrite_value: '%1$s' => '%2$s'"
+msgstr "rewrite_value: '%s' => '%s'"
 
 #: lib/data_query.php:1856
 msgid "Update graph data query cache complete"
@@ -15564,14 +15596,14 @@ msgstr "Източникът на данни не е зададен като а�
 msgid "RRDfile Folder (rra) is not writable by Poller.  Folder owner: %s.  Poller runs as: %s"
 msgstr ""
 "Папката за RRDfile (rra) не е достъпна за запис от Poller. Собственик на "
-"папката: %1$s. Poller се изпълнява като: %2$s"
+"папката: %s. Poller се изпълнява като: %s"
 
 #: lib/dsdebug.php:282
 #, php-format
 msgid "RRDfile is not writable by Poller.  RRDfile owner: %s.  Poller runs as %s"
 msgstr ""
-"RRDfile не е достъпен за запис от Poller. Собственик на RRDfile: %1$s. "
-"Poller се изпълнява като %2$s"
+"RRDfile не е достъпен за запис от Poller. Собственик на RRDfile: %s. Poller "
+"се изпълнява като %s"
 
 #: lib/dsdebug.php:291
 msgid "RRDfile does not match Data Source"
@@ -15783,7 +15815,7 @@ msgstr "От инсталирането"
 #, php-format
 msgid "Cacti disabled plugin %s due to the following error: %s!  See the Cacti logfile for more details."
 msgstr ""
-"Cacti деактивира приставката %1$s поради следната грешка: %2$s! Вижте "
+"Cacti деактивира приставката %s поради следната грешка: %s! Вижте "
 "регистрационния файл на Cacti за повече подробности."
 
 #: lib/functions.php:6752
@@ -15812,14 +15844,14 @@ msgstr "- Бета %s"
 #: lib/functions.php:7309
 #, php-format
 msgid "Version %s %s"
-msgstr "Версия %1$s %2$s"
+msgstr "Версия %s %s"
 
 #: lib/functions.php:7852
 #, php-format
 msgid "WARNING: Key Cacti Include File \"%s\" missing.  Please locate and replace this file as we checked in \"%s\""
 msgstr ""
-"ПРЕДУПРЕЖДЕНИЕ: Липсва ключов include файл на Cacti \"%1$s\". Моля, намерете "
-"и заменете този файл, тъй като проверихме в \"%2$s\""
+"ПРЕДУПРЕЖДЕНИЕ: Липсва ключов include файл на Cacti \"%s\". Моля, намерете и "
+"заменете този файл, тъй като проверихме в \"%s\""
 
 #: lib/functions.php:8996
 msgid "System Device"
@@ -15880,7 +15912,7 @@ msgstr "Предишен"
 #: lib/html.php:671
 #, php-format
 msgid "%d to %d of %s [ %s ]"
-msgstr "%1$d до %2$d от %3$s [ %4$s ]"
+msgstr "%d до %d от %s [ %s ]"
 
 #: lib/html.php:674 lib/html.php:703 lib/installer.php:1778
 msgid "Next"
@@ -15889,7 +15921,7 @@ msgstr "Следващ"
 #: lib/html.php:681
 #, php-format
 msgid "All %d %s"
-msgstr "Всички %1$d %2$s"
+msgstr "Всички %d %s"
 
 #: lib/html.php:700
 #, php-format
@@ -16039,7 +16071,7 @@ msgstr "Абсолютен максимум"
 
 #: lib/html.php:2817
 msgid "Dry Run StdDev"
-msgstr "Dry Run StdDev"
+msgstr "Пробно изпълнение на StdDev"
 
 #: lib/html.php:2818
 msgid "Dry Run Variance"
@@ -16375,7 +16407,7 @@ msgstr "Zoom In"
 
 #: lib/html.php:3160
 msgid "Zoom Out"
-msgstr "Zoom Out"
+msgstr "Отдалечаване"
 
 #: lib/html.php:3161
 msgid "Zoom Out Factor"
@@ -16396,7 +16428,7 @@ msgstr ""
 #: lib/html.php:3403
 #, php-format
 msgid "Version %s | %s"
-msgstr "Версия %1$s | %2$s"
+msgstr "Версия %s | %s"
 
 #: lib/html_filter.php:89
 msgid "Apply filter to table"
@@ -16465,7 +16497,8 @@ msgstr "Открити са незапазени промени"
 
 #: lib/html_form.php:1936
 msgid "You have unsaved changes on this form.  If you press &#39;Continue&#39; these changes will be discarded.  Press &#39;Cancel&#39; to continue editing the form."
-msgstr "Имате незапазени промени в този формуляр. Ако натиснете „Напред“, тези промени ще бъдат отхвърлени. Натиснете &quot;Отказ&quot;, за да продължите редактирането на формуляра."
+msgstr "Имате незапазени промени в този формуляр. Ако натиснете „Напред“, тези промени ще бъдат отхвърлени. Натиснете \"Отказ\", за да продължите редактирането на формуляра."
+
 
 #: lib/html_form_template.php:166
 msgid "Attempted SQL Injection"
@@ -16561,7 +16594,7 @@ msgstr "Създаване на графика от %s"
 #: lib/html_graph.php:677
 #, php-format
 msgid "Create %s Graphs from %s"
-msgstr "Създаване на %1$s графики от %2$s"
+msgstr "Създаване на %s графики от %s"
 
 #: lib/html_graph.php:718
 #, php-format
@@ -16617,7 +16650,8 @@ msgstr "Форматирайте файла за използване"
 
 #: lib/html_reports.php:67
 msgid "Choose the custom html wrapper and CSS file to use.  This file contains both html and CSS to wrap around your report.  If it contains more than simply CSS, you need to place a special <REPORT> tag inside of the file.  This format tag will be replaced by the report content.  These files are located in the 'formats' directory."
-msgstr "Изберете потребителската html обвивка и CSS файла, който да използвате. Този файл съдържа както html, така и CSS за пренасяне на отчета. Ако съдържа повече от просто CSS, трябва да поставите специален <REPORT> вътре във файла. Този етикет за формат ще бъде заменен от съдържанието на отчета. Тези файлове се намират в директорията &#39;formats&#39;."
+msgstr "Изберете потребителската html обвивка и CSS файла, който да използвате. Този файл съдържа както html, така и CSS за пренасяне на отчета. Ако съдържа повече от просто CSS, трябва да поставите специален <REPORT> вътре във файла. Този етикет за формат ще бъде заменен от съдържанието на отчета. Тези файлове се намират в директорията 'formats'."
+
 
 #: lib/html_reports.php:72
 msgid "Default Text Font Size"
@@ -16689,7 +16723,8 @@ msgstr "Дефинира честота на отчета спрямо даде�
 
 #: lib/html_reports.php:147
 msgid "e.g. 'Week(s)' represents a weekly Reporting Interval."
-msgstr "напр. &quot;Седмица (и)&quot; представлява седмичен интервал на отчитане."
+msgstr "напр. \"Седмица (и)\" представлява седмичен интервал на отчитане."
+
 
 #: lib/html_reports.php:154
 msgid "Interval Frequency"
@@ -16701,7 +16736,8 @@ msgstr "Въз основа на периода от време на интер�
 
 #: lib/html_reports.php:156
 msgid "e.g. If the Report Interval is 'Month(s)', then '2' indicates Every '2 Month(s) from the next Mailtime.' Lastly, if using the Month(s) Report Intervals, the 'Day of Week' and the 'Day of Month' are both calculated based upon the Mailtime you specify above."
-msgstr "напр. ако интервалът на отчета е &quot;Месец (и)&quot;, тогава &quot;2&quot; показва всеки &quot;2 Месец (и) от следващото Поща&quot;. И накрая, ако се използват интервалите от доклада за месец / а, „Ден от седмицата“ и „Ден на месеца“ се изчисляват въз основа на посоченото по-горе време по пощата."
+msgstr "напр. ако интервалът на отчета е \"Месец (и)\", тогава \"2\" показва всеки \"2 Месец (и) от следващото Поща\". И накрая, ако се използват интервалите от доклада за месец / а, „Ден от седмицата“ и „Ден на месеца“ се изчисляват въз основа на посоченото по-горе време по пощата."
+
 
 #: lib/html_reports.php:164
 msgid "Email Sender/Receiver Details"
@@ -17172,7 +17208,7 @@ msgstr "Избран"
 #: lib/html_utility.php:589 lib/html_utility.php:828
 #, php-format
 msgid "The regular expression \"%s\" is not valid. Error is %s"
-msgstr "Регулярният израз \"%1$s\" не е валиден. Грешката е %2$s"
+msgstr "Регулярният израз \"%s\" не е валиден. Грешката е %s"
 
 #: lib/html_utility.php:1040
 msgid "Cacti regular expressions are limited to 50 characters only for security reasons."
@@ -17212,8 +17248,8 @@ msgstr "Недостъпно (Thold)"
 #, php-format
 msgid "Validation error for variable %s with a value of %s.  See backtrace below for more details."
 msgstr ""
-"Грешка при валидиране на променлива %1$s със стойност %2$s. Вижте "
-"трасирането на стека по-долу за повече подробности."
+"Грешка при валидиране на променлива %s със стойност %s. Вижте трасирането на "
+"стека по-долу за повече подробности."
 
 #: lib/html_validate.php:115
 msgid "Validation Error"
@@ -17312,7 +17348,7 @@ msgstr "Пътят не можеше да се запише"
 #: lib/installer.php:786
 #, php-format
 msgid "Failed to set specified %sRRDTool version: %s"
-msgstr "Неуспешно задаване на посочената %1$sRRDTool версия: %2$s"
+msgstr "Неуспешно задаване на посочената %sRRDTool версия: %s"
 
 #: lib/installer.php:837
 msgid "Invalid Theme Specified"
@@ -17337,7 +17373,7 @@ msgstr "Параметър на неочакван път"
 #: lib/installer.php:968
 #, php-format
 msgid "Failed to apply specified profile %s != %s"
-msgstr "Неуспешно прилагане на посочения профил %1$s != %2$s"
+msgstr "Неуспешно прилагане на посочения профил %s != %s"
 
 #: lib/installer.php:1015
 #, php-format
@@ -17388,11 +17424,13 @@ msgstr ""
 
 #: lib/installer.php:1733
 msgid "To be able continue, you <b>MUST</b> create a new database, import \"cacti.sql\" into it:"
-msgstr "За да можете да продължите, трябва <b>да</b> създадете нова база данни, да импортирате &quot;cacti.sql&quot; в нея:"
+msgstr "За да можете да продължите, трябва <b>да</b> създадете нова база данни, да импортирате \"cacti.sql\" в нея:"
+
 
 #: lib/installer.php:1735
 msgid "You <b>MUST</b> then update \"include/config.php\" to point to the new database."
-msgstr "След това <b>трябва</b> да актуализирате &quot;include / config.php&quot;, за да сочи към новата база данни."
+msgstr "След това <b>трябва</b> да актуализирате \"include / config.php\", за да сочи към новата база данни."
+
 
 #: lib/installer.php:1736
 msgid "NOTE: Your existing data will not be modified, nor will it or any history be available to the new install"
@@ -17412,7 +17450,8 @@ msgstr "Вие също <b>трябва</b> да импортирате MySQL и
 
 #: lib/installer.php:1750
 msgid "On Linux/UNIX, run the following as 'root' in a shell:"
-msgstr "На Linux / UNIX изпълнете следното като &quot;root&quot; в черупката:"
+msgstr "На Linux / UNIX изпълнете следното като \"root\" в черупката:"
+
 
 #: lib/installer.php:1753
 msgid "On Windows, you must follow the instructions here <a target='_blank' href='https://dev.mysql.com/downloads/timezones.html'>Time zone description table</a>.  Once that is complete, you can issue the following command to grant the Cacti user access to the tables:"
@@ -17622,7 +17661,8 @@ msgstr "Вашата база данни за MySQL TimeZone не е насел�
 
 #: lib/installer.php:2190
 msgid "Your Cacti database login account does not have access to the MySQL TimeZone database.  Please provide the Cacti database account \"select\" access to the \"time_zone_name\" table in the \"mysql\" database, and populate MySQL's TimeZone information before proceeding."
-msgstr "Вашият акаунт за вход в базата данни на Cacti няма достъп до базата данни на MySQL TimeZone. Моля, предоставете на базата данни на Cacti &quot;изберете&quot; достъп до таблицата &quot;time_zone_name&quot; в базата данни &quot;mysql&quot; и попълнете информацията за TimeSone на MySQL, преди да продължите."
+msgstr "Вашият акаунт за вход в базата данни на Cacti няма достъп до базата данни на MySQL TimeZone. Моля, предоставете на базата данни на Cacti \"изберете\" достъп до таблицата \"time_zone_name\" в базата данни \"mysql\" и попълнете информацията за TimeSone на MySQL, преди да продължите."
+
 
 #: lib/installer.php:2195
 msgid "Your Cacti database account has access to the MySQL TimeZone database and that database is populated with global TimeZone information."
@@ -17647,7 +17687,7 @@ msgstr "Тип инсталация"
 #: lib/installer.php:2239
 #, php-format
 msgid "Upgrade from <strong>%s</strong> to <strong>%s</strong>"
-msgstr "Надграждане от <strong>%1$s</strong> до <strong>%2$s</strong>"
+msgstr "Надграждане от <strong>%s</strong> до <strong>%s</strong>"
 
 #: lib/installer.php:2241
 msgid "In the event of issues, It is highly recommended that you clear your browser cache, closing then reopening your browser (not just the tab Cacti is on) and retrying, before raising an issue with The Cacti Group"
@@ -17664,8 +17704,7 @@ msgstr "Ако след изчистване на кеша и рестартир
 #: lib/installer.php:2250
 #, php-format
 msgid "Downgrade from <strong>%s</strong> to <strong>%s</strong>"
-msgstr ""
-"Понижаване на версията от <strong>%1$s</strong> до <strong>%2$s</strong>"
+msgstr "Понижаване на версията от <strong>%s</strong> до <strong>%s</strong>"
 
 #: lib/installer.php:2251
 msgid "You appear to be downgrading to a previous version.  Database changes made for the newer version will not be reversed and <i>could</i> cause issues."
@@ -17689,7 +17728,7 @@ msgstr "Нов първичен сървър"
 
 #: lib/installer.php:2264 lib/installer.php:2317
 msgid "New Remote Poller"
-msgstr "New Remote Poller"
+msgstr "Нов отдалечен събирач"
 
 #: lib/installer.php:2264
 msgid "Remote Pollers are used to access networks that are not readily accessible to the Primary site."
@@ -17697,7 +17736,8 @@ msgstr "Remote Pollers се използват за достъп до мрежи
 
 #: lib/installer.php:2321
 msgid "The following information has been determined from Cacti's configuration file. If it is not correct, please edit \"include/config.php\" before continuing."
-msgstr "Следната информация е определена от конфигурационния файл на Cacti. Ако не е правилно, моля, редактирайте &quot;include / config.php&quot;, преди да продължите."
+msgstr "Следната информация е определена от конфигурационния файл на Cacti. Ако не е правилно, моля, редактирайте \"include / config.php\", преди да продължите."
+
 
 #: lib/installer.php:2325
 msgid "Local Database Connection Information"
@@ -17770,7 +17810,8 @@ msgstr "Допълнителни стъпки след инсталацията"
 
 #: lib/installer.php:2381
 msgid "It is essential that the Central Cacti server can communicate via MySQL to each remote Cacti database server.  Once the install is complete, you must edit the Remote Data Collector and ensure the settings are correct.  You can verify using the 'Test Connection' when editing the Remote Data Collector."
-msgstr "Важно е централният Cacti сървър да комуникира чрез MySQL към всеки отдалечен Cacti сървър на база данни. След като инсталацията приключи, трябва да редактирате Remote Data Collector и да се уверите, че настройките са правилни. Можете да проверите с помощта на &quot;Test Connection&quot;, когато редактирате Remote Data Collector."
+msgstr "Важно е централният Cacti сървър да комуникира чрез MySQL към всеки отдалечен Cacti сървър на база данни. След като инсталацията приключи, трябва да редактирате Remote Data Collector и да се уверите, че настройките са правилни. Можете да проверите с помощта на \"Test Connection\", когато редактирате Remote Data Collector."
+
 
 #: lib/installer.php:2395
 msgid "Critical Binary Locations and Versions"
@@ -17790,7 +17831,8 @@ msgstr "Проверки за разрешение за директория"
 
 #: lib/installer.php:2483
 msgid "Please ensure the directory permissions below are correct before proceeding.  During the install, these directories need to be owned by the Web Server user.  These permission changes are required to allow the Installer to install Device Template packages which include XML and script files that will be placed in these directories.  If you choose not to install the packages, there is an 'install_package.php' cli script that can be used from the command line after the install is complete."
-msgstr "Моля, уверете се, че разрешенията по-долу са правилни, преди да продължите. По време на инсталирането, тези директории трябва да са собственост на потребителя на уеб сървъра. Тези промени на разрешението са необходими, за да позволят на инсталатора да инсталира пакети с шаблони на устройства, които включват XML и скриптови файлове, които ще бъдат поставени в тези директории. Ако решите да не инсталирате пакетите, има скрипт &quot;install_package.php&quot;, който може да се използва от командния ред, след като инсталацията приключи."
+msgstr "Моля, уверете се, че разрешенията по-долу са правилни, преди да продължите. По време на инсталирането, тези директории трябва да са собственост на потребителя на уеб сървъра. Тези промени на разрешението са необходими, за да позволят на инсталатора да инсталира пакети с шаблони на устройства, които включват XML и скриптови файлове, които ще бъдат поставени в тези директории. Ако решите да не инсталирате пакетите, има скрипт \"install_package.php\", който може да се използва от командния ред, след като инсталацията приключи."
+
 
 #: lib/installer.php:2486
 msgid "After the install is complete, you can make some of these directories read only to increase security."
@@ -17899,7 +17941,8 @@ msgstr "Тази опция за скрипт ще активира отново
 
 #: lib/installer.php:2628
 msgid "It is strongly suggested that you update your config.php to enable this feature by uncommenting the <b>$input_whitelist</b> variable and then running the three CLI script options above after the web based install has completed."
-msgstr "Настоятелно се препоръчва да актуализирате config.php, за да активирате тази функция, като <b>коментирате</b> променливата <b>$ input_whitelist</b> и след това стартирате трите опции за скрипт на CLI по-горе, след като уеб базираната инсталация приключи."
+msgstr "Настоятелно се препоръчва да актуализирате config.php, за да активирате тази функция, като коментирате променливата <b>$input_whitelist</b> и след това стартирате трите опции за скрипт на CLI по-горе, след като уеб базираната инсталация приключи."
+
 
 #: lib/installer.php:2630
 msgid "Check the Checkbox below to acknowledge that you have read and understand this security concern"
@@ -17985,7 +18028,8 @@ msgstr "Актуализирането на шаблони, в които веч
 
 #: lib/installer.php:2753
 msgid "Please select the Device Templates that you wish to use after the Install.  If you Operating System is Windows, you need to ensure that you select the 'Windows Device' Template.  If your Operating System is Linux/UNIX, make sure you select the 'Local Linux Machine' Device Template."
-msgstr "Моля, изберете шаблоните за устройства, които искате да използвате след инсталирането. Ако операционната система е Windows, трябва да се уверите, че сте избрали шаблона за Windows устройство. Ако вашата операционна система е Linux / UNIX, уверете се, че сте избрали &#39;Local Linux Machine&#39; Шаблон на устройството."
+msgstr "Моля, изберете шаблоните за устройства, които искате да използвате след инсталирането. Ако операционната система е Windows, трябва да се уверите, че сте избрали шаблона за Windows устройство. Ако вашата операционна система е Linux / UNIX, уверете се, че сте избрали 'Local Linux Machine' Шаблон на устройството."
+
 
 #: lib/installer.php:2759 package.php:793 package_import.php:1040
 msgid "Homepage"
@@ -18009,7 +18053,8 @@ msgstr "Съпоставянето на сървъра НЕ изглежда н�
 
 #: lib/installer.php:2807
 msgid "Under the [mysqld] section, locate the entries named 'character-set-server' and 'collation-server' and set them as follows:"
-msgstr "Под секцията [mysqld] намерете записите, наречени &#39;character-set-server&#39; и &#39;collation-server&#39; и ги задайте както следва:"
+msgstr "Под секцията [mysqld] намерете записите, наречени 'character-set-server' и 'collation-server' и ги задайте както следва:"
+
 
 #: lib/installer.php:2814
 msgid "Database Collation"
@@ -18025,11 +18070,8 @@ msgstr "По подразбиране сортирането по база да�
 
 #: lib/installer.php:2824
 msgid "Any tables created by plugins may have issues linked against Cacti Core tables if the collation is not matched.   Please ensure your database is changed to 'utf8mb4_unicode_ci' by running the following: "
-msgstr ""
-"Всички таблици, създадени от приставки, могат да имат проблеми, свързани с "
-"таблици на Cacti Core, ако съпоставянето не е съвместимо. Моля, уверете се, "
-"че вашата база данни е променена на &quot;utf8mb4_unicode_ci&quot;, като "
-"изпълните следното: "
+msgstr "Всички таблици, създадени от приставки, могат да имат проблеми, свързани с таблици на Cacti Core, ако съпоставянето не е съвместимо. Моля, уверете се, че вашата база данни е променена на \"utf8mb4_unicode_ci\", като изпълните следното: "
+
 
 #: lib/installer.php:2831
 msgid "Table Setup"
@@ -18114,8 +18156,8 @@ msgstr "Вашият Cacti Server е почти готов. Моля, прове
 #, php-format
 msgid "Press '%s' then click '%s' to complete the installation process after selecting your Device Templates."
 msgstr ""
-"Натиснете '%1$s', след което щракнете върху '%2$s', за да завършите процеса "
-"на инсталиране след избора на шаблони на устройства."
+"Натиснете '%s', след което щракнете върху '%s', за да завършите процеса на "
+"инсталиране след избора на шаблони на устройства."
 
 #: lib/installer.php:2964
 msgid "The following General Install Options will be applied."
@@ -18241,7 +18283,7 @@ msgstr "Сега вашият Cacti сървър се инсталира"
 #: lib/installer.php:3165
 #, php-format
 msgid "Spawning background process: %s %s"
-msgstr "Стартиране на фонов процес: %1$s %2$s"
+msgstr "Стартиране на фонов процес: %s %s"
 
 #: lib/installer.php:3192
 msgid "Complete"
@@ -18274,12 +18316,12 @@ msgstr "Първи стъпки"
 #: lib/installer.php:3359
 #, php-format
 msgid "Starting %s Process for v%s"
-msgstr "Стартиране на процес %1$s за v%2$s"
+msgstr "Стартиране на процес %s за v%s"
 
 #: lib/installer.php:3388
 #, php-format
 msgid "Finished %s Process for v%s"
-msgstr "Завършен процес %1$s за v%2$s"
+msgstr "Завършен процес %s за v%s"
 
 #: lib/installer.php:3428
 #, php-format
@@ -18289,17 +18331,17 @@ msgstr "Намерени са%s шаблони за инсталиране"
 #: lib/installer.php:3438
 #, php-format
 msgid "About to import Package #%s '%s'."
-msgstr "Предстои импортиране на пакет #%1$s '%2$s'."
+msgstr "Предстои импортиране на пакет #%s '%s'."
 
 #: lib/installer.php:3447
 #, php-format
 msgid "Import of Package #%s '%s' under Profile '%s' succeeded"
-msgstr "Успешно импортиране на пакет #%1$s '%2$s' в профил '%3$s'"
+msgstr "Успешно импортиране на пакет #%s '%s' в профил '%s'"
 
 #: lib/installer.php:3453
 #, php-format
 msgid "Import of Package #%s '%s' under Profile '%s' failed"
-msgstr "Неуспешно импортиране на пакет #%1$s '%2$s' в профил '%3$s'"
+msgstr "Неуспешно импортиране на пакет #%s '%s' в профил '%s'"
 
 #: lib/installer.php:3469
 #, php-format
@@ -18317,7 +18359,7 @@ msgstr "Обновяване на отдалечения конфигураци�
 #: lib/installer.php:3532
 #, php-format
 msgid "Setting default data source profile to %s (%s)"
-msgstr "Задаване на профил по подразбиране за източник на данни на %1$s (%2$s)"
+msgstr "Задаване на профил по подразбиране за източник на данни на %s (%s)"
 
 #: lib/installer.php:3557
 #, fuzzy, php-format
@@ -18328,8 +18370,8 @@ msgstr "Неуспешно прилагане на определен профи
 #, php-format
 msgid "Updating automation network (%s), mode \"%s\" => \"%s\", subnet \"%s\" => %s\""
 msgstr ""
-"Обновяване на мрежа за автоматизация (%1$s), режим \"%2$s\" => \"%3$s\", "
-"подмрежа \"%4$s\" => %5$s\""
+"Обновяване на мрежа за автоматизация (%s), режим \"%s\" => \"%s\", подмрежа "
+"\"%s\" => %s\""
 
 #: lib/installer.php:3583
 msgid "Failed to find automation network, no changes were made"
@@ -18434,7 +18476,7 @@ msgstr "Намерени%s таблици за конвертиране"
 #: lib/installer.php:3767
 #, php-format
 msgid "Converting Table #%s '%s'"
-msgstr "Преобразуване на таблица #%1$s '%2$s'"
+msgstr "Преобразуване на таблица #%s '%s'"
 
 #: lib/installer.php:3784
 msgid "No tables where found or selected for conversion"
@@ -18443,7 +18485,7 @@ msgstr "Няма таблици, където са намерени или из�
 #: lib/installer.php:3795
 #, php-format
 msgid "Switched from %s to %s"
-msgstr "Превключено от %1$s към %2$s"
+msgstr "Превключено от %s към %s"
 
 #: lib/installer.php:3799
 #, php-format
@@ -18453,7 +18495,7 @@ msgstr "ЗАБЕЛЕЖКА: Използване на временен файл 
 #: lib/installer.php:3822
 #, php-format
 msgid "Upgrading from v%s (DB %s) to v%s"
-msgstr "Надграждане от v%1$s (БД %2$s) до v%3$s"
+msgstr "Надграждане от v%s (БД %s) до v%s"
 
 #: lib/installer.php:3831
 #, php-format
@@ -18467,18 +18509,17 @@ msgstr "Инсталирането е прекратено поради липс
 #: lib/installer.php:3920
 #, php-format
 msgid "Background was already started at %s, this attempt at %s was skipped"
-msgstr ""
-"Фоновият процес вече беше стартиран в %1$s, този опит в %2$s беше пропуснат"
+msgstr "Фоновият процес вече беше стартиран в %s, този опит в %s беше пропуснат"
 
 #: lib/installer.php:3946
 #, php-format
 msgid "Exception occurred during installation: #%s - %s"
-msgstr "Възникна изключение по време на инсталирането: #%1$s - %2$s"
+msgstr "Възникна изключение по време на инсталирането: #%s - %s"
 
 #: lib/installer.php:3956
 #, php-format
 msgid "Installation was started at %s, completed at %s"
-msgstr "Инсталацията започна в %1$s, завърши в %2$s"
+msgstr "Инсталацията започна в %s, завърши в %s"
 
 #: lib/installer.php:3997
 msgid "Both"
@@ -18510,14 +18551,13 @@ msgstr "CLI"
 #: lib/installer.php:4015
 #, php-format
 msgid "Setting PHP Option %s = %s"
-msgstr "Задаване на PHP опция %1$s = %2$s"
+msgstr "Задаване на PHP опция %s = %s"
 
 #: lib/installer.php:4023
 #, php-format
 msgid "Failed to set PHP option %s, is %s (should be %s)"
 msgstr ""
-"Неуспешно задаване на PHP опция %1$s, текуща стойност %2$s (трябва да бъде "
-"%3$s)"
+"Неуспешно задаване на PHP опция %s, текуща стойност %s (трябва да бъде %s)"
 
 #: lib/installer.php:4043
 msgid "No Remote Data Collectors found for full synchronization"
@@ -18542,21 +18582,21 @@ msgstr "Не е зададено потребителско име"
 #: lib/ldap.php:412
 #, php-format
 msgid "Protocol Error, Unable to set version (%s) on Server (%s)"
-msgstr "Протоколна грешка, неуспешно задаване на версия (%1$s) на сървър (%2$s)"
+msgstr "Протоколна грешка, неуспешно задаване на версия (%s) на сървър (%s)"
 
 #: lib/ldap.php:416
 #, php-format
 msgid "Protocol Error, Unable to set referrals option (%s) on Server (%s)"
 msgstr ""
-"Протоколна грешка, неуспешно задаване на опция за препратки (%1$s) на сървър "
-"(%2$s)"
+"Протоколна грешка, неуспешно задаване на опция за препратки (%s) на сървър "
+"(%s)"
 
 #: lib/ldap.php:420
 #, php-format
 msgid "Protocol Error, unable to start TLS communications (%s) on Server (%s)"
 msgstr ""
-"Протоколна грешка, неуспешно стартиране на TLS комуникация (%1$s) на сървър "
-"(%2$s)"
+"Протоколна грешка, неуспешно стартиране на TLS комуникация (%s) на сървър "
+"(%s)"
 
 #: lib/ldap.php:424
 #, php-format
@@ -18567,8 +18607,8 @@ msgstr "Грешка в протокола, обща грешка ( %s)"
 #, php-format
 msgid "Protocol Error, Unable to bind, LDAP result: (%s) on Server (%s)"
 msgstr ""
-"Протоколна грешка, неуспешно свързване (bind), LDAP резултат: (%1$s) на "
-"сървър (%2$s)"
+"Протоколна грешка, неуспешно свързване (bind), LDAP резултат: (%s) на сървър "
+"(%s)"
 
 #: lib/ldap.php:432
 #, php-format
@@ -18618,7 +18658,7 @@ msgstr "Предоставена е невалидна парола. Неусп�
 #: lib/ldap.php:473
 #, php-format
 msgid "Unexpected error %s (Ldap Error: %s) on Server (%s)"
-msgstr "Неочаквана грешка %1$s (LDAP грешка: %2$s) на сървър (%3$s)"
+msgstr "Неочаквана грешка %s (LDAP грешка: %s) на сървър (%s)"
 
 #: lib/ping.php:149
 msgid "ICMP Ping timed out"
@@ -18691,14 +18731,13 @@ msgstr "Ping не се извършва поради настройка."
 #, php-format
 msgid "'%s' versions '%s' above or in range are required to install '%s'. "
 msgstr ""
-"Необходими са версии '%2$s' на '%1$s' (по-нови или в посочения диапазон) за "
-"инсталиране на '%3$s'. "
+"Изискват се '%s' версии '%s' (по-нови или в посочения диапазон) за "
+"инсталиране на '%s'. "
 
 #: lib/plugins.php:685
 #, php-format
 msgid "'%s' must first be installed before '%s' is installed. "
-msgstr ""
-"'%1$s' трябва първо да бъде инсталиран, преди да бъде инсталиран '%2$s'. "
+msgstr "'%s' трябва първо да бъде инсталиран, преди да бъде инсталиран '%s'. "
 
 #: lib/plugins.php:708
 msgid "Plugin cannot be installed."
@@ -18715,16 +18754,15 @@ msgstr ""
 #, php-format
 msgid "The Plugin in the directory '%s' does not include an version function '%s()'.  This function must exist for the plugin to be installed."
 msgstr ""
-"Приставката в директорията '%1$s' не съдържа функция за версия '%2$s()'. "
-"Тази функция трябва да съществува, за да може приставката да бъде "
-"инсталирана."
+"Приставката в директорията '%s' не съдържа функция за версия '%s()'. Тази "
+"функция трябва да съществува, за да може приставката да бъде инсталирана."
 
 #: lib/plugins.php:784
 #, php-format
 msgid "The Plugin in the directory '%s' does not include an install function '%s()'.  This function must exist for the plugin to be installed."
 msgstr ""
-"Приставката в директорията '%1$s' не съдържа функция за инсталиране '%2$s()"
-"'. Тази функция трябва да съществува, за да може приставката да бъде "
+"Приставката в директорията '%s' не съдържа функция за инсталиране '%s()'. "
+"Тази функция трябва да съществува, за да може приставката да бъде "
 "инсталирана."
 
 #: lib/plugins.php:982
@@ -18817,7 +18855,8 @@ msgstr "Плъгини"
 #: lib/plugins.php:1749 lib/plugins.php:1755
 #, php-format
 msgid "Requires: Cacti >= %s"
-msgstr "Изисква: Cacti&gt; = %s"
+msgstr "Изисква: Cacti> = %s"
+
 
 #: lib/plugins.php:1752
 msgid "Legacy Plugin"
@@ -18884,8 +18923,8 @@ msgstr ""
 #, php-format
 msgid "Problems sending Report '%s' Problem with e-mail Subsystem Error is '%s'"
 msgstr ""
-"Проблеми при изпращане на отчет '%1$s': проблем с подсистемата за имейл, "
-"грешката е '%2$s'"
+"Проблеми при изпращане на отчет '%s': проблем с подсистемата за имейл, "
+"грешката е '%s'"
 
 #: lib/reports.php:634
 #, php-format
@@ -18951,23 +18990,23 @@ msgstr "Команда RRDtool:"
 #, php-format
 msgid "The required RRDfile step size is '%s' but observed step is '%s'"
 msgstr ""
-"Изискваният размер на стъпката за RRDfile е '%1$s', но наблюдаваната стъпка "
-"е '%2$s'"
+"Изискваният размер на стъпката за RRDfile е '%s', но наблюдаваната стъпка е "
+"'%s'"
 
 #: lib/rrd.php:3359
 #, php-format
 msgid "Type for Data Source '%s' should be '%s'"
-msgstr "Типът за източника на данни '%1$s' трябва да бъде '%2$s'"
+msgstr "Типът за източника на данни '%s' трябва да бъде '%s'"
 
 #: lib/rrd.php:3365
 #, php-format
 msgid "Heartbeat for Data Source '%s' should be '%s'"
-msgstr "Heartbeat за източника на данни '%1$s' трябва да бъде '%2$s'"
+msgstr "Heartbeat за източника на данни '%s' трябва да бъде '%s'"
 
 #: lib/rrd.php:3377
 #, php-format
 msgid "RRD minimum for Data Source '%s' should be '%s'"
-msgstr "RRD минимумът за източник на данни '%1$s' трябва да бъде '%2$s'"
+msgstr "RRD минимумът за източник на данни '%s' трябва да бъде '%s'"
 
 #: lib/rrd.php:3386
 #, fuzzy, php-format
@@ -18977,32 +19016,32 @@ msgstr "DS &#39; %s&#39; липсва в определението Cacti"
 #: lib/rrd.php:3400 lib/rrd.php:3401
 #, php-format
 msgid "Cacti RRA '%s' has same CF/steps (%s, %s) as '%s'"
-msgstr "Cacti RRA '%1$s' има същите CF/стъпки (%2$s, %3$s) като '%4$s'"
+msgstr "Cacti RRA '%s' има същите CF/стъпки (%s, %s) като '%s'"
 
 #: lib/rrd.php:3415 lib/rrd.php:3416
 #, php-format
 msgid "File RRA '%s' has same CF/steps (%s, %s) as '%s'"
-msgstr "Файловият RRA '%1$s' има същите CF/стъпки (%2$s, %3$s) като '%4$s'"
+msgstr "Файловият RRA '%s' има същите CF/стъпки (%s, %s) като '%s'"
 
 #: lib/rrd.php:3450
 #, php-format
 msgid "The pdp_per_row of '%s' is invalid for RRA '%s' should be '%s'.  Consider deleting and allowing Cacti to re-create RRDfile."
 msgstr ""
-"Стойността на pdp_per_row от '%1$s' е невалидна за RRA '%2$s', трябва да "
-"бъде '%3$s'.  Помислете за изтриване, за да позволите на Cacti да създаде "
-"отново RRDfile."
+"Стойността на pdp_per_row от '%s' е невалидна за RRA '%s', трябва да бъде "
+"'%s'.  Помислете за изтриване, за да позволите на Cacti да създаде отново "
+"RRDfile."
 
 #: lib/rrd.php:3454
 #, php-format
 msgid "The XFF for Cacti RRA id is '%s' but should be '%s'"
-msgstr "XFF за Cacti RRA id е '%1$s', но трябва да бъде '%2$s'"
+msgstr "XFF за Cacti RRA id е '%s', но трябва да бъде '%s'"
 
 #: lib/rrd.php:3458
 #, php-format
 msgid "The number of rows for Cacti RRA id '%s' is incorrect.  The number of rows are '%s' but should be '%s'"
 msgstr ""
-"Броят на редовете за Cacti RRA с идентификатор '%1$s' е неправилен.  Броят "
-"на редовете е '%2$s', но трябва да бъде '%3$s'"
+"Броят на редовете за Cacti RRA с идентификатор '%s' е неправилен.  Броят на "
+"редовете е '%s', но трябва да бъде '%s'"
 
 #: lib/rrd.php:3476
 #, php-format
@@ -19048,7 +19087,7 @@ msgstr "Кръг Робин Архив"
 
 #: lib/rrd.php:3597
 msgid "Cur Row"
-msgstr "Cur Row"
+msgstr "Текущ ред"
 
 #: lib/rrd.php:3598
 msgid "PDP per Row"
@@ -19073,7 +19112,7 @@ msgstr "Незадължителни препоръки за настройка"
 #: lib/rrd.php:3700 lib/rrd.php:3703
 #, php-format
 msgid "rename %s to %s"
-msgstr "преименуване на %1$s на %2$s"
+msgstr "преименуване на %s в %s"
 
 #: lib/rrd.php:3770
 msgid "Error while parsing the XML of rrdtool dump"
@@ -19097,15 +19136,12 @@ msgstr "Грешка при анализиране на XML на RRDtool"
 #, php-format
 msgid "RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) removed from RRD file"
 msgstr ""
-"RRA (CF=%1$s, ROWS=%2$d, PDP_PER_ROW=%3$d, XFF=%4$1.2f) е премахнат от RRD "
-"файла"
+"RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) е премахнат от RRD файла"
 
 #: lib/rrd.php:4199
 #, php-format
 msgid "RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) adding to RRD file"
-msgstr ""
-"RRA (CF=%1$s, ROWS=%2$d, PDP_PER_ROW=%3$d, XFF=%4$1.2f) се добавя към RRD "
-"файла"
+msgstr "RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) се добавя към RRD файла"
 
 #: lib/rrd.php:4291 lib/rrd.php:4305
 #, php-format
@@ -19218,19 +19254,8 @@ msgstr "С възможностите за дистанционно проучв
 #: lib/utility.php:1212
 #, php-format
 msgid "If using the Cacti Performance Booster and choosing a memory storage engine, you have to be careful to flush your Performance Booster buffer before the system runs out of memory table space.  This is done two ways, first reducing the size of your output column to just the right size.  This column is in the tables poller_output, and poller_output_boost.  The second thing you can do is allocate more memory to memory tables.  We have arbitrarily chosen a recommended value of 10%% of system memory, but if you are using SSD disk drives, or have a smaller system, you may ignore this recommendation or choose a different storage engine.  You may see the expected consumption of the Performance Booster tables under Console -> System Utilities -> View Boost Status."
-msgstr ""
-"Ако използвате Cacti Performance Booster и изберете механизъм за съхранение "
-"на памет, трябва да внимавате да изчистите буфера за производителност, преди "
-"системата да изчерпи пространството за памет. Това се прави по два начина, "
-"като първо се намалява размерът на изходната колона до точния размер. Тази "
-"колона е в таблиците poller_output и poller_output_boost. Второто нещо, "
-"което можете да направите, е да отделите повече памет за таблиците с памет. "
-"Ние произволно избрахме препоръчителна стойност от 10%% от системната памет, "
-"но ако използвате SSD дискове или имате по-малка система, можете да "
-"игнорирате тази препоръка или да изберете различен механизъм за съхранение. "
-"Може да видите очакваното потребление на таблиците за подсилване на "
-"производителността под Console -&gt; System Utilities -&gt; View Boost "
-"Status."
+msgstr "Ако използвате Cacti Performance Booster и изберете механизъм за съхранение на памет, трябва да внимавате да изчистите буфера за производителност, преди системата да изчерпи пространството за памет. Това се прави по два начина, като първо се намалява размерът на изходната колона до точния размер. Тази колона е в таблиците poller_output и poller_output_boost. Второто нещо, което можете да направите, е да отделите повече памет за таблиците с памет. Ние произволно избрахме препоръчителна стойност от 10%% от системната памет, но ако използвате SSD дискове или имате по-малка система, можете да игнорирате тази препоръка или да изберете различен механизъм за съхранение. Може да видите очакваното потребление на таблиците за подсилване на производителността под Console -> System Utilities -> View Boost Status."
+
 
 #: lib/utility.php:1218
 msgid "When executing subqueries, having a larger temporary table size, keep those temporary tables in memory."
@@ -19290,7 +19315,7 @@ msgid "If your tables have very large indexes, you must operate with the Barracu
 msgstr "Ако вашите таблици имат много големи индекси, трябва да оперирате с innodb_file_format на Barracuda и innodb_large_prefix, равен на 1. Ако не направите това, може да се получат приставки, които не могат да създават правилно таблици."
 
 #: lib/utility.php:1254
-#, php-format
+#, no-php-format
 msgid "InnoDB will hold as much tables and indexes in system memory as is possible.  Therefore, you should make the innodb_buffer_pool large enough to hold as much of the tables and index in memory.  Checking the size of the /var/lib/mysql/cacti directory will help in determining this value.  We are recommending 25%% of your systems total memory, but your requirements will vary depending on your systems size.  If you database is very large or remote, you can consider increasing this size.  If remote, it can by as high as 80% of the systems memory.  However, cautions must be taken to reduce the swappiness of the system, or to remove swap to keep the system from swapping."
 msgstr ""
 "InnoDB ще съхранява колкото се може повече таблици и индекси в системната "
@@ -19338,10 +19363,10 @@ msgstr "С модерното съхранение на SSD тип, притеж
 #, php-format
 msgid "As of %s %s, the you can control how often %s flushes transactions to disk.  The default is 1 second, but in high I/O systems setting to a value greater than 1 can allow disk I/O to be more sequential"
 msgstr ""
-"Считано от %1$s %2$s, можете да контролирате колко често %3$s записва "
-"транзакциите на диска. Стойността по подразбиране е 1 секунда, но при "
-"системи с високо дисково натоварване (I/O) задаването на стойност по-голяма "
-"от 1 може да направи дисковия вход/изход по-последователен"
+"Считано от %s %s, можете да контролирате колко често %s записва транзакциите "
+"на диска. Стойността по подразбиране е 1 секунда, но при системи с високо "
+"дисково натоварване (I/O) задаването на стойност по-голяма от 1 може да "
+"направи дисковия вход/изход по-последователен"
 
 #: lib/utility.php:1303
 msgid "With modern SSD type storage, having multiple read io threads is advantageous for applications with high io characteristics.  Depending on your MariaDB/MySQL versions, this value can go as high as 64.  But try to keep the number less than your total SMT threads on the database server."
@@ -19604,7 +19629,8 @@ msgstr "Уеб URL по-долу"
 
 #: links.php:562
 msgid "The file that contains the content for this page. This file needs to be in the Cacti 'include/content/' directory."
-msgstr "Файлът, който съдържа съдържанието на тази страница. Този файл трябва да бъде в директорията Cacti &#39;include / content /&#39;."
+msgstr "Файлът, който съдържа съдържанието на тази страница. Този файл трябва да бъде в директорията Cacti 'include / content /'."
+
 
 #: links.php:566
 msgid "Web URL Location"
@@ -19663,7 +19689,7 @@ msgstr "Бяхте изведени от Cacti поради %s."
 #: logout.php:61
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
-msgstr "Моля, затворете браузъра си или %1$sвлезте отново%2$s"
+msgstr "Моля, затворете браузъра си или %sвлезте отново%s"
 
 #: logout.php:62
 msgid "Cookies have been cleared"
@@ -19714,7 +19740,7 @@ msgstr "Вид"
 
 #: managers.php:587 utilities.php:2014
 msgid "Max-Access"
-msgstr "Max-Access"
+msgstr "Макс. достъп"
 
 #: managers.php:588
 msgid "Monitored"
@@ -21060,7 +21086,7 @@ msgstr "Директориите за приставки не могат да в
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr ""
-"Директорията на приставката не е правилна. Трябва да бъде '%1$s', но е '%2$s'"
+"Директорията на приставката не е правилна. Трябва да бъде '%s', но е '%s'"
 
 #: plugins.php:1881
 msgid "Plugin is integrated into Cacti core"
@@ -21078,37 +21104,37 @@ msgstr "Активиране на приставката"
 #, php-format
 msgid "WARNING: %s is out of sync with the Poller Interval for Poller[%d]!  The Poller Interval is %d seconds, with a maximum of a %d seconds, but %d seconds have passed since the last poll!"
 msgstr ""
-"ПРЕДУПРЕЖДЕНИЕ: %1$s не е в синхрон с интервала на Poller за Poller[%2$d]! "
-"Интервалът на Poller е %3$d секунди, с максимум от %4$d секунди, но са "
-"изминали %5$d секунди от последното запитване!"
+"ПРЕДУПРЕЖДЕНИЕ: %s не е в синхрон с интервала на Poller за Poller[%d]! "
+"Интервалът на Poller е %d секунди, с максимум от %d секунди, но са изминали "
+"%d секунди от последното запитване!"
 
 #: poller.php:579
 #, php-format
 msgid "WARNING: There are %d processes detected as overrunning a polling cycle for Poller[%d], please investigate."
 msgstr ""
-"ПРЕДУПРЕЖДЕНИЕ: Открити са %1$d процеса, надвишаващи цикъла на запитване за "
-"Poller[%2$d], моля, проверете."
+"ПРЕДУПРЕЖДЕНИЕ: Открити са %d процеса, надвишаващи цикъла на запитване за "
+"Poller[%d], моля, проверете."
 
 #: poller.php:637
 #, php-format
 msgid "WARNING: Poller Output Table not empty for Poller[%d].  Issues: %d, %s."
 msgstr ""
-"ПРЕДУПРЕЖДЕНИЕ: Изходната таблица на Poller не е празна за Poller[%1$d]. "
-"Проблеми: %2$d, %3$s."
+"ПРЕДУПРЕЖДЕНИЕ: Изходната таблица на Poller не е празна за Poller[%d]. "
+"Проблеми: %d, %s."
 
 #: poller.php:671
 #, php-format
 msgid "ERROR: The spine path: %s is invalid for Poller[%d].  Poller can not continue!"
 msgstr ""
-"ГРЕШКА: Пътят до Spine: %1$s е невалиден за Poller[%2$d].  Poller не може да "
+"ГРЕШКА: Пътят до Spine: %s е невалиден за Poller[%d].  Poller не може да "
 "продължи!"
 
 #: poller.php:819
 #, php-format
 msgid "Maximum runtime of %d seconds exceeded for Poller[%d]. Exiting."
 msgstr ""
-"Максималното време за изпълнение от %1$d секунди е превишено за Poller[%2$d]"
-". Излизане."
+"Максималното време за изпълнение от %d секунди е превишено за Poller[%d]. "
+"Излизане."
 
 #: poller.php:944
 msgid "WARNING: Cacti Polling Cycle Exceeded Poller Interval by "
@@ -21413,11 +21439,13 @@ msgstr "Активиране на колектора за данни"
 
 #: pollers.php:621
 msgid "Click 'Continue' to Synchronize the Remote Data Collector for Offline Operation."
-msgstr "Кликнете върху &quot;Продължи&quot;, за да синхронизирате отдалечения колектор данни за офлайн операция."
+msgstr "Кликнете върху \"Продължи\", за да синхронизирате отдалечения колектор данни за офлайн операция."
+
 
 #: pollers.php:622
 msgid "Click 'Continue' to Synchronize the Remote Data Collectors for Offline Operation."
-msgstr "Кликнете върху &quot;Продължи&quot;, за да синхронизирате отдалечения колектор данни за офлайн операция."
+msgstr "Кликнете върху \"Продължи\", за да синхронизирате отдалечения колектор данни за офлайн операция."
+
 
 #: pollers.php:623 pollers.php:629
 msgid "Resync Data Collector"
@@ -21716,7 +21744,7 @@ msgstr "ЗАБЕЛЕЖКА: Настройките на пътя в този р�
 #: settings.php:138
 #, php-format
 msgid "Cacti Settings (%s)%s"
-msgstr "Настройки на Cacti (%1$s)%2$s"
+msgstr "Настройки на Cacti (%s)%s"
 
 #: settings.php:248
 msgid "Changing Permission Model Warning"
@@ -22167,7 +22195,7 @@ msgstr "Не са намерени заявки за данни"
 
 #: support.php:503 support.php:650
 msgid "Cacti Poller"
-msgstr "Cacti Poller"
+msgstr "Събирач на Cacti"
 
 #: support.php:504
 msgid "Cacti Process"
@@ -22424,12 +22452,12 @@ msgstr "PHP сървъри"
 #: support.php:1370 support.php:1372 support.php:1378 support.php:1380
 #, php-format
 msgid "Main Server: Current: %s, Min Required: %s"
-msgstr "Главен сървър: Текущо: %1$s, Минимално изисквано: %2$s"
+msgstr "Главен сървър: Текущо: %s, Минимално изисквано: %s"
 
 #: support.php:1388 support.php:1390
 #, php-format
 msgid "Local Server: Current: %s, Min Required: %s"
-msgstr "Локален сървър: Текущо: %1$s, Минимално изисквано: %2$s"
+msgstr "Локален сървър: Текущо: %s, Минимално изисквано: %s"
 
 #: support.php:1395
 msgid "Minimum Connections:"
@@ -22449,7 +22477,7 @@ msgstr "Всеки раздел на браузъра може да използ
 
 #: support.php:1403
 msgid "Script Timeout"
-msgstr "Script Timeout"
+msgstr "Време за изчакване на скрипт"
 
 #: support.php:1408
 msgid "Max OID"
@@ -22479,7 +22507,7 @@ msgid "Max Total Memory Possible"
 msgstr "Максимална позволена памет"
 
 #: support.php:1594
-#, php-format
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr ""
 "Намалете паметта на MySQL/MariaDB до по-малко от 80% от системната памет. "
@@ -23474,7 +23502,8 @@ msgstr "Режим"
 
 #: user_domains.php:382
 msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN)."
-msgstr "Режим, който кактусите ще се опитат да удостоверят срещу LDAP сървъра. <blockquote> <i>Не се извършва търсене</i> - <i>търсене на</i> различно име (DN), просто се опитайте да се свържете с предоставения формат за отличително име (DN). <br><br> <i>Анонимно търсене</i> - Опит за търсене на потребителско име срещу LDAP директория чрез анонимно свързване, за да намерите потребителите Distinguished Name (DN). <br><br> <i>Специфично търсене</i> - Опит за търсене на потребителско име срещу LDAP директория чрез Специфично отличително име (DN) и Специфична парола за свързване, за да намерите потребителите Разграничено име (DN)."
+msgstr "Режим, който кактусите ще се опитат да удостоверят срещу LDAP сървъра. <blockquote> <i>Не се извършва търсене</i> - търсене на различно име (DN), просто се опитайте да се свържете с предоставения формат за отличително име (DN). <br><br> <i>Анонимно търсене</i> - Опит за търсене на потребителско име срещу LDAP директория чрез анонимно свързване, за да намерите потребителите Distinguished Name (DN). <br><br> <i>Специфично търсене</i> - Опит за търсене на потребителско име срещу LDAP директория чрез Специфично отличително име (DN) и Специфична парола за свързване, за да намерите потребителите Разграничено име (DN)."
+
 
 #: user_domains.php:388
 msgid "Distinguished Name (DN)"
@@ -23530,7 +23559,8 @@ msgstr "Търсене на база"
 
 #: user_domains.php:432
 msgid "Search base for searching the LDAP directory, such as <i>\"dc=win2kdomain,dc=local\"</i> or <i>\"ou=people,dc=domain,dc=local\"</i>."
-msgstr "Търсете база за търсене в LDAP директорията, като <i>&quot;dc = win2kdomain, dc = local&quot;</i> или <i>&quot;ou = people, dc = domain, dc = local&quot;</i> ."
+msgstr "Търсете база за търсене в LDAP директорията, като <i>\"dc = win2kdomain, dc = local\"</i> или <i>\"ou = people, dc = domain, dc = local\"</i> ."
+
 
 #: user_domains.php:438
 msgid "Search Filter"
@@ -24108,7 +24138,7 @@ msgstr "Този избор на меню ви позволява да прег�
 
 #: utilities.php:1297
 msgid "Cacti System Utilities"
-msgstr "Cacti System Utilities"
+msgstr "Системни инструменти на Cacti"
 
 #: utilities.php:1397 utilities.php:1400
 msgid "Refresh Interval"
@@ -24280,17 +24310,16 @@ msgstr "Процес: %d"
 #, php-format
 msgid "Status: <span class=\"deviceUp\"><b>Running</b></span>, Remaining: %s (dses), CurrentRuntime: %s (secs), PrevRuntime: %s (secs), PrevProcessed: %10s (ds rows)"
 msgstr ""
-"Състояние: <span class=\"deviceUp\"><b>Изпълнява се</b></span>, Оставащи: %1$"
-"s (източници на данни), Текущо време на изпълнение: %2$s (сек.), Предишно "
-"време на изпълнение: %3$s (сек.), Предишно обработени: %4$10s (реда "
-"източници на данни)"
+"Състояние: <span class=\"deviceUp\"><b>Изпълнява се</b></span>, Оставащи: %s "
+"(източници на данни), Текущо време на изпълнение: %s (сек.), Предишно време "
+"на изпълнение: %s (сек.), Предишно обработени: %10s (реда източници на данни)"
 
 #: utilities.php:1781
 #, php-format
 msgid "Status: <span class=\"deviceRecovering\"><b>Idle</b></span>, PrevRuntime: %s (secs), PrevProcessed: %10s (ds rows)"
 msgstr ""
 "Състояние: <span class=\"deviceRecovering\"><b>В изчакване</b></span>, "
-"Предишно време на изпълнение: %1$s (сек.), Предишно обработени: %2$10s (реда "
+"Предишно време на изпълнение: %s (сек.), Предишно обработени: %10s (реда "
 "източници на данни)"
 
 #: utilities.php:1787

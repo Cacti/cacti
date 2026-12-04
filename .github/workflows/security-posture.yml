@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
 
       - name: TruffleHog scan
-        uses: trufflesecurity/trufflehog@3bd2b5887eb0efb8fa18bfd1d296032924e4ffdc # v3.99.9
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
           extra_args: --only-verified
 
@@ -70,10 +70,11 @@ jobs:
 
       - name: Upload Semgrep SARIF
         # Fork PRs get a read-only GITHUB_TOKEN without security-events: write, so
-        # the upload fails with "Resource not accessible by integration". Skip it
-        # there; the SARIF is still kept as an artifact below.
-        if: always() && github.event.pull_request.head.repo.fork == false
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        # the upload fails with "Resource not accessible by integration". Push and
+        # schedule runs have no pull_request payload, so != true runs them while
+        # still skipping fork PRs; the SARIF is kept as an artifact below.
+        if: always() && github.event.pull_request.head.repo.fork != true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: semgrep.sarif
           category: semgrep
@@ -201,7 +202,7 @@ jobs:
           persist-credentials: false
 
       - name: Block newly introduced vulnerable runtime dependencies
-        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
           fail-on-scopes: runtime

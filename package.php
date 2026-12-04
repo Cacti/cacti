@@ -31,7 +31,9 @@ require_once(CACTI_PATH_LIBRARY . '/xml.php');
 // set default action
 set_default_action();
 
-if (check_get_author_info() === false) {
+// The notice for a missing packaging key is a script that needs the page around
+// it, so only the actions that render no page stop here.
+if (in_array(grv('action'), ['save', 'get_contents'], true) && check_get_author_info() === false) {
 	exit;
 }
 
@@ -50,7 +52,11 @@ switch (grv('action')) {
 		break;
 	default:
 		top_header();
-		export();
+
+		if (check_get_author_info() !== false) {
+			export();
+		}
+
 		bottom_footer();
 
 		break;
@@ -111,7 +117,7 @@ function form_save() : void {
 	} else {
 		top_header();
 		print __('WARNING: Export Errors Encountered. Refresh Browser Window for Details!') . "\n";
-		print $xml_data;
+		print html_escape($xml_data);
 		bottom_footer();
 
 		exit;

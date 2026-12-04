@@ -26,6 +26,7 @@ $guest_account = true;
 
 require('./include/auth.php');
 require_once(CACTI_PATH_LIBRARY . '/rrd.php');
+require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
 
 $config['force_storage_location_local'] = true;
 
@@ -34,7 +35,7 @@ gfrv('graph_start');
 gfrv('graph_end');
 gfrv('graph_height');
 gfrv('graph_width');
-gfrv('graph_nolegend', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '(true|false)']]);
+gfrv('graph_nolegend', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^(true|false)$/']]);
 gfrv('local_graph_id');
 gfrv('size');
 gfrv('ds_step');
@@ -43,7 +44,19 @@ gfrv('top');
 gfrv('left');
 // ====================================================
 
-global $realtime_refresh, $realtime_window;
+global $realtime_refresh, $realtime_window, $realtime_sizes, $realtime_default_size;
+
+if (read_config_option('realtime_enabled') != 'on') {
+	http_response_code(403);
+
+	print '<html' . get_html_document_attributes() . ">\n";
+	print "<body>\n";
+	print '	<p><strong>' . __('Real-time has been disabled by your administrator.') . "</strong></p>\n";
+	print "</body>\n";
+	print "</html>\n";
+
+	exit;
+}
 
 set_default_action();
 
@@ -60,7 +73,7 @@ switch (grv('action')) {
 			case 'init':
 				load_current_session_value('ds_step',        'sess_realtime_ds_step',     read_user_setting('realtime_interval', 10));
 				load_current_session_value('graph_start',    'sess_realtime_graph_start', read_user_setting('realtime_gwindow', 60));
-				load_current_session_value('size',           'sess_realtime_size',        read_user_setting('realtime_size', 100));
+				load_current_session_value('size',           'sess_realtime_size',        read_user_setting('realtime_size', $realtime_default_size));
 				load_current_session_value('graph_nolegend', 'sess_realtime_nolegend',    read_user_setting('realtime_nolegend', 'false'));
 
 				break;
@@ -71,21 +84,14 @@ switch (grv('action')) {
 			case 'interval':
 				load_current_session_value('ds_step',        'sess_realtime_ds_step',     read_user_setting('realtime_interval', 10));
 				load_current_session_value('graph_start',    'sess_realtime_graph_start', read_user_setting('realtime_gwindow', 60));
-				load_current_session_value('size',           'sess_realtime_size',        read_user_setting('realtime_size', 100));
+				load_current_session_value('size',           'sess_realtime_size',        read_user_setting('realtime_size', $realtime_default_size));
 				load_current_session_value('graph_nolegend', 'sess_realtime_nolegend',    read_user_setting('realtime_nolegend', 'false'));
 
 				break;
 			case 'countdown':
 				load_current_session_value('ds_step',        'sess_realtime_ds_step',     read_user_setting('realtime_interval', 10));
 				load_current_session_value('graph_start',    'sess_realtime_graph_start', read_user_setting('realtime_gwindow', 60));
-				load_current_session_value('size',           'sess_realtime_size',        read_user_setting('realtime_size', 100));
-				load_current_session_value('graph_nolegend', 'sess_realtime_nolegend',    read_user_setting('realtime_nolegend', 'false'));
-
-				break;
-			default:
-				load_current_session_value('ds_step',        'sess_realtime_ds_step',     read_user_setting('realtime_interval', 10));
-				load_current_session_value('graph_start',    'sess_realtime_graph_start', read_user_setting('realtime_gwindow', 60));
-				load_current_session_value('size',           'sess_realtime_size',        read_user_setting('realtime_size', 100));
+				load_current_session_value('size',           'sess_realtime_size',        read_user_setting('realtime_size', $realtime_default_size));
 				load_current_session_value('graph_nolegend', 'sess_realtime_nolegend',    read_user_setting('realtime_nolegend', 'false'));
 
 				break;
@@ -120,14 +126,10 @@ switch (grv('action')) {
 			$graph_data_array['graph_nolegend'] = 'true';
 		}
 
-		if (isrv('size') && grv('size') > 0) {
-			$_SESSION['sess_realtime_size'] = grv('size');
-			$size                           = grv('size');
-		} elseif (isset($_SESSION['sess_realtime_size']) && $_SESSION['sess_realtime_size'] != '') {
-			$size = $_SESSION['sess_realtime_size'];
-		} else {
-			$size = 100;
-		}
+		$size = cacti_sanitize_realtime_size(grv('size'));
+
+		srv('size', $size);
+		$_SESSION['sess_realtime_size'] = $size;
 
 		if (isrv('local_graph_id')) {
 			$graph_data = db_fetch_row_prepared('SELECT width, height
@@ -141,7 +143,7 @@ switch (grv('action')) {
 			}
 		}
 
-		if (isrv('size') && grv('size') < 100) {
+		if ($size < 100) {
 			$graph_data_array['graph_height'] = $graph_data_array['graph_height'] * $size / 100;
 			$graph_data_array['graph_width']  = $graph_data_array['graph_width'] * $size / 100;
 		}
@@ -164,7 +166,7 @@ switch (grv('action')) {
 		}
 
 		// print RRDtool graph source?
-		if (!ierv('show_source')) {
+		if (!ierv('show_source') && is_realm_allowed(27)) {
 			$graph_data_array['print_source'] = grv('show_source');
 		}
 
@@ -217,11 +219,23 @@ switch (grv('action')) {
 
 		// call poller
 		$local_graph_id = (int) gfrv('local_graph_id');
+
+		if ($local_graph_id <= 0 || !is_graph_allowed($local_graph_id)) {
+			ob_end_clean();
+			http_response_code(403);
+			print json_encode(['error' => 'GRAPH ACCESS DENIED']);
+
+			exit;
+		}
+
+		$ds_step                     = cacti_sanitize_realtime_interval($graph_data_array['ds_step'], $realtime_refresh ?? [], 10);
+		$graph_data_array['ds_step'] = $ds_step;
+
 		$poller_id      = hash('sha256', session_id());
 		$graph_rrd      = read_config_option('realtime_cache_path') . '/user_' . $poller_id . '_lgi_' . $local_graph_id . '.png';
 		$php_binary     = cacti_escapeshellcmd((string) read_config_option('path_php_binary'));
 		$script_path    = cacti_escapeshellarg(CACTI_PATH_BASE . '/poller_realtime.php');
-		$args           = '--graph=' . $local_graph_id . ' --interval=' . ((int) $graph_data_array['ds_step']) . ' --poller_id=' . cacti_escapeshellarg($poller_id);
+		$args           = '--graph=' . $local_graph_id . ' --interval=' . $ds_step . ' --poller_id=' . cacti_escapeshellarg($poller_id);
 
 		shell_exec($php_binary . ' -q ' . $script_path . ' ' . $args);
 
@@ -291,15 +305,22 @@ switch (grv('action')) {
 		}
 
 		// save user preferences
-		set_user_setting('realtime_interval', grv('ds_step'));
-		set_user_setting('realtime_gwindow', abs(grv('graph_start')));
-		set_user_setting('realtime_size', grv('size'));
-		set_user_setting('realtime_nolegend', grv('graph_nolegend'));
+		$realtime_is_guest = cacti_user_is_guest_account($_SESSION[SESS_USER_ID] ?? 0, get_guest_account());
+		$safe_nolegend     = (grv('graph_nolegend') == 'true') ? 'true' : 'false';
+		$safe_gwindow      = cacti_sanitize_positive_int_setting(abs((int) grv('graph_start')), 60, 1, 86400);
+		$safe_size         = $size;
 
-		$_SESSION['sess_realtime_ds_step']     = grv('ds_step');
+		if (!$realtime_is_guest) {
+			set_user_setting('realtime_interval', $ds_step);
+			set_user_setting('realtime_gwindow', $safe_gwindow);
+			set_user_setting('realtime_size', $safe_size);
+			set_user_setting('realtime_nolegend', $safe_nolegend);
+		}
+
+		$_SESSION['sess_realtime_ds_step']     = $ds_step;
 		$_SESSION['sess_realtime_graph_start'] = grv('graph_start');
-		$_SESSION['sess_realtime_size']        = grv('size');
-		$_SESSION['sess_realtime_nolegend']    = grv('graph_nolegend');
+		$_SESSION['sess_realtime_size']        = $safe_size;
+		$_SESSION['sess_realtime_nolegend']    = $safe_nolegend;
 
 		// send text information back to browser as well as image information
 		$return_array = [
@@ -307,8 +328,8 @@ switch (grv('action')) {
 			'top'            => grv('top'),
 			'left'           => grv('left'),
 			'ds_step'        => htmle(isset($_SESSION['sess_realtime_ds_step']) ? $_SESSION['sess_realtime_ds_step'] : $graph_data_array['ds_step']),
-			'graph_start'    => htmle(isset($_SESSION['sess_realtime_graph_start']) ? $_SESSION['sess_realtime_graph_start'] : $graph_data_array['graph_start']),
-			'size'           => htmle(isset($_SESSION['sess_realtime_size']) ? $_SESSION['sess_realtime_size'] : read_user_setting('realtime_size', 100)),
+			'graph_start'    => htmle(isset($_SESSION['sess_realtime_graph_start']) ? $_SESSION['sess_realtime_graph_start'] : ($graph_data_array['graph_start'] ?? 0)),
+			'size'           => htmle(isset($_SESSION['sess_realtime_size']) ? $_SESSION['sess_realtime_size'] : read_user_setting('realtime_size', $realtime_default_size)),
 			'thumbnails'     => htmle(isset($_SESSION['sess_realtime_nolegend']) ? $_SESSION['sess_realtime_nolegend'] : 'false'),
 			'data'           => $data,
 			'image_format'   => $graph_data_array['image_format']
@@ -318,7 +339,15 @@ switch (grv('action')) {
 
 		exit;
 	case 'view':
-		$graph_rrd = read_config_option('realtime_cache_path') . '/user_' . hash('sha256',session_id()) . '_lgi_' . grv('local_graph_id') . '.png';
+		$local_graph_id = (int) gfrv('local_graph_id');
+
+		if ($local_graph_id <= 0 || !is_graph_allowed($local_graph_id)) {
+			http_response_code(403);
+
+			exit;
+		}
+
+		$graph_rrd = read_config_option('realtime_cache_path') . '/user_' . hash('sha256', session_id()) . '_lgi_' . $local_graph_id . '.png';
 
 		if (file_exists($graph_rrd)) {
 			print base64_encode((string) file_get_contents($graph_rrd));
@@ -328,8 +357,13 @@ switch (grv('action')) {
 	default:
 		load_current_session_value('ds_step',        'sess_realtime_ds_step',     read_user_setting('realtime_interval', 10));
 		load_current_session_value('graph_start',    'sess_realtime_graph_start', read_user_setting('realtime_gwindow', 60));
-		load_current_session_value('size',           'sess_realtime_size',        read_user_setting('realtime_size', 100));
+		load_current_session_value('size',           'sess_realtime_size',        read_user_setting('realtime_size', $realtime_default_size));
 		load_current_session_value('graph_nolegend', 'sess_realtime_nolegend',    read_user_setting('realtime_nolegend', 'false'));
+
+		$size = cacti_sanitize_realtime_size(grv('size'));
+
+		srv('size', $size);
+		$_SESSION['sess_realtime_size'] = $size;
 
 		break;
 }
@@ -356,23 +390,15 @@ if (!isset($_SESSION['sess_realtime_graph_start'])) {
 }
 
 // save user preferences
-set_user_setting('realtime_interval', grv('ds_step'));
-set_user_setting('realtime_gwindow', abs(grv('graph_start')));
-set_user_setting('realtime_size', grv('size'));
-set_user_setting('realtime_nolegend', grv('graph_nolegend'));
-
-if (read_config_option('realtime_enabled') == '') {
-	print "<html>\n";
-	print "<body>\n";
-	print '	<p><strong>' . __('Real-time has been disabled by your administrator.') . "</strong></p>\n";
-	print "</body>\n";
-	print "</html>\n";
-
-	exit;
+if (!cacti_user_is_guest_account($_SESSION[SESS_USER_ID] ?? 0, get_guest_account())) {
+	set_user_setting('realtime_interval', cacti_sanitize_realtime_interval(grv('ds_step'), $realtime_refresh ?? [], 10));
+	set_user_setting('realtime_gwindow', cacti_sanitize_positive_int_setting(abs((int) grv('graph_start')), 60, 1, 86400));
+	set_user_setting('realtime_size', cacti_sanitize_realtime_size(grv('size')));
+	set_user_setting('realtime_nolegend', (grv('graph_nolegend') == 'true') ? 'true' : 'false');
 }
 
 if (!is_dir(read_config_option('realtime_cache_path'))) {
-	print "<html>\n";
+	print '<html' . get_html_document_attributes() . ">\n";
 	print "<body>\n";
 	print '	<p><strong>' . __('The Image Cache Directory does not exist.  Please first create it and set permissions and then attempt to open another Real-time graph.') . "</strong></p>\n";
 	print "</body>\n";
@@ -382,7 +408,7 @@ if (!is_dir(read_config_option('realtime_cache_path'))) {
 }
 
 if (!is_writable(read_config_option('realtime_cache_path'))) {
-	print "<html>\n";
+	print '<html' . get_html_document_attributes() . ">\n";
 	print "<body>\n";
 	print '	<p><strong>' . __('The Image Cache Directory is not writable.  Please set permissions and then attempt to open another Real-time graph.') . "</strong></p>\n";
 	print "</body>\n";
@@ -393,19 +419,9 @@ if (!is_writable(read_config_option('realtime_cache_path'))) {
 
 $selectedTheme = get_selected_theme();
 
-$sizes = [
-	'100' => '100%',
-	'90'  => '90%',
-	'80'  => '80%',
-	'70'  => '70%',
-	'60'  => '60%',
-	'50'  => '50%',
-	'40'  => '40%'
-];
-
 ?>
 <!DOCTYPE html>
-<html lang='<?php print html_escape_attr(CACTI_LOCALE); ?>'>
+<html<?php print get_html_document_attributes(); ?>>
 <head>
 	<?php html_common_header(__('Cacti Real-time Graphing')); ?>
     <?php require(CACTI_PATH_INCLUDE . '/global_session.php'); ?>
@@ -441,7 +457,7 @@ foreach ($realtime_refresh as $interval => $text) {
 				<label for='size'><?php print __esc('Size'); ?></label>
 				<select id='size' onChange='imageOptionsChanged("interval")'>
 					<?php
-foreach ($sizes as $key => $value) {
+foreach ($realtime_sizes as $key => $value) {
 	printf('<option value="%d"%s>%s</option>', $key, $key == grv('size') ? ' selected="selected"' : '', $value);
 }
 ?>
@@ -455,7 +471,7 @@ foreach ($sizes as $key => $value) {
 		</div>
 		<div id='image' class='center' style='padding:2px;'></div>
 		<input type='hidden' id='url_path' name='url_path' value='<?php print CACTI_PATH_URL; ?>'/>
-		<input type='hidden' id='local_graph_id' name='local_graph_id' value='<?php print grv('local_graph_id'); ?>'/>
+		<?php print html_hidden_input('local_graph_id', gfrv('local_graph_id'), ['id' => 'local_graph_id']); ?>
 		<script type='text/javascript'>
 
 		var url;
@@ -467,7 +483,7 @@ foreach ($sizes as $key => $value) {
 		var refreshPage=urlPath+'/graph_realtime.php?action=countdown&size='+$('#size').val();
 		var refreshMSeconds=999999999;
 		var myCountdown = {};
-		var secondsLeft = '<?php print __(' seconds left.'); ?>';
+		var secondsLeft = <?php print json_encode(__(' seconds left.')); ?>;
 
 		function countdown_update() {
 			ds_step--;

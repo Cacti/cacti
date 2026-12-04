@@ -290,6 +290,8 @@ function aggregate_form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -521,11 +523,11 @@ function aggregate_template_edit() : void {
 		function changeTotalsType() {
 			if ($('#total_type').val() == <?php print AGGREGATE_TOTAL_TYPE_SIMILAR; ?>) {
 				if ($('#total_prefix').val() == '' && $('#id').val() == 0) {
-					$('#total_prefix').attr('value', '<?php print __('Total'); ?>');
+					$('#total_prefix').attr('value', <?php print json_encode(__('Total')); ?>);
 				}
 			} else if ($('#total_type').val() == <?php print AGGREGATE_TOTAL_TYPE_ALL; ?>) {
 				if ($('#total_prefix').val() == '' && $('#id').val() == 0) {
-					$('#total_prefix').attr('value', '<?php print __('All Items'); ?>');
+					$('#total_prefix').attr('value', <?php print json_encode(__('All Items')); ?>);
 				}
 			}
 		}

@@ -83,10 +83,20 @@ def probes_run(changed, shell_probes, php_probes):
 
 
 def group_probes(group):
-    """Return the scripts one probe group names, as the runner would see them."""
-    listing = 'run_probe() { printf "%s\\n" "$1"; }; run_php_probe() { run_probe "$1"; }; source "$1"'
-    return sorted(set(subprocess.check_output(
-        ['bash', '-c', 'set -euo pipefail; ' + listing, 'groups', str(group)], text=True).split()))
+    """Return the scripts one probe group names, as the runner would see them.
+
+    The runner's probe functions are replaced by recorders. A recorder appends
+    to a file, so a probe whose output a group discards is still seen.
+    """
+    listing = ('run_probe() { printf "%s\\n" "$1" >> "$PROBE_LOG"; }; run_php_probe() { run_probe "$1"; }; '
+               'run_command_probe() { run_probe "$1"; }; source "$1"')
+    with tempfile.TemporaryDirectory() as temporary:
+        log = Path(temporary) / 'probes'
+        log.touch()
+        subprocess.check_call(
+            ['bash', '-c', 'set -euo pipefail; ' + listing, 'groups', str(group)],
+            env=dict(os.environ, PROBE_LOG=str(log), CACTI_PR_COVERAGE_OUTPUT=str(Path(temporary) / 'coverage')))
+        return sorted(set(log.read_text().split()))
 
 
 class RequestDispatchTest(unittest.TestCase):

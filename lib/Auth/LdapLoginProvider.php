@@ -91,7 +91,8 @@ class LdapLoginProvider extends AbstractLoginProvider implements CredentialLogin
 		}
 
 		// Resolve the bind DN first (anonymous/specific search modes need it).
-		$dn = '';
+		$dn                 = '';
+		$searchAccountError = null;
 
 		foreach ($servers as $server) {
 			$search           = $this->buildLdap($server);
@@ -104,9 +105,20 @@ class LdapLoginProvider extends AbstractLoginProvider implements CredentialLogin
 
 				break;
 			}
+
+			if (auth_ldap_search_account_failed($response)) {
+				$searchAccountError = (string) ($response['error_text'] ?? '');
+			}
 		}
 
+		// The search never checks the user's password, so no DN search failure
+		// counts toward the lockout counter. A rejected or missing search account
+		// is a configuration error the administrator has to fix.
 		if ($dn === '') {
+			if ($searchAccountError !== null) {
+				return LoginResult::failure(auth_ldap_search_account_rejected($this->getName(), $searchAccountError));
+			}
+
 			return LoginResult::failure(__('Access Denied!  Login Failed.'));
 		}
 

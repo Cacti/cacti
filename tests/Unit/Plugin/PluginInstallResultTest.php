@@ -21,7 +21,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
 require_once dirname(__DIR__, 3) . '/include/global.php';
 require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
 
-test('failed install hooks stop setup and disable hooks while retaining recovery metadata (#8002)', function ($body, $expected) {
+test('failed install hooks stop setup and disable hooks while retaining recovery metadata (#8002, #8914)', function ($body, $expected, $prelude = '') {
 	$keys  = ['database_hostname', 'database_port', 'database_default', 'database_sessions', 'database_total_queries', 'config', 'database_log', 'database_last_error', 'affected_rows', 'error_logged', '_SESSION'];
 	$saved = [];
 
@@ -52,7 +52,8 @@ test('failed install hooks stop setup and disable hooks while retaining recovery
 		$_SESSION[SESS_MESSAGES]           = [];
 		file_put_contents($directory . '/INFO', "[info]\nname = $name\nversion = 1.0\n");
 		$check = $expected ? 'return true;' : 'throw new RuntimeException("Configuration must not run after failed installation");';
-		file_put_contents($directory . '/setup.php', '<?php function plugin_' . $name . '_version() { return ["longname" => "Configuration fixture", "author" => "Cacti tests", "version" => "1.0"]; } function plugin_' . $name . '_install() {' . $body . '} function plugin_' . $name . '_check_config() {' . $check . '}');
+		file_put_contents($directory . '/helper.php', '<?php function plugin_' . $name . '_helper() { return true; }');
+		file_put_contents($directory . '/setup.php', '<?php ' . str_replace('__NAME__', $name, $prelude) . ' function plugin_' . $name . '_version() { return ["longname" => "Configuration fixture", "author" => "Cacti tests", "version" => "1.0"]; } function plugin_' . $name . '_install() {' . str_replace('__NAME__', $name, $body) . '} function plugin_' . $name . '_check_config() {' . $check . '}');
 
 		expect(api_plugin_install($name))->toBe($expected);
 		expect((int) $db->query('SELECT status FROM plugin_config')->fetchColumn())->toBe($expected ? 4 : 2);
@@ -71,6 +72,7 @@ test('failed install hooks stop setup and disable hooks while retaining recovery
 			}
 		}
 		unlink($directory . '/setup.php');
+		unlink($directory . '/helper.php');
 		unlink($directory . '/INFO');
 		rmdir($directory);
 	}
@@ -80,4 +82,5 @@ test('failed install hooks stop setup and disable hooks while retaining recovery
 	['return true;', true],
 	['throw new RuntimeException("Fixture install error");', false],
 	['throw new Error("Fixture install error");', false],
+	'legacy setup.php uses $config at file level' => ['return plugin___NAME___helper();', true, 'include_once($config["base_path"] . "/plugins/__NAME__/helper.php");'],
 ]);

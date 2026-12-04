@@ -135,11 +135,22 @@ beforeEach(function () : void {
 test('permission resets invalidate persistent authentication tokens', function () : void {
 	reset_user_perms_under_test(42);
 
-	expect($GLOBALS['auth_cache_queries'])->toHaveCount(2)
+	expect($GLOBALS['auth_cache_queries'])->toHaveCount(3)
 		->and($GLOBALS['auth_cache_queries'][0][0])->toBe('DELETE FROM user_auth_cache WHERE user_id = ?')
 		->and($GLOBALS['auth_cache_queries'][0][1])->toBe([42])
-		->and($GLOBALS['auth_cache_queries'][1][0])->toContain('UPDATE user_auth')
+		->and($GLOBALS['auth_cache_queries'][1][0])->toBe('DELETE FROM user_auth_row_cache WHERE user_id = ?')
 		->and($GLOBALS['auth_cache_queries'][1][1])->toBe([42])
+		->and($GLOBALS['auth_cache_queries'][2][0])->toContain('UPDATE user_auth')
+		->and($GLOBALS['auth_cache_queries'][2][1])->toBe([42])
+		->and($GLOBALS['auth_cache_session_kills'])->toBe([]);
+});
+
+test('permission resets from the command line run without a session', function () : void {
+	unset($_SESSION[SESS_USER_ID]);
+
+	reset_user_perms_under_test(42);
+
+	expect($GLOBALS['auth_cache_queries'])->toHaveCount(3)
 		->and($GLOBALS['auth_cache_session_kills'])->toBe([]);
 });
 
@@ -159,17 +170,33 @@ test('group permission resets invalidate every member token', function () : void
 
 	reset_group_perms_under_test(5);
 
-	expect($GLOBALS['auth_cache_queries'])->toHaveCount(2)
+	expect($GLOBALS['auth_cache_queries'])->toHaveCount(3)
 		->and($GLOBALS['auth_cache_queries'][0][0])->toContain('DELETE FROM user_auth_cache')
 		->and($GLOBALS['auth_cache_queries'][0][0])->toContain('user_id IN (?,?)')
 		->and($GLOBALS['auth_cache_queries'][0][1])->toBe([10, 11])
-		->and($GLOBALS['auth_cache_queries'][1][0])->toContain('UPDATE user_auth')
-		->and($GLOBALS['auth_cache_queries'][1][0])->toContain('id IN (?,?)')
-		->and($GLOBALS['auth_cache_queries'][1][1])->toBe([10, 11]);
+		->and($GLOBALS['auth_cache_queries'][1][0])->toContain('DELETE FROM user_auth_row_cache')
+		->and($GLOBALS['auth_cache_queries'][1][0])->toContain('user_id IN (?,?)')
+		->and($GLOBALS['auth_cache_queries'][1][1])->toBe([10, 11])
+		->and($GLOBALS['auth_cache_queries'][2][0])->toContain('UPDATE user_auth')
+		->and($GLOBALS['auth_cache_queries'][2][0])->toContain('id IN (?,?)')
+		->and($GLOBALS['auth_cache_queries'][2][1])->toBe([10, 11]);
 });
 
 test('empty groups do not issue invalidation queries', function () : void {
 	reset_group_perms_under_test(5);
 
 	expect($GLOBALS['auth_cache_queries'])->toBe([]);
+});
+
+test('remote collectors receive direct user permissions with the other auth tables (#8780)', function () : void {
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/lib/poller.php');
+	$start  = strpos($source, "if (\$class == 'all' || \$class == 'auth') {");
+
+	expect($start)->not->toBeFalse();
+
+	$block = substr($source, (int) $start, (int) strpos($source, "\n\t}\n", (int) $start) - (int) $start);
+
+	foreach (['user_auth_perms', 'user_auth_group_perms', 'user_auth_realm', 'user_auth_group_realm', 'user_auth_group_members'] as $table) {
+		expect($block)->toContain("replicate_out_table(\$rcnn_id, \$data, '$table', \$remote_poller_id);");
+	}
 });

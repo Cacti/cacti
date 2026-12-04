@@ -20,6 +20,10 @@ on:
       - 'tests/tools/run_pr_change_tests.sh'
       - 'tests/tools/pr_change_tests.d/**'
       - 'tests/tools/probe_groups.sh'
+      - 'tests/tools/run_data_query_coverage.sh'
+      - 'tests/Helpers/DataQueryHarness.php'
+      - 'tests/integration/DataQueryReindexTest.php'
+      - 'tests/phpunit-data-query-integration.xml'
       - '.github/workflows/pr-changed-coverage.yml'
   workflow_dispatch:
     inputs:
@@ -33,7 +37,27 @@ permissions:
 jobs:
   changed-coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    services:
+      mariadb:
+        # The data query coverage needs a disposable database; copied by ci-images.yml.
+        image: ghcr.io/cacti/ci-images/mariadb:11.4@sha256:611a2fcc5fa7c6ceb8644c6f74b25ede004ff6c3a6b38c8f8c23d3bbf6c26430
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: cacti_dq_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -63,6 +87,11 @@ jobs:
         env:
           BASE_COMMIT: ${{ github.event.pull_request.base.sha || inputs.base_commit }}
           CACTI_COVERAGE_DIR: ${{ runner.temp }}/cacti-changed-coverage
+          CACTI_DQ_DB_HOST: 127.0.0.1
+          CACTI_DQ_DB_PORT: '3306'
+          CACTI_DQ_DB_NAME: cacti_dq_test
+          CACTI_DQ_DB_USER: root
+          CACTI_DQ_DB_PASSWORD: root
         run: bash tests/tools/run_pr_change_tests.sh "$BASE_COMMIT"
       - name: Preserve coverage evidence
         if: always()
