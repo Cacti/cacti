@@ -47,6 +47,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
+          # The shallow checkout of the merge commit does not hold the base tree.
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
           git show "$BASE_SHA:lib/rrd.php" > "$RUNNER_TEMP/base-rrd.php"
           cp "$RUNNER_TEMP/base-rrd.php" lib/rrd.php
 
