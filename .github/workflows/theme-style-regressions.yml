@@ -5,9 +5,11 @@ on:
   push:
     branches: [1.2.x]
     paths:
+      - include/layout.js
       - include/themes/**
       - install/install.css
       - tests/e2e/theme-style-regressions.*
+      - tests/e2e/bulk-status-dialog.spec.js
       - tests/e2e/theme-css.spec.js
       - tests/e2e/theme-smoke.html
       - tests/e2e/playwright.config.js
@@ -16,9 +18,11 @@ on:
   pull_request:
     branches: [1.2.x]
     paths:
+      - include/layout.js
       - include/themes/**
       - install/install.css
       - tests/e2e/theme-style-regressions.*
+      - tests/e2e/bulk-status-dialog.spec.js
       - tests/e2e/theme-css.spec.js
       - tests/e2e/theme-smoke.html
       - tests/e2e/playwright.config.js
@@ -55,4 +59,4 @@ jobs:
         run: node node_modules/@playwright/test/cli.js install --with-deps chromium
       - name: Verify changed theme rules in Chromium
         working-directory: tests/e2e
-        run: node node_modules/@playwright/test/cli.js test --config=playwright.config.js theme-style-regressions.spec.js theme-css.spec.js --workers=1
+        run: node node_modules/@playwright/test/cli.js test --config=playwright.config.js theme-style-regressions.spec.js theme-css.spec.js bulk-status-dialog.spec.js --workers=1
