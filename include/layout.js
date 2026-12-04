@@ -2725,21 +2725,64 @@ function cactiPostActionClick(element) {
 	}
 }
 
+/* a second click on an action link while the first POST is in flight is dropped,
+ * so a double click on a move arrow moves the item once */
+var cactiPostActionBusy = false;
+
+/** cactiShowPostActionLocation - Put the page a POST action landed on in the
+ *  address bar and the menu selection, as loadPage() does for a GET. */
+function cactiShowPostActionLocation(responseUrl) {
+	if (!responseUrl || !cactiIsSameOriginUrl(responseUrl)) {
+		return;
+	}
+
+	var landed = cleanHeader(responseUrl);
+
+	if (typeof window.history.replaceState != 'undefined') {
+		window.history.replaceState({Page: document.title, Url: landed}, document.title, landed);
+	}
+
+	var pageName = basename(landed.split('?')[0]);
+
+	if (pageName != '' && $('#menu').find("a[href*='/"+pageName+"']").length > 0) {
+		$('#menu').find('.pic').removeClass('selected');
+		$('#menu').find("a[href*='/"+pageName+"']").addClass('selected');
+	}
+}
+
 /** loadPageUsingPostAction - POST the action in a URL's query string and show the
  *  page the handler redirects to, whether that is a header=false fragment or a
- *  whole page. */
+ *  whole page. Redirect and error handling use the current location, never the
+ *  POST target, so a failure cannot issue a GET to a POST-only action. */
 function loadPageUsingPostAction(href) {
+	if (cactiPostActionBusy) {
+		return;
+	}
+
 	var request = cactiPreparePostRequestFromUrl(href);
 	var url     = appendHeaderSuppression(request.url);
+	var here    = document.location.href;
+	var rawXhr  = null;
+
+	cactiPostActionBusy = true;
 
 	closeDateFilters();
 
 	clearAllTimeouts();
 
 	$.ajaxQ.abortAll();
-	$.post(url, request.data)
+	$.ajax({
+		type: 'POST',
+		url: url,
+		data: request.data,
+		xhr: function() {
+			rawXhr = $.ajaxSettings.xhr();
+
+			return rawXhr;
+		}
+	})
 		.done(function(html) {
-			checkForRedirects(html, url);
+			checkForRedirects(html, here);
 
 			var matches = html.match(/<title>(.*?)<\/title>/);
 
@@ -2759,6 +2802,8 @@ function loadPageUsingPostAction(href) {
 				$('#main').html(html);
 			}
 
+			cactiShowPostActionLocation(rawXhr ? rawXhr.responseURL : '');
+
 			applySkin();
 
 			if (isMobile.any() != null) {
@@ -2768,7 +2813,10 @@ function loadPageUsingPostAction(href) {
 			}
 		})
 		.fail(function(data) {
-			getPresentHTTPErrorOrRedirect(data, url);
+			getPresentHTTPErrorOrRedirect(data, here);
+		})
+		.always(function() {
+			cactiPostActionBusy = false;
 		});
 }
 
