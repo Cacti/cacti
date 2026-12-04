@@ -393,10 +393,10 @@ describe('report expansion and graph additions', function () {
 
 			try {
 				$_SESSION[SESS_USER_ID] = 7;
-				expect(reports_add_graphs(1, 3, [], '1'))->toBeFalse();
+				expect(reports_add_graphs(1, 3, 1, '1'))->toBeFalse();
 
 				$_SESSION[SESS_USER_ID] = 8;
-				expect(reports_add_graphs(1, 3, [], '1'))->toBeFalse();
+				expect(reports_add_graphs(1, 3, 1, '1'))->toBeFalse();
 			} finally {
 				if ($prior === null) {
 					unset($_SESSION[SESS_USER_ID]);
