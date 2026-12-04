@@ -453,31 +453,56 @@ function api_tree_delete_node(int $tree_id, int|string $node_id) : void {
  * @return void
  */
 function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_cache = true) : void {
-	$children = db_fetch_assoc_prepared('SELECT id, host_id, local_graph_id
-		FROM graph_tree_items
-		WHERE graph_tree_id = ? AND parent = ?',
-		[$tree_id, $leaf_id]);
+	// Walk the branches below the leaf without recursion. Only branches are
+	// walked, as device and graph items hold no content; the visited set keeps
+	// a stored parent cycle from being walked forever.
+	$pending = [$leaf_id];
+	$visited = [$leaf_id => true];
+	$parents = [];
 
-	if (cacti_sizeof($children)) {
-		foreach ($children as $child) {
-			if ($child['host_id'] == 0 && $child['local_graph_id'] == 0) {
-				api_tree_delete_node_content($tree_id, (int) $child['id'], false);
-			}
+	while (cacti_sizeof($pending)) {
+		$parent = array_pop($pending);
+
+		$children = db_fetch_assoc_prepared('SELECT id, host_id, local_graph_id
+			FROM graph_tree_items
+			WHERE graph_tree_id = ? AND parent = ?',
+			[$tree_id, $parent]);
+
+		if (!cacti_sizeof($children)) {
+			continue;
 		}
 
+		$parents[] = $parent;
+
+		foreach ($children as $child) {
+			$id = (int) $child['id'];
+
+			if ($child['host_id'] == 0 && $child['local_graph_id'] == 0 && !isset($visited[$id])) {
+				$visited[$id] = true;
+				$pending[]    = $id;
+			}
+		}
+	}
+
+	if (!cacti_sizeof($parents)) {
+		return;
+	}
+
+	// deepest branches first, as the recursive walk deleted them
+	foreach (array_reverse($parents) as $parent) {
 		db_execute_prepared('DELETE
 			FROM graph_tree_items
 			WHERE graph_tree_id = ?
 			AND parent = ?',
-			[$tree_id, $leaf_id]);
+			[$tree_id, $parent]);
+	}
 
-		if ($update_cache) {
-			/**
-			 * Save the last time a tree branch was created/updated
-			 * for Caching.
-			 */
-			set_config_option('time_last_change_branch', time());
-		}
+	if ($update_cache) {
+		/**
+		 * Save the last time a tree branch was created/updated
+		 * for Caching.
+		 */
+		set_config_option('time_last_change_branch', time());
 	}
 }
 
@@ -1296,6 +1321,21 @@ function api_tree_sort_branch(int|string $leaf_id, int $tree_id = 0, bool $lock 
 	$tree_id    = (int) $tree_id;
 	$is_alpha   = ($sort_style === TREE_ORDERING_ALPHABETIC);
 
+	/**
+	 * Sorting an inheriting branch sorts its children through this function
+	 * again. A parent already being sorted further up the same walk means a
+	 * stored parent cycle, which would otherwise recurse forever.
+	 */
+	static $sorting = [];
+
+	$sort_key = $tree_id . ':' . $parent;
+
+	if (isset($sorting[$sort_key])) {
+		return;
+	}
+
+	$sorting[$sort_key] = true;
+
 	$rows = db_fetch_assoc_prepared('SELECT id, title, position, sort_children_type
 		FROM graph_tree_items AS gti
 		WHERE parent = ?
@@ -1360,6 +1400,8 @@ function api_tree_sort_branch(int|string $leaf_id, int $tree_id = 0, bool $lock 
 			WHERE id IN (' . $in_sql . ')',
 			array_merge($params, $ids));
 	}
+
+	unset($sorting[$sort_key]);
 
 	if ($lock) {
 		// api_tree_release_lock('tree-lock');
