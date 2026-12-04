@@ -149,9 +149,18 @@ $ipDiscoveryChecks = (static function () : int {
 	}
 
 	try {
-		$conn = new PDO('sqlite::memory:');
+		// SQLite has no ON DUPLICATE KEY UPDATE; map the batch insert's no-op
+		// upsert onto its ON CONFLICT equivalent so the production SQL runs as is.
+		$conn = new class('sqlite::memory:') extends PDO {
+			#[\ReturnTypeWillChange]
+			public function prepare(string $query, array $options = []) {
+				return parent::prepare(str_replace('ON DUPLICATE KEY UPDATE ip_address = ip_address', 'ON CONFLICT(ip_address) DO NOTHING', $query), $options);
+			}
+		};
 		$conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 		$conn->exec('CREATE TABLE automation_networks (id INTEGER PRIMARY KEY, subnet_range TEXT, ignore_ips TEXT)');
+		$conn->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
+		$conn->exec("INSERT INTO settings (name, value) VALUES ('automation_max_network_ips', '65536')");
 		$conn->exec('CREATE TABLE automation_ips (ip_address TEXT PRIMARY KEY, hostname TEXT, network_id INTEGER, pid INTEGER, status INTEGER, thread INTEGER)');
 		$GLOBALS['database_hostname']                                 = 'discovery-fixture';
 		$GLOBALS['database_port']                                     = 0;
@@ -175,6 +184,10 @@ $ipDiscoveryChecks = (static function () : int {
 			// Empty entries from doubled or trailing commas are skipped silently.
 			['192.0.2.0/29', '192.0.2.1,, 192.0.2.3, ,', ['192.0.2.2', '192.0.2.4', '192.0.2.5', '192.0.2.6'], 3],
 		];
+
+		// Read the address limit once so its settings lookup is cached and the
+		// per-case query counts below measure priming alone.
+		automation_max_network_ips();
 
 		foreach ($cases as $index => [$subnets, $ignored, $expected, $queries]) {
 			$conn->exec('DELETE FROM automation_networks');

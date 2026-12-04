@@ -4128,15 +4128,67 @@ function automation_get_next_host(string $start, int $total, int $count, string 
 }
 
 /**
+ * Returns the largest number of addresses one Automation Network may scan.
+ *
+ * Every address of a network is primed into the MEMORY table automation_ips
+ * before any worker starts, so an unbounded range (a /8 is 16.7M rows) would
+ * exhaust max_heap_table_size and stall the master instead of scanning.
+ *
+ * @return int The configured limit, or 65536 when the setting is not a positive integer.
+ */
+function automation_max_network_ips() : int {
+	$limit = read_config_option('automation_max_network_ips');
+
+	if (is_numeric($limit) && (int) $limit > 0) {
+		return (int) $limit;
+	}
+
+	return 65536;
+}
+
+/**
+ * Inserts one batch of primed addresses into automation_ips.
+ *
+ * @param array $ips        The IP addresses to insert.
+ * @param int   $network_id The Automation Network the addresses belong to.
+ *
+ * An address already in the table, from an overlapping range of this network
+ * or of another network being scanned at the same time, keeps its existing row.
+ * A duplicate would otherwise fail the whole statement and stop the scan.
+ *
+ * @return bool True when the batch is empty or was inserted, false on a database error.
+ */
+function automation_insert_ip_batch(array $ips, int $network_id) : bool {
+	if (!cacti_sizeof($ips)) {
+		return true;
+	}
+
+	$params = [];
+
+	foreach ($ips as $ip) {
+		$params[] = $ip;
+		$params[] = $network_id;
+	}
+
+	return (bool) db_execute_prepared('INSERT INTO automation_ips
+		(ip_address, hostname, network_id, pid, status, thread)
+		VALUES ' . implode(',', array_fill(0, cacti_sizeof($ips), "(?, '', ?, 0, 0, 0)")) . '
+		ON DUPLICATE KEY UPDATE ip_address = ip_address',
+		$params);
+}
+
+/**
  * Primes the IP address table for a given network.
  *
  * This function initializes or updates the IP address table associated with the specified network ID.
+ * Nothing is primed when the network exceeds automation_max_network_ips(), so a range saved
+ * before the limit existed cannot fill the MEMORY table.
  *
  * @param int $network_id The ID of the network for which the IP address table is to be primed.
  *
- * @return void
+ * @return bool True when every address was primed, false when the network is too large or an insert failed.
  */
-function automation_primeIPAddressTable(int $network_id) : void {
+function automation_primeIPAddressTable(int $network_id) : bool {
 	$subNets = db_fetch_cell_prepared('SELECT subnet_range
 		FROM automation_networks
 		WHERE id = ?',
@@ -4147,8 +4199,8 @@ function automation_primeIPAddressTable(int $network_id) : void {
 		WHERE id = ?',
 		[$network_id]);
 
-	$subNets    = explode(',', trim($subNets));
-	$total      = 0;
+	$subNets = explode(',', trim($subNets));
+	$total   = 0;
 
 	if ($ignore_ips != '') {
 		/* ignore_ips is free text; drop and log malformed entries once here
@@ -4158,52 +4210,66 @@ function automation_primeIPAddressTable(int $network_id) : void {
 		$ignore_ips = [];
 	}
 
-	if (cacti_sizeof($subNets)) {
-		foreach ($subNets as $subNet) {
-			$count       = 1;
-			$sql         = [];
-			$subNetTotal = automation_calculate_total_ips($subNet);
-			$total += $subNetTotal;
+	foreach ($subNets as $subNet) {
+		$total += (int) automation_calculate_total_ips($subNet);
+	}
 
-			$start = automation_calculate_start($subNet);
+	$limit = automation_max_network_ips();
 
-			if ($start === false) {
-				continue;
+	if ($total > $limit) {
+		cacti_log("ERROR: Network ID $network_id has $total IP Addresses, more than the Automation limit of $limit.  Nothing was scanned.", false, 'AUTOM8');
+
+		return false;
+	}
+
+	foreach ($subNets as $subNet) {
+		$count       = 1;
+		$sql         = [];
+		$subNetTotal = automation_calculate_total_ips($subNet);
+
+		$start = automation_calculate_start($subNet);
+
+		if ($start === false || $subNetTotal === false) {
+			continue;
+		}
+
+		if ($start != '' && !cacti_ip_in_ranges($start, $ignore_ips)) {
+			$sql[] = $start;
+		}
+
+		while ($count < $subNetTotal) {
+			$ip = automation_get_next_host($start, $subNetTotal, $count, $subNet);
+
+			/* Advance the offset on every pass. automation_get_next_host()
+			 * derives the address from $count, so an ignored address must
+			 * be skipped rather than retried or the walk never terminates. */
+			$count++;
+
+			if ($ip != '' && !cacti_ip_in_ranges($ip, $ignore_ips)) {
+				$sql[] = $ip;
 			}
 
-			if ($start != '' && !cacti_ip_in_ranges($start, $ignore_ips)) {
-				$sql[] = "('$start', '', $network_id, '0', '0', '0')";
-			}
+			if (cacti_sizeof($sql) >= 1000) {
+				if (!automation_insert_ip_batch($sql, $network_id)) {
+					cacti_log("ERROR: Unable to prime IP Addresses for Network ID $network_id.  Nothing was scanned.", false, 'AUTOM8');
 
-			while ($count < $subNetTotal) {
-				$ip = automation_get_next_host($start, $subNetTotal, $count, $subNet);
-
-				/* Advance the offset on every pass. automation_get_next_host()
-				 * derives the address from $count, so an ignored address must
-				 * be skipped rather than retried or the walk never terminates. */
-				$count++;
-
-				if ($ip != '' && !cacti_ip_in_ranges($ip, $ignore_ips)) {
-					$sql[] = "('$ip', '', $network_id, '0', '0', '0')";
+					return false;
 				}
 
-				if ($count % 1000 == 0 && cacti_sizeof($sql)) {
-					db_execute('INSERT INTO automation_ips
-						(ip_address, hostname, network_id, pid, status, thread)
-						VALUES ' . implode(',', $sql));
-					$sql = [];
-				}
+				$sql = [];
 			}
+		}
 
-			if (cacti_sizeof($sql)) {
-				db_execute('INSERT INTO automation_ips
-					(ip_address, hostname, network_id, pid, status, thread)
-					VALUES ' . implode(',', $sql));
-			}
+		if (!automation_insert_ip_batch($sql, $network_id)) {
+			cacti_log("ERROR: Unable to prime IP Addresses for Network ID $network_id.  Nothing was scanned.", false, 'AUTOM8');
+
+			return false;
 		}
 	}
 
 	automation_debug("A Total of $total IP Addresses Primed\n");
+
+	return true;
 }
 
 /**
@@ -6647,6 +6713,13 @@ function api_networks_save(array $post) : mixed {
 					break;
 				}
 			}
+		}
+
+		$max_ips = automation_max_network_ips();
+
+		if ($continue && $total_ips > $max_ips) {
+			$continue = false;
+			raise_message('automation_message', __('ERROR: The Subnet Ranges contain %s IP Addresses, more than the Automation limit of %s.  Split the Network or raise \'Maximum Addresses per Network\' under Configuration > Settings > General.', $total_ips, $max_ips), MESSAGE_LEVEL_ERROR);
 		}
 
 		if ($continue) {
