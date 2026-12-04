@@ -22,6 +22,7 @@ function cacti_log(mixed $message, bool $output = false, string $environ = 'CMDP
 }
 
 beforeAll(function () {
+	require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'user_copy', __NAMESPACE__);
 });
 
