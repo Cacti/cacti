@@ -43,6 +43,9 @@ final class RecordingSiteService {
 function site_service() : RecordingSiteService {
 	return $GLOBALS['sites_service'];
 }
+// The bulk actions model an accepted POST; BulkActionPostOnly.php covers the guard.
+function csrf_require_post() : void {
+}
 function isrv(string $name) : bool {
 	return array_key_exists($name, $GLOBALS['sites_request']);
 }

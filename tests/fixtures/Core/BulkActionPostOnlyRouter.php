@@ -277,6 +277,17 @@ function user_group_remove(mixed ...$args) : void {
 	record(__FUNCTION__, $args);
 }
 
+// sites.php delegates the bulk delete to the service lib/sites.php assembles.
+final class SiteService {
+	public function delete(array $ids) : void {
+		record('SiteService::delete', [$ids]);
+	}
+}
+
+function site_service() : SiteService {
+	return new SiteService();
+}
+
 final class AbstractLoginProvider {
 	public static function disableById(int $id) : void {
 		record('AbstractLoginProvider::disableById', [$id]);
