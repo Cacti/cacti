@@ -6,9 +6,10 @@ namespace Cacti\Test\SnmpWalkOidGuard;
 
 use RuntimeException;
 
-require dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+// Start coverage after the application bootstrap: instrumenting all of it makes the dump too large.
 require dirname(__DIR__, 2) . '/bootstrap-unit.php';
+require dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 $root = dirname(__DIR__, 3);
 require $root . '/lib/snmp.php';
 
