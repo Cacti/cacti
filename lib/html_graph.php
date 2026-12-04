@@ -485,7 +485,7 @@ function inject_realtime_form() : string {
 	foreach ($realtime_refresh as $interval => $text) {
 		$content .= sprintf('<option value="%d"%s>%s</option>', $interval, $interval == $_SESSION['sess_realtime_dsstep'] ? ' selected="selected"' : '', $text);
 	}
-	$content .= "</select>
+	$content = $content . "</select>
 			</div>
 			<div class='filterColumn'>" . __('Size') . "</div>
 			<div class='filterColumn'>
