@@ -421,9 +421,9 @@ describe('reports authorization, scheduling, and tree expansion', function () us
 			}
 			require_once {$reportsPath};
 
-			\$denied             = reports_add_graphs(1, 202, [], '1');
+			\$denied             = reports_add_graphs(1, 202, 1, '1');
 			\$queriesAfterDenied = count(\$GLOBALS['queries']);
-			\$allowed            = reports_add_graphs(1, 101, [], '1');
+			\$allowed            = reports_add_graphs(1, 101, 1, '1');
 
 			print json_encode([
 				'denied'               => \$denied,
