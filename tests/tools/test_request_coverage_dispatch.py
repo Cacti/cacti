@@ -25,7 +25,7 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('tests/fixtures/Core/CardWidgetMarkup.php', 'CardWidgetMarkup.php')
 
     def test_form_helper_change_runs_the_browser_and_escaping_probes(self):
-        self.dispatch('lib/html_form.php', ['accessibility', 'FormHelperEscaping.php'])
+        self.dispatch('lib/html_form.php', ['accessibility', 'SecretFieldSaveMatrix.php', 'FormHelperEscaping.php'])
         self.dispatch('tests/fixtures/Core/FormHelperEscaping.php', 'FormHelperEscaping.php')
 
     def test_locale_change_runs_the_document_shell_probe(self):
