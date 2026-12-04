@@ -227,6 +227,25 @@ if (CACTI_WEB && isset($_SESSION[SESS_USER_ID])) {
 }
 
 /**
+ * get_guest_account() only returns an enabled guest account, so a new session
+ * is never bound to a disabled one.  End any session that was bound to the
+ * guest account before it was disabled.
+ */
+if (!empty($_SESSION[SESS_USER_ID]) && read_config_option('guest_user') != '' && get_guest_account() === 0) {
+	$disabled_guest_id = (int) db_fetch_cell_prepared("SELECT id
+		FROM user_auth
+		WHERE (username = ? OR id = ?)
+		AND enabled != 'on'",
+		[read_config_option('guest_user'), read_config_option('guest_user')]);
+
+	if ($disabled_guest_id > 0 && (int) $_SESSION[SESS_USER_ID] === $disabled_guest_id) {
+		kill_session_var(SESS_USER_ID);
+		cacti_session_destroy();
+		cacti_session_start();
+	}
+}
+
+/**
  * If the special boolean $guest_account is set for a page, then the guest
  * account can be used.  Where this may not be the case is with basic auth
  * where to enter the Cacti website, you must first have a valid account.
