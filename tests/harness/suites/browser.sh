@@ -32,8 +32,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 E2E_DIR="$REPO_DIR/tests/e2e"
-COMPOSE_PROJECT="${COMPOSE_PROJECT:-cacti_gate_browser_$$}"
-export HOST_PORT="${HOST_PORT:-18095}"
+# Always this run's own stack: an inherited project name or compose file would
+# point the cleanup below at something else.
+COMPOSE_PROJECT="cacti_gate_browser_$$"
+export COMPOSE_FILE="${GATE_COMPOSE_FILE:-docker-compose.yml}"
+# The stack has well-known fixture credentials, so publish it on loopback only.
+export HOST_PORT="${HOST_PORT:-127.0.0.1:18095}"
 
 check_log=0
 if [ "${1:-}" = "--fail-on-php-errors" ]; then
@@ -75,7 +79,11 @@ test -s "$work/pages.json"
 
 # The log does not exist until the application first writes to it.
 "${DC[@]}" exec -T cacti sh -c 'touch /var/www/html/log/cacti.log && chown www-data:www-data /var/www/html/log/cacti.log'
-log_start="$("${DC[@]}" exec -T cacti sh -c 'wc -c < /var/www/html/log/cacti.log')"
+log_start="$("${DC[@]}" exec -T cacti sh -c 'wc -c < /var/www/html/log/cacti.log' | tr -d '[:space:]')"
+if ! [[ "$log_start" =~ ^[0-9]+$ ]]; then
+	echo "[browser] could not measure the Cacti log" >&2
+	exit 1
+fi
 
 version="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["packages"]["node_modules/@playwright/test"]["version"])' "$E2E_DIR/package-lock.json")"
 
@@ -83,14 +91,14 @@ echo "[browser] running Playwright $version"
 status=0
 docker run --rm \
 	--network "container:$web" \
-	--ipc=host \
+	--init --shm-size=1g \
 	--env CI=1 \
 	--env CACTI_BASE_URL=http://127.0.0.1 \
 	--env CACTI_CRAWL_PAGES=/gate/pages.json \
 	--volume "$E2E_DIR:/src:ro" \
 	--volume "$work:/gate:ro" \
 	"mcr.microsoft.com/playwright:v${version}-noble" \
-	bash -c 'set -euo pipefail; mkdir /e2e; cd /src; tar --exclude=./node_modules --exclude=./test-results --exclude=./playwright-report -cf - . | tar -xf - -C /e2e; cd /e2e; npm ci --no-audit --no-fund; exec npx --no-install playwright test "$@"' bash "$@" \
+	bash -c 'set -euo pipefail; mkdir /e2e; cd /src; tar --exclude=./node_modules --exclude=./test-results --exclude=./playwright-report -cf - . | tar -xf - -C /e2e; cd /e2e; npm ci --ignore-scripts --no-audit --no-fund; exec npx --no-install playwright test "$@"' bash "$@" \
 	|| status=$?
 
 if [ "$check_log" -eq 1 ]; then

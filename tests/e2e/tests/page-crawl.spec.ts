@@ -16,12 +16,7 @@ const notPages: Record<string, string> = {
 
 // Pages that fail today. Each entry is a defect to fix, not an exemption to
 // keep: remove the entry with the fix so the crawl guards the page from then on.
-const knownDefects: Record<string, string> = {
-	'graph_image.php': '#9166: uncaught TypeError when local_graph_id is missing',
-	'graph_json.php': '#9166: uncaught TypeError when local_graph_id is missing',
-	'graph_xport.php': '#9166: uncaught TypeError when local_graph_id is missing',
-	'package.php': '#9167: blank page and script error when no packaging key exists',
-};
+const knownDefects: Record<string, string> = {};
 
 // PHP prints these when display_errors is on; the log check covers the rest.
 const phpOutput = /(<b>(Fatal error|Parse error|Warning|Notice|Deprecated)<\/b>:|Uncaught \w*(Error|Exception)).{0,300}/s;

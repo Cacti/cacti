@@ -166,12 +166,18 @@ def run_suite(suite: dict, root: Path, log_path: Path) -> dict:
 
 def stop(process: subprocess.Popen) -> None:
     # Ask first: a suite's cleanup handler cannot run once it is killed outright.
-    os.killpg(process.pid, signal.SIGTERM)
+    # A second request to stop the gate must not cut the grace period short and
+    # leave the suite running.
+    previous = signal.signal(signal.SIGTERM, signal.SIG_IGN)
     try:
-        process.wait(timeout=STOP_GRACE_SECONDS)
-    except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
-        process.wait()
+        os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=STOP_GRACE_SECONDS)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 def uncovered_tiers(results: list[dict]) -> list[str]:
