@@ -47,9 +47,21 @@ test('a stored installer time that is not a time falls back to now', function ($
 	'negative' => ['-5'],
 ]);
 
-test('the installer parses every stored time through the helper', function () {
+test('the installer formats a whole-second start and end time without an error', function () {
+	// The statements beginInstall() runs once the work is done, as they stand in the source
 	$source = file_get_contents(dirname(__DIR__, 3) . '/lib/installer.php');
 
-	expect(substr_count($source, "createFromFormat('U.u'"))->toBe(1);
-	expect(substr_count($source, 'install_stored_time('))->toBe(6);
+	expect(preg_match('/^\t\t\$dateBack = [^\n]+\n\t\t\$dateTime = [^\n]+\n/m', $source, $match))->toBe(1);
+
+	$run = eval('namespace InstallerStoredTime; return function ($backgroundTime, $backgroundDone) {' . $match[0] . ' return [$dateBack->format("Y-m-d H:i:s"), $dateTime->format("Y-m-d H:i:s")]; };');
+
+	expect($run('1764891090', '1764891095'))->toBe(['2025-12-04 23:31:30', '2025-12-04 23:31:35']);
+	expect($run('1764891090.25', 1764891095.0))->toBe(['2025-12-04 23:31:30', '2025-12-04 23:31:35']);
+});
+
+test('no stored time is parsed outside the helper', function () {
+	$source = file_get_contents(dirname(__DIR__, 3) . '/lib/installer.php');
+	$helper = substr($source, strpos($source, 'function install_stored_time('));
+
+	expect(str_replace($helper, '', $source))->not->toContain("createFromFormat('U.u'");
 });
