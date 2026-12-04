@@ -1,0 +1,1 @@
+Skip SNMP walks requested without an OID instead of passing an empty OID to snmpbulkwalk
