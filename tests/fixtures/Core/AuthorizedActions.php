@@ -45,7 +45,7 @@ require $root . '/include/csrf.php';
 class_alias(\CactiCsrfGuard::class, __NAMESPACE__ . '\\CactiCsrfGuard');
 
 foreach (['include/csrf.php' => ['csrf_check', 'csrf_require_post'], 'lib/auth.php' => ['cacti_authorize_resource'],
-	'lib/functions.php'         => ['sanitize_uri', 'is_urlencoded', 'filter_value'], 'lib/reports.php' => ['reports_remove_history'],
+	'lib/functions.php'         => ['sanitize_uri', 'is_urlencoded', 'filter_value', 'cacti_js_encode'], 'lib/reports.php' => ['reports_remove_history'],
 	'tree.php'                  => ['tree_require_edit_permission', 'tree_require_item_edit_permission', 'tree_dnd', 'set_host_sort_type', 'set_branch_sort_type'],
 	'auth_profile.php'          => ['settings_javascript']] as $file => $functions) {
 	foreach ($functions as $function) {
