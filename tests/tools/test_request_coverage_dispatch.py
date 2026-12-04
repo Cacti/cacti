@@ -113,6 +113,8 @@ class RequestDispatchTest(unittest.TestCase):
                     expected = ['accessibility'] + expected
                 if path == 'user_admin.php':
                     expected.insert(1, 'UserAdministrationAuditCoverage.php')
+                if path.endswith('_admin.php') and '/' not in path:
+                    expected.append('PageRequestIdOutput.php')
                 self.dispatch(path, expected)
 
     def test_two_factor_change_runs_the_guard_fixture(self):
