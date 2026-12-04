@@ -229,6 +229,135 @@ test('a reply ends only at a newline-terminated status line on every platform', 
 	'nothing read yet'                     => ['', null],
 ]);
 
+// Native Windows RRDtool sets stdout to binary mode, so LF is expected, but a
+// build or wrapper that leaves stdout in text mode writes CRLF instead.
+test('Windows-shaped replies end only at their complete status line', function (string $stdout, ?array $expected) {
+	expect(rrdtool_reply_status($stdout))->toBe($expected);
+})->with([
+	'CRLF getrusage status after CRLF text' => ["1700000060\r\nOK u:0.00 s:0.00 r:0.00\r\n", ['OK u:0.00 s:0.00 r:0.00', 12]],
+	'bare status with CRLF and no output'   => ["OK\r\n", ['OK', 0]],
+	'CRLF status after a PNG'               => ["\x89PNG\r\n\x1a\nIEND\xaeB`\x82OK\r\n", ['OK', 16]],
+	'error with a drive path and CRLF'      => ["ERROR: opening 'C:/rra/x.rrd': No such file or directory\r\n", ["ERROR: opening 'C:/rra/x.rrd': No such file or directory", 0]],
+	'error after CRLF text'                 => ["1700000060\r\nERROR: bad\r\n", ['ERROR: bad', 12]],
+	'status read up to its CR'              => ["1700000060\r\nOK\r", null],
+	'getrusage status read up to its CR'    => ["OK u:0.00 s:0.00 r:0.00\r", null],
+	'error read up to its CR'               => ["ERROR: bad\r", null],
+	'status with no newline yet'            => ['OK', null],
+	'text then status with no newline yet'  => ["1700000060\r\nOK", null],
+	'PRINT text ending in OK with CRLF'     => ["PRINT:BOOK\r\n", null],
+]);
+
+test('a Windows-shaped reply split at any byte is complete only at its last byte', function (string $reply, array $expected) {
+	// A Windows pipe read returns only what PeekNamedPipe reports as available,
+	// so a reply can arrive cut at any byte.
+	for ($length = 0; $length < strlen($reply); $length++) {
+		expect(rrdtool_reply_status(substr($reply, 0, $length)))->toBeNull();
+	}
+
+	expect(rrdtool_reply_status($reply))->toBe($expected);
+})->with([
+	'text and bare status'     => ["1700000060\nOK\n", ['OK', 11]],
+	'CRLF text and status'     => ["1700000060\r\nOK\r\n", ['OK', 12]],
+	'PNG and bare status'      => ["\x89PNG\r\n\x1a\nIEND\xaeB`\x82OK\n", ['OK', 16]],
+	'CRLF error'               => ["ERROR: opening 'C:/rra/x.rrd': No such file or directory\r\n", ["ERROR: opening 'C:/rra/x.rrd': No such file or directory", 0]],
+	'PRINT text then status'   => ["PRINT:BOOK\nOK u:0.01 s:0.00 r:0.02\n", ['OK u:0.01 s:0.00 r:0.02', 11]],
+]);
+
+/**
+ * Launch a PHP RRDtool double the way __rrd_init() launches RRDtool.
+ *
+ * The double is a PHP script rather than a shell script so the same test runs
+ * on Windows, where proc_open() pipes behave differently from POSIX pipes.
+ *
+ * @param string $script PHP source of the double
+ *
+ * @return array{0: object, 1: string} The process handle and the script path
+ */
+function rrd_php_reply_double(string $script) : array {
+	$path  = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cacti-rrd-double-' . bin2hex(random_bytes(6)) . '.php';
+	$pipes = [];
+
+	file_put_contents($path, $script);
+
+	$handle = proc_open([PHP_BINARY, '-n', $path], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, null, ['bypass_shell' => true]);
+
+	stream_set_blocking($pipes[1], false);
+	stream_set_blocking($pipes[2], false);
+
+	return [(object) [
+		'process'        => $handle,
+		'stdin'          => $pipes[0],
+		'stdout'         => $pipes[1],
+		'stderr'         => $pipes[2],
+		'alive'          => true,
+		'restarts'       => 0,
+		'output_to_term' => false
+	], $path];
+}
+
+test('Windows-shaped replies split across pipe writes stay in step', function () {
+	// Like native Windows RRDtool: a bare OK status, nothing on stderr, and
+	// replies flushed in pieces that cut the status line before its newline.
+	[$process, $script] = rrd_php_reply_double(<<<'PHP'
+<?php
+function send(string $bytes, bool $pause = false) : void {
+	fwrite(STDOUT, $bytes);
+	fflush(STDOUT);
+
+	if ($pause) {
+		usleep(300000);
+	}
+}
+
+while (($line = fgets(STDIN)) !== false) {
+	switch (strtok(trim($line), ' ')) {
+		case 'last':
+			send("1700000060\r\nOK\r", true);
+			send("\n");
+
+			break;
+		case 'graph':
+			send("\x89PNG\r\n\x1a\nIEND\xaeB`\x82O", true);
+			send("K\n");
+
+			break;
+		case 'info':
+			send("filename = \"C:/rra/x.rrd\"\nOK", true);
+			send("\n");
+
+			break;
+		default:
+			send('ERR', true);
+			send("OR: opening 'C:/rra/x.rrd': No such file or directory\r\n");
+	}
+}
+PHP);
+
+	try {
+		$started = microtime(true);
+		$last    = rrdtool_process_command($process, 'last x.rrd', 10.0);
+		$graph   = rrdtool_process_command($process, 'graph -', 10.0);
+		$fail    = rrdtool_process_command($process, 'fetch x.rrd AVERAGE', 10.0);
+		$info    = rrdtool_process_command($process, 'info x.rrd', 10.0);
+		$elapsed = microtime(true) - $started;
+
+		expect($last['success'])->toBeTrue()
+			->and($last['output'])->toBe("1700000060\r\n")
+			->and($graph['success'])->toBeTrue()
+			->and($graph['output'])->toBe("\x89PNG\r\n\x1a\nIEND\xaeB`\x82")
+			->and($fail['success'])->toBeFalse()
+			->and($fail['error'])->toBe("ERROR: opening 'C:/rra/x.rrd': No such file or directory")
+			->and($info['success'])->toBeTrue()
+			->and($info['output'])->toBe("filename = \"C:/rra/x.rrd\"\n")
+			->and($process->alive)->toBeTrue()
+			// Four pauses of 0.3 s; an idle stderr must not hold up a reply.
+			->and($elapsed)->toBeLessThan(5.0);
+	} finally {
+		rrd_close($process);
+		unlink($script);
+	}
+});
+
 /**
  * Write a scripted RRDtool double that answers each command with a canned reply.
  *
