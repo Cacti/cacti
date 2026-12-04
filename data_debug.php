@@ -37,7 +37,7 @@ set_default_action();
 
 draw_data_debug_filter(false);
 
-if (in_array(grv('action'), ['run_repair', 'run_debug', 'purge'], true)) {
+if (in_array(grv('action'), ['run_repair', 'run_debug', 'purge', 'runall'], true)) {
 	csrf_require_post();
 }
 
@@ -1152,10 +1152,11 @@ function create_data_debug_filter(string $session_var) : array {
 				'title'   => __('Purge User log of all but the last login attempt'),
 			],
 			'runall' => [
-				'method'  => 'button',
-				'display' => __('Run All'),
-				'action'  => 'default',
-				'title'   => __('Run a Debug Check on all Data Sources'),
+				'method'   => 'button',
+				'display'  => __('Run All'),
+				'action'   => 'default',
+				'title'    => __('Run a Debug Check on all Data Sources'),
+				'callback' => 'postUrl({ url: \'data_debug.php?action=runall\' }, { __csrf_magic: csrfMagicToken })'
 			]
 		],
 		'sort' => [

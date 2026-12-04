@@ -45,7 +45,8 @@ require $root . '/include/csrf.php';
 class_alias(\CactiCsrfGuard::class, __NAMESPACE__ . '\\CactiCsrfGuard');
 
 foreach (['include/csrf.php' => ['csrf_check', 'csrf_require_post'], 'lib/auth.php' => ['cacti_authorize_resource'],
-	'lib/functions.php'         => ['sanitize_uri', 'is_urlencoded', 'filter_value'], 'lib/reports.php' => ['reports_remove_history'],
+	'lib/functions.php'         => ['sanitize_uri', 'is_urlencoded', 'filter_value', 'array_rekey'], 'lib/reports.php' => ['reports_remove_history'],
+	'graphs_new.php'            => ['create_graphs_new_filter'], 'data_debug.php' => ['create_data_debug_filter'],
 	'tree.php'                  => ['tree_require_edit_permission', 'tree_require_item_edit_permission', 'tree_dnd', 'set_host_sort_type', 'set_branch_sort_type'],
 	'auth_profile.php'          => ['settings_javascript']] as $file => $functions) {
 	foreach ($functions as $function) {
@@ -152,6 +153,21 @@ function db_execute(string $sql) : void {
 	$GLOBALS['queries'][] = $sql;
 }
 
+function api_plugin_hook(string $hook) : void {
+}
+
+function db_fetch_assoc(string $sql) : array {
+	return [];
+}
+
+function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+	return [];
+}
+
+function read_user_setting(string $name, mixed $default = '') : mixed {
+	return $default;
+}
+
 function cacti_sizeof(mixed $data) : int {
 	return is_countable($data) ? count($data) : 0;
 }
@@ -207,8 +223,9 @@ if (($argv[1] ?? '') === 'denied' || ($argv[1] ?? '') === 'reorder') {
 	throw new \RuntimeException('Reorder did not end the response');
 }
 
-foreach (['auth_profile.php' => 'logout_everywhere', 'automation_templates.php' => 'exitonchange', 'graphs.php' => 'ajax_dnd',
-	'graph_templates.php'       => 'input_remove', 'data_debug.php' => 'purge', 'utilities.php' => 'purge_snmpagent_events'] as $page => $action) {
+foreach ([['auth_profile.php', 'logout_everywhere'], ['automation_templates.php', 'exitonchange'], ['graphs.php', 'ajax_dnd'],
+	['graph_templates.php', 'input_remove'], ['data_debug.php', 'purge'], ['data_debug.php', 'runall'], ['utilities.php', 'purge_snmpagent_events'],
+	['graphs_new.php', 'query_reload'], ['settings.php', 'send_test']] as [$page, $action]) {
 	$_REQUEST = ['action' => $action];
 	$before   = $GLOBALS['token_checks'];
 	$guard    = "/^(if \\(in_array\\(grv\\('action'\\), \\[[^]]*\\], true\\)\\) \\{\\s*csrf_require_post\\(\\);\\s*\\})/m";
@@ -219,6 +236,14 @@ foreach (['auth_profile.php' => 'logout_everywhere', 'automation_templates.php' 
 	run_controller($page, $guard);
 	check($GLOBALS['token_checks'] === $before, 'Viewing a page required a mutation token');
 }
+// The Save button posts its filter, so it must carry a callback and no GET address.
+$save = create_graphs_new_filter([], [])['buttons']['save'];
+check(!isset($save['url']) && str_contains($save['callback'], 'postUrl') && str_contains($save['callback'], 'csrfMagicToken'), 'The Save filter button does not post its request');
+
+// Run All starts a debug check on every data source, so the button posts it too.
+$runall = create_data_debug_filter('sess_data_debug')['buttons']['runall'];
+check(str_contains($runall['callback'], 'action=runall') && str_contains($runall['callback'], 'csrfMagicToken'), 'The Run All button does not post its request');
+
 $_REQUEST = ['action' => 'purge'];
 run_controller('data_debug.php', "/^(if \\(grv\\('action'\\) === 'purge'\\) \\{[^}]+\\})/m");
 run_controller('utilities.php', "/case 'purge_snmpagent_events':\\s*(db_execute\\(.*?srv\\('clear', true\\);)/s");
