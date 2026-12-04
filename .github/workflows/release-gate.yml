@@ -70,7 +70,7 @@ jobs:
       - name: Install tool test dependencies
         run: |
           set -euo pipefail
-          python -m pip install pyyaml==6.0.2
+          python -m pip install --only-binary=:all: pyyaml==6.0.2
           sudo apt-get update
           sudo apt-get install -y gettext
 
