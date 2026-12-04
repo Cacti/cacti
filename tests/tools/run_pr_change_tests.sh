@@ -48,6 +48,9 @@ if [[ -f phpunit-installer-components.xml && -x include/vendor/bin/pest ]]; then
 		--configuration=phpunit-installer-components.xml --colors=never --coverage-clover="$clover"
 	php_coverage+=("$clover")
 fi
+for fixture in DataDebugView UserGroupGraphPolicy; do
+	run_probe "$fixture.php" "$fixture"
+done
 if [[ -f tests/fixtures/Core/SpikekillRequestGate.php ]]; then
 	run_probe SpikekillRequestGate.php spike-get GET '' mutation
 	run_probe SpikekillRequestGate.php spike-dry GET dryrun mutation
