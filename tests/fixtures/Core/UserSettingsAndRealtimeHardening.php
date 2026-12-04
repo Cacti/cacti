@@ -120,6 +120,14 @@ function is_tree_allowed(mixed $tree_id) : bool {
 }
 
 function grow_right_pane_tree(mixed $tree_id, mixed $leaf_id, string $host_group_data) : void {
+	$GLOBALS['fixture_grown_trees'][] = (int) $tree_id;
+}
+
+function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+	$GLOBALS['fixture_queries'][] = [$sql, $params];
+
+	// the tree content pane asks whether the tree is published
+	return $GLOBALS['fixture_tree_published'] ?? 1;
 }
 
 function read_config_option(string $name, bool $force = false) : mixed {
@@ -262,6 +270,22 @@ function cacti_sanitize_realtime_interval(mixed $value, array $allowed_intervals
 	return \cacti_sanitize_realtime_interval($value, $allowed_intervals, $default);
 }
 
+function __esc(string $text, mixed ...$args) : string {
+	return htmle(__($text, ...$args));
+}
+
+function load_current_session_value(string $name, string $session, mixed $default) : void {
+	if (!isrv($name)) {
+		srv($name, $_SESSION[$session] ?? $default);
+	}
+}
+
+function db_fetch_row_prepared(string $sql, array $params = []) : array {
+	$GLOBALS['fixture_queries'][] = [$sql, $params];
+
+	return $GLOBALS['fixture_graph_row'] ?? [];
+}
+
 function load_auth_profile_functions(string $root) : void {
 	$file = $root . '/auth_profile.php';
 
@@ -331,6 +355,22 @@ if ($mode === 'realtime-denied') {
 		'/(\\/\\/ call poller.*?\\$return_array = \\[.*?\\];)/ms',
 		['graph_data_array' => $graph_data_array, 'realtime_refresh' => $realtime_refresh, 'size' => $size]
 	);
+	exit;
+}
+
+if ($mode === 'tree-unpublished') {
+	\cacti_fixture_source_function($root . '/lib/html_tree.php', 'html_tree_get_content', __NAMESPACE__);
+	$GLOBALS['fixture_tree_published'] = 0;
+	$GLOBALS['fixture_request']        = ['node' => 'tree_anchor-7', 'hgd' => ''];
+	$GLOBALS['fixture_views']          = ['show_tree' => true];
+	$_SERVER['REQUEST_URI']            = '/cacti/graph_view.php?action=tree_content';
+	ob_start();
+	register_shutdown_function(static function () : void {
+		ob_end_clean();
+		check(in_array('Location: permission_denied.php', $GLOBALS['fixture_headers'] ?? [], true), 'Expected a permission denied redirect for an unpublished tree');
+		check(($GLOBALS['fixture_grown_trees'] ?? []) === [], 'An unpublished tree must not render its content pane');
+	});
+	html_tree_get_content();
 	exit;
 }
 
@@ -426,6 +466,70 @@ check(\cacti_sanitize_positive_int_setting('bad', 10, 1, 100) === 10, 'pos int f
 check(\cacti_sanitize_realtime_interval('10', [10 => '10s'], 5) === 10, 'interval ok');
 check(\cacti_sanitize_realtime_interval('0', [10 => '10s'], 5) === 5, 'interval low');
 check(\cacti_sanitize_realtime_interval('20', [10 => '10s'], 5) === 5, 'interval unlisted');
+
+// 1c. Realtime graph sizes come from one shared list with a 50% default (#7344)
+$savedRealtimeState = [$_SESSION ?? [], $GLOBALS['fixture_request'] ?? [], $GLOBALS['fixture_user_settings'] ?? []];
+$GLOBALS['realtime_sizes']        = [100 => '100%', 90 => '90%', 80 => '80%', 70 => '70%', 60 => '60%', 50 => '50%', 40 => '40%'];
+$GLOBALS['realtime_default_size'] = 50;
+$GLOBALS['realtime_window']       = [60 => '1 Minute', 300 => '5 Minutes'];
+$GLOBALS['realtime_refresh']      = [5 => '5 Seconds', 10 => '10 Seconds'];
+
+check(\cacti_sanitize_realtime_size('70') === 70, 'realtime size offered');
+check(\cacti_sanitize_realtime_size('75') === 50, 'realtime size unlisted');
+check(\cacti_sanitize_realtime_size('') === 50, 'realtime size empty');
+
+// every realtime action resolves the size from the request, then the session
+// or saved preference, and scales the graph below 100%
+$realtimeSizePattern = "/^(\\t\\tswitch \\(grv\\('action'\\)\\) \\{\\n\\t\\t\\tcase 'init':.*?\\n\\t\\tif \\(\\\$size < 100\\) \\{\\n.*?\\n\\t\\t\\}\\n)/ms";
+
+foreach (['init' => '', 'timespan' => '', 'interval' => '', 'countdown' => '70'] as $action => $requested) {
+	$GLOBALS['fixture_request']  = ['action' => $action, 'local_graph_id' => 5] + ($requested !== '' ? ['size' => $requested] : []);
+	$GLOBALS['fixture_graph_row'] = ['width' => 500, 'height' => 200];
+	$_SESSION                    = [SESS_USER_ID => 1, 'sess_realtime_size' => 60];
+	$GLOBALS['fixture_user_settings'] = [];
+
+	$res = \cacti_fixture_source_block($root . '/graph_realtime.php', __NAMESPACE__, $realtimeSizePattern,
+		['realtime_default_size' => 50]);
+
+	// timespan does not load a size, so an empty request falls back to the default
+	$expected = $requested !== '' ? 70 : ($action === 'timespan' ? 50 : 60);
+
+	check($res['size'] === $expected, 'realtime ' . $action . ' size');
+	check($_SESSION['sess_realtime_size'] === $expected, 'realtime ' . $action . ' session size');
+	check($res['graph_data_array']['graph_width'] === 500 * $expected / 100, 'realtime ' . $action . ' scaled width');
+}
+
+// a full-size graph keeps its template dimensions
+$GLOBALS['fixture_request']  = ['action' => 'countdown', 'local_graph_id' => 5, 'size' => '100'];
+$res                          = \cacti_fixture_source_block($root . '/graph_realtime.php', __NAMESPACE__, $realtimeSizePattern,
+	['realtime_default_size' => 50]);
+check($res['graph_data_array']['graph_width'] === 500, 'realtime full size keeps the template width');
+
+// the realtime page validates an unlisted size back to the default
+$GLOBALS['fixture_request'] = ['size' => '33'];
+$_SESSION                   = [SESS_USER_ID => 1];
+$res                        = \cacti_fixture_source_block($root . '/graph_realtime.php', __NAMESPACE__,
+	"/\\n\\tdefault:\\n(\\t\\tload_current_session_value\\('ds_step'.*?\\t\\t\\\$_SESSION\\['sess_realtime_size'\\] = \\\$size;\\n)/ms",
+	['realtime_default_size' => 50]);
+check($res['size'] === 50 && grv('size') === 50 && $_SESSION['sess_realtime_size'] === 50, 'realtime page size validated');
+
+ob_start();
+\cacti_fixture_source_block($root . '/graph_realtime.php', __NAMESPACE__,
+	"/^(foreach \\(\\\$realtime_sizes as \\\$key => \\\$value\\) \\{\\n.*?^\\}\\n)/ms",
+	['realtime_sizes' => $GLOBALS['realtime_sizes']]);
+$sizeOptions = (string) ob_get_clean();
+check(substr_count($sizeOptions, '<option ') === 7 && str_contains($sizeOptions, '<option value="50" selected="selected">50%</option>'), 'realtime page size options');
+
+// the shared Preview and Tree realtime filter offers the same sizes
+\cacti_fixture_source_function($root . '/lib/html_graph.php', 'inject_realtime_form', __NAMESPACE__);
+$_SESSION = [SESS_USER_ID => 1, 'sess_realtime_window' => 60, 'sess_realtime_dsstep' => 10];
+$GLOBALS['fixture_user_settings'] = ['realtime_size' => 80];
+$filter = inject_realtime_form();
+check(str_contains($filter, "<select name='size' id='size' onChange='realtimeGrapher()'") && str_contains($filter, '<option value="80" selected="selected">80%</option>'), 'realtime filter uses the saved size');
+check($_SESSION['sess_realtime_size'] === 80, 'realtime filter stores the saved size');
+$_SESSION['sess_realtime_size'] = 33;
+check(str_contains(inject_realtime_form(), '<option value="50" selected="selected">50%</option>'), 'realtime filter falls back to the default size');
+[$_SESSION, $GLOBALS['fixture_request'], $GLOBALS['fixture_user_settings']] = $savedRealtimeState;
 
 // 2. auth_profile.php functions + dispatch paths
 \cacti_fixture_source_function($root . '/lib/functions.php', 'save_user_settings', __NAMESPACE__);
@@ -565,6 +669,7 @@ ob_start();
 html_tree_init();
 html_tree_get_content();
 ob_end_clean();
+check(($GLOBALS['fixture_grown_trees'] ?? []) === [1], 'a published tree renders its content pane');
 
 // 5. lib/functions.php save_user_settings()
 $GLOBALS['settings_user'] = [

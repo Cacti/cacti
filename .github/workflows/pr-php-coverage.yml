@@ -10,6 +10,8 @@ on:
       - 'tests/tools/check_changed_php_coverage.py'
       - 'tests/tools/test_check_changed_php_coverage.py'
       - 'tests/tools/run_request_coverage.sh'
+      - 'tests/tools/run_data_query_coverage.sh'
+      - 'tests/phpunit-data-query-integration.xml'
       - 'tests/tools/test_request_coverage_dispatch.py'
       - 'tests/tools/run_discovery_request_coverage.sh'
       - 'tests/tools/verify_discovery_coverage.py'
@@ -28,6 +30,26 @@ jobs:
     name: Changed PHP lines >= 80%
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    services:
+      mariadb:
+        # The data query coverage needs a disposable database; copied by ci-images.yml.
+        image: ghcr.io/cacti/ci-images/mariadb:11.4@sha256:611a2fcc5fa7c6ceb8644c6f74b25ede004ff6c3a6b38c8f8c23d3bbf6c26430
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: cacti_dq_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -65,6 +87,11 @@ jobs:
           CACTI_TEST_COVERAGE: '1'
           CACTI_PR_RAW_COVERAGE: /tmp/cacti-pr-coverage
           CACTI_PR_COVERAGE_OUTPUT: ${{ runner.temp }}/request-coverage
+          CACTI_DQ_DB_HOST: 127.0.0.1
+          CACTI_DQ_DB_PORT: '3306'
+          CACTI_DQ_DB_NAME: cacti_dq_test
+          CACTI_DQ_DB_USER: root
+          CACTI_DQ_DB_PASSWORD: root
         run: bash tests/tools/run_request_coverage.sh
       - name: Require at least 80 percent of changed executable PHP lines
         env:
