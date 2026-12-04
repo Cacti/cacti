@@ -25,7 +25,7 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('tests/fixtures/Core/CardWidgetMarkup.php', 'CardWidgetMarkup.php')
 
     def test_form_helper_change_runs_the_browser_and_escaping_probes(self):
-        self.dispatch('lib/html_form.php', ['accessibility', 'FormHelperEscaping.php'])
+        self.dispatch('lib/html_form.php', ['accessibility', 'FormHelperEscaping.php', 'SelectedItemsCoverage.php'])
         self.dispatch('tests/fixtures/Core/FormHelperEscaping.php', 'FormHelperEscaping.php')
 
     def test_poller_entrypoint_change_runs_the_argument_and_query_probe(self):
@@ -109,6 +109,9 @@ class RequestDispatchTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
 
+    def test_export_page_change_runs_the_selected_items_probe(self):
+        self.dispatch('automation_snmp.php', ['SelectedItemsCoverage.php', 'PageRequestIdOutput.php'])
+
     def test_two_factor_change_runs_the_guard_fixture(self):
         self.dispatch('auth_2fa.php', 'ConstantTimeGuardMatrix.php')
 
@@ -130,7 +133,7 @@ class RequestDispatchTest(unittest.TestCase):
         # the stub records a probe's last argument, which is the scenario here
         scenarios = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
         self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
-        self.dispatch('automation_tree_rules.php', scenarios)
+        self.dispatch('automation_tree_rules.php', ['SelectedItemsCoverage.php'] + scenarios)
 
     def dispatch(self, changed, expected):
         with tempfile.TemporaryDirectory() as temporary:
@@ -171,7 +174,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
                            'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
                            'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
-                           'Core/PageRequestIdOutput.php']:
+                           'Core/SelectedItemsCoverage.php', 'Core/PageRequestIdOutput.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')
