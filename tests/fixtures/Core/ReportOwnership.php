@@ -53,6 +53,9 @@ function generate_report(...$arguments): void {
 }
 function reports_log(...$arguments): void {
 }
+// The POST and token check has its own probe (ReportsPostGuard.php); these requests are ownership cases.
+function csrf_require_post(): void {
+}
 function isrv($name) {
 	return isset($GLOBALS['report_post'][$name]);
 }
