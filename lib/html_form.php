@@ -1882,7 +1882,7 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 		print "<input type='hidden' name='" . html_escape_attr($data['eaction']) . "' value='" . html_escape_attr($data['eactionid']) . "' form='action_confirm'>";
 	}
 
-	print "<input type='hidden' name='selected_items' form='action_confirm' value='" . (isset($iarray) ? serialize($iarray) : '') . "'>";
+	print "<input type='hidden' name='selected_items' form='action_confirm' value='" . (isset($iarray) ? html_escape_attr(serialize($iarray)) : '') . "'>";
 	print "<input type='hidden' name='drp_action' form='action_confirm' value='" . htmle($drpval) . "'>";
 	print "<button type='button' class='ui-button ui-corner-all ui-widget' value='cancel' onClick='cactiReturnTo(" . html_escape_attr(cacti_js_encode($page)) . ")' title='" . __esc('Return to previous page') . "'>" . __esc('Cancel') . '</button>';
 	print "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' value='continue' title='" . html_escape_attr($title) . "' form='action_confirm'>" . __esc('Continue') . '</button>';

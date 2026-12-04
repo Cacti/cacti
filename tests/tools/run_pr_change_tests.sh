@@ -152,6 +152,10 @@ if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/SelectedItemsCoverage.php ]]; then
+	run_probe SelectedItemsCoverage.php selected-items
+fi
+
 if [[ -f tests/fixtures/Core/BasicAuthLogoutProbe.php ]]; then
 	for scenario in validate menu-basic menu-basic-off menu-builtin menu-guest logout-link logout-post logout-confirm logout-bare slo timeout; do
 		run_probe BasicAuthLogoutProbe.php "basic-auth-logout-$scenario" "$scenario" > /dev/null
