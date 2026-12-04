@@ -900,19 +900,23 @@ function api_tree_release_write_lock(int $tree_id) : void {
  * @return bool True if items may be added under the parent.
  */
 function api_tree_valid_parent(int $tree_id, int $parent) : bool {
-	return db_fetch_cell_prepared('SELECT gt.id
-		FROM graph_tree AS gt
-		WHERE gt.id = ?
-		AND (? = 0 OR EXISTS (
-			SELECT 1
-			FROM graph_tree_items AS gti
-			WHERE gti.id = ?
-			AND gti.graph_tree_id = gt.id
-			AND gti.local_graph_id = 0
-			AND gti.host_id = 0
-			AND gti.site_id = 0
-		))',
-		[$tree_id, $parent, $parent]) > 0;
+	if ($parent == 0) {
+		return db_fetch_cell_prepared('SELECT id
+			FROM graph_tree
+			WHERE id = ?',
+			[$tree_id]) > 0;
+	}
+
+	return db_fetch_cell_prepared('SELECT gti.id
+		FROM graph_tree_items AS gti
+		INNER JOIN graph_tree AS gt
+		ON gt.id = gti.graph_tree_id
+		WHERE gti.id = ?
+		AND gti.graph_tree_id = ?
+		AND gti.local_graph_id = 0
+		AND gti.host_id = 0
+		AND gti.site_id = 0',
+		[$parent, $tree_id]) > 0;
 }
 
 /**
