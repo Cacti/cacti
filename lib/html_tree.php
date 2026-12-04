@@ -1428,7 +1428,7 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 	var timeOffset  = <?php print date('Z'); ?>;
 	var pageAction  = 'tree';
 	var graphPage   = '<?php print CACTI_PATH_URL; ?>graph_view.php';
-	var hgd         = '<?php print $host_group_data; ?>';
+	var hgd         = <?php print cacti_js_encode($host_group_data); ?>;
 	var date1Open   = false;
 	var date2Open   = false;
 
@@ -2174,7 +2174,10 @@ function html_tree_get_content() : void {
 	}
 
 	if ($tree_id > 0) {
-		if (!is_tree_allowed($tree_id)) {
+		// an unpublished tree is hidden from the content pane as it is from the navigation
+		$published = db_fetch_cell_prepared("SELECT COUNT(*) FROM graph_tree WHERE id = ? AND enabled = 'on'", [$tree_id]);
+
+		if (!is_tree_allowed($tree_id) || !$published) {
 			header('Location: permission_denied.php');
 
 			exit;

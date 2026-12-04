@@ -159,7 +159,7 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
 		}
 
 		if ($url_or_buttons != '' && !is_array($url_or_buttons)) {
-			print "<span class='cactiFilterAdd' title='$add_label'><a class='linkOverDark' href='" . htmle($url_or_buttons) . "'><i class='ti ti-plus plusAdd'></i></a></span>";
+			print "<span class='cactiFilterAdd' title='" . htmle($add_label) . "'><a class='linkOverDark' href='" . htmle($url_or_buttons) . "'><i class='ti ti-plus plusAdd'></i></a></span>";
 		} else {
 			if (is_array($url_or_buttons)) {
 				if (cacti_sizeof($url_or_buttons)) {
@@ -196,7 +196,7 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
 							$title = $add_label;
 						}
 
-						print "<span class='cactiFilterAdd' title='$title'><a" . (isset($icon['id']) ? " id='" . $icon['id'] . "'" : '') . " class='" . trim($classo) . "' href='$href'$data_url><i class='$classi'></i></a></span>";
+						print "<span class='cactiFilterAdd' title='" . htmle($title) . "'><a" . (isset($icon['id']) ? " id='" . htmle($icon['id']) . "'" : '') . " class='" . htmle(trim($classo)) . "' href='$href'$data_url><i class='" . htmle($classi) . "'></i></a></span>";
 					}
 				}
 			} else {
@@ -398,7 +398,7 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
 			?>
 			<div class='graphWrapperOuter cols<?php print $columns; ?>' data-disabled='<?php print($graph['disabled'] == 'on' ? 'true' : 'false'); ?>'>
 				<div>
-					<div class='graphWrapper' id='wrapper_<?php print $graph['local_graph_id']?>' graph_width='<?php print $graph['width']; ?>' graph_height='<?php print $graph['height']; ?>' title_font_size='<?php print((read_user_setting('custom_fonts') == 'on') ? read_user_setting('title_size') : read_config_option('title_size')); ?>'></div>
+					<div class='graphWrapper' id='wrapper_<?php print $graph['local_graph_id']?>' graph_width='<?php print $graph['width']; ?>' graph_height='<?php print $graph['height']; ?>' title_font_size='<?php print html_escape_attr((read_user_setting('custom_fonts') == 'on') ? read_user_setting('title_size') : read_config_option('title_size')); ?>'></div>
 					<?php if (is_realm_allowed(27)) { ?>
 					<div id='dd<?php print $graph['local_graph_id']; ?>' class='noprint graphDrillDown <?php print graph_drilldown_display_class(); ?>'>
 						<?php graph_drilldown_icons($graph['local_graph_id'], 'graph_buttons', $tree_id, $branch_id); ?>
@@ -574,7 +574,7 @@ function graph_drilldown_icons(int $local_graph_id, string $type = 'graph_button
 	print "<a class='iconLink mrtg' href='#' id='graph_" . $local_graph_id . "_mrtg'><i class='drillDown ti ti-table threeBars' title='" . __esc('Time View') . "'></i></a><br>";
 
 	if (is_realm_allowed(3)) {
-		$host_id = db_fetch_cell_prepared('SELECT host_id
+		$host_id = (int) db_fetch_cell_prepared('SELECT host_id
 			FROM graph_local
 			WHERE id = ?',
 			[$local_graph_id]);
@@ -2365,7 +2365,7 @@ function html_graph_tabs_right() : void {
 				if ($tab['image'] != '') {
 					print "<li><a id='treeview' role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . htmle($tab['title']) . '</a></li>';
 				}
 
 				break;
@@ -2373,7 +2373,7 @@ function html_graph_tabs_right() : void {
 				if ($tab['image'] != '') {
 					print "<li><a id='listview' role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . htmle($tab['title']) . '</a></li>';
 				}
 
 				break;
@@ -2381,7 +2381,7 @@ function html_graph_tabs_right() : void {
 				if ($tab['image'] != '') {
 					print "<li><a role='tab' id='preview' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . htmle($tab['title']) . '</a></li>';
 				}
 
 				break;
@@ -3420,6 +3420,21 @@ function card_severity($severity) {
 }
 
 /**
+ * Cast a card widget value to a finite float. RRD fetches and database columns
+ * hand plugins 'U', '' or NULL for unknown samples, and arithmetic can produce
+ * NAN or INF; none of them may reach the emitted CSS or SVG as 'nan' or 'inf'.
+ *
+ * @param mixed $value The raw value.
+ *
+ * @return float|null The value as a float, or null when it is not finite.
+ */
+function card_finite(mixed $value) : ?float {
+	$value = is_numeric($value) ? (float) $value : 0.0;
+
+	return is_finite($value) ? $value : null;
+}
+
+/**
  * Render a semicircular SVG gauge (0-100%) for a card body. JS-free; styled by
  * the shared include/css/card-widgets.css so it renders in any card host
  * (including third-party panels surfaced inside Intropage).
@@ -3432,15 +3447,21 @@ function card_severity($severity) {
  * @return string The gauge HTML.
  */
 function card_gauge($percent, $center_label, $sub_label = '', $severity = 'none') {
-	$percent = max(0.0, min(100.0, (float) $percent));
+	$percent = max(0.0, min(100.0, card_finite($percent) ?? 0.0));
 	$sev     = card_severity($severity);
 	$dash    = number_format($percent, 2, '.', '');
 
 	$html = '<div class="ccGauge">'
 		. '<svg class="ccGaugeSvg" viewBox="0 0 120 68" role="img" aria-label="' . html_escape($center_label) . '">'
-		. '<path class="ccGaugeTrack" d="M10 60 A50 50 0 0 1 110 60" fill="none" pathLength="100" />'
-		. '<path class="ccGaugeValue ccGaugeValue--' . $sev . '" d="M10 60 A50 50 0 0 1 110 60" fill="none" pathLength="100" stroke-dasharray="' . $dash . ' 100" />'
-		. '</svg>'
+		. '<path class="ccGaugeTrack" d="M10 60 A50 50 0 0 1 110 60" fill="none" pathLength="100" />';
+
+	// a zero-length dash still paints the round line cap as a dot, so draw no
+	// value arc at all when nothing is filled
+	if ($dash !== '0.00') {
+		$html .= '<path class="ccGaugeValue ccGaugeValue--' . $sev . '" d="M10 60 A50 50 0 0 1 110 60" fill="none" pathLength="100" stroke-dasharray="' . $dash . ' 100" />';
+	}
+
+	$html = $html . '</svg>'
 		. '<div class="ccGaugeText">'
 		. '<span class="ccGaugeValueText">' . html_escape($center_label) . '</span>'
 		. ($sub_label !== '' ? '<span class="ccGaugeSub">' . html_escape($sub_label) . '</span>' : '')
@@ -3459,7 +3480,7 @@ function card_gauge($percent, $center_label, $sub_label = '', $severity = 'none'
  * @return string The bar HTML.
  */
 function card_bar($percent, $label = '', $severity = 'none') {
-	$percent = max(0.0, min(100.0, (float) $percent));
+	$percent = max(0.0, min(100.0, card_finite($percent) ?? 0.0));
 	$sev     = card_severity($severity);
 	$width   = number_format($percent, 2, '.', '');
 
@@ -3504,7 +3525,7 @@ function card_stackbar($segments, $legend = false) {
 	$chips = '';
 
 	foreach ($segments as $seg) {
-		$pct = max(0.0, min(100.0, (float) (isset($seg['percent']) ? $seg['percent'] : 0)));
+		$pct = max(0.0, min(100.0, card_finite(isset($seg['percent']) ? $seg['percent'] : 0) ?? 0.0));
 		$sev = card_severity(isset($seg['severity']) ? $seg['severity'] : 'none');
 		$lbl = isset($seg['label']) ? (string) $seg['label'] : '';
 
@@ -3541,20 +3562,31 @@ function card_stackbar($segments, $legend = false) {
  * @return string The bullet HTML.
  */
 function card_bullet($min, $avg, $max, $label, $summary = '', $severity = 'none', $scale_min = 0.0, $scale_max = 100.0) {
-	$sev  = card_severity($severity);
-	$span = ($scale_max - $scale_min);
+	$sev       = card_severity($severity);
+	$scale_min = card_finite($scale_min) ?? 0.0;
+	$scale_max = card_finite($scale_max) ?? 0.0;
+	$span      = ($scale_max - $scale_min);
 
 	if ($span == 0) {
 		$span = 1;
 	}
 
+	// positions are null when the input is not finite (NAN/INF), so the range
+	// or marker it would place is omitted instead of emitting 'nan%'
 	$pos = function ($v) use ($scale_min, $span) {
-		return max(0.0, min(100.0, (($v - $scale_min) / $span) * 100));
+		$v = card_finite($v);
+
+		if ($v === null) {
+			return null;
+		}
+
+		$v = card_finite((($v - $scale_min) / $span) * 100);
+
+		return ($v === null ? null : max(0.0, min(100.0, $v)));
 	};
 
 	$left  = $pos($min);
 	$right = $pos($max);
-	$width = max(0.0, $right - $left);
 	$mark  = $pos($avg);
 
 	$html = '<div class="ccBullet">'
@@ -3562,10 +3594,18 @@ function card_bullet($min, $avg, $max, $label, $summary = '', $severity = 'none'
 		. '<span class="ccBulletLabel">' . html_escape($label) . '</span>'
 		. ($summary !== '' ? '<span class="ccBulletAvg">' . html_escape($summary) . '</span>' : '')
 		. '</div>'
-		. '<div class="ccBulletTrack">'
-		. '<div class="ccBulletRange ccBulletRange--' . $sev . '" style="left:' . number_format($left, 2, '.', '') . '%;width:' . number_format($width, 2, '.', '') . '%"></div>'
-		. '<div class="ccBulletMarker" style="left:' . number_format($mark, 2, '.', '') . '%"></div>'
-		. '</div>'
+		. '<div class="ccBulletTrack">';
+
+	if ($left !== null && $right !== null) {
+		$width = max(0.0, $right - $left);
+		$html .= '<div class="ccBulletRange ccBulletRange--' . $sev . '" style="left:' . number_format($left, 2, '.', '') . '%;width:' . number_format($width, 2, '.', '') . '%"></div>';
+	}
+
+	if ($mark !== null) {
+		$html .= '<div class="ccBulletMarker" style="left:' . number_format($mark, 2, '.', '') . '%"></div>';
+	}
+
+	$html = $html . '</div>'
 		. '<div class="ccBulletScale"><span>' . html_escape((string) $scale_min) . '</span><span>' . html_escape((string) $scale_max) . '</span></div>'
 		. '</div>';
 

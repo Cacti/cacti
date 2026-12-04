@@ -24,8 +24,17 @@ class RequestDispatchTest(unittest.TestCase):
     def test_card_markup_fixture_change_runs_its_probe(self):
         self.dispatch('tests/fixtures/Core/CardWidgetMarkup.php', 'CardWidgetMarkup.php')
 
+    def test_form_helper_change_runs_the_browser_and_escaping_probes(self):
+        self.dispatch('lib/html_form.php', ['accessibility', 'FormHelperEscaping.php'])
+        self.dispatch('tests/fixtures/Core/FormHelperEscaping.php', 'FormHelperEscaping.php')
+
     def test_locale_change_runs_the_document_shell_probe(self):
         self.dispatch('include/global_languages.php', 'document_direction_probe.php')
+
+    def test_page_request_id_change_runs_its_probe(self):
+        for path in ['vdef.php', 'tests/fixtures/Core/PageRequestIdOutput.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'PageRequestIdOutput.php')
 
     def test_documentation_change_runs_no_request_probe(self):
         self.dispatch('README.md', None)
@@ -50,11 +59,19 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, 'TickFraction.php')
 
     def test_device_change_runs_the_collector_notification_probe(self):
-        self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php'])
+        self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php', 'data-query'])
 
     def test_ui_messages_run_their_rendering_probes(self):
         self.dispatch('link.php', 'ExternalLinkMessage.php')
-        self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'MessageFormatting.php'])
+        self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'PluginSetupConfigScope.php', 'MessageFormatting.php'])
+
+    def test_host_change_runs_the_reindex_command_probe(self):
+        self.dispatch('host.php', ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php'])
+        self.dispatch('tests/fixtures/Core/HostReindexCommand.php', 'HostReindexCommand.php')
+
+    def test_plugin_page_change_runs_the_setup_scope_probe(self):
+        self.dispatch('plugins.php', ['accessibility', 'PluginSetupConfigScope.php', 'MessageFormatting.php'])
+        self.dispatch('tests/fixtures/Core/PluginSetupConfigScope.php', 'PluginSetupConfigScope.php')
 
     def test_account_change_runs_the_native_audit_probe(self):
         self.dispatch('lib/functions.php', ['ScriptSubstitutionMatrix.php', 'ReportMessageDelivery.php', 'MessageFormatting.php', 'UserAdministrationAuditCoverage.php', 'graph_group_probe.php'])
@@ -63,9 +80,22 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php'])
 
     def test_script_server_change_runs_the_log_masking_probe(self):
-        for path in ['script_server.php', 'lib/poller.php', 'tests/fixtures/ScriptServerLogMaskingCoverage.php']:
+        for path, expected in [
+                ('script_server.php', ['ScriptServerLogMaskingCoverage.php', 'work', 'standalone']),
+                ('lib/poller.php', ['ScriptServerLogMaskingCoverage.php', 'data-query']),
+                ('tests/fixtures/ScriptServerLogMaskingCoverage.php', ['ScriptServerLogMaskingCoverage.php']),
+                ('tests/fixtures/Core/ScriptServerRequestLoop.php', ['work', 'standalone'])]:
             with self.subTest(path=path):
-                self.dispatch(path, 'ScriptServerLogMaskingCoverage.php')
+                self.dispatch(path, expected)
+
+    def test_data_query_change_runs_the_mariadb_coverage(self):
+        for path, expected in [
+                ('lib/data_query.php', ['MessageFormatting.php', 'data-query']),
+                ('poller_commands.php', ['data-query']),
+                ('tests/integration/DataQueryReindexTest.php', ['data-query']),
+                ('lib/data_query_extra.php', [])]:
+            with self.subTest(path=path):
+                self.dispatch(path, expected)
 
     def test_advanced_ping_change_runs_the_lost_probe_fixture(self):
         for path in ['scripts/ss_fping.php', 'tests/fixtures/SsFpingLostProbeCoverage.php']:
@@ -129,16 +159,21 @@ class RequestDispatchTest(unittest.TestCase):
                 path.write_text('printf "%s\\n" ' + name + ' >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
             for script in ['Core/Auth/BoundaryContracts.php', 'Core/Rrd/FallbackSourceIdentity.php', 'Core/Rrd/TickFraction.php',
                            'UserAdministrationAuditCoverage.php', 'Core/ScriptSubstitutionMatrix.php', 'Core/ReportMessageDelivery.php', 'Core/DeviceCollectorMessages.php',
-                           'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/TrustedActionMessages.php',
+                           'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/HostReindexCommand.php', 'Core/TrustedActionMessages.php',
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
-                           'SsFpingLostProbeCoverage.php', 'Core/SelectedItemsCoverage.php', 'BoostBulkDrainCoverage.php',
-                           'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php']:
+                           'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
+                           'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
+                           'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
+                           'Core/SelectedItemsCoverage.php', 'Core/PageRequestIdOutput.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')
+            runner = repository / 'tests/tools/run_data_query_coverage.sh'
+            runner.parent.mkdir(parents=True, exist_ok=True)
+            runner.write_text('printf "%s\\n" data-query >> "$1/probes"\n')
             probe = repository / 'tests/Unit/fixtures/graph_group_probe.php'
             probe.parent.mkdir(parents=True, exist_ok=True)
             probe.write_text('<?php // dispatch fixture\n')

@@ -2069,8 +2069,8 @@ msgstr ""
 #: automation_snmp.php automation_templates.php cdef.php color_templates.php
 #: data_input.php data_queries.php data_source_profiles.php host_templates.php
 #: lib/clog_webapi.php lib/html.php lib/html_filter.php lib/html_form.php
-#: lib/html_graph.php package_import.php package_keys.php package_repos.php
-#: plugins.php user_log.php vdef.php
+#: lib/html_graph.php logout.php package_import.php package_keys.php
+#: package_repos.php plugins.php user_log.php vdef.php
 msgid "Cancel"
 msgstr ""
 
@@ -12486,6 +12486,22 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr ""
 
 #: include/global_settings.php
+msgid "Enable Basic Authentication Logout"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr ""
 
@@ -15246,7 +15262,11 @@ msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' emulat
 msgstr ""
 
 #: lib/data_query.php
-msgid "ERROR: Data Query returned no indexes."
+msgid "ERROR: Data Query index script exited with code %s."
+msgstr ""
+
+#: lib/data_query.php
+msgid "ERROR: Data Query script for field %s exited with code %s."
 msgstr ""
 
 #: lib/data_query.php
@@ -15335,6 +15355,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr ""
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr ""
 
@@ -15369,6 +15393,10 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Filtered Index found at OID: '%s' value: '%s'"
+msgstr ""
+
+#: lib/data_query.php
+msgid "No SNMP indexes remain after filtering.  Nothing to index."
 msgstr ""
 
 #: lib/data_query.php
@@ -15644,7 +15672,7 @@ msgstr ""
 msgid "Edit Profile"
 msgstr ""
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr ""
 
@@ -19165,6 +19193,10 @@ msgid "You have been rate limited by Google.  Please create yourself a personal 
 msgstr ""
 
 #: lib/reports.php
+msgid "The report history entry could not be found."
+msgstr ""
+
+#: lib/reports.php
 #, php-format
 msgid "Device '%s' successfully added to Report."
 msgstr ""
@@ -20969,6 +21001,18 @@ msgstr ""
 
 #: logout.php
 msgid "Logout of Cacti"
+msgstr ""
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+msgid "You have been logged out of Cacti."
+msgstr ""
+
+#: logout.php
+msgid "Please close your browser window to complete the logout."
 msgstr ""
 
 #: logout.php
@@ -25569,4 +25613,12 @@ msgstr ""
 
 #: lib/auth.php
 msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr ""
+
+#: data_sources.php:1765 data_sources.php:2045
+msgid "Data Type"
+msgstr ""
+
+#: data_sources.php:1768
+msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr ""

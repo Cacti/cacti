@@ -877,6 +877,100 @@ switch ($scenario) {
 		]);
 
 		break;
+	case 'update_host_template':
+		$GLOBALS['assoc_queries'] = [];
+		$GLOBALS['executes']      = [];
+
+		function object_cache_get_totals(string $class, mixed $object_ids, bool $diff = false) : void {
+		}
+
+		function object_cache_update_totals(string $class) : void {
+		}
+
+		function api_plugin_hook_function(string $name, mixed $parm = null) : mixed {
+			return $parm;
+		}
+
+		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			// the local Data Collector, so no remote pushes
+			return 1;
+		}
+
+		function db_execute_prepared(string $sql, array $params = []) : bool {
+			$GLOBALS['executes'][] = ['sql' => preg_replace('/\s+/', ' ', $sql), 'params' => $params];
+
+			return true;
+		}
+
+		function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+			$GLOBALS['assoc_queries'][] = ['sql' => $sql, 'params' => $params];
+
+			return str_contains($sql, 'HAVING gtid IS NULL') ? [['id' => 33, 'name' => 'Unused', 'gtid' => null]] : [];
+		}
+
+		require_once $repo . '/lib/api_device.php';
+
+		api_device_update_host_template(5, 2);
+
+		$unused = array_values(array_filter($GLOBALS['assoc_queries'], static fn (array $q) : bool => str_contains($q['sql'], 'HAVING gtid IS NULL')));
+
+		print json_encode([
+			'unused_params' => $unused[0]['params'] ?? null,
+			'executes'      => $GLOBALS['executes'],
+		]);
+
+		break;
+	case 'grow_right_pane_tree':
+		define('CACTI_PATH_INCLUDE', $repo . '/include');
+		define('CACTI_PATH_LIBRARY', $repo . '/lib');
+		define('CACTI_PATH_URL', '/');
+		define('POLLER_ID', 1);
+		define('CACTI_WEB', false);
+		define('CACTI_SERVER_OS', 'unix');
+
+		// include/global_arrays.php, which the pane re-includes, runs in the global namespace
+		function __x(string $context, string $s, ...$args) : string {
+			return $args ? vsprintf($s, $args) : $s;
+		}
+
+		function read_config_option(string $name, bool $force = false) : mixed {
+			return '';
+		}
+
+		function get_rrdtool_version() : string {
+			return '1.7.2';
+		}
+
+		function cacti_version_compare(string $a, string $b, string $op = '>=') : bool {
+			return version_compare($a, $b, $op);
+		}
+
+		function is_realm_allowed(int $realm) : bool {
+			return false;
+		}
+
+		function get_auth_realms(bool $login = false) : array {
+			return [];
+		}
+
+		function api_plugin_hook(string $name) : void {
+		}
+
+		// the pane's own collaborators are namespaced so lib/html_tree.php's siblings stay unloaded
+		require dirname(__DIR__) . '/Helpers/SourceSlice.php';
+		require __DIR__ . '/tree_right_pane_probe_stubs.php';
+
+		cacti_fixture_source_function($repo . '/lib/html_tree.php', 'grow_right_pane_tree', 'TreeRightPaneProbe');
+
+		ob_start();
+		TreeRightPaneProbe\grow_right_pane_tree(1, 10, '');
+		$html = (string) ob_get_clean();
+
+		preg_match('/var navBar = (.*?);\n/', $html, $nav);
+
+		print json_encode(['nav_bar' => $nav[1] ?? null]);
+
+		break;
 	default:
 		fwrite(STDERR, "unknown scenario: $scenario\n");
 

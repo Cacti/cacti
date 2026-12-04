@@ -515,7 +515,7 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 
 			break;
 		case 'template_drop_array':
-			print '<em>' . $field_array['array'][$field_array['value']] . '</em>';
+			print '<em>' . htmle($field_array['array'][$field_array['value']]) . '</em>';
 
 			form_hidden_box($field_name, $field_array['value'], '', true);
 
@@ -621,7 +621,7 @@ function form_submit(string $form_name, string $value, string $title = '', mixed
  */
 function form_file(string $form_name, int $form_size = 30, string $form_accept = '') : void {
 	print '<div>';
-	print "<label class='import_label' for='$form_name'>" . __('Select a File') . '</label>';
+	print "<label class='import_label' for='" . html_escape_attr($form_name) . "'>" . __('Select a File') . '</label>';
 	print "<input type='file'";
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS]) && !empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
@@ -631,7 +631,7 @@ function form_file(string $form_name, int $form_size = 30, string $form_accept =
 		print " class='import_button ui-state-default ui-corner-all'";
 	}
 
-	print " id='$form_name' name='$form_name' size='$form_size'" . ($form_accept != '' ? " accept='$form_accept'" : '') . '>';
+	print " id='" . html_escape_attr($form_name) . "' name='" . html_escape_attr($form_name) . "' size='$form_size'" . ($form_accept != '' ? " accept='" . html_escape_attr($form_accept) . "'" : '') . '>';
 	print "<span class='import_text'></span>";
 	print '</div>';
 }
@@ -995,7 +995,7 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
 	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . ' form="' . $form_id . '">';
 
 	if (!empty($none_entry)) {
-		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . ">$none_entry</option>";
+		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . '>' . htmle($none_entry) . '</option>';
 	}
 
 	html_create_list($form_data, $column_display, $column_id, $prev_val);
@@ -1066,7 +1066,7 @@ function form_dropicon(string $form_name, array $form_data, string $column_displ
 	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $class . $on_change . '>';
 
 	if (!empty($none_entry)) {
-		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . ">$none_entry</option>";
+		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . '>' . htmle($none_entry) . '</option>';
 	}
 
 	html_create_list($form_data, '', '', htmle($prev_val));
@@ -1178,10 +1178,10 @@ function form_callback(string $form_name, string $classic_sql, string $column_di
 	 * plain <select>; every other case uses the ajax-backed select2 lookup that
 	 * replaced the old .drop-callback autocomplete widget. */
 	if (read_config_option('autocomplete') > 0 && !preg_match('/(^|\s)select2-callback(\s|$)/', $class)) {
-		print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . ($class != '' ? " class='$class'" : '') . '>';
+		print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . ($class != '' ? " class='" . html_escape_attr($class) . "'" : '') . '>';
 
 		if (!empty($none_entry)) {
-			print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . ">$none_entry</option>";
+			print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . '>' . htmle($none_entry) . '</option>';
 		}
 
 		$form_data = db_fetch_assoc($classic_sql);
@@ -1449,10 +1449,10 @@ function form_multi_dropdown(string $form_name, array $array_display, mixed $pre
 		$select2Attrs .= " data-select-all-value='" . html_escape_attr($select_all_value) . "'";
 	}
 
-	print "<select style='height:20px;' size='1' class='$class'$select2Attrs id='$form_name' name='$form_name" . "[]' multiple>";
+	print "<select style='height:20px;' size='1' class='" . html_escape_attr($class) . "'$select2Attrs id='" . html_escape_attr($form_name) . "' name='" . html_escape_attr($form_name) . "[]' multiple>";
 
 	foreach (array_keys($array_display) as $id) {
-		print "<option value='" . $id . "'";
+		print "<option value='" . html_escape_attr($id) . "'";
 
 		if (cacti_sizeof($prev_vals)) {
 			for ($i = 0; ($i < cacti_count($prev_vals)); $i++) {
@@ -1870,10 +1870,10 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 
 	if (isset($form_data['general']['eaction'])) {
 		if (!isset($form_data['general']['eactionid'])) {
-			$form_data['eactionid'] = 1;
+			$form_data['general']['eactionid'] = 1;
 		}
 
-		print "<input type='hidden' name='{$form_data['general']['eaction']}' value='{$form_data['general']['eactionid']}' form='action_confirm'>";
+		print "<input type='hidden' name='" . html_escape_attr($form_data['general']['eaction']) . "' value='" . html_escape_attr($form_data['general']['eactionid']) . "' form='action_confirm'>";
 	}
 
 	if (isset($data['eaction'])) {
@@ -1881,13 +1881,13 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 			$data['eactionid'] = 1;
 		}
 
-		print "<input type='hidden' name='{$data['eaction']}' value='{$data['eactionid']}' form='action_confirm'>";
+		print "<input type='hidden' name='" . html_escape_attr($data['eaction']) . "' value='" . html_escape_attr($data['eactionid']) . "' form='action_confirm'>";
 	}
 
 	print "<input type='hidden' name='selected_items' form='action_confirm' value='" . (isset($iarray) ? html_escape_attr(serialize($iarray)) : '') . "'>";
 	print "<input type='hidden' name='drp_action' form='action_confirm' value='" . htmle($drpval) . "'>";
-	print "<button type='button' class='ui-button ui-corner-all ui-widget' value='cancel' onClick='cactiReturnTo(\"$page\")' title='" . __esc('Return to previous page') . "'>" . __esc('Cancel') . '</button>';
-	print "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' value='continue' title='$title' form='action_confirm'>" . __esc('Continue') . '</button>';
+	print "<button type='button' class='ui-button ui-corner-all ui-widget' value='cancel' onClick='cactiReturnTo(" . html_escape_attr(cacti_js_encode($page)) . ")' title='" . __esc('Return to previous page') . "'>" . __esc('Cancel') . '</button>';
+	print "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' value='continue' title='" . html_escape_attr($title) . "' form='action_confirm'>" . __esc('Continue') . '</button>';
 	print '</div>';
 
 	html_end_box(false, true);

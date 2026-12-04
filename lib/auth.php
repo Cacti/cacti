@@ -447,6 +447,72 @@ function get_basic_auth_username() : string|false {
 }
 
 /**
+ * Validate a Web Basic Single Logout (SLO) URL. The URL is sent to the browser as a
+ * redirect, so only absolute http and https URLs are accepted.
+ *
+ * @param mixed $url The URL to validate.
+ *
+ * @return string|false The trimmed URL, an empty string when no URL is set, or false when
+ *                      the URL is not valid.
+ */
+function auth_basic_logout_url_validate(mixed $url) : string|false {
+	if (!is_string($url)) {
+		return false;
+	}
+
+	$url = trim($url);
+
+	if ($url === '') {
+		return '';
+	}
+
+	if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+		return false;
+	}
+
+	$scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+
+	if ($scheme !== 'http' && $scheme !== 'https') {
+		return false;
+	}
+
+	return $url;
+}
+
+/**
+ * Return the Single Logout (SLO) URL to redirect to when a Web Basic user logs out.
+ *
+ * @return string The validated SLO URL, or an empty string when Web Basic logout is not
+ *                enabled or the URL is not set or not valid.
+ */
+function auth_basic_logout_url() : string {
+	if (read_config_option('auth_method') != AUTH_METHOD_BASIC || read_config_option('basic_auth_logout') != 'on') {
+		return '';
+	}
+
+	$url = auth_basic_logout_url_validate(read_config_option('basic_auth_logout_url'));
+
+	return $url === false ? '' : $url;
+}
+
+/**
+ * Check that a Web Basic Single Logout (SLO) request came from Cacti. An SLO also ends
+ * the identity provider session, so it requires either a POST with a valid CSRF token,
+ * or the token carried by the Logout link in the user menu.
+ *
+ * @return bool True when the request carries a valid token.
+ */
+function auth_basic_logout_request_valid() : bool {
+	if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+		return csrf_check(false);
+	}
+
+	$token = gnrv(CactiCsrfGuard::INPUT_NAME);
+
+	return is_string($token) && $token !== '' && csrf_guard()->validate($token);
+}
+
+/**
  * Copies a user from a template user to a new user, optionally overwriting an existing user.
  *
  * @param string $template_user  The username of the template user to copy from.
@@ -5232,4 +5298,32 @@ function remote_agent_validate_effective_user(mixed $value, ?callable $lookup = 
 	}
 
 	return $user_id;
+}
+
+/**
+ * Checks whether a user may modify a specific resource row.
+ *
+ * Endpoints that accept a resource id from the request must confirm that the
+ * acting user owns the row, or holds the Users/Groups administration realm
+ * (1), before changing it. The check is deliberately strict: an unknown
+ * resource type, a missing row or a user that is neither the owner nor an
+ * administrator all return false.
+ *
+ * @param int    $user_id       The acting user, normally $_SESSION[SESS_USER_ID]
+ * @param int    $resource_id   The id of the row being acted on
+ * @param string $resource_type The kind of resource, currently only 'graph_tree'
+ *
+ * @return bool True when the user may modify the resource
+ */
+function cacti_authorize_resource(int $user_id, int $resource_id, string $resource_type) : bool {
+	if ($user_id <= 0 || $resource_id <= 0 || $resource_type !== 'graph_tree') {
+		return false;
+	}
+
+	$owner = db_fetch_cell_prepared('SELECT user_id
+		FROM graph_tree
+		WHERE id = ?',
+		[$resource_id]);
+
+	return $owner !== false && $owner !== null && ((int) $owner === $user_id || is_realm_allowed(1, $user_id));
 }

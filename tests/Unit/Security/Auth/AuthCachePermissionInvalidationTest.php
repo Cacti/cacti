@@ -187,3 +187,16 @@ test('empty groups do not issue invalidation queries', function () : void {
 
 	expect($GLOBALS['auth_cache_queries'])->toBe([]);
 });
+
+test('remote collectors receive direct user permissions with the other auth tables (#8780)', function () : void {
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/lib/poller.php');
+	$start  = strpos($source, "if (\$class == 'all' || \$class == 'auth') {");
+
+	expect($start)->not->toBeFalse();
+
+	$block = substr($source, (int) $start, (int) strpos($source, "\n\t}\n", (int) $start) - (int) $start);
+
+	foreach (['user_auth_perms', 'user_auth_group_perms', 'user_auth_realm', 'user_auth_group_realm', 'user_auth_group_members'] as $table) {
+		expect($block)->toContain("replicate_out_table(\$rcnn_id, \$data, '$table', \$remote_poller_id);");
+	}
+});
