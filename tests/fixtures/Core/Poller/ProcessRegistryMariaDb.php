@@ -12,6 +12,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 $root = dirname(__DIR__, 4);
+require $root . '/tests/Helpers/RequestCoverage.php';
 require $root . '/tests/Helpers/SourceSlice.php';
 require $root . '/include/global_constants.php';
 require $root . '/lib/database.php';
