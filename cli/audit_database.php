@@ -230,6 +230,8 @@ function audit_database_defaults_file($username, $password, $hostname, $port) {
 }
 
 function upgrade_database() : void {
+	global $config;
+
 	$start = microtime(true);
 
 	cacti_log('NOTE: Upgrading Cacti, this will take a few minutes.', true, 'UPGRADE');
