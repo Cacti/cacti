@@ -60,8 +60,8 @@ function sql_save(array $row, string $table): int {
 
 $body = '<?php use Symfony\\Component\\Validator\\Constraints as Assert;' . PHP_EOL;
 
-foreach ($scenario['definitions'] as $file => $source) {
-	if (!in_array($file, ['automation_graph_rules.php', 'lib/functions.php'], true) || hash_file('sha256', $root . '/' . $file) !== $source['hash']) {
+foreach ($scenario['definitions'] as $source) {
+	if (!in_array($source['file'], ['automation_graph_rules.php', 'lib/functions.php', 'lib/api_automation.php'], true) || hash_file('sha256', $root . '/' . $source['file']) !== $source['hash']) {
 		throw new RuntimeException('The extracted production source changed');
 	}
 	$definition = base64_decode($source['definition'], true);

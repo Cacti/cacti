@@ -11,7 +11,17 @@ test('graph criteria save the validated identity and preserve existing hashes', 
 	$root        = dirname(__DIR__, 4);
 	$definitions = [];
 
-	foreach (['automation_graph_rules.php' => 'form_save', 'lib/functions.php' => 'get_hash_automation'] as $file => $name) {
+	// form_save() validates the field through the production rule field checks
+	$functions = [
+		['automation_graph_rules.php', 'form_save'],
+		['lib/functions.php', 'get_hash_automation'],
+		['lib/api_automation.php', 'api_automation_sensitive_host_columns'],
+		['lib/api_automation.php', 'cacti_automation_is_sensitive_host_field'],
+		['lib/api_automation.php', 'cacti_automation_rule_field_is_valid'],
+		['lib/api_automation.php', 'cacti_automation_graph_rule_field_is_valid'],
+	];
+
+	foreach ($functions as [$file, $name]) {
 		$source = file_get_contents($root . '/' . $file);
 		expect($source)->toBeString();
 		$start = PhpSource::position($source, 'function ' . $name . '(');
@@ -39,7 +49,7 @@ test('graph criteria save the validated identity and preserve existing hashes', 
 			}
 		}
 		expect($opened)->toBeTrue()->and($depth)->toBe(0);
-		$definitions[$file] = ['hash' => hash('sha256', $source), 'definition' => base64_encode($definition)];
+		$definitions[] = ['file' => $file, 'hash' => hash('sha256', $source), 'definition' => base64_encode($definition)];
 	}
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_graph_criteria_probe.php', [json_encode(compact('kind', 'id', 'definitions'), JSON_THROW_ON_ERROR)]);
 	expect($result['errors'])->toBe([])

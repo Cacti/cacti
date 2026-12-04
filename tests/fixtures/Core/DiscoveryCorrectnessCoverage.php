@@ -391,6 +391,11 @@ function db_fetch_cell_prepared(string $sql, array $params) : mixed {
 		return $params[0];
 	}
 
+	// the fixture graph rule has no data query, so its field is checked as a cached field
+	if (str_contains($sql, 'SELECT snmp_query_id')) {
+		return 0;
+	}
+
 	if ($sql === 'SELECT ?') {
 		return $params[0];
 	}
@@ -471,6 +476,11 @@ load_function($root . '/lib/api_automation.php', 'automation_get_scan_arguments'
 load_function($root . '/lib/api_automation.php', 'automation_get_next_host');
 load_function($root . '/automation_networks.php', 'network_get_field_array');
 load_function($root . '/automation_graph_rules.php', 'form_save');
+
+// form_save() checks the saved field with the production rule field validators.
+foreach (['api_automation_sensitive_host_columns', 'cacti_automation_is_sensitive_host_field', 'cacti_automation_rule_field_is_valid', 'cacti_automation_graph_rule_field_is_valid'] as $function) {
+	load_function($root . '/lib/api_automation.php', $function);
+}
 load_function($root . '/poller_automation.php', 'discoverDevices');
 
 // An unparsable start address yields no next host instead of a bogus one.
@@ -573,7 +583,7 @@ discover(['os' => $template]);
 $added = calls('add')[0][0];
 expect_same([$added['os'], $added['host_template'], $added['availability_method'], $added['location'], $added['description']],
 	['Fixture OS', 9, 2, 'Lab', 'edge.example.net 192.0.2.10 edge.example.net edge Lab'], 'added device');
-expect_same(calls('sysname_lookup')[0][0], ['edge.example.net', '192.0.2.10', 'edg%'], 'sysName lookup');
+expect_same(calls('sysname_lookup')[0][0], ['edge.example.net', '192.0.2.10', 'edge', 'edge.%'], 'sysName lookup');
 expect_same(array_column(calls('execute'), 0), [
 	'UPDATE host SET snmp_sysDescr = ? WHERE id = ?', 'UPDATE host SET snmp_sysObjectID = ? WHERE id = ?',
 	'UPDATE host SET snmp_sysUptimeInstance = ? WHERE id = ?', 'UPDATE host SET snmp_sysContact = ? WHERE id = ?',
@@ -606,7 +616,7 @@ expect_same([calls('snmp'), calls('find_os'), calls('found'), calls('done')], [[
 
 // A reverse name without a domain is matched as is.
 discover(['reverse' => 'edge']);
-expect_same(calls('sysname_lookup')[0][0], ['edge.example.net', '192.0.2.10', 'edge%'], 'undotted reverse name');
+expect_same(calls('sysname_lookup')[0][0], ['edge.example.net', '192.0.2.10', 'edge', 'edge.%'], 'undotted reverse name');
 
 // A deleted host found by sysName is neither counted nor reindexed.
 discover(['hosts' => [['id' => 41, 'hostname' => 'edge', 'status' => 3, 'snmp_version' => 2, 'deleted' => 'on']]]);
