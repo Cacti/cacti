@@ -111,17 +111,15 @@ function check_get_author_info() : mixed {
 		return $info;
 	} else {
 		?>
-		<script type='text/javascript'>
+		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute(); ?>>
 		var mixedReasonTitle = <?php print json_encode(__('Key Generation Required to Use Tool')); ?>;
 		var mixedOnPage      = <?php print json_encode(__('Packaging Key Information Not Found')); ?>;
 
-		sessionMessage = {
-			message: <?php print json_encode(__('In order to use this Packaging Tool, you must first run the <b><i class="deviceUp">genkey.php</i></b> script in the cli directory.  Once that is complete, you will have a public and private key used to sign your packages.')); ?>,
-			level: MESSAGE_LEVEL_MIXED
-		};
+		var mixedMessage     = <?php print json_encode(__('In order to use this Packaging Tool, you must first run the <b><i class="deviceUp">genkey.php</i></b> script in the cli directory.  Once that is complete, you will have a public and private key used to sign your packages.')); ?>;
 
+		// The page footer resets sessionMessage, so raise the notice once the page is ready.
 		$(function() {
-			displayMessages();
+			raiseMessage(mixedReasonTitle, mixedOnPage, mixedMessage, MESSAGE_LEVEL_MIXED);
 		});
 		</script>
 		<?php
