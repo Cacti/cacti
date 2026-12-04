@@ -589,9 +589,9 @@ function file_escaped(string $file) : bool {
  * @param int $host_id       The id of the host to which the data query belongs
  * @param int $data_query_id The id of the data query to rebuild the reindex cache for
  *
- * @return void
+ * @return bool Whether the cache update succeeded
  */
-function update_reindex_cache(int $host_id, int $data_query_id) : void {
+function update_reindex_cache(int $host_id, int $data_query_id) : bool {
 	include_once(CACTI_PATH_LIBRARY . '/data_query.php');
 	include_once(CACTI_PATH_LIBRARY . '/snmp.php');
 
@@ -751,64 +751,103 @@ function update_reindex_cache(int $host_id, int $data_query_id) : void {
 	}
 
 	if (cacti_sizeof($recache_stack)) {
-		poller_update_poller_reindex_from_buffer($host_id, $data_query_id, $recache_stack);
+		return poller_update_poller_reindex_from_buffer($host_id, $data_query_id, $recache_stack);
 	}
+
+	return true;
 }
 
-function poller_update_poller_reindex_from_buffer(int $host_id, int $data_query_id, array &$recache_stack) : void {
-	// set all fields present value to 0, to mark the outliers when we are all done
-	db_execute_prepared('UPDATE poller_reindex
-		SET present = 0
-		WHERE host_id = ?
-		AND data_query_id = ?',
-		[$host_id, $data_query_id]);
+/**
+ * Replaces the poller reindex baseline of a device and data query in one
+ * transaction, and replicates it to the main poller only once it is committed.
+ *
+ * @param int   $host_id       The device ID.
+ * @param int   $data_query_id The data query ID.
+ * @param array $recache_stack The formatted poller_reindex rows.
+ *
+ * @return bool Whether the cache update succeeded
+ */
+function poller_update_poller_reindex_from_buffer(int $host_id, int $data_query_id, array &$recache_stack) : bool {
+	$started = false;
 
-	// setup the database call
-	$sql_prefix   = 'INSERT INTO poller_reindex (host_id, data_query_id, action, op, assert_value, arg1, present) VALUES';
-	$sql_suffix   = ' ON DUPLICATE KEY UPDATE action=VALUES(action), op=VALUES(op), assert_value=VALUES(assert_value), present=VALUES(present)';
-
-	// use a reasonable insert buffer, the default is 1MByte
-	$max_packet   = 256000;
-
-	// setup some defaults
-	$overhead     = strlen($sql_prefix) + strlen($sql_suffix);
-	$buf_len      = 0;
-	$buf_count    = 0;
-	$buffer       = '';
-
-	foreach ($recache_stack as $record) {
-		if ($buf_count == 0) {
-			$delim = ' ';
-		} else {
-			$delim = ', ';
+	try {
+		if (!db_begin_transaction()) {
+			return false;
 		}
 
-		$buffer .= $delim . $record;
+		$started = true;
 
-		$buf_len += strlen($record);
-
-		if (($overhead + $buf_len) > ($max_packet - 1024)) {
-			db_execute($sql_prefix . $buffer . $sql_suffix);
-
-			$buffer    = '';
-			$buf_len   = 0;
-			$buf_count = 0;
-		} else {
-			$buf_count++;
+		// Serialize replacements even when the cache does not contain any rows yet.
+		if (!db_fetch_cell_prepared('SELECT host_id
+			FROM host_snmp_query
+			WHERE host_id = ?
+			AND snmp_query_id = ?
+			FOR UPDATE',
+			[$host_id, $data_query_id])) {
+			throw new RuntimeException('Data query association is unavailable');
 		}
-	}
 
-	if ($buf_count > 0) {
-		db_execute($sql_prefix . $buffer . $sql_suffix);
-	}
+		// set all fields present value to 0, to mark the outliers when we are all done
+		if (!db_execute_prepared('UPDATE poller_reindex
+			SET present = 0
+			WHERE host_id = ?
+			AND data_query_id = ?',
+			[$host_id, $data_query_id])) {
+			throw new RuntimeException('Unable to mark cache rows');
+		}
 
-	// remove stale records FROM the poller reindex
-	db_execute_prepared('DELETE FROM poller_reindex
-		WHERE host_id = ?
-		AND data_query_id = ?
-		AND present = 0', [$host_id, $data_query_id]);
+		$sql_prefix = 'INSERT INTO poller_reindex (host_id, data_query_id, action, op, assert_value, arg1, present) VALUES';
+		$sql_suffix = ' ON DUPLICATE KEY UPDATE action=VALUES(action), op=VALUES(op), assert_value=VALUES(assert_value), present=VALUES(present)';
+
+		// use a reasonable insert buffer, the default is 1MByte
+		$max_packet = 256000 - 1024;
+		$overhead   = strlen($sql_prefix) + strlen($sql_suffix);
+		$buffer     = '';
+
+		foreach ($recache_stack as $record) {
+			$delim = $buffer === '' ? ' ' : ', ';
+
+			if ($buffer !== '' && $overhead + strlen($buffer) + strlen($delim) + strlen($record) > $max_packet) {
+				if (!db_execute($sql_prefix . $buffer . $sql_suffix)) {
+					throw new RuntimeException('Unable to write cache batch');
+				}
+
+				$buffer = '';
+				$delim  = ' ';
+			}
+
+			$buffer .= $delim . $record;
+		}
+
+		if ($buffer !== '' && !db_execute($sql_prefix . $buffer . $sql_suffix)) {
+			throw new RuntimeException('Unable to write cache batch');
+		}
+
+		// remove stale records FROM the poller reindex
+		if (!db_execute_prepared('DELETE FROM poller_reindex
+			WHERE host_id = ?
+			AND data_query_id = ?
+			AND present = 0',
+			[$host_id, $data_query_id]) || !db_commit_transaction()) {
+			throw new RuntimeException('Unable to commit cache replacement');
+		}
+	} catch (Throwable $e) {
+		if ($started) {
+			try {
+				db_rollback_transaction();
+			} catch (Throwable $rollback_error) {
+				// A deadlock or disconnected server can already have rolled it back.
+			}
+		}
+
+		cacti_log("ERROR: Device[$host_id] DQ[$data_query_id] poller_reindex refresh failed: " . $e->getMessage(), false, 'REINDEX');
+
+		return false;
+	}
 
 	poller_push_reindex_only_data_to_main($host_id, $data_query_id);
+
+	return true;
 }
 
 /**
@@ -2191,6 +2230,15 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 		$data = db_fetch_assoc('SELECT * FROM user_auth_group_realm');
 		replicate_out_table($rcnn_id, $data, 'user_auth_group_realm', $remote_poller_id);
 
+		// an empty result truncates the collector's table, so never treat a failed read as one
+		$data = db_fetch_assoc('SELECT * FROM user_auth_perms');
+
+		if (is_array($data)) {
+			replicate_out_table($rcnn_id, $data, 'user_auth_perms', $remote_poller_id);
+		} else {
+			cacti_log('WARNING: Unable to read user_auth_perms, not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+		}
+
 		$data = db_fetch_assoc('SELECT * FROM user_auth_realm');
 		replicate_out_table($rcnn_id, $data, 'user_auth_realm', $remote_poller_id);
 
@@ -2683,6 +2731,7 @@ function replicate_table_to_poller(mixed $db_conn, array &$data, string $table, 
 		$suffix    = ' ON DUPLICATE KEY UPDATE ';
 		$sql       = '';
 		$colcnt    = 0;
+		$updcnt    = 0;
 		$rows_done = 0;
 		$columns   = array_keys($data[0]);
 		$skipcols  = [];
@@ -2697,16 +2746,22 @@ function replicate_table_to_poller(mixed $db_conn, array &$data, string $table, 
 			$exclude = false;
 		}
 
-		// Find columns to skip from updates
+		/**
+		 * Excluded columns are still inserted so new rows do not depend on a
+		 * column default, which strict mode refuses when there is none.  They
+		 * are only left out of the update, so existing rows keep their value.
+		 */
 		foreach ($columns as $index => $c) {
 			if (!db_column_exists($table, $c, false, $db_conn)) {
 				$skipcols[$index] = $c;
-			} elseif ($exclude !== false && array_search($c, $exclude, true) !== false) {
-				$skipcols[$index] = $c;
 			} else {
 				$prefix .= ($colcnt > 0 ? ', ' : '') . $c;
-				$suffix .= ($colcnt > 0 ? ', ' : '') . "$c=VALUES($c)";
 				$colcnt++;
+
+				if ($exclude === false || array_search($c, $exclude, true) === false) {
+					$suffix .= ($updcnt > 0 ? ', ' : '') . "$c=VALUES($c)";
+					$updcnt++;
+				}
 			}
 		}
 		$prefix .= ') VALUES ';

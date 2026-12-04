@@ -300,28 +300,26 @@ function form_save() : void {
 		$save['operator']  = CactiValidator::validateInput((isrv('operator') ? gnrv('operator') : ''), 'operator', [new Assert\Regex('/^[0-9]+$/')]);
 		$save['pattern']   = CactiValidator::validateInput((isrv('pattern') ? gnrv('pattern') : ''), 'pattern', []);
 
-		// Test for SQL injections
-		$field_name = str_replace(['ht.', 'h.', 'gt.', 'gtg.'], '', $save['field']);
+		// Test for SQL injections and sensitive credential columns
+		if (cacti_automation_is_sensitive_host_field($save['field'])) {
+			raise_message('sql_injection', __('Invalid or restricted field specified in Graph automation'), MESSAGE_LEVEL_ERROR);
 
-		$exists = db_fetch_cell_prepared('SELECT field_name
-			FROM host_snmp_cache
-			WHERE field_name = ?
-			LIMIT 1',
-			[$field_name]);
+			cacti_log(sprintf('ERROR: Restricted credential field specified in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
 
-		if (!$exists) {
-			// check the case where there is no entry in the host_snmp_cache table yet
-			if ("'$field_name'" != db_qstr($field_name)) {
-				if (!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name) && !db_column_exists('graph_templates_graph', $field_name)) {
-					raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph automation'), MESSAGE_LEVEL_ERROR);
+			header('Location: automation_graph_rules.php?header=false&action=edit&id=' . grv('id'));
 
-					cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
+			exit;
+		}
 
-					header('Location: automation_graph_rules.php?header=false&action=edit&id=' . grv('id'));
+		// an input field of the rule's data query, or a column the rule editor offers
+		if ($save['field'] !== '' && !cacti_automation_graph_rule_field_is_valid((int) $save['rule_id'], $save['field'])) {
+			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph automation'), MESSAGE_LEVEL_ERROR);
 
-					exit;
-				}
-			}
+			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
+
+			header('Location: automation_graph_rules.php?header=false&action=edit&id=' . grv('id'));
+
+			exit;
 		}
 
 		$item_id = null;
@@ -359,10 +357,8 @@ function form_save() : void {
 		$save['operator']  = CactiValidator::validateInput((isrv('operator') ? gnrv('operator') : ''), 'operator', [new Assert\Regex('/^[0-9]+$/')]);
 		$save['pattern']   = CactiValidator::validateInput((isrv('pattern') ? gnrv('pattern') : ''), 'pattern', []);
 
-		// Test for SQL injections
-		$field_name = str_replace(['ht.', 'h.', 'gt.'], '', $save['field']);
-
-		if (!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name)) {
+		// Test for SQL injections and sensitive credential columns
+		if (!cacti_automation_rule_field_is_valid($save['field'])) {
 			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph automation'), MESSAGE_LEVEL_ERROR);
 
 			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
@@ -404,6 +400,8 @@ function automation_graph_rules_form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -448,7 +446,7 @@ function automation_graph_rules_form_actions() : void {
 
 					$(function() {
 						//debugger;
-						DownloadStart(\'automation_graph_rules.php?action=export&selected_items=' . gnrv('selected_items') . '\');
+						DownloadStart(' . cacti_js_encode(cacti_url('automation_graph_rules.php', ['action' => 'export', 'selected_items' => serialize($selected_items)])) . ');
 					});
 				</script>
 				<iframe id="download_iframe" style="display:none;"></iframe>';
