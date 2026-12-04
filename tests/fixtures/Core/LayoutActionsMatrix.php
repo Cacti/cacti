@@ -33,6 +33,11 @@ namespace Cacti\Test\LayoutActions {
 		return true;
 	}
 
+	// The applying request is gated on a CSRF-checked POST; record that the gate ran.
+	function csrf_require_post() : void {
+		$GLOBALS['layout_post_gate']++;
+	}
+
 	function cacti_redirect(string $path, array $params = []) : never {
 		throw new Stopped('redirect:' . $path);
 	}
@@ -91,6 +96,7 @@ namespace Cacti\Test\LayoutActions {
 		$GLOBALS['actions']             = $allowed;
 		$GLOBALS['layout_calls']        = [];
 		$GLOBALS['layout_confirmation'] = null;
+		$GLOBALS['layout_post_gate']    = 0;
 		$stop                           = null;
 
 		try {
@@ -108,6 +114,7 @@ namespace Cacti\Test\LayoutActions {
 	foreach (['1' => [['delete', 4], ['delete', 8]], '2' => [['publish', 4], ['publish', 8]], '3' => [['unpublish', 4, 17], ['unpublish', 8, 17]]] as $action => $calls) {
 		$result = run_fixture(['drp_action' => (string) $action, 'selected_items' => serialize(['4', '8'])]);
 		expect_that($result === ['calls' => $calls, 'confirmation' => null, 'stop' => 'redirect:layouts.php'], 'Action ' . $action . ' must apply to the selection');
+		expect_that($GLOBALS['layout_post_gate'] === 1, 'Action ' . $action . ' must pass the POST gate before it applies');
 	}
 
 	// A missing or empty action returns to the list without mutation.
@@ -131,6 +138,7 @@ namespace Cacti\Test\LayoutActions {
 	// Checkbox selections reach the confirmation before any mutation.
 	$result = run_fixture(['drp_action' => '1', 'chk_4' => 'on', 'other' => 'ignored']);
 	expect_that($result['calls'] === [] && $result['stop'] === null, 'Checkbox selection must not mutate');
+	expect_that($GLOBALS['layout_post_gate'] === 0, 'The confirmation is rendered without the POST gate');
 	expect_that($result['confirmation']['general']['item_array'] === ['4'], 'Confirmation must list the checked id');
 	expect_that($result['confirmation']['general']['item_list'] === '<li>Fixture &amp; layout</li>', 'Confirmation must escape the layout name');
 
