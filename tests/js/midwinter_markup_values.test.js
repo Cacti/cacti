@@ -137,3 +137,82 @@ test('a configured hotkey is written to its navigation button as an encoded attr
 	assert.doesNotMatch(markup[1], /data-hotkey/);
 	assert.match(markup[2], /data-hotkey="ALT\+&quot;&gt;&lt;i&gt;"/);
 });
+
+test('button titles, helpers and tooltips are encoded for their attributes', () => {
+	const [markup] = buttonMarkup([{
+		title: 'Tree "A" & <b>',
+		helper: 'tree"><i x=\'1\'>',
+		tooltip: {off: 'Show "all" <trees>', on: 'Hide'},
+		iconClass: 'ti ti-binary-tree" onclick="x',
+		destination: '#compact_tab_menu'
+	}]);
+
+	assert.match(markup, /data-subtitle="Tree &quot;A&quot; &amp; &lt;b&gt;"/);
+	assert.match(markup, /data-helper="tree&quot;&gt;&lt;i x=&#39;1&#39;&gt;"/);
+	assert.match(markup, /aria-label="Show &quot;all&quot; &lt;trees&gt;"/);
+	assert.match(markup, /<i class="ti ti-binary-tree&quot; onclick=&quot;x"><\/i>/);
+	assert.doesNotMatch(markup, /<b>|<i x=|<trees>/);
+});
+
+// Builds a cactiBox with a jQuery stand-in that records the markup of the box.
+function boxMarkup(options) {
+	const markup = [];
+	const chain = new Proxy({}, {
+		get(_, property) {
+			if (property === 'length') return 1;
+			return () => chain;
+		}
+	});
+	const context = {
+		console: {warn: () => {}, info: () => {}, error: () => {}, log: () => {}},
+		$: (selector) => {
+			if (typeof selector === 'string' && selector.trim().startsWith('<div class="mdw-ConsoleNavigationBox"')) {
+				markup.push(selector);
+			}
+			return chain;
+		},
+		Storages: {localStorage: {isSet: () => true, get: () => ({container: 'mdw-SideBarContainer'}), set: () => {}}},
+		localStorage: {getItem: () => null, setItem: () => {}},
+		addEventListener: () => {},
+		dispatchEvent: () => {},
+		CustomEvent: function() {},
+		document: {querySelector: () => null}
+	};
+	context.$.contextMenu = () => {};
+	context.window = context;
+	vm.runInNewContext(navigation + '\nthis.cactiBox = cactiBox;', context);
+
+	new context.cactiBox().add(options);
+
+	return markup[0];
+}
+
+test('box titles and helpers are encoded for the box attributes', () => {
+	const markup = boxMarkup({
+		title: 'L&#039;aide "A" <b>',
+		helper: 'dev"><u>',
+		pluginType: 'tree"><s>',
+		buttons: {close: true, menu: true, search: 'midwinter.navigationBox.tree.search'}
+	});
+
+	// data-title is read back with data() and written as markup, so it holds the title encoded once more
+	assert.match(markup, /data-title="L&amp;#039;aide &quot;A&quot; &lt;b&gt;"/);
+	assert.match(markup, /data-plugin="tree&quot;&gt;&lt;s&gt;"/);
+	assert.equal(markup.match(/data-helper="dev&quot;&gt;&lt;u&gt;"/g).length, 5, 'the box and its four header controls');
+	assert.doesNotMatch(markup, /<u>|<s>/);
+});
+
+test('the user box header read from the page is encoded before it becomes markup', () => {
+	const context = {
+		$: (selector) => ({text: () => (selector === '.loggedInAs' ? 'Logged in as <b>"admin"</b> & co' : '')}),
+		midwinter: {},
+		document: {fullscreenEnabled: false}
+	};
+	context.window = context;
+
+	vm.runInNewContext('midwinter.navigationBox = {' + extract(navigation, '_escape(value)') + '};\n' + read('include/themes/midwinter/config.js') + '\nthis.boxes = uiConfig.boxes;', context);
+
+	const user = context.boxes.find((box) => box.helper === 'user');
+
+	assert.equal(user.header, 'Logged in as &lt;b&gt;&quot;admin&quot;&lt;/b&gt; &amp; co');
+});
