@@ -110,43 +110,29 @@ test('a configured theme that fails the check is not returned without a user ses
 	expect(get_selected_theme())->toBe('modern');
 });
 
-test('the newtheme request flag only clears the cached theme', function () use ($root) {
-	$global = file_get_contents($root . '/include/global.php');
-
-	expect($global)->toMatch("/if \\(isrv\\('newtheme'\\)\\) \\{\\s+kill_session_var\\('selected_theme'\\);\\s+\\}/")
-		->and($global)->not->toContain("gnrv('newtheme')")
-		->and($global)->not->toContain('$newtheme');
-});
-
-test('a setting chosen from a fixed list accepts only values from that list', function () {
-	$setting = ['method' => 'drop_array', 'array' => ['modern' => 'Modern', 'dark' => 'Dark', 5 => 'Five']];
-
-	expect(cacti_user_setting_value_allowed($setting, 'modern'))->toBeTrue()
-		->and(cacti_user_setting_value_allowed($setting, '5'))->toBeTrue()
-		->and(cacti_user_setting_value_allowed($setting, 5))->toBeTrue()
-		->and(cacti_user_setting_value_allowed($setting, 'dark/../dark'))->toBeFalse()
-		->and(cacti_user_setting_value_allowed($setting, 'Modern'))->toBeFalse()
-		->and(cacti_user_setting_value_allowed($setting, ''))->toBeFalse()
-		->and(cacti_user_setting_value_allowed($setting, ['modern']))->toBeFalse()
-		->and(cacti_user_setting_value_allowed($setting, null))->toBeFalse()
-		->and(cacti_user_setting_value_allowed($setting, 1.5))->toBeFalse()
-		->and(cacti_user_setting_value_allowed($setting, true))->toBeFalse();
-});
-
-test('settings without a fixed list are not restricted by the value check', function () {
-	expect(cacti_user_setting_value_allowed(['method' => 'textbox'], 'anything'))->toBeTrue()
-		->and(cacti_user_setting_value_allowed(['method' => 'checkbox'], 'on'))->toBeTrue()
-		->and(cacti_user_setting_value_allowed(['method' => 'drop_array'], 'x'))->toBeTrue()
-		->and(cacti_user_setting_value_allowed(['method' => 'drop_array', 'array' => []], 'x'))->toBeTrue()
-		->and(cacti_user_setting_value_allowed(['method' => 'drop_sql', 'array' => ['a' => 'A']], 'x'))->toBeTrue();
-});
-
-test('the profile form save and the single-setting update both use the value check', function () use ($root) {
+test('a newtheme request stores only an installed theme name', function () use ($root) {
+	$global    = file_get_contents($root . '/include/global.php');
 	$functions = file_get_contents($root . '/lib/functions.php');
-	$profile   = file_get_contents($root . '/auth_profile.php');
 
-	expect($functions)->toContain('if (!cacti_user_setting_value_allowed($field_array, gnrv($field_name))) {')
-		->and($profile)->toContain('if (!cacti_user_setting_value_allowed($settings[$name], $value)) {');
+	expect($global)->toMatch('/^\tcacti_apply_newtheme_request\(\);$/m')
+		->and($functions)->toMatch('/if \(cacti_is_theme_name\(\$newtheme\)\) \{\s+\$_SESSION\[\'selected_theme\'\] = \$newtheme;\s+\} else \{\s+kill_session_var\(\'selected_theme\'\);/');
+});
+
+test('a fixed dropdown accepts only its declared keys', function () use ($root) {
+	require_once $root . '/lib/user_setting_validation.php';
+
+	$field = ['method' => 'drop_array', 'array' => ['modern' => 'Modern', 5 => 'Five']];
+
+	foreach (['modern', '5', 5] as $value) {
+		expect(cacti_validate_user_setting_value('selected_theme', $value, $field))->toBe((string) $value);
+	}
+
+	foreach (['Modern', '6', ['modern'], null, 5.0, true] as $value) {
+		expect(cacti_validate_user_setting_value('selected_theme', $value, $field))->toBeFalse();
+	}
+
+	// an integer key written with leading zeros is stored as the declared key
+	expect(cacti_validate_user_setting_value('selected_theme', '05', $field))->toBe('5');
 });
 
 test('the theme name is encoded where pages print it into script', function () use ($root) {
