@@ -2174,6 +2174,22 @@ $settings['authentication'] = [
 		'default'          => '',
 		'install_optional' => true
 	],
+	'basic_auth_logout' => [
+		'friendly_name' => __('Enable Basic Authentication Logout'),
+		'description'   => __('When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below.'),
+		'method'        => 'checkbox',
+		'default'       => ''
+	],
+	'basic_auth_logout_url' => [
+		'friendly_name' => __('Single Logout (SLO) URL'),
+		'description'   => __('The absolute http or https URL of your identity provider\'s Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo.'),
+		'method'        => 'textbox',
+		'max_length'    => 2048,
+		'size'          => 80,
+		'default'       => '',
+		'filter'        => FILTER_CALLBACK,
+		'options'       => ['options' => 'auth_basic_logout_url_validate']
+	],
 	'secpass_header' => [
 		'friendly_name' => __('Local Account Complexity Requirements'),
 		'method'        => 'spacer',

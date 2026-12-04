@@ -58,6 +58,7 @@ $original        = getcwd();
 $work            = sys_get_temp_dir() . '/cacti-link-message-' . bin2hex(random_bytes(8));
 mkdir($work . '/include', 0700, true);
 file_put_contents($work . '/include/global.php', "<?php\n");
+file_put_contents($work . '/include/auth.php', "<?php\n");
 
 try {
 	chdir($work);
@@ -83,6 +84,7 @@ try {
 } finally {
 	chdir($original);
 	unlink($work . '/include/global.php');
+	unlink($work . '/include/auth.php');
 	rmdir($work . '/include');
 	rmdir($work);
 }
