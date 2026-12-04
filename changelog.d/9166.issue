@@ -1,0 +1,1 @@
+Refuse graph image, JSON and export requests that have no graph id instead of ending in a TypeError
