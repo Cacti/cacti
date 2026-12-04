@@ -59,10 +59,12 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, expected)
 
     def test_template_and_automation_change_runs_the_database_probes(self):
-        for path in ['lib/template.php', 'lib/api_automation.php', 'data_sources.php',
-                     'tests/fixtures/template_propagation_probe.php']:
+        # lib/api_automation.php also runs the rule field scenarios, asserted below
+        for path, expected in [('lib/template.php', ['automation-database', 'MessageFormatting.php']),
+                               ('data_sources.php', 'automation-database'),
+                               ('tests/fixtures/template_propagation_probe.php', 'automation-database')]:
             with self.subTest(path=path):
-                self.dispatch(path, 'automation-database')
+                self.dispatch(path, expected)
 
     def test_graph_change_runs_the_native_graph_probe(self):
         self.dispatch('lib/rrd.php', ['FallbackSourceIdentity.php', 'TickFraction.php'])
@@ -127,7 +129,7 @@ class RequestDispatchTest(unittest.TestCase):
 
     def test_data_query_change_runs_the_mariadb_coverage(self):
         for path, expected in [
-                ('lib/data_query.php', ['MessageFormatting.php', 'data-query']),
+                ('lib/data_query.php', ['automation-database', 'MessageFormatting.php', 'data-query']),
                 ('poller_commands.php', ['PollerHardening.php', 'data-query']),
                 ('tests/integration/DataQueryReindexTest.php', ['data-query']),
                 ('lib/data_query_extra.php', [])]:
@@ -172,7 +174,7 @@ class RequestDispatchTest(unittest.TestCase):
     def test_automation_rule_change_runs_every_field_check_scenario(self):
         # the stub records a probe's last argument, which is the scenario here
         scenarios = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
-        self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
+        self.dispatch('lib/api_automation.php', ['automation-database', 'MessageFormatting.php'] + scenarios)
         self.dispatch('automation_tree_rules.php', ['SelectedItemsCoverage.php'] + scenarios)
 
     def test_secret_field_change_runs_the_save_fixture(self):
