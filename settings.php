@@ -445,6 +445,10 @@ function display_settings() : void {
 				initAuth();
 			});
 
+			$('#basic_auth_logout').change(function() {
+				initBasicLogout();
+			});
+
 			$('#ldap_mode').change(function() {
 				initSearch();
 			});
@@ -824,6 +828,14 @@ function display_settings() : void {
 		}
 	}
 
+	function initBasicLogout() {
+		if ($('#basic_auth_logout').is(':checked')) {
+			$('#row_basic_auth_logout_url').show();
+		} else {
+			$('#row_basic_auth_logout_url').hide();
+		}
+	}
+
 	function initAuth() {
 		switch($('#auth_method').val()) {
 		case '0': // None
@@ -872,6 +884,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -922,6 +936,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -973,6 +989,8 @@ function display_settings() : void {
 			$('#row_basic_header').show();
 			$('#row_basic_auth_fail_message').show();
 			$('#row_path_basic_mapfile').show();
+			$('#row_basic_auth_logout').show();
+			initBasicLogout();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1024,6 +1042,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1075,6 +1095,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1128,6 +1150,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1381,10 +1405,13 @@ function save_settings() : void {
 						$errors[9]                                  = 9;
 						$continue                                   = false;
 					}
-				} elseif (gnrv($field_name) != '' && !is_valid_pathname(gnrv($field_name))) {
+				}
+
+				if ($continue && gnrv($field_name) != '' && !is_valid_pathname(gnrv($field_name))) {
 					$_SESSION['sess_error_fields'][$field_name] = $field_name;
 					$_SESSION['sess_field_values'][$field_name] = gnrv($field_name);
 					$errors[36]                                 = 36;
+					$continue                                   = false;
 				}
 
 				if ($continue) {

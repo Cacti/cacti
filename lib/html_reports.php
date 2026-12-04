@@ -476,6 +476,8 @@ function reports_form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = reports_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -1654,12 +1656,12 @@ function reports_tabs(mixed $report_id) : void {
 		foreach ($tabs as $tab => $name) {
 			print "<li class='subTab'><a class='tab" . ($tab == $current_tab ? " selected'" : "'") .
 				" href='" . htmle(CACTI_PATH_URL . get_reports_page() . '?action=edit' .
-					'&id=' . grv('id') . '&tab=' . $tab) .
+					'&id=' . (int) grv('id') . '&tab=' . $tab) .
 				"'>" . $name . '</a></li>';
 		}
 
 		if (!ierv('id')) {
-			print "<li style='float:right;position:relative;'><a class='tab' href='" . htmle(get_reports_page() . '?action=send&id=' . grv('id') . '&tab=' . grv('tab')) . "'>" . __('Send Report') . '</a></li>';
+			print "<li style='float:right;position:relative;'><a class='tab' href='" . htmle(get_reports_page() . '?action=send&id=' . (int) grv('id') . '&tab=' . rawurlencode((string) grv('tab'))) . "'>" . __('Send Report') . '</a></li>';
 		}
 
 		print '</ul></nav></div>';
