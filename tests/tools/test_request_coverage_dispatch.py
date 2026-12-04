@@ -31,7 +31,10 @@ class RequestDispatchTest(unittest.TestCase):
     def test_poller_entrypoint_change_runs_the_argument_and_query_probe(self):
         for path in ['poller.php', 'poller_commands.php', 'tests/fixtures/Core/PollerHardening.php']:
             with self.subTest(path=path):
-                self.dispatch(path, 'PollerHardening.php')
+                expected = ['PollerHardening.php']
+                if path == 'poller_commands.php':
+                    expected.append('data-query')
+                self.dispatch(path, expected)
     def test_locale_change_runs_the_document_shell_probe(self):
         self.dispatch('include/global_languages.php', 'document_direction_probe.php')
 
@@ -95,7 +98,7 @@ class RequestDispatchTest(unittest.TestCase):
     def test_data_query_change_runs_the_mariadb_coverage(self):
         for path, expected in [
                 ('lib/data_query.php', ['MessageFormatting.php', 'data-query']),
-                ('poller_commands.php', ['data-query']),
+                ('poller_commands.php', ['PollerHardening.php', 'data-query']),
                 ('tests/integration/DataQueryReindexTest.php', ['data-query']),
                 ('lib/data_query_extra.php', [])]:
             with self.subTest(path=path):
