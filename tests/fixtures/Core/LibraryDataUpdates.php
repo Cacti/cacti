@@ -24,7 +24,7 @@ foreach (['Mailer' => \Symfony\Component\Mailer\Mailer::class, 'Email' => \Symfo
 }
 
 foreach (['lib/functions.php' => ['mailer', 'repair_system_data_input_methods'], 'lib/utility.php' => ['push_out_host', 'push_out_host_field_column'],
-	'lib/data_query.php'         => ['query_snmp_host']] as $file => $functions) {
+	'lib/data_query.php'         => ['query_snmp_host', 'data_query_index_lookup', 'data_query_index_exists']] as $file => $functions) {
 	foreach ($functions as $function) {
 		\cacti_fixture_source_function($root . '/' . $file, $function, __NAMESPACE__);
 	}
@@ -73,7 +73,7 @@ function db_fetch_assoc_prepared(string $sql, array $args) : array {
 		return [['id' => 15, 'data_input_field_id' => 11]];
 	}
 
-	if (str_contains($sql, 'INNER JOIN data_input_data')) {
+	if (str_contains($sql, 'LEFT JOIN data_input_data')) {
 		return [['id' => 2, 'type_code' => 'hostname', 'value' => '', 't_value' => '']];
 	}
 

@@ -42,6 +42,10 @@ function __esc($text, ...$args) {
 function raise_message($id, $message = '', $level = 0) {
 }
 
+function is_graph_allowed($local_graph_id, $user_id = 0) {
+	return true;
+}
+
 function db_fetch_cell_prepared($sql, $params = []) {
 	if (str_contains($sql, 'SELECT user_id')) {
 		return 4;
