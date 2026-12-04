@@ -1,0 +1,1 @@
+Preserve remote collector rows and continue synchronization when a full-table source read fails

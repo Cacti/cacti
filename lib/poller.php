@@ -2109,6 +2109,68 @@ function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false
 }
 
 /**
+ * Copy the built-in tables that use unfiltered reads and full replacement.
+ * Core tables belong to the full sync only. Preserve the order within each group.
+ */
+function replicate_out_full_tables(mixed $db_conn, string $class, int $remote_poller_id) : void {
+	$table_groups = [
+		'all' => [
+			'automation_graph_rule_items',
+			'automation_graph_rules',
+			'automation_match_rule_items',
+			'automation_snmp',
+			'automation_snmp_items',
+			'automation_templates',
+			'automation_tree_rule_items',
+			'automation_tree_rules',
+			'data_input',
+			'host_template',
+			'host_template_graph',
+			'host_template_snmp_query',
+			'snmp_query',
+			'data_input_fields',
+			'poller',
+			'version'
+		],
+		'plugins' => [
+			'plugin_config',
+			'plugin_hooks',
+			'plugin_realms'
+		],
+		'auth' => [
+			'user_auth',
+			'user_auth_group',
+			'user_auth_group_members',
+			'user_auth_group_perms',
+			'user_auth_group_realm',
+			'user_auth_perms',
+			'user_auth_realm',
+			'user_auth_row_cache',
+			'login_providers'
+		]
+	];
+
+	foreach ($table_groups as $group => $tables) {
+		if ($class !== 'all' && $class !== $group) {
+			continue;
+		}
+
+		foreach ($tables as $table) {
+			$data = db_fetch_assoc('SELECT * FROM ' . $table);
+
+			if (!is_array($data)) {
+				cacti_log('WARNING: Unable to read ' . $table . ', not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+				continue;
+			}
+
+			// A successful empty read clears the remote table.
+			replicate_out_table($db_conn, $data, $table, $remote_poller_id);
+		}
+	}
+}
+
+/**
  * replicate_out - this function sends table changes from the resource
  * cache to the remote database.  This happens as a result of a full
  * sync within Cacti.
@@ -2150,104 +2212,7 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 		replicate_table_to_poller($rcnn_id, $data, 'settings');
 	}
 
-	// Core tables
-	if ($class == 'all') {
-		$data = db_fetch_assoc('SELECT * FROM automation_graph_rule_items');
-		replicate_out_table($rcnn_id, $data, 'automation_graph_rule_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_graph_rules');
-		replicate_out_table($rcnn_id, $data, 'automation_graph_rules', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_match_rule_items');
-		replicate_out_table($rcnn_id, $data, 'automation_match_rule_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_snmp');
-		replicate_out_table($rcnn_id, $data, 'automation_snmp', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_snmp_items');
-		replicate_out_table($rcnn_id, $data, 'automation_snmp_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_templates');
-		replicate_out_table($rcnn_id, $data, 'automation_templates', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_tree_rule_items');
-		replicate_out_table($rcnn_id, $data, 'automation_tree_rule_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_tree_rules');
-		replicate_out_table($rcnn_id, $data, 'automation_tree_rules', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM data_input');
-		replicate_out_table($rcnn_id, $data, 'data_input', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM host_template');
-		replicate_out_table($rcnn_id, $data, 'host_template', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM host_template_graph');
-		replicate_out_table($rcnn_id, $data, 'host_template_graph', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM host_template_snmp_query');
-		replicate_out_table($rcnn_id, $data, 'host_template_snmp_query', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM snmp_query');
-		replicate_out_table($rcnn_id, $data, 'snmp_query', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM data_input_fields');
-		replicate_out_table($rcnn_id, $data, 'data_input_fields', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM poller');
-		replicate_out_table($rcnn_id, $data, 'poller', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM version');
-		replicate_out_table($rcnn_id, $data, 'version', $remote_poller_id);
-	}
-
-	// Plugin tables
-	if ($class == 'all' || $class == 'plugins') {
-		$data = db_fetch_assoc('SELECT * FROM plugin_config');
-		replicate_out_table($rcnn_id, $data, 'plugin_config', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM plugin_hooks');
-		replicate_out_table($rcnn_id, $data, 'plugin_hooks', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM plugin_realms');
-		replicate_out_table($rcnn_id, $data, 'plugin_realms', $remote_poller_id);
-	}
-
-	// Auth tables
-	if ($class == 'all' || $class == 'auth') {
-		$data = db_fetch_assoc('SELECT * FROM user_auth');
-		replicate_out_table($rcnn_id, $data, 'user_auth', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group_members');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group_members', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group_perms');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group_perms', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group_realm');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group_realm', $remote_poller_id);
-
-		// an empty result truncates the collector's table, so never treat a failed read as one
-		$data = db_fetch_assoc('SELECT * FROM user_auth_perms');
-
-		if (is_array($data)) {
-			replicate_out_table($rcnn_id, $data, 'user_auth_perms', $remote_poller_id);
-		} else {
-			cacti_log('WARNING: Unable to read user_auth_perms, not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
-		}
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_realm');
-		replicate_out_table($rcnn_id, $data, 'user_auth_realm', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_row_cache');
-		replicate_out_table($rcnn_id, $data, 'user_auth_row_cache', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM login_providers');
-		replicate_out_table($rcnn_id, $data, 'login_providers', $remote_poller_id);
-	}
+	replicate_out_full_tables($rcnn_id, $class, $remote_poller_id);
 
 	if ($class == 'all' || $class == 'data') {
 		$data = db_fetch_assoc_prepared('SELECT hsq.*
