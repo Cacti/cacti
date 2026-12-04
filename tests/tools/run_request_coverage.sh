@@ -101,6 +101,8 @@ run_php_probe tests/fixtures/BoostBulkDrainCoverage.php '^(poller_boost\.php|lib
 
 run_php_probe tests/fixtures/SsFpingLostProbeCoverage.php '^(scripts/ss_fping\.php|tests/fixtures/SsFpingLostProbeCoverage\.php)'
 
+run_php_probe tests/fixtures/DsstatsHourlyRollupCoverage.php '^(poller_dsstats\.php|tests/fixtures/DsstatsHourlyRollupCoverage\.php)'
+
 run_php_probe tests/fixtures/UserAdministrationAuditCoverage.php '^(user_admin\.php|lib/functions\.php|tests/fixtures/UserAdministrationAudit)'
 
 run_php_probe tests/fixtures/PermissionCacheResetCoverage.php '^(user_admin\.php|user_group_admin\.php|lib/auth\.php|tests/fixtures/PermissionCacheResetCoverage\.php)'
@@ -144,6 +146,7 @@ run_php_probe tests/Unit/fixtures/graph_group_probe.php '^(lib/functions\.php|te
 run_probe tests/e2e/basic_auth_identity_docker.sh '^(include/(auth|global)\.php|lib/auth\.php|tests/e2e/basic_auth_identity_docker\.sh)' 18392
 
 run_php_probe tests/fixtures/Core/DataInputCommand.php '^(data_input\.php|lib/(functions|import)\.php|tests/fixtures/Core/DataInputCommand\.php)'
+run_php_probe tests/fixtures/Core/AuthHardeningMatrix.php '^(auth_2fa\.php|lib/auth\.php|lib/Auth/(LocalAuthLoginProvider|SamlLoginProvider)\.php|tests/fixtures/(Core/AuthHardeningMatrix|AuthProviderHardeningProbe|AuthSecondFactorBootstrap|AuthSecondFactorProbe)\.php)'
 run_php_probe tests/fixtures/Core/FilterActionCoverage.php '^(lib/html_filter\.php|tests/fixtures/Core/FilterActionCoverage\.php)'
 run_php_probe tests/Unit/fixtures/document_direction_probe.php '^(include/global_languages\.php|include/top_general_header\.php|lib/auth\.php|tests/Unit/fixtures/(document_direction_probe|i18n_probe_bootstrap)\.php)'
 
@@ -187,6 +190,18 @@ done
 run_php_probe tests/fixtures/Core/RealtimeDocumentShell.php '^(graph_realtime\.php|tests/fixtures/Core/RealtimeDocumentShell\.php)$' disabled
 
 run_php_probe tests/fixtures/Core/AdministrationHardening.php '^((settings|user_group_admin)\.php|cli/add_perms\.php|include/auth\.php|tests/fixtures/Core/AdministrationHardening\.php)$'
+
+management_save_files='^((sites)\.php|lib/(api_device|variables)\.php|tests/fixtures/Core/ManagementSave\.php)$'
+for scenario in device-invalid device-save-failure device-disable device-migrate device-unchanged limited-titles site-rename site-notes site-save-failure site-delete site-delete-failure site-rename-lookup-failure site-delete-lookup-failure; do
+	run_php_probe tests/fixtures/Core/ManagementSave.php "$management_save_files" "$scenario" > /dev/null
+done
+run_php_probe tests/fixtures/Core/SnmpWalkOidGuard.php '^(lib/(snmp|poller)\.php|tests/fixtures/Core/SnmpWalkOidGuard\.php)$' > /dev/null
+run_php_probe tests/fixtures/Core/Rrd/XportLegends.php '^(lib/rrd\.php|tests/fixtures/Core/Rrd/XportLegends\.php)$' > /dev/null
+query_host_partitions_files='^(scripts/query_host_partitions\.php|tests/fixtures/Core/QueryHostPartitions\.php)$'
+run_php_probe tests/fixtures/Core/QueryHostPartitions.php "$query_host_partitions_files" total 4096 100 > /dev/null
+run_php_probe tests/fixtures/Core/QueryHostPartitions.php "$query_host_partitions_files" used 4096 U > /dev/null
+run_php_probe tests/fixtures/Core/QueryHostPartitions.php "$query_host_partitions_files" total '' 100 > /dev/null
+run_php_probe tests/fixtures/Core/QueryHostPartitions.php "$query_host_partitions_files" description '' /var > /dev/null
 
 script_server_loop_files='^(script_server\.php|tests/fixtures/Core/ScriptServerRequestLoop\.php)$'
 run_php_probe tests/fixtures/Core/ScriptServerRequestLoop.php "$script_server_loop_files" work
