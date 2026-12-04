@@ -736,11 +736,11 @@ function discoverDevices(int $network_id, int $thread) : bool {
 						$host_id = 0;
 
 						if ($snmp_sysName != '') {
-							$hostname = gethostbyaddr($device['ip_address']);
+							/* gethostbyaddr() returns false only for a malformed address,
+							 * and addresses failing FILTER_VALIDATE_IP were skipped above */
+							$hostname = (string) gethostbyaddr($device['ip_address']);
 
-							if ($hostname === false) {
-								$hostname = $device['ip_address'];
-							} elseif ($hostname !== $device['ip_address'] && str_contains($hostname, '.')) {
+							if ($hostname !== $device['ip_address'] && str_contains($hostname, '.')) {
 								$hostname = strstr($hostname, '.', true);
 							}
 
