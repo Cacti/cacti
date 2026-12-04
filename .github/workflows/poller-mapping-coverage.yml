@@ -12,6 +12,8 @@ on:
       - 'tests/Unit/DataCollection/Poller/KilledProcessDbConnectionTest.php'
       - 'tests/fixtures/Core/Poller/KilledProcessDbConnection.php'
       - 'tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php'
+      - 'tests/fixtures/Core/EscapingSinks.php'
+      - 'tests/fixtures/Core/RrdInfoHtmlEscape.php'
       - 'tests/Helpers/IsolatedProbe.php'
       - 'tests/Unit/PollerMappingCacheTest.php'
       - 'tests/fixtures/PollerMappingCache.php'
@@ -99,6 +101,8 @@ jobs:
           php tests/fixtures/PollerMappingCache.php
           php tests/fixtures/PollerMappingCache.php retry
           php tests/fixtures/Core/SnmpWalkOidGuard.php
+          php tests/fixtures/Core/EscapingSinks.php
+          php tests/fixtures/Core/RrdInfoHtmlEscape.php
       - name: Capture process registry coverage
         env:
           XDEBUG_MODE: coverage

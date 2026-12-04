@@ -7,6 +7,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
+require_once dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 /*
