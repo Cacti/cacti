@@ -45,7 +45,8 @@ require $root . '/include/csrf.php';
 class_alias(\CactiCsrfGuard::class, __NAMESPACE__ . '\\CactiCsrfGuard');
 
 foreach (['include/csrf.php' => ['csrf_check', 'csrf_require_post'], 'lib/auth.php' => ['cacti_authorize_resource'],
-	'lib/functions.php'         => ['sanitize_uri', 'is_urlencoded', 'filter_value', 'cacti_js_encode'], 'lib/reports.php' => ['reports_remove_history'],
+	'lib/functions.php'         => ['sanitize_uri', 'is_urlencoded', 'filter_value', 'cacti_js_encode', 'array_rekey'], 'lib/reports.php' => ['reports_remove_history'],
+	'graphs_new.php'            => ['create_graphs_new_filter'],
 	'tree.php'                  => ['tree_require_edit_permission', 'tree_require_item_edit_permission', 'tree_dnd', 'set_host_sort_type', 'set_branch_sort_type'],
 	'auth_profile.php'          => ['settings_javascript']] as $file => $functions) {
 	foreach ($functions as $function) {
@@ -152,6 +153,13 @@ function db_execute(string $sql) : void {
 	$GLOBALS['queries'][] = $sql;
 }
 
+function api_plugin_hook(string $hook) : void {
+}
+
+function read_user_setting(string $name, mixed $default = '') : mixed {
+	return $default;
+}
+
 function cacti_sizeof(mixed $data) : int {
 	return is_countable($data) ? count($data) : 0;
 }
@@ -207,8 +215,9 @@ if (($argv[1] ?? '') === 'denied' || ($argv[1] ?? '') === 'reorder') {
 	throw new \RuntimeException('Reorder did not end the response');
 }
 
-foreach (['auth_profile.php' => 'logout_everywhere', 'automation_templates.php' => 'exitonchange', 'graphs.php' => 'ajax_dnd',
-	'graph_templates.php'       => 'input_remove', 'data_debug.php' => 'purge', 'utilities.php' => 'purge_snmpagent_events'] as $page => $action) {
+foreach ([['auth_profile.php', 'logout_everywhere'], ['automation_templates.php', 'exitonchange'], ['graphs.php', 'ajax_dnd'],
+	['graph_templates.php', 'input_remove'], ['data_debug.php', 'purge'], ['data_debug.php', 'runall'], ['utilities.php', 'purge_snmpagent_events'],
+	['graphs_new.php', 'query_reload'], ['settings.php', 'send_test']] as [$page, $action]) {
 	$_REQUEST = ['action' => $action];
 	$before   = $GLOBALS['token_checks'];
 	$guard    = "/^(if \\(in_array\\(grv\\('action'\\), \\[[^]]*\\], true\\)\\) \\{\\s*csrf_require_post\\(\\);\\s*\\})/m";
@@ -219,6 +228,35 @@ foreach (['auth_profile.php' => 'logout_everywhere', 'automation_templates.php' 
 	run_controller($page, $guard);
 	check($GLOBALS['token_checks'] === $before, 'Viewing a page required a mutation token');
 }
+// The Save button posts its filter, so it must carry a callback and no GET address.
+$save = create_graphs_new_filter([], [])['buttons']['save'];
+check(!isset($save['url']) && str_contains($save['callback'], 'postUrl') && str_contains($save['callback'], 'csrfMagicToken'), 'The Save filter button does not post its request');
+
+check(str_contains($save['callback'], "rows: $('#rows').val()") && str_contains($save['callback'], "graph_type: $('#graph_type').val()"), 'The Save filter button does not send the filter fields it stores');
+
+// The page scripts that save the defaults and send the test email must post the token.
+$script = (static function (string $region) : string {
+	$snmp_query = ['id' => 7];
+	$script     = '';
+	require $region;
+
+	return $script;
+})(\cacti_fixture_source_region($root . '/graphs_new.php', '/(\\$script \\.= "\\$\\(\'\\.default\'\\)\\.click.*?;)\\n/s', __NAMESPACE__));
+check(str_contains($script, "\$.post('graphs_new.php?action=ajax_save&query=7'") && str_contains($script, 'csrfMagicToken'), 'Saving the default did not post its request');
+
+$reload = (static function (string $region) : string {
+	$script = '';
+	require $region;
+
+	return $script;
+})(\cacti_fixture_source_region($root . '/graphs_new.php', '/(\\$script \\.= "\\$\\(function\\(\\) \\{\\s*\\$\\(\'\\[id\\^=.*?\\}\\);";)/s', __NAMESPACE__));
+check(str_contains($reload, "window.postUrl({url:'graphs_new.php?action=query_reload&id='") && str_contains($reload, 'csrfMagicToken'), 'Reloading a data query did not post its request');
+
+ob_start();
+require \cacti_fixture_source_region($root . '/settings.php', "/(\\?> \\+ '<\\/div>'\\);\\s*initMail\\(\\);.*?<\\?php print json_encode\\(__\\('Test Email Results'\\)\\); \\?>)/s", __NAMESPACE__);
+$mail = (string) ob_get_clean();
+check(str_contains($mail, '$.post("settings.php?action=send_test", {__csrf_magic: csrfMagicToken})'), 'The test email did not post its request');
+
 $_REQUEST = ['action' => 'purge'];
 run_controller('data_debug.php', "/^(if \\(grv\\('action'\\) === 'purge'\\) \\{[^}]+\\})/m");
 run_controller('utilities.php', "/case 'purge_snmpagent_events':\\s*(db_execute\\(.*?srv\\('clear', true\\);)/s");
