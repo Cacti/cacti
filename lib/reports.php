@@ -973,15 +973,43 @@ function reports_generate_history_html(int $history_id, int $output = REPORTS_OU
 	return '';
 }
 
+/**
+ * reports_remove_history - remove one stored report history row
+ *
+ * The owner check is made against the report the history row itself belongs
+ * to, never against a caller supplied report id, so the history of one report
+ * cannot be removed by quoting the id of a report the caller owns.
+ *
+ * @param int $history_id The id of the reports_log row to remove
+ * @param int $report_id  When not 0, the report the history row must belong to.
+ *                        The report is always resolved from the history row.
+ *
+ * @return void
+ */
 function reports_remove_history(int $history_id, int $report_id = 0) : void {
-	$report = db_fetch_row_prepared('SELECT r.*, rl.source_id
-		FROM reports_log AS rl
-		INNER JOIN reports AS r ON r.id = rl.source_id
-		WHERE rl.id = ? AND rl.source = ?', [$history_id, 'reports']);
+	$history = db_fetch_row_prepared('SELECT source, source_id
+		FROM reports_log
+		WHERE id = ?',
+		[$history_id]);
 
-	if (is_array($report) && cacti_sizeof($report) && reports_owner_authorized($report['user_id']) &&
-		($report_id === 0 || (int) $report['source_id'] === $report_id)) {
-		db_execute_prepared('DELETE FROM reports_log WHERE id = ? AND source = ? AND source_id = ?', [$history_id, 'reports', $report['source_id']]);
+	$report = false;
+
+	if (is_array($history) && cacti_sizeof($history) && $history['source'] === 'reports') {
+		$report = db_fetch_row_prepared('SELECT *
+			FROM reports
+			WHERE id = ?',
+			[$history['source_id']]);
+	}
+
+	// A report id from the caller must name the report this history row belongs to.
+	if (!is_array($report) || !cacti_sizeof($report) || ($report_id !== 0 && (int) $history['source_id'] !== $report_id)) {
+		raise_message('remove_error', __('The report history entry could not be found.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
+	if ((int) $_SESSION[SESS_USER_ID] > 0 && (is_reports_admin() || (int) $report['user_id'] === (int) $_SESSION[SESS_USER_ID])) {
+		db_execute_prepared("DELETE FROM reports_log WHERE id = ? AND source = 'reports'", [$history_id]);
 
 		raise_message('remove_message', __('Report \'%s\' History Removed by user \'%s\' or a Report Administrator can remove the report.', $report['name'], get_username($_SESSION[SESS_USER_ID])), MESSAGE_LEVEL_INFO);
 	} else {

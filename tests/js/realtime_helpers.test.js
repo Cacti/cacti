@@ -62,3 +62,43 @@ test('countRealtimeGraphs counts only the active entries', () => {
 	assert.equal(countRealtimeGraphs(), 3);
 	assert.equal(load('countRealtimeGraphs', { realtimeArray: {} })(), 0);
 });
+
+test('getRealtimeSize reads the selected percentage, or null without a control (#7344)', () => {
+	const size = (value) => load('getRealtimeSize', { $: () => ({ val: () => value }), Number })();
+
+	assert.equal(size('50'), 50);
+	assert.equal(size('100'), 100);
+	assert.equal(size(null), null);
+	assert.equal(size(undefined), null);
+});
+
+test('inline realtime refreshes omit the size when no control exists (#7344)', () => {
+	const grapher = extractFunction('realtimeGrapher');
+
+	assert.match(grapher, /sizeOption\s*=\s*size == null \? '' : `&size=\$\{size\}`/);
+	assert.match(grapher, /&count=\$\{count\}\$\{sizeOption\}/);
+	assert.doesNotMatch(realtimeSource, /size = 100;/);
+});
+
+test('the shared Preview and Tree realtime filter offers the persisted size (#7344)', () => {
+	const source = fs.readFileSync(path.join(__dirname, '..', '..', 'lib', 'html_graph.php'), 'utf8');
+	const start = source.indexOf('function inject_realtime_form(');
+	const form = source.slice(start, source.indexOf('\n}\n', start));
+
+	assert.notEqual(start, -1);
+	assert.match(form, /cacti_sanitize_realtime_size\(\$_SESSION\['sess_realtime_size'\] \?\? read_user_setting\('realtime_size'\)\)/);
+	assert.match(form, /<select name='size' id='size' onChange='realtimeGrapher\(\)'/);
+	assert.match(form, /foreach \(\$realtime_sizes as \$size => \$text\)/);
+});
+
+test('graph_realtime.php validates sizes against the shared list and 50 percent default (#7344)', () => {
+	const root = path.join(__dirname, '..', '..');
+	const arrays = fs.readFileSync(path.join(root, 'include', 'global_arrays.php'), 'utf8');
+	const endpoint = fs.readFileSync(path.join(root, 'graph_realtime.php'), 'utf8');
+
+	assert.match(arrays, /\$realtime_default_size = 50;/);
+	assert.doesNotMatch(endpoint, /read_user_setting\('realtime_size', 100\)/);
+	assert.doesNotMatch(endpoint, /\$sizes = \[/);
+	assert.match(endpoint, /foreach \(\$realtime_sizes as \$key => \$value\)/);
+	assert.equal((endpoint.match(/\$size = cacti_sanitize_realtime_size\(grv\('size'\)\);/g) || []).length, 2);
+});

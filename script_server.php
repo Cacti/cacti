@@ -293,6 +293,13 @@ while (1) {
 				$allowed_roots[] = CACTI_PATH_SCRIPTS;
 			}
 
+			/* set this variable so the calling script can determine if it was
+			 * called by the script server or stand-alone, and so the quit
+			 * request stays silent once the poller has sent work. A request
+			 * for an already-loaded function skips the include below, so it
+			 * must be set on every request. */
+			$called_by_script_server = true;
+
 			// validate the existence of the function, and include if applicable
 			if (!function_exists($function)) {
 				/* Validate the include path unconditionally. Built-ins like
@@ -325,12 +332,6 @@ while (1) {
 					if (CACTI_SERVER_OS == 'win32') {
 						$include_file = cacti_strtolower($include_file);
 					}
-
-					/**
-					 * set this variable so the calling script can determine if it was called
-					 * by the script server or stand-alone
-					 */
-					$called_by_script_server = true;
 
 					// turn on output buffering to avoid problems with nasty scripts
 					ob_start();
