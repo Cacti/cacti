@@ -563,6 +563,46 @@ test('graceful shutdown completes worker finalization before returning', functio
 	}
 });
 
+test('a worker that stays silent on quit is shut down as a normal exit', function () {
+	global $config;
+
+	// Once the poller has sent work, the Script Server exits on quit without a reply (#9100),
+	// so shutdown must neither wait for one nor report the worker as failed.
+	$marker   = tempnam(sys_get_temp_dir(), 'cacti-worker-silent-quit-');
+	$logfile  = tempnam(sys_get_temp_dir(), 'cacti-worker-silent-quit-log-');
+	$saved    = $config[OPTIONS_CLI];
+	$process  = false;
+	$pipes    = false;
+	$code     = 'register_shutdown_function(static function () { fwrite(STDERR, str_repeat("x", 262144)); usleep(50000); file_put_contents($GLOBALS["argv"][1], "complete"); });'
+		. 'fwrite(STDOUT, "ready\\n"); fflush(STDOUT);'
+		. 'while (($line = fgets(STDIN)) !== false) { if (trim($line) === "quit") { exit; } }';
+
+	$config[OPTIONS_CLI]['path_cactilog']          = $logfile;
+	$config[OPTIONS_CLI]['log_destination']        = 1;
+	$config[OPTIONS_CLI]['selective_debug']        = '';
+	$config[OPTIONS_CLI]['selective_plugin_debug'] = '';
+	$config[OPTIONS_CLI]['log_verbosity']          = POLLER_VERBOSITY_LOW;
+
+	try {
+		$process = proc_open([PHP_BINARY, '-r', $code, $marker], script_server_process_descriptors(), $pipes);
+		expect(is_resource($process))->toBeTrue();
+		$healthy = true;
+		expect(script_server_read_response($pipes, $process, $healthy, 2.0))->toBe('ready');
+		$start = hrtime(true);
+		script_server_close($process, $pipes);
+		expect(file_get_contents($marker))->toBe('complete')
+			->and((hrtime(true) - $start) / 1000000000)->toBeLessThan(3.0)
+			->and($process)->toBeFalse()
+			->and($pipes)->toBeFalse()
+			->and((string) file_get_contents($logfile))->not->toContain('WARNING');
+	} finally {
+		$config[OPTIONS_CLI] = $saved;
+		script_server_close($process, $pipes, false);
+		unlink($marker);
+		unlink($logfile);
+	}
+});
+
 test('an acknowledged worker that never exits is still retired within the shutdown budget', function () {
 	$process = false;
 	$pipes   = false;

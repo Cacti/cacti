@@ -455,22 +455,23 @@ function script_server_close(mixed &$process, array|false &$pipes, bool $gracefu
 		@fwrite($pipes[0], "quit\r\n");
 		@fflush($pipes[0]);
 
+		// A worker that has served work exits on quit without a reply, and an
+		// idle one acknowledges it first, so no reply is awaited: any output is
+		// drained below with the rest of the shutdown output.
 		if (is_resource($process) && isset($pipes[1], $pipes[2]) && is_resource($pipes[1]) && is_resource($pipes[2])) {
-			$healthy  = true;
-			$response = script_server_read_response($pipes, $process, $healthy, 1.0);
+			@stream_set_blocking($pipes[1], false);
+			@stream_set_blocking($pipes[2], false);
 
-			if ($healthy && $response !== false) {
-				$pending = [1 => $pipes[1], 2 => $pipes[2]];
-			}
+			$pending = [1 => $pipes[1], 2 => $pipes[2]];
 		}
 	}
 
 	if (is_resource($process)) {
 		$status = proc_get_status($process);
 
-		// The acknowledgment precedes database close and shutdown callbacks.
-		// Let them finish within the original shutdown budget, draining both
-		// streams so final output cannot deadlock the worker.
+		// Let database close and shutdown callbacks finish within the
+		// original shutdown budget, draining both streams so final output
+		// cannot deadlock the worker.
 		while ($pending && $status !== false && $status['running'] && hrtime(true) < $deadline) {
 			$read      = $pending;
 			$write     = $except = null;
@@ -483,7 +484,10 @@ function script_server_close(mixed &$process, array|false &$pipes, bool $gracefu
 			}
 
 			if ($ready === false) {
-				break;
+				// Windows cannot select() anonymous pipes. Both streams are
+				// non-blocking, so polling them here cannot stall shutdown.
+				$read = $pending;
+				usleep((int) min(10000, max(1, intdiv($remaining, 1000))));
 			}
 
 			foreach ($read as $key => $pipe) {
