@@ -916,66 +916,6 @@ function api_tree_valid_parent(int $tree_id, int $parent) : bool {
 }
 
 /**
- * api_tree_sort_batch - defer branch sorting while many leaves are created. Only the
- * affected parents are kept, not every created leaf, and large mixed-tree batches
- * are flushed in chunks.
- *
- * @param string $operation One of 'begin', 'queue' or 'end'. Batches may nest.
- * @param int    $leaf_id   The ID of the created leaf ('queue' only).
- * @param int    $tree_id   The ID of the leaf's tree ('queue' only).
- * @param int    $parent    The ID of the leaf's parent ('queue' only).
- *
- * @return bool For 'queue', false when no batch is open and the caller must sort.
- */
-function api_tree_sort_batch(string $operation, int $leaf_id = 0, int $tree_id = 0, int $parent = 0) : bool {
-	static $depth   = 0;
-	static $parents = [];
-
-	if ($operation == 'begin') {
-		$depth++;
-
-		return true;
-	}
-
-	if ($operation == 'queue') {
-		if (!$depth) {
-			return false;
-		}
-
-		$parents[$tree_id . ':' . $parent] = [$tree_id, $parent];
-
-		if (cacti_sizeof($parents) < 256) {
-			return true;
-		}
-	} elseif ($operation == 'end') {
-		$depth = max(0, $depth - 1);
-
-		if ($depth) {
-			return true;
-		}
-	}
-
-	$pending = $parents;
-	$parents = [];
-
-	foreach ($pending as $branch) {
-		// The last inserted leaf may have been deleted before this batch finishes.
-		$leaf = db_fetch_cell_prepared('SELECT id
-			FROM graph_tree_items
-			WHERE graph_tree_id = ?
-			AND parent = ?
-			LIMIT 1',
-			$branch);
-
-		if ($leaf) {
-			api_tree_sort_branch($leaf, $branch[0], true, false);
-		}
-	}
-
-	return true;
-}
-
-/**
  * Saves the tree object and then resorts the tree
  *
  * @param int    $id                  The ID of the tree item.
@@ -1072,6 +1012,9 @@ int $host_id, int $site_id, int $host_grouping_type, int $sort_children_type, bo
 
 			if ($tree_item_id) {
 				raise_message(1);
+
+				// Sorted under the tree's write lock, so concurrent saves cannot interleave positions.
+				api_tree_sort_branch($tree_item_id, $tree_id, true, false);
 			} else {
 				raise_message(2);
 			}
@@ -1086,11 +1029,6 @@ int $host_id, int $site_id, int $host_grouping_type, int $sort_children_type, bo
 		}
 	} finally {
 		api_tree_release_write_lock($tree_id);
-	}
-
-	// A batch may flush several trees, so do not hold this tree's lock while sorting.
-	if ($tree_item_id > 0 && (!empty($id) || !api_tree_sort_batch('queue', $tree_item_id, $tree_id, $parent_tree_item_id))) {
-		api_tree_sort_branch($tree_item_id, $tree_id);
 	}
 
 	return $tree_item_id > 0 ? $tree_item_id : false;

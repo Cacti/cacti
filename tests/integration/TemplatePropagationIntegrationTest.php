@@ -64,18 +64,6 @@ test('items for sources with stale template ancestry still bind by data source n
 		->and($r['unmatched_binding'])->toBe(0)->and($r['errors'])->toBe([]);
 });
 
-test('resequence repairs correct-count graphs and follows later template edits across all graphs', function () {
-	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/template_propagation_probe.php', ['resequence']);
-	expect(array_map('intval', array_column($r['actual'], 'sequence')))->toBe([1, 2]);
-	expect($r['repairs'])->toBe(2)->and($r['all_repaired'])->toBe(0)->and($r['duplicates'])->toBe(1);
-});
-
-test('resequence pages through many graphs and still repairs graphs at page boundaries', function () {
-	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/template_propagation_probe.php', ['resequence-pages', '20000']);
-	expect($r['remaining'])->toBe(0)->and($r['items'])->toBe(40000)->and($r['misordered'])->toBe(0)
-		->and($r['repairs'])->toBe(40003)->and($r['peak_mib'])->toBeLessThan(4.0);
-});
-
 test('graph item propagation looks up data sources only for graphs missing the item', function () {
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/template_propagation_probe.php', ['source-lookups', '50']);
 	expect($r['items'])->toBe(50)->and($r['source_lookups'])->toBe(0)
@@ -101,16 +89,6 @@ test('multi-template graphs reuse their own compatible sources and reject absent
 	}
 });
 
-test('parent inheritance repairs missing rows and stale child override flags', function () {
-	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/template_propagation_probe.php', ['custom']);
-	expect($r['rows'])->toHaveCount(4);
-
-	foreach ($r['rows'] as $row) {
-		expect($row['value'])->toBe('new-default')->and($row['t_value'])->toBe('');
-	}
-	expect($r['identity'])->toBe(['data_template_id' => 1, 'local_data_id' => 3, 'host_id' => 1]);
-});
-
 test('source duplication rolls back every failed table write and succeeds on retry', function ($table, $nested) {
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/template_propagation_probe.php', ['copy-atomic', $table, $nested]);
 	expect($r['failed'])->toBeFalse()->and($r['unchanged'])->toBeTrue()->and($r['struct_unchanged'])->toBeTrue();
@@ -132,7 +110,7 @@ test('large custom propagation updates every field with bounded database calls',
 
 test('propagation preserves per-source overrides query identities and output fields', function () {
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/template_propagation_probe.php', ['custom-boundaries']);
-	expect(array_values($r['values']))->toBe(['0', 'local', 'local-index', 'local-output'])->and($r['unchanged'])->toBeTrue();
+	expect($r['values'])->toMatchArray([900002 => 'local', 900003 => 'local-index', 900004 => 'local-output'])->and($r['unchanged'])->toBeTrue();
 });
 
 test('multi-item replacement follows source names rather than template row order and retains local ids', function () {

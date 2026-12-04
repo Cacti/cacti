@@ -2712,89 +2712,80 @@ function automation_hook_graph_create_tree(array $data) : array {
  * @param int $snmp_query_id The ID of the SNMP query to be executed.
  */
 function automation_execute_data_query(int $host_id, int $snmp_query_id) : void {
-	include_once(CACTI_PATH_LIBRARY . '/api_tree.php');
+	$function = automation_function_with_pid(__FUNCTION__);
 
-	// Sort each affected tree branch once after all of this query's graphs are placed
-	api_tree_sort_batch('begin');
+	cacti_log($function . ' Device[' . $host_id . "] - start - data query: $snmp_query_id", false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
-	try {
-		$function = automation_function_with_pid(__FUNCTION__);
+	$rules = db_fetch_row_prepared('SELECT atr.*
+		FROM automation_templates_rules AS atr
+		INNER JOIN automation_templates AS at
+		ON atr.template_id = at.id
+		INNER JOIN host AS h
+		ON at.host_template = h.host_template_id
+		WHERE h.id = ?
+		AND rule_type = 1',
+		[$host_id]);
 
-		cacti_log($function . ' Device[' . $host_id . "] - start - data query: $snmp_query_id", false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
+	// see if this is a new style automation or legacy
+	if (cacti_sizeof($rules)) {
+		$sql = 'SELECT agr.id, agr.name,
+			agr.snmp_query_id, agr.graph_type_id
+			FROM automation_graph_rules AS agr
+			INNER JOIN automation_templates_rules AS atr
+			ON agr.id = atr.rule_id
+			AND atr.rule_type = 1
+			INNER JOIN host_snmp_query AS hsq
+			ON agr.snmp_query_id = hsq.snmp_query_id
+			WHERE agr.snmp_query_id = ?
+			AND hsq.host_id = ?
+			AND enabled = "on"';
+	} else {
+		$sql = 'SELECT agr.id, agr.name,
+			agr.snmp_query_id, agr.graph_type_id
+			FROM automation_graph_rules AS agr
+			INNER JOIN host_snmp_query AS hsq
+			ON agr.snmp_query_id = hsq.snmp_query_id
+			WHERE agr.snmp_query_id = ?
+			AND hsq.host_id = ?
+			AND enabled = "on"';
+	}
 
-		$rules = db_fetch_row_prepared('SELECT atr.*
-			FROM automation_templates_rules AS atr
-			INNER JOIN automation_templates AS at
-			ON atr.template_id = at.id
-			INNER JOIN host AS h
-			ON at.host_template = h.host_template_id
-			WHERE h.id = ?
-			AND rule_type = 1',
-			[$host_id]);
+	$rules = db_fetch_assoc_prepared($sql, [$snmp_query_id, $host_id]);
 
-		// see if this is a new style automation or legacy
-		if (cacti_sizeof($rules)) {
-			$sql = 'SELECT agr.id, agr.name,
-				agr.snmp_query_id, agr.graph_type_id
-				FROM automation_graph_rules AS agr
-				INNER JOIN automation_templates_rules AS atr
-				ON agr.id = atr.rule_id
-				AND atr.rule_type = 1
-				INNER JOIN host_snmp_query AS hsq
-				ON agr.snmp_query_id = hsq.snmp_query_id
-				WHERE agr.snmp_query_id = ?
-				AND hsq.host_id = ?
-				AND enabled = "on"';
-		} else {
-			$sql = 'SELECT agr.id, agr.name,
-				agr.snmp_query_id, agr.graph_type_id
-				FROM automation_graph_rules AS agr
-				INNER JOIN host_snmp_query AS hsq
-				ON agr.snmp_query_id = hsq.snmp_query_id
-				WHERE agr.snmp_query_id = ?
-				AND hsq.host_id = ?
-				AND enabled = "on"';
-		}
+	cacti_log($function . ' Device[' . $host_id . '] - sql: ' . str_replace("\t", '', str_replace("\n", ' ', $sql)) . ' - found: ' . cacti_sizeof($rules), false, 'AUTOM8 TRACE', POLLER_VERBOSITY_DEBUG);
 
-		$rules = db_fetch_assoc_prepared($sql, [$snmp_query_id, $host_id]);
+	if (!cacti_sizeof($rules)) {
+		return;
+	}
 
-		cacti_log($function . ' Device[' . $host_id . '] - sql: ' . str_replace("\t", '', str_replace("\n", ' ', $sql)) . ' - found: ' . cacti_sizeof($rules), false, 'AUTOM8 TRACE', POLLER_VERBOSITY_DEBUG);
+	// now walk all rules and create graphs
+	if (cacti_sizeof($rules)) {
+		foreach ($rules as $rule) {
+			cacti_log($function . ' Device[' . $host_id . '] - rule=' . $rule['id'] . ' name: ' . $rule['name'], false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
-		if (!cacti_sizeof($rules)) {
-			return;
-		}
+			// build magic query, for matching hosts JOIN tables host and host_template
+			$sql_query = 'SELECT h.id AS host_id, h.hostname,
+				h.description, ht.name AS host_template_name
+				FROM host AS h
+				LEFT JOIN host_template AS ht
+				ON h.host_template_id = ht.id';
 
-		// now walk all rules and create graphs
-		if (cacti_sizeof($rules)) {
-			foreach ($rules as $rule) {
-				cacti_log($function . ' Device[' . $host_id . '] - rule=' . $rule['id'] . ' name: ' . $rule['name'], false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
+			// get the WHERE clause for matching hosts
+			$sql_filter = build_matching_objects_filter($rule['id'], AUTOMATION_RULE_TYPE_GRAPH_MATCH);
 
-				// build magic query, for matching hosts JOIN tables host and host_template
-				$sql_query = 'SELECT h.id AS host_id, h.hostname,
-					h.description, ht.name AS host_template_name
-					FROM host AS h
-					LEFT JOIN host_template AS ht
-					ON h.host_template_id = ht.id';
+			// now we build up a new query for counting the rows
+			$rows_query = $sql_query . ' WHERE (' . $sql_filter . ') AND h.id=' . $host_id . ' AND h.deleted = ""';
 
-				// get the WHERE clause for matching hosts
-				$sql_filter = build_matching_objects_filter($rule['id'], AUTOMATION_RULE_TYPE_GRAPH_MATCH);
+			$hosts = db_fetch_assoc($rows_query, false);
 
-				// now we build up a new query for counting the rows
-				$rows_query = $sql_query . ' WHERE (' . $sql_filter . ') AND h.id=' . $host_id . ' AND h.deleted = ""';
+			cacti_log($function . ' Device[' . $host_id . '] - create sql: ' . str_replace("\n",' ', $rows_query) . ' matches: ' . cacti_sizeof($hosts), false, 'AUTOM8 TRACE', POLLER_VERBOSITY_DEBUG);
 
-				$hosts = db_fetch_assoc($rows_query, false);
-
-				cacti_log($function . ' Device[' . $host_id . '] - create sql: ' . str_replace("\n",' ', $rows_query) . ' matches: ' . cacti_sizeof($hosts), false, 'AUTOM8 TRACE', POLLER_VERBOSITY_DEBUG);
-
-				if (!cacti_sizeof($hosts)) {
-					continue;
-				}
-
-				create_dq_graphs($host_id, $snmp_query_id, $rule);
+			if (!cacti_sizeof($hosts)) {
+				continue;
 			}
+
+			create_dq_graphs($host_id, $snmp_query_id, $rule);
 		}
-	} finally {
-		api_tree_sort_batch('end');
 	}
 }
 
@@ -4694,75 +4685,66 @@ function ping_netbios_name(string $ip, int $timeout_ms = 1000) : mixed {
  * @param int $host_id - The ID of the host device to update.
  */
 function automation_update_device(int $host_id) : void {
-	include_once(CACTI_PATH_LIBRARY . '/api_tree.php');
+	$function = automation_function_with_pid(__FUNCTION__);
+	cacti_log($function . ' Device[' . $host_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_MEDIUM);
 
-	// Sort each affected tree branch once after all of this device's graphs are placed
-	api_tree_sort_batch('begin');
+	/* select all graph templates associated with this host, but exclude those where
+	 * a graph already exists (table graph_local has a known entry for this host/template) */
+	$sql = 'SELECT gt.*
+		FROM graph_templates AS gt
+		INNER JOIN host_graph AS hg
+		ON gt.id=hg.graph_template_id
+		WHERE hg.host_id=' . $host_id . '
+		AND gt.id NOT IN (
+			SELECT gl.graph_template_id
+			FROM graph_local AS gl
+			INNER JOIN graph_templates_graph AS gtg
+			ON gtg.local_graph_id = gl.id
+			WHERE host_id=' . $host_id . '
+		)';
 
-	try {
-		$function = automation_function_with_pid(__FUNCTION__);
-		cacti_log($function . ' Device[' . $host_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_MEDIUM);
+	$graph_templates = db_fetch_assoc($sql);
 
-		/* select all graph templates associated with this host, but exclude those where
-		 * a graph already exists (table graph_local has a known entry for this host/template) */
-		$sql = 'SELECT gt.*
-			FROM graph_templates AS gt
-			INNER JOIN host_graph AS hg
-			ON gt.id=hg.graph_template_id
-			WHERE hg.host_id=' . $host_id . '
-			AND gt.id NOT IN (
-				SELECT gl.graph_template_id
-				FROM graph_local AS gl
-				INNER JOIN graph_templates_graph AS gtg
-				ON gtg.local_graph_id = gl.id
-				WHERE host_id=' . $host_id . '
-			)';
+	cacti_log($function . ' Device[' . $host_id . '], sql: ' . str_replace("\n",' ', $sql), true, 'AUTOM8 TRACE', POLLER_VERBOSITY_DEBUG);
 
-		$graph_templates = db_fetch_assoc($sql);
-
-		cacti_log($function . ' Device[' . $host_id . '], sql: ' . str_replace("\n",' ', $sql), true, 'AUTOM8 TRACE', POLLER_VERBOSITY_DEBUG);
-
-		if ($host_id > 0) {
-			object_cache_get_totals('device_state', $host_id);
-		}
-
-		// create all graph template graphs
-		if (cacti_sizeof($graph_templates)) {
-			foreach ($graph_templates as $graph_template) {
-				cacti_log($function . ' Found GT[' . $graph_template['id'] . '] for Device[' . $host_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
-
-				automation_execute_graph_template($host_id, $graph_template['id']);
-			}
-		}
-
-		// all associated data queries
-		$data_queries = db_fetch_assoc_prepared('SELECT sq.*,
-			hsq.reindex_method
-			FROM snmp_query AS sq
-			INNER JOIN host_snmp_query AS hsq
-			ON sq.id=hsq.snmp_query_id
-			WHERE hsq.host_id = ?', [$host_id]);
-
-		// create all data query graphs
-		if (cacti_sizeof($data_queries)) {
-			foreach ($data_queries as $data_query) {
-				cacti_log($function . ' Found DQ[' . $data_query['id'] . '] for Device[' . $host_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_MEDIUM);
-
-				automation_execute_data_query($host_id, $data_query['id']);
-			}
-		}
-
-		if ($host_id > 0) {
-			object_cache_get_totals('device_state', $host_id, true);
-			object_cache_update_totals('diff');
-		}
-
-		// now handle tree rules for that host
-		cacti_log($function . ' Create Tree for Device[' . $host_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_MEDIUM);
-		automation_execute_device_create_tree($host_id);
-	} finally {
-		api_tree_sort_batch('end');
+	if ($host_id > 0) {
+		object_cache_get_totals('device_state', $host_id);
 	}
+
+	// create all graph template graphs
+	if (cacti_sizeof($graph_templates)) {
+		foreach ($graph_templates as $graph_template) {
+			cacti_log($function . ' Found GT[' . $graph_template['id'] . '] for Device[' . $host_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
+
+			automation_execute_graph_template($host_id, $graph_template['id']);
+		}
+	}
+
+	// all associated data queries
+	$data_queries = db_fetch_assoc_prepared('SELECT sq.*,
+		hsq.reindex_method
+		FROM snmp_query AS sq
+		INNER JOIN host_snmp_query AS hsq
+		ON sq.id=hsq.snmp_query_id
+		WHERE hsq.host_id = ?', [$host_id]);
+
+	// create all data query graphs
+	if (cacti_sizeof($data_queries)) {
+		foreach ($data_queries as $data_query) {
+			cacti_log($function . ' Found DQ[' . $data_query['id'] . '] for Device[' . $host_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_MEDIUM);
+
+			automation_execute_data_query($host_id, $data_query['id']);
+		}
+	}
+
+	if ($host_id > 0) {
+		object_cache_get_totals('device_state', $host_id, true);
+		object_cache_update_totals('diff');
+	}
+
+	// now handle tree rules for that host
+	cacti_log($function . ' Create Tree for Device[' . $host_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_MEDIUM);
+	automation_execute_device_create_tree($host_id);
 }
 
 /**
