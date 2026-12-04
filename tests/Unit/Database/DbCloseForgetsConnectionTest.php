@@ -14,17 +14,10 @@
 
 namespace DbCloseForgetsConnectionTest;
 
-$source = file_get_contents(dirname(__DIR__, 3) . '/lib/database.php');
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
-if ($source === false) {
-	throw new \RuntimeException('Unable to read lib/database.php for the db_close() test.');
-}
-
-if (preg_match('/function db_close\(.*?^}\R/ms', $source, $matches) !== 1) {
-	throw new \RuntimeException('Unable to extract db_close() for the db_close() test.');
-}
-
-eval('namespace DbCloseForgetsConnectionTest;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
+/* load the unchanged db_close() into this namespace, so the globals below stand in for the connection registry */
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/database.php', 'db_close', __NAMESPACE__);
 
 function register_connection() {
 	$connection = new \stdClass();
