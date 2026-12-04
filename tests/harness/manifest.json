@@ -26,7 +26,7 @@
             "command": ["composer", "run-script", "lint"],
             "profiles": ["nightly", "release"],
             "blocking": true,
-            "timeout_minutes": 20
+            "timeout_minutes": 10
         },
         {
             "id": "php-cs-fixer",
@@ -35,7 +35,7 @@
             "command": ["composer", "run-script", "php-cs-fixer"],
             "profiles": ["nightly", "release"],
             "blocking": true,
-            "timeout_minutes": 20
+            "timeout_minutes": 10
         },
         {
             "id": "phpstan",
@@ -44,7 +44,7 @@
             "command": ["composer", "run-script", "phpstan"],
             "profiles": ["nightly", "release"],
             "blocking": true,
-            "timeout_minutes": 30
+            "timeout_minutes": 15
         },
         {
             "id": "vendor-policy",
@@ -107,7 +107,7 @@
             "command": ["composer", "run-script", "test", "--", "--testsuite=Unit"],
             "profiles": ["nightly", "release"],
             "blocking": true,
-            "timeout_minutes": 45
+            "timeout_minutes": 20
         },
         {
             "id": "js-unit",
@@ -125,7 +125,7 @@
             "command": ["python3", "-m", "unittest", "discover", "-s", "tests/tools", "-p", "test_*.py"],
             "profiles": ["nightly", "release"],
             "blocking": true,
-            "timeout_minutes": 15
+            "timeout_minutes": 10
         },
         {
             "id": "docker-smoke",
@@ -134,7 +134,88 @@
             "command": ["bash", "tests/tools/check_docker.sh"],
             "profiles": ["nightly", "release"],
             "blocking": true,
-            "timeout_minutes": 40
+            "timeout_minutes": 30
+        },
+        {
+            "id": "ldap-login",
+            "tier": "integration",
+            "title": "LDAP login, rejection and provisioning against OpenLDAP",
+            "command": ["bash", "tests/e2e/ldap_login_docker.sh"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "basic-auth-identity",
+            "tier": "integration",
+            "title": "Web Basic authentication identity handling",
+            "command": ["bash", "tests/e2e/basic_auth_identity_docker.sh"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "graph-subsystem",
+            "tier": "integration",
+            "title": "Graph image and realtime endpoints",
+            "command": ["bash", "tests/e2e/graph_subsystem_docker.sh"],
+            "profiles": ["nightly", "release"],
+            "blocking": false,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "support-diagnostics",
+            "tier": "integration",
+            "title": "Support page diagnostics",
+            "command": ["bash", "tests/e2e/support_diagnostics_docker.sh"],
+            "profiles": ["nightly", "release"],
+            "blocking": false,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "support-lockout",
+            "tier": "integration",
+            "title": "Support page lockout reporting",
+            "command": ["bash", "tests/e2e/support_lockout_docker.sh"],
+            "profiles": ["nightly", "release"],
+            "blocking": false,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "support-process-tables",
+            "tier": "integration",
+            "title": "Support page process tables",
+            "command": ["bash", "tests/e2e/support_process_tables_docker.sh"],
+            "profiles": ["nightly", "release"],
+            "blocking": false,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "support-triage",
+            "tier": "integration",
+            "title": "Support page triage report",
+            "command": ["bash", "tests/e2e/support_triage_docker.sh"],
+            "profiles": ["nightly", "release"],
+            "blocking": false,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "page-crawl",
+            "tier": "ui",
+            "title": "Every registered page loads without errors",
+            "command": ["bash", "tests/harness/suites/browser.sh", "--fail-on-php-errors", "tests/page-crawl.spec.ts", "--project=chromium"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 20
+        },
+        {
+            "id": "installer-upgrade",
+            "tier": "upgrade",
+            "title": "Fresh install, failure recovery and upgrade from 1.2.22",
+            "command": ["bash", "tests/e2e/installer_resilience_docker.sh"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 20
         }
     ]
 }

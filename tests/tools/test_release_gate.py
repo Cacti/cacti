@@ -445,7 +445,9 @@ class ShippedManifestTest(unittest.TestCase):
         for entry in GATE.load_manifest(GATE.MANIFEST):
             for argument in entry["command"]:
                 if argument.startswith(("tests/", ".github/")) and "*" not in argument:
-                    self.assertTrue((ROOT / argument).exists(), f"{entry['id']}: {argument}")
+                    # Playwright arguments are relative to tests/e2e, where browser.sh runs it.
+                    found = (ROOT / argument).exists() or (ROOT / "tests/e2e" / argument).exists()
+                    self.assertTrue(found, f"{entry['id']}: {argument}")
 
     def test_composer_and_npm_scripts_named_by_the_shipped_manifest_exist(self) -> None:
         composer = json.loads((ROOT / "composer.json").read_text(encoding="utf-8"))["scripts"]
