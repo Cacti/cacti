@@ -113,6 +113,9 @@ if (CACTI_PHP_SNMP) {
 	class CactiSnmpNativeSession extends \SNMP {
 		public ?int $bulk_walk_size     = null;
 		public int $value_output_format = SNMP_STRING_OUTPUT_GUESS;
+
+		// Set by cacti_snmp_session_walk() when the last walk failed, since a warning-only failure leaves the errno at zero.
+		public bool $walk_failed = false;
 	}
 }
 
@@ -850,6 +853,10 @@ function cacti_snmp_session_walk(object $session, mixed $oid, bool $dummy = fals
 		if ($warning === '') {
 			$warning = $e->getMessage();
 		}
+	}
+
+	if (property_exists($session, 'walk_failed')) {
+		$session->walk_failed = $out === false;
 	}
 
 	if ($out === false) {

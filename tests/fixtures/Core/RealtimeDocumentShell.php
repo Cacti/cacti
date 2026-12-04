@@ -54,7 +54,14 @@ function get_selected_theme() {
 }
 
 $GLOBALS['realtime_shell_mode'] = $mode;
-$region                         = \cacti_fixture_source_region(dirname(__DIR__, 3) . '/graph_realtime.php', "/^(if \\(read_config_option\\('realtime_enabled'\\) == ''\\) \\{\n.*?^<head>\n)/ms", __NAMESPACE__);
+// Disabled real-time is refused before action dispatch; the cache directory
+// checks and the page head follow the action switch. The disabled region runs
+// through the next statement, so its never reached end of file is not
+// attributed to the blank line after the refusal.
+$pattern                        = $mode === 'disabled'
+	? "/^(if \\(read_config_option\\('realtime_enabled'\\) != 'on'\\) \\{\n.*?^\\}\n\nset_default_action\\(\\);\n)/ms"
+	: "/^(if \\(!is_dir\\(read_config_option\\('realtime_cache_path'\\)\\)\\) \\{\n.*?^<head>\n)/ms";
+$region                         = \cacti_fixture_source_region(dirname(__DIR__, 3) . '/graph_realtime.php', $pattern, __NAMESPACE__);
 
 // The error shells exit, so the verdict is checked once output is complete.
 ob_start();
