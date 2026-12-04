@@ -203,10 +203,10 @@
             "id": "page-crawl",
             "tier": "ui",
             "title": "Every registered page loads without errors",
-            "command": ["bash", "tests/harness/suites/browser.sh", "--fail-on-php-errors", "tests/page-crawl.spec.ts", "--project=chromium"],
+            "command": ["bash", "tests/harness/suites/browser.sh", "--fail-on-php-errors", "tests/page-crawl.spec.ts", "--project=chromium", "--retries=0"],
             "profiles": ["nightly", "release"],
             "blocking": true,
-            "timeout_minutes": 20
+            "timeout_minutes": 30
         },
         {
             "id": "installer-upgrade",

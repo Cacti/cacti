@@ -34,6 +34,8 @@ PASS, FAIL, INCOMPLETE = "pass", "fail", "incomplete"
 EXIT_CODES = {PASS: 0, FAIL: 1, INCOMPLETE: 3}
 USAGE_ERROR = 2
 FAIL_EXIT = EXIT_CODES[FAIL]
+# How long a stopped suite gets to remove what it started, such as containers.
+STOP_GRACE_SECONDS = 60
 NOT_RUN = "not_run"
 BROKEN = {"failed", "timeout", "error"}
 
@@ -152,8 +154,7 @@ def run_suite(suite: dict, root: Path, log_path: Path) -> dict:
                 # Also reached when the gate itself is interrupted. The group id is
                 # only safe to signal while its leader has not been reaped.
                 if process.poll() is None:
-                    os.killpg(process.pid, signal.SIGKILL)
-                    process.wait()
+                    stop(process)
 
     return {
         "status": status,
@@ -161,6 +162,16 @@ def run_suite(suite: dict, root: Path, log_path: Path) -> dict:
         "duration_seconds": round(time.monotonic() - started, 1),
         "log": log_path.name,
     }
+
+
+def stop(process: subprocess.Popen) -> None:
+    # Ask first: a suite's cleanup handler cannot run once it is killed outright.
+    os.killpg(process.pid, signal.SIGTERM)
+    try:
+        process.wait(timeout=STOP_GRACE_SECONDS)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
 
 
 def uncovered_tiers(results: list[dict]) -> list[str]:

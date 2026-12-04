@@ -90,7 +90,7 @@ docker run --rm \
 	--volume "$E2E_DIR:/src:ro" \
 	--volume "$work:/gate:ro" \
 	"mcr.microsoft.com/playwright:v${version}-noble" \
-	sh -c 'set -eu; mkdir /e2e; cd /src; tar --exclude=./node_modules --exclude=./test-results --exclude=./playwright-report -cf - . | tar -xf - -C /e2e; cd /e2e; npm ci --no-audit --no-fund; exec npx --no-install playwright test "$@"' sh "$@" \
+	bash -c 'set -euo pipefail; mkdir /e2e; cd /src; tar --exclude=./node_modules --exclude=./test-results --exclude=./playwright-report -cf - . | tar -xf - -C /e2e; cd /e2e; npm ci --no-audit --no-fund; exec npx --no-install playwright test "$@"' bash "$@" \
 	|| status=$?
 
 if [ "$check_log" -eq 1 ]; then

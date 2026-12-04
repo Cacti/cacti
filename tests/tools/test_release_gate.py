@@ -126,6 +126,30 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(1, run.status)
         self.assertEqual("timeout", run.suite_status("slow"))
 
+    def test_a_suite_past_its_timeout_gets_to_clean_up_before_it_is_killed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "cleaned"
+            code = (
+                "import signal, sys, time, pathlib\n"
+                f"signal.signal(signal.SIGTERM, lambda *_: (pathlib.Path({str(marker)!r}).write_text('x'), sys.exit(1)))\n"
+                "time.sleep(60)"
+            )
+
+            run = self.run_gate([suite("slow", code, timeout_minutes=0.02)], "--profile", "nightly")
+
+            self.assertEqual("timeout", run.suite_status("slow"))
+            self.assertTrue(marker.is_file())
+
+    def test_a_suite_that_ignores_the_stop_request_is_killed_after_the_grace_period(self) -> None:
+        code = "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(60)"
+        started = time.monotonic()
+
+        with mock.patch.object(GATE, "STOP_GRACE_SECONDS", 1):
+            run = self.run_gate([suite("stubborn", code, timeout_minutes=0.02)], "--profile", "nightly")
+
+        self.assertLess(time.monotonic() - started, 30)
+        self.assertEqual("timeout", run.suite_status("stubborn"))
+
     def test_a_command_that_cannot_start_is_an_error_not_a_pass(self) -> None:
         run = self.run_gate(
             [suite("missing", command=["/nonexistent/release-gate-tool"])],

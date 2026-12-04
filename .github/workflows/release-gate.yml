@@ -31,7 +31,7 @@ jobs:
     name: ${{ inputs.profile || 'nightly' }} gate
     runs-on: ubuntu-24.04
     # Suites run in series; this covers the sum of their manifest timeouts plus setup.
-    timeout-minutes: 300
+    timeout-minutes: 330
 
     steps:
       - name: Checkout

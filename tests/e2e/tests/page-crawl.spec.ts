@@ -31,7 +31,7 @@ test('every registered page loads without errors', async ({ page }) => {
 
 	const pages: string[] = JSON.parse(readFileSync(listPath!, 'utf8'));
 	expect(pages.length, 'the page registry is empty').toBeGreaterThan(50);
-	test.setTimeout(pages.length * 30_000);
+	test.setTimeout(pages.length * 20_000);
 
 	for (const name of [...Object.keys(notPages), ...Object.keys(knownDefects)]) {
 		expect.soft(pages, `${name} is listed here but is no longer a registered page`).toContain(name);
@@ -58,7 +58,7 @@ test('every registered page loads without errors', async ({ page }) => {
 			problems = [];
 			await page.goto(`/${file}`, { waitUntil: 'load' });
 			// Most pages fill their content with a request after load.
-			await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => problems.push('still loading after 15 seconds'));
+			await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => problems.push('still loading after 10 seconds'));
 
 			const body = await page.content();
 			if (phpOutput.test(body)) {
@@ -67,7 +67,8 @@ test('every registered page loads without errors', async ({ page }) => {
 			if (await page.locator('#login_username').count()) {
 				problems.push('showed the login form');
 			}
-			if (page.url().includes('permission_denied.php')) {
+			// A denial is rendered in place, at the requested address and with status 200.
+			if (await page.locator('body.logoutBody').count()) {
 				problems.push('permission denied');
 			}
 
