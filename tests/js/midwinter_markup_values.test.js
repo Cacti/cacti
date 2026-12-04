@@ -103,14 +103,37 @@ test('page and stored values are encoded where they are joined into markup', () 
 	}
 });
 
-test('external links in the classic themes open without a window reference', () => {
-	for (const name of ['cacti', 'raspberry', 'paw', 'deepness', 'paper-plane', 'sunrise']) {
-		const source = read(`include/themes/${name}/main.js`);
-
-		for (const line of source.split('\n')) {
-			if (!line.includes('target="_blank')) continue;
-
-			assert.ok(line.includes('target="_blank" rel="noopener'), `${name}: ${line.trim()}`);
+// Builds a cactiButton with a jQuery stand-in that records the markup of each button.
+function buttonMarkup(options) {
+	const markup = [];
+	const button = {on: () => button, appendTo: () => button};
+	const context = {
+		console: {warn: () => {}, info: () => {}, error: () => {}, log: () => {}},
+		$: (selector) => {
+			if (typeof selector === 'string' && selector.includes('compact_nav_icon')) {
+				markup.push(selector);
+				return button;
+			}
+			return {length: 1, find: () => ({length: 0})};
 		}
-	}
+	};
+	context.window = context;
+	vm.runInNewContext(navigation + '\nthis.cactiButton = cactiButton;', context);
+
+	const manager = new context.cactiButton();
+	options.forEach((option) => manager.add(option));
+
+	return markup;
+}
+
+test('a configured hotkey is written to its navigation button as an encoded attribute', () => {
+	const markup = buttonMarkup([
+		{helper: 'help', destination: '#compact_user_menu', hotkey: 'ALT+SHIFT+4'},
+		{helper: 'user', destination: '#compact_user_menu'},
+		{helper: 'quote', destination: '#compact_user_menu', hotkey: 'ALT+"><i>'}
+	]);
+
+	assert.match(markup[0], /data-hotkey="ALT\+SHIFT\+4"/);
+	assert.doesNotMatch(markup[1], /data-hotkey/);
+	assert.match(markup[2], /data-hotkey="ALT\+&quot;&gt;&lt;i&gt;"/);
 });

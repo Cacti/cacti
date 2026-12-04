@@ -25,13 +25,7 @@ function themeReady() {
 	$('body').css('height', $(window).height());
 	$('.formItemDescription').hide();
 
-	// keepWindowSize() adds a window resize handler; add it once and only re-run the layout on later page loads
-	if (keepWindowSize.bound !== true) {
-		keepWindowSize.bound = true;
-		keepWindowSize();
-	} else {
-		$(window).trigger('resize');
-	}
+	keepWindowSize();
 
 	// Setup the navigation menu
 	setMenuVisibility();
@@ -55,10 +49,22 @@ function themeReady() {
 
 	$('input[type="text"], input[type="password"], input[type="checkbox"], textarea').not('image').addClass('ui-state-default ui-corner-all');
 
+	$('.colordropdown').on('change', function() {
+		id=$(this).attr('id');
+		color=$('#'+id+' option:selected').attr('data-color');
+		$('<span>', {
+			style: 'background-color:#'+color+',width:16px;height:16px;',
+			'class': 'color-icon'
+		}).appendTo($('#'+id+'-button'));
+	});
+
+	$('.checkboxgroup').children('br').remove();
+	$('.checkboxgroup').controlgroup();
+
 	// Turn file buttons into jQueryUI buttons
 	$('.import_label').button();
-	$('.import_button').rebind('change.theme', function() {
-		const text = this.value;
+	$('.import_button').on('change', function() {
+		text=this.value;
 		setImportFile(text);
 	});
 	setImportFile(noFileSelected);
@@ -67,7 +73,9 @@ function themeReady() {
 		$('.import_text').text(fileText);
 	}
 
-	$('#drp_action').rebind('change.theme', function() {
+	maxWidth = 300;
+
+	$('#drp_action').on('change', function() {
 		if ($(this).val() != '0') {
 			$('#submit').button('enable');
 		} else {
@@ -75,7 +83,6 @@ function themeReady() {
 		}
 	});
 
-	// Only enables #alpha, so a repeated binding after applySkin() is harmless
 	$('#graph_type_id').on('change', function() {
 		switch($(this).val()) {
 		case '4':
