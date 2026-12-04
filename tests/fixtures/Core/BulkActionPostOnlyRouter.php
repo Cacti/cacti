@@ -56,7 +56,18 @@ if (!isset($pages[$page])) {
 
 \cacti_fixture_source_function($root . '/lib/functions.php', 'sanitize_unserialize_selected_items', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/reports.php', 'reports_unserialize_selected_items', __NAMESPACE__);
+
+// layouts.php reads its request through the typed accessors, so those run
+// unchanged too, over the request stand-ins below.
+foreach (['request_present_value', 'request_string', 'request_enum'] as $accessor) {
+	\cacti_fixture_source_function($root . '/lib/html_utility.php', $accessor, __NAMESPACE__);
+}
 \cacti_fixture_source_function($root . '/' . $pages[$page]['file'], $pages[$page]['handler'], __NAMESPACE__);
+
+// A page that validates the action against the list its entry point offers.
+if (isset($pages[$page]['actions'])) {
+	$GLOBALS['actions'] = $pages[$page]['actions'];
+}
 
 $GLOBALS['changes'] = [];
 
@@ -98,6 +109,14 @@ function isset_request_var(string $name) : bool {
 
 function srv(string $name, mixed $value) : void {
 	$_REQUEST[$name] = $value;
+}
+
+function set_request_var(string $name, mixed $value) : void {
+	srv($name, $value);
+}
+
+function die_html_input_error(mixed $variable = null, mixed $value = null, string $message = '') : void {
+	throw new \RuntimeException('Validation error for ' . $variable);
 }
 
 function input_validate_input_number(mixed $value, string $field = '') : void {
