@@ -1311,11 +1311,11 @@ msgid "ERROR:"
 msgstr ""
 
 #: automation_graph_rules.php
-msgid "An attempt was made to perform a SQL injection in Graph automation"
+msgid "Invalid or restricted field specified in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
-msgid "Invalid or restricted field specified in Graph automation"
+msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
@@ -2573,11 +2573,11 @@ msgid "An attempt was made to perform a SQL injection in Tree automation"
 msgstr ""
 
 #: automation_tree_rules.php
-msgid "An attempt was made to perform a SQL injection in Graph Tree automation"
+msgid "Invalid or restricted field specified in Graph Tree automation"
 msgstr ""
 
 #: automation_tree_rules.php
-msgid "Invalid or restricted field specified in Graph Tree automation"
+msgid "An attempt was made to perform a SQL injection in Graph Tree automation"
 msgstr ""
 
 #: automation_tree_rules.php
@@ -4570,6 +4570,14 @@ msgstr ""
 
 #: data_sources.php
 msgid "The frequency that data is collected for this Data Source."
+msgstr ""
+
+#: data_sources.php
+msgid "Data Type"
+msgstr ""
+
+#: data_sources.php
+msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr ""
 
 #: data_sources.php
@@ -6590,7 +6598,7 @@ msgstr ""
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr ""
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: include/auth.php lib/functions.php lib/html_graph.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr ""
 
@@ -11606,6 +11614,14 @@ msgid "The number of times Cacti will attempt to ping a Device before marking it
 msgstr ""
 
 #: include/global_settings.php
+msgid "Exclude Lost Probes from Advanced Ping Times"
+msgstr ""
+
+#: include/global_settings.php
+msgid "If checked, a probe that times out or fails in the Advanced Ping script only counts toward packet loss, and the minimum, average, maximum and deviation describe answered probes alone.  If unchecked, a failed probe also adds its elapsed time to those values, which is the historic behavior."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Up/Down Settings"
 msgstr ""
 
@@ -14833,6 +14849,19 @@ msgstr ""
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
 msgstr ""
 
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
+
+#: lib/auth.php
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr ""
+
 #: lib/auth.php login_sso.php
 #, php-format
 msgid "Access Denied!  Template user id %s does not exist.  Please contact your Administrator."
@@ -15262,11 +15291,8 @@ msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' emulat
 msgstr ""
 
 #: lib/data_query.php
+#, php-format
 msgid "ERROR: Data Query index script exited with code %s."
-msgstr ""
-
-#: lib/data_query.php
-msgid "ERROR: Data Query script for field %s exited with code %s."
 msgstr ""
 
 #: lib/data_query.php
@@ -15286,6 +15312,11 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Click to show Data Query output for field '%s'"
+msgstr ""
+
+#: lib/data_query.php
+#, php-format
+msgid "ERROR: Data Query script for field %s exited with code %s."
 msgstr ""
 
 #: lib/data_query.php
@@ -15327,6 +15358,10 @@ msgid "Tested Bulk Walk Size %d with a response of %2.4f."
 msgstr ""
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 #, php-format
 msgid "Bulk Walk Size selected was %d."
 msgstr ""
@@ -15352,10 +15387,6 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
-msgstr ""
-
-#: lib/data_query.php
-msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
 msgstr ""
 
 #: lib/data_query.php
@@ -15663,6 +15694,10 @@ msgstr ""
 msgid "Documentation"
 msgstr ""
 
+#: lib/functions.php lib/html.php logout.php
+msgid "Logout"
+msgstr ""
+
 #: lib/functions.php
 #, php-format
 msgid "Logged in as %s"
@@ -15670,10 +15705,6 @@ msgstr ""
 
 #: lib/functions.php lib/html.php
 msgid "Edit Profile"
-msgstr ""
-
-#: lib/functions.php lib/html.php logout.php
-msgid "Logout"
 msgstr ""
 
 #: lib/functions.php
@@ -16529,6 +16560,14 @@ msgstr ""
 
 #: lib/html_filter.php
 msgid "Delete the selected layout?"
+msgstr ""
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+msgid "Clear the stored value"
 msgstr ""
 
 #: lib/html_form.php
@@ -19193,10 +19232,6 @@ msgid "You have been rate limited by Google.  Please create yourself a personal 
 msgstr ""
 
 #: lib/reports.php
-msgid "The report history entry could not be found."
-msgstr ""
-
-#: lib/reports.php
 #, php-format
 msgid "Device '%s' successfully added to Report."
 msgstr ""
@@ -19218,6 +19253,10 @@ msgstr ""
 #: lib/reports.php
 #, php-format
 msgid "Report '%s' Sent Successfully"
+msgstr ""
+
+#: lib/reports.php
+msgid "The report history entry could not be found."
 msgstr ""
 
 #: lib/reports.php
@@ -20984,22 +21023,6 @@ msgid "No Login Providers Found"
 msgstr ""
 
 #: logout.php
-msgid "a Session Timeout"
-msgstr ""
-
-#: logout.php
-msgid "an Account Suspension"
-msgstr ""
-
-#: logout.php
-msgid "a change in state of the Remote Data Collector"
-msgstr ""
-
-#: logout.php
-msgid "Automatic Logout"
-msgstr ""
-
-#: logout.php
 msgid "Logout of Cacti"
 msgstr ""
 
@@ -21016,6 +21039,26 @@ msgid "Please close your browser window to complete the logout."
 msgstr ""
 
 #: logout.php
+msgid "Cookies have been cleared"
+msgstr ""
+
+#: logout.php
+msgid "a Session Timeout"
+msgstr ""
+
+#: logout.php
+msgid "an Account Suspension"
+msgstr ""
+
+#: logout.php
+msgid "a change in state of the Remote Data Collector"
+msgstr ""
+
+#: logout.php
+msgid "Automatic Logout"
+msgstr ""
+
+#: logout.php
 #, php-format
 msgid "You have been logged out of Cacti due to %s."
 msgstr ""
@@ -21023,10 +21066,6 @@ msgstr ""
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
-msgstr ""
-
-#: logout.php
-msgid "Cookies have been cleared"
 msgstr ""
 
 #: managers.php
@@ -22764,6 +22803,10 @@ msgstr ""
 
 #: pollers.php
 msgid "Test Database Connection"
+msgstr ""
+
+#: pollers.php
+msgid "Enter the database password to test a changed connection"
 msgstr ""
 
 #: pollers.php
@@ -25600,25 +25643,4 @@ msgstr ""
 
 #: vdef.php
 msgid "No VDEFs"
-msgstr ""
-
-#: lib/auth.php
-msgid "Cacti LDAP Search Account Error"
-msgstr ""
-
-#: lib/auth.php
-#, php-format
-msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
-msgstr ""
-
-#: lib/auth.php
-msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
-msgstr ""
-
-#: data_sources.php:1765 data_sources.php:2045
-msgid "Data Type"
-msgstr ""
-
-#: data_sources.php:1768
-msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr ""
