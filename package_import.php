@@ -84,13 +84,11 @@ function check_tmp_dir() : mixed {
 		var mixedReasonTitle = <?php print json_encode(__('Key Generation Required to Use Tool')); ?>;
 		var mixedOnPage      = '<?php print __esc('Packaging Key Information Not Found'); ?>';
 
-		sessionMessage = {
-			message: <?php print json_encode(__('In order to use this Packaging Tool, you must first run the <b><i class="deviceUp">genkey.php</i></b> script in the cli directory.  Once that is complete, you will have a public and private key used to sign your packages.')); ?>,
-			level: MESSAGE_LEVEL_MIXED
-		};
+		var mixedMessage     = <?php print json_encode(__('In order to use this Packaging Tool, you must first run the <b><i class="deviceUp">genkey.php</i></b> script in the cli directory.  Once that is complete, you will have a public and private key used to sign your packages.')); ?>;
 
+		// The page footer resets sessionMessage, so raise the notice once the page is ready.
 		$(function() {
-			displayMessages();
+			raiseMessage(mixedReasonTitle, mixedOnPage, mixedMessage, MESSAGE_LEVEL_MIXED);
 		});
 		</script>
 		<?php
@@ -1824,14 +1822,7 @@ function package_import() : void {
 						}
 					});
 				} else if (data.status == 'fileerror') {
-					var mixedReasonTitle = data.title;
-					var mixedOnPage      = data.header;
-					sessionMessage   = {
-						message: data.message,
-						level: MESSAGE_LEVEL_MIXED
-					};
-
-					displayMessages();
+					raiseMessage(data.title, data.header, data.message, MESSAGE_LEVEL_MIXED);
 				} else if ($('#package_location').val() != '0') {
 					packagesChanged();
 				}
