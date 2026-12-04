@@ -147,3 +147,19 @@ test('direct state-changing actions outside the global denylist are guarded', fu
 		expect(array_diff($actions, $guards[$file] ?? []))->toBe([], $file);
 	}
 });
+
+test('the transport map and the dispatcher guards list each page action once', function () {
+	$root = dirname(__DIR__, 4);
+
+	// json_decode() keeps the last of two equal keys, as the browser does, so
+	// a repeated page would silently replace the earlier action list.
+	preg_match('/var actions = (\{.*?\});/s', file_get_contents($root . '/include/layout.js'), $match);
+	preg_match_all('/^\t"([a-z_]+\.php)": \[/m', $match[1], $pages);
+
+	expect($pages[1])->not->toBe([])
+		->and(array_keys(array_filter(array_count_values($pages[1]), fn ($count) => $count > 1)))->toBe([]);
+
+	foreach (post_action_dispatcher_guards($root) as $file => $actions) {
+		expect(array_keys(array_filter(array_count_values($actions), fn ($count) => $count > 1)))->toBe([], $file);
+	}
+});
