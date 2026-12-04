@@ -29,6 +29,7 @@ test('link.php refuses to render or execute a disabled external link', function 
 	$work = sys_get_temp_dir() . '/cacti_link_enabled_' . bin2hex(random_bytes(6));
 	mkdir($work . '/include/content', 0700, true);
 	file_put_contents($work . '/include/global.php', "<?php\n");
+	file_put_contents($work . '/include/auth.php', "<?php\n");
 	file_put_contents($work . '/include/content/marker.php', "<?php print 'EXECUTED_LOCAL_CONTENT';\n");
 
 	$runner = <<<'PHP'
@@ -136,6 +137,7 @@ PHP;
 		@unlink($runner_file);
 		@unlink($work . '/include/content/marker.php');
 		@unlink($work . '/include/global.php');
+		@unlink($work . '/include/auth.php');
 		@rmdir($work . '/include/content');
 		@rmdir($work . '/include');
 		@rmdir($work);
