@@ -3461,7 +3461,7 @@ function card_gauge($percent, $center_label, $sub_label = '', $severity = 'none'
 		$html .= '<path class="ccGaugeValue ccGaugeValue--' . $sev . '" d="M10 60 A50 50 0 0 1 110 60" fill="none" pathLength="100" stroke-dasharray="' . $dash . ' 100" />';
 	}
 
-	$html .= '</svg>'
+	$html = $html . '</svg>'
 		. '<div class="ccGaugeText">'
 		. '<span class="ccGaugeValueText">' . html_escape($center_label) . '</span>'
 		. ($sub_label !== '' ? '<span class="ccGaugeSub">' . html_escape($sub_label) . '</span>' : '')
@@ -3605,7 +3605,7 @@ function card_bullet($min, $avg, $max, $label, $summary = '', $severity = 'none'
 		$html .= '<div class="ccBulletMarker" style="left:' . number_format($mark, 2, '.', '') . '%"></div>';
 	}
 
-	$html .= '</div>'
+	$html = $html . '</div>'
 		. '<div class="ccBulletScale"><span>' . html_escape((string) $scale_min) . '</span><span>' . html_escape((string) $scale_max) . '</span></div>'
 		. '</div>';
 
