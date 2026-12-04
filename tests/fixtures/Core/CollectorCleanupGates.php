@@ -204,6 +204,11 @@ if ($mode === 'collector' || $mode === 'sync-denied') {
 	function form_save_buttons(array $buttons) : void {
 	}
 
+	// These modes model a request that has passed the POST and token check;
+	// the modes below run the real check from include/csrf.php.
+	function csrf_require_post() : void {
+	}
+
 	foreach (['form_save', 'form_actions', 'poller_edit'] as $function) {
 		\cacti_fixture_source_function($root . '/pollers.php', $function, __NAMESPACE__);
 	}
