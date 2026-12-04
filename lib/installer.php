@@ -2786,7 +2786,7 @@ class Installer implements JsonSerializable {
 		if (!$backgroundNeeded) {
 			log_install_debug('background', PHP_EOL . '----------------' . PHP_EOL . 'Check Expire' . PHP_EOL . '----------------');
 
-			$backgroundDateStarted = DateTime::createFromFormat('U.u', $backgroundTime);
+			$backgroundDateStarted = install_stored_time($backgroundTime);
 			$backgroundLast = read_config_option('install_updated', true);
 
 			log_install_debug('background', 'backgroundDateStarted = ' . $backgroundDateStarted->format('Y-m-d H:i:s') . PHP_EOL);
@@ -3502,17 +3502,9 @@ class Installer implements JsonSerializable {
 
 		log_install_high('', "beginInstall(): '$backgroundTime' (time) != '$backgroundArg' (arg) && '-b' != '$backgroundArg' (arg)");
 		if ("$backgroundTime" != "$backgroundArg" && "-b" != "$backgroundArg") {
-			$dateTime = DateTime::createFromFormat('U.u', $backgroundTime);
+			$dateTime = install_stored_time($backgroundTime);
 
-			if ($dateTime === false) {
-				$dateTime = new DateTime();
-			}
-
-			$dateArg = DateTime::createFromFormat('U.u', $backgroundArg);
-
-			if ($dateArg === false) {
-				$dateArg = new DateTime();
-			}
+			$dateArg = install_stored_time($backgroundArg);
 
 			$background_error = __('Background was already started at %s, this attempt at %s was skipped',
 				$dateTime->format('Y-m-d H:i:s.u'),
@@ -3544,8 +3536,8 @@ class Installer implements JsonSerializable {
 		set_install_config_option('install_complete', $backgroundDone);
 		set_install_config_option('install_step', Installer::STEP_COMPLETE);
 
-		$dateBack = DateTime::createFromFormat('U.u', $backgroundTime);
-		$dateTime = DateTime::createFromFormat('U.u', $backgroundDone);
+		$dateBack = install_stored_time($backgroundTime);
+		$dateTime = install_stored_time($backgroundDone);
 
 		log_install_always('', __('Installation was started at %s, completed at %s', (string) $dateBack->format('Y-m-d H:i:s'), (string) $dateTime->format('Y-m-d H:i:s')));
 		return true;
@@ -3882,4 +3874,26 @@ class InstallerButton implements JsonSerializable {
 			'Visible' => $this->Visible
 		);
 	}
+}
+
+/**
+ * install_stored_time - read a time the installer stored with microtime(true)
+ *
+ * The value comes back from the settings table as a string, and a time on a
+ * whole second has no decimal point, which the 'U.u' format does not accept.
+ *
+ * @param  mixed $time A Unix time with or without a fractional part
+ *
+ * @return DateTime The stored time, or the current time when the value is not a time
+ */
+function install_stored_time($time) {
+	if (is_numeric($time) && $time >= 0) {
+		$parsed = \DateTime::createFromFormat('U.u', sprintf('%.6F', (float) $time));
+
+		if ($parsed !== false) {
+			return $parsed;
+		}
+	}
+
+	return new \DateTime();
 }
