@@ -1,0 +1,83 @@
+# Release gate
+
+`gate.py` runs the suites listed in `manifest.json` and gives one verdict for
+one commit. It exists so that "is this commit ready to release?" has a single
+answer with the evidence attached, instead of a reading of many separate
+workflow results.
+
+```
+python3 tests/harness/gate.py list --profile nightly
+python3 tests/harness/gate.py run --profile nightly
+python3 tests/harness/gate.py run --profile nightly --only phpstan pest-unit
+python3 tests/harness/gate.py run --profile release
+```
+
+Run it from an environment that already has the locked Composer and npm
+dependencies installed, with the PHP and Node versions the branch declares.
+The runner starts each suite's command from the repository root and does not
+install anything itself.
+
+## Verdicts
+
+| Verdict | Exit | Meaning |
+| --- | --- | --- |
+| `pass` | 0 | Every suite in the profile ran and no blocking suite failed. |
+| `fail` | 1 | A blocking suite failed, timed out or could not start. |
+| `incomplete` | 3 | Nothing blocking failed, but the run does not cover the profile. |
+
+A suite that did not run is never counted as passing, and a run narrowed with
+`--only` ends `incomplete` whatever it names. A failing advisory suite is
+reported and does not change the verdict.
+
+Exit 2 means the gate refused to run: bad arguments, an invalid manifest, an
+unknown suite id, or a release tree it cannot name. A refusal writes no report
+and removes any report left in the results directory.
+
+The `release` profile has two extra rules. It refuses a tree with uncommitted
+changes, because the verdict names a commit. It stays `incomplete` while any
+tier has no blocking suite, so a partly built gate cannot report a release as
+ready.
+
+## Results
+
+Each run writes to `tests/harness/results/` (or `--results DIR`):
+
+- `report.json`: profile, commit, verdict, uncovered tiers and one record per suite.
+- `report.html`: the same as a table with links to the logs.
+- `<suite id>.log`: the suite's combined output.
+
+## Tiers
+
+The tier names are fixed in `gate.py`. Today the manifest has suites for
+`static`, `unit` and `integration` only.
+
+| Tier | Purpose | State |
+| --- | --- | --- |
+| `static` | Lint, static analysis, security baselines, dependency audit | Available |
+| `unit` | Pest unit suite, JavaScript and tool tests | Available |
+| `integration` | Docker environment smoke test | Available; database-backed suites planned |
+| `bdd` | Behaviour specifications for user-visible workflows | Planned |
+| `mutation` | Mutation score on changed and critical code | Planned |
+| `configuration` | Supported PHP, database, authentication and poller combinations | Planned |
+| `ui` | Every page in every theme loads without errors | Planned |
+| `upgrade` | Fresh install and upgrade from released versions | Planned |
+| `load` | HTTP load and database profiling | Planned |
+| `scale` | Poller and storage behaviour at increasing data source counts | Planned |
+
+## Adding a suite
+
+Add an object to `manifest.json`:
+
+| Field | Value |
+| --- | --- |
+| `id` | Lower-case letters, digits and hyphens. Names the log file. |
+| `tier` | One of the tiers above. |
+| `title` | What a pass shows, in a few words. |
+| `command` | Argument list run from the repository root. No shell is involved. |
+| `profiles` | `nightly`, `release` or both. |
+| `blocking` | `true` if a failure must fail the gate. |
+| `timeout_minutes` | The suite and the processes it started are killed after this long. |
+
+The command must exit non-zero when its check fails. Wrap an existing script
+where one exists. `tests/tools/test_release_gate.py` checks that the manifest
+is valid and that the scripts it names exist.

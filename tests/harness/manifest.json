@@ -1,0 +1,140 @@
+{
+    "version": 1,
+    "suites": [
+        {
+            "id": "composer-validate",
+            "tier": "static",
+            "title": "composer.json and composer.lock agree",
+            "command": ["composer", "validate", "--strict"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 5
+        },
+        {
+            "id": "composer-audit",
+            "tier": "static",
+            "title": "No known advisories in the locked PHP dependencies",
+            "command": ["composer", "audit", "--locked", "--no-interaction"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "php-lint",
+            "tier": "static",
+            "title": "PHP syntax",
+            "command": ["composer", "run-script", "lint"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 20
+        },
+        {
+            "id": "php-cs-fixer",
+            "tier": "static",
+            "title": "PHP coding standard",
+            "command": ["composer", "run-script", "php-cs-fixer"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 20
+        },
+        {
+            "id": "phpstan",
+            "tier": "static",
+            "title": "PHPStan",
+            "command": ["composer", "run-script", "phpstan"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 30
+        },
+        {
+            "id": "vendor-policy",
+            "tier": "static",
+            "title": "No committed Composer dependencies",
+            "command": ["composer", "run-script", "vendor-policy"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 5
+        },
+        {
+            "id": "sink-guard",
+            "tier": "static",
+            "title": "Security sink inventory matches its baseline",
+            "command": ["composer", "run-script", "sink-guard"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "hotspot-guard",
+            "tier": "static",
+            "title": "Architectural hotspots match their baseline",
+            "command": ["composer", "run-script", "hotspot-guard"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "sql-interpolation",
+            "tier": "static",
+            "title": "No new unparameterised SQL value interpolation",
+            "command": ["php", "tests/tools/sql_interpolation_audit.php", "--check"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "validator-constraints",
+            "tier": "static",
+            "title": "No new undocumented no-op input validation",
+            "command": ["php", "tests/tools/validator_constraint_audit.php", "--check"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "workflow-policy",
+            "tier": "static",
+            "title": "Workflows meet the pinning and permission policy",
+            "command": ["python3", ".github/scripts/check-workflow-policy.py"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 5
+        },
+        {
+            "id": "pest-unit",
+            "tier": "unit",
+            "title": "Pest unit suite",
+            "command": ["composer", "run-script", "test", "--", "--testsuite=Unit"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 45
+        },
+        {
+            "id": "js-unit",
+            "tier": "unit",
+            "title": "JavaScript unit tests",
+            "command": ["npm", "run", "test"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "tools-python",
+            "tier": "unit",
+            "title": "Maintenance tool contracts",
+            "command": ["python3", "-m", "unittest", "discover", "-s", "tests/tools", "-p", "test_*.py"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 15
+        },
+        {
+            "id": "docker-smoke",
+            "tier": "integration",
+            "title": "Docker environment builds and serves the application",
+            "command": ["bash", "tests/tools/check_docker.sh"],
+            "profiles": ["nightly", "release"],
+            "blocking": true,
+            "timeout_minutes": 40
+        }
+    ]
+}
