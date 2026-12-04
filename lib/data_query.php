@@ -697,9 +697,10 @@ function data_query_update_input_method($snmp_query_id, $previous_input_id, $new
 
 	if (cacti_sizeof($data_templates)) {
 		// Look for messed up templates
-		$data_inputs = db_fetch_assoc('SELECT DISTINCT data_input_id
+		$data_inputs = db_fetch_assoc_prepared('SELECT DISTINCT data_input_id
 			FROM data_template_data
-			WHERE data_template_id IN (' . implode(', ', array_keys($data_templates)) . ')');
+			WHERE data_template_id IN (' . implode(', ', array_fill(0, cacti_sizeof($data_templates), '?')) . ')',
+			array_keys($data_templates));
 
 		if (cacti_sizeof($data_inputs) > 1) {
 			$change_data_input = true;

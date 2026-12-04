@@ -38,13 +38,13 @@ function db_fetch_cell_prepared($sql, $params = [], $col_name = '', $log = true,
 	return $row ? ($col_name === '' ? reset($row) : $row[$col_name]) : false;
 }
 function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) {
-	return ($db_conn ?: $GLOBALS['db'])->prepare($sql)->execute($params);
-}
-function db_execute($sql, $log = true, $db_conn = false) {
 	if ($GLOBALS['scenario'] === 'site-delete-failure' && str_starts_with($sql, 'DELETE FROM sites')) {
 		return false;
 	}
 
+	return ($db_conn ?: $GLOBALS['db'])->prepare($sql)->execute($params);
+}
+function db_execute($sql, $log = true, $db_conn = false) {
 	return db_execute_prepared($sql, [], $log, $db_conn);
 }
 function sql_save($data, $table, $key = 'id', $autoinc = true, $db_conn = false) {

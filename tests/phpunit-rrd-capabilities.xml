@@ -59,6 +59,7 @@
             <file>Unit/Security/Misc/ThemeNameHardeningTest.php</file>
             <file>Unit/Core/TreeDeviceTemplateAggregateAlgoTest.php</file>
             <file>Unit/TreeStructureIntegrityTest.php</file>
+            <file>Unit/Database/BindSqlValuesStatementTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

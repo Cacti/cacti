@@ -149,7 +149,7 @@ test('the add_perms command line resets each user it grants to', function () {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/cli/add_perms.php');
 
 	expect($source)->not->toBeFalse()
-		->and($source)->toContain("VALUES (\$id, \$itemId, \$itemType)\");\n\n\t\treset_user_perms(\$id);");
+		->and($source)->toContain("VALUES (?, ?, ?)', array(\$id, \$itemId, \$itemType));\n\n\t\treset_user_perms(\$id);");
 });
 
 test('group permission resets invalidate every member token', function () {

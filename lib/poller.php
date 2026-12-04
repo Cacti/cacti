@@ -1336,7 +1336,9 @@ function process_poller_output(&$rrdtool_pipe, $remainder = 0) {
 							$prevName = $item['name'];
 						}
 
-						db_execute('DELETE FROM poller_output WHERE local_data_id IN(' . $item['local_data_ids'] . ')');
+						$ids = explode(',', $item['local_data_ids']);
+
+						db_execute_prepared('DELETE FROM poller_output WHERE local_data_id IN(' . implode(',', array_fill(0, cacti_sizeof($ids), '?')) . ')', $ids);
 					}
 				}
 
@@ -2937,13 +2939,16 @@ function get_remote_poller_ids_from_graphs(&$graphs) {
 	}
 
 	if ($graphs != '') {
+		$ids = array_map('trim', explode(',', $graphs));
+
 		return array_rekey(
-			db_fetch_assoc('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared('SELECT DISTINCT poller_id
 				FROM host AS h
 				INNER JOIN graph_local AS gl
 				ON h.id = gl.host_id
 				WHERE poller_id != 1
-				AND gl.id IN (' . $graphs . ')'),
+				AND gl.id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')',
+				$ids),
 			'poller_id', 'poller_id'
 		);
 	} else {
@@ -2964,13 +2969,16 @@ function get_remote_poller_ids_from_data_sources(&$data_sources) {
 	}
 
 	if ($data_sources != '') {
+		$ids = array_map('trim', explode(',', $data_sources));
+
 		return array_rekey(
-			db_fetch_assoc('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared('SELECT DISTINCT poller_id
 				FROM host AS h
 				INNER JOIN data_local AS dl
 				ON h.id = dl.host_id
 				WHERE poller_id != 1
-				AND dl.id IN (' . $data_sources . ')'),
+				AND dl.id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')',
+				$ids),
 			'poller_id', 'poller_id'
 		);
 	} else {
@@ -2991,11 +2999,14 @@ function get_remote_poller_ids_from_devices(&$devices) {
 	}
 
 	if ($devices != '') {
+		$ids = array_map('trim', explode(',', $devices));
+
 		return array_rekey(
-			db_fetch_assoc('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared('SELECT DISTINCT poller_id
 				FROM host AS h
 				WHERE poller_id != 1
-				AND id IN (' . $devices . ')'),
+				AND id IN (' . implode(', ', array_fill(0, cacti_sizeof($ids), '?')) . ')',
+				$ids),
 			'poller_id', 'poller_id'
 		);
 	} else {
