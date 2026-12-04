@@ -126,3 +126,15 @@ test('handlers bound on every page load replace their earlier copies', () => {
 		}
 	}
 });
+
+test('external links in the classic themes carry well-formed target and rel attributes', () => {
+	for (const name of ['cacti', 'raspberry', 'paw', 'deepness', 'paper-plane', 'sunrise']) {
+		const source = read(`include/themes/${name}/main.js`);
+
+		for (const line of source.split('\n')) {
+			if (!line.includes('target="_blank')) continue;
+
+			assert.ok(line.includes('target="_blank" rel="noopener"'), `${name}: ${line.trim()}`);
+		}
+	}
+});
