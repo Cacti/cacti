@@ -38,6 +38,21 @@ changes, because the verdict names a commit. It stays `incomplete` while any
 tier has no blocking suite, so a partly built gate cannot report a release as
 ready.
 
+## Where it runs
+
+Every blocking suite runs on the machine that runs the gate: a GitHub-hosted
+runner or a local Docker environment. No other infrastructure is required.
+
+A suite may declare `"requires": ["droplet"]` when it needs a dedicated host,
+for example to produce timing numbers with less noise than a shared runner
+gives. Such suites are left out unless the run passes `--with droplet`, and
+the report lists them under `left_out`. They add evidence; they must not be
+the only blocking suite in a tier, and a test enforces that for the shipped
+manifest.
+
+In GitHub Actions, start the `Release Gate` workflow by hand to choose the
+profile and, optionally, a list of suite ids to run.
+
 ## Results
 
 Each run writes to `tests/harness/results/` (or `--results DIR`):
@@ -77,6 +92,7 @@ Add an object to `manifest.json`:
 | `profiles` | `nightly`, `release` or both. |
 | `blocking` | `true` if a failure must fail the gate. |
 | `timeout_minutes` | The suite and the processes it started are killed after this long. |
+| `requires` | Optional. `["droplet"]` for a suite that needs a dedicated host. |
 
 The command must exit non-zero when its check fails. Wrap an existing script
 where one exists. `tests/tools/test_release_gate.py` checks that the manifest

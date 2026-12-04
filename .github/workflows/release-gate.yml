@@ -10,6 +10,10 @@ on:
         type: choice
         options: [nightly, release]
         default: nightly
+      only:
+        description: Optional suite ids to run, separated by spaces. The verdict is then incomplete.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -74,7 +78,15 @@ jobs:
       - name: Run the gate
         env:
           PROFILE: ${{ inputs.profile || 'nightly' }}
-        run: python tests/harness/gate.py run --profile "$PROFILE"
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -euo pipefail
+          args=(--profile "$PROFILE")
+          if [[ -n "${ONLY// /}" ]]; then
+            read -r -a ids <<< "$ONLY"
+            args+=(--only "${ids[@]}")
+          fi
+          python tests/harness/gate.py run "${args[@]}"
 
       - name: Preserve the report and suite logs
         if: always()
