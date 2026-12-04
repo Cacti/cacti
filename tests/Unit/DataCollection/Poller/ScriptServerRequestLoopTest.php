@@ -25,7 +25,8 @@
 /*
  * #8643: the Script Server marks the session as called by the poller on every
  * request, not only when the request loaded a script file, so a request for an
- * already-loaded function keeps the following quit silent.
+ * already-loaded function keeps the following quit silent. A request for a
+ * script outside scripts/ and plugins/ is refused with U first.
  */
 
 test('the Script Server request loop answers the poller and announces only a stand-alone shutdown', function ($mode, $output) {
@@ -43,6 +44,6 @@ test('the Script Server request loop answers the poller and announces only a sta
 	expect(proc_close($process))->toBe(0, (string) $stdout . $stderr)
 		->and(json_decode(trim((string) $stdout), true))->toBe(['mode' => $mode, 'output' => $output]);
 })->with([
-	'request for a loaded function' => ['work', "value:42\n"],
+	'request for a loaded function' => ['work', "U\nvalue:42\n"],
 	'stand-alone quit'              => ['standalone', 'PHP Script Server Shutdown request received, exiting' . PHP_EOL],
 ]);
