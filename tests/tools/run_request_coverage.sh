@@ -74,6 +74,7 @@ run_php_probe tests/fixtures/Core/FollowupSinkMarkup.php '^(login_providers\.php
 run_php_probe tests/fixtures/Core/CactiLogOutputProbe.php '^(lib/functions\.php|tests/fixtures/Core/CactiLogOutputProbe\.php)'
 run_php_probe tests/fixtures/Core/CardWidgetMarkup.php '^(lib/html\.php|tests/fixtures/Core/CardWidgetMarkup\.php)'
 run_php_probe tests/fixtures/Core/FormHelperEscaping.php '^(lib/html_form\.php|tests/fixtures/Core/FormHelperEscaping\.php)'
+run_php_probe tests/fixtures/Core/AutomationNetworkRangeLimit.php '^(lib/api_automation\.php|tests/fixtures/Core/AutomationNetworkRangeLimit\.php)'
 run_php_probe tests/fixtures/Core/SpikekillMutationMatrix.php '^(lib/spikekill\.php|tests/fixtures/Core/SpikekillMutationMatrix\.php)'
 run_php_probe tests/fixtures/Core/RemoveSpikesHelp.php '^(cli/removespikes\.php|tests/fixtures/Core/RemoveSpikesHelp\.php)$'
 run_php_probe tests/fixtures/Core/AddDataQueryHelp.php '^(cli/add_data_query\.php|tests/fixtures/Core/AddDataQueryHelp\.php)$'
