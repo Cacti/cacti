@@ -51,6 +51,11 @@ run_php_probe tests/fixtures/Core/ScriptSubstitutionMatrix.php '^(lib/functions\
 run_php_probe tests/fixtures/Core/DeviceCollectorMessages.php '^(lib/api_device\.php|tests/fixtures/Core/DeviceCollectorMessages\.php)'
 run_php_probe tests/fixtures/Core/ReportMessageDelivery.php '^(lib/(functions|reports)\.php|tests/fixtures/Core/ReportMessageDelivery\.php)'
 run_php_probe tests/fixtures/Core/ExternalLinkMessage.php '^(link\.php|tests/fixtures/Core/ExternalLinkMessage\.php)$'
+hardening_core_files='^((auth_login|help|link)\.php|cli/(float_rrdfiles|genkey)\.php|lib/(Auth/RememberMePolicy|float_rrd_temp|help_error_guard|package_key_writer)\.php|tests/fixtures/Core/Hardening(CoreBulkMatrix|HelpStubs)\.php)$'
+run_php_probe tests/fixtures/Core/HardeningCoreBulkMatrix.php "$hardening_core_files"
+for mode in float-sig genkey-dir-fail genkey-tighten-fail genkey-write-fail; do
+	run_php_probe tests/fixtures/Core/HardeningCoreBulkMatrix.php "$hardening_core_files" "$mode"
+done
 run_php_probe tests/fixtures/Core/HostReindexCommand.php '^(host\.php|tests/fixtures/Core/HostReindexCommand\.php)$'
 run_php_probe tests/fixtures/Core/TrustedActionMessages.php '^(aggregate_graphs\.php|lib/plugins\.php|tests/fixtures/Core/TrustedActionMessages\.php)$'
 run_php_probe tests/fixtures/Core/PluginSetupConfigScope.php '^((lib/)?plugins\.php|tests/fixtures/Core/PluginSetupConfigScope\.php)$'

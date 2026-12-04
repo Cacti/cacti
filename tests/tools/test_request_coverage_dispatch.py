@@ -62,8 +62,18 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php', 'data-query'])
 
     def test_ui_messages_run_their_rendering_probes(self):
-        self.dispatch('link.php', 'ExternalLinkMessage.php')
+        hardening = ['HardeningCoreBulkMatrix.php', 'float-sig', 'genkey-dir-fail', 'genkey-tighten-fail', 'genkey-write-fail']
+        self.dispatch('link.php', ['ExternalLinkMessage.php'] + hardening)
         self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'PluginSetupConfigScope.php', 'MessageFormatting.php'])
+
+    def test_core_hardening_change_runs_every_fixture_mode(self):
+        # the stub records a probe's last argument, which is the mode after the first run
+        expected = ['HardeningCoreBulkMatrix.php', 'float-sig', 'genkey-dir-fail', 'genkey-tighten-fail', 'genkey-write-fail']
+        for path in ['auth_login.php', 'help.php', 'cli/float_rrdfiles.php', 'cli/genkey.php', 'lib/Auth/RememberMePolicy.php',
+                     'lib/float_rrd_temp.php', 'lib/help_error_guard.php', 'lib/package_key_writer.php',
+                     'tests/fixtures/Core/HardeningCoreBulkMatrix.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, expected)
 
     def test_host_change_runs_the_reindex_command_probe(self):
         self.dispatch('host.php', ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php'])
@@ -156,7 +166,7 @@ class RequestDispatchTest(unittest.TestCase):
                 path.write_text('printf "%s\\n" ' + name + ' >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
             for script in ['Core/Auth/BoundaryContracts.php', 'Core/Rrd/FallbackSourceIdentity.php', 'Core/Rrd/TickFraction.php',
                            'UserAdministrationAuditCoverage.php', 'Core/ScriptSubstitutionMatrix.php', 'Core/ReportMessageDelivery.php', 'Core/DeviceCollectorMessages.php',
-                           'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/HostReindexCommand.php', 'Core/TrustedActionMessages.php',
+                           'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/HardeningCoreBulkMatrix.php', 'Core/HostReindexCommand.php', 'Core/TrustedActionMessages.php',
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
