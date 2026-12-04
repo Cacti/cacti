@@ -86,29 +86,102 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
 		'id', ['type_code', 'value', 't_value']
 	);
 
-	if (!cacti_sizeof($template_input_fields)) {
-		return true;
+	// which data_input_fields are templated?
+	if (cacti_sizeof($template_input_fields)) {
+		$dif_in_str = ' AND dif.id IN (' . implode(', ', array_keys($template_input_fields)) . ')';
+	} else {
+		$dif_in_str = '';
 	}
 
-	// The parent's flags own inheritance. A child may be missing a row or still
-	// carry the override flag from an earlier version of the template.
-	$field_ids = implode(',', array_map('intval', array_keys($template_input_fields)));
+	/**
+	 * pull out all templated 'input' values from all related data sources
+	 * unfortunately, you can't simply provide the same test as above
+	 * all input fields not related to a template ALWAYS are marked with t_value = NULL
+	 * so we will verify against the list of data_input_field id's taken from above
+	 */
+	$input_fields = db_fetch_assoc_prepared("SELECT dtd.id AS data_template_data_id,
+		dif.id, dif.type_code, did.value, did.t_value, did.data_template_id, did.local_data_id, did.host_id
+		FROM data_input_fields AS dif
+		INNER JOIN data_input_data AS did
+		ON dif.id = did.data_input_field_id
+		INNER JOIN data_template_data AS dtd
+		ON dtd.id = did.data_template_data_id
+		WHERE (dif.input_output = 'in')
+		$dif_in_str
+		$exclude_sql_where
+		AND (did.t_value='' OR did.t_value IS NULL)
+		AND (dtd.local_data_template_data_id = ?)",
+		[$data_template_data['id']]);
 
-	foreach (array_chunk($data_sources, 1000) as $sources) {
-		$source_ids = implode(',', array_map('intval', array_column($sources, 'id')));
+	$input_fields_by_dtd = [];
 
-		db_execute_prepared("INSERT INTO data_input_data
-			(data_input_field_id, data_template_data_id, data_template_id, local_data_id, host_id, t_value, value)
-			SELECT parent.data_input_field_id, child.id, child.data_template_id, child.local_data_id, IFNULL(dl.host_id, 0), '', parent.value
-			FROM data_template_data AS child
-			LEFT JOIN data_local AS dl
-			ON dl.id = child.local_data_id
-			CROSS JOIN data_input_data AS parent
-			WHERE child.id IN ($source_ids)
-			AND parent.data_template_data_id = ?
-			AND parent.data_input_field_id IN ($field_ids)
-			ON DUPLICATE KEY UPDATE t_value = VALUES(t_value), value = VALUES(value)",
-			[$data_template_data['id']]);
+	if (cacti_sizeof($input_fields)) {
+		foreach ($input_fields as $input_field) {
+			if (isset($template_input_fields[$input_field['id']])) {
+				$input_fields_by_dtd[$input_field['data_template_data_id']][] = $input_field;
+			}
+		}
+	}
+
+	$ds_cnt    = 0;
+	$did_cnt   = 0;
+	$ds_in_str = '';
+	$did_vals  = '';
+
+	if (cacti_sizeof($data_sources)) {
+		foreach ($data_sources as $data_source) {
+			foreach ($input_fields_by_dtd[$data_source['id']] ?? [] as $input_field) {
+				/**
+				 * do not push out 'host fields'.  This list should never match as we have already
+				 * excluded these special types codes.  However, we will maintain for reference.
+				 */
+				if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', $input_field['type_code'])) {
+					// this is not a 'host field', so we should either push out the value if it is templated
+					$did_vals .= ($did_cnt == 0 ? '' : ',') .
+						'(' .
+							$input_field['id'] . ', ' .
+							$data_source['id'] . ', ' .
+							$input_field['data_template_id'] . ', ' .
+							$input_field['local_data_id'] . ', ' .
+							$input_field['host_id'] . ', ' .
+							db_qstr($template_input_fields[$input_field['id']]['value']) .
+						')';
+
+					$did_cnt++;
+				} elseif ($template_input_fields[$input_field['id']]['value'] != $input_field['value']) {
+					// templated input field deviates from current data source, so update required
+					$did_vals .= ($did_cnt == 0 ? '' : ',') .
+						'(' .
+							$input_field['id'] . ', ' .
+							$data_source['id'] . ', ' .
+							$input_field['data_template_id'] . ', ' .
+							$input_field['local_data_id'] . ', ' .
+							$input_field['host_id'] . ', ' .
+							db_qstr($template_input_fields[$input_field['id']]['value']) .
+						')';
+					$did_cnt++;
+				}
+			}
+
+			// create large inserts to reduce turns
+			$ds_in_str .= ($ds_cnt == 0 ? '(' : ',') . $data_source['id'];
+			$ds_cnt++;
+
+			// per 1000 data source, update rows
+			if ($ds_cnt % 1000 == 0) {
+				$ds_in_str .= ')';
+				push_out_data_source_templates($did_vals, $ds_in_str);
+				$ds_cnt    = 0;
+				$did_cnt   = 0;
+				$ds_in_str = '';
+				$did_vals  = '';
+			}
+		}
+	}
+
+	if ($ds_cnt > 0) {
+		$ds_in_str .= ')';
+		push_out_data_source_templates($did_vals, $ds_in_str);
 	}
 
 	return true;
@@ -116,9 +189,6 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
 
 /**
  * push out changed data template fields to related data sources
- *
- * Core no longer calls this function, because push_out_data_source_custom_data() now propagates
- * the fields itself. It is kept because earlier releases exported it and plugins may still call it.
  *
  * @param string $did_vals  The data input data fields
  * @param string $ds_in_str All data sources, formatted as SQL 'IN' clause
@@ -886,97 +956,125 @@ function resequence_graphs_simple(int $graph_template_id) : void {
 }
 
 function resequence_graphs(int $graph_template_id, int $local_graph_id = 0, bool $force = false) : bool {
-	$template_items = array_rekey(
-		db_fetch_assoc_prepared('SELECT id, sequence
-			FROM graph_templates_item
-			WHERE graph_template_id = ?
-			AND local_graph_id = 0',
-			[$graph_template_id]),
-		'id', 'sequence'
-	);
+	static $repairs           = 0;
+	static $template_item_ids = [];
 
-	$repairs = 0;
-	$lower   = 0;
+	$template_items = db_fetch_assoc_prepared('SELECT *
+		FROM graph_templates_item
+		WHERE graph_template_id = ?
+		AND local_graph_id = 0
+		ORDER BY id',
+		[$graph_template_id]);
 
-	/**
-	 * Walk the graphs in pages of graph ids so that a template with many graphs
-	 * is never loaded into memory at once. Each page covers whole graphs, so
-	 * duplicate ancestry is still found within every graph, and the last page
-	 * is left open so items whose graph no longer uses the template are kept.
-	 */
-	do {
-		if ($local_graph_id > 0) {
-			$lower = $local_graph_id - 1;
-			$upper = $local_graph_id;
-			$more  = false;
-		} else {
-			$graphs = db_fetch_assoc_prepared('SELECT id
-				FROM graph_local
-				WHERE graph_template_id = ?
-				AND id > ?
-				ORDER BY id
-				LIMIT 500',
-				[$graph_template_id, $lower]);
+	$local_graphs = [];
 
-			$more  = cacti_sizeof($graphs) == 500;
-			$upper = $more ? (int) $graphs[499]['id'] : 4294967295;
-		}
-
-		$items = db_fetch_assoc_prepared('SELECT id, local_graph_id, local_graph_template_item_id, sequence
-			FROM graph_templates_item
-			WHERE graph_template_id = ?
-			AND local_graph_id > ?
-			AND local_graph_id <= ?
-			ORDER BY local_graph_id, id',
-			[$graph_template_id, $lower, $upper]);
-
-		$lower = $upper;
-
-		$seen    = [];
-		$deletes = [];
-
-		foreach ($items as $item) {
-			$parent = $item['local_graph_template_item_id'];
-			$graph  = $item['local_graph_id'];
-
-			if ($force && (!isset($template_items[$parent]) || isset($seen[$graph][$parent]))) {
-				$deletes[] = $item['id'];
-				$repairs++;
-			} elseif (isset($template_items[$parent]) && $item['sequence'] != $template_items[$parent]) {
-				$repairs++;
-			}
-
-			$seen[$graph][$parent] = true;
-		}
-
-		foreach (array_chunk($deletes, 1000) as $ids) {
-			db_execute_prepared('DELETE FROM graph_templates_item
-				WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($ids), '?')) . ')',
-				array_map('intval', $ids));
-		}
-	} while ($more);
-
-	$params = [$graph_template_id];
-	$where  = '';
-
+	// If force is enabled, we are also doing a repair
 	if ($local_graph_id > 0) {
-		$where    = ' AND child.local_graph_id = ?';
-		$params[] = $local_graph_id;
+		$local_graphs[$local_graph_id] = $local_graph_id;
+	} elseif ($local_graph_id == 0) {
+		$local_graphs = array_rekey(
+			db_fetch_assoc_prepared('SELECT id
+				FROM graph_local
+				WHERE graph_template_id = ?',
+				[$graph_template_id]),
+			'id', 'id'
+		);
 	}
 
-	db_execute_prepared('UPDATE graph_templates_item AS child
-		INNER JOIN graph_templates_item AS parent
-		ON parent.id = child.local_graph_template_item_id
-		AND parent.graph_template_id = child.graph_template_id
-		AND parent.local_graph_id = 0
-		SET child.sequence = parent.sequence
-		WHERE child.graph_template_id = ?
-		AND child.local_graph_id > 0
-		AND child.sequence <> parent.sequence' . $where,
-		$params);
+	if (cacti_sizeof($local_graphs)) {
+		// Put all the template item ids into an array
+		if (!isset($template_item_ids[$graph_template_id])) {
+			foreach ($template_items as $item) {
+				$template_item_ids[$graph_template_id][] = $item['id'];
+			}
+		}
 
-	// retemplate_graphs() resets the count, so repairs across graphs accumulate
-	$_SESSION['sess_gt_repairs'] = ($_SESSION['sess_gt_repairs'] ?? 0) + $repairs;
+		foreach ($local_graphs as $lgid) {
+			if ($lgid > 0 && $force) {
+				$graph_items = db_fetch_assoc_prepared('SELECT *
+					FROM graph_templates_item
+					WHERE local_graph_id = ?
+					ORDER BY sequence, id',
+					[$lgid]);
+
+				$deletes = [];
+
+				if (cacti_sizeof($graph_items) != cacti_sizeof($template_items)) {
+					cacti_log(sprintf('WARNING: Graph Item Issue for Graph: %s, Template: %s, Items: %s/%s', $lgid, $graph_template_id, cacti_sizeof($graph_items), cacti_sizeof($template_items)), false);
+
+					// First search the graph_items list for items that don't exist in the template
+					foreach ($graph_items as $gitem) {
+						$found = false;
+
+						if (!in_array($gitem['local_graph_template_item_id'], $template_item_ids[$graph_template_id], true)) {
+							$deletes[] = $gitem['id'];
+							$repairs++;
+						}
+					}
+
+					// Next search for duplicated local_graph_template_item_id's and remove the most
+					// recent one basically repairing the graph
+					foreach ($template_items as $item) {
+						$found  = false;
+						$search = $item['id'];
+
+						// If we find a duplicate of any local_graph_template_item_id delete
+						// the most recent
+						foreach ($graph_items as $gitem) {
+							// If we have a match, mark 'found'.  If we have a second or more
+							// matches, then remove that one
+							if ($gitem['local_graph_template_item_id'] == $search) {
+								if ($found) {
+									$deletes[] = $gitem['id'];
+									$repairs++;
+								}
+
+								$found = true;
+							}
+						}
+					}
+
+					if (cacti_sizeof($deletes)) {
+						db_execute_prepared('DELETE FROM graph_templates_item
+							WHERE id IN (' . implode(',', $deletes) . ')
+							AND local_graph_id = ?',
+							[$lgid]);
+					}
+				}
+			}
+		}
+	}
+
+	if (cacti_sizeof($template_items)) {
+		foreach ($template_items as $item) {
+			if ($local_graph_id == -1) {
+				// Everything including the template
+				db_execute_prepared('UPDATE graph_templates_item
+					SET sequence = ?
+					WHERE graph_template_id = ?
+					AND local_graph_template_item_id = ?',
+					[$item['sequence'], $graph_template_id, $item['id']]);
+			} elseif ($local_graph_id == 0) {
+				// Everything except the template
+				db_execute_prepared('UPDATE graph_templates_item
+					SET sequence = ?
+					WHERE graph_template_id = ?
+					AND local_graph_id > 0
+					AND local_graph_template_item_id = ?',
+					[$item['sequence'], $graph_template_id, $item['id']]);
+			} else {
+				// Just the graph itself
+				db_execute_prepared('UPDATE graph_templates_item
+					SET sequence = ?
+					WHERE graph_template_id = ?
+					AND local_graph_id = ?
+					AND local_graph_template_item_id = ?',
+					[$item['sequence'], $graph_template_id, $local_graph_id, $item['id']]);
+			}
+		}
+	}
+
+	$_SESSION['sess_gt_repairs'] = $repairs;
 
 	return true;
 }

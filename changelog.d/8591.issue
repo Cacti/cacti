@@ -1,0 +1,1 @@
+Keep a nested command substitution intact when a field follows it, and log and skip a script data source whose input string cannot be substituted safely

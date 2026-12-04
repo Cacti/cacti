@@ -19,7 +19,7 @@
  * color-mix, and severities from the shared --cc-sev-* custom properties (with
  * sensible fallbacks) so a host or theme can retint them. The PHP helpers in
  * lib/html.php (card_gauge(), card_bar(), card_bullet(), card_stackbar(),
- * card_stat()) emit exactly this markup.
+ * card_stat(), card_sparkline()) emit exactly this markup.
  *
  * Severity tokens: up (good), warn, down (bad), none (neutral/disabled).
  */
@@ -242,6 +242,42 @@
 .ccStackChip--warn { background: var(--cc-sev-warn, #d9830f); }
 .ccStackChip--down { background: var(--cc-sev-down, #cc0000); }
 .ccStackChip--none { background: color-mix(in srgb, currentColor 35%, transparent); }
+
+/* ---- Sparkline ---- */
+.ccSpark {
+	width: 100%;
+	height: 28px;
+}
+
+.ccSparkSvg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+.ccSparkLine {
+	stroke-width: 2;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+
+.ccSparkLine--up   { stroke: var(--cc-sev-up,   #3c9a5f); }
+.ccSparkLine--warn { stroke: var(--cc-sev-warn, #d9830f); }
+.ccSparkLine--down { stroke: var(--cc-sev-down, #cc0000); }
+.ccSparkLine--none { stroke: color-mix(in srgb, currentColor 60%, transparent); }
+
+.ccSparkArea--up   { fill: color-mix(in srgb, var(--cc-sev-up,   #3c9a5f) 18%, transparent); }
+.ccSparkArea--warn { fill: color-mix(in srgb, var(--cc-sev-warn, #d9830f) 18%, transparent); }
+.ccSparkArea--down { fill: color-mix(in srgb, var(--cc-sev-down, #cc0000) 18%, transparent); }
+.ccSparkArea--none { fill: color-mix(in srgb, currentColor 10%, transparent); }
+
+.ccSpark--empty {
+	box-sizing: border-box;
+	border-bottom: 1px dashed color-mix(in srgb, currentColor 25%, transparent);
+	height: 14px;
+	margin-bottom: 14px;
+}
 
 /* ---- Stat tiles ---- */
 .ccStat {
