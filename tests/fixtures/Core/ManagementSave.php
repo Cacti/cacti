@@ -21,12 +21,20 @@ $settings = $titles = $request = $replicated = [];
 
 // Execute production SQL against isolated databases; only persistence/network and UI boundaries are replaced.
 function db_fetch_assoc_prepared($sql, $params = [], $log = true, $db_conn = false) {
+	if (str_ends_with($GLOBALS['scenario'], 'lookup-failure') && str_starts_with($sql, 'SELECT id FROM host WHERE site_id')) {
+		return false;
+	}
+
 	$query = ($db_conn ?: $GLOBALS['db'])->prepare($sql);
 	$query->execute($params);
 
 	return $query->fetchAll(\PDO::FETCH_ASSOC);
 }
 function db_fetch_assoc($sql, $log = true, $db_conn = false) {
+	if (str_ends_with($GLOBALS['scenario'], 'lookup-failure') && (str_starts_with($sql, 'SELECT id FROM host WHERE deleted') || str_starts_with($sql, 'SELECT id, graph_tree_id'))) {
+		return false;
+	}
+
 	return db_fetch_assoc_prepared($sql, [], $log, $db_conn);
 }
 function db_fetch_row_prepared($sql, $params = [], $log = true, $db_conn = false) {
@@ -125,6 +133,11 @@ function update_graph_title_cache($id) {
 class Redirect extends \RuntimeException {
 }
 function header($value, $replace = true, $response_code = 0) {
+	// The failed delete redirects and then exits, so let it reach the exit.
+	if ($GLOBALS['scenario'] === 'site-delete-failure') {
+		return;
+	}
+
 	throw new Redirect($value);
 }
 function _($text) {
@@ -247,29 +260,44 @@ if (str_starts_with($scenario, 'device-')) {
 	} elseif ($scenario === 'site-notes') {
 		$request['name'] = 'Old Site';
 	}
+	$verify = static function () use (&$settings, &$titles, &$request, $scenario) : void {
+		if ($scenario === 'site-delete-lookup-failure') {
+			check(db_fetch_cell_prepared('SELECT COUNT(*) FROM sites') === 1 && db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_tree_items') === 4 && !$titles, 'A failed lookup removed tree entries or refreshed titles');
+			check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 7') === '0', 'A failed lookup left the host assigned to the deleted site');
+		} elseif ($scenario === 'site-delete') {
+			check(db_fetch_cell_prepared('SELECT COUNT(*) FROM sites') === 1 && db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_tree_items') === 2, 'Site delete left tree entries or removed unrelated entries');
+			check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 7') === '0' && isset($settings['time_last_change_branch']), 'Site delete left host assignment or tree cache stale');
+			check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 8') === '0', 'Site delete left a removed device assigned to the site');
+			check(db_fetch_cell_prepared('SELECT GROUP_CONCAT(site_id) FROM automation_networks ORDER BY id') === '0,2', 'Site delete left discovery assigning devices to the deleted site');
+		} elseif ($scenario === 'site-save-failure' || $scenario === 'site-delete-failure') {
+			check(db_fetch_cell_prepared('SELECT name FROM sites WHERE id = 1') === 'Old Site' && !$settings && !$titles, 'Failed site write changed related state');
+			check(db_fetch_cell_prepared('SELECT GROUP_CONCAT(site_id) FROM automation_networks ORDER BY id') === '1,2' && db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 8') === '1', 'Failed site write changed discovery or device assignments');
+		} else {
+			check(db_fetch_cell_prepared('SELECT name FROM sites WHERE id = 1') === $request['name'], 'Site rename was not saved');
+		}
+		if ($scenario === 'site-rename' || $scenario === 'site-delete') {
+			check($titles === ['data' => [101, 102, 103], 'graph' => [201, 202, 203]], 'Site change skipped dependent titles or refreshed unrelated hosts');
+		}
+		if ($scenario === 'site-rename-lookup-failure') {
+			check(!$titles, 'A failed lookup refreshed titles');
+		}
+		if ($scenario === 'site-notes') {
+			check(!$titles, 'Notes-only save unnecessarily refreshed titles');
+		}
+		if ($scenario !== 'site-save-failure' && $scenario !== 'site-delete-failure') {
+			check(isset($settings['time_last_change_site'], $settings['time_last_change_site_device']), 'Site cache was not invalidated');
+		}
+		echo json_encode(['scenario' => $scenario, 'ok' => true], JSON_THROW_ON_ERROR), "\n";
+	};
+
+	if ($scenario === 'site-delete-failure') {
+		register_shutdown_function($verify);
+	}
 	try {
 		$delete ? form_actions() : form_save();
 	} catch (Redirect $redirect) {
 	}
-	if ($scenario === 'site-delete') {
-		check(db_fetch_cell_prepared('SELECT COUNT(*) FROM sites') === 1 && db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_tree_items') === 2, 'Site delete left tree entries or removed unrelated entries');
-		check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 7') === '0' && isset($settings['time_last_change_branch']), 'Site delete left host assignment or tree cache stale');
-		check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 8') === '0', 'Site delete left a removed device assigned to the site');
-		check(db_fetch_cell_prepared('SELECT GROUP_CONCAT(site_id) FROM automation_networks ORDER BY id') === '0,2', 'Site delete left discovery assigning devices to the deleted site');
-	} elseif ($scenario === 'site-save-failure' || $scenario === 'site-delete-failure') {
-		check(db_fetch_cell_prepared('SELECT name FROM sites WHERE id = 1') === 'Old Site' && !$settings && !$titles, 'Failed site write changed related state');
-		check(db_fetch_cell_prepared('SELECT GROUP_CONCAT(site_id) FROM automation_networks ORDER BY id') === '1,2' && db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 8') === '1', 'Failed site write changed discovery or device assignments');
-	} else {
-		check(db_fetch_cell_prepared('SELECT name FROM sites WHERE id = 1') === $request['name'], 'Site rename was not saved');
-	}
-	if ($scenario === 'site-rename' || $scenario === 'site-delete') {
-		check($titles === ['data' => [101, 102, 103], 'graph' => [201, 202, 203]], 'Site change skipped dependent titles or refreshed unrelated hosts');
-	}
-	if ($scenario === 'site-notes') {
-		check(!$titles, 'Notes-only save unnecessarily refreshed titles');
-	}
-	if ($scenario !== 'site-save-failure' && $scenario !== 'site-delete-failure') {
-		check(isset($settings['time_last_change_site'], $settings['time_last_change_site_device']), 'Site cache was not invalidated');
-	}
+	$verify();
+	exit;
 }
 echo json_encode(['scenario' => $scenario, 'ok' => true], JSON_THROW_ON_ERROR), "\n";
