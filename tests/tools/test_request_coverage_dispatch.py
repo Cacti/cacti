@@ -82,7 +82,7 @@ class RequestDispatchTest(unittest.TestCase):
     def test_script_server_change_runs_the_log_masking_probe(self):
         for path, expected in [
                 ('script_server.php', ['ScriptServerLogMaskingCoverage.php', 'work', 'standalone']),
-                ('lib/poller.php', ['ScriptServerLogMaskingCoverage.php', 'data-query']),
+                ('lib/poller.php', ['CollectorResourceContentsTest.php', 'ScriptServerLogMaskingCoverage.php', 'data-query']),
                 ('tests/fixtures/ScriptServerLogMaskingCoverage.php', ['ScriptServerLogMaskingCoverage.php']),
                 ('tests/fixtures/Core/ScriptServerRequestLoop.php', ['work', 'standalone'])]:
             with self.subTest(path=path):
@@ -184,6 +184,16 @@ class RequestDispatchTest(unittest.TestCase):
             probe.write_text('<?php // dispatch fixture\n')
             probe = repository / 'tests/Unit/fixtures/document_direction_probe.php'
             probe.write_text('<?php // dispatch fixture\n')
+            helper = repository / 'tests/Helpers/RequestCoverage.php'
+            helper.parent.mkdir(parents=True, exist_ok=True)
+            helper.write_text('<?php // request coverage fixture\n')
+            pest = repository / 'include/vendor/bin/pest'
+            pest.parent.mkdir(parents=True, exist_ok=True)
+            pest.write_text('''<?php
+if (in_array('tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php', $argv, true)) {
+    file_put_contents(getenv('CACTI_PR_COVERAGE_OUTPUT') . '/probes', "CollectorResourceContentsTest.php\\n", FILE_APPEND);
+}
+''')
             git('add', '.')
             git('commit', '--quiet', '-m', 'fixture base')
             base = git('rev-parse', 'HEAD')
