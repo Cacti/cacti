@@ -64,20 +64,33 @@ Each run writes to `tests/harness/results/` (or `--results DIR`):
 ## Tiers
 
 The tier names are fixed in `gate.py`. Today the manifest has suites for
-`static`, `unit` and `integration` only.
+`static`, `unit`, `integration`, `ui` and `upgrade`.
 
 | Tier | Purpose | State |
 | --- | --- | --- |
 | `static` | Lint, static analysis, security baselines, dependency audit | Available |
 | `unit` | Pest unit suite, JavaScript and tool tests | Available |
-| `integration` | Docker environment smoke test | Available; database-backed suites planned |
+| `integration` | Docker smoke test, LDAP and Basic authentication, graph and support page probes | Available; the database-backed Pest suites are planned |
 | `bdd` | Behaviour specifications for user-visible workflows | Planned |
 | `mutation` | Mutation score on changed and critical code | Planned |
 | `configuration` | Supported PHP, database, authentication and poller combinations | Planned |
-| `ui` | Every page in every theme loads without errors | Planned |
-| `upgrade` | Fresh install and upgrade from released versions | Planned |
+| `ui` | Every registered page loads without script, HTTP or PHP errors | Available in the default theme |
+| `upgrade` | Fresh install, installer failure recovery and upgrade from 1.2.22 | Available; more starting versions planned |
 | `load` | HTTP load and database profiling | Planned |
 | `scale` | Poller and storage behaviour at increasing data source counts | Planned |
+
+## Browser suites
+
+`suites/browser.sh` starts the `tests/e2e` stack, runs Playwright in a
+container that shares the web container's network, and removes the stack.
+Its arguments go to `playwright test`. With `--fail-on-php-errors` first, it
+also fails when the application logged a PHP error during the run.
+
+`tests/e2e/tests/page-crawl.spec.ts` uses it to open every page in the
+application's own access-control registry. A new page is covered as soon as it
+is registered. The spec keeps two short lists: files that are not pages a
+browser opens with a plain GET, and pages with a known defect. An entry in the
+second list is a bug to fix, and is removed with the fix.
 
 ## Adding a suite
 

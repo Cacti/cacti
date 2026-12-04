@@ -31,12 +31,14 @@ jobs:
     name: ${{ inputs.profile || 'nightly' }} gate
     runs-on: ubuntu-24.04
     # Suites run in series; this covers the sum of their manifest timeouts plus setup.
-    timeout-minutes: 270
+    timeout-minutes: 300
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          # The upgrade suite reads the schema of an earlier release from its tag.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node
