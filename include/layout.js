@@ -1481,7 +1481,9 @@ function displayMessages() {
 
 		/* sanitize at the sink and insert as a node, so the message is not parsed a second time */
 		$('#messageContainer').remove();
-		var messageDialog = $('<div>').attr('id', 'messageContainer').css({overflow: 'auto', overflowWrap: 'anywhere'}).hide()
+		// Keep the scroll area below floated dialog headers so device rows can use its full width.
+		var messageDialog = $('<div>').attr('id', 'messageContainer')
+			.css({clear: 'both', overflow: 'auto', overflowWrap: 'anywhere'}).hide()
 			.append($('<h4>').html(DOMPurify.sanitize(header)))
 			.append($('<p>').html(' ' + DOMPurify.sanitize(sessionMessage.message)))
 			.appendTo('body');

@@ -43,6 +43,8 @@ for (const [theme, width, height] of [
         expect(bounds.y + bounds.height).toBeLessThanOrEqual(height);
         expect(await list.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
         expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+        const device = list.getByText('Applied thresholds to device 1', { exact: true });
+        expect(await device.evaluate(el => el.getClientRects().length)).toBe(1);
         await page.locator('#btnSessionMessagePause').click();
         await page.setViewportSize({ width: height, height: width });
         await expect.poll(async () => {
