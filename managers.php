@@ -287,7 +287,7 @@ function manager_edit() {
 			} else {
 				print "<li class='subTab'><a " . (($tab_short_name == get_request_var('tab')) ? "class='selected'" : '') .
 					" href='" . html_escape($config['url_path'] .
-					'managers.php?action=edit&id=' . get_request_var('id') .
+					'managers.php?action=edit&id=' . (int) get_request_var('id') .
 					'&tab=' . $tab_short_name) .
 					"'>" . $tabs_manager_edit[$tab_short_name] . '</a></li>';
 			}
@@ -853,7 +853,7 @@ function manager_logs($id, $header_label) {
 	}
 
 	?>
-	<input type='hidden' name='id' value='<?php print get_filter_request_var('id'); ?>'>
+	<input type='hidden' name='id' value='<?php print (int) get_filter_request_var('id'); ?>'>
 	<div style='display:none' id='snmpagentTooltip'></div>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	$(function() {

@@ -453,7 +453,7 @@ function profile_item_remove_confirm() {
 			<input type='button' class='ui-button ui-corner-all ui-widget' id='cancel' value='<?php print __esc('Cancel');?>' onClick='$("#cdialog").dialog("close");' name='cancel'>
 			<input type='button' class='ui-button ui-corner-all ui-widget' id='continue' value='<?php print __esc('Continue');?>' title='<?php print __esc('Remove Data Source Profile RRA');?>'>
 			<input type='hidden' id='rra_profile_id' value='<?php print $profile['data_source_profile_id'];?>'>
-			<input type='hidden' id='rra_id' value='<?php print get_request_var('id');?>'>
+			<input type='hidden' id='rra_id' value='<?php print (int) get_request_var('id');?>'>
 		</td>
 	</tr>
 	<?php
@@ -568,7 +568,7 @@ function item_edit() {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
-	var profile_id=<?php print get_request_var('profile_id') != '' ? get_request_var('profile_id'):0;?>;
+	var profile_id=<?php print (int) get_request_var('profile_id');?>;
 	var rows_to = false;
 	var readonly = <?php print ($readonly ? 'true':'false');?>;
 
@@ -728,7 +728,7 @@ function profile_edit() {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
-	var profile_id=<?php print get_request_var('id') != '' ? get_request_var('id'):0;?>;
+	var profile_id=<?php print (int) get_request_var('id');?>;
 
 	$(function() {
 		$('.cdialog').remove();
