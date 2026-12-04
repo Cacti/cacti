@@ -141,7 +141,7 @@ function html_start_box($title, $width, $div, $cell_padding, $align, $add_text, 
 		}
 
 		if ($add_text != '' && !is_array($add_text)) {
-			print "<span class='cactiFilterAdd' title='$add_label'><a class='linkOverDark' href='" . html_escape($add_text) . "'><i class='fa fa-plus'></i></a></span>";
+			print "<span class='cactiFilterAdd' title='" . html_escape($add_label) . "'><a class='linkOverDark' href='" . html_escape($add_text) . "'><i class='fa fa-plus'></i></a></span>";
 		} else {
 			if (is_array($add_text)) {
 				if (cacti_sizeof($add_text)) {
@@ -170,7 +170,7 @@ function html_start_box($title, $width, $div, $cell_padding, $align, $add_text, 
 							$title = $add_label;
 						}
 
-						print "<span class='cactiFilterAdd' title='$title'><a" . (isset($icon['id']) ? " id='" . $icon['id'] . "'":'') . " class='$classo' href='$href'><i class='$classi'></i></a></span>";
+						print "<span class='cactiFilterAdd' title='" . html_escape($title) . "'><a" . (isset($icon['id']) ? " id='" . html_escape($icon['id']) . "'":'') . " class='" . html_escape($classo) . "' href='$href'><i class='" . html_escape($classi) . "'></i></a></span>";
 					}
 				}
 			} else {
@@ -506,7 +506,7 @@ function graph_drilldown_icons($local_graph_id, $type = 'graph_buttons', $tree_i
 	print "<a class='iconLink mrtg' href='#' role='link' id='graph_" . $local_graph_id . "_mrtg'><i class='drillDown fa fa-table threeBars' title='" . __esc('Time View'). "'></i></a><br>";
 
 	if (is_realm_allowed(3)) {
-		$host_id = db_fetch_cell_prepared('SELECT host_id
+		$host_id = (int) db_fetch_cell_prepared('SELECT host_id
 			FROM graph_local
 			WHERE id = ?',
 			array($local_graph_id));
