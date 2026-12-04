@@ -79,12 +79,14 @@ function reindex(string $role) : array {
 		'cacti_sizeof'                   => static fn ($value) => is_countable($value) ? count($value) : 0,
 		'get_data_query_array'           => [],
 		'query_snmp_host'                => true,
+		'data_query_local_data'          => [],
+		'update_reindex_cache'           => true,
 		'get_best_data_query_index_type' => 'ifIndex',
 		'__esc'                          => static fn (string $text) => $text,
 		'call_remote_data_collector'     => static function () : string {
 			$_SESSION['debug_log']['response'] = true;
 
-			return json_encode(['data_query' => ['relayed']]);
+			return json_encode(['data_query' => ['relayed'], 'result' => true]);
 		},
 	];
 	$_SESSION = [];
