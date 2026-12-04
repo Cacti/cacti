@@ -50,6 +50,8 @@ on:
       - 'tests/e2e/tests/frontend-dependency-security.spec.ts'
       - 'include/js/pace.js'
       - 'tests/e2e/tests/login-smoke.spec.ts'
+      - 'tests/e2e/tests/live-*.spec.ts'
+      - 'tests/e2e/tests/login-fixture-user.ts'
       - 'tests/e2e/Dockerfile'
       - 'tests/e2e/docker-compose.yml'
       - 'tests/e2e/entrypoint.sh'
@@ -97,6 +99,8 @@ on:
       - 'tests/e2e/tests/frontend-dependency-security.spec.ts'
       - 'include/js/pace.js'
       - 'tests/e2e/tests/login-smoke.spec.ts'
+      - 'tests/e2e/tests/live-*.spec.ts'
+      - 'tests/e2e/tests/login-fixture-user.ts'
       - 'tests/e2e/Dockerfile'
       - 'tests/e2e/docker-compose.yml'
       - 'tests/e2e/entrypoint.sh'
@@ -253,7 +257,7 @@ jobs:
         working-directory: tests/e2e
         env:
           CACTI_BASE_URL: http://127.0.0.1:8080
-        run: npx --no-install playwright test tests/htmx-loader.spec.ts tests/login-smoke.spec.ts tests/frontend-dependency-security.spec.ts
+        run: npx --no-install playwright test tests/htmx-loader.spec.ts tests/login-smoke.spec.ts tests/frontend-dependency-security.spec.ts tests/live-*.spec.ts
 
       - name: Upload Playwright report
         if: always()

@@ -783,10 +783,12 @@ function title_trim(string $text, int $max_length) : string {
  * @param string $filter The search term to filter for
  * @param string $href   The href if you wish to have an anchor returned
  * @param string $title  The title of the resulting anchor
+ * @param bool   $post   Send the link as a CSRF-checked POST instead of following it, for
+ *                       a link that changes stored data
  *
  * @return string the filtered string
  */
-function filter_value(mixed $value, string $filter, string $href = '', string $title = '') : string {
+function filter_value(mixed $value, string $filter, string $href = '', string $title = '', bool $post = false) : string {
 	if ($value == '') {
 		return '';
 	}
@@ -800,7 +802,10 @@ function filter_value(mixed $value, string $filter, string $href = '', string $t
 		$value = preg_replace('#(' . preg_quote($filter) . ')#i', "<span class='filteredValue'>\\1</span>", $value) ?? $value;
 	}
 
-	if ($href != '') {
+	if ($href != '' && $post) {
+		// include/layout.js posts the data-url of a cactiPostAction link with the CSRF token
+		$value = '<a class="linkEditMain cactiPostAction" href="#" data-url="' . htmle($href) . '" title="' . htmle($title) . '">' . $value . '</a>';
+	} elseif ($href != '') {
 		$value = '<a class="linkEditMain" href="' . htmle($href) . '" title="' . htmle($title) . '">' . $value . '</a>';
 	}
 
@@ -1219,6 +1224,49 @@ function set_config_option(string $config_name, mixed $value, bool $remote = fal
 }
 
 /**
+ * set_config_option_if_exists - update a Cacti setting only when its row
+ *   already exists
+ *
+ * Use it for state that several processes share through the settings table,
+ * such as a run marker that a finished process must not recreate after
+ * another process removed it.  The existence check and the update are one
+ * statement, so no other process can delete the row in between.  Other
+ * processes read the value with read_config_option($config_name, true).
+ *
+ * The write goes to this server's database only.  Use set_config_option()
+ * with $remote for configuration that remote data collectors need.
+ *
+ * @param string $config_name The name of the setting
+ * @param mixed  $value       The value to store
+ *
+ * @return bool true when the setting exists and now holds the value, false
+ *              when it does not exist or the update failed
+ */
+function set_config_option_if_exists(string $config_name, mixed $value) : bool {
+	global $config;
+
+	if (db_execute_prepared('UPDATE settings SET value = ? WHERE name = ?', [$value, $config_name]) === false) {
+		return false;
+	}
+
+	// Cacti connects with FOUND_ROWS, so a row that already held the value counts.
+	if (db_affected_rows() < 1) {
+		return false;
+	}
+
+	// The next read loads the stored value instead of a stale cached one.
+	if (CACTI_WEB) {
+		if (isset($_SESSION[OPTIONS_WEB]) && is_array($_SESSION[OPTIONS_WEB])) {
+			unset($_SESSION[OPTIONS_WEB][$config_name]);
+		}
+	} elseif (isset($config[OPTIONS_CLI]) && is_array($config[OPTIONS_CLI])) {
+		unset($config[OPTIONS_CLI][$config_name]);
+	}
+
+	return true;
+}
+
+/**
  * Determines if a value exists for the current user/setting specified
  *
  * @param string $config_name The name of the configuration setting as
@@ -1415,7 +1463,10 @@ function cache_common_config_settings() : array {
  * @param string $config_name The name of the configuration setting as
  *                            specified $settings array in
  *                            'include/global_settings.php'
- * @param bool   $force       Pull the data from the database if true ignoring session
+ * @param bool   $force       Pull the data from the database if true ignoring
+ *                            session.  Use it to see a value that another
+ *                            process may have changed since this one cached
+ *                            it; the value read replaces the cached one.
  *
  * @return mixed The current value of the configuration option
  */
@@ -2438,7 +2489,7 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 	}
 
 	// print output to standard out if required
-	if ($output == true && isset($_SERVER['argv'][0])) {
+	if ($output == true && PHP_SAPI === 'cli') {
 		print $omessage;
 	}
 
@@ -3414,6 +3465,10 @@ function test_data_source(int $data_template_id, int $host_id, int $snmp_query_i
 
 			dsv_log('script_path', $script_path);
 
+			if ($script_path === false) {
+				return false;
+			}
+
 			$num_output_fields_sql = 'SELECT ' . SQL_NO_CACHE . ' id
 				FROM data_input_fields
 				WHERE data_input_id = ?
@@ -3970,6 +4025,10 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 		// shell context whose quoting is independent of this frame, so push a
 		// fresh frame and judge any token inside against that context
 		if ($ch === '$' && $i + 1 < $len && $template[$i + 1] === '(') {
+			// the substitution is content of this frame's open quote, so a token
+			// right after its close must not be treated as an exact wrap
+			$stack[$top]['quoteEmpty'] = false;
+
 			$out .= '$(';
 			$i      += 2;
 			$stack[] = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'cmdsub'];
@@ -3991,7 +4050,8 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 			if ($stack[$top]['kind'] === 'backtick' && $quote === '') {
 				array_pop($stack);
 			} else {
-				$stack[] = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'backtick'];
+				$stack[$top]['quoteEmpty'] = false;
+				$stack[]                   = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'backtick'];
 			}
 
 			$out .= '`';
@@ -4141,6 +4201,12 @@ function get_full_test_script_path(int $data_template_id, int $host_id) : mixed 
 	 * into an already-quoted region (GHSA-fq9x-x3vf-3vf2) */
 	$full_path = substitute_script_path($full_path, $escaped_values);
 
+	if ($full_path === '') {
+		cacti_log(sprintf('WARNING: Data Input[%d] for Data Template[%d] and Device[%d] produced an empty command, its input string is empty or uses shell syntax that cannot be substituted safely', $data_source['data_input_id'], $data_template_id, $host_id), false);
+
+		return false;
+	}
+
 	/**
 	 * sometimes a certain input value will not have anything entered... null out these fields
 	 * in the input string so we don't mess up the script
@@ -4220,6 +4286,12 @@ function get_full_script_path(int $local_data_id) : mixed {
 	 * value contains another field's <token> from re-injecting an escaped payload
 	 * into an already-quoted region (GHSA-fq9x-x3vf-3vf2) */
 	$full_path = substitute_script_path($full_path, $escaped_values);
+
+	if ($full_path === '') {
+		cacti_log(sprintf('WARNING: Data Input[%d] for Data Source[%d] produced an empty command, its input string is empty or uses shell syntax that cannot be substituted safely', $data_source['data_input_id'], $local_data_id), false);
+
+		return false;
+	}
 
 	/* sometimes a certain input value will not have anything entered... null out these fields
 	in the input string so we don't mess up the script */
@@ -5534,6 +5606,13 @@ function draw_login_status(bool $using_guest_account = false) : void {
 		print "<li class='menuHr'><hr class='menu'></li>";
 		print "<li id='userCommunity'><a href='https://forums.cacti.net' target='_blank' rel='noopener'>" . __('User Community') . '</a></li>';
 		print "<li id='userDocumentation'><a href='https://github.com/Cacti/documentation/blob/develop/README.md' target='_blank' rel='noopener'>" . __('Documentation') . '</a></li>';
+
+		// Web Basic identities without an account are signed in as the guest account
+		if ($auth_method == AUTH_METHOD_BASIC && auth_basic_logout_url() != '') {
+			print "<li class='menuHr'><hr class='menu'></li>";
+			print "<li><a href='" . htmle(CACTI_PATH_URL . 'logout.php?action=logout&' . CactiCsrfGuard::INPUT_NAME . '=' . rawurlencode(csrf_guard()->token())) . "'>" . __('Logout') . '</a></li>';
+		}
+
 		print '</ul>';
 
 		api_plugin_hook('nav_login_after');
@@ -5564,7 +5643,14 @@ function draw_login_status(bool $using_guest_account = false) : void {
 			print "<li class='menuHr'><hr class='menu'></li>";
 		}
 
-		print($auth_method != AUTH_METHOD_BASIC ? "<li><a href='" . htmle(CACTI_PATH_URL . 'logout.php') . "'>" . __('Logout') . '</a></li>' : '');
+		if ($auth_method == AUTH_METHOD_BASIC) {
+			// Web Basic Single Logout also ends the identity provider session, so the link carries a request token
+			$logout_url = (auth_basic_logout_url() != '' ? CACTI_PATH_URL . 'logout.php?action=logout&' . CactiCsrfGuard::INPUT_NAME . '=' . rawurlencode(csrf_guard()->token()) : '');
+		} else {
+			$logout_url = CACTI_PATH_URL . 'logout.php';
+		}
+
+		print($logout_url != '' ? "<li><a href='" . htmle($logout_url) . "'>" . __('Logout') . '</a></li>' : '');
 		print '</ul>';
 
 		api_plugin_hook('nav_login_after');
@@ -6639,20 +6725,6 @@ function sanitize_uri(string $uri) : string {
 		$uri = urldecode($uri);
 	}
 
-	/* a network-path reference (//host or /\host) would redirect off-site.
-	 * Browsers strip leading C0 controls and whitespace (WHATWG: tab, LF, FF,
-	 * CR and space) before resolving the URL, so "\x0C//evil.com" reaches the
-	 * browser as "//evil.com". Drop those leading bytes ourselves before the
-	 * slash-collapse check, then collapse any leading slash/backslash run to a
-	 * single '/' so the URI stays a local path. */
-	$trimmed = preg_replace('/^[\x00-\x20]+/', '', $uri) ?? $uri;
-
-	if (preg_match('/^[\/\\\\]{2,}/', $trimmed)) {
-		$uri = '/' . ltrim($trimmed, '/\\');
-	} else {
-		$uri = $trimmed;
-	}
-
 	if (str_contains($uri, 'graph_view.php')) {
 		/* Both tests were written against strpos(), which returns 0 for a match
 		 * at the start of the string. A URI beginning 'action=' therefore read
@@ -6663,7 +6735,25 @@ function sanitize_uri(string $uri) : string {
 		}
 	}
 
-	return str_replace($drop_char_match, $drop_char_replace, strip_tags($uri));
+	$uri = str_replace($drop_char_match, $drop_char_replace, strip_tags($uri));
+
+	/* a network-path reference (//host or /\host) would redirect off-site.
+	 * Browsers strip leading C0 controls and whitespace (WHATWG: tab, LF, FF,
+	 * CR and space) before resolving the URL, so "\x0C//evil.com" reaches the
+	 * browser as "//evil.com". The check runs after the character stripping
+	 * above because removing a character can itself join two slashes
+	 * ("/|/host"). Drop the leading bytes, then collapse any leading
+	 * slash/backslash run to a single '/' so the URI stays a local path. */
+	$uri = preg_replace('/^[\x00-\x20]+/', '', $uri) ?? $uri;
+
+	/* Browsers also remove tab characters anywhere in a URL, so "/\t/host"
+	 * resolves as "//host"; treat C0 controls and spaces between the leading
+	 * separators as part of the separator run. */
+	if (preg_match('/^[\/\\\\][\x00-\x20\/\\\\]*[\/\\\\]/', $uri)) {
+		$uri = '/' . ltrim($uri, "/\\\x00..\x20");
+	}
+
+	return $uri;
 }
 
 /**

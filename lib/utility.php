@@ -192,8 +192,9 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 			[$data_source]);
 	}
 
-	$poller_items = [];
-	$outputs      = [];
+	$poller_items    = [];
+	$outputs         = [];
+	$script_rejected = false;
 
 	if (!cacti_sizeof($data_source)) {
 		return $poller_items;
@@ -292,7 +293,12 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 					$data_source_item_name = '';
 				}
 
-				$poller_items[] = api_poller_cache_item_add($data_source['host_id'], [], $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				// get_full_script_path() has already logged why no command could be built
+				if ($script_path !== false) {
+					$poller_items[] = api_poller_cache_item_add($data_source['host_id'], [], $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				} else {
+					$script_rejected = true;
+				}
 			} elseif ($data_input['type_id'] == DATA_INPUT_TYPE_HTTP) {
 				$http_fields = get_http_input_fields($data_input['data_template_data_id'], $data_input['data_template_id']);
 
@@ -601,7 +607,8 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 		}
 	}
 
-	if ($commit && cacti_sizeof($poller_items)) {
+	// a rejected command still flushes, so the source's previous command is removed
+	if ($commit && (cacti_sizeof($poller_items) || $script_rejected)) {
 		poller_update_poller_cache_from_buffer([$data_source['id']], $poller_items, $poller_id);
 	} elseif (!$commit) {
 		return $poller_items;

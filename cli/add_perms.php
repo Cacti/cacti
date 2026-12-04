@@ -269,6 +269,8 @@ if (cacti_sizeof($parms) == 0) {
 			[$id,
 			$itemId,
 			$itemType]);
+
+		reset_user_perms((int) $id);
 	}
 }
 
