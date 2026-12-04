@@ -41,6 +41,12 @@ use Symfony\Component\Validator\Constraints as Assert;
 // set default action
 set_default_action();
 
+// Reloading a data query and saving the defaults change stored data, so they
+// must arrive by POST with a CSRF token.
+if (in_array(grv('action'), ['query_reload', 'ajax_save', 'ajax_save_filter'], true)) {
+	csrf_require_post();
+}
+
 switch (grv('action')) {
 	case 'save':
 		form_save();
@@ -378,11 +384,11 @@ function create_graphs_new_filter(array $host, array $snmp_queries) : array {
 				'title'   => __('Reset Filter to Default Values'),
 			],
 			'save' => [
-				'method'  => 'button',
-				'display' => __('Save'),
-				'title'   => __('Save the Filter for the User'),
-				'url'     => 'graphs_new.php?action=ajax_save_filter',
-				'status'  => __('Filter Settings Saved')
+				'method'   => 'button',
+				'display'  => __('Save'),
+				'title'    => __('Save the Filter for the User'),
+				'status'   => __('Filter Settings Saved'),
+				'callback' => 'postUrl({ url: \'graphs_new.php?action=ajax_save_filter\', funcEnd: \'finishFinalize\' }, { __csrf_magic: csrfMagicToken, rows: $(\'#rows\').val(), graph_type: $(\'#graph_type\').val() })'
 			]
 		],
 		'links' => [
@@ -1011,11 +1017,11 @@ function graphs() : void {
 		$script .= "$(function() {
 			$('[id^=\'reload\']').click(function(data) {
 				$(this).addClass('fa-spin');
-				loadUrl({url:'graphs_new.php?action=query_reload&id='+$(this).attr('data-id')+'&host_id='+$('#host_id').val()})
+				window.postUrl({url:'graphs_new.php?action=query_reload&id='+$(this).attr('data-id')+'&host_id='+$('#host_id').val()}, {__csrf_magic: csrfMagicToken})
 			});
 		});";
 
-		$script .= "$('.default').click(function() { $.get('graphs_new.php?action=ajax_save&query=" . (isset($snmp_query['id']) ? $snmp_query['id'] : '') . "'+'&item='+$(\".dqselect\").val()).fail(function(data) { getPresentHTTPError(data); });}); $('tr.notemplate').tooltip();</script>";
+		$script .= "$('.default').click(function() { $.post('graphs_new.php?action=ajax_save&query=" . (isset($snmp_query['id']) ? $snmp_query['id'] : '') . "'+'&item='+$(\".dqselect\").val(), {__csrf_magic: csrfMagicToken}).fail(function(data) { getPresentHTTPError(data); });}); $('tr.notemplate').tooltip();</script>";
 
 		print $script;
 	}
