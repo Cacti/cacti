@@ -259,14 +259,15 @@ $preview    = '/^\t{4}(\$diff_details = \x27\x27;.*?form_selectable_cell\(\$diff
 check($GLOBALS['probe']['cells'] === [$wanted, $wanted], 'The import previews do not encode orphan text once');
 
 // Settings: a log path keeps its extension rule and refuses control and markup characters.
-$log_path = '/^\t{4}(\$continue = true;\s*if \(\$field_name == \x27path_cactilog\x27.*?\$errors\[36\]\s*= 36;\s*\})/ms';
+$log_path = '/^\t{4}(\$continue = true;\s*if \(\$field_name == \x27path_cactilog\x27.*?\$errors\[36\]\s*= 36;\s*\$continue\s*= false;\s*\})/ms';
 
 foreach ([
 	['path_cactilog', '/var/log/cacti/cacti.log', [], true],
 	['path_cactilog', '/var/log/cacti/cacti.txt', [9 => 9], false],
 	['path_stderrlog', '/var/log/cacti/<b>error</b>.log', [35 => 35], false],
 	['path_boost_log', "/var/log/cacti/boost\n.log", [35 => 35], false],
-	['path_rrdtool', '/usr/bin/rrd*', [36 => 36], true],
+	// develop stops the save of a path that is not a valid pathname
+	['path_rrdtool', '/usr/bin/rrd*', [36 => 36], false],
 ] as [$field_name, $value, $errors, $continue]) {
 	$GLOBALS['probe']['request']  = [$field_name => $value];
 	$GLOBALS['probe']['messages'] = [];

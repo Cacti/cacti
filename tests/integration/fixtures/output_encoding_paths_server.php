@@ -425,7 +425,7 @@ switch ($route) {
 		$value                       = (string) ($_POST['value'] ?? '');
 		$GLOBALS['e2e']['request']   = [$field_name => $value];
 		$_SESSION                    = [];
-		$log_path                    = '/^\t{4}(\$continue = true;\s*if \(\$field_name == \x27path_cactilog\x27.*?\$errors\[36\]\s*= 36;\s*\})/ms';
+		$log_path                    = '/^\t{4}(\$continue = true;\s*if \(\$field_name == \x27path_cactilog\x27.*?\$errors\[36\]\s*= 36;\s*\$continue\s*= false;\s*\})/ms';
 		$state                       = \cacti_fixture_source_block($root . '/settings.php', __NAMESPACE__, $log_path, [
 			'field_name' => $field_name,
 			'errors'     => [],
