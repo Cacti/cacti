@@ -1,0 +1,85 @@
+name: Release Gate
+
+on:
+  schedule:
+    - cron: '7 8 * * *'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Suites to run. A release verdict stays incomplete until every tier has a blocking suite.
+        type: choice
+        options: [nightly, release]
+        default: nightly
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-gate-${{ github.ref }}-${{ inputs.profile || 'nightly' }}
+  cancel-in-progress: true
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  gate:
+    name: ${{ inputs.profile || 'nightly' }} gate
+    runs-on: ubuntu-24.04
+    # Suites run in series; this covers the sum of their manifest timeouts plus setup.
+    timeout-minutes: 270
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Build managed JavaScript
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npm run postinstall --ignore-scripts
+
+      - name: Setup locked PHP 8.3 dependencies
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.3'
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          coverage: none
+          dependency-mode: release-gate
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install tool test dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install pyyaml==6.0.2
+          sudo apt-get update
+          sudo apt-get install -y gettext
+
+      - name: Set up Docker with the public registry cache
+        uses: ./.github/actions/setup-ci-docker
+
+      - name: Run the gate
+        env:
+          PROFILE: ${{ inputs.profile || 'nightly' }}
+        run: python tests/harness/gate.py run --profile "$PROFILE"
+
+      - name: Preserve the report and suite logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-gate-${{ inputs.profile || 'nightly' }}
+          path: tests/harness/results/
+          if-no-files-found: error
