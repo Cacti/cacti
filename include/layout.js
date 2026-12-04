@@ -2941,7 +2941,8 @@ function cactiIsPostActionUrl(href) {
 	"data_debug.php": [
 		"run_repair",
 		"run_debug",
-		"purge"
+		"purge",
+		"runall"
 	],
 	"graph_templates.php": [
 		"ajax_dnd",
