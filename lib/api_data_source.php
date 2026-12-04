@@ -213,6 +213,14 @@ function api_data_source_remove_multi($local_data_ids) {
 	$autoclean = read_config_option('rrd_autoclean');
 	$acmethod  = read_config_option('rrd_autoclean_method');
 
+	// The tables keyed by a data source, and the column that holds its id.
+	$core_tables = array(
+		'data_template_data' => 'local_data_id',
+		'data_template_rrd'  => 'local_data_id',
+		'poller_item'        => 'local_data_id',
+		'data_local'         => 'id',
+	);
+
 	$local_data_ids_chunks = array_chunk($local_data_ids, 1000);
 	foreach ($local_data_ids_chunks as $ids_to_delete) {
 		$poller_ids = get_remote_poller_ids_from_data_sources($ids_to_delete);
@@ -284,55 +292,14 @@ function api_data_source_remove_multi($local_data_ids) {
 				array_merge(array($acmethod), $ids_to_delete));
 		}
 
-		/* core data */
-		db_execute_prepared('DELETE FROM data_template_data
-			WHERE local_data_id IN (' . $ids_sql . ')',
-			$ids_to_delete);
+		/* core data, then the dsstats tables, which only the main poller keeps */
+		foreach ($core_tables + array('data_debug' => 'datasource') as $table => $column) {
+			db_execute_prepared('DELETE FROM ' . $table . ' WHERE ' . $column . ' IN (' . $ids_sql . ')', $ids_to_delete);
+		}
 
-		db_execute_prepared('DELETE FROM data_template_rrd
-			WHERE local_data_id IN (' . $ids_sql . ')',
-			$ids_to_delete);
-
-		db_execute_prepared('DELETE FROM poller_item
-			WHERE local_data_id IN (' . $ids_sql . ')',
-			$ids_to_delete);
-
-		db_execute_prepared('DELETE FROM data_local
-			WHERE id IN (' . $ids_sql . ')',
-			$ids_to_delete);
-
-		db_execute_prepared('DELETE FROM data_debug
-			WHERE datasource IN (' . $ids_sql . ')',
-			$ids_to_delete);
-
-		/* dsstats */
-		db_execute_prepared('DELETE FROM data_source_stats_daily
-			WHERE local_data_id IN(' . $ids_sql . ')',
-			$ids_to_delete);
-
-		db_execute_prepared('DELETE FROM data_source_stats_hourly
-			WHERE local_data_id IN(' . $ids_sql . ')',
-			$ids_to_delete);
-
-		db_execute_prepared('DELETE FROM data_source_stats_hourly_cache
-			WHERE local_data_id IN(' . $ids_sql . ')',
-			$ids_to_delete);
-
-		db_execute_prepared('DELETE FROM data_source_stats_hourly_last
-			WHERE local_data_id IN(' . $ids_sql . ')',
-			$ids_to_delete);
-
-		db_execute_prepared('DELETE FROM data_source_stats_monthly
-			WHERE local_data_id IN(' . $ids_sql . ')',
-			$ids_to_delete);
-
-		db_execute_prepared('DELETE FROM data_source_stats_weekly
-			WHERE local_data_id IN(' . $ids_sql . ')',
-			$ids_to_delete);
-
-		db_execute_prepared('DELETE FROM data_source_stats_yearly
-			WHERE local_data_id IN(' . $ids_sql . ')',
-			$ids_to_delete);
+		foreach (array('daily', 'hourly', 'hourly_cache', 'hourly_last', 'monthly', 'weekly', 'yearly') as $interval) {
+			db_execute_prepared('DELETE FROM data_source_stats_' . $interval . ' WHERE local_data_id IN(' . $ids_sql . ')', $ids_to_delete);
+		}
 
 		/* boost */
 		db_execute_prepared('DELETE FROM poller_output
@@ -349,21 +316,9 @@ function api_data_source_remove_multi($local_data_ids) {
 			foreach ($poller_ids as $poller_id) {
 				if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
 					/* core data */
-					db_execute_prepared('DELETE FROM data_template_data
-						WHERE local_data_id IN (' . $ids_sql . ')',
-						$ids_to_delete, true, $rcnn_id);
-
-					db_execute_prepared('DELETE FROM data_template_rrd
-						WHERE local_data_id IN (' . $ids_sql . ')',
-						$ids_to_delete, true, $rcnn_id);
-
-					db_execute_prepared('DELETE FROM poller_item
-						WHERE local_data_id IN (' . $ids_sql . ')',
-						$ids_to_delete, true, $rcnn_id);
-
-					db_execute_prepared('DELETE FROM data_local
-						WHERE id IN (' . $ids_sql . ')',
-						$ids_to_delete, true, $rcnn_id);
+					foreach ($core_tables as $table => $column) {
+						db_execute_prepared('DELETE FROM ' . $table . ' WHERE ' . $column . ' IN (' . $ids_sql . ')', $ids_to_delete, true, $rcnn_id);
+					}
 
 					/* boost */
 					db_execute_prepared('DELETE FROM poller_output
