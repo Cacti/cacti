@@ -20,6 +20,7 @@ export XDEBUG_MODE=coverage
 "${CACTI_TEST_PHP:-php}" include/vendor/bin/pest --configuration=tests/phpunit.xml \
 	tests/Unit/DataCollection/DataSourceDuplicateFieldListTest.php \
 	tests/Unit/DataCollection/Poller/ReplicateTableExcludedColumnsTest.php \
+	tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php \
 	tests/Unit/Plugin/PluginArchiveRestoreSequenceTest.php \
 	tests/Unit/Security/Ldap/LdapPropertyDefaultsTest.php \
 	tests/Unit/Security/Session/CookieRuntimeTest.php \
