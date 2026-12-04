@@ -702,6 +702,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -883,7 +885,7 @@ function profile_item_remove_confirm() : void {
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='cancel'  onClick='$("#cdialog").dialog("close");' name='cancel'><?php print __esc('Cancel'); ?></button>
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='continue' title='<?php print __esc('Remove Data Source Profile RRA'); ?>'><?php print __esc('Continue'); ?></button>
 			<input type='hidden' id='rra_profile_id' value='<?php print $profile['data_source_profile_id']; ?>'>
-			<input type='hidden' id='rra_id' value='<?php print grv('id'); ?>'>
+			<?php print html_hidden_input('rra_id', gfrv('id'), ['id' => 'rra_id']); ?>
 		</td>
 	</tr>
 	<?php
@@ -903,7 +905,7 @@ function profile_item_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				id: <?php print grv('id'); ?>
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -1013,7 +1015,7 @@ function item_edit() : void {
 	?>
 	<script type='text/javascript'>
 
-	var profile_id=<?php print grv('profile_id') != '' ? grv('profile_id') : 0; ?>;
+	var profile_id=<?php print gfrv('profile_id'); ?>;
 	var readonly = <?php print($readonly ? 'true' : 'false'); ?>;
 
 	$(function() {
@@ -1166,7 +1168,7 @@ function profile_edit() : void {
 	?>
 	<script type='text/javascript'>
 
-	var profile_id=<?php print grv('id') != '' ? grv('id') : 0; ?>;
+	var profile_id=<?php print gfrv('id'); ?>;
 
 	$(function() {
 		$('.cdialog').remove();
