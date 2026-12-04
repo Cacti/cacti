@@ -86,6 +86,13 @@ jobs:
           args=(--profile "$PROFILE")
           if [[ -n "${ONLY// /}" ]]; then
             read -r -a ids <<< "$ONLY"
+            for id in "${ids[@]}"; do
+              # A suite id, never an option for the gate.
+              if ! [[ "$id" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+                echo "::error::'$id' is not a suite id"
+                exit 2
+              fi
+            done
             args+=(--only "${ids[@]}")
           fi
           python tests/harness/gate.py run "${args[@]}"
