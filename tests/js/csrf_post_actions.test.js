@@ -71,9 +71,10 @@ test('cross-origin targets are rejected before a token is exposed', () => {
  * submit shows that bare fragment as the whole document: no menu, no styles.
  */
 function postActionHarness() {
-	const calls = {posts: [], main: [], title: [], crumbs: [], forms: 0, aborted: 0, skinned: 0, redirects: []};
+	const calls = {responseURL: '', replaced: [], menu: [], posts: [], main: [], title: [], crumbs: [], forms: 0, aborted: 0, skinned: 0, redirects: []};
 	let response = '';
 	let failure = null;
+	let hold = false;
 
 	function recorder(name) {
 		const node = {
@@ -87,6 +88,7 @@ function postActionHarness() {
 				if (name === '#breadcrumbs') calls.crumbs.push(value);
 				return node;
 			},
+			find: (selector) => ({length: name === '#menu' && calls.menuLinks ? 1 : 0, removeClass: () => node, addClass: () => { calls.menu.push(selector); return node; }}),
 		};
 
 		return node;
@@ -118,27 +120,34 @@ function postActionHarness() {
 	$.extend = (target, sourceValue) => Object.assign(target, sourceValue);
 	$.param = (fields) => new URLSearchParams(fields.map(({name, value}) => [name, value])).toString();
 	$.ajaxQ = {abortAll: () => { calls.aborted++; }};
-	$.post = (url, data) => {
-		calls.posts.push({url, data});
+	$.ajaxSettings = {xhr: () => ({responseURL: calls.responseURL})};
+	$.ajax = (settings) => {
+		calls.posts.push({url: settings.url, data: settings.data, type: settings.type});
+		settings.xhr();
 		const request = {
 			done: (callback) => { if (!failure) callback(response); return request; },
 			fail: (callback) => { if (failure) callback(failure); return request; },
+			always: (callback) => { if (!hold) callback(); return request; },
 		};
 
 		return request;
 	};
 
 	const ctx = {
+		cactiPostActionBusy: false,
 		URL,
 		URLSearchParams,
 		csrfMagicToken: 'trusted-token',
-		window: {location: {href: 'https://cacti.example/cacti/links.php', origin: 'https://cacti.example'}, scrollTo: () => {}},
+		window: {location: {href: 'https://cacti.example/cacti/links.php', origin: 'https://cacti.example'}, scrollTo: () => {}, history: {replaceState: (state, title, url) => { calls.replaced.push(url); }}},
+		document: {location: {href: 'https://cacti.example/cacti/links.php'}, title: 'Links'},
 		isMobile: {any: () => null},
 		$,
 		closeDateFilters: () => {},
 		clearAllTimeouts: () => {},
 		applySkin: () => { calls.skinned++; },
 		checkForRedirects: (data, href) => { calls.redirects.push(href); },
+		cleanHeader: (href) => href.replace('header=false&', '').replace('?header=false', '').replace('&header=false', ''),
+		basename: (path) => path.split('/').pop(),
 		getPresentHTTPErrorOrRedirect: (data, href) => { calls.failed = {data, href}; },
 		submitPageUsingPost: () => { calls.forms++; },
 	};
@@ -148,6 +157,7 @@ function postActionHarness() {
 		'cactiPreparePostRequestFromUrl',
 		'appendHeaderSuppression',
 		'loadPageUsingPostAction',
+		'cactiShowPostActionLocation',
 		'cactiPostActionClick',
 	];
 	vm.runInNewContext(names.map((name) => extractFunction(source, name)).join('\n'), ctx);
@@ -157,6 +167,7 @@ function postActionHarness() {
 		ctx,
 		respond: (html) => { response = html; failure = null; },
 		fail: (xhr) => { failure = xhr; },
+		hold: () => { hold = true; },
 	};
 }
 
@@ -216,4 +227,54 @@ test('a link marked full-page still navigates with a form submit', () => {
 	h.ctx.cactiPostActionClick({linkData: {url: '/cacti/links.php?action=move_page_up&id=5'}});
 	assert.equal(h.calls.forms, 1);
 	assert.equal(h.calls.posts.length, 1);
+});
+
+test('the address bar and menu follow the page a POST action redirected to', () => {
+	const h = postActionHarness();
+	h.calls.menuLinks = true;
+	h.calls.responseURL = 'https://cacti.example/cacti/graphs.php?header=false&action=graph_edit&id=5';
+	h.respond('<div id="main">edit</div>');
+	h.ctx.loadPageUsingPostAction('/cacti/graphs_items.php?action=item_moveup&id=3');
+
+	assert.deepEqual(h.calls.replaced, ['https://cacti.example/cacti/graphs.php?action=graph_edit&id=5']);
+	assert.deepEqual(h.calls.menu, ["a[href*='/graphs.php']"]);
+});
+
+test('a response URL on another origin is not put in the address bar', () => {
+	const h = postActionHarness();
+	h.calls.responseURL = 'https://attacker.example/x.php';
+	h.respond('<div id="main">x</div>');
+	h.ctx.loadPageUsingPostAction('/cacti/links.php?action=move_page_up&id=5');
+
+	assert.deepEqual(h.calls.replaced, []);
+});
+
+test('redirect and error handling use the current page, never the POST target', () => {
+	const h = postActionHarness();
+	h.respond('<div id="main">x</div>');
+	h.ctx.loadPageUsingPostAction('/cacti/links.php?action=move_page_up&id=5');
+	assert.deepEqual(h.calls.redirects, ['https://cacti.example/cacti/links.php']);
+
+	const e = postActionHarness();
+	e.fail({status: 0});
+	e.ctx.loadPageUsingPostAction('/cacti/links.php?action=move_page_up&id=5');
+	assert.equal(e.calls.failed.href, 'https://cacti.example/cacti/links.php');
+});
+
+test('a second click while the POST is in flight sends nothing', () => {
+	const h = postActionHarness();
+	h.hold();
+	h.ctx.loadPageUsingPostAction('/cacti/links.php?action=move_page_up&id=5');
+	h.ctx.loadPageUsingPostAction('/cacti/links.php?action=move_page_up&id=5');
+
+	assert.equal(h.calls.posts.length, 1);
+});
+
+test('the guard is released once the POST finishes', () => {
+	const h = postActionHarness();
+	h.respond('<div id="main">x</div>');
+	h.ctx.loadPageUsingPostAction('/cacti/links.php?action=move_page_up&id=5');
+	h.ctx.loadPageUsingPostAction('/cacti/links.php?action=move_page_up&id=6');
+
+	assert.equal(h.calls.posts.length, 2);
 });
