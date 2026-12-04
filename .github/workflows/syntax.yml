@@ -96,7 +96,7 @@ jobs:
         PROCESS_DB_HOST: 127.0.0.1
         PROCESS_DB_USER: root
         PROCESS_DB_PASSWORD: cactiroot
-      run: php vendor/bin/pest --configuration=phpunit.xml integration/KilledProcessMariaDbTest.php --colors=never
+      run: php vendor/bin/pest --configuration=phpunit.xml integration/KilledProcessMariaDbTest.php integration/ProcessRegistryMariaDbTest.php --colors=never
 
   boost-contracts:
     name: Boost contracts
