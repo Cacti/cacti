@@ -39,7 +39,7 @@ if ($mode === 'filter') {
 	]]]);
 	$script = (new \ReflectionMethod($filter, 'create_javascript'))->invoke($filter);
 
-	check(str_contains($script, "strURL = 'clog.php?page=1&filename='+encodeURIComponent($('#filename').val())+'&rfilter='+encodeURIComponent($('#rfilter').val())+'&filter='+encodeURIComponent($('#filter').val())+'&rfilter='+base64_encode($('#rfilter').val());"), 'Filter values were not encoded as URL components');
+	check(str_contains($script, "strURL = \"clog.php?page=1\\u0026\" + \"filename=\" + encodeURIComponent($('#filename').val()) + \"\\u0026rfilter=\" + encodeURIComponent($('#rfilter').val()) + \"\\u0026filter=\" + encodeURIComponent($('#filter').val()) + \"\\u0026rfilter=\" + base64_encode($('#rfilter').val());"), 'Filter values were not encoded as URL components');
 
 	print "PASS: table filter values are encoded as URL components\n";
 

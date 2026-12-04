@@ -423,8 +423,8 @@ test('CactiTableFilter serves JavaScript encoding non-rfilter and raw rfilter fi
 		}
 
 		expect($apply_filter_script)->toContain(
-			"strURL = 'clog.php?page=1&filename='+encodeURIComponent($('#filename').val())+'&rfilter='+encodeURIComponent($('#rfilter').val())+'&filter='+encodeURIComponent($('#filter').val())+'&rfilter='+base64_encode($('#rfilter').val());"
-		)->and($apply_filter_script)->not->toContain("filename='+$('#filename').val()");
+			"strURL = \"clog.php?page=1\\u0026\" + \"filename=\" + encodeURIComponent($('#filename').val()) + \"\\u0026rfilter=\" + encodeURIComponent($('#rfilter').val()) + \"\\u0026filter=\" + encodeURIComponent($('#filter').val()) + \"\\u0026rfilter=\" + base64_encode($('#rfilter').val());"
+		)->and($apply_filter_script)->not->toContain("\"filename=\" + $('#filename').val()");
 	});
 });
 
