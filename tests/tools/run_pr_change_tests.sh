@@ -140,6 +140,12 @@ if [[ -f tests/fixtures/Core/GraphPermissionGates.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/DirectPageLoad.php ]]; then
+	for mode in pages pageless; do
+		run_probe DirectPageLoad.php "direct-page-load-$mode" "$mode"
+	done
+fi
+
 if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
 	for mode in html json text ajax allowed denied plugins; do
 		run_probe DisabledPluginAuthProbe.php "disabled-plugin-auth-$mode" "$mode"
@@ -184,7 +190,7 @@ if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(gi
 fi
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size; do
+for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi
