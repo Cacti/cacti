@@ -16,8 +16,6 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
-require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
-
 $root = dirname(__DIR__, 3);
 
 /**
@@ -101,6 +99,7 @@ function db_install_add_key(...$args) : void {
 $pollerBlock = '/^\tif \(!automation_primeIPAddressTable\(\$network_id\)\) \{\n.*?^\t\}\n/ms';
 
 if (($argv[1] ?? '') === '--poller-failure') {
+	require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 	$GLOBALS['cacti_entry_probe']['prime'] = false;
 	register_shutdown_function(static function () : void {
 		print json_encode($GLOBALS['cacti_entry_probe']['calls'], JSON_THROW_ON_ERROR) . "\n";
@@ -116,6 +115,9 @@ $passed = 0;
 require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
 require_once $root . '/include/global.php';
 require_once $root . '/lib/CactiSettings.php';
+// Start coverage after the application bootstrap: instrumenting all of it
+// makes the coverage dump exceed the changed-line job's memory limit.
+require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 
 $definition = $GLOBALS['settings']['general']['automation_max_network_ips'] ?? null;
 
