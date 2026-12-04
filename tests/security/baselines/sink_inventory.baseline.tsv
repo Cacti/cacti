@@ -243,6 +243,7 @@ header_redirect	./aggregate_templates.php			header('Location: aggregate_template
 header_redirect	./aggregate_templates.php			header('Location: aggregate_templates.php?action=edit&id=' . gnrv('id'));
 header_redirect	./aggregate_templates.php		header('Location: aggregate_templates.php?action=edit&id=' . $id);
 header_redirect	./auth_2fa.php		header('Location: logout.php');
+header_redirect	./auth_2fa.php		header('Location: logout.php');
 header_redirect	./auth_changepassword.php				header("Location: $referer");
 header_redirect	./auth_changepassword.php				header('Location: logout.php');
 header_redirect	./auth_changepassword.php			header('Location:index.php');
@@ -624,6 +625,7 @@ header_redirect	./service/index.php	header('Location:../index.php');
 header_redirect	./settings.php			header('Location: settings.php?header=false&tab=' . grv('tab'));
 header_redirect	./settings.php			header('Location: settings.php?tab=' . grv('tab'));
 header_redirect	./settings.php			header('Location: settings.php?tab=' . urlencode($tab));
+header_redirect	./sites.php						header('Location: sites.php?header=false');
 header_redirect	./sites.php			header('Location: sites.php');
 header_redirect	./sites.php			header('Location: sites.php?action=edit&id=' . (empty($site_id) ? gnrv('id') : $site_id));
 header_redirect	./support.php			header('Location: support.php?tab=summary');
