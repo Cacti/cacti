@@ -1,0 +1,27 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * push_out_host() must still copy the device value into a host field when the
+ * data template has no data_input_data row for it (an unchecked per-data source
+ * value that was omitted when the template was saved).
+ */
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+test('a host field whose template row was omitted still follows the device', function () {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/PushOutHostTemplateField.php');
+
+	expect($result['value'])->toBe('192.0.2.77');
+});

@@ -28,6 +28,7 @@ require_once dirname(__DIR__, 4) . '/lib/utility.php';
 test('a templated host field follows the device', function () {
 	expect(push_out_host_field_column(array('type_code' => 'hostname', 't_value' => '', 'value' => '')))->toBe('hostname');
 	expect(push_out_host_field_column(array('type_code' => 'hostname', 't_value' => null, 'value' => null)))->toBe('hostname');
+	expect(push_out_host_field_column(array('type_code' => 'Hostname')))->toBe('hostname');
 });
 
 test('a per-data source host field the template leaves empty follows the device', function () {
@@ -40,11 +41,13 @@ test('a per-data source host field the template fills in is left alone', functio
 	expect(push_out_host_field_column(array('type_code' => 'snmp_port', 't_value' => 'on', 'value' => '0')))->toBe('');
 });
 
-test('host_id maps to the host id column', function () {
+test('host_id maps to the host id column regardless of case or template value', function () {
 	expect(push_out_host_field_column(array('type_code' => 'host_id', 't_value' => 'on', 'value' => '')))->toBe('id');
+	expect(push_out_host_field_column(array('type_code' => 'HOST_ID', 't_value' => 'on', 'value' => '42')))->toBe('id');
 });
 
 test('fields without a host type code are never pushed', function () {
 	expect(push_out_host_field_column(array('type_code' => '', 't_value' => '', 'value' => '')))->toBe('');
 	expect(push_out_host_field_column(array('type_code' => 'index_value', 't_value' => 'on', 'value' => '')))->toBe('');
+	expect(push_out_host_field_column(array()))->toBe('');
 });
