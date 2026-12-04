@@ -175,11 +175,13 @@ if (cacti_sizeof($parms)) {
 				$dryrun = true;
 
 				break;
+			case '-v':
 			case '-V':
 			case '--version':
 				display_version();
 
 				exit(0);
+			case '-h':
 			case '-H':
 			case '--help':
 				display_help();
