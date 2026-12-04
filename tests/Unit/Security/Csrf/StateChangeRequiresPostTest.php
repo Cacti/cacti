@@ -276,3 +276,76 @@ test('the new graphs, color template, automation, troubleshooter and settings pa
 	expect(file_get_contents($root . '/data_debug.php'))->toContain("strURL = 'data_debug.php?action=runall&debug=-1&header=false';\n\t\t\tloadPageUsingPostUrl(strURL);");
 	expect(file_get_contents($root . '/settings.php'))->toContain("\$.post('settings.php?action=send_test', {__csrf_magic: csrfMagicToken})");
 });
+
+/*
+ * 1.2.31: the remaining utility, troubleshooter, RRD cleaner, SpikeKill and
+ * permission actions that 1.2.x already refuses without a POST.
+ */
+dataset('remaining post only handlers', array(
+	'rebuild poller cache'          => array('utilities.php', "case 'clear_poller_cache':"),
+	'rebuild resource cache'        => array('utilities.php', "case 'rebuild_resource_cache':"),
+	'clear cacti log'               => array('utilities.php', "case 'clear_logfile':"),
+	'purge cacti log'               => array('utilities.php', "case 'purge_logfile':"),
+	'clear user log'                => array('utilities.php', "case 'clear_user_log':"),
+	'purge data source statistics'  => array('utilities.php', "case 'purge_data_source_statistics':"),
+	'rebuild snmp agent cache'      => array('utilities.php', "case 'rebuild_snmpagent_cache':"),
+	'troubleshooter rerun'          => array('data_debug.php', "case 'run_debug':"),
+	'troubleshooter repair'         => array('data_debug.php', "case 'run_repair':"),
+	'rrd cleaner remove/archive all' => array('rrdcleaner.php', "case 'arcall' :"),
+	'clog purge'                    => array('lib/clog_webapi.php', "if (\$clogAdmin && isset_request_var('purge_continue')) {"),
+	'user permission remove'        => array('user_admin.php', "case 'perm_remove':"),
+	'group permission remove'       => array('user_group_admin.php', "case 'perm_remove':"),
+));
+
+test('the remaining handlers require a POST before they change anything', function ($file, $marker) use ($root) {
+	$handler = stateChangeHandler(file_get_contents($root . '/' . $file), $marker);
+
+	expect($handler)->not->toBe('', "$file: handler not found")
+		->and(preg_match('/^[^\n]*\n\s*csrf_require_post\(\);/', $handler))->toBe(1, "$file: $marker");
+})->with('remaining post only handlers');
+
+test('the group permission policy update and SpikeKill changes require a POST', function () use ($root) {
+	$group = file_get_contents($root . '/user_group_admin.php');
+	$guard = strpos($group, "if (isset_request_var('update_policy') && strtoupper(\$_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {");
+	$apply = strpos($group, "update_policies();");
+
+	/* the method check has to run before the policy is rewritten */
+	expect($guard)->not->toBeFalse()
+		->and($apply)->toBeGreaterThan($guard)
+		->and(substr($group, $guard, 200))->toContain('http_response_code(405);');
+
+	expect(file_get_contents($root . '/spikekill.php'))->toContain("if (!isset_request_var('dryrun')) {\n\tcsrf_require_post();\n}");
+});
+
+test('the utility, troubleshooter, RRD cleaner and SpikeKill pages send these actions as a POST', function () use ($root) {
+	$utilities = file_get_contents($root . '/utilities.php');
+
+	foreach (array('clear_poller_cache', 'rebuild_resource_cache', 'purge_data_source_statistics', 'rebuild_snmpagent_cache') as $action) {
+		expect(preg_match("/'link'\s*=>\s*'utilities\.php\?action=$action',\s*\n\s*'post'\s*=>\s*true,/", $utilities))->toBe(1, $action);
+	}
+
+	expect($utilities)->toContain("'hyperLink cactiPostAction'")
+		->toContain("strURL = urlPath+'utilities.php?action=clear_user_log&header=false';\n\t\tloadPageUsingPostUrl(strURL, 'main');")
+		->toContain("strURL = urlPath+'utilities.php?action=purge_logfile&header=false&filename='+\$('#filename').val();\n\t\tloadPageUsingPostUrl(strURL, 'main');");
+
+	expect(file_get_contents($root . '/lib/clog_webapi.php'))->toContain("loadPageUsingPostUrl(strURL, 'main');");
+
+	$cleaner = file_get_contents($root . '/rrdcleaner.php');
+
+	expect($cleaner)->toContain("cactiPreparePostRequestFromUrl('rrdcleaner.php?header=false&action=arcall&raction=3&clear=1')")
+		->toContain("cactiPreparePostRequestFromUrl('rrdcleaner.php?header=false&action=remall&raction=1&clear=1')")
+		->not->toContain("\$.get('rrdcleaner.php?header=false&action=arcall")
+		->not->toContain("\$.get('rrdcleaner.php?header=false&action=remall");
+
+	$debug = file_get_contents($root . '/data_debug.php');
+
+	expect($debug)->toContain("class=\"cactiPostAction linkEditMain\" data-url=\"' . html_escape('data_debug.php?action=run_debug&id=")
+		->toContain("class=\"cactiPostAction linkEditMain\" data-url=\"' . html_escape('data_debug.php?action=run_repair&id=")
+		->not->toContain("loadPage('data_debug.php?action=run_repair")
+		->not->toContain("loadPage('data_debug.php?action=run_debug");
+
+	$layout = file_get_contents($root . '/include/layout.js');
+
+	expect($layout)->toContain("\$.post(urlPath + 'spikekill.php', postData, null, 'json')")
+		->not->toContain('$.getJSON(href)');
+});
