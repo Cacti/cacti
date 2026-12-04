@@ -23,7 +23,7 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints; do
+for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints AuthHardeningMatrix; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
@@ -81,6 +81,23 @@ if [[ -f tests/fixtures/BoostBulkDrainFailureProbe.php ]]; then
 fi
 if [[ -f tests/fixtures/Core/TreeUserNames.php ]]; then
 	run_probe TreeUserNames.php tree-user-names
+fi
+if [[ -f tests/fixtures/Core/ManagementSave.php ]]; then
+	for scenario in device-invalid device-save-failure device-disable device-migrate device-unchanged limited-titles site-rename site-notes site-save-failure site-delete site-delete-failure site-rename-lookup-failure site-delete-lookup-failure; do
+		run_probe ManagementSave.php "management-save-$scenario" "$scenario" > /dev/null
+	done
+fi
+if [[ -f tests/fixtures/Core/SnmpWalkOidGuard.php ]]; then
+	run_probe SnmpWalkOidGuard.php snmp-walk-oid-guard > /dev/null
+fi
+if [[ -f tests/fixtures/Core/Rrd/XportLegends.php ]]; then
+	run_probe Rrd/XportLegends.php rrd-xport-legends > /dev/null
+fi
+if [[ -f tests/fixtures/Core/QueryHostPartitions.php ]]; then
+	run_probe QueryHostPartitions.php query-host-partitions-total total 4096 100 > /dev/null
+	run_probe QueryHostPartitions.php query-host-partitions-failed used 4096 U > /dev/null
+	run_probe QueryHostPartitions.php query-host-partitions-missing-unit total '' 100 > /dev/null
+	run_probe QueryHostPartitions.php query-host-partitions-passthrough description '' /var > /dev/null
 fi
 if [[ -f tests/fixtures/BoostOnDemandFailureProbe.php ]]; then
 	for scenario in first middle ok-substring archive-copy temp-create tail ack-create ack-insert ack-delete archive-ok ack-empty; do
@@ -179,6 +196,8 @@ done
 if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
 	run_probe BulkActionPostOnly.php bulk-action-post-only
 fi
+run_probe ThemeGraphPalette.php theme-graph-palette
+
 run_probe LibraryDataUpdates.php library-data-updates
 library_coverage="$coverage_dir/library-regressions"
 mkdir -p "$library_coverage"
