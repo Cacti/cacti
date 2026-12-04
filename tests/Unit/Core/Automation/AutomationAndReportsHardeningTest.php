@@ -515,10 +515,14 @@ describe('html_reports validation, permissions, and pagination', function () use
 			->and($htmlReportsSource)->not->toContain("html_nav_bar(get_reports_page() . 'filter='");
 	});
 
-	it('allows reports administrators in reports_send()', function () use ($htmlReportsSource) {
+	it('allows reports administrators in reports_send()', function () use ($htmlReportsSource, $repoRoot) {
 		$body = automation_reports_function_body($htmlReportsSource, 'function reports_send(');
 
-		expect($body)->toContain('is_reports_admin()');
+		// reports_send() asks the shared ownership check, which admits realm 21
+		$check = automation_reports_function_body((string) file_get_contents($repoRoot . '/lib/reports.php'), 'function reports_owner_authorized(');
+
+		expect($body)->toContain('reports_owner_authorized($report[\'user_id\'])')
+			->and($check)->toContain('is_realm_allowed(21)');
 	});
 });
 
