@@ -1563,14 +1563,23 @@ function cache_in_path(string $path, string $type, bool $recursive = true) : voi
 	}
 
 	if (is_dir($path)) {
-		$curr_md5      = md5sum_path($path, $recursive);
+		$curr_md5 = md5sum_path($path, $recursive);
+
+		if ($curr_md5 === false) {
+			return;
+		}
+
 		$settings_path = "md5dirsum_$type";
 		$last_md5      = read_config_option($settings_path);
+		$last_md5      = is_string($last_md5) ? $last_md5 : '';
 
 		if (empty($last_md5) || $last_md5 != $curr_md5) {
 			cacti_log('Type:' . $type . ', Path:' . $path . ', Last MD5:' . $last_md5 . ', Curr MD5:' . $curr_md5, false, 'REPLICATE', POLLER_VERBOSITY_MEDIUM);
 			cacti_log("NOTE: Detecting Resource Change.  Updating Resource Cache for '$path'", false, 'REPLICATE');
-			update_db_from_path($path, $type, $recursive);
+
+			if (!update_db_from_path($path, $type, $recursive)) {
+				return;
+			}
 		}
 
 		set_config_option($settings_path, $curr_md5);
@@ -1633,16 +1642,17 @@ function cache_in_path(string $path, string $type, bool $recursive = true) : voi
  * @param string $type      The patch types being cached
  * @param bool   $recursive Should the path be scanned recursively
  *
- * @return void
+ * @return bool Whether all eligible files were saved.
  */
-function update_db_from_path(string $path, string $type, bool $recursive = true) : void {
+function update_db_from_path(string $path, string $type, bool $recursive = true) : bool {
 	$excluded_extensions = ['tar', 'gz', 'zip', 'tgz', 'ttf', 'z', 'exe', 'pack', 'swp', 'swo'];
 
 	if (is_dir($path)) {
 		$pobject = dir($path);
+		$success = true;
 
 		if ($pobject === false) {
-			return;
+			return false;
 		}
 
 		while (($entry = $pobject->read()) !== false) {
@@ -1650,8 +1660,8 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 				$spath = ltrim(trim(str_replace(CACTI_PATH_BASE, '', $path), '/ \\') . '/' . $entry, '/ \\');
 
 				if (is_dir($path . DIRECTORY_SEPARATOR . $entry)) {
-					if ($recursive) {
-						update_db_from_path($path . DIRECTORY_SEPARATOR . $entry, $type, $recursive);
+					if ($recursive && !update_db_from_path($path . DIRECTORY_SEPARATOR . $entry, $type, true)) {
+						$success = false;
 					}
 				} elseif (basename($spath) == 'config.php' && !str_contains($path, 'plugins')) {
 					// Don't cache Cacti's config.php
@@ -1672,29 +1682,16 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 						continue;
 					}
 
-					$entry_path = $path . DIRECTORY_SEPARATOR . $entry;
-					$attributes = fileperms($entry_path);
-					$attributes = empty($attributes) ? 33188 : $attributes;
-
-					$save         = [];
-					$save['path'] = $spath;
-					$save['id']   = db_fetch_cell_prepared('SELECT id
-						FROM poller_resource_cache
-						WHERE `path` = ?',
-						[$save['path']]);
-
-					$save['resource_type'] = $type;
-					$save['md5sum']        = md5_file($entry_path);
-					$save['update_time']   = date('Y-m-d H:i:s');
-					$save['attributes']    = $attributes;
-					$save['contents']      = base64_encode((string) file_get_contents($entry_path));
-
-					sql_save($save, 'poller_resource_cache');
+					if (!poller_cache_resource_file($path . DIRECTORY_SEPARATOR . $entry, $spath, $type)) {
+						$success = false;
+					}
 				}
 			}
 		}
 
 		$pobject->close();
+
+		return $success;
 	} else {
 		if (!should_ignore_from_replication($path)) {
 			$pathinfo = pathinfo($path);
@@ -1709,27 +1706,35 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 			if (array_search($extension, $excluded_extensions, true) === false) {
 				$spath = ltrim(trim(str_replace(CACTI_PATH_BASE, '', $path), '/ \\'), '/ \\');
 
-				$attributes = fileperms($path);
-				$attributes = empty($attributes) ? 33188 : $attributes;
-
-				$save         = [];
-				$save['path'] = $spath;
-
-				$save['id']   = db_fetch_cell_prepared('SELECT id
-					FROM poller_resource_cache
-					WHERE `path` = ?',
-					[$save['path']]);
-
-				$save['resource_type'] = $type;
-				$save['md5sum']        = md5_file($path);
-				$save['update_time']   = date('Y-m-d H:i:s');
-				$save['attributes']    = $attributes;
-				$save['contents']      = base64_encode((string) file_get_contents($path));
-
-				sql_save($save, 'poller_resource_cache');
+				return poller_cache_resource_file($path, $spath, $type);
 			}
 		}
 	}
+
+	return true;
+}
+
+/** Store one resource and its checksum from the same read. */
+function poller_cache_resource_file(string $path, string $relative_path, string $type) : bool {
+	$contents = file_get_contents($path);
+
+	if ($contents === false) {
+		cacti_log("WARNING: Unable to read '$path' into the resource cache", false, 'REPLICATE');
+
+		return false;
+	}
+
+	$id = db_fetch_cell_prepared('SELECT id FROM poller_resource_cache WHERE `path` = ?', [$relative_path]);
+
+	return sql_save([
+		'id'            => $id,
+		'path'          => $relative_path,
+		'resource_type' => $type,
+		'md5sum'        => md5($contents),
+		'update_time'   => date('Y-m-d H:i:s'),
+		'attributes'    => fileperms($path) ?: 33188,
+		'contents'      => base64_encode($contents)
+	], 'poller_resource_cache') !== false;
 }
 
 /**
@@ -1737,8 +1742,8 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
  * remote database.  Check PHP files for errors before placing
  * them on the remote pollers file system.
  *
- * @param string $type The path type being cached
- * @param array  $path The path to store the contents
+ * @param string                               $type The path type being cached
+ * @param array{path: string, recursive: bool} $path The path to store the contents
  *
  * @return void
  */
@@ -1746,20 +1751,21 @@ function resource_cache_out(string $type, array $path) : void {
 	global $remote_db_cnn_id;
 
 	$settings_path = "md5dirsum_$type";
-	// Cast before it reaches cacti_escapeshellcmd()'s string parameter; read_config_option() can return null on a fresh install.
-	$php_path      = (string) read_config_option('path_php_binary');
+	$php_path      = read_config_option('path_php_binary');
+	$php_path      = is_string($php_path) ? $php_path : '';
 	$last_md5      = read_config_option($settings_path);
 	$curr_md5      = md5sum_path($path['path'], $path['recursive']);
 
 	if (empty($last_md5) || $last_md5 != $curr_md5) {
+		/** @var list<array{id: int|numeric-string, path: string|null, md5sum: string|null, attributes: int|numeric-string|null}>|false $entries */
 		$entries = db_fetch_assoc_prepared('SELECT id, `path`, md5sum, attributes
 			FROM poller_resource_cache
 			WHERE resource_type = ?',
 			[$type], true, $remote_db_cnn_id);
 
-		if (cacti_sizeof($entries)) {
+		if (is_array($entries)) {
 			foreach ($entries as $e) {
-				if (should_ignore_from_replication($e['path'])) {
+				if ($e['path'] === null || $e['path'] === '' || should_ignore_from_replication($e['path'])) {
 					continue;
 				}
 
@@ -1779,14 +1785,21 @@ function resource_cache_out(string $type, array $path) : void {
 				if (is_dir(dirname($mypath))) {
 					if ($md5sum != $e['md5sum'] && $e['path'] != 'include/config.php') {
 						// If for some reason, the attributes are empty, assume 0644
-						$attributes = empty($e['attributes']) ? 33188 : $e['attributes'];
+						$attributes = empty($e['attributes']) ? 33188 : (int) $e['attributes'];
 
 						$extension = substr((string) strrchr($e['path'], '.'), 1);
 						$exit      = -1;
-						$contents  = base64_decode(db_fetch_cell_prepared('SELECT contents
+						$encoded   = db_fetch_cell_prepared('SELECT contents
 							FROM poller_resource_cache
 							WHERE id = ?',
-							[$e['id']], '', true, $remote_db_cnn_id), true);
+							[$e['id']], '', true, $remote_db_cnn_id);
+						$contents = is_string($encoded) ? base64_decode($encoded, true) : false;
+
+						if ($contents === false || md5($contents) !== $e['md5sum']) {
+							cacti_log("WARNING: Unable to verify cached contents for '$mypath'", false, 'REPLICATE');
+
+							continue;
+						}
 
 						// if the file type is PHP check syntax
 						if ($extension == 'php' && $contents != '') {
@@ -1829,7 +1842,7 @@ function resource_cache_out(string $type, array $path) : void {
 										}
 									} else {
 										cacti_log("ERROR: PHP Source File '$mypath' from Cache has an error while checking syntax ($exit) while executing: '$php_path -l $tmpfile'", false, 'REPLICATE');
-										cacti_log("ERROR: PHP Source File '$mypath'': " . str_replace("\n", ' ', str_replace("\t", ' ', $output)), false, 'REPLICATE');
+										cacti_log("ERROR: PHP Source File '$mypath'': " . str_replace("\n", ' ', str_replace("\t", ' ', (string) $output)), false, 'REPLICATE');
 									}
 
 									unlink($tmpfile);
@@ -1869,9 +1882,9 @@ function resource_cache_out(string $type, array $path) : void {
  * @param string $path      The path to check for the md5sum
  * @param bool   $recursive The path should be verified recursively
  *
- * @return mixed
+ * @return string|false
  */
-function md5sum_path(string $path, bool $recursive = true) : mixed {
+function md5sum_path(string $path, bool $recursive = true) : string|false {
 	if (!is_dir($path)) {
 		return false;
 	}
@@ -1900,14 +1913,23 @@ function md5sum_path(string $path, bool $recursive = true) : mixed {
 				continue;
 			}
 
-			if (is_dir($path . DIRECTORY_SEPARATOR . $entry) && $recursive) {
-				$filemd5s[] = md5sum_path($path . DIRECTORY_SEPARATOR . $entry, $recursive);
-			} elseif (is_dir($path . DIRECTORY_SEPARATOR . $entry)) {
-				// Ignore directories who are not recursive
-			} elseif (is_readable($path . DIRECTORY_SEPARATOR . $entry)) {
-				$filemd5s[] = md5_file($path . DIRECTORY_SEPARATOR . $entry);
+			$entry_path = $path . DIRECTORY_SEPARATOR . $entry;
+
+			if (is_dir($entry_path)) {
+				if (!$recursive) {
+					continue;
+				}
+				$hash = md5sum_path($entry_path, true);
+			} elseif (is_readable($entry_path)) {
+				$hash = md5_file($entry_path);
 			} else {
-				cacti_log('WARNING: Unable to read file \'' . $path . DIRECTORY_SEPARATOR . $entry . '\' into Cacti resource cache.', false, 'REPLICATE');
+				cacti_log("WARNING: Unable to read file '$entry_path' into Cacti resource cache.", false, 'REPLICATE');
+
+				continue;
+			}
+
+			if ($hash !== false) {
+				$filemd5s[] = $hash;
 			}
 		}
 	}
