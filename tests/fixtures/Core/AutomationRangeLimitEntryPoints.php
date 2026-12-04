@@ -116,7 +116,10 @@ require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
 require_once $root . '/include/global.php';
 require_once $root . '/lib/CactiSettings.php';
 // Start coverage after the application bootstrap: instrumenting all of it
-// makes the coverage dump exceed the changed-line job's memory limit.
+// makes the coverage dump exceed the 1G memory_limit that
+// tests/tools/run_pr_change_tests.sh sets. The setting definition in
+// include/global_settings.php is still asserted below but is no longer
+// recorded as covered by this fixture.
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 
 $definition = $GLOBALS['settings']['general']['automation_max_network_ips'] ?? null;
