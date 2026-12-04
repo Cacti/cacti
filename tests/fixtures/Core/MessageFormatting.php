@@ -137,6 +137,7 @@ $variables = [
 	'file'                => 'release & notes', 'restore_path' => '/plugins/test_plugin', 'basefile' => 'sub & dir/example.php',
 	'tmp_dir'             => '/tmp/Test & QA', 'source' => 'daily', 'error' => 'Service & transport', 'message' => 'Required & missing',
 	'debug'               => "Line & one\nLine \"two\"",
+	'total_ips'           => 70000, 'max_ips' => 65536,
 ];
 
 $cases = [
@@ -150,7 +151,7 @@ $cases = [
 	'graphs_new.php'            => 'xmlerror xmlfielderr',
 	'host.php'                  => 'host_reindex reports_add_error',
 	'host_templates.php'        => 'archives_removed_',
-	'lib/api_automation.php'    => 'rule_missing sql_injection',
+	'lib/api_automation.php'    => 'automation_message rule_missing sql_injection',
 	'lib/api_data_source.php'   => 'poller_down_',
 	'lib/api_device.php'        => 'device_graph_remove_failed_ device_remove_failed_ export_failed_ package_error_ package_success_ poller_down_',
 	'lib/api_scheduler.php'     => 'sched_err',

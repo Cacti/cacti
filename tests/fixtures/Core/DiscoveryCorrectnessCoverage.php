@@ -492,7 +492,7 @@ $fields = network_get_field_array();
 expect_same(str_contains($fields['subnet_range']['description'], 'Wildcards must be the trailing octets, so a form such as 10.1.*.1 is rejected.'), true, 'subnet range help');
 
 // An invalid range blocks the form save and explains how to correct it.
-foreach (['api_networks_save', 'automation_calculate_total_ips', 'automation_get_network_info', 'automation_is_fixed_suffix_wildcard', 'automation_invalid_range_message'] as $function) {
+foreach (['api_networks_save', 'automation_calculate_total_ips', 'automation_get_network_info', 'automation_is_fixed_suffix_wildcard', 'automation_invalid_range_message', 'automation_max_network_ips'] as $function) {
 	load_function($root . '/lib/api_automation.php', $function);
 }
 $post = array_fill_keys(['id', 'poller_id', 'site_id', 'threads', 'run_limit', 'snmp_id', 'ping_method', 'ping_port', 'ping_timeout', 'ping_retries'], '1');

@@ -22,16 +22,47 @@ define('CACTI_WEB', false);
 function db_fetch_cell_prepared(string $sql, array $params = []) : string {
 	if (str_contains($sql, 'COUNT(*)')) {
 		// Rows this network owns after priming; by default every queued address.
-		return (string) ($GLOBALS['scenario']['owned'] ?? preg_match_all("/\\('[^']+', '', 7,/", implode(' ', $GLOBALS['queries'])));
+		return (string) ($GLOBALS['scenario']['owned'] ?? cacti_sizeof(probe_addresses()));
 	}
 
 	return str_contains($sql, 'ignore_ips') ? $GLOBALS['scenario']['ignore'] : $GLOBALS['scenario']['range'];
 }
 
-function db_execute(string $sql) : bool {
-	$GLOBALS['queries'][] = $sql;
+function db_execute_prepared(string $sql, array $params = []) : bool {
+	if (!str_starts_with(trim($sql), 'INSERT INTO automation_ips') || substr_count($sql, '?') !== count($params)) {
+		throw new RuntimeException('Unexpected discovery write');
+	}
+	$GLOBALS['queries'][] = $params;
 
 	return true;
+}
+
+/**
+ * Returns the addresses bound to every recorded insert, in order.
+ *
+ * @return string[] The primed addresses, each bound with network 7.
+ */
+function probe_addresses() : array {
+	$addresses = [];
+
+	foreach ($GLOBALS['queries'] as $params) {
+		if (!count($params)) {
+			throw new RuntimeException('Empty discovery INSERT');
+		}
+
+		foreach (array_chunk($params, 2) as [$address, $network]) {
+			if ($network !== 7) {
+				throw new RuntimeException('Address bound to the wrong network');
+			}
+			$addresses[] = $address;
+		}
+	}
+
+	return $addresses;
+}
+
+function read_config_option(string $name) : string {
+	return '';
 }
 
 function cacti_sizeof(mixed $value) : int {
@@ -62,16 +93,8 @@ try {
 	ob_start();
 	automation_primeIPAddressTable(7);
 	ob_end_clean();
-	$addresses = [];
-
-	foreach ($queries as $query) {
-		if (!preg_match('/VALUES\s+\(/', $query)) {
-			throw new RuntimeException('Empty discovery INSERT');
-		}
-		preg_match_all("/\('([^']+)', '', 7, '0', '0', '0'\)/", $query, $matches);
-		array_push($addresses, ...$matches[1]);
-	}
-	$result = ['completed' => true, 'addresses' => $addresses, 'writes' => count($queries), 'logs' => $logs];
+	$addresses = probe_addresses();
+	$result    = ['completed' => true, 'addresses' => $addresses, 'writes' => count($queries), 'logs' => $logs];
 } catch (RuntimeException $error) {
 	$result = ['completed' => false, 'error' => $error->getMessage()];
 } finally {
