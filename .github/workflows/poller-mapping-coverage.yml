@@ -13,6 +13,10 @@ on:
       - 'tests/fixtures/Core/Poller/KilledProcessDbConnection.php'
       - 'tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php'
       - 'tests/fixtures/Core/ReplicateUserPermissions.php'
+      - 'tests/fixtures/Core/PushOutHostTemplateField.php'
+      - 'tests/fixtures/Core/CliFlagAliases.php'
+      - 'tests/fixtures/Core/LmSensorsFailedReading.php'
+      - 'tests/Unit/Database/DbConnectCharsetTest.php'
       - 'tests/Helpers/IsolatedProbe.php'
       - 'tests/Unit/PollerMappingCacheTest.php'
       - 'tests/fixtures/PollerMappingCache.php'
@@ -85,12 +89,19 @@ jobs:
           CACTI_DQ_DB_NAME: cacti_dq_test
           CACTI_DQ_DB_USER: root
           CACTI_DQ_DB_PASSWORD: cactiroot
+          CACTI_TEST_DB_HOST: 127.0.0.1
+          CACTI_TEST_DB_PORT: 3306
+          CACTI_TEST_DB_NAME: cacti_dq_test
+          CACTI_TEST_DB_USER: root
+          CACTI_TEST_DB_PASS: cactiroot
         run: |
           set -euo pipefail
           mkdir -p "$CACTI_PR_RAW_COVERAGE"
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest \
             integration/DataQueryReindexTest.php \
             Unit/DataCollection/DataQuery/DataQueryIndexLookupTest.php
+          php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest \
+            Unit/Database/DbConnectCharsetTest.php
       - name: Capture native poller mapping coverage
         env:
           XDEBUG_MODE: coverage
@@ -100,6 +111,12 @@ jobs:
           php tests/fixtures/PollerMappingCache.php
           php tests/fixtures/PollerMappingCache.php retry
           php tests/fixtures/Core/SnmpWalkOidGuard.php
+          php tests/fixtures/Core/LmSensorsFailedReading.php
+          for script in splice_rrd poller_automation poller_commands; do
+            for flag in -v -V --version -h -H --help; do
+              php tests/fixtures/Core/CliFlagAliases.php "$script" "$flag" > /dev/null
+            done
+          done
       - name: Capture process registry and permission replication coverage
         env:
           XDEBUG_MODE: coverage
@@ -109,7 +126,9 @@ jobs:
           PROCESS_DB_USER: root
           PROCESS_DB_PASSWORD: cactiroot
         run: |
+          set -euo pipefail
           php tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php
+          php tests/fixtures/Core/PushOutHostTemplateField.php
           php tests/fixtures/Core/ReplicateUserPermissions.php
       - name: Exercise graph diagnostics and RRA path migration
         env:
