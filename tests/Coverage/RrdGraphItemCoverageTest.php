@@ -92,3 +92,16 @@ test('textalign rejects anything outside the keyword set', function () : void {
 	expect(rrd_graph_item_textalign(''))->toBe('');
 	expect(rrd_graph_item_textalign(null))->toBe('');
 });
+
+test('tick fraction keeps a numeric value', function () : void {
+	expect(rrd_graph_item_tick_fraction('0.5'))->toBe(':0.5');
+	expect(rrd_graph_item_tick_fraction('0'))->toBe(':0');
+	// a negative fraction starts the tick at the upper border
+	expect(rrd_graph_item_tick_fraction('-0.25'))->toBe(':-0.25');
+});
+
+test('tick fraction falls back to the RRDtool default when unset or unusable', function () : void {
+	expect(rrd_graph_item_tick_fraction(''))->toBe(':0.1');
+	expect(rrd_graph_item_tick_fraction(null))->toBe(':0.1');
+	expect(rrd_graph_item_tick_fraction('0.5:DEF:x=/etc/passwd:a:AVERAGE'))->toBe(':0.1');
+});

@@ -23,7 +23,7 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthHardeningMatrix; do
+for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AuthHardeningMatrix; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
@@ -33,6 +33,9 @@ if [[ -f tests/fixtures/Core/RemoveSpikesHelp.php ]]; then
 fi
 if [[ -f tests/fixtures/Core/AddDataQueryHelp.php ]]; then
 	run_probe AddDataQueryHelp.php AddDataQueryHelp
+fi
+if [[ -f tests/fixtures/Core/FormHelperEscaping.php ]]; then
+	run_probe FormHelperEscaping.php FormHelperEscaping
 fi
 if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
 	for mode in auth-changepassword add-device reports-edit; do
@@ -46,6 +49,9 @@ if [[ -f tests/fixtures/Core/SpikekillRequestGate.php ]]; then
 	run_probe SpikekillRequestGate.php spike-setting-get GET '' settings
 	run_probe SpikekillRequestGate.php spike-setting-post POST '' settings
 fi
+if [[ -f tests/fixtures/Core/Rrd/AggregateCdefDefs.php ]]; then
+	run_probe Rrd/AggregateCdefDefs.php aggregate-cdef-defs
+fi
 for fixture in PackageArchive PackageDiffBoundary PackageRepositoryWorkspace PackageImportFileStatus; do
 	run_probe "$fixture.php" "$fixture"
 done
@@ -55,6 +61,9 @@ if [[ -f tests/fixtures/Core/RraContainmentMatrix.php ]]; then
 fi
 if [[ -f tests/fixtures/Core/Boost/FailedDataSourceIsolation.php ]]; then
 	run_probe Boost/FailedDataSourceIsolation.php boost-failed-data-source-isolation
+fi
+if [[ -f tests/fixtures/Core/Rrd/TickFraction.php ]]; then
+	run_probe Rrd/TickFraction.php rrd-tick-fraction > /dev/null
 fi
 if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
 	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
@@ -108,8 +117,20 @@ if [[ -f tests/fixtures/Core/DataInputCommand.php ]]; then
 fi
 
 if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
-	for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied; do
+	for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied tree-unpublished; do
 		run_probe UserSettingsAndRealtimeHardening.php "user-settings-realtime-$mode" "$mode"
+	done
+fi
+
+if [[ -f tests/fixtures/Core/AutomationRuleFieldMatrix.php ]]; then
+	for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
+		run_probe AutomationRuleFieldMatrix.php "automation-rule-fields-$mode" "$mode"
+	done
+fi
+
+if [[ -f tests/fixtures/Core/GraphPermissionGates.php ]]; then
+	for mode in gates reports-denied properties-denied tree-denied; do
+		run_probe GraphPermissionGates.php "graph-permission-gates-$mode" "$mode"
 	done
 fi
 
@@ -119,13 +140,40 @@ if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/BasicAuthLogoutProbe.php ]]; then
+	for scenario in validate menu-basic menu-basic-off menu-builtin menu-guest logout-link logout-post logout-confirm logout-bare slo timeout; do
+		run_probe BasicAuthLogoutProbe.php "basic-auth-logout-$scenario" "$scenario" > /dev/null
+	done
+fi
+
 run_probe ConfiguredCommands.php configured-commands
 run_probe ConfiguredCommands.php deprecated-rebuild deprecated
 run_probe DisplayAndValidation.php display-validation
 run_probe DisplayAndValidation.php input-method-save save
+for mode in requests denied reorder oauth; do
+	run_probe AuthorizedActions.php "authorized-actions-$mode" "$mode"
+done
+if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
+	run_probe BulkActionPostOnly.php bulk-action-post-only
+fi
+
+if [[ -f tests/fixtures/Core/ScriptServerRequestLoop.php ]]; then
+	for mode in work standalone; do
+		run_probe ScriptServerRequestLoop.php "script-server-loop-$mode" "$mode"
+	done
+fi
+
+# The data query tests load their production functions as source slices and
+# need the disposable cacti_dq_test MariaDB database that the workflow provides.
+# They write request coverage, which the report verifies against each source.
+data_query_files='^(lib/(api_device|data_query|poller)\.php|poller_commands\.php|tests/(Helpers/DataQueryHarness\.php|fixtures/Core/DataQuery[A-Za-z]*\.php|integration/DataQueryReindexTest\.php|phpunit-data-query-integration\.xml|tools/run_data_query_coverage\.sh))$'
+if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD | grep -Eq "$data_query_files"; then
+	CACTI_TEST_PHP="$php_binary" bash tests/tools/run_data_query_coverage.sh "$coverage_dir/data-query"
+	php_coverage+=("$coverage_dir"/data-query/*.json)
+fi
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill filter-dialog-theme table-column-widths; do
+for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi
@@ -140,6 +188,7 @@ for spec in develop-theme-correctness develop-theme-cleanup; do
 		theme_specs+=("tests/e2e/tests/$spec.spec.ts")
 	fi
 done
+browser_specs+=("tests/authorized-post-actions.spec.js")
 theme_coverage=0
 if (( ${#theme_specs[@]} )); then
 	while IFS= read -r changed; do

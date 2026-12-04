@@ -1,0 +1,1 @@
+Add plugin helpers for bound IN lists, batched prepared inserts, settings shared between processes, realm checks, POST detection, sort column lists and running a program from an argument list, with identifier validation from 1.2.x
