@@ -219,6 +219,63 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(["a"], [s["id"] for s in run.report["suites"]])
 
 
+class OptionalHostTest(unittest.TestCase):
+    """Suites that need a host beyond the machine running the gate are opt-in."""
+
+    def run_gate(self, suites: list[dict], *args: str) -> GateRun:
+        run = GateRun(suites, "--profile", "nightly", *args)
+        self.addCleanup(run.close)
+        return run
+
+    def suites(self) -> list[dict]:
+        return [suite("local"), suite("remote", "raise SystemExit(1)", requires=["droplet"])]
+
+    def test_a_suite_needing_a_droplet_is_left_out_and_the_gate_can_still_pass(self) -> None:
+        run = self.run_gate(self.suites())
+
+        self.assertEqual(0, run.status, run.output)
+        self.assertEqual("pass", run.report["verdict"])
+        self.assertEqual(["local"], [s["id"] for s in run.report["suites"]])
+        self.assertEqual([], run.report["with"])
+        self.assertEqual(["remote"], run.report["left_out"])
+
+    def test_enabling_the_droplet_runs_the_suite_and_its_failure_counts(self) -> None:
+        run = self.run_gate(self.suites(), "--with", "droplet")
+
+        self.assertEqual(1, run.status)
+        self.assertEqual("failed", run.suite_status("remote"))
+        self.assertEqual(["droplet"], run.report["with"])
+        self.assertEqual([], run.report["left_out"])
+
+    def test_naming_a_left_out_suite_is_refused_with_the_missing_option(self) -> None:
+        run = self.run_gate(self.suites(), "--only", "remote")
+
+        self.assertEqual(2, run.status)
+        self.assertEqual({}, run.report)
+        self.assertIn("--with droplet", run.output)
+
+    def test_a_tier_whose_only_suite_needs_a_droplet_is_uncovered_without_one(self) -> None:
+        suites = [suite(tier, tier=tier) for tier in GATE.TIERS if tier != "scale"]
+        suites.append(suite("scale", tier="scale", requires=["droplet"]))
+        run = GateRun(suites, "--profile", "release")
+        self.addCleanup(run.close)
+
+        self.assertEqual(["scale"], run.report["uncovered_tiers"])
+        self.assertEqual("incomplete", run.report["verdict"])
+
+    def test_the_list_command_shows_what_a_suite_needs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "manifest.json"
+            manifest.write_text(json.dumps({"version": 1, "suites": self.suites()}), encoding="utf-8")
+            output = io.StringIO()
+
+            with contextlib.redirect_stdout(output):
+                GATE.main(["list", "--manifest", str(manifest)])
+
+        remote = next(line for line in output.getvalue().splitlines() if "remote" in line)
+        self.assertIn("needs droplet", remote)
+
+
 class ReleaseProfileTest(unittest.TestCase):
     def run_gate(self, suites: list[dict], ref: dict | None = None) -> GateRun:
         run = GateRun(suites, "--profile", "release", ref=ref)
@@ -324,6 +381,12 @@ class ManifestTest(unittest.TestCase):
     def test_an_id_that_would_escape_the_results_directory_is_rejected(self) -> None:
         self.assertIn("id must match", self.problems([suite("../x")]))
 
+    def test_an_unknown_requirement_is_rejected(self) -> None:
+        self.assertIn("unknown requirement 'mainframe'", self.problems([suite("a", requires=["mainframe"])]))
+
+    def test_a_requirement_that_is_not_a_list_is_rejected(self) -> None:
+        self.assertIn("requires must be", self.problems([suite("a", requires="droplet")]))
+
     def test_an_empty_suite_list_is_rejected(self) -> None:
         self.assertIn("suites must be", self.problems([]))
 
@@ -371,6 +434,12 @@ class ShippedManifestTest(unittest.TestCase):
         suites = GATE.load_manifest(GATE.MANIFEST)
 
         self.assertTrue(any(s["blocking"] for s in suites))
+
+    def test_every_shipped_suite_runs_without_an_extra_host(self) -> None:
+        # The gate must be complete on a GitHub runner alone; a droplet only adds suites.
+        for entry in GATE.load_manifest(GATE.MANIFEST):
+            if entry["blocking"]:
+                self.assertEqual([], entry.get("requires", []), entry["id"])
 
     def test_script_paths_named_by_the_shipped_manifest_exist(self) -> None:
         for entry in GATE.load_manifest(GATE.MANIFEST):

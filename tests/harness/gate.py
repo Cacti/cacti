@@ -24,6 +24,9 @@ TIERS = (
     "static", "unit", "bdd", "integration", "mutation",
     "configuration", "ui", "upgrade", "load", "scale",
 )
+# Hosts beyond the machine running the gate. A suite that needs one is opt-in,
+# so the gate stays complete on a GitHub runner or a laptop alone.
+EXTRA_HOSTS = ("droplet",)
 ID_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 PASS, FAIL, INCOMPLETE = "pass", "fail", "incomplete"
@@ -72,6 +75,14 @@ def suite_problems(index: int, suite: object, seen: set[str]) -> list[str]:
     else:
         problems.extend(
             f"{where}: unknown profile {profile!r}" for profile in profiles if profile not in PROFILES
+        )
+
+    requires = suite.get("requires", [])
+    if not isinstance(requires, list):
+        problems.append(f"{where}: requires must be a list")
+    else:
+        problems.extend(
+            f"{where}: unknown requirement {need!r}" for need in requires if need not in EXTRA_HOSTS
         )
 
     if not isinstance(suite.get("blocking"), bool):
@@ -208,6 +219,7 @@ tr.not_run td {{ background: #eee; }}
 <h1>Release gate: {html.escape(report["verdict"])}</h1>
 <p>Profile {html.escape(report["profile"])}, commit {html.escape(str(ref["sha"]))}{" with uncommitted changes" if ref["dirty"] else ""}, finished {html.escape(report["finished"])}.</p>
 <p>Tiers with no blocking suite in this run: {html.escape(uncovered)}.</p>
+<p>Extra hosts enabled: {html.escape(", ".join(report["with"]) or "none")}. Suites left out for needing one: {html.escape(", ".join(report["left_out"]) or "none")}.</p>
 <table>
 <tr>{head}</tr>
 {chr(10).join(rows)}
@@ -224,7 +236,16 @@ def clear_report(results_dir: Path) -> None:
 
 
 def command_run(args: argparse.Namespace, suites: list[dict]) -> int:
-    selected = [s for s in suites if args.profile in s["profiles"]]
+    in_profile = [s for s in suites if args.profile in s["profiles"]]
+    selected = [s for s in in_profile if set(s.get("requires", [])) <= set(args.hosts)]
+    left_out = [s for s in in_profile if s not in selected]
+
+    for suite in left_out:
+        if suite["id"] in args.only:
+            missing = sorted(set(suite["requires"]) - set(args.hosts))
+            print(f"{suite['id']} needs --with {' '.join(missing)}", file=sys.stderr)
+            return USAGE_ERROR
+
     unknown = sorted(set(args.only) - {s["id"] for s in selected})
     if unknown:
         print(f"Not in the {args.profile} profile: {', '.join(unknown)}", file=sys.stderr)
@@ -255,6 +276,8 @@ def command_run(args: argparse.Namespace, suites: list[dict]) -> int:
         "schema": 1,
         "profile": args.profile,
         "ref": ref,
+        "with": sorted(set(args.hosts)),
+        "left_out": [s["id"] for s in left_out],
         "started": started.isoformat(timespec="seconds"),
         "finished": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "verdict": decide(args.profile, results, bool(args.only)),
@@ -277,7 +300,8 @@ def command_list(args: argparse.Namespace, suites: list[dict]) -> int:
     for suite in suites:
         if args.profile is None or args.profile in suite["profiles"]:
             kind = "blocking" if suite["blocking"] else "advisory"
-            print(f"{suite['tier']:<14} {suite['id']:<28} {kind:<9} {','.join(suite['profiles'])}")
+            needs = f"  needs {','.join(suite['requires'])}" if suite.get("requires") else ""
+            print(f"{suite['tier']:<14} {suite['id']:<28} {kind:<9} {','.join(suite['profiles'])}{needs}")
     return 0
 
 
@@ -289,6 +313,10 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     run = commands.add_parser("run", help="Run a profile and write the report.")
     run.add_argument("--profile", choices=PROFILES, required=True)
     run.add_argument("--only", nargs="+", default=[], metavar="ID", help="Run only these suites; the verdict is then incomplete.")
+    run.add_argument(
+        "--with", dest="hosts", nargs="+", default=[], choices=EXTRA_HOSTS, metavar="HOST",
+        help=f"Also run suites that need one of: {', '.join(EXTRA_HOSTS)}.",
+    )
     run.add_argument("--results", default=str(RESULTS), help="Directory for logs and the report.")
     run.add_argument("--manifest", default=argparse.SUPPRESS, help="Manifest to read instead of the shipped one.")
 
