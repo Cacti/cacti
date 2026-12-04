@@ -1054,7 +1054,7 @@ function html_escape_request_var($string) {
  *
  * @return string $new_string - the escaped string to be returned.
  */
-function html_escape($string) {
+function html_escape(mixed $string = '') : string {
 	static $charset;
 
 	if ($charset == '') {
@@ -1066,11 +1066,12 @@ function html_escape($string) {
 	}
 
 	// Grave Accent character can lead to xss
-	if ($string !== null) {
+	if ($string !== null && $string !== '') {
 		$string = str_replace('`', '&#96;', $string);
-		return htmlspecialchars($string, ENT_QUOTES|ENT_HTML5, $charset, false);
+
+		return htmlspecialchars($string, ENT_QUOTES | ENT_HTML5, $charset, false);
 	} else {
-		return $string;
+		return '';
 	}
 }
 
