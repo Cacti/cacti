@@ -102,6 +102,11 @@ class RequestDispatchTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
 
+    def test_dsstats_change_runs_the_hourly_rollup_fixture(self):
+        for path in ['poller_dsstats.php', 'tests/fixtures/DsstatsHourlyRollupCoverage.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'DsstatsHourlyRollupCoverage.php')
+
     def test_export_page_change_runs_the_selected_items_probe(self):
         self.dispatch('automation_snmp.php', ['SelectedItemsCoverage.php', 'PageRequestIdOutput.php'])
 
@@ -176,7 +181,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
-                           'SsFpingLostProbeCoverage.php', 'Core/BoostSkipPastUpdates.php', 'Core/RrdVersionFallback.php', 'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php', 'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php', 'Core/PageRequestIdOutput.php', 'Core/SelectedItemsCoverage.php', 'BoostBulkDrainCoverage.php']:
+                           'SsFpingLostProbeCoverage.php', 'Core/BoostSkipPastUpdates.php', 'Core/RrdVersionFallback.php', 'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php', 'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php', 'Core/PageRequestIdOutput.php', 'Core/SelectedItemsCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'BoostBulkDrainCoverage.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')
