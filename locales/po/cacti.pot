@@ -15441,11 +15441,6 @@ msgstr ""
 
 #: lib/data_query.php
 #, php-format
-msgid "Sort field returned no data for Host[%s] DQ[%s], skipping."
-msgstr ""
-
-#: lib/data_query.php
-#, php-format
 msgid "Found result for data @ '%s' [value='%s']"
 msgstr ""
 
@@ -20025,11 +20020,6 @@ msgstr ""
 
 #: lib/utility.php
 msgid "MariaDB 10.11+ and MySQL 8.4+ are the recommended, supported releases for Cacti 1.3.x (available on Rocky Linux 9 through the vendor module streams). Make sure you run the very latest release though which fixes a long standing low level networking issue that was causing spine many issues with reliability."
-msgstr ""
-
-#: lib/utility.php
-#, php-format
-msgid "It is STRONGLY recommended that you enable InnoDB in any %s version greater than 5.5.3."
 msgstr ""
 
 #: lib/utility.php
