@@ -279,8 +279,10 @@ function user_group_remove(mixed ...$args) : void {
 
 // sites.php delegates the bulk delete to the service lib/sites.php assembles.
 final class SiteService {
-	public function delete(array $ids) : void {
+	public function delete(array $ids) : bool {
 		record('SiteService::delete', [$ids]);
+
+		return true;
 	}
 }
 

@@ -69,25 +69,100 @@ final class DatabaseSiteRepository implements SiteRepository {
 	}
 
 	/**
-	 * Delete sites and detach the active devices that used them.
+	 * Read a site's name.
 	 *
-	 * Deleted devices keep their site_id, as before.
+	 * @param mixed $id The site id.
+	 *
+	 * @return mixed The name, or a falsy value when the site does not exist.
+	 */
+	public function name(mixed $id) : mixed {
+		return db_fetch_cell_prepared('SELECT name FROM sites WHERE id = ?', [$id]);
+	}
+
+	/**
+	 * List the active (not deleted) devices that use the sites.
+	 *
+	 * @param array<mixed> $ids The site ids.
+	 *
+	 * @return array<int, array<string, mixed>> Rows with the device id.
+	 */
+	public function activeDevices(array $ids) : array {
+		$ids = array_values($ids);
+
+		if (!count($ids)) {
+			return [];
+		}
+
+		$rows = db_fetch_assoc_prepared("SELECT id FROM host WHERE deleted = '' AND site_id IN (" . $this->placeholders($ids) . ')', $ids);
+
+		return is_array($rows) ? $rows : [];
+	}
+
+	/**
+	 * List the tree branches that point at the sites.
+	 *
+	 * @param array<mixed> $ids The site ids.
+	 *
+	 * @return array<int, array<string, mixed>> Rows with id, graph_tree_id and site_id.
+	 */
+	public function branches(array $ids) : array {
+		$ids = array_values($ids);
+
+		if (!count($ids)) {
+			return [];
+		}
+
+		$rows = db_fetch_assoc_prepared('SELECT id, graph_tree_id, site_id FROM graph_tree_items WHERE site_id > 0 AND site_id IN (' . $this->placeholders($ids) . ')', $ids);
+
+		return is_array($rows) ? $rows : [];
+	}
+
+	/**
+	 * Delete the site rows.
 	 *
 	 * @param array<mixed> $ids The site ids; an empty list deletes nothing.
 	 *
+	 * @return bool False when the database rejected the delete.
+	 */
+	public function delete(array $ids) : bool {
+		$ids = array_values($ids);
+
+		if (!count($ids)) {
+			return true;
+		}
+
+		// Bind the ids so callers of this public method cannot inject SQL.
+		return (bool) db_execute_prepared('DELETE FROM sites WHERE id IN (' . $this->placeholders($ids) . ')', $ids);
+	}
+
+	/**
+	 * Clear the deleted sites from every device (deleted ones included) and discovery network.
+	 *
+	 * @param array<mixed> $ids The site ids; an empty list changes nothing.
+	 *
 	 * @return void
 	 */
-	public function delete(array $ids) : void {
-		// Bind the ids so callers of this public method cannot inject SQL.
+	public function detach(array $ids) : void {
 		$ids = array_values($ids);
 
 		if (!count($ids)) {
 			return;
 		}
 
-		$placeholders = implode(',', array_fill(0, count($ids), '?'));
+		$placeholders = $this->placeholders($ids);
 
-		db_execute_prepared("DELETE FROM sites WHERE id IN ($placeholders)", $ids);
-		db_execute_prepared("UPDATE host SET site_id = 0 WHERE deleted = '' AND site_id IN ($placeholders)", $ids);
+		db_execute_prepared("UPDATE host SET site_id = 0 WHERE site_id IN ($placeholders)", $ids);
+		db_execute_prepared("UPDATE automation_networks SET site_id = 0 WHERE site_id IN ($placeholders)", $ids);
+	}
+
+	/**
+	 * Build the placeholder list for a bound IN () clause.
+	 *
+	 * @param array<mixed> $ids The values to bind.
+	 *
+	 * @return string
+	 */
+	private function placeholders(array $ids) : string {
+		return implode(',', array_fill(0, count($ids), '?'));
 	}
 }

@@ -11,7 +11,7 @@ $conn   = new PDO("mysql:host=127.0.0.1;port=$port;dbname=cacti_test", 'root', g
 $checks = [
 	'SELECT COUNT(*) FROM sites WHERE id = 9102'                                                                          => 0,
 	'SELECT site_id FROM host WHERE id = 9100'                                                                            => 0,
-	'SELECT site_id FROM host WHERE id = 9101'                                                                            => 9102,
+	'SELECT site_id FROM host WHERE id = 9101'                                                                            => 0,
 	"SELECT COUNT(*) FROM settings WHERE name IN ('time_last_change_site', 'time_last_change_site_device') AND value > 0" => 2,
 ];
 

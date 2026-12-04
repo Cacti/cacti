@@ -37,7 +37,7 @@ set_default_action();
 
 draw_data_debug_filter(false);
 
-if (in_array(grv('action'), ['run_repair', 'run_debug', 'purge'], true)) {
+if (in_array(grv('action'), ['run_repair', 'run_debug', 'purge', 'runall'], true)) {
 	csrf_require_post();
 }
 

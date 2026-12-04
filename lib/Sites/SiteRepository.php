@@ -57,11 +57,47 @@ interface SiteRepository {
 	public function setDisabled(mixed $id, bool $disabled) : void;
 
 	/**
-	 * Delete sites and detach the active devices that used them.
+	 * Read a site's name.
+	 *
+	 * @param mixed $id The site id.
+	 *
+	 * @return mixed The name, or a falsy value when the site does not exist.
+	 */
+	public function name(mixed $id) : mixed;
+
+	/**
+	 * List the active (not deleted) devices that use the sites.
+	 *
+	 * @param array<mixed> $ids The site ids.
+	 *
+	 * @return array<int, array<string, mixed>> Rows with the device id.
+	 */
+	public function activeDevices(array $ids) : array;
+
+	/**
+	 * List the tree branches that point at the sites.
+	 *
+	 * @param array<mixed> $ids The site ids.
+	 *
+	 * @return array<int, array<string, mixed>> Rows with id, graph_tree_id and site_id.
+	 */
+	public function branches(array $ids) : array;
+
+	/**
+	 * Delete the site rows.
+	 *
+	 * @param array<mixed> $ids The site ids.
+	 *
+	 * @return bool False when the database rejected the delete.
+	 */
+	public function delete(array $ids) : bool;
+
+	/**
+	 * Clear the deleted sites from devices and discovery networks.
 	 *
 	 * @param array<mixed> $ids The site ids.
 	 *
 	 * @return void
 	 */
-	public function delete(array $ids) : void;
+	public function detach(array $ids) : void;
 }

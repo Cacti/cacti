@@ -77,12 +77,12 @@ test('bulk disable and enable persist across requests', async ({ page }) => {
 	await expect(page.locator('#disabled')).not.toBeChecked();
 });
 
-test('delete removes a site and releases its active devices', async ({ page }) => {
+test('delete removes a site and releases its devices', async ({ page }) => {
 	await confirmAction(page, 9102, '1');
 	await submit(page, 'Continue');
 	await page.goto('/sites.php');
 	await expect(page.getByRole('link', { name: 'E2E Delete Site', exact: true })).toHaveCount(0);
-	// The CLI verifier checks active and soft-deleted host associations in MariaDB.
+	// The CLI verifier checks that active and soft-deleted hosts both lose the deleted site in MariaDB.
 });
 
 test('a template deleted after confirmation retains the legacy duplicate error', async ({ page, browser }) => {

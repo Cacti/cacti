@@ -34,31 +34,43 @@ require_once __DIR__ . '/SiteRepository.php';
  */
 final class SiteService {
 	/**
-	 * @param SiteRepository     $repository Site storage.
-	 * @param Closure(): void    $changed    Records that sites changed (the time_last_change_site settings).
-	 * @param Closure(int): void $message    Raises a Cacti message by id.
+	 * @param SiteRepository             $repository    Site storage.
+	 * @param Closure(): void            $changed       Records that sites changed (the time_last_change_site settings).
+	 * @param Closure(int): void         $message       Raises a Cacti message by id.
+	 * @param Closure(int): void         $refreshTitles Rebuilds the data source and graph title caches of a device.
+	 * @param Closure(int, string): void $removeNode    Removes a tree node from a graph tree.
 	 */
-	public function __construct(private readonly SiteRepository $repository, private readonly Closure $changed, private readonly Closure $message) {
+	public function __construct(
+		private readonly SiteRepository $repository,
+		private readonly Closure $changed,
+		private readonly Closure $message,
+		private readonly Closure $refreshTitles,
+		private readonly Closure $removeNode
+	) {
 	}
 
 	/**
 	 * Save a site and raise message 1 on success or 2 on failure.
 	 *
-	 * Only a newly created site records a change.
+	 * A successful save records a change and, when the name changed, rebuilds
+	 * the title caches of the site's active devices.
 	 *
 	 * @param array<string, mixed> $values Column values; an empty id creates a site.
 	 *
 	 * @return mixed The saved site id, or a falsy value on failure.
 	 */
 	public function save(array $values) : mixed {
-		$id = $this->repository->save($values);
+		$previous = $this->repository->name($values['id'] ?? 0);
+		$id       = $this->repository->save($values);
 
 		if ($id) {
 			($this->message)(1);
 
-			if (empty($values['id'])) {
-				($this->changed)();
+			if ($previous !== ($values['name'] ?? null)) {
+				$this->refreshDevices([$id]);
 			}
+
+			($this->changed)();
 		} else {
 			($this->message)(2);
 		}
@@ -149,16 +161,54 @@ final class SiteService {
 	}
 
 	/**
-	 * Delete the selected sites and record a change.
+	 * Delete the selected sites, their tree branches and device associations.
+	 *
+	 * Raises message 2 and stops when the database rejects the delete.
 	 *
 	 * @param array<mixed> $ids The site ids; an empty list changes nothing.
 	 *
+	 * @return bool False when the delete failed.
+	 */
+	public function delete(array $ids) : bool {
+		if (!count($ids)) {
+			return true;
+		}
+
+		$devices  = $this->repository->activeDevices($ids);
+		$branches = $this->repository->branches($ids);
+
+		if (!$this->repository->delete($ids)) {
+			($this->message)(2);
+
+			return false;
+		}
+
+		foreach ($branches as $branch) {
+			($this->removeNode)((int) $branch['graph_tree_id'], 'tbranch:' . $branch['id'] . '_tsite:' . $branch['site_id']);
+		}
+
+		// Removed devices and discovery networks must not keep the deleted site.
+		$this->repository->detach($ids);
+
+		foreach ($devices as $device) {
+			($this->refreshTitles)((int) $device['id']);
+		}
+
+		($this->changed)();
+
+		return true;
+	}
+
+	/**
+	 * Rebuild the title caches of the active devices at the sites.
+	 *
+	 * @param array<mixed> $ids The site ids.
+	 *
 	 * @return void
 	 */
-	public function delete(array $ids) : void {
-		if (count($ids)) {
-			$this->repository->delete($ids);
-			($this->changed)();
+	private function refreshDevices(array $ids) : void {
+		foreach ($this->repository->activeDevices($ids) as $device) {
+			($this->refreshTitles)((int) $device['id']);
 		}
 	}
 }

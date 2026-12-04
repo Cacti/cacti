@@ -25,6 +25,8 @@
 require('./include/auth.php');
 require_once CACTI_PATH_LIBRARY . '/CactiForm.php';
 require_once CACTI_PATH_LIBRARY . '/sites.php';
+require_once CACTI_PATH_LIBRARY . '/api_tree.php';
+require_once CACTI_PATH_LIBRARY . '/variables.php';
 
 $actions = [
 	1 => __('Delete'),
@@ -297,7 +299,11 @@ function form_actions() : void {
 
 		if ($selected_items != false) {
 			if (gnrv('drp_action') == '1') { // delete
-				site_service()->delete($selected_items);
+				if (!site_service()->delete($selected_items)) {
+					header('Location: sites.php?header=false');
+
+					exit;
+				}
 			} elseif (gnrv('drp_action') == '2') { // Duplicate
 				duplicate_site($selected_items, gnrv('site_name'));
 			} elseif (gnrv('drp_action') == '3') { // Enable
@@ -438,6 +444,7 @@ function sites() : void {
 		FROM sites
 		LEFT JOIN host AS h
 		ON h.site_id=sites.id
+		AND h.deleted=''
 		$sql_where
 		GROUP BY sites.id
 		$sql_order

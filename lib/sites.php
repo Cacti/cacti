@@ -36,5 +36,10 @@ function site_service() : \Cacti\Sites\SiteService {
 		set_config_option('time_last_change_site_device', time());
 	}, static function (int $id) : void {
 		raise_message($id);
+	}, static function (int $hostId) : void {
+		update_data_source_title_cache_from_host($hostId);
+		update_graph_title_cache_from_host($hostId);
+	}, static function (int $treeId, string $node) : void {
+		api_tree_delete_node($treeId, $node);
 	});
 }

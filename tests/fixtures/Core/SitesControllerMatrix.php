@@ -15,6 +15,7 @@ final class RecordingSiteService {
 	public array $calls   = [];
 	public mixed $saved   = 42;
 	public array $missing = [];
+	public bool $deleted  = true;
 
 	public function save(array $values) : mixed {
 		$this->calls[] = ['save', $values];
@@ -35,8 +36,10 @@ final class RecordingSiteService {
 		$missing();
 	}
 
-	public function delete(array $ids) : void {
+	public function delete(array $ids) : bool {
 		$this->calls[] = ['delete', $ids];
+
+		return $this->deleted;
 	}
 }
 
@@ -111,11 +114,14 @@ expect_same($GLOBALS['sites_messages'], [['site_error', 'Template Site was not f
 $passed++;
 
 // form_actions() exits after its redirect, so it runs last and is checked at shutdown.
-$GLOBALS['sites_service'] = new RecordingSiteService();
-$GLOBALS['sites_request'] = ['drp_action' => '1', 'selected_items' => '[5,6]'];
-register_shutdown_function(static function () use (&$passed) : void {
+// A rejected delete redirects to the header-less list page instead.
+$failed                            = ($argv[1] ?? '') === 'failure';
+$GLOBALS['sites_service']          = new RecordingSiteService();
+$GLOBALS['sites_service']->deleted = !$failed;
+$GLOBALS['sites_request']          = ['drp_action' => '1', 'selected_items' => '[5,6]'];
+register_shutdown_function(static function () use (&$passed, $failed) : void {
 	expect_same($GLOBALS['sites_service']->calls, [['delete', [5, 6]]], 'delete');
-	expect_same($GLOBALS['sites_redirect'], 'Location: sites.php', 'delete redirect');
+	expect_same($GLOBALS['sites_redirect'], $failed ? 'Location: sites.php?header=false' : 'Location: sites.php', 'delete redirect');
 	$passed++;
 	print json_encode(['passed' => $passed], JSON_THROW_ON_ERROR) . "\n";
 });
