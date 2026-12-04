@@ -1020,6 +1020,15 @@ function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed 
 		return $snmp_array;
 	}
 
+	/* An empty OID is a caller error.  Net-SNMP rejects it as its own argument
+	 * with 'Unknown Object Identifier (Sub-id not found: (top) -> )', and a
+	 * shell command that dropped it would walk all of MIB-2 instead. */
+	if (trim((string) $oid) === '') {
+		cacti_log("WARNING: SNMP walk requested without an OID, Device:'$hostname'", false, 'SNMP', POLLER_VERBOSITY_HIGH);
+
+		return $snmp_array;
+	}
+
 	$path_snmpbulkwalk = read_config_option('path_snmpbulkwalk');
 
 	if (snmp_get_method('walk', $version, $context, $engineid, $value_output_format) == SNMP_METHOD_PHP) {
