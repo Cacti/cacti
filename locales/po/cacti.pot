@@ -2905,6 +2905,20 @@ msgid "Version %s"
 msgstr ""
 
 #: color.php
+msgid "Named Colors are read only and cannot be changed."
+msgstr ""
+
+#: color.php
+#, php-format
+msgid "Another Color already uses the Hex value %s."
+msgstr ""
+
+#: color.php
+#, php-format
+msgid "%d of the selected Colors were not deleted because they are Named Colors or still in use."
+msgstr ""
+
+#: color.php
 msgid "Unnamed Color"
 msgstr ""
 
@@ -3108,12 +3122,12 @@ msgstr ""
 
 #: color_templates.php
 #, php-format
-msgid "Color Template Items [edit Report Item: %s]"
+msgid "Color Template Items [edit Item: %s]"
 msgstr ""
 
 #: color_templates.php
 #, php-format
-msgid "Color Template Items [new Report Item: %s]"
+msgid "Color Template Items [new Item: %s]"
 msgstr ""
 
 #: color_templates.php
@@ -11288,6 +11302,22 @@ msgid "When enabled, Cacti Automation will scan one network at a time not in Par
 msgstr ""
 
 #: include/global_settings.php
+msgid "Maximum Addresses per Network"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The largest number of IP Addresses a single Automation Network may scan, summed over all of its Subnet Ranges.  Every address is held in a MEMORY table while the Network is scanned, so raising this value may also require raising the MySQL/MariaDB max_heap_table_size."
+msgstr ""
+
+#: include/global_settings.php
+msgid "must be a positive integer."
+msgstr ""
+
+#: include/global_settings.php
+msgid "must be between {{ min }} and {{ max }}."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Enable Automatic Graph Creation"
 msgstr ""
 
@@ -11511,10 +11541,6 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "must be a positive integer (milliseconds)."
-msgstr ""
-
-#: include/global_settings.php
-msgid "must be between {{ min }} and {{ max }}."
 msgstr ""
 
 #: include/global_settings.php
@@ -12768,10 +12794,6 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "The port on the SMTP Server to use."
-msgstr ""
-
-#: include/global_settings.php
-msgid "must be a positive integer."
 msgstr ""
 
 #: include/global_settings.php
@@ -14456,6 +14478,11 @@ msgstr ""
 msgid "ERROR: Network '%s' is Invalid."
 msgstr ""
 
+#: lib/api_automation.php
+#, php-format
+msgid "ERROR: The Subnet Ranges contain %s IP Addresses, more than the Automation limit of %s.  Split the Network or raise 'Maximum Addresses per Network' under Configuration > Settings > General."
+msgstr ""
+
 #: lib/api_data_source.php lib/api_device.php lib/data_query.php
 #: lib/template.php lib/utility.php
 #, php-format
@@ -15472,11 +15499,6 @@ msgstr ""
 
 #: lib/data_query.php
 #, php-format
-msgid "Sort field returned no data for Host[%s] DQ[%s], skipping."
-msgstr ""
-
-#: lib/data_query.php
-#, php-format
 msgid "Found result for data @ '%s' [value='%s']"
 msgstr ""
 
@@ -15622,11 +15644,11 @@ msgid "Data Source was not polled"
 msgstr ""
 
 #: lib/dsdebug.php
-msgid "No issues found"
+msgid "RRDfile not created yet"
 msgstr ""
 
 #: lib/dsdebug.php
-msgid "RRDfile not created yet"
+msgid "No Repair Recommendations"
 msgstr ""
 
 #: lib/functions.php settings.php
@@ -20064,11 +20086,6 @@ msgstr ""
 
 #: lib/utility.php
 msgid "MariaDB 10.11+ and MySQL 8.4+ are the recommended, supported releases for Cacti 1.3.x (available on Rocky Linux 9 through the vendor module streams). Make sure you run the very latest release though which fixes a long standing low level networking issue that was causing spine many issues with reliability."
-msgstr ""
-
-#: lib/utility.php
-#, php-format
-msgid "It is STRONGLY recommended that you enable InnoDB in any %s version greater than 5.5.3."
 msgstr ""
 
 #: lib/utility.php
