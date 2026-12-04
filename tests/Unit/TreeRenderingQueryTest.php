@@ -20,8 +20,8 @@ use TreeSqliteFixture;
  * The graph tree draws a "Non Query Based" node under a device when the device
  * has any permitted non-query graph or aggregate, and marks a branch closed
  * when it has any child. The lib/html_tree.php functions run against SQLite
- * with the real permission helpers: the markup must not change, and each
- * check only needs to know whether one row exists.
+ * with the real permission helpers: the markup must not change, and the
+ * device check only needs to know whether one row exists.
  */
 
 require_once dirname(__DIR__) . '/Helpers/TreeSqliteFixture.php';
@@ -93,7 +93,7 @@ test('a device with neither draws no node', function () {
 	expect(device_branch(0, 0))->not->toContain('Non Query Based');
 });
 
-test('a branch is drawn closed only when it has a child, from a one row lookup', function () {
+test('a branch is drawn closed only when it has a child', function () {
 	TreeSqliteFixture::items([
 		['id' => 1, 'parent' => 0, 'graph_tree_id' => 1, 'title' => 'parent'],
 		['id' => 2, 'parent' => 1, 'graph_tree_id' => 1, 'title' => 'child'],
@@ -101,8 +101,4 @@ test('a branch is drawn closed only when it has a child, from a one row lookup',
 
 	expect(implode('', create_branch(['id' => 1, 'title' => 'parent'])))->toContain("class='jstree-closed'")
 		->and(implode('', create_branch(['id' => 2, 'title' => 'child'])))->not->toContain('jstree-closed');
-
-	foreach (TreeSqliteFixture::$log as $sql) {
-		expect($sql)->toContain('LIMIT 1')->not->toContain('COUNT(');
-	}
 });

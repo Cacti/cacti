@@ -33,7 +33,9 @@ $_SESSION = [SESS_USER_ID => 1, 'dhtml_tree' => ['stale']];
 TreeSqliteFixture::reset();
 TreeSqliteFixture::$pdo->exec('ALTER TABLE graph_tree ADD COLUMN last_modified TEXT');
 TreeSqliteFixture::$pdo->exec('ALTER TABLE graph_tree ADD COLUMN modified_by INTEGER');
-TreeSqliteFixture::$pdo->exec("INSERT INTO graph_tree (id, name, sort_type) VALUES (1, 'Old tree', 1)");
+// the saving user owns the tree, so the form's edit permission check passes
+TreeSqliteFixture::$pdo->exec('ALTER TABLE graph_tree ADD COLUMN user_id INTEGER');
+TreeSqliteFixture::$pdo->exec("INSERT INTO graph_tree (id, name, sort_type, user_id) VALUES (1, 'Old tree', 1, 1)");
 TreeSqliteFixture::items([
 	['id' => 1, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'Zulu', 'sort_children_type' => 1],
 	['id' => 2, 'parent' => 0, 'position' => 2, 'graph_tree_id' => 1, 'title' => 'Alpha'],
@@ -45,5 +47,6 @@ $_REQUEST = $_POST = [
 	'name'                => 'Sorted tree', 'sort_type' => '2', 'enabled' => 'on',
 ];
 $_CACTI_REQUEST = [];
+cacti_fixture_source_function(dirname(__DIR__, 3) . '/tree.php', 'tree_require_edit_permission', '');
 cacti_fixture_source_function(dirname(__DIR__, 3) . '/tree.php', 'form_save', '');
 form_save();

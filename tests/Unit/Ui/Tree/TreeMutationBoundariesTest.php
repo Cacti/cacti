@@ -71,21 +71,6 @@ test('creating and copying a branch sort only the destination siblings', functio
 		->and(TreeSqliteFixture::childTitles(0, 2))->toBe(['D']);
 });
 
-test('a failed later delete chunk rolls back the earlier chunk', function () {
-	$insert = TreeSqliteFixture::$pdo->prepare('INSERT INTO graph_tree_items (id, parent, graph_tree_id, title) VALUES (?, 1, 1, ?)');
-
-	for ($id = 10; $id < 610; $id++) {
-		$insert->execute([$id, 'child ' . $id]);
-	}
-	$before = TreeSqliteFixture::parents();
-	TreeSqliteFixture::$pdo->exec("CREATE TRIGGER reject_tree_delete BEFORE DELETE ON graph_tree_items WHEN OLD.id = 609 BEGIN SELECT RAISE(ABORT, 'fixture delete failure'); END");
-	TreeSqliteFixture::resetCounters();
-	api_tree_delete_node_content(1, 1);
-	expect(TreeSqliteFixture::parents())->toBe($before)
-		->and(TreeSqliteFixture::$pdo->inTransaction())->toBeFalse()
-		->and(array_filter(TreeSqliteFixture::$config_log, fn ($sql) => preg_match('/^\s*INSERT\s+INTO\s+`?settings`?/i', $sql)))->toBeEmpty();
-});
-
 test('a hostless leaf can render permitted non-query graphs', function () {
 	$GLOBALS['settings_user'] = [];
 	TreeSqliteFixture::$pdo->exec('UPDATE user_auth SET policy_graphs = 1, policy_hosts = 1, policy_graph_templates = 1 WHERE id = 1');

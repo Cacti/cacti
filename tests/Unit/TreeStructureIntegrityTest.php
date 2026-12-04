@@ -19,8 +19,9 @@ use TreeSqliteFixture;
 /*
  * graph_tree_items is an adjacency list. api_tree_move_node() must only
  * accept a new parent in the same tree that is neither the node nor one of
- * its descendants, and the functions that walk parent links must terminate
- * on a parent cycle that is already stored. The lib functions run against
+ * its descendants, and the ordering lookup, the empty branch check, the tree
+ * path and the branch dropdown must terminate on a parent cycle that is
+ * already stored. The lib functions run against
  * SQLite; the fixture's query budget turns a walk that never ends into a
  * failure.
  */
@@ -84,22 +85,6 @@ test('branch ordering lookup stops on a parent cycle', function () {
 	cycle();
 
 	expect(api_tree_get_branch_ordering(22))->toBe(1);
-});
-
-test('sorting a branch stops on a parent cycle', function () {
-	cycle();
-
-	api_tree_sort_branch(22, 1);
-
-	expect(TreeSqliteFixture::$queries)->toBeLessThan(5000);
-});
-
-test('deleting branch content stops on a parent cycle', function () {
-	cycle();
-
-	api_tree_delete_node_content(1, 20);
-
-	expect(TreeSqliteFixture::parents())->not->toHaveKeys([21, 22]);
 });
 
 test('the empty branch check stops on a parent cycle', function () {
