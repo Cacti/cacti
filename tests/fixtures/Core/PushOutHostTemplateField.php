@@ -70,8 +70,8 @@ $database_default   = 'cacti_pushout_' . bin2hex(random_bytes(8));
 $database_total_queries = 0;
 $pdo = new PDO("mysql:host=$database_hostname;port=$database_port;charset=utf8mb4", getenv('PROCESS_DB_USER') ?: 'root', getenv('PROCESS_DB_PASSWORD') ?: '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 
-$pdo->exec("CREATE DATABASE `$database_default`");
-$pdo->exec("USE `$database_default`");
+$pdo->exec("CREATE DATABASE `$database_default`"); // NOSONAR: the name is generated above from random_bytes(), not input
+$pdo->exec("USE `$database_default`"); // NOSONAR: the name is generated above from random_bytes(), not input
 $database_sessions = ["$database_hostname:$database_port:$database_default" => $pdo];
 
 try {
@@ -98,7 +98,7 @@ try {
 
 	$value = $pdo->query('SELECT value FROM data_input_data WHERE data_input_field_id = 1 AND data_template_data_id = 2')->fetchColumn();
 } finally {
-	$pdo->exec("DROP DATABASE `$database_default`");
+	$pdo->exec("DROP DATABASE `$database_default`"); // NOSONAR: the name is generated above from random_bytes(), not input
 	unlink($library . '/api_data_source.php');
 	rmdir($library);
 }
