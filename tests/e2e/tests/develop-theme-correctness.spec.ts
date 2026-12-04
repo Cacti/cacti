@@ -786,6 +786,10 @@ test('card-widget stylesheet renders every chart primitive rule', async ({ page 
 		+ '<div class="ccStack"><span class="ccStackSeg ccStackSeg--up ccStackSeg--warn ccStackSeg--down ccStackSeg--none"></span></div>'
 		+ '<div class="ccStackLegend"><span><span class="ccStackChip ccStackChip--up ccStackChip--warn ccStackChip--down ccStackChip--none"></span>legend</span></div>'
 		+ '<div class="ccStat"><span class="ccStatValue">42</span><span class="ccStatLabel">Devices</span></div>'
+		+ '<div class="ccSpark"><svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none">'
+		+ '<polygon class="ccSparkArea ccSparkArea--up ccSparkArea--warn ccSparkArea--down ccSparkArea--none" points="0,28 0,26 100,2 100,28"></polygon>'
+		+ '<polyline class="ccSparkLine ccSparkLine--up ccSparkLine--warn ccSparkLine--down ccSparkLine--none" points="0,26 100,2" fill="none"></polyline>'
+		+ '</svg></div><div class="ccSpark ccSpark--empty"></div>'
 		+ '<div class="ccTiles"><div class="ccTile ccTile--up ccTile--warn ccTile--down"><span class="ccTileValue">7</span><span class="ccTileLabel">Up</span></div></div>'
 		+ '<div class="ccDistRow"><span class="ccDistLabel">eth0</span><div class="ccDistTrack"><div class="ccDistFill" style="width:40%"></div></div><span class="ccDistValue">40%</span></div>'
 		+ '<div class="ccMiniBar"><div class="ccMiniBarFill" style="width:30%"></div></div>'
@@ -795,6 +799,30 @@ test('card-widget stylesheet renders every chart primitive rule', async ({ page 
 	await installThemeCss(page, 'include/css/card-widgets.css');
 	expect(await page.locator('.ccGauge').evaluate(element => getComputedStyle(element).display)).toBe('flex');
 	expect(await page.locator('.ccBar').evaluate(element => getComputedStyle(element).position)).toBe('relative');
+});
+
+// card_sparkline() markup: the trend inherits severity colours from the theme's
+// --cc-sev-* tokens, fills its container, and an empty series keeps the height.
+test('card sparkline takes its colours from the theme tokens and keeps its size when empty', async ({ page }) => {
+	await page.setContent('<!DOCTYPE html><html><body style="--cc-sev-up:#4ade80;width:300px">'
+		+ '<div class="ccSpark" id="full"><svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="Latency">'
+		+ '<polygon class="ccSparkArea ccSparkArea--up" points="0,28 0.00,26.00 50.00,2.00 100.00,14.00 100,28"></polygon>'
+		+ '<polyline class="ccSparkLine ccSparkLine--up" points="0.00,26.00 50.00,2.00 100.00,14.00" fill="none" vector-effect="non-scaling-stroke"></polyline>'
+		+ '</svg></div>'
+		+ '<div class="ccSpark ccSpark--empty" id="empty" role="img" aria-label="Latency"></div>'
+		+ '</body></html>');
+	await installThemeCss(page, 'include/css/card-widgets.css');
+	expect(await page.locator('#full .ccSparkLine').evaluate(element => getComputedStyle(element).stroke)).toBe('rgb(74, 222, 128)');
+	expect(await page.locator('#full .ccSparkArea').evaluate(element => getComputedStyle(element).fill)).toBe('color(srgb 0.290196 0.870588 0.501961 / 0.18)');
+	const full = await page.locator('#full svg').boundingBox();
+	expect(full!.width).toBe(300);
+	expect(full!.height).toBe(28);
+	const empty = await page.locator('#empty').evaluate(element => {
+		const style = getComputedStyle(element);
+		return { box: element.getBoundingClientRect().height + parseFloat(style.marginBottom), border: style.borderBottomStyle };
+	});
+	expect(empty).toEqual({ box: 28, border: 'dashed' });
+	await expect(page.getByRole('img', { name: 'Latency' })).toHaveCount(2);
 });
 
 test('card controller keeps a live expand toggle made during a pending refresh', async ({ page }) => {
