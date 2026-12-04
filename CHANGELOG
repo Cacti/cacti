@@ -322,6 +322,7 @@ Cacti CHANGELOG
 -issue#8922: Stop priming discovery addresses at the first failed insert, log the failure and end the run, so a network that fills the automation_ips MEMORY table is no longer scanned in part without an error
 -issue#8924: Fix broken core gettext domains, English source HTML/plural/typo defects, false php-format flags, and refresh locales/po/cacti.pot
 -issue#8952: Draw a stored zero in text, path and font fields instead of replacing it with the field default
+-issue#8964: Keep long bulk action status messages scrollable inside the dialog and their buttons within the viewport
 -issue#8965: Stop Remote Data Collectors pushing every poller_item row back to the main database each polling cycle, and keep each Remote Data Collector's rrd_next_step schedule when the main server replicates poller_item to it
 -issue#9010: Match device descriptions and IP addresses exactly by default in remove_device.php, use --regex for regular expressions, and require --id when an exact description or IP matches more than one device
 -issue#9018: Scope tree sibling renumbering to the tree, check tree permissions in the tree loader, keep filtered tree graph lists to the chosen templates, and fix device, graph, template and aggregate cleanup queries
