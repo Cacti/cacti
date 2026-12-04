@@ -17,7 +17,11 @@ if ($grep_string ne '') {
   }
 }
 
-open(my $process, '-|', 'who') or exit 1;
+my $process;
+if (!open($process, '-|', 'who')) {
+  print 'U';
+  exit 1;
+}
 my $count = 0;
 while (my $line = <$process>) {
   chomp($line);

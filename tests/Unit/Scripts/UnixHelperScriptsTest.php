@@ -19,7 +19,7 @@
  * stand-in commands; the rest of the script is the shipped code.
  */
 
-function unix_helper_run(string $script, array $commands, array $args = []): string {
+function unix_helper_run(string $script, array $commands, array $args = [], bool $isolated = false): string {
 	$dir = sys_get_temp_dir() . '/cacti-unix-helper-' . getmypid() . '-' . bin2hex(random_bytes(4));
 	mkdir($dir . '/bin', 0700, true);
 
@@ -29,7 +29,7 @@ function unix_helper_run(string $script, array $commands, array $args = []): str
 	}
 
 	$source = file_get_contents(dirname(__DIR__, 3) . '/scripts/' . $script);
-	$source = preg_replace('/^\$ENV\{PATH\} = .*$/m', '$ENV{PATH} = \'' . $dir . '/bin:/usr/bin:/bin\';', $source, -1, $replaced);
+	$source = preg_replace('/^\$ENV\{PATH\} = .*$/m', '$ENV{PATH} = \'' . $dir . '/bin' . ($isolated ? '' : ':/usr/bin:/bin') . '\';', $source, -1, $replaced);
 	expect($replaced)->toBe(1);
 	file_put_contents("$dir/$script", $source);
 
@@ -91,4 +91,9 @@ test('unix_users.pl counts a user by the user column only', function () {
 test('loadavg_multi.pl reports U when uptime cannot be parsed', function () {
 	expect(unix_helper_run('loadavg_multi.pl', ['uptime' => "echo 'uptime: cannot read load average'\n"]))->toBe('1min:U 5min:U 10min:U');
 	expect(unix_helper_run('loadavg_multi.pl', ['uptime' => "echo ' 10:01:02 up 3 days,  2:03,  1 user,  load average: 0.14, 0.13, 0.10'\n"]))->toBe('1min:0.14 5min:0.13 10min:0.10');
+});
+
+test('unix_processes.pl and unix_users.pl print U when their command cannot be started', function () {
+	expect(unix_helper_run('unix_processes.pl', [], [], true))->toBe('U');
+	expect(unix_helper_run('unix_users.pl', [], [], true))->toBe('U');
 });
