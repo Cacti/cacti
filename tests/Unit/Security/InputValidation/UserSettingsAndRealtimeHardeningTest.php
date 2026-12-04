@@ -206,6 +206,26 @@ test('cacti_sanitize_positive_int_setting and cacti_sanitize_realtime_interval e
 	expect(cacti_sanitize_realtime_interval('-1', $allowed, 10))->toBe(10);
 });
 
+test('cacti_sanitize_realtime_size keeps offered sizes and falls back to the default (#7344)', function () {
+	$saved = [$GLOBALS['realtime_sizes'] ?? null, $GLOBALS['realtime_default_size'] ?? null];
+
+	$GLOBALS['realtime_sizes']        = [100 => '100%', 50 => '50%', 40 => '40%'];
+	$GLOBALS['realtime_default_size'] = 50;
+
+	try {
+		expect(cacti_sanitize_realtime_size('100'))->toBe(100);
+		expect(cacti_sanitize_realtime_size(40))->toBe(40);
+		expect(cacti_sanitize_realtime_size('10'))->toBe(50);
+		expect(cacti_sanitize_realtime_size('75'))->toBe(50);
+		expect(cacti_sanitize_realtime_size(''))->toBe(50);
+		expect(cacti_sanitize_realtime_size(null))->toBe(50);
+		expect(cacti_sanitize_realtime_size(false))->toBe(50);
+		expect(cacti_sanitize_realtime_size('100 extra'))->toBe(50);
+	} finally {
+		[$GLOBALS['realtime_sizes'], $GLOBALS['realtime_default_size']] = $saved;
+	}
+});
+
 test('auth_profile, graph_realtime, html_tree, and functions enforce hardening guards', function () use ($root) {
 	$authProfile   = file_get_contents($root . '/auth_profile.php');
 	$graphRealtime = file_get_contents($root . '/graph_realtime.php');
