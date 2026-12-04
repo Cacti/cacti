@@ -19,13 +19,27 @@ $source = file_get_contents($argv[1]);
 $_SERVER['argv'] = array_merge(array('remove_device.php'), array_slice($argv, 2));
 $config = array('poller_id' => 1);
 function cacti_sizeof($value) { return count($value); }
-function getHostsByDescription() {
-	return array('router.1' => 1, 'routerX1' => 2, 'router.10' => 3, 'site/router' => 4);
+function db_fetch_assoc($sql) {
+	$devices = array(
+		array('id' => 1, 'hostname' => '1.2.3.4', 'description' => 'router.1'),
+		array('id' => 2, 'hostname' => '1.2.3.5', 'description' => 'routerX1'),
+		array('id' => 3, 'hostname' => '1x2x3x4', 'description' => 'router.10'),
+		array('id' => 4, 'hostname' => '11.2.3.4', 'description' => 'site/router'),
+		array('id' => 5, 'hostname' => '1.2.3.40', 'description' => 'edge'),
+		array('id' => 8, 'hostname' => 'dup.example.net', 'description' => 'dup-router'),
+		array('id' => 7, 'hostname' => 'dup.example.net', 'description' => 'dup-router'),
+	);
+
+	if (preg_match('/WHERE id IN \(([^)]*)\)/', $sql, $m)) {
+		$ids = explode(',', $m[1]);
+
+		return array_values(array_filter($devices, function ($device) use ($ids) {
+			return in_array($device['id'], $ids);
+		}));
+	}
+
+	return $devices;
 }
-function getAddresses() {
-	return array('1.2.3.4' => 1, '1.2.3.5' => 2, '1x2x3x4' => 3, '11.2.3.4' => 4, '1.2.3.40' => 5);
-}
-function db_fetch_assoc($sql) { return array(); }
 function api_device_remove_multi($ids) { print 'REMOVED:' . json_encode($ids) . PHP_EOL; }
 function is_error_message() { return false; }
 function cacti_log($message, $echo, $subsystem) {}
@@ -90,6 +104,23 @@ PHP;
 		$this->assertSame(1, $status);
 		$this->assertStringContainsString('ERROR: Invalid regular expression', $output);
 		$this->assertStringNotContainsString('REMOVED:', $output);
+	}
+
+	public function testDuplicateExactLabelsListEveryDeviceAndRequireId() {
+		foreach (array('--description=dup-router', '--ip=dup.example.net') as $argument) {
+			foreach (array(array($argument), array($argument, '--confirm')) as $arguments) {
+				list($status, $output) = $this->runCommand($arguments);
+				$this->assertSame(1, $status);
+				$this->assertStringContainsString('matches 2 devices, use --id', $output);
+				$this->assertMatchesRegularExpression('/^\s+7 \|/m', $output);
+				$this->assertMatchesRegularExpression('/^\s+8 \|/m', $output);
+				$this->assertStringNotContainsString('REMOVED:', $output);
+			}
+		}
+
+		list($status, $output) = $this->runCommand(array('--id=7', '--confirm'));
+		$this->assertSame(0, $status);
+		$this->assertStringContainsString('REMOVED:["7"]', $output);
 	}
 
 	public function testPreviewDoesNotRemoveDevices() {
