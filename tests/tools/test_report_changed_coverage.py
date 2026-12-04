@@ -48,6 +48,28 @@ class CoverageEvidenceTest(unittest.TestCase):
             with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value={'lib/example.php': set(added)}), patch('sys.argv', arguments), redirect_stdout(io.StringIO()):
                 return GATE.main()
 
+    def evaluate_request(self, hits, stale=False):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'lib').mkdir()
+            source = root / 'lib/example.php'
+            source.write_text('<?php\nfunction example() {\nreturn true;\n}\n')
+            digest = GATE.hashlib.sha256(b'stale' if stale else source.read_bytes()).hexdigest()
+            coverage = root / 'request.json'
+            coverage.write_text(json.dumps({'root': str(root), 'coverage': {str(source): hits},
+                                            'hashes': {str(source): digest}, 'html_spans': {}, 'contract': None}))
+            arguments = ['gate', '--base', 'HEAD', '--php-coverage', str(coverage)]
+            with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value={'lib/example.php': {3}}), patch('sys.argv', arguments), redirect_stdout(io.StringIO()):
+                return GATE.main()
+
+    def test_request_coverage_report_credits_the_measured_source(self):
+        self.assertEqual(self.evaluate_request({'3': 1}), 0)
+        self.assertEqual(self.evaluate_request({'3': -1}), 1)
+
+    def test_request_coverage_from_another_revision_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.evaluate_request({'3': 1}, stale=True)
+
     def test_covered_statement_passes(self):
         self.assertEqual(self.evaluate({3: 1}), 0)
 
