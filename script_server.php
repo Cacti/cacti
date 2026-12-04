@@ -326,9 +326,13 @@ while (1) {
 
 	if (!empty($input_string)) {
 		if ($input_string == 'quit') {
-			fputs(STDOUT, 'PHP Script Server Shutdown request received, exiting' . PHP_EOL);
-			fflush(STDOUT);
-			cacti_log('DEBUG: PHP Script Server Shutdown request received, exiting', false, 'PHPSVR', POLLER_VERBOSITY_DEBUG);
+			// the poller reads one reply per request, so quit stays silent once it has sent work
+			if (!$called_by_script_server) {
+				fputs(STDOUT, 'PHP Script Server Shutdown request received, exiting' . PHP_EOL);
+				fflush(STDOUT);
+				cacti_log('DEBUG: PHP Script Server Shutdown request received, exiting', false, 'PHPSVR', POLLER_VERBOSITY_DEBUG);
+			}
+
 			db_close();
 
 			exit(0);
@@ -348,6 +352,13 @@ while (1) {
 			[$include_file, $function, $parameter_array] = $validated_request;
 			$script_ready                                = true;
 
+			/* set this variable so the calling script can determine if it was
+			 * called by the script server or stand-alone, and so the quit
+			 * request stays silent once the poller has sent work. A request
+			 * for an already-loaded function skips the include below, so it
+			 * must be set on every request. */
+			$called_by_script_server = true;
+
 			if ($debug_logging) {
 				script_server_log_request((int) $pid, $ctr, $include_file, $function, $parameter_array, true);
 			}
@@ -355,12 +366,6 @@ while (1) {
 			$script_ready = !isset($failed_includes[$include_file]);
 
 			if ($script_ready && !function_exists($function)) {
-				/**
-				 * set this variable so the calling script can determine if it was called
-				 * by the script server or stand-alone
-				 */
-				$called_by_script_server = true;
-
 				try {
 					require_once($include_file);
 				} catch (Throwable $e) {
