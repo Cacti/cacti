@@ -29,7 +29,7 @@ function editorScript() {
 			expect(value, name).not.toBeNull();
 			return value[1];
 		})
-		.replace(/<\?php print __\('([^']+)'\); \?>/g, '$1');
+		.replace(/<\?php print json_encode\(__\('([^']+)'\)\); \?>/g, (tag, text) => JSON.stringify(text));
 	expect(body).not.toContain('<?');
 	return '\n'.repeat(source.slice(0, open).split('\n').length - 1) + body + '\n//# sourceURL=http://cacti-fixture/aggregate_templates.php';
 }
