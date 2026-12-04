@@ -2093,8 +2093,8 @@ msgstr ""
 #: automation_snmp.php automation_templates.php cdef.php color_templates.php
 #: data_input.php data_queries.php data_source_profiles.php host_templates.php
 #: lib/clog_webapi.php lib/html.php lib/html_filter.php lib/html_form.php
-#: lib/html_graph.php package_import.php package_keys.php package_repos.php
-#: plugins.php user_log.php vdef.php
+#: lib/html_graph.php logout.php package_import.php package_keys.php
+#: package_repos.php plugins.php user_log.php vdef.php
 msgid "Cancel"
 msgstr ""
 
@@ -12510,6 +12510,22 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr ""
 
 #: include/global_settings.php
+msgid "Enable Basic Authentication Logout"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr ""
 
@@ -15599,11 +15615,11 @@ msgid "Data Source was not polled"
 msgstr ""
 
 #: lib/dsdebug.php
-msgid "No issues found"
+msgid "RRDfile not created yet"
 msgstr ""
 
 #: lib/dsdebug.php
-msgid "RRDfile not created yet"
+msgid "No Repair Recommendations"
 msgstr ""
 
 #: lib/functions.php settings.php
@@ -15680,7 +15696,7 @@ msgstr ""
 msgid "Edit Profile"
 msgstr ""
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr ""
 
@@ -19201,6 +19217,10 @@ msgid "You have been rate limited by Google.  Please create yourself a personal 
 msgstr ""
 
 #: lib/reports.php
+msgid "The report history entry could not be found."
+msgstr ""
+
+#: lib/reports.php
 #, php-format
 msgid "Device '%s' successfully added to Report."
 msgstr ""
@@ -21005,6 +21025,18 @@ msgstr ""
 
 #: logout.php
 msgid "Logout of Cacti"
+msgstr ""
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+msgid "You have been logged out of Cacti."
+msgstr ""
+
+#: logout.php
+msgid "Please close your browser window to complete the logout."
 msgstr ""
 
 #: logout.php
