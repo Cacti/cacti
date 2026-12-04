@@ -136,7 +136,6 @@ class RequestDispatchTest(unittest.TestCase):
         scenarios = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
         self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
         self.dispatch('automation_tree_rules.php', scenarios)
-
     def dispatch(self, changed, expected):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
