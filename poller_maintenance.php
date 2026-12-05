@@ -235,7 +235,8 @@ function purge_host_value_cache() : void {
 }
 
 /**
- * queue_messages_purge - remove old completed and dead queue messages
+ * queue_messages_purge - return expired queue reservations to their queues and
+ * remove old completed and dead queue messages
  *
  * A failure is logged rather than thrown so the remaining maintenance tasks
  * still run.
@@ -244,6 +245,12 @@ function purge_host_value_cache() : void {
  */
 function queue_messages_purge() : void {
 	try {
+		$reaped = api_queue_reap_all();
+
+		if ($reaped['released'] > 0 || $reaped['dead'] > 0) {
+			cacti_log(sprintf('QUEUE MAINT STATS: Released:%d Expired:%d', $reaped['released'], $reaped['dead']), false, 'SYSTEM');
+		}
+
 		$purged = api_queue_purge_all();
 
 		if ($purged['completed'] > 0 || $purged['dead'] > 0) {

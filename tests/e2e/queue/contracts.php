@@ -112,6 +112,8 @@ queue_e2e_command('queue_worker.php', ['--version'], 0, 'Version');
 queue_e2e_command('queue_worker.php', ['--invalid'], 1, 'Invalid parameter');
 queue_e2e_command('queue_worker.php', ['--sleep=invalid', '--once'], 1, 'integer value');
 queue_e2e_command('queue_worker.php', ['--queue=invalid queue', '--once'], 1, 'ERROR:');
+queue_e2e_command('queue_worker.php', ['--help'], 0, '--reap-interval=seconds');
+queue_e2e_command('queue_worker.php', ['--reap-interval=0', '--once'], 1, '--reap-interval must be between 1 and 3600');
 
 $envelope  = api_queue_publish('queue-e2e.fail', [], ['queue' => 'queue-e2e', 'max_attempts' => 1]);
 $messageId = api_queue_message_id_from_envelope($envelope);
