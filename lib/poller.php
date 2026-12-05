@@ -2171,6 +2171,27 @@ function replicate_out_full_tables(mixed $db_conn, string $class, int $remote_po
 }
 
 /**
+ * Copy one of a collector's own tables, read with a query filtered on its
+ * poller id.  A failed read is logged and leaves the collector's rows
+ * untouched, so it cannot stop the tables after it from synchronizing.
+ *
+ * @return bool Whether the read succeeded and the table was copied.
+ */
+function replicate_out_filtered_table(mixed $db_conn, string $table, int $remote_poller_id, string $sql, bool $truncate = true, mixed $exclude = false) : bool {
+	$data = db_fetch_assoc_prepared($sql, [$remote_poller_id]);
+
+	if (!is_array($data)) {
+		cacti_log('WARNING: Unable to read ' . $table . ', not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+		return false;
+	}
+
+	replicate_out_table($db_conn, $data, $table, $remote_poller_id, $truncate, $exclude);
+
+	return true;
+}
+
+/**
  * replicate_out - this function sends table changes from the resource
  * cache to the remote database.  This happens as a result of a full
  * sync within Cacti.
@@ -2215,63 +2236,49 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 	replicate_out_full_tables($rcnn_id, $class, $remote_poller_id);
 
 	if ($class == 'all' || $class == 'data') {
-		$data = db_fetch_assoc_prepared('SELECT hsq.*
+		replicate_out_filtered_table($rcnn_id, 'host_snmp_query', $remote_poller_id, 'SELECT hsq.*
 			FROM host_snmp_query AS hsq
 			INNER JOIN host AS h
 			ON h.id=hsq.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_snmp_query', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT pc.*
+		replicate_out_filtered_table($rcnn_id, 'poller_command', $remote_poller_id, 'SELECT pc.*
 			FROM poller_command AS pc
-			WHERE pc.poller_id = ?',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'poller_command', $remote_poller_id);
+			WHERE pc.poller_id = ?');
 
-		$data = db_fetch_assoc_prepared('SELECT h.*
+		replicate_out_filtered_table($rcnn_id, 'host', $remote_poller_id, 'SELECT h.*
 			FROM host AS h
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT h.*
+		replicate_out_filtered_table($rcnn_id, 'host_errors', $remote_poller_id, 'SELECT h.*
 			FROM host_errors AS h
-			WHERE h.poller_id = ?',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_errors', $remote_poller_id);
+			WHERE h.poller_id = ?');
 
-		$data = db_fetch_assoc_prepared('SELECT hsc.*
+		replicate_out_filtered_table($rcnn_id, 'host_snmp_cache', $remote_poller_id, 'SELECT hsc.*
 			FROM host_snmp_cache AS hsc
 			INNER JOIN host AS h
 			ON h.id=hsc.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_snmp_cache', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT hvc.*
+		replicate_out_filtered_table($rcnn_id, 'host_value_cache', $remote_poller_id, 'SELECT hvc.*
 			FROM host_value_cache AS hvc
 			INNER JOIN host AS h
 			ON h.id = hvc.host_id
 			WHERE h.poller_id = ?
 			AND h.deleted = ""
 			UNION
-			SELECT 0, "dummy", 0, 30, NOW()',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_value_cache', $remote_poller_id);
+			SELECT 0, "dummy", 0, 30, NOW()');
 
 		// Special class of 'update' for the table following tables 'poller_reindex', 'poller_item'
-		$data = db_fetch_assoc_prepared('SELECT pri.*
+		replicate_out_filtered_table($rcnn_id, 'poller_reindex', $remote_poller_id, 'SELECT pri.*
 			FROM poller_reindex AS pri
 			INNER JOIN host AS h
 			ON h.id=pri.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'poller_reindex', $remote_poller_id, false, ['assert_value']);
+			AND h.deleted = ""', false, ['assert_value']);
 
 		// Since we are doing an update, remove stale data
 		db_execute('DELETE pr
@@ -2281,14 +2288,12 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			AND pr.data_query_id = hsq.snmp_query_id
 			WHERE hsq.host_id IS NULL', false, $rcnn_id);
 
-		$data = db_fetch_assoc_prepared('SELECT pi.*
+		$poller_items = replicate_out_filtered_table($rcnn_id, 'poller_item', $remote_poller_id, 'SELECT pi.*
 			FROM poller_item AS pi
-			WHERE pi.poller_id = ?',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'poller_item', $remote_poller_id, false, ['last_updated']);
+			WHERE pi.poller_id = ?', false, ['last_updated']);
 
-		// Remove anything not updated recently
-		$time = db_fetch_cell('SELECT MAX(UNIX_TIMESTAMP(last_updated)) FROM poller_item', '', false, $rcnn_id);
+		// Remove anything not updated recently, unless the items were not copied at all
+		$time = $poller_items ? db_fetch_cell('SELECT MAX(UNIX_TIMESTAMP(last_updated)) FROM poller_item', '', false, $rcnn_id) : false;
 
 		if (!empty($time)) {
 			// You must update the last_updated locally
@@ -2304,58 +2309,48 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 				[date('Y-m-d H:i:s', $time)], false, $rcnn_id);
 		}
 
-		$data = db_fetch_assoc_prepared('SELECT dl.*
+		replicate_out_filtered_table($rcnn_id, 'data_local', $remote_poller_id, 'SELECT dl.*
 			FROM data_local AS dl
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_local', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT gl.*
+		replicate_out_filtered_table($rcnn_id, 'graph_local', $remote_poller_id, 'SELECT gl.*
 			FROM graph_local AS gl
 			INNER JOIN host AS h
 			ON h.id=gl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'graph_local', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT dtd.*
+		replicate_out_filtered_table($rcnn_id, 'data_template_data', $remote_poller_id, 'SELECT dtd.*
 			FROM data_template_data AS dtd
 			INNER JOIN data_local AS dl
 			ON dtd.local_data_id=dl.id
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_template_data', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT dtr.*
+		replicate_out_filtered_table($rcnn_id, 'data_template_rrd', $remote_poller_id, 'SELECT dtr.*
 			FROM data_template_rrd AS dtr
 			INNER JOIN data_local AS dl
 			ON dtr.local_data_id=dl.id
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_template_rrd', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT gti.*
+		replicate_out_filtered_table($rcnn_id, 'graph_templates_item', $remote_poller_id, 'SELECT gti.*
 			FROM graph_templates_item AS gti
 			INNER JOIN graph_local AS gl
 			ON gti.local_graph_id=gl.id
 			INNER JOIN host AS h
 			ON h.id=gl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'graph_templates_item', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT did.*
+		replicate_out_filtered_table($rcnn_id, 'data_input_data', $remote_poller_id, 'SELECT did.*
 			FROM data_input_data AS did
 			INNER JOIN data_template_data AS dtd
 			ON did.data_template_data_id=dtd.id
@@ -2364,9 +2359,7 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_input_data', $remote_poller_id);
+			AND h.deleted = ""');
 	}
 
 	if ($class == 'all') {

@@ -88,6 +88,32 @@ try {
 	check_result([99], $hooks(), 'Failed read preserved collector hooks');
 	check_result(30, (int) $local_db_cnn_id->query('SELECT id FROM plugin_realms')->fetchColumn(), 'Following table replicated');
 	check_result(1, count(preg_grep('/WARNING:.*plugin_hooks.*2/', $replication_messages)), 'One warning named the table and collector');
+
+	// The data class copies the collector's own rows with filtered reads, using the tables from cacti.sql.
+	$schema      = (string) file_get_contents($root . '/cacti.sql');
+	$data_tables = ['host_snmp_query', 'poller_command', 'host', 'host_errors', 'host_snmp_cache', 'host_value_cache', 'poller_reindex',
+		'poller_item', 'data_local', 'graph_local', 'data_template_data', 'data_template_rrd', 'graph_templates_item', 'data_input_data'];
+
+	foreach ([$source, $local_db_cnn_id] as $connection) {
+		$connection->exec("SET SESSION sql_mode = ''");
+
+		foreach ($data_tables as $table) {
+			check_result(1, preg_match('/^CREATE TABLE `' . $table . '` \(.*?;$/ms', $schema, $create), 'cacti.sql defines ' . $table);
+			$connection->exec("DROP TABLE IF EXISTS `$table`");
+			$connection->exec($create[0]);
+		}
+	}
+
+	$source->exec("INSERT INTO host (id, poller_id, description, hostname) VALUES (1, 2, 'collector device', '192.0.2.1')");
+	$source->exec("INSERT INTO host_snmp_cache (host_id, snmp_query_id, field_name, field_value, snmp_index, oid) VALUES (1, 1, 'ifName', 'eth0', '1', '.1.3.6.1.2.1.31.1.1.1.1.1')");
+	$local_db_cnn_id->exec("INSERT INTO host_errors (host_id, poller_id, errors) VALUES (1, 2, 7)");
+	$source->exec('DROP TABLE host_errors');
+
+	$replication_messages = [];
+	check_result(true, replicate_out(2, 'data'), 'Data replication completed');
+	check_result(7, (int) $local_db_cnn_id->query('SELECT errors FROM host_errors WHERE host_id = 1')->fetchColumn(), 'Failed read preserved collector host errors');
+	check_result('eth0', $local_db_cnn_id->query('SELECT field_value FROM host_snmp_cache WHERE host_id = 1')->fetchColumn(), 'Table after the failed read replicated');
+	check_result(1, count(preg_grep('/WARNING:.*host_errors.*2/', $replication_messages)), 'One warning named the data table and collector');
 } finally {
 	foreach ($owned as $name) {
 		$admin->exec("DROP DATABASE `$name`");

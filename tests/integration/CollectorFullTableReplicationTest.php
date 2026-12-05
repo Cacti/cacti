@@ -3,7 +3,7 @@
 
 use Symfony\Component\Process\Process;
 
-test('collector plugin replication distinguishes populated, empty and unreadable source tables', function () : void {
+test('collector replication distinguishes populated, empty and unreadable plugin and data tables', function () : void {
 	// The changed-PHP workflow already provisions a disposable MariaDB for its data query tests.
 	$prefix = getenv('CACTI_TEST_DB_HOST') ? 'CACTI_TEST_DB_' : 'CACTI_DQ_DB_';
 	$host   = getenv($prefix . 'HOST');

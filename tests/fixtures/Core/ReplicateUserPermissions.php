@@ -83,6 +83,7 @@ function replicate_log(string $message) : void {
 
 $source = dirname(__DIR__, 3) . '/lib/poller.php';
 \cacti_fixture_source_function($source, 'replicate_out_full_tables', __NAMESPACE__);
+\cacti_fixture_source_function($source, 'replicate_out_filtered_table', __NAMESPACE__);
 \cacti_fixture_source_function($source, 'replicate_out', __NAMESPACE__);
 
 $core = [
