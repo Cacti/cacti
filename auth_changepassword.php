@@ -186,7 +186,7 @@ case 'changepassword':
 				array($user_id));
 
 			$op = $h['password'];
-			$h = explode('|', $h['password_history']);
+			$h = explode('|', (string) ($h['password_history'] ?? ''));
 
 			while (cacti_count($h) > $history - 1) {
 				array_shift($h);
