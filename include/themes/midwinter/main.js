@@ -349,21 +349,22 @@ function midWinterNavigation(element) {
 }
 
 function updateNavigation() {
-	// use different search patterns until we have a valid location to populate the new breadcrumb navigation
+	// use different search patterns until we have a valid location to populate the new breadcrumb navigation;
+	// the page address is escaped, so a quote or backslash in it cannot end or break a selector
 	let menu_element;
-	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+window.location.pathname+window.location.search+'"]').first();
+	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+CSS.escape(window.location.pathname+window.location.search)+'"]').first();
 	if (menu_element.length !== 0) return midWinterNavigation(menu_element);
-	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+window.location.pathname+'"]').first();
+	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+CSS.escape(window.location.pathname)+'"]').first();
 	if (menu_element.length !== 0) return midWinterNavigation(menu_element);
-	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+window.location.pathname+'index.php"]').first();
+	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+CSS.escape(window.location.pathname+'index.php')+'"]').first();
 	if (menu_element.length !== 0) return midWinterNavigation(menu_element);
 
 	// Append an action if the user did not provide one based upon the cactiAction variable
-	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href^="'+window.location.pathname+'?action='+(typeof cactiAction !== 'undefined' ? cactiAction : '')+'"]').first();
+	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href^="'+CSS.escape(window.location.pathname+'?action='+(typeof cactiAction !== 'undefined' ? cactiAction : ''))+'"]').first();
 	if (menu_element.length !== 0) return midWinterNavigation(menu_element);
 
 	// Choose what fits best in situations where users have cleared their settings
-	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href^="'+window.location.pathname+'"]').first();
+	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href^="'+CSS.escape(window.location.pathname)+'"]').first();
 	if (menu_element.length !== 0) return midWinterNavigation(menu_element);
 }
 
