@@ -1,0 +1,82 @@
+name: HTML Sanitizer Coverage
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/html-sanitizer-coverage.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/HtmlSanitizer/**'
+      - 'tests/phpunit-html-sanitizer.xml'
+      - 'tests/Unit/HtmlSanitizer/**'
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/html-sanitizer-coverage.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/HtmlSanitizer/**'
+      - 'tests/phpunit-html-sanitizer.xml'
+      - 'tests/Unit/HtmlSanitizer/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: html-sanitizer-coverage-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+
+jobs:
+  coverage:
+    name: HTML sanitizer 100% coverage and mutation score
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP 8.3 dependencies
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.3'
+          coverage: xdebug
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          dependency-mode: locked-html-sanitizer-coverage
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Enforce line coverage
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration=tests/phpunit-html-sanitizer.xml \
+            --testsuite='HTML sanitizer unit' \
+            --coverage \
+            --coverage-text \
+            --min=100
+
+      # Mutants inside constant arrays are reported as uncovered because a
+      # constant declaration is not an executable line, so only covered
+      # mutants are scored; the registry tables are pinned by their own tests.
+      - name: Enforce mutation score
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration="$GITHUB_WORKSPACE/tests/phpunit-html-sanitizer.xml" \
+            --testsuite='HTML sanitizer unit' \
+            --mutate \
+            --covered-only \
+            --min=100
