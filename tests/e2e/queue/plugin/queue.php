@@ -41,3 +41,31 @@ function queue_e2e_handlers(array $handlers) : array {
 
 	return $handlers;
 }
+
+/**
+ * Offer a transport without the administration capability, for the CLI
+ * coverage run's check that queue_admin.php refuses it.
+ *
+ * @param array $transports Transport factories by name
+ *
+ * @return array The factories with the plain transport added
+ */
+function queue_e2e_transports(array $transports) : array {
+	$transports['queue-e2e-plain'] = static fn (string $queue) : CactiQueueTransportInterface => new class () implements CactiQueueTransportInterface {
+		public function send(CactiQueueEnvelope $envelope) : CactiQueueEnvelope {
+			return $envelope;
+		}
+
+		public function get() : iterable {
+			return [];
+		}
+
+		public function ack(CactiQueueEnvelope $envelope) : void {
+		}
+
+		public function reject(CactiQueueEnvelope $envelope) : void {
+		}
+	};
+
+	return $transports;
+}

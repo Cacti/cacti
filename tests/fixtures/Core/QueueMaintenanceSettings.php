@@ -35,7 +35,15 @@ function api_queue_reap_all() : array {
 }
 
 function api_queue_purge_all() : array {
+	if ($GLOBALS['fixture_purge_failure'] !== '') {
+		throw new \RuntimeException($GLOBALS['fixture_purge_failure']);
+	}
+
 	return $GLOBALS['fixture_purged'];
+}
+
+function db_install_update_table(string $table, array $data) : void {
+	$GLOBALS['fixture_tables'][$table] = $data;
 }
 
 function cacti_log(string $message, bool $output = false, string $environ = 'CMDPHP') : void {
@@ -55,10 +63,12 @@ foreach ([
 	'purged'  => [['released' => 0, 'dead' => 0], ['completed' => 3, 'dead' => 0], '', ['SYSTEM QUEUE MAINT STATS: Completed:3 Dead:0']],
 	'idle'    => [['released' => 0, 'dead' => 0], ['completed' => 0, 'dead' => 0], '', []],
 	'failed'  => [['released' => 0, 'dead' => 0], ['completed' => 3, 'dead' => 0], "database\nunavailable", ['SYSTEM QUEUE MAINT ERROR: database unavailable', 'SYSTEM QUEUE MAINT STATS: Completed:3 Dead:0']],
+	'purge'   => [['released' => 1, 'dead' => 0], ['completed' => 0, 'dead' => 0], '', ['SYSTEM QUEUE MAINT STATS: Released:1 Expired:0', 'SYSTEM QUEUE MAINT ERROR: purge refused']],
 ] as $case => [$reaped, $purged, $failure, $log]) {
-	$GLOBALS['fixture_reaped']  = $reaped;
-	$GLOBALS['fixture_purged']  = $purged;
-	$GLOBALS['fixture_failure'] = $failure;
+	$GLOBALS['fixture_reaped']        = $reaped;
+	$GLOBALS['fixture_purged']        = $purged;
+	$GLOBALS['fixture_failure']       = $failure;
+	$GLOBALS['fixture_purge_failure'] = $case === 'purge' ? "purge\nrefused" : '';
 	$GLOBALS['fixture_log']     = [];
 
 	queue_messages_purge();
@@ -86,5 +96,30 @@ foreach ([
 
 	check($vars['violations'] === ['earlier_setting' => 'kept'] + $expected, $case . ': violations ' . json_encode($vars['violations']));
 }
+
+// 3. The 1.3.0 upgrade creates queue_messages with the columns and keys of a fresh install.
+\cacti_fixture_source_block($root . '/install/upgrades/1_3_0.php', __NAMESPACE__, '/^(\t\$data {15}= \[\];\n(?:(?!\t\$data {15}= \[\];\n).)*?\tdb_install_update_table\(\'queue_messages\', \$data\);\n)/ms');
+
+$upgrade = $GLOBALS['fixture_tables']['queue_messages'] ?? [];
+
+check(preg_match('/^CREATE TABLE `queue_messages` \\((.*?)\\) ENGINE=InnoDB/ms', (string) file_get_contents($root . '/cacti.sql'), $schema) === 1, 'cacti.sql has no queue_messages table');
+preg_match_all('/^  `(\\w+)` /m', $schema[1], $columns);
+preg_match_all('/^  (?:UNIQUE )?KEY `(\\w+)` \\(([^)]*)\\)/m', $schema[1], $keys, PREG_SET_ORDER);
+
+$installed = [];
+
+foreach ($keys as [, $name, $list]) {
+	$installed[$name] = str_replace(['`', ' '], '', $list);
+}
+
+$upgraded = [];
+
+foreach ($upgrade['keys'] ?? [] as $key) {
+	$upgraded[$key['name']] = implode(',', $key['columns']);
+}
+
+check(array_column($upgrade['columns'] ?? [], 'name') === $columns[1], 'upgrade columns differ from cacti.sql: ' . json_encode(array_column($upgrade['columns'] ?? [], 'name')));
+check($upgraded === $installed, 'upgrade keys differ from cacti.sql: ' . json_encode($upgraded) . ' ' . json_encode($installed));
+check(($upgrade['primary'] ?? '') === 'id' && ($upgrade['comment'] ?? '') === 'Cacti asynchronous queue messages', 'upgrade table options differ');
 
 print json_encode(['passed' => 'queue-maintenance-settings'], JSON_THROW_ON_ERROR) . "\n";

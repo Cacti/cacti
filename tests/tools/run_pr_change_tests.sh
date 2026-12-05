@@ -301,6 +301,15 @@ if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(gi
 	php_coverage+=("$coverage_dir"/data-query/*.json)
 fi
 
+# The queue suites need two disposable databases on the same MariaDB server,
+# and the queue CLIs run as child processes; every process writes request
+# coverage, including the CLI children.
+queue_files='^(lib/api_queue\.php|cli/queue_(admin|worker)\.php|phpunit\.queue\.xml|tests/(e2e/queue/|integration/(QueueDatabaseTransportIntegrationTest\.php|fixtures/queue_)|Unit/Core/Queue/|tools/run_queue_coverage\.sh))'
+if [[ -f tests/tools/run_queue_coverage.sh ]] && git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD | grep -Eq "$queue_files"; then
+	CACTI_TEST_PHP="$php_binary" bash tests/tools/run_queue_coverage.sh "$coverage_dir/queue"
+	php_coverage+=("$coverage_dir"/queue/*.json)
+fi
+
 # Library code is exercised by Pest and the Docker request probes. Reuse the
 # 80 percent gate's suites, changed-file scope and probe dispatcher so both gates
 # measure the same evidence.
