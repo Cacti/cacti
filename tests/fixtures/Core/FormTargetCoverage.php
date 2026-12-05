@@ -96,6 +96,10 @@ $html = output(function () {
 check(str_contains($html, ' form="action_confirm">'), 'A dropdown in a form did not name it: ' . $html);
 check($GLOBALS['form_open'] === false, 'form_end() left the form open');
 
+// The class and change handler are attribute values too.
+$html = output(fn () => \form_dropdown('site_id', [], '', '', '2', '', '0', "x'><b>", "setSite('a')"));
+check(str_contains($html, "class='x&apos;&gt;&lt;b&gt;'") && str_contains($html, "onChange='setSite(&apos;a&apos;)'") && !str_contains($html, '<b>'), 'A dropdown wrote its class or change handler as markup: ' . $html);
+
 // 2. A filter inside an editor form adds no form of its own, and does not take its submit (#9234).
 foreach (['legacy', 'modern'] as $format) {
 	$filter = filter($format);

@@ -72,6 +72,14 @@ test('a dropdown drawn before form_start() names no form (#9215, #9238)', functi
 		->and($html)->not->toContain('form=');
 });
 
+test('a dropdown writes its class and change handler as attribute values', function () {
+	$html = form_target_output(fn () => form_dropdown('site_id', [], '', '', '2', '', '0', "x'><b>", "setSite('a')"));
+
+	expect($html)->toContain("class='x&apos;&gt;&lt;b&gt;'")
+		->and($html)->toContain("onChange='setSite(&apos;a&apos;)'")
+		->and($html)->not->toContain('<b>');
+});
+
 test('a dropdown inside a started form still names that form', function () {
 	$html = form_target_output(function () {
 		form_start('host.php', 'action_confirm');
