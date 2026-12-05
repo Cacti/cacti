@@ -79,11 +79,16 @@ class RequestDispatchTest(unittest.TestCase):
     def test_auth_change_runs_the_native_auth_probe(self):
         self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php'])
 
-    def test_script_server_change_runs_the_log_masking_probe(self):
+    def test_script_server_change_runs_the_log_masking_and_live_process_probes(self):
+        both = ['ScriptServerLogMaskingCoverage.php', 'ScriptServerSecurityCoverage.php']
         for path, expected in [
-                ('script_server.php', ['ScriptServerLogMaskingCoverage.php', 'work', 'standalone']),
-                ('lib/poller.php', ['ScriptServerLogMaskingCoverage.php', 'data-query']),
+                ('script_server.php', both + ['work', 'standalone']),
+                ('lib/poller.php', both + ['data-query']),
                 ('tests/fixtures/ScriptServerLogMaskingCoverage.php', ['ScriptServerLogMaskingCoverage.php']),
+                ('lib/script_server.php', ['ScriptServerSecurityCoverage.php', 'work', 'standalone']),
+                ('lib/SnmpStateStore.php', ['ScriptServerSecurityCoverage.php']),
+                ('scripts/ss_net_snmp_disk_io.php', ['ScriptServerSecurityCoverage.php']),
+                ('tests/fixtures/script_server_invariant_probe.php', ['ScriptServerSecurityCoverage.php']),
                 ('tests/fixtures/Core/ScriptServerRequestLoop.php', ['work', 'standalone'])]:
             with self.subTest(path=path):
                 self.dispatch(path, expected)
@@ -169,7 +174,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
-                           'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
+                           'SsFpingLostProbeCoverage.php', 'ScriptServerSecurityCoverage.php', 'BoostBulkDrainCoverage.php',
                            'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
                            'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
                            'Core/SelectedItemsCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
