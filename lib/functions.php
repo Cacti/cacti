@@ -7531,8 +7531,8 @@ function get_dns_from_ip(string $ip, string $dns, int $timeout = 1000) : string 
 	// and the final bit of the request
 	$data .= "\7in-addr\4arpa\0\0\x0C\0\1";
 
-	// create UDP socket
-	$handle = @fsockopen("udp://$dns", 53);
+	// create UDP socket, an IPv6 server address needs brackets
+	$handle = @fsockopen('udp://' . cacti_format_ipv6_colon($dns), 53);
 
 	if ($handle === false) {
 		return $ip;
@@ -10656,11 +10656,14 @@ function substring_index(string $subject, string $delim, int $count) : string {
 }
 
 function cacti_format_ipv6_colon(string $address) : string {
-	if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	if (str_contains($address, '[')) {
 		return $address;
 	}
 
-	if (str_contains($address, '[')) {
+	// validate a link-local address without its zone index, fe80::1%eth0
+	[$ip_only] = explode('%', $address, 2);
+
+	if (!filter_var($ip_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return $address;
 	}
 
