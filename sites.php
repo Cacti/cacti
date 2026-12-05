@@ -510,8 +510,14 @@ function site_edit() : void {
 	gfrv('id');
 	// ====================================================
 
+	$site = [];
+
 	if (!ierv('id')) {
-		$site         = db_fetch_row_prepared('SELECT * FROM sites WHERE id = ?', [grv('id')]);
+		$site = db_fetch_row_prepared('SELECT * FROM sites WHERE id = ?', [grv('id')]) ?: [];
+	}
+
+	// An id that does not exist is treated as a new Site, like a request without an id.
+	if (cacti_sizeof($site)) {
 		$header_label = __esc('Site [edit: %s]', $site['name']);
 	} else {
 		$header_label = __('Site [new]');
@@ -522,7 +528,7 @@ function site_edit() : void {
 	html_start_box($header_label, '100%', true, 3, 'center', '');
 
 	(new CactiForm($fields_site_edit))
-		->withValues($site ?? [])
+		->withValues($site)
 		->withoutFormTag()
 		->render();
 
