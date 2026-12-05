@@ -3529,9 +3529,8 @@ function cacti_process_identity_matches($pid) {
  * register_process_start() records the pid of the PHP process that calls it, so a process whose
  * executable is not a PHP interpreter is not the registrant either. That includes a web server
  * worker running mod_php, which this sweep therefore never signals; a PHP-FPM worker passes. A
- * process age outside 0 and the uptime means the two clocks do not match, as in a container whose
- * uptime is virtualized, so the answer is left to the caller. Used as part of Cacti's lib
- * functionality.
+ * negative process age means the two clocks do not match, as in a container whose uptime is
+ * virtualized, so the answer is left to the caller. Used as part of Cacti's lib functionality.
  *
  * @param mixed $pid The pid recorded in the processes table.
  * @param float $registered_age Seconds since the row's started time, as the database counts them.
@@ -3571,7 +3570,7 @@ function cacti_process_is_registrant($pid, $registered_age, $proc_root = '/proc'
 	$process_age = (float) $uptime - (int) $fields[19] / $ticks;
 
 	/* LXCFS virtualizes /proc/uptime but not the start times, which count from the host's boot */
-	if ($process_age < 0 || $process_age > (float) $uptime) {
+	if ($process_age < 0) {
 		return null;
 	}
 
