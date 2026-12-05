@@ -13598,6 +13598,16 @@ msgstr "Vala"
 msgid "3rd Mouse Button"
 msgstr "Inkinobho Yesi-3 Yegundane"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Iphethini"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Sebenzisa isihlungi kuthebula"
