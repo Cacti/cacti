@@ -67,3 +67,16 @@ test('plugin ordering links keep a full page navigation', function () {
 		->and($html)->toContain("data-full-page='true' class='pic fa fa-caret-down moveArrow cactiPostAction'")
 		->and(substr_count($html, 'moveArrowNone'))->toBe(2);
 });
+
+test('a translated start box icon title with an apostrophe is escaped once', function () {
+	// The probe translates the tree page button titles to text with an
+	// apostrophe. Decoding each printed title once must give the translation
+	// back, so the title is escaped once and the browser shows the apostrophe.
+	$html = post_action_links_probe('tree-buttons')['html'];
+
+	preg_match_all("/<span class='cactiFilterAdd' title='([^']*)'>/", $html, $matches);
+
+	expect(array_map(fn ($title) => html_entity_decode($title, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $matches[1]))
+		->toBe(array("Ajouter l'arbre", "Trier l'ordre croissant", "Trier l'ordre décroissant"))
+		->and($html)->not->toContain('&amp;');
+});

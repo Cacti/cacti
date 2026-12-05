@@ -19,7 +19,7 @@
  * The unchanged production code is loaded with its original line numbers and
  * the page chrome is replaced by the small stand-ins below.
  *
- * Usage: php PostActionLinksProbe.php <start-box|data-template|plugin-actions|plugin-order>
+ * Usage: php PostActionLinksProbe.php <start-box|tree-buttons|data-template|plugin-actions|plugin-order>
  */
 
 namespace CactiPostActionLinksFixture;
@@ -36,14 +36,16 @@ $root     = dirname(__DIR__, 3);
 $config   = array('url_path' => '/cacti/', 'base_path' => $root, 'poller_id' => 1);
 $scenario = $argv[1] ?? '';
 
-$GLOBALS['boxes'] = array();
+$GLOBALS['boxes']        = array();
+$GLOBALS['translations'] = array();
 
 function __esc($text) {
-	return $text;
+	/* like the real __esc(): the translation, escaped */
+	return htmlspecialchars(__($text), ENT_QUOTES);
 }
 
 function __($text) {
-	return $text;
+	return $GLOBALS['translations'][$text] ?? $text;
 }
 
 function isempty_request_var($name) {
@@ -84,6 +86,21 @@ switch ($scenario) {
 
 		ob_start();
 		\cacti_fixture_source_block($root . '/lib/html.php', __NAMESPACE__, '/(foreach\(\$add_text as \$icon\) \{.*?\n\t\t\t\t\t\}\n)\t\t\t\t\}\n\t\t\t\} else \{\n\t\t\t\tprint \'<span> <\/span>\';/s', array('add_text' => $add_text, 'add_label' => $add_label));
+		$html = ob_get_clean();
+
+		break;
+	case 'tree-buttons':
+		/* the tree page buttons, translated to text with apostrophes */
+		$GLOBALS['translations'] = array(
+			'Add Tree'               => "Ajouter l'arbre",
+			'Sort Trees Ascending'   => "Trier l'ordre croissant",
+			'Sort Trees Descending'  => "Trier l'ordre décroissant",
+		);
+
+		$vars = \cacti_fixture_source_block($root . '/tree.php', __NAMESPACE__, '/(\$buttons = array\(\n.*?\n\t\);\n)/s');
+
+		ob_start();
+		\cacti_fixture_source_block($root . '/lib/html.php', __NAMESPACE__, '/(foreach\(\$add_text as \$icon\) \{.*?\n\t\t\t\t\t\}\n)\t\t\t\t\}\n\t\t\t\} else \{\n\t\t\t\tprint \'<span> <\/span>\';/s', array('add_text' => $vars['buttons'], 'add_label' => 'Add'));
 		$html = ob_get_clean();
 
 		break;
