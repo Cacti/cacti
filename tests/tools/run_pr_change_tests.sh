@@ -152,6 +152,12 @@ if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/AutomationAggregateReportDefects.php ]]; then
+	for mode in pages regex-valid regex-invalid add-graphs-value-regex add-graphs-exclude-regex apply-rules-regex clog-exclude-regex; do
+		run_probe AutomationAggregateReportDefects.php "automation-aggregate-report-defects-$mode" "$mode"
+	done
+fi
+
 if [[ -f tests/fixtures/Core/AutomationRuleFieldMatrix.php ]]; then
 	for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
 		run_probe AutomationRuleFieldMatrix.php "automation-rule-fields-$mode" "$mode"
@@ -220,7 +226,7 @@ if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(gi
 fi
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice; do
+for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice aggregate-template-totals; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi
