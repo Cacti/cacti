@@ -33,7 +33,7 @@ login_post() {
 	run_curl "$jar" -L -o /tmp/ldap_form 'http://127.0.0.1/index.php'
 	local csrf
 	csrf=$("${DC[@]}" exec -T cacti-master php /var/www/html/tests/e2e/docker/probes/extract_csrf.php /tmp/ldap_form || true)
-	if [ -z "$csrf" ]; then
+	if [[ -z "$csrf" ]]; then
 		echo "FAIL: could not extract __csrf_magic token from index.php" >&2
 		"${DC[@]}" exec -T cacti-master head -c 1500 /tmp/ldap_form >&2 || true
 		exit 1
@@ -112,7 +112,7 @@ for _ in $(seq 1 30); do
 	fi
 	sleep 1
 done
-if [ "$web_ready" -ne 1 ]; then
+if [[ "$web_ready" -ne 1 ]]; then
 	echo "FAIL: index.php did not answer after the graceful Apache restart" >&2
 	"${DC[@]}" logs --tail 40 cacti-master >&2 || true
 	exit 1
@@ -147,7 +147,7 @@ check_case() {
 		echo "ok   [$label]: correct password signs in"
 	fi
 
-	if [ -n "$uri" ]; then
+	if [[ -n "$uri" ]]; then
 		if "${DC[@]}" exec -T cacti-master sh -c "tail -n +$((start + 1)) /var/www/html/log/cacti.log" \
 			| awk -v want="LDAP: Connect using ${uri}" \
 				'length($0) >= length(want) && substr($0, length($0) - length(want) + 1) == want { found = 1 } END { exit !found }'; then
@@ -197,7 +197,7 @@ db "DELETE FROM settings WHERE name='ldap_debug';
 	UPDATE user_domains_ldap SET server='openldap', port=389, port_ssl=636, encryption=0 WHERE domain_id=1;
 	UPDATE user_auth SET failed_attempts=0, locked='', lastfail=0 WHERE id=1001;"
 
-if [ "$failures" -ne 0 ]; then
+if [[ "$failures" -ne 0 ]]; then
 	echo "FAIL: $failures LDAP server form check(s) failed" >&2
 	exit 1
 fi
