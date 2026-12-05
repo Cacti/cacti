@@ -427,6 +427,9 @@ function form_actions() : void {
 						AND user_id = ?',
 						[gnrv('id'), $matches[1]]);
 				}
+
+				// a removed member is no longer reached by the group reset below
+				reset_user_perms((int) $matches[1]);
 			}
 		}
 

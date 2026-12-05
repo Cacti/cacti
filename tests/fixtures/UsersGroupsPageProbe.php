@@ -30,7 +30,7 @@ $scenarios = [
 	'referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
 	'user-header', 'user-device-filter', 'user-group-form', 'user-tree-header', 'user-template-action',
 	'group-remove', 'group-settings', 'group-edit', 'group-device-filter',
-	'user-permission-reset', 'group-permission-reset',
+	'user-permission-reset', 'group-permission-reset', 'group-member-removed',
 	'profile-get-clear', 'profile-get-reset', 'profile-post-clear',
 ];
 
@@ -509,6 +509,34 @@ switch ($scenario) {
 		region($file, "/^(\\tif \\(isrv\\('associate_host'\\)\\) \\{\\n.*?\\n\\t\\}\\n)/ms");
 
 		break;
+	case 'group-member-removed':
+		// a user removed from a group loses the group's cached permissions at
+		// once, although the group reset no longer reaches them
+		$_POST = ['chk_9' => 'on'];
+
+		$GLOBALS['fixture_request'] = ['associate_member' => '1', 'drp_action' => '2', 'id' => 4];
+		$GLOBALS['fixture_rows']    = ['SELECT user_id FROM user_auth_group_members WHERE group_id = ?' => [['user_id' => 11]]];
+
+		verdict(static function () : void {
+			$cleared = [];
+
+			foreach ($GLOBALS['fixture_calls'] as $call) {
+				if ($call[0] === 'header') {
+					break;
+				}
+
+				if ($call[0] === 'db_execute_prepared' && str_starts_with($call[1], 'DELETE FROM user_auth_cache')) {
+					$cleared = array_merge($cleared, $call[2]);
+				}
+			}
+
+			sort($cleared);
+			check($cleared, [9, 11], 'the accounts whose cached permissions were cleared before the redirect');
+		});
+
+		region('user_group_admin.php', "/^(\\tif \\(isrv\\('associate_member'\\)\\) \\{\\n.*?\\n\\t\\}\\n)/ms");
+
+		break;
 	case 'profile-get-clear':
 	case 'profile-get-reset':
 	case 'profile-post-clear':
@@ -601,6 +629,6 @@ switch ($scenario) {
 }
 
 if (!in_array($scenario, ['referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
-	'user-permission-reset', 'group-permission-reset', 'profile-get-clear', 'profile-get-reset', 'profile-post-clear'], true)) {
+	'user-permission-reset', 'group-permission-reset', 'group-member-removed', 'profile-get-clear', 'profile-get-reset', 'profile-post-clear'], true)) {
 	print json_encode(['scenario' => $scenario, 'passed' => true], JSON_THROW_ON_ERROR) . "\n";
 }
