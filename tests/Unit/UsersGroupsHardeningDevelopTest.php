@@ -43,6 +43,8 @@ test('the user, group, profile and password-change pages behave as hardened', fu
 	'referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
 	'user-header', 'user-device-filter', 'user-group-form', 'user-tree-header', 'user-template-action',
 	'group-remove', 'group-settings', 'group-edit', 'group-device-filter',
+	'user-permission-reset', 'group-permission-reset',
+	'profile-get-clear', 'profile-get-reset', 'profile-post-clear',
 ]);
 
 test('an account save revokes sessions only once a new password is stored', function (string $scenario, array $sessions): void {

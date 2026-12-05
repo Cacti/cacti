@@ -30,6 +30,8 @@ $scenarios = [
 	'referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
 	'user-header', 'user-device-filter', 'user-group-form', 'user-tree-header', 'user-template-action',
 	'group-remove', 'group-settings', 'group-edit', 'group-device-filter',
+	'user-permission-reset', 'group-permission-reset',
+	'profile-get-clear', 'profile-get-reset', 'profile-post-clear',
 ];
 
 $scenario = $argv[1] ?? '';
@@ -153,6 +155,34 @@ function db_execute_prepared(string $sql, array $params = []) : bool {
 	return true;
 }
 
+function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+	return $GLOBALS['fixture_rows'][preg_replace('/\s+/', ' ', $sql)] ?? [];
+}
+
+function kill_session_var(string $name) : void {
+	unset($_SESSION[$name]);
+}
+
+function input_validate_input_number(mixed $value, string $variable = '') : void {
+}
+
+function http_response_code(int $code) : void {
+	call('http_response_code', $code);
+}
+
+// The token itself is checked by csrf_check(); the fixture says whether it matched.
+function csrf_check(bool $fatal = true) : bool {
+	return $GLOBALS['fixture_token_valid'] ?? false;
+}
+
+function api_auth_clear_user_settings() : void {
+	call('api_auth_clear_user_settings');
+}
+
+function api_auth_logout_everywhere() : void {
+	call('api_auth_logout_everywhere');
+}
+
 // Page helpers, recorded in call order.
 function api_auth_clear_user_setting(mixed ...$args) : mixed {
 	return call('api_auth_clear_user_setting', ...$args);
@@ -258,6 +288,11 @@ class CactiTableFilter {
 
 slice('lib/html.php', 'htmle');
 slice('lib/html.php', 'html_escape');
+// the real permission cache resets, so a test sees which cache rows they clear
+slice('lib/functions.php', 'array_rekey');
+slice('lib/auth.php', 'reset_user_perms');
+slice('lib/auth.php', 'reset_group_perms');
+slice('include/csrf.php', 'csrf_require_post');
 
 $GLOBALS['fixture_cell'] = static fn (string $sql, array $params) : mixed => '';
 
@@ -446,11 +481,64 @@ switch ($scenario) {
 		check(array_column($GLOBALS['fixture_calls'], 0), ['html_nav_bar', 'form_start', 'html_start_box', 'html_header_checkbox'], 'the tree permission table order');
 
 		break;
+	case 'user-permission-reset':
+	case 'group-permission-reset':
+		// a device permission change clears the cached permissions of every
+		// affected account before the page redirects, so it applies at once
+		$user  = $scenario === 'user-permission-reset';
+		$file  = $user ? 'user_admin.php' : 'user_group_admin.php';
+		$_POST = ['chk_12' => 'on'];
+
+		$GLOBALS['fixture_request'] = ['associate_host' => '1', 'drp_action' => '1', 'id' => 4];
+		$GLOBALS['fixture_rows']    = ['SELECT user_id FROM user_auth_group_members WHERE group_id = ?' => [['user_id' => 9], ['user_id' => 11]]];
+
+		verdict(static function () use ($user) : void {
+			$order = [];
+
+			foreach ($GLOBALS['fixture_calls'] as $call) {
+				if ($call[0] === 'header') {
+					$order[] = 'redirect';
+				} elseif ($call[0] === 'db_execute_prepared' && str_starts_with($call[1], 'DELETE FROM user_auth_cache')) {
+					$order[] = $call[2];
+				}
+			}
+
+			check($order, [$user ? [4] : [9, 11], 'redirect'], 'the cached permissions cleared before the redirect');
+		});
+
+		region($file, "/^(\\tif \\(isrv\\('associate_host'\\)\\) \\{\\n.*?\\n\\t\\}\\n)/ms");
+
+		break;
+	case 'profile-get-clear':
+	case 'profile-get-reset':
+	case 'profile-post-clear':
+		// clearing or resetting settings is refused unless it arrives by POST with
+		// a valid token, and a refused request changes nothing
+		$post = $scenario === 'profile-post-clear';
+
+		$_SERVER['REQUEST_METHOD']     = $post ? 'POST' : 'GET';
+		$GLOBALS['fixture_token_valid'] = $post;
+		$GLOBALS['fixture_request']     = $scenario === 'profile-get-reset'
+			? ['action' => 'reset_default', 'name' => 'default_view_mode']
+			: ['action' => 'clear_user_settings'];
+
+		verdict(static function () use ($post) : void {
+			$changes = array_merge(calls('api_auth_clear_user_settings'), calls('api_auth_clear_user_setting'), calls('db_execute_prepared'));
+
+			check(calls('http_response_code'), $post ? [] : [[405]], 'the response code');
+			check(count($changes), $post ? 1 : 0, 'the settings changes');
+		});
+
+		region('auth_profile.php', "/^(if \\(in_array\\(grv\\('action'\\), \\['logout_everywhere'.*?\\n\\}\\n\\nswitch \\(grv\\('action'\\)\\) \\{\\n.*?\\n\\}\\n)/ms");
+
+		break;
 	case 'group-remove':
 		// removing a group also removes its per-group settings
 		slice('user_group_admin.php', 'user_group_remove');
+		$GLOBALS['fixture_rows'] = ['SELECT user_id FROM user_auth_group_members WHERE group_id = ?' => [['user_id' => 9]]];
 		user_group_remove(6);
 
+		check(calls('db_execute_prepared')[0], ['DELETE FROM user_auth_cache WHERE user_id IN (?)', [9]], 'the members permissions reset before the group is removed');
 		check(in_array(['DELETE FROM settings_user_group WHERE group_id = ?', [6]], calls('db_execute_prepared'), true), true, 'the group settings were left behind');
 
 		break;
@@ -512,6 +600,7 @@ switch ($scenario) {
 		break;
 }
 
-if (!in_array($scenario, ['referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address'], true)) {
+if (!in_array($scenario, ['referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
+	'user-permission-reset', 'group-permission-reset', 'profile-get-clear', 'profile-get-reset', 'profile-post-clear'], true)) {
 	print json_encode(['scenario' => $scenario, 'passed' => true], JSON_THROW_ON_ERROR) . "\n";
 }
