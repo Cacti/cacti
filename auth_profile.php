@@ -52,7 +52,9 @@ switch (grv('action')) {
 	case 'reset_default':
 		$name  = gnrv('name');
 
-		api_auth_clear_user_setting($name);
+		if (is_string($name) && $name !== '') {
+			api_auth_clear_user_setting($name);
+		}
 
 		break;
 	case 'update_data':
@@ -63,7 +65,9 @@ switch (grv('action')) {
 		$current_tab = gnrv('tab');
 
 		if ($current_tab == 'general') {
-			api_auth_update_user_setting($name, $value);
+			if (is_string($name) && is_string($value)) {
+				api_auth_update_user_setting($name, $value);
+			}
 		} else {
 			api_plugin_hook_function('auth_profile_update_data', $current_tab);
 		}
@@ -427,7 +431,7 @@ function settings() : bool {
 	}
 
 	if (is_view_allowed('show_preview')) {
-		$graph_views[2] = __('Preview View');
+		$graph_views[3] = __('Preview View');
 	}
 
 	if (isset($graph_views) && cacti_sizeof($graph_views)) {
@@ -606,7 +610,9 @@ function settings_2fa() : bool {
 				$referer = substr($referer, 0, $timespan_sel_pos);
 			}
 
-			$_SESSION['profile_referer'] = $referer;
+			$_SESSION['profile_referer'] = validate_redirect_url($referer, 'graph_view.php');
+		} elseif (!isset($_SESSION['profile_referer'])) {
+			$_SESSION['profile_referer'] = 'graph_view.php';
 		}
 	} elseif (!isset($_SESSION['profile_referer'])) {
 		$_SESSION['profile_referer'] = 'graph_view.php';
@@ -777,10 +783,10 @@ function settings_javascript() : void {
 		function clearUserSettings() {
 			$('#clear_settings').blur();
 
-			loadUrl({
+			postUrl({
 				url: 'auth_profile.php?action=clear_user_settings',
 				redirect: 'auth_profile.php?newtheme=1',
-			});
+			}, { __csrf_magic: csrfMagicToken });
 		}
 
 		function clearPrivateData() {
@@ -898,7 +904,7 @@ function settings_javascript() : void {
 										resetOptions.redirect = 'auth_profile.php?action=edit';
 									}
 
-									loadUrl(resetOptions);
+									postUrl(resetOptions, { __csrf_magic: csrfMagicToken });
 								}
 							});
 						},
