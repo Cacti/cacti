@@ -393,7 +393,10 @@ function color_edit() : void {
 	$color = [];
 
 	if (!ierv('id')) {
-		$color = db_fetch_row_prepared('SELECT * FROM colors WHERE id = ?', [grv('id')]) ?: [];
+		$row = db_fetch_row_prepared('SELECT * FROM colors WHERE id = ?', [grv('id')]);
+
+		// A failed lookup is a missing row.
+		$color = is_array($row) ? $row : [];
 	}
 
 	// An id that does not exist is treated as a new Color, like a request without an id.
