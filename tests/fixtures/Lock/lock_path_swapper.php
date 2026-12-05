@@ -47,7 +47,9 @@ while (microtime(true) < $until) {
 		rename($temp, $path);
 	}
 
-	usleep(100);
+	// The regular file (or the gap) stays far longer than the link, so a
+	// contender slowed down by coverage or a busy host still lands on it.
+	usleep(2000);
 	symlink($target, $temp);
 	rename($temp, $path);
 	usleep(100);
