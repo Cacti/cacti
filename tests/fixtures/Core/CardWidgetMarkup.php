@@ -207,8 +207,9 @@ if (card_stat('42', 'Up') !== '<div class="ccStat"><span class="ccStatValue">42<
 	throw new \RuntimeException('card_stat changed its markup without a change value');
 }
 
-if (!str_contains(card_stat('9', 'Latency', 5, false), 'ccStatDelta--down"><span aria-hidden="true">&#9650;</span> +5.0%')
-	|| !str_contains(card_stat('9', 'Up', -2, true), 'ccStatDelta--down"><span aria-hidden="true">&#9660;</span> -2.0%')
+if (!str_contains(card_stat('9', 'Latency', 5, false), 'ccStatDelta--down" title="Worse"><span aria-hidden="true">&#9650;</span> +5.0%')
+	|| !str_contains(card_stat('9', 'Up', -2, true), 'ccStatDelta--down" title="Worse"><span aria-hidden="true">&#9660;</span> -2.0%')
+	|| !str_contains(card_stat('9', 'Up', 4, true), 'title="Better"') || !str_contains(card_stat('9', 'Up', 4, true), '> better</span></span>')
 	|| !str_contains(card_stat('9', 'Up', 0.01), 'ccStatDelta--none">0.0%')
 	|| str_contains(card_stat('9', 'Up', NAN), 'ccStatDelta')) {
 	throw new \RuntimeException('card_stat mis-rendered its change');

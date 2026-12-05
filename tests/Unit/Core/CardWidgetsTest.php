@@ -53,17 +53,25 @@ test('a stat without a change renders the original markup', function () {
 	expect(card_stat('42', 'Up', NAN))->not->toContain('ccStatDelta');
 });
 
-test('a stat change is coloured by whether its direction is good', function ($delta, $higher_is_better, $class, $text) {
+test('a stat change says whether its direction is good by colour, tooltip and text', function ($delta, $higher_is_better, $class, $text, $verdict) {
 	$html = card_stat('42', 'Up', $delta, $higher_is_better);
 
 	expect($html)->toContain('ccStatDelta--' . $class)
-		->and($html)->toContain($text . '%</span>');
+		->and($html)->toContain($text . '%');
+
+	if ($verdict === '') {
+		expect($html)->not->toContain('title=')
+			->and($html)->toContain($text . '%</span>');
+	} else {
+		expect($html)->toContain('title="' . ucfirst($verdict) . '"')
+			->and($html)->toMatch('/' . preg_quote($text, '/') . '%<span style="[^"]*clip:rect\(0,0,0,0\)[^"]*"> ' . $verdict . '<\/span><\/span>/');
+	}
 })->with([
-	'rise, higher is better'  => [12.345, true, 'up', '+12.3'],
-	'rise, lower is better'   => [5, false, 'down', '+5.0'],
-	'fall, higher is better'  => [-3, true, 'down', '-3.0'],
-	'fall, lower is better'   => ['-3', false, 'up', '-3.0'],
-	'rounds to no change'     => [0.04, true, 'none', '0.0'],
+	'rise, higher is better'  => [12.345, true, 'up', '+12.3', 'better'],
+	'rise, lower is better'   => [5, false, 'down', '+5.0', 'worse'],
+	'fall, higher is better'  => [-3, true, 'down', '-3.0', 'worse'],
+	'fall, lower is better'   => ['-3', false, 'up', '-3.0', 'better'],
+	'rounds to no change'     => [0.04, true, 'none', '0.0', ''],
 ]);
 
 test('distribution bars scale to the largest value or the given maximum', function () {
