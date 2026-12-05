@@ -77,6 +77,21 @@ dataset('post only handlers', array(
 	'data debug run all'        => array('data_debug.php', "case 'runall':"),
 	'settings test email'       => array('settings.php', "case 'send_test':"),
 	'domain bulk actions'       => array('user_domains.php', "if (isset_request_var('selected_items')) {"),
+	/* 1.2.31: the remaining utility, troubleshooter, RRD cleaner and
+	   permission actions that 1.2.x already refuses without a POST */
+	'rebuild poller cache'          => array('utilities.php', "case 'clear_poller_cache':"),
+	'rebuild resource cache'        => array('utilities.php', "case 'rebuild_resource_cache':"),
+	'clear cacti log'               => array('utilities.php', "case 'clear_logfile':"),
+	'purge cacti log'               => array('utilities.php', "case 'purge_logfile':"),
+	'clear user log'                => array('utilities.php', "case 'clear_user_log':"),
+	'purge data source statistics'  => array('utilities.php', "case 'purge_data_source_statistics':"),
+	'rebuild snmp agent cache'      => array('utilities.php', "case 'rebuild_snmpagent_cache':"),
+	'troubleshooter rerun'          => array('data_debug.php', "case 'run_debug':"),
+	'troubleshooter repair'         => array('data_debug.php', "case 'run_repair':"),
+	'rrd cleaner remove/archive all' => array('rrdcleaner.php', "case 'arcall' :"),
+	'clog purge'                    => array('lib/clog_webapi.php', "if (\$clogAdmin && isset_request_var('purge_continue')) {"),
+	'user permission remove'        => array('user_admin.php', "case 'perm_remove':"),
+	'group permission remove'       => array('user_group_admin.php', "case 'perm_remove':"),
 ));
 
 test('the handler requires a POST before it changes anything', function ($file, $marker) use ($root) {
@@ -276,33 +291,6 @@ test('the new graphs, color template, automation, troubleshooter and settings pa
 	expect(file_get_contents($root . '/data_debug.php'))->toContain("strURL = 'data_debug.php?action=runall&debug=-1&header=false';\n\t\t\tloadPageUsingPostUrl(strURL);");
 	expect(file_get_contents($root . '/settings.php'))->toContain("\$.post('settings.php?action=send_test', {__csrf_magic: csrfMagicToken})");
 });
-
-/*
- * 1.2.31: the remaining utility, troubleshooter, RRD cleaner, SpikeKill and
- * permission actions that 1.2.x already refuses without a POST.
- */
-dataset('remaining post only handlers', array(
-	'rebuild poller cache'          => array('utilities.php', "case 'clear_poller_cache':"),
-	'rebuild resource cache'        => array('utilities.php', "case 'rebuild_resource_cache':"),
-	'clear cacti log'               => array('utilities.php', "case 'clear_logfile':"),
-	'purge cacti log'               => array('utilities.php', "case 'purge_logfile':"),
-	'clear user log'                => array('utilities.php', "case 'clear_user_log':"),
-	'purge data source statistics'  => array('utilities.php', "case 'purge_data_source_statistics':"),
-	'rebuild snmp agent cache'      => array('utilities.php', "case 'rebuild_snmpagent_cache':"),
-	'troubleshooter rerun'          => array('data_debug.php', "case 'run_debug':"),
-	'troubleshooter repair'         => array('data_debug.php', "case 'run_repair':"),
-	'rrd cleaner remove/archive all' => array('rrdcleaner.php', "case 'arcall' :"),
-	'clog purge'                    => array('lib/clog_webapi.php', "if (\$clogAdmin && isset_request_var('purge_continue')) {"),
-	'user permission remove'        => array('user_admin.php', "case 'perm_remove':"),
-	'group permission remove'       => array('user_group_admin.php', "case 'perm_remove':"),
-));
-
-test('the remaining handlers require a POST before they change anything', function ($file, $marker) use ($root) {
-	$handler = stateChangeHandler(file_get_contents($root . '/' . $file), $marker);
-
-	expect($handler)->not->toBe('', "$file: handler not found")
-		->and(preg_match('/^[^\n]*\n\s*csrf_require_post\(\);/', $handler))->toBe(1, "$file: $marker");
-})->with('remaining post only handlers');
 
 test('the group permission policy update and SpikeKill changes require a POST', function () use ($root) {
 	$group = file_get_contents($root . '/user_group_admin.php');
