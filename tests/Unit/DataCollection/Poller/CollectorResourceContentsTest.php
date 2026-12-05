@@ -58,6 +58,16 @@ function db_fetch_cell_prepared($sql, $params) {
 	return false;
 }
 
+function db_fetch_row_prepared($sql, $params) {
+	$saved = $GLOBALS['cache_fixture']['saved'][$params[0]] ?? null;
+
+	return $saved === null ? array() : array('md5sum' => $saved['md5sum'], 'attributes' => $saved['attributes']);
+}
+
+function dir($path) {
+	return ($GLOBALS['cache_fixture']['unopenable'] ?? null) === $path ? false : \dir($path);
+}
+
 /* The cache row write: sql_save() before this fix, a bound upsert after it. */
 function cache_fixture_save($record) {
 	$fixture = &$GLOBALS['cache_fixture'];
@@ -252,6 +262,34 @@ test('an unreadable or unhashable nested file is left out of the checksum and ca
 	expect($fixture['settings']['md5dirsum_scripts'])->toBe(md5sum_path($this->root))
 		->and($fixture['saved']['files/sub/nested.txt']['contents'])->toBe(base64_encode('nested'));
 })->with(array('unreadable file' => 'unreadable', 'file checksum failure' => 'hash_failure'));
+
+test('a directory that cannot be opened is left out without holding the marker back (#9243)', function () {
+	$fixture = &$GLOBALS['cache_fixture'];
+	mkdir($this->root . '/files/sub');
+	file_put_contents($this->root . '/files/top.txt', 'top');
+	file_put_contents($this->root . '/files/sub/hidden.txt', 'hidden');
+	$fixture['unopenable'] = $this->root . '/files/sub';
+
+	cache_in_path($this->root, 'scripts');
+	expect($fixture['saved'])->toHaveKey('files/top.txt')
+		->and($fixture['saved'])->not->toHaveKey('files/sub/hidden.txt')
+		->and($fixture['settings']['md5dirsum_scripts'] ?? null)->toBe(md5sum_path($this->root));
+});
+
+test('a permission change is saved with the next directory update although the contents match (#9243)', function () {
+	$fixture = &$GLOBALS['cache_fixture'];
+	file_put_contents($this->root . '/files/script.sh', 'echo');
+	file_put_contents($this->root . '/files/other.txt', 'one');
+	chmod($this->root . '/files/script.sh', 0644);
+
+	cache_in_path($this->root, 'scripts');
+	chmod($this->root . '/files/script.sh', 0755);
+	file_put_contents($this->root . '/files/other.txt', 'two');
+	clearstatcache();
+	cache_in_path($this->root, 'scripts');
+
+	expect($fixture['saved']['files/script.sh']['attributes'] & 0777)->toBe(0755);
+});
 
 test('collector skips legacy rows without a checksum and does not warn about them (#9243)', function () {
 	$fixture = &$GLOBALS['cache_fixture'];

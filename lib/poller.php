@@ -1182,10 +1182,11 @@ function update_db_from_path($path, $type, $recursive = true) {
 	if (is_dir($path)) {
 		$pobject = dir($path);
 
+		// md5sum_path() leaves a directory it cannot open out of the checksum, so skip it here too.
 		if ($pobject === false) {
 			cacti_log("WARNING: Unable to open directory '$path' for the resource cache", false, 'REPLICATE');
 
-			return false;
+			return true;
 		}
 
 		$success = true;
@@ -1252,7 +1253,7 @@ function update_db_from_path($path, $type, $recursive = true) {
  *   same read.  An entry that is not readable is logged and skipped;
  *   md5sum_path() leaves it out of the directory checksum too, so it is cached
  *   once the checksum changes when it becomes readable.  A row whose checksum
- *   already matches is not written again.
+ *   and permissions already match is not written again.
  *
  * @param  (string) $path          - The file to store
  * @param  (string) $relative_path - The path of the file below the Cacti base path
@@ -1277,12 +1278,14 @@ function poller_cache_resource_file($path, $relative_path, $type) {
 
 	$md5sum = md5($contents); // NOSONAR: change-detection checksum of the file contents, not a security control
 
-	$cached = db_fetch_cell_prepared('SELECT md5sum
+	$attributes = fileperms($path) ?: 33188;
+
+	$cached = db_fetch_row_prepared('SELECT md5sum, attributes
 		FROM poller_resource_cache
 		WHERE `path` = ?',
 		array($relative_path));
 
-	if ($cached === $md5sum) {
+	if (is_array($cached) && isset($cached['md5sum']) && $cached['md5sum'] === $md5sum && (int) $cached['attributes'] === $attributes) {
 		return true;
 	}
 
@@ -1291,7 +1294,7 @@ function poller_cache_resource_file($path, $relative_path, $type) {
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE resource_type = VALUES(resource_type), md5sum = VALUES(md5sum),
 			update_time = VALUES(update_time), attributes = VALUES(attributes), contents = VALUES(contents)',
-		array($relative_path, $type, $md5sum, date('Y-m-d H:i:s'), fileperms($path) ?: 33188, base64_encode($contents)),
+		array($relative_path, $type, $md5sum, date('Y-m-d H:i:s'), $attributes, base64_encode($contents)),
 		true
 	) !== false;
 
