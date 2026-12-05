@@ -1,0 +1,165 @@
+name: Lock Coverage
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/lock-coverage.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/CactiProcessLock.php'
+      - 'lib/Lock/**'
+      - 'lib/poller.php'
+      - 'poller.php'
+      - 'poller_recovery.php'
+      - 'tests/phpunit-lock.xml'
+      - 'tests/Unit/Core/CactiProcessLockTest.php'
+      - 'tests/Unit/Lock/**'
+      - 'tests/Unit/Poller/RunLockTest.php'
+      - 'tests/integration/Lock/**'
+      - 'tests/Behaviour/Lock/**'
+      - 'tests/fixtures/Lock/**'
+      - 'tests/Helpers/LockProcess.php'
+      - 'tests/Helpers/LockTestDoubles.php'
+      - 'tests/tools/run_lock_integration.sh'
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/lock-coverage.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/CactiProcessLock.php'
+      - 'lib/Lock/**'
+      - 'lib/poller.php'
+      - 'poller.php'
+      - 'poller_recovery.php'
+      - 'tests/phpunit-lock.xml'
+      - 'tests/Unit/Core/CactiProcessLockTest.php'
+      - 'tests/Unit/Lock/**'
+      - 'tests/Unit/Poller/RunLockTest.php'
+      - 'tests/integration/Lock/**'
+      - 'tests/Behaviour/Lock/**'
+      - 'tests/fixtures/Lock/**'
+      - 'tests/Helpers/LockProcess.php'
+      - 'tests/Helpers/LockTestDoubles.php'
+      - 'tests/tools/run_lock_integration.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lock-coverage-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+
+jobs:
+  coverage:
+    name: Lock 100% line and mutation coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP 8.3 dependencies
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.3'
+          coverage: xdebug
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring, pcntl, posix
+          dependency-mode: locked-lock-coverage
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Enforce line coverage
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration=tests/phpunit-lock.xml \
+            --testsuite=Lock \
+            --coverage \
+            --coverage-text \
+            --min=100
+
+      - name: Enforce mutation score
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration=tests/phpunit-lock.xml \
+            --testsuite=Lock \
+            --mutate \
+            --min=100
+
+  integration:
+    name: Lock stores and poller overlap against MariaDB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    services:
+      mariadb:
+        image: ghcr.io/cacti/ci-images/mariadb:11.4@sha256:611a2fcc5fa7c6ceb8644c6f74b25ede004ff6c3a6b38c8f8c23d3bbf6c26430
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: cacti_lock_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP 8.3 dependencies
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.3'
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring, pcntl, posix, snmp
+          dependency-mode: locked-lock-coverage
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Run integration and behaviour suites
+        env:
+          CACTI_LOCK_DB_HOST: 127.0.0.1
+          CACTI_LOCK_DB_PORT: '3306'
+          CACTI_LOCK_DB_USER: root
+        run: |
+          set -euo pipefail
+          password_file=$(mktemp)
+          printf '%s' root > "$password_file"
+          chmod 0644 "$password_file"
+          echo "CACTI_LOCK_DB_PASSWORD_FILE=$password_file" >> "$GITHUB_ENV"
+          CACTI_LOCK_DB_PASSWORD_FILE="$password_file" CACTI_LOCK_FLOCK_DIR="$(mktemp -d)" \
+            bash tests/tools/run_lock_integration.sh --exclude-group=root
+
+      - name: Run the scenarios that need root (ownership and the service user)
+        env:
+          CACTI_LOCK_DB_HOST: 127.0.0.1
+          CACTI_LOCK_DB_PORT: '3306'
+          CACTI_LOCK_DB_USER: root
+        run: |
+          set -euo pipefail
+          sudo --preserve-env=CACTI_LOCK_DB_HOST,CACTI_LOCK_DB_PORT,CACTI_LOCK_DB_USER,CACTI_LOCK_DB_PASSWORD_FILE \
+            CACTI_LOCK_FLOCK_DIR="$(mktemp -d)" CACTI_LOCK_CACHE_DIR="$(mktemp -d)" PATH="$PATH" \
+            bash tests/tools/run_lock_integration.sh --group=root
