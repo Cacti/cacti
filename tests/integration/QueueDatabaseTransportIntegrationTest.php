@@ -106,13 +106,13 @@ it('stores serializer headers with the message and hands them back on delivery',
 		public array $decoded = [];
 
 		public function encode(CactiQueueEnvelope $envelope) : array {
-			return ['body' => serialize($envelope->getMessage()), 'headers' => ['type' => $envelope->getMessage()::class, 'version' => '7', 'stamps' => '[1]']];
+			return ['body' => json_encode($envelope->getMessage()->getArrayCopy(), JSON_THROW_ON_ERROR), 'headers' => ['type' => $envelope->getMessage()::class, 'version' => '7', 'stamps' => '[1]']];
 		}
 
 		public function decode(array $encodedEnvelope) : CactiQueueEnvelope {
 			$this->decoded[] = $encodedEnvelope['headers'];
 
-			return new CactiQueueEnvelope(unserialize($encodedEnvelope['body'], ['allowed_classes' => [ArrayObject::class]]));
+			return new CactiQueueEnvelope(new ArrayObject(json_decode($encodedEnvelope['body'], true, 512, JSON_THROW_ON_ERROR)));
 		}
 	};
 	$transport = new CactiDatabaseQueueTransport('reports', 60, $serializer);
@@ -128,10 +128,34 @@ it('stores serializer headers with the message and hands them back on delivery',
 		->and($messages[0]->getMessage()->getArrayCopy())->toBe(['a' => 1]);
 });
 
+it('refuses serializer headers that do not fit the metadata column', function () {
+	$overhead  = strlen(json_encode(['schema' => 'cacti.queue.v3', 'created_at' => gmdate('c'), 'correlation_id' => '', 'headers' => ['pad' => '']], JSON_UNESCAPED_SLASHES));
+	$transport = static fn (int $bytes) : CactiDatabaseQueueTransport => new CactiDatabaseQueueTransport('reports', 60, new class ($bytes) implements CactiQueueSerializerInterface {
+		public function __construct(private int $bytes) {
+		}
+
+		public function encode(CactiQueueEnvelope $envelope) : array {
+			return ['body' => '{}', 'headers' => ['pad' => str_repeat('h', $this->bytes)]];
+		}
+
+		public function decode(array $encodedEnvelope) : CactiQueueEnvelope {
+			return new CactiQueueEnvelope(new ArrayObject());
+		}
+	});
+
+	expect(fn () => $transport(65535 - $overhead + 1)->send(new CactiQueueEnvelope(new ArrayObject(), [new CactiQueueStamp('reports')])))
+		->toThrow(LengthException::class, '65535 byte')
+		->and((int) $this->db->query('SELECT COUNT(*) FROM queue_messages')->fetchColumn())->toBe(0);
+
+	$transport(65535 - $overhead)->send(new CactiQueueEnvelope(new ArrayObject(), [new CactiQueueStamp('reports')]));
+
+	expect((int) $this->db->query('SELECT LENGTH(metadata) FROM queue_messages')->fetchColumn())->toBe(65535);
+});
+
 it('keeps the stored message type when stored headers name another type', function () {
 	$transport = new CactiDatabaseQueueTransport('reports', 60);
 	$transport->send(queue_test_envelope(['x' => 1]));
-	$this->db->exec('UPDATE queue_messages SET metadata = JSON_SET(metadata, "$.headers", JSON_OBJECT("type", "stdClass"))');
+	$this->db->exec('UPDATE queue_messages SET metadata = JSON_SET(CONVERT(metadata USING utf8mb4), "$.headers", JSON_OBJECT("type", "stdClass"))');
 
 	$messages = queue_test_messages($transport->get());
 
