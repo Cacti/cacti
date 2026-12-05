@@ -46,7 +46,16 @@ CACTI_LOCK_DB_PORT=$port CACTI_LOCK_DB_NAME=$name "$php" -r '
 '
 
 tar --exclude=./.git --exclude=./cache/locks --exclude=./include/vendor --exclude=./node_modules --exclude=./tests/e2e/node_modules -cf - . | tar -xf - -C "$stage"
-ln -s "$root/include/vendor" "$stage/include/vendor"
+if [[ $(id -u) -eq 0 ]]; then
+	# As root the service-user scenarios run the staged tree as uid 65534,
+	# which may not be able to reach the checkout (on GitHub runners
+	# /home/runner is 0750), so the staged tree gets its own copy of vendor
+	# and is made readable for everyone.
+	cp -a "$root/include/vendor" "$stage/include/vendor"
+	chmod -R a+rX "$stage"
+else
+	ln -s "$root/include/vendor" "$stage/include/vendor"
+fi
 mkdir -p "$stage/log" "$stage/rra"
 cache=${CACTI_LOCK_CACHE_DIR:-$stage/cache}
 if [[ "$cache" != "$stage/cache" ]]; then
