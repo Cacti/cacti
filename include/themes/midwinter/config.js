@@ -44,7 +44,7 @@ const uiConfig = {
         },
         {   // New Cacti NavigationBox Tree Plugin
             type: 'tree',
-            overrides: { title: 'Tree' , helper: 'another1' }
+            overrides: { title: 'Tree' , helper: 'another' }
         },
         {   // New Cacti NavigationBox Table Plugin
             type: 'table',

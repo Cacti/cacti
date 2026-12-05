@@ -42,6 +42,11 @@ if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
 		run_probe RowGuardMatrix.php "row-guard-$mode" "$mode"
 	done
 fi
+if [[ -f tests/fixtures/Core/MidwinterUpdateHash.php ]]; then
+	for mode in cli web; do
+		run_probe MidwinterUpdateHash.php "midwinter-update-hash-$mode" "$mode"
+	done
+fi
 for fixture in DataDebugView UserGroupGraphPolicy; do
 	run_probe "$fixture.php" "$fixture"
 done
@@ -220,7 +225,7 @@ if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(gi
 fi
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice; do
+for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice develop-theme-scripts; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi

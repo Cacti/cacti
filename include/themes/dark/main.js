@@ -53,7 +53,7 @@ function themeReady() {
 		id=$(this).attr('id');
 		color=$('#'+id+' option:selected').attr('data-color');
 		$('<span>', {
-			style: 'background-color:#'+color+',width:16px;height:16px;',
+			style: 'background-color:#'+color+';width:16px;height:16px;',
 			'class': 'color-icon'
 		}).appendTo($('#'+id+'-button'));
 	});
