@@ -1068,7 +1068,7 @@ function form_actions() {
 				<td class='saveRow'>
 				<input type='hidden' name='action' value='actions'>
 				<input type='hidden' name='action_receivers' value='1'>
-				<input type='hidden' name='selected_items' value='" . (isset($selected_items) ? serialize($selected_items) : '') . "'>
+				<input type='hidden' name='selected_items' value='" . (isset($selected_items) ? htmlspecialchars(serialize($selected_items), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '') . "'>
 				<input type='hidden' name='drp_action' value='" . (int) get_filter_request_var('drp_action') . "'>
 				$save_html
 				</td>

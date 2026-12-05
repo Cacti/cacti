@@ -156,3 +156,26 @@ test('the raw print scan finds a raw print and ignores cast, escaped and compare
 		"9: get_request_var('id')",
 	]);
 });
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+function page_request_id_manager_selected_items(array $items) : array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ManagerSelectedItemsProbe.php', [json_encode($items)]);
+}
+
+test('the notification receiver selection stays inside its hidden input', function () {
+	$item  = "a'b\"<c>";
+	$probe = page_request_id_manager_selected_items([$item]);
+
+	preg_match_all('/<input [^>]*>/', $probe['html'], $inputs);
+
+	expect($inputs[0])->toHaveCount(4)
+		->and($probe['html'])->not->toContain('<c>')
+		->and($probe['submitted'])->toBe(serialize([$item]));
+});
+
+test('the notification receiver selection round trips to the action handler', function () {
+	$probe = page_request_id_manager_selected_items(['3', '12']);
+
+	expect($probe['received'])->toBe(['3', '12']);
+});
