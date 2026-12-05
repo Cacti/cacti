@@ -1,0 +1,1 @@
+Connect to LDAP with the URI form while using a server configured as an ldap:// or ldaps:// URI as given, and keep the Missing Datasource title for a data source with no name without a PHP deprecation; the SNMP resolver warning is already filtered and is unchanged

@@ -1,0 +1,1 @@
+Avoid passing a NULL start time to strtotime() when checking whether a schedule is due

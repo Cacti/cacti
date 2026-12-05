@@ -36,7 +36,15 @@ if (PHP_SAPI === 'cli') {
 	ob_start();
 	cacti_log('probe-line', true, 'PROBE');
 	cacti_log('quiet-line', false, 'PROBE');
+	// An empty message must leave the recursion depth as found, so a later line still logs
+	cacti_log('', true, 'PROBE');
+	cacti_log('   ', true, 'PROBE');
+	cacti_log('after-empty-line', true, 'PROBE');
 	$printed = ob_get_clean();
+
+	if (!str_contains($printed, 'PROBE after-empty-line') || str_contains($printed, 'Recursion Loop')) {
+		throw new \RuntimeException('cacti_log() did not log after an empty message');
+	}
 
 	if (!str_contains($printed, 'PROBE probe-line') || str_contains($printed, 'quiet-line')) {
 		throw new \RuntimeException('cacti_log() did not print exactly the requested line under the CLI');

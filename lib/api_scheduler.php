@@ -427,7 +427,7 @@ function api_scheduler_is_time_to_start(array $schedule, string $table = 'automa
 	$now   = time();
 
 	if (empty($schedule['next_start'])) {
-		$schedule['next_start'] = date('Y-m-d H:i:s', strtotime($schedule['start_at']) + 86400);
+		$schedule['next_start'] = date('Y-m-d H:i:s', strtotime((string) $schedule['start_at']) + 86400);
 	}
 
 	if (is_null($schedule['start_at'])) {

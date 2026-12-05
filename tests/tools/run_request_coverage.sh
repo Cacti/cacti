@@ -76,6 +76,7 @@ run_php_probe tests/Unit/fixtures/aggregate_label_render_probe.php '^(lib/(api_a
 run_php_probe tests/Unit/fixtures/aggregate_label_render_probe.php '^(lib/(api_aggregate|html)\.php|tests/Unit/fixtures/aggregate_label_render_probe\.php)' graph '<em>Literal label</em>'
 run_php_probe tests/fixtures/Core/FollowupSinkMarkup.php '^(login_providers\.php|lib/(html|html_form)\.php|tests/fixtures/Core/FollowupSinkMarkup\.php)'
 run_php_probe tests/fixtures/Core/CactiLogOutputProbe.php '^(lib/functions\.php|tests/fixtures/Core/CactiLogOutputProbe\.php)'
+run_php_probe tests/fixtures/Core/CoreLibraryDefects.php '^(lib/(functions|api_scheduler|ldap)\.php|include/global_languages\.php|tests/fixtures/Core/CoreLibraryDefects\.php)'
 run_php_probe tests/fixtures/Core/CardWidgetMarkup.php '^(lib/html\.php|tests/fixtures/Core/CardWidgetMarkup\.php)'
 run_php_probe tests/fixtures/Core/FormHelperEscaping.php '^(lib/html_form\.php|tests/fixtures/Core/FormHelperEscaping\.php)'
 run_php_probe tests/fixtures/Core/AutomationNetworkRangeLimit.php '^(lib/api_automation\.php|tests/fixtures/Core/AutomationNetworkRangeLimit\.php)'
