@@ -23,6 +23,11 @@ require $root . '/lib/poller.php';
 /* lib/functions.php defines these when pcntl is missing */
 defined('SIGTERM') || define('SIGTERM', 15);
 
+/* only what the sweep and lib/database.php reach, from lib/functions.php or as stand-ins */
+foreach (['cacti_sizeof', 'cacti_count', 'clean_up_lines', 'cacti_object_hash'] as $function) {
+	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
+}
+
 function read_config_option($name, $force = false) {
 	return '';
 }
@@ -32,17 +37,12 @@ function cacti_log($message, $output = false, $facility = 'SYSTEM', $level = 2) 
 }
 
 function cacti_debug_backtrace($message, $output = false, $log = true, $level = 0, $skip = 0) {
-	throw new RuntimeException('Unexpected SQL failure');
+	throw new RuntimeException('Unexpected SQL failure: ' . $message);
 }
 
-foreach (['cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 'array_rekey', 'cacti_has_control_chars'] as $function) {
-	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
-}
-
+/** Count a passed check, or stop the fixture with $message. */
 function check($condition, $message) {
-	if (!$condition) {
-		throw new RuntimeException($message);
-	}
+	$condition || throw new RuntimeException($message);
 
 	$GLOBALS['passed']++;
 }
