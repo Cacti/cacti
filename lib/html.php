@@ -3514,6 +3514,50 @@ function card_polyline(array $points, float $min, float $span, int $slots = 0) :
 }
 
 /**
+ * Keep the range of a plot within a float. Finite samples can still be so far
+ * apart that the distance between them overflows to INF, which would turn
+ * every coordinate into NAN. Halving every sample of every series alike keeps
+ * the shape of the plot and their shared scale, and brings any finite range
+ * back within a float.
+ *
+ * @param array $sets      The series, each an array of finite floats.
+ * @param bool  $with_zero Whether the range runs to zero, as for bars.
+ *
+ * @return array The series, halved when their range overflows.
+ */
+function card_fit(array $sets, bool $with_zero = false) : array {
+	[$low, $high] = card_bounds($sets, $with_zero);
+
+	if (is_finite($high - $low)) {
+		return $sets;
+	}
+
+	return array_map(fn (array $set) : array => array_map(fn (float $value) : float => $value / 2, $set), $sets);
+}
+
+/**
+ * Find the lowest and highest sample across several series.
+ *
+ * @param array $sets      The series, each an array of finite floats.
+ * @param bool  $with_zero Whether zero always lies within the bounds.
+ *
+ * @return array The lowest and highest sample; INF and -INF when there is none.
+ */
+function card_bounds(array $sets, bool $with_zero = false) : array {
+	$low  = $with_zero ? 0.0 : INF;
+	$high = $with_zero ? 0.0 : -INF;
+
+	foreach ($sets as $set) {
+		foreach ($set as $value) {
+			$low  = min($low, $value);
+			$high = max($high, $value);
+		}
+	}
+
+	return [$low, $high];
+}
+
+/**
  * Render a semicircular SVG gauge (0-100%) for a card body. JS-free; styled by
  * the shared include/css/card-widgets.css so it renders in any card host
  * (including third-party panels surfaced inside Intropage).
@@ -3734,6 +3778,7 @@ function card_sparkline($values, $label, $severity = 'none') {
 		return '<div class="ccSpark ccSpark--empty" role="img" aria-label="' . html_escape_attr($label) . '"></div>';
 	}
 
+	$points   = card_fit([$points])[0];
 	$min      = min($points);
 	$polyline = card_polyline($points, $min, max($points) - $min);
 
@@ -3847,11 +3892,12 @@ function card_pill($text, $severity = 'none') {
  * its colour; one without takes the next colour of the shared series palette,
  * so status and categorical breakdowns both read well. Segments are drawn
  * clockwise from the top and cut off once they total 100%. With $legend true a
- * chip legend is rendered beneath for labelled segments.
+ * chip legend is rendered beneath for labelled segments. The chart's accessible
+ * name is the centre label followed by each drawn, labelled segment and its
+ * share, so the breakdown is announced with or without centre text or legend.
  *
  * @param array  $segments     The list of segment arrays.
- * @param string $center_label Optional large label inside the ring; also the
- *                             chart's accessible name.
+ * @param string $center_label Optional large label inside the ring.
  * @param string $sub_label    Optional smaller label beneath it.
  * @param bool   $legend       Whether to render a chip legend.
  *
@@ -3862,6 +3908,7 @@ function card_donut($segments, $center_label = '', $sub_label = '', $legend = fa
 	$series = 0;
 	$arcs   = '';
 	$chips  = '';
+	$parts  = [];
 
 	foreach ((array) $segments as $seg) {
 		$pct  = max(0.0, min(100.0 - $offset, card_finite($seg['percent'] ?? 0) ?? 0.0));
@@ -3875,6 +3922,10 @@ function card_donut($segments, $center_label = '', $sub_label = '', $legend = fa
 				. ($offset > 0 ? ' stroke-dashoffset="-' . number_format($offset, 2, '.', '') . '"' : '')
 				. ($lbl !== '' ? '><title>' . html_escape($lbl) . '</title></circle>' : ' />');
 
+			if ($lbl !== '') {
+				$parts[] = $lbl . ' ' . rtrim(rtrim($dash, '0'), '.') . '%';
+			}
+
 			$offset += $pct;
 		}
 
@@ -3883,8 +3934,14 @@ function card_donut($segments, $center_label = '', $sub_label = '', $legend = fa
 		}
 	}
 
+	$name = implode(', ', $parts);
+
+	if ($center_label !== '') {
+		$name = ($name !== '') ? $center_label . ': ' . $name : (string) $center_label;
+	}
+
 	$html = '<div class="ccDonut"><div class="ccDonutFigure">'
-		. '<svg class="ccDonutSvg" viewBox="0 0 100 100" role="img" aria-label="' . html_escape_attr($center_label) . '">'
+		. '<svg class="ccDonutSvg" viewBox="0 0 100 100" role="img" aria-label="' . html_escape_attr($name) . '">'
 		. '<circle class="ccDonutTrack" cx="50" cy="50" r="40" fill="none" />'
 		. '<g transform="rotate(-90 50 50)">' . $arcs . '</g>'
 		. '</svg>';
@@ -4008,8 +4065,9 @@ function card_columns($values, $label, $severity = 'none') {
 		return '<div class="ccCols ccCols--empty" role="img" aria-label="' . html_escape_attr($label) . '"></div>';
 	}
 
-	$low  = min(0.0, min($points));
-	$span = max(0.0, max($points)) - $low;
+	$points = card_fit([$points], true)[0];
+	$low    = min(0.0, min($points));
+	$span   = max(0.0, max($points)) - $low;
 
 	// an all-zero series sits on the baseline
 	if ($span == 0) {
@@ -4055,7 +4113,6 @@ function card_columns($values, $label, $severity = 'none') {
  */
 function card_multiline($series, $label, $legend = true) {
 	$lines = [];
-	$all   = [];
 	$chips = '';
 	$tone  = 0;
 	$slots = 0;
@@ -4072,23 +4129,25 @@ function card_multiline($series, $label, $legend = true) {
 		}
 
 		$lines[] = [$points, $class];
-		$all     = array_merge($all, $points);
 
 		if ($legend && $name !== '') {
 			$chips .= '<span><span class="ccStackChip ccStackChip--' . $class . '"></span>' . html_escape($name) . '</span>';
 		}
 	}
 
-	if ($all === []) {
+	if ($lines === []) {
 		return '<div class="ccSpark ccSpark--empty" role="img" aria-label="' . html_escape_attr($label) . '"></div>';
 	}
 
-	$min  = min($all);
-	$span = max($all) - $min;
+	$sets = card_fit(array_column($lines, 0));
+
+	[$min, $max] = card_bounds($sets);
+
+	$span = $max - $min;
 	$svg  = '<svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape_attr($label) . '">';
 
-	foreach ($lines as $line) {
-		$svg .= '<polyline class="ccSparkLine ccSparkLine--' . $line[1] . '" points="' . card_polyline($line[0], $min, $span, $slots) . '" fill="none" vector-effect="non-scaling-stroke" />';
+	foreach ($sets as $index => $points) {
+		$svg .= '<polyline class="ccSparkLine ccSparkLine--' . $lines[$index][1] . '" points="' . card_polyline($points, $min, $span, $slots) . '" fill="none" vector-effect="non-scaling-stroke" />';
 	}
 
 	$html = '<div class="ccSpark">' . $svg . '</svg></div>';

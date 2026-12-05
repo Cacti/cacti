@@ -26,7 +26,7 @@ function html_escape($value) {
 }
 
 if (!function_exists(__NAMESPACE__ . '\\card_sparkline')) {
-	foreach (['html_escape_attr', 'card_severity', 'card_samples', 'card_polyline', 'card_sparkline'] as $function) {
+	foreach (['html_escape_attr', 'card_severity', 'card_samples', 'card_polyline', 'card_bounds', 'card_fit', 'card_sparkline'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', $function, __NAMESPACE__);
 	}
 }
@@ -43,6 +43,10 @@ test('scales the series to its own range, oldest sample on the left', function (
 
 test('skips non-numeric and non-finite samples', function () {
 	expect(spark_points(card_sparkline([5, null, 'n/a', INF, NAN, 15], 'Latency')))->toBe('0.00,26.00 100.00,2.00');
+});
+
+test('plots finite samples whose range overflows a float', function () {
+	expect(spark_points(card_sparkline([-1e308, 0, 1e308], 'Latency')))->toBe('0.00,26.00 50.00,14.00 100.00,2.00');
 });
 
 test('draws a flat series through the middle', function () {

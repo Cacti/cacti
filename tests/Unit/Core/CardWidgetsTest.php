@@ -26,7 +26,7 @@ function html_escape($value) {
 }
 
 if (!function_exists(__NAMESPACE__ . '\\card_waffle')) {
-	foreach (['html_escape_attr', 'card_severity', 'card_finite', 'card_position', 'card_samples', 'card_polyline', 'card_gauge', 'card_stat',
+	foreach (['html_escape_attr', 'card_severity', 'card_finite', 'card_position', 'card_samples', 'card_polyline', 'card_bounds', 'card_fit', 'card_gauge', 'card_stat',
 		'card_distribution', 'card_tiles', 'card_minibar', 'card_pill', 'card_donut', 'card_ring', 'card_boxplot',
 		'card_columns', 'card_multiline', 'card_waffle'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', $function, __NAMESPACE__);
@@ -196,6 +196,25 @@ test('multiple series keep sample positions across unknown samples', function ()
 		'0.00,26.00 33.33,18.00 66.67,10.00 100.00,2.00',
 		'33.33,2.00 66.67,26.00',
 	]);
+});
+
+test('finite samples whose range overflows a float still plot without nan', function () {
+	$columns = card_columns([-1e308, 0, 1e308], 'Delta');
+	$lines   = card_multiline([['values' => [-1e308, 0, 1e308]], ['values' => [0, 1e308, 'U']]], 'Trend');
+
+	expect($columns)->not->toMatch('/nan|inf/i')
+		->and(attr_values($columns, 'rect', 'height'))->toBe(['13.50', '0.00', '13.50'])
+		->and(attr_values($columns, 'line', 'y1'))->toBe(['14.50'])
+		->and($lines)->not->toMatch('/nan|inf/i')
+		->and(attr_values($lines, 'polyline', 'points'))->toBe(['0.00,26.00 50.00,14.00 100.00,2.00', '0.00,14.00 50.00,2.00']);
+});
+
+test('the donut is named after its centre label and labelled segments', function () {
+	$segments = [['percent' => 60, 'label' => 'Up'], ['percent' => 12.5, 'label' => 'Down'], ['percent' => 10], ['percent' => 0, 'label' => 'None']];
+
+	expect(attr_values(card_donut($segments), 'svg', 'aria-label'))->toBe(['Up 60%, Down 12.5%'])
+		->and(attr_values(card_donut($segments, '82.5%'), 'svg', 'aria-label'))->toBe(['82.5%: Up 60%, Down 12.5%'])
+		->and(attr_values(card_donut([['percent' => 10]], 'Idle'), 'svg', 'aria-label'))->toBe(['Idle']);
 });
 
 test('the waffle fills one cell per whole percent', function () {
