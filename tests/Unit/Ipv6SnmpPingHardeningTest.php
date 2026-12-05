@@ -53,4 +53,7 @@ test('NetPing::strip_ip_address strips bare bracketed IPv6 and uppercase transpo
 	Assert::assertSame('2001:db8::1', $ping->strip_ip_address('[2001:db8::1]:161'));
 	Assert::assertSame('2001:db8::1', $ping->strip_ip_address('UDP6:[2001:db8::1]:161'));
 	Assert::assertSame('2001:db8::1', $ping->strip_ip_address('TCP6:[2001:db8::1]:161'));
+	Assert::assertSame('192.0.2.1', $ping->strip_ip_address('TCP:192.0.2.1'));
+	Assert::assertSame('192.0.2.1', $ping->strip_ip_address('udp:192.0.2.1'));
+	Assert::assertSame('192.0.2.1', $ping->strip_ip_address('192.0.2.1'));
 });

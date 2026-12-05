@@ -345,6 +345,15 @@ describe('automation_get_dns_from_ip()', function () {
 	});
 });
 
+describe('ping_netbios_name()', function () {
+	it('gives up after the timeout when no NetBIOS service answers, for IPv4 and IPv6 targets', function (string $ip) {
+		$start = microtime(true);
+
+		expect(ping_netbios_name($ip, 200))->toBeFalse()
+			->and(microtime(true) - $start)->toBeLessThan(5.0);
+	})->with(['IPv4 loopback' => '127.0.0.1', 'IPv6 loopback' => '::1']);
+});
+
 describe('report expansion and graph additions', function () {
 	$schema = [
 		'CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)',
