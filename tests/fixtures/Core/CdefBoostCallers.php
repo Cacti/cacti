@@ -56,7 +56,7 @@ function get_cdef($cdef_id) {
 }
 
 function get_hash_cdef($id, $type = 'cdef') {
-	return md5($type . $id);
+	return $type . '-' . $id;
 }
 
 function sql_save($save, $table) {
