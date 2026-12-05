@@ -217,7 +217,7 @@ if (window.XMLHttpRequest && window.XMLHttpRequest.prototype && '\v' != 'v') {
 		// it for comprehensiveness's sake.
 		Ext.lib.Ajax.csrf_createXhrObject = Ext.lib.Ajax.createXhrObject;
 		Ext.lib.Ajax.createXhrObject = function (transaction) {
-			obj = Ext.lib.Ajax.csrf_createXhrObject(transaction);
+			var obj = Ext.lib.Ajax.csrf_createXhrObject(transaction);
 			obj.conn = new CsrfMagic(obj.conn);
 			return obj;
 		}
