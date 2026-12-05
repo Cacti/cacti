@@ -959,7 +959,7 @@ function form_hidden_box(string $form_name, mixed $prev_val, mixed $default_val,
 function form_dropdown(string $form_name, array $form_data, string $column_display, mixed $column_id,
 	mixed $prev_val, string $none_entry, mixed $default_val, string $class = '',
 	string $on_change = '', string $display_name = '') : void {
-	global $form_id;
+	global $form_id, $form_open;
 
 	if ($prev_val == '') {
 		$prev_val = $default_val;
@@ -992,9 +992,10 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
 		$on_change = " onChange='" . htmle($on_change) . "' ";
 	}
 
-	// A select drawn before form_start(), as on the action confirmation pages,
-	// has no form to name; form="" would detach it from the form it is printed in.
-	$form = ($form_id != '' ? ' form="' . htmle($form_id) . '"' : '');
+	// A select drawn outside form_start() and form_end(), as on the action
+	// confirmation pages, has no form to name; form="" would detach it from the
+	// form it is printed in. form_end() leaves $form_id set, so check $form_open.
+	$form = (!empty($form_open) && $form_id != '' ? ' form="' . htmle($form_id) . '"' : '');
 
 	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . $form . '>'; // NOSONAR every value is encoded with htmle() above; the selected value is written by html_create_list()
 
