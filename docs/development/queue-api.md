@@ -59,6 +59,8 @@ php cli/queue_admin.php --queue=reports --purge
 
 A plugin registers a named factory through the `queue_transports` hook. The resulting object must implement `CactiQueueTransportInterface`. Encode and decode broker data with `CactiQueueSerializer` or an equivalently strict JSON serializer implementing `CactiQueueSerializerInterface`; do not use native PHP object serialization for broker data.
 
+The database transport also takes a serializer: `new CactiDatabaseQueueTransport($queue, $lease, $serializer)`. It stores whatever object that serializer can encode. The default `CactiQueueSerializer` accepts only `CactiQueueMessageInterface` messages; a custom serializer may accept any other object it can encode and decode safely. The row keeps the message class in `message_type` and the delivery policy in its own columns. Any other serializer headers are stored in the row's metadata and passed back to `decode()` along with `type`. The encoded metadata must fit the 65535-byte `metadata` column, so `send()` throws a `LengthException` for larger headers. Keep headers small; put large data in the body.
+
 ```php
 function rabbitmq_queue_transports(array $transports) : array {
 	$transports['rabbitmq'] = static function (string $queue) : CactiQueueTransportInterface {
