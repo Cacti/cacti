@@ -64,8 +64,20 @@ Inputs: `plugin_dir`, `cacti_ref`, `tools_ref`, `php_versions` (a JSON list),
 `install_core_dev` (develop fixtures: also lint, check the coding standard and
 run PHPStan level 6 on the plugin), `test_command`, `coverage_threshold`,
 `coverage_unmeasured`, `e2e_prefix`, `stub_check_files`, `plugin_checks`,
-`run_poller` and `log_error_pattern`. Set `tools_ref` to the same commit as the
-workflow reference so the workflow and its scripts match.
+`run_poller` and `log_error_pattern`. `tools_ref` is required and must be a
+full 40-character commit SHA; set it to the same commit as the workflow
+reference so the workflow and its scripts match, and bump both together.
+
+`php_versions` defaults to PHP 8.2 through 8.6, the 1.2.x range. develop
+requires PHP 8.3 or later, so a caller whose `cacti_ref` is develop, or a
+develop commit, must pass its own list, for example `'["8.3", "8.4"]'`.
+
+The changed-line coverage gate runs only when the caller was triggered by
+`pull_request`. Under `pull_request_target` the plugin checkout is the base
+branch rather than the pull request, so there is nothing to measure and the
+gate is skipped; checking out the pull request there would run untrusted code
+with the base repository's token. Call the workflow from a `pull_request`
+trigger to get the gate.
 
 End-to-end tests read `CACTI_E2E_URL`, `CACTI_E2E_SCHEME`, `CACTI_E2E_HOST`,
 `CACTI_E2E_CACTI` and `CACTI_E2E_DB_HOST`, `_DB_PORT`, `_DB_NAME`, `_DB_USER`
