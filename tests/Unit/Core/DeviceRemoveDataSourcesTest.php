@@ -58,9 +58,18 @@ function graphs_deleted() {
 	return (bool) array_filter($GLOBALS['calls'], fn ($c) => str_starts_with($c, 'graphs:'));
 }
 
+/* the data_local rows, less those a surviving graph item uses when the SQL excludes them */
+function data_local_rows($sql, $rows) {
+	if (preg_match('/AND id NOT IN \(\s*SELECT dtr\.local_data_id\s+FROM data_template_rrd AS dtr\s+INNER JOIN graph_templates_item AS gti\s+ON gti\.task_item_id = dtr\.id\s*\)/', $sql)) {
+		$rows = array_values(array_filter($rows, fn ($row) => !in_array($row['id'], $GLOBALS['in_use'])));
+	}
+
+	return $rows;
+}
+
 function db_fetch_assoc($sql) {
 	if (str_contains($sql, 'FROM data_local')) {
-		return graphs_deleted() ? $GLOBALS['data_local_after_graphs'] : $GLOBALS['before']['data'];
+		return data_local_rows($sql, graphs_deleted() ? $GLOBALS['data_local_after_graphs'] : $GLOBALS['before']['data']);
 	}
 
 	return $GLOBALS['before'][str_contains($sql, 'graph_local') ? 'graphs' : 'data'];
@@ -68,7 +77,7 @@ function db_fetch_assoc($sql) {
 
 function db_fetch_assoc_prepared($sql, $params = array()) {
 	if (str_contains($sql, 'FROM data_local')) {
-		return $GLOBALS['data_local_after_graphs'];
+		return data_local_rows($sql, $GLOBALS['data_local_after_graphs']);
 	}
 
 	return $GLOBALS['before']['graphs'];
@@ -110,6 +119,7 @@ beforeEach(function () {
 	$GLOBALS['calls']                  = array();
 	$GLOBALS['before']                 = array('graphs' => array(array('id' => 5)), 'data' => array(array('id' => 7), array('id' => 8)));
 	$GLOBALS['data_local_after_graphs'] = array(array('id' => 8));
+	$GLOBALS['in_use']                  = array();
 });
 
 test('removing several devices with their graphs also removes the data sources left on them', function () {
@@ -139,4 +149,24 @@ test('keeping the data sources detaches them instead of removing them', function
 
 	expect(array_filter($GLOBALS['calls'], fn ($c) => str_starts_with($c, 'sources:')))->toBe(array())
 		->and($GLOBALS['calls'])->toContain('disable:7,8');
+});
+
+test('a data source that a graph on another device uses is kept', function () {
+	$GLOBALS['data_local_after_graphs'] = array(array('id' => 8), array('id' => 9));
+	$GLOBALS['in_use']                  = array(9);
+
+	api_device_remove(3);
+	api_device_remove_multi(array(3), 2);
+
+	$removed = array_values(array_filter($GLOBALS['calls'], fn ($c) => str_starts_with($c, 'sources:')));
+
+	expect($removed)->toBe(array('sources:8', 'sources:8'));
+});
+
+test('every data source left is removed when no other graph uses one', function () {
+	$GLOBALS['data_local_after_graphs'] = array(array('id' => 8), array('id' => 9));
+
+	api_device_remove(3);
+
+	expect($GLOBALS['calls'])->toBe(array('graphs:5:2', 'sources:8,9'));
 });

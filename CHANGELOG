@@ -19,7 +19,9 @@ Backported changes
 -issue#9128: Print cacti_log output only under the CLI and escape the graph title font size attribute
 -issue#9137: Treat only numeric column types as numbers in sql_save(), so an enum column whose values include a word such as double (for example a plugin panel height of normal, double or triple) saves its value instead of logging an invalid value and storing an empty string
 -issue#9150: Process a login that arrives without the session cookie instead of refusing it with a 403
--issue#9269: Remove the data sources that no longer have a graph when a device is deleted together with its graphs and data sources
+-issue#9265: Show the locked message on the sign-in form instead of a blank page when a locked local user signs in
+-issue#9266: Return refused report actions to the reports page instead of a missing reports.php
+-issue#9269: Remove the data sources that no longer have a graph when a device is deleted together with its graphs and data sources, but keep one that a graph on another device still uses
 -issue#9270: Show the exact XML when a template export is printed to the browser, so it can be imported again
 -issue#9271: Bind the generated form change handlers after the controls exist, so SNMP version and report item type toggle their fields
 -issue#9272: Apply the filter when Enter is pressed in the Graphs list mode search
