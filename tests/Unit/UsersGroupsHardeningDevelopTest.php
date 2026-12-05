@@ -24,51 +24,39 @@
 
 declare(strict_types=1);
 
-use PHPUnit\Framework\Assert;
+require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
 
-test('auth_profile.php guards string params, separates graph views, validates 2FA referer, and uses postUrl', function (): void {
-	$src = file_get_contents(dirname(__DIR__, 2) . '/auth_profile.php');
-	Assert::assertIsString($src);
+/*
+ * The probes run checked-in regions of the user, group, profile and
+ * password-change pages in their own processes and fail on any unexpected
+ * result; see tests/fixtures/UsersGroupsPageProbe.php and
+ * tests/fixtures/UserPasswordSessionProbe.php for the cases.
+ */
 
-	Assert::assertStringContainsString('is_string($name)', $src);
-	Assert::assertStringContainsString('is_string($value)', $src);
-	Assert::assertStringContainsString("\$graph_views[3] = __('Preview View');", $src);
-	Assert::assertStringContainsString("validate_redirect_url(\$referer, 'graph_view.php')", $src);
-	Assert::assertStringContainsString("postUrl({\n\t\t\t\turl: 'auth_profile.php?action=clear_user_settings'", $src);
-	Assert::assertStringContainsString('postUrl(resetOptions, { __csrf_magic: csrfMagicToken });', $src);
-});
+test('the user, group, profile and password-change pages behave as hardened', function (string $scenario): void {
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/UsersGroupsPageProbe.php', [$scenario]);
 
-test('auth_changepassword.php escapes username, guards password_history null, handles IPv6, and fixes prompt order', function (): void {
-	$src = file_get_contents(dirname(__DIR__, 2) . '/auth_changepassword.php');
-	Assert::assertIsString($src);
+	expect($verdict['scenario'])->toBe($scenario);
+})->with([
+	'profile-setting-names', 'profile-graph-views', 'profile-2fa-referer',
+	'password-history', 'password-prompt',
+	'referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
+	'user-header', 'user-device-filter', 'user-group-form', 'user-tree-header',
+	'group-remove', 'group-settings', 'group-edit', 'group-device-filter',
+]);
 
-	Assert::assertStringContainsString("explode('|', (string) (\$h['password_history'] ?? ''))", $src);
-	Assert::assertStringContainsString("\$_SERVER['SERVER_ADDR'] ?? ''", $src);
-	Assert::assertStringContainsString('htmle($user[\'username\'])', $src);
-	Assert::assertStringNotContainsString("<?php print \$user['username']; ?>", $src);
-	Assert::assertStringContainsString("if (\$skip_current) {\n\t\$title_message = __('Please enter your new Cacti password.');", $src);
-});
+test('an account save revokes sessions only once a new password is stored', function (string $scenario, array $sessions): void {
+	if (!getenv('CACTI_DQ_DB_PORT')) {
+		$this->markTestSkipped('Set CACTI_DQ_DB_* for an isolated cacti_dq_test MariaDB database');
+	}
 
-test('user_admin.php resets user perms, invalidates sessions, uses template_user, and guards missing user', function (): void {
-	$src = file_get_contents(dirname(__DIR__, 2) . '/user_admin.php');
-	Assert::assertIsString($src);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/UserPasswordSessionProbe.php', [$scenario]);
 
-	Assert::assertGreaterThanOrEqual(5, substr_count($src, 'reset_user_perms((int) gnrv(\'id\'));'));
-	Assert::assertStringContainsString("DELETE FROM sessions\n\t\t\t\t\tWHERE user_id = ?", $src);
-	Assert::assertStringContainsString("'template_user' => [", $src);
-	Assert::assertStringContainsString("cacti_sizeof(\$user) ? __('[edit: %s]', \$user['username'])", $src);
-	Assert::assertStringContainsString("form_start('user_admin.php?tab=permsgr&id='", $src);
-	Assert::assertStringContainsString("form_hidden_box('tab', 'permsd', '');", $src);
-});
-
-test('user_group_admin.php resets group perms, cleans settings_user_group, checks group settings table, and guards missing group', function (): void {
-	$src = file_get_contents(dirname(__DIR__, 2) . '/user_group_admin.php');
-	Assert::assertIsString($src);
-
-	Assert::assertStringContainsString("reset_group_perms(\$id);\n\tdb_execute_prepared('DELETE FROM user_auth_group", $src);
-	Assert::assertStringContainsString('DELETE FROM settings_user_group WHERE group_id = ?', $src);
-	Assert::assertGreaterThanOrEqual(2, substr_count($src, 'reset_group_perms('));
-	Assert::assertStringContainsString("SELECT COUNT(*) FROM settings_user_group WHERE name = ? AND group_id = ?", $src);
-	Assert::assertStringContainsString("cacti_sizeof(\$group) ? __esc('User Group Management [edit: %s]', \$group['name'])", $src);
-	Assert::assertStringContainsString("form_hidden_box('tab', 'permsd', '');", $src);
-});
+	expect($verdict['sessions'])->toBe($sessions);
+})->with([
+	'invalid user name'      => ['invalid-username', ['admin-current', 'admin-other', 'target-one', 'target-two']],
+	'save failure'           => ['save-failure', ['admin-current', 'admin-other', 'target-one', 'target-two']],
+	'no new password'        => ['unchanged', ['admin-current', 'admin-other', 'target-one', 'target-two']],
+	'another user'           => ['other-user', ['admin-current', 'admin-other']],
+	'own password, current kept' => ['own-password', ['admin-current', 'target-one', 'target-two']],
+]);

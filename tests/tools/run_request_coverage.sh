@@ -105,6 +105,9 @@ run_php_probe tests/fixtures/DsstatsHourlyRollupCoverage.php '^(poller_dsstats\.
 
 run_php_probe tests/fixtures/UserAdministrationAuditCoverage.php '^(user_admin\.php|lib/functions\.php|tests/fixtures/UserAdministrationAudit)'
 
+# The account save scenarios use the disposable cacti_dq_test MariaDB database.
+run_php_probe tests/fixtures/UsersGroupsHardeningCoverage.php '^((auth_changepassword|auth_profile|user_admin|user_group_admin)\.php|tests/fixtures/(UsersGroupsHardeningCoverage|UsersGroupsPageProbe|UserPasswordSessionProbe)\.php)$'
+
 run_php_probe tests/fixtures/Core/GraphViewCrossFilterCoverage.php '^(lib/html\.php|lib/html_graph\.php|tests/fixtures/Core/GraphViewCrossFilterCoverage\.php)'
 
 run_php_probe tests/fixtures/Core/HtmlGraphMarkup.php '^(lib/html_graph\.php|tests/fixtures/Core/HtmlGraphMarkup\.php)'
