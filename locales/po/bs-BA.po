@@ -13637,6 +13637,16 @@ msgstr "Zatvori"
 msgid "3rd Mouse Button"
 msgstr "3. dugme miša"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Obrazac"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Primijeni filter na tabelu"
