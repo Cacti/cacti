@@ -959,7 +959,7 @@ function form_hidden_box(string $form_name, mixed $prev_val, mixed $default_val,
 function form_dropdown(string $form_name, array $form_data, string $column_display, mixed $column_id,
 	mixed $prev_val, string $none_entry, mixed $default_val, string $class = '',
 	string $on_change = '', string $display_name = '') : void {
-	global $form_id;
+	global $form_id, $form_open;
 
 	if ($prev_val == '') {
 		$prev_val = $default_val;
@@ -985,14 +985,19 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
 	}
 
 	if ($class != '') {
-		$class = " class='$class' ";
+		$class = " class='" . htmle($class) . "' ";
 	}
 
 	if ($on_change != '') {
-		$on_change = " onChange='$on_change' ";
+		$on_change = " onChange='" . htmle($on_change) . "' ";
 	}
 
-	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . ' form="' . $form_id . '">';
+	// A select drawn outside form_start() and form_end(), as on the action
+	// confirmation pages, has no form to name; form="" would detach it from the
+	// form it is printed in. form_end() leaves $form_id set, so check $form_open.
+	$form = (!empty($form_open) && $form_id != '' ? ' form="' . htmle($form_id) . '"' : '');
+
+	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . $form . '>'; // NOSONAR every value is encoded with htmle() above; the selected value is written by html_create_list()
 
 	if (!empty($none_entry)) {
 		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . '>' . htmle($none_entry) . '</option>';
@@ -2166,7 +2171,7 @@ function form_save_buttons(array $buttons, mixed $cancel_url = '', string $force
  * @return void
  */
 function form_start(mixed $action, string $id = '', bool $multipart = false) : void {
-	global $form_id, $form_action;
+	global $form_id, $form_action, $form_open;
 	static $counter = 1;
 
 	if ($id == '') {
@@ -2177,6 +2182,7 @@ function form_start(mixed $action, string $id = '', bool $multipart = false) : v
 	}
 
 	$form_action = $action;
+	$form_open   = true;
 
 	print "<form class='cactiFormStart' id='$form_id' name='$form_id' action='" . html_escape_url($form_action) . "' autocomplete='off' method='post'" . ($multipart ? " enctype='multipart/form-data'" : '') . '>';
 }
@@ -2192,9 +2198,11 @@ function form_start(mixed $action, string $id = '', bool $multipart = false) : v
  * @return void
  */
 function form_end(bool $ajax = true) : void {
-	global $form_id, $form_action;
+	global $form_id, $form_action, $form_open;
 
 	print '</form>' . PHP_EOL;
+
+	$form_open = false;
 
 	if ($ajax) {
 		if ($form_id == null) {
