@@ -1529,14 +1529,6 @@ function get_order_string_page(bool $increment = true) : string {
 }
 
 /**
- * Validate the redirect url provider by the HTTP_REFERER from PHP
- *
- * @param string $url     The regular expression to validate.
- * @param string $default The URL to travel to upon failure
- *
- * @return string The validated URL, or the provided $default if invalid
- */
-/**
  * Returns the form of a URL or server host that validate_redirect_url()
  * compares. An IPv6 literal, bracketed or not, becomes its canonical text form
  * so that one address written two ways matches. Any other host is only
@@ -1560,6 +1552,14 @@ function cacti_redirect_host_key(string $host) : string {
 	return (string) inet_ntop((string) inet_pton($address));
 }
 
+/**
+ * Validate the redirect url provider by the HTTP_REFERER from PHP
+ *
+ * @param string $url     The regular expression to validate.
+ * @param string $default The URL to travel to upon failure
+ *
+ * @return string The validated URL, or the provided $default if invalid
+ */
 function validate_redirect_url($url = '', $default = 'index.php') {
 	if ($url === '') {
 		return $default;
@@ -1607,7 +1607,7 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 	$srv_host = null;
 
 	if (isset($_SERVER['SERVER_NAME']) && $_SERVER['SERVER_NAME'] != '') {
-		$srv_host = $_SERVER['SERVER_NAME'];
+		$srv_host = (string) $_SERVER['SERVER_NAME'];
 
 		// an unbracketed IPv6 literal ends in a hextet, not a port
 		if (filter_var($srv_host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
@@ -1615,7 +1615,7 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 		}
 	}
 
-	if ($ref_host === null || ($srv_host !== null && cacti_redirect_host_key($ref_host) === cacti_redirect_host_key($srv_host))) {
+	if ($ref_host === null || (is_string($ref_host) && $srv_host !== null && cacti_redirect_host_key($ref_host) === cacti_redirect_host_key($srv_host))) {
 		$ref_path  = parse_url($url, PHP_URL_PATH) ?: '';
 		$ref_query = parse_url($url, PHP_URL_QUERY);
 
