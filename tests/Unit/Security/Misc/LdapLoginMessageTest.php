@@ -24,8 +24,13 @@ function ldapLoginMessageProbe() {
 	return $data;
 }
 
-test('a failed directory search shows a generic message and logs the server error', function () {
-	$case = ldapLoginMessageProbe()['search_error'];
+dataset('login paths', array(
+	'LDAP'          => array('', 'LDAP'),
+	'domain realm'  => array('domain_', 'domain realm'),
+));
+
+test('a failed directory search shows a generic message, logs the server error and counts the failure', function ($prefix) {
+	$case = ldapLoginMessageProbe()[$prefix . 'search_error'];
 
 	expect($case['error'])->toBeTrue();
 	expect($case['message'])->toBe('Access Denied!  Login Failed.');
@@ -33,42 +38,21 @@ test('a failed directory search shows a generic message and logs the server erro
 	expect($case['log'][0])->toContain('No such object: uid=ghost');
 	expect($case['lockouts'])->toBe(1);
 	expect($case['user'])->toBe(array());
-});
+})->with('login paths');
 
-test('a rejected bind shows a generic message, logs the server error and counts the failure', function () {
-	$case = ldapLoginMessageProbe()['bind_error'];
+test('a rejected bind shows a generic message, logs the server error and counts the failure', function ($prefix) {
+	$case = ldapLoginMessageProbe()[$prefix . 'bind_error'];
 
 	expect($case['error'])->toBeTrue();
 	expect($case['message'])->toBe('Access Denied!  Login Failed.');
 	expect($case['message'])->not->toContain('uid=real');
 	expect($case['log'][0])->toContain('Invalid credentials for uid=real');
 	expect($case['lockouts'])->toBe(1);
-});
+})->with('login paths');
 
 test('a successful directory login still returns the stored user', function () {
 	$case = ldapLoginMessageProbe()['success'];
 
 	expect($case['error'])->toBeFalse();
 	expect($case['user'])->toBe(array('username' => 'someone'));
-});
-
-test('a failed domain realm search shows a generic message and logs the server error', function () {
-	$case = ldapLoginMessageProbe()['domain_search_error'];
-
-	expect($case['error'])->toBeTrue();
-	expect($case['message'])->toBe('Access Denied!  Login Failed.');
-	expect($case['message'])->not->toContain('uid=ghost');
-	expect($case['log'][0])->toContain('No such object: uid=ghost');
-	expect($case['lockouts'])->toBe(1);
-	expect($case['user'])->toBe(array());
-});
-
-test('a rejected domain realm bind shows a generic message, logs the server error and counts the failure', function () {
-	$case = ldapLoginMessageProbe()['domain_bind_error'];
-
-	expect($case['error'])->toBeTrue();
-	expect($case['message'])->toBe('Access Denied!  Login Failed.');
-	expect($case['message'])->not->toContain('uid=real');
-	expect($case['log'][0])->toContain('Invalid credentials for uid=real');
-	expect($case['lockouts'])->toBe(1);
 });
