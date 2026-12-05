@@ -273,7 +273,7 @@ test('lib/poller.php hardens resource_cache_out, recursion guard, and process re
 	algo_assert_contract(
 		$pollerSrc,
 		'timeout_kill_registered_processes',
-		['if ($taskid != 0)', 'if ($pid != -1)', 'WHERE UNIX_TIMESTAMP() > UNIX_TIMESTAMP(started) + timeout', 'if (is_system_pid($proc_pid))', 'elseif (cacti_process_still_running($proc_pid, false))', 'cacti_process_kill($proc_pid);'],
+		['if ($taskid != 0)', 'if ($pid != -1)', 'WHERE UNIX_TIMESTAMP() > UNIX_TIMESTAMP(started) + timeout', 'if (is_system_pid($proc_pid))', 'elseif (cacti_process_still_running($proc_pid))', 'cacti_process_kill($proc_pid);'],
 		["if (\$taskid != '')", "if (\$pid != '')", 'FROM_UNIXTIME(started)', "posix_kill(\$r['pid']"]
 	);
 

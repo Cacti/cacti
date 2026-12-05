@@ -2605,13 +2605,11 @@ function cacti_process_executable_is_php_interpreter(string $path) : bool {
  * cacti_process_extract_php_script - extract the running PHP script path from a
  *   procfs NUL-delimited cmdline buffer.
  *
- * @param string   $cmdline   Raw /proc/<pid>/cmdline contents.
- * @param int|null $pid       Optional target PID for /proc/<pid>/cwd resolution.
- * @param string   $proc_root Procfs mount root (overridable in tests).
+ * @param string $cmdline Raw /proc/<pid>/cmdline contents.
  *
  * @return string|false Resolved script path, or false if none was found.
  */
-function cacti_process_extract_php_script(string $cmdline, ?int $pid = null, string $proc_root = '/proc') : string|false {
+function cacti_process_extract_php_script(string $cmdline) : string|false {
 	$skip_value = false;
 
 	foreach (array_slice(explode("\0", $cmdline), 1) as $argument) {
@@ -2631,18 +2629,6 @@ function cacti_process_extract_php_script(string $cmdline, ?int $pid = null, str
 		}
 
 		if (preg_match('/\.php\z/i', $argument) === 1) {
-			if ($pid !== null && !str_starts_with($argument, '/') && preg_match('/^[A-Za-z]:[\\\\\/]/', $argument) !== 1) {
-				$cwd = @readlink($proc_root . '/' . $pid . '/cwd');
-
-				if ($cwd !== false && $cwd !== '') {
-					$resolved = realpath($cwd . '/' . $argument);
-
-					if ($resolved !== false) {
-						return $resolved;
-					}
-				}
-			}
-
 			$resolved = realpath($argument);
 
 			return $resolved !== false ? $resolved : $argument;
@@ -2665,8 +2651,8 @@ function cacti_process_extract_php_script(string $cmdline, ?int $pid = null, str
 function cacti_process_cmdline_identity_matches(int $pid, string $self_cmdline, string $other_cmdline) : ?bool {
 	global $config;
 
-	$mine_script   = cacti_process_extract_php_script($self_cmdline, getmypid());
-	$theirs_script = cacti_process_extract_php_script($other_cmdline, $pid);
+	$mine_script   = cacti_process_extract_php_script($self_cmdline);
+	$theirs_script = cacti_process_extract_php_script($other_cmdline);
 
 	if ($mine_script !== false && $theirs_script !== false) {
 		if (hash_equals($mine_script, $theirs_script)) {
@@ -2760,75 +2746,14 @@ function cacti_process_identity_matches($pid) : ?bool {
 }
 
 /**
- * cacti_process_is_cacti_task - verify that a live PID belongs to a Cacti
- *   script or binary rather than an unrelated recycled system process.
- *
- * @param int    $pid       The target process ID.
- * @param string $proc_root Procfs mount root (overridable in tests).
- *
- * @return bool|null True if Cacti task, false if unrelated, null if inconclusive.
- */
-function cacti_process_is_cacti_task(int $pid, string $proc_root = '/proc') : ?bool {
-	global $config;
-
-	$cmdline = @file_get_contents($proc_root . '/' . $pid . '/cmdline');
-
-	if ($cmdline !== false && $cmdline !== '') {
-		$script = cacti_process_extract_php_script($cmdline, $pid, $proc_root);
-
-		if ($script !== false) {
-			if (isset($config['base_path']) && $config['base_path'] !== '') {
-				$base = realpath($config['base_path']);
-
-				if ($base === false) {
-					$base = rtrim($config['base_path'], '/');
-				}
-
-				return str_starts_with($script, $base . '/') || $script === $base;
-			}
-
-			return true;
-		}
-
-		$parts = explode("\0", $cmdline);
-		$argv0 = $parts[0] ?? '';
-
-		if ($argv0 !== '') {
-			if (in_array(basename($argv0), ['spine', 'cactid', 'rrdtool'], true)) {
-				return true;
-			}
-
-			if (cacti_process_executable_is_php_interpreter($argv0)) {
-				return null;
-			}
-
-			return false;
-		}
-	}
-
-	$exe = @readlink($proc_root . '/' . $pid . '/exe');
-
-	if ($exe === false || $exe === '') {
-		return null;
-	}
-
-	if (in_array(basename($exe), ['spine', 'cactid', 'rrdtool'], true)) {
-		return true;
-	}
-
-	return cacti_process_executable_is_php_interpreter($exe) ? null : false;
-}
-
-/**
  * cacti_process_still_running - determine whether a registered PID is alive and
  *   has not been shown to be recycled for an unrelated command.
  *
- * @param mixed $pid          The PID recorded in the processes table.
- * @param bool  $match_caller Require the target to match the caller's script.
+ * @param mixed $pid The PID recorded in the processes table.
  *
  * @return bool True if the PID is live and cannot be shown to be unrelated.
  */
-function cacti_process_still_running($pid, bool $match_caller = true) : bool {
+function cacti_process_still_running($pid) : bool {
 	if (!cacti_process_pid_is_valid($pid)) {
 		return false;
 	}
@@ -2840,7 +2765,7 @@ function cacti_process_still_running($pid, bool $match_caller = true) : bool {
 	}
 
 	if (is_dir('/proc/' . getmypid()) && is_dir('/proc/' . $pid)) {
-		$identity_matches = $match_caller ? cacti_process_identity_matches($pid) : cacti_process_is_cacti_task($pid);
+		$identity_matches = cacti_process_identity_matches($pid);
 
 		if ($identity_matches !== null) {
 			return $identity_matches;
@@ -3247,7 +3172,7 @@ function timeout_kill_registered_processes($tasktype = '', $taskname = '', $task
 
 			if (is_system_pid($proc_pid)) {
 				cacti_log(sprintf('WARNING: Refusing to kill registered process with a reserved system PID! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $logged_pid), false, 'POLLER');
-			} elseif (cacti_process_still_running($proc_pid, false)) {
+			} elseif (cacti_process_still_running($proc_pid)) {
 				cacti_log(sprintf('ERROR: Process killed due to timeout! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $logged_pid), false, 'POLLER');
 				cacti_process_kill($proc_pid);
 			} else {
