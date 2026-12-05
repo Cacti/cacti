@@ -5,12 +5,20 @@
     </php>
     <source>
         <include>
+            <directory suffix=".php">../lib/Lock</directory>
             <file>../lib/CactiProcessLock.php</file>
         </include>
     </source>
     <testsuites>
-        <testsuite name="Process lock coverage">
+        <testsuite name="Lock">
+            <directory>Unit/Lock</directory>
             <file>Unit/Core/CactiProcessLockTest.php</file>
+        </testsuite>
+        <testsuite name="Integration">
+            <directory>integration/Lock</directory>
+        </testsuite>
+        <testsuite name="Behaviour">
+            <directory>Behaviour/Lock</directory>
         </testsuite>
     </testsuites>
 </phpunit>
