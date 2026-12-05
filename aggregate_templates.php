@@ -362,6 +362,14 @@ function aggregate_template_edit() : void {
 			[grv('id')]
 		);
 
+		if (!cacti_sizeof($template)) {
+			html_start_box(__('Aggregate Template Does Not Exist'), '100%', false, 3, 'center', '');
+			print "<tr><td class='center'>" . __('The Aggregate Template does not exist.') . '</td></tr>';
+			html_end_box(false);
+
+			return;
+		}
+
 		$header_label = __esc('Aggregate Template [edit: %s]', $template['name']);
 	} else {
 		$header_label = __('Aggregate Template [new]');
@@ -509,12 +517,11 @@ function aggregate_template_edit() : void {
 		}
 
 		function changeTotals() {
-			var showField = $('#total').val() == '<?php print AGGREGATE_TOTAL_NONE; ?>';
+			var showField = $('#total').val() != '<?php print AGGREGATE_TOTAL_NONE; ?>';
 
 			toggleField({
 				total_type: showField,
 				total_prefix: showField,
-				order_type: showField,
 			});
 
 			changeTotalsType();

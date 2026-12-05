@@ -1,0 +1,1 @@
+Reject an invalid --graph-regex in remove_graphs.php and print the reason
