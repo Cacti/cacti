@@ -596,7 +596,7 @@ function host_export() {
 	if (cacti_sizeof($hosts)) {
 		$columns = array_keys($hosts[0]);
 
-		fputcsv($stdout, $columns);
+		cacti_csv_write_row($stdout, $columns);
 
 		foreach($hosts as $h) {
 			foreach(array_keys($h) as $hc) {
@@ -605,13 +605,7 @@ function host_export() {
 				}
 			}
 
-			foreach ($h as &$field) {
-				$field = cacti_csv_safe($field);
-			}
-
-			unset($field);
-
-			fputcsv($stdout, $h);
+			cacti_csv_write_row($stdout, $h);
 		}
 	}
 

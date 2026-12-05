@@ -110,6 +110,20 @@ jobs:
         composer install --working-dir=tests --no-interaction --prefer-dist
         (cd tests && vendor/bin/pest --bootstrap bootstrap-unit.php Unit/GraphProfileSecurityTest.php Unit/Core/CactiLogStdoutTest.php Unit/Security/Misc/FollowupSinkEscapingTest.php Unit/Database/DbCloseForgetsConnectionTest.php Unit/Security/Auth/GraphPermissionDisplayTest.php)
 
+    - name: Check CSV export hardening
+      working-directory: tests
+      run: |
+        set -euo pipefail
+        # Pest 1, which PHP 8.1 resolves to, runs only the first path given, so pass one file per run.
+        for test_file in \
+          Unit/Core/CsvSecurityHardeningTest.php \
+          Unit/CsvExportContractTest.php \
+          integration/CsvRoundTripApplicationTest.php \
+          mutation/CsvExportContractMutationTest.php \
+          mutation/CsvSecurityHardeningMutationTest.php; do
+          vendor/bin/pest --bootstrap bootstrap-unit.php "$test_file"
+        done
+
     - name: Fetch audit plugins
       run: |
         for plugin in $AUDIT_PLUGINS; do
