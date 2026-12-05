@@ -10,6 +10,10 @@ import tempfile
 import unittest
 
 
+# the field check probe runs once per scenario; develop added it for the automation rule pages
+AUTOMATION_RULE_SCENARIOS = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
+
+
 class RequestDispatchTest(unittest.TestCase):
     def test_package_change_runs_the_signed_archive_probe(self):
         self.dispatch('lib/package.php', ['MessageFormatting.php', 'PackageArchive.php', 'PackageRepositoryWorkspace.php', 'PackageImportFileStatus.php'])
@@ -28,6 +32,20 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/html_form.php', ['accessibility', 'FormHelperEscaping.php', 'SelectedItemsCoverage.php'])
         self.dispatch('tests/fixtures/Core/FormHelperEscaping.php', 'FormHelperEscaping.php')
 
+    def test_worker_change_runs_the_discovery_probe(self):
+        self.dispatch('poller_automation.php', 'discovery')
+
+    def test_criteria_change_runs_the_discovery_probe(self):
+        self.dispatch('automation_graph_rules.php', ['SelectedItemsCoverage.php', 'discovery'] + AUTOMATION_RULE_SCENARIOS)
+
+    def test_discovery_library_change_runs_the_discovery_probe(self):
+        self.dispatch('lib/api_automation.php', ['MessageFormatting.php', 'discovery'] + AUTOMATION_RULE_SCENARIOS)
+
+    def test_discovery_fixture_change_runs_the_discovery_probe(self):
+        self.dispatch('tests/fixtures/discovery_worker_ping_coverage.php', 'discovery')
+
+    def test_source_mapping_change_runs_the_discovery_probe(self):
+        self.dispatch('tests/Helpers/SourceSlice.php', 'discovery')
     def test_locale_change_runs_the_document_shell_probe(self):
         self.dispatch('include/global_languages.php', 'document_direction_probe.php')
 
@@ -129,9 +147,8 @@ class RequestDispatchTest(unittest.TestCase):
 
     def test_automation_rule_change_runs_every_field_check_scenario(self):
         # the stub records a probe's last argument, which is the scenario here
-        scenarios = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
-        self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
-        self.dispatch('automation_tree_rules.php', ['SelectedItemsCoverage.php'] + scenarios)
+        self.dispatch('lib/api_automation.php', ['MessageFormatting.php', 'discovery'] + AUTOMATION_RULE_SCENARIOS)
+        self.dispatch('automation_tree_rules.php', ['SelectedItemsCoverage.php'] + AUTOMATION_RULE_SCENARIOS)
 
     def dispatch(self, changed, expected):
         with tempfile.TemporaryDirectory() as temporary:
@@ -182,6 +199,9 @@ class RequestDispatchTest(unittest.TestCase):
             probe = repository / 'tests/Unit/fixtures/graph_group_probe.php'
             probe.parent.mkdir(parents=True, exist_ok=True)
             probe.write_text('<?php // dispatch fixture\n')
+            path = repository / 'tests/tools/run_discovery_request_coverage.sh'
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('printf "%s\\n" discovery >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
             probe = repository / 'tests/Unit/fixtures/document_direction_probe.php'
             probe.write_text('<?php // dispatch fixture\n')
             git('add', '.')

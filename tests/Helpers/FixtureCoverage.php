@@ -37,6 +37,18 @@ if ($fixtureCoveragePath !== false && $fixtureCoveragePath !== '') {
 				unset($data[$temporary]);
 			}
 		}
+
+		// Fold in line hits from child processes listed by the fixture. Merging
+		// here reuses the in-memory data; decoding this file again afterwards
+		// needs about ten times its size and exceeds the 1G coverage limit.
+		foreach ($GLOBALS['cacti_child_coverage'] ?? [] as $childPath) {
+			foreach (json_decode(file_get_contents($childPath), true, 512, JSON_THROW_ON_ERROR) as $file => $child) {
+				foreach ($child['lines'] as $line => $hits) {
+					$data[$file]['lines'][$line] = max($hits, $data[$file]['lines'][$line] ?? -2);
+				}
+			}
+			unlink($childPath);
+		}
 		file_put_contents($fixtureCoveragePath, json_encode($data, JSON_THROW_ON_ERROR));
 	});
 }
