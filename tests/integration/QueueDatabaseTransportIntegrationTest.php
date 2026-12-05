@@ -418,6 +418,18 @@ it('reaps expired leases of every queue for poller maintenance', function () {
 	expect(api_queue_reap_all())->toBe(['released' => 0, 'dead' => 0]);
 });
 
+it('keeps reaping other queues when one queue cannot be reaped', function () {
+	$this->db->exec("INSERT INTO queue_messages
+		(message_id, queue_name, topic, message_type, payload, metadata, status, reserved_until, reservation_token, attempts, max_attempts)
+		VALUES
+		('550e8400e29b41d4a716446655440050', 'Bad Queue', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'reserved', DATE_SUB(NOW(), INTERVAL 1 MINUTE), REPEAT('a', 48), 1, 5),
+		('550e8400e29b41d4a716446655440051', 'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'reserved', DATE_SUB(NOW(), INTERVAL 1 MINUTE), REPEAT('b', 48), 1, 5)");
+
+	expect(api_queue_reap_all())->toBe(['released' => 1, 'dead' => 0])
+		->and($this->db->query("SELECT status FROM queue_messages WHERE queue_name = 'reports'")->fetchColumn())->toBe('pending')
+		->and($GLOBALS['cacti_queue_test_log'])->toBe(["Unable to reap expired reservations of queue 'Bad Queue': Invalid queue queue 'Bad Queue'."]);
+});
+
 it('retries a settlement after a transient lock conflict', function (string $sqlstate, string $errno) {
 	$GLOBALS['cacti_queue_test_sleeps'] = [];
 	$GLOBALS['cacti_queue_sleeper']     = static function (int $microseconds) : void {
@@ -436,6 +448,7 @@ it('retries a settlement after a transient lock conflict', function (string $sql
 	'deadlock'                   => ['40001', '1213'],
 	'deadlock error number only' => ['HY000', '1213'],
 	'lock wait timeout'          => ['HY000', '1205'],
+	'record changed'             => ['HY000', '1020'],
 	'serialization failure'      => ['40001', '1644'],
 ]);
 

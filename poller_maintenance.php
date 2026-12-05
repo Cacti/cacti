@@ -250,7 +250,11 @@ function queue_messages_purge() : void {
 		if ($reaped['released'] > 0 || $reaped['dead'] > 0) {
 			cacti_log(sprintf('QUEUE MAINT STATS: Released:%d Expired:%d', $reaped['released'], $reaped['dead']), false, 'SYSTEM');
 		}
+	} catch (Throwable $e) {
+		cacti_log('QUEUE MAINT ERROR: ' . clean_up_lines($e->getMessage()), false, 'SYSTEM');
+	}
 
+	try {
 		$purged = api_queue_purge_all();
 
 		if ($purged['completed'] > 0 || $purged['dead'] > 0) {
