@@ -45,7 +45,7 @@ class RequestDispatchTest(unittest.TestCase):
     def test_retired_theme_cleanup_runs_for_upgrade_and_pruning_changes(self):
         for path, expected in [
                 ('install/functions.php', ['installer', 'RetiredThemeCleanup.php']),
-                ('install/upgrades/1_3_0.php', ['queue', 'RetiredThemeCleanup.php']),
+                ('install/upgrades/1_3_0.php', ['queue', 'HttpPollerActionCoverage.php', 'RetiredThemeCleanup.php']),
                 ('tests/fixtures/Installer/RetiredThemeCleanup.php', ['RetiredThemeCleanup.php'])]:
             with self.subTest(path=path):
                 self.dispatch(path, expected)
@@ -101,6 +101,12 @@ class RequestDispatchTest(unittest.TestCase):
         for path in ['scripts/ss_fping.php', 'tests/fixtures/SsFpingLostProbeCoverage.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
+
+    def test_http_poller_change_runs_the_http_action_probe(self):
+        for path in ['cmd.php', 'poller.php', 'remote_agent.php', 'lib/CactiHttpPoller.php',
+                     'tests/fixtures/Core/HttpPollerActionCoverage.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, ['ScriptServerLogMaskingCoverage.php', 'HttpPollerActionCoverage.php'] if path == 'cmd.php' else 'HttpPollerActionCoverage.php')
 
     def test_dsstats_change_runs_the_hourly_rollup_fixture(self):
         for path in ['poller_dsstats.php', 'tests/fixtures/DsstatsHourlyRollupCoverage.php']:
@@ -169,10 +175,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
-                           'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
-                           'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
-                           'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
-                           'Core/SelectedItemsCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
+                           'SsFpingLostProbeCoverage.php', 'Core/HttpPollerActionCoverage.php', 'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php', 'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php', 'Core/PageRequestIdOutput.php', 'Core/SelectedItemsCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'BoostBulkDrainCoverage.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')
