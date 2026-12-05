@@ -65,6 +65,13 @@ function poller_overlap_run(string $root, bool $asServiceUser = false) : LockPro
 }
 
 /**
+ * Starts poller.php the way cron does, without --force.
+ */
+function poller_overlap_cron_start(string $root) : LockProcess {
+	return new LockProcess([PHP_BINARY, $root . '/poller.php'], [], $root);
+}
+
+/**
  * Hands the staged cache directory to the service user, as a packaged
  * install does, and makes the log writable for it.
  */
@@ -91,7 +98,7 @@ afterEach(function () {
 	LockProcess::stopAll();
 });
 
-test('a second poller run started while one is running exits without collecting', function () {
+test('a second poller run started by cron while one is running exits without collecting', function () {
 	// Given a poller run for collector 1 that started ten seconds ago and is still running
 	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10), ('log_verbosity', '3')");
 	file_put_contents($this->root . '/log/cacti.log', '');
@@ -99,17 +106,74 @@ test('a second poller run started while one is running exits without collecting'
 	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
 	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
 
-	// When the scheduler starts poller.php again
-	$second = poller_overlap_run($this->root);
+	// When cron starts poller.php again
+	$second = poller_overlap_cron_start($this->root);
 	$status = $second->wait(120);
 
-	// Then the new run leaves with a note, records nothing and starts no collectors
+	// Then the new run says so on standard error, leaves with status 0, records nothing and starts no collectors
 	expect($status)->toBe(0)
+		->and($second->errorOutput())->toContain('Poller[1] is still running from an earlier start, exiting without collecting')
 		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('NOTE: Poller[1] is still running from an earlier start, exiting without collecting')
 		->and($second->output())->not->toContain('WARNING')
 		->and(poller_overlap_lastrun($this->db))->toBe($lastrun)
 		->and((int) $this->db->query('SELECT COUNT(*) FROM poller_time')->fetchColumn())->toBe(0)
 		->and($running->running())->toBeTrue();
+});
+
+test('a cron start refused by a running poller logs nothing at the default verbosity', function () {
+	// Given a running poller and the default log verbosity
+	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10)");
+	file_put_contents($this->root . '/log/cacti.log', '');
+	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
+	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+
+	// When cron starts poller.php again
+	$second = poller_overlap_cron_start($this->root);
+
+	// Then only standard error tells
+	expect($second->wait(120))->toBe(0)
+		->and($second->errorOutput())->toContain('Poller[1] is still running from an earlier start')
+		->and(file_get_contents($this->root . '/log/cacti.log'))->not->toContain('still running from an earlier start');
+});
+
+test('a manual forced run while another run holds the lock fails visibly', function () {
+	// Given a running poller and the default log verbosity
+	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10)");
+	file_put_contents($this->root . '/log/cacti.log', '');
+	$lastrun = poller_overlap_lastrun($this->db);
+	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
+	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+
+	// When an administrator runs poller.php --force
+	$manual = poller_overlap_run($this->root);
+	$status = $manual->wait(120);
+
+	// Then it exits with an error status, says why on standard error and in the log, and collects nothing
+	expect($status)->toBe(1)
+		->and($manual->errorOutput())->toContain('Poller[1] is still running from an earlier start, exiting without collecting')
+		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('Poller[1] is still running from an earlier start, exiting without collecting')
+		->and(poller_overlap_lastrun($this->db))->toBe($lastrun);
+});
+
+test('a poller run after the lock directory became group-writable still collects, guarded by the database lock, and warns', function () {
+	// Given a lock directory made group-writable, as by a recursive chmod g+w of the Cacti tree
+	chmod($this->cache . '/locks', 0770);
+	$before = time();
+
+	try {
+		// When poller.php starts
+		$run    = poller_overlap_run($this->root);
+		$status = $run->wait(240);
+	} finally {
+		chmod($this->cache . '/locks', 0700);
+	}
+
+	// Then it collects, says how to fix the directory and alerts the administrator
+	expect($status)->toBe(0)
+		->and((int) poller_overlap_lastrun($this->db))->toBeGreaterThanOrEqual($before)
+		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('WARNING: The run lock for poller.1 cannot use the lock directory ' . $this->cache . '/locks')
+		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('chmod g-w')
+		->and($this->db->query("SELECT COUNT(*) FROM settings WHERE name = 'run_lock_alert_unusable_poller.1'")->fetchColumn())->toEqual(1);
 });
 
 test('an overlap within a cron interval of the last start stays quiet even with a short poller interval', function () {
@@ -191,7 +255,7 @@ test('a poller start refuses to collect when its lock directory is writable by o
 	// Then it stops with an error instead of running unguarded
 	expect($status)->toBe(1)
 		->and($run->output())->toContain('ERROR: Poller[1] could not take its run lock')
-		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('is writable by group or others (mode 777)')
+		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('is writable by others (mode 777)')
 		->and(poller_overlap_lastrun($this->db))->toBeNull();
 });
 
@@ -234,7 +298,7 @@ test('a poller run guarded only by the database lock does not collect while anot
 	}
 
 	// Then it leaves without collecting
-	expect($status)->toBe(0)
+	expect($status)->toBe(1)
 		->and(poller_overlap_lastrun($this->db))->toBe($lastrun)
 		->and((int) $this->db->query('SELECT COUNT(*) FROM poller_time')->fetchColumn())->toBe(0)
 		->and($running->running())->toBeTrue();
@@ -285,7 +349,7 @@ test('a manual run as root is refused while a service-user run holds the run loc
 	}
 
 	// Then the root run leaves without collecting
-	expect($status)->toBe(0)
+	expect($status)->toBe(1)
 		->and(poller_overlap_lastrun($this->db))->toBe($lastrun)
 		->and((int) $this->db->query('SELECT COUNT(*) FROM poller_time')->fetchColumn())->toBe(0);
 })->group('root');

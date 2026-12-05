@@ -36,11 +36,12 @@ use Cacti\Lock\Wait;
  *
  * Before using the directory the backend checks it, in this order:
  * - a directory that is a symbolic link is tampering;
- * - a directory group or others can write to is tampering;
+ * - a directory anyone can write to (others write) is tampering;
  * - a directory owned by anyone but root, the running user or the service
  *   user (by default the owner of the parent directory) is tampering;
- * - a directory that cannot be created, entered or read is unusable
- *   (LockBackendFailure).
+ * - a directory its group can write to is unusable (LockBackendFailure),
+ *   as after a broad chmod g+w of the Cacti tree;
+ * - a directory that cannot be created, entered or read is unusable.
  * It then works inside the directory (chdir) after checking that it entered
  * the directory it checked, so swapping the directory path afterwards has no
  * effect. Inside, a lock path that is not a regular file is tampering, the
@@ -284,12 +285,20 @@ final class FileBackend implements LockBackend {
 	 * @param array<int|string, int> $checked
 	 */
 	private function checkOwnership(string $directory, array $checked) : void {
-		if (($checked['mode'] & 0o022) !== 0) {
-			throw new LockTampered(sprintf('The lock directory "%s" is writable by group or others (mode %o).', $directory, $checked['mode'] & 0o777));
+		$mode = $checked['mode'] & 0o777;
+
+		if (($mode & 0o002) !== 0) {
+			throw new LockTampered(sprintf('The lock directory "%s" is writable by others (mode %o).', $directory, $mode));
 		}
 
 		if (!in_array($checked['uid'], $this->owners, true)) {
 			throw new LockTampered(sprintf('The lock directory "%s" belongs to uid %d, which is neither root, the running user nor the service user.', $directory, $checked['uid']));
+		}
+
+		// Group write access is usually a broad chmod of the Cacti tree rather
+		// than an attack: the directory is not trusted, but it is not tampering.
+		if (($mode & 0o020) !== 0) {
+			throw new LockBackendFailure(sprintf('The lock directory "%s" is writable by its group (mode %o); remove that with chmod g-w.', $directory, $mode));
 		}
 	}
 
