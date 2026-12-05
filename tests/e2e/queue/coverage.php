@@ -261,6 +261,15 @@ foreach (['--help', '-H', '-h'] as $flag) {
 	queue_coverage_cli('queue_worker.php', [$flag], 0, 'usage: queue_worker.php');
 }
 
+// The bin/cacti console maps its queue commands to the two scripts.
+foreach (['queue:admin' => 'Cacti Queue Administrator, Version', 'queue:worker' => 'Cacti Queue Worker, Version'] as $command => $banner) {
+	[$exit, $output] = queue_coverage_run([PHP_BINARY, 'bin/cacti', $command, '--version']);
+
+	if ($exit !== 0 || !str_contains($output, $banner)) {
+		queue_coverage_fail("bin/cacti $command --version exited $exit: $output");
+	}
+}
+
 // A worker stopped by SIGTERM or SIGINT while it waits for work.
 $db->exec('DELETE FROM queue_messages');
 
