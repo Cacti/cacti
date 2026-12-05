@@ -11,6 +11,20 @@ on:
       - 'lib/HtmlSanitizer/**'
       - 'tests/phpunit-html-sanitizer.xml'
       - 'tests/Unit/HtmlSanitizer/**'
+      - 'tests/Behaviour/HtmlSanitizer/**'
+      - 'tests/integration/HtmlSanitizerPageIntegrationTest.php'
+      - 'tests/e2e/html_sanitizer_docker.sh'
+      - 'tests/e2e/html_sanitizer/**'
+      - 'lib/auth.php'
+      - 'user_admin.php'
+      - 'auth_resetpassword.php'
+      - 'lib/functions.php'
+      - 'include/global_settings.php'
+      - 'tests/fixtures/Core/AccountEmailTemplates.php'
+      - 'tests/fixtures/Core/MailerTextPart.php'
+      - 'tests/e2e/Dockerfile'
+      - 'tests/e2e/docker-compose.yml'
+      - 'tests/e2e/entrypoint.sh'
   pull_request:
     branches: [develop]
     paths:
@@ -21,6 +35,20 @@ on:
       - 'lib/HtmlSanitizer/**'
       - 'tests/phpunit-html-sanitizer.xml'
       - 'tests/Unit/HtmlSanitizer/**'
+      - 'tests/Behaviour/HtmlSanitizer/**'
+      - 'tests/integration/HtmlSanitizerPageIntegrationTest.php'
+      - 'tests/e2e/html_sanitizer_docker.sh'
+      - 'tests/e2e/html_sanitizer/**'
+      - 'lib/auth.php'
+      - 'user_admin.php'
+      - 'auth_resetpassword.php'
+      - 'lib/functions.php'
+      - 'include/global_settings.php'
+      - 'tests/fixtures/Core/AccountEmailTemplates.php'
+      - 'tests/fixtures/Core/MailerTextPart.php'
+      - 'tests/e2e/Dockerfile'
+      - 'tests/e2e/docker-compose.yml'
+      - 'tests/e2e/entrypoint.sh'
   workflow_dispatch:
 
 permissions:
@@ -66,6 +94,9 @@ jobs:
             --coverage-text \
             --min=100
 
+      - name: Run the behaviour scenarios
+        run: include/vendor/bin/pest --configuration=tests/phpunit-html-sanitizer.xml --testsuite=Behaviour
+
       # Mutants inside constant arrays are reported as uncovered because a
       # constant declaration is not an executable line, so only covered
       # mutants are scored; the registry tables are pinned by their own tests.
@@ -80,3 +111,25 @@ jobs:
             --mutate \
             --covered-only \
             --min=100
+
+  integration:
+    name: HTML sanitizer through the real pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP 8.3 dependencies
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.3'
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          dependency-mode: locked-html-sanitizer-integration
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Sanitize stored markup through Apache, PHP and MariaDB
+        run: bash tests/e2e/html_sanitizer_docker.sh

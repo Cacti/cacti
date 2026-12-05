@@ -685,7 +685,7 @@ function form_save() : void {
 
 				if ($save['id'] == 0) {
 					if ($reset_link_created && $save['email_address'] && read_config_option('secnotify_newuser') == 'on') {
-						$body = str_replace($search, $replacement, read_config_option('secnotify_newuser_message'));
+						$body = \Cacti\HtmlSanitizer\FragmentPolicy::AccountEmail->renderTemplate((string) read_config_option('secnotify_newuser_message'), array_combine($search, $replacement));
 
 						send_mail($save['email_address'], null, read_config_option('secnotify_newuser_subject'), $body, [], [],  true);
 					}
@@ -693,7 +693,7 @@ function form_save() : void {
 
 				if ($save['id'] > 0) {
 					if ($reset_link_created && $save['email_address'] && read_config_option('secnotify_chpass') == 'on') {
-						$body = str_replace($search, $replacement, read_config_option('secnotify_chpass_message'));
+						$body = \Cacti\HtmlSanitizer\FragmentPolicy::AccountEmail->renderTemplate((string) read_config_option('secnotify_chpass_message'), array_combine($search, $replacement));
 
 						send_mail($save['email_address'], null, read_config_option('secnotify_chpass_subject'), $body, [], [],  true);
 					}
