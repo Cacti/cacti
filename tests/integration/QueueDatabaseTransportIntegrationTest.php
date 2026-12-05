@@ -90,7 +90,7 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-	unset($GLOBALS['cacti_queue_log_writer'], $GLOBALS['cacti_queue_test_log']);
+	unset($GLOBALS['cacti_queue_log_writer'], $GLOBALS['cacti_queue_test_log'], $GLOBALS['cacti_queue_sleeper'], $GLOBALS['cacti_queue_test_sleeps']);
 
 	if (isset($this->other) && $this->other instanceof PDO && $this->other->inTransaction()) {
 		$this->other->rollBack();
@@ -270,7 +270,8 @@ it('fails closed when persistence or claim database operations fail', function (
 	$this->db->exec('DROP TABLE queue_messages');
 
 	expect(fn () => $transport->send(queue_test_envelope([])))->toThrow(RuntimeException::class, 'persist')
-		->and(fn () => $transport->get())->toThrow(RuntimeException::class, 'reap expired');
+		->and(fn () => $transport->get())->toThrow(RuntimeException::class, 'claim')
+		->and(fn () => $transport->reapExpired())->toThrow(RuntimeException::class, 'reap expired');
 });
 
 it('fails closed when claiming or releasing a lease is refused', function () {
@@ -284,7 +285,9 @@ it('fails closed when claiming or releasing a lease is refused', function () {
 	$this->db->exec("UPDATE queue_messages SET status = 'reserved', reserved_until = DATE_SUB(NOW(), INTERVAL 1 SECOND), attempts = 1, max_attempts = 2");
 	$this->db->exec("CREATE TRIGGER queue_fail_pending BEFORE UPDATE ON queue_messages FOR EACH ROW
 		BEGIN IF NEW.status = 'pending' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'release refused'; END IF; END");
-	expect(fn () => $transport->get())->toThrow(RuntimeException::class, 'release expired');
+	expect(fn () => $transport->reapExpired())->toThrow(RuntimeException::class, 'reap expired')
+		->and($this->db->inTransaction())->toBeFalse()
+		->and($this->db->query('SELECT status FROM queue_messages')->fetchColumn())->toBe('reserved');
 });
 
 it('fails closed when queue diagnostics cannot be read', function () {
@@ -316,13 +319,270 @@ it('reclaims an expired lease and reaps it after exhausting attempts', function 
 	$transport->send(queue_test_envelope([], 50, 2));
 	queue_test_messages($transport->get());
 	$this->db->exec('UPDATE queue_messages SET reserved_until = DATE_SUB(NOW(), INTERVAL 1 SECOND)');
+	expect($transport->reapExpired())->toBe(['released' => 1, 'dead' => 0]);
 	$reclaimed = queue_test_messages($transport->get());
 	expect($reclaimed)->toHaveCount(1)
 		->and($reclaimed[0]->last(CactiQueueReceiptStamp::class)->attempt())->toBe(2);
 
 	$this->db->exec('UPDATE queue_messages SET reserved_until = DATE_SUB(NOW(), INTERVAL 1 SECOND)');
+	expect($transport->reapExpired())->toBe(['released' => 0, 'dead' => 1])
+		->and($this->db->query('SELECT status, last_error FROM queue_messages')->fetch(PDO::FETCH_ASSOC))
+		->toMatchArray(['status' => 'dead', 'last_error' => 'Visibility lease expired after the maximum delivery attempts.']);
+});
+
+it('leaves expired leases to the reaper instead of reclaiming them on every claim', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+	queue_test_messages($transport->get());
+	$this->db->exec('UPDATE queue_messages SET reserved_until = DATE_SUB(NOW(), INTERVAL 1 SECOND)');
+
 	expect(queue_test_messages($transport->get()))->toBe([])
-		->and($this->db->query('SELECT status FROM queue_messages')->fetchColumn())->toBe('dead');
+		->and($this->db->query('SELECT status FROM queue_messages')->fetchColumn())->toBe('reserved');
+});
+
+it('reaps only expired leases of its own queue, oldest id first and up to the limit', function () {
+	$this->db->exec("INSERT INTO queue_messages
+		(message_id, queue_name, topic, message_type, payload, metadata, status, reserved_until, reservation_token, attempts, max_attempts)
+		VALUES
+		('550e8400e29b41d4a716446655440020', 'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'reserved', DATE_SUB(NOW(), INTERVAL 1 MINUTE), REPEAT('a', 48), 1, 5),
+		('550e8400e29b41d4a716446655440021', 'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'reserved', DATE_SUB(NOW(), INTERVAL 1 MINUTE), REPEAT('b', 48), 5, 5),
+		('550e8400e29b41d4a716446655440022', 'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'reserved', DATE_SUB(NOW(), INTERVAL 1 MINUTE), REPEAT('c', 48), 1, 5),
+		('550e8400e29b41d4a716446655440023', 'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'reserved', DATE_ADD(NOW(), INTERVAL 1 MINUTE), REPEAT('d', 48), 1, 5),
+		('550e8400e29b41d4a716446655440024', 'discovery', 'discovery.run', 'CactiQueueMessage', '{}', '{}', 'reserved', DATE_SUB(NOW(), INTERVAL 1 MINUTE), REPEAT('e', 48), 1, 5),
+		('550e8400e29b41d4a716446655440025', 'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'pending', NULL, NULL, 0, 5)");
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$status    = fn () : array => $this->db->query('SELECT message_id, status, reservation_token, reserved_until IS NULL AS cleared FROM queue_messages ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+
+	expect($transport->reapExpired(2))->toBe(['released' => 1, 'dead' => 1])
+		->and(array_column($status(), 'status'))->toBe(['pending', 'dead', 'reserved', 'reserved', 'reserved', 'pending'])
+		->and($status()[0]['reservation_token'])->toBeNull()
+		->and((int) $status()[0]['cleared'])->toBe(1)
+		->and($transport->reapExpired())->toBe(['released' => 1, 'dead' => 0])
+		->and(array_column($status(), 'status'))->toBe(['pending', 'dead', 'pending', 'reserved', 'reserved', 'pending'])
+		->and($transport->reapExpired(0))->toBe(['released' => 0, 'dead' => 0]);
+});
+
+it('skips a reservation another session holds while reaping', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope(['n' => 1]));
+	$transport->send(queue_test_envelope(['n' => 2]));
+	queue_test_messages($transport->get());
+	queue_test_messages($transport->get());
+	$this->db->exec('UPDATE queue_messages SET reserved_until = DATE_SUB(NOW(), INTERVAL 1 SECOND)');
+
+	$this->db->exec('SET SESSION innodb_lock_wait_timeout = 1');
+	$this->other = new PDO($this->dsn, $this->username, $this->password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+	$this->other->beginTransaction();
+	$first = (int) $this->db->query('SELECT MIN(id) FROM queue_messages')->fetchColumn();
+	$this->other->query("SELECT id FROM queue_messages WHERE id = $first FOR UPDATE")->fetchAll();
+
+	$started = microtime(true);
+
+	expect($transport->reapExpired())->toBe(['released' => 1, 'dead' => 0])
+		->and(microtime(true) - $started)->toBeLessThan(1.0)
+		->and($this->db->query("SELECT status FROM queue_messages WHERE id = $first")->fetchColumn())->toBe('reserved');
+});
+
+it('reaps expired leases of every queue for poller maintenance', function () {
+	$this->db->exec("INSERT INTO queue_messages
+		(message_id, queue_name, topic, message_type, payload, metadata, status, reserved_until, reservation_token, attempts, max_attempts)
+		VALUES
+		('550e8400e29b41d4a716446655440030', 'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'reserved', DATE_SUB(NOW(), INTERVAL 1 MINUTE), REPEAT('a', 48), 1, 5),
+		('550e8400e29b41d4a716446655440031', 'discovery', 'discovery.run', 'CactiQueueMessage', '{}', '{}', 'reserved', DATE_SUB(NOW(), INTERVAL 1 MINUTE), REPEAT('b', 48), 1, 1),
+		('550e8400e29b41d4a716446655440032', 'discovery', 'discovery.run', 'CactiQueueMessage', '{}', '{}', 'reserved', DATE_ADD(NOW(), INTERVAL 1 MINUTE), REPEAT('c', 48), 1, 1)");
+
+	expect(api_queue_reap_all())->toBe(['released' => 1, 'dead' => 1])
+		->and(api_queue_reap_all())->toBe(['released' => 0, 'dead' => 0]);
+
+	$this->db->exec('DROP TABLE queue_messages');
+
+	expect(api_queue_reap_all())->toBe(['released' => 0, 'dead' => 0]);
+});
+
+it('retries a settlement after a transient lock conflict', function (string $sqlstate, string $errno) {
+	$GLOBALS['cacti_queue_test_sleeps'] = [];
+	$GLOBALS['cacti_queue_sleeper']     = static function (int $microseconds) : void {
+		$GLOBALS['cacti_queue_test_sleeps'][] = $microseconds;
+	};
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+	$message = queue_test_messages($transport->get())[0];
+	queue_test_fail_updates($this->db, 'completed', $sqlstate, $errno, 2);
+
+	$transport->ack($message);
+
+	expect($this->db->query('SELECT status FROM queue_messages')->fetchColumn())->toBe('completed')
+		->and($GLOBALS['cacti_queue_test_sleeps'])->toHaveCount(2);
+})->with([
+	'deadlock'                   => ['40001', '1213'],
+	'deadlock error number only' => ['HY000', '1213'],
+	'lock wait timeout'          => ['HY000', '1205'],
+	'serialization failure'      => ['40001', '1644'],
+]);
+
+it('gives up after bounded retries with a transient error instead of a stale receipt', function () {
+	$GLOBALS['cacti_queue_test_sleeps'] = [];
+	$GLOBALS['cacti_queue_sleeper']     = static function (int $microseconds) : void {
+		$GLOBALS['cacti_queue_test_sleeps'][] = $microseconds;
+	};
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+	$message = queue_test_messages($transport->get())[0];
+	queue_test_fail_updates($this->db, 'completed', '40001', '1213', 99);
+
+	try {
+		$transport->ack($message);
+		$error = null;
+	} catch (Throwable $e) {
+		$error = $e;
+	}
+
+	expect($error)->toBeInstanceOf(CactiQueueTransientException::class)
+		->and($error->getMessage())->toBe('Unable to acknowledge the queue message.')
+		->and($error->getPrevious())->toBeInstanceOf(PDOException::class)
+		->and($GLOBALS['cacti_queue_test_sleeps'])->toHaveCount(4)
+		->and($this->db->query('SELECT status FROM queue_messages')->fetchColumn())->toBe('reserved');
+});
+
+it('retries claims, rejections, renewals and dead-lettering after a deadlock', function () {
+	$GLOBALS['cacti_queue_test_sleeps'] = [];
+	$GLOBALS['cacti_queue_sleeper']     = static function (int $microseconds) : void {
+		$GLOBALS['cacti_queue_test_sleeps'][] = $microseconds;
+	};
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([], 50, 2));
+
+	queue_test_fail_updates($this->db, 'reserved', '40001', '1213', 1);
+	$message = queue_test_messages($transport->get())[0];
+	expect($this->db->inTransaction())->toBeFalse();
+
+	$this->db->exec('DROP TRIGGER queue_test_fail');
+	queue_test_fail_updates($this->db, 'reserved', '40001', '1213', 1);
+	$transport->touch($message, 120);
+
+	$this->db->exec('DROP TRIGGER queue_test_fail');
+	queue_test_fail_updates($this->db, 'pending', '40001', '1213', 1);
+	$transport->reject($message);
+
+	$this->db->exec('UPDATE queue_messages SET available_at = NOW()');
+	$this->db->exec('DROP TRIGGER queue_test_fail');
+	$again = queue_test_messages($transport->get())[0];
+	queue_test_fail_updates($this->db, 'dead', '40001', '1213', 1);
+	$transport->reject($again);
+
+	$this->db->exec('DROP TRIGGER queue_test_fail');
+	$transport->send(queue_test_envelope([], 50, 2));
+	$this->db->exec("UPDATE queue_messages SET status = 'reserved', reservation_token = REPEAT('f', 48), reserved_until = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE status = 'pending'");
+	queue_test_fail_updates($this->db, 'pending', '40001', '1213', 1);
+
+	expect($transport->reapExpired())->toBe(['released' => 1, 'dead' => 0])
+		->and($this->db->query('SELECT status FROM queue_messages ORDER BY id')->fetchAll(PDO::FETCH_COLUMN))->toBe(['dead', 'pending'])
+		->and($GLOBALS['cacti_queue_test_sleeps'])->toHaveCount(5)
+		->and($this->db->inTransaction())->toBeFalse();
+});
+
+it('reports a non-transient settlement failure without retrying it', function () {
+	$GLOBALS['cacti_queue_test_sleeps'] = [];
+	$GLOBALS['cacti_queue_sleeper']     = static function (int $microseconds) : void {
+		$GLOBALS['cacti_queue_test_sleeps'][] = $microseconds;
+	};
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+	$message = queue_test_messages($transport->get())[0];
+	queue_test_fail_updates($this->db, 'completed', '45000', '1644', 99);
+
+	expect(fn () => $transport->ack($message))->toThrow(RuntimeException::class, 'Unable to acknowledge the queue message.')
+		->and($GLOBALS['cacti_queue_test_sleeps'])->toBe([]);
+});
+
+it('does not retry inside a transaction the caller opened', function () {
+	$GLOBALS['cacti_queue_test_sleeps'] = [];
+	$GLOBALS['cacti_queue_sleeper']     = static function (int $microseconds) : void {
+		$GLOBALS['cacti_queue_test_sleeps'][] = $microseconds;
+	};
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+	$message = queue_test_messages($transport->get())[0];
+	queue_test_fail_updates($this->db, 'completed', '40001', '1213', 1);
+	$this->db->beginTransaction();
+
+	expect(fn () => $transport->ack($message))->toThrow(CactiQueueTransientException::class)
+		->and($GLOBALS['cacti_queue_test_sleeps'])->toBe([])
+		->and($this->db->inTransaction())->toBeTrue();
+
+	$this->db->rollBack();
+});
+
+it('raises database errors on a connection in silent error mode and restores the mode', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+	$message = queue_test_messages($transport->get())[0];
+	queue_test_fail_updates($this->db, 'completed', '45000', '1644', 99);
+	$this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
+
+	try {
+		expect(fn () => $transport->ack($message))->toThrow(RuntimeException::class, 'Unable to acknowledge')
+			->and($this->db->getAttribute(PDO::ATTR_ERRMODE))->toBe(PDO::ERRMODE_SILENT);
+	} finally {
+		$this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	}
+});
+
+it('drains a queue with concurrent workers without failed acknowledgements', function () {
+	$messages = 300;
+	$workers  = 6;
+	$this->db->exec('DROP TABLE IF EXISTS queue_test_handled');
+	$this->db->exec('CREATE TABLE queue_test_handled (n int NOT NULL, worker int NOT NULL) ENGINE=InnoDB');
+
+	$transport = new CactiDatabaseQueueTransport('reports', 300);
+
+	for ($n = 0; $n < $messages; $n++) {
+		$transport->send(queue_test_envelope(['n' => $n], $n % 3 * 10));
+	}
+
+	// Expired reservations give the reapers work while the workers acknowledge.
+	$this->db->exec("UPDATE queue_messages SET status = 'reserved', attempts = 1, reservation_token = REPEAT('e', 48), reserved_until = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id % 5 = 0");
+	$this->db->exec("UPDATE queue_messages SET attempts = max_attempts WHERE id % 25 = 0");
+	$exhausted = (int) $this->db->query("SELECT COUNT(*) FROM queue_messages WHERE attempts = max_attempts")->fetchColumn();
+
+	$processes = [];
+
+	for ($worker = 1; $worker <= $workers; $worker++) {
+		$process = proc_open([PHP_BINARY, __DIR__ . '/fixtures/queue_worker_process.php', (string) $worker], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		expect($process)->toBeResource();
+		$processes[] = [$process, $pipes];
+	}
+
+	$summaries = [];
+
+	foreach ($processes as [$process, $pipes]) {
+		$output = stream_get_contents($pipes[1]);
+		$errors = stream_get_contents($pipes[2]);
+		fclose($pipes[1]);
+		fclose($pipes[2]);
+		$summaries[] = ['exit' => proc_close($process), 'summary' => json_decode((string) $output, true), 'errors' => $errors];
+	}
+
+	try {
+		$handled = $this->db->query('SELECT COUNT(*) AS handled, COUNT(DISTINCT n) AS distinct_n FROM queue_test_handled')->fetch(PDO::FETCH_ASSOC);
+		$status  = $this->db->query('SELECT status, COUNT(*) AS messages FROM queue_messages GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
+		$retries = (int) $this->db->query("SELECT COUNT(*) FROM queue_messages WHERE status = 'completed' AND attempts > 2")->fetchColumn();
+
+		foreach ($summaries as $result) {
+			expect($result['exit'])->toBe(0, $result['errors'])
+				->and($result['summary']['failed'])->toBeFalse()
+				->and($result['summary']['left'])->toBe(0)
+				->and($result['summary']['log'])->each->toStartWith('Queue reaper released');
+		}
+
+		expect(array_sum(array_map(fn (array $result) : int => $result['summary']['handled'], $summaries)))->toBe($messages - $exhausted)
+			->and((int) $handled['handled'])->toBe($messages - $exhausted)
+			->and((int) $handled['distinct_n'])->toBe($messages - $exhausted)
+			->and($status)->toEqual(['completed' => $messages - $exhausted, 'dead' => $exhausted])
+			->and($retries)->toBe(0);
+	} finally {
+		$this->db->exec('DROP TABLE queue_test_handled');
+	}
 });
 
 it('purges terminal rows across queues in bounded maintenance batches', function () {
@@ -509,6 +769,29 @@ it('ignores a rollback when no claim transaction is open', function () {
 
 	expect($this->db->inTransaction())->toBeFalse();
 });
+
+/**
+ * Make updates that set a status fail with a database error a number of
+ * times. The countdown lives in a session variable of the test connection.
+ *
+ * @param PDO    $db       The test connection
+ * @param string $status   The new status whose updates fail
+ * @param string $sqlstate The SQLSTATE to raise
+ * @param string $errno    The server error number to raise
+ * @param int    $times    How many updates fail before they succeed
+ *
+ * @return void
+ */
+function queue_test_fail_updates(PDO $db, string $status, string $sqlstate, string $errno, int $times) : void {
+	$db->exec('SET @queue_test_failures = ' . $times);
+	$db->exec("CREATE TRIGGER queue_test_fail BEFORE UPDATE ON queue_messages FOR EACH ROW
+		BEGIN
+			IF NEW.status = '$status' AND @queue_test_failures > 0 THEN
+				SET @queue_test_failures = @queue_test_failures - 1;
+				SIGNAL SQLSTATE '$sqlstate' SET MYSQL_ERRNO = $errno, MESSAGE_TEXT = 'injected database error';
+			END IF;
+		END");
+}
 
 /**
  * Return the queue_messages definition from cacti.sql.
