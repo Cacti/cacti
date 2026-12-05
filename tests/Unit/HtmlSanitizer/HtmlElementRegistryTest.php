@@ -168,13 +168,6 @@ it('lists the elements that are removed whatever the policy says', function (): 
 	expect(HtmlElementRegistry::ALWAYS_REMOVED)->toBe(['math', 'plaintext', 'script', 'style', 'svg']);
 });
 
-it('lists the elements excluded from trusted markup', function (): void {
-	expect(HtmlElementRegistry::TRUSTED_EXCLUDED)->toBe([
-		'base', 'body', 'embed', 'head', 'html', 'iframe', 'link', 'math', 'meta', 'noscript', 'object',
-		'script', 'slot', 'style', 'svg', 'template', 'title',
-	]);
-});
-
 it('lists the safe global attributes', function (): void {
 	expect(HtmlElementRegistry::SAFE_GLOBAL_ATTRIBUTES)->toBe(['dir', 'lang', 'role', 'title', 'translate']);
 });

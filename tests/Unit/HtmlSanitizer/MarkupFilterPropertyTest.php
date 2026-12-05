@@ -14,6 +14,7 @@
 
 declare(strict_types = 1);
 
+use Cacti\HtmlSanitizer\HtmlElementRegistry;
 use Cacti\HtmlSanitizer\MarkupFilter;
 use Cacti\HtmlSanitizer\SanitizerPolicy;
 use Cacti\HtmlSanitizer\UrlRule;
@@ -78,7 +79,27 @@ function html_sanitizer_property_inputs(): array {
 		$inputs['corpus: ' . $name] = [$input];
 	}
 
+	// The broad policy keeps meta, so its refresh URL is checked like href.
+	$inputs['meta refresh to a script URL'] = ['<meta http-equiv="refresh" content="0; url=JaVa&#x09;script:alert(1)"><meta http-equiv="refresh" content="0; url=https://example.com/">'];
+
 	return $inputs + html_sanitizer_generated_inputs(200);
+}
+
+/**
+ * A policy far looser than any Cacti uses: every registry element with every
+ * registry attribute, relative URLs allowed, so the properties are checked
+ * where the policy itself filters least.
+ */
+function html_sanitizer_broad_policy(): SanitizerPolicy {
+	$policy = (new SanitizerPolicy())
+		->withNavigationUrls(new UrlRule(['http', 'https', 'mailto'], relative: true))
+		->withResourceUrls(new UrlRule(['http', 'https'], relative: true));
+
+	foreach (array_keys(HtmlElementRegistry::ELEMENTS) as $element) {
+		$policy = $policy->keepElement($element, ...HtmlElementRegistry::attributesFor($element));
+	}
+
+	return $policy->unwrapElement('html')->unwrapElement('body');
 }
 
 it('has at least two hundred property inputs', function (): void {
@@ -86,7 +107,7 @@ it('has at least two hundred property inputs', function (): void {
 });
 
 it('is idempotent and never emits script, event handlers or script URLs', function (string $input): void {
-	foreach ([html_sanitizer_corpus_policy(), SanitizerPolicy::trustedMarkup()->withNavigationUrls(new UrlRule(['http', 'https', 'mailto'], relative: true))->withResourceUrls(new UrlRule(['http', 'https'], relative: true))] as $policy) {
+	foreach ([html_sanitizer_corpus_policy(), html_sanitizer_broad_policy()] as $policy) {
 		$sanitizer = new MarkupFilter($policy);
 		$once      = $sanitizer->clean($input);
 
@@ -103,9 +124,9 @@ it('is idempotent and never emits script, event handlers or script URLs', functi
 			foreach ($attributes as [, $name, $value]) {
 				expect(str_starts_with($name, 'on'))->toBeFalse();
 
-				// Only URL-valued attributes are navigated; the trusted markup policy
+				// Only URL-valued attributes are navigated; the broad policy
 				// deliberately keeps text attributes such as id or style verbatim.
-				if (in_array($name, ['href', 'src', 'srcset', 'imagesrcset', 'xlink:href', 'action', 'formaction', 'cite', 'poster', 'data'], true)) {
+				if (in_array($name, ['href', 'src', 'srcset', 'imagesrcset', 'xlink:href', 'action', 'formaction', 'cite', 'poster', 'data', 'content'], true)) {
 					$decoded = strtolower(preg_replace('/[\s\x00-\x1F\x7F]+/u', '', html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
 
 					expect($decoded)->not->toContain('javascript:');

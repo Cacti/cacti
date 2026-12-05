@@ -21,9 +21,8 @@ namespace Cacti\HtmlSanitizer;
  *
  * `new SanitizerPolicy()` keeps nothing: every element is removed with its
  * content and only top-level text survives. Start from safeDefaults() for
- * administrator-written fragments, or from trustedMarkup() for markup Cacti
- * itself produces. Every modifier returns a new instance; element, attribute,
- * scheme and host names are stored in ASCII lower case.
+ * administrator-written fragments. Every modifier returns a new instance;
+ * element, attribute, scheme and host names are stored in ASCII lower case.
  *
  * Some rules hold whatever the policy says (see MarkupFilter): event handler
  * attributes and srcdoc are never emitted, script, plaintext, style, svg and
@@ -99,28 +98,6 @@ final readonly class SanitizerPolicy {
 
 		foreach (HtmlElementRegistry::SAFE_ELEMENTS as $element => $attributes) {
 			$policy = $policy->keepElement($element, ...HtmlElementRegistry::SAFE_GLOBAL_ATTRIBUTES, ...$attributes);
-		}
-
-		return $policy->unwrapElement('html')->unwrapElement('body');
-	}
-
-	/**
-	 * A policy for markup Cacti produces itself: every registry element except
-	 * HtmlElementRegistry::TRUSTED_EXCLUDED, each with every registry
-	 * attribute it supports; html and body are unwrapped for the reason
-	 * given at safeDefaults().
-	 *
-	 * It keeps style, id, class and forms, so it does not protect against CSS
-	 * injection, DOM clobbering or a look-alike login form. Never use it for
-	 * markup a user or administrator typed.
-	 */
-	public static function trustedMarkup(): self {
-		$policy = new self();
-
-		foreach (array_keys(HtmlElementRegistry::ELEMENTS) as $element) {
-			if (!in_array($element, HtmlElementRegistry::TRUSTED_EXCLUDED, true)) {
-				$policy = $policy->keepElement($element, ...HtmlElementRegistry::attributesFor($element));
-			}
 		}
 
 		return $policy->unwrapElement('html')->unwrapElement('body');
