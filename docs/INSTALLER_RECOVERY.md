@@ -9,9 +9,11 @@ For a source checkout, select the supported PHP and Node versions through
 production Composer dependencies, checks their platform requirements, and
 builds the locked frontend assets. Run preparation before deploying the tree;
 the web-server account does not need write access to application code.
-The shared installer preflight checks the PHP runtime, extensions, the version
-and directory of every package in `composer.lock`, Composer's platform check,
-the autoloader, and core frontend assets. A vendor tree installed with
+The shared installer preflight checks the PHP runtime and extensions, that
+`composer.lock` was written for this `composer.json` and locks every package it
+requires, that every locked package is installed at its locked version in a
+non-empty directory holding the first file or class its autoload map names,
+Composer's platform check, the autoloader, and core frontend assets. A vendor tree installed with
 `--ignore-platform-reqs` has no platform check; when everything else matches
 `composer.lock` the preflight reports this as a warning, because the platform
 requirements of the locked packages were then not verified. Run

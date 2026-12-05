@@ -106,11 +106,16 @@ test('shipped schema parser accounts for every shipped table', function () {
 
 beforeEach(function () {
 	$this->preflightRoot = sys_get_temp_dir() . '/cacti-preflight-' . bin2hex(random_bytes(8));
-	$files               = ['composer.json'   => json_encode(['config' => ['platform' => ['php' => '8.3.0']], 'require' => ['ext-json' => '*', 'php' => '^8.3']]),
-		'composer.lock'                          => '{"packages":[{"name":"test/package","version":"1.0"}]}',
-		'include/vendor/composer/installed.json' => '{"packages":[{"name":"test/package","version":"1.0","install-path":"../test/package"}]}',
-		'include/vendor/test/package/src.php'    => '<?php',
-		'include/vendor/autoload.php'            => '<?php return true;', 'include/vendor/composer/platform_check.php' => '<?php return true;'];
+	$files               = ['composer.json'   => json_encode(['config' => ['platform' => ['php' => '8.3.0']], 'require' => ['ext-json' => '*', 'php' => '^8.3', 'test/package' => '^1.0']]),
+		'include/vendor/composer/installed.json'  => json_encode(['packages' => [preflight_installed_package()]]),
+		'include/vendor/test/package/src/Thing.php' => '<?php namespace Fixture\\Package; final class Thing {}',
+		'include/vendor/test/package/absent/Nothing.php' => '<?php // declares no class',
+		'include/vendor/test/package/helpers.php' => '<?php',
+		'include/vendor/test/package/nested/readme.php' => '<?php // not a class file',
+		'include/vendor/test/package/nested/lower/Skipped.php' => '<?php // not a namespace directory',
+		'include/vendor/test/package/nested/Inner/Deep.php' => '<?php namespace Fixture\\Nested\\Inner; interface Deep {}',
+		'include/vendor/test/package/broken/Broken.php' => '<?php namespace Fixture\\Broken; class Broken extends \\Fixture\\Missing\\Base {}',
+		'include/vendor/composer/platform_check.php' => '<?php return true;'];
 
 	foreach (['jquery', 'jquery-ui', 'htmx', 'purify', 'select2', 'jquery.tablesorter', 'd3', 'billboard', 'pace', 'big', 'lzjs', 'screenfull', 'jstree', 'jquery.tablesorter.widgets', 'jquery.tablesorter.pager'] as $asset) {
 		$files['include/js/' . $asset . '.js'] = '// asset';
@@ -137,7 +142,33 @@ beforeEach(function () {
 		}
 		file_put_contents($path, $contents);
 	}
+	file_put_contents($this->preflightRoot . '/include/vendor/autoload.php', <<<'PHP'
+		<?php
+		spl_autoload_register(static function (string $class) : void {
+			foreach (['Fixture\\Package\\' => '/test/package/src/', 'Fixture\\Nested\\' => '/test/package/nested/', 'Fixture\\Broken\\' => '/test/package/broken/'] as $prefix => $dir) {
+				$file = __DIR__ . $dir . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+
+				if (str_starts_with($class, $prefix) && is_file($file)) {
+					require_once $file;
+				}
+			}
+		});
+
+		return true;
+		PHP);
+	preflight_write_lock($this->preflightRoot, [['name' => 'test/package', 'version' => '1.0']]);
 });
+
+/** The installed.json entry Composer writes for the fixture package. */
+function preflight_installed_package(array $autoload = ['psr-4' => ['Fixture\\Package\\' => 'src/'], 'files' => ['helpers.php']]) : array {
+	return ['name' => 'test/package', 'version' => '1.0', 'install-path' => '../test/package', 'autoload' => $autoload];
+}
+
+/** Write composer.lock for the fixture's composer.json, as Composer would. */
+function preflight_write_lock(string $root, array $packages) : void {
+	$composer = json_decode(file_get_contents($root . '/composer.json'), true);
+	file_put_contents($root . '/composer.lock', json_encode(['content-hash' => DependencyPreflight::contentHash($composer), 'packages' => $packages]));
+}
 
 afterEach(function () {
 	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($this->preflightRoot, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
@@ -170,6 +201,7 @@ test('preflight reports runtime, extension, vendor and asset failures before loa
 
 test('preflight requires pcntl only for the CLI SAPI, as Composer does', function () {
 	file_put_contents($this->preflightRoot . '/composer.json', json_encode(['config' => ['platform' => ['php' => '8.3.0']], 'require' => ['ext-json' => '*', 'ext-pcntl' => '*', 'php' => '^8.3']]));
+	preflight_write_lock($this->preflightRoot, [['name' => 'test/package', 'version' => '1.0']]);
 	expect((new DependencyPreflight($this->preflightRoot, extensions: ['json'], sapi: 'fpm-fcgi'))->errors())->toBe([])
 		->and((new DependencyPreflight($this->preflightRoot, extensions: ['json'], sapi: 'apache2handler'))->errors())->toBe([])
 		->and((new DependencyPreflight($this->preflightRoot, extensions: ['json'], sapi: 'cli'))->errors())->toBe(['Enable the PHP extension pcntl in the installer runtime.'])
@@ -309,9 +341,8 @@ test('preflight checks the directory of every locked package instead of a fixed 
 	expect($preflight->errors())->toBe(['Prepare the locked Composer package test/package with cli/prepare_install.sh.']);
 
 	// A metapackage has no files of its own.
-	$metapackage = '{"packages":[{"name":"test/package","version":"1.0","type":"metapackage"}]}';
-	file_put_contents($this->preflightRoot . '/composer.lock', $metapackage);
-	file_put_contents($this->preflightRoot . '/include/vendor/composer/installed.json', $metapackage);
+	preflight_write_lock($this->preflightRoot, [['name' => 'test/package', 'version' => '1.0', 'type' => 'metapackage']]);
+	file_put_contents($this->preflightRoot . '/include/vendor/composer/installed.json', '{"packages":[{"name":"test/package","version":"1.0","type":"metapackage"}]}');
 	expect($preflight->errors())->toBe([]);
 });
 
@@ -348,4 +379,49 @@ test('preflight hands each warning to the caller and returns the errors', functi
 
 	expect($preflight->report(function (string $warning) use (&$warnings) : void { $warnings[] = $warning; }))->toBe([])
 		->and($warnings)->toBe($preflight->warnings());
+});
+
+test('the shipped composer.lock content hash matches composer.json', function () {
+	$root = dirname(__DIR__, 3);
+	expect(DependencyPreflight::contentHash(json_decode(file_get_contents($root . '/composer.json'), true)))
+		->toBe(json_decode(file_get_contents($root . '/composer.lock'), true)['content-hash']);
+});
+
+test('preflight rejects an empty package directory', function () {
+	$package = $this->preflightRoot . '/include/vendor/test/package';
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($package, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $file) {
+		$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+	}
+	expect((new DependencyPreflight($this->preflightRoot))->errors())->toBe(['Prepare the locked Composer package test/package with cli/prepare_install.sh.']);
+});
+
+test('preflight rejects a package whose autoloaded file or class is missing', function (array $autoload) {
+	file_put_contents($this->preflightRoot . '/include/vendor/composer/installed.json', json_encode(['packages' => [preflight_installed_package($autoload)]]));
+	expect((new DependencyPreflight($this->preflightRoot))->errors())->toBe(['Prepare the locked Composer package test/package with cli/prepare_install.sh.']);
+})->with([
+	'missing files entry'      => [['files' => ['missing.php']]],
+	'psr-4 directory missing'  => [['psr-4' => ['Fixture\\Package\\' => 'missing/']]],
+	'psr-4 class not declared' => [['psr-4' => ['Fixture\\Absent\\' => ['absent/']]]],
+	'psr-4 class fails to load' => [['psr-4' => ['Fixture\\Broken\\' => 'broken/']]],
+]);
+
+test('preflight finds the nearest class file below a psr-4 directory', function () {
+	file_put_contents($this->preflightRoot . '/include/vendor/composer/installed.json', json_encode(['packages' => [preflight_installed_package(['psr-4' => ['Fixture\\Nested\\' => ['nested/']]])]]));
+	expect((new DependencyPreflight($this->preflightRoot))->errors())->toBe([]);
+});
+
+test('preflight accepts packages whose autoload map it does not spot-check', function () {
+	file_put_contents($this->preflightRoot . '/include/vendor/composer/installed.json', json_encode(['packages' => [preflight_installed_package(['classmap' => ['src/']])]]));
+	expect((new DependencyPreflight($this->preflightRoot))->errors())->toBe([]);
+});
+
+test('preflight rejects a composer.json requirement missing from composer.lock', function () {
+	preflight_write_lock($this->preflightRoot, []);
+	expect((new DependencyPreflight($this->preflightRoot))->errors())->toContain('composer.lock does not lock test/package, which composer.json requires. Run composer update --lock and cli/prepare_install.sh.');
+});
+
+test('preflight rejects a composer.lock written for a different composer.json', function () {
+	file_put_contents($this->preflightRoot . '/composer.lock', json_encode(['content-hash' => md5('other'), 'packages' => [['name' => 'test/package', 'version' => '1.0']]]));
+	expect((new DependencyPreflight($this->preflightRoot))->errors())->toBe(['composer.lock is out of date with composer.json. Run composer update --lock and cli/prepare_install.sh.']);
 });

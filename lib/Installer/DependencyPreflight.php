@@ -101,15 +101,31 @@ final readonly class DependencyPreflight {
 			}
 		}
 
+		if (($lock['content-hash'] ?? null) !== self::contentHash($manifest)) {
+			$errors[] = 'composer.lock is out of date with composer.json. Run composer update --lock and cli/prepare_install.sh.';
+		}
+
+		$locked = array_map('strtolower', array_column($lock['packages'], 'name'));
+
+		foreach (array_keys($manifest['require']) as $name) {
+			if (!preg_match('/^(php|(ext|lib|composer)-.*)$/i', $name) && !in_array(strtolower($name), $locked, true)) {
+				$errors[] = 'composer.lock does not lock ' . $name . ', which composer.json requires. Run composer update --lock and cli/prepare_install.sh.';
+			}
+		}
+
 		$packages = array_column($installed['packages'], null, 'name');
+		$classes  = [];
 
 		foreach ($lock['packages'] as $package) {
 			$prepared = $packages[$package['name']] ?? [];
+			$path     = $this->root . '/include/vendor/composer/' . (is_string($prepared['install-path'] ?? null) ? $prepared['install-path'] : '');
 
-			// A metapackage has no files; every other package must have its directory.
+			// A metapackage has no files; every other package must have a non-empty
+			// directory holding the first file or class its autoload map names.
 			if (($prepared['version'] ?? null) !== $package['version']
 				|| (($package['type'] ?? '') !== 'metapackage'
-				&& (!is_string($prepared['install-path'] ?? null) || !is_dir($this->root . '/include/vendor/composer/' . $prepared['install-path'])))) {
+				&& (!isset($prepared['install-path']) || !is_dir($path) || !(new \FilesystemIterator($path))->valid()
+				|| !self::spotCheck($path, is_array($prepared['autoload'] ?? null) ? $prepared['autoload'] : [], $package['name'], $classes)))) {
 				$errors[] = 'Prepare the locked Composer package ' . $package['name'] . ' with cli/prepare_install.sh.';
 			}
 		}
@@ -146,6 +162,12 @@ final readonly class DependencyPreflight {
 						throw new \RuntimeException('A required dependency class is unavailable');
 					}
 				}
+
+				foreach ($classes as $package => $class) {
+					if (!self::loads($class)) {
+						$errors[] = 'Prepare the locked Composer package ' . $package . ' with cli/prepare_install.sh.';
+					}
+				}
 			} catch (\Throwable) {
 				$errors[] = 'Composer platform or autoloader verification failed. Run composer check-platform-reqs --no-dev and cli/prepare_install.sh in this PHP environment.';
 			} finally {
@@ -154,6 +176,87 @@ final readonly class DependencyPreflight {
 		}
 
 		return $errors;
+	}
+
+	/**
+	 * Check the first autoload target of a package and note the class to load later.
+	 *
+	 * A files entry must exist. A psr-4 namespace must map to a directory holding
+	 * a class file; that class is recorded in $classes for the autoloader check.
+	 * Other autoload types are covered by the directory check alone.
+	 *
+	 * @param array<string, mixed>  $autoload The package's autoload map from installed.json
+	 * @param array<string, string> $classes  Classes to load once the autoloader is available
+	 */
+	private static function spotCheck(string $path, array $autoload, string $package, array &$classes) : bool {
+		if (is_array($autoload['files'] ?? null) && $autoload['files'] !== []) {
+			return is_file($path . '/' . reset($autoload['files']));
+		}
+
+		if (is_array($autoload['psr-4'] ?? null) && $autoload['psr-4'] !== []) {
+			$prefix = (string) array_key_first($autoload['psr-4']);
+			$dirs   = (array) $autoload['psr-4'][$prefix];
+			$class  = self::firstClass($path . '/' . rtrim((string) reset($dirs), '/'), $prefix);
+
+			if ($class === null) {
+				return false;
+			}
+			$classes[$package] = $class;
+		}
+
+		return true;
+	}
+
+	/**
+	 * The class of the first class file under a psr-4 directory, nearest first.
+	 */
+	private static function firstClass(string $dir, string $namespace) : ?string {
+		$queue = [[$dir, $namespace]];
+
+		while ($queue !== []) {
+			[$path, $prefix] = array_shift($queue);
+			$entries         = is_dir($path) ? scandir($path) : false;
+
+			foreach ($entries === false ? [] : $entries as $entry) {
+				if (preg_match('/^[A-Z][A-Za-z0-9_]*\.php$/', $entry) && is_file($path . '/' . $entry)) {
+					return $prefix . substr($entry, 0, -4);
+				}
+			}
+
+			foreach ($entries === false ? [] : $entries as $entry) {
+				if (preg_match('/^[A-Z][A-Za-z0-9_]*$/', $entry) && is_dir($path . '/' . $entry)) {
+					$queue[] = [$path . '/' . $entry, $prefix . $entry . '\\'];
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/** Whether the autoloader can load a class, interface, trait or enum. */
+	private static function loads(string $class) : bool {
+		try {
+			return class_exists($class) || interface_exists($class) || trait_exists($class) || enum_exists($class);
+		} catch (\Throwable) {
+			return false;
+		}
+	}
+
+	/**
+	 * The content-hash Composer writes to composer.lock for this composer.json.
+	 *
+	 * @param array<string, mixed> $composer The decoded composer.json
+	 */
+	public static function contentHash(array $composer) : string {
+		$relevant = array_intersect_key($composer, array_flip(['name', 'version', 'require', 'require-dev', 'conflict', 'replace',
+			'provide', 'minimum-stability', 'prefer-stable', 'repositories', 'extra']));
+
+		if (isset($composer['config']['platform'])) {
+			$relevant['config']['platform'] = $composer['config']['platform'];
+		}
+		ksort($relevant);
+
+		return md5((string) json_encode($relevant, 0));
 	}
 
 	/** @return array<string, mixed>|null */

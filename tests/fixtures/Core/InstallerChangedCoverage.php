@@ -799,7 +799,7 @@ $preflightRoot  = sys_get_temp_dir() . '/cacti-installer-preflight-' . getmypid(
 $preflightLock  = ['packages' => [['name' => 'test/package', 'version' => '1.0.0', 'install-path' => '../test/package']]];
 $preflightFiles = [
 	'composer.json'                              => json_encode(['require' => ['php' => '^8.3']]),
-	'composer.lock'                              => json_encode($preflightLock),
+	'composer.lock'                              => json_encode($preflightLock + ['content-hash' => \Cacti\Installer\DependencyPreflight::contentHash(['require' => ['php' => '^8.3']])]),
 	'include/vendor/composer/installed.json'     => json_encode($preflightLock),
 	'include/vendor/composer/platform_check.php' => '<?php',
 	'include/vendor/autoload.php'                => '<?php',
