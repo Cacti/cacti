@@ -362,9 +362,23 @@ final class CactiQueueFailureStamp implements CactiQueueStampInterface {
 }
 
 /**
+ * A received message was not delivered because it could not be decoded.
+ */
+interface CactiQueueDecodeExceptionInterface extends Throwable {
+}
+
+/**
  * A stored or received message could not be decoded and was not delivered.
  */
-final class CactiQueueMessageException extends RuntimeException {
+final class CactiQueueMessageException extends RuntimeException implements CactiQueueDecodeExceptionInterface {
+}
+
+/**
+ * A received message names a well-formed class that this process has not
+ * registered (or cannot load). Another worker, or this one after its
+ * plugins load, may know it, so the delivery is retried rather than dead.
+ */
+final class CactiQueueUnregisteredMessageException extends RuntimeException implements CactiQueueDecodeExceptionInterface {
 }
 
 /**
@@ -539,24 +553,39 @@ function api_queue_class_name_valid(string $name) : bool {
 }
 
 /**
- * Broker headers are untrusted. Only the built-in message and classes registered
- * through api_queue_register_handler() qualify, and they are checked without
- * autoloading so a crafted type cannot make an autoloader include a file.
+ * Broker headers are untrusted. Only the built-in message and classes
+ * registered through api_queue_register_message_class() or as a handler
+ * target qualify. A broker-supplied name is compared with the registered
+ * names exactly before anything is loaded, so only a name a plugin
+ * registered can ever reach an autoloader.
  *
- * @param string $type The stored message class
+ * @param string $type A well-formed class name
  *
- * @return bool True when the class may be instantiated
+ * @return bool True for the built-in message or an exactly registered class
  */
-function api_queue_message_type_allowed(string $type) : bool {
-	if (!api_queue_class_name_valid($type)) {
-		return false;
+function api_queue_message_type_registered(string $type) : bool {
+	return $type === CactiQueueMessage::class || in_array($type, api_queue_message_classes(), true) || array_key_exists($type, api_queue_handlers());
+}
+
+/**
+ * Check a received message type and say why it cannot be decoded.
+ *
+ * @param mixed $type The type header
+ *
+ * @return void
+ */
+function api_queue_require_message_type(mixed $type) : void {
+	if (!is_string($type) || !api_queue_class_name_valid($type)) {
+		throw new CactiQueueMessageException('Stored queue message type is not allowed.');
 	}
 
-	if ($type !== CactiQueueMessage::class && !array_key_exists($type, api_queue_handlers())) {
-		return false;
+	if (!api_queue_message_type_registered($type) || !class_exists($type)) {
+		throw new CactiQueueUnregisteredMessageException("Queue message type '$type' is not registered in this process.");
 	}
 
-	return class_exists($type, false) && is_subclass_of($type, CactiQueueMessageInterface::class);
+	if (!is_subclass_of($type, CactiQueueMessageInterface::class)) {
+		throw new CactiQueueMessageException('Stored queue message type is not allowed.');
+	}
 }
 
 /**
@@ -572,9 +601,11 @@ final class CactiQueueSerializer implements CactiQueueSerializerInterface {
 		$type = $encodedEnvelope['headers']['type'] ?? null;
 		$body = array_key_exists('body', $encodedEnvelope) ? $encodedEnvelope['body'] : null;
 
-		if (!is_string($type) || !is_string($body) || !api_queue_message_type_allowed($type)) {
+		if (!is_string($body)) {
 			throw new CactiQueueMessageException('Stored queue message type is not allowed.');
 		}
+
+		api_queue_require_message_type($type);
 
 		try {
 			// The consumer decides how much it will parse; a message header can lower this limit but never raise it.
@@ -758,6 +789,14 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 			$headers  = is_array($metadata['headers'] ?? null) ? $metadata['headers'] : [];
 			$envelope = $this->serializer->decode(['body' => (string) $row['payload'], 'headers' => ['type' => (string) $row['message_type']] + $headers]);
 			$stamp    = new CactiQueueStamp((string) $row['queue_name'], (int) $row['priority'], (int) $row['max_attempts'], (string) ($metadata['correlation_id'] ?? ''));
+		} catch (CactiQueueUnregisteredMessageException $e) {
+			// The plugin that registers this type may not be loaded here yet.
+			// Retry with backoff; max_attempts still bounds the deliveries.
+			$reason = $e->getMessage();
+			$status = $this->retry('Unable to return the queue message.', fn (PDO $connection) : string => $this->release($connection, (int) $row['id'], $token, $reason));
+			api_queue_log(sprintf($status === 'dead' ? "Queue message '%s' on '%s' was moved to the dead-letter state: %s" : "Queue message '%s' on '%s' will be retried: %s", (string) $row['message_id'], $this->queue, $reason));
+
+			return [];
 		} catch (Throwable $e) {
 			$previous = $e->getPrevious();
 			$reason   = $e->getMessage() . ($previous !== null ? ' ' . $previous->getMessage() : '');
@@ -980,9 +1019,9 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	 * @param string $token      The reservation token
 	 * @param string $reason     The failure to record
 	 *
-	 * @return void
+	 * @return string The new status, 'pending' or 'dead'
 	 */
-	private function release(PDO $connection, int $id, string $token, string $reason) : void {
+	private function release(PDO $connection, int $id, string $token, string $reason) : string {
 		$row = $this->execute($connection, 'SELECT attempts, max_attempts FROM queue_messages WHERE id = ? AND reservation_token = ?', [$id, $token])->fetch(PDO::FETCH_ASSOC);
 
 		if (!is_array($row)) {
@@ -992,12 +1031,14 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		if ((int) $row['attempts'] >= (int) $row['max_attempts']) {
 			$this->markDead($connection, $id, $token, $reason);
 
-			return;
+			return 'dead';
 		}
 
 		$delay   = min(3600, 2 ** min(12, (int) $row['attempts']));
 		$updated = $this->execute($connection, 'UPDATE queue_messages SET status = ?, available_at = DATE_ADD(NOW(), INTERVAL ? SECOND), last_error = ?, reservation_token = NULL, reserved_until = NULL, completed_at = NULL WHERE id = ? AND reservation_token = ?', ['pending', $delay, api_queue_limit_error($reason), $id, $token])->rowCount();
 		$this->requireReceiptUpdated($updated, 'Queue message receipt is stale; retry was refused.');
+
+		return 'pending';
 	}
 
 	/**
@@ -1243,7 +1284,7 @@ final class CactiQueueWorker {
 				}
 
 				$this->busy_polls = 0;
-			} catch (CactiQueueMessageException $e) {
+			} catch (CactiQueueDecodeExceptionInterface $e) {
 				// A provider transport could not decode one delivery. Keep
 				// consuming so the messages behind it are not starved.
 				$busy         = true;
@@ -1396,9 +1437,41 @@ function api_queue_register_handler(string $topic_or_class, callable $handler) :
 		api_queue_validate_name($topic_or_class, 'topic');
 	} elseif (!is_subclass_of($topic_or_class, CactiQueueMessageInterface::class)) {
 		throw new InvalidArgumentException('Handler must target a Cacti queue message class or topic.');
+	} else {
+		api_queue_register_message_class($topic_or_class);
 	}
 
 	$GLOBALS['cacti_queue_handlers'][$topic_or_class] = $handler;
+}
+
+/**
+ * Allow a plugin message class to be decoded from the queue. The class is
+ * not loaded here; the consumer autoloads it the first time a message of
+ * exactly this name arrives. Register every class a plugin publishes in
+ * each process that consumes it, including classes handled by topic.
+ *
+ * @param string $class The fully qualified CactiQueueMessageInterface class
+ *
+ * @return void
+ */
+function api_queue_register_message_class(string $class) : void {
+	if (!api_queue_class_name_valid($class)) {
+		throw new InvalidArgumentException("Invalid queue message class '$class'.");
+	}
+
+	if (!in_array($class, api_queue_message_classes(), true)) {
+		$GLOBALS['cacti_queue_message_classes'][] = $class;
+	}
+}
+
+/**
+ * @return list<string> The registered message class names
+ */
+function api_queue_message_classes() : array {
+	/** @var list<string> $classes */
+	$classes = $GLOBALS['cacti_queue_message_classes'] ?? [];
+
+	return $classes;
 }
 
 /**

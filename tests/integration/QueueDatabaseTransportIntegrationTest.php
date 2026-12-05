@@ -248,6 +248,25 @@ it('dead-letters exhausted and corrupt messages and can requeue them', function 
 		->and($GLOBALS['cacti_queue_test_log'][0])->toContain('550e8400e29b41d4a716446655440002');
 });
 
+it('returns a message of an unregistered type to the queue for a bounded retry', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$this->db->exec("INSERT INTO queue_messages
+		(message_id, queue_name, topic, message_type, payload, metadata, status, available_at, max_attempts)
+		VALUES ('550e8400e29b41d4a716446655440040', 'reports', 'reports.generate', 'CactiNotYetLoadedQueueMessage', '{}', '{}', 'pending', NOW(), 2)");
+	$reason = "Queue message type 'CactiNotYetLoadedQueueMessage' is not registered in this process.";
+
+	expect(queue_test_messages($transport->get()))->toBe([])
+		->and($this->db->query('SELECT status, attempts, last_error, available_at > NOW() AS backed_off FROM queue_messages')->fetch(PDO::FETCH_ASSOC))
+		->toMatchArray(['status' => 'pending', 'attempts' => 1, 'last_error' => $reason, 'backed_off' => 1])
+		->and($GLOBALS['cacti_queue_test_log'])->toBe(["Queue message '550e8400e29b41d4a716446655440040' on 'reports' will be retried: $reason"]);
+
+	$this->db->exec('UPDATE queue_messages SET available_at = NOW()');
+
+	expect(queue_test_messages($transport->get()))->toBe([])
+		->and($this->db->query('SELECT status, attempts FROM queue_messages')->fetch(PDO::FETCH_ASSOC))->toMatchArray(['status' => 'dead', 'attempts' => 2])
+		->and($GLOBALS['cacti_queue_test_log'][1])->toBe("Queue message '550e8400e29b41d4a716446655440040' on 'reports' was moved to the dead-letter state: $reason");
+});
+
 it('rejects invalid and missing dead-letter identifiers', function () {
 	$transport = new CactiDatabaseQueueTransport('reports');
 
