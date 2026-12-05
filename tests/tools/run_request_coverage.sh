@@ -113,6 +113,10 @@ run_php_probe tests/fixtures/Core/RenderOutputContext.php '^(lib/(html|html_grap
 
 run_php_probe tests/fixtures/Core/FilterRequestVarInt.php '^(lib/html_utility\.php|tests/fixtures/Core/FilterRequestVarInt\.php)'
 
+for mode in array scalar; do
+	run_php_probe tests/fixtures/Core/ValidationErrorPage.php '^(lib/html_validate\.php|tests/fixtures/Core/ValidationErrorPage\.php)' "$mode"
+done
+
 run_php_probe tests/fixtures/Core/TreeFilterDeviceTemplateCoverage.php '^(lib/html_tree\.php|tests/fixtures/Core/TreeFilterDeviceTemplateCoverage\.php)'
 
 run_php_probe tests/fixtures/Core/StoredTextAndPasswordHint.php '^((package|support|user_admin)\.php|lib/html\.php|tests/fixtures/Core/StoredTextAndPasswordHint\.php)'
