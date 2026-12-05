@@ -966,7 +966,7 @@ function graphs() {
 							<input type='button' class='ui-button ui-corner-all ui-widget default' id='default_" .  $snmp_query['id'] . "' value='" . __esc('Set Default') . "' title='" . __esc('Make selection default') . "'>
 						</td>
 						<td class='right'>
-							<select class='dqselect' name='sgg_" . $snmp_query['id'] . "' id='sgg_" . $snmp_query['id'] . "' data-prefix='" . $snmp_query['id'] . ',' . (isset($column_counter) ? $column_counter:'') . "'>
+							<select class='dqselect' name='sgg_" . $snmp_query['id'] . "' id='sgg_" . $snmp_query['id'] . "' aria-label='" . __esc('Select a Graph Type to Create') . "' data-prefix='" . $snmp_query['id'] . ',' . (isset($column_counter) ? $column_counter:'') . "'>
 								"; html_create_list($data_query_graphs, 'name', 'id', $selected); print "
 							</select>
 						</td>
