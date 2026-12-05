@@ -22,7 +22,11 @@
   +-------------------------------------------------------------------------+
 */
 
-function update_hash(string $file) : void {
+// a maintenance script for developers: run it from the command line only
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+
+	exit;
 }
 
 function file_search(string $folder, array $pattern_array) : array {
@@ -44,6 +48,7 @@ function file_hash(array $match) : string {
 	global $cssFile;
 	$md5File = dirname($cssFile) . '/' . $match[2];
 	$md5Real = realpath($md5File);
+
 	if ($md5Real === false || !is_file($md5Real)) {
 		return $match[0];
 	}

@@ -201,6 +201,9 @@ run_php_probe tests/fixtures/Core/SelectedItemsCoverage.php '^((automation_(grap
 
 run_probe tests/e2e/installer-coverage.sh '^(lib/installer\.php|cli/(install_cacti|upgrade_database)\.php|install/(functions|preflight|report|background|install)\.php|tests/e2e/installer)' 18277
 
+for mode in cli web; do
+	run_php_probe tests/fixtures/Core/MidwinterUpdateHash.php '^(include/themes/midwinter/update_hash\.php|tests/fixtures/Core/MidwinterUpdateHash\.php)$' "$mode"
+done
 run_php_probe tests/fixtures/Installer/RetiredThemeCleanup.php '^(install/(functions\.php|upgrades/1_3_0\.php)|tests/fixtures/Installer/RetiredThemeCleanup\.php)'
 run_php_probe tests/fixtures/Installer/RrdcheckUserLogKeys.php '^(install/(functions\.php|upgrades/1_3_0\.php)|tests/fixtures/Installer/RrdcheckUserLogKeys\.php)'
 
