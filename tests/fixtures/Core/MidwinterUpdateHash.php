@@ -32,7 +32,8 @@ function check(bool $condition, string $label) : void {
 	}
 }
 
-$work = sys_get_temp_dir() . '/cacti-midwinter-hash-' . bin2hex(random_bytes(6));
+// __DIR__ in the script is the resolved path, so resolve the temporary directory too (macOS links /var)
+$work = realpath(sys_get_temp_dir()) . '/cacti-midwinter-hash-' . bin2hex(random_bytes(6));
 mkdir($work . '/css/media', 0700, true);
 
 $files = [
