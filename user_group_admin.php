@@ -2284,7 +2284,7 @@ function template_filter(string $header_label) : void {
 	$pageFilter->render();
 
 	form_hidden_box('action', 'edit', '');
-	form_hidden_box('tab', 'permsd', '');
+	form_hidden_box('tab', 'permste', '');
 	form_hidden_box('id', grv('id'), '');
 }
 

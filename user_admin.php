@@ -1258,7 +1258,7 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 
 			$nav = html_nav_bar('user_admin.php?action=user_edit&tab=permsd&id=' . grv('id'), MAX_DISPLAY_PAGES, grv('page'), $rows, $total_rows, 11, __('Devices'), 'page', 'main');
 
-			form_start('user_admin.php?tab=permsgr&id=' . grv('id'), 'chk');
+			form_start('user_admin.php?tab=permsd&id=' . grv('id'), 'chk');
 
 			print $nav;
 
@@ -2642,7 +2642,7 @@ function template_filter(string $header_label) : void {
 	$pageFilter->render();
 
 	form_hidden_box('action', 'user_edit', '');
-	form_hidden_box('tab', 'permsd', '');
+	form_hidden_box('tab', 'permste', '');
 	form_hidden_box('id', grv('id'), '');
 }
 
