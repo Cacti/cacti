@@ -654,6 +654,16 @@ it('keeps terminal messages for at least one day and exactly the retention asked
 		->and((int) $this->db->query('SELECT COUNT(*) FROM queue_messages')->fetchColumn())->toBe(2);
 });
 
+it('dead-letters a delivery whose stored correlation identifier is not a string', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+	$this->db->exec("UPDATE queue_messages SET metadata = '{\"correlation_id\":[\"x\"]}'");
+
+	expect(queue_test_messages($transport->get()))->toBe([])
+		->and($this->db->query('SELECT status, last_error FROM queue_messages')->fetch(PDO::FETCH_ASSOC))
+		->toBe(['status' => 'dead', 'last_error' => 'Stored queue correlation_id must be a string.']);
+});
+
 it('acknowledges live deliveries while another process reaps expired leases', function () {
 	$GLOBALS['cacti_queue_test_sleeps'] = [];
 	$GLOBALS['cacti_queue_sleeper']     = static function (int $microseconds) : void {

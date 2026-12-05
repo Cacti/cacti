@@ -17,6 +17,7 @@ on:
       - 'tests/integration/QueueDatabaseTransportIntegrationTest.php'
       - 'tests/integration/fixtures/queue_worker_process.php'
       - 'tests/integration/fixtures/queue_row_writer.php'
+      - 'tests/integration/fixtures/queue_reaper_process.php'
       - 'tests/e2e/queue/**'
   pull_request:
     branches: [develop]

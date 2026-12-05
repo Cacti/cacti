@@ -1302,7 +1302,8 @@ it('shortens the last backoff to the time left and then idles for the poll inter
 	$GLOBALS['cacti_queue_test_now'] = 1000;
 	(new CactiQueueWorker(new CactiTestReapingReceiver()))->run(false, 0, 1);
 
-	expect($sleeps)->toBe([1000000, 3000000, 3000000, 1000000]);
+	expect($sleeps)->toBe([1000000, 3000000, 3000000, 1000000])
+		->and($GLOBALS['cacti_queue_test_log'][0])->toBe('Queue database is busy; polling again in 1 seconds: database busy');
 });
 
 it('polls again at once after a provider delivery was reclaimed', function () {
@@ -1795,6 +1796,47 @@ it('validates the queue name before resolving any transport for it', function ()
 	$GLOBALS['cacti_queue_test_settings']['queue_default_transport'] = 'test';
 
 	expect(fn () => api_queue_transport('Bad Queue'))->toThrow(InvalidArgumentException::class, "Invalid queue queue 'Bad Queue'.");
+});
+
+it('reports excessive depth before any other problem in the deepest branch', function () {
+	$deep = [];
+
+	for ($level = 0; $level < 600; $level++) {
+		$deep = [$deep];
+	}
+
+	expect(fn () => api_queue_validate_json_value([NAN, $deep]))->toThrow(InvalidArgumentException::class, 'Queue data exceeds the maximum JSON depth.');
+});
+
+it('validates nested data without raising warnings', function () {
+	$warnings = [];
+	set_error_handler(static function (int $level, string $message) use (&$warnings) : bool {
+		$warnings[] = $message;
+
+		return true;
+	});
+
+	try {
+		api_queue_validate_json_value(['a' => [1, 2]]);
+	} finally {
+		restore_error_handler();
+	}
+
+	expect($warnings)->toBe([]);
+});
+
+it('refuses a queue or correlation identifier option that is not a scalar', function (string $option) {
+	expect(fn () => api_queue_publish('reports.generate', [], [$option => ['x']]))
+		->toThrow(InvalidArgumentException::class, "Queue option $option must be a scalar value.")
+		->and($this->transport->sent)->toBe([]);
+})->with(['queue', 'correlation_id']);
+
+it('reads scalar queue and correlation identifier options as strings', function () {
+	api_queue_publish('reports.generate', [], ['correlation_id' => 7]);
+
+	expect(api_queue_stamp($this->transport->sent[0])->correlationId())->toBe('7')
+		->and(api_queue_option_string([], 'queue', 'reports'))->toBe('reports')
+		->and(api_queue_option_string(['queue' => 5], 'queue', 'reports'))->toBe('5');
 });
 
 /**
