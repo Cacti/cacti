@@ -27,7 +27,7 @@ function html_escape($value) {
 
 if (!function_exists(__NAMESPACE__ . '\\card_waffle')) {
 	foreach (['html_escape_attr', 'card_severity', 'card_finite', 'card_position', 'card_samples', 'card_polyline', 'card_bounds', 'card_fit', 'card_gauge', 'card_stat',
-		'card_distribution', 'card_tiles', 'card_minibar', 'card_pill', 'card_donut', 'card_ring', 'card_boxplot',
+		'card_distribution', 'card_tiles', 'card_minibar', 'card_pill', 'card_donut', 'card_ring', 'card_boxplot', 'card_bullet',
 		'card_columns', 'card_multiline', 'card_waffle'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', $function, __NAMESPACE__);
 	}
@@ -215,6 +215,17 @@ test('the donut is named after its centre label and labelled segments', function
 	expect(attr_values(card_donut($segments), 'svg', 'aria-label'))->toBe(['Up 60%, Down 12.5%'])
 		->and(attr_values(card_donut($segments, '82.5%'), 'svg', 'aria-label'))->toBe(['82.5%: Up 60%, Down 12.5%'])
 		->and(attr_values(card_donut([['percent' => 10]], 'Idle'), 'svg', 'aria-label'))->toBe(['Idle']);
+});
+
+test('the box plot and bullet keep their layout on an extreme finite scale', function () {
+	$box    = card_boxplot(-1e308, -5e307, 0, 5e307, 1e308, 'Wide', '', 'none', -1e308, 1e308);
+	$bullet = card_bullet(-5e307, 0, 5e307, 'Wide', '', 'none', -1e308, 1e308);
+
+	expect($box)->toContain('ccBoxWhisker" style="left:0.00%;width:100.00%"')
+		->and($box)->toContain('ccBoxBody--none" style="left:25.00%;width:50.00%"')
+		->and($box)->toContain('ccBoxMedian" style="left:50.00%"')
+		->and($bullet)->toContain('style="left:25.00%;width:50.00%"')
+		->and($bullet)->toContain('ccBulletMarker" style="left:50.00%"');
 });
 
 test('the waffle fills one cell per whole percent', function () {

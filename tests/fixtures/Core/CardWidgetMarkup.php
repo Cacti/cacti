@@ -315,9 +315,10 @@ if (!str_contains(card_waffle(5, 'R&amp;D'), 'aria-label="R&amp;amp;D"') || !str
 }
 $passed++;
 
-// --- card_position: a position that overflows the float range is dropped ----
-if (card_position(1e308, -1e308, 1) !== null || card_position(150, 0, 100) !== 100.0) {
-	throw new \RuntimeException('card_position did not drop or clamp its value');
+// --- card_position: extreme finite scales stay finite and clamp -------------
+if (card_position(0, -1e308, 1e308) !== 50.0 || card_position(1e308, -1e308, 1e308) !== 100.0 || card_position(1e308, 0, 1e-300) !== 100.0
+	|| card_position(-1e308, 0, 1e-300) !== 0.0 || card_position(NAN, 0, 100) !== null || card_position(150, 0, 100) !== 100.0) {
+	throw new \RuntimeException('card_position did not place, clamp or drop its value');
 }
 $passed++;
 
