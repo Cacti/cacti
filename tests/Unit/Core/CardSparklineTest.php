@@ -13,8 +13,8 @@
 */
 
 /*
- * card_sparkline() and card_severity() are loaded unchanged from lib/html.php
- * into a fixture namespace; only html_escape() is replaced.
+ * card_sparkline() and the helpers it calls are loaded unchanged from
+ * lib/html.php into a fixture namespace; only html_escape() is replaced.
  */
 
 namespace CactiCardSparklineFixture;
@@ -26,8 +26,9 @@ function html_escape($value) {
 }
 
 if (!function_exists(__NAMESPACE__ . '\\card_sparkline')) {
-	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', 'card_severity', __NAMESPACE__);
-	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', 'card_sparkline', __NAMESPACE__);
+	foreach (['card_severity', 'card_samples', 'card_polyline', 'card_sparkline'] as $function) {
+		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', $function, __NAMESPACE__);
+	}
 }
 
 function spark_points(string $html) : string {

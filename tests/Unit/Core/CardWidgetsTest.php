@@ -1,0 +1,176 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * The card widget helpers are loaded unchanged from lib/html.php into a
+ * fixture namespace; only html_escape() is replaced.
+ */
+
+namespace CactiCardWidgetsFixture;
+
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+function html_escape($value) {
+	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+if (!function_exists(__NAMESPACE__ . '\\card_waffle')) {
+	foreach (['card_severity', 'card_finite', 'card_position', 'card_samples', 'card_polyline', 'card_gauge', 'card_stat',
+		'card_distribution', 'card_tiles', 'card_minibar', 'card_pill', 'card_donut', 'card_ring', 'card_boxplot',
+		'card_columns', 'card_multiline', 'card_waffle'] as $function) {
+		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', $function, __NAMESPACE__);
+	}
+}
+
+function attr_values(string $html, string $tag, string $attr) : array {
+	preg_match_all('/<' . $tag . '[^>]* ' . $attr . '="([^"]*)"/', $html, $match);
+
+	return $match[1];
+}
+
+test('gauge ticks cross the arc at their percentage and skip unknown values', function () {
+	$html = card_gauge(50, 'Load', '', 'up', [0, 50, 100, 'U', 150]);
+
+	expect(attr_values($html, 'line', 'x1'))->toBe(['17.00', '60.00', '103.00', '103.00'])
+		->and(attr_values($html, 'line', 'y2'))->toBe(['60.00', '3.00', '60.00', '60.00'])
+		->and(card_gauge(50, 'Load'))->not->toContain('ccGaugeTick');
+});
+
+test('a stat without a change renders the original markup', function () {
+	expect(card_stat('42', 'Up'))->toBe('<div class="ccStat"><span class="ccStatValue">42</span><span class="ccStatLabel">Up</span></div>');
+	expect(card_stat('42', 'Up', 'U'))->not->toContain('ccStatDelta');
+	expect(card_stat('42', 'Up', NAN))->not->toContain('ccStatDelta');
+});
+
+test('a stat change is coloured by whether its direction is good', function ($delta, $higher_is_better, $class, $text) {
+	$html = card_stat('42', 'Up', $delta, $higher_is_better);
+
+	expect($html)->toContain('ccStatDelta--' . $class)
+		->and($html)->toContain($text . '%</span>');
+})->with([
+	'rise, higher is better'  => [12.345, true, 'up', '+12.3'],
+	'rise, lower is better'   => [5, false, 'down', '+5.0'],
+	'fall, higher is better'  => [-3, true, 'down', '-3.0'],
+	'fall, lower is better'   => ['-3', false, 'up', '-3.0'],
+	'rounds to no change'     => [0.04, true, 'none', '0.0'],
+]);
+
+test('distribution bars scale to the largest value or the given maximum', function () {
+	$rows = [
+		['label' => 'eth0', 'value' => 50],
+		['label' => '<eth1>', 'value' => 25, 'display' => '25 Mb/s', 'severity' => 'bad'],
+	];
+
+	expect(attr_values(card_distribution($rows), 'span', 'style'))->toBe(['width:100.00%', 'width:50.00%']);
+	expect(attr_values(card_distribution($rows, 200), 'span', 'style'))->toBe(['width:25.00%', 'width:12.50%']);
+	expect(card_distribution($rows))->toContain('ccDistFill--down')
+		->and(card_distribution($rows))->toContain('>25 Mb/s<')
+		->and(card_distribution($rows))->toContain('title="&lt;eth1&gt;"');
+	expect(attr_values(card_distribution([['label' => 'x', 'value' => 'U'], ['label' => 'y', 'value' => 0]]), 'span', 'style'))
+		->toBe(['width:0.00%', 'width:0.00%']);
+	expect(card_distribution([]))->toBe('');
+});
+
+test('tiles, mini bars and pills carry severity and escape their text', function () {
+	expect(card_tiles([['value' => 3, 'label' => '<Down>', 'severity' => 'error'], ['value' => 9]]))
+		->toBe('<div class="ccTiles"><div class="ccTile ccTile--down"><span class="ccTileValue">3</span><span class="ccTileLabel">&lt;Down&gt;</span></div>'
+			. '<div class="ccTile ccTile--none"><span class="ccTileValue">9</span><span class="ccTileLabel"></span></div></div>');
+	expect(card_minibar(150, '', 'warn'))->toBe('<span class="ccMiniBar"><span class="ccMiniBarFill ccMiniBarFill--warn" style="width:100.00%"></span></span>');
+	expect(card_minibar(NAN, '42% "used"'))->toContain('role="img" aria-label="42% &quot;used&quot;" title="42% &quot;used&quot;"')
+		->and(card_minibar(NAN, 'x'))->toContain('width:0.00%');
+	expect(card_pill('<b>Up</b>', 'good'))->toBe('<span class="ccPill ccPill--up">&lt;b&gt;Up&lt;/b&gt;</span>');
+});
+
+test('donut segments follow each other clockwise and stop at 100%', function () {
+	$html = card_donut([
+		['percent' => 40, 'severity' => 'up', 'label' => 'Up'],
+		['percent' => 0, 'label' => 'Empty'],
+		['percent' => 30, 'label' => 'B'],
+		['percent' => 50],
+	], '70%', 'used', true);
+
+	expect(attr_values($html, 'circle class="ccDonutSeg', 'stroke-dasharray'))->toBe(['40.00 60.00', '30.00 70.00', '30.00 70.00'])
+		->and($html)->toContain('ccDonutSeg--up" cx="50" cy="50" r="40" fill="none" pathLength="100" stroke-dasharray="40.00 60.00"><title>Up</title>')
+		->and($html)->toContain('ccDonutSeg--s2" cx="50" cy="50" r="40" fill="none" pathLength="100" stroke-dasharray="30.00 70.00" stroke-dashoffset="-40.00">')
+		->and($html)->toContain('ccDonutSeg--s3" cx="50" cy="50" r="40" fill="none" pathLength="100" stroke-dasharray="30.00 70.00" stroke-dashoffset="-70.00" />')
+		->and($html)->toContain('ccStackChip--s1"></span>Empty')
+		->and($html)->toContain('<span class="ccDonutValue">70%</span><span class="ccDonutSub">used</span>');
+	expect(card_donut([['percent' => NAN]]))->not->toContain('ccDonutSeg')
+		->and(card_donut([['percent' => 10]]))->not->toContain('ccDonutText')
+		->and(card_donut([['percent' => 10, 'label' => 'A']]))->not->toContain('ccStackLegend');
+});
+
+test('the ring carries its clamped percentage for the stylesheet', function () {
+	expect(card_ring(42.5, '42.5%', 'CPU', 'warning'))
+		->toBe('<div class="ccRing ccRing--warn" style="--cc-pct:42.50"><span class="ccRingValue">42.5%</span><span class="ccRingSub">CPU</span></div>');
+	expect(card_ring(250, 'Full'))->toContain('--cc-pct:100.00')
+		->and(card_ring(NAN, '?'))->toContain('--cc-pct:0.00')
+		->and(card_ring(10, '10%'))->not->toContain('ccRingSub');
+});
+
+test('the box plot places whisker, box and median on the scale', function () {
+	$html = card_boxplot(10, 20, 35, 60, 90, 'Latency', '10/35/90', 'down', 0, 200);
+
+	expect($html)->toContain('ccBoxWhisker" style="left:5.00%;width:40.00%"')
+		->and($html)->toContain('ccBoxBody ccBoxBody--down" style="left:10.00%;width:20.00%"')
+		->and($html)->toContain('ccBoxMedian" style="left:17.50%"')
+		->and($html)->toContain('<span class="ccBulletAvg">10/35/90</span>')
+		->and($html)->toContain('<span>0</span><span>200</span>');
+
+	$partial = card_boxplot(INF, NAN, 50, 60, 90, 'L', '', 'none', 5, 5);
+
+	expect($partial)->not->toContain('ccBoxWhisker')
+		->and($partial)->not->toContain('ccBoxBody')
+		->and($partial)->not->toContain('ccBulletAvg')
+		->and($partial)->toContain('ccBoxMedian" style="left:100.00%"');
+});
+
+test('columns rise from zero and hang negative samples below it', function () {
+	$html = card_columns([10, 'U', 20], 'Errors', 'down');
+
+	expect(attr_values($html, 'rect', 'x'))->toBe(['7.50', '57.50'])
+		->and(attr_values($html, 'rect', 'y'))->toBe(['14.50', '1.00'])
+		->and(attr_values($html, 'rect', 'height'))->toBe(['13.50', '27.00'])
+		->and(attr_values($html, 'rect', 'width'))->toBe(['35.00', '35.00'])
+		->and($html)->toContain('ccColsBar--down');
+	expect(attr_values(card_columns([-10, 10], 'Delta'), 'rect', 'y'))->toBe(['14.50', '1.00']);
+	expect(attr_values(card_columns([0, 0], 'Idle'), 'rect', 'height'))->toBe(['0.00', '0.00']);
+	expect(card_columns(['U', null], '<Errors>'))->toBe('<div class="ccCols ccCols--empty" role="img" aria-label="&lt;Errors&gt;"></div>');
+});
+
+test('multiple series share one scale and keep their palette position', function () {
+	$html = card_multiline([
+		['values' => [0, 10], 'label' => 'In'],
+		['values' => [5]],
+		['values' => [5, 5], 'label' => '<Out>'],
+	], 'Traffic');
+
+	expect(attr_values($html, 'polyline', 'points'))->toBe(['0.00,26.00 100.00,2.00', '0.00,14.00 100.00,14.00'])
+		->and($html)->toContain('ccSparkLine--s1')
+		->and($html)->toContain('ccSparkLine--s3')
+		->and($html)->not->toContain('ccSparkLine--s2')
+		->and($html)->toContain('ccStackChip--s3"></span>&lt;Out&gt;');
+	expect(card_multiline([['values' => [1, 2], 'label' => 'In']], 'T', false))->not->toContain('ccStackLegend');
+	expect(card_multiline([['values' => [1]], []], 'None'))->toBe('<div class="ccSpark ccSpark--empty" role="img" aria-label="None"></div>');
+});
+
+test('the waffle fills one cell per whole percent', function () {
+	$html = card_waffle(42.4, '42% up', 'up');
+
+	expect(substr_count($html, 'ccWaffleCell ccWaffleCell--up'))->toBe(42)
+		->and(substr_count($html, '<span class="ccWaffleCell"></span>'))->toBe(58);
+	expect(substr_count(card_waffle(-5, 'none'), 'ccWaffleCell--'))->toBe(0)
+		->and(substr_count(card_waffle(INF, 'none'), 'ccWaffleCell--'))->toBe(0)
+		->and(substr_count(card_waffle(100, 'all'), 'ccWaffleCell--none'))->toBe(100);
+});
