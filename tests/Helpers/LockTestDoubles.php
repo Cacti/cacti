@@ -119,7 +119,14 @@ final class ScriptedBackend implements LockBackend {
  * table is shared by every instance, which lets two instances stand in for
  * two server connections.
  */
-final class NamedLockServer extends PDO {
+// PHP 8.4 added Pdo\Sqlite::createFunction() and PHP 8.5 deprecates
+// PDO::sqliteCreateFunction(), so extend the SQLite subclass from PHP 8.4 on.
+// Check the version, not the class: a polyfill defines Pdo\Sqlite on PHP 8.3.
+if (!class_exists(NamedLockServerConnection::class, false)) {
+	class_alias(PHP_VERSION_ID >= 80400 ? \Pdo\Sqlite::class : PDO::class, NamedLockServerConnection::class);
+}
+
+final class NamedLockServer extends NamedLockServerConnection {
 	/** @var array<string, int> lock name => owning connection */
 	public static array $owners = [];
 
@@ -145,11 +152,12 @@ final class NamedLockServer extends PDO {
 		$this->connection = ++self::$connections;
 		// MySQL with emulated prepares returns every value as a string.
 		$this->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, true);
-		$this->sqliteCreateFunction('CONNECTION_ID', fn () : int => $this->connection, 0);
-		$this->sqliteCreateFunction('DATABASE', fn () : ?string => $this->schema, 0);
-		$this->sqliteCreateFunction('GET_LOCK', $this->getLock(...), 2);
-		$this->sqliteCreateFunction('RELEASE_LOCK', $this->releaseLock(...), 1);
-		$this->sqliteCreateFunction('IS_USED_LOCK', static fn (string $name) : ?int => self::$owners[$name] ?? null, 1);
+		$define = PHP_VERSION_ID >= 80400 ? $this->createFunction(...) : $this->sqliteCreateFunction(...);
+		$define('CONNECTION_ID', fn () : int => $this->connection, 0);
+		$define('DATABASE', fn () : ?string => $this->schema, 0);
+		$define('GET_LOCK', $this->getLock(...), 2);
+		$define('RELEASE_LOCK', $this->releaseLock(...), 1);
+		$define('IS_USED_LOCK', static fn (string $name) : ?int => self::$owners[$name] ?? null, 1);
 	}
 
 	#[\Override]
