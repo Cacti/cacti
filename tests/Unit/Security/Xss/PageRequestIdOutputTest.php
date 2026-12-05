@@ -19,9 +19,7 @@
  * output is safe on its own.
  *
  * The page scripts need a session, a database and the page shell to render, so
- * this checks the checked-in sources for the cast at each site. The edit forms
- * of the user and user group permission tabs, whose ids and tabs are validated
- * before use, are left as they were.
+ * this checks the checked-in sources for the cast at each site.
  */
 
 $sites = [
@@ -47,3 +45,103 @@ test('request ids printed by page scripts are cast to int', function (string $pa
 		expect($source)->toContain($needle);
 	}
 })->with(array_map(null, array_keys($sites), array_values($sites)));
+
+/*
+ * The checks above confirm the known sites. This one reads every token of the
+ * touched pages and fails on any print or echo that still writes a request
+ * variable straight into the page, so a missed or newly added raw print of a
+ * request id fails even when no needle names it. A request variable compared
+ * or passed through a function before printing is not raw output.
+ */
+
+/**
+ * @return list<string> "line: source" for each raw print of a request variable
+ */
+function page_request_id_raw_prints(string $source) : array {
+	$tokens = array_values(array_filter(
+		token_get_all($source),
+		fn ($token) => !is_array($token) || !in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)
+	));
+
+	$id   = fn (int $i) => is_array($tokens[$i] ?? null) ? $tokens[$i][0] : ($tokens[$i] ?? null);
+	$text = fn (int $i) => is_array($tokens[$i] ?? null) ? $tokens[$i][1] : ($tokens[$i] ?? '');
+	$raw  = [];
+	$out  = false;
+	$nest = 0;
+
+	foreach ($tokens as $i => $token) {
+		$kind = $id($i);
+
+		if ($kind === T_PRINT || $kind === T_ECHO || $kind === T_OPEN_TAG_WITH_ECHO) {
+			$out  = true;
+			$nest = 0;
+
+			continue;
+		}
+
+		if ($kind === ';' || $kind === T_CLOSE_TAG) {
+			$out = false;
+
+			continue;
+		}
+
+		// A call inside parentheses is an argument whose result the enclosing
+		// call decides how to print.
+		if ($kind === '(') {
+			$nest++;
+		} elseif ($kind === ')') {
+			$nest--;
+		}
+
+		if (!$out || $nest > 0 || $kind !== T_STRING || !in_array(strtolower($text($i)), ['get_request_var', 'get_filter_request_var', 'get_nfilter_request_var'], true)) {
+			continue;
+		}
+
+		// Find the closing parenthesis of the call.
+		$depth = 0;
+		$end   = $i + 1;
+
+		for (; $end < count($tokens); $end++) {
+			if ($id($end) === '(') {
+				$depth++;
+			} elseif ($id($end) === ')' && --$depth === 0) {
+				break;
+			}
+		}
+
+		$before = $id($i - 1);
+		$after  = $id($end + 1);
+
+		// Written into the output as is: printed alone or concatenated, not
+		// cast, escaped, compared or used as a function argument.
+		if (in_array($before, [T_PRINT, T_ECHO, T_OPEN_TAG_WITH_ECHO, '.', ','], true)
+			&& in_array($after, [';', T_CLOSE_TAG, '.', ','], true)) {
+			$raw[] = $token[2] . ': ' . trim(implode('', array_map($text, range($i, $end))));
+		}
+	}
+
+	return $raw;
+}
+
+test('the touched pages print no request variable without a cast or escape', function (string $page) {
+	$source = file_get_contents(dirname(__DIR__, 4) . '/' . $page);
+
+	expect(page_request_id_raw_prints($source))->toBe([]);
+})->with(array_keys($sites));
+
+test('the raw print scan finds a raw print and ignores cast, escaped and compared ones', function () {
+	$source = <<<'PHP'
+	<input value='<?php print get_request_var('id');?>'>
+	<?php print (int) get_request_var('id');?>
+	<?php print html_escape(get_request_var('filter'));?>
+	<?php print get_request_var('graph_nolegend') == 'true' ? 'checked':'';?>
+	<?php print html_escape('x.php?id=' . get_request_var('id') . '&y=1');?>
+	<?php print "<a href='x.php?id=" . get_filter_request_var('id') . "'>";
+	$url = 'x.php?id=' . get_request_var('id');
+	PHP;
+
+	expect(page_request_id_raw_prints($source))->toBe([
+		"1: get_request_var('id')",
+		"6: get_filter_request_var('id')",
+	]);
+});
