@@ -42,15 +42,62 @@ if ($database_default !== 'cacti_queue_e2e') {
  * @return string the script's output
  */
 function queue_e2e_command(string $script, array $arguments, int $status, string $expected = '') : string {
-	$process = new Symfony\Component\Process\Process([PHP_BINARY, CACTI_PATH_BASE . '/cli/' . $script, ...$arguments]);
-	$process->setTimeout(15);
-	$process->run();
+	[$exit, $output, $errors] = queue_e2e_run([PHP_BINARY, CACTI_PATH_BASE . '/cli/' . $script, ...$arguments], 15);
 
-	if ($process->getExitCode() !== $status || !str_contains($process->getOutput(), $expected)) {
-		throw new RuntimeException($script . ' contract failed: ' . $process->getOutput() . $process->getErrorOutput());
+	if ($exit !== $status || !str_contains($output, $expected)) {
+		throw new RuntimeException($script . ' contract failed: ' . $output . $errors);
 	}
 
-	return $process->getOutput();
+	return $output;
+}
+
+/**
+ * Run a command without a shell and collect its exit status and output.
+ *
+ * @param list<string> $command the program and its arguments
+ * @param int          $timeout seconds before the command is killed
+ *
+ * @throws RuntimeException when the command cannot start or times out
+ *
+ * @return array{0: int, 1: string, 2: string} exit status, stdout and stderr
+ */
+function queue_e2e_run(array $command, int $timeout) : array {
+	$process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+
+	if (!is_resource($process)) {
+		throw new RuntimeException('Unable to start ' . $command[0]);
+	}
+
+	stream_set_blocking($pipes[1], false);
+	stream_set_blocking($pipes[2], false);
+
+	$output   = '';
+	$errors   = '';
+	$deadline = microtime(true) + $timeout;
+
+	do {
+		$output .= (string) stream_get_contents($pipes[1]);
+		$errors .= (string) stream_get_contents($pipes[2]);
+		$status = proc_get_status($process);
+
+		if ($status['running'] && microtime(true) > $deadline) {
+			proc_terminate($process, 9);
+
+			throw new RuntimeException(implode(' ', $command) . ' timed out after ' . $timeout . ' seconds.');
+		}
+
+		if ($status['running']) {
+			usleep(20000);
+		}
+	} while ($status['running']);
+
+	$output .= (string) stream_get_contents($pipes[1]);
+	$errors .= (string) stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	proc_close($process);
+
+	return [(int) $status['exitcode'], $output, $errors];
 }
 
 queue_e2e_command('queue_admin.php', ['--help'], 0, 'usage:');
