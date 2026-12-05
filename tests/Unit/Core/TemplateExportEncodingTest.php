@@ -31,7 +31,7 @@ function isset_request_var($name) {
 }
 
 function get_nfilter_request_var($name) {
-	return $name == 'output_format' ? '1' : '1';
+	return '1';
 }
 
 function get_item_xml($type, $id, $deps) {
