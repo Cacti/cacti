@@ -1172,12 +1172,18 @@ class Ldap {
 }
 
 /**
- * Build the ldap_connect() URI for one Server(s) entry. An entry that already
- * holds a URI (ldap://, ldaps:// or ldapi://) is used unchanged, as the
- * deprecated two-argument ldap_connect() form did. A bare IPv6 address is
- * bracketed (FILTER_VALIDATE_IP rejects one already in brackets). SSL then
- * uses ldaps:// and the SSL port; None and StartTLS use ldap:// and the LDAP
- * port.
+ * Build the ldap_connect() URI for one Server(s) entry.
+ *
+ * - An entry that already holds a URI (ldap://, ldaps:// or ldapi://) is used
+ *   as written, as the deprecated two-argument ldap_connect() form did, except
+ *   that SSL turns an ldap:// entry into ldaps:// (keeping any port it names)
+ *   so the SSL setting never connects in cleartext.
+ * - A bare IPv6 address is bracketed (FILTER_VALIDATE_IP rejects one already
+ *   in brackets).
+ * - SSL uses ldaps:// and the SSL port; None and StartTLS use ldap:// and the
+ *   LDAP port. An entry that names its own port (host:port or [IPv6]:port)
+ *   keeps it, and a port setting that is not positive is left out so the
+ *   library default applies.
  *
  * @param string $host       One Server(s) entry.
  * @param int    $port       The LDAP port.
@@ -1190,18 +1196,27 @@ function cacti_ldap_server_uri(string $host, int $port, int $port_ssl, int $encr
 	$host = trim($host);
 
 	if (strpos($host, '://') !== false) {
+		if ($encryption === 1 && strncasecmp($host, 'ldap:', 5) === 0) {
+			return 'ldaps' . substr($host, 4);
+		}
+
 		return $host;
 	}
 
+	$scheme = ($encryption === 1) ? 'ldaps://' : 'ldap://'; // NOSONAR plain ldap:// is the admin-selected None transport and StartTLS upgrades it
+	$port   = ($encryption === 1) ? $port_ssl : $port;
+
 	if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
 		$host = '[' . $host . ']';
+	} elseif (preg_match('/:[0-9]+$/', $host) === 1) {
+		return $scheme . $host;
 	}
 
-	if ($encryption === 1) {
-		return 'ldaps://' . $host . ':' . $port_ssl;
+	if ($port <= 0) {
+		return $scheme . $host;
 	}
 
-	return 'ldap://' . $host . ':' . $port; // NOSONAR plain ldap:// is the admin-selected None transport and StartTLS upgrades it
+	return $scheme . $host . ':' . $port;
 }
 
 /**
