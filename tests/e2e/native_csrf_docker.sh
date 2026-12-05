@@ -19,7 +19,8 @@
 # also serve that commit from a second web container sharing the session
 # store, which exercises a page opened before the upgrade and submitted after.
 #
-# Set CACTI_NATIVE_CSRF_PROJECT to choose the Compose project name.
+# Set CACTI_NATIVE_CSRF_PROJECT to choose the Compose project name; the
+# script refuses a project that already exists.
 #
 # Requires Docker and a populated include/vendor.  Run from a checkout:
 #   tests/e2e/native_csrf_docker.sh
@@ -34,6 +35,13 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/cacti-native-csrf.XXXXXX")"
 CONFIG="$REPO_DIR/include/config.php"
 CONFIG_BACKUP=""
 OLD_REF="${OLD_REF:-}"
+
+# Cleanup removes the project's volumes and image, so never adopt one that
+# already exists.
+if [ -n "$(docker compose -p "$PROJECT" ps -a -q 2>/dev/null)" ]; then
+	echo "Compose project $PROJECT already exists; choose another CACTI_NATIVE_CSRF_PROJECT" >&2
+	exit 1
+fi
 
 if [ ! -f "$REPO_DIR/include/vendor/autoload.php" ]; then
 	echo 'include/vendor is not populated; run composer install first' >&2
