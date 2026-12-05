@@ -131,3 +131,12 @@ test('a token from another session does not validate', function () {
 
 	expect(csrf_test_guard()->validate($token))->toBeFalse();
 });
+
+test('the guard constants keep their types and values', function () {
+	$class = new ReflectionClass(CactiCsrfGuard::class);
+
+	expect((string) $class->getReflectionConstant('INTENTION_GLOBAL')->getType())->toBe('string')
+		->and((string) $class->getReflectionConstant('INPUT_NAME')->getType())->toBe('string')
+		->and(CactiCsrfGuard::INTENTION_GLOBAL)->toBe('cacti')
+		->and(CactiCsrfGuard::INPUT_NAME)->toBe('__csrf_magic');
+});

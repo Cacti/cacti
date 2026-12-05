@@ -23,7 +23,7 @@ namespace Cacti\Csrf;
  * because cacti_session_destroy() followed by session_start() replaces the
  * array a captured reference would still point at.
  */
-final class SessionSecretStore {
+final readonly class SessionSecretStore {
 	/** Holds the base64url form of the 32 byte secret. */
 	public const string SECRET_KEY = 'sess_csrf_secret';
 
@@ -36,7 +36,7 @@ final class SessionSecretStore {
 	/** Unix time after which pre-upgrade tokens stop being accepted. */
 	public const string UPGRADE_UNTIL_KEY = 'sess_csrf_upgrade_until';
 
-	private const int SECRET_BYTES = 32; // @pest-mutate-ignore: IncrementInteger,DecrementInteger
+	private const int SECRET_BYTES = 32;
 
 	/**
 	 * Return the session secret, creating it on first use.
@@ -74,7 +74,8 @@ final class SessionSecretStore {
 	 * The value a pre-upgrade token for $intent must unmask to.
 	 *
 	 * The window opens the first time a session is seen after the upgrade and
-	 * lasts one token lifetime.  Sessions started after the upgrade never hold
+	 * lasts $lifetime seconds.  A deadline that is present but not an integer
+	 * closes it.  Sessions started after the upgrade never hold
 	 * a pre-upgrade value, so once every older session has either expired or
 	 * outlived its window this path is dead.
 	 *
@@ -91,15 +92,13 @@ final class SessionSecretStore {
 			return null;
 		}
 
-		$until = $_SESSION[self::UPGRADE_UNTIL_KEY] ?? null;
-
-		if (!is_int($until)) {
-			$until = $now + $lifetime;
-
-			$_SESSION[self::UPGRADE_UNTIL_KEY] = $until;
+		if (!array_key_exists(self::UPGRADE_UNTIL_KEY, $_SESSION)) {
+			$_SESSION[self::UPGRADE_UNTIL_KEY] = $now + $lifetime;
 		}
 
-		if ($now >= $until) {
+		$until = $_SESSION[self::UPGRADE_UNTIL_KEY];
+
+		if (!is_int($until) || $now >= $until) {
 			unset($_SESSION[self::PRE_UPGRADE_KEY], $_SESSION[self::UPGRADE_UNTIL_KEY]);
 
 			return null;

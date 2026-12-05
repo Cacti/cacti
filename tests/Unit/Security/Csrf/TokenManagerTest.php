@@ -39,8 +39,8 @@ function csrf_test_clock(int $now = 1_000_000) : Clock {
 	};
 }
 
-function csrf_test_manager(?Clock $clock = null, int $lifetime = TokenManager::DEFAULT_LIFETIME) : TokenManager {
-	return new TokenManager(new SessionSecretStore(), $lifetime, $clock ?? csrf_test_clock());
+function csrf_test_manager(?Clock $clock = null, ?int $maxAge = null) : TokenManager {
+	return new TokenManager(new SessionSecretStore(), $maxAge, $clock ?? csrf_test_clock());
 }
 
 /**
@@ -155,24 +155,41 @@ test('rotation invalidates every token issued before it', function () {
 		->and($manager->isValid('cacti', $after))->toBeTrue();
 });
 
-test('a token stays valid until its lifetime has passed', function () {
+test('without a maximum age a token stays valid for the life of the session', function () {
 	$clock   = csrf_test_clock();
 	$manager = csrf_test_manager($clock);
 	$token   = $manager->issue('cacti');
 
-	$clock->now += TokenManager::DEFAULT_LIFETIME - 1;
+	expect($manager->maxAge())->toBeNull();
+
+	$clock->now += 7200;
 	expect($manager->isValid('cacti', $token))->toBeTrue();
 
-	$clock->now += 1;
-	expect($manager->isValid('cacti', $token))->toBeFalse();
+	$clock->now += TokenManager::MAX_AGE_LIMIT;
+	expect($manager->isValid('cacti', $token))->toBeTrue();
 });
 
-test('a configured lifetime is honoured', function () {
+test('a long-lived AJAX tab keeps working with the token it loaded long ago', function () {
+	// A tab that navigates only by AJAX never re-renders csrfMagicToken.
+	$clock   = csrf_test_clock();
+	$manager = csrf_test_manager($clock);
+	$loaded  = $manager->issue('cacti');
+
+	// Other pages of the same session keep issuing fresh tokens meanwhile.
+	for ($day = 0; $day < 30; $day++) {
+		$clock->now += 86400;
+		$manager->issue('cacti');
+	}
+
+	expect($manager->isValid('cacti', $loaded))->toBeTrue();
+});
+
+test('a configured maximum age is honoured', function () {
 	$clock   = csrf_test_clock();
 	$manager = csrf_test_manager($clock, 60);
 	$token   = $manager->issue('cacti');
 
-	expect($manager->lifetime())->toBe(60);
+	expect($manager->maxAge())->toBe(60);
 
 	$clock->now += 59;
 	expect($manager->isValid('cacti', $token))->toBeTrue();
@@ -193,21 +210,21 @@ test('a token issued slightly ahead of this server clock is accepted', function 
 	expect($manager->isValid('cacti', $token))->toBeFalse();
 });
 
-test('a lifetime below one second is refused', function (int $lifetime) {
-	expect(fn () => csrf_test_manager(null, $lifetime))
+test('a maximum age outside one second to one week is refused', function (int $maxAge) {
+	expect(fn () => csrf_test_manager(null, $maxAge))
 		->toThrow(InvalidTokenLifetime::class, 'between one second and one week');
 
 	try {
-		csrf_test_manager(null, $lifetime);
+		csrf_test_manager(null, $maxAge);
 	} catch (InvalidTokenLifetime $error) {
 		expect($error)->toBeInstanceOf(CsrfException::class)
 			->and($error)->toBeInstanceOf(InvalidArgumentException::class);
 	}
-})->with([0, -1, TokenManager::MAX_LIFETIME + 1, PHP_INT_MAX]);
+})->with([0, -1, 604801, PHP_INT_MAX]);
 
-test('the shortest and longest lifetimes are allowed', function () {
-	expect(csrf_test_manager(null, 1)->lifetime())->toBe(1)
-		->and(csrf_test_manager(null, TokenManager::MAX_LIFETIME)->lifetime())->toBe(604800);
+test('the shortest and longest maximum ages are allowed', function () {
+	expect(csrf_test_manager(null, 1)->maxAge())->toBe(1)
+		->and(csrf_test_manager(null, TokenManager::MAX_AGE_LIMIT)->maxAge())->toBe(604800);
 });
 
 test('the system clock reports the current time', function () {
@@ -225,7 +242,7 @@ test('the default clock is the system clock', function () {
 	[$issued] = csrf_test_unmask($token);
 
 	expect(abs($issued - time()))->toBeLessThanOrEqual(1)
-		->and($manager->lifetime())->toBe(TokenManager::DEFAULT_LIFETIME)
+		->and($manager->maxAge())->toBeNull()
 		->and($manager->isValid('cacti', $token))->toBeTrue();
 });
 
@@ -329,12 +346,26 @@ test('the pre-upgrade window opens on the first token of the session and then cl
 	// rendering the first page after the upgrade starts the window
 	$manager->issue('cacti');
 
-	$clock->now += TokenManager::DEFAULT_LIFETIME - 1;
+	$clock->now += TokenManager::UPGRADE_WINDOW - 1;
 	expect($manager->isValid('cacti', CSRF_TEST_CAPTURED_TOKENS[1]))->toBeTrue();
 
 	$clock->now += 1;
 	expect($manager->isValid('cacti', CSRF_TEST_CAPTURED_TOKENS[1]))->toBeFalse()
 		->and($_SESSION)->not->toHaveKey(SessionSecretStore::PRE_UPGRADE_KEY);
+});
+
+test('the pre-upgrade window lasts two hours whatever the maximum age', function () {
+	$_SESSION[SessionSecretStore::PRE_UPGRADE_KEY] = ['cacti' => CSRF_TEST_CAPTURED_STORED];
+
+	$clock   = csrf_test_clock();
+	$manager = csrf_test_manager($clock, 60);
+	$manager->issue('cacti');
+
+	$clock->now += 7199;
+	expect($manager->isValid('cacti', CSRF_TEST_CAPTURED_TOKENS[0]))->toBeTrue();
+
+	$clock->now += 1;
+	expect($manager->isValid('cacti', CSRF_TEST_CAPTURED_TOKENS[0]))->toBeFalse();
 });
 
 test('rotation also ends the pre-upgrade window', function () {
@@ -366,8 +397,8 @@ test('the payload signs the intent and issue time with the session secret', func
 });
 
 test('the documented defaults hold', function () {
-	expect(TokenManager::DEFAULT_LIFETIME)->toBe(7200)
+	expect(TokenManager::UPGRADE_WINDOW)->toBe(7200)
 		->and(TokenManager::CLOCK_SKEW)->toBe(60)
-		->and(TokenManager::MAX_LIFETIME)->toBe(604800)
+		->and(TokenManager::MAX_AGE_LIMIT)->toBe(604800)
 		->and(TokenManager::VERSION)->toBe('ct1');
 });

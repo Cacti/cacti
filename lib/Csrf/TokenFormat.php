@@ -37,6 +37,13 @@ enum TokenFormat: string {
 
 	case Unknown = 'unknown';
 
+	/**
+	 * Classify a submitted value by its shape alone; nothing is verified.
+	 *
+	 * @param string $token The submitted value.
+	 *
+	 * @return self The generation the value claims to be, or Unknown.
+	 */
 	public static function detect(string $token): self {
 		if (str_starts_with($token, 'sid:')) {
 			return self::CsrfMagic;

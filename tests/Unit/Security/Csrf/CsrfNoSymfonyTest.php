@@ -59,3 +59,13 @@ test('the CSRF library loads its own classes without Composer', function () use 
 		expect($library)->toContain("require_once __DIR__ . '/Csrf/" . basename($file) . "';");
 	}
 });
+
+test('the CSRF library does not mention Symfony at all', function () use ($root) {
+	$files = [...glob($root . '/lib/Csrf/*.php'), $root . '/lib/csrf.php'];
+
+	expect(count($files))->toBeGreaterThan(5);
+
+	foreach ($files as $file) {
+		expect(stripos((string) file_get_contents($file), 'sym' . 'fony'))->toBeFalse();
+	}
+});

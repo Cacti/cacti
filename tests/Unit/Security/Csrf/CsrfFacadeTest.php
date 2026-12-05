@@ -138,12 +138,7 @@ test('the script url points at the moved asset', function () use ($root) {
 	expect($src)->not->toContain('include/vendor/csrf/csrf-magic.js');
 });
 
-/*
- * The guard keeps its secret in $_SESSION and starts a session when none is
- * open yet.  A deployed web request where that fails cannot bind a token to
- * anything and must stop before it serves a request without CSRF checks.
- * Only an explicit installer request may degrade.
- */
+// Every web entry point must stop if CSRF protection is unavailable.
 test('a deployed web request fails closed when no session can be started', function () {
 	$result = csrf_facade_run_php_fixture('CsrfGuardAvailabilityProbe.php', 'deployed');
 
@@ -154,13 +149,13 @@ test('a deployed web request fails closed when no session can be started', funct
 		->not->toContain('enabled:');
 });
 
-test('the installer may temporarily disable the guard when no session can be started', function () {
+test('the installer fails closed when no session can be started', function () {
 	$result = csrf_facade_run_php_fixture('CsrfGuardAvailabilityProbe.php', 'installer');
 
-	expect($result['exitCode'])->toBe(0)
-		->and($result['stdout'])->toBe('')
-		->and($result['stderr'])->toContain('log:WARNING: no PHP session is active during installation, so CSRF validation is disabled for this request')
-		->toContain('enabled:false');
+	expect($result['exitCode'])->toBe(1)
+		->and($result['stdout'])->toContain('FATAL: CSRF protection is unavailable')
+		->and($result['stderr'])->toContain('status:500')
+		->not->toContain('enabled:');
 });
 
 test('a web request with a session is protected without Composer', function (string $mode) {

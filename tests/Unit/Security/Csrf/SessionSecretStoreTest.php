@@ -118,10 +118,16 @@ test('a malformed pre-upgrade entry is not used', function (mixed $entry) {
 	'empty'      => [['cacti' => '']],
 ]);
 
-test('a malformed window deadline is restarted from now', function () {
+test('a malformed window deadline closes the window', function (mixed $until) {
 	$_SESSION[SessionSecretStore::PRE_UPGRADE_KEY]   = ['cacti' => 'previous-value'];
-	$_SESSION[SessionSecretStore::UPGRADE_UNTIL_KEY] = '0';
+	$_SESSION[SessionSecretStore::UPGRADE_UNTIL_KEY] = $until;
 
-	expect((new SessionSecretStore())->preUpgradeValue('cacti', 1000, 60))->toBe('previous-value')
-		->and($_SESSION[SessionSecretStore::UPGRADE_UNTIL_KEY])->toBe(1060);
-});
+	expect((new SessionSecretStore())->preUpgradeValue('cacti', 1000, 60))->toBeNull()
+		->and($_SESSION)->not->toHaveKey(SessionSecretStore::PRE_UPGRADE_KEY)
+		->and($_SESSION)->not->toHaveKey(SessionSecretStore::UPGRADE_UNTIL_KEY);
+})->with([
+	'numeric string' => ['999999'],
+	'float'          => [1.0e30],
+	'null'           => [null],
+	'array'          => [[1]],
+]);

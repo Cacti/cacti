@@ -18,7 +18,7 @@ use Cacti\Csrf\TokenManager;
 
 require_once CACTI_PATH_LIBRARY . '/csrf.php';
 
-// Feature: a token expires after the configured lifetime, two hours by default.
+// Feature: a token lasts as long as the session, until the user signs in again.
 
 function csrf_bdd_lifetime_clock() : Clock {
 	return new class() implements Clock {
@@ -30,36 +30,55 @@ function csrf_bdd_lifetime_clock() : Clock {
 	};
 }
 
-test('a form submitted within two hours of loading the page is accepted', function () {
-	// Given a page loaded now
+test('a token stays valid for the whole session', function () {
+	// Given a page loaded in a session that stays open
 	$_SESSION = [];
 	$clock    = csrf_bdd_lifetime_clock();
-	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), clock: $clock));
+	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), null, $clock));
 	$token    = $guard->token();
 
-	// When the form is submitted one second before two hours have passed
-	$clock->now += 7199;
+	// When the form is submitted three days later
+	$clock->now += 3 * 86400;
 
 	// Then it is accepted
 	expect($guard->validate($token))->toBeTrue();
 });
 
-test('a form left open for two hours is refused', function () {
-	// Given a page loaded now
+test('a tab that navigates only by AJAX keeps the token it loaded', function () {
+	// Given a tab that loaded its token once
 	$_SESSION = [];
 	$clock    = csrf_bdd_lifetime_clock();
-	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), clock: $clock));
+	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), null, $clock));
+	$loaded   = $guard->token();
+
+	// And the session renders many other pages over the following day
+	for ($hour = 0; $hour < 24; $hour++) {
+		$clock->now += 3600;
+		$guard->token();
+	}
+
+	// When the tab posts with the token it loaded
+	$accepted = $guard->validate($loaded);
+
+	// Then it is accepted
+	expect($accepted)->toBeTrue();
+});
+
+test('a token stops being valid after the user signs in again', function () {
+	// Given a page loaded in the session
+	$_SESSION = [];
+	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), null, csrf_bdd_lifetime_clock()));
 	$token    = $guard->token();
 
-	// When the form is submitted two hours later
-	$clock->now += 7200;
+	// When the user signs in again
+	$guard->rotate();
 
-	// Then it is refused
+	// Then the old page is refused
 	expect($guard->validate($token))->toBeFalse();
 });
 
-test('a shorter configured lifetime is honoured', function () {
-	// Given a guard configured for a five minute lifetime
+test('a configured maximum age is honoured', function () {
+	// Given a guard configured with a five minute maximum age
 	$_SESSION = [];
 	$clock    = csrf_bdd_lifetime_clock();
 	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), 300, $clock));

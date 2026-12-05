@@ -19,6 +19,8 @@
 # also serve that commit from a second web container sharing the session
 # store, which exercises a page opened before the upgrade and submitted after.
 #
+# Set CACTI_NATIVE_CSRF_PROJECT to choose the Compose project name.
+#
 # Requires Docker and a populated include/vendor.  Run from a checkout:
 #   tests/e2e/native_csrf_docker.sh
 #   OLD_REF=<commit> tests/e2e/native_csrf_docker.sh
@@ -26,7 +28,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-PROJECT="cacti_native_csrf_$$"
+# Override to run several copies side by side or to find the resources later.
+PROJECT="${CACTI_NATIVE_CSRF_PROJECT:-cacti_native_csrf_$$}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cacti-native-csrf.XXXXXX")"
 CONFIG="$REPO_DIR/include/config.php"
 CONFIG_BACKUP=""
@@ -60,7 +63,9 @@ umask 077
 mkdir -p "$WORK/secrets"
 head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$WORK/secrets/db_root_password"
 head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$WORK/secrets/db_password"
-chmod 0644 "$WORK/secrets/db_root_password" "$WORK/secrets/db_password"
+# The client reads the root password from an option file, never from argv.
+printf '[client]\nuser=root\npassword=%s\n' "$(cat "$WORK/secrets/db_root_password")" > "$WORK/secrets/root.cnf"
+chmod 0644 "$WORK/secrets/db_root_password" "$WORK/secrets/db_password" "$WORK/secrets/root.cnf"
 umask 022
 
 # Shared by both web containers; the password comes from the mounted secret.
@@ -118,6 +123,7 @@ services:
     volumes:
       - $REPO_DIR/cacti.sql:/docker-entrypoint-initdb.d/cacti.sql:ro
       - $WORK/secrets/db_root_password:/run/secrets/db_root_password:ro
+      - $WORK/secrets/root.cnf:/run/secrets/root.cnf:ro
       - $WORK/secrets/db_password:/run/secrets/cacti_db_password:ro
     tmpfs:
       - /var/lib/mysql
@@ -180,9 +186,9 @@ for service in "${services[@]}"; do
 done
 
 echo 'Installing Cacti...'
-compose exec -T db sh -c 'mariadb -uroot -p"$(cat /run/secrets/db_root_password)" cacti -e "REPLACE INTO settings (name, value) VALUES (\"path_fping\", \"/bin/true\")"'
+compose exec -T db sh -c 'mariadb --defaults-extra-file=/run/secrets/root.cnf cacti -e "REPLACE INTO settings (name, value) VALUES (\"path_fping\", \"/bin/true\")"'
 compose exec -T -u www-data web php cli/install_cacti.php --accept-eula --install --force > /dev/null
-compose exec -T db sh -c 'mariadb -uroot -p"$(cat /run/secrets/db_root_password)" cacti -e "UPDATE user_auth SET must_change_password = \"\" WHERE id = 1"'
+compose exec -T db sh -c 'mariadb --defaults-extra-file=/run/secrets/root.cnf cacti -e "UPDATE user_auth SET must_change_password = \"\" WHERE id = 1"'
 
 for service in "${services[@]}"; do
 	ready=0

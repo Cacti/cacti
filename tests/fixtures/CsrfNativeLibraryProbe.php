@@ -66,16 +66,16 @@ if ($mode === 'library') {
 
 	try {
 		new TokenManager(new SessionSecretStore(), 0);
-		check(false, 'zero lifetime refused');
+		check(false, 'zero maximum age refused');
 	} catch (InvalidTokenLifetime) {
 	}
 
 	$_SESSION[SessionSecretStore::SECRET_KEY]        = '!!';
 	$_SESSION[SessionSecretStore::PRE_UPGRADE_KEY]   = ['cacti' => 'AEXyxw4I0mea587gJxpo6xQq8Gf5by7a9FncKvRDLCs', 'empty' => ''];
-	$_SESSION[SessionSecretStore::UPGRADE_UNTIL_KEY] = 'x';
 
 	$clock   = clock();
 	$manager = new TokenManager(new SessionSecretStore(), 7200, $clock);
+	check((new TokenManager(new SessionSecretStore()))->maxAge() === null, 'no maximum age by default');
 	$guard   = new \CactiCsrfGuard($manager, true, 'secret', 7200);
 	$token   = $guard->token();
 
@@ -83,7 +83,7 @@ if ($mode === 'library') {
 	check(!$guard->validate(substr($token, 0, -2)), 'truncated token refused');
 	check(!$guard->validate('ct1.+'), 'undecodable token refused');
 	check(!$manager->isValid('other', $token), 'other intent refused');
-	check($manager->lifetime() === 7200, 'lifetime reported');
+	check($manager->maxAge() === 7200, 'maximum age reported');
 	check((new SessionSecretStore())->preUpgradeValue('empty', $clock->now, 7200) === null, 'empty pre-upgrade value ignored');
 	check($guard->validate('457.IvDW6QvALinnbSa5LP6SZVhkhxO9u5-gtYKf3zt0D7k.Y7WOkHO3GmDXAEPYGcalAhIc93yLw87RjcX56lkNONgbtriKQLZ8basuVQ'), 'pre-upgrade token validates');
 	check(!$guard->validate('3f..AAAA'), 'pre-upgrade token with empty key refused');
@@ -105,6 +105,10 @@ if ($mode === 'library') {
 	check(!isset($_SESSION[SessionSecretStore::PRE_UPGRADE_KEY]), 'window closed');
 	$guard->rotate();
 	check(!$guard->validate($before) && $guard->validate($guard->token()), 'rotation');
+
+	$_SESSION[SessionSecretStore::PRE_UPGRADE_KEY]   = ['cacti' => 'x'];
+	$_SESSION[SessionSecretStore::UPGRADE_UNTIL_KEY] = 'x';
+	check((new SessionSecretStore())->preUpgradeValue('cacti', $clock->now, 7200) === null, 'malformed deadline closes the window');
 
 	$guard->setScriptUrl('/cacti/include/js/csrf.js');
 	$guard->setNonce('n');

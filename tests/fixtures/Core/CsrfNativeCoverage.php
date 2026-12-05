@@ -18,7 +18,7 @@ $scenarios = [
 	['CsrfNativeLibraryProbe.php', 'library', 0, 'PASS: csrf library'],
 	['CsrfNativeLibraryProbe.php', 'auth-transition', 0, 'PASS: csrf auth transition'],
 	['CsrfGuardAvailabilityProbe.php', 'deployed', 1, 'FATAL: CSRF protection is unavailable'],
-	['CsrfGuardAvailabilityProbe.php', 'installer', 0, 'enabled:false'],
+	['CsrfGuardAvailabilityProbe.php', 'installer', 1, 'status:500'],
 	['CsrfGuardAvailabilityProbe.php', 'session', 0, 'valid:true'],
 	['CsrfGuardAvailabilityProbe.php', 'started', 0, 'valid:true'],
 ];
