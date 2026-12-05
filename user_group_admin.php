@@ -144,7 +144,7 @@ $fields_user_group_edit = array(
 		)
 );
 
-if (isset_request_var('update_policy') && $_SERVER['REQUEST_METHOD'] === 'POST') {
+if (isset_request_var('update_policy')) {
 	update_policies();
 } else {
 	switch (get_request_var('action')) {
@@ -1739,6 +1739,8 @@ function group_edit() {
 		unset($tabs['permsd']);
 	}
 
+	$group = array();
+
 	if (!isempty_request_var('id')) {
 		$group = db_fetch_row_prepared('SELECT * FROM user_auth_group WHERE id = ?', array(get_request_var('id')));
 		$header_label = cacti_sizeof($group) ? __esc('User Group Management [edit: %s]', $group['name']) : __('User Group Management [new]');
@@ -1786,7 +1788,7 @@ function group_edit() {
 
 		?>
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-		var consoleAllowed=<?php print is_user_group_realm_allowed(8, (cacti_sizeof($group ?? array()) ? $group['id'] : 0)) ? 'true':'false';?>;
+		var consoleAllowed=<?php print is_user_group_realm_allowed(8, (cacti_sizeof($group) ? $group['id'] : 0)) ? 'true':'false';?>;
 
 		$(function() {
 			if (!consoleAllowed) {
