@@ -24,9 +24,9 @@ function normalization_expect(bool $condition, string $message): void {
 }
 
 /** Run the normalizer in a child process and return its exit status. */
-function normalization_run(string $input, string $output): int {
+function normalization_run(string $input, string $output, ?string $clover = null): int {
 	global $temporary;
-	$process = proc_open([PHP_BINARY, __DIR__ . '/normalize_request_coverage.php', $input, $output, $temporary . '/coverage.xml'],
+	$process = proc_open([PHP_BINARY, __DIR__ . '/normalize_request_coverage.php', $input, $output, $clover ?? $temporary . '/coverage.xml'],
 		[0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 
 	if (!is_resource($process)) {
@@ -93,6 +93,11 @@ try {
 	$report['root'] = $root . '/outside';
 	file_put_contents($temporary . '/raw/z-outside.json', json_encode($report, JSON_THROW_ON_ERROR));
 	normalization_expect(normalization_run($temporary . '/raw', $temporary . '/outside') !== 0, 'Files outside the recorded root are rejected');
+	// PHPUnit writes no Clover report when no production PHP changed, as in a test-only pull request.
+	normalization_expect(normalization_run($temporary . '/raw', $temporary . '/no-scope', $temporary . '/absent.xml') === 0, 'Request reports without a Clover report pass when no production PHP changed');
+	normalization_expect(!file_exists($temporary . '/no-scope'), 'Without a Clover report nothing is normalized');
+	file_put_contents($temporary . '/unreadable.xml', 'not xml');
+	normalization_expect(normalization_run($temporary . '/raw', $temporary . '/bad-scope', $temporary . '/unreadable.xml') !== 0, 'An unreadable Clover report is still rejected');
 	mkdir($temporary . '/empty');
 	normalization_expect(normalization_run($temporary . '/empty', $temporary . '/missing') !== 0, 'Empty discovery is a failure');
 	printf("PASS: request coverage normalization (%d assertions)\n", $assertions);

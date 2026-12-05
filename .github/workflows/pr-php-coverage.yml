@@ -107,9 +107,15 @@ jobs:
           set -euo pipefail
           request_args=()
           if compgen -G "${{ runner.temp }}/request-coverage/*.json" > /dev/null; then
-            php tests/tools/normalize_request_coverage.php \
-              "${{ runner.temp }}/request-coverage" "${{ runner.temp }}/request-coverage-normalized" coverage-changed.xml
-            request_args=(--request-reports "${{ runner.temp }}/request-coverage-normalized")
+            # PHPUnit writes no Clover report when no production PHP changed;
+            # the gate then only validates the raw request reports.
+            if [[ -f coverage-changed.xml ]]; then
+              php tests/tools/normalize_request_coverage.php \
+                "${{ runner.temp }}/request-coverage" "${{ runner.temp }}/request-coverage-normalized" coverage-changed.xml
+              request_args=(--request-reports "${{ runner.temp }}/request-coverage-normalized")
+            else
+              request_args=(--request-reports "${{ runner.temp }}/request-coverage")
+            fi
           fi
           python3 tests/tools/check_changed_php_coverage.py --base "$BASE_COMMIT" \
             --report coverage-changed.xml "${request_args[@]}" \
