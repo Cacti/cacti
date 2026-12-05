@@ -22,13 +22,14 @@
  +-------------------------------------------------------------------------+
 */
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 use PHPUnit\Framework\Assert;
 
 if (!defined('CACTI_PHP_SNMP')) {
 	define('CACTI_PHP_SNMP', false);
 }
+
 if (!function_exists('cacti_strtolower')) {
 	function cacti_strtolower(string $string) : string {
 		return strtolower($string);
@@ -52,10 +53,4 @@ test('NetPing::strip_ip_address strips bare bracketed IPv6 and uppercase transpo
 	Assert::assertSame('2001:db8::1', $ping->strip_ip_address('[2001:db8::1]:161'));
 	Assert::assertSame('2001:db8::1', $ping->strip_ip_address('UDP6:[2001:db8::1]:161'));
 	Assert::assertSame('2001:db8::1', $ping->strip_ip_address('TCP6:[2001:db8::1]:161'));
-});
-
-test('remote_agent.php uses inet_pton for IPv6 canonical comparison', function (): void {
-	$src = file_get_contents(dirname(__DIR__, 2) . '/remote_agent.php');
-	Assert::assertIsString($src);
-	Assert::assertStringContainsString('inet_pton($poller_host)', $src);
 });

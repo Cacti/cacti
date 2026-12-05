@@ -22,23 +22,26 @@
  +-------------------------------------------------------------------------+
 */
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 use PHPUnit\Framework\Assert;
 
 if (!defined('CACTI_PHP_SNMP')) {
 	define('CACTI_PHP_SNMP', false);
 }
+
 if (!function_exists('cacti_strtolower')) {
 	function cacti_strtolower(string $string) : string {
 		return strtolower($string);
 	}
 }
+
 if (!function_exists('cacti_escapeshellarg')) {
 	function cacti_escapeshellarg(string $string, bool $quote = true) : string {
 		return escapeshellarg($string);
 	}
 }
+
 if (!function_exists('cacti_escapeshellarg_cmd')) {
 	function cacti_escapeshellarg_cmd(string $string, bool $quote = true, bool $strip = false) : string {
 		return escapeshellarg($string);

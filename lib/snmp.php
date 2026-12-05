@@ -1637,6 +1637,7 @@ function snmp_format_agent($hostname, $port) {
 	}
 
 	$host_ip = (strpos($hostname, '%') !== false) ? explode('%', $hostname, 2)[0] : $hostname;
+
 	if (filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return '[' . $hostname . ']:' . $port;
 	}
