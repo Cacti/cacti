@@ -68,10 +68,12 @@ test('plugin ordering links keep a full page navigation', function () {
 		->and(substr_count($html, 'moveArrowNone'))->toBe(2);
 });
 
-test('a translated start box icon title with an apostrophe is escaped once', function () {
+test('a translated start box icon title with an apostrophe renders as the translation', function () {
 	// The probe translates the tree page button titles to text with an
 	// apostrophe. Decoding each printed title once must give the translation
-	// back, so the title is escaped once and the browser shows the apostrophe.
+	// back, so the browser shows the apostrophe and no entity text. This is a
+	// rendering check: html_escape() never encodes an entity twice, so titles
+	// escaped before html_start_box() also pass it.
 	$html = post_action_links_probe('tree-buttons')['html'];
 
 	preg_match_all("/<span class='cactiFilterAdd' title='([^']*)'>/", $html, $matches);
