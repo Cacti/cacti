@@ -1,1 +1,1 @@
-Preserve collector resource files and retry when the cache cannot read or save an update
+Preserve collector resource files when a cache read fails, and skip resources that cannot be read or saved without blocking the rest of their type

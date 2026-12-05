@@ -1577,9 +1577,13 @@ function cache_in_path(string $path, string $type, bool $recursive = true) : voi
 			cacti_log('Type:' . $type . ', Path:' . $path . ', Last MD5:' . $last_md5 . ', Curr MD5:' . $curr_md5, false, 'REPLICATE', POLLER_VERBOSITY_MEDIUM);
 			cacti_log("NOTE: Detecting Resource Change.  Updating Resource Cache for '$path'", false, 'REPLICATE');
 
-			if (!update_db_from_path($path, $type, $recursive)) {
-				return;
-			}
+			/**
+			 * Entries that cannot be read or saved are logged and skipped, and
+			 * the marker still advances.  Holding it back would rewrite every
+			 * file of this type on every poll while one entry keeps failing.
+			 * A skipped entry is retried the next time the directory changes.
+			 */
+			update_db_from_path($path, $type, $recursive);
 		}
 
 		set_config_option($settings_path, $curr_md5);
@@ -1652,6 +1656,8 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 		$success = true;
 
 		if ($pobject === false) {
+			cacti_log("WARNING: Unable to open directory '$path' for the resource cache", false, 'REPLICATE');
+
 			return false;
 		}
 
@@ -1716,7 +1722,7 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 
 /** Store one resource and its checksum from the same read. */
 function poller_cache_resource_file(string $path, string $relative_path, string $type) : bool {
-	$contents = file_get_contents($path);
+	$contents = is_readable($path) ? file_get_contents($path) : false;
 
 	if ($contents === false) {
 		cacti_log("WARNING: Unable to read '$path' into the resource cache", false, 'REPLICATE');
@@ -1724,7 +1730,7 @@ function poller_cache_resource_file(string $path, string $relative_path, string 
 		return false;
 	}
 
-	return db_execute_prepared('INSERT INTO poller_resource_cache
+	$saved = db_execute_prepared('INSERT INTO poller_resource_cache
 		(resource_type, md5sum, `path`, update_time, contents, attributes)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE resource_type = VALUES(resource_type), md5sum = VALUES(md5sum),
@@ -1736,6 +1742,12 @@ function poller_cache_resource_file(string $path, string $relative_path, string 
 		base64_encode($contents),
 		fileperms($path) ?: 33188,
 	], true) !== false;
+
+	if (!$saved) {
+		cacti_log("WARNING: Unable to save '$path' into the resource cache", false, 'REPLICATE');
+	}
+
+	return $saved;
 }
 
 /**
@@ -1767,6 +1779,11 @@ function resource_cache_out(string $type, array $path) : void {
 		if (is_array($entries)) {
 			foreach ($entries as $e) {
 				if ($e['path'] === null || $e['path'] === '' || should_ignore_from_replication($e['path'])) {
+					continue;
+				}
+
+				// Earlier releases stored unreadable source files with an empty checksum and no contents.
+				if ($e['md5sum'] === null || $e['md5sum'] === '') {
 					continue;
 				}
 
@@ -1916,6 +1933,7 @@ function md5sum_path(string $path, bool $recursive = true) : string|false {
 
 			$entry_path = $path . DIRECTORY_SEPARATOR . $entry;
 
+			// An entry that cannot be read is logged and left out of the checksum, so it cannot stop the rest of the tree from replicating.
 			if (is_dir($entry_path)) {
 				if (!$recursive) {
 					continue;
@@ -1926,17 +1944,13 @@ function md5sum_path(string $path, bool $recursive = true) : string|false {
 			} else {
 				cacti_log("WARNING: Unable to read file '$entry_path' into Cacti resource cache.", false, 'REPLICATE');
 
-				$pobject->close();
-
-				return false;
+				continue;
 			}
 
 			if ($hash === false) {
 				cacti_log("WARNING: Unable to calculate resource checksum for '$entry_path'.", false, 'REPLICATE');
 
-				$pobject->close();
-
-				return false;
+				continue;
 			}
 
 			$filemd5s[] = $hash;

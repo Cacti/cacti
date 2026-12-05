@@ -58,7 +58,9 @@ function is_readable(string $path) : bool {
 }
 
 function db_execute_prepared(string $sql, array $params = [], bool $log = true, mixed $db_conn = false) : bool {
-	if ($GLOBALS['resource_save_failure'] ?? false) {
+	$GLOBALS['resource_writes'] = ($GLOBALS['resource_writes'] ?? 0) + 1;
+
+	if (($GLOBALS['resource_save_failure'] ?? false) || $params[2] === ($GLOBALS['resource_save_failure_path'] ?? null)) {
 		return false;
 	}
 
@@ -75,6 +77,7 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 }
 
 function cacti_log(string $message) : void {
+	$GLOBALS['resource_log'][] = $message;
 }
 
 test('collector keeps existing files after failed reads or invalid contents and still installs valid empty files', function () : void {
@@ -114,7 +117,7 @@ test('collector keeps existing files after failed reads or invalid contents and 
 	}
 });
 
-test('cache-in retries failed resource reads and publishes the digest of the bytes it read', function (bool $directory_scan) : void {
+test('cache-in skips a failed resource read and publishes the digest of the bytes it later reads', function (bool $directory_scan) : void {
 	$directory = 'cacti-source-' . bin2hex(random_bytes(8));
 	$path      = CACTI_PATH_BASE . '/' . $directory;
 	mkdir($path);
@@ -128,9 +131,14 @@ test('cache-in retries failed resource reads and publishes the digest of the byt
 
 		cache_in_path($directory_scan ? $path : $file, 'scripts');
 		expect($GLOBALS['resource_saved'])->toBe([])
-			->and($GLOBALS['resource_settings'])->toBe([]);
+			->and($GLOBALS['resource_settings'])->toBe($directory_scan ? ['md5dirsum_scripts' => md5sum_path($path)] : []);
 
 		unset($GLOBALS['resource_read_failure']);
+
+		if ($directory_scan) {
+			file_put_contents($file, 'edited version');
+		}
+
 		$GLOBALS['resource_changed_before_read'] = $file;
 		cache_in_path($directory_scan ? $path : $file, 'scripts');
 		$saved = $GLOBALS['resource_saved']["$directory/resource.txt"];
@@ -143,37 +151,90 @@ test('cache-in retries failed resource reads and publishes the digest of the byt
 	}
 })->with(['single file' => false, 'directory' => true]);
 
-test('a failed nested resource save leaves the directory eligible for retry', function () : void {
-	$path = CACTI_PATH_BASE . '/cacti-nested-' . bin2hex(random_bytes(8));
-	mkdir($path . '/sub', 0755, true);
+test('a dangling symlink does not stop its siblings from being cached or updated', function () : void {
+	$directory = 'cacti-dangling-' . bin2hex(random_bytes(8));
+	$path      = CACTI_PATH_BASE . '/' . $directory;
+	mkdir($path);
 
 	try {
-		file_put_contents($path . '/sub/child.txt', 'nested');
-		$GLOBALS['resource_save_failure'] = true;
-		$GLOBALS['resource_settings']     = [];
-		$GLOBALS['resource_saved']        = [];
+		file_put_contents("$path/good.txt", 'version one');
+		symlink("$path/missing-target", "$path/broken.txt");
+		$GLOBALS['resource_settings'] = [];
+		$GLOBALS['resource_saved']    = [];
+		$GLOBALS['resource_log']      = [];
 
 		cache_in_path($path, 'scripts');
-		expect($GLOBALS['resource_settings'])->toBe([])
-			->and($GLOBALS['resource_saved'])->toBe([]);
+		expect(base64_decode($GLOBALS['resource_saved']["$directory/good.txt"]['contents'], true))->toBe('version one')
+			->and($GLOBALS['resource_saved'])->not->toHaveKey("$directory/broken.txt")
+			->and($GLOBALS['resource_settings']['md5dirsum_scripts'])->toBe(md5(md5('version one')))
+			->and(implode("\n", $GLOBALS['resource_log']))->toContain("$path/broken.txt");
 
-		unset($GLOBALS['resource_save_failure']);
+		file_put_contents("$path/good.txt", 'version two');
 		cache_in_path($path, 'scripts');
-		expect($GLOBALS['resource_settings']['md5dirsum_scripts'])->toBe(md5sum_path($path))
-			->and($GLOBALS['resource_saved'][basename($path) . '/sub/child.txt']['md5sum'])->toBe(md5('nested'));
+		expect(base64_decode($GLOBALS['resource_saved']["$directory/good.txt"]['contents'], true))->toBe('version two')
+			->and($GLOBALS['resource_settings']['md5dirsum_scripts'])->toBe(md5(md5('version two')));
+
+		file_put_contents("$path/good.txt", 'version three');
+		cache_in_path($path, 'scripts');
+		expect(base64_decode($GLOBALS['resource_saved']["$directory/good.txt"]['contents'], true))->toBe('version three');
 	} finally {
-		unset($GLOBALS['resource_save_failure'], $GLOBALS['resource_settings'], $GLOBALS['resource_saved']);
-		unlink($path . '/sub/child.txt');
-		rmdir($path . '/sub');
+		unset($GLOBALS['resource_settings'], $GLOBALS['resource_saved'], $GLOBALS['resource_log']);
+		unlink("$path/broken.txt");
+		unlink("$path/good.txt");
 		rmdir($path);
 	}
 });
 
-test('a failed nested resource checksum leaves the directory eligible for retry', function (string $failure) : void {
+test('a save that always fails is skipped instead of rewriting the directory every poll', function () : void {
+	$directory = 'cacti-unsaveable-' . bin2hex(random_bytes(8));
+	$path      = CACTI_PATH_BASE . '/' . $directory;
+	mkdir("$path/sub", 0755, true);
+
+	try {
+		for ($i = 0; $i < 50; $i++) {
+			file_put_contents("$path/file$i.txt", "contents $i");
+		}
+
+		file_put_contents("$path/sub/large.mib", 'larger than max_allowed_packet');
+		$GLOBALS['resource_save_failure_path'] = "$directory/sub/large.mib";
+		$GLOBALS['resource_settings']          = [];
+		$GLOBALS['resource_saved']             = [];
+		$GLOBALS['resource_log']               = [];
+		$writes                                = [];
+
+		for ($poll = 1; $poll <= 4; $poll++) {
+			$GLOBALS['resource_writes'] = 0;
+			cache_in_path($path, 'scripts');
+			$writes[] = $GLOBALS['resource_writes'];
+		}
+
+		expect($writes)->toBe([51, 0, 0, 0])
+			->and($GLOBALS['resource_saved'])->toHaveCount(50)
+			->and($GLOBALS['resource_settings']['md5dirsum_scripts'])->toBe(md5sum_path($path))
+			->and(implode("\n", $GLOBALS['resource_log']))->toContain("$path/sub/large.mib");
+
+		unset($GLOBALS['resource_save_failure_path']);
+		file_put_contents("$path/sub/large.mib", 'now small enough');
+		cache_in_path($path, 'scripts');
+		expect(base64_decode($GLOBALS['resource_saved']["$directory/sub/large.mib"]['contents'], true))->toBe('now small enough');
+	} finally {
+		unset($GLOBALS['resource_save_failure_path'], $GLOBALS['resource_settings'], $GLOBALS['resource_saved'], $GLOBALS['resource_log'], $GLOBALS['resource_writes']);
+
+		foreach (glob("$path/*.txt") as $file) {
+			unlink($file);
+		}
+		unlink("$path/sub/large.mib");
+		rmdir("$path/sub");
+		rmdir($path);
+	}
+});
+
+test('an unreadable nested resource is left out of the checksum and cached once readable', function (string $failure) : void {
 	$path = CACTI_PATH_BASE . '/cacti-unreadable-' . bin2hex(random_bytes(8));
 	mkdir($path . '/sub', 0755, true);
 
 	try {
+		file_put_contents($path . '/sibling.txt', 'sibling');
 		file_put_contents($path . '/sub/child.txt', 'nested');
 		$GLOBALS['resource_settings'] = [];
 		$GLOBALS['resource_saved']    = [];
@@ -181,8 +242,12 @@ test('a failed nested resource checksum leaves the directory eligible for retry'
 		$GLOBALS[$failure] = $path . '/sub/child.txt';
 
 		cache_in_path($path, 'scripts');
-		expect($GLOBALS['resource_settings'])->toBe([])
-			->and($GLOBALS['resource_saved'])->toBe([]);
+		expect($GLOBALS['resource_settings']['md5dirsum_scripts'])->toBe(md5sum_path($path))
+			->and($GLOBALS['resource_saved'])->toHaveKey(basename($path) . '/sibling.txt');
+
+		if ($failure === 'resource_unreadable') {
+			expect($GLOBALS['resource_saved'])->not->toHaveKey(basename($path) . '/sub/child.txt');
+		}
 
 		unset($GLOBALS[$failure]);
 		cache_in_path($path, 'scripts');
@@ -191,10 +256,32 @@ test('a failed nested resource checksum leaves the directory eligible for retry'
 	} finally {
 		unset($GLOBALS['resource_md5_failure'], $GLOBALS['resource_unreadable'], $GLOBALS['resource_settings'], $GLOBALS['resource_saved']);
 		unlink($path . '/sub/child.txt');
+		unlink($path . '/sibling.txt');
 		rmdir($path . '/sub');
 		rmdir($path);
 	}
 })->with(['failed hash read' => 'resource_md5_failure', 'unreadable file' => 'resource_unreadable']);
+
+test('collector skips legacy rows without a checksum and does not warn about them', function () : void {
+	$directory = 'cacti-legacy-' . bin2hex(random_bytes(8));
+	$path      = CACTI_PATH_BASE . '/' . $directory;
+	mkdir($path);
+
+	try {
+		file_put_contents("$path/unreadable.txt", 'collector copy');
+		$GLOBALS['resource_entries']  = [['id' => 1, 'path' => "$directory/unreadable.txt", 'md5sum' => '', 'attributes' => 0]];
+		$GLOBALS['resource_payloads'] = [1 => ''];
+		$GLOBALS['resource_log']      = [];
+
+		resource_cache_out('scripts', ['path' => $path, 'recursive' => false]);
+		expect(file_get_contents("$path/unreadable.txt"))->toBe('collector copy')
+			->and($GLOBALS['resource_log'])->toBe([]);
+	} finally {
+		unset($GLOBALS['resource_entries'], $GLOBALS['resource_payloads'], $GLOBALS['resource_log']);
+		unlink("$path/unreadable.txt");
+		rmdir($path);
+	}
+});
 
 test('a shallow resource digest skips nested files and archive extensions', function () : void {
 	$path = CACTI_PATH_BASE . '/cacti-digest-' . bin2hex(random_bytes(8));
