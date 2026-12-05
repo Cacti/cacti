@@ -1013,7 +1013,7 @@ class Ldap {
  *   keeps it, and a port setting that is not positive is left out so the
  *   library default applies.
  *
- * @param string $host       One Server(s) entry.
+ * @param string $host       One Server(s) entry, or a space-separated list of them.
  * @param int    $port       The LDAP port.
  * @param int    $port_ssl   The LDAPS port.
  * @param int    $encryption 0 None, 1 SSL, 2 StartTLS.
