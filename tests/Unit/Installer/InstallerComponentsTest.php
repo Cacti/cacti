@@ -96,10 +96,11 @@ test('upgrade scripts list the columns they add by literal name', function () {
 		ADD COLUMN run_limit int(10) unsigned default '0' AFTER sched_type");
 	db_install_execute("ALTER TABLE $table ADD COLUMN hash VARCHAR(32) NOT NULL DEFAULT ''");
 	$sql .= ", ADD COLUMN $column $type";
+	db_install_execute('ALTER TABLE graph_templates ADD `multiple` CHAR(2) NOT NULL DEFAULT "" AFTER name, ADD KEY `multiple` (`multiple`), ADD INDEX hash (hash), ADD PRIMARY KEY (id), ADD UNIQUE KEY name (name)');
 	db_install_add_column('host', ['name' => 'created', 'type' => 'timestamp']);
 	PHP;
 
-	expect(SchemaRequirements::addedColumns($php))->toBe(['host.created', 'automation_devices.host_id', 'reports.sched_type', 'reports.run_limit'])
+	expect(SchemaRequirements::addedColumns($php))->toBe(['host.created', 'automation_devices.host_id', 'reports.sched_type', 'reports.run_limit', 'graph_templates.multiple'])
 		->and(SchemaRequirements::addedColumns('<?php // nothing'))->toBe([])
 		->and(SchemaRequirements::addedColumns(file_get_contents(dirname(__DIR__, 3) . '/install/upgrades/1_3_0.php')))->toContain('data_template.templates', 'automation_devices.host_id');
 });

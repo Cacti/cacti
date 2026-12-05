@@ -63,7 +63,7 @@ final readonly class SchemaRequirements {
 	/**
 	 * List the columns an upgrade script adds by name, as table.column.
 	 *
-	 * Reads db_install_add_column() calls and ALTER TABLE ... ADD COLUMN
+	 * Reads db_install_add_column() calls and ALTER TABLE ... ADD [COLUMN]
 	 * statements whose table and column are literals; names built at run time
 	 * are not listed.
 	 *
@@ -79,7 +79,8 @@ final readonly class SchemaRequirements {
 		}
 
 		foreach ($alters as $alter) {
-			preg_match_all('/\\bADD\\s+COLUMN\\s+`?([A-Za-z][A-Za-z0-9_-]*)`?/i', $alter[2], $columns);
+			// COLUMN is optional in ADD; keys, indexes and constraints are not columns.
+			preg_match_all('/\\bADD\\s+(?:COLUMN\\s+)?(?!(?:KEY|INDEX|PRIMARY|UNIQUE|CONSTRAINT|FULLTEXT|SPATIAL|FOREIGN|CHECK|PARTITION)\\b)`?([A-Za-z][A-Za-z0-9_-]*)`?/i', $alter[2], $columns);
 
 			foreach ($columns[1] as $column) {
 				$added[] = $alter[1] . '.' . $column;
