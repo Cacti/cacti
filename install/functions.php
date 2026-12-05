@@ -1245,8 +1245,18 @@ function import_colors() {
 
 	if (cacti_count($contents)) {
 		foreach($contents as $line) {
-			$line    = trim($line);
-			$parts   = explode(',',$line);
+			$line = trim($line);
+
+			if ($line === '') {
+				continue;
+			}
+
+			$parts = str_getcsv($line, ',', '"', '');
+
+			if (cacti_sizeof($parts) < 3) {
+				continue;
+			}
+
 			$natural = $parts[0];
 			$hex     = $parts[1];
 			$name    = $parts[2];
