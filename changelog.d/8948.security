@@ -1,1 +1,1 @@
-Encode imported values in import result messages and the data query field name in template exports, and store Package key details only once the key is accepted
+Encode imported values in import result messages and the data query field name in template exports, and recognise the built-in Package key that shipped Packages carry with a trailing newline without storing a key row or the unverified author details beside it

@@ -1030,9 +1030,6 @@ function package_get_details() : void {
 }
 
 function import_validate_public_key(string $xmlfile, bool $accept = false) : mixed {
-	$public_key1 = get_public_key_sha1();
-	$public_key2 = get_public_key_sha256();
-
 	$info = import_get_package_info($xmlfile);
 
 	if ($info !== false) {
@@ -1057,11 +1054,9 @@ function import_validate_public_key(string $xmlfile, bool $accept = false) : mix
 
 			// The built in key is trusted without a stored row, and the author
 			// details beside it come from a file whose signature is not checked yet.
-			if ($public_key1 == $info['pubkey']) {
-				return $info['pubkey'];
-			}
-
-			if ($public_key2 == $info['pubkey']) {
+			// Shipped Packages carry the key with a trailing newline, so compare it
+			// trimmed.  The legacy 512-bit key was refused by the floor above.
+			if (is_cacti_public_key($info['pubkey'])) {
 				return $info['pubkey'];
 			}
 

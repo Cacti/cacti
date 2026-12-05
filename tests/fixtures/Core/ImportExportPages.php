@@ -55,20 +55,31 @@ function db_column_exists(string $table, string $column) : bool {
 	return in_array($column, $GLOBALS['fixture']['columns'], true);
 }
 
-function get_public_key_sha1() : string {
-	return 'legacy';
-}
+// The package key scenario loads the real key, package reader and key floor instead.
+if (($argv[1] ?? '') !== 'public-key-details') {
+	function get_public_key_sha1() : string {
+		return 'legacy';
+	}
 
-function get_public_key_sha256() : string {
-	return 'built-in';
-}
+	function get_public_key_sha256() : string {
+		return 'built-in';
+	}
 
-function import_get_package_info(string $xmlfile) : mixed {
-	return $GLOBALS['fixture']['package'];
-}
+	function import_get_package_info(string $xmlfile) : mixed {
+		return $GLOBALS['fixture']['package'];
+	}
 
-function import_public_key_meets_minimum(string $key) : bool {
-	return true;
+	function import_public_key_meets_minimum(string $key) : bool {
+		return true;
+	}
+
+	function get_public_key() : string {
+		return 'built-in';
+	}
+
+	function is_cacti_public_key(string $public_key) : bool {
+		return trim($public_key) === get_public_key_sha256();
+	}
 }
 
 function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
@@ -164,10 +175,6 @@ function package_private_tmpdir() : string {
 	return sys_get_temp_dir();
 }
 
-function get_public_key() : string {
-	return 'built-in';
-}
-
 function package_import_take_state(string $token) : mixed {
 	return $GLOBALS['fixture']['state'];
 }
@@ -258,24 +265,53 @@ switch ($mode) {
 
 		break;
 	case 'public-key-details':
+		if (!defined('IMPORT_PACKAGE_KEY_MIN_BITS')) {
+			define('IMPORT_PACKAGE_KEY_MIN_BITS', 2048);
+		}
+
+		function cacti_count(mixed $value) : int {
+			return is_countable($value) ? count($value) : 0;
+		}
+
+		foreach (['is_cacti_public_key', 'import_public_key_meets_minimum', 'get_public_key_sha1', 'get_public_key_sha256', 'get_public_key', 'import_get_package_info', 'import_package_within_size_limit', 'import_package_max_bytes'] as $function) {
+			\cacti_fixture_source_function($root . '/lib/import.php', $function, __NAMESPACE__);
+		}
+
+		foreach (['xml2array', 'get_children'] as $function) {
+			\cacti_fixture_source_function($root . '/lib/xml.php', $function, __NAMESPACE__);
+		}
+
 		\cacti_fixture_source_function($root . '/package_import.php', 'import_validate_public_key', __NAMESPACE__);
 
-		$GLOBALS['fixture']['package'] = ['pubkey' => 'built-in', 'author' => 'Someone', 'homepage' => 'https://example.invalid', 'email' => 'x@example.invalid'];
+		// A Package shipped with Cacti, whose key decodes with a trailing newline.
+		$shipped = $root . '/install/templates/Generic_SNMP_Device.xml.gz';
+		$key     = import_validate_public_key($shipped, false);
 
-		check(import_validate_public_key('package.xml.gz', false) === 'built-in', 'The built in key is reported as trusted');
-		check(import_validate_public_key('package.xml.gz', true) === 'built-in', 'Accepting the built in key reports it as trusted');
+		check(is_string($key) && trim($key) === get_public_key_sha256(), 'A shipped Package is trusted through the built in key');
+		check(import_validate_public_key($shipped, true) === $key, 'Accepting a shipped Package reports the built in key');
 		check($GLOBALS['fixture']['calls'] === [], 'No key row is stored for the built in key');
 
-		$GLOBALS['fixture']['package']['pubkey'] = 'legacy';
+		$package = function (string $public_key) : string {
+			$file = tempnam(sys_get_temp_dir(), 'cacti-package-');
+			file_put_contents($file, gzencode('<xml><info><name>Sample</name><author>Someone</author><homepage>https://example.invalid</homepage><email>x@example.invalid</email></info><publickey>' . base64_encode($public_key) . '</publickey></xml>'));
 
-		check(import_validate_public_key('package.xml.gz', false) === 'legacy', 'The legacy built in key is reported as trusted');
-		check($GLOBALS['fixture']['calls'] === [], 'No key row is stored for the legacy built in key');
+			return $file;
+		};
 
-		$GLOBALS['fixture']['package']['pubkey'] = 'other';
+		$legacy = $package(get_public_key_sha1() . "\n");
+		check(import_validate_public_key($legacy, true) === false, 'The legacy 512-bit key is refused');
+		check($GLOBALS['fixture']['calls'] === [], 'No key row is stored for the legacy key');
 
-		check(import_validate_public_key('package.xml.gz', false) === false, 'An unknown key is not trusted from the details view');
-		check(import_validate_public_key('package.xml.gz', true) === 'other', 'An accepted key is trusted');
-		check(cacti_sizeof($GLOBALS['fixture']['calls']) === 1 && $GLOBALS['fixture']['calls'][0][4] === 'other', 'Only the accepted key is stored');
+		$other_key = openssl_pkey_get_details(openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]))['key'];
+		$other     = $package($other_key);
+
+		check(import_validate_public_key($other, false) === false, 'An unknown key is not trusted from the details view');
+		check($GLOBALS['fixture']['calls'] === [], 'No key row is stored before the key is accepted');
+		check(import_validate_public_key($other, true) === $other_key, 'An accepted key is trusted');
+		check(cacti_sizeof($GLOBALS['fixture']['calls']) === 1 && $GLOBALS['fixture']['calls'][0][4] === $other_key && $GLOBALS['fixture']['calls'][0][1] === 'Someone', 'Only the accepted key is stored, with its author');
+
+		unlink($legacy);
+		unlink($other);
 
 		break;
 	case 'template-import-result':
