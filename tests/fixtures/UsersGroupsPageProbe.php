@@ -329,10 +329,10 @@ switch ($scenario) {
 	case 'referer-no-address':
 		// an absolute return address must name this server
 		$cases = array(
-			'referer-ip'          => array('192.0.2.10', '192.0.2.10', 'http://192.0.2.10/cacti/index.php', true),
-			'referer-ipv6'        => array('[2001:db8::1]', '2001:db8::1', 'http://[2001:db8:0::1]/cacti/index.php', true),
+			'referer-ip'          => array('192.0.2.10', '192.0.2.10', 'https://192.0.2.10/cacti/index.php', true),
+			'referer-ipv6'        => array('[2001:db8::1]', '2001:db8::1', 'https://[2001:db8:0::1]/cacti/index.php', true),
 			'referer-aaaa'        => array('cacti.example', '2001:db8::5', 'https://cacti.example/cacti/index.php', true),
-			'referer-ip-mismatch' => array('192.0.2.10', '192.0.2.10', 'http://198.51.100.7/cacti/index.php', false),
+			'referer-ip-mismatch' => array('192.0.2.10', '192.0.2.10', 'https://198.51.100.7/cacti/index.php', false),
 			'referer-no-address'  => array('cacti.example', null, 'https://cacti.example/cacti/index.php', false),
 		);
 
