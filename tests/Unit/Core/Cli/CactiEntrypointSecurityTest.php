@@ -61,8 +61,10 @@ test('the tests directory denies browsing and direct Apache access', function ()
 });
 
 test('TTY handoff requires stderr to remain attached to the terminal', function () : void {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/Console/Command/LegacyScriptCommand.php');
+	$legacy  = file_get_contents(dirname(__DIR__, 4) . '/lib/Console/Command/LegacyScriptCommand.php');
+	$console = file_get_contents(dirname(__DIR__, 4) . '/lib/Console/Output/Console.php');
 
-	expect($source)->not->toBeFalse()
-		->and($source)->toContain("stream_isatty(STDERR)");
+	expect($legacy)->not->toBeFalse()
+		->and($legacy)->toContain('$out->ownsTerminal()')
+		->and($console)->toContain('return $this->isInteractive() && $this->out->isTerminal() && $this->err->isTerminal();');
 });
