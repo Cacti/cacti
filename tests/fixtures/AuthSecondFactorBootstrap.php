@@ -31,6 +31,7 @@ namespace {
 	require $root . '/include/global_constants.php';
 	require $root . '/tests/Helpers/SourceSlice.php';
 	require $root . '/tests/Helpers/FixtureCoverage.php';
+	require $root . '/tests/Helpers/RateLimiter/Autoload.php';
 	$mode                      = $argv[1] ?? 'valid';
 	$_SERVER['REQUEST_METHOD'] = $mode === 'get' ? 'GET' : 'POST';
 	$realm                     = str_starts_with($mode,'external') ? 2 : 0;
@@ -76,7 +77,11 @@ namespace {
 		return $s->execute($params);
 	}
 	function read_config_option($name) {
-		return ['secpass_2fatime'=>60, 'secpass_lockfailed'=>2, 'secpass_unlocktime'=>1][$name] ?? '';
+		return ['secpass_2fatime'=>60, 'secpass_lockfailed'=>2, 'secpass_unlocktime'=>1, 'auth_throttle_address_limit'=>200, 'auth_throttle_account_limit'=>str_ends_with($GLOBALS['mode'],'throttled') ? 1 : 10, 'auth_throttle_2fa_limit'=>str_ends_with($GLOBALS['mode'],'throttled-anywhere') ? 1 : 20, 'auth_throttle_interval'=>600][$name] ?? '';
+	}
+	// Sign-in Throttling keeps its counts in this request only.
+	function auth_throttle_storage() {
+		return $GLOBALS['throttle_storage'] ??= new \Cacti\RateLimiter\InMemoryStorage();
 	}
 	function cacti_sizeof($value) {
 		return is_array($value) ? count($value) : false;
@@ -84,7 +89,7 @@ namespace {
 	function cacti_log($message, $output = false, $environ = '', $level = 0) {
 	}
 	function get_client_addr() {
-		return '127.0.0.1';
+		return $GLOBALS['client'] ?? '127.0.0.1';
 	}
 	function __($text) {
 		return $text;
@@ -108,8 +113,16 @@ namespace {
 		exit;
 	}
 
-	foreach (['auth_checkclear_lockout', 'auth_process_lockout_check', 'auth_process_lockout', 'auth_log_failure', 'auth_realm_token'] as $function) {
+	foreach (['auth_checkclear_lockout', 'auth_process_lockout_check', 'auth_process_lockout', 'auth_log_failure', 'auth_log_value', 'auth_realm_token', 'auth_throttle_address', 'auth_throttle_account_key', 'auth_throttle_identity', 'auth_throttle_limiters', 'auth_throttle_unavailable', 'auth_throttle_attempt', 'auth_throttle_clear'] as $function) {
 		cacti_fixture_source_function($root . '/lib/auth.php',$function,'');
+	}
+
+	// A throttled request arrives after an earlier attempt used up a count:
+	// from this address, or for "-anywhere" from another address.
+	if (str_contains($mode, 'throttled')) {
+		$GLOBALS['client'] = str_ends_with($mode, 'anywhere') ? '203.0.113.50' : '127.0.0.1';
+		auth_throttle_attempt('2fa', 'fixture' . $user_id, 'local', userId: $user_id);
+		$GLOBALS['client'] = '127.0.0.1';
 	}
 	register_shutdown_function(static function () {
 		$statement = $GLOBALS['pdo']->prepare('SELECT realm,failed_attempts,locked,lastfail FROM user_auth WHERE id = ?');
@@ -119,6 +132,6 @@ namespace {
 		if (is_array($user)) {
 			$user['lastfail_before'] = $GLOBALS['lastfail_before'];
 		}
-		print json_encode(['status'=>http_response_code() ?: 200, 'user'=>$user, 'token_checks'=>$GLOBALS['token_checks'], 'authenticated'=>!empty($_SESSION[SESS_USER_2FA]), 'message'=>$GLOBALS['message'] ?? '', 'enrollment'=>$GLOBALS['enrollment'] ?? null],JSON_THROW_ON_ERROR) . "\n";
+		print json_encode(['status'=>http_response_code() ?: 200, 'user'=>$user, 'token_checks'=>$GLOBALS['token_checks'], 'authenticated'=>!empty($_SESSION[SESS_USER_2FA]), 'message'=>$GLOBALS['message'] ?? '', 'enrollment'=>$GLOBALS['enrollment'] ?? null, 'account_counted'=>auth_throttle_storage()->fetch('auth_2fa_account:127.0.0.1' . "\0" . 'id:' . $GLOBALS['user_id']) !== null, 'user_counted'=>auth_throttle_storage()->fetch('auth_2fa_user:id:' . $GLOBALS['user_id']) !== null],JSON_THROW_ON_ERROR) . "\n";
 	});
 }

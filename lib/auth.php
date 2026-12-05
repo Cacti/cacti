@@ -3936,29 +3936,38 @@ function auth_process_lockout_check(string $username, int $realm) : bool {
  * The IP comes from get_client_addr(), which is already validated and honours the
  * trusted-proxy configuration.  The username is attacker-influenced, so quotes and
  * control characters are stripped to keep the grammar intact and prevent a crafted
- * username from forging log lines or extra fields.
+ * username from forging log lines or extra fields (see auth_log_value()).
  *
  * @param string $username Username supplied by the client.
  * @param string $realm    Realm token: local|ldap|domain.
- * @param string $reason   Reason token: bad_password|no_such_user|2fa.
+ * @param string $reason   Reason token: bad_password|no_such_user|2fa|rate_limited.
  *
  * @return void
  */
 function auth_log_failure(string $username, string $realm, string $reason) : void {
-	$clean = static function (string $value) : string {
-		$stripped = preg_replace('/[\x00-\x1f\x7f"]/', '', $value);
-
-		return $stripped ?? '';
-	};
-
 	cacti_log(
 		sprintf(
 			'AUTH FAILURE user="%s" realm="%s" ip="%s" reason="%s"',
-			$clean($username), $clean($realm), get_client_addr(), $clean($reason)
+			auth_log_value($username), auth_log_value($realm), get_client_addr(), auth_log_value($reason)
 		),
 		false,
 		'AUTH'
 	);
+}
+
+/**
+ * Make a client-supplied value safe to place inside a quoted log field:
+ * remove control characters, both kinds of quote and backslashes, so the
+ * value can neither end its field nor start a new line, and cut it to
+ * $limit characters.
+ *
+ * @param string $value The value, for example an account name as typed.
+ * @param int    $limit The most characters to keep.
+ *
+ * @return string The value as it may be logged.
+ */
+function auth_log_value(string $value, int $limit = 100) : string {
+	return mb_substr((string) preg_replace('/[\x00-\x1f\x7f"\'\\\\]/', '', $value), 0, $limit);
 }
 
 /**
@@ -3974,6 +3983,511 @@ function auth_realm_token(int $realm) : string {
 	}
 
 	return $realm == 2 ? 'ldap' : 'domain';
+}
+
+/**
+ * Reduce a client address to the unit that sign-in throttling counts.
+ *
+ * An IPv4 address, including one written as IPv4-mapped IPv6, counts on its
+ * own. An IPv6 address counts as its /64 network, the smallest block usually
+ * assigned to one subscriber, so a client cannot leave the limit behind by
+ * changing its interface identifier. Anything else is returned unchanged.
+ *
+ * @param string $address The resolved client address.
+ *
+ * @return string The address or network that the limits apply to.
+ */
+function auth_throttle_address(string $address) : string {
+	$packed = filter_var($address, FILTER_VALIDATE_IP) ? inet_pton($address) : false;
+
+	if ($packed === false) {
+		return $address;
+	}
+
+	if (strlen($packed) === 16 && str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
+		$packed = substr($packed, 12);
+	}
+
+	if (strlen($packed) === 4) {
+		return (string) inet_ntop($packed);
+	}
+
+	return (string) inet_ntop(substr($packed, 0, 8) . str_repeat("\0", 8)) . '/64';
+}
+
+/**
+ * The form in which sign-in throttling compares account names.
+ *
+ * It is the sort key the database computes for the name under the collation
+ * of user_auth.username (WEIGHT_STRING), so every spelling that the database
+ * would match to the same user_auth row, differing in case, accents, ß and
+ * ss, or ignorable characters, gives the same key. No account is looked up.
+ * When the database cannot answer, a fixed transliteration that folds case
+ * and accents is used instead.
+ *
+ * @param string $account The account name as entered.
+ *
+ * @return string The key; "w" and a hexadecimal sort key, or "t" and the folded name.
+ */
+function auth_throttle_account_key(string $account) : string {
+	global $database_default;
+
+	static $columns = [];
+
+	$database = (string) $database_default;
+
+	try {
+		if (!array_key_exists($database, $columns)) {
+			$column = db_fetch_row_prepared("SELECT CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation
+				FROM information_schema.COLUMNS
+				WHERE TABLE_SCHEMA = DATABASE()
+				AND TABLE_NAME = 'user_auth'
+				AND COLUMN_NAME = 'username'", [], false);
+
+			// Both names are spliced into SQL below, so accept identifier characters only.
+			$valid = is_array($column)
+				&& preg_match('/^[a-z0-9_]+$/D', (string) ($column['charset'] ?? ''))   === 1
+				&& preg_match('/^[a-z0-9_]+$/D', (string) ($column['collation'] ?? '')) === 1;
+
+			$columns[$database] = $valid ? $column : null;
+		}
+
+		$column = $columns[$database];
+
+		if ($column !== null) {
+			// Trailing spaces are dropped first: PAD SPACE collations ignore them anyway.
+			$weight = db_fetch_cell_prepared('SELECT HEX(WEIGHT_STRING(CONVERT(? USING ' . $column['charset'] . ') COLLATE ' . $column['collation'] . '))', [rtrim($account, ' ')], '', false);
+
+			if (is_string($weight)) {
+				return 'w' . $weight;
+			}
+		}
+	} catch (\Throwable) {
+		// The fixed form below still gives every request the same answer.
+	}
+
+	return 't' . transliterator_transliterate('NFKD; [:Nonspacing Mark:] Remove; Lower(); NFC', trim($account));
+}
+
+/**
+ * The limiter state store for sign-in throttling: the rate_limiter_state
+ * table on the connection every other db_* call uses. On a remote data
+ * collector that is the collector's own database whenever the main server
+ * cannot be reached. Row keys are derived with a secret taken from the
+ * installation's own key (cacti_secret_key()), so they stay the same from
+ * request to request and from node to node.
+ *
+ * @return \Cacti\RateLimiter\Storage|null Null when there is no database connection.
+ */
+function auth_throttle_storage() : ?\Cacti\RateLimiter\Storage {
+	global $database_sessions, $database_default, $database_hostname, $database_port;
+
+	$connection = $database_sessions["$database_hostname:$database_port:$database_default"] ?? null;
+
+	if (!$connection instanceof PDO) {
+		return null;
+	}
+
+	return new \Cacti\RateLimiter\DatabaseStorage($connection, hash_hmac('sha256', 'Cacti sign-in throttling keys', cacti_secret_key(), true));
+}
+
+/**
+ * Whether a typed account name can be accepted at all: it must not start or
+ * end with whitespace or contain control characters. No account has such a
+ * name, and refusing them leaves one spelling per account for the
+ * throttling counts.
+ *
+ * @param string $username The account name as typed.
+ *
+ * @return bool
+ */
+function auth_username_well_formed(string $username) : bool {
+	return preg_match('/^[\s\p{Z}]|[\s\p{Z}]$|[\x00-\x1f\x7f]/u', $username) === 0;
+}
+
+/**
+ * The identity that the per-account throttling counts are kept for.
+ *
+ * Once the account record is known, as at the second factor, it is the
+ * user_auth id, so two accounts whose names compare alike never share a
+ * count. Before that it is the typed name in the form the realm's backend
+ * resolves it in: for the local realm the user_auth collation (see
+ * auth_throttle_account_key()); for directory realms the name trimmed and
+ * with runs of whitespace collapsed to one space, then compared the same way
+ * (the directory realm's users are kept in user_auth too).
+ *
+ * @param string   $account The account name as typed.
+ * @param string   $realm   Realm token: local, ldap or domain.
+ * @param int|null $userId  The user_auth id, when the account is already resolved.
+ *
+ * @return string
+ */
+function auth_throttle_identity(string $account, string $realm, ?int $userId = null) : string {
+	if ($userId !== null) {
+		return 'id:' . $userId;
+	}
+
+	if ($realm === 'local') {
+		return auth_throttle_account_key($account);
+	}
+
+	return 'd' . auth_throttle_account_key((string) preg_replace('/\s+/u', ' ', trim($account)));
+}
+
+/**
+ * Build the limiters for one kind of authentication attempt from the
+ * Sign-in Throttling settings, each a sliding window over the Throttling
+ * Interval:
+ *
+ * - address: every attempt from one client address;
+ * - account: attempts for one identity (see auth_throttle_identity()) from
+ *   one client address;
+ * - user (second factor only): codes for one account from any address. Only
+ *   a session that has already passed the password step can try a code, so
+ *   no one else can use this count against the account.
+ *
+ * A limit of 0 disables that count.
+ *
+ * @param string                     $action   login, 2fa or reset; each has its own counts.
+ * @param string                     $address  The resolved client address.
+ * @param string                     $identity The identity, from auth_throttle_identity().
+ * @param \Cacti\RateLimiter\Storage $storage  Where the counts are kept.
+ *
+ * @return array<string, ?\Cacti\RateLimiter\Limiter> Keyed by count; null when disabled.
+ */
+function auth_throttle_limiters(string $action, string $address, string $identity, \Cacti\RateLimiter\Storage $storage) : array {
+	$window = (int) read_config_option('auth_throttle_interval') ?: 600;
+	$unit   = auth_throttle_address($address);
+	$counts = [
+		'address' => [$unit, 'auth_throttle_address_limit'],
+		'account' => [$unit . "\0" . $identity, 'auth_throttle_account_limit'],
+	];
+
+	if ($action === '2fa') {
+		$counts['user'] = [$identity, 'auth_throttle_2fa_limit'];
+	}
+
+	$limiters = [];
+
+	foreach ($counts as $count => [$key, $setting]) {
+		$max = (int) read_config_option($setting);
+
+		$limiters[$count] = $max > 0
+			? (new \Cacti\RateLimiter\LimiterFactory(new \Cacti\RateLimiter\LimiterConfig('auth_' . $action . '_' . $count, \Cacti\RateLimiter\Policy::SlidingWindow, $max, $window), $storage))->forKey($key)
+			: null;
+	}
+
+	return $limiters;
+}
+
+/**
+ * Log, once per request, that sign-in throttling could not do its work.
+ *
+ * @param \Throwable $problem What went wrong.
+ * @param string     $outcome What that means for the request.
+ *
+ * @return void
+ */
+function auth_throttle_unavailable(\Throwable $problem, string $outcome) : void {
+	static $reported = false;
+
+	if (!$reported) {
+		$reported = true;
+
+		cacti_log('ERROR: Sign-in throttling is unavailable, ' . $outcome . ': ' . $problem->getMessage(), false, 'AUTH');
+	}
+}
+
+/**
+ * Count one authentication attempt before any credential is checked.
+ *
+ * Every enabled count is charged on every attempt. When any is over its
+ * limit the attempt is throttled: the caller must refuse it with its usual
+ * generic failure response, without checking credentials. This function
+ * logs the throttled attempt, including the fail2ban line with reason
+ * "rate_limited".
+ *
+ * An attempt whose count cannot be updated because other requests hold the
+ * record, or because the database fails while the record is locked, is
+ * throttled too: it was not counted, and letting it through would let a
+ * flood of parallel attempts bypass the limit.
+ *
+ * Throttling fails open only when it cannot run at all: when its table is
+ * missing, for example before the database upgrade has run, there is no
+ * database connection, or the limiter or its settings cannot be loaded.
+ * Then the attempt proceeds and the problem is logged once for the
+ * request. The account lockout still applies.
+ *
+ * @param string                          $action  login, 2fa or reset.
+ * @param string                          $account The account name the attempt is for.
+ * @param string                          $realm   Realm token for the log: local, ldap or domain.
+ * @param \Cacti\RateLimiter\Storage|null $storage Where the counts are kept; the database by default.
+ * @param int|null                        $userId  The user_auth id, when the account is already resolved.
+ *
+ * @return \Cacti\RateLimiter\Decision|null The refusal when throttled, otherwise null.
+ */
+function auth_throttle_attempt(string $action, string $account, string $realm, ?\Cacti\RateLimiter\Storage $storage = null, ?int $userId = null) : ?\Cacti\RateLimiter\Decision {
+	$address = (string) get_client_addr();
+
+	$reason = 'Too many';
+
+	try {
+		$storage ??= auth_throttle_storage();
+
+		if ($storage === null) {
+			return null;
+		}
+
+		$limiters = array_filter(auth_throttle_limiters($action, $address, auth_throttle_identity($account, $realm, $userId), $storage));
+		$decision = $limiters !== [] ? (new \Cacti\RateLimiter\CompoundLimiter(...array_values($limiters)))->attempt() : null;
+	} catch (\Cacti\RateLimiter\Exception\StorageContentionException) {
+		// The count is held by other requests for the same key. Letting this
+		// attempt through uncounted would let parallel attempts bypass the limit.
+		$reason   = 'Busy record for';
+		// Ask the client to come back once the record's lock bound has passed.
+		$decision = new \Cacti\RateLimiter\Decision(false, 0, \Cacti\RateLimiter\Time::toDateTime(microtime(true) + 2), null);
+	} catch (\Throwable $e) {
+		auth_throttle_unavailable($e, 'the attempt was not counted');
+
+		return null;
+	}
+
+	if ($decision === null || $decision->allowed()) {
+		return null;
+	}
+
+	cacti_log(sprintf("LOGIN FAILED: %s %s attempts from IP address '%s' for user '%s', throttled for %d seconds.", $reason, $action, $address, auth_log_value($account), $decision->retryAfterSeconds()), false, 'AUTH');
+
+	auth_log_failure($account, $realm, 'rate_limited');
+
+	return $decision;
+}
+
+/**
+ * Forget the counts tied to an account after a successful attempt, so that
+ * someone who mistyped a few times and then succeeded starts again from
+ * zero. The per-address count is kept.
+ *
+ * @param string                          $action  login, 2fa or reset.
+ * @param string                          $account The account name that succeeded.
+ * @param string                          $realm   Realm token: local, ldap or domain.
+ * @param \Cacti\RateLimiter\Storage|null $storage Where the counts are kept; the database by default.
+ * @param int|null                        $userId  The user_auth id, when the account is already resolved.
+ *
+ * @return void
+ */
+function auth_throttle_clear(string $action, string $account, string $realm, ?\Cacti\RateLimiter\Storage $storage = null, ?int $userId = null) : void {
+	try {
+		$storage ??= auth_throttle_storage();
+
+		if ($storage === null) {
+			return;
+		}
+
+		$limiters = auth_throttle_limiters($action, (string) get_client_addr(), auth_throttle_identity($account, $realm, $userId), $storage);
+
+		unset($limiters['address']);
+
+		foreach (array_filter($limiters) as $limiter) {
+			$limiter->clear();
+		}
+	} catch (\Throwable $e) {
+		auth_throttle_unavailable($e, 'a count was not cleared');
+	}
+}
+
+/**
+ * The realm a password sign-in actually authenticates against.
+ *
+ * With local authentication every attempt is local (0). With LDAP or Login
+ * Providers the dropdown offers Local (0, or the legacy 1) and the Login
+ * Providers that take a password (1000 and up, as listed by
+ * get_auth_realms()). Any other value is not offered, so the attempt is
+ * refused.
+ *
+ * @param int $authMethod The configured authentication method.
+ * @param int $dropdown   The realm the sign-in form submitted.
+ *
+ * @return int|null The realm, or null for a value the method does not offer.
+ */
+function auth_login_realm(int $authMethod, int $dropdown) : ?int {
+	if ($authMethod === AUTH_METHOD_CACTI || $dropdown <= 1) {
+		return 0;
+	}
+
+	return $dropdown >= 1000 && array_key_exists($dropdown, get_auth_realms(true)) ? $dropdown : null;
+}
+
+/**
+ * Record a failed password sign-in: the user_log row, the log lines (the
+ * AUTH FAILURE line for fail2ban fires here, once per attempt, for every
+ * realm; auth_process_lockout() deliberately does not emit its own). The
+ * account's throttling count was charged before the credential check.
+ *
+ * @param string $username The account name as typed.
+ * @param int    $dropdown The realm the sign-in form submitted, which names the realm in the log.
+ * @param int    $realm    The realm the attempt authenticated against.
+ *
+ * @return void
+ */
+function auth_login_record_failure(string $username, int $dropdown, int $realm) : void {
+	$id = db_fetch_cell_prepared('SELECT id
+		FROM user_auth
+		WHERE username = ?
+		AND realm = ?',
+		[$username, $realm]
+	);
+
+	$realm_name = match (true) {
+		$dropdown <= 1  => 'Local',
+		$dropdown === 2 => 'LDAP',
+		default         => 'Domains LDAP',
+	};
+
+	// BAD username/password builtin and LDAP
+	db_execute_prepared('INSERT IGNORE INTO user_log
+		(username, user_id, result, ip, time)
+		VALUES (?, ?, 0, ?, NOW())',
+		[$username, !empty($id) ? $id : 0, get_client_addr()]
+	);
+
+	cacti_log('LOGIN FAILED: ' . $realm_name . " login failed for user '" . $username . "' from IP address '" . get_client_addr() . "'.", false, 'AUTH');
+
+	auth_log_failure($username, auth_realm_token($realm), !empty($id) ? 'bad_password' : 'no_such_user');
+}
+
+/**
+ * Refuse a sign-in for an account over its count of failed attempts, without
+ * handing the password to any provider, in the way a wrong password is
+ * refused: the same message, the same records (auth_login_record_failure())
+ * and a password hash check of the same cost: like the local provider, only
+ * for a non-empty password, against an enabled account's stored hash (the
+ * result is discarded), otherwise auth_throwaway_password_hash().
+ *
+ * @param string $username The account name as typed.
+ * @param string $password The password as typed.
+ * @param int    $dropdown The realm the sign-in form submitted.
+ * @param int    $realm    The realm the attempt authenticates against.
+ *
+ * @return void
+ */
+function auth_login_withhold(string $username, string $password, int $dropdown, int $realm) : void {
+	global $error, $error_msg;
+
+	if (trim($password) != '') {
+		// Check what the local provider checks for a wrong password, and discard
+		// the result: an enabled account's stored hash, otherwise the shared
+		// throw-away hash at the default cost.
+		$stored = (string) db_fetch_cell_prepared("SELECT IF(enabled = 'on', password, '') AS password FROM user_auth WHERE username = ? AND realm = ?", [$username, $realm], 'password', false);
+
+		compat_password_verify($password, $stored !== '' ? $stored : auth_throwaway_password_hash());
+	}
+
+	$error     = true;
+	$error_msg = __('Access Denied!  Login Failed.');
+
+	auth_login_record_failure($username, $dropdown, $realm);
+}
+
+/**
+ * The count of failed attempts, from one client address, for one user_auth
+ * account, under the per-account limit; null when that limit is disabled.
+ *
+ * The counts taken before the credential check are keyed on the name as
+ * typed, and a backend may resolve several spellings to one account, so
+ * failures are also counted against the account they resolved to.
+ */
+function auth_throttle_resolved_limiter(string $action, int $userId, \Cacti\RateLimiter\Storage $storage) : ?\Cacti\RateLimiter\Limiter {
+	$max = (int) read_config_option('auth_throttle_account_limit');
+
+	if ($max < 1) {
+		return null;
+	}
+
+	$config = new \Cacti\RateLimiter\LimiterConfig('auth_' . $action . '_resolved', \Cacti\RateLimiter\Policy::SlidingWindow, $max, (int) read_config_option('auth_throttle_interval') ?: 600);
+
+	return (new \Cacti\RateLimiter\LimiterFactory($config, $storage))->forKey(auth_throttle_address((string) get_client_addr()) . "\0id:" . $userId);
+}
+
+/**
+ * Charge one attempt to the account a name resolves to in $realm, before its
+ * credentials are checked. The charge is taken under the storage lock, so
+ * parallel attempts cannot all pass while the count is nearly full. A
+ * successful sign-in clears the count (auth_throttle_resolved_clear()). A
+ * refused attempt is not recorded, so refusals never push the count further
+ * ahead than one window past the last attempt that was let through. When the count is full the attempt must be
+ * refused; a record held by other requests counts as full, storage that
+ * cannot be used does not.
+ *
+ * @param string                          $action   login.
+ * @param string                          $username The account name as typed.
+ * @param int                             $realm    The realm the attempt authenticates against.
+ * @param \Cacti\RateLimiter\Storage|null $storage  Where the counts are kept; the database by default.
+ *
+ * @return array{refused: bool, id: ?int} Whether to refuse, and the account charged or refused.
+ */
+function auth_throttle_resolved_charge(string $action, string $username, int $realm, ?\Cacti\RateLimiter\Storage $storage = null) : array {
+	$id = null;
+
+	try {
+		$storage ??= auth_throttle_storage();
+		$found     = $storage === null ? false : db_fetch_cell_prepared('SELECT id FROM user_auth WHERE username = ? AND realm = ?', [$username, $realm]);
+		$id        = empty($found) ? null : (int) $found;
+		$limiter   = $id === null ? null : auth_throttle_resolved_limiter($action, $id, $storage);
+
+		if ($limiter === null) {
+			return ['refused' => false, 'id' => null];
+		}
+
+		if ($limiter->attempt()->allowed()) {
+			return ['refused' => false, 'id' => $id];
+		}
+	} catch (\Cacti\RateLimiter\Exception\StorageContentionException) {
+		// The count cannot be charged now; refuse rather than let the attempt through uncounted.
+	} catch (\Throwable $e) {
+		auth_throttle_unavailable($e, 'an account count was not charged');
+
+		return ['refused' => false, 'id' => null];
+	}
+
+	cacti_log(sprintf("LOGIN FAILED: Too many failed %s attempts from IP address '%s' for user '%s', refused before the credential check.", $action, (string) get_client_addr(), auth_log_value($username)), false, 'AUTH');
+
+	return ['refused' => true, 'id' => $id];
+}
+
+/**
+ * Forget the failures charged to an account after it signed in from this
+ * address, as the per-name count is forgotten, so both start again from zero.
+ */
+function auth_throttle_resolved_clear(string $action, int $userId, ?\Cacti\RateLimiter\Storage $storage = null) : void {
+	try {
+		$storage ??= auth_throttle_storage();
+
+		if ($storage !== null) {
+			auth_throttle_resolved_limiter($action, $userId, $storage)?->clear();
+		}
+	} catch (\Throwable $e) {
+		auth_throttle_unavailable($e, 'a count was not cleared');
+	}
+}
+
+/**
+ * Remove expired sign-in throttling counts. Called by poller maintenance.
+ *
+ * @param \Cacti\RateLimiter\Storage|null $storage Where the counts are kept; the database by default.
+ *
+ * @return int The number of counts removed.
+ */
+function auth_throttle_purge(?\Cacti\RateLimiter\Storage $storage = null) : int {
+	try {
+		$storage ??= auth_throttle_storage();
+
+		return $storage?->purgeExpired(microtime(true)) ?? 0;
+	} catch (\Throwable $e) {
+		cacti_log('WARNING: Expired sign-in throttling counts were not removed: ' . $e->getMessage(), false, 'MAINT');
+
+		return 0;
+	}
 }
 
 /**
@@ -4684,6 +5198,21 @@ function is_user_perms_valid(int $user_id) : bool {
 }
 
 /**
+ * A bcrypt hash of no account's password at the cost password_hash() uses by
+ * default on this PHP version (10, or 12 from PHP 8.4), for a check that
+ * must take as long as checking a real password.
+ *
+ * The cost is read from PASSWORD_BCRYPT_DEFAULT_COST rather than made by
+ * password_hash(), which would spend a second hash on every request that
+ * needs it; checking a hash costs what its cost field says.
+ *
+ * @return string
+ */
+function auth_throwaway_password_hash() : string {
+	return sprintf('$2y$%02d$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.', PASSWORD_BCRYPT_DEFAULT_COST);
+}
+
+/**
  * If the secure function exists, verify against that first.
  * If that checks fails or does not exist, check against older md5 version.
  * If the md5 function is missing, we will go with sha256.
@@ -5216,6 +5745,17 @@ function verify_2fa(int $user_id, string $code) : string {
 			return json_encode(['status' => 429, 'text' => __('Your account has been locked.  Please contact your Administrator.')]) ?: '';
 		}
 
+		// Enrolment codes share the second factor's Sign-in Throttling counts.
+		$throttle = auth_throttle_attempt('2fa', $username, auth_realm_token($realm), userId: $user_id);
+
+		if ($throttle !== null) {
+			if (!headers_sent()) {
+				header('Retry-After: ' . $throttle->retryAfterSeconds());
+			}
+
+			return json_encode(['status' => 429, 'text' => __('ERROR: Code was not verified, please try again')]) ?: '';
+		}
+
 		$g       = new \Sonata\GoogleAuthenticator\GoogleAuthenticator();
 		$isValid = $g->checkCode($current_user['tfa_secret'], $code);
 
@@ -5225,6 +5765,8 @@ function verify_2fa(int $user_id, string $code) : string {
 			$result['status'] = 301;
 			$result['text']   = __('ERROR: Code was not verified, please try again');
 		} else {
+			auth_throttle_clear('2fa', $username, auth_realm_token($realm), userId: $user_id);
+
 			db_execute_prepared('UPDATE user_auth SET tfa_enabled = ? WHERE id = ?', ['on', $user_id]);
 
 			$result['status'] = 200;

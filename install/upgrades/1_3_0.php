@@ -41,6 +41,8 @@ function upgrade_to_1_3_0() : void {
 		KEY page (page)
 	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Stores user defined and published filter layouts'");
 
+	upgrade_rate_limiter_state_table();
+
 	db_install_change_column('version', ['name' => 'cacti', 'type' => 'char(30)', 'NULL' => false, 'default' => '']);
 
 	db_install_add_column('user_auth', ['name' => 'tfa_enabled', 'type' => 'char(3)', 'NULL' => false, 'default' => '']);
@@ -1173,6 +1175,22 @@ function ldap_convert_1_3_0() : void {
 
 		set_config_option('install_ldap_builtin', $domain_id);
 	}
+}
+
+/**
+ * Creates the table that holds rate limiter state, such as the sign-in
+ * throttling counters. The definition matches cacti.sql.
+ *
+ * @return void
+ */
+function upgrade_rate_limiter_state_table() : void {
+	db_install_execute("CREATE TABLE IF NOT EXISTS rate_limiter_state (
+		limiter_key char(64) NOT NULL,
+		state varchar(2048) NOT NULL default '',
+		expires_at int(10) unsigned NOT NULL default '0',
+		PRIMARY KEY (limiter_key),
+		KEY expires_at (expires_at)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Rate Limiter State Shared by Web Nodes'");
 }
 
 function upgrade_dsstats() : void {

@@ -2696,6 +2696,18 @@ CREATE TABLE `process_locks` (
 ) ENGINE=InnoDB COMMENT='Serializes Cacti Process Registry Mutations';
 
 --
+-- Table structure for table `rate_limiter_state`
+--
+
+CREATE TABLE `rate_limiter_state` (
+  `limiter_key` char(64) NOT NULL,
+  `state` varchar(2048) NOT NULL default '',
+  `expires_at` int(10) unsigned NOT NULL default '0',
+  PRIMARY KEY (`limiter_key`),
+  KEY `expires_at` (`expires_at`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Rate Limiter State Shared by Web Nodes';
+
+--
 -- Table structure for table `reports`
 --
 
