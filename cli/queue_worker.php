@@ -23,15 +23,12 @@
  +-------------------------------------------------------------------------+
 */
 
-if (PHP_SAPI !== 'cli') {
-	exit(1);
-}
+// Each guard is one statement so that the CLI coverage run executes it.
+PHP_SAPI !== 'cli' && exit(1);
 
 require(__DIR__ . '/../include/cli_check.php');
 
-if (!defined('CACTI_CLI') || !CACTI_CLI) {
-	exit(1);
-}
+(!defined('CACTI_CLI') || !CACTI_CLI) && exit(1);
 
 require_once(CACTI_PATH_LIBRARY . '/api_queue.php');
 
@@ -108,13 +105,10 @@ $task_id   = (int) getmypid();
 try {
 	api_queue_validate_name($queue, 'queue');
 	api_queue_set_lease_seconds($lease);
-	$worker = new CactiQueueWorker(
-		new CactiQueueReceiver($queue, api_queue_transport($queue)),
-		static function () use ($task_name, $task_id) : void {
-			heartbeat_process('queue', $task_name, $task_id);
-		},
-		$reap
-	);
+	$heartbeat = static function () use ($task_name, $task_id) : void {
+		heartbeat_process('queue', $task_name, $task_id);
+	};
+	$worker = new CactiQueueWorker(new CactiQueueReceiver($queue, api_queue_transport($queue)), $heartbeat, $reap);
 } catch (Throwable $e) {
 	print 'ERROR: ' . clean_up_lines($e->getMessage()) . PHP_EOL;
 
@@ -133,9 +127,12 @@ if (!api_queue_register_worker($task_name, $task_id, $task_timeout)) {
 	exit(1);
 }
 
-register_shutdown_function(static function () use ($task_name, $task_id) : void {
+// Unregister when the worker returns, and from a shutdown function if a fatal
+// error ends it first; a second unregister finds no row and changes nothing.
+$unregister = static function () use ($task_name, $task_id) : void {
 	unregister_process('queue', $task_name, $task_id);
-});
+};
+register_shutdown_function($unregister);
 
 if (function_exists('pcntl_async_signals') && function_exists('pcntl_signal')) {
 	pcntl_async_signals(true);
@@ -153,6 +150,8 @@ try {
 	api_queue_log('Queue worker failed: ' . $e->getMessage());
 	$failed = true;
 }
+
+$unregister();
 
 exit($failed || $worker->failed() ? 1 : 0);
 

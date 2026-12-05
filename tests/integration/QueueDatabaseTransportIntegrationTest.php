@@ -846,6 +846,13 @@ it('raises database errors on a connection in silent error mode and restores the
 	try {
 		expect(fn () => $transport->ack($message))->toThrow(RuntimeException::class, 'Unable to acknowledge')
 			->and($this->db->getAttribute(PDO::ATTR_ERRMODE))->toBe(PDO::ERRMODE_SILENT);
+
+		// A successful operation restores the mode as well.
+		$this->db->exec('DROP TRIGGER queue_test_fail');
+		$transport->ack($message);
+
+		expect($this->db->getAttribute(PDO::ATTR_ERRMODE))->toBe(PDO::ERRMODE_SILENT)
+			->and($this->db->query('SELECT status FROM queue_messages')->fetchColumn())->toBe('completed');
 	} finally {
 		$this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	}

@@ -23,15 +23,12 @@
  +-------------------------------------------------------------------------+
 */
 
-if (PHP_SAPI !== 'cli') {
-	exit(1);
-}
+// Each guard is one statement so that the CLI coverage run executes it.
+PHP_SAPI !== 'cli' && exit(1);
 
 require(__DIR__ . '/../include/cli_check.php');
 
-if (!defined('CACTI_CLI') || !CACTI_CLI) {
-	exit(1);
-}
+(!defined('CACTI_CLI') || !CACTI_CLI) && exit(1);
 
 require_once(CACTI_PATH_LIBRARY . '/api_queue.php');
 
