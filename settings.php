@@ -1318,6 +1318,12 @@ function save_settings() : void {
 
 	$violations = CactiSettings::validate($snapshot, $settings);
 
+	if ($tab === 'queue') {
+		require_once(CACTI_PATH_LIBRARY . '/api_queue.php');
+
+		$violations += api_queue_settings_violations($snapshot);
+	}
+
 	if (cacti_sizeof($violations) > 0) {
 		foreach ($violations as $name => $message) {
 			$_SESSION['sess_error_fields'][$name] = $name;

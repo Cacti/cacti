@@ -204,6 +204,10 @@ mkdir -p "$library_coverage"
 CACTI_LIBRARY_NATIVE_COVERAGE="$library_coverage" bash tests/tools/run_library_regressions.sh
 php_coverage+=("$library_coverage"/*.json)
 
+if [[ -f tests/fixtures/Core/QueueMaintenanceSettings.php ]]; then
+	run_probe QueueMaintenanceSettings.php queue-maintenance-settings
+fi
+
 if [[ -f tests/fixtures/Core/ScriptServerRequestLoop.php ]]; then
 	for mode in work standalone; do
 		run_probe ScriptServerRequestLoop.php "script-server-loop-$mode" "$mode"
