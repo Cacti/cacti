@@ -25,9 +25,11 @@
 const MAILER_TEST_IMAGE = "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89";
 
 beforeEach(function () {
-	global $config;
+	global $config, $mail_methods;
 
 	$this->options = $config[OPTIONS_CLI] ?? null;
+	$this->methods = $mail_methods ?? null;
+	$mail_methods  = ['PHP Mail() Function', 'Sendmail', 'SMTP'];
 	$this->work    = sys_get_temp_dir() . '/cacti-mailer-test-' . bin2hex(random_bytes(6));
 	$this->capture = $this->work . '/message.eml';
 
@@ -58,9 +60,10 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-	global $config;
+	global $config, $mail_methods;
 
 	$config[OPTIONS_CLI] = $this->options;
+	$mail_methods        = $this->methods;
 
 	foreach (glob($this->work . '/*') as $file) {
 		unlink($file);
