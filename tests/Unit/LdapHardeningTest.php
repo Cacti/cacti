@@ -43,4 +43,19 @@ test('cacti_ldap_server_uri() turns a Server(s) entry into the ldap_connect() ta
 	'trimmed ldaps URI, None'      => array(' ldaps://dc1.example.com:3269 ', 0, 'ldaps://dc1.example.com:3269'),
 	'ldaps URI, SSL'               => array('ldaps://dc1.example.com:3269', 1, 'ldaps://dc1.example.com:3269'),
 	'ldapi URI'                    => array('ldapi://%2Fvar%2Frun%2Fslapd%2Fldapi', 0, 'ldapi://%2Fvar%2Frun%2Fslapd%2Fldapi'),
+	'ldap URI, SSL'                => array('ldap://dc.example.com', 1, 'ldaps://dc.example.com'),
+	'ldap URI with its port, SSL'  => array('ldap://dc.example.com:3269', 1, 'ldaps://dc.example.com:3269'),
+	'upper-case LDAP URI, SSL'     => array('LDAP://dc.example.com', 1, 'ldaps://dc.example.com'),
+	'host with its own port'       => array('dc.example.com:3389', 0, 'ldap://dc.example.com:3389'), // NOSONAR plain ldap:// is the expected None transport
+	'host with its own port, SSL'  => array('dc.example.com:3269', 1, 'ldaps://dc.example.com:3269'),
+	'bracketed IPv6 with its port' => array('[2001:db8::1]:3389', 0, 'ldap://[2001:db8::1]:3389'), // NOSONAR plain ldap:// is the expected None transport
+));
+
+test('cacti_ldap_server_uri() leaves out a port setting that is not positive', function (int $port, int $port_ssl, int $encryption, string $expected): void {
+	Assert::assertSame($expected, cacti_ldap_server_uri('dc.example.com', $port, $port_ssl, $encryption));
+})->with(array(
+	'empty LDAP port, None'   => array(0, 636, 0, 'ldap://dc.example.com'), // NOSONAR plain ldap:// is the expected None transport
+	'empty LDAPS port, SSL'   => array(389, 0, 1, 'ldaps://dc.example.com'),
+	'negative LDAP port, TLS' => array(-1, 636, 2, 'ldap://dc.example.com'), // NOSONAR StartTLS upgrades a plain ldap:// connection
+	'LDAP port 1, None'       => array(1, 636, 0, 'ldap://dc.example.com:1'), // NOSONAR plain ldap:// is the expected None transport
 ));

@@ -5,9 +5,10 @@
 # For every case the domain's server, port and encryption are rewritten, then
 # the correct password must reach the application and a wrong one must stay
 # on the login page. Covers a bare host, ldap:// URIs with and without a port,
-# ldaps:// URIs under None and SSL, SSL, StartTLS, space delimited lists whose
-# first server refuses connections, and bare and bracketed IPv6 loopback
-# addresses forwarded to the OpenLDAP service.
+# ldaps:// URIs under None and SSL, an ldap:// URI under SSL (sent as
+# ldaps://), a host with its own port, empty port settings, SSL, StartTLS,
+# space delimited lists whose first server refuses connections, and bare and
+# bracketed IPv6 loopback addresses forwarded to the OpenLDAP service.
 set -euo pipefail
 IFS=$'\n\t'
 
@@ -205,6 +206,14 @@ check_case 'None, list, first server down'      'cacti-db openldap'             
 check_case 'None, URI list, first server down'  'ldap://cacti-db:389 ldap://openldap:389'   389  636 0
 check_case 'None, bracketed IPv6 address'       '[::1]'                                     3389 636 0 'ldap://[::1]:3389'
 check_case 'None, bare IPv6 address'            '::1'                                       3389 636 0 'ldap://[::1]:3389'
+check_case 'SSL, ldap:// URI'                   'ldap://openldap'                           389  636  1 'ldaps://openldap'
+check_case 'None, host with its own port'       'openldap:389'                              3899 636  0 'ldap://openldap:389'
+# A domain port of 0 falls back to the global LDAP ports, so clear those too
+# for the two empty-port cases; the URI then carries no port at all.
+db "INSERT INTO settings (name, value) VALUES ('ldap_port', ''), ('ldap_port_ssl', '') ON DUPLICATE KEY UPDATE value='';"
+check_case 'None, LDAP port setting 0'          'openldap'                                  0    636  0 'ldap://openldap'
+check_case 'SSL, LDAPS port setting 0'          'openldap'                                  389  0    1 'ldaps://openldap'
+db "DELETE FROM settings WHERE name IN ('ldap_port', 'ldap_port_ssl');"
 
 if [ "$failures" -ne 0 ]; then
 	echo "FAIL: $failures LDAP server form check(s) failed" >&2
