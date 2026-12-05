@@ -1644,6 +1644,6 @@ function display_help() : void {
 	print __('Exit status:') . "\n";
 	print '    0  ' . __('The poller ran, or did not need to: help, version, a run too soon after the last,') . "\n";
 	print '       ' . __('a database still to be upgraded, or a missing spine binary (logged as an error).') . "\n";
-	print '       ' . __('Stopped by SIGTERM or SIGINT, after it stops the poller processes it started.') . "\n";
+	print '       ' . __('Stopped by SIGTERM or SIGINT, after it ends the polling processes still running.') . "\n";
 	print '    1  ' . __('Invalid arguments, or polling is disabled for the system or this poller.') . "\n\n";
 }
