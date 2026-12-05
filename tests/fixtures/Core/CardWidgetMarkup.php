@@ -25,7 +25,7 @@ function html_escape($value) {
 
 $source = dirname(__DIR__, 3) . '/lib/html.php';
 
-foreach (['html_escape_attr', 'card_finite', 'card_severity', 'card_position', 'card_samples', 'card_polyline', 'card_gauge', 'card_bar',
+foreach (['html_escape_attr', 'card_finite', 'card_severity', 'card_position', 'card_samples', 'card_polyline', 'card_bounds', 'card_fit', 'card_gauge', 'card_bar',
 	'card_stat', 'card_stackbar', 'card_bullet', 'card_sparkline', 'card_distribution', 'card_tiles', 'card_minibar',
 	'card_pill', 'card_donut', 'card_ring', 'card_boxplot', 'card_columns', 'card_multiline', 'card_waffle'] as $function) {
 	\cacti_fixture_source_function($source, $function, __NAMESPACE__);
@@ -292,6 +292,20 @@ $passed++;
 if (!str_contains(card_columns([-10], 'Down'), 'class="ccColsBase" x1="0" y1="1.00" x2="100" y2="1.00"')
 	|| !str_contains(card_columns([10], 'Up'), 'class="ccColsBase" x1="0" y1="28.00" x2="100" y2="28.00"')) {
 	throw new \RuntimeException('card_columns did not draw its zero line');
+}
+$passed++;
+
+// --- finite samples whose range overflows a float still plot ----------------
+$overflow = card_sparkline([-1e308, 1e308], 'S') . card_columns([-1e308, 1e308], 'C') . card_multiline([['values' => [-1e308, 1e308]]], 'M');
+
+if (preg_match('/nan|inf/i', $overflow) || substr_count($overflow, 'points="0.00,26.00 100.00,2.00"') !== 2 || !str_contains($overflow, 'y1="14.50"')) {
+	throw new \RuntimeException('a card plot emitted nan for an overflowing range');
+}
+$passed++;
+
+// --- the donut is named after its centre label and labelled segments --------
+if (!str_contains(card_donut([['percent' => 60, 'label' => 'Up'], ['percent' => 12.5, 'label' => 'Down'], ['percent' => 5]], '72.5%'), 'aria-label="72.5%: Up 60%, Down 12.5%"')) {
+	throw new \RuntimeException('card_donut did not describe its breakdown');
 }
 $passed++;
 
