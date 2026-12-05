@@ -6,7 +6,8 @@
  * script and login failure page with markup in every value they print, and
  * checks that none of it reaches the output unencoded. The checked-in
  * functions run with their original line numbers; only the request, database
- * and page shell helpers they call are replaced.
+ * and page shell helpers they call are replaced. The real-time graph error
+ * pages end the request, so each runs in a child process of this script.
  *
  *   php EscapingSinks.php
  */
@@ -123,6 +124,56 @@ namespace CactiEscapingSinksFixture {
 	}
 }
 
+namespace CactiEscapingSinksRealtime {
+	// Helpers the real-time error pages call, replaced for this namespace only.
+	function read_config_option(string $name) : string {
+		if ($name === 'realtime_enabled') {
+			return $GLOBALS['realtime_mode'] === 'disabled' ? '' : 'on';
+		}
+
+		return '/realtime-cache';
+	}
+	function is_dir(string $path) : bool {
+		return $GLOBALS['realtime_mode'] !== 'missing';
+	}
+	function is_writable(string $path) : bool {
+		return false;
+	}
+	function get_locale_direction() : string {
+		return 'rtl';
+	}
+
+	/* Runs one error page of graph_realtime.php with its original line numbers.
+	 * Each page ends the request, so a return means it did not print. */
+	function run(string $mode) : void {
+		$GLOBALS['realtime_mode'] = $mode;
+
+		if ($mode === 'disabled') {
+			$pattern = "/^(if \\(read_config_option\\('realtime_enabled'\\) != 'on'\\) \\{.*?^\\})$/ms";
+		} else {
+			$pattern = "/^(if \\(!is_dir\\(read_config_option\\('realtime_cache_path'\\)\\)\\) \\{.*?^\\})\\s+^\\\$selectedTheme/ms";
+		}
+
+		\cacti_fixture_source_block(dirname(__DIR__, 3) . '/graph_realtime.php', __NAMESPACE__, $pattern);
+
+		throw new \RuntimeException("the real-time $mode page did not end the request");
+	}
+
+	function page(string $mode) : string {
+		$process = proc_open([PHP_BINARY, __FILE__, $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		$output  = stream_get_contents($pipes[1]);
+		$errors  = stream_get_contents($pipes[2]);
+		fclose($pipes[1]);
+		fclose($pipes[2]);
+
+		if (proc_close($process) !== 0) {
+			throw new \RuntimeException("the real-time $mode page failed: $output$errors");
+		}
+
+		return $output;
+	}
+}
+
 namespace {
 	use function CactiEscapingSinksFixture\check;
 	use function CactiEscapingSinksFixture\render;
@@ -156,6 +207,10 @@ namespace {
 	require_once $root . '/lib/html_form.php';
 	require_once $root . '/lib/html_filter.php';
 
+	if (in_array($argv[1] ?? '', ['disabled', 'missing', 'readonly'], true)) {
+		CactiEscapingSinksRealtime\run($argv[1]);
+	}
+
 	$markup = CactiEscapingSinksFixture\MARKUP;
 	$bare   = '<b id=injected>';
 
@@ -166,6 +221,8 @@ namespace {
 	check(str_contains($html, '>Tom &amp; Jerry</option>'), 'form_dropdown encoded an encoded none entry twice');
 	$html = render(fn () => form_file("f'x", 30, $markup));
 	check(!str_contains($html, $bare) && str_contains($html, "for='f&apos;x'") && str_contains($html, "id='f&apos;x' name='f&apos;x'"), 'form_file wrote its name or accept list unencoded');
+	$html = render(fn () => form_file('f', '30' . $markup));
+	check(!str_contains($html, $bare) && str_contains($html, "size='30'"), 'form_file wrote its size unencoded');
 	$html = render(fn () => form_multi_dropdown("f'x", [$markup => 'One', 2 => 'Two'], [], 'id', 'multiselect ' . $markup));
 	check(!str_contains($html, $bare) && str_contains($html, "name='f&apos;x[]'"), 'form_multi_dropdown wrote its class, name or values unencoded');
 	$field = ['method' => 'template_drop_array', 'array' => [1 => $markup], 'value' => 1];
@@ -177,10 +234,13 @@ namespace {
 	check(!str_contains($html, $bare) && str_contains($html, "class='x&apos;&gt;&lt;b id=injected&gt;'"), 'form_callback wrote its none entry or class unencoded');
 
 	// Header box, report tabs, drilldown icons
-	$html = render(fn () => CactiEscapingSinksFixture\html_start_box('Title', '100%', true, 3, 'center', 'page.php', $markup));
-	check(!str_contains($html, $bare), 'html_start_box wrote its add label unencoded');
+	$encoded = 'x&apos;&gt;&lt;b id=injected&gt;';
+	$html    = render(fn () => CactiEscapingSinksFixture\html_start_box('Title', '100%', true, 3, 'center', 'page.php', $markup));
+	check(!str_contains($html, $bare) && str_contains($html, "title='$encoded'"), 'html_start_box wrote its add label unencoded');
+	$html = render(fn () => CactiEscapingSinksFixture\html_start_box('Title', '100%', true, 3, 'center', 'page.php', 'Tom &amp; Jerry'));
+	check(str_contains($html, "title='Tom &amp; Jerry'"), 'html_start_box encoded an encoded add label twice');
 	$html = render(fn () => CactiEscapingSinksFixture\html_start_box('Title', '100%', true, 3, 'center', [['title' => $markup, 'id' => $markup, 'class' => $markup]]));
-	check(!str_contains($html, $bare), 'html_start_box wrote an icon button unencoded');
+	check(!str_contains($html, $bare) && substr_count($html, $encoded) >= 3, 'html_start_box wrote an icon title, id or class unencoded');
 	$GLOBALS['sink_request'] = ['id' => '7', 'tab' => "details'&x=<b>"];
 	$html                    = render(fn () => CactiEscapingSinksFixture\reports_tabs(7));
 	check(str_contains($html, 'action=send&amp;id=7&amp;tab=details%27%26x%3D%3Cb%3E'), 'reports_tabs did not encode the tab');
@@ -197,6 +257,12 @@ namespace {
 	// Login failure page
 	$html = render(fn () => CactiEscapingSinksFixture\auth_display_custom_error_message($markup));
 	check(str_contains($html, "<html lang='en-US' dir='ltr'>") && !str_contains($html, $bare), 'the login failure page lacks lang and dir or wrote its message unencoded');
+
+	// Real-time graph error pages
+	foreach (['disabled' => 'Real-time has been disabled', 'missing' => 'does not exist', 'readonly' => 'is not writable'] as $mode => $text) {
+		$html = CactiEscapingSinksRealtime\page($mode);
+		check(str_contains($html, "<html lang='en-US' dir='rtl'>") && str_contains($html, $text), "the real-time $mode page lacks lang and dir");
+	}
 
 	print json_encode(['passed' => $GLOBALS['sink_passed']]);
 }

@@ -14,9 +14,10 @@
 
 /*
  * The form helpers, header box, report tabs, device drilldown, filter script and
- * login failure page encode what they print. tests/fixtures/Core/EscapingSinks.php
- * renders each with markup in every value, in its own process so the poller
- * coverage gate can measure it.
+ * login failure page encode what they print, and the login failure and real-time
+ * graph error pages declare the document language and direction.
+ * tests/fixtures/Core/EscapingSinks.php renders each with markup in every value,
+ * in its own process so the changed-line coverage gates can measure it.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
@@ -24,5 +25,5 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 test('the escaping sinks fixture passes every check', function () {
 	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/EscapingSinks.php');
 
-	expect($verdict['passed'])->toBe(12);
+	expect($verdict['passed'])->toBe(17);
 });

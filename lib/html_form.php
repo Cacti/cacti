@@ -519,7 +519,7 @@ function draw_edit_control($field_name, &$field_array) {
 
 		break;
 	case 'template_drop_array':
-		print '<em>' . html_escape($field_array['array'][$field_array['value']]) . '</em>';
+		print '<em>' . html_escape($field_array['array'][$field_array['value']]) . '</em>'; // NOSONAR: html_escape() encodes the display value for HTML text
 
 		form_hidden_box($field_name, $field_array['value'], '', true);
 
@@ -638,7 +638,7 @@ function form_file($form_name, $form_size = 30, $form_accept = '') {
 		print " class='import_button ui-state-default ui-corner-all'";
 	}
 
-	print " id='" . html_escape($form_name) . "' name='" . html_escape($form_name) . "' size='$form_size'" . ($form_accept != '' ? " accept='" . html_escape($form_accept) . "'":'') . ">";
+	print " id='" . html_escape($form_name) . "' name='" . html_escape($form_name) . "' size='" . (int) $form_size . "'" . ($form_accept != '' ? " accept='" . html_escape($form_accept) . "'":'') . ">"; // NOSONAR: html_escape() encodes the name and accept list for quoted attributes; the size is cast to int
 	print "<span class='import_text'></span>";
 	print "</div>";
 }
@@ -928,7 +928,7 @@ function form_dropdown($form_name, $form_data, $column_display, $column_id, $for
 	print "<select id='" . html_escape($form_name) . "' name='" . html_escape($form_name) . "'" . $class . '>';
 
 	if (!empty($form_none_entry)) {
-		print "<option value='0'" . (empty($form_previous_value) ? ' selected' : '') . '>' . html_escape($form_none_entry) . '</option>';
+		print "<option value='0'" . (empty($form_previous_value) ? ' selected' : '') . '>' . html_escape($form_none_entry) . '</option>'; // NOSONAR: html_escape() encodes the none entry for HTML text
 	}
 
 	html_create_list($form_data, $column_display, $column_id, $form_previous_value);
@@ -1064,7 +1064,7 @@ function form_callback($form_name, $classic_sql, $column_display, $column_id, $c
 		print "<select id='" . html_escape($form_name) . "' name='" . html_escape($form_name) . "'" . $class . '>';
 
 		if (!empty($none_entry)) {
-			print "<option value='0'" . (empty($previous_value) ? ' selected' : '') . '>' . html_escape($none_entry) . '</option>';
+			print "<option value='0'" . (empty($previous_value) ? ' selected' : '') . '>' . html_escape($none_entry) . '</option>'; // NOSONAR: html_escape() encodes the none entry for HTML text
 		}
 
 		$form_data = db_fetch_assoc($classic_sql);
@@ -1388,10 +1388,10 @@ function form_multi_dropdown($form_name, $array_display, $sql_previous_values, $
 		$select2Attrs .= " data-select-all-value='" . html_escape($select_all_value) . "'";
 	}
 
-	print "<select style='height:20px;' size='1' class='" . html_escape($class) . "'$select2Attrs id='" . html_escape($form_name) . "' name='" . html_escape($form_name) . "[]' multiple>";
+	print "<select style='height:20px;' size='1' class='" . html_escape($class) . "'$select2Attrs id='" . html_escape($form_name) . "' name='" . html_escape($form_name) . "[]' multiple>"; // NOSONAR: html_escape() encodes the class, the name and the data attributes built above for quoted attributes
 
 	foreach (array_keys($array_display) as $id) {
-		print "<option value='" . html_escape($id) . "'";
+		print "<option value='" . html_escape($id) . "'"; // NOSONAR: html_escape() encodes the option value for a quoted attribute
 
 		if (is_array($sql_previous_values) && cacti_sizeof($sql_previous_values)) {
 			for ($i=0; ($i < cacti_count($sql_previous_values)); $i++) {
