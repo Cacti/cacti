@@ -61,6 +61,8 @@ run_php_probe tests/fixtures/Core/ColorPage.php '^(color\.php|tests/fixtures/Cor
 run_php_probe tests/fixtures/Core/ColorTemplatePage.php '^(color_templates\.php|tests/fixtures/Core/ColorTemplatePage\.php)$'
 run_php_probe tests/fixtures/Core/ColorQueries.php '^(graphs\.php|lib/utility\.php|tests/fixtures/Core/ColorQueries\.php)$'
 run_php_probe tests/fixtures/Core/HostReindexCommand.php '^(host\.php|tests/fixtures/Core/HostReindexCommand\.php)$'
+run_php_probe tests/fixtures/Core/EditorUnknownIds.php '^((host|sites|color|cdef)\.php|tests/fixtures/Core/EditorUnknownIds\.php)$'
+run_php_probe tests/fixtures/Core/HostExportCsv.php '^((host|lib/functions)\.php|tests/fixtures/Core/HostExportCsv\.php)$'
 run_php_probe tests/fixtures/Core/TrustedActionMessages.php '^(aggregate_graphs\.php|lib/plugins\.php|tests/fixtures/Core/TrustedActionMessages\.php)$'
 run_php_probe tests/fixtures/Core/PluginSetupConfigScope.php '^((lib/)?plugins\.php|tests/fixtures/Core/PluginSetupConfigScope\.php)$'
 message_pages='automation_devices|automation_networks|color_templates|data_source_profiles|data_templates|graph_templates|graphs|graphs_new|host|host_templates|package|package_import|package_repos|plugins|pollers|settings|support'

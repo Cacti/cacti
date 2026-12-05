@@ -349,13 +349,13 @@ function form_actions() : void {
 			} elseif (grv('drp_action') == '3') { // Disable Selected Devices
 				api_device_disable_devices($selected_items);
 			} elseif (grv('drp_action') == '4') { // change device options
-				ini_set('max_execution_time', '-1');
+				ini_set('max_execution_time', '0');
 
 				api_device_change_options($selected_items, $_POST);
 			} elseif (grv('drp_action') == '5') { // Clear Statistics for Selected Devices
 				api_device_clear_statistics($selected_items);
 			} elseif (grv('drp_action') == '7') { // sync to device template
-				ini_set('max_execution_time', '-1');
+				ini_set('max_execution_time', '0');
 
 				api_device_sync_device_templates($selected_items);
 			} elseif (grv('drp_action') == '8') { // place device on report
@@ -369,7 +369,7 @@ function form_actions() : void {
 					raise_message('reports_add_error', __('Unable to add some Devices to Report \'%s\'', $name), MESSAGE_LEVEL_WARN);
 				}
 			} elseif (grv('drp_action') == '1') { // delete
-				ini_set('max_execution_time', '-1');
+				ini_set('max_execution_time', '0');
 
 				if (!isrv('delete_type')) {
 					srv('delete_type', 2);
@@ -632,12 +632,17 @@ function host_export() : void {
 	header('Content-type: application/excel');
 	header('Content-Disposition: attachment; filename=cacti-devices-' . time() . '.csv');
 
-	if (cacti_sizeof($hosts)) {
-		$columns = array_keys($hosts[0]);
+	// the SNMP credentials of the devices are not part of the export
+	$credentials = ['snmp_community' => true, 'snmp_password' => true, 'snmp_priv_passphrase' => true];
 
-		is_resource($stdout) && fputcsv($stdout, $columns);
+	if (cacti_sizeof($hosts)) {
+		$columns = array_keys(array_diff_key($hosts[0], $credentials));
+
+		is_resource($stdout) && fputcsv($stdout, $columns, ',', '"', '\\');
 
 		foreach ($hosts as $h) {
+			$h = array_diff_key($h, $credentials);
+
 			// Flatten embedded newlines as the previous export format did, then
 			// prefix any leading character that a spreadsheet would treat as a
 			// formula so device data round-trips as literal text.
@@ -651,7 +656,7 @@ function host_export() : void {
 				$h[$hc] = $v;
 			}
 
-			is_resource($stdout) && fputcsv($stdout, $h);
+			is_resource($stdout) && fputcsv($stdout, $h, ',', '"', '\\');
 		}
 	}
 
@@ -860,34 +865,33 @@ function host_edit() : void {
 	$host = [];
 
 	if (grv('id') > 0) {
-		$host = db_fetch_row_prepared('SELECT *
+		$row = db_fetch_row_prepared('SELECT *
 			FROM host
 			WHERE id = ?',
 			[grv('id')]
 		);
 
+		// A failed lookup is a missing row.
+		$host = is_array($row) ? $row : [];
+
 		if (cacti_sizeof($host)) {
 			$header_label = __esc('Device [edit: %s]', $host['description']);
 		}
-	} else {
+	}
+
+	// An id that does not exist is treated as a new Device, like a request without an id.
+	if (!cacti_sizeof($host)) {
 		$host['id']          = 0;
 		$host['description'] = __('New Device');
 	}
 
-	if (cacti_sizeof($host)) {
-		$content  = "<div class='pingRow'>";
-		$content .= "<div id='ping_results'>" . __('Contacting Device') . "&nbsp;<i style='font-size:12px;' class='ti fa-spin ti-loader'></i></div>";
-		$content .= '</div>';
+	$content  = "<div class='pingRow'>";
+	$content .= "<div id='ping_results'>" . __('Contacting Device') . "&nbsp;<i style='font-size:12px;' class='ti fa-spin ti-loader'></i></div>";
+	$content .= '</div>';
 
-		$filters = create_host_edit_filter($host, $content);
+	$filters = create_host_edit_filter($host, $content);
 
-		$_SESSION['cur_device_id'] = grv('id');
-	} else {
-		$content = '';
-		$filters = create_host_edit_filter($host, $content);
-
-		$_SESSION['cur_device_id'] = 0;
-	}
+	$_SESSION['cur_device_id'] = $host['id'];
 
 	// create the page filter
 	$pageFilter = new CactiTableFilter($header_label, 'host.php', 'form_host', 'sess_host_edit', '', '', false);

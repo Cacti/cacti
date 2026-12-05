@@ -281,10 +281,9 @@ foreach ([[false, false], [['title_format' => ''], 'Title 5'], [['title_format' 
 	check($aginfo === false ? $result['aginfo'] : $result['aginfo']['title_format'], $title, 'aggregate title format');
 }
 
-foreach ([[false, 'Colors [edit: ]'], [['hex' => 'FF0000'], 'Colors [edit: FF0000]']] as [$color, $expected]) {
-	$result = slice('color.php', '$header_label = __esc(\'Colors [edit: %s]\', is_array($color) ? $color[\'hex\'] : \'\');', null, ['color' => $color]);
-	check($result['header_label'], $expected, 'color edit header');
-}
+// A missing color is a new color now; see EditorUnknownIds.php.
+$result = slice('color.php', '$header_label = __esc(\'Colors [edit: %s]\', $color[\'hex\']);', null, ['color' => ['hex' => 'FF0000']]);
+check($result['header_label'], 'Colors [edit: FF0000]', 'color edit header');
 
 foreach ([
 	[false, false, false],
