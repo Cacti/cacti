@@ -38,7 +38,9 @@ Without `--once` or a positive `--time-limit`, the worker runs until it receives
 
 The repository includes `service/cacti-queue@.service` as a hardened systemd template. It runs as `apache:apache`, matching the existing Cacti daemon service. Adjust the literal PHP and Cacti paths and override the account for installations that use another Cacti service user, then enable one instance per queue (for example, `cacti-queue@reports.service`).
 
-A worker only decodes a message whose class is already loaded in that process and has a handler registered in that worker (`api_queue_register_handler()` or the `queue_handlers` hook). Any other message type, including a class that has not been loaded, is dead-lettered with the reason `Stored queue message type is not allowed.` Load plugin message classes and register their handlers before the worker starts consuming.
+A worker decodes only `CactiQueueMessage` and message classes registered in that worker: with `api_queue_register_message_class()`, as the target of `api_queue_register_handler()`, or as a class key returned by the `queue_handlers` hook. The broker-supplied type must match a registered name exactly before Cacti calls `class_exists()`, so a registered class may be autoloaded but no other name ever reaches an autoloader. A plugin message class that is handled by topic must still be registered with `api_queue_register_message_class()`.
+
+A message whose type is a well-formed class name that the worker has not registered, or whose registered class cannot be loaded, may be meant for a plugin that is not loaded in that process yet. The database transport returns it to the queue with the usual retry backoff and dead-letters it after `max_attempts` deliveries, logging each attempt. A malformed type, a registered class that does not implement `CactiQueueMessageInterface`, or a body that cannot be decoded is dead-lettered on its first delivery. Provider transports receive `CactiQueueUnregisteredMessageException` for the retryable case and `CactiQueueMessageException` otherwise; both implement `CactiQueueDecodeExceptionInterface`.
 
 The consumer, not the message, sets the payload limit. Every raw body is checked against `queue_max_payload_bytes` (default 262144, minimum 1024, maximum 67108864) before it is decoded, for the database and provider transports alike. A message header can lower that limit for its own body but cannot raise it.
 
@@ -84,7 +86,7 @@ A RabbitMQ or SQS adapter maps one Cacti queue to a broker queue. A Kafka adapte
 
 Handlers may also be contributed through the `queue_handlers` hook by returning the topic-to-callable map with plugin handlers added.
 When both a topic handler and a message-class handler are registered for the same message, the more specific topic handler takes precedence and only that handler runs.
-A custom message class is accepted from a broker only after it is registered with `api_queue_register_handler()` or the `queue_handlers` hook; the broker-supplied type is never autoloaded.
+A custom message class is accepted from a broker only after it is registered with `api_queue_register_message_class()`, `api_queue_register_handler()` or the `queue_handlers` hook. Only an exactly registered name is ever autoloaded.
 
 ## Routing
 

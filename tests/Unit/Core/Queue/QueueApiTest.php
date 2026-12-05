@@ -364,7 +364,6 @@ it('rejects unsafe or malformed serialized messages', function (array $encoded) 
 	(new CactiQueueSerializer())->decode($encoded);
 })->with([
 	'missing type'  => [['body' => '{}', 'headers' => []]],
-	'unknown type'  => [['body' => '{}', 'headers' => ['type' => 'MissingQueueMessage']]],
 	'invalid json'  => [['body' => '{', 'headers' => ['type' => CactiQueueMessage::class]]],
 	'scalar body'   => [['body' => '1', 'headers' => ['type' => CactiQueueMessage::class]]],
 	'invalid shape' => [['body' => '{}', 'headers' => ['type' => CactiQueueMessage::class]]],
@@ -399,15 +398,129 @@ it('rejects untrusted message types without invoking an autoloader', function (m
 	'dot segments'                  => ['Foo\\..\\Bar'],
 	'leading separator'             => ['\\CactiQueueMessage'],
 	'trailing newline'              => [CactiQueueMessage::class . "\n"],
-	'unregistered autoloadable'     => ['CactiUnregisteredAutoloadable'],
 	'registered topic, not a class' => ['reports.generate'],
 	'array'                         => [['x']],
 	'integer'                       => [7],
 ]);
 
+it('reports an unregistered message type as retryable without autoloading it', function () {
+	$requested = [];
+	$spy       = static function (string $class) use (&$requested) : void {
+		$requested[] = $class;
+
+		if ($class === 'CactiUnregisteredAutoloadable') {
+			class_alias(InvalidCactiQueueHandlerTarget::class, $class);
+		}
+	};
+	$failure = null;
+
+	spl_autoload_register($spy, true, true);
+
+	try {
+		(new CactiQueueSerializer())->decode(['body' => '{}', 'headers' => ['type' => 'CactiUnregisteredAutoloadable']]);
+	} catch (Throwable $e) {
+		$failure = $e;
+	} finally {
+		spl_autoload_unregister($spy);
+	}
+
+	expect($failure)->toBeInstanceOf(CactiQueueUnregisteredMessageException::class)
+		->and($failure)->toBeInstanceOf(CactiQueueDecodeExceptionInterface::class)
+		->and($failure->getMessage())->toBe("Queue message type 'CactiUnregisteredAutoloadable' is not registered in this process.")
+		->and($requested)->toBe([]);
+});
+
+it('autoloads exactly the message classes registered through the plugin API', function () {
+	$requested = [];
+	$loader    = static function (string $class) use (&$requested) : void {
+		$requested[] = $class;
+
+		if ($class === 'CactiAutoloadedQueueMessage') {
+			eval('final class CactiAutoloadedQueueMessage implements CactiQueueMessageInterface {
+				public function __construct(private array $payload) {}
+				public function queueTopic() : string { return "autoloaded.message"; }
+				public function toQueuePayload() : array { return $this->payload; }
+				public static function fromQueuePayload(array $payload) : static { return new static($payload); }
+			}');
+		}
+	};
+
+	spl_autoload_register($loader, true, true);
+
+	try {
+		api_queue_register_message_class('CactiAutoloadedQueueMessage');
+		expect($requested)->toBe([]);
+
+		$envelope = (new CactiQueueSerializer())->decode(['body' => '{"a":1}', 'headers' => ['type' => 'CactiAutoloadedQueueMessage']]);
+	} finally {
+		spl_autoload_unregister($loader);
+	}
+
+	expect($envelope->getMessage()->toQueuePayload())->toBe(['a' => 1])
+		->and($requested)->toBe(['CactiAutoloadedQueueMessage'])
+		->and(api_queue_message_classes())->toBe(['CactiAutoloadedQueueMessage']);
+});
+
+it('decodes a registered message class whose handler is registered by topic', function () {
+	$handled = [];
+	api_queue_register_message_class(RegisteredCactiQueueMessage::class);
+	api_queue_register_handler('registered.message', static function (RegisteredCactiQueueMessage $message) use (&$handled) : void {
+		$handled[] = $message->toQueuePayload();
+	});
+	$encoded = (new CactiQueueSerializer())->encode(new CactiQueueEnvelope(new RegisteredCactiQueueMessage(['a' => 1])));
+
+	api_queue_dispatch((new CactiQueueSerializer())->decode($encoded)->with(new CactiQueueStamp('registered')));
+
+	expect($handled)->toBe([['a' => 1]]);
+});
+
+it('treats a registered class that cannot be loaded as not yet registered', function () {
+	api_queue_register_message_class('CactiMissingQueueMessage');
+
+	expect(fn () => (new CactiQueueSerializer())->decode(['body' => '{}', 'headers' => ['type' => 'CactiMissingQueueMessage']]))
+		->toThrow(CactiQueueUnregisteredMessageException::class, "'CactiMissingQueueMessage' is not registered");
+});
+
+it('dead-letters a registered class that is not a queue message', function () {
+	api_queue_register_message_class(InvalidCactiQueueHandlerTarget::class);
+
+	expect(fn () => (new CactiQueueSerializer())->decode(['body' => '{}', 'headers' => ['type' => InvalidCactiQueueHandlerTarget::class]]))
+		->toThrow(CactiQueueMessageException::class, 'is not allowed');
+});
+
+it('registers message classes by name without loading them', function () {
+	$requested = [];
+	$spy       = static function (string $class) use (&$requested) : void {
+		$requested[] = $class;
+	};
+
+	spl_autoload_register($spy, true, true);
+
+	try {
+		api_queue_register_message_class('Vendor\\Plugin\\ReportMessage');
+		api_queue_register_message_class('Vendor\\Plugin\\ReportMessage');
+		$malformed = fn () => api_queue_register_message_class('../../x');
+
+		expect($malformed)->toThrow(InvalidArgumentException::class, 'Invalid queue message class')
+			->and(api_queue_message_classes())->toBe(['Vendor\\Plugin\\ReportMessage'])
+			->and($requested)->toBe([]);
+	} finally {
+		spl_autoload_unregister($spy);
+	}
+});
+
+it('records a class handler target as a registered message class', function () {
+	api_queue_register_handler(RegisteredCactiQueueMessage::class, static function () : void {
+	});
+	api_queue_register_handler('reports.generate', static function () : void {
+	});
+
+	expect(api_queue_message_classes())->toBe([RegisteredCactiQueueMessage::class]);
+});
+
 it('decodes only message classes registered with a handler', function () {
 	$encoded = (new CactiQueueSerializer())->encode(new CactiQueueEnvelope(new RegisteredCactiQueueMessage(['a' => 1])));
-	expect(fn () => (new CactiQueueSerializer())->decode($encoded))->toThrow(CactiQueueMessageException::class);
+	expect(fn () => (new CactiQueueSerializer())->decode($encoded))->toThrow(CactiQueueUnregisteredMessageException::class);
 
 	api_queue_register_handler(RegisteredCactiQueueMessage::class, static function () : void {
 	});
@@ -853,6 +966,37 @@ it('survives an undecodable provider delivery and keeps polling', function () {
 		->and($GLOBALS['cacti_queue_test_log'][0])->toContain('could not be decoded: poison');
 });
 
+it('keeps polling after a provider delivery of an unregistered type', function () {
+	$receiver = new class implements CactiQueueReceiverInterface {
+		public int $polls = 0;
+
+		public function get() : iterable {
+			$this->polls++;
+
+			if ($this->polls === 1) {
+				throw new CactiQueueUnregisteredMessageException('not registered');
+			}
+
+			return [];
+		}
+
+		public function ack(CactiQueueEnvelope $envelope) : void {
+		}
+
+		public function reject(CactiQueueEnvelope $envelope) : void {
+		}
+	};
+	$worker = new CactiQueueWorker($receiver);
+	$GLOBALS['cacti_queue_sleeper'] = static function (int $microseconds) : void {
+	};
+
+	$worker->run(false, 1, 1);
+
+	expect($receiver->polls)->toBeGreaterThan(1)
+		->and($worker->failed())->toBeTrue()
+		->and($GLOBALS['cacti_queue_test_log'][0])->toBe('Queue delivery could not be decoded: not registered');
+});
+
 it('stops after the current delivery when asked to stop', function () {
 	$worker   = null;
 	$receiver = new class implements CactiQueueReceiverInterface {
@@ -1102,6 +1246,7 @@ function queue_api_test_reset_runtime() : void {
 		$GLOBALS['cacti_queue_config_reader'],
 		$GLOBALS['cacti_queue_hook_provider'],
 		$GLOBALS['cacti_queue_handlers'],
+		$GLOBALS['cacti_queue_message_classes'],
 		$GLOBALS['cacti_queue_lease_seconds'],
 		$GLOBALS['cacti_queue_log_writer'],
 		$GLOBALS['cacti_queue_test_log'],
