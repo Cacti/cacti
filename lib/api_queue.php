@@ -804,9 +804,16 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 			$metadata = api_queue_json_decode((string) $row['metadata']); // @pest-mutate-ignore: RemoveStringCast
 			$headers  = is_array($metadata['headers'] ?? null) ? $metadata['headers'] : [];
 			// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
-			$envelope = $this->serializer->decode(['body' => (string) $row['payload'], 'headers' => ['type' => (string) $row['message_type']] + $headers]); // @pest-mutate-ignore: RemoveStringCast
-			// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
-			$stamp    = new CactiQueueStamp((string) $row['queue_name'], (int) $row['priority'], (int) $row['max_attempts'], (string) ($metadata['correlation_id'] ?? '')); // @pest-mutate-ignore: RemoveIntegerCast,RemoveStringCast
+			$envelope    = $this->serializer->decode(['body' => (string) $row['payload'], 'headers' => ['type' => (string) $row['message_type']] + $headers]); // @pest-mutate-ignore: RemoveStringCast
+			$correlation = $metadata['correlation_id'] ?? '';
+
+			// send() always stores a string; anything else is corrupt metadata.
+			if (!is_string($correlation)) {
+				throw new UnexpectedValueException('Stored queue correlation_id must be a string.');
+			}
+
+			// Equivalent: PDO already returns these columns with these types, and this file uses coercive typing.
+			$stamp    = new CactiQueueStamp((string) $row['queue_name'], (int) $row['priority'], (int) $row['max_attempts'], $correlation); // @pest-mutate-ignore: RemoveIntegerCast,RemoveStringCast
 		} catch (CactiQueueUnregisteredMessageException $e) {
 			// The plugin that registers this type may not be loaded here yet.
 			// Retry with backoff; max_attempts still bounds the deliveries.
@@ -1314,7 +1321,8 @@ final class CactiQueueWorker {
 		$started = api_queue_time();
 
 		while (!$this->stopped) {
-			$busy    = false;
+			$busy       = false;
+			$busy_error = null;
 			// Equivalent for -1: only a positive backoff waits.
 			$backoff = 0; // @pest-mutate-ignore: DecrementInteger
 
@@ -1349,9 +1357,9 @@ final class CactiQueueWorker {
 				$this->failed = true;
 				$this->busy_polls++;
 				// Equivalent above 6: 2^6 already exceeds BACKOFF_LIMIT.
-				$doublings = 6; // @pest-mutate-ignore: IncrementInteger
-				$backoff   = min(self::BACKOFF_LIMIT, 2 ** min($doublings, $this->busy_polls));
-				api_queue_log(sprintf('Queue database is busy; polling again in %d seconds: %s', $backoff, $e->getMessage()));
+				$doublings  = 6; // @pest-mutate-ignore: IncrementInteger
+				$backoff    = min(self::BACKOFF_LIMIT, 2 ** min($doublings, $this->busy_polls));
+				$busy_error = $e->getMessage();
 			}
 
 			if ($once || ($time_limit > 0 && api_queue_time() - $started >= $time_limit)) {
@@ -1366,6 +1374,10 @@ final class CactiQueueWorker {
 			// Stay within the time the process registry allows this worker.
 			if ($time_limit > 0) {
 				$backoff = min($backoff, $time_limit - (api_queue_time() - $started));
+			}
+
+			if ($busy_error !== null) {
+				api_queue_log(sprintf('Queue database is busy; polling again in %d seconds: %s', $backoff, $busy_error));
 			}
 
 			if ($backoff > 0) {
@@ -1460,8 +1472,7 @@ function api_queue_publish(string $topic, array $payload, array $options = []) :
  * @return CactiQueueEnvelope The stored envelope with its CactiQueueMessageIdStamp
  */
 function api_queue_dispatch_message(CactiQueueMessageInterface $message, array $options = []) : CactiQueueEnvelope {
-	// Equivalent: the value goes to a typed parameter, which coerces it the same way.
-	$queue   = (string) ($options['queue'] ?? api_queue_topic_queue($message->queueTopic())); // @pest-mutate-ignore: RemoveStringCast
+	$queue   = api_queue_option_string($options, 'queue', api_queue_topic_queue($message->queueTopic()));
 	$limit   = api_queue_payload_limit();
 	$stamps  = [new CactiQueueStamp($queue, (int) ($options['priority'] ?? 50), (int) ($options['max_attempts'] ?? 5), api_queue_metadata_value($options, 'correlation_id'), min($limit, (int) ($options['max_payload_bytes'] ?? $limit)))];
 	$encoded = (new CactiQueueSerializer())->encode(new CactiQueueEnvelope($message));
@@ -2185,14 +2196,34 @@ function api_queue_validate_name(string $name, string $kind) : void {
 }
 
 /**
+ * Read a publish option that must be text. Numbers and booleans are written
+ * as text; arrays and objects are refused rather than cast to "Array".
+ *
+ * @param array  $options The publish options
+ * @param string $name    The option to read
+ * @param string $default The value used when the option is absent
+ *
+ * @return string The option value
+ */
+function api_queue_option_string(array $options, string $name, string $default) : string {
+	$value = $options[$name] ?? $default;
+
+	if (!is_scalar($value)) {
+		throw new InvalidArgumentException("Queue option $name must be a scalar value.");
+	}
+
+	// Equivalent: a scalar coerces to the string return type exactly as the cast does.
+	return (string) $value; // @pest-mutate-ignore: RemoveStringCast
+}
+
+/**
  * @param array  $options The publish options
  * @param string $name    The option to read
  *
  * @return string The option value, at most 255 bytes
  */
 function api_queue_metadata_value(array $options, string $name) : string {
-	// Equivalent: the value goes to a typed parameter, which coerces it the same way.
-	$value = (string) ($options[$name] ?? ''); // @pest-mutate-ignore: RemoveStringCast
+	$value = api_queue_option_string($options, $name, '');
 
 	if (strlen($value) > 255) {
 		throw new LengthException("Queue $name exceeds the 255 byte limit.");
@@ -2225,12 +2256,11 @@ function api_queue_json_encode(array $value) : string {
  * @return void
  */
 function api_queue_validate_json_value(mixed $value) : void {
-	// Equivalent without the 0: a null depth compares and increments like 0.
-	$pending = [[$value, 0]]; // @pest-mutate-ignore: RemoveArrayItem
+	$pending = [[$value, 0]];
 
 	while ($pending) {
-		// Equivalent as array_shift: every item is checked whatever the order.
-		[$current, $depth] = array_pop($pending); // @pest-mutate-ignore: ArrayPopToArrayShift
+		// Depth first, so the deepest branch is checked before its siblings.
+		[$current, $depth] = array_pop($pending);
 
 		if (is_array($current)) {
 			if ($depth >= 512) {
