@@ -48,6 +48,7 @@ $GLOBALS['config']['config_options_array'] = array('log_verbosity' => POLLER_VER
 
 require_once dirname(__DIR__, 3) . '/lib/functions.php';
 require_once dirname(__DIR__, 3) . '/lib/rrd.php';
+require_once dirname(__DIR__, 3) . '/lib/api_automation.php';
 
 /* Answers a test HTTP request in place of the network, recording the URL. */
 class Ipv6HelpersHttpRecorder {
@@ -189,6 +190,20 @@ test('get_dns_from_ip queries a DNS server given as an IPv6 address', function (
 	}
 });
 
+test('automation_get_dns_from_ip queries a DNS server given as an IPv6 address', function () {
+	$dns = ipv6_helpers_dns_server();
+
+	try {
+		if ($dns[2] !== 'ready') {
+			$this->markTestSkipped('udp [::1]:53 cannot be bound here; the workflow lowers the privileged port limit');
+		}
+
+		expect(strtoupper(automation_get_dns_from_ip('192.0.2.10', '::1', 2000)))->toBe('HOST.EXAMPLE.COM');
+	} finally {
+		ipv6_helpers_stop($dns);
+	}
+});
+
 test('call_remote_data_collector brackets an IPv6 poller address in the URL', function () {
 	$GLOBALS['ipv6_helpers_poller_hostname'] = '2001:db8::5';
 	Ipv6HelpersHttpRecorder::$urls = array();
@@ -221,7 +236,7 @@ test('call_remote_data_collector leaves an IPv4 poller address unchanged', funct
 		stream_wrapper_restore('http');
 	}
 
-	expect(Ipv6HelpersHttpRecorder::$urls)->toBe(array('http://192.0.2.5/remote_agent.php?action=ping'));
+	expect(Ipv6HelpersHttpRecorder::$urls)->toBe(array(get_url_type() . '://192.0.2.5/remote_agent.php?action=ping'));
 });
 
 test('get_client_addr ignores whitespace around proxy header addresses', function (string $header, $expected) {
