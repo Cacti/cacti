@@ -14,6 +14,16 @@ if ($argc !== 4) {
 	exit(2);
 }
 
+/*
+ * PHPUnit writes no Clover report when its coverage scope is empty, which is
+ * the case when no production PHP changed.  There is then nothing to map, and
+ * check_changed_php_coverage.py still fails any changed file without evidence.
+ */
+if (!file_exists($argv[3])) {
+	print "No Clover report, so no changed production PHP to normalize.\n";
+	exit(0);
+}
+
 $root    = realpath(dirname(__DIR__, 2));
 $input   = realpath($argv[1]);
 $output  = $argv[2];
