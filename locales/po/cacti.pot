@@ -8103,7 +8103,7 @@ msgstr ""
 msgid "After Boost"
 msgstr ""
 
-#: include/global_arrays.php
+#: include/global_arrays.php include/global_settings.php
 #, php-format
 msgid "%d MBytes"
 msgstr ""
