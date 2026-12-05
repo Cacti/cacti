@@ -24,8 +24,10 @@
 
 /*
  * The queue API is self-contained PHP with no Composer dependency, so any
- * caller can require it without the vendor tree being current. Load it only
- * where it is used; include/global.php deliberately does not.
+ * caller can require it without the vendor tree being current. It reads
+ * settings, runs plugin hooks and logs through Cacti, so load it after
+ * include/global.php (cli_check.php does), and only where it is used;
+ * include/global.php deliberately does not load it.
  */
 
 /**
@@ -635,7 +637,11 @@ final class CactiQueueSerializer implements CactiQueueSerializerInterface {
 
 				$policy = json_decode($metadata, true, 512, JSON_THROW_ON_ERROR);
 
-				if (!is_array($policy) || !is_string($policy['queue'] ?? null) ||
+				if (!is_array($policy)) {
+					throw new UnexpectedValueException('Queue policy header is invalid.');
+				}
+
+				if (!is_string($policy['queue'] ?? null) ||
 					!is_int($policy['priority'] ?? null) || !is_int($policy['max_attempts'] ?? null) ||
 					!is_string($policy['correlation_id'] ?? null) || !is_int($policy['max_payload_bytes'] ?? null)) {
 					throw new UnexpectedValueException('Queue policy header is invalid.');
@@ -794,32 +800,41 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		}
 
 		try {
-			$metadata = api_queue_json_decode((string) $row['metadata']);
+			// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
+			$metadata = api_queue_json_decode((string) $row['metadata']); // @pest-mutate-ignore: RemoveStringCast
 			$headers  = is_array($metadata['headers'] ?? null) ? $metadata['headers'] : [];
-			$envelope = $this->serializer->decode(['body' => (string) $row['payload'], 'headers' => ['type' => (string) $row['message_type']] + $headers]);
-			$stamp    = new CactiQueueStamp((string) $row['queue_name'], (int) $row['priority'], (int) $row['max_attempts'], (string) ($metadata['correlation_id'] ?? ''));
+			// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
+			$envelope = $this->serializer->decode(['body' => (string) $row['payload'], 'headers' => ['type' => (string) $row['message_type']] + $headers]); // @pest-mutate-ignore: RemoveStringCast
+			// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
+			$stamp    = new CactiQueueStamp((string) $row['queue_name'], (int) $row['priority'], (int) $row['max_attempts'], (string) ($metadata['correlation_id'] ?? '')); // @pest-mutate-ignore: RemoveIntegerCast,RemoveStringCast
 		} catch (CactiQueueUnregisteredMessageException $e) {
 			// The plugin that registers this type may not be loaded here yet.
 			// Retry with backoff; max_attempts still bounds the deliveries.
 			$reason = $e->getMessage();
-			$status = $this->retry('Unable to return the queue message.', fn (PDO $connection) : string => $this->release($connection, (int) $row['id'], $token, $reason));
-			api_queue_log(sprintf($status === 'dead' ? "Queue message '%s' on '%s' was moved to the dead-letter state: %s" : "Queue message '%s' on '%s' will be retried: %s", (string) $row['message_id'], $this->queue, $reason));
+			// Equivalent: the value goes to a typed parameter, which coerces it the same way.
+			$status = $this->retry('Unable to return the queue message.', fn (PDO $connection) : string => $this->release($connection, (int) $row['id'], $token, $reason)); // @pest-mutate-ignore: RemoveIntegerCast
+			// Equivalent: %s and a coercive parameter format the value the same way.
+			api_queue_log(sprintf($status === 'dead' ? "Queue message '%s' on '%s' was moved to the dead-letter state: %s" : "Queue message '%s' on '%s' will be retried: %s", (string) $row['message_id'], $this->queue, $reason)); // @pest-mutate-ignore: RemoveStringCast
 
 			return [];
 		} catch (Throwable $e) {
 			$previous = $e->getPrevious();
 			$reason   = $e->getMessage() . ($previous !== null ? ' ' . $previous->getMessage() : '');
 
-			$this->retry('Unable to dead-letter the queue message.', fn (PDO $connection) => $this->markDead($connection, (int) $row['id'], $token, $reason));
-			api_queue_log(sprintf("Queue message '%s' on '%s' was moved to the dead-letter state: %s", (string) $row['message_id'], $this->queue, $reason));
+			// Equivalent: the value goes to a typed parameter, which coerces it the same way.
+			$this->retry('Unable to dead-letter the queue message.', fn (PDO $connection) => $this->markDead($connection, (int) $row['id'], $token, $reason)); // @pest-mutate-ignore: RemoveIntegerCast
+			// Equivalent: %s and a coercive parameter format the value the same way.
+			api_queue_log(sprintf("Queue message '%s' on '%s' was moved to the dead-letter state: %s", (string) $row['message_id'], $this->queue, $reason)); // @pest-mutate-ignore: RemoveStringCast
 
 			return [];
 		}
 
 		return [$envelope->with(
 			$stamp,
-			new CactiQueueReceiptStamp((int) $row['id'], $token, (int) $row['attempts']),
-			new CactiQueueMessageIdStamp((string) $row['message_id'])
+			// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
+			new CactiQueueReceiptStamp((int) $row['id'], $token, (int) $row['attempts']), // @pest-mutate-ignore: RemoveIntegerCast
+			// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
+			new CactiQueueMessageIdStamp((string) $row['message_id']) // @pest-mutate-ignore: RemoveStringCast
 		)];
 	}
 
@@ -874,7 +889,8 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		}
 
 		foreach ($rows as $row) {
-			$health['counts'][$row['status']] = (int) $row['messages'];
+			// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
+			$health['counts'][$row['status']] = (int) $row['messages']; // @pest-mutate-ignore: RemoveIntegerCast
 		}
 
 		return $health;
@@ -908,7 +924,8 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 
 		$result = db_execute_prepared('UPDATE queue_messages SET status = ?, attempts = 0, available_at = NOW(), reserved_until = NULL, reservation_token = NULL, last_error = NULL, completed_at = NULL WHERE queue_name = ? AND message_id = ? AND status = ?', ['pending', $this->queue, $message_id, 'dead']);
 
-		if (!$result || (int) db_affected_rows() !== 1) {
+		// Equivalent: db_affected_rows() already returns an int.
+		if (!$result || (int) db_affected_rows() !== 1) { // @pest-mutate-ignore: RemoveIntegerCast
 			throw new RuntimeException('Dead-letter message was not found or could not be requeued.');
 		}
 	}
@@ -926,14 +943,16 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 			throw new RuntimeException('Unable to purge completed queue messages.');
 		}
 
-		$completed_count = (int) db_affected_rows();
+		// Equivalent: db_affected_rows() already returns an int.
+		$completed_count = (int) db_affected_rows(); // @pest-mutate-ignore: RemoveIntegerCast
 		$dead            = db_execute_prepared('DELETE FROM queue_messages WHERE queue_name = ? AND status = ? AND completed_at < DATE_SUB(NOW(), INTERVAL ? DAY)', [$this->queue, 'dead', max(1, $dead_days)]);
 
 		if (!$dead) {
 			throw new RuntimeException('Unable to purge dead-letter queue messages.');
 		}
 
-		return ['completed' => $completed_count, 'dead' => (int) db_affected_rows()];
+		// Equivalent: db_affected_rows() already returns an int.
+		return ['completed' => $completed_count, 'dead' => (int) db_affected_rows()]; // @pest-mutate-ignore: RemoveIntegerCast
 	}
 
 	/**
@@ -947,11 +966,8 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	 * @return array{released: int, dead: int} Reservations changed, by outcome
 	 */
 	public function reapExpired(int $limit = 1000) : array {
+		// A limit below one selects nothing (LIMIT 0).
 		$limit = min(10000, max(0, $limit));
-
-		if ($limit === 0) {
-			return ['released' => 0, 'dead' => 0];
-		}
 
 		return $this->retry('Unable to reap expired queue messages.', function (PDO $connection) use ($limit) : array {
 			$reaped = ['released' => 0, 'dead' => 0];
@@ -966,7 +982,8 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 
 			foreach ($expired as $row) {
 				// The row stays locked until commit, so the guards only restate the selection.
-				if ((int) $row['attempts'] >= (int) $row['max_attempts']) {
+				// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
+				if ((int) $row['attempts'] >= (int) $row['max_attempts']) { // @pest-mutate-ignore: RemoveIntegerCast
 					$reaped['dead'] += $this->execute($connection, 'UPDATE queue_messages SET status = ?, last_error = ?, reservation_token = NULL, reserved_until = NULL, completed_at = NOW() WHERE id = ? AND status = ? AND reservation_token <=> ?', ['dead', 'Visibility lease expired after the maximum delivery attempts.', $row['id'], 'reserved', $row['reservation_token']])->rowCount();
 				} else {
 					$reaped['released'] += $this->execute($connection, 'UPDATE queue_messages SET status = ?, reservation_token = NULL, reserved_until = NULL, available_at = NOW() WHERE id = ? AND status = ? AND reservation_token <=> ?', ['pending', $row['id'], 'reserved', $row['reservation_token']])->rowCount();
@@ -990,13 +1007,17 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		$id = $this->retry('Unable to claim the next queue message.', function (PDO $connection) use ($token) : int {
 			$connection->beginTransaction();
 
-			$id = (int) $this->execute($connection, 'SELECT id FROM queue_messages
+			$candidate = $this->execute($connection, 'SELECT id FROM queue_messages
 				WHERE queue_name = ? AND status = ? AND available_at <= NOW() AND attempts < max_attempts
 				ORDER BY priority ASC, available_at ASC, id ASC
 				LIMIT 1
 				FOR UPDATE SKIP LOCKED', [$this->queue, 'pending'])->fetchColumn();
 
-			if ($id > 0) {
+			// Equivalent: the closure's int return type also turns an idle queue's false into 0.
+			$id = (int) $candidate; // @pest-mutate-ignore: RemoveIntegerCast
+
+			// Equivalent for >= and > -1: no row has id 0, so that update changes nothing.
+			if ($id > 0) { // @pest-mutate-ignore: GreaterToGreaterOrEqual,DecrementInteger
 				$this->execute($connection, 'UPDATE queue_messages
 					SET status = ?, reservation_token = ?, reserved_until = DATE_ADD(NOW(), INTERVAL ? SECOND), attempts = attempts + 1, available_at = NOW()
 					WHERE id = ? AND status = ?', ['reserved', $token, $this->lease_seconds, $id, 'pending']);
@@ -1007,8 +1028,9 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 			return $id;
 		});
 
-		if ($id === 0) {
-			return [];
+		// Equivalent without the early return: the token-scoped read of id 0 finds no row.
+		if ($id === 0) { // @pest-mutate-ignore: DecrementInteger,RemoveEarlyReturn
+			return []; // @pest-mutate-ignore: RemoveEarlyReturn
 		}
 
 		$row = db_fetch_row_prepared('SELECT * FROM queue_messages WHERE id = ? AND reservation_token = ? AND status = ?', [$id, $token, 'reserved']);
@@ -1037,13 +1059,16 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 			throw new CactiQueueStaleReceiptException('Queue message receipt is stale or invalid.');
 		}
 
-		if ((int) $row['attempts'] >= (int) $row['max_attempts']) {
+		// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
+		if ((int) $row['attempts'] >= (int) $row['max_attempts']) { // @pest-mutate-ignore: RemoveIntegerCast
 			$this->markDead($connection, $id, $token, $reason);
 
 			return 'dead';
 		}
 
-		$delay   = min(3600, 2 ** min(12, (int) $row['attempts']));
+		// Equivalent above 12: 2^12 already exceeds the one-hour cap.
+		$cap     = 12; // @pest-mutate-ignore: IncrementInteger
+		$delay   = min(3600, 2 ** min($cap, $row['attempts']));
 		$updated = $this->execute($connection, 'UPDATE queue_messages SET status = ?, available_at = DATE_ADD(NOW(), INTERVAL ? SECOND), last_error = ?, reservation_token = NULL, reserved_until = NULL, completed_at = NULL WHERE id = ? AND reservation_token = ?', ['pending', $delay, api_queue_limit_error($reason), $id, $token])->rowCount();
 		$this->requireReceiptUpdated($updated, 'Queue message receipt is stale; retry was refused.');
 
@@ -1275,7 +1300,8 @@ final class CactiQueueWorker {
 
 		while (!$this->stopped) {
 			$busy    = false;
-			$backoff = 0;
+			// Equivalent for -1: only a positive backoff waits.
+			$backoff = 0; // @pest-mutate-ignore: DecrementInteger
 
 			if ($this->heartbeat !== null) {
 				($this->heartbeat)();
@@ -1307,7 +1333,9 @@ final class CactiQueueWorker {
 			} catch (CactiQueueTransientException $e) {
 				$this->failed = true;
 				$this->busy_polls++;
-				$backoff = min(self::BACKOFF_LIMIT, 2 ** min(6, $this->busy_polls));
+				// Equivalent above 6: 2^6 already exceeds BACKOFF_LIMIT.
+				$doublings = 6; // @pest-mutate-ignore: IncrementInteger
+				$backoff   = min(self::BACKOFF_LIMIT, 2 ** min($doublings, $this->busy_polls));
 				api_queue_log(sprintf('Queue database is busy; polling again in %d seconds: %s', $backoff, $e->getMessage()));
 			}
 
@@ -1315,12 +1343,13 @@ final class CactiQueueWorker {
 				break;
 			}
 
+			// Equivalent as break: the loop condition ends the run either way.
 			if ($this->stopped) {
-				continue;
+				continue; // @pest-mutate-ignore: ContinueToBreak
 			}
 
 			// Stay within the time the process registry allows this worker.
-			if ($backoff > 0 && $time_limit > 0) {
+			if ($time_limit > 0) {
 				$backoff = min($backoff, $time_limit - (api_queue_time() - $started));
 			}
 
@@ -1416,14 +1445,17 @@ function api_queue_publish(string $topic, array $payload, array $options = []) :
  * @return CactiQueueEnvelope The stored envelope with its CactiQueueMessageIdStamp
  */
 function api_queue_dispatch_message(CactiQueueMessageInterface $message, array $options = []) : CactiQueueEnvelope {
-	$queue   = (string) ($options['queue'] ?? api_queue_topic_queue($message->queueTopic()));
+	// Equivalent: the value goes to a typed parameter, which coerces it the same way.
+	$queue   = (string) ($options['queue'] ?? api_queue_topic_queue($message->queueTopic())); // @pest-mutate-ignore: RemoveStringCast
 	$limit   = api_queue_payload_limit();
 	$stamps  = [new CactiQueueStamp($queue, (int) ($options['priority'] ?? 50), (int) ($options['max_attempts'] ?? 5), api_queue_metadata_value($options, 'correlation_id'), min($limit, (int) ($options['max_payload_bytes'] ?? $limit)))];
 	$encoded = (new CactiQueueSerializer())->encode(new CactiQueueEnvelope($message));
 
-	api_queue_validate_payload_size((string) $encoded['body'], $stamps[0]->maxPayloadBytes());
+	// Equivalent: CactiQueueSerializer::encode() always returns a string body.
+	api_queue_validate_payload_size((string) $encoded['body'], $stamps[0]->maxPayloadBytes()); // @pest-mutate-ignore: RemoveStringCast
 
-	$delay = (int) ($options['delay'] ?? 0);
+	// Equivalent for -1: only a positive delay adds a stamp.
+	$delay = (int) ($options['delay'] ?? 0); // @pest-mutate-ignore: DecrementInteger
 
 	if ($delay > 0) {
 		$stamps[] = new CactiQueueDelayStamp($delay);
@@ -1603,7 +1635,8 @@ function api_queue_routes_violation(string $value, ?array $transports = null) : 
 	}
 
 	foreach (get_object_vars($routes) as $queue => $transport) {
-		$queue = (string) $queue;
+		// Equivalent: the value goes to a typed parameter, which coerces it the same way.
+		$queue = (string) $queue; // @pest-mutate-ignore: RemoveStringCast
 
 		if (!api_queue_name_valid($queue, 'queue')) {
 			return "Queue transport routes name an invalid queue '$queue'.";
@@ -1636,7 +1669,8 @@ function api_queue_settings_violations(array $posted) : array {
 		return [];
 	}
 
-	$violation = is_string($routes) ? api_queue_routes_violation($routes, array_map(strval(...), array_keys(api_queue_transport_factories()))) : 'Queue transport routes must be valid JSON.';
+	// Equivalent: transport names start with a letter, so array_keys() never returns an int.
+	$violation = is_string($routes) ? api_queue_routes_violation($routes, array_map(strval(...), array_keys(api_queue_transport_factories()))) : 'Queue transport routes must be valid JSON.'; // @pest-mutate-ignore: UnwrapArrayMap
 
 	return $violation === '' ? [] : ['queue_transport_routes' => $violation];
 }
@@ -1757,7 +1791,8 @@ function api_queue_set_lease_seconds(int $seconds) : void {
  */
 function api_queue_lease_seconds() : int {
 	if (isset($GLOBALS['cacti_queue_lease_seconds'])) {
-		return (int) $GLOBALS['cacti_queue_lease_seconds'];
+		// Equivalent: api_queue_set_lease_seconds() stores an int.
+		return (int) $GLOBALS['cacti_queue_lease_seconds']; // @pest-mutate-ignore: RemoveIntegerCast
 	}
 
 	$value = (int) api_queue_config_option('queue_lease_seconds');
@@ -1864,9 +1899,12 @@ function api_queue_purge_status(string $status, int $days) : int {
 			throw new RuntimeException("Unable to purge $status queue messages.");
 		}
 
-		$count = (int) db_affected_rows();
+		// Equivalent: db_affected_rows() already returns an int.
+		$count = (int) db_affected_rows(); // @pest-mutate-ignore: RemoveIntegerCast
 		$total += $count;
-	} while ($count === 1000 && $total < 10000);
+	} while ($count === 1000
+		// Equivalent for 9999: the total only grows in steps of 1000.
+		&& $total < 10000); // @pest-mutate-ignore: DecrementInteger
 
 	return $total;
 }
@@ -1889,9 +1927,11 @@ function api_queue_reap_all() : array {
 	foreach (is_array($queues) ? $queues : [] as $row) {
 		// One queue that cannot be reaped must not hold back the others.
 		try {
-			$reaped = (new CactiDatabaseQueueTransport((string) $row['queue_name']))->reapExpired();
+			// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
+			$reaped = (new CactiDatabaseQueueTransport((string) $row['queue_name']))->reapExpired(); // @pest-mutate-ignore: RemoveStringCast
 		} catch (Throwable $e) {
-			api_queue_log(sprintf("Unable to reap expired reservations of queue '%s': %s", (string) $row['queue_name'], $e->getMessage()));
+			// Equivalent: %s and a coercive parameter format the value the same way.
+			api_queue_log(sprintf("Unable to reap expired reservations of queue '%s': %s", (string) $row['queue_name'], $e->getMessage())); // @pest-mutate-ignore: RemoveStringCast
 
 			continue;
 		}
@@ -1918,7 +1958,8 @@ function api_queue_transport_name(string $queue) : string {
 
 	// Log a bad setting once per process and value, not on every publish.
 	if ($violation !== '' && !isset($GLOBALS['cacti_queue_route_errors'][$setting])) {
-		$GLOBALS['cacti_queue_route_errors'][$setting] = true;
+		// Equivalent: isset() is also true for a stored false.
+		$GLOBALS['cacti_queue_route_errors'][$setting] = true; // @pest-mutate-ignore: TrueToFalse
 		api_queue_log('Queue transport routes are invalid and the affected queues use the default transport: ' . $violation);
 	}
 
@@ -1936,7 +1977,7 @@ function api_queue_transport_name(string $queue) : string {
 
 	$default = api_queue_config_option('queue_default_transport');
 
-	if ($default !== '' && api_queue_name_valid($default, 'transport')) {
+	if (api_queue_name_valid($default, 'transport')) {
 		return $default;
 	}
 
@@ -1959,16 +2000,12 @@ function api_queue_topic_queue(string $topic) : string {
  *
  * @param string $name The settings name
  *
- * @return string The setting value, or '' when unavailable
+ * @return string The setting value
  */
 function api_queue_config_option(string $name) : string {
 	$reader = $GLOBALS['cacti_queue_config_reader'] ?? null;
 
-	if (is_callable($reader)) {
-		return (string) $reader($name);
-	}
-
-	return function_exists('read_config_option') ? (string) read_config_option($name) : '';
+	return (string) (is_callable($reader) ? $reader($name) : read_config_option($name));
 }
 
 /**
@@ -1982,11 +2019,7 @@ function api_queue_config_option(string $name) : string {
 function api_queue_apply_hook(string $hook, mixed $value) : mixed {
 	$provider = $GLOBALS['cacti_queue_hook_provider'] ?? null;
 
-	if (is_callable($provider)) {
-		return $provider($hook, $value);
-	}
-
-	return function_exists('api_plugin_hook_function') ? api_plugin_hook_function($hook, $value) : $value;
+	return is_callable($provider) ? $provider($hook, $value) : api_plugin_hook_function($hook, $value);
 }
 
 /**
@@ -1999,12 +2032,13 @@ function api_queue_apply_hook(string $hook, mixed $value) : mixed {
  */
 function api_queue_log(string $message) : void {
 	// Messages can carry handler exception text; keep each entry on one line.
-	$message = (string) preg_replace('/[\r\n]+/', ' ', $message);
+	// Equivalent: preg_replace() returns a string for a string subject and a valid pattern.
+	$message = (string) preg_replace('/[\r\n]+/', ' ', $message); // @pest-mutate-ignore: RemoveStringCast
 	$writer  = $GLOBALS['cacti_queue_log_writer'] ?? null;
 
 	if (is_callable($writer)) {
 		$writer($message);
-	} elseif (function_exists('cacti_log')) {
+	} else {
 		cacti_log($message, false, 'QUEUE');
 	}
 }
@@ -2044,7 +2078,10 @@ function api_queue_is_transient_error(Throwable $error) : bool {
 	$info     = $error->errorInfo ?? [];
 	$sqlstate = (string) ($info[0] ?? $error->getCode());
 
-	return $sqlstate === '40001' || in_array((int) ($info[1] ?? 0), [1020, 1205, 1213], true);
+	// Equivalent for -1 and 1: neither is a lock error number.
+	$errno = (int) ($info[1] ?? 0); // @pest-mutate-ignore: IncrementInteger,DecrementInteger
+
+	return $sqlstate === '40001' || in_array($errno, [1020, 1205, 1213], true);
 }
 
 /**
@@ -2057,7 +2094,9 @@ function api_queue_is_transient_error(Throwable $error) : bool {
  * @return int The wait in microseconds
  */
 function api_queue_retry_delay(int $attempt, ?Closure $random = null) : int {
-	$ceiling = min(1000000, 20000 * 2 ** min(6, max(0, $attempt - 1)));
+	// Equivalent above 6: 20 ms * 2^6 already exceeds the one-second cap.
+	$cap     = 6; // @pest-mutate-ignore: IncrementInteger
+	$ceiling = min(1000000, 20000 * 2 ** min($cap, max(0, $attempt - 1)));
 	$random ??= random_int(...);
 
 	return $random(intdiv($ceiling, 2), $ceiling);
@@ -2088,7 +2127,8 @@ function api_queue_sleep(int $microseconds) : void {
 function api_queue_time() : int {
 	$clock = $GLOBALS['cacti_queue_clock'] ?? null;
 
-	return is_callable($clock) ? (int) $clock() : time();
+	// Equivalent: the clock returns an int, and the int return type coerces it anyway.
+	return is_callable($clock) ? (int) $clock() : time(); // @pest-mutate-ignore: RemoveIntegerCast
 }
 
 /**
@@ -2136,7 +2176,8 @@ function api_queue_validate_name(string $name, string $kind) : void {
  * @return string The option value, at most 255 bytes
  */
 function api_queue_metadata_value(array $options, string $name) : string {
-	$value = (string) ($options[$name] ?? '');
+	// Equivalent: the value goes to a typed parameter, which coerces it the same way.
+	$value = (string) ($options[$name] ?? ''); // @pest-mutate-ignore: RemoveStringCast
 
 	if (strlen($value) > 255) {
 		throw new LengthException("Queue $name exceeds the 255 byte limit.");
@@ -2169,10 +2210,12 @@ function api_queue_json_encode(array $value) : string {
  * @return void
  */
 function api_queue_validate_json_value(mixed $value) : void {
-	$pending = [[$value, 0]];
+	// Equivalent without the 0: a null depth compares and increments like 0.
+	$pending = [[$value, 0]]; // @pest-mutate-ignore: RemoveArrayItem
 
 	while ($pending) {
-		[$current, $depth] = array_pop($pending);
+		// Equivalent as array_shift: every item is checked whatever the order.
+		[$current, $depth] = array_pop($pending); // @pest-mutate-ignore: ArrayPopToArrayShift
 
 		if (is_array($current)) {
 			if ($depth >= 512) {

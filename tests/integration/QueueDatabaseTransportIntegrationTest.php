@@ -31,6 +31,7 @@ require_once dirname(__DIR__, 2) . '/lib/functions.php';
 defined('POLLER_VERBOSITY_DEBUG') || define('POLLER_VERBOSITY_DEBUG', 5);
 
 require_once dirname(__DIR__, 2) . '/lib/database.php';
+require_once dirname(__DIR__, 2) . '/lib/plugins.php';
 require_once dirname(__DIR__, 2) . '/lib/api_queue.php';
 
 beforeEach(function () {
@@ -510,6 +511,147 @@ it('reports transport errors with exception code 0', function () {
 	}
 
 	expect($errors)->toBe([[RuntimeException::class, 0], [CactiQueueTransientException::class, 0]]);
+});
+
+it('refuses a retry or dead-letter when another session changes the reservation mid-rejection', function (bool $exhausted, string $refusal) {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([], 50, 3));
+	$message = queue_test_messages($transport->get())[0];
+	$id      = $message->last(CactiQueueReceiptStamp::class)->id();
+
+	if ($exhausted) {
+		$this->db->exec('UPDATE queue_messages SET attempts = max_attempts');
+	}
+
+	$writer = proc_open([PHP_BINARY, __DIR__ . '/fixtures/queue_row_writer.php', (string) $id], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	expect(trim((string) fgets($pipes[1])))->toBe('locked');
+
+	try {
+		$transport->reject($message);
+		$error = null;
+	} catch (Throwable $e) {
+		$error = $e;
+	}
+
+	$result = trim((string) stream_get_contents($pipes[1]));
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	proc_close($writer);
+
+	expect($result)->toBe('changed')
+		->and($error)->toBeInstanceOf(CactiQueueStaleReceiptException::class)
+		->and($error->getMessage())->toBe($refusal)
+		->and($this->db->query('SELECT status FROM queue_messages')->fetchColumn())->toBe('reserved');
+})->with([
+	'retry'       => [false, 'Queue message receipt is stale; retry was refused.'],
+	'dead-letter' => [true, 'Queue message receipt is stale; dead-letter update was refused.'],
+]);
+
+it('reserves a claim for at least one second from now', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 0);
+	$transport->send(queue_test_envelope([]));
+	$this->db->exec('SET timestamp = 1800000000');
+	$this->db->exec('UPDATE queue_messages SET available_at = FROM_UNIXTIME(1800000000)');
+
+	$message = queue_test_messages($transport->get())[0];
+
+	expect((int) $this->db->query('SELECT UNIX_TIMESTAMP(reserved_until) FROM queue_messages')->fetchColumn())->toBe(1800000001)
+		->and(strlen($message->last(CactiQueueReceiptStamp::class)->token()))->toBe(48);
+});
+
+it('stores a message without a delay as available now under its topic', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$this->db->exec('SET timestamp = 1800000000');
+
+	$transport->send(queue_test_envelope([]));
+
+	expect($this->db->query('SELECT UNIX_TIMESTAMP(available_at) AS available, topic FROM queue_messages')->fetch(PDO::FETCH_ASSOC))
+		->toEqual(['available' => 1800000000, 'topic' => 'reports.generate']);
+});
+
+it('stores an empty body for a serializer that returns none', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60, new class implements CactiQueueSerializerInterface {
+		public function encode(CactiQueueEnvelope $envelope) : array {
+			return ['body' => null, 'headers' => []];
+		}
+
+		public function decode(array $encodedEnvelope) : CactiQueueEnvelope {
+			return new CactiQueueEnvelope(new ArrayObject());
+		}
+	});
+
+	$transport->send(new CactiQueueEnvelope(new ArrayObject(), [new CactiQueueStamp('reports')]));
+
+	expect($this->db->query('SELECT payload FROM queue_messages')->fetchColumn())->toBe('');
+});
+
+it('hands back the stored correlation identifier, or none', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(new CactiQueueEnvelope(new CactiQueueMessage('reports.generate', []), [new CactiQueueStamp('reports', correlation_id: 'request-7')]));
+	$transport->send(queue_test_envelope([]));
+	$this->db->exec("UPDATE queue_messages SET metadata = '{}' WHERE id = (SELECT id FROM (SELECT MAX(id) AS id FROM queue_messages) newest)");
+
+	$first  = queue_test_messages($transport->get())[0];
+	$second = queue_test_messages($transport->get())[0];
+
+	expect(api_queue_stamp($first)->correlationId())->toBe('request-7')
+		->and(api_queue_stamp($second)->correlationId())->toBe('');
+});
+
+it('records the decoding failure alone when it has no underlying cause', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$this->db->exec("INSERT INTO queue_messages
+		(message_id, queue_name, topic, message_type, payload, metadata, status, available_at)
+		VALUES ('550e8400e29b41d4a716446655440060', 'reports', 'reports.generate', 'not a class', '{}', '{}', 'pending', NOW())");
+
+	expect(queue_test_messages($transport->get()))->toBe([])
+		->and($this->db->query('SELECT last_error FROM queue_messages')->fetchColumn())->toBe('Stored queue message type is not allowed.');
+});
+
+it('reports the health of its queue by status', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+
+	expect((new CactiDatabaseQueueTransport('idle', 60))->health())->toBe(['queue' => 'idle', 'transport' => 'database', 'counts' => []])
+		->and($transport->health())->toBe(['queue' => 'reports', 'transport' => 'database', 'counts' => ['pending' => 1]]);
+});
+
+it('lists between one and 500 dead letters', function () {
+	$this->db->exec("INSERT INTO queue_messages
+		(message_id, queue_name, topic, message_type, payload, metadata, status, completed_at)
+		SELECT CONCAT('0000000000000000', LPAD(sequence_number, 16, '0')),
+			'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'dead', NOW()
+		FROM (
+			SELECT ones.d + tens.d * 10 + hundreds.d * 100 AS sequence_number
+			FROM (SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+				UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) ones
+			CROSS JOIN (SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+				UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) tens
+			CROSS JOIN (SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+				UNION ALL SELECT 5) hundreds
+		) numbered
+		ORDER BY sequence_number
+		LIMIT 502");
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+
+	expect($transport->dead(0))->toHaveCount(1)
+		->and($transport->dead(2))->toHaveCount(2)
+		->and($transport->dead(499))->toHaveCount(499)
+		->and($transport->dead(501))->toHaveCount(500);
+});
+
+it('keeps terminal messages for at least one day and exactly the retention asked for', function () {
+	$this->db->exec("INSERT INTO queue_messages
+		(message_id, queue_name, topic, message_type, payload, metadata, status, completed_at)
+		VALUES
+		('550e8400e29b41d4a716446655440070', 'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'completed', DATE_SUB(NOW(), INTERVAL 12 HOUR)),
+		('550e8400e29b41d4a716446655440071', 'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'dead', DATE_SUB(NOW(), INTERVAL 12 HOUR)),
+		('550e8400e29b41d4a716446655440072', 'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'dead', DATE_SUB(NOW(), INTERVAL 36 HOUR))");
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+
+	expect($transport->purge(0, 0))->toBe(['completed' => 0, 'dead' => 1])
+		->and($transport->purge(7, 1))->toBe(['completed' => 0, 'dead' => 0])
+		->and((int) $this->db->query('SELECT COUNT(*) FROM queue_messages')->fetchColumn())->toBe(2);
 });
 
 it('retries a settlement after a transient lock conflict', function (string $sqlstate, string $errno) {

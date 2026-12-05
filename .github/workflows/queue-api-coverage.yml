@@ -16,6 +16,7 @@ on:
       - 'tests/Unit/Core/Queue/QueueServiceUnitTest.php'
       - 'tests/integration/QueueDatabaseTransportIntegrationTest.php'
       - 'tests/integration/fixtures/queue_worker_process.php'
+      - 'tests/integration/fixtures/queue_row_writer.php'
       - 'tests/e2e/queue/**'
   pull_request:
     branches: [develop]
@@ -36,7 +37,8 @@ jobs:
   coverage:
     name: Queue API 100% coverage / ${{ matrix.database }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The MariaDB leg also runs the serial mutation step (about 11 to 15 minutes locally).
+    timeout-minutes: 80
     permissions:
       contents: read
       packages: read
@@ -95,4 +97,24 @@ jobs:
             --configuration=phpunit.queue.xml \
             --coverage \
             --coverage-text \
+            --min=100
+
+      # Serial on purpose: the integration tests share one database, and a
+      # parallel run reported mutants as killed that a serial run shows alive.
+      - name: Enforce mutation score
+        if: matrix.database == 'mariadb:10.11'
+        timeout-minutes: 60
+        env:
+          CACTI_QUEUE_TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=cacti_queue_test
+          CACTI_QUEUE_TEST_PASSWORD: fixture-password
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration=phpunit.queue.xml \
+            --mutate \
+            --everything \
+            --path=lib/api_queue.php \
+            --covered-only \
+            --no-cache \
             --min=100
