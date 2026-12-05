@@ -55,8 +55,36 @@ try {
 		throw new RuntimeException('Request coverage directory contains no reports.');
 	}
 
-	if (file_exists($output) || !mkdir($output, 0700)) {
-		throw new RuntimeException('Normalization requires a new output directory.');
+	// A reused coverage directory still holds the previous run's output. Replace
+	// it only when every entry is a normalized report this tool wrote; anything
+	// else in the directory is not ours to delete.
+	if (is_link($output) || file_exists($output)) {
+		$previous = is_dir($output) && !is_link($output) ? scandir($output) : false;
+
+		if ($previous === false) {
+			throw new RuntimeException('The output path exists and is not a normalized output directory.');
+		}
+		$stale = [];
+
+		foreach (array_diff($previous, ['.', '..']) as $name) {
+			$path = $output . '/' . $name;
+			$old  = is_file($path) && !is_link($path) && str_ends_with($name, '.json')
+				? json_decode((string) file_get_contents($path), true) : null;
+
+			if (!is_array($old) || !isset($old['normalization']['input_sha256'])) {
+				throw new RuntimeException('The output directory holds files this tool did not write.');
+			}
+			$stale[] = $path;
+		}
+
+		foreach ($stale as $path) {
+			unlink($path);
+		}
+		rmdir($output);
+	}
+
+	if (!mkdir($output, 0700)) {
+		throw new RuntimeException('Could not create the normalized output directory.');
 	}
 	$created  = true;
 	$analyser = new ParsingFileAnalyser(false, false);
