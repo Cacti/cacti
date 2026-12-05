@@ -1034,7 +1034,7 @@ function graph_perms_edit($tab, $header_label) {
 
 		$nav = html_nav_bar('user_admin.php?action=user_edit&tab=permsgr&id=' . get_request_var('id'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Groups'), 'page', 'main');
 
-		form_start('user_admin.php?tab=permsd&id=' . get_request_var('id'), 'chk');
+		form_start('user_admin.php?tab=permsgr&id=' . get_request_var('id'), 'chk');
 
 		print $nav;
 
