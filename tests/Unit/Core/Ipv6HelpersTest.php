@@ -42,6 +42,7 @@ $GLOBALS['config']['config_options_array'] = array('log_verbosity' => POLLER_VER
 
 require_once dirname(__DIR__, 3) . '/lib/functions.php';
 require_once dirname(__DIR__, 3) . '/lib/rrd.php';
+require_once dirname(__DIR__, 3) . '/lib/api_automation.php';
 
 /**
  * Starts a PHP child process running $code and returns [process, stdout pipe, first line].
@@ -150,6 +151,20 @@ test('get_dns_from_ip queries a DNS server given as an IPv6 address', function (
 		}
 
 		expect(get_dns_from_ip('192.0.2.10', '::1', 2000))->toBe('HOST.EXAMPLE.COM');
+	} finally {
+		ipv6_helpers_stop($dns);
+	}
+});
+
+test('automation_get_dns_from_ip queries a DNS server given as an IPv6 address', function () {
+	$dns = ipv6_helpers_dns_server();
+
+	try {
+		if ($dns[2] !== 'ready') {
+			$this->markTestSkipped('udp [::1]:53 cannot be bound here; the workflow lowers the privileged port limit');
+		}
+
+		expect(strtoupper(automation_get_dns_from_ip('192.0.2.10', '::1', 2000)))->toBe('HOST.EXAMPLE.COM');
 	} finally {
 		ipv6_helpers_stop($dns);
 	}

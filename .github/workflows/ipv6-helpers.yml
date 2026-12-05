@@ -4,6 +4,7 @@ on:
     branches: ['1.2.x']
     paths:
       - '.github/workflows/ipv6-helpers.yml'
+      - 'lib/api_automation.php'
       - 'lib/functions.php'
       - 'lib/rrd.php'
       - 'tests/Unit/Core/Ipv6HelpersTest.php'
