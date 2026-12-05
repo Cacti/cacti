@@ -6,56 +6,29 @@
 
 namespace ReplicateOutTableFailedReadTest;
 
-require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+/** Run the fixture in its own PHP process, so its database stand-ins stay out of this suite. */
+function results() {
+	static $results = null;
 
-const POLLER_VERBOSITY_NONE = 1;
+	if ($results === null) {
+		$output = array();
+		$status = 0;
+		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 3) . '/fixtures/Core/Poller/ReplicateOutTableFailedRead.php') . ' 2>&1', $output, $status);
 
-\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', 'replicate_out_table', __NAMESPACE__);
+		expect($status)->toBe(0, implode("\n", $output));
 
-function cacti_sizeof($value) {
-	return is_array($value) || $value instanceof \Countable ? count($value) : 0;
+		$results = json_decode(implode("\n", $output), true);
+	}
+
+	return $results;
 }
-
-function db_fetch_row($sql, $log = true, $conn = false) {
-	return ['Table' => 'user_auth_group', 'Create Table' => 'CREATE TABLE `user_auth_group` (id int)'];
-}
-
-function db_table_exists($table, $log = true, $conn = false) {
-	return true;
-}
-
-function db_execute($sql, $log = true, $conn = false) {
-	$GLOBALS['replicate_sql'][] = $sql;
-
-	return true;
-}
-
-function replicate_log($message, $level = POLLER_VERBOSITY_NONE) {
-}
-
-function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = 0) {
-	$GLOBALS['replicate_log'][] = $message;
-}
-
-beforeEach(function () {
-	$GLOBALS['replicate_sql'] = [];
-	$GLOBALS['replicate_log'] = [];
-});
 
 test('a failed source read leaves the collector table untouched and is logged', function () {
-	$data = false;
-
-	replicate_out_table('collector', $data, 'user_auth_group', 2);
-
-	expect($GLOBALS['replicate_sql'])->toBe([])
-		->and(implode("\n", $GLOBALS['replicate_log']))->toContain('user_auth_group')
-		->and(implode("\n", $GLOBALS['replicate_log']))->toContain('Remote Poller 2');
+	expect(results()['failed']['statements'])->toBe(array())
+		->and(implode("\n", results()['failed']['log']))->toContain('user_auth_group')
+		->and(implode("\n", results()['failed']['log']))->toContain('Remote Poller 2');
 });
 
 test('an empty source table still clears the collector table', function () {
-	$data = [];
-
-	replicate_out_table('collector', $data, 'user_auth_group', 2);
-
-	expect($GLOBALS['replicate_sql'])->toBe(['TRUNCATE TABLE user_auth_group']);
+	expect(results()['empty']['statements'])->toBe(array('TRUNCATE TABLE user_auth_group'));
 });
