@@ -169,7 +169,10 @@ test('cacti_format_ipv6_colon brackets an IPv6 literal with a zone index', funct
 		->and(cacti_format_ipv6_colon('[fe80::1%eth0]'))->toBe('[fe80::1%eth0]')
 		->and(cacti_format_ipv6_colon('192.0.2.1'))->toBe('192.0.2.1')
 		->and(cacti_format_ipv6_colon('dns.example.com'))->toBe('dns.example.com')
-		->and(cacti_format_ipv6_colon('host%eth0'))->toBe('host%eth0');
+		->and(cacti_format_ipv6_colon('host%eth0'))->toBe('host%eth0')
+		->and(cacti_format_ipv6_colon('fe80::1%'))->toBe('fe80::1%')
+		->and(cacti_format_ipv6_colon('::1%a b;c'))->toBe('::1%a b;c')
+		->and(cacti_format_ipv6_colon('fe80::1%eth0]'))->toBe('fe80::1%eth0]');
 });
 
 test('get_dns_from_ip queries a DNS server given as an IPv6 address', function () {
@@ -248,6 +251,10 @@ test('__rrd_proxy_init connects to an RRDtool proxy given as an IPv6 address', f
 	$proxy = ipv6_helpers_rrdp_server();
 
 	try {
+		if (!ctype_digit($proxy[2])) {
+			$this->markTestSkipped('tcp [::1] cannot be bound here');
+		}
+
 		ipv6_helpers_rrdp_options($form, (int) $proxy[2]);
 
 		__rrd_proxy_init('POLLER');
@@ -265,6 +272,10 @@ test('__rrd_proxy_init falls back to a backup RRDtool proxy given as an IPv6 add
 	$proxy = ipv6_helpers_rrdp_server();
 
 	try {
+		if (!ctype_digit($proxy[2])) {
+			$this->markTestSkipped('tcp [::1] cannot be bound here');
+		}
+
 		ipv6_helpers_rrdp_options('127.0.0.1', ipv6_helpers_closed_port(), '::1', (int) $proxy[2]);
 
 		__rrd_proxy_init('POLLER');

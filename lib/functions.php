@@ -8208,14 +8208,18 @@ function cacti_unserialize($strobj) {
 }
 
 function cacti_format_ipv6_colon($address) {
-	if (strpos($address, '[') !== false) {
+	if (strpos((string) $address, '[') !== false) {
 		return $address;
 	}
 
 	/* validate a link-local address without its zone index, fe80::1%eth0 */
-	$zone = strpos($address, '%');
+	$ip_only = (string) $address;
 
-	if (!filter_var($zone === false ? $address : substr($address, 0, $zone), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	if (preg_match('/^(.+)%[A-Za-z0-9_.-]+$/', $ip_only, $matches)) {
+		$ip_only = $matches[1];
+	}
+
+	if (!filter_var($ip_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return $address;
 	}
 
