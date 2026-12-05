@@ -18,6 +18,8 @@ on:
       - 'tests/integration/RateLimiterDatabaseStorageTest.php'
       - 'tests/integration/fixtures/rate_limiter_worker.php'
       - 'tests/fixtures/LoginThrottleProbe.php'
+      - 'tests/integration/LoginThrottleDatabaseTest.php'
+      - 'lib/auth.php'
   pull_request:
     branches: [develop]
     paths:
@@ -35,6 +37,8 @@ on:
       - 'tests/integration/RateLimiterDatabaseStorageTest.php'
       - 'tests/integration/fixtures/rate_limiter_worker.php'
       - 'tests/fixtures/LoginThrottleProbe.php'
+      - 'tests/integration/LoginThrottleDatabaseTest.php'
+      - 'lib/auth.php'
   workflow_dispatch:
 
 permissions:

@@ -49,9 +49,13 @@ test('the structured grammar is fixed and documented in one place', function () 
 	expect($body)->toContain('get_client_addr()');
 });
 
-test('the failure line fires from the universal choke point and the 2FA branch', function () use ($loginSrc, $twofaSrc) {
-	// one emission per login attempt, at auth_login.php's generic failure exit
-	expect($loginSrc)->toContain("auth_log_failure(\$username, auth_realm_token((int) \$frv_realm), !empty(\$id) ? 'bad_password' : 'no_such_user')");
+test('the failure line fires from the universal choke point and the 2FA branch', function () use ($authSrc, $loginSrc, $twofaSrc) {
+	// one emission per login attempt, at auth_login.php's generic failure exit,
+	// which records failures through auth_login_record_failure()
+	expect($loginSrc)->toContain('auth_login_record_failure($username, (int) $frv_realm, $login_realm ?? (int) $frv_realm);');
+	$start = strpos($authSrc, 'function auth_login_record_failure(');
+	$body  = substr($authSrc, $start, strpos($authSrc, "\n}", $start) - $start);
+	expect($body)->toContain("auth_log_failure(\$username, auth_realm_token(\$realm), !empty(\$id) ? 'bad_password' : 'no_such_user')");
 	// a failed second factor is a brute-force signal too
 	expect($twofaSrc)->toContain("auth_log_failure(\$user['username'], auth_realm_token((int) \$user['realm']), '2fa')");
 });

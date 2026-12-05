@@ -49,6 +49,13 @@ if [[ -f tests/tools/run_library_regressions.sh ]] && grep -Eq '^lib/(api_data_s
 	CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" bash tests/tools/run_library_regressions.sh
 fi
 
+login_throttle_files='^((auth_login|auth_resetpassword|poller_maintenance)\.php|lib/auth\.php|install/upgrades/1_3_0\.php|tests/fixtures/(Core/LoginThrottleMatrix|LoginThrottleProbe|LoginThrottleFunctionsProbe)\.php)$'
+run_php_probe tests/fixtures/Core/LoginThrottleMatrix.php "$login_throttle_files"
+rate_limiter_files='^(lib/RateLimiter/|tests/(Unit/RateLimiter/|Behaviour/RateLimiter/|Helpers/RateLimiter/|integration/RateLimiterDatabaseStorageTest\.php|phpunit-rate-limiter\.xml|tools/run_rate_limiter_coverage\.sh))'
+if [[ -f tests/tools/run_rate_limiter_coverage.sh ]] && grep -Eq "$rate_limiter_files" <<< "$changed_paths"; then
+	CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" bash tests/tools/run_rate_limiter_coverage.sh
+fi
+
 run_php_probe tests/fixtures/Core/Auth/BoundaryContracts.php '^(auth_changepassword\.php|include/global\.php|lib/auth\.php|package_import\.php|tests/fixtures/Core/Auth/BoundaryContracts\.php)'
 run_php_probe tests/fixtures/Core/DataDebugView.php '^((data_debug|lib/dsdebug)\.php|tests/fixtures/Core/DataDebugView\.php)$'
 
