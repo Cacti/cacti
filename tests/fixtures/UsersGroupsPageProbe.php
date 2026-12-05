@@ -31,6 +31,8 @@ $scenarios = [
 	'user-header', 'user-device-filter', 'user-group-form', 'user-tree-header', 'user-template-action',
 	'group-remove', 'group-settings', 'group-edit', 'group-device-filter',
 	'user-permission-reset', 'group-permission-reset', 'group-member-removed',
+	'user-reset-graph', 'user-reset-template', 'user-reset-groups', 'user-reset-tree',
+	'group-reset-graph', 'group-reset-template', 'group-reset-tree', 'group-reset-policy', 'group-reset-perm-remove',
 	'profile-get-clear', 'profile-get-reset', 'profile-post-clear',
 ];
 
@@ -483,13 +485,30 @@ switch ($scenario) {
 		break;
 	case 'user-permission-reset':
 	case 'group-permission-reset':
-		// a device permission change clears the cached permissions of every
-		// affected account before the page redirects, so it applies at once
-		$user  = $scenario === 'user-permission-reset';
+	case 'user-reset-graph':
+	case 'user-reset-template':
+	case 'user-reset-groups':
+	case 'user-reset-tree':
+	case 'group-reset-graph':
+	case 'group-reset-template':
+	case 'group-reset-tree':
+	case 'group-reset-policy':
+	case 'group-reset-perm-remove':
+		// a permission, membership or policy change clears the cached
+		// permissions of every affected account before the page redirects, so
+		// it applies at once
+		$user  = str_starts_with($scenario, 'user-');
 		$file  = $user ? 'user_admin.php' : 'user_group_admin.php';
+		$key   = [
+			'user-permission-reset' => 'associate_host', 'group-permission-reset' => 'associate_host',
+			'user-reset-graph'      => 'associate_graph', 'group-reset-graph' => 'associate_graph',
+			'user-reset-template'   => 'associate_template', 'group-reset-template' => 'associate_template',
+			'user-reset-tree'       => 'associate_tree', 'group-reset-tree' => 'associate_tree',
+			'user-reset-groups'     => 'associate_groups',
+		][$scenario] ?? '';
 		$_POST = ['chk_12' => 'on'];
 
-		$GLOBALS['fixture_request'] = ['associate_host' => '1', 'drp_action' => '1', 'id' => 4];
+		$GLOBALS['fixture_request'] = [$key => '1', 'drp_action' => '1', 'id' => 4, 'policy_graphs' => '1', 'tab' => 'permsd'];
 		$GLOBALS['fixture_rows']    = ['SELECT user_id FROM user_auth_group_members WHERE group_id = ?' => [['user_id' => 9], ['user_id' => 11]]];
 
 		verdict(static function () use ($user) : void {
@@ -506,7 +525,16 @@ switch ($scenario) {
 			check($order, [$user ? [4] : [9, 11], 'redirect'], 'the cached permissions cleared before the redirect');
 		});
 
-		region($file, "/^(\\tif \\(isrv\\('associate_host'\\)\\) \\{\\n.*?\\n\\t\\}\\n)/ms");
+		if ($scenario === 'group-reset-policy') {
+			slice($file, 'update_policies');
+			update_policies();
+		} elseif ($scenario === 'group-reset-perm-remove') {
+			$GLOBALS['fixture_request'] = ['group_id' => 4, 'id' => 12, 'type' => 'graph'];
+			slice($file, 'perm_remove');
+			perm_remove();
+		} else {
+			region($file, "/^(\\tif \\(isrv\\('" . $key . "'\\)\\) \\{\\n.*?\\n\\t\\}\\n)/ms");
+		}
 
 		break;
 	case 'group-member-removed':
@@ -629,6 +657,8 @@ switch ($scenario) {
 }
 
 if (!in_array($scenario, ['referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
-	'user-permission-reset', 'group-permission-reset', 'group-member-removed', 'profile-get-clear', 'profile-get-reset', 'profile-post-clear'], true)) {
+	'user-permission-reset', 'group-permission-reset', 'group-member-removed',
+	'user-reset-graph', 'user-reset-template', 'user-reset-groups', 'user-reset-tree',
+	'group-reset-graph', 'group-reset-template', 'group-reset-tree', 'group-reset-policy', 'group-reset-perm-remove', 'profile-get-clear', 'profile-get-reset', 'profile-post-clear'], true)) {
 	print json_encode(['scenario' => $scenario, 'passed' => true], JSON_THROW_ON_ERROR) . "\n";
 }

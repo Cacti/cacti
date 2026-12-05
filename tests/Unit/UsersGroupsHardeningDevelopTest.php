@@ -44,6 +44,8 @@ test('the user, group, profile and password-change pages behave as hardened', fu
 	'user-header', 'user-device-filter', 'user-group-form', 'user-tree-header', 'user-template-action',
 	'group-remove', 'group-settings', 'group-edit', 'group-device-filter',
 	'user-permission-reset', 'group-permission-reset', 'group-member-removed',
+	'user-reset-graph', 'user-reset-template', 'user-reset-groups', 'user-reset-tree',
+	'group-reset-graph', 'group-reset-template', 'group-reset-tree', 'group-reset-policy', 'group-reset-perm-remove',
 	'profile-get-clear', 'profile-get-reset', 'profile-post-clear',
 ]);
 
