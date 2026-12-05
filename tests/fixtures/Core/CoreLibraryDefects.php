@@ -75,6 +75,10 @@ function ldap_connect(string $uri) : string {
 function cacti_log($message, $output = false, $environ = '', $level = '') : bool {
 	return true;
 }
+// The clock the code under test reads; a fixed moment pins daylight saving time.
+function time() : int {
+	return $GLOBALS['cld_now'] ?? \time();
+}
 
 $functions = dirname(__DIR__, 3) . '/lib/functions.php';
 
@@ -135,6 +139,59 @@ foreach (['330' => 'GMT-5:30', '-210' => 'GMT+3:30', '-570' => 'GMT+9:30', '120'
 	cacti_time_zone_set($cookie);
 	cld_check('time zone ' . $cookie, getenv('TZ'), $expected);
 }
+
+// For a browser offset that is not a whole hour, PHP gets a zone whose offset at
+// that moment is the browser offset, whenever any zone has that offset then.
+// The browser sends minutes east of UTC. January and July cover both seasons.
+$offsets  = [-570, -210, -150, 210, 270, 330, 345, 390, 525, 570, 630, 765, 825];
+$moments  = ['january' => gmmktime(12, 0, 0, 1, 15, 2026), 'july' => gmmktime(12, 0, 0, 7, 15, 2026)];
+$zones    = \DateTimeZone::listIdentifiers();
+
+foreach ($moments as $season => $moment) {
+	$instant = new \DateTimeImmutable('@' . $moment);
+
+	foreach ($offsets as $offset) {
+		$exists = false;
+
+		foreach ($zones as $name) {
+			if ((new \DateTimeZone($name))->getOffset($instant) === $offset * 60) {
+				$exists = true;
+
+				break;
+			}
+		}
+
+		$_SESSION           = [];
+		$GLOBALS['cld_now'] = $moment;
+		ini_set('date.timezone', 'UTC');
+		cacti_time_zone_set((string) $offset);
+		unset($GLOBALS['cld_now']);
+
+		$set = ini_get('date.timezone');
+
+		if ($exists) {
+			cld_check('zone for ' . $offset . ' in ' . $season, (new \DateTimeZone($set))->getOffset($instant), $offset * 60);
+			cld_check('session zone for ' . $offset . ' in ' . $season, $_SESSION[SESS_BROWSER_PHP_TZ], $set);
+		} else {
+			cld_check('no zone for ' . $offset . ' in ' . $season, $set, 'UTC');
+		}
+	}
+}
+
+// Each offset named in the report has a zone in at least one season.
+foreach ([-210, 210, 270, 330, 345, 570, -570, 765] as $offset) {
+	$found = false;
+
+	foreach ($moments as $season => $moment) {
+		$GLOBALS['cld_now'] = $moment;
+		$_SESSION           = [];
+		ini_set('date.timezone', 'UTC');
+		cacti_time_zone_set((string) $offset);
+		unset($GLOBALS['cld_now']);
+		$found = $found || ini_get('date.timezone') !== 'UTC';
+	}
+	cld_check('a zone exists for ' . $offset, $found, true);
+}
 putenv($tz_env === false ? 'TZ' : 'TZ=' . $tz_env);
 ini_set('date.timezone', (string) $tz_ini);
 
@@ -143,7 +200,7 @@ $GLOBALS['cld_row'] = ['host_id' => 0, 'snmp_query_id' => 0, 'snmp_index' => '',
 cld_check('null name raises nothing', cld_diagnostics(static function () use (&$title) : void {
 	$title = get_data_source_title(5);
 }), []);
-cld_check('null name title', $title, '');
+cld_check('null name title', $title, 'Missing Datasource 5');
 
 // A schedule that never recorded a start time keeps its due result without diagnostics.
 $due = null;
@@ -178,24 +235,37 @@ cld_check('valid translation', cld_translate('Done %0.2f s, updated: %d', $sourc
 cld_check('malformed translation', cld_translate('Done %0.2f s, updated: %, pcs %d', $source, 1.5, 7), 'Completed in 1.50 seconds.  There were 7 items updated.');
 cld_check('too many placeholders', cld_translate('Done %d and %d and %d', 'Done %d', 7), 'Done 7');
 
-// The LDAP connection uses the URI form for both encryption modes.
+// The LDAP connection adds the scheme and port only to a bare host name; a
+// host configured as a URI (the form that worked before) is used as given.
 $ldap = new class {
-	public $host       = 'ldap.example.test';
+	public $host       = '';
 	public $port       = 389;
 	public $port_ssl   = 636;
 	public $debug      = 0;
 	public $encryption = 0;
 	public $result;
 };
-$region = \cacti_fixture_source_region(dirname(__DIR__, 3) . '/lib/ldap.php', '/(\t\tif \(\$this->encryption == 1\) \{\n\t\t\tcacti_log\(\'LDAP: Connect using ldaps.*?\n\t\t\}\n)/s', __NAMESPACE__);
+$region = \cacti_fixture_source_region(dirname(__DIR__, 3) . '/lib/ldap.php', '/(\t\t\/\/ Walk through ldap servers for a valid connections\n.*?)\t\tif \(\$ldap_conn\) \{/s', __NAMESPACE__);
 
-foreach ([0 => 'ldap://ldap.example.test:389', 1 => 'ldaps://ldap.example.test:636'] as $mode => $uri) {
+foreach ([
+	['ldap.example.test', 0, 'ldap://ldap.example.test:389'],
+	['ldap.example.test', 1, 'ldaps://ldap.example.test:636'],
+	['ldap.example.test', 2, 'ldap://ldap.example.test:389'],
+	[' ldap.example.test ', 0, 'ldap://ldap.example.test:389'],
+	['ldap://dc.example.test:3389', 0, 'ldap://dc.example.test:3389'],
+	['ldaps://dc.example.test', 0, 'ldaps://dc.example.test'],
+	['ldaps://dc.example.test:3269', 1, 'ldaps://dc.example.test:3269'],
+	['ldap://dc.example.test:3389', 2, 'ldap://dc.example.test:3389'],
+	['2001:db8::1', 0, 'ldap://[2001:db8::1]:389'],
+	['[::1]', 1, 'ldaps://[::1]:636'],
+] as [$host, $mode, $uri]) {
+	$ldap->host             = $host;
 	$ldap->encryption       = $mode;
 	$GLOBALS['cld_connect'] = [];
 	(function () use ($region) : void {
 		require $region;
 	})->call($ldap);
-	cld_check('ldap uri ' . $mode, $GLOBALS['cld_connect'], [$uri]);
+	cld_check('ldap uri ' . $host . ' mode ' . $mode, $GLOBALS['cld_connect'], [$uri]);
 }
 
 if ($failures) {

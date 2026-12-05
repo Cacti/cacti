@@ -4087,13 +4087,14 @@ function get_data_source_title(int $local_data_id) : string {
 	$title = 'Missing Datasource ' . $local_data_id;
 
 	if (cacti_sizeof($data)) {
-		// The LEFT JOIN finds no data_template_data row for some data sources, leaving the name NULL
+		// The LEFT JOIN finds no data_template_data row for some data sources, leaving the name NULL;
+		// a data source without a name keeps the Missing Datasource title
 		$data['name'] = (string) $data['name'];
 
 		if (str_contains($data['name'], '|') && $data['host_id'] > 0) {
 			$data['name'] = substitute_data_input_data($data['name'], [], $local_data_id);
 			$title        = expand_title($data['host_id'], $data['snmp_query_id'], $data['snmp_index'], $data['name']);
-		} else {
+		} elseif ($data['name'] !== '') {
 			$title = $data['name'];
 		}
 
@@ -10505,63 +10506,34 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 		$time = ($hours > 0 ? '-' : '+') . abs($hours) . ':' . substr('00' . $remaining, -2);
 
 		if ($zone === false) {
-			switch($time) {
-				case '+3:30':
-					$zone = 'IRST';
+			// Zones for the browser offsets that are not whole hours, keyed by
+			// minutes east of UTC as the browser sends them. Some offsets exist
+			// only in one season, so a zone is used only while its offset is the
+			// browser offset.
+			$zones = [
+				-570 => ['Pacific/Marquesas'],
+				-210 => ['America/St_Johns'],
+				-150 => ['America/St_Johns'],
+				210  => ['Asia/Tehran'],
+				270  => ['Asia/Kabul'],
+				330  => ['Asia/Kolkata'],
+				345  => ['Asia/Kathmandu'],
+				390  => ['Asia/Yangon'],
+				525  => ['Australia/Eucla'],
+				570  => ['Australia/Darwin'],
+				630  => ['Australia/Adelaide', 'Australia/Lord_Howe'],
+				765  => ['Pacific/Chatham'],
+				825  => ['Pacific/Chatham'],
+			];
+
+			$now = new \DateTimeImmutable('@' . time());
+
+			foreach ($zones[(int) $gmt_offset] ?? [] as $name) {
+				if ((new \DateTimeZone($name))->getOffset($now) === (int) $gmt_offset * 60) {
+					$zone = $name;
 
 					break;
-				case '+4:30':
-					$zone = 'IRDT';
-
-					break;
-				case '+5:30':
-					$zone = 'IST';
-
-					break;
-				case '+5:45':
-					$zone = 'NPT';
-
-					break;
-				case '+6:30':
-					$zone = 'CCT';
-
-					break;
-				case '+9:30':
-					$zone = 'ACST';
-
-					break;
-				case '+10:30':
-					$zone = 'ACDT';
-
-					break;
-				case '+8:45':
-					$zone = 'ACWST';
-
-					break;
-				case '+12:45':
-					$zone = 'CHAST';
-
-					break;
-				case '+13:45':
-					$zone = 'CHADT';
-
-					break;
-				case '-3:30':
-					$zone = 'NST';
-
-					break;
-				case '-2:30':
-					$zone = 'NDT';
-
-					break;
-				case '-9:30':
-					$zone = 'MART';
-
-					break;
-			}
-
-			if ($zone !== false) {
-				$zone = timezone_name_from_abbr($zone);
+				}
 			}
 		}
 
