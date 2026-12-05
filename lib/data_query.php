@@ -1227,7 +1227,10 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 						// Check for ip address and shorten
 						if (is_ipaddress($ip_value)) {
-							$value = inet_ntop(inet_pton($ip_value));
+							$packed = @inet_pton($ip_value);
+							if ($packed !== false) {
+								$value = inet_ntop($packed);
+							}
 						}
 					}
 
@@ -1526,7 +1529,10 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 						// Check for ip address and shorten
 						if (is_ipaddress($ip_value)) {
-							$parse_value = inet_ntop(inet_pton($ip_value));
+							$packed = @inet_pton($ip_value);
+							if ($packed !== false) {
+								$parse_value = inet_ntop($packed);
+							}
 						}
 
 						debug_log_insert('data_query', __esc('Found item [%s=\'%s\'] index: %s [from regexp oid parse]', $field_name, $parse_value, $snmp_index));
