@@ -124,6 +124,8 @@ function cacti_http(string $method, string $url, array $options = []) : array {
 	$status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 	$error  = curl_error($ch);
 
+	curl_close($ch);
+
 	if (!is_string($body)) {
 		return ['success' => false, 'status' => $status, 'body' => '', 'error' => $error !== '' ? $error : 'Request failed'];
 	}

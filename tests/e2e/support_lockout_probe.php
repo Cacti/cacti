@@ -72,6 +72,8 @@ function lockout_probe_request(string $url, string $jar, ?array $post = null): a
 	$body = curl_exec($ch);
 	$code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
+	curl_close($ch);
+
 	return [(int) $code, (string) $body];
 }
 

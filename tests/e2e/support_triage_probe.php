@@ -59,6 +59,7 @@ function triage_probe_request(string $url, string $jar, ?array $post = null): st
 	}
 
 	$body = curl_exec($ch);
+	curl_close($ch);
 
 	return (string) $body;
 }

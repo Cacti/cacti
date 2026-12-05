@@ -155,6 +155,8 @@ function htmx_loader_http_get(int $port, array $headers = []): string {
 	$err    = curl_error($ch);
 	$status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 
+	curl_close($ch);
+
 	if ($body === false) {
 		throw new RuntimeException('curl failed: ' . $err);
 	}
