@@ -24,46 +24,31 @@
 
 declare(strict_types=1);
 
-use PHPUnit\Framework\Assert;
+/*
+ * tests/fixtures/UsersGroupsPageProbe.php runs the changed regions of the user,
+ * group, domain, profile and password-change pages in its own process for
+ * each scenario and exits non-zero when a check fails.
+ */
 
-test('1.2.31 user_admin.php fixes undefined $r[display] and permstr/permsgr markup', function (): void {
-	$src = file_get_contents(dirname(__DIR__, 2) . '/user_admin.php');
-	Assert::assertIsString($src);
+test('the user, group, domain, profile and password-change pages behave as hardened', function (string $scenario): void {
+	$pipes   = array();
+	$process = proc_open(
+		array(PHP_BINARY, '-d', 'display_errors=stderr', dirname(__DIR__) . '/fixtures/UsersGroupsPageProbe.php', $scenario),
+		array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')),
+		$pipes
+	);
 
-	Assert::assertSame(1, substr_count($src, "\$r['display']"));
-});
+	$output = stream_get_contents($pipes[1]);
+	$error  = stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
 
-test('1.2.31 user_group_admin.php enforces POST on update_policy, resets perms, escapes tooltip, fixes $r[display], checks group settings, and guards missing group', function (): void {
-	$src = file_get_contents(dirname(__DIR__, 2) . '/user_group_admin.php');
-	Assert::assertIsString($src);
-
-	Assert::assertStringContainsString("isset_request_var('update_policy') && \$_SERVER['REQUEST_METHOD'] === 'POST'", $src);
-	Assert::assertStringContainsString("reset_group_perms(\$id);\n\tdb_execute_prepared('DELETE FROM user_auth_group", $src);
-	Assert::assertStringContainsString('DELETE FROM settings_user_group WHERE group_id = ?', $src);
-	Assert::assertStringContainsString("reset_group_perms((int) get_filter_request_var('id'));", $src);
-	Assert::assertStringContainsString('$(\'<div>\').text($(this).attr(\'data-tooltip\')).html()', $src);
-	Assert::assertStringNotContainsString("\$r['display']", $src);
-	Assert::assertStringContainsString("SELECT COUNT(*) FROM settings_user_group WHERE name = ? AND group_id = ?", $src);
-	Assert::assertStringContainsString("cacti_sizeof(\$group) ? __esc('User Group Management [edit: %s]', \$group['name'])", $src);
-});
-
-test('1.2.31 user_domains.php guards missing domain and avoids unjoined sort columns', function (): void {
-	$src = file_get_contents(dirname(__DIR__, 2) . '/user_domains.php');
-	Assert::assertIsString($src);
-
-	Assert::assertStringContainsString("cacti_sizeof(\$domain) ? __esc('User Domain [edit: %s]', \$domain['domain_name'])", $src);
-	Assert::assertStringNotContainsString('user_user_domains.php', $src);
-	Assert::assertStringContainsString("'nosort1'     => array(__('CN FullName'), 'ASC'),", $src);
-	Assert::assertStringContainsString("'nosort2'     => array(__('CN eMail'), 'ASC'),", $src);
-});
-
-test('1.2.31 auth_profile.php separates graph views and auth_changepassword.php fixes prompt & SERVER_ADDR', function (): void {
-	$profile = file_get_contents(dirname(__DIR__, 2) . '/auth_profile.php');
-	Assert::assertIsString($profile);
-	Assert::assertStringContainsString("\$graph_views[3] = __('Preview View');", $profile);
-
-	$chpw = file_get_contents(dirname(__DIR__, 2) . '/auth_changepassword.php');
-	Assert::assertIsString($chpw);
-	Assert::assertStringContainsString("\$_SERVER['SERVER_ADDR'] ?? ''", $chpw);
-	Assert::assertStringContainsString("if (\$skip_current) {\n\t\$title_message = __('Please enter your new Cacti password.');", $chpw);
-});
+	expect(proc_close($process))->toBe(0, $error);
+	expect(json_decode((string) $output, true)['scenario'] ?? null)->toBe($scenario);
+})->with(array(
+	'domain-sort-request', 'domain-sort-session', 'domain-sort-allowed', 'domain-nav-filter', 'domain-header',
+	'profile-graph-views', 'password-history', 'password-prompt',
+	'referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
+	'user-group-form', 'user-legacy-realms', 'group-legacy-realms',
+	'group-remove', 'group-settings', 'group-header',
+));
