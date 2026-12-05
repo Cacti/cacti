@@ -152,6 +152,8 @@ if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
 	done
 fi
 
+run_probe ThemeNameHardening.php theme-name-hardening
+run_probe ThemeNameHardening.php theme-name-web-guard web-guard
 if [[ -f tests/fixtures/Core/AutomationRuleFieldMatrix.php ]]; then
 	for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
 		run_probe AutomationRuleFieldMatrix.php "automation-rule-fields-$mode" "$mode"
