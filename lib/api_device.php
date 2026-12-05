@@ -84,11 +84,21 @@ function api_device_remove($device_id) {
 		api_delete_graphs($graphs, 2);
 	}
 
-	/* data sources without a graph are not reached through the graphs */
+	/**
+	 * data sources without a graph are not reached through the graphs, but one
+	 * that a graph on another device still uses is kept (graphs deleted above no
+	 * longer count)
+	 */
 	$data_sources = array_rekey(
 		db_fetch_assoc_prepared('SELECT id
 			FROM data_local
-			WHERE host_id = ?',
+			WHERE host_id = ?
+			AND id NOT IN (
+				SELECT dtr.local_data_id
+				FROM data_template_rrd AS dtr
+				INNER JOIN graph_templates_item AS gti
+				ON gti.task_item_id = dtr.id
+			)',
 			array($device_id)),
 		'id', 'id'
 	);
@@ -255,11 +265,20 @@ function api_device_remove_multi($device_ids, $delete_type = 2) {
 		if ($delete_type == 2) {
 			api_delete_graphs($graphs, $delete_type);
 
-			/* data sources without a graph are not reached through the graphs */
+			/**
+			 * data sources without a graph are not reached through the graphs, but
+			 * one that a graph on another device still uses is kept
+			 */
 			$data_sources = array_rekey(
 				db_fetch_assoc('SELECT id
 					FROM data_local
-					WHERE host_id IN (' . $devices_to_delete . ')'),
+					WHERE host_id IN (' . $devices_to_delete . ')
+					AND id NOT IN (
+						SELECT dtr.local_data_id
+						FROM data_template_rrd AS dtr
+						INNER JOIN graph_templates_item AS gti
+						ON gti.task_item_id = dtr.id
+					)'),
 				'id', 'id'
 			);
 

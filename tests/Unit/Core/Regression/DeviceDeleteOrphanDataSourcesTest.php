@@ -23,10 +23,16 @@ function db_fetch_assoc($sql) {
 		return array(array('id' => 10));
 	}
 
-	// the graph delete took data source 100, data source 200 has no graph
-	$ids = $GLOBALS['device_delete_graphs_deleted'] ? array(array('id' => 200)) : array(array('id' => 100), array('id' => 200));
+	// the graph delete took data source 100, data source 200 has no graph and
+	// data source 300 is still used by a graph on another device
+	$ids = $GLOBALS['device_delete_graphs_deleted'] ? array(200, 300) : array(100, 200, 300);
 
-	return $ids;
+	// the exclusion of data sources used by a surviving graph item is part of the SQL
+	if (preg_match('/AND id NOT IN \(\s*SELECT dtr\.local_data_id\s+FROM data_template_rrd AS dtr\s+INNER JOIN graph_templates_item AS gti\s+ON gti\.task_item_id = dtr\.id\s*\)/', $sql)) {
+		$ids = array_diff($ids, $GLOBALS['device_delete_in_use']);
+	}
+
+	return array_map(fn ($id) => array('id' => $id), array_values($ids));
 }
 
 function db_fetch_assoc_prepared($sql, $params) {
@@ -81,6 +87,7 @@ beforeEach(function () {
 	$GLOBALS['device_delete_graphs']         = array();
 	$GLOBALS['device_delete_removed']        = array();
 	$GLOBALS['device_delete_disabled']       = array();
+	$GLOBALS['device_delete_in_use']         = array(300);
 });
 
 test('api_device_remove_multi removes the data sources left without a graph', function () {
@@ -102,5 +109,27 @@ test('api_device_remove_multi keeps the data sources when only the device is del
 	api_device_remove_multi(array(5), 1);
 
 	expect($GLOBALS['device_delete_removed'])->toBe(array());
-	expect($GLOBALS['device_delete_disabled'])->toBe(array(100, 200));
+	expect($GLOBALS['device_delete_disabled'])->toBe(array(100, 200, 300));
+});
+
+test('api_device_remove_multi keeps a data source that a graph on another device uses', function () {
+	api_device_remove_multi(array(5), 2);
+
+	expect($GLOBALS['device_delete_removed'])->not->toContain(300);
+	expect($GLOBALS['device_delete_removed'])->toBe(array(200));
+});
+
+test('api_device_remove keeps a data source that a graph on another device uses', function () {
+	api_device_remove(5);
+
+	expect($GLOBALS['device_delete_removed'])->not->toContain(300);
+	expect($GLOBALS['device_delete_removed'])->toBe(array(200));
+});
+
+test('api_device_remove removes every data source left when no other graph uses one', function () {
+	$GLOBALS['device_delete_in_use'] = array();
+
+	api_device_remove(5);
+
+	expect($GLOBALS['device_delete_removed'])->toBe(array(200, 300));
 });

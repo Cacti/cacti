@@ -340,7 +340,7 @@ Cacti CHANGELOG
 -issue#9265: Show the locked message on the sign-in form instead of a blank page when a locked local user signs in
 -issue#9266: Return refused report actions to the reports page instead of a missing reports.php
 -issue#9268: Apply the Automation Networks bulk actions to the selected discovery ranges
--issue#9269: Remove the data sources that have no graph when a device is deleted with its graphs and data sources
+-issue#9269: Remove the data sources that have no graph when a device is deleted with its graphs and data sources, but keep one that a graph on another device still uses
 -issue#9270: Show the exact XML when a template export is output to the browser so it can be imported again
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs

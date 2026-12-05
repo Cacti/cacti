@@ -8,53 +8,152 @@
 */
 
 /*
- * Regressions #9266, #9268 and #9270 on 1.2.x. #9265 and #9269 have executable tests
- * in LockedUserLoginTest and DeviceDeleteOrphanDataSourcesTest.
+ * Regressions #9266, #9268 and #9270 on 1.2.x. #9265 and #9269 have their own
+ * tests in LockedUserLoginTest and DeviceDeleteOrphanDataSourcesTest. The
+ * unchanged production code runs against stubbed helpers; only the refused
+ * report action blocks are cut out of their functions, without their closing
+ * exit.
  */
 
-$root = dirname(__DIR__, 3 + 1);
+namespace NetworksReportsExportTest;
 
-function regression_9265_source($root, $file) {
-	$source = file_get_contents($root . '/' . $file);
-	expect($source)->not->toBeFalse();
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-	return $source;
+$GLOBALS['export_types'] = array('1' => array());
+
+function get_filter_request_var($name) {
 }
 
-test('#9268 the selected ranges are collected as a list', function () use ($root) {
-	$source = regression_9265_source($root, 'automation_networks.php');
+function isset_request_var($name) {
+	return $name == 'save_component_export';
+}
 
-	expect($source)->toContain('$networks_array[] = $matches[1];')
-		->not->toContain('$networks_array[$i]');
+function get_nfilter_request_var($name) {
+	return $GLOBALS['request'][$name] ?? '1';
+}
 
-	// replay the collection loop with a csrf token ahead of the checkboxes
-	$post = array('__csrf_magic' => 'x', 'chk_28' => 'on', 'drp_action' => '2', 'chk_30' => 'on');
-	$out  = array();
+function get_item_xml($type, $id, $deps) {
+	return $GLOBALS['xml'];
+}
 
-	foreach ($post as $var => $val) {
-		if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
-			$out[] = $matches[1];
-		}
+function top_header() {
+}
+
+function bottom_footer() {
+}
+
+function form_start($page) {
+}
+
+function form_end() {
+}
+
+function html_start_box($title, $width, $div, $cell_padding, $align, $add_text) {
+}
+
+function html_end_box() {
+}
+
+function escape_page_action($actions, $selected) {
+	return '';
+}
+
+function input_validate_input_number($value) {
+}
+
+function cacti_sizeof($value) {
+	return is_array($value) ? count($value) : 0;
+}
+
+/* the same encoding as html_escape() in lib/html.php: entities already in the text are kept */
+function html_escape($value) {
+	return htmlspecialchars((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8', false);
+}
+
+function __($text) {
+	return $text;
+}
+
+function __esc($text) {
+	return $text;
+}
+
+function db_fetch_row_prepared($sql, $params = array()) {
+	return array('name' => 'Range ' . $params[0]);
+}
+
+function raise_message($id, $message = '', $level = 0) {
+	$GLOBALS['raised'][] = $id;
+}
+
+function header($line) {
+	$GLOBALS['location'] = $line;
+}
+
+function get_reports_page() {
+	return 'reports_admin.php';
+}
+
+function cacti_authorize_resource($user_id, $id, $type) {
+	return false;
+}
+
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/automation_networks.php', 'form_actions', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/templates_export.php', 'form_save', __NAMESPACE__);
+
+/* the refused-action statements of lib/html_reports.php, without the exit that follows them */
+function refused_report_blocks() : array {
+	$text = file_get_contents(dirname(__DIR__, 4) . '/lib/html_reports.php');
+
+	preg_match_all('~(raise_message\(\'permission_denied\'\);\n\t+header\([^\n]*\);)\n\n?\t+exit;~', $text, $matches);
+
+	return $matches[1];
+}
+
+test('#9268 the selected ranges are collected as a list', function () {
+	$GLOBALS['request'] = array('drp_action' => '2');
+	$_POST              = array('__csrf_magic' => 'x', 'chk_28' => 'on', 'drp_action' => '2', 'chk_30' => 'on');
+
+	ob_start();
+	form_actions();
+	$html = ob_get_clean();
+
+	// a list, so the post-back selection check accepts it
+	expect($html)->toContain("name='selected_items' value='" . serialize(array('28', '30')) . "'");
+});
+
+test('#9266 refused report actions go to the reports page of this branch', function () {
+	$blocks = refused_report_blocks();
+
+	// reports_form_save() and reports_edit() have one each, and the item actions use the same form
+	expect(count($blocks))->toBeGreaterThanOrEqual(2);
+
+	foreach ($blocks as $block) {
+		$GLOBALS['raised']   = array();
+		$GLOBALS['location'] = '';
+
+		$temporary = tempnam(sys_get_temp_dir(), 'refused-report-');
+		file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ";\n" . $block);
+		require $temporary;
+		unlink($temporary);
+
+		expect($GLOBALS['raised'])->toBe(array('permission_denied'))
+			->and($GLOBALS['location'])->toBe('Location: reports_admin.php');
 	}
 
-	expect(array_is_list($out))->toBeTrue()->and($out)->toBe(array('28', '30'));
+	expect(file_exists(dirname(__DIR__, 4) . '/reports.php'))->toBeFalse();
 });
 
-test('#9266 refused report actions go to the reports page of this branch', function () use ($root) {
-	$source = regression_9265_source($root, 'lib/html_reports.php');
+test('#9270 the browser export prints the exact XML', function () {
+	$GLOBALS['request'] = array('export_type' => '1', 'output_format' => '1');
+	$GLOBALS['xml']     = '<xml_path>&lt;path_cacti&gt;/resource</xml_path>';
 
-	expect($source)->not->toContain("header('Location: reports.php');");
-	expect(substr_count($source, "header('Location: ' . get_reports_page());"))->toBeGreaterThanOrEqual(2);
-	expect(file_exists($root . '/reports.php'))->toBeFalse();
-});
+	ob_start();
+	form_save();
+	$html = ob_get_clean();
 
-test('#9270 the browser export prints the exact XML', function () use ($root) {
-	$source = regression_9265_source($root, 'templates_export.php');
+	preg_match('#<pre>(.*)</pre>#s', $html, $match);
 
-	expect($source)->toContain("htmlspecialchars(\$xml_data, ENT_QUOTES | ENT_HTML5 | ENT_SUBSTITUTE, 'UTF-8', true)");
-
-	$xml = '<path>&lt;path_cacti&gt;</path>';
-	$out = htmlspecialchars($xml, ENT_QUOTES | ENT_HTML5 | ENT_SUBSTITUTE, 'UTF-8', true);
-
-	expect(html_entity_decode($out, ENT_QUOTES | ENT_HTML5, 'UTF-8'))->toBe($xml);
+	expect($match[1])->toContain('&amp;lt;path_cacti&amp;gt;')
+		->and(html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'))->toBe($GLOBALS['xml']);
 });

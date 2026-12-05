@@ -14,6 +14,8 @@
 
 namespace LockedUserLoginTest;
 
+const POLLER_VERBOSITY_DEBUG = 5;
+
 function cacti_auth_transition($user_id, $reason = 'login') {
 	return $GLOBALS['locked_login_transition'];
 }
