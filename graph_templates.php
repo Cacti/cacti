@@ -516,7 +516,7 @@ function item() {
 				<a class='linkEditMain' href='<?php print html_escape('graph_templates_inputs.php?action=input_edit&id=' . $item['id'] . '&graph_template_id=' . get_request_var('id'));?>'><?php print html_escape($item['name']);?></a>
 			</td>
 			<td class='right'>
-				<a class='deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='<?php print html_escape('graph_templates_inputs.php?action=input_remove&id=' . $item['id'] . '&graph_template_id=' . get_request_var('id') . '&nostate=true');?>'></a>
+				<a class='deleteMarker fa fa-times cactiPostAction' title='<?php print __esc('Delete');?>' href='#' data-url='<?php print html_escape('graph_templates_inputs.php?action=input_remove&id=' . $item['id'] . '&graph_template_id=' . get_request_var('id') . '&nostate=true');?>'></a>
 			</td>
 		</tr>
 		<?php
@@ -524,18 +524,6 @@ function item() {
 	} else {
 		print "<tr><td colspan='2'><em>" . __('No Inputs') . "</em></td></tr>";
 	}
-
-	?>
-	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-	$(function() {
-		/* only the graph input links; the graph item links are POST actions handled by layout.js */
-		$('.deleteMarker, .moveArrow').not('.cactiPostAction').on('click', function(event) {
-			event.preventDefault();
-			loadPageNoHeader($(this).attr('href'));
-		});
-	});
-	</script>
-	<?php
 
 	html_end_box();
 }

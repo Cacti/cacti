@@ -41,6 +41,7 @@ function guarded_actions() {
         'moveup', 'movedown',
         'tree_up', 'tree_down', 'move_page_up', 'move_page_down',
         'rrd_add', 'rrd_remove',
+        'input_remove',
     );
 }
 
@@ -124,8 +125,10 @@ test('no page still links a state changing action by GET', function () {
         $src = file_get_contents(dirname(__DIR__, 4) . '/' . $file);
 
         /* Anchors are emitted across two lines in places, so collapse the file
-           before pairing an href with the class that posts it. */
-        $flat = preg_replace('/\s+/', ' ', $src);
+           before pairing an href with the class that posts it. An anchor
+           written as template HTML holds PHP tags, whose closing ?> would end
+           the match early, so drop those. */
+        $flat = str_replace('?>', '', preg_replace('/\s+/', ' ', $src));
 
 		if (preg_match_all('/<a\b[^>]*?' . guarded_action_pattern() . '[^>]*>/', $flat, $matches)) {
 			foreach ($matches[0] as $anchor) {
