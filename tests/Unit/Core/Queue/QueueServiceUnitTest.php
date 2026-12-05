@@ -58,16 +58,16 @@ beforeEach(function () {
 	$this->unit = queue_service_unit($this->path);
 });
 
-it('starts the queue worker after the local database server', function () {
-	foreach (['After', 'Wants'] as $directive) {
-		$units = preg_split('/\s+/', implode(' ', $this->unit['Unit'][$directive] ?? []));
+it('starts the queue worker after a local database server without starting one', function () {
+	$after = preg_split('/\s+/', implode(' ', $this->unit['Unit']['After']));
+	$wants = preg_split('/\s+/', implode(' ', $this->unit['Unit']['Wants'] ?? []));
 
-		expect($units)->toContain('mariadb.service')
-			->and($units)->toContain('mysqld.service');
-	}
-
-	expect(preg_split('/\s+/', implode(' ', $this->unit['Unit']['After'])))->toContain('network-online.target')
-		->and(preg_split('/\s+/', implode(' ', $this->unit['Unit']['After'])))->toContain('mysql.service');
+	expect($after)->toContain('mariadb.service')
+		->and($after)->toContain('mysqld.service')
+		->and($after)->toContain('mysql.service')
+		->and($after)->toContain('network-online.target')
+		->and($wants)->toBe(['network-online.target'])
+		->and((string) file_get_contents($this->path))->toContain('Wants=mariadb.service');
 });
 
 it('confines the queue worker with systemd sandboxing', function () {
