@@ -6,6 +6,7 @@ import importlib.util
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -177,6 +178,74 @@ class ChangedPhpCoverageTest(unittest.TestCase):
             result = GATE.measure({}, root / 'not-created.xml', root, requests)
             self.assertEqual(result['executable'], 0)
             self.assertTrue(GATE.passes(result, 80))
+
+    def test_changed_production_php_without_a_clover_report_fails_closed(self):
+        # pr-php-coverage.yml skips normalization when Pest wrote no Clover
+        # report.  If production PHP changed, request evidence alone, even
+        # evidence for the changed line, must not pass the gate.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git = lambda *args: subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args],
+                                               cwd=root, check=True, capture_output=True)
+            git('init', '--quiet')
+            (root / 'README.md').write_text('fixture\n')
+            git('add', 'README.md')
+            git('commit', '--quiet', '-m', 'base')
+            source = root / 'lib' / 'changed.php'
+            source.parent.mkdir()
+            source.write_text('<?php\nreturn true;\n')
+            git('add', 'lib/changed.php')
+            git('commit', '--quiet', '-m', 'change')
+            requests = root / 'requests'
+            requests.mkdir()
+            (requests / 'probe.json').write_text(json.dumps({
+                'root': str(root), 'coverage': {str(source): {'2': 1}},
+                'hashes': {str(source): hashlib.sha256(source.read_bytes()).hexdigest()}}))
+            gate = subprocess.run([sys.executable, str(Path(GATE.__file__).resolve()), '--base', 'HEAD~1',
+                                   '--report', str(root / 'coverage-changed.xml'), '--request-reports', str(requests),
+                                   '--minimum', '80'], cwd=root, capture_output=True, text=True)
+            self.assertNotEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+
+    def test_normalized_reports_require_current_tool_and_lock_without_changing_denominator(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'library.php'
+            source.write_text('<?php\nreturn true;\n')
+            (root / 'tests/tools').mkdir(parents=True)
+            normalizer = root / 'tests/tools/normalize_request_coverage.php'
+            lock = root / 'composer.lock'
+            normalizer.write_text('normalizer fixture')
+            lock.write_text('locked dependencies fixture')
+            report = root / 'coverage.xml'
+            report.write_text(f'<coverage><project><file name="{source}">'
+                              '<line num="2" type="stmt" count="0"/>'
+                              '<line num="3" type="stmt" count="0"/>'
+                              '</file></project></coverage>')
+            requests = root / 'requests'
+            requests.mkdir()
+            metadata = {'normalizer_sha256': hashlib.sha256(normalizer.read_bytes()).hexdigest(),
+                        'composer_lock_sha256': hashlib.sha256(lock.read_bytes()).hexdigest(),
+                        'input_sha256': 'a' * 64}
+            snapshot = {'root': '/app', 'coverage': {'/app/library.php': {'2': 1}},
+                        'hashes': {'/app/library.php': hashlib.sha256(source.read_bytes()).hexdigest()},
+                        'normalization': metadata}
+            path = requests / 'one.json'
+            path.write_text(json.dumps(snapshot))
+            result = GATE.measure({'library.php': {2, 3}}, report, root, requests)
+            self.assertEqual((result['covered'], result['executable']), (1, 2))
+            self.assertFalse(GATE.passes(result, 80))
+            for field in metadata:
+                for value in ['', '0' * 63, None, True]:
+                    with self.subTest(field=field, value=value):
+                        snapshot['normalization'] = dict(metadata, **{field: value})
+                        path.write_text(json.dumps(snapshot))
+                        with self.assertRaises(ValueError):
+                            GATE.measure({'library.php': {2, 3}}, report, root, requests)
+            for value in [None, [], True]:
+                snapshot['normalization'] = value
+                path.write_text(json.dumps(snapshot))
+                with self.assertRaises(ValueError):
+                    GATE.measure({'library.php': {2, 3}}, report, root, requests)
 
     def test_bootstrap_instructions_remain_in_the_coverage_denominator(self):
         with tempfile.TemporaryDirectory() as directory:
