@@ -705,7 +705,7 @@ function export_discovery_results() {
 		foreach ($results as $host) {
 			if ($host['sysUptime'] != 0) {
 				$days   = intval($host['sysUptime'] / 8640000);
-				$hours  = intval(($host['sysUpTime'] ?? $host['sysUptime'] - ($days * 8640000)) / 360000);
+				$hours  = intval(($host['sysUptime'] - ($days * 8640000)) / 360000);
 				$uptime = $days . ' days ' . $hours . ' hours';
 			} else {
 				$uptime = '';
