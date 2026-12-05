@@ -20,8 +20,9 @@
  * valid usernames).
  */
 
-$authSrc      = file_get_contents(dirname(__DIR__, 2) . '/lib/auth.php');
-$localAuthSrc = file_get_contents(dirname(__DIR__, 2) . '/lib/Auth/LocalAuthLoginProvider.php');
+require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
+
+$authSrc = file_get_contents(dirname(__DIR__, 2) . '/lib/auth.php');
 
 function _auth_fn_body(string $src, string $fn): string {
 	$start = strpos($src, "function $fn(");
@@ -55,11 +56,14 @@ test('the lockout counter is incremented atomically in SQL', function () use ($a
 	expect($body)->not->toContain('failed_attempts = ?');
 });
 
-test('an unknown username is verified against a fixed hash for constant time', function () use ($localAuthSrc) {
-	$body = _auth_fn_body($localAuthSrc, 'verifyCredential');
+test('an unknown username costs one password check at the default bcrypt cost', function () {
+	// The probe runs LocalAuthLoginProvider::verifyCredential() in its own
+	// process and records the cost of every hash it is asked to check.
+	$probe   = dirname(__DIR__) . '/fixtures/AuthProviderHardeningProbe.php';
+	$missing = cacti_test_isolated_probe($probe, ['missing']);
 
-	// the else (no such user) branch runs a throw-away verify so timing matches
-	expect($body)->toContain('compat_password_verify((string) $password, auth_throwaway_password_hash());');
+	expect($missing['verifications'])->toBe(1)
+		->and($missing['costs'])->toBe([password_get_info(password_hash('x', PASSWORD_DEFAULT))['options']['cost']]);
 });
 
 test('the throw-away hash is bcrypt at the running PHP\'s default cost', function () {
