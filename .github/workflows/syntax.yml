@@ -140,6 +140,10 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/DataCollection/Snmp/SnmpWalkEmptyOidTest.php Unit/DataCollection/Snmp/SnmpFormatAgentTest.php --colors=never
 
+    - name: Run CSV export hardening contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/CsvSecurityHardeningTest.php Unit/CsvExportContractTest.php Unit/ChangeDeviceCsvParserTest.php integration/CsvRoundTripApplicationTest.php mutation/CsvExportContractMutationTest.php mutation/CsvSecurityHardeningMutationTest.php --colors=never
+
   javascript-contracts:
     name: JavaScript contracts
     runs-on: ubuntu-22.04
