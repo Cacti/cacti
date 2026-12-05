@@ -570,11 +570,16 @@ function cdef_edit() : void {
 	gfrv('id');
 	// ====================================================
 
+	$cdef = [];
+
 	if (!ierv('id')) {
-		$cdef         = db_fetch_row_prepared('SELECT * FROM cdef WHERE id = ?', [grv('id')]);
+		$cdef = db_fetch_row_prepared('SELECT * FROM cdef WHERE id = ?', [grv('id')]) ?: [];
+	}
+
+	// An id that does not exist is treated as a new CDEF, like a request without an id.
+	if (cacti_sizeof($cdef)) {
 		$header_label = __esc('CDEF [edit: %s]', $cdef['name']);
 	} else {
-		$cdef         = [];
 		$header_label = __('CDEF [new]');
 	}
 

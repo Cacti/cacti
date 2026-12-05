@@ -5858,6 +5858,7 @@ var snmp_auth_protocol = '';
 var snmp_priv_protocol = '';
 var snmp_priv_passphrase = '';
 var snmp_security_initialized = false;
+var snmp_updating = false;
 
 function storeSNMPSecurity() {
 	if ($('#snmp_version').val() == '3') {
@@ -5920,7 +5921,24 @@ function setSNMPSecurity() {
 	}
 }
 
+/* The select2 refresh at the end of setSNMP() dispatches a change event, and the
+ * inline onchange of the security level and protocol selects calls setSNMP()
+ * again. Ignore that nested call so the function does not recurse. */
 function setSNMP() {
+	if (snmp_updating) {
+		return;
+	}
+
+	snmp_updating = true;
+
+	try {
+		updateSNMPFields();
+	} finally {
+		snmp_updating = false;
+	}
+}
+
+function updateSNMPFields() {
 	var snmp_version = $('#snmp_version').val();
 
 	storeSNMPSecurity();
