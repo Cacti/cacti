@@ -2,6 +2,7 @@
 # Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 import html
 import re
+import urllib.error
 import urllib.parse
 
 from disposable_http import Browser, installation
@@ -102,6 +103,20 @@ with installation() as (sql, origin, password, cli):
     page = browser.request('/auth_profile.php?action=edit')
     views = options(page, 'default_view_mode')
     check(views.get('2') == 'List View' and views.get('3') == 'Preview View', f'Unexpected default views: {views}')
+
+    # a profile setting update or reset that names its setting with a list is refused, and nothing is stored
+    sql("DELETE FROM settings_user WHERE user_id = 1")
+    page = browser.request('/auth_profile.php?action=edit')
+    for fields in ({'action': 'reset_default', 'tab': 'general', 'name[]': 'hide_disabled'},
+                   {'action': 'update_data', 'tab': 'general', 'name[]': 'hide_disabled', 'value': 'on'}):
+        try:
+            browser.request('/auth_profile.php', {**fields, '__csrf_magic': token(page)})
+            status = 200
+        except urllib.error.HTTPError as error:
+            status = error.code
+        check(status == 400, f"A {fields['action']} with a list name answered HTTP {status}")
+    check(sql('SELECT COUNT(*) FROM settings_user WHERE user_id = 1') == '0', 'A list name stored a setting')
+    check(not new_log_lines(), 'A list name logged an error')
 
     # an account without a password is asked only for a new one
     page = browser.request('/auth_changepassword.php')
