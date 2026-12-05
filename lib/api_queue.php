@@ -1133,16 +1133,19 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		$connection = api_queue_connection();
 		$nested     = $connection->inTransaction();
 		$mode       = $connection->getAttribute(PDO::ATTR_ERRMODE);
-		$attempt    = 0;
+		$done       = false;
+		$result     = null;
 
 		$connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
+		// The loop ends through $done rather than a return inside it, and the
+		// error mode is restored on both exits without a finally block, so a
+		// raw Xdebug line report can mark every line of this method.
 		try {
-			while (true) {
-				$attempt++;
-
+			for ($attempt = 1; !$done; $attempt++) {
 				try {
-					return $operation($connection);
+					$result = $operation($connection);
+					$done   = true;
 				} catch (Throwable $e) {
 					if (!$nested && $connection->inTransaction()) {
 						api_queue_rollback();
@@ -1163,9 +1166,15 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 					api_queue_sleep(api_queue_retry_delay($attempt));
 				}
 			}
-		} finally {
+		} catch (Throwable $e) {
 			$connection->setAttribute(PDO::ATTR_ERRMODE, $mode);
+
+			throw $e;
 		}
+
+		$connection->setAttribute(PDO::ATTR_ERRMODE, $mode);
+
+		return $result;
 	}
 
 	/**
