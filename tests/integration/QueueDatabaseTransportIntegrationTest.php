@@ -144,7 +144,7 @@ it('refuses serializer headers that do not fit the metadata column', function ()
 	});
 
 	expect(fn () => $transport(65535 - $overhead + 1)->send(new CactiQueueEnvelope(new ArrayObject(), [new CactiQueueStamp('reports')])))
-		->toThrow(LengthException::class, '65535 byte')
+		->toThrow(LengthException::class, 'Queue metadata exceeds the 65535 byte column limit.')
 		->and((int) $this->db->query('SELECT COUNT(*) FROM queue_messages')->fetchColumn())->toBe(0);
 
 	$transport(65535 - $overhead)->send(new CactiQueueEnvelope(new ArrayObject(), [new CactiQueueStamp('reports')]));
@@ -428,6 +428,88 @@ it('keeps reaping other queues when one queue cannot be reaped', function () {
 	expect(api_queue_reap_all())->toBe(['released' => 1, 'dead' => 0])
 		->and($this->db->query("SELECT status FROM queue_messages WHERE queue_name = 'reports'")->fetchColumn())->toBe('pending')
 		->and($GLOBALS['cacti_queue_test_log'])->toBe(["Unable to reap expired reservations of queue 'Bad Queue': Invalid queue queue 'Bad Queue'."]);
+});
+
+it('renews an expired lease from now by at least one second', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+	$message = queue_test_messages($transport->get())[0];
+	$this->db->exec('SET timestamp = 1800000000');
+	$this->db->exec('UPDATE queue_messages SET reserved_until = FROM_UNIXTIME(1799999990)');
+
+	$transport->touch($message, 0);
+
+	expect((int) $this->db->query('SELECT UNIX_TIMESTAMP(reserved_until) FROM queue_messages')->fetchColumn())->toBe(1800000001);
+});
+
+it('refuses to renew a reservation it no longer holds', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+	$message = queue_test_messages($transport->get())[0];
+	$transport->ack($message);
+
+	expect(fn () => $transport->touch($message, 60))->toThrow(CactiQueueStaleReceiptException::class, 'lease renewal was refused');
+});
+
+it('caps the retry delay at one hour', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([], 50, 20));
+	$message = queue_test_messages($transport->get())[0];
+	$this->db->exec('UPDATE queue_messages SET attempts = 12');
+	$this->db->exec('SET timestamp = 1800000000');
+
+	$transport->reject($message);
+
+	expect((int) $this->db->query('SELECT UNIX_TIMESTAMP(available_at) FROM queue_messages')->fetchColumn())->toBe(1800003600);
+});
+
+it('reaps nothing for a limit below one and at most 10000 reservations a call', function () {
+	$this->db->exec("INSERT INTO queue_messages
+		(message_id, queue_name, topic, message_type, payload, metadata, status, reserved_until, reservation_token, attempts, max_attempts)
+		SELECT CONCAT('0000000000000000', LPAD(sequence_number, 16, '0')),
+			'reports', 'reports.generate', 'CactiQueueMessage', '{}', '{}', 'reserved', DATE_SUB(NOW(), INTERVAL 1 MINUTE), REPEAT('a', 48), 1, 5
+		FROM (
+			SELECT ones.d + tens.d * 10 + hundreds.d * 100 + thousands.d * 1000 + ten_thousands.d * 10000 AS sequence_number
+			FROM (SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+				UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) ones
+			CROSS JOIN (SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+				UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) tens
+			CROSS JOIN (SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+				UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) hundreds
+			CROSS JOIN (SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+				UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) thousands
+			CROSS JOIN (SELECT 0 d UNION ALL SELECT 1) ten_thousands
+		) numbered
+		ORDER BY sequence_number
+		LIMIT 10001");
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+
+	expect($transport->reapExpired(-5))->toBe(['released' => 0, 'dead' => 0])
+		->and($transport->reapExpired(20000))->toBe(['released' => 10000, 'dead' => 0])
+		->and($transport->reapExpired(1))->toBe(['released' => 1, 'dead' => 0])
+		->and($transport->reapExpired(20000))->toBe(['released' => 0, 'dead' => 0]);
+});
+
+it('reports transport errors with exception code 0', function () {
+	$GLOBALS['cacti_queue_sleeper'] = static function (int $microseconds) : void {
+	};
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+	$message = queue_test_messages($transport->get())[0];
+	$errors  = [];
+
+	foreach (['45000', '40001'] as $sqlstate) {
+		$this->db->exec('DROP TRIGGER IF EXISTS queue_test_fail');
+		queue_test_fail_updates($this->db, 'completed', $sqlstate, $sqlstate === '45000' ? '1644' : '1213', 99);
+
+		try {
+			$transport->ack($message);
+		} catch (RuntimeException $e) {
+			$errors[] = [$e::class, $e->getCode()];
+		}
+	}
+
+	expect($errors)->toBe([[RuntimeException::class, 0], [CactiQueueTransientException::class, 0]]);
 });
 
 it('retries a settlement after a transient lock conflict', function (string $sqlstate, string $errno) {

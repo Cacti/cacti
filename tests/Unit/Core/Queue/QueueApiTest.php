@@ -1196,8 +1196,8 @@ it('logs what the reaper released and dead-lettered', function (array $reaped, a
 
 	expect($GLOBALS['cacti_queue_test_log'])->toBe($log);
 })->with([
-	'released' => [['released' => 2, 'dead' => 0], ['Queue reaper released 2 and dead-lettered 0 expired reservations.']],
-	'dead'     => [['released' => 0, 'dead' => 3], ['Queue reaper released 0 and dead-lettered 3 expired reservations.']],
+	'released' => [['released' => 1, 'dead' => 0], ['Queue reaper released 1 and dead-lettered 0 expired reservations.']],
+	'dead'     => [['released' => 0, 'dead' => 1], ['Queue reaper released 0 and dead-lettered 1 expired reservations.']],
 ]);
 
 it('forwards reaping through the receiver adapter only when the transport can reap', function () {
@@ -1280,6 +1280,82 @@ it('keeps consuming when a provider delivery was reclaimed before it was handled
 		->and($GLOBALS['cacti_queue_test_log'][0])->toBe('Queue delivery was reclaimed before it was settled: reclaimed');
 });
 
+it('shortens the last backoff to the time left and then idles for the poll interval', function () {
+	$receiver                        = new CactiTestReapingReceiver();
+	$receiver->failures              = 1;
+	$sleeps                          = [];
+	$GLOBALS['cacti_queue_test_now'] = 1000;
+	$GLOBALS['cacti_queue_clock']    = static fn () : int => $GLOBALS['cacti_queue_test_now'];
+	$GLOBALS['cacti_queue_sleeper']  = static function (int $microseconds) use (&$sleeps) : void {
+		$sleeps[] = $microseconds;
+		$GLOBALS['cacti_queue_test_now'] += intdiv($microseconds, 1000000);
+	};
+
+	(new CactiQueueWorker($receiver))->run(false, 3, 1);
+
+	$GLOBALS['cacti_queue_test_now'] = 1000;
+	(new CactiQueueWorker(new CactiTestReapingReceiver()))->run(false, 3, 4);
+
+	$GLOBALS['cacti_queue_test_now'] = 1000;
+	(new CactiQueueWorker(new CactiTestReapingReceiver()))->run(false, 0, 1);
+
+	expect($sleeps)->toBe([1000000, 3000000, 3000000, 1000000]);
+});
+
+it('polls again at once after a provider delivery was reclaimed', function () {
+	$receiver = new class implements CactiQueueReceiverInterface {
+		public int $polls = 0;
+
+		public function get() : iterable {
+			$this->polls++;
+
+			if ($this->polls === 1) {
+				throw new CactiQueueStaleReceiptException('reclaimed');
+			}
+
+			return [];
+		}
+
+		public function ack(CactiQueueEnvelope $envelope) : void {
+		}
+
+		public function reject(CactiQueueEnvelope $envelope) : void {
+		}
+	};
+	$GLOBALS['cacti_queue_test_now'] = 1000;
+	$GLOBALS['cacti_queue_clock']    = static fn () : int => $GLOBALS['cacti_queue_test_now'];
+	$GLOBALS['cacti_queue_sleeper']  = static function (int $microseconds) : void {
+		$GLOBALS['cacti_queue_test_now'] += intdiv($microseconds, 1000000);
+	};
+
+	(new CactiQueueWorker($receiver))->run(false, 1, 2);
+
+	// The reclaimed poll does not wait, so two idle waits leave room for four polls.
+	expect($receiver->polls)->toBe(4);
+});
+
+it('uses the default priority and attempt bound for a publish without options', function () {
+	api_queue_publish('reports.generate', []);
+
+	$stamp = api_queue_stamp($this->transport->sent[0]);
+
+	expect($stamp->priority())->toBe(50)
+		->and($stamp->maxAttempts())->toBe(5);
+});
+
+it('finds the Cacti connection under its host, port and database', function () {
+	$saved = [$GLOBALS['database_sessions'] ?? null, $GLOBALS['database_hostname'] ?? null, $GLOBALS['database_port'] ?? null, $GLOBALS['database_default'] ?? null];
+	$pdo   = new PDO('sqlite::memory:');
+	unset($GLOBALS['database_hostname'], $GLOBALS['database_port'], $GLOBALS['database_default']);
+	$GLOBALS['database_sessions'] = ['::' => $pdo];
+
+	try {
+		expect(api_queue_connection())->toBe($pdo);
+	} finally {
+		[$GLOBALS['database_sessions'], $GLOBALS['database_hostname'], $GLOBALS['database_port'], $GLOBALS['database_default']] = $saved;
+	}
+});
+
 it('does not back off after a single poll', function () {
 	$receiver           = new CactiTestReapingReceiver();
 	$receiver->failures = 1;
@@ -1348,6 +1424,7 @@ it('recognizes deadlocks, lock wait timeouts and serialization failures as trans
 	'deadlock number only'  => [['HY000', 1213, 'Deadlock'], true],
 	'lock wait timeout'     => [['HY000', 1205, 'Lock wait timeout'], true],
 	'record changed'        => [['HY000', 1020, 'Record has changed since last read'], true],
+	'number as text'        => [['HY000', '1213', 'Deadlock'], true],
 	'serialization failure' => [['40001', 1644, 'Serialization'], true],
 	'syntax error'          => [['42000', 1064, 'Syntax'], false],
 	'duplicate key'         => [['23000', 1062, 'Duplicate'], false],
@@ -1363,7 +1440,9 @@ it('reads the SQLSTATE from the exception code when PDO gives no error detail', 
 	};
 
 	expect(api_queue_is_transient_error($error))->toBeTrue()
-		->and(api_queue_is_transient_error(new RuntimeException('database error', 1213)))->toBeFalse();
+		->and(api_queue_is_transient_error(new PDOException('database error', 40001)))->toBeTrue()
+		->and(api_queue_is_transient_error(new RuntimeException('database error', 1213)))->toBeFalse()
+		->and(api_queue_is_transient_error(new RuntimeException('database error', 40001)))->toBeFalse();
 });
 
 it('waits a jittered, growing and capped delay between retries', function (int $attempt, int $minimum, int $maximum) {
