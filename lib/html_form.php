@@ -1017,11 +1017,11 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
 	}
 
 	if ($class != '') {
-		$class = " class='$class' ";
+		$class = " class='" . htmle($class) . "' ";
 	}
 
 	if ($on_change != '') {
-		$on_change = " onChange='$on_change' ";
+		$on_change = " onChange='" . htmle($on_change) . "' ";
 	}
 
 	// A select drawn before form_start(), as on the action confirmation pages,
