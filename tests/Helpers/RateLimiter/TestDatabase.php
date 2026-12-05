@@ -45,7 +45,21 @@ final class TestDatabase {
 			throw new \RuntimeException('The rate limiter tests only run against a cacti_ratelimit_ database.');
 		}
 
-		return $name;
+		return self::scoped($name);
+	}
+
+	/**
+	 * $name for this test process: under pest --parallel each process has a
+	 * TEST_TOKEN and gets databases of its own, since the tests drop tables.
+	 */
+	public static function scoped(string $name) : string {
+		$token = getenv('TEST_TOKEN');
+
+		if (!is_string($token) || preg_match('/^[0-9]+$/D', $token) !== 1 || str_ends_with($name, '_p' . $token)) {
+			return $name;
+		}
+
+		return $name . '_p' . $token;
 	}
 
 	public static function connect() : PDO {

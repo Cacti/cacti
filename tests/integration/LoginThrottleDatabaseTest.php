@@ -35,7 +35,8 @@ require_once dirname(__DIR__) . '/Helpers/RateLimiter/TestDatabase.php';
 function lt_use_database(string $name, string $collation = '', bool $withTable = true) : PDO {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
-	$pdo = TestDatabase::connectTo($name, $collation);
+	$name = TestDatabase::scoped($name);
+	$pdo  = TestDatabase::connectTo($name, $collation);
 
 	TestDatabase::createCactiTable($pdo, 'settings');
 	TestDatabase::createCactiTable($pdo, 'user_auth');

@@ -55,7 +55,7 @@ jobs:
   coverage:
     name: Rate limiter 100% coverage and mutation score
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: read
@@ -117,9 +117,11 @@ jobs:
           XDEBUG_MODE: coverage
         run: |
           set -euo pipefail
+          # Parallel workers start in include/, so the configuration path is absolute.
           include/vendor/bin/pest \
-            --configuration=tests/phpunit-rate-limiter.xml \
+            --configuration="$GITHUB_WORKSPACE/tests/phpunit-rate-limiter.xml" \
             --mutate \
+            --parallel \
             --everything \
             --covered-only \
             --min=100
