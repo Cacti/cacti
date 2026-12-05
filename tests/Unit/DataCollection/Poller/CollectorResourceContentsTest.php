@@ -29,6 +29,16 @@ function db_fetch_cell_prepared(string $sql, array $params) : string|false {
 	return str_contains($sql, 'SELECT contents') ? $GLOBALS['resource_payloads'][$params[0]] : false;
 }
 
+function db_fetch_row_prepared(string $sql, array $params) : array {
+	$saved = $GLOBALS['resource_saved'][$params[0]] ?? null;
+
+	return $saved === null ? [] : ['md5sum' => $saved['md5sum'], 'attributes' => $saved['attributes']];
+}
+
+function dir(string $path) : \Directory|false {
+	return $path === ($GLOBALS['resource_unopenable'] ?? null) ? false : \dir($path);
+}
+
 function set_config_option(string $name, string $value) : void {
 	$GLOBALS['resource_settings'][$name] = $value;
 }
@@ -265,6 +275,56 @@ test('an unreadable nested resource is left out of the checksum and cached once 
 		rmdir($path);
 	}
 })->with(['failed hash read' => 'resource_md5_failure', 'unreadable file' => 'resource_unreadable']);
+
+test('a directory that cannot be opened is left out without holding the marker back', function () : void {
+	$path = CACTI_PATH_BASE . '/cacti-unopenable-' . bin2hex(random_bytes(8));
+	mkdir("$path/sub", 0755, true);
+
+	try {
+		file_put_contents("$path/top.txt", 'top');
+		file_put_contents("$path/sub/hidden.txt", 'hidden');
+		$GLOBALS['resource_settings']   = [];
+		$GLOBALS['resource_saved']      = [];
+		$GLOBALS['resource_unopenable'] = "$path/sub";
+
+		cache_in_path($path, 'scripts');
+		expect($GLOBALS['resource_saved'])->toHaveKey(basename($path) . '/top.txt')
+			->and($GLOBALS['resource_saved'])->not->toHaveKey(basename($path) . '/sub/hidden.txt')
+			->and($GLOBALS['resource_settings']['md5dirsum_scripts'] ?? null)->toBe(md5sum_path($path));
+	} finally {
+		unset($GLOBALS['resource_settings'], $GLOBALS['resource_saved'], $GLOBALS['resource_unopenable']);
+		unlink("$path/sub/hidden.txt");
+		unlink("$path/top.txt");
+		rmdir("$path/sub");
+		rmdir($path);
+	}
+});
+
+test('a permission change is saved with the next directory update although the contents match', function () : void {
+	$path = CACTI_PATH_BASE . '/cacti-mode-' . bin2hex(random_bytes(8));
+	mkdir($path);
+
+	try {
+		file_put_contents("$path/script.sh", 'echo');
+		file_put_contents("$path/other.txt", 'one');
+		chmod("$path/script.sh", 0644);
+		$GLOBALS['resource_settings'] = [];
+		$GLOBALS['resource_saved']    = [];
+
+		cache_in_path($path, 'scripts');
+		chmod("$path/script.sh", 0755);
+		file_put_contents("$path/other.txt", 'two');
+		clearstatcache();
+		cache_in_path($path, 'scripts');
+
+		expect($GLOBALS['resource_saved'][basename($path) . '/script.sh']['attributes'] & 0777)->toBe(0755);
+	} finally {
+		unset($GLOBALS['resource_settings'], $GLOBALS['resource_saved']);
+		unlink("$path/script.sh");
+		unlink("$path/other.txt");
+		rmdir($path);
+	}
+});
 
 test('collector skips legacy rows without a checksum and does not warn about them', function () : void {
 	$directory = 'cacti-legacy-' . bin2hex(random_bytes(8));

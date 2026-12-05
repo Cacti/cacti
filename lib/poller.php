@@ -1656,10 +1656,11 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 		$pobject = dir($path);
 		$success = true;
 
+		// md5sum_path() leaves a directory it cannot open out of the checksum, so skip it here too.
 		if ($pobject === false) {
 			cacti_log("WARNING: Unable to open directory '$path' for the resource cache", false, 'REPLICATE');
 
-			return false;
+			return true;
 		}
 
 		while (($entry = $pobject->read()) !== false) {
@@ -1726,8 +1727,8 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
  *
  * An entry that is not readable is logged and skipped.  md5sum_path() leaves
  * it out of the directory checksum too, so it is cached once the checksum
- * changes when it becomes readable.  A row whose checksum already matches is
- * not written again.
+ * changes when it becomes readable.  A row whose checksum and permissions
+ * already match is not written again.
  *
  * @return bool False when the entry must be retried on the next scan.
  */
@@ -1746,14 +1747,16 @@ function poller_cache_resource_file(string $path, string $relative_path, string 
 		return false;
 	}
 
-	$md5sum = md5($contents);
+	$md5sum = md5($contents); // NOSONAR: change-detection checksum of the file contents, not a security control
 
-	$cached = db_fetch_cell_prepared('SELECT md5sum
+	$attributes = fileperms($path) ?: 33188;
+
+	$cached = db_fetch_row_prepared('SELECT md5sum, attributes
 		FROM poller_resource_cache
 		WHERE `path` = ?',
 		[$relative_path]);
 
-	if ($cached === $md5sum) {
+	if (is_array($cached) && isset($cached['md5sum']) && $cached['md5sum'] === $md5sum && (int) $cached['attributes'] === $attributes) {
 		return true;
 	}
 
@@ -1767,7 +1770,7 @@ function poller_cache_resource_file(string $path, string $relative_path, string 
 		$relative_path,
 		date('Y-m-d H:i:s'),
 		base64_encode($contents),
-		fileperms($path) ?: 33188,
+		$attributes,
 	], true) !== false;
 
 	if (!$saved) {

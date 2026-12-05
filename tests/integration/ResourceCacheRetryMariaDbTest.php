@@ -17,9 +17,10 @@
  * server.  A trigger rejects one cache row update, as a transient database
  * error would, and a second trigger records every row the producer writes.
  *
- * CACTI_TEST_DB_HOST, _PORT, _USER and _PASS select a disposable server.  The
+ * CACTI_TEST_DB_HOST, _PORT, _USER and _PASS (or the CACTI_DQ_DB_* settings of
+ * the changed-PHP workflow) select a disposable server.  The
  * account needs CREATE DATABASE and TRIGGER; each test creates and drops its
- * own database.  Without CACTI_TEST_DB_HOST the tests are skipped.
+ * own database.  Without either host the tests are skipped.
  */
 
 require_once dirname(__DIR__) . '/Helpers/UnitStubs.php';
@@ -28,12 +29,15 @@ require_once dirname(__DIR__, 2) . '/lib/database.php';
 require_once dirname(__DIR__, 2) . '/lib/functions.php';
 require_once dirname(__DIR__, 2) . '/lib/poller.php';
 
+/* The changed-PHP workflow provisions its disposable MariaDB for the data query tests (CACTI_DQ_DB_*). */
 function resource_cache_retry_server() : array {
+	$dq = !getenv('CACTI_TEST_DB_HOST');
+
 	return [
-		'host' => getenv('CACTI_TEST_DB_HOST') ?: '',
-		'port' => (int) (getenv('CACTI_TEST_DB_PORT') ?: 3306),
-		'user' => getenv('CACTI_TEST_DB_USER') ?: 'root',
-		'pass' => getenv('CACTI_TEST_DB_PASS') ?: '',
+		'host' => (string) getenv($dq ? 'CACTI_DQ_DB_HOST' : 'CACTI_TEST_DB_HOST'),
+		'port' => (int) (getenv($dq ? 'CACTI_DQ_DB_PORT' : 'CACTI_TEST_DB_PORT') ?: 3306),
+		'user' => getenv($dq ? 'CACTI_DQ_DB_USER' : 'CACTI_TEST_DB_USER') ?: 'root',
+		'pass' => getenv($dq ? 'CACTI_DQ_DB_PASSWORD' : 'CACTI_TEST_DB_PASS') ?: '',
 	];
 }
 
@@ -47,8 +51,8 @@ function resource_cache_retry_pdo(string $database = '') : PDO {
 beforeEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
-	if (getenv('CACTI_TEST_DB_HOST') === false || !extension_loaded('pdo_mysql')) {
-		test()->markTestSkipped('Set CACTI_TEST_DB_HOST to a disposable MariaDB server to run this test.');
+	if (resource_cache_retry_server()['host'] === '' || !extension_loaded('pdo_mysql')) {
+		test()->markTestSkipped('Set CACTI_TEST_DB_HOST (or CACTI_DQ_DB_HOST) to a disposable MariaDB server to run this test.');
 	}
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
