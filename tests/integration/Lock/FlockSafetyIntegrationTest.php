@@ -81,7 +81,7 @@ test('a lock path swapped for a link after the check is never locked through the
 	$targetInode = fileinode($target);
 	$open        = new ReflectionProperty(FileBackend::class, 'open');
 
-	$swapper = new LockProcess([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/Lock/lock_path_swapper.php', $path, $target, '3']);
+	$swapper = new LockProcess([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/Lock/lock_path_swapper.php', $path, $target, '60']);
 	expect($swapper->waitFor('READY'))->toBeTrue($swapper->output());
 	preg_match('/READY (\d+)/', $swapper->output(), $ready);
 	$fileInode = (int) $ready[1];
@@ -89,8 +89,11 @@ test('a lock path swapped for a link after the check is never locked through the
 	$taken      = [];
 	$tampering  = [];
 	$openFailed = [];
+	$deadline   = microtime(true) + 30;
 
-	while ($swapper->running()) {
+	// Keep trying until both a lock on the real file and a refusal of the link
+	// have been seen, however slowly this process runs (coverage, busy host).
+	while (($taken === [] || $tampering === []) && microtime(true) < $deadline && $swapper->running()) {
 		$key = Key::named('poller.1');
 
 		try {
@@ -107,8 +110,10 @@ test('a lock path swapped for a link after the check is never locked through the
 		}
 	}
 
-	expect($taken)->not->toBeEmpty()
-		->and(array_keys($tampering))->not->toBeEmpty()
+	$swapper->kill();
+
+	expect($taken)->not->toBeEmpty('No claim landed on the regular file within 30 seconds of swapping')
+		->and(array_keys($tampering))->not->toBeEmpty('No claim was refused for the link within 30 seconds of swapping')
 		->and(array_diff(array_keys($tampering), ['The lock file "…" is not a regular file.', 'The lock file "…" changed while it was being opened.']))->toBe([])
 		->and(array_diff(array_keys($openFailed), ['Cannot open the lock file "…"']))->toBe([])
 		->and(array_unique($taken))->toBe([$fileInode])
