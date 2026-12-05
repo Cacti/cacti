@@ -54,3 +54,36 @@ test('lib/functions.php and lib/spikekill.php have no PHP 8.5+ syntax or cast de
 	expect($functionsSrc)->not->toMatch('/(?<!\$)\bdefault\s*;/');
 	expect($spikekillSrc)->not->toMatch('/\(\s*double\s*\)/i');
 });
+
+test('lib/ldap.php uses URI ldap_connect() and host.php passes explicit escape to fputcsv()', function () {
+	$ldapSrc = (string) file_get_contents(dirname(__DIR__, 3) . '/lib/ldap.php');
+	$hostSrc = (string) file_get_contents(dirname(__DIR__, 3) . '/host.php');
+
+	expect($ldapSrc)->not->toContain('ldap_connect($this->host, $this->port)');
+	expect($ldapSrc)->toContain("ldap_connect('ldap://' . \$this->host . ':' . \$this->port)");
+
+	expect($hostSrc)->not->toContain('fputcsv($stdout, $columns);');
+	expect($hostSrc)->not->toContain('fputcsv($stdout, $h);');
+	expect($hostSrc)->toContain("fputcsv(\$stdout, \$columns, ',', '\"', '\\\\');");
+	expect($hostSrc)->toContain("fputcsv(\$stdout, \$h, ',', '\"', '\\\\');");
+
+	$deprecations = [];
+	set_error_handler(function (int $severity, string $message) use (&$deprecations) : bool {
+		if ($severity === E_DEPRECATED) {
+			$deprecations[] = $message;
+		}
+
+		return true;
+	});
+
+	$stream = fopen('php://memory', 'r+');
+
+	try {
+		fputcsv($stream, ['col1', 'col2'], ',', '"', '\\');
+	} finally {
+		fclose($stream);
+		restore_error_handler();
+	}
+
+	expect($deprecations)->toBe([]);
+});
