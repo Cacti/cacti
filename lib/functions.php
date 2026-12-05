@@ -8946,14 +8946,18 @@ function cacti_csv_safe($value) {
 
 	$value = (string)$value;
 
-	// Strip leading whitespace and control characters that spreadsheets
-	// treat as formula-start triggers (OWASP CSV injection)
-	$trimmed = ltrim($value, " \t\n\r\0\x0B");
+	// Inspect the first non-space/LF character without stripping tab or CR,
+	// because tab and CR are themselves formula-start triggers.
+	$trimmed = ltrim($value, " \n");
+
+	if ($trimmed === '' || is_numeric($trimmed)) {
+		return $value;
+	}
 
 	$dangerous = array('=', '+', '-', '@', "\t", "\r");
 
 	foreach ($dangerous as $char) {
-		if (isset($trimmed[0]) && $trimmed[0] === $char) {
+		if ($trimmed[0] === $char) {
 			return "'" . $value;
 		}
 	}

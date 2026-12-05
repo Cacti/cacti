@@ -693,19 +693,16 @@ function export_discovery_results() {
 		} else {
 			$uptime = '';
 		}
-		foreach($host as $h=>$r) {
-			$host[$h] = str_replace(',', '', (string) $r);
-		}
-		print ($host['hostname'] == '' ? __('Not Detected'):cacti_csv_safe($host['hostname'])) . ',';
-		print cacti_csv_safe($host['ip']) . ',';
+		print export_data($host['hostname'] == '' ? __('Not Detected') : $host['hostname']) . ',';
+		print export_data($host['ip']) . ',';
 		print export_data($host['sysName']) . ',';
 		print export_data($host['sysLocation']) . ',';
 		print export_data($host['sysContact']) . ',';
 		print export_data($host['sysDescr']) . ',';
 		print export_data($host['os']) . ',';
 		print export_data($uptime) . ',';
-		print ($host['snmp'] == 1 ? __('Up'):__('Down')) . ',';
-		print ($host['up'] == 1 ? __('Up'):__('Down')) . "\n";
+		print export_data($host['snmp'] == 1 ? __('Up') : __('Down')) . ',';
+		print export_data($host['up'] == 1 ? __('Up') : __('Down')) . "\n";
 	}
 	}
 }
@@ -753,8 +750,10 @@ function snmp_data($item) {
  */
 function export_data($item) {
 	if ($item == '') {
-		return 'N/A';
+		$value = 'N/A';
 	} else {
-		return cacti_csv_safe($item);
+		$value = (string) cacti_csv_safe((string) $item);
 	}
+
+	return '"' . str_replace(array("\r", "\n", '"'), array(' ', ' ', '""'), $value) . '"';
 }
