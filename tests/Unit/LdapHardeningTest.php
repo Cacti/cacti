@@ -49,6 +49,9 @@ test('cacti_ldap_server_uri() turns a Server(s) entry into the ldap_connect() ta
 	'host with its own port'       => array('dc.example.com:3389', 0, 'ldap://dc.example.com:3389'), // NOSONAR plain ldap:// is the expected None transport
 	'host with its own port, SSL'  => array('dc.example.com:3269', 1, 'ldaps://dc.example.com:3269'),
 	'bracketed IPv6 with its port' => array('[2001:db8::1]:3389', 0, 'ldap://[2001:db8::1]:3389'), // NOSONAR plain ldap:// is the expected None transport
+	'list of ldap URIs, SSL'       => array('ldap://dc1.example.com ldap://dc2.example.com:3269', 1, 'ldaps://dc1.example.com ldaps://dc2.example.com:3269'),
+	'mixed list, SSL'              => array(" ldap://dc1.example.com\tdc2.example.com:3269  2001:db8::1 ldaps://dc3.example.com ", 1, 'ldaps://dc1.example.com ldaps://dc2.example.com:3269 ldaps://[2001:db8::1]:636 ldaps://dc3.example.com'),
+	'mixed list, None'             => array('dc1.example.com dc2.example.com:3389 ldaps://dc3.example.com', 0, 'ldap://dc1.example.com:389 ldap://dc2.example.com:3389 ldaps://dc3.example.com'), // NOSONAR plain ldap:// is the expected None transport
 ));
 
 test('cacti_ldap_server_uri() leaves out a port setting that is not positive', function (int $port, int $port_ssl, int $encryption, string $expected): void {
