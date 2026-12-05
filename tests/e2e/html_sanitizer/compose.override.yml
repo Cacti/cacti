@@ -1,0 +1,11 @@
+# Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+# Adds a sendmail stand-in that writes each message to a spool volume, which
+# the HTML sanitizer integration test reads.
+services:
+  cacti:
+    volumes:
+      - ./html_sanitizer/capture-sendmail.sh:/usr/local/bin/sanitizer-capture-sendmail:ro
+      - sanitizer_mail:/var/spool/sanitizer-mail
+
+volumes:
+  sanitizer_mail:
