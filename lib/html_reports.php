@@ -1443,7 +1443,13 @@ function reports_tabs($report_id) {
 		/* draw the tabs */
 		print "<div class='tabs'><nav><ul role='tablist'>\n";
 
+		$send_tab = 'details';
+
 		foreach (array_keys($tabs) as $tab_short_name) {
+			if ($tab_short_name == $current_tab) {
+				$send_tab = $tab_short_name;
+			}
+
 			print "<li class='subTab'><a class='tab" . (($tab_short_name == $current_tab) ? " selected'" : "'") .
 				" href='" . html_escape($config['url_path'] .
 				get_reports_page() . '?action=edit&id=' . get_request_var('id') .
@@ -1455,7 +1461,7 @@ function reports_tabs($report_id) {
 
 
 		if (!isempty_request_var('id')) {
-			print "<li style='float:right;position:relative;'><a class='tab cactiPostAction' href='#' data-url='" . html_escape(get_reports_page() . '?action=send&id=' . get_request_var('id') . '&tab=' . get_request_var('tab')) . "'>" . __('Send Report') . "</a></li>\n";
+			print "<li style='float:right;position:relative;'><a class='tab cactiPostAction' href='#' data-url='" . html_escape(get_reports_page() . '?action=send&id=' . (int) get_request_var('id') . '&tab=' . $send_tab) . "'>" . __('Send Report') . "</a></li>\n";
 		}
 
 		print "</ul></nav></div>\n";
