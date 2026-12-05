@@ -573,7 +573,10 @@ function cdef_edit() : void {
 	$cdef = [];
 
 	if (!ierv('id')) {
-		$cdef = db_fetch_row_prepared('SELECT * FROM cdef WHERE id = ?', [grv('id')]) ?: [];
+		$row = db_fetch_row_prepared('SELECT * FROM cdef WHERE id = ?', [grv('id')]);
+
+		// A failed lookup is a missing row.
+		$cdef = is_array($row) ? $row : [];
 	}
 
 	// An id that does not exist is treated as a new CDEF, like a request without an id.

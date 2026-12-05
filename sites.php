@@ -513,7 +513,10 @@ function site_edit() : void {
 	$site = [];
 
 	if (!ierv('id')) {
-		$site = db_fetch_row_prepared('SELECT * FROM sites WHERE id = ?', [grv('id')]) ?: [];
+		$row = db_fetch_row_prepared('SELECT * FROM sites WHERE id = ?', [grv('id')]);
+
+		// A failed lookup is a missing row.
+		$site = is_array($row) ? $row : [];
 	}
 
 	// An id that does not exist is treated as a new Site, like a request without an id.

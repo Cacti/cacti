@@ -871,11 +871,14 @@ function host_edit() : void {
 	$host = [];
 
 	if (grv('id') > 0) {
-		$host = db_fetch_row_prepared('SELECT *
+		$row = db_fetch_row_prepared('SELECT *
 			FROM host
 			WHERE id = ?',
 			[grv('id')]
-		) ?: [];
+		);
+
+		// A failed lookup is a missing row.
+		$host = is_array($row) ? $row : [];
 
 		if (cacti_sizeof($host)) {
 			$header_label = __esc('Device [edit: %s]', $host['description']);
