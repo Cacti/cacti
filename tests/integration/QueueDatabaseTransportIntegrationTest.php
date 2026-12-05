@@ -85,31 +85,8 @@ beforeEach(function () {
 		$this->db->exec('DROP TABLE queue_messages');
 	}
 
-	$this->db->exec("CREATE TABLE queue_messages (
-		id bigint unsigned NOT NULL AUTO_INCREMENT,
-		message_id char(32) NOT NULL,
-		queue_name varchar(64) NOT NULL,
-		topic varchar(128) NOT NULL,
-		message_type varchar(191) NOT NULL,
-		payload longblob NOT NULL,
-		metadata blob NOT NULL,
-		status varchar(16) NOT NULL default 'pending',
-		priority tinyint unsigned NOT NULL default 50,
-		available_at timestamp NOT NULL default current_timestamp(),
-		reserved_until timestamp NULL default NULL,
-		reservation_token char(48) default NULL,
-		attempts smallint unsigned NOT NULL default 0,
-		max_attempts smallint unsigned NOT NULL default 5,
-		last_error text,
-		created_at timestamp NOT NULL default current_timestamp(),
-		completed_at timestamp NULL default NULL,
-		PRIMARY KEY (id),
-		UNIQUE KEY message_id (message_id),
-		KEY queue_ready (queue_name,status,priority,available_at,id),
-		KEY queue_terminal (queue_name,status,completed_at),
-		KEY status_completed (status,completed_at),
-		KEY reservation_token (reservation_token)
-	) ENGINE=InnoDB");
+	// Test the schema a fresh install creates, not a copy that can drift from it.
+	$this->db->exec(queue_test_table_definition());
 });
 
 afterEach(function () {
@@ -508,6 +485,21 @@ it('ignores a rollback when no claim transaction is open', function () {
 
 	expect($this->db->inTransaction())->toBeFalse();
 });
+
+/**
+ * Return the queue_messages definition from cacti.sql.
+ *
+ * @return string The CREATE TABLE statement
+ */
+function queue_test_table_definition() : string {
+	$schema = (string) file_get_contents(dirname(__DIR__, 2) . '/cacti.sql');
+
+	if (preg_match('/^CREATE TABLE `queue_messages` \(.*?\) ENGINE=InnoDB[^;]*;/ms', $schema, $match) !== 1) {
+		throw new RuntimeException('cacti.sql has no queue_messages table.');
+	}
+
+	return $match[0];
+}
 
 /**
  * Collect deliveries returned by get() into an array.
