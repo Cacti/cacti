@@ -99,7 +99,8 @@ function sort_lookup_e2e_seed_db(string $db_path) : void {
 		policy_trees INTEGER NOT NULL,
 		policy_hosts INTEGER NOT NULL,
 		policy_graph_templates INTEGER NOT NULL,
-		graph_settings TEXT NOT NULL
+		graph_settings TEXT NOT NULL,
+		show_tree TEXT NOT NULL DEFAULT "on"
 	)');
 	$pdo->exec("INSERT INTO user_auth (id, username, enabled, policy_graphs, policy_trees, policy_hosts, policy_graph_templates, graph_settings) VALUES
 		(2, 'viewer', 'on', 1, 2, 1, 1, 'on'),
@@ -121,7 +122,8 @@ function sort_lookup_e2e_seed_db(string $db_path) : void {
 		policy_hosts INTEGER NOT NULL,
 		policy_graph_templates INTEGER NOT NULL,
 		policy_trees INTEGER NOT NULL,
-		enabled TEXT NOT NULL
+		enabled TEXT NOT NULL,
+		show_tree TEXT NOT NULL DEFAULT "on"
 	)');
 	// Distinct id vs name ordering so clamping unlisted 'id' to 'name' produces an observable row order difference.
 	$pdo->exec("INSERT INTO user_auth_group (id, name, description, policy_graphs, policy_hosts, policy_graph_templates, policy_trees, enabled) VALUES
