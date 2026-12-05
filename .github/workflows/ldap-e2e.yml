@@ -7,6 +7,8 @@ name: LDAP login e2e
 on:
   pull_request:
     paths:
+      - 'tests/Unit/LdapHardeningTest.php'
+      - 'tests/mutation/LdapHardeningMutationTest.php'
       - 'lib/ldap.php'
       - 'lib/auth.php'
       - 'auth_login.php'
@@ -16,6 +18,8 @@ on:
   push:
     branches: [1.2.x]
     paths:
+      - 'tests/Unit/LdapHardeningTest.php'
+      - 'tests/mutation/LdapHardeningMutationTest.php'
       - 'lib/ldap.php'
       - 'lib/auth.php'
       - 'auth_login.php'
@@ -31,6 +35,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  unit:
+    name: LDAP unit tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.4', '8.6']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122 # main (PHP 8.6 stable; after 2.40.0)
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ldap
+          coverage: none
+
+      - name: Install test dependencies
+        working-directory: tests
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Run LDAP unit tests
+        working-directory: tests
+        run: php vendor/bin/pest --configuration=phpunit.xml --colors=never Unit/LdapHardeningTest.php mutation/LdapHardeningMutationTest.php
+
   ldap-login:
     name: OpenLDAP domain login
     runs-on: ubuntu-24.04
@@ -43,5 +76,5 @@ jobs:
 
       - name: Run LDAP login e2e
         env:
-          CACTI_E2E_TEST_GLOB: tests/08-ldap-login.sh
+          CACTI_E2E_TEST_GLOB: tests/*-ldap-*.sh
         run: tests/e2e/docker/run.sh
