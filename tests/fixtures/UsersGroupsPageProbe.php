@@ -28,7 +28,7 @@ $scenarios = [
 	'profile-setting-names', 'profile-graph-views', 'profile-2fa-referer',
 	'password-history', 'password-prompt',
 	'referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
-	'user-header', 'user-device-filter', 'user-group-form', 'user-tree-header',
+	'user-header', 'user-device-filter', 'user-group-form', 'user-tree-header', 'user-template-action',
 	'group-remove', 'group-settings', 'group-edit', 'group-device-filter',
 ];
 
@@ -416,6 +416,22 @@ switch ($scenario) {
 		region('user_admin.php', "/^(\\t\\t\\tform_start\\('user_admin.php\\?tab=permsgr&id='.*?\\n)/m");
 
 		check(calls('form_start'), [['user_admin.php?tab=permsgr&id=4', 'chk']], 'the group membership form');
+
+		break;
+	case 'user-template-action':
+		// the replace-settings action posts the template user under the name its handler reads
+		$vars = region('user_admin.php', "/^(\\t\\t\\\$form_data = \\[\\n.*?\\n\\t\\t\\];\\n)/ms", [
+			'actions'     => [5 => 'Replace User Settings'],
+			'auth_realms' => [],
+			'user_realm'  => 0,
+			'iarray'      => [4],
+			'ilist'       => '<li>admin</li>',
+			'template'    => 'admin',
+			'usernames'   => [['id' => 1, 'username' => 'admin']],
+		]);
+
+		check(array_keys($vars['form_data']['options'][5]['extra']), ['template_user'], 'the replace-settings field');
+		check($vars['form_data']['options'][5]['extra']['template_user']['array'], [['id' => 1, 'username' => 'admin']], 'the template user choices');
 
 		break;
 	case 'user-tree-header':

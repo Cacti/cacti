@@ -41,7 +41,7 @@ test('the user, group, profile and password-change pages behave as hardened', fu
 	'profile-setting-names', 'profile-graph-views', 'profile-2fa-referer',
 	'password-history', 'password-prompt',
 	'referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
-	'user-header', 'user-device-filter', 'user-group-form', 'user-tree-header',
+	'user-header', 'user-device-filter', 'user-group-form', 'user-tree-header', 'user-template-action',
 	'group-remove', 'group-settings', 'group-edit', 'group-device-filter',
 ]);
 
