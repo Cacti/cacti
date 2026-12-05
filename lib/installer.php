@@ -3811,7 +3811,7 @@ class Installer implements JsonSerializable {
 
 	private function install() : void {
 		$this->runReport = new \Cacti\Installer\RunReport();
-		$failure         = $this->runOperation('preflight', static fn () : string => implode(PHP_EOL, (new \Cacti\Installer\DependencyPreflight(CACTI_PATH_BASE))->errors()));
+		$failure         = $this->runOperation('preflight', static fn () : string => implode(PHP_EOL, (new \Cacti\Installer\DependencyPreflight(CACTI_PATH_BASE))->report(static fn (string $warning) => log_install_always('', $warning))));
 
 		if ($failure === '' && $this->mode != Installer::MODE_UPGRADE) {
 			$failure = $this->validateRequiredSchema();

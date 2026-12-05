@@ -114,7 +114,8 @@ beforeEach(function () {
 	$this->preflightRoot = sys_get_temp_dir() . '/cacti-preflight-' . bin2hex(random_bytes(8));
 	$files               = ['composer.json'   => json_encode(['config' => ['platform' => ['php' => '8.3.0']], 'require' => ['ext-json' => '*', 'php' => '^8.3']]),
 		'composer.lock'                          => '{"packages":[{"name":"test/package","version":"1.0"}]}',
-		'include/vendor/composer/installed.json' => '{"packages":[{"name":"test/package","version":"1.0"}]}',
+		'include/vendor/composer/installed.json' => '{"packages":[{"name":"test/package","version":"1.0","install-path":"../test/package"}]}',
+		'include/vendor/test/package/src.php'    => '<?php',
 		'include/vendor/autoload.php'            => '<?php return true;', 'include/vendor/composer/platform_check.php' => '<?php return true;'];
 
 	foreach (['jquery', 'jquery-ui', 'htmx', 'purify', 'select2', 'jquery.tablesorter', 'd3', 'billboard', 'pace', 'big', 'lzjs', 'screenfull', 'jstree', 'jquery.tablesorter.widgets', 'jquery.tablesorter.pager'] as $asset) {
@@ -300,3 +301,57 @@ test('a single oversized diagnostic entry fails instead of returning unpersistab
 	expect(fn () => $report->encode())->toThrow(LogicException::class, 'Installer report exceeds its storage limit');
 });
 
+test('preflight checks the directory of every locked package instead of a fixed class list', function () {
+	$preflight = new DependencyPreflight($this->preflightRoot);
+	expect($preflight->errors())->toBe([]);
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($this->preflightRoot . '/include/vendor/test', FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $file) {
+		$file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+	}
+	rmdir($this->preflightRoot . '/include/vendor/test');
+	expect($preflight->errors())->toBe(['Prepare the locked Composer package test/package with cli/prepare_install.sh.']);
+
+	file_put_contents($this->preflightRoot . '/include/vendor/composer/installed.json', '{"packages":[{"name":"test/package","version":"1.0"}]}');
+	expect($preflight->errors())->toBe(['Prepare the locked Composer package test/package with cli/prepare_install.sh.']);
+
+	// A metapackage has no files of its own.
+	$metapackage = '{"packages":[{"name":"test/package","version":"1.0","type":"metapackage"}]}';
+	file_put_contents($this->preflightRoot . '/composer.lock', $metapackage);
+	file_put_contents($this->preflightRoot . '/include/vendor/composer/installed.json', $metapackage);
+	expect($preflight->errors())->toBe([]);
+});
+
+test('preflight names no dependency class, so replacing a package does not break it', function () {
+	// A fresh PHP process has no autoloader, so any class the preflight insists on is missing.
+	$script = 'require ' . var_export(dirname(__DIR__, 3) . '/lib/Installer/DependencyPreflight.php', true) . ';'
+		. ' echo json_encode((new Cacti\\Installer\\DependencyPreflight(' . var_export($this->preflightRoot, true) . ', extensions: ["json"]))->errors());';
+	$result = (new CommandRunner())->run([PHP_BINARY, '-n', '-r', $script]);
+
+	expect($result['exitCode'])->toBe(0)
+		->and(json_decode(implode('', $result['output']), true))->toBe([])
+		->and(file_get_contents(dirname(__DIR__, 3) . '/lib/Installer/DependencyPreflight.php'))->not->toContain('CsrfTokenManager');
+});
+
+test('a vendor tree prepared with --ignore-platform-reqs is a warning when it matches composer.lock', function () {
+	unlink($this->preflightRoot . '/include/vendor/composer/platform_check.php');
+	$preflight = new DependencyPreflight($this->preflightRoot);
+
+	expect($preflight->errors())->toBe([])
+		->and($preflight->warnings())->toBe(['Composer did not generate include/vendor/composer/platform_check.php, so the platform requirements of the locked packages were not checked. Run composer check-platform-reqs --no-dev in this PHP environment.']);
+
+	file_put_contents($this->preflightRoot . '/include/vendor/composer/installed.json', '{"packages":[]}');
+	expect($preflight->errors())->toBe(['Prepare the locked Composer package test/package with cli/prepare_install.sh.']);
+});
+
+test('a vendor tree with its platform check has no preflight warning', function () {
+	expect((new DependencyPreflight($this->preflightRoot))->warnings())->toBe([]);
+});
+
+test('preflight hands each warning to the caller and returns the errors', function () {
+	unlink($this->preflightRoot . '/include/vendor/composer/platform_check.php');
+	$preflight = new DependencyPreflight($this->preflightRoot);
+	$warnings  = [];
+
+	expect($preflight->report(function (string $warning) use (&$warnings) : void { $warnings[] = $warning; }))->toBe([])
+		->and($warnings)->toBe($preflight->warnings());
+});

@@ -24,7 +24,7 @@
 
 require_once __DIR__ . '/../lib/Installer/DependencyPreflight.php';
 
-$preflightErrors = (new \Cacti\Installer\DependencyPreflight(dirname(__DIR__)))->errors();
+$preflightErrors = (new \Cacti\Installer\DependencyPreflight(dirname(__DIR__)))->report(static fn (string $warning) => PHP_SAPI === 'cli' && fwrite(STDERR, 'WARNING: ' . $warning . PHP_EOL));
 
 if ($preflightErrors !== []) {
 	if (PHP_SAPI === 'cli') {

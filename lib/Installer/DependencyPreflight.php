@@ -28,12 +28,44 @@ namespace Cacti\Installer;
 
 /** Runs without Composer, a database connection, or network access. */
 final readonly class DependencyPreflight {
-	/** @param list<string>|null $extensions
+	/**
+	 * The packages checked are the ones composer.lock lists, so no dependency
+	 * class is named here; $requiredClasses only adds classes a caller needs.
+	 *
+	 * @param list<string>|null  $extensions
 	 * @param list<class-string> $requiredClasses
 	 */
-	public function __construct(private string $root, private string $phpVersion = PHP_VERSION, private ?array $extensions = null, private array $requiredClasses = [
-		\Symfony\Component\Process\Process::class, \Symfony\Component\Security\Csrf\CsrfTokenManager::class,
-		\Symfony\Component\PasswordHasher\Hasher\NativePasswordHasher::class, \Firebase\JWT\JWT::class, \Slim\App::class], private string $sapi = PHP_SAPI) {
+	public function __construct(private string $root, private string $phpVersion = PHP_VERSION, private ?array $extensions = null, private array $requiredClasses = [], private string $sapi = PHP_SAPI) {
+	}
+
+	/**
+	 * Problems that do not stop the installer.
+	 *
+	 * Composer does not generate platform_check.php when a vendor tree is
+	 * installed with --ignore-platform-reqs. errors() still checks the PHP
+	 * version, the extensions composer.json requires and every locked package,
+	 * but the platform requirements of the packages themselves go unchecked.
+	 *
+	 * @return list<string>
+	 */
+	public function warnings() : array {
+		return is_file($this->root . '/include/vendor/composer/platform_check.php') ? [] : [
+			'Composer did not generate include/vendor/composer/platform_check.php, so the platform requirements of the locked packages were not checked. Run composer check-platform-reqs --no-dev in this PHP environment.'];
+	}
+
+	/**
+	 * Pass each warning to $warn, then return the errors.
+	 *
+	 * @param callable(string): mixed $warn
+	 *
+	 * @return list<string> Actionable messages containing no configuration values.
+	 */
+	public function report(callable $warn) : array {
+		foreach ($this->warnings() as $warning) {
+			$warn($warning);
+		}
+
+		return $this->errors();
 	}
 
 	/** @return list<string> Actionable messages containing no configuration values. */
@@ -69,15 +101,20 @@ final readonly class DependencyPreflight {
 			}
 		}
 
-		$versions = array_column($installed['packages'], 'version', 'name');
+		$packages = array_column($installed['packages'], null, 'name');
 
 		foreach ($lock['packages'] as $package) {
-			if (($versions[$package['name']] ?? null) !== $package['version']) {
+			$prepared = $packages[$package['name']] ?? [];
+
+			// A metapackage has no files; every other package must have its directory.
+			if (($prepared['version'] ?? null) !== $package['version']
+				|| (($package['type'] ?? '') !== 'metapackage'
+				&& (!is_string($prepared['install-path'] ?? null) || !is_dir($this->root . '/include/vendor/composer/' . $prepared['install-path'])))) {
 				$errors[] = 'Prepare the locked Composer package ' . $package['name'] . ' with cli/prepare_install.sh.';
 			}
 		}
 
-		foreach (['cacti.sql', 'include/vendor/autoload.php', 'include/vendor/composer/platform_check.php',
+		foreach (['cacti.sql', 'include/vendor/autoload.php',
 			'include/js/jquery.js', 'include/js/jquery-ui.js', 'include/js/htmx.js', 'include/js/purify.js',
 			'include/js/select2.js', 'include/js/jquery.tablesorter.js', 'include/js/d3.js',
 			'include/js/billboard.js', 'include/js/pace.js', 'include/js/big.js', 'include/js/lzjs.js',
@@ -99,7 +136,9 @@ final readonly class DependencyPreflight {
 			ob_start();
 
 			try {
-				require $this->root . '/include/vendor/composer/platform_check.php';
+				if ($this->warnings() === []) {
+					require $this->root . '/include/vendor/composer/platform_check.php';
+				}
 				require_once $this->root . '/include/vendor/autoload.php';
 
 				foreach ($this->requiredClasses as $class) {

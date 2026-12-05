@@ -791,13 +791,14 @@ try {
 
 // The preflight default dependency list and its platform-check cleanup.
 $preflightRoot  = sys_get_temp_dir() . '/cacti-installer-preflight-' . getmypid();
-$preflightLock  = ['packages' => [['name' => 'test/package', 'version' => '1.0.0']]];
+$preflightLock  = ['packages' => [['name' => 'test/package', 'version' => '1.0.0', 'install-path' => '../test/package']]];
 $preflightFiles = [
 	'composer.json'                              => json_encode(['require' => ['php' => '^8.3']]),
 	'composer.lock'                              => json_encode($preflightLock),
 	'include/vendor/composer/installed.json'     => json_encode($preflightLock),
 	'include/vendor/composer/platform_check.php' => '<?php',
 	'include/vendor/autoload.php'                => '<?php',
+	'include/vendor/test/package/src.php'        => '<?php',
 ];
 
 foreach (['cacti.sql', 'include/js/jquery.js', 'include/js/jquery-ui.js', 'include/js/htmx.js', 'include/js/purify.js',

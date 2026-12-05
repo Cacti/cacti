@@ -115,7 +115,7 @@ dynamic_include	./cli/upgrade_database.php					include($upgrade_file);
 dynamic_include	./include/global.php		require_once($vendor_autoload);
 dynamic_include	./include/global_languages.php				require_once($providerFull);
 dynamic_include	./index.php							require_once($file);
-dynamic_include	./lib/Installer/DependencyPreflight.php					require $this->root . '/include/vendor/composer/platform_check.php';
+dynamic_include	./lib/Installer/DependencyPreflight.php						require $this->root . '/include/vendor/composer/platform_check.php';
 dynamic_include	./lib/Installer/DependencyPreflight.php					require_once $this->root . '/include/vendor/autoload.php';
 dynamic_include	./lib/installer.php					include_once($upgrade_file);
 dynamic_include	./lib/plugins.php						include_once($full_path);
