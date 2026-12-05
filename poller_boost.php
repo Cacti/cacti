@@ -904,11 +904,12 @@ function boost_process_local_data_ids($last_id, $child, $rrdtool_pipe) {
 				}
 
 				/* release the previous lock */
-				if (cacti_version_compare($rrdtool_version, '1.5', '<') && $current_lock !== false) {
+				if (cacti_version_compare($rrdtool_version, '1.5', '<') && $current_lock !== false && $current_lock != $item['local_data_id']) {
 					db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . (int) $current_lock));
+					$current_lock = false;
+				} elseif ($current_lock != $item['local_data_id']) {
+					$current_lock = false;
 				}
-
-				$current_lock = false;
 
 				/* update the rrd for the previous local_data_id */
 				if ($vals_in_buffer) {
@@ -924,7 +925,7 @@ function boost_process_local_data_ids($last_id, $child, $rrdtool_pipe) {
 				}
 
 				/* acquire lock in order to prevent race conditions, only a problem pre-rrdtool 1.5 */
-				if (cacti_version_compare($rrdtool_version, '1.5', '<')) {
+				if ($current_lock === false && cacti_version_compare($rrdtool_version, '1.5', '<')) {
 					if (!boost_acquire_single_ds_lock($item['local_data_id'])) {
 						$locked = false;
 
