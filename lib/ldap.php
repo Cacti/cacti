@@ -669,7 +669,7 @@ class Ldap {
 					 * And the patch against latest PHP release:
 					 * http://cvsweb.netbsd.org/bsdweb.cgi/pkgsrc/databases/php-ldap/files/ldap-ctrl-exop.patch
 					*/
-					$filter = cacti_ldap_filter('(|(uid=<username>)(cn=<username>)(userPrincipalName=<username>))', array('username' => $this->username));
+					$filter = cacti_ldap_filter('(|(uid=<dn>)(cn=<dn>)(userPrincipalName=<dn>))', array('dn' => $this->dn));
 					$true_dn_result = ldap_search($ldap_conn, $this->search_base, $filter, array('dn'));
 					$first_entry    = ($true_dn_result !== false) ? ldap_first_entry($ldap_conn, $true_dn_result) : false;
 
