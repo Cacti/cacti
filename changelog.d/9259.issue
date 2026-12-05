@@ -1,0 +1,1 @@
+Split a negative half-hour browser time zone offset correctly so Newfoundland is no longer an hour off

@@ -1835,6 +1835,9 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 	if (is_array($string)) {
 		$string = json_encode($string);
 	} elseif ($string == '' || trim($string) == '') {
+		// Leave the recursion depth as found so the next call is not read as a loop
+		$depth--;
+
 		return false;
 	}
 
@@ -4086,6 +4089,9 @@ function get_data_source_title(int $local_data_id) : string {
 	$title = 'Missing Datasource ' . $local_data_id;
 
 	if (cacti_sizeof($data)) {
+		// The LEFT JOIN finds no data_template_data row for some data sources, leaving the name NULL
+		$data['name'] = (string) $data['name'];
+
 		if (str_contains($data['name'], '|') && $data['host_id'] > 0) {
 			$data['name'] = substitute_data_input_data($data['name'], [], $local_data_id);
 			$title        = expand_title($data['host_id'], $data['snmp_query_id'], $data['snmp_index'], $data['name']);
@@ -4417,8 +4423,10 @@ function generate_graph_best_cf(mixed $local_data_id, mixed $requested_cf) : str
 		}
 
 		if (!isset($best_cf[$local_data_id][$requested_cf])) {
-			$best_cf[$local_data_id][$requested_cf] = 1;
-			$chosen_cf                              = 1;
+			// The RRD does not hold the requested CF, take the first one it does hold
+			$chosen_cf = cacti_sizeof($avail_cf_functions) ? reset($avail_cf_functions) : 1;
+
+			$best_cf[$local_data_id][$requested_cf] = $chosen_cf;
 		} else {
 			$chosen_cf = $requested_cf;
 		}
@@ -10467,7 +10475,8 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 		}
 	}
 
-	$hours     = floor($gmt_offset / 60);
+	// Truncate toward zero so -210 splits into -3 hours and -30 minutes
+	$hours     = (int) ($gmt_offset / 60);
 	$remaining = $gmt_offset % 60;
 
 	if (!isset($_SESSION[SESS_PHP_TZ])) {

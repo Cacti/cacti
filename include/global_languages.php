@@ -61,6 +61,8 @@ function __() : string {
 	/* only the last argument is allowed to initiate
 	   the use of a different textdomain */
 
+	$source = $args[0];
+
 	// get gettext string without unescaping %% before sprintf()
 	if (isset($i18n[(string) $args[$num - 1]]) && $args[$num - 1] != 'cacti') {
 		$args[0] = __gettext($args[0], $args[$num - 1], false);
@@ -103,7 +105,14 @@ function __() : string {
 
 	if (preg_match($valid_regexp, str_replace('%%', '', $args[0]))) {
 		// process return string against input arguments
-		return call_user_func_array('sprintf', $args);
+		try {
+			return call_user_func_array('sprintf', $args);
+		} catch (\ValueError | \ArgumentCountError) {
+			// A malformed translation must not take the page down, use the untranslated source
+			$args[0] = $source;
+
+			return call_user_func_array('sprintf', $args);
+		}
 	} else {
 		return __uf($args[0]);
 	}
