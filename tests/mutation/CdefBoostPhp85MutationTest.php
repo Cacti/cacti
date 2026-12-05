@@ -41,4 +41,5 @@ test('lib/ldap.php and host.php must avoid PHP 8.3/8.4 deprecations (Mutation Pr
 
 	expect($ldapSrc)->not->toMatch('/ldap_connect\([^,)]+,/');
 	expect($hostSrc)->not->toMatch('/fputcsv\([^,]+,[^,)]+\)/');
+	expect($hostSrc)->toContain('array_diff_key($h, $credentials)');
 });
