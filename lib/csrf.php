@@ -22,22 +22,34 @@
  +-------------------------------------------------------------------------+
 */
 
-use Symfony\Component\Security\Csrf\CsrfToken;
-use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Cacti\Csrf\TokenFormat;
+use Cacti\Csrf\TokenManager;
+
+/* Loaded explicitly rather than through Composer: CSRF protection must work
+   before include/vendor exists, as it does during a fresh install. */
+require_once __DIR__ . '/Csrf/Base64Url.php';
+require_once __DIR__ . '/Csrf/Clock.php';
+require_once __DIR__ . '/Csrf/SystemClock.php';
+require_once __DIR__ . '/Csrf/CsrfException.php';
+require_once __DIR__ . '/Csrf/InvalidTokenLifetime.php';
+require_once __DIR__ . '/Csrf/SessionSecretStore.php';
+require_once __DIR__ . '/Csrf/TokenFormat.php';
+require_once __DIR__ . '/Csrf/TokenManager.php';
 
 /**
  * CSRF token issuance and validation for Cacti.
  *
- * Replaces the token core of the vendored csrf-magic fork.  Tokens are random
- * values held in $_SESSION by Symfony rather than HMACs over a secret file.
- * Phase 1 mints every token under a single intention, reproducing csrf-magic's
- * "one token, valid anywhere" behaviour so existing forms and third-party
- * plugins keep working unchanged.
+ * Tokens are signed with a random per-session secret held in $_SESSION by
+ * Cacti\Csrf\TokenManager, and expire after the configured lifetime.  Every
+ * token is minted under a single intention, reproducing csrf-magic's "one
+ * token, valid anywhere" behaviour so existing forms and third-party plugins
+ * keep working unchanged.
  */
 final class CactiCsrfGuard {
 	/**
-	 * The single token scope used in phase 1.  Per-form intentions arrive in
-	 * phase 2; until then every token is minted and checked under this id.
+	 * The single token scope.  Per-form intentions would need every form and
+	 * plugin to say which one it posts, so every token is minted and checked
+	 * under this id.
 	 */
 	public const INTENTION_GLOBAL = 'cacti';
 
@@ -53,13 +65,8 @@ final class CactiCsrfGuard {
 	 */
 	private const LEGACY_HASH = 'sha1';
 
-	private ?CsrfTokenManagerInterface $manager;
-
-	private bool $enabled;
-
-	private string $legacySecret;
-
-	private int $legacyExpiry;
+	/** The token manager, or null while the guard is disabled. */
+	private readonly ?TokenManager $manager;
 
 	private string $scriptUrl = '';
 
@@ -68,45 +75,41 @@ final class CactiCsrfGuard {
 	private bool $isHtml = false;
 
 	/**
-	 * @param CsrfTokenManagerInterface|null $manager      Null when Symfony is not
-	 *                                                     available, which happens during a fresh install before composer has
-	 *                                                     populated include/vendor.
-	 * @param bool                           $enabled      False on the CLI, where there is no session
-	 *                                                     and no request to protect.
-	 * @param string                         $legacySecret The csrf-magic secret, used only to accept
-	 *                                                     tokens minted before the upgrade.  Empty disables the fallback.
-	 * @param int                            $legacyExpiry Seconds a legacy token stays acceptable,
-	 *                                                     matching csrf-magic's configured expiry.
+	 * @param TokenManager|null $manager      Null leaves the guard disabled.
+	 * @param bool              $enabled      False on the CLI, where there is no session
+	 *                                        and no request to protect.
+	 * @param string            $legacySecret The csrf-magic secret, used only to accept
+	 *                                        tokens minted by csrf-magic.  Empty disables that fallback.
+	 * @param int               $legacyExpiry Seconds a csrf-magic token stays acceptable,
+	 *                                        matching csrf-magic's configured expiry.
 	 */
-	public function __construct(?CsrfTokenManagerInterface $manager = null, bool $enabled = true, string $legacySecret = '', int $legacyExpiry = 7200) {
-		$this->manager      = $manager;
-		$this->enabled      = $enabled && $manager !== null;
-		$this->legacySecret = $legacySecret;
-		$this->legacyExpiry = $legacyExpiry;
+	public function __construct(
+		?TokenManager $manager = null,
+		bool $enabled = true,
+		private readonly string $legacySecret = '',
+		private readonly int $legacyExpiry = 7200
+	) {
+		$this->manager = $enabled ? $manager : null;
 	}
 
 	/**
 	 * @return bool True when tokens will actually be issued and checked.
 	 */
 	public function isEnabled() : bool {
-		return $this->enabled;
+		return $this->manager !== null;
 	}
 
 	/**
 	 * Issue a token for the current session.
 	 *
-	 * Symfony returns a freshly randomised encoding of one stored secret on
-	 * every call, so successive calls return different strings that all
-	 * validate.  That is deliberate BREACH mitigation.
+	 * Every call returns a freshly masked encoding, so successive calls return
+	 * different strings that all validate.  That is deliberate BREACH
+	 * mitigation.
 	 *
 	 * @return string The token, or an empty string when the guard is disabled.
 	 */
 	public function token() : string {
-		if (!$this->enabled || $this->manager === null) {
-			return '';
-		}
-
-		return $this->manager->getToken(self::INTENTION_GLOBAL)->getValue();
+		return $this->manager?->issue(self::INTENTION_GLOBAL) ?? '';
 	}
 
 	/**
@@ -115,15 +118,22 @@ final class CactiCsrfGuard {
 	 * @return bool True only when the token is valid for this session.
 	 */
 	public function validate(string $value) : bool {
-		if (!$this->enabled || $this->manager === null || $value === '') {
+		if ($this->manager === null) {
 			return false;
 		}
 
-		if ($this->manager->isTokenValid(new CsrfToken(self::INTENTION_GLOBAL, $value))) {
-			return true;
-		}
+		return match (TokenFormat::detect($value)) {
+			TokenFormat::CsrfMagic => $this->validateLegacyHmac($value),
+			default                => $this->manager->isValid(self::INTENTION_GLOBAL, $value),
+		};
+	}
 
-		return $this->validateLegacyHmac($value);
+	/**
+	 * Replace the session secret so no token issued before this call
+	 * validates.  Called when a session changes identity or privilege.
+	 */
+	public function rotate() : void {
+		$this->manager?->rotate();
 	}
 
 	/**
@@ -156,12 +166,15 @@ final class CactiCsrfGuard {
 	 * The handler may be called repeatedly for a chunked response, so the
 	 * "have we seen <html yet" decision is remembered on the instance.
 	 *
+	 * Each form and the script global get their own token() call, so no
+	 * token string is repeated within a response.
+	 *
 	 * @param string $buffer One chunk of output.
 	 *
 	 * @return string The chunk, rewritten when it is HTML.
 	 */
 	public function rewriteBuffer(string $buffer) : string {
-		if (!$this->enabled) {
+		if ($this->manager === null) {
 			return $buffer;
 		}
 
@@ -173,12 +186,15 @@ final class CactiCsrfGuard {
 			return $buffer;
 		}
 
-		$rawToken = $this->token();
-		$token    = htmlspecialchars($rawToken, ENT_QUOTES, 'UTF-8');
-		$name     = self::INPUT_NAME;
-		$input    = "<input type='hidden' name='$name' value=\"$token\" />";
+		$name = self::INPUT_NAME;
 
-		$buffer = preg_replace('#(<form[^>]*method\s*=\s*["\']post["\'][^>]*>)#i', '$1' . $input, $buffer) ?? $buffer;
+		$buffer = preg_replace_callback(
+			'#<form[^>]*method\s*=\s*["\']post["\'][^>]*>#i',
+			// The token alphabet has no character htmlspecialchars() changes; the
+			// escaping keeps the attribute correct by construction regardless.
+			fn (array $form) : string => $form[0] . "<input type='hidden' name='$name' value=\"" . htmlspecialchars($this->token(), ENT_QUOTES, 'UTF-8') . '" />', // @pest-mutate-ignore: UnwrapHtmlspecialchars
+			$buffer
+		) ?? $buffer;
 
 		if ($this->scriptUrl === '') {
 			return $buffer;
@@ -193,10 +209,10 @@ final class CactiCsrfGuard {
 		 * literal instead, a different context that HTML-entity escaping does
 		 * not protect; json_encode() with the HEX_* flags is what makes the
 		 * token correct by construction rather than safe only because
-		 * Symfony's generator happens not to emit quotes today.
+		 * the token alphabet happens not to include quotes today.
 		 */
-		$jsToken = json_encode($rawToken, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-		$jsName  = json_encode($name, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+		$jsToken = json_encode($this->token(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); // @pest-mutate-ignore: BitwiseOrToBitwiseAnd
+		$jsName  = json_encode($name, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); // @pest-mutate-ignore: BitwiseOrToBitwiseAnd
 
 		$head = '<script type="text/javascript"' . $attr . '>' .
 			'var csrfMagicToken = ' . $jsToken . ';' .
@@ -205,8 +221,7 @@ final class CactiCsrfGuard {
 
 		$buffer = str_ireplace('</head>', $head, $buffer);
 
-		$end   = '<script type="text/javascript"' . $attr . '>CsrfMagic.end();</script>';
-		$count = 0;
+		$end = '<script type="text/javascript"' . $attr . '>CsrfMagic.end();</script>';
 
 		$buffer = str_ireplace('</body>', $end . '</body>', $buffer, $count);
 
@@ -220,36 +235,33 @@ final class CactiCsrfGuard {
 	/**
 	 * Accept a csrf-magic token minted before the upgrade.
 	 *
-	 * Only the 'sid:' form is honoured.  Cacti configured csrf-magic in session
+	 * Only the 'sid:' form reaches this method.  Cacti configured csrf-magic in session
 	 * mode, so its cookie, key, user and ip branches were unreachable and are
 	 * not ported.  The token carries its own issue time, so this path expires
 	 * on its own arithmetic and needs no configuration flag.
 	 *
 	 * Remove this method, and the secret plumbing behind it, once the upgrade
-	 * window has passed.  See phase 2 of the design document.
+	 * window has passed.  csrf-magic tokens expire $legacyExpiry seconds after
+	 * they were issued, so this path only serves pages opened shortly before
+	 * an upgrade from a csrf-magic release.
 	 *
 	 * @param string $value The submitted token.
 	 *
 	 * @return bool True when the token is a live pre-upgrade token.
 	 */
 	private function validateLegacyHmac(string $value) : bool {
-		if ($this->legacySecret === '' || strpos($value, 'sid:') !== 0) {
+		if ($this->legacySecret === '') {
 			return false;
 		}
 
-		$body = substr($value, 4);
-
-		if (strpos($body, ',') === false) {
+		// csrf-magic wrote the outer HMAC as 40 lowercase hex digits.
+		if (preg_match('/^sid:([0-9a-f]{40}),([0-9]+)$/D', $value, $parts) !== 1) {
 			return false;
 		}
 
-		[$hash, $time] = explode(',', $body, 2);
+		[, $hash, $time] = $parts;
 
-		if (!ctype_digit($time)) {
-			return false;
-		}
-
-		if (time() >= (int) $time + $this->legacyExpiry) {
+		if (time() >= (int) $time + $this->legacyExpiry) { // @pest-mutate-ignore: RemoveIntegerCast
 			return false;
 		}
 

@@ -14,9 +14,10 @@
 
 require_once CACTI_PATH_LIBRARY . '/csrf.php';
 
-use Symfony\Component\Security\Csrf\CsrfTokenManager;
-use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
-use Symfony\Component\Security\Csrf\TokenStorage\NativeSessionTokenStorage;
+mutates(CactiCsrfGuard::class);
+
+use Cacti\Csrf\SessionSecretStore;
+use Cacti\Csrf\TokenManager;
 
 /*
  * The rewriter is the contract third-party plugins depend on: they never opt
@@ -27,9 +28,7 @@ use Symfony\Component\Security\Csrf\TokenStorage\NativeSessionTokenStorage;
 function csrf_test_rewrite_guard() : CactiCsrfGuard {
 	$_SESSION = [];
 
-	$storage = new NativeSessionTokenStorage();
-	$manager = new CsrfTokenManager(new UriSafeTokenGenerator(), $storage);
-	$guard   = new CactiCsrfGuard($manager, true);
+	$guard = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true);
 
 	$guard->setScriptUrl('/cacti/include/js/csrf.js');
 
@@ -119,8 +118,7 @@ test('no nonce attribute appears when none is set', function () {
 test('a guard without a script URL only decorates POST forms', function () {
 	$_SESSION = [];
 
-	$manager = new CsrfTokenManager(new UriSafeTokenGenerator(), new NativeSessionTokenStorage());
-	$guard   = new CactiCsrfGuard($manager, true);
+	$guard   = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true);
 	$out     = $guard->rewriteBuffer("<html><head></head><body><form method='post'></form></body></html>");
 
 	expect($out)->toContain("name='__csrf_magic'")
@@ -139,4 +137,92 @@ test('a disabled guard does not rewrite', function () {
 	$buffer = "<html><head></head><body><form method='post'></form></body></html>";
 
 	expect($guard->rewriteBuffer($buffer))->toBe($buffer);
+});
+
+test('the hidden field and the JS global carry different masks of valid tokens', function () {
+	$guard = csrf_test_rewrite_guard();
+	$out   = $guard->rewriteBuffer("<html><head></head><body><form method='post'></form></body></html>");
+
+	preg_match('#name=\'__csrf_magic\' value="([^"]+)"#', $out, $field);
+	preg_match('#var csrfMagicToken = "([^"]+)";#', $out, $global);
+
+	expect($field)->toHaveCount(2)
+		->and($global)->toHaveCount(2)
+		->and($field[1])->not->toBe($global[1])
+		->and($guard->validate($field[1]))->toBeTrue()
+		->and($guard->validate($global[1]))->toBeTrue();
+});
+
+test('a later chunk of an HTML response is still decorated', function () {
+	$guard = csrf_test_rewrite_guard();
+	$guard->rewriteBuffer('<html><head></head><body>');
+
+	expect($guard->rewriteBuffer("<form method='post'></form></body></html>"))->toContain("name='__csrf_magic'");
+});
+
+test('a POST form is matched regardless of case and quoting', function (string $form) {
+	$out = csrf_test_rewrite_guard()->rewriteBuffer('<html><head></head><body>' . $form . '</form></body></html>');
+
+	expect($out)->toContain("name='__csrf_magic'");
+})->with([
+	'single quotes' => ["<form method='post'>"],
+	'double quotes' => ['<form method="POST">'],
+	'spaced equals' => ["<FORM id='x' method = 'Post' action='a.php'>"],
+]);
+
+test('script values are escaped for their context', function () {
+	$guard = csrf_test_rewrite_guard();
+	$guard->setScriptUrl('/cacti/include/js/csrf.js?a=1&b="2"');
+	$guard->setNonce('n"1');
+
+	$out = $guard->rewriteBuffer('<html><head></head><body></body></html>');
+
+	expect($out)->toContain('src="/cacti/include/js/csrf.js?a=1&amp;b=&quot;2&quot;"')
+		->and($out)->toContain('nonce="n&quot;1"');
+});
+
+test('two POST forms in one response carry different valid tokens', function () {
+	$guard = csrf_test_rewrite_guard();
+	$out   = $guard->rewriteBuffer("<html><head></head><body><form method='post'></form><form method='post'></form></body></html>");
+
+	preg_match_all('#name=\'__csrf_magic\' value="([^"]+)"#', $out, $fields);
+
+	expect($fields[1])->toHaveCount(2)
+		->and($fields[1][0])->not->toBe($fields[1][1])
+		->and($guard->validate($fields[1][0]))->toBeTrue()
+		->and($guard->validate($fields[1][1]))->toBeTrue();
+});
+
+test('the injected head and end scripts have exactly the expected shape', function () {
+	$guard = csrf_test_rewrite_guard();
+	$guard->setNonce('n1');
+
+	$out = $guard->rewriteBuffer('<html><HEAD></HEAD><BODY></BODY></html>');
+
+	expect($out)->toMatch('#^<html><HEAD><script type="text/javascript" nonce="n1">var csrfMagicToken = "ct1\.[A-Za-z0-9_-]{107}";var csrfMagicName = "__csrf_magic";</script><script src="/cacti/include/js/csrf.js" type="text/javascript" nonce="n1"></script></head><BODY><script type="text/javascript" nonce="n1">CsrfMagic.end\(\);</script></body></html>$#D');
+});
+
+test('a chunk without a closing body gets the end hook appended once', function () {
+	$out = csrf_test_rewrite_guard()->rewriteBuffer('<html><main>content</main>');
+
+	expect($out)->toBe('<html><main>content</main><script type="text/javascript">CsrfMagic.end();</script>');
+});
+
+test('a regular expression failure leaves the forms of a chunk unchanged', function () {
+	$jit   = ini_get('pcre.jit');
+	$limit = ini_get('pcre.backtrack_limit');
+
+	ini_set('pcre.jit', '0');
+	ini_set('pcre.backtrack_limit', '1');
+
+	try {
+		$out = csrf_test_rewrite_guard()->rewriteBuffer("<html><head></head><body><form method='post'></form></body></html>");
+	} finally {
+		ini_set('pcre.jit', (string) $jit);
+		ini_set('pcre.backtrack_limit', (string) $limit);
+	}
+
+	expect($out)->toContain("<form method='post'></form>")
+		->and($out)->not->toContain("name='__csrf_magic'")
+		->and($out)->toContain('CsrfMagic.end();');
 });

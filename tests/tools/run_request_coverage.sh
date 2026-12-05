@@ -204,6 +204,7 @@ run_php_probe tests/fixtures/Core/QueryHostPartitions.php "$query_host_partition
 script_server_loop_files='^(script_server\.php|tests/fixtures/Core/ScriptServerRequestLoop\.php)$'
 run_php_probe tests/fixtures/Core/ScriptServerRequestLoop.php "$script_server_loop_files" work
 run_php_probe tests/fixtures/Core/ScriptServerRequestLoop.php "$script_server_loop_files" standalone
+run_php_probe tests/fixtures/Core/CsrfNativeCoverage.php '^((include|lib)/csrf\.php|lib/Csrf/[A-Za-z]+\.php|lib/auth\.php|tests/fixtures/(Core/CsrfNativeCoverage|CsrfNativeLibraryProbe|CsrfGuardAvailabilityProbe)\.php)$'
 
 # The data query tests load their production functions as source slices and
 # need the disposable cacti_dq_test MariaDB database that the workflow provides.
