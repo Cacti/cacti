@@ -374,6 +374,7 @@ Cacti CHANGELOG
 -feature#9096: Add an optional Single Logout (SLO) redirect for Web Basic Authentication, with settings to show Logout and set the SLO URL
 -feature#9098: Add a Data Type column and filter to the Data Sources list
 -feature#9106: Add plugin helpers for bound IN lists, batched prepared inserts, settings shared between processes, realm checks, POST detection, sort column lists and running a program from an argument list, with db_in_clause() and db_like_escape() from develop
+-feature#9322: Add card_distribution(), card_tiles(), card_minibar(), card_pill(), card_donut(), card_ring(), card_boxplot(), card_columns(), card_multiline() and card_waffle() to the Card API, gauge ticks and a stat change indicator, and keep the card widget helpers byte-identical across 1.2.x and develop
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting
