@@ -12,6 +12,7 @@
     <testsuites>
         <testsuite name="Queue">
             <file>tests/Unit/Core/Queue/QueueApiTest.php</file>
+            <file>tests/Unit/Core/Queue/QueueServiceUnitTest.php</file>
             <file>tests/integration/QueueDatabaseTransportIntegrationTest.php</file>
         </testsuite>
     </testsuites>
