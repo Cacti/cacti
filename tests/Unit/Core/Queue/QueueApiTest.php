@@ -674,6 +674,16 @@ it('keeps envelopes immutable and returns the most recent stamp', function () {
 		->and($updated->last(CactiQueueReceiptStamp::class))->toBeNull();
 });
 
+it('lists the stamps of one class in order, or every stamp', function () {
+	$envelope = (new CactiQueueEnvelope(new CactiQueueMessage('reports.generate', []), [new CactiQueueDelayStamp(1)]))
+		->with(new CactiQueueFailureStamp('a'), new CactiQueueDelayStamp(2));
+
+	expect(array_map(fn ($s) => $s->seconds(), $envelope->all(CactiQueueDelayStamp::class)))->toBe([1, 2])
+		->and($envelope->all(CactiQueueMessageIdStamp::class))->toBe([])
+		->and($envelope->all())->toHaveCount(3)
+		->and((new CactiQueueEnvelope(new CactiQueueMessage('reports.generate', [])))->all())->toBe([]);
+});
+
 it('reports the redelivery count of a receipt', function () {
 	expect((new CactiQueueReceiptStamp(1, 'token', 1))->redeliveryCount())->toBe(0)
 		->and((new CactiQueueReceiptStamp(1, 'token', 4))->redeliveryCount())->toBe(3);
