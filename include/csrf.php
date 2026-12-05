@@ -27,9 +27,9 @@ require_once(CACTI_PATH_LIBRARY . '/csrf.php');
 /**
  * The process-wide CSRF guard.
  *
- * Built on first use so the CLI never touches Symfony.  An explicit installer
- * request may also run without it while Composer populates include/vendor;
- * every other web request fails closed if the dependency cannot be loaded.
+ * Built on first use.  The CLI has no request to protect.  The token secret
+ * lives in the PHP session, which is started here if include/global.php has
+ * not.  Every web request requires a session before it can proceed.
  *
  * @return CactiCsrfGuard The shared guard instance.
  */
@@ -46,33 +46,22 @@ function csrf_guard() : CactiCsrfGuard {
 		return $guard;
 	}
 
-	if (!class_exists('Symfony\Component\Security\Csrf\CsrfTokenManager')) {
-		/* The installer is the only web context allowed to run before Composer
-		   has populated include/vendor.  A normal request reaching this branch
-		   has a missing, corrupt, or partially synchronized dependency tree and
-		   must not continue without CSRF validation. */
-		if (!defined('IN_CACTI_INSTALL')) {
-			$message = 'FATAL: CSRF protection is unavailable because symfony/security-csrf could not be loaded. Restore Cacti Composer dependencies and reload this page.';
-
-			cacti_log($message, false, 'CSRF');
-			http_response_code(500);
-			print $message;
-
-			exit(1);
-		}
-
-		cacti_log('WARNING: symfony/security-csrf is not yet available during installation, so CSRF validation is disabled for this request', false, 'CSRF');
-
-		$guard = new CactiCsrfGuard(null, false);
-
-		return $guard;
+	if (session_status() === PHP_SESSION_NONE) {
+		session_start();
 	}
 
-	$storage = new Symfony\Component\Security\Csrf\TokenStorage\NativeSessionTokenStorage();
-	$manager = new Symfony\Component\Security\Csrf\CsrfTokenManager(
-		new Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator(),
-		$storage
-	);
+	if (session_status() !== PHP_SESSION_ACTIVE) {
+		$message = 'FATAL: CSRF protection is unavailable because no PHP session is active. Check the PHP session configuration and reload this page.';
+
+		cacti_log($message, false, 'CSRF');
+		http_response_code(500);
+		print $message;
+
+		exit(1);
+	}
+
+	// No maximum age: a token lives as long as its session, until rotation.
+	$manager = new Cacti\Csrf\TokenManager(new Cacti\Csrf\SessionSecretStore());
 
 	/* Read-only on purpose.  csrf_get_secret() mints and persists a secret when
 	   none exists, and the grace window must not create the very file phase 2

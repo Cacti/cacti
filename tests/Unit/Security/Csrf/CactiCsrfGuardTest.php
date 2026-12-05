@@ -12,24 +12,22 @@
  +-------------------------------------------------------------------------+
 */
 
-use Symfony\Component\Security\Csrf\CsrfTokenManager;
-use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
-use Symfony\Component\Security\Csrf\TokenStorage\NativeSessionTokenStorage;
+use Cacti\Csrf\SessionSecretStore;
+use Cacti\Csrf\TokenManager;
 
 require_once CACTI_PATH_LIBRARY . '/csrf.php';
 
+mutates(CactiCsrfGuard::class);
+
 /*
- * Build a guard over a real Symfony manager backed by the process $_SESSION.
- * NativeSessionTokenStorage reads and writes $_SESSION directly, so no HTTP
- * foundation or session handler is needed; seeding the superglobal is enough.
+ * Build a guard over a real token manager backed by the process $_SESSION.
+ * The secret store reads and writes $_SESSION directly, so no session handler
+ * is needed; seeding the superglobal is enough.
  */
 function csrf_test_guard() : CactiCsrfGuard {
 	$_SESSION = [];
 
-	$storage = new NativeSessionTokenStorage();
-	$manager = new CsrfTokenManager(new UriSafeTokenGenerator(), $storage);
-
-	return new CactiCsrfGuard($manager, true);
+	return new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true);
 }
 
 test('a freshly issued token validates', function () {
@@ -47,7 +45,7 @@ test('a mutated token does not validate', function () {
 });
 
 /*
- * Symfony randomises the encoding on every getToken() call to mitigate BREACH.
+ * Every token() call returns a freshly masked encoding to mitigate BREACH.
  * The hidden form field and the JS global therefore hold different strings on
  * the same page render, and both must validate.  This looks like a bug and is
  * not one.
@@ -77,4 +75,68 @@ test('a disabled guard issues nothing and validates nothing', function () {
 	expect($guard->isEnabled())->toBeFalse();
 	expect($guard->token())->toBe('');
 	expect($guard->validate('anything'))->toBeFalse();
+});
+
+test('a guard built without a manager is disabled even when asked to be enabled', function () {
+	$guard = new CactiCsrfGuard(null, true);
+
+	expect($guard->isEnabled())->toBeFalse()
+		->and($guard->token())->toBe('');
+});
+
+test('a guard with a manager but disabled issues nothing and validates nothing', function () {
+	$_SESSION = [];
+
+	$manager = new TokenManager(new SessionSecretStore());
+	$guard   = new CactiCsrfGuard($manager, false);
+	$token   = $manager->issue(CactiCsrfGuard::INTENTION_GLOBAL);
+
+	expect($guard->isEnabled())->toBeFalse()
+		->and($guard->token())->toBe('')
+		->and($guard->validate($token))->toBeFalse();
+});
+
+test('tokens are issued for the global intention', function () {
+	$_SESSION = [];
+
+	$manager = new TokenManager(new SessionSecretStore());
+	$guard   = new CactiCsrfGuard($manager, true);
+
+	expect($manager->isValid('cacti', $guard->token()))->toBeTrue()
+		->and(CactiCsrfGuard::INTENTION_GLOBAL)->toBe('cacti')
+		->and(CactiCsrfGuard::INPUT_NAME)->toBe('__csrf_magic');
+});
+
+test('rotation invalidates tokens issued before it and the guard keeps working', function () {
+	$guard  = csrf_test_guard();
+	$before = $guard->token();
+
+	$guard->rotate();
+
+	expect($guard->validate($before))->toBeFalse()
+		->and($guard->validate($guard->token()))->toBeTrue();
+});
+
+test('rotating a disabled guard does nothing', function () {
+	$_SESSION = [];
+
+	$guard = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), false);
+	$guard->rotate();
+
+	expect($_SESSION)->toBe([]);
+});
+
+test('a token from another session does not validate', function () {
+	$token = csrf_test_guard()->token();
+
+	expect(csrf_test_guard()->validate($token))->toBeFalse();
+});
+
+test('the guard constants keep their types and values', function () {
+	$class = new ReflectionClass(CactiCsrfGuard::class);
+
+	expect((string) $class->getReflectionConstant('INTENTION_GLOBAL')->getType())->toBe('string')
+		->and((string) $class->getReflectionConstant('INPUT_NAME')->getType())->toBe('string')
+		->and(CactiCsrfGuard::INTENTION_GLOBAL)->toBe('cacti')
+		->and(CactiCsrfGuard::INPUT_NAME)->toBe('__csrf_magic');
 });

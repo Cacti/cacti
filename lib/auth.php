@@ -288,6 +288,9 @@ function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
 	kill_session_var(OPTIONS_USER);
 	kill_session_var(OPTIONS_WEB);
 
+	// Forms rendered for the previous identity must not post as the new one.
+	csrf_guard()->rotate();
+
 	cacti_log(sprintf('NOTE: auth transition completed for user %d, reason %s', $user_id, $reason), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
 
 	return true;
