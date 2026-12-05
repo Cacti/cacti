@@ -66,6 +66,9 @@ final readonly class SchemaRequirements {
 	 * The installer passes every statement a migration runs through here, so
 	 * the table and columns are read after the migration has built them.
 	 * COLUMN is optional after ADD; keys, indexes and constraints are not columns.
+	 * Not read, so a missing column added this way is only a drift warning:
+	 * parenthesised ADD (a ..., b ...) lists, CHANGE or MODIFY clauses passed
+	 * to db_install_execute(), and database-qualified table names.
 	 *
 	 * @return list<string>
 	 */

@@ -63,9 +63,10 @@ to add. The installer's schema helpers record each column as the migrations run,
 including columns whose names a migration builds in a loop. A column missing
 from a table that no migration extended, for example one an old release created
 without it, was already missing before the upgrade. It is logged, and printed by `cli/upgrade_database.php`, as a
-warning naming `table.column`, and does not stop the upgrade. A table that is
-missing entirely, including one a migration should have created, is reported by
-the web installer's missing-table check. A new installation still requires
+warning naming `table.column`, and does not stop the upgrade. The web installer
+reports a table that is missing entirely before it checks columns.
+`cli/upgrade_database.php` has no table check, but a column the migrations asked
+to add still blocks it when the whole table is missing. A new installation still requires
 every column in `cacti.sql`.
 
 The installer retains its latest bounded report in `maintenance_lastrun_installer_report`,

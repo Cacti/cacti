@@ -1850,8 +1850,9 @@ function install_full_sync() : array {
  * built in loops or from variables are included. Other missing columns were
  * already missing from the source installation, for example from tables an
  * old release created that no migration extends; they are logged as a warning
- * and returned in $drift instead of blocking the upgrade. Columns of a table
- * that is missing entirely are left to the installer's missing-table check.
+ * and returned in $drift instead of blocking the upgrade. A recorded column
+ * blocks even when its whole table is missing: cli/upgrade_database.php has no
+ * missing-table check, and the web installer reports missing tables first.
  *
  * @param bool         $upgrade whether the migrations of this run were recorded
  * @param list<string> $drift   set to the missing columns that do not block, as table.column

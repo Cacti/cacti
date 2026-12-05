@@ -328,6 +328,16 @@ install_record_columns('one', ['unrelated']);
 if (install_verify_schema_columns(true, $drift) !== '' || $drift !== ['one.added', 'one.legacy']) {
 	throw new RuntimeException('install_verify_schema_columns blocked on columns no migration asked to add');
 }
+
+// cli/upgrade_database.php has no missing-table check, so a recorded column
+// on a table that does not exist must still block the upgrade.
+$GLOBALS['cacti_db']['cacti_sql'] = "CREATE TABLE `one` (\n  `id` int\n) ENGINE=InnoDB;\nCREATE TABLE `two` (\n  `id` int,\n  `added` int\n) ENGINE=InnoDB;\n";
+install_reset_recorded_columns();
+install_record_columns('two', ['added']);
+
+if (install_verify_schema_columns(true, $drift) !== 'The Cacti database schema is incomplete. Missing required columns: two.added' || $drift !== ['two.id']) {
+	throw new RuntimeException('install_verify_schema_columns let a recorded column on a missing table pass');
+}
 install_reset_recorded_columns();
 unset($GLOBALS['cacti_db']['cacti_sql']);
 $GLOBALS['cacti_db']['fail'] = ['login_providers'];
