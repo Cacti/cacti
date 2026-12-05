@@ -98,7 +98,8 @@ final readonly class TokenManager {
 
 		// The halves are interchangeable (XOR is symmetric), so their order is
 		// a convention, not a check.
-		$masked = $mask . ($payload ^ $mask); // @pest-mutate-ignore: ConcatSwitchSides
+		// @pest-mutate-ignore: ConcatSwitchSides
+		$masked = $mask . ($payload ^ $mask);
 
 		return self::VERSION . '.' . Base64Url::encode($masked);
 	}
