@@ -18,6 +18,8 @@
  * fatal errors rather than silent undefined-function failures downstream.
  */
 
+require_once dirname(__DIR__, 2) . '/Helpers/PhpSource.php';
+
 test('include/global.php uses require_once for all core library includes', function () {
 	$source = file_get_contents(__DIR__ . '/../../../include/global.php');
 
@@ -42,7 +44,7 @@ test('lib/plugins.php install path hard-fails with sanitized log when setup.php 
 
 	/* The log message must use preg_replace to strip non-safe chars from $plugin
 	 * before interpolation, preventing pipe/newline injection into structured logs. */
-	expect($source)->toContain("preg_replace('/[^a-zA-Z0-9_\\-]/', '', \$plugin)");
+	expect($source)->toContainPhp("preg_replace('/[^a-zA-Z0-9_\\-]/', '', \$plugin)");
 
 	/* raise_message must accompany the log call so the UI reflects the failure. */
 	expect($source)->toContain("raise_message('plugin_missing'");
