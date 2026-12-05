@@ -182,8 +182,8 @@ function remote_client_authorized() {
 			continue;
 		}
 
-		/* Fast-path: exact IP match requires no DNS lookups */
-		if ($poller_host === $client_addr) {
+		/* Fast-path: exact or canonical IPv6 match requires no DNS lookups */
+		if ($poller_host === $client_addr || (@inet_pton($poller_host) !== false && @inet_pton($poller_host) === @inet_pton($client_addr))) {
 			return true;
 		}
 
@@ -232,7 +232,7 @@ function remote_client_authorized() {
 		foreach ($forward_records as $record) {
 			$ip = isset($record['ip']) ? $record['ip'] : (isset($record['ipv6']) ? $record['ipv6'] : '');
 
-			if ($ip === $client_addr) {
+			if ($ip === $client_addr || ($ip !== '' && @inet_pton($ip) !== false && @inet_pton($ip) === @inet_pton($client_addr))) {
 				$forward_match = true;
 				break;
 			}

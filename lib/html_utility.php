@@ -1084,13 +1084,24 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 	/* Prefer SERVER_NAME (set by server config) over HTTP_HOST (client-supplied)
 	   to prevent open redirect via Host header spoofing */
 	if (isset($_SERVER['SERVER_NAME']) && $_SERVER['SERVER_NAME'] != '') {
-		$srv_host = preg_replace('/:\d+$/', '', $_SERVER['SERVER_NAME']);
+		$server_name = $_SERVER['SERVER_NAME'];
+		$srv_host    = (filter_var($server_name, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) ? preg_replace('/:\d+$/', '', $server_name) : $server_name;
 	} elseif (isset($_SERVER['HTTP_HOST']) && $_SERVER['HTTP_HOST'] != '') {
-		$srv_host = preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST']);
+		$http_host = $_SERVER['HTTP_HOST'];
+		$srv_host  = (filter_var($http_host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) ? preg_replace('/:\d+$/', '', $http_host) : $http_host;
 	}
 
 	if ($ref_host !== null) {
-		if ($srv_host === null || strtolower($ref_host) !== strtolower($srv_host)) {
+		if ($srv_host === null) {
+			return $default;
+		}
+
+		$norm_ref = trim((string) $ref_host, '[]');
+		$norm_srv = trim((string) $srv_host, '[]');
+		$matched  = (strtolower($norm_ref) === strtolower($norm_srv)) ||
+			(@inet_pton($norm_ref) !== false && @inet_pton($norm_ref) === @inet_pton($norm_srv));
+
+		if (!$matched) {
 			return $default;
 		}
 	}
