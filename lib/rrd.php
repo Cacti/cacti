@@ -593,7 +593,7 @@ function __rrd_proxy_init($logopt = 'WEBLOG') {
 	$encryption = true;
 
 	if ( read_config_option('rrdp_load_balancing') == 'on' ) {
-		$rrdp_id = rand(1,2);
+		$rrdp_id = random_int(1, 2);
 	} else {
 		$rrdp_id = 1;
 	}
