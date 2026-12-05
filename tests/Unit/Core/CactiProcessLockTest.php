@@ -17,8 +17,8 @@
  +-------------------------------------------------------------------------+
  */
 
-use Symfony\Component\Lock\LockFactory;
-use Symfony\Component\Lock\Store\InMemoryStore;
+use Cacti\Lock\Backend\MemoryBackend;
+use Cacti\Lock\Locker;
 
 require_once dirname(__DIR__, 3) . '/lib/CactiProcessLock.php';
 
@@ -33,7 +33,7 @@ test('task keys are deterministic and preserve field boundaries', function () {
 });
 
 test('only one owner can hold a task lock at a time', function () {
-	$factory = new LockFactory(new InMemoryStore());
+	$factory = new Locker(new MemoryBackend());
 	$first   = new CactiProcessLock($factory, 'poller', 'master', 0);
 	$second  = new CactiProcessLock($factory, 'poller', 'master', 0);
 
@@ -68,4 +68,40 @@ test('pdo locks use the declared schema and release ownership', function () {
 	$second->release();
 
 	expect($connection->getAttribute(PDO::ATTR_ERRMODE))->toBe(PDO::ERRMODE_SILENT);
+});
+
+test('pdo locks expire after the declared lifetime so a crashed holder is recovered', function () {
+	$connection = new PDO('sqlite::memory:');
+	$first      = CactiProcessLock::fromPdo($connection, 'poller', 'child', 3);
+
+	expect($first->acquire())->toBeTrue();
+
+	$expiry = (int) $connection->query('SELECT key_expiration FROM process_locks')->fetchColumn();
+
+	expect($expiry - time())->toBeGreaterThanOrEqual(CactiProcessLock::TTL)
+		->and($expiry - time())->toBeLessThanOrEqual(CactiProcessLock::TTL + 2);
+
+	// The holder dies without releasing: the row stays until it expires.
+	$connection->exec('UPDATE process_locks SET key_expiration = ' . time());
+
+	$next = CactiProcessLock::fromPdo($connection, 'poller', 'child', 3);
+
+	expect($next->acquire())->toBeTrue();
+
+	$next->release();
+});
+
+test('a caller that still passes the connection keeps working', function () {
+	$connection = new PDO('sqlite::memory:');
+	$lock       = new CactiProcessLock(new Locker(new MemoryBackend()), 'poller', 'master', 0, $connection);
+
+	expect($lock->acquire())->toBeTrue();
+
+	$lock->release();
+});
+
+test('the process lock no longer depends on an external lock library', function () {
+	$source = file_get_contents(dirname(__DIR__, 3) . '/lib/CactiProcessLock.php');
+
+	expect($source)->not->toContain('Symfony');
 });

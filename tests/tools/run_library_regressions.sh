@@ -18,9 +18,12 @@ export CACTI_LIBRARY_COVERAGE=1
 export XDEBUG_MODE=coverage
 
 "${CACTI_TEST_PHP:-php}" include/vendor/bin/pest --configuration=tests/phpunit.xml \
+	tests/Unit/Core/CactiProcessLockTest.php \
 	tests/Unit/DataCollection/DataSourceDuplicateFieldListTest.php \
 	tests/Unit/DataCollection/Poller/ReplicateTableExcludedColumnsTest.php \
+	tests/Unit/Lock \
 	tests/Unit/Plugin/PluginArchiveRestoreSequenceTest.php \
+	tests/Unit/Poller/RunLockTest.php \
 	tests/Unit/Security/Ldap/LdapPropertyDefaultsTest.php \
 	tests/Unit/Security/Session/CookieRuntimeTest.php \
 	tests/Unit/Ui/Html/FormColorDropdownEscapeTest.php \
