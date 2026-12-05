@@ -93,12 +93,13 @@ final class LegacyScriptCommand {
 		/* Inherit the caller's directory. The script path is absolute, and the
 		 * legacy scripts resolve relative path arguments against the cwd with no
 		 * normalization. Anchoring here would send a relative output into the
-		 * web-served root instead of the directory the operator ran it from. */
+		 * web-served root instead of the directory the operator ran it from.
+		 * The script reads the console's input, which for bin/cacti is STDIN. */
 		$process = new Process(
 			array_merge([PHP_BINARY, $this->root . '/cli/' . $this->script . '.php'], $arguments),
 			null,
 			null,
-			STDIN,
+			$out->input()?->resource(),
 			null
 		);
 

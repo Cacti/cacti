@@ -66,6 +66,13 @@ final class Console {
 	}
 
 	/**
+	 * Where answers are read, or null when nobody may be asked.
+	 */
+	public function input(): ?Stream {
+		return $this->in;
+	}
+
+	/**
 	 * Whether questions are put to someone; without a terminal they take their defaults.
 	 */
 	public function isInteractive(): bool {
