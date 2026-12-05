@@ -180,8 +180,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
-                           'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
-                           'SsFpingLostProbeCoverage.php', 'Core/BoostSkipPastUpdates.php', 'Core/RrdVersionFallback.php', 'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php', 'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php', 'Core/PageRequestIdOutput.php', 'Core/SelectedItemsCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'BoostBulkDrainCoverage.php']:
+                           'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php', 'Core/BoostSkipPastUpdates.php', 'Core/RrdVersionFallback.php', 'SsFpingLostProbeCoverage.php', 'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php', 'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php', 'Core/PageRequestIdOutput.php', 'Core/SelectedItemsCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'BoostBulkDrainCoverage.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')

@@ -23,7 +23,7 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix BoostSkipPastUpdates RrdVersionFloorOptions RrdVersionFallback AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints AuthHardeningMatrix; do
+for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix BoostSkipPastUpdates RrdVersionFloorOptions RrdVersionFallback DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints AuthHardeningMatrix; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
@@ -217,6 +217,17 @@ data_query_files='^(lib/(api_device|data_query|poller)\.php|poller_commands\.php
 if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD | grep -Eq "$data_query_files"; then
 	CACTI_TEST_PHP="$php_binary" bash tests/tools/run_data_query_coverage.sh "$coverage_dir/data-query"
 	php_coverage+=("$coverage_dir"/data-query/*.json)
+fi
+
+if [[ -f phpunit-rrd-components.xml ]]; then
+	# These RRDtool suites use the unit bootstrap, which does not load FixtureCoverage, so prepend it.
+	rrd_tests=(tests/Unit/Core/Rrd/RrdCommandTest.php tests/Unit/Core/Rrd/DataSourceCommandBuilderTest.php
+		tests/Unit/Core/Rrd/GraphOptionsTest.php tests/Unit/Core/Rrd/RrdAxisOptionsTest.php
+		tests/Unit/Core/Rrd/RrdGraphOptionsNativeTest.php tests/Unit/Core/Rrd/RrdCapabilityNativeTest.php
+		tests/Unit/Core/Rrd/FetchRelativeTimeBehaviorTest.php tests/Unit/Core/Rrd/RrdCommandBuilderFailureTest.php
+		tests/Unit/RrdProxyProtocolTest.php tests/Unit/RrdAtomicWriteTest.php)
+	CACTI_COVERAGE_FILE="$coverage_dir/rrd-suite.json" "$php_binary" -d memory_limit=2G -d xdebug.mode=coverage -d auto_prepend_file=tests/Helpers/FixtureCoverage.php include/vendor/bin/pest --configuration=tests/phpunit.xml "${rrd_tests[@]}"
+	php_coverage+=("$coverage_dir/rrd-suite.json")
 fi
 
 browser_specs=()
