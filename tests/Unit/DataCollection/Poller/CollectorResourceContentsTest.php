@@ -307,17 +307,17 @@ test('a permission change is saved with the next directory update although the c
 	try {
 		file_put_contents("$path/script.sh", 'echo');
 		file_put_contents("$path/other.txt", 'one');
-		chmod("$path/script.sh", 0644);
+		chmod("$path/script.sh", 0600);
 		$GLOBALS['resource_settings'] = [];
 		$GLOBALS['resource_saved']    = [];
 
 		cache_in_path($path, 'scripts');
-		chmod("$path/script.sh", 0755);
+		chmod("$path/script.sh", 0700);
 		file_put_contents("$path/other.txt", 'two');
 		clearstatcache();
 		cache_in_path($path, 'scripts');
 
-		expect($GLOBALS['resource_saved'][basename($path) . '/script.sh']['attributes'] & 0777)->toBe(0755);
+		expect($GLOBALS['resource_saved'][basename($path) . '/script.sh']['attributes'] & 0777)->toBe(0700);
 	} finally {
 		unset($GLOBALS['resource_settings'], $GLOBALS['resource_saved']);
 		unlink("$path/script.sh");
