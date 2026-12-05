@@ -191,6 +191,123 @@ test('PHP card widgets render finite bounds and omit invalid arcs, ranges and ma
 	expect(errors).toEqual([]);
 });
 
+test('PHP extended card widgets lay out their rings, plots, zero lines and aligned series in Chromium', async ({ page }) => {
+	const errors = await loadHarness(page);
+	const widgets = renderCardWidgets();
+	const keys = ['gaugeTicks', 'statDelta', 'distribution', 'tiles', 'minibar', 'pill', 'donut', 'ring', 'boxplot', 'columns', 'multiline', 'waffle'];
+
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.evaluate(([snippets, wanted]) => {
+		const grid = document.createElement('div');
+		grid.className = 'ccGrid';
+		grid.style.setProperty('--cc-cols', '3');
+
+		wanted.forEach((key) => {
+			const card = document.createElement('section');
+			card.className = 'ccCard ccW1 ccH1';
+			card.setAttribute('data-card', key);
+			card.innerHTML = '<header class="ccCardHeader"><h2 class="ccTitle">' + key + '</h2></header>'
+				+ '<div class="ccCardBody">' + snippets[key] + '</div>';
+			grid.appendChild(card);
+		});
+
+		document.getElementById('harness').replaceChildren(grid);
+	}, [widgets, keys]);
+
+	const card = (key) => page.locator(`.ccCard[data-card="${key}"]`);
+	const box = async (locator) => {
+		const rect = await locator.boundingBox();
+		expect(rect).not.toBeNull();
+		return rect;
+	};
+
+	await expect(card('gaugeTicks').locator('.ccGaugeTick')).toHaveCount(2);
+
+	// The ring is painted by the stylesheet alone: a square conic-gradient ring with its label inside.
+	const ring = await card('ring').locator('.ccRing').evaluate((el) => ({
+		rect: el.getBoundingClientRect().toJSON(),
+		paint: getComputedStyle(el, '::before').backgroundImage,
+		mask: getComputedStyle(el, '::before').maskImage || getComputedStyle(el, '::before').webkitMaskImage,
+	}));
+	expect(ring.rect.width).toBe(96);
+	expect(ring.rect.height).toBe(96);
+	expect(ring.paint).toContain('conic-gradient');
+	expect(ring.mask).toContain('radial-gradient');
+	const ringText = await box(card('ring').locator('.ccRingValue'));
+	expect(ringText.x).toBeGreaterThan(ring.rect.left);
+	expect(ringText.x + ringText.width).toBeLessThan(ring.rect.right);
+
+	// The donut draws one arc per non-empty segment and centres its label over the figure.
+	await expect(card('donut').locator('.ccDonutSeg')).toHaveCount(2);
+	await expect(card('donut').locator('.ccStackLegend .ccStackChip')).toHaveCount(2);
+	const figure = await box(card('donut').locator('.ccDonutFigure'));
+	const label = await box(card('donut').locator('.ccDonutValue'));
+	expect(Math.abs((label.x + label.width / 2) - (figure.x + figure.width / 2))).toBeLessThanOrEqual(1);
+	expect(Math.abs((label.y + label.height / 2) - (figure.y + figure.height / 2))).toBeLessThanOrEqual(8);
+
+	// The box sits inside the whisker, and the median inside the box.
+	const track = await box(card('boxplot').locator('.ccBoxTrack'));
+	const whisker = await box(card('boxplot').locator('.ccBoxWhisker'));
+	const body = await box(card('boxplot').locator('.ccBoxBody'));
+	const median = await box(card('boxplot').locator('.ccBoxMedian'));
+	expect(whisker.x).toBeGreaterThanOrEqual(track.x);
+	expect(body.x).toBeGreaterThanOrEqual(whisker.x);
+	expect(body.x + body.width).toBeLessThanOrEqual(whisker.x + whisker.width + 0.5);
+	expect(median.x + median.width / 2).toBeGreaterThan(body.x);
+	expect(median.x + median.width / 2).toBeLessThan(body.x + body.width);
+
+	// The zero line is drawn; the negative bar hangs below it and the positive bars rise above it.
+	const base = await box(card('columns').locator('.ccColsBase'));
+	const bars = await card('columns').locator('.ccColsBar').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+	expect(bars).toHaveLength(3);
+	expect(bars[0].top).toBeGreaterThanOrEqual(base.y - 1);
+	for (const bar of bars.slice(1)) {
+		expect(bar.bottom).toBeLessThanOrEqual(base.y + base.height + 1);
+	}
+
+	// Sample 1 of both series lines up even though the second series' sample 0 is unknown.
+	const lines = await card('multiline').locator('.ccSparkLine').evaluateAll((els) => els.map((el) => {
+		const svg = el.ownerSVGElement.getBoundingClientRect();
+		const point = el.points.getItem(el.points.numberOfItems === 3 ? 1 : 0);
+		return svg.left + (point.x / 100) * svg.width;
+	}));
+	expect(lines).toHaveLength(2);
+	expect(Math.abs(lines[0] - lines[1])).toBeLessThanOrEqual(0.5);
+
+	// The waffle lays 100 cells out as 10 square columns, 42 of them filled.
+	const waffle = await card('waffle').locator('.ccWaffle').evaluate((el) => {
+		const cells = Array.from(el.children).map((cell) => cell.getBoundingClientRect());
+		return {
+			count: cells.length,
+			columns: new Set(cells.map((cell) => Math.round(cell.left))).size,
+			square: cells.every((cell) => Math.abs(cell.width - cell.height) <= 0.5),
+			filled: el.querySelectorAll('.ccWaffleCell--up').length,
+		};
+	});
+	expect(waffle).toEqual({ count: 100, columns: 10, square: true, filled: 42 });
+
+	// A rise that is bad (lower is better) is coloured with the down severity.
+	await expect(card('statDelta').locator('.ccStatDelta--down')).toHaveCSS('color', 'rgb(204, 0, 0)');
+
+	const distribution = await card('distribution').locator('.ccDistRow').evaluateAll((rows) => rows.map((row) => {
+		const trackRect = row.querySelector('.ccDistTrack').getBoundingClientRect();
+		return row.querySelector('.ccDistFill').getBoundingClientRect().width / trackRect.width;
+	}));
+	expect(distribution[0]).toBeCloseTo(1, 2);
+	expect(distribution[1]).toBeCloseTo(0.25, 2);
+	await expect(card('distribution').locator('.ccDistFill--down')).toHaveCSS('background-color', 'rgb(204, 0, 0)');
+
+	const minibar = await card('minibar').locator('.ccMiniBar').evaluate((el) => el.querySelector('.ccMiniBarFill').getBoundingClientRect().width / el.getBoundingClientRect().width);
+	expect(minibar).toBeCloseTo(0.4, 2);
+	await expect(card('tiles').locator('.ccTile')).toHaveCount(2);
+	await expect(card('pill').locator('.ccPill--up')).toHaveText('Up');
+
+	await page.setViewportSize({ width: 390, height: 900 });
+	await page.evaluate(() => document.querySelector('.ccGrid').style.setProperty('--cc-cols', '1'));
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+	expect(errors).toEqual([]);
+});
+
 test('refresh clicked during a resize is deferred until resize settles and stale refreshes cannot revert a grow', async ({ page }) => {
 	const errors = await loadHarness(page);
 
