@@ -11,8 +11,11 @@ on:
       - 'install/upgrades/1_3_0.php'
       - 'lib/api_queue.php'
       - 'phpunit.queue.xml'
+      - 'service/cacti-queue@.service'
       - 'tests/Unit/Core/Queue/QueueApiTest.php'
+      - 'tests/Unit/Core/Queue/QueueServiceUnitTest.php'
       - 'tests/integration/QueueDatabaseTransportIntegrationTest.php'
+      - 'tests/integration/fixtures/queue_worker_process.php'
       - 'tests/e2e/queue/**'
   pull_request:
     branches: [develop]
