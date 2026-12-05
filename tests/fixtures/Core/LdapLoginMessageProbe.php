@@ -64,7 +64,11 @@ function db_fetch_row_prepared() {
 	return array('username' => 'someone');
 }
 
-eval(substr($source, $start, $end + 2 - $start));
+$function_file = tempnam(sys_get_temp_dir(), 'cacti_ldap_probe_');
+
+file_put_contents($function_file, "<?php\n" . substr($source, $start, $end + 2 - $start));
+require $function_file;
+unlink($function_file);
 
 $scenarios = array(
 	'search_error' => array(
