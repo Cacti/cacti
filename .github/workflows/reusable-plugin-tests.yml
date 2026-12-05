@@ -21,13 +21,16 @@ on:
         type: string
         required: false
         default: '1.2.x'
+      # No default: a branch would let the scripts change under a caller that
+      # pinned this workflow. Callers pass the commit of their uses: line.
       tools_ref:
-        description: 'Cacti/cacti ref to load tests/tools/plugin-harness and the dependency action from'
+        description: 'Full Cacti/cacti commit SHA to load tests/tools/plugin-harness and the dependency action from; use the commit of the uses: reference'
         type: string
-        required: false
-        default: 'develop'
+        required: true
+      # The default suits 1.2.x (PHP 8.2 and later). develop requires PHP 8.3,
+      # so a caller with a develop cacti_ref must override this list.
       php_versions:
-        description: 'JSON list of PHP versions to test'
+        description: 'JSON list of PHP versions to test; a develop cacti_ref needs PHP 8.3 or later, so override the default'
         type: string
         required: false
         default: '["8.2", "8.3", "8.4", "8.5", "8.6"]'
@@ -126,9 +129,11 @@ jobs:
         env:
           E2E_PREFIX: ${{ inputs.e2e_prefix }}
           COVERAGE_THRESHOLD: ${{ inputs.coverage_threshold }}
+          TOOLS_REF: ${{ inputs.tools_ref }}
         run: |
           set -euo pipefail
           [[ "$PLUGIN_DIR" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "plugin_dir must be a plain directory name"; exit 1; }
+          [[ "$TOOLS_REF" =~ ^[0-9a-f]{40}$ ]] || { echo "tools_ref must be a full commit SHA"; exit 1; }
           [[ -z "$E2E_PREFIX" || "$E2E_PREFIX" =~ ^[A-Z][A-Z0-9_]*$ ]] || { echo "e2e_prefix must be an upper case identifier"; exit 1; }
           awk -v t="$COVERAGE_THRESHOLD" 'BEGIN { exit !(t >= 0 && t <= 100) }' || { echo "coverage_threshold must be between 0 and 100"; exit 1; }
 
@@ -327,6 +332,10 @@ jobs:
 
       # Most of a plugin only runs inside a live Cacti, so whole-file coverage
       # says little. What is enforced is that a change covers the lines it adds.
+      # The gate runs only for pull_request events. Under pull_request_target the
+      # plugin checkout above is the base branch, not the pull request, so there
+      # is no change to measure; running the pull request's code there would
+      # also hand untrusted code a privileged token. Callers use pull_request.
       - name: Enforce coverage of changed lines
         if: github.event_name == 'pull_request'
         working-directory: cacti/plugins/${{ inputs.plugin_dir }}
