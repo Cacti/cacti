@@ -86,6 +86,24 @@ test('shipped schema reports a missing mixed-case column', function () {
 		->and($schema->tables['host'])->not->toContain('KEY');
 });
 
+test('upgrade scripts list the columns they add by literal name', function () {
+	$php = <<<'PHP'
+	db_install_add_column('host', ['name' => 'created', 'type' => 'timestamp']);
+	db_install_add_column($table, ['name' => 'dynamic']);
+	db_install_execute("ALTER TABLE automation_devices ADD COLUMN host_id INT UNSIGNED NOT NULL DEFAULT '0' AFTER network_id");
+	db_install_execute("ALTER TABLE `reports`
+		ADD COLUMN `sched_type` int(10) unsigned NOT NULL default '0' AFTER name,
+		ADD COLUMN run_limit int(10) unsigned default '0' AFTER sched_type");
+	db_install_execute("ALTER TABLE $table ADD COLUMN hash VARCHAR(32) NOT NULL DEFAULT ''");
+	$sql .= ", ADD COLUMN $column $type";
+	db_install_add_column('host', ['name' => 'created', 'type' => 'timestamp']);
+	PHP;
+
+	expect(SchemaRequirements::addedColumns($php))->toBe(['host.created', 'automation_devices.host_id', 'reports.sched_type', 'reports.run_limit'])
+		->and(SchemaRequirements::addedColumns('<?php // nothing'))->toBe([])
+		->and(SchemaRequirements::addedColumns(file_get_contents(dirname(__DIR__, 3) . '/install/upgrades/1_3_0.php')))->toContain('data_template.templates', 'automation_devices.host_id');
+});
+
 test('shipped schema parser accounts for every shipped table', function () {
 	$sql = file_get_contents(dirname(__DIR__, 3) . '/cacti.sql');
 	preg_match_all('/^CREATE TABLE /m', $sql, $tables);

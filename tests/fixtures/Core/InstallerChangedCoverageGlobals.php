@@ -70,7 +70,9 @@ if (!function_exists('unregister_process')) {
 }
 
 if (!function_exists('install_verify_schema_columns')) {
-	function install_verify_schema_columns() {
+	function install_verify_schema_columns($from_version = null, &$drift = []) {
+		$drift = $GLOBALS['cacti_fixture_schema_drift'] ?? [];
+
 		return '';
 	}
 }

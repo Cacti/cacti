@@ -242,6 +242,11 @@ reset_database "$OLD_SCHEMA"
 db_cacti -e "UPDATE version SET cacti = '$SOURCE_VERSION';"
 docker exec -e CACTI_INSTALLER_FAILURE_FIXTURE=1 "$WEB_CONTAINER" php /var/www/html/cacti/tests/e2e/installer_failure_paths.php schema-postcondition
 
+printf 'Scenario: database-only CLI warns about older column drift\n'
+reset_database "$OLD_SCHEMA"
+db_cacti -e "UPDATE version SET cacti = '$SOURCE_VERSION';"
+docker exec -e CACTI_INSTALLER_FAILURE_FIXTURE=1 "$WEB_CONTAINER" php /var/www/html/cacti/tests/e2e/installer_failure_paths.php schema-drift
+
 printf 'Scenario: populated %s installation preserves authentication, templates, plugins and collector state\n' "$SOURCE_VERSION"
 reset_database "$OLD_SCHEMA"
 for collector_db in collector_two collector_three; do

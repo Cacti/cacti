@@ -60,6 +60,35 @@ final readonly class SchemaRequirements {
 		return new self($tables);
 	}
 
+	/**
+	 * List the columns an upgrade script adds by name, as table.column.
+	 *
+	 * Reads db_install_add_column() calls and ALTER TABLE ... ADD COLUMN
+	 * statements whose table and column are literals; names built at run time
+	 * are not listed.
+	 *
+	 * @return list<string>
+	 */
+	public static function addedColumns(string $php) : array {
+		preg_match_all("/db_install_add_column\\(\\s*'([A-Za-z0-9_]+)'\\s*,\\s*\\[\\s*'name'\\s*=>\\s*'([A-Za-z][A-Za-z0-9_-]*)'/", $php, $calls, PREG_SET_ORDER);
+		preg_match_all('/ALTER\\s+TABLE\\s+`?([A-Za-z0-9_]+)`?(.*?)[\'"]\\s*\\)?\\s*;/si', $php, $alters, PREG_SET_ORDER);
+		$added = [];
+
+		foreach ($calls as $call) {
+			$added[] = $call[1] . '.' . $call[2];
+		}
+
+		foreach ($alters as $alter) {
+			preg_match_all('/\\bADD\\s+COLUMN\\s+`?([A-Za-z][A-Za-z0-9_-]*)`?/i', $alter[2], $columns);
+
+			foreach ($columns[1] as $column) {
+				$added[] = $alter[1] . '.' . $column;
+			}
+		}
+
+		return array_values(array_unique($added));
+	}
+
 	/** @param list<array{TABLE_NAME: string, COLUMN_NAME: string}> $columns
 	 * @return list<string>
 	 */

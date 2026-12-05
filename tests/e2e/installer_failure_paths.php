@@ -214,7 +214,8 @@ try {
 	} elseif ($scenario === 'schema-postcondition') {
 		$path           = CACTI_PATH_INSTALL . '/upgrades/1_3_0.php';
 		$backups[$path] = file_get_contents($path);
-		$changed        = preg_replace("/^\\s*db_install_add_column\\('data_template', \\['name' => 'templates'.*\\);\\R/m", '', $backups[$path], 1, $changes);
+		// The migration still names the column, but no longer adds it.
+		$changed        = preg_replace("/^(\\s*)(db_install_add_column\\('data_template', \\['name' => 'templates'.*\\);)$/m", '$1if (false) $2', $backups[$path], 1, $changes);
 		installer_fixture_check($changes === 1 && is_string($changed), 'Schema fixture did not find the template column migration');
 		file_put_contents($path, $changed);
 		$result = (new \Cacti\Installer\CommandRunner())->run([PHP_BINARY, CACTI_PATH_CLI . '/upgrade_database.php', '--forcever=' . $version]);
@@ -223,6 +224,13 @@ try {
 		installer_fixture_check(db_fetch_cell('SELECT cacti FROM version') !== CACTI_VERSION_FULL, 'Incomplete schema advanced to the target version');
 		$report = json_decode((string) read_config_option('maintenance_lastrun_installer_report', true), true);
 		installer_fixture_check(($report['state'] ?? '') === 'failed', 'Missing schema did not preserve failed diagnostics');
+	} elseif ($scenario === 'schema-drift') {
+		// A column the source installation never had, and no migration adds.
+		db_execute('ALTER TABLE automation_devices DROP COLUMN sysUptime');
+		$result = (new \Cacti\Installer\CommandRunner())->run([PHP_BINARY, CACTI_PATH_CLI . '/upgrade_database.php', '--forcever=' . $version]);
+		installer_fixture_check($result['exitCode'] === 0, 'Older column drift blocked the upgrade: ' . implode(PHP_EOL, $result['output']));
+		installer_fixture_check(str_contains(implode(PHP_EOL, $result['output']), 'WARNING: Columns missing since before this upgrade, which no migration adds: automation_devices.sysUptime'), 'CLI did not report the column drift');
+		installer_fixture_check(db_fetch_cell('SELECT cacti FROM version') === CACTI_VERSION_FULL, 'Upgrade with older column drift did not reach the target version');
 	} elseif ($scenario === 'collector-exception') {
 		$path           = CACTI_PATH_LIBRARY . '/installer.php';
 		$backups[$path] = file_get_contents($path);

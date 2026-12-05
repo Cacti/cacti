@@ -2912,6 +2912,11 @@ msgstr ""
 msgid "Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md."
 msgstr ""
 
+#: cli/upgrade_database.php install/functions.php
+#, php-format
+msgid "Columns missing since before this upgrade, which no migration adds: %s"
+msgstr ""
+
 #: cli/upgrade_database.php
 msgid "Unexpected upgrade failure. Preserve the installer report and follow docs/INSTALLER_RECOVERY.md before retrying."
 msgstr ""

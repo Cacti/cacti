@@ -3940,7 +3940,7 @@ class Installer implements JsonSerializable {
 		$missingTables  = array_values(array_diff($requiredTables, $actualTables));
 
 		if ($missingTables === []) {
-			return install_verify_schema_columns();
+			return install_verify_schema_columns($this->mode == Installer::MODE_UPGRADE ? (string) $this->old_cacti_version : null);
 		}
 
 		$failure = __('The Cacti database schema is incomplete. Missing required tables: %s', implode(', ', $missingTables));

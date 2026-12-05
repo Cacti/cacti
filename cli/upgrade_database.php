@@ -203,8 +203,11 @@ try {
 
 		if ($target) {
 			$authentication = [];
+			$drift          = [];
 
-			foreach (['schema' => static fn () : string => install_verify_schema_columns(),
+			foreach (['schema' => static function () use ($old_cacti_version, &$drift) : string {
+				return install_verify_schema_columns($old_cacti_version, $drift);
+			},
 				'authentication'  => static function () use (&$authentication) : string {
 					return install_verify_authentication($authentication);
 				}] as $operation => $verify) {
@@ -224,6 +227,10 @@ try {
 				break;
 			}
 			$warnings = $warnings->withAuthentication($authentication);
+
+			if ($drift !== []) {
+				print 'WARNING: ' . __('Columns missing since before this upgrade, which no migration adds: %s', implode(', ', $drift)) . PHP_EOL;
+			}
 		}
 
 		// Forced replays must preserve a newer installed version on failure.

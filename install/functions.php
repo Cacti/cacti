@@ -1780,8 +1780,19 @@ function install_full_sync() : array {
 	];
 }
 
-/** Verify shipped columns with one metadata query, permitting site/plugin additions. */
-function install_verify_schema_columns() : string {
+/**
+ * Verify shipped columns with one metadata query, permitting site/plugin additions.
+ *
+ * A new installation must have every column cacti.sql declares. An upgrade
+ * must have every column its migrations add; other columns that are missing
+ * were already missing from the source installation, for example tables
+ * created by an old release that its upgrades never extended. Those are logged
+ * as a warning and returned in $drift instead of blocking the upgrade.
+ *
+ * @param string|null  $from_version the version upgraded from, or null for a new installation
+ * @param list<string> $drift        set to the missing columns that do not block, as table.column
+ */
+function install_verify_schema_columns(?string $from_version = null, array &$drift = []) : string {
 	require_once CACTI_PATH_LIBRARY . '/Installer/SchemaRequirements.php';
 	$schema = file_get_contents(CACTI_PATH_BASE . '/cacti.sql');
 
@@ -1802,8 +1813,40 @@ function install_verify_schema_columns() : string {
 	}
 
 	$missing = $required->missing(array_values($columns));
+	$drift   = [];
+
+	if ($from_version !== null && $missing !== []) {
+		$added   = install_upgrade_added_columns($from_version);
+		$drift   = array_values(array_diff($missing, $added));
+		$missing = array_values(array_intersect($missing, $added));
+
+		if ($drift !== []) {
+			log_install_always('', 'WARNING: ' . __('Columns missing since before this upgrade, which no migration adds: %s', implode(', ', $drift)));
+		}
+	}
 
 	return $missing === [] ? '' : __('The Cacti database schema is incomplete. Missing required columns: %s', implode(', ', $missing));
+}
+
+/**
+ * The columns that the migrations after $from_version add, as table.column.
+ *
+ * @return list<string>
+ */
+function install_upgrade_added_columns(string $from_version) : array {
+	global $cacti_version_codes;
+
+	$added = [];
+
+	foreach (array_keys($cacti_version_codes) as $version) {
+		$file = CACTI_PATH_INSTALL . '/upgrades/' . str_replace('.', '_', (string) $version) . '.php';
+
+		if (cacti_version_compare($from_version, (string) $version, '<') && is_file($file)) {
+			$added = [...$added, ...\Cacti\Installer\SchemaRequirements::addedColumns((string) file_get_contents($file))];
+		}
+	}
+
+	return array_values(array_unique($added));
 }
 
 /**
