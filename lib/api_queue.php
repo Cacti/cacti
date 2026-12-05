@@ -732,8 +732,9 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		// The row's own columns already hold the type and delivery policy.
 		unset($headers['type'], $headers['cacti_queue']);
 
-		// A custom serializer may skip the CactiQueueSerializer size check.
-		api_queue_validate_payload_size($body, $stamp->maxPayloadBytes());
+		// A custom serializer may skip the CactiQueueSerializer size check, and
+		// a consumer refuses any body over its own limit, so check both here.
+		api_queue_validate_payload_size($body, min($stamp->maxPayloadBytes(), api_queue_payload_limit()));
 
 		$message_id = api_queue_message_id();
 		$delay      = $envelope->last(CactiQueueDelayStamp::class);
@@ -1379,7 +1380,8 @@ final class CactiQueueWorker {
  *
  * @param string $topic   The routing topic; its first segment is the default queue
  * @param array  $payload JSON-compatible message data
- * @param array  $options queue, priority, max_attempts, correlation_id, max_payload_bytes, delay (seconds)
+ * @param array  $options queue, priority, max_attempts, correlation_id, max_payload_bytes
+ *                        (at most queue_max_payload_bytes), delay (seconds)
  *
  * @return CactiQueueEnvelope The stored envelope with its CactiQueueMessageIdStamp
  */
@@ -1397,7 +1399,8 @@ function api_queue_publish(string $topic, array $payload, array $options = []) :
  */
 function api_queue_dispatch_message(CactiQueueMessageInterface $message, array $options = []) : CactiQueueEnvelope {
 	$queue   = (string) ($options['queue'] ?? api_queue_topic_queue($message->queueTopic()));
-	$stamps  = [new CactiQueueStamp($queue, (int) ($options['priority'] ?? 50), (int) ($options['max_attempts'] ?? 5), api_queue_metadata_value($options, 'correlation_id'), (int) ($options['max_payload_bytes'] ?? 262144))];
+	$limit   = api_queue_payload_limit();
+	$stamps  = [new CactiQueueStamp($queue, (int) ($options['priority'] ?? 50), (int) ($options['max_attempts'] ?? 5), api_queue_metadata_value($options, 'correlation_id'), min($limit, (int) ($options['max_payload_bytes'] ?? $limit)))];
 	$encoded = (new CactiQueueSerializer())->encode(new CactiQueueEnvelope($message));
 
 	api_queue_validate_payload_size((string) $encoded['body'], $stamps[0]->maxPayloadBytes());
