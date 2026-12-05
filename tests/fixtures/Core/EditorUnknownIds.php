@@ -278,6 +278,9 @@ check($trace['filter_host']['id'] === 0 && $trace['existing'] === false, 'unknow
 check($_SESSION['cur_device_id'] === 0 && $trace['lookups'] === [['99999999']], 'unknown device is looked up and not remembered');
 check($trace['filter_label'] === 'Device [new]', 'unknown device is labelled as new');
 
+$trace = open(host_edit(...), ['id' => '99999999'], false);
+check($trace['filter_host']['id'] === 0 && $_SESSION['cur_device_id'] === 0, 'a failed device lookup opens as a new device');
+
 $trace = open(host_edit(...), [], []);
 check($trace['filter_host']['id'] === 0 && !isset($trace['lookups']), 'device without an id opens as a new device');
 
