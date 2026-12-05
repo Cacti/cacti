@@ -163,6 +163,11 @@ for scenario in tree_get_main tree_move_inherit tree_move_node tree_delete_and_s
 	run_php_probe tests/fixtures/tree_device_template_aggregate_probe.php "$tree_device_template_files" "$scenario" > /dev/null
 done
 
+automation_aggregate_report_files='^(automation_graph_rules\.php|aggregate_templates\.php|cli/remove_graphs\.php|tests/fixtures/Core/AutomationAggregateReportDefects\.php)$'
+for mode in pages regex-valid regex-invalid; do
+	run_php_probe tests/fixtures/Core/AutomationAggregateReportDefects.php "$automation_aggregate_report_files" "$mode"
+done
+
 automation_rule_field_files='^((automation_graph_rules|automation_tree_rules)\.php|lib/api_automation\.php|tests/fixtures/Core/AutomationRuleFieldMatrix\.php)$'
 for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
 	run_php_probe tests/fixtures/Core/AutomationRuleFieldMatrix.php "$automation_rule_field_files" "$mode"

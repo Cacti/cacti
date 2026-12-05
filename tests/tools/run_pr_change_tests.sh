@@ -152,6 +152,11 @@ if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/AutomationAggregateReportDefects.php ]]; then
+	for mode in pages regex-valid regex-invalid; do
+		run_probe AutomationAggregateReportDefects.php "automation-aggregate-report-defects-$mode" "$mode"
+	done
+fi
 if [[ -f tests/fixtures/Core/AutomationRuleFieldMatrix.php ]]; then
 	for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
 		run_probe AutomationRuleFieldMatrix.php "automation-rule-fields-$mode" "$mode"

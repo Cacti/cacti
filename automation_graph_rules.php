@@ -959,7 +959,8 @@ function automation_graph_rules() : void {
 		ON agr.snmp_query_id = sq.id
 		LEFT JOIN snmp_query_graph AS sqg
 		ON agr.graph_type_id = sqg.id
-		$sql_where");
+		$sql_where",
+		$sql_params);
 
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows;
