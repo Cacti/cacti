@@ -105,7 +105,10 @@ function cacti_db_session_write(string $id, string $data) : bool {
 				user_agent = VALUES(user_agent),
 				transactions = transactions + 1',
 			[$id, $client_addr, $access, $data, $user_id, $user_agent]);
-	} elseif (str_contains($data, 'ses_user_id')) {
+	} elseif ($data !== '') {
+		// Store a session that holds data before sign-in as well.  The sign-in
+		// page keeps its CSRF token in the session, and the login POST is
+		// refused if that token was never stored.
 		db_execute_prepared('INSERT INTO sessions
 			(id, remote_addr, access, data, user_agent)
 			VALUES (?, ?, ?, ?, ?)
