@@ -60,14 +60,13 @@ function file_hash(array $match) : string {
 
 function file_update(string $cssFile) : void {
 	$fileContents = file($cssFile);
-	$patterns     = [
-		'/(@import url\(\')([^?]*)(\?.*)*(\'\))/' => 'file_hash',
-		'/(@import url\(")([^?]*)(\?.*)*("\))/'   => 'file_hash',
-	];
+	$patterns     = [];
 
-	// bare @import 'file' and @import "file"
-	$patterns['/(@import \')([^?]*)(\?.*)*(\')/'] = 'file_hash';
-	$patterns['/(@import ")([^?]*)(\?.*)*(")/']   = 'file_hash';
+	// @import url('file'), @import url("file"), @import 'file' and @import "file"
+	$patterns['/(@import url\(\')([^?]*)(\?.*)*(\'\))/'] = 'file_hash';
+	$patterns['/(@import url\(")([^?]*)(\?.*)*("\))/']   = 'file_hash';
+	$patterns['/(@import \')([^?]*)(\?.*)*(\')/']        = 'file_hash';
+	$patterns['/(@import ")([^?]*)(\?.*)*(")/']          = 'file_hash';
 
 	$fileUpdated = preg_replace_callback_array($patterns, $fileContents);
 
