@@ -5812,8 +5812,7 @@ function get_dns_from_ip ($ip, $dns, $timeout = 1000) {
 	$data .= "\7in-addr\4arpa\0\0\x0C\0\1";
 
 	/* create UDP socket */
-	$dns_target = cacti_format_ipv6_colon($dns);
-	$handle     = @fsockopen("udp://$dns_target", 53);
+	$handle = @fsockopen("udp://$dns", 53);
 
 	if ($handle === false) {
 		return strtoupper($ip);
@@ -6579,7 +6578,7 @@ function call_remote_data_collector($poller_id, $url, $logtype = 'WEBUI') {
 	$fgc_contextoption = get_default_contextoption();
 	$fgc_context       = stream_context_create($fgc_contextoption);
 
-	return  file_get_contents(get_url_type() . '://' . cacti_format_ipv6_colon($hostname) . $url, false, $fgc_context);
+	return  file_get_contents(get_url_type() .'://' . $hostname . $url, false, $fgc_context);
 }
 
 /**
@@ -7402,7 +7401,6 @@ function get_client_addr() {
 		if (!empty($_SERVER[$header])) {
 			$header_ips = explode(',', $_SERVER[$header]);
 			foreach ($header_ips as $header_ip) {
-				$header_ip = trim($header_ip);
 				if (!empty($header_ip)) {
 					if (!filter_var($header_ip, FILTER_VALIDATE_IP)) {
 						cacti_log('ERROR: Invalid remote client IP Address found in header (' . $header . ').', false, 'AUTH', POLLER_VERBOSITY_DEBUG);
@@ -7510,10 +7508,6 @@ function cacti_ntop($addr) {
 			break;
 		}
 	}
-	if (!is_string($addr) || $addr === '') {
-		return false;
-	}
-
 	return @inet_ntop($addr);
 }
 
@@ -8211,17 +8205,11 @@ function cacti_unserialize($strobj) {
 }
 
 function cacti_format_ipv6_colon($address) {
-	if (strpos($address, '[') !== false) {
+	if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return $address;
 	}
 
-	$ip_only = $address;
-	if (strpos($address, '%') !== false) {
-		$parts   = explode('%', $address, 2);
-		$ip_only = $parts[0];
-	}
-
-	if (!filter_var($ip_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	if (strpos($address, '[') !== false) {
 		return $address;
 	}
 
