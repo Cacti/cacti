@@ -136,13 +136,14 @@ test('a provider that signs a name in as another account clears that account\'s 
 		->and($r['resolved_counted'])->toBe([0 => 4]);
 });
 
-test('a withheld attempt checks what a wrong password would: an enabled account\'s stored hash, else the local provider\'s throw-away hash, and only for a non-empty password', function () {
+test('a withheld attempt checks what a wrong password would: an enabled account\'s stored hash, else the shared throw-away hash at the default cost, and only for a non-empty password', function () {
 	$provider = login_throttle_probe('login-held-provider-wrong');
 
 	expect(login_throttle_probe('login-held-wrong')['hash_checks'])->toBe(['$2y$11$abcdefghijklmnopqrstuu5Sc0tNl0VnNnGh8i7ALf0tKa5U/2KKe'])
 		->and(login_throttle_probe('login-held-wrong')['stored_hash_query'])->toContain("enabled = 'on'")
 		->and($provider['credential_checks'])->toBe(0)
-		->and($provider['hash_checks'])->toBe(['$2y$10$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.'])
+		->and($provider['hash_checks'])->toHaveCount(1)
+		->and(password_get_info($provider['hash_checks'][0])['options']['cost'])->toBe(PASSWORD_BCRYPT_DEFAULT_COST)
 		->and(login_throttle_probe('login-held-empty')['hash_checks'])->toBe([])
 		->and(login_throttle_probe('login-held-empty')['credential_checks'])->toBe(0);
 });

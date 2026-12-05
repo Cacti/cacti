@@ -4362,7 +4362,7 @@ function auth_login_record_failure(string $username, int $dropdown, int $realm) 
  * refused: the same message, the same records (auth_login_record_failure())
  * and a password hash check of the same cost: like the local provider, only
  * for a non-empty password, against an enabled account's stored hash (the
- * result is discarded), otherwise the provider's own throw-away hash.
+ * result is discarded), otherwise auth_throwaway_password_hash().
  *
  * @param string $username The account name as typed.
  * @param string $password The password as typed.
@@ -4376,11 +4376,11 @@ function auth_login_withhold(string $username, string $password, int $dropdown, 
 
 	if (trim($password) != '') {
 		// Check what the local provider checks for a wrong password, and discard
-		// the result: an enabled account's stored hash, otherwise the provider's
-		// throw-away hash of no account's password.
+		// the result: an enabled account's stored hash, otherwise the shared
+		// throw-away hash at the default cost.
 		$stored = (string) db_fetch_cell_prepared("SELECT IF(enabled = 'on', password, '') AS password FROM user_auth WHERE username = ? AND realm = ?", [$username, $realm], 'password', false);
 
-		compat_password_verify($password, $stored !== '' ? $stored : '$2y$10$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.');
+		compat_password_verify($password, $stored !== '' ? $stored : auth_throwaway_password_hash());
 	}
 
 	$error     = true;
