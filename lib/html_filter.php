@@ -60,6 +60,7 @@ class CactiTableFilter {
 	public string $filter_format   = 'modern';
 	public mixed  $inject_content  = false;
 	private bool  $initialized     = false;
+	private bool  $in_page_form    = false;
 	private array $sort_array      = [];
 	private array $button_array    = [];
 	private array $link_array      = [];
@@ -232,6 +233,19 @@ class CactiTableFilter {
 
 		// validate filter variables
 		$this->sanitize_filter_variables();
+
+		/*
+		 * A <form> cannot nest in the one a page opened with form_start(), as
+		 * the editors do: the browser drops the inner start tag, and its end
+		 * tag closes the page's form, leaving the fields after the filter
+		 * outside every form. There the filter fields join the page's form,
+		 * without saved layouts, which would move them into a dialog.
+		 */
+		$this->in_page_form = !empty($GLOBALS['form_open']);
+
+		if ($this->in_page_form) {
+			$this->render_layouts = false;
+		}
 
 		// create the filter for the page
 		$filter = $this->create_filter();
@@ -716,7 +730,9 @@ class CactiTableFilter {
 		}
 
 		if (isset($this->filter_array['rows'])) {
-			print "<form id='" . $this->form_id . "' action='" . html_escape_attr($this->form_action) . "' method='" . $this->form_method . "' class='cactiFilter'>";
+			if (!$this->in_page_form) {
+				print "<form id='" . $this->form_id . "' action='" . html_escape_attr($this->form_action) . "' method='" . $this->form_method . "' class='cactiFilter'>";
+			}
 
 			foreach ($this->filter_array['rows'] as $index => $row) {
 				if ($index > 0 && !$text_appended) {
@@ -743,7 +759,9 @@ class CactiTableFilter {
 				print $this->inject_content;
 			}
 
-			print '</form>' . PHP_EOL;
+			if (!$this->in_page_form) {
+				print '</form>' . PHP_EOL;
+			}
 		}
 
 		html_filter_end_box();
@@ -1193,6 +1211,16 @@ class CactiTableFilter {
 			$refreshMSeconds = grv('refresh') * 1000;
 		}
 
+		// Submitting the page's own form saves it rather than applying the filter.
+		if ($this->in_page_form) {
+			$submitReady = '';
+		} else {
+			$submitReady = "$('#" . $this->form_id . "').submit(function(event) {\n\t\t\t\t" .
+				"event.preventDefault();\n\t\t\t\t" .
+				"$changeFunction;\n\t\t\t" .
+			'});' . PHP_EOL;
+		}
+
 		if ($clickChain != '') {
 			$clickReady = "$('" . $clickChain . "').click(function() {\n\t\t\t\t" .
 				"$changeFunction;\n\t\t\t" .
@@ -1242,11 +1270,7 @@ class CactiTableFilter {
 				clearTimeout(myRefresh);
 			}
 
-			$('#" . $this->form_id . "').submit(function(event) {
-				event.preventDefault();
-				$changeFunction;
-			});
-
+			$submitReady
 			$('#clear').click(function() {
 				$clearFunction;
 			});

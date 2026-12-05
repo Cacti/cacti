@@ -212,6 +212,7 @@ run_php_probe tests/fixtures/Core/DataInputCommand.php '^(data_input\.php|lib/(f
 run_php_probe tests/fixtures/Core/AutomationImportFields.php '^(lib/api_automation\.php|tests/fixtures/Core/AutomationImportFields\.php)'
 run_php_probe tests/fixtures/Core/AuthHardeningMatrix.php '^(auth_2fa\.php|lib/auth\.php|lib/Auth/(LocalAuthLoginProvider|SamlLoginProvider)\.php|tests/fixtures/(Core/AuthHardeningMatrix|AuthProviderHardeningProbe|AuthSecondFactorBootstrap|AuthSecondFactorProbe)\.php)'
 run_php_probe tests/fixtures/Core/FilterActionCoverage.php '^(lib/html_filter\.php|tests/fixtures/Core/FilterActionCoverage\.php)'
+run_php_probe tests/fixtures/Core/FormTargetCoverage.php '^((graphs|links)\.php|lib/(html_filter|html_form)\.php|tests/fixtures/Core/FormTargetCoverage\.php)'
 run_php_probe tests/fixtures/Core/PollerHardening.php '^(poller(_commands)?\.php|tests/fixtures/Core/PollerHardening\.php)'
 run_php_probe tests/Unit/fixtures/document_direction_probe.php '^(include/global_languages\.php|include/top_general_header\.php|lib/auth\.php|tests/Unit/fixtures/(document_direction_probe|i18n_probe_bootstrap)\.php)'
 
