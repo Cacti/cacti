@@ -31,6 +31,8 @@ final class LockProcess {
 
 	private string $output = '';
 
+	private string $errors = '';
+
 	public readonly float $startedAt;
 
 	/**
@@ -168,15 +170,29 @@ final class LockProcess {
 		proc_close($this->process);
 	}
 
+	/**
+	 * What the process wrote to its standard error so far.
+	 */
+	public function errorOutput() : string {
+		$this->read();
+
+		return $this->errors;
+	}
+
 	private function read() : void {
-		foreach ($this->pipes as $pipe) {
+		foreach ($this->pipes as $number => $pipe) {
 			$chunk = stream_get_contents($pipe);
 
 			if ($chunk !== false) {
 				$this->output .= $chunk;
+
+				if ($number === 2) {
+					$this->errors .= $chunk;
+				}
 			}
 		}
 	}
+
 }
 
 /**

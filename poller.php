@@ -215,10 +215,12 @@ if ($poller_run_lock === null) {
 	exit(1);
 }
 
+// A cron start that finds a run still going is routine; a manual --force
+// run that cannot collect is reported as a failure.
 if ($poller_run_lock === false) {
-	poller_run_lock_refused($poller_id);
+	poller_run_lock_refused($poller_id, $force);
 
-	exit(0);
+	exit($force ? 1 : 0);
 }
 
 // install signal handlers for UNIX only

@@ -124,6 +124,16 @@ test('signs of tampering refuse the run without asking the database', function (
 		->and(file_exists($this->base . '/target'))->toBeFalse();
 })->with(['link', 'writable']);
 
+test('a group-writable lock directory leaves the run to the named lock', function () {
+	$server = new NamedLockServer();
+	mkdir($this->dir, 0700);
+	chmod($this->dir, 0770);
+
+	expect(count(run_lock($this, $this->dir, $server)))->toBe(1)
+		->and($server->requests)->toBe([['cacti_main.cacti.run.' . $this->name, 0]])
+		->and(run_lock($this, $this->dir, new NamedLockServer()))->toBeFalse();
+});
+
 test('a run with neither a usable lock directory nor a database is refused', function () {
 	file_put_contents($this->base . '/blocked', 'a file');
 

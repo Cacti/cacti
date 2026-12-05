@@ -3434,20 +3434,26 @@ function cacti_run_lock_alert(string $kind, string $name, string $message, bool 
 /**
  * Reports a poller start refused because an earlier run holds the run lock.
  *
- * A start that finds the previous run still going is normal when a cycle
- * runs long, so it is logged quietly. poller.php records its start once per
- * invocation, and one invocation covers a whole cron interval, so only once
- * the last recorded start is more than two cron (or poller, if longer)
- * intervals old is the running poller probably stuck: a hung poller.php
- * keeps later starts out until it is killed, so that is a warning that also
- * notifies the administrator, at most once an hour.
+ * The refusal is always printed to standard error. A start that finds the
+ * previous run still going is normal when a cycle runs long, so for a cron
+ * start it is logged as a note at medium verbosity; for a manual --force
+ * run it is logged at low verbosity, so an administrator sees it. poller.php
+ * records its start once per invocation, and one invocation covers a whole
+ * cron interval, so only once the last recorded start is more than two cron
+ * (or poller, if longer) intervals old is the running poller probably stuck:
+ * a hung poller.php keeps later starts out until it is killed, so that is a
+ * warning that also notifies the administrator, at most once an hour.
  *
- * @param int $poller_id The data collector.
+ * @param int  $poller_id The data collector.
+ * @param bool $forced    The refused start was a manual --force run.
  */
-function poller_run_lock_refused(int $poller_id) : void {
+function poller_run_lock_refused(int $poller_id, bool $forced = false) : void {
+	$refusal  = sprintf('Poller[%d] is still running from an earlier start, exiting without collecting', $poller_id);
 	$lastrun  = (int) read_config_option('poller_lastrun_' . $poller_id, true);
 	$since    = time() - $lastrun;
 	$interval = max((int) read_config_option('cron_interval', true), (int) read_config_option('poller_interval', true));
+
+	fwrite(STDERR, $refusal . PHP_EOL);
 
 	if ($lastrun > 0 && $since > 2 * $interval) {
 		cacti_run_lock_alert('stuck', 'poller.' . $poller_id, __('WARNING: Poller[%d] has not completed a start for %d seconds because an earlier run is still running.', $poller_id, $since), true);
@@ -3455,7 +3461,7 @@ function poller_run_lock_refused(int $poller_id) : void {
 		return;
 	}
 
-	cacti_log(sprintf('NOTE: Poller[%d] is still running from an earlier start, exiting without collecting', $poller_id), true, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+	cacti_log('NOTE: ' . $refusal, false, 'POLLER', $forced ? POLLER_VERBOSITY_LOW : POLLER_VERBOSITY_MEDIUM);
 }
 
 /**

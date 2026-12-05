@@ -178,14 +178,42 @@ test('a lock directory that is a link is tampering', function () {
 		->and(glob($this->base . '/real/*'))->toBe([]);
 });
 
-test('a lock directory others can write to is tampering, whoever owns it', function (int $mode) {
+test('a lock directory everyone can write to is tampering, whoever owns it', function (int $mode) {
 	mkdir($this->dir, 0700);
 	chmod($this->dir, $mode);
 	$owner = fileowner($this->dir);
 
 	expect(fn () => (new FileBackend($this->dir, $owner + 1, $owner + 2))->claim(Key::named('poller.1'), Mode::Exclusive, Wait::no(), null))
-		->toThrow(LockTampered::class, sprintf('The lock directory "%s" is writable by group or others (mode %o).', $this->dir, $mode));
-})->with([0770, 0707, 0777, 0720, 0702]);
+		->toThrow(LockTampered::class, sprintf('The lock directory "%s" is writable by others (mode %o).', $this->dir, $mode));
+})->with([0707, 0777, 0702]);
+
+test('a group-writable lock directory owned by an expected user is unusable, not tampering', function (int $mode) {
+	mkdir($this->dir, 0700);
+	chmod($this->dir, $mode);
+	$owner = fileowner($this->dir);
+
+	expect(fn () => (new FileBackend($this->dir, $owner, $owner + 2))->claim(Key::named('poller.1'), Mode::Exclusive, Wait::no(), null))
+		->toThrow(LockBackendFailure::class, sprintf('The lock directory "%s" is writable by its group (mode %o); remove that with chmod g-w.', $this->dir, $mode));
+})->with([0770, 0720]);
+
+test('a group-writable lock directory owned by an unexpected user is tampering', function () {
+	mkdir($this->dir, 0700);
+	chmod($this->dir, 0770);
+	$owner = fileowner($this->dir);
+
+	if ($owner === 0) {
+		chown($this->dir, 4321);
+		clearstatcache();
+		$owner = fileowner($this->dir);
+	}
+
+	if ($owner === 0) {
+		test()->markTestSkipped('this file system keeps root as the owner');
+	}
+
+	expect(fn () => (new FileBackend($this->dir, $owner + 1, $owner + 2))->claim(Key::named('poller.1'), Mode::Exclusive, Wait::no(), null))
+		->toThrow(LockTampered::class, 'belongs to uid ' . $owner);
+});
 
 test('a lock directory others can only read is accepted', function () {
 	mkdir($this->dir, 0755);

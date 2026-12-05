@@ -69,7 +69,7 @@ test('a process refuses a lock directory that other users can write to', functio
 
 	expect($holder->wait())->toBe(4)
 		->and($holder->output())->toContain('LockTampered')
-		->and($holder->output())->toContain('is writable by group or others (mode 777)')
+		->and($holder->output())->toContain('is writable by others (mode 777)')
 		->and(glob($this->locks . '/*'))->toBe([]);
 });
 
