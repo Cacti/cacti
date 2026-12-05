@@ -13,7 +13,7 @@
 Description=Cacti Queue Worker (%i)
 # Start after a database server on this host when there is one; Wants= does
 # not fail when neither unit exists, for example with a remote database.
-After=network-online.target mariadb.service mysqld.service
+After=network-online.target mariadb.service mysqld.service mysql.service
 Wants=network-online.target mariadb.service mysqld.service
 
 [Service]
@@ -28,11 +28,13 @@ ExecStart=/usr/bin/php /var/www/html/cacti/cli/queue_worker.php --queue=%i
 Restart=always
 RestartSec=5s
 
-# The whole file system is read-only except Cacti's log and RRD directories.
+# The whole file system is read-only except Cacti's log and RRD directories
+# ('-' skips a directory that does not exist). Add any other directory a
+# queue handler writes to, such as Cacti's cache directory, in a drop-in.
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
-ReadWritePaths=/var/www/html/cacti/log /var/www/html/cacti/rra
+ReadWritePaths=-/var/www/html/cacti/log -/var/www/html/cacti/rra
 ProtectHome=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes

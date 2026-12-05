@@ -66,7 +66,8 @@ it('starts the queue worker after the local database server', function () {
 			->and($units)->toContain('mysqld.service');
 	}
 
-	expect(preg_split('/\s+/', implode(' ', $this->unit['Unit']['After'])))->toContain('network-online.target');
+	expect(preg_split('/\s+/', implode(' ', $this->unit['Unit']['After'])))->toContain('network-online.target')
+		->and(preg_split('/\s+/', implode(' ', $this->unit['Unit']['After'])))->toContain('mysql.service');
 });
 
 it('confines the queue worker with systemd sandboxing', function () {
@@ -88,7 +89,7 @@ it('confines the queue worker with systemd sandboxing', function () {
 		'LockPersonality'         => ['yes'],
 		'RestrictRealtime'        => ['yes'],
 		'RestrictSUIDSGID'        => ['yes'],
-	])->and($service['ReadWritePaths'])->toBe(['/var/www/html/cacti/log /var/www/html/cacti/rra']);
+	])->and($service['ReadWritePaths'])->toBe(['-/var/www/html/cacti/log -/var/www/html/cacti/rra']);
 });
 
 it('leaves executable memory allowed for the PCRE and opcache JIT compilers', function () {
