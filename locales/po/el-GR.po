@@ -13629,6 +13629,16 @@ msgstr "Κλείσιμο"
 msgid "3rd Mouse Button"
 msgstr "3ο κουμπί του ποντικιού"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Σχέδιο"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Εφαρμογή φίλτρου στον πίνακα"

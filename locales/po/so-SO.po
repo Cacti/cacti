@@ -13598,6 +13598,16 @@ msgstr "Xir"
 msgid "3rd Mouse Button"
 msgstr "Badhanka 3aad ee Jiirka"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Qaab"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Ku dabaq shaandhaynta shaxda"

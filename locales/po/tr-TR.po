@@ -13629,6 +13629,16 @@ msgstr "Kapat"
 msgid "3rd Mouse Button"
 msgstr "3. Fare Düğmesi"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Desen"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Tabloya filtre uygula"

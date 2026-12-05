@@ -13598,6 +13598,16 @@ msgstr "Funga"
 msgid "3rd Mouse Button"
 msgstr "Kitufe cha 3 cha Kipanya"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Muundo"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Tekeleza kichujio kwenye jedwali"

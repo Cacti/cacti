@@ -13559,6 +13559,16 @@ msgstr "Padé"
 msgid "3rd Mouse Button"
 msgstr "Bọ́tìnì Kẹta ti Mọ́ọ̀sì"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Àpẹẹrẹ Ìlànà"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Mú àlẹ̀mọ́ ṣiṣẹ́ lórí tábìlì"
