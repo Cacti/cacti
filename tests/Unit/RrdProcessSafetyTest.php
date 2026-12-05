@@ -209,3 +209,320 @@ test('process relaunches are bounded so a persistently failing binary cannot spi
 test('a handle that is not an RRDtool process is never relaunched', function () {
 	expect(rrdtool_process_restart((object) ['alive' => false]))->toBeFalse();
 });
+
+test('a reply ends only at a newline-terminated status line on every platform', function (string $stdout, ?array $expected) {
+	expect(rrdtool_reply_status($stdout))->toBe($expected);
+})->with([
+	'getrusage status after text'          => ["1700000060\nOK u:0.00 s:0.00 r:0.00\n", ['OK u:0.00 s:0.00 r:0.00', 11]],
+	'bare Windows status after text'       => ["1700000060\nOK\n", ['OK', 11]],
+	'bare status with no output'           => ["OK\n", ['OK', 0]],
+	'CRLF terminated status'               => ["1700000060\r\nOK\r\n", ['OK', 12]],
+	'getrusage status after a PNG'         => ["\x89PNG\nIEND\xaeB`\x82OK u:0.01 s:0.00 r:0.02\n", ['OK u:0.01 s:0.00 r:0.02', 13]],
+	'bare Windows status after a PNG'      => ["\x89PNG\nIEND\xaeB`\x82OK\n", ['OK', 13]],
+	'error in place of output'             => ["ERROR: opening 'x.rrd': No such file\n", ["ERROR: opening 'x.rrd': No such file", 0]],
+	'error after earlier lines'            => ["line\nERROR: bad\r\n", ['ERROR: bad', 5]],
+	'PRINT text ending in OK'              => ["PRINT:BOOK\n", null],
+	'PRINT text paused before its newline' => ['PRINT:BOOK', null],
+	'image bytes spelling OK'              => ["\x89PNG\x01OK", null],
+	'status line not yet terminated'       => ["1700000060\nOK u:0.00 s:0.00", null],
+	'ERROR inside a line'                  => ["PRINT:no ERROR: here\n", null],
+	'nothing read yet'                     => ['', null],
+]);
+
+// Native Windows RRDtool sets stdout to binary mode, so LF is expected, but a
+// build or wrapper that leaves stdout in text mode writes CRLF instead.
+test('Windows-shaped replies end only at their complete status line', function (string $stdout, ?array $expected) {
+	expect(rrdtool_reply_status($stdout))->toBe($expected);
+})->with([
+	'CRLF getrusage status after CRLF text' => ["1700000060\r\nOK u:0.00 s:0.00 r:0.00\r\n", ['OK u:0.00 s:0.00 r:0.00', 12]],
+	'bare status with CRLF and no output'   => ["OK\r\n", ['OK', 0]],
+	'CRLF status after a PNG'               => ["\x89PNG\r\n\x1a\nIEND\xaeB`\x82OK\r\n", ['OK', 16]],
+	'error with a drive path and CRLF'      => ["ERROR: opening 'C:/rra/x.rrd': No such file or directory\r\n", ["ERROR: opening 'C:/rra/x.rrd': No such file or directory", 0]],
+	'error after CRLF text'                 => ["1700000060\r\nERROR: bad\r\n", ['ERROR: bad', 12]],
+	'status read up to its CR'              => ["1700000060\r\nOK\r", null],
+	'getrusage status read up to its CR'    => ["OK u:0.00 s:0.00 r:0.00\r", null],
+	'error read up to its CR'               => ["ERROR: bad\r", null],
+	'status with no newline yet'            => ['OK', null],
+	'text then status with no newline yet'  => ["1700000060\r\nOK", null],
+	'PRINT text ending in OK with CRLF'     => ["PRINT:BOOK\r\n", null],
+]);
+
+// Status line shapes that sit one byte inside or outside the accepted character
+// classes: only printable ASCII ends a line of PRINT text, so only a byte
+// outside 0x20-0x7E may sit directly before the OK of an image reply.
+test('the status line character classes stop at their exact boundaries', function (string $stdout, ?array $expected) {
+	expect(rrdtool_reply_status($stdout))->toBe($expected);
+})->with([
+	'control byte before OK'          => ["\x1FOK\n", ['OK', 1]],
+	'DEL before OK'                   => ["\x7FOK\n", ['OK', 1]],
+	'space before OK'                 => ["A OK\n", null],
+	'tilde before OK'                 => ["~OK\n", null],
+	'closing brace before OK'         => ["}OK\n", null],
+	'hyphen before OK'                => ["-OK\n", null],
+	'lowercase ok'                    => ["ok\n", null],
+	'usage tail without its colon'    => ["OK u0.00\n", null],
+	'usage tail with a control byte'  => ["OK u:\x1F\n", null],
+	'usage tail with DEL'             => ["OK u:\x7F\n", null],
+	'usage tail with a high byte'     => ["OK u:\x89\n", null],
+	'usage tail ending in a tilde'    => ["OK u:~\n", ['OK u:~', 0]],
+	'usage tail that is empty'        => ["OK u:\n", ['OK u:', 0]],
+	'ERROR without its colon'         => ["ERROR bad\n", null],
+	'ERROR with an empty message'     => ["ERROR:\n", ['ERROR:', 0]],
+	'ERROR with no space after colon' => ["ERROR:x\n", ['ERROR:x', 0]],
+	'ERROR with a UTF-8 message'      => ["ERROR: caf\xC3\xA9.rrd\n", ["ERROR: caf\xC3\xA9.rrd", 0]],
+	'two carriage returns'            => ["OK\r\r\n", null],
+	'a blank line after the status'   => ["OK\n\n", null],
+	'a blank CRLF line after status'  => ["1700000060\nOK\r\n\r\n", null],
+]);
+
+// PRINT text may also hold tabs and UTF-8 characters, so neither may sit directly
+// before an OK. A PNG ends in its fixed IEND checksum, whose last byte 0x82 is a
+// UTF-8 continuation byte that does not complete a character.
+test('a tab or a complete UTF-8 character before OK is PRINT text, not a status', function (string $stdout, ?array $expected) {
+	expect(rrdtool_reply_status($stdout))->toBe($expected);
+})->with([
+	'tab before OK'                    => ["1.000000\tOK\n", null],
+	'tab before a getrusage status'    => ["1.000000\tOK u:0.00 s:0.00 r:0.00\n", null],
+	'two-byte UTF-8 letter before OK'  => ["caf\xC3\xA9OK\n", null],
+	'three-byte UTF-8 sign before OK'  => ["1.00 \xE2\x82\xACOK\n", null],
+	'four-byte UTF-8 symbol before OK' => ["\xF0\x9F\x98\x80OK\n", null],
+	'PNG checksum before OK'           => ["IEND\xaeB`\x82OK\n", ['OK', 8]],
+	'continuation byte after a letter' => ["\xC3\xA9\x82OK\n", ['OK', 3]],
+	'lead byte with no continuation'   => ["\xC3OK\n", ['OK', 1]],
+	'status after a UTF-8 PRINT line'  => ["caf\xC3\xA9\nOK u:0.00 s:0.00 r:0.00\n", ['OK u:0.00 s:0.00 r:0.00', 6]],
+]);
+
+test('a Windows-shaped reply split at any byte is complete only at its last byte', function (string $reply, array $expected) {
+	// A Windows pipe read returns only what PeekNamedPipe reports as available,
+	// so a reply can arrive cut at any byte.
+	for ($length = 0; $length < strlen($reply); $length++) {
+		expect(rrdtool_reply_status(substr($reply, 0, $length)))->toBeNull();
+	}
+
+	expect(rrdtool_reply_status($reply))->toBe($expected);
+})->with([
+	'text and bare status'     => ["1700000060\nOK\n", ['OK', 11]],
+	'CRLF text and status'     => ["1700000060\r\nOK\r\n", ['OK', 12]],
+	'PNG and bare status'      => ["\x89PNG\r\n\x1a\nIEND\xaeB`\x82OK\n", ['OK', 16]],
+	'CRLF error'               => ["ERROR: opening 'C:/rra/x.rrd': No such file or directory\r\n", ["ERROR: opening 'C:/rra/x.rrd': No such file or directory", 0]],
+	'PRINT text then status'   => ["PRINT:BOOK\nOK u:0.01 s:0.00 r:0.02\n", ['OK u:0.01 s:0.00 r:0.02', 11]],
+]);
+
+/**
+ * Launch a PHP RRDtool double the way __rrd_init() launches RRDtool.
+ *
+ * The double is a PHP script rather than a shell script so the same test runs
+ * on Windows, where proc_open() pipes behave differently from POSIX pipes.
+ *
+ * @param string $script PHP source of the double
+ *
+ * @return array{0: object, 1: string} The process handle and the script path
+ */
+function rrd_php_reply_double(string $script) : array {
+	$path  = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cacti-rrd-double-' . bin2hex(random_bytes(6)) . '.php';
+	$pipes = [];
+
+	file_put_contents($path, $script);
+
+	$handle = proc_open([PHP_BINARY, '-n', $path], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, null, ['bypass_shell' => true]);
+
+	stream_set_blocking($pipes[1], false);
+	stream_set_blocking($pipes[2], false);
+
+	return [(object) [
+		'process'        => $handle,
+		'stdin'          => $pipes[0],
+		'stdout'         => $pipes[1],
+		'stderr'         => $pipes[2],
+		'alive'          => true,
+		'restarts'       => 0,
+		'output_to_term' => false
+	], $path];
+}
+
+test('Windows-shaped replies split across pipe writes stay in step', function () {
+	// Like native Windows RRDtool: a bare OK status, nothing on stderr, and
+	// replies flushed in pieces that cut the status line before its newline.
+	[$process, $script] = rrd_php_reply_double(<<<'PHP'
+<?php
+function send(string $bytes, bool $pause = false) : void {
+	fwrite(STDOUT, $bytes);
+	fflush(STDOUT);
+
+	if ($pause) {
+		usleep(300000);
+	}
+}
+
+while (($line = fgets(STDIN)) !== false) {
+	switch (strtok(trim($line), ' ')) {
+		case 'last':
+			send("1700000060\r\nOK\r", true);
+			send("\n");
+
+			break;
+		case 'graph':
+			send("\x89PNG\r\n\x1a\nIEND\xaeB`\x82O", true);
+			send("K\n");
+
+			break;
+		case 'info':
+			send("filename = \"C:/rra/x.rrd\"\nOK", true);
+			send("\n");
+
+			break;
+		default:
+			send('ERR', true);
+			send("OR: opening 'C:/rra/x.rrd': No such file or directory\r\n");
+	}
+}
+PHP);
+
+	try {
+		$started = microtime(true);
+		$last    = rrdtool_process_command($process, 'last x.rrd', 10.0);
+		$graph   = rrdtool_process_command($process, 'graph -', 10.0);
+		$fail    = rrdtool_process_command($process, 'fetch x.rrd AVERAGE', 10.0);
+		$info    = rrdtool_process_command($process, 'info x.rrd', 10.0);
+		$elapsed = microtime(true) - $started;
+
+		expect($last['success'])->toBeTrue()
+			->and($last['output'])->toBe("1700000060\r\n")
+			->and($graph['success'])->toBeTrue()
+			->and($graph['output'])->toBe("\x89PNG\r\n\x1a\nIEND\xaeB`\x82")
+			->and($fail['success'])->toBeFalse()
+			->and($fail['error'])->toBe("ERROR: opening 'C:/rra/x.rrd': No such file or directory")
+			->and($info['success'])->toBeTrue()
+			->and($info['output'])->toBe("filename = \"C:/rra/x.rrd\"\n")
+			->and($process->alive)->toBeTrue()
+			// Four pauses of 0.3 s; an idle stderr must not hold up a reply.
+			->and($elapsed)->toBeLessThan(5.0);
+	} finally {
+		rrd_close($process);
+		unlink($script);
+	}
+});
+
+/**
+ * Write a scripted RRDtool double that answers each command with a canned reply.
+ *
+ * @param string $body Shell case arms keyed on the command line read from stdin
+ *
+ * @return string Path of the executable script
+ */
+function rrd_reply_framing_binary(string $body) : string {
+	$path = sys_get_temp_dir() . '/cacti-rrd-framing-' . bin2hex(random_bytes(6)) . '.sh';
+
+	file_put_contents($path, "#!/bin/sh\nwhile IFS= read -r command; do\n\tcase \"\$command\" in\n" . $body . "\tesac\ndone\n");
+	chmod($path, 0700);
+
+	return $path;
+}
+
+test('a reply is not complete until its status line is newline terminated', function () {
+	if (PHP_OS_FAMILY === 'Windows') {
+		test()->markTestSkipped('The RRDtool double is a POSIX shell script.');
+	}
+
+	// The first reply pauses after PRINT text ending in "OK"; the second one
+	// fails. Taking the pause as the end of the first reply would hand its
+	// real OK line to the second command and acknowledge a rejected update.
+	$binary = rrd_reply_framing_binary(
+		"\t\tinfo*) printf 'PRINT:BOOK'; sleep 1; printf '\\nOK u:0.00 s:0.00 r:0.00\\n' ;;\n" .
+		"\t\t*) printf 'ERROR: second\\n' ;;\n"
+	);
+
+	set_config_option('path_rrdtool', $binary);
+
+	$process = __rrd_init(false);
+
+	try {
+		$first  = rrdtool_process_command($process, 'info first.rrd', 5.0);
+		$second = rrdtool_process_command($process, 'last second.rrd', 5.0);
+
+		expect($first['success'])->toBeTrue()
+			->and($first['output'])->toBe("PRINT:BOOK\n")
+			->and($second['success'])->toBeFalse()
+			->and($second['error'])->toBe('ERROR: second');
+	} finally {
+		rrd_close($process);
+		unlink($binary);
+	}
+});
+
+test('an OK that ends a partial image is not taken as the reply status', function () {
+	if (PHP_OS_FAMILY === 'Windows') {
+		test()->markTestSkipped('The RRDtool double is a POSIX shell script.');
+	}
+
+	// Image bytes can spell "OK" at a read boundary; the real status follows
+	// the image's last byte with no newline in between.
+	$binary = rrd_reply_framing_binary(
+		"\t\tgraph*) printf '\\211PNG\\001OK'; sleep 1; printf '\\nIEND\\256B`\\202OK u:0.01 s:0.00 r:0.02\\n' ;;\n" .
+		"\t\t*) printf '1700000060\\nOK\\n' ;;\n"
+	);
+
+	set_config_option('path_rrdtool', $binary);
+
+	$process = __rrd_init(false);
+
+	try {
+		$graph = rrdtool_process_command($process, 'graph -', 5.0);
+		$last  = rrdtool_process_command($process, 'last file.rrd', 5.0);
+
+		expect($graph['success'])->toBeTrue()
+			->and($graph['output'])->toBe("\x89PNG\x01OK\nIEND\xaeB`\x82")
+			->and($last['success'])->toBeTrue()
+			->and($last['output'])->toBe("1700000060\n");
+	} finally {
+		rrd_close($process);
+		unlink($binary);
+	}
+});
+
+test('real RRDtool image and text replies stay in step on one pipe', function () {
+	$configured = getenv('RRDTOOL_BINARY');
+	$binary     = $configured !== false ? $configured : trim((string) shell_exec('command -v rrdtool'));
+
+	if ($configured === false && $binary === '') {
+		test()->markTestSkipped('rrdtool is not installed');
+	}
+
+	expect(is_file($binary) && is_executable($binary))->toBeTrue();
+
+	$directory = sys_get_temp_dir() . '/cacti rrd framing ' . bin2hex(random_bytes(6));
+	mkdir($directory, 0700);
+	$rrd = $directory . '/framing.rrd';
+
+	set_config_option('path_rrdtool', $binary);
+
+	$process = __rrd_init(false);
+
+	try {
+		// Relative filenames avoid treating a Windows drive colon as a DEF separator.
+		$cd = rrdtool_process_command($process, 'cd "' . str_replace('\\', '/', $directory) . '"');
+		expect($cd['success'])->toBeTrue();
+
+		$create = rrdtool_process_command($process, 'create framing.rrd --start 1700000000 --step 60 DS:BOOK:GAUGE:120:U:U RRA:AVERAGE:0.5:1:10');
+		$update = rrdtool_process_command($process, 'update framing.rrd 1700000060:1');
+		$graph  = rrdtool_process_command($process, 'graph - --start 1700000000 --end 1700000300 DEF:a=framing.rrd:BOOK:AVERAGE LINE1:a#FF0000 PRINT:a:LAST:BOOK%lf');
+		$last   = rrdtool_process_command($process, 'last framing.rrd');
+		$reject = rrdtool_process_command($process, 'update framing.rrd 1700000060:1');
+
+		expect($create['success'])->toBeTrue()
+			->and($update['success'])->toBeTrue()
+			->and($graph['success'])->toBeTrue()
+			->and($graph['output'])->toContain("\x89PNG")
+			->and($last['output'])->toBe("1700000060\n")
+			->and($reject['success'])->toBeFalse()
+			->and($reject['error'])->toStartWith('ERROR:');
+	} finally {
+		rrd_close($process);
+
+		if (is_file($rrd)) {
+			unlink($rrd);
+		}
+
+		rmdir($directory);
+	}
+});
