@@ -287,7 +287,7 @@ function reports_form_save() {
 		} else {
 			if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_nfilter_request_var('id'), 'reports')) {
 				raise_message('permission_denied');
-				header('Location: reports.php');
+				header('Location: ' . get_reports_page());
 
 				exit;
 			}
@@ -1653,7 +1653,7 @@ function reports_edit() {
 
 		if (!empty($report) && !cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('id'), 'reports')) {
 			raise_message('permission_denied');
-			header('Location: reports.php');
+			header('Location: ' . get_reports_page());
 
 			exit;
 		}

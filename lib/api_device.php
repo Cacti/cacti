@@ -84,6 +84,19 @@ function api_device_remove($device_id) {
 		api_delete_graphs($graphs, 2);
 	}
 
+	/* data sources without a graph are not reached through the graphs */
+	$data_sources = array_rekey(
+		db_fetch_assoc_prepared('SELECT id
+			FROM data_local
+			WHERE host_id = ?',
+			array($device_id)),
+		'id', 'id'
+	);
+
+	if (cacti_sizeof($data_sources)) {
+		api_data_source_remove_multi($data_sources);
+	}
+
 	api_device_cache_crc_update($poller_id);
 
 	/**
@@ -241,6 +254,16 @@ function api_device_remove_multi($device_ids, $delete_type = 2) {
 
 		if ($delete_type == 2) {
 			api_delete_graphs($graphs, $delete_type);
+
+			/* data sources without a graph are not reached through the graphs */
+			$data_sources = array_rekey(
+				db_fetch_assoc('SELECT id
+					FROM data_local
+					WHERE host_id IN (' . $devices_to_delete . ')'),
+				'id', 'id'
+			);
+
+			api_data_source_remove_multi($data_sources);
 		} else {
 			api_data_source_disable_multi($data_sources);
 
