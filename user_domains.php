@@ -638,6 +638,13 @@ function domains() {
 	);
 
 	validate_store_request_vars($filters, 'sess_domains');
+
+	/* the list is read from user_domains alone, so only its columns can sort it */
+	if (!in_array(get_request_var('sort_column'), array('domain_name', 'type', 'defdomain', 'user_id', 'enabled'), true)) {
+		set_request_var('sort_column', 'domain_name');
+		$_SESSION['sess_domains_sort_column'] = 'domain_name';
+	}
+
 	/* ================= input validation ================= */
 
 	if (get_request_var('rows') == '-1') {
@@ -740,7 +747,7 @@ function domains() {
 		" . get_order_string() . "
 		LIMIT " . ($rows*(get_request_var('page')-1)) . ',' . $rows, $params);
 
-	$nav = html_nav_bar('user_domains.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('User Domains'), 'page', 'main');
+	$nav = html_nav_bar('user_domains.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('User Domains'), 'page', 'main');
 
 	form_start('user_domains.php', 'chk');
 
@@ -749,13 +756,13 @@ function domains() {
 	html_start_box('', '100%', '', '3', 'center', '');
 
 	$display_text = array(
-		'domain_name' => array(__('Domain Name'), 'ASC'),
-		'type'        => array(__('Domain Type'), 'ASC'),
-		'defdomain'   => array(__('Default'), 'ASC'),
-		'user_id'     => array(__('Effective User'), 'ASC'),
-		'nosort1'     => array(__('CN FullName'), 'ASC'),
-		'nosort2'     => array(__('CN eMail'), 'ASC'),
-		'enabled'     => array(__('Enabled'), 'ASC'));
+		'domain_name'  => array(__('Domain Name'), 'ASC'),
+		'type'         => array(__('Domain Type'), 'ASC'),
+		'defdomain'    => array(__('Default'), 'ASC'),
+		'user_id'      => array(__('Effective User'), 'ASC'),
+		'nosort1'      => array(__('CN FullName'), 'ASC'),
+		'nosort2'      => array(__('CN eMail'), 'ASC'),
+		'enabled'      => array(__('Enabled'), 'ASC'));
 
 	html_header_sort_checkbox($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), false);
 
