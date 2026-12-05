@@ -268,6 +268,126 @@ foreach ([
 	cld_check('ldap uri ' . $host . ' mode ' . $mode, $GLOBALS['cld_connect'], [$uri]);
 }
 
+// The Ldap class with the directory calls answered by the fixture. A NULL
+// answer in cld_ldap['answers'] stands for the directory returning false.
+const POLLER_VERBOSITY_HIGH = 4;
+const LDAP_OPT_X_TLS_DEMAND = 2;
+const LDAP_ESCAPE_FILTER    = 1;
+const LDAP_ESCAPE_DN        = 2;
+eval('namespace Cacti\Test\CoreLibraryDefects\LDAP; final class Result {}');
+eval('function CactiErrorHandler(...$arguments) { return false; }');
+
+function cld_ldap(string $call, array $arguments) : mixed {
+	$GLOBALS['cld_ldap']['calls'][] = [$call, $arguments];
+
+	return array_key_exists($call, $GLOBALS['cld_ldap']['answers']) ? ($GLOBALS['cld_ldap']['answers'][$call] ?? false) : true;
+}
+function ldap_close(...$arguments) : bool {
+	return cld_ldap('close', $arguments);
+}
+function ldap_bind(...$arguments) : bool {
+	return cld_ldap('bind', $arguments);
+}
+function ldap_search(...$arguments) : mixed {
+	return cld_ldap('search', $arguments);
+}
+function ldap_first_entry(...$arguments) : mixed {
+	return cld_ldap('first_entry', $arguments);
+}
+function ldap_get_dn(...$arguments) : mixed {
+	return cld_ldap('get_dn', $arguments);
+}
+function ldap_compare(...$arguments) : mixed {
+	return cld_ldap('compare', $arguments);
+}
+function ldap_get_entries(...$arguments) : mixed {
+	return cld_ldap('get_entries', $arguments);
+}
+function ldap_errno(...$arguments) : int {
+	return 0x31;
+}
+function ldap_error(...$arguments) : string {
+	return 'Invalid credentials';
+}
+function ldap_escape(string $value, string $ignore = '', int $flags = 0) : string {
+	return $value;
+}
+function cacti_debug_backtrace(...$arguments) : string {
+	return '';
+}
+function cacti_session_close() : void {
+}
+function cacti_session_start() : void {
+}
+
+$ldap_file = dirname(__DIR__, 3) . '/lib/ldap.php';
+require \cacti_fixture_source_region($ldap_file, '/^(abstract class LdapError \{\n.*?^\}\n)/ms', __NAMESPACE__);
+require \cacti_fixture_source_region($ldap_file, '/^(class Ldap \{\n.*?^\}\n)/ms', __NAMESPACE__);
+
+/** Run one Ldap method against a connected directory and return its result and the calls it made. */
+function cld_ldap_run(string $method, array $properties, array $answers) : array {
+	$GLOBALS['cld_ldap'] = ['calls' => [], 'answers' => $answers];
+	$ldap                = new Ldap();
+
+	foreach ($properties as $name => $value) {
+		$ldap->{$name} = $value;
+	}
+
+	(function () : void {
+		$this->connection = ['ldap_conn' => new \stdClass(), 'output' => []];
+	})->call($ldap);
+
+	$result = $ldap->{$method}();
+	$left   = (fn () => $this->connection)->call($ldap);
+	$calls  = array_column($GLOBALS['cld_ldap']['calls'], 0);
+	restore_error_handler();
+
+	return [$result, $calls, $left, $GLOBALS['cld_ldap']['calls']];
+}
+
+// Group membership by user lookup: the DN the directory returns is compared,
+// and a failed search, a missing entry or a missing DN never reaches it.
+$group = ['dn' => 'uid=<username>,dc=example', 'username' => 'jane', 'password' => 'secret', 'group_require' => true, 'group_member_type' => 2, 'group_dn' => 'cn=ops', 'group_attrib' => 'member'];
+
+[$result, $calls, , $raw] = cld_ldap_run('Authenticate', $group, ['search' => new LDAP\Result(), 'first_entry' => 'entry', 'get_dn' => 'uid=jane,ou=people,dc=example', 'compare' => true]);
+cld_check('group lookup compares the found DN', [$result['error_num'], $calls, $raw[4][1][3]], [0, ['bind', 'search', 'first_entry', 'get_dn', 'compare', 'close'], 'uid=jane,ou=people,dc=example']);
+
+[$result, $calls] = cld_ldap_run('Authenticate', $group, ['search' => new LDAP\Result(), 'first_entry' => 'entry', 'get_dn' => null]);
+cld_check('group lookup without a DN is refused', [$result['error_num'], $calls], [8, ['bind', 'search', 'first_entry', 'get_dn', 'close']]);
+
+[$result, $calls, , $raw] = cld_ldap_run('Authenticate', $group, ['search' => null, 'compare' => true]);
+cld_check('group lookup after a failed search compares the username', [$result['error_num'], $calls, $raw[2][1][3]], [0, ['bind', 'search', 'compare', 'close'], 'jane']);
+
+// Search closes the connection on the bind-only and missing-credential returns.
+[$result, $calls, $left] = cld_ldap_run('Search', ['dn' => 'uid=<username>,dc=example', 'username' => 'jane', 'mode' => 0], []);
+cld_check('bind-only search closes the connection', [$result['error_num'], $result['dn'], $calls, $left], [0, 'uid=jane,dc=example', ['close'], []]);
+
+[$result, $calls, $left] = cld_ldap_run('Search', ['username' => 'jane', 'mode' => 2], []);
+cld_check('specific search without credentials closes the connection', [$result['error_num'], $calls, $left], [16, ['close'], []]);
+
+// Search reads the entry count only when the directory returned one.
+foreach ([
+	'one user'     => [['count' => 1, '0' => ['dn' => 'uid=jane,dc=example']], 0, 'uid=jane,dc=example'],
+	'two users'    => [['count' => 2], 13, ''],
+	'no count'     => [[], 15, ''],
+	'failed entry' => [null, 15, ''],
+] as $label => [$entries, $error, $dn]) {
+	[$result] = cld_ldap_run('Search', ['username' => 'jane', 'mode' => 1, 'search_filter' => '(uid=<username>)'], ['search' => new LDAP\Result(), 'get_entries' => $entries]);
+	cld_check('search ' . $label, [$result['error_num'], $result['dn']], [$error, $dn]);
+}
+
+// Getcn returns each requested attribute that has a name, matched case-insensitively.
+$entry = ['count' => 1, 0 => ['displayname' => [0 => 'Jane Doe']]];
+
+foreach ([
+	'name and missing mail' => [['displayName', 'mail'], ['displayName' => 'Jane Doe', 'mail' => '']],
+	'no name attribute'     => [['', 'mail'], ['mail' => '']],
+	'no attributes'         => [[], []],
+] as $label => [$cn, $expected]) {
+	[$result] = cld_ldap_run('Getcn', ['username' => 'jane', 'mode' => 1, 'cn' => $cn], ['search' => new LDAP\Result(), 'get_entries' => $entry]);
+	cld_check('getcn ' . $label, [$result['error_num'], $result['cn']], [0, $expected]);
+}
+
 if ($failures) {
 	throw new RuntimeException(implode("\n", $failures));
 }

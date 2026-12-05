@@ -10508,29 +10508,12 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 		$time = ($hours > 0 ? '-' : '+') . abs($hours) . ':' . substr('00' . $remaining, -2);
 
 		if ($zone === false) {
-			// Zones for the browser offsets that are not whole hours, keyed by
-			// minutes east of UTC as the browser sends them. Some offsets exist
-			// only in one season, so a zone is used only while its offset is the
-			// browser offset.
-			$zones = [
-				-570 => ['Pacific/Marquesas'],
-				-210 => ['America/St_Johns'],
-				-150 => ['America/St_Johns'],
-				210  => ['Asia/Tehran'],
-				270  => ['Asia/Kabul'],
-				330  => ['Asia/Kolkata'],
-				345  => ['Asia/Kathmandu'],
-				390  => ['Asia/Yangon'],
-				525  => ['Australia/Eucla'],
-				570  => ['Australia/Darwin'],
-				630  => ['Australia/Adelaide', 'Australia/Lord_Howe'],
-				765  => ['Pacific/Chatham'],
-				825  => ['Pacific/Chatham'],
-			];
-
+			// Use the first zone PHP knows whose offset at this moment is the browser
+			// offset; there is no Etc/GMT zone for these offsets and some of them exist
+			// only during daylight saving time
 			$now = new \DateTimeImmutable('@' . time());
 
-			foreach ($zones[(int) $gmt_offset] ?? [] as $name) {
+			foreach (\DateTimeZone::listIdentifiers() as $name) {
 				if ((new \DateTimeZone($name))->getOffset($now) === (int) $gmt_offset * 60) {
 					$zone = $name;
 
