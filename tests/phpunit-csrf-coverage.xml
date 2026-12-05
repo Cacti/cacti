@@ -6,18 +6,23 @@
 	<source>
 		<include>
 			<file>../lib/csrf.php</file>
+			<directory suffix=".php">../lib/Csrf</directory>
 		</include>
     </source>
     <testsuites>
         <testsuite name="CSRF coverage">
+            <file>Unit/Security/Csrf/AuthTransitionRotatesCsrfTest.php</file>
+            <file>Unit/Security/Csrf/Base64UrlTest.php</file>
             <file>Unit/Security/Csrf/CactiCsrfGuardLegacyTest.php</file>
             <file>Unit/Security/Csrf/CactiCsrfGuardTest.php</file>
             <file>Unit/Security/Csrf/CactiCsrfRewriteTest.php</file>
             <file>Unit/Security/Csrf/CsrfBootstrapOrderTest.php</file>
             <file>Unit/Security/Csrf/CsrfFacadeTest.php</file>
+            <file>Unit/Security/Csrf/CsrfNoSymfonyTest.php</file>
             <file>Unit/Security/Csrf/CsrfScriptAssetTest.php</file>
-            <file>Unit/Security/Csrf/CsrfVendorTest.php</file>
             <file>Unit/Security/Csrf/CsrfSecretNotTrackedTest.php</file>
+            <file>Unit/Security/Csrf/SessionSecretStoreTest.php</file>
+            <file>Unit/Security/Csrf/TokenManagerTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

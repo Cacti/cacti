@@ -157,6 +157,9 @@ if [[ -f tests/fixtures/Core/RealtimeDocumentShell.php ]]; then
 		run_probe RealtimeDocumentShell.php "realtime-shell-$mode-rtl-unsupported" "$mode" he-IL modern
 	done
 fi
+if [[ -f tests/fixtures/Core/CsrfNativeCoverage.php ]]; then
+	run_probe CsrfNativeCoverage.php csrf-native
+fi
 if [[ -f tests/fixtures/Core/TableColumnSizing.php ]]; then
 	case_number=0
 	for request in '{}' '{"action":"go"}' '{"action":"change","tab":"devices"}' '{"action":"reset","report":"summary"}' '{"action":"edit"}'; do
