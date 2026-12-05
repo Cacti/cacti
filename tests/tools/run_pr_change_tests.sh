@@ -68,6 +68,9 @@ fi
 if [[ -f tests/fixtures/Core/Rrd/AggregateCdefDefs.php ]]; then
 	run_probe Rrd/AggregateCdefDefs.php aggregate-cdef-defs
 fi
+if [[ -f tests/fixtures/Core/LibraryHelpersCoverage.php ]]; then
+	run_probe LibraryHelpersCoverage.php library-helpers-no-vendor no-vendor
+fi
 for fixture in PackageArchive PackageDiffBoundary PackageRepositoryWorkspace PackageImportFileStatus; do
 	run_probe "$fixture.php" "$fixture"
 done
@@ -276,6 +279,11 @@ fi
 run_probe ThemeGraphPalette.php theme-graph-palette
 run_probe DbSessionWrite.php db-session-write
 
+for fixture in LibraryHelpersCoverage AggregateLibraryCoverage SchedulerLibraryCoverage ExportLibraryCoverage ImportLibraryCoverage UtilityLibraryCoverage; do
+	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
+		run_probe "$fixture.php" "$fixture"
+	fi
+done
 run_probe LibraryDataUpdates.php library-data-updates
 library_coverage="$coverage_dir/library-regressions"
 mkdir -p "$library_coverage"
