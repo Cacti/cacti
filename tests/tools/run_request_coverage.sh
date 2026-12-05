@@ -274,6 +274,8 @@ run_php_probe include/vendor/bin/pest '^(lib/(api_device|poller|utility)\.php|te
 run_php_probe include/vendor/bin/pest '^(cli/copy_user\.php|tests/Unit/Security/Auth/CopyUserCliPasswordTest\.php)$' \
 	--configuration=tests/phpunit.xml tests/Unit/Security/Auth/CopyUserCliPasswordTest.php
 run_php_probe tests/fixtures/Core/AuthPermissionScopeMatrix.php '^(lib/auth\.php|lib/Auth/LdapLoginProvider\.php|tests/fixtures/Core/AuthPermissionScopeMatrix\.php)$'
+run_php_probe tests/fixtures/Core/AccountEmailTemplates.php '^((auth_resetpassword|user_admin)\.php|lib/HtmlSanitizer/.*\.php|tests/fixtures/Core/AccountEmailTemplates\.php)$'
+run_php_probe tests/fixtures/Core/MailerTextPart.php '^(lib/functions\.php|tests/fixtures/Core/MailerTextPart\.php)$'
 
 basic_auth_logout_files='^(logout\.php|lib/(auth|functions)\.php|tests/fixtures/Core/BasicAuthLogoutProbe\.php)$'
 for scenario in validate menu-basic menu-basic-off menu-builtin menu-guest logout-link logout-post logout-confirm logout-bare slo timeout; do

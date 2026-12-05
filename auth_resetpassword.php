@@ -85,7 +85,7 @@ switch ($action) {
 
 				$search = ['<CACTIURL>', '<USERNAME>', '<PWDRESETLINK>'];
 
-				$body = str_replace($search, $replacement, read_config_option('secnotify_chpass_message'));
+				$body = \Cacti\HtmlSanitizer\FragmentPolicy::AccountEmail->renderTemplate((string) read_config_option('secnotify_chpass_message'), array_combine($search, $replacement));
 
 				send_mail($user['email_address'], null, read_config_option('secnotify_chpass_subject'), $body, [], [],  true);
 				cacti_log(sprintf('NOTE: Reset password request for user %s from IP %s', $user['username'], get_client_addr()), false, 'SYSTEM');

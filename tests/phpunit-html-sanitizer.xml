@@ -12,5 +12,12 @@
         <testsuite name="HTML sanitizer unit">
             <directory suffix="Test.php">Unit/HtmlSanitizer</directory>
         </testsuite>
+        <testsuite name="Behaviour">
+            <directory suffix="Test.php">Behaviour/HtmlSanitizer</directory>
+        </testsuite>
+        <!-- Needs the disposable stack of tests/e2e/html_sanitizer_docker.sh; skipped without it. -->
+        <testsuite name="HTML sanitizer integration">
+            <file>integration/HtmlSanitizerPageIntegrationTest.php</file>
+        </testsuite>
     </testsuites>
 </phpunit>

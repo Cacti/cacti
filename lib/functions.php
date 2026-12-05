@@ -7198,6 +7198,11 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 
 	if ($body_text == '') {
 		$body_text = strip_tags(str_ireplace($brs, "\n", $body));
+
+		// Text derived from an HTML body must not show its character references.
+		if ($html) {
+			$body_text = html_entity_decode($body_text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		}
 	}
 
 	if ($wordwrap > 0) {

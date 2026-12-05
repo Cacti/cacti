@@ -4785,7 +4785,8 @@ function auth_display_custom_error_message(string $message) : void {
 	$auth_method = read_config_option('auth_method');
 
 	if ($auth_method == AUTH_METHOD_BASIC) {
-		$custom_message = read_config_option('basic_auth_fail_message');
+		// Documented as text or HTML: keep its formatting, never active content.
+		$custom_message = \Cacti\HtmlSanitizer\FragmentPolicy::LoginFailureMessage->render((string) read_config_option('basic_auth_fail_message'));
 	} else {
 		$custom_message = '';
 	}

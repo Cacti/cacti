@@ -14,6 +14,8 @@ $argv = isset($argv[2]) ? [$argv[0], '1', $argv[1], $argv[2]] : [$argv[0], '0'];
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__, 2) . '/Unit/fixtures/i18n_probe_bootstrap.php';
+// Production pages load the Composer autoloader in include/global.php.
+require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
 
 function document_shell_assert(bool $condition, string $message) : void {
 	if (!$condition) {
