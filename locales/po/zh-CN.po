@@ -13597,6 +13597,16 @@ msgstr "关闭"
 msgid "3rd Mouse Button"
 msgstr "鼠标第三个按钮"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "模式"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "将过滤器应用于表"

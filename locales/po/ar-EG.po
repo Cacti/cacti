@@ -13754,6 +13754,16 @@ msgstr "إغلاق"
 msgid "3rd Mouse Button"
 msgstr "زر الماوس الثالث"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "طراز، مثال، نموذج، غرار"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "تطبيق مرشح لجدول"

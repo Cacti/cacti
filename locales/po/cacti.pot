@@ -13582,6 +13582,14 @@ msgstr ""
 msgid "3rd Mouse Button"
 msgstr ""
 
+#: lib/html.php
+msgid "Better"
+msgstr ""
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr ""

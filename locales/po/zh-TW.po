@@ -13580,6 +13580,16 @@ msgstr "關閉"
 msgid "3rd Mouse Button"
 msgstr "第三個鼠標按鈕"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "樣式"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "將過濾器應用於表格"

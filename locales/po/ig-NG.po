@@ -13559,6 +13559,16 @@ msgstr "Mechie"
 msgid "3rd Mouse Button"
 msgstr "Bọtịnụ Maụsụ nke 3"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Ụkpụrụ"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Tinye nzacha na tebụl"

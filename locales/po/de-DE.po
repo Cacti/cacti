@@ -13669,6 +13669,16 @@ msgstr "Schließen"
 msgid "3rd Mouse Button"
 msgstr "3. Maustaste"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Muster"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Filter auf Tabelle anwenden"
