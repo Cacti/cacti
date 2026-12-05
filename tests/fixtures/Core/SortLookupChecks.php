@@ -388,6 +388,11 @@ function db_fetch_assoc_prepared(string $sql, array $params) : array {
 	return [];
 }
 
+// the tree view itself is open to the fixture user; the checks below are on the resolved tree
+function is_view_allowed(string $view = 'show_tree') : bool {
+	return $view === 'show_tree';
+}
+
 function is_tree_allowed(int $tree_id) : bool {
 	$GLOBALS['fixture_checked'][] = $tree_id;
 
