@@ -34,6 +34,7 @@ login_post() {
 	csrf=$("${DC[@]}" exec -T cacti-master php /var/www/html/tests/e2e/docker/probes/extract_csrf.php /tmp/ldap_form || true)
 	if [ -z "$csrf" ]; then
 		echo "FAIL: could not extract __csrf_magic token from index.php" >&2
+		"${DC[@]}" exec -T cacti-master head -c 1500 /tmp/ldap_form >&2 || true
 		exit 1
 	fi
 
@@ -101,13 +102,20 @@ LDIF
 TLS
 "${DC[@]}" exec -T openldap cat /container/run/service/slapd/assets/certs/e2e-ca.crt \
 	| "${DC[@]}" exec -T -u root cacti-master sh -c 'mkdir -p /etc/ldap && cat > /etc/ldap/cacti-e2e-ca.crt && echo "TLS_CACERT /etc/ldap/cacti-e2e-ca.crt" > /etc/ldap/ldap.conf'
-"${DC[@]}" exec -T cacti-master apachectl -k graceful 2>/dev/null
+"${DC[@]}" exec -T cacti-master apachectl -k graceful
+web_ready=0
 for _ in $(seq 1 30); do
 	if "${DC[@]}" exec -T cacti-master curl -fsS -o /dev/null http://127.0.0.1/index.php; then
+		web_ready=1
 		break
 	fi
 	sleep 1
 done
+if [ "$web_ready" -ne 1 ]; then
+	echo "FAIL: index.php did not answer after the graceful Apache restart" >&2
+	"${DC[@]}" logs --tail 40 cacti-master >&2 || true
+	exit 1
+fi
 
 # LDAP debug logging records the URI each sign-in connects to.
 db "INSERT INTO settings (name, value) VALUES ('ldap_debug', 'on') ON DUPLICATE KEY UPDATE value='on';"
