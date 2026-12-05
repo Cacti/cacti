@@ -5,8 +5,6 @@ on:
     branches: [develop]
     paths: &queue-paths
       - '.github/workflows/queue-api-coverage.yml'
-      - 'composer.json'
-      - 'composer.lock'
       - 'cacti.sql'
       - 'cli/queue_admin.php'
       - 'cli/queue_worker.php'
