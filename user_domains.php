@@ -314,7 +314,7 @@ function domain_edit() {
 
 	if (!isempty_request_var('domain_id')) {
 		$domain = db_fetch_row_prepared('SELECT * FROM user_domains WHERE domain_id = ?', array(get_request_var('domain_id')));
-		$header_label = __esc('User Domain [edit: %s]', $domain['domain_name']);
+		$header_label = cacti_sizeof($domain) ? __esc('User Domain [edit: %s]', $domain['domain_name']) : __('User Domain [new]');
 	} else {
 		$header_label = __('User Domain [new]');
 	}
@@ -740,7 +740,7 @@ function domains() {
 		" . get_order_string() . "
 		LIMIT " . ($rows*(get_request_var('page')-1)) . ',' . $rows, $params);
 
-	$nav = html_nav_bar('user_user_domains.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('User Domains'), 'page', 'main');
+	$nav = html_nav_bar('user_domains.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('User Domains'), 'page', 'main');
 
 	form_start('user_domains.php', 'chk');
 
@@ -749,13 +749,13 @@ function domains() {
 	html_start_box('', '100%', '', '3', 'center', '');
 
 	$display_text = array(
-		'domain_name'  => array(__('Domain Name'), 'ASC'),
-		'type'         => array(__('Domain Type'), 'ASC'),
-		'defdomain'    => array(__('Default'), 'ASC'),
-		'user_id'      => array(__('Effective User'), 'ASC'),
-		'cn_full_name' => array(__('CN FullName'), 'ASC'),
-		'cn_email'     => array(__('CN eMail'), 'ASC'),
-		'enabled'      => array(__('Enabled'), 'ASC'));
+		'domain_name' => array(__('Domain Name'), 'ASC'),
+		'type'        => array(__('Domain Type'), 'ASC'),
+		'defdomain'   => array(__('Default'), 'ASC'),
+		'user_id'     => array(__('Effective User'), 'ASC'),
+		'nosort1'     => array(__('CN FullName'), 'ASC'),
+		'nosort2'     => array(__('CN eMail'), 'ASC'),
+		'enabled'     => array(__('Enabled'), 'ASC'));
 
 	html_header_sort_checkbox($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), false);
 

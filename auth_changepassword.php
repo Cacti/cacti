@@ -286,12 +286,14 @@ if (isset_request_var('ref')) {
 	} elseif (!isset($ref_parts['host'])) {
 		$value = true;
 	} elseif (isset($ref_parts['host'])) {
-		$server_addr = $_SERVER['SERVER_ADDR'];
-		if (!filter_var($_SERVER['SERVER_NAME'], FILTER_VALIDATE_IP)) {
-			$server_info = dns_get_record($_SERVER['SERVER_NAME'], DNS_ANY);
-			$server_ref  = gethostbyname($ref_parts['host']);
+		$server_addr = $_SERVER['SERVER_ADDR'] ?? '';
+		$server_name = trim((string) ($_SERVER['SERVER_NAME'] ?? ''), '[]');
+		$ref_host    = trim((string) $ref_parts['host'], '[]');
+		if (!filter_var($server_name, FILTER_VALIDATE_IP)) {
+			$server_info = dns_get_record($server_name, DNS_A | DNS_AAAA);
+			$server_ref  = gethostbyname($ref_host);
 
-			if ($server_ref != $server_addr) {
+			if ($server_addr === '' || $server_ref != $server_addr) {
 				$valid = false;
 			}
 
@@ -306,14 +308,17 @@ if (isset_request_var('ref')) {
 					} elseif (isset($record['ip']) && $record['ip'] == $server_addr) {
 						$valid = true;
 						break;
+					} elseif (isset($record['ipv6']) && $server_addr !== '' && @inet_pton($record['ipv6']) === @inet_pton($server_addr)) {
+						$valid = true;
+						break;
 					}
 				}
 			}
 		} else {
-			$server_ip   = gethostbyname($_SERVER['SERVER_NAME']);
-			$server_ref  = gethostbyname($ref_parts['host']);
-			if ($server_ip == $server_ref) {
+			if ($server_name === $ref_host || (@inet_pton($server_name) !== false && @inet_pton($server_name) === @inet_pton($ref_host))) {
 				$valid = true;
+			} else {
+				$valid = false;
 			}
 		}
 	} else {
@@ -350,9 +355,9 @@ if (isset_request_var('ref')) {
 $skip_current = (empty($user['password']));
 
 if ($skip_current) {
-	$title_message = __('Please enter your current password and your new<br>Cacti password.');
-} else {
 	$title_message = __('Please enter your new Cacti password.');
+} else {
+	$title_message = __('Please enter your current password and your new<br>Cacti password.');
 }
 ?>					<p><?php print $title_message;?></p>
 				</div>
