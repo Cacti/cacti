@@ -87,13 +87,18 @@ try {
 		`taskname` varchar(40) NOT NULL DEFAULT '',
 		`taskid` int(10) unsigned NOT NULL DEFAULT 0,
 		`timeout` int(10) unsigned DEFAULT 300,
-		`connection_id` bigint(20) unsigned NOT NULL DEFAULT 0,
 		`started` timestamp NOT NULL DEFAULT current_timestamp(),
 		`last_update` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00',
 		PRIMARY KEY (`pid`,`tasktype`,`taskname`,`taskid`),
 		KEY `tasktype` (`tasktype`),
 		KEY `id` (`id`)
 	) ENGINE=MEMORY");
+
+	// The legacy table has the columns this branch ships; only the engine and the keys change.
+	preg_match('/CREATE TABLE `?processes`? \(.*?;\n/s', file_get_contents($root . '/cacti.sql'), $shipped);
+	preg_match_all('/^\s*`(\w+)`\s/m', $shipped[0] ?? '', $shipped_columns);
+	$legacy_columns = $pdo->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = SCHEMA() AND TABLE_NAME = 'processes' ORDER BY ORDINAL_POSITION")->fetchAll(PDO::FETCH_COLUMN);
+	check($legacy_columns === $shipped_columns[1], 'The legacy table columns differ from cacti.sql: ' . implode(', ', $legacy_columns));
 
 	// Two rows for one task, which the old key allowed, and one unrelated row.
 	$gone_first  = exited_pid();
