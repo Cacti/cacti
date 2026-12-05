@@ -217,7 +217,10 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 					$error     = true;
 					$error_msg = __('Access Denied! User account locked.');
 					cacti_session_destroy();
-					cacti_session_start(true);
+
+					/* regenerating needs an active session, which the destroy just ended */
+					cacti_session_start();
+					cacti_session_regenerate();
 				}
 
 				if ($error && $auth_method == 2) {
