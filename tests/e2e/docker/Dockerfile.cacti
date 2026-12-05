@@ -9,6 +9,7 @@ RUN apt-get update \
         rrdtool \
         snmp \
         snmpd \
+        socat \
         libsnmp-dev \
         default-mysql-client \
         openssl \

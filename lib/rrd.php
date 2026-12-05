@@ -98,19 +98,24 @@ function __rrd_proxy_init($logopt = 'WEBLOG') {
 	$terminator = "_EOT_\r\n";
 	$encryption = true;
 
-	$rrdp_socket = @socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
+	if (read_config_option('rrdp_load_balancing') == 'on') {
+		$rrdp_id     = rand(1, 2);
+		$rrdp_server = ($rrdp_id == 1) ? read_config_option('rrdp_server') : read_config_option('rrdp_server_backup');
+		$rrdp_port   = ($rrdp_id == 1) ? read_config_option('rrdp_port') : read_config_option('rrdp_port_backup');
+	} else {
+		$rrdp_id     = 1;
+		$rrdp_server = read_config_option('rrdp_server');
+		$rrdp_port   = read_config_option('rrdp_port');
+	}
+
+	$socket_family = filter_var(trim((string) $rrdp_server, '[]'), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? AF_INET6 : AF_INET;
+	$rrdp_socket   = @socket_create($socket_family, SOCK_STREAM, SOL_TCP);
 	if ($rrdp_socket === false) {
 		cacti_log('CACTI2RRDP ERROR: Unable to create socket to connect to RRDtool Proxy Server', false, $logopt, POLLER_VERBOSITY_LOW);
 		return false;
 	}
 
-	if ( read_config_option('rrdp_load_balancing') == 'on' ) {
-		$rrdp_id = rand(1,2);
-		$rrdp = @socket_connect($rrdp_socket, (($rrdp_id == 1 ) ? read_config_option('rrdp_server') : read_config_option('rrdp_server_backup')), (($rrdp_id == 1 ) ? read_config_option('rrdp_port') : read_config_option('rrdp_port_backup')) );
-	} else {
-		$rrdp_id = 1;
-		$rrdp = @socket_connect($rrdp_socket, read_config_option('rrdp_server'), read_config_option('rrdp_port'));
-	}
+	$rrdp = @socket_connect($rrdp_socket, trim((string) $rrdp_server, '[]'), $rrdp_port);
 
 	if ($rrdp === false) {
 		/* log entry ... */
@@ -2105,7 +2110,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 				$graph_item['cdef_cache'] = '';
 				$graph_items[$j]['cdef_cache'] = '';
 			} else {
-				$cdef = get_cdef($graph_item['cdef_id']);
+				$cdef = get_cdef($graph_item['cdef_id']) ?? '';
 
 				$graph_item['cdef_cache'] = $cdef;
 				$graph_items[$j]['cdef_cache'] = $cdef;

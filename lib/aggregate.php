@@ -671,7 +671,7 @@ function aggregate_cdef_totalling($_new_graph_id, $_graph_item_sequence, $_total
 	foreach ($_cdefs as $_cdef) {
 		$cdefs[$_cdef['id']]['id'] = $_cdef['id'];
 		$cdefs[$_cdef['id']]['name'] = $_cdef['name'];
-		$cdefs[$_cdef['id']]['cdef_text'] = get_cdef($_cdef['id']);
+		$cdefs[$_cdef['id']]['cdef_text'] = get_cdef($_cdef['id']) ?? '';
 	}
 
 	# add pseudo CDEF for CURRENT_DATA_SOURCE, in case CDEF=NONE
