@@ -671,6 +671,8 @@ function form_actions() : void {
 }
 
 function form_save() : void {
+	csrf_require_post();
+
 	if (isrv('save_component_template')) {
 		$redirect_back = false;
 

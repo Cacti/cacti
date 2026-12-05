@@ -31,6 +31,10 @@ use Cacti\Auth\LoginProviderFactory;
 
 set_default_action();
 
+if (in_array(grv('action'), ['perm_remove'], true)) {
+	csrf_require_post();
+}
+
 $group_actions = [
 	1 => __('Delete'),
 	2 => __('Copy'),
@@ -522,6 +526,8 @@ function form_actions() : void {
 }
 
 function form_save() : void {
+	csrf_require_post();
+
 	global $settings_user;
 
 	if (isrv('save_component_group')) {

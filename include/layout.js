@@ -2958,12 +2958,21 @@ function cactiIsPostActionUrl(href) {
 		"lock",
 		"unlock",
 		"set_host_sort",
-		"set_branch_sort"
+		"set_branch_sort",
+		"tree_up",
+		"tree_down"
 	],
 	"links.php": [
 		"delete_page",
-		"ajax_dnd"
+		"ajax_dnd",
+		"move_page_up",
+		"move_page_down"
 	],
+	"automation_graph_rules.php": ["qedit"],
+	"automation_snmp.php": ["item_movedown", "item_moveup", "item_remove", "ajax_dnd"],
+	"cdef.php": ["item_movedown", "item_moveup", "item_remove", "ajax_dnd"],
+	"color_templates.php": ["item_movedown", "item_moveup", "item_remove", "ajax_dnd"],
+	"vdef.php": ["item_movedown", "item_moveup", "item_remove", "ajax_dnd"],
 	"reports.php": [
 		"send",
 		"remove_history",
