@@ -37,6 +37,18 @@ test('Scenario: cacti_csv_safe() still sees a formula behind leading NUL or vert
 	expect(\CsvSecurityHardeningTest\cacti_csv_safe("\0-1.5"))->toBe("\0-1.5");
 });
 
+test('Scenario: cacti_csv_safe() still sees a formula behind a leading form feed, no-break space or byte-order mark', function () {
+	expect(\CsvSecurityHardeningTest\cacti_csv_safe("\f=1+1"))->toBe("'\f=1+1");
+	expect(\CsvSecurityHardeningTest\cacti_csv_safe("\u{00A0}=1+1"))->toBe("'\u{00A0}=1+1");
+	expect(\CsvSecurityHardeningTest\cacti_csv_safe("\u{FEFF}=1+1"))->toBe("'\u{FEFF}=1+1");
+	expect(\CsvSecurityHardeningTest\cacti_csv_safe("\u{FEFF}\u{00A0}\f @SUM(1)"))->toBe("'\u{FEFF}\u{00A0}\f @SUM(1)");
+	expect(\CsvSecurityHardeningTest\cacti_csv_safe("\u{00A0}-1.5"))->toBe("\u{00A0}-1.5");
+	// Whole characters are skipped, not single bytes: U+00BB is C2 BB, two bytes
+	// that also occur in the no-break space and the byte-order mark.
+	expect(\CsvSecurityHardeningTest\cacti_csv_safe("\u{00BB}=1"))->toBe("\u{00BB}=1");
+	expect(\CsvSecurityHardeningTest\cacti_csv_safe("\u{00A0}plain"))->toBe("\u{00A0}plain");
+});
+
 /**
  * Write the given rows with cacti_csv_write_row() and return the raw bytes.
  */

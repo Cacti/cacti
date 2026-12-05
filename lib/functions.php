@@ -8947,8 +8947,21 @@ function cacti_csv_safe($value) {
 	$value = (string)$value;
 
 	// Strip leading whitespace and control characters that spreadsheets
-	// skip before a formula-start trigger (OWASP CSV injection).
-	$trimmed = ltrim($value, " \t\n\r\0\x0B");
+	// skip before a formula-start trigger (OWASP CSV injection): the ASCII
+	// ones, then whole UTF-8 no-break spaces and byte-order marks, which are
+	// matched as complete sequences so other characters keep their bytes.
+	$trimmed = $value;
+
+	do {
+		$before  = $trimmed;
+		$trimmed = ltrim($trimmed, " \t\n\r\0\x0B\f");
+
+		foreach (array("\xC2\xA0", "\xEF\xBB\xBF") as $prefix) {
+			if (strncmp($trimmed, $prefix, strlen($prefix)) === 0) {
+				$trimmed = (string)substr($trimmed, strlen($prefix));
+			}
+		}
+	} while ($trimmed !== $before);
 
 	if (is_numeric($trimmed)) {
 		return $value;
