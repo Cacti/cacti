@@ -1026,7 +1026,7 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
 
 	// A select drawn before form_start(), as on the action confirmation pages,
 	// has no form to name; form="" would detach it from the form it is printed in.
-	$form = ($form_id != '' ? ' form="' . $form_id . '"' : '');
+	$form = ($form_id != '' ? ' form="' . htmle($form_id) . '"' : '');
 
 	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . $form . '>';
 
