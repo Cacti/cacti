@@ -426,6 +426,44 @@ for (const [file, html, selector, pseudo, property, expected] of [
 	});
 }
 
+// Midwinter radio switches and range sliders stay reachable and visibly focused from the keyboard.
+async function prepareMidwinterControls(page: Page, html: string) {
+	await page.setContent(`<!DOCTYPE html><html data-theme-color="dark"><body><button id="start">Start</button>${html}</body></html>`);
+	await installThemeCss(page, 'include/themes/midwinter/css/pre/colors.css');
+	await installThemeCss(page, 'include/themes/midwinter/css/media/core.css');
+	await page.locator('#start').focus();
+}
+
+test('midwinter radio switches hide the native input but keep it in the tab order', async ({ page }) => {
+	await prepareMidwinterControls(page, "<label class='radioSwitch'><input type='radio' id='mode_1' name='mode' value='1'><span class='radioSlider radioRound'></span></label>" +
+		"<label class='radioLabelWanted' for='mode_1'>One</label>");
+	const input = page.locator('#mode_1');
+	// display: none would take the input out of the tab order.
+	expect(await input.evaluate(element => {
+		const style = getComputedStyle(element);
+		return [style.display === 'none', style.opacity, style.width, style.height];
+	})).toEqual([false, '0', '0px', '0px']);
+	await page.keyboard.press('Tab');
+	await expect(input).toBeFocused();
+	await page.keyboard.press('Space');
+	await expect(input).toBeChecked();
+});
+
+test('midwinter range sliders show a focus ring for keyboard focus', async ({ page }) => {
+	await prepareMidwinterControls(page, "<input type='range' id='zoom' min='50' max='100' value='75'>");
+	const range = page.locator('#zoom');
+	await page.keyboard.press('Tab');
+	await expect(range).toBeFocused();
+	expect(await range.evaluate(element => {
+		const style = getComputedStyle(element);
+		const probe = document.body.appendChild(document.createElement('span'));
+		probe.style.color = 'var(--border-color-highlight)';
+		const highlight = getComputedStyle(probe).color;
+		probe.remove();
+		return [element.matches(':focus-visible'), style.outlineStyle, style.outlineWidth, style.outlineColor === highlight];
+	})).toEqual([true, 'solid', '2px', true]);
+});
+
 for (const width of [700, 900, 1100]) {
 	test(`Midwinter responsive table rules have an explicit root at width ${width}`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
