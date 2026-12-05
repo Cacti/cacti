@@ -11,20 +11,42 @@
 
 [Unit]
 Description=Cacti Queue Worker (%i)
-After=network.target
+# Start after a database server on this host when there is one; Wants= does
+# not fail when neither unit exists, for example with a remote database.
+After=network-online.target mariadb.service mysqld.service
+Wants=network-online.target mariadb.service mysqld.service
 
 [Service]
 Type=simple
-# Match User and Group to the account that runs Cacti (apache on RHEL, www-data on Debian);
-# override them with a systemd drop-in instead of editing this template.
+# Match User and Group to the account that runs Cacti (apache on RHEL, www-data on Debian),
+# and the paths below to the Cacti installation. Override them with a systemd drop-in
+# (systemctl edit cacti-queue@.service) instead of editing this template; a drop-in
+# that moves Cacti must also replace ReadWritePaths (set it empty first, then list the new paths).
 User=apache
 Group=apache
 ExecStart=/usr/bin/php /var/www/html/cacti/cli/queue_worker.php --queue=%i
 Restart=always
 RestartSec=5s
+
+# The whole file system is read-only except Cacti's log and RRD directories.
 NoNewPrivileges=yes
 PrivateTmp=yes
-ProtectSystem=full
+ProtectSystem=strict
+ReadWritePaths=/var/www/html/cacti/log /var/www/html/cacti/rra
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+# MemoryDenyWriteExecute is not set: PHP's PCRE JIT (pcre.jit, on by default)
+# and an enabled opcache JIT need writable executable memory.
 
 [Install]
 WantedBy=multi-user.target
