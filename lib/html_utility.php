@@ -923,8 +923,8 @@ function get_filter_request_var(string $name, int $filter = FILTER_VALIDATE_INT,
 					$value = '';
 				}
 			} elseif ($filter == FILTER_VALIDATE_IS_REGEX) {
-				if (is_ui_encoded_filter($_REQUEST[$name])) {
-					$_REQUEST[$name] = base64_decode($_REQUEST[$name], true);
+				if (is_ui_encoded_filter((string) get_nfilter_request_var($name))) {
+					$_REQUEST[$name] = mb_convert_encoding(base64_decode($_REQUEST[$name], true), 'UTF-8');
 				}
 
 				$valid = validate_is_regex($_REQUEST[$name]);
@@ -1183,8 +1183,8 @@ function validate_store_request_vars(array $filters, string $sess_prefix = '') :
 				} elseif (isempty_request_var($variable)) {
 					$value = '';
 				} elseif ($options['filter'] == FILTER_VALIDATE_IS_REGEX) {
-					if (is_ui_encoded_filter($_REQUEST[$variable])) {
-						$_REQUEST[$variable] = base64_decode($_REQUEST[$variable], true);
+					if (is_ui_encoded_filter((string) get_nfilter_request_var($variable))) {
+						$_REQUEST[$variable] = mb_convert_encoding(base64_decode($_REQUEST[$variable], true), 'UTF-8');
 					}
 					$valid = validate_is_regex($_REQUEST[$variable]);
 
