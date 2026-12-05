@@ -40,3 +40,11 @@ test('host.php passes explicit escape parameter to fputcsv() without PHP 8.4+ de
 
 	expect($deprecations)->toBe([]);
 });
+
+test('host_export() strips SNMP credentials before writing CSV', function () {
+	$hostSrc = (string) file_get_contents(dirname(__DIR__, 3) . '/host.php');
+
+	expect($hostSrc)->toContain("\$credentials = ['snmp_community' => true, 'snmp_password' => true, 'snmp_priv_passphrase' => true];");
+	expect($hostSrc)->toContain('array_keys(array_diff_key($hosts[0], $credentials))');
+	expect($hostSrc)->toContain('$h = array_diff_key($h, $credentials);');
+});

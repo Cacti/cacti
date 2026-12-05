@@ -16,4 +16,5 @@ test('host.php must pass explicit escape to fputcsv() (Mutation Protection)', fu
 	$hostSrc = (string) file_get_contents(dirname(__DIR__, 2) . '/host.php');
 
 	expect($hostSrc)->not->toMatch('/fputcsv\([^,]+,[^,)]+\)/');
+	expect($hostSrc)->toContain('array_diff_key($h, $credentials)');
 });

@@ -643,12 +643,16 @@ function host_export() : void {
 	header('Content-type: application/excel');
 	header('Content-Disposition: attachment; filename=cacti-devices-' . time() . '.csv');
 
+	/* the SNMP credentials of the devices are not part of the export */
+	$credentials = ['snmp_community' => true, 'snmp_password' => true, 'snmp_priv_passphrase' => true];
+
 	if (cacti_sizeof($hosts)) {
-		$columns = array_keys($hosts[0]);
+		$columns = array_keys(array_diff_key($hosts[0], $credentials));
 
 		is_resource($stdout) && fputcsv($stdout, $columns, ',', '"', '\\');
 
 		foreach ($hosts as $h) {
+			$h = array_diff_key($h, $credentials);
 			// Flatten embedded newlines as the previous export format did, then
 			// prefix any leading character that a spreadsheet would treat as a
 			// formula so device data round-trips as literal text.
