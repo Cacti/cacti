@@ -37,7 +37,7 @@ function cdef_boost_callers() : array {
 	return $results ??= cdef_boost_fixture('CdefBoostCallers.php');
 }
 
-test('rrdtool_function_graph() builds a graph whose item uses a CDEF without items without a deprecation', function () {
+test('rrdtool_function_graph() builds a graph whose item uses a deleted CDEF without a deprecation', function () {
 	$graph = cdef_boost_fixture('RrdGraphCdefCaller.php');
 
 	expect($graph['cdef_queries'])->toBe([5])

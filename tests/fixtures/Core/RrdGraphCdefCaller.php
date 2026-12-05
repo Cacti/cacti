@@ -2,8 +2,9 @@
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 /* Runs the unchanged rrdtool_function_graph() for one graph whose single item uses
- * a CDEF without items, with fake database rows, and prints the deprecations it
- * raised and the RRDtool command it built as JSON. */
+ * a CDEF that no longer exists, so the real get_cdef() returns null, with fake
+ * database rows, and prints the deprecations it raised and the RRDtool command it
+ * built as JSON. */
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
 	exit;
@@ -82,7 +83,7 @@ function db_fetch_row_prepared($sql, $params = [], $log = true) {
 
 function db_fetch_assoc_prepared($sql, $params = [], $log = true) {
 	if (strpos($sql, 'SELECT gti.id AS graph_templates_item_id') !== false) {
-		/* one LINE1 item using CDEF 5, which has no items */
+		/* one LINE1 item using CDEF 5, which has been deleted */
 		return [[
 			'graph_templates_item_id' => 70, 'cdef_id' => 5, 'vdef_id' => 0, 'text_format' => 'Total', 'value' => '',
 			'hard_return' => '', 'consolidation_function_id' => 1, 'graph_type_id' => GRAPH_ITEM_TYPE_LINE1, 'gprint_text' => '%8.2lf %s',
@@ -100,8 +101,7 @@ function db_fetch_assoc_prepared($sql, $params = [], $log = true) {
 }
 
 function db_fetch_cell_prepared($sql, $params = [], $column = '', $log = true) {
-	/* CDEF 5 exists but has no items */
-	return strpos($sql, 'FROM cdef') !== false ? 5 : '';
+	return '';
 }
 
 function db_fetch_cell($sql, $column = '', $log = true) {
@@ -130,9 +130,11 @@ require_once $root . '/lib/rrd.php';
 $deprecations = [];
 
 set_error_handler(function ($severity, $message, $file, $line) use (&$deprecations) {
-	if ($severity === E_DEPRECATED) {
-		$deprecations[] = basename($file) . ':' . $line . ': ' . $message;
+	if ($severity !== E_DEPRECATED) {
+		return false;
 	}
+
+	$deprecations[] = basename($file) . ':' . $line . ': ' . $message;
 
 	return true;
 });
