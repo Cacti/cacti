@@ -7566,6 +7566,37 @@ function cacti_csv_safe($value) {
 }
 
 /**
+ * cacti_csv_write_row - writes a single RFC-4180 CSV row after applying
+ * spreadsheet formula protection to each cell via cacti_csv_safe().
+ *
+ * @param resource $handle Open stream resource to write the CSV row to.
+ * @param array    $fields Raw field values for the row.
+ *
+ * @return int|false Bytes written by fputcsv(), or false on failure.
+ */
+function cacti_csv_write_row($handle, array $fields) {
+	if (!is_resource($handle)) {
+		return false;
+	}
+
+	$safe = array();
+
+	foreach ($fields as $field) {
+		if ($field === null) {
+			$safe[] = '';
+		} else {
+			$safe[] = (string) cacti_csv_safe($field);
+		}
+	}
+
+	if (PHP_VERSION_ID >= 70400) {
+		return fputcsv($handle, $safe, ',', '"', '');
+	}
+
+	return fputcsv($handle, $safe);
+}
+
+/**
  * cacti_input_string_is_safe - guard against shell metacharacters smuggled
  *   into a data_input.input_string template. The placeholder syntax is
  *   <field_name>, never <;rm -rf /;>, so any character outside a placeholder

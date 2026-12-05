@@ -786,10 +786,15 @@ function color_export() {
 		header('Content-type: application/csv');
 		header('Content-Disposition: attachment; filename=colors.csv');
 
-		print '"name","hex"' . "\n";
+		$stdout = fopen('php://output', 'w');
+		if ($stdout !== false) {
+			cacti_csv_write_row($stdout, array('name', 'hex'));
 
-		foreach($colors as $color) {
-			print '"' . str_replace('"', '""', cacti_csv_safe($color['name'])) . '","' . str_replace('"', '""', cacti_csv_safe($color['hex'])) . '"' . "\n";
+			foreach ($colors as $color) {
+				cacti_csv_write_row($stdout, array($color['name'], $color['hex']));
+			}
+
+			fclose($stdout);
 		}
 	}
 }
