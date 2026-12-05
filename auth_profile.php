@@ -783,10 +783,10 @@ function settings_javascript() : void {
 		function clearUserSettings() {
 			$('#clear_settings').blur();
 
-			postUrl({
+			loadUrl({
 				url: 'auth_profile.php?action=clear_user_settings',
 				redirect: 'auth_profile.php?newtheme=1',
-			}, { __csrf_magic: csrfMagicToken });
+			});
 		}
 
 		function clearPrivateData() {
@@ -904,7 +904,7 @@ function settings_javascript() : void {
 										resetOptions.redirect = 'auth_profile.php?action=edit';
 									}
 
-									postUrl(resetOptions, { __csrf_magic: csrfMagicToken });
+									loadUrl(resetOptions);
 								}
 							});
 						},
