@@ -176,11 +176,16 @@ test('a row left by the previous lock implementation is honoured until it expire
 		->and($backend->release($key))->toBeTrue();
 });
 
-test('one claim statement on MariaDB takes a free row, keeps a held one and takes over a lapsed one', function (string $assignment) {
+test('one claim statement takes a free row, keeps a held one and takes over a lapsed one', function (string $assignment) {
 	lock_integration_requires('database');
 	$pdo     = lock_test_pdo();
 
 	if ($assignment === 'simultaneous') {
+		// SIMULTANEOUS_ASSIGNMENT is a MariaDB sql_mode; MySQL rejects it.
+		if (!str_contains(strtolower((string) $pdo->getAttribute(PDO::ATTR_SERVER_VERSION)), 'mariadb')) {
+			test()->markTestSkipped('SIMULTANEOUS_ASSIGNMENT is MariaDB only');
+		}
+
 		$pdo->exec("SET SESSION sql_mode = CONCAT(@@sql_mode, ',SIMULTANEOUS_ASSIGNMENT')");
 	}
 
@@ -222,7 +227,8 @@ test('the database backend creates its table on a real server, but not inside a 
 
 	expect($backend->claim($key, Mode::Exclusive, Wait::no(), null))->not->toBeNull()
 		->and($backend->holds($key))->toBeTrue()
-		->and($pdo->query('SHOW CREATE TABLE cacti_locks_it')->fetchColumn(1))->toContain('`key_expiration` int(10) unsigned NOT NULL');
+		// MySQL 8.0.19 and later report integer types without a display width.
+		->and($pdo->query('SHOW CREATE TABLE cacti_locks_it')->fetchColumn(1))->toMatch('/`key_expiration` int(\(10\))? unsigned NOT NULL/');
 
 	$backend->release($key);
 	$pdo->exec('DROP TABLE cacti_locks_it');
