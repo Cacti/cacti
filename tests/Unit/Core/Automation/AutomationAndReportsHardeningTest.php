@@ -315,7 +315,12 @@ describe('automation templates, tree rules, and query counting', function () use
 
 		expect($body)->not->toContain('$suggested_vals')
 			->and($body)->toContain("\$suggested_values[\$graph_template_id]['custom_data']")
-			->and($body)->toContain('create_complete_graph_from_template($graph_template_id, $host_id, [], $suggested_values)');
+			->and($body)->toContain('automation_create_graph($host_id, $graph_template_id, [], $suggested_values)');
+
+		// automation_create_graph() serializes creation per device and forwards the same values
+		$create = automation_reports_function_body($apiSource, 'function automation_create_graph(');
+
+		expect($create)->toContain('create_complete_graph_from_template($graph_template_id, $host_id, $snmp_query_array, $suggested_values,');
 	});
 
 	it('scopes automation_match_rule_items cleanup by rule_type in automation_change_tree_rule_leaf_type()', function () use ($apiSource) {
