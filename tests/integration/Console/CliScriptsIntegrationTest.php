@@ -291,6 +291,7 @@ describe('poller.php', function (): void {
 		[['--help'], 'usage: poller.php'],
 		[['-h'], 'Exit status:'],
 		[['-H'], 'Exit status:'],
+		[['-h'], 'Stopped by SIGTERM or SIGINT'],
 		[['-v'], 'Cacti Main Poller, Version'],
 		[['-V'], 'Cacti Main Poller, Version'],
 		[['--version'], 'Cacti Main Poller, Version'],
