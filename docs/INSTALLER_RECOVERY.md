@@ -9,9 +9,13 @@ For a source checkout, select the supported PHP and Node versions through
 production Composer dependencies, checks their platform requirements, and
 builds the locked frontend assets. Run preparation before deploying the tree;
 the web-server account does not need write access to application code.
-The shared installer preflight checks the PHP runtime, extensions, installed
-package versions, Composer platform check, autoloader, required dependency entry
-points, and core frontend assets.
+The shared installer preflight checks the PHP runtime, extensions, the version
+and directory of every package in `composer.lock`, Composer's platform check,
+the autoloader, and core frontend assets. A vendor tree installed with
+`--ignore-platform-reqs` has no platform check; when everything else matches
+`composer.lock` the preflight reports this as a warning, because the platform
+requirements of the locked packages were then not verified. Run
+`composer check-platform-reqs --no-dev` in that case.
 CLI and web must both pass in their own PHP environment.
 
 Before approving the upgrade plan:
@@ -48,9 +52,16 @@ compatibility, and synchronization of each enabled collector. Completion warning
 identify collectors requiring manual full synchronization, LDAP Login Providers
 with no server, and enabled users whose login realm has no provider. Those users
 cannot log in until the provider or realm is repaired; the upgrade itself still
-completes. Unreadable provider parameters stop the upgrade before the version is
-advanced. A successful schema check does not establish external LDAP/IdP or
-remote database availability.
+completes. Unreadable provider parameters stop the upgrade; `cli/upgrade_database.php`
+does so before the version is advanced. A successful schema check does not
+establish external LDAP/IdP or remote database availability.
+
+The schema check requires every column that the migrations of the upgrade add.
+A column missing from a table the upgrade did not extend, for example one that an
+old release created without it and no later migration adds, was already missing
+before the upgrade. It is logged, and printed by `cli/upgrade_database.php`, as a
+warning naming `table.column`, and does not stop the upgrade. A new installation
+still requires every column in `cacti.sql`.
 
 The installer retains its latest bounded report in `maintenance_lastrun_installer_report`,
 outside the temporary installer settings. Administrators with the installer
