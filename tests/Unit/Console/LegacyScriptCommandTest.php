@@ -80,6 +80,18 @@ it('hands over every word but the command name, wherever the name stands', funct
 	'own --help'       => [['probe:run', '--help'], ['--help']],
 ]);
 
+it('gives the script the console\'s input, and nothing when the console has none', function (): void {
+	$command = new LegacyScriptCommand('echo_input:run', 'echo_input', console_fixture_root());
+	$typed   = Stream::memory();
+	$empty   = Stream::memory();
+
+	$command->dispatch([], new Console($typed, Stream::memory(), Stream::memory("first line\nsecond line\n")));
+	$command->dispatch([], new Console($empty, Stream::memory()));
+
+	expect($typed->contents())->toBe("first line\nsecond line\n")
+		->and($empty->contents())->toBe('');
+});
+
 it('runs the script in the caller\'s directory', function (): void {
 	$cwd = getcwd();
 	chdir(sys_get_temp_dir());

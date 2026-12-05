@@ -51,6 +51,15 @@ final class Stream {
 		return $line === false ? null : rtrim($line, "\r\n");
 	}
 
+	/**
+	 * The open stream itself, to hand to a child process.
+	 *
+	 * @return resource
+	 */
+	public function resource(): mixed {
+		return $this->resource;
+	}
+
 	public function isTerminal(): bool {
 		return $this->terminal ?? stream_isatty($this->resource);
 	}
