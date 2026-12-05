@@ -13630,6 +13630,16 @@ msgstr "Sluiten"
 msgid "3rd Mouse Button"
 msgstr "3e muisknop"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Patroon"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Filter toepassen op tabel"
