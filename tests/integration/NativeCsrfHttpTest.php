@@ -14,7 +14,7 @@
 
 /*
  * The native CSRF guard against an installed Cacti behind Apache and PHP-FPM
- * with database sessions.  Every request goes through the real pages: the
+ * with file sessions.  Every request goes through the real pages: the
  * login form, color.php's edit form, and its save handler.
  *
  * CACTI_CSRF_IT_URL      base URL of the stack under test, e.g. http://web/cacti

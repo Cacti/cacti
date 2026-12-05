@@ -24,6 +24,6 @@ final class InvalidTokenLifetime extends \InvalidArgumentException implements Cs
 	 * @param int $lifetime The rejected lifetime in seconds.
 	 */
 	public static function fromSeconds(int $lifetime): self {
-		return new self(sprintf('A CSRF token lifetime must be at least one second, %d given', $lifetime));
+		return new self(sprintf('A CSRF token lifetime must be between one second and one week, %d given', $lifetime));
 	}
 }

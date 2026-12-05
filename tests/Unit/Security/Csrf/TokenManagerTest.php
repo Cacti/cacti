@@ -195,7 +195,7 @@ test('a token issued slightly ahead of this server clock is accepted', function 
 
 test('a lifetime below one second is refused', function (int $lifetime) {
 	expect(fn () => csrf_test_manager(null, $lifetime))
-		->toThrow(InvalidTokenLifetime::class, 'at least one second');
+		->toThrow(InvalidTokenLifetime::class, 'between one second and one week');
 
 	try {
 		csrf_test_manager(null, $lifetime);
@@ -203,10 +203,11 @@ test('a lifetime below one second is refused', function (int $lifetime) {
 		expect($error)->toBeInstanceOf(CsrfException::class)
 			->and($error)->toBeInstanceOf(InvalidArgumentException::class);
 	}
-})->with([0, -1]);
+})->with([0, -1, TokenManager::MAX_LIFETIME + 1, PHP_INT_MAX]);
 
-test('a one second lifetime is allowed', function () {
-	expect(csrf_test_manager(null, 1)->lifetime())->toBe(1);
+test('the shortest and longest lifetimes are allowed', function () {
+	expect(csrf_test_manager(null, 1)->lifetime())->toBe(1)
+		->and(csrf_test_manager(null, TokenManager::MAX_LIFETIME)->lifetime())->toBe(604800);
 });
 
 test('the system clock reports the current time', function () {
@@ -367,5 +368,6 @@ test('the payload signs the intent and issue time with the session secret', func
 test('the documented defaults hold', function () {
 	expect(TokenManager::DEFAULT_LIFETIME)->toBe(7200)
 		->and(TokenManager::CLOCK_SKEW)->toBe(60)
+		->and(TokenManager::MAX_LIFETIME)->toBe(604800)
 		->and(TokenManager::VERSION)->toBe('ct1');
 });

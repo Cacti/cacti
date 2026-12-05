@@ -9,10 +9,14 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'include/csrf.php'
+      - 'include/global.php'
+      - 'include/session.php'
       - 'lib/auth.php'
       - 'lib/csrf.php'
       - 'lib/Csrf/**'
       - 'tests/Behaviour/Csrf/**'
+      - 'tests/fixtures/Csrf*.php'
+      - 'tests/Helpers/**'
       - 'tests/phpunit-csrf-coverage.xml'
       - 'tests/Unit/Security/Csrf/**'
   pull_request:
@@ -23,10 +27,14 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'include/csrf.php'
+      - 'include/global.php'
+      - 'include/session.php'
       - 'lib/auth.php'
       - 'lib/csrf.php'
       - 'lib/Csrf/**'
       - 'tests/Behaviour/Csrf/**'
+      - 'tests/fixtures/Csrf*.php'
+      - 'tests/Helpers/**'
       - 'tests/phpunit-csrf-coverage.xml'
       - 'tests/Unit/Security/Csrf/**'
   workflow_dispatch:
@@ -43,7 +51,7 @@ env:
 
 jobs:
   coverage:
-    name: CSRF 100% coverage and mutation score
+    name: CSRF 100% coverage
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 

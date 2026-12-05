@@ -33,20 +33,20 @@ final class Base64Url {
 	}
 
 	/**
-	 * Decode strictly: characters outside the alphabet, padding, and lengths
-	 * no encoder produces are refused rather than repaired.
+	 * Decode strictly: anything except the canonical encoding of some bytes is
+	 * refused rather than repaired.
 	 *
 	 * @param string $text Unpadded base64url text.
 	 *
 	 * @return string|null The bytes, or null when the text is not valid.
 	 */
 	public static function decode(string $text): ?string {
-		if (preg_match('/^[A-Za-z0-9_-]*$/D', $text) !== 1) {
-			return null;
-		}
+		// Strict mode is belt and braces: the round trip below already refuses
+		// everything it would.
+		$bytes = base64_decode(strtr($text, '-_', '+/'), true); // @pest-mutate-ignore: TrueToFalse
 
-		$bytes = base64_decode(strtr($text, '-_', '+/'), true);
-
-		return $bytes === false ? null : $bytes;
+		// Re-encoding gives the one canonical spelling, so this refuses other
+		// alphabets, padding, whitespace, impossible lengths and set unused bits.
+		return $bytes !== false && self::encode($bytes) === $text ? $bytes : null;
 	}
 }

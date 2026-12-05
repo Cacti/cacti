@@ -53,6 +53,10 @@ test('a page opened before the upgrade is refused after signing in again', funct
 	// Given a session that holds a token from before the upgrade
 	$_SESSION = [SessionSecretStore::PRE_UPGRADE_KEY => ['cacti' => 'AEXyxw4I0mea587gJxpo6xQq8Gf5by7a9FncKvRDLCs']];
 	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()));
+	$old      = '457.IvDW6QvALinnbSa5LP6SZVhkhxO9u5-gtYKf3zt0D7k.Y7WOkHO3GmDXAEPYGcalAhIc93yLw87RjcX56lkNONgbtriKQLZ8basuVQ';
+
+	// And the old page is accepted before signing in again
+	expect($guard->validate($old))->toBeTrue();
 
 	// When the session signs in again
 	$guard->rotate();
