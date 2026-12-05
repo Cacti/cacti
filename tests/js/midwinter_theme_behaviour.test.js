@@ -130,26 +130,94 @@ test('the page is revealed even when a setup step fails', () => {
 	assert.deepEqual(states, ['off']);
 });
 
-test('the breadcrumb lookup builds complete selectors and tolerates a page without cactiAction', () => {
+// CSS.escape() as the CSSOM specification defines it, for the vm context.
+function cssEscape(value) {
+	const string = String(value);
+	let result = '';
+
+	for (let i = 0; i < string.length; i++) {
+		const code = string.charCodeAt(i);
+		const digit = code >= 0x30 && code <= 0x39;
+
+		if (code === 0) result += '�';
+		else if ((code >= 0x1 && code <= 0x1f) || code === 0x7f || (i === 0 && digit) || (i === 1 && digit && string.charCodeAt(0) === 0x2d)) result += '\\' + code.toString(16) + ' ';
+		else if (i === 0 && string.length === 1 && code === 0x2d) result += '\\-';
+		else if (code >= 0x80 || code === 0x2d || code === 0x5f || digit || (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a)) result += string.charAt(i);
+		else result += '\\' + string.charAt(i);
+	}
+
+	return result;
+}
+
+/*
+ * Reads the value of a selector's href attribute condition the way a CSS parser
+ * reads a double-quoted string. Returns null when an unescaped quote ends the
+ * string early or the selector does not close after it.
+ */
+function hrefValue(selector) {
+	const start = selector.indexOf('a[href') + 'a[href'.length + 3;
+	assert.equal(selector[start - 1], '"', selector);
+	let value = '';
+
+	for (let i = start; i < selector.length; i++) {
+		if (selector[i] === '\\') {
+			const hex = /^[0-9a-fA-F]{1,6} ?/.exec(selector.slice(i + 1));
+
+			if (hex) {
+				value += String.fromCodePoint(parseInt(hex[0], 16));
+				i += hex[0].length;
+			} else {
+				value += selector[++i];
+			}
+		} else if (selector[i] === '"') {
+			return selector.slice(i) === '"]' ? value : null;
+		} else {
+			value += selector[i];
+		}
+	}
+
+	return null;
+}
+
+function breadcrumbSelectors(location, extra = {}) {
 	const selectors = [];
-	const context = themeFunctions(['updateNavigation'], {
+	const context = themeFunctions(['updateNavigation'], Object.assign({
 		$: (selector) => {
 			selectors.push(selector);
 			return {first: () => ({length: 0})};
 		},
-		window: {location: {pathname: '/cacti/host.php', search: '?action=edit'}},
+		CSS: {escape: cssEscape},
+		window: {location},
 		midWinterNavigation: () => {}
-	});
+	}, extra));
 
 	context.updateNavigation();
+	return selectors;
+}
+
+test('the breadcrumb lookup builds complete selectors and tolerates a page without cactiAction', () => {
+	const selectors = breadcrumbSelectors({pathname: '/cacti/host.php', search: '?action=edit'});
 	assert.equal(selectors.length, 5);
 
 	for (const selector of selectors) {
-		assert.equal(selector.split('[').length, selector.split(']').length, selector);
-		assert.match(selector, /"\]$/);
+		assert.match(selector, /^\[class\^="mdw-ConsoleNavigationBox"\] a\[href[$^]="/, selector);
+		assert.notEqual(hrefValue(selector), null, selector);
 	}
 
-	assert.ok(selectors[3].endsWith('?action="]'));
+	assert.equal(hrefValue(selectors[3]), '/cacti/host.php?action=');
+});
+
+test('the breadcrumb lookup escapes the page address it puts in a selector', () => {
+	const location = {pathname: '/cacti/plugins/x"]y/page.php', search: '?filter=a\\b"]&x=\'1\''};
+	const selectors = breadcrumbSelectors(location, {cactiAction: 'edit"]'});
+
+	assert.deepEqual(selectors.map(hrefValue), [
+		location.pathname + location.search,
+		location.pathname,
+		location.pathname + 'index.php',
+		location.pathname + '?action=edit"]',
+		location.pathname
+	]);
 });
 
 test('themeLoader reads the theme state it writes', () => {
