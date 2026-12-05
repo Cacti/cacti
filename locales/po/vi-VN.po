@@ -13595,6 +13595,16 @@ msgstr "Đóng"
 msgid "3rd Mouse Button"
 msgstr "Nút chuột thứ 3"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Mẫu"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Áp dụng bộ lọc cho bảng"
