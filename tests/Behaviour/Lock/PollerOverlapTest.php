@@ -354,6 +354,74 @@ test('a manual run as root is refused while a service-user run holds the run loc
 		->and((int) $this->db->query('SELECT COUNT(*) FROM poller_time')->fetchColumn())->toBe(0);
 })->group('root');
 
+/**
+ * A packaged layout: root owns the cache directory and the service user's
+ * group can write to it, and the service user created its lock directory.
+ */
+function poller_overlap_group_writable_cache(object $test) : void {
+	if (posix_geteuid() !== 0) {
+		test()->markTestSkipped('Needs root to run as and give files to the service user');
+	}
+
+	chown($test->cache, 0);
+	chgrp($test->cache, 65534);
+	chmod($test->cache, 0775);
+	chown($test->cache . '/locks', 65534);
+	chmod($test->root . '/log/cacti.log', 0666);
+}
+
+function poller_overlap_restore_cache(object $test) : void {
+	chgrp($test->cache, 0);
+	chmod($test->cache, 0755);
+	poller_overlap_root_owns_cache($test);
+}
+
+test('a manual run as root on a group-writable cache directory collects under the database lock instead of reporting tampering', function () {
+	// Given a root-owned cache directory the service user's group can write to, holding the service user's lock directory
+	poller_overlap_group_writable_cache($this);
+	$before = time();
+
+	try {
+		// When an administrator runs poller.php --force as root
+		$run    = poller_overlap_run($this->root);
+		$status = $run->wait(240);
+	} finally {
+		poller_overlap_restore_cache($this);
+	}
+
+	// Then it collects, guarded by the database lock, and reports the directory as unusable rather than tampered with
+	$log = (string) file_get_contents($this->root . '/log/cacti.log');
+
+	expect($status)->toBe(0, $run->output())
+		->and((int) poller_overlap_lastrun($this->db))->toBeGreaterThanOrEqual($before)
+		->and($log)->toContain('cannot use the lock directory ' . $this->cache . '/locks')
+		->and($log)->not->toContain('may have been tampered with')
+		->and($this->db->query("SELECT COUNT(*) FROM settings WHERE name = 'run_lock_alert_tamper_poller.1'")->fetchColumn())->toEqual(0);
+})->group('root');
+
+test('a manual run as root on a group-writable cache directory is still refused while a service-user run holds the run lock', function () {
+	// Given the same layout and a service-user poller run holding its run lock
+	poller_overlap_group_writable_cache($this);
+	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10)");
+	$lastrun = poller_overlap_lastrun($this->db);
+	$running = new LockProcess(['setpriv', '--reuid=65534', '--regid=65534', '--clear-groups', PHP_BINARY, $this->root . '/tests/fixtures/Lock/run_lock_holder.php', 'poller.1', '120'], [], $this->root);
+
+	try {
+		expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+
+		// When an administrator runs poller.php --force as root
+		$manual = poller_overlap_run($this->root);
+		$status = $manual->wait(120);
+	} finally {
+		$running->kill();
+		poller_overlap_restore_cache($this);
+	}
+
+	// Then the root run leaves without collecting
+	expect($status)->toBe(1)
+		->and(poller_overlap_lastrun($this->db))->toBe($lastrun)
+		->and((int) $this->db->query('SELECT COUNT(*) FROM poller_time')->fetchColumn())->toBe(0);
+})->group('root');
 
 test('a poller run collects normally when no other run is active', function () {
 	// Given no poller run for collector 1

@@ -196,7 +196,7 @@ test('a group-writable lock directory owned by an expected user is unusable, not
 		->toThrow(LockBackendFailure::class, sprintf('The lock directory "%s" is writable by its group (mode %o); remove that with chmod g-w.', $this->dir, $mode));
 })->with([0770, 0720]);
 
-test('a group-writable lock directory owned by an unexpected user is tampering', function () {
+test('a group-writable lock directory owned by an unexpected user is unusable, not tampering', function () {
 	mkdir($this->dir, 0700);
 	chmod($this->dir, 0770);
 	$owner = fileowner($this->dir);
@@ -212,7 +212,7 @@ test('a group-writable lock directory owned by an unexpected user is tampering',
 	}
 
 	expect(fn () => (new FileBackend($this->dir, $owner + 1, $owner + 2))->claim(Key::named('poller.1'), Mode::Exclusive, Wait::no(), null))
-		->toThrow(LockTampered::class, 'belongs to uid ' . $owner);
+		->toThrow(LockBackendFailure::class, 'belongs to uid ' . $owner);
 });
 
 test('a lock directory others can only read is accepted', function () {
@@ -222,7 +222,10 @@ test('a lock directory others can only read is accepted', function () {
 	expect(file_claim($this, new FileBackend($this->dir), Key::named('poller.1')))->not->toBeNull();
 });
 
-test('a lock directory owned by an unexpected user is tampering', function () {
+// A run as root (sudo php poller.php --force) on a cache directory that root
+// owns but the service user's group can write to finds the service user's
+// lock directory: an ownership mismatch, not an attack.
+test('a lock directory owned by an unexpected user is unusable, not tampering', function () {
 	mkdir($this->dir, 0700);
 	$owner = fileowner($this->dir);
 
@@ -237,7 +240,7 @@ test('a lock directory owned by an unexpected user is tampering', function () {
 	}
 
 	expect(fn () => (new FileBackend($this->dir, $owner + 1, $owner + 2))->claim(Key::named('poller.1'), Mode::Exclusive, Wait::no(), null))
-		->toThrow(LockTampered::class, sprintf('The lock directory "%s" belongs to uid %d, which is neither root, the running user nor the service user.', $this->dir, $owner));
+		->toThrow(LockBackendFailure::class, sprintf('The lock directory "%s" belongs to uid %d, which is neither root, the running user nor the service user.', $this->dir, $owner));
 });
 
 test('a lock directory owned by the service user is accepted for another running user', function () {

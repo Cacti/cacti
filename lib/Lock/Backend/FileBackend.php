@@ -38,9 +38,12 @@ use Cacti\Lock\Wait;
  * - a directory that is a symbolic link is tampering;
  * - a directory anyone can write to (others write) is tampering;
  * - a directory owned by anyone but root, the running user or the service
- *   user (by default the owner of the parent directory) is tampering;
- * - a directory its group can write to is unusable (LockBackendFailure),
- *   as after a broad chmod g+w of the Cacti tree;
+ *   user (by default the owner of the parent directory) is unusable
+ *   (LockBackendFailure), as when root runs the poller by hand and the cache
+ *   directory is root's but the service user created the lock directory;
+ *   nothing in such a directory is used;
+ * - a directory its group can write to is unusable, as after a broad
+ *   chmod g+w of the Cacti tree;
  * - a directory that cannot be created, entered or read is unusable.
  * It then works inside the directory (chdir) after checking that it entered
  * the directory it checked, so swapping the directory path afterwards has no
@@ -291,8 +294,10 @@ final class FileBackend implements LockBackend {
 			throw new LockTampered(sprintf('The lock directory "%s" is writable by others (mode %o).', $directory, $mode));
 		}
 
+		// The service user is only a guess (the owner of the parent directory),
+		// so another owner is a mismatch to report, not proof of tampering.
 		if (!in_array($checked['uid'], $this->owners, true)) {
-			throw new LockTampered(sprintf('The lock directory "%s" belongs to uid %d, which is neither root, the running user nor the service user.', $directory, $checked['uid']));
+			throw new LockBackendFailure(sprintf('The lock directory "%s" belongs to uid %d, which is neither root, the running user nor the service user.', $directory, $checked['uid']));
 		}
 
 		// Group write access is usually a broad chmod of the Cacti tree rather
