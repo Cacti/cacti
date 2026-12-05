@@ -13599,6 +13599,16 @@ msgstr "Stäng"
 msgid "3rd Mouse Button"
 msgstr "Tredje musknappen"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Mönster"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Tillämpa filter på tabellen"
