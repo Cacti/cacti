@@ -25,6 +25,11 @@ function html_escape($value) {
 	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+// a German catalog proves the stat verdicts go through gettext
+function __($text) {
+	return ['Better' => 'Besser', 'Worse' => 'Schlechter'][$text] ?? $text;
+}
+
 if (!function_exists(__NAMESPACE__ . '\\card_waffle')) {
 	foreach (['html_escape_attr', 'card_severity', 'card_finite', 'card_position', 'card_samples', 'card_polyline', 'card_bounds', 'card_fit', 'card_gauge', 'card_stat',
 		'card_distribution', 'card_tiles', 'card_minibar', 'card_pill', 'card_donut', 'card_ring', 'card_boxplot', 'card_bullet',
@@ -63,14 +68,14 @@ test('a stat change says whether its direction is good by colour, tooltip and te
 		expect($html)->not->toContain('title=')
 			->and($html)->toContain($text . '%</span>');
 	} else {
-		expect($html)->toContain('title="' . ucfirst($verdict) . '"')
+		expect($html)->toContain('title="' . $verdict . '"')
 			->and($html)->toMatch('/' . preg_quote($text, '/') . '%<span style="[^"]*clip:rect\(0,0,0,0\)[^"]*"> ' . $verdict . '<\/span><\/span>/');
 	}
 })->with([
-	'rise, higher is better'  => [12.345, true, 'up', '+12.3', 'better'],
-	'rise, lower is better'   => [5, false, 'down', '+5.0', 'worse'],
-	'fall, higher is better'  => [-3, true, 'down', '-3.0', 'worse'],
-	'fall, lower is better'   => ['-3', false, 'up', '-3.0', 'better'],
+	'rise, higher is better'  => [12.345, true, 'up', '+12.3', 'Besser'],
+	'rise, lower is better'   => [5, false, 'down', '+5.0', 'Schlechter'],
+	'fall, higher is better'  => [-3, true, 'down', '-3.0', 'Schlechter'],
+	'fall, lower is better'   => ['-3', false, 'up', '-3.0', 'Besser'],
 	'rounds to no change'     => [0.04, true, 'none', '0.0', ''],
 ]);
 

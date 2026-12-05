@@ -291,7 +291,7 @@ test('PHP extended card widgets lay out their rings, plots, zero lines and align
 	// The verdict does not rest on colour alone: a tooltip, and text that is read but takes no space.
 	await expect(card('statDelta').locator('.ccStatDelta--down')).toHaveAttribute('title', 'Worse');
 	const verdict = card('statDelta').locator('.ccStatDelta--down > span:last-child');
-	await expect(verdict).toContainText('worse');
+	await expect(verdict).toContainText('Worse');
 	const verdictBox = await box(verdict);
 	expect(verdictBox.width).toBeLessThanOrEqual(1);
 	expect(verdictBox.height).toBeLessThanOrEqual(1);

@@ -23,6 +23,10 @@ function html_escape($value) {
 	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+function __($text) {
+	return $text;
+}
+
 $source = dirname(__DIR__, 3) . '/lib/html.php';
 
 foreach (['html_escape_attr', 'card_finite', 'card_severity', 'card_position', 'card_samples', 'card_polyline', 'card_bounds', 'card_fit', 'card_gauge', 'card_bar',
@@ -209,7 +213,7 @@ if (card_stat('42', 'Up') !== '<div class="ccStat"><span class="ccStatValue">42<
 
 if (!str_contains(card_stat('9', 'Latency', 5, false), 'ccStatDelta--down" title="Worse"><span aria-hidden="true">&#9650;</span> +5.0%')
 	|| !str_contains(card_stat('9', 'Up', -2, true), 'ccStatDelta--down" title="Worse"><span aria-hidden="true">&#9660;</span> -2.0%')
-	|| !str_contains(card_stat('9', 'Up', 4, true), 'title="Better"') || !str_contains(card_stat('9', 'Up', 4, true), '> better</span></span>')
+	|| !str_contains(card_stat('9', 'Up', 4, true), 'title="Better"') || !str_contains(card_stat('9', 'Up', 4, true), '> Better</span></span>')
 	|| !str_contains(card_stat('9', 'Up', 0.01), 'ccStatDelta--none">0.0%')
 	|| str_contains(card_stat('9', 'Up', NAN), 'ccStatDelta')) {
 	throw new \RuntimeException('card_stat mis-rendered its change');

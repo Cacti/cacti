@@ -3104,8 +3104,8 @@ function card_bar($percent, $label = '', $severity = 'none') {
  * Render a single large statistic with a caption and, optionally, its change
  * since an earlier period. The arrow follows the direction of the change and
  * the colour whether that direction is good; the verdict is also given as a
- * "Better" or "Worse" tooltip and as text for screen readers, so it does not
- * rest on colour alone.
+ * translated "Better" or "Worse" tooltip and as text for screen readers, so it
+ * does not rest on colour alone.
  *
  * @param string     $value            The statistic value.
  * @param string     $label            The caption.
@@ -3129,15 +3129,15 @@ function card_stat($value, $label, $delta = null, $higher_is_better = true) {
 		if ($change === '0.0') {
 			$html .= '<span class="ccStatDelta ccStatDelta--none">0.0%</span>';
 		} else {
-			$sev  = (($delta > 0) === (bool) $higher_is_better) ? 'up' : 'down';
-			$word = ($sev === 'up') ? 'better' : 'worse';
+			$sev     = (($delta > 0) === (bool) $higher_is_better) ? 'up' : 'down';
+			$verdict = ($sev === 'up') ? __('Better') : __('Worse');
 
 			// colour alone must not tell whether the change is good, so the verdict
 			// is also a tooltip and visually hidden text read out by screen readers
-			$html .= '<span class="ccStatDelta ccStatDelta--' . $sev . '" title="' . ucfirst($word) . '">'
+			$html .= '<span class="ccStatDelta ccStatDelta--' . $sev . '" title="' . html_escape_attr($verdict) . '">'
 				. '<span aria-hidden="true">' . ($delta > 0 ? '&#9650;' : '&#9660;') . '</span> '
 				. ($delta > 0 ? '+' : '-') . $change . '%'
-				. '<span style="position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap"> ' . $word . '</span></span>';
+				. '<span style="position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap"> ' . html_escape($verdict) . '</span></span>';
 		}
 	}
 
