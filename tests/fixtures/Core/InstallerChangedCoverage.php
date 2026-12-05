@@ -608,7 +608,16 @@ if ($beginHost->stepCurrent !== Installer::STEP_ERROR
 	throw new RuntimeException('beginInstall did not record the failed installation');
 }
 
+// A collector that install_full_sync() reports as failed becomes a completion warning.
+$GLOBALS['cacti_db']['settings']['install_warnings'] = '';
+$GLOBALS['cacti_db']['replicate']                    = false;
 FullSyncHost::fullSyncDataCollectors();
+unset($GLOBALS['cacti_db']['replicate']);
+
+if (install_completion_messages(\Cacti\Installer\CompletionWarnings::decode($GLOBALS['cacti_db']['settings']['install_warnings']))
+	!== ['Collector synchronization needs attention (failed): IDs 2. Run a manual full synchronization after checking collector status.']) {
+	throw new RuntimeException('fullSyncDataCollectors did not report the collector that failed to synchronize');
+}
 
 cacti_fixture_source_function($root . '/install/upgrades/1_3_0.php', 'upgrade_to_1_3_0', __NAMESPACE__);
 

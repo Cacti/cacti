@@ -51,7 +51,7 @@ in the restored installation before reopening writes.
 After an upgrade, check local and configured external authentication, session
 and CSRF handling, console/device/graph pages, customized templates, plugin
 compatibility, and synchronization of each enabled collector. Completion warnings
-identify collectors requiring manual full synchronization, LDAP Login Providers
+identify collectors whose synchronization failed, was skipped or timed out, LDAP Login Providers
 with no server, and enabled users whose login realm has no provider. Those users
 cannot log in until the provider or realm is repaired; the upgrade itself still
 completes. Unreadable provider parameters stop the upgrade; `cli/upgrade_database.php`
