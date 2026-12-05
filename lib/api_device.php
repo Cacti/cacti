@@ -82,6 +82,29 @@ function api_device_remove($device_id) {
 		api_delete_graphs($graphs, 2);
 	}
 
+	/**
+	 * a data source whose graph was deleted earlier is not reached through the
+	 * graphs, but one that a graph on another device still uses is kept (graphs
+	 * deleted above no longer count)
+	 */
+	$data_sources = array_rekey(
+		db_fetch_assoc_prepared('SELECT id
+			FROM data_local
+			WHERE host_id = ?
+			AND id NOT IN (
+				SELECT dtr.local_data_id
+				FROM data_template_rrd AS dtr
+				INNER JOIN graph_templates_item AS gti
+				ON gti.task_item_id = dtr.id
+			)',
+			array($device_id)),
+		'id', 'id'
+	);
+
+	if (cacti_sizeof($data_sources)) {
+		api_data_source_remove_multi($data_sources);
+	}
+
 	api_device_cache_crc_update($poller_id);
 
 	/**
@@ -237,6 +260,27 @@ function api_device_remove_multi($device_ids, $delete_type = 2) {
 
 		if ($delete_type == 2) {
 			api_delete_graphs($graphs, $delete_type);
+
+			/**
+			 * a data source whose graph was deleted earlier is not reached through
+			 * the graphs, but one that a graph on another device still uses is kept
+			 */
+			$remaining_data_sources = array_rekey(
+				db_fetch_assoc('SELECT id
+					FROM data_local
+					WHERE host_id IN (' . $devices_to_delete . ')
+					AND id NOT IN (
+						SELECT dtr.local_data_id
+						FROM data_template_rrd AS dtr
+						INNER JOIN graph_templates_item AS gti
+						ON gti.task_item_id = dtr.id
+					)'),
+				'id', 'id'
+			);
+
+			if (cacti_sizeof($remaining_data_sources)) {
+				api_data_source_remove_multi($remaining_data_sources);
+			}
 		} else {
 			api_data_source_disable_multi($data_sources);
 
