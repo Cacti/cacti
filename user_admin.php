@@ -99,6 +99,8 @@ function update_policies() : void {
 		}
 	}
 
+	reset_user_perms((int) gfrv('id'));
+
 	header('Location: user_admin.php?action=user_edit&tab=' . gnrv('tab') . '&id=' . gnrv('id'));
 
 	exit;
@@ -824,6 +826,8 @@ function perm_remove() : void {
 			AND item_id = ?',
 			[grv('user_id'), grv('id')]);
 	}
+
+	reset_user_perms((int) grv('user_id'));
 
 	header('Location: user_admin.php?action=user_edit&tab=graph_perms_edit&id=' . grv('user_id'));
 }

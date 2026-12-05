@@ -31,7 +31,7 @@ $scenarios = [
 	'user-header', 'user-device-filter', 'user-group-form', 'user-tree-header', 'user-template-action',
 	'group-remove', 'group-settings', 'group-edit', 'group-device-filter',
 	'user-permission-reset', 'group-permission-reset', 'group-member-removed',
-	'user-reset-graph', 'user-reset-template', 'user-reset-groups', 'user-reset-tree',
+	'user-reset-graph', 'user-reset-template', 'user-reset-groups', 'user-reset-tree', 'user-reset-policy', 'user-reset-perm-remove',
 	'group-reset-graph', 'group-reset-template', 'group-reset-tree', 'group-reset-policy', 'group-reset-perm-remove',
 	'profile-get-clear', 'profile-get-reset', 'profile-post-clear',
 ];
@@ -489,6 +489,8 @@ switch ($scenario) {
 	case 'user-reset-template':
 	case 'user-reset-groups':
 	case 'user-reset-tree':
+	case 'user-reset-policy':
+	case 'user-reset-perm-remove':
 	case 'group-reset-graph':
 	case 'group-reset-template':
 	case 'group-reset-tree':
@@ -525,11 +527,11 @@ switch ($scenario) {
 			check($order, [$user ? [4] : [9, 11], 'redirect'], 'the cached permissions cleared before the redirect');
 		});
 
-		if ($scenario === 'group-reset-policy') {
+		if (str_ends_with($scenario, '-reset-policy')) {
 			slice($file, 'update_policies');
 			update_policies();
-		} elseif ($scenario === 'group-reset-perm-remove') {
-			$GLOBALS['fixture_request'] = ['group_id' => 4, 'id' => 12, 'type' => 'graph'];
+		} elseif (str_ends_with($scenario, '-reset-perm-remove')) {
+			$GLOBALS['fixture_request'] = [$user ? 'user_id' : 'group_id' => 4, 'id' => 12, 'type' => 'graph'];
 			slice($file, 'perm_remove');
 			perm_remove();
 		} else {
@@ -658,7 +660,7 @@ switch ($scenario) {
 
 if (!in_array($scenario, ['referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
 	'user-permission-reset', 'group-permission-reset', 'group-member-removed',
-	'user-reset-graph', 'user-reset-template', 'user-reset-groups', 'user-reset-tree',
+	'user-reset-graph', 'user-reset-template', 'user-reset-groups', 'user-reset-tree', 'user-reset-policy', 'user-reset-perm-remove',
 	'group-reset-graph', 'group-reset-template', 'group-reset-tree', 'group-reset-policy', 'group-reset-perm-remove', 'profile-get-clear', 'profile-get-reset', 'profile-post-clear'], true)) {
 	print json_encode(['scenario' => $scenario, 'passed' => true], JSON_THROW_ON_ERROR) . "\n";
 }
