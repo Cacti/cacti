@@ -201,22 +201,6 @@ final class HtmlElementRegistry {
 	public const array ALWAYS_REMOVED = ['math', 'plaintext', 'script', 'style', 'svg'];
 
 	/**
-	 * Registry elements that SanitizerPolicy::trustedMarkup() does not keep.
-	 *
-	 * - script, noscript, template, slot: scripting and shadow-tree plumbing.
-	 * - iframe, embed, object: embed other browsing contexts or plugins.
-	 * - base, link, meta, style, title, head, html, body: document-level behaviour
-	 *   (URL resolution, external resources, refresh, global CSS, wrappers).
-	 * - svg, math: foreign content (always removed anyway).
-	 *
-	 * @var list<string>
-	 */
-	public const array TRUSTED_EXCLUDED = [
-		'base', 'body', 'embed', 'head', 'html', 'iframe', 'link', 'math', 'meta', 'noscript', 'object',
-		'script', 'slot', 'style', 'svg', 'template', 'title',
-	];
-
-	/**
 	 * Global attributes in the safe default set.
 	 *
 	 * Excluded: style (CSS injection); id, class (DOM clobbering and collisions with
