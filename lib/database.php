@@ -2544,10 +2544,13 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 	}
 
 	/*
-	 * db_execute_prepared() retries a deadlock or a lost connection when it
-	 * logs.  Inside a transaction the server has already rolled the
-	 * transaction back by then, so a retry would commit the remaining chunks
-	 * on their own.  Inside a transaction, fail instead and log here.
+	 * Outside a transaction db_execute_prepared() retries a deadlock, a lock
+	 * wait timeout or a lost connection itself.  Inside one it does not: the
+	 * server may already have rolled the transaction back, so a retry would
+	 * commit the remaining chunks on their own.  The first failed chunk then
+	 * stops the batch and leaves the rollback to the caller.  Inside a
+	 * transaction the failure is logged here, with the table, instead of by
+	 * db_execute_prepared().
 	 */
 	$in_transaction = $db_conn instanceof PDO && $db_conn->inTransaction();
 
