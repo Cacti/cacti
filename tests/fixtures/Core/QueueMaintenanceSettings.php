@@ -54,7 +54,7 @@ foreach ([
 	'expired' => [['released' => 0, 'dead' => 4], ['completed' => 0, 'dead' => 0], '', ['SYSTEM QUEUE MAINT STATS: Released:0 Expired:4']],
 	'purged'  => [['released' => 0, 'dead' => 0], ['completed' => 3, 'dead' => 0], '', ['SYSTEM QUEUE MAINT STATS: Completed:3 Dead:0']],
 	'idle'    => [['released' => 0, 'dead' => 0], ['completed' => 0, 'dead' => 0], '', []],
-	'failed'  => [['released' => 0, 'dead' => 0], ['completed' => 0, 'dead' => 0], "database\nunavailable", ['SYSTEM QUEUE MAINT ERROR: database unavailable']],
+	'failed'  => [['released' => 0, 'dead' => 0], ['completed' => 3, 'dead' => 0], "database\nunavailable", ['SYSTEM QUEUE MAINT ERROR: database unavailable', 'SYSTEM QUEUE MAINT STATS: Completed:3 Dead:0']],
 ] as $case => [$reaped, $purged, $failure, $log]) {
 	$GLOBALS['fixture_reaped']  = $reaped;
 	$GLOBALS['fixture_purged']  = $purged;

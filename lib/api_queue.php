@@ -395,8 +395,10 @@ final class CactiQueueNoHandlerException extends RuntimeException {
 
 /**
  * A database lock conflict (deadlock, lock wait timeout or serialization
- * failure) outlasted the transport's retries. Nothing was changed, so the
- * operation can be tried again later.
+ * failure) outlasted the transport's retries, or happened inside a
+ * transaction the caller opened. The queue operation itself made no change
+ * and can be tried again later; a caller's own transaction may have been
+ * rolled back (deadlock) or left open (lock wait timeout).
  */
 final class CactiQueueTransientException extends RuntimeException {
 }
@@ -564,7 +566,13 @@ function api_queue_class_name_valid(string $name) : bool {
  * @return bool True for the built-in message or an exactly registered class
  */
 function api_queue_message_type_registered(string $type) : bool {
-	return $type === CactiQueueMessage::class || in_array($type, api_queue_message_classes(), true) || array_key_exists($type, api_queue_handlers());
+	if ($type === CactiQueueMessage::class || in_array($type, api_queue_message_classes(), true)) {
+		return true;
+	}
+
+	// A queue_handlers hook key is a class only when that class is already
+	// loaded; a topic key such as 'reports' must never reach an autoloader.
+	return array_key_exists($type, api_queue_handlers()) && class_exists($type, false);
 }
 
 /**
@@ -1060,8 +1068,9 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	 * raised as exceptions. A deadlock, lock wait timeout or serialization
 	 * failure rolls back the operation's own transaction and runs it again
 	 * after a short jittered delay, up to ATTEMPTS times. Inside a transaction
-	 * the caller opened, the conflict has already undone the caller's work,
-	 * so it is reported at once instead.
+	 * the caller opened, the transport cannot repeat the caller's work (a
+	 * deadlock has rolled it back; a lock wait timeout undid only the failed
+	 * statement), so the conflict is reported at once instead.
 	 *
 	 * @template T
 	 *
@@ -1262,7 +1271,7 @@ final class CactiQueueWorker {
 	 * @return void
 	 */
 	public function run(bool $once = false, int $sleep_seconds = 2, int $time_limit = 0) : void {
-		$started = time();
+		$started = api_queue_time();
 
 		while (!$this->stopped) {
 			$busy    = false;
@@ -1291,6 +1300,10 @@ final class CactiQueueWorker {
 				$busy         = true;
 				$this->failed = true;
 				api_queue_log('Queue delivery could not be decoded: ' . $e->getMessage());
+			} catch (CactiQueueStaleReceiptException $e) {
+				// The delivery changed hands before it reached a handler.
+				$busy = true;
+				api_queue_log('Queue delivery was reclaimed before it was settled: ' . $e->getMessage());
 			} catch (CactiQueueTransientException $e) {
 				$this->failed = true;
 				$this->busy_polls++;
@@ -1298,12 +1311,17 @@ final class CactiQueueWorker {
 				api_queue_log(sprintf('Queue database is busy; polling again in %d seconds: %s', $backoff, $e->getMessage()));
 			}
 
-			if ($once || ($time_limit > 0 && time() - $started >= $time_limit)) {
+			if ($once || ($time_limit > 0 && api_queue_time() - $started >= $time_limit)) {
 				break;
 			}
 
 			if ($this->stopped) {
 				continue;
+			}
+
+			// Stay within the time the process registry allows this worker.
+			if ($backoff > 0 && $time_limit > 0) {
+				$backoff = min($backoff, $time_limit - (api_queue_time() - $started));
 			}
 
 			if ($backoff > 0) {
@@ -1869,7 +1887,15 @@ function api_queue_reap_all() : array {
 	$queues = db_fetch_assoc_prepared('SELECT DISTINCT queue_name FROM queue_messages WHERE status = ? AND reserved_until < NOW()', ['reserved']);
 
 	foreach (is_array($queues) ? $queues : [] as $row) {
-		$reaped = (new CactiDatabaseQueueTransport((string) $row['queue_name']))->reapExpired();
+		// One queue that cannot be reaped must not hold back the others.
+		try {
+			$reaped = (new CactiDatabaseQueueTransport((string) $row['queue_name']))->reapExpired();
+		} catch (Throwable $e) {
+			api_queue_log(sprintf("Unable to reap expired reservations of queue '%s': %s", (string) $row['queue_name'], $e->getMessage()));
+
+			continue;
+		}
+
 		$totals['released'] += $reaped['released'];
 		$totals['dead']     += $reaped['dead'];
 	}
@@ -2001,8 +2027,9 @@ function api_queue_connection() : PDO {
 
 /**
  * Tell whether a database error is a lock conflict that succeeds when the
- * operation runs again: a deadlock (1213), a lock wait timeout (1205) or any
- * serialization failure (SQLSTATE 40001). The driver error number and the
+ * operation runs again: a deadlock (1213), a lock wait timeout (1205), a
+ * MariaDB snapshot isolation conflict (1020, "Record has changed since last
+ * read") or any serialization failure (SQLSTATE 40001). The driver error number and the
  * SQLSTATE come from the PDOException itself.
  *
  * @param Throwable $error The error to classify
@@ -2017,7 +2044,7 @@ function api_queue_is_transient_error(Throwable $error) : bool {
 	$info     = $error->errorInfo ?? [];
 	$sqlstate = (string) ($info[0] ?? $error->getCode());
 
-	return $sqlstate === '40001' || in_array((int) ($info[1] ?? 0), [1205, 1213], true);
+	return $sqlstate === '40001' || in_array((int) ($info[1] ?? 0), [1020, 1205, 1213], true);
 }
 
 /**

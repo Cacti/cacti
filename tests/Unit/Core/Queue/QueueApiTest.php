@@ -487,6 +487,26 @@ it('reports an unregistered message type as retryable without autoloading it', f
 		->and($requested)->toBe([]);
 });
 
+it('does not treat a topic handler name as a message class', function () {
+	$requested = [];
+	$spy       = static function (string $class) use (&$requested) : void {
+		$requested[] = $class;
+	};
+	api_queue_register_handler('reports', static function () : void {
+	});
+
+	spl_autoload_register($spy, true, true);
+
+	try {
+		$decode = fn () => (new CactiQueueSerializer())->decode(['body' => '{}', 'headers' => ['type' => 'reports']]);
+
+		expect($decode)->toThrow(CactiQueueUnregisteredMessageException::class)
+			->and($requested)->toBe([]);
+	} finally {
+		spl_autoload_unregister($spy);
+	}
+});
+
 it('autoloads exactly the message classes registered through the plugin API', function () {
 	$requested = [];
 	$loader    = static function (string $class) use (&$requested) : void {
@@ -1211,6 +1231,55 @@ it('backs off and keeps polling when the database stays busy', function () {
 		->and($GLOBALS['cacti_queue_test_log'])->toHaveCount(8);
 });
 
+it('never backs off past its time limit', function () {
+	$receiver                        = new CactiTestReapingReceiver();
+	$receiver->failures              = 99;
+	$sleeps                          = [];
+	$GLOBALS['cacti_queue_test_now'] = 1000;
+	$GLOBALS['cacti_queue_clock']    = static fn () : int => $GLOBALS['cacti_queue_test_now'];
+	$GLOBALS['cacti_queue_sleeper']  = static function (int $microseconds) use (&$sleeps) : void {
+		$sleeps[] = $microseconds;
+		$GLOBALS['cacti_queue_test_now'] += intdiv($microseconds, 1000000);
+	};
+	$worker = new CactiQueueWorker($receiver);
+
+	$worker->run(false, 1, 10);
+
+	expect($sleeps)->toBe([2000000, 4000000, 4000000])
+		->and($receiver->polls)->toBe(4);
+});
+
+it('keeps consuming when a provider delivery was reclaimed before it was handled', function () {
+	$receiver = new class implements CactiQueueReceiverInterface {
+		public int $polls = 0;
+
+		public function get() : iterable {
+			$this->polls++;
+
+			if ($this->polls === 1) {
+				throw new CactiQueueStaleReceiptException('reclaimed');
+			}
+
+			return [];
+		}
+
+		public function ack(CactiQueueEnvelope $envelope) : void {
+		}
+
+		public function reject(CactiQueueEnvelope $envelope) : void {
+		}
+	};
+	$GLOBALS['cacti_queue_sleeper'] = static function (int $microseconds) : void {
+	};
+	$worker = new CactiQueueWorker($receiver);
+
+	$worker->run(false, 1, 1);
+
+	expect($receiver->polls)->toBeGreaterThan(1)
+		->and($worker->failed())->toBeFalse()
+		->and($GLOBALS['cacti_queue_test_log'][0])->toBe('Queue delivery was reclaimed before it was settled: reclaimed');
+});
+
 it('does not back off after a single poll', function () {
 	$receiver           = new CactiTestReapingReceiver();
 	$receiver->failures = 1;
@@ -1278,6 +1347,7 @@ it('recognizes deadlocks, lock wait timeouts and serialization failures as trans
 	'deadlock'              => [['40001', 1213, 'Deadlock'], true],
 	'deadlock number only'  => [['HY000', 1213, 'Deadlock'], true],
 	'lock wait timeout'     => [['HY000', 1205, 'Lock wait timeout'], true],
+	'record changed'        => [['HY000', 1020, 'Record has changed since last read'], true],
 	'serialization failure' => [['40001', 1644, 'Serialization'], true],
 	'syntax error'          => [['42000', 1064, 'Syntax'], false],
 	'duplicate key'         => [['23000', 1062, 'Duplicate'], false],
