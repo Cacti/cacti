@@ -5811,8 +5811,8 @@ function get_dns_from_ip ($ip, $dns, $timeout = 1000) {
 	/* and the final bit of the request */
 	$data .= "\7in-addr\4arpa\0\0\x0C\0\1";
 
-	/* create UDP socket */
-	$handle = @fsockopen("udp://$dns", 53);
+	/* create UDP socket, an IPv6 server address needs brackets */
+	$handle = @fsockopen('udp://' . cacti_format_ipv6_colon($dns), 53);
 
 	if ($handle === false) {
 		return strtoupper($ip);
@@ -6578,7 +6578,7 @@ function call_remote_data_collector($poller_id, $url, $logtype = 'WEBUI') {
 	$fgc_contextoption = get_default_contextoption();
 	$fgc_context       = stream_context_create($fgc_contextoption);
 
-	return  file_get_contents(get_url_type() .'://' . $hostname . $url, false, $fgc_context);
+	return  file_get_contents(get_url_type() .'://' . cacti_format_ipv6_colon($hostname) . $url, false, $fgc_context);
 }
 
 /**
@@ -7401,6 +7401,9 @@ function get_client_addr() {
 		if (!empty($_SERVER[$header])) {
 			$header_ips = explode(',', $_SERVER[$header]);
 			foreach ($header_ips as $header_ip) {
+				/* proxies separate the addresses with ', ' */
+				$header_ip = trim($header_ip);
+
 				if (!empty($header_ip)) {
 					if (!filter_var($header_ip, FILTER_VALIDATE_IP)) {
 						cacti_log('ERROR: Invalid remote client IP Address found in header (' . $header . ').', false, 'AUTH', POLLER_VERBOSITY_DEBUG);
@@ -8205,11 +8208,14 @@ function cacti_unserialize($strobj) {
 }
 
 function cacti_format_ipv6_colon($address) {
-	if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	if (strpos($address, '[') !== false) {
 		return $address;
 	}
 
-	if (strpos($address, '[') !== false) {
+	/* validate a link-local address without its zone index, fe80::1%eth0 */
+	$zone = strpos($address, '%');
+
+	if (!filter_var($zone === false ? $address : substr($address, 0, $zone), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return $address;
 	}
 

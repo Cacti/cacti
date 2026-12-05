@@ -93,35 +93,48 @@ function __rrd_init($output_to_term = true) {
 	return popen($command, 'w');
 }
 
-function __rrd_proxy_init($logopt = 'WEBLOG') {
-	global $encryption;
-	$terminator = "_EOT_\r\n";
-	$encryption = true;
+/* __rrd_proxy_connect - connects to RRDtool proxy server 1, or to the backup
+ * server for any other id.  An IPv6 address, bracketed or not, needs an IPv6
+ * socket, so each attempt creates the socket for its own server. */
+function __rrd_proxy_connect($rrdp_id, $logopt) {
+	$server = trim((string) read_config_option($rrdp_id == 1 ? 'rrdp_server' : 'rrdp_server_backup'), '[]');
+	$port   = read_config_option($rrdp_id == 1 ? 'rrdp_port' : 'rrdp_port_backup');
+	$family = filter_var($server, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? AF_INET6 : AF_INET;
 
-	$rrdp_socket = @socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
+	$rrdp_socket = @socket_create($family, SOCK_STREAM, SOL_TCP);
 	if ($rrdp_socket === false) {
 		cacti_log('CACTI2RRDP ERROR: Unable to create socket to connect to RRDtool Proxy Server', false, $logopt, POLLER_VERBOSITY_LOW);
 		return false;
 	}
 
-	if ( read_config_option('rrdp_load_balancing') == 'on' ) {
-		$rrdp_id = rand(1,2);
-		$rrdp = @socket_connect($rrdp_socket, (($rrdp_id == 1 ) ? read_config_option('rrdp_server') : read_config_option('rrdp_server_backup')), (($rrdp_id == 1 ) ? read_config_option('rrdp_port') : read_config_option('rrdp_port_backup')) );
-	} else {
-		$rrdp_id = 1;
-		$rrdp = @socket_connect($rrdp_socket, read_config_option('rrdp_server'), read_config_option('rrdp_port'));
+	if (@socket_connect($rrdp_socket, $server, $port) === false) {
+		cacti_log('CACTI2RRDP ERROR: Unable to connect to RRDtool Proxy Server #' . $rrdp_id, false, $logopt, POLLER_VERBOSITY_LOW);
+		@socket_close($rrdp_socket);
+		return false;
 	}
 
-	if ($rrdp === false) {
-		/* log entry ... */
-		cacti_log('CACTI2RRDP ERROR: Unable to connect to RRDtool Proxy Server #' . $rrdp_id, false, $logopt, POLLER_VERBOSITY_LOW);
+	return $rrdp_socket;
+}
 
-		/* ... and try to use backup path */
+function __rrd_proxy_init($logopt = 'WEBLOG') {
+	global $encryption;
+	$terminator = "_EOT_\r\n";
+	$encryption = true;
+
+	if ( read_config_option('rrdp_load_balancing') == 'on' ) {
+		$rrdp_id = rand(1,2);
+	} else {
+		$rrdp_id = 1;
+	}
+
+	$rrdp_socket = __rrd_proxy_connect($rrdp_id, $logopt);
+
+	if ($rrdp_socket === false) {
+		/* try to use backup path */
 		$rrdp_id = ($rrdp_id + 1) % 2;
-		$rrdp = @socket_connect($rrdp_socket, (($rrdp_id == 1 ) ? read_config_option('rrdp_server') : read_config_option('rrdp_server_backup')), (($rrdp_id == 1 ) ? read_config_option('rrdp_port') : read_config_option('rrdp_port_backup')) );
+		$rrdp_socket = __rrd_proxy_connect($rrdp_id, $logopt);
 
-		if ($rrdp === false) {
-			cacti_log('CACTI2RRDP ERROR: Unable to connect to RRDtool Proxy Server #' . $rrdp_id, false, $logopt, POLLER_VERBOSITY_LOW);
+		if ($rrdp_socket === false) {
 			return false;
 		}
 	}
