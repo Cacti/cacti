@@ -1,1 +1,1 @@
-Connect to LDAP with the URI form and handle a data source with no name without a PHP deprecation
+Connect to LDAP with the URI form and handle a data source with no name without a PHP deprecation; the SNMP resolver warning is already filtered and is unchanged

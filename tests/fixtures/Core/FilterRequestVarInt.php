@@ -88,6 +88,8 @@ $cases['plain base64 word']  = [$regex('stat'), 'stat'];
 $cases['plain word test']    = [$regex('test'), 'test'];
 $cases['plain word qwer']    = [$regex('qwer'), 'qwer'];
 $cases['plain word']         = [$regex('router'), 'router'];
+$cases['plain word acid']    = [$regex('acid'), 'acid'];
+$cases['plain word acme']    = [$regex('acme'), 'acme'];
 
 // The page filter loader decodes the same way.
 $store = static function (string $raw) : mixed {

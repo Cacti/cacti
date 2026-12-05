@@ -857,14 +857,17 @@ function gfrv(string $name, int $filter = FILTER_VALIDATE_INT, array $options = 
  * The UI sends typed searches as base64 of UTF-8 text, while a direct URL or
  * bookmark carries the plain value. A plain word such as "stat" is also valid
  * base64 but decodes to bytes that are not printable UTF-8, so only a value
- * that decodes to printable UTF-8 is treated as encoded.
+ * that decodes to printable UTF-8 is treated as encoded. Some plain lowercase
+ * words (such as "acid") also decode cleanly, but the encoding of typed text
+ * almost always carries an uppercase letter, digit or padding, so a value made
+ * only of lowercase letters is kept as typed.
  *
  * @param string $value The request value
  *
  * @return bool
  */
 function is_ui_encoded_filter(string $value) : bool {
-	if ($value === '' || !is_base64_encoded($value)) {
+	if ($value === '' || ctype_lower($value) || !is_base64_encoded($value)) {
 		return false;
 	}
 
