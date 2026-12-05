@@ -858,12 +858,82 @@ it('uses configured routes, defaults, leases, and retention limits', function ()
 	expect(api_queue_transport_name('reports'))->toBe('rabbitmq')
 		->and(api_queue_transport_name('bad'))->toBe('sqs')
 		->and(api_queue_transport_name('other'))->toBe('sqs')
+		->and($GLOBALS['cacti_queue_test_log'])->toBe(["Queue transport routes are invalid and the affected queues use the default transport: Queue 'bad' routes to an invalid transport name."])
 		->and(api_queue_lease_seconds())->toBe(30)
 		->and(api_queue_completed_retention_days())->toBe(3650)
 		->and(api_queue_dead_retention_days())->toBe(90);
 
 	$GLOBALS['cacti_queue_test_settings']['queue_default_transport'] = 'invalid/name';
 	expect(api_queue_transport_name('other'))->toBe('database');
+});
+
+it('validates configured queue transport routes', function (string $value, string $violation) {
+	$GLOBALS['cacti_queue_test_hooks']['queue_transports'] = static fn (array $factories) : array => $factories + ['rabbitmq' => static fn () => null];
+
+	expect(api_queue_routes_violation($value, array_keys(api_queue_transport_factories())))->toBe($violation);
+})->with([
+	'no routes'           => ['', ''],
+	'blank'               => ["  \n", ''],
+	'empty object'        => ['{}', ''],
+	'known transports'    => ['{"reports":"rabbitmq","discovery":"database","x":"test"}', ''],
+	'not JSON'            => ['{"reports":', 'Queue transport routes must be valid JSON.'],
+	'JSON list'           => ['["rabbitmq"]', 'Queue transport routes must be a JSON object that maps queue names to transport names.'],
+	'JSON scalar'         => ['"rabbitmq"', 'Queue transport routes must be a JSON object that maps queue names to transport names.'],
+	'invalid queue'       => ['{"Reports Queue":"database"}', "Queue transport routes name an invalid queue 'Reports Queue'."],
+	'non-string target'   => ['{"reports":5}', "Queue 'reports' routes to an invalid transport name."],
+	'invalid target name' => ['{"reports":"Rabbit MQ"}', "Queue 'reports' routes to an invalid transport name."],
+	'unknown transport'   => ['{"reports":"kafka"}', "Queue 'reports' routes to the unregistered transport 'kafka'."],
+]);
+
+it('checks only the route syntax when no transport list is given', function () {
+	expect(api_queue_routes_violation('{"reports":"kafka"}'))->toBe('')
+		->and(api_queue_routes_violation('{"reports":"Kafka"}'))->toBe("Queue 'reports' routes to an invalid transport name.");
+});
+
+it('lists the built-in, registered and plugin transports', function () {
+	$GLOBALS['cacti_queue_test_hooks']['queue_transports'] = static fn (array $factories) : array => $factories + ['rabbitmq' => static fn () => null];
+
+	expect(array_keys(api_queue_transport_factories()))->toBe(['test', 'database', 'rabbitmq']);
+
+	$GLOBALS['cacti_queue_test_hooks']['queue_transports'] = static fn (array $factories) : string => 'broken';
+
+	expect(array_keys(api_queue_transport_factories()))->toBe(['test', 'database']);
+});
+
+it('reports invalid queue routes posted on the settings page', function () {
+	expect(api_queue_settings_violations(['queue_transport_routes' => '{"reports":"kafka"}', 'queue_lease_seconds' => '60']))
+		->toBe(['queue_transport_routes' => "Queue 'reports' routes to the unregistered transport 'kafka'."])
+		->and(api_queue_settings_violations(['queue_transport_routes' => '{"reports":"test"}']))->toBe([])
+		->and(api_queue_settings_violations(['queue_transport_routes' => ['x']]))->toBe(['queue_transport_routes' => 'Queue transport routes must be valid JSON.'])
+		->and(api_queue_settings_violations(['queue_lease_seconds' => '60']))->toBe([])
+		->and(api_queue_settings_violations(['queue_transport_routes' => null]))->toBe([]);
+});
+
+it('logs invalid configured routes once per value and falls back to the default transport', function () {
+	unset($GLOBALS['cacti_queue_transport_routes']['reports']);
+	$GLOBALS['cacti_queue_test_settings']['queue_transport_routes'] = '{"reports":';
+
+	expect(api_queue_transport_name('reports'))->toBe('database')
+		->and(api_queue_transport_name('reports'))->toBe('database')
+		->and($GLOBALS['cacti_queue_test_log'])->toBe(['Queue transport routes are invalid and the affected queues use the default transport: Queue transport routes must be valid JSON.']);
+
+	$GLOBALS['cacti_queue_test_settings']['queue_transport_routes'] = '[]';
+	api_queue_transport_name('reports');
+
+	$GLOBALS['cacti_queue_test_settings']['queue_transport_routes'] = '{}';
+	api_queue_transport_name('reports');
+
+	expect($GLOBALS['cacti_queue_test_log'])->toHaveCount(2)
+		->and($GLOBALS['cacti_queue_test_log'][1])->toContain('must be a JSON object');
+});
+
+it('validates queue settings before the settings page saves them', function () {
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/settings.php');
+	$check  = strpos($source, '$violations += api_queue_settings_violations($snapshot);');
+
+	expect($check)->not->toBeFalse()
+		->and(strpos($source, "require_once(CACTI_PATH_LIBRARY . '/api_queue.php');"))->toBeLessThan($check)
+		->and($check)->toBeLessThan(strpos($source, 'if (cacti_sizeof($violations) > 0) {'));
 });
 
 it('falls back to the Cacti configuration and plugin hook APIs', function () {
@@ -1304,6 +1374,7 @@ function queue_api_test_reset_runtime() : void {
 		$GLOBALS['cacti_queue_hook_provider'],
 		$GLOBALS['cacti_queue_handlers'],
 		$GLOBALS['cacti_queue_message_classes'],
+		$GLOBALS['cacti_queue_route_errors'],
 		$GLOBALS['cacti_queue_lease_seconds'],
 		$GLOBALS['cacti_queue_log_writer'],
 		$GLOBALS['cacti_queue_test_log'],

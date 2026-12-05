@@ -101,6 +101,8 @@ A custom message class is accepted from a broker only after it is registered wit
 
 Routes may also be set at runtime with `api_queue_route()`. If no route is configured, Cacti uses the built-in `database` transport.
 
+The settings page refuses to save routes that are not a JSON object, that name an invalid queue or transport, or that route to a transport not registered in the web process (the built-in `database` transport, `api_queue_register_transport()`, or the `queue_transports` hook). Offer provider transports through the hook so they can be routed from the settings page. If the stored value is still invalid at runtime, for example after a direct database edit, Cacti logs the problem once per process and the affected queues use the default transport.
+
 One installation may route different queues to different providers at the same time. Transport implementations should provide durable publication, make acknowledgement explicit, and reclaim deliveries whose lease or broker visibility timeout expires. Providers may additionally implement `CactiQueueAdminTransportInterface` to expose non-sensitive health and dead-letter operations through `queue_admin.php`.
 
 ## Verification

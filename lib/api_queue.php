@@ -1525,19 +1525,8 @@ function api_queue_transport(string $queue) : CactiQueueTransportInterface {
 		return $instances[$queue];
 	}
 
-	$factories = $GLOBALS['cacti_queue_transport_factories'] ?? [];
-
-	if (!isset($factories['database'])) {
-		$factories['database'] = static fn (string $name) : CactiQueueTransportInterface => new CactiDatabaseQueueTransport($name, api_queue_lease_seconds());
-	}
-
-	$plugin_factories = api_queue_apply_hook('queue_transports', $factories);
-
-	if (is_array($plugin_factories)) {
-		$factories = $plugin_factories;
-	}
-
-	$name = api_queue_transport_name($queue);
+	$factories = api_queue_transport_factories();
+	$name      = api_queue_transport_name($queue);
 
 	if (!isset($factories[$name]) || !is_callable($factories[$name])) {
 		throw new RuntimeException("Queue transport '$name' is not registered.");
@@ -1550,6 +1539,88 @@ function api_queue_transport(string $queue) : CactiQueueTransportInterface {
 	}
 
 	return $instances[$queue] = $transport;
+}
+
+/**
+ * Return the transport factories by name: those registered with
+ * api_queue_register_transport(), the built-in 'database' transport, and
+ * those added by the queue_transports plugin hook.
+ *
+ * @return array<string, mixed> Factories keyed by transport name
+ */
+function api_queue_transport_factories() : array {
+	$factories = $GLOBALS['cacti_queue_transport_factories'] ?? [];
+
+	if (!isset($factories['database'])) {
+		$factories['database'] = static fn (string $name) : CactiQueueTransportInterface => new CactiDatabaseQueueTransport($name, api_queue_lease_seconds());
+	}
+
+	$plugin_factories = api_queue_apply_hook('queue_transports', $factories);
+
+	return is_array($plugin_factories) ? $plugin_factories : $factories;
+}
+
+/**
+ * Check a queue_transport_routes value: empty, or a JSON object that maps
+ * valid queue names to valid transport names, optionally only known ones.
+ *
+ * @param string            $value      The setting value
+ * @param list<string>|null $transports The registered transport names, or null to check syntax only
+ *
+ * @return string The first problem found, or '' when the routes are valid
+ */
+function api_queue_routes_violation(string $value, ?array $transports = null) : string {
+	if (trim($value) === '') {
+		return '';
+	}
+
+	if (!json_validate($value)) {
+		return 'Queue transport routes must be valid JSON.';
+	}
+
+	$routes = json_decode($value);
+
+	if (!$routes instanceof stdClass) {
+		return 'Queue transport routes must be a JSON object that maps queue names to transport names.';
+	}
+
+	foreach (get_object_vars($routes) as $queue => $transport) {
+		$queue = (string) $queue;
+
+		if (!api_queue_name_valid($queue, 'queue')) {
+			return "Queue transport routes name an invalid queue '$queue'.";
+		}
+
+		if (!is_string($transport) || !api_queue_name_valid($transport, 'transport')) {
+			return "Queue '$queue' routes to an invalid transport name.";
+		}
+
+		if ($transports !== null && !in_array($transport, $transports, true)) {
+			return "Queue '$queue' routes to the unregistered transport '$transport'.";
+		}
+	}
+
+	return '';
+}
+
+/**
+ * Validate the queue settings posted on the settings page.
+ *
+ * @param array $posted The posted values by setting name
+ *
+ * @return array<string, string> The problem for each invalid setting
+ */
+function api_queue_settings_violations(array $posted) : array {
+	// A field the form did not post is left to its stored value.
+	$routes = $posted['queue_transport_routes'] ?? null;
+
+	if ($routes === null) {
+		return [];
+	}
+
+	$violation = is_string($routes) ? api_queue_routes_violation($routes, array_map(strval(...), array_keys(api_queue_transport_factories()))) : 'Queue transport routes must be valid JSON.';
+
+	return $violation === '' ? [] : ['queue_transport_routes' => $violation];
 }
 
 /**
@@ -1808,14 +1879,24 @@ function api_queue_reap_all() : array {
 
 /**
  * Resolve the transport name for a queue: runtime route, configured route,
- * configured default, then 'database'. Invalid names are ignored.
+ * configured default, then 'database'. Invalid names are ignored, and an
+ * invalid queue_transport_routes setting is logged.
  *
  * @param string $queue The queue name
  *
  * @return string The transport name
  */
 function api_queue_transport_name(string $queue) : string {
-	$value   = json_decode(api_queue_config_option('queue_transport_routes'), true);
+	$setting   = api_queue_config_option('queue_transport_routes');
+	$violation = api_queue_routes_violation($setting);
+
+	// Log a bad setting once per process and value, not on every publish.
+	if ($violation !== '' && !isset($GLOBALS['cacti_queue_route_errors'][$setting])) {
+		$GLOBALS['cacti_queue_route_errors'][$setting] = true;
+		api_queue_log('Queue transport routes are invalid and the affected queues use the default transport: ' . $violation);
+	}
+
+	$value   = json_decode($setting, true);
 	$routes  = is_array($value) ? $value : [];
 	$runtime = $GLOBALS['cacti_queue_transport_routes'] ?? [];
 
