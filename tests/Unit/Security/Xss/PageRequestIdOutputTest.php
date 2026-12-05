@@ -51,7 +51,9 @@ test('request ids printed by page scripts are cast to int', function (string $pa
  * touched pages and fails on any print or echo that still writes a request
  * variable straight into the page, so a missed or newly added raw print of a
  * request id fails even when no needle names it. A request variable compared
- * or passed through a function before printing is not raw output.
+ * or passed through a function before printing is not raw output. Only direct
+ * calls are seen: a request variable copied to a local first, such as the
+ * user page $tab that a switch on constant labels selects, is not checked.
  */
 
 /**
@@ -114,8 +116,8 @@ function page_request_id_raw_prints(string $source) : array {
 
 		// Written into the output as is: printed alone or concatenated, not
 		// cast, escaped, compared or used as a function argument.
-		if (in_array($before, [T_PRINT, T_ECHO, T_OPEN_TAG_WITH_ECHO, '.', ','], true)
-			&& in_array($after, [';', T_CLOSE_TAG, '.', ','], true)) {
+		if (in_array($before, [T_PRINT, T_ECHO, T_OPEN_TAG_WITH_ECHO, '.', ',', '?', ':'], true)
+			&& in_array($after, [';', T_CLOSE_TAG, '.', ',', ':'], true)) {
 			$raw[] = $token[2] . ': ' . trim(implode('', array_map($text, range($i, $end))));
 		}
 	}
@@ -138,10 +140,14 @@ test('the raw print scan finds a raw print and ignores cast, escaped and compare
 	<?php print html_escape('x.php?id=' . get_request_var('id') . '&y=1');?>
 	<?php print "<a href='x.php?id=" . get_filter_request_var('id') . "'>";
 	$url = 'x.php?id=' . get_request_var('id');
+	<?php print $edit ? get_request_var('id') : 0;?>
+	<?= 'id=', get_request_var('id') ?>
 	PHP;
 
 	expect(page_request_id_raw_prints($source))->toBe([
 		"1: get_request_var('id')",
 		"6: get_filter_request_var('id')",
+		"8: get_request_var('id')",
+		"9: get_request_var('id')",
 	]);
 });
