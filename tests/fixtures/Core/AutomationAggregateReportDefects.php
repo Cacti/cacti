@@ -19,13 +19,15 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
  *     filter values (#9216);
  *   - cli/remove_graphs.php accepted an invalid --graph-regex because
  *     validate_is_regex() returns an error string, which is truthy (#9232);
+ *     cli/add_graphs.php, cli/apply_automation_rules.php and the Cacti log
+ *     exclusion filter in lib/clog_webapi.php made the same mistake;
  *   - aggregate_templates.php edited an unknown template id with warnings and
- *     a TypeError, and showed the total fields when the total is None (#9222,
- *     #9261).
+ *     a TypeError (#9222).
  * The checked-in functions and the option check run unchanged with their
  * original line numbers against a recorded fake database.
  *
- *   php AutomationAggregateReportDefects.php [pages|regex-valid|regex-invalid]
+ *   php AutomationAggregateReportDefects.php [pages|regex-valid|regex-invalid|
+ *       add-graphs-value-regex|add-graphs-exclude-regex|apply-rules-regex|clog-exclude-regex]
  */
 
 $mode = $argv[1] ?? 'pages';
@@ -183,6 +185,88 @@ if ($mode === 'regex-valid' || $mode === 'regex-invalid') {
 	exit(0);
 }
 
+$regex_modes = ['add-graphs-value-regex', 'add-graphs-exclude-regex', 'apply-rules-regex', 'clog-exclude-regex'];
+
+if (in_array($mode, $regex_modes, true)) {
+	// validate_is_regex() calls the global translator and installs the Cacti error handler outside the installer.
+	define('IN_CACTI_INSTALL', true);
+	eval('function __(string $text, mixed ...$args) : string { return $args === [] ? $text : vsprintf($text, $args); }');
+	require_once $root . '/lib/html_utility.php';
+}
+
+if ($mode === 'add-graphs-value-regex' || $mode === 'add-graphs-exclude-regex') {
+	// The --snmp-value-regex and --snmp-value-exclude checks of cli/add_graphs.php.
+	[$option, $label] = $mode === 'add-graphs-value-regex' ? ['snmp-value-regex', 'Regex'] : ['snmp-value-exclude', 'Exclude Regex'];
+	$pattern          = '~case \'' . $option . '\':\n.*?(\t+foreach \(\$value as \$item\) \{\n\t+(?:\$valid = |if \(!)validate_is_regex.*?\n\t{4}\}\n)~s';
+
+	// A valid pattern passes without output.
+	ob_start();
+	\cacti_fixture_source_block($root . '/cli/add_graphs.php', __NAMESPACE__, $pattern, ['value' => ['^eth[0-9]+$']]);
+	check(ob_get_clean() === '', "add_graphs.php --$option accepts a valid regex");
+
+	// An invalid one is refused with the reason, and the script exits.
+	ob_start();
+	register_shutdown_function(static function () use ($option, $label) : void {
+		$output = ob_get_clean();
+
+		check(str_contains($output, "ERROR: $label specified '(', is not a valid Regex: "), "add_graphs.php --$option refuses an invalid regex with the reason");
+		print 'passed' . PHP_EOL;
+		// The script under test ends with exit(1); report the probe result instead.
+		exit(0);
+	});
+	\cacti_fixture_source_block($root . '/cli/add_graphs.php', __NAMESPACE__, $pattern, ['value' => ['(']]);
+
+	throw new RuntimeException("Failed: add_graphs.php --$option accepted an invalid regex");
+}
+
+if ($mode === 'apply-rules-regex') {
+	// The --hostname and --description filters of cli/apply_automation_rules.php.
+	eval('namespace ' . __NAMESPACE__ . '; function db_qstr(string $value) : string { return "\'" . addslashes($value) . "\'"; }');
+
+	foreach (['hostname', 'description'] as $field) {
+		$pattern = '~\n(if \(\$' . $field . ' != \'\'\) \{\n.*?\n\}\n)~s';
+
+		$valid = \cacti_fixture_source_block($root . '/cli/apply_automation_rules.php', __NAMESPACE__, $pattern, [$field => '^web[0-9]+$', 'sql_where' => '']);
+		check(str_contains($valid['sql_where'], "h.$field RLIKE '^web[0-9]+$'"), "apply_automation_rules.php matches a valid --$field regex");
+
+		$invalid = \cacti_fixture_source_block($root . '/cli/apply_automation_rules.php', __NAMESPACE__, $pattern, [$field => 'web(', 'sql_where' => '']);
+		check(!str_contains($invalid['sql_where'], 'RLIKE'), "apply_automation_rules.php does not use an invalid --$field regex");
+		check(str_contains($invalid['sql_where'], "h.$field LIKE '%web(%'"), "apply_automation_rules.php still matches an invalid --$field as text");
+	}
+
+	print 'passed' . PHP_EOL;
+
+	exit(0);
+}
+
+if ($mode === 'clog-exclude-regex') {
+	// The exclusion filter of the Cacti log viewer.
+	eval('namespace ' . __NAMESPACE__ . '; function cacti_log(string $message, mixed ...$args) : void { $GLOBALS["log"][] = $message; }');
+	$pattern = '~\n(\tforeach \(\$logcontents as \$item\) \{\n.*?\n\t\}\n)~s';
+	$lines   = ['2026-12-05 Admin logged in', '2026-12-05 SYSTEM STATS: Time:1'];
+	$locals  = ['logcontents' => $lines, 'should_expand' => false, 'exclude_reported' => false, 'linecolor' => false];
+
+	// A valid exclusion drops the matching line.
+	$GLOBALS['log'] = [];
+	ob_start();
+	\cacti_fixture_source_block($root . '/lib/clog_webapi.php', __NAMESPACE__, $pattern, $locals + ['exclude_regex' => '/Admin/']);
+	$output = ob_get_clean();
+	check(!str_contains($output, 'Admin logged in') && str_contains($output, 'SYSTEM STATS'), 'a valid exclusion regex drops the matching line');
+	check($GLOBALS['log'] === [], 'a valid exclusion regex is not reported');
+
+	// An invalid one is reported once, and every line is shown.
+	$GLOBALS['log'] = [];
+	ob_start();
+	\cacti_fixture_source_block($root . '/lib/clog_webapi.php', __NAMESPACE__, $pattern, $locals + ['exclude_regex' => '(']);
+	$output = ob_get_clean();
+	check(str_contains($output, 'Admin logged in') && str_contains($output, 'SYSTEM STATS'), 'an invalid exclusion regex drops no line');
+	check(count($GLOBALS['log']) === 1 && str_contains($GLOBALS['log'][0], 'Cacti Log Exclude Regex "(" is Invalid'), 'an invalid exclusion regex is reported once');
+
+	print 'passed' . PHP_EOL;
+
+	exit(0);
+}
+
 \cacti_fixture_source_function($root . '/automation_graph_rules.php', 'automation_graph_rules', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/aggregate_templates.php', 'aggregate_template_edit', __NAMESPACE__);
 
@@ -218,15 +302,15 @@ check(str_contains($missing, 'The Aggregate Template does not exist.'), 'missing
 check(!str_contains($missing, '<script'), 'missing template draws no editor script');
 check(count($GLOBALS['db']) === 1, 'missing template runs no further queries');
 
-// #9261: the total dependent fields show when the total is not None; order_type is untouched.
+// A known template draws the editor. Its script is run in a browser by
+// tests/e2e/tests/aggregate-template-totals.spec.js (#9261).
 $_REQUEST       = ['id' => '3'];
 $GLOBALS['row'] = ['id' => 3, 'name' => 'Traffic', 'graph_template_id' => 7];
 ob_start();
 aggregate_template_edit();
 $editor = ob_get_clean();
 
-check(str_contains($editor, "var showField = $('#total').val() != '" . AGGREGATE_TOTAL_NONE . "';"), 'total fields show when total is not None');
-check(!str_contains($editor, "total_prefix: showField,\n\t\t\t\torder_type: showField,\n\t\t\t});\n\n\t\t\tchangeTotalsType"), 'changeTotals leaves order_type alone');
-check(str_contains($editor, 'changeTotalsType();'), 'changeTotals still updates the totals type');
+check($GLOBALS['label'] === 'Aggregate Template [edit: Traffic]', 'known template box title');
+check(str_contains($editor, '<script'), 'known template draws the editor script');
 
 print 'passed' . PHP_EOL;
