@@ -32,6 +32,12 @@ test('a start box add link can post its action instead of following it', functio
 		->and($html)->toContain("title='New'");
 });
 
+test('a start box post_url with quotes and angle brackets stays inside its attribute', function () {
+	$html = post_action_links_probe('start-box')['html'];
+
+	expect($html)->toContain("data-url='graphs.php?action=x&amp;note=&apos;a&apos; &quot;b&quot; &lt;c&gt;'>");
+});
+
 test('a start box add link without post_url is still a followed link, escaped', function () {
 	$html = post_action_links_probe('start-box')['html'];
 

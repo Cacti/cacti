@@ -82,6 +82,7 @@ switch ($scenario) {
 		$add_text  = array(
 			array('post_url' => 'data_templates.php?action=rrd_add&id=7'),
 			array('href' => 'device.php?action=edit', 'id' => 'add_device', 'class' => 'fa fa-cog', 'title' => 'Add <it>', 'callback' => true),
+			array('post_url' => 'graphs.php?action=x&note=\'a\' "b" <c>'),
 		);
 
 		ob_start();
