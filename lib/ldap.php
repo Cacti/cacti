@@ -543,7 +543,7 @@ class Ldap {
 		}
 
 		// Walk through ldap servers for a valid connections
-		$ldap_uri = self::BuildServerUri((string) $this->host, (int) $this->port, (int) $this->port_ssl, (int) $this->encryption);
+		$ldap_uri  = cacti_ldap_server_uri((string) $this->host, (int) $this->port, (int) $this->port_ssl, (int) $this->encryption);
 		cacti_log('LDAP: Connect using ' . $ldap_uri, false, 'AUTH', $this->debug);
 		$ldap_conn = ldap_connect($ldap_uri);
 
@@ -617,24 +617,6 @@ class Ldap {
 				'output'    => $output
 			);
 		}
-	}
-
-	public static function BuildServerUri($host, $port, $port_ssl, $encryption) {
-		$host = trim((string) $host);
-
-		if ($host !== '' && strpos($host, '://') !== false) {
-			return $host;
-		}
-
-		if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false && ($host === '' || $host[0] !== '[')) {
-			$host = '[' . $host . ']';
-		}
-
-		if ((int) $encryption === 1) {
-			return 'ldaps://' . $host . ':' . (int) $port_ssl;
-		}
-
-		return 'ldap://' . $host . ':' . (int) $port;
 	}
 
 	function Authenticate() {
@@ -1013,6 +995,39 @@ class Ldap {
 			return false;
 		}
 	}
+}
+
+/**
+ * Build the ldap_connect() URI for one Server(s) entry. An entry that already
+ * holds a URI (ldap://, ldaps:// or ldapi://) is used unchanged, as the
+ * deprecated two-argument ldap_connect() form did. A bare IPv6 address is
+ * bracketed (FILTER_VALIDATE_IP rejects one already in brackets). SSL then
+ * uses ldaps:// and the SSL port; None and StartTLS use ldap:// and the LDAP
+ * port.
+ *
+ * @param string $host       One Server(s) entry.
+ * @param int    $port       The LDAP port.
+ * @param int    $port_ssl   The LDAPS port.
+ * @param int    $encryption 0 None, 1 SSL, 2 StartTLS.
+ *
+ * @return string The URI to pass to ldap_connect().
+ */
+function cacti_ldap_server_uri(string $host, int $port, int $port_ssl, int $encryption) : string {
+	$host = trim($host);
+
+	if (strpos($host, '://') !== false) {
+		return $host;
+	}
+
+	if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+		$host = '[' . $host . ']';
+	}
+
+	if ($encryption === 1) {
+		return 'ldaps://' . $host . ':' . $port_ssl;
+	}
+
+	return 'ldap://' . $host . ':' . $port; // NOSONAR plain ldap:// is the admin-selected None transport and StartTLS upgrades it
 }
 
 /**

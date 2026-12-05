@@ -64,7 +64,7 @@ test('lib/ldap.php uses URI ldap_connect() and host.php passes explicit escape t
 	$hostSrc = (string) file_get_contents(dirname(__DIR__, 3) . '/host.php');
 
 	expect($ldapSrc)->not->toContain('ldap_connect($this->host, $this->port)');
-	expect($ldapSrc)->toContain("ldap_connect('ldap://' . \$this->host . ':' . \$this->port)");
+	expect($ldapSrc)->toContain('$ldap_conn = ldap_connect($ldap_uri);');
 
 	expect($hostSrc)->not->toContain('fputcsv($stdout, $columns);');
 	expect($hostSrc)->not->toContain('fputcsv($stdout, $h);');

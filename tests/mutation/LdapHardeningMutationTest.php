@@ -8,7 +8,8 @@ test('lib/ldap.php closes connections, guards false LDAP returns, and lowercases
 	$src = file_get_contents(dirname(__DIR__, 2) . '/lib/ldap.php');
 	Assert::assertIsString($src);
 
-	Assert::assertStringContainsString('public static function BuildServerUri', $src);
+	Assert::assertStringContainsString('function cacti_ldap_server_uri(', $src);
+	Assert::assertStringContainsString('$ldap_conn = ldap_connect($ldap_uri);', $src);
 	Assert::assertStringContainsString("defined('LDAP_OPT_TIMEOUT')", $src);
 	Assert::assertStringNotContainsString("defined('LDAP_OPT_TIMELIMIT')", $src);
 	Assert::assertStringContainsString("(|(uid=<username>)(cn=<username>)(userPrincipalName=<username>))", $src);
