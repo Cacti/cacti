@@ -30,7 +30,7 @@ $scenarios = array(
 	'referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
 	'user-group-form', 'user-legacy-realms', 'group-legacy-realms',
 	'group-remove', 'group-settings', 'group-header', 'group-edit-hook',
-	'group-policy-get', 'group-policy-post',
+	'group-policy-get', 'group-policy-post', 'group-member-removed',
 );
 
 $scenario = $argv[1] ?? '';
@@ -202,6 +202,13 @@ function api_plugin_hook_function($hook, $data) {
 	return $data;
 }
 
+function input_validate_input_number($value, $variable = '') {
+}
+
+function kill_session_var($name) {
+	unset($_SESSION[$name]);
+}
+
 function update_policies() {
 	call('update_policies');
 }
@@ -239,6 +246,8 @@ function gethostbyname($name) {
 }
 
 slice('lib/html.php', 'html_escape');
+// the real user reset, so a test sees which cache rows it clears
+slice('lib/auth.php', 'reset_user_perms');
 
 $domainFilters = "/^(\\tvalidate_store_request_vars\\(\\\$filters, 'sess_domains'\\);\\n.*?)\\t\\/\\* ================= input validation ================= \\*\\/\\n/ms";
 $domainFilterArray = array('sort_column' => array('default' => 'domain_name'), 'sort_direction' => array('default' => 'ASC'));
@@ -433,6 +442,32 @@ switch ($scenario) {
 
 		check(count(calls('update_policies')), $post ? 1 : 0, 'the policy updates');
 		check(count(calls('user_group')), $post ? 0 : 1, 'the group list');
+
+		break;
+	case 'group-member-removed':
+		// a user added to or removed from a group has the group's cached
+		// permissions cleared at once
+		$_POST = array('chk_9' => 'on');
+
+		$GLOBALS['fixture_request'] = array('associate_member' => '1', 'drp_action' => '2', 'id' => 4);
+
+		verdict(function () {
+			$cleared = array();
+
+			foreach ($GLOBALS['fixture_calls'] as $call) {
+				if ($call[0] === 'header') {
+					break;
+				}
+
+				if ($call[0] === 'db_execute_prepared' && strpos($call[1], 'DELETE FROM user_auth_cache') === 0) {
+					$cleared = array_merge($cleared, $call[2]);
+				}
+			}
+
+			check($cleared, array(9), 'the accounts whose cached permissions were cleared before the redirect');
+		});
+
+		region('user_group_admin.php', "/isset_request_var\\('associate_member'\\)\\) \\{\\n(\\t\\tforeach .*?\\n\\t\\texit;\\n)/s");
 
 		break;
 	case 'group-header':

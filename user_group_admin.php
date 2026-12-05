@@ -388,6 +388,9 @@ function form_actions() {
 						AND user_id = ?',
 						array(get_nfilter_request_var('id'), $matches[1]));
 				}
+
+				/* the member gains or loses the group's permissions at once */
+				reset_user_perms((int) $matches[1]);
 			}
 		}
 
