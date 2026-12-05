@@ -214,8 +214,8 @@ try {
 	} elseif ($scenario === 'schema-postcondition') {
 		$path           = CACTI_PATH_INSTALL . '/upgrades/1_3_0.php';
 		$backups[$path] = file_get_contents($path);
-		// The migration still names the column, but no longer adds it.
-		$changed        = preg_replace("/^(\\s*)(db_install_add_column\\('data_template', \\['name' => 'templates'.*\\);)$/m", '$1if (false) $2', $backups[$path], 1, $changes);
+		// The migration still asks for the column, but the column is not added.
+		$changed        = preg_replace("/^(\\s*)db_install_add_column\\('data_template', \\['name' => 'templates'.*\\);$/m", "\$1install_record_columns('data_template', ['templates']);", $backups[$path], 1, $changes);
 		installer_fixture_check($changes === 1 && is_string($changed), 'Schema fixture did not find the template column migration');
 		file_put_contents($path, $changed);
 		$result = (new \Cacti\Installer\CommandRunner())->run([PHP_BINARY, CACTI_PATH_CLI . '/upgrade_database.php', '--forcever=' . $version]);
