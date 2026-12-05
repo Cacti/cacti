@@ -7,6 +7,8 @@ name: LDAP login e2e
 on:
   pull_request:
     paths:
+      - 'color.php'
+      - 'tests/Unit/Core/StrGetcsvEscapeTest.php'
       - 'tests/Unit/LdapHardeningTest.php'
       - 'tests/mutation/LdapHardeningMutationTest.php'
       - 'lib/ldap.php'
@@ -18,6 +20,8 @@ on:
   push:
     branches: [1.2.x]
     paths:
+      - 'color.php'
+      - 'tests/Unit/Core/StrGetcsvEscapeTest.php'
       - 'tests/Unit/LdapHardeningTest.php'
       - 'tests/mutation/LdapHardeningMutationTest.php'
       - 'lib/ldap.php'
@@ -36,7 +40,7 @@ concurrency:
 
 jobs:
   unit:
-    name: LDAP unit tests (PHP ${{ matrix.php }})
+    name: LDAP and CSV unit tests (PHP ${{ matrix.php }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -60,9 +64,9 @@ jobs:
         working-directory: tests
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      - name: Run LDAP unit tests
+      - name: Run LDAP and CSV escape unit tests
         working-directory: tests
-        run: php vendor/bin/pest --configuration=phpunit.xml --colors=never Unit/LdapHardeningTest.php mutation/LdapHardeningMutationTest.php
+        run: php vendor/bin/pest --configuration=phpunit.xml --colors=never Unit/LdapHardeningTest.php mutation/LdapHardeningMutationTest.php Unit/Core/StrGetcsvEscapeTest.php
 
   ldap-login:
     name: OpenLDAP domain login
