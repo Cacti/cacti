@@ -11,10 +11,13 @@
 
 [Unit]
 Description=Cacti Queue Worker (%i)
-# Start after a database server on this host when there is one; Wants= does
-# not fail when neither unit exists, for example with a remote database.
+# Start after a database server on this host when there is one. The template
+# does not pull one in, so a deliberately disabled local server stays down.
+# To have the worker start a local server, add it in a drop-in, for example:
+#   [Unit]
+#   Wants=mariadb.service
 After=network-online.target mariadb.service mysqld.service mysql.service
-Wants=network-online.target mariadb.service mysqld.service
+Wants=network-online.target
 
 [Service]
 Type=simple
