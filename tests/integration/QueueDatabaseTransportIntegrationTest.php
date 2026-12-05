@@ -124,6 +124,50 @@ afterEach(function () {
 	}
 });
 
+it('stores serializer headers with the message and hands them back on delivery', function () {
+	$serializer = new class () implements CactiQueueSerializerInterface {
+		public array $decoded = [];
+
+		public function encode(CactiQueueEnvelope $envelope) : array {
+			return ['body' => serialize($envelope->getMessage()), 'headers' => ['type' => $envelope->getMessage()::class, 'version' => '7', 'stamps' => '[1]']];
+		}
+
+		public function decode(array $encodedEnvelope) : CactiQueueEnvelope {
+			$this->decoded[] = $encodedEnvelope['headers'];
+
+			return new CactiQueueEnvelope(unserialize($encodedEnvelope['body'], ['allowed_classes' => [ArrayObject::class]]));
+		}
+	};
+	$transport = new CactiDatabaseQueueTransport('reports', 60, $serializer);
+	$transport->send(new CactiQueueEnvelope(new ArrayObject(['a' => 1]), [new CactiQueueStamp('reports')]));
+
+	$row      = $this->db->query('SELECT topic, message_type, metadata FROM queue_messages')->fetch(PDO::FETCH_ASSOC);
+	$messages = queue_test_messages($transport->get());
+
+	expect($row['topic'])->toBe('reports')
+		->and($row['message_type'])->toBe(ArrayObject::class)
+		->and(json_decode($row['metadata'], true)['headers'])->toBe(['version' => '7', 'stamps' => '[1]'])
+		->and($serializer->decoded)->toBe([['type' => ArrayObject::class, 'version' => '7', 'stamps' => '[1]']])
+		->and($messages[0]->getMessage()->getArrayCopy())->toBe(['a' => 1]);
+});
+
+it('keeps the stored message type when stored headers name another type', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope(['x' => 1]));
+	$this->db->exec('UPDATE queue_messages SET metadata = JSON_SET(metadata, "$.headers", JSON_OBJECT("type", "stdClass"))');
+
+	$messages = queue_test_messages($transport->get());
+
+	expect($messages[0]->getMessage())->toBeInstanceOf(CactiQueueMessage::class);
+});
+
+it('stores no header metadata for the default serializer', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	$transport->send(queue_test_envelope([]));
+
+	expect(json_decode((string) $this->db->query('SELECT metadata FROM queue_messages')->fetchColumn(), true))->not->toHaveKey('headers');
+});
+
 it('returns no messages when the queue is idle', function () {
 	$transport = new CactiDatabaseQueueTransport('reports', 60);
 

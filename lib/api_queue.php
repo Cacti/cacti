@@ -169,14 +169,35 @@ final class CactiQueueEnvelope {
 	/**
 	 * Return the most recently added stamp of the given class.
 	 *
-	 * @param string $class The stamp class to find
+	 * @template T of CactiQueueStampInterface
 	 *
-	 * @return CactiQueueStampInterface|null The stamp, or null when none is attached
+	 * @param class-string<T> $class The stamp class to find
+	 *
+	 * @return T|null The stamp, or null when none is attached
 	 */
 	public function last(string $class) : ?CactiQueueStampInterface {
+		/** @var list<T> $stamps */
 		$stamps = $this->stamps[$class] ?? [];
 
 		return $stamps ? $stamps[array_key_last($stamps)] : null;
+	}
+
+	/**
+	 * Return the stamps of one class in the order they were added, or every
+	 * stamp grouped by class when no class is given.
+	 *
+	 * @template T of CactiQueueStampInterface
+	 *
+	 * @param class-string<T>|null $class The stamp class to list, or null for all stamps
+	 *
+	 * @return ($class is null ? list<CactiQueueStampInterface> : list<T>) The stamps
+	 */
+	public function all(?string $class = null) : array {
+		if ($class !== null) {
+			return $this->stamps[$class] ?? [];
+		}
+
+		return $this->stamps === [] ? [] : array_merge(...array_values($this->stamps));
 	}
 }
 
@@ -630,16 +651,18 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		$stamp   = api_queue_stamp($envelope);
 		$message = $envelope->getMessage();
 
-		if (!$message instanceof CactiQueueMessageInterface) {
-			throw new InvalidArgumentException('Queued messages must implement CactiQueueMessageInterface.');
-		}
-
 		if ($stamp->queue() !== $this->queue) {
 			throw new InvalidArgumentException("Message for queue '{$stamp->queue()}' cannot be sent through '{$this->queue}'.");
 		}
 
+		// The serializer decides which messages it can store; the default one
+		// accepts only CactiQueueMessageInterface messages.
 		$encoded = $this->serializer->encode($envelope);
 		$body    = (string) $encoded['body'];
+		$headers = is_array($encoded['headers'] ?? null) ? $encoded['headers'] : [];
+
+		// The row's own columns already hold the type and delivery policy.
+		unset($headers['type'], $headers['cacti_queue']);
 
 		// A custom serializer may skip the CactiQueueSerializer size check.
 		api_queue_validate_payload_size($body, $stamp->maxPayloadBytes());
@@ -648,10 +671,18 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		$delay      = $envelope->last(CactiQueueDelayStamp::class);
 		$delay      = $delay instanceof CactiQueueDelayStamp ? $delay->seconds() : 0;
 		$metadata   = ['schema' => 'cacti.queue.v3', 'created_at' => gmdate('c'), 'correlation_id' => $stamp->correlationId()];
+		$topic      = $message instanceof CactiQueueMessageInterface ? $message->queueTopic() : $this->queue;
+
+		// Serializer headers beyond the message type (for example stored
+		// stamps) travel in the metadata and are handed back on decode.
+		if ($headers !== []) {
+			$metadata['headers'] = $headers;
+		}
+
 		$stored     = db_execute_prepared('INSERT INTO queue_messages
 			(message_id, queue_name, topic, message_type, payload, metadata, status, priority, available_at, attempts, max_attempts, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? SECOND), 0, ?, NOW())', [
-			$message_id, $this->queue, $message->queueTopic(), $message::class, $body,
+			$message_id, $this->queue, $topic, $message::class, $body,
 			api_queue_json_encode($metadata), 'pending', $stamp->priority(), $delay, $stamp->maxAttempts(),
 		]);
 
@@ -679,8 +710,9 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		}
 
 		try {
-			$envelope = $this->serializer->decode(['body' => (string) $row['payload'], 'headers' => ['type' => (string) $row['message_type']]]);
 			$metadata = api_queue_json_decode((string) $row['metadata']);
+			$headers  = is_array($metadata['headers'] ?? null) ? $metadata['headers'] : [];
+			$envelope = $this->serializer->decode(['body' => (string) $row['payload'], 'headers' => ['type' => (string) $row['message_type']] + $headers]);
 			$stamp    = new CactiQueueStamp((string) $row['queue_name'], (int) $row['priority'], (int) $row['max_attempts'], (string) ($metadata['correlation_id'] ?? ''));
 		} catch (Throwable $e) {
 			$previous = $e->getPrevious();
