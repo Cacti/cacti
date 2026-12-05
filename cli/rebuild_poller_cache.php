@@ -23,6 +23,10 @@
  +-------------------------------------------------------------------------+
 */
 
+use Cacti\Console\ScriptArgs;
+use Cacti\Console\Text;
+use Cacti\Console\Verbosity;
+
 if (function_exists('pcntl_async_signals')) {
 	pcntl_async_signals(true);
 } else {
@@ -69,6 +73,10 @@ if ($threads == 0) {
 
 // optional for force handing and resume
 $forcerun = false;
+
+// -q, --verbose, -vv and -vvv
+$quiet   = false;
+$verbose = 0;
 
 foreach ($parms as $parameter) {
 	if (str_contains($parameter, '=')) {
@@ -149,15 +157,27 @@ foreach ($parms as $parameter) {
 			display_version();
 
 			exit;
+		case '-q':
+		case '--quiet':
+			$quiet = true;
 
+			break;
 		default:
-			print 'ERROR: Invalid Parameter ' . $parameter . PHP_EOL . PHP_EOL;
+			if (ScriptArgs::verbosity($parameter) > 0) {
+				$verbose += ScriptArgs::verbosity($parameter);
+
+				break;
+			}
+
+			print 'ERROR: Invalid Parameter ' . Text::clean($parameter) . PHP_EOL . PHP_EOL;
 
 			display_help();
 
 			exit;
 	}
 }
+
+$script_output = ScriptArgs::console($quiet, $verbose, PHP_EOL);
 
 /**
  * allow multiple runs for each type. This is mainly important for
@@ -193,7 +213,7 @@ ini_set('max_execution_time', '0');
 ini_set('memory_limit', '-1');
 
 // issue warnings and start message if applicable
-print 'WARNING: Do not interrupt this script.  Rebuilding Poller Cache can take quite some time' . PHP_EOL;
+$script_output->line('WARNING: Do not interrupt this script.  Rebuilding Poller Cache can take quite some time');
 
 // send a gentle message to the log and stdout
 pushout_debug('Rebuild poller cache starting');
@@ -254,7 +274,7 @@ switch ($type) {
 
 		foreach ($rows as $row) {
 			if (!$debug) {
-				print '.';
+				$script_output->line('.', newline: false);
 			}
 
 			if ($row['dl_count'] > 0) {
@@ -280,7 +300,7 @@ function pushout_master_handler(bool $forcerun,
 	int $host_template_id,
 	int $data_template_id,
 	int $threads) : bool {
-	global $type;
+	global $type, $script_output;
 
 	$sql_where  = '';
 	$sql_params = [];
@@ -300,14 +320,14 @@ function pushout_master_handler(bool $forcerun,
 		WHERE disabled = '' " . $sql_where, $sql_params);
 
 	if ($rows == 0) {
-		print 'WARNING: There are no hosts to process' . PHP_EOL;
+		$script_output->line('WARNING: There are no hosts to process');
 
 		return false;
 	}
 
 	$hosts_per_process = ceil($rows / $threads);
 
-	print "There are $rows hosts, $threads threads and $hosts_per_process hosts to process per thread" . PHP_EOL;
+	$script_output->line("There are $rows hosts, $threads threads and $hosts_per_process hosts to process per thread");
 
 	$h_done = 0;
 
@@ -395,11 +415,10 @@ function pushout_processes_running() : int {
  * @return void
  */
 function pushout_debug(string $message) : void {
-	global $debug;
+	global $debug, $script_output;
 
-	if ($debug) {
-		print 'PUSHOUT: ' . trim($message) . PHP_EOL;
-	}
+	// --debug shows these at the normal level, --verbose asks for them too, -q hides them
+	$script_output->line('PUSHOUT: ' . trim($message), $debug ? Verbosity::Low : Verbosity::Medium);
 }
 
 /**
@@ -494,9 +513,17 @@ function display_help() : void {
 	print ' --host-id=N           - Run for a specific Device' . PHP_EOL;
 	print ' --host-template-id=N  - Run for a specific Device Template' . PHP_EOL;
 	print ' --data-template-id=N  - Run for a specific Data Template' . PHP_EOL;
-	print ' --debug               - Display verbose output during execution' . PHP_EOL . PHP_EOL;
+	print ' --debug               - Display verbose output during execution' . PHP_EOL;
+	print ' -q|--quiet            - ' . __('Write only errors; no progress or summary lines') . PHP_EOL;
+	print ' --verbose|-vv|-vvv    - ' . __('Display the --debug messages as well') . PHP_EOL . PHP_EOL;
 
 	print 'System Controlled:' . PHP_EOL;
 	print ' --type                - The type and subtype of the rebuild poller cache process' . PHP_EOL;
 	print ' --child               - The thread id of the child process' . PHP_EOL . PHP_EOL;
+
+	print __('Exit status:') . PHP_EOL;
+	print ' 0  ' . __('Finished, or help or version shown, or another rebuild of the same scope is running.') . PHP_EOL;
+	print '    ' . __('An unknown parameter also exits with 0, after the help.') . PHP_EOL;
+	print ' 1  ' . __('An invalid --host-id, --host-template-id, --data-template-id or --threads value,') . PHP_EOL;
+	print '    ' . __('or the rebuild was interrupted by SIGTERM or SIGINT.') . PHP_EOL . PHP_EOL;
 }
