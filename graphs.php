@@ -1732,6 +1732,9 @@ function form_actions() : void {
 		$gtarray      = [];
 		$iarray       = [];
 
+		// the Place on a Tree actions name the tree, as on the list
+		add_tree_names_to_actions_array();
+
 		// loop through each of the graphs selected on the previous page and get more info about them
 		foreach ($_POST as $var => $val) {
 			if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
@@ -2587,14 +2590,15 @@ function graph_edit() : void {
 		'class'   => 'ti ti-chart-area-line-filled threeBars'
 	];
 
+	// A fixed template is posted hidden: form_save() stores the posted graph_template_id
 	if (cacti_sizeof($graph)) {
 		if ($graph['graph_template_id'] == 0) {
-			$filters['rows'][0]['graph_template_id']['method'] = 'validate';
+			$filters['rows'][0]['graph_template_id']['method'] = 'hidden';
 			$filters['rows'][0]['graph_template_id']['value']  = '0';
 		}
 
 		if ($graph['graph_template_id'] > 0 && $host_id > 0) {
-			$filters['rows'][0]['graph_template_id']['method'] = 'validate';
+			$filters['rows'][0]['graph_template_id']['method'] = 'hidden';
 			$filters['rows'][0]['host_id']['method']           = 'validate';
 		}
 
@@ -2882,7 +2886,8 @@ function graphs() : void {
 	if (grv('template_id') == '0') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' IFNULL(gtg.graph_template_id, 0) = 0';
 	} elseif (!ierv('template_id') && grv('template_id') != '-1') {
-		$parts = explode('_', grv('template_id'));
+		// A plain number, as from a bookmarked or typed URL, is a graph template id
+		$parts = str_contains(grv('template_id'), '_') ? explode('_', grv('template_id'), 2) : ['cg', grv('template_id')];
 
 		input_validate_input_number($parts[1], 'template_id[1]');
 

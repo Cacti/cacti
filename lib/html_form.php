@@ -992,7 +992,11 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
 		$on_change = " onChange='$on_change' ";
 	}
 
-	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . ' form="' . $form_id . '">';
+	// A select drawn before form_start(), as on the action confirmation pages,
+	// has no form to name; form="" would detach it from the form it is printed in.
+	$form = ($form_id != '' ? ' form="' . $form_id . '"' : '');
+
+	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . $form . '>';
 
 	if (!empty($none_entry)) {
 		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . '>' . htmle($none_entry) . '</option>';
@@ -2166,7 +2170,7 @@ function form_save_buttons(array $buttons, mixed $cancel_url = '', string $force
  * @return void
  */
 function form_start(mixed $action, string $id = '', bool $multipart = false) : void {
-	global $form_id, $form_action;
+	global $form_id, $form_action, $form_open;
 	static $counter = 1;
 
 	if ($id == '') {
@@ -2177,6 +2181,7 @@ function form_start(mixed $action, string $id = '', bool $multipart = false) : v
 	}
 
 	$form_action = $action;
+	$form_open   = true;
 
 	print "<form class='cactiFormStart' id='$form_id' name='$form_id' action='" . html_escape_url($form_action) . "' autocomplete='off' method='post'" . ($multipart ? " enctype='multipart/form-data'" : '') . '>';
 }
@@ -2192,9 +2197,11 @@ function form_start(mixed $action, string $id = '', bool $multipart = false) : v
  * @return void
  */
 function form_end(bool $ajax = true) : void {
-	global $form_id, $form_action;
+	global $form_id, $form_action, $form_open;
 
 	print '</form>' . PHP_EOL;
+
+	$form_open = false;
 
 	if ($ajax) {
 		if ($form_id == null) {
