@@ -77,11 +77,13 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 		$auth_method = read_config_option('auth_method');
 	}
 
-	// Compensate as the dropdown for LDAP is off by one
-	if ($frv_realm == 2) {
-		$realm = 3;
+	// Bind the effective realm to the resolved auth method so arbitrary POSTed realms cannot pass through
+	if ($auth_method == 1) {
+		$realm = 0;
 	} elseif ($auth_method == 2) {
-		$realm = $auth_method;
+		$realm = 2;
+	} elseif ($auth_method == 3) {
+		$realm = 3;
 	} else {
 		$realm = $frv_realm;
 	}
