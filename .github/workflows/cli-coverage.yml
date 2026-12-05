@@ -59,10 +59,12 @@ concurrency:
 env:
   COMPOSER_ALLOW_SUPERUSER: 1
 
-# The coverage job runs the suite under script(1): the test that hands
-# bin/cacti's terminal to a legacy script needs a pseudo-terminal on stdin,
-# stdout and stderr, and GitHub's runners give a step none.
 jobs:
+  # The coverage job runs the suite under script(1): the test that hands
+  # bin/cacti's terminal to a legacy script needs a pseudo-terminal on stdin,
+  # stdout and stderr, and GitHub's runners give a step none. Pest runs
+  # directly under script(1), not through composer: Composer starts the script
+  # with pipes for stdio, so the test would see no terminal and be skipped.
   coverage:
     name: CLI 100% coverage
     runs-on: ubuntu-24.04
@@ -70,7 +72,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -88,7 +90,8 @@ jobs:
           XDEBUG_MODE: coverage
         run: |
           set -euo pipefail
-          script --quiet --return --flush --command 'composer test:cli-coverage' /dev/null
+          # the same command as composer test:cli-coverage; script --return passes on its exit status
+          script --quiet --return --flush --command 'include/vendor/bin/pest --configuration=tests/phpunit-cli-coverage.xml --coverage --coverage-text --min=100' /dev/null
 
   mutation:
     name: CLI 100% mutation score
@@ -97,7 +100,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 

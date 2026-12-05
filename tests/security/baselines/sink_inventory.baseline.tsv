@@ -166,6 +166,8 @@ fs_write	./install/functions.php			file_put_contents(CACTI_PATH_LOG . '/' . $log
 fs_write	./install/functions.php			file_put_contents(CACTI_PATH_LOG . '/install-complete.log', sprintf($format_log2, $day, $time, $sectionname, $levelname, $data, PHP_EOL), $flags);
 fs_write	./lib/CactiFilesystem.php			$this->filesystem->dumpFile($filename, $content);
 fs_write	./lib/CactiFilesystem.php			self::default()->writeFile($filename, $content);
+fs_write	./lib/Console/Output/Stream.php			$resource = fopen('php://memory', 'w+') ?: throw new \RuntimeException('Cannot open a memory stream.');
+fs_write	./lib/Console/ScriptArgs.php			$out   = new Stream(fopen('php://output', 'w') ?: throw new \RuntimeException('Cannot open php://output.'));
 fs_write	./lib/api_device.php							if (file_put_contents($new_xmlfile, $data) === false) {
 fs_write	./lib/boost.php								if ($fileptr = fopen($cache_file, 'rb')) {
 fs_write	./lib/boost.php		$fileptr = fopen($temp_file, 'wb');
