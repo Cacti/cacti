@@ -49,6 +49,12 @@ test('decoding rejects characters outside the URL-safe alphabet', function (stri
 	'leading line'    => ["\nYWI"],
 ]);
 
+test('decoding rejects a spelling with unused bits set', function () {
+	expect(Base64Url::decode('QQ'))->toBe('A')
+		->and(Base64Url::decode('QR'))->toBeNull()
+		->and(Base64Url::decode('YWJ'))->toBeNull();
+});
+
 test('decoding rejects a length no encoder can produce', function () {
 	expect(Base64Url::decode('A'))->toBeNull()
 		->and(Base64Url::decode('AAAAA'))->toBeNull()

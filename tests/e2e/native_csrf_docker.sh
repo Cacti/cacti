@@ -185,13 +185,21 @@ compose exec -T -u www-data web php cli/install_cacti.php --accept-eula --instal
 compose exec -T db sh -c 'mariadb -uroot -p"$(cat /run/secrets/db_root_password)" cacti -e "UPDATE user_auth SET must_change_password = \"\" WHERE id = 1"'
 
 for service in "${services[@]}"; do
+	ready=0
+
 	for attempt in $(seq 1 30); do
 		if compose exec -T runner php -r "exit(@file_get_contents('http://$service/cacti/index.php') === false ? 1 : 0);"; then
+			ready=1
 			break
 		fi
 
 		sleep 2
 	done
+
+	if [ "$ready" -ne 1 ]; then
+		echo "$service did not answer after 30 attempts" >&2
+		exit 1
+	fi
 done
 
 old_url=''

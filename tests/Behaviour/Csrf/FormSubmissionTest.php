@@ -76,8 +76,8 @@ test('a token with one character changed is refused', function () {
 	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()));
 	$token    = csrf_bdd_render($guard);
 
-	// When the submitted token differs by one character
-	$changed = substr($token, 0, -1) . ($token[-1] === 'A' ? 'B' : 'A');
+	// When the submitted token differs by one character in the middle
+	$changed = substr_replace($token, $token[50] === 'A' ? 'B' : 'A', 50, 1);
 
 	// Then it is refused
 	expect($guard->validate($changed))->toBeFalse();

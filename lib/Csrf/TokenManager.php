@@ -39,6 +39,9 @@ final readonly class TokenManager {
 	 */
 	public const int CLOCK_SKEW = 60; // @pest-mutate-ignore: IncrementInteger,DecrementInteger
 
+	/** The longest lifetime accepted: one week. */
+	public const int MAX_LIFETIME = 604800; // @pest-mutate-ignore: IncrementInteger,DecrementInteger
+
 	private const int TIME_BYTES = 8; // @pest-mutate-ignore: IncrementInteger,DecrementInteger
 
 	private const int MAC_BYTES = 32; // @pest-mutate-ignore: IncrementInteger,DecrementInteger
@@ -50,14 +53,14 @@ final readonly class TokenManager {
 	 * @param int                $lifetime Seconds a token stays valid.
 	 * @param Clock              $clock    The time source.
 	 *
-	 * @throws InvalidTokenLifetime When $lifetime is below one second.
+	 * @throws InvalidTokenLifetime When $lifetime is outside 1..MAX_LIFETIME.
 	 */
 	public function __construct(
 		private SessionSecretStore $store,
 		private int $lifetime = self::DEFAULT_LIFETIME,
 		private Clock $clock = new SystemClock(),
 	) {
-		if ($lifetime < 1) {
+		if ($lifetime < 1 || $lifetime > self::MAX_LIFETIME) {
 			throw InvalidTokenLifetime::fromSeconds($lifetime);
 		}
 	}
