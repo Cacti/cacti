@@ -42,6 +42,7 @@ require_once dirname(__DIR__, 3) . '/lib/functions.php';
 defined('POLLER_VERBOSITY_DEBUG') || define('POLLER_VERBOSITY_DEBUG', 5);
 
 require_once dirname(__DIR__, 3) . '/lib/database.php';
+require_once dirname(__DIR__, 3) . '/lib/plugins.php';
 require_once dirname(__DIR__, 3) . '/lib/api_queue.php';
 
 $dsn    = (string) getenv('CACTI_QUEUE_TEST_DSN');

@@ -957,6 +957,9 @@ it('validates queue settings before the settings page saves them', function () {
 });
 
 it('falls back to the Cacti configuration and plugin hook APIs', function () {
+	require_once dirname(__DIR__, 4) . '/lib/functions.php';
+	require_once dirname(__DIR__, 4) . '/lib/database.php';
+	require_once dirname(__DIR__, 4) . '/lib/plugins.php';
 	unset($GLOBALS['cacti_queue_config_reader'], $GLOBALS['cacti_queue_hook_provider']);
 
 	expect(api_queue_config_option('queue_missing_setting'))->toBeString()
@@ -1081,7 +1084,7 @@ it('logs a stale receipt as a duplicate delivery and keeps consuming', function 
 
 	expect($transport->acknowledged)->toHaveCount(2)
 		->and($worker->failed())->toBeFalse()
-		->and($GLOBALS['cacti_queue_test_log'][0])->toContain('reclaimed before it was settled');
+		->and($GLOBALS['cacti_queue_test_log'][0])->toBe('Queue delivery was reclaimed before it was settled: lease expired');
 });
 
 it('survives an undecodable provider delivery and keeps polling', function () {
@@ -1493,6 +1496,7 @@ it('requires an open Cacti database connection for the database transport', func
 });
 
 it('writes single-line queue log entries through cacti_log by default', function () {
+	require_once dirname(__DIR__, 4) . '/lib/functions.php';
 	unset($GLOBALS['cacti_queue_log_writer']);
 
 	expect(fn () => api_queue_log("line one\nline two"))->not->toThrow(Throwable::class);
@@ -1503,6 +1507,294 @@ it('has no Composer dependency and is not loaded on every page', function () {
 
 	expect(file_get_contents("$root/lib/api_queue.php"))->not->toContain('Symfony\\')
 		->and(file_get_contents("$root/include/global.php"))->not->toContain('api_queue.php');
+});
+
+it('validates message payloads when a generic message is built', function () {
+	expect(fn () => new CactiQueueMessage('reports.generate', ['value' => NAN]))->toThrow(InvalidArgumentException::class, 'JSON-compatible')
+		->and(fn () => CactiQueueMessage::fromQueuePayload(['payload' => []]))->toThrow(InvalidArgumentException::class, 'Stored generic queue message is invalid.')
+		->and(fn () => CactiQueueMessage::fromQueuePayload(['topic' => 'reports.generate']))->toThrow(InvalidArgumentException::class, 'Stored generic queue message is invalid.');
+});
+
+it('clamps every delivery policy bound exactly', function (int $priority, int $attempts, int $expected_priority, int $expected_attempts) {
+	$stamp = new CactiQueueStamp('reports', $priority, $attempts);
+
+	expect([$stamp->priority(), $stamp->maxAttempts()])->toBe([$expected_priority, $expected_attempts]);
+})->with([
+	'lowest'       => [0, 1, 0, 1],
+	'below lowest' => [-1, 0, 0, 1],
+	'highest'      => [100, 100, 100, 100],
+	'over highest' => [101, 101, 100, 100],
+]);
+
+it('accepts a 255 byte correlation identifier and refuses 256 bytes', function () {
+	expect((new CactiQueueStamp('reports', correlation_id: str_repeat('x', 255)))->correlationId())->toHaveLength(255)
+		->and(fn () => new CactiQueueStamp('reports', correlation_id: str_repeat('x', 256)))->toThrow(LengthException::class)
+		->and(api_queue_metadata_value(['id' => str_repeat('x', 255)], 'id'))->toHaveLength(255)
+		->and(api_queue_metadata_value([], 'id'))->toBe('')
+		->and(fn () => api_queue_metadata_value(['id' => str_repeat('x', 256)], 'id'))->toThrow(LengthException::class, 'Queue id exceeds the 255 byte limit.');
+});
+
+it('never reports a negative redelivery count', function () {
+	expect((new CactiQueueReceiptStamp(1, 'token', 0))->redeliveryCount())->toBe(0);
+});
+
+it('accepts a body exactly at the payload limit', function () {
+	expect(fn () => api_queue_validate_payload_size(str_repeat('x', 1024), 1024))->not->toThrow(LengthException::class)
+		->and(fn () => api_queue_validate_payload_size(str_repeat('x', 1025), 1024))->toThrow(LengthException::class, 'Queue payload exceeds the 1024 byte limit.');
+});
+
+it('decodes stored JSON up to 511 levels deep and no deeper', function () {
+	$nest = static fn (int $levels) : string => str_repeat('[', $levels) . '1' . str_repeat(']', $levels);
+	$body = static fn (int $levels) : string => '{"topic":"reports.generate","payload":' . $nest($levels - 1) . '}';
+	$decode = static fn (string $body, ?string $policy = null) : CactiQueueEnvelope => (new CactiQueueSerializer())->decode(['body' => $body, 'headers' => ['type' => CactiQueueMessage::class] + ($policy === null ? [] : ['cacti_queue' => $policy])]);
+	$policy = static fn (int $levels) : string => '{"queue":"reports","priority":50,"max_attempts":5,"correlation_id":"","max_payload_bytes":262144,"x":' . $nest($levels - 1) . '}';
+
+	expect($decode($body(511))->getMessage())->toBeInstanceOf(CactiQueueMessage::class)
+		->and(fn () => $decode($body(512)))->toThrow(CactiQueueMessageException::class)
+		->and($decode('{"topic":"reports.generate","payload":[]}', $policy(511))->last(CactiQueueStamp::class)->queue())->toBe('reports')
+		->and(fn () => $decode('{"topic":"reports.generate","payload":[]}', $policy(512)))->toThrow(CactiQueueMessageException::class)
+		->and(api_queue_json_decode($nest(511)))->toBeArray()
+		->and(fn () => api_queue_json_decode($nest(512)))->toThrow(RuntimeException::class, 'not valid JSON');
+});
+
+it('refuses a policy header with any field of the wrong type', function (string $field, mixed $value) {
+	$policy = ['queue' => 'reports', 'priority' => 50, 'max_attempts' => 5, 'correlation_id' => '', 'max_payload_bytes' => 262144];
+	$policy[$field] = $value;
+
+	expect(fn () => (new CactiQueueSerializer())->decode(['body' => '{"topic":"reports.generate","payload":[]}', 'headers' => ['type' => CactiQueueMessage::class, 'cacti_queue' => json_encode($policy)]]))
+		->toThrow(CactiQueueMessageException::class);
+})->with([
+	'queue'             => ['queue', 5],
+	'priority'          => ['priority', '50'],
+	'max_attempts'      => ['max_attempts', '5'],
+	'correlation_id'    => ['correlation_id', 5],
+	'max_payload_bytes' => ['max_payload_bytes', '262144'],
+	'list'              => ['queue', null],
+]);
+
+it('reports decoding and encoding failures with exception code 0', function () {
+	$codes = [];
+
+	foreach ([
+		static fn () => (new CactiQueueSerializer())->decode(['body' => '{', 'headers' => ['type' => CactiQueueMessage::class]]),
+		static fn () => api_queue_json_encode(["\xB1\x31"]),
+		static fn () => api_queue_json_decode('{'),
+	] as $failure) {
+		try {
+			$failure();
+		} catch (Throwable $e) {
+			$codes[] = $e->getCode();
+		}
+	}
+
+	expect($codes)->toBe([0, 0, 0]);
+});
+
+it('validates JSON data before encoding it', function () {
+	expect(fn () => api_queue_json_encode(['value' => new stdClass()]))->toThrow(InvalidArgumentException::class, 'JSON-compatible')
+		->and(fn () => api_queue_validate_json_value([['ok'], new stdClass()]))->toThrow(InvalidArgumentException::class, 'JSON-compatible')
+		->and(fn () => api_queue_validate_json_value([[new stdClass()], 'ok']))->toThrow(InvalidArgumentException::class, 'JSON-compatible');
+});
+
+it('accepts data nested 512 arrays deep and refuses 513', function () {
+	$nest = static function (int $levels) : array {
+		$value = [];
+
+		for ($level = 1; $level < $levels; $level++) {
+			$value = [$value];
+		}
+
+		return $value;
+	};
+
+	expect(fn () => api_queue_validate_json_value($nest(512)))->not->toThrow(InvalidArgumentException::class)
+		->and(fn () => api_queue_validate_json_value($nest(513)))->toThrow(InvalidArgumentException::class, 'maximum JSON depth');
+});
+
+it('cuts a failure reason to 65535 bytes from its start', function () {
+	$reason = 'A' . str_repeat('b', 70000);
+	$cut    = api_queue_limit_error($reason);
+
+	expect(strlen($cut))->toBe(65535)
+		->and($cut[0])->toBe('A');
+});
+
+it('validates names against the length allowed for their kind', function () {
+	$name = static fn (int $length) : string => 'a' . str_repeat('b', $length - 1);
+
+	expect(api_queue_name_valid($name(128), 'topic'))->toBeTrue()
+		->and(api_queue_name_valid($name(129), 'topic'))->toBeFalse()
+		->and(api_queue_name_valid($name(64), 'queue'))->toBeTrue()
+		->and(api_queue_name_valid($name(65), 'queue'))->toBeFalse()
+		->and(api_queue_name_valid($name(64), 'transport'))->toBeTrue()
+		->and(api_queue_name_valid($name(65), 'transport'))->toBeFalse();
+});
+
+it('validates queue and transport names at every registration point', function () {
+	expect(fn () => api_queue_register_transport('Bad Name', static fn () => null))->toThrow(InvalidArgumentException::class, "Invalid queue transport 'Bad Name'.")
+		->and(fn () => api_queue_route('Bad Queue', 'database'))->toThrow(InvalidArgumentException::class, "Invalid queue queue 'Bad Queue'.")
+		->and(fn () => api_queue_route('reports', 'Bad Name'))->toThrow(InvalidArgumentException::class, "Invalid queue transport 'Bad Name'.")
+		->and(fn () => api_queue_transport('Bad Queue'))->toThrow(InvalidArgumentException::class, "Invalid queue queue 'Bad Queue'.");
+});
+
+it('rebuilds a corrupted transport cache and refuses a transport factory that cannot be called', function () {
+	$GLOBALS['cacti_queue_transport_instances'] = 'corrupted';
+
+	expect(api_queue_transport('reports'))->toBe($this->transport);
+
+	$GLOBALS['cacti_queue_test_hooks']['queue_transports'] = static fn (array $factories) : array => ['broken' => 'not a function'] + $factories;
+	api_queue_route('other', 'broken');
+
+	expect(fn () => api_queue_transport('other'))->toThrow(RuntimeException::class, "Queue transport 'broken' is not registered.");
+});
+
+it('routes a publish to the queue it names and uses the first topic segment otherwise', function () {
+	$other = new CactiTestQueueTransport();
+	api_queue_register_transport('other', static fn () => $other);
+	api_queue_route('archive', 'other');
+	api_queue_route('single', 'test');
+
+	api_queue_publish('reports.generate', [], ['queue' => 'archive']);
+	api_queue_publish('single', []);
+
+	expect(api_queue_stamp($other->sent[0])->queue())->toBe('archive')
+		->and(api_queue_stamp($this->transport->sent[0])->queue())->toBe('single')
+		->and(api_queue_topic_queue('single'))->toBe('single');
+});
+
+it('adds a delay stamp only for a positive delay', function () {
+	api_queue_publish('reports.generate', []);
+	api_queue_publish('reports.generate', [], ['delay' => 0]);
+	api_queue_publish('reports.generate', [], ['delay' => 1]);
+
+	expect($this->transport->sent[0]->all(CactiQueueDelayStamp::class))->toBe([])
+		->and($this->transport->sent[1]->all(CactiQueueDelayStamp::class))->toBe([])
+		->and($this->transport->sent[2]->last(CactiQueueDelayStamp::class)->seconds())->toBe(1)
+		->and(api_queue_stamp($this->transport->sent[0])->correlationId())->toBe('');
+});
+
+it('dispatches a message that is not a queue message contract to its class handler', function () {
+	$handled                                               = [];
+	$handler                                             = static function (ArrayObject $message) use (&$handled) : void {
+		$handled[] = $message->getArrayCopy();
+	};
+	$GLOBALS['cacti_queue_test_hooks']['queue_handlers'] = static fn (array $handlers) : array => $handlers + [ArrayObject::class => $handler];
+
+	api_queue_dispatch(new CactiQueueEnvelope(new ArrayObject(['a' => 1]), [new CactiQueueStamp('reports')]));
+
+	expect($handled)->toBe([['a' => 1]])
+		->and(fn () => api_queue_dispatch(new CactiQueueEnvelope(new ArrayIterator([]), [new CactiQueueStamp('reports')])))
+		->toThrow(CactiQueueNoHandlerException::class, 'No queue handler is registered for ArrayIterator.')
+		->and(fn () => api_queue_dispatch(new CactiQueueEnvelope(new CactiQueueMessage('reports.unknown', []), [new CactiQueueStamp('reports')])))
+		->toThrow(CactiQueueNoHandlerException::class, 'No queue handler is registered for reports.unknown.');
+});
+
+it('reads numeric settings strictly and clamps them exactly', function (string $setting, string $value, int $expected) {
+	$GLOBALS['cacti_queue_test_settings'][$setting] = $value;
+
+	$read = match ($setting) {
+		'queue_lease_seconds'            => api_queue_lease_seconds(),
+		'queue_max_payload_bytes'        => api_queue_payload_limit(),
+		'queue_completed_retention_days' => api_queue_completed_retention_days(),
+	};
+
+	expect($read)->toBe($expected);
+})->with([
+	'lease not a number'       => ['queue_lease_seconds', 'abc', 3600],
+	'lease one second'         => ['queue_lease_seconds', '1', 30],
+	'lease thirty seconds'     => ['queue_lease_seconds', '30', 30],
+	'lease one day'            => ['queue_lease_seconds', '86400', 86400],
+	'lease over one day'       => ['queue_lease_seconds', '86401', 86400],
+	'payload not a number'     => ['queue_max_payload_bytes', 'abc', 262144],
+	'payload one byte'         => ['queue_max_payload_bytes', '1', 1024],
+	'payload minimum'          => ['queue_max_payload_bytes', '1024', 1024],
+	'payload maximum'          => ['queue_max_payload_bytes', '67108864', 67108864],
+	'payload over maximum'     => ['queue_max_payload_bytes', '67108865', 67108864],
+	'retention not a number'   => ['queue_completed_retention_days', 'abc', 7],
+	'retention unset'          => ['queue_completed_retention_days', '', 7],
+	'retention one day'        => ['queue_completed_retention_days', '1', 1],
+]);
+
+it('treats a configured transport route only when it names a valid transport', function () {
+	unset($GLOBALS['cacti_queue_transport_routes']['reports']);
+	$GLOBALS['cacti_queue_test_settings'] = ['queue_transport_routes' => '{"reports":"Bad Name","list":["x"]}', 'queue_default_transport' => 'fallback'];
+
+	expect(api_queue_transport_name('reports'))->toBe('fallback')
+		->and(api_queue_transport_name('list'))->toBe('fallback')
+		->and(api_queue_transport_name('absent'))->toBe('fallback');
+});
+
+it('does not idle after a poll that delivered or failed to decode a message', function () {
+	api_queue_register_handler('reports.generate', static function () : void {
+	});
+	$receiver = new class implements CactiQueueReceiverInterface {
+		public int $polls = 0;
+
+		public function get() : iterable {
+			$this->polls++;
+
+			return match ($this->polls) {
+				1       => [new CactiQueueEnvelope(new CactiQueueMessage('reports.generate', []), [new CactiQueueStamp('reports')])],
+				2       => throw new CactiQueueMessageException('poison'),
+				default => [],
+			};
+		}
+
+		public function ack(CactiQueueEnvelope $envelope) : void {
+		}
+
+		public function reject(CactiQueueEnvelope $envelope) : void {
+		}
+	};
+	$GLOBALS['cacti_queue_test_now'] = 1000;
+	$GLOBALS['cacti_queue_clock']    = static fn () : int => $GLOBALS['cacti_queue_test_now'];
+	$GLOBALS['cacti_queue_sleeper']  = static function (int $microseconds) : void {
+		$GLOBALS['cacti_queue_test_now'] += intdiv($microseconds, 1000000);
+	};
+
+	(new CactiQueueWorker($receiver))->run(false, 1, 1);
+
+	// The two busy polls do not wait; the third poll's idle wait ends the run after a fourth poll.
+	expect($receiver->polls)->toBe(4);
+});
+
+it('reads settings and writes the log through Cacti when no test double is installed', function () {
+	require_once dirname(__DIR__, 4) . '/lib/functions.php';
+	unset($GLOBALS['cacti_queue_config_reader'], $GLOBALS['cacti_queue_log_writer']);
+	$log     = tempnam(sys_get_temp_dir(), 'queue-log-');
+	$options = $GLOBALS['config']['config_options_array'] ?? null;
+
+	$GLOBALS['config']['config_options_array'] = ['queue_probe' => 'seven', 'log_destination' => 1, 'log_verbosity' => 2, 'path_cactilog' => $log];
+
+	try {
+		ob_start();
+		api_queue_log("line one\nline two");
+		$printed = (string) ob_get_clean();
+		$setting = api_queue_config_option('queue_probe');
+		$written = (string) file_get_contents($log);
+	} finally {
+		$GLOBALS['config']['config_options_array'] = $options;
+		unlink($log);
+	}
+
+	expect($setting)->toBe('seven')
+		->and($printed)->toBe('')
+		->and($written)->toContain('QUEUE line one line two');
+});
+
+it('reads non-numeric publish options as zero', function () {
+	api_queue_publish('reports.generate', [], ['priority' => 'high', 'max_attempts' => 'many', 'delay' => 'soon', 'max_payload_bytes' => 'big']);
+
+	$stamp = api_queue_stamp($this->transport->sent[0]);
+
+	expect([$stamp->priority(), $stamp->maxAttempts(), $stamp->maxPayloadBytes()])->toBe([0, 1, 1024])
+		->and($this->transport->sent[0]->all(CactiQueueDelayStamp::class))->toBe([]);
+});
+
+it('validates the queue name before resolving any transport for it', function () {
+	$GLOBALS['cacti_queue_test_settings']['queue_default_transport'] = 'test';
+
+	expect(fn () => api_queue_transport('Bad Queue'))->toThrow(InvalidArgumentException::class, "Invalid queue queue 'Bad Queue'.");
 });
 
 /**
