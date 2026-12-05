@@ -6578,7 +6578,10 @@ function call_remote_data_collector($poller_id, $url, $logtype = 'WEBUI') {
 	$fgc_contextoption = get_default_contextoption();
 	$fgc_context       = stream_context_create($fgc_contextoption);
 
-	return  file_get_contents(get_url_type() .'://' . cacti_format_ipv6_colon($hostname) . $url, false, $fgc_context);
+	/* an IPv6 address needs brackets in the URL */
+	$hostname = cacti_format_ipv6_colon($hostname);
+
+	return  file_get_contents(get_url_type() .'://' . $hostname . $url, false, $fgc_context);
 }
 
 /**
