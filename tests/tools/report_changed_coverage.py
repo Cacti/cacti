@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import xml.etree.ElementTree as ET
 
 
 def added_lines(base):
@@ -126,7 +127,21 @@ def main():
     php = {}
     browser = []
     for name in args.php_coverage:
-        evidence = json.loads(Path(name).read_text())
+        payload = Path(name).read_text()
+        if payload.lstrip().startswith('<'):
+            for file_el in ET.fromstring(payload).iter('file'):
+                file = file_el.get('name') or file_el.get('path')
+                if not file:
+                    continue
+                target = php.setdefault(str(Path(file).resolve()), {})
+                for line_el in file_el.iter('line'):
+                    if line_el.get('type') not in (None, 'stmt'):
+                        continue
+                    number = int(line_el.get('num'))
+                    hits = int(line_el.get('count', 0))
+                    target[number] = max(hits, target.get(number, -2))
+            continue
+        evidence = json.loads(payload)
         if isinstance(evidence, dict) and {'root', 'coverage', 'hashes'} <= evidence.keys():
             evidence = request_coverage(evidence)
         for file, data in evidence.items():
