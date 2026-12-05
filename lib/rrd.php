@@ -103,6 +103,7 @@ function __rrd_proxy_init($logopt = 'WEBLOG') {
 		$rrdp_server = ($rrdp_id == 1) ? read_config_option('rrdp_server') : read_config_option('rrdp_server_backup');
 		$rrdp_port   = ($rrdp_id == 1) ? read_config_option('rrdp_port') : read_config_option('rrdp_port_backup');
 	} else {
+		$rrdp_id     = 1;
 		$rrdp_server = read_config_option('rrdp_server');
 		$rrdp_port   = read_config_option('rrdp_port');
 	}
