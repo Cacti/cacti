@@ -991,6 +991,9 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 				return $reaped;
 			}
 
+			// Equivalent for another start index: implode() ignores the keys.
+			$placeholders = implode(', ', array_fill(0, count($candidates), '?')); // @pest-mutate-ignore: IncrementInteger,DecrementInteger
+
 			$connection->beginTransaction();
 
 			// Lock the candidates by primary key only, skipping any a worker holds,
@@ -998,7 +1001,7 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 			// Without FORCE INDEX the optimizer may scan status_completed instead
 			// and lock every reserved row of every queue until the commit.
 			$expired = $this->execute($connection, 'SELECT id, reservation_token, attempts, max_attempts FROM queue_messages FORCE INDEX (PRIMARY)
-				WHERE id IN (' . implode(', ', array_fill(0, count($candidates), '?')) . ') AND status = ? AND reserved_until < NOW()
+				WHERE id IN (' . $placeholders . ') AND status = ? AND reserved_until < NOW()
 				ORDER BY id ASC
 				FOR UPDATE SKIP LOCKED', [...$candidates, 'reserved'])->fetchAll(PDO::FETCH_ASSOC);
 
