@@ -1,0 +1,16 @@
+<phpunit bootstrap="../include/vendor/autoload.php" beStrictAboutOutputDuringTests="false" failOnWarning="true" failOnNotice="true" failOnDeprecation="true">
+    <php>
+        <ini name="error_reporting" value="-1"/>
+        <env name="CACTI_TEST_BOOTSTRAP" value="1"/>
+    </php>
+    <source>
+        <include>
+            <directory suffix=".php">../lib/HtmlSanitizer</directory>
+        </include>
+    </source>
+    <testsuites>
+        <testsuite name="HTML sanitizer unit">
+            <directory suffix="Test.php">Unit/HtmlSanitizer</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>
