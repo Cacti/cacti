@@ -126,7 +126,8 @@
     "autoload": {
         "psr-4": {
             "Cacti\\Console\\": "lib/Console/",
-            "Cacti\\Auth\\": "lib/Auth/"
+            "Cacti\\Auth\\": "lib/Auth/",
+            "Cacti\\Lock\\": "lib/Lock/"
         }
     },
     "config": {
