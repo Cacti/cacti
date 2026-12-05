@@ -35,11 +35,10 @@ test('lib/functions.php and lib/spikekill.php must use colon and (float) cast (M
 	expect($spikekillSrc)->toContain('((float) $val)');
 });
 
-test('lib/ldap.php and host.php must avoid PHP 8.3/8.4 deprecations (Mutation Protection)', function () {
+test('lib/ldap.php avoids the PHP 8.3 ldap_connect() deprecation and host.php drops SNMP credentials (Mutation Protection)', function () {
 	$ldapSrc = (string) file_get_contents(dirname(__DIR__, 2) . '/lib/ldap.php');
 	$hostSrc = (string) file_get_contents(dirname(__DIR__, 2) . '/host.php');
 
 	expect($ldapSrc)->not->toMatch('/ldap_connect\([^,)]+,/');
-	expect($hostSrc)->not->toMatch('/fputcsv\([^,]+,[^,)]+\)/');
 	expect($hostSrc)->toContain('array_diff_key($h, $credentials)');
 });

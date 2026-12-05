@@ -599,7 +599,7 @@ function host_export() {
 	if (cacti_sizeof($hosts)) {
 		$columns = array_keys(array_diff_key($hosts[0], $credentials));
 
-		fputcsv($stdout, $columns, ',', '"', '\\');
+		fputcsv($stdout, $columns);
 
 		foreach($hosts as $h) {
 			$h = array_diff_key($h, $credentials);
@@ -615,7 +615,7 @@ function host_export() {
 
 			unset($field);
 
-			fputcsv($stdout, $h, ',', '"', '\\');
+			fputcsv($stdout, $h);
 		}
 	}
 
