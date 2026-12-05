@@ -16420,6 +16420,14 @@ msgid "Zoom Dates before January 1, 1993 are not supported in Cacti!  Pick a mor
 msgstr ""
 
 #: lib/html.php
+msgid "Better"
+msgstr ""
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
+#: lib/html.php
 msgid "Reset password"
 msgstr ""
 
