@@ -51,3 +51,24 @@ test('a successful directory login still returns the stored user', function () {
 	expect($case['error'])->toBeFalse();
 	expect($case['user'])->toBe(array('username' => 'someone'));
 });
+
+test('a failed domain realm search shows a generic message and logs the server error', function () {
+	$case = ldapLoginMessageProbe()['domain_search_error'];
+
+	expect($case['error'])->toBeTrue();
+	expect($case['message'])->toBe('Access Denied!  Login Failed.');
+	expect($case['message'])->not->toContain('uid=ghost');
+	expect($case['log'][0])->toContain('No such object: uid=ghost');
+	expect($case['lockouts'])->toBe(1);
+	expect($case['user'])->toBe(array());
+});
+
+test('a rejected domain realm bind shows a generic message, logs the server error and counts the failure', function () {
+	$case = ldapLoginMessageProbe()['domain_bind_error'];
+
+	expect($case['error'])->toBeTrue();
+	expect($case['message'])->toBe('Access Denied!  Login Failed.');
+	expect($case['message'])->not->toContain('uid=real');
+	expect($case['log'][0])->toContain('Invalid credentials for uid=real');
+	expect($case['lockouts'])->toBe(1);
+});

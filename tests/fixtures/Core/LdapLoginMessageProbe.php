@@ -15,13 +15,19 @@
  */
 
 $root   = dirname(__DIR__, 3);
-$source = (string) file_get_contents($root . '/lib/auth.php');
-$start  = strpos($source, 'function ldap_login_process(');
-$end    = strpos($source, "\n}\n", $start);
+$source = (string) file_get_contents(getenv('CACTI_PROBE_AUTH') ?: $root . '/lib/auth.php');
 
-if ($start === false || $end === false) {
-	fwrite(STDERR, "ldap_login_process() not found\n");
-	exit(2);
+/* Return the source of one top-level function, up to its closing brace in column 0. */
+function probe_function_source($source, $name) {
+	$start = strpos($source, "\nfunction " . $name . '(');
+	$end   = $start === false ? false : strpos($source, "\n}\n", $start);
+
+	if ($start === false || $end === false) {
+		fwrite(STDERR, $name . "() not found\n");
+		exit(2);
+	}
+
+	return substr($source, $start + 1, $end + 2 - $start - 1);
 }
 
 $GLOBALS['probe'] = array('search' => array(), 'auth' => array(), 'log' => array(), 'lockouts' => 0);
@@ -52,11 +58,27 @@ function auth_process_lockout() {
 	$GLOBALS['probe']['lockouts']++;
 }
 
+function get_filter_request_var() {
+	return $GLOBALS['probe']['realm'];
+}
+
+function get_auth_realms() {
+	return array(0 => 'Local', 3 => 'LDAP', 1001 => 'Domain');
+}
+
 function cacti_ldap_search_dn() {
 	return $GLOBALS['probe']['search'];
 }
 
 function cacti_ldap_auth() {
+	return $GLOBALS['probe']['auth'];
+}
+
+function domains_ldap_search_dn() {
+	return $GLOBALS['probe']['search'];
+}
+
+function domains_ldap_auth() {
 	return $GLOBALS['probe']['auth'];
 }
 
@@ -66,7 +88,7 @@ function db_fetch_row_prepared() {
 
 $function_file = tempnam(sys_get_temp_dir(), 'cacti_ldap_probe_');
 
-file_put_contents($function_file, "<?php\n" . substr($source, $start, $end + 2 - $start));
+file_put_contents($function_file, "<?php\n" . probe_function_source($source, 'ldap_login_process') . "\n" . probe_function_source($source, 'domains_login_process'));
 require $function_file;
 unlink($function_file);
 
@@ -88,6 +110,19 @@ $scenarios = array(
 	),
 );
 
+$domain = array();
+
+foreach (array('search_error', 'bind_error') as $name) {
+	$domain['domain_' . $name] = $scenarios[$name] + array('realm' => 1001, 'function' => 'domains_login_process');
+}
+
+$scenarios = array_merge(
+	array_map(function ($scenario) {
+		return $scenario + array('realm' => 3, 'function' => 'ldap_login_process');
+	}, $scenarios),
+	$domain
+);
+
 $result = array();
 
 foreach ($scenarios as $name => $scenario) {
@@ -95,7 +130,7 @@ foreach ($scenarios as $name => $scenario) {
 	$error            = false;
 	$error_msg        = '';
 
-	$user = ldap_login_process('someone');
+	$user = $scenario['function']('someone');
 
 	$result[$name] = array(
 		'error'    => $error,
