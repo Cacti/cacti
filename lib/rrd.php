@@ -2105,7 +2105,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 				$graph_item['cdef_cache'] = '';
 				$graph_items[$j]['cdef_cache'] = '';
 			} else {
-				$cdef = get_cdef($graph_item['cdef_id']);
+				$cdef = get_cdef($graph_item['cdef_id']) ?? '';
 
 				$graph_item['cdef_cache'] = $cdef;
 				$graph_items[$j]['cdef_cache'] = $cdef;
