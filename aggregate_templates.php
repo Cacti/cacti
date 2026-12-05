@@ -444,7 +444,7 @@ function aggregate_template_edit() : void {
 			}
 
 			var showField = $('#graph_template_id').val() != 0;
-			toggleField({
+			toggleFields({
 				name: showField,
 				spacer1: showField,
 				gprint_prefix: showField,
@@ -519,7 +519,7 @@ function aggregate_template_edit() : void {
 		function changeTotals() {
 			var showField = $('#total').val() != '<?php print AGGREGATE_TOTAL_NONE; ?>';
 
-			toggleField({
+			toggleFields({
 				total_type: showField,
 				total_prefix: showField,
 			});
