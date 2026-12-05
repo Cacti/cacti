@@ -280,15 +280,15 @@ test('a permission change is saved with the next directory update although the c
 	$fixture = &$GLOBALS['cache_fixture'];
 	file_put_contents($this->root . '/files/script.sh', 'echo');
 	file_put_contents($this->root . '/files/other.txt', 'one');
-	chmod($this->root . '/files/script.sh', 0644);
+	chmod($this->root . '/files/script.sh', 0600);
 
 	cache_in_path($this->root, 'scripts');
-	chmod($this->root . '/files/script.sh', 0755);
+	chmod($this->root . '/files/script.sh', 0700);
 	file_put_contents($this->root . '/files/other.txt', 'two');
 	clearstatcache();
 	cache_in_path($this->root, 'scripts');
 
-	expect($fixture['saved']['files/script.sh']['attributes'] & 0777)->toBe(0755);
+	expect($fixture['saved']['files/script.sh']['attributes'] & 0777)->toBe(0700);
 });
 
 test('collector skips legacy rows without a checksum and does not warn about them (#9243)', function () {
