@@ -90,11 +90,24 @@ test('a lock path swapped for a link after the check is never locked through the
 	$tampering  = [];
 	$openFailed = [];
 	$deadline   = microtime(true) + 30;
+	$sampled    = 0;
+	$bothSeenAt = null;
 
 	// Keep trying until both a lock on the real file and a refusal of the link
-	// have been seen, however slowly this process runs (coverage, busy host).
-	while (($taken === [] || $tampering === []) && microtime(true) < $deadline && $swapper->running()) {
-		$key = Key::named('poller.1');
+	// have been seen, however slowly this process runs (coverage, busy host),
+	// then keep sampling for at least 1.5 s and 2,000 claims so the checks
+	// below cover many swaps.
+	while (microtime(true) < $deadline && $swapper->running()) {
+		if ($bothSeenAt === null && $taken !== [] && $tampering !== []) {
+			$bothSeenAt = microtime(true);
+		}
+
+		if ($bothSeenAt !== null && microtime(true) - $bothSeenAt >= 1.5 && $sampled >= 2000) {
+			break;
+		}
+
+		$sampled += $bothSeenAt === null ? 0 : 1;
+		$key      = Key::named('poller.1');
 
 		try {
 			if ($backend->claim($key, Mode::Exclusive, Wait::no(), null) !== null) {
@@ -114,6 +127,7 @@ test('a lock path swapped for a link after the check is never locked through the
 
 	expect($taken)->not->toBeEmpty('No claim landed on the regular file within 30 seconds of swapping')
 		->and(array_keys($tampering))->not->toBeEmpty('No claim was refused for the link within 30 seconds of swapping')
+		->and($sampled)->toBeGreaterThanOrEqual(2000, 'Fewer than 2,000 claims were sampled after both outcomes within 30 seconds')
 		->and(array_diff(array_keys($tampering), ['The lock file "…" is not a regular file.', 'The lock file "…" changed while it was being opened.']))->toBe([])
 		->and(array_diff(array_keys($openFailed), ['Cannot open the lock file "…"']))->toBe([])
 		->and(array_unique($taken))->toBe([$fileInode])
