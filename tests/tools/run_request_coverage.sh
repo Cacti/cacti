@@ -136,6 +136,7 @@ done
 run_php_probe tests/fixtures/Core/SelectedItemsCoverage.php '^((automation_(graph_rules|networks|snmp|templates|tree_rules)|data_source_profiles|host_templates)\.php|lib/html_form\.php|tests/fixtures/Core/SelectedItems)'
 
 run_probe tests/e2e/installer-coverage.sh '^(lib/installer\.php|cli/(install_cacti|upgrade_database)\.php|install/(functions|preflight|report|background|install)\.php|tests/e2e/installer)' 18277
+run_probe tests/e2e/installer-resilience-coverage.sh '^(lib/(installer\.php|Installer/)|cli/(install_cacti|upgrade_database)\.php|install/(functions|preflight|report|background|install|step_json)\.php|tests/e2e/installer)' 18278
 
 run_php_probe tests/fixtures/Installer/RetiredThemeCleanup.php '^(install/(functions\.php|upgrades/1_3_0\.php)|tests/fixtures/Installer/RetiredThemeCleanup\.php)'
 

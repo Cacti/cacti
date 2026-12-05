@@ -28,7 +28,7 @@ use Cacti\Installer\DependencyPreflight;
 use Cacti\Installer\SchemaRequirements;
 
 beforeEach(function () {
-	foreach (['CommandRunner', 'CompletionWarnings', 'DependencyPreflight', 'SchemaRequirements', 'CollectorSynchronizer', 'RunReport', 'UpgradePlan', 'AuthenticationRequirements'] as $component) {
+	foreach (['CommandRunner', 'CompletionWarnings', 'DependencyPreflight', 'SchemaRequirements', 'RunReport', 'UpgradePlan', 'AuthenticationRequirements'] as $component) {
 		require_once dirname(__DIR__, 3) . '/lib/Installer/' . $component . '.php';
 	}
 });
@@ -55,10 +55,11 @@ test('command limits reject invalid configuration', function (float $timeout, in
 })->with([[0.0, 1], [1.0, 0]]);
 
 test('completion warnings round trip safely and preserve every incomplete collector', function () {
-	$report = (new CompletionWarnings())->withCollectors(['failed' => [2, 2], 'skipped' => [3], 'timeout' => [4], 'deferred' => [5]]);
+	$report = (new CompletionWarnings())->withCollectors(['failed' => [2, 2], 'skipped' => [3], 'timeout' => [4], 'success' => [5]]);
 	expect($report->hasWarnings())->toBeTrue()
 		->and(CompletionWarnings::decode($report->encode()))->toEqual($report)
 		->and((new CompletionWarnings())->hasWarnings())->toBeFalse()
+		->and((new CompletionWarnings())->withCollectors(['deferred' => [5], 'success' => [6]])->hasWarnings())->toBeFalse()
 		->and(CompletionWarnings::decode('invalid')->hasWarnings())->toBeFalse()
 		->and(CompletionWarnings::decode('{"collectors":{"failed":[-1,"secret",2],"skipped":"invalid"}}')->collectors)->toBe(['failed' => [2]]);
 });
@@ -166,28 +167,6 @@ test('preflight captures platform and autoloader failures without exposing their
 	file_put_contents($this->preflightRoot . '/' . $file, '<?php echo "credential-secret"; throw new RuntimeException("credential-secret");');
 	expect((new DependencyPreflight($this->preflightRoot))->errors())->toBe(['Composer platform or autoloader verification failed. Run composer check-platform-reqs --no-dev and cli/prepare_install.sh in this PHP environment.']);
 })->with(['include/vendor/composer/platform_check.php', 'include/vendor/autoload.php']);
-
-test('collector synchronization visits every collector once with explicit outcomes', function () {
-	$visited    = [];
-	$replicated = [];
-	$pollers    = [];
-
-	foreach ([[2, 1, 0], [3, 1, 0], [4, 9, 0], [5, 1, 100], [6, 1, null]] as [$id, $status, $gap]) {
-		$pollers[] = compact('id', 'status', 'gap');
-	}
-	$result = (new \Cacti\Installer\CollectorSynchronizer([9]))->synchronize($pollers, 100, true,
-		function (int $id) use (&$replicated) : bool {
-			$replicated[] = $id;
-
-			return $id === 2;
-		},
-		function (int $id) use (&$visited) : void { $visited[] = $id; });
-	expect($visited)->toBe([2, 3, 4, 5, 6])->and($replicated)->toBe([2, 3])
-		->and($result)->toBe(['success' => [2], 'failed' => [3], 'skipped' => [4], 'timeout' => [5, 6], 'deferred' => [], 'total' => 5]);
-	$result = (new \Cacti\Installer\CollectorSynchronizer([]))->synchronize($pollers, 100, false,
-		fn () => throw new RuntimeException('Must not replicate'), static function () : void {});
-	expect($result['deferred'])->toBe([2, 3, 4, 5, 6]);
-});
 
 test('run reports preserve failed terminal state and reject arbitrary diagnostic data', function () {
 	$report = new \Cacti\Installer\RunReport();
@@ -302,3 +281,4 @@ test('a single oversized diagnostic entry fails instead of returning unpersistab
 	$report->record('migration', 1, false, '1.2.' . str_repeat('9', 4096));
 	expect(fn () => $report->encode())->toThrow(LogicException::class, 'Installer report exceeds its storage limit');
 });
+

@@ -28,7 +28,7 @@ namespace Cacti\Installer;
 
 /** A serializable completion report; it holds only collector, provider and realm IDs. */
 final readonly class CompletionWarnings {
-	private const COLLECTOR_STATES = ['failed', 'skipped', 'timeout', 'deferred'];
+	private const COLLECTOR_STATES = ['failed', 'skipped', 'timeout'];
 
 	private const AUTHENTICATION_CHECKS = ['ldap_without_server', 'realms_without_provider'];
 

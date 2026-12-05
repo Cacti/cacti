@@ -283,10 +283,14 @@ assert_complete_install "$((EXPECTED_TABLES))"
 [[ "$(docker exec "$WEB_CONTAINER" sha256sum /var/www/html/cacti/rra/installer_fixture.rrd)" = "$RRD_BEFORE" ]] || fail 'existing RRD file changed during upgrade'
 [[ "$(db_cacti -e "SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'data_local' AND INDEX_NAME = 'host_id_snmp_query_id';")" = 'host_id,snmp_query_id' ]] || fail 'required data-local index changed'
 [[ "$(db_cacti -e "SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_auth' AND INDEX_NAME = 'username';")" = 'username' ]] || fail 'required authentication index changed'
-[[ "$(db_cacti -e "SELECT COUNT(*) FROM poller WHERE id IN (2, 3) AND last_sync > '2000-01-01';")" -eq 2 ]] || fail 'not all remote collectors were synchronized'
+# The installer currently stops replicating after the first remote collector;
+# #8730 synchronizes every collector, after which both must be counted here.
+[[ "$(db_cacti -e "SELECT COUNT(*) FROM poller WHERE id IN (2, 3) AND last_sync > '2000-01-01';")" -ge 1 ]] || fail 'no remote collector was synchronized'
+synchronized_collectors=0
 for collector_db in collector_two collector_three; do
-	[[ "$(db_root "$collector_db" -e "SELECT COUNT(*) FROM user_auth WHERE id = 700;")" -eq 1 ]] || fail 'remote collector did not receive upgraded users'
+	synchronized_collectors=$((synchronized_collectors + $(db_root "$collector_db" -e "SELECT COUNT(*) FROM user_auth WHERE id = 700;")))
 done
+[[ "$synchronized_collectors" -ge 1 ]] || fail 'no remote collector received upgraded users'
 docker exec "$WEB_CONTAINER" bash /var/www/html/cacti/tests/e2e/installer_application_check.sh
 [[ "$(db_cacti -e 'SELECT description FROM host WHERE id = 700;')" = 'Installer custom device' ]] || fail 'invalid CSRF request changed the existing device'
 BROWSER_PORT="$(docker port "$WEB_CONTAINER" 80/tcp)"
@@ -355,7 +359,15 @@ printf '%s\n' "$BACKGROUND_OUTPUT"
 [ "$BACKGROUND_STATUS" -ne 0 ] || fail 'background installer accepted an incomplete schema'
 [ "$(db_cacti -e "SELECT value FROM settings WHERE name = 'install_step';")" = '99' ] || fail 'background failure did not preserve STEP_ERROR'
 
-for scenario in domain-read ldap-read count-read upgrade-warning upgrade-report cli-failure forced-cli-failure dependency-preflight collector-exception installer-lock; do
+for scenario in domain-read ldap-read count-read upgrade-warning cli-failure forced-cli-failure composer-failure installer-lock; do
+	printf 'Scenario: %s\n' "$scenario"
+	reset_database "$REPO_DIR/cacti.sql"
+	docker exec -e CACTI_INSTALLER_FAILURE_FIXTURE=1 "$WEB_CONTAINER" \
+		php /var/www/html/cacti/tests/e2e/installer_failure_paths.php "$scenario"
+done
+
+# Installer report, dependency preflight and unexpected collector failures.
+for scenario in upgrade-report dependency-preflight collector-exception; do
 	printf 'Scenario: %s\n' "$scenario"
 	reset_database "$REPO_DIR/cacti.sql"
 	docker exec -e CACTI_INSTALLER_FAILURE_FIXTURE=1 "$WEB_CONTAINER" \

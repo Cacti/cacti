@@ -116,7 +116,7 @@ try {
 		installer_fixture_check($status !== 0 && str_contains(implode(PHP_EOL, $output), 'not found'), 'Forced replay swallowed a genuine migration failure');
 		installer_fixture_check(db_fetch_cell('SELECT cacti FROM version') === CACTI_VERSION_FULL, 'Failed replay downgraded the installed version');
 		installer_fixture_check((int) db_fetch_cell("SELECT COUNT(*) FROM processes WHERE tasktype = 'install' AND taskname = 'master'") === 0, 'Failed replay retained the installer lock');
-	} elseif (in_array($scenario, ['upgrade-warning', 'upgrade-report', 'cli-failure'], true)) {
+	} elseif (in_array($scenario, ['upgrade-warning', 'cli-failure'], true)) {
 		foreach (['1_2_29', '1_2_30'] as $target) {
 			$path           = CACTI_PATH_INSTALL . '/upgrades/' . $target . '.php';
 			$backups[$path] = is_file($path) ? file_get_contents($path) : false;
@@ -127,37 +127,81 @@ try {
 		get_cacti_db_version_raw(true);
 		get_cacti_db_version(true);
 
-		if (in_array($scenario, ['upgrade-warning', 'upgrade-report'], true)) {
-			if ($scenario === 'upgrade-report') {
-				file_put_contents(CACTI_PATH_INSTALL . '/upgrades/1_2_29.php', '<?php function upgrade_to_1_2_29(): void { db_install_execute("SELECT 1"); }');
-			}
+		if ($scenario === 'upgrade-warning') {
 			$cacti_version_codes = array_intersect_key($cacti_version_codes, array_flip(['1.2.29', '1.2.30']));
 			$reflection          = new ReflectionClass(Installer::class);
 			$installer           = $reflection->newInstanceWithoutConstructor();
 			$reflection->getProperty('old_cacti_version')->setValue($installer, '1.2.28');
-			$reflection->getProperty('errors')->setValue($installer, []);
-			$reflection->getProperty('stepError')->setValue($installer, false);
 			$reflection->getProperty('runReport')->setValue($installer, new \Cacti\Installer\RunReport());
 			$error = $reflection->getMethod('upgradeDatabase')->invoke($installer);
-			installer_fixture_check(($error === '') === ($scenario === 'upgrade-report'), 'Migration success was reported incorrectly');
+			installer_fixture_check($error !== '', 'Incomplete migration reported success');
 			$report = json_decode(read_config_option('maintenance_lastrun_installer_report', true), true, flags: JSON_THROW_ON_ERROR);
-			installer_fixture_check(array_column($report['operations'], 'version') === ($scenario === 'upgrade-report' ? ['1.2.29', '1.2.30'] : ['1.2.29']), 'Installer report omitted the migration versions');
-			installer_fixture_check($report['operations'][0]['succeeded'] === ($scenario === 'upgrade-report'), 'Installer report lost the failed migration');
-
-			if ($scenario === 'upgrade-report') {
-				// the final version is only written after the schema and authentication checks
-				installer_fixture_check(db_fetch_cell('SELECT cacti FROM version') === '1.2.30', 'Migrations advanced the version past their last step before verification');
-			}
+			installer_fixture_check(array_column($report['operations'], 'version') === ['1.2.29'], 'Installer report omitted the failed migration version');
+			installer_fixture_check($report['operations'][0]['succeeded'] === false, 'Installer report lost the failed migration');
 		} else {
 			$output = [];
 			exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/upgrade_database.php') . ' --forcever=1.2.28 2>&1', $output, $status);
 			installer_fixture_check($status !== 0, 'CLI migration failure returned success');
 			installer_fixture_check(str_contains(implode(PHP_EOL, $output), 'not found'), 'CLI fixture did not exercise the missing migration');
 		}
+		installer_fixture_check(db_fetch_cell('SELECT cacti FROM version') === '1.2.28', 'Incomplete migration advanced the recorded version');
+	} elseif ($scenario === 'composer-failure') {
+		$composer = tempnam(sys_get_temp_dir(), 'installer-composer-');
+		installer_fixture_check($composer !== false, 'Could not create Composer fixture');
+		file_put_contents($composer, '#!' . PHP_BINARY . PHP_EOL . '<?php if (in_array("--dry-run", $argv, true)) { echo "Package operations: 1 install, 0 updates, 0 removals\n"; exit(0); } echo "download failed\n"; exit(7);');
+		chmod($composer, 0700);
+		set_config_option('path_composer', $composer);
+		$logPath = read_config_option('path_cactilog');
 
-		if ($scenario !== 'upgrade-report') {
-			installer_fixture_check(db_fetch_cell('SELECT cacti FROM version') === '1.2.28', 'Incomplete migration advanced the recorded version');
+		if ($logPath === '') {
+			$logPath = CACTI_PATH_LOG . '/cacti.log';
 		}
+		$offset     = is_file($logPath) ? filesize($logPath) : 0;
+		$reflection = new ReflectionClass(Installer::class);
+		$installer  = $reflection->newInstanceWithoutConstructor();
+		$reflection->getMethod('refreshVendorDependencies')->invoke($installer);
+		$log = substr(file_get_contents($logPath), $offset);
+		installer_fixture_check(str_contains($log, 'Composer refresh did not complete'), 'Failed Composer command did not log a warning');
+		installer_fixture_check(!str_contains($log, 'Composer dependencies refreshed.'), 'Failed Composer command reported success');
+		unlink($composer);
+	} elseif ($scenario === 'installer-lock') {
+		installer_fixture_check(register_process_start('install', 'master', 0, 86400), 'Could not register lock fixture');
+		set_config_option('install_eula', 'lock-owner-fixture');
+		set_config_option('log_install_json', '3');
+
+		try {
+			$output = [];
+			exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/upgrade_database.php') . ' --forcever=1.2.28 2>&1', $output, $status);
+			installer_fixture_check($status !== 0 && str_contains(implode(PHP_EOL, $output), 'already in progress'), 'CLI upgrader ignored an active installer');
+			$arguments = ['--accept-eula', '--install', '--force', '--debug=json:5', '--path=php_binary:' . PHP_BINARY, '--path=rrdtool:/usr/bin/rrdtool', '--path=snmpwalk:/usr/bin/snmpwalk', '--path=snmpget:/usr/bin/snmpget', '--path=snmpbulkwalk:/usr/bin/snmpbulkwalk', '--path=snmpgetnext:/usr/bin/snmpgetnext', '--path=fping:/usr/bin/fping'];
+			$output    = [];
+			exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/install_cacti.php') . ' ' . implode(' ', array_map('escapeshellarg', $arguments)) . ' 2>&1', $output, $status);
+			installer_fixture_check($status !== 0 && str_contains(implode(PHP_EOL, $output), 'already in progress'), 'CLI installer ignored an active installer');
+			installer_fixture_check(db_fetch_cell("SELECT value FROM settings WHERE name = 'install_eula'") === 'lock-owner-fixture', 'Blocked CLI installer overwrote the active installer settings');
+			installer_fixture_check(db_fetch_cell("SELECT value FROM settings WHERE name = 'log_install_json'") === '3', 'Blocked CLI installer overwrote the active installer logging settings');
+		} finally {
+			unregister_process('install', 'master', 0);
+		}
+	} elseif ($scenario === 'upgrade-report') {
+		foreach (['1_2_29', '1_2_30'] as $target) {
+			$path           = CACTI_PATH_INSTALL . '/upgrades/' . $target . '.php';
+			$backups[$path] = is_file($path) ? file_get_contents($path) : false;
+			file_put_contents($path, '<?php function upgrade_to_' . $target . '(): void { db_install_execute("SELECT 1"); }');
+		}
+		db_execute("UPDATE version SET cacti = '1.2.28'");
+		get_cacti_db_version_raw(true);
+		get_cacti_db_version(true);
+		$cacti_version_codes = array_intersect_key($cacti_version_codes, array_flip(['1.2.29', '1.2.30']));
+		$reflection          = new ReflectionClass(Installer::class);
+		$installer           = $reflection->newInstanceWithoutConstructor();
+		$reflection->getProperty('old_cacti_version')->setValue($installer, '1.2.28');
+		$reflection->getProperty('errors')->setValue($installer, []);
+		$reflection->getProperty('stepError')->setValue($installer, false);
+		$reflection->getProperty('runReport')->setValue($installer, new \Cacti\Installer\RunReport());
+		installer_fixture_check($reflection->getMethod('upgradeDatabase')->invoke($installer) === '', 'Completed migrations reported a failure');
+		$report = json_decode(read_config_option('maintenance_lastrun_installer_report', true), true, flags: JSON_THROW_ON_ERROR);
+		installer_fixture_check(array_column($report['operations'], 'version') === ['1.2.29', '1.2.30'], 'Installer report omitted the migration versions');
+		installer_fixture_check(array_column($report['operations'], 'succeeded') === [true, true], 'Installer report lost a successful migration');
 	} elseif ($scenario === 'dependency-preflight') {
 		$asset           = CACTI_PATH_INCLUDE . '/js/jquery.js';
 		$backups[$asset] = file_get_contents($asset);
@@ -190,24 +234,6 @@ try {
 		$report = json_decode((string) read_config_option('maintenance_lastrun_installer_report', true), true);
 		installer_fixture_check(($report['state'] ?? '') === 'failed', 'Collector exception did not preserve failed diagnostics');
 		installer_fixture_check((int) db_fetch_cell("SELECT COUNT(*) FROM processes WHERE tasktype = 'install' AND taskname = 'master'") === 0, 'Collector exception retained the installer lock');
-	} elseif ($scenario === 'installer-lock') {
-		installer_fixture_check(register_process_start('install', 'master', 0, 86400), 'Could not register lock fixture');
-		set_config_option('install_eula', 'lock-owner-fixture');
-		set_config_option('log_install_json', '3');
-
-		try {
-			$output = [];
-			exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/upgrade_database.php') . ' --forcever=1.2.28 2>&1', $output, $status);
-			installer_fixture_check($status !== 0 && str_contains(implode(PHP_EOL, $output), 'already in progress'), 'CLI upgrader ignored an active installer');
-			$arguments = ['--accept-eula', '--install', '--force', '--debug=json:5', '--path=php_binary:' . PHP_BINARY, '--path=rrdtool:/usr/bin/rrdtool', '--path=snmpwalk:/usr/bin/snmpwalk', '--path=snmpget:/usr/bin/snmpget', '--path=snmpbulkwalk:/usr/bin/snmpbulkwalk', '--path=snmpgetnext:/usr/bin/snmpgetnext', '--path=fping:/usr/bin/fping'];
-			$output    = [];
-			exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/install_cacti.php') . ' ' . implode(' ', array_map('escapeshellarg', $arguments)) . ' 2>&1', $output, $status);
-			installer_fixture_check($status !== 0 && str_contains(implode(PHP_EOL, $output), 'already in progress'), 'CLI installer ignored an active installer');
-			installer_fixture_check(db_fetch_cell("SELECT value FROM settings WHERE name = 'install_eula'") === 'lock-owner-fixture', 'Blocked CLI installer overwrote the active installer settings');
-			installer_fixture_check(db_fetch_cell("SELECT value FROM settings WHERE name = 'log_install_json'") === '3', 'Blocked CLI installer overwrote the active installer logging settings');
-		} finally {
-			unregister_process('install', 'master', 0);
-		}
 	} else {
 		throw new RuntimeException('Unknown fixture scenario');
 	}

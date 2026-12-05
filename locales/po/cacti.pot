@@ -18,100 +18,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: lib/installer.php install/functions.php cli/upgrade_database.php
-msgid "Disabled because plugin files are missing"
-msgstr ""
-
-#: lib/installer.php install/functions.php cli/upgrade_database.php
-msgid "Disabled because the plugin is incompatible"
-msgstr ""
-
-#: lib/installer.php install/functions.php cli/upgrade_database.php
-msgid "Integrated into Cacti"
-msgstr ""
-
-#: lib/installer.php install/functions.php cli/upgrade_database.php
-msgid "The shipped Cacti schema is incomplete. Restore cacti.sql before retrying."
-msgstr ""
-
-#: lib/installer.php install/functions.php cli/upgrade_database.php
-msgid "Unable to read database column metadata after migration."
-msgstr ""
-
-#: lib/installer.php install/functions.php cli/upgrade_database.php
-msgid "Unexpected upgrade failure. Preserve the installer report and follow docs/INSTALLER_RECOVERY.md before retrying."
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-#, php-format
-msgid "Authentication configuration needs recovery: %s"
-msgstr ""
-
-#: install/functions.php
-#, php-format
-msgid "LDAP Login Providers with no server configured: IDs %s. Their users cannot log in until a server is set under Configuration > Login Providers."
-msgstr ""
-
-#: install/functions.php
-#, php-format
-msgid "Enabled users belong to login realms with no Login Provider: realms %s. They cannot log in until they are moved to an existing realm or the provider is recreated."
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-msgid "Backup and recovery"
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-msgid "Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md."
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-#, php-format
-msgid "Collector synchronization needs attention (%s): IDs %s. Run a manual full synchronization after checking collector status."
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-msgid "Complete with warnings"
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-msgid "Download installer report"
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-msgid "Migrations"
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-msgid "Plugin compatibility changes"
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-msgid "Remote Data Collectors"
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-#, php-format
-msgid "Synchronizing Remote Data Collector ID %d"
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-#, php-format
-msgid "The Cacti database schema is incomplete. Missing required columns: %s"
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-msgid "Unable to read the shipped Cacti schema. Restore cacti.sql before retrying."
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-msgid "Unable to verify authentication configuration after migration."
-msgstr ""
-
-#: lib/installer.php cli/install_cacti.php install/functions.php
-msgid "Upgrade plan"
-msgstr ""
-
 #: about.php include/global_arrays.php include/top_general_header.php
 #: include/top_header.php lib/html.php
 msgid "About Cacti"
@@ -3000,6 +2906,14 @@ msgstr ""
 #: changelog.php support.php
 #, php-format
 msgid "Version %s"
+msgstr ""
+
+#: cli/install_cacti.php cli/upgrade_database.php lib/installer.php
+msgid "Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md."
+msgstr ""
+
+#: cli/upgrade_database.php
+msgid "Unexpected upgrade failure. Preserve the installer report and follow docs/INSTALLER_RECOVERY.md before retrying."
 msgstr ""
 
 #: color.php
@@ -14033,6 +13947,47 @@ msgstr ""
 msgid "New Poller"
 msgstr ""
 
+#: install/functions.php
+msgid "Unable to read the shipped Cacti schema. Restore cacti.sql before retrying."
+msgstr ""
+
+#: install/functions.php
+msgid "The shipped Cacti schema is incomplete. Restore cacti.sql before retrying."
+msgstr ""
+
+#: install/functions.php
+msgid "Unable to read database column metadata after migration."
+msgstr ""
+
+#: install/functions.php
+#, php-format
+msgid "The Cacti database schema is incomplete. Missing required columns: %s"
+msgstr ""
+
+#: install/functions.php
+msgid "Unable to verify authentication configuration after migration."
+msgstr ""
+
+#: install/functions.php
+#, php-format
+msgid "Authentication configuration needs recovery: %s"
+msgstr ""
+
+#: install/functions.php
+#, php-format
+msgid "Collector synchronization needs attention (%s): IDs %s. Run a manual full synchronization after checking collector status."
+msgstr ""
+
+#: install/functions.php
+#, php-format
+msgid "LDAP Login Providers with no server configured: IDs %s. Their users cannot log in until a server is set under Configuration > Login Providers."
+msgstr ""
+
+#: install/functions.php
+#, php-format
+msgid "Enabled users belong to login realms with no Login Provider: realms %s. They cannot log in until they are moved to an existing realm or the provider is recreated."
+msgstr ""
+
 #: install/install.php
 msgid "Cacti Install Help"
 msgstr ""
@@ -18409,6 +18364,18 @@ msgid "All your tables appear to be UTF8 and Dynamic row format compliant"
 msgstr ""
 
 #: lib/installer.php
+msgid "Integrated into Cacti"
+msgstr ""
+
+#: lib/installer.php
+msgid "Disabled because plugin files are missing"
+msgstr ""
+
+#: lib/installer.php
+msgid "Disabled because the plugin is incompatible"
+msgstr ""
+
+#: lib/installer.php
 msgid "Confirm Upgrade"
 msgstr ""
 
@@ -18438,6 +18405,34 @@ msgstr ""
 
 #: lib/installer.php
 msgid "Your Cacti Server is almost ready.  Please check that you are happy to proceed."
+msgstr ""
+
+#: lib/installer.php
+msgid "Upgrade plan"
+msgstr ""
+
+#: lib/installer.php
+msgid "Device Packages"
+msgstr ""
+
+#: lib/installer.php
+msgid "Migrations"
+msgstr ""
+
+#: lib/installer.php
+msgid "Plugin compatibility changes"
+msgstr ""
+
+#: lib/installer.php
+msgid "Table Upgrades"
+msgstr ""
+
+#: lib/installer.php
+msgid "Remote Data Collectors"
+msgstr ""
+
+#: lib/installer.php
+msgid "Backup and recovery"
 msgstr ""
 
 #: lib/installer.php
@@ -18510,10 +18505,6 @@ msgid "Using the Default SNMP Options"
 msgstr ""
 
 #: lib/installer.php
-msgid "Device Packages"
-msgstr ""
-
-#: lib/installer.php
 #, php-format
 msgid "%d Device Packages to be Installed"
 msgstr ""
@@ -18528,10 +18519,6 @@ msgstr ""
 
 #: lib/installer.php
 msgid "No Device Packages to be Installed"
-msgstr ""
-
-#: lib/installer.php
-msgid "Table Upgrades"
 msgstr ""
 
 #: lib/installer.php
@@ -18570,6 +18557,10 @@ msgid "Complete"
 msgstr ""
 
 #: lib/installer.php
+msgid "Complete with warnings"
+msgstr ""
+
+#: lib/installer.php
 #, php-format
 msgid "Your Cacti Server v%s has been installed/updated.  You may now start using the software."
 msgstr ""
@@ -18577,6 +18568,10 @@ msgstr ""
 #: lib/installer.php
 #, php-format
 msgid "Your Cacti Server v%s has been installed/updated with errors"
+msgstr ""
+
+#: lib/installer.php
+msgid "Download installer report"
 msgstr ""
 
 #: lib/installer.php
@@ -18589,6 +18584,39 @@ msgstr ""
 
 #: lib/installer.php
 msgid "Get Started"
+msgstr ""
+
+#: lib/installer.php
+msgid "WARNING: Composer could not be executed.  Run 'composer install' from the Cacti directory manually and check its output."
+msgstr ""
+
+#: lib/installer.php
+msgid "Composer dependencies are current, no vendor refresh needed."
+msgstr ""
+
+#: lib/installer.php
+msgid "WARNING: Composer could not determine the vendor state.  Run 'composer install' from the Cacti directory manually and check its output."
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "NOTE: Composer reports the vendor state as '%s'.  No refresh was attempted."
+msgstr ""
+
+#: lib/installer.php
+msgid "WARNING: Composer reports include/vendor is missing packages, but it is not writable by the web server.  Run 'composer install' from the Cacti directory manually."
+msgstr ""
+
+#: lib/installer.php
+msgid "Refreshing Composer dependencies in include/vendor."
+msgstr ""
+
+#: lib/installer.php
+msgid "WARNING: Composer refresh did not complete.  Run 'composer install' from the Cacti directory manually."
+msgstr ""
+
+#: lib/installer.php
+msgid "Composer dependencies refreshed."
 msgstr ""
 
 #: lib/installer.php
@@ -18815,6 +18843,10 @@ msgstr ""
 
 #: lib/installer.php
 msgid "One or more database upgrades failed or completed with warnings; the database version was not advanced"
+msgstr ""
+
+#: lib/installer.php
+msgid "Unable to persist the upgraded database version"
 msgstr ""
 
 #: lib/installer.php

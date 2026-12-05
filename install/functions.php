@@ -1714,35 +1714,70 @@ function repair_automation() : void {
 }
 
 function install_full_sync() : array {
-	require_once CACTI_PATH_LIBRARY . '/Installer/CollectorSynchronizer.php';
 	include_once(CACTI_PATH_LIBRARY . '/poller.php');
 
-	$pollers = db_fetch_assoc('SELECT id, status, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(last_update) AS gap
-		FROM poller WHERE id > 1 AND disabled = ""');
+	$pinterval = read_config_option('poller_interval');
+	$gap_time  = $pinterval * 2;
 
-	if (!is_array($pollers)) {
-		throw new RuntimeException('Unable to read the remote collector inventory');
+	// counter arrays
+	$failed    = [];
+	$success   = [];
+	$skipped   = [];
+	$timeout   = [];
+
+	$pollers = db_fetch_assoc('SELECT id, status, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(last_update) AS gap
+		FROM poller
+		WHERE id > 1
+		AND disabled = ""');
+
+	log_install_always('sync', 'Found ' . cacti_sizeof($pollers) . ' poller(s) to sync');
+
+	if (is_array($pollers) && cacti_sizeof($pollers)) {
+		foreach ($pollers as $poller) {
+			log_install_debug('sync', 'Poller ' . $poller['id'] . ' has a status of ' . $poller['status'] . ' with gap ' . $poller['gap']);
+
+			if (($poller['status'] == POLLER_STATUS_NEW) ||
+				($poller['status'] == POLLER_STATUS_DOWN) ||
+				($poller['status'] == POLLER_STATUS_HEARTBEAT) ||
+				($poller['status'] == POLLER_STATUS_RECOVERING) ||
+				($poller['status'] == POLLER_STATUS_DISABLED)) {
+				$skipped[] = $poller['id'];
+			} elseif ($poller['gap'] < $gap_time) {
+				log_install_medium('sync', 'Replicating to Poller ' . $poller['id']);
+
+				if (read_config_option('disable_full_sync_on_upgrade') == '' && read_config_option('install_replicate', true) == '') {
+					set_config_option('install_replicate', 1);
+
+					if (replicate_out($poller['id'])) {
+						log_install_debug('sync', 'Completed replication to Poller ' . $poller['id']);
+						$success[] = $poller['id'];
+
+						db_execute_prepared('UPDATE poller
+							SET last_sync = NOW()
+							WHERE id = ?',
+							[$poller['id']]);
+					} else {
+						log_install_debug('sync', 'Failed replication to Poller ' . $poller['id']);
+						$failed[] = $poller['id'];
+					}
+				} else {
+					log_install_low('sync', 'Database replication skipped for Poller ' . $poller['id']);
+				}
+			} else {
+				$timeout[] = $poller['id'];
+			}
+		}
 	}
 
-	$synchronizer = new \Cacti\Installer\CollectorSynchronizer([
-		POLLER_STATUS_NEW, POLLER_STATUS_DOWN, POLLER_STATUS_HEARTBEAT,
-		POLLER_STATUS_RECOVERING, POLLER_STATUS_DISABLED,
-	]);
+	log_install_debug('sync', 'Success: ' . cacti_sizeof($success) . ', Failed: ' . cacti_sizeof($failed) . ', Skipped: ' . cacti_sizeof($skipped) . ', Total: ' . cacti_sizeof($pollers));
 
-	return $synchronizer->synchronize(array_values($pollers), (int) read_config_option('poller_interval') * 2,
-		read_config_option('disable_full_sync_on_upgrade') == '',
-		static function (int $id) : bool {
-			if (!replicate_out($id)) {
-				return false;
-			}
-
-			return (bool) db_execute_prepared('UPDATE poller SET last_sync = NOW() WHERE id = ?', [$id]);
-		},
-		static function (int $id) : void {
-			set_install_config_option('install_updated', microtime(true));
-			set_install_config_option('install_collector', $id);
-			log_install_always('sync', __('Synchronizing Remote Data Collector ID %d', $id));
-		});
+	return [
+		'success' => $success,
+		'failed'  => $failed,
+		'skipped' => $skipped,
+		'timeout' => $timeout,
+		'total'   => cacti_sizeof($pollers)
+	];
 }
 
 /** Verify shipped columns with one metadata query, permitting site/plugin additions. */

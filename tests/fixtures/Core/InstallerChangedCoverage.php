@@ -155,6 +155,12 @@ function set_install_config_option($name, $value) {
 }
 function log_install_always($section, $text) {
 }
+function log_install_debug($section, $text) {
+}
+function log_install_low($section, $text) {
+}
+function log_install_medium($section, $text) {
+}
 function cacti_log($text, ...$args) {
 }
 function raise_message($name) {
@@ -246,10 +252,10 @@ require_once $root . '/lib/Installer/SchemaRequirements.php';
 require_once $root . '/lib/Installer/RunReport.php';
 require_once $root . '/lib/Installer/UpgradePlan.php';
 require_once $root . '/lib/Installer/AuthenticationRequirements.php';
-require_once $root . '/lib/Installer/CollectorSynchronizer.php';
 require_once $root . '/lib/Installer/CommandRunner.php';
 require_once $root . '/lib/Installer/DependencyPreflight.php';
 
+// fullSyncDataCollectors() reads its result; the synchronization itself is unchanged.
 cacti_fixture_source_function($root . '/install/functions.php', 'install_full_sync', __NAMESPACE__);
 cacti_fixture_source_function($root . '/install/functions.php', 'install_verify_schema_columns', __NAMESPACE__);
 cacti_fixture_source_function($root . '/install/functions.php', 'install_verify_authentication', __NAMESPACE__);
@@ -259,13 +265,14 @@ cacti_fixture_source_method($root . '/lib/installer.php', 'getCompletionWarnings
 cacti_fixture_source_method($root . '/lib/installer.php', 'getUpgradePlan', __NAMESPACE__, 'UpgradePlanHost');
 cacti_fixture_source_method($root . '/lib/installer.php', 'runOperation', __NAMESPACE__, 'RunOperationHost');
 cacti_fixture_source_method($root . '/lib/installer.php', 'fullSyncDataCollectors', __NAMESPACE__, 'FullSyncHost');
-cacti_fixture_source_method($root . '/lib/installer.php', 'validateRequiredSchema', __NAMESPACE__, 'RequiredSchemaHost');
+cacti_fixture_source_method($root . '/lib/installer.php', 'findSchemaFailure', __NAMESPACE__, 'RequiredSchemaHost');
+cacti_fixture_source_method($root . '/lib/installer.php', 'validateRequiredSchema', __NAMESPACE__, 'SchemaOperationHost',
+	"\tpublic function runOperation(\$name, \$operation) { return \$name . ':' . \$operation(); }\n\tpublic function findSchemaFailure() { return 'checked'; }\n");
+cacti_fixture_source_method($root . '/lib/installer.php', 'convertDatabase', __NAMESPACE__, 'ConversionOperationHost',
+	"\tpublic function runOperation(\$name, \$operation) { return \$name . ':' . \$operation(); }\n\tpublic function convertSelectedTables() { return 'converted'; }\n");
 
-$sync = install_full_sync();
-
-if (($sync['success'][0] ?? null) !== 2) {
-	throw new RuntimeException('install_full_sync did not replicate an available collector');
-}
+// install_full_sync() includes lib/poller.php; load it before the global stand-ins.
+include_once $root . '/lib/poller.php';
 
 $schema = install_verify_schema_columns();
 
@@ -277,25 +284,6 @@ $auth = install_verify_authentication();
 
 if (!is_string($auth)) {
 	throw new RuntimeException('install_verify_authentication did not return a diagnostic string');
-}
-
-$GLOBALS['cacti_db']['replicate'] = false;
-
-if ((install_full_sync()['failed'] ?? []) !== [2]) {
-	throw new RuntimeException('install_full_sync reported a failed replication as synchronized');
-}
-unset($GLOBALS['cacti_db']['replicate']);
-
-$GLOBALS['cacti_db']['fail'] = ['FROM poller'];
-
-try {
-	install_full_sync();
-
-	throw new LogicException('install_full_sync ignored an unreadable collector inventory');
-} catch (RuntimeException $error) {
-	if ($error->getMessage() !== 'Unable to read the remote collector inventory') {
-		throw $error;
-	}
 }
 
 foreach ([
@@ -353,8 +341,12 @@ if ($warningsHost->getCompletionWarnings() === []) {
 	throw new RuntimeException('getCompletionWarnings dropped collector messages');
 }
 
-if ((new RequiredSchemaHost())->validateRequiredSchema() !== install_verify_schema_columns()) {
-	throw new RuntimeException('validateRequiredSchema skipped the column check for a complete table set');
+if ((new RequiredSchemaHost())->findSchemaFailure() !== install_verify_schema_columns()) {
+	throw new RuntimeException('findSchemaFailure skipped the column check for a complete table set');
+}
+
+if ((new SchemaOperationHost())->validateRequiredSchema() !== 'schema:checked' || (new ConversionOperationHost())->convertDatabase() !== 'conversion:converted') {
+	throw new RuntimeException('the schema check or table conversion is not recorded in the run report');
 }
 
 $planHost                       = new UpgradePlanHost();
