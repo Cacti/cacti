@@ -14,6 +14,7 @@ require_once dirname(__DIR__, 3) . '/lib/CactiValidator.php';
 
 define('CACTI_WEB', true);
 define('POLLER_VERBOSITY_NONE', 1);
+define('POLLER_VERBOSITY_LOW', 2);
 define('POLLER_VERBOSITY_MEDIUM', 3);
 define('MESSAGE_LEVEL_ERROR', 3);
 define('SESS_FIELD_VALUES', 'sess_field_values');
@@ -180,6 +181,7 @@ function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
 
+require_once dirname(__DIR__, 3) . '/lib/ip.php';
 require_once dirname(__DIR__, 3) . '/lib/api_automation.php';
 
 /**

@@ -62,6 +62,12 @@ if [[ -f tests/fixtures/Core/RraContainmentMatrix.php ]]; then
 	run_probe RraContainmentMatrix.php rra-normal normal
 	run_probe RraContainmentMatrix.php rra-missing missing
 fi
+for fixture in IpRangeDiscovery AutomationNetworkIgnoreField; do
+	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
+		run_probe "$fixture.php" "$fixture"
+	fi
+done
+
 for fixture in ColorMarkup ColorPage ColorTemplatePage ColorQueries; do
 	run_probe "$fixture.php" "$fixture"
 done
