@@ -543,13 +543,9 @@ class Ldap {
 		}
 
 		// Walk through ldap servers for a valid connections
-		if ($this->encryption == '1') {
-			cacti_log('LDAP: Connect using ldaps://' . $this->host . ':' . $this->port_ssl, false, 'AUTH', $this->debug);
-			$ldap_conn = ldap_connect('ldaps://' . $this->host . ':' . $this->port_ssl);
-		} else {
-			cacti_log('LDAP: Connect using ldap://'. $this->host . ':' . $this->port, false, 'AUTH', $this->debug);
-			$ldap_conn = ldap_connect('ldap://' . $this->host . ':' . $this->port);
-		}
+		$ldap_uri = self::BuildServerUri((string) $this->host, (int) $this->port, (int) $this->port_ssl, (int) $this->encryption);
+		cacti_log('LDAP: Connect using ' . $ldap_uri, false, 'AUTH', $this->debug);
+		$ldap_conn = ldap_connect($ldap_uri);
 
 		if ($ldap_conn) {
 			/* Set protocol version */
@@ -567,14 +563,14 @@ class Ldap {
 			}
 
 			/* set reasonable timeouts */
-			$network_timeout = read_config_option('ldap_network_timeout');
+			$network_timeout = (int) read_config_option('ldap_network_timeout');
 			if (defined('LDAP_OPT_NETWORK_TIMEOUT')) {
 				cacti_log("NOTE: Setting Network Timeout to $network_timeout seconds", false, 'AUTH', $this->debug);
 				ldap_set_option($ldap_conn, LDAP_OPT_NETWORK_TIMEOUT, $network_timeout);
 			}
 
-			$bind_timeout = read_config_option('ldap_bind_timeout');
-			if (defined('LDAP_OPT_TIMELIMIT')) {
+			$bind_timeout = (int) read_config_option('ldap_bind_timeout');
+			if (defined('LDAP_OPT_TIMEOUT')) {
 				cacti_log("NOTE: Setting Bind Timeout to $bind_timeout seconds", false, 'AUTH', $this->debug);
 				ldap_set_option($ldap_conn, LDAP_OPT_TIMEOUT, $bind_timeout);
 			}
@@ -623,6 +619,24 @@ class Ldap {
 		}
 	}
 
+	public static function BuildServerUri($host, $port, $port_ssl, $encryption) {
+		$host = trim((string) $host);
+
+		if ($host !== '' && strpos($host, '://') !== false) {
+			return $host;
+		}
+
+		if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false && ($host === '' || $host[0] !== '[')) {
+			$host = '[' . $host . ']';
+		}
+
+		if ((int) $encryption === 1) {
+			return 'ldaps://' . $host . ':' . (int) $port_ssl;
+		}
+
+		return 'ldap://' . $host . ':' . (int) $port;
+	}
+
 	function Authenticate() {
 		$output = array();
 
@@ -648,6 +662,8 @@ class Ldap {
 		$this->dn = str_replace('<username>', $safe_username, $this->dn);
 
 		if ($this->password == '') {
+			ldap_close($ldap_conn);
+			$this->RestoreCactiHandler();
 			return LdapError::GetErrorDetails(LdapError::EmptyPassword);
 		}
 
@@ -671,14 +687,16 @@ class Ldap {
 					 * And the patch against latest PHP release:
 					 * http://cvsweb.netbsd.org/bsdweb.cgi/pkgsrc/databases/php-ldap/files/ldap-ctrl-exop.patch
 					*/
-					$filter = cacti_ldap_filter('(|(uid=<dn>)(cn=<dn>)(userPrincipalName=<dn>))', array('dn' => $this->dn));
+					$filter = cacti_ldap_filter('(|(uid=<username>)(cn=<username>)(userPrincipalName=<username>))', array('username' => $this->username));
 					$true_dn_result = ldap_search($ldap_conn, $this->search_base, $filter, array('dn'));
-					$first_entry    = ldap_first_entry($ldap_conn, $true_dn_result);
+					$first_entry    = ($true_dn_result !== false) ? ldap_first_entry($ldap_conn, $true_dn_result) : false;
 
 					/* we will test in two ways */
 					if ($first_entry !== false) {
-						$true_dn     = ldap_get_dn($ldap_conn, $first_entry);
-						$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $true_dn);
+						$true_dn = ldap_get_dn($ldap_conn, $first_entry);
+						if ($true_dn !== false) {
+							$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $true_dn);
+						}
 					} else {
 						$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username);
 					}
@@ -777,6 +795,7 @@ class Ldap {
 			/* Just bind mode, make dn and return */
 			$output = LdapError::GetErrorDetails(LdapError::Success);
 			$output['dn'] = $this->dn;
+			ldap_close($ldap_conn);
 			$this->RestoreCactiHandler();
 			return $output;
 		} elseif ($this->mode == '2') {
@@ -785,6 +804,7 @@ class Ldap {
 				$output = LdapError::GetErrorDetails(LdapError::UndefinedDnOrPassword);
 				$output['dn'] = $this->dn;
 				Ldap::RecordError($output, 'LDAP_SEARCH');
+				ldap_close($ldap_conn);
 				$this->RestoreCactiHandler();
 				return $output;
 			}
@@ -808,12 +828,12 @@ class Ldap {
 			if ($ldap_results) {
 				$ldap_entries = ldap_get_entries($ldap_conn, $ldap_results);
 
-				if ($ldap_entries['count'] == '1') {
+				if ($ldap_entries !== false && isset($ldap_entries['count']) && $ldap_entries['count'] == '1') {
 					/* single response return user dn */
 					$output = LdapError::GetErrorDetails(LdapError::Success);
 					$output['dn'] = $ldap_entries['0']['dn'];
 					Ldap::RecordError($output, 'LDAP_SEARCH');
-				} elseif ($ldap_entries['count'] > 1) {
+				} elseif ($ldap_entries !== false && isset($ldap_entries['count']) && $ldap_entries['count'] > 1) {
 					/* more than 1 result */
 					$output = LdapError::GetErrorDetails(LdapError::SearchFoundMultiUser);
 				} else {
@@ -887,12 +907,16 @@ class Ldap {
 			/* Just bind mode, make dn and return */
 			$output = LdapError::GetErrorDetails(LdapError::Success);
 			$output['dn'] = $this->dn;
+			ldap_close($ldap_conn);
+			$this->RestoreCactiHandler();
 			return $output;
 		} elseif ($this->mode == '2') {
 			/* Specific */
 			if (empty($this->specific_dn) || empty($this->specific_password)) {
 				$output = LdapError::GetErrorDetails(LdapError::UndefinedDnOrPassword);
 				$output['dn'] = $this->dn;
+				ldap_close($ldap_conn);
+				$this->RestoreCactiHandler();
 				return $output;
 			}
 		} elseif ($this->mode == '1'){
@@ -913,26 +937,26 @@ class Ldap {
 			$ldap_results = ldap_search($ldap_conn, $this->search_base, $this->search_filter, $this->cn);
 
 			if ($ldap_results) {
-				$ldap_entries =  ldap_get_entries($ldap_conn, $ldap_results);
+				$ldap_entries = ldap_get_entries($ldap_conn, $ldap_results);
 
 				/* We find 1 entries */
-				if ($ldap_entries['count'] == 1) {
+				if ($ldap_entries !== false && isset($ldap_entries['count']) && $ldap_entries['count'] == 1) {
 					$output = LdapError::GetErrorDetails(LdapError::Success);
-					// check if we got an full username entry
-					if (array_key_exists($this->cn[0], $ldap_entries[0])) {
-						$output['cn'][$this->cn[0]] = $ldap_entries[0][$this->cn[0]][0];
-					} else {
-						$output['cn'][$this->cn[0]] = '';
+					$output['cn'] = array();
+
+					if (isset($this->cn[0]) && $this->cn[0] !== '') {
+						$attr0 = strtolower($this->cn[0]);
+						$output['cn'][$this->cn[0]] = isset($ldap_entries[0][$attr0][0]) ? $ldap_entries[0][$attr0][0] : '';
 					}
 
-					// check if we got an email entry
-					if(array_key_exists($this->cn[1], $ldap_entries[0])) {
-						$output['cn'][$this->cn[1]] = $ldap_entries[0][$this->cn[1]][0];
-					} else {
-						$output['cn'][$this->cn[1]] = '';
+					if (isset($this->cn[1]) && $this->cn[1] !== '') {
+						$attr1 = strtolower($this->cn[1]);
+						$output['cn'][$this->cn[1]] = isset($ldap_entries[0][$attr1][0]) ? $ldap_entries[0][$attr1][0] : '';
 					}
-				} else {
+				} elseif ($ldap_entries !== false && isset($ldap_entries['count']) && $ldap_entries['count'] > 1) {
 					$output = LdapError::GetErrorDetails(LdapError::SearchFoundMultiUser);
+				} else {
+					$output = LdapError::GetErrorDetails(LdapError::SearchFoundNoUser);
 				}
 			} else {
 				/* no search results, user not found*/
