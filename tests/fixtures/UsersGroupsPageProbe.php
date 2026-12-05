@@ -30,6 +30,7 @@ $scenarios = array(
 	'referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
 	'user-group-form', 'user-legacy-realms', 'group-legacy-realms',
 	'group-remove', 'group-settings', 'group-header', 'group-edit-hook',
+	'group-policy-get', 'group-policy-post',
 );
 
 $scenario = $argv[1] ?? '';
@@ -199,6 +200,21 @@ function api_plugin_hook_function($hook, $data) {
 	call('api_plugin_hook_function', $hook, $data);
 
 	return $data;
+}
+
+function update_policies() {
+	call('update_policies');
+}
+
+function top_header() {
+	call('top_header');
+}
+
+function user_group() {
+	call('user_group');
+}
+
+function bottom_footer() {
 }
 
 function reset_group_perms($id) {
@@ -403,6 +419,20 @@ switch ($scenario) {
 		region('user_group_admin.php', $hook, array('group' => array('id' => 6, 'name' => 'Ops')));
 
 		check(calls('api_plugin_hook_function'), array(array('user_group_admin_edit', 0), array('user_group_admin_edit', 6)), 'the group edit hook');
+
+		break;
+	case 'group-policy-get':
+	case 'group-policy-post':
+		// a group's permission policy changes only on a POST
+		$post = $scenario === 'group-policy-post';
+
+		$_SERVER['REQUEST_METHOD']  = $post ? 'POST' : 'GET';
+		$GLOBALS['fixture_request'] = array('update_policy' => '1', 'id' => 6);
+
+		region('user_group_admin.php', "/^(if \\(isset_request_var\\('update_policy'\\).*?\\n\\}\\n)/ms");
+
+		check(count(calls('update_policies')), $post ? 1 : 0, 'the policy updates');
+		check(count(calls('user_group')), $post ? 0 : 1, 'the group list');
 
 		break;
 	case 'group-header':
