@@ -23,6 +23,9 @@
  +-------------------------------------------------------------------------+
 */
 
+use Cacti\Console\ScriptArgs;
+use Cacti\Console\Text;
+
 require(__DIR__ . '/../include/cli_check.php');
 require_once(CACTI_PATH_LIBRARY . '/api_automation_tools.php');
 require_once(CACTI_PATH_LIBRARY . '/api_device.php');
@@ -88,6 +91,9 @@ if (cacti_sizeof($parms)) {
 	$displayHostTemplates = false;
 	$displayCommunities   = false;
 	$quietMode            = false;
+	$quiet                = false;
+	$verbose              = 0;
+	$format               = 'text';
 
 	foreach ($parms as $parameter) {
 		if (str_contains($parameter, '=')) {
@@ -332,22 +338,61 @@ if (cacti_sizeof($parms)) {
 				$quietMode = true;
 
 				break;
+			case '-q':
+				// bare list values as with --quiet, and only the result when adding
+				$quietMode = true;
+				$quiet     = true;
+
+				break;
+			case '--format':
+				if ($value != 'text' && $value != 'table') {
+					print 'ERROR: Invalid Format: (' . Text::clean($value) . ')' . PHP_EOL . PHP_EOL;
+					display_help();
+
+					exit(1);
+				}
+
+				$format = $value;
+
+				break;
 			default:
-				print "ERROR: Invalid Argument: ($arg)" . PHP_EOL . PHP_EOL;
+				// --verbose, -vv and -vvv; a lone -v is the version
+				if (ScriptArgs::verbosity($parameter) > 0) {
+					$verbose += ScriptArgs::verbosity($parameter);
+
+					break;
+				}
+
+				print 'ERROR: Invalid Argument: (' . Text::clean($arg) . ')' . PHP_EOL . PHP_EOL;
 				display_help();
 
 				exit(1);
 		}
 	}
 
+	$output = ScriptArgs::console($quiet, $verbose, PHP_EOL);
+
+	// the bare values of --quiet take precedence over --format=table
 	if ($displayCommunities) {
-		displayCommunities($quietMode);
+		if ($format == 'table' && !$quietMode) {
+			$communities = db_fetch_assoc('SELECT DISTINCT snmp_community FROM host ORDER BY snmp_community');
+
+			$output->table([__('Community')], is_array($communities) ? $communities : []);
+		} else {
+			displayCommunities($quietMode);
+		}
 
 		exit(0);
 	}
 
 	if ($displayHostTemplates) {
-		displayHostTemplates(getHostTemplates(), $quietMode);
+		$templates = getHostTemplates();
+
+		if ($format == 'table' && !$quietMode) {
+			$output->table([__('Id'), __('Device Template')], array_map(null, array_keys($templates), $templates));
+		} else {
+			displayHostTemplates($templates, $quietMode);
+		}
 
 		exit(0);
 	}
@@ -554,17 +599,18 @@ if (cacti_sizeof($parms)) {
 		$disable = 'on';
 	}
 
+	// -q leaves this line out; control characters in the values are shown as U+FFFD
 	if ($snmp_ver < 3) {
-		print "Adding $description ($ip) as \"" .
+		$output->line("Adding $description ($ip) as \"" .
 			$host_templates[$template_id] .
-			"\" using SNMP v$snmp_ver with community \"$community\"" .
-			PHP_EOL;
+			"\" using SNMP v$snmp_ver with community \"$community\"");
 	} else {
-		print "Adding $description ($ip) as \"" .
+		$output->line("Adding $description ($ip) as \"" .
 			$host_templates[$template_id] .
-			"\" using SNMP v$snmp_ver with username \"$snmp_username\"" .
-			PHP_EOL;
+			"\" using SNMP v$snmp_ver with username \"$snmp_username\"");
 	}
+
+	$output->notice(__('Template %s, poller %s, site %s, availability %s, ping method %s, SNMP port %s, timeout %s ms, %s retries', $template_id, $poller_id, $site_id, $avail, $ping_method, $snmp_port, $snmp_timeout, $snmp_retries));
 
 	$host_id = api_device_save(0, (int) $template_id, $description, $ip,
 		$community, $snmp_ver, $snmp_username, $snmp_password,
@@ -654,5 +700,12 @@ function display_help() : void {
 	print 'List Options:' . PHP_EOL;
 	print '    --list-host-templates' . PHP_EOL;
 	print '    --list-communities' . PHP_EOL;
-	print '    --quiet - batch mode value return' . PHP_EOL . PHP_EOL;
+	print '    --quiet - batch mode value return' . PHP_EOL;
+	print '    --format=table   ' . __('show a list as a table instead of tab-separated text') . PHP_EOL . PHP_EOL;
+	print __('Output Options:') . PHP_EOL;
+	print '    -q               ' . __('write only errors and the result: the new device id, or the bare list values') . PHP_EOL;
+	print '    --verbose        ' . __('also write the settings the device is added with; -vv and -vvv are accepted') . PHP_EOL . PHP_EOL;
+	print __('Exit status:') . PHP_EOL;
+	print '    0  ' . __('The device was added, or help, the version or a list was shown.') . PHP_EOL;
+	print '    1  ' . __('An invalid argument or value, a duplicate device or address, or the device could not be saved.') . PHP_EOL . PHP_EOL;
 }

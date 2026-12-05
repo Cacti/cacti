@@ -23,6 +23,10 @@
  +-------------------------------------------------------------------------+
 */
 
+use Cacti\Console\ScriptArgs;
+use Cacti\Console\Text;
+use Cacti\Console\Verbosity;
+
 if (function_exists('pcntl_async_signals')) {
 	pcntl_async_signals(true);
 } else {
@@ -102,6 +106,10 @@ chdir(__DIR__);
 $parms = $_SERVER['argv'];
 array_shift($parms);
 
+// -q, --verbose, -vv and -vvv
+$quiet   = false;
+$verbose = 0;
+
 if (cacti_sizeof($parms)) {
 	foreach ($parms as $parameter) {
 		if (str_contains($parameter, '=')) {
@@ -138,15 +146,27 @@ if (cacti_sizeof($parms)) {
 				display_help();
 
 				exit;
+			case '-q':
+			case '--quiet':
+				$quiet = true;
 
+				break;
 			default:
-				print "ERROR: Invalid Argument: ($arg)\n\n";
+				if (ScriptArgs::verbosity($parameter) > 0) {
+					$verbose += ScriptArgs::verbosity($parameter);
+
+					break;
+				}
+
+				print 'ERROR: Invalid Argument: (' . Text::clean($arg) . ")\n\n";
 				display_help();
 
 				exit(1);
 		}
 	}
 }
+
+$poller_output = ScriptArgs::console($quiet, $verbose);
 
 // catch upgrade case
 if (!db_column_exists('poller', 'dbhost')) {
@@ -916,9 +936,9 @@ while ($poller_runs_completed < $poller_runs) {
 
 					break;
 				} else {
-					if (read_config_option('log_verbosity') >= POLLER_VERBOSITY_MEDIUM || $debug) {
-						print 'Waiting on ' . ($started_processes - $finished_processes) . ' of ' . $started_processes . " pollers.\n";
-					}
+					// shown by the logging level or --debug as before, by --verbose always, by -q never
+					$poller_output->line('Waiting on ' . ($started_processes - $finished_processes) . ' of ' . $started_processes . ' pollers.',
+						read_config_option('log_verbosity') >= POLLER_VERBOSITY_MEDIUM || $debug ? Verbosity::Low : Verbosity::Medium);
 
 					$mtb = microtime(true);
 
@@ -1045,11 +1065,11 @@ while ($poller_runs_completed < $poller_runs) {
 			}
 
 			// log some nice debug information
-			if ($debug) {
-				print 'Loop  Time is: ' . round($loop_time, 2) . "\n";
-				print 'Sleep Time is: ' . round($sleep_time, 2) . "\n";
-				print 'Total Time is: ' . round($loop_end - $poller_start, 2) . "\n";
-			}
+			$poller_output->line([
+				'Loop  Time is: ' . round($loop_time, 2),
+				'Sleep Time is: ' . round($sleep_time, 2),
+				'Total Time is: ' . round($loop_end - $poller_start, 2),
+			], $debug ? Verbosity::Low : Verbosity::High);
 
 			$plugin_end = microtime(true);
 
@@ -1618,5 +1638,11 @@ function display_help() : void {
 	print "Optional:\n";
 	print "    --poller=ID    Run as the poller indicated and not the default poller.\n";
 	print "    --force        Override poller overrun detection and force a poller run.\n";
-	print "    --debug|-d     Output debug information.  Similar to cacti's DEBUG logging level.\n\n";
+	print "    --debug|-d     Output debug information.  Similar to cacti's DEBUG logging level.\n";
+	print '    -q|--quiet     ' . __('Do not write the poller wait and timing lines.') . "\n";
+	print '    --verbose      ' . __('Write the wait lines at any logging level; -vv and -vvv add the timing lines.') . "\n\n";
+	print __('Exit status:') . "\n";
+	print '    0  ' . __('The poller ran, or did not need to: help, version, a run too soon after the last,') . "\n";
+	print '       ' . __('a database still to be upgraded, or a missing spine binary (logged as an error).') . "\n";
+	print '    1  ' . __('Invalid arguments, or polling is disabled for the system or this poller.') . "\n\n";
 }
