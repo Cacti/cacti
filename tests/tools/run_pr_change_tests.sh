@@ -21,6 +21,13 @@ run_probe() {
 	local output="$coverage_dir/$label.json"
 	CACTI_COVERAGE_FILE="$output" "$php_binary" -d memory_limit=1G -d xdebug.mode=coverage "tests/fixtures/Core/$fixture" "$@"
 	php_coverage+=("$output")
+	# a fixture that runs child processes gives each its own "$output.<name>.json"
+	local child
+	for child in "$output".*.json; do
+		if [[ -f "$child" ]]; then
+			php_coverage+=("$child")
+		fi
+	done
 }
 
 for fixture in ScriptSubstitutionMatrix PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics DnsPtrResponseMatrix CactiLogOutputProbe FollowupSinkMarkup RrdInfoHtmlEscape EscapingSinks LmSensorsFailedReading; do

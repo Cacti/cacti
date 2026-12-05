@@ -160,14 +160,25 @@ namespace CactiEscapingSinksRealtime {
 	}
 
 	function page(string $mode) : string {
-		$process = proc_open([PHP_BINARY, __FILE__, $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-		$output  = stream_get_contents($pipes[1]);
-		$errors  = stream_get_contents($pipes[2]);
+		$env      = getenv();
+		$coverage = getenv('CACTI_COVERAGE_FILE');
+
+		// Each child keeps its own fixture coverage file; the parent writes the main one last.
+		if ($coverage !== false && $coverage !== '') {
+			$env['CACTI_COVERAGE_FILE'] = "$coverage.$mode.json";
+		}
+
+		$process = proc_open([PHP_BINARY, __FILE__, $mode], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, null, $env);
+
+		if (!is_resource($process)) {
+			throw new \RuntimeException("the real-time $mode page could not be started");
+		}
+
+		$output = stream_get_contents($pipes[1]);
 		fclose($pipes[1]);
-		fclose($pipes[2]);
 
 		if (proc_close($process) !== 0) {
-			throw new \RuntimeException("the real-time $mode page failed: $output$errors");
+			throw new \RuntimeException("the real-time $mode page failed: $output");
 		}
 
 		return $output;
@@ -243,7 +254,7 @@ namespace {
 	check(!str_contains($html, $bare) && substr_count($html, $encoded) >= 3, 'html_start_box wrote an icon title, id or class unencoded');
 	$GLOBALS['sink_request'] = ['id' => '7', 'tab' => "details'&x=<b>"];
 	$html                    = render(fn () => CactiEscapingSinksFixture\reports_tabs(7));
-	check(str_contains($html, 'action=send&amp;id=7&amp;tab=details%27%26x%3D%3Cb%3E'), 'reports_tabs did not encode the tab');
+	check(str_contains($html, 'action=send&amp;id=7&amp;tab=details%27%26x%3D%3Cb%3E') && !str_contains($html, '<b>'), 'reports_tabs did not encode the tab');
 	$html = render(fn () => CactiEscapingSinksFixture\graph_drilldown_icons(5));
 	check(!str_contains($html, $bare) && str_contains($html, 'host.php?action=edit&amp;id=7'), 'graph_drilldown_icons printed the device id unchanged');
 
