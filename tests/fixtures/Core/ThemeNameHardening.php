@@ -74,6 +74,15 @@ function kill_session_var(string $name) : void {
 function get_theme_paths(string $format, string $path, ?string $theme = null, ?string $file = null, bool $pathFirst = false, mixed ...$args) : string {
 	return sprintf($format, $path . $file, ...$args);
 }
+function grv(string $name) : mixed {
+	return $GLOBALS['fixture']['request'][$name] ?? null;
+}
+function __(string $text) : string {
+	return $text;
+}
+function __esc(string $text) : string {
+	return htmlspecialchars($text, ENT_QUOTES);
+}
 function http_response_code(int $code) : void {
 	$GLOBALS['fixture']['status'] = $code;
 }
@@ -147,6 +156,19 @@ $_SESSION = [\SESS_USER_ID => 7, 'selected_theme' => 'dark'];
 ob_start();
 \cacti_fixture_source_block($root . '/include/global_session.php', __NAMESPACE__, "/(\\?>';\n\\tvar theme=<\\?php print cacti_js_encode\\(get_selected_theme\\(\\)\\); \\?>;)/");
 check(str_contains(ob_get_clean(), 'var theme="dark";'), 'Encoded page theme');
+
+// The profile page prints the theme, language and authentication method as encoded script values.
+\cacti_fixture_source_function($root . '/auth_profile.php', 'settings_javascript', __NAMESPACE__);
+$_SESSION                                           = [\SESS_USER_ID => 7, 'selected_theme' => 'dark'];
+$GLOBALS['fixture']['config']['user_language']      = "en-US';alert(1);'";
+$GLOBALS['fixture']['config']['auth_method']        = '1';
+$GLOBALS['fixture']['config']['font_method']        = '1';
+$GLOBALS['fixture']['request']                      = ['tab' => 'general'];
+ob_start();
+settings_javascript();
+$script = ob_get_clean();
+check(str_contains($script, 'var currentTheme = "dark";') && str_contains($script, 'var authMethod = "1";'), 'Profile page theme and method');
+check(!str_contains($script, "';alert(1);'") && str_contains($script, 'var currentLang = "en-US\\u0027;alert(1);\\u0027";'), 'Profile page language');
 
 // The deferred stylesheet link restores its media from onload.
 check(str_contains(get_md5_include_css('include/css/', true, null, 'main.css'), 'onload="this.media=\'all\'"'), 'Deferred stylesheet link');
