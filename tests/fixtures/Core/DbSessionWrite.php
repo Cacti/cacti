@@ -23,7 +23,7 @@ require $root . '/tests/Helpers/FixtureCoverage.php';
 require $root . '/tests/Helpers/SourceSlice.php';
 require $root . '/include/global_constants.php';
 
-// The sessions table: id => [data, user_id].
+// The sessions table: id => row.
 $GLOBALS['sessions_table'] = [];
 
 function cacti_db_session_check() : void {
@@ -33,11 +33,42 @@ function get_client_addr() : string {
 	return '192.0.2.10';
 }
 
+// Applies the handler's INSERT ... ON DUPLICATE KEY UPDATE the way MySQL does:
+// a new id takes the inserted columns, an existing row only the UPDATE list.
 function db_execute_prepared(string $sql, array $params = []) : bool {
-	if (str_starts_with(ltrim($sql), 'INSERT INTO sessions')) {
-		$user_id = str_contains($sql, 'user_id') ? (int) $params[4] : 0;
+	if (str_starts_with(ltrim($sql), 'UPDATE IGNORE sessions')) {
+		if (isset($GLOBALS['sessions_table'][$params[1]])) {
+			$GLOBALS['sessions_table'][$params[1]]['access'] = $params[0];
+		}
 
-		$GLOBALS['sessions_table'][$params[0]] = ['data' => $params[3], 'user_id' => $user_id];
+		return true;
+	}
+
+	if (!preg_match('/INSERT INTO sessions\s*\(([^)]*)\)\s*VALUES\s*\([^)]*\)\s*ON DUPLICATE KEY UPDATE(.*)$/s', $sql, $match)) {
+		throw new \RuntimeException('Unexpected query: ' . $sql);
+	}
+
+	$row = array_combine(array_map('trim', explode(',', $match[1])), $params);
+	$id  = $row['id'];
+
+	if (!isset($GLOBALS['sessions_table'][$id])) {
+		$GLOBALS['sessions_table'][$id] = $row + ['user_id' => 0, 'transactions' => 1];
+
+		return true;
+	}
+
+	foreach (array_map('trim', explode(',', $match[2])) as $assignment) {
+		[$column, $value] = array_map('trim', explode('=', $assignment, 2));
+
+		if (preg_match('/^VALUES\((\w+)\)$/', $value, $source)) {
+			$GLOBALS['sessions_table'][$id][$column] = $row[$source[1]];
+		} elseif (is_numeric($value)) {
+			$GLOBALS['sessions_table'][$id][$column] = (int) $value;
+		} elseif ($value === $column . ' + 1') {
+			$GLOBALS['sessions_table'][$id][$column]++;
+		} else {
+			throw new \RuntimeException('Unexpected assignment: ' . $assignment);
+		}
 	}
 
 	return true;
@@ -70,7 +101,7 @@ $anonymous = 'cacti_cwd|s:4:"/app";sess_user_language|s:0:"";_csrf|a:1:{s:5:"cac
 check(cacti_db_session_write('anonymous', $anonymous), 'writing an anonymous session failed');
 check(isset($GLOBALS['sessions_table']['anonymous']), 'a session holding a CSRF token was not stored before sign-in');
 check(cacti_db_session_read('anonymous') === $anonymous, 'the stored sign-in session did not read back unchanged');
-check($GLOBALS['sessions_table']['anonymous']['user_id'] === 0, 'an anonymous session was stored with a user id');
+check((int) $GLOBALS['sessions_table']['anonymous']['user_id'] === 0, 'an anonymous session was stored with a user id');
 
 check(cacti_db_session_write('empty', ''), 'writing an empty session failed');
 check(!isset($GLOBALS['sessions_table']['empty']), 'a session holding nothing was stored');
@@ -81,8 +112,15 @@ $_SESSION[SESS_USER_ID] = 7;
 $signed_in              = $anonymous . 'sess_user_id|i:7;';
 
 check(cacti_db_session_write('anonymous', $signed_in), 'writing a signed-in session failed');
-check($GLOBALS['sessions_table']['anonymous']['user_id'] === 7, 'a signed-in session was not stored with its user id');
+check((int) $GLOBALS['sessions_table']['anonymous']['user_id'] === 7, 'a signed-in session was not stored with its user id');
 check(cacti_db_session_read('anonymous') === $signed_in, 'the signed-in session did not read back unchanged');
+
+// When the user id leaves the session without the session being destroyed,
+// the row must no longer carry it.
+unset($_SESSION[SESS_USER_ID]);
+
+check(cacti_db_session_write('anonymous', $anonymous), 'writing a session that lost its user id failed');
+check((int) $GLOBALS['sessions_table']['anonymous']['user_id'] === 0, 'a session without a user id kept the previous user id');
 
 session_abort();
 
