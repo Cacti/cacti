@@ -31,6 +31,7 @@ test('a failed directory search shows a generic message and logs the server erro
 	expect($case['message'])->toBe('Access Denied!  Login Failed.');
 	expect($case['message'])->not->toContain('uid=ghost');
 	expect($case['log'][0])->toContain('No such object: uid=ghost');
+	expect($case['lockouts'])->toBe(1);
 	expect($case['user'])->toBe(array());
 });
 
