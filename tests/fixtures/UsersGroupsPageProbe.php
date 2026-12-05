@@ -29,7 +29,7 @@ $scenarios = array(
 	'profile-graph-views', 'password-history', 'password-prompt',
 	'referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
 	'user-group-form', 'user-legacy-realms', 'group-legacy-realms',
-	'group-remove', 'group-settings', 'group-header',
+	'group-remove', 'group-settings', 'group-header', 'group-edit-hook',
 );
 
 $scenario = $argv[1] ?? '';
@@ -193,6 +193,12 @@ function html_nav_bar(...$args) {
 	call('html_nav_bar', $args[0]);
 
 	return '<nav>';
+}
+
+function api_plugin_hook_function($hook, $data) {
+	call('api_plugin_hook_function', $hook, $data);
+
+	return $data;
 }
 
 function reset_group_perms($id) {
@@ -386,6 +392,17 @@ switch ($scenario) {
 		check($vars['form_array']['default_view_mode'], array('method' => 'drop_array', 'form_id' => 1, 'value' => '2'), 'a stored group setting');
 		check($vars['form_array']['page_refresh'], array('method' => 'drop_array', 'value' => ''), 'a group setting that is not stored');
 		check($vars['form_array']['timespans']['items'], array('timespan' => array('form_id' => 1, 'value' => '7'), 'timeshift' => array('value' => '')), 'the stored group sub-settings');
+
+		break;
+	case 'group-edit-hook':
+		// plugins are told about an existing group only when it was found
+		$GLOBALS['fixture_request'] = array('id' => 6);
+		$hook = "/^(\\t\\tapi_plugin_hook_function\\('user_group_admin_edit'.*?\\n)/m";
+
+		region('user_group_admin.php', $hook, array('group' => array()));
+		region('user_group_admin.php', $hook, array('group' => array('id' => 6, 'name' => 'Ops')));
+
+		check(calls('api_plugin_hook_function'), array(array('user_group_admin_edit', 0), array('user_group_admin_edit', 6)), 'the group edit hook');
 
 		break;
 	case 'group-header':

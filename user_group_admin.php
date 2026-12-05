@@ -1771,7 +1771,7 @@ function group_edit() {
 
 	switch(get_request_var('tab')) {
 	case 'general':
-		api_plugin_hook_function('user_group_admin_edit', (isset($group) ? get_request_var('id') : 0));
+		api_plugin_hook_function('user_group_admin_edit', (cacti_sizeof($group) ? get_request_var('id') : 0));
 
 		form_start('user_group_admin.php');
 
@@ -1779,7 +1779,7 @@ function group_edit() {
 
 		draw_edit_form(array(
 			'config' => array('no_form_tag' => true),
-			'fields' => inject_form_variables($fields_user_group_edit, (isset($group) ? $group : array()))
+			'fields' => inject_form_variables($fields_user_group_edit, $group)
 		));
 
 		html_end_box(true, true);

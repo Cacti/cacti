@@ -50,5 +50,5 @@ test('the user, group, domain, profile and password-change pages behave as harde
 	'profile-graph-views', 'password-history', 'password-prompt',
 	'referer-ip', 'referer-ipv6', 'referer-aaaa', 'referer-ip-mismatch', 'referer-no-address',
 	'user-group-form', 'user-legacy-realms', 'group-legacy-realms',
-	'group-remove', 'group-settings', 'group-header',
+	'group-remove', 'group-settings', 'group-header', 'group-edit-hook',
 ));
