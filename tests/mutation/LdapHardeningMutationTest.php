@@ -1,17 +1,135 @@
 <?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
 
-declare(strict_types=1);
+/*
+ * Mutation protection for the LDAP connection handling: every return closes
+ * the connection it opened, a false directory result is never passed on,
+ * Getcn() reads attributes by the lower-case keys ldap_get_entries() returns,
+ * and ldap_connect() only ever receives one URI. The unchanged class runs
+ * with its directory calls answered by CactiLdapRecorder.
+ */
 
-use PHPUnit\Framework\Assert;
+require_once dirname(__DIR__) . '/Helpers/LdapRecorder.php';
 
-test('lib/ldap.php closes connections, guards false LDAP returns, and lowercases cn attributes', function (): void {
-	$src = file_get_contents(dirname(__DIR__, 2) . '/lib/ldap.php');
-	Assert::assertIsString($src);
+use CactiLdapUnderTest\LdapError;
 
-	Assert::assertStringContainsString('function cacti_ldap_server_uri(', $src);
-	Assert::assertStringContainsString('$ldap_conn = ldap_connect($ldap_uri);', $src);
-	Assert::assertStringContainsString('($true_dn_result !== false) ? ldap_first_entry($ldap_conn, $true_dn_result) : false', $src);
-	Assert::assertStringContainsString('$ldap_entries !== false && isset($ldap_entries[\'count\'])', $src);
-	Assert::assertStringContainsString('strtolower($this->cn[0])', $src);
-	Assert::assertStringContainsString('strtolower($this->cn[1])', $src);
+// load the class now: the datasets below name its error constants
+CactiLdapRecorder::load(CactiLdapRecorder::NAMESPACE);
+
+beforeEach(function () {
+	if (!extension_loaded('ldap')) {
+		$this->markTestSkipped('the ldap extension provides the LDAP_OPT_* constants');
+	}
+
+	CactiLdapRecorder::reset();
 });
+
+function ldap_hardening_run(string $method, array $properties = []) : array {
+	$ldap = CactiLdapRecorder::ldap($properties + [
+		'username'          => 'user',
+		'password'          => 'secret',
+		'dn'                => 'uid=<username>,dc=example,dc=test',
+		'host'              => 'dc.example.test',
+		'port'              => '389',
+		'port_ssl'          => '636',
+		'encryption'        => 0,
+		'version'           => '3',
+		'referrals'         => '1',
+		'mode'              => '1',
+		'search_base'       => 'dc=example,dc=test',
+		'search_filter'     => '(uid=<username>)',
+		'specific_dn'       => '',
+		'specific_password' => '',
+		'cn'                => ['displayName', 'mail'],
+	]);
+
+	return $ldap->$method();
+}
+
+function ldap_hardening_closed() : bool {
+	return CactiLdapRecorder::calls('ldap_close') === [['ldap-connection']];
+}
+
+test('every return closes the one connection it opened', function (string $method, array $properties, array $answers, int $error) {
+	CactiLdapRecorder::reset($answers);
+
+	$output = ldap_hardening_run($method, $properties);
+
+	expect($output['error_num'])->toBe($error)
+		->and(ldap_hardening_closed())->toBeTrue()
+		->and(array_map('count', CactiLdapRecorder::calls('ldap_connect')))->toBe([1]);
+})->with([
+	'Search, bind only'                 => ['Search', ['mode' => '0'], [], LdapError::Success],
+	'Search, no specific credentials'   => ['Search', ['mode' => '2'], [], LdapError::UndefinedDnOrPassword],
+	'Search, search fails'              => ['Search', [], ['ldap_search' => false], LdapError::SearchFoundNoUser],
+	'Search, entries fail'              => ['Search', [], ['ldap_get_entries' => false], LdapError::SearchFoundNoUserDN],
+	'Getcn, bind only'                  => ['Getcn', ['mode' => '0'], [], LdapError::Success],
+	'Getcn, no specific credentials'    => ['Getcn', ['mode' => '2'], [], LdapError::UndefinedDnOrPassword],
+	'Getcn, entries fail'               => ['Getcn', [], ['ldap_get_entries' => false], LdapError::SearchFoundNoUser],
+	'Authenticate, empty password'      => ['Authenticate', ['password' => ''], [], LdapError::EmptyPassword],
+	'Authenticate, wrong password'      => ['Authenticate', [], ['ldap_bind' => false], LdapError::Failure],
+	'Protocol version refused'          => ['Search', [], ['ldap_set_option' => false], LdapError::ProtocolErrorVersion],
+]);
+
+test('a failed search is not read as entries', function () {
+	CactiLdapRecorder::reset(['ldap_search' => false]);
+
+	ldap_hardening_run('Search');
+
+	expect(CactiLdapRecorder::sequence())->not->toContain('ldap_get_entries');
+});
+
+test('a group lookup by user name does not read a failed search or a missing DN', function (array $answers, array $compared, int $error) {
+	CactiLdapRecorder::reset($answers);
+
+	$output = ldap_hardening_run('Authenticate', [
+		'group_require'     => 1,
+		'group_member_type' => 2,
+		'group_dn'          => 'cn=cacti,dc=example,dc=test',
+		'group_attrib'      => 'member',
+	]);
+
+	expect($output['error_num'])->toBe($error)
+		->and(array_column(CactiLdapRecorder::calls('ldap_compare'), 3))->toBe($compared)
+		->and(ldap_hardening_closed())->toBeTrue();
+})->with([
+	'DN found'       => [[], ['uid=user,dc=example,dc=test'], LdapError::Success],
+	'search fails'   => [['ldap_search' => false], ['user'], LdapError::Success],
+	'no first entry' => [['ldap_first_entry' => false], ['user'], LdapError::Success],
+	'no DN'          => [['ldap_get_dn' => false], [], LdapError::InsufficientAccess],
+]);
+
+test('a failed search never reaches ldap_first_entry()', function () {
+	CactiLdapRecorder::reset(['ldap_search' => false]);
+
+	ldap_hardening_run('Authenticate', ['group_require' => 1, 'group_member_type' => 2]);
+
+	expect(CactiLdapRecorder::sequence())->not->toContain('ldap_first_entry');
+});
+
+test('Getcn() reads each configured attribute by its lower-case key', function (array $cn, array $expected) {
+	CactiLdapRecorder::reset(['ldap_get_entries' => [
+		'count' => 1,
+		0       => ['displayname' => ['count' => 1, 0 => 'A User'], 'mail' => ['count' => 1, 0 => 'user@example.test']],
+	]]);
+
+	$output = ldap_hardening_run('Getcn', ['cn' => $cn]);
+
+	expect($output['error_num'])->toBe(LdapError::Success)
+		->and($output['cn'])->toBe($expected);
+})->with([
+	'mixed-case names'       => [['displayName', 'Mail'], ['displayName' => 'A User', 'Mail' => 'user@example.test']],
+	'second name left empty' => [['displayName', ''], ['displayName' => 'A User']],
+	'attribute not returned' => [['givenName', 'mail'], ['givenName' => '', 'mail' => 'user@example.test']],
+]);

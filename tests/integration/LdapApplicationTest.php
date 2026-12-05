@@ -7,59 +7,44 @@
  | modify it under the terms of the GNU General Public License             |
  | as published by the Free Software Foundation; either version 2          |
  | of the License, or (at your option) any later version.                  |
- |                                                                         |
- | This program is distributed in the hope that it will be useful,         |
- | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
- | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
- | GNU General Public License for more details.                            |
  +-------------------------------------------------------------------------+
  | Cacti: The Complete RRDtool-based Graphing Solution                     |
  +-------------------------------------------------------------------------+
- | This code is designed, written, and maintained by the Cacti Group. See  |
- | about.php and/or the AUTHORS file for specific developer information.   |
- +-------------------------------------------------------------------------+
- | http://www.cacti.net/                                                   |
- +-------------------------------------------------------------------------+
 */
 
-declare(strict_types=1);
+/*
+ * From the LDAP settings to the connection: an Ldap object built from the
+ * saved Server(s), port and encryption settings opens the URI that
+ * cacti_ldap_server_uri() gives for them. The unchanged class runs with its
+ * directory calls answered by CactiLdapRecorder.
+ */
 
-use PHPUnit\Framework\Assert;
+require_once dirname(__DIR__) . '/Helpers/LdapRecorder.php';
 
-if (!defined('POLLER_VERBOSITY_LOW')) {
-	define('POLLER_VERBOSITY_LOW', 2);
-}
-if (!defined('POLLER_VERBOSITY_HIGH')) {
-	define('POLLER_VERBOSITY_HIGH', 4);
-}
-if (!function_exists('read_config_option')) {
-	function read_config_option(string $name, bool $force = false) : mixed {
-		return '';
+test('the saved LDAP settings open the URI cacti_ldap_server_uri() builds', function (string $server, string $encryption, string $uri) {
+	if (!extension_loaded('ldap')) {
+		$this->markTestSkipped('the ldap extension provides the LDAP_OPT_* constants');
 	}
-}
-if (!function_exists('cacti_sizeof')) {
-	function cacti_sizeof(mixed $item) : int {
-		return is_array($item) || $item instanceof Countable ? count($item) : 0;
-	}
-}
-if (!function_exists('cacti_log')) {
-	function cacti_log(string $string, bool $output = false, string $environ = 'AUTH', int $level = 0) : void {
-	}
-}
-if (!function_exists('__')) {
-	function __(string $text) : string {
-		return $text;
-	}
-}
 
-require_once dirname(__DIR__, 2) . '/lib/ldap.php';
+	CactiLdapRecorder::load(CactiLdapRecorder::NAMESPACE);
+	CactiLdapRecorder::reset([], [
+		'ldap_server'     => $server,
+		'ldap_port'       => '389',
+		'ldap_port_ssl'   => '636',
+		'ldap_encryption' => $encryption,
+		'ldap_version'    => '3',
+		'ldap_referrals'  => '0',
+	]);
 
-test('Ldap instance and BuildServerUri execute cleanly for IPv6 and pre-schemed hosts', function (): void {
-	$ldap = new Ldap();
-	$ldap->host       = '2001:db8::10';
-	$ldap->port       = 389;
-	$ldap->port_ssl   = 636;
-	$ldap->encryption = 1;
-	$ldap->cn         = ['displayName'];
-	Assert::assertSame('ldaps://[2001:db8::10]:636', Ldap::BuildServerUri($ldap->host, (int) $ldap->port, (int) $ldap->port_ssl, (int) $ldap->encryption));
-});
+	$ldap           = new \CactiLdapUnderTest\Ldap();
+	$ldap->username = 'user';
+	$result         = $ldap->Connect();
+
+	expect(\CactiLdapUnderTest\cacti_ldap_server_uri($server, 389, 636, (int) $encryption))->toBe($uri)
+		->and($result['output'])->toBe([])
+		->and(CactiLdapRecorder::calls('ldap_connect'))->toBe([[$uri]]);
+})->with([
+	'IPv6 address, SSL'           => ['2001:db8::10', '1', 'ldaps://[2001:db8::10]:636'],
+	'two-server list entry, None' => ['ldap://dc1.example.test ldap://dc2.example.test', '0', 'ldap://dc1.example.test ldap://dc2.example.test'], // NOSONAR a configured URI is passed through unchanged
+	'ldaps URI, None'             => ['ldaps://dc.example.test:3269', '0', 'ldaps://dc.example.test:3269'],
+]);
