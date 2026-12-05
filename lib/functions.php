@@ -8947,18 +8947,177 @@ function cacti_csv_safe($value) {
 	$value = (string)$value;
 
 	// Strip leading whitespace and control characters that spreadsheets
-	// treat as formula-start triggers (OWASP CSV injection)
+	// skip before a formula-start trigger (OWASP CSV injection).
 	$trimmed = ltrim($value, " \t\n\r\0\x0B");
 
-	$dangerous = array('=', '+', '-', '@', "\t", "\r");
+	if (is_numeric($trimmed)) {
+		return $value;
+	}
 
-	foreach ($dangerous as $char) {
-		if (isset($trimmed[0]) && $trimmed[0] === $char) {
-			return "'" . $value;
-		}
+	// Tab and CR are formula-start triggers themselves, so check them on the
+	// raw first character, which the strip above removes.
+	if ($value !== '' && in_array($value[0], array("\t", "\r"), true)) {
+		return "'" . $value;
+	}
+
+	if ($trimmed !== '' && in_array($trimmed[0], array('=', '+', '-', '@'), true)) {
+		return "'" . $value;
 	}
 
 	return $value;
+}
+
+/**
+ * Writes a single RFC-4180 CSV row after applying spreadsheet formula protection
+ * to each cell via cacti_csv_safe().
+ *
+ * @param resource $handle Open stream resource to write the CSV row to.
+ * @param array    $fields Raw field values for the row.
+ *
+ * @return int|false Bytes written by fputcsv(), or false on failure.
+ */
+function cacti_csv_write_row($handle, array $fields) {
+	if (!is_resource($handle)) {
+		return false;
+	}
+
+	$safe = array();
+
+	foreach ($fields as $field) {
+		if ($field === null) {
+			$safe[] = '';
+		} else {
+			$safe[] = (string) cacti_csv_safe($field);
+		}
+	}
+
+	// fputcsv() writes a lone empty field as a blank line, which CSV readers
+	// skip or read back as null; quote it so the record keeps its field.
+	if ($safe === array('')) {
+		return fwrite($handle, '""' . "\n");
+	}
+
+	if (PHP_VERSION_ID >= 70400) {
+		return fputcsv($handle, $safe, ',', '"', '');
+	}
+
+	return fputcsv($handle, $safe);
+}
+
+/**
+ * Normalizes and validates a CSV header row for CLI device imports.
+ *
+ * @param array       $raw_header Raw header fields read from the CSV file.
+ * @param array       $allowed_map Map of allowed CSV column names.
+ * @param string|null $error      Populated with the CLI error message on failure.
+ *
+ * @return array|false Normalized header array on success, false on validation error.
+ */
+function cacti_csv_parse_header(array $raw_header, array $allowed_map, ?string &$error = null) {
+	if (empty($raw_header)) {
+		$error = 'ERROR: file is empty or has no header row.';
+		return false;
+	}
+
+	$header = array_map('trim', $raw_header);
+
+	if (isset($header[0]) && substr($header[0], 0, 3) === "\xEF\xBB\xBF") {
+		$header[0] = substr($header[0], 3);
+	}
+
+	if ($header[0] !== 'id') {
+		$error = "ERROR: the first CSV column must be 'id'.";
+		return false;
+	}
+
+	if (count(array_unique($header)) !== count($header)) {
+		$error = 'ERROR: CSV column names must be unique.';
+		return false;
+	}
+
+	foreach ($header as $column) {
+		if (!isset($allowed_map[$column])) {
+			$error = "ERROR: Unknown CSV column '$column'.";
+			return false;
+		}
+	}
+
+	return $header;
+}
+
+/**
+ * Validates and converts a single parsed CSV device row.
+ *
+ * @param array       $row             Parsed CSV row fields.
+ * @param array       $header          Normalized CSV header names.
+ * @param array       $map             Column-to-override key map.
+ * @param int         $line            1-based CSV line number.
+ * @param array       $seen_ids        Map of seen device IDs for duplicate detection.
+ * @param callable    $id_validator    Callback returning true if device ID is valid.
+ * @param callable    $value_converter Callback converting (column, value) or returning false.
+ * @param string|null $fatal_error     Populated on fatal row-level errors.
+ * @param string|null $warning         Populated when a row is skipped with a warning.
+ *
+ * @return array Status record: ['status' => 'empty'|'fatal'|'skip'|'ok', ...].
+ */
+function cacti_csv_validate_device_row(array $row, array $header, array $map, int $line, array &$seen_ids, callable $id_validator, callable $value_converter, ?string &$fatal_error = null, ?string &$warning = null) : array {
+	$fatal_error = null;
+	$warning     = null;
+
+	if (count($row) === 1 && ($row[0] === null || trim((string) $row[0]) === '')) {
+		return array('status' => 'empty');
+	}
+
+	if (count($row) !== count($header)) {
+		$fatal_error = "ERROR: CSV line $line has " . count($row) . ' field(s); expected ' . count($header) . '.';
+		return array('status' => 'fatal');
+	}
+
+	$overrides = array();
+	$device_id = '';
+
+	foreach ($header as $index => $column) {
+		$value = trim((string) $row[$index]);
+
+		if ($column === 'id') {
+			if (!$id_validator($value)) {
+				$fatal_error = "ERROR: Invalid device id on line $line: ($value)";
+				return array('status' => 'fatal');
+			}
+
+			if (isset($seen_ids[$value])) {
+				$fatal_error = "ERROR: Duplicate device id on line $line: ($value)";
+				return array('status' => 'fatal');
+			}
+
+			$seen_ids[$value] = true;
+			$device_id        = $value;
+			continue;
+		}
+
+		if ($value === '') {
+			continue;
+		}
+
+		$converted = $value_converter($column, $value);
+		if ($converted === false) {
+			$warning = "WARNING: skipping line $line due to invalid value for column '$column'.";
+			return array('status' => 'skip');
+		}
+
+		$overrides[$map[$column]] = $converted;
+	}
+
+	if ($device_id === '') {
+		$warning = "WARNING: skipping line $line - missing device id.";
+		return array('status' => 'skip');
+	}
+
+	return array(
+		'status'    => 'ok',
+		'device_id' => $device_id,
+		'overrides' => $overrides,
+	);
 }
 
 /**
