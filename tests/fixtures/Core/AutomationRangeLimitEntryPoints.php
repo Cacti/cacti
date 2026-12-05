@@ -180,20 +180,16 @@ if (json_decode($output, true, 512, JSON_THROW_ON_ERROR) !== [['prime', 7], ['ex
 }
 $passed++;
 
-// Fold the child's line hits into this probe's evidence after it is written.
+// Hand the child's line hits to the shared coverage writer instead of re-reading and
+// re-encoding the whole evidence file: that doubled the peak memory of this probe and
+// exhausted the 1G limit once the loaded code grew.  Vendor files carry no changed lines.
 if ($childCoverage !== null) {
-	register_shutdown_function(static function () use ($childCoverage) : void {
-		$target = getenv('CACTI_COVERAGE_FILE');
-		$data   = json_decode(file_get_contents($target), true, 512, JSON_THROW_ON_ERROR);
-
-		foreach (json_decode(file_get_contents($childCoverage), true, 512, JSON_THROW_ON_ERROR) as $file => $child) {
-			foreach ($child['lines'] as $line => $hits) {
-				$data[$file]['lines'][$line] = max($hits, $data[$file]['lines'][$line] ?? -2);
-			}
-		}
-		unlink($childCoverage);
-		file_put_contents($target, json_encode($data, JSON_THROW_ON_ERROR));
-	});
+	$GLOBALS['cacti_fixture_child_coverage'] = array_filter(
+		json_decode(file_get_contents($childCoverage), true, 512, JSON_THROW_ON_ERROR),
+		static fn (string $file) : bool => !str_contains($file, '/include/vendor/'),
+		ARRAY_FILTER_USE_KEY
+	);
+	unlink($childCoverage);
 }
 
 print json_encode(['passed' => $passed], JSON_THROW_ON_ERROR) . "\n";
