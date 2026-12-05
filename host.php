@@ -646,7 +646,7 @@ function host_export() : void {
 	if (cacti_sizeof($hosts)) {
 		$columns = array_keys($hosts[0]);
 
-		is_resource($stdout) && fputcsv($stdout, $columns);
+		is_resource($stdout) && fputcsv($stdout, $columns, ',', '"', '\\');
 
 		foreach ($hosts as $h) {
 			// Flatten embedded newlines as the previous export format did, then
@@ -662,7 +662,7 @@ function host_export() : void {
 				$h[$hc] = $v;
 			}
 
-			is_resource($stdout) && fputcsv($stdout, $h);
+			is_resource($stdout) && fputcsv($stdout, $h, ',', '"', '\\');
 		}
 	}
 
