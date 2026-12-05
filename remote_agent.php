@@ -148,6 +148,26 @@ function remote_agent_auth_cache_set($key, $value, $ttl = 30) {
 	}
 }
 
+/**
+ * Whether two addresses are the same address. An IPv6 address can be written
+ * several ways, so addresses are compared by value; anything that is not an
+ * address only matches itself.
+ *
+ * @param string $configured The poller or forward-record address.
+ * @param string $client     The peer address.
+ *
+ * @return bool True when both name the same address.
+ */
+function remote_agent_same_address($configured, $client) {
+	if ($configured === $client) {
+		return true;
+	}
+
+	$packed = @inet_pton((string) $configured);
+
+	return $packed !== false && $packed === @inet_pton((string) $client);
+}
+
 function remote_client_authorized() {
 	global $config, $poller_db_cnn_id;
 
@@ -183,7 +203,7 @@ function remote_client_authorized() {
 		}
 
 		/* Fast-path: exact or canonical IPv6 match requires no DNS lookups */
-		if ($poller_host === $client_addr || (@inet_pton($poller_host) !== false && @inet_pton($poller_host) === @inet_pton($client_addr))) {
+		if (remote_agent_same_address($poller_host, $client_addr)) {
 			return true;
 		}
 
@@ -232,7 +252,7 @@ function remote_client_authorized() {
 		foreach ($forward_records as $record) {
 			$ip = isset($record['ip']) ? $record['ip'] : (isset($record['ipv6']) ? $record['ipv6'] : '');
 
-			if ($ip === $client_addr || ($ip !== '' && @inet_pton($ip) !== false && @inet_pton($ip) === @inet_pton($client_addr))) {
+			if (remote_agent_same_address($ip, $client_addr)) {
 				$forward_match = true;
 				break;
 			}

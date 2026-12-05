@@ -912,6 +912,26 @@ function query_debug_timer_stop($section, $message) {
 	return $delta;
 }
 
+/**
+ * Returns the short form of an IP address read from a device, or $value when
+ * the text is not an address PHP can pack, such as a link-local address with
+ * a zone index.
+ *
+ * @param string $ip_value The address text assembled from the OID value.
+ * @param string $value    The value to keep when it cannot be shortened.
+ *
+ * @return string The shortened address or $value.
+ */
+function data_query_shorten_ip($ip_value, $value) {
+	if (!is_ipaddress($ip_value)) {
+		return $value;
+	}
+
+	$packed = @inet_pton($ip_value);
+
+	return $packed === false ? $value : inet_ntop($packed);
+}
+
 function query_snmp_host($host_id, $snmp_query_id) {
 	global $config, $data_query_rewrite_indexes_cache;
 
@@ -1226,12 +1246,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 						$value    = implode(':', $parts);
 
 						// Check for ip address and shorten
-						if (is_ipaddress($ip_value)) {
-							$packed = @inet_pton($ip_value);
-							if ($packed !== false) {
-								$value = inet_ntop($packed);
-							}
-						}
+						$value = data_query_shorten_ip($ip_value, $value);
 					}
 
 					$values[] = array('value' => $value, 'index' => $index, 'oid' => $oid);
@@ -1528,12 +1543,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 						$parse_value = implode(':', $parts);
 
 						// Check for ip address and shorten
-						if (is_ipaddress($ip_value)) {
-							$packed = @inet_pton($ip_value);
-							if ($packed !== false) {
-								$parse_value = inet_ntop($packed);
-							}
-						}
+						$parse_value = data_query_shorten_ip($ip_value, $parse_value);
 
 						debug_log_insert('data_query', __esc('Found item [%s=\'%s\'] index: %s [from regexp oid parse]', $field_name, $parse_value, $snmp_index));
 
