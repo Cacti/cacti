@@ -26,7 +26,7 @@ function html_escape($value) {
 }
 
 if (!function_exists(__NAMESPACE__ . '\\card_sparkline')) {
-	foreach (['card_severity', 'card_samples', 'card_polyline', 'card_sparkline'] as $function) {
+	foreach (['html_escape_attr', 'card_severity', 'card_samples', 'card_polyline', 'card_sparkline'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', $function, __NAMESPACE__);
 	}
 }

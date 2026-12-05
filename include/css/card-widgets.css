@@ -296,12 +296,19 @@
 	display: block;
 	width: 100%;
 	height: 100%;
+	overflow: visible;
 }
 
 .ccColsBar--up   { fill: var(--cc-sev-up,   #3c9a5f); }
 .ccColsBar--warn { fill: var(--cc-sev-warn, #d9830f); }
 .ccColsBar--down { fill: var(--cc-sev-down, #cc0000); }
 .ccColsBar--none { fill: color-mix(in srgb, currentColor 45%, transparent); }
+
+/* Zero line, so bars hanging below it read as negative. */
+.ccColsBase {
+	stroke: color-mix(in srgb, currentColor 55%, transparent);
+	stroke-width: 1;
+}
 
 .ccCols--empty {
 	box-sizing: border-box;

@@ -25,7 +25,7 @@ function html_escape($value) {
 
 $source = dirname(__DIR__, 3) . '/lib/html.php';
 
-foreach (['card_finite', 'card_severity', 'card_position', 'card_samples', 'card_polyline', 'card_gauge', 'card_bar',
+foreach (['html_escape_attr', 'card_finite', 'card_severity', 'card_position', 'card_samples', 'card_polyline', 'card_gauge', 'card_bar',
 	'card_stat', 'card_stackbar', 'card_bullet', 'card_sparkline', 'card_distribution', 'card_tiles', 'card_minibar',
 	'card_pill', 'card_donut', 'card_ring', 'card_boxplot', 'card_columns', 'card_multiline', 'card_waffle'] as $function) {
 	\cacti_fixture_source_function($source, $function, __NAMESPACE__);
@@ -52,6 +52,18 @@ if (($argv[1] ?? '') === 'browser') {
 		'bulletInfAvg'   => card_bullet(10, INF, 90, 'No marker', '', 'up', 0, 100),
 		'bulletUnknown'  => card_bullet('U', 'U', 'U', 'Unknown', '', 'none', 0, 100),
 		'bulletInfScale' => card_bullet(10, 50, 90, 'Bad scale', '', 'none', -INF, INF),
+		'gaugeTicks'     => card_gauge(60, 'Ticks', '', 'warn', [25, 75]),
+		'statDelta'      => card_stat('12 ms', 'Latency', 8, false),
+		'distribution'   => card_distribution([['label' => 'eth0', 'value' => 80, 'severity' => 'down'], ['label' => 'eth1', 'value' => 20]]),
+		'tiles'          => card_tiles([['value' => 3, 'label' => 'Down', 'severity' => 'down'], ['value' => 40, 'label' => 'Up', 'severity' => 'up']]),
+		'minibar'        => card_minibar(40, '40% used', 'warn'),
+		'pill'           => card_pill('Up', 'up'),
+		'donut'          => card_donut([['percent' => 60, 'severity' => 'up', 'label' => 'Up'], ['percent' => 25, 'label' => 'Other']], '85%', 'used', true),
+		'ring'           => card_ring(42, '42%', 'CPU', 'up'),
+		'boxplot'        => card_boxplot(10, 20, 35, 60, 90, 'Latency', '10/35/90', 'warn', 0, 100),
+		'columns'        => card_columns([-10, 10, 20], 'Delta', 'up'),
+		'multiline'      => card_multiline([['values' => [0, 10, 20], 'label' => 'In'], ['values' => ['U', 20, 0], 'label' => 'Out']], 'Traffic'),
+		'waffle'         => card_waffle(42, '42% up', 'up'),
 	], JSON_THROW_ON_ERROR) . "\n";
 	exit;
 }
@@ -265,6 +277,27 @@ if (!str_contains($multi, 'ccSparkLine--s1" points="0.00,26.00 100.00,2.00"') ||
 	|| !str_contains($multi, 'ccStackChip--s1"></span>In') || str_contains(card_multiline([['values' => [1, 2], 'label' => 'In']], 'T', false), 'ccStackLegend')
 	|| !str_contains(card_multiline([], 'None'), 'ccSpark--empty')) {
 	throw new \RuntimeException('card_multiline mis-rendered its series');
+}
+$passed++;
+
+// --- card_multiline: an unknown sample keeps the later samples in place -----
+$aligned = card_multiline([['values' => [0, 'U', 20, 30]], ['values' => [0, 10, 20, 30]]], 'Aligned');
+
+if (!str_contains($aligned, 'points="0.00,26.00 66.67,10.00 100.00,2.00"') || !str_contains($aligned, 'points="0.00,26.00 33.33,18.00 66.67,10.00 100.00,2.00"')) {
+	throw new \RuntimeException('card_multiline moved samples across an unknown one');
+}
+$passed++;
+
+// --- card_columns: the zero line sits where the bars start -------------------
+if (!str_contains(card_columns([-10], 'Down'), 'class="ccColsBase" x1="0" y1="1.00" x2="100" y2="1.00"')
+	|| !str_contains(card_columns([10], 'Up'), 'class="ccColsBase" x1="0" y1="28.00" x2="100" y2="28.00"')) {
+	throw new \RuntimeException('card_columns did not draw its zero line');
+}
+$passed++;
+
+// --- attributes double-encode pre-encoded entities ---------------------------
+if (!str_contains(card_waffle(5, 'R&amp;D'), 'aria-label="R&amp;amp;D"') || !str_contains(card_stackbar([['percent' => 5, 'label' => 'R&amp;D']]), 'title="R&amp;amp;D"')) {
+	throw new \RuntimeException('a card widget attribute was not escaped for its context');
 }
 $passed++;
 

@@ -3460,16 +3460,23 @@ function card_position(mixed $value, float $scale_min, float $span) : ?float {
  * Keep the usable samples of a series, in order. Unknown ('U'), empty, NULL,
  * non-numeric and non-finite samples are dropped rather than drawn as zero.
  *
- * @param mixed $values The samples.
+ * @param mixed $values     The samples.
+ * @param bool  $keep_index Whether each sample keeps its position in the series
+ *                          as its key, so series sharing a time axis stay aligned
+ *                          across unknown samples.
  *
  * @return array The samples as floats.
  */
-function card_samples(mixed $values) : array {
+function card_samples(mixed $values, bool $keep_index = false) : array {
 	$samples = [];
 
-	foreach ((array) $values as $value) {
+	foreach (array_values((array) $values) as $index => $value) {
 		if (is_numeric($value) && is_finite((float) $value)) {
-			$samples[] = (float) $value;
+			if ($keep_index) {
+				$samples[$index] = (float) $value;
+			} else {
+				$samples[] = (float) $value;
+			}
 		}
 	}
 
@@ -3478,20 +3485,25 @@ function card_samples(mixed $values) : array {
 
 /**
  * Build the SVG points of a trend line across a 100x28 viewBox, oldest sample
- * on the left, scaled to the [$min, $min + $span] range.
+ * on the left, scaled to the [$min, $min + $span] range. Each sample is placed
+ * by its key, its position in the series, so a gap left by an unknown sample
+ * keeps its width.
  *
- * @param array $points The samples as floats; at least two.
+ * @param array $points The samples as floats keyed by position, in order; at
+ *                      least two.
  * @param float $min    The scale start.
  * @param float $span   The scale width; zero draws a flat line.
+ * @param int   $slots  The number of positions across the plot, when series
+ *                      of different lengths share it; at least the last key + 1.
  *
  * @return string The points attribute value.
  */
-function card_polyline(array $points, float $min, float $span) : string {
-	$count = count($points);
-	$line  = [];
+function card_polyline(array $points, float $min, float $span, int $slots = 0) : string {
+	$last = max((int) array_key_last($points), $slots - 1);
+	$line = [];
 
-	foreach (array_values($points) as $index => $value) {
-		$x = ($index / ($count - 1)) * 100;
+	foreach ($points as $index => $value) {
+		$x = ($index / $last) * 100;
 		// a flat series draws through the middle instead of along an edge
 		$y = ($span == 0) ? 14 : 26 - (($value - $min) / $span) * 24;
 
@@ -3522,7 +3534,7 @@ function card_gauge($percent, $center_label, $sub_label = '', $severity = 'none'
 	$dash    = number_format($percent, 2, '.', '');
 
 	$html = '<div class="ccGauge">'
-		. '<svg class="ccGaugeSvg" viewBox="0 0 120 68" role="img" aria-label="' . html_escape($center_label) . '">'
+		. '<svg class="ccGaugeSvg" viewBox="0 0 120 68" role="img" aria-label="' . html_escape_attr($center_label) . '">'
 		. '<path class="ccGaugeTrack" d="M10 60 A50 50 0 0 1 110 60" fill="none" pathLength="100" />';
 
 	// a zero-length dash still paints the round line cap as a dot, so draw no
@@ -3535,9 +3547,8 @@ function card_gauge($percent, $center_label, $sub_label = '', $severity = 'none'
 	foreach (card_samples($ticks) as $tick) {
 		$angle = M_PI * (1 - max(0.0, min(100.0, $tick)) / 100);
 
-		$html .= '<line class="ccGaugeTick"'
-			. ' x1="' . number_format(60 + 43 * cos($angle), 2, '.', '') . '" y1="' . number_format(60 - 43 * sin($angle), 2, '.', '') . '"'
-			. ' x2="' . number_format(60 + 57 * cos($angle), 2, '.', '') . '" y2="' . number_format(60 - 57 * sin($angle), 2, '.', '') . '" />';
+		$html .= sprintf('<line class="ccGaugeTick" x1="%.2F" y1="%.2F" x2="%.2F" y2="%.2F" />',
+			60 + 43 * cos($angle), 60 - 43 * sin($angle), 60 + 57 * cos($angle), 60 - 57 * sin($angle));
 	}
 
 	$html = $html . '</svg>'
@@ -3632,7 +3643,7 @@ function card_stackbar($segments, $legend = false) {
 		$lbl = isset($seg['label']) ? (string) $seg['label'] : '';
 
 		$bar .= '<span class="ccStackSeg ccStackSeg--' . $sev . '" style="width:' . number_format($pct, 2, '.', '') . '%"'
-			. ($lbl !== '' ? ' title="' . html_escape($lbl) . '"' : '') . '></span>';
+			. ($lbl !== '' ? ' title="' . html_escape_attr($lbl) . '"' : '') . '></span>';
 
 		if ($legend && $lbl !== '') {
 			$chips .= '<span><span class="ccStackChip ccStackChip--' . $sev . '"></span>' . html_escape($lbl) . '</span>';
@@ -3720,13 +3731,13 @@ function card_sparkline($values, $label, $severity = 'none') {
 	$points = card_samples($values);
 
 	if (count($points) < 2) {
-		return '<div class="ccSpark ccSpark--empty" role="img" aria-label="' . html_escape($label) . '"></div>';
+		return '<div class="ccSpark ccSpark--empty" role="img" aria-label="' . html_escape_attr($label) . '"></div>';
 	}
 
 	$min      = min($points);
 	$polyline = card_polyline($points, $min, max($points) - $min);
 
-	$svg = '<svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape($label) . '">'
+	$svg = '<svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape_attr($label) . '">'
 		. '<polygon class="ccSparkArea ccSparkArea--' . $sev . '" points="0,28 ' . $polyline . ' 100,28" />'
 		. '<polyline class="ccSparkLine ccSparkLine--' . $sev . '" points="' . $polyline . '" fill="none" vector-effect="non-scaling-stroke" />'
 		. '</svg>';
@@ -3767,8 +3778,7 @@ function card_distribution($rows, $scale_max = null) {
 		$label = (string) ($row['label'] ?? '');
 		$text  = (string) ($row['display'] ?? $raw);
 
-		$html .= '<div class="ccDistRow">'
-			. '<span class="ccDistLabel" title="' . html_escape($label) . '">' . html_escape($label) . '</span>'
+		$html .= '<div class="ccDistRow"><span class="ccDistLabel" title="' . html_escape_attr($label) . '">' . html_escape($label) . '</span>'
 			. '<span class="ccDistTrack"><span class="ccDistFill ccDistFill--' . $sev . '" style="width:' . number_format($pct, 2, '.', '') . '%"></span></span>'
 			. '<span class="ccDistValue">' . html_escape($text) . '</span>'
 			. '</div>';
@@ -3814,7 +3824,7 @@ function card_minibar($percent, $label = '', $severity = 'none') {
 	$percent = max(0.0, min(100.0, card_finite($percent) ?? 0.0));
 	$sev     = card_severity($severity);
 	$label   = (string) $label;
-	$attrs   = ($label !== '') ? ' role="img" aria-label="' . html_escape($label) . '" title="' . html_escape($label) . '"' : '';
+	$attrs   = ($label !== '') ? ' role="img" aria-label="' . html_escape_attr($label) . '" title="' . html_escape_attr($label) . '"' : '';
 
 	return '<span class="ccMiniBar"' . $attrs . '><span class="ccMiniBarFill ccMiniBarFill--' . $sev . '" style="width:' . number_format($percent, 2, '.', '') . '%"></span></span>';
 }
@@ -3874,14 +3884,13 @@ function card_donut($segments, $center_label = '', $sub_label = '', $legend = fa
 	}
 
 	$html = '<div class="ccDonut"><div class="ccDonutFigure">'
-		. '<svg class="ccDonutSvg" viewBox="0 0 100 100" role="img" aria-label="' . html_escape($center_label) . '">'
+		. '<svg class="ccDonutSvg" viewBox="0 0 100 100" role="img" aria-label="' . html_escape_attr($center_label) . '">'
 		. '<circle class="ccDonutTrack" cx="50" cy="50" r="40" fill="none" />'
 		. '<g transform="rotate(-90 50 50)">' . $arcs . '</g>'
 		. '</svg>';
 
 	if ($center_label !== '' || $sub_label !== '') {
-		$html .= '<div class="ccDonutText">'
-			. '<span class="ccDonutValue">' . html_escape($center_label) . '</span>'
+		$html .= '<div class="ccDonutText"><span class="ccDonutValue">' . html_escape($center_label) . '</span>'
 			. ($sub_label !== '' ? '<span class="ccDonutSub">' . html_escape($sub_label) . '</span>' : '')
 			. '</div>';
 	}
@@ -3979,10 +3988,10 @@ function card_boxplot($min, $q1, $median, $q3, $max, $label, $summary = '', $sev
 }
 
 /**
- * Render a small column chart, one bar per sample. Bars rise from zero, so
- * unlike card_sparkline() their heights compare as absolute values; negative
- * samples hang below the zero line. Non-numeric samples are skipped, and an
- * empty series renders a placeholder of the same size.
+ * Render a small column chart, one bar per sample. Bars rise from a drawn
+ * zero line, so unlike card_sparkline() their heights compare as absolute
+ * values; negative samples hang below it. Non-numeric samples are skipped, and
+ * an empty series renders a placeholder of the same size.
  *
  * @param array  $values   The samples, oldest first.
  * @param string $label    Accessible name of the chart (e.g. 'Errors per hour').
@@ -3996,7 +4005,7 @@ function card_columns($values, $label, $severity = 'none') {
 	$count  = count($points);
 
 	if ($count === 0) {
-		return '<div class="ccCols ccCols--empty" role="img" aria-label="' . html_escape($label) . '"></div>';
+		return '<div class="ccCols ccCols--empty" role="img" aria-label="' . html_escape_attr($label) . '"></div>';
 	}
 
 	$low  = min(0.0, min($points));
@@ -4019,16 +4028,21 @@ function card_columns($values, $label, $severity = 'none') {
 			. ' width="' . number_format($slot * 0.7, 2, '.', '') . '" height="' . number_format(abs($y - $zero), 2, '.', '') . '" />';
 	}
 
-	return '<div class="ccCols">'
-		. '<svg class="ccColsSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape($label) . '">' . $bars . '</svg>'
-		. '</div>';
+	// the zero line tells bars rising from it apart from bars hanging below it
+	$base = number_format($zero, 2, '.', '');
+
+	return '<div class="ccCols"><svg class="ccColsSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape_attr($label) . '">'
+		. $bars . '<line class="ccColsBase" x1="0" y1="' . $base . '" x2="100" y2="' . $base . '" vector-effect="non-scaling-stroke" />'
+		. '</svg></div>';
 }
 
 /**
  * Render several trend lines on one shared scale, such as inbound and outbound
  * traffic. Each series is an array of 'values' (oldest first) and an optional
  * 'label'; the lines take the shared series palette in order. Like
- * card_sparkline() the plot shows shape rather than absolute values. A series
+ * card_sparkline() the plot shows shape rather than absolute values. The series
+ * share one time axis: sample N of every series is drawn at the same x, and an
+ * unknown sample is skipped without moving the samples after it. A series
  * with fewer than two usable samples is left out, and when none is left an
  * empty placeholder is rendered. With $legend true a chip legend names the
  * labelled series that were drawn.
@@ -4044,9 +4058,12 @@ function card_multiline($series, $label, $legend = true) {
 	$all   = [];
 	$chips = '';
 	$tone  = 0;
+	$slots = 0;
 
 	foreach ((array) $series as $entry) {
-		$points = card_samples($entry['values'] ?? []);
+		$values = (array) ($entry['values'] ?? []);
+		$points = card_samples($values, true);
+		$slots  = max($slots, count($values));
 		$class  = 's' . (($tone++ % 6) + 1);
 		$name   = (string) ($entry['label'] ?? '');
 
@@ -4063,15 +4080,15 @@ function card_multiline($series, $label, $legend = true) {
 	}
 
 	if ($all === []) {
-		return '<div class="ccSpark ccSpark--empty" role="img" aria-label="' . html_escape($label) . '"></div>';
+		return '<div class="ccSpark ccSpark--empty" role="img" aria-label="' . html_escape_attr($label) . '"></div>';
 	}
 
 	$min  = min($all);
 	$span = max($all) - $min;
-	$svg  = '<svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape($label) . '">';
+	$svg  = '<svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape_attr($label) . '">';
 
 	foreach ($lines as $line) {
-		$svg .= '<polyline class="ccSparkLine ccSparkLine--' . $line[1] . '" points="' . card_polyline($line[0], $min, $span) . '" fill="none" vector-effect="non-scaling-stroke" />';
+		$svg .= '<polyline class="ccSparkLine ccSparkLine--' . $line[1] . '" points="' . card_polyline($line[0], $min, $span, $slots) . '" fill="none" vector-effect="non-scaling-stroke" />';
 	}
 
 	$html = '<div class="ccSpark">' . $svg . '</svg></div>';
@@ -4097,7 +4114,7 @@ function card_multiline($series, $label, $legend = true) {
 function card_waffle($percent, $label, $severity = 'none') {
 	$filled = (int) round(max(0.0, min(100.0, card_finite($percent) ?? 0.0)));
 
-	return '<div class="ccWaffle" role="img" aria-label="' . html_escape($label) . '">'
+	return '<div class="ccWaffle" role="img" aria-label="' . html_escape_attr($label) . '">'
 		. str_repeat('<span class="ccWaffleCell ccWaffleCell--' . card_severity($severity) . '"></span>', $filled)
 		. str_repeat('<span class="ccWaffleCell"></span>', 100 - $filled)
 		. '</div>';

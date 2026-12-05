@@ -26,7 +26,7 @@ function html_escape($value) {
 }
 
 if (!function_exists(__NAMESPACE__ . '\\card_waffle')) {
-	foreach (['card_severity', 'card_finite', 'card_position', 'card_samples', 'card_polyline', 'card_gauge', 'card_stat',
+	foreach (['html_escape_attr', 'card_severity', 'card_finite', 'card_position', 'card_samples', 'card_polyline', 'card_gauge', 'card_stat',
 		'card_distribution', 'card_tiles', 'card_minibar', 'card_pill', 'card_donut', 'card_ring', 'card_boxplot',
 		'card_columns', 'card_multiline', 'card_waffle'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', $function, __NAMESPACE__);
@@ -149,6 +149,25 @@ test('columns rise from zero and hang negative samples below it', function () {
 	expect(card_columns(['U', null], '<Errors>'))->toBe('<div class="ccCols ccCols--empty" role="img" aria-label="&lt;Errors&gt;"></div>');
 });
 
+test('columns draw the zero line so all-negative and all-positive series differ', function () {
+	$up   = card_columns([10], 'Delta');
+	$down = card_columns([-10], 'Delta');
+
+	expect(attr_values($up, 'rect', 'y'))->toBe(attr_values($down, 'rect', 'y'))
+		->and(attr_values($up, 'line', 'y1'))->toBe(['28.00'])
+		->and(attr_values($down, 'line', 'y1'))->toBe(['1.00'])
+		->and(attr_values(card_columns([-10, 10], 'Delta'), 'line', 'y2'))->toBe(['14.50'])
+		->and($up)->toContain('<line class="ccColsBase" x1="0" y1="28.00" x2="100" y2="28.00" vector-effect="non-scaling-stroke" /></svg></div>');
+});
+
+test('widget attributes double-encode pre-encoded entities', function () {
+	expect(card_columns([], 'R&amp;D'))->toContain('aria-label="R&amp;amp;D"')
+		->and(card_minibar(5, 'R&amp;D'))->toContain('title="R&amp;amp;D"')
+		->and(card_distribution([['label' => 'R&amp;D', 'value' => 1]]))->toContain('title="R&amp;amp;D"')
+		->and(card_donut([], 'R&amp;D'))->toContain('aria-label="R&amp;amp;D"')
+		->and(card_waffle(1, '`x`'))->toContain('aria-label="&#96;x&#96;"');
+});
+
 test('multiple series share one scale and keep their palette position', function () {
 	$html = card_multiline([
 		['values' => [0, 10], 'label' => 'In'],
@@ -163,6 +182,20 @@ test('multiple series share one scale and keep their palette position', function
 		->and($html)->toContain('ccStackChip--s3"></span>&lt;Out&gt;');
 	expect(card_multiline([['values' => [1, 2], 'label' => 'In']], 'T', false))->not->toContain('ccStackLegend');
 	expect(card_multiline([['values' => [1]], []], 'None'))->toBe('<div class="ccSpark ccSpark--empty" role="img" aria-label="None"></div>');
+});
+
+test('multiple series keep sample positions across unknown samples', function () {
+	$html = card_multiline([
+		['values' => [0, 'U', 20, 30]],
+		['values' => [0, 10, 20, 30]],
+		['values' => ['U', 30, 0]],
+	], 'Traffic');
+
+	expect(attr_values($html, 'polyline', 'points'))->toBe([
+		'0.00,26.00 66.67,10.00 100.00,2.00',
+		'0.00,26.00 33.33,18.00 66.67,10.00 100.00,2.00',
+		'33.33,2.00 66.67,26.00',
+	]);
 });
 
 test('the waffle fills one cell per whole percent', function () {
