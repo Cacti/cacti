@@ -8946,20 +8946,22 @@ function cacti_csv_safe($value) {
 
 	$value = (string)$value;
 
-	// Inspect the first non-space/LF character without stripping tab or CR,
-	// because tab and CR are themselves formula-start triggers.
-	$trimmed = ltrim($value, " \n");
+	// Strip leading whitespace and control characters that spreadsheets
+	// skip before a formula-start trigger (OWASP CSV injection).
+	$trimmed = ltrim($value, " \t\n\r\0\x0B");
 
-	if ($trimmed === '' || is_numeric($trimmed)) {
+	if (is_numeric($trimmed)) {
 		return $value;
 	}
 
-	$dangerous = array('=', '+', '-', '@', "\t", "\r");
+	// Tab and CR are formula-start triggers themselves, so check them on the
+	// raw first character, which the strip above removes.
+	if ($value !== '' && in_array($value[0], array("\t", "\r"), true)) {
+		return "'" . $value;
+	}
 
-	foreach ($dangerous as $char) {
-		if ($trimmed[0] === $char) {
-			return "'" . $value;
-		}
+	if ($trimmed !== '' && in_array($trimmed[0], array('=', '+', '-', '@'), true)) {
+		return "'" . $value;
 	}
 
 	return $value;
@@ -8987,6 +8989,12 @@ function cacti_csv_write_row($handle, array $fields) {
 		} else {
 			$safe[] = (string) cacti_csv_safe($field);
 		}
+	}
+
+	// fputcsv() writes a lone empty field as a blank line, which CSV readers
+	// skip or read back as null; quote it so the record keeps its field.
+	if ($safe === array('')) {
+		return fwrite($handle, '""' . "\n");
 	}
 
 	if (PHP_VERSION_ID >= 70400) {

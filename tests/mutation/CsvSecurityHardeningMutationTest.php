@@ -15,7 +15,6 @@
 test('CSV parsers and exporters must not regress to unquoted output or implicit str_getcsv escape (Mutation Protection)', function () {
 	$root = dirname(__DIR__, 2);
 
-	expect((string) file_get_contents($root . '/lib/functions.php'))->not->toContain('ltrim($value, " \t\n\r\0\x0B")');
 	expect((string) file_get_contents($root . '/lib/auth.php'))->not->toMatch('/str_getcsv\(\s*\$r\s*\)/');
 	expect((string) file_get_contents($root . '/color.php'))->not->toMatch('/str_getcsv\(\s*\$color_line\s*\)/');
 	expect((string) file_get_contents($root . '/automation_devices.php'))->not->toContain("\$host['\$h']");
