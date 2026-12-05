@@ -19,6 +19,11 @@ on:
       - 'tests/index.php'
       - 'tests/Unit/Core/Cli/CactiApplicationTest.php'
       - 'tests/Unit/Core/Cli/CactiEntrypointSecurityTest.php'
+      - 'tests/Unit/Console/**'
+      - 'tests/Behaviour/Console/**'
+      - 'tests/integration/Console/**'
+      - 'tests/tools/run_console_coverage.sh'
+      - 'tests/Helpers/ConsoleProcessCoverage.php'
   pull_request:
     branches: [develop]
     paths:
@@ -37,6 +42,11 @@ on:
       - 'tests/index.php'
       - 'tests/Unit/Core/Cli/CactiApplicationTest.php'
       - 'tests/Unit/Core/Cli/CactiEntrypointSecurityTest.php'
+      - 'tests/Unit/Console/**'
+      - 'tests/Behaviour/Console/**'
+      - 'tests/integration/Console/**'
+      - 'tests/tools/run_console_coverage.sh'
+      - 'tests/Helpers/ConsoleProcessCoverage.php'
   workflow_dispatch:
 
 permissions:
@@ -49,6 +59,9 @@ concurrency:
 env:
   COMPOSER_ALLOW_SUPERUSER: 1
 
+# The coverage job runs the suite under script(1): the test that hands
+# bin/cacti's terminal to a legacy script needs a pseudo-terminal on stdin,
+# stdout and stderr, and GitHub's runners give a step none.
 jobs:
   coverage:
     name: CLI 100% coverage
@@ -75,4 +88,34 @@ jobs:
           XDEBUG_MODE: coverage
         run: |
           set -euo pipefail
-          composer test:cli-coverage
+          script --quiet --return --flush --command 'composer test:cli-coverage' /dev/null
+
+  mutation:
+    name: CLI 100% mutation score
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP dependencies
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.3'
+          coverage: xdebug
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          dependency-mode: locked-cli-coverage
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Enforce mutation score
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          # Pest runs each mutant with pipes for stdio, so the terminal handover
+          # test cannot run here and script(1) is not needed; its two lines are
+          # excluded from mutation and covered by the coverage job.
+          include/vendor/bin/pest --configuration="$PWD/tests/phpunit-cli-coverage.xml" --mutate --parallel --min=100
