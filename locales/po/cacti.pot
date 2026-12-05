@@ -2719,6 +2719,11 @@ msgstr ""
 msgid "No CDEFs"
 msgstr ""
 
+#: color.php:120
+#, php-format
+msgid "Another Color already has the Hex value %s."
+msgstr ""
+
 #: color.php:170
 msgid "Unnamed Color"
 msgstr ""

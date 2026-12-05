@@ -19,6 +19,11 @@ Backported changes
 -issue#9128: Print cacti_log output only under the CLI and escape the graph title font size attribute
 -issue#9137: Treat only numeric column types as numbers in sql_save(), so an enum column whose values include a word such as double (for example a plugin panel height of normal, double or triple) saves its value instead of logging an invalid value and storing an empty string
 -issue#9150: Process a login that arrives without the session cookie instead of refusing it with a 403
+-issue#9269: Remove the data sources that no longer have a graph when a device is deleted together with its graphs and data sources
+-issue#9270: Show the exact XML when a template export is printed to the browser, so it can be imported again
+-issue#9271: Bind the generated form change handlers after the controls exist, so SNMP version and report item type toggle their fields
+-issue#9272: Apply the filter when Enter is pressed in the Graphs list mode search
+-issue#9273: Refuse to save a color with the hex of another color and keep the stored properties of an existing color
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
 -issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
 -issue: Fix RRDtool graph, VDEF, RRDcheck and SpikeKill defects, use 1024-based percentile and bandwidth scaling on 1024-base graphs, and validate graph item alpha and dash values
