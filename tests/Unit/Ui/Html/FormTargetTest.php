@@ -90,6 +90,17 @@ test('a dropdown inside a started form still names that form', function () {
 	expect($html)->toContain(' form="action_confirm">');
 });
 
+test('a dropdown drawn after form_end() names no form', function () {
+	$html = form_target_output(function () {
+		form_start('host.php', 'chk');
+		form_end(false);
+		form_dropdown('site_id', [], '', '', '2', '', '0');
+	});
+
+	// form_end() leaves $form_id set, so it cannot tell whether a form is open.
+	expect(substr($html, strpos($html, '<select')))->not->toContain('form=');
+});
+
 test('a filter drawn inside an editor form adds no form of its own (#9234)', function (string $format) {
 	$filter = form_target_filter($format);
 

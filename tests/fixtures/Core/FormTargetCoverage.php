@@ -96,6 +96,10 @@ $html = output(function () {
 check(str_contains($html, ' form="action_confirm">'), 'A dropdown in a form did not name it: ' . $html);
 check($GLOBALS['form_open'] === false, 'form_end() left the form open');
 
+// form_end() leaves $form_id set; a dropdown drawn after it names no form.
+$html = output(fn () => \form_dropdown('site_id', [], '', '', '2', '', '0'));
+check(!str_contains($html, 'form='), 'A dropdown after form_end() named a form: ' . $html);
+
 // The class and change handler are attribute values too.
 $html = output(fn () => \form_dropdown('site_id', [], '', '', '2', '', '0', "x'><b>", "setSite('a')"));
 check(str_contains($html, "class='x&apos;&gt;&lt;b&gt;'") && str_contains($html, "onChange='setSite(&apos;a&apos;)'") && !str_contains($html, '<b>'), 'A dropdown wrote its class or change handler as markup: ' . $html);
