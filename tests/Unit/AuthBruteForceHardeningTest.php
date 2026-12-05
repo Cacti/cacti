@@ -59,18 +59,17 @@ test('an unknown username is verified against a fixed hash for constant time', f
 	$body = _auth_fn_body($localAuthSrc, 'verifyCredential');
 
 	// the else (no such user) branch runs a throw-away verify so timing matches
-	expect($body)->toContain("compat_password_verify((string) \$password, '\$2y\$");
+	expect($body)->toContain('compat_password_verify((string) $password, auth_throwaway_password_hash());');
 });
 
-test('the timing dummy is a valid cost-matched bcrypt hash', function () use ($localAuthSrc) {
-	preg_match("/compat_password_verify\(\(string\) \\\$password, '(\\\$2y\\\$[^']+)'\)/", $localAuthSrc, $m);
-	expect($m[1] ?? '')->not->toBe('');
+test('the throw-away hash is bcrypt at the running PHP\'s default cost', function () {
+	$hash = auth_throwaway_password_hash();
+	$info = password_get_info($hash);
 
-	$info = password_get_info($m[1]);
-	expect($info['algoName'])->toBe('bcrypt');
-	// same cost as the real password path (PASSWORD_DEFAULT bcrypt cost 10) so the
-	// throw-away verify actually costs the same as a genuine one
-	expect($info['options']['cost'])->toBe(10);
-	// and this common guess does not verify against the fixed dummy hash
-	expect(password_verify('anything at all', $m[1]))->toBeFalse();
+	// PASSWORD_DEFAULT is bcrypt; its default cost rose from 10 to 12 in PHP 8.4.
+	expect(PASSWORD_DEFAULT)->toBe(PASSWORD_BCRYPT)
+		->and($info['algoName'])->toBe('bcrypt')
+		->and($info['options']['cost'])->toBe(password_get_info(password_hash('x', PASSWORD_DEFAULT))['options']['cost'])
+		->and(auth_throwaway_password_hash())->toBe($hash)
+		->and(password_verify('anything at all', $hash))->toBeFalse();
 });
