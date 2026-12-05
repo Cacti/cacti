@@ -6,6 +6,8 @@ on:
       - '.github/workflows/users-groups-pages.yml'
       - 'auth_changepassword.php'
       - 'auth_profile.php'
+      - 'lib/html.php'
+      - 'lib/html_utility.php'
       - 'user_admin.php'
       - 'user_domains.php'
       - 'user_group_admin.php'

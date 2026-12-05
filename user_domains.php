@@ -691,13 +691,6 @@ function domains() {
 	);
 
 	validate_store_request_vars($filters, 'sess_domains');
-
-	/* the list is read from user_domains alone, so only its columns can sort it */
-	if (!in_array(get_request_var('sort_column'), array('domain_name', 'type', 'defdomain', 'user_id', 'enabled'), true)) {
-		set_request_var('sort_column', 'domain_name');
-		$_SESSION['sess_domains_sort_column'] = 'domain_name';
-	}
-
 	/* ================= input validation ================= */
 
 	if (get_request_var('rows') == '-1') {
@@ -790,6 +783,7 @@ function domains() {
 		'type'         => array(__('Domain Type'), 'ASC'),
 		'defdomain'    => array(__('Default'), 'ASC'),
 		'user_id'      => array(__('Effective User'), 'ASC'),
+		/* the list is read from user_domains alone, so the CN columns cannot sort it */
 		'nosort1'      => array(__('CN FullName'), 'ASC'),
 		'nosort2'      => array(__('CN eMail'), 'ASC'),
 		'enabled'      => array(__('Enabled'), 'ASC'));
