@@ -23,7 +23,7 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints AuthHardeningMatrix; do
+for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AggregateAutomationDetachProbe AggregateAutomationRuleProbe AggregateAutomationReconcileProbe AggregateAutomationOwnershipProbe AggregateAutomationReindexProbe AggregateApiCoverage AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints AuthHardeningMatrix; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
@@ -138,6 +138,19 @@ if [[ -f tests/fixtures/Core/DataInputCommand.php ]]; then
 	run_probe DataInputCommand.php data-input-form-safe form "$(printf '%s' '<path_php_binary> <path_cacti>/scripts/query.php <hostname>' | base64 | tr -d '\n')"
 	run_probe DataInputCommand.php data-input-form-unsafe form "$(printf '%s' 'echo alpha; label' | base64 | tr -d '\n')"
 fi
+if [[ -f tests/fixtures/Core/PestSuiteCoverage.php && -f tests/phpunit-aggregate-coverage.xml && -x include/vendor/bin/pest ]]; then
+	run_probe PestSuiteCoverage.php aggregate-suite tests/phpunit-aggregate-coverage.xml
+fi
+if [[ -f tests/fixtures/Core/AggregateGraphsRequest.php ]]; then
+	for request in save-graph save-template-item save-graph-item save-invalid save-legend-type save-vanished edit-template edit-graph edit-unrelated; do
+		run_probe AggregateGraphsRequest.php "aggregate-graphs-$request" "$request"
+	done
+fi
+if [[ -f tests/fixtures/Core/AggregateTemplatesRequest.php ]]; then
+	for request in save save-items template-missing missing-row delete list; do
+		run_probe AggregateTemplatesRequest.php "aggregate-templates-$request" "$request"
+	done
+fi
 
 run_probe RrdInfoHtmlEscape.php RrdInfoHtmlEscape
 run_probe GraphItemsListMarkup.php GraphItemsListMarkup
@@ -220,7 +233,7 @@ if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(gi
 fi
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice; do
+for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size aggregate-template-automation aggregate-item-override-editor direct-page-notice; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi

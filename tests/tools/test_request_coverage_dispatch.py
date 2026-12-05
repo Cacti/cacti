@@ -133,6 +133,8 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
         self.dispatch('automation_tree_rules.php', ['SelectedItemsCoverage.php'] + scenarios)
 
+    def test_aggregate_library_change_runs_the_native_aggregate_fixture(self):
+        self.dispatch('lib/api_aggregate.php', 'AggregateApiCoverage.php')
     def dispatch(self, changed, expected):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -167,7 +169,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/HostReindexCommand.php', 'Core/TrustedActionMessages.php',
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
-                           'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
+                           'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php', 'Core/AggregateApiCoverage.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
                            'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
