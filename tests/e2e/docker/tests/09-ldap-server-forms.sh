@@ -56,7 +56,18 @@ body_has_app_layout() {
 
 # Forward [::1]:3389 inside the web container to the OpenLDAP service so a
 # bracketed IPv6 address can be exercised without an IPv6 Docker network.
-"${DC[@]}" exec -T -d cacti-master socat TCP6-LISTEN:3389,bind=[::1],fork,reuseaddr TCP4:openldap:389
+"${DC[@]}" exec -T -d cacti-master socat 'TCP6-LISTEN:3389,bind=[::1],fork,reuseaddr' TCP4:openldap:389
+ipv6_forward_ready() {
+	"${DC[@]}" exec -T cacti-master php -r 'exit(@fsockopen("[::1]", 3389) ? 0 : 1);'
+}
+for _ in $(seq 1 20); do
+	ipv6_forward_ready && break
+	sleep 0.5
+done
+if ! ipv6_forward_ready; then
+	echo "FAIL: could not forward [::1]:3389 to OpenLDAP; is IPv6 loopback disabled in the cacti-master container?" >&2
+	exit 1
+fi
 
 # The CA baked into the OpenLDAP image has expired, so issue a short-lived CA
 # and a server certificate for "openldap" and point slapd at them. Cacti then
