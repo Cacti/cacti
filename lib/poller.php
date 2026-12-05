@@ -1578,12 +1578,13 @@ function cache_in_path(string $path, string $type, bool $recursive = true) : voi
 			cacti_log("NOTE: Detecting Resource Change.  Updating Resource Cache for '$path'", false, 'REPLICATE');
 
 			/**
-			 * Entries that cannot be read or saved are logged and skipped, and
-			 * the marker still advances.  Holding it back would rewrite every
-			 * file of this type on every poll while one entry keeps failing.
-			 * A skipped entry is retried the next time the directory changes.
+			 * An entry whose save fails is logged and skipped, and the marker is
+			 * held back so the next scan retries it.  The retry is cheap: files
+			 * whose cached checksum already matches are not written again.
 			 */
-			update_db_from_path($path, $type, $recursive);
+			if (!update_db_from_path($path, $type, $recursive)) {
+				return;
+			}
 		}
 
 		set_config_option($settings_path, $curr_md5);
@@ -1646,7 +1647,7 @@ function cache_in_path(string $path, string $type, bool $recursive = true) : voi
  * @param string $type      The patch types being cached
  * @param bool   $recursive Should the path be scanned recursively
  *
- * @return bool Whether all eligible files were saved.
+ * @return bool False when an entry must be retried on the next scan.
  */
 function update_db_from_path(string $path, string $type, bool $recursive = true) : bool {
 	$excluded_extensions = ['tar', 'gz', 'zip', 'tgz', 'ttf', 'z', 'exe', 'pack', 'swp', 'swo'];
@@ -1720,14 +1721,40 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 	return true;
 }
 
-/** Store one resource and its checksum from the same read. */
+/**
+ * Store one resource and its checksum from the same read.
+ *
+ * An entry that is not readable is logged and skipped.  md5sum_path() leaves
+ * it out of the directory checksum too, so it is cached once the checksum
+ * changes when it becomes readable.  A row whose checksum already matches is
+ * not written again.
+ *
+ * @return bool False when the entry must be retried on the next scan.
+ */
 function poller_cache_resource_file(string $path, string $relative_path, string $type) : bool {
-	$contents = is_readable($path) ? file_get_contents($path) : false;
+	if (!is_readable($path)) {
+		cacti_log("WARNING: Unable to read '$path' into the resource cache", false, 'REPLICATE');
+
+		return true;
+	}
+
+	$contents = file_get_contents($path);
 
 	if ($contents === false) {
 		cacti_log("WARNING: Unable to read '$path' into the resource cache", false, 'REPLICATE');
 
 		return false;
+	}
+
+	$md5sum = md5($contents);
+
+	$cached = db_fetch_cell_prepared('SELECT md5sum
+		FROM poller_resource_cache
+		WHERE `path` = ?',
+		[$relative_path]);
+
+	if ($cached === $md5sum) {
+		return true;
 	}
 
 	$saved = db_execute_prepared('INSERT INTO poller_resource_cache
@@ -1736,7 +1763,7 @@ function poller_cache_resource_file(string $path, string $relative_path, string 
 		ON DUPLICATE KEY UPDATE resource_type = VALUES(resource_type), md5sum = VALUES(md5sum),
 			update_time = VALUES(update_time), contents = VALUES(contents), attributes = VALUES(attributes)', [
 		$type,
-		md5($contents),
+		$md5sum,
 		$relative_path,
 		date('Y-m-d H:i:s'),
 		base64_encode($contents),

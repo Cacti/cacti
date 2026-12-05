@@ -22,6 +22,10 @@ function db_fetch_assoc_prepared(string $sql, array $params) : array {
 }
 
 function db_fetch_cell_prepared(string $sql, array $params) : string|false {
+	if (str_contains($sql, 'SELECT md5sum')) {
+		return $GLOBALS['resource_saved'][$params[0]]['md5sum'] ?? false;
+	}
+
 	return str_contains($sql, 'SELECT contents') ? $GLOBALS['resource_payloads'][$params[0]] : false;
 }
 
@@ -117,7 +121,7 @@ test('collector keeps existing files after failed reads or invalid contents and 
 	}
 });
 
-test('cache-in skips a failed resource read and publishes the digest of the bytes it later reads', function (bool $directory_scan) : void {
+test('cache-in retries a failed resource read and publishes the digest of the bytes it later reads', function (bool $directory_scan) : void {
 	$directory = 'cacti-source-' . bin2hex(random_bytes(8));
 	$path      = CACTI_PATH_BASE . '/' . $directory;
 	mkdir($path);
@@ -131,13 +135,10 @@ test('cache-in skips a failed resource read and publishes the digest of the byte
 
 		cache_in_path($directory_scan ? $path : $file, 'scripts');
 		expect($GLOBALS['resource_saved'])->toBe([])
-			->and($GLOBALS['resource_settings'])->toBe($directory_scan ? ['md5dirsum_scripts' => md5sum_path($path)] : []);
+			->and($GLOBALS['resource_settings'])->toBe([]);
 
+		// The next scan retries the file although nothing changed.
 		unset($GLOBALS['resource_read_failure']);
-
-		if ($directory_scan) {
-			file_put_contents($file, 'edited version');
-		}
 
 		$GLOBALS['resource_changed_before_read'] = $file;
 		cache_in_path($directory_scan ? $path : $file, 'scripts');
@@ -185,7 +186,7 @@ test('a dangling symlink does not stop its siblings from being cached or updated
 	}
 });
 
-test('a save that always fails is skipped instead of rewriting the directory every poll', function () : void {
+test('a save that always fails is retried each poll without rewriting the files already saved', function () : void {
 	$directory = 'cacti-unsaveable-' . bin2hex(random_bytes(8));
 	$path      = CACTI_PATH_BASE . '/' . $directory;
 	mkdir("$path/sub", 0755, true);
@@ -208,15 +209,18 @@ test('a save that always fails is skipped instead of rewriting the directory eve
 			$writes[] = $GLOBALS['resource_writes'];
 		}
 
-		expect($writes)->toBe([51, 0, 0, 0])
+		expect($writes)->toBe([51, 1, 1, 1])
 			->and($GLOBALS['resource_saved'])->toHaveCount(50)
-			->and($GLOBALS['resource_settings']['md5dirsum_scripts'])->toBe(md5sum_path($path))
+			->and($GLOBALS['resource_settings'])->not->toHaveKey('md5dirsum_scripts')
 			->and(implode("\n", $GLOBALS['resource_log']))->toContain("$path/sub/large.mib");
 
+		// Once the save succeeds, the file is stored without any change to the directory.
 		unset($GLOBALS['resource_save_failure_path']);
-		file_put_contents("$path/sub/large.mib", 'now small enough');
+		$GLOBALS['resource_writes'] = 0;
 		cache_in_path($path, 'scripts');
-		expect(base64_decode($GLOBALS['resource_saved']["$directory/sub/large.mib"]['contents'], true))->toBe('now small enough');
+		expect(base64_decode($GLOBALS['resource_saved']["$directory/sub/large.mib"]['contents'], true))->toBe('larger than max_allowed_packet')
+			->and($GLOBALS['resource_writes'])->toBe(1)
+			->and($GLOBALS['resource_settings']['md5dirsum_scripts'])->toBe(md5sum_path($path));
 	} finally {
 		unset($GLOBALS['resource_save_failure_path'], $GLOBALS['resource_settings'], $GLOBALS['resource_saved'], $GLOBALS['resource_log'], $GLOBALS['resource_writes']);
 
@@ -330,8 +334,9 @@ test('resources round-trip through the cache database without overwriting files 
 		$row = $db->query('SELECT path, contents, md5sum FROM poller_resource_cache')->fetch();
 		expect($row)->toBe(['path' => $relative . '/sub/target.txt', 'contents' => base64_encode('source version'), 'md5sum' => md5('source version')]);
 
+		// A missing file is skipped, not retried, and its row is kept.
 		unlink($file);
-		expect(@\update_db_from_path($file, $type))->toBeFalse()
+		expect(@\update_db_from_path($file, $type))->toBeTrue()
 			->and($db->query('SELECT md5sum FROM poller_resource_cache')->fetchColumn())->toBe(md5('source version'));
 
 		\file_put_contents($file, 'collector version');

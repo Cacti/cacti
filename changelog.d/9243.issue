@@ -1,1 +1,1 @@
-Preserve collector resource files when a cache read fails, and skip resources that cannot be read or saved without blocking the rest of their type
+Preserve collector resource files when a cache read fails, skip resources that cannot be read without blocking the rest of their type, and retry a failed resource cache save on the next scan
