@@ -67,6 +67,10 @@ restore_auth() {
 }
 trap restore_auth EXIT
 
+# The installer runs as root; Apache must be able to write the log that the
+# connect-URI checks read.
+"${DC[@]}" exec -T -u root cacti-master sh -c 'mkdir -p /var/www/html/log && touch /var/www/html/log/cacti.log && chown -R www-data:www-data /var/www/html/log'
+
 LDAP_HASH=$("${DC[@]}" exec -T cacti-master php -r 'echo password_hash("unused-local-hash", PASSWORD_DEFAULT);')
 db "INSERT INTO settings (name, value) VALUES ('auth_method', '4') ON DUPLICATE KEY UPDATE value='4';
 	INSERT INTO user_domains (domain_id, domain_name, type, enabled, defdomain, user_id) VALUES (1, 'E2E LDAP', 1, 'on', 0, 0) ON DUPLICATE KEY UPDATE domain_name=VALUES(domain_name), enabled='on', defdomain=0, user_id=0;
