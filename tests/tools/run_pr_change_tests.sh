@@ -77,6 +77,9 @@ done
 for fixture in ColorMarkup ColorPage ColorTemplatePage ColorQueries; do
 	run_probe "$fixture.php" "$fixture"
 done
+if [[ -f tests/fixtures/Core/SonarCleanupOutput.php ]]; then
+	run_probe SonarCleanupOutput.php sonar-cleanup-output
+fi
 if [[ -f tests/fixtures/Core/Boost/FailedDataSourceIsolation.php ]]; then
 	run_probe Boost/FailedDataSourceIsolation.php boost-failed-data-source-isolation
 fi
@@ -387,6 +390,7 @@ for spec in develop-theme-correctness develop-theme-cleanup; do
 	fi
 done
 browser_specs+=("tests/authorized-post-actions.spec.js")
+browser_specs+=("tests/script-locals.spec.js")
 theme_coverage=0
 if (( ${#theme_specs[@]} )); then
 	while IFS= read -r changed; do
