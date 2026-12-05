@@ -22738,7 +22738,7 @@ msgid "a database still to be upgraded, or a missing spine binary (logged as an 
 msgstr ""
 
 #: poller.php
-msgid "Stopped by SIGTERM or SIGINT, after it stops the poller processes it started."
+msgid "Stopped by SIGTERM or SIGINT, after it ends the polling processes still running."
 msgstr ""
 
 #: poller.php
