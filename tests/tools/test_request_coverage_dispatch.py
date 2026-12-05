@@ -12,20 +12,20 @@ import unittest
 
 class RequestDispatchTest(unittest.TestCase):
     def test_package_change_runs_the_signed_archive_probe(self):
-        self.dispatch('lib/package.php', ['MessageFormatting.php', 'PackageArchive.php', 'PackageRepositoryWorkspace.php', 'PackageImportFileStatus.php'])
+        self.dispatch('lib/package.php', ['MessageFormatting.php', 'PackageArchive.php', 'PackageRepositoryWorkspace.php', 'PackageImportFileStatus.php', 'library'])
         self.dispatch('tests/fixtures/Core/PackageArchive.php', 'PackageArchive.php')
 
     def test_queue_change_runs_the_queue_probe_without_ripgrep(self):
         self.dispatch('cli/queue_worker.php', 'queue')
 
     def test_html_change_runs_the_browser_and_card_markup_probes(self):
-        self.dispatch('lib/html.php', ['accessibility', 'CardWidgetMarkup.php'])
+        self.dispatch('lib/html.php', ['accessibility', 'CardWidgetMarkup.php', 'library'])
 
     def test_card_markup_fixture_change_runs_its_probe(self):
         self.dispatch('tests/fixtures/Core/CardWidgetMarkup.php', 'CardWidgetMarkup.php')
 
     def test_form_helper_change_runs_the_browser_and_escaping_probes(self):
-        self.dispatch('lib/html_form.php', ['accessibility', 'FormHelperEscaping.php', 'SelectedItemsCoverage.php'])
+        self.dispatch('lib/html_form.php', ['accessibility', 'FormHelperEscaping.php', 'SelectedItemsCoverage.php', 'library'])
         self.dispatch('tests/fixtures/Core/FormHelperEscaping.php', 'FormHelperEscaping.php')
 
     def test_locale_change_runs_the_document_shell_probe(self):
@@ -34,7 +34,7 @@ class RequestDispatchTest(unittest.TestCase):
     def test_page_request_id_change_runs_its_probe(self):
         for path in ['vdef.php', 'tests/fixtures/Core/PageRequestIdOutput.php']:
             with self.subTest(path=path):
-                self.dispatch(path, 'PageRequestIdOutput.php')
+                self.dispatch(path, ['library', 'PageRequestIdOutput.php'] if path == 'vdef.php' else 'PageRequestIdOutput.php')
 
     def test_documentation_change_runs_no_request_probe(self):
         self.dispatch('README.md', None)
@@ -51,7 +51,7 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, expected)
 
     def test_graph_change_runs_the_native_graph_probe(self):
-        self.dispatch('lib/rrd.php', ['FallbackSourceIdentity.php', 'TickFraction.php'])
+        self.dispatch('lib/rrd.php', ['FallbackSourceIdentity.php', 'TickFraction.php', 'library'])
 
     def test_graph_item_change_runs_the_tick_fraction_probe(self):
         for path in ['lib/rrd_graph_item.php', 'tests/fixtures/Core/Rrd/TickFraction.php']:
@@ -59,14 +59,14 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, 'TickFraction.php')
 
     def test_device_change_runs_the_collector_notification_probe(self):
-        self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php', 'data-query'])
+        self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php', 'library', 'data-query'])
 
     def test_ui_messages_run_their_rendering_probes(self):
         self.dispatch('link.php', 'ExternalLinkMessage.php')
-        self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'PluginSetupConfigScope.php', 'MessageFormatting.php'])
+        self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'PluginSetupConfigScope.php', 'MessageFormatting.php', 'library'])
 
     def test_host_change_runs_the_reindex_command_probe(self):
-        self.dispatch('host.php', ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php'])
+        self.dispatch('host.php', ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php', 'library'])
         self.dispatch('tests/fixtures/Core/HostReindexCommand.php', 'HostReindexCommand.php')
 
     def test_plugin_page_change_runs_the_setup_scope_probe(self):
@@ -74,15 +74,69 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('tests/fixtures/Core/PluginSetupConfigScope.php', 'PluginSetupConfigScope.php')
 
     def test_account_change_runs_the_native_audit_probe(self):
-        self.dispatch('lib/functions.php', ['ScriptSubstitutionMatrix.php', 'ReportMessageDelivery.php', 'MessageFormatting.php', 'UserAdministrationAuditCoverage.php', 'graph_group_probe.php'])
+        self.dispatch('lib/functions.php', [
+            'ScriptSubstitutionMatrix.php',
+            'ReportMessageDelivery.php',
+            'MessageFormatting.php',
+            'UserAdministrationAuditCoverage.php',
+            'graph_group_probe.php',
+            'library',
+        ])
 
     def test_auth_change_runs_the_native_auth_probe(self):
-        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php'])
+        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'library', 'document_direction_probe.php'])
+
+    def test_device_library_runs_the_database_contracts(self):
+        self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php', 'library', 'data-query'])
+
+    def test_library_fixture_changes_run_the_database_contracts(self):
+        for name in ['LibraryBehavior', 'LibraryCollection', 'LibraryAuthentication',
+                     'LibraryStorage', 'LibraryForms', 'LibraryDatabase', 'LibraryPlugins',
+                     'LibraryReports', 'LibraryDevices', 'LibraryAccess', 'LibraryWeb', 'LibraryLogs', 'LibraryPluginCatalog', 'LibraryUtilities', 'LibraryLdap', 'LibraryRemote', 'LibraryGraphOptions', 'LibraryProfiles', 'LibraryPropagation', 'LibraryGraphCache', 'LibraryBoundaries', 'LibraryValidation', 'LibraryRrdStorage', 'LibraryLoginRouting', 'LibraryAdministration', 'LibraryResources', 'LibraryProbe', 'LibraryTransfer', 'LibraryRemoval', 'LibraryQueues', 'LibraryErrorHandling', 'LibraryReindex', 'LibraryRuntime', 'LibraryProvider', 'LibraryMib', 'LibraryLifecycle', 'LibraryReportDelivery', 'LibraryDiagnostics', 'LibraryNotifications', 'LibraryMaintenance', 'LibraryWorkers', 'LibraryWorker',
+                     'QueryProducer', 'PluginProducer']:
+            with self.subTest(producer=name):
+                self.dispatch(f'tests/fixtures/Core/{name}.php', 'library')
+
+    def test_library_runtime_changes_run_the_database_contracts(self):
+        for path in ['tests/e2e/Dockerfile', 'tests/e2e/ldap/50-e2e.ldif',
+                     'tests/Helpers/SourceSlice.php', 'tests/Helpers/PhpSource.php',
+                     'lib/ldap.php', 'lib/mib_parser.php', 'lib/mib_cache.php',
+                     'lib/dsdebug.php', 'lib/snmpagent.php', 'lib/cacti_dispatch.php',
+                     'cli/fetch_plugins.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'library')
+
+    def test_library_schema_changes_run_the_database_contracts(self):
+        self.dispatch('cacti.sql', 'library')
+
+    def test_library_dependencies_run_the_database_contracts(self):
+        for changed in ['lib/api_tree.php', 'lib/api_aggregate.php', 'lib/data_query.php',
+                        'resource/snmp_queries/interface.xml', 'composer.lock',
+                        'tests/fixtures/snmp-coverage/snmpd.conf', 'lib/boost.php',
+                        'lib/spikekill.php', 'lib/database.php', 'lib/dbparallel.php',
+                        'lib/clog_webapi.php', 'lib/dsstats.php', 'lib/remote_agent_transport.php',
+                        'lib/html_validate.php', 'lib/html_utility.php', 'lib/html.php',
+                        'host.php', 'clog.php', 'graph_templates.php', 'include/global_constants.php',
+                        'include/global.php', 'user_admin.php', 'lib/plugins.php',
+                        'lib/Auth/LocalAuthLoginProvider.php']:
+            with self.subTest(changed=changed):
+                # Other probes on develop dispatch for some of these paths too; list each in run order.
+                expected = {'lib/html.php': ['accessibility', 'CardWidgetMarkup.php', 'library'],
+                            'host.php': ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php', 'library'],
+                            'lib/boost.php': ['BoostBulkDrainCoverage.php', 'library'],
+                            'include/global.php': ['BoundaryContracts.php', 'library'],
+                            'lib/data_query.php': ['MessageFormatting.php', 'library', 'data-query'],
+                            'lib/clog_webapi.php': ['MessageFormatting.php', 'library'],
+                            'lib/html_utility.php': ['MessageFormatting.php', 'library'],
+                            'graph_templates.php': ['MessageFormatting.php', 'library', 'PageRequestIdOutput.php'],
+                            'lib/plugins.php': ['TrustedActionMessages.php', 'PluginSetupConfigScope.php', 'MessageFormatting.php', 'library'],
+                            'user_admin.php': ['accessibility', 'UserAdministrationAuditCoverage.php', 'library', 'PageRequestIdOutput.php']}
+                self.dispatch(changed, expected.get(changed, ['library']))
 
     def test_script_server_change_runs_the_log_masking_probe(self):
         for path, expected in [
                 ('script_server.php', ['ScriptServerLogMaskingCoverage.php', 'work', 'standalone']),
-                ('lib/poller.php', ['ScriptServerLogMaskingCoverage.php', 'data-query']),
+                ('lib/poller.php', ['ScriptServerLogMaskingCoverage.php', 'library', 'data-query']),
                 ('tests/fixtures/ScriptServerLogMaskingCoverage.php', ['ScriptServerLogMaskingCoverage.php']),
                 ('tests/fixtures/Core/ScriptServerRequestLoop.php', ['work', 'standalone'])]:
             with self.subTest(path=path):
@@ -90,7 +144,7 @@ class RequestDispatchTest(unittest.TestCase):
 
     def test_data_query_change_runs_the_mariadb_coverage(self):
         for path, expected in [
-                ('lib/data_query.php', ['MessageFormatting.php', 'data-query']),
+                ('lib/data_query.php', ['MessageFormatting.php', 'library', 'data-query']),
                 ('poller_commands.php', ['data-query']),
                 ('tests/integration/DataQueryReindexTest.php', ['data-query']),
                 ('lib/data_query_extra.php', [])]:
@@ -116,13 +170,13 @@ class RequestDispatchTest(unittest.TestCase):
     def test_boost_drain_change_runs_the_drain_probe(self):
         for path in ['poller_boost.php', 'lib/boost.php', 'tests/fixtures/ProbeLoader.php', 'tests/fixtures/BoostOnDemandFailureProbe.php']:
             with self.subTest(path=path):
-                self.dispatch(path, 'BoostBulkDrainCoverage.php')
+                self.dispatch(path, ['BoostBulkDrainCoverage.php', 'library'] if path == 'lib/boost.php' else 'BoostBulkDrainCoverage.php')
 
     def test_repository_change_runs_manifest_and_save_fixtures(self):
         self.dispatch('package_repos.php', ['MessageFormatting.php', 'PackageManifestMatrix.php', 'PackageSaveMatrix.php'])
 
     def test_import_change_runs_the_manifest_fixture(self):
-        self.dispatch('lib/import.php', ['PackageManifestMatrix.php', 'PackageImportFileStatus.php'])
+        self.dispatch('lib/import.php', ['PackageManifestMatrix.php', 'PackageImportFileStatus.php', 'library'])
 
     def test_package_import_change_runs_the_diff_boundary_probe(self):
         self.dispatch('tests/fixtures/Core/PackageDiffBoundary.php', 'PackageDiffBoundary.php')
@@ -158,7 +212,7 @@ class RequestDispatchTest(unittest.TestCase):
             git('init', '--quiet')
             (repository / 'README.md').write_text('fixture\n')
             for name, script in [('queue', 'queue/run.sh'), ('accessibility', 'accessibility-coverage.sh'),
-                                 ('installer', 'installer-coverage.sh')]:
+                                 ('installer', 'installer-coverage.sh'), ('library', 'library-behavior.sh')]:
                 path = repository / 'tests/e2e' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('printf "%s\\n" ' + name + ' >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
