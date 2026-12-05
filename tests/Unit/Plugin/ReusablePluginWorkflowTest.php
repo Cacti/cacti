@@ -82,6 +82,17 @@ describe('the reusable plugin test workflow', function () {
 			->and($input)->not->toHaveKey('default');
 	});
 
+	it('checks out the shared tooling at the requested commit', function () {
+		$checkouts = array_values(array_filter(
+			reusable_plugin_workflow()['jobs']['plugin-tests']['steps'],
+			fn (array $step) => ($step['with']['path'] ?? '') === 'ci-tools'
+		));
+
+		expect($checkouts)->toHaveCount(1)
+			->and($checkouts[0]['with']['repository'])->toBe('Cacti/cacti')
+			->and($checkouts[0]['with']['ref'])->toBe('${{ inputs.tools_ref }}');
+	});
+
 	it('accepts a full commit SHA as the tooling ref', function () {
 		$run = reusable_plugin_validate(['TOOLS_REF' => str_repeat('0123456789', 4)]);
 
