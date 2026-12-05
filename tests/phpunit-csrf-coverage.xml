@@ -24,5 +24,8 @@
             <file>Unit/Security/Csrf/SessionSecretStoreTest.php</file>
             <file>Unit/Security/Csrf/TokenManagerTest.php</file>
         </testsuite>
+        <testsuite name="Behaviour">
+            <directory>Behaviour/Csrf</directory>
+        </testsuite>
     </testsuites>
 </phpunit>
