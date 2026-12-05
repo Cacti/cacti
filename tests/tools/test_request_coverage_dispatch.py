@@ -102,6 +102,11 @@ class RequestDispatchTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
 
+    def test_session_change_runs_the_session_cleanup_fixture(self):
+        for path in ['include/session.php', 'tests/fixtures/DbSessionCleanCoverage.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'DbSessionCleanCoverage.php')
+
     def test_dsstats_change_runs_the_hourly_rollup_fixture(self):
         for path in ['poller_dsstats.php', 'tests/fixtures/DsstatsHourlyRollupCoverage.php']:
             with self.subTest(path=path):
@@ -172,7 +177,7 @@ class RequestDispatchTest(unittest.TestCase):
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
                            'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
                            'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
-                           'Core/SelectedItemsCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
+                           'Core/SelectedItemsCoverage.php', 'DbSessionCleanCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')
