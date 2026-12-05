@@ -852,6 +852,31 @@ function gfrv(string $name, int $filter = FILTER_VALIDATE_INT, array $options = 
 }
 
 /**
+ * Tells whether a regex filter value was base64 encoded by the UI.
+ *
+ * The UI sends typed searches as base64 of UTF-8 text, while a direct URL or
+ * bookmark carries the plain value. A plain word such as "stat" is also valid
+ * base64 but decodes to bytes that are not printable UTF-8, so only a value
+ * that decodes to printable UTF-8 is treated as encoded. Every value the UI
+ * encodes passes this test, including short searches whose encoding is all
+ * lowercase ("vio" is sent as "dmlv"). A few plain words in a direct URL also
+ * decode to printable text (such as "acid") and are still decoded.
+ *
+ * @param string $value The request value
+ *
+ * @return bool
+ */
+function is_ui_encoded_filter(string $value) : bool {
+	if ($value === '' || !is_base64_encoded($value)) {
+		return false;
+	}
+
+	$decoded = base64_decode($value, true);
+
+	return $decoded !== false && mb_check_encoding($decoded, 'UTF-8') && !preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $decoded);
+}
+
+/**
  * returns the current value of a PHP $_REQUEST variable and also
  * sanitizing the value using the filter. It will also optionally
  * return a default value if the request variable does not exist
@@ -898,7 +923,7 @@ function get_filter_request_var(string $name, int $filter = FILTER_VALIDATE_INT,
 					$value = '';
 				}
 			} elseif ($filter == FILTER_VALIDATE_IS_REGEX) {
-				if (is_base64_encoded($_REQUEST[$name])) {
+				if (is_ui_encoded_filter((string) get_nfilter_request_var($name))) {
 					$_REQUEST[$name] = mb_convert_encoding(base64_decode($_REQUEST[$name], true), 'UTF-8');
 				}
 
@@ -1158,7 +1183,7 @@ function validate_store_request_vars(array $filters, string $sess_prefix = '') :
 				} elseif (isempty_request_var($variable)) {
 					$value = '';
 				} elseif ($options['filter'] == FILTER_VALIDATE_IS_REGEX) {
-					if (is_base64_encoded($_REQUEST[$variable])) {
+					if (is_ui_encoded_filter((string) get_nfilter_request_var($variable))) {
 						$_REQUEST[$variable] = mb_convert_encoding(base64_decode($_REQUEST[$variable], true), 'UTF-8');
 					}
 					$valid = validate_is_regex($_REQUEST[$variable]);
@@ -1583,10 +1608,25 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 	$srv_host = null;
 
 	if (isset($_SERVER['SERVER_NAME']) && $_SERVER['SERVER_NAME'] != '') {
-		$srv_host = preg_replace('/:\d+$/', '', $_SERVER['SERVER_NAME']);
+		$server_name = $_SERVER['SERVER_NAME'];
+		if (filter_var($server_name, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+			$srv_host = preg_replace('/:\d+$/', '', $server_name);
+		} else {
+			$srv_host = $server_name;
+		}
 	}
 
-	if ($ref_host === null || ($srv_host !== null && $ref_host === $srv_host)) {
+	$host_match = false;
+	if ($ref_host === null) {
+		$host_match = true;
+	} elseif ($srv_host !== null) {
+		$norm_ref = trim((string) $ref_host, '[]');
+		$norm_srv = trim((string) $srv_host, '[]');
+		$host_match = ($norm_ref === $norm_srv) ||
+			(@inet_pton($norm_ref) !== false && @inet_pton($norm_ref) === @inet_pton($norm_srv));
+	}
+
+	if ($host_match) {
 		$ref_path  = parse_url($url, PHP_URL_PATH) ?: '';
 		$ref_query = parse_url($url, PHP_URL_QUERY);
 
@@ -1688,7 +1728,13 @@ function cacti_force_https_host() : string {
 	 * until the first linked graph report is rendered, see the same check in
 	 * lib/reports.php; parse_url() cannot extract a host without a scheme, so
 	 * add one for parsing purposes only. */
-	$parseable = (substr($base, 0, 4) === 'http') ? $base : 'http://' . $base;
+	if (substr($base, 0, 4) === 'http') {
+		$parseable = $base;
+	} elseif (filter_var($base, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+		$parseable = 'http://[' . $base . ']';
+	} else {
+		$parseable = 'http://' . $base;
+	}
 
 	$host = parse_url($parseable, PHP_URL_HOST);
 	$port = parse_url($parseable, PHP_URL_PORT);
@@ -1699,7 +1745,7 @@ function cacti_force_https_host() : string {
 
 	/* bracket a literal IPv6 host before appending a port so the two remain
 	 * unambiguous when cacti_build_https_redirect_url() splits them back apart */
-	if (strpos($host, ':') !== false) {
+	if (strpos($host, ':') !== false && $host[0] !== '[') {
 		$host = '[' . $host . ']';
 	}
 
