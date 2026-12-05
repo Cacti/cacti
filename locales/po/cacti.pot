@@ -2781,8 +2781,8 @@ msgstr ""
 msgid "Notice: Cacti Daemon PID["
 msgstr ""
 
-#: cactid.php help.php lib/functions.php poller.php poller_automation.php
-#: poller_boost.php poller_maintenance.php
+#: cactid.php help.php lib/functions.php lib/poller.php poller.php
+#: poller_automation.php poller_boost.php poller_maintenance.php
 msgid "Cacti System Warning"
 msgstr ""
 
@@ -19318,6 +19318,11 @@ msgstr ""
 
 #: lib/plugins.php
 msgid "You have been rate limited by Google.  Please create yourself a personal access token before trying this again"
+msgstr ""
+
+#: lib/poller.php
+#, php-format
+msgid "WARNING: Poller[%d] has not completed a start for %d seconds because an earlier run is still running."
 msgstr ""
 
 #: lib/reports.php

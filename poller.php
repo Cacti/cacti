@@ -202,6 +202,25 @@ set_config_option('boost_redirect', 'on');
 // check to see if the poller is disabled
 poller_enabled_check($poller_id);
 
+/* a run that outlasts its interval must not be joined by the next start:
+ * the second copy would run table maintenance and plugin hooks, clear
+ * poller_time and collect alongside the first. A lock that cannot be
+ * taken safely (see cacti_run_lock()) stops the start as well.
+ */
+$poller_run_lock = cacti_run_lock('poller.' . $poller_id);
+
+if ($poller_run_lock === null) {
+	cacti_log("ERROR: Poller[$poller_id] could not take its run lock, exiting without collecting", true, 'POLLER');
+
+	exit(1);
+}
+
+if ($poller_run_lock === false) {
+	poller_run_lock_refused($poller_id);
+
+	exit(0);
+}
+
 // install signal handlers for UNIX only
 if (function_exists('pcntl_signal')) {
 	pcntl_signal(SIGTERM, 'sig_handler');

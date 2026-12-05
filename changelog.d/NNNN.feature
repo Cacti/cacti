@@ -1,0 +1,1 @@
+Replace the Symfony Lock use with a native lock component (file, database row and database named locks, with leases and waiting), keep a still-running poller from being joined by the next start even when a run can take only the database lock, keep two recovery runs from starting together, and refuse a run whose lock directory shows signs of tampering

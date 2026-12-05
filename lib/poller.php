@@ -3518,6 +3518,145 @@ function cacti_process_registry_lock(string $tasktype, string $taskname, int $ta
 }
 
 /**
+ * Takes the run lock that keeps a second copy of a single-instance script
+ * (poller.php, poller_recovery.php) from running alongside the first.
+ *
+ * Two locks guard a run: a flock() on a file in the locks directory under
+ * the Cacti cache path, and, whenever the collector has a database
+ * connection, a GET_LOCK() named lock on that connection. Both end with the
+ * process (or its connection), including after a crash or kill. A run that
+ * can take only one of them still excludes a run that holds the other.
+ *
+ * - Signs of tampering with the lock directory or file refuse the run.
+ * - A lock directory that is merely unusable (cannot be created, entered or
+ *   opened) leaves the named lock to guard the run, with a warning.
+ * - With no usable lock at all the run is refused.
+ * Problems are logged and reported to the administrator at most once an
+ * hour for each kind of problem.
+ *
+ * @param string  $name       The script's lock name, for example 'poller.1'.
+ * @param ?string $directory  The lock directory; the locks directory under
+ *                            the Cacti cache path by default.
+ * @param ?PDO    $connection The database connection for the named lock; the
+ *                            collector's own connection by default.
+ *
+ * @return \Cacti\Lock\HeldLocks|false|null The held locks, to keep until the run
+ *                                          ends; false when another run holds
+ *                                          the lock; null when no lock can be
+ *                                          taken safely, in which case the
+ *                                          caller must not run.
+ */
+function cacti_run_lock(string $name, ?string $directory = null, ?PDO $connection = null) : \Cacti\Lock\HeldLocks|false|null {
+	$directory ??= CACTI_PATH_CACHE . '/locks';
+	$connection ??= cacti_run_lock_connection();
+	$resource    = 'cacti.run.' . $name;
+	$file        = null;
+	$named       = null;
+
+	try {
+		$file = (new \Cacti\Lock\Locker(new \Cacti\Lock\Backend\FileBackend($directory)))->lock($resource, null);
+
+		if ($file->take() === \Cacti\Lock\TakeOutcome::HeldElsewhere) {
+			return false;
+		}
+	} catch (\Cacti\Lock\Exception\LockTampered $e) {
+		cacti_run_lock_alert('tamper', $name, sprintf('ERROR: The run lock for %s was refused because the lock directory %s may have been tampered with: %s', $name, $directory, $e->getMessage()));
+
+		return null;
+	} catch (Throwable $e) {
+		$file = null;
+		cacti_run_lock_alert('unusable', $name, sprintf('WARNING: The run lock for %s cannot use the lock directory %s: %s. Fix the directory, for example with chown to the user running the poller, or remove it so that user recreates it.', $name, $directory, $e->getMessage()));
+	}
+
+	try {
+		$named = (new \Cacti\Lock\Locker(new \Cacti\Lock\Backend\NamedLockBackend($connection ?? throw new RuntimeException('there is no database connection'))))->lock($resource, null);
+
+		if ($named->take() === \Cacti\Lock\TakeOutcome::HeldElsewhere) {
+			$file?->release();
+
+			return false;
+		}
+	} catch (Throwable $e) {
+		$named = null;
+		cacti_log(sprintf('%s: The database lock for %s is not available: %s', $file === null ? 'ERROR' : 'NOTE', $name, $e->getMessage()), false, 'POLLER', $file === null ? POLLER_VERBOSITY_NONE : POLLER_VERBOSITY_MEDIUM);
+	}
+
+	$held = array_filter([$file, $named]);
+
+	return $held === [] ? null : new \Cacti\Lock\HeldLocks(...$held);
+}
+
+/**
+ * The collector's own database connection, the one the poller works on.
+ *
+ * @return ?PDO The connection, or null when there is none.
+ */
+function cacti_run_lock_connection() : ?PDO {
+	global $database_default, $database_hostname, $database_port, $database_sessions;
+
+	$connection = $database_sessions["$database_hostname:$database_port:$database_default"] ?? null;
+
+	return $connection instanceof PDO ? $connection : null;
+}
+
+/**
+ * The settings row that throttles one kind of run lock alert for one lock.
+ *
+ * @param string $kind 'tamper', 'unusable' or 'stuck'.
+ * @param string $name The run lock name.
+ */
+function cacti_run_lock_alert_setting(string $kind, string $name) : string {
+	return 'run_lock_alert_' . $kind . '_' . $name;
+}
+
+/**
+ * Logs a run lock problem and notifies the administrator, at most once an
+ * hour for each kind of problem and lock.
+ *
+ * @param string $kind    'tamper', 'unusable' or 'stuck'.
+ * @param string $name    The run lock name.
+ * @param string $message The message to log and send.
+ * @param bool   $output  Also print the message, as cacti_log() does.
+ */
+function cacti_run_lock_alert(string $kind, string $name, string $message, bool $output = false) : void {
+	cacti_log($message, $output, 'POLLER');
+
+	$setting = cacti_run_lock_alert_setting($kind, $name);
+
+	if (time() - (int) read_config_option($setting, true) >= 3600) {
+		set_config_option($setting, time());
+		admin_email(__('Cacti System Warning'), $message);
+	}
+}
+
+/**
+ * Reports a poller start refused because an earlier run holds the run lock.
+ *
+ * A start that finds the previous run still going is normal when a cycle
+ * runs long, so it is logged quietly. poller.php records its start once per
+ * invocation, and one invocation covers a whole cron interval, so only once
+ * the last recorded start is more than two cron (or poller, if longer)
+ * intervals old is the running poller probably stuck: a hung poller.php
+ * keeps later starts out until it is killed, so that is a warning that also
+ * notifies the administrator, at most once an hour.
+ *
+ * @param int $poller_id The data collector.
+ */
+function poller_run_lock_refused(int $poller_id) : void {
+	$lastrun  = (int) read_config_option('poller_lastrun_' . $poller_id, true);
+	$since    = time() - $lastrun;
+	$interval = max((int) read_config_option('cron_interval', true), (int) read_config_option('poller_interval', true));
+
+	if ($lastrun > 0 && $since > 2 * $interval) {
+		cacti_run_lock_alert('stuck', 'poller.' . $poller_id, __('WARNING: Poller[%d] has not completed a start for %d seconds because an earlier run is still running.', $poller_id, $since), true);
+
+		return;
+	}
+
+	cacti_log(sprintf('NOTE: Poller[%d] is still running from an earlier start, exiting without collecting', $poller_id), true, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+}
+
+/**
  * register_process_start - public function to register a process
  * in Cacti's process table
  *
