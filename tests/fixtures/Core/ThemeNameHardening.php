@@ -132,6 +132,8 @@ $GLOBALS['fixture']['request'] = ['selected_theme' => '../../x', 'user_language'
 save_user_settings(7);
 check($GLOBALS['fixture']['settings'] === ['user_language' => 'en-US', 'full_name' => 'Operator'], 'Profile form save');
 check(!cacti_validate_user_setting_value('selected_theme', ['dark'], ['method' => 'drop_array', 'array' => ['dark' => 'Dark']]), 'Array value');
+check(!cacti_validate_user_setting_value('selected_theme', true, ['method' => 'drop_array', 'array' => ['on' => 'On']]), 'Boolean value');
+check(!cacti_validate_user_setting_value('selected_theme', 1.0, ['method' => 'drop_array', 'array' => [1 => 'One']]), 'Float value');
 check(cacti_validate_user_setting_value('full_name', 'any', ['method' => 'textbox']) === 'any', 'Unlisted setting');
 
 // The newtheme flag only drops the cached name; its value is never stored.
