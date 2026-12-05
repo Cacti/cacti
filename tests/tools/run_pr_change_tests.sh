@@ -180,6 +180,18 @@ if [[ -f tests/fixtures/Core/SelectedItemsCoverage.php ]]; then
 	run_probe SelectedItemsCoverage.php selected-items
 fi
 
+# The HTML sanitizer library is credited from its own unit and behaviour
+# suites, recorded for lib/HtmlSanitizer only; its call sites and the mail
+# text part by probes.
+if [[ -f tests/phpunit-html-sanitizer.xml ]]; then
+	CACTI_COVERAGE_FILE="$coverage_dir/html-sanitizer.json" "$php_binary" -d memory_limit=1G -d xdebug.mode=coverage \
+		-d auto_prepend_file="$PWD/tests/Helpers/HtmlSanitizerCoverage.php" include/vendor/bin/pest \
+		--configuration=tests/phpunit-html-sanitizer.xml --testsuite='HTML sanitizer unit,Behaviour' > /dev/null
+	php_coverage+=("$coverage_dir/html-sanitizer.json")
+	run_probe AccountEmailTemplates.php account-email-templates
+	run_probe MailerTextPart.php mailer-text-part
+fi
+
 if [[ -f tests/fixtures/Core/BasicAuthLogoutProbe.php ]]; then
 	for scenario in validate menu-basic menu-basic-off menu-builtin menu-guest logout-link logout-post logout-confirm logout-bare slo timeout; do
 		run_probe BasicAuthLogoutProbe.php "basic-auth-logout-$scenario" "$scenario" > /dev/null
