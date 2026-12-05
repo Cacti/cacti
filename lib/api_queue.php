@@ -629,6 +629,9 @@ final class CactiQueueSerializer implements CactiQueueSerializerInterface {
  * 8.0.1; develop requires MariaDB 10.11 or MySQL 8.4.
  */
 final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface, CactiQueueLeaseAwareTransportInterface, CactiQueueAdminTransportInterface {
+	/** The size of the queue_messages.metadata BLOB column. */
+	private const int METADATA_LIMIT = 65535;
+
 	private CactiQueueSerializerInterface $serializer;
 
 	/**
@@ -679,11 +682,19 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 			$metadata['headers'] = $headers;
 		}
 
+		// The metadata column is a BLOB. Refuse oversized headers here rather
+		// than let the server reject or, without a strict sql_mode, truncate them.
+		$stored_metadata = api_queue_json_encode($metadata);
+
+		if (strlen($stored_metadata) > self::METADATA_LIMIT) {
+			throw new LengthException('Queue metadata exceeds the ' . self::METADATA_LIMIT . ' byte column limit.');
+		}
+
 		$stored     = db_execute_prepared('INSERT INTO queue_messages
 			(message_id, queue_name, topic, message_type, payload, metadata, status, priority, available_at, attempts, max_attempts, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? SECOND), 0, ?, NOW())', [
 			$message_id, $this->queue, $topic, $message::class, $body,
-			api_queue_json_encode($metadata), 'pending', $stamp->priority(), $delay, $stamp->maxAttempts(),
+			$stored_metadata, 'pending', $stamp->priority(), $delay, $stamp->maxAttempts(),
 		]);
 
 		if (!$stored) {
