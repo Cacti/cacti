@@ -40,13 +40,6 @@ get_filter_request_var('rra_id');
 get_filter_request_var('stdout');
 /* ==================================================== */
 
-/**
- * Neutralize CSV/DDE formula injection and apply RFC 4180 quoting for a single
- * spreadsheet cell. A leading =, +, -, @, tab or carriage return can be
- * interpreted as a formula by spreadsheet applications, so such values are
- * prefixed with a single quote; embedded double-quotes are doubled. A plain
- * number such as -1.5 or 1.2e+03 is data and is written unchanged.
- */
 /* flush the headers now */
 ob_end_clean();
 
