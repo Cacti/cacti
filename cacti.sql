@@ -2844,7 +2844,8 @@ CREATE TABLE `queue_messages` (
   KEY `queue_ready` (`queue_name`,`status`,`priority`,`available_at`,`id`),
   KEY `queue_terminal` (`queue_name`,`status`,`completed_at`),
   KEY `status_completed` (`status`,`completed_at`),
-  KEY `reservation_token` (`reservation_token`)
+  KEY `reservation_token` (`reservation_token`),
+  KEY `queue_reap` (`queue_name`,`status`,`reserved_until`)
 ) ENGINE=InnoDB COMMENT='Cacti asynchronous queue messages';
 
 --

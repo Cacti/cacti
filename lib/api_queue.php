@@ -972,13 +972,28 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		return $this->retry('Unable to reap expired queue messages.', function (PDO $connection) use ($limit) : array {
 			$reaped = ['released' => 0, 'dead' => 0];
 
-			$connection->beginTransaction();
-
-			$expired = $this->execute($connection, 'SELECT id, reservation_token, attempts, max_attempts FROM queue_messages
+			// Find candidates without locking. A locking scan of the queue_reap
+			// range would also lock the first live reservation after it and
+			// make that delivery's acknowledgement wait for the reaper.
+			$candidates = $this->execute($connection, 'SELECT id FROM queue_messages
 				WHERE queue_name = ? AND status = ? AND reserved_until < NOW()
 				ORDER BY id ASC
-				LIMIT ' . $limit . '
-				FOR UPDATE SKIP LOCKED', [$this->queue, 'reserved'])->fetchAll(PDO::FETCH_ASSOC);
+				LIMIT ' . $limit, [$this->queue, 'reserved'])->fetchAll(PDO::FETCH_COLUMN);
+
+			if ($candidates === []) {
+				return $reaped;
+			}
+
+			$connection->beginTransaction();
+
+			// Lock the candidates by primary key only, skipping any a worker holds,
+			// and recheck them, since a candidate may have been settled meanwhile.
+			// Without FORCE INDEX the optimizer may scan status_completed instead
+			// and lock every reserved row of every queue until the commit.
+			$expired = $this->execute($connection, 'SELECT id, reservation_token, attempts, max_attempts FROM queue_messages FORCE INDEX (PRIMARY)
+				WHERE id IN (' . implode(', ', array_fill(0, count($candidates), '?')) . ') AND status = ? AND reserved_until < NOW()
+				ORDER BY id ASC
+				FOR UPDATE SKIP LOCKED', [...$candidates, 'reserved'])->fetchAll(PDO::FETCH_ASSOC);
 
 			foreach ($expired as $row) {
 				// The row stays locked until commit, so the guards only restate the selection.

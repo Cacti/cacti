@@ -663,6 +663,7 @@ function upgrade_to_1_3_0() : void {
 	$data['keys'][]     = ['name' => 'queue_terminal', 'columns' => ['queue_name', 'status', 'completed_at']];
 	$data['keys'][]     = ['name' => 'status_completed', 'columns' => ['status', 'completed_at']];
 	$data['keys'][]     = ['name' => 'reservation_token', 'columns' => ['reservation_token']];
+	$data['keys'][]     = ['name' => 'queue_reap', 'columns' => ['queue_name', 'status', 'reserved_until']];
 	$data['type']       = 'InnoDB';
 	$data['charset']    = 'utf8mb4';
 	$data['collate']    = 'utf8mb4_unicode_ci';
