@@ -49,34 +49,34 @@ function redirect_host_ipv6_validate($server_name, $url, $host_header = false) {
 test('the same IPv6 host is accepted however it is written', function ($server_name, $url, $host_header) {
 	expect(redirect_host_ipv6_validate($server_name, $url, $host_header))->toBe('/cacti/graph.php?id=1');
 })->with([
-	'unbracketed server name'           => ['2001:db8::1', 'http://[2001:db8::1]/cacti/graph.php?id=1', false],
+	'unbracketed server name'           => ['2001:db8::1', 'https://[2001:db8::1]/cacti/graph.php?id=1', false],
 	'bracketed server name'             => ['[2001:db8::1]', 'https://[2001:db8::1]/cacti/graph.php?id=1', false],
-	'expanded and upper-case reference' => ['2001:db8::1', 'http://[2001:0DB8:0:0:0:0:0:1]/cacti/graph.php?id=1', false],
-	'server name ending in a hextet'    => ['2001:db8::8080', 'http://[2001:db8::8080]/cacti/graph.php?id=1', false],
-	'loopback'                          => ['::1', 'http://[::1]/cacti/graph.php?id=1', false],
+	'expanded and upper-case reference' => ['2001:db8::1', 'https://[2001:0DB8:0:0:0:0:0:1]/cacti/graph.php?id=1', false],
+	'server name ending in a hextet'    => ['2001:db8::8080', 'https://[2001:db8::8080]/cacti/graph.php?id=1', false],
+	'loopback'                          => ['::1', 'https://[::1]/cacti/graph.php?id=1', false],
 	'unbracketed Host header'           => ['2001:db8::1234', 'https://[2001:db8::1234]/cacti/graph.php?id=1', true],
-	'IPv4-mapped written two ways'      => ['::ffff:192.0.2.1', 'http://[::ffff:c000:201]/cacti/graph.php?id=1', false],
+	'IPv4-mapped written two ways'      => ['::ffff:192.0.2.1', 'https://[::ffff:c000:201]/cacti/graph.php?id=1', false],
 	'host name in another case'         => ['Monitor.Example:8080', 'https://monitor.example/cacti/graph.php?id=1', false],
 ]);
 
 test('a different host is rejected', function ($server_name, $url) {
 	expect(redirect_host_ipv6_validate($server_name, $url))->toBe('DEFAULT');
 })->with([
-	'other IPv6 address'                    => ['2001:db8::1', 'http://[2001:db8::2]/cacti/'],
-	'IPv6 server name prefix of the target' => ['2001:db8::1', 'http://[2001:db8::10]/cacti/'],
-	'host name against an IPv6 server'      => ['2001:db8::1', 'http://evil.example/cacti/'],
-	'IPv6 target against a host name'       => ['monitor.example', 'http://[2001:db8::1]/cacti/'],
-	'IPv4-mapped target, IPv4 server'       => ['192.0.2.1', 'http://[::ffff:192.0.2.1]/cacti/'],
-	'IPv4 target, IPv4-mapped server'       => ['::ffff:192.0.2.1', 'http://192.0.2.1/cacti/'],
-	'userinfo naming the server'            => ['2001:db8::1', 'http://[2001:db8::1]@evil.example/cacti/'],
-	'userinfo on the server itself'         => ['2001:db8::1', 'http://user@[2001:db8::1]/cacti/'],
-	'fragment naming the server'            => ['2001:db8::1', 'http://evil.example/#[2001:db8::1]'],
-	'bracketed host name server'            => ['[monitor.example]', 'http://monitor.example/cacti/'],
-	'bracketed IPv4 server'                 => ['[192.0.2.1]', 'http://192.0.2.1/cacti/'],
-	'zone index server'                     => ['fe80::1%eth0', 'http://[fe80::1]/cacti/'],
+	'other IPv6 address'                    => ['2001:db8::1', 'https://[2001:db8::2]/cacti/'],
+	'IPv6 server name prefix of the target' => ['2001:db8::1', 'https://[2001:db8::10]/cacti/'],
+	'host name against an IPv6 server'      => ['2001:db8::1', 'https://evil.example/cacti/'],
+	'IPv6 target against a host name'       => ['monitor.example', 'https://[2001:db8::1]/cacti/'],
+	'IPv4-mapped target, IPv4 server'       => ['192.0.2.1', 'https://[::ffff:192.0.2.1]/cacti/'],
+	'IPv4 target, IPv4-mapped server'       => ['::ffff:192.0.2.1', 'https://192.0.2.1/cacti/'],
+	'userinfo naming the server'            => ['2001:db8::1', 'https://[2001:db8::1]@evil.example/cacti/'],
+	'userinfo on the server itself'         => ['2001:db8::1', 'https://user@[2001:db8::1]/cacti/'],
+	'fragment naming the server'            => ['2001:db8::1', 'https://evil.example/#[2001:db8::1]'],
+	'bracketed host name server'            => ['[monitor.example]', 'https://monitor.example/cacti/'],
+	'bracketed IPv4 server'                 => ['[192.0.2.1]', 'https://192.0.2.1/cacti/'],
+	'zone index server'                     => ['fe80::1%eth0', 'https://[fe80::1]/cacti/'],
 ]);
 
 test('a fragment on the server itself is dropped', function () {
-	expect(redirect_host_ipv6_validate('2001:db8::1', 'http://[2001:db8::1]/cacti/graph.php?id=1#top'))
+	expect(redirect_host_ipv6_validate('2001:db8::1', 'https://[2001:db8::1]/cacti/graph.php?id=1#top'))
 		->toBe('/cacti/graph.php?id=1');
 });
