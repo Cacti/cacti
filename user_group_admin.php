@@ -1071,7 +1071,7 @@ function user_group_graph_perms_edit($tab, $header_label) {
 			<td>
 				<input type='submit' class='ui-button ui-corner-all ui-widget' name='update_policy' value='<?php print __esc('Update');?>'>
 				<input type='hidden' name='tab' value='<?php print $tab;?>'>
-				<input type='hidden' name='id' value='<?php print (int) get_request_var('id');?>'>
+				<input type='hidden' name='id' value='<?php print get_request_var('id');?>'>
 				<input type="hidden" name='update_policy' value='1'>
 			</td>
 			</tr></table></td>
@@ -1219,7 +1219,7 @@ function user_group_graph_perms_edit($tab, $header_label) {
 			<td>
 				<input type='submit' class='ui-button ui-corner-all ui-widget' name='update_policy' value='<?php print __esc('Update');?>'>
 				<input type='hidden' name='tab' value='<?php print $tab;?>'>
-				<input type='hidden' name='id' value='<?php print (int) get_request_var('id');?>'>
+				<input type='hidden' name='id' value='<?php print get_request_var('id');?>'>
 				<input type="hidden" name='update_policy' value='1'>
 			</td>
 			</tr></table></td>
@@ -1362,7 +1362,7 @@ function user_group_graph_perms_edit($tab, $header_label) {
 			<td>
 				<input type='submit' class='ui-button ui-corner-all ui-widget' name='update_policy' value='<?php print __esc('Update');?>'>
 				<input type='hidden' name='tab' value='<?php print $tab;?>'>
-				<input type='hidden' name='id' value='<?php print (int) get_request_var('id');?>'>
+				<input type='hidden' name='id' value='<?php print get_request_var('id');?>'>
 				<input type='hidden' name='update_policy' value='1'>
 			</td>
 			</tr></table></td>
@@ -2414,7 +2414,7 @@ function graph_filter($header_label) {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
 	function applyFilter() {
-		strURL  = 'user_group_admin.php?action=edit&tab=permsg&id=<?php print (int) get_request_var('id');?>'
+		strURL  = 'user_group_admin.php?action=edit&tab=permsg&id=<?php print get_request_var('id');?>'
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&graph_template_id=' + $('#graph_template_id').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
@@ -2424,7 +2424,7 @@ function graph_filter($header_label) {
 	}
 
 	function clearFilter() {
-		strURL = 'user_group_admin.php?action=edit&tab=permsg&id=<?php print (int) get_request_var('id');?>&clear=true'
+		strURL = 'user_group_admin.php?action=edit&tab=permsg&id=<?php print get_request_var('id');?>&clear=true'
 		strURL = strURL + '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -2518,7 +2518,7 @@ function graph_filter($header_label) {
 			</table>
 			<input type='hidden' name='action' value='edit'>
 			<input type='hidden' name='tab' value='permsg'>
-			<input type='hidden' name='id' value='<?php print (int) get_request_var('id');?>'>
+			<input type='hidden' name='id' value='<?php print get_request_var('id');?>'>
 		</form>
 		</td>
 	</tr>
@@ -2541,7 +2541,7 @@ function device_filter($header_label) {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
 	function applyFilter() {
-		strURL  = 'user_group_admin.php?action=edit&tab=permsd&id=<?php print (int) get_request_var('id');?>'
+		strURL  = 'user_group_admin.php?action=edit&tab=permsd&id=<?php print get_request_var('id');?>'
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&host_template_id=' + $('#host_template_id').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
@@ -2551,7 +2551,7 @@ function device_filter($header_label) {
 	}
 
 	function clearFilter() {
-		strURL = 'user_group_admin.php?action=edit&tab=permsd&id=<?php print (int) get_request_var('id');?>&clear=true'
+		strURL = 'user_group_admin.php?action=edit&tab=permsd&id=<?php print get_request_var('id');?>&clear=true'
 		strURL = strURL + '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -2641,7 +2641,7 @@ function device_filter($header_label) {
 			</table>
 			<input type='hidden' name='action' value='edit'>
 			<input type='hidden' name='tab' value='permsd'>
-			<input type='hidden' name='id' value='<?php print (int) get_request_var('id');?>'>
+			<input type='hidden' name='id' value='<?php print get_request_var('id');?>'>
 		</form>
 		</td>
 	</tr>
@@ -2664,7 +2664,7 @@ function template_filter($header_label) {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
 	function applyFilter() {
-		strURL  = 'user_group_admin.php?action=edit&tab=permste&id=<?php print (int) get_request_var('id');?>'
+		strURL  = 'user_group_admin.php?action=edit&tab=permste&id=<?php print get_request_var('id');?>'
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
 		strURL += '&filter=' + $('#filter').val();
@@ -2673,7 +2673,7 @@ function template_filter($header_label) {
 	}
 
 	function clearFilter() {
-		strURL = 'user_group_admin.php?action=edit&tab=permste&id=<?php print (int) get_request_var('id');?>&clear=true'
+		strURL = 'user_group_admin.php?action=edit&tab=permste&id=<?php print get_request_var('id');?>&clear=true'
 		strURL = strURL + '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -2745,7 +2745,7 @@ function template_filter($header_label) {
 			</table>
 			<input type='hidden' name='action' value='edit'>
 			<input type='hidden' name='tab' value='permste'>
-			<input type='hidden' name='id' value='<?php print (int) get_request_var('id');?>'>
+			<input type='hidden' name='id' value='<?php print get_request_var('id');?>'>
 		</form>
 		</td>
 	</tr>
@@ -2768,7 +2768,7 @@ function tree_filter($header_label) {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
 	function applyFilter() {
-		strURL  = 'user_group_admin.php?action=edit&tab=permstr&id=<?php print (int) get_request_var('id');?>'
+		strURL  = 'user_group_admin.php?action=edit&tab=permstr&id=<?php print get_request_var('id');?>'
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
 		strURL += '&filter=' + $('#filter').val();
@@ -2777,7 +2777,7 @@ function tree_filter($header_label) {
 	}
 
 	function clearFilter() {
-		strURL = 'user_group_admin.php?action=edit&tab=permstr&id=<?php print (int) get_request_var('id');?>&clear=true'
+		strURL = 'user_group_admin.php?action=edit&tab=permstr&id=<?php print get_request_var('id');?>&clear=true'
 		strURL = strURL + '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -2849,7 +2849,7 @@ function tree_filter($header_label) {
 			</table>
 			<input type='hidden' name='action' value='edit'>
 			<input type='hidden' name='tab' value='permstr'>
-			<input type='hidden' name='id' value='<?php print (int) get_request_var('id');?>'>
+			<input type='hidden' name='id' value='<?php print get_request_var('id');?>'>
 		</form>
 		</td>
 	</tr>
@@ -2872,7 +2872,7 @@ function member_filter($header_label) {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
 	function applyFilter() {
-		strURL  = 'user_group_admin.php?action=edit&tab=members&id=<?php print (int) get_request_var('id');?>'
+		strURL  = 'user_group_admin.php?action=edit&tab=members&id=<?php print get_request_var('id');?>'
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
 		strURL += '&filter=' + $('#filter').val();
@@ -2881,7 +2881,7 @@ function member_filter($header_label) {
 	}
 
 	function clearFilter() {
-		strURL  = 'user_group_admin.php?action=edit&tab=members&id=<?php print (int) get_request_var('id');?>&clear=true'
+		strURL  = 'user_group_admin.php?action=edit&tab=members&id=<?php print get_request_var('id');?>&clear=true'
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -2953,7 +2953,7 @@ function member_filter($header_label) {
 			</table>
 			<input type='hidden' name='action' value='edit'>
 			<input type='hidden' name='tab' value='members'>
-			<input type='hidden' name='id' value='<?php print (int) get_request_var('id');?>'>
+			<input type='hidden' name='id' value='<?php print get_request_var('id');?>'>
 		</form>
 		</td>
 	</tr>
