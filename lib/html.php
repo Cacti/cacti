@@ -3435,25 +3435,33 @@ function card_finite(mixed $value) : ?float {
 }
 
 /**
- * Place a card widget value on a scale starting at $scale_min and $span wide,
- * as a percentage of the scale clamped to 0-100.
+ * Place a card widget value on the [$scale_min, $scale_max] scale, as a
+ * percentage of the scale clamped to 0-100. Every term is halved before it is
+ * subtracted, so finite values and scales never overflow to INF however far
+ * apart they are. A zero-width scale is treated as one unit wide.
  *
  * @param mixed $value     The value in data units.
  * @param float $scale_min The scale start.
- * @param float $span      The scale width; never zero.
+ * @param float $scale_max The scale end.
  *
  * @return float|null The position, or null when the value is not finite.
  */
-function card_position(mixed $value, float $scale_min, float $span) : ?float {
+function card_position(mixed $value, float $scale_min, float $scale_max) : ?float {
 	$value = card_finite($value);
 
 	if ($value === null) {
 		return null;
 	}
 
-	$value = card_finite((($value - $scale_min) / $span) * 100);
+	$half = $scale_max / 2 - $scale_min / 2;
 
-	return ($value === null ? null : max(0.0, min(100.0, $value)));
+	if ($half == 0) {
+		$half = 0.5;
+	}
+
+	// only a value past the scale ends can grow out of range here, and that
+	// clamps to the end it passed
+	return max(0.0, min(100.0, (($value / 2 - $scale_min / 2) / $half) * 100));
 }
 
 /**
@@ -3722,17 +3730,12 @@ function card_bullet($min, $avg, $max, $label, $summary = '', $severity = 'none'
 	$sev       = card_severity($severity);
 	$scale_min = card_finite($scale_min) ?? 0.0;
 	$scale_max = card_finite($scale_max) ?? 0.0;
-	$span      = ($scale_max - $scale_min);
-
-	if ($span == 0) {
-		$span = 1;
-	}
 
 	// positions are null when the input is not finite (NAN/INF), so the range
 	// or marker it would place is omitted instead of emitting 'nan%'
-	$left  = card_position($min, $scale_min, $span);
-	$right = card_position($max, $scale_min, $span);
-	$mark  = card_position($avg, $scale_min, $span);
+	$left  = card_position($min, $scale_min, $scale_max);
+	$right = card_position($max, $scale_min, $scale_max);
+	$mark  = card_position($avg, $scale_min, $scale_max);
 
 	$html = '<div class="ccBullet">'
 		. '<div class="ccBulletHead">'
@@ -4006,17 +4009,12 @@ function card_boxplot($min, $q1, $median, $q3, $max, $label, $summary = '', $sev
 	$sev       = card_severity($severity);
 	$scale_min = card_finite($scale_min) ?? 0.0;
 	$scale_max = card_finite($scale_max) ?? 0.0;
-	$span      = ($scale_max - $scale_min);
 
-	if ($span == 0) {
-		$span = 1;
-	}
-
-	$low  = card_position($min, $scale_min, $span);
-	$box  = card_position($q1, $scale_min, $span);
-	$mid  = card_position($median, $scale_min, $span);
-	$top  = card_position($q3, $scale_min, $span);
-	$high = card_position($max, $scale_min, $span);
+	$low  = card_position($min, $scale_min, $scale_max);
+	$box  = card_position($q1, $scale_min, $scale_max);
+	$mid  = card_position($median, $scale_min, $scale_max);
+	$top  = card_position($q3, $scale_min, $scale_max);
+	$high = card_position($max, $scale_min, $scale_max);
 
 	$html = '<div class="ccBox">'
 		. '<div class="ccBulletHead">'
