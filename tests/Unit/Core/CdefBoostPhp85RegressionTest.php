@@ -45,6 +45,75 @@ test('Scenario: poller_boost.php acquires boost.single_ds lock once on first ite
 
 	expect($boostSrc)->toContain("\$current_lock !== false && \$current_lock != \$item['local_data_id']");
 	expect($boostSrc)->toContain("if (\$current_lock === false && cacti_version_compare(\$rrdtool_version, '1.5', '<'))");
+
+	// Execute the actual lock-transition logic from poller_boost.php in an isolated namespace.
+	$startPos = strpos($boostSrc, 'if (!$locked) {');
+	$endPos   = strpos($boostSrc, '/* reset the rrd file path and templates');
+	expect($startPos)->not->toBeFalse();
+	expect($endPos)->not->toBeFalse();
+
+	$lockSnippet = substr($boostSrc, $startPos, $endPos - $startPos);
+
+	$harness = <<<'PHP'
+namespace BoostLockExecTest;
+
+function cacti_version_compare($a, $b, $op) { return true; }
+function cacti_sizeof($a) { return is_array($a) ? count($a) : 0; }
+function db_fetch_assoc_prepared($sql, $params = []) { return []; }
+function array_rekey($arr, $k, $v) { return []; }
+function boost_timer($name, $mode) {}
+function boost_process_output($id, $out, $path, $tmpl, $pipe) {}
+function boost_acquire_single_ds_lock($id) {
+	$GLOBALS['boost_lock_events'][] = 'acquire:' . $id;
+	return !in_array((int) $id, $GLOBALS['boost_lock_fail_ids'], true);
+}
+function db_execute_prepared($sql, $params = []) {
+	$GLOBALS['boost_lock_events'][] = 'release:' . $params[0];
+}
+
+function run_boost_lock_loop(array $items, array $failIds = []) : array {
+	$GLOBALS['boost_lock_events']   = [];
+	$GLOBALS['boost_lock_fail_ids'] = $failIds;
+
+	$rrdtool_version = '1.4.9';
+	$local_data_id   = -1;
+	$locked          = false;
+	$current_lock    = false;
+	$vals_in_buffer  = 0;
+	$outarray        = [];
+	$tv_tmpl         = '';
+	$rrd_path        = '';
+	$rrd_tmplp       = '';
+	$rrdtool_pipe    = null;
+
+	foreach ($items as $item) {
+		$item['timestamp'] = trim($item['timestamp']);
+PHP
+	. "\n" . $lockSnippet . "\n\t\t}\n" . <<<'PHP'
+		$local_data_id = $item['local_data_id'];
+	}
+
+	return $GLOBALS['boost_lock_events'];
+}
+PHP;
+
+	eval($harness);
+
+	// 1. First item acquires once (no release+reacquire), transition releases 10 and acquires 20 once.
+	$events = \BoostLockExecTest\run_boost_lock_loop([
+		['local_data_id' => 10, 'rrd_name' => 'traffic_in', 'timestamp' => '100'],
+		['local_data_id' => 10, 'rrd_name' => 'traffic_out', 'timestamp' => '100'],
+		['local_data_id' => 20, 'rrd_name' => 'traffic_in', 'timestamp' => '100'],
+	]);
+	expect($events)->toBe(['acquire:10', 'release:boost.single_ds.10', 'acquire:20']);
+
+	// 2. After lock contention on 20, resuming on 30 acquires 30 once without releasing/reacquiring 30.
+	$eventsRetry = \BoostLockExecTest\run_boost_lock_loop([
+		['local_data_id' => 10, 'rrd_name' => 'traffic_in', 'timestamp' => '100'],
+		['local_data_id' => 20, 'rrd_name' => 'traffic_in', 'timestamp' => '100'],
+		['local_data_id' => 30, 'rrd_name' => 'traffic_in', 'timestamp' => '100'],
+	], [20]);
+	expect($eventsRetry)->toBe(['acquire:10', 'release:boost.single_ds.10', 'acquire:20', 'acquire:30']);
 });
 
 test('lib/functions.php and lib/spikekill.php have no PHP 8.5+ syntax or cast deprecations', function () {
