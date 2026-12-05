@@ -130,6 +130,8 @@ function form_actions() : void {
 			}
 		}
 
+		reset_user_perms((int) gnrv('id'));
+
 		header('Location: user_admin.php?action=user_edit&tab=permsd&id=' . gnrv('id'));
 
 		exit;
@@ -156,6 +158,8 @@ function form_actions() : void {
 				}
 			}
 		}
+
+		reset_user_perms((int) gnrv('id'));
 
 		header('Location: user_admin.php?action=user_edit&tab=permsg&id=' . gnrv('id'));
 
@@ -184,6 +188,8 @@ function form_actions() : void {
 			}
 		}
 
+		reset_user_perms((int) gnrv('id'));
+
 		header('Location: user_admin.php?action=user_edit&tab=permste&id=' . gnrv('id'));
 
 		exit;
@@ -209,6 +215,8 @@ function form_actions() : void {
 				}
 			}
 		}
+
+		reset_user_perms((int) gnrv('id'));
 
 		header('Location: user_admin.php?action=user_edit&tab=permsgr&id=' . gnrv('id'));
 
@@ -236,6 +244,8 @@ function form_actions() : void {
 				}
 			}
 		}
+
+		reset_user_perms((int) gnrv('id'));
 
 		header('Location: user_admin.php?action=user_edit&tab=permstr&id=' . gnrv('id'));
 

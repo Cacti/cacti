@@ -212,6 +212,7 @@ function user_group_enable(int $id) : void {
 }
 
 function user_group_remove(int $id) : void {
+	reset_group_perms($id);
 	db_execute_prepared('DELETE FROM user_auth_group WHERE id = ?', [$id]);
 	db_execute_prepared('DELETE FROM user_auth_group_members WHERE group_id = ?', [$id]);
 	db_execute_prepared('DELETE FROM user_auth_group_realm WHERE group_id = ?', [$id]);
@@ -281,6 +282,8 @@ function update_policies() : void {
 		}
 	}
 
+	reset_group_perms((int) gfrv('id'));
+
 	header('Location: user_group_admin.php?action=edit&tab=' . gnrv('tab') . '&id=' . gnrv('id'));
 
 	exit;
@@ -312,6 +315,8 @@ function form_actions() : void {
 			}
 		}
 
+		reset_group_perms((int) gnrv('id'));
+
 		header('Location: user_group_admin.php?action=edit&tab=permsd&id=' . gnrv('id'));
 
 		exit;
@@ -338,6 +343,8 @@ function form_actions() : void {
 				}
 			}
 		}
+
+		reset_group_perms((int) gnrv('id'));
 
 		header('Location: user_group_admin.php?action=edit&tab=permsg&id=' . gnrv('id'));
 
@@ -366,6 +373,8 @@ function form_actions() : void {
 			}
 		}
 
+		reset_group_perms((int) gnrv('id'));
+
 		header('Location: user_group_admin.php?action=edit&tab=permste&id=' . gnrv('id'));
 
 		exit;
@@ -393,6 +402,8 @@ function form_actions() : void {
 			}
 		}
 
+		reset_group_perms((int) gnrv('id'));
+
 		header('Location: user_group_admin.php?action=edit&tab=permstr&id=' . gnrv('id'));
 
 		exit;
@@ -418,6 +429,8 @@ function form_actions() : void {
 				}
 			}
 		}
+
+		reset_group_perms((int) gnrv('id'));
 
 		header('Location: user_group_admin.php?action=edit&tab=members&id=' . gnrv('id'));
 
@@ -648,6 +661,8 @@ function perm_remove() : void {
 	} elseif (grv('type') == 'graph_template') {
 		db_execute_prepared('DELETE FROM user_auth_group_perms WHERE type=4 AND group_id = ? AND item_id = ?', [grv('group_id'), grv('id')]);
 	}
+
+	reset_group_perms((int) grv('group_id'));
 
 	header('Location: user_group_admin.php?action=edit&tab=gperms&id=' . grv('group_id'));
 }
