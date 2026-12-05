@@ -10,7 +10,11 @@ services:
       LDAP_ORGANISATION: Cacti E2E
       LDAP_DOMAIN: example.org
       LDAP_ADMIN_PASSWORD: adminpassword
-      LDAP_TLS: "false"
+      # TLS serves ldaps:// on 636 and StartTLS on 389; plain binds on 389
+      # stay allowed. tests/09-ldap-server-forms.sh installs a fresh
+      # certificate for the openldap service name.
+      LDAP_TLS: "true"
+      LDAP_TLS_VERIFY_CLIENT: "never"
     volumes:
       - ./ldap/50-e2e.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/50-e2e.ldif:ro
     healthcheck:
