@@ -1608,10 +1608,25 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 	$srv_host = null;
 
 	if (isset($_SERVER['SERVER_NAME']) && $_SERVER['SERVER_NAME'] != '') {
-		$srv_host = preg_replace('/:\d+$/', '', $_SERVER['SERVER_NAME']);
+		$server_name = $_SERVER['SERVER_NAME'];
+		if (filter_var($server_name, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+			$srv_host = preg_replace('/:\d+$/', '', $server_name);
+		} else {
+			$srv_host = $server_name;
+		}
 	}
 
-	if ($ref_host === null || ($srv_host !== null && $ref_host === $srv_host)) {
+	$host_match = false;
+	if ($ref_host === null) {
+		$host_match = true;
+	} elseif ($srv_host !== null) {
+		$norm_ref = trim((string) $ref_host, '[]');
+		$norm_srv = trim((string) $srv_host, '[]');
+		$host_match = ($norm_ref === $norm_srv) ||
+			(@inet_pton($norm_ref) !== false && @inet_pton($norm_ref) === @inet_pton($norm_srv));
+	}
+
+	if ($host_match) {
 		$ref_path  = parse_url($url, PHP_URL_PATH) ?: '';
 		$ref_query = parse_url($url, PHP_URL_QUERY);
 
@@ -1713,7 +1728,13 @@ function cacti_force_https_host() : string {
 	 * until the first linked graph report is rendered, see the same check in
 	 * lib/reports.php; parse_url() cannot extract a host without a scheme, so
 	 * add one for parsing purposes only. */
-	$parseable = (substr($base, 0, 4) === 'http') ? $base : 'http://' . $base;
+	if (substr($base, 0, 4) === 'http') {
+		$parseable = $base;
+	} elseif (filter_var($base, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+		$parseable = 'http://[' . $base . ']';
+	} else {
+		$parseable = 'http://' . $base;
+	}
 
 	$host = parse_url($parseable, PHP_URL_HOST);
 	$port = parse_url($parseable, PHP_URL_PORT);
@@ -1724,7 +1745,7 @@ function cacti_force_https_host() : string {
 
 	/* bracket a literal IPv6 host before appending a port so the two remain
 	 * unambiguous when cacti_build_https_redirect_url() splits them back apart */
-	if (strpos($host, ':') !== false) {
+	if (strpos($host, ':') !== false && $host[0] !== '[') {
 		$host = '[' . $host . ']';
 	}
 

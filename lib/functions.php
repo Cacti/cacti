@@ -7541,7 +7541,8 @@ function get_dns_from_ip(string $ip, string $dns, int $timeout = 1000) : string 
 	$data .= "\7in-addr\4arpa\0\0\x0C\0\1";
 
 	// create UDP socket
-	$handle = @fsockopen("udp://$dns", 53);
+	$dns_target = cacti_format_ipv6_colon($dns);
+	$handle     = @fsockopen("udp://$dns_target", 53);
 
 	if ($handle === false) {
 		return $ip;
@@ -10133,6 +10134,10 @@ function cacti_ntop(mixed $addr) : mixed {
 		}
 	}
 
+	if (!is_string($addr) || $addr === '') {
+		return false;
+	}
+
 	return @inet_ntop($addr);
 }
 
@@ -10621,11 +10626,16 @@ function substring_index(string $subject, string $delim, int $count) : string {
 }
 
 function cacti_format_ipv6_colon(string $address) : string {
-	if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	if (str_contains($address, '[')) {
 		return $address;
 	}
 
-	if (str_contains($address, '[')) {
+	$ip_only = $address;
+	if (str_contains($address, '%')) {
+		[$ip_only] = explode('%', $address, 2);
+	}
+
+	if (!filter_var($ip_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return $address;
 	}
 
