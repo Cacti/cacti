@@ -10510,10 +10510,11 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 		if ($zone === false) {
 			// Use the first zone PHP knows whose offset at this moment is the browser
 			// offset; there is no Etc/GMT zone for these offsets and some of them exist
-			// only during daylight saving time
+			// only during daylight saving time. India and Darwin come before the zones
+			// that share their offset with a different history (Colombo, Adelaide).
 			$now = new \DateTimeImmutable('@' . time());
 
-			foreach (\DateTimeZone::listIdentifiers() as $name) {
+			foreach (array_merge(['Asia/Kolkata', 'Australia/Darwin'], \DateTimeZone::listIdentifiers()) as $name) {
 				if ((new \DateTimeZone($name))->getOffset($now) === (int) $gmt_offset * 60) {
 					$zone = $name;
 

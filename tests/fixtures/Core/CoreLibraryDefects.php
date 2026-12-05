@@ -178,6 +178,18 @@ foreach ($moments as $season => $moment) {
 	}
 }
 
+// Where zones share an offset but not their history, the zone of the larger
+// population is used: India rather than Sri Lanka, and Darwin all year
+// rather than Adelaide, which only shares the offset outside daylight saving.
+foreach ([[330, 'january', 'Asia/Kolkata'], [330, 'july', 'Asia/Kolkata'], [570, 'january', 'Australia/Darwin'], [570, 'july', 'Australia/Darwin']] as [$offset, $season, $expected]) {
+	$_SESSION           = [];
+	$GLOBALS['cld_now'] = $moments[$season];
+	ini_set('date.timezone', 'UTC');
+	cacti_time_zone_set((string) $offset);
+	unset($GLOBALS['cld_now']);
+	cld_check('preferred zone for ' . $offset . ' in ' . $season, ini_get('date.timezone'), $expected);
+}
+
 // Each offset named in the report has a zone in at least one season.
 foreach ([-210, 210, 270, 330, 345, 570, -570, 765] as $offset) {
 	$found = false;
