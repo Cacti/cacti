@@ -32,7 +32,7 @@ function file_search(string $folder, array $pattern_array) : array {
 	foreach (new RecursiveIteratorIterator($iti) as $file) {
 		$fileParts = explode('.', $file);
 
-		if (in_array(cacti_strtolower(array_pop($fileParts)), $pattern_array, true)) {
+		if (in_array(strtolower(array_pop($fileParts)), $pattern_array, true)) {
 			$return[] = $file;
 		}
 	}
@@ -44,7 +44,10 @@ function file_hash(array $match) : string {
 	global $cssFile;
 	$md5File = dirname($cssFile) . '/' . $match[2];
 	$md5Real = realpath($md5File);
-	$md5Hash = md5_file($md5File);
+	if ($md5Real === false || !is_file($md5Real)) {
+		return $match[0];
+	}
+	$md5Hash = md5_file($md5Real);
 	$result  = $match[1] . $match[2] . '?' . $md5Hash . $match[4];
 
 	return $result;
@@ -56,6 +59,8 @@ function file_update(string $cssFile) : void {
 		[
 			'/(@import url\(\')([^?]*)(\?.*)*(\'\))/' => 'file_hash',
 			'/(@import url\(")([^?]*)(\?.*)*("\))/'   => 'file_hash',
+			'/(@import \')([^?]*)(\?.*)*(\')/'        => 'file_hash',
+			'/(@import ")([^?]*)(\?.*)*(")/'          => 'file_hash',
 		], $fileContents
 	);
 
