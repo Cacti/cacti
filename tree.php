@@ -1465,7 +1465,7 @@ function tree_edit($partial = false) {
 					'url' : true,
 					'dots' : false
 				},
-				'state': { 'key': 'tree_<?php print get_request_var('id');?>' },
+				'state': { 'key': 'tree_<?php print (int) get_request_var('id');?>' },
 				'plugins' : plugins
 			})
 			.on('ready.jstree', function(e, data) {
