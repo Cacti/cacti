@@ -93,16 +93,6 @@ foreach ($parms as $parameter) {
 			$overrides['snmp_community'] = trim($value);
 
 			break;
-		case '--version':
-			if (cacti_sizeof($parms) == 1) {
-				display_version();
-
-				exit(0);
-			} else {
-				$overrides['snmp_version'] = trim($value);
-			}
-
-			break;
 		case '--notes':
 			$overrides['notes'] = trim($value);
 
@@ -292,6 +282,12 @@ foreach ($parms as $parameter) {
 		case '--version':
 		case '-V':
 		case '-v':
+			if ($arg === '--version' && cacti_sizeof($parms) > 1) {
+				$overrides['snmp_version'] = trim($value);
+
+				break;
+			}
+
 			display_version();
 
 			exit(0);
@@ -303,10 +299,6 @@ foreach ($parms as $parameter) {
 
 			exit(0);
 
-		case '--quiet':
-			$quietMode = true;
-
-			break;
 		default:
 			print "ERROR: Invalid Argument: ($arg)" . PHP_EOL . PHP_EOL;
 			display_help();

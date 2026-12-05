@@ -37,3 +37,10 @@ test('midwinter labels retain their cursor and whitespace behavior', async ({ pa
 	});
 	expect(styles).toEqual({ cursor: 'pointer', whiteSpace: 'nowrap' });
 });
+
+test('installer code blocks keep a quoted Courier New and a monospace fallback', async ({ page }) => {
+	await page.setContent('<div class="cactiInstallSectionCode">SELECT 1</div><div class="cactiInstallSqlResults">ok</div>');
+	await installThemeCss(page, 'install/install.css');
+	const fonts = await page.locator('div').evaluateAll(elements => elements.map(element => getComputedStyle(element).fontFamily));
+	expect(fonts).toEqual(['consolas, "Courier New", monospace', 'consolas, "Courier New", monospace']);
+});
