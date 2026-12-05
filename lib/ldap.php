@@ -619,7 +619,8 @@ class Ldap {
 			$ldap_conn = ldap_connect('ldaps://' . $this->host . ':' . $this->port_ssl);
 		} else {
 			cacti_log('LDAP: Connect using ldap://' . $this->host . ':' . $this->port, false, 'AUTH', $this->debug);
-			$ldap_conn = ldap_connect('ldap://' . $this->host . ':' . $this->port);
+			// Unencrypted or StartTLS (encryption mode 2, upgraded below) is an administrator choice
+			$ldap_conn = ldap_connect('ldap://' . $this->host . ':' . $this->port); // NOSONAR
 		}
 
 		if ($ldap_conn) {
