@@ -12,29 +12,38 @@
  +-------------------------------------------------------------------------+
 */
 
+/** Run a fixture under tests/fixtures/Core in its own PHP process and decode the JSON it prints. */
+function cdef_boost_fixture(string $script) : array {
+	$pipes   = [];
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/Core/' . $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+
+	expect($process)->not->toBeFalse();
+
+	$output = stream_get_contents($pipes[1]);
+	$error  = stream_get_contents($pipes[2]);
+
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+
+	expect(proc_close($process))->toBe(0, $error . $output);
+
+	return json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+}
+
 /** Run the fixture that drives the changed callers with fake database rows. */
 function cdef_boost_callers() : array {
 	static $results = null;
 
-	if ($results === null) {
-		$pipes   = [];
-		$process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/Core/CdefBoostCallers.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-
-		expect($process)->not->toBeFalse();
-
-		$output = stream_get_contents($pipes[1]);
-		$error  = stream_get_contents($pipes[2]);
-
-		fclose($pipes[1]);
-		fclose($pipes[2]);
-
-		expect(proc_close($process))->toBe(0, $error . $output);
-
-		$results = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
-	}
-
-	return $results;
+	return $results ??= cdef_boost_fixture('CdefBoostCallers.php');
 }
+
+test('rrdtool_function_graph() builds a graph whose item uses a CDEF without items without a deprecation', function () {
+	$graph = cdef_boost_fixture('RrdGraphCdefCaller.php');
+
+	expect($graph['cdef_queries'])->toBe([5])
+		->and($graph['deprecations'])->toBe([])
+		->and($graph['command'])->toContain("--title='Traffic'");
+});
 
 test('aggregate_cdef_totalling() totals a graph item whose CDEF has no items without a deprecation', function () {
 	$aggregate = cdef_boost_callers()['aggregate'];
