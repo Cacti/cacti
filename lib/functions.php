@@ -10661,7 +10661,7 @@ function cacti_format_ipv6_colon(string $address) : string {
 	}
 
 	// validate a link-local address without its zone index, fe80::1%eth0
-	[$ip_only] = explode('%', $address, 2);
+	$ip_only = preg_match('/^(.+)%[A-Za-z0-9_.-]+$/', $address, $matches) ? $matches[1] : $address;
 
 	if (!filter_var($ip_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return $address;
