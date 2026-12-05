@@ -1839,6 +1839,35 @@ it('reads scalar queue and correlation identifier options as strings', function 
 		->and(api_queue_option_string(['queue' => 5], 'queue', 'reports'))->toBe('5');
 });
 
+it('logs a busy database on the final poll before the worker stops', function () {
+	$once           = new CactiTestReapingReceiver();
+	$once->failures = 1;
+	(new CactiQueueWorker($once))->run(true);
+
+	$stopping           = new CactiTestReapingReceiver();
+	$stopping->failures = 1;
+	$worker             = new CactiQueueWorker($stopping);
+	$stopping->onPoll   = static function () use ($worker) : void {
+		$worker->stop();
+	};
+	$worker->run(false, 1, 0);
+
+	$GLOBALS['cacti_queue_test_now'] = 1000;
+	$GLOBALS['cacti_queue_clock']    = static fn () : int => $GLOBALS['cacti_queue_test_now'];
+	$late                            = new CactiTestReapingReceiver();
+	$late->failures                  = 1;
+	$late->onPoll                    = static function () : void {
+		$GLOBALS['cacti_queue_test_now'] = 1005;
+	};
+	(new CactiQueueWorker($late))->run(false, 1, 5);
+
+	expect($GLOBALS['cacti_queue_test_log'])->toBe([
+		'Queue database is busy: database busy',
+		'Queue database is busy: database busy',
+		'Queue database is busy: database busy',
+	]);
+});
+
 /**
  * Clear the queue API's process globals so each test starts from defaults.
  *

@@ -1365,7 +1365,14 @@ final class CactiQueueWorker {
 				$busy_error = $e->getMessage();
 			}
 
-			if ($once || ($time_limit > 0 && api_queue_time() - $started >= $time_limit)) {
+			$final = $once || ($time_limit > 0 && api_queue_time() - $started >= $time_limit);
+
+			// A poll that ends the run is logged without a wait.
+			if ($busy_error !== null && ($final || $this->stopped)) {
+				api_queue_log('Queue database is busy: ' . $busy_error);
+			}
+
+			if ($final) {
 				break;
 			}
 
