@@ -113,6 +113,9 @@ if (CACTI_PHP_SNMP) {
 	class CactiSnmpNativeSession extends \SNMP {
 		public ?int $bulk_walk_size     = null;
 		public int $value_output_format = SNMP_STRING_OUTPUT_GUESS;
+
+		// Set by cacti_snmp_session_walk() when the last walk failed, since a warning-only failure leaves the errno at zero.
+		public bool $walk_failed = false;
 	}
 }
 
@@ -852,6 +855,10 @@ function cacti_snmp_session_walk(object $session, mixed $oid, bool $dummy = fals
 		}
 	}
 
+	if (property_exists($session, 'walk_failed')) {
+		$session->walk_failed = $out === false;
+	}
+
 	if ($out === false) {
 		if ($oid == '.1.3.6.1.2.1.47.1.1.1.1.2' ||
 			$oid == '.1.3.6.1.4.1.9.9.68.1.2.2.1.2' ||
@@ -1010,6 +1017,15 @@ function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed 
 	$temp_array        = [];
 
 	if (!cacti_snmp_options_sanitize($version, $community, $port, $timeout_ms, $retries, $bulk_walk_size)) {
+		return $snmp_array;
+	}
+
+	/* An empty OID is a caller error.  Net-SNMP rejects it as its own argument
+	 * with 'Unknown Object Identifier (Sub-id not found: (top) -> )', and a
+	 * shell command that dropped it would walk all of MIB-2 instead. */
+	if (trim((string) $oid) === '') {
+		cacti_log("WARNING: SNMP walk requested without an OID, Device:'$hostname'", false, 'SNMP', POLLER_VERBOSITY_HIGH);
+
 		return $snmp_array;
 	}
 

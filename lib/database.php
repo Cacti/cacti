@@ -75,7 +75,8 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 		/* PHP 8.4 moved the driver constants onto Pdo\Mysql and 8.5 deprecates the
 		 * PDO:: spellings, so resolve whichever one this runtime owns. */
-		$found_rows_const = PHP_VERSION_ID >= 80400 ? 'Pdo\Mysql::ATTR_FOUND_ROWS' : 'PDO::MYSQL_ATTR_FOUND_ROWS';
+		$mysql_attr       = PHP_VERSION_ID >= 80400 ? 'Pdo\Mysql::ATTR_' : 'PDO::MYSQL_ATTR_';
+		$found_rows_const = $mysql_attr . 'FOUND_ROWS';
 
 		if (!defined($found_rows_const)) {
 			if (!empty($config['DEBUG_READ_CONFIG_OPTION'])) {
@@ -94,25 +95,35 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 		$flags[constant($found_rows_const)] = true;
 
+		/* Disable stacked (multi-) statements. Cacti issues one statement per
+		 * db_execute()/db_execute_prepared() call, so an injection into an
+		 * unparameterised query (an unescaped identifier, for example) cannot
+		 * append a second statement such as UPDATE settings SET value = ...
+		 * WHERE name = 'path_rrdtool', which would turn a read-only SQL
+		 * injection into settings-driven command execution. The resequencing
+		 * sites that used 'SET @seq = 0; UPDATE ...' now run the SET and the
+		 * UPDATE as two calls on the same connection. */
+		$flags[constant($mysql_attr . 'MULTI_STATEMENTS')] = false;
+
 		if ($db_ssl) {
 			if ($db_ssl_ca != '') {
 				if (file_exists($db_ssl_ca)) {
-					$flags[PDO::MYSQL_ATTR_SSL_CA] = $db_ssl_ca;
+					$flags[constant($mysql_attr . 'SSL_CA')] = $db_ssl_ca;
 				}
 			} elseif ($db_ssl_capath != '') {
 				if (is_dir($db_ssl_capath)) {
-					$flags[PDO::MYSQL_ATTR_SSL_CAPATH] = $db_ssl_capath;
+					$flags[constant($mysql_attr . 'SSL_CAPATH')] = $db_ssl_capath;
 				}
 			}
 
 			if ($db_ssl_verify_server_cert) {
-				$flags[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = $db_ssl_verify_server_cert;
+				$flags[constant($mysql_attr . 'SSL_VERIFY_SERVER_CERT')] = $db_ssl_verify_server_cert;
 			}
 
 			if ($db_ssl_key != '' && $db_ssl_cert != '') {
 				if (file_exists($db_ssl_key) && file_exists($db_ssl_cert)) {
-					$flags[PDO::MYSQL_ATTR_SSL_KEY]  = $db_ssl_key;
-					$flags[PDO::MYSQL_ATTR_SSL_CERT] = $db_ssl_cert;
+					$flags[constant($mysql_attr . 'SSL_KEY')]  = $db_ssl_key;
+					$flags[constant($mysql_attr . 'SSL_CERT')] = $db_ssl_cert;
 				}
 			}
 		}
@@ -124,9 +135,9 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 	while ($i <= $retries) {
 		try {
 			if (str_contains($device, '/') && filetype($device) == 'socket') {
-				$cnn_id = new PDO("$db_type:unix_socket=$device;dbname=$db_name;charset=utf8", $user, $pass, $flags);
+				$cnn_id = new PDO("$db_type:unix_socket=$device;dbname=$db_name;charset=utf8mb4", $user, $pass, $flags);
 			} else {
-				$cnn_id = new PDO("$db_type:host=$device;port=$port;dbname=$db_name;charset=utf8", $user, $pass, $flags);
+				$cnn_id = new PDO("$db_type:host=$device;port=$port;dbname=$db_name;charset=utf8mb4", $user, $pass, $flags);
 			}
 
 			if (!empty($config['DEBUG_SQL_CONNECT'])) {
@@ -492,6 +503,17 @@ function db_close(mixed &$db_conn = false) : bool {
 	// forcibly close connection if not persistent
 	if (!$database_persist) {
 		db_execute('KILL CONNECTION CONNECTION_ID()', false, $db_conn);
+	}
+
+	/*
+	 * The details hold a reference to the connection, so keeping them would
+	 * leak one dead connection per db_check_reconnect() in a long-running
+	 * process.  A session slot that still owns the handle can hand it out
+	 * again, and db_check_reconnect() then needs the details to reach the
+	 * same server, so keep them in that case.
+	 */
+	if (!in_array($db_conn, (array) $database_sessions, true)) {
+		unset($database_details[cacti_object_hash($db_conn)]);
 	}
 
 	// unset the variables which should do the same
@@ -1030,6 +1052,56 @@ function db_affected_rows(mixed $db_conn = false) : mixed {
 	}
 
 	return $affected_rows[cacti_object_hash($db_conn)];
+}
+
+/**
+ * db_is_safe_identifier - check that a table or column name is safe to quote
+ *   with backticks
+ *
+ * @param mixed $identifier The name to check
+ *
+ * @return bool true when the name has only letters, digits and underscores
+ */
+function db_is_safe_identifier(mixed $identifier) : bool {
+	return is_string($identifier) && preg_match('/^[A-Za-z0-9_]+$/', $identifier) === 1;
+}
+
+/**
+ * db_format_qualified_identifier - validate and quote a table name,
+ *   optionally qualified by a database
+ *
+ * Each part may already be quoted with backticks.
+ *
+ * @param mixed $identifier A table name, or database.table
+ *
+ * @return string|false The quoted identifier, or false when it is invalid
+ */
+function db_format_qualified_identifier(mixed $identifier) : string|false {
+	if (!is_string($identifier)) {
+		return false;
+	}
+
+	$parts = explode('.', $identifier);
+
+	if (count($parts) > 2) {
+		return false;
+	}
+
+	$quoted_parts = [];
+
+	foreach ($parts as $part) {
+		if (preg_match('/^`([A-Za-z0-9_]+)`$/D', $part, $matches) === 1) {
+			$part = $matches[1];
+		}
+
+		if (!db_is_safe_identifier($part)) {
+			return false;
+		}
+
+		$quoted_parts[] = "`$part`";
+	}
+
+	return implode('.', $quoted_parts);
 }
 
 /**
@@ -2286,6 +2358,209 @@ function db_in_clause(string $sql_column, mixed $values, bool $numeric = true) :
 }
 
 /**
+ * db_in_params - build the placeholders and bound values for "column IN (...)"
+ *
+ * Numeric mode keeps the same values db_in_clause() keeps: numeric elements,
+ * cast with intval() and de-duplicated, so 'abc' or '1) OR 1=1' is dropped
+ * instead of becoming id 0.  String mode binds each element as given.  Both
+ * modes drop '' and null, as db_in_clause() does.
+ *
+ * An empty list, including one that numeric filtering emptied, returns an
+ * empty placeholder string and no parameters.  Check for it and skip the
+ * query: "IN ()" is a syntax error, so a caller that forgets fails loudly
+ * instead of matching the wrong rows, as "NOT IN (NULL)" would.
+ *
+ *   [$in, $params] = db_in_params($ids);
+ *
+ *   if ($in !== '') {
+ *       db_execute_prepared("DELETE FROM host WHERE id IN ($in)", $params);
+ *   }
+ *
+ * @param array $values  The values to match
+ * @param bool  $numeric Treat values as integer ids (default) or strings
+ *
+ * @return array [string $placeholders, array $params]
+ */
+function db_in_params(array $values, bool $numeric = true) : array {
+	$values = array_filter($values, fn ($v) => $v !== '' && $v !== null);
+
+	if ($numeric) {
+		$values = array_filter(array_map('trim', $values), 'is_numeric');
+		$values = array_unique(array_map('intval', $values));
+	}
+
+	$values = array_values($values);
+
+	return [implode(', ', array_fill(0, cacti_sizeof($values), '?')), $values];
+}
+
+/**
+ * db_insert_batch - write rows with prepared multi-row INSERT or REPLACE
+ *   statements of at most $chunk rows each
+ *
+ * Each row is a list of values in $columns order, or an array keyed by the
+ * column names.  Values are always bound.  The table, optionally qualified by
+ * a database, and every column must pass db_format_qualified_identifier() and
+ * db_is_safe_identifier().  The whole input is validated before anything is
+ * written, and invalid input returns false without a query.
+ *
+ * Each statement is sent as one packet, so keep $chunk times the row size
+ * well under max_allowed_packet.
+ *
+ * Each chunk is its own statement.  When one fails the batch stops and the
+ * earlier chunks stay written; call this inside db_begin_transaction() when the
+ * batch must be all or nothing.  Inside a transaction a deadlock or a lost
+ * connection is not retried: the batch returns false and the caller rolls back.
+ *
+ * $update_columns adds ON DUPLICATE KEY UPDATE `col` = VALUES(`col`) for each
+ * listed column, which must be one of $columns.  It cannot be combined with
+ * $replace.
+ *
+ * As with db_execute(), the result is true or false, and db_affected_rows()
+ * then returns the rows affected by every chunk that ran.  MySQL counts a
+ * REPLACE or ON DUPLICATE KEY UPDATE that changed an existing row as 2.
+ *
+ * @param string $table          The table, optionally as database.table
+ * @param array  $columns        The column names
+ * @param array  $rows           The rows to write
+ * @param int    $chunk          The most rows per statement
+ * @param bool   $replace        Use REPLACE instead of INSERT
+ * @param array  $update_columns Columns to update when the row's key exists
+ * @param bool   $log            Whether to log error messages, defaults to true
+ * @param mixed  $db_conn        The connection to use or false for the default
+ *
+ * @return bool true on success, false on invalid input or a failed statement
+ */
+function db_insert_batch(string $table, array $columns, array $rows, int $chunk = 200, bool $replace = false, array $update_columns = [], bool $log = true, mixed $db_conn = false) : bool {
+	global $database_sessions, $database_default, $database_hostname, $database_port, $database_last_error, $affected_rows;
+
+	$error     = '';
+	$table_sql = db_format_qualified_identifier($table);
+	$columns   = array_values($columns);
+	$width     = cacti_sizeof($columns);
+
+	if ($table_sql === false) {
+		$error = 'invalid table name';
+	} elseif (!$width || cacti_sizeof(array_filter($columns, fn ($column) => !db_is_safe_identifier($column)))) {
+		$error = 'the column list is empty or has an invalid name';
+	} elseif (cacti_sizeof(array_unique($columns)) != $width) {
+		$error = 'the column list repeats a column';
+	} elseif ($chunk < 1) {
+		$error = 'the chunk size must be at least 1';
+	} elseif ($replace && cacti_sizeof($update_columns)) {
+		$error = 'REPLACE cannot be combined with update columns';
+	} elseif (cacti_sizeof(array_diff($update_columns, $columns))) {
+		$error = 'an update column is not in the column list';
+	}
+
+	$values = [];
+
+	foreach ($rows as $row) {
+		if ($error != '') {
+			break;
+		}
+
+		if (cacti_sizeof($row) != $width) {
+			$error = 'a row does not have one value per column';
+
+			break;
+		}
+
+		if (!array_is_list($row)) {
+			$keyed = [];
+
+			foreach ($columns as $column) {
+				if (!array_key_exists($column, $row)) {
+					$error = 'a keyed row does not match the column list';
+
+					break 2;
+				}
+
+				$keyed[] = $row[$column];
+			}
+
+			$row = $keyed;
+		}
+
+		foreach ($row as $value) {
+			if ($value !== null && !is_scalar($value)) {
+				$error = 'a value is not a scalar or null';
+
+				break 2;
+			}
+		}
+
+		$values[] = $row;
+	}
+
+	if ($error == '' && !is_object($db_conn)) {
+		if (isset($database_sessions["$database_hostname:$database_port:$database_default"])) {
+			$db_conn = $database_sessions["$database_hostname:$database_port:$database_default"];
+		}
+
+		if (!is_object($db_conn)) {
+			$error = 'no connection found';
+		}
+	}
+
+	if ($error != '') {
+		$database_last_error = 'DB Insert Batch Failed!, Error: ' . $error;
+
+		if ($log) {
+			cacti_log('ERROR: ' . $database_last_error . ', Table: ' . $table, false, 'DBCALL');
+		}
+
+		return false;
+	}
+
+	$row_sql   = '(' . implode(', ', array_fill(0, $width, '?')) . ')';
+	$prefix    = ($replace ? 'REPLACE' : 'INSERT') . " INTO $table_sql (`" . implode('`, `', $columns) . '`) VALUES ';
+	$suffix    = '';
+	$hash      = cacti_object_hash($db_conn);
+	$total     = 0;
+	$result    = true;
+
+	if (cacti_sizeof($update_columns)) {
+		$updates = [];
+
+		foreach ($update_columns as $column) {
+			$updates[] = "`$column` = VALUES(`$column`)";
+		}
+
+		$suffix = ' ON DUPLICATE KEY UPDATE ' . implode(', ', $updates);
+	}
+
+	/*
+	 * db_execute_prepared() retries a deadlock or a lost connection when it
+	 * logs.  Inside a transaction the server has already rolled the
+	 * transaction back by then, so a retry would commit the remaining chunks
+	 * on their own.  Inside a transaction, fail instead and log here.
+	 */
+	$in_transaction = $db_conn instanceof PDO && $db_conn->inTransaction();
+
+	// $chunk was checked above; max() carries that to static analysis.
+	foreach (array_chunk($values, max(1, $chunk)) as $batch) {
+		$sql = $prefix . implode(', ', array_fill(0, cacti_sizeof($batch), $row_sql)) . $suffix;
+
+		if (db_execute_prepared($sql, array_merge(...$batch), $log && !$in_transaction, $db_conn, 'Insert Batch') === false) {
+			if ($log && $in_transaction) {
+				cacti_log('ERROR: ' . $database_last_error . ', Table: ' . $table, false, 'DBCALL');
+			}
+
+			$result = false;
+
+			break;
+		}
+
+		$total += $affected_rows[$hash];
+	}
+
+	$affected_rows[$hash] = $total;
+
+	return $result;
+}
+
+/**
  * db_replace - replaces the data contained in a particular row
  *
  * @param string $table_name  The name of the table to make the replacement in
@@ -2384,6 +2659,25 @@ function _db_replace(mixed $db_conn, string $table, array $fieldArray, mixed $ke
 }
 
 /**
+ * Report whether a SHOW COLUMNS type is numeric
+ *
+ * Only the base type is compared, so an enum or set whose value list holds a
+ * word such as 'double' or 'int' is not mistaken for a numeric column.
+ *
+ * @param mixed $type The column type, for example "int(10) unsigned" or "enum('normal','double')"
+ *
+ * @return bool True for integer, fixed-point and floating-point columns
+ */
+function db_column_type_is_numeric(mixed $type) : bool {
+	$base = strtolower((string) strtok(trim((string) $type), '( '));
+
+	return in_array($base, [
+		'tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint',
+		'decimal', 'dec', 'numeric', 'fixed', 'float', 'double', 'real',
+	], true);
+}
+
+/**
  * sql_save - saves data to an sql table
  *
  * @param array  $array_items An array containing each column -> value mapping in the row
@@ -2429,10 +2723,7 @@ function sql_save(array $array_items, string $table_name, mixed $key_cols = 'id'
 			return false;
 		}
 
-		if (str_contains($cols[$key]['type'], 'int') ||
-			str_contains($cols[$key]['type'], 'float') ||
-			str_contains($cols[$key]['type'], 'double') ||
-			str_contains($cols[$key]['type'], 'decimal')) {
+		if (db_column_type_is_numeric($cols[$key]['type'])) {
 			if ($value === '' || is_null($value)) {
 				if ($cols[$key]['null'] == 'YES') {
 					$array_items[$key] = 'NULL';

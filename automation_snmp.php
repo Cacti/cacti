@@ -349,6 +349,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -373,7 +375,7 @@ function form_actions() : void {
 
 					$(function() {
 						//debugger;
-						DownloadStart(\'automation_snmp.php?action=export&selected_items=' . gnrv('selected_items') . '\');
+						DownloadStart(' . cacti_js_encode(cacti_url('automation_snmp.php', ['action' => 'export', 'selected_items' => serialize($selected_items)])) . ');
 					});
 				</script>
 				<iframe id="download_iframe" style="display:none;"></iframe>';
@@ -569,8 +571,8 @@ function automation_snmp_item_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				item_id: <?php print grv('item_id'); ?>,
-				id: <?php print grv('id'); ?>
+				item_id: <?php print gfrv('item_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -579,7 +581,7 @@ function automation_snmp_item_remove_confirm() : void {
 
 	function automationSnmpRemoveItemFinalize(data) {
 		$('#cdialog').dialog('close');
-		loadUrl({url:'automation_snmp.php?action=edit&id=<?php print grv('id'); ?>'})
+		loadUrl({url:'automation_snmp.php?action=edit&id=<?php print gfrv('id'); ?>'})
 	}
 
 	</script>
@@ -868,7 +870,7 @@ function automation_snmp_edit() : void {
 		<?php if (read_config_option('drag_and_drop') == 'on') { ?>
 		$('#snmp_item').tableDnD({
 			onDrop: function(table, row) {
-				loadUrl({url:'automation_snmp.php?action=ajax_dnd&id=<?php isrv('id') ? print grv('id') : print 0; ?>&'+$.tableDnD.serialize()})
+				loadUrl({url:'automation_snmp.php?action=ajax_dnd&id=<?php print gfrv('id'); ?>&'+$.tableDnD.serialize()})
 			}
 		});
 		<?php } ?>

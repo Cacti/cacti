@@ -472,21 +472,35 @@ function api_device_enable_devices(array $device_ids) : void {
 		 * Only reprime poller cache if empty this allows support for pre 1.2.16
 		 * enable behavior.
 		 */
-		if (!cacti_sizeof($poller_cache)) {
+		if ((int) $poller_cache === 0) {
 			// update poller cache
 			$data_sources = db_fetch_assoc_prepared('SELECT id
 				FROM data_local
 				WHERE host_id = ?',
 				[$device_id]);
 
-			$poller_items = $local_data_ids = [];
+			$poller_items   = [];
+			$local_data_ids = [];
 
 			if (cacti_sizeof($data_sources)) {
 				foreach ($data_sources as $data_source) {
 					$local_data_ids[] = $data_source['id'];
 
 					// $poller_id was already looked up above for this $device_id
-					$poller_items = array_merge($poller_items, update_poller_cache($data_source['id'], false, $poller_id));
+					$items = update_poller_cache($data_source['id'], false, $poller_id);
+
+					if (cacti_sizeof($items)) {
+						foreach ($items as $item) {
+							$poller_items[] = $item;
+						}
+					}
+
+					if (cacti_sizeof($local_data_ids) >= 500) {
+						poller_update_poller_cache_from_buffer($local_data_ids, $poller_items, $poller_id);
+
+						$poller_items   = [];
+						$local_data_ids = [];
+					}
 				}
 			}
 
@@ -708,6 +722,12 @@ function api_device_dq_remove(int $device_id, int $data_query_id) : void {
 		AND host_id = ?',
 		[$data_query_id, $device_id]);
 
+	// a queued reindex for the removed mapping can never succeed, and failed reindexes are retained
+	db_execute_prepared('DELETE FROM poller_command
+		WHERE action = ?
+		AND command = ?',
+		[POLLER_COMMAND_REINDEX, $device_id . ':' . $data_query_id]);
+
 	$poller_id = db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = ?', [$device_id]);
 
 	if ($poller_id > 1) {
@@ -727,6 +747,11 @@ function api_device_dq_remove(int $device_id, int $data_query_id) : void {
 					WHERE data_query_id = ?
 					AND host_id = ?',
 					[$data_query_id, $device_id], true, $rcnn_id);
+
+				db_execute_prepared('DELETE FROM poller_command
+					WHERE action = ?
+					AND command = ?',
+					[POLLER_COMMAND_REINDEX, $device_id . ':' . $data_query_id], true, $rcnn_id);
 			} else {
 				raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 			}
@@ -1110,12 +1135,6 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 	 * not disabled = '' => no regexp, but allow nulls */
 	$save['disabled']             = form_input_validate($disabled, 'disabled', '^on$', true, 3);
 
-	if ($save['disabled'] == 'on') {
-		if ($save['id'] > 0) {
-			api_device_disable_devices([$save['id']]);
-		}
-	}
-
 	$quick_save = api_device_quick_save($save);
 
 	$save['availability_method']  = form_input_validate($availability_method, 'availability_method', '^[0-9]+$', false, 3);
@@ -1135,6 +1154,10 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 		$device_id = sql_save($save, 'host');
 
 		if ($device_id) {
+			if ($save['disabled'] == 'on') {
+				api_device_disable_devices([$device_id]);
+			}
+
 			if ($previous_poller > 1 && $poller_id != $previous_poller) {
 				if (remote_poller_up($previous_poller)) {
 					api_device_purge_from_remote($device_id, $previous_poller);
@@ -1202,6 +1225,10 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 			// push out relevant fields to data sources using this host
 			if (!$quick_save) {
 				push_out_host($device_id, 0);
+			}
+
+			if ($id > 0 && $poller_id > 1 && $poller_id != $previous_poller) {
+				api_device_replicate_out($device_id, $poller_id);
 			}
 
 			// the host substitution cache is now stale; purge it
@@ -1506,10 +1533,11 @@ function api_device_update_host_template(int $device_id, int $device_template_id
 			WHERE htg.host_template_id = ?
 		) AS result
 		ON hg.graph_template_id=result.gtid
-		WHERE gt.id NOT IN (SELECT graph_template_id FROM snmp_query_graph)
+		WHERE hg.host_id = ?
+		AND gt.id NOT IN (SELECT graph_template_id FROM snmp_query_graph)
 	    HAVING gtid IS NULL
 	    ORDER BY gt.name',
-		[$device_id, $device_template_id]
+		[$device_id, $device_template_id, $device_id]
 	);
 
 	if (cacti_sizeof($unused_graph_templates)) {

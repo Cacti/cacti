@@ -1,0 +1,1 @@
+Defer a Card API card refresh until an in-flight grow or shrink settles so the refresh no longer reverts the resize

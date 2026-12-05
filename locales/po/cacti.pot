@@ -658,6 +658,10 @@ msgstr ""
 msgid "No Aggregate Templates Found"
 msgstr ""
 
+#: auth_2fa.php lib/auth.php
+msgid "Your account has been locked.  Please contact your Administrator."
+msgstr ""
+
 #: auth_2fa.php
 msgid "Failed to verify token"
 msgstr ""
@@ -854,6 +858,10 @@ msgstr ""
 
 #: auth_profile.php
 msgid "Method not allowed"
+msgstr ""
+
+#: auth_profile.php include/auth.php lib/functions.php permission_denied.php
+msgid "Permission Denied"
 msgstr ""
 
 #: auth_profile.php
@@ -1304,6 +1312,10 @@ msgstr ""
 #: automation_templates.php automation_tree_rules.php data_source_profiles.php
 #: lib/installer.php
 msgid "ERROR:"
+msgstr ""
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
@@ -2061,8 +2073,8 @@ msgstr ""
 #: automation_snmp.php automation_templates.php cdef.php color_templates.php
 #: data_input.php data_queries.php data_source_profiles.php host_templates.php
 #: lib/clog_webapi.php lib/html.php lib/html_filter.php lib/html_form.php
-#: lib/html_graph.php package_import.php package_keys.php package_repos.php
-#: plugins.php user_log.php vdef.php
+#: lib/html_graph.php logout.php package_import.php package_keys.php
+#: package_repos.php plugins.php user_log.php vdef.php
 msgid "Cancel"
 msgstr ""
 
@@ -2565,6 +2577,10 @@ msgid "An attempt was made to perform a SQL injection in Tree automation"
 msgstr ""
 
 #: automation_tree_rules.php
+msgid "Invalid or restricted field specified in Graph Tree automation"
+msgstr ""
+
+#: automation_tree_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph Tree automation"
 msgstr ""
 
@@ -2893,6 +2909,20 @@ msgid "Version %s"
 msgstr ""
 
 #: color.php
+msgid "Named Colors are read only and cannot be changed."
+msgstr ""
+
+#: color.php
+#, php-format
+msgid "Another Color already uses the Hex value %s."
+msgstr ""
+
+#: color.php
+#, php-format
+msgid "%d of the selected Colors were not deleted because they are Named Colors or still in use."
+msgstr ""
+
+#: color.php
 msgid "Unnamed Color"
 msgstr ""
 
@@ -3096,12 +3126,12 @@ msgstr ""
 
 #: color_templates.php
 #, php-format
-msgid "Color Template Items [edit Report Item: %s]"
+msgid "Color Template Items [edit Item: %s]"
 msgstr ""
 
 #: color_templates.php
 #, php-format
-msgid "Color Template Items [new Report Item: %s]"
+msgid "Color Template Items [new Item: %s]"
 msgstr ""
 
 #: color_templates.php
@@ -3428,10 +3458,6 @@ msgstr ""
 
 #: data_debug.php
 msgid "Command"
-msgstr ""
-
-#: data_debug.php
-msgid "Waiting on Data Source Check to Complete"
 msgstr ""
 
 #: data_debug.php data_sources.php data_templates.php graph_templates.php
@@ -4558,6 +4584,14 @@ msgstr ""
 
 #: data_sources.php
 msgid "The frequency that data is collected for this Data Source."
+msgstr ""
+
+#: data_sources.php
+msgid "Data Type"
+msgstr ""
+
+#: data_sources.php
+msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr ""
 
 #: data_sources.php
@@ -6554,19 +6588,31 @@ msgstr ""
 msgid "FATAL: You must be logged in to access this area of Cacti."
 msgstr ""
 
-#: include/auth.php lib/auth.php permission_denied.php
-msgid "Login Again"
+#: include/auth.php
+msgid "Plugin Disabled"
 msgstr ""
 
-#: include/auth.php lib/functions.php permission_denied.php
-msgid "Permission Denied"
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr ""
+
+#: include/auth.php lib/auth.php permission_denied.php
+msgid "Login Again"
 msgstr ""
 
 #: include/auth.php lib/functions.php permission_denied.php
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr ""
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: include/auth.php lib/functions.php lib/html_graph.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr ""
 
@@ -11256,6 +11302,22 @@ msgid "When enabled, Cacti Automation will scan one network at a time not in Par
 msgstr ""
 
 #: include/global_settings.php
+msgid "Maximum Addresses per Network"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The largest number of IP Addresses a single Automation Network may scan, summed over all of its Subnet Ranges.  Every address is held in a MEMORY table while the Network is scanned, so raising this value may also require raising the MySQL/MariaDB max_heap_table_size."
+msgstr ""
+
+#: include/global_settings.php
+msgid "must be a positive integer."
+msgstr ""
+
+#: include/global_settings.php
+msgid "must be between {{ min }} and {{ max }}."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Enable Automatic Graph Creation"
 msgstr ""
 
@@ -11482,10 +11544,6 @@ msgid "must be a positive integer (milliseconds)."
 msgstr ""
 
 #: include/global_settings.php
-msgid "must be between {{ min }} and {{ max }}."
-msgstr ""
-
-#: include/global_settings.php
 msgid "Default SNMP retries for all new Devices."
 msgstr ""
 
@@ -11579,6 +11637,14 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "The number of times Cacti will attempt to ping a Device before marking it as down."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Exclude Lost Probes from Advanced Ping Times"
+msgstr ""
+
+#: include/global_settings.php
+msgid "If checked, a probe that times out or fails in the Advanced Ping script only counts toward packet loss, and the minimum, average, maximum and deviation describe answered probes alone.  If unchecked, a failed probe also adds its elapsed time to those values, which is the historic behavior."
 msgstr ""
 
 #: include/global_settings.php
@@ -12462,6 +12528,22 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr ""
 
 #: include/global_settings.php
+msgid "Enable Basic Authentication Logout"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr ""
 
@@ -12712,10 +12794,6 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "The port on the SMTP Server to use."
-msgstr ""
-
-#: include/global_settings.php
-msgid "must be a positive integer."
 msgstr ""
 
 #: include/global_settings.php
@@ -14024,18 +14102,6 @@ msgid "Access Denied!  Login Failed."
 msgstr ""
 
 #: lib/Auth/LocalAuthLoginProvider.php
-msgid "Access Denied!  Login failed, account disabled."
-msgstr ""
-
-#: lib/Auth/LocalAuthLoginProvider.php lib/auth.php
-msgid "Access Denied!  No password provided by user."
-msgstr ""
-
-#: lib/Auth/LocalAuthLoginProvider.php
-msgid "Access Denied! Login Failed."
-msgstr ""
-
-#: lib/Auth/LocalAuthLoginProvider.php
 msgid "Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now."
 msgstr ""
 
@@ -14398,6 +14464,11 @@ msgstr ""
 #: lib/api_automation.php
 #, php-format
 msgid "ERROR: Network '%s' is Invalid."
+msgstr ""
+
+#: lib/api_automation.php
+#, php-format
+msgid "ERROR: The Subnet Ranges contain %s IP Addresses, more than the Automation limit of %s.  Split the Network or raise 'Maximum Addresses per Network' under Configuration > Settings > General."
 msgstr ""
 
 #: lib/api_data_source.php lib/api_device.php lib/data_query.php
@@ -14781,16 +14852,29 @@ msgid "Device:"
 msgstr ""
 
 #: lib/auth.php
-msgid "Your account has been locked.  Please contact your Administrator."
-msgstr ""
-
-#: lib/auth.php
 msgid "Access Denied!  Login Disabled."
 msgstr ""
 
 #: lib/auth.php
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
+msgstr ""
+
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
+
+#: lib/auth.php
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr ""
+
+#: lib/auth.php
+msgid "Access Denied!  No password provided by user."
 msgstr ""
 
 #: lib/auth.php login_sso.php
@@ -15222,7 +15306,8 @@ msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' emulat
 msgstr ""
 
 #: lib/data_query.php
-msgid "ERROR: Data Query returned no indexes."
+#, php-format
+msgid "ERROR: Data Query index script exited with code %s."
 msgstr ""
 
 #: lib/data_query.php
@@ -15242,6 +15327,11 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Click to show Data Query output for field '%s'"
+msgstr ""
+
+#: lib/data_query.php
+#, php-format
+msgid "ERROR: Data Query script for field %s exited with code %s."
 msgstr ""
 
 #: lib/data_query.php
@@ -15280,6 +15370,10 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Tested Bulk Walk Size %d with a response of %2.4f."
+msgstr ""
+
+#: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
 msgstr ""
 
 #: lib/data_query.php
@@ -15348,6 +15442,10 @@ msgid "Filtered Index found at OID: '%s' value: '%s'"
 msgstr ""
 
 #: lib/data_query.php
+msgid "No SNMP indexes remain after filtering.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 #, php-format
 msgid "Fixing wrong 'method' field for '%s' since 'rewrite_index' or 'oid_suffix' is defined"
 msgstr ""
@@ -15389,11 +15487,6 @@ msgstr ""
 
 #: lib/data_query.php
 #, php-format
-msgid "Sort field returned no data for Host[%s] DQ[%s], skipping."
-msgstr ""
-
-#: lib/data_query.php
-#, php-format
 msgid "Found result for data @ '%s' [value='%s']"
 msgstr ""
 
@@ -15410,11 +15503,6 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Got SNMP get result for data @ '%s' [value='%s'] (index: %s)"
-msgstr ""
-
-#: lib/data_query.php
-#, php-format
-msgid "Executing SNMP get for data @ '%s' [value='$value']"
 msgstr ""
 
 #: lib/data_query.php
@@ -15544,11 +15632,15 @@ msgid "Data Source was not polled"
 msgstr ""
 
 #: lib/dsdebug.php
-msgid "No issues found"
+msgid "RRDfile not created yet"
 msgstr ""
 
 #: lib/dsdebug.php
-msgid "RRDfile not created yet"
+msgid "No Repair Recommendations"
+msgstr ""
+
+#: lib/dsdebug.php
+msgid "Waiting on Data Source Check to Complete"
 msgstr ""
 
 #: lib/functions.php settings.php
@@ -15616,6 +15708,10 @@ msgstr ""
 msgid "Documentation"
 msgstr ""
 
+#: lib/functions.php lib/html.php logout.php
+msgid "Logout"
+msgstr ""
+
 #: lib/functions.php
 #, php-format
 msgid "Logged in as %s"
@@ -15623,10 +15719,6 @@ msgstr ""
 
 #: lib/functions.php lib/html.php
 msgid "Edit Profile"
-msgstr ""
-
-#: lib/functions.php lib/html.php
-msgid "Logout"
 msgstr ""
 
 #: lib/functions.php
@@ -16325,6 +16417,14 @@ msgstr ""
 
 #: lib/html.php
 msgid "Zoom Dates before January 1, 1993 are not supported in Cacti!  Pick a more recent date."
+msgstr ""
+
+#: lib/html.php
+msgid "Better"
+msgstr ""
+
+#: lib/html.php
+msgid "Worse"
 msgstr ""
 
 #: lib/html.php
@@ -19170,6 +19270,10 @@ msgid "Report '%s' Sent Successfully"
 msgstr ""
 
 #: lib/reports.php
+msgid "The report history entry could not be found."
+msgstr ""
+
+#: lib/reports.php
 #, php-format
 msgid "Report '%s' History Removed by user '%s' or a Report Administrator can remove the report."
 msgstr ""
@@ -19974,11 +20078,6 @@ msgstr ""
 
 #: lib/utility.php
 msgid "MariaDB 10.11+ and MySQL 8.4+ are the recommended, supported releases for Cacti 1.3.x (available on Rocky Linux 9 through the vendor module streams). Make sure you run the very latest release though which fixes a long standing low level networking issue that was causing spine many issues with reliability."
-msgstr ""
-
-#: lib/utility.php
-#, php-format
-msgid "It is STRONGLY recommended that you enable InnoDB in any %s version greater than 5.5.3."
 msgstr ""
 
 #: lib/utility.php
@@ -20933,6 +21032,26 @@ msgid "No Login Providers Found"
 msgstr ""
 
 #: logout.php
+msgid "Logout of Cacti"
+msgstr ""
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+msgid "You have been logged out of Cacti."
+msgstr ""
+
+#: logout.php
+msgid "Please close your browser window to complete the logout."
+msgstr ""
+
+#: logout.php
+msgid "Cookies have been cleared"
+msgstr ""
+
+#: logout.php
 msgid "a Session Timeout"
 msgstr ""
 
@@ -20949,10 +21068,6 @@ msgid "Automatic Logout"
 msgstr ""
 
 #: logout.php
-msgid "Logout of Cacti"
-msgstr ""
-
-#: logout.php
 #, php-format
 msgid "You have been logged out of Cacti due to %s."
 msgstr ""
@@ -20960,10 +21075,6 @@ msgstr ""
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
-msgstr ""
-
-#: logout.php
-msgid "Cookies have been cleared"
 msgstr ""
 
 #: managers.php

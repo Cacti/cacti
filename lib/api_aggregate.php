@@ -806,8 +806,9 @@ function aggregate_reorder_ds_graph(int $base, string $graph_template_id, int $a
 			WHERE local_graph_id = ?',
 			[$aggregate]);
 
+		// break ties between members with equal sort keys by their stored member order
 		$list = array_rekey(
-			db_fetch_assoc_prepared("SELECT DISTINCT dtr.local_data_id
+			db_fetch_assoc_prepared("SELECT DISTINCT dtr.local_data_id, $sql_order, agi.sequence AS member_sequence, agi.local_graph_id
 				FROM data_template_rrd AS dtr
 				INNER JOIN graph_templates_item AS gti
 				ON gti.task_item_id = dtr.id
@@ -816,7 +817,7 @@ function aggregate_reorder_ds_graph(int $base, string $graph_template_id, int $a
 				INNER JOIN graph_templates_graph AS gtg
 				ON gtg.local_graph_id = gti.local_graph_id
 				WHERE agi.aggregate_graph_id = ?
-				ORDER BY $sql_order",
+				ORDER BY $sql_order, member_sequence, agi.local_graph_id, dtr.local_data_id",
 				[$aggregate_graph_id]),
 			'local_data_id', 'local_data_id'
 		);
@@ -2003,17 +2004,17 @@ function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_templat
 			print "<td style='$this_row_style'>" . $consolidation_functions[$item['consolidation_function_id']] . '</td>';
 
 			// column 'GPrint'
-			print "<td style='$this_row_style'>" . $item['gprint_name'] . '</td>';
+			print "<td style='$this_row_style'>" . htmle($item['gprint_name']) . '</td>';
 
 			// column 'CDEF'
-			print "<td style='$this_row_style'>" . $item['cdef_name'] . '</td>';
+			print "<td style='$this_row_style'>" . htmle($item['cdef_name']) . '</td>';
 
 			// column 'CDEF'
-			print "<td style='$this_row_style'>" . $item['vdef_name'] . '</td>';
+			print "<td style='$this_row_style'>" . htmle($item['vdef_name']) . '</td>';
 
 			// column 'Item Color'
-			print "<td style='width:1%;" . ((!empty($item['hex'])) ? 'background-color:#' . $item['hex'] . ";'" : "'") . '>&nbsp;</td>';
-			print "<td style='$this_row_style'>" . $item['hex'] . '</td>';
+			print "<td style='width:1%;" . ((!empty($item['hex'])) ? 'background-color:#' . htmle($item['hex']) . ";'" : "'") . '>&nbsp;</td>';
+			print "<td style='$this_row_style'>" . htmle($item['hex'] ?? '') . '</td>';
 
 			// column 'Color Template'
 			print '<td>';
@@ -2076,7 +2077,8 @@ function draw_aggregate_template_graph_config(int $aggregate_template_id, int $g
 
 	$graph_templates_graph = db_fetch_row_prepared('SELECT *
 		FROM graph_templates_graph
-		WHERE graph_template_id = ?',
+		WHERE graph_template_id = ?
+		AND local_graph_id = 0',
 		[$graph_template_id]);
 
 	$form_array = [];

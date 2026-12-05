@@ -92,6 +92,13 @@ if (in_array(grv('action'), [
 	csrf_require_post();
 }
 
+$action  = grv('action');
+$tree_id = (int) grv('id');
+
+if (in_array($action, ['tree_up', 'tree_down', 'lock', 'unlock'], true) || ($action === 'edit' && $tree_id > 0)) {
+	tree_require_edit_permission($tree_id);
+}
+
 switch (grv('action')) {
 	case 'save':
 		form_save();
@@ -281,18 +288,21 @@ function tree_check_sequences() : void {
 	if ($bad_seq > 0 || $dup_seq > 0) {
 		// resequence the list so it has no gaps, and 0 values will appear at the top
 		// since that's where they would have been displayed
-		db_execute('SET @seq = 0; UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY sequence, id;');
+		db_execute('SET @seq := 0');
+		db_execute('UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY sequence, id');
 	}
 }
 
 function tree_sort_name_asc() : void {
 	// resequence the list so it has no gaps, alphabetically ascending
-	db_execute('SET @seq = 0; UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name;');
+	db_execute('SET @seq := 0');
+	db_execute('UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name');
 }
 
 function tree_sort_name_desc() : void {
 	// resequence the list so it has no gaps, alphabetically ascending
-	db_execute('SET @seq = 0; UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name DESC;');
+	db_execute('SET @seq := 0');
+	db_execute('UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name DESC');
 }
 
 function tree_down() : void {
@@ -353,15 +363,41 @@ function tree_up() : void {
 	exit;
 }
 
+function tree_require_edit_permission(int $tree_id) : void {
+	if (cacti_authorize_resource((int) $_SESSION[SESS_USER_ID], $tree_id, 'graph_tree')) {
+		return;
+	}
+
+	raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
+	header('Location: tree.php');
+
+	exit;
+}
+
+function tree_require_item_edit_permission(int $branch_id) : void {
+	$tree_id = db_fetch_cell_prepared('SELECT graph_tree_id
+		FROM graph_tree_items
+		WHERE id = ?',
+		[$branch_id]);
+
+	tree_require_edit_permission((int) $tree_id);
+}
+
 function tree_dnd() : void {
 	if (isrv('tree_ids') && is_array(gnrv('tree_ids'))) {
-		$tids     = gnrv('tree_ids');
-		$sequence = 1;
+		$tids          = gnrv('tree_ids');
+		$validated_ids = [];
+		$sequence      = 1;
 
 		foreach ($tids as $id) {
 			$id = str_replace('line', '', $id);
 			input_validate_input_number($id, 'id');
 
+			tree_require_edit_permission((int) $id);
+			$validated_ids[] = $id;
+		}
+
+		foreach ($validated_ids as $id) {
 			db_execute_prepared('UPDATE graph_tree
 				SET sequence = ?
 				WHERE id = ?',
@@ -429,6 +465,8 @@ function set_host_sort_type() : void {
 				if ($parts[0] == 'tbranch') {
 					$branch = $parts[1];
 					input_validate_input_number($branch, 'branch');
+
+					tree_require_item_edit_permission((int) $branch);
 
 					if (grv('type') == 'hsgt') {
 						$type = HOST_GROUPING_GRAPH_TEMPLATE;
@@ -522,6 +560,8 @@ function set_branch_sort_type() : void {
 					$branch = $parts[1];
 					input_validate_input_number($branch, 'branch');
 
+					tree_require_item_edit_permission((int) $branch);
+
 					switch(grv('type')) {
 						case 'inherit':
 							$type = TREE_ORDERING_INHERIT;
@@ -583,6 +623,11 @@ function form_save() : void {
 		gfrv('id');
 		gfrv('sequence');
 		// ====================================================
+
+		// Block edits to trees the caller does not own (Users/Groups administrators bypass).
+		if (gfrv('id') > 0) {
+			tree_require_edit_permission((int) grv('id'));
+		}
 
 		if (gfrv('id') > 0) {
 			$prev_order = db_fetch_cell_prepared('SELECT sort_type
@@ -689,7 +734,22 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
+
+		// Drop every tree the caller does not own so each action below runs
+		// only on trees the caller may modify. Administrators keep them all.
+		if (is_array($selected_items)) {
+			$selected_items = array_values(array_filter(
+				$selected_items,
+				static fn ($tree_id) : bool => cacti_authorize_resource((int) $_SESSION[SESS_USER_ID], (int) $tree_id, 'graph_tree')
+			));
+
+			if (cacti_sizeof($selected_items) === 0) {
+				$selected_items = false;
+			}
+		}
 
 		if ($selected_items != false) {
 			if (gnrv('drp_action') == '1') { // delete
@@ -865,7 +925,7 @@ function tree_edit(bool $partial = false) : void {
 		$lockdiv = "<div style='padding:5px 5px 5px 0px'><table><tr>
 			<td><button type='button' class='ui-button ui-corner-all ui-widget' id='unlock'>" . __esc('Finish Editing Tree') . "</button></td>
 			<td><button type='button' class='ui-button ui-corner-all ui-widget' id='addbranch' onClick='createNode()'>" . __esc('Add Root Branch') . "</button></td>
-			<td style='font-weight:bold;'>" . __('This tree has been locked for Editing on %s by %s.', $tree['locked_date'], get_username($tree['modified_by']));
+			<td style='font-weight:bold;'>" . __('This tree has been locked for Editing on %s by %s.', $tree['locked_date'], html_escape(get_username($tree['modified_by'])));
 
 		if ($tree['modified_by'] == $_SESSION[SESS_USER_ID]) {
 			$lockdiv .= '</td></tr></table></div>';
@@ -1304,7 +1364,7 @@ function tree_edit(bool $partial = false) : void {
 					'url' : true,
 					'dots' : false
 				},
-				'state': { 'key': 'tree_<?php print grv('id'); ?>' },
+				'state': { 'key': 'tree_<?php print gfrv('id'); ?>' },
 				'plugins' : plugins
 			})
 			.on('ready.jstree', function(e, data) {
@@ -2281,10 +2341,10 @@ function tree() : void {
 			form_selectable_cell($tree['id'], $tree['id'], '', 'right');
 			form_selectable_cell($tree['enabled'] == 'on' ? __('Yes') : __('No'), $tree['id']);
 			form_selectable_cell($tree['locked'] == '1' ? __('Yes') : __('No'), $tree['id']);
-			form_selectable_cell(get_username($tree['user_id']), $tree['id']);
+			form_selectable_ecell(get_username($tree['user_id']), $tree['id']);
 			form_selectable_cell($sequence, $tree['id'], '', 'nowrap center');
 			form_selectable_cell(substr($tree['last_modified'],0,16), $tree['id'], '', 'right');
-			form_selectable_cell(get_username($tree['modified_by']), $tree['id'], '', 'right');
+			form_selectable_ecell(get_username($tree['modified_by']), $tree['id'], '', 'right');
 			form_selectable_cell($tree['sites'] > 0 ? number_format_i18n($tree['sites'], -1) : '-', $tree['id'], '', 'right');
 			form_selectable_cell($tree['branches'] > 0 ? number_format_i18n($tree['branches'], -1) : '-', $tree['id'], '', 'right');
 			form_selectable_cell($tree['hosts'] > 0 ? number_format_i18n($tree['hosts'], -1) : '-', $tree['id'], '', 'right');

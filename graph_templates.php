@@ -47,6 +47,12 @@ $actions = [
 // set default action
 set_default_action();
 
+// Reordering template items and removing a template input change stored
+// data, so they must arrive by POST with a CSRF token.
+if (in_array(grv('action'), ['ajax_dnd', 'input_remove'], true)) {
+	csrf_require_post();
+}
+
 switch (grv('action')) {
 	case 'save':
 		form_save();
@@ -1145,6 +1151,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -1458,10 +1466,10 @@ function item() : void {
 			form_alternate_row('', true);
 			?>
 			<td>
-				<a class='linkEditMain' href='<?php print htmle('graph_templates.php?action=input_edit&id=' . $item['id'] . '&graph_template_id=' . grv('id')); ?>'><?php print htmle($item['name']); ?></a>
+				<a class='linkEditMain' href='<?php print htmle('graph_templates.php?action=input_edit&id=' . $item['id'] . '&graph_template_id=' . gfrv('id')); ?>'><?php print htmle($item['name']); ?></a>
 			</td>
 			<td class='right'>
-				<a class='deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('graph_templates.php?action=input_remove&id=' . $item['id'] . '&graph_template_id=' . grv('id') . '&nostate=true'); ?>'></a>
+				<a class='deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('graph_templates.php?action=input_remove&id=' . $item['id'] . '&graph_template_id=' . gfrv('id') . '&nostate=true'); ?>'></a>
 			</td>
 		</tr>
 		<?php
@@ -1482,7 +1490,7 @@ function item() : void {
 		$('#item_ids').find('tr:first').addClass('nodrag').addClass('nodrop');
 		$('#item_ids').tableDnD({
 			onDrop: function(table, row) {
-				loadUrl({url:'graph_templates.php?action=ajax_dnd&id=<?php isrv('id') ? print grv('id') : print 0; ?>&'+$.tableDnD.serialize()});
+				loadUrl({url:'graph_templates.php?action=ajax_dnd&id=<?php print gfrv('id'); ?>&'+$.tableDnD.serialize()});
 			}
 		});
 	});
