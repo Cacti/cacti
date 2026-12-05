@@ -12,6 +12,14 @@
         <testsuite name="CLI coverage">
             <file>Unit/Core/Cli/CactiApplicationTest.php</file>
             <file>Unit/Core/Cli/CactiEntrypointSecurityTest.php</file>
+            <directory>Unit/Console</directory>
+        </testsuite>
+        <testsuite name="Behaviour">
+            <directory>Behaviour/Console</directory>
+        </testsuite>
+        <!-- Runs the scripts against MariaDB; skipped unless CACTI_CONSOLE_DB_* is set. See tests/tools/run_console_coverage.sh. -->
+        <testsuite name="Integration">
+            <directory>integration/Console</directory>
         </testsuite>
     </testsuites>
 </phpunit>

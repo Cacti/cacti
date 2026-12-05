@@ -317,5 +317,10 @@ if [[ -f tests/tools/run_data_query_coverage.sh ]] && grep -Eq "$data_query_file
 	bash tests/tools/run_data_query_coverage.sh "$CACTI_PR_COVERAGE_OUTPUT"
 fi
 
+console_files='^(bin/cacti|cli/(add_device|rebuild_poller_cache)\.php|poller\.php|lib/Console/|tests/(integration/Console/|Helpers/ConsoleProcessCoverage\.php|tools/run_console_coverage\.sh))'
+if [[ -f tests/tools/run_console_coverage.sh ]] && grep -Eq "$console_files" <<< "$changed_paths"; then
+	CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" bash tests/tools/run_console_coverage.sh
+fi
+
 page_request_id_files='^((automation_snmp|automation_templates|cdef|color_templates|data_input|data_queries|data_source_profiles|data_templates|graph_templates|host_templates|managers|tree|user_admin|user_group_admin|vdef)\.php|tests/fixtures/Core/PageRequestIdOutput\.php)$'
 run_php_probe tests/fixtures/Core/PageRequestIdOutput.php "$page_request_id_files" > /dev/null
