@@ -168,6 +168,10 @@ function raise_message($name) {
 function cacti_sizeof($value) {
 	return is_countable($value) ? count($value) : 0;
 }
+// install() checks the prepared vendor tree with this once #8730 is merged.
+function install_validate_vendor_dependencies($base) {
+	return true;
+}
 function replicate_out($id) {
 	return $GLOBALS['cacti_db']['replicate'] ?? true;
 }
