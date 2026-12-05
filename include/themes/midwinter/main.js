@@ -959,8 +959,12 @@ function setThemeColor() {
 
 const _systemColorListener = (e) => { checkThemeColorSetup((e.matches) ? 'dark' : 'light'); };
 
+// matchMedia() returns a new list on every call, and removeEventListener() only
+// reaches the list the listener was added to, so keep one
+const _systemColorMode = window.matchMedia("(prefers-color-scheme: dark)");
+
 function detectSystemColorSetup(state) {
-	const systemColorMode = window.matchMedia("(prefers-color-scheme: dark)");
+	const systemColorMode = _systemColorMode;
 
 	if(state === 'on') {
 		systemColorMode.removeEventListener('change', _systemColorListener);
