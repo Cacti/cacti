@@ -49,10 +49,13 @@ function db_fetch_row_prepared($sql,$params = []) {
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : false;
 }
-function compat_password_verify($password,$hash) {
+function cacti_password_verify_login($password,$hash) {
 	$GLOBALS['verifications']++;
 
 	return password_verify($password,$hash);
+}
+function cacti_password_decoy_hash() {
+	return '$2y$04$' . str_repeat('a',53);
 }
 function cacti_log($message,$output = false,$environ = '',$level = 0) {
 }

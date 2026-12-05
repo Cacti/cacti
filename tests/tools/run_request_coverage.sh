@@ -50,6 +50,9 @@ if [[ -f tests/tools/run_library_regressions.sh ]] && grep -Eq '^lib/(api_data_s
 fi
 
 run_php_probe tests/fixtures/Core/Auth/BoundaryContracts.php '^(auth_changepassword\.php|include/global\.php|lib/auth\.php|package_import\.php|tests/fixtures/Core/Auth/BoundaryContracts\.php)'
+run_php_probe tests/fixtures/Core/CompatPasswordMatrix.php '^(lib/auth\.php|tests/fixtures/Core/CompatPasswordMatrix\.php)'
+run_php_probe tests/fixtures/Core/LoginWorkMatrix.php '^(lib/auth\.php|lib/Auth/LocalAuthLoginProvider\.php|tests/fixtures/Core/LoginWorkMatrix\.php)'
+run_php_probe tests/fixtures/Core/LocalAuthDecoyCoverage.php '^(lib/auth\.php|lib/Auth/LocalAuthLoginProvider\.php|tests/fixtures/Core/LocalAuthDecoy)'
 run_php_probe tests/fixtures/Core/DataDebugView.php '^((data_debug|lib/dsdebug)\.php|tests/fixtures/Core/DataDebugView\.php)$'
 
 run_php_probe tests/fixtures/Core/ScriptSubstitutionMatrix.php '^(lib/functions\.php|tests/fixtures/Core/ScriptSubstitutionMatrix\.php)'
