@@ -12,6 +12,7 @@ on:
       - 'lib/auth.php'
       - 'lib/csrf.php'
       - 'lib/Csrf/**'
+      - 'tests/Behaviour/Csrf/**'
       - 'tests/phpunit-csrf-coverage.xml'
       - 'tests/Unit/Security/Csrf/**'
   pull_request:
@@ -25,6 +26,7 @@ on:
       - 'lib/auth.php'
       - 'lib/csrf.php'
       - 'lib/Csrf/**'
+      - 'tests/Behaviour/Csrf/**'
       - 'tests/phpunit-csrf-coverage.xml'
       - 'tests/Unit/Security/Csrf/**'
   workflow_dispatch:
@@ -71,6 +73,9 @@ jobs:
             --coverage \
             --coverage-text \
             --min=100
+
+      - name: Run the behaviour scenarios
+        run: include/vendor/bin/pest --configuration=tests/phpunit-csrf-coverage.xml --testsuite=Behaviour
 
       - name: Enforce mutation score
         env:
