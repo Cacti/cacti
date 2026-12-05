@@ -30,46 +30,54 @@ final readonly class TokenManager {
 	/** The version field every issued token starts with. */
 	public const string VERSION = 'ct1';
 
-	/** Seconds a token stays valid; csrf-magic used the same value. */
-	public const int DEFAULT_LIFETIME = 7200; // @pest-mutate-ignore: IncrementInteger,DecrementInteger
+	/**
+	 * Seconds a session keeps accepting pre-upgrade tokens after its first
+	 * request on this code; csrf-magic tokens expired after the same time.
+	 */
+	public const int UPGRADE_WINDOW = 7200;
 
 	/**
 	 * Seconds a token's issue time may lie ahead of this server's clock.  Web
 	 * nodes sharing database sessions do not keep identical time.
 	 */
-	public const int CLOCK_SKEW = 60; // @pest-mutate-ignore: IncrementInteger,DecrementInteger
+	public const int CLOCK_SKEW = 60;
 
-	/** The longest lifetime accepted: one week. */
-	public const int MAX_LIFETIME = 604800; // @pest-mutate-ignore: IncrementInteger,DecrementInteger
+	/** The longest maximum age accepted: one week. */
+	public const int MAX_AGE_LIMIT = 604800;
 
-	private const int TIME_BYTES = 8; // @pest-mutate-ignore: IncrementInteger,DecrementInteger
+	private const int TIME_BYTES = 8;
 
-	private const int MAC_BYTES = 32; // @pest-mutate-ignore: IncrementInteger,DecrementInteger
+	private const int MAC_BYTES = 32;
 
 	private const string MAC_ALGORITHM = 'sha256';
 
 	/**
-	 * @param SessionSecretStore $store    Where the session secret lives.
-	 * @param int                $lifetime Seconds a token stays valid.
-	 * @param Clock              $clock    The time source.
+	 * By default a token is valid for the life of its session: a tab that
+	 * navigates only by AJAX keeps the token it loaded, so a time limit would
+	 * break it.  Rotation and the end of the session retire tokens instead.
 	 *
-	 * @throws InvalidTokenLifetime When $lifetime is outside 1..MAX_LIFETIME.
+	 * @param SessionSecretStore $store  Where the session secret lives.
+	 * @param int|null           $maxAge Seconds a token stays valid, or null for
+	 *                                   no time limit.
+	 * @param Clock              $clock  The time source.
+	 *
+	 * @throws InvalidTokenLifetime When $maxAge is outside 1..MAX_AGE_LIMIT.
 	 */
 	public function __construct(
 		private SessionSecretStore $store,
-		private int $lifetime = self::DEFAULT_LIFETIME,
+		private ?int $maxAge = null,
 		private Clock $clock = new SystemClock(),
 	) {
-		if ($lifetime < 1 || $lifetime > self::MAX_LIFETIME) {
-			throw InvalidTokenLifetime::fromSeconds($lifetime);
+		if ($maxAge !== null && ($maxAge < 1 || $maxAge > self::MAX_AGE_LIMIT)) {
+			throw InvalidTokenLifetime::fromSeconds($maxAge);
 		}
 	}
 
 	/**
-	 * @return int Seconds a token stays valid.
+	 * @return int|null Seconds a token stays valid, or null for no time limit.
 	 */
-	public function lifetime(): int {
-		return $this->lifetime;
+	public function maxAge(): ?int {
+		return $this->maxAge;
 	}
 
 	/**
@@ -83,22 +91,25 @@ final readonly class TokenManager {
 		$now = $this->clock->now();
 
 		// The first token a pre-upgrade session sees starts its window.
-		$this->store->preUpgradeValue($intent, $now, $this->lifetime);
+		$this->store->preUpgradeValue($intent, $now, self::UPGRADE_WINDOW);
 
 		$payload = pack('J', $now) . $this->mac($this->store->secret(), $intent, $now);
 		$mask    = random_bytes(self::TIME_BYTES + self::MAC_BYTES);
 
 		// The halves are interchangeable (XOR is symmetric), so their order is
 		// a convention, not a check.
-		return self::VERSION . '.' . Base64Url::encode($mask . ($payload ^ $mask)); // @pest-mutate-ignore: ConcatSwitchSides
+		$masked = $mask . ($payload ^ $mask); // @pest-mutate-ignore: ConcatSwitchSides
+
+		return self::VERSION . '.' . Base64Url::encode($masked);
 	}
 
 	/**
 	 * @param string $intent What the token must have been issued for.
 	 * @param string $token  The submitted value.
 	 *
-	 * @return bool True only for an unexpired token issued for $intent in this
-	 *              session, or a pre-upgrade token inside the upgrade window.
+	 * @return bool True only for a token issued for $intent in this session
+	 *              (and within the maximum age, when one is set), or a
+	 *              pre-upgrade token inside the upgrade window.
 	 */
 	public function isValid(string $intent, string $token): bool {
 		return match (TokenFormat::detect($token)) {
@@ -130,7 +141,7 @@ final readonly class TokenManager {
 		$issued  = unpack('J', $payload)[1]; // @phpstan-ignore offsetAccess.nonOffsetAccessible (the length check above guarantees 8 bytes)
 		$now     = $this->clock->now();
 
-		if ($issued > $now + self::CLOCK_SKEW || $now - $issued >= $this->lifetime) {
+		if ($issued > $now + self::CLOCK_SKEW || ($this->maxAge !== null && $now - $issued >= $this->maxAge)) {
 			return false;
 		}
 
@@ -142,15 +153,15 @@ final readonly class TokenManager {
 	 * session value XORed with a random key, the key repeated to the value's
 	 * length, after a hex filler field that held no information.
 	 *
-	 * Removal: a session accepts these for one lifetime after its first request
-	 * on this code, and sessions created afterwards never hold the value they
+	 * Removal: a session accepts these for UPGRADE_WINDOW seconds after its
+	 * first request on this code, and sessions created afterwards never hold the value they
 	 * need.  Drop this method, TokenFormat::PreUpgrade and the pre-upgrade keys
 	 * of SessionSecretStore in the first release after the one that ships this
 	 * class; a session that idles across both upgrades gets one csrf_timeout
 	 * reload, as an expired token always has.
 	 */
 	private function isValidPreUpgrade(string $intent, string $token): bool {
-		$expected = $this->store->preUpgradeValue($intent, $this->clock->now(), $this->lifetime);
+		$expected = $this->store->preUpgradeValue($intent, $this->clock->now(), self::UPGRADE_WINDOW);
 
 		[, $key, $masked] = explode('.', $token);
 

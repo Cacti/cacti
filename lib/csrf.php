@@ -22,6 +22,8 @@
  +-------------------------------------------------------------------------+
 */
 
+use Cacti\Csrf\Clock;
+use Cacti\Csrf\SystemClock;
 use Cacti\Csrf\TokenFormat;
 use Cacti\Csrf\TokenManager;
 
@@ -51,19 +53,19 @@ final class CactiCsrfGuard {
 	 * plugin to say which one it posts, so every token is minted and checked
 	 * under this id.
 	 */
-	public const INTENTION_GLOBAL = 'cacti';
+	public const string INTENTION_GLOBAL = 'cacti';
 
 	/**
 	 * The POST field name.  Third-party plugins read and write this name, so
 	 * it is a compatibility contract and must not change.
 	 */
-	public const INPUT_NAME = '__csrf_magic';
+	public const string INPUT_NAME = '__csrf_magic';
 
 	/**
 	 * csrf-magic's default hash.  It never set csrf_conf('hash'), so every
 	 * token Cacti ever issued used sha1.
 	 */
-	private const LEGACY_HASH = 'sha1';
+	private const string LEGACY_HASH = 'sha1';
 
 	/** The token manager, or null while the guard is disabled. */
 	private readonly ?TokenManager $manager;
@@ -82,12 +84,14 @@ final class CactiCsrfGuard {
 	 *                                        tokens minted by csrf-magic.  Empty disables that fallback.
 	 * @param int               $legacyExpiry Seconds a csrf-magic token stays acceptable,
 	 *                                        matching csrf-magic's configured expiry.
+	 * @param Clock             $clock        The time source for that expiry.
 	 */
 	public function __construct(
 		?TokenManager $manager = null,
 		bool $enabled = true,
 		private readonly string $legacySecret = '',
-		private readonly int $legacyExpiry = 7200
+		private readonly int $legacyExpiry = 7200,
+		private readonly Clock $clock = new SystemClock()
 	) {
 		$this->manager = $enabled ? $manager : null;
 	}
@@ -261,7 +265,7 @@ final class CactiCsrfGuard {
 
 		[, $hash, $time] = $parts;
 
-		if (time() >= (int) $time + $this->legacyExpiry) { // @pest-mutate-ignore: RemoveIntegerCast
+		if ($this->clock->now() >= (int) $time + $this->legacyExpiry) { // @pest-mutate-ignore: RemoveIntegerCast
 			return false;
 		}
 

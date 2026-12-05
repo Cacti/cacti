@@ -28,10 +28,8 @@ require_once(CACTI_PATH_LIBRARY . '/csrf.php');
  * The process-wide CSRF guard.
  *
  * Built on first use.  The CLI has no request to protect.  The token secret
- * lives in the PHP session; include/global.php has normally started it, and
- * one is started here otherwise.  A web request that still has no session
- * stops here rather than continue unprotected; only an explicit installer
- * request may run without one.
+ * lives in the PHP session, which is started here if include/global.php has
+ * not.  Every web request requires a session before it can proceed.
  *
  * @return CactiCsrfGuard The shared guard instance.
  */
@@ -53,24 +51,17 @@ function csrf_guard() : CactiCsrfGuard {
 	}
 
 	if (session_status() !== PHP_SESSION_ACTIVE) {
-		if (!defined('IN_CACTI_INSTALL')) {
-			$message = 'FATAL: CSRF protection is unavailable because no PHP session is active. Check the PHP session configuration and reload this page.';
+		$message = 'FATAL: CSRF protection is unavailable because no PHP session is active. Check the PHP session configuration and reload this page.';
 
-			cacti_log($message, false, 'CSRF');
-			http_response_code(500);
-			print $message;
+		cacti_log($message, false, 'CSRF');
+		http_response_code(500);
+		print $message;
 
-			exit(1);
-		}
-
-		cacti_log('WARNING: no PHP session is active during installation, so CSRF validation is disabled for this request', false, 'CSRF');
-
-		$guard = new CactiCsrfGuard(null, false);
-
-		return $guard;
+		exit(1);
 	}
 
-	$manager = new Cacti\Csrf\TokenManager(new Cacti\Csrf\SessionSecretStore(), Cacti\Csrf\TokenManager::DEFAULT_LIFETIME);
+	// No maximum age: a token lives as long as its session, until rotation.
+	$manager = new Cacti\Csrf\TokenManager(new Cacti\Csrf\SessionSecretStore());
 
 	/* Read-only on purpose.  csrf_get_secret() mints and persists a secret when
 	   none exists, and the grace window must not create the very file phase 2

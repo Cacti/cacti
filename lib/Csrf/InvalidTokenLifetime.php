@@ -17,13 +17,13 @@ declare(strict_types = 1);
 namespace Cacti\Csrf;
 
 /**
- * A token lifetime that cannot work was configured.
+ * A token maximum age that cannot work was configured.
  */
 final class InvalidTokenLifetime extends \InvalidArgumentException implements CsrfException {
 	/**
-	 * @param int $lifetime The rejected lifetime in seconds.
+	 * @param int $lifetime The rejected maximum age in seconds.
 	 */
 	public static function fromSeconds(int $lifetime): self {
-		return new self(sprintf('A CSRF token lifetime must be between one second and one week, %d given', $lifetime));
+		return new self(sprintf('A CSRF token maximum age must be between one second and one week, %d given', $lifetime));
 	}
 }

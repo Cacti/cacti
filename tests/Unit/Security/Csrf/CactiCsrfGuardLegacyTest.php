@@ -258,3 +258,26 @@ test('a malformed legacy token is rejected however long the legacy expiry is', f
 	expect($guard->validate('sid:not-hex,1'))->toBeFalse()
 		->and($guard->validate('sid:' . str_repeat('A', 40) . ',1'))->toBeFalse();
 });
+
+test('legacy expiry is measured with the injected clock', function () {
+	csrf_test_start_session();
+
+	$_SESSION = [];
+
+	$clock = new class() implements Cacti\Csrf\Clock {
+		public int $now = 2_000_000_000;
+
+		public function now() : int {
+			return $this->now;
+		}
+	};
+
+	$guard = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true, CSRF_TEST_SECRET, 7200, $clock);
+	$token = csrf_test_forge_legacy(session_id(), 2_000_000_000, CSRF_TEST_SECRET);
+
+	$clock->now += 7199;
+	expect($guard->validate($token))->toBeTrue();
+
+	$clock->now += 1;
+	expect($guard->validate($token))->toBeFalse();
+});

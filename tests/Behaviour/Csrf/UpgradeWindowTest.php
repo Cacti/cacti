@@ -40,7 +40,7 @@ function csrf_bdd_upgrade_clock() : Clock {
 test('a form submitted from a page opened before the upgrade is still accepted', function () {
 	// Given a session that holds a token from before the upgrade
 	$_SESSION = [SessionSecretStore::PRE_UPGRADE_KEY => ['cacti' => CSRF_BDD_UPGRADE_STORED]];
-	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), 7200, csrf_bdd_upgrade_clock()));
+	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), null, csrf_bdd_upgrade_clock()));
 
 	// When the first request after the upgrade submits the old page's form
 	$accepted = $guard->validate(CSRF_BDD_UPGRADE_TOKEN);
@@ -53,7 +53,7 @@ test('a page opened before the upgrade is refused once the upgrade window has cl
 	// Given a session that holds a token from before the upgrade
 	$_SESSION = [SessionSecretStore::PRE_UPGRADE_KEY => ['cacti' => CSRF_BDD_UPGRADE_STORED]];
 	$clock    = csrf_bdd_upgrade_clock();
-	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), 7200, $clock));
+	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), null, $clock));
 
 	// And the user loaded a page after the upgrade
 	$guard->token();
@@ -71,7 +71,7 @@ test('a page opened before the upgrade is refused once the upgrade window has cl
 test('a session that started after the upgrade never accepts the old token format', function () {
 	// Given a session created after the upgrade
 	$_SESSION = [];
-	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), 7200, csrf_bdd_upgrade_clock()));
+	$guard    = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), null, csrf_bdd_upgrade_clock()));
 	$guard->token();
 
 	// When a value in the old format is submitted

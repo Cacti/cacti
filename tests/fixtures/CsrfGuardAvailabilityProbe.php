@@ -24,7 +24,7 @@ define('CACTI_WEB', true);
 define('CACTI_CSRF_SECRET', '');
 define('POLLER_VERBOSITY_DEBUG', 5);
 
-if ($mode === 'installer') {
+if ($mode === 'installer' || $mode === 'installer-session') {
 	define('IN_CACTI_INSTALL', 1);
 }
 
