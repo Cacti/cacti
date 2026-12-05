@@ -56,6 +56,7 @@ test('a process that does not run PHP is not the registrant', function () {
 
 test('an unreadable identity is left to the caller', function () {
 	expect(results()['no_identity'])->toBeNull()
+		->and(results()['start_after_uptime'])->toBeNull()
 		->and(results()['no_stat'])->toBeNull()
 		->and(results()['invalid_pid'])->toBeFalse();
 });

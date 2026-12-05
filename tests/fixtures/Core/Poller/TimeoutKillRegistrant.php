@@ -128,6 +128,8 @@ try {
 	mkdir("$proc/107", 0700, true);
 	/* PHP upgraded under a running task: the kernel marks the replaced executable as deleted */
 	fake_process($proc, 109, 900, '/usr/bin/php8.2 (deleted)', "/usr/bin/php8.2\0-q\0/var/www/html/cacti/poller_boost.php\0");
+	/* a container whose uptime is virtualized while start times count from the host's boot */
+	fake_process($proc, 110, -50, '/usr/bin/php8.2', "/usr/bin/php8.2\0-q\0/var/www/html/cacti/poller_boost.php\0");
 	fake_process($proc, 108, 299, '/usr/bin/php8.2', "/usr/bin/php8.2\0-q\0/var/www/html/cacti/poller_boost.php\0");
 
 	$cases = [
@@ -140,6 +142,7 @@ try {
 		'no_stat' => [107, 600, $proc],
 		'within_slack' => [108, 300.5, $proc],
 		'exe_replaced' => [109, 600, $proc],
+		'start_after_uptime' => [110, 600, $proc],
 		'invalid_pid' => ['1x', 600, $proc],
 	];
 
