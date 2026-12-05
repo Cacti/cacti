@@ -425,3 +425,14 @@ test('preflight rejects a composer.lock written for a different composer.json', 
 	file_put_contents($this->preflightRoot . '/composer.lock', json_encode(['content-hash' => md5('other'), 'packages' => [['name' => 'test/package', 'version' => '1.0']]]));
 	expect((new DependencyPreflight($this->preflightRoot))->errors())->toBe(['composer.lock is out of date with composer.json. Run composer update --lock and cli/prepare_install.sh.']);
 });
+
+test('preflight treats PHP platform packages and replaced or provided names as locked', function (array $require, array $package) {
+	file_put_contents($this->preflightRoot . '/composer.json', json_encode(['config' => ['platform' => ['php' => '8.3.0']], 'require' => ['php' => '^8.3', 'test/package' => '^1.0'] + $require]));
+	preflight_write_lock($this->preflightRoot, [['name' => 'test/package', 'version' => '1.0'] + $package]);
+	expect((new DependencyPreflight($this->preflightRoot))->errors())->toBe([]);
+})->with([
+	'64-bit, IPv6 and ZTS PHP'  => [['php-64bit' => '*', 'php-ipv6' => '*', 'php-zts' => '*', 'hhvm' => '*'], []],
+	'replaced by a locked package' => [['other/replaced' => '^1.0'], ['replace' => ['other/replaced' => 'self.version']]],
+	'provided by a locked package' => [['other/provided' => '^1.0'], ['provide' => ['Other/Provided' => '1.0']]],
+]);
+

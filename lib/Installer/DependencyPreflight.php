@@ -105,10 +105,20 @@ final readonly class DependencyPreflight {
 			$errors[] = 'composer.lock is out of date with composer.json. Run composer update --lock and cli/prepare_install.sh.';
 		}
 
-		$locked = array_map('strtolower', array_column($lock['packages'], 'name'));
+		// A locked package also satisfies the names it replaces or provides.
+		$locked = [];
+
+		foreach ($lock['packages'] as $package) {
+			foreach ([[$package['name'] => true], $package['replace'] ?? [], $package['provide'] ?? []] as $names) {
+				foreach (array_keys(is_array($names) ? $names : []) as $name) {
+					$locked[strtolower((string) $name)] = true;
+				}
+			}
+		}
 
 		foreach (array_keys($manifest['require']) as $name) {
-			if (!preg_match('/^(php|(ext|lib|composer)-.*)$/i', $name) && !in_array(strtolower($name), $locked, true)) {
+			// Platform packages, such as php-64bit or ext-json, are not in the lock.
+			if (!preg_match('/^(php|php-.*|hhvm|(ext|lib|composer)-.*)$/i', $name) && !isset($locked[strtolower($name)])) {
 				$errors[] = 'composer.lock does not lock ' . $name . ', which composer.json requires. Run composer update --lock and cli/prepare_install.sh.';
 			}
 		}
