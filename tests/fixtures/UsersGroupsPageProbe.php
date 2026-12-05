@@ -31,6 +31,7 @@ $scenarios = array(
 	'user-group-form', 'user-legacy-realms', 'group-legacy-realms',
 	'group-remove', 'group-settings', 'group-header', 'group-edit-hook',
 	'group-policy-get', 'group-policy-post', 'group-member-removed',
+	'group-reset-host', 'group-reset-graph', 'group-reset-template', 'group-reset-tree', 'group-reset-perm-remove',
 );
 
 $scenario = $argv[1] ?? '';
@@ -444,6 +445,41 @@ switch ($scenario) {
 		check(count(calls('user_group')), $post ? 0 : 1, 'the group list');
 
 		break;
+	case 'group-reset-host':
+	case 'group-reset-graph':
+	case 'group-reset-template':
+	case 'group-reset-tree':
+	case 'group-reset-perm-remove':
+		// a group permission change resets the members' cached permissions
+		// before the page redirects, so it applies at once
+		$_POST = array('chk_12' => 'on');
+
+		verdict(function () {
+			$order = array();
+
+			foreach ($GLOBALS['fixture_calls'] as $call) {
+				if ($call[0] === 'header') {
+					$order[] = 'redirect';
+				} elseif ($call[0] === 'reset_group_perms') {
+					$order[] = (int) $call[1];
+				}
+			}
+
+			check($order, array(4, 'redirect'), 'the group reset before the redirect');
+		});
+
+		if ($scenario === 'group-reset-perm-remove') {
+			$GLOBALS['fixture_request'] = array('group_id' => 4, 'id' => 12, 'type' => 'graph');
+			slice('user_group_admin.php', 'perm_remove');
+			perm_remove();
+		} else {
+			$key = 'associate_' . substr($scenario, strlen('group-reset-'));
+
+			$GLOBALS['fixture_request'] = array($key => '1', 'drp_action' => '1', 'id' => 4);
+			region('user_group_admin.php', "/isset_request_var\\('" . $key . "'\\)\\) \\{\\n(\\t\\tforeach .*?\\n\\t\\texit;\\n)/s");
+		}
+
+		break;
 	case 'group-member-removed':
 		// a user added to or removed from a group has the group's cached
 		// permissions cleared at once
@@ -483,6 +519,7 @@ switch ($scenario) {
 		break;
 }
 
-if (strpos($scenario, 'referer-') !== 0) {
+// a verdict scenario prints its own result
+if (strpos($scenario, 'referer-') !== 0 && $scenario !== 'group-reset-perm-remove') {
 	print json_encode(array('scenario' => $scenario, 'passed' => true)) . "\n";
 }

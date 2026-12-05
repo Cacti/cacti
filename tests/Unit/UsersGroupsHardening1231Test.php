@@ -52,4 +52,5 @@ test('the user, group, domain, profile and password-change pages behave as harde
 	'user-group-form', 'user-legacy-realms', 'group-legacy-realms',
 	'group-remove', 'group-settings', 'group-header', 'group-edit-hook',
 	'group-policy-get', 'group-policy-post', 'group-member-removed',
+	'group-reset-host', 'group-reset-graph', 'group-reset-template', 'group-reset-tree', 'group-reset-perm-remove',
 ));
