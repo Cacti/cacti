@@ -1566,6 +1566,12 @@ function cache_in_path($path, $type, $recursive = true) {
 		if (empty($last_md5) || $last_md5 != $curr_md5) {
 			cacti_log('Type:' . $type . ', Path:' . $path . ', Last MD5:' . $last_md5 . ', Curr MD5:' . $curr_md5, false, 'REPLICATE', POLLER_VERBOSITY_MEDIUM);
 			cacti_log("NOTE: Detecting Resource Change.  Updating Resource Cache for '$path'", false, 'REPLICATE');
+
+			/**
+			 * An entry whose save fails is logged and skipped, and the marker is
+			 * held back so the next scan retries it.  The retry is cheap: files
+			 * whose cached checksum already matches are not written again.
+			 */
 			if (!update_db_from_path($path, $type, $recursive)) {
 				return;
 			}
@@ -1630,7 +1636,7 @@ function cache_in_path($path, $type, $recursive = true) {
  * @param string $type The patch types being cached.
  * @param bool $recursive Should the path be scanned recursively.
  *
- * @return bool Whether all eligible files were saved.
+ * @return (bool) false when an entry must be retried on the next scan
  */
 function update_db_from_path($path, $type, $recursive = true) {
 	global $config;
@@ -1641,6 +1647,8 @@ function update_db_from_path($path, $type, $recursive = true) {
 		$pobject = dir($path);
 
 		if ($pobject === false) {
+			cacti_log("WARNING: Unable to open directory '$path' for the resource cache", false, 'REPLICATE');
+
 			return false;
 		}
 
@@ -1703,8 +1711,26 @@ function update_db_from_path($path, $type, $recursive = true) {
 	return true;
 }
 
-/** Save the resource checksum and payload from the same successful read. */
+/**
+ * poller_cache_resource_file - store one resource and its checksum from the
+ *   same read.  An entry that is not readable is logged and skipped;
+ *   md5sum_path() leaves it out of the directory checksum too, so it is cached
+ *   once the checksum changes when it becomes readable.  A row whose checksum
+ *   already matches is not written again.
+ *
+ * @param  (string) $path          - The file to store
+ * @param  (string) $relative_path - The path of the file below the Cacti base path
+ * @param  (string) $type          - The resource type being cached
+ *
+ * @return (bool) false when the entry must be retried on the next scan
+ */
 function poller_cache_resource_file($path, $relative_path, $type) {
+	if (!is_readable($path)) {
+		cacti_log("WARNING: Unable to read '$path' into the resource cache", false, 'REPLICATE');
+
+		return true;
+	}
+
 	$contents = file_get_contents($path);
 
 	if ($contents === false) {
@@ -1713,14 +1739,31 @@ function poller_cache_resource_file($path, $relative_path, $type) {
 		return false;
 	}
 
-	return db_execute_prepared('INSERT INTO poller_resource_cache
+	$md5sum = md5($contents); // NOSONAR: change-detection checksum of the file contents, not a security control
+
+	$cached = db_fetch_cell_prepared('SELECT md5sum
+		FROM poller_resource_cache
+		WHERE `path` = ?',
+		array($relative_path));
+
+	if ($cached === $md5sum) {
+		return true;
+	}
+
+	$saved = db_execute_prepared('INSERT INTO poller_resource_cache
 		(path, resource_type, md5sum, update_time, attributes, contents)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE resource_type = VALUES(resource_type), md5sum = VALUES(md5sum),
 			update_time = VALUES(update_time), attributes = VALUES(attributes), contents = VALUES(contents)',
-		array($relative_path, $type, md5($contents), date('Y-m-d H:i:s'), fileperms($path) ?: 33188, base64_encode($contents)),
+		array($relative_path, $type, $md5sum, date('Y-m-d H:i:s'), fileperms($path) ?: 33188, base64_encode($contents)),
 		true
 	) !== false;
+
+	if (!$saved) {
+		cacti_log("WARNING: Unable to save '$path' into the resource cache", false, 'REPLICATE');
+	}
+
+	return $saved;
 }
 
 /**
@@ -1749,7 +1792,12 @@ function resource_cache_out($type, $path) {
 
 		if (cacti_sizeof($entries)) {
 			foreach($entries as $e) {
-				if (should_ignore_from_replication($e['path'])) {
+				if ($e['path'] === null || $e['path'] === '' || should_ignore_from_replication($e['path'])) {
+					continue;
+				}
+
+				// Earlier releases stored unreadable source files with an empty checksum and no contents.
+				if ($e['md5sum'] === null || $e['md5sum'] === '') {
 					continue;
 				}
 
@@ -1779,7 +1827,7 @@ function resource_cache_out($type, $path) {
 							array($e['id']), '', true, $remote_db_cnn_id);
 						$contents = is_string($encoded) ? base64_decode($encoded, true) : false;
 
-						if ($contents === false || md5($contents) !== $e['md5sum']) {
+						if ($contents === false || md5($contents) !== $e['md5sum']) { // NOSONAR: content checksum, not a security control
 							cacti_log("WARNING: Unable to verify cached contents for '$mypath'", false, 'REPLICATE');
 
 							continue;
@@ -1899,6 +1947,7 @@ function md5sum_path($path, $recursive = true) {
 				continue;
 			}
 
+			// An entry that cannot be read is logged and left out of the checksum, so it cannot stop the rest of the tree from replicating.
 			if (is_dir($path . DIRECTORY_SEPARATOR . $entry) && $recursive) {
 				$hash = md5sum_path($path . DIRECTORY_SEPARATOR . $entry, $recursive);
 			} elseif (is_dir($path . DIRECTORY_SEPARATOR . $entry)) {
@@ -1907,15 +1956,13 @@ function md5sum_path($path, $recursive = true) {
 			} elseif (is_readable($path . DIRECTORY_SEPARATOR . $entry)) {
 				$hash = md5_file($path . DIRECTORY_SEPARATOR . $entry);
 			} else {
-				cacti_log('WARNING: Unable to read file ' . $path . DIRECTORY_SEPARATOR . $entry . ' into Cacti resource cache.', false, 'REPLICATE');
-				$pobject->close();
-				return false;
+				cacti_log('WARNING: Unable to read file \'' . $path . DIRECTORY_SEPARATOR . $entry . '\' into Cacti resource cache.', false, 'REPLICATE');
+				continue;
 			}
 
 			if ($hash === false) {
-				cacti_log('WARNING: Unable to calculate resource checksum for ' . $path . DIRECTORY_SEPARATOR . $entry . '.', false, 'REPLICATE');
-				$pobject->close();
-				return false;
+				cacti_log('WARNING: Unable to calculate resource checksum for \'' . $path . DIRECTORY_SEPARATOR . $entry . '\'.', false, 'REPLICATE');
+				continue;
 			}
 
 			$filemd5s[] = $hash;
