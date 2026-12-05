@@ -140,6 +140,10 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/DataCollection/Snmp/SnmpWalkEmptyOidTest.php Unit/DataCollection/Snmp/SnmpFormatAgentTest.php --colors=never
 
+    - name: Run network actions, locked sign-in, report redirect, device delete and export regressions
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Regression/ --colors=never
+
   javascript-contracts:
     name: JavaScript contracts
     runs-on: ubuntu-22.04

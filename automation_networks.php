@@ -382,7 +382,7 @@ function form_actions() {
 	}
 
 	/* setup some variables */
-	$networks_list = ''; $i = 0;
+	$networks_list = '';
 
 	/* loop through each of the device types selected on the previous page and get more info about them */
 	foreach ($_POST as $var => $val) {
@@ -398,10 +398,8 @@ function form_actions() {
 			}
 
 			$networks_list .= '<li>' . html_escape($networks_info['name']) . '</li>';
-			$networks_array[$i] = $matches[1];
+			$networks_array[] = $matches[1];
 		}
-
-		$i++;
 	}
 
 	top_header();
