@@ -275,6 +275,23 @@ test('the status line character classes stop at their exact boundaries', functio
 	'a blank CRLF line after status'  => ["1700000060\nOK\r\n\r\n", null],
 ]);
 
+// PRINT text may also hold tabs and UTF-8 characters, so neither may sit directly
+// before an OK. A PNG ends in its fixed IEND checksum, whose last byte 0x82 is a
+// UTF-8 continuation byte that does not complete a character.
+test('a tab or a complete UTF-8 character before OK is PRINT text, not a status', function (string $stdout, ?array $expected) {
+	expect(rrdtool_reply_status($stdout))->toBe($expected);
+})->with([
+	'tab before OK'                    => ["1.000000\tOK\n", null],
+	'tab before a getrusage status'    => ["1.000000\tOK u:0.00 s:0.00 r:0.00\n", null],
+	'two-byte UTF-8 letter before OK'  => ["caf\xC3\xA9OK\n", null],
+	'three-byte UTF-8 sign before OK'  => ["1.00 \xE2\x82\xACOK\n", null],
+	'four-byte UTF-8 symbol before OK' => ["\xF0\x9F\x98\x80OK\n", null],
+	'PNG checksum before OK'           => ["IEND\xaeB`\x82OK\n", ['OK', 8]],
+	'continuation byte after a letter' => ["\xC3\xA9\x82OK\n", ['OK', 3]],
+	'lead byte with no continuation'   => ["\xC3OK\n", ['OK', 1]],
+	'status after a UTF-8 PRINT line'  => ["caf\xC3\xA9\nOK u:0.00 s:0.00 r:0.00\n", ['OK u:0.00 s:0.00 r:0.00', 6]],
+]);
+
 test('a Windows-shaped reply split at any byte is complete only at its last byte', function (string $reply, array $expected) {
 	// A Windows pipe read returns only what PeekNamedPipe reports as available,
 	// so a reply can arrive cut at any byte.

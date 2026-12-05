@@ -966,8 +966,10 @@ function rrdtool_process_restart(object $process) : bool {
  * is read as the next command's reply.
  *
  * OK may directly follow binary image data, which has no newline before it,
- * so it is only rejected when a printable character precedes it. ERROR is
- * printed in place of any output, so it must start a line.
+ * so it is only rejected when PRINT text could precede it: a printable ASCII
+ * character, a tab, or a complete UTF-8 character. A PNG ends in its fixed
+ * IEND checksum, whose last byte 0x82 does not complete a UTF-8 character.
+ * ERROR is printed in place of any output, so it must start a line.
  *
  * @param string $stdout Reply bytes read so far
  *
@@ -975,7 +977,7 @@ function rrdtool_process_restart(object $process) : bool {
  *                                       or null while the reply is incomplete
  */
 function rrdtool_reply_status(string $stdout) : ?array {
-	if (!preg_match('/(?:(?<![\x20-\x7E])OK(?: u:[\x20-\x7E]*)?|(?:\A|(?<=\n))ERROR:[^\r\n]*)(?=\r?\n\z)/', $stdout, $matches, PREG_OFFSET_CAPTURE)) {
+	if (!preg_match('/(?:(?<![\t\x20-\x7E])(?<![\xC2-\xDF][\x80-\xBF])(?<![\xE0-\xEF][\x80-\xBF]{2})(?<![\xF0-\xF4][\x80-\xBF]{3})OK(?: u:[\x20-\x7E]*)?|(?:\A|(?<=\n))ERROR:[^\r\n]*)(?=\r?\n\z)/', $stdout, $matches, PREG_OFFSET_CAPTURE)) {
 		return null;
 	}
 
