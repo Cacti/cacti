@@ -266,7 +266,7 @@ final readonly class DependencyPreflight {
 		}
 		ksort($relevant);
 
-		return md5((string) json_encode($relevant, 0));
+		return md5((string) json_encode($relevant, 0)); // NOSONAR Composer defines content-hash as MD5; it identifies the lock and protects nothing
 	}
 
 	/** @return array<string, mixed>|null */
