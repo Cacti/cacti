@@ -1897,6 +1897,20 @@ $settings['queue'] = [
 			86400 => __('%d Day', 1)
 		]
 	],
+	'queue_max_payload_bytes' => [
+		'friendly_name' => __('Maximum Message Size'),
+		'description'   => __('The largest encoded message body that producers may queue and workers will decode.'),
+		'method'        => 'drop_array',
+		'default'       => '262144',
+		'array'         => [
+			65536    => __('%d KBytes', 64),
+			262144   => __('%d KBytes', 256),
+			1048576  => __('%d MBytes', 1),
+			4194304  => __('%d MBytes', 4),
+			16777216 => __('%d MBytes', 16),
+			67108864 => __('%d MBytes', 64)
+		]
+	],
 	'queue_completed_retention_days' => [
 		'friendly_name' => __('Completed Message Retention'),
 		'description'   => __('The number of days completed database messages are retained.'),

@@ -12296,6 +12296,19 @@ msgid "The default number of seconds a database message remains reserved."
 msgstr ""
 
 #: include/global_settings.php
+msgid "Maximum Message Size"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The largest encoded message body that producers may queue and workers will decode."
+msgstr ""
+
+#: include/global_settings.php
+#, php-format
+msgid "%d KBytes"
+msgstr ""
+
+#: include/global_settings.php
 msgid "Completed Message Retention"
 msgstr ""
 

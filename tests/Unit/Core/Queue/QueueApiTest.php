@@ -312,6 +312,63 @@ it('enforces database payload limits when a custom serializer bypasses the broke
 	expect(fn () => $transport->send($envelope))->toThrow(LengthException::class);
 });
 
+it('never lets a producer ask for more than consumers will decode', function () {
+	$GLOBALS['cacti_queue_test_settings']['queue_max_payload_bytes'] = '2048';
+
+	api_queue_publish('reports.generate', ['n' => 1], ['max_payload_bytes' => 1048576]);
+
+	expect(api_queue_stamp($this->transport->sent[0])->maxPayloadBytes())->toBe(2048)
+		->and(fn () => api_queue_publish('reports.generate', ['value' => str_repeat('x', 4096)], ['max_payload_bytes' => 1048576]))
+		->toThrow(LengthException::class, 'exceeds the 2048 byte limit');
+});
+
+it('uses the consumer payload limit as the producer default and keeps a smaller producer limit', function (string $setting, array $options, int $limit) {
+	$GLOBALS['cacti_queue_test_settings']['queue_max_payload_bytes'] = $setting;
+
+	api_queue_publish('reports.generate', [], $options);
+
+	expect(api_queue_stamp($this->transport->sent[0])->maxPayloadBytes())->toBe($limit);
+})->with([
+	'configured default'     => ['4096', [], 4096],
+	'built-in default'       => ['', [], 262144],
+	'smaller producer limit' => ['4096', ['max_payload_bytes' => 1500], 1500],
+	'equal producer limit'   => ['4096', ['max_payload_bytes' => 4096], 4096],
+]);
+
+it('refuses at send a body larger than consumers will decode', function () {
+	$GLOBALS['cacti_queue_test_settings']['queue_max_payload_bytes'] = '2048';
+	$serializer                                                      = new class implements CactiQueueSerializerInterface {
+		public function encode(CactiQueueEnvelope $envelope) : array {
+			return ['body' => str_repeat('x', 2049), 'headers' => []];
+		}
+
+		public function decode(array $encodedEnvelope) : CactiQueueEnvelope {
+			return new CactiQueueEnvelope(new CactiQueueMessage('reports.generate', []));
+		}
+	};
+	$transport = new CactiDatabaseQueueTransport('reports', 60, $serializer);
+	$envelope  = new CactiQueueEnvelope(new CactiQueueMessage('reports.generate', []), [new CactiQueueStamp('reports', max_payload_bytes: 1048576)]);
+
+	expect(fn () => $transport->send($envelope))->toThrow(LengthException::class, 'exceeds the 2048 byte limit');
+});
+
+it('offers payload limit settings that the consumer applies unchanged', function () {
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/include/global_settings.php');
+
+	expect(preg_match("/'queue_max_payload_bytes' => \\[(.*?)\\n\\t\\],/s", $source, $match))->toBe(1)
+		->and($match[1])->toContain("'default'       => '262144'");
+
+	preg_match_all('/^\\t{3}(\\d+)\\s+=>/m', $match[1], $options);
+
+	expect($options[1])->not->toBeEmpty()
+		->and($options[1])->toContain('262144');
+
+	foreach ($options[1] as $bytes) {
+		$GLOBALS['cacti_queue_test_settings']['queue_max_payload_bytes'] = $bytes;
+		expect(api_queue_payload_limit())->toBe((int) $bytes);
+	}
+});
+
 it('routes different queues to different transports in one installation', function () {
 	$notifications = new CactiTestQueueTransport();
 	$poller        = new CactiTestQueueTransport();
