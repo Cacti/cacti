@@ -7,29 +7,13 @@
 
 namespace TimeoutKillRegistrantTest;
 
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
 /** Run the real lib/poller.php functions in their own process, with fake database rows. */
 function results() {
 	static $results = null;
 
-	if ($results === null) {
-		$fixture = dirname(__DIR__, 4) . '/tests/fixtures/Core/Poller/TimeoutKillRegistrant.php';
-		$pipes   = [];
-		$process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', $fixture], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-
-		expect($process)->not->toBeFalse();
-
-		$output = stream_get_contents($pipes[1]);
-		$error  = stream_get_contents($pipes[2]);
-
-		fclose($pipes[1]);
-		fclose($pipes[2]);
-
-		expect(proc_close($process))->toBe(0, $error);
-
-		$results = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
-	}
-
-	return $results;
+	return $results ??= \cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Poller/TimeoutKillRegistrant.php');
 }
 
 beforeEach(function () {
