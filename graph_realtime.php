@@ -46,7 +46,7 @@ get_filter_request_var('left');
 
 if (read_config_option('realtime_enabled') != 'on') {
 	http_response_code(403);
-	print "<html>\n";
+	print "<html lang='" . html_escape(CACTI_LOCALE) . "' dir='" . get_locale_direction() . "'>\n";
 	print "<body>\n";
 	print "	<p><strong>" . __('Real-time has been disabled by your administrator.') . "</strong></p>\n";
 	print "</body>\n";
@@ -387,14 +387,14 @@ if (!cacti_user_is_guest_account($_SESSION['sess_user_id'] ?? 0, get_guest_accou
 }
 
 if (!is_dir(read_config_option('realtime_cache_path'))) {
-	print "<html>\n";
+	print "<html lang='" . html_escape(CACTI_LOCALE) . "' dir='" . get_locale_direction() . "'>\n";
 	print "<body>\n";
 	print "	<p><strong>" . __('The Image Cache Directory does not exist.  Please first create it and set permissions and then attempt to open another Real-time graph.') . "</strong></p>\n";
 	print "</body>\n";
 	print "</html>\n";
 	exit;
 } elseif (!is_writable(read_config_option('realtime_cache_path'))) {
-	print "<html>\n";
+	print "<html lang='" . html_escape(CACTI_LOCALE) . "' dir='" . get_locale_direction() . "'>\n";
 	print "<body>\n";
 	print "	<p><strong>" . __('The Image Cache Directory is not writable.  Please set permissions and then attempt to open another Real-time graph.') . "</strong></p>\n";
 	print "</body>\n";

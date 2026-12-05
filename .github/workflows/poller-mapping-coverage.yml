@@ -12,6 +12,8 @@ on:
       - 'tests/Unit/DataCollection/Poller/KilledProcessDbConnectionTest.php'
       - 'tests/fixtures/Core/Poller/KilledProcessDbConnection.php'
       - 'tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php'
+      - 'tests/fixtures/Core/EscapingSinks.php'
+      - 'tests/fixtures/Core/RrdInfoHtmlEscape.php'
       - 'tests/fixtures/Core/PushOutHostTemplateField.php'
       - 'tests/fixtures/Core/CliFlagAliases.php'
       - 'tests/fixtures/Core/LmSensorsFailedReading.php'
@@ -110,6 +112,8 @@ jobs:
           php tests/fixtures/PollerMappingCache.php
           php tests/fixtures/PollerMappingCache.php retry
           php tests/fixtures/Core/SnmpWalkOidGuard.php
+          php tests/fixtures/Core/EscapingSinks.php
+          php tests/fixtures/Core/RrdInfoHtmlEscape.php
           php tests/fixtures/Core/LmSensorsFailedReading.php
           for script in splice_rrd poller_automation poller_commands; do
             for flag in -v -V --version -h -H --help; do
