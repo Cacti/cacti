@@ -40,6 +40,7 @@ $once       = false;
 $sleep      = 2;
 $time_limit = 0;
 $lease      = api_queue_lease_seconds();
+$reap       = 60;
 $failed     = false;
 
 $parameters = $_SERVER['argv'];
@@ -68,6 +69,10 @@ foreach ($parameters as $parameter) {
 			break;
 		case '--lease':
 			$lease = queue_worker_parse_int('--lease', $value, 30, 86400);
+
+			break;
+		case '--reap-interval':
+			$reap = queue_worker_parse_int('--reap-interval', $value, 1, 3600);
 
 			break;
 		case '--once':
@@ -107,7 +112,8 @@ try {
 		new CactiQueueReceiver($queue, api_queue_transport($queue)),
 		static function () use ($task_name, $task_id) : void {
 			heartbeat_process('queue', $task_name, $task_id);
-		}
+		},
+		$reap
 	);
 } catch (Throwable $e) {
 	print 'ERROR: ' . clean_up_lines($e->getMessage()) . PHP_EOL;
@@ -169,8 +175,9 @@ function queue_worker_display_help() : void {
 	queue_worker_display_version();
 
 	print PHP_EOL;
-	print 'usage: queue_worker.php [--queue=name] [--once] [--sleep=seconds] [--time-limit=seconds] [--lease=seconds]' . PHP_EOL . PHP_EOL;
+	print 'usage: queue_worker.php [--queue=name] [--once] [--sleep=seconds] [--time-limit=seconds] [--lease=seconds] [--reap-interval=seconds]' . PHP_EOL . PHP_EOL;
 	print 'Consumes registered handlers from a configured queue transport.' . PHP_EOL;
+	print 'Expired leases are returned to the queue every --reap-interval seconds (default 60).' . PHP_EOL;
 }
 
 /**

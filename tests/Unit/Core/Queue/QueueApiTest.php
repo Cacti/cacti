@@ -102,6 +102,77 @@ final class CactiTestLeaseQueueTransport extends CactiTestQueueTransport impleme
 }
 
 /**
+ * Receiver that can reap, counts polls and can fail with a transient error.
+ */
+final class CactiTestReapingReceiver implements CactiQueueReceiverInterface, CactiQueueLeaseReaperInterface {
+	public int $polls = 0;
+
+	public int $reaps = 0;
+
+	public int $failures = 0;
+
+	/** @var list<bool> Whether each poll fails, overriding $failures when set */
+	public array $pattern = [];
+
+	public array $limits = [];
+
+	public array $result = ['released' => 0, 'dead' => 0];
+
+	public ?Closure $onPoll = null;
+
+	/**
+	 * Count the poll and fail while failures remain.
+	 *
+	 * @return iterable<CactiQueueEnvelope>
+	 */
+	public function get() : iterable {
+		$this->polls++;
+
+		if ($this->onPoll !== null) {
+			($this->onPoll)($this->polls);
+		}
+
+		$fail = $this->pattern !== [] ? ($this->pattern[$this->polls - 1] ?? false) : $this->polls <= $this->failures;
+
+		if ($fail) {
+			throw new CactiQueueTransientException('database busy');
+		}
+
+		return [];
+	}
+
+	/**
+	 * @param CactiQueueEnvelope $envelope
+	 *
+	 * @return void
+	 */
+	public function ack(CactiQueueEnvelope $envelope) : void {
+	}
+
+	/**
+	 * @param CactiQueueEnvelope $envelope
+	 *
+	 * @return void
+	 */
+	public function reject(CactiQueueEnvelope $envelope) : void {
+	}
+
+	/**
+	 * Count the reap.
+	 *
+	 * @param int $limit
+	 *
+	 * @return array{released: int, dead: int}
+	 */
+	public function reapExpired(int $limit = 1000) : array {
+		$this->reaps++;
+		$this->limits[] = $limit;
+
+		return $this->result;
+	}
+}
+
+/**
  * A class with no handler method, for handler registration tests.
  */
 final class InvalidCactiQueueHandlerTarget {
@@ -811,6 +882,196 @@ it('stops after the current delivery when asked to stop', function () {
 	expect($receiver->acknowledged)->toHaveCount(1);
 });
 
+it('reaps expired leases on the first poll and then at most once per interval', function () {
+	$receiver = new CactiTestReapingReceiver();
+	$worker   = new CactiQueueWorker($receiver, null, 30);
+	$GLOBALS['cacti_queue_clock'] = static fn () : int => $GLOBALS['cacti_queue_test_now'];
+
+	foreach ([1000, 1001, 1029, 1030, 1031, 1059, 1060] as $now) {
+		$GLOBALS['cacti_queue_test_now'] = $now;
+		$worker->run(true);
+	}
+
+	expect($receiver->reaps)->toBe(3)
+		->and($receiver->polls)->toBe(7)
+		->and($GLOBALS['cacti_queue_test_log'])->toBe([]);
+});
+
+it('logs what the reaper released and dead-lettered', function (array $reaped, array $log) {
+	$receiver         = new CactiTestReapingReceiver();
+	$receiver->result = $reaped;
+
+	(new CactiQueueWorker($receiver))->run(true);
+
+	expect($GLOBALS['cacti_queue_test_log'])->toBe($log);
+})->with([
+	'released' => [['released' => 2, 'dead' => 0], ['Queue reaper released 2 and dead-lettered 0 expired reservations.']],
+	'dead'     => [['released' => 0, 'dead' => 3], ['Queue reaper released 0 and dead-lettered 3 expired reservations.']],
+]);
+
+it('forwards reaping through the receiver adapter only when the transport can reap', function () {
+	$reaper = new CactiTestReapingReceiver();
+
+	expect((new CactiQueueReceiver('reports', $reaper))->reapExpired(7))->toBe(['released' => 0, 'dead' => 0])
+		->and($reaper->limits)->toBe([7])
+		->and((new CactiQueueReceiver('reports', $this->transport))->reapExpired())->toBe(['released' => 0, 'dead' => 0]);
+});
+
+it('backs off and keeps polling when the database stays busy', function () {
+	$receiver           = new CactiTestReapingReceiver();
+	$receiver->failures = 8;
+	$sleeps             = [];
+	$GLOBALS['cacti_queue_sleeper'] = static function (int $microseconds) use (&$sleeps) : void {
+		$sleeps[] = $microseconds;
+	};
+	$worker           = new CactiQueueWorker($receiver);
+	$receiver->onPoll = static function (int $poll) use ($worker) : void {
+		if ($poll === 10) {
+			$worker->stop();
+		}
+	};
+
+	$worker->run(false, 1, 0);
+
+	expect($receiver->polls)->toBe(10)
+		->and($sleeps)->toBe([2000000, 4000000, 8000000, 16000000, 32000000, 60000000, 60000000, 60000000, 1000000])
+		->and($worker->failed())->toBeTrue()
+		->and($GLOBALS['cacti_queue_test_log'][0])->toBe('Queue database is busy; polling again in 2 seconds: database busy')
+		->and($GLOBALS['cacti_queue_test_log'])->toHaveCount(8);
+});
+
+it('does not back off after a single poll', function () {
+	$receiver           = new CactiTestReapingReceiver();
+	$receiver->failures = 1;
+	$sleeps             = [];
+	$GLOBALS['cacti_queue_sleeper'] = static function (int $microseconds) use (&$sleeps) : void {
+		$sleeps[] = $microseconds;
+	};
+	$worker = new CactiQueueWorker($receiver);
+
+	$worker->run(true);
+
+	expect($sleeps)->toBe([])
+		->and($worker->failed())->toBeTrue();
+});
+
+it('resets the backoff once the database answers again', function () {
+	$receiver           = new CactiTestReapingReceiver();
+	$receiver->failures = 2;
+	$receiver->pattern  = [true, true, false, true, false];
+	$sleeps             = [];
+	$GLOBALS['cacti_queue_sleeper'] = static function (int $microseconds) use (&$sleeps) : void {
+		$sleeps[] = $microseconds;
+	};
+	$worker           = new CactiQueueWorker($receiver);
+	$receiver->onPoll = static function (int $poll) use ($worker) : void {
+		if ($poll === 5) {
+			$worker->stop();
+		}
+	};
+
+	$worker->run(false, 1, 0);
+
+	expect($sleeps)->toBe([2000000, 4000000, 1000000, 2000000]);
+});
+
+it('keeps consuming when a delivery cannot be settled because the database is busy', function () {
+	$transport = new class extends CactiTestQueueTransport {
+		public function ack(CactiQueueEnvelope $envelope) : void {
+			parent::ack($envelope);
+
+			throw new CactiQueueTransientException('Unable to acknowledge the queue message.');
+		}
+	};
+	api_queue_register_handler('reports.generate', static function () : void {
+	});
+	$transport->received = [
+		new CactiQueueEnvelope(new CactiQueueMessage('reports.generate', ['n' => 1]), [new CactiQueueStamp('reports')]),
+		new CactiQueueEnvelope(new CactiQueueMessage('reports.generate', ['n' => 2]), [new CactiQueueStamp('reports')]),
+	];
+	$worker = new CactiQueueWorker($transport);
+
+	$worker->run(true);
+
+	expect($transport->acknowledged)->toHaveCount(2)
+		->and($worker->failed())->toBeTrue()
+		->and($GLOBALS['cacti_queue_test_log'][0])->toBe('Queue delivery could not be settled and will be redelivered after its lease expires: Unable to acknowledge the queue message.');
+});
+
+it('recognizes deadlocks, lock wait timeouts and serialization failures as transient', function (array $error_info, bool $transient) {
+	$error            = new PDOException('database error');
+	$error->errorInfo = $error_info;
+
+	expect(api_queue_is_transient_error($error))->toBe($transient);
+})->with([
+	'deadlock'              => [['40001', 1213, 'Deadlock'], true],
+	'deadlock number only'  => [['HY000', 1213, 'Deadlock'], true],
+	'lock wait timeout'     => [['HY000', 1205, 'Lock wait timeout'], true],
+	'serialization failure' => [['40001', 1644, 'Serialization'], true],
+	'syntax error'          => [['42000', 1064, 'Syntax'], false],
+	'duplicate key'         => [['23000', 1062, 'Duplicate'], false],
+	'no driver detail'      => [[], false],
+]);
+
+it('reads the SQLSTATE from the exception code when PDO gives no error detail', function () {
+	$error = new class ('database error') extends PDOException {
+		public function __construct(string $message) {
+			parent::__construct($message);
+			$this->code = '40001';
+		}
+	};
+
+	expect(api_queue_is_transient_error($error))->toBeTrue()
+		->and(api_queue_is_transient_error(new RuntimeException('database error', 1213)))->toBeFalse();
+});
+
+it('waits a jittered, growing and capped delay between retries', function (int $attempt, int $minimum, int $maximum) {
+	expect(api_queue_retry_delay($attempt, static fn (int $low, int $high) : int => $low))->toBe($minimum)
+		->and(api_queue_retry_delay($attempt, static fn (int $low, int $high) : int => $high))->toBe($maximum)
+		->and(api_queue_retry_delay($attempt))->toBeGreaterThanOrEqual($minimum)->toBeLessThanOrEqual($maximum);
+})->with([
+	'first retry'  => [1, 10000, 20000],
+	'second retry' => [2, 20000, 40000],
+	'fourth retry' => [4, 80000, 160000],
+	'capped'       => [8, 500000, 1000000],
+	'far past cap' => [60, 500000, 1000000],
+	'no attempt'   => [0, 10000, 20000],
+]);
+
+it('sleeps through the injected sleeper or the real clock', function () {
+	$slept = [];
+	$GLOBALS['cacti_queue_sleeper'] = static function (int $microseconds) use (&$slept) : void {
+		$slept[] = $microseconds;
+	};
+	api_queue_sleep(5);
+	unset($GLOBALS['cacti_queue_sleeper']);
+
+	$started = hrtime(true);
+	api_queue_sleep(1000);
+
+	expect($slept)->toBe([5])
+		->and(hrtime(true) - $started)->toBeGreaterThanOrEqual(1000000);
+});
+
+it('reads the time from the injected clock or the system clock', function () {
+	$GLOBALS['cacti_queue_clock'] = static fn () : int => 42;
+	expect(api_queue_time())->toBe(42);
+
+	unset($GLOBALS['cacti_queue_clock']);
+	expect(api_queue_time())->toBeGreaterThanOrEqual(time() - 1)->toBeLessThanOrEqual(time());
+});
+
+it('requires an open Cacti database connection for the database transport', function () {
+	$saved = $GLOBALS['database_sessions'] ?? null;
+	$GLOBALS['database_sessions'] = [];
+
+	try {
+		expect(fn () => api_queue_connection())->toThrow(RuntimeException::class, 'No Cacti database connection is open.');
+	} finally {
+		$GLOBALS['database_sessions'] = $saved;
+	}
+});
+
 it('writes single-line queue log entries through cacti_log by default', function () {
 	unset($GLOBALS['cacti_queue_log_writer']);
 
@@ -843,6 +1104,9 @@ function queue_api_test_reset_runtime() : void {
 		$GLOBALS['cacti_queue_handlers'],
 		$GLOBALS['cacti_queue_lease_seconds'],
 		$GLOBALS['cacti_queue_log_writer'],
-		$GLOBALS['cacti_queue_test_log']
+		$GLOBALS['cacti_queue_test_log'],
+		$GLOBALS['cacti_queue_sleeper'],
+		$GLOBALS['cacti_queue_clock'],
+		$GLOBALS['cacti_queue_test_now']
 	);
 }

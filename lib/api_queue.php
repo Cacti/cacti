@@ -380,6 +380,14 @@ final class CactiQueueNoHandlerException extends RuntimeException {
 }
 
 /**
+ * A database lock conflict (deadlock, lock wait timeout or serialization
+ * failure) outlasted the transport's retries. Nothing was changed, so the
+ * operation can be tried again later.
+ */
+final class CactiQueueTransientException extends RuntimeException {
+}
+
+/**
  * The consuming side of a queue: claim deliveries, then settle each one.
  */
 interface CactiQueueReceiverInterface {
@@ -435,6 +443,23 @@ interface CactiQueueLeaseAwareTransportInterface {
 	 * @return void
 	 */
 	public function touch(CactiQueueEnvelope $envelope, int $lease_seconds) : void;
+}
+
+/**
+ * Optional transport capability: return expired reservations to the queue.
+ * CactiQueueWorker calls it on a timer, and poller maintenance calls it for
+ * the database transport, so claiming a message never has to.
+ */
+interface CactiQueueLeaseReaperInterface {
+	/**
+	 * Release expired reservations that have attempts left and dead-letter
+	 * the ones that do not.
+	 *
+	 * @param int $limit The most reservations to process in one call
+	 *
+	 * @return array{released: int, dead: int} Reservations changed, by outcome
+	 */
+	public function reapExpired(int $limit = 1000) : array;
 }
 
 /**
@@ -623,14 +648,23 @@ final class CactiQueueSerializer implements CactiQueueSerializerInterface {
 /**
  * The built-in transport, backed by the queue_messages table.
  *
- * Claims use SELECT ... FOR UPDATE SKIP LOCKED inside a transaction, so
- * concurrent workers each take a different row instead of waiting on the
- * row lock of the first candidate. SKIP LOCKED needs MariaDB 10.6 or MySQL
- * 8.0.1; develop requires MariaDB 10.11 or MySQL 8.4.
+ * Claims and the lease reaper select with FOR UPDATE SKIP LOCKED inside a
+ * transaction and then update by primary key, so concurrent workers each
+ * take a different row and the reaper never waits on a row a worker holds.
+ * SKIP LOCKED needs MariaDB 10.6 or MySQL 8.0.1; develop requires MariaDB
+ * 10.11 or MySQL 8.4.
+ *
+ * Claims, settlements, renewals and the reaper run on the Cacti connection
+ * through PDO directly and retry a bounded number of times after a deadlock,
+ * a lock wait timeout or a serialization failure, then throw
+ * CactiQueueTransientException.
  */
-final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface, CactiQueueLeaseAwareTransportInterface, CactiQueueAdminTransportInterface {
+final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface, CactiQueueLeaseAwareTransportInterface, CactiQueueLeaseReaperInterface, CactiQueueAdminTransportInterface {
 	/** The size of the queue_messages.metadata BLOB column. */
 	private const int METADATA_LIMIT = 65535;
+
+	/** Tries of one database operation before a lock conflict is reported. */
+	private const int ATTEMPTS = 5;
 
 	private CactiQueueSerializerInterface $serializer;
 
@@ -713,8 +747,7 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	 */
 	public function get() : iterable {
 		$token = bin2hex(random_bytes(24));
-		$this->reapExpired();
-		$row = $this->claim($token);
+		$row   = $this->claim($token);
 
 		if (!$row) {
 			return [];
@@ -729,7 +762,7 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 			$previous = $e->getPrevious();
 			$reason   = $e->getMessage() . ($previous !== null ? ' ' . $previous->getMessage() : '');
 
-			$this->markDead((int) $row['id'], $token, $reason);
+			$this->retry('Unable to dead-letter the queue message.', fn (PDO $connection) => $this->markDead($connection, (int) $row['id'], $token, $reason));
 			api_queue_log(sprintf("Queue message '%s' on '%s' was moved to the dead-letter state: %s", (string) $row['message_id'], $this->queue, $reason));
 
 			return [];
@@ -749,8 +782,8 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	 */
 	public function ack(CactiQueueEnvelope $envelope) : void {
 		$receipt = $this->receipt($envelope);
-		$result  = db_execute_prepared('UPDATE queue_messages SET status = ?, completed_at = NOW(), reservation_token = NULL, reserved_until = NULL WHERE id = ? AND reservation_token = ? AND status = ?', ['completed', $receipt->id(), $receipt->token(), 'reserved']);
-		$this->requireReceiptUpdated($result, 'Queue message receipt is stale; acknowledgement was refused.');
+		$updated = $this->retry('Unable to acknowledge the queue message.', fn (PDO $connection) : int => $this->execute($connection, 'UPDATE queue_messages SET status = ?, completed_at = NOW(), reservation_token = NULL, reserved_until = NULL WHERE id = ? AND reservation_token = ? AND status = ?', ['completed', $receipt->id(), $receipt->token(), 'reserved'])->rowCount());
+		$this->requireReceiptUpdated($updated, 'Queue message receipt is stale; acknowledgement was refused.');
 	}
 
 	/**
@@ -765,21 +798,8 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		$receipt = $this->receipt($envelope);
 		$failure = $envelope->last(CactiQueueFailureStamp::class);
 		$reason  = $failure instanceof CactiQueueFailureStamp ? $failure->reason() : 'Queue handler rejected the message.';
-		$row     = db_fetch_row_prepared('SELECT attempts, max_attempts FROM queue_messages WHERE id = ? AND reservation_token = ?', [$receipt->id(), $receipt->token()]);
 
-		if (!is_array($row) || !$row) {
-			throw new CactiQueueStaleReceiptException('Queue message receipt is stale or invalid.');
-		}
-
-		if ((int) $row['attempts'] >= (int) $row['max_attempts']) {
-			$this->markDead($receipt->id(), $receipt->token(), $reason);
-
-			return;
-		}
-
-		$delay  = min(3600, 2 ** min(12, (int) $row['attempts']));
-		$result = db_execute_prepared('UPDATE queue_messages SET status = ?, available_at = DATE_ADD(NOW(), INTERVAL ? SECOND), last_error = ?, reservation_token = NULL, reserved_until = NULL, completed_at = NULL WHERE id = ? AND reservation_token = ?', ['pending', $delay, api_queue_limit_error($reason), $receipt->id(), $receipt->token()]);
-		$this->requireReceiptUpdated($result, 'Queue message receipt is stale; retry was refused.');
+		$this->retry('Unable to reject the queue message.', fn (PDO $connection) => $this->release($connection, $receipt->id(), $receipt->token(), $reason));
 	}
 
 	/**
@@ -790,8 +810,8 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	 */
 	public function touch(CactiQueueEnvelope $envelope, int $lease_seconds) : void {
 		$receipt = $this->receipt($envelope);
-		$result  = db_execute_prepared('UPDATE queue_messages SET reserved_until = GREATEST(DATE_ADD(NOW(), INTERVAL ? SECOND), DATE_ADD(reserved_until, INTERVAL 1 SECOND)) WHERE id = ? AND reservation_token = ? AND status = ?', [max(1, $lease_seconds), $receipt->id(), $receipt->token(), 'reserved']);
-		$this->requireReceiptUpdated($result, 'Queue message receipt is stale; lease renewal was refused.');
+		$updated = $this->retry('Unable to renew the queue message lease.', fn (PDO $connection) : int => $this->execute($connection, 'UPDATE queue_messages SET reserved_until = GREATEST(DATE_ADD(NOW(), INTERVAL ? SECOND), DATE_ADD(reserved_until, INTERVAL 1 SECOND)) WHERE id = ? AND reservation_token = ? AND status = ?', [max(1, $lease_seconds), $receipt->id(), $receipt->token(), 'reserved'])->rowCount());
+		$this->requireReceiptUpdated($updated, 'Queue message receipt is stale; lease renewal was refused.');
 	}
 
 	/**
@@ -869,6 +889,49 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	}
 
 	/**
+	 * Release expired reservations that still have attempts left and
+	 * dead-letter the ones that do not. Candidates are locked oldest id first
+	 * with SKIP LOCKED, so a row a worker is settling is left for a later run
+	 * instead of being waited on; each one is then updated by primary key.
+	 *
+	 * @param int $limit The most reservations to process in one call, at most 10000
+	 *
+	 * @return array{released: int, dead: int} Reservations changed, by outcome
+	 */
+	public function reapExpired(int $limit = 1000) : array {
+		$limit = min(10000, max(0, $limit));
+
+		if ($limit === 0) {
+			return ['released' => 0, 'dead' => 0];
+		}
+
+		return $this->retry('Unable to reap expired queue messages.', function (PDO $connection) use ($limit) : array {
+			$reaped = ['released' => 0, 'dead' => 0];
+
+			$connection->beginTransaction();
+
+			$expired = $this->execute($connection, 'SELECT id, reservation_token, attempts, max_attempts FROM queue_messages
+				WHERE queue_name = ? AND status = ? AND reserved_until < NOW()
+				ORDER BY id ASC
+				LIMIT ' . $limit . '
+				FOR UPDATE SKIP LOCKED', [$this->queue, 'reserved'])->fetchAll(PDO::FETCH_ASSOC);
+
+			foreach ($expired as $row) {
+				// The row stays locked until commit, so the guards only restate the selection.
+				if ((int) $row['attempts'] >= (int) $row['max_attempts']) {
+					$reaped['dead'] += $this->execute($connection, 'UPDATE queue_messages SET status = ?, last_error = ?, reservation_token = NULL, reserved_until = NULL, completed_at = NOW() WHERE id = ? AND status = ? AND reservation_token <=> ?', ['dead', 'Visibility lease expired after the maximum delivery attempts.', $row['id'], 'reserved', $row['reservation_token']])->rowCount();
+				} else {
+					$reaped['released'] += $this->execute($connection, 'UPDATE queue_messages SET status = ?, reservation_token = NULL, reserved_until = NULL, available_at = NOW() WHERE id = ? AND status = ? AND reservation_token <=> ?', ['pending', $row['id'], 'reserved', $row['reservation_token']])->rowCount();
+				}
+			}
+
+			$connection->commit();
+
+			return $reaped;
+		});
+	}
+
+	/**
 	 * Reserve one deliverable row for this queue.
 	 *
 	 * @param string $token The reservation token to write
@@ -876,49 +939,31 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	 * @return array The reserved row, or an empty array when the queue is idle
 	 */
 	private function claim(string $token) : array {
-		// db_begin_transaction() returns false only without a connection, and
-		// reapExpired() has already failed closed in that case.
-		// @codeCoverageIgnoreStart
-		if (!db_begin_transaction()) {
-			throw new RuntimeException('Unable to claim the next queue message.');
-		}
-		// @codeCoverageIgnoreEnd
+		$id = $this->retry('Unable to claim the next queue message.', function (PDO $connection) use ($token) : int {
+			$connection->beginTransaction();
 
-		try {
-			$candidate = db_fetch_row_prepared('SELECT id FROM queue_messages
+			$id = (int) $this->execute($connection, 'SELECT id FROM queue_messages
 				WHERE queue_name = ? AND status = ? AND available_at <= NOW() AND attempts < max_attempts
 				ORDER BY priority ASC, available_at ASC, id ASC
 				LIMIT 1
-				FOR UPDATE SKIP LOCKED', [$this->queue, 'pending']);
+				FOR UPDATE SKIP LOCKED', [$this->queue, 'pending'])->fetchColumn();
 
-			if (!is_array($candidate)) {
-				throw new RuntimeException('Unable to claim the next queue message.');
-			}
-
-			if ($candidate) {
-				$claimed = db_execute_prepared('UPDATE queue_messages
+			if ($id > 0) {
+				$this->execute($connection, 'UPDATE queue_messages
 					SET status = ?, reservation_token = ?, reserved_until = DATE_ADD(NOW(), INTERVAL ? SECOND), attempts = attempts + 1, available_at = NOW()
-					WHERE id = ? AND status = ?', ['reserved', $token, $this->lease_seconds, $candidate['id'], 'pending']);
-
-				if (!$claimed || (int) db_affected_rows() !== 1) {
-					throw new RuntimeException('Unable to claim the next queue message.');
-				}
+					WHERE id = ? AND status = ?', ['reserved', $token, $this->lease_seconds, $id, 'pending']);
 			}
 
-			if (!db_commit_transaction()) {
-				throw new RuntimeException('Unable to commit the queue message claim.');
-			}
-		} catch (Throwable $e) {
-			api_queue_rollback();
+			$connection->commit();
 
-			throw $e;
-		}
+			return $id;
+		});
 
-		if (!$candidate) {
+		if ($id === 0) {
 			return [];
 		}
 
-		$row = db_fetch_row_prepared('SELECT * FROM queue_messages WHERE id = ? AND reservation_token = ? AND status = ?', [$candidate['id'], $token, 'reserved']);
+		$row = db_fetch_row_prepared('SELECT * FROM queue_messages WHERE id = ? AND reservation_token = ? AND status = ?', [$id, $token, 'reserved']);
 
 		// The row can only change here through an out-of-band edit or delete
 		// between the committed claim and this token-scoped read.
@@ -926,35 +971,115 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	}
 
 	/**
-	 * Release expired reservations that still have attempts left and
-	 * dead-letter the ones that do not.
+	 * Return a failed delivery for a later retry with exponential backoff
+	 * (2^attempts seconds, at most one hour), or dead-letter it once its
+	 * attempts are exhausted.
+	 *
+	 * @param PDO    $connection The Cacti database connection
+	 * @param int    $id         The queue_messages row id
+	 * @param string $token      The reservation token
+	 * @param string $reason     The failure to record
 	 *
 	 * @return void
 	 */
-	private function reapExpired() : void {
-		$dead = db_execute_prepared('UPDATE queue_messages SET status = ?, last_error = ?, reservation_token = NULL, reserved_until = NULL, completed_at = NOW() WHERE queue_name = ? AND status = ? AND reserved_until < NOW() AND attempts >= max_attempts LIMIT 1000', ['dead', 'Visibility lease expired after the maximum delivery attempts.', $this->queue, 'reserved']);
+	private function release(PDO $connection, int $id, string $token, string $reason) : void {
+		$row = $this->execute($connection, 'SELECT attempts, max_attempts FROM queue_messages WHERE id = ? AND reservation_token = ?', [$id, $token])->fetch(PDO::FETCH_ASSOC);
 
-		if (!$dead) {
-			throw new RuntimeException('Unable to reap expired queue messages.');
+		if (!is_array($row)) {
+			throw new CactiQueueStaleReceiptException('Queue message receipt is stale or invalid.');
 		}
 
-		$released = db_execute_prepared('UPDATE queue_messages SET status = ?, reservation_token = NULL, reserved_until = NULL, available_at = NOW() WHERE queue_name = ? AND status = ? AND reserved_until < NOW() AND attempts < max_attempts LIMIT 1000', ['pending', $this->queue, 'reserved']);
+		if ((int) $row['attempts'] >= (int) $row['max_attempts']) {
+			$this->markDead($connection, $id, $token, $reason);
 
-		if (!$released) {
-			throw new RuntimeException('Unable to release expired queue messages.');
+			return;
+		}
+
+		$delay   = min(3600, 2 ** min(12, (int) $row['attempts']));
+		$updated = $this->execute($connection, 'UPDATE queue_messages SET status = ?, available_at = DATE_ADD(NOW(), INTERVAL ? SECOND), last_error = ?, reservation_token = NULL, reserved_until = NULL, completed_at = NULL WHERE id = ? AND reservation_token = ?', ['pending', $delay, api_queue_limit_error($reason), $id, $token])->rowCount();
+		$this->requireReceiptUpdated($updated, 'Queue message receipt is stale; retry was refused.');
+	}
+
+	/**
+	 * @param PDO    $connection The Cacti database connection
+	 * @param int    $id         The queue_messages row id
+	 * @param string $token      The reservation token
+	 * @param string $reason     The failure to record
+	 *
+	 * @return void
+	 */
+	private function markDead(PDO $connection, int $id, string $token, string $reason) : void {
+		$updated = $this->execute($connection, 'UPDATE queue_messages SET status = ?, last_error = ?, reservation_token = NULL, reserved_until = NULL, completed_at = NOW() WHERE id = ? AND reservation_token = ? AND status = ?', ['dead', api_queue_limit_error($reason), $id, $token, 'reserved'])->rowCount();
+		$this->requireReceiptUpdated($updated, 'Queue message receipt is stale; dead-letter update was refused.');
+	}
+
+	/**
+	 * Run one database operation on the Cacti connection with PDO errors
+	 * raised as exceptions. A deadlock, lock wait timeout or serialization
+	 * failure rolls back the operation's own transaction and runs it again
+	 * after a short jittered delay, up to ATTEMPTS times. Inside a transaction
+	 * the caller opened, the conflict has already undone the caller's work,
+	 * so it is reported at once instead.
+	 *
+	 * @template T
+	 *
+	 * @param string          $failure   The error to report when the operation fails
+	 * @param Closure(PDO): T $operation The statements to run
+	 *
+	 * @return T The operation's result
+	 */
+	private function retry(string $failure, Closure $operation) : mixed {
+		$connection = api_queue_connection();
+		$nested     = $connection->inTransaction();
+		$mode       = $connection->getAttribute(PDO::ATTR_ERRMODE);
+		$attempt    = 0;
+
+		$connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+		try {
+			while (true) {
+				$attempt++;
+
+				try {
+					return $operation($connection);
+				} catch (Throwable $e) {
+					if (!$nested && $connection->inTransaction()) {
+						api_queue_rollback();
+					}
+
+					if (!$e instanceof PDOException) {
+						throw $e;
+					}
+
+					if (!api_queue_is_transient_error($e)) {
+						throw new RuntimeException($failure, 0, $e);
+					}
+
+					if ($nested || $attempt >= self::ATTEMPTS) {
+						throw new CactiQueueTransientException($failure, 0, $e);
+					}
+
+					api_queue_sleep(api_queue_retry_delay($attempt));
+				}
+			}
+		} finally {
+			$connection->setAttribute(PDO::ATTR_ERRMODE, $mode);
 		}
 	}
 
 	/**
-	 * @param int    $id     The queue_messages row id
-	 * @param string $token  The reservation token
-	 * @param string $reason The failure to record
+	 * @param PDO    $connection The Cacti database connection
+	 * @param string $sql        The statement
+	 * @param array  $params     The bound values
 	 *
-	 * @return void
+	 * @return PDOStatement The executed statement
 	 */
-	private function markDead(int $id, string $token, string $reason) : void {
-		$result = db_execute_prepared('UPDATE queue_messages SET status = ?, last_error = ?, reservation_token = NULL, reserved_until = NULL, completed_at = NOW() WHERE id = ? AND reservation_token = ? AND status = ?', ['dead', api_queue_limit_error($reason), $id, $token, 'reserved']);
-		$this->requireReceiptUpdated($result, 'Queue message receipt is stale; dead-letter update was refused.');
+	private function execute(PDO $connection, string $sql, array $params) : PDOStatement {
+		// retry() puts the connection in exception mode, so prepare() throws rather than returning false.
+		$statement = $connection->prepare($sql) ?: throw new LogicException('PDO::prepare() failed without an exception.');
+		$statement->execute($params);
+
+		return $statement;
 	}
 
 	/**
@@ -973,13 +1098,13 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	}
 
 	/**
-	 * @param mixed  $result  The db_execute_prepared() result
+	 * @param int    $updated The number of rows the update changed
 	 * @param string $message The stale receipt description
 	 *
 	 * @return void
 	 */
-	private function requireReceiptUpdated(mixed $result, string $message) : void {
-		if (!$result || (int) db_affected_rows() !== 1) {
+	private function requireReceiptUpdated(int $updated, string $message) : void {
+		if ($updated !== 1) {
 			throw new CactiQueueStaleReceiptException($message);
 		}
 	}
@@ -988,7 +1113,7 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 /**
  * Restores the Cacti route when a broker serializer does not persist stamps.
  */
-final class CactiQueueReceiver implements CactiQueueReceiverInterface {
+final class CactiQueueReceiver implements CactiQueueReceiverInterface, CactiQueueLeaseReaperInterface {
 	/**
 	 * @param string                      $queue    The queue being consumed
 	 * @param CactiQueueReceiverInterface $receiver The transport to read from
@@ -1026,22 +1151,44 @@ final class CactiQueueReceiver implements CactiQueueReceiverInterface {
 	public function reject(CactiQueueEnvelope $envelope) : void {
 		$this->receiver->reject($envelope);
 	}
+
+	/**
+	 * @param int $limit The most reservations to process in one call
+	 *
+	 * @return array{released: int, dead: int} Reservations changed, by outcome
+	 */
+	public function reapExpired(int $limit = 1000) : array {
+		if (!$this->receiver instanceof CactiQueueLeaseReaperInterface) {
+			return ['released' => 0, 'dead' => 0];
+		}
+
+		return $this->receiver->reapExpired($limit);
+	}
 }
 
 /**
  * Consumes one queue: claim, handle, then acknowledge or reject each delivery.
  */
 final class CactiQueueWorker {
+	/** The longest wait, in seconds, after the database reports a lock conflict. */
+	private const int BACKOFF_LIMIT = 60;
+
 	private bool $stopped = false;
 
 	private bool $failed = false;
 
+	private int $next_reap = 0;
+
+	private int $busy_polls = 0;
+
 	/**
-	 * @param CactiQueueReceiverInterface $receiver  The queue to consume
-	 * @param Closure|null                $heartbeat Called once per poll so a
-	 *                                               registered process stays current
+	 * @param CactiQueueReceiverInterface $receiver      The queue to consume
+	 * @param Closure|null                $heartbeat     Called once per poll so a
+	 *                                                   registered process stays current
+	 * @param int                         $reap_interval Seconds between lease reaper runs
+	 *                                                   when the receiver can reap
 	 */
-	public function __construct(private CactiQueueReceiverInterface $receiver, private ?Closure $heartbeat = null) {
+	public function __construct(private CactiQueueReceiverInterface $receiver, private ?Closure $heartbeat = null, private int $reap_interval = 60) {
 	}
 
 	/**
@@ -1062,7 +1209,9 @@ final class CactiQueueWorker {
 	}
 
 	/**
-	 * Process deliveries until stopped.
+	 * Process deliveries until stopped. A lock conflict the transport could
+	 * not retry away is logged and the worker waits before polling again,
+	 * 2, 4, 8 ... seconds up to a minute, instead of exiting.
 	 *
 	 * @param bool $once          Stop after a single poll of the queue
 	 * @param int  $sleep_seconds Idle wait between polls of an empty queue
@@ -1074,13 +1223,16 @@ final class CactiQueueWorker {
 		$started = time();
 
 		while (!$this->stopped) {
-			$busy = false;
+			$busy    = false;
+			$backoff = 0;
 
 			if ($this->heartbeat !== null) {
 				($this->heartbeat)();
 			}
 
 			try {
+				$this->reap();
+
 				foreach ($this->receiver->get() as $envelope) {
 					$busy = true;
 					$this->handle($envelope);
@@ -1089,21 +1241,53 @@ final class CactiQueueWorker {
 						break;
 					}
 				}
+
+				$this->busy_polls = 0;
 			} catch (CactiQueueMessageException $e) {
 				// A provider transport could not decode one delivery. Keep
 				// consuming so the messages behind it are not starved.
 				$busy         = true;
 				$this->failed = true;
 				api_queue_log('Queue delivery could not be decoded: ' . $e->getMessage());
+			} catch (CactiQueueTransientException $e) {
+				$this->failed = true;
+				$this->busy_polls++;
+				$backoff = min(self::BACKOFF_LIMIT, 2 ** min(6, $this->busy_polls));
+				api_queue_log(sprintf('Queue database is busy; polling again in %d seconds: %s', $backoff, $e->getMessage()));
 			}
 
 			if ($once || ($time_limit > 0 && time() - $started >= $time_limit)) {
 				break;
 			}
 
-			if (!$busy && !$this->stopped) {
-				sleep(max(1, $sleep_seconds));
+			if ($this->stopped) {
+				continue;
 			}
+
+			if ($backoff > 0) {
+				api_queue_sleep($backoff * 1000000);
+			} elseif (!$busy) {
+				api_queue_sleep(max(1, $sleep_seconds) * 1000000);
+			}
+		}
+	}
+
+	/**
+	 * Run the receiver's lease reaper when it has one and the interval has
+	 * passed since the last run.
+	 *
+	 * @return void
+	 */
+	private function reap() : void {
+		if (!$this->receiver instanceof CactiQueueLeaseReaperInterface || api_queue_time() < $this->next_reap) {
+			return;
+		}
+
+		$this->next_reap = api_queue_time() + $this->reap_interval;
+		$reaped          = $this->receiver->reapExpired();
+
+		if ($reaped['released'] > 0 || $reaped['dead'] > 0) {
+			api_queue_log(sprintf('Queue reaper released %d and dead-lettered %d expired reservations.', $reaped['released'], $reaped['dead']));
 		}
 	}
 
@@ -1140,6 +1324,11 @@ final class CactiQueueWorker {
 			$operation();
 		} catch (CactiQueueStaleReceiptException $e) {
 			api_queue_log('Queue delivery was reclaimed before it was settled: ' . $e->getMessage());
+		} catch (CactiQueueTransientException $e) {
+			// The reservation is unchanged; its lease expires and the reaper
+			// returns it, so the message is delivered again.
+			$this->failed = true;
+			api_queue_log('Queue delivery could not be settled and will be redelivered after its lease expires: ' . $e->getMessage());
 		}
 	}
 }
@@ -1518,6 +1707,30 @@ function api_queue_purge_status(string $status, int $days) : int {
 }
 
 /**
+ * Return expired database reservations of every queue to their queues, for
+ * poller maintenance. Workers also reap their own queue on a timer.
+ *
+ * @return array{released: int, dead: int} Reservations changed, by outcome
+ */
+function api_queue_reap_all() : array {
+	$totals = ['released' => 0, 'dead' => 0];
+
+	if (function_exists('db_table_exists') && !db_table_exists('queue_messages')) {
+		return $totals;
+	}
+
+	$queues = db_fetch_assoc_prepared('SELECT DISTINCT queue_name FROM queue_messages WHERE status = ? AND reserved_until < NOW()', ['reserved']);
+
+	foreach (is_array($queues) ? $queues : [] as $row) {
+		$reaped = (new CactiDatabaseQueueTransport((string) $row['queue_name']))->reapExpired();
+		$totals['released'] += $reaped['released'];
+		$totals['dead']     += $reaped['dead'];
+	}
+
+	return $totals;
+}
+
+/**
  * Resolve the transport name for a queue: runtime route, configured route,
  * configured default, then 'database'. Invalid names are ignored.
  *
@@ -1611,6 +1824,87 @@ function api_queue_log(string $message) : void {
 	} elseif (function_exists('cacti_log')) {
 		cacti_log($message, false, 'QUEUE');
 	}
+}
+
+/**
+ * Return the Cacti database connection the db_* functions use.
+ *
+ * @return PDO The open connection
+ */
+function api_queue_connection() : PDO {
+	$key        = ($GLOBALS['database_hostname'] ?? '') . ':' . ($GLOBALS['database_port'] ?? '') . ':' . ($GLOBALS['database_default'] ?? '');
+	$connection = $GLOBALS['database_sessions'][$key] ?? null;
+
+	if (!$connection instanceof PDO) {
+		throw new RuntimeException('No Cacti database connection is open.');
+	}
+
+	return $connection;
+}
+
+/**
+ * Tell whether a database error is a lock conflict that succeeds when the
+ * operation runs again: a deadlock (1213), a lock wait timeout (1205) or any
+ * serialization failure (SQLSTATE 40001). The driver error number and the
+ * SQLSTATE come from the PDOException itself.
+ *
+ * @param Throwable $error The error to classify
+ *
+ * @return bool True for a transient lock conflict
+ */
+function api_queue_is_transient_error(Throwable $error) : bool {
+	if (!$error instanceof PDOException) {
+		return false;
+	}
+
+	$info     = $error->errorInfo ?? [];
+	$sqlstate = (string) ($info[0] ?? $error->getCode());
+
+	return $sqlstate === '40001' || in_array((int) ($info[1] ?? 0), [1205, 1213], true);
+}
+
+/**
+ * Return the wait before retrying a database operation: half to all of
+ * 20 ms doubled per earlier retry, at most one second.
+ *
+ * @param int          $attempt The attempt that just failed, starting at 1
+ * @param Closure|null $random  fn (int $low, int $high) : int, random_int() by default
+ *
+ * @return int The wait in microseconds
+ */
+function api_queue_retry_delay(int $attempt, ?Closure $random = null) : int {
+	$ceiling = min(1000000, 20000 * 2 ** min(6, max(0, $attempt - 1)));
+	$random ??= random_int(...);
+
+	return $random(intdiv($ceiling, 2), $ceiling);
+}
+
+/**
+ * Wait; tests may substitute $GLOBALS['cacti_queue_sleeper'].
+ *
+ * @param int $microseconds The wait
+ *
+ * @return void
+ */
+function api_queue_sleep(int $microseconds) : void {
+	$sleeper = $GLOBALS['cacti_queue_sleeper'] ?? null;
+
+	if (is_callable($sleeper)) {
+		$sleeper($microseconds);
+	} else {
+		usleep($microseconds);
+	}
+}
+
+/**
+ * Read the clock; tests may substitute $GLOBALS['cacti_queue_clock'].
+ *
+ * @return int The current Unix time
+ */
+function api_queue_time() : int {
+	$clock = $GLOBALS['cacti_queue_clock'] ?? null;
+
+	return is_callable($clock) ? (int) $clock() : time();
 }
 
 /**
