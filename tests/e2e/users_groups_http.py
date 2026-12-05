@@ -117,6 +117,12 @@ with installation() as (sql, origin, password, cli):
         check(status == 400, f"A {fields['action']} with a list name answered HTTP {status}")
     check(sql('SELECT COUNT(*) FROM settings_user WHERE user_id = 1') == '0', 'A list name stored a setting')
     check(not new_log_lines(), 'A list name logged an error')
+    # an update named by a string, including an empty value from an unchecked box, is still stored
+    for value in ('on', ''):
+        browser.request('/auth_profile.php', {'action': 'update_data', 'tab': 'general', 'name': 'hide_disabled',
+                                              'value': value, '__csrf_magic': token(page)})
+        stored = sql("SELECT value FROM settings_user WHERE user_id = 1 AND name = 'hide_disabled'")
+        check(stored == value, f'A setting update stored {stored!r} instead of {value!r}')
 
     # an account without a password is asked only for a new one
     page = browser.request('/auth_changepassword.php')
