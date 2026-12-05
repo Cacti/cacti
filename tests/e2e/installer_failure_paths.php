@@ -231,6 +231,35 @@ try {
 		installer_fixture_check($result['exitCode'] === 0, 'Older column drift blocked the upgrade: ' . implode(PHP_EOL, $result['output']));
 		installer_fixture_check(str_contains(implode(PHP_EOL, $result['output']), 'WARNING: Columns missing since before this upgrade, which no migration adds: automation_devices.sysUptime'), 'CLI did not report the column drift');
 		installer_fixture_check(db_fetch_cell('SELECT cacti FROM version') === CACTI_VERSION_FULL, 'Upgrade with older column drift did not reach the target version');
+	} elseif ($scenario === 'recorded-columns') {
+		// Run the real migrations from the source schema in this process, then
+		// check the columns they asked to add, however they built the statement.
+		// Load what install/background.php loads before it runs the migrations.
+		foreach (['api_data_source', 'api_device', 'api_automation', 'api_automation_tools', 'data_query', 'import', 'poller', 'snmp', 'utility', 'xml'] as $library) {
+			include_once CACTI_PATH_LIBRARY . '/' . $library . '.php';
+		}
+
+		$reflection = new ReflectionClass(Installer::class);
+		$installer  = $reflection->newInstanceWithoutConstructor();
+		$reflection->getProperty('old_cacti_version')->setValue($installer, $version);
+		$reflection->getProperty('errors')->setValue($installer, []);
+		$reflection->getProperty('stepError')->setValue($installer, false);
+		$reflection->getProperty('runReport')->setValue($installer, new \Cacti\Installer\RunReport());
+		ob_start();
+
+		try {
+			$error = $reflection->getMethod('upgradeDatabase')->invoke($installer);
+		} finally {
+			ob_end_clean();
+		}
+		installer_fixture_check($error === '', 'Migrations from ' . $version . ' failed: ' . $error);
+		$recorded = install_recorded_columns();
+		installer_fixture_check(in_array('host.graphs', $recorded, true), 'The loop-built host.graphs column was not recorded');
+		installer_fixture_check(preg_grep('/^data_source_stats_[a-z]+\.p95n$/', $recorded) !== [], 'No loop-built data_source_stats p95n column was recorded');
+		$drift = [];
+		installer_fixture_check(install_verify_schema_columns(true, $drift) === '', 'A complete upgrade failed the column check');
+		db_execute('ALTER TABLE host DROP COLUMN graphs');
+		installer_fixture_check(str_contains(install_verify_schema_columns(true, $drift), 'Missing required columns: host.graphs'), 'A recorded column dropped after the migrations did not block the upgrade');
 	} elseif ($scenario === 'collector-exception') {
 		$path           = CACTI_PATH_LIBRARY . '/installer.php';
 		$backups[$path] = file_get_contents($path);

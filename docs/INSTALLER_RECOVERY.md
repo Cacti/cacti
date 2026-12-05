@@ -56,12 +56,15 @@ completes. Unreadable provider parameters stop the upgrade; `cli/upgrade_databas
 does so before the version is advanced. A successful schema check does not
 establish external LDAP/IdP or remote database availability.
 
-The schema check requires every column that the migrations of the upgrade add.
-A column missing from a table the upgrade did not extend, for example one that an
-old release created without it and no later migration adds, was already missing
-before the upgrade. It is logged, and printed by `cli/upgrade_database.php`, as a
-warning naming `table.column`, and does not stop the upgrade. A new installation
-still requires every column in `cacti.sql`.
+The schema check requires every column that the migrations of the upgrade asked
+to add. The installer's schema helpers record each column as the migrations run,
+including columns whose names a migration builds in a loop. A column missing
+from a table that no migration extended, for example one an old release created
+without it, was already missing before the upgrade. It is logged, and printed by `cli/upgrade_database.php`, as a
+warning naming `table.column`, and does not stop the upgrade. A table that is
+missing entirely, including one a migration should have created, is reported by
+the web installer's missing-table check. A new installation still requires
+every column in `cacti.sql`.
 
 The installer retains its latest bounded report in `maintenance_lastrun_installer_report`,
 outside the temporary installer settings. Administrators with the installer

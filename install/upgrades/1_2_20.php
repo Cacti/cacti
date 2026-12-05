@@ -209,13 +209,13 @@ function upgrade_to_1_2_20() : void {
 	}
 
 	// Fix the Report Item Columns
-	db_execute('ALTER TABLE reports_items
+	db_install_record_execute('ALTER TABLE reports_items
 		MODIFY COLUMN host_template_id int default "-1",
 		MODIFY COLUMN host_id int default "-1",
 		MODIFY COLUMN graph_template_id int default "-1"');
 
 	if (!db_column_exists('reports_items', 'site_id')) {
-		db_execute('ALTER TABLE reports_items
+		db_install_record_execute('ALTER TABLE reports_items
 			ADD COLUMN site_id int default "-1" AFTER graph_name_regexp');
 	}
 

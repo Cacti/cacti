@@ -552,6 +552,8 @@ function install_test_temporary_table() : bool {
 }
 
 function db_install_execute(string $sql, array $params = [], bool $log = true) : int {
+	install_record_sql($sql);
+
 	$status = (db_execute_prepared($sql, $params, $log) ? DB_STATUS_SUCCESS : DB_STATUS_ERROR);
 
 	if ($log) {
@@ -575,6 +577,8 @@ function db_install_update_table(string $table, array $data, bool $removecolumns
 	global $database_last_error;
 
 	$database_last_error = false;
+
+	install_record_columns($table, array_column($data['columns'] ?? [], 'name'));
 
 	$status = db_update_table($table, $data, $removecolumns) ? DB_STATUS_SUCCESS : DB_STATUS_ERROR;
 	$sql    = sprintf('Synchronize table definition for `%s`', str_replace('`', '``', $table));
@@ -617,6 +621,57 @@ function db_install_fetch_function(string $func, string $sql, array $params = []
 	return ['status' => $status, 'data' => $data];
 }
 
+/**
+ * Run a statement outside the upgrade-status ledger, as db_execute() does,
+ * and record any column it adds for the post-upgrade schema check.
+ */
+function db_install_record_execute(string $sql) : bool {
+	install_record_sql($sql);
+
+	return db_execute($sql);
+}
+
+/**
+ * Remember that a migration asked for these columns of $table during this run.
+ *
+ * @param list<string> $columns
+ */
+function install_record_columns(string $table, array $columns) : void {
+	global $install_recorded_columns;
+
+	foreach ($columns as $column) {
+		$install_recorded_columns[$table . '.' . $column] = true;
+	}
+}
+
+/** Record the columns an ALTER TABLE statement adds. */
+function install_record_sql(string $sql) : void {
+	require_once CACTI_PATH_LIBRARY . '/Installer/SchemaRequirements.php';
+
+	foreach (\Cacti\Installer\SchemaRequirements::addedColumns($sql) as $column) {
+		[$table, $name] = explode('.', $column, 2);
+		install_record_columns($table, [$name]);
+	}
+}
+
+/**
+ * The columns the migrations of this run asked to add, as table.column.
+ *
+ * @return list<string>
+ */
+function install_recorded_columns() : array {
+	global $install_recorded_columns;
+
+	return array_map('strval', array_keys($install_recorded_columns ?? []));
+}
+
+/** Forget the columns recorded by an earlier run in this process. */
+function install_reset_recorded_columns() : void {
+	global $install_recorded_columns;
+
+	$install_recorded_columns = [];
+}
+
 function db_install_fetch_assoc(string $sql, array $params = [], bool $log = true) : array {
 	return db_install_fetch_function('db_fetch_assoc_prepared', $sql, $params, $log);
 }
@@ -636,6 +691,8 @@ function db_install_add_column(string $table, array $column, bool $ignore = true
 	$status = DB_STATUS_SKIPPED;
 
 	$sql = 'ALTER TABLE `' . $table . '` ADD COLUMN `' . $column['name'] . '`';
+
+	install_record_columns($table, [$column['name']]);
 
 	if (!db_table_exists($table)) {
 		$database_last_error = 'Table \'' . $table . '\' missing, cannot add column \'' . $column['name'] . '\'';
@@ -663,6 +720,8 @@ function db_install_change_column(string $table, array $column, bool $ignore = t
 	}
 
 	$sql = 'ALTER TABLE `' . $table . '` CHANGE `' . $column['old_name'] . '` `' . $column['name'] . '`';
+
+	install_record_columns($table, [$column['name']]);
 
 	if (!db_table_exists($table)) {
 		$database_last_error = 'Table \'' . $table . '\' missing, cannot change column \'' . $column['name'] . '\'';
@@ -1783,16 +1842,21 @@ function install_full_sync() : array {
 /**
  * Verify shipped columns with one metadata query, permitting site/plugin additions.
  *
- * A new installation must have every column cacti.sql declares. An upgrade
- * must have every column its migrations add; other columns that are missing
- * were already missing from the source installation, for example tables
- * created by an old release that its upgrades never extended. Those are logged
- * as a warning and returned in $drift instead of blocking the upgrade.
+ * A new installation must have every column cacti.sql declares. After an
+ * upgrade, every column that the migrations of this run asked to add must
+ * exist: db_install_add_column(), db_install_change_column(),
+ * db_install_update_table(), db_install_execute() and
+ * db_install_record_execute() record them as the migrations run, so columns
+ * built in loops or from variables are included. Other missing columns were
+ * already missing from the source installation, for example from tables an
+ * old release created that no migration extends; they are logged as a warning
+ * and returned in $drift instead of blocking the upgrade. Columns of a table
+ * that is missing entirely are left to the installer's missing-table check.
  *
- * @param string|null  $from_version the version upgraded from, or null for a new installation
- * @param list<string> $drift        set to the missing columns that do not block, as table.column
+ * @param bool         $upgrade whether the migrations of this run were recorded
+ * @param list<string> $drift   set to the missing columns that do not block, as table.column
  */
-function install_verify_schema_columns(?string $from_version = null, array &$drift = []) : string {
+function install_verify_schema_columns(bool $upgrade = false, array &$drift = []) : string {
 	require_once CACTI_PATH_LIBRARY . '/Installer/SchemaRequirements.php';
 	$schema = file_get_contents(CACTI_PATH_BASE . '/cacti.sql');
 
@@ -1815,10 +1879,10 @@ function install_verify_schema_columns(?string $from_version = null, array &$dri
 	$missing = $required->missing(array_values($columns));
 	$drift   = [];
 
-	if ($from_version !== null && $missing !== []) {
-		$added   = install_upgrade_added_columns($from_version);
-		$drift   = array_values(array_diff($missing, $added));
-		$missing = array_values(array_intersect($missing, $added));
+	if ($upgrade && $missing !== []) {
+		$recorded = install_recorded_columns();
+		$drift    = array_values(array_diff($missing, $recorded));
+		$missing  = array_values(array_intersect($missing, $recorded));
 
 		if ($drift !== []) {
 			log_install_always('', 'WARNING: ' . __('Columns missing since before this upgrade, which no migration adds: %s', implode(', ', $drift)));
@@ -1826,27 +1890,6 @@ function install_verify_schema_columns(?string $from_version = null, array &$dri
 	}
 
 	return $missing === [] ? '' : __('The Cacti database schema is incomplete. Missing required columns: %s', implode(', ', $missing));
-}
-
-/**
- * The columns that the migrations after $from_version add, as table.column.
- *
- * @return list<string>
- */
-function install_upgrade_added_columns(string $from_version) : array {
-	global $cacti_version_codes;
-
-	$added = [];
-
-	foreach (array_keys($cacti_version_codes) as $version) {
-		$file = CACTI_PATH_INSTALL . '/upgrades/' . str_replace('.', '_', (string) $version) . '.php';
-
-		if (cacti_version_compare($from_version, (string) $version, '<') && is_file($file)) {
-			$added = [...$added, ...\Cacti\Installer\SchemaRequirements::addedColumns((string) file_get_contents($file))];
-		}
-	}
-
-	return array_values(array_unique($added));
 }
 
 /**

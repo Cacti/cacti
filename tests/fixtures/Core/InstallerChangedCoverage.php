@@ -180,10 +180,6 @@ function file_get_contents($file, ...$args) {
 		return $GLOBALS['cacti_db']['cacti_sql'];
 	}
 
-	if (str_contains($file, '/install/upgrades/') && array_key_exists('upgrade_php', $GLOBALS['cacti_db'])) {
-		return $GLOBALS['cacti_db']['upgrade_php'];
-	}
-
 	return \file_get_contents($file, ...$args);
 }
 function get_cacti_base_tables() {
@@ -266,7 +262,9 @@ require_once $root . '/lib/Installer/DependencyPreflight.php';
 // fullSyncDataCollectors() reads its result; the synchronization itself is unchanged.
 cacti_fixture_source_function($root . '/install/functions.php', 'install_full_sync', __NAMESPACE__);
 cacti_fixture_source_function($root . '/install/functions.php', 'install_verify_schema_columns', __NAMESPACE__);
-cacti_fixture_source_function($root . '/install/functions.php', 'install_upgrade_added_columns', __NAMESPACE__);
+foreach (['install_record_columns', 'install_record_sql', 'install_recorded_columns', 'install_reset_recorded_columns'] as $recorder) {
+	cacti_fixture_source_function($root . '/install/functions.php', $recorder, __NAMESPACE__);
+}
 cacti_fixture_source_function($root . '/install/functions.php', 'install_verify_authentication', __NAMESPACE__);
 cacti_fixture_source_function($root . '/install/functions.php', 'install_completion_messages', __NAMESPACE__);
 cacti_fixture_source_function($root . '/lib/poller.php', 'poller_connect_to_remote', __NAMESPACE__);
@@ -307,26 +305,31 @@ foreach ([
 	}
 }
 
-// An upgrade blocks only on columns its migrations add; older drift is a warning.
-$GLOBALS['cacti_db']['fail']        = [];
-$GLOBALS['cacti_db']['cacti_sql']   = "CREATE TABLE `one` (\n  `id` int,\n  `added` int,\n  `legacy` int\n) ENGINE=InnoDB;\n";
-$GLOBALS['cacti_db']['upgrade_php'] = "<?php db_install_add_column('one', ['name' => 'added', 'type' => 'int']);";
-$GLOBALS['cacti_version_codes']     = ['1.2.9' => true, '1.3.0' => true];
-$drift                              = ['stale'];
+// The installer helpers record each column the migrations ask to add.
+require __DIR__ . '/InstallerColumnRecording.php';
 
-if (install_verify_schema_columns('1.2.22', $drift) !== 'The Cacti database schema is incomplete. Missing required columns: one.added' || $drift !== ['one.legacy']) {
-	throw new RuntimeException('install_verify_schema_columns did not separate migration columns from older drift');
+// An upgrade blocks only on the columns its migrations asked to add; older drift is a warning.
+$GLOBALS['cacti_db']['fail']      = [];
+$GLOBALS['cacti_db']['cacti_sql'] = "CREATE TABLE `one` (\n  `id` int,\n  `added` int,\n  `legacy` int\n) ENGINE=InnoDB;\n";
+$drift                            = ['stale'];
+install_reset_recorded_columns();
+install_record_columns('one', ['added']);
+
+if (install_verify_schema_columns(true, $drift) !== 'The Cacti database schema is incomplete. Missing required columns: one.added' || $drift !== ['one.legacy']) {
+	throw new RuntimeException('install_verify_schema_columns did not separate recorded columns from older drift');
 }
 
-if (install_verify_schema_columns(null, $drift) !== 'The Cacti database schema is incomplete. Missing required columns: one.added, one.legacy' || $drift !== []) {
+if (install_verify_schema_columns(false, $drift) !== 'The Cacti database schema is incomplete. Missing required columns: one.added, one.legacy' || $drift !== []) {
 	throw new RuntimeException('install_verify_schema_columns relaxed the check for a new installation');
 }
-$GLOBALS['cacti_db']['upgrade_php'] = "<?php db_install_add_column('one', ['name' => 'unrelated']);";
+install_reset_recorded_columns();
+install_record_columns('one', ['unrelated']);
 
-if (install_verify_schema_columns('1.2.22', $drift) !== '' || $drift !== ['one.added', 'one.legacy']) {
-	throw new RuntimeException('install_verify_schema_columns blocked on columns no migration adds');
+if (install_verify_schema_columns(true, $drift) !== '' || $drift !== ['one.added', 'one.legacy']) {
+	throw new RuntimeException('install_verify_schema_columns blocked on columns no migration asked to add');
 }
-unset($GLOBALS['cacti_db']['cacti_sql'], $GLOBALS['cacti_db']['upgrade_php'], $GLOBALS['cacti_version_codes']);
+install_reset_recorded_columns();
+unset($GLOBALS['cacti_db']['cacti_sql']);
 $GLOBALS['cacti_db']['fail'] = ['login_providers'];
 
 if (install_verify_authentication() !== 'Unable to verify authentication configuration after migration.') {
@@ -377,11 +380,9 @@ if ($schemaHost->findSchemaFailure() !== install_verify_schema_columns()) {
 	throw new RuntimeException('findSchemaFailure skipped the column check for a complete table set');
 }
 $schemaHost->mode              = Installer::MODE_UPGRADE;
-$schemaHost->old_cacti_version = '1.2.22';
-$GLOBALS['cacti_version_codes'] = ['1.3.0' => true];
 
-if ($schemaHost->findSchemaFailure() !== install_verify_schema_columns('1.2.22')) {
-	throw new RuntimeException('findSchemaFailure did not check an upgrade against its source version');
+if ($schemaHost->findSchemaFailure() !== install_verify_schema_columns(true)) {
+	throw new RuntimeException('findSchemaFailure did not check an upgrade against the recorded columns');
 }
 
 if ((new SchemaOperationHost())->validateRequiredSchema() !== 'schema:checked' || (new ConversionOperationHost())->convertDatabase() !== 'conversion:converted') {

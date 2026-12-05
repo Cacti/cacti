@@ -205,8 +205,8 @@ try {
 			$authentication = [];
 			$drift          = [];
 
-			foreach (['schema' => static function () use ($old_cacti_version, &$drift) : string {
-				return install_verify_schema_columns($old_cacti_version, $drift);
+			foreach (['schema' => static function () use (&$drift) : string {
+				return install_verify_schema_columns(true, $drift);
 			},
 				'authentication'  => static function () use (&$authentication) : string {
 					return install_verify_authentication($authentication);

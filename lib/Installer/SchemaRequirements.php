@@ -61,33 +61,21 @@ final readonly class SchemaRequirements {
 	}
 
 	/**
-	 * List the columns an upgrade script adds by name, as table.column.
+	 * List the columns one ALTER TABLE statement adds, as table.column.
 	 *
-	 * Reads db_install_add_column() calls and ALTER TABLE ... ADD [COLUMN]
-	 * statements whose table and column are literals; names built at run time
-	 * are not listed.
+	 * The installer passes every statement a migration runs through here, so
+	 * the table and columns are read after the migration has built them.
+	 * COLUMN is optional after ADD; keys, indexes and constraints are not columns.
 	 *
 	 * @return list<string>
 	 */
-	public static function addedColumns(string $php) : array {
-		preg_match_all("/db_install_add_column\\(\\s*'([A-Za-z0-9_]+)'\\s*,\\s*\\[\\s*'name'\\s*=>\\s*'([A-Za-z][A-Za-z0-9_-]*)'/", $php, $calls, PREG_SET_ORDER);
-		preg_match_all('/ALTER\\s+TABLE\\s+`?([A-Za-z0-9_]+)`?(.*?)[\'"]\\s*\\)?\\s*;/si', $php, $alters, PREG_SET_ORDER);
-		$added = [];
-
-		foreach ($calls as $call) {
-			$added[] = $call[1] . '.' . $call[2];
+	public static function addedColumns(string $sql) : array {
+		if (!preg_match('/^\\s*ALTER\\s+(?:IGNORE\\s+)?TABLE\\s+`?([A-Za-z0-9_]+)`?\\s(.*)$/si', $sql, $alter)) {
+			return [];
 		}
+		preg_match_all('/\\bADD\\s+(?:COLUMN\\s+)?(?:IF\\s+NOT\\s+EXISTS\\s+)?(?!(?:KEY|INDEX|PRIMARY|UNIQUE|CONSTRAINT|FULLTEXT|SPATIAL|FOREIGN|CHECK|PARTITION)\\b)`?([A-Za-z][A-Za-z0-9_-]*)`?/i', $alter[2], $columns);
 
-		foreach ($alters as $alter) {
-			// COLUMN is optional in ADD; keys, indexes and constraints are not columns.
-			preg_match_all('/\\bADD\\s+(?:COLUMN\\s+)?(?!(?:KEY|INDEX|PRIMARY|UNIQUE|CONSTRAINT|FULLTEXT|SPATIAL|FOREIGN|CHECK|PARTITION)\\b)`?([A-Za-z][A-Za-z0-9_-]*)`?/i', $alter[2], $columns);
-
-			foreach ($columns[1] as $column) {
-				$added[] = $alter[1] . '.' . $column;
-			}
-		}
-
-		return array_values(array_unique($added));
+		return array_values(array_unique(array_map(static fn (string $column) : string => $alter[1] . '.' . $column, $columns[1])));
 	}
 
 	/** @param list<array{TABLE_NAME: string, COLUMN_NAME: string}> $columns

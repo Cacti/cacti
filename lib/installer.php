@@ -3940,7 +3940,7 @@ class Installer implements JsonSerializable {
 		$missingTables  = array_values(array_diff($requiredTables, $actualTables));
 
 		if ($missingTables === []) {
-			return install_verify_schema_columns($this->mode == Installer::MODE_UPGRADE ? (string) $this->old_cacti_version : null);
+			return install_verify_schema_columns($this->mode == Installer::MODE_UPGRADE);
 		}
 
 		$failure = __('The Cacti database schema is incomplete. Missing required tables: %s', implode(', ', $missingTables));
@@ -4464,6 +4464,9 @@ class Installer implements JsonSerializable {
 		global $cacti_version_codes, $cacti_upgrade_version, $database_statuses, $database_upgrade_status;
 
 		$failure = DB_STATUS_SKIPPED;
+
+		// The schema check afterwards requires the columns these migrations add.
+		install_reset_recorded_columns();
 
 		$cachePrev = read_config_option('install_cache_db', true);
 		$cacheFile = tempnam(sys_get_temp_dir(), 'cdu');

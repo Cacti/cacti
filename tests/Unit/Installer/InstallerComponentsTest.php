@@ -86,23 +86,16 @@ test('shipped schema reports a missing mixed-case column', function () {
 		->and($schema->tables['host'])->not->toContain('KEY');
 });
 
-test('upgrade scripts list the columns they add by literal name', function () {
-	$php = <<<'PHP'
-	db_install_add_column('host', ['name' => 'created', 'type' => 'timestamp']);
-	db_install_add_column($table, ['name' => 'dynamic']);
-	db_install_execute("ALTER TABLE automation_devices ADD COLUMN host_id INT UNSIGNED NOT NULL DEFAULT '0' AFTER network_id");
-	db_install_execute("ALTER TABLE `reports`
-		ADD COLUMN `sched_type` int(10) unsigned NOT NULL default '0' AFTER name,
-		ADD COLUMN run_limit int(10) unsigned default '0' AFTER sched_type");
-	db_install_execute("ALTER TABLE $table ADD COLUMN hash VARCHAR(32) NOT NULL DEFAULT ''");
-	$sql .= ", ADD COLUMN $column $type";
-	db_install_execute('ALTER TABLE graph_templates ADD `multiple` CHAR(2) NOT NULL DEFAULT "" AFTER name, ADD KEY `multiple` (`multiple`), ADD INDEX hash (hash), ADD PRIMARY KEY (id), ADD UNIQUE KEY name (name)');
-	db_install_add_column('host', ['name' => 'created', 'type' => 'timestamp']);
-	PHP;
-
-	expect(SchemaRequirements::addedColumns($php))->toBe(['host.created', 'automation_devices.host_id', 'reports.sched_type', 'reports.run_limit', 'graph_templates.multiple'])
-		->and(SchemaRequirements::addedColumns('<?php // nothing'))->toBe([])
-		->and(SchemaRequirements::addedColumns(file_get_contents(dirname(__DIR__, 3) . '/install/upgrades/1_3_0.php')))->toContain('data_template.templates', 'automation_devices.host_id');
+test('an ALTER TABLE statement lists the columns it adds, however the migration built it', function () {
+	// Statements as the migrations build them in loops, with the table and columns interpolated.
+	expect(SchemaRequirements::addedColumns("ALTER TABLE `host` ADD COLUMN `graphs` int(10) UNSIGNED NOT NULL default '0' AFTER `id`, ADD COLUMN `templates` int(10) UNSIGNED NOT NULL default '0' AFTER `graphs`"))
+		->toBe(['host.graphs', 'host.templates'])
+		->and(SchemaRequirements::addedColumns("ALTER TABLE data_source_stats_daily\n\t\t\t\tADD COLUMN cf TINYINT UNSIGNED NOT NULL DEFAULT '0' AFTER rrd_name, ADD COLUMN p95n DOUBLE, ADD COLUMN p90n DOUBLE, DROP PRIMARY KEY,\n\t\t\tADD PRIMARY KEY(local_data_id, rrd_name, cf)"))
+		->toBe(['data_source_stats_daily.cf', 'data_source_stats_daily.p95n', 'data_source_stats_daily.p90n'])
+		->and(SchemaRequirements::addedColumns('ALTER TABLE graph_templates ADD `multiple` CHAR(2) NOT NULL DEFAULT "" AFTER name, ADD KEY `multiple` (`multiple`), ADD INDEX hash (hash), ADD UNIQUE KEY name (name)'))
+		->toBe(['graph_templates.multiple'])
+		->and(SchemaRequirements::addedColumns('ALTER TABLE reports_items MODIFY COLUMN host_id int default "-1"'))->toBe([])
+		->and(SchemaRequirements::addedColumns("UPDATE settings SET value = 'ADD COLUMN x'"))->toBe([]);
 });
 
 test('shipped schema parser accounts for every shipped table', function () {
