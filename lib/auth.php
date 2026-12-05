@@ -548,14 +548,21 @@ function user_remove($user_id) {
 	/* ==================================================== */
 
 	/* check for guest or template user */
-	if (is_template_account($user_id)) {
-		raise_message(21);
-		return;
-	}
+	$username = db_fetch_cell_prepared('SELECT username
+		FROM user_auth
+		WHERE id = ?',
+		array($user_id));
 
-	if ($user_id === get_guest_account()) {
-		raise_message(21);
-		return;
+	if ($username != get_nfilter_request_var('username')) {
+		if (is_template_account($user_id)) {
+			raise_message(21);
+			return;
+		}
+
+		if ($user_id === get_guest_account()) {
+			raise_message(21);
+			return;
+		}
 	}
 
 	db_execute_prepared('DELETE FROM user_auth WHERE id = ?', array($user_id));
@@ -873,7 +880,6 @@ function is_tree_allowed($tree_id, $user_id = 0) {
 			ON uagp.group_id = uag.id
 			WHERE uag.enabled = 'on'
 			AND uagm.user_id = ?
-			AND uagp.type = 2
 			AND uagp.item_id = ?",
 			array($user_id, $tree_id));
 
@@ -3876,7 +3882,7 @@ function ldap_login_process($username) {
 		} else {
 			/* error searching */
 			$error     = true;
-			$error_msg = __('Access Denied!  Login Failed.');
+			$error_msg =  __('Access Denied!  LDAP Search Error: %s', $ldap_dn_search_response['error_text']);
 
 			cacti_log('LOGIN FAILED: LDAP Error: ' . $ldap_dn_search_response['error_text'], false, 'AUTH');
 
@@ -3899,7 +3905,7 @@ function ldap_login_process($username) {
 			} else {
 				/* error */
 				$error     = true;
-				$error_msg = __('Access Denied!  Login Failed.');
+				$error_msg = __('Access Denied!  LDAP Error: %s', $ldap_auth_response['error_text']);
 
 				cacti_log('LOGIN FAILED: LDAP Error: ' . $ldap_auth_response['error_text'], false, 'AUTH');
 
@@ -4441,7 +4447,7 @@ function secpass_check_pass($password) {
 		return __('Your password must contain at least 1 numerical character!');
 	}
 
-	if (read_config_option('secpass_reqmixcase') == 'on' && (strtolower($password) == $password || strtoupper($password) == $password)) {
+	if (read_config_option('secpass_reqmixcase') == 'on' && strtolower($password) == $password) {
 		return __('Your password must contain a mix of lower case and upper case characters!');
 	}
 
