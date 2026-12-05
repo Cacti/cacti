@@ -654,6 +654,63 @@ it('keeps terminal messages for at least one day and exactly the retention asked
 		->and((int) $this->db->query('SELECT COUNT(*) FROM queue_messages')->fetchColumn())->toBe(2);
 });
 
+it('acknowledges live deliveries while another process reaps expired leases', function () {
+	$GLOBALS['cacti_queue_test_sleeps'] = [];
+	$GLOBALS['cacti_queue_sleeper']     = static function (int $microseconds) : void {
+		$GLOBALS['cacti_queue_test_sleeps'][] = $microseconds;
+	};
+	$reports = new CactiDatabaseQueueTransport('reports', 60);
+	$other   = new CactiDatabaseQueueTransport('other', 60);
+
+	for ($n = 0; $n < 20; $n++) {
+		$reports->send(queue_test_envelope(['n' => $n]));
+	}
+
+	$other->send(new CactiQueueEnvelope(new CactiQueueMessage('other.run', []), [new CactiQueueStamp('other')]));
+	$live = [queue_test_messages($reports->get())[0], queue_test_messages($other->get())[0]];
+
+	for ($n = 1; $n < 20; $n++) {
+		queue_test_messages($reports->get());
+	}
+
+	// Every reports reservation but the first has expired; the first is live.
+	$this->db->exec("UPDATE queue_messages SET reserved_until = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE queue_name = 'reports' AND id <> " . $live[0]->last(CactiQueueReceiptStamp::class)->id());
+	$this->db->exec('SET SESSION innodb_lock_wait_timeout = 1');
+
+	// Slow each release so the reaper holds its row locks for seconds.
+	$this->db->exec("CREATE TRIGGER queue_test_slow_reap BEFORE UPDATE ON queue_messages FOR EACH ROW
+		BEGIN IF NEW.status = 'pending' AND OLD.status = 'reserved' THEN SET @queue_test_slept = SLEEP(0.2); END IF; END");
+
+	$reaper  = proc_open([PHP_BINARY, __DIR__ . '/fixtures/queue_reaper_process.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	// MySQL shows the trigger's statement while it sleeps, MariaDB the UPDATE.
+	$waiting = $this->db->prepare("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND (INFO LIKE '%queue_test_slept%' OR INFO LIKE 'UPDATE queue_messages SET status = %pending%')");
+	$until   = microtime(true) + 10;
+
+	do {
+		usleep(20000);
+		$waiting->execute();
+		$seen = (int) $waiting->fetchColumn() > 0;
+	} while (!$seen && microtime(true) < $until);
+
+	$started = microtime(true);
+
+	foreach ($live as $message) {
+		($message->last(CactiQueueStamp::class)->queue() === 'reports' ? $reports : $other)->ack($message);
+	}
+
+	$elapsed = microtime(true) - $started;
+	$result  = json_decode((string) stream_get_contents($pipes[1]), true);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	proc_close($reaper);
+
+	expect($seen)->toBeTrue()
+		->and($elapsed)->toBeLessThan(1.0)
+		->and($GLOBALS['cacti_queue_test_sleeps'])->toBe([])
+		->and($result)->toBe(['released' => 19, 'dead' => 0])
+		->and((int) $this->db->query("SELECT COUNT(*) FROM queue_messages WHERE status = 'completed'")->fetchColumn())->toBe(2);
+});
+
 it('retries a settlement after a transient lock conflict', function (string $sqlstate, string $errno) {
 	$GLOBALS['cacti_queue_test_sleeps'] = [];
 	$GLOBALS['cacti_queue_sleeper']     = static function (int $microseconds) : void {
