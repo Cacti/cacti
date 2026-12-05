@@ -12,8 +12,17 @@
  +-------------------------------------------------------------------------+
 */
 
-test('lib/functions.php does not call deprecated curl_close()', function () {
-	$src = (string) file_get_contents(dirname(__DIR__, 3) . '/lib/functions.php');
+test('develop PHP files do not call deprecated curl_close()', function () {
+	$root  = dirname(__DIR__, 3);
+	$files = [
+		'lib/functions.php',
+		'tests/integration/HtmxLoaderTest.php',
+		'tests/e2e/support_lockout_probe.php',
+		'tests/e2e/support_triage_probe.php',
+	];
 
-	expect($src)->not->toMatch('/\bcurl_close\s*\(/');
+	foreach ($files as $rel) {
+		$src = (string) file_get_contents($root . '/' . $rel);
+		expect($src)->not->toMatch('/\bcurl_close\s*\(/');
+	}
 });
