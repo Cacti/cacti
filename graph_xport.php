@@ -40,6 +40,12 @@ get_filter_request_var('rra_id');
 get_filter_request_var('stdout');
 /* ==================================================== */
 
+function graph_xport_csv_cell($value) {
+	$value = (string) cacti_csv_safe((string) $value);
+
+	return str_replace(array("\r", "\n", '"'), array(' ', ' ', '""'), $value);
+}
+
 /* flush the headers now */
 ob_end_clean();
 
@@ -93,7 +99,7 @@ $xport_array = rrdtool_function_xport(get_request_var('local_graph_id'), get_req
 
 /* Make graph title the suggested file name */
 if (is_array($xport_array) && isset($xport_array['meta']) && is_array($xport_array['meta'])) {
-	$filename = $xport_array['meta']['title_cache'] . '.csv';
+	$filename = str_replace(array("\r", "\n", '"', '\\'), '', $xport_array['meta']['title_cache']) . '.csv';
 } else {
 	$filename = 'graph_export.csv';
 }
@@ -117,37 +123,34 @@ if (isset_request_var('format') && get_nfilter_request_var('format') == 'table')
 
 if (is_array($xport_array) && isset($xport_array['meta']['start'])) {
 	if (!$html) {
-		$output  = '"' . __('Title') . '","'          . $xport_array['meta']['title_cache']    . '"' . "\n";
-		$output .= '"' . __('Vertical Label') . '","' . $xport_array['meta']['vertical_label'] . '"' . "\n";
+		$output  = '"' . graph_xport_csv_cell(__('Title')) . '","'          . graph_xport_csv_cell($xport_array['meta']['title_cache'])    . '"' . "\n";
+		$output .= '"' . graph_xport_csv_cell(__('Vertical Label')) . '","' . graph_xport_csv_cell($xport_array['meta']['vertical_label']) . '"' . "\n";
 
-		$output .= '"' . __('Start Date') . '","'     . date('Y-m-d H:i:s', $xport_array['meta']['start']) . '"' . "\n";
-		$output .= '"' . __('End Date') . '","'       . date('Y-m-d H:i:s', ($xport_array['meta']['end'] == $xport_array['meta']['start']) ? $xport_array['meta']['start'] + $xport_array['meta']['step']*($xport_array['meta']['rows']-1) : $xport_array['meta']['end']) . '"' . "\n";
-		$output .= '"' . __('Step') . '","'           . $xport_array['meta']['step']                       . '"' . "\n";
-		$output .= '"' . __('Total Rows') . '","'     . $xport_array['meta']['rows']                       . '"' . "\n";
-		$output .= '"' . __('Graph ID') . '","'       . $xport_array['meta']['local_graph_id']             . '"' . "\n";
-		$output .= '"' . __('Host ID') . '","'        . $xport_array['meta']['host_id']                    . '"' . "\n";
+		$output .= '"' . graph_xport_csv_cell(__('Start Date')) . '","'     . date('Y-m-d H:i:s', $xport_array['meta']['start']) . '"' . "\n";
+		$output .= '"' . graph_xport_csv_cell(__('End Date')) . '","'       . date('Y-m-d H:i:s', ($xport_array['meta']['end'] == $xport_array['meta']['start']) ? $xport_array['meta']['start'] + $xport_array['meta']['step']*($xport_array['meta']['rows']-1) : $xport_array['meta']['end']) . '"' . "\n";
+		$output .= '"' . graph_xport_csv_cell(__('Step')) . '","'           . $xport_array['meta']['step']                       . '"' . "\n";
+		$output .= '"' . graph_xport_csv_cell(__('Total Rows')) . '","'     . $xport_array['meta']['rows']                       . '"' . "\n";
+		$output .= '"' . graph_xport_csv_cell(__('Graph ID')) . '","'       . $xport_array['meta']['local_graph_id']             . '"' . "\n";
+		$output .= '"' . graph_xport_csv_cell(__('Host ID')) . '","'        . $xport_array['meta']['host_id']                    . '"' . "\n";
 
 		if (isset($xport_meta['NthPercentile'])) {
 			foreach($xport_meta['NthPercentile'] as $item) {
-				$output .= '"' . __('Nth Percentile') . '","' . $item['value'] . '","' . $item['format'] . '"' . "\n";
+				$output .= '"' . graph_xport_csv_cell(__('Nth Percentile')) . '","' . graph_xport_csv_cell($item['value']) . '","' . graph_xport_csv_cell($item['format']) . '"' . "\n";
 			}
 		}
 
 		if (isset($xport_meta['Summation'])) {
 			foreach($xport_meta['Summation'] as $item) {
-				$output .= '"' . __('Summation') . '","' . $item['value'] . '","' . $item['format'] . '"' . "\n";
+				$output .= '"' . graph_xport_csv_cell(__('Summation')) . '","' . graph_xport_csv_cell($item['value']) . '","' . graph_xport_csv_cell($item['format']) . '"' . "\n";
 			}
 		}
 
 		$output .= '""' . "\n";
 
-		$header = '"' . __('Date') . '"';
+		$header = '"' . graph_xport_csv_cell(__('Date')) . '"';
 		for ($i = 1; $i <= $xport_array['meta']['columns']; $i++) {
 			$legend = isset($xport_array['meta']['legend']['col' . $i]) ? (string) $xport_array['meta']['legend']['col' . $i] : '';
-			/* RFC 4180 CSV quoting so a column name carrying a double-quote
-			 * or newline (often from SNMP-sourced ifAlias/ifDescr) cannot
-			 * break the CSV shape downstream. */
-			$header .= ',"' . str_replace(array("\r", "\n", '"'), array(' ', ' ', '""'), $legend) . '"';
+			$header .= ',"' . graph_xport_csv_cell($legend) . '"';
 		}
 		$output .= $header . "\n";
 	} else {
@@ -253,7 +256,7 @@ if (isset($xport_array['data']) && is_array($xport_array['data'])) {
 			$data = '"' . date('Y-m-d H:i:s', (isset($row['timestamp']) ? $row['timestamp'] : $xport_array['meta']['start'] + $j*$xport_array['meta']['step'])) . '"';
 
 			for ($i = 1; $i <= $xport_array['meta']['columns']; $i++) {
-				$data .= ',"' . $row['col' . $i] . '"';
+				$data .= ',"' . graph_xport_csv_cell($row['col' . $i] ?? '') . '"';
 			}
 
 			$output .= $data . "\n";
