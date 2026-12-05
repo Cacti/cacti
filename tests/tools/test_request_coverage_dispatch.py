@@ -102,6 +102,15 @@ class RequestDispatchTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
 
+    def test_cdef_change_runs_the_isolated_suite(self):
+        for path in ['lib/cdef.php', 'lib/Cdef/CdefResolver.php',
+                     'tests/phpunit-cdef.xml', 'tests/Coverage/CdefCoverageTest.php',
+                     'tests/Helpers/CdefCoverageBootstrap.php',
+                     'tests/Unit/Core/Rrd/CdefResolverTest.php']:
+            with self.subTest(path=path):
+                # the stub records a probe's last argument, which names the suite's configuration
+                self.dispatch(path, 'phpunit-cdef.xml')
+
     def test_dsstats_change_runs_the_hourly_rollup_fixture(self):
         for path in ['poller_dsstats.php', 'tests/fixtures/DsstatsHourlyRollupCoverage.php']:
             with self.subTest(path=path):
@@ -184,6 +193,9 @@ class RequestDispatchTest(unittest.TestCase):
             probe.write_text('<?php // dispatch fixture\n')
             probe = repository / 'tests/Unit/fixtures/document_direction_probe.php'
             probe.write_text('<?php // dispatch fixture\n')
+            pest = repository / 'include/vendor/bin/pest'
+            pest.parent.mkdir(parents=True)
+            pest.write_text('<?php // isolated suite dispatch fixture\n')
             git('add', '.')
             git('commit', '--quiet', '-m', 'fixture base')
             base = git('rev-parse', 'HEAD')

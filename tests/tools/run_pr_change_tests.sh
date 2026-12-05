@@ -219,6 +219,12 @@ if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(gi
 	php_coverage+=("$coverage_dir"/data-query/*.json)
 fi
 
+if [[ -f tests/phpunit-cdef.xml ]]; then
+	# The isolated CDEF suite stubs the database layer, so it runs as its own process.
+	CACTI_COVERAGE_FILE="$coverage_dir/cdef-suite.json" "$php_binary" -d memory_limit=1G -d xdebug.mode=coverage include/vendor/bin/pest --configuration=tests/phpunit-cdef.xml
+	php_coverage+=("$coverage_dir/cdef-suite.json")
+fi
+
 browser_specs=()
 for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
