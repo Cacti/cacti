@@ -8,7 +8,8 @@
 */
 
 /*
- * Regressions #9265, #9266, #9268, #9269 and #9270 on 1.2.x.
+ * Regressions #9266, #9268 and #9270 on 1.2.x. #9265 and #9269 have executable tests
+ * in LockedUserLoginTest and DeviceDeleteOrphanDataSourcesTest.
  */
 
 $root = dirname(__DIR__, 3 + 1);
@@ -39,26 +40,12 @@ test('#9268 the selected ranges are collected as a list', function () use ($root
 	expect(array_is_list($out))->toBeTrue()->and($out)->toBe(array('28', '30'));
 });
 
-test('#9265 a locked user falls through to the sign-in form', function () use ($root) {
-	$source = regression_9265_source($root, 'auth_login.php');
-
-	expect($source)->not->toContain("header('Location: auth_login.php');");
-	expect($source)->toContain('Access Denied! User account locked.');
-	expect($source)->toContain('if (!$error) {');
-});
-
 test('#9266 refused report actions go to the reports page of this branch', function () use ($root) {
 	$source = regression_9265_source($root, 'lib/html_reports.php');
 
 	expect($source)->not->toContain("header('Location: reports.php');");
 	expect(substr_count($source, "header('Location: ' . get_reports_page());"))->toBeGreaterThanOrEqual(2);
 	expect(file_exists($root . '/reports.php'))->toBeFalse();
-});
-
-test('#9269 a device delete also removes the data sources without a graph', function () use ($root) {
-	$source = regression_9265_source($root, 'lib/api_device.php');
-
-	expect(substr_count($source, 'api_data_source_remove_multi($data_sources);'))->toBe(2);
 });
 
 test('#9270 the browser export prints the exact XML', function () use ($root) {
