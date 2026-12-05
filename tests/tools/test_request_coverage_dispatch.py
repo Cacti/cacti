@@ -36,6 +36,13 @@ class RequestDispatchTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.dispatch(path, 'PageRequestIdOutput.php')
 
+    def test_sites_change_runs_the_sites_browser_probe(self):
+        for path in ['sites.php', 'lib/sites.php', 'lib/Sites/SiteService.php',
+                     'tests/e2e/sites_verify.php', 'tests/e2e/tests/sites-management.spec.ts',
+                     'tests/e2e/definition_resolution.py']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'sites')
+
     def test_documentation_change_runs_no_request_probe(self):
         self.dispatch('README.md', None)
 
@@ -167,7 +174,7 @@ class RequestDispatchTest(unittest.TestCase):
             git('init', '--quiet')
             (repository / 'README.md').write_text('fixture\n')
             for name, script in [('queue', 'queue/run.sh'), ('accessibility', 'accessibility-coverage.sh'),
-                                 ('installer', 'installer-coverage.sh')]:
+                                 ('installer', 'installer-coverage.sh'), ('sites', 'sites-coverage.sh')]:
                 path = repository / 'tests/e2e' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('printf "%s\\n" ' + name + ' >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
@@ -191,11 +198,11 @@ class RequestDispatchTest(unittest.TestCase):
             probe = repository / 'tests/Unit/fixtures/graph_group_probe.php'
             probe.parent.mkdir(parents=True, exist_ok=True)
             probe.write_text('<?php // dispatch fixture\n')
-            probe = repository / 'tests/Unit/fixtures/document_direction_probe.php'
-            probe.write_text('<?php // dispatch fixture\n')
             pest = repository / 'include/vendor/bin/pest'
             pest.parent.mkdir(parents=True)
             pest.write_text('<?php // isolated suite dispatch fixture\n')
+            probe = repository / 'tests/Unit/fixtures/document_direction_probe.php'
+            probe.write_text('<?php // dispatch fixture\n')
             git('add', '.')
             git('commit', '--quiet', '-m', 'fixture base')
             base = git('rev-parse', 'HEAD')
