@@ -1178,6 +1178,8 @@ class Ldap {
  *   as written, as the deprecated two-argument ldap_connect() form did, except
  *   that SSL turns an ldap:// entry into ldaps:// (keeping any port it names)
  *   so the SSL setting never connects in cleartext.
+ * - A space-separated list of entries is handled entry by entry and passed on
+ *   as a space-separated list of URIs, so SSL switches every ldap:// entry.
  * - A bare IPv6 address is bracketed (FILTER_VALIDATE_IP rejects one already
  *   in brackets).
  * - SSL uses ldaps:// and the SSL port; None and StartTLS use ldap:// and the
@@ -1193,6 +1195,12 @@ class Ldap {
  * @return string The URI to pass to ldap_connect().
  */
 function cacti_ldap_server_uri(string $host, int $port, int $port_ssl, int $encryption) : string {
+	$entries = preg_split('/\s+/', trim($host), -1, PREG_SPLIT_NO_EMPTY);
+
+	if (count($entries) > 1) {
+		return implode(' ', array_map(static fn (string $entry) : string => cacti_ldap_server_uri($entry, $port, $port_ssl, $encryption), $entries));
+	}
+
 	$host = trim($host);
 
 	if (strpos($host, '://') !== false) {
