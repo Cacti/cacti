@@ -519,14 +519,18 @@ function get_request_var_request($name, $default = '') {
  * @param array $options Used to pass to filter_var function or to hold the default value to be
  *   returned.
  *
- * @return mixed The value of the request variable.
+ * @return mixed The value of the request variable, always an int when called with the default
+ *   FILTER_VALIDATE_INT filter and no options.
  */
 function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = array()) {
+	// The default integer filter with no options always returns an int
+	$as_int = ($filter == FILTER_VALIDATE_INT && !cacti_sizeof($options));
+
 	if (isset_request_var($name)) {
 		if (isempty_request_var($name)) {
 			set_request_var($name, get_nfilter_request_var($name));
 
-			return get_request_var($name);
+			return $as_int ? (int) get_request_var($name) : get_request_var($name);
 		} elseif (get_nfilter_request_var($name) == 'undefined') {
 			if (isset($options['default'])) {
 				set_request_var($name, $options['default']);
@@ -535,7 +539,7 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 			} else {
 				set_request_var($name, '');
 
-				return '';
+				return $as_int ? 0 : '';
 			}
 		} else {
 			if (get_nfilter_request_var($name) == '0') {
@@ -614,7 +618,7 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 		} else {
 			set_request_var($name, $value);
 
-			return $value;
+			return $as_int ? (int) $value : $value;
 		}
 	} else {
 		if (isset($options['default'])) {
@@ -622,7 +626,7 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 
 			return $options['default'];
 		} else {
-			return;
+			return $as_int ? 0 : null;
 		}
 	}
 }

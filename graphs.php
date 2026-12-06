@@ -528,9 +528,12 @@ function get_current_graph_template($local_graph_id) {
 		array($local_graph_id));
 
 	if ($task_items != '') {
-		$local_data_id = db_fetch_cell("SELECT DISTINCT local_data_id
+		$task_items = explode(',', $task_items);
+
+		$local_data_id = db_fetch_cell_prepared('SELECT DISTINCT local_data_id
 			FROM data_template_rrd
-			WHERE id IN($task_items)");
+			WHERE id IN(' . implode(',', array_fill(0, cacti_sizeof($task_items), '?')) . ')',
+			$task_items);
 	} else {
 		$local_data_id = 0;
 	}
@@ -973,14 +976,14 @@ function form_actions() {
 			/* find out which (if any) data sources are being used by this graph, so we can tell the user */
 			if (isset($graph_array) && cacti_sizeof($graph_array)) {
 				$data_sources = array_rekey(
-					db_fetch_assoc('SELECT DISTINCT dtd.local_data_id, dtd.name_cache
+					db_fetch_assoc_prepared('SELECT DISTINCT dtd.local_data_id, dtd.name_cache
 						FROM data_template_data AS dtd
 						INNER JOIN data_template_rrd AS dtr
 						ON dtr.local_data_id=dtd.local_data_id
 						INNER JOIN graph_templates_item AS gti
 						ON dtr.id=gti.task_item_id
-						WHERE ' . array_to_sql_or($graph_array, 'gti.local_graph_id') . '
-						AND dtd.local_data_id > 0'),
+						WHERE gti.local_graph_id IN (' . implode(',', array_fill(0, cacti_sizeof($graph_array), '?')) . ')
+						AND dtd.local_data_id > 0', $graph_array),
 					'local_data_id', array('local_data_id', 'name_cache'));
 
 				/* data sources to delete */
@@ -988,16 +991,17 @@ function form_actions() {
 
 				if (cacti_sizeof($data_array)) {
 					$not_deletable = array_rekey(
-						db_fetch_assoc('SELECT DISTINCT dtd.local_data_id
+						db_fetch_assoc_prepared('SELECT DISTINCT dtd.local_data_id
 							FROM data_template_data AS dtd
 							INNER JOIN data_template_rrd AS dtr
 							ON dtr.local_data_id=dtd.local_data_id
 							INNER JOIN graph_templates_item AS gti
 							ON dtr.id=gti.task_item_id
-							WHERE gti.local_graph_id NOT IN(' . implode(',', $graph_array) . ')
+							WHERE gti.local_graph_id NOT IN(' . implode(',', array_fill(0, cacti_sizeof($graph_array), '?')) . ')
 							AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
-							AND dtr.local_data_id IN(' . implode(',', $data_array) . ')
-							AND dtd.local_data_id > 0'),
+							AND dtr.local_data_id IN(' . implode(',', array_fill(0, cacti_sizeof($data_array), '?')) . ')
+							AND dtd.local_data_id > 0',
+							array_merge($graph_array, $data_array)),
 						'local_data_id', 'local_data_id');
 				} else {
 					$not_deletable = array();
@@ -1005,16 +1009,17 @@ function form_actions() {
 
 				if (cacti_sizeof($not_deletable)) {
 					$data_sources = array_rekey(
-						db_fetch_assoc('SELECT DISTINCT dtd.local_data_id, dtd.name_cache
+						db_fetch_assoc_prepared('SELECT DISTINCT dtd.local_data_id, dtd.name_cache
 							FROM data_template_data AS dtd
 							INNER JOIN data_template_rrd AS dtr
 							ON dtr.local_data_id=dtd.local_data_id
 							INNER JOIN graph_templates_item AS gti
 							ON dtr.id=gti.task_item_id
-							WHERE gti.local_graph_id IN (' . implode(',', $graph_array) . ')
+							WHERE gti.local_graph_id IN (' . implode(',', array_fill(0, cacti_sizeof($graph_array), '?')) . ')
 							AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
-							AND dtr.local_data_id NOT IN (' . implode(',', $not_deletable) . ')
-							AND dtd.local_data_id > 0'),
+							AND dtr.local_data_id NOT IN (' . implode(',', array_fill(0, cacti_sizeof($not_deletable), '?')) . ')
+							AND dtd.local_data_id > 0',
+							array_merge($graph_array, array_values($not_deletable))),
 						'local_data_id', array('local_data_id', 'name_cache'));
 				}
 			}
@@ -1528,17 +1533,6 @@ function item() {
 	html_start_box($header_label, '100%', '', '3', 'center', $add_text);
 
 	draw_graph_items_list($template_item_list, 'graphs_items.php', $anchor_link, (empty($graph_template_id) || empty($host_id) ? false : true));
-
-	?>
-	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-	$(function() {
-		$('.deleteMarker, .moveArrow').on('click', function(event) {
-			event.preventDefault();
-			loadPageNoHeader($(this).attr('href'));
-		});
-	});
-	</script>
-	<?php
 
 	html_end_box();
 }

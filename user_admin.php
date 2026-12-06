@@ -876,7 +876,7 @@ function graph_perms_edit($tab, $header_label) {
 			<td>
 				<input type='submit' class='ui-button ui-corner-all ui-widget' name='update_policy' value='<?php print __esc('Update');?>'>
 				<input type='hidden' name='tab' value='<?php print $tab;?>'>
-				<input type='hidden' name='id' value='<?php print get_request_var('id');?>'>
+				<input type='hidden' name='id' value='<?php print get_filter_request_var('id');?>'>
 				<input type='hidden' name='update_policy' value='1'>
 			</td>
 			</tr></table></td>
@@ -1088,7 +1088,7 @@ function graph_perms_edit($tab, $header_label) {
 
 		$nav = html_nav_bar('user_admin.php?action=user_edit&tab=permsgr&id=' . get_request_var('id'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Groups'), 'page', 'main');
 
-		form_start('user_admin.php?tab=permsd&id=' . get_request_var('id'), 'chk');
+		form_start('user_admin.php?tab=permsgr&id=' . get_request_var('id'), 'chk');
 
 		print $nav;
 
@@ -1992,7 +1992,7 @@ function user_edit() {
 		foreach (array_keys($tabs) as $tab_short_name) {
 			print "<li class='subTab'><a class='tab" . (($tab_short_name == $current_tab) ? " selected'" : "'") .
 				" href='" . html_escape($config['url_path'] .
-				'user_admin.php?action=user_edit&id=' . get_request_var('id') .
+				'user_admin.php?action=user_edit&id=' . get_filter_request_var('id') .
 				'&tab=' . $tab_short_name) .
 				"'>" . $tabs[$tab_short_name] . "</a></li>";
 

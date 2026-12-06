@@ -121,9 +121,10 @@ if ($execute) {
 }
 
 // Get all graphs for supplied graph template
-$graph = db_fetch_assoc("SELECT *
+$graph = db_fetch_assoc_prepared('SELECT *
 	FROM graph_local
-	WHERE " . (!isset($host_id) ? '' : "host_id=".$host_id." AND ") . " graph_template_id=" . $graph_template_id . "");
+	WHERE ' . (!isset($host_id) ? '' : 'host_id = ? AND ') . 'graph_template_id = ?',
+	(!isset($host_id) ? array($graph_template_id) : array($host_id, $graph_template_id)));
 
 if (cacti_sizeof($graph)) {
 	if (!$show_sql) {
@@ -132,14 +133,14 @@ if (cacti_sizeof($graph)) {
 
 	foreach($graph as $g) {
 		// Get datasource for supplied data template for current host
-		$ds = db_fetch_assoc("SELECT * FROM data_local where host_id=" . $g["host_id"] . " and data_template_id=" . $data_template_id);
+		$ds = db_fetch_assoc_prepared('SELECT * FROM data_local WHERE host_id = ? AND data_template_id = ?', array($g['host_id'], $data_template_id));
 		if (!cacti_sizeof($ds)) {
 			continue;
 		}
 		$ds = $ds[0];
 
 		// Get rrd for found datasource
-		$rrd_data = db_fetch_assoc("SELECT * FROM data_template_rrd where local_data_id=" . $ds["id"]);
+		$rrd_data = db_fetch_assoc_prepared('SELECT * FROM data_template_rrd WHERE local_data_id = ?', array($ds['id']));
 		if (!cacti_sizeof($rrd_data)) {
 			print "Could not get correct rrd id for datasource=" . $ds["id"] . "\n";
 			continue;
@@ -156,7 +157,7 @@ if (cacti_sizeof($graph)) {
 		// But I'm too lazy to write such a lot of code, so let's better make one long query below
 		*/
 
-		$graph_templates_items_wrong = db_fetch_assoc("select id, task_item_id from graph_templates_item WHERE task_item_id!=" . $rrd_data[0]["id"] . " and graph_template_id=" . $graph_template_id . " and local_graph_id=" . $g["id"] . " and local_graph_template_item_id in (select id from graph_templates_item where local_graph_template_item_id=0 and local_graph_id=0 and task_item_id=(select id from data_template_rrd where local_data_template_rrd_id=0 and local_data_id=0 and data_template_id=" . $data_template_id . "))");
+		$graph_templates_items_wrong = db_fetch_assoc_prepared('select id, task_item_id from graph_templates_item WHERE task_item_id != ? and graph_template_id = ? and local_graph_id = ? and local_graph_template_item_id in (select id from graph_templates_item where local_graph_template_item_id=0 and local_graph_id=0 and task_item_id=(select id from data_template_rrd where local_data_template_rrd_id=0 and local_data_id=0 and data_template_id = ?))', array($rrd_data[0]['id'], $graph_template_id, $g['id'], $data_template_id));
 		if (!cacti_sizeof($graph_templates_items_wrong)) {
 			// Everything correct here.
 			continue;
