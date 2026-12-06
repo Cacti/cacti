@@ -623,10 +623,9 @@ function api_device_change_options(array $device_ids, array $post) : void {
  * @return bool True for a Stream Device.
  */
 function api_device_is_stream(int $device_id) : bool {
-	return db_fetch_cell_prepared('SELECT availability_method
-		FROM host
-		WHERE id = ?',
-		[$device_id]) == AVAIL_STREAM;
+	$availability_method = db_fetch_cell_prepared('SELECT availability_method FROM host WHERE id = ?', [$device_id]);
+
+	return $availability_method == AVAIL_STREAM;
 }
 
 /**
