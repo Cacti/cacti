@@ -609,7 +609,6 @@ header_redirect	./aggregate_templates.php:84		header('Location: aggregate_templa
 header_redirect	./auth_changepassword.php:110		header('Location: graph_view.php');
 header_redirect	./auth_changepassword.php:234			header('Location: logout.php');
 header_redirect	./auth_changepassword.php:327			header('Location:index.php');
-header_redirect	./auth_login.php:229						header('Location: auth_login.php');
 header_redirect	./automation_devices.php:151			header('Location: automation_devices.php?header=false');
 header_redirect	./automation_devices.php:243			header('Location: automation_devices.php?header=false');
 header_redirect	./automation_devices.php:746		header('Location: automation_devices.php?header=false');
@@ -907,8 +906,6 @@ header_redirect	./lib/functions.php:10108		header('Location: ' . $safe_url, true
 header_redirect	./lib/html_graph.php:638			header('Location: ' . $page . '?host_id=' . $host_id . '&header=false');
 header_redirect	./lib/html_reports.php:1009				header('Location: ' . get_reports_page());
 header_redirect	./lib/html_reports.php:1015				header('Location: ' . get_reports_page());
-header_redirect	./lib/html_reports.php:1656				header('Location: reports.php');
-header_redirect	./lib/html_reports.php:290					header('Location: reports.php');
 header_redirect	./lib/html_reports.php:371			header('Location: ' . get_reports_page() . '?action=edit&header=false&id=' . (empty($id) ? get_nfilter_request_var('id') : $id));
 header_redirect	./lib/html_reports.php:390				header('Location: ' . get_reports_page());
 header_redirect	./lib/html_reports.php:399					header('Location: ' . get_reports_page());
