@@ -337,6 +337,7 @@ Cacti CHANGELOG
 -issue#9137: Treat only numeric column types as numbers in sql_save(), so an enum column whose values include a word such as double (for example a plugin panel height of normal, double or triple) saves its value instead of logging an invalid value and storing an empty string
 -issue#9150: Process a login that arrives without the session cookie instead of refusing it with a 403
 -issue#9155: Let only one process register a task: convert the processes table to InnoDB with a unique task key when a process registers, and remove rows for processes that are no longer running
+-issue#9344: Fix the user domain sort and page links, the user Groups tab form, the group settings tab, the group settings left after removing a group, the Preview View default view and the password-change prompt, edit a missing domain or group as new, and refuse a profile setting update or reset that names its setting with a list
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
