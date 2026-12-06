@@ -21,7 +21,12 @@ use PDO;
 
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
-$GLOBALS['input_data_pdo'] = null;
+$GLOBALS['input_data_pdo']    = null;
+$GLOBALS['input_data_tables'] = array();
+
+function db_table_exists($table) {
+	return in_array($table, $GLOBALS['input_data_tables'], true);
+}
 
 function db_install_execute($sql, $params = array(), $log = true) {
 	$statement = $GLOBALS['input_data_pdo']->prepare($sql);
@@ -61,7 +66,8 @@ beforeEach(function () {
 		(20, 12, '', 'eth0'),
 		(20, 99, '', 'gone')");
 
-	$GLOBALS['input_data_pdo'] = $pdo;
+	$GLOBALS['input_data_pdo']    = $pdo;
+	$GLOBALS['input_data_tables'] = array('data_input_data', 'data_input_fields', 'data_template_data');
 });
 
 test('orphaned and inherited input data is removed, and every value a data source uses is kept', function () {
@@ -70,6 +76,14 @@ test('orphaned and inherited input data is removed, and every value a data sourc
 	$kept = $GLOBALS['input_data_pdo']->query('SELECT data_template_data_id || ":" || data_input_field_id FROM data_input_data ORDER BY data_template_data_id, data_input_field_id')->fetchAll(PDO::FETCH_COLUMN);
 
 	expect($kept)->toBe(array('4:30', '10:1', '10:2', '11:1', '11:2', '12:20'));
+});
+
+test('a database without the input tables is left alone', function () {
+	$GLOBALS['input_data_tables'] = array('data_input_data', 'data_input_fields');
+
+	upgrade_1_2_32_input_data();
+
+	expect((int) $GLOBALS['input_data_pdo']->query('SELECT COUNT(*) FROM data_input_data')->fetchColumn())->toBe(11);
 });
 
 test('cacti.sql no longer ships input data for data templates it does not include', function () {
