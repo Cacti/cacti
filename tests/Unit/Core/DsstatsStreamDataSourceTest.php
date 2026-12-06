@@ -48,11 +48,13 @@ beforeEach(function () use ($root) {
 	$pdo->exec('CREATE TABLE data_input (id INTEGER PRIMARY KEY, type_id INTEGER)');
 	$pdo->exec('CREATE TABLE poller_item (local_data_id INTEGER, rrd_name TEXT)');
 
-	$pdo->exec('INSERT INTO data_input (id, type_id) VALUES (1, ' . DATA_INPUT_TYPE_SCRIPT . '), (2, ' . DATA_INPUT_TYPE_STREAM . '), (3, ' . DATA_INPUT_TYPE_STREAM_QUERY . ')');
+	$pdo->prepare('INSERT INTO data_input (id, type_id) VALUES (1, ?), (2, ?), (3, ?)')->execute([DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY]);
 
 	// 1 is polled, 2 and 3 are Stream data sources, 4 is not polled
+	$insert = $pdo->prepare('INSERT INTO data_template_data (local_data_id, data_source_path, rrd_num, data_input_id) VALUES (?, ?, 1, ?)');
+
 	foreach (array(1 => 1, 2 => 2, 3 => 3, 4 => 1) as $id => $data_input_id) {
-		$pdo->exec("INSERT INTO data_template_data (local_data_id, data_source_path, rrd_num, data_input_id) VALUES ($id, '<path_rra>/$id.rrd', 1, $data_input_id)");
+		$insert->execute([$id, "<path_rra>/$id.rrd", $data_input_id]);
 	}
 
 	$pdo->exec("INSERT INTO poller_item (local_data_id, rrd_name) VALUES (1, 'value')");
