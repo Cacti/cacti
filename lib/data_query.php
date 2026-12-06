@@ -749,9 +749,10 @@ function get_data_query_array($snmp_query_id) {
 		/* Reject paths that resolve outside the Cacti resource tree.
 		 * xml_path may be absolute after <path_cacti> substitution above,
 		 * so we validate against the actual filesystem location rather than
-		 * just the token value. */
+		 * just the token value.  Plugins may ship data queries in their own
+		 * resource directory, plugins/<plugin>/resource. */
 		$allowed_base = $config['base_path'] . '/resource';
-		if (!cacti_path_is_within($xml_file_path, $allowed_base)) {
+		if (!cacti_path_is_within($xml_file_path, $allowed_base) && !data_query_path_is_plugin_resource($xml_file_path)) {
 			cacti_log("SECURITY: xml_path '$xml_file_path' for snmp_query id $snmp_query_id resolves outside '$allowed_base' -- access denied.", false, 'SYSTEM');
 			return array();
 		}
@@ -777,6 +778,33 @@ function get_data_query_array($snmp_query_id) {
 	}
 
 	return $data_query_xml_arrays[$snmp_query_id];
+}
+
+/**
+ * Determines whether a data query XML file lies in the resource directory of a plugin,
+ * <path_cacti>/plugins/<plugin>/resource, where plugins ship their own data queries.  The rest
+ * of a plugin's directory is not accepted.  Used as part of Cacti's lib functionality.
+ *
+ * @param string $xml_file_path The data query XML path after <path_cacti> substitution.
+ *
+ * @return bool True when the file resolves inside a plugin's resource directory.
+ */
+function data_query_path_is_plugin_resource($xml_file_path) {
+	global $config;
+
+	$prefix = rtrim(str_replace('\\', '/', $config['base_path']), '/') . '/plugins/';
+	$path   = str_replace('\\', '/', (string) $xml_file_path);
+
+	if (strpos($path, $prefix) !== 0) {
+		return false;
+	}
+
+	/* The plugin may be a symbolic link, so its resource directory is resolved the way its
+	 * code is, and the file must resolve inside it. */
+	$plugin   = explode('/', substr($path, strlen($prefix)), 2)[0];
+	$resource = cacti_plugin_path($plugin, 'resource');
+
+	return $resource !== false && cacti_path_is_within($xml_file_path, $resource);
 }
 
 /**
