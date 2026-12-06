@@ -1,0 +1,315 @@
+{
+    "version": 1,
+    "suites": [
+        {
+            "id": "php-lint",
+            "tier": "static",
+            "title": "PHP syntax",
+            "command": [
+                "bash",
+                "-c",
+                "find . -path ./tests/vendor -prune -o -name '*.php' -print0 | xargs -0 -P 4 -n 1 php -l > /dev/null"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 15
+        },
+        {
+            "id": "platform-reqs",
+            "tier": "static",
+            "title": "The bundled dependencies run on this PHP",
+            "command": [
+                "composer",
+                "check-platform-reqs",
+                "--no-dev"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 5
+        },
+        {
+            "id": "sink-guard",
+            "tier": "static",
+            "title": "Security sink inventory matches its baseline",
+            "command": [
+                "bash",
+                "tests/security/verify_sink_inventory.sh"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": false,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "hotspot-guard",
+            "tier": "static",
+            "title": "Architectural hotspots match their baseline",
+            "command": [
+                "bash",
+                "tests/security/verify_architectural_hotspots.sh"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": false,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "pest-unit",
+            "tier": "unit",
+            "title": "Pest unit tests the branch's workflows run",
+            "command": [
+                "bash",
+                "tests/harness/suites/pest.sh",
+                "Unit/GraphProfileSecurityTest.php",
+                "Unit/Core/CactiLogStdoutTest.php",
+                "Unit/Security/Misc/FollowupSinkEscapingTest.php",
+                "Unit/Security/Authorization/TreeContentPublishedTest.php",
+                "Unit/Database/DbCloseForgetsConnectionTest.php",
+                "Unit/Security/Auth/GraphPermissionDisplayTest.php",
+                "Unit/UsersGroupsHardening1231Test.php",
+                "Unit/Core/DeviceRemoveDataSourcesTest.php",
+                "Unit/Core/LockedUserLoginTest.php",
+                "Unit/Core/LoginRealmBindingTest.php",
+                "Unit/Core/ReportRefusedRedirectTest.php",
+                "Unit/Core/TemplateExportEncodingTest.php",
+                "Unit/Ui/ColorSaveTest.php",
+                "Unit/Ui/FormHandlerBindingTest.php",
+                "Unit/Security/ReportBranchTreeZeroTest.php",
+                "Unit/Security/Shell/PollerChildArgumentsTest.php",
+                "Unit/Security/Shell/PollerCommandsChildLaunchTest.php",
+                "Unit/Core/CsvSecurityHardeningTest.php",
+                "Unit/CsvExportContractTest.php",
+                "mutation/CsvExportContractMutationTest.php",
+                "mutation/CsvSecurityHardeningMutationTest.php",
+                "Unit/HeadersSecureTest.php",
+                "Unit/CspReportEndpointTest.php",
+                "Unit/LdapHardeningTest.php",
+                "mutation/LdapHardeningMutationTest.php",
+                "Unit/RemoveDeviceMatchingTest.php",
+                "Unit/Core/Ipv6HelpersTest.php",
+                "Unit/Core/Ipv6TargetsTest.php",
+                "Unit/Security/RedirectHostIpv6Test.php",
+                "Unit/Core/BackportBulkWalkDsdebugTemplatesTest.php",
+                "Unit/Security/Sql/MultiStatementDisabledTest.php"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 20
+        },
+        {
+            "id": "pest-all",
+            "tier": "unit",
+            "title": "Every Pest file in the tree",
+            "command": [
+                "bash",
+                "tests/harness/suites/pest.sh",
+                "--all"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": false,
+            "timeout_minutes": 40
+        },
+        {
+            "id": "js-unit",
+            "tier": "unit",
+            "title": "JavaScript unit tests",
+            "command": [
+                "bash",
+                "-c",
+                "node --test tests/js/*.test.js"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 5
+        },
+        {
+            "id": "tools-python",
+            "tier": "unit",
+            "title": "Maintenance tool contracts",
+            "command": [
+                "python3",
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests/tools",
+                "-p",
+                "test_*.py"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 10
+        },
+        {
+            "id": "pest-integration",
+            "tier": "integration",
+            "title": "Pest integration tests, including the process registry on MariaDB",
+            "command": [
+                "bash",
+                "tests/harness/suites/pest.sh",
+                "integration/CsvRoundTripApplicationTest.php",
+                "integration/ContentSecurityPolicyTest.php",
+                "integration/BackportBulkWalkDsdebugTemplatesIntegrationTest.php",
+                "integration/ProcessRegistryMariaDbTest.php"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 15
+        },
+        {
+            "id": "windows-query-path",
+            "tier": "integration",
+            "title": "Data query scripts under a Windows path with spaces",
+            "command": [
+                "php",
+                "tests/fixtures/Core/WindowsQueryPath.php"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 5
+        },
+        {
+            "id": "backport-http",
+            "tier": "integration",
+            "title": "bulk_walk_size, dsdebug and template import over HTTP and CLI",
+            "command": [
+                "python3",
+                "tests/e2e/backport_bulk_walk_dsdebug_templates_http.py"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 15
+        },
+        {
+            "id": "csv-legend-http",
+            "tier": "integration",
+            "title": "Graph CSV export keeps legends with XML characters",
+            "command": [
+                "python3",
+                "tests/e2e/csv_legend_http.py"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 15
+        },
+        {
+            "id": "resequence-http",
+            "tier": "integration",
+            "title": "Single-statement connections and tree resequencing over HTTP",
+            "command": [
+                "python3",
+                "tests/e2e/single_statement_resequence_http.py"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 15
+        },
+        {
+            "id": "ldap-login",
+            "tier": "integration",
+            "title": "LDAP login against OpenLDAP",
+            "command": [
+                "env",
+                "CACTI_E2E_TEST_GLOB=tests/09-ldap-server-forms.sh",
+                "bash",
+                "tests/e2e/docker/run.sh"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 30
+        },
+        {
+            "id": "docker-e2e-all",
+            "tier": "integration",
+            "title": "Every script in the LDAP stack's test directory",
+            "command": [
+                "bash",
+                "tests/e2e/docker/run.sh"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": false,
+            "timeout_minutes": 30
+        },
+        {
+            "id": "csp-browser",
+            "tier": "ui",
+            "title": "Content Security Policy in the browser, core and plugin pages",
+            "command": [
+                "bash",
+                "tests/harness/suites/browser.sh",
+                "stack",
+                "tests/csp.spec.ts",
+                "tests/csp-plugins.spec.ts",
+                "--project=chromium",
+                "--retries=0"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 40
+        },
+        {
+            "id": "theme-browser",
+            "tier": "ui",
+            "title": "Theme CSS and markup in the browser",
+            "command": [
+                "bash",
+                "tests/harness/suites/browser.sh",
+                "themes",
+                "--config=playwright.config.js",
+                "theme-css.spec.js"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": false,
+            "timeout_minutes": 20
+        }
+    ]
+}
