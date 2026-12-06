@@ -212,12 +212,13 @@ $db->exec('INSERT INTO poller_reindex VALUES (7,1,0)');
 $db->exec('INSERT INTO poller (id, snmp, script, server) VALUES (2,0,0,0)');
 
 if (str_starts_with($scenario, 'device-')) {
-	foreach (['api_device_save', 'api_device_quick_save', 'api_device_disable_devices', 'api_device_replicate_out'] as $function) {
+	foreach (['api_device_save', 'api_device_quick_save', 'api_device_disable_devices', 'api_device_replicate_out', 'api_device_is_stream'] as $function) {
 		cacti_fixture_source_function($root . '/lib/api_device.php', $function, __NAMESPACE__);
 	}
 	// A Stream Device moves itself to the Data Collector that receives its data, so a save keeps its Data Collector
 	if ($scenario === 'device-stream') {
 		$db->exec("UPDATE host SET availability_method = '7'");
+		check(api_device_is_stream(7) && !api_device_is_stream(999), 'A Stream Device was not told apart from other Devices');
 	}
 	$poller = $scenario === 'device-migrate' || $scenario === 'device-stream' ? 2 : 1;
 	$disabled = $scenario === 'device-migrate' || $scenario === 'device-unchanged' || $scenario === 'device-stream' ? '' : 'on';
