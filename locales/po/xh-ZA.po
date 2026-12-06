@@ -16133,8 +16133,9 @@ msgid "Standard Devs: %s"
 msgstr "Iimpambuko eziQhelekileyo: %s"
 
 #: lib/spikekill.php
-msgid "Variance %%%:    %s %%%"
-msgstr "Umahluko %%%:    %s %%%"
+#, php-format
+msgid "Variance %%:    %s %%"
+msgstr "Umahluko %%:    %s %%"
 
 #: lib/spikekill.php
 #, php-format

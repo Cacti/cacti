@@ -16094,8 +16094,9 @@ msgid "Standard Devs: %s"
 msgstr "Nchapụ Ọkọlọtọ: %s"
 
 #: lib/spikekill.php
-msgid "Variance %%%:    %s %%%"
-msgstr "Ọdịiche %%%:    %s %%%"
+#, php-format
+msgid "Variance %%:    %s %%"
+msgstr "Ọdịiche %%:    %s %%"
 
 #: lib/spikekill.php
 #, php-format

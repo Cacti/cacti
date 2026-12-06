@@ -16133,8 +16133,9 @@ msgid "Standard Devs: %s"
 msgstr "Mikengeuko ya Kawaida: %s"
 
 #: lib/spikekill.php
-msgid "Variance %%%:    %s %%%"
-msgstr "Mwachano %%%:    %s %%%"
+#, php-format
+msgid "Variance %%:    %s %%"
+msgstr "Mwachano %%:    %s %%"
 
 #: lib/spikekill.php
 #, php-format
