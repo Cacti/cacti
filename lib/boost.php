@@ -2184,10 +2184,9 @@ function boost_get_rrd_filename_and_template(int $local_data_id) : array {
 		$stream = boost_get_stream_rrd_metadata([$local_data_id]);
 
 		if (isset($stream[$local_data_id])) {
-			return [
-				'rrd_path'     => $stream[$local_data_id]['rrd_path'],
-				'rrd_template' => $stream[$local_data_id]['rrd_template']
-			];
+			$entry = $stream[$local_data_id];
+
+			return ['rrd_path' => $entry['rrd_path'], 'rrd_template' => $entry['rrd_template']];
 		}
 	}
 
@@ -2248,8 +2247,8 @@ function boost_get_stream_rrd_metadata(array $local_data_ids) : array|false {
 
 	$placeholders = implode(',', array_fill(0, cacti_sizeof($ids), '?'));
 
-	$rows = db_fetch_assoc_prepared("SELECT dl.id AS local_data_id, dl.data_template_id, dtr.data_source_name,
-		MIN(CASE WHEN gti.task_item_id IS NULL THEN 1 ELSE 0 END) AS unused
+	$rows = db_fetch_assoc_prepared("SELECT dl.id AS local_data_id, dl.data_template_id,
+		dtr.data_source_name, MIN(CASE WHEN gti.task_item_id IS NULL THEN 1 ELSE 0 END) AS unused
 		FROM data_local AS dl
 		INNER JOIN data_template_data AS dtd
 		ON dtd.local_data_id = dl.id

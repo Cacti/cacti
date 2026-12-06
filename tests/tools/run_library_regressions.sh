@@ -19,9 +19,12 @@ export XDEBUG_MODE=coverage
 
 "${CACTI_TEST_PHP:-php}" include/vendor/bin/pest --configuration=tests/phpunit.xml \
 	tests/integration/MailerBinaryAttachmentTest.php \
+	tests/Unit/Core/Boost/BoostStreamRrdMetadataTest.php \
 	tests/Unit/DataCollection/DataSourceDuplicateFieldListTest.php \
 	tests/Unit/DataCollection/Poller/PollerConnectToRemoteNullTlsTest.php \
 	tests/Unit/DataCollection/Poller/ReplicateTableExcludedColumnsTest.php \
+	tests/Unit/DsstatsStreamDataSourceTest.php \
+	tests/Unit/Installer/Upgrade130InputDataTest.php \
 	tests/Unit/Plugin/PluginArchiveRestoreSequenceTest.php \
 	tests/Unit/Security/Ldap/LdapPropertyDefaultsTest.php \
 	tests/Unit/Security/Session/CookieRuntimeTest.php \
