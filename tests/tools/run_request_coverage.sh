@@ -50,6 +50,7 @@ if [[ -f tests/tools/run_library_regressions.sh ]] && grep -Eq '^lib/(api_data_s
 fi
 
 run_php_probe tests/fixtures/Core/Auth/BoundaryContracts.php '^(auth_changepassword\.php|include/global\.php|lib/auth\.php|package_import\.php|tests/fixtures/Core/Auth/BoundaryContracts\.php)'
+run_php_probe tests/fixtures/Core/DbSessionWrite.php '^(include/session\.php|tests/fixtures/Core/DbSessionWrite\.php)$'
 run_php_probe tests/fixtures/Core/DataDebugView.php '^((data_debug|lib/dsdebug)\.php|tests/fixtures/Core/DataDebugView\.php)$'
 
 run_php_probe tests/fixtures/Core/ScriptSubstitutionMatrix.php '^(lib/functions\.php|tests/fixtures/Core/ScriptSubstitutionMatrix\.php)'
@@ -105,6 +106,9 @@ run_php_probe tests/fixtures/SsFpingLostProbeCoverage.php '^(scripts/ss_fping\.p
 run_php_probe tests/fixtures/DsstatsHourlyRollupCoverage.php '^(poller_dsstats\.php|tests/fixtures/DsstatsHourlyRollupCoverage\.php)'
 
 run_php_probe tests/fixtures/UserAdministrationAuditCoverage.php '^(user_admin\.php|lib/functions\.php|tests/fixtures/UserAdministrationAudit)'
+
+# The account save scenarios use the disposable cacti_dq_test MariaDB database.
+run_php_probe tests/fixtures/UsersGroupsHardeningCoverage.php '^((auth_changepassword|auth_profile|user_admin|user_group_admin)\.php|tests/fixtures/(UsersGroupsHardeningCoverage|UsersGroupsPageProbe|UserPasswordSessionProbe)\.php)$'
 
 run_php_probe tests/fixtures/Core/GraphViewCrossFilterCoverage.php '^(lib/html\.php|lib/html_graph\.php|tests/fixtures/Core/GraphViewCrossFilterCoverage\.php)'
 

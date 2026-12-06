@@ -101,16 +101,23 @@ function cacti_db_session_write(string $id, string $data) : bool {
 			VALUES (?, ?, ?, ?, ?, ?)
 			ON DUPLICATE KEY UPDATE
 				data = VALUES(data),
+				user_id = VALUES(user_id),
 				access = VALUES(access),
 				user_agent = VALUES(user_agent),
 				transactions = transactions + 1',
 			[$id, $client_addr, $access, $data, $user_id, $user_agent]);
-	} elseif (str_contains($data, 'ses_user_id')) {
+	} elseif ($data !== '') {
+		// Store a session that holds data before sign-in as well.  The sign-in
+		// page keeps its CSRF token in the session, and the login POST is
+		// refused if that token was never stored.  The row now exists before
+		// sign-in, so both branches set user_id: the revocations that delete
+		// a user's sessions by user_id must find it.
 		db_execute_prepared('INSERT INTO sessions
 			(id, remote_addr, access, data, user_agent)
 			VALUES (?, ?, ?, ?, ?)
 			ON DUPLICATE KEY UPDATE
 				data = VALUES(data),
+				user_id = 0,
 				access = VALUES(access),
 				user_agent = VALUES(user_agent),
 				transactions = transactions + 1',

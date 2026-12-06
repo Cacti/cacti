@@ -1559,7 +1559,7 @@ function dsstats_kill_running_processes() : void {
 	}
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing DSStats %s PID %d due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'BOOST');
 				cacti_process_kill((int) $p['pid'], SIGTERM, 'BOOST');
@@ -1580,6 +1580,8 @@ function dsstats_kill_running_processes() : void {
  */
 function dsstats_processes_running(string $type) : int {
 	$sub_type = dsstats_get_subtype($type);
+
+	cacti_process_registry_retire_expired_foreign('dsstats', $sub_type);
 
 	$running = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM processes

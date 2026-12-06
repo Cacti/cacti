@@ -197,6 +197,7 @@ if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
 	run_probe BulkActionPostOnly.php bulk-action-post-only
 fi
 run_probe ThemeGraphPalette.php theme-graph-palette
+run_probe DbSessionWrite.php db-session-write
 
 run_probe LibraryDataUpdates.php library-data-updates
 library_coverage="$coverage_dir/library-regressions"
