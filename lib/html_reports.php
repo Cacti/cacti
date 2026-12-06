@@ -254,6 +254,8 @@ function reports_item_dnd() {
 }
 
 function reports_form_save() {
+	csrf_require_post();
+
 	global $config, $messages;
 
 	if (isset_request_var('save_component_report')) {
@@ -271,7 +273,7 @@ function reports_form_save() {
 		} else {
 			if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_nfilter_request_var('id'), 'reports')) {
 				raise_message('permission_denied');
-				header('Location: reports.php');
+				header('Location: ' . get_reports_page());
 
 				exit;
 			}
@@ -425,6 +427,8 @@ function reports_form_actions() {
 
 	/* if we are to save this form, instead of display it */
 	if (isset_request_var('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		/* Drop any report id the current user is not authorised to mutate so
@@ -1439,7 +1443,13 @@ function reports_tabs($report_id) {
 		/* draw the tabs */
 		print "<div class='tabs'><nav><ul role='tablist'>\n";
 
+		$send_tab = 'details';
+
 		foreach (array_keys($tabs) as $tab_short_name) {
+			if ($tab_short_name == $current_tab) {
+				$send_tab = $tab_short_name;
+			}
+
 			print "<li class='subTab'><a class='tab" . (($tab_short_name == $current_tab) ? " selected'" : "'") .
 				" href='" . html_escape($config['url_path'] .
 				get_reports_page() . '?action=edit&id=' . get_request_var('id') .
@@ -1451,7 +1461,7 @@ function reports_tabs($report_id) {
 
 
 		if (!isempty_request_var('id')) {
-			print "<li style='float:right;position:relative;'><a class='tab' href='" . html_escape(get_reports_page() . '?action=send&id=' . get_request_var('id') . '&tab=' . get_request_var('tab')) . "'>" . __('Send Report') . "</a></li>\n";
+			print "<li style='float:right;position:relative;'><a class='tab cactiPostAction' href='#' data-url='" . html_escape(get_reports_page() . '?action=send&id=' . (int) get_request_var('id') . '&tab=' . $send_tab) . "'>" . __('Send Report') . "</a></li>\n";
 		}
 
 		print "</ul></nav></div>\n";
@@ -1504,7 +1514,7 @@ function reports_edit() {
 
 		if (!empty($report) && !cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('id'), 'reports')) {
 			raise_message('permission_denied');
-			header('Location: reports.php');
+			header('Location: ' . get_reports_page());
 
 			exit;
 		}
@@ -1609,7 +1619,16 @@ function reports_edit() {
 			$(function() {
 				$('#report_item').tableDnD({
 					onDrop: function(table, row) {
-						loadPage(reportsPage+'?action=ajax_dnd&id='+reportId+'&'+$.tableDnD.serialize());
+						/* reordering changes state, so send it as a POST and then redraw the items */
+						var request = cactiPreparePostRequestFromUrl(reportsPage+'?action=ajax_dnd&id='+reportId+'&'+$.tableDnD.serialize());
+
+						$.post(request.url, request.data)
+							.done(function() {
+								loadPage(reportsPage+'?action=edit&tab=items&id='+reportId);
+							})
+							.fail(function(data) {
+								getPresentHTTPError(data);
+							});
 					}
 				});
 			});
@@ -1801,14 +1820,14 @@ function display_reports_items($report_id) {
 			$form_data .= '<td>' . $size . '</td>';
 
 			if ($i == 1) {
-				$form_data .= '<td class="right nowrap"><a class="pic remover fa fa-caret-down moveArrow" style="padding:3px" title="' . __esc('Move Down') . '" href="' . html_escape(get_reports_page() . '?action=item_movedown&item_id=' . $item['id'] . '&id=' . $report_id) . '"></a>' . '<span style="padding:5ps" class="moveArrowNone"></span>';
+				$form_data .= '<td class="right nowrap"><a class="pic remover fa fa-caret-down moveArrow cactiPostAction" style="padding:3px" title="' . __esc('Move Down') . '" href="#" data-url="' . html_escape(get_reports_page() . '?action=item_movedown&item_id=' . $item['id'] . '&id=' . $report_id) . '"></a>' . '<span style="padding:5ps" class="moveArrowNone"></span>';
 			} elseif ($i > 1 && $i < cacti_sizeof($items)) {
-				$form_data .= '<td class="right nowrap"><a class="pic remover fa fa-caret-down moveArrow" style="padding:3px" title="' . __esc('Move Down') . '" href="' . html_escape(get_reports_page() . '?action=item_movedown&item_id=' . $item['id'] . '&id=' . $report_id) . '"></a>' . '<a class="remover fa fa-caret-up moveArrow" style="padding:3px" title="' . __esc('Move Up') . '" href="' . html_escape(get_reports_page() . '?action=item_moveup&item_id=' . $item['id'] .	'&id=' . $report_id) . '"></a>';
+				$form_data .= '<td class="right nowrap"><a class="pic remover fa fa-caret-down moveArrow cactiPostAction" style="padding:3px" title="' . __esc('Move Down') . '" href="#" data-url="' . html_escape(get_reports_page() . '?action=item_movedown&item_id=' . $item['id'] . '&id=' . $report_id) . '"></a>' . '<a class="remover fa fa-caret-up moveArrow cactiPostAction" style="padding:3px" title="' . __esc('Move Up') . '" href="#" data-url="' . html_escape(get_reports_page() . '?action=item_moveup&item_id=' . $item['id'] .	'&id=' . $report_id) . '"></a>';
 			} else {
-				$form_data .= '<td class="right nowrap"><span style="padding:3px" class="moveArrowNone"></span>' . '<a class="remover fa fa-caret-up moveArrow" style="padding:3px" title="' . __esc('Move Up') . '" href="' . html_escape(get_reports_page() . '?action=item_moveup&item_id=' . $item['id'] .	'&id=' . $report_id) . '"></a>';
+				$form_data .= '<td class="right nowrap"><span style="padding:3px" class="moveArrowNone"></span>' . '<a class="remover fa fa-caret-up moveArrow cactiPostAction" style="padding:3px" title="' . __esc('Move Up') . '" href="#" data-url="' . html_escape(get_reports_page() . '?action=item_moveup&item_id=' . $item['id'] .	'&id=' . $report_id) . '"></a>';
 			}
 
-			$form_data .= '<a class="pic deleteMarker fa fa-times" style="padding:3px" href="' . html_escape(get_reports_page() . '?action=item_remove&item_id=' . $item['id'] . '&id=' . $report_id) . '" title="' . __esc('Delete') . '"></a>' . '</td></tr>';
+			$form_data .= '<a class="pic deleteMarker fa fa-times cactiPostAction" style="padding:3px" href="#" data-url="' . html_escape(get_reports_page() . '?action=item_remove&item_id=' . $item['id'] . '&id=' . $report_id) . '" title="' . __esc('Delete') . '"></a>' . '</td></tr>';
 
 			print $form_data;
 

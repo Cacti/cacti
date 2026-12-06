@@ -101,16 +101,30 @@ function form_save() {
 
 		$save['id']        = get_nfilter_request_var('id');
 
-		if (get_nfilter_request_var('read_only') == '') {
+		/* a named color is read only; that comes from the stored row, never from the form */
+		$read_only = db_fetch_cell_prepared('SELECT read_only
+			FROM colors
+			WHERE id = ?',
+			array($save['id'])) == 'on';
+
+		if (!$read_only) {
 			$save['name']      = get_filter_request_var('name', FILTER_SANITIZE_SPECIAL_CHARS);
 			$save['hex']       = form_input_validate(get_nfilter_request_var('hex'),  'hex',  '^[a-fA-F0-9]+$' , false, 3);
-		} else {
-			$save['name']      = get_filter_request_var('hidden_name', FILTER_SANITIZE_SPECIAL_CHARS);
-			$save['read_only'] = 'on';
+
+			/* hex is a unique key, so saving one that another color has would change that color or nothing */
+			if (!is_error_message() && db_fetch_cell_prepared('SELECT id
+				FROM colors
+				WHERE hex = ?
+				AND id != ?',
+				array($save['hex'], $save['id']))) {
+				raise_message('color_hex_exists', __('Another Color already has the Hex value %s.', $save['hex']), MESSAGE_LEVEL_ERROR);
+
+				$_SESSION['sess_error_fields']['hex'] = 'hex';
+			}
 		}
 
 		if (!is_error_message()) {
-			$color_id = sql_save($save, 'colors');
+			$color_id = $read_only ? $save['id'] : sql_save($save, 'colors');
 
 			if ($color_id) {
 				raise_message(1);
@@ -237,8 +251,12 @@ function color_import_processor(&$colors) {
 
 	if (cacti_sizeof($colors)) {
 		foreach ($colors as $color_line) {
+			if (trim($color_line) === '') {
+				continue;
+			}
+
 			/* parse line */
-			$line_array = str_getcsv($color_line, ',', '"', '\\');
+			$line_array = str_getcsv($color_line, ',', '"', '');
 
 			/* header row */
 			if ($i == 0) {
@@ -782,10 +800,15 @@ function color_export() {
 		header('Content-type: application/csv');
 		header('Content-Disposition: attachment; filename=colors.csv');
 
-		print '"name","hex"' . "\n";
+		$stdout = fopen('php://output', 'w');
+		if ($stdout !== false) {
+			cacti_csv_write_row($stdout, array('name', 'hex'));
 
-		foreach($colors as $color) {
-			print '"' . str_replace('"', '""', cacti_csv_safe($color['name'])) . '","' . str_replace('"', '""', cacti_csv_safe($color['hex'])) . '"' . "\n";
+			foreach ($colors as $color) {
+				cacti_csv_write_row($stdout, array($color['name'], $color['hex']));
+			}
+
+			fclose($stdout);
 		}
 	}
 }

@@ -644,6 +644,8 @@ function manager_logs($id, $header_label) {
 	);
 
 	if (isset_request_var('purge')) {
+		csrf_require_post();
+
 		db_execute_prepared('DELETE FROM snmpagent_notifications_log WHERE manager_id = ?', array($id));
 		set_request_var('clear', true);
 	}
@@ -867,6 +869,8 @@ function manager_logs($id, $header_label) {
 }
 
 function form_save() {
+	csrf_require_post();
+
 	if (!isset_request_var('tab')) {
 		set_request_var('tab', 'general');
 	}
@@ -938,6 +942,8 @@ function form_actions() {
 	global $manager_actions, $manager_notification_actions;
 
 	if (isset_request_var('selected_items')) {
+		csrf_require_post();
+
 		if (isset_request_var('action_receivers')) {
 			$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 

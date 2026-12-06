@@ -167,6 +167,8 @@ function draw_edit_form($array) {
 		if ((isset($_SESSION['form_change_actions']) && cacti_sizeof($_SESSION['form_change_actions'])) ||
 			(isset($_SESSION['form_click_actions']) && cacti_sizeof($_SESSION['form_click_actions']))) {
 			print PHP_EOL . '<script type="text/javascript" ' . CactiSecureHeaders::getNonceAttribute() . '>' . PHP_EOL;
+			// Bind after the layout's ready callback clears stale control handlers.
+			print '$(function() {' . PHP_EOL;
 
 			if (isset($_SESSION['form_change_actions']) && cacti_sizeof($_SESSION['form_change_actions'])) {
 				foreach($_SESSION['form_change_actions'] as $form_name => $action) {
@@ -180,6 +182,7 @@ function draw_edit_form($array) {
 				}
 			}
 
+			print '});' . PHP_EOL;
 			print '</script>' . PHP_EOL;
 
 			kill_session_var('form_change_actions');
@@ -1395,7 +1398,7 @@ function form_confirm_buttons($action_url, $cancel_url) {
 	<tr>
 		<td class='right'>
 			<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' data-url='<?php print html_escape($config['url_path'] . $cancel_url);?>' value='<?php print __esc('Cancel');?>'>
-			<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' data-url='<?php print html_escape($config['url_path'] . $action_url . '&confirm=true');?>' value='<?php print __esc('Delete');?>'>
+			<input type='button' class='ui-button ui-corner-all ui-widget cactiPostAction' data-url='<?php print html_escape($config['url_path'] . $action_url . '&confirm=true');?>' value='<?php print __esc('Delete');?>'>
 		</td>
 	</tr>
 <?php }

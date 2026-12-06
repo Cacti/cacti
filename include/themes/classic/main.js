@@ -25,17 +25,17 @@
 var pageName = basename($(location).attr('pathname'));
 
 function themeReady() {
-	height = get_height();
+	var height = get_height();
 	$('#navigation, .cactiConsoleNavigationArea').css('height', height);
 	$('#navigation, #navigation_right').show();
 
 	keepWindowSize();
 
-	$(window).unbind().resize(function(event) {
+	$(window).off('resize.theme').on('resize.theme', function(event) {
 		if (pageName == 'graph_view.php') {
-			treeWidth    = $('#navigation').width();
-			totalWidth   = $('body').width();
-			contentWidth = totalWidth - treeWidth - 25;
+			var treeWidth    = $('#navigation').width();
+			var totalWidth   = $('body').width();
+			var contentWidth = totalWidth - treeWidth - 25;
 			$('#navigation').css('width', treeWidth);
 			$('#navigation_right').css('width', contentWidth);
 		}
@@ -48,10 +48,10 @@ function themeReady() {
 }
 
 function get_height() {
-	nsh  = parseInt($('#navigation').prop('scrollHeight'));
-	nrsh = parseInt($('#navigation_right').prop('scrollHeight'));
-	nh   = parseInt($('#navigation').height());
-	nrh  = parseInt($('#navigation_right').height());
-	wht  = $(window).height();
+	var nsh  = parseInt($('#navigation').prop('scrollHeight'));
+	var nrsh = parseInt($('#navigation_right').prop('scrollHeight'));
+	var nh   = parseInt($('#navigation').height());
+	var nrh  = parseInt($('#navigation_right').height());
+	var wht  = $(window).height();
 	return Math.max(nsh, nrsh, nh, nrh, wht);
 }

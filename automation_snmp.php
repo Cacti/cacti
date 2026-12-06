@@ -48,10 +48,12 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'ajax_dnd':
+		csrf_require_post();
 		automation_snmp_item_dnd();
 
 		break;
 	case 'item_movedown':
+		csrf_require_post();
 		get_filter_request_var('id');
 
 		automation_snmp_item_movedown();
@@ -59,6 +61,7 @@ switch (get_request_var('action')) {
 		header('Location: automation_snmp.php?action=edit&id=' . get_request_var('id'));
 		break;
 	case 'item_moveup':
+		csrf_require_post();
 		get_filter_request_var('id');
 
 		automation_snmp_item_moveup();
@@ -70,6 +73,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'item_remove':
+		csrf_require_post();
 		get_filter_request_var('id');
 
 		automation_snmp_item_remove();
@@ -100,6 +104,8 @@ switch (get_request_var('action')) {
 }
 
 function form_automation_snmp_save() {
+	csrf_require_post();
+
 	if (isset_request_var('save_component_automation_snmp')) {
 		/* ================= input validation ================= */
 		get_filter_request_var('id');
@@ -177,6 +183,8 @@ function form_automation_snmp_actions() {
 
 	/* if we are to save this form, instead of display it */
 	if (isset_request_var('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
@@ -575,13 +583,13 @@ function automation_snmp_edit() {
 
 				if (read_config_option('drag_and_drop') == '') {
 					if ($i < $total_items && $total_items > 1) {
-						$form_data .= '<a class="pic fa fa-caret-down moveArrow" href="' . html_escape('automation_snmp.php?action=item_movedown&item_id=' . $item['id'] . '&id=' . $item['snmp_id']) . '" title="' . __esc('Move Down') . '"></a>';
+						$form_data .= '<a class="pic fa fa-caret-down moveArrow cactiPostAction" href="#" data-url="' . html_escape('automation_snmp.php?action=item_movedown&item_id=' . $item['id'] . '&id=' . $item['snmp_id']) . '" title="' . __esc('Move Down') . '"></a>';
 					} else {
 						$form_data .= '<span class="moveArrowNone"></span>';
 					}
 
 					if ($i > 1 && $i <= $total_items) {
-						$form_data .= '<a class="pic fa fa-caret-up moveArrow" href="' . html_escape('automation_snmp.php?action=item_moveup&item_id=' . $item['id'] .	'&id=' . $item['snmp_id']) . '" title="' . __esc('Move Up') . '"></a>';
+						$form_data .= '<a class="pic fa fa-caret-up moveArrow cactiPostAction" href="#" data-url="' . html_escape('automation_snmp.php?action=item_moveup&item_id=' . $item['id'] .	'&id=' . $item['snmp_id']) . '" title="' . __esc('Move Up') . '"></a>';
 					} else {
 						$form_data .= '<span class="moveArrowNone"></span>';
 					}
@@ -617,7 +625,7 @@ function automation_snmp_edit() {
 		<?php if (read_config_option('drag_and_drop') == 'on') { ?>
         $('#snmp_item').tableDnD({
             onDrop: function(table, row) {
-                loadPageNoHeader('automation_snmp.php?action=ajax_dnd&id=<?php isset_request_var('id') ? print get_request_var('id') : print 0;?>&'+$.tableDnD.serialize());
+                loadPageUsingPostUrl('automation_snmp.php?action=ajax_dnd&id=<?php printf('%d', isset_request_var('id') ? get_request_var('id') : 0);?>&'+$.tableDnD.serialize());
             }
         });
 		<?php } ?>

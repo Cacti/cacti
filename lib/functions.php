@@ -995,7 +995,7 @@ function get_format_message_instance($current_message) {
 		case MESSAGE_LEVEL_CSRF:
 			$message = '<span class="deviceDown">' . $fmessage . '</span>';
 			break;
-		default;
+		default:
 			$message = '<span class="deviceUnknown">' . $fmessage . '</span>';
 			break;
 	}
@@ -7553,18 +7553,74 @@ function cacti_csv_safe($value) {
 	$value = (string)$value;
 
 	// Strip leading whitespace and control characters that spreadsheets
-	// treat as formula-start triggers (OWASP CSV injection)
-	$trimmed = ltrim($value, " \t\n\r\0\x0B");
+	// skip before a formula-start trigger (OWASP CSV injection): the ASCII
+	// ones, then whole UTF-8 no-break spaces and byte-order marks, which are
+	// matched as complete sequences so other characters keep their bytes.
+	$trimmed = $value;
 
-	$dangerous = array('=', '+', '-', '@', "\t", "\r");
+	do {
+		$before  = $trimmed;
+		$trimmed = ltrim($trimmed, " \t\n\r\0\x0B\f");
 
-	foreach ($dangerous as $char) {
-		if (isset($trimmed[0]) && $trimmed[0] === $char) {
-			return "'" . $value;
+		foreach (array("\xC2\xA0", "\xEF\xBB\xBF") as $prefix) {
+			if (strncmp($trimmed, $prefix, strlen($prefix)) === 0) {
+				$trimmed = (string)substr($trimmed, strlen($prefix));
+			}
 		}
+	} while ($trimmed !== $before);
+
+	if (is_numeric($trimmed)) {
+		return $value;
+	}
+
+	// Tab and CR are formula-start triggers themselves, so check them on the
+	// raw first character, which the strip above removes.
+	if ($value !== '' && in_array($value[0], array("\t", "\r"), true)) {
+		return "'" . $value;
+	}
+
+	if ($trimmed !== '' && in_array($trimmed[0], array('=', '+', '-', '@'), true)) {
+		return "'" . $value;
 	}
 
 	return $value;
+}
+
+/**
+ * cacti_csv_write_row - writes a single RFC-4180 CSV row after applying
+ * spreadsheet formula protection to each cell via cacti_csv_safe().
+ *
+ * @param resource $handle Open stream resource to write the CSV row to.
+ * @param array    $fields Raw field values for the row.
+ *
+ * @return int|false Bytes written by fputcsv(), or false on failure.
+ */
+function cacti_csv_write_row($handle, array $fields) {
+	if (!is_resource($handle)) {
+		return false;
+	}
+
+	$safe = array();
+
+	foreach ($fields as $field) {
+		if ($field === null) {
+			$safe[] = '';
+		} else {
+			$safe[] = (string) cacti_csv_safe($field);
+		}
+	}
+
+	// fputcsv() writes a lone empty field as a blank line, which CSV readers
+	// skip or read back as null; quote it so the record keeps its field.
+	if ($safe === array('')) {
+		return fwrite($handle, '""' . "\n");
+	}
+
+	if (PHP_VERSION_ID >= 70400) {
+		return fputcsv($handle, $safe, ',', '"', '');
+	}
+
+	return fputcsv($handle, $safe);
 }
 
 /**
