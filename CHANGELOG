@@ -27,8 +27,18 @@ Backported changes
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
 -issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
 -issue: Fix RRDtool graph, VDEF, RRDcheck and SpikeKill defects, use 1024-based percentile and bandwidth scaling on 1024-base graphs, and validate graph item alpha and dash values
+-issue#9265: Show the locked message on the sign-in form instead of a blank page when a locked local user signs in
+-issue#9266: Return refused report actions to the reports page instead of a missing reports.php
+-issue#9269: Remove the data sources that no longer have a graph when a device is deleted together with its graphs and data sources, but keep one that a graph on another device still uses
+-issue#9270: Show the exact XML when a template export is printed to the browser, so it can be imported again
+-issue#9271: Bind the generated form change handlers after the controls exist, so SNMP version and report item type toggle their fields
+-issue#9272: Apply the filter when Enter is pressed in the Graphs list mode search
+-issue#9273: Refuse to save a color with the hex of another color and keep the stored properties of an existing color
+-issue: Create a user from the template account in the realm of the method that signed them in, not the realm posted with the sign-in form
 -issue: Fix core, import, export and utility defects, keep shipped scripts and resource files when importing bundled packages, and re-read saved settings from the database
 -issue: Pass one URI to ldap_connect() for each LDAP Server(s) entry, keeping a URI or port the entry names and never sending SSL in cleartext; close LDAP connections on every return, guard false LDAP results, read Getcn() attributes by their lower-case keys, pass the LDAP timeouts as integers, and guard the bind timeout on LDAP_OPT_TIMEOUT
+-issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
+-issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting
