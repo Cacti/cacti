@@ -320,7 +320,7 @@ function settings() {
 	}
 
 	if (is_view_allowed('show_preview')) {
-		$graph_views[2] = __('Preview View');
+		$graph_views[3] = __('Preview View');
 	}
 
 	if (cacti_sizeof($graph_views)) {

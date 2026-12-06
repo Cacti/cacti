@@ -3764,8 +3764,8 @@ function automation_get_dns_from_ip($ip, $dns, $timeout = 1000) {
 	/* and the final bit of the request */
 	$data .= "\7in-addr\4arpa\0\0\x0C\0\1";
 
-	/* create UDP socket */
-	$handle = @fsockopen("udp://$dns", 53);
+	/* create UDP socket, an IPv6 server address needs brackets */
+	$handle = @fsockopen('udp://' . cacti_format_ipv6_colon($dns), 53);
 	if ($handle === false) {
 		return strtoupper($ip);
 	}

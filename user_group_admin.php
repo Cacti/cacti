@@ -201,10 +201,12 @@ function user_group_enable($id) {
 }
 
 function user_group_remove($id) {
+	reset_group_perms($id);
 	db_execute_prepared('DELETE FROM user_auth_group WHERE id = ?', array($id));
 	db_execute_prepared('DELETE FROM user_auth_group_members WHERE group_id = ?', array($id));
 	db_execute_prepared('DELETE FROM user_auth_group_realm WHERE group_id = ?', array($id));
 	db_execute_prepared('DELETE FROM user_auth_group_perms WHERE group_id = ?', array($id));
+	db_execute_prepared('DELETE FROM settings_user_group WHERE group_id = ?', array($id));
 }
 
 function user_group_copy($id, $prefix = 'New Group') {
@@ -269,6 +271,8 @@ function update_policies() {
 		}
 	}
 
+	reset_group_perms((int) get_filter_request_var('id'));
+
 	header('Location: user_group_admin.php?action=edit&header=false&tab=' .  get_nfilter_request_var('tab') . '&id=' . get_filter_request_var('id'));
 	exit;
 }
@@ -299,6 +303,8 @@ function form_actions() {
 			}
 		}
 
+		reset_group_perms((int) get_nfilter_request_var('id'));
+
 		header('Location: user_group_admin.php?action=edit&header=false&tab=permsd&id=' . get_nfilter_request_var('id'));
 		exit;
 	} elseif (isset_request_var('associate_graph')) {
@@ -322,6 +328,8 @@ function form_actions() {
 				}
 			}
 		}
+
+		reset_group_perms((int) get_nfilter_request_var('id'));
 
 		header('Location: user_group_admin.php?action=edit&header=false&tab=permsg&id=' . get_nfilter_request_var('id'));
 		exit;
@@ -347,6 +355,8 @@ function form_actions() {
 			}
 		}
 
+		reset_group_perms((int) get_nfilter_request_var('id'));
+
 		header('Location: user_group_admin.php?action=edit&header=false&tab=permste&id=' . get_nfilter_request_var('id'));
 		exit;
 	} elseif (isset_request_var('associate_tree')) {
@@ -371,6 +381,8 @@ function form_actions() {
 			}
 		}
 
+		reset_group_perms((int) get_nfilter_request_var('id'));
+
 		header('Location: user_group_admin.php?action=edit&header=false&tab=permstr&id=' . get_nfilter_request_var('id'));
 		exit;
 	} elseif (isset_request_var('associate_member')) {
@@ -391,6 +403,9 @@ function form_actions() {
 						AND user_id = ?',
 						array(get_nfilter_request_var('id'), $matches[1]));
 				}
+
+				/* the member gains or loses the group's permissions at once */
+				reset_user_perms((int) $matches[1]);
 			}
 		}
 
@@ -640,6 +655,8 @@ function perm_remove() {
 	} elseif (get_request_var('type') == 'graph_template') {
 		db_execute_prepared('DELETE FROM user_auth_group_perms WHERE type=4 AND group_id = ? AND item_id = ?', array(get_request_var('group_id'), get_request_var('id')));
 	}
+
+	reset_group_perms((int) get_request_var('group_id'));
 
 	header('Location: user_group_admin.php?action=edit&header=false&tab=gperms&id=' . get_request_var('group_id'));
 }
@@ -943,7 +960,7 @@ function user_group_graph_perms_edit($tab, $header_label) {
 			$(document).tooltip({
 				items: '[data-tooltip]',
 				content: function() {
-					return $(this).attr('data-tooltip');
+					return $('<div>').text($(this).attr('data-tooltip')).html();
 				}
 			});
 		});
@@ -1569,7 +1586,7 @@ function user_group_realms_edit($header_label) {
 			$pos = (strpos($user_auth_realms[$realm], '->') !== false ? strpos($user_auth_realms[$realm], '->')+2:0);
 
 			print '<div class="flexChild">';
-			form_checkbox('section' . $realm, $old_value, substr($user_auth_realms[$realm], $pos), '', '', '', (!isempty_request_var('id') ? 1 : 0), $r['display'], true);
+			form_checkbox('section' . $realm, $old_value, substr($user_auth_realms[$realm], $pos), '', '', '', (!isempty_request_var('id') ? 1 : 0), '', true);
 			print '</div>';
 
 		}
@@ -1628,14 +1645,14 @@ function user_group_settings_edit($header_label) {
 
 			if ((isset($field_array['items'])) && (is_array($field_array['items']))) {
 				foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {
-					if (graph_config_value_exists($sub_field_name, get_request_var('id'))) {
+					if (db_fetch_cell_prepared('SELECT COUNT(*) FROM settings_user_group WHERE name = ? AND group_id = ?', array($sub_field_name, get_request_var('id'))) > 0) {
 						$form_array[$field_name]['items'][$sub_field_name]['form_id'] = 1;
 					}
 
 					$form_array[$field_name]['items'][$sub_field_name]['value'] =  db_fetch_cell_prepared('SELECT value FROM settings_user_group WHERE name = ? AND group_id = ?', array($sub_field_name, get_request_var('id')));
 				}
 			} else {
-				if (graph_config_value_exists($field_name, get_request_var('id'))) {
+				if (db_fetch_cell_prepared('SELECT COUNT(*) FROM settings_user_group WHERE name = ? AND group_id = ?', array($field_name, get_request_var('id'))) > 0) {
 					$form_array[$field_name]['form_id'] = 1;
 				}
 
@@ -1746,9 +1763,11 @@ function group_edit() {
 		unset($tabs['permsd']);
 	}
 
+	$group = array();
+
 	if (!isempty_request_var('id')) {
 		$group = db_fetch_row_prepared('SELECT * FROM user_auth_group WHERE id = ?', array(get_request_var('id')));
-		$header_label = __esc('User Group Management [edit: %s]', $group['name']);
+		$header_label = cacti_sizeof($group) ? __esc('User Group Management [edit: %s]', $group['name']) : __('User Group Management [new]');
 	} else {
 		$header_label = __('User Group Management [new]');
 	}
@@ -1776,7 +1795,7 @@ function group_edit() {
 
 	switch(get_request_var('tab')) {
 	case 'general':
-		api_plugin_hook_function('user_group_admin_edit', (isset($group) ? get_request_var('id') : 0));
+		api_plugin_hook_function('user_group_admin_edit', (cacti_sizeof($group) ? get_request_var('id') : 0));
 
 		form_start('user_group_admin.php');
 
@@ -1784,7 +1803,7 @@ function group_edit() {
 
 		draw_edit_form(array(
 			'config' => array('no_form_tag' => true),
-			'fields' => inject_form_variables($fields_user_group_edit, (isset($group) ? $group : array()))
+			'fields' => inject_form_variables($fields_user_group_edit, $group)
 		));
 
 		html_end_box(true, true);
@@ -1793,7 +1812,7 @@ function group_edit() {
 
 		?>
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-		var consoleAllowed=<?php print is_user_group_realm_allowed(8, (isset($group) ? $group['id'] : 0)) ? 'true':'false';?>;
+		var consoleAllowed=<?php print is_user_group_realm_allowed(8, (cacti_sizeof($group) ? $group['id'] : 0)) ? 'true':'false';?>;
 
 		$(function() {
 			if (!consoleAllowed) {
