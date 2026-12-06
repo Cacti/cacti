@@ -1254,6 +1254,7 @@ function device_javascript() {
 
 		switch(availability_method) {
 		case '0': // none
+		case '7': // stream device
 			$('#row_ping_method').hide();
 			$('#row_ping_port').hide();
 			$('#row_ping_timeout').hide();
@@ -1295,6 +1296,21 @@ function device_javascript() {
 	function setAvailability() {
 		if ($('#row_host_avail_head').hasClass('collapsed')) {
 			return false;
+		}
+
+		// Stream devices are fed by a Stream receiver and keep their availability method
+		if ($('#availability_method').val() == '7') {
+			methods = [
+				{ value: '7', text: <?php print json_encode(__('Stream Device'));?> }
+			];
+
+			$('#availability_method').replaceOptions(methods, '7');
+			$('#row_ping_method').hide();
+			$('#row_ping_port').hide();
+			$('#row_ping_timeout').hide();
+			$('#row_ping_retries').hide();
+
+			return true;
 		}
 
 		if ($('#snmp_version').val() == '0') {
@@ -2052,11 +2068,21 @@ function host() {
 			form_selectable_cell('<a class="linkEditMain" href="' . $data_source_url . '">' . number_format_i18n($host['data_sources'], '-1') . '</a>', $host['id'], '', 'right');
 			form_selectable_cell($host_status, $host['id'], '', 'center');
 			form_selectable_cell(get_timeinstate($host), $host['id'], '', 'right');
-			form_selectable_cell($uptime, $host['id'], '', 'right');
-			form_selectable_cell(round($host['polling_time'],2), $host['id'], '', 'right');
-			form_selectable_cell(round(($host['cur_time']), 2), $host['id'], '', 'right');
-			form_selectable_cell(round(($host['avg_time']), 2), $host['id'], '', 'right');
-			form_selectable_cell(round($host['availability'], 2) . ' %', $host['id'], '', 'right');
+
+			if ($host['availability_method'] != AVAIL_STREAM) {
+				form_selectable_cell($uptime, $host['id'], '', 'right');
+				form_selectable_cell(round($host['polling_time'],2), $host['id'], '', 'right');
+				form_selectable_cell(round(($host['cur_time']), 2), $host['id'], '', 'right');
+				form_selectable_cell(round(($host['avg_time']), 2), $host['id'], '', 'right');
+				form_selectable_cell(round($host['availability'], 2) . ' %', $host['id'], '', 'right');
+			} else {
+				form_selectable_cell(__('N/A'), $host['id'], '', 'right');
+				form_selectable_cell(__('N/A'), $host['id'], '', 'right');
+				form_selectable_cell(__('N/A'), $host['id'], '', 'right');
+				form_selectable_cell(__('N/A'), $host['id'], '', 'right');
+				form_selectable_cell(__('N/A'), $host['id'], '', 'right');
+			}
+
 			form_checkbox_cell($host['description'], $host['id']);
 			form_end_row();
 		}
