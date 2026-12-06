@@ -16173,8 +16173,7 @@ msgid "Standard Devs: %s"
 msgstr "Стандартни отклонения: %s"
 
 #: lib/spikekill.php
-#, php-format
-msgid "Variance %%:    %s %%"
+msgid "Variance %%%:    %s %%%"
 msgstr ""
 
 #: lib/spikekill.php

@@ -16133,9 +16133,8 @@ msgid "Standard Devs: %s"
 msgstr "Karkatar Ma'auni: %s"
 
 #: lib/spikekill.php
-#, php-format
-msgid "Variance %%:    %s %%"
-msgstr "Bambanci %%:    %s %%"
+msgid "Variance %%%:    %s %%%"
+msgstr "Bambanci %%%:    %s %%%"
 
 #: lib/spikekill.php
 #, php-format

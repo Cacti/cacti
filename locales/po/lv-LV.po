@@ -16226,8 +16226,7 @@ msgid "Standard Devs: %s"
 msgstr "Standarta novirzes: %s"
 
 #: lib/spikekill.php
-#, php-format
-msgid "Variance %%:    %s %%"
+msgid "Variance %%%:    %s %%%"
 msgstr ""
 
 #: lib/spikekill.php

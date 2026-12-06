@@ -16172,8 +16172,7 @@ msgid "Standard Devs: %s"
 msgstr "Écarts types : %s"
 
 #: lib/spikekill.php
-#, php-format
-msgid "Variance %%:    %s %%"
+msgid "Variance %%%:    %s %%%"
 msgstr ""
 
 #: lib/spikekill.php

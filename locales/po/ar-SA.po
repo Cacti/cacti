@@ -16334,8 +16334,7 @@ msgid "Standard Devs: %s"
 msgstr "الانحرافات المعيارية: %s"
 
 #: lib/spikekill.php
-#, php-format
-msgid "Variance %%:    %s %%"
+msgid "Variance %%%:    %s %%%"
 msgstr ""
 
 #: lib/spikekill.php

@@ -16133,9 +16133,8 @@ msgid "Standard Devs: %s"
 msgstr "Fiviliana manara-penitra: %s"
 
 #: lib/spikekill.php
-#, php-format
-msgid "Variance %%:    %s %%"
-msgstr "Variansa %%:    %s %%"
+msgid "Variance %%%:    %s %%%"
+msgstr "Variansa %%%:    %s %%%"
 
 #: lib/spikekill.php
 #, php-format

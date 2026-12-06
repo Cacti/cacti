@@ -16151,8 +16151,7 @@ msgid "Standard Devs: %s"
 msgstr "표준 편차: %s"
 
 #: lib/spikekill.php
-#, php-format
-msgid "Variance %%:    %s %%"
+msgid "Variance %%%:    %s %%%"
 msgstr ""
 
 #: lib/spikekill.php

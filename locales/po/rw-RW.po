@@ -16133,9 +16133,8 @@ msgid "Standard Devs: %s"
 msgstr "Itandukaniro risanzwe: %s"
 
 #: lib/spikekill.php
-#, php-format
-msgid "Variance %%:    %s %%"
-msgstr "Itandukaniro %%:    %s %%"
+msgid "Variance %%%:    %s %%%"
+msgstr "Itandukaniro %%%:    %s %%%"
 
 #: lib/spikekill.php
 #, php-format

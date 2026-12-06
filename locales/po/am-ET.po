@@ -16133,9 +16133,8 @@ msgid "Standard Devs: %s"
 msgstr "መደበኛ መዛባቶች: %s"
 
 #: lib/spikekill.php
-#, php-format
-msgid "Variance %%:    %s %%"
-msgstr "የቫሪያንስ %%:    %s %%"
+msgid "Variance %%%:    %s %%%"
+msgstr "የቫሪያንስ %%%:    %s %%%"
 
 #: lib/spikekill.php
 #, php-format

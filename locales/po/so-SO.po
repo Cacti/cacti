@@ -16133,9 +16133,8 @@ msgid "Standard Devs: %s"
 msgstr "Leex. Caadiga: %s"
 
 #: lib/spikekill.php
-#, php-format
-msgid "Variance %%:    %s %%"
-msgstr "Kala duwanaanshaha %%:    %s %%"
+msgid "Variance %%%:    %s %%%"
+msgstr "Kala duwanaanshaha %%%:    %s %%%"
 
 #: lib/spikekill.php
 #, php-format
