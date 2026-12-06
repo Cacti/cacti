@@ -901,7 +901,7 @@ function cleanup_ds_and_graphs() {
 
 	maint_debug('Processing Graphs');
 	//fetch all local_graph_id's according to filtered rrds
-	$lgis = db_fetch_assoc('SELECT DISTINCT gl.id
+	$lgis = db_fetch_assoc_prepared('SELECT DISTINCT gl.id
 		FROM graph_local AS gl
 		INNER JOIN graph_templates_item AS gti
 		ON gl.id=gti.local_graph_id
@@ -909,7 +909,7 @@ function cleanup_ds_and_graphs() {
 		ON dtr.id=gti.task_item_id
 		INNER JOIN data_local AS dl
 		ON dtr.local_data_id=dl.id
-		WHERE (' . array_to_sql_or($remove_ldis, 'local_data_id') . ')');
+		WHERE (local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($remove_ldis), '?')) . '))', $remove_ldis);
 
 	foreach ($lgis as $item) {
 		$remove_lgis[] = $item['id'];

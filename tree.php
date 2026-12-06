@@ -823,8 +823,8 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { // delete
-				db_execute('DELETE FROM graph_tree WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('DELETE FROM graph_tree_items WHERE ' . array_to_sql_or($selected_items, 'graph_tree_id'));
+				db_execute_prepared('DELETE FROM graph_tree WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM graph_tree_items WHERE graph_tree_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				/**
 			 	 * Save the last time a tree or branch was created/updated
@@ -833,11 +833,12 @@ function form_actions() {
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
 			} elseif (get_nfilter_request_var('drp_action') == '2') { // publish
-				db_execute("UPDATE graph_tree
+				db_execute_prepared("UPDATE graph_tree
 					SET enabled='on',
 					last_modified=NOW(),
-					modified_by=" . $_SESSION['sess_user_id'] . '
-					WHERE ' . array_to_sql_or($selected_items, 'id'));
+					modified_by = ?
+					WHERE id IN (" . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					array_merge(array($_SESSION['sess_user_id']), $selected_items));
 
 				/**
 			 	 * Save the last time a tree or branch was created/updated
@@ -846,11 +847,12 @@ function form_actions() {
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
 			} elseif (get_nfilter_request_var('drp_action') == '3') { // un-publish
-				db_execute("UPDATE graph_tree
+				db_execute_prepared("UPDATE graph_tree
 					SET enabled='off',
 					last_modified=NOW(),
-					modified_by=" . $_SESSION['sess_user_id'] . '
-					WHERE ' . array_to_sql_or($selected_items, 'id'));
+					modified_by = ?
+					WHERE id IN (" . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					array_merge(array($_SESSION['sess_user_id']), $selected_items));
 
 				/**
 			 	 * Save the last time a tree or branch was created/updated
@@ -859,11 +861,12 @@ function form_actions() {
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
 			} elseif (get_nfilter_request_var('drp_action') == '4') { // un-lock
-				db_execute("UPDATE graph_tree
+				db_execute_prepared("UPDATE graph_tree
 					SET locked=0,
 					last_modified=NOW(),
-					modified_by=" . $_SESSION['sess_user_id'] . '
-					WHERE ' . array_to_sql_or($selected_items, 'id'));
+					modified_by = ?
+					WHERE id IN (" . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					array_merge(array($_SESSION['sess_user_id']), $selected_items));
 			}
 		}
 
@@ -1465,7 +1468,7 @@ function tree_edit($partial = false) {
 					'url' : true,
 					'dots' : false
 				},
-				'state': { 'key': 'tree_<?php print get_request_var('id');?>' },
+				'state': { 'key': 'tree_<?php print get_filter_request_var('id');?>' },
 				'plugins' : plugins
 			})
 			.on('ready.jstree', function(e, data) {
@@ -2353,19 +2356,19 @@ function tree() {
 		array(
 			'href'     => 'tree.php?action=edit',
 			'callback' => true,
-			'title'    => __esc('Add Tree'),
+			'title'    => __('Add Tree'),
 			'class'    => 'fa fa-plus'
 		),
 		array(
 			'id'       => 'sorta_icon',
 			'callback' => true,
-			'title'    => __esc('Sort Trees Ascending'),
+			'title'    => __('Sort Trees Ascending'),
 			'class'    => 'fa fa-sort-alpha-down'
 		),
 		array(
 			'id'       => 'sortd_icon',
 			'callback' => true,
-			'title'    => __esc('Sort Trees Descending'),
+			'title'    => __('Sort Trees Descending'),
 			'class'    => 'fa fa-sort-alpha-up'
 		)
 	);

@@ -551,6 +551,36 @@ function rrdtool_apply_file_permissions($file, $logopt = 'POLLER', $base_path = 
 }
 
 /**
+ * Connects to RRDtool proxy server 1, or to the backup server for any other id. An IPv6
+ * address, bracketed or not, needs an IPv6 socket, so each attempt creates the socket for
+ * its own server.
+ *
+ * @param int $rrdp_id The proxy server id, 1 for the primary server.
+ * @param string $logopt The logopt.
+ *
+ * @return mixed The connected socket, or false on failure.
+ */
+function __rrd_proxy_connect($rrdp_id, $logopt) {
+	$server = trim((string) read_config_option($rrdp_id == 1 ? 'rrdp_server' : 'rrdp_server_backup'), '[]');
+	$port   = read_config_option($rrdp_id == 1 ? 'rrdp_port' : 'rrdp_port_backup');
+	$family = filter_var($server, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? AF_INET6 : AF_INET;
+
+	$rrdp_socket = @socket_create($family, SOCK_STREAM, SOL_TCP);
+	if ($rrdp_socket === false) {
+		cacti_log('CACTI2RRDP ERROR: Unable to create socket to connect to RRDtool Proxy Server', false, $logopt, POLLER_VERBOSITY_LOW);
+		return false;
+	}
+
+	if (@socket_connect($rrdp_socket, $server, $port) === false) {
+		cacti_log('CACTI2RRDP ERROR: Unable to connect to RRDtool Proxy Server #' . $rrdp_id, false, $logopt, POLLER_VERBOSITY_LOW);
+		@socket_close($rrdp_socket);
+		return false;
+	}
+
+	return $rrdp_socket;
+}
+
+/**
  * Handles the RRD proxy init. Used as part of Cacti's lib functionality.
  *
  * @param string $logopt The logopt.
@@ -562,30 +592,20 @@ function __rrd_proxy_init($logopt = 'WEBLOG') {
 	$terminator = "_EOT_\r\n";
 	$encryption = true;
 
-	$rrdp_socket = @socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
-	if ($rrdp_socket === false) {
-		cacti_log('CACTI2RRDP ERROR: Unable to create socket to connect to RRDtool Proxy Server', false, $logopt, POLLER_VERBOSITY_LOW);
-		return false;
-	}
-
 	if ( read_config_option('rrdp_load_balancing') == 'on' ) {
-		$rrdp_id = rand(1,2);
-		$rrdp = @socket_connect($rrdp_socket, (($rrdp_id == 1 ) ? read_config_option('rrdp_server') : read_config_option('rrdp_server_backup')), (($rrdp_id == 1 ) ? read_config_option('rrdp_port') : read_config_option('rrdp_port_backup')) );
+		$rrdp_id = random_int(1, 2);
 	} else {
 		$rrdp_id = 1;
-		$rrdp = @socket_connect($rrdp_socket, read_config_option('rrdp_server'), read_config_option('rrdp_port'));
 	}
 
-	if ($rrdp === false) {
-		/* log entry ... */
-		cacti_log('CACTI2RRDP ERROR: Unable to connect to RRDtool Proxy Server #' . $rrdp_id, false, $logopt, POLLER_VERBOSITY_LOW);
+	$rrdp_socket = __rrd_proxy_connect($rrdp_id, $logopt);
 
-		/* ... and try to use backup path */
+	if ($rrdp_socket === false) {
+		/* try to use backup path */
 		$rrdp_id = ($rrdp_id + 1) % 2;
-		$rrdp = @socket_connect($rrdp_socket, (($rrdp_id == 1 ) ? read_config_option('rrdp_server') : read_config_option('rrdp_server_backup')), (($rrdp_id == 1 ) ? read_config_option('rrdp_port') : read_config_option('rrdp_port_backup')) );
+		$rrdp_socket = __rrd_proxy_connect($rrdp_id, $logopt);
 
-		if ($rrdp === false) {
-			cacti_log('CACTI2RRDP ERROR: Unable to connect to RRDtool Proxy Server #' . $rrdp_id, false, $logopt, POLLER_VERBOSITY_LOW);
+		if ($rrdp_socket === false) {
 			return false;
 		}
 	}
@@ -4561,35 +4581,35 @@ function rrdtool_info2html($info_array, $diff=array()) {
 
 			form_selectable_ecell($key, 'name', '', (isset($diff['ds'][$key]['error']) ? 'color:red' : ''));
 			form_selectable_ecell((isset($value['type']) ? $value['type'] : ''), 'type', '', (isset($diff['ds'][$key]['type']) ? 'color:red' : ''));
-			form_selectable_cell((isset($value['minimal_heartbeat']) ? $value['minimal_heartbeat'] : ''), 'minimal_heartbeat', '', (isset($diff['ds'][$key]['minimal_heartbeat']) ? 'color:red, text-align:right' : 'text-align:right'));
+			form_selectable_ecell((isset($value['minimal_heartbeat']) ? $value['minimal_heartbeat'] : ''), 'minimal_heartbeat', '', (isset($diff['ds'][$key]['minimal_heartbeat']) ? 'color:red, text-align:right' : 'text-align:right'));
 
 			if (isset($value['min'])) {
 				if ($value['min'] == 'U') {
-					form_selectable_cell($value['min'], 'min', '', 'right');
+					form_selectable_ecell($value['min'], 'min', '', 'right');
 				} elseif (is_numeric($value['min'])) {
-					form_selectable_cell(number_format_i18n($value['min']), 'min', '', 'right');
+					form_selectable_ecell(number_format_i18n($value['min']), 'min', '', 'right');
 				} else {
 					form_selectable_ecell($value['min'], 'min', '', 'color:red;text-align:right');
 				}
 			} else {
-				form_selectable_cell(__('Unknown'), 'min', '', 'color:red;text-align:right');
+				form_selectable_ecell(__('Unknown'), 'min', '', 'color:red;text-align:right');
 			}
 
 			if (isset($value['max'])) {
 				if ($value['max'] == 'U' || $value['max'] == 'NaN') {
-					form_selectable_cell($value['max'], 'max', '', 'right');
+					form_selectable_ecell($value['max'], 'max', '', 'right');
 				} elseif (is_numeric($value['max'])) {
-					form_selectable_cell(number_format_i18n($value['max']), 'max', '', 'right');
+					form_selectable_ecell(number_format_i18n($value['max']), 'max', '', 'right');
 				} else {
 					form_selectable_ecell($value['max'], 'max', '', 'color:red;text-align:right');
 				}
 			} else {
-				form_selectable_cell(__('Unknown'), 'max', '', 'color:red;text-align:right');
+				form_selectable_ecell(__('Unknown'), 'max', '', 'color:red;text-align:right');
 			}
 
 			form_selectable_ecell((isset($value['last_ds']) && is_numeric($value['last_ds']) ? number_format_i18n($value['last_ds']) : (isset($value['last_ds']) ? $value['last_ds']:'')), 'last_ds', '', 'text-align:right');
 			form_selectable_ecell((isset($value['value']) ? is_numeric($value['value']) ? number_format_i18n($value['value']) : $value['value'] : ''), 'value', '', 'text-align:right');
-			form_selectable_cell((isset($value['unknown_sec']) && is_numeric($value['unknown_sec']) ? number_format_i18n($value['unknown_sec']) : (isset($value['unknown_sec']) ? $value['unknown_sec']:'')), 'unknown_sec', '', 'text-align:right');
+			form_selectable_ecell((isset($value['unknown_sec']) && is_numeric($value['unknown_sec']) ? number_format_i18n($value['unknown_sec']) : (isset($value['unknown_sec']) ? $value['unknown_sec']:'')), 'unknown_sec', '', 'text-align:right');
 
 			form_end_row();
 		}
@@ -4619,12 +4639,12 @@ function rrdtool_info2html($info_array, $diff=array()) {
 
 			form_selectable_ecell($key, 'name', '', (isset($diff['rra'][$key]['error']) ? 'color:red' : ''));
 			form_selectable_ecell((isset($value['cf']) ? $value['cf'] : ''), 'cf');
-			form_selectable_cell((isset($value['rows']) ? $value['rows'] : ''), 'rows', '', (isset($diff['rra'][$key]['rows']) 	? 'color:red;text-align:right' : 'text-align:right'));
-			form_selectable_cell((isset($value['cur_row']) ? $value['cur_row'] : ''), 'cur_row', '', 'text-align:right');
-			form_selectable_cell((isset($value['pdp_per_row']) ? $value['pdp_per_row'] : ''), 'pdp_per_row', '', 'text-align:right');
-			form_selectable_cell((isset($value['xff']) ? floatval($value['xff']) : ''), 'xff', '', (isset($diff['rra'][$key]['xff']) 	? 'color:red;text-align:right' : 'text-align:right'));
-			form_selectable_cell((isset($value['cdp_prep'][0]['value']) ? (strtolower($value['cdp_prep'][0]['value']) == 'nan') ? $value['cdp_prep'][0]['value'] : floatval($value['cdp_prep'][0]['value']) : ''), 'value', '', 'text-align:right');
-			form_selectable_cell((isset($value['cdp_prep'][0]['unknown_datapoints'])? $value['cdp_prep'][0]['unknown_datapoints'] : ''), 	'unknown_datapoints', '', 'text-align:right');
+			form_selectable_ecell((isset($value['rows']) ? $value['rows'] : ''), 'rows', '', (isset($diff['rra'][$key]['rows']) 	? 'color:red;text-align:right' : 'text-align:right'));
+			form_selectable_ecell((isset($value['cur_row']) ? $value['cur_row'] : ''), 'cur_row', '', 'text-align:right');
+			form_selectable_ecell((isset($value['pdp_per_row']) ? $value['pdp_per_row'] : ''), 'pdp_per_row', '', 'text-align:right');
+			form_selectable_ecell((isset($value['xff']) ? floatval($value['xff']) : ''), 'xff', '', (isset($diff['rra'][$key]['xff']) 	? 'color:red;text-align:right' : 'text-align:right'));
+			form_selectable_ecell((isset($value['cdp_prep'][0]['value']) ? (strtolower($value['cdp_prep'][0]['value']) == 'nan') ? $value['cdp_prep'][0]['value'] : floatval($value['cdp_prep'][0]['value']) : ''), 'value', '', 'text-align:right');
+			form_selectable_ecell((isset($value['cdp_prep'][0]['unknown_datapoints'])? $value['cdp_prep'][0]['unknown_datapoints'] : ''), 	'unknown_datapoints', '', 'text-align:right');
 
 			form_end_row();
 		}

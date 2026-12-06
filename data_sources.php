@@ -411,31 +411,34 @@ function form_actions() {
 
 				switch (get_request_var('delete_type')) {
 					case '2': // delete all graph items tied to this data source
-						$data_template_rrds = array_rekey(db_fetch_assoc('SELECT id
+						$data_template_rrds = array_rekey(db_fetch_assoc_prepared('SELECT id
 							FROM data_template_rrd
-							WHERE ' . array_to_sql_or($selected_items, 'local_data_id')), 'id', 'id');
+							WHERE local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items), 'id', 'id');
 
-						$poller_ids = db_fetch_assoc('SELECT DISTINCT poller_id
+						$poller_ids = db_fetch_assoc_prepared('SELECT DISTINCT poller_id
 							FROM host AS h
 							INNER JOIN data_local AS dl
 							ON dl.host_id=h.id
 							WHERE poller_id > 1
-							AND id IN (' . implode(', ', $selected_items) . ')');
+							AND id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+							$selected_items);
 
 						api_plugin_hook_function('graph_items_remove', $data_template_rrds);
 
 						/* loop through each data source item */
 						if (cacti_sizeof($data_template_rrds) > 0) {
-							db_execute('DELETE FROM graph_templates_item
-								WHERE task_item_id IN (' . implode(',', $data_template_rrds) . ')
-								AND local_graph_id > 0');
+							db_execute_prepared('DELETE FROM graph_templates_item
+								WHERE task_item_id IN (' . implode(',', array_fill(0, cacti_sizeof($data_template_rrds), '?')) . ')
+								AND local_graph_id > 0',
+								array_values($data_template_rrds));
 
 							if (cacti_sizeof($poller_ids)) {
 								foreach($poller_ids as $poller_id) {
 									if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-										db_execute('DELETE FROM graph_templates_item
-											WHERE task_item_id IN (' . implode(',', $data_template_rrds) . ')
-											AND local_graph_id > 0', true, $rcnn_id);
+										db_execute_prepared('DELETE FROM graph_templates_item
+											WHERE task_item_id IN (' . implode(',', array_fill(0, cacti_sizeof($data_template_rrds), '?')) . ')
+											AND local_graph_id > 0',
+											array_values($data_template_rrds), true, $rcnn_id);
 									}
 								}
 							}
@@ -443,14 +446,14 @@ function form_actions() {
 
 						break;
 					case '3': // delete all graphs tied to this data source
-						$graphs = array_rekey(db_fetch_assoc('SELECT
+						$graphs = array_rekey(db_fetch_assoc_prepared('SELECT
 							graph_templates_graph.local_graph_id
 							FROM (data_template_rrd,graph_templates_item,graph_templates_graph)
 							WHERE graph_templates_item.task_item_id=data_template_rrd.id
 							AND graph_templates_item.local_graph_id=graph_templates_graph.local_graph_id
-							AND ' . array_to_sql_or($selected_items, 'data_template_rrd.local_data_id') . '
+							AND data_template_rrd.local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')
 							AND graph_templates_graph.local_graph_id > 0
-							GROUP BY graph_templates_graph.local_graph_id'), 'local_graph_id', 'local_graph_id');
+							GROUP BY graph_templates_graph.local_graph_id', $selected_items), 'local_graph_id', 'local_graph_id');
 
 						if (cacti_sizeof($graphs) > 0) {
 							api_graph_remove_multi($graphs);
@@ -524,16 +527,16 @@ function form_actions() {
 
 			/* find out which (if any) graphs are using this data source, so we can tell the user */
 			if (isset($ds_array)) {
-				$graphs = db_fetch_assoc('SELECT
+				$graphs = db_fetch_assoc_prepared('SELECT
 					graph_templates_graph.local_graph_id,
 					graph_templates_graph.title_cache
 					FROM (data_template_rrd,graph_templates_item,graph_templates_graph)
 					WHERE graph_templates_item.task_item_id=data_template_rrd.id
 					AND graph_templates_item.local_graph_id=graph_templates_graph.local_graph_id
-					AND ' . array_to_sql_or($ds_array, 'data_template_rrd.local_data_id') . '
+					AND data_template_rrd.local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($ds_array), '?')) . ')
 					AND graph_templates_graph.local_graph_id > 0
 					GROUP BY graph_templates_graph.local_graph_id
-					ORDER BY graph_templates_graph.title_cache');
+					ORDER BY graph_templates_graph.title_cache', $ds_array);
 			}
 
 			print "<tr>
@@ -1272,8 +1275,8 @@ function ds_edit() {
 
 				foreach ($template_data_rrds as $template_data_rrd) {
 					$i++;
-					print '	<td ' . (($template_data_rrd['id'] == get_request_var('view_rrd')) ? "class='even'" : "class='odd'") . " style='width:" . ((strlen($template_data_rrd['data_source_name']) * 9) + 50) . ";text-align:center;' class='tab'>
-						<span class='textHeader'><a href='" . html_escape('data_sources.php?action=ds_edit&id=' . get_request_var('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>$i: " . html_escape($template_data_rrd['data_source_name']) . '</a>' . (($use_data_template == false) ? " <a class='pic deleteMarker fa fa-times cactiPostAction' href='#' data-url='" . html_escape('data_sources.php?action=rrd_remove&id=' . $template_data_rrd['id'] . '&local_data_id=' . get_request_var('id')) . "' title='" . __esc('Delete') . "'></a>" : '') . '</span>
+					print '	<td ' . (($template_data_rrd['id'] == get_filter_request_var('view_rrd')) ? "class='even'" : "class='odd'") . " style='width:" . ((strlen($template_data_rrd['data_source_name']) * 9) + 50) . ";text-align:center;' class='tab'>
+						<span class='textHeader'><a href='" . html_escape('data_sources.php?action=ds_edit&id=' . get_filter_request_var('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>$i: " . html_escape($template_data_rrd['data_source_name']) . '</a>' . (($use_data_template == false) ? " <a class='pic deleteMarker fa fa-times cactiPostAction' href='#' data-url='" . html_escape('data_sources.php?action=rrd_remove&id=' . $template_data_rrd['id'] . '&local_data_id=' . get_filter_request_var('id')) . "' title='" . __esc('Delete') . "'></a>" : '') . '</span>
 						</td>';
 					print "<td style='width:1px;'></td>";
 				}

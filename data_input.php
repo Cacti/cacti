@@ -394,10 +394,10 @@ function field_remove_confirm() {
 		$('#continue').on('click', function(data) {
 			$.post('data_input.php?action=field_remove', {
 				__csrf_magic: csrfMagicToken,
-				data_input_id: <?php print get_request_var('data_input_id');?>,
-				id: <?php print get_request_var('id');?>
+				data_input_id: <?php print get_filter_request_var('data_input_id');?>,
+				id: <?php print get_filter_request_var('id');?>
 			}, function(data) {
-				loadPageNoHeader('data_input.php?action=edit&header=false&id=<?php print get_request_var('data_input_id');?>');
+				loadPageNoHeader('data_input.php?action=edit&header=false&id=<?php print get_filter_request_var('data_input_id');?>');
 			});
 		});
 	});
@@ -791,7 +791,7 @@ function data_edit() {
 		}).css('cursor', 'pointer');
 
 		if (whiteList) {
-			$('input[name="action"]').after($('<input id="updateme" class="ui-button ui-corner-all ui-widget" type="button" role="button">').val(<?php print json_encode(__('Update Whitelist'));?>).attr('data-id', <?php print (int) get_filter_request_var('id');?>));
+			$('input[name="action"]').after($('<input id="updateme" class="ui-button ui-corner-all ui-widget" type="button" role="button">').val(<?php print json_encode(__('Update Whitelist'));?>).attr('data-id', <?php print get_filter_request_var('id');?>));
 
 			$('#updateme').on('click', function() {
 				var data = {
