@@ -61,11 +61,18 @@ function upgrade_to_1_2_32() {
  * created later with one of those ids inherited it; Export Templates then
  * wrote references to fields the export did not define.  A row is kept only
  * when its data template exists and its field belongs to that template's own
- * data input method.
+ * data input method.  Databases without the tables, such as partial test
+ * schemas, are left alone.
  *
  * @return void
  */
 function upgrade_1_2_32_input_data() {
+	foreach (array('data_input_data', 'data_input_fields', 'data_template_data') as $table) {
+		if (!db_table_exists($table)) {
+			return;
+		}
+	}
+
 	db_install_execute('DELETE FROM data_input_data
 		WHERE NOT EXISTS (
 			SELECT 1
