@@ -202,10 +202,10 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { // delete
-				$in_use_rows = db_fetch_assoc('SELECT DISTINCT host_template_id
+				$in_use_rows = db_fetch_assoc_prepared('SELECT DISTINCT host_template_id
 					FROM host
 					WHERE deleted = ""
-					AND ' . array_to_sql_or($selected_items, 'host_template_id'));
+					AND host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				$in_use_ids = array();
 				if (cacti_sizeof($in_use_rows)) {
@@ -226,9 +226,9 @@ function form_actions() {
 				}
 
 				if (cacti_sizeof($deletable_items)) {
-					db_execute('DELETE FROM host_template WHERE ' . array_to_sql_or($deletable_items, 'id'));
-					db_execute('DELETE FROM host_template_snmp_query WHERE ' . array_to_sql_or($deletable_items, 'host_template_id'));
-					db_execute('DELETE FROM host_template_graph WHERE ' . array_to_sql_or($deletable_items, 'host_template_id'));
+					db_execute_prepared('DELETE FROM host_template WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($deletable_items), '?')) . ')', $deletable_items);
+					db_execute_prepared('DELETE FROM host_template_snmp_query WHERE host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($deletable_items), '?')) . ')', $deletable_items);
+					db_execute_prepared('DELETE FROM host_template_graph WHERE host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($deletable_items), '?')) . ')', $deletable_items);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '2') { // duplicate
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
@@ -380,8 +380,8 @@ function template_item_remove_gt_confirm() {
 		$('#continue').on('click', function(data) {
 			$.post('host_templates.php?action=item_remove_gt', {
 				__csrf_magic: csrfMagicToken,
-				host_template_id: <?php print get_request_var('host_template_id');?>,
-				id: <?php print get_request_var('id');?>
+				host_template_id: <?php print get_filter_request_var('host_template_id');?>,
+				id: <?php print get_filter_request_var('id');?>
 			}, function(data) {
 				$('#cdialog').dialog('close');
 				$('div[class^="ui-"]').remove();
@@ -460,8 +460,8 @@ function template_item_remove_dq_confirm() {
 		$('#continue').on('click', function(data) {
 			$.post('host_templates.php?action=item_remove_dq', {
 				__csrf_magic: csrfMagicToken,
-				host_template_id: <?php print get_request_var('host_template_id');?>,
-				id: <?php print get_request_var('id');?>
+				host_template_id: <?php print get_filter_request_var('host_template_id');?>,
+				id: <?php print get_filter_request_var('id');?>
 			}, function(data) {
 				$('#cdialog').dialog('close');
 				$('div[class^="ui-"]').remove();
@@ -554,7 +554,7 @@ function template_edit() {
 						<strong><?php print $i;?>)</strong> <?php print html_escape($item['name']);?>
 					</td>
 					<td class='right'>
-						<a class='delete deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='<?php print html_escape('host_templates.php?action=item_remove_gt_confirm&id=' . $item['id'] . '&host_template_id=' . get_request_var('id'));?>'></a>
+						<a class='delete deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='<?php print html_escape('host_templates.php?action=item_remove_gt_confirm&id=' . $item['id'] . '&host_template_id=' . get_filter_request_var('id'));?>'></a>
 					</td>
 				<?php
 				form_end_row();
@@ -611,7 +611,7 @@ function template_edit() {
 						<strong><?php print $i;?>)</strong> <?php print html_escape($item['name']);?>
 					</td>
 					<td class='right'>
-						<a class='delete deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='<?php print html_escape('host_templates.php?action=item_remove_dq_confirm&id=' . $item['id'] . '&host_template_id=' . get_request_var('id'));?>'></a>
+						<a class='delete deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='<?php print html_escape('host_templates.php?action=item_remove_dq_confirm&id=' . $item['id'] . '&host_template_id=' . get_filter_request_var('id'));?>'></a>
 					</td>
 				<?php
 				form_end_row();

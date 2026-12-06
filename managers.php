@@ -287,7 +287,7 @@ function manager_edit() {
 			} else {
 				print "<li class='subTab'><a " . (($tab_short_name == get_request_var('tab')) ? "class='selected'" : '') .
 					" href='" . html_escape($config['url_path'] .
-					'managers.php?action=edit&id=' . get_request_var('id') .
+					'managers.php?action=edit&id=' . get_filter_request_var('id') .
 					'&tab=' . $tab_short_name) .
 					"'>" . $tabs_manager_edit[$tab_short_name] . '</a></li>';
 			}
@@ -586,7 +586,7 @@ function manager_notifications($id, $header_label) {
 	}
 
 	?>
-	<input type='hidden' name='id' value='<?php print get_request_var('id'); ?>'>
+	<input type='hidden' name='id' value='<?php print get_filter_request_var('id'); ?>'>
 	<?php
 
 	html_end_box(false);
@@ -680,7 +680,7 @@ function manager_logs($id, $header_label) {
 	function applyFilter(objForm) {
 		strURL  = '?header=false&severity=' + $('#severity').val();
 		strURL += '&filter=' + $('#filter').val();
-		strURL += '&action=edit&tab=logs&id=<?php print get_request_var('id'); ?>';
+		strURL += '&action=edit&tab=logs&id=<?php print get_filter_request_var('id'); ?>';
 		loadPageNoHeader(strURL);
 	}
 
@@ -767,7 +767,7 @@ function manager_logs($id, $header_label) {
 				</table>
 				<input type='hidden' name='action' value='edit'>
 				<input type='hidden' name='tab' value='logs'>
-				<input type='hidden' id='id' value='<?php print get_request_var('id'); ?>'>
+				<input type='hidden' id='id' value='<?php print get_filter_request_var('id'); ?>'>
 			</form>
 		</td>
 	</tr>
@@ -970,16 +970,16 @@ function form_actions() {
 			}
 
 			if (is_array($selected_items) && count($selected_items) > 0) {
-				$ids = implode(',', $selected_items);
+				$ids = implode(',', array_fill(0, cacti_sizeof($selected_items), '?'));
 
 				if (get_filter_request_var('drp_action') == '1') { // delete
-					db_execute('DELETE FROM snmpagent_managers WHERE id IN (' . $ids . ')');
-					db_execute('DELETE FROM snmpagent_managers_notifications WHERE manager_id IN (' . $ids . ')');
-					db_execute('DELETE FROM snmpagent_notifications_log WHERE manager_id IN (' . $ids . ')');
+					db_execute_prepared('DELETE FROM snmpagent_managers WHERE id IN (' . $ids . ')', $selected_items);
+					db_execute_prepared('DELETE FROM snmpagent_managers_notifications WHERE manager_id IN (' . $ids . ')', $selected_items);
+					db_execute_prepared('DELETE FROM snmpagent_notifications_log WHERE manager_id IN (' . $ids . ')', $selected_items);
 				} elseif (get_filter_request_var('drp_action') == '2') { // enable
-					db_execute("UPDATE snmpagent_managers SET disabled = '' WHERE id IN (" . $ids . ')');
+					db_execute_prepared("UPDATE snmpagent_managers SET disabled = '' WHERE id IN (" . $ids . ')', $selected_items);
 				} elseif (get_filter_request_var('drp_action') == '3') { // disable
-					db_execute("UPDATE snmpagent_managers SET disabled = 'on' WHERE id IN (" . $ids . ')');
+					db_execute_prepared("UPDATE snmpagent_managers SET disabled = 'on' WHERE id IN (" . $ids . ')', $selected_items);
 				}
 			}
 			header('Location: managers.php');
@@ -1068,7 +1068,7 @@ function form_actions() {
 				<td class='saveRow'>
 				<input type='hidden' name='action' value='actions'>
 				<input type='hidden' name='action_receivers' value='1'>
-				<input type='hidden' name='selected_items' value='" . (isset($selected_items) ? serialize($selected_items) : '') . "'>
+				<input type='hidden' name='selected_items' value='" . (isset($selected_items) ? htmlspecialchars(serialize($selected_items), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '') . "'>
 				<input type='hidden' name='drp_action' value='" . get_filter_request_var('drp_action') . "'>
 				$save_html
 				</td>

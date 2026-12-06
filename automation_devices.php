@@ -183,7 +183,7 @@ function form_actions() {
 
 			$availability_method = 0;
 			$host_template = 0;
-			$devices = db_fetch_assoc('SELECT id, sysName, sysDescr FROM automation_devices WHERE id IN (' . implode(',', $device_array) . ')');
+			$devices = db_fetch_assoc_prepared('SELECT id, sysName, sysDescr FROM automation_devices WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($device_array), '?')) . ')', $device_array);
 			foreach ($devices as $device) {
 				$os = automation_find_os($device['sysDescr'], '', $device['sysName']);
 				if (isset($os['host_template']) && $os['host_template'] > 0) {

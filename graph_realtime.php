@@ -46,7 +46,7 @@ get_filter_request_var('left');
 
 if (read_config_option('realtime_enabled') != 'on') {
 	http_response_code(403);
-	print "<html>\n";
+	print "<html lang='" . html_escape(CACTI_LOCALE) . "' dir='" . get_locale_direction() . "'>\n";
 	print "<body>\n";
 	print "	<p><strong>" . __('Real-time has been disabled by your administrator.') . "</strong></p>\n";
 	print "</body>\n";
@@ -221,7 +221,7 @@ case 'countdown':
 	$graph_data_array['image_format'] = $gtype;
 
 	/* call poller */
-	$local_graph_id = (int) get_filter_request_var('local_graph_id');
+	$local_graph_id = get_filter_request_var('local_graph_id');
 
 	if ($local_graph_id <= 0 || !is_graph_allowed($local_graph_id)) {
 		ob_end_clean();
@@ -324,7 +324,7 @@ case 'countdown':
 	exit;
 	break;
 case 'view':
-	$local_graph_id = (int) get_filter_request_var('local_graph_id');
+	$local_graph_id = get_filter_request_var('local_graph_id');
 
 	if ($local_graph_id <= 0 || !is_graph_allowed($local_graph_id)) {
 		http_response_code(403);
@@ -387,14 +387,14 @@ if (!cacti_user_is_guest_account($_SESSION['sess_user_id'] ?? 0, get_guest_accou
 }
 
 if (!is_dir(read_config_option('realtime_cache_path'))) {
-	print "<html>\n";
+	print "<html lang='" . html_escape(CACTI_LOCALE) . "' dir='" . get_locale_direction() . "'>\n";
 	print "<body>\n";
 	print "	<p><strong>" . __('The Image Cache Directory does not exist.  Please first create it and set permissions and then attempt to open another Real-time graph.') . "</strong></p>\n";
 	print "</body>\n";
 	print "</html>\n";
 	exit;
 } elseif (!is_writable(read_config_option('realtime_cache_path'))) {
-	print "<html>\n";
+	print "<html lang='" . html_escape(CACTI_LOCALE) . "' dir='" . get_locale_direction() . "'>\n";
 	print "<body>\n";
 	print "	<p><strong>" . __('The Image Cache Directory is not writable.  Please set permissions and then attempt to open another Real-time graph.') . "</strong></p>\n";
 	print "</body>\n";
@@ -457,7 +457,7 @@ $selectedTheme = get_selected_theme();
 		</div>
 		<div id='image' class='center' style='padding:2px;'></div>
 		<input type='hidden' id='url_path' name='url_path' value='<?php echo $config['url_path'];?>'/>
-		<input type='hidden' id='local_graph_id' name='local_graph_id' value='<?php echo get_request_var('local_graph_id'); ?>'/>
+		<input type='hidden' id='local_graph_id' name='local_graph_id' value='<?php echo get_filter_request_var('local_graph_id'); ?>'/>
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
 		var url;

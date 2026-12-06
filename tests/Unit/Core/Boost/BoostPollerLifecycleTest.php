@@ -397,11 +397,11 @@ test('legacy RRDtool locking acquires each data-source lock only once', function
 	$release = strpos($body, 'SELECT RELEASE_LOCK', $flush);
 	$acquire = strpos($body, 'SELECT GET_LOCK', $release);
 
-	expect(substr_count($body, "SELECT GET_LOCK('boost.single_ds."))->toBe(1)
+	expect(substr_count($body, "SELECT GET_LOCK(?, 1)"))->toBe(1)
 		->and($flush)->not->toBeFalse()
 		->and($release)->toBeGreaterThan($flush)
 		->and($acquire)->toBeGreaterThan($release)
-		->and($body)->toContain("SELECT RELEASE_LOCK('boost.single_ds.\$current_lock')")
+		->and($body)->toContain("array('boost.single_ds.' . \$current_lock)")
 		->and($body)->toContain('if (!$flush_ok && boost_backend_circuit_open())');
 });
 

@@ -225,7 +225,11 @@ function db_execute($sql, $log = true, $db_conn = false) {
 }
 
 function db_execute_prepared($sql, $params = array()) {
-	$GLOBALS['bulk_sql'][] = $sql;
+	// Record the statement with its bound values so assertions read the effective IN list.
+	$params = array_values($params);
+	$GLOBALS['bulk_sql'][] = preg_replace_callback('/\?/', static function () use (&$params) {
+		return (string) array_shift($params);
+	}, $sql);
 	return true;
 }
 
@@ -240,6 +244,9 @@ function db_fetch_assoc($sql) {
 }
 
 function db_fetch_assoc_prepared($sql, $params = array()) {
+	if (strpos($sql, 'SELECT DISTINCT host_template_id') !== false) {
+		return array(array('host_template_id' => 10));
+	}
 	if (strpos($sql, 'FROM snmpagent_managers_notifications') !== false) {
 		return array(
 			array('id' => 1, 'hostname' => '192.0.2.1', 'snmp_port' => 162, 'snmp_version' => 1, 'snmp_community' => 'pub', 'snmp_message_type' => 1),

@@ -404,21 +404,20 @@ function form_actions() {
 					$local_graph_ids[] = $matches[1];
 				}
 			}
-			$lgid = implode(',',$local_graph_ids);
 
 			/* for whatever reason,  subquery performance in mysql is sub-optimal.  Therefore, let's do this
 			 * as a few queries instead.
 			 */
-			$task_items = array_rekey(db_fetch_assoc("SELECT DISTINCT task_item_id
+			$task_items = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT task_item_id
 				FROM graph_templates_item
-				WHERE local_graph_id IN($lgid)"), 'task_item_id', 'task_item_id');
+				WHERE local_graph_id IN(' . implode(',', array_fill(0, cacti_sizeof($local_graph_ids), '?')) . ')',
+				$local_graph_ids), 'task_item_id', 'task_item_id');
 
 			if (cacti_sizeof($task_items)) {
-				$task_items = implode(',', $task_items);
-
-				$graph_templates = db_fetch_assoc("SELECT DISTINCT graph_template_id
+				$graph_templates = db_fetch_assoc_prepared('SELECT DISTINCT graph_template_id
 					FROM graph_templates_item
-					WHERE task_item_id IN ($task_items) AND graph_template_id>0");
+					WHERE task_item_id IN (' . implode(',', array_fill(0, cacti_sizeof($task_items), '?')) . ') AND graph_template_id>0',
+					array_values($task_items));
 			} else {
 				$graph_templates = array();
 			}
@@ -1222,7 +1221,7 @@ function aggregate_items() {
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
-	$graph_list = db_fetch_assoc("SELECT
+	$graph_list = db_fetch_assoc_prepared("SELECT
 		gtg.id, gtg.local_graph_id, gtg.height, gtg.width, gtg.title_cache, agi.local_graph_id AS agg_graph_id
 		FROM graph_templates_graph AS gtg
 		INNER JOIN graph_local AS gl
@@ -1230,11 +1229,12 @@ function aggregate_items() {
 		LEFT JOIN (
 			SELECT DISTINCT local_graph_id
 			FROM aggregate_graphs_items
-			WHERE aggregate_graph_id=$aggregate_id) AS agi
+			WHERE aggregate_graph_id = ?) AS agi
 		ON gtg.local_graph_id=agi.local_graph_id
 		$sql_where
 		$sql_order
-		$sql_limit");
+		$sql_limit",
+		array($aggregate_id));
 
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
@@ -1760,8 +1760,9 @@ function purge_old_graphs() {
 		WHERE gl.id IS NULL AND local_graph_id>0'), 'local_graph_id',  'local_graph_id');
 
 	if (cacti_sizeof($old_graphs)) {
-		db_execute('DELETE FROM aggregate_graphs_items
-			WHERE local_graph_id IN (' . implode(',', $old_graphs) . ')');
+		db_execute_prepared('DELETE FROM aggregate_graphs_items
+			WHERE local_graph_id IN (' . implode(',', array_fill(0, cacti_sizeof($old_graphs), '?')) . ')',
+			array_values($old_graphs));
 	}
 
 	$old_aggregates = array_rekey(db_fetch_assoc('SELECT DISTINCT local_graph_id
@@ -1777,18 +1778,22 @@ function purge_old_graphs() {
 		WHERE gl.id IS NULL'), 'id', 'id');
 
 	if (cacti_sizeof($old_aggregates)) {
-		db_execute('DELETE FROM graph_templates_item
-			WHERE local_graph_id IN (' . implode(',', $old_aggregates) . ')');
+		db_execute_prepared('DELETE FROM graph_templates_item
+			WHERE local_graph_id IN (' . implode(',', array_fill(0, cacti_sizeof($old_aggregates), '?')) . ')',
+			array_values($old_aggregates));
 
-		db_execute('DELETE FROM graph_templates_graph
-			WHERE local_graph_id IN (' . implode(',', $old_aggregates) . ')');
+		db_execute_prepared('DELETE FROM graph_templates_graph
+			WHERE local_graph_id IN (' . implode(',', array_fill(0, cacti_sizeof($old_aggregates), '?')) . ')',
+			array_values($old_aggregates));
 
-		db_execute('DELETE FROM aggregate_graphs
-			WHERE local_graph_id IN (' . implode(',', $old_aggregates) . ')');
+		db_execute_prepared('DELETE FROM aggregate_graphs
+			WHERE local_graph_id IN (' . implode(',', array_fill(0, cacti_sizeof($old_aggregates), '?')) . ')',
+			array_values($old_aggregates));
 	}
 
 	if (cacti_sizeof($old_agg_ids)) {
-		db_execute('DELETE FROM aggregate_graphs_items
-			WHERE aggregate_graph_id IN (' . implode(',', $old_agg_ids) . ')');
+		db_execute_prepared('DELETE FROM aggregate_graphs_items
+			WHERE aggregate_graph_id IN (' . implode(',', array_fill(0, cacti_sizeof($old_agg_ids), '?')) . ')',
+			array_values($old_agg_ids));
 	}
 }

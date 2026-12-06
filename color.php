@@ -169,11 +169,11 @@ function form_actions() {
 		if ($selected_items != false) {
 			if (get_request_var('drp_action') == '1') { // delete
 				/* named colors and colors used by a graph item or a color template are kept */
-				db_execute('DELETE FROM colors
-					WHERE ' . array_to_sql_or($selected_items, 'id') . "
+				db_execute_prepared('DELETE FROM colors
+					WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ")
 					AND COALESCE(read_only, '') != 'on'
 					AND NOT EXISTS (SELECT 1 FROM graph_templates_item AS gti WHERE gti.color_id = colors.id)
-					AND NOT EXISTS (SELECT 1 FROM color_template_items AS cti WHERE cti.color_id = colors.id)");
+					AND NOT EXISTS (SELECT 1 FROM color_template_items AS cti WHERE cti.color_id = colors.id)", $selected_items);
 
 				if (db_affected_rows() < cacti_sizeof($selected_items)) {
 					raise_message('color_in_use', __('Named Colors and Colors in use were not deleted.'), MESSAGE_LEVEL_WARN);
