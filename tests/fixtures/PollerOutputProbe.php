@@ -8,6 +8,8 @@ $root = getenv('CACTI_POLLER_SOURCE_ROOT') ?: dirname(__DIR__, 2);
 require dirname(__DIR__, 2) . '/include/vendor/autoload.php';
 define('DATA_INPUT_TYPE_SCRIPT', 1);
 define('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', 5);
+define('DATA_INPUT_TYPE_STREAM', 7);
+define('DATA_INPUT_TYPE_STREAM_QUERY', 8);
 $scenario = $argv[1] ?? 'partial';
 $state    = ['rows' => [], 'queries' => 0, 'mapping_queries' => 0, 'commands' => [], 'rrd_calls' => 0, 'boost_calls' => 0, 'delete_calls' => 0, 'arrived' => false];
 require __DIR__ . '/ProbeLoader.php';
@@ -41,6 +43,11 @@ function db_fetch_assoc_prepared($sql, $params = []) : array|false {
 		}
 
 		return $scenario === 'fanout' || $scenario === 'fanout-orphan' ? [['keyname' => '1_value', 'data_source_name' => 'in,out']] : [['keyname' => '1_in', 'data_source_name' => 'in'], ['keyname' => '1_out', 'data_source_name' => 'out']];
+	}
+
+	// The Stream sources' unused fields are a separate lookup; these scenarios have none
+	if ($params === [DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY]) {
+		return [];
 	}
 
 	if (str_contains($sql, 'FROM data_template_rrd') || str_contains($sql, 'FROM data_input AS di')) {
