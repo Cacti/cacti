@@ -32,16 +32,20 @@ concurrency:
 
 jobs:
   unit:
-    name: Unit tests (CactiSecureHeaders, CSP report endpoint)
+    name: Unit tests (CactiSecureHeaders, CSP report endpoint) (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.4']
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
 
-      - name: Setup PHP 7.4
-        uses: shivammathur/setup-php@c541c155eee45413f5b09a52248675b1a2575231  # v2.31.1
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122 # main (PHP 8.6 stable; after 2.40.0)
         with:
-          php-version: '7.4'
+          php-version: ${{ matrix.php }}
           extensions: mbstring, intl, json, openssl, curl, xml
           coverage: none
 
@@ -51,19 +55,33 @@ jobs:
 
       - name: Run Pest unit tests
         working-directory: tests
-        run: ./vendor/bin/pest Unit/HeadersSecureTest.php Unit/CspReportEndpointTest.php
+        # phpunit.xml bootstraps include/global.php, which exits 0 without a
+        # database, so a run with no tests would pass. Use the source-only
+        # bootstrap and fail if the JUnit report holds no test cases.
+        run: |
+          ./vendor/bin/pest \
+            --bootstrap=./bootstrap-unit.php \
+            --log-junit="$RUNNER_TEMP/csp-unit.xml" \
+            Unit/HeadersSecureTest.php Unit/CspReportEndpointTest.php
+          # PHP variables must not expand in the shell.
+          # shellcheck disable=SC2016
+          php -r '$xml = is_file($argv[1]) ? @simplexml_load_file($argv[1]) : false; $tests = $xml === false ? false : $xml->xpath("//testcase"); if (!is_array($tests) || count($tests) < 1) { fwrite(STDERR, "Missing, invalid, or empty CSP unit test report\n"); exit(1); }' "$RUNNER_TEMP/csp-unit.xml"
 
   integration:
-    name: Integration tests (php -S harness)
+    name: Integration tests (php -S harness) (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.4']
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4
 
-      - name: Setup PHP 7.4
-        uses: shivammathur/setup-php@c541c155eee45413f5b09a52248675b1a2575231  # v2.31.1
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122 # main (PHP 8.6 stable; after 2.40.0)
         with:
-          php-version: '7.4'
+          php-version: ${{ matrix.php }}
           extensions: mbstring, intl, json, openssl, curl, xml
           coverage: none
 
@@ -73,7 +91,14 @@ jobs:
 
       - name: Run Pest integration tests
         working-directory: tests
-        run: ./vendor/bin/pest integration/
+        run: |
+          ./vendor/bin/pest \
+            --bootstrap=./bootstrap-unit.php \
+            --log-junit="$RUNNER_TEMP/csp-integration.xml" \
+            integration/ContentSecurityPolicyTest.php
+          # PHP variables must not expand in the shell.
+          # shellcheck disable=SC2016
+          php -r '$xml = is_file($argv[1]) ? @simplexml_load_file($argv[1]) : false; $tests = $xml === false ? false : $xml->xpath("//testcase"); if (!is_array($tests) || count($tests) < 1) { fwrite(STDERR, "Missing, invalid, or empty CSP integration test report\n"); exit(1); }' "$RUNNER_TEMP/csp-integration.xml"
 
   e2e:
     name: Playwright E2E (docker-compose + Playwright)
