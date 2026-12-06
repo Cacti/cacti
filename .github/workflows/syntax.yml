@@ -98,6 +98,14 @@ jobs:
         PROCESS_DB_PASSWORD: cactiroot
       run: php vendor/bin/pest --configuration=phpunit.xml integration/KilledProcessMariaDbTest.php integration/ProcessRegistryMariaDbTest.php --colors=never
 
+    - name: Run bound SQL value contracts
+      working-directory: tests
+      env:
+        BIND_DB_HOST: 127.0.0.1
+        BIND_DB_USER: root
+        BIND_DB_PASSWORD: cactiroot
+      run: php vendor/bin/pest --configuration=phpunit.xml integration/BindSqlValuesMariaDbTest.php --colors=never
+
   boost-contracts:
     name: Boost contracts
     runs-on: ubuntu-22.04
@@ -206,6 +214,9 @@ jobs:
       run: |
         php -d sendmail_path=tests/fixtures/Core/admin-alert-sendmail.sh tests/Unit/Core/AdminAlert/admin_alert_test.php
         php tests/Unit/Core/AdminAlert/cactid_startup_test.php
+
+    - name: Test mail attachments given as image data or a file path
+      run: php tests/fixtures/Core/MailerBinaryAttachment.php
 
     # Install as the runner before Apache setup transfers ownership to www-data.
     - name: Validate composer.json and composer.lock

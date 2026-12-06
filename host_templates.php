@@ -202,10 +202,10 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { // delete
-				$in_use_rows = db_fetch_assoc('SELECT DISTINCT host_template_id
+				$in_use_rows = db_fetch_assoc_prepared('SELECT DISTINCT host_template_id
 					FROM host
 					WHERE deleted = ""
-					AND ' . array_to_sql_or($selected_items, 'host_template_id'));
+					AND host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				$in_use_ids = array();
 				if (cacti_sizeof($in_use_rows)) {
@@ -226,9 +226,9 @@ function form_actions() {
 				}
 
 				if (cacti_sizeof($deletable_items)) {
-					db_execute('DELETE FROM host_template WHERE ' . array_to_sql_or($deletable_items, 'id'));
-					db_execute('DELETE FROM host_template_snmp_query WHERE ' . array_to_sql_or($deletable_items, 'host_template_id'));
-					db_execute('DELETE FROM host_template_graph WHERE ' . array_to_sql_or($deletable_items, 'host_template_id'));
+					db_execute_prepared('DELETE FROM host_template WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($deletable_items), '?')) . ')', $deletable_items);
+					db_execute_prepared('DELETE FROM host_template_snmp_query WHERE host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($deletable_items), '?')) . ')', $deletable_items);
+					db_execute_prepared('DELETE FROM host_template_graph WHERE host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($deletable_items), '?')) . ')', $deletable_items);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '2') { // duplicate
 				for ($i=0;($i<cacti_count($selected_items));$i++) {

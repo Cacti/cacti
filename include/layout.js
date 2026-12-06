@@ -1481,31 +1481,40 @@ function displayMessages() {
 
 		/* sanitize at the sink and insert as a node, so the message is not parsed a second time */
 		$('#messageContainer').remove();
-		$('<div>').attr('id', 'messageContainer').hide()
+		// Keep the scroll area below floated dialog headers so device rows can use its full width.
+		var messageDialog = $('<div>').attr('id', 'messageContainer')
+			.css({clear: 'both', overflow: 'auto', overflowWrap: 'anywhere'}).hide()
 			.append($('<h4>').html(DOMPurify.sanitize(header)))
-			.append($('<p>').css({display: 'table-cell', overflow: 'auto'}).html(' ' + DOMPurify.sanitize(sessionMessage.message)))
+			.append($('<p>').html(' ' + DOMPurify.sanitize(sessionMessage.message)))
 			.appendTo('body');
 
-		var messageWidth = $(window).width();
-		if (messageWidth > 600) {
-			messageWidth = 600;
-		} else {
-			messageWidth -= 50;
+		function messageDialogSize() {
+			var width = $(window).width();
+
+			return {
+				width: width > 600 ? 600 : width - 50,
+				maxHeight: Math.min(600, $(window).height() - 20)
+			};
 		}
 
-		$('#messageContainer').dialog({
+		function fitMessageDialog() {
+			messageDialog.dialog('option', messageDialogSize());
+		}
+
+		messageDialog.dialog($.extend(messageDialogSize(), {
 			open: sessionMessageOpen,
 			draggable: true,
 			resizable: false,
 			height: 'auto',
-			minWidth: messageWidth,
-			maxWidth: 800,
-			maxHeight: 600,
 			title: title,
 			buttons: sessionMessageButtons
-		});
+		}));
 
-		$('#messageContainer').dialog('widget').addClass('cactiSessionMessageDialog');
+		messageDialog.dialog('widget').addClass('cactiSessionMessageDialog');
+		$(window).on('resize', fitMessageDialog);
+		messageDialog.one('dialogclose remove', function() {
+			$(window).off('resize', fitMessageDialog);
+		});
 
 		if (document.location.href.indexOf('csrf_timeout') >= 0) {
 			window.history.replaceState(window.history.state, '', stripCsrfTimeoutMarker(document.location.href));

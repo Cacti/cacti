@@ -213,6 +213,14 @@ function api_data_source_remove_multi($local_data_ids) {
 	$autoclean = read_config_option('rrd_autoclean');
 	$acmethod  = read_config_option('rrd_autoclean_method');
 
+	// The tables keyed by a data source, and the column that holds its id.
+	$core_tables = array(
+		'data_template_data' => 'local_data_id',
+		'data_template_rrd'  => 'local_data_id',
+		'poller_item'        => 'local_data_id',
+		'data_local'         => 'id',
+	);
+
 	$local_data_ids_chunks = array_chunk($local_data_ids, 1000);
 	foreach ($local_data_ids_chunks as $ids_to_delete) {
 		$poller_ids = get_remote_poller_ids_from_data_sources($ids_to_delete);
@@ -222,9 +230,14 @@ function api_data_source_remove_multi($local_data_ids) {
 			$ids_to_delete = implode(', ', array_map('intval', $ids_to_delete));
 		}
 
-		$data_template_data_ids = db_fetch_assoc('SELECT id
+		/* get_remote_poller_ids_from_data_sources() returns the chunk as a comma separated string */
+		$ids_to_delete = array_map('trim', explode(',', $ids_to_delete));
+		$ids_sql       = implode(', ', array_fill(0, cacti_sizeof($ids_to_delete), '?'));
+
+		$data_template_data_ids = db_fetch_assoc_prepared('SELECT id
 			FROM data_template_data
-			WHERE local_data_id IN (' . $ids_to_delete . ')');
+			WHERE local_data_id IN (' . $ids_sql . ')',
+			$ids_to_delete);
 
 		if (cacti_sizeof($data_template_data_ids)) {
 			$dtd_ids_to_delete = array();
@@ -233,14 +246,16 @@ function api_data_source_remove_multi($local_data_ids) {
 				$dtd_ids_to_delete[] = $data_template_data_id['id'];
 
 				if (cacti_sizeof($dtd_ids_to_delete) >= 1000) {
-					db_execute('DELETE FROM data_input_data
-						WHERE data_template_data_id IN (' . implode(',', $dtd_ids_to_delete) . ')');
+					db_execute_prepared('DELETE FROM data_input_data
+						WHERE data_template_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($dtd_ids_to_delete), '?')) . ')',
+						$dtd_ids_to_delete);
 
 					if (cacti_sizeof($poller_ids)) {
 						foreach ($poller_ids as $poller_id) {
 							if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-								db_execute('DELETE FROM data_input_data
-									WHERE data_template_data_id IN (' . implode(',', $dtd_ids_to_delete) . ')', true, $rcnn_id);
+								db_execute_prepared('DELETE FROM data_input_data
+									WHERE data_template_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($dtd_ids_to_delete), '?')) . ')',
+									$dtd_ids_to_delete, true, $rcnn_id);
 							}
 						}
 					}
@@ -250,14 +265,16 @@ function api_data_source_remove_multi($local_data_ids) {
 			}
 
 			if (cacti_sizeof($dtd_ids_to_delete)) {
-				db_execute('DELETE FROM data_input_data
-					WHERE data_template_data_id IN (' . implode(',', $dtd_ids_to_delete) . ')');
+				db_execute_prepared('DELETE FROM data_input_data
+					WHERE data_template_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($dtd_ids_to_delete), '?')) . ')',
+					$dtd_ids_to_delete);
 
 				if (cacti_sizeof($poller_ids)) {
 					foreach ($poller_ids as $poller_id) {
 						if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-							db_execute('DELETE FROM data_input_data
-								WHERE data_template_data_id IN (' . implode(',', $dtd_ids_to_delete) . ')', true, $rcnn_id);
+							db_execute_prepared('DELETE FROM data_input_data
+								WHERE data_template_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($dtd_ids_to_delete), '?')) . ')',
+								$dtd_ids_to_delete, true, $rcnn_id);
 						}
 					}
 				}
@@ -267,83 +284,51 @@ function api_data_source_remove_multi($local_data_ids) {
 
 		/* prepare auto-clean if enabled */
 		if ($autoclean == 'on') {
-			db_execute("INSERT INTO data_source_purge_action (local_data_id, name, action)
-				SELECT local_data_id, REPLACE(data_source_path, '<path_rra>/', ''), '" . $acmethod . "'
+			db_execute_prepared("INSERT INTO data_source_purge_action (local_data_id, name, action)
+				SELECT local_data_id, REPLACE(data_source_path, '<path_rra>/', ''), ?
 				FROM data_template_data
-				WHERE local_data_id IN (" . $ids_to_delete . ')
-				ON DUPLICATE KEY UPDATE action=VALUES(action)');
+				WHERE local_data_id IN (" . $ids_sql . ')
+				ON DUPLICATE KEY UPDATE action=VALUES(action)',
+				array_merge(array($acmethod), $ids_to_delete));
 		}
 
-		/* core data */
-		db_execute('DELETE FROM data_template_data
-			WHERE local_data_id IN (' . $ids_to_delete . ')');
+		/* core data, then the dsstats tables, which only the main poller keeps */
+		foreach ($core_tables + array('data_debug' => 'datasource') as $table => $column) {
+			db_execute_prepared('DELETE FROM ' . $table . ' WHERE ' . $column . ' IN (' . $ids_sql . ')', $ids_to_delete);
+		}
 
-		db_execute('DELETE FROM data_template_rrd
-			WHERE local_data_id IN (' . $ids_to_delete . ')');
-
-		db_execute('DELETE FROM poller_item
-			WHERE local_data_id IN (' . $ids_to_delete . ')');
-
-		db_execute('DELETE FROM data_local
-			WHERE id IN (' . $ids_to_delete . ')');
-
-		db_execute('DELETE FROM data_debug
-			WHERE datasource IN (' . $ids_to_delete . ')');
-
-		/* dsstats */
-		db_execute('DELETE FROM data_source_stats_daily
-			WHERE local_data_id IN(' . $ids_to_delete . ')');
-
-		db_execute('DELETE FROM data_source_stats_hourly
-			WHERE local_data_id IN(' . $ids_to_delete . ')');
-
-		db_execute('DELETE FROM data_source_stats_hourly_cache
-			WHERE local_data_id IN(' . $ids_to_delete . ')');
-
-		db_execute('DELETE FROM data_source_stats_hourly_last
-			WHERE local_data_id IN(' . $ids_to_delete . ')');
-
-		db_execute('DELETE FROM data_source_stats_monthly
-			WHERE local_data_id IN(' . $ids_to_delete . ')');
-
-		db_execute('DELETE FROM data_source_stats_weekly
-			WHERE local_data_id IN(' . $ids_to_delete . ')');
-
-		db_execute('DELETE FROM data_source_stats_yearly
-			WHERE local_data_id IN(' . $ids_to_delete . ')');
+		foreach (array('daily', 'hourly', 'hourly_cache', 'hourly_last', 'monthly', 'weekly', 'yearly') as $interval) {
+			db_execute_prepared('DELETE FROM data_source_stats_' . $interval . ' WHERE local_data_id IN(' . $ids_sql . ')', $ids_to_delete);
+		}
 
 		/* boost */
-		db_execute('DELETE FROM poller_output
-			WHERE local_data_id IN (' . $ids_to_delete . ')');
+		db_execute_prepared('DELETE FROM poller_output
+			WHERE local_data_id IN (' . $ids_sql . ')',
+			$ids_to_delete);
 
 		if (read_config_option('boost_rrd_update_enable') != 'on') {
-			db_execute('DELETE FROM poller_output_boost
-				WHERE local_data_id IN (' . $ids_to_delete . ')');
+			db_execute_prepared('DELETE FROM poller_output_boost
+				WHERE local_data_id IN (' . $ids_sql . ')',
+				$ids_to_delete);
 		}
 
 		if (cacti_sizeof($poller_ids)) {
 			foreach ($poller_ids as $poller_id) {
 				if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
 					/* core data */
-					db_execute('DELETE FROM data_template_data
-						WHERE local_data_id IN (' . $ids_to_delete . ')', true, $rcnn_id);
-
-					db_execute('DELETE FROM data_template_rrd
-						WHERE local_data_id IN (' . $ids_to_delete . ')', true, $rcnn_id);
-
-					db_execute('DELETE FROM poller_item
-						WHERE local_data_id IN (' . $ids_to_delete . ')', true, $rcnn_id);
-
-					db_execute('DELETE FROM data_local
-						WHERE id IN (' . $ids_to_delete . ')', true, $rcnn_id);
+					foreach ($core_tables as $table => $column) {
+						db_execute_prepared('DELETE FROM ' . $table . ' WHERE ' . $column . ' IN (' . $ids_sql . ')', $ids_to_delete, true, $rcnn_id);
+					}
 
 					/* boost */
-					db_execute('DELETE FROM poller_output
-						WHERE local_data_id IN (' . $ids_to_delete . ')', true, $rcnn_id);
+					db_execute_prepared('DELETE FROM poller_output
+						WHERE local_data_id IN (' . $ids_sql . ')',
+						$ids_to_delete, true, $rcnn_id);
 
 					if (read_config_option('boost_rrd_update_enable') != 'on') {
-						db_execute('DELETE FROM poller_output_boost
-							WHERE local_data_id IN (' . $ids_to_delete . ')', true, $rcnn_id);
+						db_execute_prepared('DELETE FROM poller_output_boost
+							WHERE local_data_id IN (' . $ids_sql . ')',
+							$ids_to_delete, true, $rcnn_id);
 					}
 				}
 
@@ -427,7 +412,7 @@ function api_data_source_disable($local_data_id) {
  */
 function api_data_source_disable_multi($local_data_ids) {
 	/* initialize variables */
-	$ids_to_disable = '';
+	$ids_to_disable = array();
 	$i = 0;
 
 	/* Accumulate poller_ids across every chunk so the trailing CRC update
@@ -439,56 +424,58 @@ function api_data_source_disable_multi($local_data_ids) {
 	/* build the array */
 	if (cacti_sizeof($local_data_ids)) {
 		foreach ($local_data_ids as $local_data_id) {
-			if ($i == 0) {
-				$ids_to_disable .= $local_data_id;
-			} else {
-				$ids_to_disable .= ', ' . $local_data_id;
-			}
+			$ids_to_disable[] = $local_data_id;
 
 			$i++;
 
 			if (!($i % 1000)) {
-				$poller_ids = array_rekey(db_fetch_assoc('SELECT poller_id
+				$ids_sql = implode(', ', array_fill(0, cacti_sizeof($ids_to_disable), '?'));
+
+				$poller_ids = array_rekey(db_fetch_assoc_prepared('SELECT poller_id
 					FROM poller_item
-					WHERE local_data_id IN(' . $ids_to_disable . ')'), 'poller_id', 'poller_id');
+					WHERE local_data_id IN(' . $ids_sql . ')',
+					$ids_to_disable), 'poller_id', 'poller_id');
 
 				$all_poller_ids = $all_poller_ids + $poller_ids;
 
-				db_execute("DELETE FROM poller_item WHERE local_data_id IN ($ids_to_disable)");
-				db_execute("UPDATE data_template_data SET active='' WHERE local_data_id IN ($ids_to_disable)");
+				db_execute_prepared("DELETE FROM poller_item WHERE local_data_id IN ($ids_sql)", $ids_to_disable);
+				db_execute_prepared("UPDATE data_template_data SET active='' WHERE local_data_id IN ($ids_sql)", $ids_to_disable);
 
 				if (cacti_sizeof($poller_ids)) {
 					foreach ($poller_ids as $poller_id) {
 						if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-							db_execute("DELETE FROM poller_item WHERE local_data_id IN ($ids_to_disable)", true, $rcnn_id);
-							db_execute("UPDATE data_template_data SET active='' WHERE local_data_id IN ($ids_to_disable)", true, $rcnn_id);
+							db_execute_prepared("DELETE FROM poller_item WHERE local_data_id IN ($ids_sql)", $ids_to_disable, true, $rcnn_id);
+							db_execute_prepared("UPDATE data_template_data SET active='' WHERE local_data_id IN ($ids_sql)", $ids_to_disable, true, $rcnn_id);
 						}
 					}
 				}
 
 				$i = 0;
-				$ids_to_disable = '';
+				$ids_to_disable = array();
 			}
 		}
 
 		if ($i > 0) {
+			$ids_sql = implode(', ', array_fill(0, cacti_sizeof($ids_to_disable), '?'));
+
 			$poller_ids = array_rekey(
-				db_fetch_assoc('SELECT poller_id
+				db_fetch_assoc_prepared('SELECT poller_id
 					FROM poller_item
-					WHERE local_data_id IN(' . $ids_to_disable .')'),
+					WHERE local_data_id IN(' . $ids_sql . ')',
+					$ids_to_disable),
 				'poller_id', 'poller_id'
 			);
 
 			$all_poller_ids = $all_poller_ids + $poller_ids;
 
-			db_execute("DELETE FROM poller_item WHERE local_data_id IN ($ids_to_disable)");
-			db_execute("UPDATE data_template_data SET active='' WHERE local_data_id IN ($ids_to_disable)");
+			db_execute_prepared("DELETE FROM poller_item WHERE local_data_id IN ($ids_sql)", $ids_to_disable);
+			db_execute_prepared("UPDATE data_template_data SET active='' WHERE local_data_id IN ($ids_sql)", $ids_to_disable);
 
 			if (cacti_sizeof($poller_ids)) {
 				foreach ($poller_ids as $poller_id) {
 					if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-						db_execute("DELETE FROM poller_item WHERE local_data_id IN ($ids_to_disable)", true, $rcnn_id);
-						db_execute("UPDATE data_template_data SET active='' WHERE local_data_id IN ($ids_to_disable)", true, $rcnn_id);
+						db_execute_prepared("DELETE FROM poller_item WHERE local_data_id IN ($ids_sql)", $ids_to_disable, true, $rcnn_id);
+						db_execute_prepared("UPDATE data_template_data SET active='' WHERE local_data_id IN ($ids_sql)", $ids_to_disable, true, $rcnn_id);
 					}
 				}
 			}
