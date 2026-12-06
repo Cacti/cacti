@@ -46,6 +46,16 @@ foreach ([
 }
 
 require_once dirname(__DIR__, 2) . '/lib/poller.php';
+require_once dirname(__DIR__, 2) . '/lib/dsstats.php';
+require_once dirname(__DIR__, 2) . '/lib/rrdcheck.php';
+require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
+
+// poller_boost.php is an entry point; load only the functions under test.
+foreach (['boost_kill_running_processes', 'boost_processes_running'] as $function) {
+	if (!function_exists($function)) {
+		cacti_fixture_source_function(dirname(__DIR__, 2) . '/poller_boost.php', $function, '');
+	}
+}
 
 function processTableServer() : array {
 	return [
@@ -143,10 +153,17 @@ function processTableCount(PDO $pdo, string $taskname) : int {
 	return (int) $query->fetchColumn();
 }
 
-function processTableInsert(PDO $pdo, string $taskname, int $pid, string $hostname, int $age = 0) : void {
+function processTableInsert(PDO $pdo, string $taskname, int $pid, string $hostname, int $age = 0, string $tasktype = 'test', int $taskid = 1) : void {
 	$query = $pdo->prepare('INSERT INTO processes (tasktype, taskname, taskid, pid, hostname, timeout, started, last_update)
-		VALUES (\'test\', ?, 1, ?, ?, 300, NOW() - INTERVAL ? SECOND, NOW())');
-	$query->execute([$taskname, $pid, $hostname, $age]);
+		VALUES (?, ?, ?, ?, ?, 300, NOW() - INTERVAL ? SECOND, NOW())');
+	$query->execute([$tasktype, $taskname, $taskid, $pid, $hostname, $age]);
+}
+
+function processTableTaskCount(PDO $pdo, string $tasktype) : int {
+	$query = $pdo->prepare('SELECT COUNT(*) FROM processes WHERE tasktype = ?');
+	$query->execute([$tasktype]);
+
+	return (int) $query->fetchColumn();
 }
 
 test('the upgrade converts the legacy table and keeps the newest duplicate', function () {
@@ -274,6 +291,82 @@ test('a worker left on the old host cannot release the registration that replace
 
 	expect(processTableCount($this->pdo, 'own'))->toBe(0)
 		->and(processTableCount($this->pdo, 'legacy'))->toBe(0);
+});
+
+test('cleanup loops leave another host\'s rows unsignalled and retire them once timed out', function () {
+	global $type;
+
+	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
+		return;
+	}
+
+	upgrade_processes_table();
+
+	// A live local process that happens to carry the remote rows' pid.
+	$bystander        = proc_open([PHP_BINARY, '-r', 'sleep(30);'], [], $pipes);
+	$this->children[] = $bystander;
+	$pid              = proc_get_status($bystander)['pid'];
+	$host             = cacti_process_registry_hostname();
+	$type             = 'child';
+
+	foreach (['dsstats', 'rrdcheck', 'boost'] as $tasktype) {
+		processTableInsert($this->pdo, 'child', $pid, 'other-node', 0, $tasktype, 1);
+		processTableInsert($this->pdo, 'child', $pid, 'other-node', 600, $tasktype, 2);
+		processTableInsert($this->pdo, 'child', processTableExitedPid(), $host, 0, $tasktype, 3);
+	}
+
+	dsstats_kill_running_processes();
+	rrdcheck_kill_running_processes();
+	boost_kill_running_processes();
+
+	expect(proc_get_status($bystander)['running'])->toBeTrue();
+
+	foreach (['dsstats', 'rrdcheck', 'boost'] as $tasktype) {
+		$taskids = $this->pdo->query("SELECT taskid FROM processes WHERE tasktype = '$tasktype' ORDER BY taskid")->fetchAll(PDO::FETCH_COLUMN);
+
+		// the live remote row stays, the timed-out remote and dead local rows go
+		expect(array_map('intval', $taskids))->toBe([1]);
+	}
+});
+
+test('a boost drain is not held open by an old child of the host the poller moved from', function () {
+	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
+		return;
+	}
+
+	upgrade_processes_table();
+
+	// The new host restarted boost with fewer children; the old host's extra
+	// child died with it and its registration has since timed out.
+	processTableInsert($this->pdo, 'child', 4242, 'other-node', 600, 'boost', 4);
+	processTableInsert($this->pdo, 'child', getmypid(), cacti_process_registry_hostname(), 0, 'boost', 1);
+
+	expect(boost_processes_running())->toBe(1)
+		->and(processTableTaskCount($this->pdo, 'boost'))->toBe(1);
+
+	// A remote child still inside its timeout is still counted.
+	processTableInsert($this->pdo, 'child', 4243, 'other-node', 0, 'boost', 5);
+
+	expect(boost_processes_running())->toBe(2);
+});
+
+test('prune and the upgrade leave an install without the columns they need alone', function () {
+	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
+		return;
+	}
+
+	// The legacy table has no hostname column yet, so prune cannot tell whose rows are whose.
+	$this->pdo->exec("INSERT INTO processes (tasktype, taskname, taskid, pid) VALUES ('test', 'legacy', 1, " . processTableExitedPid() . ')');
+
+	expect(cacti_process_registry_prune())->toBe(0)
+		->and(cacti_process_registry_retire_expired_foreign('boost', 'child'))->toBe(0)
+		->and(processTableCount($this->pdo, 'legacy'))->toBe(1);
+
+	$this->pdo->exec('DROP TABLE processes');
+
+	upgrade_processes_table();
+
+	expect($this->pdo->query("SHOW TABLES LIKE 'processes'")->fetchAll())->toBe([]);
 });
 
 test('prune removes only this host\'s rows for exited processes', function () {

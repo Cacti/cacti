@@ -3545,6 +3545,71 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 }
 
 /**
+ * Returns the rows of a cleanup loop that this host may test and signal,
+ * retiring another host's rows once they have timed out.
+ *
+ * A pid registered on another host names a process there, so a cleanup loop
+ * must not test or signal it here.  Left in place for good, though, the row of
+ * a child that died with its host would hold a task, or a parent waiting for
+ * its children to drain, until someone retired it by hand.  Once its timeout
+ * has passed it is retired by id, without a signal.
+ *
+ * @param mixed $rows Rows read from the processes table, including their ids.
+ *
+ * @return array The rows registered by this host, or before hostnames were recorded.
+ */
+function cacti_process_registry_local_rows(mixed $rows) : array {
+	$local = [];
+
+	if (!is_array($rows)) {
+		return $local;
+	}
+
+	foreach ($rows as $r) {
+		if (cacti_process_registry_row_is_local($r)) {
+			$local[] = $r;
+
+			continue;
+		}
+
+		db_execute_prepared('DELETE FROM processes
+			WHERE id = ?
+			AND pid = ?
+			AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
+			[$r['id'], $r['pid']]);
+	}
+
+	return $local;
+}
+
+/**
+ * Retires the timed-out registrations another host made for a task, without
+ * signalling anything.
+ *
+ * For callers that count registrations rather than reading them, such as a
+ * parent waiting for its children to drain after its poller moved host.
+ *
+ * @param string $tasktype The task type.
+ * @param string $taskname The task name.
+ *
+ * @return int The number of rows retired.
+ */
+function cacti_process_registry_retire_expired_foreign(string $tasktype, string $taskname) : int {
+	if (!db_column_exists('processes', 'hostname')) {
+		return 0;
+	}
+
+	db_execute_prepared('DELETE FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?
+		AND hostname NOT IN (\'\', ?)
+		AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
+		[$tasktype, $taskname, cacti_process_registry_hostname()]);
+
+	return (int) db_affected_rows();
+}
+
+/**
  * register_process - register a process in Cacti's process table
  *
  * @param string $tasktype Mandatory task type

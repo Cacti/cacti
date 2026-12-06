@@ -484,12 +484,7 @@ function boost_kill_running_processes() : void {
 		[getmypid()]);
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
-			// a pid registered on another host names a process there, not here
-			if (!cacti_process_registry_row_is_local($p)) {
-				continue;
-			}
-
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing Boost %s PID %d due to another boost process starting.',
 					ucfirst($p['taskname']),
@@ -506,6 +501,9 @@ function boost_kill_running_processes() : void {
 }
 
 function boost_processes_running() : int {
+	// a child that died with the host this poller moved from would hold the drain open
+	cacti_process_registry_retire_expired_foreign('boost', 'child');
+
 	$running = db_fetch_cell('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "boost"
