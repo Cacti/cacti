@@ -219,6 +219,12 @@ jobs:
         mv stock "$RUNNER_TEMP/stock"
         bash tests/tools/test_maintenance_upgrade.sh "$RUNNER_TEMP/stock"
 
+    - name: Verify direct permission replication on source read errors
+      if: matrix.php == '8.1'
+      env:
+        PROCESS_DB_PASSWORD: cactiroot
+      run: php tests/fixtures/Core/ReplicateUserPermissions.php
+
     - name: Check guest and signed-in profiles over HTTP
       if: matrix.php == '8.1'
       run: bash tests/tools/check_maintenance_profiles.sh
