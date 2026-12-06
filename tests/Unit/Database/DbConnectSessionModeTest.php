@@ -32,7 +32,7 @@ it('sets the SQL mode on the connection it opens, not on the default connection'
 	$name = getenv('CACTI_TEST_DB_NAME') ?: 'cacti';
 	$port = (int) (getenv('CACTI_TEST_DB_PORT') ?: 3306);
 
-	$saved = array($database_hostname, $database_port, $database_default);
+	$saved = [$database_hostname, $database_port, $database_default];
 
 	$default = db_connect_real($host, $user, $pass, $name, 'mysql', $port, 1);
 
@@ -55,6 +55,53 @@ it('sets the SQL mode on the connection it opens, not on the default connection'
 
 		expect($default->query('SELECT @@SESSION.sql_mode')->fetchColumn())->toBe('STRICT_TRANS_TABLES');
 	} finally {
-		list($database_hostname, $database_port, $database_default) = $saved;
+		[$database_hostname, $database_port, $database_default] = $saved;
+	}
+});
+
+it('sets the time zone of the Data Collector on the connection it opens', function () {
+	global $database_hostname, $database_port, $database_default, $database_sessions;
+
+	if (!extension_loaded('pdo_mysql')) {
+		test()->markTestSkipped('pdo_mysql is not loaded.');
+	}
+
+	if (!defined('POLLER_ID')) {
+		define('POLLER_ID', 1);
+	}
+
+	$host = getenv('CACTI_TEST_DB_HOST') ?: '127.0.0.1';
+	$user = getenv('CACTI_TEST_DB_USER') ?: 'cacti';
+	$pass = getenv('CACTI_TEST_DB_PASS') ?: 'cacti';
+	$name = getenv('CACTI_TEST_DB_NAME') ?: 'cacti';
+	$port = (int) (getenv('CACTI_TEST_DB_PORT') ?: 3306);
+
+	// db_connect_real() reuses an open connection, so the row is set before Cacti opens a new one
+	try {
+		$setup = new PDO("mysql:host=$host;port=$port;dbname=$name", $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+
+		$previous = $setup->query('SELECT timezone FROM poller WHERE id = ' . (int) POLLER_ID)->fetchColumn();
+	} catch (PDOException $e) {
+		test()->markTestSkipped('no test database with a poller timezone column; set CACTI_TEST_DB_* to run this test.');
+	}
+
+	if ($previous === false) {
+		test()->markTestSkipped('the test database has no poller row.');
+	}
+
+	$saved = [$database_hostname, $database_port, $database_default];
+
+	try {
+		$setup->exec("UPDATE poller SET timezone = '+02:00' WHERE id = " . (int) POLLER_ID);
+
+		unset($database_sessions["$host:$port:$name"]);
+
+		$connection = db_connect_real($host, $user, $pass, $name, 'mysql', $port, 1);
+
+		expect($connection->query('SELECT @@SESSION.time_zone')->fetchColumn())->toBe('+02:00');
+	} finally {
+		$setup->prepare('UPDATE poller SET timezone = ? WHERE id = ?')->execute([$previous, POLLER_ID]);
+
+		[$database_hostname, $database_port, $database_default] = $saved;
 	}
 });
