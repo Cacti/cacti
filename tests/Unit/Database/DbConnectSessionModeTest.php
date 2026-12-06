@@ -44,6 +44,9 @@ it('sets the SQL mode on the connection it opens, not on the default connection'
 	$database_port     = $port;
 	$database_default  = $name;
 
+	// db_connect_real() hands later tests this cached connection, so its mode is put back afterwards
+	$mode = $default->query('SELECT @@SESSION.sql_mode')->fetchColumn();
+
 	try {
 		$default->exec("SET SESSION sql_mode = 'STRICT_TRANS_TABLES'");
 
@@ -55,6 +58,8 @@ it('sets the SQL mode on the connection it opens, not on the default connection'
 
 		expect($default->query('SELECT @@SESSION.sql_mode')->fetchColumn())->toBe('STRICT_TRANS_TABLES');
 	} finally {
+		$default->prepare('SET SESSION sql_mode = ?')->execute([$mode]);
+
 		[$database_hostname, $database_port, $database_default] = $saved;
 	}
 });
@@ -91,6 +96,9 @@ it('sets the time zone of the Data Collector on the connection it opens', functi
 
 	$saved = [$database_hostname, $database_port, $database_default];
 
+	// The connection opened here is cached with +02:00, so the one it replaces is put back afterwards
+	$cached = $database_sessions["$host:$port:$name"] ?? null;
+
 	try {
 		$setup->exec("UPDATE poller SET timezone = '+02:00' WHERE id = " . (int) POLLER_ID);
 
@@ -101,6 +109,12 @@ it('sets the time zone of the Data Collector on the connection it opens', functi
 		expect($connection->query('SELECT @@SESSION.time_zone')->fetchColumn())->toBe('+02:00');
 	} finally {
 		$setup->prepare('UPDATE poller SET timezone = ? WHERE id = ?')->execute([$previous, POLLER_ID]);
+
+		if ($cached === null) {
+			unset($database_sessions["$host:$port:$name"]);
+		} else {
+			$database_sessions["$host:$port:$name"] = $cached;
+		}
 
 		[$database_hostname, $database_port, $database_default] = $saved;
 	}

@@ -45,7 +45,7 @@ beforeEach(function () {
 	$pdo = new FakeMySQLPDO();
 
 	$pdo->exec('CREATE TABLE data_local (id INTEGER PRIMARY KEY, data_template_id INTEGER, host_id INTEGER)');
-	$pdo->exec('CREATE TABLE data_template_data (local_data_id INTEGER, name TEXT, data_source_path TEXT, data_input_id INTEGER)');
+	$pdo->exec("CREATE TABLE data_template_data (local_data_id INTEGER, name TEXT, data_source_path TEXT, data_input_id INTEGER, active TEXT DEFAULT 'on')");
 	$pdo->exec('CREATE TABLE data_input (id INTEGER PRIMARY KEY, type_id INTEGER)');
 	$pdo->exec('CREATE TABLE data_template_rrd (id INTEGER PRIMARY KEY, local_data_id INTEGER, data_source_name TEXT)');
 	$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER PRIMARY KEY, task_item_id INTEGER)');
@@ -103,6 +103,23 @@ test('a polled data source still resolves through poller_item', function () {
 
 test('a non Stream data source without poller items stays unresolved', function () {
 	expect(boost_get_rrd_filename_and_template(9103)['rrd_path'])->toBe('');
+});
+
+test('bulk Boost skips the ungraphed fields of templated Stream data sources, as their update template leaves them out', function () {
+	require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+	$names = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Boost/StreamUnusedNamesProbe.php');
+
+	expect($names)->toBe(['21' => ['spare' => 'spare'], '22' => ['drops' => 'drops'], '23' => []]);
+});
+
+test('a disabled Stream data source no longer resolves, as a disabled polled one does not', function () {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$database_sessions["$database_hostname:$database_port:$database_default"]->exec("UPDATE data_template_data SET active = '' WHERE local_data_id = 9101");
+
+	expect(boost_get_stream_rrd_metadata([9101]))->toBe([])
+		->and(boost_get_rrd_filename_and_template(9101)['rrd_path'])->toBe('');
 });
 
 test('stored Stream paths resolve with the batch, and an escaping one through get_data_source_path()', function () {

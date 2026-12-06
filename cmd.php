@@ -967,6 +967,11 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 		[$host_id]
 	);
 
+	// A Stream Device's status comes from its receivers; like spine, leave it and its items alone
+	if ((int) ($host['availability_method'] ?? 0) === AVAIL_STREAM) {
+		return true;
+	}
+
 	$ping->host = $item;
 	$ping->port = $host['ping_port'];
 

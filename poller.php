@@ -579,6 +579,11 @@ while ($poller_runs_completed < $poller_runs) {
 			$polling_hosts = array_merge([0 => ['id' => '0']], $polling_hosts);
 		} else {
 			$polling_hosts = [0 => ['id' => '0']];
+
+			// With only Stream Devices left, device-less poller items still need a process
+			if (db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_item WHERE host_id = 0 AND poller_id = ?', [$poller_id]) > 0) {
+				$total_polling_hosts = 1;
+			}
 		}
 	} else {
 		$polling_hosts = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . " h.id
