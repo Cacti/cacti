@@ -129,6 +129,8 @@ function upgrade_to_1_3_0() : void {
 
 	upgrade_boost_process_table();
 
+	upgrade_processes_table();
+
 	// poller_output_boost_local_data_ids is a MEMORY table; its indexes default
 	// to HASH unless USING BTREE is specified. Range/ORDER BY access against
 	// local_data_id (boost_output_rrd_data(), boost_process_local_data_ids())
@@ -740,6 +742,54 @@ function upgrade_boost_process_table() : void {
 	db_install_execute('DELETE FROM poller_output_boost_processes WHERE run_id = ?', ['']);
 
 	db_install_add_key('poller_output_boost_processes', 'UNIQUE', 'run_child', ['run_id', 'child_id']);
+}
+
+/**
+ * Let only one process register a task, and replicate the registry on a
+ * database cluster.
+ *
+ * The processes table shipped as a MEMORY table keyed on the pid, so two
+ * processes could both register one task, and each node of a cluster kept its
+ * own copy.  The unique key cannot be added while two rows describe one task,
+ * so the older of each pair is removed first.
+ */
+function upgrade_processes_table() : void {
+	if (!db_table_exists('processes')) {
+		return;
+	}
+
+	db_install_execute('DELETE older
+		FROM processes AS older
+		INNER JOIN processes AS newer
+			ON older.tasktype = newer.tasktype
+			AND older.taskname = newer.taskname
+			AND older.taskid = newer.taskid
+			AND older.id < newer.id');
+
+	$engine = db_fetch_cell("SELECT ENGINE
+		FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = SCHEMA()
+		AND TABLE_NAME = 'processes'");
+
+	if (strcasecmp((string) $engine, 'InnoDB') != 0) {
+		db_install_execute('ALTER TABLE processes ENGINE=InnoDB ROW_FORMAT=Dynamic');
+	}
+
+	// pushout task types carry their host and template filters, e.g. pushout:hi:1,ht:2,dt:3
+	$width = db_fetch_cell("SELECT CHARACTER_MAXIMUM_LENGTH
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = SCHEMA()
+		AND TABLE_NAME = 'processes'
+		AND COLUMN_NAME = 'tasktype'");
+
+	if ((int) $width < 64) {
+		db_install_execute("ALTER TABLE processes MODIFY tasktype varchar(64) NOT NULL default ''");
+	}
+
+	db_install_add_key('processes', 'UNIQUE', 'task', ['tasktype', 'taskname', 'taskid']);
+
+	// a pid only identifies a process on the host that registered it
+	db_install_add_column('processes', ['name' => 'hostname', 'type' => 'varchar(100)', 'NULL' => false, 'default' => '', 'after' => 'last_update']);
 }
 
 function upgrade_reports() : void {

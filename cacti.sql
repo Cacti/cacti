@@ -2622,16 +2622,18 @@ CREATE TABLE `poller_time_stats` (
 CREATE TABLE `processes` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `pid` int(10) unsigned NOT NULL default 0,
-  `tasktype` varchar(20) NOT NULL default '',
+  `tasktype` varchar(64) NOT NULL default '',
   `taskname` varchar(40) NOT NULL default '',
   `taskid` int(10) unsigned NOT NULL default 0,
   `timeout` int(10) unsigned default 300,
   `started` timestamp NOT NULL default current_timestamp(),
   `last_update` timestamp NOT NULL default '0000-00-00 00:00:00',
+  `hostname` varchar(100) NOT NULL default '',
   PRIMARY KEY (`pid`,`tasktype`,`taskname`,`taskid`),
+  UNIQUE KEY `task` (`tasktype`,`taskname`,`taskid`),
   KEY `tasktype` (`tasktype`),
   KEY `id` (`id`)
-) ENGINE=MEMORY COMMENT='Stores Process Status for Cacti Background Processes';
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Stores Process Status for Cacti Background Processes';
 
 --
 -- Table structure for table `process_locks`
