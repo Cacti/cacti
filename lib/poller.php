@@ -3312,7 +3312,7 @@ function cacti_process_registry_prune() : int {
 	$removed   = 0;
 	$processes = db_fetch_assoc('SELECT * FROM processes');
 
-	if (cacti_sizeof($processes)) {
+	if (is_array($processes)) {
 		foreach ($processes as $r) {
 			// a pid this account may not signal still exists
 			if (cacti_process_pid_exists((int) $r['pid'])) {
