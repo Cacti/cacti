@@ -16111,7 +16111,8 @@ msgid "Standard Devs: %s"
 msgstr ""
 
 #: lib/spikekill.php
-msgid "Variance %%%:    %s %%%"
+#, php-format
+msgid "Variance %%:    %s %%"
 msgstr ""
 
 #: lib/spikekill.php
