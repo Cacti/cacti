@@ -640,8 +640,9 @@ $hosts = db_fetch_assoc_prepared("SELECT h.id, h.hostname, h.ping_port, h.ping_m
 	ON h.id=pi.host_id
 	WHERE pi.host_id IS NULL
 	AND (h.disabled = '' OR h.disabled IS NULL)
+	AND h.availability_method != ?
 	$sql_where",
-	$params);
+	array_merge([AVAIL_STREAM], $params));
 
 if (cacti_sizeof($hosts)) {
 	cacti_log('NOTE: Found ' . cacti_sizeof($hosts) . ' Device(s) for up/down validation only', true, 'POLLER', $medium);

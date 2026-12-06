@@ -37,6 +37,9 @@ function get_rrdfile_names(int $thread_id = 1, int $max_threads = 1) : array {
 
 	$slice = $thread_id . ':' . $max_threads;
 
+	// Stream data sources are written by a receiver and never have poller items
+	$sql_polled = '(pi.local_data_id IS NOT NULL OR di.type_id IN (' . DATA_INPUT_TYPE_STREAM . ', ' . DATA_INPUT_TYPE_STREAM_QUERY . '))';
+
 	if ($max_threads == 1) {
 		return db_fetch_assoc('SELECT dtd.local_data_id, data_source_path, rrd_step, rrd_num AS dsses, GROUP_CONCAT(DISTINCT data_source_name) AS dsnames
 			FROM data_template_data AS dtd
@@ -44,7 +47,9 @@ function get_rrdfile_names(int $thread_id = 1, int $max_threads = 1) : array {
 			ON dtd.local_data_id = dtr.local_data_id
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE ' . $sql_polled . '
 			AND data_source_path != ""
 			AND dtd.local_data_id != 0
 			GROUP BY dtd.local_data_id');
@@ -57,7 +62,9 @@ function get_rrdfile_names(int $thread_id = 1, int $max_threads = 1) : array {
 			FROM data_template_data AS dtd
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE ' . $sql_polled . '
 			AND data_source_path != ""
 			AND dtd.local_data_id != 0');
 
@@ -75,7 +82,9 @@ function get_rrdfile_names(int $thread_id = 1, int $max_threads = 1) : array {
 			ON dtd.local_data_id = dtr.local_data_id
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE $sql_polled
 			AND data_source_path != ''
 			AND dtd.local_data_id != 0
 			GROUP BY dtd.local_data_id

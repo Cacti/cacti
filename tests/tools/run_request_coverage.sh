@@ -194,7 +194,7 @@ run_php_probe tests/fixtures/Core/RealtimeDocumentShell.php '^(graph_realtime\.p
 run_php_probe tests/fixtures/Core/AdministrationHardening.php '^((settings|user_group_admin)\.php|cli/add_perms\.php|include/auth\.php|tests/fixtures/Core/AdministrationHardening\.php)$'
 
 management_save_files='^((sites)\.php|lib/(api_device|variables)\.php|tests/fixtures/Core/ManagementSave\.php)$'
-for scenario in device-invalid device-save-failure device-disable device-migrate device-unchanged limited-titles site-rename site-notes site-save-failure site-delete site-delete-failure site-rename-lookup-failure site-delete-lookup-failure; do
+for scenario in device-invalid device-save-failure device-disable device-migrate device-unchanged device-stream limited-titles site-rename site-notes site-save-failure site-delete site-delete-failure site-rename-lookup-failure site-delete-lookup-failure; do
 	run_php_probe tests/fixtures/Core/ManagementSave.php "$management_save_files" "$scenario" > /dev/null
 done
 run_php_probe tests/fixtures/Core/SnmpWalkOidGuard.php '^(lib/(snmp|poller)\.php|tests/fixtures/Core/SnmpWalkOidGuard\.php)$' > /dev/null

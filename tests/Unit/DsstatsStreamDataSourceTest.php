@@ -1,0 +1,61 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Stream data sources are written to Boost by a Stream receiver and never
+ * have poller items, so get_rrdfile_names() must still hand them to DSStats.
+ * Other data sources without poller items stay excluded.
+ */
+
+require_once dirname(__DIR__) . '/Helpers/DsstatsTestDatabase.php';
+
+beforeEach(function () {
+	$this->pdo = dsstats_test_connect();
+
+	$this->pdo->exec('INSERT INTO data_input (id, type_id) VALUES (1, ' . DATA_INPUT_TYPE_SCRIPT . '), (2, ' . DATA_INPUT_TYPE_STREAM . '), (3, ' . DATA_INPUT_TYPE_STREAM_QUERY . ')');
+
+	// 1 is polled, 2 and 3 are Stream data sources, 4 is not polled
+	foreach ([1 => 1, 2 => 2, 3 => 3, 4 => 1] as $id => $data_input_id) {
+		$this->pdo->exec("INSERT INTO data_template_data (local_data_id, data_source_path, data_input_id) VALUES ($id, '<path_rra>/$id.rrd', $data_input_id)");
+		$this->pdo->exec("INSERT INTO data_template_rrd (local_data_id, data_source_name) VALUES ($id, 'value')");
+	}
+
+	$this->pdo->exec("INSERT INTO poller_item (local_data_id, rrd_name) VALUES (1, 'value')");
+});
+
+afterEach(function () {
+	dsstats_test_restore();
+});
+
+test('a single worker includes Stream data sources without poller items', function () {
+	$ids = array_map(function ($row) {
+		return (int) $row['local_data_id'];
+	}, get_rrdfile_names(1, 1));
+
+	sort($ids);
+
+	expect($ids)->toBe([1, 2, 3]);
+});
+
+test('parallel workers include Stream data sources without poller items', function () {
+	$ids = [];
+
+	for ($thread = 1; $thread <= 2; $thread++) {
+		foreach (get_rrdfile_names($thread, 2) as $row) {
+			$ids[] = (int) $row['local_data_id'];
+		}
+	}
+
+	sort($ids);
+
+	expect($ids)->toBe([1, 2, 3]);
+});

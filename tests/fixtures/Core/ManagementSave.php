@@ -212,11 +212,16 @@ $db->exec('INSERT INTO poller_reindex VALUES (7,1,0)');
 $db->exec('INSERT INTO poller (id, snmp, script, server) VALUES (2,0,0,0)');
 
 if (str_starts_with($scenario, 'device-')) {
-	foreach (['api_device_save', 'api_device_quick_save', 'api_device_disable_devices', 'api_device_replicate_out'] as $function) {
+	foreach (['api_device_save', 'api_device_quick_save', 'api_device_disable_devices', 'api_device_replicate_out', 'api_device_is_stream'] as $function) {
 		cacti_fixture_source_function($root . '/lib/api_device.php', $function, __NAMESPACE__);
 	}
-	$poller = $scenario === 'device-migrate' ? 2 : 1;
-	$disabled = $scenario === 'device-migrate' || $scenario === 'device-unchanged' ? '' : 'on';
+	// A Stream Device moves itself to the Data Collector that receives its data, so a save keeps its Data Collector
+	if ($scenario === 'device-stream') {
+		$db->exec("UPDATE host SET availability_method = '7'");
+		check(api_device_is_stream(7) && !api_device_is_stream(999), 'A Stream Device was not told apart from other Devices');
+	}
+	$poller = $scenario === 'device-migrate' || $scenario === 'device-stream' ? 2 : 1;
+	$disabled = $scenario === 'device-migrate' || $scenario === 'device-unchanged' || $scenario === 'device-stream' ? '' : 'on';
 	$result = api_device_save(7, 0, 'Device', 'router.example', '', 2, '', '', 161, 500, $disabled, 1, 3, 23, $scenario === 'device-invalid' ? -1 : 500, 1, '', '', '', '', '', '', 5, 1, $poller);
 	$state = db_fetch_row_prepared('SELECT disabled, status FROM host WHERE id = 7');
 	if ($scenario === 'device-invalid' || $scenario === 'device-save-failure') {
@@ -227,6 +232,8 @@ if (str_starts_with($scenario, 'device-')) {
 		check(db_fetch_cell_prepared('SELECT reindex_method FROM host_snmp_query', [], '', true, $remote) === 2, 'Collector lost query assignments');
 		check(db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_reindex', [], '', true, $remote) === 1, 'Collector lost reindex rows');
 		check(db_fetch_cell_prepared('SELECT poller_id FROM poller_item', [], '', true, $remote) === 2, 'Collector received stale poller items');
+	} elseif ($scenario === 'device-stream') {
+		check($result === 7 && !$replicated && db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = 7') === '1', 'A save moved a Stream Device to another Data Collector');
 	} elseif ($scenario === 'device-unchanged') {
 		check($result === 7 && !$replicated, 'Ordinary save unnecessarily replicated the device');
 	} else {
