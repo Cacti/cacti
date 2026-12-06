@@ -629,6 +629,25 @@ function api_device_is_stream(int $device_id) : bool {
 }
 
 /**
+ * Count the Stream Devices among a set of Devices.
+ *
+ * @param array $device_ids The ids of the Devices.
+ *
+ * @return int The number of Stream Devices.
+ */
+function api_device_count_stream(array $device_ids) : int {
+	[$in, $params] = db_in_params($device_ids);
+
+	if ($in === '') {
+		return 0;
+	}
+
+	$params[] = AVAIL_STREAM;
+
+	return (int) db_fetch_cell_prepared("SELECT COUNT(*) FROM host WHERE id IN ($in) AND availability_method = ?", $params);
+}
+
+/**
  * Clear all device level statistics and reset as if the device was new in Cacti
  *
  * @param array $device_ids An array of device IDs for which the statistics need to be cleared.

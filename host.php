@@ -450,15 +450,7 @@ function form_actions() : void {
 			}
 
 			// a Stream Device moves itself to the Data Collector that receives its data
-			$stream_devices = 0;
-
-			if (cacti_sizeof($iarray)) {
-				$stream_devices = db_fetch_cell_prepared('SELECT COUNT(*)
-					FROM host
-					WHERE id IN (' . implode(',', array_map('intval', $iarray)) . ')
-					AND availability_method = ?',
-					[AVAIL_STREAM]);
-			}
+			$stream_devices = api_device_count_stream($iarray);
 
 			if ($stream_devices > 0 && $stream_devices == cacti_sizeof($iarray)) {
 				unset($form_array['poller_id']);
