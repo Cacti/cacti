@@ -177,8 +177,9 @@ select {
 	font-size: 12px;
 }
 
-*:focus {
-	outline: none;
+*:focus-visible {
+	outline: 2px solid #8aa82b;
+	outline-offset: 2px;
 }
 
 label {
@@ -2067,7 +2068,7 @@ div#gtabs {
 #nav li a {
 	display: block;
 	padding: 2px 4px;
-	background: #ccc;
+	background: #333333;
 	text-decoration: none;
 	color: #fff;
 }

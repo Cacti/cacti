@@ -40,7 +40,11 @@ function file_search($folder, $pattern_array) {
 function file_hash($match) {
 	global $cssFile;
 	$md5File = dirname($cssFile) . '/' . $match[2];
-	$md5Real = realpath($md5File);
+
+	if (!is_file($md5File)) {
+		return $match[0];
+	}
+
 	$md5Hash = md5_file($md5File);
 	$result  = $match[1] . $match[2] . '?' . $md5Hash . $match[4];
 

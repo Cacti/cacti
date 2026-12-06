@@ -88,6 +88,8 @@ switch (get_request_var('action')) {
    -------------------------- */
 
 function form_save() {
+	csrf_require_post();
+
 	// sanitize ids
 	if (isset_request_var('graph_template_id') && !is_numeric(get_nfilter_request_var('graph_template_id'))) {
 		$graph_template_id = 0;
@@ -223,6 +225,8 @@ function form_actions() {
 
 	/* if we are to save this form, instead of display it */
 	if (isset_request_var('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
@@ -512,7 +516,7 @@ function item() {
 				<a class='linkEditMain' href='<?php print html_escape('graph_templates_inputs.php?action=input_edit&id=' . $item['id'] . '&graph_template_id=' . get_request_var('id'));?>'><?php print html_escape($item['name']);?></a>
 			</td>
 			<td class='right'>
-				<a class='deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='<?php print html_escape('graph_templates_inputs.php?action=input_remove&id=' . $item['id'] . '&graph_template_id=' . get_request_var('id') . '&nostate=true');?>'></a>
+				<a class='deleteMarker fa fa-times cactiPostAction' title='<?php print __esc('Delete');?>' href='#' data-url='<?php print html_escape('graph_templates_inputs.php?action=input_remove&id=' . (int) $item['id'] . '&graph_template_id=' . (int) get_request_var('id') . '&nostate=true');?>'></a>
 			</td>
 		</tr>
 		<?php
@@ -520,17 +524,6 @@ function item() {
 	} else {
 		print "<tr><td colspan='2'><em>" . __('No Inputs') . "</em></td></tr>";
 	}
-
-	?>
-	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-	$(function() {
-		$('.deleteMarker, .moveArrow').on('click', function(event) {
-			event.preventDefault();
-			loadPageNoHeader($(this).attr('href'));
-		});
-	});
-	</script>
-	<?php
 
 	html_end_box();
 }

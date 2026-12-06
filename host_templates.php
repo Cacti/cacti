@@ -52,6 +52,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'item_add_gt':
+		csrf_require_post();
 		template_item_add_gt();
 
 		header('Location: host_templates.php?header=false&action=edit&id=' . get_filter_request_var('host_template_id'));
@@ -61,11 +62,13 @@ switch (get_request_var('action')) {
 
         break;
 	case 'item_remove_gt':
+		csrf_require_post();
 		template_item_remove_gt();
 
 		header('Location: host_templates.php?header=false&action=edit&id=' . get_filter_request_var('host_template_id'));
 		break;
 	case 'item_add_dq':
+		csrf_require_post();
 		template_item_add_dq();
 
 		header('Location: host_templates.php?header=false&action=edit&id=' . get_filter_request_var('host_template_id'));
@@ -75,6 +78,7 @@ switch (get_request_var('action')) {
 
         break;
 	case 'item_remove_dq':
+		csrf_require_post();
 		template_item_remove_dq();
 
 		header('Location: host_templates.php?header=false&action=edit&id=' . get_filter_request_var('host_template_id'));
@@ -100,6 +104,8 @@ switch (get_request_var('action')) {
    -------------------------- */
 
 function form_save() {
+	csrf_require_post();
+
 	/* ================= input validation ================= */
 	get_filter_request_var('id');
 	get_filter_request_var('host_template_id');
@@ -168,6 +174,8 @@ function form_actions() {
 
 	/* if we are to save this form, instead of display it */
 	if (isset_request_var('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {

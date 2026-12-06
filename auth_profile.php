@@ -230,6 +230,8 @@ function api_auth_update_user_setting($name, $value) {
 }
 
 function form_save() {
+	csrf_require_post();
+
 	global $settings_user;
 
 	// Save the users profile information

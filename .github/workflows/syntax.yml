@@ -108,7 +108,7 @@ jobs:
       run: |
         composer check-platform-reqs --no-dev
         composer install --working-dir=tests --no-interaction --prefer-dist
-        (cd tests && vendor/bin/pest --bootstrap bootstrap-unit.php Unit/GraphProfileSecurityTest.php Unit/Core/CactiLogStdoutTest.php Unit/Security/Misc/FollowupSinkEscapingTest.php Unit/Database/DbCloseForgetsConnectionTest.php Unit/Security/Auth/GraphPermissionDisplayTest.php Unit/UsersGroupsHardening1231Test.php)
+        (cd tests && vendor/bin/pest --bootstrap bootstrap-unit.php Unit/GraphProfileSecurityTest.php Unit/Core/CactiLogStdoutTest.php Unit/Security/Misc/FollowupSinkEscapingTest.php Unit/Security/Authorization/TreeContentPublishedTest.php Unit/Database/DbCloseForgetsConnectionTest.php Unit/Security/Auth/GraphPermissionDisplayTest.php Unit/UsersGroupsHardening1231Test.php)
 
     - name: Check the process registry against MariaDB
       env:
@@ -228,6 +228,12 @@ jobs:
     - name: Check guest and signed-in profiles over HTTP
       if: matrix.php == '8.1'
       run: bash tests/tools/check_maintenance_profiles.sh
+
+    - name: Verify single-statement connections and resequencing
+      if: matrix.php == '8.1'
+      run: |
+        (cd tests && vendor/bin/pest --bootstrap bootstrap-unit.php Unit/Security/Sql/MultiStatementDisabledTest.php)
+        python3 tests/e2e/single_statement_resequence_http.py
 
     - name: Install Cacti through the CLI
       if: matrix.php != '8.1'
