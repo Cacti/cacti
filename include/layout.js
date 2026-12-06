@@ -776,6 +776,11 @@ function handleTableNav() {
 		var url = $(this).data('url');
 		cactiReturnTo(url);
 	});
+
+	$('.cactiPostAction').off('click.cactiPostAction').on('click.cactiPostAction', function(event) {
+		event.preventDefault();
+		cactiPostActionClick(this);
+	});
 }
 
 /** applySkin - This function re-asserts all javascript behavior to a page
@@ -2227,8 +2232,181 @@ function loadTopTab(href, id, force) {
 	}
 }
 
+function cactiPreparePostRequest(href, postData) {
+	var target = new URL(href, window.location.href);
+	if (target.origin !== window.location.origin) {
+		throw new Error('Refusing to send a CSRF token to a different origin');
+	}
+
+	if (typeof postData === 'string') {
+		postData = postData.replace(/(^|&)__csrf_magic=[^&]*/g, '').replace(/^&|&$/g, '');
+		postData = '__csrf_magic=' + encodeURIComponent(csrfMagicToken) + (postData === '' ? '' : '&' + postData);
+	} else {
+		postData = $.extend({__csrf_magic: csrfMagicToken}, postData || {});
+		postData.__csrf_magic = csrfMagicToken;
+	}
+
+	return {
+		url: target.pathname + target.search,
+		data: postData
+	};
+}
+
+function cactiPreparePostRequestFromUrl(href) {
+	var target = new URL(href, window.location.href);
+	if (target.origin !== window.location.origin) {
+		throw new Error('Refusing to send a CSRF token to a different origin');
+	}
+
+	var fields = [];
+	target.searchParams.forEach(function(value, name) {
+		if (name !== '__csrf_magic') {
+			fields.push({name: name, value: value});
+		}
+	});
+
+	return cactiPreparePostRequest(target.pathname, $.param(fields));
+}
+
+function submitPageUsingPost(href) {
+	var request = cactiPreparePostRequestFromUrl(href);
+	var form = $('<form>', {method: 'post', action: request.url});
+	new URLSearchParams(request.data).forEach(function(value, name) {
+		form.append($('<input>', {type: 'hidden', name: name, value: value}));
+	});
+
+	form.appendTo(document.body);
+	form[0].submit();
+}
+
+/** cactiPostActionClick - Send a .cactiPostAction link's action as a POST. The
+ *  result is shown in the running page, as loadPage() does for a GET, because the
+ *  handlers redirect to a header=false URL that is only a page fragment. A link
+ *  whose result changes the surrounding page (data-full-page, as the plugin
+ *  actions do for the menu) navigates with a form submit instead. */
+function cactiPostActionClick(element) {
+	var url = $(element).data('url') || $(element).attr('href');
+
+	if ($(element).data('fullPage')) {
+		submitPageUsingPost(url);
+	} else {
+		loadPageUsingPostAction(url);
+	}
+}
+
+/* a second click on an action link while the first POST is in flight is dropped,
+ * so a double click on a move arrow moves the item once */
+var cactiPostActionBusy = false;
+
+/** cactiShowPostActionLocation - Put the page a POST action landed on in the
+ *  address bar and the menu selection, as loadPage() does for a GET. */
+function cactiShowPostActionLocation(responseUrl) {
+	if (!responseUrl) {
+		return;
+	}
+
+	try {
+		if (new URL(responseUrl, window.location.href).origin !== window.location.origin) {
+			return;
+		}
+	} catch (error) {
+		return;
+	}
+
+	var landed = cleanHeader(responseUrl);
+
+	if (typeof window.history.replaceState != 'undefined') {
+		window.history.replaceState({Page: document.title, Url: landed}, document.title, landed);
+	}
+
+	var pageName = basename(landed.split('?')[0]);
+
+	if (pageName != '' && $('#menu').find("a[href*='/"+pageName+"']").length > 0) {
+		$('#menu').find('.pic').removeClass('selected');
+		$('#menu').find("a[href*='/"+pageName+"']").addClass('selected');
+	}
+}
+
+/** loadPageUsingPostAction - POST the action in a URL's query string and show the
+ *  page the handler redirects to, whether that is a header=false fragment or a
+ *  whole page. Redirect and error handling use the current location, never the
+ *  POST target, so a failure cannot issue a GET to a POST-only action. */
+function loadPageUsingPostAction(href) {
+	if (cactiPostActionBusy) {
+		return;
+	}
+
+	var request = cactiPreparePostRequestFromUrl(href);
+	var url     = appendHeaderSuppression(request.url);
+	var here    = document.location.href;
+	var rawXhr  = null;
+
+	cactiPostActionBusy = true;
+
+	closeDateFilters();
+
+	clearAllTimeouts();
+
+	$.ajaxQ.abortAll();
+	$.ajax({
+		type: 'POST',
+		url: url,
+		data: request.data,
+		xhr: function() {
+			rawXhr = $.ajaxSettings.xhr();
+
+			return rawXhr;
+		}
+	})
+		.done(function(html) {
+			checkForRedirects(html, here);
+
+			var matches = html.match(/<title>(.*?)<\/title>/);
+
+			if (matches != null) {
+				var htmlObject  = $(html);
+				var breadCrumbs = htmlObject.find('#breadcrumbs').html();
+				var content     = htmlObject.find('#main').html();
+
+				$('#main').empty().hide();
+				$('title').text(matches[1]);
+				$('#breadcrumbs').html(breadCrumbs);
+				$('div[class^="ui-"]').remove();
+				$('#main').html(content);
+			} else {
+				$('#main').empty().hide();
+				$('div[class^="ui-"]').remove();
+				$('#main').html(html);
+			}
+
+			cactiShowPostActionLocation(rawXhr ? rawXhr.responseURL : '');
+
+			applySkin();
+
+			if (isMobile.any() != null) {
+				window.scrollTo(0,1);
+			} else {
+				window.scrollTo(0,0);
+			}
+		})
+		.fail(function(data) {
+			getPresentHTTPErrorOrRedirect(data, here);
+		})
+		.always(function() {
+			cactiPostActionBusy = false;
+		});
+}
+
+function loadPageUsingPostUrl(href, returnLocation) {
+	var request = cactiPreparePostRequestFromUrl(href);
+
+	return loadPageUsingPost(request.url, request.data, returnLocation);
+}
+
 function loadPageUsingPost(href, postData, returnLocation) {
-	$.post(href, postData, function(data) {
+	var request = cactiPreparePostRequest(href, postData);
+
+	$.post(request.url, request.data, function(data) {
 		if (returnLocation !== undefined) {
 			$('#'+returnLocation).empty().html(data);
 		} else {
@@ -2603,6 +2781,13 @@ function ajaxAnchors() {
 		var href = $(this).attr('href');
 
 		if (href == '#') {
+			return false;
+		}
+
+		if ($(this).hasClass('cactiPostAction')) {
+			event.stopImmediatePropagation();
+			cactiPostActionClick(this);
+
 			return false;
 		}
 
@@ -3702,14 +3887,20 @@ function removeSpikes(method, dryrun, local_graph_id) {
 
 	closeDateFilters();
 
-	var href = urlPath + 'spikekill.php' +
-		'?method='         + method +
-		(dryrun ? '&dryrun=true':'') +
-		'&local_graph_id=' + local_graph_id +
-		'&outlier-start='  + graph_start +
-		'&outlier-end='    + graph_end;
+	var href = urlPath + 'spikekill.php';
 
-	$.getJSON(href)
+	var postData = {
+		method: method,
+		local_graph_id: local_graph_id,
+		'outlier-start': graph_start,
+		'outlier-end': graph_end,
+		__csrf_magic: csrfMagicToken
+	};
+	if (dryrun) {
+		postData.dryrun = true;
+	}
+
+	$.post(urlPath + 'spikekill.php', postData, null, 'json')
 		.done(function(data) {
 			checkForRedirects(data, href);
 

@@ -22,6 +22,7 @@ Backported changes
 -issue#9137: Treat only numeric column types as numbers in sql_save(), so an enum column whose values include a word such as double (for example a plugin panel height of normal, double or triple) saves its value instead of logging an invalid value and storing an empty string
 -issue#9150: Process a login that arrives without the session cookie instead of refusing it with a 403
 -issue#9155: Let only one process register a task: convert the processes table to InnoDB with a unique task key when a process registers, and remove rows for processes that are no longer running
+-issue#9185: Use single-statement MySQL connections and retain tree and data-query ordering
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
 -issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
 -issue: Fix RRDtool graph, VDEF, RRDcheck and SpikeKill defects, use 1024-based percentile and bandwidth scaling on 1024-base graphs, and validate graph item alpha and dash values
@@ -34,6 +35,7 @@ Backported changes
 -issue#9273: Refuse to save a color with the hex of another color and keep the stored properties of an existing color
 -issue: Create a user from the template account in the realm of the method that signed them in, not the realm posted with the sign-in form
 -issue: Fix core, import, export and utility defects, keep shipped scripts and resource files when importing bundled packages, and re-read saved settings from the database
+-issue: Pass one URI to ldap_connect() for each LDAP Server(s) entry, keeping a URI or port the entry names and never sending SSL in cleartext; close LDAP connections on every return, guard false LDAP results, read Getcn() attributes by their lower-case keys, pass the LDAP timeouts as integers, and guard the bind timeout on LDAP_OPT_TIMEOUT
 -issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
 

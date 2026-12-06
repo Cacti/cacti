@@ -233,6 +233,12 @@ jobs:
       if: matrix.php == '8.1'
       run: bash tests/tools/check_maintenance_profiles.sh
 
+    - name: Verify single-statement connections and resequencing
+      if: matrix.php == '8.1'
+      run: |
+        (cd tests && vendor/bin/pest --bootstrap bootstrap-unit.php Unit/Security/Sql/MultiStatementDisabledTest.php)
+        python3 tests/e2e/single_statement_resequence_http.py
+
     - name: Install Cacti through the CLI
       if: matrix.php != '8.1'
       run: |

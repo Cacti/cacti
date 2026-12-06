@@ -39,15 +39,15 @@ function themeReady() {
 	setMenuVisibility();
 
 	// Add nice search filter to filters
-	if ($('input[id="filter"]').length > 0 && $('input[id="filter"] > i[class="fa fa-search filter"]').length < 1) {
+	if ($('input[id="filter"]').length > 0 && $('input[id="filter"] + i[class="fa fa-search filter"]').length < 1) {
 		$('input[id="filter"]').after("<i class='fa fa-search filter'/>").attr('autocomplete', 'off').attr('placeholder', searchFilter).parent('td').css('white-space', 'nowrap');
 	}
 
-	if ($('input[id="filterd"]').length > 0 && $('input[id="filterd"] > i[class="fa fa-search filter"]').length < 1) {
+	if ($('input[id="filterd"]').length > 0 && $('input[id="filterd"] + i[class="fa fa-search filter"]').length < 1) {
 		$('input[id="filterd"]').after("<i class='fa fa-search filter'/>").attr('autocomplete', 'off').attr('placeholder', searchFilter).parent('td').css('white-space', 'nowrap');
 	}
 
-	if ($('input[id="rfilter"]').length > 0 && $('input[id="rfilter"] > i[class="fa fa-search filter"]').length < 1) {
+	if ($('input[id="rfilter"]').length > 0 && $('input[id="rfilter"] + i[class="fa fa-search filter"]').length < 1) {
 		$('input[id="rfilter"]').after("<i class='fa fa-search filter'/>").attr('autocomplete', 'off').attr('placeholder', searchRFilter).parent('td').css('white-space', 'nowrap');
 	}
 
@@ -127,8 +127,8 @@ function themeReady() {
 		minLength: 0,
 		select: function(event,ui) {
 			$('#host_id').val(ui.item.id);
-			callBack = $('#call_back').val();
-			if (callBack != 'undefined') {
+			var callBack = $('#call_back').val();
+			if (typeof callBack === 'string' && callBack !== 'undefined') {
 				if (callBack.indexOf('applyFilter') >= 0) {
 					applyFilter();
 				} else if (callBack.indexOf('applyGraphFilter') >= 0) {
@@ -176,7 +176,7 @@ function themeReady() {
 		hostPrefix=$(this).attr('id');
 
 		if (hostPrefix != '') {
-			$('ul[id="'+hostPrefix+'"]').on('mouseenter', function() {
+			$('ul[id="'+hostPrefix+'"]').off('mouseenter mouseleave').on('mouseenter', function() {
 				clearTimeout(hostTimer);
 			}).on('mouseleave', function() {
 				hostTimer = setTimeout(function() { $('#host').autocomplete('close'); }, 800);
@@ -227,7 +227,7 @@ function setMenuVisibility() {
 	$('#nav li:has(ul) a.active').unbind().click(function(event) {
 		event.preventDefault();
 
-		id = $(this).closest('.menuitem').attr('id');
+		var id = $(this).closest('.menuitem').attr('id');
 
 		if ($(this).next().is(':visible')) {
 			$(this).next('ul').attr('aria-hidden', 'true').attr('aria-expanded', 'false');
@@ -244,12 +244,11 @@ function setMenuVisibility() {
 		}
 
 		$('li.menuitem').not('#'+id).each(function() {
-			text = $(this).attr('id');
-			id   = $(this).attr('id');
+			var itemId = $(this).attr('id');
 
 			$(this).find('ul').attr('aria-hidden', 'true').attr('aria-expanded', 'false');
 			$(this).find('ul').slideUp( { duration: 200, easing: 'swing' } );
-			storage.set($(this).attr('id'), 'collapsed');
+			storage.set(itemId, 'collapsed');
 		});
 	});
 }

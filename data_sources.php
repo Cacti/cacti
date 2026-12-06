@@ -58,10 +58,12 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'rrd_add':
+		csrf_require_post();
 		ds_rrd_add();
 
 		break;
 	case 'rrd_remove':
+		csrf_require_post();
 		ds_rrd_remove();
 
 		break;
@@ -73,9 +75,11 @@ switch (get_request_var('action')) {
 		bottom_footer();
 		break;
 	case 'ds_disable':
+		csrf_require_post();
 		ds_disable();
 		break;
 	case 'ds_enable':
+		csrf_require_post();
 		ds_enable();
 		break;
 	case 'ds_remove':
@@ -120,6 +124,8 @@ switch (get_request_var('action')) {
    -------------------------- */
 
 function form_save() {
+	csrf_require_post();
+
 	if ((isset_request_var('save_component_data_source_new')) && (!isempty_request_var('data_template_id'))) {
 		$save['id']               = get_filter_request_var('local_data_id');
 		$save['host_id']          = get_filter_request_var('host_id');
@@ -375,6 +381,8 @@ function form_actions() {
 
 	/* if we are to save this form, instead of display it */
 	if (isset_request_var('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
@@ -781,7 +789,7 @@ function ds_edit() {
 	$data_template     = array();
 
 	if (!isempty_request_var('id')) {
-		$data_local = db_fetch_row_prepared('SELECT host_id, data_template_id
+		$data_local = db_fetch_row_prepared('SELECT id, host_id, data_template_id
 			FROM data_local
 			WHERE id = ?',
 			array(get_request_var('id')));
@@ -873,7 +881,14 @@ function ds_edit() {
 							?><span class='linkMarker'>*</span><a class='hyperLink' href='<?php print html_escape('data_templates.php?action=template_edit&id=' . (isset($data_template['id']) ? $data_template['id'] : '0'));?>'><?php print __('Edit Data Template.');?></a><br><?php
 						}
 						if (isset_request_var('id') && get_request_var('id') > 0) {
-							?><span class='linkMarker'>*</span><a class='hyperLink' href='<?php print html_escape('data_sources.php?action=ds_' . ($data['active'] == 'on' ? 'dis' : 'en') . 'able&id=' . get_request_var('id')) ?>'><?php print ($data['active'] == 'on' ? __('Disable Data Source.') : __('Enable Data Source.'));?></a><br>
+							?><span class='linkMarker'>*</span><a class='dsActiveToggle' href='<?php print html_escape('data_sources.php?action=ds_' . ($data['active'] == 'on' ? 'dis' : 'en') . 'able&id=' . $data_local['id']) ?>'><?php print ($data['active'] == 'on' ? __('Disable Data Source.') : __('Enable Data Source.'));?></a><br>
+							<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
+							/* the enable and disable actions change state, so send them as a POST */
+							$(document).off('click.dsActiveToggle').on('click.dsActiveToggle', 'a.dsActiveToggle', function(event) {
+								event.preventDefault();
+								loadPageUsingPostUrl($(this).attr('href'));
+							});
+							</script>
 					<?php
 						}
 					?>
@@ -1085,7 +1100,7 @@ function ds_edit() {
 				foreach ($template_data_rrds as $template_data_rrd) {
 					$i++;
 					print "	<td " . (($template_data_rrd['id'] == get_request_var('view_rrd')) ? "class='even'" : "class='odd'") . " style='width:" . ((strlen($template_data_rrd['data_source_name']) * 9) + 50) . ";text-align:center;' class='tab'>
-						<span class='textHeader'><a href='" . html_escape('data_sources.php?action=ds_edit&id=' . get_request_var('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>$i: " . html_escape($template_data_rrd['data_source_name']) . '</a>' . (($use_data_template == false) ? " <a class='pic deleteMarker fa fa-times' href='" . html_escape('data_sources.php?action=rrd_remove&id=' . $template_data_rrd['id'] . '&local_data_id=' . get_request_var('id')) . "' title='" . __esc('Delete') . "'></a>" : '') . "</span>
+						<span class='textHeader'><a href='" . html_escape('data_sources.php?action=ds_edit&id=' . (int) get_request_var('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>$i: " . html_escape($template_data_rrd['data_source_name']) . '</a>' . (($use_data_template == false) ? " <a class='pic deleteMarker fa fa-times cactiPostAction' href='#' data-url='" . html_escape('data_sources.php?action=rrd_remove&id=' . $template_data_rrd['id'] . '&local_data_id=' . (int) get_request_var('id')) . "' title='" . __esc('Delete') . "'></a>" : '') . "</span>
 						</td>";
 					print "<td style='width:1px;'></td>";
 				}
@@ -1103,7 +1118,7 @@ function ds_edit() {
 				" . __esc('Data Source Item %s', $header_label) . "
 			</div>
 			<div class='tableSubHeaderColumn right'>
-				" . ((!isempty_request_var('id') && (empty($data_template['id']))) ? "<a class='linkOverDark' href='" . html_escape('data_sources.php?action=rrd_add&id=' . get_request_var('id')) . "'>" . __('New') . "</a>&nbsp;" : '') . "
+				" . ((!isempty_request_var('id') && (empty($data_template['id']))) ? "<a class='linkOverDark cactiPostAction' href='#' data-url='" . html_escape('data_sources.php?action=rrd_add&id=' . (int) get_request_var('id')) . "'>" . __('New') . "</a>&nbsp;" : '') . "
 			</div>
 		</div>";
 

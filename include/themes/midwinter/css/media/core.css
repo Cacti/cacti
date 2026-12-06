@@ -171,11 +171,9 @@ input[type="checkbox"]:not([name^="multiselect"]), input[type="radio"]:not([name
     position: fixed;
 }
 
-input[type="checkbox"]:focus + label:before {
-    #outline: -webkit-focus-ring-color auto 1px !important;
-    #outline-color: -webkit-focus-ring-color;
-    #outline-style: auto;
-    #outline-width: 1px;
+input[type="checkbox"]:focus-visible + label:before {
+    outline: 2px solid var(--border-color-highlight, -webkit-focus-ring-color);
+    outline-offset: 2px;
 }
 
 input[type="checkbox"] + label:before {
@@ -252,7 +250,7 @@ th .fa {
 }
 
 pre {
-    color: var(--textcolor-light);
+    color: var(--text-color-light);
 }
 
 input, select {
