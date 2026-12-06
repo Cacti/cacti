@@ -51,7 +51,7 @@ beforeEach(function () {
 	$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER PRIMARY KEY, task_item_id INTEGER)');
 	$pdo->exec('CREATE TABLE poller_item (local_data_id INTEGER, rrd_name TEXT, rrd_path TEXT)');
 
-	$pdo->exec('INSERT INTO data_input (id, type_id) VALUES (1, ' . DATA_INPUT_TYPE_SCRIPT . '), (2, ' . DATA_INPUT_TYPE_STREAM . ')');
+	$pdo->prepare('INSERT INTO data_input (id, type_id) VALUES (1, ?), (2, ?)')->execute([DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_STREAM]);
 
 	// 9101 is a templated Stream data source with one data source item left off its graph
 	$pdo->exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (9101, 5, 1), (9102, 6, 1), (9103, 6, 1)');
