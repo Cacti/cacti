@@ -1020,7 +1020,12 @@ function api_device_save($id, $device_template_id, $description, $hostname, $snm
 			array($id));
 
 		// A Stream Device moves itself to the Data Collector that receives its data
-		if (api_device_is_stream($id)) {
+		$previous_method = db_fetch_cell_prepared('SELECT availability_method
+			FROM host
+			WHERE id = ?',
+			array($id));
+
+		if ($previous_method == AVAIL_STREAM) {
 			$poller_id = $previous_poller;
 		}
 	} else {
