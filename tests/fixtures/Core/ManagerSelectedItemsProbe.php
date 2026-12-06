@@ -31,7 +31,7 @@ require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
 require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 function get_filter_request_var($name) {
-	return '1';
+	return 1;
 }
 
 $root  = dirname(__DIR__, 3);

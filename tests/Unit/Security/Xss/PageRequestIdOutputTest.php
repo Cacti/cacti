@@ -14,33 +14,31 @@
 
 /*
  * Request ids are printed into hidden inputs, links and inline scripts. Each
- * print site reads the id through get_filter_request_var() and casts the result
- * to an integer, so a missing id prints 0 rather than an empty script value and
- * every output is safe on its own.
+ * print site reads the id through get_filter_request_var(), which returns an int
+ * for the default integer filter, so a missing id prints 0 rather than an empty
+ * script value and every output is safe on its own.
  *
  * The page scripts need a session, a database and the page shell to render, so
- * this checks the checked-in sources for the cast at each site. The permission
- * tabs of the user and user group pages print ids that get_filter_request_var()
- * already validated on the way in, and are left as they were.
+ * this checks the checked-in sources for the filtered read at each site.
  */
 
 $sites = [
-	'automation_snmp.php' => ['item_id: <?php print (int) get_filter_request_var(\'item_id\');?>', 'id: <?php print (int) get_filter_request_var(\'id\');?>', 'header=false&id=<?php print (int) get_filter_request_var(\'id\');?>'],
-	'data_input.php' => ['data_input_id: <?php print (int) get_filter_request_var(\'data_input_id\');?>', 'id: <?php print (int) get_filter_request_var(\'id\');?>', 'header=false&id=<?php print (int) get_filter_request_var(\'data_input_id\');?>'],
-	'data_queries.php' => ['id=\'snmp_query_graph_id\' value=\'<?php print (int) get_filter_request_var(\'id\');?>\''],
-	'data_source_profiles.php' => ['id=\'rra_id\' value=\'<?php print (int) get_filter_request_var(\'id\');?>\'', 'var profile_id=<?php print (int) get_filter_request_var(\'profile_id\');?>;', 'var profile_id=<?php print (int) get_filter_request_var(\'id\');?>;'],
-	'data_sources.php' => ['== (int) get_filter_request_var(\'view_rrd\')', 'action=ds_edit&id=\' . (int) get_filter_request_var(\'id\') . \'&view_rrd=\'', '&local_data_id=\' . (int) get_filter_request_var(\'id\')'],
-	'data_templates.php' => ['== (int) get_filter_request_var(\'view_rrd\')', 'action=template_edit&id=\' . (int) get_filter_request_var(\'id\') . \'&view_rrd=\'', '&data_template_id=\' . (int) get_filter_request_var(\'id\')'],
-	'graph_realtime.php' => ['name=\'local_graph_id\' value=\'<?php echo (int) get_filter_request_var(\'local_graph_id\'); ?>\''],
-	'graph_templates.php' => ['\'&graph_template_id=\' . (int) get_filter_request_var(\'id\'));?>\'><?php print html_escape($item[\'name\'])'],
-	'host_templates.php' => ['host_template_id: <?php print (int) get_filter_request_var(\'host_template_id\');?>', 'id: <?php print (int) get_filter_request_var(\'id\');?>', 'item_remove_gt_confirm&id=\' . $item[\'id\'] . \'&host_template_id=\' . (int) get_filter_request_var(\'id\')', 'item_remove_dq_confirm&id=\' . $item[\'id\'] . \'&host_template_id=\' . (int) get_filter_request_var(\'id\')'],
-	'managers.php' => ['\'managers.php?action=edit&id=\' . (int) get_filter_request_var(\'id\')', 'name=\'id\' value=\'<?php print (int) get_filter_request_var(\'id\'); ?>\''],
-	'tree.php' => ['\'key\': \'tree_<?php print (int) get_filter_request_var(\'id\');?>\''],
-	'user_admin.php' => ['name=\'id\' value=\'<?php print (int) get_filter_request_var(\'id\');?>\'', '\'user_admin.php?action=user_edit&id=\' . (int) get_filter_request_var(\'id\')'],
-	'user_group_admin.php' => ['name=\'id\' value=\'<?php print (int) get_filter_request_var(\'id\');?>\'', '\'user_group_admin.php?action=edit&id=\' . (int) get_filter_request_var(\'id\')'],
+	'automation_snmp.php' => ['item_id: <?php print get_filter_request_var(\'item_id\');?>', 'id: <?php print get_filter_request_var(\'id\');?>', 'header=false&id=<?php print get_filter_request_var(\'id\');?>'],
+	'data_input.php' => ['data_input_id: <?php print get_filter_request_var(\'data_input_id\');?>', 'id: <?php print get_filter_request_var(\'id\');?>', 'header=false&id=<?php print get_filter_request_var(\'data_input_id\');?>'],
+	'data_queries.php' => ['id=\'snmp_query_graph_id\' value=\'<?php print get_filter_request_var(\'id\');?>\''],
+	'data_source_profiles.php' => ['id=\'rra_id\' value=\'<?php print get_filter_request_var(\'id\');?>\'', 'var profile_id=<?php print get_filter_request_var(\'profile_id\');?>;', 'var profile_id=<?php print get_filter_request_var(\'id\');?>;'],
+	'data_sources.php' => ['== get_filter_request_var(\'view_rrd\')', 'action=ds_edit&id=\' . get_filter_request_var(\'id\') . \'&view_rrd=\'', '&local_data_id=\' . get_filter_request_var(\'id\')'],
+	'data_templates.php' => ['== get_filter_request_var(\'view_rrd\')', 'action=template_edit&id=\' . get_filter_request_var(\'id\') . \'&view_rrd=\'', '&data_template_id=\' . get_filter_request_var(\'id\')'],
+	'graph_realtime.php' => ['name=\'local_graph_id\' value=\'<?php echo get_filter_request_var(\'local_graph_id\'); ?>\''],
+	'graph_templates.php' => ['\'&graph_template_id=\' . get_filter_request_var(\'id\'));?>\'><?php print html_escape($item[\'name\'])'],
+	'host_templates.php' => ['host_template_id: <?php print get_filter_request_var(\'host_template_id\');?>', 'id: <?php print get_filter_request_var(\'id\');?>', 'item_remove_gt_confirm&id=\' . $item[\'id\'] . \'&host_template_id=\' . get_filter_request_var(\'id\')', 'item_remove_dq_confirm&id=\' . $item[\'id\'] . \'&host_template_id=\' . get_filter_request_var(\'id\')'],
+	'managers.php' => ['\'managers.php?action=edit&id=\' . get_filter_request_var(\'id\')', 'name=\'id\' value=\'<?php print get_filter_request_var(\'id\'); ?>\''],
+	'tree.php' => ['\'key\': \'tree_<?php print get_filter_request_var(\'id\');?>\''],
+	'user_admin.php' => ['name=\'id\' value=\'<?php print get_filter_request_var(\'id\');?>\'', '\'user_admin.php?action=user_edit&id=\' . get_filter_request_var(\'id\')'],
+	'user_group_admin.php' => ['name=\'id\' value=\'<?php print get_filter_request_var(\'id\');?>\'', '\'user_group_admin.php?action=edit&id=\' . get_filter_request_var(\'id\')'],
 ];
 
-test('request ids printed by page scripts are cast to int', function (string $page, array $needles) {
+test('request ids printed by page scripts are read through get_filter_request_var()', function (string $page, array $needles) {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/' . $page);
 
 	foreach ($needles as $needle) {
@@ -57,9 +55,6 @@ test('request ids printed by page scripts are cast to int', function (string $pa
  * calls are seen: a request variable copied to a local first, such as the
  * user page $tab that a switch on constant labels selects, is not checked.
  */
-
-// Their permission tabs still print the filtered id without a cast.
-$raw_scan_exempt = ['user_admin.php', 'user_group_admin.php'];
 
 /**
  * @return list<string> "line: source" for each raw print of a request variable
@@ -116,6 +111,26 @@ function page_request_id_raw_prints(string $source) : array {
 			}
 		}
 
+		// get_filter_request_var() with only a name returns an int.
+		if (strtolower($text($i)) === 'get_filter_request_var') {
+			$args  = 0;
+			$level = 0;
+
+			for ($k = $i + 1; $k <= $end; $k++) {
+				if ($id($k) === '(' || $id($k) === '[') {
+					$level++;
+				} elseif ($id($k) === ')' || $id($k) === ']') {
+					$level--;
+				} elseif ($id($k) === ',' && $level === 1) {
+					$args++;
+				}
+			}
+
+			if ($args === 0) {
+				continue;
+			}
+		}
+
 		$before = $id($i - 1);
 		$after  = $id($end + 1);
 
@@ -130,28 +145,32 @@ function page_request_id_raw_prints(string $source) : array {
 	return $raw;
 }
 
+// Their permission tabs still print get_request_var() ids that were filtered earlier.
+$raw_scan_exempt = ['user_admin.php', 'user_group_admin.php'];
+
 test('the touched pages print no request variable without a cast or escape', function (string $page) {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/' . $page);
 
 	expect(page_request_id_raw_prints($source))->toBe([]);
 })->with(array_values(array_diff(array_keys($sites), $raw_scan_exempt)));
 
-test('the raw print scan finds a raw print and ignores cast, escaped and compared ones', function () {
+test('the raw print scan finds a raw print and ignores cast, escaped, compared and int filtered ones', function () {
 	$source = <<<'PHP'
 	<input value='<?php print get_request_var('id');?>'>
 	<?php print (int) get_request_var('id');?>
 	<?php print html_escape(get_request_var('filter'));?>
 	<?php print get_request_var('graph_nolegend') == 'true' ? 'checked':'';?>
 	<?php print html_escape('x.php?id=' . get_request_var('id') . '&y=1');?>
-	<?php print "<a href='x.php?id=" . get_filter_request_var('id') . "'>";
+	<?php print "<a href='x.php?id=" . get_filter_request_var('id', FILTER_DEFAULT) . "'>";
 	$url = 'x.php?id=' . get_request_var('id');
 	<?php print $edit ? get_request_var('id') : 0;?>
 	<?= 'id=', get_request_var('id') ?>
+	<?php print 'x.php?id=' . get_filter_request_var('id');?>
 	PHP;
 
 	expect(page_request_id_raw_prints($source))->toBe([
 		"1: get_request_var('id')",
-		"6: get_filter_request_var('id')",
+		"6: get_filter_request_var('id',FILTER_DEFAULT)",
 		"8: get_request_var('id')",
 		"9: get_request_var('id')",
 	]);
