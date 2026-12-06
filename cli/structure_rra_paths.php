@@ -192,7 +192,7 @@ foreach ($data_sources as $info) {
 	$local_data_id = $info['local_data_id'];
 
     /* acquire lock in order to prevent race conditions */
-    while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds.$local_data_id', 1)")) {
+    while (!db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)', array('boost.single_ds.' . $local_data_id))) {
         usleep(50000);
     }
 
@@ -202,7 +202,7 @@ foreach ($data_sources as $info) {
 
 		print "WARNING: Destination RRD Path '$new_rrd_path' is outside the RRA directory or is a symlink, Skipping" . PHP_EOL;
 
-		db_fetch_cell("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+		db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $local_data_id));
 
 		continue;
 	}
@@ -273,7 +273,7 @@ foreach ($data_sources as $info) {
 
 		print "WARNING: RRD Path '$old_rrd_path' is not an RRD file inside the RRA directory, Skipping" . PHP_EOL;
 
-		db_fetch_cell("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+		db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $local_data_id));
 
 		continue;
 	}
@@ -312,7 +312,7 @@ foreach ($data_sources as $info) {
 		}
 	}
 
-    db_fetch_cell("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+    db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $local_data_id));
 }
 
 $end = microtime(true);

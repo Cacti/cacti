@@ -60,6 +60,10 @@ function db_fetch_assoc($sql) {
 	return array();
 }
 
+function db_fetch_assoc_prepared($sql, $params = array()) {
+	return array();
+}
+
 function db_execute($sql, $log = true, $connection = false) {
 	$GLOBALS['boost_archive_deletion']['plain'][] = array($sql, $connection);
 
@@ -119,7 +123,7 @@ test('disabled Boost preserves legacy local and remote live-queue deletion', fun
 test('multi-source deletion leaves enabled Boost queues to the scheduled owner', function () {
 	api_data_source_remove_multi(array(7, 8));
 
-	$queries = array_column($GLOBALS['boost_archive_deletion']['plain'], 0);
+	$queries = array_column($GLOBALS['boost_archive_deletion']['prepared'], 0);
 	expect(implode("\n", $queries))->not->toContain('DELETE FROM poller_output_boost')
 		->and($GLOBALS['boost_archive_deletion']['cache_updates'])->toBe(array(5));
 });
@@ -128,7 +132,7 @@ test('disabled Boost removes multi-source local and remote live rows', function 
 	$GLOBALS['boost_archive_deletion']['settings']['boost_rrd_update_enable'] = '';
 	api_data_source_remove_multi(array(7, 8));
 
-	$queries = array_column($GLOBALS['boost_archive_deletion']['plain'], 0);
+	$queries = array_column($GLOBALS['boost_archive_deletion']['prepared'], 0);
 	$boost_deletes = array_filter($queries, static fn($sql) => str_contains($sql, 'DELETE FROM poller_output_boost'));
 	expect($boost_deletes)->toHaveCount(2);
 });

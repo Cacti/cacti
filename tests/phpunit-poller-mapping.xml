@@ -25,6 +25,7 @@
             <file>Unit/Security/Authorization/TreeContentPublishedTest.php</file>
             <file>Unit/Security/Misc/BulkDevicesAndInstallerHardeningTest.php</file>
             <file>Unit/Security/PathTraversal/BulkCliHardeningTest.php</file>
+            <file>Unit/Database/BindSqlValuesStatementTest.php</file>
             <file>Unit/Security/ShellInjection/InputStringSafetyTest.php</file>
             <file>Unit/DataCollection/Poller/PushOutHostFieldColumnTest.php</file>
         </testsuite>

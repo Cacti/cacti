@@ -1444,12 +1444,13 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 			$sql_where
 			ORDER BY gti.position");
 	} else {
-		$hierarchy = db_fetch_assoc("SELECT gt.id AS tree_id, '0' AS id, gt.name AS title, '0' AS host_id, '0' AS site_id,
+		$hierarchy = db_fetch_assoc_prepared("SELECT gt.id AS tree_id, '0' AS id, gt.name AS title, '0' AS host_id, '0' AS site_id,
 			'0' AS local_graph_id, '1' AS host_grouping_type, '' AS hostname, '' AS sitename
 			FROM graph_tree AS gt
 			WHERE enabled='on'
-			AND gt.id IN (" . implode(', ', array_keys($trees)) . ")
-			ORDER BY gt.sequence");
+			AND gt.id IN (" . implode(', ', array_fill(0, cacti_sizeof($trees), '?')) . ")
+			ORDER BY gt.sequence",
+			array_keys($trees));
 	}
 
 	if (read_config_option('auth_method') != 0) {

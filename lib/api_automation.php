@@ -1186,7 +1186,7 @@ function display_matching_trees ($rule_id, $rule_type, $item, $url) {
 	form_hidden_box('page', '1', '');
 
 	/* build magic query, for matching hosts JOIN tables host and host_template */
-	$leaf_type = db_fetch_cell('SELECT leaf_type FROM automation_tree_rules WHERE id=' . $rule_id);
+	$leaf_type = db_fetch_cell_prepared('SELECT leaf_type FROM automation_tree_rules WHERE id = ?', array($rule_id));
 	if ($leaf_type == TREE_ITEM_TYPE_HOST) {
 		$sql_tables = 'FROM host AS h
 			LEFT JOIN host_template AS ht
