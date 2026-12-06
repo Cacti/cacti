@@ -1636,6 +1636,9 @@ INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',1,'pid',NULL,NULL,NU
 INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',2,'tasktype',NULL,NULL,NULL,NULL,'','HASH','');
 INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',3,'taskname',NULL,NULL,NULL,NULL,'','HASH','');
 INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',4,'taskid',NULL,0,NULL,NULL,'','HASH','');
+INSERT INTO `table_indexes` VALUES ('processes',0,'task',1,'tasktype','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('processes',0,'task',2,'taskname','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('processes',0,'task',3,'taskid','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('processes',1,'tasktype',1,'tasktype',NULL,0,NULL,NULL,'','HASH','');
 INSERT INTO `table_indexes` VALUES ('reports',1,'last_started',1,'last_started','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('reports',1,'next_start',1,'next_start','A',0,NULL,NULL,'','BTREE','');

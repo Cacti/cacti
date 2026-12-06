@@ -3290,6 +3290,47 @@ function cacti_process_pid_exists(int $pid) : bool {
 }
 
 /**
+ * Removes registry rows whose process no longer exists on this host.
+ *
+ * A process that is killed, or a host that restarts, leaves its rows behind now
+ * that they are no longer held in memory.
+ *
+ * Only the existence of the pid is tested. cacti_process_still_running() also
+ * compares the target with the calling script, which suits a task checking its
+ * own previous run but would report every other task's process as gone when
+ * called from here. A pid that has been reused by an unrelated program keeps
+ * its row until the task's timeout retires it.
+ *
+ * @return int The number of rows removed.
+ */
+function cacti_process_registry_prune() : int {
+	// without a way to test a pid, every row would look dead
+	if (!function_exists('posix_kill') || !db_table_exists('processes')) {
+		return 0;
+	}
+
+	$removed   = 0;
+	$processes = db_fetch_assoc('SELECT * FROM processes');
+
+	if (cacti_sizeof($processes)) {
+		foreach ($processes as $r) {
+			// a pid this account may not signal still exists
+			if (cacti_process_pid_exists((int) $r['pid'])) {
+				continue;
+			}
+
+			cacti_log(sprintf('NOTE: Removing registered process that is no longer running! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+
+			unregister_process($r['tasktype'], (string) $r['taskname'], (int) $r['taskid'], (int) $r['pid']);
+
+			$removed++;
+		}
+	}
+
+	return $removed;
+}
+
+/**
  * Creates a database-backed mutex for one logical process-registry entry.
  *
  * @param string $tasktype The task type.
@@ -3376,7 +3417,8 @@ function register_process_start(string $tasktype, string $taskname, int $taskid 
  * @return bool True when this process may start.
  */
 function register_process_start_locked(string $tasktype, string $taskname, int $taskid, int $timeout) : bool {
-	$pid = getmypid();
+	$pid        = getmypid();
+	$registered = false;
 
 	$r = db_fetch_row_prepared('SELECT *,
 		IF(UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP(), UNIX_TIMESTAMP(started), 0) AS timeout_exceeded,
@@ -3390,7 +3432,7 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 	if (!cacti_sizeof($r)) {
 		cacti_log(sprintf('NOTE: Registering process! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
-		register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
+		$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
 	} elseif ($r['timeout_exceeded']) {
 		if ($r['pid'] > 0) {
 			if (cacti_process_still_running((int) $r['pid'])) {
@@ -3399,8 +3441,8 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 				cacti_process_kill((int) $r['pid'], SIGTERM);
 			}
 
-			unregister_process($tasktype, $taskname, $taskid);
-			register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
+			unregister_process($tasktype, $taskname, $taskid, (int) $r['pid']);
+			$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
 		} else {
 			// Should never be reached
 			cacti_log(sprintf('ERROR: Failed registering process.  Invalid pid found.  Unable to kill! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $r['pid']), false, 'POLLER');
@@ -3414,11 +3456,15 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 	} else {
 		cacti_log(sprintf('WARNING: Detected process that is exited and did not unregister first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER');
 
-		unregister_process($tasktype, $taskname, $taskid);
-		register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
+		unregister_process($tasktype, $taskname, $taskid, (int) $r['pid']);
+		$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
 	}
 
-	return true;
+	if (!$registered) {
+		cacti_log(sprintf('NOTE: Failed registering process.  Another process registered first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+	}
+
+	return $registered;
 }
 
 /**
@@ -3430,18 +3476,20 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
  * @param int    $pid      Mandatory pid
  * @param int    $timeout  Mandatory timeout
  *
- * @return bool
+ * @return bool True when this process now holds the task, false when another
+ *              process holds it.
  */
 function register_process(string $tasktype, string $taskname, int $taskid, int $pid, int $timeout) : bool {
 	if (!db_table_exists('processes')) {
 		return true;
 	}
 
-	db_execute_prepared('INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
+	db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
 		VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
 		[$tasktype, $taskname, $taskid, $pid, $timeout]);
 
-	return true;
+	// the unique task key lets one insert through when two processes register together
+	return db_affected_rows() > 0;
 }
 
 /**
