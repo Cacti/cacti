@@ -158,6 +158,14 @@ function html_start_box($title, $width, $div, $cell_padding, $align, $add_text, 
 							$classi = 'fa fa-plus';
 						}
 
+						$data = '';
+
+						if (isset($icon['post_url'])) {
+							/* an action that changes state is sent as a POST, not followed as a link */
+							$classo = trim($classo . ' cactiPostAction');
+							$data   = " data-url='" . html_escape($icon['post_url']) . "'";
+						}
+
 						if (isset($icon['href'])) {
 							$href = html_escape($icon['href']);
 						} else {
@@ -170,7 +178,7 @@ function html_start_box($title, $width, $div, $cell_padding, $align, $add_text, 
 							$title = $add_label;
 						}
 
-						print "<span class='cactiFilterAdd' title='" . html_escape($title) . "'><a" . (isset($icon['id']) ? " id='" . html_escape($icon['id']) . "'":'') . " class='" . html_escape($classo) . "' href='$href'><i class='" . html_escape($classi) . "'></i></a></span>";
+						print "<span class='cactiFilterAdd' title='" . html_escape($title) . "'><a" . (isset($icon['id']) ? " id='" . html_escape($icon['id']) . "'":'') . " class='" . html_escape($classo) . "' href='$href'$data><i class='" . html_escape($classi) . "'></i></a></span>"; // NOSONAR each value is passed through html_escape() for its single-quoted attribute, $href and $data included
 					}
 				}
 			} else {

@@ -2356,19 +2356,19 @@ function tree() {
 		array(
 			'href'     => 'tree.php?action=edit',
 			'callback' => true,
-			'title'    => __esc('Add Tree'),
+			'title'    => __('Add Tree'),
 			'class'    => 'fa fa-plus'
 		),
 		array(
 			'id'       => 'sorta_icon',
 			'callback' => true,
-			'title'    => __esc('Sort Trees Ascending'),
+			'title'    => __('Sort Trees Ascending'),
 			'class'    => 'fa fa-sort-alpha-down'
 		),
 		array(
 			'id'       => 'sortd_icon',
 			'callback' => true,
-			'title'    => __esc('Sort Trees Descending'),
+			'title'    => __('Sort Trees Descending'),
 			'class'    => 'fa fa-sort-alpha-up'
 		)
 	);
