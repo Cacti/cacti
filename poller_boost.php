@@ -1227,7 +1227,7 @@ function boost_process_local_data_ids(int $last_id, int $child, mixed $rrdtool_p
 				// a failed lookup is parked for a retry rather than dropped as a removed data source
 				if (!cacti_sizeof($rrd_data)) {
 					$failed_ids[(int) $item['local_data_id']] = (int) $item['local_data_id'];
-					$rrd_data = ['rrd_path' => '', 'rrd_template' => ''];
+					$rrd_data                                 = ['rrd_path' => '', 'rrd_template' => ''];
 				}
 
 				$rrd_tmpl     = $rrd_data['rrd_template'];

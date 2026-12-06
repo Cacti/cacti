@@ -39,7 +39,6 @@ if (PHP_SAPI !== 'cli') {
 define('IN_CACTI_INSTALL', true);
 
 $root = dirname(__DIR__, 3);
-require $root . '/tests/Helpers/FixtureCoverage.php';
 require $root . '/tests/bootstrap-unit.php';
 require_once $root . '/tests/Helpers/FakeMySQLPDO.php';
 require_once CACTI_PATH_BASE . '/install/functions.php';
@@ -74,9 +73,29 @@ if (($argv[1] ?? 'cleanup') === 'no_tables') {
 	$conn->exec('DROP TABLE data_template_data');
 }
 
+// Statement coverage of the upgrade alone, unless a prepended collector already measures this
+// process: covering the whole unit bootstrap would exhaust the memory limit
+$coverage = getenv('CACTI_COVERAGE_FILE');
+$measured = $coverage !== false && $coverage !== '' && function_exists('xdebug_start_code_coverage') && !xdebug_code_coverage_started();
+
+if ($measured) {
+	xdebug_start_code_coverage();
+}
+
 ob_start();
 upgrade_input_data_1_3_0();
 ob_end_clean();
+
+if ($measured) {
+	$files = array_flip([realpath(CACTI_PATH_BASE . '/install/upgrades/1_3_0.php'), realpath(CACTI_PATH_BASE . '/install/functions.php')]);
+	$lines = array_intersect_key(xdebug_get_code_coverage(), $files);
+
+	xdebug_stop_code_coverage();
+
+	file_put_contents($coverage, json_encode(array_map(function ($hits) {
+		return ['lines' => $hits];
+	}, $lines), JSON_THROW_ON_ERROR));
+}
 
 print json_encode([
 	'kept' => $conn->query('SELECT data_template_data_id || ":" || data_input_field_id FROM data_input_data ORDER BY data_template_data_id, data_input_field_id')->fetchAll(PDO::FETCH_COLUMN),
