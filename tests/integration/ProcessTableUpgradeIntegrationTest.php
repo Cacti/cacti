@@ -15,19 +15,22 @@
 /*
  * Issue #9155: the processes table shipped as a MEMORY table keyed on the pid,
  * so two processes could both register one task.  upgrade_processes_table()
- * converts it to InnoDB with a unique task key, register_process() then
- * refuses a second row for a held task, and cacti_process_registry_prune()
- * clears rows left behind by processes that are gone.
+ * converts it to InnoDB with a unique task key and a hostname column,
+ * register_process_start() then refuses a second holder, and
+ * cacti_process_registry_prune() clears rows this host left behind without
+ * touching another host's registrations.
  *
  * These run against a real server because the behaviour under test is the
  * engine's: whether the key builds, which duplicate survives, and whether
  * INSERT IGNORE reports the refused row.
  *
- * Requires a MySQL/MariaDB instance; see BoostArchiveHandoffIntegrationTest.php
- * for the same env vars.  Skips (does not fail) if unreachable.
+ * CACTI_PROCESS_TEST_DSN (falling back to CACTI_TEST_MYSQL_DSN) names a
+ * disposable server; the account needs CREATE DATABASE, and each test creates
+ * and drops its own database.  Skips (does not fail) if unreachable.
  */
 
 require_once __DIR__ . '/../Helpers/UnitStubs.php';
+require_once dirname(__DIR__, 2) . '/include/vendor/autoload.php';
 require_once dirname(__DIR__, 2) . '/lib/database.php';
 require_once dirname(__DIR__, 2) . '/install/functions.php';
 require_once dirname(__DIR__, 2) . '/install/upgrades/1_3_0.php';
@@ -44,20 +47,26 @@ foreach ([
 
 require_once dirname(__DIR__, 2) . '/lib/poller.php';
 
+function processTableServer() : array {
+	return [
+		'dsn'  => getenv('CACTI_PROCESS_TEST_DSN') ?: (getenv('CACTI_TEST_MYSQL_DSN') ?: 'mysql:host=127.0.0.1;port=33061'),
+		'user' => getenv('CACTI_TEST_MYSQL_USER') ?: 'root',
+		'pass' => getenv('CACTI_TEST_MYSQL_PASS') ?: 'root',
+	];
+}
+
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
 
-	$dsn  = getenv('CACTI_TEST_MYSQL_DSN') ?: 'mysql:host=127.0.0.1;port=33061;dbname=cacti_test';
-	$user = getenv('CACTI_TEST_MYSQL_USER') ?: 'root';
-	$pass = getenv('CACTI_TEST_MYSQL_PASS') ?: 'root';
+	$server = processTableServer();
 
 	try {
-		$this->pdo = new PDO($dsn, $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT, PDO::ATTR_TIMEOUT => 3]);
+		$this->pdo = new PDO($server['dsn'], $server['user'], $server['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT, PDO::ATTR_TIMEOUT => 3]);
 	} catch (\PDOException $e) {
 		$this->pdo = null;
-		test()->markTestSkipped('No MySQL/MariaDB test instance reachable at ' . $dsn . ': ' . $e->getMessage());
+		test()->markTestSkipped('No MySQL/MariaDB test instance reachable at ' . $server['dsn'] . ': ' . $e->getMessage());
 
 		return;
 	}
@@ -69,19 +78,22 @@ beforeEach(function () {
 		define('IN_CACTI_INSTALL', 1);
 	}
 
+	$this->database = 'cacti_process_registry_' . getmypid();
+	$this->pdo->exec("DROP DATABASE IF EXISTS `{$this->database}`");
+	$this->pdo->exec("CREATE DATABASE `{$this->database}`");
+	$this->pdo->exec("USE `{$this->database}`");
+
 	$database_hostname = 'unit-test-host';
 	$database_port     = 3306;
-	$database_default  = 'cacti_process_upgrade_test';
+	$database_default  = $this->database;
 
 	$database_sessions["$database_hostname:$database_port:$database_default"] = $this->pdo;
 
 	// db_install_add_cache() stamps install_updated on every statement.
-	$this->pdo->exec('CREATE TABLE IF NOT EXISTS settings (
+	$this->pdo->exec('CREATE TABLE settings (
 		name varchar(50) NOT NULL default \'\',
 		value varchar(2048) NOT NULL default \'\',
 		PRIMARY KEY (name))');
-
-	$this->pdo->exec('DROP TABLE IF EXISTS processes');
 
 	// The table as every existing install has it: in memory, keyed on the pid.
 	$this->pdo->exec("CREATE TABLE processes (
@@ -97,13 +109,20 @@ beforeEach(function () {
 		KEY tasktype (tasktype),
 		KEY id (id)
 	) ENGINE=MEMORY");
+
+	$this->children = [];
 });
 
 afterEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
+	foreach ($this->children ?? [] as $child) {
+		proc_terminate($child);
+		proc_close($child);
+	}
+
 	if (isset($this->pdo) && $this->pdo instanceof PDO) {
-		$this->pdo->exec('DROP TABLE IF EXISTS processes');
+		$this->pdo->exec("DROP DATABASE IF EXISTS `{$this->database}`");
 	}
 
 	[$database_sessions, $database_hostname, $database_port, $database_default] = $this->db_globals;
@@ -124,6 +143,12 @@ function processTableCount(PDO $pdo, string $taskname) : int {
 	return (int) $query->fetchColumn();
 }
 
+function processTableInsert(PDO $pdo, string $taskname, int $pid, string $hostname, int $age = 0) : void {
+	$query = $pdo->prepare('INSERT INTO processes (tasktype, taskname, taskid, pid, hostname, timeout, started, last_update)
+		VALUES (\'test\', ?, 1, ?, ?, 300, NOW() - INTERVAL ? SECOND, NOW())');
+	$query->execute([$taskname, $pid, $hostname, $age]);
+}
+
 test('the upgrade converts the legacy table and keeps the newest duplicate', function () {
 	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
 		return;
@@ -139,26 +164,93 @@ test('the upgrade converts the legacy table and keeps the newest duplicate', fun
 
 	$engine = $this->pdo->query("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = SCHEMA() AND TABLE_NAME = 'processes'")->fetchColumn();
 	$key    = $this->pdo->query("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = SCHEMA() AND TABLE_NAME = 'processes' AND INDEX_NAME = 'task' AND NON_UNIQUE = 0")->fetchColumn();
+	$column = $this->pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = SCHEMA() AND TABLE_NAME = 'processes' AND COLUMN_NAME = 'hostname'")->fetchColumn();
 
 	expect($engine)->toBe('InnoDB')
 		->and((int) $key)->toBe(3)
+		->and((int) $column)->toBe(1)
 		->and($this->pdo->query("SELECT pid FROM processes WHERE taskname = 'duplicated'")->fetchAll(PDO::FETCH_COLUMN))->toBe([102])
 		->and(processTableCount($this->pdo, 'other'))->toBe(1);
 });
 
-test('a second row for a held task is refused once the table is upgraded', function () {
+test('a registration records the host that made it', function () {
 	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
 		return;
 	}
 
 	upgrade_processes_table();
 
-	expect(register_process('test', 'held', 3, getmypid(), 300))->toBeTrue()
-		->and(register_process('test', 'held', 3, getmypid() + 1, 300))->toBeFalse()
-		->and(processTableCount($this->pdo, 'held'))->toBe(1);
+	expect(register_process_start('test', 'mine', 1, 300))->toBeTrue()
+		->and($this->pdo->query("SELECT hostname FROM processes WHERE taskname = 'mine'")->fetchColumn())->toBe(cacti_process_registry_hostname());
 });
 
-test('prune removes rows for exited processes and keeps running ones', function () {
+test('a registration that loses the insert to another node is refused', function () {
+	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
+		return;
+	}
+
+	upgrade_processes_table();
+
+	// Another node inserts the same task inside a transaction this connection
+	// cannot see yet, so the lookup finds no row and the insert has to wait on
+	// the unique key until that node commits.
+	$server = processTableServer();
+	$script = 'list($dsn, $user, $pass, $db) = array_slice($argv, 1);'
+		. '$pdo = new PDO($dsn, $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);'
+		. '$pdo->exec("USE `$db`");'
+		. '$pdo->beginTransaction();'
+		. '$pdo->exec("INSERT INTO processes (tasktype, taskname, taskid, pid, hostname, timeout, started, last_update) VALUES (\'test\', \'contested\', 1, 1, \'other-node\', 300, NOW(), NOW())");'
+		. 'echo "ready\n"; flush(); sleep(1); $pdo->commit();';
+
+	$child = proc_open([PHP_BINARY, '-r', $script, $server['dsn'], $server['user'], $server['pass'], $this->database], [1 => ['pipe', 'w']], $pipes);
+
+	$this->children[] = $child;
+
+	expect(trim((string) fgets($pipes[1])))->toBe('ready')
+		->and(register_process_start('test', 'contested', 1, 300))->toBeFalse()
+		->and($this->pdo->query("SELECT hostname FROM processes WHERE taskname = 'contested'")->fetchAll(PDO::FETCH_COLUMN))->toBe(['other-node']);
+});
+
+test('a live registration on another host blocks a start even when its pid is absent here', function () {
+	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
+		return;
+	}
+
+	upgrade_processes_table();
+
+	processTableInsert($this->pdo, 'remote', processTableExitedPid(), 'other-node');
+
+	expect(register_process_start('test', 'remote', 1, 300))->toBeFalse()
+		->and(is_process_running('test', 'remote', 1))->toBeTrue()
+		->and($this->pdo->query("SELECT hostname FROM processes WHERE taskname = 'remote'")->fetchColumn())->toBe('other-node');
+});
+
+test('a timed-out registration on another host is replaced without signalling its pid here', function () {
+	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
+		return;
+	}
+
+	upgrade_processes_table();
+
+	// A live local process that happens to carry the remote row's pid.
+	$bystander         = proc_open([PHP_BINARY, '-r', 'sleep(30);'], [], $pipes);
+	$this->children[]  = $bystander;
+	$pid               = proc_get_status($bystander)['pid'];
+
+	processTableInsert($this->pdo, 'stale', $pid, 'other-node', 600);
+
+	expect(register_process_start('test', 'stale', 1, 300))->toBeTrue()
+		->and(proc_get_status($bystander)['running'])->toBeTrue()
+		->and($this->pdo->query("SELECT hostname FROM processes WHERE taskname = 'stale'")->fetchColumn())->toBe(cacti_process_registry_hostname());
+
+	processTableInsert($this->pdo, 'swept', $pid, 'other-node', 600);
+
+	expect(timeout_kill_registered_processes('test', 'swept'))->toBeTrue()
+		->and(proc_get_status($bystander)['running'])->toBeTrue()
+		->and(processTableCount($this->pdo, 'swept'))->toBe(0);
+});
+
+test('prune removes only this host\'s rows for exited processes', function () {
 	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
 		return;
 	}
@@ -166,20 +258,25 @@ test('prune removes rows for exited processes and keeps running ones', function 
 	upgrade_processes_table();
 
 	$gone = processTableExitedPid();
+	$host = cacti_process_registry_hostname();
 
-	$this->pdo->exec("INSERT INTO processes (tasktype, taskname, taskid, pid) VALUES
-		('test', 'gone', 1, $gone),
-		('test', 'running', 2, " . getmypid() . ')');
+	processTableInsert($this->pdo, 'gone', $gone, $host);
+	processTableInsert($this->pdo, 'running', getmypid(), $host);
+	processTableInsert($this->pdo, 'remote', $gone, 'other-node');
+	processTableInsert($this->pdo, 'legacy', $gone, '');
 
 	expect(cacti_process_registry_prune())->toBe(1)
 		->and(processTableCount($this->pdo, 'gone'))->toBe(0)
-		->and(processTableCount($this->pdo, 'running'))->toBe(1);
+		->and(processTableCount($this->pdo, 'running'))->toBe(1)
+		->and(processTableCount($this->pdo, 'remote'))->toBe(1)
+		->and(processTableCount($this->pdo, 'legacy'))->toBe(1);
 });
 
-test('a fresh install creates the processes table as InnoDB with the task key', function () {
+test('a fresh install creates the processes table as InnoDB with the task key and host', function () {
 	$schema = file_get_contents(dirname(__DIR__, 2) . '/cacti.sql');
 
 	expect(preg_match('/CREATE TABLE `processes` \(.*?;\n/s', $schema, $match))->toBe(1)
 		->and($match[0])->toContain('UNIQUE KEY `task` (`tasktype`,`taskname`,`taskid`)')
+		->and($match[0])->toContain('`hostname` varchar(100) NOT NULL default \'\'')
 		->and($match[0])->toContain('ENGINE=InnoDB');
 });

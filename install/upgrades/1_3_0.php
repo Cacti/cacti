@@ -774,6 +774,9 @@ function upgrade_processes_table() : void {
 	}
 
 	db_install_add_key('processes', 'UNIQUE', 'task', ['tasktype', 'taskname', 'taskid']);
+
+	// a pid only identifies a process on the host that registered it
+	db_install_add_column('processes', ['name' => 'hostname', 'type' => 'varchar(100)', 'NULL' => false, 'default' => '', 'after' => 'last_update']);
 }
 
 function upgrade_reports() : void {

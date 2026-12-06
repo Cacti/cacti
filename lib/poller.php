@@ -3089,8 +3089,8 @@ function is_process_running(string $tasktype, string $taskname, int $taskid = 0)
 		} else {
 			return 99;
 		}
-	} elseif (cacti_process_still_running((int) $r['pid'])) {
-		// Process Running and fine
+	} elseif (!cacti_process_registry_row_is_local($r) || cacti_process_still_running((int) $r['pid'])) {
+		// Process Running and fine, or held on another host where its pid cannot be checked
 		return true;
 	} else {
 		// Exited process but not unregistered
@@ -3290,10 +3290,54 @@ function cacti_process_pid_exists(int $pid) : bool {
 }
 
 /**
+ * Returns the name this host records against the process registrations it
+ * makes.
+ *
+ * A pid only means something on the host that issued it.  When a poller moves
+ * to another host mid-run, the rows its old host registered must not be read
+ * against the new host's process table.
+ *
+ * @return string The host name, truncated to the width of processes.hostname.
+ */
+function cacti_process_registry_hostname() : string {
+	static $hostname = null;
+
+	if ($hostname === null) {
+		$name     = gethostname();
+		$hostname = substr($name !== false && $name !== '' ? $name : php_uname('n'), 0, 100);
+	}
+
+	return $hostname;
+}
+
+/**
+ * Whether a registry row was registered by this host, so that its pid can be
+ * tested or signalled here.
+ *
+ * Rows written before the hostname column existed carry an empty name and are
+ * treated as local, which is how every row was read before.
+ *
+ * @param array $r A row from the processes table.
+ *
+ * @return bool True when the row's pid belongs to this host.
+ */
+function cacti_process_registry_row_is_local(array $r) : bool {
+	$hostname = (string) ($r['hostname'] ?? '');
+
+	return $hostname === '' || $hostname === cacti_process_registry_hostname();
+}
+
+/**
  * Removes registry rows whose process no longer exists on this host.
  *
  * A process that is killed, or a host that restarts, leaves its rows behind now
  * that they are no longer held in memory.
+ *
+ * Only rows this host registered are examined.  A row from another host names
+ * a pid in that host's process table, and testing it here would remove the
+ * registration of a task still running there.  Rows without a host name, from
+ * before the column existed, are left to their task's timeout for the same
+ * reason.
  *
  * Only the existence of the pid is tested. cacti_process_still_running() also
  * compares the target with the calling script, which suits a task checking its
@@ -3305,12 +3349,15 @@ function cacti_process_pid_exists(int $pid) : bool {
  */
 function cacti_process_registry_prune() : int {
 	// without a way to test a pid, every row would look dead
-	if (!function_exists('posix_kill') || !db_table_exists('processes')) {
+	if (!function_exists('posix_kill') || !db_table_exists('processes') || !db_column_exists('processes', 'hostname')) {
 		return 0;
 	}
 
 	$removed   = 0;
-	$processes = db_fetch_assoc('SELECT * FROM processes');
+	$processes = db_fetch_assoc_prepared('SELECT *
+		FROM processes
+		WHERE hostname = ?',
+		[cacti_process_registry_hostname()]);
 
 	if (is_array($processes)) {
 		foreach ($processes as $r) {
@@ -3435,7 +3482,9 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 		$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
 	} elseif ($r['timeout_exceeded']) {
 		if ($r['pid'] > 0) {
-			if (cacti_process_still_running((int) $r['pid'])) {
+			if (!cacti_process_registry_row_is_local($r)) {
+				cacti_log(sprintf('WARNING: Retiring timed-out process registered on another host without signalling it! (%s, %s, %s, Process %s, Host %s)', $tasktype, $taskname, $taskid, $r['pid'], $r['hostname']), false, 'POLLER');
+			} elseif (cacti_process_still_running((int) $r['pid'])) {
 				cacti_log(sprintf('ERROR: Process being killed due to timeout! (%s, %s, %s, Process %s, Time %s, Timeout %s, Timestamp %s)', $tasktype, $taskname, $taskid, $r['pid'], $r['timeout_exceeded'], $r['timeout'], $r['current_timestamp']), false, 'POLLER');
 
 				cacti_process_kill((int) $r['pid'], SIGTERM);
@@ -3449,6 +3498,10 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 
 			return false;
 		}
+	} elseif (!cacti_process_registry_row_is_local($r)) {
+		cacti_log(sprintf('NOTE: Failed registering process.  Process is registered on another host and has not timed out! (%s, %s, %s, %s, Host %s)', $tasktype, $taskname, $taskid, $pid, $r['hostname']), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+
+		return false;
 	} elseif (cacti_process_still_running((int) $r['pid'])) {
 		cacti_log(sprintf('NOTE: Failed registering process.  Old process still running and has not timed out! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
@@ -3484,9 +3537,15 @@ function register_process(string $tasktype, string $taskname, int $taskid, int $
 		return true;
 	}
 
-	db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
-		VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
-		[$tasktype, $taskname, $taskid, $pid, $timeout]);
+	if (db_column_exists('processes', 'hostname')) {
+		db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, hostname, timeout, started, last_update)
+			VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())',
+			[$tasktype, $taskname, $taskid, $pid, cacti_process_registry_hostname(), $timeout]);
+	} else {
+		db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
+			VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
+			[$tasktype, $taskname, $taskid, $pid, $timeout]);
+	}
 
 	// the unique task key lets one insert through when two processes register together
 	return db_affected_rows() > 0;
@@ -3595,7 +3654,9 @@ function timeout_kill_registered_processes(string $tasktype = '', string $taskna
 
 	if (cacti_sizeof($processes)) {
 		foreach ($processes as $r) {
-			if (cacti_process_still_running((int) $r['pid'])) {
+			if (!cacti_process_registry_row_is_local($r)) {
+				cacti_log(sprintf('ERROR: Process registered on another host timed out and was not signalled! (%s, %s, %s, %s, Host %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid'], $r['hostname']), false, 'POLLER');
+			} elseif (cacti_process_still_running((int) $r['pid'])) {
 				cacti_log(sprintf('ERROR: Process killed due to timeout! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']), false, 'POLLER');
 				cacti_process_kill((int) $r['pid'], SIGTERM);
 			} else {
