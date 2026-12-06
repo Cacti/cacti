@@ -287,7 +287,7 @@ function manager_edit() {
 			} else {
 				print "<li class='subTab'><a " . (($tab_short_name == get_request_var('tab')) ? "class='selected'" : '') .
 					" href='" . html_escape($config['url_path'] .
-					'managers.php?action=edit&id=' . (int) get_request_var('id') .
+					'managers.php?action=edit&id=' . (int) get_filter_request_var('id') .
 					'&tab=' . $tab_short_name) .
 					"'>" . $tabs_manager_edit[$tab_short_name] . '</a></li>';
 			}
@@ -586,7 +586,7 @@ function manager_notifications($id, $header_label) {
 	}
 
 	?>
-	<input type='hidden' name='id' value='<?php print (int) get_request_var('id'); ?>'>
+	<input type='hidden' name='id' value='<?php print (int) get_filter_request_var('id'); ?>'>
 	<?php
 
 	html_end_box(false);
@@ -680,7 +680,7 @@ function manager_logs($id, $header_label) {
 	function applyFilter(objForm) {
 		strURL  = '?header=false&severity=' + $('#severity').val();
 		strURL += '&filter=' + $('#filter').val();
-		strURL += '&action=edit&tab=logs&id=<?php print (int) get_request_var('id'); ?>';
+		strURL += '&action=edit&tab=logs&id=<?php print (int) get_filter_request_var('id'); ?>';
 		loadPageNoHeader(strURL);
 	}
 
@@ -767,7 +767,7 @@ function manager_logs($id, $header_label) {
 				</table>
 				<input type='hidden' name='action' value='edit'>
 				<input type='hidden' name='tab' value='logs'>
-				<input type='hidden' id='id' value='<?php print (int) get_request_var('id'); ?>'>
+				<input type='hidden' id='id' value='<?php print (int) get_filter_request_var('id'); ?>'>
 			</form>
 		</td>
 	</tr>
