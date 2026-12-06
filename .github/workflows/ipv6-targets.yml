@@ -1,0 +1,46 @@
+name: IPv6 targets and redirect host tests
+on:
+  pull_request:
+    branches: ['1.2.31']
+    paths:
+      - '.github/workflows/ipv6-targets.yml'
+      - 'lib/data_query.php'
+      - 'lib/functions.php'
+      - 'lib/html_utility.php'
+      - 'lib/snmp.php'
+      - 'remote_agent.php'
+      - 'tests/Helpers/SourceSlice.php'
+      - 'tests/Unit/Core/Ipv6TargetsTest.php'
+      - 'tests/Unit/Security/RedirectHostIpv6Test.php'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.4']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, intl, json, gmp, sockets
+          coverage: none
+      - name: Install Pest test runner
+        working-directory: tests
+        run: composer install --no-interaction --prefer-dist
+      # one file per run: older Pest releases take a single path
+      - name: Run the IPv6 target tests
+        working-directory: tests
+        run: vendor/bin/pest --bootstrap bootstrap-unit.php Unit/Core/Ipv6TargetsTest.php
+      - name: Run the redirect host tests
+        working-directory: tests
+        run: vendor/bin/pest --bootstrap bootstrap-unit.php Unit/Security/RedirectHostIpv6Test.php
