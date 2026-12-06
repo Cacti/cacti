@@ -45,11 +45,6 @@ function db_fetch_assoc_prepared($sql, $params = []) : array|false {
 		return $scenario === 'fanout' || $scenario === 'fanout-orphan' ? [['keyname' => '1_value', 'data_source_name' => 'in,out']] : [['keyname' => '1_in', 'data_source_name' => 'in'], ['keyname' => '1_out', 'data_source_name' => 'out']];
 	}
 
-	// The Stream sources' unused fields are a separate lookup; these scenarios have none
-	if ($params === [DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY]) {
-		return [];
-	}
-
 	if (str_contains($sql, 'FROM data_template_rrd') || str_contains($sql, 'FROM data_input AS di')) {
 		$state['source_queries'] = ($state['source_queries'] ?? 0) + 1;
 
