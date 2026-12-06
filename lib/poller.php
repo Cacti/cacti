@@ -1090,14 +1090,27 @@ function cache_in_path($path, $type, $recursive = true) {
 	global $config;
 
 	if (is_dir($path)) {
-		$curr_md5      = md5sum_path($path, $recursive);
+		$curr_md5 = md5sum_path($path, $recursive);
+
+		if ($curr_md5 === false) {
+			return;
+		}
+
 		$settings_path = "md5dirsum_$type";
 		$last_md5      = read_config_option($settings_path);
 
 		if (empty($last_md5) || $last_md5 != $curr_md5) {
 			cacti_log('Type:' . $type . ', Path:' . $path . ', Last MD5:' . $last_md5 . ', Curr MD5:' . $curr_md5, false, 'REPLICATE', POLLER_VERBOSITY_MEDIUM);
 			cacti_log("NOTE: Detecting Resource Change.  Updating Resource Cache for '$path'", false, 'REPLICATE');
-			update_db_from_path($path, $type, $recursive);
+
+			/**
+			 * An entry whose save fails is logged and skipped, and the marker is
+			 * held back so the next scan retries it.  The retry is cheap: files
+			 * whose cached checksum already matches are not written again.
+			 */
+			if (!update_db_from_path($path, $type, $recursive)) {
+				return;
+			}
 		}
 
 		set_config_option($settings_path, $curr_md5);
@@ -1159,7 +1172,7 @@ function cache_in_path($path, $type, $recursive = true) {
  * @param  (string) $type      - The patch types being cached
  * @param  (bool)   $recursive - Should the path be scanned recursively
  *
- * @return (void)
+ * @return (bool) false when an entry must be retried on the next scan
  */
 function update_db_from_path($path, $type, $recursive = true) {
 	global $config;
@@ -1169,13 +1182,22 @@ function update_db_from_path($path, $type, $recursive = true) {
 	if (is_dir($path)) {
 		$pobject = dir($path);
 
+		// md5sum_path() leaves a directory it cannot open out of the checksum, so skip it here too.
+		if ($pobject === false) {
+			cacti_log("WARNING: Unable to open directory '$path' for the resource cache", false, 'REPLICATE');
+
+			return true;
+		}
+
+		$success = true;
+
 		while (($entry = $pobject->read()) !== false) {
 			if (!should_ignore_from_replication($entry)) {
 				$spath = ltrim(trim(str_replace($config['base_path'], '', $path), '/ \\') . '/' . $entry, '/ \\');
 
 				if (is_dir($path . DIRECTORY_SEPARATOR . $entry)) {
-					if ($recursive) {
-						update_db_from_path($path . DIRECTORY_SEPARATOR . $entry, $type, $recursive);
+					if ($recursive && !update_db_from_path($path . DIRECTORY_SEPARATOR . $entry, $type, true)) {
+						$success = false;
 					}
 				} elseif (basename($spath) == 'config.php' && strpos($path, 'plugins') === false) {
 					// Don't cache Cacti's config.php
@@ -1195,29 +1217,16 @@ function update_db_from_path($path, $type, $recursive = true) {
 						continue;
 					}
 
-					$entry_path = $path . DIRECTORY_SEPARATOR . $entry;
-					$attributes = fileperms($entry_path);
-					$attributes = empty($attributes) ? 33188 : $attributes;
-
-					$save         = array();
-					$save['path'] = $spath;
-					$save['id']   = db_fetch_cell_prepared('SELECT id
-						FROM poller_resource_cache
-						WHERE `path` = ?',
-						array($save['path']));
-
-					$save['resource_type'] = $type;
-					$save['md5sum']        = md5_file($entry_path);
-					$save['update_time']   = date('Y-m-d H:i:s');
-					$save['attributes']    = $attributes;
-					$save['contents']      = base64_encode(file_get_contents($entry_path));
-
-					sql_save($save, 'poller_resource_cache');
+					if (!poller_cache_resource_file($path . DIRECTORY_SEPARATOR . $entry, $spath, $type)) {
+						$success = false;
+					}
 				}
 			}
 		}
 
 		$pobject->close();
+
+		return $success;
 	} else {
 		if (!should_ignore_from_replication($path)) {
 			$pathinfo = pathinfo($path);
@@ -1231,27 +1240,69 @@ function update_db_from_path($path, $type, $recursive = true) {
 			if (array_search($extension, $excluded_extensions, true) === false) {
 				$spath = ltrim(trim(str_replace($config['base_path'], '', $path), '/ \\'), '/ \\');
 
-				$attributes = fileperms($path);
-				$attributes = empty($attributes) ? 33188 : $attributes;
-
-				$save         = array();
-				$save['path'] = $spath;
-
-				$save['id']   = db_fetch_cell_prepared('SELECT id
-					FROM poller_resource_cache
-					WHERE `path` = ?',
-					array($save['path']));
-
-				$save['resource_type'] = $type;
-				$save['md5sum']        = md5_file($path);
-				$save['update_time']   = date('Y-m-d H:i:s');
-				$save['attributes']    = $attributes;
-				$save['contents']      = base64_encode(file_get_contents($path));
-
-				sql_save($save, 'poller_resource_cache');
+				return poller_cache_resource_file($path, $spath, $type);
 			}
 		}
 	}
+
+	return true;
+}
+
+/**
+ * poller_cache_resource_file - store one resource and its checksum from the
+ *   same read.  An entry that is not readable is logged and skipped;
+ *   md5sum_path() leaves it out of the directory checksum too, so it is cached
+ *   once the checksum changes when it becomes readable.  A row whose checksum
+ *   and permissions already match is not written again.
+ *
+ * @param  (string) $path          - The file to store
+ * @param  (string) $relative_path - The path of the file below the Cacti base path
+ * @param  (string) $type          - The resource type being cached
+ *
+ * @return (bool) false when the entry must be retried on the next scan
+ */
+function poller_cache_resource_file($path, $relative_path, $type) {
+	if (!is_readable($path)) {
+		cacti_log("WARNING: Unable to read '$path' into the resource cache", false, 'REPLICATE');
+
+		return true;
+	}
+
+	$contents = file_get_contents($path);
+
+	if ($contents === false) {
+		cacti_log("WARNING: Unable to read '$path' into the resource cache", false, 'REPLICATE');
+
+		return false;
+	}
+
+	$md5sum = md5($contents); // NOSONAR: change-detection checksum of the file contents, not a security control
+
+	$attributes = fileperms($path) ?: 33188;
+
+	$cached = db_fetch_row_prepared('SELECT md5sum, attributes
+		FROM poller_resource_cache
+		WHERE `path` = ?',
+		array($relative_path));
+
+	if (is_array($cached) && isset($cached['md5sum']) && $cached['md5sum'] === $md5sum && (int) $cached['attributes'] === $attributes) {
+		return true;
+	}
+
+	$saved = db_execute_prepared('INSERT INTO poller_resource_cache
+		(path, resource_type, md5sum, update_time, attributes, contents)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE resource_type = VALUES(resource_type), md5sum = VALUES(md5sum),
+			update_time = VALUES(update_time), attributes = VALUES(attributes), contents = VALUES(contents)',
+		array($relative_path, $type, $md5sum, date('Y-m-d H:i:s'), $attributes, base64_encode($contents)),
+		true
+	) !== false;
+
+	if (!$saved) {
+		cacti_log("WARNING: Unable to save '$path' into the resource cache", false, 'REPLICATE');
+	}
+
+	return $saved;
 }
 
 /**
@@ -1383,7 +1434,12 @@ function resource_cache_out($type, $path) {
 
 		if (cacti_sizeof($entries)) {
 			foreach ($entries as $e) {
-				if (should_ignore_from_replication($e['path'])) {
+				if ($e['path'] === null || $e['path'] === '' || should_ignore_from_replication($e['path'])) {
+					continue;
+				}
+
+				// Earlier releases stored unreadable source files with an empty checksum and no contents.
+				if ($e['md5sum'] === null || $e['md5sum'] === '') {
 					continue;
 				}
 
@@ -1416,10 +1472,17 @@ function resource_cache_out($type, $path) {
 
 						$extension = substr((string) strrchr($e['path'], '.'), 1);
 						$exit      = -1;
-						$contents  = base64_decode(db_fetch_cell_prepared('SELECT contents
+						$encoded   = db_fetch_cell_prepared('SELECT contents
 							FROM poller_resource_cache
 							WHERE id = ?',
-							[$e['id']], '', true, $remote_db_cnn_id));
+							[$e['id']], '', true, $remote_db_cnn_id);
+						$contents = is_string($encoded) ? base64_decode($encoded, true) : false;
+
+						if ($contents === false || md5($contents) !== $e['md5sum']) { // NOSONAR: content checksum, not a security control
+							cacti_log("WARNING: Unable to verify cached contents for '$mypath'", false, 'REPLICATE');
+
+							continue;
+						}
 
 						/* if the file type is PHP check syntax */
 						if ($extension == 'php' && $contents != '') {
@@ -1513,6 +1576,10 @@ function md5sum_path($path, $recursive = true) {
     $filemd5s = array();
     $pobject = dir($path);
 
+	if ($pobject === false) {
+		return false;
+	}
+
 	$excluded_extensions = array('tar', 'gz', 'zip', 'tgz', 'ttf', 'z', 'exe', 'pack', 'swp', 'swo');
 
     while (($entry = $pobject->read()) !== false) {
@@ -1529,15 +1596,25 @@ function md5sum_path($path, $recursive = true) {
 				continue;
 			}
 
+			// An entry that cannot be read is logged and left out of the checksum, so it cannot stop the rest of the tree from replicating.
 			if (is_dir($path . DIRECTORY_SEPARATOR . $entry) && $recursive) {
-				$filemd5s[] = md5sum_path($path . DIRECTORY_SEPARATOR. $entry, $recursive);
+				$hash = md5sum_path($path . DIRECTORY_SEPARATOR . $entry, $recursive);
 			} elseif (is_dir($path . DIRECTORY_SEPARATOR . $entry)) {
 				// Ignore directories who are not recursive
+				continue;
 			} elseif (is_readable($path . DIRECTORY_SEPARATOR . $entry)) {
-				$filemd5s[] = md5_file($path . DIRECTORY_SEPARATOR . $entry);
+				$hash = md5_file($path . DIRECTORY_SEPARATOR . $entry);
 			} else {
 				cacti_log('WARNING: Unable to read file \'' . $path . DIRECTORY_SEPARATOR . $entry . '\' into Cacti resource cache.', false, 'REPLICATE');
+				continue;
 			}
+
+			if ($hash === false) {
+				cacti_log('WARNING: Unable to calculate resource checksum for \'' . $path . DIRECTORY_SEPARATOR . $entry . '\'.', false, 'REPLICATE');
+				continue;
+			}
+
+			$filemd5s[] = $hash;
          }
     }
 
@@ -1772,8 +1849,13 @@ function replicate_out($remote_poller_id = 1, $class = 'all') {
 		$data = db_fetch_assoc('SELECT * FROM user_auth_group_realm');
 		replicate_out_table($rcnn_id, $data, 'user_auth_group_realm', $remote_poller_id);
 
+		// An empty result clears the collector table. Preserve it when the source read fails.
 		$data = db_fetch_assoc('SELECT * FROM user_auth_perms');
-		replicate_out_table($rcnn_id, $data, 'user_auth_perms', $remote_poller_id);
+		if (is_array($data)) {
+			replicate_out_table($rcnn_id, $data, 'user_auth_perms', $remote_poller_id);
+		} else {
+			cacti_log('WARNING: Unable to read user_auth_perms, not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+		}
 
 		$data = db_fetch_assoc('SELECT * FROM user_auth_realm');
 		replicate_out_table($rcnn_id, $data, 'user_auth_realm', $remote_poller_id);
@@ -1970,6 +2052,13 @@ function replicate_out($remote_poller_id = 1, $class = 'all') {
  * @return (void)
  */
 function replicate_out_table($conn, &$data, $table, $remote_poller_id, $truncate = true, $exclude = false, $level = POLLER_VERBOSITY_NONE) {
+	/* an empty result clears the remote table below; a failed read must not */
+	if (!is_array($data)) {
+		cacti_log('WARNING: Unable to read ' . $table . ', not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+		return;
+	}
+
 	// Get the create table syntax just in case
 	$create_table = db_fetch_row("SHOW CREATE TABLE `$table`");
 
@@ -2776,6 +2865,132 @@ function cacti_process_still_running($pid) : bool {
 }
 
 /**
+ * Read the engine of the processes table and whether it has the unique task key, in one query
+ * and without the process-local schema cache.
+ *
+ * @return array The engine name and the number of columns in the task key, or an empty array
+ *   when the table cannot be read.
+ */
+function cacti_process_registry_table_state() {
+	$state = db_fetch_row("SELECT t.ENGINE AS engine,
+		(SELECT COUNT(*)
+			FROM information_schema.STATISTICS AS s
+			WHERE s.TABLE_SCHEMA = t.TABLE_SCHEMA
+			AND s.TABLE_NAME = t.TABLE_NAME
+			AND s.INDEX_NAME = 'task'
+			AND s.NON_UNIQUE = 0) AS task_key
+		FROM information_schema.TABLES AS t
+		WHERE t.TABLE_SCHEMA = SCHEMA()
+		AND t.TABLE_NAME = 'processes'");
+
+	return cacti_sizeof($state) ? $state : array();
+}
+
+/**
+ * Make sure only one row can exist per task and that the registry is replicated on a database
+ * cluster. The table shipped as a MEMORY table keyed on the pid, so two processes could both
+ * register one task, and each node of a cluster kept its own copy. The table is converted here,
+ * from the registration path, and not by an upgrade step. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @return bool True when the table is InnoDB and has the unique task key.
+ */
+function cacti_process_registry_ensure_table() {
+	static $ready = null;
+
+	if ($ready !== null) {
+		return $ready;
+	}
+
+	$state = cacti_process_registry_table_state();
+
+	if (!cacti_sizeof($state)) {
+		return false;
+	}
+
+	$needs_engine = strcasecmp((string) $state['engine'], 'InnoDB') != 0;
+	$needs_key    = $state['task_key'] == 0;
+
+	if (!$needs_engine && !$needs_key) {
+		$ready = true;
+
+		return true;
+	}
+
+	$changes = array();
+
+	if ($needs_engine) {
+		$changes[] = 'ENGINE=InnoDB';
+	}
+
+	if ($needs_key) {
+		/* the key cannot be added while two rows describe one task; keep the newest */
+		db_execute('DELETE older
+			FROM processes AS older
+			INNER JOIN processes AS newer
+			ON older.tasktype = newer.tasktype
+			AND older.taskname = newer.taskname
+			AND older.taskid = newer.taskid
+			AND older.id < newer.id', false);
+
+		$changes[] = 'ADD UNIQUE KEY `task` (`tasktype`, `taskname`, `taskid`)';
+	}
+
+	/* another process may be making the same change; judge by the result, not the return */
+	db_execute('ALTER TABLE processes ' . implode(', ', $changes), false);
+
+	$state = cacti_process_registry_table_state();
+	$ready = cacti_sizeof($state) && strcasecmp((string) $state['engine'], 'InnoDB') == 0 && $state['task_key'] > 0;
+
+	if ($ready) {
+		cacti_log('NOTE: Process registry table converted to InnoDB with a unique task key', false, 'POLLER');
+	} else {
+		cacti_log('WARNING: Unable to convert the process registry table to InnoDB with a unique task key.  Two processes may register the same task.', false, 'POLLER');
+	}
+
+	return $ready;
+}
+
+/**
+ * Remove registry rows whose process no longer exists on this host. A process that is killed, or
+ * a host that restarts, leaves its rows behind now that they are no longer held in memory.
+ *
+ * Only the existence of the pid is tested. cacti_process_still_running() also compares the
+ * target with the calling script, which suits a task checking its own previous run but would
+ * report every other task's process as gone when called from here. A pid that has been reused
+ * by an unrelated program keeps its row until the task's timeout retires it. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @return int The number of rows removed.
+ */
+function cacti_process_registry_prune() {
+	/* without a way to test a pid, every row would look dead */
+	if (!function_exists('posix_kill') || !db_table_exists('processes')) {
+		return 0;
+	}
+
+	$removed   = 0;
+	$processes = db_fetch_assoc('SELECT * FROM processes');
+
+	if (cacti_sizeof($processes)) {
+		foreach ($processes as $r) {
+			/* a pid this account may not signal still exists */
+			if (cacti_process_signalable($r['pid'])) {
+				continue;
+			}
+
+			cacti_log(sprintf('NOTE: Removing registered process that is no longer running! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], cacti_process_pid_for_log($r['pid'])), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+
+			unregister_process($r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']);
+
+			$removed++;
+		}
+	}
+
+	return $removed;
+}
+
+/**
  * cacti_process_signalable - determine whether a stored PID exists and falls
  *   within valid pid_t bounds.
  *
@@ -2861,6 +3076,8 @@ function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 30
 		return true;
 	}
 
+	cacti_process_registry_ensure_table();
+
 	$r = db_fetch_row_prepared('SELECT *,
 		IF(UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP(), UNIX_TIMESTAMP(started), 0) AS timeout_exceeded,
 		UNIX_TIMESTAMP() AS `current_timestamp`
@@ -2873,7 +3090,7 @@ function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 30
 	if (!cacti_sizeof($r)) {
 		cacti_log(sprintf('NOTE: Registering process! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
-		register_process($tasktype, $taskname, $taskid, $pid, $timeout);
+		$registered = register_process($tasktype, $taskname, $taskid, $pid, $timeout);
 	} elseif ($r['timeout_exceeded']) {
 		$timeout_pid        = $r['pid'];
 		$logged_timeout_pid = cacti_process_pid_for_log($timeout_pid);
@@ -2881,8 +3098,8 @@ function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 30
 		if (is_system_pid($timeout_pid)) {
 			cacti_log(sprintf('WARNING: Refusing to kill registered process with a reserved system PID! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $logged_timeout_pid), false, 'POLLER');
 
-			unregister_process($tasktype, $taskname, $taskid);
-			register_process($tasktype, $taskname, $taskid, $pid, $timeout);
+			unregister_process($tasktype, $taskname, $taskid, $r['pid']);
+			$registered = register_process($tasktype, $taskname, $taskid, $pid, $timeout);
 		} elseif ($timeout_pid > 0) {
 			if (cacti_process_still_running($timeout_pid)) {
 				cacti_log(sprintf('ERROR: Process being killed due to timeout! (%s, %s, %s, Process %s, Time %s, Timeout %s, Timestamp %s)', $tasktype, $taskname, $taskid, $logged_timeout_pid, $r['timeout_exceeded'], $r['timeout'], $r['current_timestamp']), false, 'POLLER');
@@ -2890,8 +3107,8 @@ function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 30
 				cacti_process_kill($timeout_pid);
 			}
 
-			unregister_process($tasktype, $taskname, $taskid);
-			register_process($tasktype, $taskname, $taskid, $pid, $timeout);
+			unregister_process($tasktype, $taskname, $taskid, $r['pid']);
+			$registered = register_process($tasktype, $taskname, $taskid, $pid, $timeout);
 		} else {
 			// Should never be reached
 			cacti_log(sprintf('ERROR: Failed registering process.  Invalid pid found.  Unable to kill! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $logged_timeout_pid), false, 'POLLER');
@@ -2905,11 +3122,15 @@ function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 30
 	} else {
 		cacti_log(sprintf('WARNING: Detected process that is exited and did not unregister first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER');
 
-		unregister_process($tasktype, $taskname, $taskid);
-		register_process($tasktype, $taskname, $taskid, $pid, $timeout);
+		unregister_process($tasktype, $taskname, $taskid, $r['pid']);
+		$registered = register_process($tasktype, $taskname, $taskid, $pid, $timeout);
 	}
 
-	return true;
+	if (!$registered) {
+		cacti_log(sprintf('NOTE: Failed registering process.  Another process registered first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+	}
+
+	return $registered;
 }
 
 /**
@@ -2921,16 +3142,19 @@ function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 30
  * @param  (int)    $pid       - Mandatory pid
  * @param  (int)    $timeout   - Mandatory timeout
  *
- * @return (void)
+ * @return bool True when this process now holds the task, false when another process holds it.
  */
 function register_process($tasktype, $taskname, $taskid, $pid, $timeout) {
 	if (!db_table_exists('processes')) {
 		return true;
 	}
 
-	db_execute_prepared('INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
+	db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
 		VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
 		array($tasktype, $taskname, $taskid, $pid, $timeout));
+
+	/* the unique task key lets one insert through when two processes register together */
+	return db_affected_rows() > 0;
 }
 
 /**
