@@ -1170,10 +1170,36 @@ function snmp_format_agent($hostname, $port) : string {
  * @return string The formatted target string
  */
 function snmp_format_target($hostname, $port) {
-	if (strpos($hostname, ':') !== false) {
-		/* IPv6: force udp6: transport and bracket-encapsulate */
-		$clean = str_replace(array('[', ']'), '', $hostname);
+	$hostname = trim((string) $hostname);
+	$port     = (int) $port;
 
+	if (preg_match('/^(udp6?|tcp6?|unix):(.*)$/i', $hostname, $m)) {
+		$transport = $m[1];
+		$addr      = $m[2];
+
+		if (stripos($transport, 'unix') === 0) {
+			return cacti_escapeshellarg($hostname);
+		}
+
+		$addr_base = (strpos($addr, '%') !== false) ? explode('%', $addr, 2)[0] : $addr;
+		if (filter_var(trim($addr_base, '[]'), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			if (preg_match('/\]:\d+$/', $addr)) {
+				return cacti_escapeshellarg($hostname);
+			}
+
+			return cacti_escapeshellarg($transport . ':[' . trim($addr, '[]') . ']:' . $port);
+		}
+
+		if (preg_match('/:\d+$/', $addr) || $port === 161) {
+			return cacti_escapeshellarg($hostname);
+		}
+
+		return cacti_escapeshellarg($hostname . ':' . $port);
+	}
+
+	$clean     = str_replace(array('[', ']'), '', $hostname);
+	$ip_only   = (strpos($clean, '%') !== false) ? explode('%', $clean, 2)[0] : $clean;
+	if (filter_var($ip_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return cacti_escapeshellarg('udp6:[' . $clean . ']:' . $port);
 	}
 
