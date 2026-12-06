@@ -16,7 +16,6 @@
 declare(strict_types = 1);
 
 use Cacti\Console\CactiApplication;
-use Cacti\Console\Input\RawArgvInput;
 
 $root     = dirname(__DIR__);
 $autoload = $root . '/include/vendor/autoload.php';
@@ -31,6 +30,4 @@ if (!is_file($autoload)) {
 
 require $autoload;
 
-$application = new CactiApplication($root);
-
-exit($application->run(new RawArgvInput()));
+exit(CactiApplication::create($root)->run($_SERVER['argv']));

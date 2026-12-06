@@ -1,0 +1,1 @@
+Replace Symfony Console in bin/cacti with Cacti's own console component under lib/Console, and give add_device.php, rebuild_poller_cache.php and poller.php -q and --verbose, documented exit codes, and table output for the add_device.php lists
