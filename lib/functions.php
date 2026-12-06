@@ -7026,12 +7026,17 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 				// get content id and create attachment
 				$cid = getmypid() . '_' . $i . '@' . 'localhost';
 
-				if (empty($attachment['filename']) && file_exists($attachment['attachment'])) {
+				// The attachment is either a path or the data itself, such as a
+				// rendered graph.  Data containing a NUL byte cannot be a path, and
+				// PHP 8.6 file functions throw a ValueError when given one.
+				$may_be_path = !str_contains($attachment['attachment'], "\0");
+
+				if (empty($attachment['filename']) && $may_be_path && file_exists($attachment['attachment'])) {
 					$attachment['filename'] = $attachment['attachment'];
 				}
 
 				$mime_type   = $attachment['mime_type'] ?: null;
-				$is_file     = !empty($attachment['attachment']) && @is_file($attachment['attachment']);
+				$is_file     = $may_be_path && @is_file($attachment['attachment']);
 				$want_inline = ($attachment['inline'] === 'inline');
 
 				// Graph mode defaults to inline with a Content-ID so <img src="cid:…"> works.
