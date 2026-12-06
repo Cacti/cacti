@@ -97,6 +97,9 @@ if (!$force) {
 	}
 }
 
+// Remove process registry rows whose process is no longer running
+cacti_process_registry_prune();
+
 if ($config['poller_id'] == 1) {
 	rrdfile_purge($force);
 
