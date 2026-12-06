@@ -2679,10 +2679,12 @@ CREATE TABLE `processes` (
   `timeout` int(10) unsigned default 300,
   `started` timestamp NOT NULL default current_timestamp(),
   `last_update` timestamp NOT NULL default '0000-00-00 00:00:00',
+  `hostname` varchar(100) NOT NULL default '',
   PRIMARY KEY (`pid`,`tasktype`,`taskname`,`taskid`),
+  UNIQUE KEY `task` (`tasktype`,`taskname`,`taskid`),
   KEY `tasktype` (`tasktype`),
   KEY `id` (`id`)
-) ENGINE=MEMORY COMMENT='Stores Process Status for Cacti Background Processes';
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Stores Process Status for Cacti Background Processes';
 
 --
 -- Table structure for table `process_locks`

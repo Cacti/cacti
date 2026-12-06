@@ -999,6 +999,7 @@ INSERT INTO `table_columns` VALUES ('processes',5,'taskid','int(10) unsigned','N
 INSERT INTO `table_columns` VALUES ('processes',6,'timeout','int(10) unsigned','YES','','300','');
 INSERT INTO `table_columns` VALUES ('processes',7,'started','timestamp','NO','','current_timestamp()','');
 INSERT INTO `table_columns` VALUES ('processes',8,'last_update','timestamp','NO','','0000-00-00 00:00:00','');
+INSERT INTO `table_columns` VALUES ('processes',9,'hostname','varchar(100)','NO','','','');
 INSERT INTO `table_columns` VALUES ('reports',1,'id','mediumint(8) unsigned','NO','PRI',NULL,'auto_increment');
 INSERT INTO `table_columns` VALUES ('reports',2,'user_id','mediumint(8) unsigned','NO','','0','');
 INSERT INTO `table_columns` VALUES ('reports',3,'name','varchar(100)','NO','','','');
@@ -1636,6 +1637,9 @@ INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',1,'pid',NULL,NULL,NU
 INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',2,'tasktype',NULL,NULL,NULL,NULL,'','HASH','');
 INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',3,'taskname',NULL,NULL,NULL,NULL,'','HASH','');
 INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',4,'taskid',NULL,0,NULL,NULL,'','HASH','');
+INSERT INTO `table_indexes` VALUES ('processes',0,'task',1,'tasktype','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('processes',0,'task',2,'taskname','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('processes',0,'task',3,'taskid','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('processes',1,'tasktype',1,'tasktype',NULL,0,NULL,NULL,'','HASH','');
 INSERT INTO `table_indexes` VALUES ('reports',1,'last_started',1,'last_started','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('reports',1,'next_start',1,'next_start','A',0,NULL,NULL,'','BTREE','');

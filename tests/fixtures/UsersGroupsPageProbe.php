@@ -334,6 +334,7 @@ switch ($scenario) {
 			slice('lib/functions.php', $function);
 		}
 
+		slice('lib/html_utility.php', 'cacti_redirect_host_key');
 		slice('lib/html_utility.php', 'validate_redirect_url');
 
 		$block = "/^(\\tif \\(isset\\(\\\$_SERVER\\['HTTP_REFERER'\\]\\)\\) \\{\\n\\t\\t\\\$referer = \\\$_SERVER\\['HTTP_REFERER'\\];\\n.*?\\n\\t\\}\\n)/ms";
