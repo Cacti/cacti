@@ -40,23 +40,6 @@ get_filter_request_var('rra_id');
 get_filter_request_var('stdout');
 /* ==================================================== */
 
-/**
- * Neutralize CSV/DDE formula injection and apply RFC 4180 quoting for a single
- * spreadsheet cell. A leading =, +, -, @, tab or carriage return can be
- * interpreted as a formula by spreadsheet applications, so such values are
- * prefixed with a single quote; embedded double-quotes are doubled. A plain
- * number such as -1.5 or 1.2e+03 is data and is written unchanged.
- */
-function graph_xport_csv_cell($value) {
-	$value = (string) $value;
-
-	if ($value !== '' && !is_numeric($value) && in_array($value[0], array('=', '+', '-', '@', "\t", "\r"), true)) {
-		$value = "'" . $value;
-	}
-
-	return str_replace('"', '""', $value);
-}
-
 /* flush the headers now */
 ob_end_clean();
 
@@ -156,44 +139,43 @@ if (is_array($xport_array) && isset($xport_array['meta']['start'])) {
 	}
 
 	if (!$html) {
-		$output  = '"' . __('Title') . '","'          . graph_xport_csv_cell($xport_array['meta']['title_cache'])    . '"' . "\n";
-		$output .= '"' . __('Vertical Label') . '","' . graph_xport_csv_cell($xport_array['meta']['vertical_label']) . '"' . "\n";
+		$csv_stream = fopen('php://temp', 'r+');
 
-		$output .= '"' . __('Start Date') . '","'     . date('Y-m-d H:i:s', $xport_array['meta']['start']) . '"' . "\n";
-		$output .= '"' . __('End Date') . '","'       . date('Y-m-d H:i:s', ($xport_array['meta']['end'] == $xport_array['meta']['start']) ? $xport_array['meta']['start'] + $xport_array['meta']['step']*($xport_array['meta']['rows']-1) : $xport_array['meta']['end']) . '"' . "\n";
-		$output .= '"' . __('Step') . '","'           . $xport_array['meta']['step']                       . '"' . "\n";
-		$output .= '"' . __('Total Rows') . '","'     . $xport_array['meta']['rows']                       . '"' . "\n";
-		$output .= '"' . __('Expected Rows') . '","'  . $xport_array['meta']['expected_rows']              . '"' . "\n";
-		$output .= '"' . __('Missing Rows') . '","'   . $xport_array['meta']['missing_rows']               . '"' . "\n";
-		$output .= '"' . __('Graph ID') . '","'       . $xport_array['meta']['local_graph_id']             . '"' . "\n";
-		$output .= '"' . __('Host ID') . '","'        . $xport_array['meta']['host_id']                    . '"' . "\n";
+		if ($csv_stream !== false) {
+			cacti_csv_write_row($csv_stream, array(__('Title'), $xport_array['meta']['title_cache']));
+			cacti_csv_write_row($csv_stream, array(__('Vertical Label'), $xport_array['meta']['vertical_label']));
+			cacti_csv_write_row($csv_stream, array(__('Start Date'), date('Y-m-d H:i:s', $xport_array['meta']['start'])));
+			cacti_csv_write_row($csv_stream, array(__('End Date'), date('Y-m-d H:i:s', ($xport_array['meta']['end'] == $xport_array['meta']['start']) ? $xport_array['meta']['start'] + $xport_array['meta']['step'] * ($xport_array['meta']['rows'] - 1) : $xport_array['meta']['end'])));
+			cacti_csv_write_row($csv_stream, array(__('Step'), $xport_array['meta']['step']));
+			cacti_csv_write_row($csv_stream, array(__('Total Rows'), $xport_array['meta']['rows']));
+			cacti_csv_write_row($csv_stream, array(__('Expected Rows'), $xport_array['meta']['expected_rows']));
+			cacti_csv_write_row($csv_stream, array(__('Missing Rows'), $xport_array['meta']['missing_rows']));
+			cacti_csv_write_row($csv_stream, array(__('Graph ID'), $xport_array['meta']['local_graph_id']));
+			cacti_csv_write_row($csv_stream, array(__('Host ID'), $xport_array['meta']['host_id']));
 
-		if (isset($xport_meta['NthPercentile'])) {
-			foreach($xport_meta['NthPercentile'] as $item) {
-				$output .= '"' . __('Nth Percentile') . '","' . graph_xport_csv_cell($item['value']) . '","' . graph_xport_csv_cell($item['format']) . '"' . "\n";
+			if (isset($xport_meta['NthPercentile'])) {
+				foreach ($xport_meta['NthPercentile'] as $item) {
+					cacti_csv_write_row($csv_stream, array(__('Nth Percentile'), $item['value'], $item['format']));
+				}
 			}
-		}
 
-		if (isset($xport_meta['Summation'])) {
-			foreach($xport_meta['Summation'] as $item) {
-				$output .= '"' . __('Summation') . '","' . graph_xport_csv_cell($item['value']) . '","' . graph_xport_csv_cell($item['format']) . '"' . "\n";
+			if (isset($xport_meta['Summation'])) {
+				foreach ($xport_meta['Summation'] as $item) {
+					cacti_csv_write_row($csv_stream, array(__('Summation'), $item['value'], $item['format']));
+				}
 			}
-		}
 
-		$output .= '""' . "\n";
+			cacti_csv_write_row($csv_stream, array(''));
 
-		$header = '"' . __('Date') . '"';
-		for ($i = 1; $i <= $xport_array['meta']['columns']; $i++) {
-			$legend = isset($xport_array['meta']['legend']['col' . $i]) ? (string) $xport_array['meta']['legend']['col' . $i] : '';
-			/* Normalize embedded CR/LF to spaces so a column name (often from
-			 * SNMP-sourced ifAlias/ifDescr) cannot break the CSV shape, then
-			 * neutralize formula injection and apply RFC 4180 quoting through
-			 * the shared graph_xport_csv_cell() helper. Column legends are
-			 * attacker-influenced in the same way as the title/vertical label. */
-			$legend  = str_replace(array("\r", "\n"), ' ', $legend);
-			$header .= ',"' . graph_xport_csv_cell($legend) . '"';
+			$header = array(__('Date'));
+			for ($i = 1; $i <= $xport_array['meta']['columns']; $i++) {
+				$legend = isset($xport_array['meta']['legend']['col' . $i]) ? (string) $xport_array['meta']['legend']['col' . $i] : '';
+				/* Normalize embedded CR/LF to spaces so a column name (often from
+				 * SNMP-sourced ifAlias/ifDescr) cannot break the CSV shape. */
+				$header[] = str_replace(array("\r", "\n"), ' ', $legend);
+			}
+			cacti_csv_write_row($csv_stream, $header);
 		}
-		$output .= $header . "\n";
 	} else {
 		print "<table class='cactiTable' class='center'>\n";
 
@@ -301,22 +283,26 @@ if (is_array($xport_array) && isset($xport_array['meta']['start'])) {
 
 if (isset($xport_array['data']) && is_array($xport_array['data'])) {
 	if (!$html) {
-		$j = 0;
+		if (isset($csv_stream) && is_resource($csv_stream)) {
+			$j = 0;
 
-		foreach($xport_array['data'] as $row) {
-			$data = '"' . date('Y-m-d H:i:s', (isset($row['timestamp']) ? $row['timestamp'] : $xport_array['meta']['start'] + $j*$xport_array['meta']['step'])) . '"';
+			foreach ($xport_array['data'] as $row) {
+				$data = array(date('Y-m-d H:i:s', (isset($row['timestamp']) ? $row['timestamp'] : $xport_array['meta']['start'] + $j * $xport_array['meta']['step'])));
 
-			for ($i = 1; $i <= $xport_array['meta']['columns']; $i++) {
-				$data .= ',"' . graph_xport_csv_cell($row['col' . $i]) . '"';
+				for ($i = 1; $i <= $xport_array['meta']['columns']; $i++) {
+					$data[] = $row['col' . $i];
+				}
+
+				cacti_csv_write_row($csv_stream, $data);
+				$j++;
 			}
 
-			$output .= $data . "\n";
-			$j++;
+			rewind($csv_stream);
+			// Full UTF-8 Output
+			print "\xEF\xBB\xBF";
+			print stream_get_contents($csv_stream);
+			fclose($csv_stream);
 		}
-
-		// Full UTF-8 Output
-		print "\xEF\xBB\xBF";
-		print $output;
 	} else {
 		$j = 0;
 

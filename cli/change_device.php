@@ -1175,40 +1175,19 @@ function parse_csv_file($file, &$failed) {
 	$map = csv_column_map();
 
 	/* read header row */
-	$header = read_csv_row($fh);
-	if ($header === false || !cacti_sizeof($header)) {
+	$raw_header = read_csv_row($fh);
+	if ($raw_header === false || !cacti_sizeof($raw_header)) {
 		print "ERROR: file '$file' is empty or has no header row.\n";
 		fclose($fh);
 		return false;
 	}
 
-	/* trim header names */
-	$header = array_map('trim', $header);
-
-	/* strip an optional UTF-8 byte order mark */
-	if (isset($header[0]) && substr($header[0], 0, 3) === "\xEF\xBB\xBF") {
-		$header[0] = substr($header[0], 3);
-	}
-
-	/* validate that the id column is first */
-	if ($header[0] !== 'id') {
-		print "ERROR: the first CSV column must be 'id'.\n";
+	$header_error = null;
+	$header       = cacti_csv_parse_header($raw_header, $map, $header_error);
+	if ($header === false) {
+		print $header_error . "\n";
 		fclose($fh);
 		return false;
-	}
-
-	if (cacti_count(array_unique($header)) != cacti_count($header)) {
-		print "ERROR: CSV column names must be unique.\n";
-		fclose($fh);
-		return false;
-	}
-
-	foreach ($header as $column) {
-		if (!isset($map[$column])) {
-			print "ERROR: Unknown CSV column '$column'.\n";
-			fclose($fh);
-			return false;
-		}
 	}
 
 	$device_list = array();
@@ -1218,71 +1197,37 @@ function parse_csv_file($file, &$failed) {
 	while (($row = read_csv_row($fh)) !== false) {
 		$line++;
 
-		/* skip empty rows */
-		if (cacti_count($row) == 1 && ($row[0] === null || trim($row[0]) === '')) {
+		$fatal_error = null;
+		$warning     = null;
+		$result      = cacti_csv_validate_device_row(
+			$row,
+			$header,
+			$map,
+			$line,
+			$seen_ids,
+			'is_valid_device_id',
+			'convert_override_value',
+			$fatal_error,
+			$warning
+		);
+
+		if ($result['status'] === 'empty') {
 			continue;
 		}
 
-		if (cacti_count($row) != cacti_count($header)) {
-			print "ERROR: CSV line $line has " . cacti_count($row) . ' field(s); expected ' . cacti_count($header) . ".\n";
+		if ($result['status'] === 'fatal') {
+			print $fatal_error . "\n";
 			fclose($fh);
 			return false;
 		}
 
-		$overrides = array();
-		$device_id = '';
-		$skip_row  = false;
-
-		foreach ($header as $index => $column) {
-			$value = trim($row[$index]);
-
-			if ($column == 'id') {
-				if (!is_valid_device_id($value)) {
-					print "ERROR: Invalid device id on line $line: ($value)\n";
-					fclose($fh);
-					return false;
-				}
-
-				if (isset($seen_ids[$value])) {
-					print "ERROR: Duplicate device id on line $line: ($value)\n";
-					fclose($fh);
-					return false;
-				}
-
-				$seen_ids[$value] = true;
-				$device_id = $value;
-				continue;
-			}
-
-			/* skip empty cells - preserve existing value */
-			if ($value === '') {
-				continue;
-			}
-
-			$override_key = $map[$column];
-			$converted    = convert_override_value($column, $value);
-
-			if ($converted === false) {
-				print "WARNING: skipping line $line due to invalid value for column '$column'.\n";
-				$failed++;
-				$skip_row = true;
-				break;
-			}
-
-			$overrides[$override_key] = $converted;
-		}
-
-		if ($skip_row) {
-			continue;
-		}
-
-		if ($device_id == '') {
-			print "WARNING: skipping line $line - missing device id.\n";
+		if ($result['status'] === 'skip') {
+			print $warning . "\n";
 			$failed++;
 			continue;
 		}
 
-		$device_list[] = array($device_id, $overrides);
+		$device_list[] = array($result['device_id'], $result['overrides']);
 	}
 
 	fclose($fh);
