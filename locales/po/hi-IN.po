@@ -13620,6 +13620,16 @@ msgstr "बंद"
 msgid "3rd Mouse Button"
 msgstr "3 माउस बटन"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "पैटर्न"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "टेबल पर फ़िल्टर लागू करें"

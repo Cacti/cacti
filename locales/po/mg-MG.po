@@ -13598,6 +13598,16 @@ msgstr "Akatony"
 msgid "3rd Mouse Button"
 msgstr "Bokotra faha-3 amin'ny totozy"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Lasitra"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Ampiharo amin'ny tabilao ny sivana"

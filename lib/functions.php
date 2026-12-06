@@ -6269,19 +6269,24 @@ function mailer($from, $to, $cc, $bcc, $replyto, $subject, $body, $body_text = '
 				/* get content id and create attachment */
 				$cid = getmypid() . '_' . $i . '@' . 'localhost';
 
-				if (empty($attachment['filename']) && file_exists($attachment['attachment'])) {
+				/* the attachment is either a path or the data itself, such as a
+				 * rendered graph.  Data containing a NUL byte cannot be a path, and
+				 * PHP 8.6 file functions throw a ValueError when given one. */
+				$may_be_path = strpos($attachment['attachment'], "\0") === false;
+
+				if (empty($attachment['filename']) && $may_be_path && file_exists($attachment['attachment'])) {
 					$attachment['filename'] = $attachment['attachment'];
 				}
 
 				/* attempt to attach */
 				if (!($graph_mode || $graph_ids)) {
-					if (!empty($attachment['attachment']) && @file_exists($attachment['attachment'])) {
+					if ($may_be_path && @file_exists($attachment['attachment'])) {
 						$result = $mail->addAttachment($attachment['attachment'], $attachment['filename'], $attachment['encoding'], $attachment['mime_type'], $attachment['inline']);
 					} else {
 						$result = $mail->addStringAttachment($attachment['attachment'], $attachment['filename'], 'base64', $attachment['mime_type'], $attachment['inline']);
 					}
 				} else {
-					if (!empty($attachment['attachment']) && @file_exists($attachment['attachment'])) {
+					if ($may_be_path && @file_exists($attachment['attachment'])) {
 						$result = $mail->addEmbeddedImage($attachment['attachment'], $cid, $attachment['filename'], $attachment['encoding'], $attachment['mime_type'], $attachment['inline']);
 					} else {
 						$result = $mail->addStringEmbeddedImage($attachment['attachment'], $cid, $attachment['filename'], 'base64', $attachment['mime_type'], $attachment['inline']);
@@ -6761,8 +6766,8 @@ function get_dns_from_ip ($ip, $dns, $timeout = 1000) {
 	/* and the final bit of the request */
 	$data .= "\7in-addr\4arpa\0\0\x0C\0\1";
 
-	/* create UDP socket */
-	$handle = @fsockopen("udp://$dns", 53);
+	/* create UDP socket, an IPv6 server address needs brackets */
+	$handle = @fsockopen('udp://' . cacti_format_ipv6_colon($dns), 53);
 
 	if ($handle === false) {
 		return $ip;
@@ -8742,6 +8747,9 @@ function get_client_addr() {
 		if (!empty($_SERVER[$header])) {
 			$header_ips = explode(',', $_SERVER[$header]);
 			foreach ($header_ips as $header_ip) {
+				/* proxies separate the addresses with ', ' */
+				$header_ip = trim($header_ip);
+
 				if (!empty($header_ip)) {
 					if (!filter_var($header_ip, FILTER_VALIDATE_IP)) {
 						cacti_log('ERROR: Invalid remote client IP Address found in header (' . $header . ').', false, 'AUTH', POLLER_VERBOSITY_DEBUG);
@@ -8970,10 +8978,12 @@ function cacti_csv_safe($value) {
  * metacharacters for administrators that may have historically used simple commands for data
  * input methods including things like ps -ef | grep string | wc -l which have been historically
  * allowed, but are unsafe for web applications. Otherwise, the following are blocked: ; & | ` $ \
- * \n \r ' " < > ( ) { } These cover the original set plus single-quote, double-quote, redirect
- * operators (<>), and subshell delimiters ((){}), which were absent before and allowed bypass
- * payloads such as /bin/sh -c 'id' or cmd > /tmp/x. Placeholder names match [a-zA-Z0-9_]+, the
- * same grammar that generate_data_input_field_sequences() and get_full_script_path() use, so
+ * ' " < > ( ) { } and every control character except tab, which includes newline, carriage-return,
+ * NUL and DEL. Tab stays allowed as an argument separator. These cover the original set plus
+ * single-quote, double-quote, redirect operators (<>), and subshell delimiters ((){}), which were
+ * absent before and allowed bypass payloads such as /bin/sh -c 'id' or cmd > /tmp/x. Placeholder
+ * names match [a-zA-Z0-9_]+, the same grammar that generate_data_input_field_sequences() and
+ * get_full_script_path() use, so
  * digit-suffixed tokens such as <arg1> and <host_id2> are recognised. Paired surrounding quotes
  * ("<x>" or '<x>') are stripped together with the placeholder so that legitimate shell-arg
  * quoting in templates such as <path_cacti>/scripts/x.php "<reason>" is preserved.
@@ -9003,7 +9013,7 @@ function cacti_input_string_is_safe($input_string) {
 		return true;
 	}
 
-	return !preg_match('/[;&|`$\\\\\n\r\'"<>()\{\}]/', $bare);
+	return !preg_match('/[;&|`$\\\\\'"<>(){}\x00-\x08\x0a-\x1f\x7f]/', $bare);
 }
 
 /**
@@ -9828,11 +9838,18 @@ function cacti_unserialize($strobj) {
  * @return string The resulting string.
  */
 function cacti_format_ipv6_colon($address) {
-	if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	if (strpos((string) $address, '[') !== false) {
 		return $address;
 	}
 
-	if (strpos($address, '[') !== false) {
+	/* validate a link-local address without its zone index, fe80::1%eth0 */
+	$ip_only = (string) $address;
+
+	if (preg_match('/^(.+)%[A-Za-z0-9_.-]+$/', $ip_only, $matches)) {
+		$ip_only = $matches[1];
+	}
+
+	if (!filter_var($ip_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return $address;
 	}
 

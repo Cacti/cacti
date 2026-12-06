@@ -13602,6 +13602,16 @@ msgstr "닫기"
 msgid "3rd Mouse Button"
 msgstr "세 번째 마우스 버튼"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "패턴"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "표에 필터 적용"

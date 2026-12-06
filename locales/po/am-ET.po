@@ -13598,6 +13598,16 @@ msgstr "ዝጋ"
 msgid "3rd Mouse Button"
 msgstr "3ኛው የመዳፊያ አዝራር"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "ስርዓተ-ጥለት"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "ማጣሪያውን በሰንጠረዡ ላይ ተግብር"

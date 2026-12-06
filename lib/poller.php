@@ -2325,6 +2325,13 @@ function replicate_out($remote_poller_id = 1, $class = 'all') {
  * @return void No value is returned.
  */
 function replicate_out_table($conn, &$data, $table, $remote_poller_id, $truncate = true, $exclude = false, $level = POLLER_VERBOSITY_NONE) {
+	/* an empty result clears the remote table below; a failed read must not */
+	if (!is_array($data)) {
+		cacti_log('WARNING: Unable to read ' . $table . ', not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+		return;
+	}
+
 	// Get the create table syntax just in case
 	$create_table = db_fetch_row("SHOW CREATE TABLE `$table`");
 

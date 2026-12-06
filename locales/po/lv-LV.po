@@ -13677,6 +13677,16 @@ msgstr "Aizvērt"
 msgid "3rd Mouse Button"
 msgstr "3. peles poga"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Raksts"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Lietojiet filtru tabulai"

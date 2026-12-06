@@ -13598,6 +13598,16 @@ msgstr "Rufe"
 msgid "3rd Mouse Button"
 msgstr "Maɓallin Linzami na 3"
 
+#: lib/html.php
+#, fuzzy
+#| msgid "Pattern"
+msgid "Better"
+msgstr "Tsari"
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr "Aiwatar da tacewa ga tebur"

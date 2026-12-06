@@ -81,9 +81,11 @@ if (cacti_sizeof($parms)) {
 
 		switch ($arg) {
 			case '--version':
+			case '-v':
 			case '-V':
 				display_version();
 				exit(0);
+			case '-h':
 			case '-H':
 			case '--help':
 				display_help();

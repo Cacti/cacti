@@ -23,11 +23,20 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics DnsPtrResponseMatrix CactiLogOutputProbe FollowupSinkMarkup; do
+for fixture in ScriptSubstitutionMatrix PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics DnsPtrResponseMatrix CactiLogOutputProbe FollowupSinkMarkup LmSensorsFailedReading MailerBinaryAttachment; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
 done
+if [[ -f tests/fixtures/Core/CliFlagAliases.php ]]; then
+	flag_number=0
+	for script in splice_rrd poller_automation poller_commands; do
+		for flag in -v -V --version -h -H --help; do
+			run_probe CliFlagAliases.php "cli-flag-$flag_number" "$script" "$flag" > /dev/null
+			flag_number=$((flag_number + 1))
+		done
+	done
+fi
 if [[ -f tests/fixtures/Core/SpikekillRequestGate.php ]]; then
 	run_probe SpikekillRequestGate.php spike-get GET '' mutation
 	run_probe SpikekillRequestGate.php spike-dry GET dryrun mutation

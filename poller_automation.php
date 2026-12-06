@@ -177,10 +177,12 @@ if (cacti_sizeof($parms)) {
 			case '--thread':
 				$thread = $value;
 				break;
+			case '-V':
 			case '-v':
 			case '--version':
 				display_version();
 				exit(0);
+			case '-H':
 			case '-h':
 			case '--help':
 				display_help();

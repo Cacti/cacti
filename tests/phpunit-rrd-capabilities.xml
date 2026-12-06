@@ -60,6 +60,7 @@
             <file>Unit/Core/TreeDeviceTemplateAggregateAlgoTest.php</file>
             <file>Unit/TreeStructureIntegrityTest.php</file>
             <file>Unit/Database/BindSqlValuesStatementTest.php</file>
+            <file>Unit/Core/Ipv6HelpersTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

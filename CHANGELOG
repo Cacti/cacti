@@ -338,6 +338,7 @@ Cacti CHANGELOG
 -issue#9137: Treat only numeric column types as numbers in sql_save(), so an enum column whose values include a word such as double (for example a plugin panel height of normal, double or triple) saves its value instead of logging an invalid value and storing an empty string
 -issue#9150: Process a login that arrives without the session cookie instead of refusing it with a 403
 -issue#9155: Let only one process register a task: convert the processes table to InnoDB with a unique task key when a process registers, and remove rows for processes that are no longer running
+-issue#9344: Fix the user domain sort and page links, the user Groups tab form, the group settings tab, the group settings left after removing a group, the Preview View default view and the password-change prompt, edit a missing domain or group as new, and refuse a profile setting update or reset that names its setting with a list
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
@@ -375,6 +376,7 @@ Cacti CHANGELOG
 -feature#9096: Add an optional Single Logout (SLO) redirect for Web Basic Authentication, with settings to show Logout and set the SLO URL
 -feature#9098: Add a Data Type column and filter to the Data Sources list
 -feature#9106: Add plugin helpers for bound IN lists, batched prepared inserts, settings shared between processes, realm checks, POST detection, sort column lists and running a program from an argument list, with db_in_clause() and db_like_escape() from develop
+-feature#9322: Add card_distribution(), card_tiles(), card_minibar(), card_pill(), card_donut(), card_ring(), card_boxplot(), card_columns(), card_multiline() and card_waffle() to the Card API, gauge ticks and a stat change indicator, and keep the card widget helpers byte-identical across 1.2.x and develop, backporting html_escape_attr() from develop for their attributes
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting
