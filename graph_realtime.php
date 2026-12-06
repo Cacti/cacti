@@ -221,7 +221,7 @@ case 'countdown':
 	$graph_data_array['image_format'] = $gtype;
 
 	/* call poller */
-	$local_graph_id = (int) get_filter_request_var('local_graph_id');
+	$local_graph_id = get_filter_request_var('local_graph_id');
 
 	if ($local_graph_id <= 0 || !is_graph_allowed($local_graph_id)) {
 		ob_end_clean();
@@ -324,7 +324,7 @@ case 'countdown':
 	exit;
 	break;
 case 'view':
-	$local_graph_id = (int) get_filter_request_var('local_graph_id');
+	$local_graph_id = get_filter_request_var('local_graph_id');
 
 	if ($local_graph_id <= 0 || !is_graph_allowed($local_graph_id)) {
 		http_response_code(403);
@@ -457,7 +457,7 @@ $selectedTheme = get_selected_theme();
 		</div>
 		<div id='image' class='center' style='padding:2px;'></div>
 		<input type='hidden' id='url_path' name='url_path' value='<?php echo $config['url_path'];?>'/>
-		<input type='hidden' id='local_graph_id' name='local_graph_id' value='<?php echo get_request_var('local_graph_id'); ?>'/>
+		<input type='hidden' id='local_graph_id' name='local_graph_id' value='<?php echo get_filter_request_var('local_graph_id'); ?>'/>
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
 		var url;
