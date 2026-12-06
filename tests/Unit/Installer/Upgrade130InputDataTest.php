@@ -32,6 +32,11 @@
 
 namespace Upgrade130InputDataTest;
 
+// Upgrades run as the installer, which keeps db_table_exists() from caching tables a test drops
+if (!defined('IN_CACTI_INSTALL')) {
+	define('IN_CACTI_INSTALL', true);
+}
+
 require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
 require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
 require_once CACTI_PATH_BASE . '/install/functions.php';
@@ -93,6 +98,16 @@ test('orphaned and inherited input data is removed, and every value a data sourc
 	$kept = $this->conn->query('SELECT data_template_data_id || ":" || data_input_field_id FROM data_input_data ORDER BY data_template_data_id, data_input_field_id')->fetchAll(\PDO::FETCH_COLUMN);
 
 	expect($kept)->toBe(['4:30', '10:1', '10:2', '11:1', '11:2', '12:20']);
+});
+
+test('a database without the input tables is left alone', function () {
+	$this->conn->exec('DROP TABLE data_template_data');
+
+	ob_start();
+	upgrade_input_data_1_3_0();
+	ob_end_clean();
+
+	expect((int) $this->conn->query('SELECT COUNT(*) FROM data_input_data')->fetchColumn())->toBe(11);
 });
 
 test('cacti.sql no longer ships input data for data templates it does not include', function () {

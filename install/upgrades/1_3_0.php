@@ -1286,11 +1286,18 @@ function upgrade_retired_themes_1_3_0() : void {
  * created later with one of those ids inherited it; Export Templates then
  * wrote references to fields the export did not define.  A row is kept only
  * when its data template exists and its field belongs to that template's own
- * data input method.
+ * data input method.  Databases without the tables, such as partial test
+ * schemas, are left alone.
  *
  * @return void
  */
 function upgrade_input_data_1_3_0() : void {
+	foreach (['data_input_data', 'data_input_fields', 'data_template_data'] as $table) {
+		if (!db_table_exists($table)) {
+			return;
+		}
+	}
+
 	db_install_execute('DELETE FROM data_input_data
 		WHERE NOT EXISTS (
 			SELECT 1
