@@ -9,6 +9,7 @@ Backported changes
 -issue#8603: Restore RRDproxy encryption with the bundled phpseclib 3
 -issue#8604: Guard three divisors that are fatal on PHP 8 (aggregate color templates, report mail time, MySQL recommendations)
 -issue#8653: Keep quoted Windows data query paths intact and reject unsupported paths before running or caching them
+-issue#8780: Preserve direct user permissions on a remote collector when the source read fails
 -issue#8839: Use non-backtracking Log Viewer regex search: supports grouping, alternatives, character classes, anchors, and basic quantifiers; unsupported PCRE constructs are treated as literal text.
 -issue#8853: Run Log Viewer regex searches through PCRE under a match limit instead of stepping every byte in PHP, keeping the NFA for lines that reach the limit, and parse the matcher on PHP 7.0
 -issue#8952: Draw a stored zero in text, path and font fields instead of replacing it with the field default
@@ -19,6 +20,7 @@ Backported changes
 -issue#9128: Print cacti_log output only under the CLI and escape the graph title font size attribute
 -issue#9137: Treat only numeric column types as numbers in sql_save(), so an enum column whose values include a word such as double (for example a plugin panel height of normal, double or triple) saves its value instead of logging an invalid value and storing an empty string
 -issue#9150: Process a login that arrives without the session cookie instead of refusing it with a 403
+-issue#9155: Let only one process register a task: convert the processes table to InnoDB with a unique task key when a process registers, and remove rows for processes that are no longer running
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
 -issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
 -issue: Fix RRDtool graph, VDEF, RRDcheck and SpikeKill defects, use 1024-based percentile and bandwidth scaling on 1024-base graphs, and validate graph item alpha and dash values
