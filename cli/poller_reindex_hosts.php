@@ -416,6 +416,8 @@ function reindex_launch_child(int $thread_id, int $threads) : void {
  * @return int - The number of running processes
  */
 function reindex_processes_running() : int {
+	cacti_process_registry_retire_expired_foreign('reindex', 'child');
+
 	$running = db_fetch_cell('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "reindex"

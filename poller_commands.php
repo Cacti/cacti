@@ -378,6 +378,8 @@ function commands_launch_child(int $host_id) : void {
  * @return int The number of running processes
  */
 function commands_processes_running() : int {
+	cacti_process_registry_retire_expired_foreign('commands', 'child');
+
 	$running = db_fetch_cell('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "commands"

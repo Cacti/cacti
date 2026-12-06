@@ -1142,6 +1142,8 @@ function rrdcheck_kill_running_processes() : void {
 function rrdcheck_processes_running($type) : int {
 	$sub_type = rrdcheck_get_subtype($type);
 
+	cacti_process_registry_retire_expired_foreign('rrdcheck', $sub_type);
+
 	$running = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "rrdcheck"

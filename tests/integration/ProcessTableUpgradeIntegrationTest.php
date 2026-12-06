@@ -350,6 +350,28 @@ test('a boost drain is not held open by an old child of the host the poller move
 	expect(boost_processes_running())->toBe(2);
 });
 
+test('a dsstats or rrdcheck drain stops counting an old remote child once it times out mid-drain', function () {
+	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
+		return;
+	}
+
+	upgrade_processes_table();
+
+	foreach (['dsstats' => 'dsstats_processes_running', 'rrdcheck' => 'rrdcheck_processes_running'] as $tasktype => $counter) {
+		// One local child, and one the old host left behind that is still inside its timeout.
+		processTableInsert($this->pdo, 'child', getmypid(), cacti_process_registry_hostname(), 0, $tasktype, 1);
+		processTableInsert($this->pdo, 'child', 4242, 'other-node', 0, $tasktype, 2);
+
+		expect($counter('master'))->toBe(2);
+
+		// The old child's timeout passes while the parent is still draining.
+		$this->pdo->exec("UPDATE processes SET started = NOW() - INTERVAL 600 SECOND WHERE tasktype = '$tasktype' AND hostname = 'other-node'");
+
+		expect($counter('master'))->toBe(1)
+			->and(processTableTaskCount($this->pdo, $tasktype))->toBe(1);
+	}
+});
+
 test('prune and the upgrade leave an install without the columns they need alone', function () {
 	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
 		return;

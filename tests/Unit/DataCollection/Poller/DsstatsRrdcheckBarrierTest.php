@@ -142,6 +142,20 @@ if (!function_exists('boost_handoff_connect_processes_table')) {
 	}
 }
 
+if (!class_exists('DsstatsBarrierPDO')) {
+	/**
+	 * sqlite has no SHOW COLUMNS; answer the registry's column probe from
+	 * pragma_table_info() so the counters see the table as it is.
+	 */
+	class DsstatsBarrierPDO extends PDO {
+		public function prepare(string $query, array $options = []) : PDOStatement|false {
+			$query = preg_replace("/^SHOW columns FROM `([^`]+)` LIKE ('[^']*')$/i", "SELECT name FROM pragma_table_info('$1') WHERE name LIKE $2", $query);
+
+			return parent::prepare($query, $options);
+		}
+	}
+}
+
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
@@ -149,7 +163,7 @@ beforeEach(function () {
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
 
-	$this->pdo = new PDO('sqlite::memory:');
+	$this->pdo = new DsstatsBarrierPDO('sqlite::memory:');
 	$this->pdo->exec('CREATE TABLE processes (pid INTEGER, tasktype TEXT, taskname TEXT, taskid INTEGER)');
 
 	boost_handoff_connect_processes_table($this->pdo);

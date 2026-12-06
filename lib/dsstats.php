@@ -1581,6 +1581,8 @@ function dsstats_kill_running_processes() : void {
 function dsstats_processes_running(string $type) : int {
 	$sub_type = dsstats_get_subtype($type);
 
+	cacti_process_registry_retire_expired_foreign('dsstats', $sub_type);
+
 	$running = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "dsstats"
