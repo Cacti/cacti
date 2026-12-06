@@ -1641,7 +1641,7 @@ legend {
 	padding: 0px;
 	display: none;
 	overflow: auto;
-	color: #FFFFFF;
+	color: #222222;
 	background-color: #E5E5E5;
 	border: 1px solid #E5E5E5;
 }
@@ -1662,7 +1662,7 @@ legend {
 
 .textMenuHeader {
 	color: #FFFFFF;
-	background-color: #9C9C9C;
+	background-color: #595959;
 	font-size: 10px;
 	font-weight: bold;
 }

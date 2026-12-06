@@ -95,19 +95,19 @@ function updateNavigation() {
 	if (themeInitialized === false) {
 		// Search using different patterns until we have a valid location to populate the navigation
 		// Use the easy matches first.
-		var menu_element = $('.cactiConsoleNavigationArea a[href$="'+window.location.pathname+window.location.search+'"').first();
+		var menu_element = $('.cactiConsoleNavigationArea a[href$="'+window.location.pathname+window.location.search+'"]').first();
 		if (menu_element.length !== 0) return midWinterNavigation(menu_element);
-		var menu_element = $('.cactiConsoleNavigationArea a[href$="'+window.location.pathname+'"').first();
+		var menu_element = $('.cactiConsoleNavigationArea a[href$="'+window.location.pathname+'"]').first();
 		if (menu_element.length !== 0) return midWinterNavigation(menu_element);
-		var menu_element = $('.cactiConsoleNavigationArea a[href$="'+window.location.pathname+'index.php"').first();
+		var menu_element = $('.cactiConsoleNavigationArea a[href$="'+window.location.pathname+'index.php"]').first();
 		if (menu_element.length !== 0) return midWinterNavigation(menu_element);
 
 		// Append an action if the user did not provide one based upon the cactiAction variable
-		var menu_element = $('.cactiConsoleNavigationArea a[href^="'+window.location.pathname+'?action='+cactiAction+'"').first();
+		var menu_element = $('.cactiConsoleNavigationArea a[href^="'+window.location.pathname+'?action='+cactiAction+'"]').first();
 		if (menu_element.length !== 0) return midWinterNavigation(menu_element);
 
 		// Choose what fits best in situations where users have cleared their settings
-		var menu_element = $('.cactiConsoleNavigationArea a[href^="'+window.location.pathname+'"').first();
+		var menu_element = $('.cactiConsoleNavigationArea a[href^="'+window.location.pathname+'"]').first();
 		if (menu_element.length !== 0) return midWinterNavigation(menu_element);
 	}
 }
@@ -152,7 +152,7 @@ function setupTheme() {
 		$('<div class="maintabs usertabs">' + user_tab_content + '</div>').insertAfter('.maintabs');
 
 		let submenu_user_help_content =
-			'<li><a href="https://www.cacti.net" target="_blank" rel="noopener">'+cactiHome+'</></a></li>'
+			'<li><a href="https://www.cacti.net" target="_blank" rel="noopener">'+cactiHome+'</a></li>'
 			+'<li><a href="https://github.com/cacti" target="_blank" rel="noopener">'+cactiProjectPage+'</a></li>'
 			+'<li><hr class="menu"></li>'
 			+'<li><a href="https://forums.cacti.net/" target="_blank" rel="noopener">'+cactiCommunityForum+'</a></li>'
@@ -249,7 +249,7 @@ function setupTheme() {
 
 			$('<div class="dropdownMenu">' + submenu_tab_graphs_content + '</div>').appendTo('body');
 		} else if ($(this).attr('href') !== urlPath + 'index.php') {
-			compact_tab_menu_content += '<li><a class="pic" role="menuitem" href="' + $(this).attr('href') + '">' + $('.text_' + id).text() + '</a></li>';
+			compact_tab_menu_content += '<li><a class="pic" role="menuitem" href="' + midwinterEscape($(this).attr('href')) + '">' + midwinterEscape($('.text_' + id).text()) + '</a></li>';
 		}
 	});
 	compact_tab_menu_content += '</ul></li></ul></div>';
@@ -274,7 +274,7 @@ function setupTheme() {
 			redesignConsoleMenu(menu);
 
 			// -- duplicate the console tab items and add them to the console navigation area for compact mode
-			if ($.trim($('compact_tab_menu').html()) === '') {
+			if ($.trim($('#compact_tab_menu').html()) === '') {
 				$('<div class="compact_nav_icon" data-helper="dashboards">'+
 						'<i class="fas fa-th-large"></i>'+
 						'<span>'+cactiDashboards+'</span>'+
@@ -282,7 +282,7 @@ function setupTheme() {
 			}
 
 			if (cactiConsoleAllowed) {
-				if ($.trim($('compact_tab_menu').html()) === '') {
+				if ($.trim($('#compact_tab_menu').html()) === '') {
 					$('<div class="compact_nav_icon" data-helper="settings">'+
 							'<i class="fas fa-cogs"></i>'+
 							'<span>'+zoom_i18n_settings+'</span>'+
@@ -318,7 +318,7 @@ function setupTheme() {
 				+           '<li><a class="pic" role="menuitem" href="'+urlPath+'about.php">'+aboutCacti+'</a></li>'
 				+           '<li><a href="https://github.com/Cacti/documentation/blob/develop/README.md" target="_blank" rel="noopener">'+cactiDocumentation+'</a></li>'
 				+           '<li><a href="https://github.com/cacti" target="_blank" rel="noopener">'+cactiProjectPage+'</a></li>'
-				+           '<li><a href="https://www.cacti.net" target="_blank" rel="noopener">'+cactiHome+'</></a></li>'
+				+           '<li><a href="https://www.cacti.net" target="_blank" rel="noopener">'+cactiHome+'</a></li>'
 				+       '</ul>'
 				+   '</li>'
 				+   '<li class="menuitem" id="menu_user_issues">'
@@ -327,8 +327,8 @@ function setupTheme() {
 				+           '<span>'+reportABug+'</span>'
 				+       '</a>'
 				+       '<ul>'
-				+           '<li><a href="https://github.com/Cacti/cacti/issues/new/choose" target="_blank" rel="noopener">'+justCacti+'</></a></li>'
-				+           '<li><a href="https://github.com/Cacti/documentation/issues/new/choose" target="_blank" rel="noopener">'+cactiDocumentation+'</></a></li>'
+				+           '<li><a href="https://github.com/Cacti/cacti/issues/new/choose" target="_blank" rel="noopener">'+justCacti+'</a></li>'
+				+           '<li><a href="https://github.com/Cacti/documentation/issues/new/choose" target="_blank" rel="noopener">'+cactiDocumentation+'</a></li>'
 				+           '<li><a href="https://github.com/Cacti/spine/issues/new/choose" target="_blank" rel="noopener">'+cactiSpine+'</a></li>'
 				+           '<li><a href="https://github.com/Cacti/rrdproxy/issues/new/choose" target="_blank" rel="noopener">'+cactiRRDProxy+'</a></li>'
 				+       '</ul>'
@@ -357,9 +357,9 @@ function setupTheme() {
 				+   '</ul>'
 				+   '</div>'
 				+   '<div class="cactiConsoleNavigationUserBox hide" data-helper="user">'
-				+   '<div class="header compact"><div></div><div><span>'+ $('.loggedInAs').text() +'</span></div></div>'
+				+   '<div class="header compact"><div></div><div><span>'+ midwinterEscape($('.loggedInAs').text()) +'</span></div></div>'
 				+   '<ul class="nav">'
-				+   '<li class="menuitem" id="menu_user_action">'
+				+   '<li class="menuitem" id="menu_user_profile">'
 				+       '<a class="menu_parent active" href="#">'
 				+           '<i class="menu_glyph fas fa-user-edit"></i>'
 				+           '<span>'+cactiProfile+'</span>'
@@ -369,7 +369,7 @@ function setupTheme() {
 				+           '<li><a href="'+urlPath+'auth_changepassword.php" style="">'+changePassword+'</a></li>'
 				+       '</ul>'
 				+   '</li>'
-				+   '<li class="menuitem" id="menu_user_action">'
+				+   '<li class="menuitem" id="menu_user_theme">'
 				+       '<a class="menu_parent active" href="#">'
 				+           '<i class="menu_glyph fas fa-palette"></i>'
 				+           '<span>'+cactiTheme+'</span>'
@@ -498,7 +498,7 @@ function setupDefaultElements() {
 			});
 		} else {
 			$("#cactiConsoleBackdrop").click( function() {
-				window.open('https://cacti.net', '_blank');
+				window.open('https://cacti.net', '_blank', 'noopener,noreferrer');
 			});
 		}
 	}
@@ -521,15 +521,15 @@ function setupDefaultElements() {
 	}
 
 	// Add nice search filter to filters
-	if ($('input[id="filter"]').length > 0 && $('input[id="filter"] > i[class="fa fa-search filter"]').length < 1) {
+	if ($('input[id="filter"]').length > 0 && $('input[id="filter"] + i[class="fa fa-search filter"]').length < 1) {
 		$('input[id="filter"]').after("<i class='fa fa-search filter'/>").attr('autocomplete', 'off').attr('placeholder', searchFilter).parent('td').css('white-space', 'nowrap');
 	}
 
-	if ($('input[id="filterd"]').length > 0 && $('input[id="filterd"] > i[class="fa fa-search filter"]').length < 1) {
+	if ($('input[id="filterd"]').length > 0 && $('input[id="filterd"] + i[class="fa fa-search filter"]').length < 1) {
 		$('input[id="filterd"]').after("<i class='fa fa-search filter'/>").attr('autocomplete', 'off').attr('placeholder', searchFilter).parent('td').css('white-space', 'nowrap');
 	}
 
-	if ($('input[id="rfilter"]').length > 0 && $('input[id="rfilter"] > i[class="fa fa-search filter"]').length < 1) {
+	if ($('input[id="rfilter"]').length > 0 && $('input[id="rfilter"] + i[class="fa fa-search filter"]').length < 1) {
 		$('input[id="rfilter"]').after("<i class='fa fa-search filter'/>").attr('autocomplete', 'off').attr('placeholder', searchRFilter).parent('td').css('white-space', 'nowrap');
 	}
 
@@ -608,8 +608,8 @@ function setupDefaultElements() {
 		minLength: 0,
 		select: function(event,ui) {
 			$('#host_id').val(ui.item.id);
-			callBack = $('#call_back').val();
-			if (callBack != 'undefined') {
+			var callBack = $('#call_back').val();
+			if (typeof callBack === 'string' && callBack !== 'undefined') {
 				if (callBack.indexOf('applyFilter') >= 0) {
 					applyFilter();
 				} else if (callBack.indexOf('applyGraphFilter') >= 0) {
@@ -718,12 +718,21 @@ function initStorageItem(name, default_value, data_attribute= '') {
 
 function themeLoader(state='off', force = false) {
 	if (state === 'on') {
-		if (getDocumentAttribute('data-theme-state') !== 'ready' | force === true) {
+		if (getDocumentAttribute('theme-state') !== 'ready' || force === true) {
 			setDocumentAttribute('theme-state', 'loading');
 		}
 	} else {
 		setDocumentAttribute('theme-state', 'ready');
 	}
+}
+
+function midwinterEscape(value) {
+	return String(value == null ? '' : value)
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;');
 }
 
 function setDocumentAttribute(name, value) {
@@ -735,7 +744,7 @@ function getDocumentAttribute(name) {
 }
 
 function setCookieValue(name, value) {
-	$.cookie(name, value.toString(), { expires: 365, path: urlPath + ';SameSite=Lax', secure: true });
+	$.cookie(name, value.toString(), { expires: 365, path: urlPath + ';SameSite=Lax', secure: window.location.protocol === 'https:' });
 }
 
 function getCookieValue(name) {
@@ -968,7 +977,7 @@ function setHotKeys() {
 						toggleFullscreen('navigation_right');
 						break;
 					case 'ESC':
-						toggleFullscreen('');
+						toggleFullscreen(false);
 						break;
 					default: alert(event);
                 }
@@ -1004,21 +1013,20 @@ function getFullscreenElement() {
 	return document.fullscreenElement
 			|| document.webkitFullscreenElement
 			|| document.mozFullscreenElement
-			|| document.msmFullscreenElement
+			|| document.msFullscreenElement;
 }
 
 function toggleFullscreen(element = false){
 	if(getFullscreenElement()){
-		if(element === false) {
+		if(!element) {
 			document.exitFullscreen();
 		}else {
 			document.documentElement.requestFullscreen().catch(console.log);
 		}
 	}else {
-		if(element === false) {
-			document.documentElement.requestFullscreen().catch(console.log);
-		}else {
-			document.getElementById(element).requestFullscreen().catch(console.log);
+		var target = element ? document.getElementById(element) : document.documentElement;
+		if (target) {
+			target.requestFullscreen().catch(console.log);
 		}
 	}
 }
@@ -1139,26 +1147,26 @@ function dialog_client(event) {
 
 			content += '<div class="cactiFlexBoxContentBox">'
 				+             '<div class="header"><span>Browser</span></div>'
-				+             '<div class="content"><i class="'+env.browser.icon+'"></i></div>'
-				+             '<div class="footer"><span>'+ env.browser.name +'</span><span>'+ env.browser.version +'</span></div>'
+				+             '<div class="content"><i class="'+midwinterEscape(env.browser.icon)+'"></i></div>'
+				+             '<div class="footer"><span>'+ midwinterEscape(env.browser.name) +'</span><span>'+ midwinterEscape(env.browser.version) +'</span></div>'
 				+ '</div>';
 
 			content += '<div class="cactiFlexBoxContentBox">'
 				+             '<div class="header"><span>OS</span></div>'
-				+             '<div class="content"><i class="'+env.os.icon+'"></i></div>'
-				+             '<div class="footer"><span>'+ env.os.name +'</span><span>'+ env.os.version +'</span></div>'
+				+             '<div class="content"><i class="'+midwinterEscape(env.os.icon)+'"></i></div>'
+				+             '<div class="footer"><span>'+ midwinterEscape(env.os.name) +'</span><span>'+ midwinterEscape(env.os.version) +'</span></div>'
 				+ '</div>';
 
 			content += '<div class="cactiFlexBoxContentBox">'
 				+             '<div class="header"><span>Type</span></div>'
-				+             '<div class="content"><i class="'+env.device.icon+'"></i></div>'
-				+             '<div class="footer"><span>'+ ((env.device.type == undefined) ? '-' : env.device.type) +'</span></div>'
+				+             '<div class="content"><i class="'+midwinterEscape(env.device.icon)+'"></i></div>'
+				+             '<div class="footer"><span>'+ midwinterEscape((env.device.type == undefined) ? '-' : env.device.type) +'</span></div>'
 				+ '</div>';
 
 			content += '<div class="cactiFlexBoxContentBox">'
 				+             '<div class="header"><span>Network</span></div>'
 				+             '<div class="content"><i class="fas fa-network-wired"></i></div>'
-				+             '<div class="footer"><span>'+ ((env.device.type == undefined) ? '-' : env.device.type) +'</span></div>'
+				+             '<div class="footer"><span>'+ (navigator.onLine ? 'Online' : 'Offline') +'</span></div>'
 				+ '</div>';
 
 			content += '</div>';
