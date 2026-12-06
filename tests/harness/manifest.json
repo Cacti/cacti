@@ -242,6 +242,81 @@
             "timeout_minutes": 15
         },
         {
+            "id": "poller-collection",
+            "tier": "integration",
+            "title": "Polling a device into RRD files, boost, and deleting the device",
+            "command": [
+                "python3",
+                "tests/e2e/poller_collection_http.py"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 15
+        },
+        {
+            "id": "user-lifecycle",
+            "tier": "integration",
+            "title": "Granting, revoking and deleting a signed-in user",
+            "command": [
+                "python3",
+                "tests/e2e/user_lifecycle_http.py"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 15
+        },
+        {
+            "id": "login-lockout",
+            "tier": "integration",
+            "title": "Account lockout, unlock and sign-out",
+            "command": [
+                "python3",
+                "tests/e2e/login_lockout_http.py"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 15
+        },
+        {
+            "id": "template-roundtrip",
+            "tier": "integration",
+            "title": "Graph template export, import and re-export",
+            "command": [
+                "python3",
+                "tests/e2e/template_roundtrip_http.py"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 15
+        },
+        {
+            "id": "cli-database-unreachable",
+            "tier": "integration",
+            "title": "Command line exit status without a database",
+            "command": [
+                "python3",
+                "tests/e2e/cli_database_unreachable.py"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 15
+        },
+        {
             "id": "ldap-login",
             "tier": "integration",
             "title": "LDAP login against OpenLDAP",
@@ -310,6 +385,22 @@
             ],
             "blocking": false,
             "timeout_minutes": 20
+        },
+        {
+            "id": "upgrade-from-1-2-30",
+            "tier": "upgrade",
+            "title": "Install 1.2.30, upgrade it and use it",
+            "command": [
+                "python3",
+                "tests/e2e/upgrade_release_http.py",
+                "release/1.2.30"
+            ],
+            "profiles": [
+                "nightly",
+                "release"
+            ],
+            "blocking": true,
+            "timeout_minutes": 15
         }
     ]
 }

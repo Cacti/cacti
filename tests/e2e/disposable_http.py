@@ -87,6 +87,9 @@ def installation():
         query(f'CREATE DATABASE {schema} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci')
         stack.callback(query, f'DROP DATABASE {schema}')
         sql((root / 'cacti.sql').read_text())
+        # The stock schema ships an enabled discovery network (192.168.1.0/24);
+        # a poller run in a test must not scan whatever network the host is on.
+        sql("UPDATE automation_networks SET enabled=''")
         app = tmp / 'app'
         shutil.copytree(root, app, ignore=shutil.ignore_patterns(
             '.git', 'config.php', 'node_modules', 'vendor', 'cache', 'log', 'rra', '__pycache__'))
@@ -132,7 +135,8 @@ $poller_id = 1;
                 time.sleep(0.1)
         else:
             raise RuntimeError('PHP server did not start')
-        def cli(*arguments):
-            return run('php', '-d', 'display_errors=0', *arguments, cwd=app, text=True, stdout=subprocess.PIPE).stdout
+        def cli(*arguments, cwd=app):
+            # cwd lets a test run another Cacti tree against the same database.
+            return run('php', '-d', 'display_errors=0', *arguments, cwd=cwd, text=True, stdout=subprocess.PIPE).stdout
 
         yield sql, f'http://127.0.0.1:{port}', password, cli
