@@ -11,6 +11,8 @@ on:
       - 'poller_commands.php'
       - 'tests/Unit/DataCollection/Poller/KilledProcessDbConnectionTest.php'
       - 'tests/fixtures/Core/Poller/KilledProcessDbConnection.php'
+      - 'tests/Unit/DataCollection/Poller/TimeoutKillRegistrantTest.php'
+      - 'tests/fixtures/Core/Poller/TimeoutKillRegistrant.php'
       - 'tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php'
       - 'tests/fixtures/Core/EscapingSinks.php'
       - 'tests/fixtures/Core/RrdInfoHtmlEscape.php'
