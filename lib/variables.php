@@ -546,9 +546,10 @@ function substitute_data_input_data($string, $graph, $local_data_id, $max_chars 
 				WHERE local_graph_id = ?', array($graph['local_graph_id'])), 'local_data_id', 'local_data_id');
 
 			if (cacti_sizeof($local_data_ids)) {
-				$data_template_data_id = db_fetch_cell('SELECT ' . SQL_NO_CACHE . ' id
+				$data_template_data_id = db_fetch_cell_prepared('SELECT ' . SQL_NO_CACHE . ' id
 					FROM data_template_data
-					WHERE local_data_id IN (' . implode(',', $local_data_ids) . ')');
+					WHERE local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($local_data_ids), '?')) . ')',
+					array_values($local_data_ids));
 			} else {
 				$data_template_data_id = 0;
 			}

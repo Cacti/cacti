@@ -352,9 +352,9 @@ if (isset_request_var('ref')) {
 $skip_current = (empty($user['password']));
 
 if ($skip_current) {
-	$title_message = __('Please enter your current password and your new<br>Cacti password.');
-} else {
 	$title_message = __('Please enter your new Cacti password.');
+} else {
+	$title_message = __('Please enter your current password and your new<br>Cacti password.');
 }
 ?>					<p><?php print $title_message;?></p>
 				</div>

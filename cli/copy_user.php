@@ -55,7 +55,7 @@ print 'Template User: ' . $template_user . PHP_EOL;
 print 'New User:      ' . $new_user . PHP_EOL;
 
 /* Check that user exists */
-$user_auth = db_fetch_row("SELECT * FROM user_auth WHERE username = '" . $template_user . "' AND realm = 0");
+$user_auth = db_fetch_row_prepared('SELECT * FROM user_auth WHERE username = ? AND realm = 0', array($template_user));
 if (! isset($user_auth)) {
 	die("Error: Template user does not exist!" . PHP_EOL . PHP_EOL);
 }
@@ -66,7 +66,7 @@ if (user_copy($template_user, $new_user) === false) {
 	die('Error: User not copied!' . PHP_EOL . PHP_EOL);
 }
 
-$user_auth = db_fetch_row("SELECT * FROM user_auth WHERE username = '" . $new_user . "' AND realm = 0");
+$user_auth = db_fetch_row_prepared('SELECT * FROM user_auth WHERE username = ? AND realm = 0', array($new_user));
 if (! isset($user_auth)) {
 	die('Error: User not copied!' . PHP_EOL . PHP_EOL);
 }

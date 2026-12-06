@@ -200,8 +200,8 @@ function form_automation_snmp_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { /* delete */
-				db_execute('DELETE FROM automation_snmp WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('DELETE FROM automation_snmp_items WHERE ' . str_replace('id', 'snmp_id', array_to_sql_or($selected_items, 'id')));
+				db_execute_prepared('DELETE FROM automation_snmp WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM automation_snmp_items WHERE snmp_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 			} elseif (get_nfilter_request_var('drp_action') == '2') { /* duplicate */
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					automation_duplicate_snmp_option($selected_items[$i], get_nfilter_request_var('name_format'));
@@ -436,11 +436,11 @@ function automation_snmp_item_remove_confirm() {
     	$('#continue').on('click', function(data) {
 			$.post('automation_snmp.php?action=item_remove', {
 				__csrf_magic: csrfMagicToken,
-				item_id: <?php print get_request_var('item_id');?>,
-				id: <?php print get_request_var('id');?>
+				item_id: <?php print get_filter_request_var('item_id');?>,
+				id: <?php print get_filter_request_var('id');?>
 			}, function(data) {
 				$('#cdialog').dialog('close');
-				loadPageNoHeader('automation_snmp.php?action=edit&header=false&id=<?php print get_request_var('id');?>');
+				loadPageNoHeader('automation_snmp.php?action=edit&header=false&id=<?php print get_filter_request_var('id');?>');
 			});
 		});
     });

@@ -30,15 +30,12 @@ function db_fetch_assoc($sql) {
 		array('id' => 7, 'hostname' => 'dup.example.net', 'description' => 'dup-router'),
 	);
 
-	if (preg_match('/WHERE id IN \(([^)]*)\)/', $sql, $m)) {
-		$ids = explode(',', $m[1]);
-
-		return array_values(array_filter($devices, function ($device) use ($ids) {
-			return in_array($device['id'], $ids);
-		}));
-	}
-
 	return $devices;
+}
+function db_fetch_assoc_prepared($sql, $params = array()) {
+	return array_values(array_filter(db_fetch_assoc($sql), function ($device) use ($params) {
+		return in_array($device['id'], $params);
+	}));
 }
 function api_device_remove_multi($ids) { print 'REMOVED:' . json_encode($ids) . PHP_EOL; }
 function is_error_message() { return false; }
