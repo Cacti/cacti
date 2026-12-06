@@ -414,7 +414,10 @@ case 'tree_content':
 	}
 
 	if ($tree_id > 0) {
-		if (!is_tree_allowed($tree_id)) {
+		// Tree navigation and the content pane both require a published tree.
+		$published = db_fetch_cell_prepared("SELECT COUNT(*) FROM graph_tree WHERE id = ? AND enabled = 'on'", array($tree_id));
+
+		if (!is_tree_allowed($tree_id) || !$published) {
 			header('Location: permission_denied.php');
 			exit;
 		}
