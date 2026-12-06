@@ -281,6 +281,7 @@ Cacti CHANGELOG
 -issue#8778: Copy the permissions and realms of the source group when copying a user group
 -issue#8779: Reset cached user permissions after granting access with cli/add_perms.php
 -issue#8780: Clear cached row counts when user or group permissions change
+-issue#8780: Preserve direct user permissions on a remote collector when the source read fails
 -issue#8783: Keep the scripts and resource files shipped with Cacti when the installer imports the bundled device template packages, whose embedded copies can be older and would undo fixes such as the bound queries in the MikroTik scripts
 -issue#8805: Print U from query_host_partitions.php when the size get fails instead of throwing a TypeError on PHP 8
 -issue#8807: Quote the PHP binary in the host MIB CPU and partition script queries so a path with spaces runs
@@ -333,10 +334,12 @@ Cacti CHANGELOG
 -issue#9085: Do not save a file path setting that fails the path name check
 -issue#9090: Report a plugin realm file name collision once a day instead of on every request and poller process, and remove reserved file names from stored plugin realms
 -issue#9094: Acknowledge the re-index request when the SNMP agent reports a data query's index table is empty, so the poller no longer re-runs it every cycle
+-issue#9108: Bind values in non-prepared core queries for data source deletes, Boost locks, CLI scripts, bulk actions and poller maintenance
 -issue#9128: Print cacti_log output only under the CLI and escape the graph title font size attribute
 -issue#9137: Treat only numeric column types as numbers in sql_save(), so an enum column whose values include a word such as double (for example a plugin panel height of normal, double or triple) saves its value instead of logging an invalid value and storing an empty string
 -issue#9150: Process a login that arrives without the session cookie instead of refusing it with a 403
 -issue#9155: Let only one process register a task: convert the processes table to InnoDB with a unique task key when a process registers, and remove rows for processes that are no longer running
+-issue#9344: Fix the user domain sort and page links, the user Groups tab form, the group settings tab, the group settings left after removing a group, the Preview View default view and the password-change prompt, edit a missing domain or group as new, and refuse a profile setting update or reset that names its setting with a list
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query

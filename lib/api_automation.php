@@ -1186,7 +1186,7 @@ function display_matching_trees ($rule_id, $rule_type, $item, $url) {
 	form_hidden_box('page', '1', '');
 
 	/* build magic query, for matching hosts JOIN tables host and host_template */
-	$leaf_type = db_fetch_cell('SELECT leaf_type FROM automation_tree_rules WHERE id=' . $rule_id);
+	$leaf_type = db_fetch_cell_prepared('SELECT leaf_type FROM automation_tree_rules WHERE id = ?', array($rule_id));
 	if ($leaf_type == TREE_ITEM_TYPE_HOST) {
 		$sql_tables = 'FROM host AS h
 			LEFT JOIN host_template AS ht
@@ -4127,8 +4127,8 @@ function automation_get_dns_from_ip($ip, $dns, $timeout = 1000) {
 	/* and the final bit of the request */
 	$data .= "\7in-addr\4arpa\0\0\x0C\0\1";
 
-	/* create UDP socket */
-	$handle = @fsockopen("udp://$dns", 53);
+	/* create UDP socket, an IPv6 server address needs brackets */
+	$handle = @fsockopen('udp://' . cacti_format_ipv6_colon($dns), 53);
 	if ($handle === false) {
 		return strtoupper($ip);
 	}

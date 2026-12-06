@@ -127,7 +127,7 @@ if (cacti_sizeof($parms)) {
 	/*
 	 * verify valid host id and get a name for it
 	 */
-	$host_name = db_fetch_cell("SELECT hostname FROM host WHERE id = " . $host_id);
+	$host_name = db_fetch_cell_prepared('SELECT hostname FROM host WHERE id = ?', array($host_id));
 	if (!isset($host_name)) {
 		print "ERROR: Unknown Host Id ($host_id)\n";
 		exit(1);
@@ -136,20 +136,20 @@ if (cacti_sizeof($parms)) {
 	/*
 	 * verify valid graph template and get a name for it
 	 */
-	$graph_template_name = db_fetch_cell("SELECT name FROM graph_templates WHERE id = " . $graph_template_id);
+	$graph_template_name = db_fetch_cell_prepared('SELECT name FROM graph_templates WHERE id = ?', array($graph_template_id));
 	if (!isset($graph_template_name)) {
 		print "ERROR: Unknown Graph Template Id ($graph_template_id)\n";
 		exit(1);
 	}
 
 	/* check, if graph template was already associated */
-	$exists_already = db_fetch_cell("SELECT host_id FROM host_graph WHERE graph_template_id=$graph_template_id AND host_id=$host_id");
+	$exists_already = db_fetch_cell_prepared('SELECT host_id FROM host_graph WHERE graph_template_id = ? AND host_id = ?', array($graph_template_id, $host_id));
 	if ((isset($exists_already)) &&
 		($exists_already > 0)) {
 		print "ERROR: Graph Template is already associated for host: ($host_id: $host_name) - graph-template: ($graph_template_id: $graph_template_name)\n";
 		exit(1);
 	} else {
-		db_execute("replace into host_graph (host_id,graph_template_id) values (" . $host_id . "," . $graph_template_id . ")");
+		db_execute_prepared('REPLACE INTO host_graph (host_id, graph_template_id) VALUES (?, ?)', array($host_id, $graph_template_id));
 
 		automation_hook_graph_template($host_id, $graph_template_id);
 

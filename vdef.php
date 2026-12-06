@@ -285,8 +285,8 @@ function vdef_form_actions() {
 				}
 
 				if (isset($vdef_ids)) {
-					db_execute('DELETE FROM vdef WHERE ' . array_to_sql_or($vdef_ids, 'id'));
-					db_execute('DELETE FROM vdef_items WHERE ' . array_to_sql_or($vdef_ids, 'vdef_id'));
+					db_execute_prepared('DELETE FROM vdef WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($vdef_ids), '?')) . ')', $vdef_ids);
+					db_execute_prepared('DELETE FROM vdef_items WHERE vdef_id IN (' . implode(',', array_fill(0, cacti_sizeof($vdef_ids), '?')) . ')', $vdef_ids);
 				}
 			} elseif (get_nfilter_request_var('drp_action') === '2') { // duplicate
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
