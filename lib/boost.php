@@ -2179,6 +2179,18 @@ function boost_get_rrd_filename_and_template(int $local_data_id) : array {
 			[$local_data_id]);
 	}
 
+	// Stream data sources are fed by a receiver and never have poller items
+	if (!cacti_sizeof($ds_names)) {
+		$stream = boost_get_stream_rrd_metadata([$local_data_id]);
+
+		if (isset($stream[$local_data_id])) {
+			return [
+				'rrd_path'     => $stream[$local_data_id]['rrd_path'],
+				'rrd_template' => $stream[$local_data_id]['rrd_template']
+			];
+		}
+	}
+
 	if (cacti_sizeof($ds_names)) {
 		foreach ($ds_names as $ds_name) {
 			if ($rrd_path == '') {
@@ -2201,6 +2213,100 @@ function boost_get_rrd_filename_and_template(int $local_data_id) : array {
 	}
 
 	return ['rrd_path' => $rrd_path, 'rrd_template' => trim($rrd_template)];
+}
+
+/**
+ * Retrieves the RRD path and update template of Stream data sources.
+ *
+ * Stream data sources (DATA_INPUT_TYPE_STREAM and DATA_INPUT_TYPE_STREAM_QUERY)
+ * are written to poller_output_boost by a Stream receiver and never have
+ * poller_item rows, so their metadata comes from the data source itself.  Like
+ * the poller_item based lookup, a templated data source leaves the data source
+ * items without a graph item out of its update template.
+ *
+ * @param array $local_data_ids The local data ids to resolve.
+ *
+ * @return array|false Keyed by local_data_id, each entry containing:
+ *                     - 'rrd_path' (string): The path to the RRD file.
+ *                     - 'rrd_template' (string): The RRD update template.
+ *                     - 'unused' (array): The data source names without a graph item.
+ *                     Data sources that are not Stream data sources are omitted.
+ *                     False on a database failure.
+ */
+function boost_get_stream_rrd_metadata(array $local_data_ids) : array|false {
+	$ids = [];
+
+	foreach ($local_data_ids as $local_data_id) {
+		if ((int) $local_data_id > 0) {
+			$ids[(int) $local_data_id] = (int) $local_data_id;
+		}
+	}
+
+	if (!cacti_sizeof($ids)) {
+		return [];
+	}
+
+	$placeholders = implode(',', array_fill(0, cacti_sizeof($ids), '?'));
+
+	$rows = db_fetch_assoc_prepared("SELECT dl.id AS local_data_id, dl.data_template_id, dtr.data_source_name,
+		MIN(CASE WHEN gti.task_item_id IS NULL THEN 1 ELSE 0 END) AS unused
+		FROM data_local AS dl
+		INNER JOIN data_template_data AS dtd
+		ON dtd.local_data_id = dl.id
+		INNER JOIN data_input AS di
+		ON di.id = dtd.data_input_id
+		INNER JOIN data_template_rrd AS dtr
+		ON dtr.local_data_id = dl.id
+		LEFT JOIN graph_templates_item AS gti
+		ON gti.task_item_id = dtr.id
+		WHERE dl.id IN ($placeholders)
+		AND di.type_id IN (?, ?)
+		GROUP BY dl.id, dl.data_template_id, dtr.data_source_name
+		ORDER BY dl.id, dtr.data_source_name",
+		array_merge(array_values($ids), [DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY]));
+
+	if ($rows === false) {
+		return false;
+	}
+
+	if (!cacti_sizeof($rows)) {
+		return [];
+	}
+
+	$build = [];
+
+	foreach ($rows as $row) {
+		$local_data_id = (int) $row['local_data_id'];
+
+		if (!isset($build[$local_data_id])) {
+			$build[$local_data_id] = [
+				'names'  => [],
+				'unused' => []
+			];
+		}
+
+		if ((int) $row['unused'] === 1) {
+			$build[$local_data_id]['unused'][$row['data_source_name']] = $row['data_source_name'];
+
+			if ((int) $row['data_template_id'] > 0) {
+				continue;
+			}
+		}
+
+		$build[$local_data_id]['names'][] = $row['data_source_name'];
+	}
+
+	$metadata = [];
+
+	foreach ($build as $local_data_id => $item) {
+		$metadata[$local_data_id] = [
+			'rrd_path'     => get_data_source_path($local_data_id, true),
+			'rrd_template' => implode(':', $item['names']),
+			'unused'       => $item['unused']
+		];
+	}
+
+	return $metadata;
 }
 
 /**

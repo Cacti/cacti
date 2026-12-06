@@ -1,0 +1,1 @@
+Support Stream devices and data sources that have no poller items: Boost resolves their RRD path and update template from the data source, DSStats includes them, and poller.php and cmd.php no longer ping Stream devices

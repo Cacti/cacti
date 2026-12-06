@@ -568,9 +568,10 @@ while ($poller_runs_completed < $poller_runs) {
 			WHERE poller_id = ?
 			AND h.deleted = ''
 			AND IFNULL(h.disabled,'') != 'on'
+			AND h.availability_method != ?
 			$sql_where
 			ORDER BY id",
-			[$poller_id]);
+			[$poller_id, AVAIL_STREAM]);
 
 		$total_polling_hosts = cacti_sizeof($polling_hosts);
 
@@ -587,9 +588,10 @@ while ($poller_runs_completed < $poller_runs) {
 			WHERE poller_id = ?
 			AND h.deleted = ''
 			AND IFNULL(h.disabled, '') != 'on'
+			AND h.availability_method != ?
 			$sql_where
 			ORDER BY id",
-			[$poller_id]);
+			[$poller_id, AVAIL_STREAM]);
 
 		$total_polling_hosts = cacti_sizeof($polling_hosts);
 	}
