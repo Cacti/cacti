@@ -44,6 +44,9 @@ it('sets the SQL mode on the connection it opens, not on the default connection'
 	$database_port     = $port;
 	$database_default  = $name;
 
+	// db_connect_real() hands later tests this cached connection, so its mode is put back afterwards
+	$mode = $default->query('SELECT @@SESSION.sql_mode')->fetchColumn();
+
 	try {
 		$default->exec("SET SESSION sql_mode = 'STRICT_TRANS_TABLES'");
 
@@ -55,6 +58,8 @@ it('sets the SQL mode on the connection it opens, not on the default connection'
 
 		expect($default->query('SELECT @@SESSION.sql_mode')->fetchColumn())->toBe('STRICT_TRANS_TABLES');
 	} finally {
+		$default->prepare('SET SESSION sql_mode = ?')->execute(array($mode));
+
 		list($database_hostname, $database_port, $database_default) = $saved;
 	}
 });

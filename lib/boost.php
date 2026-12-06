@@ -2313,6 +2313,14 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 				array($local_data_id));
 		}
 
+		/* without a file, an update would report OK and the rows would be deleted unwritten */
+		if ((string) $rrd_path === '') {
+			cacti_log("WARNING: Boost could not resolve the RRD file of Local Data ID '$local_data_id'; its rows were retained.", false, 'BOOST');
+
+			$updates_ok = false;
+			$results    = array();
+		}
+
 		cacti_log('The RRDpath is ' . $rrd_path, false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
 		cacti_log('The RRDpath template is ' . $rrd_tmpl, false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
 
@@ -2838,6 +2846,11 @@ function boost_get_rrd_filename_and_template($local_data_id) {
 	if (!cacti_sizeof($ds_names)) {
 		$stream = boost_get_stream_rrd_metadata(array($local_data_id));
 
+		/* a failed lookup is not a data source without a file; cache nothing so the rows are retried */
+		if ($stream === false) {
+			return array();
+		}
+
 		if (isset($stream[$local_data_id])) {
 			$metadata = array(
 				'rrd_path'     => $stream[$local_data_id]['rrd_path'],
@@ -2908,6 +2921,7 @@ function boost_get_stream_rrd_metadata($local_data_ids) {
 	$placeholders = implode(',', array_fill(0, cacti_sizeof($ids), '?'));
 
 	$rows = db_fetch_assoc_prepared("SELECT dl.id AS local_data_id, dl.data_template_id, dtr.data_source_name,
+		MAX(dtd.data_source_path) AS data_source_path,
 		MIN(CASE WHEN gti.task_item_id IS NULL THEN 1 ELSE 0 END) AS unused
 		FROM data_local AS dl
 		INNER JOIN data_template_data AS dtd
@@ -2939,6 +2953,7 @@ function boost_get_stream_rrd_metadata($local_data_ids) {
 
 		if (!isset($build[$local_data_id])) {
 			$build[$local_data_id] = array(
+				'path'   => (string) $row['data_source_path'],
 				'names'  => array(),
 				'unused' => array()
 			);
@@ -2958,14 +2973,51 @@ function boost_get_stream_rrd_metadata($local_data_ids) {
 	$metadata = array();
 
 	foreach($build as $local_data_id => $item) {
+		$rrd_path = boost_expand_stream_rrd_path($local_data_id, $item['path']);
+
+		/* a path that cannot be resolved is a failure, so Boost retains the rows instead of dropping them */
+		if (!is_string($rrd_path) || $rrd_path === '') {
+			return false;
+		}
+
 		$metadata[$local_data_id] = array(
-			'rrd_path'     => get_data_source_path($local_data_id, true),
+			'rrd_path'     => $rrd_path,
 			'rrd_template' => implode(':', $item['names']),
 			'unused'       => $item['unused']
 		);
 	}
 
 	return $metadata;
+}
+
+/**
+ * Expands the data_source_path read with a batch of Stream data sources the way
+ * get_data_source_path() does, without a query per data source or its unbounded
+ * per-process cache. A generated path or one that escapes the RRA directory is
+ * left to get_data_source_path(), which generates or contains it.
+ *
+ * @param int    $local_data_id The data source.
+ * @param string $stored        Its data_template_data.data_source_path.
+ *
+ * @return string|null The RRD file, '' or null when it cannot be resolved.
+ */
+function boost_expand_stream_rrd_path($local_data_id, $stored) {
+	global $config;
+
+	$stored = (string) $stored;
+
+	if ($stored === '') {
+		return get_data_source_path($local_data_id, true);
+	}
+
+	$path = strpos($stored, '/') === false ? '<path_rra>/' . $stored : $stored;
+	$path = str_replace('<path_rra>/', $config['rra_path'] . '/', $path);
+
+	if (!data_source_path_within_rra($path)) {
+		return get_data_source_path($local_data_id, true);
+	}
+
+	return $path;
 }
 
 /**
