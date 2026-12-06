@@ -178,10 +178,11 @@ if (cacti_sizeof($parms)) {
 		print "Finding devices with ids $ids_sql" . PHP_EOL;
 	}
 
-	$hosts = db_fetch_assoc("SELECT id, hostname, description
+	$hosts = db_fetch_assoc_prepared('SELECT id, hostname, description
 		FROM host
-		WHERE id IN ($ids_sql)
-		ORDER BY description");
+		WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($ids), '?')) . ')
+		ORDER BY description',
+		array_values($ids));
 
 	$ids_found = array();
 	if (!$quiet) {

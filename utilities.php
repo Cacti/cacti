@@ -452,10 +452,11 @@ function utilities_view_tech() {
 			$max_local_connections = 0;
 		}
 
-		$total_dc_threads = db_fetch_cell("SELECT
-			SUM((processes * threads) + (processes * $script_servers)) AS threads
+		$total_dc_threads = db_fetch_cell_prepared("SELECT
+			SUM((processes * threads) + (processes * ?)) AS threads
 			FROM poller
-			WHERE disabled = ''");
+			WHERE disabled = ''",
+			array($script_servers));
 
 		$recommend_mc = $total_dc_threads + 100;
 
@@ -2859,7 +2860,7 @@ function boost_display_run_status() {
 		} else {
 			$max_length = '0';
 		}
-		db_execute("REPLACE INTO settings (name, value) VALUES ('boost_max_output_length', '" . time() . ':' . $max_length . "')");
+		db_execute_prepared("REPLACE INTO settings (name, value) VALUES ('boost_max_output_length', ?)", array(time() . ':' . $max_length));
 	} else {
 		$max_length = $parts[1];
 	}

@@ -934,10 +934,11 @@ function format_plugin_row($plugin, $last_plugin, $include_ordering, $table) {
  * @return mixed The result of the operation, or false on failure.
  */
 function plugin_required_for_others($plugin, $table) {
-	$required_for_others = db_fetch_cell("SELECT GROUP_CONCAT(directory)
+	$required_for_others = db_fetch_cell_prepared("SELECT GROUP_CONCAT(directory)
 		FROM $table
-		WHERE requires LIKE '%" . $plugin['directory'] . "%'
-		AND status IN (1,4)");
+		WHERE requires LIKE ?
+		AND status IN (1,4)",
+		array('%' . $plugin['directory'] . '%'));
 
 	if ($required_for_others) {
 		$parts = explode(',', $required_for_others);

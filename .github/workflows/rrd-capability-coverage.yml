@@ -23,6 +23,8 @@ on:
       - 'tests/fixtures/Core/Rrd/**'
       - 'tests/fixtures/Core/ScriptQueryPath.php'
       - 'tests/fixtures/Core/TranslatedJavaScriptStrings.php'
+      - 'tests/fixtures/Core/EscapingSinks.php'
+      - 'tests/fixtures/Core/RrdInfoHtmlEscape.php'
       - 'tests/Unit/Core/ScriptQueryPathTest.php'
       - 'tests/Helpers/RequestCoverage.php'
       - 'tests/integration/BoostProcessTableMariaDbTest.php'
@@ -160,6 +162,14 @@ jobs:
           XDEBUG_MODE: coverage
           CACTI_PR_RAW_COVERAGE: ${{ runner.temp }}/request-coverage
         run: php tests/fixtures/Core/TranslatedJavaScriptStrings.php
+      - name: Exercise output encoding sinks
+        env:
+          XDEBUG_MODE: coverage
+          CACTI_PR_RAW_COVERAGE: ${{ runner.temp }}/request-coverage
+        run: |
+          set -euo pipefail
+          php tests/fixtures/Core/EscapingSinks.php
+          php tests/fixtures/Core/RrdInfoHtmlEscape.php
       - name: Require at least 80 percent of changed executable PHP lines
         env:
           BASE_COMMIT: ${{ github.event.pull_request.base.sha }}

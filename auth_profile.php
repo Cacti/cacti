@@ -48,7 +48,12 @@ switch (get_request_var('action')) {
 		csrf_require_post();
 		$name  = get_nfilter_request_var('name');
 
-		api_auth_clear_user_setting($name);
+		/* a setting is named by one string; a list in the request is refused */
+		if (is_string($name) && $name !== '') {
+			api_auth_clear_user_setting($name);
+		} else {
+			http_response_code(400);
+		}
 
 		break;
 	case 'update_data':
@@ -58,7 +63,11 @@ switch (get_request_var('action')) {
 
 		$current_tab = get_nfilter_request_var('tab');
 		if ($current_tab == 'general') {
-			api_auth_update_user_setting($name, $value);
+			if (is_string($name) && is_string($value)) {
+				api_auth_update_user_setting($name, $value);
+			} else {
+				http_response_code(400);
+			}
 		} else {
 			api_plugin_hook_function('auth_profile_update_data', $current_tab);
 		}
@@ -431,7 +440,7 @@ function settings() {
 	}
 
 	if (is_view_allowed('show_preview')) {
-		$graph_views[2] = __('Preview View');
+		$graph_views[3] = __('Preview View');
 	}
 
 	if (cacti_sizeof($graph_views)) {
