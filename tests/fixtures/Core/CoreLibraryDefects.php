@@ -310,7 +310,9 @@ function ldap_get_dn(...$arguments) : mixed {
 	return cld_ldap('get_dn', $arguments);
 }
 function ldap_compare(...$arguments) : mixed {
-	return cld_ldap('compare', $arguments);
+	$answer = cld_ldap('compare', $arguments);
+
+	return is_array($answer) ? ($answer[$arguments[3]] ?? false) : $answer;
 }
 function ldap_get_entries(...$arguments) : mixed {
 	return cld_ldap('get_entries', $arguments);
@@ -363,6 +365,20 @@ $group = ['dn' => 'uid=<username>,dc=example', 'username' => 'jane', 'password' 
 
 [$result, $calls, , $raw] = cld_ldap_run('Authenticate', $group, ['search' => new LDAP\Result(), 'first_entry' => 'entry', 'get_dn' => 'uid=jane,ou=people,dc=example', 'compare' => true]);
 cld_check('group lookup compares the found DN', [$result['error_num'], $calls, $raw[4][1][3]], [0, ['bind', 'search', 'first_entry', 'get_dn', 'compare', 'close'], 'uid=jane,ou=people,dc=example']);
+
+$by_username = array_replace($group, ['group_attrib' => 'memberUid']);
+$found_user  = ['search' => new LDAP\Result(), 'first_entry' => 'entry', 'get_dn' => 'uid=jane,ou=people,dc=example'];
+
+foreach ([
+	'listed username'                   => [['jane' => true], 0],
+	'unlisted username'                 => [['alex' => true], 8],
+	'fallback rejects assertion syntax' => [['jane' => -1], 8],
+	'directory error on DN comparison'  => [-1, 12],
+] as $label => [$answers, $expected_error]) {
+	[$result, $calls] = cld_ldap_run('Authenticate', $by_username, $found_user + ['compare' => $answers]);
+	cld_check($label, $result['error_num'], $expected_error);
+	cld_check($label . ' comparisons', count(array_keys($calls, 'compare', true)), is_array($answers) ? 2 : 1);
+}
 
 [$result, $calls] = cld_ldap_run('Authenticate', $group, ['search' => new LDAP\Result(), 'first_entry' => 'entry', 'get_dn' => null]);
 cld_check('group lookup without a DN is refused', [$result['error_num'], $calls], [8, ['bind', 'search', 'first_entry', 'get_dn', 'close']]);

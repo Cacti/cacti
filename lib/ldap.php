@@ -784,12 +784,17 @@ class Ldap {
 					$true_dn_result = ldap_search($ldap_conn, $this->search_base, '(|(uid=' . $filter_user . ')(cn=' . $filter_user . ')(userPrincipalName=' . $filter_user . '))', ['dn']);
 					$first_entry    = ($true_dn_result instanceof LDAP\Result) ? ldap_first_entry($ldap_conn, $true_dn_result) : false;
 
-					// we will test in two ways
 					if ($first_entry !== false) {
 						$true_dn = ldap_get_dn($ldap_conn, $first_entry);
 
 						if ($true_dn !== false) {
 							$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $true_dn);
+
+							// DN-valued attributes can reject a plain username as invalid syntax.
+							// Keep the original nonmember result unless the username matches.
+							if ($ldap_group_response === false) {
+								$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username) === true;
+							}
 						}
 					} else {
 						$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username);
