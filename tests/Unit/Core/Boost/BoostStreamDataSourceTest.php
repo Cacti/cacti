@@ -86,7 +86,7 @@ beforeEach(function () use ($root) {
 	$pdo->exec('CREATE TABLE poller_item (local_data_id INTEGER, poller_id INTEGER, rrd_name TEXT, rrd_path TEXT)');
 
 	$pdo->exec('INSERT INTO host (id, poller_id) VALUES (1, 1), (2, 2)');
-	$pdo->exec('INSERT INTO data_input (id, type_id) VALUES (1, ' . DATA_INPUT_TYPE_SCRIPT . '), (2, ' . DATA_INPUT_TYPE_STREAM . ')');
+	$pdo->prepare('INSERT INTO data_input (id, type_id) VALUES (1, ?), (2, ?)')->execute([DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_STREAM]);
 
 	// 11 and 14 are Stream data sources, 12 is polled and 13 is a script data source without poller items
 	$pdo->exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (11, 5, 1), (12, 6, 1), (13, 6, 1), (14, 5, 2)');
