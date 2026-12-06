@@ -465,6 +465,21 @@ function form_actions() {
 				</td>
 			</tr>";
 
+			/* a Stream Device moves itself to the Data Collector that receives its data */
+			$stream_devices = db_fetch_cell_prepared('SELECT COUNT(*)
+				FROM host
+				WHERE id IN (' . implode(',', array_map('intval', $host_array)) . ')
+				AND availability_method = ?',
+				array(AVAIL_STREAM));
+
+			if ($stream_devices > 0 && $stream_devices < cacti_sizeof($host_array)) {
+				print "<tr>
+					<td colspan='2' class='textArea'>
+						<p>" . __('%d of the selected Devices are Stream Devices.  They keep their Data Collector, as a Stream Device moves itself to the Data Collector that receives its data.', $stream_devices) . "</p>
+					</td>
+				</tr>";
+			}
+
 			$form_array = array();
 
 			foreach ($fields_host_edit as $field_name => $field_array) {
@@ -490,6 +505,10 @@ function form_actions() {
 					$form_array['location']['size']       = '20';
 					$form_array['location']['max_length'] = '40';
 				}
+			}
+
+			if ($stream_devices > 0 && $stream_devices == cacti_sizeof($host_array)) {
+				unset($form_array['poller_id']);
 			}
 
 			draw_edit_form(
@@ -849,6 +868,12 @@ function host_edit() {
 	/* drop the legacy MD5/DES SNMPv3 algorithms from the pickers when disabled */
 	$fields_host_edit['snmp_auth_protocol']['array'] = snmp_auth_protocol_options(isset($host['snmp_auth_protocol']) ? $host['snmp_auth_protocol'] : '');
 	$fields_host_edit['snmp_priv_protocol']['array'] = snmp_priv_protocol_options(isset($host['snmp_priv_protocol']) ? $host['snmp_priv_protocol'] : '');
+
+	/* a Stream Device moves itself to the Data Collector that receives its data */
+	if (!empty($host['id']) && $host['availability_method'] == AVAIL_STREAM) {
+		$fields_host_edit['poller_id']['sql']         = 'SELECT id, name FROM poller WHERE id = ' . intval($host['poller_id']);
+		$fields_host_edit['poller_id']['description'] = __('A Stream Device moves itself to the Data Collector whose Stream receiver gets its data, so it cannot be changed here.');
+	}
 
 	/* On a new Device the auth/priv defaults come from the global setting, which on
 	 * an upgraded install may still be a legacy MD5/DES value that was just dropped

@@ -472,10 +472,17 @@ function api_device_change_options($device_ids, $post) {
 	$poller_ids      = array();
 	$raised          = array();
 
+	$stream_kept = 0;
+
 	foreach ($device_ids as $device_id) {
 		foreach ($fields_host_edit as $field_name => $field_array) {
 			if (isset($post["t_$field_name"])) {
-				if ($field_name == 'poller_id') {
+				if ($field_name == 'poller_id' && api_device_is_stream($device_id)) {
+					// A Stream Device moves itself to the Data Collector that receives its data
+					$stream_kept++;
+
+					continue;
+				} elseif ($field_name == 'poller_id') {
 					$old_poller = db_fetch_cell_prepared('SELECT poller_id
 						FROM host
 						WHERE id = ?',
@@ -531,6 +538,26 @@ function api_device_change_options($device_ids, $post) {
 
 		push_out_host($device_id);
 	}
+
+	if ($stream_kept > 0) {
+		raise_message('stream_poller_kept', __('%d Stream Device(s) kept their Data Collector.  A Stream Device moves itself to the Data Collector that receives its data.', $stream_kept), MESSAGE_LEVEL_WARN);
+	}
+}
+
+/**
+ * Tells whether a Device is a Stream Device.  A Stream receiver feeds it,
+ * so it belongs to the Data Collector that receives its data, and the Stream
+ * plugin moves it when that changes.
+ *
+ * @param int $device_id The id of the Device.
+ *
+ * @return bool True for a Stream Device.
+ */
+function api_device_is_stream($device_id) {
+	return db_fetch_cell_prepared('SELECT availability_method
+		FROM host
+		WHERE id = ?',
+		array($device_id)) == AVAIL_STREAM;
 }
 
 /**
@@ -1033,6 +1060,11 @@ function api_device_save($id, $device_template_id, $description, $hostname, $snm
 			FROM host
 			WHERE id = ?',
 			array($id));
+
+		// A Stream Device moves itself to the Data Collector that receives its data
+		if (api_device_is_stream($id)) {
+			$poller_id = $previous_poller;
+		}
 	} else {
 		$previous_poller       = 0;
 		$previous_snmp_version = 0;
