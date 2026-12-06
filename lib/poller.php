@@ -1996,6 +1996,7 @@ function poller_connect_to_remote(int $poller_id) : mixed {
 			return false;
 		}
 
+		// cacti.sql leaves the TLS file columns NULL for a collector saved without TLS settings.
 		$rcnn_id = db_connect_real(
 			$cinfo['dbhost'],
 			$cinfo['dbuser'],
@@ -2004,12 +2005,12 @@ function poller_connect_to_remote(int $poller_id) : mixed {
 			'mysql',
 			$cinfo['dbport'],
 			$cinfo['dbretries'],
-			$cinfo['dbssl'],
-			$cinfo['dbsslkey'],
-			$cinfo['dbsslcert'],
-			$cinfo['dbsslca'],
-			$cinfo['dbsslcapath'],
-			$cinfo['dbsslverifyservercert']);
+			(bool) $cinfo['dbssl'],
+			$cinfo['dbsslkey'] ?? '',
+			$cinfo['dbsslcert'] ?? '',
+			$cinfo['dbsslca'] ?? '',
+			$cinfo['dbsslcapath'] ?? '',
+			(bool) ($cinfo['dbsslverifyservercert'] ?? 'on'));
 
 		if (!is_object($rcnn_id)) {
 			cacti_log('ERROR: Unable to connect to Remote Data Collector ' . $cinfo['name'], false, 'REPLICATE');

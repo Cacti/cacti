@@ -197,7 +197,7 @@ switch ($action) {
 					[$user_id]);
 
 				$op = $h['password'];
-				$h  = explode('|', $h['password_history']);
+				$h  = explode('|', (string) ($h['password_history'] ?? ''));
 
 				while (cacti_count($h) > $history - 1) {
 					array_shift($h);
@@ -310,13 +310,15 @@ if (isrv('ref')) {
 
 	// Only an absolute reference carries a host to verify against this server
 	if ($valid && isset($ref_parts['host'])) {
-		$server_addr = $_SERVER['SERVER_ADDR'];
+		$server_addr = $_SERVER['SERVER_ADDR'] ?? '';
+		$server_name = trim((string) ($_SERVER['SERVER_NAME'] ?? ''), '[]');
+		$ref_host    = trim((string) $ref_parts['host'], '[]');
 
-		if (!filter_var($_SERVER['SERVER_NAME'], FILTER_VALIDATE_IP)) {
-			$server_info = dns_get_record($_SERVER['SERVER_NAME'], DNS_ANY);
-			$server_ref  = gethostbyname($ref_parts['host']);
+		if (!filter_var($server_name, FILTER_VALIDATE_IP)) {
+			$server_info = dns_get_record($server_name, DNS_A | DNS_AAAA);
+			$server_ref  = gethostbyname($ref_host);
 
-			if ($server_ref != $server_addr) {
+			if ($server_addr === '' || $server_ref != $server_addr) {
 				$valid = false;
 			}
 
@@ -339,14 +341,19 @@ if (isrv('ref')) {
 
 						break;
 					}
+
+					if (isset($record['ipv6']) && $server_addr !== '' && @inet_pton($record['ipv6']) === @inet_pton($server_addr)) {
+						$valid = true;
+
+						break;
+					}
 				}
 			}
 		} else {
-			$server_ip   = gethostbyname($_SERVER['SERVER_NAME']);
-			$server_ref  = gethostbyname($ref_parts['host']);
-
-			if ($server_ip == $server_ref) {
+			if ($server_name === $ref_host || (@inet_pton($server_name) !== false && @inet_pton($server_name) === @inet_pton($ref_host))) {
 				$valid = true;
+			} else {
+				$valid = false;
 			}
 		}
 	}
@@ -363,9 +370,9 @@ if (isrv('ref')) {
 }
 
 if ($skip_current) {
-	$title_message = __('Please enter your current password and your new<br>Cacti password.');
-} else {
 	$title_message = __('Please enter your new Cacti password.');
+} else {
+	$title_message = __('Please enter your current password and your new<br>Cacti password.');
 }
 
 html_auth_header('change_password', __('Change Password'), __('Change Password'), $title_message);
@@ -381,7 +388,7 @@ html_auth_header('change_password', __('Change Password'), __('Change Password')
 	<tr>
 <?php if ($skip_current) { ?>
 		<td><?php print __('Username'); ?></td>
-		<td class='nowrap'><input type='hidden' id='current' name='current_password' value=''><?php print $user['username']; ?></td>
+		<td class='nowrap'><input type='hidden' id='current' name='current_password' value=''><?php print isset($user['username']) ? htmle($user['username']) : ''; ?></td>
 <?php } else { ?>
 		<td><label for='current'><?php print __('Current password'); ?></label></td>
 		<td class='nowrap'><input type='password' class='ui-state-default ui-corner-all' id='current' name='current_password' autocomplete='current-password' size='15' maxlength='25' placeholder='********'></td><td></td>

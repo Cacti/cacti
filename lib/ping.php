@@ -778,24 +778,29 @@ class Net_Ping {
 
 	public function strip_ip_address(string $ip_address) : string {
 		// clean up hostname if specifying snmp_transport
-		if (str_contains($ip_address, 'tcp6:')) {
-			$ip_address = str_replace('tcp6:', '', cacti_strtolower($ip_address));
+		$lower = cacti_strtolower($ip_address);
+
+		if (str_contains($lower, 'tcp6:')) {
+			$ip_address = str_replace('tcp6:', '', $lower);
 
 			if (str_contains($ip_address, '[')) {
 				$parts      = explode(']', $ip_address);
 				$ip_address = trim($parts[0], '[');
 			}
-		} elseif (str_contains($ip_address, 'udp6:')) {
-			$ip_address = str_replace('udp6:', '', cacti_strtolower($ip_address));
+		} elseif (str_contains($lower, 'udp6:')) {
+			$ip_address = str_replace('udp6:', '', $lower);
 
 			if (str_contains($ip_address, '[')) {
 				$parts      = explode(']', $ip_address);
 				$ip_address = trim($parts[0], '[');
 			}
-		} elseif (str_contains($ip_address, 'tcp:')) {
-			$ip_address = str_replace('tcp:', '', cacti_strtolower($ip_address));
-		} elseif (str_contains($ip_address, 'udp:')) {
-			$ip_address = str_replace('udp:', '', cacti_strtolower($ip_address));
+		} elseif (str_contains($lower, 'tcp:')) {
+			$ip_address = str_replace('tcp:', '', $lower);
+		} elseif (str_contains($lower, 'udp:')) {
+			$ip_address = str_replace('udp:', '', $lower);
+		} elseif (str_contains($ip_address, '[')) {
+			$parts      = explode(']', $ip_address);
+			$ip_address = trim($parts[0], '[');
 		}
 
 		return $ip_address;

@@ -1,0 +1,1 @@
+Connect to a remote data collector whose TLS file settings are empty instead of failing the sync with a TypeError

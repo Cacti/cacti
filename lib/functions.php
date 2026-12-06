@@ -7026,12 +7026,17 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 				// get content id and create attachment
 				$cid = getmypid() . '_' . $i . '@' . 'localhost';
 
-				if (empty($attachment['filename']) && file_exists($attachment['attachment'])) {
+				// The attachment is either a path or the data itself, such as a
+				// rendered graph.  Data containing a NUL byte cannot be a path, and
+				// PHP 8.6 file functions throw a ValueError when given one.
+				$may_be_path = !str_contains($attachment['attachment'], "\0");
+
+				if (empty($attachment['filename']) && $may_be_path && file_exists($attachment['attachment'])) {
 					$attachment['filename'] = $attachment['attachment'];
 				}
 
 				$mime_type   = $attachment['mime_type'] ?: null;
-				$is_file     = !empty($attachment['attachment']) && @is_file($attachment['attachment']);
+				$is_file     = $may_be_path && @is_file($attachment['attachment']);
 				$want_inline = ($attachment['inline'] === 'inline');
 
 				// Graph mode defaults to inline with a Content-ID so <img src="cid:…"> works.
@@ -7531,8 +7536,8 @@ function get_dns_from_ip(string $ip, string $dns, int $timeout = 1000) : string 
 	// and the final bit of the request
 	$data .= "\7in-addr\4arpa\0\0\x0C\0\1";
 
-	// create UDP socket
-	$handle = @fsockopen("udp://$dns", 53);
+	// create UDP socket, an IPv6 server address needs brackets
+	$handle = @fsockopen('udp://' . cacti_format_ipv6_colon($dns), 53);
 
 	if ($handle === false) {
 		return $ip;
@@ -10656,11 +10661,14 @@ function substring_index(string $subject, string $delim, int $count) : string {
 }
 
 function cacti_format_ipv6_colon(string $address) : string {
-	if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	if (str_contains($address, '[')) {
 		return $address;
 	}
 
-	if (str_contains($address, '[')) {
+	// validate a link-local address without its zone index, fe80::1%eth0
+	$ip_only = preg_match('/^(.+)%[A-Za-z0-9_.-]+$/', $address, $matches) ? $matches[1] : $address;
+
+	if (!filter_var($ip_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return $address;
 	}
 

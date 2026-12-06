@@ -13,6 +13,7 @@ on:
       - '**/*.php'
       - 'tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php'
       - 'tests/js/csrf_post_actions.test.js'
+      - 'tests/js/auth_profile_post_actions.test.js'
   pull_request:
     branches: [develop]
     paths:
@@ -25,6 +26,7 @@ on:
       - '**/*.php'
       - 'tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php'
       - 'tests/js/csrf_post_actions.test.js'
+      - 'tests/js/auth_profile_post_actions.test.js'
   workflow_dispatch:
 
 permissions:
@@ -64,4 +66,4 @@ jobs:
         run: include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php
 
       - name: Verify browser POST construction
-        run: node --test tests/js/csrf_post_actions.test.js
+        run: node --test tests/js/csrf_post_actions.test.js tests/js/auth_profile_post_actions.test.js
