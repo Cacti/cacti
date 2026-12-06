@@ -466,11 +466,7 @@ function form_actions() {
 			</tr>";
 
 			/* a Stream Device moves itself to the Data Collector that receives its data */
-			$stream_devices = db_fetch_cell_prepared('SELECT COUNT(*)
-				FROM host
-				WHERE id IN (' . implode(',', array_map('intval', $host_array)) . ')
-				AND availability_method = ?',
-				array(AVAIL_STREAM));
+			$stream_devices = api_device_count_stream($host_array);
 
 			if ($stream_devices > 0 && $stream_devices < cacti_sizeof($host_array)) {
 				print "<tr>
