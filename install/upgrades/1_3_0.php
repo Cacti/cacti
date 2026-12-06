@@ -773,6 +773,17 @@ function upgrade_processes_table() : void {
 		db_install_execute('ALTER TABLE processes ENGINE=InnoDB ROW_FORMAT=Dynamic');
 	}
 
+	// pushout task types carry their host and template filters, e.g. pushout:hi:1,ht:2,dt:3
+	$width = db_fetch_cell("SELECT CHARACTER_MAXIMUM_LENGTH
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = SCHEMA()
+		AND TABLE_NAME = 'processes'
+		AND COLUMN_NAME = 'tasktype'");
+
+	if ((int) $width < 64) {
+		db_install_execute("ALTER TABLE processes MODIFY tasktype varchar(64) NOT NULL default ''");
+	}
+
 	db_install_add_key('processes', 'UNIQUE', 'task', ['tasktype', 'taskname', 'taskid']);
 
 	// a pid only identifies a process on the host that registered it

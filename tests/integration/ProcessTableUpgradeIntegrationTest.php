@@ -372,6 +372,33 @@ test('a dsstats or rrdcheck drain stops counting an old remote child once it tim
 	}
 });
 
+test('a filtered pushout key is stored whole, and a key too long for the table is refused', function () {
+	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
+		return;
+	}
+
+	upgrade_processes_table();
+
+	$width = $this->pdo->query("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = SCHEMA() AND TABLE_NAME = 'processes' AND COLUMN_NAME = 'tasktype'")->fetchColumn();
+
+	// the widest key rebuild_poller_cache.php builds, and one differing only past 20 characters
+	$widest  = 'pushout:hi:4294967295,ht:4294967295,dt:4294967295';
+	$sibling = 'pushout:hi:4294967295,ht:1,dt:1';
+
+	expect((int) $width)->toBe(64)
+		->and(register_process_start($widest, 'rmaster', 0, 300))->toBeTrue()
+		->and(register_process_start($sibling, 'rmaster', 0, 300))->toBeTrue()
+		->and($this->pdo->query("SELECT tasktype FROM processes WHERE taskname = 'rmaster' ORDER BY tasktype")->fetchAll(PDO::FETCH_COLUMN))->toBe([$sibling, $widest]);
+
+	unregister_process($widest, 'rmaster', 0);
+
+	expect(processTableCount($this->pdo, 'rmaster'))->toBe(1)
+		->and(register_process_start(str_repeat('t', 65), 'master', 0, 300))->toBeFalse()
+		->and(register_process_start('test', str_repeat('n', 41), 0, 300))->toBeFalse()
+		->and(processTableTaskCount($this->pdo, str_repeat('t', 65)))->toBe(0)
+		->and(processTableTaskCount($this->pdo, substr(str_repeat('t', 65), 0, 64)))->toBe(0);
+});
+
 test('prune and the upgrade leave an install without the columns they need alone', function () {
 	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
 		return;

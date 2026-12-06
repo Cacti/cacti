@@ -3620,11 +3620,19 @@ function cacti_process_registry_retire_expired_foreign(string $tasktype, string 
  * @param int    $timeout  Mandatory timeout
  *
  * @return bool True when this process now holds the task, false when another
- *              process holds it.
+ *              process holds it or the task key does not fit the table.
  */
 function register_process(string $tasktype, string $taskname, int $taskid, int $pid, int $timeout) : bool {
 	if (!db_table_exists('processes')) {
 		return true;
+	}
+
+	/* INSERT IGNORE would store a truncated key that no lookup or release matches,
+	   and that the unique key would then hold against every task sharing its prefix */
+	if (mb_strlen($tasktype) > 64 || mb_strlen($taskname) > 40) {
+		cacti_log(sprintf('ERROR: Refusing to register a process whose task type or name is too long for the process table! (%s, %s, %s)', $tasktype, $taskname, $taskid), false, 'POLLER');
+
+		return false;
 	}
 
 	if (db_column_exists('processes', 'hostname')) {

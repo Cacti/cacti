@@ -2673,7 +2673,7 @@ CREATE TABLE `poller_time_stats` (
 CREATE TABLE `processes` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `pid` int(10) unsigned NOT NULL default 0,
-  `tasktype` varchar(20) NOT NULL default '',
+  `tasktype` varchar(64) NOT NULL default '',
   `taskname` varchar(40) NOT NULL default '',
   `taskid` int(10) unsigned NOT NULL default 0,
   `timeout` int(10) unsigned default 300,
