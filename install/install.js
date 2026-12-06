@@ -696,6 +696,10 @@ function performStep(installStep, suppressRefresh, forceReload) {
 				$('select').selectmenu();
 			}
 
+			if (data.Step == STEP_TEMPLATE_INSTALL || data.Step == STEP_CHECK_TABLES) {
+				handleTableNav();
+			}
+
 			if (data.Step == STEP_WELCOME) {
 				processStepWelcome(data.StepData);
 			} else if (data.Step == STEP_CHECK_DEPENDENCIES) {
