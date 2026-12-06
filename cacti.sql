@@ -2338,9 +2338,10 @@ CREATE TABLE `processes` (
   `started` timestamp NOT NULL DEFAULT current_timestamp(),
   `last_update` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00',
   PRIMARY KEY (`pid`,`tasktype`,`taskname`,`taskid`),
+  UNIQUE KEY `task` (`tasktype`,`taskname`,`taskid`),
   KEY `tasktype` (`tasktype`),
   KEY `id` (`id`)
-) ENGINE=MEMORY COMMENT='Stores Process Status for Cacti Background Processes';
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Stores Process Status for Cacti Background Processes';
 
 --
 -- Table structure for table `reports`
