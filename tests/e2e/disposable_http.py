@@ -31,7 +31,11 @@ class Browser:
         assert token, 'Login form is missing the session token'
         self.request('/index.php', {'action': 'login', 'login_username': username,
                                     'login_password': password, '__csrf_magic': token[1]})
-        assert 'name="login_password"' not in self.request('/auth_profile.php'), 'Login failed'
+        assert self.signed_in(), 'Login failed'
+
+    def signed_in(self):
+        # Any page asks for a password while the session is not signed in.
+        return re.search(r'''name=['"]login_password['"]''', self.request('/auth_profile.php')) is None
 
 
 @contextmanager
