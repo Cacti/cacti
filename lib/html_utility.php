@@ -1004,6 +1004,31 @@ function get_order_string_page($increment = true) {
 }
 
 /**
+ * Returns the form of a URL or server host that validate_redirect_url()
+ * compares. An IPv6 literal, bracketed or not, becomes its canonical text form
+ * so that one address written two ways matches. Any other host is only
+ * lower-cased: brackets are removed only when they enclose an IPv6 literal.
+ *
+ * @param string $host A host from parse_url() or the server name without its port.
+ *
+ * @return string The comparison key.
+ */
+function cacti_redirect_host_key($host) {
+	$host    = (string) $host;
+	$address = $host;
+
+	if (strlen($host) > 2 && $host[0] === '[' && substr($host, -1) === ']') {
+		$address = substr($host, 1, -1);
+	}
+
+	if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+		return strtolower($host);
+	}
+
+	return (string) inet_ntop((string) inet_pton($address));
+}
+
+/**
  * Validate that a redirect URL points to an internal Cacti page.
  * Prevents open redirect attacks by rejecting external URLs.
  *
@@ -1084,13 +1109,18 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 	/* Prefer SERVER_NAME (set by server config) over HTTP_HOST (client-supplied)
 	   to prevent open redirect via Host header spoofing */
 	if (isset($_SERVER['SERVER_NAME']) && $_SERVER['SERVER_NAME'] != '') {
-		$srv_host = preg_replace('/:\d+$/', '', $_SERVER['SERVER_NAME']);
+		$srv_host = $_SERVER['SERVER_NAME'];
 	} elseif (isset($_SERVER['HTTP_HOST']) && $_SERVER['HTTP_HOST'] != '') {
-		$srv_host = preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST']);
+		$srv_host = $_SERVER['HTTP_HOST'];
+	}
+
+	// an unbracketed IPv6 literal ends in a hextet, not a port
+	if ($srv_host !== null && filter_var($srv_host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+		$srv_host = preg_replace('/:\d+$/', '', $srv_host);
 	}
 
 	if ($ref_host !== null) {
-		if ($srv_host === null || strtolower($ref_host) !== strtolower($srv_host)) {
+		if ($srv_host === null || cacti_redirect_host_key($ref_host) !== cacti_redirect_host_key($srv_host)) {
 			return $default;
 		}
 	}

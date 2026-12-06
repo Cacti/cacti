@@ -331,7 +331,9 @@ function form_actions() {
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { /* delete */
 				db_execute('DELETE FROM sites WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('UPDATE host SET site_id=0 WHERE deleted="" AND ' . array_to_sql_or($selected_items, 'site_id'));
+				/* removed devices and discovery networks must not keep the deleted site */
+				db_execute('UPDATE host SET site_id=0 WHERE ' . array_to_sql_or($selected_items, 'site_id'));
+				db_execute('UPDATE automation_networks SET site_id=0 WHERE ' . array_to_sql_or($selected_items, 'site_id'));
 
 				/**
 			 	 * Save the last time a device/site was created/updated
@@ -593,6 +595,7 @@ function sites() {
 		FROM sites
 		LEFT JOIN host AS h
 		ON h.site_id=sites.id
+		AND h.deleted=''
 		$sql_where
 		GROUP BY sites.id
 		$sql_order

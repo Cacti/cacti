@@ -381,6 +381,13 @@ function db_close(&$db_conn = false) {
 			return false;
 		}
 
+		/*
+		 * Forget the connection's details too: they hold a reference to it, so
+		 * otherwise every db_check_reconnect() in a long-running process keeps
+		 * one more dead connection in memory.
+		 */
+		unset($database_details[spl_object_hash($db_conn)]);
+
 		$database_sessions["$database_hostname:$database_port:$database_default"] = null;
 
 		if (isset($error_logged["$database_hostname:$database_port:$database_default"])) {

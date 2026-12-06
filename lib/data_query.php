@@ -175,9 +175,10 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 		return false;
 	}
 
-	$changed_ids  = [];
-	$orphaned_ids = [];
-	$push_out     = [];
+	$changed_ids    = [];
+	$orphaned_ids   = [];
+	$push_out       = [];
+	$cached_indexes = null;
 
 	if (cacti_sizeof($local_data)) {
 		query_debug_timer_offset('data_query', __esc('Found %s Local Data ID\'s to Verify', cacti_sizeof($local_data)));
@@ -203,6 +204,17 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 
 					$changed_ids[] = $data_source['local_data_id'];
 				} elseif ($data_source['orphan'] == 1) {
+					db_execute_prepared('UPDATE data_local
+						SET orphan = 0
+						WHERE id = ?',
+						[$data_source['local_data_id']]);
+
+					$push_out[$data_source['local_data_id']] = $data_source['local_data_id'];
+				}
+			} elseif ($data_source['snmp_index'] != '' && data_query_index_cached($host_id, $snmp_query_id, $data_source['snmp_index'], $cached_indexes)) {
+				// The identity value no longer matches, but the device still reports this index and
+				// the data source still collects from it, so it is not an orphan.
+				if ($data_source['orphan'] == 1) {
 					db_execute_prepared('UPDATE data_local
 						SET orphan = 0
 						WHERE id = ?',
@@ -421,6 +433,34 @@ function data_query_local_data($host_id, $snmp_query_id, $old_sort_field, $new_s
 		AND new_cache.field_name = ? AND new_cache.snmp_index = cache.snmp_index
 		WHERE dif.data_name = "index_value" AND dl.snmp_query_id = ? AND dl.host_id = ?',
 		[$old_sort_field, $old_sort_field, $old_sort_field, $new_sort_field, $snmp_query_id, $host_id]);
+}
+
+/**
+ * Checks whether the device's data query cache still holds an index. Used as part of Cacti's
+ * lib functionality.
+ *
+ * The cached indexes are read once, on the first data source whose identity value is not in the
+ * cache, so a re-index where every identity matches does not run the query.
+ *
+ * @param int        $host_id        The id of the device that owns the cache.
+ * @param int        $snmp_query_id  The id of the data query that owns the cache.
+ * @param string     $snmp_index     The index to look for.
+ * @param array|null $cached_indexes The cached indexes, read on first use.
+ *
+ * @return bool True when the cache holds the index.
+ */
+function data_query_index_cached($host_id, $snmp_query_id, $snmp_index, &$cached_indexes) {
+	if ($cached_indexes === null) {
+		$indexes = db_fetch_assoc_prepared('SELECT DISTINCT snmp_index
+			FROM host_snmp_cache
+			WHERE host_id = ?
+			AND snmp_query_id = ?',
+			[$host_id, $snmp_query_id]);
+
+		$cached_indexes = cacti_sizeof($indexes) ? array_column($indexes, 'snmp_index') : [];
+	}
+
+	return in_array($snmp_index, $cached_indexes);
 }
 
 /**
@@ -872,6 +912,26 @@ function query_debug_timer_stop($section, $message) {
 	return $delta;
 }
 
+/**
+ * Returns the short form of an IP address read from a device, or $value when
+ * the text is not an address PHP can pack, such as a link-local address with
+ * a zone index.
+ *
+ * @param string $ip_value The address text assembled from the OID value.
+ * @param string $value    The value to keep when it cannot be shortened.
+ *
+ * @return string The shortened address or $value.
+ */
+function data_query_shorten_ip($ip_value, $value) {
+	if (!is_ipaddress($ip_value)) {
+		return $value;
+	}
+
+	$packed = @inet_pton($ip_value);
+
+	return $packed === false ? $value : inet_ntop($packed);
+}
+
 function query_snmp_host($host_id, $snmp_query_id) {
 	global $config, $data_query_rewrite_indexes_cache;
 
@@ -1186,9 +1246,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 						$value    = implode(':', $parts);
 
 						// Check for ip address and shorten
-						if (is_ipaddress($ip_value)) {
-							$value = inet_ntop(inet_pton($ip_value));
-						}
+						$value = data_query_shorten_ip($ip_value, $value);
 					}
 
 					$values[] = array('value' => $value, 'index' => $index, 'oid' => $oid);
@@ -1485,9 +1543,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 						$parse_value = implode(':', $parts);
 
 						// Check for ip address and shorten
-						if (is_ipaddress($ip_value)) {
-							$parse_value = inet_ntop(inet_pton($ip_value));
-						}
+						$parse_value = data_query_shorten_ip($ip_value, $parse_value);
 
 						debug_log_insert('data_query', __esc('Found item [%s=\'%s\'] index: %s [from regexp oid parse]', $field_name, $parse_value, $snmp_index));
 
