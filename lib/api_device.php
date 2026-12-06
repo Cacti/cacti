@@ -539,10 +539,18 @@ function api_device_change_options(array $device_ids, array $post) : void {
 	$previous_poller = -1;
 	$poller_ids      = [];
 	$raised          = [];
+	$stream_kept     = 0;
 
 	foreach ($device_ids as $device_id) {
 		foreach ($fields_host_edit as $field_name => $field_array) {
 			if (isset($post["t_$field_name"])) {
+				if ($field_name == 'poller_id' && api_device_is_stream((int) $device_id)) {
+					// A Stream Device moves itself to the Data Collector that receives its data
+					$stream_kept++;
+
+					continue;
+				}
+
 				if ($field_name == 'poller_id') {
 					$old_poller = db_fetch_cell_prepared('SELECT poller_id
 						FROM host
@@ -599,6 +607,26 @@ function api_device_change_options(array $device_ids, array $post) : void {
 
 		push_out_host($device_id);
 	}
+
+	if ($stream_kept > 0) {
+		raise_message('stream_poller_kept', __('%d Stream Device(s) kept their Data Collector.  A Stream Device moves itself to the Data Collector that receives its data.', $stream_kept), MESSAGE_LEVEL_WARN);
+	}
+}
+
+/**
+ * Tells whether a Device is a Stream Device.  A Stream receiver feeds it,
+ * so it belongs to the Data Collector that receives its data, and the Stream
+ * plugin moves it when that changes.
+ *
+ * @param int $device_id The id of the Device.
+ *
+ * @return bool True for a Stream Device.
+ */
+function api_device_is_stream(int $device_id) : bool {
+	return db_fetch_cell_prepared('SELECT availability_method
+		FROM host
+		WHERE id = ?',
+		[$device_id]) == AVAIL_STREAM;
 }
 
 /**
@@ -1066,6 +1094,11 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 
 		if (cacti_sizeof($previous)) {
 			$previous_poller = $previous['poller_id'];
+
+			// A Stream Device moves itself to the Data Collector that receives its data
+			if ($previous['availability_method'] == AVAIL_STREAM) {
+				$poller_id = (int) $previous_poller;
+			}
 		} else {
 			$previous_poller = 0;
 		}

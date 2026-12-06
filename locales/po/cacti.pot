@@ -5869,6 +5869,11 @@ msgid "Unable to add some Devices to Report '%s'"
 msgstr ""
 
 #: host.php
+#, php-format
+msgid "%d of the selected Devices are Stream Devices.  They keep their Data Collector, as a Stream Device moves itself to the Data Collector that receives its data."
+msgstr ""
+
+#: host.php
 msgid "Click 'Continue' to Delete the following Device."
 msgstr ""
 
@@ -6037,6 +6042,10 @@ msgstr ""
 
 #: host.php
 msgid "Contacting Device"
+msgstr ""
+
+#: host.php
+msgid "A Stream Device moves itself to the Data Collector whose Stream receiver gets its data, so it cannot be changed here."
 msgstr ""
 
 #: host.php lib/html_filter.php tree.php
@@ -14528,6 +14537,11 @@ msgstr ""
 
 #: lib/api_device.php
 msgid "Unable to remove the selected Devices because the database transaction could not be committed."
+msgstr ""
+
+#: lib/api_device.php
+#, php-format
+msgid "%d Stream Device(s) kept their Data Collector.  A Stream Device moves itself to the Data Collector that receives its data."
 msgstr ""
 
 #: lib/api_device.php
