@@ -16172,7 +16172,9 @@ msgid "Standard Devs: %s"
 msgstr "Standardne devijacije: %s"
 
 #: lib/spikekill.php
-msgid "Variance %%%:    %s %%%"
+#, fuzzy, php-format
+#| msgid "Variance %%%:    %s %%%"
+msgid "Variance %%:    %s %%"
 msgstr "Varijanca %%%:    %s %%%"
 
 #: lib/spikekill.php
