@@ -53,4 +53,16 @@ function csrf_error_callback() {
 	exit;
 }
 
+/**
+ * Reject state changes transported through a URL or an unsupported method.
+ * csrf-magic validates the token before page dispatch for every POST request.
+ */
+function csrf_require_post() {
+	if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+		header('Allow: POST');
+		http_response_code(405);
+		exit;
+	}
+}
+
 include_once($config['include_path'] . '/vendor/csrf/csrf-magic.php');

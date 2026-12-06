@@ -37,24 +37,29 @@ set_default_action();
 
 switch (get_request_var('action')) {
 	case 'save':
+		csrf_require_post();
 		save();
 
 		break;
 	case 'actions':
+		csrf_require_post();
 		automation_graph_rules_form_actions();
 
 		break;
 	case 'item_movedown':
+		csrf_require_post();
 		automation_graph_rules_item_movedown();
 
 		header('Location: automation_graph_rules.php?action=edit&id=' . get_filter_request_var('id'));
 		break;
 	case 'item_moveup':
+		csrf_require_post();
 		automation_graph_rules_item_moveup();
 
 		header('Location: automation_graph_rules.php?action=edit&id=' . get_filter_request_var('id'));
 		break;
 	case 'item_remove':
+		csrf_require_post();
 		automation_graph_rules_item_remove();
 
 		header('Location: automation_graph_rules.php?action=edit&id=' . get_filter_request_var('id'));
@@ -65,11 +70,20 @@ switch (get_request_var('action')) {
 		bottom_footer();
 		break;
 	case 'qedit':
+		csrf_require_post();
 		automation_change_query_type();
 
-		header('Location: automation_graph_rules.php?header=false&action=edit&name=' . get_request_var('name') . '&id=' . get_filter_request_var('id') . '&snmp_query_id=' . get_request_var('snmp_query_id'));
+		$query = http_build_query(array(
+			'header'        => 'false',
+			'action'        => 'edit',
+			'name'          => get_request_var('name'),
+			'id'            => get_filter_request_var('id'),
+			'snmp_query_id' => get_filter_request_var('snmp_query_id'),
+		), '', '&', PHP_QUERY_RFC3986);
+		header('Location: automation_graph_rules.php?' . $query);
 		break;
 	case 'remove':
+		csrf_require_post();
 		automation_graph_rules_remove();
 
 		header ('Location: automation_graph_rules.php');
@@ -476,7 +490,7 @@ function automation_graph_rules_remove() {
 
 	if ((read_config_option('deletion_verification') == 'on') && (!isset_request_var('confirm'))) {
 		top_header();
-		form_confirm(__('Are You Sure?'), __("Are you sure you want to delete the Rule '%s'?", db_fetch_cell_prepared('SELECT name FROM automation_graph_rules WHERE id = ?', array(get_request_var('id')))), 'automation_graph_rules.php', 'automation_graph_rules.php?action=remove&id=' . get_request_var('id'));
+		form_confirm(__('Are You Sure?'), __("Are you sure you want to delete the Rule '%s'?", db_fetch_cell_prepared('SELECT name FROM automation_graph_rules WHERE id = ?', array(get_request_var('id')))), 'automation_graph_rules.php', 'automation_graph_rules.php?action=remove&id=' . (int) get_request_var('id'));
 		bottom_footer();
 		exit;
 	}
@@ -714,21 +728,23 @@ function automation_graph_rules_edit() {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	function applySNMPQueryIdChange() {
-		strURL  = 'automation_graph_rules.php?action=qedit';
-		strURL += '&id=' + $('#id').val();
-		strURL += '&name=' + $('#name').val();
-		strURL += '&snmp_query_id=' + $('#snmp_query_id').val();
-		strURL += '&header=false';
-		loadPageNoHeader(strURL);
+		loadPageUsingPost('automation_graph_rules.php', {
+			action: 'qedit',
+			id: $('#id').val(),
+			name: $('#name').val(),
+			snmp_query_id: $('#snmp_query_id').val(),
+			header: false
+		}, 'main');
 	}
 
 	function applySNMPQueryTypeChange() {
-		strURL  = 'automation_graph_rules.php?action=qedit'
-		strURL += '&id=' + $('#id').val();
-		strURL += '&name=' + $('#name').val();
-		strURL += '&graph_type_id=' + $('#graph_type_id').val();
-		strURL += '&header=false';
-		loadPageNoHeader(strURL);
+		loadPageUsingPost('automation_graph_rules.php', {
+			action: 'qedit',
+			id: $('#id').val(),
+			name: $('#name').val(),
+			graph_type_id: $('#graph_type_id').val(),
+			header: false
+		}, 'main');
 	}
 	</script>
 	<?php

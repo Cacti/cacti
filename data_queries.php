@@ -37,39 +37,47 @@ set_default_action();
 
 switch (get_request_var('action')) {
 	case 'save':
+		csrf_require_post();
 		form_save();
 
 		break;
 	case 'actions':
+		csrf_require_post();
 		form_actions();
 
 		break;
 	case 'item_moveup_dssv':
+		csrf_require_post();
 		data_query_item_moveup_dssv();
 
 		header('Location: data_queries.php?header=false&action=item_edit&id=' . get_filter_request_var('snmp_query_graph_id') . '&snmp_query_id=' . get_filter_request_var('snmp_query_id'));
 		break;
 	case 'item_movedown_dssv':
+		csrf_require_post();
 		data_query_item_movedown_dssv();
 
 		header('Location: data_queries.php?header=false&action=item_edit&id=' . get_filter_request_var('snmp_query_graph_id') . '&snmp_query_id=' . get_filter_request_var('snmp_query_id'));
 		break;
 	case 'item_remove_dssv':
+		csrf_require_post();
 		data_query_item_remove_dssv();
 
 		header('Location: data_queries.php?header=false&action=item_edit&id=' . get_filter_request_var('snmp_query_graph_id') . '&snmp_query_id=' . get_filter_request_var('snmp_query_id'));
 		break;
 	case 'item_moveup_gsv':
+		csrf_require_post();
 		data_query_item_moveup_gsv();
 
 		header('Location: data_queries.php?header=false&action=item_edit&id=' . get_filter_request_var('snmp_query_graph_id') . '&snmp_query_id=' . get_filter_request_var('snmp_query_id'));
 		break;
 	case 'item_movedown_gsv':
+		csrf_require_post();
 		data_query_item_movedown_gsv();
 
 		header('Location: data_queries.php?header=false&action=item_edit&id=' . get_filter_request_var('snmp_query_graph_id') . '&snmp_query_id=' . get_filter_request_var('snmp_query_id'));
 		break;
 	case 'item_remove_gsv':
+		csrf_require_post();
 		data_query_item_remove_gsv();
 
 		header('Location: data_queries.php?header=false&action=item_edit&id=' . get_filter_request_var('snmp_query_graph_id') . '&snmp_query_id=' . get_filter_request_var('snmp_query_id'));
@@ -79,6 +87,7 @@ switch (get_request_var('action')) {
 
         break;
 	case 'item_remove':
+		csrf_require_post();
 		data_query_item_remove();
 
 		header('Location: data_queries.php?header=false&action=edit&id=' . get_filter_request_var('snmp_query_id'));
@@ -91,6 +100,7 @@ switch (get_request_var('action')) {
 		bottom_footer();
 		break;
 	case 'remove':
+		csrf_require_post();
 		data_query_remove();
 
 		header ('Location: data_queries.php');
@@ -806,12 +816,12 @@ function data_query_item_edit() {
 				</td>
 				<td class='center'>
 					<?php if ($show_down) {?>
-					<a class='remover fa fa-caret-down moveArrow' title='<?php print __('Move Down');?>' href='<?php print html_escape('data_queries.php?action=item_movedown_gsv&snmp_query_graph_id=' . get_request_var('id') . '&id=' . $suggested_value['id'] . '&snmp_query_id=' . get_request_var('snmp_query_id') . '&field_name=' . $suggested_value['field_name']);?>'></a>
+					<a class='remover fa fa-caret-down moveArrow' title='<?php print __('Move Down');?>' href='#' data-url='<?php print html_escape('data_queries.php?action=item_movedown_gsv&snmp_query_graph_id=' . (int) get_request_var('id') . '&id=' . $suggested_value['id'] . '&snmp_query_id=' . (int) get_request_var('snmp_query_id') . '&field_name=' . $suggested_value['field_name']);?>'></a>
 					<?php } else {?>
 					<span class='moveArrowNone'></span>
 					<?php } ?>
 					<?php if ($show_up) {?>
-					<a class='remover fa fa-caret-up moveArrow' title='<?php print __('Move Up');?>' href='<?php print html_escape('data_queries.php?action=item_moveup_gsv&snmp_query_graph_id=' . get_request_var('id') . '&id=' . $suggested_value['id'] . '&snmp_query_id=' . get_request_var('snmp_query_id') . '&field_name=' . $suggested_value['field_name']);?>'></a>
+					<a class='remover fa fa-caret-up moveArrow' title='<?php print __('Move Up');?>' href='#' data-url='<?php print html_escape('data_queries.php?action=item_moveup_gsv&snmp_query_graph_id=' . (int) get_request_var('id') . '&id=' . $suggested_value['id'] . '&snmp_query_id=' . (int) get_request_var('snmp_query_id') . '&field_name=' . $suggested_value['field_name']);?>'></a>
 					<?php } else {?>
 					<span class='moveArrowNone'></span>
 					<?php } ?>
@@ -820,7 +830,7 @@ function data_query_item_edit() {
 					<?php print html_escape($suggested_value['text']);?>
 				</td>
 				<td class='right'>
-					<a class='remover deleteMarker fa fa-times' title='<?php print html_escape(__('Delete'));?>' href='<?php print html_escape('data_queries.php?action=item_remove_gsv&snmp_query_graph_id=' . get_request_var('id') . '&id=' . $suggested_value['id'] . '&snmp_query_id=' . get_request_var('snmp_query_id'));?>'></a>
+					<a class='remover deleteMarker fa fa-times' title='<?php print html_escape(__('Delete'));?>' href='#' data-url='<?php print html_escape('data_queries.php?action=item_remove_gsv&snmp_query_graph_id=' . (int) get_request_var('id') . '&id=' . $suggested_value['id'] . '&snmp_query_id=' . (int) get_request_var('snmp_query_id'));?>'></a>
 				</td>
 				<?php
 
@@ -913,12 +923,12 @@ function data_query_item_edit() {
 						</td>
 						<td class='center'>
 							<?php if ($show_down) {?>
-							<a class='remover fa fa-caret-down moveArrow' title='<?php print __('Move Down');?>' href='<?php print html_escape('data_queries.php?action=item_movedown_dssv&snmp_query_graph_id=' . get_request_var('id') . '&id='. $suggested_value['id'] . '&snmp_query_id=' . get_request_var('snmp_query_id') . '&data_template_id=' . $data_template['id'] . '&field_name=' . $suggested_value['field_name']);?>'></a>
+							<a class='remover fa fa-caret-down moveArrow' title='<?php print __('Move Down');?>' href='#' data-url='<?php print html_escape('data_queries.php?action=item_movedown_dssv&snmp_query_graph_id=' . (int) get_request_var('id') . '&id='. $suggested_value['id'] . '&snmp_query_id=' . (int) get_request_var('snmp_query_id') . '&data_template_id=' . $data_template['id'] . '&field_name=' . $suggested_value['field_name']);?>'></a>
 							<?php } else {?>
 							<span class='moveArrowNone'></span>
 							<?php } ?>
 							<?php if ($show_up) {?>
-							<a class='remover fa fa-caret-up moveArrow' title='<?php print __('Move Up');?>' href='<?php print html_escape('data_queries.php?action=item_moveup_dssv&snmp_query_graph_id=' . get_request_var('id') . '&id=' . $suggested_value['id'] . '&snmp_query_id=' . get_request_var('snmp_query_id') . '&data_template_id=' . $data_template['id'] . '&field_name=' . $suggested_value['field_name']);?>'></a>
+							<a class='remover fa fa-caret-up moveArrow' title='<?php print __('Move Up');?>' href='#' data-url='<?php print html_escape('data_queries.php?action=item_moveup_dssv&snmp_query_graph_id=' . (int) get_request_var('id') . '&id=' . $suggested_value['id'] . '&snmp_query_id=' . (int) get_request_var('snmp_query_id') . '&data_template_id=' . $data_template['id'] . '&field_name=' . $suggested_value['field_name']);?>'></a>
 							<?php } else {?>
 							<span class='moveArrowNone'></span>
 							<?php } ?>
@@ -927,7 +937,7 @@ function data_query_item_edit() {
 							<?php print html_escape($suggested_value['text']);?>
 						</td>
 						<td class='right'>
-							<a class='remover deleteMarker fa fa-times' title='<?php print __('Delete');?>' href='<?php print html_escape('data_queries.php?action=item_remove_dssv&snmp_query_graph_id=' . get_request_var('id') . '&id=' . $suggested_value['id'] . '&snmp_query_id=' . get_request_var('snmp_query_id') . '&data_template_id=' . $data_template['id']);?>'></a>
+							<a class='remover deleteMarker fa fa-times' title='<?php print __('Delete');?>' href='#' data-url='<?php print html_escape('data_queries.php?action=item_remove_dssv&snmp_query_graph_id=' . (int) get_request_var('id') . '&id=' . $suggested_value['id'] . '&snmp_query_id=' . (int) get_request_var('snmp_query_id') . '&data_template_id=' . $data_template['id']);?>'></a>
 						</td>
 						<?php
 
@@ -983,8 +993,9 @@ function data_query_item_edit() {
 
 	$('.remover').on('click', function(event) {
 		event.preventDefault();
-		href=$(this).attr('href');
-		$.get(href)
+		var href = $(this).data('url') || $(this).attr('href');
+		var request = cactiPreparePostRequestFromUrl(href);
+		$.post(request.url, request.data)
 			.done(function(data) {
 				$('form[action="data_queries.php"]').off();
 				$('#main').html(data);
