@@ -5029,7 +5029,7 @@ function auth_display_custom_error_message($message) {
 
 	/* print error */
 	print '<!DOCTYPE html>';
-	print '<html>';
+	print "<html lang='" . html_escape(CACTI_LOCALE) . "' dir='" . get_locale_direction() . "'>";
 	print '<head>';
 
 	html_common_header(__('Cacti Login Failure'));

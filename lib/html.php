@@ -141,7 +141,7 @@ function html_start_box($title, $width, $div, $cell_padding, $align, $add_text, 
 		}
 
 		if ($add_text != '' && !is_array($add_text)) {
-			print "<span class='cactiFilterAdd' title='$add_label'><a class='linkOverDark' href='" . html_escape($add_text) . "'><i class='fa fa-plus'></i></a></span>";
+			print "<span class='cactiFilterAdd' title='" . html_escape($add_label) . "'><a class='linkOverDark' href='" . html_escape($add_text) . "'><i class='fa fa-plus'></i></a></span>";
 		} else {
 			if (is_array($add_text)) {
 				if (cacti_sizeof($add_text)) {
@@ -170,7 +170,7 @@ function html_start_box($title, $width, $div, $cell_padding, $align, $add_text, 
 							$title = $add_label;
 						}
 
-						print "<span class='cactiFilterAdd' title='$title'><a" . (isset($icon['id']) ? " id='" . $icon['id'] . "'":'') . " class='$classo' href='$href'><i class='$classi'></i></a></span>";
+						print "<span class='cactiFilterAdd' title='" . html_escape($title) . "'><a" . (isset($icon['id']) ? " id='" . html_escape($icon['id']) . "'":'') . " class='" . html_escape($classo) . "' href='$href'><i class='" . html_escape($classi) . "'></i></a></span>";
 					}
 				}
 			} else {
@@ -506,7 +506,7 @@ function graph_drilldown_icons($local_graph_id, $type = 'graph_buttons', $tree_i
 	print "<a class='iconLink mrtg' href='#' role='link' id='graph_" . $local_graph_id . "_mrtg'><i class='drillDown fa fa-table threeBars' title='" . __esc('Time View'). "'></i></a><br>";
 
 	if (is_realm_allowed(3)) {
-		$host_id = db_fetch_cell_prepared('SELECT host_id
+		$host_id = (int) db_fetch_cell_prepared('SELECT host_id
 			FROM graph_local
 			WHERE id = ?',
 			array($local_graph_id));
@@ -1054,7 +1054,7 @@ function html_escape_request_var($string) {
  *
  * @return string $new_string - the escaped string to be returned.
  */
-function html_escape($string) {
+function html_escape(mixed $string = '') : string {
 	static $charset;
 
 	if ($charset == '') {
@@ -1066,11 +1066,12 @@ function html_escape($string) {
 	}
 
 	// Grave Accent character can lead to xss
-	if ($string !== null) {
+	if ($string !== null && $string !== '') {
 		$string = str_replace('`', '&#96;', $string);
-		return htmlspecialchars($string, ENT_QUOTES|ENT_HTML5, $charset, false);
+
+		return htmlspecialchars($string, ENT_QUOTES | ENT_HTML5, $charset, false);
 	} else {
-		return $string;
+		return '';
 	}
 }
 
@@ -2099,14 +2100,14 @@ function html_graph_tabs_right() {
 				if (isset($tab['image']) && $tab['image'] != '') {
 					print "<li><a id='treeview' role='tab' title='" . html_escape($tab['title']) . "' class='righttab " . (isset($tab['selected']) ? " selected' aria-selected='true'":"' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $config['url_path'] . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . html_escape($tab['title']) . "' class='righttab " . (isset($tab['selected']) ? " selected' aria-selected='true'":"' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . html_escape($tab['title']) . "' class='righttab " . (isset($tab['selected']) ? " selected' aria-selected='true'":"' aria-selected='false'") . " href='" . $tab['url'] . "'>" . html_escape($tab['title']) . '</a></li>';
 				}
 				break;
 			case 'list':
 				if (isset($tab['image']) && $tab['image'] != '') {
 					print "<li><a id='listview' role='tab' title='" . html_escape($tab['title']) . "' class='righttab " . (isset($tab['selected']) ? " selected' aria-selected='true'":"' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $config['url_path'] . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . html_escape($tab['title']) . "' class='righttab " . (isset($tab['selected']) ? " selected' aria-selected='true'":"' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . html_escape($tab['title']) . "' class='righttab " . (isset($tab['selected']) ? " selected' aria-selected='true'":"' aria-selected='false'") . " href='" . $tab['url'] . "'>" . html_escape($tab['title']) . '</a></li>';
 				}
 
 				break;
@@ -2114,7 +2115,7 @@ function html_graph_tabs_right() {
 				if (isset($tab['image']) && $tab['image'] != '') {
 					print "<li><a role='tab' id='preview' title='" . html_escape($tab['title']) . "' class='righttab " . (isset($tab['selected']) ? " selected' aria-selected='true'":"' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $config['url_path'] . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . html_escape($tab['title']) . "' class='righttab " . (isset($tab['selected']) ? " selected' aria-selected='true'":"' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . html_escape($tab['title']) . "' class='righttab " . (isset($tab['selected']) ? " selected' aria-selected='true'":"' aria-selected='false'") . " href='" . $tab['url'] . "'>" . html_escape($tab['title']) . '</a></li>';
 				}
 
 				break;

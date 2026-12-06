@@ -269,7 +269,9 @@ class CactiTableFilter {
 	 * @return string The resulting string.
 	 */
 	private function create_javascript() {
-		$applyFilter = '"' . $this->form_action;
+		/* The action is written inside a JavaScript string, so encode it as string
+		 * contents, without the quotes json_encode() adds. */
+		$applyFilter = '"' . substr(cacti_js_encode($this->form_action), 1, -1);
 		$clearFilter = $applyFilter;
 
 		if (strpos('?', $applyFilter) === false) {
