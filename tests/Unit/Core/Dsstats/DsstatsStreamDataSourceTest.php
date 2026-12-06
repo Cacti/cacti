@@ -16,7 +16,7 @@
  * Other data sources without poller items stay excluded.
  */
 
-require_once dirname(__DIR__) . '/Helpers/DsstatsTestDatabase.php';
+require_once dirname(__DIR__, 3) . '/Helpers/DsstatsTestDatabase.php';
 
 beforeEach(function () {
 	$this->pdo = dsstats_test_connect();

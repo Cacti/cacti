@@ -105,6 +105,37 @@ test('a non Stream data source without poller items stays unresolved', function 
 	expect(boost_get_rrd_filename_and_template(9103)['rrd_path'])->toBe('');
 });
 
+test('stored Stream paths resolve with the batch, and an escaping one through get_data_source_path()', function () {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$pdo = $database_sessions["$database_hostname:$database_port:$database_default"];
+	$pdo->exec("UPDATE data_template_data SET data_source_path = 'bare_9101.rrd' WHERE local_data_id = 9101");
+
+	expect(boost_get_stream_rrd_metadata([9101])[9101]['rrd_path'])->toBe(CACTI_PATH_RRA . '/bare_9101.rrd')
+		->and(boost_expand_stream_rrd_path(9101, '<path_rra>/stream_9101.rrd'))->toBe(CACTI_PATH_RRA . '/stream_9101.rrd')
+		->and(boost_expand_stream_rrd_path(9101, '<path_rra>/../../www/9101.rrd'))->not->toContain('..');
+});
+
+test('a failed Stream lookup yields no metadata, so Boost retains the rows instead of dropping them', function () {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$pdo = $database_sessions["$database_hostname:$database_port:$database_default"];
+	$pdo->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
+	$pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [BoostStreamFailingStatement::class]);
+
+	expect(boost_get_rrd_filename_and_template(9101))->toBe([]);
+});
+
+// The on-demand drain is driven end to end by BoostOnDemandFailureTest's no-path scenario
+test('the scheduled Boost drain parks a data source without resolved metadata for a retry', function () {
+	$poller = file_get_contents(CACTI_PATH_BASE . '/poller_boost.php');
+	$lookup = strpos($poller, '$rrd_data     = boost_get_rrd_filename_and_template($item[\'local_data_id\']);');
+
+	expect($lookup)->toBeInt()
+		->and(substr($poller, $lookup, 400))->toContain('if (!cacti_sizeof($rrd_data)) {')
+		->and(substr($poller, $lookup, 400))->toContain('$failed_ids[(int) $item[\'local_data_id\']]');
+});
+
 test('the Stream metadata of no valid data source ids is empty, and of a failed read false', function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
