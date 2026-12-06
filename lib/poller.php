@@ -3391,7 +3391,7 @@ function cacti_process_registry_prune() : int {
  * @return bool True when the row was deleted.
  */
 function cacti_process_registry_retire(array $r) : bool {
-	db_execute_prepared('DELETE FROM processes
+	$deleted = db_execute_prepared('DELETE FROM processes
 		WHERE id = ?
 		AND tasktype = ?
 		AND taskname = ?
@@ -3399,7 +3399,8 @@ function cacti_process_registry_retire(array $r) : bool {
 		AND pid = ?',
 		[$r['id'], $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']]);
 
-	return db_affected_rows() > 0;
+	// a failed statement's error logging can overwrite the shared affected-row count
+	return $deleted !== false && db_affected_rows() > 0;
 }
 
 /**
@@ -3600,14 +3601,14 @@ function cacti_process_registry_retire_expired_foreign(string $tasktype, string 
 		return 0;
 	}
 
-	db_execute_prepared('DELETE FROM processes
+	$deleted = db_execute_prepared('DELETE FROM processes
 		WHERE tasktype = ?
 		AND taskname = ?
 		AND hostname NOT IN (\'\', ?)
 		AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
 		[$tasktype, $taskname, cacti_process_registry_hostname()]);
 
-	return (int) db_affected_rows();
+	return $deleted === false ? 0 : (int) db_affected_rows();
 }
 
 /**
@@ -3636,17 +3637,18 @@ function register_process(string $tasktype, string $taskname, int $taskid, int $
 	}
 
 	if (db_column_exists('processes', 'hostname')) {
-		db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, hostname, timeout, started, last_update)
+		$inserted = db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, hostname, timeout, started, last_update)
 			VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())',
 			[$tasktype, $taskname, $taskid, $pid, cacti_process_registry_hostname(), $timeout]);
 	} else {
-		db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
+		$inserted = db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
 			VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
 			[$tasktype, $taskname, $taskid, $pid, $timeout]);
 	}
 
-	// the unique task key lets one insert through when two processes register together
-	return db_affected_rows() > 0;
+	/* the unique task key lets one insert through when two processes register together;
+	   a failed statement's error logging can overwrite the shared affected-row count */
+	return $inserted !== false && db_affected_rows() > 0;
 }
 
 /**
