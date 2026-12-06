@@ -12,6 +12,7 @@ on:
       - 'tests/Unit/DataCollection/Poller/KilledProcessDbConnectionTest.php'
       - 'tests/fixtures/Core/Poller/KilledProcessDbConnection.php'
       - 'tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php'
+      - 'tests/fixtures/Core/ReplicateUserPermissions.php'
       - 'tests/fixtures/Core/PushOutHostTemplateField.php'
       - 'tests/fixtures/Core/CliFlagAliases.php'
       - 'tests/fixtures/Core/LmSensorsFailedReading.php'
@@ -116,7 +117,7 @@ jobs:
               php tests/fixtures/Core/CliFlagAliases.php "$script" "$flag" > /dev/null
             done
           done
-      - name: Capture process registry coverage
+      - name: Capture process registry and permission replication coverage
         env:
           XDEBUG_MODE: coverage
           CACTI_PR_RAW_COVERAGE: ${{ runner.temp }}/request-coverage
@@ -128,6 +129,7 @@ jobs:
           set -euo pipefail
           php tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php
           php tests/fixtures/Core/PushOutHostTemplateField.php
+          php tests/fixtures/Core/ReplicateUserPermissions.php
       - name: Exercise graph diagnostics and RRA path migration
         env:
           MYSQL_PWD: cactiroot
