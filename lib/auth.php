@@ -295,7 +295,17 @@ function get_basic_auth_username() {
 
 			if (cacti_sizeof($records)) {
 				foreach ($records as $r) {
-					[$basic, $shortform] = str_getcsv($r);
+					if (trim($r) === '') {
+						continue;
+					}
+
+					$parts = str_getcsv($r, ',', '"', '');
+
+					if (cacti_sizeof($parts) < 2) {
+						continue;
+					}
+
+					[$basic, $shortform] = $parts;
 
 					if (trim($basic) == $username) {
 						$username = trim($shortform);

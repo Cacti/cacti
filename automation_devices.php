@@ -648,32 +648,51 @@ function export_discovery_results() {
 
 	header('Content-type: application/csv');
 	header('Content-Disposition: attachment; filename=discovery_results.csv');
-	print "Host,IP,System Name,System Location,System Contact,System Description,OS,Uptime,SNMP,Status\n";
+
+	$stdout = fopen('php://output', 'w');
+	if ($stdout === false) {
+		return;
+	}
+
+	cacti_csv_write_row($stdout, array(
+		'Host',
+		'IP',
+		'System Name',
+		'System Location',
+		'System Contact',
+		'System Description',
+		'OS',
+		'Uptime',
+		'SNMP',
+		'Status',
+	));
 
 	if (cacti_sizeof($results)) {
-	foreach ($results as $host) {
-		if ($host['sysUptime'] != 0) {
-			$days = intval($host['sysUptime']/8640000);
-			$hours = intval(($host['sysUptime'] - ($days * 8640000)) / 360000);
-			$uptime = $days . ' days ' . $hours . ' hours';
-		} else {
-			$uptime = '';
+		foreach ($results as $host) {
+			if ($host['sysUptime'] != 0) {
+				$days   = intval($host['sysUptime'] / 8640000);
+				$hours  = intval(($host['sysUptime'] - ($days * 8640000)) / 360000);
+				$uptime = $days . ' days ' . $hours . ' hours';
+			} else {
+				$uptime = '';
+			}
+
+			cacti_csv_write_row($stdout, array(
+				$host['hostname'] == '' ? __('Not Detected') : $host['hostname'],
+				$host['ip'],
+				export_data($host['sysName']),
+				export_data($host['sysLocation']),
+				export_data($host['sysContact']),
+				export_data($host['sysDescr']),
+				export_data($host['os']),
+				export_data($uptime),
+				$host['snmp'] == 1 ? __('Up') : __('Down'),
+				$host['up'] == 1 ? __('Up') : __('Down'),
+			));
 		}
-		foreach($host as $h=>$r) {
-			$host['$h'] = str_replace(',','',$r);
-		}
-		print ($host['hostname'] == '' ? __('Not Detected'):$host['hostname']) . ',';
-		print $host['ip'] . ',';
-		print export_data($host['sysName']) . ',';
-		print export_data($host['sysLocation']) . ',';
-		print export_data($host['sysContact']) . ',';
-		print export_data($host['sysDescr']) . ',';
-		print export_data($host['os']) . ',';
-		print export_data($uptime) . ',';
-		print ($host['snmp'] == 1 ? __('Up'):__('Down')) . ',';
-		print ($host['up'] == 1 ? __('Up'):__('Down')) . "\n";
 	}
-	}
+
+	fclose($stdout);
 }
 
 function purge_discovery_results() {
@@ -701,8 +720,8 @@ function snmp_data($item) {
 function export_data($item) {
 	if ($item == '') {
 		return 'N/A';
-	} else {
-		return cacti_csv_safe($item);
 	}
+
+	return (string) $item;
 }
 
