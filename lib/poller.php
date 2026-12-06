@@ -3368,13 +3368,37 @@ function cacti_process_registry_prune() : int {
 
 			cacti_log(sprintf('NOTE: Removing registered process that is no longer running! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
-			unregister_process($r['tasktype'], (string) $r['taskname'], (int) $r['taskid'], (int) $r['pid']);
-
-			$removed++;
+			if (cacti_process_registry_retire($r)) {
+				$removed++;
+			}
 		}
 	}
 
 	return $removed;
+}
+
+/**
+ * Deletes exactly the registry row that was read, and no row that has replaced
+ * it since.
+ *
+ * Retiring a row by task alone, or by task and pid, can delete a registration
+ * another process made after the row was read, and pids can coincide across
+ * hosts.  The row id cannot.
+ *
+ * @param array $r A row read from the processes table, including its id.
+ *
+ * @return bool True when the row was deleted.
+ */
+function cacti_process_registry_retire(array $r) : bool {
+	db_execute_prepared('DELETE FROM processes
+		WHERE id = ?
+		AND tasktype = ?
+		AND taskname = ?
+		AND taskid = ?
+		AND pid = ?',
+		[$r['id'], $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']]);
+
+	return db_affected_rows() > 0;
 }
 
 /**
@@ -3490,7 +3514,7 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 				cacti_process_kill((int) $r['pid'], SIGTERM);
 			}
 
-			unregister_process($tasktype, $taskname, $taskid, (int) $r['pid']);
+			cacti_process_registry_retire($r);
 			$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
 		} else {
 			// Should never be reached
@@ -3509,7 +3533,7 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 	} else {
 		cacti_log(sprintf('WARNING: Detected process that is exited and did not unregister first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER');
 
-		unregister_process($tasktype, $taskname, $taskid, (int) $r['pid']);
+		cacti_process_registry_retire($r);
 		$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
 	}
 
@@ -3554,6 +3578,10 @@ function register_process(string $tasktype, string $taskname, int $taskid, int $
 /**
  * unregister_process - remove a process from Cacti's process table
  *
+ * Only rows this host registered, or rows from before the hostname column
+ * existed, are removed.  A worker left running on a host its poller has moved
+ * away from would otherwise release the registration its replacement made.
+ *
  * @param string $tasktype Mandatory task type
  * @param string $taskname Mandatory task name
  * @param int    $taskid   Optional task id
@@ -3566,7 +3594,26 @@ function unregister_process(string $tasktype, string $taskname, int $taskid = 0,
 		return true;
 	}
 
-	if ($pid == -1) {
+	if (db_column_exists('processes', 'hostname')) {
+		$hostname = cacti_process_registry_hostname();
+
+		if ($pid == -1) {
+			db_execute_prepared('DELETE FROM processes
+				WHERE tasktype = ?
+				AND taskname = ?
+				AND taskid = ?
+				AND hostname IN (\'\', ?)',
+				[$tasktype, $taskname, $taskid, $hostname]);
+		} else {
+			db_execute_prepared('DELETE FROM processes
+				WHERE tasktype = ?
+				AND taskname = ?
+				AND taskid = ?
+				AND pid = ?
+				AND hostname IN (\'\', ?)',
+				[$tasktype, $taskname, $taskid, $pid, $hostname]);
+		}
+	} elseif ($pid == -1) {
 		db_execute_prepared('DELETE FROM processes
 			WHERE tasktype = ?
 			AND taskname = ?
@@ -3663,7 +3710,7 @@ function timeout_kill_registered_processes(string $tasktype = '', string $taskna
 				cacti_log(sprintf('ERROR: Detected process that is gone and did not unregister first! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']), false, 'POLLER');
 			}
 
-			unregister_process($r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']);
+			cacti_process_registry_retire($r);
 		}
 	}
 

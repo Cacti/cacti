@@ -447,6 +447,11 @@ function pushout_kill_running_processes() : void {
 
 	if (cacti_sizeof($processes)) {
 		foreach ($processes as $p) {
+			// a pid registered on another host names a process there, not here
+			if (!cacti_process_registry_row_is_local($p)) {
+				continue;
+			}
+
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing Cleanup %s PID %d due to another due to signal or overrun.',
 					ucfirst($p['taskname']),

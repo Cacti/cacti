@@ -230,6 +230,11 @@ if ($child == 0) {
 			printf('NOTE: Found %s running processes found.' . PHP_EOL, cacti_sizeof($running));
 
 			foreach ($running as $r) {
+				// a pid registered on another host names a process there, not here
+				if (!cacti_process_registry_row_is_local($r)) {
+					continue;
+				}
+
 				if (cacti_process_still_running((int) $r['pid'])) {
 					printf('NOTE: Process with PID: %s being killed.' . PHP_EOL, $r['pid']);
 

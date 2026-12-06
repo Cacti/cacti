@@ -250,6 +250,32 @@ test('a timed-out registration on another host is replaced without signalling it
 		->and(processTableCount($this->pdo, 'swept'))->toBe(0);
 });
 
+test('a worker left on the old host cannot release the registration that replaced it', function () {
+	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
+		return;
+	}
+
+	upgrade_processes_table();
+
+	// The replacement was made on the poller's new host; this host is the old one.
+	processTableInsert($this->pdo, 'moved', 4242, 'other-node');
+
+	unregister_process('test', 'moved', 1);
+	unregister_process('test', 'moved', 1, 4242);
+
+	expect(processTableCount($this->pdo, 'moved'))->toBe(1);
+
+	// This host's own and legacy registrations are still released as before.
+	processTableInsert($this->pdo, 'own', 4243, cacti_process_registry_hostname());
+	processTableInsert($this->pdo, 'legacy', 4244, '');
+
+	unregister_process('test', 'own', 1);
+	unregister_process('test', 'legacy', 1, 4244);
+
+	expect(processTableCount($this->pdo, 'own'))->toBe(0)
+		->and(processTableCount($this->pdo, 'legacy'))->toBe(0);
+});
+
 test('prune removes only this host\'s rows for exited processes', function () {
 	if (!isset($this->pdo) || !$this->pdo instanceof PDO) {
 		return;
