@@ -91,6 +91,13 @@ function record(string $call, mixed $db_conn) : void {
 }
 
 function db_fetch_cell(string $sql, string $col_name = '', bool $log = true, mixed $db_conn = false) : mixed {
+	// db_connect_real() asks the connection it opened whether the poller has a timezone column
+	if ($db_conn instanceof PDO && str_starts_with($sql, 'SHOW COLUMNS FROM `poller`')) {
+		record('column poller.timezone', $db_conn);
+
+		return $GLOBALS['fixture_timezone_column'] ? 'timezone' : false;
+	}
+
 	if ($db_conn instanceof PDO) {
 		record('sql_mode', $db_conn);
 

@@ -200,7 +200,8 @@ function db_connect_real($device, $user, $pass, $db_name, $db_type = 'mysql', $p
 
 			db_execute_prepared('SET SESSION sql_mode = ?', array($sql_mode), false, $cnn_id);
 
-			if (db_column_exists('poller', 'timezone', false, $cnn_id)) {
+			/* asked of this connection itself: db_column_exists() shares its answers between PDO connections */
+			if (db_fetch_cell("SHOW COLUMNS FROM `poller` LIKE 'timezone'", '', false, $cnn_id)) {
 				$timezone = db_fetch_cell_prepared('SELECT timezone
 					FROM poller
 					WHERE id = ?',

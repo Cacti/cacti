@@ -2934,6 +2934,7 @@ function boost_get_stream_rrd_metadata($local_data_ids) {
 		ON gti.task_item_id = dtr.id
 		WHERE dl.id IN ($placeholders)
 		AND di.type_id IN (?, ?)
+		AND dtd.active = 'on'
 		GROUP BY dl.id, dl.data_template_id, dtr.data_source_name
 		ORDER BY dl.id, dtr.data_source_name",
 		array_merge(array_values($ids), array(DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY)));

@@ -94,7 +94,7 @@ beforeEach(function () use ($root) {
 
 	$pdo->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, poller_id INTEGER)');
 	$pdo->exec('CREATE TABLE data_local (id INTEGER PRIMARY KEY, data_template_id INTEGER, host_id INTEGER)');
-	$pdo->exec("CREATE TABLE data_template_data (local_data_id INTEGER, data_input_id INTEGER, data_source_path TEXT DEFAULT '')");
+	$pdo->exec("CREATE TABLE data_template_data (local_data_id INTEGER, data_input_id INTEGER, data_source_path TEXT DEFAULT '', active TEXT DEFAULT 'on')");
 	$pdo->exec('CREATE TABLE data_input (id INTEGER PRIMARY KEY, type_id INTEGER)');
 	$pdo->exec('CREATE TABLE data_template_rrd (id INTEGER PRIMARY KEY, local_data_id INTEGER, data_source_name TEXT)');
 	$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER PRIMARY KEY, task_item_id INTEGER)');
@@ -187,6 +187,13 @@ test('on-demand Boost keeps the rows of a data source whose RRD file is unknown'
 		->and(substr($body, $guard, 300))->toContain('$updates_ok = false;')
 		->and(substr($body, $guard, 300))->toContain('$results    = array();')
 		->and($delete)->toBeGreaterThan($guard);
+});
+
+test('a disabled Stream data source no longer resolves, as a disabled polled one does not', function () {
+	$GLOBALS['boost_stream_pdo']->exec("UPDATE data_template_data SET active = '' WHERE local_data_id = 11");
+
+	expect(boost_get_stream_rrd_metadata(array(11)))->toBe(array())
+		->and(boost_get_rrd_filename_and_template(11)['rrd_path'])->toBe('');
 });
 
 test('a failed Stream lookup is a database failure, not a removed data source', function () {
