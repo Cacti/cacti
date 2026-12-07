@@ -410,6 +410,8 @@ function automation_tree_rules_form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -451,7 +453,7 @@ function automation_tree_rules_form_actions() : void {
 
 					$(function() {
 						//debugger;
-						DownloadStart(\'automation_tree_rules.php?action=export&selected_items=' . gnrv('selected_items') . '\');
+						DownloadStart(' . cacti_js_encode(cacti_url('automation_tree_rules.php', ['action' => 'export', 'selected_items' => serialize($selected_items)])) . ');
 					});
 				</script>
 				<iframe id="download_iframe" style="display:none;"></iframe>';

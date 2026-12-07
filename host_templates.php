@@ -208,6 +208,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		if (gnrv('action_type') == 'templates') {
 			$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
@@ -246,7 +248,7 @@ function form_actions() : void {
 						}
 
 						$(function() {
-							DownloadStart(\'host_templates.php?action=download&action_type=templates&ids=' . implode(',', $selected_items) . '\');
+							DownloadStart(' . cacti_js_encode(cacti_url('host_templates.php', ['action' => 'download', 'action_type' => 'templates', 'ids' => implode(',', $selected_items)])) . ');
 						});
 					</script>
 					<iframe id="download_iframe" style="display:none;"></iframe>';
@@ -285,7 +287,7 @@ function form_actions() : void {
 						}
 
 						$(function() {
-							DownloadStart(\'host_templates.php?action=download&action_type=archives&ids=' . implode(',', $selected_items) . '\');
+							DownloadStart(' . cacti_js_encode(cacti_url('host_templates.php', ['action' => 'download', 'action_type' => 'archives', 'ids' => implode(',', $selected_items)])) . ');
 						});
 					</script>
 					<iframe id="download_iframe" style="display:none;"></iframe>';

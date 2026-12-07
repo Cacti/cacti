@@ -115,6 +115,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -458,6 +460,7 @@ function provider_edit() : void {
 			'description'   => __('Password for Specific Searching binding to the LDAP directory.'),
 			'method'        => 'textbox_password',
 			'value'         => '|arg1:specific_password|',
+			'secret'        => true,
 			'max_length'    => '255'
 		],
 		'ldap_claims_header' => [
@@ -647,6 +650,7 @@ function provider_edit() : void {
 			'description'   => __('The OAuth2/OpenID Connect Client Secret issued by the Identity Provider.'),
 			'method'        => 'textbox_password',
 			'value'         => '|arg1:client_secret|',
+			'secret'        => true,
 			'max_length'    => '255'
 		],
 		'scopes' => [

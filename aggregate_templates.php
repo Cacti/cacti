@@ -290,6 +290,8 @@ function aggregate_form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -359,6 +361,14 @@ function aggregate_template_edit() : void {
 			WHERE id = ?',
 			[grv('id')]
 		);
+
+		if (!cacti_sizeof($template)) {
+			html_start_box(__('Aggregate Template Does Not Exist'), '100%', false, 3, 'center', '');
+			print "<tr><td class='center'>" . __('The Aggregate Template does not exist.') . '</td></tr>';
+			html_end_box(false);
+
+			return;
+		}
 
 		$header_label = __esc('Aggregate Template [edit: %s]', $template['name']);
 	} else {
@@ -434,7 +444,7 @@ function aggregate_template_edit() : void {
 			}
 
 			var showField = $('#graph_template_id').val() != 0;
-			toggleField({
+			toggleFields({
 				name: showField,
 				spacer1: showField,
 				gprint_prefix: showField,
@@ -507,12 +517,11 @@ function aggregate_template_edit() : void {
 		}
 
 		function changeTotals() {
-			var showField = $('#total').val() == '<?php print AGGREGATE_TOTAL_NONE; ?>';
+			var showField = $('#total').val() != '<?php print AGGREGATE_TOTAL_NONE; ?>';
 
-			toggleField({
+			toggleFields({
 				total_type: showField,
 				total_prefix: showField,
-				order_type: showField,
 			});
 
 			changeTotalsType();

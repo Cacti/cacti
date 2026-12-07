@@ -14,6 +14,8 @@
 
 namespace AuthCachePermissionInvalidationTest;
 
+use Symfony\Component\Process\Process;
+
 if (!defined('SESS_USER_ID')) {
 	define('SESS_USER_ID', 'sess_user_id');
 }
@@ -187,3 +189,15 @@ test('empty groups do not issue invalidation queries', function () : void {
 
 	expect($GLOBALS['auth_cache_queries'])->toBe([]);
 });
+
+test('collector full-table replication (#8780)', function (string $scenario) : void {
+	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/ReplicateUserPermissions.php', $scenario]);
+	$process->mustRun();
+
+	expect(json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR))->toBe(['passed' => $scenario]);
+})->with([
+	'given populated source tables, when a class syncs, then only its tables are copied in order'          => 'populated',
+	'given an empty source table, when a class syncs, then the collector replaces it with zero rows'       => 'empty',
+	'given a failed read, when a class syncs, then the collector keeps that table and copies later tables' => 'failed',
+	'given an offline collector, when a sync is requested, then it returns failure before reading tables'  => 'offline'
+]);

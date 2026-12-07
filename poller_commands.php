@@ -82,10 +82,12 @@ if (cacti_sizeof($parms)) {
 
 		switch ($arg) {
 			case '--version':
+			case '-v':
 			case '-V':
 				display_version();
 
 				exit(0);
+			case '-h':
 			case '-H':
 			case '--help':
 				display_help();
@@ -376,6 +378,8 @@ function commands_launch_child(int $host_id) : void {
  * @return int The number of running processes
  */
 function commands_processes_running() : int {
+	cacti_process_registry_retire_expired_foreign('commands', 'child');
+
 	$running = db_fetch_cell('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "commands"
@@ -452,7 +456,7 @@ function commands_kill_running_processes() : void {
 		[getmypid()]);
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing Commands %s PID %d due to another due to signal or overrun.',
 					ucfirst($p['taskname']),

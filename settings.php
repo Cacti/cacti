@@ -33,6 +33,12 @@ gfrv('filter', FILTER_CALLBACK, ['options' => 'sanitize_search_string']);
 
 global $disable_log_rotation, $local_db_cnn_id;
 
+// Sending a test email sends mail on the server's behalf, so it must arrive
+// by POST with a CSRF token.
+if (in_array(grv('action'), ['send_test'], true)) {
+	csrf_require_post();
+}
+
 switch (grv('action')) {
 	case 'save':
 		save_settings();
@@ -169,6 +175,11 @@ function display_settings() : void {
 	if (isset($settings[$current_tab])) {
 		foreach ($settings[$current_tab] as $field_name => $field_array) {
 			$form_array += [$field_name => $field_array];
+
+			// Every settings tab saves its password fields with form_secret_value()
+			if ($field_array['method'] == 'textbox_password') {
+				$form_array[$field_name]['secret'] = true;
+			}
 
 			if ((isset($field_array['items'])) && (is_array($field_array['items']))) {
 				foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {
@@ -369,7 +380,7 @@ function display_settings() : void {
 			});
 
 			$('#emailtest').click(function() {
-				$.get('settings.php?action=send_test')
+				$.post(<?php print json_encode('settings.php?action=send_test'); ?>, {__csrf_magic: csrfMagicToken})
 					.done(function(data) {
 						$('body').append($('<div id="testmail"></div>').attr('title', <?php print json_encode(__('Test Email Results')); ?>));
 						$('#testmail').html(data);
@@ -438,6 +449,10 @@ function display_settings() : void {
 
 			$('#auth_method').change(function() {
 				initAuth();
+			});
+
+			$('#basic_auth_logout').change(function() {
+				initBasicLogout();
 			});
 
 			$('#ldap_mode').change(function() {
@@ -819,6 +834,14 @@ function display_settings() : void {
 		}
 	}
 
+	function initBasicLogout() {
+		if ($('#basic_auth_logout').is(':checked')) {
+			$('#row_basic_auth_logout_url').show();
+		} else {
+			$('#row_basic_auth_logout_url').hide();
+		}
+	}
+
 	function initAuth() {
 		switch($('#auth_method').val()) {
 		case '0': // None
@@ -867,6 +890,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -917,6 +942,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -968,6 +995,8 @@ function display_settings() : void {
 			$('#row_basic_header').show();
 			$('#row_basic_auth_fail_message').show();
 			$('#row_path_basic_mapfile').show();
+			$('#row_basic_auth_logout').show();
+			initBasicLogout();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1019,6 +1048,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1070,6 +1101,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1123,6 +1156,8 @@ function display_settings() : void {
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1409,12 +1444,17 @@ function save_settings() : void {
 				break;
 			}
 
-			if (!ierv($field_name)) {
-				$inserts[] = '(' . db_qstr($field_name) . ', ' . db_qstr(gnrv($field_name)) . ')';
+			$stored = (string) db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', [$field_name]);
+
+			$value = form_secret_value($field_name, $stored);
+
+			// Resend a kept value too, as before, so remote collectors stay in sync
+			if ($value !== '' || $stored !== '') {
+				$inserts[] = '(' . db_qstr($field_name) . ', ' . db_qstr($value) . ')';
 				db_execute_prepared('REPLACE INTO settings
 					(name, value)
 					VALUES (?, ?)',
-					[$field_name, gnrv($field_name)]);
+					[$field_name, $value]);
 			}
 		} elseif ((isset($field_array['items'])) && (is_array($field_array['items']))) {
 			foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {

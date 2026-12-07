@@ -345,6 +345,15 @@ describe('automation_get_dns_from_ip()', function () {
 	});
 });
 
+describe('ping_netbios_name()', function () {
+	it('gives up after the timeout when no NetBIOS service answers', function () {
+		$start = microtime(true);
+
+		expect(ping_netbios_name('127.0.0.1', 200))->toBeFalse()
+			->and(microtime(true) - $start)->toBeLessThan(5.0);
+	});
+});
+
 describe('report expansion and graph additions', function () {
 	$schema = [
 		'CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)',
@@ -393,10 +402,10 @@ describe('report expansion and graph additions', function () {
 
 			try {
 				$_SESSION[SESS_USER_ID] = 7;
-				expect(reports_add_graphs(1, 3, [], '1'))->toBeFalse();
+				expect(reports_add_graphs(1, 3, 1, '1'))->toBeFalse();
 
 				$_SESSION[SESS_USER_ID] = 8;
-				expect(reports_add_graphs(1, 3, [], '1'))->toBeFalse();
+				expect(reports_add_graphs(1, 3, 1, '1'))->toBeFalse();
 			} finally {
 				if ($prior === null) {
 					unset($_SESSION[SESS_USER_ID]);

@@ -447,6 +447,72 @@ function get_basic_auth_username() : string|false {
 }
 
 /**
+ * Validate a Web Basic Single Logout (SLO) URL. The URL is sent to the browser as a
+ * redirect, so only absolute http and https URLs are accepted.
+ *
+ * @param mixed $url The URL to validate.
+ *
+ * @return string|false The trimmed URL, an empty string when no URL is set, or false when
+ *                      the URL is not valid.
+ */
+function auth_basic_logout_url_validate(mixed $url) : string|false {
+	if (!is_string($url)) {
+		return false;
+	}
+
+	$url = trim($url);
+
+	if ($url === '') {
+		return '';
+	}
+
+	if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+		return false;
+	}
+
+	$scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+
+	if ($scheme !== 'http' && $scheme !== 'https') {
+		return false;
+	}
+
+	return $url;
+}
+
+/**
+ * Return the Single Logout (SLO) URL to redirect to when a Web Basic user logs out.
+ *
+ * @return string The validated SLO URL, or an empty string when Web Basic logout is not
+ *                enabled or the URL is not set or not valid.
+ */
+function auth_basic_logout_url() : string {
+	if (read_config_option('auth_method') != AUTH_METHOD_BASIC || read_config_option('basic_auth_logout') != 'on') {
+		return '';
+	}
+
+	$url = auth_basic_logout_url_validate(read_config_option('basic_auth_logout_url'));
+
+	return $url === false ? '' : $url;
+}
+
+/**
+ * Check that a Web Basic Single Logout (SLO) request came from Cacti. An SLO also ends
+ * the identity provider session, so it requires either a POST with a valid CSRF token,
+ * or the token carried by the Logout link in the user menu.
+ *
+ * @return bool True when the request carries a valid token.
+ */
+function auth_basic_logout_request_valid() : bool {
+	if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+		return csrf_check(false);
+	}
+
+	$token = gnrv(CactiCsrfGuard::INPUT_NAME);
+
+	return is_string($token) && $token !== '' && csrf_guard()->validate($token);
+}
+
+/**
  * Copies a user from a template user to a new user, optionally overwriting an existing user.
  *
  * @param string $template_user  The username of the template user to copy from.
@@ -502,11 +568,18 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 			return false;
 		}
 	} else {
-		// new user
+		try {
+			$password = $data_override['password'] ?? compat_password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
+		} catch (\Random\RandomException) {
+			cacti_log('ERROR: Cannot generate a secure placeholder password for user copy.', false, 'AUTH');
+
+			return false;
+		}
+
 		$user_auth['id']            = 0;
 		$user_auth['username']      = $new_user;
 		$user_auth['enabled']       = 'on';
-		$user_auth['password']      = mt_rand(100000, 10000000);
+		$user_auth['password']      = $password;
 		$user_auth['email_address'] = '';
 		$user_auth['realm']         = $new_realm;
 	}
@@ -2226,6 +2299,11 @@ function get_policy_join_select(array $policies) : array {
 		$i++;
 	}
 
+	// callers append the select after a comma, so a disabled group, which has no policy, still needs a column
+	if ($sql_select == '') {
+		$sql_select = 'NULL AS graph1';
+	}
+
 	return ['sql_select' => $sql_select, 'sql_join' => $sql_join];
 }
 
@@ -2240,6 +2318,11 @@ function get_policy_join_select(array $policies) : array {
  * @return string Updated sql_where value
  */
 function get_policy_where(string|int $graph_auth_method, array $policies, string $sql_where) : string {
+	// without a policy nothing grants access, and the clauses below would be empty
+	if (!cacti_sizeof($policies)) {
+		return $sql_where . ($sql_where != '' ? ' AND ' : 'WHERE ') . '1 = 0';
+	}
+
 	if ($graph_auth_method == 1) {
 		// Policy Rows include
 		// id, type (group|user), policy_graphs, policy_hosts, policy_graph_templates
@@ -4608,6 +4691,21 @@ function is_user_perms_valid(int $user_id) : bool {
 }
 
 /**
+ * A bcrypt hash of no account's password at the cost password_hash() uses by
+ * default on this PHP version (10, or 12 from PHP 8.4), for a check that
+ * must take as long as checking a real password.
+ *
+ * The cost is read from PASSWORD_BCRYPT_DEFAULT_COST rather than made by
+ * password_hash(), which would spend a second hash on every request that
+ * needs it; checking a hash costs what its cost field says.
+ *
+ * @return string
+ */
+function auth_throwaway_password_hash() : string {
+	return sprintf('$2y$%02d$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.', PASSWORD_BCRYPT_DEFAULT_COST);
+}
+
+/**
  * If the secure function exists, verify against that first.
  * If that checks fails or does not exist, check against older md5 version.
  * If the md5 function is missing, we will go with sha256.
@@ -5127,14 +5225,25 @@ function verify_2fa(int $user_id, string $code) : string {
 
 	$result = ['status' => 500, 'text' => __('Unknown error')];
 
-	if (!cacti_sizeof($current_user)) {
+	if (!is_array($current_user) || $current_user === []) {
 		$result['status'] = 404;
 		$result['text']   = __('ERROR: Unable to find user');
 	} else {
+		$username = $current_user['username'];
+		$realm    = (int) $current_user['realm'];
+
+		auth_checkclear_lockout($username, $realm);
+
+		if (auth_process_lockout_check($username, $realm)) {
+			return json_encode(['status' => 429, 'text' => __('Your account has been locked.  Please contact your Administrator.')]) ?: '';
+		}
+
 		$g       = new \Sonata\GoogleAuthenticator\GoogleAuthenticator();
 		$isValid = $g->checkCode($current_user['tfa_secret'], $code);
 
 		if (!$isValid) {
+			auth_process_lockout($username, $realm);
+
 			$result['status'] = 301;
 			$result['text']   = __('ERROR: Code was not verified, please try again');
 		} else {
@@ -5232,4 +5341,32 @@ function remote_agent_validate_effective_user(mixed $value, ?callable $lookup = 
 	}
 
 	return $user_id;
+}
+
+/**
+ * Checks whether a user may modify a specific resource row.
+ *
+ * Endpoints that accept a resource id from the request must confirm that the
+ * acting user owns the row, or holds the Users/Groups administration realm
+ * (1), before changing it. The check is deliberately strict: an unknown
+ * resource type, a missing row or a user that is neither the owner nor an
+ * administrator all return false.
+ *
+ * @param int    $user_id       The acting user, normally $_SESSION[SESS_USER_ID]
+ * @param int    $resource_id   The id of the row being acted on
+ * @param string $resource_type The kind of resource, currently only 'graph_tree'
+ *
+ * @return bool True when the user may modify the resource
+ */
+function cacti_authorize_resource(int $user_id, int $resource_id, string $resource_type) : bool {
+	if ($user_id <= 0 || $resource_id <= 0 || $resource_type !== 'graph_tree') {
+		return false;
+	}
+
+	$owner = db_fetch_cell_prepared('SELECT user_id
+		FROM graph_tree
+		WHERE id = ?',
+		[$resource_id]);
+
+	return $owner !== false && $owner !== null && ((int) $owner === $user_id || is_realm_allowed(1, $user_id));
 }

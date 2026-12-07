@@ -99,6 +99,8 @@ function update_policies() : void {
 		}
 	}
 
+	reset_user_perms((int) gfrv('id'));
+
 	header('Location: user_admin.php?action=user_edit&tab=' . gnrv('tab') . '&id=' . gnrv('id'));
 
 	exit;
@@ -130,6 +132,8 @@ function form_actions() : void {
 			}
 		}
 
+		reset_user_perms((int) gnrv('id'));
+
 		header('Location: user_admin.php?action=user_edit&tab=permsd&id=' . gnrv('id'));
 
 		exit;
@@ -156,6 +160,8 @@ function form_actions() : void {
 				}
 			}
 		}
+
+		reset_user_perms((int) gnrv('id'));
 
 		header('Location: user_admin.php?action=user_edit&tab=permsg&id=' . gnrv('id'));
 
@@ -184,6 +190,8 @@ function form_actions() : void {
 			}
 		}
 
+		reset_user_perms((int) gnrv('id'));
+
 		header('Location: user_admin.php?action=user_edit&tab=permste&id=' . gnrv('id'));
 
 		exit;
@@ -209,6 +217,8 @@ function form_actions() : void {
 				}
 			}
 		}
+
+		reset_user_perms((int) gnrv('id'));
 
 		header('Location: user_admin.php?action=user_edit&tab=permsgr&id=' . gnrv('id'));
 
@@ -237,12 +247,16 @@ function form_actions() : void {
 			}
 		}
 
+		reset_user_perms((int) gnrv('id'));
+
 		header('Location: user_admin.php?action=user_edit&tab=permstr&id=' . gnrv('id'));
 
 		exit;
 	}
 
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		if (gnrv('drp_action') == '2') { // copy
 			// ================= input validation =================
 			gfrv('selected_items');
@@ -445,7 +459,7 @@ function form_actions() : void {
 					'scont'    => __('Replace User Settings for User'),
 					'pcont'    => __('Replace User Settings for Users'),
 					'extra'    => [
-						'new_realm' => [
+						'template_user' => [
 							'method'   => 'drop_array',
 							'title'    => __('Template User'),
 							'array'    => $usernames,
@@ -546,12 +560,6 @@ function form_save() : void {
 			$password = $old_password;
 		} else {
 			$password = compat_password_hash(gnrv('password'), PASSWORD_DEFAULT);
-
-			if ($password != $old_password) {
-				db_execute_prepared('DELETE FROM user_auth_cache
-					WHERE user_id = ?',
-					[gnrv('id')]);
-			}
 		}
 
 		// check duplicate username
@@ -627,6 +635,18 @@ function form_save() : void {
 			$user_id = sql_save($save, 'user_auth');
 
 			if ($user_id) {
+				// revoke only once the new password is stored, and keep the session
+				// of an administrator who is changing their own password
+				if (!$is_new_user && $save['password'] !== $old_password) {
+					db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$user_id]);
+
+					if ((int) ($_SESSION[SESS_USER_ID] ?? 0) === (int) $user_id && session_id() !== '') {
+						db_execute_prepared('DELETE FROM sessions WHERE user_id = ? AND id != ?', [$user_id, session_id()]);
+					} else {
+						db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$user_id]);
+					}
+				}
+
 				$saved_user = db_fetch_row_prepared('SELECT id, username, password, enabled, locked FROM user_auth WHERE id = ?', [$user_id]);
 
 				// sql_save() success and the intended audit fields must both be
@@ -806,6 +826,8 @@ function perm_remove() : void {
 			AND item_id = ?',
 			[grv('user_id'), grv('id')]);
 	}
+
+	reset_user_perms((int) grv('user_id'));
 
 	header('Location: user_admin.php?action=user_edit&tab=graph_perms_edit&id=' . grv('user_id'));
 }
@@ -1093,7 +1115,7 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 
 			$nav = html_nav_bar('user_admin.php?action=user_edit&tab=permsgr&id=' . grv('id'), MAX_DISPLAY_PAGES, grv('page'), $rows, $total_rows, 11, __('Groups'), 'page', 'main');
 
-			form_start('user_admin.php?tab=permsd&id=' . grv('id'), 'chk');
+			form_start('user_admin.php?tab=permsgr&id=' . grv('id'), 'chk');
 
 			print $nav;
 
@@ -1545,8 +1567,6 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 				__('Effective Policy')
 			];
 
-			html_header_checkbox($display_text, false);
-
 			$nav = html_nav_bar('user_admin.php?action=user_edit&tab=permstr&id=' . grv('id'), MAX_DISPLAY_PAGES, grv('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Trees'), 'page', 'main');
 
 			form_start('user_admin.php?tab=permstr&id=' . grv('id'), 'chk');
@@ -1554,6 +1574,8 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 			print $nav;
 
 			html_start_box('', '100%', false, 3, 'center', '');
+
+			html_header_checkbox($display_text, false);
 
 			if (cacti_sizeof($trees)) {
 				foreach ($trees as $t) {
@@ -1952,7 +1974,7 @@ function user_edit() : void {
 
 	if (!ierv('id')) {
 		$user         = db_fetch_row_prepared('SELECT * FROM user_auth WHERE id = ?', [grv('id')]);
-		$header_label = __('[edit: %s]', $user['username']);
+		$header_label = cacti_sizeof($user) ? __('[edit: %s]', $user['username']) : __('[new]');
 	} else {
 		$header_label = __('[new]');
 	}
@@ -2612,7 +2634,7 @@ function device_filter(string $header_label) : void {
 	$pageFilter->render();
 
 	form_hidden_box('action', 'user_edit', '');
-	form_hidden_box('tab', 'permste', '');
+	form_hidden_box('tab', 'permsd', '');
 	form_hidden_box('id', grv('id'), '');
 }
 
