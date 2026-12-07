@@ -197,6 +197,8 @@ done
 
 run_php_probe include/vendor/bin/pest '^(lib/auth\.php|tests/Unit/Security/Auth/CopiedUserPasswordTest\.php)$' \
 	--configuration=tests/phpunit.xml tests/Unit/Security/Auth/CopiedUserPasswordTest.php
+run_php_probe include/vendor/bin/pest '^(lib/(api_device|poller|utility)\.php|tests/Unit/DataCollection/Poller/RemoteRrdNextStepReplicationTest\.php)$' \
+	--configuration=tests/phpunit.xml tests/Unit/DataCollection/Poller/RemoteRrdNextStepReplicationTest.php
 run_php_probe include/vendor/bin/pest '^(cli/copy_user\.php|tests/Unit/Security/Auth/CopyUserCliPasswordTest\.php)$' \
 	--configuration=tests/phpunit.xml tests/Unit/Security/Auth/CopyUserCliPasswordTest.php
 run_php_probe tests/fixtures/Core/AuthPermissionScopeMatrix.php '^(lib/auth\.php|lib/Auth/LdapLoginProvider\.php|tests/fixtures/Core/AuthPermissionScopeMatrix\.php)$'

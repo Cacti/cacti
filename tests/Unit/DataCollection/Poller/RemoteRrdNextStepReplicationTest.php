@@ -93,7 +93,23 @@ function cacti_log(mixed ...$args) : void {
 }
 
 function db_fetch_assoc_prepared(string $sql, array $params = [], bool $log = true, mixed $conn = false) : array {
+	if (str_contains($sql, 'FROM poller_item AS pi')) {
+		return [['local_data_id' => 10, 'rrd_name' => 'traffic_in', 'rrd_step' => 300, 'rrd_next_step' => 120]];
+	}
+
 	return [['id' => 1]];
+}
+
+function db_fetch_row_prepared(string $sql, array $params = [], bool $log = true, mixed $conn = false) : array {
+	return [];
+}
+
+function poller_connect_to_remote(int $poller_id) : mixed {
+	return 'remote';
+}
+
+function api_plugin_hook_function(string $name, mixed $data = '') : mixed {
+	return $data;
 }
 
 function poller_push_table(mixed $db_cnn, array $records, string $table, bool $ignore = false, array $dupes = []) : void {
@@ -101,11 +117,14 @@ function poller_push_table(mixed $db_cnn, array $records, string $table, bool $i
 }
 
 if (!function_exists(__NAMESPACE__ . '\\replicate_table_to_poller')) {
+	require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
+
 	foreach (['replicate_table_to_poller', 'poller_push_data_to_main'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', $function, __NAMESPACE__);
 	}
 
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/utility.php', 'poller_update_poller_cache_from_buffer', __NAMESPACE__);
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/api_device.php', 'api_device_replicate_out', __NAMESPACE__);
 }
 
 function replicate_poller_item_sql(int $remote_rows, array $exclude) : string {
@@ -151,29 +170,47 @@ test('a remote data collector pushes device status but not poller_item to main',
 test('a poller cache rebuild keeps the remote rrd_next_step but sets it on main', function () {
 	$GLOBALS['rrd_next_step_fixture'] = ['sql' => [], 'conns' => []];
 
-	$items = ["(10, 2, 5, 0, 'host', '', 2, 500, 1, '', '', '', '', '', '', '', 161, 'traffic_in', '/rra/a.rrd', 1, 300, 120, '', '', '', 1)"];
+	$item  = "(10, 2, 5, 0, 'host', '', 2, 500, 1, '', '', '', '', '', '', '', 161, 'traffic_in', '/rra/a.rrd', 1, 300, 120, '%s', '', '', 1)";
+	$items = [sprintf($item, str_repeat('x', 260000)), sprintf($item, '')];
 
+	// the oversized first row flushes inside the loop, the second in the final flush
 	poller_update_poller_cache_from_buffer([10], $items, 2);
 
 	$fixture = $GLOBALS['rrd_next_step_fixture'];
 
-	expect($fixture['conns'])->toBe([false, 'remote']);
+	expect($fixture['conns'])->toBe([false, 'remote', false, 'remote']);
 
-	[$main_insert, $main_update]     = explode(' ON DUPLICATE KEY UPDATE ', $fixture['sql'][0]);
-	[$remote_insert, $remote_update] = explode(' ON DUPLICATE KEY UPDATE ', $fixture['sql'][1]);
+	foreach ($fixture['sql'] as $index => $sql) {
+		[$insert, $update] = explode(' ON DUPLICATE KEY UPDATE', $sql);
 
-	expect($main_insert)->toContain('rrd_next_step')
-		->and($main_update)->toContain('rrd_next_step = VALUES(rrd_next_step)')
-		->and($remote_insert)->toContain('rrd_next_step')
-		->and($remote_update)->toContain('rrd_step = VALUES(rrd_step)')
-		->and($remote_update)->not->toContain('rrd_next_step');
+		expect($insert)->toContain('rrd_next_step')
+			->and($update)->toContain('rrd_step = VALUES(rrd_step)');
+
+		if ($fixture['conns'][$index] === false) {
+			expect($update)->toContain('rrd_next_step = VALUES(rrd_next_step)');
+		} else {
+			expect($update)->not->toContain('rrd_next_step');
+		}
+	}
 });
 
-test('full and per-device replication exclude rrd_next_step from poller_item updates', function () {
-	$base = dirname(__DIR__, 4);
+test('per-device replication keeps the remote rrd_next_step on existing poller items', function () {
+	$GLOBALS['rrd_next_step_fixture'] = ['remote_rows' => 5, 'sql' => [], 'conns' => []];
 
-	expect(file_get_contents($base . '/lib/poller.php'))
-		->toMatch("/replicate_out_filtered_table\\(\\\$rcnn_id, 'poller_item', [^;]*'rrd_next_step'/")
-		->and(file_get_contents($base . '/lib/api_device.php'))
-		->toMatch("/replicate_table_to_poller\\(\\\$rcnn_id, \\\$data, 'poller_item', \\['rrd_next_step'\\]\\)/");
+	expect(api_device_replicate_out(5, 2))->toBeTrue();
+
+	$poller_item = array_values(array_filter($GLOBALS['rrd_next_step_fixture']['sql'], fn ($sql) => str_starts_with($sql, 'INSERT INTO poller_item (')));
+
+	expect($poller_item)->toHaveCount(1);
+
+	[$insert, $update] = explode(' ON DUPLICATE KEY UPDATE ', $poller_item[0]);
+
+	expect($insert)->toContain('rrd_next_step')
+		->and($update)->toContain('rrd_step=VALUES(rrd_step)')
+		->and($update)->not->toContain('rrd_next_step');
+});
+
+test('full replication excludes rrd_next_step from poller_item updates', function () {
+	expect(file_get_contents(dirname(__DIR__, 4) . '/lib/poller.php'))
+		->toMatch('/replicate_out_filtered_table\\(\\$rcnn_id, \'poller_item\', [^;]*\'rrd_next_step\'/');
 });

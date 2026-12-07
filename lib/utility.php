@@ -697,52 +697,34 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 		'snmp_port, rrd_name, rrd_path, rrd_num, rrd_step, rrd_next_step, arg1, arg2, arg3, present) ' .
 		'VALUES';
 
-	$update_columns = [
-		'poller_id',
-		'host_id',
-		'action',
-		'hostname',
-		'snmp_community',
-		'snmp_version',
-		'snmp_timeout',
-		'snmp_retries',
-		'snmp_username',
-		'snmp_password',
-		'snmp_auth_protocol',
-		'snmp_priv_passphrase',
-		'snmp_priv_protocol',
-		'snmp_context',
-		'snmp_engine_id',
-		'snmp_port',
-		'rrd_path',
-		'rrd_num',
-		'rrd_step',
-		'rrd_next_step',
-		'arg1',
-		'arg2',
-		'arg3',
-	];
+	$sql_suffix = ' ON DUPLICATE KEY UPDATE
+		poller_id = VALUES(poller_id),
+		host_id = VALUES(host_id),
+		action = VALUES(action),
+		hostname = VALUES(hostname),
+		snmp_community = VALUES(snmp_community),
+		snmp_version = VALUES(snmp_version),
+		snmp_timeout = VALUES(snmp_timeout),
+		snmp_retries = VALUES(snmp_retries),
+		snmp_username = VALUES(snmp_username),
+		snmp_password = VALUES(snmp_password),
+		snmp_auth_protocol = VALUES(snmp_auth_protocol),
+		snmp_priv_passphrase = VALUES(snmp_priv_passphrase),
+		snmp_priv_protocol = VALUES(snmp_priv_protocol),
+		snmp_context = VALUES(snmp_context),
+		snmp_engine_id = VALUES(snmp_engine_id),
+		snmp_port = VALUES(snmp_port),
+		rrd_path = VALUES(rrd_path),
+		rrd_num = VALUES(rrd_num),
+		rrd_step = VALUES(rrd_step),
+		rrd_next_step = VALUES(rrd_next_step),
+		arg1 = VALUES(arg1),
+		arg2 = VALUES(arg2),
+		arg3 = VALUES(arg3),
+		present = 1';
 
-	/**
-	 * The Remote Data Collector owns its own rrd_next_step countdown, so only new
-	 * rows on the remote get the levelled value calculated here.  When rrd_step
-	 * changes, cmd.php and spine reset the kept countdown from the new step.
-	 */
-	$remote_update_columns = array_diff($update_columns, ['rrd_next_step']);
-
-	$sql_suffix        = ' ON DUPLICATE KEY UPDATE ';
-	$remote_sql_suffix = ' ON DUPLICATE KEY UPDATE ';
-
-	foreach ($update_columns as $column) {
-		$sql_suffix .= "$column = VALUES($column), ";
-	}
-
-	foreach ($remote_update_columns as $column) {
-		$remote_sql_suffix .= "$column = VALUES($column), ";
-	}
-
-	$sql_suffix .= 'present = 1';
-	$remote_sql_suffix .= 'present = 1';
+	// The Remote Data Collector owns its rrd_next_step countdown, only new rows take the levelled value
+	$remote_sql_suffix = preg_replace('/\s*rrd_next_step = VALUES\(rrd_next_step\),/', '', $sql_suffix);
 
 	// use a reasonable insert buffer, the default is 1MByte
 	$max_packet   = 256000;
