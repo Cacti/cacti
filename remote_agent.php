@@ -175,7 +175,7 @@ function remote_client_authorized() : bool {
 			continue;
 		}
 
-		if ($poller_host === $client_addr) {
+		if ($poller_host === $client_addr || (@inet_pton($poller_host) !== false && @inet_pton($poller_host) === @inet_pton($client_addr))) {
 			$direct_match = true;
 
 			continue;
