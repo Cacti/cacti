@@ -1,6 +1,24 @@
-Copilot instructions for this repo (Cacti 1.2.x)
+# Instructions for coding agents (Cacti `1.2.x`)
+
+Applies to GitHub Copilot, Claude, Codex, Cursor, Gemini, and any other agent working in this
+repository. It is also a concise reference for any human contributor who wants to know the house
+conventions at a glance.
 
 Use these notes to navigate and contribute productively to this PHP codebase.
+
+## Do not commit
+
+The following directories are local developer tooling state. They are in `.gitignore` and **must
+never appear in a commit**, a diff, a PR, or a push:
+
+- `.claude/` — Claude Code session state, sub-agent worktrees, hook cache
+- `.omc/` — oh-my-claudecode orchestration state
+- `.worktrees/` — local `git worktree` trees used for parallel experiments
+- `notepad.md` — ad-hoc scratch file
+
+If any of these ever show up in `git status` as "Changes not staged for commit" inside a PR branch,
+stop and investigate before pushing. The usual cause is an agent that staged them explicitly with
+`git add -f`; back them out with `git rm --cached`.
 
 ## Big picture
 - Cacti is a PHP web app + CLI poller/daemon that stores state in MySQL/MariaDB and graphs via RRDtool.
@@ -58,7 +76,7 @@ Use these notes to navigate and contribute productively to this PHP codebase.
 - Use hooks like `page_head`, `poller_top`, `device_remove`, `create_complete_graph_from_template` to integrate (grep for `api_plugin_hook_function` in `lib/`).
 
 ## Workflows you’ll actually use
-- **Windows/WSL**: When working in VS Code from a Windows machine, run all fixes, builds, linters, tests, and git operations inside WSL (a Linux distro) rather than native Windows. The toolchain (PHP 8.3, Composer, `php-cs-fixer`, Pest) and the repo's tab indentation / `\n` line-ending conventions are Linux-first; running them on native Windows produces spurious diffs and failures. Edit the WSL-mounted checkout (e.g. under `/mnt/c/...` or a native WSL path) and invoke `composer` scripts such as `composer php-cs-fixit` from the WSL shell.
+- **Windows/WSL**: When working in VS Code from a Windows machine, run all fixes, builds, linters, tests, and git operations inside WSL (a Linux distro) rather than native Windows. The toolchain (PHP 8.2+, Composer, Pest) and the repo's tab indentation / `\n` line-ending conventions are Linux-first; running them on native Windows produces spurious diffs and failures. Edit the WSL-mounted checkout (e.g. under `/mnt/c/...` or a native WSL path) and invoke `composer` and the test tools from the WSL shell.
 - **Always drive WSL through a bash script file, never inline from PowerShell.** Passing anything non-trivial as `wsl bash -lc "..."` (or `wsl <cmd>`) lets PowerShell mangle the arguments first: quotes, `$`, backslashes, globs, `&&`, `|`, loops, here-strings and `grep`/`sed`/`awk` patterns get rewritten or split before `bash` ever sees them, producing "unexpected EOF", "command not found" and bogus failures. Write the commands into a `.sh` file and run it with a single clean argument: `wsl bash /mnt/c/.../script.sh`. Keep every multi-step, quoted, or pattern-bearing operation (searches, lint loops, gettext/pot work, git plumbing) in such a script.
 
 ## Testing, CI, and local checks
@@ -82,10 +100,31 @@ Use these notes to navigate and contribute productively to this PHP codebase.
   - `tests/Unit/<Category>/<Subcategory>/` → 4 levels (`'/../../../../'` or `dirname(__DIR__, 4)`)
   - After moving a test between folders, always update the `__DIR__` relative paths to match the new depth.
 
+## Cacti idioms
+
+Use the house wrappers instead of raw equivalents:
+
+| Prefer | Avoid |
+|---|---|
+| `cacti_sizeof($x)` | `count($x)` / `sizeof($x)` |
+| `cacti_count($x)` | same |
+| `html_escape($s)` / `htmle($s)` | `htmlspecialchars($s)` |
+| `html_escape_request_var('k')` / `htmlerv('k')` | manual escape of `$_REQUEST['k']` |
+| `get_filter_request_var('id')` / `gfrv('id')` | `(int) $_REQUEST['id']` |
+| `get_request_var('k')` / `grv('k')` | `$_REQUEST['k']` |
+| `get_nfilter_request_var('k')` / `gnrv('k')` | unfiltered `$_REQUEST['k']` |
+| `is_request_var_set('k')` / `isrv('k')` | `isset($_REQUEST['k'])` |
+| `CACTI_SERVER_OS` (develop only) | `DIRECTORY_SEPARATOR` / platform sniffing |
+| `CACTI_PATH_BASE` (develop) / `$config['base_path']` (1.2.x) | hardcoded repo paths |
+| `db_fetch_cell_prepared(...)` | string-interpolated SQL |
+| `db_qstr_rlike($s)` | manual `'RLIKE ' . db_qstr(...)` |
+| `cacti_escapeshellarg($s)` | `escapeshellarg($s)` |
+| `cacti_escapeshellcmd($s)` | `escapeshellcmd($s)` |
+
 ## Coding do’s in this repo
 - Use prepared DB helpers and input validators; follow patterns in `data_input.php`, `host_templates.php`.
 - Reuse HTML helpers (`lib/html_*.php`) for forms, filters, pagination.
-- Raise UI messages via `raise_message(...)` and redirect with `header('Location: ...')`.
+- Raise UI messages via `raise_message(...)`. Redirect with `cacti_redirect()` whenever the target can come from request data or the HTTP referer; it validates the target with `validate_redirect_url()` first. Use a plain `header('Location: ...')` only for fixed local URLs.
 - Respect remote poller modes and `$config['is_web']`/CLI guards (`$no_http_header_files` in `include/global.php`).
 
 ## CHANGELOG
@@ -95,14 +134,49 @@ Use these notes to navigate and contribute productively to this PHP codebase.
 - Within the security group, put GHSA entries first, alphabetically by advisory ID. In each group, sort numbered entries by issue or PR number (security, issue and feature ascending), then put unnumbered entries in case-insensitive alphabetical order by description.
 - Keep entries with the same number in their existing order, and preserve release headings and blank-line spacing.
 
+## Commit messages
+
+- Conventional Commits format: `fix(area): short description`, `feat(area): ...`, `security(area): ...`.
+- One commit = one intent. Do not bundle style, test, and security fixes in a single commit.
+- Do **not** list every bullet point you can think of in the commit body. Human commits on this repo use 1-3 body lines max. Anything with 9 bulleted "fixes" in one commit reads as AI-generated.
+- Do not add a `Co-authored-by:` trailer for an AI assistant (Claude, Copilot, or any other). Cacti does not use DCO attribution for AI assistants.
+- Match the existing style of `git log --oneline -30` before writing your message.
+
+## PR hygiene
+
+- One clear purpose per PR. If you are tempted to say "while I was in there I also fixed …", that is a separate PR.
+- Do not include `include/vendor/**` in a PR diff unless the PR is an intentional dependency bump. If vendor files appear, they came from a dirty `composer install` or a stale worktree; back them out from the PR's base branch, for example `git checkout upstream/1.2.x -- include/vendor/`.
+- Rebase cleanly before pushing. Force-pushes are fine with `--force-with-lease`; never use bare `--force`.
+- Respond to review comments with one sentence. Long justifications read as AI output.
+
 ## Coding standards
 - Follow PHP PSR standards (PSR-12/PSR-1) for new or standalone code where practical, but match the file’s existing conventions.
-  - Preserve the file’s indentation (tabs vs spaces) and brace style; do not reformat unrelated code.
+  - Preserve the file’s indentation (tabs vs spaces) and brace style; do not reformat unrelated code. Tabs are the default indentation, with one blank line after a function's closing brace.
+  - Do not rewrite `lib/api_aggregate.php`, `lib/aggregate.php`, or any other file you are not explicitly touching. Multiple past PRs have been rejected because an AI assistant "tidied" unrelated code.
+  - Long lines in `locales/po/*.po` are intentional. Do not rewrap them at 80 columns.
   - Keep the Cacti GPL header block at the top of PHP files.
   - Use snake_case functions and procedural structure consistent with the codebase; avoid introducing namespaces unless integrating vendor code.
-  - Target PHP 8.2+, the 1.2.x floor (CI tests 8.2–8.4). Modern 8.2 syntax (typed properties, union types, enums, `match`, named arguments, `str_contains`) is allowed; match each file's existing conventions and do not reformat unrelated code.
+  - Target PHP 8.2+, the 1.2.x floor (`composer.json` requires `>=8.2`; CI tests 8.2 through 8.6). `develop` requires PHP 8.3+. PHP 8.2 syntax (typed properties, union types, enums, `readonly`, `never`, DNF types, `match`, the nullsafe operator, named arguments, `str_contains`) is available. `1.2.x` is a point-release branch, so prefer the construct already used around the code you are editing over a newer equivalent, and keep syntax changes out of bug fixes. That is a review-noise rule, not a compatibility one.
+  - `1.2.x` has no PHP-CS-Fixer configuration, Composer script, or pre-commit hook. Run `php-cs-fixer` only if the branch you are working on provides it; otherwise match the surrounding formatting by hand.
   - Don’t change public function signatures in `lib/api_*.php` or widely used helpers without auditing usages.
   - For dependencies, prefer Composer-managed libs under `include/vendor` and keep versions pinned by `composer.lock`.
+
+## JavaScript coding standards
+
+- **Scope:** These rules apply to new JavaScript and to the code you are editing. Existing files such as `include/layout.js`, `include/js/cards.js`, and the theme `main.js` scripts still use native DOM APIs heavily. Do not rewrite existing code only to comply. Vendored and third-party libraries are exempt and must not be modified. This includes the third-party files under `include/js/` (for example jQuery, jQuery UI, the jQuery plugins, D3, billboard.js, Chart.js, dygraphs, and select2), the theme `vendor/` directories, and `include/fa/`.
+- In new or edited code, use jQuery for DOM selection and manipulation, and always reference it through the `$` alias, for example `$('#id')`, `$('.class').addClass('active')`, and `$(document).on('click', '.selector', handler)`.
+- In new or edited code, do not use native DOM APIs to select or manipulate elements (`document.getElementById()`, `document.querySelector()`/`querySelectorAll()`, `getElementsByClassName()`, `innerHTML`, `classList`, `element.style`, `addEventListener()`, and similar), and do not write the long-form `jQuery(...)` in place of `$`.
+- **Untrusted data:** Insert untrusted or user-supplied values with `.text()` (or `.val()` / `.attr()` for form values and attributes). Use `.html()` only with markup that was already escaped server-side by Cacti's helpers (for example `html_escape()`). `$(el).html(userData)` is the same XSS sink as `innerHTML`.
+- **jQuery version:** Use the bundled `include/js/jquery.js` and `include/js/jquery-ui.js`. Do not add, vendor, or load from a CDN another copy of jQuery or jQuery UI, and do not add jQuery Migrate. `1.2.x` ships jQuery 3.x, while `develop` ships jQuery 4.x. Changes forward-ported to `develop` and plugins that support both branches must run on both, so avoid the APIs removed in jQuery 4, such as `$.trim()`, `$.isArray()`, `$.isFunction()`, `$.isNumeric()`, `$.type()`, `$.parseJSON()`, and `$.now()`. Use native equivalents instead, such as `String.prototype.trim()`, `Array.isArray()`, `typeof`, `JSON.parse()`, and `Date.now()`.
+
+## Security rules
+
+- Never `include`/`require` a path that came from request data without routing it through `validate_path_within()` or `validate_relative_path_within()`.
+- Never compose a shell command by string concatenation. Use `cacti_exec()`, `cacti_exec_string()`, or per-argument `cacti_escapeshellarg()`.
+- Never compose an LDAP filter by string concatenation. Use `cacti_ldap_filter($template, $vars)`.
+- Every `ORDER BY` clause that references a request value must pass through `cacti_validate_sort_column($col, $allowed, $default)` with an explicit per-page allowlist.
+- Every `RLIKE` clause must use `db_qstr_rlike($s)`; do not build RLIKE strings manually.
+- Every HTTP fetch of an outbound URL must go through `cacti_http()`, which forces TLS peer verification, disables redirects, and can enforce a host allowlist.
 
 ## Security advisories and CVE policy
 - `1.2.x` is the released/LTS branch. A security fix landing here means real, released installations are affected, so **a CVE is requested** for any GitHub Security Advisory (GHSA) whose vulnerable code is reachable on `1.2.x` (in addition to `develop`, if also affected there).
@@ -110,6 +184,24 @@ Use these notes to navigate and contribute productively to this PHP codebase.
 - Before deciding CVE vs. no-CVE for a given advisory, verify the claim against both branches' actual current source (don't rely solely on the reporter's stated `vulnerable_version_range` — it can be wrong, e.g. describing a bug already fixed on `1.2.x` that only regressed on `develop`).
 - When an advisory turns out to be `develop`-only, record that determination directly in the GHSA description (a dated "Triage Note") rather than requesting a CVE, and note that the policy applies specifically because no released version is affected.
 - If a `develop`-only advisory is later found to also affect a released `1.2.x` version, request a CVE at that point.
+
+## Common failure modes (avoid)
+
+1. Branch contains `.claude/`, `.omc/`, or `.worktrees/`. See "Do not commit" above.
+2. Branch contains `include/vendor/**` edits. A stale `composer install` leaked into the diff; restore the directory from the PR's base branch (for example `git checkout upstream/1.2.x -- include/vendor/`) and re-push.
+3. Commit touches `lib/api_aggregate.php` or `lib/aggregate.php` when the PR title does not mention aggregates. An assistant rewrote it by mistake.
+4. PR description has "Summary / Test plan / Impact" headers with bullets. Write a short paragraph instead.
+5. Nine commits pushed within 30 seconds. Pace commits, or squash them before the first push.
+
+## What lives where
+
+- `lib/functions.php` — core helpers (escaping, redaction, session, path)
+- `lib/auth.php` — session and lockout logic; `cacti_authorize_resource()` and `cacti_authorize_has_realm()` live here
+- `lib/database.php` — `db_qstr()`, `db_qstr_like()`, `db_qstr_rlike()`
+- `lib/ldap.php` — LDAP helpers; `cacti_ldap_filter()` is at the bottom
+- `lib/import.php` — package import; the path-traversal hardening lives here
+- `lib/html_utility.php` — `validate_redirect_url()`, `get_order_string()`
+- `lib/html_form.php` — form rendering (careful: tooltips render HTML by design on some fields, see maintainer feedback on #7054)
 
 ## Useful references
 - Bootstrap/config: `include/global.php`, `include/config.php.dist`.
@@ -126,7 +218,7 @@ Use these notes to navigate and contribute productively to this PHP codebase.
 - TheWitness has an upstream pull request open against `select2/select2`
   proposing this behavior as a first-class option:
   `https://github.com/select2/select2/pull/6462`
-- **Action item for any future Copilot session working in this repo:** when
+- **Action item for any future coding-agent session working in this repo:** when
   starting work here, check whether a select2 release has shipped that
   includes that PR (check `select2/select2` releases/CHANGELOG for a
   first-class dropdown-search-for-multiple-selects option). If it has:
@@ -140,3 +232,9 @@ Use these notes to navigate and contribute productively to this PHP codebase.
      option covers it.
   4. Open a Cacti PR for this cleanup as a matter of course - don't wait to be
      asked.
+
+## Contact and review
+
+- Upstream maintainer: @TheWitness
+- Reviewer who catches style drift: @netniV
+- When in doubt, open a draft PR and ask before you rebase across 60 files.
