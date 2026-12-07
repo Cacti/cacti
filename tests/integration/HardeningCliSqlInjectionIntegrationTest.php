@@ -109,11 +109,22 @@ $outv = run_cli(array($php, "$cli/poller_data_sources_reapply_names.php", '--deb
 t_ok(strpos($outv, 'host_id = ?') !== false,
 	'S2 poller_data_sources valid host id built with a bound placeholder', trim($outv));
 
-/* The injected non-numeric host id must never appear inlined in the query. */
+/* The injected non-numeric host id must select nothing. Seed one data source
+ * on a separate host so an OR 1=1 break-out has rows to select on any install
+ * (host 99000 stays without data sources for the placeholder check above).
+ * The script prints its SQL only when nothing matches, so assert on the
+ * selection count it reports, not on the SQL text. */
 seed_fixture();
+db_execute('DELETE FROM data_template_data WHERE local_data_id = 99011');
+db_execute('DELETE FROM data_local WHERE id = 99011');
+db_execute('INSERT INTO data_local (id, data_template_id, host_id) VALUES (99011, 0, 99010)');
+db_execute("INSERT INTO data_template_data (local_data_id, data_template_id, name, name_cache) VALUES (99011, 0, 'hard ds', 'hard ds')");
 $out = run_cli(array($php, "$cli/poller_data_sources_reapply_names.php", '--debug', '--host-id=0 OR 1=1'));
-t_ok(strpos($out, 'host_id=0 OR 1=1') === false && strpos($out, '0 OR 1=1') === false,
-	'S2 poller_data_sources host-id injection is not inlined into the query', trim($out));
+$n = preg_match("/There are '(\\d+)' Data Sources to rename/", $out, $m) ? (int) $m[1] : 0;
+t_ok($n === 0 && strpos($out, '0 OR 1=1') === false,
+	'S2 poller_data_sources host-id injection selects no data sources (no OR 1=1 breakout)', "selected=$n");
+db_execute('DELETE FROM data_template_data WHERE local_data_id = 99011');
+db_execute('DELETE FROM data_local WHERE id = 99011');
 
 /* ---------------- S1 + X9: the REAL graphs_new.php data-query pivot ----------------
  * Seed a device + data query + crafted host_snmp_cache rows, render graphs_new.php
