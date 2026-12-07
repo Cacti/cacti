@@ -1470,6 +1470,10 @@ function rrdtool_function_update($update_cache_array, $rrdtool_pipe = false, $un
 	$supports_skip_past_updates = null;
 	$updated                   = array();
 
+	/* rrd_init() without $read_response opens a pipe that discards RRDtool's replies, as
+	 * realtime graphs do. No acknowledgement can be read from it, so a sent update counts. */
+	$write_only_pipe = is_resource($rrdtool_pipe) && !isset(stream_context_get_options($rrdtool_pipe)['cacti']['rrd_output']);
+
 	foreach ($update_cache_array as $rrd_path => $rrd_fields) {
 		$create_rrd_file = false;
 
@@ -1587,9 +1591,15 @@ function rrdtool_function_update($update_cache_array, $rrdtool_pipe = false, $un
 				}
 
 				$result = rrdtool_execute("update $rrd_path $update_options --template $rrd_update_template $rrd_update_values", true, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'POLLER');
-				if (!is_string($result) ||
-					preg_match('/(?:^|\n)OK(?: |\r?\n|$)/', $result) !== 1 ||
-					preg_match('/(?:^|\b)(?:ERROR|Error)(?::|\b)/', trim($result))) {
+				if ($write_only_pipe) {
+					$accepted = $result === null;
+				} else {
+					$accepted = is_string($result) &&
+						preg_match('/(?:^|\n)OK(?: |\r?\n|$)/', $result) === 1 &&
+						!preg_match('/(?:^|\b)(?:ERROR|Error)(?::|\b)/', trim($result));
+				}
+
+				if (!$accepted) {
 					cacti_log('ERROR: RRDtool did not acknowledge the update for local_data_id: ' . $rrd_fields['local_data_id'], false, 'POLLER');
 
 					// Do not advance this RRD past a sample that must be retried.
