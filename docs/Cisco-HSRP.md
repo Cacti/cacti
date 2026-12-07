@@ -11,29 +11,29 @@ used rather than the configured hello-time column previously labelled as hold ti
 
 ## Existing installations
 
+Before updating, record each existing HSRP graph's interface, group and poller
+OID. Disable its old data source before rediscovery. The old query stored the
+group number alone. When two interfaces report the same state, re-indexing can
+silently bind the data source to the wrong interface and mix its samples into
+the original graph's history.
+
 After installing the corrected Cisco Router package, confirm that
 `resource/snmp_queries/cisco_hsrp.xml` contains the corrected query. If the importer
 preserves an existing resource file, replace that file with the matching version
 from this release. Re-run the device's Cisco HSRP State data query and inspect the
 interface/group indexes in Create Graphs.
 
-Existing graphs created with the broken query may have incomplete or incorrect
-indexes. Re-discovery alone does not guarantee that those graphs are remapped.
-Verify their data-source indexes and poller OIDs; create replacements for the
-correct rows where needed, retaining old graphs/history until the replacements
-collect successfully. Rebuild the affected device's poller cache after correcting
-an existing data source. Do not delete RRD files as part of this update.
+Re-point each old data source to the verified `ifIndex.group` or create a
+replacement graph from the correct row. For example, if the original state OID
+ended in `.15.3.1`, the replacement must poll interface 3, group 1 (`3.1`).
+With collection paused for the device, verify the selected index, enable the
+corrected data source, and rebuild the device's poller cache. Confirm that its
+state OID has the expected suffix before resuming collection. If the original
+interface is unknown, leave that data source disabled and start a new graph.
+Retain the old RRD files for history.
 
 A router that exposes no rows in this MIB has no HSRP rows to select. This change
 does not add IPv6 discovery or promise coverage of every Cisco model. It has been
 checked against IPv4 groups on two IOS XE routers; no forced failover was performed.
 
 MIB reference: [Cisco CISCO-HSRP-MIB](https://github.com/cisco/cisco-mibs/blob/main/v2/CISCO-HSRP-MIB.my).
-
-## Package signing for this contribution
-
-The review package is signed by `alcatron`, using the same contributor key as the
-Cisco health template contributions. It is not signed by the Cacti Group. Before
-release, maintainers must rebuild/re-sign the corrected bundle with the official
-package key. No changes to production signer trust are included in this fix.
-All other embedded file contents and template identifiers are preserved.
