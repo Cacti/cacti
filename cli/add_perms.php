@@ -156,7 +156,7 @@ if (cacti_sizeof($parms) == 0) {
 	}
 
 	if ($displayGraphs) {
-		if (!isset($hostId) || ($hostId === 0) || (!db_fetch_cell("SELECT id FROM host WHERE id=$hostId"))) {
+		if (!isset($hostId) || ($hostId === 0) || (!db_fetch_cell_prepared('SELECT id FROM host WHERE id = ?', array($hostId)))) {
 			print "ERROR: You must supply a valid host_id before you can list its graphs\n";
 			print "Try --list-hosts\n";
 			display_help();
@@ -178,7 +178,7 @@ if (cacti_sizeof($parms) == 0) {
 
 	if (isset($userId) && $userId > 0) {
 		/* verify existing user id */
-		if ( db_fetch_cell("SELECT id FROM user_auth WHERE id=$userId") ) {
+		if ( db_fetch_cell_prepared('SELECT id FROM user_auth WHERE id = ?', array($userId)) ) {
 			array_push($userIds, $userId);
 		} else {
 			print "ERROR: Invalid Userid: ($value)\n\n";
@@ -204,28 +204,28 @@ if (cacti_sizeof($parms) == 0) {
 	/* TODO replace magic numbers by global constants, treat user_admin as well */
 	switch ($itemType) {
 		case 1: /* graph */
-			if (!db_fetch_cell("SELECT local_graph_id FROM graph_templates_graph WHERE local_graph_id=$itemId") ) {
+			if (!db_fetch_cell_prepared('SELECT local_graph_id FROM graph_templates_graph WHERE local_graph_id = ?', array($itemId)) ) {
 				print "ERROR: Invalid Graph item id: ($itemId)\n\n";
 				display_help();
 				exit(1);
 			}
 			break;
 		case 2: /* tree */
-			if (!db_fetch_cell("SELECT id FROM graph_tree WHERE id=$itemId") ) {
+			if (!db_fetch_cell_prepared('SELECT id FROM graph_tree WHERE id = ?', array($itemId)) ) {
 				print "ERROR: Invalid Tree item id: ($itemId)\n\n";
 				display_help();
 				exit(1);
 			}
 			break;
 		case 3: /* host */
-			if (!db_fetch_cell("SELECT id FROM host WHERE id=$itemId") ) {
+			if (!db_fetch_cell_prepared('SELECT id FROM host WHERE id = ?', array($itemId)) ) {
 				print "ERROR: Invalid Host item id: ($itemId)\n\n";
 				display_help();
 				exit(1);
 			}
 			break;
 		case 4: /* graph_template */
-			if (!db_fetch_cell("SELECT id FROM graph_templates WHERE id=$itemId") ) {
+			if (!db_fetch_cell_prepared('SELECT id FROM graph_templates WHERE id = ?', array($itemId)) ) {
 				print "ERROR: Invalid Graph Template item id: ($itemId)\n\n";
 				display_help();
 				exit(1);
@@ -235,7 +235,7 @@ if (cacti_sizeof($parms) == 0) {
 	/* verified item-id */
 
 	foreach ($userIds as $id) {
-		db_execute("REPLACE INTO user_auth_perms (user_id, item_id, type) VALUES ($id, $itemId, $itemType)");
+		db_execute_prepared('REPLACE INTO user_auth_perms (user_id, item_id, type) VALUES (?, ?, ?)', array($id, $itemId, $itemType));
 
 		reset_user_perms($id);
 	}

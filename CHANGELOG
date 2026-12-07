@@ -41,6 +41,15 @@ Backported changes
 -issue: Pass one URI to ldap_connect() for each LDAP Server(s) entry, keeping a URI or port the entry names and never sending SSL in cleartext; close LDAP connections on every return, guard false LDAP results, read Getcn() attributes by their lower-case keys, pass the LDAP timeouts as integers, and guard the bind timeout on LDAP_OPT_TIMEOUT
 -issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
+-security#GHSA-j3px-vw6r-g25x: Quote stored SNMP index values before the graphs_new data query IN() list
+-issue: Bind host, user, item, tree, graph and user-name lookups as parameters in the CLI maintenance scripts (add_perms, add_tree, copy_user, poller_graphs_reapply_names, poller_data_sources_reapply_names)
+-issue#9362: Escape the template type, name and file path shown in the Import Templates preview
+-issue#9363: Escape the plugin author, version and requires values and the compatibility status on the Plugins page
+-issue#9364: Restrict filter links to http/https or relative URLs and escape the breadcrumb navigation URL
+-issue: Escape the graph template name shown when migrating legacy aggregates
+-issue: Escape the data query name shown in device and tree reports and their e-mail
+-issue: Escape the data query field names used to build the graphs_new query and its column headers
+-issue: Build the colour dropdown entries as DOM nodes and sanitise imported colour names
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting

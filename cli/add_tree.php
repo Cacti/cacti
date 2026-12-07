@@ -220,7 +220,7 @@ if (cacti_sizeof($parms)) {
 			exit(1);
 		}
 
-		$existsAlready = db_fetch_cell("SELECT id FROM graph_tree WHERE name = '$name'");
+		$existsAlready = db_fetch_cell_prepared('SELECT id FROM graph_tree WHERE name = ?', array($name));
 		if ($existsAlready) {
 			print "ERROR: Not adding tree - it already exists - tree-id: ($existsAlready)\n";
 			exit(1);
@@ -251,10 +251,11 @@ if (cacti_sizeof($parms)) {
 			display_help();
 			exit(1);
 		} elseif ($parentNode > 0 ) {
-			$parentNodeExists = db_fetch_cell("SELECT id
+			$parentNodeExists = db_fetch_cell_prepared('SELECT id
 				FROM graph_tree_items
-				WHERE graph_tree_id=$treeId
-				AND id=$parentNode");
+				WHERE graph_tree_id = ?
+				AND id = ?',
+				array($treeId, $parentNode));
 
 			if (!isset($parentNodeExists)) {
 				print "ERROR: parent-node $parentNode does not exist\n";
@@ -282,9 +283,10 @@ if (cacti_sizeof($parms)) {
 			$siteId         = 0;
 			$hostGroupStyle = 1;
 
-			$graphs = db_fetch_assoc('SELECT id
+			$graphs = db_fetch_assoc_prepared('SELECT id
 				FROM graph_local
-				WHERE graph_local.id=' . $graphId);
+				WHERE graph_local.id = ?',
+				array($graphId));
 
 			if (!cacti_sizeof($graphs)) {
 				print "ERROR: No such graph-id ($graphId) exists. Try --list-graphs\n";
