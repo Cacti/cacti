@@ -883,11 +883,21 @@ function poller_get_unused_data_source_names(int $local_data_id, array &$cache) 
 			LEFT JOIN graph_templates_item AS gti ON gti.task_item_id = dtr.id
 			WHERE di.type_id IN (?, ?)
 			AND dtr.data_template_id > 0 AND dtr.local_data_id > 0
-			AND gti.task_item_id IS NULL', [DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER]);
+			AND gti.task_item_id IS NULL
+			UNION
+			SELECT DISTINCT dtr.local_data_id, dtr.data_source_name
+			FROM data_input AS di
+			INNER JOIN data_template_data AS dtd ON dtd.data_input_id = di.id
+			INNER JOIN data_template_rrd AS dtr ON dtr.local_data_id = dtd.local_data_id
+			LEFT JOIN graph_templates_item AS gti ON gti.task_item_id = dtr.id
+			WHERE di.type_id IN (?, ?)
+			AND dtr.data_template_id > 0 AND dtr.local_data_id > 0
+			AND gti.task_item_id IS NULL', [DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER, DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY]);
 
 		if ($rows === false) {
 			return false;
 		}
+
 		$unused_sources = [];
 
 		foreach ($rows as $row) {
@@ -2366,7 +2376,7 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 
 		$poller_items = replicate_out_filtered_table($rcnn_id, 'poller_item', $remote_poller_id, 'SELECT pi.*
 			FROM poller_item AS pi
-			WHERE pi.poller_id = ?', false, ['last_updated']);
+			WHERE pi.poller_id = ?', false, ['last_updated', 'rrd_next_step']);
 
 		// Remove anything not updated recently, unless the items were not copied at all
 		$time = $poller_items ? db_fetch_cell('SELECT MAX(UNIX_TIMESTAMP(last_updated)) FROM poller_item', '', false, $rcnn_id) : false;
@@ -2800,6 +2810,11 @@ function replicate_table_to_poller(mixed $db_conn, array &$data, string $table, 
 		}
 		$prefix .= ') VALUES ';
 
+		if ($updcnt == 0) {
+			$prefix = 'INSERT IGNORE' . substr($prefix, 6);
+			$suffix = '';
+		}
+
 		$rowcnt = 0;
 		$ohead  = strlen($prefix) + strlen($suffix);
 		$sqllen = $ohead;
@@ -2886,16 +2901,12 @@ function poller_push_data_to_main() : void {
 
 		poller_push_table($remote_db_cnn_id, $host_records, 'host', true, $updates);
 
-		$poller_item_records = db_fetch_assoc_prepared('SELECT local_data_id, host_id, rrd_name, rrd_step, rrd_next_step
-			FROM poller_item
-			WHERE poller_id = ?',
-			[POLLER_ID]);
-
-		$updates = [
-			'rrd_next_step'
-		];
-
-		poller_push_table($remote_db_cnn_id, $poller_item_records, 'poller_item', true, $updates);
+		/**
+		 * poller_item.rrd_next_step is deliberately not pushed.  The Remote Data
+		 * Collector owns its own poll schedule, and the replication paths no
+		 * longer overwrite it, so pushing every poller_item row each polling
+		 * cycle only generated traffic and load on the main database.
+		 */
 
 		$host_errors = db_fetch_assoc_prepared('SELECT *
 			FROM host_errors
