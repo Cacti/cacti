@@ -49,7 +49,19 @@ if [[ -f tests/tools/run_library_regressions.sh ]] && grep -Eq '^lib/(api_data_s
 	CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" bash tests/tools/run_library_regressions.sh
 fi
 
+if grep -Eq '^lib/poller\.php$' <<< "$changed_paths"; then
+	CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" XDEBUG_MODE=coverage php -d memory_limit=2G \
+		-d "auto_prepend_file=$PWD/tests/Helpers/RequestCoverage.php" \
+		include/vendor/bin/pest --configuration=tests/phpunit.xml \
+		tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php
+	CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" XDEBUG_MODE=coverage php -d memory_limit=2G \
+		-d "auto_prepend_file=$PWD/tests/Helpers/RequestCoverage.php" \
+		include/vendor/bin/pest --configuration=tests/phpunit.xml \
+		tests/integration/ResourceCacheRetryMariaDbTest.php
+fi
+
 run_php_probe tests/fixtures/Core/Auth/BoundaryContracts.php '^(auth_changepassword\.php|include/global\.php|lib/auth\.php|package_import\.php|tests/fixtures/Core/Auth/BoundaryContracts\.php)'
+run_php_probe tests/fixtures/Core/DbSessionWrite.php '^(include/session\.php|tests/fixtures/Core/DbSessionWrite\.php)$'
 run_php_probe tests/fixtures/Core/DataDebugView.php '^((data_debug|lib/dsdebug)\.php|tests/fixtures/Core/DataDebugView\.php)$'
 
 run_php_probe tests/fixtures/Core/ScriptSubstitutionMatrix.php '^(lib/functions\.php|tests/fixtures/Core/ScriptSubstitutionMatrix\.php)'
@@ -57,7 +69,7 @@ run_php_probe tests/fixtures/Core/DeviceCollectorMessages.php '^(lib/api_device\
 run_php_probe tests/fixtures/Core/ReportMessageDelivery.php '^(lib/(functions|reports)\.php|tests/fixtures/Core/ReportMessageDelivery\.php)'
 run_php_probe tests/fixtures/Core/ExternalLinkMessage.php '^(link\.php|tests/fixtures/Core/ExternalLinkMessage\.php)$'
 run_php_probe tests/fixtures/Core/ColorMarkup.php '^((color|color_templates)\.php|lib/(api_aggregate|html|html_form)\.php|tests/fixtures/Core/ColorMarkup\.php)$'
-run_php_probe tests/fixtures/Core/ColorPage.php '^(color\.php|tests/fixtures/Core/ColorPage\.php)$'
+run_php_probe tests/fixtures/Core/ColorPage.php '^(color\.php|lib/functions\.php|tests/fixtures/Core/ColorPage\.php)$'
 run_php_probe tests/fixtures/Core/ColorTemplatePage.php '^(color_templates\.php|tests/fixtures/Core/ColorTemplatePage\.php)$'
 run_php_probe tests/fixtures/Core/ColorQueries.php '^(graphs\.php|lib/utility\.php|tests/fixtures/Core/ColorQueries\.php)$'
 run_php_probe tests/fixtures/Core/HostReindexCommand.php '^(host\.php|tests/fixtures/Core/HostReindexCommand\.php)$'
@@ -69,6 +81,7 @@ run_php_probe tests/fixtures/Core/MessageFormatting.php "^((${message_pages}|lib
 run_php_probe tests/fixtures/Core/ConstantTimeGuardMatrix.php '^(auth_2fa\.php|auth_resetpassword\.php|tests/fixtures/Core/ConstantTimeGuardMatrix\.php)'
 run_php_probe tests/fixtures/Core/PackageManifestMatrix.php '^(package_import\.php|package_repos\.php|lib/import\.php|tests/fixtures/Core/PackageManifestMatrix\.php)'
 run_php_probe tests/fixtures/Core/PackageSaveMatrix.php '^(package_repos\.php|tests/fixtures/Core/PackageSaveMatrix\.php)'
+run_php_probe tests/fixtures/Core/SecretFieldSaveMatrix.php '^(lib/html_form\.php|settings\.php|pollers\.php|tests/fixtures/Core/SecretFieldSaveMatrix\.php)'
 run_php_probe tests/fixtures/Core/GraphDrilldownMarkup.php '^(lib/html\.php|tests/fixtures/Core/GraphDrilldownMarkup\.php)'
 run_php_probe tests/fixtures/Core/RrdInfoHtmlEscape.php '^(lib/rrd\.php|tests/fixtures/Core/RrdInfoHtmlEscape\.php)'
 run_php_probe tests/fixtures/Core/GraphItemsListMarkup.php '^(lib/html\.php|tests/fixtures/Core/GraphItemsListMarkup\.php)'
@@ -105,9 +118,14 @@ run_php_probe tests/fixtures/BoostBulkDrainCoverage.php '^(poller_boost\.php|lib
 
 run_php_probe tests/fixtures/SsFpingLostProbeCoverage.php '^(scripts/ss_fping\.php|tests/fixtures/SsFpingLostProbeCoverage\.php)'
 
+run_php_probe tests/fixtures/DbSessionCleanCoverage.php '^(include/session\.php|tests/fixtures/DbSessionCleanCoverage\.php)'
+
 run_php_probe tests/fixtures/DsstatsHourlyRollupCoverage.php '^(poller_dsstats\.php|tests/fixtures/DsstatsHourlyRollupCoverage\.php)'
 
 run_php_probe tests/fixtures/UserAdministrationAuditCoverage.php '^(user_admin\.php|lib/functions\.php|tests/fixtures/UserAdministrationAudit)'
+
+# The account save scenarios use the disposable cacti_dq_test MariaDB database.
+run_php_probe tests/fixtures/UsersGroupsHardeningCoverage.php '^((auth_changepassword|auth_profile|user_admin|user_group_admin)\.php|tests/fixtures/(UsersGroupsHardeningCoverage|UsersGroupsPageProbe|UserPasswordSessionProbe)\.php)$'
 
 run_php_probe tests/fixtures/Core/GraphViewCrossFilterCoverage.php '^(lib/html\.php|lib/html_graph\.php|tests/fixtures/Core/GraphViewCrossFilterCoverage\.php)'
 
@@ -116,6 +134,10 @@ run_php_probe tests/fixtures/Core/HtmlGraphMarkup.php '^(lib/html_graph\.php|tes
 run_php_probe tests/fixtures/Core/RenderOutputContext.php '^(lib/(html|html_graph|html_reports|html_tree)\.php|tests/fixtures/Core/RenderOutputContext\.php)'
 
 run_php_probe tests/fixtures/Core/FilterRequestVarInt.php '^(lib/html_utility\.php|tests/fixtures/Core/FilterRequestVarInt\.php)'
+
+for mode in array scalar; do
+	run_php_probe tests/fixtures/Core/ValidationErrorPage.php '^(lib/html_validate\.php|tests/fixtures/Core/ValidationErrorPage\.php)' "$mode"
+done
 
 run_php_probe tests/fixtures/Core/TreeFilterDeviceTemplateCoverage.php '^(lib/html_tree\.php|tests/fixtures/Core/TreeFilterDeviceTemplateCoverage\.php)'
 
@@ -167,11 +189,20 @@ for scenario in tree_get_main tree_move_inherit tree_move_node tree_delete_and_s
 	run_php_probe tests/fixtures/tree_device_template_aggregate_probe.php "$tree_device_template_files" "$scenario" > /dev/null
 done
 
+automation_aggregate_report_files='^(automation_graph_rules\.php|aggregate_templates\.php|cli/(remove_graphs|add_graphs|apply_automation_rules)\.php|lib/clog_webapi\.php|tests/fixtures/Core/AutomationAggregateReportDefects\.php)$'
+for mode in pages regex-valid regex-invalid add-graphs-value-regex add-graphs-exclude-regex apply-rules-regex clog-exclude-regex; do
+	run_php_probe tests/fixtures/Core/AutomationAggregateReportDefects.php "$automation_aggregate_report_files" "$mode"
+done
+
 automation_rule_field_files='^((automation_graph_rules|automation_tree_rules)\.php|lib/api_automation\.php|tests/fixtures/Core/AutomationRuleFieldMatrix\.php)$'
 for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
 	run_php_probe tests/fixtures/Core/AutomationRuleFieldMatrix.php "$automation_rule_field_files" "$mode"
 done
 
+run_php_probe include/vendor/bin/pest '^(lib/auth\.php|tests/Unit/Security/Auth/CopiedUserPasswordTest\.php)$' \
+	--configuration=tests/phpunit.xml tests/Unit/Security/Auth/CopiedUserPasswordTest.php
+run_php_probe include/vendor/bin/pest '^(cli/copy_user\.php|tests/Unit/Security/Auth/CopyUserCliPasswordTest\.php)$' \
+	--configuration=tests/phpunit.xml tests/Unit/Security/Auth/CopyUserCliPasswordTest.php
 run_php_probe tests/fixtures/Core/AuthPermissionScopeMatrix.php '^(lib/auth\.php|lib/Auth/LdapLoginProvider\.php|tests/fixtures/Core/AuthPermissionScopeMatrix\.php)$'
 
 basic_auth_logout_files='^(logout\.php|lib/(auth|functions)\.php|tests/fixtures/Core/BasicAuthLogoutProbe\.php)$'
@@ -184,8 +215,8 @@ for mode in gates reports-denied properties-denied tree-denied; do
 	run_php_probe tests/fixtures/Core/GraphPermissionGates.php "$graph_permission_gate_files" "$mode"
 done
 
-direct_page_load_files='^((graph_image|graph_json|graph_xport|package)\.php|lib/package\.php|tests/fixtures/Core/DirectPageLoad\.php)$'
-for mode in pages pageless; do
+direct_page_load_files='^((graph_image|graph_json|graph_xport|package|package_import)\.php|lib/package\.php|tests/fixtures/Core/DirectPageLoad\.php)$'
+for mode in pages pageless import import-pageless import-verify; do
 	run_php_probe tests/fixtures/Core/DirectPageLoad.php "$direct_page_load_files" "$mode"
 done
 

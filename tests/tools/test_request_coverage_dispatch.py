@@ -25,7 +25,7 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('tests/fixtures/Core/CardWidgetMarkup.php', 'CardWidgetMarkup.php')
 
     def test_form_helper_change_runs_the_browser_and_escaping_probes(self):
-        self.dispatch('lib/html_form.php', ['accessibility', 'FormHelperEscaping.php', 'SelectedItemsCoverage.php'])
+        self.dispatch('lib/html_form.php', ['accessibility', 'SecretFieldSaveMatrix.php', 'FormHelperEscaping.php', 'SelectedItemsCoverage.php'])
         self.dispatch('tests/fixtures/Core/FormHelperEscaping.php', 'FormHelperEscaping.php')
 
     def test_locale_change_runs_the_document_shell_probe(self):
@@ -76,13 +76,18 @@ class RequestDispatchTest(unittest.TestCase):
     def test_account_change_runs_the_native_audit_probe(self):
         self.dispatch('lib/functions.php', ['ScriptSubstitutionMatrix.php', 'ReportMessageDelivery.php', 'MessageFormatting.php', 'RrdVersionFallback.php', 'UserAdministrationAuditCoverage.php', 'graph_group_probe.php'])
 
+    def test_user_and_group_page_change_runs_the_hardening_probe(self):
+        for path in ['auth_profile.php', 'tests/fixtures/UsersGroupsPageProbe.php', 'tests/fixtures/UserPasswordSessionProbe.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'UsersGroupsHardeningCoverage.php')
+
     def test_auth_change_runs_the_native_auth_probe(self):
         self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php'])
 
     def test_script_server_change_runs_the_log_masking_probe(self):
         for path, expected in [
                 ('script_server.php', ['ScriptServerLogMaskingCoverage.php', 'work', 'standalone']),
-                ('lib/poller.php', ['ScriptServerLogMaskingCoverage.php', 'data-query']),
+                ('lib/poller.php', ['CollectorResourceContentsTest.php', 'ResourceCacheRetryMariaDbTest.php', 'ScriptServerLogMaskingCoverage.php', 'data-query']),
                 ('tests/fixtures/ScriptServerLogMaskingCoverage.php', ['ScriptServerLogMaskingCoverage.php']),
                 ('tests/fixtures/Core/ScriptServerRequestLoop.php', ['work', 'standalone'])]:
             with self.subTest(path=path):
@@ -101,6 +106,11 @@ class RequestDispatchTest(unittest.TestCase):
         for path in ['scripts/ss_fping.php', 'tests/fixtures/SsFpingLostProbeCoverage.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
+
+    def test_session_change_runs_the_session_cleanup_fixture(self):
+        for path in ['include/session.php', 'tests/fixtures/DbSessionCleanCoverage.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'DbSessionCleanCoverage.php')
 
     def test_dsstats_change_runs_the_hourly_rollup_fixture(self):
         for path in ['poller_dsstats.php', 'tests/fixtures/DsstatsHourlyRollupCoverage.php']:
@@ -145,6 +155,13 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
         self.dispatch('automation_tree_rules.php', ['SelectedItemsCoverage.php'] + scenarios)
 
+    def test_secret_field_change_runs_the_save_fixture(self):
+        for path, expected in [
+                ('settings.php', ['MessageFormatting.php', 'SecretFieldSaveMatrix.php']),
+                ('pollers.php', ['MessageFormatting.php', 'SecretFieldSaveMatrix.php']),
+                ('tests/fixtures/Core/SecretFieldSaveMatrix.php', ['SecretFieldSaveMatrix.php'])]:
+            with self.subTest(path=path):
+                self.dispatch(path, expected)
     def dispatch(self, changed, expected):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -175,13 +192,17 @@ class RequestDispatchTest(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('printf "%s\\n" ' + name + ' >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
             for script in ['Core/Auth/BoundaryContracts.php', 'Core/Rrd/FallbackSourceIdentity.php', 'Core/Rrd/TickFraction.php',
-                           'UserAdministrationAuditCoverage.php', 'Core/ScriptSubstitutionMatrix.php', 'Core/ReportMessageDelivery.php', 'Core/DeviceCollectorMessages.php',
+                           'UserAdministrationAuditCoverage.php', 'UsersGroupsHardeningCoverage.php', 'Core/ScriptSubstitutionMatrix.php', 'Core/ReportMessageDelivery.php', 'Core/DeviceCollectorMessages.php',
                            'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/HostReindexCommand.php', 'Core/TrustedActionMessages.php',
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
                            'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
+                           'Core/SecretFieldSaveMatrix.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
-                           'SsFpingLostProbeCoverage.php', 'Core/BoostSkipPastUpdates.php', 'Core/RrdVersionFallback.php', 'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php', 'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php', 'Core/PageRequestIdOutput.php', 'Core/SelectedItemsCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'BoostBulkDrainCoverage.php']:
+                           'SsFpingLostProbeCoverage.php', 'Core/BoostSkipPastUpdates.php', 'Core/RrdVersionFallback.php', 'BoostBulkDrainCoverage.php',
+                           'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
+                           'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
+                           'Core/SelectedItemsCoverage.php', 'DbSessionCleanCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')
@@ -193,6 +214,16 @@ class RequestDispatchTest(unittest.TestCase):
             probe.write_text('<?php // dispatch fixture\n')
             probe = repository / 'tests/Unit/fixtures/document_direction_probe.php'
             probe.write_text('<?php // dispatch fixture\n')
+            helper = repository / 'tests/Helpers/RequestCoverage.php'
+            helper.parent.mkdir(parents=True, exist_ok=True)
+            helper.write_text('<?php // request coverage fixture\n')
+            pest = repository / 'include/vendor/bin/pest'
+            pest.parent.mkdir(parents=True, exist_ok=True)
+            pest.write_text('''<?php
+if (in_array('tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php', $argv, true)) {
+    file_put_contents(getenv('CACTI_PR_COVERAGE_OUTPUT') . '/probes', "CollectorResourceContentsTest.php\\n", FILE_APPEND);
+}
+''')
             git('add', '.')
             git('commit', '--quiet', '-m', 'fixture base')
             base = git('rev-parse', 'HEAD')

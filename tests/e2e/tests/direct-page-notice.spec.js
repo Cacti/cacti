@@ -52,3 +52,15 @@ test('a package import file error raises its title, header and message', async (
 	await page.addScriptTag({ content: slice('package_import.php', '\t\t\t\t\traiseMessage(data.title', '\n\t\t\t\t} else if ($(\'#package_location\')') });
 	expect(await page.evaluate(() => window.raised)).toEqual([{ title: 'Title', header: 'Header', detail: 'Detail', level: 4 }]);
 });
+
+test('an unwritable temporary directory raises its own notice on the import page', async ({ page }) => {
+	await setup(page);
+	await page.evaluate(() => {
+		window.packageTmpTitle = 'Title';
+		window.packageTmpHeader = 'Header';
+		window.packageTmpMessage = 'Detail';
+	});
+	const source = fs.readFileSync(path.join(root, 'package_import.php'), 'utf8');
+	await page.addScriptTag({ content: slice('package_import.php', source.slice(source.indexOf('function check_tmp_dir()')).match(/\t\$\(function\(\) \{\n/)[0], '\t</script>') });
+	expect(await page.evaluate(() => window.raised)).toEqual([{ title: 'Title', header: 'Header', detail: 'Detail', level: 4 }]);
+});
