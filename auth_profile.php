@@ -472,9 +472,9 @@ function settings_javascript() {
 
 	var themeFonts   = <?php print read_config_option('font_method');?>;
 	var currentTab   = <?php print json_encode((string) get_nfilter_request_var('tab'));?>;
-	var currentTheme = '<?php print get_selected_theme();?>';
-	var currentLang  = '<?php print read_config_option('user_language');?>';
-	var authMethod   = '<?php print read_config_option('auth_method');?>';
+	var currentTheme = <?php print json_encode((string) get_selected_theme());?>;
+	var currentLang  = <?php print json_encode((string) read_config_option('user_language'));?>;
+	var authMethod   = <?php print json_encode((string) read_config_option('auth_method'));?>;
 
 	function clearUserSettings() {
 		$.post('auth_profile.php', {action: 'clear_user_settings', tab: currentTab, __csrf_magic: csrfMagicToken}, function() {

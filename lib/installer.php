@@ -740,11 +740,9 @@ class Installer implements JsonSerializable {
 	 * Errors: will add an error at STEP_BINARY_WELCOME if invalid theme
 	 *         was detected */
 	private function setTheme($param_theme = '') {
-		global $config;
 		if (isset($param_theme) && strlen($param_theme)) {
 			log_install_medium('theme','Checking theme: ' . $param_theme);
-			$themePath = $config['base_path'] . '/include/themes/' . $param_theme . '/main.css';
-			if (file_exists($themePath)) {
+			if (cacti_is_theme_name($param_theme)) {
 				log_install_debug('theme','setTheme(): ' . $param_theme);
 				$this->theme = $param_theme;
 				set_install_config_option('install_theme', $this->theme);

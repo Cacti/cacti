@@ -808,6 +808,26 @@ function read_config_option($config_name, $force = false) {
 }
 
 /**
+ * cacti_is_theme_name - checks that a value names an installed theme
+ *
+ * The name becomes part of file paths and of page output, so it must be a
+ * plain directory name under include/themes that holds a main.css.
+ *
+ * @param  mixed $theme - the value to check
+ *
+ * @return bool  true when the value is the name of an installed theme
+ */
+function cacti_is_theme_name($theme) {
+	global $config;
+
+	if (!is_string($theme) || !preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/D', $theme)) {
+		return false;
+	}
+
+	return is_file($config['base_path'] . '/include/themes/' . $theme . '/main.css');
+}
+
+/**
  * get_selected_theme - checks the user settings and if the user selected
  * theme is set, returns it otherwise returns the system default.
  *
@@ -818,7 +838,7 @@ function get_selected_theme() {
 
 	// shortcut if theme is set in session
 	if (isset($_SESSION['selected_theme'])) {
-		if (file_exists($config['base_path'] . '/include/themes/' . $_SESSION['selected_theme'] . '/main.css')) {
+		if (cacti_is_theme_name($_SESSION['selected_theme'])) {
 			return $_SESSION['selected_theme'];
 		}
 	}
@@ -846,17 +866,22 @@ function get_selected_theme() {
 		}
 	}
 
-	if (!file_exists($config['base_path'] . '/include/themes/' . $theme . '/main.css')) {
+	if (!cacti_is_theme_name($theme)) {
+		// never hand back a name that failed the check, even when no other theme is found
+		$theme = 'modern';
+
 		foreach($themes as $t => $name) {
 			if ($t != 'classic') {
-				if (file_exists($config['base_path'] . '/include/themes/' . $t . '/main.css')) {
+				if (cacti_is_theme_name($t)) {
 					$theme = $t;
 
-					db_execute_prepared('UPDATE settings_user
-						SET value = ?
-						WHERE user_id = ?
-						AND name = "selected_theme"',
-						array($theme, $_SESSION['sess_user_id']));
+					if (isset($_SESSION['sess_user_id'])) {
+						db_execute_prepared('UPDATE settings_user
+							SET value = ?
+							WHERE user_id = ?
+							AND name = "selected_theme"',
+							array($theme, $_SESSION['sess_user_id']));
+					}
 
 					break;
 				}

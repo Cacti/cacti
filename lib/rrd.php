@@ -2970,7 +2970,7 @@ function rrdtool_function_theme_font_options(&$graph_data_array) {
 	if (isset($graph_data_array['graph_theme'])) {
 		$theme = cacti_validate_theme($graph_data_array['graph_theme']);
 	} else {
-		$theme = get_selected_theme();
+		$theme = cacti_validate_theme(get_selected_theme());
 	}
 
 	$rrdtheme = $config['base_path'] . '/include/themes/' . $theme . '/rrdtheme.php';
@@ -4445,7 +4445,8 @@ function rrdtool_create_error_image($string, $width = '', $height = '') {
 		$font_file = 'C:/Windows/Fonts/Arial.ttf';
 	}
 
-	$themefile  = $config['base_path'] . '/include/themes/' . get_selected_theme() . '/rrdtheme.php';
+	// the selected theme can come from a stored setting, so validate it before it builds an include path
+	$themefile  = $config['base_path'] . '/include/themes/' . cacti_validate_theme(get_selected_theme()) . '/rrdtheme.php';
 
 	if (file_exists($themefile) && is_readable($themefile)) {
 		include($themefile);

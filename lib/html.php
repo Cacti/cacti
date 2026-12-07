@@ -2561,7 +2561,7 @@ function html_common_header($title, $selectedTheme = '') {
 	<title><?php print $title; ?></title>
 	<meta http-equiv='Content-Type' content='text/html;charset=utf-8'>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-		var theme='<?php print $selectedTheme;?>';
+		var theme=<?php print json_encode((string) $selectedTheme);?>;
 		var hScroll=<?php print read_user_setting('enable_hscroll', '') == 'on' ? 'true':'false';?>;
 		var userSettings=<?php print is_view_allowed('graph_settings') ? 'true':'false';?>;
 		var tableConstraints='<?php print __esc('Allow or limit the table columns to extend beyond the current windows limits.');?>';
