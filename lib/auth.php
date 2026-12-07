@@ -4691,6 +4691,21 @@ function is_user_perms_valid(int $user_id) : bool {
 }
 
 /**
+ * A bcrypt hash of no account's password at the cost password_hash() uses by
+ * default on this PHP version (10, or 12 from PHP 8.4), for a check that
+ * must take as long as checking a real password.
+ *
+ * The cost is read from PASSWORD_BCRYPT_DEFAULT_COST rather than made by
+ * password_hash(), which would spend a second hash on every request that
+ * needs it; checking a hash costs what its cost field says.
+ *
+ * @return string
+ */
+function auth_throwaway_password_hash() : string {
+	return sprintf('$2y$%02d$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.', PASSWORD_BCRYPT_DEFAULT_COST);
+}
+
+/**
  * If the secure function exists, verify against that first.
  * If that checks fails or does not exist, check against older md5 version.
  * If the md5 function is missing, we will go with sha256.
