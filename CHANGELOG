@@ -1,6 +1,9 @@
 Cacti CHANGELOG
 
 Backported changes
+-security#GHSA-5v3j-wcrr-jxjg: Shed matched quotes around resolved Data Input <field> tokens so an escaped value cannot break out of a quoted placeholder
+-security#GHSA-fq9x-x3vf-3vf2: Substitute Data Input field tokens in a single pass so a composed value cannot re-inject an escaped payload into the script command line
+-issue#8591: Keep a nested command substitution intact when a field follows it, and log and skip a script data source whose input string cannot be substituted safely
 -security#9101: Hide unpublished trees from the tree content pane as well as the navigation
 -security#9390: Bind the values in the Data Collector duplicate host check, accept only interface names on IPv6 addresses as zone indexes, and require the Settings permission to change, test or Full Sync a Remote Data Collector database connection
 -issue#4311: Resolve the DEF names in an aggregate graph CDEF against each member graph instead of numbering them across all members
