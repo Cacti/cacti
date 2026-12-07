@@ -149,7 +149,7 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, 'TickFraction.php')
 
     def test_device_change_runs_the_collector_notification_probe(self):
-        self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php', 'data-query'])
+        self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php', 'RemoteRrdNextStepReplicationTest.php', 'data-query'])
 
     def test_ui_messages_run_their_rendering_probes(self):
         self.dispatch('link.php', 'ExternalLinkMessage.php')
@@ -174,10 +174,18 @@ class RequestDispatchTest(unittest.TestCase):
     def test_auth_change_runs_the_native_auth_probe(self):
         self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php', 'CopiedUserPasswordTest.php'])
 
+    def test_copy_user_change_runs_the_copied_password_tests(self):
+        for path, expected in [
+                ('tests/Unit/Security/Auth/CopiedUserPasswordTest.php', 'CopiedUserPasswordTest.php'),
+                ('cli/copy_user.php', 'CopyUserCliPasswordTest.php'),
+                ('tests/Unit/Security/Auth/CopyUserCliPasswordTest.php', 'CopyUserCliPasswordTest.php')]:
+            with self.subTest(path=path):
+                self.dispatch(path, expected)
+
     def test_script_server_change_runs_the_log_masking_probe(self):
         for path, expected in [
                 ('script_server.php', ['ScriptServerLogMaskingCoverage.php', 'work', 'standalone']),
-                ('lib/poller.php', ['CollectorResourceContentsTest.php', 'ResourceCacheRetryMariaDbTest.php', 'ScriptServerLogMaskingCoverage.php', 'data-query']),
+                ('lib/poller.php', ['CollectorResourceContentsTest.php', 'ResourceCacheRetryMariaDbTest.php', 'ScriptServerLogMaskingCoverage.php', 'RemoteRrdNextStepReplicationTest.php', 'data-query']),
                 ('tests/fixtures/ScriptServerLogMaskingCoverage.php', ['ScriptServerLogMaskingCoverage.php']),
                 ('tests/fixtures/Core/ScriptServerRequestLoop.php', ['work', 'standalone'])]:
             with self.subTest(path=path):
@@ -304,6 +312,8 @@ if (in_array('tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php
 }
 ''')
             for test in ['tests/Unit/Security/Auth/CopiedUserPasswordTest.php',
+                         'tests/Unit/Security/Auth/CopyUserCliPasswordTest.php',
+                         'tests/Unit/DataCollection/Poller/RemoteRrdNextStepReplicationTest.php',
                          'tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php',
                          'tests/integration/ResourceCacheRetryMariaDbTest.php']:
                 fixture = repository / test

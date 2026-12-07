@@ -48,10 +48,10 @@ PROBES = [(name[5:-4], name[5:]) for name in FIXTURES[:15]] + [
     ('rra-normal', 'RraContainmentMatrix.php', 'normal'), ('rra-missing', 'RraContainmentMatrix.php', 'missing'),
     ('boost-failed-data-source-isolation', 'Boost/FailedDataSourceIsolation.php'),
     *[('boost-bulk-drain-' + scenario, '../BoostBulkDrainFailureProbe.php', scenario)
-      for scenario in ['middle', 'boundary', 'tail', 'none']],
+      for scenario in ['middle', 'boundary', 'tail', 'none', 'lookup']],
     *[('boost-on-demand-' + scenario, '../BoostOnDemandFailureProbe.php', scenario)
       for scenario in ['first', 'middle', 'ok-substring', 'archive-copy', 'temp-create', 'tail', 'ack-create',
-                       'ack-insert', 'ack-delete', 'archive-ok', 'ack-empty']],
+                       'ack-insert', 'ack-delete', 'archive-ok', 'ack-empty', 'no-path']],
     *[('boost-source-existence-' + scenario, '../BoostSourceExistenceProbe.php', scenario)
       for scenario in ['deleted', 'query-failed']],
     *[('table-%d' % (index * 4 + mode * 2 + title), 'TableColumnSizing.php', request, ['table', 'div'][mode],

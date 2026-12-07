@@ -37,6 +37,66 @@ def added_lines(base):
     return {name: lines for name, lines in files.items() if lines}
 
 
+def php_string_lines(source):
+    """Return the line numbers that begin inside a PHP string literal.
+
+    Such a line continues a string, such as the SQL text of a query, so it holds
+    no statement even when it reads like a call (COUNT(...)).
+    """
+    inside = set()
+    length = len(source)
+    index = 0
+    line = 1
+    php = False
+
+    def advance(end):
+        nonlocal index, line
+        line += source.count('\n', index, end)
+        index = end
+
+    def string_to(end):
+        start = line
+        advance(end)
+        inside.update(range(start + 1, line + 1))
+
+    while index < length:
+        if not php:
+            found = re.compile(r'<\?(?:php\b|=)?', re.I).search(source, index)
+            if not found:
+                break
+            advance(found.end())
+            php = True
+            continue
+        char = source[index]
+        if source.startswith('?>', index):
+            advance(index + 2)
+            php = False
+        elif (char == '#' and not source.startswith('#[', index)) or source.startswith('//', index):
+            found = re.compile(r'\n|\?>').search(source, index)
+            advance(found.start() if found else length)
+        elif source.startswith('/*', index):
+            end = source.find('*/', index + 2)
+            advance(end + 2 if end >= 0 else length)
+        elif source.startswith('<<<', index):
+            heredoc = re.compile(r'<<<[ \t]*(["\']?)([A-Za-z_]\w*)\1\r?\n').match(source, index)
+            if not heredoc:
+                advance(index + 3)
+                continue
+            opener = line
+            closing = re.compile(r'^[ \t]*' + heredoc.group(2) + r'\b', re.M).search(source, heredoc.end())
+            advance(closing.end() if closing else length)
+            # The closing label line may carry the rest of the statement.
+            inside.update(range(opener + 1, line if closing else line + 1))
+        elif char in '\'"`':
+            end = index + 1
+            while end < length and source[end] != char:
+                end += 2 if source[end] == '\\' else 1
+            string_to(min(end + 1, length))
+        else:
+            advance(index + 1)
+    return inside
+
+
 def request_coverage(request):
     """Return the line hits of a RequestCoverage report for the sources it measured.
 
@@ -149,6 +209,7 @@ def main():
             evidence = php.get(str(file.resolve()), {})
             instrumented = bool(evidence)
             executable = {n for n in added if n in evidence and evidence[n] != -2}
+            strings = php_string_lines(source)
             # Source slices may instrument only one function in an entry point.
             # Missing statements elsewhere in that same file must fail closed.
             for number in added:
@@ -156,7 +217,7 @@ def main():
                 # Match the whole line so a following runtime statement still counts.
                 if re.fullmatch(r'\s*declare\s*\(\s*strict_types\s*=\s*[01]\s*\)\s*;\s*', lines[number - 1]):
                     continue
-                if number not in evidence and re.match(r'^\s*(?:\$|return\b|throw\b|if\b|elseif\b|foreach\b|while\b|for\b|[A-Za-z_\\][\w\\]*\()', lines[number - 1]):
+                if number not in evidence and number not in strings and re.match(r'^\s*(?:\$|return\b|throw\b|if\b|elseif\b|foreach\b|while\b|for\b|[A-Za-z_\\][\w\\]*\()', lines[number - 1]):
                     executable.add(number)
             covered = {n for n in executable if evidence.get(n, -1) > 0}
             script = inline_script_lines(source) & added
