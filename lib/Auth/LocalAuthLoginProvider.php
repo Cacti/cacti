@@ -179,7 +179,7 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 			// password would expose a reversed timing distinction (known user fast,
 			// unknown user slow) and still leak username validity.
 			if (trim($password) != '') {
-				compat_password_verify((string) $password, '$2y$10$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.');
+				compat_password_verify((string) $password, auth_throwaway_password_hash());
 			}
 
 			// error

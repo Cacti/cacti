@@ -1529,6 +1529,30 @@ function get_order_string_page(bool $increment = true) : string {
 }
 
 /**
+ * Returns the form of a URL or server host that validate_redirect_url()
+ * compares. An IPv6 literal, bracketed or not, becomes its canonical text form
+ * so that one address written two ways matches. Any other host is only
+ * lower-cased: brackets are removed only when they enclose an IPv6 literal.
+ *
+ * @param string $host A host from parse_url() or the server name without its port.
+ *
+ * @return string The comparison key.
+ */
+function cacti_redirect_host_key(string $host) : string {
+	$address = $host;
+
+	if (strlen($host) > 2 && $host[0] === '[' && substr($host, -1) === ']') {
+		$address = substr($host, 1, -1);
+	}
+
+	if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+		return strtolower($host);
+	}
+
+	return (string) inet_ntop((string) inet_pton($address));
+}
+
+/**
  * Validate the redirect url provider by the HTTP_REFERER from PHP
  *
  * @param string $url     The regular expression to validate.
@@ -1583,10 +1607,15 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 	$srv_host = null;
 
 	if (isset($_SERVER['SERVER_NAME']) && $_SERVER['SERVER_NAME'] != '') {
-		$srv_host = preg_replace('/:\d+$/', '', $_SERVER['SERVER_NAME']);
+		$srv_host = (string) $_SERVER['SERVER_NAME'];
+
+		// an unbracketed IPv6 literal ends in a hextet, not a port
+		if (filter_var($srv_host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+			$srv_host = preg_replace('/:\d+$/', '', $srv_host);
+		}
 	}
 
-	if ($ref_host === null || ($srv_host !== null && $ref_host === $srv_host)) {
+	if ($ref_host === null || (is_string($ref_host) && $srv_host !== null && cacti_redirect_host_key($ref_host) === cacti_redirect_host_key($srv_host))) {
 		$ref_path  = parse_url($url, PHP_URL_PATH) ?: '';
 		$ref_query = parse_url($url, PHP_URL_QUERY);
 

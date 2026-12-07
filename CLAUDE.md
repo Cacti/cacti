@@ -2,7 +2,7 @@
 
 # Cacti coding guide
 
-Read [AGENTS.md](AGENTS.md) and [.github/copilot-instructions.md](.github/copilot-instructions.md).
+Read [AGENTS.md](AGENTS.md).
 The Copilot document contains the established application conventions; AGENTS
 adds test organization, path-depth and dependency rules. Keep shared guidance
 free of private security-research notes.

@@ -120,8 +120,10 @@ function die_html_input_error(mixed $variable = null, mixed $value = null, strin
 	$event_id = security_log_input_validation_failure($variable);
 	$func     = CACTI_CLI ? 'trim' : 'htmle';
 
-	$variable = ($variable !== null ? ', Variable:' . $func($variable) : '');
-	$value    = ($value !== null ? ', Value:' . $func($value) : '');
+	// A request can carry an array where a scalar is expected (?id[]=1); name its
+	// type, as the security log does, since the escapers accept only strings.
+	$variable = ($variable !== null ? ', Variable:' . $func(is_scalar($variable) ? (string) $variable : gettype($variable)) : '');
+	$value    = ($value !== null ? ', Value:' . $func(is_scalar($value) ? (string) $value : gettype($value)) : '');
 
 	if ($message == '') {
 		$message = __esc('Validation error for variable %s with a value of %s.  See backtrace below for more details.', $variable, $value);
