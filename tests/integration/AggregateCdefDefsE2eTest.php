@@ -131,7 +131,6 @@ function aggregate_cdef_e2e_create_workspace(string $rrdtoolBinary) : array {
  * Run a named E2E render scenario in a fresh isolated PHP subprocess against the persisted SQLite DB.
  *
  * @param array{root: string, sqlite: string, rra: string, rrdtool: string, start: int, end: int} $workspace
- * @param string                                                                                  $scenario
  *
  * @return array<string, mixed>
  */
