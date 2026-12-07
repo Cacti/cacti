@@ -128,7 +128,7 @@ if (strtolower($host_id) == 'all') {
 	$sql_params  = array_merge($sql_params, $host_ids);
 } elseif ($host_id == '0') {
 	$sql_where .= ' AND data_local.host_id=0';
-} elseif (!empty($host_id) && $host_id > 0) {
+} elseif (is_numeric($host_id) && $host_id > 0) {
 	$sql_where   .= ' AND data_local.host_id = ?';
 	$sql_params[] = (int) $host_id;
 } else {

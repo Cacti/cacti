@@ -45,6 +45,12 @@ t_ok(stripos(filter_value('L', '', 'data:text/html,<script>1</script>'), 'data:'
 t_ok(stripos(filter_value('L', '', "  java\tscript:alert(1)"), 'script:') === false
 	|| strpos(filter_value('L', '', "  java\tscript:alert(1)"), '<a ') === false,
 	'X11 filter_value drops an obfuscated javascript: href');
+$ent = filter_value('L', '', 'javascript&#58;alert(1)');
+t_ok(strpos($ent, '<a ') === false || strpos($ent, 'javascript&#58;') === false,
+	'X11 filter_value drops an entity-encoded javascript scheme');
+$ent2 = filter_value('L', '', '&#106;avascript:alert(1)');
+t_ok(strpos($ent2, '<a ') === false,
+	'X11 filter_value drops a numeric-reference javascript scheme');
 t_ok(strpos(filter_value('L', '', 'host.php?action=edit&id=5'), 'href="host.php?action=edit&amp;id=5"') !== false,
 	'X11 filter_value preserves a relative href (escaped)');
 t_ok(strpos(filter_value('L', '', 'https://example.test/x'), 'href="https://example.test/x"') !== false,

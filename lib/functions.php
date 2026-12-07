@@ -76,8 +76,23 @@ function filter_value($value, $filter, $href = '') {
 	if ($href != '') {
 		/* Only permit http/https or scheme-relative/relative hrefs; neutralise any
 		 * other scheme (for example javascript:) so an attacker-influenced value
-		 * cannot execute script when the link is followed. */
-		$scheme_test = preg_replace('/[\x00-\x20]+/', '', $href);
+		 * cannot execute script when the link is followed. The output below keeps
+		 * existing HTML entities (double_encode=false), so decode them here before
+		 * testing: a value such as 'javascript&#58;...' would otherwise be rebuilt
+		 * into a live scheme by the browser. */
+		$scheme_test = $href;
+
+		for ($decode = 0; $decode < 3; $decode++) {
+			$decoded = html_entity_decode($scheme_test, ENT_QUOTES | ENT_HTML5);
+
+			if ($decoded === $scheme_test) {
+				break;
+			}
+
+			$scheme_test = $decoded;
+		}
+
+		$scheme_test = preg_replace('/[\x00-\x20]+/', '', $scheme_test);
 
 		if (preg_match('#^([a-z][a-z0-9+.\-]*):#i', $scheme_test, $matches)) {
 			$scheme = strtolower($matches[1]);

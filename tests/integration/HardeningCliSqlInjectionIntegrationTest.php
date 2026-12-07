@@ -85,8 +85,16 @@ db_execute_prepared('DELETE FROM user_auth WHERE username = ?', array('hard_new_
 /* ---------------- S3 poller_graphs_reapply_names.php: host -id numeric sink ---------------- */
 seed_fixture();
 $out = run_cli(array($php, "$cli/poller_graphs_reapply_names.php", '--debug', '-id=0 OR 1=1'));
-if (preg_match("/There are '(\\d+)' Graphs to rename/", $out, $m)) { $n = (int) $m[1]; } else { $n = -1; }
-t_ok($n === 0, 'S3 poller_graphs host-id injection selects host 0 only (no OR 1=1 breakout)', "selected=$n");
+/* The non-numeric host id is rejected (or resolves to no host): the fixture
+ * graphs must never be selected by an OR 1=1 break-out. */
+$n = preg_match("/There are '(\\d+)' Graphs to rename/", $out, $m) ? (int) $m[1] : 0;
+t_ok($n === 0, 'S3 poller_graphs host-id injection selects no graphs (no OR 1=1 breakout)', "selected=$n; out=" . trim($out));
+
+/* valid numeric host id still selects its two fixture graphs */
+seed_fixture();
+$outv = run_cli(array($php, "$cli/poller_graphs_reapply_names.php", '--debug', '-id=99000'));
+t_ok(preg_match("/There are '2' Graphs to rename/", $outv) === 1,
+	'S3 poller_graphs valid host id still selects its graphs', trim($outv));
 
 /* ---------------- S3 --filter LIKE sink ---------------- */
 seed_fixture();
@@ -95,11 +103,17 @@ if (preg_match("/There are '(\\d+)' Graphs to rename/", $out, $m)) { $n = (int) 
 t_ok($n === 0, 'S3 poller_graphs --filter LIKE injection matches nothing', "selected=$n");
 
 /* ---------------- S2 poller_data_sources_reapply_names.php: host-id sink ---------------- */
+/* A valid numeric host id dumps the selection SQL with a bound placeholder. */
+seed_fixture();
+$outv = run_cli(array($php, "$cli/poller_data_sources_reapply_names.php", '--debug', '--host-id=99000'));
+t_ok(strpos($outv, 'host_id = ?') !== false,
+	'S2 poller_data_sources valid host id built with a bound placeholder', trim($outv));
+
+/* The injected non-numeric host id must never appear inlined in the query. */
 seed_fixture();
 $out = run_cli(array($php, "$cli/poller_data_sources_reapply_names.php", '--debug', '--host-id=0 OR 1=1'));
-/* The DEBUG SQL dump must show a bound placeholder, not an inlined predicate. */
-t_ok(strpos($out, 'host_id = ?') !== false && strpos($out, 'host_id=0 OR 1=1') === false,
-	'S2 poller_data_sources host-id built with a bound placeholder', 'debug SQL did not show "host_id = ?"');
+t_ok(strpos($out, 'host_id=0 OR 1=1') === false && strpos($out, '0 OR 1=1') === false,
+	'S2 poller_data_sources host-id injection is not inlined into the query', trim($out));
 
 /* ---------------- S1 + X9 graphs_new pivot: db_qstr escapes stored index/field ---------------- */
 $HOST = 99000; $SQQ = 99099;
