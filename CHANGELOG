@@ -349,6 +349,7 @@ Cacti CHANGELOG
 -issue#9288: Pass one URI to ldap_connect() for each LDAP Server(s) entry, keeping a URI or port the entry names and never sending SSL in cleartext; close LDAP connections on every return, guard false LDAP results, read Getcn() attributes by their lower-case keys and pass the LDAP timeouts as integers
 -issue#9344: Fix the user domain sort and page links, the user Groups tab form, the group settings tab, the group settings left after removing a group, the Preview View default view and the password-change prompt, edit a missing domain or group as new, and refuse a profile setting update or reset that names its setting with a list
 -issue#9352: Accept RRD updates sent through a write-only pipe, so realtime graphs stop logging "RRDtool did not acknowledge the update" and poller_output_empty.php no longer loops without draining poller_output
+-issue#9357: Note that translated strings formatted with arguments must now use %% for a literal percent sign instead of %%%, which requires Cacti 1.2.32 or later; plugins using %% in such strings should declare compat >= 1.2.32
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -issue: Show the spike-removal Variance percentage with a single percent sign; the translatable text used %%%, so PHP 8 sprintf() stopped with an unknown format specifier error
