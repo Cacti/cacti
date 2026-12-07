@@ -723,6 +723,9 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 		arg3 = VALUES(arg3),
 		present = 1';
 
+	// The Remote Data Collector owns its rrd_next_step countdown, only new rows take the levelled value
+	$remote_sql_suffix = preg_replace('/\s*rrd_next_step = VALUES\(rrd_next_step\),/', '', $sql_suffix);
+
 	// use a reasonable insert buffer, the default is 1MByte
 	$max_packet   = 256000;
 
@@ -755,7 +758,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 				if ($poller_id > 1) {
 					if (remote_poller_up($poller_id)) {
 						if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-							db_execute($sql_prefix . $buffer . $sql_suffix, true, $rcnn_id);
+							db_execute($sql_prefix . $buffer . $remote_sql_suffix, true, $rcnn_id);
 						} elseif (!$raised) {
 							raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 							$raised = true;
@@ -781,7 +784,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 		if ($poller_id > 1) {
 			if (remote_poller_up($poller_id)) {
 				if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-					db_execute($sql_prefix . $buffer . $sql_suffix, true, $rcnn_id);
+					db_execute($sql_prefix . $buffer . $remote_sql_suffix, true, $rcnn_id);
 				} else {
 					raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 					$raised = true;
