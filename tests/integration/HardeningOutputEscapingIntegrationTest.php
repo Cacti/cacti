@@ -32,6 +32,23 @@ require_once 'lib/reports.php';
 $failures = 0;
 function t_ok($cond, $l, $d = '') { global $failures; if ($cond) { echo "PASS: $l" . PHP_EOL; } else { $failures++; echo "FAIL: $l" . ($d !== '' ? " -- $d" : '') . PHP_EOL; } }
 
+/* The fixtures use explicit high ids, which move AUTO_INCREMENT counters.
+ * Snapshot them now and put back any that changed once cleanup is done, so
+ * the database is left as it was found. */
+function ai_snapshot() {
+	$rows = db_fetch_assoc('SELECT TABLE_NAME, AUTO_INCREMENT FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE() AND AUTO_INCREMENT IS NOT NULL');
+	return array_column($rows, 'AUTO_INCREMENT', 'TABLE_NAME');
+}
+function ai_restore($before) {
+	foreach (ai_snapshot() as $table => $value) {
+		if (isset($before[$table]) && $before[$table] != $value) {
+			db_execute('ALTER TABLE `' . $table . '` AUTO_INCREMENT = ' . (int) $before[$table]);
+		}
+	}
+}
+$ai_before = ai_snapshot();
+
 $MARK = 'ZZMARK<img src=x onerror=boom>';
 /* entity-encoded and NOT a live tag */
 function enc_ok($s) { return strpos($s, 'ZZMARK&lt;img src=x') !== false && strpos($s, 'ZZMARK<img src=x onerror=boom>') === false; }
@@ -242,6 +259,8 @@ db_execute('DELETE FROM graph_templates_graph WHERE local_graph_id=99701');
 db_execute('DELETE FROM graph_local WHERE id=99701');
 db_execute('DELETE FROM snmp_query WHERE id=9970');
 db_execute('DELETE FROM host WHERE id=99700');
+
+ai_restore($ai_before);
 
 echo PHP_EOL . ($failures === 0 ? 'ALL PASS' : "FAILURES: $failures") . PHP_EOL;
 exit($failures === 0 ? 0 : 1);

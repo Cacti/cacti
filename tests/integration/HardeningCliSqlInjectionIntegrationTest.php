@@ -33,14 +33,33 @@ function t_pass($l) { echo "PASS: $l" . PHP_EOL; }
 function t_fail($l, $d = '') { global $failures; $failures++; echo "FAIL: $l" . ($d !== '' ? " -- $d" : '') . PHP_EOL; }
 function t_ok($cond, $l, $d = '') { if ($cond) { t_pass($l); } else { t_fail($l, $d); } }
 
+/* The fixtures use explicit high ids, which move AUTO_INCREMENT counters.
+ * Snapshot them now and put back any that changed once cleanup is done, so
+ * the database is left as it was found. */
+function ai_snapshot() {
+	$rows = db_fetch_assoc('SELECT TABLE_NAME, AUTO_INCREMENT FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE() AND AUTO_INCREMENT IS NOT NULL');
+	return array_column($rows, 'AUTO_INCREMENT', 'TABLE_NAME');
+}
+function ai_restore($before) {
+	foreach (ai_snapshot() as $table => $value) {
+		if (isset($before[$table]) && $before[$table] != $value) {
+			db_execute('ALTER TABLE `' . $table . '` AUTO_INCREMENT = ' . (int) $before[$table]);
+		}
+	}
+}
+$ai_before = ai_snapshot();
+
 $php = PHP_BINARY;
 $cli = $root . '/cli';
 
-/* ---------------- fixture ---------------- */
+/* ---------------- fixture ----------------
+ * Every explicit id fits its column on an upgraded schema: graph_tree.id is
+ * smallint unsigned there (max 65535), host/snmp_query ids are mediumint. */
 function seed_fixture() {
 	db_execute('DELETE FROM graph_templates_graph WHERE local_graph_id IN (99001,99002)');
 	db_execute('DELETE FROM graph_local WHERE id IN (99001,99002)');
-	db_execute("DELETE FROM graph_tree WHERE name LIKE 'zzhard%' OR id = 99500");
+	db_execute("DELETE FROM graph_tree WHERE name LIKE 'zzhard%' OR id = 65000");
 	db_execute('DELETE FROM host WHERE id = 99000');
 	db_execute('DELETE FROM user_auth_perms WHERE item_id = 99000 AND type = 3');
 	db_execute("INSERT INTO host (id, host_template_id, description, hostname, disabled, status)
@@ -49,7 +68,7 @@ function seed_fixture() {
 	db_execute("INSERT INTO graph_templates_graph (local_graph_id, graph_template_id, title, title_cache, height, width)
 		VALUES (99001, 0, 'hard graph one', 'hard graph one', 100, 100),
 		       (99002, 0, 'hard graph two', 'hard graph two', 100, 100)");
-	db_execute("INSERT INTO graph_tree (id, enabled, name, sequence, user_id) VALUES (99500, 'on', 'hard fixture tree', 60, 1)");
+	db_execute("INSERT INTO graph_tree (id, enabled, name, sequence, user_id) VALUES (65000, 'on', 'hard fixture tree', 60, 1)");
 }
 function run_cli($argv) {
 	$cmd = implode(' ', array_map('escapeshellarg', $argv)) . ' 2>&1';
@@ -64,22 +83,39 @@ t_ok($granted == 0, 'S4 add_perms --user-id injection grants no permission', "ro
 
 /* ---------------- S5 add_tree.php: --name string sink ---------------- */
 seed_fixture();
-$out = run_cli(array($php, "$cli/add_tree.php", '--type=tree', "--name=zzhard' OR '1'='1", '--sort-method=manual'));
-/* A literal name does not match the fixture tree, so the script proceeds to
- * create the tree rather than reporting "already exists" (which a successful
- * OR 1=1 break-out would trigger). */
-t_ok(strpos($out, 'already exists') === false && strpos($out, 'Tree Created') !== false,
-	'S5 add_tree --name injection does not match an existing tree via OR 1=1', trim($out));
+$tree_name = "zzhard' OR '1'='1";
+$out = run_cli(array($php, "$cli/add_tree.php", '--type=tree', "--name=$tree_name", '--sort-method=manual'));
+/* A literal name does not match the fixture tree, so the script creates a
+ * tree with exactly that name rather than reporting "already exists" (which a
+ * successful OR 1=1 break-out would trigger). */
+$created = db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_tree WHERE name = ?', array($tree_name));
+t_ok(strpos($out, 'already exists') === false && $created == 1,
+	'S5 add_tree --name injection does not match an existing tree via OR 1=1', "trees named literally=$created; " . trim($out));
 db_execute("DELETE FROM graph_tree WHERE name LIKE 'zzhard%'");
 
 /* ---------------- S6 copy_user.php: username string sink ---------------- */
 seed_fixture();
 $out = run_cli(array($php, "$cli/copy_user.php", "nohard' OR '1'='1", 'hard_new_user'));
-$cnt = db_fetch_cell("SELECT COUNT(*) FROM user_auth WHERE username = 'nohard\\' OR \\'1\\'=\\'1'");
-/* The real assertion: the injected predicate must not have matched the admin
- * row. If it had (pre-fix), the script prints "Copying User..." after a match. */
 $copied_new = db_fetch_cell_prepared('SELECT COUNT(*) FROM user_auth WHERE username = ?', array('hard_new_user'));
 t_ok($copied_new == 0, 'S6 copy_user template-user injection copies no user', "new users=$copied_new");
+
+/* user_copy() is parameterised, so no user is copied either way, and the
+ * script's own existence check cannot tell a match from a miss (an empty row
+ * array still passes its isset() test), so the OR '1'='1' case above prints
+ * the same output pre- and post-fix. What does differ is whether the argument
+ * reaches the SQL text: a quote break-out followed by a marker token is a
+ * syntax error that Cacti logs pre-fix, and a harmless literal post-fix. */
+$cacti_log = read_config_option('path_cactilog');
+if ($cacti_log == '') {
+	$cacti_log = $root . '/log/cacti.log';
+}
+clearstatcache();
+$log_offset = is_file($cacti_log) ? filesize($cacti_log) : 0;
+$out = run_cli(array($php, "$cli/copy_user.php", "nohard' zzs6mark", 'hard_new_user'));
+clearstatcache();
+$log_tail = is_file($cacti_log) ? (string) file_get_contents($cacti_log, false, null, $log_offset) : '';
+t_ok(strpos($log_tail, 'zzs6mark') === false,
+	'S6 copy_user template-user quote break-out never reaches the SQL text', trim($log_tail));
 db_execute_prepared('DELETE FROM user_auth WHERE username = ?', array('hard_new_user'));
 
 /* ---------------- S3 poller_graphs_reapply_names.php: host -id numeric sink ---------------- */
@@ -119,6 +155,11 @@ db_execute('DELETE FROM data_template_data WHERE local_data_id = 99011');
 db_execute('DELETE FROM data_local WHERE id = 99011');
 db_execute('INSERT INTO data_local (id, data_template_id, host_id) VALUES (99011, 0, 99010)');
 db_execute("INSERT INTO data_template_data (local_data_id, data_template_id, name, name_cache) VALUES (99011, 0, 'hard ds', 'hard ds')");
+/* Control: the seeded host's own id selects exactly its one data source, so a
+ * script that dies before reporting cannot pass the zero-count check below. */
+$outv = run_cli(array($php, "$cli/poller_data_sources_reapply_names.php", '--debug', '--host-id=99010'));
+t_ok(strpos($outv, "There are '1' Data Sources to rename") !== false,
+	'S2 poller_data_sources valid host id selects only its own data source', trim($outv));
 $out = run_cli(array($php, "$cli/poller_data_sources_reapply_names.php", '--debug', '--host-id=0 OR 1=1'));
 $n = preg_match("/There are '(\\d+)' Data Sources to rename/", $out, $m) ? (int) $m[1] : 0;
 t_ok($n === 0 && strpos($out, '0 OR 1=1') === false,
@@ -165,6 +206,7 @@ file_put_contents($render,
 );
 $pivot = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d error_reporting=0 ' . escapeshellarg($render) . ' 2>/dev/null');
 @unlink($render);
+@unlink(sys_get_temp_dir() . '/cacti-sql.log');
 
 $idx_escaped  = (strpos($pivot, "ZQZ\\') OR") !== false);
 $idx_breakout = (strpos($pivot, "IN('ZQZ') OR") !== false);
@@ -183,8 +225,10 @@ db_execute_prepared('DELETE FROM host WHERE id = ?', array($HOST));
 /* cleanup fixture */
 db_execute('DELETE FROM graph_templates_graph WHERE local_graph_id IN (99001,99002)');
 db_execute('DELETE FROM graph_local WHERE id IN (99001,99002)');
-db_execute('DELETE FROM graph_tree WHERE id = 99500');
+db_execute('DELETE FROM graph_tree WHERE id = 65000');
 db_execute('DELETE FROM host WHERE id = 99000');
+
+ai_restore($ai_before);
 
 echo PHP_EOL . ($failures === 0 ? 'ALL PASS' : "FAILURES: $failures") . PHP_EOL;
 exit($failures === 0 ? 0 : 1);
