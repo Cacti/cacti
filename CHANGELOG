@@ -50,6 +50,10 @@ Backported changes
 -issue: Escape the data query name shown in device and tree reports and their e-mail
 -issue: Escape the data query field names used to build the graphs_new query and its column headers
 -issue: Build the colour dropdown entries as DOM nodes and sanitise imported colour names
+-issue: Reflect the aggregate graph action confirmation local_graph_id as an integer
+-issue: Hex-escape markup characters in the raise_message JavaScript payload
+-issue: Build the overflow tab menu entries as DOM nodes rather than an HTML string
+-issue: Render the HTTP error dialog number, status and body as text nodes
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting

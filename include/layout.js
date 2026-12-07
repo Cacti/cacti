@@ -2722,13 +2722,26 @@ function getPresentHTTPErrorOrRedirect(data, url) {
 				var errorText = dataText;
 			}
 
-			var returnStr = '<div id="httperror" style="display:none">' +
-				'<h4>' + errorOnPage + '</h4><hr>' +
-				'<div style="padding-bottom: 5px;"><div style="display:table-cell;width:75px"><b>' + errorNumberPrefix + '</b></div> ' +
-				'<div style="display:table-cell"> ' + errorStr + ' ' + errorSub + '</div></div>' +
-				'<div><div style="display:table-cell;width:75px"><b>'  + errorReasonPrefix + '</b></div> ' +
-				'<div style="display:table-cell"> ' + errorText + '</div></div>' +
-				'</div></div>';
+			// Build the dialog as nodes and insert the server-derived error
+			// number, status and body text with .text(), so an error body
+			// cannot inject markup through the dialog.
+			var errorDiv = $('<div>', { id: 'httperror', style: 'display:none' });
+			// The error labels are trusted, already-escaped i18n strings, so
+			// render them as HTML (the browser decodes their entities). The
+			// server/error-body-derived number, status and body text go in as
+			// text nodes so they cannot inject markup.
+			$('<h4>').html(errorOnPage).appendTo(errorDiv);
+			errorDiv.append('<hr>');
+
+			var numberRow = $('<div>', { style: 'padding-bottom: 5px;' });
+			$('<div>', { style: 'display:table-cell;width:75px' }).append($('<b>').html(errorNumberPrefix)).appendTo(numberRow);
+			$('<div>', { style: 'display:table-cell' }).text(' ' + errorStr + ' ' + errorSub).appendTo(numberRow);
+			errorDiv.append(numberRow);
+
+			var reasonRow = $('<div>');
+			$('<div>', { style: 'display:table-cell;width:75px' }).append($('<b>').html(errorReasonPrefix)).appendTo(reasonRow);
+			$('<div>', { style: 'display:table-cell' }).text(' ' + errorText).appendTo(reasonRow);
+			errorDiv.append(reasonRow);
 
 			var messageWidth = $(window).width();
 			if (messageWidth > 400) {
@@ -2738,7 +2751,7 @@ function getPresentHTTPErrorOrRedirect(data, url) {
 			}
 
 			$('#httperror').remove();
-			$('body').append(returnStr);
+			$('body').append(errorDiv);
 			$('#httperror').dialog({
 				resizable: false,
 				height: 'auto',
@@ -3504,10 +3517,21 @@ function hideCurrentTab(id, shrinking) {
 		var selected = $('#'+id).hasClass('selected');
 		var text     = $('#'+id).text();
 
+		// Build the entry as nodes and set the (entity-decoded) tab title as text
+		// and the href as an attribute, so a tab title cannot carry markup back
+		// into the DOM through an HTML string.
+		var anchor = $('<a>', { 'class': 'lefttab' + (selected ? ' selected':''), id: myid }).text(text);
+
+		if (typeof href != 'undefined' && href !== false && href !== null) {
+			anchor.attr('href', href);
+		}
+
+		var item = $('<li>').append(anchor);
+
 		if (shrinking) {
-			$('#submenu-ellipsis').prepend('<li><a class="lefttab' + (selected ? ' selected':'') + '" id="'+myid+'" href="'+href+'">' + text + '</a></li>');
+			$('#submenu-ellipsis').prepend(item);
 		} else {
-			$('#submenu-ellipsis').append('<li><a class="lefttab' + (selected ? ' selected':'') + '" id="'+myid+'" href="'+href+'">' + text + '</a></li>');
+			$('#submenu-ellipsis').append(item);
 		}
 
 		setupResponsiveMenuAndTabs();

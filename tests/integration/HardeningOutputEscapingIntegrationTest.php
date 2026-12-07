@@ -82,6 +82,23 @@ $san = filter_var('"><img src=x onerror=boom>', FILTER_SANITIZE_SPECIAL_CHARS);
 t_ok(strpos($san, '"') === false && strpos($san, '<') === false,
 	'D6 imported colour name special chars neutralised (FILTER_SANITIZE_SPECIAL_CHARS)');
 
+/* ---- X1 aggregate_graphs hidden local_graph_id field is reflected as int ---- */
+$_REQUEST['local_graph_id'] = "0'><b id=x1mark>";
+$GLOBALS['_CACTI_REQUEST']['local_graph_id'] = "0'><b id=x1mark>";
+$lgid = (int) get_nfilter_request_var('local_graph_id');
+t_ok($lgid === 0 && strpos((string) $lgid, 'x1mark') === false,
+	'X1 aggregate local_graph_id confirmation field is an integer (no markup)');
+unset($_REQUEST['local_graph_id'], $GLOBALS['_CACTI_REQUEST']['local_graph_id']);
+
+/* ---- X2 raise_message_javascript hex-escapes markup chars in the inline script ---- */
+$x2tmp = tempnam(sys_get_temp_dir(), 'hardx2');
+file_put_contents($x2tmp, "<?php chdir(" . var_export($root, true) . "); \$config = array(); include 'include/global.php'; raise_message_javascript(\"<>&'x2mark\", 'h', 'm');");
+$x2out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d error_reporting=0 ' . escapeshellarg($x2tmp) . ' 2>/dev/null');
+@unlink($x2tmp);
+$bs = chr(92); // backslash, to match \uXXXX without a literal escape in source
+t_ok(strpos($x2out, $bs . 'u003C') !== false && strpos($x2out, $bs . 'u0026') !== false && strpos($x2out, '<>&') === false,
+	'X2 raise_message_javascript hex-escapes < and & in the inline script', 'markup chars not hex-escaped');
+
 /* ---- X5 reports_generate_html real render ---- */
 db_execute('DELETE FROM host WHERE id=99700');
 db_execute('DELETE FROM snmp_query WHERE id=9970');
