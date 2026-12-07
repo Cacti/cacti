@@ -36,7 +36,11 @@ use Jfcherng\Diff\Factory\RendererFactory;
 // set default action
 set_default_action();
 
-check_tmp_dir();
+// The notice for an unwritable temporary directory is a script that needs the
+// page around it, so only the actions that render no page stop here.
+if (in_array(grv('action'), ['save', 'actions', 'details', 'diff', 'verify', 'accept'], true) && check_tmp_dir() === false) {
+	exit;
+}
 
 $actions = [
 	1 => __('Import'),
@@ -69,7 +73,11 @@ switch(grv('action')) {
 		break;
 	default:
 		top_header();
-		package_import();
+
+		if (check_tmp_dir() !== false) {
+			package_import();
+		}
+
 		bottom_footer();
 
 		break;
@@ -78,25 +86,22 @@ switch(grv('action')) {
 function check_tmp_dir() : mixed {
 	if (is_tmp_writable()) {
 		return true;
-	} else {
-		?>
-		<script type='text/javascript'>
-		var mixedReasonTitle = <?php print json_encode(__('Key Generation Required to Use Tool')); ?>;
-		var mixedOnPage      = '<?php print __esc('Packaging Key Information Not Found'); ?>';
-
-		sessionMessage = {
-			message: <?php print json_encode(__('In order to use this Packaging Tool, you must first run the <b><i class="deviceUp">genkey.php</i></b> script in the cli directory.  Once that is complete, you will have a public and private key used to sign your packages.')); ?>,
-			level: MESSAGE_LEVEL_MIXED
-		};
-
-		$(function() {
-			displayMessages();
-		});
-		</script>
-		<?php
-
-		exit;
 	}
+
+	?>
+	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute(); ?>>
+	var packageTmpTitle   = <?php print json_encode(__('Temporary Directory Not Writable')); ?>;
+	var packageTmpHeader  = <?php print json_encode(__('Packages Can Not Be Imported')); ?>;
+	var packageTmpMessage = <?php print json_encode(__('The web server can not write to its temporary directory.  Make that directory writable and reload this page.')); ?>;
+
+	// The page footer resets sessionMessage, so raise the notice once the page is ready.
+	$(function() {
+		raiseMessage(packageTmpTitle, packageTmpHeader, packageTmpMessage, MESSAGE_LEVEL_MIXED);
+	});
+	</script>
+	<?php
+
+	return false;
 }
 
 function form_actions() : void {
@@ -789,6 +794,10 @@ function package_diff_file() : void {
 }
 
 function package_verify_key() : void {
+	// Every response of this action is JSON. Say so, or a browser that opens
+	// the address directly renders the text as a page.
+	header('Content-Type: application/json; charset=utf-8');
+
 	$package_location = gfrv('package_location');
 
 	$failed = [];
@@ -831,7 +840,7 @@ function package_verify_key() : void {
 					print json_encode(
 						[
 							'title'   => __('Repo File Missing or Damaged'),
-							'message' => __('The Repo \'%s\' is NOT Reachable at the URL Location in the package.manifest.', $package_name),
+							'message' => __('The Repo \'%s\' is NOT Reachable at the URL Location in the package.manifest.', htmle($package_name)),
 							'header'  => __('Something is wrong with your Package Repository'),
 							'status'  => 'fileerror'
 						]

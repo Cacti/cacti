@@ -100,6 +100,8 @@ class ProcessRegistryPDO extends FakeMySQLPDO {
 		   its "no processes table" fast path, so nothing under test runs. */
 		$sql = preg_replace("/SHOW\s+TABLES\s+LIKE\s+('[^']*')/i", "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE $1", $sql);
 
+		$sql = preg_replace('/\bINSERT\s+IGNORE\b/i', 'INSERT OR IGNORE', $sql);
+
 		// IF(a, b, c); the word boundary keeps IFNULL and friends intact
 		return preg_replace('/\bIF\s*\(/i', 'iif(', $sql);
 	}

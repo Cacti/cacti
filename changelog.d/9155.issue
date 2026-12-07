@@ -1,0 +1,1 @@
+Let only one process register a task: convert the processes table to InnoDB with a unique task key during the upgrade, record the host that registered each process, and remove rows for this host's processes that are no longer running

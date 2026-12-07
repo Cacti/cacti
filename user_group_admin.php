@@ -212,10 +212,12 @@ function user_group_enable(int $id) : void {
 }
 
 function user_group_remove(int $id) : void {
+	reset_group_perms($id);
 	db_execute_prepared('DELETE FROM user_auth_group WHERE id = ?', [$id]);
 	db_execute_prepared('DELETE FROM user_auth_group_members WHERE group_id = ?', [$id]);
 	db_execute_prepared('DELETE FROM user_auth_group_realm WHERE group_id = ?', [$id]);
 	db_execute_prepared('DELETE FROM user_auth_group_perms WHERE group_id = ?', [$id]);
+	db_execute_prepared('DELETE FROM settings_user_group WHERE group_id = ?', [$id]);
 }
 
 function user_group_copy(int $id, string $prefix = 'New Group') : bool {
@@ -280,6 +282,8 @@ function update_policies() : void {
 		}
 	}
 
+	reset_group_perms((int) gfrv('id'));
+
 	header('Location: user_group_admin.php?action=edit&tab=' . gnrv('tab') . '&id=' . gnrv('id'));
 
 	exit;
@@ -311,6 +315,8 @@ function form_actions() : void {
 			}
 		}
 
+		reset_group_perms((int) gnrv('id'));
+
 		header('Location: user_group_admin.php?action=edit&tab=permsd&id=' . gnrv('id'));
 
 		exit;
@@ -337,6 +343,8 @@ function form_actions() : void {
 				}
 			}
 		}
+
+		reset_group_perms((int) gnrv('id'));
 
 		header('Location: user_group_admin.php?action=edit&tab=permsg&id=' . gnrv('id'));
 
@@ -365,6 +373,8 @@ function form_actions() : void {
 			}
 		}
 
+		reset_group_perms((int) gnrv('id'));
+
 		header('Location: user_group_admin.php?action=edit&tab=permste&id=' . gnrv('id'));
 
 		exit;
@@ -392,6 +402,8 @@ function form_actions() : void {
 			}
 		}
 
+		reset_group_perms((int) gnrv('id'));
+
 		header('Location: user_group_admin.php?action=edit&tab=permstr&id=' . gnrv('id'));
 
 		exit;
@@ -415,8 +427,13 @@ function form_actions() : void {
 						AND user_id = ?',
 						[gnrv('id'), $matches[1]]);
 				}
+
+				// a removed member is no longer reached by the group reset below
+				reset_user_perms((int) $matches[1]);
 			}
 		}
+
+		reset_group_perms((int) gnrv('id'));
 
 		header('Location: user_group_admin.php?action=edit&tab=members&id=' . gnrv('id'));
 
@@ -647,6 +664,8 @@ function perm_remove() : void {
 	} elseif (grv('type') == 'graph_template') {
 		db_execute_prepared('DELETE FROM user_auth_group_perms WHERE type=4 AND group_id = ? AND item_id = ?', [grv('group_id'), grv('id')]);
 	}
+
+	reset_group_perms((int) grv('group_id'));
 
 	header('Location: user_group_admin.php?action=edit&tab=gperms&id=' . grv('group_id'));
 }
@@ -1694,14 +1713,14 @@ function user_group_settings_edit(string $header_label) : void {
 
 			if ((isset($field_array['items'])) && (is_array($field_array['items']))) {
 				foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {
-					if (graph_config_value_exists($sub_field_name, grv('id'))) {
+					if (db_fetch_cell_prepared('SELECT COUNT(*) FROM settings_user_group WHERE name = ? AND group_id = ?', [$sub_field_name, grv('id')]) > 0) {
 						$form_array[$field_name]['items'][$sub_field_name]['form_id'] = 1;
 					}
 
 					$form_array[$field_name]['items'][$sub_field_name]['value'] =  db_fetch_cell_prepared('SELECT value FROM settings_user_group WHERE name = ? AND group_id = ?', [$sub_field_name, grv('id')]);
 				}
 			} else {
-				if (graph_config_value_exists($field_name, grv('id'))) {
+				if (db_fetch_cell_prepared('SELECT COUNT(*) FROM settings_user_group WHERE name = ? AND group_id = ?', [$field_name, grv('id')]) > 0) {
 					$form_array[$field_name]['form_id'] = 1;
 				}
 
@@ -1851,9 +1870,11 @@ function group_edit() : void {
 		unset($tabs['permsd']);
 	}
 
+	$group = [];
+
 	if (!ierv('id')) {
 		$group        = db_fetch_row_prepared('SELECT * FROM user_auth_group WHERE id = ?', [grv('id')]);
-		$header_label = __esc('User Group Management [edit: %s]', $group['name']);
+		$header_label = cacti_sizeof($group) ? __esc('User Group Management [edit: %s]', $group['name']) : __('User Group Management [new]');
 	} else {
 		$header_label = __('User Group Management [new]');
 	}
@@ -1881,13 +1902,13 @@ function group_edit() : void {
 
 	switch(grv('tab')) {
 		case 'general':
-			api_plugin_hook_function('user_group_admin_edit', (isset($group) ? grv('id') : 0));
+			api_plugin_hook_function('user_group_admin_edit', (cacti_sizeof($group) ? grv('id') : 0));
 
 			form_start('user_group_admin.php');
 
 			html_start_box($header_label, '100%', true, 3, 'center', '');
 
-			$group_row   = (isset($group) && is_array($group)) ? $group : [];
+			$group_row   = is_array($group) ? $group : [];
 			$edit_fields = user_group_auto_assignment_inject_fields($fields_user_group_edit, $group_row);
 
 			draw_edit_form([
@@ -1901,7 +1922,7 @@ function group_edit() : void {
 
 			?>
 			<script type='text/javascript'>
-			var consoleAllowed=<?php print is_user_group_realm_allowed(8, (isset($group) ? $group['id'] : 0)) ? 'true' : 'false'; ?>;
+			var consoleAllowed=<?php print is_user_group_realm_allowed(8, (cacti_sizeof($group) ? $group['id'] : 0)) ? 'true' : 'false'; ?>;
 
 			$(function() {
 				if (!consoleAllowed) {
@@ -2254,7 +2275,7 @@ function device_filter(string $header_label) : void {
 	$pageFilter->render();
 
 	form_hidden_box('action', 'edit', '');
-	form_hidden_box('tab', 'permste', '');
+	form_hidden_box('tab', 'permsd', '');
 	form_hidden_box('id', grv('id'), '');
 }
 
