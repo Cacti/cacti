@@ -85,3 +85,12 @@ test('snmp_format_target drops a crafted %VAR% hostname on win32', function () :
 	$result = snmp_format_target('%USERNAME%', 161);
 	expect(strpos($result, '%'))->toBeFalse();
 });
+
+test('snmp_format_target drops !VAR! delayed-expansion markers on win32', function () : void {
+	global $config;
+	$config['cacti_server_os'] = 'win32';
+
+	$result = snmp_format_target('host^!USERNAME!', 161);
+	expect(strpos($result, '!'))->toBeFalse();
+	expect(strpos($result, '^'))->toBeFalse();
+});

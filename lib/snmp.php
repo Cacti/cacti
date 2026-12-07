@@ -1180,10 +1180,12 @@ function snmp_format_target($hostname, $port) {
 	 * commands when the SNMP binary runs through cmd.exe on Windows. */
 	$hostname = str_replace(array('"', '&', '|', '^', '<', '>', '(', ')'), '', $hostname);
 
-	/* '%' is a valid IPv6 zone-id separator (fe80::1%eth0) on Unix; only cmd.exe
-	 * expands it, so only strip it on win32. */
+	/* cmd.exe expands %VAR% and (under delayed expansion) !VAR! even inside
+	 * quotes. '%' is also a valid IPv6 zone-id separator (fe80::1%eth0) on Unix,
+	 * so strip both only on win32, consistent with cacti_escapeshellarg_cmd()
+	 * and the data-query path. */
 	if ($config['cacti_server_os'] == 'win32') {
-		$hostname = str_replace('%', '', $hostname);
+		$hostname = str_replace(array('%', '!'), '', $hostname);
 	}
 
 	if (preg_match('/^(udp6?|tcp6?|unix):(.*)$/i', $hostname, $m)) {
