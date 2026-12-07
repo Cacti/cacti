@@ -16585,6 +16585,14 @@ msgid "Delete the selected layout?"
 msgstr ""
 
 #: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+msgid "Clear the stored value"
+msgstr ""
+
+#: lib/html_form.php
 msgid "File Found"
 msgstr ""
 
@@ -22812,6 +22820,10 @@ msgstr ""
 
 #: pollers.php
 msgid "Test Database Connection"
+msgstr ""
+
+#: pollers.php
+msgid "Enter the database password to test a changed connection"
 msgstr ""
 
 #: pollers.php
