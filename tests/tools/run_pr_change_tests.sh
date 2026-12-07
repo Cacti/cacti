@@ -80,7 +80,7 @@ if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
 	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
 fi
 if [[ -f tests/fixtures/BoostBulkDrainFailureProbe.php ]]; then
-	for scenario in middle boundary tail none; do
+	for scenario in middle boundary tail none lookup; do
 		run_probe ../BoostBulkDrainFailureProbe.php "boost-bulk-drain-$scenario" "$scenario" > /dev/null
 	done
 fi
@@ -105,7 +105,7 @@ if [[ -f tests/fixtures/Core/QueryHostPartitions.php ]]; then
 	run_probe QueryHostPartitions.php query-host-partitions-passthrough description '' /var > /dev/null
 fi
 if [[ -f tests/fixtures/BoostOnDemandFailureProbe.php ]]; then
-	for scenario in first middle ok-substring archive-copy temp-create tail ack-create ack-insert ack-delete archive-ok ack-empty; do
+	for scenario in first middle ok-substring archive-copy temp-create tail ack-create ack-insert ack-delete archive-ok ack-empty no-path; do
 		run_probe ../BoostOnDemandFailureProbe.php "boost-on-demand-$scenario" "$scenario" > /dev/null
 	done
 fi
