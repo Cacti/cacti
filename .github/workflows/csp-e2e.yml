@@ -99,6 +99,8 @@ jobs:
           # PHP variables must not expand in the shell.
           # shellcheck disable=SC2016
           php -r '$xml = is_file($argv[1]) ? @simplexml_load_file($argv[1]) : false; $tests = $xml === false ? false : $xml->xpath("//testcase"); if (!is_array($tests) || count($tests) < 1) { fwrite(STDERR, "Missing, invalid, or empty CSP integration test report\n"); exit(1); }' "$RUNNER_TEMP/csp-integration.xml"
+          # Pest 1, which PHP 8.1 resolves to, runs only the first path given.
+          ./vendor/bin/pest --bootstrap=./bootstrap-unit.php integration/CspReportLimiterTest.php
 
   e2e:
     name: Playwright E2E (docker-compose + Playwright)

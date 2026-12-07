@@ -217,16 +217,23 @@ test('nonce mode replaces unsafe-inline with nonce in script-src and style-src',
 	}
 });
 
-test('nonce-report mode emits Content-Security-Policy-Report-Only', function () {
-	$server = _csp_start_server('nonce-report');
+test('nonce-report mode reports the nonce policy and keeps enforcing the default policy', function () {
+	$server  = _csp_start_server('nonce-report');
+	$default = _csp_start_server('');
 	try {
 		$resp = _csp_fetch($server['port']);
 		expect($resp['headers'])->toHaveKey('content-security-policy-report-only');
-		expect($resp['headers'])->not->toHaveKey('content-security-policy');
 		$csp = $resp['headers']['content-security-policy-report-only'][0];
 		expect($csp)->toMatch("/'nonce-[A-Za-z0-9_-]+'/");
+
+		/* Only the nonce trial is report-only. Every other directive must
+		 * still be enforced exactly as in the default mode. */
+		expect($resp['headers'])->toHaveKey('content-security-policy');
+		expect($resp['headers']['content-security-policy'])
+			->toBe(_csp_fetch($default['port'])['headers']['content-security-policy']);
 	} finally {
 		_csp_stop_server($server);
+		_csp_stop_server($default);
 	}
 });
 

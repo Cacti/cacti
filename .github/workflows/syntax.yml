@@ -110,7 +110,7 @@ jobs:
         composer install --working-dir=tests --no-interaction --prefer-dist
         (cd tests && vendor/bin/pest --bootstrap bootstrap-unit.php Unit/GraphProfileSecurityTest.php Unit/Core/CactiLogStdoutTest.php Unit/Security/Misc/FollowupSinkEscapingTest.php Unit/Security/Authorization/TreeContentPublishedTest.php Unit/Database/DbCloseForgetsConnectionTest.php Unit/Security/Auth/GraphPermissionDisplayTest.php Unit/UsersGroupsHardening1231Test.php)
         # one file per run: Pest 1 takes a single path
-        for test in Unit/Core/DeviceRemoveDataSourcesTest.php Unit/Core/LockedUserLoginTest.php Unit/Core/LoginRealmBindingTest.php Unit/Core/ReportRefusedRedirectTest.php Unit/Core/TemplateExportEncodingTest.php Unit/Ui/ColorSaveTest.php Unit/Ui/FormHandlerBindingTest.php Unit/Security/ReportBranchTreeZeroTest.php Unit/Security/Shell/PollerChildArgumentsTest.php Unit/Security/Shell/PollerCommandsChildLaunchTest.php; do
+        for test in Unit/Core/DeviceRemoveDataSourcesTest.php Unit/Core/LockedUserLoginTest.php Unit/Core/LoginRealmBindingTest.php Unit/Core/ReportRefusedRedirectTest.php Unit/Core/TemplateExportEncodingTest.php Unit/Ui/ColorSaveTest.php Unit/Ui/FormHandlerBindingTest.php Unit/Security/ReportBranchTreeZeroTest.php Unit/Security/Shell/PollerChildArgumentsTest.php Unit/Security/Shell/PollerCommandsChildLaunchTest.php Unit/Core/CactiIsHttpsTest.php; do
           (cd tests && vendor/bin/pest --bootstrap bootstrap-unit.php "$test")
         done
 
@@ -268,6 +268,14 @@ jobs:
       run: |
         cd ${{ github.workspace }}
         sudo bash tests/tools/check_cli_version.sh
+
+    - name: Check security headers and cookie flags over HTTP
+      run: |
+        set -euo pipefail
+        # include/global.php exits 0 when it cannot reach the database,
+        # so require the summary line as well as a zero exit.
+        bash tests/tools/check_security_headers.sh | tee "$RUNNER_TEMP/security-headers.log"
+        grep -qx 'ALL PASS' "$RUNNER_TEMP/security-headers.log"
 
     - name: Audit the Installation Schema
       run: |
