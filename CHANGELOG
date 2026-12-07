@@ -42,7 +42,7 @@ Backported changes
 -issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
 -security: Return the same message for every failed local sign-in and check one password hash for unknown, disabled and enabled accounts
--security: Keep an administrator-set account lock in place until an administrator clears it
+-security: Keep an administrator-set account lock in place until an administrator clears it; after upgrading, such locks no longer clear when the lockout timer expires
 -security: Move a legacy No Authentication setting to local sign-in without signing anyone in
 -security: Apply the page realm check to guest account sessions
 -security: Discard the old session when a form token fails, and validate the final post-sign-in redirect

@@ -85,6 +85,8 @@ test('a CSRF failure replaces the session id and discards the old session', func
 	]);
 });
 
+// The probe stubs api_user_realm_auth() to allow every page, so the Location
+// it reports is the referer the function chose, not a realm fallback.
 test('the post-sign-in redirect stays on this site for a web-root install', function (string $key, string $value, string $theme, string $location) {
 	$probe = dirname(__DIR__, 3) . '/fixtures/Core/AuthLoginRedirectProbe.php';
 	$out   = [];
@@ -97,9 +99,9 @@ test('the post-sign-in redirect stays on this site for a web-root install', func
 	'referer on this site'     => ['HTTP_REFERER', 'http://cacti.test/host.php?id=4', '', '/host.php?id=4'],
 	'sign-in form request'     => ['REQUEST_URI', '/index.php?action=login', '', '/index.php'],
 	'sign-in form referer'     => ['HTTP_REFERER', 'http://cacti.test/index.php?action=login', '', '/index.php'],
-	'request uri, rejected'    => ['REQUEST_URI', '/?action=login/example.invalid/', '', 'index.php'],
-	'referer, rejected'        => ['HTTP_REFERER', 'http://cacti.test/?action=login/example.invalid/', '', 'index.php'],
-	'redirect url, rejected'   => ['REDIRECT_URL', '/?action=login/example.invalid/', '', 'index.php'],
+	'request uri, rejected'    => ['REQUEST_URI', '/.?action=login./graph_view.php', '', 'index.php'],
+	'referer, rejected'        => ['HTTP_REFERER', 'http://cacti.test/.?action=login./graph_view.php', '', 'index.php'],
+	'redirect url, rejected'   => ['REDIRECT_URL', '/.?action=login./graph_view.php', '', 'index.php'],
 ]);
 
 test('the change password page returns an account it cannot change to the saved return page', function () {
