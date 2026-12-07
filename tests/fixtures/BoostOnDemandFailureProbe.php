@@ -19,7 +19,8 @@ function db_fetch_assoc_prepared($sql, $params = []) {
 	return $rows;
 }
 function db_fetch_cell_prepared(...$args) {
-	return 0;
+	// a Stream data source has no poller item to fall back to
+	return $GLOBALS['scenario'] === 'no-path' ? '' : 0;
 }
 function db_affected_rows() {
 	return 0;
@@ -60,7 +61,8 @@ function boost_get_unused_data_source_names(...$args) {
 	return [];
 }
 function boost_get_rrd_filename_and_template(...$args) {
-	return ['rrd_path'=>'source.rrd', 'rrd_template'=>'in'];
+	// a failed Stream metadata lookup yields no metadata
+	return $GLOBALS['scenario'] === 'no-path' ? [] : ['rrd_path'=>'source.rrd', 'rrd_template'=>'in'];
 }
 function boost_rrdtool_function_update(...$args) {
 	$call = ++$GLOBALS['writes'];
