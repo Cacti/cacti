@@ -420,8 +420,8 @@ class Net_Ping {
 				}
 			}
 
-			// initialize the socket
-			if (filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			// initialize the socket, for the family of the address without any zone index
+			if (filter_var(explode('%', $host_ip, 2)[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 				if (defined('AF_INET6')) {
 					$this->socket = socket_create(AF_INET6, SOCK_DGRAM, SOL_UDP);
 				} else {
@@ -438,7 +438,14 @@ class Net_Ping {
 			socket_set_option($this->socket, SOL_SOCKET, SO_RCVTIMEO, ['sec' => $to_sec, 'usec' => $to_usec]);
 			socket_set_option($this->socket, SOL_SOCKET, SO_SNDTIMEO, ['sec' => $to_sec, 'usec' => $to_usec]);
 
-			socket_connect($this->socket, $host_ip, $this->port);
+			if (!socket_connect($this->socket, $host_ip, $this->port)) {
+				$this->ping_response = __('UDP ping error: %s', socket_strerror(socket_last_error($this->socket)));
+				$this->ping_status   = 'down';
+				$this->close_socket();
+				$this->restore_cacti_error_handler();
+
+				return false;
+			}
 
 			// format packet
 			$this->build_udp_packet();
@@ -550,8 +557,8 @@ class Net_Ping {
 				}
 			}
 
-			// initialize the socket
-			if (filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			// initialize the socket, for the family of the address without any zone index
+			if (filter_var(explode('%', $host_ip, 2)[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 				if (defined('AF_INET6')) {
 					$this->socket = socket_create(AF_INET6, SOCK_STREAM, SOL_TCP);
 				} else {
@@ -577,7 +584,8 @@ class Net_Ping {
 
 				$errno = socket_last_error($this->socket);
 
-				if ($errno > 0) {
+				// a failed address lookup leaves a negative error number
+				if ($errno != 0) {
 					if ($errno == 111 && $this->ping_type == PING_TCP_CLOSED) {
 						$this->time          = $this->get_time($this->precision);
 						$this->ping_status   = 'up';
@@ -762,9 +770,24 @@ class Net_Ping {
 	} // end_ping
 
 	public function is_ipaddress(string $ip_address = '') : bool {
+		// An IPv6 address may carry a zone index (fe80::1%eth0), which filter_var()
+		// does not accept: validate the address without it, and the zone as an
+		// interface name or number.
+		$has_zone = false;
+
+		if (str_contains($ip_address, '%')) {
+			[$ip_address, $zone_id] = explode('%', $ip_address, 2);
+
+			if (preg_match('/^[A-Za-z0-9_.-]{1,64}$/D', $zone_id) !== 1) {
+				return false;
+			}
+
+			$has_zone = true;
+		}
+
 		// check for ipv4/v6
 		if (function_exists('filter_var')) {
-			if (filter_var($ip_address, FILTER_VALIDATE_IP) !== false) {
+			if (filter_var($ip_address, FILTER_VALIDATE_IP, $has_zone ? FILTER_FLAG_IPV6 : 0) !== false) {
 				return true;
 			} else {
 				return false;
