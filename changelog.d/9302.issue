@@ -1,0 +1,1 @@
+Harden the user, group, profile and password-change pages: keep the current session on an own password change, check return addresses over IPv6, and guard missing users and groups

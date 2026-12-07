@@ -22,9 +22,9 @@
 $root = dirname(__DIR__, 4);
 
 dataset('translated_script_strings', [
-	'package key prompt (package_import.php)' => [
+	'temporary directory notice (package_import.php)' => [
 		'package_import.php',
-		'In order to use this Packaging Tool, you must first run the <b><i class="deviceUp">genkey.php</i></b> script in the cli directory.',
+		'The web server can not write to its temporary directory.',
 	],
 	'package key prompt (lib/package.php)' => [
 		'lib/package.php',

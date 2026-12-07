@@ -121,8 +121,13 @@ function raise_message(mixed ...$items) : void {
 class Redirect extends \RuntimeException {
 }
 
-// The final import redirects and exits after removing the transfer file.
+// The final import redirects and exits after removing the transfer file. The
+// verify action declares its JSON reply first and carries on.
 function header(string $header) : void {
+	if ($header === 'Content-Type: application/json; charset=utf-8') {
+		return;
+	}
+
 	check($header === 'Location: package_import.php?package_location=1', 'Unexpected import redirect');
 
 	throw new Redirect();

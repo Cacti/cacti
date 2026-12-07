@@ -21,7 +21,8 @@
  */
 
 $authSrc = file_get_contents(dirname(__DIR__, 2) . '/lib/auth.php');
-$htmlSrc = file_get_contents(dirname(__DIR__, 2) . '/lib/html_utility.php');
+require_once dirname(__DIR__, 2) . '/lib/functions.php';
+require_once dirname(__DIR__, 2) . '/lib/html_utility.php';
 
 test('the referer redirect is validated before it is emitted', function () use ($authSrc) {
 	$start = strpos($authSrc, 'function auth_login_redirect(');
@@ -39,18 +40,19 @@ test('the referer redirect is validated before it is emitted', function () use (
 	expect($validate)->toBeLessThan($emit);
 });
 
-test('validate_redirect_url enforces same-host and rejects off-site targets', function () use ($htmlSrc) {
-	$start = strpos($htmlSrc, 'function validate_redirect_url(');
-	expect($start)->not->toBeFalse();
-	$end   = strpos($htmlSrc, "\n}", $start);
-	expect($end)->not->toBeFalse();
-	$body  = substr($htmlSrc, $start, $end - $start);
+test('validate_redirect_url enforces same-host and rejects off-site targets', function () {
+	$server = $_SERVER;
 
-	// off-host rejection: compares the referer host to the server host and returns
-	// the default when they differ
-	expect($body)->toContain('$ref_host = parse_url($url, PHP_URL_HOST)');
-	expect($body)->toContain('$ref_host === $srv_host');
-	// protocol-relative and newline/header-injection rejection
-	expect($body)->toContain("strpos(\$url, '//') === 0");
-	expect($body)->toContain("preg_match('/[\\r\\n]/', \$url)");
+	try {
+		$_SERVER['SERVER_NAME'] = 'monitor.example:8080';
+
+		// the server's own host keeps only its local path and query
+		expect(validate_redirect_url('https://monitor.example/cacti/graph.php?id=1', '/cacti/'))->toBe('/cacti/graph.php?id=1');
+		// an off-host, protocol-relative or header-splitting target falls back
+		expect(validate_redirect_url('https://evil.example/cacti/', '/cacti/'))->toBe('/cacti/');
+		expect(validate_redirect_url('//evil.example/cacti/', '/cacti/'))->toBe('/cacti/');
+		expect(validate_redirect_url("/cacti/\r\nLocation: https://evil.example/", '/cacti/'))->toBe('/cacti/');
+	} finally {
+		$_SERVER = $server;
+	}
 });
