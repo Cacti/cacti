@@ -218,14 +218,21 @@ $dsn      = "mysql:host=$host;port=$port;charset=utf8mb4";
 $admin    = new \PDO($dsn, $user, $password, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
 $name     = 'cacti_test_signin_' . preg_replace('/\W/', '', $case) . '_' . getmypid();
 
-$admin->exec("CREATE DATABASE `$name`");
+// A database name can't be a bound parameter, so the throwaway name is checked
+// against a strict pattern before it's used as an identifier.
+if (!preg_match('/^cacti_test_signin_\w{1,40}_\d{1,10}$/', $name)) {
+	fwrite(STDERR, "Unexpected test database name\n");
+	exit(2);
+}
+
+$admin->exec("CREATE DATABASE `$name`"); // NOSONAR - identifier checked above
 
 register_shutdown_function(static function () use ($admin, $name) : void {
 	if (isset($GLOBALS['probe_report'])) {
 		($GLOBALS['probe_report'])();
 	}
 
-	$admin->exec("DROP DATABASE IF EXISTS `$name`");
+	$admin->exec("DROP DATABASE IF EXISTS `$name`"); // NOSONAR - identifier checked above
 });
 
 $cnn = new \PDO("$dsn;dbname=$name", $user, $password, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_SILENT]);
