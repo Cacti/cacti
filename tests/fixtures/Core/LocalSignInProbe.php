@@ -18,7 +18,7 @@
  * tables, and prints the outcome as JSON. Each case runs in its own process,
  * because the No Authentication case may end the request.
  *
- *   php LocalSignInProbe.php messages|verifies|lockout|ldap|noauth
+ *   php LocalSignInProbe.php messages|verifies|lockout|ldap|csrf_secret|noauth
  *
  * PROCESS_DB_HOST, PROCESS_DB_PORT, PROCESS_DB_USER and PROCESS_DB_PASSWORD
  * name a disposable server whose account can create databases.
@@ -66,6 +66,19 @@ foreach (['cacti_password_decoy_hash', 'auth_ldap_search_account_failed', 'auth_
 if ($case === 'ldap') {
 	$functions[] = 'ldap_login_process';
 	$functions[] = 'domains_login_process';
+}
+
+/* The form token secret: csrf_startup() and what it calls, unchanged. */
+if ($case === 'csrf_secret') {
+	$csrf_source = file_get_contents($root . '/include/csrf.php');
+
+	preg_match_all('/^function (csrf_startup|cacti_csrf_\w+)\(/m', $csrf_source, $csrf_functions);
+
+	foreach ($csrf_functions[1] as $function) {
+		\cacti_fixture_source_function($root . '/include/csrf.php', $function, __NAMESPACE__);
+	}
+
+	\cacti_fixture_source_function($root . '/include/vendor/csrf/csrf-magic.php', 'csrf_generate_secret', __NAMESPACE__);
 }
 
 foreach ($functions as $function) {
@@ -144,6 +157,14 @@ function get_auth_realms($login = false) {
 }
 
 function admin_email($subject, $message) {
+}
+
+function csrf_conf($key, $value) {
+	$GLOBALS['probe_csrf'][$key] = $value;
+}
+
+function csrf_internal_hash($secret, $value) {
+	return hash_hmac('sha1', $value, $secret);
 }
 
 function html_escape($string) {
@@ -338,6 +359,67 @@ switch ($case) {
 					(str_contains($message, 'configuration error') ? ':configuration error' : '');
 			}
 		}
+
+		break;
+	case 'csrf_secret':
+		/* One web request: returns the secret csrf_startup() configured. */
+		$request = static function () : string {
+			$GLOBALS['probe_csrf'] = [];
+			$_SESSION              = [];
+
+			csrf_startup();
+
+			return (string) ($GLOBALS['probe_csrf']['secret'] ?? '');
+		};
+
+		$config['is_web']           = true;
+		$config['connection']       = 'online';
+		$config['cacti_db_version'] = '1.2.31';
+		define('CACTI_VERSION', '1.2.31');
+
+		$first  = $request();
+		$second = $request();
+		$stored = read_config_option('csrf_secret');
+
+		set_config_option('csrf_secret', '5829483104da972116dde2a1e1e444d52df679c0');
+		$replaced        = $request();
+		$replaced_stored = read_config_option('csrf_secret');
+
+		$config['cacti_db_version'] = 'new_install';
+		\db_execute_prepared('DELETE FROM settings WHERE name = ?', ['csrf_secret']);
+		$pending        = $request();
+		$pending_stored = read_config_option('csrf_secret');
+
+		/* a packager-managed file outside the document root */
+		$config['cacti_db_version'] = '1.2.31';
+		$config['base_path']        = $root;
+		$packaged                   = sys_get_temp_dir() . '/cacti-probe-csrf-' . getmypid();
+		$config['path_csrf_secret'] = $packaged;
+
+		file_put_contents($packaged, '<?php $secret = "5829483104da972116dde2a1e1e444d52df679c0";' . "\n");
+		$from_shipped_file = $request();
+
+		file_put_contents($packaged, str_repeat('7', 64) . "\n");
+		$from_own_file = $request();
+
+		unlink($packaged);
+		$from_missing_file = $request();
+
+		/* a request that read a stale value does not replace a secret another request stored */
+		$kept = read_config_option('csrf_secret');
+		$cas  = function_exists(__NAMESPACE__ . '\\cacti_csrf_create_install_secret') ? cacti_csrf_create_install_secret('') : '';
+
+		$result = [
+			'random secret'     => (bool) preg_match('/^[0-9a-f]{64}$/', $first),
+			'stored'            => $first !== '' && $stored === $first,
+			'same next request' => $second === $first,
+			'invalid replaced'  => strlen($replaced) === 64 && $replaced !== $first && $replaced_stored === $replaced,
+			'install pending'   => strlen($pending) === 64 && $pending_stored === '',
+			'shipped file'      => strlen($from_shipped_file) === 64 && $from_shipped_file === read_config_option('csrf_secret'),
+			'packaged file'     => $from_own_file === str_repeat('7', 64),
+			'missing file'      => strlen($from_missing_file) === 64 && $from_missing_file === $kept,
+			'stored kept'       => strlen($kept) === 64 && $cas === $kept && read_config_option('csrf_secret') === $kept,
+		];
 
 		break;
 	case 'noauth':

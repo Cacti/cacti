@@ -139,6 +139,49 @@ check_logout_everywhere() {
     signed_in here || fail 'Logging out everywhere ended the session that asked for it'
 }
 
+# csrf_token_secret <secret> <session id> <token>: print the hash that signed the token with this secret, if any
+csrf_token_secret() {
+    CSRF_SECRET=$1 php -r '
+        [$sid, $token] = array_slice($argv, 1);
+        [$type, $value] = explode(":", explode(";", $token)[0], 2) + ["", ""];
+        [$hash, $time] = explode(",", $value, 2) + ["", ""];
+        foreach (["sha1", "sha256"] as $algo) {
+            $secret = getenv("CSRF_SECRET");
+            if ($type === "sid" && hash_equals(hash_hmac($algo, hash_hmac($algo, "$time:$sid", $secret), $secret), $hash)) {
+                echo $algo;
+            }
+        }' "$2" "$3"
+}
+
+# Form tokens are signed with a secret of this install, not a value shipped
+# with Cacti or one that can be fetched over HTTP.
+check_csrf_secret() {
+    rm -f "$tmp/csrf.cookies"
+    fetch csrf index.php >/dev/null
+    fetch csrf index.php >/dev/null
+    local sid csrf_token shipped=include/vendor/csrf/csrf-secret.php
+    sid=$(awk '$6 == "Cacti" {print $7}' "$tmp/csrf.cookies")
+    csrf_token=$(token)
+    [[ -n $sid && $csrf_token == sid:* ]] || fail "No session token on the sign-in page ($csrf_token)"
+    if [[ -f $shipped ]] && [[ -n $(csrf_token_secret "$(cat "$shipped")" "$sid" "$csrf_token") ]]; then
+        fail "Form tokens are signed with $shipped"
+    fi
+    # Values once shipped in that file, which an older installer could copy into a packaged secret file
+    for value in 5829483104da972116dde2a1e1e444d52df679c0 beb40b5dfd338db7b70095452841717a80ad0bdc; do
+        [[ -z $(csrf_token_secret "$value" "$sid" "$csrf_token") ]] || fail 'Form tokens are signed with a secret once shipped with Cacti'
+    done
+    if [[ $(fetch csrf "$shipped") == 200 ]] && [[ -n $(csrf_token_secret "$(cat "$tmp/body")" "$sid" "$csrf_token") ]]; then
+        fail 'The form token secret can be fetched over HTTP'
+    fi
+    # Without a packager-managed secret file the install keeps its own secret in settings.
+    if ! grep -q '^\$path_csrf_secret' include/config.php; then
+        local secret
+        secret=$(setting csrf_secret)
+        (( ${#secret} >= 32 )) || fail 'No per-install CSRF secret was stored'
+        [[ -n $(csrf_token_secret "$secret" "$sid" "$csrf_token") ]] || fail 'Form tokens are not signed with the stored secret'
+    fi
+}
+
 # ldap_attempts <user> <realm> <count>: fail to sign in that many times and print failed_attempts
 ldap_attempts() {
     for ((attempt = 0; attempt < $3; attempt++)); do
@@ -218,7 +261,7 @@ check_ldap_lockout() {
     signed_in ldap || fail 'A domain user could not sign in with the right password'
 }
 
-for check in "${@:-guest noauth group_policy ldap_lockout}"; do
+for check in "${@:-guest noauth group_policy csrf_secret ldap_lockout}"; do
     for name in $check; do
         "check_$name"
         echo "Passed $name"

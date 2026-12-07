@@ -85,6 +85,20 @@ test('only a rejected user password counts toward an LDAP or domain account lock
 	]);
 })->skip($no_database, $why);
 
+test('an install without a stored form token secret creates and keeps its own random secret', function () {
+	expect(sign_in_probe('LocalSignInProbe.php', 'csrf_secret'))->toBe([
+		'random secret'     => true,
+		'stored'            => true,
+		'same next request' => true,
+		'invalid replaced'  => true,
+		'install pending'   => true,
+		'shipped file'      => true,
+		'packaged file'     => true,
+		'missing file'      => true,
+		'stored kept'       => true,
+	]);
+})->skip($no_database, $why);
+
 test('a legacy No Authentication setting moves to local sign-in without signing anyone in', function () {
 	$result = sign_in_probe('LocalSignInProbe.php', 'noauth');
 
