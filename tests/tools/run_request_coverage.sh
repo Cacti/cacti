@@ -37,6 +37,16 @@ run_command_probe() {
 	fi
 }
 
+# Run an individual Pest test when its changed-path expression matches.
+run_pest_probe() {
+	local test=$1 pattern=$2
+	shift 2
+	if [[ -f "$test" ]] && grep -Eq "$pattern" <<< "$changed_paths"; then
+		CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" XDEBUG_MODE=coverage php -d memory_limit=2G "$@" \
+			include/vendor/bin/pest --configuration=tests/phpunit.xml "$test"
+	fi
+}
+
 # Each probe group is a file in request_coverage.d, so a change adds a file
 # there instead of a line here. A group names the changed paths that must reach
 # it in "# dispatch:" lines, which test_request_coverage_dispatch.py verifies.

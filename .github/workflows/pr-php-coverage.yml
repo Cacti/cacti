@@ -78,6 +78,8 @@ jobs:
       - name: Exercise unit and integration contracts with statement coverage
         env:
           XDEBUG_MODE: coverage
+          # The process registry contracts create and drop their own database on the service above.
+          CACTI_PROCESS_TEST_DSN: mysql:host=127.0.0.1;port=3306
         run: include/vendor/bin/pest --configuration=phpunit-changed.xml --testsuite=Unit,Integration --coverage-clover=coverage-changed.xml
       - name: Exercise applicable browser and database contracts
         env:

@@ -44,6 +44,7 @@ def probes_run(changed, shell_probes, php_probes):
         php = tools / 'php'
         php.write_text('#!' + shutil.which('bash') + '\n'
                        'for script in "$@"; do [[ -f "$script" ]] && break; done\n'
+                       'if [[ "$*" == *include/vendor/bin/pest* ]]; then script="${!#}"; fi\n'
                        'printf "%s\\n" "${script##*/}" >> "$CACTI_PR_RAW_COVERAGE/probes"\n')
         php.chmod(0o700)
         env = dict(os.environ, PATH=str(tools))
@@ -89,7 +90,7 @@ def group_probes(group):
     to a file, so a probe whose output a group discards is still seen.
     """
     listing = ('run_probe() { printf "%s\\n" "$1" >> "$PROBE_LOG"; }; run_php_probe() { run_probe "$1"; }; '
-               'run_command_probe() { run_probe "$1"; }; source "$1"')
+               'run_command_probe() { run_probe "$1"; }; run_pest_probe() { run_probe "$1"; }; source "$1"')
     with tempfile.TemporaryDirectory() as temporary:
         log = Path(temporary) / 'probes'
         log.touch()
@@ -107,8 +108,23 @@ class RequestDispatchTest(unittest.TestCase):
     def test_queue_change_runs_the_queue_probe_without_ripgrep(self):
         self.dispatch('cli/queue_worker.php', 'queue')
 
-    def test_html_change_runs_the_browser_probe(self):
-        self.dispatch('lib/html.php', 'accessibility')
+    def test_html_change_runs_the_browser_and_card_markup_probes(self):
+        self.dispatch('lib/html.php', ['accessibility', 'CardWidgetMarkup.php'])
+
+    def test_card_markup_fixture_change_runs_its_probe(self):
+        self.dispatch('tests/fixtures/Core/CardWidgetMarkup.php', 'CardWidgetMarkup.php')
+
+    def test_form_helper_change_runs_the_browser_and_escaping_probes(self):
+        self.dispatch('lib/html_form.php', ['accessibility', 'SecretFieldSaveMatrix.php', 'FormHelperEscaping.php', 'SelectedItemsCoverage.php'])
+        self.dispatch('tests/fixtures/Core/FormHelperEscaping.php', 'FormHelperEscaping.php')
+
+    def test_locale_change_runs_the_document_shell_probe(self):
+        self.dispatch('include/global_languages.php', 'document_direction_probe.php')
+
+    def test_page_request_id_change_runs_its_probe(self):
+        for path in ['vdef.php', 'tests/fixtures/Core/PageRequestIdOutput.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'PageRequestIdOutput.php')
 
     def test_documentation_change_runs_no_request_probe(self):
         self.dispatch('README.md', None)
@@ -125,25 +141,74 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, expected)
 
     def test_graph_change_runs_the_native_graph_probe(self):
-        self.dispatch('lib/rrd.php', 'FallbackSourceIdentity.php')
+        self.dispatch('lib/rrd.php', ['FallbackSourceIdentity.php', 'TickFraction.php'])
+
+    def test_graph_item_change_runs_the_tick_fraction_probe(self):
+        for path in ['lib/rrd_graph_item.php', 'tests/fixtures/Core/Rrd/TickFraction.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'TickFraction.php')
 
     def test_device_change_runs_the_collector_notification_probe(self):
-        self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php'])
+        self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php', 'data-query'])
 
     def test_ui_messages_run_their_rendering_probes(self):
         self.dispatch('link.php', 'ExternalLinkMessage.php')
-        self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'MessageFormatting.php'])
+        self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'PluginSetupConfigScope.php', 'MessageFormatting.php'])
+
+    def test_host_change_runs_the_reindex_command_probe(self):
+        self.dispatch('host.php', ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php'])
+        self.dispatch('tests/fixtures/Core/HostReindexCommand.php', 'HostReindexCommand.php')
+
+    def test_plugin_page_change_runs_the_setup_scope_probe(self):
+        self.dispatch('plugins.php', ['accessibility', 'PluginSetupConfigScope.php', 'MessageFormatting.php'])
+        self.dispatch('tests/fixtures/Core/PluginSetupConfigScope.php', 'PluginSetupConfigScope.php')
 
     def test_account_change_runs_the_native_audit_probe(self):
         self.dispatch('lib/functions.php', ['ScriptSubstitutionMatrix.php', 'ReportMessageDelivery.php', 'MessageFormatting.php', 'UserAdministrationAuditCoverage.php', 'graph_group_probe.php'])
 
+    def test_user_and_group_page_change_runs_the_hardening_probe(self):
+        for path in ['auth_profile.php', 'tests/fixtures/UsersGroupsPageProbe.php', 'tests/fixtures/UserPasswordSessionProbe.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'UsersGroupsHardeningCoverage.php')
+
     def test_auth_change_runs_the_native_auth_probe(self):
-        self.dispatch('lib/auth.php', 'BoundaryContracts.php')
+        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php', 'CopiedUserPasswordTest.php'])
 
     def test_script_server_change_runs_the_log_masking_probe(self):
-        for path in ['script_server.php', 'lib/poller.php', 'tests/fixtures/ScriptServerLogMaskingCoverage.php']:
+        for path, expected in [
+                ('script_server.php', ['ScriptServerLogMaskingCoverage.php', 'work', 'standalone']),
+                ('lib/poller.php', ['CollectorResourceContentsTest.php', 'ResourceCacheRetryMariaDbTest.php', 'ScriptServerLogMaskingCoverage.php', 'data-query']),
+                ('tests/fixtures/ScriptServerLogMaskingCoverage.php', ['ScriptServerLogMaskingCoverage.php']),
+                ('tests/fixtures/Core/ScriptServerRequestLoop.php', ['work', 'standalone'])]:
             with self.subTest(path=path):
-                self.dispatch(path, 'ScriptServerLogMaskingCoverage.php')
+                self.dispatch(path, expected)
+
+    def test_data_query_change_runs_the_mariadb_coverage(self):
+        for path, expected in [
+                ('lib/data_query.php', ['MessageFormatting.php', 'data-query']),
+                ('poller_commands.php', ['data-query']),
+                ('tests/integration/DataQueryReindexTest.php', ['data-query']),
+                ('lib/data_query_extra.php', [])]:
+            with self.subTest(path=path):
+                self.dispatch(path, expected)
+
+    def test_advanced_ping_change_runs_the_lost_probe_fixture(self):
+        for path in ['scripts/ss_fping.php', 'tests/fixtures/SsFpingLostProbeCoverage.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'SsFpingLostProbeCoverage.php')
+
+    def test_session_change_runs_the_session_cleanup_fixture(self):
+        for path in ['include/session.php', 'tests/fixtures/DbSessionCleanCoverage.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'DbSessionCleanCoverage.php')
+
+    def test_dsstats_change_runs_the_hourly_rollup_fixture(self):
+        for path in ['poller_dsstats.php', 'tests/fixtures/DsstatsHourlyRollupCoverage.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'DsstatsHourlyRollupCoverage.php')
+
+    def test_export_page_change_runs_the_selected_items_probe(self):
+        self.dispatch('automation_snmp.php', ['SelectedItemsCoverage.php', 'PageRequestIdOutput.php'])
 
     def test_two_factor_change_runs_the_guard_fixture(self):
         self.dispatch('auth_2fa.php', 'ConstantTimeGuardMatrix.php')
@@ -162,9 +227,103 @@ class RequestDispatchTest(unittest.TestCase):
     def test_package_import_change_runs_the_diff_boundary_probe(self):
         self.dispatch('tests/fixtures/Core/PackageDiffBoundary.php', 'PackageDiffBoundary.php')
 
+    def test_automation_rule_change_runs_every_field_check_scenario(self):
+        # the stub records a probe's last argument, which is the scenario here
+        scenarios = ['fields', 'graph-sensitive', 'graph-invalid', 'tree-sensitive', 'tree-invalid']
+        self.dispatch('lib/api_automation.php', ['MessageFormatting.php'] + scenarios)
+        self.dispatch('automation_tree_rules.php', ['SelectedItemsCoverage.php'] + scenarios)
+
+    def test_secret_field_change_runs_the_save_fixture(self):
+        for path, expected in [
+                ('settings.php', ['MessageFormatting.php', 'SecretFieldSaveMatrix.php']),
+                ('pollers.php', ['MessageFormatting.php', 'SecretFieldSaveMatrix.php']),
+                ('tests/fixtures/Core/SecretFieldSaveMatrix.php', ['SecretFieldSaveMatrix.php'])]:
+            with self.subTest(path=path):
+                self.dispatch(path, expected)
     def dispatch(self, changed, expected):
-        self.assertEqual(probes_run(changed, SHELL_PROBES, PHP_PROBES),
-                         expected if isinstance(expected, list) else [expected] if expected else [])
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            repository = root / 'repo'
+            repository.mkdir()
+            tools = root / 'tools'
+            tools.mkdir()
+            for command in ['git', 'bash', 'grep', 'mkdir']:
+                (tools / command).symlink_to(shutil.which(command))
+            php = tools / 'php'
+            php.write_text('#!' + shutil.which('bash') + '\n'
+                           'script="${!#}"\n'
+                           'if [[ "$*" == *include/vendor/bin/pest* ]]; then script="${!#}"; fi\n'
+                       'printf "%s\\n" "${script##*/}" >> "$CACTI_PR_RAW_COVERAGE/probes"\n')
+            php.chmod(0o700)
+            env = dict(os.environ, PATH=str(tools))
+
+            def git(*arguments):
+                return subprocess.check_output(
+                    ['git', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null',
+                     '-c', 'user.name=Coverage fixture', '-c', 'user.email=fixture@example.invalid',
+                     *arguments], cwd=repository, env=env, text=True).strip()
+
+            git('init', '--quiet')
+            (repository / 'README.md').write_text('fixture\n')
+            for name, script in [('queue', 'queue/run.sh'), ('accessibility', 'accessibility-coverage.sh'),
+                                 ('installer', 'installer-coverage.sh')]:
+                path = repository / 'tests/e2e' / script
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('printf "%s\\n" ' + name + ' >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
+            for script in ['Core/Auth/BoundaryContracts.php', 'Core/Rrd/FallbackSourceIdentity.php', 'Core/Rrd/TickFraction.php',
+                           'UserAdministrationAuditCoverage.php', 'UsersGroupsHardeningCoverage.php', 'Core/ScriptSubstitutionMatrix.php', 'Core/ReportMessageDelivery.php', 'Core/DeviceCollectorMessages.php',
+                           'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/HostReindexCommand.php', 'Core/TrustedActionMessages.php',
+                           'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
+                           'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
+                           'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
+                           'Core/SecretFieldSaveMatrix.php',
+                           'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
+                           'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
+                           'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
+                           'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
+                           'Core/SelectedItemsCoverage.php', 'DbSessionCleanCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
+                path = repository / 'tests/fixtures' / script
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('<?php // dispatch fixture\n')
+            runner = repository / 'tests/tools/run_data_query_coverage.sh'
+            runner.parent.mkdir(parents=True, exist_ok=True)
+            runner.write_text('printf "%s\\n" data-query >> "$1/probes"\n')
+            probe = repository / 'tests/Unit/fixtures/graph_group_probe.php'
+            probe.parent.mkdir(parents=True, exist_ok=True)
+            probe.write_text('<?php // dispatch fixture\n')
+            probe = repository / 'tests/Unit/fixtures/document_direction_probe.php'
+            probe.write_text('<?php // dispatch fixture\n')
+            helper = repository / 'tests/Helpers/RequestCoverage.php'
+            helper.parent.mkdir(parents=True, exist_ok=True)
+            helper.write_text('<?php // request coverage fixture\n')
+            pest = repository / 'include/vendor/bin/pest'
+            pest.parent.mkdir(parents=True, exist_ok=True)
+            pest.write_text('''<?php
+if (in_array('tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php', $argv, true)) {
+    file_put_contents(getenv('CACTI_PR_COVERAGE_OUTPUT') . '/probes', "CollectorResourceContentsTest.php\\n", FILE_APPEND);
+}
+''')
+            for test in ['tests/Unit/Security/Auth/CopiedUserPasswordTest.php',
+                         'tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php',
+                         'tests/integration/ResourceCacheRetryMariaDbTest.php']:
+                fixture = repository / test
+                fixture.parent.mkdir(parents=True, exist_ok=True)
+                fixture.write_text('<?php // dispatch fixture\n')
+            git('add', '.')
+            git('commit', '--quiet', '-m', 'fixture base')
+            base = git('rev-parse', 'HEAD')
+            path = repository / changed
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('changed fixture\n')
+            git('add', '.')
+            git('commit', '--quiet', '-m', 'fixture change')
+            output = root / 'coverage'
+            runner = Path(__file__).with_name('run_request_coverage.sh').resolve()
+            subprocess.run(['bash', str(runner)], cwd=repository, env=dict(
+                env, BASE_COMMIT=base, CACTI_PR_COVERAGE_OUTPUT=str(output)), check=True)
+            probe = output / 'probes'
+            self.assertEqual(probe.read_text().splitlines() if probe.exists() else [],
+                             expected if isinstance(expected, list) else [expected] if expected else [])
 
 
 class ProbeGroupTest(unittest.TestCase):

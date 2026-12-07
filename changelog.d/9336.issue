@@ -1,0 +1,1 @@
+Attach alert graph images on PHP 8.6, where mailer() threw a ValueError checking image data as a file path
