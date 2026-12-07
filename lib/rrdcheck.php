@@ -367,10 +367,8 @@ function do_rrdcheck(int $thread_id = 1) : void {
 							$dsses += cacti_sizeof($data_source_names);
 							$first  = false;
 						} else {
-							$parts = explode(':', $line);
-							$data  = explode(' ', trim($parts[1]));
-
-							foreach ($data as $index=>$number) {
+							// a line that is not a data row yields null and is not counted
+							foreach (rrdcheck_fetch_row_values($line) ?? [] as $index=>$number) {
 								if ($index == 0) {
 									// only onetime for each row
 									$lines_24++;
@@ -506,6 +504,26 @@ function do_rrdcheck(int $thread_id = 1) : void {
 		set_config_option('rrdcheck_total_rrds_' . $type . '_' . $thread_id, $rrd_files);
 		set_config_option('rrdcheck_total_dsses_' . $type . '_' . $thread_id, $total_dsses);
 	}
+}
+
+/**
+ * rrdcheck_fetch_row_values - returns the values of one 'timestamp: value value ...'
+ * data line of rrdtool fetch output.  Any other line, such as an 'ERROR: ...'
+ * message or a line without a value field, is not a data row and yields null,
+ * so it is neither counted as a row nor scanned for NaN values.
+ *
+ * @param string $line A trimmed line of rrdtool fetch output after the header
+ *
+ * @return list<string>|null The values in data source order, or null for a non-data line
+ */
+function rrdcheck_fetch_row_values(string $line) : ?array {
+	$parts = explode(':', $line, 2);
+
+	if (!isset($parts[1]) || !is_numeric(trim($parts[0]))) {
+		return null;
+	}
+
+	return explode(' ', trim($parts[1]));
 }
 
 /**
@@ -1119,7 +1137,7 @@ function rrdcheck_kill_running_processes() : void {
 	}
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing rrdcheck %s PID %d due to another due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'BOOST');
 
@@ -1141,6 +1159,8 @@ function rrdcheck_kill_running_processes() : void {
  */
 function rrdcheck_processes_running($type) : int {
 	$sub_type = rrdcheck_get_subtype($type);
+
+	cacti_process_registry_retire_expired_foreign('rrdcheck', $sub_type);
 
 	$running = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM processes
