@@ -1,0 +1,50 @@
+name: Installer selection e2e
+on:
+  pull_request:
+    branches: ['1.2.31']
+    paths:
+      - '.github/workflows/installer-selection-e2e.yml'
+      - 'install/install.js'
+      - 'include/layout.js'
+      - 'tests/e2e/installer-selection.spec.js'
+      - 'tests/e2e/playwright.config.js'
+      - 'tests/e2e/package.json'
+      - 'tests/e2e/package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer-selection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122
+        with:
+          php-version: '8.1'
+          coverage: none
+      - uses: actions/setup-node@60edb5dd545a775178f52524783378180af0d1f8  # v4.0.2
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: tests/e2e/package-lock.json
+      - name: Install E2E dependencies
+        run: npm ci
+        working-directory: tests/e2e
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: tests/e2e
+      - name: Run the installer select-all spec
+        run: npm run test:installer
+        working-directory: tests/e2e
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08  # v4.6.0
+        with:
+          name: playwright-installer-artifacts
+          path: tests/e2e/test-results
+          if-no-files-found: ignore
