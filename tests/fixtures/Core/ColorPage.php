@@ -45,10 +45,6 @@ function isrv(string $name) : bool {
 	return isset($_REQUEST[$name]);
 }
 
-function _(string $text) : string {
-	return $text;
-}
-
 function gnrv(string $name, mixed $default = '') : mixed {
 	return $_REQUEST[$name] ?? $default;
 }

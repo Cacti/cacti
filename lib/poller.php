@@ -1573,14 +1573,28 @@ function cache_in_path(string $path, string $type, bool $recursive = true) : voi
 	}
 
 	if (is_dir($path)) {
-		$curr_md5      = md5sum_path($path, $recursive);
+		$curr_md5 = md5sum_path($path, $recursive);
+
+		if ($curr_md5 === false) {
+			return;
+		}
+
 		$settings_path = "md5dirsum_$type";
 		$last_md5      = read_config_option($settings_path);
+		$last_md5      = is_string($last_md5) ? $last_md5 : '';
 
 		if (empty($last_md5) || $last_md5 != $curr_md5) {
 			cacti_log('Type:' . $type . ', Path:' . $path . ', Last MD5:' . $last_md5 . ', Curr MD5:' . $curr_md5, false, 'REPLICATE', POLLER_VERBOSITY_MEDIUM);
 			cacti_log("NOTE: Detecting Resource Change.  Updating Resource Cache for '$path'", false, 'REPLICATE');
-			update_db_from_path($path, $type, $recursive);
+
+			/**
+			 * An entry whose save fails is logged and skipped, and the marker is
+			 * held back so the next scan retries it.  The retry is cheap: files
+			 * whose cached checksum already matches are not written again.
+			 */
+			if (!update_db_from_path($path, $type, $recursive)) {
+				return;
+			}
 		}
 
 		set_config_option($settings_path, $curr_md5);
@@ -1643,16 +1657,20 @@ function cache_in_path(string $path, string $type, bool $recursive = true) : voi
  * @param string $type      The patch types being cached
  * @param bool   $recursive Should the path be scanned recursively
  *
- * @return void
+ * @return bool False when an entry must be retried on the next scan.
  */
-function update_db_from_path(string $path, string $type, bool $recursive = true) : void {
+function update_db_from_path(string $path, string $type, bool $recursive = true) : bool {
 	$excluded_extensions = ['tar', 'gz', 'zip', 'tgz', 'ttf', 'z', 'exe', 'pack', 'swp', 'swo'];
 
 	if (is_dir($path)) {
 		$pobject = dir($path);
+		$success = true;
 
+		// md5sum_path() leaves a directory it cannot open out of the checksum, so skip it here too.
 		if ($pobject === false) {
-			return;
+			cacti_log("WARNING: Unable to open directory '$path' for the resource cache", false, 'REPLICATE');
+
+			return true;
 		}
 
 		while (($entry = $pobject->read()) !== false) {
@@ -1660,8 +1678,8 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 				$spath = ltrim(trim(str_replace(CACTI_PATH_BASE, '', $path), '/ \\') . '/' . $entry, '/ \\');
 
 				if (is_dir($path . DIRECTORY_SEPARATOR . $entry)) {
-					if ($recursive) {
-						update_db_from_path($path . DIRECTORY_SEPARATOR . $entry, $type, $recursive);
+					if ($recursive && !update_db_from_path($path . DIRECTORY_SEPARATOR . $entry, $type, true)) {
+						$success = false;
 					}
 				} elseif (basename($spath) == 'config.php' && !str_contains($path, 'plugins')) {
 					// Don't cache Cacti's config.php
@@ -1682,29 +1700,16 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 						continue;
 					}
 
-					$entry_path = $path . DIRECTORY_SEPARATOR . $entry;
-					$attributes = fileperms($entry_path);
-					$attributes = empty($attributes) ? 33188 : $attributes;
-
-					$save         = [];
-					$save['path'] = $spath;
-					$save['id']   = db_fetch_cell_prepared('SELECT id
-						FROM poller_resource_cache
-						WHERE `path` = ?',
-						[$save['path']]);
-
-					$save['resource_type'] = $type;
-					$save['md5sum']        = md5_file($entry_path);
-					$save['update_time']   = date('Y-m-d H:i:s');
-					$save['attributes']    = $attributes;
-					$save['contents']      = base64_encode((string) file_get_contents($entry_path));
-
-					sql_save($save, 'poller_resource_cache');
+					if (!poller_cache_resource_file($path . DIRECTORY_SEPARATOR . $entry, $spath, $type)) {
+						$success = false;
+					}
 				}
 			}
 		}
 
 		$pobject->close();
+
+		return $success;
 	} else {
 		if (!should_ignore_from_replication($path)) {
 			$pathinfo = pathinfo($path);
@@ -1719,27 +1724,70 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 			if (array_search($extension, $excluded_extensions, true) === false) {
 				$spath = ltrim(trim(str_replace(CACTI_PATH_BASE, '', $path), '/ \\'), '/ \\');
 
-				$attributes = fileperms($path);
-				$attributes = empty($attributes) ? 33188 : $attributes;
-
-				$save         = [];
-				$save['path'] = $spath;
-
-				$save['id']   = db_fetch_cell_prepared('SELECT id
-					FROM poller_resource_cache
-					WHERE `path` = ?',
-					[$save['path']]);
-
-				$save['resource_type'] = $type;
-				$save['md5sum']        = md5_file($path);
-				$save['update_time']   = date('Y-m-d H:i:s');
-				$save['attributes']    = $attributes;
-				$save['contents']      = base64_encode((string) file_get_contents($path));
-
-				sql_save($save, 'poller_resource_cache');
+				return poller_cache_resource_file($path, $spath, $type);
 			}
 		}
 	}
+
+	return true;
+}
+
+/**
+ * Store one resource and its checksum from the same read.
+ *
+ * An entry that is not readable is logged and skipped.  md5sum_path() leaves
+ * it out of the directory checksum too, so it is cached once the checksum
+ * changes when it becomes readable.  A row whose checksum and permissions
+ * already match is not written again.
+ *
+ * @return bool False when the entry must be retried on the next scan.
+ */
+function poller_cache_resource_file(string $path, string $relative_path, string $type) : bool {
+	if (!is_readable($path)) {
+		cacti_log("WARNING: Unable to read '$path' into the resource cache", false, 'REPLICATE');
+
+		return true;
+	}
+
+	$contents = file_get_contents($path);
+
+	if ($contents === false) {
+		cacti_log("WARNING: Unable to read '$path' into the resource cache", false, 'REPLICATE');
+
+		return false;
+	}
+
+	$md5sum = md5($contents); // NOSONAR: change-detection checksum of the file contents, not a security control
+
+	$attributes = fileperms($path) ?: 33188;
+
+	$cached = db_fetch_row_prepared('SELECT md5sum, attributes
+		FROM poller_resource_cache
+		WHERE `path` = ?',
+		[$relative_path]);
+
+	if (is_array($cached) && isset($cached['md5sum']) && $cached['md5sum'] === $md5sum && (int) $cached['attributes'] === $attributes) {
+		return true;
+	}
+
+	$saved = db_execute_prepared('INSERT INTO poller_resource_cache
+		(resource_type, md5sum, `path`, update_time, contents, attributes)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE resource_type = VALUES(resource_type), md5sum = VALUES(md5sum),
+			update_time = VALUES(update_time), contents = VALUES(contents), attributes = VALUES(attributes)', [
+		$type,
+		$md5sum,
+		$relative_path,
+		date('Y-m-d H:i:s'),
+		base64_encode($contents),
+		$attributes,
+	], true) !== false;
+
+	if (!$saved) {
+		cacti_log("WARNING: Unable to save '$path' into the resource cache", false, 'REPLICATE');
+	}
+
+	return $saved;
 }
 
 /**
@@ -1747,8 +1795,8 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
  * remote database.  Check PHP files for errors before placing
  * them on the remote pollers file system.
  *
- * @param string $type The path type being cached
- * @param array  $path The path to store the contents
+ * @param string                               $type The path type being cached
+ * @param array{path: string, recursive: bool} $path The path to store the contents
  *
  * @return void
  */
@@ -1756,20 +1804,26 @@ function resource_cache_out(string $type, array $path) : void {
 	global $remote_db_cnn_id;
 
 	$settings_path = "md5dirsum_$type";
-	// Cast before it reaches cacti_escapeshellcmd()'s string parameter; read_config_option() can return null on a fresh install.
-	$php_path      = (string) read_config_option('path_php_binary');
+	$php_path      = read_config_option('path_php_binary');
+	$php_path      = is_string($php_path) ? $php_path : '';
 	$last_md5      = read_config_option($settings_path);
 	$curr_md5      = md5sum_path($path['path'], $path['recursive']);
 
 	if (empty($last_md5) || $last_md5 != $curr_md5) {
+		/** @var list<array{id: int|numeric-string, path: string|null, md5sum: string|null, attributes: int|numeric-string|null}>|false $entries */
 		$entries = db_fetch_assoc_prepared('SELECT id, `path`, md5sum, attributes
 			FROM poller_resource_cache
 			WHERE resource_type = ?',
 			[$type], true, $remote_db_cnn_id);
 
-		if (cacti_sizeof($entries)) {
+		if (is_array($entries)) {
 			foreach ($entries as $e) {
-				if (should_ignore_from_replication($e['path'])) {
+				if ($e['path'] === null || $e['path'] === '' || should_ignore_from_replication($e['path'])) {
+					continue;
+				}
+
+				// Earlier releases stored unreadable source files with an empty checksum and no contents.
+				if ($e['md5sum'] === null || $e['md5sum'] === '') {
 					continue;
 				}
 
@@ -1789,14 +1843,21 @@ function resource_cache_out(string $type, array $path) : void {
 				if (is_dir(dirname($mypath))) {
 					if ($md5sum != $e['md5sum'] && $e['path'] != 'include/config.php') {
 						// If for some reason, the attributes are empty, assume 0644
-						$attributes = empty($e['attributes']) ? 33188 : $e['attributes'];
+						$attributes = empty($e['attributes']) ? 33188 : (int) $e['attributes'];
 
 						$extension = substr((string) strrchr($e['path'], '.'), 1);
 						$exit      = -1;
-						$contents  = base64_decode(db_fetch_cell_prepared('SELECT contents
+						$encoded   = db_fetch_cell_prepared('SELECT contents
 							FROM poller_resource_cache
 							WHERE id = ?',
-							[$e['id']], '', true, $remote_db_cnn_id), true);
+							[$e['id']], '', true, $remote_db_cnn_id);
+						$contents = is_string($encoded) ? base64_decode($encoded, true) : false;
+
+						if ($contents === false || md5($contents) !== $e['md5sum']) {
+							cacti_log("WARNING: Unable to verify cached contents for '$mypath'", false, 'REPLICATE');
+
+							continue;
+						}
 
 						// if the file type is PHP check syntax
 						if ($extension == 'php' && $contents != '') {
@@ -1839,7 +1900,7 @@ function resource_cache_out(string $type, array $path) : void {
 										}
 									} else {
 										cacti_log("ERROR: PHP Source File '$mypath' from Cache has an error while checking syntax ($exit) while executing: '$php_path -l $tmpfile'", false, 'REPLICATE');
-										cacti_log("ERROR: PHP Source File '$mypath'': " . str_replace("\n", ' ', str_replace("\t", ' ', $output)), false, 'REPLICATE');
+										cacti_log("ERROR: PHP Source File '$mypath'': " . str_replace("\n", ' ', str_replace("\t", ' ', (string) $output)), false, 'REPLICATE');
 									}
 
 									unlink($tmpfile);
@@ -1879,9 +1940,9 @@ function resource_cache_out(string $type, array $path) : void {
  * @param string $path      The path to check for the md5sum
  * @param bool   $recursive The path should be verified recursively
  *
- * @return mixed
+ * @return string|false
  */
-function md5sum_path(string $path, bool $recursive = true) : mixed {
+function md5sum_path(string $path, bool $recursive = true) : string|false {
 	if (!is_dir($path)) {
 		return false;
 	}
@@ -1910,15 +1971,29 @@ function md5sum_path(string $path, bool $recursive = true) : mixed {
 				continue;
 			}
 
-			if (is_dir($path . DIRECTORY_SEPARATOR . $entry) && $recursive) {
-				$filemd5s[] = md5sum_path($path . DIRECTORY_SEPARATOR . $entry, $recursive);
-			} elseif (is_dir($path . DIRECTORY_SEPARATOR . $entry)) {
-				// Ignore directories who are not recursive
-			} elseif (is_readable($path . DIRECTORY_SEPARATOR . $entry)) {
-				$filemd5s[] = md5_file($path . DIRECTORY_SEPARATOR . $entry);
+			$entry_path = $path . DIRECTORY_SEPARATOR . $entry;
+
+			// An entry that cannot be read is logged and left out of the checksum, so it cannot stop the rest of the tree from replicating.
+			if (is_dir($entry_path)) {
+				if (!$recursive) {
+					continue;
+				}
+				$hash = md5sum_path($entry_path, true);
+			} elseif (is_readable($entry_path)) {
+				$hash = md5_file($entry_path);
 			} else {
-				cacti_log('WARNING: Unable to read file \'' . $path . DIRECTORY_SEPARATOR . $entry . '\' into Cacti resource cache.', false, 'REPLICATE');
+				cacti_log("WARNING: Unable to read file '$entry_path' into Cacti resource cache.", false, 'REPLICATE');
+
+				continue;
 			}
+
+			if ($hash === false) {
+				cacti_log("WARNING: Unable to calculate resource checksum for '$entry_path'.", false, 'REPLICATE');
+
+				continue;
+			}
+
+			$filemd5s[] = $hash;
 		}
 	}
 
@@ -2120,6 +2195,89 @@ function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false
 }
 
 /**
+ * Copy the built-in tables that use unfiltered reads and full replacement.
+ * Core tables belong to the full sync only. Preserve the order within each group.
+ */
+function replicate_out_full_tables(mixed $db_conn, string $class, int $remote_poller_id) : void {
+	$table_groups = [
+		'all' => [
+			'automation_graph_rule_items',
+			'automation_graph_rules',
+			'automation_match_rule_items',
+			'automation_snmp',
+			'automation_snmp_items',
+			'automation_templates',
+			'automation_tree_rule_items',
+			'automation_tree_rules',
+			'data_input',
+			'host_template',
+			'host_template_graph',
+			'host_template_snmp_query',
+			'snmp_query',
+			'data_input_fields',
+			'poller',
+			'version'
+		],
+		'plugins' => [
+			'plugin_config',
+			'plugin_hooks',
+			'plugin_realms'
+		],
+		'auth' => [
+			'user_auth',
+			'user_auth_group',
+			'user_auth_group_members',
+			'user_auth_group_perms',
+			'user_auth_group_realm',
+			'user_auth_perms',
+			'user_auth_realm',
+			'user_auth_row_cache',
+			'login_providers'
+		]
+	];
+
+	foreach ($table_groups as $group => $tables) {
+		if ($class !== 'all' && $class !== $group) {
+			continue;
+		}
+
+		foreach ($tables as $table) {
+			$data = db_fetch_assoc('SELECT * FROM ' . $table);
+
+			if (!is_array($data)) {
+				cacti_log('WARNING: Unable to read ' . $table . ', not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+				continue;
+			}
+
+			// A successful empty read clears the remote table.
+			replicate_out_table($db_conn, $data, $table, $remote_poller_id);
+		}
+	}
+}
+
+/**
+ * Copy one of a collector's own tables, read with a query filtered on its
+ * poller id.  A failed read is logged and leaves the collector's rows
+ * untouched, so it cannot stop the tables after it from synchronizing.
+ *
+ * @return bool Whether the read succeeded and the table was copied.
+ */
+function replicate_out_filtered_table(mixed $db_conn, string $table, int $remote_poller_id, string $sql, bool $truncate = true, mixed $exclude = false) : bool {
+	$data = db_fetch_assoc_prepared($sql, [$remote_poller_id]);
+
+	if (!is_array($data)) {
+		cacti_log('WARNING: Unable to read ' . $table . ', not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+		return false;
+	}
+
+	replicate_out_table($db_conn, $data, $table, $remote_poller_id, $truncate, $exclude);
+
+	return true;
+}
+
+/**
  * replicate_out - this function sends table changes from the resource
  * cache to the remote database.  This happens as a result of a full
  * sync within Cacti.
@@ -2161,163 +2319,52 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 		replicate_table_to_poller($rcnn_id, $data, 'settings');
 	}
 
-	// Core tables
-	if ($class == 'all') {
-		$data = db_fetch_assoc('SELECT * FROM automation_graph_rule_items');
-		replicate_out_table($rcnn_id, $data, 'automation_graph_rule_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_graph_rules');
-		replicate_out_table($rcnn_id, $data, 'automation_graph_rules', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_match_rule_items');
-		replicate_out_table($rcnn_id, $data, 'automation_match_rule_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_snmp');
-		replicate_out_table($rcnn_id, $data, 'automation_snmp', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_snmp_items');
-		replicate_out_table($rcnn_id, $data, 'automation_snmp_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_templates');
-		replicate_out_table($rcnn_id, $data, 'automation_templates', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_tree_rule_items');
-		replicate_out_table($rcnn_id, $data, 'automation_tree_rule_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_tree_rules');
-		replicate_out_table($rcnn_id, $data, 'automation_tree_rules', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM data_input');
-		replicate_out_table($rcnn_id, $data, 'data_input', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM host_template');
-		replicate_out_table($rcnn_id, $data, 'host_template', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM host_template_graph');
-		replicate_out_table($rcnn_id, $data, 'host_template_graph', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM host_template_snmp_query');
-		replicate_out_table($rcnn_id, $data, 'host_template_snmp_query', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM snmp_query');
-		replicate_out_table($rcnn_id, $data, 'snmp_query', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM data_input_fields');
-		replicate_out_table($rcnn_id, $data, 'data_input_fields', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM poller');
-		replicate_out_table($rcnn_id, $data, 'poller', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM version');
-		replicate_out_table($rcnn_id, $data, 'version', $remote_poller_id);
-	}
-
-	// Plugin tables
-	if ($class == 'all' || $class == 'plugins') {
-		$data = db_fetch_assoc('SELECT * FROM plugin_config');
-		replicate_out_table($rcnn_id, $data, 'plugin_config', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM plugin_hooks');
-		replicate_out_table($rcnn_id, $data, 'plugin_hooks', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM plugin_realms');
-		replicate_out_table($rcnn_id, $data, 'plugin_realms', $remote_poller_id);
-	}
-
-	// Auth tables
-	if ($class == 'all' || $class == 'auth') {
-		$data = db_fetch_assoc('SELECT * FROM user_auth');
-		replicate_out_table($rcnn_id, $data, 'user_auth', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group_members');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group_members', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group_perms');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group_perms', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group_realm');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group_realm', $remote_poller_id);
-
-		// an empty result truncates the collector's table, so never treat a failed read as one
-		$data = db_fetch_assoc('SELECT * FROM user_auth_perms');
-
-		if (is_array($data)) {
-			replicate_out_table($rcnn_id, $data, 'user_auth_perms', $remote_poller_id);
-		} else {
-			cacti_log('WARNING: Unable to read user_auth_perms, not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
-		}
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_realm');
-		replicate_out_table($rcnn_id, $data, 'user_auth_realm', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_row_cache');
-		replicate_out_table($rcnn_id, $data, 'user_auth_row_cache', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM login_providers');
-		replicate_out_table($rcnn_id, $data, 'login_providers', $remote_poller_id);
-	}
+	replicate_out_full_tables($rcnn_id, $class, $remote_poller_id);
 
 	if ($class == 'all' || $class == 'data') {
-		$data = db_fetch_assoc_prepared('SELECT hsq.*
+		replicate_out_filtered_table($rcnn_id, 'host_snmp_query', $remote_poller_id, 'SELECT hsq.*
 			FROM host_snmp_query AS hsq
 			INNER JOIN host AS h
 			ON h.id=hsq.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_snmp_query', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT pc.*
+		replicate_out_filtered_table($rcnn_id, 'poller_command', $remote_poller_id, 'SELECT pc.*
 			FROM poller_command AS pc
-			WHERE pc.poller_id = ?',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'poller_command', $remote_poller_id);
+			WHERE pc.poller_id = ?');
 
-		$data = db_fetch_assoc_prepared('SELECT h.*
+		replicate_out_filtered_table($rcnn_id, 'host', $remote_poller_id, 'SELECT h.*
 			FROM host AS h
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT h.*
+		replicate_out_filtered_table($rcnn_id, 'host_errors', $remote_poller_id, 'SELECT h.*
 			FROM host_errors AS h
-			WHERE h.poller_id = ?',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_errors', $remote_poller_id);
+			WHERE h.poller_id = ?');
 
-		$data = db_fetch_assoc_prepared('SELECT hsc.*
+		replicate_out_filtered_table($rcnn_id, 'host_snmp_cache', $remote_poller_id, 'SELECT hsc.*
 			FROM host_snmp_cache AS hsc
 			INNER JOIN host AS h
 			ON h.id=hsc.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_snmp_cache', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT hvc.*
+		replicate_out_filtered_table($rcnn_id, 'host_value_cache', $remote_poller_id, 'SELECT hvc.*
 			FROM host_value_cache AS hvc
 			INNER JOIN host AS h
 			ON h.id = hvc.host_id
 			WHERE h.poller_id = ?
 			AND h.deleted = ""
 			UNION
-			SELECT 0, "dummy", 0, 30, NOW()',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_value_cache', $remote_poller_id);
+			SELECT 0, "dummy", 0, 30, NOW()');
 
 		// Special class of 'update' for the table following tables 'poller_reindex', 'poller_item'
-		$data = db_fetch_assoc_prepared('SELECT pri.*
+		replicate_out_filtered_table($rcnn_id, 'poller_reindex', $remote_poller_id, 'SELECT pri.*
 			FROM poller_reindex AS pri
 			INNER JOIN host AS h
 			ON h.id=pri.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'poller_reindex', $remote_poller_id, false, ['assert_value']);
+			AND h.deleted = ""', false, ['assert_value']);
 
 		// Since we are doing an update, remove stale data
 		db_execute('DELETE pr
@@ -2327,14 +2374,12 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			AND pr.data_query_id = hsq.snmp_query_id
 			WHERE hsq.host_id IS NULL', false, $rcnn_id);
 
-		$data = db_fetch_assoc_prepared('SELECT pi.*
+		$poller_items = replicate_out_filtered_table($rcnn_id, 'poller_item', $remote_poller_id, 'SELECT pi.*
 			FROM poller_item AS pi
-			WHERE pi.poller_id = ?',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'poller_item', $remote_poller_id, false, ['last_updated']);
+			WHERE pi.poller_id = ?', false, ['last_updated']);
 
-		// Remove anything not updated recently
-		$time = db_fetch_cell('SELECT MAX(UNIX_TIMESTAMP(last_updated)) FROM poller_item', '', false, $rcnn_id);
+		// Remove anything not updated recently, unless the items were not copied at all
+		$time = $poller_items ? db_fetch_cell('SELECT MAX(UNIX_TIMESTAMP(last_updated)) FROM poller_item', '', false, $rcnn_id) : false;
 
 		if (!empty($time)) {
 			// You must update the last_updated locally
@@ -2350,58 +2395,48 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 				[date('Y-m-d H:i:s', $time)], false, $rcnn_id);
 		}
 
-		$data = db_fetch_assoc_prepared('SELECT dl.*
+		replicate_out_filtered_table($rcnn_id, 'data_local', $remote_poller_id, 'SELECT dl.*
 			FROM data_local AS dl
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_local', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT gl.*
+		replicate_out_filtered_table($rcnn_id, 'graph_local', $remote_poller_id, 'SELECT gl.*
 			FROM graph_local AS gl
 			INNER JOIN host AS h
 			ON h.id=gl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'graph_local', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT dtd.*
+		replicate_out_filtered_table($rcnn_id, 'data_template_data', $remote_poller_id, 'SELECT dtd.*
 			FROM data_template_data AS dtd
 			INNER JOIN data_local AS dl
 			ON dtd.local_data_id=dl.id
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_template_data', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT dtr.*
+		replicate_out_filtered_table($rcnn_id, 'data_template_rrd', $remote_poller_id, 'SELECT dtr.*
 			FROM data_template_rrd AS dtr
 			INNER JOIN data_local AS dl
 			ON dtr.local_data_id=dl.id
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_template_rrd', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT gti.*
+		replicate_out_filtered_table($rcnn_id, 'graph_templates_item', $remote_poller_id, 'SELECT gti.*
 			FROM graph_templates_item AS gti
 			INNER JOIN graph_local AS gl
 			ON gti.local_graph_id=gl.id
 			INNER JOIN host AS h
 			ON h.id=gl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'graph_templates_item', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT did.*
+		replicate_out_filtered_table($rcnn_id, 'data_input_data', $remote_poller_id, 'SELECT did.*
 			FROM data_input_data AS did
 			INNER JOIN data_template_data AS dtd
 			ON did.data_template_data_id=dtd.id
@@ -2410,9 +2445,7 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_input_data', $remote_poller_id);
+			AND h.deleted = ""');
 	}
 
 	if ($class == 'all') {
