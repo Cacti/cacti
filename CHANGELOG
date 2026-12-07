@@ -48,6 +48,7 @@ Backported changes
 -security: Discard the old session when a form token fails, and validate the final post-sign-in redirect
 -security: Require POST for user group permission policy changes and return accounts Cacti cannot change the password of to their saved page
 -security: End the account's other database sessions when a user chooses to log out everywhere, as 1.2.x does
+-security: Count only rejected LDAP and domain passwords toward the account lockout, not an unreachable directory or a failed directory search, as 1.2.x does
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting

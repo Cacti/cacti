@@ -18,7 +18,7 @@
  * tables, and prints the outcome as JSON. Each case runs in its own process,
  * because the No Authentication case may end the request.
  *
- *   php LocalSignInProbe.php messages|verifies|lockout|noauth
+ *   php LocalSignInProbe.php messages|verifies|lockout|ldap|noauth
  *
  * PROCESS_DB_HOST, PROCESS_DB_PORT, PROCESS_DB_USER and PROCESS_DB_PASSWORD
  * name a disposable server whose account can create databases.
@@ -57,8 +57,15 @@ $functions = [
 	'check_reset_no_authentication',
 ];
 
-if (str_contains(file_get_contents($root . '/lib/auth.php'), "\nfunction cacti_password_decoy_hash(")) {
-	$functions[] = 'cacti_password_decoy_hash';
+foreach (['cacti_password_decoy_hash', 'auth_ldap_search_account_failed', 'auth_ldap_search_account_rejected'] as $function) {
+	if (str_contains(file_get_contents($root . '/lib/auth.php'), "\nfunction $function(")) {
+		$functions[] = $function;
+	}
+}
+
+if ($case === 'ldap') {
+	$functions[] = 'ldap_login_process';
+	$functions[] = 'domains_login_process';
 }
 
 foreach ($functions as $function) {
@@ -109,6 +116,38 @@ function validate_redirect_url($url, $default = 'index.php') {
 
 function get_client_addr() {
 	return '192.0.2.1';
+}
+
+/* The directory replies the ldap case scripts: [search response, bind response]. */
+function cacti_ldap_search_dn($username) {
+	return $GLOBALS['probe_ldap'][0];
+}
+
+function cacti_ldap_auth($username, $password, $dn) {
+	return $GLOBALS['probe_ldap'][1];
+}
+
+function domains_ldap_search_dn($username, $realm) {
+	return $GLOBALS['probe_ldap'][0];
+}
+
+function domains_ldap_auth($username, $password, $dn, $realm) {
+	return $GLOBALS['probe_ldap'][1];
+}
+
+function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = []) {
+	return $_REQUEST[$name] ?? '';
+}
+
+function get_auth_realms($login = false) {
+	return [0 => ['name' => 'Local'], 1001 => ['name' => 'probe']];
+}
+
+function admin_email($subject, $message) {
+}
+
+function html_escape($string) {
+	return htmlspecialchars((string) $string, ENT_QUOTES, 'UTF-8');
 }
 
 function cacti_table_ddl(string $sql, string $table) : string {
@@ -173,6 +212,7 @@ $sql = file_get_contents($root . '/cacti.sql');
 
 $cnn->exec(cacti_table_ddl($sql, 'user_auth'));
 $cnn->exec(cacti_table_ddl($sql, 'settings'));
+$cnn->exec(cacti_table_ddl($sql, 'user_log'));
 
 $database_hostname = $host;
 $database_port     = $port;
@@ -244,6 +284,59 @@ switch ($case) {
 				'message'   => $outcome['message'],
 				'locked'    => $row['locked'],
 			];
+		}
+
+		break;
+	case 'ldap':
+		set_config_option('secpass_lockfailed', '3');
+		set_config_option('secpass_unlocktime', '1440');
+
+		$found    = ['error_num' => 0, 'error_text' => '', 'dn' => 'uid=probe'];
+		$rejected = ['error_num' => 1, 'error_text' => 'Invalid credentials', 'dn' => ''];
+
+		foreach ([
+			'unreachable directory'    => [['error_num' => 9, 'error_text' => 'Unable to connect', 'dn' => ''], $found],
+			'directory timeout'        => [['error_num' => 10, 'error_text' => 'Timeout', 'dn' => ''], $found],
+			'search account rejected'  => [$rejected, $found],
+			'search account missing'   => [['error_num' => 16, 'error_text' => 'Specific DN and Password required', 'dn' => ''], $found],
+			'user not in directory'    => [['error_num' => 14, 'error_text' => 'Unable to find users DN', 'dn' => ''], $found],
+			'no domain configuration'  => [false, $found],
+			'password rejected'        => [$found, $rejected],
+		] as $label => $replies) {
+			$GLOBALS['probe_ldap'] = $replies;
+
+			foreach (['ldap' => 3, 'domain' => 1001] as $source => $realm) {
+				if ($source === 'ldap' && $replies[0] === false) {
+					continue;
+				}
+
+				$username = 'probe-' . $source;
+
+				\db_execute_prepared('DELETE FROM user_auth WHERE username = ?', [$username]);
+				\db_execute_prepared('INSERT INTO user_auth (username, password, realm, enabled) VALUES (?, "", ?, "on")', [$username, $realm]);
+
+				$message = '';
+
+				for ($attempt = 0; $attempt < 3; $attempt++) {
+					$error     = false;
+					$error_msg = '';
+
+					$_REQUEST = ['login_password' => 'any-password', 'realm' => $realm];
+
+					if ($source === 'ldap') {
+						ldap_login_process($username);
+					} else {
+						domains_login_process($username);
+					}
+
+					$message = $error_msg;
+				}
+
+				$row = \db_fetch_row_prepared('SELECT failed_attempts, `locked` FROM user_auth WHERE username = ?', [$username]);
+
+				$result["$source: $label"] = $row['failed_attempts'] . ':' . ($row['locked'] == 'on' ? 'locked' : 'open') .
+					(str_contains($message, 'configuration error') ? ':configuration error' : '');
+			}
 		}
 
 		break;

@@ -6,8 +6,12 @@
 set -euo pipefail
 trap 'echo "Sign-in hardening check failed at line $LINENO" >&2' ERR
 base=${CACTI_TEST_URL:-http://127.0.0.1/cacti}
+fixtures=$(cd "$(dirname "$0")/../fixtures" && pwd)
 tmp=$(mktemp -d)
 sql() { mysql --batch --skip-column-names cacti -e "$1"; }
+# SQL that restore() runs, in order, to undo what a check set up
+cleanup=()
+ldap_pid=
 
 setting() { sql "SELECT value FROM settings WHERE name='$1'"; }
 saved_guest=$(setting guest_user)
@@ -25,6 +29,10 @@ restore() {
         sql "INSERT INTO user_auth_realm (realm_id,user_id) VALUES ($realm,3)"
     done
     sql "UPDATE user_auth SET password='$saved_admin_hash', must_change_password='$saved_admin_change' WHERE id=1"
+    for statement in "${cleanup[@]}"; do
+        sql "$statement"
+    done
+    [[ -z $ldap_pid ]] || kill "$ldap_pid"
     rm -rf "$tmp"
 }
 trap restore EXIT
@@ -39,6 +47,17 @@ fetch() {
 denied() { grep -q 'You are not permitted to access this section of Cacti' "$tmp/body"; }
 token() { sed -n 's/.*var csrfMagicToken = "\([^"]*\)";.*/\1/p' "$tmp/body" | head -1; }
 fail() { echo "$1" >&2; exit 1; }
+
+# keep_setting <name>: put the setting back as it was when the checks end
+keep_setting() {
+    if [[ $(sql "SELECT COUNT(*) FROM settings WHERE name='$1'") == 1 ]]; then
+        local value
+        value=$(setting "$1")
+        cleanup+=("REPLACE INTO settings (name,value) VALUES ('$1','${value//\'/\'\'}')")
+    else
+        cleanup+=("DELETE FROM settings WHERE name='$1'")
+    fi
+}
 
 # sign_in <session> <user> <password> [realm]: post the sign-in form
 sign_in() {
@@ -120,7 +139,86 @@ check_logout_everywhere() {
     signed_in here || fail 'Logging out everywhere ended the session that asked for it'
 }
 
-for check in "${@:-guest noauth group_policy}"; do
+# ldap_attempts <user> <realm> <count>: fail to sign in that many times and print failed_attempts
+ldap_attempts() {
+    for ((attempt = 0; attempt < $3; attempt++)); do
+        sign_in ldap "$1" "wrong-$attempt" "$2"
+        # a refused attempt shows the sign-in form again; anything else did not reach the sign-in code
+        grep -q 'login_username' "$tmp/body" || { echo "attempt $attempt did not return the sign-in form"; return; }
+    done
+    sql "SELECT CONCAT(failed_attempts, ':', IF(locked = 'on', 'locked', 'open')) FROM user_auth WHERE username='$1' AND realm=$2"
+}
+
+# ldap_fixture_user <user> <realm>: a directory account that may view graphs (realm 7)
+ldap_fixture_user() {
+    sql "INSERT INTO user_auth (username, password, realm, full_name, enabled) VALUES ('$1', '', $2, '$1', 'on')"
+    sql "INSERT INTO user_auth_realm (realm_id, user_id) SELECT 7, id FROM user_auth WHERE username='$1' AND realm=$2"
+    cleanup+=("DELETE FROM user_auth_realm WHERE user_id IN (SELECT id FROM user_auth WHERE username='$1' AND realm=$2)"
+        "DELETE FROM user_auth WHERE username='$1' AND realm=$2")
+}
+reset_attempts() { sql "UPDATE user_auth SET failed_attempts=0, lastfail=0, locked='' WHERE username='$1'"; }
+
+start_ldap_standin() {
+    standin_port=$(php -r '$s = stream_socket_server("tcp://127.0.0.1:0"); echo explode(":", stream_socket_get_name($s, false))[1];')
+    php "$fixtures/Core/LdapBindStandIn.php" "$standin_port" 300 directory-password &
+    ldap_pid=$!
+    for ((wait = 0; wait < 50; wait++)); do
+        php -r 'exit(@fsockopen("127.0.0.1", (int) $argv[1]) ? 0 : 1);' "$standin_port" && return
+        sleep 0.1
+    done
+    fail 'The LDAP stand-in did not start'
+}
+
+# A directory that cannot be reached, or that rejects the search account, does
+# not count toward a user's lockout. A rejected user password still does, and
+# the right one still signs in.
+check_ldap_lockout() {
+    local name closed_port
+    for name in auth_method secpass_lockfailed secpass_unlocktime ldap_server ldap_port ldap_port_ssl ldap_version \
+        ldap_encryption ldap_referrals ldap_mode ldap_dn ldap_search_base ldap_search_filter ldap_specific_dn \
+        ldap_specific_password ldap_group_require ldap_search_account_alert; do
+        keep_setting "$name"
+    done
+    # A port nothing listens on: the directory is unreachable.
+    closed_port=$(php -r '$s = stream_socket_server("tcp://127.0.0.1:0"); echo explode(":", stream_socket_get_name($s, false))[1];')
+    sql "REPLACE INTO settings (name,value) VALUES ('auth_method','3'), ('secpass_lockfailed','3'), ('secpass_unlocktime','1440'),
+        ('ldap_server','127.0.0.1'), ('ldap_port','$closed_port'), ('ldap_port_ssl','$closed_port'), ('ldap_version','3'),
+        ('ldap_encryption','0'), ('ldap_referrals','0'), ('ldap_mode','2'), ('ldap_dn','uid=<username>,dc=example,dc=test'),
+        ('ldap_search_base','dc=example,dc=test'), ('ldap_search_filter','(uid=<username>)'),
+        ('ldap_specific_dn','cn=search,dc=example,dc=test'), ('ldap_specific_password','search-account'), ('ldap_group_require','')"
+    ldap_fixture_user p5ldap 3
+    [[ $(ldap_attempts p5ldap 3 4) == 0:open ]] || fail 'Sign-in attempts while the LDAP directory was unreachable counted toward the lockout'
+
+    start_ldap_standin
+    sql "REPLACE INTO settings (name,value) VALUES ('ldap_port','$standin_port')"
+    [[ $(ldap_attempts p5ldap 3 4) == 0:open ]] || fail 'A rejected LDAP search account counted toward the user lockout'
+
+    sql "REPLACE INTO settings (name,value) VALUES ('ldap_mode','0')"
+    [[ $(ldap_attempts p5ldap 3 1) == 1:open ]] || fail 'A rejected LDAP password did not count toward the lockout'
+    reset_attempts p5ldap
+    sign_in ldap p5ldap directory-password 3
+    signed_in ldap || fail 'An LDAP user could not sign in with the right password'
+    [[ $(ldap_attempts p5ldap 3 3) == 3:locked ]] || fail 'Rejected LDAP passwords did not lock the account'
+
+    # The same rules for an LDAP domain.
+    sql "REPLACE INTO settings (name,value) VALUES ('auth_method','4')"
+    sql "INSERT INTO user_domains (domain_id, domain_name, type, enabled, user_id) VALUES (77, 'p5domain', 1, 'on', 0)"
+    sql "INSERT INTO user_domains_ldap (domain_id, server, port, port_ssl, proto_version, encryption, referrals, mode, dn,
+        group_require, group_dn, group_attrib, group_member_type, search_base, search_filter, specific_dn, specific_password)
+        VALUES (77, '127.0.0.1', $closed_port, $closed_port, 3, 0, 0, 2, 'uid=<username>,dc=example,dc=test', '', '', '', 1,
+        'dc=example,dc=test', '(uid=<username>)', 'cn=search,dc=example,dc=test', 'search-account')"
+    cleanup+=('DELETE FROM user_domains_ldap WHERE domain_id=77' 'DELETE FROM user_domains WHERE domain_id=77')
+    ldap_fixture_user p5dom 1077
+    [[ $(ldap_attempts p5dom 1077 4) == 0:open ]] || fail 'Sign-in attempts while the domain directory was unreachable counted toward the lockout'
+    sql "UPDATE user_domains_ldap SET port=$standin_port WHERE domain_id=77"
+    [[ $(ldap_attempts p5dom 1077 4) == 0:open ]] || fail 'A rejected domain search account counted toward the user lockout'
+    sql "UPDATE user_domains_ldap SET mode=0 WHERE domain_id=77"
+    [[ $(ldap_attempts p5dom 1077 1) == 1:open ]] || fail 'A rejected domain password did not count toward the lockout'
+    sign_in ldap p5dom directory-password 1077
+    signed_in ldap || fail 'A domain user could not sign in with the right password'
+}
+
+for check in "${@:-guest noauth group_policy ldap_lockout}"; do
     for name in $check; do
         "check_$name"
         echo "Passed $name"

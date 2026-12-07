@@ -67,6 +67,24 @@ test('an administrator lock survives a correct password while a failed-attempt l
 		->and($result['probe-expired-lock'])->toMatchArray(['signed_in' => true, 'locked' => '']);
 })->skip($no_database, $why);
 
+test('only a rejected user password counts toward an LDAP or domain account lockout', function () {
+	expect(sign_in_probe('LocalSignInProbe.php', 'ldap'))->toBe([
+		'ldap: unreachable directory'     => '0:open',
+		'domain: unreachable directory'   => '0:open',
+		'ldap: directory timeout'         => '0:open',
+		'domain: directory timeout'       => '0:open',
+		'ldap: search account rejected'   => '0:open:configuration error',
+		'domain: search account rejected' => '0:open:configuration error',
+		'ldap: search account missing'    => '0:open:configuration error',
+		'domain: search account missing'  => '0:open:configuration error',
+		'ldap: user not in directory'     => '0:open',
+		'domain: user not in directory'   => '0:open',
+		'domain: no domain configuration' => '0:open',
+		'ldap: password rejected'         => '3:locked',
+		'domain: password rejected'       => '3:locked',
+	]);
+})->skip($no_database, $why);
+
 test('a legacy No Authentication setting moves to local sign-in without signing anyone in', function () {
 	$result = sign_in_probe('LocalSignInProbe.php', 'noauth');
 
