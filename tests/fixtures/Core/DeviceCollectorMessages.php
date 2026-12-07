@@ -35,6 +35,10 @@ function poller_push_to_remote_db_connect(int $id, bool $poller = false) : mixed
 }
 
 function db_fetch_cell_prepared(string $sql, array $params, mixed ...$options) : int {
+	if (str_contains($sql, 'availability_method')) {
+		return in_array($params[0], $GLOBALS['stream_devices'] ?? [], true) ? AVAIL_STREAM : 2;
+	}
+
 	return str_contains($sql, 'COUNT(') ? 1 : 2;
 }
 
@@ -106,4 +110,26 @@ if ($GLOBALS['refreshed'] !== array_fill(0, 4, [17, 4]) || $GLOBALS['pushed'] !=
 	throw new RuntimeException('Remote failure interrupted the local device or data query update');
 }
 
+// A Stream Device moves itself to the Data Collector that receives its data, so Change Device Settings leaves it alone
+cacti_fixture_source_function($root . '/lib/api_device.php', 'api_device_is_stream', __NAMESPACE__);
+
+$GLOBALS['stream_devices'] = [17];
+$GLOBALS['heartbeats']     = [true];
+$GLOBALS['connections']    = [1];
+$GLOBALS['queries']        = [];
+$GLOBALS['pushed']         = [];
+$_SESSION                  = [];
+$fields_host_edit          = ['poller_id' => []];
+$_REQUEST                  = ['poller_id' => '2'];
+
+api_device_change_options([17, 18], ['t_poller_id' => true]);
+
+$updated = array_map(fn ($query) => $query[1][1], array_filter($GLOBALS['queries'], fn ($query) => str_contains($query[0], 'SET poller_id')));
+$kept    = $_SESSION[SESS_MESSAGES]['stream_poller_kept'] ?? [];
+
+if (array_values($updated) !== [18, 18] || $GLOBALS['pushed'] !== [17, 18] ||
+	($kept['message'] ?? null) !== '1 Stream Device(s) kept their Data Collector.  A Stream Device moves itself to the Data Collector that receives its data.' ||
+	($kept['level'] ?? null) !== MESSAGE_LEVEL_WARN) {
+	throw new RuntimeException('Change Device Settings moved a Stream Device or did not say it kept its Data Collector');
+}
 print "Device collector notifications passed\n";
