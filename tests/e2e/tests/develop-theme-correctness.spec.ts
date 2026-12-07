@@ -6,10 +6,13 @@ import { installThemeCss, collectThemeCoverage } from '../theme-css';
 import { textContrast } from '../text-contrast';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { registerSelectmenuThemeTests } = require('./selectmenu-theme-coverage');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { registerThemeStylesheetFixTests } = require('./theme-stylesheet-fixes-coverage');
 
 collectThemeCoverage();
 
 registerSelectmenuThemeTests(test, expect);
+registerThemeStylesheetFixTests(test, expect);
 
 // Sunrise paints its body over a radial glow whose color depends on where
 // text sits on the page, which textContrast refuses to guess. These fixtures
@@ -823,6 +826,54 @@ test('card sparkline takes its colours from the theme tokens and keeps its size 
 	});
 	expect(empty).toEqual({ box: 28, border: 'dashed' });
 	await expect(page.getByRole('img', { name: 'Latency' })).toHaveCount(2);
+});
+
+// Widgets added with card_ring(), card_donut(), card_boxplot(), card_columns(),
+// card_multiline(), card_waffle(), the card_stat() change indicator, the
+// distribution and mini bar severities and the --cc-series-* palette.
+test('card-widget stylesheet renders the extended chart widgets', async ({ page }) => {
+	const series = [1, 2, 3, 4, 5, 6].map(n => `s${n}`);
+	const all = (prefix: string, tokens: string[]) => tokens.map(token => `${prefix}--${token}`).join(' ');
+	const severities = ['up', 'warn', 'down', 'none'];
+	await page.setContent('<!DOCTYPE html><html><body style="width:320px">'
+		+ '<div class="ccCols" id="cols"><svg class="ccColsSvg" viewBox="0 0 100 28" preserveAspectRatio="none">'
+		+ `<rect class="ccColsBar ${all('ccColsBar', severities)}" x="5" y="1" width="20" height="13.5"></rect>`
+		+ '<line class="ccColsBase" x1="0" y1="14.5" x2="100" y2="14.5" vector-effect="non-scaling-stroke"></line>'
+		+ '</svg></div><div class="ccCols ccCols--empty" id="cols-empty"></div>'
+		+ '<div class="ccSpark"><svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none">'
+		+ `<polyline class="ccSparkLine ${all('ccSparkLine', series)}" points="0,26 100,2" fill="none"></polyline>`
+		+ '<polyline class="ccSparkLine ccSparkLine--s1" id="line-s1" points="0,2 100,26" fill="none"></polyline>'
+		+ '</svg></div>'
+		+ '<div class="ccDonut"><div class="ccDonutFigure"><svg class="ccDonutSvg" viewBox="0 0 100 100">'
+		+ '<circle class="ccDonutTrack" cx="50" cy="50" r="40" fill="none"></circle>'
+		+ `<circle class="ccDonutSeg ${all('ccDonutSeg', series)} ${all('ccDonutSeg', severities)}" cx="50" cy="50" r="40" fill="none" pathLength="100" stroke-dasharray="40 60"></circle>`
+		+ '</svg><div class="ccDonutText" id="donut-text"><span class="ccDonutValue">85%</span><span class="ccDonutSub">used</span></div></div>'
+		+ `<div class="ccStackLegend"><span><span class="ccStackChip ${all('ccStackChip', series)}"></span>series</span></div></div>`
+		+ `<div class="ccRing ${all('ccRing', ['up', 'warn', 'down'])}" id="ring" style="--cc-pct:42"><span class="ccRingValue">42%</span><span class="ccRingSub">CPU</span></div>`
+		+ '<div class="ccBox"><div class="ccBoxTrack">'
+		+ '<div class="ccBoxWhisker" style="left:5%;width:40%"></div>'
+		+ `<div class="ccBoxBody ${all('ccBoxBody', severities)}" style="left:10%;width:20%"></div>`
+		+ '<div class="ccBoxMedian" style="left:17.5%"></div></div></div>'
+		+ `<div class="ccWaffle" id="waffle"><span class="ccWaffleCell ${all('ccWaffleCell', severities)}"></span><span class="ccWaffleCell"></span></div>`
+		+ '<div class="ccStat"><span class="ccStatValue">12 ms</span><span class="ccStatLabel">Latency</span>'
+		+ `<span class="ccStatDelta ${all('ccStatDelta', ['up', 'down'])}">+8.0%</span></div>`
+		+ `<div class="ccDistRow"><span class="ccDistLabel">eth0</span><span class="ccDistTrack"><span class="ccDistFill ${all('ccDistFill', ['up', 'warn', 'down'])}" style="width:80%"></span></span><span class="ccDistValue">80</span></div>`
+		+ `<span class="ccMiniBar"><span class="ccMiniBarFill ${all('ccMiniBarFill', ['up', 'warn', 'down'])}" style="width:40%"></span></span>`
+		+ '</body></html>');
+	await installThemeCss(page, 'include/css/card-widgets.css');
+	expect(await page.locator('#line-s1').evaluate(element => getComputedStyle(element).stroke)).toBe('rgb(0, 114, 178)');
+	expect(await page.locator('.ccColsBase').evaluate(element => getComputedStyle(element).strokeWidth)).toBe('1px');
+	expect(await page.locator('#cols-empty').evaluate(element => getComputedStyle(element).borderBottomStyle)).toBe('dashed');
+	expect(await page.locator('#donut-text').evaluate(element => getComputedStyle(element).position)).toBe('absolute');
+	expect(await page.locator('#waffle').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(10);
+	const ring = await page.locator('#ring').evaluate(element => ({
+		width: element.getBoundingClientRect().width,
+		height: element.getBoundingClientRect().height,
+		fill: getComputedStyle(element, '::before').backgroundImage,
+	}));
+	expect(ring.width).toBe(96);
+	expect(ring.height).toBe(96);
+	expect(ring.fill).toContain('conic-gradient');
 });
 
 test('card controller keeps a live expand toggle made during a pending refresh', async ({ page }) => {

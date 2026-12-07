@@ -840,6 +840,18 @@ $settings['general'] = [
 		'description'   => __('When enabled, Cacti Automation will scan one network at a time not in Parallel.  This setting can be useful when your Cacti Web Servers have limited cores for performing Automation checks.'),
 		'default'       => '',
 	],
+	'automation_max_network_ips' => [
+		'friendly_name' => __('Maximum Addresses per Network'),
+		'description'   => __('The largest number of IP Addresses a single Automation Network may scan, summed over all of its Subnet Ranges.  Every address is held in a MEMORY table while the Network is scanned, so raising this value may also require raising the MySQL/MariaDB max_heap_table_size.'),
+		'method'        => 'textbox',
+		'default'       => '65536',
+		'max_length'    => '10',
+		'size'          => '10',
+		'constraints'   => [
+			fn () => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer.')),
+			fn () => new Assert\Range(min: 1, max: 16777216, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+		],
+	],
 	'automation_graphs_enabled' => [
 		'method'        => 'checkbox',
 		'friendly_name' => __('Enable Automatic Graph Creation'),
@@ -2504,7 +2516,8 @@ $settings['mail'] = [
 	'settings_oauth2_client_secret' => [
 		'friendly_name' => __('OAuth2 Client Secret'),
 		'description'   => __('Please enter OAuth secret'),
-		'method'        => 'textbox',
+		'method'        => 'textbox_password',
+		'noconfirm'     => true,
 		'max_length'    => 255,
 	],
 	'settings_oauth2_tenant_id' => [
@@ -2523,7 +2536,8 @@ $settings['mail'] = [
 	'settings_oauth2_refresh_token' => [
 		'friendly_name' => __('OAuth2 refresh token'),
 		'description'   => __('You can insert here OAuth2 refresh token directly, if you know it. Second option is retrieved from oauth2 provider. In this case set correct OAuth2 setting, save setting and open new browser tab or window and go to OAuth2 Redirect URI'),
-		'method'        => 'textbox',
+		'method'        => 'textbox_password',
+		'noconfirm'     => true,
 		'max_length'    => 255,
 	],
 	'settings_oauth2_host' => [

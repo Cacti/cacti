@@ -93,6 +93,10 @@ if (DIRECTORY_SEPARATOR != '\\') {
 	$STDERR = fopen('null', 'wb');
 }
 
+// A restart can leave rows behind for processes that ended with the old daemon.
+// Clear them now, while this process still has its database connection.
+cacti_process_registry_prune();
+
 print 'Starting Cacti Daemon ... ';
 
 if (!$foreground) {

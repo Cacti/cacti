@@ -671,6 +671,8 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 		$en    = '';
 		$query = $db_conn->prepare($sql);
 
+		$in_transaction = $db_conn instanceof PDO && $db_conn->inTransaction();
+
 		if (!empty($config['DEBUG_SQL_CMD'])) {
 			db_echo_sql('db_' . $execute_name . ' Memory [Before]: ' . memory_get_usage() . ' / ' . memory_get_peak_usage() . "\n");
 		}
@@ -684,9 +686,12 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 				$query->execute($params);
 			}
 		} catch (Exception $ex) {
-			$code      = $ex->getCode();
-			$en        = $code;
-			$errorinfo = [1 => $code, 2 => $ex->getMessage()];
+			$code = $ex->getCode();
+
+			// A PDOException's code is the SQLSTATE; the checks below want the
+			// MySQL error number, which it carries in errorInfo[1].
+			$en        = $ex instanceof PDOException ? ($ex->errorInfo[1] ?? $code) : $code;
+			$errorinfo = [1 => $en, 2 => $ex->getMessage()];
 		}
 
 		restore_error_handler();
@@ -753,11 +758,19 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 
 			unset($query);
 
-			if ($en == 2002 || $en == 2006) {
+			/*
+			 * Inside a transaction a deadlock has already rolled it back, and a
+			 * lost connection loses it.  PDO cannot tell yet, and a retry would
+			 * run the statement outside the transaction.  A lock wait timeout
+			 * can roll it back too, under innodb_rollback_on_timeout.  So inside
+			 * a transaction none of these is retried: fail, and leave the
+			 * rollback and any retry to the caller.
+			 */
+			if (($en == 2002 || $en == 2006) && !$in_transaction) {
 				$log = false;
 			}
 
-			if ($en == 1213 || $en == 1205 || $en == 1020) {
+			if (($en == 1213 || $en == 1205 || $en == 1020) && !$in_transaction) {
 				$errors++;
 
 				if ($errors > 30) {
@@ -780,7 +793,7 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 
 					$database_last_error = 'DB ' . $execute_name . ' Too Large!, Error ' . $en . ': ' . ($errorinfo[2] ?? '<no error>');
 				}
-			} elseif ($en == 2002 || $en == 2006) {
+			} elseif (($en == 2002 || $en == 2006) && !$in_transaction) {
 				$errors++;
 
 				syslog(LOG_WARNING, 'WARNING: The Cacti Database has gone away during a query.  Attempting to re-connect and query in 5 seconds.');
@@ -2531,10 +2544,13 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 	}
 
 	/*
-	 * db_execute_prepared() retries a deadlock or a lost connection when it
-	 * logs.  Inside a transaction the server has already rolled the
-	 * transaction back by then, so a retry would commit the remaining chunks
-	 * on their own.  Inside a transaction, fail instead and log here.
+	 * Outside a transaction db_execute_prepared() retries a deadlock, a lock
+	 * wait timeout, error 1020 or a lost connection itself.  Inside one it
+	 * does not: the server may already have rolled the transaction back, so a
+	 * retry would commit the remaining chunks on their own.  Either way the
+	 * first failed chunk stops the batch; inside a transaction the caller
+	 * rolls back, and the failure is logged here, with the table, instead of
+	 * by db_execute_prepared().
 	 */
 	$in_transaction = $db_conn instanceof PDO && $db_conn->inTransaction();
 

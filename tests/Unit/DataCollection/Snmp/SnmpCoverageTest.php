@@ -627,6 +627,17 @@ test('shared SNMP auth cache lifecycle', function () : void {
 	snmp_auth_cache_load();
 });
 
+test('the native session target carries an integer port and brackets an IPv6 agent', function () : void {
+	$target = static fn (string $host, mixed $port) : string => cacti_snmp_session($host, 'public', '2', port: $port)->info['hostname'];
+
+	expect($target('127.0.0.1', '1161'))->toBe('127.0.0.1:1161')
+		// a port that is not a number falls back to the default and never reaches the target
+		->and($target('127.0.0.1', '1161; x'))->toBe('127.0.0.1')
+		// ext-snmp reports a bracketed IPv6 agent with its udp6 transport and drops the default port
+		->and($target('2001:db8::1', '1161'))->toBe('udp6:[2001:db8::1]:1161')
+		->and($target('2001:db8::1', 'x'))->toBe('udp6:[2001:db8::1]');
+});
+
 test('binary-delegating session routes through the Net-SNMP command path', function () : void {
 	$host = getenv('CACTI_SNMP_COVERAGE_HOST') ?: '127.0.0.1';
 	$port = (int) (getenv('CACTI_SNMP_COVERAGE_PORT') ?: 21161);

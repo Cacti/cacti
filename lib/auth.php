@@ -568,11 +568,18 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 			return false;
 		}
 	} else {
-		// new user
+		try {
+			$password = $data_override['password'] ?? compat_password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
+		} catch (\Random\RandomException) {
+			cacti_log('ERROR: Cannot generate a secure placeholder password for user copy.', false, 'AUTH');
+
+			return false;
+		}
+
 		$user_auth['id']            = 0;
 		$user_auth['username']      = $new_user;
 		$user_auth['enabled']       = 'on';
-		$user_auth['password']      = mt_rand(100000, 10000000);
+		$user_auth['password']      = $password;
 		$user_auth['email_address'] = '';
 		$user_auth['realm']         = $new_realm;
 	}
@@ -4684,6 +4691,21 @@ function is_user_perms_valid(int $user_id) : bool {
 }
 
 /**
+ * A bcrypt hash of no account's password at the cost password_hash() uses by
+ * default on this PHP version (10, or 12 from PHP 8.4), for a check that
+ * must take as long as checking a real password.
+ *
+ * The cost is read from PASSWORD_BCRYPT_DEFAULT_COST rather than made by
+ * password_hash(), which would spend a second hash on every request that
+ * needs it; checking a hash costs what its cost field says.
+ *
+ * @return string
+ */
+function auth_throwaway_password_hash() : string {
+	return sprintf('$2y$%02d$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.', PASSWORD_BCRYPT_DEFAULT_COST);
+}
+
+/**
  * If the secure function exists, verify against that first.
  * If that checks fails or does not exist, check against older md5 version.
  * If the md5 function is missing, we will go with sha256.
@@ -5205,14 +5227,25 @@ function verify_2fa(int $user_id, string $code) : string {
 
 	$result = ['status' => 500, 'text' => __('Unknown error')];
 
-	if (!cacti_sizeof($current_user)) {
+	if (!is_array($current_user) || $current_user === []) {
 		$result['status'] = 404;
 		$result['text']   = __('ERROR: Unable to find user');
 	} else {
+		$username = $current_user['username'];
+		$realm    = (int) $current_user['realm'];
+
+		auth_checkclear_lockout($username, $realm);
+
+		if (auth_process_lockout_check($username, $realm)) {
+			return json_encode(['status' => 429, 'text' => __('Your account has been locked.  Please contact your Administrator.')]) ?: '';
+		}
+
 		$g       = new \Sonata\GoogleAuthenticator\GoogleAuthenticator();
 		$isValid = $g->checkCode($current_user['tfa_secret'], $code);
 
 		if (!$isValid) {
+			auth_process_lockout($username, $realm);
+
 			$result['status'] = 301;
 			$result['text']   = __('ERROR: Code was not verified, please try again');
 		} else {

@@ -251,7 +251,7 @@ function cacti_snmp_session(string $hostname, mixed $community, mixed $version, 
 	$timeout_us = (int) ($timeout_ms * 1000);
 
 	try {
-		$session = new CactiSnmpNativeSession($version, $hostname . ':' . (is_numeric($port) ? (int) $port : 161), ($version == 3 ? $auth_user : $community), $timeout_us, $retries);
+		$session = new CactiSnmpNativeSession($version, snmp_format_agent($hostname, is_numeric($port) ? (int) $port : 161), ($version == 3 ? $auth_user : $community), $timeout_us, $retries);
 	} catch (Throwable $e) {
 		return false;
 	}
@@ -382,7 +382,7 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 			' -v ' . $version .
 			' -t ' . $timeout_s .
 			' -r ' . $retries .
-			' ' . cacti_escapeshellarg_cmd($hostname, true, true) . ':' . $port .
+			' ' . snmp_format_target($hostname, $port) .
 			' ' . cacti_escapeshellarg($oid);
 
 		if (isset($_SESSION)) {
@@ -486,7 +486,7 @@ function cacti_snmp_get_raw(string $hostname, mixed $community, string $oid, mix
 			' -v ' . $version .
 			' -t ' . $timeout_s .
 			' -r ' . $retries .
-			' ' . cacti_escapeshellarg_cmd($hostname, true, true) . ':' . $port .
+			' ' . snmp_format_target($hostname, $port) .
 			' ' . cacti_escapeshellarg($oid);
 
 		if (isset($_SESSION)) {
@@ -586,7 +586,7 @@ function cacti_snmp_getnext(string $hostname, mixed $community, mixed $oid, mixe
 			' -v ' . $version .
 			' -t ' . $timeout_s .
 			' -r ' . $retries .
-			' ' . cacti_escapeshellarg_cmd($hostname, true, true) . ':' . $port .
+			' ' . snmp_format_target($hostname, $port) .
 			' ' . cacti_escapeshellarg($oid);
 
 		if (isset($_SESSION)) {
@@ -1020,6 +1020,15 @@ function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed 
 		return $snmp_array;
 	}
 
+	/* An empty OID is a caller error.  Net-SNMP rejects it as its own argument
+	 * with 'Unknown Object Identifier (Sub-id not found: (top) -> )', and a
+	 * shell command that dropped it would walk all of MIB-2 instead. */
+	if (trim((string) $oid) === '') {
+		cacti_log("WARNING: SNMP walk requested without an OID, Device:'$hostname'", false, 'SNMP', POLLER_VERBOSITY_HIGH);
+
+		return $snmp_array;
+	}
+
 	$path_snmpbulkwalk = read_config_option('path_snmpbulkwalk');
 
 	if (snmp_get_method('walk', $version, $context, $engineid, $value_output_format) == SNMP_METHOD_PHP) {
@@ -1104,7 +1113,7 @@ function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed 
 				' -r ' . $retries .
 				' -Cr' . $bulk_walk_size .
 				' ' . $oidCheck . ' ' .
-				cacti_escapeshellarg_cmd($hostname, true, true) . ':' . $port . ' ' .
+				snmp_format_target($hostname, $port) . ' ' .
 				cacti_escapeshellarg($oid);
 
 			if (isset($_SESSION)) {
@@ -1119,7 +1128,7 @@ function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed 
 				' -t ' . $timeout_s .
 				' -r ' . $retries .
 				' ' . $oidCheck . ' ' .
-				' ' . cacti_escapeshellarg_cmd($hostname, true, true) . ':' . $port .
+				' ' . snmp_format_target($hostname, $port) .
 				' ' . cacti_escapeshellarg($oid);
 
 			if (isset($_SESSION)) {
@@ -1602,7 +1611,15 @@ function snmp_format_agent($hostname, $port) {
 	/* A udp/tcp transport target carries its own host[:port]. Keep an explicit
 	 * port - [ipv6]:port or host:port - but append the configured non-default
 	 * port when the target omits one, matching the Net-SNMP binary path. */
-	if (preg_match('/^(udp6?|tcp6?):/i', $hostname)) {
+	if (preg_match('/^(udp6?|tcp6?):(.*)$/i', $hostname, $m)) {
+		$transport = $m[1];
+		$addr      = $m[2];
+		$addr_base = (strpos($addr, '%') !== false) ? explode('%', $addr, 2)[0] : $addr;
+
+		if (filter_var($addr_base, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			return $transport . ':[' . $addr . ']:' . (int) $port;
+		}
+
 		$has_port = preg_match('/\]:\d+$/', $hostname) ||
 			(strpos($hostname, ']') === false && preg_match('/:\d+$/', $hostname));
 
@@ -1619,7 +1636,9 @@ function snmp_format_agent($hostname, $port) {
 		return preg_match('/\]:\d+$/', $hostname) ? $hostname : $hostname . ':' . $port;
 	}
 
-	if (filter_var($hostname, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	$host_ip = (strpos($hostname, '%') !== false) ? explode('%', $hostname, 2)[0] : $hostname;
+
+	if (filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return '[' . $hostname . ']:' . $port;
 	}
 
@@ -1630,6 +1649,24 @@ function snmp_format_agent($hostname, $port) {
 	/* only an IPv6 literal needs bracketing; an IPv4 or DNS target with a
 	   non-default port is a plain host:port that net-snmp parses directly */
 	return $hostname . ':' . $port;
+}
+
+function snmp_format_target(string $hostname, int|string $port = 161) : string {
+	$hostname = trim($hostname);
+	$port     = (int) $port;
+
+	if (preg_match('/^(udp6?|tcp6?|unix):/i', $hostname)) {
+		return cacti_escapeshellarg(snmp_format_agent($hostname, $port));
+	}
+
+	$host_clean = trim($hostname, '[]');
+	$host_ip    = (strpos($host_clean, '%') !== false) ? explode('%', $host_clean, 2)[0] : $host_clean;
+
+	if (filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+		return cacti_escapeshellarg('udp6:[' . $host_clean . ']:' . $port);
+	}
+
+	return cacti_escapeshellarg_cmd($hostname, true, true) . ':' . $port;
 }
 
 /**

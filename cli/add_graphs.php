@@ -171,8 +171,10 @@ if (cacti_sizeof($parms)) {
 				}
 
 				foreach ($value as $item) {
-					if (!validate_is_regex($item)) {
-						print "ERROR: Regex specified '$item', is not a valid Regex!" . PHP_EOL;
+					$valid = validate_is_regex($item);
+
+					if ($valid !== true) {
+						print "ERROR: Regex specified '$item', is not a valid Regex: $valid" . PHP_EOL;
 
 						exit(1);
 					}
@@ -209,8 +211,10 @@ if (cacti_sizeof($parms)) {
 				}
 
 				foreach ($value as $item) {
-					if (!validate_is_regex($item)) {
-						print "ERROR: Exclude Regex specified '$item', is not a valid Regex!" . PHP_EOL;
+					$valid = validate_is_regex($item);
+
+					if ($valid !== true) {
+						print "ERROR: Exclude Regex specified '$item', is not a valid Regex: $valid" . PHP_EOL;
 
 						exit(1);
 					}
