@@ -46,6 +46,28 @@ test('a single worker includes Stream data sources without poller items', functi
 	expect($ids)->toBe([1, 2, 3]);
 });
 
+test('the step and data source count come from the data source, not its poller items', function () {
+	// Stream source 2 has a 60 second step, two data sources and no poller items
+	$this->pdo->exec('UPDATE data_template_data SET rrd_step = 300 WHERE local_data_id IN (1, 3)');
+	$this->pdo->exec('UPDATE data_template_data SET rrd_step = 60 WHERE local_data_id = 2');
+	$this->pdo->exec("INSERT INTO data_template_rrd (local_data_id, data_source_name) VALUES (2, 'other')");
+	$this->pdo->exec('UPDATE poller_item SET rrd_step = 30, rrd_num = 9 WHERE local_data_id = 1');
+
+	foreach ([1, 2] as $threads) {
+		$rows = [];
+
+		for ($thread = 1; $thread <= $threads; $thread++) {
+			foreach (get_rrdfile_names($thread, $threads) as $row) {
+				$rows[(int) $row['local_data_id']] = [(int) $row['rrd_step'], (int) $row['dsses']];
+			}
+		}
+
+		ksort($rows);
+
+		expect($rows)->toBe([1 => [300, 1], 2 => [60, 2], 3 => [300, 1]]);
+	}
+});
+
 test('parallel workers include Stream data sources without poller items', function () {
 	$ids = [];
 
