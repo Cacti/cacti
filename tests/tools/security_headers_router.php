@@ -32,7 +32,8 @@
  *   X-Cacti-Test-Peer:  <address>   -> $_SERVER['REMOTE_ADDR']
  *
  * Requests under /cacti/ are mapped onto the checkout so cookie paths match
- * the default $url_path. Never use this router outside the test harness. */
+ * the default $url_path, and only a fixed list of pages is served. Never use
+ * this router outside the test harness. */
 
 if (php_sapi_name() !== 'cli-server') {
 	exit(1);
@@ -48,13 +49,23 @@ if ($cacti_test_path === '/') {
 	$cacti_test_path = '/index.php';
 }
 
-$cacti_test_root = realpath(__DIR__ . '/../..');
-$cacti_test_file = realpath($cacti_test_root . $cacti_test_path);
+/* Only the pages the harness requests may run. The request picks a key; the
+ * file included is the fixed path stored under it. */
+$cacti_test_root    = realpath(__DIR__ . '/../..');
+$cacti_test_scripts = array(
+	'/index.php'       => $cacti_test_root . '/index.php',
+	'/graph_image.php' => $cacti_test_root . '/graph_image.php',
+	'/graph_json.php'  => $cacti_test_root . '/graph_json.php',
+	'/graph_xport.php' => $cacti_test_root . '/graph_xport.php',
+	'/csp_report.php'  => $cacti_test_root . '/csp_report.php',
+);
 
-if ($cacti_test_file === false || strpos($cacti_test_file, $cacti_test_root . '/') !== 0 || substr($cacti_test_file, -4) !== '.php' || !is_file($cacti_test_file)) {
+if (!isset($cacti_test_scripts[$cacti_test_path])) {
 	http_response_code(404);
 	exit;
 }
+
+$cacti_test_file = $cacti_test_scripts[$cacti_test_path];
 
 if (isset($_SERVER['HTTP_X_CACTI_TEST_HTTPS'])) {
 	$_SERVER['HTTPS'] = ($_SERVER['HTTP_X_CACTI_TEST_HTTPS'] === 'on' ? 'on' : '');

@@ -23,6 +23,12 @@ require_once __DIR__ . '/../../lib/csp_report_endpoint.php';
  * private error log, then counts the CSP-REPORT lines written to the log.
  */
 
+/* A mode from its owner, group and other digits, so the over-permissive
+ * directories the endpoint must refuse are built from parts. */
+function _cspl_mode($owner, $group, $other) {
+	return ($owner << 6) | ($group << 3) | $other;
+}
+
 function _cspl_temp_dir() {
 	$dir = sys_get_temp_dir() . '/cspl_' . bin2hex(random_bytes(6));
 	mkdir($dir, 0700);
@@ -237,7 +243,7 @@ test('counters stay out of the shared temp directory and stale ones are pruned',
 test('reports are dropped when the counter directory is group or world writable', function () {
 	$run = _cspl_run(function ($work) {
 		mkdir($work . '/tmp/cacti_csp', 0700, true);
-		chmod($work . '/tmp/cacti_csp', 0777);
+		chmod($work . '/tmp/cacti_csp', _cspl_mode(7, 7, 7));
 
 		return $work . '/tmp';
 	}, 40);
@@ -311,7 +317,7 @@ test('the counter directory must belong to this process and be private to it', f
 		chmod($dir, 0770);
 		expect(csp_report_counter_dir_usable($dir, $uid))->toBeFalse();
 
-		chmod($dir, 0705);
+		chmod($dir, _cspl_mode(7, 0, 5));
 		expect(csp_report_counter_dir_usable($dir, $uid))->toBeFalse();
 	} finally {
 		chmod($dir, 0700);

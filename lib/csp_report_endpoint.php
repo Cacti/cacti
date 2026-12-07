@@ -171,24 +171,17 @@ $result = csp_report_validate_payload(
 function csp_report_should_log() : bool {
 	$cap = 30;
 
-	/* Keep the counters in a directory this process owns rather than beside
-	   everything else in the temp dir. The old path was sys_get_temp_dir()
-	   plus a hash of the address and minute, which any local user could work
-	   out: pre-creating a victim's file at the cap silenced that address, and
-	   leaving a symlink there gave fopen() somewhere else to write. */
+	/* Keep the counters in a directory owned by this process, not beside
+	   other files in the temp dir, so their names cannot be predicted. */
 	$dir = sys_get_temp_dir() . '/cacti_csp';
 
 	if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
 		return false;
 	}
 
-	/* Refuse a directory we do not own, one others can write to, or one
-	   swapped for a link, and drop the report rather than logging it uncapped.
-	   The two failures are not equal: logging without a cap lets anyone on the
-	   network fill the disk through an endpoint that needs no credentials, and
-	   a local user can arrange this condition deliberately to remove the cap.
-	   Dropping reports loses telemetry until the directory is repaired, which
-	   is the smaller harm. */
+	/* Refuse a directory this process does not own, others can write to, or
+	   that is a link. Dropping reports until it is repaired costs telemetry;
+	   logging without a cap would not be safe. */
 	if (!csp_report_counter_dir_usable($dir, csp_report_process_uid())) {
 		return false;
 	}
@@ -304,11 +297,7 @@ function csp_report_open_bucket($bucket) {
 function csp_report_prune_buckets($dir) : void {
 	/* One request in twenty does the sweep. Every request paying for it would
 	   cost a directory listing per report for no benefit. */
-	if (function_exists('random_int')) {
-		if (random_int(1, 20) !== 1) {
-			return;
-		}
-	} elseif (mt_rand(1, 20) !== 1) {
+	if (random_int(1, 20) !== 1) {
 		return;
 	}
 
