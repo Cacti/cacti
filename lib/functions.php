@@ -1210,7 +1210,7 @@ function form_input_validate(mixed $field_value, string $field_name, string $reg
 		}
 
 		$_SESSION[SESS_ERROR_FIELDS][$field_name] = $custom_message ?? $message_id;
-		raise_message($message_id, $custom_message ?? _('One or more fields failed validation'), MESSAGE_LEVEL_ERROR);
+		raise_message($message_id, $custom_message ?? __('One or more fields failed validation'), MESSAGE_LEVEL_ERROR);
 	}
 
 	return $field_value;

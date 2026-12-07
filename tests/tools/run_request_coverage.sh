@@ -69,7 +69,7 @@ run_php_probe tests/fixtures/Core/DeviceCollectorMessages.php '^(lib/api_device\
 run_php_probe tests/fixtures/Core/ReportMessageDelivery.php '^(lib/(functions|reports)\.php|tests/fixtures/Core/ReportMessageDelivery\.php)'
 run_php_probe tests/fixtures/Core/ExternalLinkMessage.php '^(link\.php|tests/fixtures/Core/ExternalLinkMessage\.php)$'
 run_php_probe tests/fixtures/Core/ColorMarkup.php '^((color|color_templates)\.php|lib/(api_aggregate|html|html_form)\.php|tests/fixtures/Core/ColorMarkup\.php)$'
-run_php_probe tests/fixtures/Core/ColorPage.php '^(color\.php|tests/fixtures/Core/ColorPage\.php)$'
+run_php_probe tests/fixtures/Core/ColorPage.php '^(color\.php|lib/functions\.php|tests/fixtures/Core/ColorPage\.php)$'
 run_php_probe tests/fixtures/Core/ColorTemplatePage.php '^(color_templates\.php|tests/fixtures/Core/ColorTemplatePage\.php)$'
 run_php_probe tests/fixtures/Core/ColorQueries.php '^(graphs\.php|lib/utility\.php|tests/fixtures/Core/ColorQueries\.php)$'
 run_php_probe tests/fixtures/Core/HostReindexCommand.php '^(host\.php|tests/fixtures/Core/HostReindexCommand\.php)$'
