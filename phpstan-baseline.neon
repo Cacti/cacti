@@ -7061,3 +7061,51 @@ parameters:
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: vdef.php
+
+		-
+			message: '#^Comparison operation "\<" between int\<0, max\> and int\<1, max\> is always true\.$#'
+			identifier: smaller.alwaysTrue
+			count: 1
+			path: lib/functions.php
+
+		-
+			message: '#^Comparison operation "\<" between int and int is always false\.$#'
+			identifier: smaller.alwaysFalse
+			count: 1
+			path: lib/html.php
+
+		-
+			message: '#^Parameter \#1 \$string of function mb_convert_encoding expects array\<\*RECURSION\*\|bool\|float\|int\|string\|null\>\|string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/html_utility.php
+
+		-
+			message: '#^Offset ''cdef_cache'' might not exist on array\{\}\|array\{text_format\: non\-empty\-array\<string\>, value\: non\-empty\-array\<mixed\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\|array\{text_format\: non\-empty\-array\<string\>, value\?\: non\-empty\-array\<mixed\>\}\|array\{text_format\?\: non\-empty\-array\<string\>, value\: non\-empty\-array\<string\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: lib/rrd.php
+
+		-
+			message: '#^Offset ''text_format'' might not exist on array\{\}\|array\{text_format\?\: non\-empty\-array\<string\>, value\: non\-empty\-array\<string\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: lib/rrd.php
+
+		-
+			message: '#^Offset ''value'' might not exist on array\{text_format\: non\-empty\-array\<string\>, value\: non\-empty\-array\<mixed\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\|array\{text_format\: non\-empty\-array\<string\>, value\?\: non\-empty\-array\<mixed\>\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: lib/rrd.php
+
+		-
+			message: '#^Offset ''vdef_cache'' might not exist on array\{\}\|array\{text_format\: non\-empty\-array\<string\>, value\: non\-empty\-array\<mixed\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\|array\{text_format\: non\-empty\-array\<string\>, value\?\: non\-empty\-array\<mixed\>\}\|array\{text_format\?\: non\-empty\-array\<string\>, value\: non\-empty\-array\<string\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: lib/rrd.php
+
+		-
+			message: '#^Comparison operation "\>" between \(float\<1\.0E\-323, max\>\|int\<1, max\>\) and \(float\<5\.0E\-324, max\>\|int\<1, max\>\) is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: poller_spikekill.php
