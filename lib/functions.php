@@ -2694,11 +2694,15 @@ function get_full_test_script_path($data_template_id, $host_id) {
 	if (cacti_sizeof($data)) {
 		foreach ($data as $item) {
 			if (isset($host[$item['data_name']])) {
-				$value = cacti_escapeshellarg($host[$item['data_name']]);
+				/* GHSA-rjvj-r52f-8v5q: this value is substituted into a command
+				 * that reaches cmd.exe on Windows. The 'hostname' column is the
+				 * only host field here that can never legitimately contain a
+				 * percent, so only it opts into the %VAR% strip. */
+				$value = cacti_escapeshellarg_cmd($host[$item['data_name']], true, $item['data_name'] == 'hostname');
 			} elseif ($item['data_name'] == 'host_id' || $item['data_name'] == 'hostid') {
 				$value = cacti_escapeshellarg($host['id']);
 			} else {
-				$value = cacti_escapeshellarg((string) $item['value']);
+				$value = cacti_escapeshellarg_cmd((string) $item['value']);
 			}
 
 			$full_path = str_replace('<' . $item['data_name'] . '>', $value, $full_path);
@@ -2753,7 +2757,9 @@ function get_full_script_path($local_data_id) {
 
 	if (cacti_sizeof($data)) {
 		foreach ($data as $item) {
-			$value = cacti_escapeshellarg($item['value']);
+			/* GHSA-rjvj-r52f-8v5q: substituted into a shell_exec()'d command
+			 * that reaches cmd.exe on Windows; strip cmd.exe operators first. */
+			$value = cacti_escapeshellarg_cmd($item['value']);
 
 			if ($value == '') {
 				$value = "''";
@@ -4915,6 +4921,38 @@ function cacti_escapeshellarg($string, $quote = true) {
 			return $string;
 		}
 	}
+}
+
+/**
+ * cacti_escapeshellarg_cmd - escape an argument that will reach cmd.exe on Windows.
+ *
+ * On Windows, exec()/shell_exec()/popen() route through cmd.exe, which ignores
+ * the \" escape and toggles quote-state on every ", so cacti_escapeshellarg()
+ * alone cannot stop the command operators & | ^ < > ( ). Device- and
+ * request-supplied values that reach a Windows shell (SNMP fields, hostnames,
+ * data-input values) never legitimately contain these, so strip them before
+ * quoting. On Unix this is exactly cacti_escapeshellarg(). GHSA-rjvj-r52f-8v5q.
+ *
+ * @param $string    - the value to place in a Windows command line
+ * @param $quote     - whether to wrap the result in quotes
+ * @param $strip_env - also strip '%' (cmd.exe expands %VAR% even inside quotes);
+ *                     only hostname/IP callers opt in, since a community or
+ *                     credential value may legitimately contain a percent
+ *
+ * @return           - the escaped value
+ */
+function cacti_escapeshellarg_cmd($string, $quote = true, $strip_env = false) {
+	global $config;
+
+	if ($config['cacti_server_os'] == 'win32') {
+		$string = str_replace(array('"', '&', '|', '^', '<', '>', '(', ')'), '', $string);
+
+		if ($strip_env) {
+			$string = str_replace('%', '', $string);
+		}
+	}
+
+	return cacti_escapeshellarg($string, $quote);
 }
 
 /**
