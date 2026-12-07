@@ -28,6 +28,11 @@ for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDel
 		run_probe "$fixture.php" "$fixture"
 	fi
 done
+if [[ -f tests/fixtures/Core/ValidationErrorPage.php ]]; then
+	for mode in array scalar; do
+		run_probe ValidationErrorPage.php "validation-error-$mode" "$mode"
+	done
+fi
 if [[ -f tests/fixtures/Core/RemoveSpikesHelp.php ]]; then
 	run_probe RemoveSpikesHelp.php RemoveSpikesHelp
 fi
