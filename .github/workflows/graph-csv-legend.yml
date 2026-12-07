@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122
         with:
-          php-version: '8.0'
+          php-version: '8.1'
           extensions: intl, mysqli, pdo_mysql, gd, ldap, gmp, xml, curl, mbstring, sockets, snmp
           coverage: none
       - name: Install RRDtool
