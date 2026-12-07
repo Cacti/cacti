@@ -1,6 +1,7 @@
 Cacti CHANGELOG
 
 Backported changes
+-security#GHSA-w3qw-762w-6g9v: Reject array-form GET actions that bypass the POST and CSRF guard
 -security#9101: Hide unpublished trees from the tree content pane as well as the navigation
 -security#9390: Bind the values in the Data Collector duplicate host check, accept only interface names on IPv6 addresses as zone indexes, and require the Settings permission to change, test or Full Sync a Remote Data Collector database connection
 -issue#4311: Resolve the DEF names in an aggregate graph CDEF against each member graph instead of numbering them across all members
