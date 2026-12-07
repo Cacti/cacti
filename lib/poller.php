@@ -883,11 +883,21 @@ function poller_get_unused_data_source_names(int $local_data_id, array &$cache) 
 			LEFT JOIN graph_templates_item AS gti ON gti.task_item_id = dtr.id
 			WHERE di.type_id IN (?, ?)
 			AND dtr.data_template_id > 0 AND dtr.local_data_id > 0
-			AND gti.task_item_id IS NULL', [DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER]);
+			AND gti.task_item_id IS NULL
+			UNION
+			SELECT DISTINCT dtr.local_data_id, dtr.data_source_name
+			FROM data_input AS di
+			INNER JOIN data_template_data AS dtd ON dtd.data_input_id = di.id
+			INNER JOIN data_template_rrd AS dtr ON dtr.local_data_id = dtd.local_data_id
+			LEFT JOIN graph_templates_item AS gti ON gti.task_item_id = dtr.id
+			WHERE di.type_id IN (?, ?)
+			AND dtr.data_template_id > 0 AND dtr.local_data_id > 0
+			AND gti.task_item_id IS NULL', [DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER, DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY]);
 
 		if ($rows === false) {
 			return false;
 		}
+
 		$unused_sources = [];
 
 		foreach ($rows as $row) {

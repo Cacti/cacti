@@ -82,7 +82,7 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, 'UsersGroupsHardeningCoverage.php')
 
     def test_auth_change_runs_the_native_auth_probe(self):
-        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php'])
+        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php', 'CopiedUserPasswordTest.php'])
 
     def test_script_server_change_runs_the_log_masking_probe(self):
         for path, expected in [

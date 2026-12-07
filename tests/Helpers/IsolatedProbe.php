@@ -100,7 +100,11 @@ if (!function_exists('cacti_test_isolated_probe')) {
 		}
 
 		if ($nativeReport !== false) {
-			$data = json_decode(file_get_contents($nativeReport), true, 512, JSON_THROW_ON_ERROR);
+			$report = (string) file_get_contents($nativeReport);
+
+			// An auto-prepended collector in the child (LibraryProcessCoverage.php)
+			// writes its coverage to its own file and leaves this report empty
+			$data = $report === '' ? [] : json_decode($report, true, 512, JSON_THROW_ON_ERROR);
 
 			if (!is_array($data)) {
 				throw new RuntimeException('Invalid child coverage report');
