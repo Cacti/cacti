@@ -148,7 +148,10 @@ $pdir = $root . '/plugins/zzx10hard';
 file_put_contents($pdir . '/INFO', "[info]\nname = zzx10hard\nlongname = \"ZZ X10\"\nauthor = \"AUTH<img src=x onerror=x10mark>\"\nhomepage = \"http://e.test\"\nemail = \"x@e.test\"\ndescription = \"p\"\nversion = \"V1\"\ncompat = \"1.2.0\"\nrequires = \"REQ<u>x</u>\"\n");
 file_put_contents($pdir . '/setup.php', "<?php\nfunction plugin_zzx10hard_install(){}\n");
 db_execute("DELETE FROM plugin_config WHERE directory='zzx10hard'");
-db_execute("INSERT INTO plugin_config (directory,name,status,author,webpage,version,requires) VALUES ('zzx10hard','zzx10hard',4,'seed','http://e.test','seed','seed')");
+/* An installed plugin's row is rendered from plugin_config (whose author
+ * and version were copied from INFO at install time), so seed the same
+ * crafted author there. 1.2.31's plugin_config has no requires column. */
+db_execute("INSERT INTO plugin_config (directory,name,status,author,webpage,version) VALUES ('zzx10hard','zzx10hard',4,'AUTH<img src=x onerror=x10mark>','http://e.test','V1')");
 $x10 = render_sub(
 	"chdir(" . var_export($root, true) . "); \$config=array();\n" .
 	"\$_SERVER['REQUEST_METHOD']='GET'; \$_SERVER['SCRIPT_NAME']='/plugins.php'; \$_SERVER['REQUEST_URI']='/plugins.php'; \$_SERVER['HTTP_HOST']='localhost';\n" .

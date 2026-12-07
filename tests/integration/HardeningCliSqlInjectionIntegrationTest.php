@@ -111,11 +111,21 @@ if ($cacti_log == '') {
 }
 clearstatcache();
 $log_offset = is_file($cacti_log) ? filesize($cacti_log) : 0;
+/* Prove the log is being written before trusting an absence in it: with
+ * file logging off or the file unwritable, no error could ever appear and the
+ * check below would pass for the wrong reason. */
+$probe = 'zzs6probe-' . bin2hex(random_bytes(6));
+cacti_log('HARDENING TEST: ' . $probe, false, 'CMDPHP');
 $out = run_cli(array($php, "$cli/copy_user.php", "nohard' zzs6mark", 'hard_new_user'));
 clearstatcache();
 $log_tail = is_file($cacti_log) ? (string) file_get_contents($cacti_log, false, null, $log_offset) : '';
-t_ok(strpos($log_tail, 'zzs6mark') === false,
-	'S6 copy_user template-user quote break-out never reaches the SQL text', trim($log_tail));
+if (strpos($log_tail, $probe) === false) {
+	t_fail('S6 copy_user quote break-out check needs a writable cacti.log',
+		"probe not found in $cacti_log (log_destination=" . read_config_option('log_destination') . ')');
+} else {
+	t_ok(strpos($log_tail, 'zzs6mark') === false,
+		'S6 copy_user template-user quote break-out never reaches the SQL text', trim($log_tail));
+}
 db_execute_prepared('DELETE FROM user_auth WHERE username = ?', array('hard_new_user'));
 
 /* ---------------- S3 poller_graphs_reapply_names.php: host -id numeric sink ---------------- */
