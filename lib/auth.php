@@ -3608,7 +3608,11 @@ function auth_checkclear_lockout($username, $realm) {
 
 				cacti_log('DEBUG: User \'' . $username . '\' secs_fail = ' . $secs_fail . ', secs_unlock = ' . $secs_unlock, false, 'AUTH', POLLER_VERBOSITY_DEBUG);
 
-				if ($unlock > 0 && ($secs_fail > $secs_unlock)) {
+				/* only a lock set by failed attempts expires; an administrator
+				 * lock stays until an administrator clears it */
+				$admin_lock = $user['locked'] == 'on' && ($user['failed_attempts'] < $max || $user['lastfail'] <= 0);
+
+				if ($unlock > 0 && ($secs_fail > $secs_unlock) && !$admin_lock) {
 					db_execute_prepared("UPDATE user_auth
 						SET lastfail = 0, failed_attempts = 0, `locked` = ''
 						WHERE username = ?
@@ -3803,37 +3807,28 @@ function local_auth_login_process($username) {
 		$user = secpass_login_process($username);
 
 		/**
-		 * If the password needs to be rehashed for security purposes,
-		 * do that now.
+		 * secpass_login_process() is the only password check, so a non-empty
+		 * $user already means the password verified.  Fetch the full row and
+		 * rehash if needed, but do not verify again, so every sign-in attempt
+		 * costs one verification.
 		 */
-		$stored_pass = db_fetch_cell_prepared('SELECT password
-			FROM user_auth
-			WHERE username = ?
-			AND realm = 0',
-			array($username));
+		if (cacti_sizeof($user)) {
+			$user = db_fetch_row_prepared('SELECT *
+				FROM user_auth
+				WHERE username = ?
+				AND realm = 0',
+				array($username));
 
-		if ($stored_pass != '') {
-			$password = get_nfilter_request_var('login_password');
+			$stored_pass = $user['password'];
 
-			$valid = compat_password_verify($password, $stored_pass);
-
-			cacti_log("DEBUG: User '" . $username . "' password for rehash is " . ($valid ? '':'in') . 'valid', false, 'AUTH', POLLER_VERBOSITY_DEBUG);
-
-			if ($valid) {
-				$user = db_fetch_row_prepared('SELECT *
-					FROM user_auth
-					WHERE username = ?
+			if ($stored_pass != '' && compat_password_needs_rehash($stored_pass, PASSWORD_DEFAULT)) {
+				$password = compat_password_hash(get_nfilter_request_var('login_password'), PASSWORD_DEFAULT);
+				db_check_password_length();
+				db_execute_prepared('UPDATE user_auth
+					SET password = ?
+					WHERE id = ?
 					AND realm = 0',
-					array($username));
-
-				if (compat_password_needs_rehash($stored_pass, PASSWORD_DEFAULT)) {
-					$password = compat_password_hash($password, PASSWORD_DEFAULT);
-					db_check_password_length();
-					db_execute_prepared('UPDATE user_auth
-						SET password = ?
-						WHERE username = ?',
-						array($password, $username));
-				}
+					array($password, $user['id']));
 			}
 		}
 	}
@@ -4351,6 +4346,12 @@ function secpass_login_process($username) {
 
 	if (cacti_sizeof($user)) {
 		if ($user['enabled'] != 'on') {
+			if (trim($password) != '') {
+				/* verify once, as for an enabled or unknown account, so a disabled
+				 * account takes the same time to refuse */
+				compat_password_verify($password, cacti_password_decoy_hash());
+			}
+
 			$error     = true;
 			$error_msg = __('Access Denied!  Login Failed.');
 
@@ -4360,9 +4361,9 @@ function secpass_login_process($username) {
 		}
 
 		if (trim($password) == '') {
-			/* error */
+			/* error, use the same message as an unknown account */
 			$error     = true;
-			$error_msg = __('Access Denied!  No password provided by user.');
+			$error_msg = __('Access Denied!  Login Failed.');
 
 			cacti_log(sprintf('LOGIN FAILED: No password provided for user %s', $username), false, 'AUTH');
 
@@ -4384,11 +4385,20 @@ function secpass_login_process($username) {
 			return array();
 		}
 	} else {
+		if (trim($password) != '') {
+			/* verify once against a decoy hash so an unknown account takes the
+			 * same time to refuse as an existing one */
+			compat_password_verify($password, cacti_password_decoy_hash());
+		}
+
 		/* error */
 		$error     = true;
 		$error_msg = __('Access Denied!  Login Failed.');
 
 		cacti_log(sprintf('LOGIN FAILED: Invalid user %s specified.', $username), false, 'AUTH');
+
+		/* an unknown account must not reach the post-login password policy checks */
+		return array();
 	}
 
 	/**
@@ -4619,6 +4629,31 @@ function is_user_perms_valid($user_id) {
 	$_SESSION['sess_user_perms_key'] = $key;
 
 	return $valid;
+}
+
+/**
+ * cacti_password_decoy_hash - build a bcrypt hash that no password verifies
+ *   against, at the cost password_hash(PASSWORD_DEFAULT) uses on this PHP, so
+ *   refusing an unknown account does the same work as checking a stored hash.
+ *
+ * @return (string) A bcrypt-format string with a random salt and digest
+ */
+function cacti_password_decoy_hash() {
+	static $decoy = null;
+
+	if ($decoy === null) {
+		$alphabet = './ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+		$body     = '';
+
+		// 22 salt characters followed by 31 digest characters
+		for ($i = 0; $i < 53; $i++) {
+			$body .= $alphabet[random_int(0, 63)];
+		}
+
+		$decoy = sprintf('$2y$%02d$%s', PASSWORD_BCRYPT_DEFAULT_COST, $body);
+	}
+
+	return $decoy;
 }
 
 /**
@@ -4920,6 +4955,9 @@ function auth_login_redirect($login_opts = '') {
 			/* Strip out the login from the referer if present */
 			$referer  = str_replace('?action=login', '', $referer);
 
+			/* validate the value that is sent */
+			$referer  = validate_redirect_url($referer);
+
 			if (api_user_realm_auth(auth_basename($referer))) {
 				header('Location: ' . $referer);
 			} elseif (!is_realm_allowed(8)) {
@@ -5053,92 +5091,19 @@ function auth_login_create_user_from_template($username, $realm) {
 }
 
 /**
- * check_reset_no_authentication - Attempts to switch Cacti from No Authentication to Local
- *   authentication, or generate an error on failure through the globals error, and error_msg.
+ * check_reset_no_authentication - Moves a legacy No Authentication setting to
+ *   Local authentication.
  *
  * @param  (int)  $auth_method - The current auth method
  *
- * @return (bool) Returns false on failure to set user account, otherwise redirects
+ * @return (void)
  */
 function check_reset_no_authentication($auth_method) {
-	global $config, $error, $error_msg;
-
+	/* No Authentication mode is no longer supported.  Move a legacy setting
+	 * to local authentication without signing anyone in or clearing a
+	 * password, so the normal sign-in is required. */
 	if ($auth_method == 0) {
-		$admin_id = db_execute_prepared('SELECT id
-			FROM user_auth
-			WHERE id = ?',
-			array(read_config_option('admin_user')));
-
-		cacti_log('Admin User (' . read_config_option('admin_user') . ' vs ' . $admin_id . ')', true, 'AUTH_NONE', POLLER_VERBOSITY_DEVDBG);
-
-		if (!$admin_id) {
-			$admin_sql_query = 'SELECT TOP 1 id FROM (
-				SELECT ua.id
-				FROM user_auth AS ua
-				INNER JOIN user_auth_realm AS uar
-				ON uar.user_id = ua.id
-				WHERE uar.realm_id = ?';
-
-			$admin_sql_params = array(15);
-
-			if (db_table_exists('user_auth_group_realm')) {
-				$admin_sql_query .= '
-				UNION
-				SELECT ua.id
-				FROM user_auth AS ua
-				INNER JOIN user_auth_group_members AS uagm
-				ON uagm.user_id = ua.id
-				INNER JOIN user_auth_group AS uag
-				ON uag.id = uagm.group_id
-				INNER JOIN user_auth_group_realm AS uagr
-				ON uagr.group_id=uag.group_id
-				WHERE uag.enabled="on" AND ua.enabled="on"
-				AND uagr.realm_id = ?';
-
-				$admin_sql_params[] = 15;
-			}
-
-			$admin_sql_query .= '
-				) AS id';
-
-			cacti_log('SQL query ' . $admin_sql_query, true, 'AUTH_NONE', POLLER_VERBOSITY_DEVDBG);
-			cacti_log('SQL param ' . implode(',', $admin_sql_params), true, 'AUTH_NONE', POLLER_VERBOSITY_DEVDBG);
-
-			$admin_id = db_fetch_cell_prepared($admin_sql_query, $admin_sql_params);
-
-			cacti_log('SQL result ' . $admin_id, true, 'AUTH_NONE', POLLER_VERBOSITY_DEVDBG);
-		}
-
-		if (!$admin_id) {
-			$admin_id = db_fetch_cell('SELECT id FROM user_auth WHERE username = \'admin\'');
-
-			cacti_log('Final attempt ' . $admin_id, true, 'AUTH_NONE', POLLER_VERBOSITY_DEVDBG);
-		}
-
-		if (!$admin_id) {
-			$error     = true;
-			$error_msg = __('Authentication was previously not set.  Attempted to set to Local Authentication, but no Administrative account was found.');
-
-			return false;
-		}
-
-		// Authentication method is currently set to none
-		// lets switch this to basic and allow setting of
-		// a password.
-		db_execute_prepared("UPDATE user_auth SET
-			password = '',
-			must_change_password = 'on',
-			password_change = 'on'
-			WHERE id = ?",
-			array($admin_id));
-
-		$auth_method = 1;
-		set_config_option('auth_method', $auth_method, true);
-
-		$_SESSION['sess_user_id'] = $admin_id;
-		$_SESSION['sess_change_password'] = true;
-		header ('Location: ' . $config['url_path'] . 'auth_changepassword.php?action=force&ref=' . urlencode(validate_redirect_url(isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : 'index.php')));
-		exit;
+		set_config_option('auth_method', 1, true);
 	}
 }
 

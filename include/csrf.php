@@ -44,8 +44,11 @@ function csrf_startup() {
 }
 
 function csrf_error_callback() {
-	//Resolve session fixation for PHP 5.4
-	session_regenerate_id();
+	/* replace the session id and discard the old session, so the failed
+	 * session id cannot be used again */
+	if (session_status() === PHP_SESSION_ACTIVE) {
+		session_regenerate_id(true);
+	}
 	raise_message('csrf_timeout');
 	ob_end_clean();
 	header('Location: ' . validate_redirect_url($_SERVER['REQUEST_URI']));

@@ -85,7 +85,7 @@ if (!cacti_sizeof($user) || $user['realm'] != 0) {
 		raise_message('nodomainpassword');
 	}
 
-	cacti_header($return);
+	cacti_redirect($return);
 
 	exit;
 }
@@ -284,7 +284,7 @@ if (isset_request_var('ref')) {
 	if (isset($ref_parts['user']) || isset($ref_parts['pass'])) {
 		$valid = false;
 	} elseif (!isset($ref_parts['host'])) {
-		$value = true;
+		$valid = true;
 	} elseif (isset($ref_parts['host'])) {
 		$server_addr = $_SERVER['SERVER_ADDR'] ?? '';
 		$server_name = trim((string) ($_SERVER['SERVER_NAME'] ?? ''), '[]');

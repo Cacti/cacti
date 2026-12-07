@@ -144,7 +144,13 @@ $fields_user_group_edit = array(
 		)
 );
 
-if (isset_request_var('update_policy') && $_SERVER['REQUEST_METHOD'] === 'POST') {
+if (isset_request_var('update_policy') && strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+	header('Allow: POST');
+	http_response_code(405);
+	exit;
+}
+
+if (isset_request_var('update_policy')) {
 	update_policies();
 } else {
 	switch (get_request_var('action')) {

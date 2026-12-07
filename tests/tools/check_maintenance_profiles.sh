@@ -27,6 +27,8 @@ save_preference() {
 }
 sql "REPLACE INTO settings (name,value) VALUES ('guest_user','3')"
 sql "UPDATE user_auth SET enabled='on' WHERE username='guest'"
+# User Profile (realm 20) lets the guest reach the page, so the account policy refuses the write.
+sql "INSERT IGNORE INTO user_auth_realm (realm_id,user_id) VALUES (20,3)"
 request guest -fL -o "$tmp/graphs" "$base/graph_view.php?action=list&page=1"
 if ! grep -q "id='graph_list'" "$tmp/graphs"; then
     echo 'Expected the guest graph list. The server returned:' >&2
