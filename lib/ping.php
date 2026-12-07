@@ -399,7 +399,14 @@ class Net_Ping
 			socket_set_option($this->socket, SOL_SOCKET, SO_RCVTIMEO, array('sec' => $to_sec, 'usec' => $to_usec));
 			socket_set_option($this->socket, SOL_SOCKET, SO_SNDTIMEO, array('sec' => $to_sec, 'usec' => $to_usec));
 
-			socket_connect($this->socket, $host_ip, $this->port);
+			if (!socket_connect($this->socket, $host_ip, $this->port)) {
+				$this->ping_response = __('UDP ping error: %s', socket_strerror(socket_last_error($this->socket)));
+				$this->ping_status   = 'down';
+				$this->close_socket();
+				$this->restore_cacti_error_handler();
+
+				return false;
+			}
 
 			/* format packet */
 			$this->build_udp_packet();
@@ -545,7 +552,8 @@ class Net_Ping
 
 				$errno = socket_last_error($this->socket);
 
-				if ($errno > 0) {
+				/* a failed address lookup leaves a negative error number */
+				if ($errno != 0) {
 					if ($errno == 111 && $this->ping_type == PING_TCP_CLOSED) {
 						$this->time = $this->get_time($this->precision);
 						$this->ping_status   = 'up';
@@ -725,22 +733,36 @@ class Net_Ping
 	} /* end_ping */
 
 	function is_ipaddress($ip_address = '') {
+		if (!is_string($ip_address) || $ip_address === '') {
+			return false;
+		}
+
 		/* Strip IPv6 Scope ID (Zone Index) for validation, as
-		   filter_var rejects valid link-local addresses like fe80::1%eth0 */
+		   filter_var rejects valid link-local addresses like fe80::1%eth0.
+		   The zone is an interface name or number on an IPv6 address. */
 		$clean_ip = $ip_address;
+		$has_zone = false;
 		if (strpos($clean_ip, '%') !== false) {
 			$parts = explode('%', $clean_ip, 2);
 			$clean_ip = $parts[0];
+			if (preg_match('/^[A-Za-z0-9_.-]{1,64}$/D', $parts[1]) !== 1) {
+				return false;
+			}
+			$has_zone = true;
 		}
 
 		/* check for ipv4/v6 */
 		if (function_exists('filter_var')) {
-			if (filter_var($clean_ip, FILTER_VALIDATE_IP) !== false) {
+			$flags = $has_zone ? FILTER_FLAG_IPV6 : 0;
+			if (filter_var($clean_ip, FILTER_VALIDATE_IP, $flags) !== false) {
 				return true;
 			} else {
 				return false;
 			}
 		} elseif (@inet_pton($clean_ip) !== false) {
+			if ($has_zone && strpos($clean_ip, ':') === false) {
+				return false;
+			}
 			return true;
 		} else {
 			return false;
