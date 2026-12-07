@@ -568,11 +568,18 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 			return false;
 		}
 	} else {
-		// new user
+		try {
+			$password = $data_override['password'] ?? compat_password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
+		} catch (\Random\RandomException) {
+			cacti_log('ERROR: Cannot generate a secure placeholder password for user copy.', false, 'AUTH');
+
+			return false;
+		}
+
 		$user_auth['id']            = 0;
 		$user_auth['username']      = $new_user;
 		$user_auth['enabled']       = 'on';
-		$user_auth['password']      = mt_rand(100000, 10000000);
+		$user_auth['password']      = $password;
 		$user_auth['email_address'] = '';
 		$user_auth['realm']         = $new_realm;
 	}
@@ -4675,6 +4682,21 @@ function is_user_perms_valid(int $user_id) : bool {
 	$_SESSION[SESS_USER_PERMS_KEY] = $key;
 
 	return $valid;
+}
+
+/**
+ * A bcrypt hash of no account's password at the cost password_hash() uses by
+ * default on this PHP version (10, or 12 from PHP 8.4), for a check that
+ * must take as long as checking a real password.
+ *
+ * The cost is read from PASSWORD_BCRYPT_DEFAULT_COST rather than made by
+ * password_hash(), which would spend a second hash on every request that
+ * needs it; checking a hash costs what its cost field says.
+ *
+ * @return string
+ */
+function auth_throwaway_password_hash() : string {
+	return sprintf('$2y$%02d$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.', PASSWORD_BCRYPT_DEFAULT_COST);
 }
 
 /**

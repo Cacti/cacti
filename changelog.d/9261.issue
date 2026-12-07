@@ -1,0 +1,1 @@
+Fix the Aggregate Template editor script error that kept the total type and prefix fields from following the Totaling selection, and show them only when a total is selected

@@ -44,7 +44,7 @@ foreach ($scenarios as [$fixture, $mode, $expected]) {
 		if ($result['wantAssertionsSigned'] !== ($mode !== 'saml-message') || ($result['wantMessagesSigned'] ?? false) !== false) {
 			throw new RuntimeException('SAML settings mismatch');
 		}
-	} elseif ($result !== ['result'=>[], 'message'=>'Access Denied!  Login Failed.', 'verifications'=>str_starts_with($mode,'empty') ? 0 : 1]) {
+	} elseif ($result !== ['result'=>[], 'message'=>'Access Denied!  Login Failed.', 'verifications'=>str_starts_with($mode,'empty') ? 0 : 1, 'costs'=>str_starts_with($mode,'empty') ? [] : [PASSWORD_BCRYPT_DEFAULT_COST]]) {
 		throw new RuntimeException('Generic local failure mismatch');
 	}
 	$assertions++;
