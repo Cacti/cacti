@@ -57,7 +57,7 @@ afterEach(function () {
 
 test('a worker with 2100 files writes after every 1000 files', function () {
 	// get_data_source_path() caches by local_data_id, so use ids no other test uses
-	$insert = $this->pdo->prepare('INSERT INTO data_template_data (local_data_id, data_source_path, rrd_step, rrd_num) VALUES (?, ?, 300, 1)');
+	$insert = $this->pdo->prepare('INSERT INTO data_template_data (local_data_id, data_source_path, rrd_step) VALUES (?, ?, 300)');
 
 	for ($local_data_id = 41001; $local_data_id <= 43100; $local_data_id++) {
 		touch(CACTI_PATH_RRA . '/' . $this->dir . "/$local_data_id.rrd");

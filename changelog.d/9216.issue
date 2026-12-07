@@ -1,0 +1,1 @@
+Fix the Graph Rules list row count query that failed whenever a filter was set

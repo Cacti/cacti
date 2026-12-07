@@ -1170,57 +1170,6 @@ CREATE TABLE `data_input_data` (
 -- Dumping data for table `data_input_data`
 --
 
-INSERT INTO `data_input_data` VALUES (1,4,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,5,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,6,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,19,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,20,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,22,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,23,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,24,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,25,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,26,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,27,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,30,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,31,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,32,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,33,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,34,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,58,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,59,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (1,68,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,4,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,5,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,6,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,19,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,20,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,22,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,23,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,24,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,25,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,26,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,27,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,30,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,31,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,32,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,33,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,34,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,58,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,59,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (2,68,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,4,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,5,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,6,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,19,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,20,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,22,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,23,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,24,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,25,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,26,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,27,0,0,0,'','');
-INSERT INTO `data_input_data` VALUES (3,30,0,0,0,'','');
-
 --
 -- Table structure for table `data_input_fields`
 --
@@ -2673,16 +2622,18 @@ CREATE TABLE `poller_time_stats` (
 CREATE TABLE `processes` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `pid` int(10) unsigned NOT NULL default 0,
-  `tasktype` varchar(20) NOT NULL default '',
+  `tasktype` varchar(64) NOT NULL default '',
   `taskname` varchar(40) NOT NULL default '',
   `taskid` int(10) unsigned NOT NULL default 0,
   `timeout` int(10) unsigned default 300,
   `started` timestamp NOT NULL default current_timestamp(),
   `last_update` timestamp NOT NULL default '0000-00-00 00:00:00',
+  `hostname` varchar(100) NOT NULL default '',
   PRIMARY KEY (`pid`,`tasktype`,`taskname`,`taskid`),
+  UNIQUE KEY `task` (`tasktype`,`taskname`,`taskid`),
   KEY `tasktype` (`tasktype`),
   KEY `id` (`id`)
-) ENGINE=MEMORY COMMENT='Stores Process Status for Cacti Background Processes';
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Stores Process Status for Cacti Background Processes';
 
 --
 -- Table structure for table `process_locks`

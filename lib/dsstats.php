@@ -37,15 +37,21 @@ function get_rrdfile_names(int $thread_id = 1, int $max_threads = 1) : array {
 
 	$slice = $thread_id . ':' . $max_threads;
 
+	// Stream data sources are written by a receiver and never have poller items
+	$sql_polled = '(pi.local_data_id IS NOT NULL OR di.type_id IN (' . DATA_INPUT_TYPE_STREAM . ', ' . DATA_INPUT_TYPE_STREAM_QUERY . '))';
+
 	if ($max_threads == 1) {
-		return db_fetch_assoc('SELECT dtd.local_data_id, data_source_path, rrd_step, rrd_num AS dsses, GROUP_CONCAT(DISTINCT data_source_name) AS dsnames
+		return db_fetch_assoc('SELECT dtd.local_data_id, dtd.data_source_path, dtd.rrd_step,
+			COUNT(DISTINCT dtr.data_source_name) AS dsses, GROUP_CONCAT(DISTINCT dtr.data_source_name) AS dsnames
 			FROM data_template_data AS dtd
 			INNER JOIN data_template_rrd AS dtr
 			ON dtd.local_data_id = dtr.local_data_id
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
-			AND data_source_path != ""
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE ' . $sql_polled . '
+			AND dtd.data_source_path != ""
 			AND dtd.local_data_id != 0
 			GROUP BY dtd.local_data_id');
 	}
@@ -57,8 +63,10 @@ function get_rrdfile_names(int $thread_id = 1, int $max_threads = 1) : array {
 			FROM data_template_data AS dtd
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
-			AND data_source_path != ""
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE ' . $sql_polled . '
+			AND dtd.data_source_path != ""
 			AND dtd.local_data_id != 0');
 
 		/**
@@ -68,15 +76,17 @@ function get_rrdfile_names(int $thread_id = 1, int $max_threads = 1) : array {
 		$split_size = (int) ceil($dsses_total / $max_threads);
 		$offset     = ($thread_id - 1) * $split_size;
 
-		$rows = db_fetch_assoc("SELECT dtd.local_data_id, data_source_path,
-			rrd_step, rrd_num AS dsses, GROUP_CONCAT(DISTINCT data_source_name) AS dsnames
+		$rows = db_fetch_assoc("SELECT dtd.local_data_id, dtd.data_source_path, dtd.rrd_step,
+			COUNT(DISTINCT dtr.data_source_name) AS dsses, GROUP_CONCAT(DISTINCT dtr.data_source_name) AS dsnames
 			FROM data_template_data AS dtd
 			INNER JOIN data_template_rrd AS dtr
 			ON dtd.local_data_id = dtr.local_data_id
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
-			AND data_source_path != ''
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE $sql_polled
+			AND dtd.data_source_path != ''
 			AND dtd.local_data_id != 0
 			GROUP BY dtd.local_data_id
 			ORDER BY dtd.local_data_id
@@ -1559,7 +1569,7 @@ function dsstats_kill_running_processes() : void {
 	}
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing DSStats %s PID %d due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'BOOST');
 				cacti_process_kill((int) $p['pid'], SIGTERM, 'BOOST');
@@ -1580,6 +1590,8 @@ function dsstats_kill_running_processes() : void {
  */
 function dsstats_processes_running(string $type) : int {
 	$sub_type = dsstats_get_subtype($type);
+
+	cacti_process_registry_retire_expired_foreign('dsstats', $sub_type);
 
 	$running = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM processes
