@@ -568,11 +568,18 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 			return false;
 		}
 	} else {
-		// new user
+		try {
+			$password = $data_override['password'] ?? compat_password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
+		} catch (\Random\RandomException) {
+			cacti_log('ERROR: Cannot generate a secure placeholder password for user copy.', false, 'AUTH');
+
+			return false;
+		}
+
 		$user_auth['id']            = 0;
 		$user_auth['username']      = $new_user;
 		$user_auth['enabled']       = 'on';
-		$user_auth['password']      = mt_rand(100000, 10000000);
+		$user_auth['password']      = $password;
 		$user_auth['email_address'] = '';
 		$user_auth['realm']         = $new_realm;
 	}

@@ -195,6 +195,10 @@ for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
 	run_php_probe tests/fixtures/Core/AutomationRuleFieldMatrix.php "$automation_rule_field_files" "$mode"
 done
 
+run_php_probe include/vendor/bin/pest '^(lib/auth\.php|tests/Unit/Security/Auth/CopiedUserPasswordTest\.php)$' \
+	--configuration=tests/phpunit.xml tests/Unit/Security/Auth/CopiedUserPasswordTest.php
+run_php_probe include/vendor/bin/pest '^(cli/copy_user\.php|tests/Unit/Security/Auth/CopyUserCliPasswordTest\.php)$' \
+	--configuration=tests/phpunit.xml tests/Unit/Security/Auth/CopyUserCliPasswordTest.php
 run_php_probe tests/fixtures/Core/AuthPermissionScopeMatrix.php '^(lib/auth\.php|lib/Auth/LdapLoginProvider\.php|tests/fixtures/Core/AuthPermissionScopeMatrix\.php)$'
 
 basic_auth_logout_files='^(logout\.php|lib/(auth|functions)\.php|tests/fixtures/Core/BasicAuthLogoutProbe\.php)$'
