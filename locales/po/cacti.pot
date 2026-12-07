@@ -18948,15 +18948,15 @@ msgstr ""
 msgid "Unexpected error %s (Ldap Error: %s) on Server (%s)"
 msgstr ""
 
-#: lib/package.php package_import.php
+#: lib/package.php
 msgid "Key Generation Required to Use Tool"
 msgstr ""
 
-#: lib/package.php package_import.php
+#: lib/package.php
 msgid "Packaging Key Information Not Found"
 msgstr ""
 
-#: lib/package.php package_import.php
+#: lib/package.php
 msgid "In order to use this Packaging Tool, you must first run the <b><i class=\"deviceUp\">genkey.php</i></b> script in the cli directory.  Once that is complete, you will have a public and private key used to sign your packages."
 msgstr ""
 
@@ -21377,6 +21377,18 @@ msgstr ""
 
 #: package.php
 msgid "Package Contents Include"
+msgstr ""
+
+#: package_import.php
+msgid "Temporary Directory Not Writable"
+msgstr ""
+
+#: package_import.php
+msgid "Packages Can Not Be Imported"
+msgstr ""
+
+#: package_import.php
+msgid "The web server can not write to its temporary directory.  Make that directory writable and reload this page."
 msgstr ""
 
 #: package_import.php
