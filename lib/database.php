@@ -216,7 +216,8 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 			$database_details[$object_hash]['database_version'] = $ver;
 
 			// Get rid of bad modes
-			$modes     = explode(',', db_fetch_cell('SELECT @@sql_mode', '', false));
+			// Use the new connection; a remote Data Collector holds its local one as the default
+			$modes     = explode(',', db_fetch_cell('SELECT @@sql_mode', '', false, $cnn_id));
 			$new_modes = [];
 
 			foreach ($modes as $mode) {
@@ -236,19 +237,19 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 			$sql_mode = implode(',', $new_modes);
 
-			db_execute_prepared('SET SESSION sql_mode = ?', [$sql_mode], false);
+			db_execute_prepared('SET SESSION sql_mode = ?', [$sql_mode], false, $cnn_id);
 
-			if (db_column_exists('poller', 'timezone')) {
+			if (db_column_exists('poller', 'timezone', false, $cnn_id)) {
 				$timezone = db_fetch_cell_prepared('SELECT timezone
 					FROM poller
 					WHERE id = ?',
-					[POLLER_ID], '', false);
+					[POLLER_ID], '', false, $cnn_id);
 			} else {
 				$timezone = '';
 			}
 
 			if ($timezone != '') {
-				db_execute_prepared('SET SESSION time_zone = ?', [$timezone], false);
+				db_execute_prepared('SET SESSION time_zone = ?', [$timezone], false, $cnn_id);
 			}
 
 			if (!empty($config['DEBUG_READ_CONFIG_OPTION'])) {
