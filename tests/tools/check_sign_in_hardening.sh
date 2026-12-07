@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Run only against a disposable Cacti CI database: this changes settings and
 # accounts, and restores them on exit.
+# PHP snippets and SQL are single-quoted on purpose.
+# shellcheck disable=SC2016
 set -euo pipefail
 trap 'echo "Sign-in hardening check failed at line $LINENO" >&2' ERR
 base=${CACTI_TEST_URL:-http://127.0.0.1/cacti}
@@ -36,6 +38,30 @@ fetch() {
 }
 denied() { grep -q 'You are not permitted to access this section of Cacti' "$tmp/body"; }
 token() { sed -n 's/.*var csrfMagicToken = "\([^"]*\)";.*/\1/p' "$tmp/body" | head -1; }
+fail() { echo "$1" >&2; exit 1; }
+
+# sign_in <session> <user> <password> [realm]: post the sign-in form
+sign_in() {
+    rm -f "$tmp/$1.cookies"
+    fetch "$1" index.php >/dev/null
+    fetch "$1" index.php --data-urlencode "__csrf_magic=$(token)" --data-urlencode "login_username=$2" \
+        --data-urlencode "login_password=$3" -d "action=login&realm=${4:-0}" >/dev/null
+}
+signed_in() {
+    fetch "$1" "${2:-index.php}" >/dev/null
+    ! grep -q 'login_username' "$tmp/body"
+}
+admin_password=
+admin_sign_in() {
+    if [[ -z $admin_password ]]; then
+        admin_password=$(openssl rand -hex 20)
+        local hash
+        hash=$(printf '%s' "$admin_password" | php -r 'echo password_hash(stream_get_contents(STDIN), PASSWORD_DEFAULT);')
+        sql "UPDATE user_auth SET password='$hash', must_change_password='' WHERE id=1"
+    fi
+    sign_in "$1" admin "$admin_password"
+    signed_in "$1" || fail 'The administrator could not sign in'
+}
 
 # A guest session gets the guest account's realms and no others: give the
 # guest account View Graphs (7) only.
@@ -73,19 +99,25 @@ check_noauth() {
 
 # Group policy changes are accepted only by POST.
 check_group_policy() {
-    password=$(openssl rand -hex 20)
-    hash=$(printf '%s' "$password" | php -r 'echo password_hash(stream_get_contents(STDIN), PASSWORD_DEFAULT);')
-    sql "UPDATE user_auth SET password='$hash', must_change_password='' WHERE id=1"
-    fetch admin index.php >/dev/null
-    fetch admin index.php --data-urlencode "__csrf_magic=$(token)" --data-urlencode "login_password=$password" \
-        -d 'action=login&login_username=admin&realm=0' >/dev/null
+    admin_sign_in admin
     fetch admin user_group_admin.php >/dev/null
-    if ! grep -q 'user_group_admin.php' "$tmp/body" || grep -q 'login_username' "$tmp/body"; then
-        echo 'The administrator could not sign in' >&2
-        exit 1
-    fi
+    grep -q 'user_group_admin.php' "$tmp/body" || fail 'The administrator could not open user groups'
     status=$(fetch admin 'user_group_admin.php?update_policy=1&tab=permsg&id=1&policy_graphs=2')
     [[ $status == 405 ]] || { echo "A GET group policy update returned $status" >&2; exit 1; }
+}
+
+# Logging out everywhere ends the account's other sessions and keeps this one.
+# Needs database sessions ($cacti_db_session = true in include/config.php).
+check_logout_everywhere() {
+    admin_sign_in here
+    admin_sign_in other
+    (( $(sql "SELECT COUNT(*) FROM sessions WHERE user_id=1") >= 2 )) ||
+        fail 'logout_everywhere needs database sessions: set $cacti_db_session = true'
+    fetch here auth_profile.php >/dev/null
+    status=$(fetch here auth_profile.php --data-urlencode "__csrf_magic=$(token)" -d 'action=logout_everywhere')
+    [[ $status == 200 ]] || fail "Logging out everywhere returned $status"
+    signed_in other && fail 'Another session stayed signed in after logging out everywhere'
+    signed_in here || fail 'Logging out everywhere ended the session that asked for it'
 }
 
 for check in "${@:-guest noauth group_policy}"; do

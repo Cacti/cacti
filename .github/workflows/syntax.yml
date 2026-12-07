@@ -266,6 +266,16 @@ jobs:
     - name: Check sign-in hardening over HTTP
       run: bash tests/tools/check_sign_in_hardening.sh
 
+    - name: Check logging out everywhere with database sessions
+      run: |
+        cp include/config.php "$RUNNER_TEMP/config.php"
+        trap 'cp "$RUNNER_TEMP/config.php" include/config.php' EXIT
+        # Keep the PHP variable literal in the configuration edit.
+        # shellcheck disable=SC2016
+        sed -i 's/^\$cacti_db_session = false;/$cacti_db_session = true;/' include/config.php
+        grep -q '^\$cacti_db_session = true;' include/config.php
+        bash tests/tools/check_sign_in_hardening.sh logout_everywhere
+
     - name: Check install code for validity
       run: |
         cd ${{ github.workspace }}

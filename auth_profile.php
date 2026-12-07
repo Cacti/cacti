@@ -134,16 +134,32 @@ switch ($action) {
    -------------------------- */
 
 function api_auth_logout_everywhere() {
+	if (!cacti_user_can_save_own_settings()) {
+		http_response_code(403);
+
+		return;
+	}
+
 	$user = $_SESSION['sess_user_id'];
 
-	if (!empty($user)) {
-		db_execute_prepared('DELETE FROM user_auth_cache
-			WHERE user_id = ?',
-			array($user));
-	}
+	db_execute_prepared('DELETE FROM user_auth_cache
+		WHERE user_id = ?',
+		array($user));
+
+	/* the user's other sessions end too, this one stays so the reply can be sent */
+	db_execute_prepared('DELETE FROM sessions
+		WHERE user_id = ?
+		AND id != ?',
+		array($user, session_id()));
 }
 
 function api_auth_clear_user_settings() {
+	if (!cacti_user_can_save_own_settings()) {
+		http_response_code(403);
+
+		return;
+	}
+
 	$user = $_SESSION['sess_user_id'];
 
 	if (!empty($user)) {
@@ -163,6 +179,12 @@ function api_auth_clear_user_settings() {
 
 function api_auth_clear_user_setting($name) {
 	global $settings_user;
+
+	if (!cacti_user_can_save_own_settings()) {
+		http_response_code(403);
+
+		return;
+	}
 
 	$user = $_SESSION['sess_user_id'];
 
