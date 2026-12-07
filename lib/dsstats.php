@@ -35,12 +35,17 @@
 function get_rrdfile_names($thread_id = 1, $max_threads = 1) {
 	static $newrows = array();
 
+	/* Stream data sources are written by a receiver and never have poller items */
+	$sql_polled = '(pi.local_data_id IS NOT NULL OR di.type_id IN (' . DATA_INPUT_TYPE_STREAM . ', ' . DATA_INPUT_TYPE_STREAM_QUERY . '))';
+
 	if ($max_threads == 1) {
 		return db_fetch_assoc('SELECT dtd.local_data_id, data_source_path, rrd_num AS dsses
 			FROM data_template_data AS dtd
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE ' . $sql_polled . '
 			AND data_source_path != ""
 			AND dtd.local_data_id != 0');
 	} elseif (cacti_sizeof($newrows)) {
@@ -50,7 +55,9 @@ function get_rrdfile_names($thread_id = 1, $max_threads = 1) {
 			FROM data_template_data AS dtd
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE ' . $sql_polled . '
 			AND data_source_path != ""
 			AND dtd.local_data_id != 0');
 
@@ -60,7 +67,9 @@ function get_rrdfile_names($thread_id = 1, $max_threads = 1) {
 			FROM data_template_data AS dtd
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE ' . $sql_polled . '
 			AND data_source_path != ""
 			AND dtd.local_data_id != 0');
 
