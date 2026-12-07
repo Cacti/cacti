@@ -1,0 +1,1 @@
+Add card_distribution(), card_tiles(), card_minibar(), card_pill(), card_donut(), card_ring(), card_boxplot(), card_columns(), card_multiline() and card_waffle() to the Card API, gauge ticks and a stat change indicator, and keep the card widget helpers byte-identical across 1.2.x and develop

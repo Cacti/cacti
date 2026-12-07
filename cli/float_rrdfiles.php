@@ -744,6 +744,8 @@ function float_launch_child(int $thread_id, mixed $step, int $start_time, int $e
  * @return int - The number of running processes
  */
 function float_processes_running() : int {
+	cacti_process_registry_retire_expired_foreign('rfloat', 'child');
+
 	$running = db_fetch_cell('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "rfloat"
@@ -816,7 +818,7 @@ function float_kill_running_processes() : void {
 		[getmypid()]);
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing Cleanup %s PID %d due to another due to signal or overrun.',
 					ucfirst($p['taskname']),

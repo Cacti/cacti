@@ -9,19 +9,25 @@
 /*
  * cacti-card-widgets - shared, server-rendered chart primitives for the card
  * API (companion to cards.css). These are the small, JS-free building blocks a
- * dashboard card body is made of: a semicircular gauge, horizontal usage and
- * distribution bars, a min/avg/max bullet, a stacked proportion bar, and stat
- * tiles. Every element is plain markup + inline SVG so a card rendered by any
- * plugin (including third-party panels surfaced inside Intropage) displays with
- * no plugin-specific stylesheet or JavaScript.
+ * dashboard card body is made of: a semicircular gauge, a progress ring, a
+ * donut, horizontal usage, mini and distribution bars, a min/avg/max bullet, a
+ * box-and-whisker plot, a stacked proportion bar, single and multi-series trend
+ * lines, a column chart, a waffle, stat tiles and pills. Every element is plain
+ * markup + inline SVG so a card rendered by any plugin (including third-party
+ * panels surfaced inside Intropage) displays with no plugin-specific stylesheet
+ * or JavaScript.
  *
  * All colours derive from the active theme: neutrals from currentColor via
- * color-mix, and severities from the shared --cc-sev-* custom properties (with
- * sensible fallbacks) so a host or theme can retint them. The PHP helpers in
- * lib/html.php (card_gauge(), card_bar(), card_bullet(), card_stackbar(),
- * card_stat(), card_sparkline()) emit exactly this markup.
+ * color-mix, severities from the shared --cc-sev-* custom properties and
+ * series colours from --cc-series-1..6 (all with sensible fallbacks) so a host
+ * or theme can retint them. The PHP helpers in lib/html.php (card_gauge(),
+ * card_ring(), card_donut(), card_bar(), card_minibar(), card_distribution(),
+ * card_bullet(), card_boxplot(), card_stackbar(), card_sparkline(),
+ * card_multiline(), card_columns(), card_waffle(), card_stat(), card_tiles()
+ * and card_pill()) emit exactly this markup.
  *
  * Severity tokens: up (good), warn, down (bad), none (neutral/disabled).
+ * Series tokens: s1..s6, for widgets that tell series apart rather than states.
  */
 
 /* ---- Semicircular gauge ---- */
@@ -56,7 +62,8 @@
 .ccGaugeValue--down { stroke: var(--cc-sev-down, #cc0000); }
 .ccGaugeValue--none { stroke: color-mix(in srgb, currentColor 45%, transparent); }
 
-/* Faint radial ticks marking the window min and max on the gauge arc. */
+/* Faint radial ticks across the gauge arc, such as the window min and max or
+   the thresholds (the card_gauge() $ticks argument). */
 .ccGaugeTick {
 	stroke: color-mix(in srgb, currentColor 55%, transparent);
 	stroke-width: 2;
@@ -279,6 +286,229 @@
 	margin-bottom: 14px;
 }
 
+/* ---- Column chart ---- */
+.ccCols {
+	width: 100%;
+	height: 28px;
+}
+
+.ccColsSvg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+.ccColsBar--up   { fill: var(--cc-sev-up,   #3c9a5f); }
+.ccColsBar--warn { fill: var(--cc-sev-warn, #d9830f); }
+.ccColsBar--down { fill: var(--cc-sev-down, #cc0000); }
+.ccColsBar--none { fill: color-mix(in srgb, currentColor 45%, transparent); }
+
+/* Zero line, so bars hanging below it read as negative. */
+.ccColsBase {
+	stroke: color-mix(in srgb, currentColor 55%, transparent);
+	stroke-width: 1;
+}
+
+.ccCols--empty {
+	box-sizing: border-box;
+	border-bottom: 1px dashed color-mix(in srgb, currentColor 25%, transparent);
+	height: 14px;
+	margin-bottom: 14px;
+}
+
+/* ---- Series palette ----
+   Colours that tell series apart in card_multiline() lines, card_donut()
+   segments given no severity, and their legend chips. The defaults are the
+   Okabe-Ito colour-blind-safe set; a host or theme can retint them. */
+.ccSparkLine--s1 { stroke: var(--cc-series-1, #0072b2); }
+.ccSparkLine--s2 { stroke: var(--cc-series-2, #e69f00); }
+.ccSparkLine--s3 { stroke: var(--cc-series-3, #009e73); }
+.ccSparkLine--s4 { stroke: var(--cc-series-4, #cc79a7); }
+.ccSparkLine--s5 { stroke: var(--cc-series-5, #56b4e9); }
+.ccSparkLine--s6 { stroke: var(--cc-series-6, #d55e00); }
+
+.ccDonutSeg--s1 { stroke: var(--cc-series-1, #0072b2); }
+.ccDonutSeg--s2 { stroke: var(--cc-series-2, #e69f00); }
+.ccDonutSeg--s3 { stroke: var(--cc-series-3, #009e73); }
+.ccDonutSeg--s4 { stroke: var(--cc-series-4, #cc79a7); }
+.ccDonutSeg--s5 { stroke: var(--cc-series-5, #56b4e9); }
+.ccDonutSeg--s6 { stroke: var(--cc-series-6, #d55e00); }
+
+.ccStackChip--s1 { background: var(--cc-series-1, #0072b2); }
+.ccStackChip--s2 { background: var(--cc-series-2, #e69f00); }
+.ccStackChip--s3 { background: var(--cc-series-3, #009e73); }
+.ccStackChip--s4 { background: var(--cc-series-4, #cc79a7); }
+.ccStackChip--s5 { background: var(--cc-series-5, #56b4e9); }
+.ccStackChip--s6 { background: var(--cc-series-6, #d55e00); }
+
+/* ---- Donut ---- */
+.ccDonut {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 2px 0 4px;
+}
+
+.ccDonutFigure {
+	position: relative;
+	width: 100%;
+	max-width: 140px;
+}
+
+.ccDonutSvg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.ccDonutTrack {
+	stroke: color-mix(in srgb, currentColor 12%, transparent);
+	stroke-width: 14;
+}
+
+.ccDonutSeg {
+	stroke-width: 14;
+}
+
+.ccDonutSeg--up   { stroke: var(--cc-sev-up,   #3c9a5f); }
+.ccDonutSeg--warn { stroke: var(--cc-sev-warn, #d9830f); }
+.ccDonutSeg--down { stroke: var(--cc-sev-down, #cc0000); }
+.ccDonutSeg--none { stroke: color-mix(in srgb, currentColor 35%, transparent); }
+
+.ccDonutText {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	line-height: 1.2;
+	pointer-events: none;
+}
+
+.ccDonutValue {
+	font-size: 18px;
+	font-weight: 700;
+}
+
+.ccDonutSub {
+	font-size: 11px;
+	color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+/* ---- Radial progress ring ----
+   Drawn by CSS alone from the --cc-pct custom property (0-100), so a card can
+   write the markup without card_ring():
+   <div class="ccRing ccRing--up" style="--cc-pct:42"><span class="ccRingValue">42%</span></div> */
+.ccRing {
+	--cc-ring-fill: color-mix(in srgb, currentColor 45%, transparent);
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	width: 96px;
+	aspect-ratio: 1;
+	margin: 2px auto 4px;
+	text-align: center;
+	line-height: 1.2;
+}
+
+.ccRing::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
+	background: conic-gradient(var(--cc-ring-fill) calc(var(--cc-pct, 0) * 1%), color-mix(in srgb, currentColor 14%, transparent) 0);
+	-webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+	mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+}
+
+.ccRing--up   { --cc-ring-fill: var(--cc-sev-up,   #3c9a5f); }
+.ccRing--warn { --cc-ring-fill: var(--cc-sev-warn, #d9830f); }
+.ccRing--down { --cc-ring-fill: var(--cc-sev-down, #cc0000); }
+
+.ccRingValue {
+	position: relative;
+	font-size: 18px;
+	font-weight: 700;
+}
+
+.ccRingSub {
+	position: relative;
+	font-size: 11px;
+	color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+/* ---- Box-and-whisker plot (shares the bullet head and scale) ---- */
+.ccBox {
+	margin: 9px 0;
+}
+
+.ccBoxTrack {
+	position: relative;
+	height: 16px;
+	border-radius: 8px;
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.ccBoxWhisker {
+	position: absolute;
+	top: 4px;
+	bottom: 4px;
+	box-sizing: border-box;
+	border-left: 2px solid color-mix(in srgb, currentColor 60%, transparent);
+	border-right: 2px solid color-mix(in srgb, currentColor 60%, transparent);
+	background: linear-gradient(color-mix(in srgb, currentColor 60%, transparent), color-mix(in srgb, currentColor 60%, transparent)) center / 100% 2px no-repeat;
+}
+
+.ccBoxBody {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	box-sizing: border-box;
+	border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+	border-radius: 3px;
+}
+
+.ccBoxBody--up   { background: color-mix(in srgb, var(--cc-sev-up,   #3c9a5f) 55%, transparent); }
+.ccBoxBody--warn { background: color-mix(in srgb, var(--cc-sev-warn, #d9830f) 55%, transparent); }
+.ccBoxBody--down { background: color-mix(in srgb, var(--cc-sev-down, #cc0000) 55%, transparent); }
+.ccBoxBody--none { background: color-mix(in srgb, currentColor 25%, transparent); }
+
+.ccBoxMedian {
+	position: absolute;
+	top: -2px;
+	bottom: -2px;
+	width: 3px;
+	transform: translateX(-1px);
+	background: currentColor;
+	border-radius: 2px;
+}
+
+/* ---- Waffle ---- */
+.ccWaffle {
+	display: grid;
+	grid-template-columns: repeat(10, 1fr);
+	gap: 2px;
+	width: 100%;
+	max-width: 120px;
+	margin: 2px auto;
+}
+
+.ccWaffleCell {
+	aspect-ratio: 1;
+	border-radius: 2px;
+	background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.ccWaffleCell--up   { background: var(--cc-sev-up,   #3c9a5f); }
+.ccWaffleCell--warn { background: var(--cc-sev-warn, #d9830f); }
+.ccWaffleCell--down { background: var(--cc-sev-down, #cc0000); }
+.ccWaffleCell--none { background: color-mix(in srgb, currentColor 45%, transparent); }
+
 /* ---- Stat tiles ---- */
 .ccStat {
 	display: flex;
@@ -298,6 +528,17 @@
 	font-size: 12px;
 	color: color-mix(in srgb, currentColor 70%, transparent);
 }
+
+/* Change since an earlier period; the colour says whether it is good. */
+.ccStatDelta {
+	font-size: 12px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+.ccStatDelta--up   { color: var(--cc-sev-up,   #3c9a5f); }
+.ccStatDelta--down { color: var(--cc-sev-down, #cc0000); }
 
 .ccTiles {
 	display: grid;
@@ -363,6 +604,10 @@
 	background: color-mix(in srgb, currentColor 45%, transparent);
 }
 
+.ccDistFill--up   { background: var(--cc-sev-up,   #3c9a5f); }
+.ccDistFill--warn { background: var(--cc-sev-warn, #d9830f); }
+.ccDistFill--down { background: var(--cc-sev-down, #cc0000); }
+
 .ccDistValue {
 	font-variant-numeric: tabular-nums;
 	color: color-mix(in srgb, currentColor 80%, transparent);
@@ -386,6 +631,10 @@
 	border-radius: 5px;
 	background: color-mix(in srgb, currentColor 45%, transparent);
 }
+
+.ccMiniBarFill--up   { background: var(--cc-sev-up,   #3c9a5f); }
+.ccMiniBarFill--warn { background: var(--cc-sev-warn, #d9830f); }
+.ccMiniBarFill--down { background: var(--cc-sev-down, #cc0000); }
 
 /* ---- Small shared helpers ---- */
 .ccEmpty {

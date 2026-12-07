@@ -1,0 +1,1 @@
+Check unknown and disabled local sign-in names at the running PHP's default bcrypt cost, so they take as long as a real account's check

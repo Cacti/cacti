@@ -13,12 +13,12 @@
 */
 
 require_once dirname(__DIR__,3) . '/Helpers/IsolatedProbe.php';
-test('disabled, missing and wrong-password local logins have the same generic failure and one verification',function () {
+test('disabled, missing and wrong-password local logins have the same generic failure and one verification of the same cost',function () {
 	$probe    = dirname(__DIR__,3) . '/fixtures/AuthProviderHardeningProbe.php';
 	$disabled = cacti_test_isolated_probe($probe,['disabled']);
 	$missing  = cacti_test_isolated_probe($probe,['missing']);
 	$wrong    = cacti_test_isolated_probe($probe,['wrong']);
-	expect($disabled)->toBe($missing)->and($wrong)->toBe($missing)->and($disabled['result'])->toBe([])->and($disabled['message'])->toBe('Access Denied!  Login Failed.')->and($disabled['verifications'])->toBe(1);
+	expect($disabled)->toBe($missing)->and($wrong)->toBe($missing)->and($disabled['result'])->toBe([])->and($disabled['message'])->toBe('Access Denied!  Login Failed.')->and($disabled['verifications'])->toBe(1)->and($wrong['costs'])->toBe([password_get_info(password_hash('x', PASSWORD_DEFAULT))['options']['cost']]);
 });
 test('an empty password reveals nothing about whether the local username exists',function () {
 	$probe   = dirname(__DIR__,3) . '/fixtures/AuthProviderHardeningProbe.php';
