@@ -37,6 +37,42 @@ class BoostStreamFailingStatement extends PDOStatement {
 	}
 }
 
+/**
+ * A statement that finds no data source when its path is read, as when it was
+ * deleted after the Stream metadata was read.
+ */
+class BoostStreamVanishingPathStatement extends PDOStatement {
+	protected function __construct() {
+	}
+
+	public function execute(?array $params = null) : bool {
+		if (str_contains($this->queryString, 'SELECT name, data_source_path')) {
+			throw new PDOException('Data source removed', 1146);
+		}
+
+		return parent::execute($params);
+	}
+}
+
+/**
+ * Adds what generate_data_source_path() reads: the settings, the Device and the
+ * data query columns of data_local.
+ *
+ * @return PDO The test connection.
+ */
+function boost_stream_generated_path_schema() : PDO {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$pdo = $database_sessions["$database_hostname:$database_port:$database_default"];
+	$pdo->exec('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT)');
+	$pdo->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, description TEXT, hostname TEXT)');
+	$pdo->exec("INSERT INTO host VALUES (1, 'leaf1', 'leaf1')");
+	$pdo->exec('ALTER TABLE data_local ADD COLUMN snmp_query_id INTEGER DEFAULT 0');
+	$pdo->exec("ALTER TABLE data_local ADD COLUMN snmp_index TEXT DEFAULT ''");
+
+	return $pdo;
+}
+
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
@@ -111,6 +147,23 @@ test('bulk Boost skips the ungraphed fields of templated Stream data sources, as
 	$names = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Boost/StreamUnusedNamesProbe.php');
 
 	expect($names)->toBe(['21' => ['spare' => 'spare'], '22' => ['drops' => 'drops'], '23' => []]);
+});
+
+test('a Stream data source without a stored path gets the generated one', function () {
+	$pdo = boost_stream_generated_path_schema();
+	$pdo->exec("UPDATE data_template_data SET data_source_path = '' WHERE local_data_id = 9101");
+
+	expect(boost_get_stream_rrd_metadata([9101])[9101]['rrd_path'])->toBe(CACTI_PATH_RRA . '/leaf1_usage_user_9101.rrd');
+});
+
+test('a Stream data source removed while its path is read fails the lookup, so Boost retains its rows', function () {
+	$pdo = boost_stream_generated_path_schema();
+	$pdo->exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (9106, 5, 1)');
+	$pdo->exec("INSERT INTO data_template_data (local_data_id, name, data_source_path, data_input_id) VALUES (9106, 'stream', '', 2)");
+	$pdo->exec("INSERT INTO data_template_rrd (id, local_data_id, data_source_name) VALUES (16, 9106, 'value')");
+	$pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [BoostStreamVanishingPathStatement::class]);
+
+	expect(boost_get_stream_rrd_metadata([9106]))->toBeFalse();
 });
 
 test('a disabled Stream data source no longer resolves, as a disabled polled one does not', function () {
