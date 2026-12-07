@@ -274,6 +274,21 @@ jobs:
         cd ${{ github.workspace }}
         sudo php cli/audit_database.php --report
 
+    - name: Check the hardening integration tests against the installed schema
+      run: |
+        set -uo pipefail
+        status=0
+        for test in tests/integration/HardeningCliSqlInjectionIntegrationTest.php \
+          tests/integration/HardeningOutputEscapingIntegrationTest.php; do
+          # include/global.php exits 0 when it cannot reach the database,
+          # so require the summary line as well as a zero exit.
+          if ! sudo php "$test" | tee "$RUNNER_TEMP/hardening.log" \
+            || ! grep -qx 'ALL PASS' "$RUNNER_TEMP/hardening.log"; then
+            status=1
+          fi
+        done
+        exit "$status"
+
     - name: Install and Enable Plugins
       run: |
         cd ${{ github.workspace }}
