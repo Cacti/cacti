@@ -4,8 +4,10 @@
 // Pest and its isolated PHP subprocesses each own an Xdebug session.
 if (PHP_SAPI === 'cli' && getenv('CACTI_LIBRARY_COVERAGE')) {
 	$root  = dirname(__DIR__, 2);
-	$files = ['api_data_source', 'boost', 'data_query', 'functions', 'html_form', 'ldap', 'plugins', 'poller', 'reports', 'utility'];
-	xdebug_set_filter(XDEBUG_FILTER_CODE_COVERAGE, XDEBUG_PATH_INCLUDE, array_map(static fn ($file) => $root . '/lib/' . $file . '.php', $files));
+	$files = ['api_data_source', 'boost', 'data_query', 'dsstats', 'functions', 'html_form', 'ldap', 'plugins', 'poller', 'reports', 'utility'];
+	$paths = array_map(static fn ($file) => $root . '/lib/' . $file . '.php', $files);
+	$paths[] = $root . '/install/upgrades/1_3_0.php';
+	xdebug_set_filter(XDEBUG_FILTER_CODE_COVERAGE, XDEBUG_PATH_INCLUDE, $paths);
 	$directory = getenv('CACTI_LIBRARY_NATIVE_COVERAGE');
 
 	if ($directory !== false && $directory !== '') {
