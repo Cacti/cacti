@@ -20,6 +20,8 @@ require dirname(__DIR__) . '/Helpers/FixtureCoverage.php';
 $root = dirname(__DIR__,2);
 require $root . '/include/global_constants.php';
 require $root . '/lib/Auth/LoginProviderInterface.php';
+require dirname(__DIR__) . '/Helpers/SourceSlice.php';
+cacti_fixture_source_function($root . '/lib/auth.php', 'auth_throwaway_password_hash', '');
 $mode          = $argv[1];
 $verifications = 0;
 function read_config_option($name) {
@@ -41,7 +43,7 @@ function db_fetch_row_prepared($sql,$params = []) {
 	}
 
 	if ($GLOBALS['mode'] === 'wrong' || $GLOBALS['mode'] === 'empty') {
-		return ['id'=>1, 'username'=>'fixture', 'password'=>password_hash('another password', PASSWORD_BCRYPT, ['cost'=>4]), 'enabled'=>'on'];
+		return ['id'=>1, 'username'=>'fixture', 'password'=>password_hash('another password', PASSWORD_DEFAULT), 'enabled'=>'on'];
 	}
 
 	return [];
@@ -51,6 +53,7 @@ function cacti_sizeof($value) {
 }
 function compat_password_verify($password,$hash) {
 	$GLOBALS['verifications']++;
+	$GLOBALS['costs'][] = password_get_info($hash)['options']['cost'] ?? null;
 
 	return password_verify($password,$hash);
 }
@@ -85,5 +88,5 @@ if (str_starts_with($mode,'saml')) {
 	require $root . '/lib/Auth/LocalAuthLoginProvider.php';
 	$provider = new Cacti\Auth\LocalAuthLoginProvider();
 	$result   = (new ReflectionMethod($provider,'verifyCredential'))->invoke($provider,'fixture',str_starts_with($mode,'empty') ? '' : 'ordinary fixture password');
-	print json_encode(['result'=>$result, 'message'=>$error_msg, 'verifications'=>$verifications],JSON_THROW_ON_ERROR) . "\n";
+	print json_encode(['result'=>$result, 'message'=>$error_msg, 'verifications'=>$verifications, 'costs'=>$GLOBALS['costs'] ?? []],JSON_THROW_ON_ERROR) . "\n";
 }

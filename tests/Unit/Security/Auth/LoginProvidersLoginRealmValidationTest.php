@@ -387,12 +387,22 @@ test('an empty password on a valid provider realm keeps its own error path', fun
 		->and($result['provider_calls'])->toBe(0);
 });
 
-test('the local realm downgrade in auth_login.php is untouched', function () use ($root) {
-	$src = file_get_contents($root . '/auth_login.php');
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-	// realm 0 and 1 never reach login_providers_login_process(); they are handled as
-	// a local login before the switch, and that dispatch must stay as it is.
-	expect($src)->toContain('if ($auth_method > AUTH_METHOD_BASIC && $frv_realm <= 1) {')
-		->and($src)->toContain('$auth_method = AUTH_METHOD_CACTI;')
-		->and($src)->toContain('if ($frv_realm == 2) {' . "\n\t\t" . '$realm = 3;');
-});
+test('built-in sign-in uses the account realm of the selected method', function (int $method, int $selection, int $expected_method, int $expected_realm) use ($root) {
+	$dispatch = \cacti_fixture_source_block(
+		$root . '/auth_login.php',
+		'LoginTemplateRealmFixture',
+		'~\n\t(if \(\$auth_method > AUTH_METHOD_BASIC .*?)\n\tcacti_log\("DEBUG: User~s',
+		['auth_method' => (string) $method, 'frv_realm' => $selection, 'realm' => 0]
+	);
+
+	expect((int) $dispatch['auth_method'])->toBe($expected_method)
+		->and((int) $dispatch['realm'])->toBe($expected_realm);
+})->with([
+	'local sign-in'                    => [AUTH_METHOD_CACTI, 0, AUTH_METHOD_CACTI, 0],
+	'provider menu, local selected'    => [AUTH_METHOD_PROVIDERS, 0, AUTH_METHOD_CACTI, 0],
+	'provider menu, legacy local ID'   => [AUTH_METHOD_PROVIDERS, 1, AUTH_METHOD_CACTI, 0],
+	'Web Basic, no selection'          => [AUTH_METHOD_BASIC, 0, AUTH_METHOD_BASIC, AUTH_METHOD_BASIC],
+	'Web Basic, Web Basic selected'    => [AUTH_METHOD_BASIC, AUTH_METHOD_BASIC, AUTH_METHOD_BASIC, AUTH_METHOD_BASIC],
+]);

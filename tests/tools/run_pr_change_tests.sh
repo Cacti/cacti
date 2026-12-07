@@ -23,11 +23,16 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints AuthHardeningMatrix CoreLibraryDefects; do
+for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints SecretFieldSaveMatrix AuthHardeningMatrix; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
 done
+if [[ -f tests/fixtures/Core/ValidationErrorPage.php ]]; then
+	for mode in array scalar; do
+		run_probe ValidationErrorPage.php "validation-error-$mode" "$mode"
+	done
+fi
 if [[ -f tests/fixtures/Core/RemoveSpikesHelp.php ]]; then
 	run_probe RemoveSpikesHelp.php RemoveSpikesHelp
 fi
@@ -81,6 +86,9 @@ if [[ -f tests/fixtures/BoostBulkDrainFailureProbe.php ]]; then
 fi
 if [[ -f tests/fixtures/Core/TreeUserNames.php ]]; then
 	run_probe TreeUserNames.php tree-user-names
+fi
+if [[ -f tests/fixtures/Core/CoreLibraryDefects.php ]]; then
+	run_probe CoreLibraryDefects.php CoreLibraryDefects
 fi
 if [[ -f tests/fixtures/Core/ManagementSave.php ]]; then
 	for scenario in device-invalid device-save-failure device-disable device-migrate device-unchanged limited-titles site-rename site-notes site-save-failure site-delete site-delete-failure site-rename-lookup-failure site-delete-lookup-failure; do
@@ -152,6 +160,12 @@ if [[ -f tests/fixtures/Core/UserSettingsAndRealtimeHardening.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/AutomationAggregateReportDefects.php ]]; then
+	for mode in pages regex-valid regex-invalid add-graphs-value-regex add-graphs-exclude-regex apply-rules-regex clog-exclude-regex; do
+		run_probe AutomationAggregateReportDefects.php "automation-aggregate-report-defects-$mode" "$mode"
+	done
+fi
+
 if [[ -f tests/fixtures/Core/AutomationRuleFieldMatrix.php ]]; then
 	for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
 		run_probe AutomationRuleFieldMatrix.php "automation-rule-fields-$mode" "$mode"
@@ -165,7 +179,7 @@ if [[ -f tests/fixtures/Core/GraphPermissionGates.php ]]; then
 fi
 
 if [[ -f tests/fixtures/Core/DirectPageLoad.php ]]; then
-	for mode in pages pageless; do
+	for mode in pages pageless import import-pageless import-verify; do
 		run_probe DirectPageLoad.php "direct-page-load-$mode" "$mode"
 	done
 fi
@@ -221,7 +235,7 @@ if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(gi
 fi
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice; do
+for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice aggregate-template-totals; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi
