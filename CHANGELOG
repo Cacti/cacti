@@ -50,6 +50,7 @@ Backported changes
 -security: End the account's other database sessions when a user chooses to log out everywhere, as 1.2.x does
 -security: Count only rejected LDAP and domain passwords toward the account lockout, not an unreachable directory or a failed directory search, as 1.2.x does
 -security: Sign form tokens with a random secret kept for each install instead of the secret file in include/vendor/csrf, as 1.2.x does; after upgrading, a form opened before the upgrade must be submitted again
+-security: Leave the stored LDAP domain search password out of the domain edit page and keep it when the field is saved blank, as 1.2.x does
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting

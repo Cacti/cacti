@@ -261,7 +261,40 @@ check_ldap_lockout() {
     signed_in ldap || fail 'A domain user could not sign in with the right password'
 }
 
-for check in "${@:-guest noauth group_policy csrf_secret ldap_lockout}"; do
+# The domain edit page never contains the stored bind password, and saving it
+# with the field left blank keeps that password.
+check_domain_secret() {
+    local marker save
+    marker="bind-$(openssl rand -hex 8)"
+    sql "INSERT INTO user_domains (domain_id, domain_name, type, enabled, user_id) VALUES (78, 'p5secret', 1, 'on', 0)"
+    sql "INSERT INTO user_domains_ldap (domain_id, server, port, port_ssl, proto_version, encryption, referrals, mode, dn,
+        group_require, group_dn, group_attrib, group_member_type, search_base, search_filter, specific_dn, specific_password)
+        VALUES (78, '127.0.0.1', 389, 636, 3, 0, 0, 2, 'uid=<username>,dc=example,dc=test', '', '', '', 1,
+        'dc=example,dc=test', '(uid=<username>)', 'cn=search,dc=example,dc=test', '$marker')"
+    cleanup+=('DELETE FROM user_domains_ldap WHERE domain_id=78' 'DELETE FROM user_domains WHERE domain_id=78')
+    admin_sign_in domain
+    fetch domain 'user_domains.php?action=edit&domain_id=78' >/dev/null
+    grep -q "id='specific_password'" "$tmp/body" || fail 'The domain edit page has no bind password field'
+    grep -qF "$marker" "$tmp/body" && fail 'The domain edit page contains the stored bind password'
+
+    save=(-d 'action=save&save_component_domain_ldap=1&domain_id=78&domain_name=p5secret&type=1&user_id=0&enabled=on'
+        -d 'server=127.0.0.1&port=389&port_ssl=636&proto_version=3&encryption=0&referrals=0&mode=2&group_member_type=1'
+        -d 'group_dn=&group_attrib=&cn_full_name=&cn_email=&specific_password_confirm='
+        --data-urlencode 'dn=uid=<username>,dc=example,dc=test' --data-urlencode 'search_base=dc=example,dc=test'
+        --data-urlencode 'search_filter=(uid=<username>)' --data-urlencode 'specific_dn=cn=search,dc=example,dc=test')
+    fetch domain user_domains.php --data-urlencode "__csrf_magic=$(token)" "${save[@]}" -d 'specific_password=' >/dev/null
+    [[ $(sql "SELECT specific_password FROM user_domains_ldap WHERE domain_id=78") == "$marker" ]] ||
+        fail 'Saving the domain with a blank bind password field changed the stored password'
+    [[ $(sql "SELECT search_filter FROM user_domains_ldap WHERE domain_id=78") == '(uid=<username>)' ]] ||
+        fail 'The domain save did not run'
+
+    fetch domain 'user_domains.php?action=edit&domain_id=78' >/dev/null
+    fetch domain user_domains.php --data-urlencode "__csrf_magic=$(token)" "${save[@]}" -d "specific_password=$marker-new" >/dev/null
+    [[ $(sql "SELECT specific_password FROM user_domains_ldap WHERE domain_id=78") == "$marker-new" ]] ||
+        fail 'A typed bind password did not replace the stored one'
+}
+
+for check in "${@:-guest noauth group_policy csrf_secret ldap_lockout domain_secret}"; do
     for name in $check; do
         "check_$name"
         echo "Passed $name"
