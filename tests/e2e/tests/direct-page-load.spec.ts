@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 import { loginFixtureUser } from './login-fixture-user';
 
 // #9166: these endpoints passed a missing id to functions that require an int
-// and ended in an uncaught TypeError. A missing id is now graph 0, which no
-// user may see.
+// and ended in an uncaught TypeError. A missing id is now graph 0, which does
+// not exist: the fixture user sees no graphs and is refused, and a user who
+// sees some gets an empty result.
 const withoutGraphId: Record<string, (body: string) => void> = {
 	'graph_image.php': body => expect(body.trim()).toBe('GRAPH ACCESS DENIED'),
 	'graph_json.php': body => expect(JSON.parse(body).local_graph_id).toBe(0),
