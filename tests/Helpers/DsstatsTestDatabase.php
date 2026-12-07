@@ -70,10 +70,14 @@ if (!function_exists('dsstats_test_connect')) {
 
 		$pdo->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
 		$pdo->exec('CREATE TABLE data_source_stats_command_cache (local_data_id INTEGER PRIMARY KEY, stats_command TEXT)');
-		$pdo->exec('CREATE TABLE data_template_data (local_data_id INTEGER, name TEXT, name_cache TEXT, data_source_path TEXT, rrd_step INTEGER, rrd_num INTEGER DEFAULT 2)');
+		// Columns as in cacti.sql: rrd_step is in both tables and rrd_num only in poller_item,
+		// so an unqualified rrd_step is ambiguous here just as it is on MySQL and MariaDB
+		$pdo->exec('CREATE TABLE data_template_data (local_data_id INTEGER, name TEXT, name_cache TEXT, data_source_path TEXT, rrd_step INTEGER,
+			data_input_id INTEGER DEFAULT 0)');
+		$pdo->exec('CREATE TABLE data_input (id INTEGER PRIMARY KEY, type_id INTEGER)');
 		$pdo->exec('CREATE TABLE data_template_rrd (id INTEGER PRIMARY KEY, local_data_id INTEGER, data_source_name TEXT,
 			data_source_type_id INTEGER, rrd_maximum TEXT, data_input_field_id INTEGER DEFAULT 0)');
-		$pdo->exec('CREATE TABLE poller_item (local_data_id INTEGER, rrd_name TEXT)');
+		$pdo->exec('CREATE TABLE poller_item (local_data_id INTEGER, rrd_name TEXT, rrd_num INTEGER DEFAULT 0, rrd_step INTEGER DEFAULT 300)');
 		$pdo->exec('CREATE TABLE data_local (id INTEGER PRIMARY KEY, host_id INTEGER)');
 		$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER PRIMARY KEY, task_item_id INTEGER)');
 		$pdo->exec('CREATE TABLE data_input_fields (id INTEGER PRIMARY KEY, data_name TEXT)');

@@ -1,0 +1,1 @@
+Stop Remote Data Collectors pushing every poller_item row back to the main database each polling cycle, and keep each Remote Data Collector's rrd_next_step schedule when the main server replicates or rebuilds poller_item on it
