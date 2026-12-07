@@ -2343,7 +2343,7 @@ parameters:
 		-
 			message: '#^Cannot access offset ''availability_method'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
+			count: 2
 			path: lib/api_device.php
 
 		-

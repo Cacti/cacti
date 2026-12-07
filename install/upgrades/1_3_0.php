@@ -473,6 +473,8 @@ function upgrade_to_1_3_0() : void {
 
 	upgrade_retired_themes_1_3_0();
 
+	upgrade_input_data_1_3_0();
+
 	$data               = [];
 	$data['columns'][]  = ['name' => 'id', 'unsigned' => true, 'type' => 'int(10)', 'NULL' => false, 'auto_increment' => true];
 	$data['columns'][]  = ['name' => 'name', 'type' => 'varchar(32)', 'NULL' => false, 'default' => ''];
@@ -1326,4 +1328,33 @@ function upgrade_retired_themes_1_3_0() : void {
 
 	db_install_execute('UPDATE settings SET value = ? WHERE name = ? AND value IN (?, ?)', $params);
 	db_install_execute('UPDATE settings_user SET value = ? WHERE name = ? AND value IN (?, ?)', $params);
+}
+
+/**
+ * Removes input data that no data source can use.  cacti.sql shipped SNMP
+ * input data for data templates it did not include, and a data template
+ * created later with one of those ids inherited it; Export Templates then
+ * wrote references to fields the export did not define.  A row is kept only
+ * when its data template exists and its field belongs to that template's own
+ * data input method.  Databases without the tables, such as partial test
+ * schemas, are left alone.
+ *
+ * @return void
+ */
+function upgrade_input_data_1_3_0() : void {
+	foreach (['data_input_data', 'data_input_fields', 'data_template_data'] as $table) {
+		if (!db_table_exists($table)) {
+			return;
+		}
+	}
+
+	db_install_execute('DELETE FROM data_input_data
+		WHERE NOT EXISTS (
+			SELECT 1
+			FROM data_template_data AS dtd
+			INNER JOIN data_input_fields AS dif
+			ON dif.data_input_id = dtd.data_input_id
+			WHERE dtd.id = data_input_data.data_template_data_id
+			AND dif.id = data_input_data.data_input_field_id
+		)');
 }
