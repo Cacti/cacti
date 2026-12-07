@@ -114,6 +114,8 @@ run_php_probe tests/fixtures/BoostBulkDrainCoverage.php '^(poller_boost\.php|lib
 
 run_php_probe tests/fixtures/SsFpingLostProbeCoverage.php '^(scripts/ss_fping\.php|tests/fixtures/SsFpingLostProbeCoverage\.php)'
 
+run_php_probe tests/fixtures/DbSessionCleanCoverage.php '^(include/session\.php|tests/fixtures/DbSessionCleanCoverage\.php)'
+
 run_php_probe tests/fixtures/DsstatsHourlyRollupCoverage.php '^(poller_dsstats\.php|tests/fixtures/DsstatsHourlyRollupCoverage\.php)'
 
 run_php_probe tests/fixtures/UserAdministrationAuditCoverage.php '^(user_admin\.php|lib/functions\.php|tests/fixtures/UserAdministrationAudit)'
