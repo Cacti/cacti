@@ -49,6 +49,17 @@ if [[ -f tests/tools/run_library_regressions.sh ]] && grep -Eq '^lib/(api_data_s
 	CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" bash tests/tools/run_library_regressions.sh
 fi
 
+if grep -Eq '^lib/poller\.php$' <<< "$changed_paths"; then
+	CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" XDEBUG_MODE=coverage php -d memory_limit=2G \
+		-d "auto_prepend_file=$PWD/tests/Helpers/RequestCoverage.php" \
+		include/vendor/bin/pest --configuration=tests/phpunit.xml \
+		tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php
+	CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" XDEBUG_MODE=coverage php -d memory_limit=2G \
+		-d "auto_prepend_file=$PWD/tests/Helpers/RequestCoverage.php" \
+		include/vendor/bin/pest --configuration=tests/phpunit.xml \
+		tests/integration/ResourceCacheRetryMariaDbTest.php
+fi
+
 run_php_probe tests/fixtures/Core/Auth/BoundaryContracts.php '^(auth_changepassword\.php|include/global\.php|lib/auth\.php|package_import\.php|tests/fixtures/Core/Auth/BoundaryContracts\.php)'
 run_php_probe tests/fixtures/Core/DbSessionWrite.php '^(include/session\.php|tests/fixtures/Core/DbSessionWrite\.php)$'
 run_php_probe tests/fixtures/Core/DataDebugView.php '^((data_debug|lib/dsdebug)\.php|tests/fixtures/Core/DataDebugView\.php)$'
