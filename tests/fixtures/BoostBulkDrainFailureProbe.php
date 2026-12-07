@@ -91,8 +91,18 @@ function poller_get_nt_rrd_field_names(...$args) {
 	return ['in'=>'in'];
 }
 
-/** @return array{rrd_path: string, rrd_template: string} the RRD for any data source */
-function boost_get_rrd_filename_and_template(...$args) {
+/**
+ * Resolve the RRD of a data source; the lookup scenario fails it for data source 1.
+ *
+ * @param int $local_data_id the data source
+ *
+ * @return array{rrd_path: string, rrd_template: string}|array{} the RRD, or no metadata
+ */
+function boost_get_rrd_filename_and_template($local_data_id) {
+	if ($GLOBALS['scenario'] === 'lookup' && (int) $local_data_id === 1) {
+		return [];
+	}
+
 	return ['rrd_path'=>'source.rrd', 'rrd_template'=>'in'];
 }
 
