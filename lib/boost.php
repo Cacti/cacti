@@ -183,10 +183,10 @@ function boost_poller_on_demand(&$results) {
 				foreach($results as $result) {
 					$tmp_buffer =
 						"('" .
-						$result['local_data_id'] . "','" .
-						$result['rrd_name'] . "','" .
-						$result['time'] . "','" .
-						$result['output'] .	"')";
+						$result['local_data_id'] . "'," .
+						db_qstr($result['rrd_name'], $conn) . ",'" .
+						$result['time'] . "'," .
+						db_qstr($result['output'], $conn) . ')';
 
 					$tmp_length = strlen($tmp_buffer);
 
