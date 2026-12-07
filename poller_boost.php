@@ -1179,6 +1179,13 @@ function boost_process_local_data_ids(int $last_id, int $child, mixed $rrdtool_p
 				// reset the rrd file path and templates, assume non multi output
 				boost_timer('rrd_filename_and_template', BOOST_TIMER_START);
 				$rrd_data     = boost_get_rrd_filename_and_template($item['local_data_id']);
+
+				// a failed lookup is parked for a retry rather than dropped as a removed data source
+				if (!cacti_sizeof($rrd_data)) {
+					$failed_ids[(int) $item['local_data_id']] = (int) $item['local_data_id'];
+					$rrd_data                                 = ['rrd_path' => '', 'rrd_template' => ''];
+				}
+
 				$rrd_tmpl     = $rrd_data['rrd_template'];
 				$template_len = strlen($rrd_tmpl);
 
