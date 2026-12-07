@@ -111,8 +111,6 @@ function rrd_proxy_test_read_sequence(Socket $socket) : string|false {
  * bootstrap, so the test exercises production configuration behavior.
  *
  * @param array<string,mixed> $options Proxy settings for this test
- *
- * @return void
  */
 function rrd_proxy_test_set_options(array $options) : void {
 	global $config;

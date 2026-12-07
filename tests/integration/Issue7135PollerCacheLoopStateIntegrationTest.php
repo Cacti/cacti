@@ -231,8 +231,6 @@ function poller_cache_seed(int $type_id = DATA_INPUT_TYPE_SNMP_QUERY, string $fi
  * Points lib/database.php's default connection at the seeded handle.
  *
  * @param PDO $conn The connection update_poller_cache() should read and write.
- *
- * @return void
  */
 function poller_cache_wire(PDO $conn) : void {
 	$GLOBALS['database_hostname']      = 'unittest';

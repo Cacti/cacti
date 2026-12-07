@@ -18,8 +18,6 @@ require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
 
 /**
  * Locate an executable rrdtool binary on the runner, or return empty string when absent.
- *
- * @return string
  */
 function aggregate_cdef_e2e_find_rrdtool() : string {
 	$candidates = [];
@@ -59,8 +57,6 @@ function aggregate_cdef_e2e_find_rrdtool() : string {
  * Remove a temporary directory and all files created inside it.
  *
  * @param string $directory Temporary directory root.
- *
- * @return void
  */
 function aggregate_cdef_e2e_cleanup_dir(string $directory) : void {
 	if (!is_dir($directory)) {
