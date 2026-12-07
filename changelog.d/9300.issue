@@ -1,0 +1,1 @@
+Retry deadlocks, lock wait timeouts and lost connections again when PDO throws, and do not retry them inside a transaction

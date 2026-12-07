@@ -102,6 +102,19 @@ class CoverageEvidenceTest(unittest.TestCase):
                 source = '<?php\n' + directive + '\nreturn true;\n'
                 self.assertEqual(self.evaluate({3: 1}, (2, 3), source_text=source), 1)
 
+    def test_string_continuation_lines_need_no_opcode(self):
+        for opener, closer in [("'", "'"), ('"', '"'), ('<<<SQL\n', '\nSQL'), ("<<<'SQL'\n", '\nSQL')]:
+            with self.subTest(opener=opener):
+                source = '<?php\n$rows = db_fetch_assoc(' + opener + 'SELECT id,\n\tCOUNT(DISTINCT name) AS names\n\tFROM t' + closer + ');\n'
+                self.assertEqual(self.evaluate({2: 1}, (2, 3, 4), source_text=source), 0)
+
+    def test_calls_after_strings_and_comments_still_need_coverage(self):
+        for prefix in ["$a = 'x\ny';\n", "// it's\n", "/* it's */\n", "# it's\n", "$s = <<<SQL\nSQL;\n"]:
+            with self.subTest(prefix=prefix):
+                source = '<?php\n' + prefix + 'example();\n'
+                call = source.count('\n')
+                self.assertEqual(self.evaluate({2: 1}, (2, call), source_text=source), 1)
+
     def test_unreported_call_outside_the_evidence_still_fails(self):
         source = '<?php\nexample();\nreturn true;\n'
         self.assertEqual(self.evaluate({3: 1}, (2, 3), source_text=source), 1)
