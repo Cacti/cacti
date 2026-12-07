@@ -880,7 +880,7 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE h.id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'host_snmp_query', $poller_id);
+	replicate_table_to_poller($rcnn_id, $data, 'host_snmp_query');
 
 	$data = db_fetch_assoc_prepared('SELECT pi.*
 		FROM poller_item AS pi
@@ -895,7 +895,7 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE h.id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'host', $poller_id);
+	replicate_table_to_poller($rcnn_id, $data, 'host');
 
 	$data = db_fetch_assoc_prepared('SELECT hsc.*
 		FROM host_snmp_cache AS hsc
@@ -904,7 +904,7 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE h.id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'host_snmp_cache', $poller_id);
+	replicate_table_to_poller($rcnn_id, $data, 'host_snmp_cache');
 
 	$data = db_fetch_assoc_prepared('SELECT hsc.*
 		FROM host_value_cache AS hsc
@@ -913,7 +913,7 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE h.id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'host_value_cache', $poller_id);
+	replicate_table_to_poller($rcnn_id, $data, 'host_value_cache');
 
 	$data = db_fetch_assoc_prepared('SELECT pri.*
 		FROM poller_reindex AS pri
@@ -922,7 +922,7 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE h.id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'poller_reindex', $poller_id);
+	replicate_table_to_poller($rcnn_id, $data, 'poller_reindex');
 
 	$data = db_fetch_assoc_prepared('SELECT dl.*
 		FROM data_local AS dl
@@ -931,7 +931,7 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE h.id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'data_local', $poller_id);
+	replicate_table_to_poller($rcnn_id, $data, 'data_local');
 
 	$data = db_fetch_assoc_prepared('SELECT gl.*
 		FROM graph_local AS gl
@@ -940,7 +940,7 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE h.id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'graph_local', $poller_id);
+	replicate_table_to_poller($rcnn_id, $data, 'graph_local');
 
 	$data = db_fetch_assoc_prepared('SELECT dtd.*
 		FROM data_template_data AS dtd
@@ -951,7 +951,7 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE h.id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'data_template_data', $poller_id);
+	replicate_table_to_poller($rcnn_id, $data, 'data_template_data');
 
 	$data = db_fetch_assoc_prepared('SELECT dtr.*
 		FROM data_template_rrd AS dtr
@@ -962,7 +962,7 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE h.id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'data_template_rrd', $poller_id);
+	replicate_table_to_poller($rcnn_id, $data, 'data_template_rrd');
 
 	$data = db_fetch_assoc_prepared('SELECT gti.*
 		FROM graph_templates_item AS gti
@@ -973,7 +973,7 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE h.id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'graph_templates_item', $poller_id);
+	replicate_table_to_poller($rcnn_id, $data, 'graph_templates_item');
 
 	$data = db_fetch_assoc_prepared('SELECT did.*
 		FROM data_input_data AS did
@@ -986,7 +986,7 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE h.id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'data_input_data', $poller_id);
+	replicate_table_to_poller($rcnn_id, $data, 'data_input_data');
 
 	api_plugin_hook_function('replicate_out', ['remote_poller_id' => $poller_id, 'rcnn_id' => $rcnn_id, 'class' => 'all']);
 

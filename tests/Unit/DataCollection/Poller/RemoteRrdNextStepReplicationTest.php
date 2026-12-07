@@ -16,8 +16,9 @@
  * A Remote Data Collector owns poller_item.rrd_next_step.  It must not push
  * every poller_item row back to the main database each polling cycle, and the
  * main server must not overwrite the remote's value when it replicates
- * poller_item out.  The production functions are loaded unchanged into a
- * fixture namespace with the database layer replaced.
+ * poller_item out or rebuilds the poller cache for a remote device.  The
+ * production functions are loaded unchanged into a fixture namespace with the
+ * database layer replaced.
  */
 
 namespace CactiRemoteRrdNextStepFixture;
@@ -52,9 +53,36 @@ function db_qstr(mixed $value) : string {
 }
 
 function db_execute(string $sql, bool $log = true, mixed $conn = false) : bool {
-	$GLOBALS['rrd_next_step_fixture']['sql'][] = $sql;
+	$GLOBALS['rrd_next_step_fixture']['sql'][]   = $sql;
+	$GLOBALS['rrd_next_step_fixture']['conns'][] = $conn;
 
 	return true;
+}
+
+function db_execute_prepared(string $sql, array $params = [], bool $log = true, mixed $conn = false) : bool {
+	return true;
+}
+
+function db_fetch_cell_prepared(string $sql, array $params = [], string $col = '', bool $log = true, mixed $conn = false) : mixed {
+	return 0;
+}
+
+function remote_poller_up(int $poller_id) : bool {
+	return true;
+}
+
+function poller_push_to_remote_db_connect(int $poller_id, bool $connect = false) : mixed {
+	return 'remote';
+}
+
+function raise_message(mixed ...$args) : void {
+}
+
+function __(string $text, mixed ...$args) : string {
+	return $text;
+}
+
+function set_config_option(string $name, mixed $value) : void {
 }
 
 function db_affected_rows(mixed $conn = false) : int {
@@ -76,6 +104,8 @@ if (!function_exists(__NAMESPACE__ . '\\replicate_table_to_poller')) {
 	foreach (['replicate_table_to_poller', 'poller_push_data_to_main'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', $function, __NAMESPACE__);
 	}
+
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/utility.php', 'poller_update_poller_cache_from_buffer', __NAMESPACE__);
 }
 
 function replicate_poller_item_sql(int $remote_rows, array $exclude) : string {
@@ -118,11 +148,32 @@ test('a remote data collector pushes device status but not poller_item to main',
 	expect($GLOBALS['rrd_next_step_fixture']['pushed'])->toBe(['host', 'host_errors']);
 });
 
+test('a poller cache rebuild keeps the remote rrd_next_step but sets it on main', function () {
+	$GLOBALS['rrd_next_step_fixture'] = ['sql' => [], 'conns' => []];
+
+	$items = ["(10, 2, 5, 0, 'host', '', 2, 500, 1, '', '', '', '', '', '', '', 161, 'traffic_in', '/rra/a.rrd', 1, 300, 120, '', '', '', 1)"];
+
+	poller_update_poller_cache_from_buffer([10], $items, 2);
+
+	$fixture = $GLOBALS['rrd_next_step_fixture'];
+
+	expect($fixture['conns'])->toBe([false, 'remote']);
+
+	[$main_insert, $main_update]     = explode(' ON DUPLICATE KEY UPDATE ', $fixture['sql'][0]);
+	[$remote_insert, $remote_update] = explode(' ON DUPLICATE KEY UPDATE ', $fixture['sql'][1]);
+
+	expect($main_insert)->toContain('rrd_next_step')
+		->and($main_update)->toContain('rrd_next_step = VALUES(rrd_next_step)')
+		->and($remote_insert)->toContain('rrd_next_step')
+		->and($remote_update)->toContain('rrd_step = VALUES(rrd_step)')
+		->and($remote_update)->not->toContain('rrd_next_step');
+});
+
 test('full and per-device replication exclude rrd_next_step from poller_item updates', function () {
 	$base = dirname(__DIR__, 4);
 
 	expect(file_get_contents($base . '/lib/poller.php'))
-		->toMatch("/replicate_out_table\\(\\\$rcnn_id, \\\$data, 'poller_item', [^;]*'rrd_next_step'/")
+		->toMatch("/replicate_out_filtered_table\\(\\\$rcnn_id, 'poller_item', [^;]*'rrd_next_step'/")
 		->and(file_get_contents($base . '/lib/api_device.php'))
 		->toMatch("/replicate_table_to_poller\\(\\\$rcnn_id, \\\$data, 'poller_item', \\['rrd_next_step'\\]\\)/");
 });
