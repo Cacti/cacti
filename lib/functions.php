@@ -74,6 +74,21 @@ function filter_value($value, $filter, $href = '') {
 	}
 
 	if ($href != '') {
+		/* Only permit http/https or scheme-relative/relative hrefs; neutralise any
+		 * other scheme (for example javascript:) so an attacker-influenced value
+		 * cannot execute script when the link is followed. */
+		$scheme_test = preg_replace('/[\x00-\x20]+/', '', $href);
+
+		if (preg_match('#^([a-z][a-z0-9+.\-]*):#i', $scheme_test, $matches)) {
+			$scheme = strtolower($matches[1]);
+
+			if ($scheme !== 'http' && $scheme !== 'https') {
+				$href = '';
+			}
+		}
+	}
+
+	if ($href != '') {
 		$value = '<a class="linkEditMain" href="' . htmlspecialchars($href, ENT_QUOTES, $charset, false) . '">' . $value  . '</a>';
 	}
 
@@ -3968,7 +3983,7 @@ function draw_navigation_text($type = 'url') {
 		$url = (isset($current_array['url']) ? $current_array['url']:'');
 
 		if (isset($current_array['title'])) {
-			$current_nav  .= "<li><a id='nav_$i' href='$url'>" . html_escape(resolve_navigation_variables($current_array['title'])) . '</a></li>';
+			$current_nav  .= "<li><a id='nav_$i' href='" . html_escape($url) . "'>" . html_escape(resolve_navigation_variables($current_array['title'])) . '</a></li>';
 		}
 	}
 
