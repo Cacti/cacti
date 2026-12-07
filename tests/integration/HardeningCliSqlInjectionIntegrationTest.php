@@ -115,39 +115,59 @@ $out = run_cli(array($php, "$cli/poller_data_sources_reapply_names.php", '--debu
 t_ok(strpos($out, 'host_id=0 OR 1=1') === false && strpos($out, '0 OR 1=1') === false,
 	'S2 poller_data_sources host-id injection is not inlined into the query', trim($out));
 
-/* ---------------- S1 + X9 graphs_new pivot: db_qstr escapes stored index/field ---------------- */
-$HOST = 99000; $SQQ = 99099;
+/* ---------------- S1 + X9: the REAL graphs_new.php data-query pivot ----------------
+ * Seed a device + data query + crafted host_snmp_cache rows, render graphs_new.php
+ * as an authenticated admin with Cacti's own SQL logging on, and assert on the
+ * snmp_index IN()/CASE statement the page actually built and executed. */
+$HOST = 99090; $SQQ = 99099;   // dedicated ids; not the stock host 1 and not the S2-S6 fixture host 99000
 db_execute_prepared('DELETE FROM host_snmp_cache WHERE host_id = ? AND snmp_query_id = ?', array($HOST, $SQQ));
-$crafted_index = "ZZ') UNION SELECT 1,2,3-- -";
-$crafted_field = "ifX') AS y, (SELECT 1-- -";
-db_execute_prepared("INSERT INTO host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid,present) VALUES (?,?,?,?,?,?,1)", array($HOST,$SQQ,'ifName','POCMATCH','1','.1.1'));
-db_execute_prepared("INSERT INTO host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid,present) VALUES (?,?,?,?,?,?,1)", array($HOST,$SQQ,'ifName','POCMATCH',$crafted_index,'.1.2'));
-db_execute_prepared("INSERT INTO host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid,present) VALUES (?,?,?,?,?,?,1)", array($HOST,$SQQ,$crafted_field,'POCMATCH','3','.1.3'));
-
-$indexes = db_fetch_assoc_prepared('SELECT DISTINCT snmp_index FROM host_snmp_cache WHERE field_value LIKE ? AND snmp_query_id = ? AND host_id = ?', array('%POCMATCH%', $SQQ, $HOST));
-$sql_where = '';
-foreach ($indexes as $index) {
-	if ($sql_where != '') { $sql_where .= ', ' . db_qstr($index['snmp_index']); }
-	else { $sql_where .= ' AND snmp_index IN(' . db_qstr($index['snmp_index']); }
+db_execute_prepared('DELETE FROM host_snmp_query WHERE host_id = ? AND snmp_query_id = ?', array($HOST, $SQQ));
+db_execute_prepared('DELETE FROM snmp_query WHERE id = ?', array($SQQ));
+db_execute_prepared('DELETE FROM host WHERE id = ?', array($HOST));
+db_execute_prepared("INSERT INTO host (id, host_template_id, description, hostname, snmp_version, availability_method, disabled, status) VALUES (?, 0, 'POC Device', '127.0.0.1', 1, 0, '', 3)", array($HOST));
+db_execute_prepared("INSERT INTO snmp_query (id, hash, xml_path, name, description, graph_template_id, data_input_id) VALUES (?, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', ?, 'Get SNMP Interfaces', 'poc', 0, 0)", array($SQQ, $root . '/resource/snmp_queries/interface.xml'));
+db_execute_prepared("INSERT INTO host_snmp_query (host_id, snmp_query_id, sort_field, title_format, reindex_method) VALUES (?, ?, 'ifName', '|chosen_order_field|', 0)", array($HOST, $SQQ));
+$crafted_index = "ZQZ') OR snmp_index=snmp_index-- -"; // breaks the IN() list out to an always-true OR
+$crafted_field = "fx') OR '1'='1";                    // breaks the CASE/alias comparison out
+foreach (array(
+	array('ifName', 'POCMATCH', $crafted_index, '.1.1'),
+	array('ifDescr', 'POCMATCH', $crafted_index, '.1.2'),
+	array($crafted_field, 'POCMATCH', '777', '.3.1'),
+) as $r) {
+	db_execute_prepared('INSERT INTO host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid,present) VALUES (?,?,?,?,?,?,1)',
+		array($HOST, $SQQ, $r[0], $r[1], $r[2], $r[3]));
 }
-$sql_where .= ')';
-$rows = db_fetch_assoc('SELECT host_id, snmp_query_id, snmp_index FROM host_snmp_cache
-	WHERE host_id=' . $HOST . ' AND snmp_query_id=' . $SQQ . " $sql_where
-	GROUP BY host_id, snmp_query_id, snmp_index");
-$cols = cacti_sizeof($rows) ? count($rows[0]) : 0;
-t_ok(cacti_sizeof($rows) === 3 && $cols === 3, 'S1 graphs_new IN() pivot: db_qstr keeps the crafted index a literal (no UNION)', 'rows=' . cacti_sizeof($rows) . " cols=$cols");
 
-$field_names = db_fetch_assoc_prepared('SELECT DISTINCT field_name FROM host_snmp_cache WHERE host_id = ? AND snmp_query_id = ?', array($HOST, $SQQ));
-$sql_query = 'SELECT host_id, snmp_query_id, snmp_index';
-foreach ($field_names as $column) {
-	$fn = $column['field_name'];
-	$sql_query .= ', MAX(CASE WHEN field_name=' . db_qstr($fn) . ' THEN field_value ELSE NULL END) AS ' . db_qstr($fn);
-}
-$sql_query .= ' FROM host_snmp_cache WHERE host_id=' . $HOST . ' AND snmp_query_id=' . $SQQ . ' GROUP BY host_id, snmp_query_id, snmp_index';
-$x9 = db_fetch_assoc($sql_query);
-$keys = cacti_sizeof($x9) ? array_keys($x9[0]) : array();
-t_ok(in_array($crafted_field, $keys, true), 'X9 graphs_new CASE/alias: crafted field name stays a literal column alias', implode('|', $keys));
+/* Render the real page in an isolated subprocess (keeps the page include out of
+ * this test's process) and read back the pivot statement it logged. */
+$render = tempnam(sys_get_temp_dir(), 'hards1');
+file_put_contents($render,
+	"<?php error_reporting(E_ERROR); chdir(" . var_export($root, true) . ");\n" .
+	"\$config = array();\n" .
+	"\$_GET = array('host_id'=>'99090','graph_type'=>'99099','filter'=>'POCMATCH','action'=>'','rfilter'=>'');\n" .
+	"\$_REQUEST = \$_GET;\n" .
+	"\$_SERVER['REQUEST_METHOD']='GET'; \$_SERVER['SCRIPT_NAME']='/graphs_new.php'; \$_SERVER['REQUEST_URI']='/graphs_new.php?host_id=99090'; \$_SERVER['HTTP_HOST']='localhost';\n" .
+	"\$log = sys_get_temp_dir().'/cacti-sql.log'; @unlink(\$log);\n" .
+	"include('./include/global.php'); \$_SESSION['sess_user_id']=1; \$config['DEBUG_SQL_CMD']=true;\n" .
+	"ob_start(); include('./graphs_new.php'); ob_end_clean();\n" .
+	"\$sql=@file_get_contents(\$log); foreach(explode(\"\\n\",\$sql) as \$l){ if(stripos(\$l,'snmp_index IN(')!==false){ echo \$l; break; } }\n"
+);
+$pivot = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d error_reporting=0 ' . escapeshellarg($render) . ' 2>/dev/null');
+@unlink($render);
+
+$idx_escaped  = (strpos($pivot, "ZQZ\\') OR") !== false);
+$idx_breakout = (strpos($pivot, "IN('ZQZ') OR") !== false);
+$fn_escaped   = (strpos($pivot, "fx\\') OR") !== false);
+$fn_breakout  = (strpos($pivot, "field_name='fx') OR '1'='1'") !== false);
+t_ok($pivot !== '' && $idx_escaped && !$idx_breakout,
+	'S1 graphs_new IN() pivot: the real page escapes the crafted snmp_index', trim($pivot));
+t_ok($pivot !== '' && $fn_escaped && !$fn_breakout,
+	'X9 graphs_new CASE/alias: the real page escapes the crafted field name', trim($pivot));
+
 db_execute_prepared('DELETE FROM host_snmp_cache WHERE host_id = ? AND snmp_query_id = ?', array($HOST, $SQQ));
+db_execute_prepared('DELETE FROM host_snmp_query WHERE host_id = ? AND snmp_query_id = ?', array($HOST, $SQQ));
+db_execute_prepared('DELETE FROM snmp_query WHERE id = ?', array($SQQ));
+db_execute_prepared('DELETE FROM host WHERE id = ?', array($HOST));
 
 /* cleanup fixture */
 db_execute('DELETE FROM graph_templates_graph WHERE local_graph_id IN (99001,99002)');
