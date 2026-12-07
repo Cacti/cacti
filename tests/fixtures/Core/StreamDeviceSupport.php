@@ -83,6 +83,12 @@ function db_column_exists(string $table, string $column, bool $log = true, mixed
 }
 
 function db_fetch_cell_prepared(string $sql, array $params = [], string $col_name = '', bool $log = true, mixed $db_conn = false) : mixed {
+	if (str_contains($sql, 'FROM poller_item')) {
+		$GLOBALS['fixture_queries'][] = [$sql, $params];
+
+		return $GLOBALS['fixture_device_less'];
+	}
+
 	record('timezone ' . implode(',', $params), $db_conn);
 
 	return '+02:00';
@@ -92,6 +98,27 @@ function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
 	$GLOBALS['fixture_queries'][] = [$sql, $params];
 
 	return [];
+}
+
+function db_fetch_row_prepared(string $sql, array $params = []) : array {
+	$GLOBALS['fixture_queries'][] = [$sql, $params];
+
+	return ['hostname' => 'leaf1', 'ping_port' => 0, 'ping_method' => 1, 'ping_retries' => 1, 'ping_timeout' => 400, 'availability_method' => AVAIL_STREAM];
+}
+
+function update_host_status(mixed ...$args) : void {
+	$GLOBALS['fixture_status_updates'][] = $args;
+}
+
+class Net_Ping {
+	public mixed $host = null;
+	public mixed $port = null;
+
+	public function ping(mixed ...$args) : bool {
+		$GLOBALS['fixture_pings'][] = $args;
+
+		return false;
+	}
 }
 
 function api_device_count_stream(array $device_ids) : int {
@@ -140,6 +167,25 @@ foreach (['main' => "IFNULL\\(h\\.disabled,''\\)", 'remote' => "IFNULL\\(h\\.dis
 	check(str_contains($GLOBALS['fixture_queries'][0][0], 'h.availability_method != ?'), "poller.php excludes Stream Devices on the $collector collector");
 	check($GLOBALS['fixture_queries'][0][1] === [2, AVAIL_STREAM], "poller.php binds the Stream availability method on the $collector collector");
 }
+
+// With only Stream Devices on the main collector, a process is still launched for device-less poller items
+foreach ([3 => 1, 0 => 0] as $device_less => $launch) {
+	$GLOBALS['fixture_queries']     = [];
+	$GLOBALS['fixture_device_less'] = $device_less;
+
+	$scope = \cacti_fixture_source_block($root . '/poller.php', __NAMESPACE__, '/^\t\t(\$total_polling_hosts = cacti_sizeof\(\$polling_hosts\);\n\n\t\tif \(\$total_polling_hosts\) \{.*?\n\t\t\}\n)/ms',
+		['polling_hosts' => [], 'poller_id' => 1]);
+	check($scope['total_polling_hosts'] === $launch, "poller.php launches $launch process(es) for $device_less device-less poller items");
+	check($scope['polling_hosts'] === [0 => ['id' => '0']], 'poller.php keeps the device-less sentinel');
+}
+
+// cmd.php leaves a Stream Device with poller items alone, as spine does
+$GLOBALS['fixture_pings']          = [];
+$GLOBALS['fixture_status_updates'] = [];
+\cacti_fixture_source_function($root . '/cmd.php', 'ping_and_reindex_check', __NAMESPACE__);
+$item = ['host_id' => 7, 'hostname' => 'leaf1'];
+check(ping_and_reindex_check($item, false, 10) === true, 'cmd.php skips the items of a Stream Device');
+check($GLOBALS['fixture_pings'] === [] && $GLOBALS['fixture_status_updates'] === [], 'cmd.php neither pings a Stream Device nor sets its status');
 
 // Change Device options keeps the Data Collector of Stream Devices
 $change_options = '/^\t{3}(\$stream_devices = api_device_count_stream\(\$iarray\);.*?\n\t{3}if \(\$stream_devices > 0 && \$stream_devices < cacti_sizeof\(\$iarray\)\) \{.*?\n\t{3}\})/ms';
