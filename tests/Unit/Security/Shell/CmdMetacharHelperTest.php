@@ -55,19 +55,32 @@ test('on unix the helper is exactly cacti_escapeshellarg', function () : void {
 	expect(cacti_escapeshellarg_cmd($value))->toBe(cacti_escapeshellarg($value));
 });
 
-test('the percent strip is opt-in: credentials keep %, hostnames drop it', function () : void {
+test('the helper neutralises %VAR% for every device value on win32, not only hostnames', function () : void {
 	global $config;
 	$config['cacti_server_os'] = 'win32';
 
-	/* default: a community/credential may legitimately contain a percent, so it
-	 * survives (same result as the base escaper). */
-	expect(cacti_escapeshellarg_cmd('p%ss'))->toBe(cacti_escapeshellarg('p%ss'));
-
-	/* opt-in: a hostname never legitimately contains a percent, and cmd.exe
-	 * would expand %VAR%, so the hostname-class caller strips it. */
-	$out = cacti_escapeshellarg_cmd('%USERNAME%host', true, true);
+	/* cmd.exe expands %VAR% even inside quotes regardless of which field the
+	 * value came from, so the default (non-hostname) path must strip it too. */
+	$out = cacti_escapeshellarg_cmd('sys%USERNAME%name');
 	expect(trim($out, '"'))->not->toContain('%');
-	expect(trim($out, '"'))->toContain('host');
+	expect(trim($out, '"'))->toContain('sys');
+	expect(trim($out, '"'))->toContain('name');
+});
+
+test('the helper neutralises !VAR! delayed-expansion markers on win32', function () : void {
+	global $config;
+	$config['cacti_server_os'] = 'win32';
+
+	$out = cacti_escapeshellarg_cmd('sys^!USERNAME!name');
+	expect(trim($out, '"'))->not->toContain('!');
+	expect(trim($out, '"'))->not->toContain('^');
+});
+
+test('on unix the helper preserves % and ! (exactly cacti_escapeshellarg)', function () : void {
+	global $config;
+	$config['cacti_server_os'] = 'unix';
+
+	expect(cacti_escapeshellarg_cmd('p%ss!'))->toBe(cacti_escapeshellarg('p%ss!'));
 });
 
 test('the adjacent Windows shell sinks route their device values through the cmd helper', function () use ($root) : void {
@@ -78,9 +91,9 @@ test('the adjacent Windows shell sinks route their device values through the cmd
 	$functions = file_get_contents($root . '/lib/functions.php');
 	$snmpagent = file_get_contents($root . '/lib/snmpagent.php');
 
-	expect($ping)->toContain("cacti_escapeshellarg_cmd(\$this->host['hostname'], true, true)");
+	expect($ping)->toContain("cacti_escapeshellarg_cmd(\$this->host['hostname'])");
 	expect($functions)->toContain("cacti_escapeshellarg_cmd(\$item['value'])");
-	expect($functions)->toContain("cacti_escapeshellarg_cmd(\$host[\$item['data_name']], true, \$item['data_name'] == 'hostname')");
+	expect($functions)->toContain("cacti_escapeshellarg_cmd(\$host[\$item['data_name']])");
 	expect($snmpagent)->toContain("cacti_escapeshellarg_cmd(\$notification_manager['snmp_community'])");
 	expect($snmpagent)->not->toContain("cacti_escapeshellarg(\$notification_manager['snmp_community'])");
 });

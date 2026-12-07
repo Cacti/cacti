@@ -77,7 +77,7 @@ test('get_script_query_path neutralises an injected device value on win32', func
 	expect(substr_count($out, '"'))->toBe(2);
 });
 
-test('get_script_query_path strips %VAR% only for hostname/IP substitutions on win32', function () : void {
+test('get_script_query_path strips %VAR% from every device value on win32, not only hostnames', function () : void {
 	global $config;
 	$config['cacti_server_os'] = 'win32';
 	$config['library_path']    = $GLOBALS['cacti_test_libdir'];
@@ -86,7 +86,20 @@ test('get_script_query_path strips %VAR% only for hostname/IP substitutions on w
 	$host = get_script_query_path("'|host_hostname|%USERNAME%'", 'script.pl', 1);
 	expect(strpos($host, '%'))->toBeFalse();
 
-	/* a non-hostname substitution keeps a legitimate percent */
-	$other = get_script_query_path("'ok%val'", 'script.pl', 1);
-	expect($other)->toContain('%val');
+	/* a non-hostname device value (e.g. an SNMP system field) is equally
+	 * exposed to cmd.exe %VAR% expansion, so its percent is stripped too */
+	$other = get_script_query_path("'sys%USERNAME%name'", 'script.pl', 1);
+	expect(strpos($other, '%'))->toBeFalse();
+	expect($other)->toContain('sys');
+	expect($other)->toContain('name');
+});
+
+test('get_script_query_path strips !VAR! delayed-expansion markers on win32', function () : void {
+	global $config;
+	$config['cacti_server_os'] = 'win32';
+	$config['library_path']    = $GLOBALS['cacti_test_libdir'];
+
+	$out = get_script_query_path("'sys^!USERNAME!name'", 'script.pl', 1);
+	expect(strpos($out, '!'))->toBeFalse();
+	expect(strpos($out, '^'))->toBeFalse();
 });

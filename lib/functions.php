@@ -2694,11 +2694,10 @@ function get_full_test_script_path($data_template_id, $host_id) {
 	if (cacti_sizeof($data)) {
 		foreach ($data as $item) {
 			if (isset($host[$item['data_name']])) {
-				/* GHSA-rjvj-r52f-8v5q: this value is substituted into a command
-				 * that reaches cmd.exe on Windows. The 'hostname' column is the
-				 * only host field here that can never legitimately contain a
-				 * percent, so only it opts into the %VAR% strip. */
-				$value = cacti_escapeshellarg_cmd($host[$item['data_name']], true, $item['data_name'] == 'hostname');
+				/* GHSA-rjvj-r52f-8v5q: this device field is substituted into a
+				 * command that reaches cmd.exe on Windows; neutralize the shell
+				 * operators and %VAR%/!VAR! expansion before quoting. */
+				$value = cacti_escapeshellarg_cmd($host[$item['data_name']]);
 			} elseif ($item['data_name'] == 'host_id' || $item['data_name'] == 'hostid') {
 				$value = cacti_escapeshellarg($host['id']);
 			} else {
@@ -4928,28 +4927,26 @@ function cacti_escapeshellarg($string, $quote = true) {
  *
  * On Windows, exec()/shell_exec()/popen() route through cmd.exe, which ignores
  * the \" escape and toggles quote-state on every ", so cacti_escapeshellarg()
- * alone cannot stop the command operators & | ^ < > ( ). Device- and
- * request-supplied values that reach a Windows shell (SNMP fields, hostnames,
- * data-input values) never legitimately contain these, so strip them before
- * quoting. On Unix this is exactly cacti_escapeshellarg(). GHSA-rjvj-r52f-8v5q.
+ * alone cannot stop the command operators & | ^ < > ( ). cmd.exe also expands
+ * %VAR% and (under delayed expansion) !VAR! even inside quotes. This helper is
+ * only ever handed device- or request-supplied values that reach a Windows
+ * shell (SNMP fields, hostnames, data-input values); none of those can carry a
+ * usable %/!/operator through cmd.exe anyway, so strip the whole set before
+ * quoting. This is stricter than snmp_escape_string()'s fail-closed check but
+ * neutralizes the same characters for every value, not only hostnames. On Unix
+ * this is exactly cacti_escapeshellarg() (so GPRINT percent values, which use
+ * that base helper, are untouched). GHSA-rjvj-r52f-8v5q.
  *
- * @param $string    - the value to place in a Windows command line
- * @param $quote     - whether to wrap the result in quotes
- * @param $strip_env - also strip '%' (cmd.exe expands %VAR% even inside quotes);
- *                     only hostname/IP callers opt in, since a community or
- *                     credential value may legitimately contain a percent
+ * @param $string - the value to place in a Windows command line
+ * @param $quote  - whether to wrap the result in quotes
  *
- * @return           - the escaped value
+ * @return        - the escaped value
  */
-function cacti_escapeshellarg_cmd($string, $quote = true, $strip_env = false) {
+function cacti_escapeshellarg_cmd($string, $quote = true) {
 	global $config;
 
 	if ($config['cacti_server_os'] == 'win32') {
-		$string = str_replace(array('"', '&', '|', '^', '<', '>', '(', ')'), '', $string);
-
-		if ($strip_env) {
-			$string = str_replace('%', '', $string);
-		}
+		$string = str_replace(array('"', '&', '|', '^', '<', '>', '(', ')', '%', '!'), '', $string);
 	}
 
 	return cacti_escapeshellarg($string, $quote);

@@ -942,9 +942,9 @@ function snmpagent_notification($notification, $mib, $varbinds, $severity = SNMP
 				}
 
 				if ($notification_manager['snmp_version'] == 1 ) {
-					$args = ' -v 1 -c ' . cacti_escapeshellarg_cmd($notification_manager['snmp_community']) . ' ' . cacti_escapeshellarg_cmd($notification_manager['hostname'] . ':' . $notification_manager['snmp_port'], true, true) . ' ' . cacti_escapeshellarg_cmd($enterprise_oid) . ' "" 6 ' . cacti_escapeshellarg_cmd($specific_trap_number) . ' ""' . $snmp_notification_varbinds;
+					$args = ' -v 1 -c ' . cacti_escapeshellarg_cmd($notification_manager['snmp_community']) . ' ' . cacti_escapeshellarg_cmd($notification_manager['hostname'] . ':' . $notification_manager['snmp_port']) . ' ' . cacti_escapeshellarg_cmd($enterprise_oid) . ' "" 6 ' . cacti_escapeshellarg_cmd($specific_trap_number) . ' ""' . $snmp_notification_varbinds;
 				}else if ($notification_manager['snmp_version'] == 2 ) {
-					$args = ' -v 2c -c ' . cacti_escapeshellarg_cmd($notification_manager['snmp_community']) . ( ($notification_manager['snmp_message_type'] == 2 )? ' -Ci ' : '' )  . ' ' . cacti_escapeshellarg_cmd($notification_manager['hostname'] . ':' . $notification_manager['snmp_port'], true, true) . ' "" ' . cacti_escapeshellarg_cmd($enterprise_oid) . $snmp_notification_varbinds;
+					$args = ' -v 2c -c ' . cacti_escapeshellarg_cmd($notification_manager['snmp_community']) . ( ($notification_manager['snmp_message_type'] == 2 )? ' -Ci ' : '' )  . ' ' . cacti_escapeshellarg_cmd($notification_manager['hostname'] . ':' . $notification_manager['snmp_port']) . ' "" ' . cacti_escapeshellarg_cmd($enterprise_oid) . $snmp_notification_varbinds;
 				}else if ($notification_manager['snmp_version'] == 3 ) {
 
 					if ( $overwrite && isset($overwrite['snmp_engine_id']) && $overwrite['snmp_engine_id'] ) {
@@ -960,7 +960,7 @@ function snmpagent_notification($notification, $mib, $varbinds, $severity = SNMP
 					} else {
 						$snmp_security_level = 'noAuthNoPriv';
 					}
-					$args .= ' -l ' . $snmp_security_level . (($snmp_security_level != 'noAuthNoPriv') ? ' -a ' . cacti_escapeshellarg_cmd($notification_manager['snmp_auth_protocol']) . ' -A ' . cacti_escapeshellarg_cmd($notification_manager['snmp_password']) : '' ) . (($snmp_security_level == 'authPriv')? ' -x ' . cacti_escapeshellarg_cmd($notification_manager['snmp_priv_protocol']) . ' -X ' . cacti_escapeshellarg_cmd($notification_manager['snmp_priv_passphrase']) : '')  . ' ' . cacti_escapeshellarg_cmd($notification_manager['hostname'] . ':' . $notification_manager['snmp_port'], true, true) . ' "" ' . cacti_escapeshellarg_cmd($enterprise_oid) . $snmp_notification_varbinds;
+					$args .= ' -l ' . $snmp_security_level . (($snmp_security_level != 'noAuthNoPriv') ? ' -a ' . cacti_escapeshellarg_cmd($notification_manager['snmp_auth_protocol']) . ' -A ' . cacti_escapeshellarg_cmd($notification_manager['snmp_password']) : '' ) . (($snmp_security_level == 'authPriv')? ' -x ' . cacti_escapeshellarg_cmd($notification_manager['snmp_priv_protocol']) . ' -X ' . cacti_escapeshellarg_cmd($notification_manager['snmp_priv_passphrase']) : '')  . ' ' . cacti_escapeshellarg_cmd($notification_manager['hostname'] . ':' . $notification_manager['snmp_port']) . ' "" ' . cacti_escapeshellarg_cmd($enterprise_oid) . $snmp_notification_varbinds;
 				}
 
 				/* execute net-snmp to generate this notification in the background */
