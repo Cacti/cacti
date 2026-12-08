@@ -275,7 +275,7 @@ jobs:
         # Keep the PHP variable literal in the configuration edit.
         # shellcheck disable=SC2016
         sed -i 's/^\$cacti_db_session = false;/$cacti_db_session = true;/' include/config.php
-        grep -q '^\$cacti_db_session = true;' include/config.php
+        grep -q '^[$]cacti_db_session = true;' include/config.php
         sudo systemctl restart apache2
         bash tests/tools/check_sign_in_hardening.sh logout_everywhere
 
