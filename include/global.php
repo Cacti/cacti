@@ -396,7 +396,7 @@ if ($config['poller_id'] > 1 || isset($rdatabase_hostname)) {
 			}
 			print $lu . $sp;
 		}
-		exit;
+		exit(1);
 	} else {
 		/* gather the existing cactidb version */
 		$config['cacti_db_version'] = db_fetch_cell('SELECT cacti FROM version LIMIT 1');
