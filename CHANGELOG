@@ -395,6 +395,7 @@ Cacti CHANGELOG
 -feature#9351: Include the php-mqtt/client library, as develop does, so plugins such as Data Streams can subscribe to MQTT brokers
 -feature#9351: Support Stream devices and data sources that have no poller items: add the Stream data input types and the Stream Device availability method, mark the Stream Data input methods as system data input methods, let Boost resolve, retry and recover Stream data sources from the data source, include them in DSStats, and stop poller.php and cmd.php from pinging Stream devices
 -feature#9351: Let Stream devices move themselves to the Data Collector that receives their data: lock the Poller Association of an existing Stream device on the Device edit page and in api_device_save(), and leave the Data Collector of Stream devices alone in the Change Device Settings action
+-feature#9416: Apply the User Settings tab of a User Group to members who may not keep custom User Settings
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting

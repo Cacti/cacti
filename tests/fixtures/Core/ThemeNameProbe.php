@@ -57,6 +57,11 @@ function kill_session_var($name) {
 	unset($_SESSION[$name]);
 }
 
+/* the user may keep their own settings, so no User Group theme applies */
+function read_user_group_setting($config_name, $user_id) {
+	return false;
+}
+
 function db_table_exists($table) {
 	return true;
 }

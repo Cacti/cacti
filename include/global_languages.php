@@ -1056,6 +1056,15 @@ function read_user_i18n_setting($config_name) {
 		$effective_uid = 0;
 	}
 
+	/* a User who may not keep their own settings takes the User Group value */
+	if (function_exists('read_user_group_setting')) {
+		$group_value = read_user_group_setting($config_name, $effective_uid);
+
+		if ($group_value !== false) {
+			return $group_value;
+		}
+	}
+
 	if (db_table_exists('settings_user')) {
 		$db_setting = db_fetch_row_prepared('SELECT value
 			FROM settings_user

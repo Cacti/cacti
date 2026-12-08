@@ -1185,6 +1185,25 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 }
 
 /**
+ * Clears the session caches of the current user's permissions and of the settings derived from
+ * them, so the next lookup reads them again. The theme and language are included because a
+ * User Group can supply them. Used as part of Cacti's lib functionality.
+ *
+ * @return void No value is returned.
+ */
+function auth_clear_session_caches() {
+	kill_session_var('sess_user_realms');
+	kill_session_var('sess_user_config_array');
+	kill_session_var('sess_config_array');
+	kill_session_var('sess_auth_names');
+	kill_session_var('sess_tree_perms');
+	kill_session_var('sess_simple_perms');
+	kill_session_var('sess_simple_template_perms');
+	kill_session_var('selected_theme');
+	kill_session_var('sess_user_language');
+}
+
+/**
  * Given a realm and a user, check their permissions if the admin changed a users settings, setup
  * the case to redirect by clearing session variables so that when an admin makes a change, the
  * user does not have to login again to receive them. Used as part of Cacti's lib functionality.
@@ -1220,36 +1239,18 @@ function is_realm_allowed($realm, $check_user = false) {
 							array($_SESSION['sess_user_id']));
 
 						kill_session_var('sess_user_id');
-						kill_session_var('sess_user_realms');
-						kill_session_var('sess_user_config_array');
-						kill_session_var('sess_config_array');
-						kill_session_var('sess_auth_names');
-						kill_session_var('sess_tree_perms');
-						kill_session_var('sess_simple_perms');
-						kill_session_var('sess_simple_template_perms');
+						auth_clear_session_caches();
 
 						print '<span style="display:none;">cactiLoginSuspend</span>';
 						exit;
 					} else {
-						kill_session_var('sess_user_realms');
-						kill_session_var('sess_user_config_array');
-						kill_session_var('sess_config_array');
-						kill_session_var('sess_auth_names');
-						kill_session_var('sess_tree_perms');
-						kill_session_var('sess_simple_perms');
-						kill_session_var('sess_simple_template_perms');
+						auth_clear_session_caches();
 					}
 
 					print '<span style="display:none;">cactiRedirect</span>';
 					exit;
 				} else {
-					kill_session_var('sess_user_realms');
-					kill_session_var('sess_user_config_array');
-					kill_session_var('sess_config_array');
-					kill_session_var('sess_auth_names');
-					kill_session_var('sess_tree_perms');
-					kill_session_var('sess_simple_perms');
-					kill_session_var('sess_simple_template_perms');
+					auth_clear_session_caches();
 				}
 			}
 
@@ -5339,6 +5340,10 @@ function cacti_auth_transition($user_id, $reason = 'login') {
 	kill_session_var('sess_user_realms');
 	kill_session_var('sess_user_config_array');
 	kill_session_var('sess_config_array');
+
+	/* the theme and language cached before sign-in belong to no user */
+	kill_session_var('selected_theme');
+	kill_session_var('sess_user_language');
 
 	cacti_log('NOTE: auth transition completed for user ' . $user_id . ' reason=' . $reason, false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
 

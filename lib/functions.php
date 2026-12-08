@@ -336,6 +336,79 @@ function read_default_user_setting($config_name) {
 }
 
 /**
+ * Returns the value of a User Setting from the User Groups of a User. Used as part of
+ * Cacti's lib functionality.
+ *
+ * A User Group's User Settings apply only to a User who may not keep custom User
+ * Settings, that is when 'Allow this User to Keep Custom Graph Settings' is unchecked on
+ * the User and 'Allow Users of this Group to keep custom User Settings' is unchecked on
+ * every enabled User Group they belong to. Disabled User Groups are ignored. When more
+ * than one User Group sets the value, the User Group with the lowest id applies.
+ *
+ * @param string $config_name The name of the User Setting.
+ * @param int    $user_id     The User to resolve the value for.
+ *
+ * @return string|false The User Group value, or false when no User Group value applies.
+ */
+function read_user_group_setting($config_name, $user_id) {
+	static $custom_settings = array();
+
+	$user_id = (int) $user_id;
+
+	if ($user_id <= 0 || !db_table_exists('settings_user_group')) {
+		return false;
+	}
+
+	if (!isset($custom_settings[$user_id])) {
+		$custom_settings[$user_id] = (bool) db_fetch_cell_prepared("SELECT COUNT(*)
+			FROM user_auth AS ua
+			LEFT JOIN user_auth_group_members AS uagm
+			ON uagm.user_id = ua.id
+			LEFT JOIN user_auth_group AS uag
+			ON uag.id = uagm.group_id
+			AND uag.enabled = 'on'
+			WHERE ua.id = ?
+			AND (ua.graph_settings = 'on' OR uag.graph_settings = 'on')",
+			array($user_id));
+	}
+
+	if ($custom_settings[$user_id]) {
+		return false;
+	}
+
+	$value = db_fetch_row_prepared("SELECT sug.value
+		FROM settings_user_group AS sug
+		INNER JOIN user_auth_group AS uag
+		ON uag.id = sug.group_id
+		INNER JOIN user_auth_group_members AS uagm
+		ON uagm.group_id = uag.id
+		WHERE uagm.user_id = ?
+		AND uag.enabled = 'on'
+		AND sug.name = ?
+		ORDER BY uag.id
+		LIMIT 1",
+		array($user_id, $config_name));
+
+	if (!is_array($value) || !isset($value['value'])) {
+		return false;
+	}
+
+	if (!function_exists('cacti_user_setting_field')) {
+		include_once(__DIR__ . '/user_setting_validation.php');
+	}
+
+	$field = cacti_user_setting_field($config_name);
+
+	// a group value must pass the checks a user's own value passes before it applies
+	if ($field !== null) {
+		return cacti_validate_user_setting_value($config_name, $value['value'], $field);
+	}
+
+	// the language is read before the settings are defined, so check it against the known locales instead
+	return ($config_name === 'user_language' && !isset($GLOBALS['settings_user']) && isset($GLOBALS['lang2locale'][$value['value']])) ? $value['value'] : false;
+}
+
+/**
  * Finds the current value of a graph configuration setting. Used as part of Cacti's lib
  * functionality.
  *
@@ -369,8 +442,11 @@ function read_user_setting($config_name, $default = false, $force = false, $user
 			$effective_uid = $user;
 		}
 
-		$db_setting = false;
-		if (db_table_exists('settings_user')) {
+		$db_setting = read_user_group_setting($config_name, $effective_uid);
+
+		if ($db_setting !== false) {
+			$db_setting = array('value' => $db_setting);
+		} elseif (db_table_exists('settings_user')) {
 			$db_setting = db_fetch_row_prepared('SELECT value
 				FROM settings_user
 				WHERE name = ?
@@ -396,8 +472,11 @@ function read_user_setting($config_name, $default = false, $force = false, $user
 	}
 
 	if (!isset($user_config_array[$config_name])) {
-		$db_setting = false;
-		if (db_table_exists('settings_user')) {
+		$db_setting = read_user_group_setting($config_name, $effective_uid);
+
+		if ($db_setting !== false) {
+			$db_setting = array('value' => $db_setting);
+		} elseif (db_table_exists('settings_user')) {
 			$db_setting = db_fetch_row_prepared('SELECT value
 				FROM settings_user
 				WHERE name = ?
@@ -920,12 +999,16 @@ function get_selected_theme() {
 
 	// figure out user defined theme
 	if (isset($_SESSION['sess_user_id'])) {
-		// fetch user defined theme
-		$user_theme = db_fetch_cell_prepared("SELECT value
-			FROM settings_user
-			WHERE name='selected_theme'
-			AND user_id = ?",
-			array($_SESSION['sess_user_id']), '', false);
+		// fetch user defined theme, or the User Group theme for a User who may not keep their own
+		$user_theme = read_user_group_setting('selected_theme', $_SESSION['sess_user_id']);
+
+		if ($user_theme === false) {
+			$user_theme = db_fetch_cell_prepared("SELECT value
+				FROM settings_user
+				WHERE name='selected_theme'
+				AND user_id = ?",
+				array($_SESSION['sess_user_id']), '', false);
+		}
 
 		// user has a theme
 		if (!empty($user_theme)) {
