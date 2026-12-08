@@ -100,6 +100,7 @@ Cacti CHANGELOG
 -security#8728: Harden - Validate installer wizard state, theme and step requests, and escape installer output; omit configuration values and database error details from installer diagnostics
 -security#9017: Harden - Fail closed in tree, branch, site, realm, realtime, report, graph source, automation field and disabled plugin access checks; log a rejected LDAP search account as critical and notify the administrator instead of counting it toward the user's lockout
 -security#9101: Harden - Hide trees that are not published from the tree content pane, as the tree navigation already does
+-issue#9413: Ignore disabled User Groups when choosing the page a user lands on after signing in, and correct the Restrictive Graph Permission Method help text
 -issue#9351: Remove the SNMP input data cacti.sql shipped for data templates it does not include, which a data template created later with the same id inherited and Export Templates then referenced without defining, and clean it from existing installs on upgrade
 -issue#9351: Apply the session SQL mode and time zone to the connection db_connect_real() opens, so a remote Data Collector's connection to the main server is no longer left in strict mode
 -issue#2815: Render empty known query fields as blank graph text without changing suggested-value fallback
