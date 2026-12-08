@@ -471,10 +471,6 @@ function user_setting_exists(string $config_name, mixed $user_id) : bool {
 				[$config_name, $user_id]);
 		}
 
-		if (read_user_group_setting($config_name, $user_id) !== false) {
-			$value = 1;
-		}
-
 		$exists_user_setting[$config_name] = ($value !== false && $value > 0);
 	}
 
@@ -605,8 +601,8 @@ function read_user_group_setting(string $config_name, mixed $user_id) : string|f
 		return cacti_validate_user_setting_value($config_name, $value['value'], $field);
 	}
 
-	// the language is read before the settings are defined, and apply_locale() accepts only installed locales
-	return ($config_name === 'user_language' && !isset($GLOBALS['settings_user'])) ? $value['value'] : false;
+	// the language is read before the settings are defined, so check it against the known locales instead
+	return ($config_name === 'user_language' && !isset($GLOBALS['settings_user']) && isset($GLOBALS['lang2locale'][$value['value']])) ? $value['value'] : false;
 }
 
 /**

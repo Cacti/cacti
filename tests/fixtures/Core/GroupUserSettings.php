@@ -36,6 +36,9 @@ $GLOBALS['passed'] = 0;
 $GLOBALS['tables'] = [];
 $GLOBALS['valid']  = true;
 
+// the locales the language bootstrap knows, before the settings schema is defined
+$GLOBALS['lang2locale'] = ['en-US' => [], 'de-DE' => [], 'fr-FR' => []];
+
 // the parts of the $settings_user schema the checks below use
 $GLOBALS['settings_user'] = [
 	'general' => [
@@ -159,7 +162,7 @@ function seed(int $user_id, string $custom, ?string $value, array $groups, strin
 	}
 }
 
-foreach (['read_user_group_setting', 'read_user_setting', 'user_setting_exists', 'get_selected_theme'] as $function) {
+foreach (['read_user_group_setting', 'read_user_setting', 'get_selected_theme'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
 
@@ -205,7 +208,6 @@ switch ($mode) {
 
 		seed(3, '', '11', [1 => ['on', '', '22']]);
 		check(read_user_setting('default_tree_id', false, true, 3) === '22', 'the group value applies to a user who may not keep custom settings');
-		check(user_setting_exists('default_tree_id', 3), 'a group value counts as a set user setting');
 
 		seed(4, '', '11', [1 => ['', '', '22']]);
 		check(read_user_setting('default_tree_id', false, true, 4) === '11', 'a disabled group supplies no value');
@@ -233,6 +235,8 @@ switch ($mode) {
 		$schema = $GLOBALS['settings_user'];
 		unset($GLOBALS['settings_user']);
 		check(read_user_group_setting('user_language', 15) === 'de-DE', 'the group language is read before the settings are defined');
+		seed(18, '', null, [1 => ['on', '', 'xx-XX']], 'user_language');
+		check(read_user_group_setting('user_language', 18) === false, 'an unknown group language does not apply before the settings are defined');
 		$GLOBALS['settings_user'] = $schema;
 
 		seed(8, '', 'modern', [1 => ['on', '', 'dark']], 'selected_theme');

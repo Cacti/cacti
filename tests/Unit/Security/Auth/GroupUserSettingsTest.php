@@ -110,8 +110,7 @@ test('a user who may keep custom settings keeps their own value', function () {
 test('the group value applies to a user who may not keep custom settings', function () {
 	group_user_settings_seed($this->conn, 9103, '', '11', [1 => ['on', '', '22']]);
 
-	expect(read_user_setting('default_tree_id', 'fallback', true, 9103))->toBe('22')
-		->and(user_setting_exists('default_tree_id', 9103))->toBeTrue();
+	expect(read_user_setting('default_tree_id', 'fallback', true, 9103))->toBe('22');
 });
 
 test('a disabled group neither supplies values nor allows custom settings', function () {
@@ -176,7 +175,10 @@ test('the group language applies before the settings schema is defined', functio
 	unset($settings_user);
 	unset($GLOBALS['settings_user']);
 
-	expect(read_user_group_setting('user_language', 9113))->toBe('de-DE');
+	group_user_settings_seed($this->conn, 9115, '', null, [1 => ['on', '', 'xx-XX']], 'user_language');
+
+	expect(read_user_group_setting('user_language', 9113))->toBe('de-DE')
+		->and(read_user_group_setting('user_language', 9115))->toBeFalse();
 });
 
 test('a sign-in drops the theme and language cached before it', function () {
