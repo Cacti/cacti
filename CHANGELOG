@@ -2,6 +2,7 @@ Cacti CHANGELOG
 
 Backported changes
 -security#9101: Hide unpublished trees from the tree content pane as well as the navigation
+-issue#9414: Ignore disabled User Groups when choosing the page a user lands on after signing in, and correct the Restrictive Graph Permission Method help text
 -issue#4311: Resolve the DEF names in an aggregate graph CDEF against each member graph instead of numbering them across all members
 -issue#5454: List each orphaned graph once, including graphs whose graph item refers to a missing data source
 -issue#7212: Address a few small memory leaks in realtime graphing
