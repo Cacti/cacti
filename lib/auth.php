@@ -4820,6 +4820,34 @@ function auth_display_custom_error_message($message) {
 }
 
 /**
+ * auth_apply_group_login_opts - overrides a freshly authenticated user's login_opts with the
+ *   highest (MAX) login_opts configured across their enabled groups, when any group sets one.
+ *   A disabled group grants nothing, so its login option is ignored too.
+ *
+ * @param  (array) $user - the user_auth row, which must include 'id' and 'login_opts'
+ *
+ * @return (array) the same row, with 'login_opts' overridden if applicable
+ */
+function auth_apply_group_login_opts($user) {
+	if (db_table_exists('user_auth_group')) {
+		$group_options = db_fetch_cell_prepared("SELECT MAX(uag.login_opts)
+			FROM user_auth_group AS uag
+			INNER JOIN user_auth_group_members AS uagm
+			ON uag.id = uagm.group_id
+			WHERE uagm.user_id = ?
+			AND uag.enabled = 'on'
+			AND uag.login_opts != 4",
+			array($user['id']));
+
+		if (!empty($group_options)) {
+			$user['login_opts'] = $group_options;
+		}
+	}
+
+	return $user;
+}
+
+/**
  * auth_login_redirect - provide default page re-direction when a user first logs in.
  *
  * @param  (string|array) $login_opts - optional array of user details
