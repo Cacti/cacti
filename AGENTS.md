@@ -109,11 +109,11 @@ Use the house wrappers instead of raw equivalents:
 | `cacti_sizeof($x)` | `count($x)` / `sizeof($x)` |
 | `cacti_count($x)` | same |
 | `html_escape($s)` / `htmle($s)` | `htmlspecialchars($s)` |
-| `html_escape_request_var('k')` / `htmlerv('k')` | manual escape of `$_REQUEST['k']` |
-| `get_filter_request_var('id')` / `gfrv('id')` | `(int) $_REQUEST['id']` |
-| `get_request_var('k')` / `grv('k')` | `$_REQUEST['k']` |
-| `get_nfilter_request_var('k')` / `gnrv('k')` | unfiltered `$_REQUEST['k']` |
-| `is_request_var_set('k')` / `isrv('k')` | `isset($_REQUEST['k'])` |
+| `html_escape_request_var('k')` | manual escape of `$_REQUEST['k']` |
+| `get_filter_request_var('id')` | `(int) $_REQUEST['id']` |
+| `get_request_var('k')` | `$_REQUEST['k']` |
+| `get_nfilter_request_var('k')` | unfiltered `$_REQUEST['k']` |
+| `isset_request_var('k')` | `isset($_REQUEST['k'])` |
 | `CACTI_SERVER_OS` (develop only) | `DIRECTORY_SEPARATOR` / platform sniffing |
 | `CACTI_PATH_BASE` (develop) / `$config['base_path']` (1.2.x) | hardcoded repo paths |
 | `db_fetch_cell_prepared(...)` | string-interpolated SQL |
@@ -176,7 +176,7 @@ Use the house wrappers instead of raw equivalents:
 - Never compose an LDAP filter by string concatenation. Use `cacti_ldap_filter($template, $vars)`.
 - Every `ORDER BY` clause that references a request value must pass through `cacti_validate_sort_column($col, $allowed, $default)` with an explicit per-page allowlist.
 - Every `RLIKE` clause must use `db_qstr_rlike($s)`; do not build RLIKE strings manually.
-- Every HTTP fetch of an outbound URL must go through `cacti_http()`, which forces TLS peer verification, disables redirects, and can enforce a host allowlist.
+- Every HTTP fetch of an outbound URL must go through `cacti_http()`, which disables redirects and can enforce a host allowlist. It verifies the TLS peer and hostname unless an administrator turns on the `allow_unsafe_https` setting, which disables both checks. Do not treat `cacti_http()` as an unconditional TLS guarantee, and never turn that setting on from code.
 
 ## Security advisories and CVE policy
 - `1.2.x` is the released/LTS branch. A security fix landing here means real, released installations are affected, so **a CVE is requested** for any GitHub Security Advisory (GHSA) whose vulnerable code is reachable on `1.2.x` (in addition to `develop`, if also affected there).
