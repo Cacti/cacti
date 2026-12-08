@@ -70,6 +70,10 @@ function db_table_exists($table) {
 	return false;
 }
 
+function auth_apply_group_login_opts($user) {
+	return $user;
+}
+
 function user_setting_exists($name, $user_id) {
 	return false;
 }
