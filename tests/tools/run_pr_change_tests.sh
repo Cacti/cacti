@@ -190,6 +190,9 @@ if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/SelectedItemsRoundTrip.php ]]; then
+	run_probe SelectedItemsRoundTrip.php SelectedItemsRoundTrip
+fi
 if [[ -f tests/fixtures/Core/SelectedItemsCoverage.php ]]; then
 	run_probe SelectedItemsCoverage.php selected-items
 fi
