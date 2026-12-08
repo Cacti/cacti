@@ -353,8 +353,6 @@ function install_rmdir(string $directory) : void {
  * @param string $directory  Directory name
  * @param bool   $del_parent True, and the directory and contents will be
  *                           removed.  Otherwise the directory will remain.
- *
- * @return void
  */
 function install_rmdir_recursive(string $directory, bool $del_parent = false) : void {
 	if (substr($directory, 0, 1) != '/') {
@@ -588,8 +586,6 @@ function db_install_update_table(string $table, array $data, bool $removecolumns
  * Provides database fetch functions during install
  *
  * @param boolean $log
- *
- * @return array
  */
 function db_install_fetch_function(string $func, string $sql, array $params = [], bool $log = true) : array {
 	global $database_last_error;
@@ -1420,8 +1416,6 @@ function remote_update_config_file() : string {
  *
  * @param string $name  The name of the configuration setting as specified $settings array
  * @param mixed  $value The values to be saved
- *
- * @return void
  */
 function set_install_config_option(string $name, mixed $value) : void {
 	global $local_db_cnn_id;

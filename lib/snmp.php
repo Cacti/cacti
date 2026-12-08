@@ -782,8 +782,6 @@ function cacti_snmp_session_call(object $session, string $method, array $args, s
  * @param array        $info    Session connection metadata.
  * @param string|array $oid     OID or OID list used by the failed operation.
  * @param string       $warning Warning captured while calling the operation.
- *
- * @return void
  */
 function cacti_snmp_log_session_error(object $session, array $info, string|array $oid, string $warning = '') : void {
 	$error_number = $session->getErrno();
@@ -1727,8 +1725,6 @@ function snmp_php_v3_protocols_supported($auth_proto, $priv_proto) {
  * cache to decide whether a rebuild (and its DISTINCT scan) is needed, so normal
  * polls never rescan. Seeded on first read so a fresh install builds once. Kept
  * small so it always fits settings.value.
- *
- * @return string
  */
 function snmp_cred_version(): string {
 	$version = read_config_option('snmp_cred_version');
@@ -1750,8 +1746,6 @@ function snmp_cred_version(): string {
  * so in-flight SNMP calls reuse the pre-hardened arguments instead of rebuilding
  * them on every request. The live hardening path remains as a fallback whenever
  * the cache is absent.
- *
- * @return \Cacti\Cache\SharedCache
  */
 function snmp_auth_cache(): \Cacti\Cache\SharedCache {
 	static $cache = null;
@@ -1773,8 +1767,6 @@ function snmp_auth_cache(): \Cacti\Cache\SharedCache {
  * @param mixed $auth_proto The auth protocol.
  * @param mixed $priv_pass  The priv passphrase.
  * @param mixed $priv_proto The priv protocol.
- *
- * @return string
  */
 function snmp_auth_cache_key($community, $username, $password, $auth_proto, $priv_pass, $priv_proto): string {
 	return sha1(implode("\x1f", [
@@ -1835,8 +1827,6 @@ function snmp_build_v3_cred_args($auth_proto, $auth_user, $auth_pass, $priv_prot
  * (those with a username) are stored.
  *
  * @param array $rows The credential rows.
- *
- * @return array
  */
 function snmp_auth_cache_build_map(array $rows): array {
 	$map = [];
@@ -1873,8 +1863,6 @@ function snmp_auth_cache_build_map(array $rows): array {
  * carry a per-data-source SNMP override (e.g. a second agent on another port)
  * that the host row does not reflect. Only v3 rows are scanned because v1/v2
  * community hardening is trivial and resolved live, so only v3 tuples are cached.
- *
- * @return array
  */
 function snmp_auth_cache_rows(): array {
 	$hosts = db_fetch_assoc('SELECT DISTINCT snmp_community, snmp_username, snmp_password, snmp_auth_protocol, snmp_priv_passphrase, snmp_priv_protocol FROM host WHERE snmp_version = 3');
@@ -1885,8 +1873,6 @@ function snmp_auth_cache_rows(): array {
 
 /**
  * Build the SNMP auth map directly from the database (no cache involved).
- *
- * @return array
  */
 function snmp_auth_cache_build(): array {
 	return snmp_auth_cache_build_map(snmp_auth_cache_rows());
@@ -1896,8 +1882,6 @@ function snmp_auth_cache_build(): array {
  * Whether the shared SNMP credential cache is enabled (Console > Settings >
  * Poller > Enable Credential Cache; disabled by default). When off, every call
  * hardens its SNMPv3 arguments live.
- *
- * @return bool
  */
 function snmp_auth_cache_enabled(): bool {
 	return read_config_option('snmp_credential_cache') == 'on';
@@ -1907,8 +1891,6 @@ function snmp_auth_cache_enabled(): bool {
  * Rebuild and reseal the shared SNMP auth cache, but only when the credential
  * set has changed since the last build. Intended to be called once at
  * poller.php startup.
- *
- * @return void
  */
 function snmp_auth_cache_refresh(): void {
 	if (!snmp_auth_cache_enabled()) {
@@ -1932,8 +1914,6 @@ function snmp_auth_cache_refresh(): void {
  * this skips the version check, so it can run out of band (poller maintenance)
  * to sweep orphaned tuples that credential removals leave behind. Resealing at
  * the current version means pollers keep using the cache with no startup rebuild.
- *
- * @return void
  */
 function snmp_auth_cache_rebuild(): void {
 	if (!snmp_auth_cache_enabled()) {
@@ -1947,8 +1927,6 @@ function snmp_auth_cache_rebuild(): void {
  * Decode the shared SNMP auth cache into process memory exactly once. When no
  * shared cache is available or populated, build a per-process copy from the
  * database so lookups still succeed.
- *
- * @return void
  */
 function snmp_auth_cache_load(): void {
 	if (!empty($GLOBALS['snmp_auth_cache_loaded'])) {
@@ -1982,8 +1960,6 @@ function snmp_auth_cache_load(): void {
  * @param mixed $auth_proto The auth protocol.
  * @param mixed $priv_pass  The priv passphrase.
  * @param mixed $priv_proto The priv protocol.
- *
- * @return array|null
  */
 function snmp_auth_cache_cred_lookup($community, $username, $password, $auth_proto, $priv_pass, $priv_proto): ?array {
 	if (!isset($GLOBALS['snmp_auth_cache_map'])) {

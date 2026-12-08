@@ -213,8 +213,6 @@ if (!api_plugin_installed('thold')) {
  *
  * This function validates the input, retrieves the report items from the request,
  * and updates their sequence in the database.
- *
- * @return void
  */
 function reports_item_dnd() : void {
 	// ================= Input validation =================
@@ -251,8 +249,6 @@ function reports_item_dnd() : void {
  *
  * This function handles the saving of report form data, including validation and database operations.
  * It processes both the main report and individual report items.
- *
- * @return void
  */
 function reports_form_save() : void {
 	global $messages;
@@ -432,8 +428,6 @@ function reports_form_save() : void {
  *
  * This function processes the form actions based on the selected items and the action chosen by the user.
  * It performs various operations such as deleting reports, taking ownership, duplicating reports, enabling/disabling reports, and sending reports immediately.
- *
- * @return void
  */
 function reports_form_actions() : void {
 	global $reports_actions;
@@ -671,8 +665,6 @@ function reports_form_actions() : void {
  * an appropriate error message is raised.
  *
  * @param int $id The ID of the report to be sent.
- *
- * @return void
  */
 function reports_send(int $id) : void {
 	// ================= input validation =================
@@ -764,8 +756,6 @@ function reports_item_authorized(int $item_id, ?int $report_id = null) : bool {
  *
  * This function validates the input parameters and then calls the move_item_down function
  * to move the specified report item down in the order within the report.
- *
- * @return void
  */
 function reports_item_movedown() : void {
 	// ================= input validation =================
@@ -788,8 +778,6 @@ function reports_item_movedown() : void {
  * This function handles the movement of a report item up in the order within the reports_items table.
  * It retrieves the item_id and id from the request variables, and then calls the move_item_up function
  * to perform the actual movement.
- *
- * @return void
  */
 function reports_item_moveup() : void {
 	// ================= input validation =================
@@ -811,8 +799,6 @@ function reports_item_moveup() : void {
  *
  * This function deletes a report item from the `reports_items` table based on the provided `item_id`.
  * The `item_id` is retrieved from the request variables.
- *
- * @return void
  */
 function reports_item_remove() : void {
 	// ================= input validation =================
@@ -835,8 +821,6 @@ function reports_item_remove() : void {
  * and then updates each item's sequence to ensure they are sequentially numbered starting from 1.
  *
  * @param int $report_id The ID of the report whose items need to be resequenced.
- *
- * @return void
  */
 function reports_item_resequence(int $report_id) : void {
 	$items = db_fetch_assoc_prepared('SELECT *
@@ -1072,8 +1056,6 @@ function reports_item_validate() : string {
  *
  * This function handles the editing of a report item, including fetching existing data,
  * initializing form fields, and rendering the form for editing.
- *
- * @return void
  */
 function reports_item_edit() : void {
 	global $item_types, $graph_timespans, $alignment;
@@ -1632,8 +1614,6 @@ function reports_item_edit() : void {
  * Generates and displays the tabs for the report editing interface.
  *
  * @param int $report_id The ID of the report. If greater than 0, additional tabs are shown.
- *
- * @return void
  */
 function reports_tabs(mixed $report_id) : void {
 	if ($report_id > 0) {
@@ -1673,8 +1653,6 @@ function reports_tabs(mixed $report_id) : void {
  *
  * This function handles the editing and management of reports, including input validation,
  * session storage, and displaying the report details, items, events, and preview.
- *
- * @return void
  */
 function reports_edit() : void {
 	global $attach_types, $alignment, $reports_interval, $fields_reports_edit;
@@ -1858,8 +1836,6 @@ function reports_edit() : void {
  * It supports different item types such as graphs, hosts, text, and trees, and handles their specific details.
  *
  * @param int $report_id The ID of the report whose items are to be displayed.
- *
- * @return void
  */
 function display_reports_items(int $report_id) : void {
 	global $graph_timespans;
@@ -2269,8 +2245,6 @@ function draw_reports_filter(bool $render = false) : void {
 
 /**
  * Generates and displays the reports page with filtering, sorting, and pagination options.
- *
- * @return void
  */
 function reports() : void {
 	global $item_rows, $reports_interval;
@@ -2600,8 +2574,6 @@ function reports_html_account_exists(int $user_id) : mixed {
  * Disables an HTML report by setting its 'enabled' field to an empty string.
  *
  * @param int $report_id The ID of the report to disable.
- *
- * @return void
  */
 function reports_html_report_disable(int $report_id) : void {
 	db_execute_prepared('UPDATE reports SET enabled="" WHERE id = ?', [$report_id]);

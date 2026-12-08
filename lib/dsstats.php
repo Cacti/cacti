@@ -107,8 +107,6 @@ function get_rrdfile_names(int $thread_id = 1, int $max_threads = 1) : array {
  * when running in debug mode.
  *
  * @param string $message The message to display
- *
- * @return void
  */
 function dsstats_debug($message) : void {
 	global $debug;
@@ -126,8 +124,6 @@ function dsstats_debug($message) : void {
  * @param string $interval  Either 'daily', 'weekly', 'monthly', or 'yearly'
  * @param string $type      The statistics type to store
  * @param int    $thread_id The dsstats parallel thread id
- *
- * @return void
  */
 function dsstats_get_and_store_ds_avgpeak_values(string $interval, string $type, int $thread_id = 1) : void {
 	global $total_user, $total_system, $total_real, $total_dsses;
@@ -236,8 +232,6 @@ function dsstats_get_and_store_ds_avgpeak_values(string $interval, string $type,
  * @param string $interval    'daily', 'weekly', 'monthly', and 'yearly'.  Used for determining the table to
  *                            update during the dumping of the buffer.
  * @param int    $mode        The mode of collection legacy '0' or advanced '1'
- *
- * @return void
  */
 function dsstats_write_buffer(array &$stats_array, string $interval, int $mode) : void {
 	$outbuf     = '';
@@ -688,8 +682,6 @@ function dsstats_get_stats_command(int $local_data_id, string $rrdfile, bool $us
  * table so that the statistics can be graphed as well.
  *
  * @param string $type The type of statistics to log, either 'HOURLY', 'DAILY', 'BOOST' or 'MAJOR'.
- *
- * @return void
  */
 function dsstats_log_statistics(string $type) : void {
 	global $start;
@@ -747,8 +739,6 @@ function dsstats_log_statistics(string $type) : void {
  * @param string $type       The type of child, MAJOR, DAILY, BOOST
  * @param int    $thread_id  The parallel thread id
  * @param float  $total_time The total time to collect date
- *
- * @return void
  */
 function dsstats_log_child_stats(string $type, int $thread_id, float $total_time) : void {
 	$totals     = dsstats_fetch_statistics_totals('%' . $type . '_' . $thread_id . '%');
@@ -877,8 +867,6 @@ function dsstats_error_handler(int $errno, string $errmsg, string $filename, int
  * chose this method.
  *
  * @param mixed $rrd_update_array The output from the poller output table to be processed by dsstats
- *
- * @return void
  */
 function dsstats_poller_output(mixed &$rrd_update_array) : void {
 	static $ds_types = [];
@@ -1201,8 +1189,6 @@ function dsstats_poller_output(mixed &$rrd_update_array) : void {
  * checks the output from the rrdfile column and returns false if it's unknown data
  *
  * @param string $value - The rrdtool value data
- *
- * @return bool
  */
 function dsstats_is_unknown_data(string $value) : bool {
 	if ($value != 'NULL' && $value != 'U' && cacti_strtolower($value) != 'nan') {
@@ -1216,8 +1202,6 @@ function dsstats_is_unknown_data(string $value) : bool {
  * dsstats_boost_bottom - this routine accommodates mass updates after the boost process
  * has completed.  The use of boost will require boost version 2.5 or above.  The idea
  * if that daily averages will be updated on the boost cycle.
- *
- * @return void
  */
 function dsstats_boost_bottom() : void {
 	if (read_config_option('dsstats_enable') == 'on') {
@@ -1247,8 +1231,6 @@ function dsstats_boost_bottom() : void {
  *
  * @param string $type              The process type (e.g. 'bmaster')
  * @param int    $expected_children Number of children dsstats_launch_children() launched
- *
- * @return void
  */
 function dsstats_wait_for_children(string $type, int $expected_children) : void {
 	if ($expected_children <= 0) {
@@ -1276,8 +1258,6 @@ function dsstats_wait_for_children(string $type, int $expected_children) : void 
  * dsstats_memory_limit - this routine increases/decreases the memory available for the script
  * It is divided into two functions as the main dsstats poller calls this function directly
  * as opposed to the call during the processing of poller output in the main cacti poller.
- *
- * @return void
  */
 function dsstats_memory_limit() : void {
 	ini_set('memory_limit', read_config_option('dsstats_poller_mem_limit') . 'M');
@@ -1287,8 +1267,6 @@ function dsstats_memory_limit() : void {
  * dsstats_poller_bottom - This routine launches the main dsstats poller so that it might
  * calculate the Hourly, Daily, Weekly, Monthly, and Yearly averages.  It is forked independently
  * to the Cacti poller after all polling has finished.
- *
- * @return void
  */
 function dsstats_poller_bottom() : void {
 	if (read_config_option('dsstats_enable') == 'on') {
@@ -1470,8 +1448,6 @@ function dsstats_rrdtool_execute(string $command, array $rrd_process, int $timeo
 /**
  * dsstats_rrdtool_close - this routine closes the RRDtool process thus also
  * closing the pipes.
- *
- * @return void
  */
 function dsstats_rrdtool_close(array $rrd_process) : void {
 	proc_terminate($rrd_process[0]);
@@ -1539,8 +1515,6 @@ function dsstats_get_subtype(string $type) : string {
 /**
  * dsstats_kill_running_processes - this function is part of an interrupt
  * handler to kill children processes when the parent is killed
- *
- * @return void
  */
 function dsstats_kill_running_processes() : void {
 	global $type;

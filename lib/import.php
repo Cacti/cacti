@@ -463,8 +463,6 @@ function package_repo_filename_valid(string $filename) : bool {
 /**
  * The largest decompressed Package, in bytes, that the import reads.  A
  * Package holds templates and their scripts, which are far smaller.
- *
- * @return int
  */
 function import_package_max_bytes() : int {
 	return 64 * 1024 * 1024;

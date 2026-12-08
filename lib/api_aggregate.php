@@ -647,8 +647,6 @@ function aggregate_validate_graph_params(array $posted, bool $has_override = fal
  *
  * @param array $posted      Values posted from form
  * @param array $graph_items Reference to graph items array to update with form values
- *
- * @return void
  */
 function aggregate_validate_graph_items(array $posted, array &$graph_items) : void {
 	foreach ($posted as $var => $val) {
@@ -702,8 +700,6 @@ function aggregate_validate_graph_items(array $posted, array &$graph_items) : vo
  * @param int $base      The base graph ID.
  * @param int $aggregate The aggregate graph ID.
  * @param int $reorder   The reorder flag.
- *
- * @return void
  */
 function aggregate_graphs_cleanup(int $base, int $aggregate, int $reorder) : void {
 	include_once(CACTI_PATH_LIBRARY . '/api_aggregate.php');
@@ -728,8 +724,6 @@ function aggregate_graphs_cleanup(int $base, int $aggregate, int $reorder) : voi
  * @param int    $aggregate         The aggregate ID.
  * @param int    $reorder           The new order position.
  * @param int    $graph_type        The type of the graph.
- *
- * @return bool
  */
 function aggregate_reorder_ds_graph(int $base, string $graph_template_id, int $aggregate, int $reorder, int $graph_type) : bool {
 	cacti_log(__FUNCTION__ . ' called. Base Graph ' . $base . ' Graph Template ' . $graph_template_id . ' Aggregate Graph ' . $aggregate . ' Reorder: ' . $reorder, true, 'AGGREGATE', POLLER_VERBOSITY_DEVDBG);
@@ -1410,8 +1404,6 @@ function aggregate_create_update(int &$local_graph_id, array $member_graphs, arr
  * @param int    $local_graph_id The ID of the local graph being processed.
  * @param int    $_total         The total value calculated during the aggregation.
  * @param string $_total_type    The type of total calculation (e.g., 'sum', 'average').
- *
- * @return void
  */
 function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items, int $local_graph_id, int $_total, string $_total_type) : void {
 	$special_comments  = null;
@@ -1648,8 +1640,6 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
  * @param int    $_total           The total value to be aggregated.
  * @param string $_total_type      The type of the total value.
  * @param string $_total_prefix    The prefix for the total value.
- *
- * @return void
  */
 function aggregate_handle_stacked_lines(int $local_graph_id, string $_orig_graph_type, int $_total, string $_total_type, string $_total_prefix) : void {
 	// Handle the stacked line cases switch line widths
@@ -1784,8 +1774,6 @@ function aggregate_get_data_sources(array &$graph_array, mixed &$data_sources, m
  * @param int   $_graph_id          The ID of the graph. Default is 0.
  * @param int   $_graph_template_id The ID of the graph template. Default is 0.
  * @param array $_object            An array of objects related to the graph. Default is an empty array.
- *
- * @return void
  */
 function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_template_id = 0, array $_object = []) : void {
 	global $graph_item_types, $consolidation_functions;
@@ -2060,8 +2048,6 @@ function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_templat
  *
  * @param int $aggregate_template_id The ID of the aggregate template.
  * @param int $graph_template_id     The ID of the graph template.
- *
- * @return void
  */
 function draw_aggregate_template_graph_config(int $aggregate_template_id, int $graph_template_id) : void {
 	global $struct_graph;
