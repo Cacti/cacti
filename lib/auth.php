@@ -4851,7 +4851,8 @@ function auth_display_custom_error_message(string $message) : void {
 
 /**
  * Overrides a freshly authenticated user's login_opts with the highest
- * (MAX) login_opts configured across their groups, when any group sets one.
+ * (MAX) login_opts configured across their enabled groups, when any group sets
+ * one. A disabled group grants nothing, so its login option is ignored too.
  * Shared by every login path (password and SSO) so a group-derived landing
  * page preference applies consistently regardless of how the user signed in.
  *
@@ -4861,12 +4862,13 @@ function auth_display_custom_error_message(string $message) : void {
  */
 function auth_apply_group_login_opts(array $user) : array {
 	if (db_table_exists('user_auth_group')) {
-		$group_options = db_fetch_cell_prepared('SELECT MAX(login_opts)
+		$group_options = db_fetch_cell_prepared("SELECT MAX(uag.login_opts)
 			FROM user_auth_group AS uag
 			INNER JOIN user_auth_group_members AS uagm
-			ON uag.id=uagm.group_id
-			WHERE user_id = ?
-			AND login_opts != 4',
+			ON uag.id = uagm.group_id
+			WHERE uagm.user_id = ?
+			AND uag.enabled = 'on'
+			AND uag.login_opts != 4",
 			[$user['id']]
 		);
 
