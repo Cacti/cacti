@@ -242,19 +242,7 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 						$_SESSION['sess_change_password'] = true;
 					}
 
-					if (db_table_exists('user_auth_group')) {
-						$group_options = db_fetch_cell_prepared('SELECT MAX(login_opts)
-							FROM user_auth_group AS uag
-							INNER JOIN user_auth_group_members AS uagm
-							ON uag.id=uagm.group_id
-							WHERE user_id = ?
-							AND login_opts != 4',
-							array($_SESSION['sess_user_id']));
-
-						if (!empty($group_options)) {
-							$user['login_opts'] = $group_options;
-						}
-					}
+					$user = auth_apply_group_login_opts($user);
 
 					if (user_setting_exists('user_language', $_SESSION['sess_user_id'])) {
 						$_SESSION['sess_user_language'] = read_user_setting('user_language');
