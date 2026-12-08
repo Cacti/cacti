@@ -157,3 +157,21 @@ test('without a group value the user value and then the default apply', function
 	expect(group_settings_seed(7, '', 'user', array(1 => array('on', '', null))))->toBe('user')
 		->and(group_settings_seed(8, '', null, array(1 => array('on', '', null))))->toBe('default');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+test('clearing the session caches also clears the cached theme and language', function () {
+	require_once dirname(__DIR__, 4) . '/lib/auth.php';
+
+	$saved    = $_SESSION ?? null;
+	$_SESSION = array('sess_user_id' => 7, 'sess_user_config_array' => array('a' => 'b'), 'selected_theme' => 'dark', 'sess_user_language' => 'de-DE');
+
+	auth_clear_session_caches();
+
+	$after = $_SESSION;
+
+	if ($saved === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $saved;
+	}
+
+	expect($after)->toBe(array('sess_user_id' => 7));
+});
