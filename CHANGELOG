@@ -2,7 +2,6 @@ Cacti CHANGELOG
 
 Backported changes
 -security#9101: Hide unpublished trees from the tree content pane as well as the navigation
--issue#9414: Ignore disabled User Groups when choosing the page a user lands on after signing in, and correct the Restrictive Graph Permission Method help text
 -issue#4311: Resolve the DEF names in an aggregate graph CDEF against each member graph instead of numbering them across all members
 -issue#5454: List each orphaned graph once, including graphs whose graph item refers to a missing data source
 -issue#7212: Address a few small memory leaks in realtime graphing
@@ -36,6 +35,7 @@ Backported changes
 -issue#9272: Apply the filter when Enter is pressed in the Graphs list mode search
 -issue#9273: Refuse to save a color with the hex of another color and keep the stored properties of an existing color
 -issue#9356: Restore select all for installer template and table selections
+-issue#9414: Ignore disabled User Groups when choosing the page a user lands on after signing in, and correct the Restrictive Graph Permission Method help text
 -issue: Create a user from the template account in the realm of the method that signed them in, not the realm posted with the sign-in form
 -issue: Fix core, import, export and utility defects, keep shipped scripts and resource files when importing bundled packages, and re-read saved settings from the database
 -issue: Pass one URI to ldap_connect() for each LDAP Server(s) entry, keeping a URI or port the entry names and never sending SSL in cleartext; close LDAP connections on every return, guard false LDAP results, read Getcn() attributes by their lower-case keys, pass the LDAP timeouts as integers, and guard the bind timeout on LDAP_OPT_TIMEOUT
