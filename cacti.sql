@@ -1115,7 +1115,6 @@ CREATE TABLE data_input_data (
   value text,
   PRIMARY KEY (data_input_field_id,data_template_data_id),
   KEY data_template_data_id (data_template_data_id),
-  KEY data_input_field_id (data_input_field_id),
   KEY t_value (t_value)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
 

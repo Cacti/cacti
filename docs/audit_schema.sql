@@ -1160,7 +1160,6 @@ INSERT INTO `table_indexes` VALUES ('data_debug',1,'user',1,'user','A',0,NULL,NU
 INSERT INTO `table_indexes` VALUES ('data_input',1,'name_type_id',1,'name','A',62,'171',NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('data_input',1,'name_type_id',2,'type_id','A',62,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('data_input',0,'PRIMARY',1,'id','A',62,NULL,NULL,'','BTREE','');
-INSERT INTO `table_indexes` VALUES ('data_input_data',1,'data_input_field_id',1,'data_input_field_id','A',75,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('data_input_data',1,'data_template_data_id',1,'data_template_data_id','A',413,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('data_input_data',0,'PRIMARY',1,'data_input_field_id','A',75,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('data_input_data',0,'PRIMARY',2,'data_template_data_id','A',3305,NULL,NULL,'','BTREE','');
