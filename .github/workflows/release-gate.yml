@@ -47,11 +47,9 @@ jobs:
           node-version: '22'
           cache: npm
 
-      - name: Build managed JavaScript
-        run: |
-          set -euo pipefail
-          npm ci --ignore-scripts
-          npm run postinstall --ignore-scripts
+      # The release gate tests the JavaScript assets committed at the selected SHA.
+      - name: Install Node test dependencies
+        run: npm ci --ignore-scripts
 
       - name: Setup locked PHP 8.3 dependencies
         uses: ./.github/actions/setup-php-composer
