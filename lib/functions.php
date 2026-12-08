@@ -355,6 +355,11 @@ function read_user_group_setting($config_name, $user_id) {
 
 	$user_id = (int) $user_id;
 
+	// every User may save their own horizontal scroll choice (auth_profile.php), so no group value applies
+	if ($config_name === 'enable_hscroll') {
+		return false;
+	}
+
 	if ($user_id <= 0 || !db_table_exists('settings_user_group')) {
 		return false;
 	}
