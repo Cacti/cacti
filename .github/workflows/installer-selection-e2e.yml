@@ -33,10 +33,10 @@ jobs:
           cache: 'npm'
           cache-dependency-path: tests/e2e/package-lock.json
       - name: Install E2E dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
         working-directory: tests/e2e
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: node ./node_modules/playwright/cli.js install --with-deps chromium
         working-directory: tests/e2e
       - name: Run the installer select-all spec
         run: npm run test:installer
