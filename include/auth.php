@@ -261,6 +261,10 @@ if (isset($guest_account)) {
 			$_SESSION[SESS_USER_ID]     = $guest_user_id;
 			$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'];
 			$_SESSION[SESS_CLIENT_ADDR] = get_client_addr();
+
+			// the theme and language cached before sign-in belong to no user
+			kill_session_var('selected_theme');
+			kill_session_var(SESS_USER_LANGUAGE);
 		}
 
 		$current_user = db_fetch_row_prepared('SELECT *
