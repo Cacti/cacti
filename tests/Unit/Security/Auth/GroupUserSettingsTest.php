@@ -1,0 +1,159 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * The User Settings tab of a User Group applies to a member who may not keep
+ * custom User Settings, ahead of the member's own stored values. A member who
+ * may keep custom settings, through their own account or any enabled group,
+ * keeps their own values, and a disabled group neither allows custom settings
+ * nor supplies values.
+ *
+ * read_user_group_setting() and read_user_setting() are taken from
+ * lib/functions.php and loaded into this namespace, whose db_*() functions run
+ * their real SQL against an in-memory SQLite database.
+ */
+
+namespace GroupUserSettingsTest;
+
+if (!defined('SESS_USER_ID')) {
+	define('SESS_USER_ID', 'sess_user_id');
+}
+
+if (!defined('OPTIONS_USER')) {
+	define('OPTIONS_USER', 'sess_user_config_array');
+}
+
+if (!defined('CACTI_WEB')) {
+	define('CACTI_WEB', false);
+}
+
+function db() {
+	static $db = null;
+
+	if ($db === null) {
+		$db = new \PDO('sqlite::memory:');
+		$db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+		$db->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, graph_settings TEXT)');
+		$db->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT, graph_settings TEXT)');
+		$db->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
+		$db->exec('CREATE TABLE settings_user (user_id INTEGER, name TEXT, value TEXT)');
+		$db->exec('CREATE TABLE settings_user_group (group_id INTEGER, name TEXT, value TEXT)');
+	}
+
+	return $db;
+}
+
+function db_table_exists($table, $log = true, $db_conn = false) {
+	return true;
+}
+
+function db_fetch_cell_prepared($sql, $params = array(), $col_name = '', $log = true, $db_conn = false) {
+	$stmt = db()->prepare($sql);
+	$stmt->execute($params);
+
+	return $stmt->fetchColumn();
+}
+
+function db_fetch_row_prepared($sql, $params = array(), $log = true, $db_conn = false) {
+	$stmt = db()->prepare($sql);
+	$stmt->execute($params);
+	$row = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+	return $row === false ? array() : $row;
+}
+
+function read_config_option($name, $force = false) {
+	return '1';
+}
+
+function read_default_user_setting($name) {
+	return 'default';
+}
+
+function cacti_sizeof($value) {
+	return is_array($value) ? count($value) : 0;
+}
+
+$source = file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php');
+$code   = '';
+
+foreach (array('read_user_group_setting', 'read_user_setting') as $name) {
+	if ($source === false || preg_match('/^function ' . $name . '\(.*?^}\R/ms', $source, $match) !== 1) {
+		throw new \RuntimeException("Unable to extract $name()");
+	}
+
+	$code .= $match[0];
+}
+
+$temporary = tempnam(sys_get_temp_dir(), 'group-user-settings-');
+file_put_contents($temporary, '<?php namespace GroupUserSettingsTest;' . $code);
+
+try {
+	require $temporary;
+} finally {
+	unlink($temporary);
+}
+
+/*
+ * Seeds one User, whose own custom-settings option is $user_custom, with an
+ * optional stored value, and groups given as id => array(enabled, custom, value).
+ * Each test uses its own user id, because the custom-settings result is cached
+ * per user for the request.
+ */
+function group_settings_seed($user_id, $user_custom, $user_value, array $groups) {
+	$db = db();
+
+	$db->prepare('INSERT INTO user_auth (id, graph_settings) VALUES (?, ?)')->execute(array($user_id, $user_custom));
+
+	if ($user_value !== null) {
+		$db->prepare("INSERT INTO settings_user (user_id, name, value) VALUES (?, 'default_tree_id', ?)")->execute(array($user_id, $user_value));
+	}
+
+	foreach ($groups as $id => $group) {
+		$group_id = $user_id * 100 + $id;
+
+		$db->prepare('INSERT INTO user_auth_group (id, enabled, graph_settings) VALUES (?, ?, ?)')->execute(array($group_id, $group[0], $group[1]));
+		$db->prepare('INSERT INTO user_auth_group_members (group_id, user_id) VALUES (?, ?)')->execute(array($group_id, $user_id));
+
+		if ($group[2] !== null) {
+			$db->prepare("INSERT INTO settings_user_group (group_id, name, value) VALUES (?, 'default_tree_id', ?)")->execute(array($group_id, $group[2]));
+		}
+	}
+
+	return read_user_setting('default_tree_id', false, true, $user_id);
+}
+
+test('a user who may keep custom settings keeps their own value', function () {
+	expect(group_settings_seed(1, 'on', 'user', array(1 => array('on', '', 'group'))))->toBe('user');
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('a group that allows custom settings lets the user keep their own value', function () {
+	expect(group_settings_seed(2, '', 'user', array(1 => array('on', 'on', null), 2 => array('on', '', 'group'))))->toBe('user');
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('the group value applies to a user who may not keep custom settings', function () {
+	expect(group_settings_seed(3, '', 'user', array(1 => array('on', '', 'group'))))->toBe('group');
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('a disabled group supplies no value', function () {
+	expect(group_settings_seed(4, '', 'user', array(1 => array('', '', 'group'))))->toBe('user');
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('a disabled group does not allow custom settings', function () {
+	expect(group_settings_seed(5, '', 'user', array(1 => array('', 'on', null), 2 => array('on', '', 'group'))))->toBe('group');
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('the lowest group id applies when several groups set the value', function () {
+	expect(group_settings_seed(6, '', null, array(2 => array('on', '', 'second'), 1 => array('on', '', 'first'))))->toBe('first');
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('without a group value the user value and then the default apply', function () {
+	expect(group_settings_seed(7, '', 'user', array(1 => array('on', '', null))))->toBe('user')
+		->and(group_settings_seed(8, '', null, array(1 => array('on', '', null))))->toBe('default');
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
