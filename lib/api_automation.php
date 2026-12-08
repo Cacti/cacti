@@ -2833,8 +2833,6 @@ function automation_execute_data_query(int $host_id, int $snmp_query_id) : void 
  * Data Template Data Fields
  * Graph Template Fields
  *
- * @param int $graph_template_id
- *
  * @return bool eligibility
  */
 function automation_graph_automation_eligible(int $graph_template_id) : bool {

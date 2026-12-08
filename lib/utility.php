@@ -25,9 +25,6 @@
 /** update_replication_crc - update hash stored in settings table to inform
  * remote pollers to replicate tables
  *
- * @param int    $poller_id
- * @param string $variable
- *
  * @return void
  */
 function update_replication_crc(int $poller_id, string $variable) : void {

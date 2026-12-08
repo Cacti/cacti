@@ -6254,11 +6254,9 @@ function add_unknown_data(array $graph_array, array &$xport_meta) : array {
 /**
  * add_business_hours - Add business hours highlight support for all rrdtool based charts
  *
- * @param array $data       The graph_array data containing all rrdtool graph options
- * @param mixed $xport_meta
+ * @param array $data The graph_array data containing all rrdtool graph options
  *
  * @return array The graph_array containing AREA definitions for the business hours
- *
  */
 function add_business_hours(array $data, mixed &$xport_meta) : array {
 	if (read_config_option('business_hours_enable') == 'on' && gnrv('business_hours') == 'true') {

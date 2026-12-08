@@ -979,7 +979,6 @@ function form_secret_value(string $field_name, string $stored) : string {
  * @param string $form_name   The name of this form element
  * @param mixed  $prev_val    The current value of this form element
  * @param mixed  $default_val The value of this form element to use if there is no current value available
- * @param mixed  $in_form
  *
  * @return void
  */

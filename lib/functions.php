@@ -334,7 +334,6 @@ function read_default_graph_config_option(string $config_name) : string {
  * @param string $config_name The name of the configuration setting as
  *                            specified $settings_user array in
  *                            'include/global_settings.php'
- * @param bool   $force
  *
  * @return string The default value of the configuration option
  */
@@ -1193,9 +1192,6 @@ function cacti_validate_theme(string $requested) : string {
 /**
  * Returns true if a theme is valid
  *
- * @param mixed $theme
- * @param int   $set_user
- *
  * @return bool
  */
 function is_valid_theme(mixed &$theme, int $set_user = 0) : bool {
@@ -1295,9 +1291,6 @@ function form_input_validate(mixed $field_value, string $field_name, string $reg
 /**
  * check_changed - determines if a request variable has changed between page loads
  *
- * @param mixed  $request
- * @param string $session
- *
  * @return int true if the value changed between loads
  */
 function check_changed(mixed $request, string $session) : int {
@@ -1329,8 +1322,6 @@ function is_error_message() : bool {
 /**
  * Get the level for the current message
  *
- * @param array $current_message
- *
  * @return int
  */
 function get_message_level(array $current_message) : int {
@@ -1356,8 +1347,6 @@ function get_message_level(array $current_message) : int {
 
 /**
  * Get the title for the current message
- *
- * @param array $current_message
  *
  * @return mixed
  */
@@ -1726,8 +1715,6 @@ function clear_messages() : bool {
 
 /**
  * kill_session_var - kills a session variable using unset()
- *
- * @param string $var_name
  *
  * @return void
  */
@@ -2217,10 +2204,7 @@ function tail_file(string $file_name, int $line_cnt, mixed $message_type = -1, m
 /**
  * determine_display_log_entry - function to determine if we display the line
  *
- * @param int    $message_type
- * @param string $line
- * @param string $filter       Search pattern or literal text
- * @param bool   $matches
+ * @param string $filter Search pattern or literal text
  *
  * @return mixed Should the entry be displayed
  */
@@ -2698,8 +2682,6 @@ function is_mac_address(string $result) : mixed {
  * WARNING: The passed parameter may be altered by
  * this function
  *
- * @param string $result
- *
  * @return bool
  */
 function is_hex_string(string &$result) : bool {
@@ -2872,11 +2854,8 @@ function dsv_log(string $message, mixed $data = null, int $level = POLLER_VERBOS
  * function is used by automation to prevent the creation of graphs
  * that will never generate data.
  *
- * @param int    $graph_template_id The Graph Template to test
- * @param int    $host_id           The Host to test
- * @param int    $snmp_query_id
- * @param string $snmp_index
- * @param array  $values
+ * @param int $graph_template_id The Graph Template to test
+ * @param int $host_id           The Host to test
  *
  * @return bool true or false
  */
@@ -2923,7 +2902,6 @@ function test_data_sources(int $graph_template_id, int $host_id, int $snmp_query
  * @param int    $host_id          The Host to test
  * @param int    $snmp_query_id    The data query id
  * @param string $snmp_index       The data query index
- * @param array  $suggested_vals
  *
  * @return bool - true or false
  */
@@ -4186,8 +4164,6 @@ function get_data_source_title(int $local_data_id) : string {
  * includes all titles found durng previous calls to
  * this function in addition to those passed
  *
- * @param array $local_data_ids
- *
  * @return array
  */
 function get_data_source_titles(array $local_data_ids) : array {
@@ -4508,8 +4484,6 @@ function generate_graph_best_cf(mixed $local_data_id, mixed $requested_cf) : str
 
 /**
  * get_rrd_cfs - reads the RRDfile and gets the RRAs stored in it.
- *
- * @param int $local_data_id
  *
  * @return array array of the CF functions
  */
@@ -5108,8 +5082,6 @@ function get_web_browser() : string {
 
 /**
  * draw_login_status - provides a consistent login status page for all pages that use it
- *
- * @param bool $using_guest_account
  *
  * @return void
  */
@@ -8685,8 +8657,6 @@ function get_default_contextoption(mixed $timeout = false, string $peer_name = '
  * repair_system_data_input_methods - This utility will repair
  * system data input methods when they are detected on the system
  *
- * @param string $step
- *
  * @return void
  */
 function repair_system_data_input_methods(string $step = 'import') : void {
@@ -9085,8 +9055,6 @@ function format_cacti_version_text(string $version) : string {
  *
  * @deprecated 1.3
  *
- * @param bool $force
- *
  * @return string The string version
  */
 function get_cacti_version(bool $force = false) : string {
@@ -9098,8 +9066,6 @@ function get_cacti_version(bool $force = false) : string {
 
 /**
  * get_cacti_db_version - Generic function to get the cacti version from the db
- *
- * @param bool $force
  *
  * @return string The string version
  */
@@ -9116,8 +9082,6 @@ function get_cacti_db_version(bool $force = false) : string {
 /**
  * get_cacti_db_version_raw - Generic function to get the cacti version from the db
  *
- * @param bool $force
- *
  * @return string The string version
  */
 function get_cacti_db_version_raw(bool $force = false) : string {
@@ -9133,9 +9097,6 @@ function get_cacti_db_version_raw(bool $force = false) : string {
 /**
  * get_cacti_version_text - Return the cacti version text including beta moniker
  *
- * @param bool   $include_version
- * @param string $version
- *
  * @return string The string version
  */
 function get_cacti_version_text(bool $include_version = true, string $version = CACTI_VERSION_FULL) : string {
@@ -9150,9 +9111,6 @@ function get_cacti_version_text(bool $include_version = true, string $version = 
 
 /**
  * get_cacti_cli_version() {
- *
- * @param bool   $include_db
- * @param string $version
  *
  * @return string The version
  */
@@ -9170,10 +9128,6 @@ function get_cacti_cli_version(bool $include_db = true, string $version = CACTI_
 
 /**
  * cacti_version_compare - Compare Cacti version numbers
- *
- * @param string $version1
- * @param string $version2
- * @param string $operator
  *
  * @return bool The result of the comparison
  */
@@ -9463,9 +9417,6 @@ function char_to_dec(string $part) : int {
 /**
  * cacti_gethostinfo - obtains the dns information for a host
  *
- * @param string $hostname
- * @param mixed  $type
- *
  * @return mixed
  */
 function cacti_gethostinfo(string $hostname, mixed $type = DNS_ALL) : mixed {
@@ -9478,9 +9429,6 @@ function cacti_gethostinfo(string $hostname, mixed $type = DNS_ALL) : mixed {
 
 /**
  * cacti_gethostbyname - A ip/ipv6 replacement for php's gethostbyname function
- *
- * @param string $hostname
- * @param mixed  $type
  *
  * @return string The hostname
  */
@@ -9791,8 +9739,6 @@ function get_md5_include_icon(string $path, bool $async = false, string|null $th
 /**
  * Is the resource available to be written to?
  *
- * @param string $path
- *
  * @return bool
  */
 function is_resource_writable(string $path) : bool {
@@ -9879,9 +9825,6 @@ function recursive_chown(string $path, string|int $uid, string|int $gid) : bool 
  * Verifies that a theme exists.  If the theme does exist
  * return its name, otherwise returns the default theme.
  *
- * @param string|null $theme
- * @param string      $defaultTheme
- *
  * @return string
  */
 function get_validated_theme(string|null $theme, string $defaultTheme) : string {
@@ -9902,9 +9845,6 @@ function get_validated_theme(string|null $theme, string $defaultTheme) : string 
  * Verifies that a language exists.  If the language
  * does exist, returns its name, otherwise returns
  * the default language.
- *
- * @param string $language
- * @param string $defaultLanguage
  *
  * @return string
  */
@@ -10426,10 +10366,6 @@ function cacti_cookie_logout() : void {
 /**
  * cacti_cookie_session_set - Sets the cacti 'keep me logged in' cookie
  *
- * @param string $user
- * @param int    $realm
- * @param string $nssecret
- *
  * @return void
  */
 function cacti_cookie_session_set(string $user, int $realm, string $nssecret) : void {
@@ -10535,8 +10471,6 @@ function cacti_browser_zone_enabled() : bool {
  * cacti_time_zone_set - Given an offset in minutes, attempt
  * to set a PHP date.timezone.  There are some oddballs that
  * we have to accommodate.
- *
- * @param mixed $gmt_offset
  *
  * @return void
  */
@@ -10697,9 +10631,6 @@ function debounce_run_notification(mixed $id, int $frequency = 7200) : bool {
 
 /**
  * Return an array of sorted and unique IDs
- *
- * @param mixed $ids
- * @param bool  $shouldExplode
  *
  * @return array<int>
  */

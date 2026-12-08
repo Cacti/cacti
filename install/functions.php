@@ -587,9 +587,6 @@ function db_install_update_table(string $table, array $data, bool $removecolumns
 /**
  * Provides database fetch functions during install
  *
- * @param string  $func
- * @param string  $sql
- * @param array   $params
  * @param boolean $log
  *
  * @return array

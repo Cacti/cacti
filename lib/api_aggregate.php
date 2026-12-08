@@ -491,9 +491,7 @@ function aggregate_graphs_insert_graph_items(int $_new_graph_id, int $_old_graph
 /**
  * Insert or update aggregate graph items in DB tables
  *
- * @param  array  $items
- * @param  string $table
- * @return bool   true if save was successful, false otherwise
+ * @return bool true if save was successful, false otherwise
  */
 function aggregate_graph_items_save(array $items, string $table) : bool {
 	$defaults = [];

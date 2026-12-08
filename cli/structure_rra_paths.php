@@ -391,9 +391,6 @@ function update_database(array $info) : void {
 /**
  * sp_recursive_chown - Recursively chown on a path
  *
- * @param string $path
- * @param mixed  $user
- *
  * @return bool
  */
 function sp_recursive_chown(string $path, mixed $user) : bool {
@@ -414,9 +411,6 @@ function sp_recursive_chown(string $path, mixed $user) : bool {
 
 /**
  * sp_recursive_chgrp - Recursively chgrp on a path
- *
- * @param string $path
- * @param mixed  $group
  *
  * @return bool
  */

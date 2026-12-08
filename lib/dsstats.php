@@ -1471,8 +1471,6 @@ function dsstats_rrdtool_execute(string $command, array $rrd_process, int $timeo
  * dsstats_rrdtool_close - this routine closes the RRDtool process thus also
  * closing the pipes.
  *
- * @param array $rrd_process
- *
  * @return void
  */
 function dsstats_rrdtool_close(array $rrd_process) : void {

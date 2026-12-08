@@ -122,9 +122,6 @@ function process_html_variables() : void {
  * when a span time preselection has been defined update the span time fields
  * someone hit a button and not a dropdown
  *
- * @param array $timespan
- * @param int   $timeshift
- *
  * @return void
  */
 function process_user_input(array &$timespan, int $timeshift) : void {
