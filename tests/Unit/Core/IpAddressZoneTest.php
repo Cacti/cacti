@@ -11,19 +11,15 @@
  * is_ipaddress() accepts an IPv6 zone index such as fe80::1%eth0.  The zone
  * is an interface name or number of an IPv6 address, so a value is an
  * address only when the zone is made of those characters and follows an
- * IPv6 address.  lib/functions.php and the Net_Ping class carry their own
- * copy of the check; both run here unchanged.
+ * IPv6 address. Exercise the function and the Net_Ping public method.
  */
 
 namespace CactiIpAddressZoneTest;
 
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__, 3) . '/lib/ping.php';
 
-cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'is_ipaddress', __NAMESPACE__);
-
 function zone_check(string $copy, string $value) : bool {
-	return $copy === 'Net_Ping' ? (new \Net_Ping())->is_ipaddress($value) : is_ipaddress($value);
+	return $copy === 'Net_Ping' ? (new \Net_Ping())->is_ipaddress($value) : \is_ipaddress($value);
 }
 
 dataset('ip_zone_checks', array('lib/functions.php', 'Net_Ping'));

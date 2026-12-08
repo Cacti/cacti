@@ -22,6 +22,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once __DIR__ . '/ip_address.php';
+
 /**
  * title_trim - takes a string of text, truncates it to $max_length and appends
  * three periods onto the end
@@ -6872,43 +6874,6 @@ if (isset($config['cacti_server_os']) && $config['cacti_server_os'] == 'win32' &
 		} else {
 			return true;
 		}
-	}
-}
-
-function is_ipaddress($ip_address = '') {
-	if (!is_string($ip_address) || $ip_address === '') {
-		return false;
-	}
-
-	/* Strip IPv6 Scope ID (Zone Index) for validation, as
-	   filter_var rejects valid link-local addresses like fe80::1%eth0.
-	   The zone is an interface name or number on an IPv6 address. */
-	$clean_ip = $ip_address;
-	$has_zone = false;
-	if (strpos($clean_ip, '%') !== false) {
-		$parts = explode('%', $clean_ip, 2);
-		$clean_ip = $parts[0];
-		if (preg_match('/^[A-Za-z0-9_.-]{1,64}$/D', $parts[1]) !== 1) {
-			return false;
-		}
-		$has_zone = true;
-	}
-
-	/* check for ipv4/v6 */
-	if (function_exists('filter_var')) {
-		$flags = $has_zone ? FILTER_FLAG_IPV6 : 0;
-		if (filter_var($clean_ip, FILTER_VALIDATE_IP, $flags) !== false) {
-			return true;
-		} else {
-			return false;
-		}
-	} elseif (@inet_pton($clean_ip) !== false) {
-		if ($has_zone && strpos($clean_ip, ':') === false) {
-			return false;
-		}
-		return true;
-	} else {
-		return false;
 	}
 }
 
