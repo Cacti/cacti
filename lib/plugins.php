@@ -703,7 +703,9 @@ function api_plugin_install($plugin) {
 
 		raise_message('dependency_check', $message, MESSAGE_LEVEL_ERROR);
 
-		header('Location: plugins.php?header=false');
+		/* the Install link posts a full page, so this has to name the full
+		   page: the header-less variant has no menu or styles */
+		header('Location: plugins.php');
 
 		exit;
 	}
