@@ -13,67 +13,50 @@
  * nothing, so its Login Option must not apply, and a group set to Defer to
  * the Users Setting (4) leaves the user's own choice in place.
  *
- * The function is taken from lib/auth.php and loaded into this namespace,
- * whose db_*() functions run its real SQL against an in-memory SQLite
- * database, so the query is executed rather than pattern matched.
+ * The real function runs against an in-memory SQLite database installed as
+ * the default connection.
  */
 
-namespace GroupLoginOptionsTest;
+require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
+require_once dirname(__DIR__, 4) . '/lib/auth.php';
 
-function db() {
-	static $db = null;
+beforeEach(function () {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
 
-	if ($db === null) {
-		$db = new \PDO('sqlite::memory:');
-		$db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-		$db->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT, login_opts INTEGER)');
-		$db->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
+	$this->saved = [$database_sessions, $database_hostname, $database_port, $database_default];
+
+	static $conn = null;
+
+	// one connection for the file, so the per-connection table cache stays valid
+	if ($conn === null) {
+		$conn = new FakeMySQLPDO();
+		$conn->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT, login_opts INTEGER)');
+		$conn->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
 	}
 
-	return $db;
-}
+	$conn->exec('DELETE FROM user_auth_group');
+	$conn->exec('DELETE FROM user_auth_group_members');
 
-function db_table_exists($table, $log = true, $db_conn = false) {
-	return true;
-}
+	$this->conn = $conn;
 
-function db_fetch_cell_prepared($sql, $params = [], $col_name = '', $log = true, $db_conn = false) {
-	$stmt = db()->prepare($sql);
-	$stmt->execute($params);
+	$database_hostname                                                        = 'group-login-options';
+	$database_port                                                            = '0';
+	$database_default                                                         = 'unit_test_db';
+	$database_sessions["$database_hostname:$database_port:$database_default"] = $conn;
+});
 
-	return $stmt->fetchColumn();
-}
+afterEach(function () {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
 
-$authSource = file_get_contents(dirname(__DIR__, 4) . '/lib/auth.php');
+	[$database_sessions, $database_hostname, $database_port, $database_default] = $this->saved;
+});
 
-if ($authSource === false || preg_match('/^function auth_apply_group_login_opts\(.*?^}\R/ms', $authSource, $match) !== 1) {
-	throw new \RuntimeException('Unable to extract auth_apply_group_login_opts()');
-}
-
-$temporary = tempnam(sys_get_temp_dir(), 'auth-login-opts-');
-file_put_contents($temporary, '<?php namespace GroupLoginOptionsTest;' . $match[0]);
-
-try {
-	require $temporary;
-} finally {
-	unlink($temporary);
-}
-
-/* each group is array(enabled, login_opts); user 7 belongs to every group listed */
-function group_login_options_seed(array $groups) {
-	$db = db();
-
-	$db->exec('DELETE FROM user_auth_group');
-	$db->exec('DELETE FROM user_auth_group_members');
-
+// Each group is [enabled, login_opts]; user 7 belongs to every group listed.
+function group_login_options_for(PDO $conn, array $groups) : string {
 	foreach ($groups as $id => $group) {
-		$db->prepare('INSERT INTO user_auth_group (id, enabled, login_opts) VALUES (?, ?, ?)')->execute([$id, $group[0], $group[1]]);
-		$db->prepare('INSERT INTO user_auth_group_members (group_id, user_id) VALUES (?, 7)')->execute([$id]);
+		$conn->prepare('INSERT INTO user_auth_group (id, enabled, login_opts) VALUES (?, ?, ?)')->execute([$id, $group[0], $group[1]]);
+		$conn->prepare('INSERT INTO user_auth_group_members (group_id, user_id) VALUES (?, 7)')->execute([$id]);
 	}
-}
-
-function group_login_options_for(array $groups) {
-	group_login_options_seed($groups);
 
 	$user = auth_apply_group_login_opts(['id' => 7, 'login_opts' => '2']);
 
@@ -81,17 +64,17 @@ function group_login_options_for(array $groups) {
 }
 
 test('an enabled group sets the login option', function () {
-	expect(group_login_options_for([1 => ['on', 3]]))->toBe('3');
+	expect(group_login_options_for($this->conn, [1 => ['on', 3]]))->toBe('3');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
 
 test('a disabled group does not set the login option', function () {
-	expect(group_login_options_for([1 => ['', 3]]))->toBe('2');
+	expect(group_login_options_for($this->conn, [1 => ['', 3]]))->toBe('2');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
 
 test('an enabled group applies when a disabled group has a higher login option', function () {
-	expect(group_login_options_for([1 => ['', 3], 2 => ['on', 1]]))->toBe('1');
+	expect(group_login_options_for($this->conn, [1 => ['', 3], 2 => ['on', 1]]))->toBe('1');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
 
 test('a group that defers to the user keeps the user login option', function () {
-	expect(group_login_options_for([1 => ['on', 4]]))->toBe('2');
+	expect(group_login_options_for($this->conn, [1 => ['on', 4]]))->toBe('2');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
