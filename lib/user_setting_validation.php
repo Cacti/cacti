@@ -42,6 +42,33 @@ function cacti_user_is_guest_account(mixed $user_id, mixed $guest_account_id) : 
 }
 
 /**
+ * Finds the $settings_user field definition of a user setting, so that a stored value can be
+ * checked with cacti_validate_user_setting_value().
+ *
+ * @param string $name The user setting key name.
+ *
+ * @return array<string, mixed>|null The field definition, or null when the setting is not defined.
+ */
+function cacti_user_setting_field(string $name) : ?array {
+	global $settings_user;
+
+	foreach ($settings_user ?? [] as $tab_fields) {
+		foreach ($tab_fields as $field_name => $field_array) {
+			if ($field_name === $name) {
+				return $field_array;
+			}
+
+			if (isset($field_array['items'][$name]) && is_array($field_array['items'][$name])) {
+				// checkbox_group items are checkboxes without a method of their own
+				return ($field_array['method'] ?? '') === 'checkbox_group' ? ['method' => 'checkbox'] + $field_array['items'][$name] : $field_array['items'][$name];
+			}
+		}
+	}
+
+	return null;
+}
+
+/**
  * Validate a candidate user preference value against its $settings_user field schema.
  *
  * @param string               $name        The user setting key name.

@@ -393,7 +393,23 @@ function read_user_group_setting($config_name, $user_id) {
 		LIMIT 1",
 		array($user_id, $config_name));
 
-	return (is_array($value) && isset($value['value'])) ? $value['value'] : false;
+	if (!is_array($value) || !isset($value['value'])) {
+		return false;
+	}
+
+	if (!function_exists('cacti_user_setting_field')) {
+		include_once(__DIR__ . '/user_setting_validation.php');
+	}
+
+	$field = cacti_user_setting_field($config_name);
+
+	// a group value must pass the checks a user's own value passes before it applies
+	if ($field !== null) {
+		return cacti_validate_user_setting_value($config_name, $value['value'], $field);
+	}
+
+	// the language is read before the settings are defined, and apply_locale() accepts only installed locales
+	return ($config_name === 'user_language' && !isset($GLOBALS['settings_user'])) ? $value['value'] : false;
 }
 
 /**

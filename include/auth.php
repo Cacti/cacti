@@ -183,6 +183,10 @@ if ($auth_method != 0) {
 				if (cacti_sizeof($guest_user)) {
 					$_SESSION['sess_user_id'] = $guest_user_id;
 					$current_user             = $guest_user;
+
+					/* the theme and language cached before sign-in belong to no user */
+					kill_session_var('selected_theme');
+					kill_session_var('sess_user_language');
 				}
 			} else {
 				$current_user = db_fetch_row_prepared('SELECT *

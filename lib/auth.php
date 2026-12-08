@@ -5313,6 +5313,10 @@ function cacti_auth_transition($user_id, $reason = 'login') {
 	kill_session_var('sess_user_config_array');
 	kill_session_var('sess_config_array');
 
+	/* the theme and language cached before sign-in belong to no user */
+	kill_session_var('selected_theme');
+	kill_session_var('sess_user_language');
+
 	cacti_log('NOTE: auth transition completed for user ' . $user_id . ' reason=' . $reason, false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
 
 	return true;

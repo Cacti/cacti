@@ -80,6 +80,11 @@ function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
 
+require_once dirname(__DIR__, 4) . '/lib/user_setting_validation.php';
+
+/* the part of the user settings schema these tests use */
+$GLOBALS['settings_user'] = array('tree' => array('default_tree_id' => array('method' => 'drop_sql')));
+
 $source = file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php');
 $code   = '';
 
@@ -130,31 +135,35 @@ function group_settings_seed($user_id, $user_custom, $user_value, array $groups)
 }
 
 test('a user who may keep custom settings keeps their own value', function () {
-	expect(group_settings_seed(1, 'on', 'user', array(1 => array('on', '', 'group'))))->toBe('user');
+	expect(group_settings_seed(1, 'on', '11', array(1 => array('on', '', '22'))))->toBe('11');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
 
 test('a group that allows custom settings lets the user keep their own value', function () {
-	expect(group_settings_seed(2, '', 'user', array(1 => array('on', 'on', null), 2 => array('on', '', 'group'))))->toBe('user');
+	expect(group_settings_seed(2, '', '11', array(1 => array('on', 'on', null), 2 => array('on', '', '22'))))->toBe('11');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
 
 test('the group value applies to a user who may not keep custom settings', function () {
-	expect(group_settings_seed(3, '', 'user', array(1 => array('on', '', 'group'))))->toBe('group');
+	expect(group_settings_seed(3, '', '11', array(1 => array('on', '', '22'))))->toBe('22');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
 
 test('a disabled group supplies no value', function () {
-	expect(group_settings_seed(4, '', 'user', array(1 => array('', '', 'group'))))->toBe('user');
+	expect(group_settings_seed(4, '', '11', array(1 => array('', '', '22'))))->toBe('11');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
 
 test('a disabled group does not allow custom settings', function () {
-	expect(group_settings_seed(5, '', 'user', array(1 => array('', 'on', null), 2 => array('on', '', 'group'))))->toBe('group');
+	expect(group_settings_seed(5, '', '11', array(1 => array('', 'on', null), 2 => array('on', '', '22'))))->toBe('22');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
 
 test('the lowest group id applies when several groups set the value', function () {
-	expect(group_settings_seed(6, '', null, array(2 => array('on', '', 'second'), 1 => array('on', '', 'first'))))->toBe('first');
+	expect(group_settings_seed(6, '', null, array(2 => array('on', '', '33'), 1 => array('on', '', '44'))))->toBe('44');
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('a group value that fails validation does not apply', function () {
+	expect(group_settings_seed(9, '', '11', array(1 => array('on', '', '22" onmouseover="x'))))->toBe('11');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
 
 test('without a group value the user value and then the default apply', function () {
-	expect(group_settings_seed(7, '', 'user', array(1 => array('on', '', null))))->toBe('user')
+	expect(group_settings_seed(7, '', '11', array(1 => array('on', '', null))))->toBe('11')
 		->and(group_settings_seed(8, '', null, array(1 => array('on', '', null))))->toBe('default');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
 test('clearing the session caches also clears the cached theme and language', function () {
