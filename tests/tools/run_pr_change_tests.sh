@@ -104,6 +104,9 @@ if [[ -f tests/fixtures/Core/QueryHostPartitions.php ]]; then
 	run_probe QueryHostPartitions.php query-host-partitions-missing-unit total '' 100 > /dev/null
 	run_probe QueryHostPartitions.php query-host-partitions-passthrough description '' /var > /dev/null
 fi
+if [[ -f tests/fixtures/Core/PollerHardening.php ]]; then
+	run_probe PollerHardening.php PollerHardening
+fi
 if [[ -f tests/fixtures/BoostOnDemandFailureProbe.php ]]; then
 	for scenario in first middle ok-substring archive-copy temp-create tail ack-create ack-insert ack-delete archive-ok ack-empty no-path; do
 		run_probe ../BoostOnDemandFailureProbe.php "boost-on-demand-$scenario" "$scenario" > /dev/null
