@@ -288,6 +288,10 @@ function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
 	kill_session_var(OPTIONS_USER);
 	kill_session_var(OPTIONS_WEB);
 
+	// the theme and language cached before sign-in belong to no user
+	kill_session_var('selected_theme');
+	kill_session_var(SESS_USER_LANGUAGE);
+
 	cacti_log(sprintf('NOTE: auth transition completed for user %d, reason %s', $user_id, $reason), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
 
 	return true;

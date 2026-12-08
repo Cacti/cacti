@@ -25,9 +25,18 @@ require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 4) . '/lib/auth.php';
 
 beforeEach(function () {
-	global $database_sessions, $database_hostname, $database_port, $database_default, $config;
+	global $database_sessions, $database_hostname, $database_port, $database_default, $config, $settings_user;
 
-	$this->saved = [$database_sessions, $database_hostname, $database_port, $database_default, $config, $_SESSION ?? null];
+	$this->saved = [$database_sessions, $database_hostname, $database_port, $database_default, $config, $_SESSION ?? null, $settings_user ?? null];
+
+	// the parts of the user settings schema these tests use
+	$settings_user = [
+		'general' => [
+			'selected_theme' => ['method' => 'drop_array', 'array' => ['modern' => 'Modern', 'dark' => 'Dark']],
+			'user_language'  => ['method' => 'drop_language', 'array' => ['en-US' => 'English', 'de-DE' => 'Deutsch']],
+		],
+		'tree' => ['default_tree_id' => ['method' => 'drop_sql']],
+	];
 
 	static $conn = null;
 
@@ -36,11 +45,12 @@ beforeEach(function () {
 		$conn = new FakeMySQLPDO();
 
 		foreach ([
-			'CREATE TABLE user_auth (id INTEGER PRIMARY KEY, graph_settings TEXT)',
+			'CREATE TABLE user_auth (id INTEGER PRIMARY KEY, graph_settings TEXT, locked TEXT DEFAULT \'\')',
 			'CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT, graph_settings TEXT)',
 			'CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)',
 			'CREATE TABLE settings_user (user_id INTEGER, name TEXT, value TEXT)',
 			'CREATE TABLE settings_user_group (group_id INTEGER, name TEXT, value TEXT)',
+			'CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)',
 		] as $sql) {
 			$conn->exec($sql);
 		}
@@ -57,9 +67,9 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-	global $database_sessions, $database_hostname, $database_port, $database_default, $config;
+	global $database_sessions, $database_hostname, $database_port, $database_default, $config, $settings_user;
 
-	[$database_sessions, $database_hostname, $database_port, $database_default, $config, $session] = $this->saved;
+	[$database_sessions, $database_hostname, $database_port, $database_default, $config, $session, $settings_user] = $this->saved;
 
 	if ($session === null) {
 		unset($_SESSION);
@@ -89,8 +99,8 @@ function group_user_settings_seed(PDO $conn, int $user_id, string $custom, ?stri
 }
 
 test('a user who may keep custom settings keeps their own value', function () {
-	group_user_settings_seed($this->conn, 9101, 'on', 'user', [1 => ['on', '', 'group']]);
-	group_user_settings_seed($this->conn, 9102, '', 'user', [1 => ['on', 'on', null], 2 => ['on', '', 'group']]);
+	group_user_settings_seed($this->conn, 9101, 'on', '11', [1 => ['on', '', '22']]);
+	group_user_settings_seed($this->conn, 9102, '', '11', [1 => ['on', 'on', null], 2 => ['on', '', '22']]);
 
 	// no group value applies, so read_user_setting() reads the user's own row; the probe checks that row is returned
 	expect(read_user_group_setting('default_tree_id', 9101))->toBeFalse()
@@ -98,25 +108,31 @@ test('a user who may keep custom settings keeps their own value', function () {
 });
 
 test('the group value applies to a user who may not keep custom settings', function () {
-	group_user_settings_seed($this->conn, 9103, '', 'user', [1 => ['on', '', 'group']]);
+	group_user_settings_seed($this->conn, 9103, '', '11', [1 => ['on', '', '22']]);
 
-	expect(read_user_setting('default_tree_id', 'fallback', true, 9103))->toBe('group')
+	expect(read_user_setting('default_tree_id', 'fallback', true, 9103))->toBe('22')
 		->and(user_setting_exists('default_tree_id', 9103))->toBeTrue();
 });
 
 test('a disabled group neither supplies values nor allows custom settings', function () {
-	group_user_settings_seed($this->conn, 9104, '', 'user', [1 => ['', '', 'group']]);
-	group_user_settings_seed($this->conn, 9105, '', 'user', [1 => ['', 'on', null], 2 => ['on', '', 'group']]);
+	group_user_settings_seed($this->conn, 9104, '', '11', [1 => ['', '', '22']]);
+	group_user_settings_seed($this->conn, 9105, '', '11', [1 => ['', 'on', null], 2 => ['on', '', '22']]);
 
 	expect(read_user_group_setting('default_tree_id', 9104))->toBeFalse()
-		->and(read_user_setting('default_tree_id', 'fallback', true, 9105))->toBe('group');
+		->and(read_user_setting('default_tree_id', 'fallback', true, 9105))->toBe('22');
+});
+
+test('a group value that fails validation does not apply', function () {
+	group_user_settings_seed($this->conn, 9111, '', null, [1 => ['on', '', '22" onmouseover="x']]);
+
+	expect(read_user_group_setting('default_tree_id', 9111))->toBeFalse();
 });
 
 test('the lowest group id applies, and the default applies without any value', function () {
-	group_user_settings_seed($this->conn, 9106, '', null, [2 => ['on', '', 'second'], 1 => ['on', '', 'first']]);
+	group_user_settings_seed($this->conn, 9106, '', null, [2 => ['on', '', '33'], 1 => ['on', '', '44']]);
 	group_user_settings_seed($this->conn, 9107, '', null, [1 => ['on', '', null]]);
 
-	expect(read_user_setting('default_tree_id', 'fallback', true, 9106))->toBe('first')
+	expect(read_user_setting('default_tree_id', 'fallback', true, 9106))->toBe('44')
 		->and(read_user_setting('default_tree_id', 'fallback', true, 9107))->toBe('fallback')
 		->and(read_user_group_setting('default_tree_id', 0))->toBeFalse();
 });
@@ -132,6 +148,44 @@ test('the group theme and language apply to a signed-in user who may not keep cu
 
 	expect($theme)->toBe('dark')
 		->and(read_user_i18n_setting('user_language'))->toBe('de-DE');
+});
+
+test('a user who may keep custom settings keeps their own theme', function () {
+	group_user_settings_seed($this->conn, 9112, 'on', 'dark', [1 => ['on', '', 'modern']], 'selected_theme');
+
+	$_SESSION = [SESS_USER_ID => 9112];
+
+	expect(get_selected_theme())->toBe('dark');
+});
+
+test('the settings schema finds fields, checkbox group items and nothing else', function () {
+	global $settings_user;
+
+	$settings_user['general']['options'] = ['method' => 'checkbox_group', 'items' => ['hide_disabled' => ['friendly_name' => 'Hide']]];
+
+	expect(cacti_user_setting_field('default_tree_id'))->toBe(['method' => 'drop_sql'])
+		->and(cacti_user_setting_field('hide_disabled'))->toBe(['method' => 'checkbox', 'friendly_name' => 'Hide'])
+		->and(cacti_user_setting_field('not_a_user_setting'))->toBeNull();
+});
+
+test('the group language applies before the settings schema is defined', function () {
+	global $settings_user;
+
+	group_user_settings_seed($this->conn, 9113, '', null, [1 => ['on', '', 'de-DE']], 'user_language');
+
+	unset($settings_user);
+	unset($GLOBALS['settings_user']);
+
+	expect(read_user_group_setting('user_language', 9113))->toBe('de-DE');
+});
+
+test('a sign-in drops the theme and language cached before it', function () {
+	group_user_settings_seed($this->conn, 9114, '', null, []);
+
+	$_SESSION = ['selected_theme' => 'dark', SESS_USER_LANGUAGE => 'de-DE'];
+
+	expect(cacti_auth_transition(9114, 'login'))->toBeTrue()
+		->and($_SESSION)->toBe([]);
 });
 
 test('clearing the session caches also clears the cached theme and language', function () {
@@ -159,7 +213,8 @@ test('the probe applies group settings and clears the caches on every refresh pa
 		->and($errors)->toBe('')
 		->and(json_decode(end($lines), true, 512, JSON_THROW_ON_ERROR))->toBe(['mode' => $mode, 'passed' => $passed]);
 })->with([
-	'settings'         => ['settings', 13],
+	'settings'         => ['settings', 17],
+	'sign-in'          => ['sign-in', 8],
 	'refresh-reload'   => ['refresh-reload', 5],
 	'refresh-redirect' => ['refresh-redirect', 4],
 	'refresh-suspend'  => ['refresh-suspend', 4],
