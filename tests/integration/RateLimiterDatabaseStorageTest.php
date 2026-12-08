@@ -427,10 +427,7 @@ final class RlFlakyRestorePdo extends PDO {
 	public int $sets = 0;
 
 	public function __construct(public int $failFrom) {
-		$host = getenv('CACTI_RATELIMIT_DB_HOST') ?: getenv('CACTI_DQ_DB_HOST');
-		$user = getenv('CACTI_RATELIMIT_DB_USER') ?: (getenv('CACTI_DQ_DB_USER') ?: 'root');
-
-		parent::__construct('mysql:host=' . $host . ';dbname=' . TestDatabase::name(), $user, TestDatabase::password(), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+		parent::__construct(TestDatabase::serverDsn() . ';dbname=' . TestDatabase::name(), TestDatabase::username(), TestDatabase::password(), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 	}
 
 	#[\Override]

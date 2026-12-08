@@ -38,6 +38,14 @@ final class TestDatabase {
 		return self::setting('HOST') !== '';
 	}
 
+	public static function serverDsn() : string {
+		return sprintf('mysql:host=%s;port=%d;charset=utf8mb4', self::setting('HOST'), (int) (self::setting('PORT') ?: 3306));
+	}
+
+	public static function username() : string {
+		return self::setting('USER') ?: 'root';
+	}
+
 	public static function name() : string {
 		$name = getenv('CACTI_RATELIMIT_DB_NAME') ?: 'cacti_ratelimit_test';
 
@@ -76,8 +84,8 @@ final class TestDatabase {
 		}
 
 		$password = self::password();
-		$server   = sprintf('mysql:host=%s;port=%d;charset=utf8mb4', self::setting('HOST'), (int) (self::setting('PORT') ?: 3306));
-		$user     = self::setting('USER') ?: 'root';
+		$server   = self::serverDsn();
+		$user     = self::username();
 		$options  = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5];
 
 		(new PDO($server, $user, $password, $options))->exec('CREATE DATABASE IF NOT EXISTS ' . $name . ($collation !== '' ? ' COLLATE ' . $collation : ''));
