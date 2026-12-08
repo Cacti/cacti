@@ -1328,6 +1328,25 @@ function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
 }
 
 /**
+ * Clears the session caches of the current user's permissions and of the
+ * settings derived from them, so the next lookup reads them again. The theme
+ * and language are included because a User Group can supply them.
+ *
+ * @return void
+ */
+function auth_clear_session_caches() : void {
+	kill_session_var(SESS_USER_REALMS);
+	kill_session_var(OPTIONS_USER);
+	kill_session_var(OPTIONS_WEB);
+	kill_session_var(SESS_AUTH_NAMES);
+	kill_session_var(SESS_TREE_PERMS);
+	kill_session_var(SESS_SIMPLE_PERMS);
+	kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+	kill_session_var('selected_theme');
+	kill_session_var(SESS_USER_LANGUAGE);
+}
+
+/**
  * Given a realm and a user, check their permissions if the
  *   admin changed a users settings, setup the case to redirect by clearing
  *   session variables so that when an admin makes a change, the user does not
@@ -1362,38 +1381,20 @@ function is_realm_allowed(int $realm, int|bool $check_user = false) : bool {
 						[$_SESSION[SESS_USER_ID]]);
 
 					kill_session_var(SESS_USER_ID);
-					kill_session_var(SESS_USER_REALMS);
-					kill_session_var(OPTIONS_USER);
-					kill_session_var(OPTIONS_WEB);
-					kill_session_var(SESS_AUTH_NAMES);
-					kill_session_var(SESS_TREE_PERMS);
-					kill_session_var(SESS_SIMPLE_PERMS);
-					kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+					auth_clear_session_caches();
 
 					print '<span style="display:none;">cactiLoginSuspend</span>';
 
 					exit;
 				} else {
-					kill_session_var(SESS_USER_REALMS);
-					kill_session_var(OPTIONS_USER);
-					kill_session_var(OPTIONS_WEB);
-					kill_session_var(SESS_AUTH_NAMES);
-					kill_session_var(SESS_TREE_PERMS);
-					kill_session_var(SESS_SIMPLE_PERMS);
-					kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+					auth_clear_session_caches();
 				}
 
 				print '<span style="display:none;">cactiRedirect</span>';
 
 				exit;
 			} else {
-				kill_session_var(SESS_USER_REALMS);
-				kill_session_var(OPTIONS_USER);
-				kill_session_var(OPTIONS_WEB);
-				kill_session_var(SESS_AUTH_NAMES);
-				kill_session_var(SESS_TREE_PERMS);
-				kill_session_var(SESS_SIMPLE_PERMS);
-				kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+				auth_clear_session_caches();
 			}
 		}
 

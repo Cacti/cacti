@@ -210,6 +210,11 @@ run_probe DisplayAndValidation.php input-method-save save
 for mode in requests denied reorder oauth; do
 	run_probe AuthorizedActions.php "authorized-actions-$mode" "$mode"
 done
+if [[ -f tests/fixtures/Core/GroupUserSettings.php ]]; then
+	for mode in settings refresh-reload refresh-redirect refresh-suspend; do
+		run_probe GroupUserSettings.php "group-user-settings-$mode" "$mode"
+	done
+fi
 if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
 	run_probe BulkActionPostOnly.php bulk-action-post-only
 fi

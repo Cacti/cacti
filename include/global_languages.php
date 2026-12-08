@@ -1138,7 +1138,7 @@ function read_user_i18n_setting(string $config_name) : mixed {
 		$effective_uid = 0;
 	}
 
-	/* a User who may not keep their own settings takes the User Group value */
+	// a User who may not keep their own settings takes the User Group value
 	if (function_exists('read_user_group_setting')) {
 		$group_value = read_user_group_setting($config_name, $effective_uid);
 
