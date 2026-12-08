@@ -91,17 +91,19 @@ foreach ($local_data_ids as $row) {
 $print_data_to_stdout = true;
 
 if (cacti_sizeof($idbyhost)) {
-	$polling_items = db_fetch_assoc('SELECT *
+	$polling_items = db_fetch_assoc_prepared('SELECT *
 		FROM poller_item
-		WHERE local_data_id IN (' . implode(',', $ids) . ')
-		AND host_id IN (' . implode(',', $hosts) . ')
-		ORDER BY host_id');
+		WHERE local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($ids), '?')) . ')
+		AND host_id IN (' . implode(',', array_fill(0, cacti_sizeof($hosts), '?')) . ')
+		ORDER BY host_id',
+		array_merge(array_values($ids), array_values($hosts)));
 
-	$script_server_calls = db_fetch_cell('SELECT count(*)
+	$script_server_calls = db_fetch_cell_prepared('SELECT count(*)
 		FROM poller_item
 		WHERE action=2
-		AND host_id IN (' . implode(',', $hosts) . ')
-		AND local_data_id IN (' . implode(',', $ids) . ')');
+		AND host_id IN (' . implode(',', array_fill(0, cacti_sizeof($hosts), '?')) . ')
+		AND local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($ids), '?')) . ')',
+		array_merge(array_values($hosts), array_values($ids)));
 
 	/* startup Cacti php polling server and include the include file for script processing */
 	if ($script_server_calls > 0) {

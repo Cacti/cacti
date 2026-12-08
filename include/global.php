@@ -97,6 +97,9 @@ if (isset($config['cacti_version'])) {
 /* Should we allow proxy ip headers? */
 $config['proxy_headers'] = (isset($proxy_headers) ? $proxy_headers : []);
 
+/* Should Web Basic Authentication accept PHP_AUTH_USER (see config.php.dist)? */
+$config['auth_basic_allow_php_auth_user'] = (!isset($auth_basic_allow_php_auth_user) || $auth_basic_allow_php_auth_user !== false);
+
 /* Set the poller_id */
 if (isset($poller_id)) {
 	$config['poller_id'] = $poller_id;
@@ -393,7 +396,7 @@ if ($config['poller_id'] > 1 || isset($rdatabase_hostname)) {
 			}
 			print $lu . $sp;
 		}
-		exit;
+		exit(1);
 	} else {
 		/* gather the existing cactidb version */
 		$config['cacti_db_version'] = db_fetch_cell('SELECT cacti FROM version LIMIT 1');
@@ -638,7 +641,8 @@ if ($config['is_web']) {
 		   *_confirm dialogs render a page and change nothing. */
 		$bad_actions = array(
 			'save', 'update_data', 'changepassword',
-			'delete_node', 'gt_remove', 'query_remove', 'remove', 'change_leaf',
+			'delete_node', 'create_node', 'rename_node', 'move_node', 'copy_node',
+			'gt_remove', 'query_remove', 'remove', 'change_leaf',
 			'item_remove', 'item_moveup', 'item_movedown',
 			'item_remove_gsv', 'item_remove_dssv',
 			'item_moveup_gsv', 'item_moveup_dssv',

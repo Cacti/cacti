@@ -13,7 +13,13 @@ if (($host =~ tr/:://) == 0) {
 }
 
 # Addition2
-($host) = $host =~ /^([\w.:-]+)$/;
+# ping reads a leading '-' as an option, and no host cannot be pinged
+($host) = $host =~ /^([\w.:][\w.:-]*)$/;
+
+if (!defined $host) {
+	print 'U';
+	exit 1;
+}
 
 # always have the language in english
 $ENV{LANG}='en_US.UTF-8';
@@ -49,7 +55,7 @@ if (($ping =~ 'unknown host') || ($ping =~ 'Unknown host') || ($ping =~ 'not sup
 
 $ping =~ m/(.*time=)(.*) (ms|usec)/;
 
-if ($2 == '') {
+if ($2 eq '') {
 	print 'U'; 		# avoid cacti errors, but do not fake rrdtool stats
 }elsif ($3 eq 'usec') {
 	print $2/1000;	# re-calculate in units of 'ms'

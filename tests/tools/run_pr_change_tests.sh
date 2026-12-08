@@ -21,13 +21,29 @@ run_probe() {
 	local output="$coverage_dir/$label.json"
 	CACTI_COVERAGE_FILE="$output" "$php_binary" -d memory_limit=1G -d xdebug.mode=coverage "tests/fixtures/Core/$fixture" "$@"
 	php_coverage+=("$output")
+	# a fixture that runs child processes gives each its own "$output.<name>.json"
+	local child
+	for child in "$output".*.json; do
+		if [[ -f "$child" ]]; then
+			php_coverage+=("$child")
+		fi
+	done
 }
 
-for fixture in ScriptSubstitutionMatrix PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics; do
+for fixture in ScriptSubstitutionMatrix PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics DnsPtrResponseMatrix CactiLogOutputProbe FollowupSinkMarkup RrdInfoHtmlEscape EscapingSinks LmSensorsFailedReading MailerBinaryAttachment; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
 done
+if [[ -f tests/fixtures/Core/CliFlagAliases.php ]]; then
+	flag_number=0
+	for script in splice_rrd poller_automation poller_commands; do
+		for flag in -v -V --version -h -H --help; do
+			run_probe CliFlagAliases.php "cli-flag-$flag_number" "$script" "$flag" > /dev/null
+			flag_number=$((flag_number + 1))
+		done
+	done
+fi
 if [[ -f tests/fixtures/Core/SpikekillRequestGate.php ]]; then
 	run_probe SpikekillRequestGate.php spike-get GET '' mutation
 	run_probe SpikekillRequestGate.php spike-dry GET dryrun mutation
@@ -38,6 +54,9 @@ fi
 if [[ -f tests/fixtures/Core/RraContainmentMatrix.php ]]; then
 	run_probe RraContainmentMatrix.php rra-normal normal
 	run_probe RraContainmentMatrix.php rra-missing missing
+fi
+if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
+	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
 fi
 if [[ -f tests/fixtures/Core/TableColumnSizing.php ]]; then
 	case_number=0

@@ -48,6 +48,8 @@ function poller_pid_branch_scenario($row, $procs, $action) {
 		. 'function db_column_exists($table, $column) { return true; }'
 		. 'function db_execute_prepared($sql, $params = array()) { global $writes; $writes[] = array($sql, $params); return true; }'
 		. 'function db_fetch_row_prepared($sql, $params = array()) { global $row; return $row; }'
+		. 'function db_fetch_row($sql) { return array("engine" => "InnoDB", "task_key" => 3); }'
+		. 'function db_affected_rows() { return 1; }'
 		. 'function db_fetch_assoc_prepared($sql, $params = array()) { global $procs; return $procs; }'
 		. 'require ' . var_export($library, true) . ';' . $invoke
 		. 'echo json_encode(array("result" => $result, "log" => $log, "writes" => $writes));';

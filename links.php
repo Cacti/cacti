@@ -38,6 +38,7 @@ case 'actions':
 
 	break;
 case 'delete_page':
+	csrf_require_post();
 	if (isset_request_var('id') && get_filter_request_var('id')) {
 		page_delete(get_request_var('id'));
 	}
@@ -598,7 +599,7 @@ function edit_page() {
 			'method' => 'checkbox',
 			'description' => __('If checked, the page will be available immediately to the admin user.'),
 			'default' => 'on',
-			'value' => (isset($data['enabled']) ? 'on':'')
+			'value' => (isset($data['enabled']) ? $data['enabled']:'')
 		),
 		'refresh' => array(
 			'friendly_name' => __('Automatic Page Refresh'),

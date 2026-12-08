@@ -57,14 +57,16 @@ function escape_command($command) {
  * @return void Null.
  */
 function rrdtool_set_language($lang = -1) {
-	global $prev_lang;
+	global $prev_lang, $prev_lc_numeric;
 
-	$prev_lang = getenv('LANG');
+	$prev_lang       = getenv('LANG');
+	$prev_lc_numeric = getenv('LC_NUMERIC');
 
 	if ($lang == -1) {
 		putenv('LANG=' . str_replace('-', '_', CACTI_LOCALE) . '.UTF-8');
 	} else {
-		putenv('LANG=en_EN.UTF-8');
+		putenv('LANG=C.UTF-8');
+		putenv('LC_NUMERIC=C');
 	}
 }
 
@@ -75,9 +77,19 @@ function rrdtool_set_language($lang = -1) {
  * @return void Null.
  */
 function rrdtool_reset_language() {
-	global $prev_lang;
+	global $prev_lang, $prev_lc_numeric;
 
-	putenv('LANG=' . $prev_lang);
+	if ($prev_lang === false || $prev_lang === null) {
+		putenv('LANG');
+	} else {
+		putenv('LANG=' . $prev_lang);
+	}
+
+	if ($prev_lc_numeric === false || $prev_lc_numeric === null) {
+		putenv('LC_NUMERIC');
+	} else {
+		putenv('LC_NUMERIC=' . $prev_lc_numeric);
+	}
 }
 
 /**
@@ -539,6 +551,36 @@ function rrdtool_apply_file_permissions($file, $logopt = 'POLLER', $base_path = 
 }
 
 /**
+ * Connects to RRDtool proxy server 1, or to the backup server for any other id. An IPv6
+ * address, bracketed or not, needs an IPv6 socket, so each attempt creates the socket for
+ * its own server.
+ *
+ * @param int $rrdp_id The proxy server id, 1 for the primary server.
+ * @param string $logopt The logopt.
+ *
+ * @return mixed The connected socket, or false on failure.
+ */
+function __rrd_proxy_connect($rrdp_id, $logopt) {
+	$server = trim((string) read_config_option($rrdp_id == 1 ? 'rrdp_server' : 'rrdp_server_backup'), '[]');
+	$port   = read_config_option($rrdp_id == 1 ? 'rrdp_port' : 'rrdp_port_backup');
+	$family = filter_var($server, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? AF_INET6 : AF_INET;
+
+	$rrdp_socket = @socket_create($family, SOCK_STREAM, SOL_TCP);
+	if ($rrdp_socket === false) {
+		cacti_log('CACTI2RRDP ERROR: Unable to create socket to connect to RRDtool Proxy Server', false, $logopt, POLLER_VERBOSITY_LOW);
+		return false;
+	}
+
+	if (@socket_connect($rrdp_socket, $server, $port) === false) {
+		cacti_log('CACTI2RRDP ERROR: Unable to connect to RRDtool Proxy Server #' . $rrdp_id, false, $logopt, POLLER_VERBOSITY_LOW);
+		@socket_close($rrdp_socket);
+		return false;
+	}
+
+	return $rrdp_socket;
+}
+
+/**
  * Handles the RRD proxy init. Used as part of Cacti's lib functionality.
  *
  * @param string $logopt The logopt.
@@ -550,30 +592,20 @@ function __rrd_proxy_init($logopt = 'WEBLOG') {
 	$terminator = "_EOT_\r\n";
 	$encryption = true;
 
-	$rrdp_socket = @socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
-	if ($rrdp_socket === false) {
-		cacti_log('CACTI2RRDP ERROR: Unable to create socket to connect to RRDtool Proxy Server', false, $logopt, POLLER_VERBOSITY_LOW);
-		return false;
-	}
-
 	if ( read_config_option('rrdp_load_balancing') == 'on' ) {
-		$rrdp_id = rand(1,2);
-		$rrdp = @socket_connect($rrdp_socket, (($rrdp_id == 1 ) ? read_config_option('rrdp_server') : read_config_option('rrdp_server_backup')), (($rrdp_id == 1 ) ? read_config_option('rrdp_port') : read_config_option('rrdp_port_backup')) );
+		$rrdp_id = random_int(1, 2);
 	} else {
 		$rrdp_id = 1;
-		$rrdp = @socket_connect($rrdp_socket, read_config_option('rrdp_server'), read_config_option('rrdp_port'));
 	}
 
-	if ($rrdp === false) {
-		/* log entry ... */
-		cacti_log('CACTI2RRDP ERROR: Unable to connect to RRDtool Proxy Server #' . $rrdp_id, false, $logopt, POLLER_VERBOSITY_LOW);
+	$rrdp_socket = __rrd_proxy_connect($rrdp_id, $logopt);
 
-		/* ... and try to use backup path */
+	if ($rrdp_socket === false) {
+		/* try to use backup path */
 		$rrdp_id = ($rrdp_id + 1) % 2;
-		$rrdp = @socket_connect($rrdp_socket, (($rrdp_id == 1 ) ? read_config_option('rrdp_server') : read_config_option('rrdp_server_backup')), (($rrdp_id == 1 ) ? read_config_option('rrdp_port') : read_config_option('rrdp_port_backup')) );
+		$rrdp_socket = __rrd_proxy_connect($rrdp_id, $logopt);
 
-		if ($rrdp === false) {
-			cacti_log('CACTI2RRDP ERROR: Unable to connect to RRDtool Proxy Server #' . $rrdp_id, false, $logopt, POLLER_VERBOSITY_LOW);
+		if ($rrdp_socket === false) {
 			return false;
 		}
 	}
@@ -1438,6 +1470,10 @@ function rrdtool_function_update($update_cache_array, $rrdtool_pipe = false, $un
 	$supports_skip_past_updates = null;
 	$updated                   = array();
 
+	/* rrd_init() without $read_response opens a pipe that discards RRDtool's replies, as
+	 * realtime graphs do. No acknowledgement can be read from it, so a sent update counts. */
+	$write_only_pipe = is_resource($rrdtool_pipe) && !isset(stream_context_get_options($rrdtool_pipe)['cacti']['rrd_output']);
+
 	foreach ($update_cache_array as $rrd_path => $rrd_fields) {
 		$create_rrd_file = false;
 
@@ -1555,9 +1591,15 @@ function rrdtool_function_update($update_cache_array, $rrdtool_pipe = false, $un
 				}
 
 				$result = rrdtool_execute("update $rrd_path $update_options --template $rrd_update_template $rrd_update_values", true, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'POLLER');
-				if (!is_string($result) ||
-					preg_match('/(?:^|\n)OK(?: |\r?\n|$)/', $result) !== 1 ||
-					preg_match('/(?:^|\b)(?:ERROR|Error)(?::|\b)/', trim($result))) {
+				if ($write_only_pipe) {
+					$accepted = $result === null;
+				} else {
+					$accepted = is_string($result) &&
+						preg_match('/(?:^|\n)OK(?: |\r?\n|$)/', $result) === 1 &&
+						!preg_match('/(?:^|\b)(?:ERROR|Error)(?::|\b)/', trim($result));
+				}
+
+				if (!$accepted) {
 					cacti_log('ERROR: RRDtool did not acknowledge the update for local_data_id: ' . $rrd_fields['local_data_id'], false, 'POLLER');
 
 					// Do not advance this RRD past a sample that must be retried.
@@ -2548,6 +2590,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 	/* variables for use below */
 	$graph_defs       = '';
 	$txt_graph_items  = '';
+	$xport_legends    = array();
 	$pad_number       = 0;
 
 	/* override: graph start time */
@@ -3230,13 +3273,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 			$need_rrd_nl = true;
 
 			/* initialize color support */
-			$graph_item_color_code = '';
-			if (!empty($graph_item['hex'])) {
-				$graph_item_color_code = '#' . $graph_item['hex'];
-				// alpha is user-controlled and concatenated raw into the shell command
-				// line (escape_command() is a no-op), so escape it like every other argument.
-				$graph_item_color_code .= cacti_escapeshellarg($graph_item['alpha']);
-			}
+			$graph_item_color_code = rrd_graph_item_color_code($graph_item['hex'], $graph_item['alpha']);
 
 			/* initialize dash support */
 			$dash = '';
@@ -3290,8 +3327,10 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					break;
 				case GRAPH_ITEM_TYPE_TEXTALIGN:
 					if (!isset($graph_data_array['graph_nolegend'])) {
-						if (!empty($graph_item['textalign'])) {
-							$txt_graph_items .= $graph_item_types[$graph_item['graph_type_id']] . ':' . $graph_item['textalign'];
+						$textalign = rrd_graph_item_textalign($graph_item['textalign']);
+
+						if ($textalign != '') {
+							$txt_graph_items .= $graph_item_types[$graph_item['graph_type_id']] . ':' . $textalign;
 						}
 					}
 
@@ -3357,7 +3396,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 				case GRAPH_ITEM_TYPE_AREA:
 					$text_format = rrdtool_escape_string(html_escape($graph_variables['text_format'][$graph_item_id] != '' ? str_pad($graph_variables['text_format'][$graph_item_id], $pad_number) : ''));
 
-					if (read_config_option('enable_rrdtool_gradient_support') == 'on') {
+					if (rrd_area_uses_gradient($graph_item_color_code)) {
 						// End color is a 40% (0.4) darkened (negative number) version of the original color
 						$end_color        = colourBrightness('#' . $graph_item['hex'], -0.4);
 						$txt_graph_items .= gradient($data_source_name, $graph_item_color_code, $end_color . $graph_item['alpha'], $text_format, 20, false, $graph_item['alpha']);
@@ -3404,7 +3443,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 
 					break;
 				case GRAPH_ITEM_TYPE_TIC:
-					$_fraction = (empty($graph_item['graph_type_id']) ? '' : (':' . floatval($graph_item['value'])));
+					$_fraction = (empty($graph_item['graph_type_id']) ? '' : rrd_graph_item_tick_fraction($graph_item['value']));
 					$_legend   = ':' . cacti_escapeshellarg(rrdtool_escape_string(html_escape($graph_variables['text_format'][$graph_item_id])) . $hardreturn[$graph_item_id]);
 					$txt_graph_items .= $graph_item_types[$graph_item['graph_type_id']] . ':' . $data_source_name . $graph_item_color_code . $_fraction . $_legend;
 
@@ -3459,7 +3498,10 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					$stacked_columns['col' . $j] = ($graph_item_types[$graph_item['graph_type_id']] == 'STACK') ? 1 : 0;
 					$j++;
 
-					$txt_graph_items .= 'XPORT:' . cacti_escapeshellarg($data_source_name) . ':' . str_replace(':', '', cacti_escapeshellarg($legend_name)) ;
+					/* RRDtool embeds this field verbatim in its XML response. */
+					$column                 = 'col' . (cacti_count($xport_legends) + 1);
+					$xport_legends[$column] = $legend_name;
+					$txt_graph_items       .= 'XPORT:' . cacti_escapeshellarg($data_source_name) . ':' . $column;
 				} else {
 					$need_rrd_nl = false;
 				}
@@ -3560,6 +3602,10 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 			);
 		}
 
+		if (isset($xport_array['meta']['legend'])) {
+			$xport_array['meta']['legend'] = array_intersect_key($xport_legends, $xport_array['meta']['legend']);
+		}
+
 		/* add host and graph information */
 		$xport_array['meta']['stacked_columns']= $stacked_columns;
 		$xport_array['meta']['title_cache']    = $graph['title_cache'];
@@ -3585,6 +3631,42 @@ function rrdtool_escape_string($text, $ignore_percent = true) {
 	} else {
 		return str_replace(array('"', ':', '%'), array('\"', '\:', '%%'), $text);
 	}
+}
+
+/**
+ * Returns a graph item text alignment when it is one RRDtool's TEXTALIGN accepts. The value is
+ * appended to the command as it is, so one that arrived by import is checked here too. Used as
+ * part of Cacti's lib functionality.
+ *
+ * @param mixed $textalign The stored text alignment.
+ *
+ * @return string The alignment keyword, or an empty string.
+ */
+function rrd_graph_item_textalign($textalign) {
+	$textalign = is_scalar($textalign) ? trim((string) $textalign) : '';
+
+	if (in_array($textalign, array(RRD_ALIGN_LEFT, RRD_ALIGN_RIGHT, RRD_ALIGN_JUSTIFIED, RRD_ALIGN_CENTER), true)) {
+		return $textalign;
+	}
+
+	return '';
+}
+
+/**
+ * Returns the ':fraction' field of a TICK graph item. A blank or non-numeric value falls back to
+ * RRDtool's documented default of 0.1, because RRDtool 1.7 rejects an empty fraction field and a
+ * float cast would draw zero-length ticks.
+ *
+ * @param mixed $value The stored graph item value.
+ *
+ * @return string The fraction field, including its leading colon.
+ */
+function rrd_graph_item_tick_fraction($value) {
+	if (is_numeric($value)) {
+		return ':' . floatval($value);
+	}
+
+	return ':0.1';
 }
 
 /**
@@ -3674,7 +3756,7 @@ function rrdtool_function_theme_font_options(&$graph_data_array) {
 	if (isset($graph_data_array['graph_theme'])) {
 		$theme = cacti_validate_theme($graph_data_array['graph_theme']);
 	} else {
-		$theme = get_selected_theme();
+		$theme = cacti_validate_theme(get_selected_theme());
 	}
 
 	$rrdtheme = $config['base_path'] . '/include/themes/' . $theme . '/rrdtheme.php';
@@ -4509,35 +4591,35 @@ function rrdtool_info2html($info_array, $diff=array()) {
 
 			form_selectable_ecell($key, 'name', '', (isset($diff['ds'][$key]['error']) ? 'color:red' : ''));
 			form_selectable_ecell((isset($value['type']) ? $value['type'] : ''), 'type', '', (isset($diff['ds'][$key]['type']) ? 'color:red' : ''));
-			form_selectable_cell((isset($value['minimal_heartbeat']) ? $value['minimal_heartbeat'] : ''), 'minimal_heartbeat', '', (isset($diff['ds'][$key]['minimal_heartbeat']) ? 'color:red, text-align:right' : 'text-align:right'));
+			form_selectable_ecell((isset($value['minimal_heartbeat']) ? $value['minimal_heartbeat'] : ''), 'minimal_heartbeat', '', (isset($diff['ds'][$key]['minimal_heartbeat']) ? 'color:red, text-align:right' : 'text-align:right'));
 
 			if (isset($value['min'])) {
 				if ($value['min'] == 'U') {
-					form_selectable_cell($value['min'], 'min', '', 'right');
+					form_selectable_ecell($value['min'], 'min', '', 'right');
 				} elseif (is_numeric($value['min'])) {
-					form_selectable_cell(number_format_i18n($value['min']), 'min', '', 'right');
+					form_selectable_ecell(number_format_i18n($value['min']), 'min', '', 'right');
 				} else {
 					form_selectable_ecell($value['min'], 'min', '', 'color:red;text-align:right');
 				}
 			} else {
-				form_selectable_cell(__('Unknown'), 'min', '', 'color:red;text-align:right');
+				form_selectable_ecell(__('Unknown'), 'min', '', 'color:red;text-align:right');
 			}
 
 			if (isset($value['max'])) {
 				if ($value['max'] == 'U' || $value['max'] == 'NaN') {
-					form_selectable_cell($value['max'], 'max', '', 'right');
+					form_selectable_ecell($value['max'], 'max', '', 'right');
 				} elseif (is_numeric($value['max'])) {
-					form_selectable_cell(number_format_i18n($value['max']), 'max', '', 'right');
+					form_selectable_ecell(number_format_i18n($value['max']), 'max', '', 'right');
 				} else {
 					form_selectable_ecell($value['max'], 'max', '', 'color:red;text-align:right');
 				}
 			} else {
-				form_selectable_cell(__('Unknown'), 'max', '', 'color:red;text-align:right');
+				form_selectable_ecell(__('Unknown'), 'max', '', 'color:red;text-align:right');
 			}
 
 			form_selectable_ecell((isset($value['last_ds']) && is_numeric($value['last_ds']) ? number_format_i18n($value['last_ds']) : (isset($value['last_ds']) ? $value['last_ds']:'')), 'last_ds', '', 'text-align:right');
 			form_selectable_ecell((isset($value['value']) ? is_numeric($value['value']) ? number_format_i18n($value['value']) : $value['value'] : ''), 'value', '', 'text-align:right');
-			form_selectable_cell((isset($value['unknown_sec']) && is_numeric($value['unknown_sec']) ? number_format_i18n($value['unknown_sec']) : (isset($value['unknown_sec']) ? $value['unknown_sec']:'')), 'unknown_sec', '', 'text-align:right');
+			form_selectable_ecell((isset($value['unknown_sec']) && is_numeric($value['unknown_sec']) ? number_format_i18n($value['unknown_sec']) : (isset($value['unknown_sec']) ? $value['unknown_sec']:'')), 'unknown_sec', '', 'text-align:right');
 
 			form_end_row();
 		}
@@ -4567,12 +4649,12 @@ function rrdtool_info2html($info_array, $diff=array()) {
 
 			form_selectable_ecell($key, 'name', '', (isset($diff['rra'][$key]['error']) ? 'color:red' : ''));
 			form_selectable_ecell((isset($value['cf']) ? $value['cf'] : ''), 'cf');
-			form_selectable_cell((isset($value['rows']) ? $value['rows'] : ''), 'rows', '', (isset($diff['rra'][$key]['rows']) 	? 'color:red;text-align:right' : 'text-align:right'));
-			form_selectable_cell((isset($value['cur_row']) ? $value['cur_row'] : ''), 'cur_row', '', 'text-align:right');
-			form_selectable_cell((isset($value['pdp_per_row']) ? $value['pdp_per_row'] : ''), 'pdp_per_row', '', 'text-align:right');
-			form_selectable_cell((isset($value['xff']) ? floatval($value['xff']) : ''), 'xff', '', (isset($diff['rra'][$key]['xff']) 	? 'color:red;text-align:right' : 'text-align:right'));
-			form_selectable_cell((isset($value['cdp_prep'][0]['value']) ? (strtolower($value['cdp_prep'][0]['value']) == 'nan') ? $value['cdp_prep'][0]['value'] : floatval($value['cdp_prep'][0]['value']) : ''), 'value', '', 'text-align:right');
-			form_selectable_cell((isset($value['cdp_prep'][0]['unknown_datapoints'])? $value['cdp_prep'][0]['unknown_datapoints'] : ''), 	'unknown_datapoints', '', 'text-align:right');
+			form_selectable_ecell((isset($value['rows']) ? $value['rows'] : ''), 'rows', '', (isset($diff['rra'][$key]['rows']) 	? 'color:red;text-align:right' : 'text-align:right'));
+			form_selectable_ecell((isset($value['cur_row']) ? $value['cur_row'] : ''), 'cur_row', '', 'text-align:right');
+			form_selectable_ecell((isset($value['pdp_per_row']) ? $value['pdp_per_row'] : ''), 'pdp_per_row', '', 'text-align:right');
+			form_selectable_ecell((isset($value['xff']) ? floatval($value['xff']) : ''), 'xff', '', (isset($diff['rra'][$key]['xff']) 	? 'color:red;text-align:right' : 'text-align:right'));
+			form_selectable_ecell((isset($value['cdp_prep'][0]['value']) ? (strtolower($value['cdp_prep'][0]['value']) == 'nan') ? $value['cdp_prep'][0]['value'] : floatval($value['cdp_prep'][0]['value']) : ''), 'value', '', 'text-align:right');
+			form_selectable_ecell((isset($value['cdp_prep'][0]['unknown_datapoints'])? $value['cdp_prep'][0]['unknown_datapoints'] : ''), 	'unknown_datapoints', '', 'text-align:right');
 
 			form_end_row();
 		}
@@ -5486,6 +5568,37 @@ function rrdtool_create_error_image($string, $width = '', $height = '') {
 }
 
 /**
+ * Build the color part of a graph item argument: '#', the color hex and the escaped alpha.
+ *
+ * @param mixed $hex The color hex of the item.
+ * @param mixed $alpha The alpha of the item.
+ *
+ * @return string The color part, or an empty string when the item has no valid color.
+ */
+function rrd_graph_item_color_code($hex, $alpha) {
+	/* the hex is not quoted in the argument, so only six hexadecimal digits are used */
+	if (!cacti_color_hex_valid($hex)) {
+		return '';
+	}
+
+	// alpha is user-controlled and concatenated raw into the shell command
+	// line (escape_command() is a no-op), so escape it like every other argument.
+	return '#' . $hex . cacti_escapeshellarg($alpha);
+}
+
+/**
+ * Whether an AREA item is drawn as a gradient. An item without a color has nothing to shade and
+ * keeps its plain AREA, which RRDtool does not draw.
+ *
+ * @param string $graph_item_color_code The color part of the item argument.
+ *
+ * @return bool True when gradient support is on and the item has a color.
+ */
+function rrd_area_uses_gradient($graph_item_color_code) {
+	return $graph_item_color_code != '' && read_config_option('enable_rrdtool_gradient_support') == 'on';
+}
+
+/**
  * Add gradient support for AREA type charts. This function adds several CDEF with different
  * shading. Used as part of Cacti's lib functionality.
  *
@@ -5517,8 +5630,13 @@ function gradient($vname = false, $start_color = '#0000a0', $end_color = '#f0f0f
 	$diff_g = $g2 - $g1;
 	$diff_b = $b2 - $b1;
 	$spline =  '';
-	$spline_vname = 'var' . substr(sha1(rand()), 1, 4);
-	$vnamet = $vname.substr(sha1(rand()), 1, 4);
+	/* a graph can hold several gradients, so number them instead of naming them from random digits */
+	static $gradient_id = 0;
+
+	$gradient_id++;
+
+	$spline_vname = 'gradient' . $gradient_id . 'step';
+	$vnamet       = 'gradient' . $gradient_id . 'base';
 
 	if (preg_match('/^([0-9]{1,3})%$/', $lower, $matches)) {
 		$lower   = $matches[1];

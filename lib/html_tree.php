@@ -191,7 +191,7 @@ function grow_dhtml_trees() {
 
 	function checkTreeForLogout() {
 		html = $('#jstree').html();
-		found = html.indexOf('<?php print __('Login to Cacti');?>');
+		found = html.indexOf(<?php print json_encode(__('Login to Cacti'));?>);
 		if (found >= 0) {
 			document.location = 'logout.php';
 		}
@@ -473,33 +473,26 @@ function get_tree_path() {
 /**
  * Get the CSS class for a device based on its status. Used as part of Cacti's lib functionality.
  *
- * @param int $host_id The ID of the host device.
+ * @param int      $host_id The ID of the host device.
+ * @param int|null $status  The preloaded host status, or null to look it up.
  *
  * @return string The CSS class name corresponding to the device's status. string.
  */
-function get_device_leaf_class($host_id) {
-	$status = db_fetch_cell_prepared('SELECT status FROM host WHERE id = ?', array($host_id));
-	switch($status) {
-		case HOST_DOWN:
-			$class = 'deviceDown';
-			break;
-		case HOST_RECOVERING:
-			$class = 'deviceRecovering';
-			break;
-		case HOST_UP:
-			$class = 'deviceUp';
-			break;
-		case HOST_UNKNOWN:
-			$class = 'deviceUnknown';
-			break;
-		case HOST_ERROR:
-			$class = 'deviceError';
-			break;
-		default:
-			$class = '';
+function get_device_leaf_class($host_id, $status = null) {
+	$status ??= db_fetch_cell_prepared('SELECT status FROM host WHERE id = ?', [$host_id]);
+
+	if (!is_numeric($status)) {
+		return '';
 	}
 
-	return $class;
+	return match ((int) $status) {
+		HOST_DOWN       => 'deviceDown',
+		HOST_RECOVERING => 'deviceRecovering',
+		HOST_UP         => 'deviceUp',
+		HOST_UNKNOWN    => 'deviceUnknown',
+		HOST_ERROR      => 'deviceError',
+		default         => '',
+	};
 }
 
 /**
@@ -559,15 +552,56 @@ function draw_dhtml_tree_level_graphing($tree_id, $parent = 0) {
 
 	if (cacti_sizeof($hierarchy)) {
 		if ($tree_id > 0) {
+			$branch_ids = [];
+			$host_ids   = [];
+
+			foreach ($hierarchy as $leaf) {
+				if ($leaf['site_id'] > 0) {
+					continue;
+				} elseif ($leaf['host_id'] > 0) {
+					$host_ids[] = (int) $leaf['host_id'];
+				} else {
+					$branch_ids[] = (int) $leaf['id'];
+				}
+			}
+
+			$branch_children = [];
+			if (cacti_sizeof($branch_ids)) {
+				$branch_children = array_rekey(
+					db_fetch_assoc('SELECT parent, COUNT(*) AS totals
+						FROM graph_tree_items
+						WHERE parent IN (' . implode(', ', array_unique($branch_ids)) . ')
+						AND local_graph_id = 0
+						GROUP BY parent'),
+					'parent', 'totals'
+				);
+			}
+
+			$host_statuses = [];
+			if (cacti_sizeof($host_ids)) {
+				$host_statuses = array_rekey(
+					db_fetch_assoc('SELECT id, status
+						FROM host
+						WHERE id IN (' . implode(', ', array_unique($host_ids)) . ')'),
+					'id', 'status'
+				);
+			}
+
 			$dhtml_tree[] = "\t\t\t<ul>\n";
 
 			foreach ($hierarchy as $leaf) {
 				if ($leaf['site_id'] > 0) {  // It's a site
-					$dhtml_tree = array_merge($dhtml_tree, create_site_branch($leaf));
+					$sub_items = create_site_branch($leaf);
 				} elseif ($leaf['host_id'] > 0) {  // It's a host
-					$dhtml_tree = array_merge($dhtml_tree, create_host_branch($leaf));
+					$status    = $host_statuses[$leaf['host_id']] ?? null;
+					$sub_items = create_host_branch($leaf, -1, -1, $status);
 				} else { //It's not a host
-					$dhtml_tree = array_merge($dhtml_tree, create_branch($leaf));
+					$children  = (int) ($branch_children[$leaf['id']] ?? 0);
+					$sub_items = create_branch($leaf, $children);
+				}
+
+				foreach ($sub_items as $item) {
+					$dhtml_tree[] = $item;
 				}
 			}
 
@@ -623,7 +657,10 @@ function create_site_branch($leaf) {
 			$hleaf['hostname'] = strip_domain($d['description']);
 			$hleaf['host_id']  = $d['id'];
 
-			$dhtml_tree = array_merge($dhtml_tree, create_host_branch($hleaf, $leaf['site_id'], $d['host_template_id']));
+			$host_status = $d['status'] ?? null;
+			foreach (create_host_branch($hleaf, $leaf['site_id'], $d['host_template_id'], $host_status) as $item) {
+				$dhtml_tree[] = $item;
+			}
 
 			$ht_name = $d['host_template_name'];
 		}
@@ -669,20 +706,21 @@ function create_site_branch($leaf) {
  * constructs a URL for the leaf node and escapes it for HTML output. Used as part of Cacti's lib
  * functionality.
  *
- * @param array $leaf An associative array representing the leaf node. It should.
+ * @param array    $leaf     An associative array representing the leaf node. It should.
+ * @param int|null $children The preloaded child branch count, or null to count it.
  *
  * @return array An array containing the generated HTML for the leaf node.
  */
-function create_branch($leaf) {
+function create_branch($leaf, $children = null) {
 	global $config;
 
-	$dhtml_tree = array();
+	$dhtml_tree = [];
 
-	$children = db_fetch_cell_prepared('SELECT COUNT(*)
+	$children ??= db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM graph_tree_items
 		WHERE parent = ?
 		AND local_graph_id=0',
-		array($leaf['id']));
+		[$leaf['id']]);
 
 	$dhtml_tree[] = "\t\t\t\t<li id='tbranch-" . $leaf['id'] . "' " . ($children > 0 ? "class='jstree-closed'":"") . "><a href=\"" . html_escape($config['url_path'] . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&site_id=-1&host_id=-1&host_template_id=-1&hgd=') . '">' . html_escape($leaf['title']) . "</a></li>\n";
 
@@ -695,37 +733,47 @@ function create_branch($leaf) {
  * @param array $leaf The leaf node containing host information.
  * @param int $site_id The site ID associated with the host (default is -1).
  * @param int $ht The host template ID (default is -1).
+ * @param int|null $host_status The preloaded host status, or null to look it up.
  *
  * @return array The DHTML tree structure with the host branch added.
  */
-function create_host_branch($leaf, $site_id = -1, $ht = -1) {
+function create_host_branch($leaf, $site_id = -1, $ht = -1, $host_status = null) {
 	global $config, $unique_id;
 
 	$unique_id++;
 
 	if (isset($leaf['host_id']) && $leaf['host_id'] > 0) {
-		$class = get_device_leaf_class($leaf['host_id']);
+		$class = get_device_leaf_class($leaf['host_id'], $host_status);
 	} else {
 		$class = '';
 	}
 
+	$dhtml_tree   = [];
 	$dhtml_tree[] = "\t\t\t\t<li id='tbranch-" . $leaf['id'] . ($site_id > 0 ? '-site-' . $site_id:'') . ($ht > 0 ? '-ht-' . $ht:'') . '-host-' . $leaf['host_id'] . '-uid-' . $unique_id . "' data-jstree='{ \"type\" : \"device\" }'><a class='$class' href=\"" . html_escape($config['url_path'] . 'graph_view.php?action=tree&node=tbranch-' . $leaf['id'] . '&host_id=' . $leaf['host_id'] . '&site_id=' . $site_id . '&host_template_id=' . $ht .'&hgd=') . '">' . html_escape(strip_domain($leaf['hostname'])) . "</a>\n";
 
 	if (read_user_setting('expand_hosts') == 'on') {
 		if ($leaf['host_grouping_type'] == HOST_GROUPING_DATA_QUERY_INDEX) {
 			$dhtml_tree[] = "\t\t\t\t\t<ul>\n";
-			$dhtml_tree = array_merge($dhtml_tree, create_data_query_branch($leaf, $site_id, $ht));
+			foreach (create_data_query_branch($leaf, $site_id, $ht) as $item) {
+				$dhtml_tree[] = $item;
+			}
 			$dhtml_tree[] = "\t\t\t\t\t</ul>\n";
 		} elseif ($leaf['host_grouping_type'] == HOST_GROUPING_GRAPH_TEMPLATE) {
 			$dhtml_tree[] = "\t\t\t\t\t<ul>\n";
-			$dhtml_tree = array_merge($dhtml_tree, create_graph_template_branch($leaf, $site_id, $ht));
+			foreach (create_graph_template_branch($leaf, $site_id, $ht) as $item) {
+				$dhtml_tree[] = $item;
+			}
 			$dhtml_tree[] = "\t\t\t\t\t</ul>\n";
 		} else {
 			$dhtml_tree[] = "\t\t\t\t\t<ul>\n";
-			$dhtml_tree = array_merge($dhtml_tree, create_graph_template_branch($leaf, $site_id, $ht));
+			foreach (create_graph_template_branch($leaf, $site_id, $ht) as $item) {
+				$dhtml_tree[] = $item;
+			}
 			$dhtml_tree[] = "\t\t\t\t\t</ul>\n";
 			$dhtml_tree[] = "\t\t\t\t\t<ul>\n";
-			$dhtml_tree = array_merge($dhtml_tree, create_data_query_branch($leaf, $site_id, $ht));
+			foreach (create_data_query_branch($leaf, $site_id, $ht) as $item) {
+				$dhtml_tree[] = $item;
+			}
 			$dhtml_tree[] = "\t\t\t\t\t</ul>\n";
 		}
 	}
@@ -891,12 +939,22 @@ function html_validate_tree_vars() {
 		return false;
 	}
 
+	$default_tree_graphs = filter_var(read_user_setting('treeview_graphs_per_page', 10), FILTER_VALIDATE_INT);
+	if ($default_tree_graphs === false || $default_tree_graphs < 1 || $default_tree_graphs > 1000) {
+		$default_tree_graphs = 10;
+	}
+
+	$default_tree_columns = filter_var(read_user_setting('num_columns_tree', '2'), FILTER_VALIDATE_INT);
+	if ($default_tree_columns === false || $default_tree_columns < 1 || $default_tree_columns > 6) {
+		$default_tree_columns = 2;
+	}
+
 	/* ================= input validation and session storage ================= */
 	$filters = array(
 		'graphs' => array(
 			'filter' => FILTER_VALIDATE_INT,
 			'pageset' => true,
-			'default' => read_user_setting('treeview_graphs_per_page')
+			'default' => $default_tree_graphs
 			),
 		'graph_template_id' => array(
 			'filter' => FILTER_VALIDATE_IS_NUMERIC_LIST,
@@ -905,7 +963,7 @@ function html_validate_tree_vars() {
 			),
 		'columns' => array(
 			'filter' => FILTER_VALIDATE_INT,
-			'default' => read_user_setting('num_columns_tree', '2')
+			'default' => $default_tree_columns
 			),
 		'page' => array(
 			'filter' => FILTER_VALIDATE_INT,
@@ -1073,30 +1131,33 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 	$host_group_data_array = explode(':', $host_group_data);
 
 	if ($host_group_data_array[0] == 'gt') {
+		$graph_template_id = intval($host_group_data_array[1] ?? 0);
+
 		$name = db_fetch_cell_prepared('SELECT name
 			FROM graph_templates
 			WHERE id = ?',
-			array($host_group_data_array[1]));
+			array($graph_template_id));
 
 		$host_group_data_name = '<strong>' . __('Graph Template:'). '</strong> ' . html_escape($name);
-		$graph_template_id    = $host_group_data_array[1];
 	} elseif ($host_group_data_array[0] == 'dq') {
+		$data_query_id = intval($host_group_data_array[1] ?? 0);
+
 		$name = db_fetch_cell_prepared('SELECT name
 			FROM snmp_query
 			WHERE id = ?',
-			array($host_group_data_array[1]));
+			array($data_query_id));
 
-		$host_group_data_name = '<strong>' . __('Graph Template:') . '</strong> ' . (empty($host_group_data_array[1]) ? __('Non Query Based') : html_escape($name));
-		$data_query_id        = $host_group_data_array[1];
+		$host_group_data_name = '<strong>' . __('Graph Template:') . '</strong> ' . (empty($data_query_id) ? __('Non Query Based') : html_escape($name));
 	} elseif ($host_group_data_array[0] == 'dqi') {
+		$data_query_id    = intval($host_group_data_array[1] ?? 0);
+		$data_query_index = $host_group_data_array[2] ?? '';
+
 		$name = db_fetch_cell_prepared('SELECT name
 			FROM snmp_query
 			WHERE id = ?',
-			array($host_group_data_array[1]));
+			array($data_query_id));
 
-		$host_group_data_name = '<strong>' . __('Graph Template:') . '</strong> ' . (empty($host_group_data_array[1]) ? __('Non Query Based') : html_escape($name)) . '-> ' . (empty($host_group_data_array[2]) ? __('Template Based') : html_escape(get_formatted_data_query_index($leaf['host_id'], $host_group_data_array[1], $host_group_data_array[2])));
-		$data_query_id    = $host_group_data_array[1];
-		$data_query_index = $host_group_data_array[2];
+		$host_group_data_name = '<strong>' . __('Graph Template:') . '</strong> ' . (empty($data_query_id) ? __('Non Query Based') : html_escape($name)) . '-> ' . (empty($data_query_index) ? __('Template Based') : html_escape(get_formatted_data_query_index($leaf['host_id'], $data_query_id, $data_query_index)));
 	}
 
 	if ($tree_name != '') {
@@ -1164,14 +1225,15 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 							$graph_templates = get_allowed_graph_templates(graph_view_template_host_where(), 'name', '', $total_rows);
 
 							if (cacti_sizeof($graph_templates)) {
-								$selected    = explode(',', get_request_var('graph_template_id'));
-								foreach ($graph_templates as $gt) {
-									$found = db_fetch_cell_prepared('SELECT id
-										FROM graph_local
-										WHERE graph_template_id = ? LIMIT 1',
-										array($gt['id']));
+								$selected         = explode(',', get_request_var('graph_template_id'));
+								$active_templates = array_rekey(
+									db_fetch_assoc('SELECT DISTINCT graph_template_id
+										FROM graph_local'),
+									'graph_template_id', 'graph_template_id'
+								);
 
-									if ($found) {
+								foreach ($graph_templates as $gt) {
+									if (isset($active_templates[$gt['id']])) {
 										print "<option value='" . $gt['id'] . "'";
 										if (cacti_sizeof($selected)) {
 											if (in_array($gt['id'], $selected)) {
@@ -1423,7 +1485,7 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 		/* JSON-encode the markup so quotes and backslashes in names stay literal in the JavaScript string */
 		var navBar = <?php print cacti_js_encode("<div id='navBar' class='navBar'>" . draw_navigation_text() . '</div>');?>;
 		if (navBar != '') {
-			$('#navBar').replaceWith(navBar);
+			$('#navBar').replaceWith(DOMPurify.sanitize(navBar));
 		}
 
 		setupBreadcrumbs();
@@ -1644,12 +1706,18 @@ function get_host_graph_list($host_id, $graph_template_id, $data_query_id, $host
 		// suppress total rows collection
 		$total_rows = -1;
 
-		$graph_templates = get_allowed_graph_templates('', 'name', '', $total_rows);
-		$final_templates = array();
+		$graph_templates      = get_allowed_graph_templates('', 'name', '', $total_rows);
+		$final_templates      = [];
+		$include_non_template = false;
 		if ($graph_template_id != '' && $graph_template_id != '-1' && $graph_template_id != '0') {
-			$templates = explode(',', $graph_template_id);
+			$templates  = explode(',', $graph_template_id);
+			$ptemplates = [];
 			foreach($templates as $id) {
+				$id = trim($id);
 				$ptemplates[$id]['id'] = $id;
+				if ($id === '0') {
+					$include_non_template = true;
+				}
 			}
 
 			foreach($graph_templates as $template) {
@@ -1659,18 +1727,20 @@ function get_host_graph_list($host_id, $graph_template_id, $data_query_id, $host
 				}
 			}
 		} elseif ($graph_template_id == '0') {
-			$final_templates = array();
+			$final_templates      = [];
+			$include_non_template = true;
 		} else {
-			$final_templates = $graph_templates;
+			$final_templates      = $graph_templates;
+			$include_non_template = true;
 		}
 
 		/* for graphs without a template */
-		array_push(
-			$final_templates, array(
+		if ($include_non_template) {
+			$final_templates[] = [
 				'id'   => '0',
-				'name' => __('(Non Graph Template)')
-			)
-		);
+				'name' => __('(Non Graph Template)'),
+			];
+		}
 
 		if (cacti_sizeof($final_templates)) {
 			$sql_where = '';
@@ -1683,9 +1753,11 @@ function get_host_graph_list($host_id, $graph_template_id, $data_query_id, $host
 			}
 
 			$graph_template_ids = [];
+			$template_names     = [];
 
 			foreach ($final_templates as $graph_template) {
-				array_push($graph_template_ids, $graph_template['id']);
+				$graph_template_ids[]                  = (int) $graph_template['id'];
+				$template_names[$graph_template['id']] = $graph_template['name'];
 			}
 
 			$sql_where .= ($sql_where != '' ? ' AND ':'') . 'gl.graph_template_id IN (' . implode(', ', $graph_template_ids) . ')';
@@ -1704,28 +1776,40 @@ function get_host_graph_list($host_id, $graph_template_id, $data_query_id, $host
 
 			if (cacti_sizeof($graphs)) {
 				foreach ($graphs as $graph) {
-					$graph['graph_template_name'] = $graph_template['name'];
-					array_push($graph_list, $graph);
+					if (($graph['template_name'] ?? '') !== '') {
+						$graph['graph_template_name'] = $graph['template_name'];
+					} else {
+						$graph['graph_template_name'] = $template_names[$graph['graph_template_id'] ?? ''] ?? __('(Non Graph Template)');
+					}
+
+					$graph_list[] = $graph;
 				}
 			}
 		}
 	} elseif ($host_grouping_type == HOST_GROUPING_DATA_QUERY_INDEX) {
+		$host_id       = intval($host_id);
+		$data_query_id = ($data_query_id === '' || $data_query_id === null) ? -1 : intval($data_query_id);
+		$sql_params    = array();
+
 		/* data query index grouping */
 		if ($host_id > 0) {
-			$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . 'gl.host_id=' . $host_id;
+			$sql_where   .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'gl.host_id = ?';
+			$sql_params[] = $host_id;
 		}
 
 		if ($data_query_id >= 0) {
-			$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . 'sq.id=' . $data_query_id;
+			$sql_where   .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'sq.id = ?';
+			$sql_params[] = $data_query_id;
 		}
 
-		$data_queries = db_fetch_assoc("SELECT sq.id, sq.name
+		$data_queries = db_fetch_assoc_prepared("SELECT sq.id, sq.name
 			FROM graph_local AS gl
 			INNER JOIN snmp_query AS sq
-			ON gl.snmp_query_id=sq.id
+			ON gl.snmp_query_id = sq.id
 			$sql_where
 			GROUP BY sq.id
-			ORDER BY sq.name");
+			ORDER BY sq.name",
+			$sql_params);
 
 		/* for graphs without a data query */
 		if ($data_query_id <= 0) {

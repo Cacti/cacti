@@ -210,32 +210,6 @@ function cacti_csrf_external_path_is_safe($path) {
 }
 
 /**
- * Handles the cacti session cookie failure. Used as part of Cacti's include functionality.
- *
- * @param bool $write_log The write log.
- *
- * @return mixed The result of the operation, or false on failure.
- */
-function cacti_session_cookie_failure($write_log = true) {
-	global $config;
-
-	if ($write_log) {
-		cacti_log('ERROR: Browser did not return the Cacti session cookie during CSRF validation; verify url_path and cacti_cookie_domain.', false, 'AUTH');
-		csrf_log(__FUNCTION__, 'Session cookie missing; refusing to redirect into a login loop');
-	}
-
-	while (ob_get_level()) {
-		ob_end_clean();
-	}
-
-	http_response_code(403);
-	header('Content-Type: text/plain; charset=UTF-8');
-	print __('The browser did not return the Cacti session cookie. Ensure cookies are enabled and verify the configured URL path and cookie domain.') . PHP_EOL;
-	print __('Return to Cacti: %s', $config['url_path'] . 'index.php') . PHP_EOL;
-	exit;
-}
-
-/**
  * Handle a request that failed CSRF validation. The installer runs its steps over JSON, so a
  * plain redirect leaves it stuck on a dead XHR. That branch answers with a scoped payload
  * carrying a fresh token instead, which install.js retries against once. See issue #7343. Used as
@@ -244,16 +218,6 @@ function cacti_session_cookie_failure($write_log = true) {
  * @return void No value is returned.
  */
 function csrf_error_callback() {
-	$session_name = session_name();
-
-	// A clean browser may return no cookies when it rejects a mis-scoped session
-	// cookie. Refuse the redirect loop in that case as well, but only write the
-	// diagnostic log when the client returned some other cookie so anonymous
-	// cookie-less requests cannot amplify cacti.log.
-	if ($session_name !== '' && !isset($_COOKIE[$session_name])) {
-		cacti_session_cookie_failure(!empty($_COOKIE));
-	}
-
 	// Resolve session fixation for PHP 5.4
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		session_regenerate_id(true);

@@ -243,33 +243,36 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_request_var('drp_action') == '1') { // delete
-				db_execute('DELETE FROM graph_templates
-					WHERE ' . array_to_sql_or($selected_items, 'id'));
+				db_execute_prepared('DELETE FROM graph_templates
+					WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				$snmp_graph_ids = array_rekey(
-					db_fetch_assoc('SELECT id
+					db_fetch_assoc_prepared('SELECT id
 						FROM snmp_query_graph
-						WHERE ' . array_to_sql_or($selected_items, 'graph_template_id')),
+						WHERE graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items),
 					'id', 'id'
 				);
 
 				if (cacti_sizeof($snmp_graph_ids)) {
-					db_execute('DELETE FROM snmp_query_graph
-						WHERE ' . array_to_sql_or($selected_items, 'graph_template_id'));
+					db_execute_prepared('DELETE FROM snmp_query_graph
+						WHERE graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
-					db_execute('DELETE FROM snmp_query_graph_rrd
-						WHERE snmp_query_graph_id IN (' . implode(', ', $snmp_graph_ids) . ')');
+					db_execute_prepared('DELETE FROM snmp_query_graph_rrd
+						WHERE snmp_query_graph_id IN (' . implode(',', array_fill(0, cacti_sizeof($snmp_graph_ids), '?')) . ')',
+						array_values($snmp_graph_ids));
 
-					db_execute('DELETE FROM snmp_query_graph_rrd_sv
-						WHERE snmp_query_graph_id IN (' . implode(', ', $snmp_graph_ids) . ')');
+					db_execute_prepared('DELETE FROM snmp_query_graph_rrd_sv
+						WHERE snmp_query_graph_id IN (' . implode(',', array_fill(0, cacti_sizeof($snmp_graph_ids), '?')) . ')',
+						array_values($snmp_graph_ids));
 
-					db_execute('DELETE FROM snmp_query_graph_sv
-						WHERE snmp_query_graph_id IN (' . implode(', ', $snmp_graph_ids) . ')');
+					db_execute_prepared('DELETE FROM snmp_query_graph_sv
+						WHERE snmp_query_graph_id IN (' . implode(',', array_fill(0, cacti_sizeof($snmp_graph_ids), '?')) . ')',
+						array_values($snmp_graph_ids));
 				}
 
-				$graph_template_input = db_fetch_assoc('SELECT id
+				$graph_template_input = db_fetch_assoc_prepared('SELECT id
 					FROM graph_template_input
-					WHERE ' . array_to_sql_or($selected_items, 'graph_template_id'));
+					WHERE graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				if (cacti_sizeof($graph_template_input) > 0) {
 					foreach ($graph_template_input as $item) {
@@ -278,30 +281,30 @@ function form_actions() {
 					}
 				}
 
-				db_execute('DELETE FROM graph_template_input
-					WHERE ' . array_to_sql_or($selected_items, 'graph_template_id'));
+				db_execute_prepared('DELETE FROM graph_template_input
+					WHERE graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
-				db_execute('DELETE FROM graph_templates_graph
-					WHERE ' . array_to_sql_or($selected_items, 'graph_template_id') . ' AND local_graph_id=0');
+				db_execute_prepared('DELETE FROM graph_templates_graph
+					WHERE graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ') AND local_graph_id=0', $selected_items);
 
-				db_execute('DELETE FROM graph_templates_item
-					WHERE ' . array_to_sql_or($selected_items, 'graph_template_id') . ' AND local_graph_id=0');
+				db_execute_prepared('DELETE FROM graph_templates_item
+					WHERE graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ') AND local_graph_id=0', $selected_items);
 
-				db_execute('DELETE FROM host_template_graph
-					WHERE ' . array_to_sql_or($selected_items, 'graph_template_id'));
+				db_execute_prepared('DELETE FROM host_template_graph
+					WHERE graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				/* 'undo' any graph that is currently using this template */
-				db_execute('UPDATE graph_templates_graph
+				db_execute_prepared('UPDATE graph_templates_graph
 					SET local_graph_template_graph_id=0, graph_template_id=0
-					WHERE ' . array_to_sql_or($selected_items, 'graph_template_id'));
+					WHERE graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
-				db_execute('UPDATE graph_templates_item
+				db_execute_prepared('UPDATE graph_templates_item
 					SET local_graph_template_item_id=0, graph_template_id=0
-					WHERE ' . array_to_sql_or($selected_items, 'graph_template_id'));
+					WHERE graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
-				db_execute('UPDATE graph_local
+				db_execute_prepared('UPDATE graph_local
 					SET graph_template_id=0
-					WHERE ' . array_to_sql_or($selected_items, 'graph_template_id'));
+					WHERE graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 			} elseif (get_request_var('drp_action') == '2') { // duplicate
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					api_duplicate_graph(0, $selected_items[$i], get_nfilter_request_var('title_format'));
@@ -530,7 +533,7 @@ function item() {
 			form_alternate_row('', true);
 			?>
 			<td>
-				<a class='linkEditMain' href='<?php print html_escape('graph_templates_inputs.php?action=input_edit&id=' . $item['id'] . '&graph_template_id=' . get_request_var('id'));?>'><?php print html_escape($item['name']);?></a>
+				<a class='linkEditMain' href='<?php print html_escape('graph_templates_inputs.php?action=input_edit&id=' . $item['id'] . '&graph_template_id=' . get_filter_request_var('id'));?>'><?php print html_escape($item['name']);?></a>
 			</td>
 			<td class='right'>
 				<a class='deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='#' data-id='<?php print (int) $item['id'];?>'></a>

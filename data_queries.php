@@ -597,12 +597,12 @@ function data_query_sv_check_sequences($type, $snmp_query_graph_id, $field_name)
 	if ($bad_seq > 0 || $dup_seq > 0) {
 		// resequence the list so it has no gaps, and 0 values will appear at the top
 		// since that's where they would have been displayed
-		db_execute_prepared("SET @seq = 0;
-			UPDATE $table
+		db_execute('SET @seq := 0');
+		db_execute_prepared("UPDATE $table
 			SET sequence = (@seq:=@seq+1)
 			WHERE field_name = ?
 			AND snmp_query_graph_id = ?
-			ORDER BY sequence, id;",
+			ORDER BY sequence, id",
 			array($field_name, $snmp_query_graph_id));
 	}
 }
@@ -656,7 +656,7 @@ function data_query_item_remove_confirm() {
 		<td class='right'>
 			<input type='button' class='ui-button ui-corner-all ui-widget' id='cancel' value='<?php print __esc('Cancel');?>' onClick='$("#cdialog").dialog("close");' name='cancel'>
 			<input type='button' class='ui-button ui-corner-all ui-widget' id='continue' value='<?php print __esc('Continue');?>' name='continue' title='<?php print __esc('Remove Data Query Graph Template');?>'>
-			<input type='hidden' id='snmp_query_graph_id' value='<?php print get_request_var('id');?>'>
+			<input type='hidden' id='snmp_query_graph_id' value='<?php print get_filter_request_var('id');?>'>
 		</td>
 	</tr>
 	<?php
@@ -1338,7 +1338,7 @@ function data_query_edit() {
 					});
 
 					$('#cdialog').dialog({
-						title: '<?php print __('Delete Associated Graph');?>',
+						title: <?php print json_encode(__('Delete Associated Graph'));?>,
 						close: function () { $('.delete').blur(); $('.selectable').removeClass('selected'); },
 						minHeight: 80,
 						minWidth: 500

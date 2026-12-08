@@ -321,6 +321,22 @@ case 'ajax_search':
 
 	break;
 case 'ajax_reports':
+	if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+		header('Allow: POST');
+		http_response_code(405);
+		exit;
+	}
+
+	if (function_exists('csrf_check') && !csrf_check(false)) {
+		http_response_code(403);
+		exit;
+	}
+
+	if (!is_realm_allowed(21) && !is_realm_allowed(22)) {
+		http_response_code(403);
+		exit;
+	}
+
 	// Add to a report
 	get_filter_request_var('report_id');
 	get_filter_request_var('timespan');
@@ -333,7 +349,9 @@ case 'ajax_reports':
 			$good = true;
 
 			foreach($items as $item) {
-				if (!reports_add_graphs(get_filter_request_var('report_id'), $item, get_request_var('timespan'), get_request_var('align'))) {
+				$local_graph_id = (int) trim($item);
+
+				if ($local_graph_id <= 0 || !is_graph_allowed($local_graph_id) || !reports_add_graphs(get_filter_request_var('report_id'), $local_graph_id, get_request_var('timespan'), get_request_var('align'))) {
 					raise_message('reports_add_error');
 					$good = false;
 					break;
@@ -407,8 +425,8 @@ case 'tree':
 
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-	minTreeWidth = <?php print read_user_setting('min_tree_width');?>;
-	maxTreeWidth = <?php print read_user_setting('max_tree_width');?>;
+	minTreeWidth = <?php print max(0, (int) read_user_setting('min_tree_width', 100));?>;
+	maxTreeWidth = <?php print max(0, (int) read_user_setting('max_tree_width', 300));?>;
 	</script>
 	<?php
 
@@ -416,6 +434,11 @@ case 'tree':
 
 	break;
 case 'get_node':
+	if (!is_view_allowed('show_tree')) {
+		http_response_code(403);
+		exit;
+	}
+
 	$parent  = -1;
 	$tree_id = 0;
 
@@ -465,6 +488,12 @@ case 'get_node':
 		}
 	}
 
+	if ($tree_id > 0 && !is_tree_allowed($tree_id)) {
+		header('Location: permission_denied.php');
+
+		exit;
+	}
+
 	api_tree_get_main($tree_id, $parent);
 
 	break;
@@ -505,7 +534,7 @@ case 'tree_content':
 		/* these are all global variables */
 		refreshIsLogout = false;
 		refreshPage     = <?php print cacti_js_encode(str_replace('tree_content', 'tree', validate_redirect_url($_SERVER['REQUEST_URI'] ?? '')));?>;
-		refreshMSeconds = <?php print read_user_setting('page_refresh')*1000;?>;
+		refreshMSeconds = <?php print max(15, (int) read_user_setting('page_refresh', 300)) * 1000;?>;
 		pageAction      = 'tree';
 		navHeight       = $('.cactiTreeNavigationArea').height();
 		windowHeight    = $(window).height();
@@ -548,7 +577,10 @@ case 'tree_content':
 	}
 
 	if ($tree_id > 0) {
-		if (!is_tree_allowed($tree_id)) {
+		// an unpublished tree is hidden from the content pane as it is from the navigation
+		$published = db_fetch_cell_prepared("SELECT COUNT(*) FROM graph_tree WHERE id = ? AND enabled = 'on'", array($tree_id));
+
+		if (!is_tree_allowed($tree_id) || !$published) {
 			header('Location: permission_denied.php');
 			exit;
 		}
@@ -654,7 +686,17 @@ case 'preview':
 		$sql_where .= ($sql_where != '' ? ' AND ':'') . ' (gl.graph_template_id IN (' . get_request_var('graph_template_id') . '))';
 	}
 
-	$limit      = (get_request_var('graphs')*(get_request_var('page')-1)) . ',' . get_request_var('graphs');
+	$graphs_per_page_limit = filter_var(get_request_var('graphs'), FILTER_VALIDATE_INT);
+	if ($graphs_per_page_limit === false || $graphs_per_page_limit < 1 || $graphs_per_page_limit > 1000) {
+		$graphs_per_page_limit = 20;
+	}
+
+	$current_page = filter_var(get_request_var('page'), FILTER_VALIDATE_INT);
+	if ($current_page === false || $current_page < 1) {
+		$current_page = 1;
+	}
+
+	$limit      = ($graphs_per_page_limit * ($current_page - 1)) . ',' . $graphs_per_page_limit;
 	$order      = 'gtg.title_cache';
 
 	$graphs     = get_allowed_graphs($sql_where, $order, $limit, $total_graphs);
@@ -1157,7 +1199,7 @@ case 'list':
 
 		loadPageNoHeader(strURL);
 
-		$('#breadcrumbs').empty().html('<li><a href="graph_view.php?action=preview"><?php print __('Preview Mode');?></a></li>');
+		$('#breadcrumbs').empty().html('<li><a href="graph_view.php?action=preview"><?php print __esc('Preview Mode');?></a></li>');
 		$('#listview').removeClass('selected');
 		$('#preview').addClass('selected');
 	}
@@ -1196,7 +1238,7 @@ case 'list':
 
 	function addReport() {
 		$('#addGraphs').dialog({
-			title: '<?php print __('Add Selected Graphs to Report');?>',
+			title: <?php print json_encode(__('Add Selected Graphs to Report'));?>,
 			minHeight: 80,
 			minWidth: 400,
 			modal: true,
@@ -1204,13 +1246,13 @@ case 'list':
 			draggable: false,
 			buttons: [
 				{
-					text: '<?php print __('Cancel');?>',
+					text: <?php print json_encode(__('Cancel'));?>,
 					click: function() {
 						$(this).dialog('close');
 					}
 				},
 				{
-					text: '<?php print __('Ok');?>',
+					text: <?php print json_encode(__('Ok'));?>,
 					click: function() {
 						graphList = $('#graph_list').val();
 						$('input[id^=chk_]').each(function(data) {
@@ -1230,7 +1272,7 @@ case 'list':
 							'&align='       + $('#align').val()       +
 							'&graph_list='  + $('#graph_list').val();
 
-						loadPageUsingPost(strURL);
+						loadPageUsingPost(strURL, { __csrf_magic: csrfMagicToken });
 					}
 				}
 			],

@@ -670,6 +670,19 @@ function boost_failure_retry_destination_is_current($local_data_id, $rrd_path) {
 		return null;
 	}
 
+	/* Stream data sources are fed by a receiver and never have poller items */
+	if ((string) $current_path === '') {
+		$stream = boost_get_stream_rrd_metadata(array($local_data_id));
+
+		if ($stream === false) {
+			return null;
+		}
+
+		if (isset($stream[(int) $local_data_id])) {
+			$current_path = $stream[(int) $local_data_id]['rrd_path'];
+		}
+	}
+
 	return (string) $current_path === (string) $rrd_path;
 }
 
@@ -1189,6 +1202,31 @@ function boost_validate_poller_ownership($results, $poller_id, $conn = false) {
 		$assigned_ids = array_merge($assigned_ids, array_map('intval', array_column($assigned, 'local_data_id')));
 	}
 
+	/* Stream data sources have no poller items, they belong to the poller of their Device */
+	$unassigned = array_values(array_diff($local_data_ids, $assigned_ids));
+
+	foreach (array_chunk($unassigned, 1000) as $chunk) {
+		$placeholders = implode(',', array_fill(0, cacti_sizeof($chunk), '?'));
+		$params       = array_merge(array($poller_id, DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY), $chunk);
+		$streamed     = db_fetch_assoc_prepared("SELECT DISTINCT dl.id AS local_data_id
+			FROM data_local AS dl
+			INNER JOIN host AS h
+			ON h.id = dl.host_id
+			INNER JOIN data_template_data AS dtd
+			ON dtd.local_data_id = dl.id
+			INNER JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE h.poller_id = ?
+			AND di.type_id IN (?, ?)
+			AND dl.id IN ($placeholders)", $params, true, $conn);
+
+		if ($streamed === false) {
+			return false;
+		}
+
+		$assigned_ids = array_merge($assigned_ids, array_map('intval', array_column($streamed, 'local_data_id')));
+	}
+
 	sort($assigned_ids);
 	sort($local_data_ids);
 
@@ -1398,8 +1436,17 @@ function boost_graph_cache_filename($cache_directory, $local_graph_id, $rra_id, 
 		}
 	}
 
+	// the image differs by the theme it was drawn with and by that theme's
+	// color mode, so both belong in the key
+	$color_mode = '';
+
+	if (isset($_COOKIE['CactiColorMode']) && in_array($_COOKIE['CactiColorMode'], array('dark', 'light', 'dark-dimmed'), true)) {
+		$color_mode = $_COOKIE['CactiColorMode'];
+	}
+
 	$cache_key = serialize(array(
-		'theme'          => get_selected_theme(),
+		'theme'          => cacti_validate_theme(isset($graph_data_array['graph_theme']) ? $graph_data_array['graph_theme'] : get_selected_theme()),
+		'color_mode'     => $color_mode,
 		'local_graph_id' => (int) $local_graph_id,
 		'rra_id'         => (int) $rra_id,
 		'timespan'       => (int) $timespan,
@@ -2266,6 +2313,14 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 				array($local_data_id));
 		}
 
+		/* without a file, an update would report OK and the rows would be deleted unwritten */
+		if ((string) $rrd_path === '') {
+			cacti_log("WARNING: Boost could not resolve the RRD file of Local Data ID '$local_data_id'; its rows were retained.", false, 'BOOST');
+
+			$updates_ok = false;
+			$results    = array();
+		}
+
 		cacti_log('The RRDpath is ' . $rrd_path, false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
 		cacti_log('The RRDpath template is ' . $rrd_tmpl, false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
 
@@ -2484,7 +2539,7 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 	}
 
 	if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
-		db_execute("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+		db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $local_data_id));
 	}
 
 	/* restore original error handler */
@@ -2695,7 +2750,32 @@ function boost_prime_rrd_metadata_cache($local_data_ids, $chunk_size = 500) {
 			}
 		}
 
+		/* Stream data sources are fed by a receiver and never have poller items */
+		$unresolved = array();
+
 		foreach($build as $local_data_id => $metadata) {
+			if ($metadata['rrd_path'] === '') {
+				$unresolved[] = $local_data_id;
+			}
+		}
+
+		$stream = boost_get_stream_rrd_metadata($unresolved);
+
+		if ($stream === false) {
+			return false;
+		}
+
+		foreach($build as $local_data_id => $metadata) {
+			if (isset($stream[$local_data_id])) {
+				$boost_rrd_metadata_cache[$local_data_id] = array(
+					'rrd_path'     => $stream[$local_data_id]['rrd_path'],
+					'rrd_template' => $stream[$local_data_id]['rrd_template'],
+				);
+				$boost_unused_data_source_cache[$local_data_id] = $stream[$local_data_id]['unused'];
+
+				continue;
+			}
+
 			$template = cacti_sizeof($metadata['ds_nnull']) ? $metadata['ds_nnull'] : $metadata['ds_null'];
 			$boost_rrd_metadata_cache[$local_data_id] = array(
 				'rrd_path'     => $metadata['rrd_path'],
@@ -2762,6 +2842,27 @@ function boost_get_rrd_filename_and_template($local_data_id) {
 			array($local_data_id));
 	}
 
+	/* Stream data sources are fed by a receiver and never have poller items */
+	if (!cacti_sizeof($ds_names)) {
+		$stream = boost_get_stream_rrd_metadata(array($local_data_id));
+
+		/* a failed lookup is not a data source without a file; cache nothing so the rows are retried */
+		if ($stream === false) {
+			return array();
+		}
+
+		if (isset($stream[$local_data_id])) {
+			$metadata = array(
+				'rrd_path'     => $stream[$local_data_id]['rrd_path'],
+				'rrd_template' => $stream[$local_data_id]['rrd_template']
+			);
+
+			$boost_rrd_metadata_cache[$local_data_id] = $metadata;
+
+			return $metadata;
+		}
+	}
+
 	if (cacti_sizeof($ds_names)) {
 		foreach($ds_names as $ds_name) {
 			if ($rrd_path == '') {
@@ -2787,6 +2888,137 @@ function boost_get_rrd_filename_and_template($local_data_id) {
 	$boost_rrd_metadata_cache[$local_data_id] = $metadata;
 
 	return $metadata;
+}
+
+/**
+ * Retrieves the RRD path and update template of Stream data sources.
+ *
+ * Stream data sources (DATA_INPUT_TYPE_STREAM and DATA_INPUT_TYPE_STREAM_QUERY) are written to
+ * poller_output_boost by a Stream receiver and never have poller_item rows, so their metadata
+ * comes from the data source itself. Like the poller_item based lookup, a templated data source
+ * leaves the data source items without a graph item out of its update template.
+ *
+ * @param array $local_data_ids The local data ids to resolve.
+ *
+ * @return array|false Keyed by local_data_id, each entry containing: - 'rrd_path' (string): The path
+ *   to the RRD file. - 'rrd_template' (string): The RRD update template. - 'unused' (array): The
+ *   data source names without a graph item. Data sources that are not Stream data sources are
+ *   omitted. False on a database failure.
+ */
+function boost_get_stream_rrd_metadata($local_data_ids) {
+	$ids = array();
+
+	foreach((array) $local_data_ids as $local_data_id) {
+		if ((int) $local_data_id > 0) {
+			$ids[(int) $local_data_id] = (int) $local_data_id;
+		}
+	}
+
+	if (!cacti_sizeof($ids)) {
+		return array();
+	}
+
+	$placeholders = implode(',', array_fill(0, cacti_sizeof($ids), '?'));
+
+	$rows = db_fetch_assoc_prepared("SELECT dl.id AS local_data_id, dl.data_template_id, dtr.data_source_name,
+		MAX(dtd.data_source_path) AS data_source_path,
+		MIN(CASE WHEN gti.task_item_id IS NULL THEN 1 ELSE 0 END) AS unused
+		FROM data_local AS dl
+		INNER JOIN data_template_data AS dtd
+		ON dtd.local_data_id = dl.id
+		INNER JOIN data_input AS di
+		ON di.id = dtd.data_input_id
+		INNER JOIN data_template_rrd AS dtr
+		ON dtr.local_data_id = dl.id
+		LEFT JOIN graph_templates_item AS gti
+		ON gti.task_item_id = dtr.id
+		WHERE dl.id IN ($placeholders)
+		AND di.type_id IN (?, ?)
+		AND dtd.active = 'on'
+		GROUP BY dl.id, dl.data_template_id, dtr.data_source_name
+		ORDER BY dl.id, dtr.data_source_name",
+		array_merge(array_values($ids), array(DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY)));
+
+	if ($rows === false) {
+		return false;
+	}
+
+	if (!cacti_sizeof($rows)) {
+		return array();
+	}
+
+	$build = array();
+
+	foreach($rows as $row) {
+		$local_data_id = (int) $row['local_data_id'];
+
+		if (!isset($build[$local_data_id])) {
+			$build[$local_data_id] = array(
+				'path'   => (string) $row['data_source_path'],
+				'names'  => array(),
+				'unused' => array()
+			);
+		}
+
+		if ((int) $row['unused'] === 1) {
+			$build[$local_data_id]['unused'][$row['data_source_name']] = $row['data_source_name'];
+
+			if ((int) $row['data_template_id'] > 0) {
+				continue;
+			}
+		}
+
+		$build[$local_data_id]['names'][] = $row['data_source_name'];
+	}
+
+	$metadata = array();
+
+	foreach($build as $local_data_id => $item) {
+		$rrd_path = boost_expand_stream_rrd_path($local_data_id, $item['path']);
+
+		/* a path that cannot be resolved is a failure, so Boost retains the rows instead of dropping them */
+		if (!is_string($rrd_path) || $rrd_path === '') {
+			return false;
+		}
+
+		$metadata[$local_data_id] = array(
+			'rrd_path'     => $rrd_path,
+			'rrd_template' => implode(':', $item['names']),
+			'unused'       => $item['unused']
+		);
+	}
+
+	return $metadata;
+}
+
+/**
+ * Expands the data_source_path read with a batch of Stream data sources the way
+ * get_data_source_path() does, without a query per data source or its unbounded
+ * per-process cache. A generated path or one that escapes the RRA directory is
+ * left to get_data_source_path(), which generates or contains it.
+ *
+ * @param int    $local_data_id The data source.
+ * @param string $stored        Its data_template_data.data_source_path.
+ *
+ * @return string|null The RRD file, '' or null when it cannot be resolved.
+ */
+function boost_expand_stream_rrd_path($local_data_id, $stored) {
+	global $config;
+
+	$stored = (string) $stored;
+
+	if ($stored === '') {
+		return get_data_source_path($local_data_id, true);
+	}
+
+	$path = strpos($stored, '/') === false ? '<path_rra>/' . $stored : $stored;
+	$path = str_replace('<path_rra>/', $config['rra_path'] . '/', $path);
+
+	if (!data_source_path_within_rra($path)) {
+		return get_data_source_path($local_data_id, true);
+	}
+
+	return $path;
 }
 
 /**

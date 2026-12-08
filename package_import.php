@@ -123,6 +123,9 @@ function package_import_write_session_file() {
 function form_save() {
 	global $config, $preview_only;
 
+	/* the import can use the Package kept in the session, so it must come from the form */
+	csrf_require_post();
+
 	validate_request_vars();
 
 	if (isset_request_var('save_component_import')) {
@@ -950,7 +953,7 @@ function get_import_form($default_profile) {
 			'array' => $image_types,
 		),
 		'graph_height' => array(
-			'friendly_name' => __('Graph Template Height', 'pagkage'),
+			'friendly_name' => __('Graph Template Height'),
 			'description' => __('The Height to be used when importing or updating Graph Templates.'),
 			'method' => 'textbox',
 			'default' => read_config_option('default_graph_height'),

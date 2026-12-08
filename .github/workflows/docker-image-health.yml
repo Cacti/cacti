@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - tests/e2e/Dockerfile
+      - tests/e2e/Dockerfile.dockerignore
       - tests/e2e/entrypoint.sh
       - tests/e2e/checkout-plugin.sh
       - tests/e2e/docker/Dockerfile.cacti
@@ -35,7 +36,7 @@ jobs:
           sudo systemctl restart docker
       - name: Build Cacti test images
         run: |
-          docker build -f tests/e2e/Dockerfile -t cacti-health-fpm tests/e2e
+          docker build -f tests/e2e/Dockerfile -t cacti-health-fpm .
           docker build -f tests/e2e/docker/Dockerfile.cacti -t cacti-health-apache .
       - name: Exercise live and failed image checks
         run: bash tests/e2e/docker/test-healthchecks.sh cacti-health-fpm cacti-health-apache

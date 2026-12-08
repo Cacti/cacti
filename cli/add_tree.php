@@ -48,7 +48,8 @@ if (cacti_sizeof($parms)) {
 	$siteId     = 0;   # The ID of the site to add
 
 	$sortMethods = array('manual' => 1, 'alpha' => 2, 'natural' => 4, 'numeric' => 3);
-	$nodeTypes   = array('header' => 1, 'graph' => 2, 'host' => 3);
+	/* 'site' reuses the host type id; api_tree_item_save() only uses the type to gate the title requirement */
+	$nodeTypes   = array('header' => 1, 'graph' => 2, 'host' => 3, 'site' => 3);
 
 	$hostId         = 0;
 	$hostGroupStyle = 1; # 1 = Graph Template,  2 = Data Query Index
@@ -103,6 +104,10 @@ if (cacti_sizeof($parms)) {
 				break;
 			case '--host-id':
 				$hostId = $value;
+
+				break;
+			case '--site-id':
+				$siteId = $value;
 
 				break;
 			case '--quiet':
@@ -215,7 +220,7 @@ if (cacti_sizeof($parms)) {
 			exit(1);
 		}
 
-		$existsAlready = db_fetch_cell("SELECT id FROM graph_tree WHERE name = '$name'");
+		$existsAlready = db_fetch_cell_prepared('SELECT id FROM graph_tree WHERE name = ?', array($name));
 		if ($existsAlready) {
 			print "ERROR: Not adding tree - it already exists - tree-id: ($existsAlready)\n";
 			exit(1);
@@ -246,10 +251,11 @@ if (cacti_sizeof($parms)) {
 			display_help();
 			exit(1);
 		} elseif ($parentNode > 0 ) {
-			$parentNodeExists = db_fetch_cell("SELECT id
+			$parentNodeExists = db_fetch_cell_prepared('SELECT id
 				FROM graph_tree_items
-				WHERE graph_tree_id=$treeId
-				AND id=$parentNode");
+				WHERE graph_tree_id = ?
+				AND id = ?',
+				array($treeId, $parentNode));
 
 			if (!isset($parentNodeExists)) {
 				print "ERROR: parent-node $parentNode does not exist\n";
@@ -277,9 +283,10 @@ if (cacti_sizeof($parms)) {
 			$siteId         = 0;
 			$hostGroupStyle = 1;
 
-			$graphs = db_fetch_assoc('SELECT id
+			$graphs = db_fetch_assoc_prepared('SELECT id
 				FROM graph_local
-				WHERE graph_local.id=' . $graphId);
+				WHERE graph_local.id = ?',
+				array($graphId));
 
 			if (!cacti_sizeof($graphs)) {
 				print "ERROR: No such graph-id ($graphId) exists. Try --list-graphs\n";
@@ -290,6 +297,12 @@ if (cacti_sizeof($parms)) {
 			$graphId        = 0;
 			$hostId         = 0;
 			$name           = '';
+
+			if (!ctype_digit((string) $siteId) || $siteId < 1) {
+				print "ERROR: site-id $siteId must be numeric > 0\n";
+				display_help();
+				exit(1);
+			}
 
 			if (!isset($sites[$siteId])) {
 				print "ERROR: No such site-id ($siteId) exists. Try --list-sites\n";

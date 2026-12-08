@@ -60,13 +60,20 @@ function form_save() {
     /* ==================================================== */
 
 	if (isset_request_var('save_component_export')) {
+		if (!isset($export_types[get_nfilter_request_var('export_type')])) {
+			raise_message('export_type', __('The selected Export Type is not valid.'), MESSAGE_LEVEL_ERROR);
+			header('Location: templates_export.php');
+
+			return;
+		}
+
 		$export_errors = 0;
 		$xml_data = get_item_xml(get_nfilter_request_var('export_type'), get_nfilter_request_var('export_item_id'), (((isset_request_var('include_deps') ? get_nfilter_request_var('include_deps') : '') == '') ? false : true));
 
 		if (get_nfilter_request_var('output_format') == '1') {
 			top_header();
 
-			print "<table style='width:100%;' class='center'><tr><td style='text-align:left;'><pre>" . html_escape($xml_data) . '</pre></td></tr></table>';
+			print "<table style='width:100%;' class='center'><tr><td style='text-align:left;'><pre>" . htmlspecialchars($xml_data, ENT_QUOTES | ENT_HTML5 | ENT_SUBSTITUTE, 'UTF-8', true) . '</pre></td></tr></table>';
 
 			bottom_footer();
 		} elseif (get_nfilter_request_var('output_format') == '2') {
@@ -78,7 +85,7 @@ function form_save() {
 				header('Location: templates_export.php');
 			} else {
 				header('Content-type: application/xml');
-				header('Content-Disposition: attachment; filename=cacti_' . get_nfilter_request_var('export_type') . '_' . strtolower(clean_up_file_name(db_fetch_cell(str_replace('|id|', get_nfilter_request_var('export_item_id'), $export_types[get_nfilter_request_var('export_type')]['title_sql'])))) . '.xml');
+				header('Content-Disposition: attachment; filename=cacti_' . get_nfilter_request_var('export_type') . '_' . strtolower(clean_up_file_name(db_fetch_cell_prepared(str_replace('|id|', '?', $export_types[get_nfilter_request_var('export_type')]['title_sql']), array(get_nfilter_request_var('export_item_id'))))) . '.xml');
 				print $xml_data;
 			}
 		}

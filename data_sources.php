@@ -411,31 +411,34 @@ function form_actions() {
 
 				switch (get_request_var('delete_type')) {
 					case '2': // delete all graph items tied to this data source
-						$data_template_rrds = array_rekey(db_fetch_assoc('SELECT id
+						$data_template_rrds = array_rekey(db_fetch_assoc_prepared('SELECT id
 							FROM data_template_rrd
-							WHERE ' . array_to_sql_or($selected_items, 'local_data_id')), 'id', 'id');
+							WHERE local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items), 'id', 'id');
 
-						$poller_ids = db_fetch_assoc('SELECT DISTINCT poller_id
+						$poller_ids = db_fetch_assoc_prepared('SELECT DISTINCT poller_id
 							FROM host AS h
 							INNER JOIN data_local AS dl
 							ON dl.host_id=h.id
 							WHERE poller_id > 1
-							AND id IN (' . implode(', ', $selected_items) . ')');
+							AND id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+							$selected_items);
 
 						api_plugin_hook_function('graph_items_remove', $data_template_rrds);
 
 						/* loop through each data source item */
 						if (cacti_sizeof($data_template_rrds) > 0) {
-							db_execute('DELETE FROM graph_templates_item
-								WHERE task_item_id IN (' . implode(',', $data_template_rrds) . ')
-								AND local_graph_id > 0');
+							db_execute_prepared('DELETE FROM graph_templates_item
+								WHERE task_item_id IN (' . implode(',', array_fill(0, cacti_sizeof($data_template_rrds), '?')) . ')
+								AND local_graph_id > 0',
+								array_values($data_template_rrds));
 
 							if (cacti_sizeof($poller_ids)) {
 								foreach($poller_ids as $poller_id) {
 									if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-										db_execute('DELETE FROM graph_templates_item
-											WHERE task_item_id IN (' . implode(',', $data_template_rrds) . ')
-											AND local_graph_id > 0', true, $rcnn_id);
+										db_execute_prepared('DELETE FROM graph_templates_item
+											WHERE task_item_id IN (' . implode(',', array_fill(0, cacti_sizeof($data_template_rrds), '?')) . ')
+											AND local_graph_id > 0',
+											array_values($data_template_rrds), true, $rcnn_id);
 									}
 								}
 							}
@@ -443,14 +446,14 @@ function form_actions() {
 
 						break;
 					case '3': // delete all graphs tied to this data source
-						$graphs = array_rekey(db_fetch_assoc('SELECT
+						$graphs = array_rekey(db_fetch_assoc_prepared('SELECT
 							graph_templates_graph.local_graph_id
 							FROM (data_template_rrd,graph_templates_item,graph_templates_graph)
 							WHERE graph_templates_item.task_item_id=data_template_rrd.id
 							AND graph_templates_item.local_graph_id=graph_templates_graph.local_graph_id
-							AND ' . array_to_sql_or($selected_items, 'data_template_rrd.local_data_id') . '
+							AND data_template_rrd.local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')
 							AND graph_templates_graph.local_graph_id > 0
-							GROUP BY graph_templates_graph.local_graph_id'), 'local_graph_id', 'local_graph_id');
+							GROUP BY graph_templates_graph.local_graph_id', $selected_items), 'local_graph_id', 'local_graph_id');
 
 						if (cacti_sizeof($graphs) > 0) {
 							api_graph_remove_multi($graphs);
@@ -524,16 +527,16 @@ function form_actions() {
 
 			/* find out which (if any) graphs are using this data source, so we can tell the user */
 			if (isset($ds_array)) {
-				$graphs = db_fetch_assoc('SELECT
+				$graphs = db_fetch_assoc_prepared('SELECT
 					graph_templates_graph.local_graph_id,
 					graph_templates_graph.title_cache
 					FROM (data_template_rrd,graph_templates_item,graph_templates_graph)
 					WHERE graph_templates_item.task_item_id=data_template_rrd.id
 					AND graph_templates_item.local_graph_id=graph_templates_graph.local_graph_id
-					AND ' . array_to_sql_or($ds_array, 'data_template_rrd.local_data_id') . '
+					AND data_template_rrd.local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($ds_array), '?')) . ')
 					AND graph_templates_graph.local_graph_id > 0
 					GROUP BY graph_templates_graph.local_graph_id
-					ORDER BY graph_templates_graph.title_cache');
+					ORDER BY graph_templates_graph.title_cache', $ds_array);
 			}
 
 			print "<tr>
@@ -564,7 +567,7 @@ function form_actions() {
 		} elseif (get_nfilter_request_var('drp_action') == '3') { // change host
 			print "<tr>
 				<td class='textArea'>
-					<p>" . __n('Choose a new Device for this Data Source and click \'Continue\'.', 'Choose a new Device for these Data Sources and click \'Continue\'', cacti_sizeof($ds_array)) . "</p>
+					<p>" . __n('Choose a new Device for this Data Source and click \'Continue\'.', 'Choose a new Device for these Data Sources and click \'Continue\'.', cacti_sizeof($ds_array)) . "</p>
 					<div class='itemlist'><ul>$ds_list</ul></div>
 					<p>" . __('New Device:') . '<br>';
 			form_dropdown('host_id', db_fetch_assoc("SELECT id, CONCAT_WS('',description,' (',hostname,')') AS name FROM host ORDER BY description, hostname"),'name','id','','','0');
@@ -1272,8 +1275,8 @@ function ds_edit() {
 
 				foreach ($template_data_rrds as $template_data_rrd) {
 					$i++;
-					print '	<td ' . (($template_data_rrd['id'] == get_request_var('view_rrd')) ? "class='even'" : "class='odd'") . " style='width:" . ((strlen($template_data_rrd['data_source_name']) * 9) + 50) . ";text-align:center;' class='tab'>
-						<span class='textHeader'><a href='" . html_escape('data_sources.php?action=ds_edit&id=' . get_request_var('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>$i: " . html_escape($template_data_rrd['data_source_name']) . '</a>' . (($use_data_template == false) ? " <a class='pic deleteMarker fa fa-times cactiPostAction' href='#' data-url='" . html_escape('data_sources.php?action=rrd_remove&id=' . $template_data_rrd['id'] . '&local_data_id=' . get_request_var('id')) . "' title='" . __esc('Delete') . "'></a>" : '') . '</span>
+					print '	<td ' . (($template_data_rrd['id'] == get_filter_request_var('view_rrd')) ? "class='even'" : "class='odd'") . " style='width:" . ((strlen($template_data_rrd['data_source_name']) * 9) + 50) . ";text-align:center;' class='tab'>
+						<span class='textHeader'><a href='" . html_escape('data_sources.php?action=ds_edit&id=' . get_filter_request_var('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>$i: " . html_escape($template_data_rrd['data_source_name']) . '</a>' . (($use_data_template == false) ? " <a class='pic deleteMarker fa fa-times cactiPostAction' href='#' data-url='" . html_escape('data_sources.php?action=rrd_remove&id=' . $template_data_rrd['id'] . '&local_data_id=' . get_filter_request_var('id')) . "' title='" . __esc('Delete') . "'></a>" : '') . '</span>
 						</td>';
 					print "<td style='width:1px;'></td>";
 				}
@@ -1486,6 +1489,11 @@ function validate_data_source_vars() {
 			'pageset' => true,
 			'default' => '-1'
 			),
+		'input_type' => array(
+			'filter' => FILTER_VALIDATE_INT,
+			'pageset' => true,
+			'default' => '-1'
+			),
 		'orphans' => array(
 			'filter' => FILTER_CALLBACK,
 			'pageset' => true,
@@ -1504,7 +1512,7 @@ function validate_data_source_vars() {
  * @return void No value is returned.
  */
 function ds() {
-	global $ds_actions, $item_rows, $sampling_intervals;
+	global $ds_actions, $item_rows, $sampling_intervals, $input_types;
 
 	if (get_request_var('rows') == -1) {
 		$rows = read_config_option('num_rows_table');
@@ -1531,6 +1539,7 @@ function ds() {
 			'&rows=' + $('#rows').val() +
 			'&status=' + $('#status').val() +
 			'&profile=' + $('#profile').val() +
+			'&input_type=' + $('#input_type').val() +
 			'&orphans=' + $('#orphans').is(':checked') +
 			'&template_id=' + $('#template_id').val() +
 			'&header=false';
@@ -1546,7 +1555,7 @@ function ds() {
 		// host_id already reloads via its own select2-callback data-callback wiring;
 		// select2 also fires a native change event, so including it here would
 		// apply the filter twice per selection
-		$('#site_id, #rows, #status, #profile, #orphans, #template_id').on('change', function() {
+		$('#site_id, #rows, #status, #profile, #input_type, #orphans, #template_id').on('change', function() {
 			applyFilter();
 		});
 
@@ -1663,6 +1672,19 @@ function ds() {
 						</select>
 					</td>
 					<td>
+						<label for='input_type'><?php print __('Data Type');?></label>
+					</td>
+					<td>
+						<select id='input_type' name='input_type'>
+							<option value='-1'<?php print (get_request_var('input_type') == '-1' ? ' selected>':'>') . __('All');?></option>
+							<?php
+							foreach ($input_types as $key => $value) {
+								print "<option value='" . $key . "'"; if (get_request_var('input_type') == $key) { print ' selected'; } print '>' . html_escape($value) . '</option>';
+							}
+							?>
+						</select>
+					</td>
+					<td>
 						<span>
 							<input type='checkbox' id='orphans' <?php print (get_request_var('orphans') == 'true' || get_request_var('orphans') == 'on' ? 'checked':'');?>>
    	                    	<label for='orphans' title='<?php print __esc('Note that this query may take some time to run.');?>'><?php print __('Orphaned');?></label>
@@ -1747,6 +1769,10 @@ function ds() {
 		$sql_where1 .= ($sql_where1 != '' ? ' AND':'WHERE') . ' dtd.data_source_profile_id=' . get_request_var('profile');
 	}
 
+	if (get_request_var('input_type') > 0) {
+		$sql_where1 .= ($sql_where1 != '' ? ' AND':'WHERE') . ' di.type_id=' . get_request_var('input_type');
+	}
+
 	if (get_request_var('status') == '-1') {
 		/* Show all items */
 	} elseif (get_request_var('status') == '1') {
@@ -1759,6 +1785,13 @@ function ds() {
 
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
+
+	$sql_columns = 'dtd.local_data_id, dtd.name_cache, dtd.active, dtd.rrd_step,
+		dt.name AS data_template_name, dl.host_id, dtd.data_source_profile_id, di.type_id';
+
+	/* the row count only needs data_input when filtering on Data Type */
+	$input_join       = 'LEFT JOIN data_input AS di ON di.id = dtd.data_input_id';
+	$count_input_join = (get_request_var('input_type') > 0 ? $input_join : '');
 
 	if (get_request_var('orphans') == 'true') {
 		$sql_where1 .= ($sql_where1 != '' ? ' AND ':'WHERE ') . '((dl.snmp_index = "" AND dl.snmp_query_id > 0) OR graph_items = 0 IS NULL OR dl.orphan = 1)';
@@ -1784,6 +1817,7 @@ function ds() {
 			ON dl.id = dtd.local_data_id
 			INNER JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			$count_input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$orphan_join
@@ -1791,14 +1825,13 @@ function ds() {
 
 		$total_rows = get_total_row_data($_SESSION['sess_user_id'], $sql, array(), 'data_source');
 
-		$data_sources = db_fetch_assoc("SELECT dtd.local_data_id,
-			dtd.name_cache, dtd.active, dtd.rrd_step, dt.name AS data_template_name,
-			dl.host_id, dtd.data_source_profile_id
+		$data_sources = db_fetch_assoc("SELECT $sql_columns
 			FROM data_local AS dl
 			INNER JOIN data_template_data AS dtd
 			ON dl.id = dtd.local_data_id
 			INNER JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			$input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$orphan_join
@@ -1812,19 +1845,20 @@ function ds() {
 			ON dl.id=dtd.local_data_id
 			LEFT JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			$count_input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$sql_where1";
 
 		$total_rows = get_total_row_data($_SESSION['sess_user_id'], $sql, array(), 'data_source');
 
-		$data_sources = db_fetch_assoc("SELECT dtd.local_data_id, dtd.name_cache, dtd.active,
-			dtd.rrd_step, dt.name AS data_template_name, dl.host_id, dtd.data_source_profile_id
+		$data_sources = db_fetch_assoc("SELECT $sql_columns
 			FROM data_local AS dl
 			INNER JOIN data_template_data AS dtd
 			ON dl.id=dtd.local_data_id
 			LEFT JOIN data_template AS dt
 			ON dt.id = dl.data_template_id
+			$input_join
 			LEFT JOIN host AS h
 			ON h.id = dl.host_id
 			$sql_where1
@@ -1864,6 +1898,12 @@ function ds() {
 			'align'   => 'left',
 			'sort'    => 'ASC',
 			'tip'     => __('The frequency that data is collected for this Data Source.')
+		),
+		'type_id' => array(
+		'display' => __('Data Type'),
+		'align'   => 'left',
+		'sort'    => 'ASC',
+		'tip'     => __('The Data Input Method type used to collect data for this Data Source.')
 		),
 		'nosort2' => array(
 			'display' => __('Deletable'),
@@ -1935,6 +1975,7 @@ function ds() {
 			form_selectable_cell($graphs_aggregates_url, $data_source['local_data_id'], '', 'center');
 
 			form_selectable_cell(get_poller_interval($data_source['rrd_step'], $data_source['data_source_profile_id']), $data_source['local_data_id']);
+			form_selectable_cell(isset($input_types[$data_source['type_id']]) ? $input_types[$data_source['type_id']] : __('None'), $data_source['local_data_id']);
 			form_selectable_cell(api_data_source_deletable($data_source['local_data_id']) ? __('Yes') : __('No'), $data_source['local_data_id']);
 			form_selectable_cell(($data_source['active'] == 'on' ? __('Yes'):__('No')), $data_source['local_data_id']);
 			form_selectable_cell($data_template_name, $data_source['local_data_id']);

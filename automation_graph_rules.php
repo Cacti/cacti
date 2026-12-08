@@ -147,8 +147,18 @@ function save() {
 		$save['operator']  = form_input_validate((isset_request_var('operator') ? get_nfilter_request_var('operator') : ''), 'operator', '^[0-9]+$', true, 3);
 		$save['pattern']   = form_input_validate((isset_request_var('pattern') ? get_nfilter_request_var('pattern') : ''), 'pattern', '', true, 3);
 
-		/* Test for SQL injections */
+		/* Test for SQL injections and sensitive credential columns */
 		$field_name = str_replace(array('ht.', 'h.', 'gt.', 'gtg.'), '', $save['field']);
+
+		if (cacti_automation_is_sensitive_host_field($save['field'])) {
+			raise_message('sql_injection', __('Invalid or restricted field specified in Graph automation'), MESSAGE_LEVEL_ERROR);
+
+			cacti_log(sprintf('ERROR: Restricted credential field specified in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
+
+			header('Location: automation_graph_rules.php?header=false&action=edit&id=' . get_request_var('id'));
+
+			exit;
+		}
 
 		$exists = db_fetch_cell_prepared('SELECT field_name
 			FROM host_snmp_cache
@@ -158,20 +168,22 @@ function save() {
 
 		if (!$exists) {
 			/* check the case where there is no entry in the host_snmp_cache table yet */
-			if ("'$field_name'" != db_qstr($field_name)) {
-			if (!db_column_exists('host', $field_name) &&
+			$has_prefix = (strpos($save['field'], '.') !== false);
+			if ($save['field'] !== '' && (
+				preg_match('/^(?:(?:h|ht|gt|gtg)\.)?[A-Za-z0-9_]+$/', $save['field']) !== 1 ||
+				($has_prefix &&
+				!db_column_exists('host', $field_name) &&
 				!db_column_exists('host_template', $field_name) &&
 				!db_column_exists('graph_templates', $field_name) &&
 				!db_column_exists('graph_local', $field_name) &&
-				!db_column_exists('graph_templates_graph', $field_name)) {
-					raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph automation'), MESSAGE_LEVEL_ERROR);
+				!db_column_exists('graph_templates_graph', $field_name)))) {
+				raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph automation'), MESSAGE_LEVEL_ERROR);
 
-					cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
+				cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
 
-					header('Location: automation_graph_rules.php?header=false&action=edit&id=' . get_request_var('id'));
+				header('Location: automation_graph_rules.php?header=false&action=edit&id=' . get_request_var('id'));
 
-					exit;
-				}
+				exit;
 			}
 		}
 
@@ -206,15 +218,16 @@ function save() {
 		$save['operator']  = form_input_validate((isset_request_var('operator') ? get_nfilter_request_var('operator') : ''), 'operator', '^[0-9]+$', true, 3);
 		$save['pattern']   = form_input_validate((isset_request_var('pattern') ? get_nfilter_request_var('pattern') : ''), 'pattern', '', true, 3);
 
-		/* Test for SQL injections */
-		$field_name = str_replace(array('ht.', 'h.', 'gt.', 'gl.', 'gtg.'), '', $save['field']);
-		$field_name = preg_replace('/[^a-zA-Z0-9_]/', '', $field_name);
+		/* Test for SQL injections and sensitive credential columns */
+		$field_valid = ($save['field'] === '') || preg_match('/^(?:(?:h|ht|gt|gl|gtg)\.)?[A-Za-z0-9_]+$/', $save['field']) === 1;
+		$field_name  = $field_valid ? preg_replace('/^(?:h|ht|gt|gl|gtg)\./', '', $save['field']) : '';
 
-		if (!db_column_exists('host', $field_name) &&
+		if (!$field_valid || cacti_automation_is_sensitive_host_field($save['field']) || ($field_name !== '' &&
+			!db_column_exists('host', $field_name) &&
 			!db_column_exists('host_template', $field_name) &&
 			!db_column_exists('graph_templates', $field_name) &&
 			!db_column_exists('graph_local', $field_name) &&
-			!db_column_exists('graph_templates_graph', $field_name)) {
+			!db_column_exists('graph_templates_graph', $field_name))) {
 			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph automation'), MESSAGE_LEVEL_ERROR);
 
 			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
@@ -268,9 +281,9 @@ function automation_graph_rules_form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == AUTOMATION_ACTION_GRAPH_DELETE) { /* delete */
-				db_execute('DELETE FROM automation_graph_rules WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('DELETE FROM automation_graph_rule_items WHERE ' . array_to_sql_or($selected_items, 'rule_id'));
-				db_execute('DELETE FROM automation_match_rule_items WHERE ' . array_to_sql_or($selected_items, 'rule_id'));
+				db_execute_prepared('DELETE FROM automation_graph_rules WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM automation_graph_rule_items WHERE rule_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM automation_match_rule_items WHERE rule_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 			} elseif (get_nfilter_request_var('drp_action') == AUTOMATION_ACTION_GRAPH_DUPLICATE) { /* duplicate */
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					cacti_log('form_actions duplicate: ' . $selected_items[$i] . ' name: ' . get_nfilter_request_var('name_format'), true, 'AUTOM8 TRACE', POLLER_VERBOSITY_MEDIUM);

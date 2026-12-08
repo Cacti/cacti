@@ -50,17 +50,6 @@ $error_msg     = '';                                  // The errors message in c
 /* global variables for exception handling */
 global $error, $error_msg;
 
-/* The IP fallback can validate a login CSRF token when a clean browser rejects
- * a mis-scoped session cookie. Stop before authenticating so that successful
- * credentials do not redirect back to a fresh unauthenticated session. */
-if ($auth_method != 2 && get_nfilter_request_var('action') == 'login') {
-	$session_name = session_name();
-
-	if ($session_name !== '' && !isset($_COOKIE[$session_name])) {
-		cacti_session_cookie_failure(!empty($_COOKIE));
-	}
-}
-
 if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 	if ($auth_method > 2 && $frv_realm <= 1) {
 		// User picked 'local' from dropdown;
@@ -217,57 +206,52 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 				/* set the php session */
 				$_SESSION['sess_user_id'] = $user['id'];
 
+				/* the name auth_basic_session_recheck() holds this session to;
+				 * $username is sanitized, so read the web server value again */
+				if ($auth_method == 2) {
+					$_SESSION['sess_basic_auth_user'] = get_basic_auth_username();
+				}
+
 				/* enforce post-auth session/cookie transition hardening */
 				if (!cacti_auth_transition((int)$user['id'], 'login')) {
 					$error     = true;
 					$error_msg = __('Access Denied! User account locked.');
 					cacti_session_destroy();
-					cacti_session_start(true);
+
+					/* regenerating needs an active session, which the destroy just ended */
+					cacti_session_start();
+					cacti_session_regenerate();
 				}
 
-				if ($error) {
-					if ($auth_method == 2) {
-						auth_display_custom_error_message($error_msg);
-						exit;
-					}
-
-					header('Location: auth_login.php');
+				if ($error && $auth_method == 2) {
+					auth_display_custom_error_message($error_msg);
 					exit;
 				}
 
-				/* Mint a persistent credential only after the login transition succeeds. */
-				if ($auth_method != 2 && $user['id'] !== get_guest_account()
-					&& isset_request_var('remember_me')
-					&& read_config_option('auth_cache_enabled') == 'on') {
-					set_auth_cookie($user);
+				/* a locked account falls through to the sign-in form below, which shows $error_msg */
+				if (!$error) {
+					/* Mint a persistent credential only after the login transition succeeds. */
+					if ($auth_method != 2 && $user['id'] !== get_guest_account()
+						&& isset_request_var('remember_me')
+						&& read_config_option('auth_cache_enabled') == 'on') {
+						set_auth_cookie($user);
+					}
+
+					/* handle 'force change password' */
+					if ($user['must_change_password'] == 'on' && $auth_method == 1 && $user['password_change'] == 'on') {
+						$_SESSION['sess_change_password'] = true;
+					}
+
+					$user = auth_apply_group_login_opts($user);
+
+					if (user_setting_exists('user_language', $_SESSION['sess_user_id'])) {
+						$_SESSION['sess_user_language'] = read_user_setting('user_language');
+					}
+
+					cacti_log("DEBUG: User '" . $username . "' about to re-direct to preferred login page", false, 'AUTH', POLLER_VERBOSITY_DEBUG);
+
+					auth_login_redirect($user['login_opts']);
 				}
-
-				/* handle 'force change password' */
-				if ($user['must_change_password'] == 'on' && $auth_method == 1 && $user['password_change'] == 'on') {
-					$_SESSION['sess_change_password'] = true;
-				}
-
-			if (db_table_exists('user_auth_group')) {
-				$group_options = db_fetch_cell_prepared('SELECT MAX(login_opts)
-					FROM user_auth_group AS uag
-					INNER JOIN user_auth_group_members AS uagm
-					ON uag.id=uagm.group_id
-					WHERE user_id = ?
-					AND login_opts != 4',
-					array($_SESSION['sess_user_id']));
-
-				if (!empty($group_options)) {
-					$user['login_opts'] = $group_options;
-				}
-			}
-
-			if (user_setting_exists('user_language', $_SESSION['sess_user_id'])) {
-				$_SESSION['sess_user_language'] = read_user_setting('user_language');
-			}
-
-			cacti_log("DEBUG: User '" . $username . "' about to re-direct to preferred login page", false, 'AUTH', POLLER_VERBOSITY_DEBUG);
-
-			auth_login_redirect($user['login_opts']);
 		}
 	} else {
 		$id = db_fetch_cell_prepared('SELECT id
@@ -307,7 +291,7 @@ $selectedTheme = get_selected_theme();
 
 ?>
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
-<html lang='<?php print CACTI_LOCALE;?>'>
+<html lang='<?php print CACTI_LOCALE;?>' dir='<?php print get_locale_direction();?>'>
 <head>
 	<?php html_common_header(api_plugin_hook_function('login_title', __('Login to Cacti')));?>
 	<?php print get_md5_include_css('include/css/auth.css');?>

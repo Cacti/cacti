@@ -113,11 +113,18 @@ case 'save':
 						$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
 						$errors[9] = 9;
 						$continue = false;
+					} elseif (preg_match('/[\x00-\x1f\x7f<>"\'`]/', get_nfilter_request_var($field_name))) {
+						/* a log file name is shown in the log viewer, so keep markup and control characters out of it */
+						$_SESSION['sess_error_fields'][$field_name] = $field_name;
+						$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
+						$errors[36] = 36;
+						$continue = false;
 					}
 				} elseif (get_nfilter_request_var($field_name) != '' && !is_valid_pathname(get_nfilter_request_var($field_name))) {
 					$_SESSION['sess_error_fields'][$field_name] = $field_name;
 					$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
 					$errors[36] = 36;
+					$continue = false;
 				}
 
 				if ($continue) {
@@ -316,6 +323,7 @@ case 'save':
 
 	break;
 case 'send_test':
+	csrf_require_post();
 	email_test();
 	break;
 default:
@@ -521,9 +529,9 @@ default:
 	var smtpPath       = '';
 	var currentTab     = <?php print json_encode($current_tab);?>;
 	var dataCollectors = <?php print json_encode($data_collectors);?>;
-	var permsTitle     = '<?php print __esc('Changing Permission Model Warning');?>';
-	var permsHeader    = '<?php print __esc('Changing Permission Model will alter a users effective Graph permissions.');?>';
-	var permsMessage   = '<?php print __esc('After you change the Graph Permission Model you should audit your Users and User Groups Effective Graph permission to ensure that you still have adequate control of your Graphs.  NOTE: If you want to restrict all Graphs at the Device or Graph Template Graph Permission Model, the default Graph Policy should be set to \'Deny\'.');?>';
+	var permsTitle     = <?php print json_encode(__('Changing Permission Model Warning'));?>;
+	var permsHeader    = <?php print json_encode(__esc('Changing Permission Model will alter a users effective Graph permissions.'));?>;
+	var permsMessage   = <?php print json_encode(__esc('After you change the Graph Permission Model you should audit your Users and User Groups Effective Graph permission to ensure that you still have adequate control of your Graphs.  NOTE: If you want to restrict all Graphs at the Device or Graph Template Graph Permission Model, the default Graph Policy should be set to \'Deny\'.'));?>;
 
 	$(function() {
 		$('.subTab').find('a').on('click', function(event) {
@@ -537,7 +545,7 @@ default:
 			event.preventDefault();
 
 			if (parseInt($('#cron_interval').val()) < parseInt($('#poller_interval').val())) {
-				$('#message_container').html('<div id="message" class="textError messageBox"><?php print __('Poller Interval must be less than Cron Interval');?></div>').show().delay(4000).slideUp('fast', function() {
+				$('#message_container').html('<div id="message" class="textError messageBox">' + <?php print json_encode(__esc('Poller Interval must be less than Cron Interval'));?> + '</div>').show().delay(4000).slideUp('fast', function() {
 					$('#message_container').empty();
 				});
 				return false;
@@ -601,7 +609,7 @@ default:
 				}
 			}).trigger('change');
 		} else if (currentTab == 'mail') {
-			$('#row_settings_email_header div.formHeaderText').append('<div id="emailtest" class="emailtest"><?php print __('Send a Test Email');?></div>');
+			$('#row_settings_email_header div.formHeaderText').append('<div id="emailtest" class="emailtest">' + <?php print json_encode(__esc('Send a Test Email'));?> + '</div>');
 
 			initMail();
 
@@ -610,9 +618,9 @@ default:
 			});
 
 			$('#emailtest').on('click', function() {
-				$.get('settings.php?action=send_test')
+				$.post('settings.php?action=send_test', {__csrf_magic: csrfMagicToken})
 					.done(function(data) {
-						$('body').append('<div id="testmail" title="<?php print __esc('Test Email Results');?>"></div>');
+						$('body').append($('<div id="testmail"></div>').attr('title', <?php print json_encode(__('Test Email Results'));?>));
 						$('#testmail').html(data);
 
 						$('#testmail').dialog({
@@ -675,6 +683,10 @@ default:
 
 			$('#auth_method').on('change', function() {
 				initAuth();
+			});
+
+			$('#basic_auth_logout').on('change', function() {
+				initBasicLogout();
 			});
 
 			$('#ldap_mode').on('change', function() {
@@ -942,6 +954,14 @@ default:
 		}
 	}
 
+	function initBasicLogout() {
+		if ($('#basic_auth_logout').is(':checked')) {
+			$('#row_basic_auth_logout_url').show();
+		} else {
+			$('#row_basic_auth_logout_url').hide();
+		}
+	}
+
 	function initAuth() {
 		switch($('#auth_method').val()) {
 		case '0': // None
@@ -990,6 +1010,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1040,6 +1062,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1091,6 +1115,8 @@ default:
 			$('#row_basic_header').show();
 			$('#row_basic_auth_fail_message').show();
 			$('#row_path_basic_mapfile').show();
+			$('#row_basic_auth_logout').show();
+			initBasicLogout();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1142,6 +1168,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1193,6 +1221,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1246,6 +1276,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();

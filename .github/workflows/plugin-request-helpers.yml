@@ -1,0 +1,101 @@
+name: Plugin request helpers
+
+on:
+  pull_request:
+    branches: [1.2.x]
+    paths:
+      - 'lib/html_utility.php'
+      - 'lib/plugins.php'
+      - 'lib/poller.php'
+      - 'tests/Unit/Plugin/PluginRequestHelpersTest.php'
+      - 'tests/fixtures/Core/PluginRequestHelpers.php'
+      - 'tests/fixtures/plugins/reqprobe/**'
+      - 'tests/integration/PluginRequestHelpersE2eTest.php'
+      - '.github/workflows/plugin-request-helpers.yml'
+  push:
+    branches: [1.2.x]
+    paths:
+      - 'lib/html_utility.php'
+      - 'lib/plugins.php'
+      - 'lib/poller.php'
+      - 'tests/Unit/Plugin/PluginRequestHelpersTest.php'
+      - 'tests/fixtures/Core/PluginRequestHelpers.php'
+      - 'tests/fixtures/plugins/reqprobe/**'
+      - 'tests/integration/PluginRequestHelpersE2eTest.php'
+      - '.github/workflows/plugin-request-helpers.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  helpers:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.4']
+    services:
+      database:
+        # Copied by ci-images.yml on develop; services pull before any step can set a mirror.
+        image: ghcr.io/cacti/ci-images/mariadb:10.11@sha256:7db29378d4fdab73f8123bbc2b48905c90d1a4b00cf848b028f1e81e623257f2
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MYSQL_DATABASE: cacti_request_helpers
+          MYSQL_ROOT_PASSWORD: fixture-password
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pfixture-password"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122 # main (PHP 8.6 stable; after 2.40.0)
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          extensions: pdo_mysql, mbstring, gd, intl, gmp, ldap, sockets, xml, curl, posix, pcntl
+
+      - name: Install test dependencies
+        run: composer install --working-dir=tests --prefer-dist --no-progress --no-interaction
+
+      - name: Seed disposable database
+        env:
+          MYSQL_PWD: fixture-password
+        run: |
+          mysql --protocol=TCP -h 127.0.0.1 -u root cacti_request_helpers < cacti.sql
+          cp include/config.php.dist include/config.php
+          cat >> include/config.php <<'PHP'
+          $database_hostname = '127.0.0.1';
+          $database_default = 'cacti_request_helpers';
+          $database_username = 'root';
+          $database_password = 'fixture-password';
+          $url_path = '/';
+          PHP
+          # PHP variables must reach PHP unchanged.
+          # shellcheck disable=SC2016
+          php -r '
+          require "include/config.php";
+          $db = new PDO("mysql:host=127.0.0.1;dbname=cacti_request_helpers", $database_username, $database_password);
+          $db->prepare("UPDATE version SET cacti = ?")->execute([trim(file_get_contents("include/cacti_version"))]);
+          $db->exec("REPLACE INTO settings (name, value) VALUES (\"install_complete\", \"1\")");
+          '
+
+      - name: Run helper and HTTP tests
+        working-directory: tests
+        env:
+          CACTI_PLUGIN_REQUEST_E2E: '1'
+        run: php vendor/bin/pest --configuration=phpunit.xml Unit/Plugin/PluginRequestHelpersTest.php integration/PluginRequestHelpersE2eTest.php --colors=never

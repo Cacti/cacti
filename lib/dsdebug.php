@@ -205,7 +205,8 @@ function dsdebug_poller_bottom() {
 					boost_process_poller_output($c['datasource']);
 				}
 
-				$real_path = str_replace('<path_rra>', $config['rra_path'], $dtd['data_source_path']);
+				/* the path the poller and RRDtool use, which stays inside the RRA directory */
+				$real_path = get_data_source_path($c['datasource'], true);
 
 				// rrd_folder_writable
 				$info['rrd_folder_writable'] = (is_resource_writable(dirname($real_path) . '/') ? 1 : 0);
@@ -219,7 +220,9 @@ function dsdebug_poller_bottom() {
 				// active
 				$info['active'] = $dtd['active'];
 				// owner
-				if ($config['cacti_server_os'] == 'win32') {
+				if (!file_exists($real_path)) {
+					$info['owner'] = '';
+				} elseif ($config['cacti_server_os'] == 'win32') {
 					$info['owner'] = '<unable to determine on windows>';
 				} else {
 					$o = posix_getpwuid(fileowner($real_path));
@@ -333,10 +336,6 @@ function dsdebug_poller_bottom() {
 							$c['issue'][] = __('Data Source was not polled');
 							$total_issues++;
 						}
-
-						if ($c['issue'] == '') {
-							$c['issue'][] = __('No issues found');
-						}
 					}
 				} else {
 					$c['issue'][] = __('RRDfile not created yet');
@@ -411,3 +410,41 @@ function dsdebug_run_repair($id) {
 	return false;
 }
 
+
+/**
+ * Formats a value of the data source troubleshooter for its table cell. The
+ * value is plain text with one item per line, and it is shortened before it is
+ * escaped, so that its line breaks can become tags that are neither escaped
+ * nor cut in half.
+ *
+ * @param string $value The plain text value.
+ * @param int $length The number of characters shown in the cell.
+ *
+ * @return array The cell contents and its tooltip, both escaped.
+ */
+function dsdebug_format_value($value, $length = 100) {
+	$value = (string) $value;
+	$title = nl2br(html_escape($value), false);
+
+	if (strlen($value) > $length) {
+		$value = substr($value, 0, $length);
+	}
+
+	return array(nl2br(html_escape($value), false), $title);
+}
+
+/**
+ * Returns the text for the repair recommendations of a check that has no
+ * RRDfile mismatch to repair.
+ *
+ * @param array $check The data_debug row, with its info unserialized.
+ *
+ * @return string The text to show.
+ */
+function dsdebug_repair_status($check) {
+	if (!empty($check['done']) || (isset($check['info']['rrd_match']) && $check['info']['rrd_match'] !== '')) {
+		return __('No Repair Recommendations');
+	}
+
+	return __('Waiting on Data Source Check to Complete');
+}

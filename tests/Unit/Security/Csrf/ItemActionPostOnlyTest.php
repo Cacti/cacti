@@ -36,7 +36,8 @@ function guarded_actions() {
         'item_remove_gsv', 'item_remove_dssv',
         'item_moveup_gsv', 'item_moveup_dssv',
         'item_movedown_gsv', 'item_movedown_dssv',
-        'delete_node', 'gt_remove', 'query_remove', 'remove', 'change_leaf',
+        'delete_node', 'create_node', 'rename_node', 'move_node', 'copy_node',
+        'gt_remove', 'query_remove', 'remove', 'change_leaf',
         'moveup', 'movedown',
         'tree_up', 'tree_down', 'move_page_up', 'move_page_down',
         'rrd_add', 'rrd_remove',
@@ -169,4 +170,56 @@ test('the cactiPostAction handler posts the token and refuses another origin', f
     expect($body)->toContain('csrfMagicToken')
         ->and($body)->toContain('__csrf_magic')
         ->and($body)->toContain('Refusing to send a CSRF token to a different origin');
+});
+
+test('no start box add link follows a state changing action by GET', function () {
+	/* html_start_box() prints a string add_text as a plain link, so a guarded
+	   action passed that way is answered with a 405 instead of being posted. */
+	$unconverted = array();
+
+	foreach (item_action_files() as $file) {
+		$flat = preg_replace('/\s+/', ' ', file_get_contents(dirname(__DIR__, 4) . '/' . $file));
+
+		/* the add_text argument follows the alignment: 'center', 'url' or 'center', (cond ? 'url' : '') */
+		if (preg_match('/html_start_box\([^;]*?\'(?:left|center|right)\', \(?(?:[^,;?]*\? )?\'[a-z_]+\.php\?' . guarded_action_pattern() . '/', $flat)) {
+			$unconverted[] = $file;
+		}
+	}
+
+	expect($unconverted)->toBe(array());
+
+	$data_templates = file_get_contents(dirname(__DIR__, 4) . '/data_templates.php');
+	$html           = file_get_contents(dirname(__DIR__, 4) . '/lib/html.php');
+
+	expect($data_templates)->toContain("'post_url' => 'data_templates.php?action=rrd_add&id='")
+		->and($html)->toContain("isset(\$icon['post_url'])")
+		->and($html)->toContain('cactiPostAction');
+});
+
+test('a POST action link is shown in the running page instead of a bare form submit', function () {
+	$js = file_get_contents(dirname(__DIR__, 4) . '/include/layout.js');
+
+	expect($js)->not->toBeFalse();
+
+	/* Both click handlers have to go through the page loader. Handlers redirect
+	   to header=false URLs, which a browser form submit would show as the whole
+	   document with no menu or styles. */
+	expect($js)->toContain('function loadPageUsingPostAction(')
+		->and($js)->toContain('function cactiPostActionClick(')
+		->and($js)->not->toContain('submitPageUsingPost($(this).data(')
+		->and(substr_count($js, 'cactiPostActionClick(this)'))->toBe(2);
+});
+
+test('plugin actions keep a full page navigation so the menu is rebuilt', function () {
+	$plugins = file_get_contents(dirname(__DIR__, 4) . '/plugins.php');
+
+	expect($plugins)->not->toBeFalse();
+
+	preg_match_all('/<a\b[^>]*cactiPostAction[^>]*>/', $plugins, $matches);
+
+	expect($matches[0])->not->toBe(array());
+
+	foreach ($matches[0] as $anchor) {
+		expect($anchor)->toContain("data-full-page='true'");
+	}
 });

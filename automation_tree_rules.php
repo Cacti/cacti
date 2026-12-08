@@ -146,10 +146,12 @@ function automation_tree_rules_form_save() {
 		$save['operator']  = form_input_validate((isset_request_var('operator') ? get_nfilter_request_var('operator') : ''), 'operator', '^[0-9]+$', true, 3);
 		$save['pattern']   = form_input_validate((isset_request_var('pattern') ? get_nfilter_request_var('pattern') : ''), 'pattern', '', true, 3);
 
-		/* Test for SQL injections */
+		/* Test for SQL injections and sensitive credential columns */
 		$field_name = str_replace(array('ht.', 'h.', 'gt.'), '', $save['field']);
 
-		if (!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name)) {
+		if (preg_match('/^(?:(?:ht|h|gt)\.)?[A-Za-z0-9_]+$/', $save['field']) !== 1 ||
+			cacti_automation_is_sensitive_host_field($save['field']) ||
+			(!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name))) {
 			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Tree automation'), MESSAGE_LEVEL_ERROR);
 
 			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Tree automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
@@ -193,12 +195,14 @@ function automation_tree_rules_form_save() {
 
 		if ($save['field'] != AUTOMATION_TREE_ITEM_TYPE_STRING && $save['field'] != '') {
 			$field_name = str_replace(array('ht.', 'h.', 'gt.', 'gl.', 'gtg.'), '', $save['field']);
-			$field_name = preg_replace('/[^a-zA-Z0-9_]/', '', $field_name);
-			if (!db_column_exists('host', $field_name) &&
+
+			if (preg_match('/^(?:(?:ht|h|gt|gl|gtg)\.)?[A-Za-z0-9_]+$/', $save['field']) !== 1 ||
+				cacti_automation_is_sensitive_host_field($save['field']) ||
+				(!db_column_exists('host', $field_name) &&
 				!db_column_exists('host_template', $field_name) &&
 				!db_column_exists('graph_templates', $field_name) &&
 				!db_column_exists('graph_local', $field_name) &&
-				!db_column_exists('graph_templates_graph', $field_name)) {
+				!db_column_exists('graph_templates_graph', $field_name))) {
 				raise_message('field_invalid', __('Invalid Field Name specified for Tree Rule Item.'), MESSAGE_LEVEL_ERROR);
 				header('Location: automation_tree_rules.php?header=false&action=item_edit&id=' . get_request_var('id') . '&item_id=' . get_request_var('item_id') . '&rule_type=' . AUTOMATION_RULE_TYPE_TREE_ACTION);
 				exit;
@@ -248,9 +252,9 @@ function automation_tree_rules_form_actions() {
 			if (get_nfilter_request_var('drp_action') == AUTOMATION_ACTION_TREE_DELETE) { /* DELETE */
 				cacti_log('form_actions DELETE: ' . serialize($selected_items), true, 'AUTOM8 TRACE', POLLER_VERBOSITY_MEDIUM);
 
-				db_execute('DELETE FROM automation_tree_rules WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('DELETE FROM automation_tree_rule_items WHERE ' . array_to_sql_or($selected_items, 'rule_id'));
-				db_execute('DELETE FROM automation_match_rule_items WHERE ' . array_to_sql_or($selected_items, 'rule_id'));
+				db_execute_prepared('DELETE FROM automation_tree_rules WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM automation_tree_rule_items WHERE rule_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM automation_match_rule_items WHERE rule_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 			} elseif (get_nfilter_request_var('drp_action') == AUTOMATION_ACTION_TREE_DUPLICATE) { /* duplicate */
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					cacti_log('form_actions duplicate: ' . $selected_items[$i], true, 'AUTOM8 TRACE', POLLER_VERBOSITY_MEDIUM);
@@ -780,14 +784,14 @@ function automation_tree_rules_edit() {
 			if (automationLeafTypeNew == 3) {
 				var automationLeafTypeButtons = {
 					'Yes': {
-						text: '<?php print __('Yes'); ?>',
+						text: <?php print json_encode(__('Yes')); ?>,
 						id: 'btnAutomationLeafTypeYes',
 						click: function() {
 							applyTreeChange('change_leaf',true);
 						}
 					},
 					'No': {
-						text: '<?php print __('No'); ?>',
+						text: <?php print json_encode(__('No')); ?>,
 						id: 'btnAutomationLeafTypeNo',
 						click: function() {
 							$(this).dialog('close');
@@ -807,13 +811,13 @@ function automation_tree_rules_edit() {
 					}
 				};
 
-				var automationLeafTypeTitle = '<?php print __('Change Leaf Type'); ?>';
+				var automationLeafTypeTitle = <?php print json_encode(__('Change Leaf Type')); ?>;
 				var automationLeafTypeContainer = '<div id="automationLeafTypeContainer" style="display:none">' +
 					'<p style="display:table-cell;overflow:auto"> ' +
-					'<b><?php print __('WARNING:'); ?></b>' +
-					'<?php print __('You are changing the leaf type to "Device" which does not support Graph-based object matching/creation.');?>' +
-					'<?php print __('By changing the leaf type, all invalid rules will be automatically removed and will not be recoverable.');?> <br/><br/>' +
-					'<?php print __('Are you sure you wish to continue?');?>' +
+					'<b>' + <?php print json_encode(__('WARNING:')); ?> + '</b>' +
+					<?php print json_encode(__('You are changing the leaf type to "Device" which does not support Graph-based object matching/creation.')); ?> +
+					<?php print json_encode(__('By changing the leaf type, all invalid rules will be automatically removed and will not be recoverable.')); ?> + ' <br/><br/>' +
+					<?php print json_encode(__('Are you sure you wish to continue?')); ?> +
 					'</p>' +
 					'</div>';
 

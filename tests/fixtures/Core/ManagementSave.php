@@ -38,13 +38,13 @@ function db_fetch_cell_prepared($sql, $params = [], $col_name = '', $log = true,
 	return $row ? ($col_name === '' ? reset($row) : $row[$col_name]) : false;
 }
 function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) {
-	return ($db_conn ?: $GLOBALS['db'])->prepare($sql)->execute($params);
-}
-function db_execute($sql, $log = true, $db_conn = false) {
 	if ($GLOBALS['scenario'] === 'site-delete-failure' && str_starts_with($sql, 'DELETE FROM sites')) {
 		return false;
 	}
 
+	return ($db_conn ?: $GLOBALS['db'])->prepare($sql)->execute($params);
+}
+function db_execute($sql, $log = true, $db_conn = false) {
 	return db_execute_prepared($sql, [], $log, $db_conn);
 }
 function sql_save($data, $table, $key = 'id', $autoinc = true, $db_conn = false) {
@@ -174,11 +174,17 @@ $db->exec('INSERT INTO poller_reindex VALUES (7,1,0)');
 $db->exec('INSERT INTO poller VALUES (2,0,0,0)');
 
 if (str_starts_with($scenario, 'device-')) {
-	foreach (['api_device_save', 'api_device_quick_save', 'api_device_disable_devices', 'api_device_replicate_out'] as $function) {
+	foreach (['api_device_save', 'api_device_quick_save', 'api_device_disable_devices', 'api_device_replicate_out', 'api_device_count_stream'] as $function) {
 		cacti_fixture_source_function($root . '/lib/api_device.php', $function, __NAMESPACE__);
 	}
-	$poller = $scenario === 'device-migrate' ? 2 : 1;
-	$disabled = $scenario === 'device-migrate' || $scenario === 'device-unchanged' ? '' : 'on';
+	cacti_fixture_source_function($root . '/lib/database.php', 'db_in_params', __NAMESPACE__);
+	// A Stream Device moves itself to the Data Collector that receives its data, so a save keeps its Data Collector
+	if ($scenario === 'device-stream') {
+		$db->exec("UPDATE host SET availability_method = '7'");
+		check(api_device_count_stream(array(7, '7', 999, 'x')) === 1 && api_device_count_stream(array()) === 0, 'Stream Devices were miscounted');
+	}
+	$poller = $scenario === 'device-migrate' || $scenario === 'device-stream' ? 2 : 1;
+	$disabled = $scenario === 'device-migrate' || $scenario === 'device-unchanged' || $scenario === 'device-stream' ? '' : 'on';
 	$result = api_device_save(7, 0, 'Device', 'router.example', '', 2, '', '', 161, 500, $disabled, 1, 3, 23, $scenario === 'device-invalid' ? 'invalid-timeout' : 500, 1, '', '', '', '', '', '', 5, 1, $poller);
 	$state = db_fetch_row_prepared('SELECT disabled, status FROM host WHERE id = 7');
 	if ($scenario === 'device-invalid' || $scenario === 'device-save-failure') {
@@ -189,6 +195,8 @@ if (str_starts_with($scenario, 'device-')) {
 		check(db_fetch_cell_prepared('SELECT reindex_method FROM host_snmp_query', [], '', true, $remote) === 2, 'Collector lost query assignments');
 		check(db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_reindex', [], '', true, $remote) === 1, 'Collector lost reindex rows');
 		check(db_fetch_cell_prepared('SELECT poller_id FROM poller_item', [], '', true, $remote) === 2, 'Collector received stale poller items');
+	} elseif ($scenario === 'device-stream') {
+		check($result === 7 && !$replicated && db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = 7') === '1', 'A save moved a Stream Device to another Data Collector');
 	} elseif ($scenario === 'device-unchanged') {
 		check($result === 7 && !$replicated, 'Ordinary save unnecessarily replicated the device');
 	} else {
@@ -213,6 +221,9 @@ if (str_starts_with($scenario, 'device-')) {
 	$db->exec("INSERT INTO sites (id,name) VALUES (1,'Old Site'),(2,'Other Site')");
 	$db->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, graph_tree_id INTEGER, site_id INTEGER, parent INTEGER)');
 	$db->exec('INSERT INTO graph_tree_items VALUES (1,1,1,0),(2,2,1,0),(3,1,2,0),(4,1,0,0)');
+	$db->exec('CREATE TABLE automation_networks (id INTEGER PRIMARY KEY, site_id TEXT)');
+	$db->exec("INSERT INTO automation_networks VALUES (1,'1'),(2,'2')");
+	$db->exec("INSERT INTO host (id, site_id, deleted) VALUES (8,'1','on')");
 	$delete = str_starts_with($scenario, 'site-delete');
 	if ($delete) {
 		$request = ['drp_action' => '1', 'selected_items' => serialize([1])];
@@ -226,8 +237,11 @@ if (str_starts_with($scenario, 'device-')) {
 	if ($scenario === 'site-delete') {
 		check(db_fetch_cell_prepared('SELECT COUNT(*) FROM sites') === 1 && db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_tree_items') === 2, 'Site delete left tree entries or removed unrelated entries');
 		check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 7') === '0' && isset($settings['time_last_change_branch']), 'Site delete left host assignment or tree cache stale');
+		check(db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 8') === '0', 'Site delete left a removed device assigned to the site');
+		check(db_fetch_cell_prepared('SELECT GROUP_CONCAT(site_id) FROM automation_networks ORDER BY id') === '0,2', 'Site delete left discovery assigning devices to the deleted site');
 	} elseif ($scenario === 'site-save-failure' || $scenario === 'site-delete-failure') {
 		check(db_fetch_cell_prepared('SELECT name FROM sites WHERE id = 1') === 'Old Site' && !$settings && !$titles, 'Failed site write changed related state');
+		check(db_fetch_cell_prepared('SELECT GROUP_CONCAT(site_id) FROM automation_networks ORDER BY id') === '1,2' && db_fetch_cell_prepared('SELECT site_id FROM host WHERE id = 8') === '1', 'Failed site write changed discovery or device assignments');
 	} else {
 		check(db_fetch_cell_prepared('SELECT name FROM sites WHERE id = 1') === $request['name'], 'Site rename was not saved');
 	}

@@ -65,7 +65,7 @@ function api_device_remove($device_id) {
 	db_execute_prepared('DELETE FROM poller_item      WHERE host_id = ?', array($device_id));
 	db_execute_prepared('DELETE FROM poller_reindex   WHERE host_id = ?', array($device_id));
 	db_execute_prepared('DELETE FROM graph_tree_items WHERE host_id = ?', array($device_id));
-	db_execute_prepared('DELETE FROM reports_items    WHERE host_id = ?', array($device_id . ':%'));
+	db_execute_prepared('DELETE FROM reports_items    WHERE host_id = ?', [$device_id]);
 	db_execute_prepared('DELETE FROM poller_command   WHERE command LIKE ?', array($device_id . ':%'));
 
 	if ($poller_id > 1) {
@@ -82,6 +82,29 @@ function api_device_remove($device_id) {
 
 	if (cacti_sizeof($graphs)) {
 		api_delete_graphs($graphs, 2);
+	}
+
+	/**
+	 * data sources without a graph are not reached through the graphs, but one
+	 * that a graph on another device still uses is kept (graphs deleted above no
+	 * longer count)
+	 */
+	$data_sources = array_rekey(
+		db_fetch_assoc_prepared('SELECT id
+			FROM data_local
+			WHERE host_id = ?
+			AND id NOT IN (
+				SELECT dtr.local_data_id
+				FROM data_template_rrd AS dtr
+				INNER JOIN graph_templates_item AS gti
+				ON gti.task_item_id = dtr.id
+			)',
+			array($device_id)),
+		'id', 'id'
+	);
+
+	if (cacti_sizeof($data_sources)) {
+		api_data_source_remove_multi($data_sources);
 	}
 
 	api_device_cache_crc_update($poller_id);
@@ -162,7 +185,7 @@ function api_device_purge_deleted_devices() {
 			db_execute_prepared('DELETE FROM poller_item      WHERE host_id = ?', array($d['id']));
 			db_execute_prepared('DELETE FROM poller_reindex   WHERE host_id = ?', array($d['id']));
 			db_execute_prepared('DELETE FROM graph_tree_items WHERE host_id = ?', array($d['id']));
-			db_execute_prepared('DELETE FROM reports_items    WHERE host_id = ?', array($d['id'] . ':%'));
+			db_execute_prepared('DELETE FROM reports_items    WHERE host_id = ?', [$d['id']]);
 			db_execute_prepared('DELETE FROM poller_command   WHERE command LIKE ?', array($d['id'] . ':%'));
 			db_execute_prepared('DELETE FROM data_local       WHERE host_id = ?', array($d['id']));
 			db_execute_prepared('DELETE FROM graph_local      WHERE host_id = ?', array($d['id']));
@@ -241,6 +264,25 @@ function api_device_remove_multi($device_ids, $delete_type = 2) {
 
 		if ($delete_type == 2) {
 			api_delete_graphs($graphs, $delete_type);
+
+			/**
+			 * data sources without a graph are not reached through the graphs, but
+			 * one that a graph on another device still uses is kept
+			 */
+			$data_sources = array_rekey(
+				db_fetch_assoc('SELECT id
+					FROM data_local
+					WHERE host_id IN (' . $devices_to_delete . ')
+					AND id NOT IN (
+						SELECT dtr.local_data_id
+						FROM data_template_rrd AS dtr
+						INNER JOIN graph_templates_item AS gti
+						ON gti.task_item_id = dtr.id
+					)'),
+				'id', 'id'
+			);
+
+			api_data_source_remove_multi($data_sources);
 		} else {
 			api_data_source_disable_multi($data_sources);
 
@@ -364,19 +406,32 @@ function api_device_enable_devices($device_ids) {
 		 * Only reprime poller cache if empty this allows support for pre 1.2.16
 		 * enable behavior.
 		 */
-		if (!cacti_sizeof($poller_cache)) {
+		if ((int) $poller_cache === 0) {
 			/* update poller cache */
 			$data_sources = db_fetch_assoc_prepared('SELECT id
 				FROM data_local
 				WHERE host_id = ?',
 				array($device_id));
 
-			$poller_items = $local_data_ids = array();
+			$poller_items   = [];
+			$local_data_ids = [];
 
 			if (cacti_sizeof($data_sources)) {
 				foreach ($data_sources as $data_source) {
 					$local_data_ids[] = $data_source['id'];
-					$poller_items     = array_merge($poller_items, update_poller_cache($data_source['id']));
+					$items            = update_poller_cache($data_source['id']);
+
+					if (cacti_sizeof($items)) {
+						foreach ($items as $item) {
+							$poller_items[] = $item;
+						}
+					}
+
+					if (cacti_sizeof($local_data_ids) >= 500) {
+						poller_update_poller_cache_from_buffer($local_data_ids, $poller_items, $poller_id);
+						$poller_items   = [];
+						$local_data_ids = [];
+					}
 				}
 			}
 
@@ -417,10 +472,17 @@ function api_device_change_options($device_ids, $post) {
 	$poller_ids      = array();
 	$raised          = array();
 
+	$stream_kept = 0;
+
 	foreach ($device_ids as $device_id) {
 		foreach ($fields_host_edit as $field_name => $field_array) {
 			if (isset($post["t_$field_name"])) {
-				if ($field_name == 'poller_id') {
+				if ($field_name == 'poller_id' && api_device_is_stream($device_id)) {
+					// A Stream Device moves itself to the Data Collector that receives its data
+					$stream_kept++;
+
+					continue;
+				} elseif ($field_name == 'poller_id') {
 					$old_poller = db_fetch_cell_prepared('SELECT poller_id
 						FROM host
 						WHERE id = ?',
@@ -476,6 +538,45 @@ function api_device_change_options($device_ids, $post) {
 
 		push_out_host($device_id);
 	}
+
+	if ($stream_kept > 0) {
+		raise_message('stream_poller_kept', __('%d Stream Device(s) kept their Data Collector.  A Stream Device moves itself to the Data Collector that receives its data.', $stream_kept), MESSAGE_LEVEL_WARN);
+	}
+}
+
+/**
+ * Tells whether a Device is a Stream Device.  A Stream receiver feeds it,
+ * so it belongs to the Data Collector that receives its data, and the Stream
+ * plugin moves it when that changes.
+ *
+ * @param int $device_id The id of the Device.
+ *
+ * @return bool True for a Stream Device.
+ */
+function api_device_is_stream($device_id) {
+	return db_fetch_cell_prepared('SELECT availability_method
+		FROM host
+		WHERE id = ?',
+		array($device_id)) == AVAIL_STREAM;
+}
+
+/**
+ * Count the Stream Devices among a set of Devices.
+ *
+ * @param array $device_ids The ids of the Devices.
+ *
+ * @return int The number of Stream Devices.
+ */
+function api_device_count_stream($device_ids) {
+	list($in, $params) = db_in_params($device_ids);
+
+	if ($in === '') {
+		return 0;
+	}
+
+	$params[] = AVAIL_STREAM;
+
+	return (int) db_fetch_cell_prepared("SELECT COUNT(*) FROM host WHERE id IN ($in) AND availability_method = ?", $params);
 }
 
 /**
@@ -784,7 +885,8 @@ function api_device_replicate_out($device_id, $poller_id = 1) {
 		array($device_id));
 
 	if ($poller_id > 1) {
-		replicate_table_to_poller($rcnn_id, $data, 'poller_item', $poller_id);
+		// keep the Remote Data Collector's own poll schedule for existing items
+		replicate_table_to_poller($rcnn_id, $data, 'poller_item', array('rrd_next_step'));
 	}
 
 	$data = db_fetch_assoc_prepared('SELECT h.*
@@ -977,6 +1079,16 @@ function api_device_save($id, $device_template_id, $description, $hostname, $snm
 			FROM host
 			WHERE id = ?',
 			array($id));
+
+		// A Stream Device moves itself to the Data Collector that receives its data
+		$previous_method = db_fetch_cell_prepared('SELECT availability_method
+			FROM host
+			WHERE id = ?',
+			array($id));
+
+		if ($previous_method == AVAIL_STREAM) {
+			$poller_id = $previous_poller;
+		}
 	} else {
 		$previous_poller       = 0;
 		$previous_snmp_version = 0;
@@ -1003,6 +1115,10 @@ function api_device_save($id, $device_template_id, $description, $hostname, $snm
 
 	$save['description']          = form_input_validate($description, 'description', '', false, 3);
 	$save['hostname']             = form_input_validate(trim($hostname), 'hostname', '', false, 3);
+	if ($save['hostname'] !== '' && ($save['hostname'][0] === '-' || preg_match('/[\x00-\x1f\x7f\s]/', $save['hostname']))) {
+		raise_message(3);
+		$_SESSION['sess_error_fields']['hostname'] = 'hostname';
+	}
 	$save['notes']                = form_input_validate($notes, 'notes', '', true, 3);
 	$save['location']             = form_input_validate($location, 'location', '', true, 3);
 
@@ -1400,10 +1516,11 @@ function api_device_update_host_template($device_id, $device_template_id) {
 			WHERE htg.host_template_id = ?
 		) AS result
 		ON hg.graph_template_id=result.gtid
-		WHERE gt.id NOT IN (SELECT graph_template_id FROM snmp_query_graph)
+		WHERE hg.host_id = ?
+		AND gt.id NOT IN (SELECT graph_template_id FROM snmp_query_graph)
 	    HAVING gtid IS NULL
 	    ORDER BY gt.name',
-	    array($device_id, $device_template_id)
+	    [$device_id, $device_template_id, $device_id]
 	);
 
 	if (cacti_sizeof($unused_graph_templates)) {
@@ -1555,7 +1672,11 @@ function api_device_ping_device($device_id, $from_remote = false) {
 		$results = call_remote_data_collector($host['poller_id'], $url);
 
 		if ($results != '') {
-			print $results;
+			/* The reply is markup built by another host from device supplied
+			 * strings, so it is shown as text with its line breaks kept. */
+			$results = preg_replace('/<br\s*\/?\s*>\R?/i', PHP_EOL, (string) $results);
+
+			print nl2br(html_escape(strip_tags($results)));
 		} else {
 			print __('ERROR: Failed to connect to remote collector.');
 		}
@@ -1587,7 +1708,7 @@ function api_device_ping_device($device_id, $from_remote = false) {
 			if ($session === false || $snmp_error != '') {
 				print "<span class='hostDown'>" . __('Session') . ' ' . __('SNMP error');
 				if ($snmp_error != '') {
-					print " - $snmp_error";
+					print ' - ' . html_escape($snmp_error);
 				}
 				print '</span>';
 			} else {
@@ -1595,7 +1716,7 @@ function api_device_ping_device($device_id, $from_remote = false) {
 				if ($snmp_system === false || $snmp_system == 'U' || $snmp_error != '') {
 					print "<span class='hostDown'>" . __('System') . ' ' . __('SNMP error');
 					if ($snmp_error != '') {
-						print " - $snmp_error";
+						print ' - ' . html_escape($snmp_error);
 					}
 					print '</span>';
 				} else {
@@ -1616,7 +1737,7 @@ function api_device_ping_device($device_id, $from_remote = false) {
 
 						print "<span class='hostDown'>" . __('Host') . ' ' .  __('SNMP error');
 						if ($snmp_error != '') {
-							print " - $snmp_error";
+							print ' - ' . html_escape($snmp_error);
 						}
 						print '</span>';
 					} else {
@@ -1624,7 +1745,7 @@ function api_device_ping_device($device_id, $from_remote = false) {
 						$snmp_location   = cacti_snmp_session_get($session, '.1.3.6.1.2.1.1.6.0');
 						$snmp_contact    = cacti_snmp_session_get($session, '.1.3.6.1.2.1.1.4.0');
 
-						print '<strong>' . __('System:') . '</strong> ' . html_split_string($snmp_system) . '<br>';
+						print '<strong>' . __('System:') . '</strong> ' . html_split_string(html_escape($snmp_system)) . '<br>';
 
 						if ($snmp_uptime === false) {
 							$snmp_uptime = 'U';
@@ -1639,9 +1760,9 @@ function api_device_ping_device($device_id, $from_remote = false) {
 							print '<strong>' . __('Uptime:') . "</strong> $snmp_uptime";
 							print '&nbsp;(' . $days . __('days') . ', ' . $hours . __('hours') . ', ' . $minutes . __('minutes') . ')<br>';
 						}
-						print '<strong>' . __('Hostname:') . "</strong> $snmp_hostname<br>";
-						print '<strong>' . __('Location:') . "</strong> $snmp_location<br>";
-						print '<strong>' . __('Contact:') . "</strong> $snmp_contact<br>";
+						print '<strong>' . __('Hostname:') . '</strong> ' . html_escape($snmp_hostname) . '<br>';
+						print '<strong>' . __('Location:') . '</strong> ' . html_escape($snmp_location) . '<br>';
+						print '<strong>' . __('Contact:') . '</strong> ' . html_escape($snmp_contact) . '<br>';
 					}
 
 				}

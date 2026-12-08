@@ -98,9 +98,14 @@ Cacti CHANGELOG
 -security#8450: Harden - Bound Script Server requests, contain script failures, and validate poller script arguments
 -security#8723: Harden - Do not write stored passwords and tokens into settings pages
 -security#8728: Harden - Validate installer wizard state, theme and step requests, and escape installer output; omit configuration values and database error details from installer diagnostics
+-security#9017: Harden - Fail closed in tree, branch, site, realm, realtime, report, graph source, automation field and disabled plugin access checks; log a rejected LDAP search account as critical and notify the administrator instead of counting it toward the user's lockout
+-security#9101: Harden - Hide trees that are not published from the tree content pane, as the tree navigation already does
+-issue#9351: Remove the SNMP input data cacti.sql shipped for data templates it does not include, which a data template created later with the same id inherited and Export Templates then referenced without defining, and clean it from existing installs on upgrade
+-issue#9351: Apply the session SQL mode and time zone to the connection db_connect_real() opens, so a remote Data Collector's connection to the main server is no longer left in strict mode
 -issue#2815: Render empty known query fields as blank graph text without changing suggested-value fallback
 -issue#3698: Record each registered background process's database connection, and end that connection when the process is killed for a timeout or found to have exited, so its statement stops running and its locks are released
 -issue#4311: Point a CDEF's DEF names (such as a,b,-) in an aggregate graph at each member graph's own data sources, and at their totals in a totalling item, instead of the first member's
+-issue#5454: List each orphaned graph once, including graphs whose graph item refers to a missing data source
 -issue#5679: Attempt SNMP in Ping-OR-SNMP availability checks when ping fails
 -issue#6609: Return a controlled empty export when RRDtool XPORT omits metadata
 -issue#6684: Prevent VDEF-backed aggregate graph items from being emitted as XPORT data sources
@@ -230,6 +235,7 @@ Cacti CHANGELOG
 -issue#8581: Log the missing-RRD-file permission-assignment notice at medium poller verbosity instead of always
 -issue#8581: Bound Boost archive draining, isolate RRD failures, and make cleanup predictable
 -issue#8584: Only add the theme search filter icon when the filter input is visible
+-issue#8591: Keep a nested command substitution intact when a field follows it, and log and skip a script data source whose input string cannot be substituted safely
 -issue#8596: Discard stray output from Script Server functions and keep each response on one line
 -issue#8596: Keep device credentials out of cmd.php recache log messages
 -issue#8596: Keep host CPU and partition query values on one output line
@@ -243,6 +249,7 @@ Cacti CHANGELOG
 -issue#8646: Count Cacti Stats logins once per poller interval and list a twice-mounted filesystem once
 -issue#8646: Return U from the MikroTik, FortiGate and apcupsd scripts when their device, plugin table or row is missing, and poll FortiGate devices with the SNMP retries
 -issue#8650: Preserve aggregate rebuilds on failure, retain member order and percentile settings, and bound repeated member and CDEF queries
+-issue#8652: Keep quoted Windows data query paths intact and reject unsupported paths before running or caching them
 -issue#8656: Preserve Windows Script Server paths when rebuilding the poller cache and validate the final sanitized path
 -issue#8665: DSStats reads each RRDtool response to its status line so data source names containing OK no longer misattribute statistics
 -issue#8665: DSStats reads period statistics from the finest RRA that covers the period, writes in full batches, no longer repeats the daily pass for one thread, and waits for RRDtool without spinning
@@ -250,6 +257,10 @@ Cacti CHANGELOG
 -issue#8684: Harden the Card API controller (include/js/cards.js): discard refresh/resize responses superseded by a newer request for the same card, wait for the host to confirm a card removal before dropping it and persisting the layout, skip adding a card id already on the grid, and keep keyboard focus on the revealed expand/collapse button
 -issue#8689: Register the database session save handler as a SessionHandlerInterface object to resolve the PHP 8.4 deprecation of individual session_set_save_handler() callbacks
 -issue#8689: Return the number of expired sessions deleted from the database session handler gc() so session_gc() reports actual deletions
+-issue#8693: Keep the Card API widget helpers in lib/html.php from failing or emitting nan on unknown (U), empty, non-numeric or non-finite values, and draw no gauge arc at 0%
+-issue#8694: Defer a Card API card refresh until an in-flight grow or shrink settles so the refresh no longer reverts the resize
+-issue#8695: Target Card API drops by row start so a taller card no longer captures a drop in a later row, and bind the add-card control once so a re-initialised grid receives added cards
+-issue#8695: Keep a dragged Card API card in the drop row calculation so a card alone in its row no longer jumps up a row while it is dragged
 -issue#8697: Correct the Dark theme session message dialog action buttons (Ok/Pause) to the theme's #31442b primary-action green, and style the Modern theme User Language selectmenu so the closed control matches the other dropdowns
 -issue#8700: Preserve a Card API card's live expand/collapse state when its refresh or resize response lands (include/js/cards.js replaceCard), so toggling a card while a refresh is in flight is no longer reverted
 -issue#8701: Match the language selectmenu (the jQuery UI dropdown rendered by the custom languageselect widget) to each theme's select2 controls - restore the 6px border-radius squared off by .ui-corner-all and apply the themed gradient/transparent background and open-state colours - in the classic, dark, deepness, midwinter, paper-plane, paw and sunrise themes
@@ -269,8 +280,15 @@ Cacti CHANGELOG
 -issue#8777: Report a failed session cleanup from the session garbage collector
 -issue#8777: Check the sibling element before adding the theme filter search icon
 -issue#8777: Escape the graph id in the graph drilldown container id
+-issue#8778: Copy the permissions and realms of the source group when copying a user group
+-issue#8779: Reset cached user permissions after granting access with cli/add_perms.php
+-issue#8780: Clear cached row counts when user or group permissions change
+-issue#8780: Preserve direct user permissions on a remote collector when the source read fails
 -issue#8783: Keep the scripts and resource files shipped with Cacti when the installer imports the bundled device template packages, whose embedded copies can be older and would undo fixes such as the bound queries in the MikroTik scripts
 -issue#8802: Fix Cisco HSRP discovery and polling for interface/group indexes
+-issue#8805: Print U from query_host_partitions.php when the size get fails instead of throwing a TypeError on PHP 8
+-issue#8807: Quote the PHP binary in the host MIB CPU and partition script queries so a path with spaces runs
+-issue#8808: Report a 0 ms reply in ping.pl, stop unix_processes.pl counting its own pipeline, match only the user column in unix_users.pl, and print U from loadavg_multi.pl when uptime cannot be parsed
 -issue#8814: Show -n, the short option the parser accepts, for --number in the removespikes usage line
 -issue#8815: Escape stored names, log lines and tab titles for their output context in the aggregate migrate notice, graph thumbnails, data source repair steps, installer log, automation SNMP options, tree breadcrumb and tab overflow menu
 -issue#8817: Keep custom data source paths to a single RRDtool argument, mask credential fields in logged validation errors, report LDAP login failures without the server error text, and neutralise formulas in the discovery and color exports
@@ -278,8 +296,65 @@ Cacti CHANGELOG
 -issue#8825: Quote RRDtool arguments in a form RRDtool's command parser reads as one argument, escape RRDtool output in the graph debug and properties views, keep device credentials out of titles and graph text, and restrict the RRA restructure tool to RRD files inside the RRA directory
 -issue#8839: Use non-backtracking Log Viewer regex search: supports grouping, alternatives, character classes, anchors, and basic quantifiers; unsupported PCRE constructs are treated as literal text.
 -issue#8853: Run Log Viewer regex searches through PCRE under a match limit instead of stepping every byte in PHP, keeping the NFA for lines that reach the limit
+-issue#8859: Harmonize the MikroTik script server data collection scripts with the MikroTik plugin so they return U when there is no data, read the plugin RouterOS 7 health sensors when present, and validate every requested column
+-issue#8861: Do not flag a data source as an orphan while the device still reports its index, and clear that state on re-index
+-issue#8863: Clear a deleted site from removed devices and discovery networks, and count only current devices in the Sites list
+-issue#8865: Keep the list of sortable columns per script so the action or tab of a request cannot select it, sort on the page's default column until a table header has listed the others, rebuild stored list sorts without columns that are not listed, and do not sort by columns named like credentials
+-issue#8865: Check report ownership on the report item edit and save paths and on the bulk action confirmation list, tree access in the graph view and tree management node loaders, and graph permission before the realtime poller starts
+-issue#8865: Require the Settings permission for a data collector's remote database fields, connection test and Full Sync, require POST to remove user and group permission rows, and limit the group list sort to displayed columns
+-issue#8865: Escape data query, template and device names in report output, the automation tree-rule preview, the discovery email, the New Graphs table and the import preview, and bind or quote them in the discovery duplicate check, the New Graphs pivot and the RRD Cleaner rescan
+-issue#8865: Keep RRDfile maintenance to files below the RRA directory, remove queue entries it will not act on so the purge ends, and encode log file names in the log viewer while refusing markup and control characters in the log path settings
+-issue#8865: Return one login failure message for local accounts, keep unknown accounts out of the forced password change check, use Builtin authentication on the request that migrates the removed No Authentication method, rehash only the authenticated account, and match the unknown-user password check to the current hash cost
+-issue#8867: On Windows, remove embedded double quotes from command arguments and double trailing backslashes so each value stays one argument
+-issue#8894: Require POST for the remaining device, tree, external link and report actions that change data: device re-index, data query and graph template changes, device debug and poller cache refresh, tree sorting, locking and node edits, external link deletion, and report send and item reordering
+-issue#8894: Require POST for the data query reload and saved defaults on the New Graphs page, color template and automation SNMP option reordering, the Data Source Troubleshooter Run All action, the test email, and user domain bulk actions
+-issue#8895: Encode the SNMP system strings and error text in the device test pane, and show the reply relayed from a remote data collector as text
+-issue#8895: Refuse a remote data collector whose address is loopback, link-local or otherwise reserved, and connect to the address that was checked
+-issue#8895: Apply the Remote Agent timeout to HTTPS requests, do not follow redirects from a remote data collector, treat an error status or an oversized reply as a failed request, and draw a relayed graph only for an existing enabled user
+-issue#8895: Check a graph item's text alignment where the RRDtool command is built, so a value stored by a template import is covered
+-issue#8895: Search only data query field names made of identifier characters in the automation rule preview filter
+-issue#8895: End the user's other database-backed sessions when the user chooses to log out everywhere
+-issue#8895: Refuse a Package that decompresses past 64 MB before the import reads it
+-issue#8895: Convert report graphs from PNG to JPEG or GIF in memory instead of through a scratch file in the temporary directory
+-issue#8895: Return U from the ping, logged in users and Linux memory data input scripts when the argument is refused, and refuse a ping host that starts with a hyphen
+-issue#8896: Recheck a Web Basic Authentication session against the identity passed by the web server on each request, and prefer REMOTE_USER over PHP_AUTH_USER; set $auth_basic_allow_php_auth_user = false in include/config.php to never use PHP_AUTH_USER
+-issue#8899: Build graph images with DOM attribute calls, sanitize the SpikeKill result, breadcrumb trail and session message header, and only parse a loaded page that was requested from the Cacti origin
+-issue#8899: Pass the Nth Percentile, Summation and data cells of the graph data export through the CSV cell guard and take the SpikeKill dump and backup file suffix from the system random source
+-issue#8899: Ignore disabled groups when checking at login whether an account has any access
+-issue#8899: Read the guest view flags from the group instead of the group membership row when checking at login whether an account has any access
+-issue#8903: Parse --site-id in add_tree.php and save the site of a site node; describe the already-associated error in the add_data_query.php help; correct the spelling of Sunday in the Re-Index All Device Schedule option
+-issue#8922: Stop priming discovery addresses at the first failed insert, log the failure and end the run, so a network that fills the automation_ips MEMORY table is no longer scanned in part without an error
+-issue#8924: Fix broken core gettext domains, English source HTML/plural/typo defects, false php-format flags, and refresh locales/po/cacti.pot
+-issue#8952: Draw a stored zero in text, path and font fields instead of replacing it with the field default
+-issue#8965: Stop Remote Data Collectors pushing every poller_item row back to the main database each polling cycle, and keep each Remote Data Collector's rrd_next_step schedule when the main server replicates poller_item to it
+-issue#9010: Match device descriptions and IP addresses exactly by default in remove_device.php, use --regex for regular expressions, and require --id when an exact description or IP matches more than one device
+-issue#9018: Scope tree sibling renumbering to the tree, check tree permissions in the tree loader, keep filtered tree graph lists to the chosen templates, and fix device, graph, template and aggregate cleanup queries
+-issue#9021: Restore regular expression matching for automation device rules and harden automation discovery, DNS lookups, schedules and reports
+-issue#9041: Isolate browser test containers from the checkout and verify the poller certificate in Compose
+-issue#9045: Allow mass changes to the bulk walk size
+-issue#9058: Push device values into host fields that a data template marks 'Use Per-Data Source Value' but leaves empty, so Ping Host no longer polls with an empty address
+-issue#9078: Skip only the reserved file names when a plugin registers a realm, so the package plugin's other pages keep their realm
+-issue#9085: Do not save a file path setting that fails the path name check
+-issue#9090: Report a plugin realm file name collision once a day instead of on every request and poller process, and remove reserved file names from stored plugin realms
+-issue#9094: Acknowledge the re-index request when the SNMP agent reports a data query's index table is empty, so the poller no longer re-runs it every cycle
+-issue#9108: Bind values in non-prepared core queries for data source deletes, Boost locks, CLI scripts, bulk actions and poller maintenance
+-issue#9128: Print cacti_log output only under the CLI and escape the graph title font size attribute
+-issue#9137: Treat only numeric column types as numbers in sql_save(), so an enum column whose values include a word such as double (for example a plugin panel height of normal, double or triple) saves its value instead of logging an invalid value and storing an empty string
+-issue#9150: Process a login that arrives without the session cookie instead of refusing it with a 403
+-issue#9155: Let only one process register a task: convert the processes table to InnoDB with a unique task key when a process registers, and remove rows for processes that are no longer running
+-issue#9265: Show the locked message on the sign-in form instead of a blank page when a locked local user signs in
+-issue#9266: Return refused report actions to the reports page instead of a missing reports.php
+-issue#9268: Apply the Automation Networks bulk actions to the selected discovery ranges
+-issue#9269: Remove the data sources that have no graph when a device is deleted with its graphs and data sources, but keep one that a graph on another device still uses
+-issue#9270: Show the exact XML when a template export is output to the browser so it can be imported again
+-issue#9288: Pass one URI to ldap_connect() for each LDAP Server(s) entry, keeping a URI or port the entry names and never sending SSL in cleartext; close LDAP connections on every return, guard false LDAP results, read Getcn() attributes by their lower-case keys and pass the LDAP timeouts as integers
+-issue#9344: Fix the user domain sort and page links, the user Groups tab form, the group settings tab, the group settings left after removing a group, the Preview View default view and the password-change prompt, edit a missing domain or group as new, and refuse a profile setting update or reset that names its setting with a list
+-issue#9352: Accept RRD updates sent through a write-only pipe, so realtime graphs stop logging "RRDtool did not acknowledge the update" and poller_output_empty.php no longer loops without draining poller_output
+-issue#9357: Note that translated strings formatted with arguments must now use %% for a literal percent sign instead of %%%, which requires Cacti 1.2.32 or later; plugins using %% in such strings should declare compat >= 1.2.32
+-issue#9413: Ignore disabled User Groups when choosing the page a user lands on after signing in, and correct the Restrictive Graph Permission Method help text
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
+-issue: Show the spike-removal Variance percentage with a single percent sign; the translatable text used %%%, so PHP 8 sprintf() stopped with an unknown format specifier error
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
 -feature#7364: Allow Users to Choose to Hide Graph Template on Site Trees
 -feature#7388: Allow admin to pass CSV file to change device script for bulk changes
@@ -310,6 +385,18 @@ Cacti CHANGELOG
 -feature#8743: Allow users to keep graph action icons visible beside graphs
 -feature#8858: Update bundled DOMPurify to 3.4.18
 -feature#8858: Update bundled billboard.js to 4.1.5
+-feature#8950: Add 15 African locales (af-ZA, am-ET, ar-EG, ar-MA, fr-MA, fr-SN, ha-NG, ig-NG, mg-MG, rw-RW, so-SO, sw-KE, xh-ZA, yo-NG, zu-ZA)
+-feature#9068: Update bundled DOMPurify to 3.5.0
+-feature#9068: Update bundled select2 to 4.2.0
+-feature#9087: Add card_sparkline() to the Card API, an inline SVG trend line for card bodies styled by include/css/card-widgets.css
+-feature#9096: Add an optional Single Logout (SLO) redirect for Web Basic Authentication, with settings to show Logout and set the SLO URL
+-feature#9098: Add a Data Type column and filter to the Data Sources list
+-feature#9106: Add plugin helpers for bound IN lists, batched prepared inserts, settings shared between processes, realm checks, POST detection, sort column lists and running a program from an argument list, with db_in_clause() and db_like_escape() from develop
+-feature#9322: Add card_distribution(), card_tiles(), card_minibar(), card_pill(), card_donut(), card_ring(), card_boxplot(), card_columns(), card_multiline() and card_waffle() to the Card API, gauge ticks and a stat change indicator, and keep the card widget helpers byte-identical across 1.2.x and develop, backporting html_escape_attr() from develop for their attributes
+-feature#9351: Include the php-mqtt/client library, as develop does, so plugins such as Data Streams can subscribe to MQTT brokers
+-feature#9351: Support Stream devices and data sources that have no poller items: add the Stream data input types and the Stream Device availability method, mark the Stream Data input methods as system data input methods, let Boost resolve, retry and recover Stream data sources from the data source, include them in DSStats, and stop poller.php and cmd.php from pinging Stream devices
+-feature#9351: Let Stream devices move themselves to the Data Collector that receives their data: lock the Poller Association of an existing Stream device on the Device edit page and in api_device_save(), and leave the Data Collector of Stream devices alone in the Change Device Settings action
+-feature#9416: Apply the User Settings tab of a User Group to members who may not keep custom User Settings
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting

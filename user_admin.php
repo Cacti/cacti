@@ -56,6 +56,7 @@ if (isset_request_var('update_policy')) {
 
 		break;
 	case 'perm_remove':
+		csrf_require_post();
 		perm_remove();
 
 		break;
@@ -68,7 +69,7 @@ if (isset_request_var('update_policy')) {
 	case 'checkpass':
 		$error = secpass_check_pass(get_nfilter_request_var('password'));
 
-		if ($error == '') {
+		if ($error != '') {
 			print $error;
 		} else {
 			print 'ok';
@@ -875,7 +876,7 @@ function graph_perms_edit($tab, $header_label) {
 			<td>
 				<input type='submit' class='ui-button ui-corner-all ui-widget' name='update_policy' value='<?php print __esc('Update');?>'>
 				<input type='hidden' name='tab' value='<?php print $tab;?>'>
-				<input type='hidden' name='id' value='<?php print get_request_var('id');?>'>
+				<input type='hidden' name='id' value='<?php print get_filter_request_var('id');?>'>
 				<input type='hidden' name='update_policy' value='1'>
 			</td>
 			</tr></table></td>
@@ -1087,7 +1088,7 @@ function graph_perms_edit($tab, $header_label) {
 
 		$nav = html_nav_bar('user_admin.php?action=user_edit&tab=permsgr&id=' . get_request_var('id'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Groups'), 'page', 'main');
 
-		form_start('user_admin.php?tab=permsd&id=' . get_request_var('id'), 'chk');
+		form_start('user_admin.php?tab=permsgr&id=' . get_request_var('id'), 'chk');
 
 		print $nav;
 
@@ -1991,7 +1992,7 @@ function user_edit() {
 		foreach (array_keys($tabs) as $tab_short_name) {
 			print "<li class='subTab'><a class='tab" . (($tab_short_name == $current_tab) ? " selected'" : "'") .
 				" href='" . html_escape($config['url_path'] .
-				'user_admin.php?action=user_edit&id=' . get_request_var('id') .
+				'user_admin.php?action=user_edit&id=' . get_filter_request_var('id') .
 				'&tab=' . $tab_short_name) .
 				"'>" . $tabs[$tab_short_name] . "</a></li>";
 
@@ -2043,12 +2044,12 @@ function user_edit() {
 				$('#passconfirm').remove();
 			} else if ($('#password').val().length < minChars) {
 				$('#pass').remove();
-				$('#password').after('<span id="pass"><i class="badpassword fa fa-times"></i><span style="padding-left:4px;"><?php print __('Password Too Short')?></span></span>');
+				$('#password').after('<span id="pass"><i class="badpassword fa fa-times"></i><span style="padding-left:4px;">' + <?php print json_encode(__esc('Password Too Short'));?> + '</span></span>');
 			} else {
 				$.post('user_admin.php?action=checkpass', { password: $('#password').val(), password_confirm: $('#password_confirm').val(), __csrf_magic: csrfMagicToken } ).done(function(data) {
 					if (data == 'ok') {
 						$('#pass').remove();
-						$('#password').after('<span id="pass"><i class="goodpassword fa fa-check"></i><span style="padding-left:4px;"><?php print __('Password Validation Passes');?></span></span>');
+						$('#password').after('<span id="pass"><i class="goodpassword fa fa-check"></i><span style="padding-left:4px;">' + <?php print json_encode(__esc('Password Validation Passes'));?> + '</span></span>');
 						checkPasswordConfirm();
 					} else {
 						$('#pass').remove();
@@ -2062,10 +2063,10 @@ function user_edit() {
 			if ($('#password_confirm').val().length > 0) {
 				if ($('#password').val() != $('#password_confirm').val()) {
 					$('#passconfirm').remove();
-					$('#password_confirm').after('<span id="passconfirm"><i class="badpassword fa fa-times"></i><span style="padding-left:4px;"><?php print __('Passwords do Not Match');?></span></span>');
+					$('#password_confirm').after('<span id="passconfirm"><i class="badpassword fa fa-times"></i><span style="padding-left:4px;">' + <?php print json_encode(__esc('Passwords do Not Match'));?> + '</span></span>');
 				} else {
 					$('#passconfirm').remove();
-					$('#password_confirm').after('<span id="passconfirm"><i class="goodpassword fa fa-check"></i><span style="padding-left:4px;"><?php print __('Passwords Match');?></span></span>');
+					$('#password_confirm').after('<span id="passconfirm"><i class="goodpassword fa fa-check"></i><span style="padding-left:4px;">' + <?php print json_encode(__esc('Passwords Match'));?> + '</span></span>');
 				}
 			} else {
 				$('#passconfirm').remove();

@@ -123,7 +123,13 @@ function form_save() {
 		$debug_data = import_xml_data($xml_data, $import_as_new, $profile_id, $remove_orphans, $replace_svalues, $import_hashes);
 
 		if (!$preview_only) {
-			raise_message('import_success', __('The Template Import Succeeded.'), MESSAGE_LEVEL_INFO);
+			if ($debug_data === false) {
+				cacti_log(sprintf('ERROR: Import failed for XML file %s!', $_FILES['import_file']['name']), false, 'IMPORT');
+
+				raise_message('import_fail', __('The Template Import Failed.  See the cacti.log for more information.'), MESSAGE_LEVEL_ERROR);
+			} else {
+				raise_message('import_success', __('The Template Import Succeeded.'), MESSAGE_LEVEL_INFO);
+			}
 
 			header('Location: templates_import.php');
 		} elseif ($debug_data !== false && cacti_sizeof($debug_data)) {
@@ -148,7 +154,7 @@ function form_save() {
 				}
 			}
 
-			raise_message_javascript(__('Error in Template', 'package'), __('The Template XML file "%s" validation failed', $_FILES['import_file']['name']), __('See the cacti.log for more information, and review the XML file for proper syntax.  The error details are shown below.<br><br><b>Errors:</b><br>%s', $message_text));
+			raise_message_javascript(__('Error in Template'), __('The Template XML file "%s" validation failed', $_FILES['import_file']['name']), __('See the cacti.log for more information, and review the XML file for proper syntax.  The error details are shown below.<br><br><b>Errors:</b><br>%s', $message_text));
 		}
 	}
 }
@@ -206,7 +212,7 @@ function prepare_template_display(&$import_info) {
 				unset($vals['type']);
 
 				if (isset($vals['dep'])) {
-					$template[$hash]['deps'] = $vals['dep'];
+					$templates[$hash]['deps'] = $vals['dep'];
 				}
 
 				if (cacti_sizeof($vals)) {
@@ -370,11 +376,11 @@ function display_template_data(&$templates) {
 				}
 
 				if (cacti_sizeof($diff_array)) {
-					$diff_details .= __('Differences', 'package') . '<br>' . implode('<br>', $diff_array);
+					$diff_details .= __('Differences') . '<br>' . implode('<br>', $diff_array);
 				}
 
 				if (cacti_sizeof($orphan_array)) {
-					$diff_details .= ($diff_details != '' ? '<br>':'') . __('Orphans', 'package') . '<br>' . implode('<br>', $orphan_array);
+					$diff_details .= ($diff_details != '' ? '<br>':'') . __('Orphans') . '<br>' . implode('<br>', array_map('html_escape', $orphan_array));
 				}
 
 				form_selectable_cell($diff_details, $id, '', 'white-space:pre-wrap');

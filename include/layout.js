@@ -806,10 +806,9 @@ function handleTableNav() {
 		cactiReturnTo(url);
 	});
 
-	$('.cactiPostAction').on('click', function(event) {
+	$('.cactiPostAction').off('click.cactiPostAction').on('click.cactiPostAction', function(event) {
 		event.preventDefault();
-		var url = $(this).data('url') || $(this).attr('href');
-		submitPageUsingPost(url);
+		cactiPostActionClick(this);
 	});
 }
 
@@ -1460,7 +1459,7 @@ function displayMessages() {
 							sessionMessageTimer = null;
 						}
 						$('#btnSessionMessagePause').remove();
-						$('#btnSessionMessageOk').html('<span class="ui-button-text">' + sessionMessageOk + '</span>');
+						$('#btnSessionMessageOk').empty().append($('<span>').addClass('ui-button-text').text(decodeHtmlEntities(sessionMessageOk)));
 					}
 				},
 				'Ok': {
@@ -1481,31 +1480,40 @@ function displayMessages() {
 
 		/* sanitize at the sink and insert as a node, so the message is not parsed a second time */
 		$('#messageContainer').remove();
-		$('<div>').attr('id', 'messageContainer').hide()
-			.append($('<h4>').html(header))
-			.append($('<p>').css({display: 'table-cell', overflow: 'auto'}).html(' ' + DOMPurify.sanitize(sessionMessage.message)))
+		// Keep the scroll area below floated dialog headers so device rows can use its full width.
+		var messageDialog = $('<div>').attr('id', 'messageContainer')
+			.css({clear: 'both', overflow: 'auto', overflowWrap: 'anywhere'}).hide()
+			.append($('<h4>').html(DOMPurify.sanitize(header)))
+			.append($('<p>').html(' ' + DOMPurify.sanitize(sessionMessage.message)))
 			.appendTo('body');
 
-		var messageWidth = $(window).width();
-		if (messageWidth > 600) {
-			messageWidth = 600;
-		} else {
-			messageWidth -= 50;
+		function messageDialogSize() {
+			var width = $(window).width();
+
+			return {
+				width: width > 600 ? 600 : width - 50,
+				maxHeight: Math.min(600, $(window).height() - 20)
+			};
 		}
 
-		$('#messageContainer').dialog({
+		function fitMessageDialog() {
+			messageDialog.dialog('option', messageDialogSize());
+		}
+
+		messageDialog.dialog($.extend(messageDialogSize(), {
 			open: sessionMessageOpen,
 			draggable: true,
 			resizable: false,
 			height: 'auto',
-			minWidth: messageWidth,
-			maxWidth: 800,
-			maxHeight: 600,
 			title: title,
 			buttons: sessionMessageButtons
-		});
+		}));
 
-		$('#messageContainer').dialog('widget').addClass('cactiSessionMessageDialog');
+		messageDialog.dialog('widget').addClass('cactiSessionMessageDialog');
+		$(window).on('resize', fitMessageDialog);
+		messageDialog.one('dialogclose remove', function() {
+			$(window).off('resize', fitMessageDialog);
+		});
 
 		if (document.location.href.indexOf('csrf_timeout') >= 0) {
 			window.history.replaceState(window.history.state, '', stripCsrfTimeoutMarker(document.location.href));
@@ -1527,12 +1535,12 @@ function displayMessages() {
 function sessionMessageCountdown(time) {
 	var sessionMessageTimeLeft = (time / 1000);
 
-	$('#btnSessionMessageOk').html('<span class="ui-button-text">' + sessionMessageOk + ' (' + sessionMessageTimeLeft + ')</span>');
+	$('#btnSessionMessageOk').empty().append($('<span>').addClass('ui-button-text').text(decodeHtmlEntities(sessionMessageOk) + ' (' + sessionMessageTimeLeft + ')'));
 
 	sessionMessageTimer = setInterval(function() {
 		sessionMessageTimeLeft--;
 
-		$('#btnSessionMessageOk').html('<span class="ui-button-text">' + sessionMessageOk + ' (' + sessionMessageTimeLeft + ')</span>');
+		$('#btnSessionMessageOk').empty().append($('<span>').addClass('ui-button-text').text(decodeHtmlEntities(sessionMessageOk) + ' (' + sessionMessageTimeLeft + ')'));
 
 		if (sessionMessageTimeLeft <= 0) {
 			clearInterval(sessionMessageTimer);
@@ -2025,6 +2033,11 @@ function resizeTreePanel() {
 		$('#jstree').height(jsTreeHeight + 30);
 		$('.cactiTreeNavigationArea').height(treeAreaHeight+searchHeight);
 
+		// a page can carry the tree area without a tree; there is no width to fit then
+		if ($('#jstree').length === 0) {
+			return;
+		}
+
 		var treeLeft = $('#jstree').offset().left;
 		var visWidth = Math.max.apply(Math, $('#jstree').find('.jstree-anchor:visible').map(function() {
 			return this.getBoundingClientRect().right - treeLeft;
@@ -2513,6 +2526,24 @@ function menuShow() {
 	storage.set('menuState_' + pageName, 'visible');
 }
 
+/* Page responses carry their own initialization scripts, so one is only
+ * parsed when it was requested from this Cacti origin. */
+function cactiIsSameOriginUrl(href) {
+	try {
+		return new URL(href, window.location.href).origin === window.location.origin;
+	} catch (error) {
+		return false;
+	}
+}
+
+/* The trail is server markup (list items holding links), so it is sanitized
+ * rather than text-encoded. A page without a trail keeps the current one. */
+function cactiSetBreadcrumbs(breadCrumbs) {
+	if (typeof breadCrumbs != 'undefined') {
+		$('#breadcrumbs').html(DOMPurify.sanitize(breadCrumbs));
+	}
+}
+
 function loadTopTab(href, id, force) {
 	statePushed = false;
 	var cont = false;
@@ -2549,6 +2580,10 @@ function loadTopTab(href, id, force) {
 		$.ajaxQ.abortAll();
 		$.get(url)
 			.done(function(html) {
+				if (!cactiIsSameOriginUrl(url)) {
+					return false;
+				}
+
 				var htmlObject  = $(html);
 				var matches     = html.match(/<title>(.*?)<\/title>/);
 
@@ -2563,7 +2598,7 @@ function loadTopTab(href, id, force) {
 					checkForRedirects(html, href);
 
 					$('title').text(decodeHtmlEntities(htmlTitle));
-					$('#breadcrumbs').html(breadCrumbs);
+					cactiSetBreadcrumbs(breadCrumbs);
 					$('div[class^="ui-"]').remove();
 					$('#cactiContent').replaceWith(html);
 
@@ -2684,6 +2719,116 @@ function submitPageUsingPost(href) {
 	form[0].submit();
 }
 
+/** cactiPostActionClick - Send a .cactiPostAction link's action as a POST. The
+ *  result is shown in the running page, as loadPage() does for a GET, because the
+ *  handlers redirect to a header=false URL that is only a page fragment. A link
+ *  whose result changes the surrounding page (data-full-page, as the plugin
+ *  actions do for the menu) navigates with a form submit instead. */
+function cactiPostActionClick(element) {
+	var url = $(element).data('url') || $(element).attr('href');
+
+	if ($(element).data('fullPage')) {
+		submitPageUsingPost(url);
+	} else {
+		loadPageUsingPostAction(url);
+	}
+}
+
+/* a second click on an action link while the first POST is in flight is dropped,
+ * so a double click on a move arrow moves the item once */
+var cactiPostActionBusy = false;
+
+/** cactiShowPostActionLocation - Put the page a POST action landed on in the
+ *  address bar and the menu selection, as loadPage() does for a GET. */
+function cactiShowPostActionLocation(responseUrl) {
+	if (!responseUrl || !cactiIsSameOriginUrl(responseUrl)) {
+		return;
+	}
+
+	var landed = cleanHeader(responseUrl);
+
+	if (typeof window.history.replaceState != 'undefined') {
+		window.history.replaceState({Page: document.title, Url: landed}, document.title, landed);
+	}
+
+	var pageName = basename(landed.split('?')[0]);
+
+	if (pageName != '' && $('#menu').find("a[href*='/"+pageName+"']").length > 0) {
+		$('#menu').find('.pic').removeClass('selected');
+		$('#menu').find("a[href*='/"+pageName+"']").addClass('selected');
+	}
+}
+
+/** loadPageUsingPostAction - POST the action in a URL's query string and show the
+ *  page the handler redirects to, whether that is a header=false fragment or a
+ *  whole page. Redirect and error handling use the current location, never the
+ *  POST target, so a failure cannot issue a GET to a POST-only action. */
+function loadPageUsingPostAction(href) {
+	if (cactiPostActionBusy) {
+		return;
+	}
+
+	var request = cactiPreparePostRequestFromUrl(href);
+	var url     = appendHeaderSuppression(request.url);
+	var here    = document.location.href;
+	var rawXhr  = null;
+
+	cactiPostActionBusy = true;
+
+	closeDateFilters();
+
+	clearAllTimeouts();
+
+	$.ajaxQ.abortAll();
+	$.ajax({
+		type: 'POST',
+		url: url,
+		data: request.data,
+		xhr: function() {
+			rawXhr = $.ajaxSettings.xhr();
+
+			return rawXhr;
+		}
+	})
+		.done(function(html) {
+			checkForRedirects(html, here);
+
+			var matches = html.match(/<title>(.*?)<\/title>/);
+
+			if (matches != null) {
+				var htmlObject  = $(html);
+				var breadCrumbs = htmlObject.find('#breadcrumbs').html();
+				var content     = htmlObject.find('#main').html();
+
+				$('#main').empty().hide();
+				$('title').text(decodeHtmlEntities(matches[1]));
+				cactiSetBreadcrumbs(breadCrumbs);
+				$('div[class^="ui-"]').remove();
+				$('#main').html(content);
+			} else {
+				$('#main').empty().hide();
+				$('div[class^="ui-"]').remove();
+				$('#main').html(html);
+			}
+
+			cactiShowPostActionLocation(rawXhr ? rawXhr.responseURL : '');
+
+			applySkin();
+
+			if (isMobile.any() != null) {
+				window.scrollTo(0,1);
+			} else {
+				window.scrollTo(0,0);
+			}
+		})
+		.fail(function(data) {
+			getPresentHTTPErrorOrRedirect(data, here);
+		})
+		.always(function() {
+			cactiPostActionBusy = false;
+		});
+}
+
 function loadPageUsingPostUrl(href, returnLocation) {
 	var request = cactiPreparePostRequestFromUrl(href);
 
@@ -2726,6 +2871,10 @@ function loadPage(href, force) {
 		$.ajaxQ.abortAll();
 		$.get(href)
 			.done(function(html) {
+				if (!cactiIsSameOriginUrl(href)) {
+					return false;
+				}
+
 				var htmlObject  = $(html);
 				var matches     = html.match(/<title>(.*?)<\/title>/);
 
@@ -2741,7 +2890,7 @@ function loadPage(href, force) {
 					}
 					$('#main').empty().hide();
 					$('title').text(decodeHtmlEntities(htmlTitle));
-					$('#breadcrumbs').html(breadCrumbs);
+					cactiSetBreadcrumbs(breadCrumbs);
 					$('div[class^="ui-"]').remove();
 					$('#main').html(html);
 
@@ -2807,6 +2956,141 @@ function loadPage(href, force) {
 	}
 
 	return false;
+}
+
+/* Host filter, menu section and file import handling that the themes with a navigation
+ * menu share. A theme calls these from its own setup. */
+function setImportFields() {
+	// Turn file buttons into jQueryUI buttons
+	$('.import_label').button();
+	$('.import_button').change(function() {
+		var text = this.value;
+		setImportFile(text);
+	});
+
+	setImportFile(noFileSelected);
+
+	function setImportFile(fileText) {
+		$('.import_text').text(fileText);
+	}
+}
+
+function setHostAutocomplete() {
+	var page = basename($(location).attr('pathname'));
+	var hostTimer = false;
+	var clickTimeout = false;
+	var hostOpen = false;
+
+	$('#host').off().autocomplete({
+		source: page+'?action=ajax_hosts',
+		autoFocus: true,
+		minLength: 0,
+		select: function(event,ui) {
+			$('#host_id').val(ui.item.id);
+			let callBack = $('#call_back').val();
+			if (typeof callBack === 'string') {
+				if (callBack.indexOf('applyFilter') >= 0) {
+					applyFilter();
+				} else if (callBack.indexOf('applyGraphFilter') >= 0) {
+					applyGraphFilter();
+				}
+			} else if (typeof applyGraphFilter === 'function') {
+				applyGraphFilter();
+			} else {
+				applyFilter();
+			}
+		}
+	}).addClass('ui-state-default ui-selectmenu-text').css('border', 'none').css('background-color', 'transparent');
+
+	$('#host_click').css('z-index', '4');
+	$('#host_wrapper').off().dblclick(function() {
+		hostOpen = false;
+		clearTimeout(hostTimer);
+		clearTimeout(clickTimeout);
+		$('#host').autocomplete('close').select();
+	}).click(function() {
+		if (hostOpen) {
+			$('#host').autocomplete('close');
+			clearTimeout(hostTimer);
+			hostOpen = false;
+		} else {
+			clickTimeout = setTimeout(function() {
+				$('#host').autocomplete('search', '');
+				clearTimeout(hostTimer);
+				hostOpen = true;
+			}, 200);
+		}
+		$('#host').select();
+	}).on('mouseenter', function() {
+		$(this).addClass('ui-state-hover');
+		$('input#host').addClass('ui-state-hover');
+	}).on('mouseleave', function() {
+		$(this).removeClass('ui-state-hover');
+		$('#host').removeClass('ui-state-hover');
+		hostTimer = setTimeout(function() { $('#host').autocomplete('close'); }, 800);
+		hostOpen = false;
+	});
+
+	var hostPrefix = '';
+	$('#host').autocomplete('widget').each(function() {
+		hostPrefix=$(this).attr('id');
+
+		if (hostPrefix != '') {
+			$('ul[id="'+hostPrefix+'"]').on('mouseenter', function() {
+				clearTimeout(hostTimer);
+			}).on('mouseleave', function() {
+				hostTimer = setTimeout(function() { $('#host').autocomplete('close'); }, 800);
+				$(this).removeClass('ui-state-hover');
+				$('input#host').removeClass('ui-state-hover');
+			});
+		}
+	});
+}
+
+function setMenuVisibility() {
+	let storage = Storages.localStorage;
+
+	// Initialize the navigation settings
+	// This will setup the initial visibility of the menu: the section holding the selected page is open
+	$('li.menuitem').each(function() {
+		if ($(this).find('a.selected').length === 0) {
+			$(this).find('ul').attr('aria-hidden', 'true').attr('aria-expanded', 'false').hide();
+			$(this).next('a').hide();
+		} else {
+			$(this).find('ul').attr('aria-hidden', 'false').attr('aria-expanded', 'true').show();
+			$(this).next('a').show();
+		}
+	});
+
+	// Function to give life to the Navigation pane
+	$('#nav li:has(ul) a.active').off().on('click', function(event) {
+		event.preventDefault();
+
+		let id = $(this).closest('.menuitem').attr('id');
+
+		if ($(this).next().is(':visible')) {
+			$(this).next('ul').attr('aria-hidden', 'true').attr('aria-expanded', 'false');
+			$(this).next().slideUp( { duration: 200, easing: 'swing' } );
+			storage.set(id, 'collapsed');
+		} else {
+			$(this).next('ul').attr('aria-hidden', 'false').attr('aria-expanded', 'true');
+			$(this).next().slideToggle( { duration: 200, easing: 'swing' } );
+			if ($(this).next().is(':visible')) {
+				storage.set($(this).closest('.menuitem').attr('id'), 'active');
+			} else {
+				storage.set(id, 'collapsed');
+			}
+		}
+
+		$('li.menuitem').not('#'+id).each(function() {
+			let text = $(this).attr('id');
+			let id   = $(this).attr('id');
+
+			$(this).find('ul').attr('aria-hidden', 'true').attr('aria-expanded', 'false');
+			$(this).find('ul').slideUp( { duration: 200, easing: 'swing' } );
+			storage.set($(this).attr('id'), 'collapsed');
+		});
+	});
 }
 
 function setNavigationScroll() {
@@ -2893,6 +3177,10 @@ function loadPageNoHeader(href, scroll, force) {
 		$.ajaxQ.abortAll();
 		$.get(href)
 			.done(function(html) {
+				if (!cactiIsSameOriginUrl(href)) {
+					return false;
+				}
+
 				var htmlObject  = $(html);
 				var matches     = html.match(/<title>(.*?)<\/title>/);
 
@@ -2905,7 +3193,7 @@ function loadPageNoHeader(href, scroll, force) {
 
 					$('#main').empty().hide();
 					$('title').text(decodeHtmlEntities(htmlTitle));
-					$('#breadcrumbs').html(breadCrumbs);
+					cactiSetBreadcrumbs(breadCrumbs);
 					$('div[class^="ui-"]').remove();
 					$('#main').html(html);
 
@@ -3073,7 +3361,7 @@ function ajaxAnchors() {
 
 		if ($(this).hasClass('cactiPostAction')) {
 			event.stopImmediatePropagation();
-			submitPageUsingPost($(this).data('url') || href);
+			cactiPostActionClick(this);
 
 			return false;
 		}
@@ -4242,14 +4530,43 @@ function removeSpikes(method, dryrun, local_graph_id) {
 			redrawGraph(local_graph_id);
 
 			$('#spikeresults').remove();
-			$('body').append('<div id="spikeresults" style="overflow-y:scroll;" title="' + spikeKillResults + '"></div>');
-			$('#spikeresults').html(data.results);
+			$('body').append($('<div>').attr({id: 'spikeresults', title: decodeHtmlEntities(spikeKillResults)}).css('overflow-y', 'scroll'));
+			$('#spikeresults').html(DOMPurify.sanitize(data.results));
 			$('#spikeresults').dialog({ width:1100, maxHeight: 600 });
 		})
 		.fail(function(data) {
 			getPresentHTTPError(data);
 		}
 	);
+}
+
+/* Graph JSON is data: each value is set as an attribute of one image
+ * element instead of being concatenated into markup and parsed. */
+function cactiGraphImage(data) {
+	return $('<img>').attr({
+		'class': 'graphimage',
+		id: 'graph_' + data.local_graph_id,
+		src: 'data:image/' + data.type + ';base64,' + data.image,
+		rra_id: data.rra_id,
+		graph_type: data.type,
+		graph_id: data.local_graph_id,
+		graph_start: data.graph_start,
+		graph_end: data.graph_end,
+		graph_left: data.graph_left,
+		graph_top: data.graph_top,
+		graph_width: data.graph_width,
+		graph_height: data.graph_height,
+		width: data.image_width,
+		height: data.image_height,
+		image_width: data.image_width,
+		image_height: data.image_height,
+		canvas_top: data.graph_top,
+		canvas_left: data.graph_left,
+		canvas_width: data.graph_width,
+		canvas_height: data.graph_height,
+		value_min: data.value_min,
+		value_max: data.value_max
+	});
 }
 
 function redrawGraph(graph_id) {
@@ -4293,29 +4610,7 @@ function redrawGraph(graph_id) {
 					data.graph_left   = parseInt(data.graph_left * ratio);
 				}
 
-				$('#wrapper_'+data.local_graph_id).empty().html(
-					"<img class='graphimage' id='graph_"+data.local_graph_id+"'"+
-					" src='data:image/"+data.type+";base64,"+data.image+"'"+
-					" rra_id='"+data.rra_id+"'"+
-					" graph_type='"+data.type+"'"+
-					" graph_id='"+data.local_graph_id+"'"+
-					" graph_start='"+data.graph_start+"'"+
-					" graph_end='"+data.graph_end+"'"+
-					" graph_left='"+data.graph_left+"'"+
-					" graph_top='"+data.graph_top+"'"+
-					" graph_width='"+data.graph_width+"'"+
-					" graph_height='"+data.graph_height+"'"+
-					" width='"+data.image_width+"'"+
-					" height='"+data.image_height+"'"+
-					" image_width='"+data.image_width+"'"+
-					" image_height='"+data.image_height+"'"+
-					" canvas_top='"+data.graph_top+"'"+
-					" canvas_left='"+data.graph_left+"'"+
-					" canvas_width='"+data.graph_width+"'"+
-					" canvas_height='"+data.graph_height+"'"+
-					" value_min='"+data.value_min+"'"+
-					" value_max='"+data.value_max+"'>"
-				);
+				$('#wrapper_'+data.local_graph_id).empty().append(cactiGraphImage(data));
 
 				$('#graph_'+data.local_graph_id).zoom({
 					inputfieldStartTime : 'date1',
@@ -4690,29 +4985,7 @@ function initializeGraphs(disable_cache) {
 					wrapper_id += '[rra_id=\'' + data.rra_id + '\']';
 				}
 
-				$(wrapper_id).empty().html(
-					"<img class='graphimage' id='graph_"+data.local_graph_id+"'"+
-					" src='data:image/"+data.type+";base64,"+data.image+"'"+
-					" rra_id='"+data.rra_id+"'"+
-					" graph_type='"+data.type+"'"+
-					" graph_id='"+data.local_graph_id+"'"+
-					" graph_start='"+data.graph_start+"'"+
-					" graph_end='"+data.graph_end+"'"+
-					" graph_left='"+data.graph_left+"'"+
-					" graph_top='"+data.graph_top+"'"+
-					" graph_width='"+data.graph_width+"'"+
-					" graph_height='"+data.graph_height+"'"+
-					" width='"+data.image_width+"'"+
-					" height='"+data.image_height+"'"+
-					" image_width='"+data.image_width+"'"+
-					" image_height='"+data.image_height+"'"+
-					" canvas_top='"+data.graph_top+"'"+
-					" canvas_left='"+data.graph_left+"'"+
-					" canvas_width='"+data.graph_width+"'"+
-					" canvas_height='"+data.graph_height+"'"+
-					" value_min='"+data.value_min+"'"+
-					" value_max='"+data.value_max+"'>"
-				);
+				$(wrapper_id).empty().append(cactiGraphImage(data));
 
 				var graph_id = '#graph_'+data.local_graph_id;
 				if (rra_id > 0) {

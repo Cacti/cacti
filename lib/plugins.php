@@ -59,6 +59,53 @@ function api_user_realm_auth($filename = '') {
 }
 
 /**
+ * Validates that a plugin hook callback belongs to an approved internal handler or
+ * is a user-defined function declared inside the validated plugin directory.
+ *
+ * @param string $plugin_name The plugin directory name or 'internal'.
+ * @param string $function_name The candidate PHP callback function name.
+ *
+ * @return bool True if the callback is permitted, false otherwise.
+ */
+function api_plugin_callback_is_allowed($plugin_name, $function_name) {
+	$internal_callbacks = array('plugin_config_arrays' => true, 'plugin_draw_navigation_text' => true);
+
+	if (!is_string($plugin_name) || !is_string($function_name) || $function_name === '') {
+		return false;
+	}
+
+	if ($plugin_name === 'internal') {
+		return isset($internal_callbacks[$function_name]);
+	}
+
+	if (!function_exists($function_name)) {
+		return false;
+	}
+
+	$plugin_dir = cacti_plugin_path($plugin_name);
+	if ($plugin_dir === false) {
+		return false;
+	}
+
+	try {
+		$rf = new \ReflectionFunction($function_name);
+	} catch (\ReflectionException $e) {
+		return false;
+	}
+
+	if ($rf->isInternal()) {
+		return false;
+	}
+
+	$decl_file = $rf->getFileName();
+	if (!is_string($decl_file) || $decl_file === '') {
+		return false;
+	}
+
+	return cacti_path_is_within($decl_file, $plugin_dir);
+}
+
+/**
  * This function executes a hook. Used as part of Cacti's lib functionality.
  *
  * @param string $name Name of hook to fire.
@@ -105,19 +152,24 @@ function api_plugin_hook($name) {
 				$debounce    = 'mpf_' . $plugin_name . '_' . $plugin_func;
 
 				if ($plugin_name !== 'internal') {
-					$full_path = cacti_plugin_path($plugin_name, $plugin_file);
+					$full_path = ($plugin_file !== '') ? cacti_plugin_path($plugin_name, $plugin_file) : false;
 
-					if ($full_path === false) {
+					if ($full_path === false || !is_file($full_path)) {
 						cacti_log("ERROR: Attempted inclusion of invalid plugin file $plugin_file from $plugin_name with the hook name $name", false, 'SECURITY');
 						continue;
 					}
 
-					if (file_exists($full_path)) {
+					if (is_file($full_path)) {
 						include_once($full_path);
 					}
 				}
 
 				if (function_exists($plugin_func)) {
+					if (!api_plugin_callback_is_allowed($plugin_name, $plugin_func)) {
+						cacti_log("ERROR: Blocked unauthorized plugin hook callback $plugin_func from $plugin_name for hook $name", false, 'SECURITY');
+						continue;
+					}
+
 					api_plugin_run_plugin_hook($name, $plugin_name, $plugin_func, $args);
 				} else if (debounce_run_notification($debounce)) {
 					cacti_log(sprintf('WARNING: Function "%s" does not exist in %s/%s for hook "%s"' . PHP_EOL, $plugin_func, $plugin_name, $plugin_file, $name), false, 'PLUGIN', POLLER_VERBOSITY_MEDIUM);
@@ -180,9 +232,14 @@ function api_plugin_hook_function($name, $parm = NULL) {
 				$p[] = $hdata['name'];
 
 				if ($hdata['name'] !== 'internal') {
-					$plugin_include = cacti_plugin_path($hdata['name'], $hdata['file']);
+					$plugin_include = ($hdata['file'] !== '') ? cacti_plugin_path($hdata['name'], $hdata['file']) : false;
 
-					if ($plugin_include !== false && file_exists($plugin_include)) {
+					if ($plugin_include === false || !is_file($plugin_include)) {
+						cacti_log("ERROR: Attempted inclusion of invalid plugin file {$hdata['file']} from {$hdata['name']} with the hook name $name", false, 'SECURITY');
+						continue;
+					}
+
+					if (is_file($plugin_include)) {
 						include_once($plugin_include);
 					}
 				}
@@ -190,6 +247,11 @@ function api_plugin_hook_function($name, $parm = NULL) {
 				$function = $hdata['function'];
 
 				if (function_exists($function)) {
+					if (!api_plugin_callback_is_allowed($hdata['name'], $function)) {
+						cacti_log("ERROR: Blocked unauthorized plugin hook callback $function from {$hdata['name']} for hook $name", false, 'SECURITY');
+						continue;
+					}
+
 					if (is_array($ret)) {
 						$is_array = true;
 					} else {
@@ -374,14 +436,12 @@ function api_plugin_hook_is_remote_collect($hook, $plugin, $required_capabilitie
  * @return mixed The result of the operation, or false on failure.
  */
 function api_plugin_get_dependencies($plugin) {
-	global $config;
-
-	$file = $config['base_path'] . '/plugins/' . $plugin . '/INFO';
+	$file = cacti_plugin_path($plugin, 'INFO');
 
 	$returndeps = array();
 
-	if (file_exists($file)) {
-		$info = parse_ini_file($file, true);
+	if ($file !== false && file_exists($file)) {
+		$info = parse_ini_file($file, true, INI_SCANNER_RAW);
 
 		if (isset($info['info']['requires']) && trim($info['info']['requires']) != '') {
 			$parts = explode(' ', trim($info['info']['requires']));
@@ -462,11 +522,11 @@ function api_plugin_remote_capabilities($plugin) {
 		return 'online_view:1 online_mgmt:1 offline_view:1 offline_mgmt:1 remote_collect:1';
 	}
 
-	$file = $config['base_path'] . '/plugins/' . $plugin . '/INFO';
+	$file = cacti_plugin_path($plugin, 'INFO');
 
 	if (!isset($info_data[$plugin])) {
-		if (file_exists($file)) {
-			$info = parse_ini_file($file, true);
+		if ($file !== false && file_exists($file)) {
+			$info = parse_ini_file($file, true, INI_SCANNER_RAW);
 
 			if (cacti_sizeof($info)) {
 				$info_data[$plugin] = $info['info'];
@@ -1005,6 +1065,8 @@ function api_plugin_enable($plugin) {
 			SET status = 1
 			WHERE directory = ?',
 			array($plugin));
+
+		api_plugin_is_enabled($plugin, true);
 	}
 }
 
@@ -1012,13 +1074,14 @@ function api_plugin_enable($plugin) {
  * API helper that handles plugin is enabled. Used as part of Cacti's lib functionality.
  *
  * @param string $plugin The plugin.
+ * @param bool $force Bypass the per-request plugin status cache when true.
  *
  * @return bool True on success, false otherwise.
  */
-function api_plugin_is_enabled($plugin) {
+function api_plugin_is_enabled($plugin, $force = false) {
 	static $pstatus = [];
 
-	if (isset($pstatus[$plugin])) {
+	if (!$force && isset($pstatus[$plugin])) {
 		return $pstatus[$plugin];
 	}
 
@@ -1039,6 +1102,129 @@ function api_plugin_is_enabled($plugin) {
 }
 
 /**
+ * Extracts the plugin directory name when the current request executes a script inside the
+ * plugins directory. Used as part of Cacti's lib functionality.
+ *
+ * @param string|null $script_filename Optional override for $_SERVER['SCRIPT_FILENAME'].
+ * @param string|null $script_name Optional override for $_SERVER['SCRIPT_NAME'].
+ * @param string|null $plugins_path Optional override for $config['base_path'] . '/plugins'.
+ * @param string|null $url_path Optional override for $config['url_path'].
+ *
+ * @return string The plugin directory name, or an empty string for non-plugin scripts.
+ */
+function api_plugin_get_script_plugin($script_filename = null, $script_name = null, $plugins_path = null, $url_path = null) {
+	global $config;
+
+	$filename = $script_filename !== null ? (string) $script_filename : ((isset($_SERVER['SCRIPT_FILENAME']) && is_string($_SERVER['SCRIPT_FILENAME'])) ? $_SERVER['SCRIPT_FILENAME'] : '');
+	$base     = $plugins_path !== null ? (string) $plugins_path : (!empty($config['base_path']) ? $config['base_path'] . '/plugins' : '');
+
+	if ($filename !== '' && $base !== '') {
+		$candidates = array(
+			array(str_replace('\\', '/', $filename), str_replace('\\', '/', $base)),
+		);
+
+		$real_script = realpath($filename);
+		$real_base   = realpath($base);
+
+		if ($real_script !== false && $real_base !== false) {
+			$candidates[] = array(str_replace('\\', '/', $real_script), str_replace('\\', '/', $real_base));
+		}
+
+		foreach ($candidates as $pair) {
+			$prefix = rtrim($pair[1], '/') . '/';
+
+			if (strpos($pair[0], $prefix) === 0) {
+				$relative = substr($pair[0], strlen($prefix));
+				$parts    = explode('/', ltrim($relative, '/'));
+
+				if (isset($parts[1]) && $parts[0] !== '' && $parts[0] !== '.' && $parts[0] !== '..') {
+					return $parts[0];
+				}
+			}
+		}
+	}
+
+	$name = $script_name !== null ? (string) $script_name : ((isset($_SERVER['SCRIPT_NAME']) && is_string($_SERVER['SCRIPT_NAME'])) ? $_SERVER['SCRIPT_NAME'] : '');
+
+	if ($name !== '') {
+		$base_url   = $url_path !== null ? (string) $url_path : (!empty($config['url_path']) ? (string) $config['url_path'] : '/');
+		$url_prefix = rtrim(str_replace('\\', '/', $base_url), '/') . '/plugins/';
+		$norm_name  = preg_replace('#/+#', '/', str_replace('\\', '/', $name));
+
+		if (is_string($norm_name) && strpos($norm_name, $url_prefix) === 0) {
+			$relative = substr($norm_name, strlen($url_prefix));
+			$parts    = explode('/', ltrim($relative, '/'));
+
+			if (isset($parts[1]) && $parts[0] !== '' && $parts[0] !== '.' && $parts[0] !== '..') {
+				return $parts[0];
+			}
+		}
+	}
+
+	return '';
+}
+
+/**
+ * Returns true when the given realm ID belongs to a non-internal, non-integrated plugin that is
+ * currently disabled. Used as part of Cacti's lib functionality.
+ *
+ * @param int $realm_id The Cacti realm ID being authorized.
+ * @param bool $force Bypass the per-request plugin status cache when true.
+ *
+ * @return bool
+ */
+function api_plugin_realm_is_disabled($realm_id, $force = false) {
+	global $plugins_integrated;
+
+	$realm_id = (int) $realm_id;
+
+	if ($realm_id <= 100 || $realm_id >= 10000) {
+		return false;
+	}
+
+	$plugin = db_fetch_cell_prepared('SELECT plugin
+		FROM plugin_realms
+		WHERE id = ?',
+		array($realm_id - 100), '', false);
+
+	if (!is_string($plugin) || $plugin === '' || $plugin === 'internal') {
+		return false;
+	}
+
+	if (is_array($plugins_integrated) && in_array($plugin, $plugins_integrated, true)) {
+		return false;
+	}
+
+	return !api_plugin_is_enabled($plugin, $force);
+}
+
+/**
+ * Returns true when the current web request targets a disabled (or uninstalled) plugin, either
+ * by script path inside the plugins directory or by plugin realm ID. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param int $realm_id The resolved realm ID for the current page.
+ * @param string|null $script_filename Optional override for $_SERVER['SCRIPT_FILENAME'].
+ * @param string|null $script_name Optional override for $_SERVER['SCRIPT_NAME'].
+ * @param bool $force Bypass the per-request plugin status cache when true.
+ *
+ * @return bool
+ */
+function api_plugin_request_is_disabled($realm_id = 0, $script_filename = null, $script_name = null, $force = false) {
+	global $plugins_integrated;
+
+	$plugin = api_plugin_get_script_plugin($script_filename, $script_name);
+
+	if ($plugin !== '' && $plugin !== 'internal' && (!is_array($plugins_integrated) || !in_array($plugin, $plugins_integrated, true))) {
+		if (!api_plugin_is_enabled($plugin, $force)) {
+			return true;
+		}
+	}
+
+	return api_plugin_realm_is_disabled($realm_id, $force);
+}
+
+/**
  * API helper that handles plugin disable. Used as part of Cacti's lib functionality.
  *
  * @param string $plugin The plugin.
@@ -1052,6 +1238,8 @@ function api_plugin_disable($plugin) {
 		SET status = 4
 		WHERE directory = ?',
 		array($plugin));
+
+	api_plugin_is_enabled($plugin, true);
 
 	api_plugin_replicate_config();
 }
@@ -1370,10 +1558,41 @@ function api_plugin_valid_entrypoint($plugin, $function) {
  * @return bool True on success, false otherwise.
  */
 function api_plugin_register_realm($plugin, $file, $display, $admin = true) {
+	global $user_auth_realm_filenames;
+
 	$files = explode(',', $file);
 
 	if (!api_plugin_valid_entrypoint($plugin, __FUNCTION__)) {
 		return false;
+	}
+
+	if ($plugin !== 'internal') {
+		/* Skip only the reserved names so that one collision does not leave
+		 * the plugin's other pages without a realm. */
+		$registrable = array();
+
+		foreach ($files as $tfile) {
+			$tfile = trim($tfile);
+
+			if ($tfile === '') {
+				continue;
+			}
+
+			if ($tfile === 'plugins.php' || ($tfile !== 'index.php' && isset($user_auth_realm_filenames[$tfile]) && (int) $user_auth_realm_filenames[$tfile] <= 101)) {
+				cacti_log(sprintf('WARNING: Plugin \'%s\' attempted to register reserved realm filename \'%s\'.  The file keeps its Cacti realm.', $plugin, $tfile), false, 'SECURITY');
+				continue;
+			}
+
+			$registrable[] = $tfile;
+		}
+
+		if (!cacti_sizeof($registrable)) {
+			cacti_log(sprintf('ERROR: Plugin \'%s\' realm \'%s\' has no filenames left to register.', $plugin, $display), false, 'SECURITY');
+			return false;
+		}
+
+		$files = $registrable;
+		$file  = implode(',', $files);
 	}
 
 	$params = array($plugin);
@@ -1517,19 +1736,59 @@ function api_plugin_remove_realms($plugin) {
 function api_plugin_load_realms() {
 	global $user_auth_realms, $user_auth_realm_filenames;
 
-	$plugin_realms = db_fetch_assoc('SELECT *
-		FROM plugin_realms
-		ORDER BY plugin, display');
+	$plugin_realms = db_fetch_assoc('SELECT pr.*, pc.status AS plugin_status
+		FROM plugin_realms AS pr
+		LEFT JOIN plugin_config AS pc
+		ON pc.directory = pr.plugin
+		ORDER BY pr.plugin, pr.display');
 
 	if (cacti_sizeof($plugin_realms)) {
 		foreach ($plugin_realms as $plugin_realm) {
-			$plugin_files = explode(',', $plugin_realm['file']);
+			$is_internal     = ($plugin_realm['plugin'] === 'internal');
+			$is_enabled      = $is_internal || (isset($plugin_realm['plugin_status']) && (int) $plugin_realm['plugin_status'] === 1);
+			$target_realm_id = (int) $plugin_realm['id'] + 100;
 
-			foreach($plugin_files as $plugin_file) {
-				$user_auth_realm_filenames[$plugin_file] = $plugin_realm['id'] + 100;
+			if ($is_enabled) {
+				$plugin_files = explode(',', $plugin_realm['file']);
+				$kept_files   = array();
+				$reserved     = false;
+
+				foreach($plugin_files as $plugin_file) {
+					$plugin_file = trim($plugin_file);
+					if ($plugin_file === '') {
+						continue;
+					}
+
+					if (!$is_internal && isset($user_auth_realm_filenames[$plugin_file]) && (int) $user_auth_realm_filenames[$plugin_file] !== $target_realm_id) {
+						if ((int) $user_auth_realm_filenames[$plugin_file] <= 101) {
+							$reserved = true;
+						}
+
+						/* this runs in every request and poller process, so report each collision once a day */
+						if (debounce_run_notification('realm_collision:' . $plugin_realm['plugin'] . ':' . $plugin_file, 86400)) {
+							cacti_log(sprintf('WARNING: Plugin \'%s\' realm filename \'%s\' collides with an existing realm and was ignored.', $plugin_realm['plugin'], $plugin_file), false, 'SECURITY');
+						}
+
+						continue;
+					}
+
+					$kept_files[] = $plugin_file;
+
+					$user_auth_realm_filenames[$plugin_file] = $target_realm_id;
+				}
+
+				/* A row stored before registration skipped reserved names keeps
+				 * them until the plugin registers again.  Drop them here so the
+				 * collision is not found on every load. */
+				if ($reserved && cacti_sizeof($kept_files)) {
+					db_execute_prepared('UPDATE plugin_realms
+						SET file = ?
+						WHERE id = ?',
+						array(implode(',', $kept_files), $plugin_realm['id']));
+				}
 			}
 
-			$user_auth_realms[$plugin_realm['id'] + 100] = $plugin_realm['display'];
+			$user_auth_realms[$target_realm_id] = $plugin_realm['display'];
 		}
 	}
 }
@@ -1546,12 +1805,71 @@ function api_plugin_user_realm_auth($filename = '') {
 	/* list all realms that this user has access to */
 
 	if ($filename != '' && isset($user_auth_realm_filenames[basename($filename)])) {
-		if (is_realm_allowed($user_auth_realm_filenames[basename($filename)])) {
+		$realm_id = (int) $user_auth_realm_filenames[basename($filename)];
+
+		if (api_plugin_realm_is_disabled($realm_id)) {
+			return false;
+		}
+
+		if (is_realm_allowed($realm_id)) {
 			return true;
 		}
 	}
 
 	return false;
+}
+
+/**
+ * Requires the current user to hold a realm the plugin registered, or ends the request.
+ *
+ * include/auth.php authorizes each page by its file name against the realm the file
+ * is registered in, and refuses a file that is in no realm, even to an administrator.
+ * A plugin therefore registers every page it serves from its install function, and
+ * again from its upgrade function so that existing installs gain new pages:
+ *
+ *   api_plugin_register_realm('example', 'example.php,example_ajax.php', __('View Example', 'example'), true);
+ *   api_plugin_register_realm('example', 'example_admin.php', __('Manage Example', 'example'), true);
+ *
+ * Call this function where a page needs another of the plugin's realms than the one
+ * its file is in, for instance before the management actions of a page that viewers
+ * may open. A realm that the plugin did not register, or that belongs to a disabled
+ * plugin, is refused to everyone and logged, so a missing registration fails closed.
+ * Denial matches auth.php and the core pages that check a permission themselves: an
+ * Ajax request gets 401 and a message, any other request is sent to
+ * permission_denied.php.
+ *
+ * @param int|string $realm  A plugin realm id as is_realm_allowed() takes it, or a
+ *                           file name registered with api_plugin_register_realm().
+ * @param string     $plugin The directory name of the plugin that registered the realm.
+ *
+ * @return bool True when the user holds the realm. The request ends otherwise.
+ */
+function api_plugin_require_realm($realm, $plugin) {
+	global $config, $user_auth_realm_filenames;
+
+	if (is_int($realm)) {
+		$realm_id = $realm;
+	} else {
+		$realm_id = (int) ($user_auth_realm_filenames[basename((string) $realm)] ?? 0);
+	}
+
+	$registered = $realm_id > 100 && db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM plugin_realms
+		WHERE id = ?
+		AND plugin = ?',
+		array($realm_id - 100, $plugin)) > 0;
+
+	if (!$registered) {
+		cacti_log(sprintf('WARNING: Plugin \'%s\' requires realm \'%s\', which it has not registered', $plugin, $realm), false, 'AUTH');
+	} elseif (!api_plugin_realm_is_disabled($realm_id) && is_realm_allowed($realm_id)) {
+		return true;
+	}
+
+	raise_ajax_permission_denied();
+
+	header('Location: ' . $config['url_path'] . 'permission_denied.php');
+
+	exit;
 }
 
 /**
@@ -1590,9 +1908,8 @@ function plugin_draw_navigation_text($nav) {
  * @return array An array of results.
  */
 function plugin_is_compatible($plugin) {
-	global $config;
-
-	$info = plugin_load_info_file($config['base_path'] . '/plugins/' . $plugin . '/INFO');
+	$info_file = cacti_plugin_path($plugin, 'INFO');
+	$info = ($info_file !== false) ? plugin_load_info_file($info_file) : false;
 
 	if ($info !== false) {
 		if (!isset($info['compat']) || cacti_version_compare(CACTI_VERSION, $info['compat'], '<')) {
@@ -1712,7 +2029,7 @@ function plugin_load_info_file($file) {
 	$info = false;
 	if (file_exists($file)) {
 		if (is_readable($file)) {
-			$info = parse_ini_file($file, true);
+			$info = parse_ini_file($file, true, INI_SCANNER_RAW);
 			if (cacti_sizeof($info) && array_key_exists('info', $info)) {
 				$info = plugin_load_info_defaults($file, $info['info']);
 			} else {

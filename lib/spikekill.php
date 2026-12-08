@@ -229,9 +229,16 @@ class spikekill {
 	 * @return bool True on success, false otherwise.
 	 */
 	private function initialize_spikekill() {
+		global $config;
+
 		/* additional error check */
 		if ($this->rrdfile == '') {
 			$this->set_error(__("FATAL: You must specify an RRDfile!"));
+		} elseif ($this->rrdfile[0] === '-' || strpos($this->rrdfile, "\0") !== false || preg_match('/[\r\n]/', $this->rrdfile)) {
+			$this->set_error(__esc("FATAL: File '%s' is not a valid RRDfile path.", $this->rrdfile));
+		} elseif (!empty($config['rra_path']) && function_exists('data_source_path_within_rra') &&
+			(!data_source_path_within_rra($this->rrdfile) || strtolower(substr($this->rrdfile, -4)) !== '.rrd')) {
+			$this->set_error(__esc("FATAL: File '%s' is outside the RRA directory.", $this->rrdfile));
 		}
 
 		if (!file_exists($this->rrdfile)) {
@@ -414,7 +421,7 @@ class spikekill {
 		if ($this->method == SPIKE_METHOD_STDDEV) {
 			$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') . __esc('Standard Devs: %s', $this->stddev) . ($this->html ? '</p>': PHP_EOL);
 		} elseif ($this->method == SPIKE_METHOD_VARIANCE) {
-			$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') . __esc('Variance %%%:    %s %%%', number_format_i18n($this->percent * 100, 2)) . ($this->html ? '</p>': PHP_EOL);
+			$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') . __esc('Variance %%:    %s %%', number_format_i18n($this->percent * 100, 2)) . ($this->html ? '</p>': PHP_EOL);
 		}
 
 		if ($this->out_start > 0) {
@@ -447,8 +454,15 @@ class spikekill {
 			return false;
 		}
 
-		/* determine the temporary file name */
-		$this->seed = mt_rand();
+		/* determine the temporary file name; the suffix comes from the system
+		 * random source so the dump and backup paths can not be guessed */
+		try {
+			$this->seed = bin2hex(random_bytes(8));
+		} catch (Exception $e) {
+			$this->set_error(__('FATAL: Unable to generate a random temporary file name.  Check the system entropy source!'));
+
+			return false;
+		}
 
 		if ($config['cacti_server_os'] == 'win32') {
 			$this->tempdir  = read_config_option('spikekill_backupdir');
@@ -495,6 +509,13 @@ class spikekill {
 			}
 
 			cacti_log($mes, false, 'SPIKEKILL');
+		}
+
+		if ($this->rrdfile === '' || $this->rrdfile[0] === '-' || $xmlfile === '' || $xmlfile[0] === '-' ||
+			(isset($config['cacti_server_os']) && $config['cacti_server_os'] == 'win32' &&
+			(preg_match('/["&|^<>()%]/', $this->rrdfile) || preg_match('/["&|^<>()%]/', $xmlfile)))) {
+			$this->set_error(__('FATAL: Invalid RRDfile or temporary XML path.'));
+			return false;
 		}
 
 		$dump_output = [];
@@ -832,6 +853,15 @@ class spikekill {
 	 * @return bool True when RRDtool restored the file successfully.
 	 */
 	private function createRRDFileFromXML($xmlfile, $rrdfile) {
+		global $config;
+
+		if ($xmlfile === '' || $xmlfile[0] === '-' || $rrdfile === '' || $rrdfile[0] === '-' ||
+			(isset($config['cacti_server_os']) && $config['cacti_server_os'] == 'win32' &&
+			(preg_match('/["&|^<>()%]/', $xmlfile) || preg_match('/["&|^<>()%]/', $rrdfile)))) {
+			$this->set_error(__('FATAL: Invalid XML or RRDfile path.'));
+			return false;
+		}
+
 		/* execute the dump command */
 		$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') .
 			__esc("NOTE: Re-Importing '%s' to '%s'", $xmlfile, $rrdfile) . ($this->html ? "</p>\n":"\n");

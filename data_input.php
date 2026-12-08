@@ -306,7 +306,7 @@ function form_actions() {
 
 			print "<tr>
 				<td class='textArea' class='odd'>
-					<p>" . __n('Click \'Continue\' to delete the following Data Input Method', 'Click \'Continue\' to delete the following Data Input Method', cacti_sizeof($di_array)) . "</p>
+					<p>" . __n('Click \'Continue\' to delete the following Data Input Method', 'Click \'Continue\' to delete the following Data Input Methods', cacti_sizeof($di_array)) . "</p>
 					<div class='itemlist'><ul>$di_list</ul></div>
 				</td>
 			</tr>\n";
@@ -394,10 +394,10 @@ function field_remove_confirm() {
 		$('#continue').on('click', function(data) {
 			$.post('data_input.php?action=field_remove', {
 				__csrf_magic: csrfMagicToken,
-				data_input_id: <?php print get_request_var('data_input_id');?>,
-				id: <?php print get_request_var('id');?>
+				data_input_id: <?php print get_filter_request_var('data_input_id');?>,
+				id: <?php print get_filter_request_var('id');?>
 			}, function(data) {
-				loadPageNoHeader('data_input.php?action=edit&header=false&id=<?php print get_request_var('data_input_id');?>');
+				loadPageNoHeader('data_input.php?action=edit&header=false&id=<?php print get_filter_request_var('data_input_id');?>');
 			});
 		});
 	});
@@ -778,7 +778,7 @@ function data_edit() {
 					applySkin();
 
 					$('#cdialog').dialog({
-						title: '<?php print __('Delete Data Input Field');?>',
+						title: <?php print json_encode(__('Delete Data Input Field'));?>,
 						close: function () { $('.delete').blur(); $('.selectable').removeClass('selected'); },
 						modal: false,
 						minHeight: 80,
@@ -791,7 +791,7 @@ function data_edit() {
 		}).css('cursor', 'pointer');
 
 		if (whiteList) {
-			$('input[name="action"]').after('<input id="updateme" class="ui-button ui-corner-all ui-widget" type="button" value="<?php print __('Update Whitelist');?>" role="button" data-id="<?php print get_filter_request_var('id');?>">');
+			$('input[name="action"]').after($('<input id="updateme" class="ui-button ui-corner-all ui-widget" type="button" role="button">').val(<?php print json_encode(__('Update Whitelist'));?>).attr('data-id', <?php print get_filter_request_var('id');?>));
 
 			$('#updateme').on('click', function() {
 				var data = {
@@ -816,7 +816,7 @@ function data_edit() {
  * @return void No value is returned.
  */
 function data() {
-	global $input_types, $di_actions, $item_rows;
+	global $input_types, $di_actions, $item_rows, $hash_system_data_inputs;
 
 	/* ================= input validation and session storage ================= */
 	$filters = array(
@@ -917,7 +917,7 @@ function data() {
 		$sql_where = '';
 	}
 
-	$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . " (di.hash NOT IN ('3eb92bb845b9660a7445cf9740726522', 'bf566c869ac6443b0c75d1c32b5a350e', '80e9e4c4191a5da189ae26d0e237f015', '332111d8b54ac8ce939af87a7eac0c06'))";
+	$sql_where .= ($sql_where != '' ? ' AND' : 'WHERE') . " (di.hash NOT IN ('" . implode("','", $hash_system_data_inputs) . "'))";
 
 	$sql_where  = api_plugin_hook_function('data_input_sql_where', $sql_where);
 

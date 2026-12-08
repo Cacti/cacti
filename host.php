@@ -65,6 +65,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'reindex':
+		csrf_require_post();
 		host_reindex();
 
 		header('Location: host.php?header=false&action=edit&id=' . get_request_var('host_id'));
@@ -75,6 +76,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'gt_add':
+		csrf_require_post();
 		get_filter_request_var('host_id');
 
 		host_add_gt();
@@ -91,6 +93,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'query_add':
+		csrf_require_post();
 		get_filter_request_var('host_id');
 
 		host_add_query();
@@ -107,6 +110,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'query_change':
+		csrf_require_post();
 		get_filter_request_var('host_id');
 
 		host_change_query();
@@ -115,6 +119,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'query_reload':
+		csrf_require_post();
 		get_filter_request_var('host_id');
 
 		host_reload_query();
@@ -123,6 +128,7 @@ switch (get_request_var('action')) {
 		header('Location: host.php?header=false&action=edit&id=' . get_request_var('host_id'));
 		break;
 	case 'query_verbose':
+		csrf_require_post();
 		get_filter_request_var('host_id');
 
 		host_reload_query();
@@ -144,6 +150,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'enable_debug':
+		csrf_require_post();
 		enable_device_debug(get_filter_request_var('host_id'));
 		raise_message('enable_debug', __('Device Debugging Enabled for Device.'), MESSAGE_LEVEL_INFO);
 
@@ -151,6 +158,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'disable_debug':
+		csrf_require_post();
 		disable_device_debug(get_filter_request_var('host_id'));
 		raise_message('disable_debug', __('Device Debugging Disabled for Device.'), MESSAGE_LEVEL_INFO);
 
@@ -158,6 +166,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'repopulate':
+		csrf_require_post();
 		if (get_filter_request_var('host_id') > 0) {
 			push_out_host(get_request_var('host_id'));
 			raise_message('repopulate_message', __('Poller Cache for Device Refreshed.'), MESSAGE_LEVEL_INFO);
@@ -456,6 +465,17 @@ function form_actions() {
 				</td>
 			</tr>";
 
+			/* a Stream Device moves itself to the Data Collector that receives its data */
+			$stream_devices = api_device_count_stream($host_array);
+
+			if ($stream_devices > 0 && $stream_devices < cacti_sizeof($host_array)) {
+				print "<tr>
+					<td colspan='2' class='textArea'>
+						<p>" . __('%d of the selected Devices are Stream Devices.  They keep their Data Collector, as a Stream Device moves itself to the Data Collector that receives its data.', $stream_devices) . "</p>
+					</td>
+				</tr>";
+			}
+
 			$form_array = array();
 
 			foreach ($fields_host_edit as $field_name => $field_array) {
@@ -481,6 +501,10 @@ function form_actions() {
 					$form_array['location']['size']       = '20';
 					$form_array['location']['max_length'] = '40';
 				}
+			}
+
+			if ($stream_devices > 0 && $stream_devices == cacti_sizeof($host_array)) {
+				unset($form_array['poller_id']);
 			}
 
 			draw_edit_form(
@@ -634,25 +658,24 @@ function host_export() {
 	header('Content-type: application/excel');
 	header('Content-Disposition: attachment; filename=cacti-devices-' . time() . '.csv');
 
-	if (cacti_sizeof($hosts)) {
-		$columns = array_keys($hosts[0]);
+	/* the SNMP credentials of the devices are not part of the export */
+	$credentials = array('snmp_community' => true, 'snmp_password' => true, 'snmp_priv_passphrase' => true);
 
-		fputcsv($stdout, $columns);
+	if (cacti_sizeof($hosts)) {
+		$columns = array_keys(array_diff_key($hosts[0], $credentials));
+
+		cacti_csv_write_row($stdout, $columns);
 
 		foreach($hosts as $h) {
+			$h = array_diff_key($h, $credentials);
+
 			foreach(array_keys($h) as $hc) {
 				if ($h[$hc] != '' && (strpos($h[$hc], "\n") !== false || strpos($h[$hc], "\r") !== false)) {
 					$h[$hc] = str_replace(array("\n", "\r"), ' ', $h[$hc]);
 				}
 			}
 
-			foreach ($h as &$field) {
-				$field = cacti_csv_safe($field);
-			}
-
-			unset($field);
-
-			fputcsv($stdout, $h);
+			cacti_csv_write_row($stdout, $h);
 		}
 	}
 
@@ -790,12 +813,12 @@ function host_edit() {
 		if (cacti_sizeof($host)) {
 			$header_label = __esc('Device [edit: %s]', $host['description']);
 			if (is_device_debug_enabled($host['id'])) {
-				$debug_link = "<span class='linkMarker'>*</span><a class='hyperLink' href='" . html_escape('host.php?action=disable_debug&host_id=' . $host['id']) . "'>" . __('Disable Device Debug') . "</a><br>";
+				$debug_link = "<span class='linkMarker'>*</span><a class='hyperLink devicePostAction' href='#' data-url='" . html_escape('host.php?action=disable_debug&host_id=' . $host['id']) . "'>" . __('Disable Device Debug') . "</a><br>";
 			} else {
-				$debug_link = "<span class='linkMarker'>*</span><a class='hyperLink' href='" . html_escape('host.php?action=enable_debug&host_id=' . $host['id']) . "'>" . __('Enable Device Debug') . "</a><br>";
+				$debug_link = "<span class='linkMarker'>*</span><a class='hyperLink devicePostAction' href='#' data-url='" . html_escape('host.php?action=enable_debug&host_id=' . $host['id']) . "'>" . __('Enable Device Debug') . "</a><br>";
 			}
 
-			$repop_link = "<span class='linkMarker'>*</span><a class='hyperLink' href='" . html_escape('host.php?action=repopulate&host_id=' . $host['id']) . "'>" . __('Repopulate Poller Cache') . "</a><br>";
+			$repop_link = "<span class='linkMarker'>*</span><a class='hyperLink devicePostAction' href='#' data-url='" . html_escape('host.php?action=repopulate&host_id=' . $host['id']) . "'>" . __('Repopulate Poller Cache') . "</a><br>";
 			$repop_link .= "<span class='linkMarker'>*</span><a class='hyperLink' href='" . html_escape('utilities.php?poller_action=-1&action=view_poller_cache&host_id=' . $host['id'] . '&template_id=-1&filter=&rows=-1') . "'>" . __('View Poller Cache') . "</a><br>";
 		}
 	} else {
@@ -812,7 +835,7 @@ function host_edit() {
 				<td rowspan='2' class='textInfo right' style='vertical-align:top'>
 					<span class='linkMarker'>*</span><a class='hyperLink' href='<?php print html_escape('host.php?action=edit');?>'><?php print __('Create New Device');?></a><br>
 					<span class='linkMarker'>*</span><a class='hyperLink' href='<?php print html_escape('graphs_new.php?reset=true&host_id=' . $host['id']);?>'><?php print __('Create Graphs for this Device');?></a><br>
-					<span class='linkMarker'>*</span><a class='hyperLink' href='<?php print html_escape('host.php?action=reindex&host_id=' . $host['id']);?>'><?php print __('Re-Index Device');?></a><br>
+					<span class='linkMarker'>*</span><a class='hyperLink devicePostAction' href='#' data-url='<?php print html_escape('host.php?action=reindex&host_id=' . $host['id']);?>'><?php print __('Re-Index Device');?></a><br>
 					<?php print $debug_link;?>
 					<?php print $repop_link;?>
 					<span class='linkMarker'>*</span><a class='hyperLink' href='<?php print html_escape('data_sources.php?reset=true&host_id=' . $host['id'] . '&ds_rows=30&filter=&template_id=-1&method_id=-1&page=1');?>'><?php print __('Data Source List');?></a><br>
@@ -841,6 +864,12 @@ function host_edit() {
 	/* drop the legacy MD5/DES SNMPv3 algorithms from the pickers when disabled */
 	$fields_host_edit['snmp_auth_protocol']['array'] = snmp_auth_protocol_options(isset($host['snmp_auth_protocol']) ? $host['snmp_auth_protocol'] : '');
 	$fields_host_edit['snmp_priv_protocol']['array'] = snmp_priv_protocol_options(isset($host['snmp_priv_protocol']) ? $host['snmp_priv_protocol'] : '');
+
+	/* a Stream Device moves itself to the Data Collector that receives its data */
+	if (!empty($host['id']) && $host['availability_method'] == AVAIL_STREAM) {
+		$fields_host_edit['poller_id']['sql']         = 'SELECT id, name FROM poller WHERE id = ' . intval($host['poller_id']);
+		$fields_host_edit['poller_id']['description'] = __('A Stream Device moves itself to the Data Collector whose Stream receiver gets its data, so it cannot be changed here.');
+	}
 
 	/* On a new Device the auth/priv defaults come from the global setting, which on
 	 * an upgraded install may still be a legacy MD5/DES value that was just dropped
@@ -1240,6 +1269,7 @@ function device_javascript() {
 
 		switch(availability_method) {
 		case '0': // none
+		case '7': // stream device
 			$('#row_ping_method').hide();
 			$('#row_ping_port').hide();
 			$('#row_ping_timeout').hide();
@@ -1283,10 +1313,25 @@ function device_javascript() {
 			return false;
 		}
 
+		// Stream devices are fed by a Stream receiver and keep their availability method
+		if ($('#availability_method').val() == '7') {
+			methods = [
+				{ value: '7', text: <?php print json_encode(__('Stream Device'));?> }
+			];
+
+			$('#availability_method').replaceOptions(methods, '7');
+			$('#row_ping_method').hide();
+			$('#row_ping_port').hide();
+			$('#row_ping_timeout').hide();
+			$('#row_ping_retries').hide();
+
+			return true;
+		}
+
 		if ($('#snmp_version').val() == '0') {
 			methods = [
-				{ value: '0', text: '<?php print __('None');?>' },
-				{ value: '3', text: '<?php print __('Ping');?>' }
+				{ value: '0', text: <?php print json_encode(__('None'));?> },
+				{ value: '3', text: <?php print json_encode(__('Ping'));?> }
 			];
 
 			if ($('#availability_method').val() != '3' && $('#availability_method').val() != '0') {
@@ -1296,13 +1341,13 @@ function device_javascript() {
 			$('#availability_method').replaceOptions(methods, $('#availability_method').val());
 		} else {
 			methods = [
-				{ value: '0', text: '<?php print __('None');?>' },
-				{ value: '1', text: '<?php print __('Ping and SNMP Uptime');?>' },
-				{ value: '2', text: '<?php print __('SNMP Uptime');?>' },
-				{ value: '3', text: '<?php print __('Ping');?>' },
-				{ value: '4', text: '<?php print __('Ping or SNMP Uptime');?>' },
-				{ value: '5', text: '<?php print __('SNMP Desc');?>' },
-				{ value: '6', text: '<?php print __('SNMP GetNext');?>' }
+				{ value: '0', text: <?php print json_encode(__('None'));?> },
+				{ value: '1', text: <?php print json_encode(__('Ping and SNMP Uptime'));?> },
+				{ value: '2', text: <?php print json_encode(__('SNMP Uptime'));?> },
+				{ value: '3', text: <?php print json_encode(__('Ping'));?> },
+				{ value: '4', text: <?php print json_encode(__('Ping or SNMP Uptime'));?> },
+				{ value: '5', text: <?php print json_encode(__('SNMP Desc'));?> },
+				{ value: '6', text: <?php print json_encode(__('SNMP GetNext'));?> }
 			];
 
 			$('#availability_method').replaceOptions(methods, $('#availability_method').val());
@@ -1375,7 +1420,7 @@ function device_javascript() {
 					applySkin();
 
 					$('#cdialog').dialog({
-						title: '<?php print __('Delete Item from Device');?>',
+						title: <?php print json_encode(__('Delete Item from Device'));?>,
 						close: function () { $('.delete').blur(); $('.selectable').removeClass('selected'); },
 						minHeight: 80,
 						minWidth: 500
@@ -1421,7 +1466,13 @@ function device_javascript() {
 		$('[id^="verbose"]').on('click', function(data) {
 			$(this).addClass('fa-spin');
 			var strURL = 'host.php?action=query_verbose&id='+$(this).attr('data-id')+'&host_id='+$('#id').val()+'&nostate=true';
-			loadPageNoHeader(strURL, true);
+			hostPageLoad(strURL);
+		});
+
+		/* these links change state, so send them as a POST */
+		$('.devicePostAction').on('click', function(event) {
+			event.preventDefault();
+			hostPageLoad($(this).attr('data-url'));
 		});
 
 		$('[id^="remove"]').on('click', function(data) {
@@ -1503,7 +1554,7 @@ function device_javascript() {
 
 			height = $('.hostInfoHeader').height();
 
-			loadPageNoHeader(strURL, true);
+			hostPageLoad(strURL);
 
 			$('.hostInfoHeader').css('height', height);
 		});
@@ -2032,11 +2083,21 @@ function host() {
 			form_selectable_cell('<a class="linkEditMain" href="' . $data_source_url . '">' . number_format_i18n($host['data_sources'], '-1') . '</a>', $host['id'], '', 'right');
 			form_selectable_cell($host_status, $host['id'], '', 'center');
 			form_selectable_cell(get_timeinstate($host), $host['id'], '', 'right');
-			form_selectable_cell($uptime, $host['id'], '', 'right');
-			form_selectable_cell(round($host['polling_time'],2), $host['id'], '', 'right');
-			form_selectable_cell(round(($host['cur_time']), 2), $host['id'], '', 'right');
-			form_selectable_cell(round(($host['avg_time']), 2), $host['id'], '', 'right');
-			form_selectable_cell(round($host['availability'], 2) . ' %', $host['id'], '', 'right');
+
+			if ($host['availability_method'] != AVAIL_STREAM) {
+				form_selectable_cell($uptime, $host['id'], '', 'right');
+				form_selectable_cell(round($host['polling_time'],2), $host['id'], '', 'right');
+				form_selectable_cell(round(($host['cur_time']), 2), $host['id'], '', 'right');
+				form_selectable_cell(round(($host['avg_time']), 2), $host['id'], '', 'right');
+				form_selectable_cell(round($host['availability'], 2) . ' %', $host['id'], '', 'right');
+			} else {
+				form_selectable_cell(__('N/A'), $host['id'], '', 'right');
+				form_selectable_cell(__('N/A'), $host['id'], '', 'right');
+				form_selectable_cell(__('N/A'), $host['id'], '', 'right');
+				form_selectable_cell(__('N/A'), $host['id'], '', 'right');
+				form_selectable_cell(__('N/A'), $host['id'], '', 'right');
+			}
+
 			form_checkbox_cell($host['description'], $host['id']);
 			form_end_row();
 		}

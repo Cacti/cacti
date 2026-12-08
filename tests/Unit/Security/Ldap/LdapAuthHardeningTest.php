@@ -49,6 +49,18 @@ test('domains_login_process does not log a missing cn search index', function ()
 	expect($body)->not->toContain('$ldap_cn_search_response[0]');
 });
 
+test('ldap_login_process sends a rejected search account to the administrator instead of the lockout counter', function () use ($authSource) {
+	$start = strpos($authSource, 'function ldap_login_process(');
+	expect($start)->not->toBeFalse();
+	$body = substr($authSource, $start, strpos($authSource, 'function domains_login_process(') - $start);
+
+	$search = substr($body, strpos($body, 'cacti_ldap_search_dn('), strpos($body, 'if (!$error)') - strpos($body, 'cacti_ldap_search_dn('));
+
+	expect($search)->toContain('auth_ldap_search_account_failed($ldap_dn_search_response)')
+		->and($search)->toContain('auth_ldap_search_account_rejected(')
+		->and($search)->not->toContain('auth_process_lockout(');
+});
+
 test('Authenticate restores the Cacti handler on an empty password', function () use ($ldapSource) {
 	$start = strpos($ldapSource, 'function Authenticate()');
 	expect($start)->not->toBeFalse();

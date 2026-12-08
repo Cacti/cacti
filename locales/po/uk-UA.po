@@ -7,16 +7,16 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti 1.3.0.-1\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-04 11:45-0800\n"
-"PO-Revision-Date: 2023-07-27 15:11+0000\n"
-"Last-Translator: Vladyslav V. Prodan <akapulko@gmail.com>\n"
-"Language-Team: Ukrainian <http://translate.cacti.net/projects/cacti/core-v1-2-x/uk/>\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
+"PO-Revision-Date: 2026-11-26 05:54+0000\n"
+"Last-Translator: Thomas Vincent <balder.infuser.6n@icloud.com>\n"
+"Language-Team: Ukrainian <https://translate.cacti.net/projects/cacti/core-v1-2-x/uk/>\n"
 "Language: uk-UA\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
-"X-Generator: Weblate 4.8.1\n"
+"X-Generator: Weblate 5.11.4\n"
 
 #: about.php include/global_arrays.php lib/html.php
 msgid "About Cacti"
@@ -33,7 +33,7 @@ msgstr "Будь ласка, відвідайте офіційний сайт %s
 
 #: about.php
 msgid "Active Developers"
-msgstr "Розробники Cacti"
+msgstr "Активні розробники"
 
 #: about.php
 msgid "Developers working on Cacti, its Architecture, Documentation and Future Releases."
@@ -41,7 +41,7 @@ msgstr ""
 
 #: about.php
 msgid "Honorable Mentions"
-msgstr ""
+msgstr "Почесні згадки"
 
 #: about.php
 msgid "Contributors to Documentation, QA, Packaging, the Forums and our YouTube page."
@@ -201,7 +201,7 @@ msgstr "Наразі немає Шаблонів Агрегації, визна�
 #: aggregate_graphs.php
 #, php-format
 msgid "In order to migrate the Aggregate Graphs below to a Template based Aggregate, first create an Aggregate Template for the Graph Template '%s'."
-msgstr "Щоб мігрувати наступні Агреговані Графіки до Агрегації на основі Шаблону, спочатку створіть Шаблон Агрегації для Шаблону Графіка '%s'."
+msgstr "Щоб перенести наведені нижче агрегатні графіки до агрегату на основі шаблону, спочатку створіть агрегатний шаблон для шаблону графіка \"%s\"."
 
 #: aggregate_graphs.php
 msgid "Please press 'Return' to continue."
@@ -282,13 +282,14 @@ msgstr "Розмітити Графік(и) в Дереві"
 #: aggregate_graphs.php data_sources.php lib/html_reports.php user_admin.php
 #, php-format
 msgid "[edit: %s]"
-msgstr "[редагування: %s]"
+msgstr "[редагувати: %s]"
 
 #: aggregate_graphs.php
 msgid "Aggregate Graph does not Exist"
 msgstr "Агрегований Графік не існує"
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr "Подробиці"
 
@@ -359,7 +360,7 @@ msgstr "Всього"
 
 #: aggregate_graphs.php aggregate_templates.php graphs.php
 msgid "All Items"
-msgstr "Всі Елементи"
+msgstr "Усі елементи"
 
 #: aggregate_graphs.php graphs.php lib/api_aggregate.php
 msgid "Graph Configuration"
@@ -423,7 +424,7 @@ msgstr "Частина Агрегованого"
 #: lib/html_reports.php lib/html_tree.php links.php managers.php plugins.php
 #: pollers.php sites.php tree.php user_admin.php
 msgid "Go"
-msgstr "Вперед"
+msgstr "Перейти"
 
 #: aggregate_graphs.php automation_devices.php automation_snmp.php
 #: automation_templates.php cdef.php color.php data_debug.php data_input.php
@@ -564,10 +565,8 @@ msgid "No Aggregate Graphs Found"
 msgstr "Не знайдено Агрегованих Графіків"
 
 #: aggregate_templates.php
-#, fuzzy
-#| msgid "No Aggregate Templates Found"
 msgid "Aggregate Template not found."
-msgstr "Не знайдено Шаблонів Агрегування"
+msgstr "Шаблон агрегування не знайдено."
 
 #: aggregate_templates.php
 msgid "Click 'Continue' to Delete the following Aggregate Graph Template(s)."
@@ -718,7 +717,7 @@ msgstr "Зберегти"
 #: auth_changepassword.php auth_login.php
 #, php-format
 msgid "Version %s | %s"
-msgstr "Версія %s"
+msgstr "Версія %s | %s"
 
 #: auth_changepassword.php user_admin.php
 msgid "Password Too Short"
@@ -738,7 +737,7 @@ msgstr "Паролі збігаються"
 
 #: auth_login.php
 msgid "Cacti no longer supports No Authentication mode. Please contact your System Administrator."
-msgstr "Доступ Заборонено, будь ласка зверніться до вашого Адміністратора Cacti."
+msgstr "Cacti більше не підтримує режим без автентифікації. Будь ласка, зверніться до системного адміністратора."
 
 #: auth_login.php
 msgid "Unable to determine user Login Realm or Domain. Please contact your System Administrator."
@@ -751,21 +750,19 @@ msgstr ""
 #: auth_login.php
 #, php-format
 msgid "Access Denied!  Guest user id %s does not exist.  Please contact your Administrator."
-msgstr "Доступ Заборонено, будь ласка зверніться до вашого Адміністратора Cacti."
+msgstr "Доступ заборонено! Ідентифікатор гостьового користувача %s не існує. Будь ласка, зверніться до вашого адміністратора."
 
 #: auth_login.php
 msgid "Access Denied!  User account disabled."
-msgstr "Обліковий запис користувача Вимкнено"
+msgstr "Обліковий запис користувача Вимкнено."
 
 #: auth_login.php
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr "Ви не маєте доступу до жодної частини Cacti. Зверніться до вашого адміністратора."
 
-#: auth_login.php
-#, fuzzy
-#| msgid "Access Denied!  User account disabled."
+#: auth_login.php include/auth.php
 msgid "Access Denied! User account locked."
-msgstr "Обліковий запис користувача Вимкнено"
+msgstr "Доступ заборонено! Обліковий запис користувача заблоковано."
 
 #: auth_login.php lib/html_tree.php
 msgid "Login to Cacti"
@@ -1085,6 +1082,10 @@ msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
+msgstr ""
+
+#: automation_graph_rules.php
 msgid "Press 'Continue' to delete the following Graph Rules."
 msgstr "Натисніть 'Продовжити', щоб видалити наступні Правила Графіків."
 
@@ -1292,10 +1293,8 @@ msgid "Monthly on Day"
 msgstr "Щомісяця вдень"
 
 #: automation_networks.php
-#, fuzzy
-#| msgid "No Networks Found"
 msgid "Network not found."
-msgstr "Мереж не знайдено"
+msgstr "Мережу не знайдено."
 
 #: automation_networks.php
 #, php-format
@@ -1471,7 +1470,9 @@ msgid "Notification Enabled"
 msgstr "Сповіщення Увімкнено"
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+#, fuzzy
+#| msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr "Якщо увімкнено, під час Автоматизованого Сканування Мережі звіт буде надіслано на обліковий запис електронної пошти для Сповіщень."
 
 #: automation_networks.php
@@ -1635,13 +1636,11 @@ msgid "First"
 msgstr "Перший"
 
 #: automation_networks.php graph.php
-#, fuzzy
-#| msgid "Second"
 msgid "Second"
 msgid_plural "Seconds"
-msgstr[0] "Другий"
-msgstr[1] "Другий"
-msgstr[2] "Другий"
+msgstr[0] "Секунда"
+msgstr[1] "Секунди"
+msgstr[2] "Секунд"
 
 #: automation_networks.php
 msgid "Third"
@@ -1793,7 +1792,7 @@ msgstr "Працює"
 
 #: automation_networks.php pollers.php utilities.php
 msgid "Idle"
-msgstr "Бездіяльність"
+msgstr "Простій"
 
 #: automation_networks.php include/global_arrays.php
 #: include/global_settings.php lib/html_reports.php user_admin.php
@@ -1833,7 +1832,7 @@ msgstr "Формат Імені"
 
 #: automation_snmp.php
 msgid "name"
-msgstr "ім`я"
+msgstr "Ім'я"
 
 #: automation_snmp.php
 msgid "Automation SNMP Options has been Duplicated."
@@ -1859,7 +1858,7 @@ msgstr "Версія SNMP: <b>%s</b>"
 #: automation_snmp.php
 #, php-format
 msgid "SNMP Community/Username: <b>%s</b>"
-msgstr "SNMP Community/Ім`я користувача: %s"
+msgstr "SNMP Community/Ім`я користувача: <b>%s</b>"
 
 #: automation_snmp.php
 msgid "Remove SNMP Item"
@@ -1886,7 +1885,7 @@ msgstr "Послідовність елементів."
 #: automation_snmp.php
 #, php-format
 msgid "SNMP Option Set [edit: %s]"
-msgstr "Набір SNMP Опцій  [редагування: %s]"
+msgstr "Набір SNMP Опцій [редагування: %s]"
 
 #: automation_snmp.php
 msgid "SNMP Option Set [new]"
@@ -2050,7 +2049,7 @@ msgstr "Це унікальний рядок, який буде порівнян
 
 #: automation_templates.php
 msgid "System Name Match"
-msgstr "Відповідність System Name"
+msgstr "Збіг імен системи"
 
 #: automation_templates.php
 msgid "This is a unique string that will be matched to a devices sysName string to pair it to this Automation Template.  Any Perl regular expression can be used in addition to any SQL Where expression."
@@ -2575,10 +2574,8 @@ msgid "Delete Color Item"
 msgstr "Видалити Елемент Кольору"
 
 #: color_templates.php
-#, fuzzy
-#| msgid "No Color Templates Found"
 msgid "Color Template not found."
-msgstr "Не знайдено Шаблонів Кольору"
+msgstr "Шаблон кольору не знайдено."
 
 #: color_templates.php
 #, php-format
@@ -2612,10 +2609,8 @@ msgid "No Color Templates Found"
 msgstr "Не знайдено Шаблонів Кольору"
 
 #: color_templates_items.php
-#, fuzzy
-#| msgid "Color Template Items [new]"
 msgid "Color Template or Item not found."
-msgstr "Елементи Шаблону Кольору [новий]"
+msgstr "Шаблон кольорів або елемент не знайдено."
 
 #: color_templates_items.php
 msgid "Click 'Continue' to delete the following Color Template Color."
@@ -2657,7 +2652,7 @@ msgstr "Відлагодження Джерела Даних запущено."
 
 #: data_debug.php
 msgid "Data Source debug received an invalid Data Source ID."
-msgstr "Відлагодженням Джерела Даних отримало невірний  ID Джерела Даних."
+msgstr "Відлагодженням Джерела Даних отримало невірний ID Джерела Даних."
 
 #: data_debug.php data_sources.php
 msgid "All RRDfile repairs succeeded."
@@ -2980,8 +2975,11 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""
 
 #: data_input.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Data Input Method"
+#| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] "Клацніть 'Продовжити' для видалення наступного Методу Введення Даних"
 msgstr[1] "Клацніть 'Продовжити' для видалення наступних Методів Введення Даних"
 msgstr[2] "Клацніть 'Продовжити' для видалення наступних Методів Введення Даних"
@@ -3115,10 +3113,8 @@ msgid "Delete Data Input Field"
 msgstr "Видалити Поле Введення Даних"
 
 #: data_input.php
-#, fuzzy
-#| msgid "Update this Field"
 msgid "Update Whitelist"
-msgstr "Оновити це Поле"
+msgstr "Оновити білий список"
 
 #: data_input.php include/global_arrays.php
 msgid "Data Input Methods"
@@ -3186,9 +3182,9 @@ msgstr[2] "Видалити Запити Даних"
 #: data_queries.php
 msgid "Click 'Continue' to duplicate the following Data Query."
 msgid_plural "Click 'Continue' to duplicate following Data Queries."
-msgstr[0] "Клацніть 'Продовжити' для видалення наступного Запиту Даних."
-msgstr[1] "Клацніть 'Продовжити' для видалення наступних Запитів Даних."
-msgstr[2] "Клацніть 'Продовжити' для видалення наступних Запитів Даних."
+msgstr[0] "Натисніть 'Продовжити', щоб дублювати наступний запит даних."
+msgstr[1] "Натисніть 'Продовжити', щоб дублювати наступні запити даних."
+msgstr[2] "Натисніть 'Продовжити', щоб дублювати наступні запити даних."
 
 #: data_queries.php lib/html_reports.php
 msgid "Name Format:"
@@ -3197,9 +3193,9 @@ msgstr ""
 #: data_queries.php
 msgid "Duplicate Data Query"
 msgid_plural "Duplicate Data Queries"
-msgstr[0] "Видалити Запит Даних"
-msgstr[1] "Видалити Запити Даних"
-msgstr[2] "Видалити Запити Даних"
+msgstr[0] "Дублювати запит даних"
+msgstr[1] "Дублювати запити даних"
+msgstr[2] "Дублювати запити даних"
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3613,16 +3609,16 @@ msgstr[2] "Не чіпати всі <strong>Графіки</strong>."
 #: data_sources.php
 msgid "Delete all <strong>Graph Items</strong> that reference this Data Source."
 msgid_plural "Delete all <strong>Graph Items</strong> that reference these Data Sources."
-msgstr[0] "Видалити всі  <strong>Елементи Графіків</strong> що посилаються на це Джерело Даних."
-msgstr[1] "Видалити всі  <strong>Елементи Графіків</strong> що посилаються на ці Джерела Даних."
-msgstr[2] "Видалити всі  <strong>Елементи Графіків</strong> що посилаються на ці Джерела Даних."
+msgstr[0] "Видалити всі <strong>Елементи Графіків</strong> що посилаються на це Джерело Даних."
+msgstr[1] "Видалити всі <strong>Елементи Графіків</strong> що посилаються на ці Джерела Даних."
+msgstr[2] "Видалити всі <strong>Елементи Графіків</strong> що посилаються на ці Джерела Даних."
 
 #: data_sources.php
 msgid "Delete all <strong>Graphs</strong> that reference this Data Source."
 msgid_plural "Delete all <strong>Graphs</strong> that reference these Data Sources."
-msgstr[0] "Видалити всі  <strong>Графіки</strong> що посилаються на це Джерело Даних."
-msgstr[1] "Видалити всі  <strong>Графіки</strong> що посилаються на ці Джерела Даних."
-msgstr[2] "Видалити всі  <strong>Графіки</strong> що посилаються на ці Джерела Даних."
+msgstr[0] "Видалити всі <strong>Графіки</strong> що посилаються на це Джерело Даних."
+msgstr[1] "Видалити всі <strong>Графіки</strong> що посилаються на ці Джерела Даних."
+msgstr[2] "Видалити всі <strong>Графіки</strong> що посилаються на ці Джерела Даних."
 
 #: data_sources.php
 msgid "Delete Data Source"
@@ -3659,9 +3655,9 @@ msgstr[2] "Увімкнути Джерела Даних"
 #: data_sources.php
 msgid "Click 'Continue' to disable the following Data Source."
 msgid_plural "Click 'Continue' to disable all following Data Sources."
-msgstr[0] "Клацніть 'Продовжити', щоб видалити наступне Джерело Даних."
-msgstr[1] "Клацніть 'Продовжити', щоб видалити всі наступні Джерела Даних."
-msgstr[2] "Клацніть 'Продовжити', щоб видалити всі наступні Джерела Даних."
+msgstr[0] "Натисніть 'Продовжити', щоб вимкнути наступне джерело даних."
+msgstr[1] "Натисніть 'Продовжити', щоб вимкнути всі наступні джерела даних."
+msgstr[2] "Натисніть 'Продовжити', щоб вимкнути всі наступні джерела даних."
 
 #: data_sources.php
 msgid "Disable Data Source"
@@ -3711,10 +3707,8 @@ msgid "The RRDfile could not be read, so no repairs were performed."
 msgstr ""
 
 #: data_sources.php
-#, fuzzy
-#| msgid "All RRDfile repairs succeeded."
 msgid "No RRDfile repairs were necessary."
-msgstr "Усі ремонти RRD файлу успішно завершено."
+msgstr "Відновлення RRDfile не було потрібне."
 
 #: data_sources.php
 msgid "The RRDfile is not writable by the web server.  Run the suggested commands from the command line instead."
@@ -3814,10 +3808,9 @@ msgid "Data Source Debug"
 msgstr "Відлагодження Джерела Даних"
 
 #: data_sources.php
-#, fuzzy, php-format
-#| msgid "RRDtool Tune Info"
+#, php-format
 msgid "RRDtool Tune Info [ %s ]"
-msgstr "Інформація налаштувань RRDtool"
+msgstr "Інформація налаштувань RRDtool [ %s ]"
 
 #: data_sources.php
 #, fuzzy
@@ -3990,7 +3983,9 @@ msgid "Data Source Item [%s]"
 msgstr "Елемент Джерела даних [%s]"
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+#, fuzzy
+#| msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr "Це значення вимкнено через те, що його значення отримано з Пристрою або спеціального об’єкту Запиту Даних, який відстежує зв’язки критичних даних Запиту Даних."
 
 #: data_templates.php
@@ -4070,10 +4065,8 @@ msgid "Delete GPRINT Preset(s)"
 msgstr "Видалити Пресети GPRINT"
 
 #: gprint_presets.php
-#, fuzzy
-#| msgid "GPRINT Presets"
 msgid "GPRINT Preset not found."
-msgstr "Пресети GPRINT"
+msgstr "Пресет GPRINT не знайдено."
 
 #: gprint_presets.php
 #, php-format
@@ -4133,46 +4126,40 @@ msgid "Viewing Graph"
 msgstr "Перегляд Графіка"
 
 #: graph.php
-#, fuzzy
-#| msgid "Aggregate Graphs Accessed does not Exist"
 msgid "The Graph you requested does not exist."
-msgstr "Доступні Агреговані Графіки не існують"
+msgstr "Запитаний вами графік не існує."
 
 #: graph.php
-#, fuzzy
-#| msgid "Daily"
 msgid "Day"
 msgid_plural "Days"
-msgstr[0] "Щоденно"
-msgstr[1] "Щоденно"
-msgstr[2] "Щоденно"
+msgstr[0] "День"
+msgstr[1] "Дні"
+msgstr[2] "Днів"
 
 #: graph.php
-#, fuzzy
-#| msgid "1 Hour"
 msgid "Hour"
 msgid_plural "Hours"
-msgstr[0] "1 Година"
-msgstr[1] "1 Година"
-msgstr[2] "1 Година"
+msgstr[0] "Година"
+msgstr[1] "Години"
+msgstr[2] "Годин"
 
 #: graph.php
-#, fuzzy
-#| msgid "1 Minute"
 msgid "Minute"
 msgid_plural "Minutes"
-msgstr[0] "1 Хвилина"
-msgstr[1] "1 Хвилина"
-msgstr[2] "1 Хвилина"
+msgstr[0] "Хвилина"
+msgstr[1] "Хвилини"
+msgstr[2] "Хвилин"
 
 #: graph.php
 #, php-format
 msgid "2 Years (%s Average)"
 msgstr ""
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
-msgstr "Деталі Графіку, Збільшення та Засоби Відлагодження"
+#: graph.php include/global_settings.php lib/html.php
+#, fuzzy
+#| msgid "Actions"
+msgid "Graph Actions"
+msgstr "Дії"
 
 #: graph.php lib/html.php
 msgid "CSV Export"
@@ -4180,11 +4167,11 @@ msgstr "Експорт CSV"
 
 #: graph.php lib/html.php
 msgid "Edit Graph Template"
-msgstr "Редагувати Шаблон Графіків."
+msgstr "Редагувати Шаблон Графіків"
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
-msgstr "Клацніть для перегляду цього Графіку в Реальному часі"
+#: graph.php lib/html.php
+msgid "Realtime"
+msgstr ""
 
 #: graph.php lib/html.php
 msgid "Utility View"
@@ -4332,10 +4319,8 @@ msgid "No Inputs"
 msgstr "Немає Введень"
 
 #: graph_templates.php
-#, fuzzy
-#| msgid "No Graph Templates Found"
 msgid "Graph Template not found."
-msgstr "Не знайдено Шаблонів Графіків"
+msgstr "Шаблон графіка не знайдено."
 
 #: graph_templates.php
 #, php-format
@@ -4651,10 +4636,9 @@ msgid "A Graph Item Input contains an invalid value."
 msgstr ""
 
 #: graphs.php
-#, fuzzy, php-format
-#| msgid "Add Graph Template to Device"
+#, php-format
 msgid "Graph %s Moved to new Device"
-msgstr "Додати Шаблон Графіків до Пристрою"
+msgstr "Графік %s переміщено до нового пристрою"
 
 #: graphs.php
 #, php-format
@@ -4890,7 +4874,7 @@ msgstr "Елементи Графіків [графік: %s]"
 
 #: graphs_items.php
 msgid "Choose the Data Source to associate with this Graph Item."
-msgstr "Оберіть Джерело Даних для для асоціювання з Елементом Графіку."
+msgstr "Оберіть Джерело Даних для асоціювання з Елементом Графіку."
 
 #: graphs_new.php
 msgid "Default Settings Saved"
@@ -4903,7 +4887,7 @@ msgstr "Нові Графіки для [ %s ] (%s %s)"
 
 #: graphs_new.php
 msgid "New Graphs for [ All Devices ]"
-msgstr "Нові Графіки для  [ Всіх Пристроїв ]"
+msgstr "Нові Графіки для [ Всіх Пристроїв ]"
 
 #: graphs_new.php
 msgid "New Graphs for None Host Type"
@@ -4957,7 +4941,7 @@ msgstr ""
 #: graphs_new.php
 #, php-format
 msgid "Error Parsing Data Query Resource XML file for Data Query '%s' with id '%s'.  Field Name '%s' missing a 'direction' attribute"
-msgstr ""
+msgstr "Помилка аналізу XML-файлу ресурсу запиту даних для запиту даних \"%s\" з ідентифікатором \"%s\". У назві поля \"%s\" відсутній атрибут \"напрямок\""
 
 #: graphs_new.php
 #, php-format
@@ -5008,11 +4992,11 @@ msgstr "Встановити за замовчуванням"
 #: help.php
 #, php-format
 msgid "WARNING: Cacti Page:%s for User:%s Generated a Fatal Error %d!"
-msgstr ""
+msgstr "ПОПЕРЕДЖЕННЯ: Сторінка Cacti:%1$s для користувача:%2$s спричинила фатальну помилку %3$d!"
 
 #: help.php
 #, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr ""
 
 #: help.php
@@ -5021,7 +5005,7 @@ msgstr ""
 
 #: help.php
 msgid "Open a ticket at "
-msgstr ""
+msgstr "Відкрийте квиток на "
 
 #: help.php
 #, php-format
@@ -5030,7 +5014,7 @@ msgstr ""
 
 #: help.php
 #, php-format
-msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr ""
 
 #: host.php
@@ -5047,7 +5031,7 @@ msgstr "Синхронізувати з Шаблоном Пристрою"
 
 #: host.php
 msgid "Place Device on Report"
-msgstr "Розмістити Пристрій(ї) в Дереві"
+msgstr "Розмістити пристрій у звіті"
 
 #: host.php
 msgid "Data Query Re-indexed."
@@ -5157,7 +5141,7 @@ msgstr "Запустити Автоматизацію на Пристроях"
 
 #: host.php
 msgid "Add Devices to Report"
-msgstr "Додати Графіки до Звіту"
+msgstr "Додати пристрої до звіту"
 
 #: host.php
 msgid "You currently have no Reports defined."
@@ -5324,7 +5308,7 @@ msgstr "SNMP GetNext"
 
 #: host.php
 msgid "Delete Item from Device"
-msgstr "Видалити Пристрій"
+msgstr "Видалити елемент із пристрою"
 
 #: host.php
 msgid "Undefined"
@@ -5575,9 +5559,29 @@ msgstr ""
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr ""
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Disabled"
+msgid "Plugin Disabled"
+msgstr "Вимкнен"
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+#, fuzzy
+#| msgid "Your account has been locked.  Please contact your Administrator."
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
+msgstr "Доступ Заборонено, будь ласка зверніться до вашого Адміністратора Cacti."
 
 #: include/auth.php
 msgid "Installation In Progress"
@@ -5596,10 +5600,9 @@ msgid "The browser did not return the Cacti session cookie. Ensure cookies are e
 msgstr ""
 
 #: include/csrf.php
-#, fuzzy, php-format
-#| msgid "Login to Cacti"
+#, php-format
 msgid "Return to Cacti: %s"
-msgstr "Вхід в Cacti"
+msgstr "Повернутися до Cacti: %s"
 
 #: include/csrf.php
 #, fuzzy
@@ -5613,11 +5616,11 @@ msgstr ""
 
 #: include/global.php
 msgid "The Main Data Collector has returned to an Online Status"
-msgstr ""
+msgstr "Головний колектор даних повернувся до онлайн-статусу"
 
 #: include/global.php
 msgid "The Main Data Collector has gone to an Offline or Recovering Status"
-msgstr ""
+msgstr "Головний збирач даних перейшов у стан «Офлайн» або «Відновлюється»"
 
 #: include/global_arrays.php
 msgid "Save Successful."
@@ -5949,7 +5952,7 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "Unexpected error occurred"
-msgstr ""
+msgstr "Сталася неочікувана помилка"
 
 #: include/global_arrays.php
 msgid "Function"
@@ -6021,7 +6024,7 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "Mono"
-msgstr ""
+msgstr "Моно"
 
 #: include/global_arrays.php
 msgid "North"
@@ -6118,7 +6121,7 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "AES"
-msgstr ""
+msgstr "AES"
 
 #: include/global_arrays.php
 msgid "AES-128"
@@ -6166,7 +6169,7 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "TCP Ping Closed"
-msgstr ""
+msgstr "TCP Ping закрито"
 
 #: include/global_arrays.php
 msgid "UDP Ping"
@@ -6231,7 +6234,7 @@ msgstr ""
 #: include/global_arrays.php
 #, php-format
 msgid "%0.1f Minutes"
-msgstr "%d Хвилин"
+msgstr "%0.1f хвилин"
 
 #: include/global_arrays.php include/global_settings.php rrdcleaner.php
 #, php-format
@@ -6248,7 +6251,7 @@ msgstr "Кожен день"
 
 #: include/global_arrays.php
 msgid "1 Thread"
-msgstr "%d Потік"
+msgstr "1 Потік"
 
 #: include/global_arrays.php
 msgid "Builtin Authentication"
@@ -6258,7 +6261,7 @@ msgstr ""
 msgid "Web Basic Authentication"
 msgstr ""
 
-#: include/global_arrays.php
+#: lib/auth.php include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr ""
 
@@ -6472,7 +6475,7 @@ msgstr "Шаблони Імпорту"
 
 #: include/global_arrays.php
 msgid "Import Packages"
-msgstr "Шаблони Імпорту"
+msgstr "Імпорт пакетів"
 
 #: include/global_arrays.php templates_export.php
 msgid "Export Templates"
@@ -6524,7 +6527,7 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "Application Related"
-msgstr "Застосувати Правила Автоматизації"
+msgstr "Пов'язане із застосунком"
 
 #: include/global_arrays.php
 msgid "Cacti Related"
@@ -6540,7 +6543,7 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "Generic Device"
-msgstr "Синхронізація Пристроїв"
+msgstr "Загальний пристрій"
 
 #: include/global_arrays.php
 msgid "HPC/Grid Computing"
@@ -6552,7 +6555,7 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "ILO, IPMI, iDrac, etc."
-msgstr ""
+msgstr "ILO, IPMI, iDrac тощо."
 
 #: include/global_arrays.php
 msgid "Licensing Related"
@@ -6568,19 +6571,19 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "Network Switch"
-msgstr "Фільтри Мережі"
+msgstr "Мережевий комутатор"
 
 #: include/global_arrays.php
 msgid "Network Router"
-msgstr "Фільтри Мережі"
+msgstr "Мережевий маршрутизатор"
 
 #: include/global_arrays.php
 msgid "NAS/SAN Related"
-msgstr ""
+msgstr "Пов'язане з NAS/SAN"
 
 #: include/global_arrays.php
 msgid "Network Firewalls"
-msgstr "Фільтри Мережі"
+msgstr "Мережеві брандмауери"
 
 #: include/global_arrays.php
 msgid "Power Related PDUs/STS, etc."
@@ -6588,7 +6591,7 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "Printer Related"
-msgstr "Шаблон Даних"
+msgstr "Пов'язане з принтерами"
 
 #: include/global_arrays.php
 msgid "Storage Related"
@@ -6596,7 +6599,7 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "Telco Related"
-msgstr "Виберіть Шаблон"
+msgstr "Пов'язано з телекомунікаціями"
 
 #: include/global_arrays.php
 msgid "Web Server Related"
@@ -6617,7 +6620,7 @@ msgstr "Всі Рядки"
 #: include/global_arrays.php
 #, php-format
 msgid "%d Lines"
-msgstr ""
+msgstr "%d рядків"
 
 #: include/global_arrays.php
 msgid "Console Access"
@@ -7202,7 +7205,7 @@ msgstr "Кожен день"
 
 #: include/global_arrays.php
 msgid "Every Week"
-msgstr "Кожний тиждень"
+msgstr "Щотижня"
 
 #: include/global_arrays.php
 #, php-format
@@ -7575,7 +7578,7 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "Cacti Settings"
-msgstr ""
+msgstr "Налаштування Cacti"
 
 #: include/global_arrays.php
 msgid "External Link"
@@ -7587,7 +7590,7 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "Cacti Help"
-msgstr "Розробники Cacti"
+msgstr "Довідка Cacti"
 
 #: include/global_arrays.php
 msgid "Export Results"
@@ -8278,7 +8281,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr ""
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr ""
 
@@ -8552,7 +8555,7 @@ msgstr ""
 
 #: include/global_form.php
 msgid "Availability/Reachability Options"
-msgstr ""
+msgstr "Параметри доступності/досяжності"
 
 #: include/global_form.php include/global_settings.php
 msgid "Downed Device Detection"
@@ -8580,7 +8583,7 @@ msgstr ""
 
 #: include/global_form.php
 msgid "External ID"
-msgstr ""
+msgstr "Зовнішній ідентифікатор"
 
 #: include/global_form.php
 msgid "External ID for linking Cacti data to external monitoring systems."
@@ -8592,7 +8595,7 @@ msgstr ""
 
 #: include/global_form.php
 msgid "A suitable Class for the Device Template."
-msgstr "Скопіювати Шаблони Пристроїв"
+msgstr "Відповідний клас для шаблону пристрою."
 
 #: include/global_form.php
 msgid "A name for this data query."
@@ -9048,7 +9051,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Paths"
-msgstr ""
+msgstr "Шляхи"
 
 #: include/global_settings.php
 msgid "Device Defaults"
@@ -9064,7 +9067,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Visual"
-msgstr ""
+msgstr "Зовнішній вигляд"
 
 #: include/global_settings.php lib/functions.php
 msgid "Authentication"
@@ -9100,7 +9103,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "PHP Mail() Function"
-msgstr ""
+msgstr "Функція PHP Mail()"
 
 #: include/global_settings.php lib/functions.php
 msgid "Sendmail"
@@ -9116,7 +9119,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "snmpwalk Binary Path"
-msgstr ""
+msgstr "Шлях до виконуваного файлу snmpwalk"
 
 #: include/global_settings.php
 msgid "The path to your snmpwalk binary."
@@ -9132,7 +9135,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "snmpbulkwalk Binary Path"
-msgstr ""
+msgstr "Шлях до виконуваного файлу snmpbulkwalk"
 
 #: include/global_settings.php
 msgid "The path to your snmpbulkwalk binary."
@@ -9140,7 +9143,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "snmpgetnext Binary Path"
-msgstr ""
+msgstr "Шлях до виконуваного файлу snmpgetnext"
 
 #: include/global_settings.php
 msgid "The path to your snmpgetnext binary."
@@ -9148,7 +9151,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "snmptrap Binary Path"
-msgstr ""
+msgstr "Шлях до виконуваного файлу snmptrap"
 
 #: include/global_settings.php
 msgid "The path to your snmptrap binary."
@@ -9156,7 +9159,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "RRDtool Binary Path"
-msgstr ""
+msgstr "Шлях до виконуваного файлу RRDtool"
 
 #: include/global_settings.php
 msgid "The path to the rrdtool binary."
@@ -9164,7 +9167,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "PHP Binary Path"
-msgstr ""
+msgstr "Шлях до виконуваного файлу PHP"
 
 #: include/global_settings.php
 msgid "The path to your PHP binary file (may require a php recompile to get this file)."
@@ -9176,7 +9179,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Cacti Log Path"
-msgstr ""
+msgstr "Шлях до журналу Cacti"
 
 #: include/global_settings.php
 msgid "The path to your Cacti log file (if blank, defaults to &lt;path_cacti&gt;/log/cacti.log)"
@@ -9192,7 +9195,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Rotate the Cacti Log"
-msgstr ""
+msgstr "Ротація журналу Cacti"
 
 #: include/global_settings.php
 msgid "This option will rotate the Cacti Log periodically."
@@ -9424,7 +9427,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Show only site specific locations"
-msgstr ""
+msgstr "Показувати лише розташування, специфічні для сайту"
 
 #: include/global_settings.php
 msgid "Show only locations that are available at a devices selected site."
@@ -9448,7 +9451,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Enable Gradient Support"
-msgstr "Увімкнути Джерело Даних"
+msgstr "Увімкнути підтримку градієнтів"
 
 #: include/global_settings.php
 msgid "Enabled Gradient Support for AREA and STACK charts."
@@ -9459,7 +9462,7 @@ msgid "Graph Permission Method"
 msgstr ""
 
 #: include/global_settings.php
-msgid "There are four methods for determining a User's Graph Permissions.  The first is 'Permissive'.  Under the 'Permissive' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under 'Restrictive', the User must have access to the Graph, the Device, and the Graph Template to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are 'Device Based', which means if you have access to the Device, you get access to it's Graphs.  And lastly 'Graph Template Based', which means if you have access to the 'Graph Template' you get access to all Device Graphs of that Template."
+msgid "There are four methods for determining a User's Graph Permissions.  The first is 'Permissive'.  Under the 'Permissive' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under 'Restrictive', the User must have access to the Graph itself, or to both the Device and the Graph Template, to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are 'Device Based', which means if you have access to the Device, you get access to it's Graphs.  And lastly 'Graph Template Based', which means if you have access to the 'Graph Template' you get access to all Device Graphs of that Template."
 msgstr ""
 
 #: include/global_settings.php
@@ -9567,10 +9570,8 @@ msgid "Allow the use of Self Signed Certificates and allow the hostname of the C
 msgstr ""
 
 #: include/global_settings.php
-#, fuzzy
-#| msgid "The name of this Data Input Method."
 msgid "Allow Unsafe Metacharacters in Data Input Methods"
-msgstr "Ім'я цього Методу Введення Даних."
+msgstr "Дозволити небезпечні метасимволи в методах введення даних"
 
 #: include/global_settings.php
 msgid "Historically, Cacti administrators created simple Data Input Methods that include commands like \"ps -ef | grep something | wc -l\" to represent a numeric value for use in Cacti Graphs.  In earlier versions of Cacti, this was permitted.  However, this is an unsafe practice as it is a gateway for third party users to publish insecure Data Templates.  In modern Cacti, these types of practices should be avoided.  However, we provide this option if you have older Data Input Methods that contain these unsafe Meta Characters and have not converted them to local scripts in the 'scripts' directory.  When this option is unchecked, Cacti restricts shell-style metacharacters such as quotation marks, curly brackets, vertical bars, backslashes, and backticks.  Cacti continues to allow greater-than and less-than signs for things like <path_cacti> and for input parameters, but if this option is unchecked, that is the limit of their permitted use."
@@ -9674,7 +9675,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "The default Graph Height to be used for all new Graph Templates."
-msgstr "Чи це Профіль за замовчуванням для всіх нових Шаблонів Даних?"
+msgstr "Висота графіка за замовчуванням для всіх нових шаблонів графіків."
 
 #: include/global_settings.php
 msgid "The default Graph Width to be used for all new Graph Templates."
@@ -9848,15 +9849,17 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Default Availability/Reachability for all new Devices.  The method Cacti will use to determine if a Device is available for polling.  <br><i>NOTE: It is recommended that, at a minimum, SNMP always be selected.</i>"
-msgstr ""
+msgstr "Стандартна доступність/досяжність для всіх нових пристроїв. Метод, який використовуватиме Cacti, щоб визначити, чи доступний пристрій для опитування.<br><i>ПРИМІТКА. Рекомендується завжди вибирати як мінімум SNMP.</i>"
 
 #: include/global_settings.php
 msgid "Ping Type"
 msgstr ""
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
-msgstr ""
+#, fuzzy
+#| msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
+msgstr "Тип Ping за замовчуванням для всіх нових пристроїв.</i>"
 
 #: include/global_settings.php
 msgid "Default Ping Port for all new Devices.  With TCP, Cacti will attempt to Syn the port.  With UDP, Cacti requires either a successful connection, or a 'port not reachable' error to determine if the Device is up or not."
@@ -9872,7 +9875,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Up/Down Settings"
-msgstr ""
+msgstr "Налаштування стану Up/Down"
 
 #: include/global_settings.php
 msgid "Failure Count"
@@ -10102,7 +10105,7 @@ msgstr "Синтаксис RRDtool Графіка"
 
 #: include/global_settings.php
 msgid "Custom Watermark"
-msgstr "Користувацькі Дані"
+msgstr "Власний водяний знак"
 
 #: include/global_settings.php
 msgid "Text placed at the bottom center of every Graph."
@@ -10110,7 +10113,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Custom Date Format"
-msgstr "Користувацькі Дані"
+msgstr "Власний формат дати"
 
 #: include/global_settings.php
 msgid "To be used when formatting |date_time| on a graph"
@@ -10214,7 +10217,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Business Hours Settings"
-msgstr "Налаштування користувача"
+msgstr "Налаштування робочих годин"
 
 #: include/global_settings.php
 msgid "Start of Business Day"
@@ -10234,7 +10237,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Hide Weekends"
-msgstr "%d Тижнів"
+msgstr "Приховати вихідні"
 
 #: include/global_settings.php
 msgid "Only show business hours during weekdays."
@@ -10363,10 +10366,8 @@ msgid "The MD5 authentication and DES privacy algorithms are legacy, weak, and u
 msgstr ""
 
 #: include/global_settings.php
-#, fuzzy
-#| msgid "Enable RRDfile Check"
 msgid "Enable Credential Cache"
-msgstr "Увімкнути Відлагодження Пристрою"
+msgstr "Увімкнути кеш облікових даних"
 
 #: include/global_settings.php
 msgid "Pre-harden and cache SNMPv3 credential arguments once per credential change so each poller process reuses them instead of rebuilding them on every request.  This yields a marginal savings when collecting with SNMPv3 credentials through the Net-SNMP binaries.  The php-snmp extension handles most SNMPv3 gets in-process and bypasses this cache, but the Net-SNMP binaries (and therefore this cache) are still used for SNMP walks, hex output, requests that set a context or engine id, and protocol combinations that the running PHP version does not support.  Enable this if you collect any of those workloads with SNMPv3 credentials."
@@ -10438,7 +10439,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Re-Index All Device Schedule"
-msgstr "Переіндексувати Пристрій"
+msgstr "Розклад переіндексації всіх пристроїв"
 
 #: include/global_settings.php
 msgid "At what frequency do you wish to Re-Index all Devices.  This Re-Index will occur at midnight at the frequency that you select."
@@ -10450,7 +10451,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Monthly on Sunady"
-msgstr "Щомісяця вдень"
+msgstr "Щомісяця в неділю"
 
 #: include/global_settings.php
 msgid "Background Timeout and Concurrent Process Settings"
@@ -10479,7 +10480,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "RRDChecker Timeout"
-msgstr "TimeStamp Першої Перевірки"
+msgstr "Тайм-аут RRDChecker"
 
 #: include/global_settings.php
 msgid "The maximum amount of time Cacti's RRDfile check script can run without generating a timeout error and being killed."
@@ -10513,7 +10514,7 @@ msgstr ""
 #: include/global_settings.php
 #, php-format
 msgid "%d Processes"
-msgstr ""
+msgstr "%d Процеси"
 
 #: include/global_settings.php
 msgid "Maintenance Background Generation Timeout"
@@ -10605,7 +10606,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "Basic Authentication Settings"
-msgstr "Налаштування Сповіщень"
+msgstr "Налаштування базової автентифікації"
 
 #: include/global_settings.php
 msgid "Basic Auth Login Failure Message"
@@ -10621,6 +10622,24 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "When using basic authentication, if the basic account needs to be translated to a different login account, you can specify a CSV file here to map the basic account to the desired login account."
+msgstr ""
+
+#: include/global_settings.php
+#, fuzzy
+#| msgid "Basic Authentication Settings"
+msgid "Enable Basic Authentication Logout"
+msgstr "Налаштування базової автентифікації"
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
 msgstr ""
 
 #: include/global_settings.php
@@ -10821,8 +10840,8 @@ msgstr ""
 msgid "Mode"
 msgstr ""
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr ""
 
 #: include/global_settings.php user_domains.php
@@ -11323,11 +11342,11 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "RRDfile Check"
-msgstr "Видалити Перевірку"
+msgstr "Перевірка RRDfile"
 
 #: include/global_settings.php
 msgid "Enable RRDfile Check"
-msgstr "Увімкнути Відлагодження Пристрою"
+msgstr "Увімкнути перевірку RRDfile"
 
 #: include/global_settings.php
 msgid "Should RRDfile check be enabled for this Cacti system?"
@@ -11387,7 +11406,7 @@ msgstr "Пристрій"
 
 #: include/global_settings.php
 msgid "Device ID/Data Query ID"
-msgstr "Видалити Запит Даних"
+msgstr "ID пристрою/ID запиту даних"
 
 #: include/global_settings.php
 msgid "Device Hash/Device ID"
@@ -11547,7 +11566,7 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "If this directory is not empty, then your original RRDfiles will be backed up to this location."
-msgstr ""
+msgstr "Якщо цей каталог не порожній, резервні копії ваших оригінальних файлів RRD будуть збережені в цьому місці."
 
 #: include/global_settings.php
 msgid "Batch Spike Kill Settings"
@@ -11595,6 +11614,18 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile.  How long should these backup files be retained?"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Collapsed Menu"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
 msgstr ""
 
 #: include/global_settings.php
@@ -11872,11 +11903,11 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "System Setting"
-msgstr "Налаштування користувача"
+msgstr "Системне налаштування"
 
 #: include/global_settings.php
 msgid "1 Week"
-msgstr "%d Тиждень"
+msgstr "1 Тиждень"
 
 #: include/global_settings.php
 msgid "Auto Log Out Time"
@@ -11941,6 +11972,10 @@ msgstr ""
 
 #: install/functions.php
 msgid "New Poller"
+msgstr ""
+
+#: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
 msgstr ""
 
 #: install/install.php
@@ -12193,7 +12228,7 @@ msgstr ""
 
 #: lib/api_device.php
 msgid "SNMP Information"
-msgstr ""
+msgstr "Інформація SNMP"
 
 #: lib/api_device.php
 msgid "SNMP not in use"
@@ -12278,11 +12313,11 @@ msgstr ""
 
 #: lib/auth.php
 msgid "Restricted By: "
-msgstr ""
+msgstr "Обмежено: "
 
 #: lib/auth.php
 msgid "Granted By: "
-msgstr ""
+msgstr "Надано: "
 
 #: lib/auth.php
 msgid "Granted"
@@ -12322,23 +12357,13 @@ msgid "%s authenticated by Web Server, but both Template and Guest Users are not
 msgstr "%s автентифіковано веб-сервером, але користувачі Шаблону та Гостьові користувачі не визначені в Cacti."
 
 #: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr "Помилка пошуку LDAP: %s"
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
-msgstr "Помилка LDAP: %s"
-
-#: lib/auth.php
 msgid "Access Denied!  No password provided by user."
 msgstr ""
 
 #: lib/auth.php
 #, php-format
 msgid "Access Denied!  Template user id %s does not exist.  Please contact your Administrator."
-msgstr "Доступ Заборонено, будь ласка зверніться до вашого Адміністратора Cacti."
+msgstr "Доступ заборонено! Ідентифікатор шаблонного користувача %s не існує. Будь ласка, зверніться до вашого адміністратора."
 
 #: lib/auth.php
 #, fuzzy
@@ -12439,11 +12464,11 @@ msgstr ""
 
 #: lib/clog_webapi.php
 msgid "Head Lines"
-msgstr "Всі Рядки"
+msgstr "Перші рядки"
 
 #: lib/clog_webapi.php utilities.php
 msgid "Tail Lines"
-msgstr ""
+msgstr "Кількість останніх рядків"
 
 #: lib/clog_webapi.php utilities.php
 msgid "Stats"
@@ -12471,7 +12496,7 @@ msgstr ""
 
 #: lib/clog_webapi.php
 msgid "Non Stats"
-msgstr "В стані"
+msgstr "Без статистики"
 
 #: lib/clog_webapi.php
 msgid "Boost"
@@ -12487,11 +12512,11 @@ msgstr ""
 
 #: lib/clog_webapi.php
 msgid "Threshold"
-msgstr "Потоки"
+msgstr "Поріг"
 
 #: lib/clog_webapi.php tree.php
 msgid "Display"
-msgstr ""
+msgstr "Відображення"
 
 #: lib/clog_webapi.php utilities.php
 msgid "Newest First"
@@ -12511,7 +12536,7 @@ msgstr "Паролі не збігаються"
 
 #: lib/clog_webapi.php
 msgid "System Device"
-msgstr "Синхронізація Пристроїв"
+msgstr "Системний пристрій"
 
 #: lib/data_query.php
 msgid "Automation Execution for Data Query complete"
@@ -12593,7 +12618,7 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Update Re-Index Cache complete. There were %s index changes, and %s orphaned indexes."
-msgstr ""
+msgstr "Оновлення кешу повторного індексування завершено. Змін індексів: %1$s, осиротілих індексів: %2$s."
 
 #: lib/data_query.php
 msgid "Update Poller Cache for Query complete"
@@ -12768,6 +12793,10 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
+msgstr ""
+
+#: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
 msgstr ""
 
 #: lib/data_query.php
@@ -12958,7 +12987,7 @@ msgstr ""
 
 #: lib/dsdebug.php
 msgid "Failed fields: "
-msgstr ""
+msgstr "Поля з помилкою: "
 
 #: lib/dsdebug.php
 msgid "Data Source is not set as Active"
@@ -12984,7 +13013,7 @@ msgstr ""
 
 #: lib/dsdebug.php
 msgid "Data Source returned Bad Results for "
-msgstr ""
+msgstr "Джерело даних повернуло погані результати для "
 
 #: lib/dsdebug.php
 msgid "Data Source was not polled"
@@ -13050,7 +13079,7 @@ msgstr ""
 msgid "Edit Profile"
 msgstr ""
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr ""
 
@@ -13088,7 +13117,7 @@ msgstr ""
 
 #: lib/functions.php
 msgid "SMTP error: "
-msgstr ""
+msgstr "Помилка SMTP: "
 
 #: lib/functions.php
 msgid "This is a test message generated from Cacti.  This message was sent to test the configuration of your Mail Settings."
@@ -13194,7 +13223,7 @@ msgstr ""
 
 #: lib/html.php
 msgid "Remote Server"
-msgstr "Видалити Запит"
+msgstr "Віддалений сервер"
 
 #: lib/html.php
 msgid "Get Page Help"
@@ -13205,27 +13234,11 @@ msgid "Data Query:"
 msgstr ""
 
 #: lib/html.php
-#, fuzzy
-#| msgid "Actions"
-msgid "Graph Actions"
-msgstr "Дії"
-
-#: lib/html.php
-#, fuzzy
-#| msgid "Tree View"
 msgid "Time View"
-msgstr "Перегляд Дерева"
+msgstr "Перегляд за часом"
 
 #: lib/html.php
 msgid "Edit Device"
-msgstr ""
-
-#: lib/html.php
-msgid "Realtime"
-msgstr ""
-
-#: lib/html.php
-msgid "Stop Realtime"
 msgstr ""
 
 #: lib/html.php
@@ -13345,6 +13358,10 @@ msgid "SpikeKill Results"
 msgstr ""
 
 #: lib/html.php
+msgid "Stop Realtime"
+msgstr ""
+
+#: lib/html.php
 msgid "Standard Mode"
 msgstr ""
 
@@ -13402,7 +13419,7 @@ msgstr ""
 
 #: lib/html.php
 msgid "Keyboard"
-msgstr ""
+msgstr "Клавіатура"
 
 #: lib/html.php
 msgid "Shortcuts"
@@ -13632,6 +13649,14 @@ msgstr ""
 msgid "3rd Mouse Button"
 msgstr ""
 
+#: lib/html.php
+msgid "Better"
+msgstr ""
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr ""
@@ -13639,6 +13664,16 @@ msgstr ""
 #: lib/html_filter.php
 msgid "Reset filter to default values"
 msgstr ""
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+#, fuzzy
+#| msgid "Clear Filtered"
+msgid "Clear the stored value"
+msgstr "Очистити Відфільтроване"
 
 #: lib/html_form.php
 msgid "File Found"
@@ -13694,16 +13729,12 @@ msgid "You have unsaved changes on this form.  If you press 'Continue' these cha
 msgstr ""
 
 #: lib/html_form_template.php
-#, fuzzy
-#| msgid "Add Graph Template"
 msgid "Invalid Graph Template Input"
-msgstr "Додати Шаблон Графіків"
+msgstr "Неприпустимі вхідні дані шаблону графіка"
 
 #: lib/html_form_template.php
-#, fuzzy
-#| msgid "No Graph Templates Found"
 msgid "The graph template cannot be rendered"
-msgstr "Не знайдено Шаблонів Графіків"
+msgstr "Неможливо відобразити шаблон графіка"
 
 #: lib/html_form_template.php
 msgid "A Graph Item Input contains an invalid Field Type."
@@ -14143,7 +14174,7 @@ msgstr ""
 #: lib/html_reports.php
 #, php-format
 msgid "Report Items %s"
-msgstr "Ім'я Звіту"
+msgstr "Елементи звіту %s"
 
 #: lib/html_reports.php
 #, php-format
@@ -14162,7 +14193,7 @@ msgstr ""
 #: lib/html_reports.php
 #, php-format
 msgid "Graph: %s"
-msgstr "Графіки"
+msgstr "Графік: %s"
 
 #: lib/html_reports.php
 msgid "Using CSS"
@@ -14171,7 +14202,7 @@ msgstr ""
 #: lib/html_reports.php
 #, php-format
 msgid "Device: %s"
-msgstr "Пристрої"
+msgstr "Пристрій: %s"
 
 #: lib/html_reports.php
 msgid ", Graph Template: All Templates"
@@ -14180,7 +14211,7 @@ msgstr "Ім'я Шаблону Графіків"
 #: lib/html_reports.php
 #, php-format
 msgid ", Graph Template: %s"
-msgstr "Шаблони Графіків"
+msgstr ", шаблон графіка: %s"
 
 #: lib/html_reports.php
 #, php-format
@@ -14358,7 +14389,7 @@ msgstr ""
 
 #: lib/html_utility.php
 msgid "Down (Thold)"
-msgstr "Завантажити"
+msgstr "Недоступний (Thold)"
 
 #: lib/html_utility.php lib/installer.php
 msgid "Error"
@@ -14382,6 +14413,10 @@ msgid "path traversal rejected"
 msgstr ""
 
 #: lib/import.php
+msgid "kept existing"
+msgstr ""
+
+#: lib/import.php
 msgid "written"
 msgstr ""
 
@@ -14400,7 +14435,7 @@ msgstr ""
 #: lib/import.php
 #, php-format
 msgid "New Graph Template: %s"
-msgstr "Новий Шаблон Графіків"
+msgstr "Новий шаблон графіка: %s"
 
 #: lib/import.php
 #, php-format
@@ -14433,7 +14468,7 @@ msgstr ""
 
 #: lib/import.php
 msgid "[preview] "
-msgstr ""
+msgstr "[попередній перегляд] "
 
 #: lib/import.php
 msgid "Cacti would make the following changes if the Template was imported:"
@@ -14659,7 +14694,7 @@ msgstr ""
 #: lib/installer.php
 #, php-format
 msgid "This process will guide you through the steps for upgrading from version '%s'. "
-msgstr ""
+msgstr "Цей процес проведе вас через кроки для оновлення з версії \"%s\". "
 
 #: lib/installer.php
 #, php-format
@@ -14684,7 +14719,7 @@ msgstr ""
 
 #: lib/installer.php
 msgid "Select default theme: "
-msgstr ""
+msgstr "Виберіть тему за умовчанням: "
 
 #: lib/installer.php
 msgid "Pre-installation Checks"
@@ -14830,7 +14865,7 @@ msgstr ""
 
 #: lib/installer.php
 msgid "In the event of issues, It is highly recommended that you clear your browser cache, closing then reopening your browser (not just the tab Cacti is on) and retrying, before raising an issue with The Cacti Group"
-msgstr ""
+msgstr "У разі виникнення проблем настійно рекомендуємо очистити кеш-пам’ять браузера, закрити, а потім знову відкрити браузер (не лише вкладку Cacti), і повторити спробу, перш ніж порушувати проблему з The Cacti Group"
 
 #: lib/installer.php
 msgid "On rare occasions, we have had reports from users who experience some minor issues due to changes in the code.  These issues are caused by the browser retaining pre-upgrade code and whilst we have taken steps to minimise the chances of this, it may still occur.  If you need instructions on how to clear your browser cache, <a href='https://www.refreshyourcache.com' target='_blank'>https://www.refreshyourcache.com/</a> is a good starting point."
@@ -15173,7 +15208,7 @@ msgstr ""
 
 #: lib/installer.php
 msgid "Your server collation does NOT appear to be fully UTF8 compliant. "
-msgstr ""
+msgstr "Схоже, що ваше порівняння на сервері НЕ повністю сумісно з UTF8. "
 
 #: lib/installer.php
 msgid "Under the [mysqld] section, locate the entries named 'character-set-server' and 'collation-server' and set them as follows:"
@@ -15189,11 +15224,11 @@ msgstr ""
 
 #: lib/installer.php
 msgid "Your database default collation does NOT appear to be full UTF8 compliant. "
-msgstr ""
+msgstr "Схоже, стандартна сортування вашої бази даних НЕ повністю сумісна з UTF8. "
 
 #: lib/installer.php
 msgid "Any tables created by plugins may have issues linked against Cacti Core tables if the collation is not matched.   Please ensure your database is changed to 'utf8mb4_unicode_ci' by running the following: "
-msgstr ""
+msgstr "Будь-які таблиці, створені плагінами, можуть мати проблеми, пов’язані з таблицями Cacti Core, якщо сортування не відповідає. Будь ласка, переконайтеся, що вашу базу даних змінено на 'utf8mb4_unicode_ci', виконавши наступне: "
 
 #: lib/installer.php
 msgid "Table Setup"
@@ -15226,7 +15261,7 @@ msgstr ""
 
 #: lib/installer.php
 msgid "One or more tables are too large to convert during the installation.  You should use the cli/convert_tables.php script to perform the conversion, then refresh this page. For example: "
-msgstr ""
+msgstr "Одна чи кілька таблиць завеликі для перетворення під час встановлення. Ви повинні використати сценарій cli/convert_tables.php для виконання перетворення, а потім оновити цю сторінку. Наприклад: "
 
 #: lib/installer.php
 msgid "The following tables should be converted to UTF8 and InnoDB with a Dynamic row format.  Please select the tables that you wish to convert during the installation process."
@@ -15358,7 +15393,7 @@ msgstr ""
 #: lib/installer.php
 #, php-format
 msgid "Import of Package #%s '%s' under Profile '%s' failed"
-msgstr ""
+msgstr "Не вдалося імпортувати пакет №%s \"%s\" у профіль \"%s\""
 
 #: lib/installer.php
 #, php-format
@@ -15685,7 +15720,7 @@ msgstr ""
 #: lib/ping.php
 #, php-format
 msgid "TCP Ping Success Connection Refused (%s ms)"
-msgstr ""
+msgstr "TCP Ping успішний, у з'єднанні відмовлено (%s мс)"
 
 #: lib/ping.php
 #, php-format
@@ -15861,7 +15896,7 @@ msgstr ""
 #: lib/rrd.php
 #, php-format
 msgid "The required RRDfile step size is '%s' but observed step is '%s'"
-msgstr ""
+msgstr "Необхідний розмір кроку файлу RRD — '%1$s', але зафіксовано крок '%2$s'"
 
 #: lib/rrd.php
 #, php-format
@@ -15901,7 +15936,7 @@ msgstr ""
 #: lib/rrd.php
 #, php-format
 msgid "The number of rows for Cacti RRA id '%s' is incorrect.  The number of rows are '%s' but should be '%s'"
-msgstr ""
+msgstr "Неправильна кількість рядків для Cacti RRA з id '%s'. Поточна кількість рядків — '%s', але має бути '%s'"
 
 #: lib/rrd.php
 #, php-format
@@ -15968,17 +16003,15 @@ msgstr ""
 
 #: lib/rrd.php
 msgid "Errors Found"
-msgstr "Кольорів Не Знайдено"
+msgstr "Знайдено помилки"
 
 #: lib/rrd.php
 msgid "Optional Tuning Recommendations"
 msgstr "Поради що до Ремонту Джерела Даних"
 
 #: lib/rrd.php
-#, fuzzy
-#| msgid "ERROR: Invalid Device ID."
 msgid "ERROR: Invalid RRDfile path"
-msgstr "ERROR: Невірний ID Пристрою."
+msgstr "ПОМИЛКА: Недійсний шлях до RRD-файлу"
 
 #: lib/rrd.php
 msgid "Error while parsing the XML of rrdtool dump"
@@ -16148,7 +16181,8 @@ msgid "Standard Devs: %s"
 msgstr ""
 
 #: lib/spikekill.php
-msgid "Variance %%%:    %s %%%"
+#, php-format
+msgid "Variance %%:    %s %%"
 msgstr ""
 
 #: lib/spikekill.php
@@ -16163,6 +16197,10 @@ msgstr ""
 
 #: lib/spikekill.php
 msgid "Window Range:  All"
+msgstr ""
+
+#: lib/spikekill.php
+msgid "FATAL: Unable to generate a random temporary file name.  Check the system entropy source!"
 msgstr ""
 
 #: lib/spikekill.php
@@ -16214,10 +16252,8 @@ msgid "FATAL: Unable to write XML file '%s'"
 msgstr ""
 
 #: lib/spikekill.php
-#, fuzzy
-#| msgid "No Devices Found"
 msgid "NOTE: No Spikes Found."
-msgstr "Пристроїв не знайдено"
+msgstr "ПРИМІТКА: Сплесків не виявлено."
 
 #: lib/spikekill.php
 #, php-format
@@ -16230,10 +16266,8 @@ msgid "NOTE: Backing Up '%s' to '%s/%s'"
 msgstr ""
 
 #: lib/spikekill.php
-#, fuzzy
-#| msgid "Avg:"
 msgid "Avg"
-msgstr "Avg:"
+msgstr "Середнє"
 
 #: lib/spikekill.php
 #, fuzzy
@@ -16309,12 +16343,12 @@ msgstr ""
 #: lib/template.php
 #, php-format
 msgid "Graph Not created for %s due to bad data"
-msgstr ""
+msgstr "Графік не створено для %s через некоректні дані"
 
 #: lib/template.php
 #, php-format
 msgid "NOTE: Graph not added for Data Query %s and index %s due to Data Source verification failure"
-msgstr ""
+msgstr "ПРИМІТКА: Графік не додано для запиту даних %s та індексу %s через помилку перевірки джерела даних"
 
 #: lib/utility.php
 msgid "Default collation used by the server when creating databases and tables."
@@ -16421,6 +16455,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr ""
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr ""
 
@@ -16445,10 +16480,8 @@ msgid "Seconds an InnoDB transaction waits for a row lock before giving up."
 msgstr ""
 
 #: lib/utility.php
-#, fuzzy
-#| msgid " seconds left."
 msgid "Seconds; default 50."
-msgstr " секунд залишилось."
+msgstr "Секунди; за замовчуванням 50."
 
 #: lib/utility.php
 msgid "Method used to flush data and log files to disk."
@@ -16539,16 +16572,12 @@ msgid "ON or OFF; back-ported to MariaDB 10.6.18+, 10.11.8+ and 11.4.2+. Set OFF
 msgstr ""
 
 #: lib/utility.php
-#, fuzzy
-#| msgid "Remove Query"
 msgid "Removed"
-msgstr "Видалити Запит"
+msgstr "Видалено"
 
 #: lib/utility.php
-#, fuzzy
-#| msgid "Duplicate"
 msgid "Deprecated"
-msgstr "Дублікат"
+msgstr "Застаріло"
 
 #: lib/utility.php
 msgid "Not applicable to this engine"
@@ -16574,10 +16603,8 @@ msgid "Variable"
 msgstr ""
 
 #: lib/utility.php
-#, fuzzy
-#| msgid "Reachability Settings"
 msgid "Available settings:"
-msgstr "Налаштування Доступності"
+msgstr "Доступні налаштування:"
 
 #: lib/utility.php
 msgid "N/A - Not applicable to this engine"
@@ -16952,6 +16979,18 @@ msgstr ""
 msgid "Please close your browser or %sLogin Again%s"
 msgstr ""
 
+#: logout.php
+msgid "You have been logged out of Cacti."
+msgstr ""
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+msgid "Please close your browser window to complete the logout."
+msgstr ""
+
 #: logout.php utilities.php
 #, php-format
 msgid "Version %s"
@@ -17111,14 +17150,12 @@ msgid "The Package %s Import Failed"
 msgstr ""
 
 #: package_import.php
-#, fuzzy
-#| msgid "ERROR: Invalid Device ID."
 msgid "Error: Invalid file path."
-msgstr "ERROR: Невірний ID Пристрою."
+msgstr "Помилка: неправильний шлях до файлу."
 
 #: package_import.php
 msgid "Error in Package"
-msgstr "Помилка в запиті даних."
+msgstr "Помилка в запиті даних"
 
 #: package_import.php
 msgid "See the cacti.log for more information.  It could be that you had either an API Key error or the package was tamered with, or the location is not available."
@@ -17127,7 +17164,7 @@ msgstr ""
 #: package_import.php
 #, php-format
 msgid "The package \"%s\" download or validation failed"
-msgstr ""
+msgstr "Не вдалося завантажити або перевірити пакет \"%s\""
 
 #: package_import.php
 msgid "See the cacti.log for more information.  It could be that you had either an API Key error or the package was tamered with, or the location is not available"
@@ -17155,7 +17192,7 @@ msgstr ""
 
 #: package_import.php
 msgid "Packages Details"
-msgstr "Подробиці Правила."
+msgstr "Деталі пакетів"
 
 #: package_import.php
 msgid "Device class"
@@ -17195,7 +17232,7 @@ msgstr "Заголовок Шаблону"
 
 #: package_import.php templates_import.php
 msgid "Changes/Diffferences"
-msgstr "Змінити Пристрій"
+msgstr "Зміни/Відмінності"
 
 #: package_import.php templates_import.php
 msgid "Updated"
@@ -17207,7 +17244,7 @@ msgstr "Сирота"
 
 #: package_import.php
 msgid "File Differences for: "
-msgstr ""
+msgstr "Відмінності файлів для: "
 
 #: package_import.php
 msgid "Local Package Import File"
@@ -17256,10 +17293,8 @@ msgid "Plugin '%s' can not be Force Uninstalled because it is still required by:
 msgstr ""
 
 #: plugins.php
-#, fuzzy
-#| msgid "Are you sure you want to delete the Rule '%s'?"
 msgid "Are you sure you want to Force Uninstall the plugin"
-msgstr "Ви впевнені в тому, що бажаєте видалити Правило '%s'?"
+msgstr "Ви впевнені, що бажаєте примусово видалити плагін"
 
 #: plugins.php
 msgid "This permanently removes all of its entries from the Cacti plugin tables (configuration, hooks, permissions, and any tables or columns it created).  This can not be undone.  If you really want to Force Uninstall the Plugin, click 'Force Uninstall' below.  Otherwise click 'Cancel'."
@@ -17484,7 +17519,7 @@ msgstr ""
 #: poller_automation.php
 #, php-format
 msgid "WARNING: Main Cacti database %s offline or in recovery"
-msgstr ""
+msgstr "ПОПЕРЕДЖЕННЯ: Основна база даних Cacti %s вимкнена або перебуває в режимі відновлення"
 
 #: poller_automation.php
 msgid "Cacti Primary Admin"
@@ -17742,6 +17777,10 @@ msgid "Test Database Connection"
 msgstr ""
 
 #: pollers.php
+msgid "Enter the database password to test a changed connection"
+msgstr ""
+
+#: pollers.php
 msgid "Collector Name"
 msgstr ""
 
@@ -17875,7 +17914,7 @@ msgstr ""
 
 #: rrdcheck.php
 msgid "No RRDcheck Problems Found"
-msgstr "Не знайдено Профілів Джерел Даних"
+msgstr "Проблем RRDcheck не знайдено"
 
 #: rrdcheck.php
 msgid "Age"
@@ -17894,7 +17933,7 @@ msgstr ""
 #: rrdcheck.php
 #, php-format
 msgid "%d days"
-msgstr ""
+msgstr "%d днів"
 
 #: rrdcheck.php rrdcleaner.php user_domains.php user_group_admin.php
 msgctxt "filter: use"
@@ -17992,7 +18031,7 @@ msgstr ""
 #: settings.php
 #, php-format
 msgid "Cacti Settings (%s)%s"
-msgstr ""
+msgstr "Налаштування Cacti (%s)%s"
 
 #: settings.php
 msgid "Changing Permission Model Warning"
@@ -18314,7 +18353,7 @@ msgstr ""
 
 #: templates_import.php
 msgid "Error in Template"
-msgstr "Шаблони Експорту"
+msgstr "Помилка в шаблоні"
 
 #: templates_import.php
 #, php-format
@@ -18324,7 +18363,7 @@ msgstr ""
 #: templates_import.php
 #, php-format
 msgid "The Template XML file \"%s\" validation failed"
-msgstr ""
+msgstr "Не вдалося перевірити XML-файл шаблону \"%s\""
 
 #: templates_import.php
 msgid "Import Files [ If Files are missing, locate and install before using ]"
@@ -18403,7 +18442,7 @@ msgstr ""
 #: tree.php
 msgctxt "ordering of tree items"
 msgid "manual"
-msgstr ""
+msgstr "вручну"
 
 #: tree.php
 msgctxt "ordering of tree items"
@@ -18444,9 +18483,9 @@ msgstr[2] ""
 #: tree.php
 msgid "Publish Tree"
 msgid_plural "Publish Trees"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Опублікувати дерево"
+msgstr[1] "Опублікувати дерева"
+msgstr[2] "Опублікувати дерева"
 
 #: tree.php
 msgid "Click 'Continue' to un-publish the following Tree."
@@ -18588,7 +18627,7 @@ msgstr ""
 
 #: tree.php
 msgid "Unpublished Trees cannot be viewed from the Graph tab"
-msgstr ""
+msgstr "Неопубліковані дерева неможливо переглянути на вкладці «Графік»"
 
 #: tree.php
 msgid "A Tree must be locked in order to be edited."
@@ -18724,7 +18763,7 @@ msgstr ""
 
 #: user_admin.php user_group_admin.php
 msgid "<b>Note:</b> System Graph Policy is 'Permissive' meaning the User must have access to at least one of Graph, Device, or Graph Template to gain access to the Graph"
-msgstr ""
+msgstr "<b>Примітка.</b> Політика System Graph є «Дозвільною», тобто користувач повинен мати доступ принаймні до одного з Graph, Device або Graph Template, щоб отримати доступ до Graph"
 
 #: user_admin.php user_group_admin.php
 msgid "<b>Note:</b> System Graph Policy is 'Restrictive' meaning the User must have access to either the Graph or the Device and Graph Template to gain access to the Graph"
@@ -18736,7 +18775,7 @@ msgstr ""
 
 #: user_admin.php user_group_admin.php
 msgid "<b>Note:</b> System Graph Policy is 'Graph Template' meaning the User must have access to the Graph or Graph Template to gain access to the Graph"
-msgstr ""
+msgstr "<b>Примітка.</b> Політикою системного графіка є «Шаблон графіка», що означає, що користувач повинен мати доступ до графіка або шаблону графіка, щоб отримати доступ до графіка"
 
 #: user_admin.php user_group_admin.php
 msgid "Default Graph Policy"
@@ -18885,7 +18924,7 @@ msgstr ""
 
 #: user_admin.php user_group_admin.php
 msgid "Device Perms"
-msgstr ""
+msgstr "Права на пристрої"
 
 #: user_admin.php user_group_admin.php
 msgid "Template Perms"
@@ -18893,7 +18932,7 @@ msgstr ""
 
 #: user_admin.php user_group_admin.php
 msgid "Tree Perms"
-msgstr ""
+msgstr "Права на дерева"
 
 #: user_admin.php
 msgid "User not found."
@@ -18919,10 +18958,8 @@ msgid "Last Login"
 msgstr ""
 
 #: user_admin.php
-#, fuzzy
-#| msgid "1 Week"
 msgid "< 1 Week Ago"
-msgstr "%d Тиждень"
+msgstr "< 1 тижня тому"
 
 #: user_admin.php
 msgid "< 1 Month Ago"
@@ -18933,16 +18970,12 @@ msgid "> 1 Month Ago"
 msgstr ""
 
 #: user_admin.php
-#, fuzzy
-#| msgid "%d Months"
 msgid "> 2 Months Ago"
-msgstr "%d Місяців"
+msgstr "> 2 місяців тому"
 
 #: user_admin.php
-#, fuzzy
-#| msgid "%d Months"
 msgid "> 4 Months Ago"
-msgstr "%d Місяців"
+msgstr "> 4 місяців тому"
 
 #: user_admin.php
 msgid "Basic"
@@ -19043,18 +19076,26 @@ msgstr[2] ""
 
 #: user_domains.php
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr ""
-
-#: user_domains.php
-msgid "Enabled User Domain"
-msgid_plural "Enable User Domains"
+msgid_plural "Click 'Continue' to enable the following User Domains."
 msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
-msgstr ""
+#, fuzzy
+#| msgid "User Domains"
+msgid "Enable User Domain"
+msgid_plural "Enable User Domains"
+msgstr[0] "Домени Користувачів"
+msgstr[1] "Домени Користувачів"
+msgstr[2] "Домени Користувачів"
+
+#: user_domains.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following Data Source."
+#| msgid_plural "Click 'Continue' to enable all following Data Sources."
+msgid "Click 'Continue' to make the following User Domain the default one."
+msgstr "Клацніть 'Продовжити' щоб Увімкнути наступне Джерело Даних."
 
 #: user_domains.php
 msgid "Make Selected Domain Default"
@@ -19103,10 +19144,6 @@ msgstr ""
 
 #: user_domains.php
 msgid "Encryption that the server supports. TLS is only supported by Protocol Version 3."
-msgstr ""
-
-#: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
 msgstr ""
 
 #: user_domains.php
@@ -19265,9 +19302,9 @@ msgstr ""
 #: user_group_admin.php
 msgid "Copy User Group"
 msgid_plural "Copy User Groups"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Копіювати групу користувачів"
+msgstr[1] "Копіювати групи користувачів"
+msgstr[2] "Копіювати групи користувачів"
 
 #: user_group_admin.php
 msgid "Click 'Continue' to enable the following User Group."
@@ -19458,11 +19495,11 @@ msgstr ""
 
 #: utilities.php
 msgid "Procs: "
-msgstr ""
+msgstr "Процедури: "
 
 #: utilities.php
 msgid "Threads: "
-msgstr ""
+msgstr "Теми: "
 
 #: utilities.php
 msgid "Concurrent Processes"
@@ -19532,6 +19569,7 @@ msgid "Max Total Memory Possible"
 msgstr ""
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr ""
 
@@ -19803,7 +19841,7 @@ msgstr ""
 
 #: utilities.php
 msgid "The Poller Cache will be re-generated if you select this option. Use this option only in the event of a database crash if you are experiencing issues after the crash and have already run the database repair tools.  Alternatively, if you are having problems with a specific Device, simply re-save that Device to rebuild its Poller Cache.  There is also a command line interface equivalent to this command that is recommended for large systems."
-msgstr ""
+msgstr "Кеш Poller буде створено повторно, якщо вибрати цей параметр. Використовуйте цей параметр лише у разі збою бази даних, якщо у вас виникли проблеми після збою та ви вже запустили інструменти відновлення бази даних. Крім того, якщо у вас виникли проблеми з певним пристроєм, просто повторно збережіть цей пристрій, щоб відновити його кеш Poller. Існує також інтерфейс командного рядка, еквівалентний цій команді, рекомендований для великих систем."
 
 #: utilities.php
 msgid "NOTE: On large systems, this command may take several minutes to hours to complete and therefore should not be run from the Cacti UI.  You can simply run 'php -q cli/rebuild_poller_cache.php --help' at the command line for more information."
@@ -19953,7 +19991,7 @@ msgstr ""
 
 #: utilities.php
 msgid "Total Poller Items:"
-msgstr "Елемент Кольору"
+msgstr "Усього елементів опитувача:"
 
 #: utilities.php
 msgid "Total Data Sources:"
@@ -19961,7 +19999,7 @@ msgstr ""
 
 #: utilities.php
 msgid "Remaining Data Sources:"
-msgstr "Має Джерела Даних"
+msgstr "Залишилося джерел даних:"
 
 #: utilities.php
 msgid "TBD"
@@ -20022,7 +20060,7 @@ msgstr ""
 
 #: utilities.php
 msgid "Last End Time:"
-msgstr "Останній Запуск"
+msgstr "Час останнього завершення:"
 
 #: utilities.php
 msgid "Never Run"
@@ -20040,7 +20078,7 @@ msgstr ""
 #: utilities.php
 #, php-format
 msgid "%d seconds"
-msgstr ""
+msgstr "%d секунд"
 
 #: utilities.php
 #, php-format
@@ -20065,7 +20103,7 @@ msgstr ""
 
 #: utilities.php
 msgid "Detailed Runtime Statistics"
-msgstr "Очистити Статистику"
+msgstr "Детальна статистика виконання"
 
 #: utilities.php
 #, php-format
@@ -20279,28 +20317,57 @@ msgstr ""
 msgid "No VDEFs"
 msgstr ""
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+#: lib/auth.php
+#, fuzzy, php-format
+#| msgid "Domain"
+msgid "Domain %s"
+msgstr "Домени Користувачів"
+
+#: lib/auth.php
+#, fuzzy
+#| msgid "LDAP Search Error: %s"
+msgid "Cacti LDAP Search Account Error"
+msgstr "Помилка пошуку LDAP: %s"
+
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
 msgstr ""
 
-#: include/global_settings.php
-msgid "Collapsed Menu"
-msgstr ""
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Template user id %s does not exist.  Please contact your Administrator."
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr "Доступ Заборонено, будь ласка зверніться до вашого Адміністратора Cacti."
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
-msgstr ""
+#: data_sources.php:1672 data_sources.php:1900
+#, fuzzy
+#| msgid "Data Template"
+msgid "Data Type"
+msgstr "Шаблон Даних"
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
-msgstr ""
+#: data_sources.php:1903
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr "Метод Введення Даних що використовується для Джерела Даних асоційованих з цим Запитом Даних."
+
+#~ msgid "Graph Details, Zooming and Debugging Utilities"
+#~ msgstr "Деталі Графіку, Збільшення та Засоби Відлагодження"
+
+#~ msgid "Click to view just this Graph in Real-time"
+#~ msgstr "Клацніть для перегляду цього Графіку в Реальному часі"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Search Error: %s"
+#~ msgstr "Помилка пошуку LDAP: %s"
+
+#, php-format
+#~ msgid "Access Denied!  LDAP Error: %s"
+#~ msgstr "Помилка LDAP: %s"
 
 #~ msgid "SNMP Rules"
 #~ msgstr "Правила SNMP"
-
-#, php-format
-#~ msgid "LDAP Search Error: %s"
-#~ msgstr "Помилка пошуку LDAP: %s"
 
 #, fuzzy, php-format
 #~| msgid "SNMP Options [edit: %s]"

@@ -167,7 +167,7 @@ function api_tree_copy_node($tree_id, $node_id, $new_parent, $new_position) {
 
 	$id = sql_save($save, 'graph_tree_items');
 
-	api_tree_sort_branch($id, $tree_id);
+	api_tree_sort_branch($id, $tree_id, true, false);
 
 	/**
 	 * Save the last time a tree branch was created/updated
@@ -281,7 +281,7 @@ function api_tree_create_node($tree_id, $node_id, $position, $title = '') {
 
 	$id = sql_save($save, 'graph_tree_items');
 
-	api_tree_sort_branch($id, $tree_id);
+	api_tree_sort_branch($id, $tree_id, true, false);
 
 	/**
 	 * Save the last time a tree branch was created/updated
@@ -429,7 +429,7 @@ function api_tree_delete_node($tree_id, $node_id) {
 
 	if (isset($data['leaf_id']) && $data['leaf_id'] > 0) {
 		if ($data['host'] == 0 && $data['graph'] == 0 && $data['site'] == 0) {
-			api_tree_delete_node_content($tree_id, $data['leaf_id']);
+			api_tree_delete_node_content($tree_id, $data['leaf_id'], false);
 		}
 
 		db_execute_prepared('DELETE FROM graph_tree_items
@@ -450,38 +450,119 @@ function api_tree_delete_node($tree_id, $node_id) {
  * remove from * @arg $leaf_id - The branch to remove * @returns - null. Used as part of Cacti's
  * lib functionality.
  *
- * @param int $tree_id The ID of the tree from which the node content is to be deleted.
- * @param int $leaf_id The ID of the node whose content is to be deleted.
+ * @param int  $tree_id      The ID of the tree from which the node content is to be deleted.
+ * @param int  $leaf_id      The ID of the node whose content is to be deleted.
+ * @param bool $update_cache Whether to record the branch change time once the content is removed.
  *
  * @return void No value is returned.
  */
-function api_tree_delete_node_content($tree_id, $leaf_id) {
+function api_tree_delete_node_content($tree_id, $leaf_id, $update_cache = true) {
 	// the visited set keeps a stored parent cycle from being walked forever
 	$pending = array($leaf_id);
 	$visited = array($leaf_id => true);
+	$deleted = false;
 
 	while (cacti_sizeof($pending)) {
-		$children = db_fetch_assoc_prepared('SELECT *
+		$parent = array_pop($pending);
+
+		$children = db_fetch_assoc_prepared('SELECT id, host_id, local_graph_id
 			FROM graph_tree_items
-			WHERE graph_tree_id = ? AND parent = ?', array($tree_id, array_pop($pending)));
+			WHERE graph_tree_id = ? AND parent = ?',
+			array($tree_id, $parent));
+
+		if (!cacti_sizeof($children)) {
+			continue;
+		}
 
 		foreach($children as $child) {
 			if ($child['host_id'] == 0 && $child['local_graph_id'] == 0 && !isset($visited[$child['id']])) {
 				$visited[$child['id']] = true;
 				$pending[]             = $child['id'];
 			}
-
-			db_execute_prepared('DELETE
-				FROM graph_tree_items
-				WHERE graph_tree_id = ?
-				AND id = ?', array($tree_id, $child['id']));
-
-			/**
-	 	 	 * Save the last time a tree branch was created/updated
-			 * for Caching.
-			 */
-			set_config_option('time_last_change_branch', time());
 		}
+
+		db_execute_prepared('DELETE
+			FROM graph_tree_items
+			WHERE graph_tree_id = ?
+			AND parent = ?',
+			array($tree_id, $parent));
+
+		$deleted = true;
+	}
+
+	if ($deleted && $update_cache) {
+		/**
+		 * Save the last time a tree branch was created/updated
+		 * for Caching.
+		 */
+		set_config_option('time_last_change_branch', time());
+	}
+}
+
+/**
+ * Renumber sibling nodes at or after a target position within a single tree.
+ *
+ * @param int $tree_id      The tree id.
+ * @param int $parent       The parent branch id (0 for root).
+ * @param int $leaf_id      The moved leaf id to exclude.
+ * @param int $new_position The position assigned to the moved leaf.
+ *
+ * @return void No value is returned.
+ */
+function api_tree_renumber_siblings(int $tree_id, int $parent, int $leaf_id, int $new_position) : void {
+	$others = db_fetch_assoc_prepared('SELECT id
+		FROM graph_tree_items
+		WHERE graph_tree_id = ?
+		AND parent = ?
+		AND id != ?
+		AND position >= ?
+		ORDER BY position ASC',
+		[$tree_id, $parent, $leaf_id, $new_position]);
+
+	if (!cacti_sizeof($others)) {
+		return;
+	}
+
+	$position = $new_position + 1;
+	foreach ($others as $other) {
+		db_execute_prepared('UPDATE graph_tree_items
+			SET position = ?
+			WHERE graph_tree_id = ?
+			AND id = ?',
+			[$position, $tree_id, $other['id']]);
+		$position++;
+	}
+}
+
+/**
+ * Re-sort the children of a branch that was moved under a new parent when the branch inherits its
+ * ordering, since the inherited ordering may have changed. Descendants that inherit are re-sorted
+ * too, stopping at branches with an explicit ordering.
+ *
+ * @param int $tree_id The tree id.
+ * @param int $leaf_id The moved branch id.
+ *
+ * @return void No value is returned.
+ */
+function api_tree_sort_moved_subtree(int $tree_id, int $leaf_id) : void {
+	$sort_type = db_fetch_cell_prepared('SELECT sort_children_type
+		FROM graph_tree_items
+		WHERE id = ?
+		AND graph_tree_id = ?',
+		array($leaf_id, $tree_id));
+
+	if (!is_numeric($sort_type) || (int) $sort_type !== TREE_ORDERING_INHERIT) {
+		return;
+	}
+
+	$first_child = db_fetch_cell_prepared('SELECT MIN(id)
+		FROM graph_tree_items
+		WHERE graph_tree_id = ?
+		AND parent = ?',
+		array($tree_id, $leaf_id));
+
+	if (!empty($first_child)) {
+		api_tree_sort_branch($first_child, $tree_id, false, true);
 	}
 }
 
@@ -535,23 +616,12 @@ function api_tree_move_node($tree_id, $node_id, $new_parent, $new_position) {
 			SET parent = ?, position = ?
 			WHERE id = ?
 			AND graph_tree_id = ?',
-			array($pdata['leaf_id'], $new_position, $data['leaf_id'], $tree_id));
+			array((int) $pdata['leaf_id'], $new_position, $data['leaf_id'], $tree_id));
 
-		$others = db_fetch_assoc_prepared('SELECT id
-			FROM graph_tree_items
-			WHERE parent = ?
-			AND id != ?
-			AND position >= ?', array($pdata['leaf_id'], $data['leaf_id'], $new_position));
+		api_tree_renumber_siblings($tree_id, (int) $pdata['leaf_id'], (int) $data['leaf_id'], $new_position);
 
-		$position = $new_position + 1;
-		if (cacti_sizeof($others)) {
-			foreach($others as $other) {
-				db_execute_prepared('UPDATE graph_tree_items SET position = ? WHERE id = ?', array($position, $other['id']));
-				$position++;
-			}
-		}
-
-		api_tree_sort_branch($data['leaf_id'], $tree_id);
+		api_tree_sort_branch($data['leaf_id'], $tree_id, true, false);
+		api_tree_sort_moved_subtree($tree_id, (int) $data['leaf_id']);
 	} elseif (isset($data['leaf_id']) && $data['leaf_id'] > 0 && isset($pdata['leaf_id']) && $pdata['leaf_id'] >= 0) {
 		db_execute_prepared('UPDATE graph_tree_items
 			SET position = ?
@@ -559,19 +629,7 @@ function api_tree_move_node($tree_id, $node_id, $new_parent, $new_position) {
 			AND id = ?',
 			array($new_position, $tree_id, $data['leaf_id']));
 
-		$others = db_fetch_assoc_prepared('SELECT id
-			FROM graph_tree_items
-			WHERE parent = ?
-			AND id != ? AND
-			position >= ?', array($pdata['leaf_id'], $data['leaf_id'], $new_position));
-
-		$position = $new_position + 1;
-		if (cacti_sizeof($others)) {
-			foreach($others as $other) {
-				db_execute_prepared('UPDATE graph_tree_items SET position = ? WHERE id = ?', array($position, $other['id']));
-				$position++;
-			}
-		}
+		api_tree_renumber_siblings($tree_id, (int) $pdata['leaf_id'], (int) $data['leaf_id'], $new_position);
 
 		/**
  	 	 * Save the last time a tree branch was created/updated
@@ -579,7 +637,7 @@ function api_tree_move_node($tree_id, $node_id, $new_parent, $new_position) {
 		 */
 		set_config_option('time_last_change_branch', time());
 
-		api_tree_sort_branch($data['leaf_id'], $tree_id);
+		api_tree_sort_branch($data['leaf_id'], $tree_id, true, false);
 	} else {
 		cacti_log('Invalid Source Destination Branches, Function move_node', false);
 	}
@@ -799,17 +857,34 @@ function api_tree_rename_node($tree_id, $node_id = '', $title = '') {
  * @return void No value is returned.
  */
 function api_tree_get_main($tree_id, $parent = 0) {
+	if (!is_view_allowed('show_tree')) {
+		return;
+	}
+
+	if ($tree_id > 0 && !is_tree_allowed($tree_id)) {
+		return;
+	}
+
+	// branch expansion requests must not reach the content of an unpublished tree either
+	$name = '';
+	if ($tree_id > 0) {
+		$name = db_fetch_cell_prepared("SELECT name
+			FROM graph_tree
+			WHERE id = ?
+			AND enabled = 'on'",
+			[$tree_id]);
+
+		if ($name === false || $name === null || $name === '') {
+			return;
+		}
+	}
+
 	$is_root = false;
 	if ($parent == -1) {
 		$parent  = 0;
 		$is_root = true;
 
 		if ($tree_id > 0) {
-			$name = db_fetch_cell_prepared('SELECT name
-				FROM graph_tree
-				WHERE id = ?',
-				array($tree_id));
-
 			print "<ul><li class='jstree-closed' id='tree_anchor-$tree_id' data-jstree='{ \"type\" : \"tree\" }'><a href='" . html_escape('graph_view.php?action=tree&node=tree_anchor-' . $tree_id). "'>" . html_escape($name) . "</a>\n";
 
 			$hierarchy = draw_dhtml_tree_level_graphing($tree_id, $parent);
@@ -941,6 +1016,7 @@ function api_tree_item_save($id, $tree_id, $type, $parent_tree_item_id, $title, 
 	$save['parent']             = $parent_tree_item_id;
 	$save['local_graph_id']     = form_input_validate($local_graph_id, 'local_graph_id', '', true, 3);
 	$save['host_id']            = form_input_validate($host_id, 'host_id', '', true, 3);
+	$save['site_id']            = form_input_validate($site_id, 'site_id', '^[-0-9]+$', true, 3);
 	$save['host_grouping_type'] = form_input_validate($host_grouping_type, 'host_grouping_type', '', true, 3);
 	$save['sort_children_type'] = form_input_validate($sort_children_type, 'sort_children_type', '', true, 3);
 
@@ -952,7 +1028,7 @@ function api_tree_item_save($id, $tree_id, $type, $parent_tree_item_id, $title, 
 		if ($tree_item_id) {
 			raise_message(1);
 
-			api_tree_sort_branch($tree_item_id, $tree_id);
+			api_tree_sort_branch($tree_item_id, $tree_id, true, false);
 		} else {
 			raise_message(2);
 		}
@@ -1080,18 +1156,103 @@ function api_tree_get_branch_id($tree_id, $parent, $title) {
 }
 
 /**
+ * Recursively sort child branches that inherit their ordering from the parent.
+ *
+ * @param array $inherit_ids The branch ids whose children inherit the ordering.
+ * @param int   $tree_id     The tree id.
+ * @param int   $sort_style  The resolved sort style to pass down.
+ *
+ * @return void No value is returned.
+ */
+function api_tree_sort_inheriting_children(array $inherit_ids, int $tree_id, int $sort_style) : void {
+	if (!cacti_sizeof($inherit_ids)) {
+		return;
+	}
+
+	$first_children = db_fetch_assoc_prepared('SELECT parent, MIN(id) AS first_child
+		FROM graph_tree_items
+		WHERE graph_tree_id = ?
+		AND parent IN (' . implode(', ', array_map('intval', $inherit_ids)) . ')
+		GROUP BY parent',
+		array($tree_id));
+
+	if (cacti_sizeof($first_children)) {
+		foreach ($first_children as $fc) {
+			if (!empty($fc['first_child'])) {
+				api_tree_sort_branch($fc['first_child'], $tree_id, false, true, $sort_style);
+			}
+		}
+	}
+}
+
+/**
+ * Sort a fetched category of tree items, optionally recurse into inheriting child
+ * branches, and record changed positions for a batched update.
+ *
+ * @param array|false $rows          The fetched rows (id, position and the label field).
+ * @param string      $label_field   The column used as the sort label.
+ * @param int         $sort_style    The tree ordering style.
+ * @param int         $tree_id       The tree id.
+ * @param bool        $recurse       Whether to sort inheriting child branches.
+ * @param int         $sequence      The running position, advanced for each row.
+ * @param array       $updates       Collected id => position changes.
+ * @param bool        $check_inherit Whether the rows carry sort_children_type.
+ *
+ * @return void No value is returned.
+ */
+function api_tree_sort_rows($rows, string $label_field, int $sort_style, int $tree_id, bool $recurse, int &$sequence, array &$updates, bool $check_inherit = false) : void {
+	if (!cacti_sizeof($rows)) {
+		return;
+	}
+
+	$sort_array        = array();
+	$current_positions = array();
+	$inherit_ids       = array();
+
+	foreach ($rows as $row) {
+		$row_id                     = (int) $row['id'];
+		$sort_array[$row_id]        = $row[$label_field];
+		$current_positions[$row_id] = (int) $row['position'];
+
+		if ($check_inherit && $recurse && isset($row['sort_children_type']) && $row['sort_children_type'] == TREE_ORDERING_INHERIT) {
+			$inherit_ids[] = $row_id;
+		}
+	}
+
+	// TREE_ORDERING_ALPHABETIC is already ordered by the SQL ORDER BY clause.
+	if ($sort_style === TREE_ORDERING_NUMERIC) {
+		asort($sort_array, SORT_NUMERIC);
+	} elseif ($sort_style === TREE_ORDERING_NATURAL) {
+		asort($sort_array, SORT_NATURAL | SORT_FLAG_CASE);
+	}
+
+	if ($check_inherit && $recurse) {
+		api_tree_sort_inheriting_children($inherit_ids, $tree_id, $sort_style);
+	}
+
+	foreach (array_keys($sort_array) as $id) {
+		if (!isset($current_positions[$id]) || $current_positions[$id] !== $sequence) {
+			$updates[(int) $id] = $sequence;
+		}
+
+		$sequence++;
+	}
+}
+
+/**
  * Sorts a branch based upon sorting rules. * Trees always go first, then hosts, and finally,
  * graphs. * @arg $leaf_id - the leaf id * @arg $tree_id - the tree id * @returns - the name of
  * the leaf. Used as part of Cacti's lib functionality.
  *
- * @param int|string $leaf_id The ID of the leaf or a string representing the node data.
- * @param int $tree_id The ID of the tree. Default is 0.
- * @param bool $lock Whether to lock the tree during sorting. Default is true.
+ * @param int|string $leaf_id    The ID of the leaf or a string representing the node data.
+ * @param int        $tree_id    The ID of the tree. Default is 0.
+ * @param bool       $lock       Whether to lock the tree during sorting. Default is true.
+ * @param bool       $recurse    Whether to re-sort child branches that inherit ordering. Default is true.
+ * @param int|null   $sort_style The ordering to apply, or null to resolve it from the parent.
  *
  * @return void No value is returned.
  */
-function api_tree_sort_branch($leaf_id, $tree_id = 0, $lock = true) {
-	static $level   = 1;
+function api_tree_sort_branch($leaf_id, $tree_id = 0, $lock = true, $recurse = true, $sort_style = null) {
 	static $sorting = array();
 
 	if ($lock) {
@@ -1099,8 +1260,9 @@ function api_tree_sort_branch($leaf_id, $tree_id = 0, $lock = true) {
 	}
 
 	// Sorting will go in this order for anyone sorting:
-	// Tree Branches go first, then Devices, then Graphs
+	// Tree Branches go first, then Sites, then Devices, then Graphs
 	$sequence = 1;
+	$updates  = [];
 
 	if (!is_numeric($leaf_id)) {
 		$data  = api_tree_parse_node_data($leaf_id);
@@ -1112,6 +1274,10 @@ function api_tree_sort_branch($leaf_id, $tree_id = 0, $lock = true) {
 			FROM graph_tree_items
 			WHERE id = ?',
 			array($leaf_id));
+
+		if (!cacti_sizeof($pdata)) {
+			return;
+		}
 
 		$parent  = $pdata['parent'];
 		$tree_id = $pdata['graph_tree_id'];
@@ -1132,215 +1298,75 @@ function api_tree_sort_branch($leaf_id, $tree_id = 0, $lock = true) {
 
 	$sorting[$sorting_key] = true;
 
-	if ($parent > 0) {
-		$sort_style = api_tree_get_branch_ordering($parent);
-	} else {
-		$sort_style = db_fetch_cell_prepared('SELECT sort_type
-			FROM graph_tree
-			WHERE id = ?',
-			array($tree_id));
-	}
-
-	if ($sort_style == TREE_ORDERING_ALPHABETIC) {
-		$order_by = 'ORDER BY title';
-	} else {
-		$order_by = 'ORDER BY position';
-	}
-
-	$sort_array = array_rekey(
-		db_fetch_assoc_prepared('SELECT id, title
-			FROM graph_tree_items AS gti
-			WHERE parent = ?
-			AND graph_tree_id = ?
-			AND local_graph_id = 0
-			AND host_id = 0
-			AND site_id = 0 ' . $order_by,
-			array($parent, $tree_id)),
-		'id', 'title'
-	);
-
-	if (cacti_sizeof($sort_array)) {
-		if ($sort_style == TREE_ORDERING_NUMERIC) {
-			asort($sort_array, SORT_NUMERIC);
-		} elseif ($sort_style == TREE_ORDERING_ALPHABETIC) {
-			// Let's let the database do it!
-		} elseif ($sort_style == TREE_ORDERING_NATURAL) {
-			if (defined('SORT_FLAG_CASE')) {
-				asort($sort_array, SORT_NATURAL | SORT_FLAG_CASE);
-			} else {
-				natcasesort($sort_array);
-			}
-		}
-
-		foreach($sort_array as $id => $element) {
-			$sort = db_fetch_cell_prepared('SELECT sort_children_type
-				FROM graph_tree_items
+	if ($sort_style === null) {
+		if ($parent > 0) {
+			$sort_style = api_tree_get_branch_ordering($parent);
+		} else {
+			$sort_style = db_fetch_cell_prepared('SELECT sort_type
+				FROM graph_tree
 				WHERE id = ?',
-				array($id));
-
-			if ($sort == TREE_ORDERING_INHERIT) {
-				$first_child = db_fetch_cell_prepared('SELECT id
-					FROM graph_tree_items
-					WHERE parent = ?
-					ORDER BY position
-					LIMIT 1', array($id));
-
-				if (!empty($first_child)) {
-					$level++;
-					api_tree_sort_branch($first_child, $tree_id, false);
-				}
-			}
-
-			db_execute_prepared('UPDATE graph_tree_items
-				SET position = ?
-				WHERE id = ?',
-				array($sequence, $id));
-
-			$sequence++;
+				[$tree_id]);
 		}
 	}
 
-	if ($sort_style == TREE_ORDERING_ALPHABETIC) {
-		$order_by = 'ORDER BY s.name';
-	} else {
-		$order_by = 'ORDER BY position';
-	}
+	$sort_style = (int) $sort_style;
+	$tree_id    = (int) $tree_id;
+	$recurse    = (bool) $recurse;
+	$is_alpha   = ($sort_style === TREE_ORDERING_ALPHABETIC);
 
-	$sort_array = array_rekey(
-		db_fetch_assoc_prepared('SELECT s.name, gti.id
-			FROM graph_tree_items AS gti
-			INNER JOIN sites AS s
-			ON s.id = gti.site_id
-			WHERE parent = ?
-			AND graph_tree_id = ?
-			AND local_graph_id = 0
-			AND site_id > 0 ' . $order_by,
-			array($parent, $tree_id)),
-		'id', 'name'
-	);
+	$rows = db_fetch_assoc_prepared('SELECT id, title, position, sort_children_type
+		FROM graph_tree_items AS gti
+		WHERE parent = ?
+		AND graph_tree_id = ?
+		AND local_graph_id = 0
+		AND host_id = 0
+		AND site_id = 0 ' . ($is_alpha ? 'ORDER BY title' : 'ORDER BY position'),
+		[$parent, $tree_id]);
+	api_tree_sort_rows($rows, 'title', $sort_style, $tree_id, $recurse, $sequence, $updates, true);
 
-	if (cacti_sizeof($sort_array)) {
-		if ($sort_style == TREE_ORDERING_NUMERIC) {
-			asort($sort_array, SORT_NUMERIC);
-		} elseif ($sort_style == TREE_ORDERING_ALPHABETIC) {
-			// Let's let the database do it!
-		} elseif ($sort_style == TREE_ORDERING_NATURAL) {
-			if (defined('SORT_FLAG_CASE')) {
-				asort($sort_array, SORT_NATURAL | SORT_FLAG_CASE);
-			} else {
-				natcasesort($sort_array);
-			}
+	$rows = db_fetch_assoc_prepared('SELECT s.name, gti.id, gti.position, gti.sort_children_type
+		FROM graph_tree_items AS gti
+		INNER JOIN sites AS s
+		ON s.id = gti.site_id
+		WHERE parent = ?
+		AND graph_tree_id = ?
+		AND local_graph_id = 0
+		AND site_id > 0 ' . ($is_alpha ? 'ORDER BY s.name' : 'ORDER BY position'),
+		[$parent, $tree_id]);
+	api_tree_sort_rows($rows, 'name', $sort_style, $tree_id, $recurse, $sequence, $updates, true);
+
+	$rows = db_fetch_assoc_prepared('SELECT h.description, gti.id, gti.position
+		FROM graph_tree_items AS gti
+		INNER JOIN host AS h
+		ON h.id=gti.host_id
+		WHERE parent = ?
+		AND graph_tree_id = ?
+		AND host_id > 0 ' . ($is_alpha ? 'ORDER BY h.description' : 'ORDER BY position'),
+		[$parent, $tree_id]);
+	api_tree_sort_rows($rows, 'description', $sort_style, $tree_id, $recurse, $sequence, $updates, false);
+
+	$rows = db_fetch_assoc_prepared('SELECT gtg.title_cache, gti.id, gti.position
+		FROM graph_tree_items AS gti
+		INNER JOIN graph_templates_graph AS gtg
+		ON gtg.local_graph_id=gti.local_graph_id
+		WHERE parent = ?
+		AND graph_tree_id = ?
+		AND gti.local_graph_id > 0 ' . ($is_alpha ? 'ORDER BY gtg.title_cache' : 'ORDER BY position'),
+		[$parent, $tree_id]);
+	api_tree_sort_rows($rows, 'title_cache', $sort_style, $tree_id, $recurse, $sequence, $updates, false);
+
+	foreach (array_chunk($updates, 500, true) as $chunk) {
+		$cases = [];
+		$ids   = [];
+
+		foreach ($chunk as $item_id => $pos) {
+			$cases[] = 'WHEN ' . (int) $item_id . ' THEN ' . (int) $pos;
+			$ids[]   = (int) $item_id;
 		}
 
-		foreach($sort_array as $id => $element) {
-			$sort = db_fetch_cell_prepared('SELECT sort_children_type
-				FROM graph_tree_items
-				WHERE id = ?',
-				array($id));
-
-			if ($sort == TREE_ORDERING_INHERIT) {
-				$first_child = db_fetch_cell_prepared('SELECT id
-					FROM graph_tree_items
-					WHERE parent = ?
-					ORDER BY position
-					LIMIT 1',
-					array($id));
-
-				if (!empty($first_child)) {
-					$level++;
-					api_tree_sort_branch($first_child, $tree_id, false);
-				}
-			}
-
-			db_execute_prepared('UPDATE graph_tree_items
-				SET position = ?
-				WHERE id = ?',
-				array($sequence, $id));
-
-			$sequence++;
-		}
-	}
-
-	if ($sort_style == TREE_ORDERING_ALPHABETIC) {
-		$order_by = 'ORDER BY h.description';
-	} else {
-		$order_by = 'ORDER BY position';
-	}
-
-	$sort_array = array_rekey(
-		db_fetch_assoc_prepared('SELECT h.description, gti.id
-			FROM graph_tree_items AS gti
-			INNER JOIN host AS h
-			ON h.id=gti.host_id
-			WHERE parent = ?
-			AND graph_tree_id = ?
-			AND host_id > 0 ' . $order_by,
-			array($parent, $tree_id)),
-		'id', 'description'
-	);
-
-	if (cacti_sizeof($sort_array)) {
-		if ($sort_style == TREE_ORDERING_NUMERIC) {
-			asort($sort_array, SORT_NUMERIC);
-		} elseif ($sort_style == TREE_ORDERING_ALPHABETIC) {
-			// Let's let the database do it!
-		} elseif ($sort_style == TREE_ORDERING_NATURAL) {
-			if (defined('SORT_FLAG_CASE')) {
-				asort($sort_array, SORT_NATURAL | SORT_FLAG_CASE);
-			} else {
-				natcasesort($sort_array);
-			}
-		}
-
-		foreach($sort_array as $id => $element) {
-			db_execute_prepared('UPDATE graph_tree_items
-				SET position = ?
-				WHERE id = ?',
-				array($sequence, $id));
-
-			$sequence++;
-		}
-	}
-
-	if ($sort_style == TREE_ORDERING_ALPHABETIC) {
-		$order_by = 'ORDER BY gtg.title_cache';
-	} else {
-		$order_by = 'ORDER BY position';
-	}
-
-	$sort_array = array_rekey(
-		db_fetch_assoc_prepared('SELECT gtg.title_cache, gti.id
-			FROM graph_tree_items AS gti
-			INNER JOIN graph_templates_graph AS gtg
-			ON gtg.local_graph_id=gti.local_graph_id
-			WHERE parent = ?
-			AND graph_tree_id = ?
-			AND gti.local_graph_id > 0 ' . $order_by,
-			array($parent, $tree_id)),
-		'id', 'title_cache'
-	);
-
-	if (cacti_sizeof($sort_array)) {
-		if ($sort_style == TREE_ORDERING_NUMERIC) {
-			asort($sort_array, SORT_NUMERIC);
-		} elseif ($sort_style == TREE_ORDERING_ALPHABETIC) {
-			// Let's let the database do it!
-		} elseif ($sort_style == TREE_ORDERING_NATURAL) {
-			if (defined('SORT_FLAG_CASE')) {
-				asort($sort_array, SORT_NATURAL | SORT_FLAG_CASE);
-			} else {
-				natcasesort($sort_array);
-			}
-		}
-
-		foreach($sort_array as $id => $element) {
-			db_execute_prepared('UPDATE graph_tree_items
-				SET position = ?
-				WHERE id = ?',
-				array($sequence, $id));
-
-			$sequence++;
-		}
+		db_execute('UPDATE graph_tree_items
+			SET position = CASE id ' . implode(' ', $cases) . ' END
+			WHERE id IN (' . implode(', ', $ids) . ')');
 	}
 
 	unset($sorting[$sorting_key]);

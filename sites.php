@@ -359,10 +359,10 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { /* delete */
-				$devices = db_fetch_assoc('SELECT id FROM host WHERE deleted = "" AND ' . array_to_sql_or($selected_items, 'site_id'));
-				$branches = db_fetch_assoc('SELECT id, graph_tree_id, site_id FROM graph_tree_items WHERE site_id > 0 AND ' . array_to_sql_or($selected_items, 'site_id'));
+				$devices = db_fetch_assoc_prepared('SELECT id FROM host WHERE deleted = "" AND site_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				$branches = db_fetch_assoc_prepared('SELECT id, graph_tree_id, site_id FROM graph_tree_items WHERE site_id > 0 AND site_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
-				if (!db_execute('DELETE FROM sites WHERE ' . array_to_sql_or($selected_items, 'id'))) {
+				if (!db_execute_prepared('DELETE FROM sites WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items)) {
 					raise_message(2);
 					header('Location: sites.php?header=false');
 					exit;
@@ -372,7 +372,9 @@ function form_actions() {
 					api_tree_delete_node($branch['graph_tree_id'], 'tbranch:' . $branch['id'] . '_tsite:' . $branch['site_id']);
 				}
 
-				db_execute('UPDATE host SET site_id=0 WHERE deleted="" AND ' . array_to_sql_or($selected_items, 'site_id'));
+				/* removed devices and discovery networks must not keep the deleted site */
+				db_execute_prepared('UPDATE host SET site_id=0 WHERE site_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('UPDATE automation_networks SET site_id=0 WHERE site_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 				foreach ($devices as $device) {
 					update_data_source_title_cache_from_host($device['id']);
 					update_graph_title_cache_from_host($device['id']);
@@ -626,6 +628,7 @@ function sites() {
 		FROM sites
 		LEFT JOIN host AS h
 		ON h.site_id=sites.id
+		AND h.deleted=''
 		$sql_where
 		GROUP BY sites.id
 		$sql_order
