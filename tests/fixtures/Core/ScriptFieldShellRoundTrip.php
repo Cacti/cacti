@@ -15,6 +15,22 @@ define('CACTI_SERVER_OS', 'unix');
 $config = ['cacti_server_os' => 'unix'];
 require_once dirname(__DIR__, 3) . '/lib/functions.php';
 
+function check_round_trip_output($process, array $pipes, string $expected, string $failure) : void {
+	if (!is_resource($process)) {
+		throw new RuntimeException('Unable to start shell round-trip');
+	}
+
+	$stdout = stream_get_contents($pipes[1]);
+	$stderr = stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	$status = proc_close($process);
+
+	if ($status !== 0 || $stderr !== '' || $stdout !== $expected) {
+		throw new RuntimeException($failure);
+	}
+}
+
 $values = ['hello world', '$(printf unexpected)', 'back`printf unexpected`tick', '"quoted"', "single'quote", 'dollar$HOME'];
 $count  = 0;
 
@@ -28,19 +44,7 @@ foreach ($values as $value) {
 			$pipes    = [];
 			$process  = proc_open('printf %s ' . $argument, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 
-			if (!is_resource($process)) {
-				throw new RuntimeException('Unable to start shell round-trip');
-			}
-
-			$stdout = stream_get_contents($pipes[1]);
-			$stderr = stream_get_contents($pipes[2]);
-			fclose($pipes[1]);
-			fclose($pipes[2]);
-			$status = proc_close($process);
-
-			if ($status !== 0 || $stderr !== '' || $stdout !== $expected) {
-				throw new RuntimeException('Shell round-trip failed at case ' . $count);
-			}
+			check_round_trip_output($process, $pipes, $expected, 'Shell round-trip failed at case ' . $count);
 
 			$count++;
 		}
@@ -66,19 +70,7 @@ foreach ($nestedCases as $case) {
 	$pipes    = [];
 	$process  = proc_open('printf %s ' . $argument, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 
-	if (!is_resource($process)) {
-		throw new RuntimeException('Unable to start shell round-trip');
-	}
-
-	$stdout = stream_get_contents($pipes[1]);
-	$stderr = stream_get_contents($pipes[2]);
-	fclose($pipes[1]);
-	fclose($pipes[2]);
-	$status = proc_close($process);
-
-	if ($status !== 0 || $stderr !== '' || $stdout !== $expected) {
-		throw new RuntimeException('Nested shell round-trip failed at case ' . $count);
-	}
+	check_round_trip_output($process, $pipes, $expected, 'Nested shell round-trip failed at case ' . $count);
 
 	$count++;
 }
