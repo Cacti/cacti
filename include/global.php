@@ -608,16 +608,6 @@ if ($config['is_web']) {
 	if (isset_request_var('action')) {
 		$action = get_nfilter_request_var('action');
 
-		/* GHSA-w3qw-762w-6g9v: an array-form action[] value makes every scalar
-		 * $action == $bad comparison below false, silently slipping a
-		 * state-changing action past this GET guard. A real action is never an
-		 * array here, so fail closed before the denylist is consulted. */
-		if (is_array($action)) {
-			header('Allow: POST');
-			http_response_code(405);
-			exit;
-		}
-
 		/* State changing actions must arrive by POST with a CSRF token. The
 		   actions below were reachable by GET, so a cross origin <img> or link
 		   could delete or reorder a template item, a tree branch or a link page
@@ -644,19 +634,15 @@ if ($config['is_web']) {
 			'rrd_add', 'rrd_remove', 'input_remove'
 		);
 
-		foreach($bad_actions as $bad) {
-			if ($action == $bad && !isset($_POST['__csrf_magic'])) {
-				/* Preserve the legacy warning for form actions. Item-action links
-				 * can also come from plugins outside this repository; crawlers may
-				 * discover those URLs, but they must still fail closed. */
-				if (in_array($bad, array('save', 'update_data', 'changepassword'), true)) {
-					cacti_log('WARNING: Attempt to use GET method for POST operations from IP ' . get_client_addr(), false, 'WEBUI');
-				}
-
-				header('Allow: POST');
-				http_response_code(405);
-				exit;
+		if (cacti_request_action_rejected($action, isset($_POST['__csrf_magic']), $bad_actions)) {
+			/* Preserve the legacy warning for form actions. */
+			if (!is_array($action) && in_array($action, array('save', 'update_data', 'changepassword'))) {
+				cacti_log('WARNING: Attempt to use GET method for POST operations from IP ' . get_client_addr(), false, 'WEBUI');
 			}
+
+			header('Allow: POST');
+			http_response_code(405);
+			exit;
 		}
 	}
 

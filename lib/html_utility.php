@@ -338,6 +338,11 @@ function unset_request_var($variable) {
 	}
 }
 
+/* The dispatcher requires a single action, including on token-bearing requests. */
+function cacti_request_action_rejected($action, bool $has_token, array $post_actions): bool {
+	return is_array($action) || (!$has_token && in_array($action, $post_actions));
+}
+
 /* isset_request_var - checks to see if the $_REQUEST variable
    is set.  Returns true or false.
    @arg $variable - The variable to check
