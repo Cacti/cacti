@@ -237,7 +237,8 @@ db_execute('DELETE FROM graph_tree_items WHERE graph_tree_id=9950');
 db_execute('DELETE FROM reports WHERE id=9940');
 db_execute('DELETE FROM reports_items WHERE report_id=9940');
 db_execute("INSERT INTO host (id,host_template_id,description,hostname,disabled,status) VALUES (99700,0,'hard-host','192.0.2.11','',3)");
-db_execute_prepared("INSERT INTO snmp_query (id,hash,xml_path,name,description,graph_template_id,data_input_id) VALUES (9970,?, 'resource/snmp_queries/interface.xml', ?, 'd', 0, 2)", array(md5('hard-dq'), 'DQMARK<img src=x onerror=boom>'));
+$query_name = 'DQMARK Research <West> & East';
+db_execute_prepared("INSERT INTO snmp_query (id,hash,xml_path,name,description,graph_template_id,data_input_id) VALUES (9970,?, 'resource/snmp_queries/interface.xml', ?, 'd', 0, 2)", array('e57cd0a9b6b7494dbd266e88d57f2221', $query_name));
 db_execute("INSERT INTO graph_local (id,graph_template_id,host_id,snmp_query_id,snmp_query_graph_id,snmp_index) VALUES (99701,0,99700,9970,0,'1')");
 db_execute("INSERT INTO graph_templates_graph (local_graph_id,graph_template_id,title,title_cache,height,width) VALUES (99701,0,'hard dq graph','hard dq graph',200,700)");
 db_execute("INSERT INTO graph_tree (id,enabled,name,sequence,user_id) VALUES (9950,'on','hard tree',59,1)");
@@ -251,7 +252,7 @@ $html = defined('REPORTS_OUTPUT_STDOUT') ? reports_generate_html(9940, REPORTS_O
 /* The data-query row must actually render (else the test is not exercising the
  * sink), and when it does its name must be entity-encoded, not live markup. */
 t_ok(strpos($html, 'DQMARK') !== false, 'X5 report render includes the data-query row', 'DQMARK row not rendered');
-t_ok(strpos($html, 'DQMARK&lt;img src=x') !== false && strpos($html, 'DQMARK<img src=x onerror=boom>') === false,
+t_ok(strpos($html, 'DQMARK Research &lt;West&gt; &amp; East') !== false && strpos($html, $query_name) === false,
 	'X5 report render entity-encodes the data-query name (no live markup)');
 
 db_execute('DELETE FROM reports_items WHERE report_id=9940');

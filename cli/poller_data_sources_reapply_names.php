@@ -107,34 +107,16 @@ if ($filter != '') {
 	$sql_where = "";
 }
 
-if (strtolower($host_id) == 'all') {
-	/* Act on all graphs */
-} elseif (substr_count($host_id, ',')) {
-	$host_ids = array();
+$host_filter = poller_reapply_host_filter($host_id, $sql_params);
 
-	foreach (explode(',', $host_id) as $host) {
-		if (is_numeric($host) && $host > 0) {
-			$host_ids[] = (int) $host;
-		}
-	}
-
-	if (!cacti_sizeof($host_ids)) {
-		print "ERROR: You must specify either a host_id or 'all' to proceed.\n";
-		display_help();
-		exit;
-	}
-
-	$sql_where  .= ' AND data_local.host_id IN (' . implode(', ', array_fill(0, cacti_sizeof($host_ids), '?')) . ')';
-	$sql_params  = array_merge($sql_params, $host_ids);
-} elseif ($host_id == '0') {
-	$sql_where .= ' AND data_local.host_id=0';
-} elseif (is_numeric($host_id) && $host_id > 0) {
-	$sql_where   .= ' AND data_local.host_id = ?';
-	$sql_params[] = (int) $host_id;
-} else {
+if ($host_filter === false) {
 	print "ERROR: You must specify either a host_id or 'all' to proceed.\n";
 	display_help();
 	exit;
+}
+
+if ($host_filter !== '') {
+	$sql_where .= ' AND data_local.host_id' . $host_filter;
 }
 
 $data_source_list_sql = "SELECT data_template_data.local_data_id, data_template_data.name_cache, data_template_data.active,

@@ -23,6 +23,46 @@
 */
 
 /**
+ * Build the host comparison for the graph and data source rename commands.
+ * An empty comparison selects all hosts. False identifies an invalid selection.
+ */
+function poller_reapply_host_filter($host_id, array &$params) {
+	if (strtolower($host_id) == 'all') {
+		return '';
+	}
+
+	if (strpos($host_id, ',') !== false) {
+		$ids = array();
+
+		foreach (explode(',', $host_id) as $host) {
+			if (is_numeric($host) && $host > 0) {
+				$ids[] = (int) $host;
+			}
+		}
+
+		if (!$ids) {
+			return false;
+		}
+
+		$params = array_merge($params, $ids);
+
+		return ' IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')';
+	}
+
+	if ($host_id == '0') {
+		return '=0';
+	}
+
+	if (is_numeric($host_id) && $host_id > 0) {
+		$params[] = (int) $host_id;
+
+		return ' = ?';
+	}
+
+	return false;
+}
+
+/**
  * exec_poll - executes a command and returns its output
  *
  * @param  (string) $command - the command to execute
