@@ -39,6 +39,8 @@ test('signed package contains current sources', function () {
 		base64_decode((string)$xml->signature, true), $key, OPENSSL_ALGO_SHA256
 	));
 	$expected = [
+		'scripts/ss_hstats.php',
+		'resource/snmp_queries/interface.xml',
 		'scripts/ss_cisco_health.php',
 		'resource/script_server/cisco_cellular_radio.xml',
 		'resource/snmp_queries/cisco_qfp_processors.xml',
@@ -223,4 +225,21 @@ test('health package preserves native develop stock templates and associations',
 	$package = simplexml_load_string(gzdecode(file_get_contents(dirname(__DIR__, 3) . '/install/templates/Cisco_Router.xml.gz')));
 	$this->assertSame('The Cacti Group', (string)$package->info->author);
 	$this->assertSame('developers@cacti.net', (string)$package->info->email);
+});
+
+
+test('Cisco package manifest metadata matches the archive', function () {
+	$root = dirname(__DIR__, 3);
+	$package = simplexml_load_string(gzdecode(file_get_contents($root . '/install/templates/Cisco_Router.xml.gz')));
+	$manifest = json_decode(file_get_contents($root . '/install/templates/package.manifest'), true, 512, JSON_THROW_ON_ERROR);
+	$entries = array_values(array_filter($manifest['manifest'], static fn ($entry) => $entry['filename'] === 'Cisco_Router.xml.gz'));
+	expect($entries)->toHaveCount(1);
+	$metadata = [];
+	foreach ($package->info->children() as $field => $value) {
+		if ($field !== 'name') {
+			$metadata[$field] = (string)$value;
+		}
+	}
+	expect($entries[0]['metadata'])->toBe($metadata);
+	expect($entries[0]['name'])->toBe((string)$package->info->name);
 });

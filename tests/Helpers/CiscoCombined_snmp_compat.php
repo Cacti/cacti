@@ -49,13 +49,14 @@ try {
  if(function_exists('cacti_get_snmp_auth_args') && cisco_health_snmp_get_raw('127.0.0.1','invalid-auth-fixture','.1','2',auth_proto:'SHA',priv_proto:'AES')!=='U')throw new RuntimeException('Invalid auth must return unknown');
  foreach(['1','2','3'] as $v)foreach([false,true] as $numeric){
   $community='test ; $(false) `false` " quoted';
-  $a=json_decode(cisco_health_snmp_get_raw('127.0.0.1',$community,'.1.3.6.1',$v,'test user','quoted pass',auth_proto:'SHA',priv_proto:'AES',numeric_value:$numeric),true,512,JSON_THROW_ON_ERROR);
+  $a=json_decode(cisco_health_snmp_get_raw('-option-like-host',$community,'.1.3.6.1',$v,'test user','quoted pass',auth_proto:'SHA',priv_proto:'AES',numeric_value:$numeric),true,512,JSON_THROW_ON_ERROR);
   if($v!=='3' || function_exists('cacti_get_snmp_auth_args')){
    $i=array_search('-c',$a,true);if($i===false||$a[$i+1]!==$community)throw new RuntimeException('Credential argument split');
   }
   $i=array_search('-v',$a,true);if($a[$i+1]!==($v==='2'?'2c':$v))throw new RuntimeException('Version mapping');
   if($numeric){$i=array_search('-m',$a,true);if($i===false||$a[$i+1]!==''||!in_array('-OU',$a,true))throw new RuntimeException('Numeric wire options');}
   elseif(in_array('-m',$a,true))throw new RuntimeException('Text reads changed');
+  if(array_slice($a,-3)!==['--','-option-like-host:161','.1.3.6.1'])throw new RuntimeException('Host must follow the option terminator');
   if(end($a)!=='.1.3.6.1')throw new RuntimeException('OID argument');
   $n++;
  }

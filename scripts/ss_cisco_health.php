@@ -653,7 +653,7 @@ function cisco_health_snmp_get_raw($hostname, $community, $oid, $version, $auth_
 				$numeric_value ? ['-m', '', '-OU'] : [],
 				['-Ofntev' . ($value_output_format == SNMP_STRING_OUTPUT_HEX ? 'x' : '')],
 				$snmp_auth, ['-v', (string)$version, '-t', (string)$timeout_s,
-					'-r', (string)$retries, $hostname . ':' . (int)$port, $oid]);
+					'-r', (string)$retries, '--', $hostname . ':' . (int)$port, $oid]);
 			return cisco_health_binary_get($command, ($timeout_s * ($retries + 1)) + 2, (string)$version, $numeric_value);
 		}
 
@@ -667,7 +667,7 @@ function cisco_health_snmp_get_raw($hostname, $community, $oid, $version, $auth_
 
 		$binary = read_config_option('path_snmpget');
 		$args   = array_merge(array('-Ofntev' . ($value_output_format == SNMP_STRING_OUTPUT_HEX ? 'x' : '')),
-			$snmp_auth, array('-v', $version, '-t', (string) $timeout_s, '-r', (string) $retries,
+			$snmp_auth, array('-v', $version, '-t', (string) $timeout_s, '-r', (string) $retries, '--',
 			snmp_format_target_arg($hostname, $port), $oid));
 
 		if ($numeric_value) {

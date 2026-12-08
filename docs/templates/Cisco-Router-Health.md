@@ -17,9 +17,9 @@ The graphs use SVG. Memory uses a fixed 0–100% axis and orange/gold lines. Tem
 
 ## Installation
 
-The archive in this PR is contributor-signed for review. It still needs an official Cacti signature before release; do not add a contributor key to production trust or disable signature checks.
+Import the Cisco Router package through Cacti's package importer to install its templates, collector scripts and query files together.
 
-For source review, use an isolated installation. Copy the collector, query and optional CLI files from the checkout into their matching directories, then import the template source:
+For a manual installation from source, copy the collector, query and optional CLI files into their matching directories, then import the template XML:
 
 ```sh
 php cli/import_template.php --filename=install/templates/Cisco_Router.xml
@@ -27,7 +27,7 @@ php cli/import_template.php --filename=install/templates/Cisco_Router.xml
 
 The collector files are `scripts/ss_cisco_health.php`, `scripts/ss_memory_combined.php` and `scripts/ss_temperature_slots.php`. Query files are `resource/script_server/cisco_cellular_radio.xml`, `memory_combined.xml`, `qfp_memory_combined.xml`, `temperature_slots.xml`, and `resource/snmp_queries/cisco_qfp_processors.xml`. The poller account must be able to read them. Numeric OIDs are used; Cisco MIB files do not need to be installed.
 
-Once officially signed, the package importer will install the collector scripts, query files and template definitions together. The optional `cli/setup_cisco_health_rules.php` and `cli/cisco_health_rules.json` ship separately in the source checkout: the package importer does not install files in `cli/` or execute that setup command.
+The optional `cli/setup_cisco_health_rules.php` and `cli/cisco_health_rules.json` ship separately in the source checkout: the package importer does not install files in `cli/` or execute that setup command.
 
 ## Creating graphs
 
@@ -77,9 +77,7 @@ Isolated stock 1.2.x and develop installations passed the standard device-creati
 
 Both trials collected 19 numeric fields across six data sources, wrote readings through Cacti's normal poller-output processing, and rendered all six SVG graph families. This was bounded command-poller testing, not a scheduled-poller or Spine soak test. Memory and temperature presentation changes were checked against real readings without changing existing trial RRD history.
 
-Unit fixtures cover resource reordering, removal and addition, invalid and oversized bindings, numeric SNMP command arguments, scaling and fallbacks. Package tests check all 27 health graph variants, their query relationships and automation mappings. RRDtool checks exercised percentage calculations with zero, full, missing and differently sized pools.
-
-Official signing remains a release gate on both branches. A maintainer must rebuild and sign the archive, coordinated with the HSRP package update. The release-key test intentionally fails for this contributor-signed review artifact. The optional automation command also needs maintainer agreement for distribution.
+Unit fixtures cover resource reordering, removal and addition, invalid and oversized bindings, numeric SNMP command arguments, scaling and fallbacks. Package tests check all 35 health graph variants, their query relationships and automation mappings. RRDtool checks exercised percentage calculations with zero, full, missing and differently sized pools.
 
 ### Numeric SNMP readings
 
