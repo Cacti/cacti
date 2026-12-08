@@ -19,6 +19,7 @@
 
 require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 4) . '/lib/auth.php';
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
@@ -78,3 +79,14 @@ test('an enabled group applies when a disabled group has a higher login option',
 test('a group that defers to the user keeps the user login option', function () {
 	expect(group_login_options_for($this->conn, [1 => ['on', 4]]))->toBe('2');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+// #9421: auth_2fa.php runs as a child process with its user in a group whose Login Option is 3
+test('two-factor sign-in applies the group login option (#9421)', function (string $mode, int $login_opts) {
+	$r = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthSecondFactorProbe.php', [$mode]);
+
+	expect($r['authenticated'])->toBeTrue()->and($r['login_opts'])->toBe($login_opts);
+})->with([
+	'token accepted'          => ['group', 3],
+	'2FA off for the user'    => ['group-tfa-off', 3],
+	'no group keeps the user' => ['valid', 1],
+])->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
