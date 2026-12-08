@@ -7922,16 +7922,6 @@ function cacti_session_close() {
 }
 
 /**
- * cacti_session_destroy - Destroys the login current session
- *
- * @return - null
- */
-function cacti_session_destroy() {
-	session_unset();
-	session_destroy();
-}
-
-/**
  * cacti_https_proxy_trusted - tests an address against the trusted proxy list
  *
  * Entries may be a plain IPv4 or IPv6 address or a CIDR range such as
@@ -8014,6 +8004,16 @@ function cacti_https_proxy_trusted($address, $trusted) {
 	}
 
 	return false;
+}
+
+/**
+ * cacti_session_destroy - Destroys the login current session
+ *
+ * @return - null
+ */
+function cacti_session_destroy() {
+	session_unset();
+	session_destroy();
 }
 
 /**
