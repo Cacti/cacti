@@ -498,7 +498,14 @@ class Net_Ping
 			socket_set_option($this->socket, SOL_SOCKET, SO_RCVTIMEO, array('sec' => $to_sec, 'usec' => $to_usec));
 			socket_set_option($this->socket, SOL_SOCKET, SO_SNDTIMEO, array('sec' => $to_sec, 'usec' => $to_usec));
 
-			socket_connect($this->socket, $host_ip, $this->port);
+			if (!socket_connect($this->socket, $host_ip, $this->port)) {
+				$this->ping_response = __('UDP ping error: %s', socket_strerror(socket_last_error($this->socket)));
+				$this->ping_status   = 'down';
+				$this->close_socket();
+				$this->restore_cacti_error_handler();
+
+				return false;
+			}
 
 			/* format packet */
 			$this->build_udp_packet();
@@ -649,7 +656,8 @@ class Net_Ping
 
 				$errno = socket_last_error($this->socket);
 
-				if ($errno > 0) {
+				/* a failed address lookup leaves a negative error number */
+				if ($errno != 0) {
 					if ($errno == 111 && $this->ping_type == PING_TCP_CLOSED) {
 						$this->time = $this->get_time($this->precision);
 						$this->ping_status   = 'up';

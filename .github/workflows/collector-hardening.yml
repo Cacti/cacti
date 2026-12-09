@@ -1,0 +1,44 @@
+name: Data Collector hardening
+on:
+  pull_request:
+    branches: ['1.2.x']
+    paths:
+      - '.github/workflows/collector-hardening.yml'
+      - 'pollers.php'
+      - 'lib/functions.php'
+      - 'lib/ping.php'
+      - 'tests/Unit/Core/IpAddressZoneTest.php'
+      - 'tests/Unit/Security/Sql/CollectorDuplicateCheckBindingTest.php'
+      - 'tests/Unit/Core/PingZonedAddressTest.php'
+      - 'tests/e2e/collector_hardening_http.py'
+      - 'tests/e2e/disposable_http.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collectors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.4']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, mysqli, pdo_mysql, gd, ldap, gmp, xml, curl, mbstring, sockets, snmp
+          coverage: none
+      - name: Install Pest test runner
+        working-directory: tests
+        run: composer install --no-interaction --prefer-dist
+      - name: Run the address and duplicate check tests
+        working-directory: tests
+        run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/IpAddressZoneTest.php Unit/Security/Sql/CollectorDuplicateCheckBindingTest.php Unit/Core/PingZonedAddressTest.php --colors=never
+      - name: Save Data Collectors through the web interface
+        run: python3 tests/e2e/collector_hardening_http.py
