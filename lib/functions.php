@@ -76,6 +76,36 @@ function filter_value($value, $filter, $href = '') {
 	}
 
 	if ($href != '') {
+		/* Only permit http/https or scheme-relative/relative hrefs; neutralise any
+		 * other scheme (for example javascript:) so an attacker-influenced value
+		 * cannot execute script when the link is followed. The output below keeps
+		 * existing HTML entities (double_encode=false), so decode them here before
+		 * testing: a value such as 'javascript&#58;...' would otherwise be rebuilt
+		 * into a live scheme by the browser. */
+		$scheme_test = $href;
+
+		for ($decode = 0; $decode < 3; $decode++) {
+			$decoded = html_entity_decode($scheme_test, ENT_QUOTES | ENT_HTML5);
+
+			if ($decoded === $scheme_test) {
+				break;
+			}
+
+			$scheme_test = $decoded;
+		}
+
+		$scheme_test = preg_replace('/[\x00-\x20]+/', '', $scheme_test);
+
+		if (preg_match('#^([a-z][a-z0-9+.\-]*):#i', $scheme_test, $matches)) {
+			$scheme = strtolower($matches[1]);
+
+			if ($scheme !== 'http' && $scheme !== 'https') {
+				$href = '';
+			}
+		}
+	}
+
+	if ($href != '') {
 		$value = '<a class="linkEditMain" href="' . htmlspecialchars($href, ENT_QUOTES, $charset, false) . '">' . $value  . '</a>';
 	}
 
@@ -1099,10 +1129,11 @@ function raise_message($message_id, $message = '', $message_level = MESSAGE_LEVE
 function raise_message_javascript($title, $header, $message) {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-	var mixedReasonTitle = DOMPurify.sanitize(<?php print json_encode($title, JSON_THROW_ON_ERROR);?>);
-	var mixedOnPage      = DOMPurify.sanitize(<?php print json_encode($header, JSON_THROW_ON_ERROR);?>);
+	<?php $json_script_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR; ?>
+	var mixedReasonTitle = DOMPurify.sanitize(<?php print json_encode($title, $json_script_flags);?>);
+	var mixedOnPage      = DOMPurify.sanitize(<?php print json_encode($header, $json_script_flags);?>);
 	sessionMessage   = {
-		message: DOMPurify.sanitize(<?php print json_encode($message, JSON_THROW_ON_ERROR);?>),
+		message: DOMPurify.sanitize(<?php print json_encode($message, $json_script_flags);?>),
 		level: MESSAGE_LEVEL_MIXED
 	};
 
@@ -3970,7 +4001,7 @@ function draw_navigation_text($type = 'url') {
 		$url = (isset($current_array['url']) ? $current_array['url']:'');
 
 		if (isset($current_array['title'])) {
-			$current_nav  .= "<li><a id='nav_$i' href='$url'>" . html_escape(resolve_navigation_variables($current_array['title'])) . '</a></li>';
+			$current_nav  .= "<li><a id='nav_$i' href='" . html_escape($url) . "'>" . html_escape(resolve_navigation_variables($current_array['title'])) . '</a></li>';
 		}
 	}
 

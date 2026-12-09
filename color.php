@@ -305,7 +305,10 @@ function color_import_processor(&$colors) {
 
 				if (isset($row['hex']) && isset($row['name'])) {
 					$hex        = $row['hex'];
-					$name       = $row['name'];
+					/* Sanitise the imported colour name the same way the edit form
+					 * does (FILTER_SANITIZE_SPECIAL_CHARS) so a crafted name cannot
+					 * carry active markup into the stored value. */
+					$name       = filter_var($row['name'], FILTER_SANITIZE_SPECIAL_CHARS);
 					$save_value = '(' . html_escape($hex) . ',' . html_escape($name) . ')';
 
 					if (!preg_match('/^[A-Fa-f0-9]{6}$/', $hex)) {
