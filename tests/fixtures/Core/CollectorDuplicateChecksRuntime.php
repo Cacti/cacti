@@ -65,6 +65,10 @@ namespace Cacti\Test\CollectorDuplicateChecks\Dup {
 		return false;
 	}
 
+	function is_realm_allowed(int $realm) : bool {
+		return true;
+	}
+
 	function sql_save(array $save, string $table) : int {
 		return 0;
 	}

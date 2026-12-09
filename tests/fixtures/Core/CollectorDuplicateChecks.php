@@ -21,6 +21,8 @@ require $root . '/tests/Helpers/SourceSlice.php';
 require $root . '/lib/ping.php';
 
 cacti_fixture_source_function($root . '/lib/functions.php', 'is_ipaddress', __NAMESPACE__);
+// Net_Ping::is_ipaddress() calls the global function.
+cacti_fixture_source_function($root . '/lib/functions.php', 'is_ipaddress', '');
 cacti_fixture_source_function($root . '/lib/database.php', 'db_like_escape', __NAMESPACE__);
 
 $passed = 0;
@@ -53,6 +55,8 @@ $pollers = $root . '/pollers.php';
 cacti_fixture_source_function($pollers, 'poller_check_duplicate_poller_id', __NAMESPACE__ . '\Dup');
 cacti_fixture_source_function($pollers, 'poller_host_duplicate', __NAMESPACE__ . '\Dup');
 cacti_fixture_source_function($pollers, 'form_save', __NAMESPACE__ . '\Dup');
+cacti_fixture_source_function($pollers, 'poller_stored_dbpass', __NAMESPACE__ . '\Dup');
+cacti_fixture_source_function($root . '/lib/html_form.php', 'form_secret_value', __NAMESPACE__ . '\Dup');
 
 require __DIR__ . '/CollectorDuplicateChecksRuntime.php';
 
