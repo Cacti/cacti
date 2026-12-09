@@ -634,19 +634,15 @@ if ($config['is_web']) {
 			'rrd_add', 'rrd_remove', 'input_remove'
 		);
 
-		foreach($bad_actions as $bad) {
-			if ($action == $bad && !isset($_POST['__csrf_magic'])) {
-				/* Preserve the legacy warning for form actions. Item-action links
-				 * can also come from plugins outside this repository; crawlers may
-				 * discover those URLs, but they must still fail closed. */
-				if (in_array($bad, array('save', 'update_data', 'changepassword'), true)) {
-					cacti_log('WARNING: Attempt to use GET method for POST operations from IP ' . get_client_addr(), false, 'WEBUI');
-				}
-
-				header('Allow: POST');
-				http_response_code(405);
-				exit;
+		if (cacti_request_action_rejected($action, isset($_POST['__csrf_magic']), $bad_actions)) {
+			/* Preserve the legacy warning for form actions. */
+			if (!is_array($action) && in_array($action, array('save', 'update_data', 'changepassword'))) {
+				cacti_log('WARNING: Attempt to use GET method for POST operations from IP ' . get_client_addr(), false, 'WEBUI');
 			}
+
+			header('Allow: POST');
+			http_response_code(405);
+			exit;
 		}
 	}
 
