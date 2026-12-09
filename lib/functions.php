@@ -6094,7 +6094,6 @@ function sanitize_sql_column(string $column, string $default = 'id', array $allo
 	return $result;
 }
 
-
 /**
  * cacti_input_string_is_safe - guard against shell metacharacters smuggled into
  * a data_input.input_string template.
