@@ -542,7 +542,8 @@ function read_default_user_setting(string $config_name) : string {
  * Settings, that is when 'Allow this User to Keep Custom Graph Settings' is unchecked on
  * the User and 'Allow Users of this Group to keep custom User Settings' is unchecked on
  * every enabled User Group they belong to. Disabled User Groups are ignored. When more
- * than one User Group sets the value, the User Group with the lowest id applies.
+ * than one User Group sets the value, the User Group with the lowest id whose value is
+ * valid applies.
  *
  * @param string $config_name The name of the User Setting.
  * @param int    $user_id     The User to resolve the value for.
@@ -575,7 +576,7 @@ function read_user_group_setting(string $config_name, mixed $user_id) : string|f
 		return false;
 	}
 
-	$value = db_fetch_row_prepared("SELECT sug.value
+	$values = db_fetch_assoc_prepared("SELECT sug.value
 		FROM settings_user_group AS sug
 		INNER JOIN user_auth_group AS uag
 		ON uag.id = sug.group_id
@@ -584,11 +585,10 @@ function read_user_group_setting(string $config_name, mixed $user_id) : string|f
 		WHERE uagm.user_id = ?
 		AND uag.enabled = 'on'
 		AND sug.name = ?
-		ORDER BY uag.id
-		LIMIT 1",
+		ORDER BY uag.id",
 		[$user_id, $config_name]);
 
-	if (!is_array($value) || !isset($value['value'])) {
+	if (!cacti_sizeof($values)) {
 		return false;
 	}
 
@@ -596,13 +596,23 @@ function read_user_group_setting(string $config_name, mixed $user_id) : string|f
 
 	$field = cacti_user_setting_field($config_name);
 
-	// a group value must pass the checks a user's own value passes before it applies
-	if ($field !== null) {
-		return cacti_validate_user_setting_value($config_name, $value['value'], $field);
+	// a group value must pass the checks a user's own value passes, so an invalid one gives way to the next group
+	foreach ($values as $value) {
+		if ($field !== null) {
+			$valid = cacti_validate_user_setting_value($config_name, $value['value'], $field);
+		} elseif ($config_name === 'user_language' && !isset($GLOBALS['settings_user'])) {
+			// the language is read before the settings are defined, so check it against the known locales instead
+			$valid = isset($GLOBALS['lang2locale'][$value['value']]) ? $value['value'] : false;
+		} else {
+			return false;
+		}
+
+		if ($valid !== false) {
+			return $valid;
+		}
 	}
 
-	// the language is read before the settings are defined, so check it against the known locales instead
-	return ($config_name === 'user_language' && !isset($GLOBALS['settings_user']) && isset($GLOBALS['lang2locale'][$value['value']])) ? $value['value'] : false;
+	return false;
 }
 
 /**
