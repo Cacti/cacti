@@ -23,8 +23,6 @@ require_once __DIR__ . '/FakeMySQLPDO.php';
  * set of tables.  All of them exist here.
  *
  * @param callable $body The test body
- *
- * @return void
  */
 function mikrotik_script_database(callable $body): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;

@@ -222,10 +222,26 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 
 			break;
 		case 'textbox_password':
+			$password_field  = $field_array;
+			$password_stored = false;
+
+			if (!empty($field_array['secret'])) {
+				// A stored secret is never written into the page. The save code
+				// reads it back with form_secret_value(), so a blank field keeps it.
+				$password_stored = form_secret_is_stored($field_array['value'], ($field_array['default'] ?? ''), ($field_array['form_id'] ?? ''));
+
+				$password_field['value']   = '';
+				$password_field['default'] = '';
+
+				unset($_SESSION[SESS_FIELD_VALUES][$field_name]);
+				unset($_SESSION[SESS_FIELD_VALUES][$field_name . '_confirm']);
+				unset($_SESSION[SESS_FIELD_VALUES][$field_name . '_clear']);
+			}
+
 			form_text_box(
 				$field_name,
-				$field_array['value'],
-				($field_array['default'] ?? ''),
+				$password_field['value'],
+				($password_field['default'] ?? ''),
 				$field_array['max_length'],
 				($field_array['size'] ?? '40'),
 				'password',
@@ -238,14 +254,20 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 
 				form_text_box(
 					$field_name . '_confirm',
-					$field_array['value'],
-					($field_array['default'] ?? ''),
+					$password_field['value'],
+					($password_field['default'] ?? ''),
 					$field_array['max_length'],
 					($field_array['size'] ?? '40'),
 					'password',
 					($field_array['form_id'] ?? ''),
 					'********'
 				);
+			}
+
+			if ($password_stored) {
+				print '<br><span class="formSecretStored">' . __esc('A value is stored. Leave the field blank to keep it.') . '</span> ';
+
+				form_checkbox($field_name . '_clear', '', __('Clear the stored value'), '', 0, '', '', __('Clear the stored value'), true);
 			}
 
 			break;
@@ -913,6 +935,45 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 }
 
 /**
+ * Reports whether a password field drawn with 'secret' set has a stored value,
+ * using the same value/default rule as form_text_box().
+ *
+ * @param mixed $value      The stored value of the field
+ * @param mixed $default    The value used when there is no stored value
+ * @param mixed $current_id Non-empty when the record being edited already exists
+ *
+ * @return bool
+ */
+function form_secret_is_stored(mixed $value, mixed $default, mixed $current_id) : bool {
+	if ((string) $value === '' && empty($current_id)) {
+		$value = $default;
+	}
+
+	return (string) $value !== '';
+}
+
+/**
+ * Returns the value to save for a password field drawn with 'secret' set.
+ * The page never holds the stored value, so a blank submission keeps it, a
+ * typed value replaces it, and only the field's '_clear' checkbox blanks it.
+ *
+ * @param string $field_name The name of the password field
+ * @param string $stored     The value currently stored for the field
+ *
+ * @return string
+ */
+function form_secret_value(string $field_name, string $stored) : string {
+	// no-validation: a password is an arbitrary secret with no format to enforce
+	$submitted = (string) gnrv($field_name);
+
+	if ($submitted !== '') {
+		return $submitted;
+	}
+
+	return isrv($field_name . '_clear') ? '' : $stored;
+}
+
+/**
  * Draws a standard html hidden element
  *
  * @param string $form_name   The name of this form element
@@ -1507,16 +1568,14 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
 
 	$on_change = " onChange='this.style.backgroundColor=this.options[this.selectedIndex].style.backgroundColor;$on_change'";
 
+	// red, then green, then blue: the six digit hex sorts in that order by itself
 	$colors_sql = 'SELECT *
 		FROM colors
-		ORDER BY
-			SUBSTRING(hex,0,2) ASC,
-			SUBSTRING(hex,2,2) ASC,
-			SUBSTRING(hex,4,2) ASC';
+		ORDER BY hex ASC';
 
 	$colors_list = db_fetch_assoc($colors_sql);
 
-	print "<select style='background-color: #$current_color;' id='$form_name' name='$form_name'" . $class . $on_change . '>';
+	print "<select style='background-color: #" . html_escape($current_color) . ";' id='$form_name' name='$form_name'" . $class . $on_change . '>';
 
 	if ($none_entry != '') {
 		print "<option value='0'>$none_entry</option>";
@@ -1530,7 +1589,7 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
 				$display = $color['name'] . ' (' . $color['hex'] . ')';
 			}
 
-			print "<option data-color='" . $color['hex'] . "' style='background-color: #" . $color['hex'] . ";' value='" . $color['id'] . "'";
+			print "<option data-color='" . htmle($color['hex']) . "' style='background-color: #" . htmle($color['hex']) . ";' value='" . $color['id'] . "'";
 
 			if ($prev_val == $color['id']) {
 				print ' selected';
@@ -1884,7 +1943,7 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 		print "<input type='hidden' name='" . html_escape_attr($data['eaction']) . "' value='" . html_escape_attr($data['eactionid']) . "' form='action_confirm'>";
 	}
 
-	print "<input type='hidden' name='selected_items' form='action_confirm' value='" . (isset($iarray) ? serialize($iarray) : '') . "'>";
+	print "<input type='hidden' name='selected_items' form='action_confirm' value='" . (isset($iarray) ? html_escape_attr(serialize($iarray)) : '') . "'>";
 	print "<input type='hidden' name='drp_action' form='action_confirm' value='" . htmle($drpval) . "'>";
 	print "<button type='button' class='ui-button ui-corner-all ui-widget' value='cancel' onClick='cactiReturnTo(" . html_escape_attr(cacti_js_encode($page)) . ")' title='" . __esc('Return to previous page') . "'>" . __esc('Cancel') . '</button>';
 	print "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' value='continue' title='" . html_escape_attr($title) . "' form='action_confirm'>" . __esc('Continue') . '</button>';

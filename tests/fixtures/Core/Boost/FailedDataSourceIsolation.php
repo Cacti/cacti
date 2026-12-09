@@ -26,8 +26,6 @@ namespace CactiFixture\BoostIsolation {
 	 * Reset the recorded boundary calls and choose the next scenario's failures.
 	 *
 	 * @param array<string, mixed> $scenario Rejected data sources and failing statements
-	 *
-	 * @return void
 	 */
 	function reset_boundary(array $scenario) : void {
 		$GLOBALS['probe'] = $scenario + [
@@ -133,8 +131,6 @@ namespace CactiFixture\BoostIsolation {
 	 *
 	 * @param string $message The message
 	 * @param mixed  ...$args The remaining cacti_log() arguments
-	 *
-	 * @return void
 	 */
 	function cacti_log(string $message, mixed ...$args) : void {
 		$GLOBALS['probe']['logs'][] = $message;

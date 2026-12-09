@@ -723,6 +723,9 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 		arg3 = VALUES(arg3),
 		present = 1';
 
+	// The Remote Data Collector owns its rrd_next_step countdown, only new rows take the levelled value
+	$remote_sql_suffix = preg_replace('/\s*rrd_next_step = VALUES\(rrd_next_step\),/', '', $sql_suffix);
+
 	// use a reasonable insert buffer, the default is 1MByte
 	$max_packet   = 256000;
 
@@ -755,7 +758,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 				if ($poller_id > 1) {
 					if (remote_poller_up($poller_id)) {
 						if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-							db_execute($sql_prefix . $buffer . $sql_suffix, true, $rcnn_id);
+							db_execute($sql_prefix . $buffer . $remote_sql_suffix, true, $rcnn_id);
 						} elseif (!$raised) {
 							raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 							$raised = true;
@@ -781,7 +784,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 		if ($poller_id > 1) {
 			if (remote_poller_up($poller_id)) {
 				if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-					db_execute($sql_prefix . $buffer . $sql_suffix, true, $rcnn_id);
+					db_execute($sql_prefix . $buffer . $remote_sql_suffix, true, $rcnn_id);
 				} else {
 					raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 					$raised = true;
@@ -1592,21 +1595,6 @@ function utilities_get_mysql_recommendations() : int {
 	];
 
 	if (isset($variables['innodb_version']) && version_compare($variables['innodb_version'], '5.6', '<')) {
-		if (version_compare($link_ver, '5.5', '>=')) {
-			if (!isset($variables['innodb_version'])) {
-				$recommendations += [
-					'innodb' => [
-						'value'   => 'ON',
-						'class'   => 'warning',
-						'measure' => 'equalint',
-						'comment' => __('It is STRONGLY recommended that you enable InnoDB in any %s version greater than 5.5.3.', $database)
-					]
-				];
-
-				$variables['innodb'] = 'UNSET';
-			}
-		}
-
 		$recommendations += [
 			'collation_server' => [
 				'value'   => 'utf8mb4_unicode_ci',
@@ -3523,9 +3511,10 @@ function object_cache_update_graph_totals() : void {
 
 				break;
 			case 'colors':
-				// 'graphs', 'templates'
-				$items = array_rekey(
-					db_fetch_assoc('SELECT color_id AS id,
+				// 'graphs', 'templates' in one statement; colors no graph item uses get zero
+				db_execute('UPDATE colors AS c
+					LEFT JOIN (
+						SELECT color_id AS id,
 						SUM(CASE WHEN local_graph_id > 0 THEN 1 ELSE 0 END) AS graphs,
 						SUM(CASE WHEN local_graph_id = 0 THEN 1 ELSE 0 END) AS templates
 						FROM (
@@ -3533,32 +3522,10 @@ function object_cache_update_graph_totals() : void {
 							FROM graph_templates_item
 							WHERE color_id > 0
 						) AS rs
-						GROUP BY color_id'),
-					'id', ['graphs', 'templates']
-				);
-
-				$colors = db_fetch_assoc('SELECT id FROM colors');
-
-				if (cacti_sizeof($colors)) {
-					foreach ($colors as $c) {
-						if (!isset($items[$c['id']])) {
-							db_execute_prepared('UPDATE colors
-								SET graphs = 0, templates = 0
-								WHERE id = ?',
-								[$c['id']]);
-						} else {
-							db_execute_prepared('UPDATE colors
-								SET graphs = ?, templates = ?
-								WHERE id = ?',
-								[
-									$items[$c['id']]['graphs'],
-									$items[$c['id']]['templates'],
-									$c['id']
-								]
-							);
-						}
-					}
-				}
+						GROUP BY color_id
+					) AS t
+					ON t.id = c.id
+					SET c.graphs = IFNULL(t.graphs, 0), c.templates = IFNULL(t.templates, 0)');
 
 				break;
 			case 'graph_templates':

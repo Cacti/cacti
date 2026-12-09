@@ -536,6 +536,76 @@ function read_default_user_setting(string $config_name) : string {
 }
 
 /**
+ * Returns the value of a User Setting from the User Groups of a User.
+ *
+ * A User Group's User Settings apply only to a User who may not keep custom User
+ * Settings, that is when 'Allow this User to Keep Custom Graph Settings' is unchecked on
+ * the User and 'Allow Users of this Group to keep custom User Settings' is unchecked on
+ * every enabled User Group they belong to. Disabled User Groups are ignored. When more
+ * than one User Group sets the value, the User Group with the lowest id applies.
+ *
+ * @param string $config_name The name of the User Setting.
+ * @param int    $user_id     The User to resolve the value for.
+ *
+ * @return string|false The User Group value, or false when no User Group value applies.
+ */
+function read_user_group_setting(string $config_name, mixed $user_id) : string|false {
+	static $custom_settings = [];
+
+	$user_id = (int) $user_id;
+
+	if ($user_id <= 0 || !db_table_exists('settings_user_group')) {
+		return false;
+	}
+
+	if (!isset($custom_settings[$user_id])) {
+		$custom_settings[$user_id] = (bool) db_fetch_cell_prepared("SELECT COUNT(*)
+			FROM user_auth AS ua
+			LEFT JOIN user_auth_group_members AS uagm
+			ON uagm.user_id = ua.id
+			LEFT JOIN user_auth_group AS uag
+			ON uag.id = uagm.group_id
+			AND uag.enabled = 'on'
+			WHERE ua.id = ?
+			AND (ua.graph_settings = 'on' OR uag.graph_settings = 'on')",
+			[$user_id]);
+	}
+
+	if ($custom_settings[$user_id]) {
+		return false;
+	}
+
+	$value = db_fetch_row_prepared("SELECT sug.value
+		FROM settings_user_group AS sug
+		INNER JOIN user_auth_group AS uag
+		ON uag.id = sug.group_id
+		INNER JOIN user_auth_group_members AS uagm
+		ON uagm.group_id = uag.id
+		WHERE uagm.user_id = ?
+		AND uag.enabled = 'on'
+		AND sug.name = ?
+		ORDER BY uag.id
+		LIMIT 1",
+		[$user_id, $config_name]);
+
+	if (!is_array($value) || !isset($value['value'])) {
+		return false;
+	}
+
+	require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
+
+	$field = cacti_user_setting_field($config_name);
+
+	// a group value must pass the checks a user's own value passes before it applies
+	if ($field !== null) {
+		return cacti_validate_user_setting_value($config_name, $value['value'], $field);
+	}
+
+	// the language is read before the settings are defined, so check it against the known locales instead
+	return ($config_name === 'user_language' && !isset($GLOBALS['settings_user']) && isset($GLOBALS['lang2locale'][$value['value']])) ? $value['value'] : false;
+}
+
+/**
  * Finds the current value of a users configuration setting
  *
  * @param string $config_name The name of the configuration setting as
@@ -568,9 +638,11 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 	// but once we know we have one, assume we always
 	// will
 	if (!isset($user_config_array[$config_name])) {
-		$db_setting = false;
+		$db_setting = read_user_group_setting($config_name, $effective_uid);
 
-		if (db_table_exists('settings_user')) {
+		if ($db_setting !== false) {
+			$db_setting = ['value' => $db_setting];
+		} elseif (db_table_exists('settings_user')) {
 			$db_setting = db_fetch_row_prepared('SELECT value
 				FROM settings_user
 				WHERE name = ?
@@ -1027,12 +1099,16 @@ function get_selected_theme() : string {
 
 	// figure out user defined theme
 	if (isset($_SESSION[SESS_USER_ID])) {
-		// fetch user defined theme
-		$user_theme = db_fetch_cell_prepared("SELECT value
-			FROM settings_user
-			WHERE name='selected_theme'
-			AND user_id = ?",
-			[$_SESSION[SESS_USER_ID]], '', false);
+		// fetch user defined theme, or the User Group theme for a User who may not keep their own
+		$user_theme = read_user_group_setting('selected_theme', $_SESSION[SESS_USER_ID]);
+
+		if ($user_theme === false) {
+			$user_theme = db_fetch_cell_prepared("SELECT value
+				FROM settings_user
+				WHERE name='selected_theme'
+				AND user_id = ?",
+				[$_SESSION[SESS_USER_ID]], '', false);
+		}
 
 		// user has a theme
 		if (!empty($user_theme)) {
@@ -1210,7 +1286,7 @@ function form_input_validate(mixed $field_value, string $field_name, string $reg
 		}
 
 		$_SESSION[SESS_ERROR_FIELDS][$field_name] = $custom_message ?? $message_id;
-		raise_message($message_id, $custom_message ?? _('One or more fields failed validation'), MESSAGE_LEVEL_ERROR);
+		raise_message($message_id, $custom_message ?? __('One or more fields failed validation'), MESSAGE_LEVEL_ERROR);
 	}
 
 	return $field_value;
@@ -6260,9 +6336,12 @@ function sanitize_cdef(string $cdef) : string {
 /**
  * verifies all selected items are numeric to guard against injection
  *
+ * The input must be exactly the serialization of a list: trailing bytes after
+ * the array and non-sequential keys are rejected.
+ *
  * @param mixed $items An array of serialized items from a post
  *
- * @return mixed The sanitized selected items array
+ * @return mixed The sanitized selected items array, or false when invalid
  */
 function sanitize_unserialize_selected_items(mixed $items) : mixed {
 	$return_items = false;
@@ -6274,7 +6353,9 @@ function sanitize_unserialize_selected_items(mixed $items) : mixed {
 		if (preg_match('/^a:[0-9]+:{/', $unstripped) && !preg_match('/(^|;|{|})O:\+?[0-9]+:"/', $unstripped)) {
 			$items = unserialize($unstripped, ['allowed_classes' => false]);
 
-			if (is_array($items)) {
+			/* Deserialization ignores bytes after the array, so require the
+			 * canonical round trip; callers index the result 0..n-1 */
+			if (is_array($items) && array_is_list($items) && serialize($items) === $unstripped) {
 				$return_items = $items;
 
 				foreach ($items as $item) {
@@ -6872,9 +6953,9 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 	 */
 	$from = parse_email_details($from, 1);
 
-	// from name was empty, use value in settings
+	// from name was empty, use value in settings; the setting has no default
 	if (empty($from['name'])) {
-		$from['name'] = read_config_option('settings_from_name');
+		$from['name'] = (string) read_config_option('settings_from_name');
 	}
 
 	// from email was empty, use email in settings
@@ -7026,12 +7107,17 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 				// get content id and create attachment
 				$cid = getmypid() . '_' . $i . '@' . 'localhost';
 
-				if (empty($attachment['filename']) && file_exists($attachment['attachment'])) {
+				// The attachment is either a path or the data itself, such as a
+				// rendered graph.  Data containing a NUL byte cannot be a path, and
+				// PHP 8.6 file functions throw a ValueError when given one.
+				$may_be_path = !str_contains($attachment['attachment'], "\0");
+
+				if (empty($attachment['filename']) && $may_be_path && file_exists($attachment['attachment'])) {
 					$attachment['filename'] = $attachment['attachment'];
 				}
 
 				$mime_type   = $attachment['mime_type'] ?: null;
-				$is_file     = !empty($attachment['attachment']) && @is_file($attachment['attachment']);
+				$is_file     = $may_be_path && @is_file($attachment['attachment']);
 				$want_inline = ($attachment['inline'] === 'inline');
 
 				// Graph mode defaults to inline with a Content-ID so <img src="cid:…"> works.
@@ -7531,8 +7617,8 @@ function get_dns_from_ip(string $ip, string $dns, int $timeout = 1000) : string 
 	// and the final bit of the request
 	$data .= "\7in-addr\4arpa\0\0\x0C\0\1";
 
-	// create UDP socket
-	$handle = @fsockopen("udp://$dns", 53);
+	// create UDP socket, an IPv6 server address needs brackets
+	$handle = @fsockopen('udp://' . cacti_format_ipv6_colon($dns), 53);
 
 	if ($handle === false) {
 		return $ip;
@@ -8727,29 +8813,16 @@ function repair_system_data_input_methods(string $step = 'import') : void {
 						if (cacti_sizeof($bad_mappings)) {
 							cacti_log(cacti_strtoupper($step) . ' NOTE: Found ' . cacti_sizeof($bad_mappings) . ' Damaged data_template_rrd', false);
 
+							// Each row holds a single field id, so a damaged row is never also
+							// the good row; repoint it rather than looking for a duplicate.
 							foreach ($bad_mappings as $mfid) {
-								$good_found = db_fetch_cell_prepared('SELECT COUNT(*)
-									FROM data_template_rrd
+								cacti_log('Good NOT Found for ' . $mfid['data_input_field_id'] . ', Fixing', false, 'WEBUI', POLLER_VERBOSITY_DEVDBG);
+
+								db_execute_prepared('UPDATE data_template_rrd
+									SET data_input_field_id = ?
 									WHERE data_input_field_id = ?
 									AND id = ?',
-									[$good_field_id, $mfid['id']]);
-
-								if ($good_found > 0) {
-									cacti_log('Good Found for ' . $mfid['data_input_field_id'] . ', Fixing', false, 'WEBUI', POLLER_VERBOSITY_DEVDBG);
-
-									db_execute_prepared('DELETE FROM data_template_rrd
-										WHERE data_input_field_id = ?
-										AND id = ?',
-										[$mfid['data_input_field_id'], $mfid['id']]);
-								} else {
-									cacti_log('Good NOT Found for ' . $mfid['data_input_field_id'] . ', Fixing', false, 'WEBUI', POLLER_VERBOSITY_DEVDBG);
-
-									db_execute_prepared('UPDATE data_template_rrd
-										SET data_input_field_id = ?
-										WHERE data_input_field_id = ?
-										AND id = ?',
-										[$good_field_id, $mfid['data_input_field_id'], $mfid['id']]);
-								}
+									[$good_field_id, $mfid['data_input_field_id'], $mfid['id']]);
 							}
 						} else {
 							cacti_log('No Bad Data Template RRD Records', false, 'WEBUI', POLLER_VERBOSITY_DEVDBG);
@@ -10302,20 +10375,16 @@ function cacti_cookie_set($session, $val, $timeout = null) : void {
 
 	$secure = cacti_is_https();
 
-	if (version_compare(PHP_VERSION, '7.3', '>=')) {
-		$options = [
-			'path'     => CACTI_PATH_URL,
-			'expires'  => $timeout ?? (time() + 3600),
-			'domain'   => $domain,
-			'secure'   => $secure,
-			'httponly' => true,
-			'samesite' => 'Strict'
-		];
+	$options = [
+		'path'     => CACTI_PATH_URL,
+		'expires'  => $timeout ?? (time() + 3600),
+		'domain'   => $domain,
+		'secure'   => $secure,
+		'httponly' => true,
+		'samesite' => 'Strict'
+	];
 
-		setcookie((string) $session, $val, $options);
-	} else {
-		setcookie((string) $session, $val, ['expires' => time() + 3600, 'path' => CACTI_PATH_URL, 'domain' => $domain, 'secure' => $secure, 'httponly' => true]);
-	}
+	setcookie((string) $session, $val, $options);
 }
 
 /**
@@ -10336,23 +10405,17 @@ function cacti_cookie_logout() : void {
 
 	$cookies = [(string) session_name(), (string) session_name() . '_opt', (string) session_name() . '_otp', 'cacti_remembers'];
 
-	if (version_compare(PHP_VERSION, '7.3', '>=')) {
-		$options = [
-			'path'     => CACTI_PATH_URL,
-			'expires'  => time() - 3600,
-			'domain'   => $domain,
-			'secure'   => $secure,
-			'httponly' => true,
-			'samesite' => 'Strict'
-		];
+	$options = [
+		'path'     => CACTI_PATH_URL,
+		'expires'  => time() - 3600,
+		'domain'   => $domain,
+		'secure'   => $secure,
+		'httponly' => true,
+		'samesite' => 'Strict'
+	];
 
-		foreach ($cookies as $cookie) {
-			setcookie($cookie, '', $options);
-		}
-	} else {
-		foreach ($cookies as $cookie) {
-			setcookie($cookie, '', ['expires' => time() - 3600, 'path' => CACTI_PATH_URL, 'domain' => $domain, 'secure' => $secure, 'httponly' => true]);
-		}
+	foreach ($cookies as $cookie) {
+		setcookie($cookie, '', $options);
 	}
 
 	unset($_COOKIE[$config[CACTI_SESSION_NAME]]);
@@ -10382,20 +10445,16 @@ function cacti_cookie_session_set(string $user, int $realm, string $nssecret) : 
 
 	$_SESSION['cacti_remembers'] = true;
 
-	if (version_compare(PHP_VERSION, '7.3', '>=')) {
-		$options = [
-			'path'     => CACTI_PATH_URL,
-			'expires'  => time() + (86400 * 30),
-			'domain'   => $domain,
-			'secure'   => $secure,
-			'httponly' => true,
-			'samesite' => 'Strict'
-		];
+	$options = [
+		'path'     => CACTI_PATH_URL,
+		'expires'  => time() + (86400 * 30),
+		'domain'   => $domain,
+		'secure'   => $secure,
+		'httponly' => true,
+		'samesite' => 'Strict'
+	];
 
-		setcookie('cacti_remembers', $user . ',' . $realm . ',' . $nssecret, $options);
-	} else {
-		setcookie('cacti_remembers', $user . ',' . $realm . ',' . $nssecret, ['expires' => time() + (86400 * 30), 'path' => CACTI_PATH_URL, 'domain' => $domain, 'secure' => $secure, 'httponly' => true]);
-	}
+	setcookie('cacti_remembers', $user . ',' . $realm . ',' . $nssecret, $options);
 }
 
 /**
@@ -10414,20 +10473,16 @@ function cacti_cookie_session_logout() : void {
 
 	$secure = cacti_is_https();
 
-	if (version_compare(PHP_VERSION, '7.3', '>=')) {
-		$options = [
-			'path'     => CACTI_PATH_URL,
-			'expires'  => time() - 3600,
-			'domain'   => $domain,
-			'secure'   => $secure,
-			'httponly' => true,
-			'samesite' => 'Strict'
-		];
+	$options = [
+		'path'     => CACTI_PATH_URL,
+		'expires'  => time() - 3600,
+		'domain'   => $domain,
+		'secure'   => $secure,
+		'httponly' => true,
+		'samesite' => 'Strict'
+	];
 
-		setcookie('cacti_remembers', '', $options);
-	} else {
-		setcookie('cacti_remembers', '', ['expires' => time() - 3600, 'path' => CACTI_PATH_URL, 'domain' => $domain, 'secure' => $secure, 'httponly' => true]);
-	}
+	setcookie('cacti_remembers', '', $options);
 }
 
 /**
@@ -10687,11 +10742,14 @@ function substring_index(string $subject, string $delim, int $count) : string {
 }
 
 function cacti_format_ipv6_colon(string $address) : string {
-	if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	if (str_contains($address, '[')) {
 		return $address;
 	}
 
-	if (str_contains($address, '[')) {
+	// validate a link-local address without its zone index, fe80::1%eth0
+	$ip_only = preg_match('/^(.+)%[A-Za-z0-9_.-]+$/', $address, $matches) ? $matches[1] : $address;
+
+	if (!filter_var($ip_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return $address;
 	}
 

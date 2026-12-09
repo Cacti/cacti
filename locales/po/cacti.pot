@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti 1.3.0.-1\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-20 18:04-0800\n"
+"POT-Creation-Date: 2026-12-05 00:08+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Cacti Developers <developers@cacti.net>\n"
 "Language-Team: Cacti Developers <developers@cacti.net>\n"
@@ -611,6 +611,14 @@ msgid "Delete Aggregate Graph Templates"
 msgstr ""
 
 #: aggregate_templates.php
+msgid "Aggregate Template Does Not Exist"
+msgstr ""
+
+#: aggregate_templates.php
+msgid "The Aggregate Template does not exist."
+msgstr ""
+
+#: aggregate_templates.php
 #, php-format
 msgid "Aggregate Template [edit: %s]"
 msgstr ""
@@ -656,6 +664,10 @@ msgstr ""
 
 #: aggregate_templates.php
 msgid "No Aggregate Templates Found"
+msgstr ""
+
+#: auth_2fa.php lib/auth.php
+msgid "Your account has been locked.  Please contact your Administrator."
 msgstr ""
 
 #: auth_2fa.php
@@ -1339,11 +1351,11 @@ msgid "ERROR:"
 msgstr ""
 
 #: automation_graph_rules.php
-msgid "An attempt was made to perform a SQL injection in Graph automation"
+msgid "Invalid or restricted field specified in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
-msgid "Invalid or restricted field specified in Graph automation"
+msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
@@ -2601,11 +2613,11 @@ msgid "An attempt was made to perform a SQL injection in Tree automation"
 msgstr ""
 
 #: automation_tree_rules.php
-msgid "An attempt was made to perform a SQL injection in Graph Tree automation"
+msgid "Invalid or restricted field specified in Graph Tree automation"
 msgstr ""
 
 #: automation_tree_rules.php
-msgid "Invalid or restricted field specified in Graph Tree automation"
+msgid "An attempt was made to perform a SQL injection in Graph Tree automation"
 msgstr ""
 
 #: automation_tree_rules.php
@@ -2933,6 +2945,20 @@ msgid "Version %s"
 msgstr ""
 
 #: color.php
+msgid "Named Colors are read only and cannot be changed."
+msgstr ""
+
+#: color.php
+#, php-format
+msgid "Another Color already uses the Hex value %s."
+msgstr ""
+
+#: color.php
+#, php-format
+msgid "%d of the selected Colors were not deleted because they are Named Colors or still in use."
+msgstr ""
+
+#: color.php
 msgid "Unnamed Color"
 msgstr ""
 
@@ -3136,12 +3162,12 @@ msgstr ""
 
 #: color_templates.php
 #, php-format
-msgid "Color Template Items [edit Report Item: %s]"
+msgid "Color Template Items [edit Item: %s]"
 msgstr ""
 
 #: color_templates.php
 #, php-format
-msgid "Color Template Items [new Report Item: %s]"
+msgid "Color Template Items [new Item: %s]"
 msgstr ""
 
 #: color_templates.php
@@ -3468,10 +3494,6 @@ msgstr ""
 
 #: data_debug.php
 msgid "Command"
-msgstr ""
-
-#: data_debug.php
-msgid "Waiting on Data Source Check to Complete"
 msgstr ""
 
 #: data_debug.php data_sources.php data_templates.php graph_templates.php
@@ -4598,6 +4620,14 @@ msgstr ""
 
 #: data_sources.php
 msgid "The frequency that data is collected for this Data Source."
+msgstr ""
+
+#: data_sources.php
+msgid "Data Type"
+msgstr ""
+
+#: data_sources.php
+msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr ""
 
 #: data_sources.php
@@ -5875,6 +5905,11 @@ msgid "Unable to add some Devices to Report '%s'"
 msgstr ""
 
 #: host.php
+#, php-format
+msgid "%d of the selected Devices are Stream Devices.  They keep their Data Collector, as a Stream Device moves itself to the Data Collector that receives its data."
+msgstr ""
+
+#: host.php
 msgid "Click 'Continue' to Delete the following Device."
 msgstr ""
 
@@ -6043,6 +6078,10 @@ msgstr ""
 
 #: host.php
 msgid "Contacting Device"
+msgstr ""
+
+#: host.php
+msgid "A Stream Device moves itself to the Data Collector whose Stream receiver gets its data, so it cannot be changed here."
 msgstr ""
 
 #: host.php lib/html_filter.php tree.php
@@ -6618,7 +6657,7 @@ msgstr ""
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr ""
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: include/auth.php lib/functions.php lib/html_graph.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
 msgstr ""
 
@@ -11016,7 +11055,7 @@ msgid "Graph Permission Method"
 msgstr ""
 
 #: include/global_settings.php
-msgid "There are four methods for determining a User's Graph Permissions.  The first is 'Permissive'.  Under the 'Permissive' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under 'Restrictive', the User must have access to the Graph, the Device, and the Graph Template to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are 'Device Based', which means if you have access to the Device, you get access to it's Graphs.  And lastly 'Graph Template Based', which means if you have access to the 'Graph Template' you get access to all Device Graphs of that Template."
+msgid "There are four methods for determining a User's Graph Permissions.  The first is 'Permissive'.  Under the 'Permissive' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under 'Restrictive', the User must have access to the Graph itself, or to both the Device and the Graph Template, to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are 'Device Based', which means if you have access to the Device, you get access to it's Graphs.  And lastly 'Graph Template Based', which means if you have access to the 'Graph Template' you get access to all Device Graphs of that Template."
 msgstr ""
 
 #: include/global_settings.php
@@ -11308,6 +11347,22 @@ msgid "When enabled, Cacti Automation will scan one network at a time not in Par
 msgstr ""
 
 #: include/global_settings.php
+msgid "Maximum Addresses per Network"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The largest number of IP Addresses a single Automation Network may scan, summed over all of its Subnet Ranges.  Every address is held in a MEMORY table while the Network is scanned, so raising this value may also require raising the MySQL/MariaDB max_heap_table_size."
+msgstr ""
+
+#: include/global_settings.php
+msgid "must be a positive integer."
+msgstr ""
+
+#: include/global_settings.php
+msgid "must be between {{ min }} and {{ max }}."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Enable Automatic Graph Creation"
 msgstr ""
 
@@ -11534,10 +11589,6 @@ msgid "must be a positive integer (milliseconds)."
 msgstr ""
 
 #: include/global_settings.php
-msgid "must be between {{ min }} and {{ max }}."
-msgstr ""
-
-#: include/global_settings.php
 msgid "Default SNMP retries for all new Devices."
 msgstr ""
 
@@ -11631,6 +11682,14 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "The number of times Cacti will attempt to ping a Device before marking it as down."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Exclude Lost Probes from Advanced Ping Times"
+msgstr ""
+
+#: include/global_settings.php
+msgid "If checked, a probe that times out or fails in the Advanced Ping script only counts toward packet loss, and the minimum, average, maximum and deviation describe answered probes alone.  If unchecked, a failed probe also adds its elapsed time to those values, which is the historic behavior."
 msgstr ""
 
 #: include/global_settings.php
@@ -12780,10 +12839,6 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "The port on the SMTP Server to use."
-msgstr ""
-
-#: include/global_settings.php
-msgid "must be a positive integer."
 msgstr ""
 
 #: include/global_settings.php
@@ -14092,18 +14147,6 @@ msgid "Access Denied!  Login Failed."
 msgstr ""
 
 #: lib/Auth/LocalAuthLoginProvider.php
-msgid "Access Denied!  Login failed, account disabled."
-msgstr ""
-
-#: lib/Auth/LocalAuthLoginProvider.php lib/auth.php
-msgid "Access Denied!  No password provided by user."
-msgstr ""
-
-#: lib/Auth/LocalAuthLoginProvider.php
-msgid "Access Denied! Login Failed."
-msgstr ""
-
-#: lib/Auth/LocalAuthLoginProvider.php
 msgid "Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now."
 msgstr ""
 
@@ -14468,6 +14511,11 @@ msgstr ""
 msgid "ERROR: Network '%s' is Invalid."
 msgstr ""
 
+#: lib/api_automation.php
+#, php-format
+msgid "ERROR: The Subnet Ranges contain %s IP Addresses, more than the Automation limit of %s.  Split the Network or raise 'Maximum Addresses per Network' under Configuration > Settings > General."
+msgstr ""
+
 #: lib/api_data_source.php lib/api_device.php lib/data_query.php
 #: lib/template.php lib/utility.php
 #, php-format
@@ -14525,6 +14573,11 @@ msgstr ""
 
 #: lib/api_device.php
 msgid "Unable to remove the selected Devices because the database transaction could not be committed."
+msgstr ""
+
+#: lib/api_device.php
+#, php-format
+msgid "%d Stream Device(s) kept their Data Collector.  A Stream Device moves itself to the Data Collector that receives its data."
 msgstr ""
 
 #: lib/api_device.php
@@ -14849,16 +14902,29 @@ msgid "Device:"
 msgstr ""
 
 #: lib/auth.php
-msgid "Your account has been locked.  Please contact your Administrator."
-msgstr ""
-
-#: lib/auth.php
 msgid "Access Denied!  Login Disabled."
 msgstr ""
 
 #: lib/auth.php
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
+msgstr ""
+
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
+
+#: lib/auth.php
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr ""
+
+#: lib/auth.php
+msgid "Access Denied!  No password provided by user."
 msgstr ""
 
 #: lib/auth.php login_sso.php
@@ -15290,11 +15356,8 @@ msgid "&lt;arg_num_indexes&gt; missing in XML file, 'Index Count Changed' emulat
 msgstr ""
 
 #: lib/data_query.php
+#, php-format
 msgid "ERROR: Data Query index script exited with code %s."
-msgstr ""
-
-#: lib/data_query.php
-msgid "ERROR: Data Query script for field %s exited with code %s."
 msgstr ""
 
 #: lib/data_query.php
@@ -15314,6 +15377,11 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Click to show Data Query output for field '%s'"
+msgstr ""
+
+#: lib/data_query.php
+#, php-format
+msgid "ERROR: Data Query script for field %s exited with code %s."
 msgstr ""
 
 #: lib/data_query.php
@@ -15355,6 +15423,10 @@ msgid "Tested Bulk Walk Size %d with a response of %2.4f."
 msgstr ""
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 #, php-format
 msgid "Bulk Walk Size selected was %d."
 msgstr ""
@@ -15380,10 +15452,6 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
-msgstr ""
-
-#: lib/data_query.php
-msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
 msgstr ""
 
 #: lib/data_query.php
@@ -15465,11 +15533,6 @@ msgstr ""
 #: lib/data_query.php
 #, php-format
 msgid "Executing SNMP get for %s oids (%s)"
-msgstr ""
-
-#: lib/data_query.php
-#, php-format
-msgid "Sort field returned no data for Host[%s] DQ[%s], skipping."
 msgstr ""
 
 #: lib/data_query.php
@@ -15626,6 +15689,10 @@ msgstr ""
 msgid "No Repair Recommendations"
 msgstr ""
 
+#: lib/dsdebug.php
+msgid "Waiting on Data Source Check to Complete"
+msgstr ""
+
 #: lib/functions.php settings.php
 #, php-format
 msgid "Settings save to Data Collector %d skipped due to heartbeat."
@@ -15691,6 +15758,10 @@ msgstr ""
 msgid "Documentation"
 msgstr ""
 
+#: lib/functions.php lib/html.php logout.php
+msgid "Logout"
+msgstr ""
+
 #: lib/functions.php
 #, php-format
 msgid "Logged in as %s"
@@ -15698,10 +15769,6 @@ msgstr ""
 
 #: lib/functions.php lib/html.php
 msgid "Edit Profile"
-msgstr ""
-
-#: lib/functions.php lib/html.php logout.php
-msgid "Logout"
 msgstr ""
 
 #: lib/functions.php
@@ -16403,6 +16470,14 @@ msgid "Zoom Dates before January 1, 1993 are not supported in Cacti!  Pick a mor
 msgstr ""
 
 #: lib/html.php
+msgid "Better"
+msgstr ""
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
+#: lib/html.php
 msgid "Reset password"
 msgstr ""
 
@@ -16557,6 +16632,14 @@ msgstr ""
 
 #: lib/html_filter.php
 msgid "Delete the selected layout?"
+msgstr ""
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+msgid "Clear the stored value"
 msgstr ""
 
 #: lib/html_form.php
@@ -18907,15 +18990,15 @@ msgstr ""
 msgid "Unexpected error %s (Ldap Error: %s) on Server (%s)"
 msgstr ""
 
-#: lib/package.php package_import.php
+#: lib/package.php
 msgid "Key Generation Required to Use Tool"
 msgstr ""
 
-#: lib/package.php package_import.php
+#: lib/package.php
 msgid "Packaging Key Information Not Found"
 msgstr ""
 
-#: lib/package.php package_import.php
+#: lib/package.php
 msgid "In order to use this Packaging Tool, you must first run the <b><i class=\"deviceUp\">genkey.php</i></b> script in the cli directory.  Once that is complete, you will have a public and private key used to sign your packages."
 msgstr ""
 
@@ -19221,10 +19304,6 @@ msgid "You have been rate limited by Google.  Please create yourself a personal 
 msgstr ""
 
 #: lib/reports.php
-msgid "The report history entry could not be found."
-msgstr ""
-
-#: lib/reports.php
 #, php-format
 msgid "Device '%s' successfully added to Report."
 msgstr ""
@@ -19246,6 +19325,10 @@ msgstr ""
 #: lib/reports.php
 #, php-format
 msgid "Report '%s' Sent Successfully"
+msgstr ""
+
+#: lib/reports.php
+msgid "The report history entry could not be found."
 msgstr ""
 
 #: lib/reports.php
@@ -20053,11 +20136,6 @@ msgstr ""
 
 #: lib/utility.php
 msgid "MariaDB 10.11+ and MySQL 8.4+ are the recommended, supported releases for Cacti 1.3.x (available on Rocky Linux 9 through the vendor module streams). Make sure you run the very latest release though which fixes a long standing low level networking issue that was causing spine many issues with reliability."
-msgstr ""
-
-#: lib/utility.php
-#, php-format
-msgid "It is STRONGLY recommended that you enable InnoDB in any %s version greater than 5.5.3."
 msgstr ""
 
 #: lib/utility.php
@@ -21012,22 +21090,6 @@ msgid "No Login Providers Found"
 msgstr ""
 
 #: logout.php
-msgid "a Session Timeout"
-msgstr ""
-
-#: logout.php
-msgid "an Account Suspension"
-msgstr ""
-
-#: logout.php
-msgid "a change in state of the Remote Data Collector"
-msgstr ""
-
-#: logout.php
-msgid "Automatic Logout"
-msgstr ""
-
-#: logout.php
 msgid "Logout of Cacti"
 msgstr ""
 
@@ -21044,6 +21106,26 @@ msgid "Please close your browser window to complete the logout."
 msgstr ""
 
 #: logout.php
+msgid "Cookies have been cleared"
+msgstr ""
+
+#: logout.php
+msgid "a Session Timeout"
+msgstr ""
+
+#: logout.php
+msgid "an Account Suspension"
+msgstr ""
+
+#: logout.php
+msgid "a change in state of the Remote Data Collector"
+msgstr ""
+
+#: logout.php
+msgid "Automatic Logout"
+msgstr ""
+
+#: logout.php
 #, php-format
 msgid "You have been logged out of Cacti due to %s."
 msgstr ""
@@ -21051,10 +21133,6 @@ msgstr ""
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
-msgstr ""
-
-#: logout.php
-msgid "Cookies have been cleared"
 msgstr ""
 
 #: managers.php
@@ -21341,6 +21419,18 @@ msgstr ""
 
 #: package.php
 msgid "Package Contents Include"
+msgstr ""
+
+#: package_import.php
+msgid "Temporary Directory Not Writable"
+msgstr ""
+
+#: package_import.php
+msgid "Packages Can Not Be Imported"
+msgstr ""
+
+#: package_import.php
+msgid "The web server can not write to its temporary directory.  Make that directory writable and reload this page."
 msgstr ""
 
 #: package_import.php
@@ -22792,6 +22882,10 @@ msgstr ""
 
 #: pollers.php
 msgid "Test Database Connection"
+msgstr ""
+
+#: pollers.php
+msgid "Enter the database password to test a changed connection"
 msgstr ""
 
 #: pollers.php
@@ -25628,25 +25722,4 @@ msgstr ""
 
 #: vdef.php
 msgid "No VDEFs"
-msgstr ""
-
-#: lib/auth.php
-msgid "Cacti LDAP Search Account Error"
-msgstr ""
-
-#: lib/auth.php
-#, php-format
-msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
-msgstr ""
-
-#: lib/auth.php
-msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
-msgstr ""
-
-#: data_sources.php:1765 data_sources.php:2045
-msgid "Data Type"
-msgstr ""
-
-#: data_sources.php:1768
-msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr ""

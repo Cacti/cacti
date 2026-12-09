@@ -484,7 +484,7 @@ function boost_kill_running_processes() : void {
 		[getmypid()]);
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing Boost %s PID %d due to another boost process starting.',
 					ucfirst($p['taskname']),
@@ -501,6 +501,9 @@ function boost_kill_running_processes() : void {
 }
 
 function boost_processes_running() : int {
+	// a child that died with the host this poller moved from would hold the drain open
+	cacti_process_registry_retire_expired_foreign('boost', 'child');
+
 	$running = db_fetch_cell('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "boost"
@@ -1220,6 +1223,13 @@ function boost_process_local_data_ids(int $last_id, int $child, mixed $rrdtool_p
 				// reset the rrd file path and templates, assume non multi output
 				boost_timer('rrd_filename_and_template', BOOST_TIMER_START);
 				$rrd_data     = boost_get_rrd_filename_and_template($item['local_data_id']);
+
+				// a failed lookup is parked for a retry rather than dropped as a removed data source
+				if (!cacti_sizeof($rrd_data)) {
+					$failed_ids[(int) $item['local_data_id']] = (int) $item['local_data_id'];
+					$rrd_data                                 = ['rrd_path' => '', 'rrd_template' => ''];
+				}
+
 				$rrd_tmpl     = $rrd_data['rrd_template'];
 				$template_len = strlen($rrd_tmpl);
 

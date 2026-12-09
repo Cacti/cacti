@@ -44,7 +44,7 @@ $username = auth_get_username(); // Get the username from either basic auth or t
 $user          = [];                             // An array that will include all user details
 $user_enabled  = true;                                // A variable to let plugins know that the user is enabled
 $guest_user    = false;                               // Indicates the Guest account is being used
-$realm         = 0;                                   // The compensated realm used for template and user validation
+$realm         = 0;                                   // Local account realm until the authentication method resolves it
 $frv_realm     = gnrv('realm', 0); // The dropdown value for realm
 $auth_method   = read_config_option('auth_method');   // The authentication method for Cacti
 $error         = false;                               // Global variable, will be true if any errors occur
@@ -57,17 +57,11 @@ if (gnrv('action') == 'login' || $auth_method == AUTH_METHOD_BASIC) {
 	if ($auth_method > AUTH_METHOD_BASIC && $frv_realm <= 1) {
 		// User picked 'local' from dropdown;
 		$auth_method = AUTH_METHOD_CACTI;
-	} else {
-		$auth_method = read_config_option('auth_method');
 	}
 
-	// Compensate as the dropdown for LDAP is off by one
-	if ($frv_realm == 2) {
-		$realm = 3;
-	} elseif ($auth_method == AUTH_METHOD_BASIC) {
-		$realm = $auth_method;
-	} else {
-		$realm = $frv_realm;
+	// Provider sign-in sets the account realm in login_providers_login_process().
+	if ($auth_method == AUTH_METHOD_BASIC) {
+		$realm = AUTH_METHOD_BASIC;
 	}
 
 	cacti_log("DEBUG: User '" . $username . "' attempting to login with realm " . $frv_realm . ', using method ' . $auth_method, false, 'AUTH', POLLER_VERBOSITY_DEBUG);

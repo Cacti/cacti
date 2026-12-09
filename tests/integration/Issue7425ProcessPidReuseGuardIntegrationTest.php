@@ -100,6 +100,8 @@ class ProcessRegistryPDO extends FakeMySQLPDO {
 		   its "no processes table" fast path, so nothing under test runs. */
 		$sql = preg_replace("/SHOW\s+TABLES\s+LIKE\s+('[^']*')/i", "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE $1", $sql);
 
+		$sql = preg_replace('/\bINSERT\s+IGNORE\b/i', 'INSERT OR IGNORE', $sql);
+
 		// IF(a, b, c); the word boundary keeps IFNULL and friends intact
 		return preg_replace('/\bIF\s*\(/i', 'iif(', $sql);
 	}
@@ -177,8 +179,6 @@ function registry_seed() : ProcessRegistryPDO {
  * @param int $pid     The pid to record.
  * @param int $age     How many seconds ago the process started.
  * @param int $timeout The registered timeout.
- *
- * @return void
  */
 function registry_register(PDO $conn, int $pid, int $age, int $timeout = 300) : void {
 	/* A timed-out row is the one the registry signals, so letting a test point

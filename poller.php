@@ -568,9 +568,10 @@ while ($poller_runs_completed < $poller_runs) {
 			WHERE poller_id = ?
 			AND h.deleted = ''
 			AND IFNULL(h.disabled,'') != 'on'
+			AND h.availability_method != ?
 			$sql_where
 			ORDER BY id",
-			[$poller_id]);
+			[$poller_id, AVAIL_STREAM]);
 
 		$total_polling_hosts = cacti_sizeof($polling_hosts);
 
@@ -578,6 +579,11 @@ while ($poller_runs_completed < $poller_runs) {
 			$polling_hosts = array_merge([0 => ['id' => '0']], $polling_hosts);
 		} else {
 			$polling_hosts = [0 => ['id' => '0']];
+
+			// With only Stream Devices left, device-less poller items still need a process
+			if (db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_item WHERE host_id = 0 AND poller_id = ?', [$poller_id]) > 0) {
+				$total_polling_hosts = 1;
+			}
 		}
 	} else {
 		$polling_hosts = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . " h.id
@@ -587,9 +593,10 @@ while ($poller_runs_completed < $poller_runs) {
 			WHERE poller_id = ?
 			AND h.deleted = ''
 			AND IFNULL(h.disabled, '') != 'on'
+			AND h.availability_method != ?
 			$sql_where
 			ORDER BY id",
-			[$poller_id]);
+			[$poller_id, AVAIL_STREAM]);
 
 		$total_polling_hosts = cacti_sizeof($polling_hosts);
 	}
@@ -1257,14 +1264,14 @@ function poller_replicate_check() : void {
 		$sync_interval = 7200;
 	}
 
-	$pollers = db_fetch_assoc("SELECT id
+	$pollers = db_fetch_assoc_prepared("SELECT id
 		FROM poller
 		WHERE id > 1
 		AND dbhost NOT IN ('localhost', '127.0.0.1', '')
 		AND disabled = ''
 		AND sync_interval != 0
 		AND (last_sync = '0000-00-00 00:00:00' OR requires_sync = 'on'
-		OR (UNIX_TIMESTAMP()-UNIX_TIMESTAMP(last_sync) >= IFNULL(sync_interval, $sync_interval)))");
+		OR (UNIX_TIMESTAMP()-UNIX_TIMESTAMP(last_sync) >= IFNULL(sync_interval, ?)))", [$sync_interval]);
 
 	if (cacti_sizeof($pollers)) {
 		foreach ($pollers as $poller) {

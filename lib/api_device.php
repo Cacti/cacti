@@ -539,10 +539,18 @@ function api_device_change_options(array $device_ids, array $post) : void {
 	$previous_poller = -1;
 	$poller_ids      = [];
 	$raised          = [];
+	$stream_kept     = 0;
 
 	foreach ($device_ids as $device_id) {
 		foreach ($fields_host_edit as $field_name => $field_array) {
 			if (isset($post["t_$field_name"])) {
+				if ($field_name == 'poller_id' && api_device_is_stream((int) $device_id)) {
+					// A Stream Device moves itself to the Data Collector that receives its data
+					$stream_kept++;
+
+					continue;
+				}
+
 				if ($field_name == 'poller_id') {
 					$old_poller = db_fetch_cell_prepared('SELECT poller_id
 						FROM host
@@ -599,6 +607,44 @@ function api_device_change_options(array $device_ids, array $post) : void {
 
 		push_out_host($device_id);
 	}
+
+	if ($stream_kept > 0) {
+		raise_message('stream_poller_kept', __('%d Stream Device(s) kept their Data Collector.  A Stream Device moves itself to the Data Collector that receives its data.', $stream_kept), MESSAGE_LEVEL_WARN);
+	}
+}
+
+/**
+ * Tells whether a Device is a Stream Device.  A Stream receiver feeds it,
+ * so it belongs to the Data Collector that receives its data, and the Stream
+ * plugin moves it when that changes.
+ *
+ * @param int $device_id The id of the Device.
+ *
+ * @return bool True for a Stream Device.
+ */
+function api_device_is_stream(int $device_id) : bool {
+	$availability_method = db_fetch_cell_prepared('SELECT availability_method FROM host WHERE id = ?', [$device_id]);
+
+	return $availability_method == AVAIL_STREAM;
+}
+
+/**
+ * Count the Stream Devices among a set of Devices.
+ *
+ * @param array $device_ids The ids of the Devices.
+ *
+ * @return int The number of Stream Devices.
+ */
+function api_device_count_stream(array $device_ids) : int {
+	[$in, $params] = db_in_params($device_ids);
+
+	if ($in === '') {
+		return 0;
+	}
+
+	$params[] = AVAIL_STREAM;
+
+	return (int) db_fetch_cell_prepared("SELECT COUNT(*) FROM host WHERE id IN ($in) AND availability_method = ?", $params);
 }
 
 /**
@@ -887,7 +933,8 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE pi.host_id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'poller_item', $poller_id);
+	// keep the Remote Data Collector's own poll schedule for existing items
+	replicate_table_to_poller($rcnn_id, $data, 'poller_item', ['rrd_next_step']);
 
 	$data = db_fetch_assoc_prepared('SELECT h.*
 		FROM host AS h
@@ -1066,6 +1113,11 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 
 		if (cacti_sizeof($previous)) {
 			$previous_poller = $previous['poller_id'];
+
+			// A Stream Device moves itself to the Data Collector that receives its data
+			if ($previous['availability_method'] == AVAIL_STREAM) {
+				$poller_id = (int) $previous_poller;
+			}
 		} else {
 			$previous_poller = 0;
 		}
@@ -1135,12 +1187,6 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 	 * not disabled = '' => no regexp, but allow nulls */
 	$save['disabled']             = form_input_validate($disabled, 'disabled', '^on$', true, 3);
 
-	if ($save['disabled'] == 'on') {
-		if ($save['id'] > 0) {
-			api_device_disable_devices([$save['id']]);
-		}
-	}
-
 	$quick_save = api_device_quick_save($save);
 
 	$save['availability_method']  = form_input_validate($availability_method, 'availability_method', '^[0-9]+$', false, 3);
@@ -1160,6 +1206,10 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 		$device_id = sql_save($save, 'host');
 
 		if ($device_id) {
+			if ($save['disabled'] == 'on') {
+				api_device_disable_devices([$device_id]);
+			}
+
 			if ($previous_poller > 1 && $poller_id != $previous_poller) {
 				if (remote_poller_up($previous_poller)) {
 					api_device_purge_from_remote($device_id, $previous_poller);
@@ -1227,6 +1277,10 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 			// push out relevant fields to data sources using this host
 			if (!$quick_save) {
 				push_out_host($device_id, 0);
+			}
+
+			if ($id > 0 && $poller_id > 1 && $poller_id != $previous_poller) {
+				api_device_replicate_out($device_id, $poller_id);
 			}
 
 			// the host substitution cache is now stale; purge it

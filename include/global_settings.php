@@ -579,7 +579,7 @@ $settings['general'] = [
 	],
 	'graph_auth_method' => [
 		'friendly_name' => __('Graph Permission Method'),
-		'description'   => __('There are four methods for determining a User\'s Graph Permissions.  The first is \'Permissive\'.  Under the \'Permissive\' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under \'Restrictive\', the User must have access to the Graph, the Device, and the Graph Template to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are \'Device Based\', which means if you have access to the Device, you get access to it\'s Graphs.  And lastly \'Graph Template Based\', which means if you have access to the \'Graph Template\' you get access to all Device Graphs of that Template.'),
+		'description'   => __('There are four methods for determining a User\'s Graph Permissions.  The first is \'Permissive\'.  Under the \'Permissive\' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under \'Restrictive\', the User must have access to the Graph itself, or to both the Device and the Graph Template, to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are \'Device Based\', which means if you have access to the Device, you get access to it\'s Graphs.  And lastly \'Graph Template Based\', which means if you have access to the \'Graph Template\' you get access to all Device Graphs of that Template.'),
 		'method'        => 'drop_array',
 		'default'       => '1',
 		'array'         => [
@@ -839,6 +839,18 @@ $settings['general'] = [
 		'friendly_name' => __('Force Serial Automation Scans'),
 		'description'   => __('When enabled, Cacti Automation will scan one network at a time not in Parallel.  This setting can be useful when your Cacti Web Servers have limited cores for performing Automation checks.'),
 		'default'       => '',
+	],
+	'automation_max_network_ips' => [
+		'friendly_name' => __('Maximum Addresses per Network'),
+		'description'   => __('The largest number of IP Addresses a single Automation Network may scan, summed over all of its Subnet Ranges.  Every address is held in a MEMORY table while the Network is scanned, so raising this value may also require raising the MySQL/MariaDB max_heap_table_size.'),
+		'method'        => 'textbox',
+		'default'       => '65536',
+		'max_length'    => '10',
+		'size'          => '10',
+		'constraints'   => [
+			fn () => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer.')),
+			fn () => new Assert\Range(min: 1, max: 16777216, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+		],
 	],
 	'automation_graphs_enabled' => [
 		'method'        => 'checkbox',
@@ -2504,7 +2516,8 @@ $settings['mail'] = [
 	'settings_oauth2_client_secret' => [
 		'friendly_name' => __('OAuth2 Client Secret'),
 		'description'   => __('Please enter OAuth secret'),
-		'method'        => 'textbox',
+		'method'        => 'textbox_password',
+		'noconfirm'     => true,
 		'max_length'    => 255,
 	],
 	'settings_oauth2_tenant_id' => [
@@ -2523,7 +2536,8 @@ $settings['mail'] = [
 	'settings_oauth2_refresh_token' => [
 		'friendly_name' => __('OAuth2 refresh token'),
 		'description'   => __('You can insert here OAuth2 refresh token directly, if you know it. Second option is retrieved from oauth2 provider. In this case set correct OAuth2 setting, save setting and open new browser tab or window and go to OAuth2 Redirect URI'),
-		'method'        => 'textbox',
+		'method'        => 'textbox_password',
+		'noconfirm'     => true,
 		'max_length'    => 255,
 	],
 	'settings_oauth2_host' => [
