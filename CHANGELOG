@@ -384,7 +384,7 @@ Cacti CHANGELOG
 -feature: Add parsedown to vendor library for plugin CHANGELOG and README viewing support
 -feature: Add year display to get_daysfromtime function
 -feature: Add class and version columns to Graph Template to support Streams feature
--feature#STREAMAVAIL: Combine a polled Device's own availability check with its Stream data: the host columns stream_availability (None, And, Or) and stream_state (Unknown, Receiving, Silent), which the Data Streams plugin sets, make update_host_status() mark a Device down while its Stream data is silent (And), or up while it arrives although its own check fails (Or)
+-feature#9434: Combine a polled Device's own availability check with its Stream data: the host columns stream_availability (None, And, Or) and stream_state (Unknown, Receiving, Silent), which the Data Streams plugin sets, make update_host_status() mark a Device down while its Stream data is silent (And), or up while it arrives although its own check fails (Or)
 -feature: Allow Reports to be sent to a Notification List if thold is installed
 -feature: Remove legacy Lotus Notes Attachment Types from Reports
 -feature: Fortigate firewall template extension with SDWAN tests
