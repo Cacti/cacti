@@ -38,9 +38,8 @@ function cacti_strtolower(string $text) : string {
 	return strtolower($text);
 }
 
-function is_ipaddress(string $value) : bool {
-	return (new Net_Ping())->is_ipaddress($value);
-}
+require $root . '/tests/Helpers/SourceSlice.php';
+cacti_fixture_source_function($root . '/lib/functions.php', 'is_ipaddress', '');
 
 $passed  = 0;
 $skipped = 0;

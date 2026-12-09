@@ -420,19 +420,8 @@ class Net_Ping {
 				}
 			}
 
-			// initialize the socket, for the family of the address without any zone index
-			if (filter_var(explode('%', $host_ip, 2)[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-				if (defined('AF_INET6')) {
-					$this->socket = socket_create(AF_INET6, SOCK_DGRAM, SOL_UDP);
-				} else {
-					$this->ping_response = __('IPv6 support seems to be missing!');
-					$this->ping_status   = 'down';
-					$this->restore_cacti_error_handler();
-
-					return false;
-				}
-			} else {
-				$this->socket = socket_create(AF_INET, SOCK_DGRAM, SOL_UDP);
+			if (!$this->create_socket($host_ip, SOCK_DGRAM, SOL_UDP)) {
+				return false;
 			}
 
 			socket_set_option($this->socket, SOL_SOCKET, SO_RCVTIMEO, ['sec' => $to_sec, 'usec' => $to_usec]);
@@ -557,19 +546,8 @@ class Net_Ping {
 				}
 			}
 
-			// initialize the socket, for the family of the address without any zone index
-			if (filter_var(explode('%', $host_ip, 2)[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-				if (defined('AF_INET6')) {
-					$this->socket = socket_create(AF_INET6, SOCK_STREAM, SOL_TCP);
-				} else {
-					$this->ping_response = __('IPv6 support appears to be missing!');
-					$this->ping_status   = 'down';
-					$this->restore_cacti_error_handler();
-
-					return false;
-				}
-			} else {
-				$this->socket = socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
+			if (!$this->create_socket($host_ip, SOCK_STREAM, SOL_TCP)) {
+				return false;
 			}
 
 			while (1) {
@@ -769,34 +747,46 @@ class Net_Ping {
 		};
 	} // end_ping
 
-	public function is_ipaddress(string $ip_address = '') : bool {
-		// An IPv6 address may carry a zone index (fe80::1%eth0), which filter_var()
-		// does not accept: validate the address without it, and the zone as an
-		// interface name or number.
-		$has_zone = false;
+	/**
+	 * Opens $this->socket for the address family of $host_ip.
+	 *
+	 * The family is chosen from the address without any IPv6 zone index, which
+	 * filter_var() does not accept. On failure the ping is marked down and the
+	 * Cacti error handler is restored.
+	 *
+	 * @param string $host_ip  The resolved address, possibly with a zone index.
+	 * @param int    $type     SOCK_DGRAM or SOCK_STREAM.
+	 * @param int    $protocol SOL_UDP or SOL_TCP.
+	 *
+	 * @return bool True when the socket was created.
+	 */
+	private function create_socket(string $host_ip, int $type, int $protocol) : bool {
+		if (filter_var(explode('%', $host_ip, 2)[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			if (!defined('AF_INET6')) {
+				$this->ping_response = __('IPv6 support seems to be missing!');
+				$this->ping_status   = 'down';
+				$this->restore_cacti_error_handler();
 
-		if (str_contains($ip_address, '%')) {
-			[$ip_address, $zone_id] = explode('%', $ip_address, 2);
-
-			if (preg_match('/^[A-Za-z0-9_.-]{1,64}$/D', $zone_id) !== 1) {
 				return false;
 			}
-
-			$has_zone = true;
-		}
-
-		// check for ipv4/v6
-		if (function_exists('filter_var')) {
-			if (filter_var($ip_address, FILTER_VALIDATE_IP, $has_zone ? FILTER_FLAG_IPV6 : 0) !== false) {
-				return true;
-			} else {
-				return false;
-			}
-		} elseif (inet_pton($ip_address) !== false) {
-			return true;
+			$this->socket = socket_create(AF_INET6, $type, $protocol);
 		} else {
-			return false;
+			$this->socket = socket_create(AF_INET, $type, $protocol);
 		}
+
+		return true;
+	}
+
+	/**
+	 * Returns whether $ip_address is an IPv4 or IPv6 address, which may carry
+	 * an IPv6 zone index. See the global is_ipaddress().
+	 *
+	 * @param string $ip_address The address to check.
+	 *
+	 * @return bool True for a valid address.
+	 */
+	public function is_ipaddress(string $ip_address = '') : bool {
+		return is_ipaddress($ip_address);
 	}
 
 	public function strip_ip_address(string $ip_address) : string {
