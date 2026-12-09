@@ -1,0 +1,3 @@
+# The test runner and its lock are installed per PHP version, not committed.
+/vendor/
+/composer.lock
