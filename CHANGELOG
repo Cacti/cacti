@@ -3,6 +3,7 @@ Cacti CHANGELOG
 Backported changes
 -security#9101: Hide unpublished trees from the tree content pane as well as the navigation
 -security#9390: Bind the values in the Data Collector duplicate host check, accept only interface names on IPv6 addresses as zone indexes, and require the Settings permission to change, test or Full Sync a Remote Data Collector database connection
+-security#GHSA-mpfm-qhvj-5879: Validate the theme in rrdtool_create_error_image() through the theme allowlist
 -issue#4311: Resolve the DEF names in an aggregate graph CDEF against each member graph instead of numbering them across all members
 -issue#5454: List each orphaned graph once, including graphs whose graph item refers to a missing data source
 -issue#7212: Address a few small memory leaks in realtime graphing
