@@ -343,7 +343,8 @@ function read_default_user_setting($config_name) {
  * Settings, that is when 'Allow this User to Keep Custom Graph Settings' is unchecked on
  * the User and 'Allow Users of this Group to keep custom User Settings' is unchecked on
  * every enabled User Group they belong to. Disabled User Groups are ignored. When more
- * than one User Group sets the value, the User Group with the lowest id applies.
+ * than one User Group sets the value, the User Group with the lowest id whose value is
+ * valid applies.
  *
  * @param string $config_name The name of the User Setting.
  * @param int    $user_id     The User to resolve the value for.
@@ -354,6 +355,11 @@ function read_user_group_setting($config_name, $user_id) {
 	static $custom_settings = array();
 
 	$user_id = (int) $user_id;
+
+	// every User may save their own horizontal scroll choice (auth_profile.php), so no group value applies
+	if ($config_name === 'enable_hscroll') {
+		return false;
+	}
 
 	if ($user_id <= 0 || !db_table_exists('settings_user_group')) {
 		return false;
@@ -376,7 +382,7 @@ function read_user_group_setting($config_name, $user_id) {
 		return false;
 	}
 
-	$value = db_fetch_row_prepared("SELECT sug.value
+	$values = db_fetch_assoc_prepared("SELECT sug.value
 		FROM settings_user_group AS sug
 		INNER JOIN user_auth_group AS uag
 		ON uag.id = sug.group_id
@@ -385,11 +391,10 @@ function read_user_group_setting($config_name, $user_id) {
 		WHERE uagm.user_id = ?
 		AND uag.enabled = 'on'
 		AND sug.name = ?
-		ORDER BY uag.id
-		LIMIT 1",
+		ORDER BY uag.id",
 		array($user_id, $config_name));
 
-	if (!is_array($value) || !isset($value['value'])) {
+	if (!cacti_sizeof($values)) {
 		return false;
 	}
 
@@ -399,13 +404,23 @@ function read_user_group_setting($config_name, $user_id) {
 
 	$field = cacti_user_setting_field($config_name);
 
-	// a group value must pass the checks a user's own value passes before it applies
-	if ($field !== null) {
-		return cacti_validate_user_setting_value($config_name, $value['value'], $field);
+	// a group value must pass the checks a user's own value passes, so an invalid one gives way to the next group
+	foreach ($values as $value) {
+		if ($field !== null) {
+			$valid = cacti_validate_user_setting_value($config_name, $value['value'], $field);
+		} elseif ($config_name === 'user_language' && !isset($GLOBALS['settings_user'])) {
+			// the language is read before the settings are defined, so check it against the known locales instead
+			$valid = isset($GLOBALS['lang2locale'][$value['value']]) ? $value['value'] : false;
+		} else {
+			return false;
+		}
+
+		if ($valid !== false) {
+			return $valid;
+		}
 	}
 
-	// the language is read before the settings are defined, so check it against the known locales instead
-	return ($config_name === 'user_language' && !isset($GLOBALS['settings_user']) && isset($GLOBALS['lang2locale'][$value['value']])) ? $value['value'] : false;
+	return false;
 }
 
 /**
@@ -8135,22 +8150,37 @@ if (isset($config['cacti_server_os']) && $config['cacti_server_os'] == 'win32' &
  * @return bool True on success, false otherwise.
  */
 function is_ipaddress($ip_address = '') {
+	if (!is_string($ip_address) || $ip_address === '') {
+		return false;
+	}
+
 	/* Strip IPv6 Scope ID (Zone Index) for validation, as
-	   filter_var rejects valid link-local addresses like fe80::1%eth0 */
+	   filter_var rejects valid link-local addresses like fe80::1%eth0.
+	   The zone is an interface name or number on an IPv6 address, the
+	   same rule as Net_Ping::is_ipaddress(). */
 	$clean_ip = $ip_address;
+	$has_zone = false;
 	if (strpos($clean_ip, '%') !== false) {
 		$parts = explode('%', $clean_ip, 2);
 		$clean_ip = $parts[0];
+		if (preg_match('/^[A-Za-z0-9_.-]{1,64}$/D', $parts[1]) !== 1) {
+			return false;
+		}
+		$has_zone = true;
 	}
 
 	/* check for ipv4/v6 */
 	if (function_exists('filter_var')) {
-		if (filter_var($clean_ip, FILTER_VALIDATE_IP) !== false) {
+		$flags = $has_zone ? FILTER_FLAG_IPV6 : 0;
+		if (filter_var($clean_ip, FILTER_VALIDATE_IP, $flags) !== false) {
 			return true;
 		} else {
 			return false;
 		}
 	} elseif (@inet_pton($clean_ip) !== false) {
+		if ($has_zone && strpos($clean_ip, ':') === false) {
+			return false;
+		}
 		return true;
 	} else {
 		return false;
