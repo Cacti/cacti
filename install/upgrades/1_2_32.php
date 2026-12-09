@@ -50,6 +50,10 @@ function upgrade_to_1_2_32() {
 	 * long does not leave its statement running on the server */
 	db_install_add_column('processes', array('name' => 'connection_id', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'timeout'));
 
+	/* how a Device's Stream data combines with its own availability check, and whether that data arrives */
+	db_install_add_column('host', array('name' => 'stream_availability', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'availability_method'));
+	db_install_add_column('host', array('name' => 'stream_state', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_availability'));
+
 	upgrade_1_2_32_boost_tables();
 
 	upgrade_1_2_32_input_data();

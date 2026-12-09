@@ -155,6 +155,16 @@ define('AVAIL_SNMP_GET_SYSDESC', 5);
 define('AVAIL_SNMP_GET_NEXT', 6);
 define('AVAIL_STREAM', 7);
 
+/* host.stream_availability: how a Device's Stream data combines with its own availability check */
+define('STREAM_AVAIL_NONE', 0);
+define('STREAM_AVAIL_AND', 1);
+define('STREAM_AVAIL_OR', 2);
+
+/* host.stream_state: whether Stream data arrives, which the Stream plugin records each polling cycle */
+define('STREAM_STATE_UNKNOWN', 0);
+define('STREAM_STATE_RECEIVING', 1);
+define('STREAM_STATE_SILENT', 2);
+
 define('PING_ICMP', 1);
 define('PING_UDP', 2);
 define('PING_TCP', 3);

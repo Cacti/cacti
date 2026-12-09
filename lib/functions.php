@@ -1972,6 +1972,40 @@ function clog_search_matches($filter, $line, $include) {
 }
 
 /**
+ * Combines a Device's own availability result with its Stream data, as its
+ * Stream Availability asks.  With And, a Device whose own check passes is
+ * down while its Stream data is silent; with Or, a Device whose own check
+ * fails is up while its Stream data arrives.  A Stream state that is not
+ * known yet changes nothing, and Stream Devices, whose status comes from
+ * their Stream data alone, are left as they are.
+ *
+ * @param int   $status HOST_UP or HOST_DOWN, from the Device's own check.
+ * @param array $host   The Device, with availability_method,
+ *                      stream_availability and stream_state.
+ *
+ * @return array The status, and the error to record when the Stream data
+ *               made the Device down, otherwise ''.
+ */
+function host_stream_availability($status, $host) {
+	$mode  = isset($host['stream_availability']) ? (int) $host['stream_availability'] : STREAM_AVAIL_NONE;
+	$state = isset($host['stream_state']) ? (int) $host['stream_state'] : STREAM_STATE_UNKNOWN;
+
+	if (!isset($host['availability_method']) || $host['availability_method'] == AVAIL_STREAM) {
+		return array($status, '');
+	}
+
+	if ($mode == STREAM_AVAIL_AND && $status == HOST_UP && $state == STREAM_STATE_SILENT) {
+		return array(HOST_DOWN, __('No Stream data has arrived within the Stream timeout'));
+	}
+
+	if ($mode == STREAM_AVAIL_OR && $status == HOST_DOWN && $state == STREAM_STATE_RECEIVING) {
+		return array(HOST_UP, '');
+	}
+
+	return array($status, '');
+}
+
+/**
  * Updates the host table with information about its status. It will also output to the
  * appropriate log file when an event occurs. Used as part of Cacti's lib functionality.
  *
@@ -1989,6 +2023,8 @@ function update_host_status($status, $host_id, &$ping, $ping_availability, $prin
 	$ping_recovery_count = read_config_option('ping_recovery_count');
 
 	$host = db_fetch_row_prepared('SELECT * FROM host WHERE id = ?', array($host_id));
+
+	list($status, $stream_error) = host_stream_availability($status, $host);
 
 	/* initialize fail and recovery dates correctly */
 	if ($host['status_fail_date'] == '') {
@@ -2031,6 +2067,10 @@ function update_host_status($status, $host_id, &$ping, $ping_availability, $prin
 			}
 		} else {
 			$host['status_last_error'] = $ping->ping_response;
+		}
+
+		if ($stream_error != '') {
+			$host['status_last_error'] = $stream_error;
 		}
 
 		/* determine if to send an alert and update remainder of statistics */
