@@ -1217,10 +1217,9 @@ function db_add_column(string $table, array $column, bool $log = true, mixed $db
 /**
  * db_change_column - update a column to table
  *
- * @param string $table   the name of the table
- * @param array  $column  array of column data ex: array('old_name' => 'test', 'name' => 'newtest' . rand(1, 200), 'type' => 'varchar (255)', 'NULL' => false)
- * @param bool   $log     whether to log error messages, defaults to true
- * @param mixed  $db_conn
+ * @param string $table  the name of the table
+ * @param array  $column array of column data ex: array('old_name' => 'test', 'name' => 'newtest' . rand(1, 200), 'type' => 'varchar (255)', 'NULL' => false)
+ * @param bool   $log    whether to log error messages, defaults to true
  *
  * @return bool '1' for success, '0' for error
  */

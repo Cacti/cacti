@@ -486,8 +486,6 @@ exit(0);
 /**
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
- * @param int $signo
- *
  * @return void
  */
 function sig_handler(int $signo) : void {

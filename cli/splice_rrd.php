@@ -395,10 +395,6 @@ memoryUsage();
  * match and save that into the final array, that will then be written
  * back out to an XML file and re-loaded into an RRDfile.
  *
- * @param array $new_rrd
- * @param array $old_flat
- * @param array $old_dsnames
- *
  * @return void
  */
 function spliceRRDs(array &$new_rrd, array &$old_flat, array &$old_dsnames) : void {
@@ -459,11 +455,6 @@ function spliceRRDs(array &$new_rrd, array &$old_flat, array &$old_dsnames) : vo
  * The flattened array is sorted by timestamp in reverse order.
  * If the SQLite table is available, this function will prefer
  * that table over traversing the array.
- *
- * @param array  $old_flat
- * @param int    $dsnum
- * @param string $cf
- * @param int    $time
  *
  * @return string - The value from the old RRDfile
  */
@@ -800,8 +791,6 @@ function getAvgValue(mixed &$data) : float {
  * $rrd['rra'][$rra_num]['cdp_prep'][$cdp_ds_num]['unknown_datapoints'];
  * $rrd['rra'][$rra_num]['database'][$cdp_ds_num]['time'];
  *
- * @param array $output
- *
  * @return array - The processed XML data
  */
 function processXML(array &$output) : array {
@@ -1060,9 +1049,6 @@ function createTable() : object {
  * loadTable - This function loads the flattened XML file into
  *  the SQLite database for replaying the RRDfile dump data
  *  into the new XML file.
- *
- * @param object $db
- * @param array  $records
  *
  * @return void
  */

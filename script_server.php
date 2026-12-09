@@ -643,8 +643,6 @@ function script_server_response(mixed $result) : string {
 /**
  * sig_handler - properly handle signals and shutdown
  *
- * @param int $signo
- *
  * @return void
  */
 function sig_handler(int $signo) : void {

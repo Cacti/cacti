@@ -26,8 +26,6 @@
  * dsstats_debug - This simple routine print's a standard message to the console
  * when running in debug mode.
  *
- * @param string $message
- *
  * @return void
  */
 function dsdebug_debug(string $message) : void {

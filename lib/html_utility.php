@@ -663,8 +663,6 @@ function set_default_action(string $default = '') : void {
 /**
  * alias of unset_request_var
  *
- * @param string $variable
- *
  * @return void
  */
 function unsrv(string $variable) : void {
@@ -673,8 +671,6 @@ function unsrv(string $variable) : void {
 
 /**
  * Unsets the request variable.
- *
- * @param string $variable
  *
  * @return void
  */
@@ -693,8 +689,6 @@ function unset_request_var(string $variable) : void {
 /**
  * alias of isset_request_var()
  *
- * @param string $variable
- *
  * @return bool
  */
 function isrv(string $variable) : bool {
@@ -703,8 +697,6 @@ function isrv(string $variable) : bool {
 
 /**
  * checks to see if the $_REQUEST variable is set.
- *
- * @param string $variable
  *
  * @return bool
  */
@@ -715,8 +707,6 @@ function isset_request_var(string $variable) : bool {
 /**
  * alias of isempty_request_var()
  *
- * @param string $variable
- *
  * @return bool
  */
 function ierv(string $variable) : bool {
@@ -725,8 +715,6 @@ function ierv(string $variable) : bool {
 
 /**
  * checks to see if the $_REQUEST variableis empty.
- *
- * @param string $variable
  *
  * @return bool
  */

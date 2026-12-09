@@ -227,13 +227,6 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
  * Wrapper function for the html_start_box to control filters which presently are displayed
  * as tables in Cacti.  This function will show the three bar show/hide column setting
  *
- * @param string $title
- * @param mixed  $url_or_buttons
- * @param bool   $div
- * @param bool   $showcols
- * @param mixed  $add_label
- * @param string $width
- *
  * @return void
  */
 function html_filter_start_box(string $title, mixed $url_or_buttons = '', bool $div = false, bool $showcols = true, mixed $add_label = false, string $width = '100%') : void {

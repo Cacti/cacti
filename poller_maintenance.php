@@ -647,10 +647,6 @@ function logrotate_rotatenow() : void {
 /**
  * logrotate_file_rotate() - rotates the specified log file, appending date given
  *
- * @param string $name
- * @param string $log
- * @param object $date
- *
  * @return int
  */
 function logrotate_file_rotate(string $name, string $log, object $date) : int {
@@ -732,10 +728,6 @@ function logrotate_file_rotate(string $name, string $log, object $date) : int {
 
 /**
  * logrotate_file_clean - Cleans up any old log files that should be removed
- * @param string $name
- * @param string $log
- * @param object $date
- * @param int    $rotation
  *
  * @return bool
  */
