@@ -36,6 +36,7 @@ Backported changes
 -issue#9273: Refuse to save a color with the hex of another color and keep the stored properties of an existing color
 -issue#9356: Restore select all for installer template and table selections
 -issue#9368: Quote the data source name and output value with db_qstr() when staging poller output into the boost table
+-issue#9414: Ignore disabled User Groups when choosing the page a user lands on after signing in, and correct the Restrictive Graph Permission Method help text
 -issue: Create a user from the template account in the realm of the method that signed them in, not the realm posted with the sign-in form
 -issue: Fix core, import, export and utility defects, keep shipped scripts and resource files when importing bundled packages, and re-read saved settings from the database
 -issue: Pass one URI to ldap_connect() for each LDAP Server(s) entry, keeping a URI or port the entry names and never sending SSL in cleartext; close LDAP connections on every return, guard false LDAP results, read Getcn() attributes by their lower-case keys, pass the LDAP timeouts as integers, and guard the bind timeout on LDAP_OPT_TIMEOUT
