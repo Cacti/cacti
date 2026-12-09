@@ -5596,6 +5596,93 @@ body .loginCenter input.passwordReturn:hover {
 
 /* ---- motion and small screens ----------------------------------------------------- */
 
+/* ---- jQuery UI dropdowns: Cacti 1.2.31 and earlier have no select2, so match it */
+
+span.ui-selectmenu-button.ui-button,
+span.ui-selectmenu-button.ui-button:hover {
+	height: 34px;
+	min-height: 34px;
+	padding: 0 10px 0 0 !important; /* over the inherited 0.3em 0.5em !important */
+	box-sizing: border-box;
+	color: var(--ll-ink);
+	font-weight: 400;
+	vertical-align: middle;
+}
+
+span.ui-selectmenu-button.ui-button .ui-selectmenu-icon.ui-icon {
+	margin-top: 8px;
+}
+
+span.ui-selectmenu-button.ui-button .ui-selectmenu-icon.ui-icon::after {
+	border-color: var(--ll-muted) transparent transparent transparent;
+}
+
+span.ui-selectmenu-button.ui-selectmenu-button-open .ui-selectmenu-icon.ui-icon::after {
+	border-color: transparent transparent var(--ll-muted) transparent;
+}
+
+html[data-theme-color='dark'] span.ui-selectmenu-button.ui-button.ui-selectmenu-button-open,
+span.ui-selectmenu-button.ui-button:focus-visible,
+#host_wrapper.ui-selectmenu-button:focus-within {
+	border-color: var(--ll-link);
+	box-shadow: 0 0 0 3px var(--ll-ring);
+	outline: 0;
+}
+
+.ui-selectmenu-menu .ui-menu {
+	overflow-x: hidden;
+	overflow-y: auto;
+}
+
+.ui-selectmenu-menu .ui-menu .ui-menu-item-wrapper,
+.ui-menu.ui-autocomplete .ui-menu-item-wrapper {
+	padding: 6px 8px;
+	border: 0;
+	color: var(--ll-ink-2);
+}
+
+.ui-selectmenu-menu .ui-menu .ui-state-focus,
+.ui-selectmenu-menu .ui-menu .ui-state-active,
+.ui-menu.ui-autocomplete .ui-state-focus,
+.ui-menu.ui-autocomplete .ui-state-active {
+	margin: 0;
+	border: 0;
+	background: var(--ll-hover);
+	color: var(--ll-ink);
+}
+
+/* the device filter: a text field inside a dropdown-styled box, kept on one row */
+#host_wrapper.ui-selectmenu-button {
+	display: inline-flex;
+	align-items: center;
+}
+
+#host_wrapper .ui-select-text {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+span#host_wrapper.ui-selectmenu-button.ui-button .ui-selectmenu-icon.ui-icon {
+	order: 2;
+	float: none;
+	flex: 0 0 auto;
+	margin-top: 0;
+}
+
+#host_wrapper input#host,
+#host_wrapper input#host:hover,
+#host_wrapper input#host:focus {
+	width: 100%;
+	height: 32px;
+	padding: 0 0 0 10px;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--ll-ink);
+	font-weight: 400;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after {
 		transition: none !important;

@@ -34,6 +34,161 @@ if (!/(?:^|; )CactiColorMode=dark(?:;|$)/.test(document.cookie)) {
 		'; max-age=31536000; SameSite=Lax' + (window.location.protocol === 'https:' ? '; Secure' : '');
 }
 
+/* Cacti 1.2.31 and earlier: these helpers moved from the themes into core
+ * layout.js after 1.2.31. layout.js loads before this file, so a copy is
+ * installed only when core has none. */
+if (typeof setMenuVisibility !== 'function') {
+	window.setMenuVisibility = function() {
+		var storage = Storages.localStorage;
+
+		// the section holding the selected page starts open
+		$('li.menuitem').each(function() {
+			if ($(this).find('a.selected').length === 0) {
+				$(this).find('ul').attr('aria-hidden', 'true').attr('aria-expanded', 'false').hide();
+				$(this).next('a').hide();
+			} else {
+				$(this).find('ul').attr('aria-hidden', 'false').attr('aria-expanded', 'true').show();
+				$(this).next('a').show();
+			}
+		});
+
+		$('#nav li:has(ul) a.active').off().on('click', function(event) {
+			event.preventDefault();
+
+			var id = $(this).closest('.menuitem').attr('id');
+
+			if ($(this).next().is(':visible')) {
+				$(this).next('ul').attr('aria-hidden', 'true').attr('aria-expanded', 'false');
+				$(this).next().slideUp({ duration: 200, easing: 'swing' });
+				storage.set(id, 'collapsed');
+			} else {
+				$(this).next('ul').attr('aria-hidden', 'false').attr('aria-expanded', 'true');
+				$(this).next().slideToggle({ duration: 200, easing: 'swing' });
+				storage.set(id, $(this).next().is(':visible') ? 'active' : 'collapsed');
+			}
+
+			$('li.menuitem').not('#' + id).each(function() {
+				$(this).find('ul').attr('aria-hidden', 'true').attr('aria-expanded', 'false').slideUp({ duration: 200, easing: 'swing' });
+				storage.set($(this).attr('id'), 'collapsed');
+			});
+		});
+	};
+}
+
+if (typeof addFilterSearchIcons !== 'function') {
+	window.addFilterSearchIcons = function() {
+		$('input[id="filter"], input[id="filterd"], input[id="rfilter"]').filter(':visible').each(function() {
+			var input = $(this);
+
+			if (input.next('i.fa-search.filter').length === 0) {
+				input.after($('<i>').addClass('fa fa-search filter'));
+				input.attr('autocomplete', 'off').attr('placeholder', this.id === 'rfilter' ? searchRFilter : searchFilter);
+				input.parent('td').css('white-space', 'nowrap');
+			}
+		});
+	};
+}
+
+if (typeof setImportFields !== 'function') {
+	window.setImportFields = function() {
+		$('.import_label').button();
+		$('.import_button').change(function() {
+			$('.import_text').text(this.value);
+		});
+		$('.import_text').text(noFileSelected);
+	};
+}
+
+if (typeof setHostAutocomplete !== 'function') {
+	window.setHostAutocomplete = function() {
+		var hostTimer = false;
+		var clickTimeout = false;
+		var hostOpen = false;
+
+		$('#host').off().autocomplete({
+			source: basename($(location).attr('pathname')) + '?action=ajax_hosts',
+			autoFocus: true,
+			minLength: 0,
+			select: function(event, ui) {
+				$('#host_id').val(ui.item.id);
+
+				var callBack = $('#call_back').val();
+
+				if (typeof callBack === 'string' && callBack !== 'undefined') {
+					if (callBack.indexOf('applyFilter') >= 0) {
+						applyFilter();
+					} else if (callBack.indexOf('applyGraphFilter') >= 0) {
+						applyGraphFilter();
+					}
+				} else if (typeof applyGraphFilter === 'function') {
+					applyGraphFilter();
+				} else {
+					applyFilter();
+				}
+			}
+		}).addClass('ui-state-default ui-selectmenu-text').css('border', 'none').css('background-color', 'transparent');
+
+		$('#host_click').css('z-index', '4');
+		$('#host_wrapper').off().dblclick(function() {
+			hostOpen = false;
+			clearTimeout(hostTimer);
+			clearTimeout(clickTimeout);
+			$('#host').autocomplete('close').select();
+		}).click(function() {
+			if (hostOpen) {
+				$('#host').autocomplete('close');
+				clearTimeout(hostTimer);
+				hostOpen = false;
+			} else {
+				clickTimeout = setTimeout(function() {
+					$('#host').autocomplete('search', '');
+					clearTimeout(hostTimer);
+					hostOpen = true;
+				}, 200);
+			}
+
+			$('#host').select();
+		}).on('mouseenter', function() {
+			$(this).addClass('ui-state-hover');
+			$('input#host').addClass('ui-state-hover');
+		}).on('mouseleave', function() {
+			$(this).removeClass('ui-state-hover');
+			$('#host').removeClass('ui-state-hover');
+			hostTimer = setTimeout(function() { $('#host').autocomplete('close'); }, 800);
+			hostOpen = false;
+		});
+
+		$('#host').autocomplete('widget').off('mouseenter mouseleave').on('mouseenter', function() {
+			clearTimeout(hostTimer);
+		}).on('mouseleave', function() {
+			hostTimer = setTimeout(function() { $('#host').autocomplete('close'); }, 800);
+			$(this).removeClass('ui-state-hover');
+			$('input#host').removeClass('ui-state-hover');
+		});
+	};
+}
+
+if (typeof cactiIsSameOriginUrl !== 'function') {
+	window.cactiIsSameOriginUrl = function(href) {
+		try {
+			return new URL(href, window.location.href).origin === window.location.origin;
+		} catch (error) {
+			return false;
+		}
+	};
+}
+
+// labels from core's ajax lists are escaped with htmlspecialchars(ENT_QUOTES)
+if (typeof decodeHtmlEntities !== 'function') {
+	window.decodeHtmlEntities = function(text) {
+		var entities = { amp: '&', lt: '<', gt: '>', quot: '"', '#039': '\'', '#39': '\'', apos: '\'' };
+
+		return String(text).replace(/&(amp|lt|gt|quot|#0?39|apos);/g, function(match, name) {
+			return entities[name];
+		});
+	};
+}
+
 /* Compact Mode (the default) folds the console menu to an icon rail whose
  * sections open as flyouts. The toggle uses core's Standard/Compact Mode strings,
  * which 1.2.x defines for JS but does not use, so its label is translated. */
@@ -657,6 +812,9 @@ function linklightJumpField() {
 	var bar = $('#breadCrumbBar');
 	var graphsLabel = $('#tab-graphs').text().trim();
 
+	// note the Devices page on every console page, for searches made on pages without the menu
+	linklightJumpEditPage();
+
 	// devices are searched through the graph view; without it there is nothing to offer
 	if (!bar.length || bar.children('.llJump').length || graphsLabel === '') {
 		return;
@@ -810,6 +968,31 @@ function themeReady() {
 		return $(this).prop('multiple') === true;
 	}).addClass('ui-state-default ui-corner-all');
 
+	// Cacti 1.2.31 and earlier have no select2: single selects get jQuery UI's selectmenu as before
+	if (typeof $.fn.select2 !== 'function') {
+		$('select').not('.colordropdown').filter(function() {
+			return $(this).prop('multiple') !== true;
+		}).each(function() {
+			$(this).selectmenu({
+				open: function() {
+					var instance = $(this).selectmenu('instance');
+					instance.menuInstance.focus(null, instance._getSelectedItem());
+				},
+				change: function(event, ui) {
+					$(this).val(ui.item.value).change();
+				},
+				position: {
+					my: 'left top',
+					at: 'left bottom',
+					collision: 'flip'
+				},
+				width: 'auto'
+			});
+
+			$(this).selectmenu('menuWidget').css('max-height', '250px');
+		});
+	}
+
 	$('#drp_action').change(function() {
 		if ($(this).val() != '0') {
 			$('#submit').button('enable');
@@ -826,6 +1009,10 @@ function themeReady() {
 		case '7':
 		case '8':
 			$('#alpha').prop('disabled', false);
+
+			if ($('#alpha').selectmenu('instance')) {
+				$('#alpha').selectmenu('enable');
+			}
 		}
 	});
 
