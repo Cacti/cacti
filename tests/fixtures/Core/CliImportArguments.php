@@ -126,6 +126,10 @@ switch ($mode) {
 
 		check(($GLOBALS['cli_display_call'] ?? null) === ['web' => false, 'preview' => true], 'A preview is printed as command line output, not web output');
 
+		$locals = \cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, '~\n(\t\$filename +=.*?\n\t\$profile_id +=[^\n]*;)~s');
+
+		check($locals['preview_only'] === false, 'The preview flag starts as a bool, as import_display_results() requires');
+
 		break;
 	case 'template-import-failure':
 		$block = '~\n(\t\t\t\$debug_data = import_xml_data\(.*?\n\t\t\timport_display_results\([^\n]*;)~s';
