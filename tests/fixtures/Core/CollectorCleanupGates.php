@@ -170,6 +170,11 @@ if ($mode === 'collector' || $mode === 'sync-denied') {
 		return $items;
 	}
 
+	// poller_stored_dbpass() reads the stored password when the form leaves the field blank
+	function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+		return 'stored-secret';
+	}
+
 	function db_fetch_row_prepared(string $sql, array $params) : array {
 		check($GLOBALS['mode'] !== 'sync-denied', 'A refused synchronization read a collector');
 
@@ -209,7 +214,10 @@ if ($mode === 'collector' || $mode === 'sync-denied') {
 	function csrf_require_post() : void {
 	}
 
-	foreach (['form_save', 'form_actions', 'poller_edit'] as $function) {
+	// form_save() reads the database password through the real helper, so a blank field keeps the stored one
+	\cacti_fixture_source_function($root . '/lib/html_form.php', 'form_secret_value', __NAMESPACE__);
+
+	foreach (['form_save', 'form_actions', 'poller_edit', 'poller_stored_dbpass'] as $function) {
 		\cacti_fixture_source_function($root . '/pollers.php', $function, __NAMESPACE__);
 	}
 }
