@@ -12,19 +12,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-function extractFunction(source, name) {
-	const start = source.indexOf(`function ${name}(`);
-	assert.notEqual(start, -1, `${name}() must exist`);
-	const bodyStart = source.indexOf('{', start);
-	let depth = 0;
-
-	for (let offset = bodyStart; offset < source.length; offset++) {
-		if (source[offset] === '{') depth++;
-		if (source[offset] === '}' && --depth === 0) return source.slice(start, offset + 1);
-	}
-
-	throw new Error(`Unable to extract ${name}()`);
-}
+const {extractFunction} = require('./helpers/extract_function');
 
 const source = fs.readFileSync(path.join(__dirname, '..', '..', 'include', 'layout.js'), 'utf8');
 const context = {
