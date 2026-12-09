@@ -956,6 +956,10 @@ msgid "Confirm your identity to change your 2FA settings."
 msgstr ""
 
 #: auth_profile.php
+msgid "Authenticator Code"
+msgstr ""
+
+#: auth_profile.php
 msgid "Confirm"
 msgstr ""
 
