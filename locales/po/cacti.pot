@@ -23155,6 +23155,11 @@ msgstr ""
 msgid "Setting '%s': %s"
 msgstr ""
 
+#: settings.php
+#, php-format
+msgid "Setting '%s': The log file path must not contain control characters, quotes or angle brackets."
+msgstr ""
+
 #: sites.php
 msgid "Site Information"
 msgstr ""
