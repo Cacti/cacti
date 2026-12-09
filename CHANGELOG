@@ -2,6 +2,7 @@ Cacti CHANGELOG
 
 Backported changes
 -security#9101: Hide unpublished trees from the tree content pane as well as the navigation
+-security#9390: Bind the values in the Data Collector duplicate host check, accept only interface names on IPv6 addresses as zone indexes, and require the Settings permission to change, test or Full Sync a Remote Data Collector database connection
 -issue#4311: Resolve the DEF names in an aggregate graph CDEF against each member graph instead of numbering them across all members
 -issue#5454: List each orphaned graph once, including graphs whose graph item refers to a missing data source
 -issue#7212: Address a few small memory leaks in realtime graphing
@@ -23,6 +24,7 @@ Backported changes
 -issue#9150: Process a login that arrives without the session cookie instead of refusing it with a 403
 -issue#9155: Let only one process register a task: convert the processes table to InnoDB with a unique task key when a process registers, and remove rows for processes that are no longer running
 -issue#9185: Use single-statement MySQL connections and retain tree and data-query ordering
+-issue#9236: Check short Data Collector hostnames and IPv6 zone addresses for duplicates correctly, name the database host in its duplicate message, match wildcards in it literally, and report a zoned IPv6 address on a missing interface as down in TCP and UDP ping (#9390)
 -issue#9262: remove_device.php lists every device that shares an exact description or IP and asks for --id instead of removing only one
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
 -issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
