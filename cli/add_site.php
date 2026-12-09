@@ -397,9 +397,6 @@ function mapDevices(int $siteId, bool $doMap) : void {
 /**
  * doDeviceMap(): updates the host.site_id entry
  *
- * @param int $deviceId
- * @param int $siteId
- *
  * @return bool - true if successful
  */
 function doDeviceMap(int $deviceId, int $siteId) : bool {
@@ -418,12 +415,6 @@ function doDeviceMap(int $deviceId, int $siteId) : bool {
  * geocodeAddress(): Use Google Geocode API to turn addresses into GPS coordinates
  *
  * Requires an API key, which must be provided with the --geocode-api-key parameter
- *
- * @param string $siteAddr1
- * @param string $siteAddr2
- * @param string $siteCity
- * @param string $siteZip
- * @param string $siteCountry
  *
  * @return array - The geocodeAddress location
  */

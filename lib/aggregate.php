@@ -418,7 +418,6 @@ function aggregate_error_handler(int $errno, string $errmsg, string $filename, i
  * @param string $field       The field name that contains the target id
  * @param string $table_name  The table name that contains the target id
  * @param string $group_query An SQL 'where' clause to limit the query
- * @param string $key_field
  *
  * @return int The next available sequence id
  */
@@ -750,7 +749,6 @@ function aggregate_cdef_make0() : int {
  * Check whether an aggregate item has a usable CDEF expression.
  *
  * @param array<int,array{id:mixed,name:mixed,cdef_text:?string}> $cdefs
- * @param int                                                     $cdef_id
  *
  * @return string|null A usable expression, or null when totalling must skip the item
  */

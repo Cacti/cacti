@@ -179,8 +179,6 @@ function registry_seed() : ProcessRegistryPDO {
  * @param int $pid     The pid to record.
  * @param int $age     How many seconds ago the process started.
  * @param int $timeout The registered timeout.
- *
- * @return void
  */
 function registry_register(PDO $conn, int $pid, int $age, int $timeout = 300) : void {
 	/* A timed-out row is the one the registry signals, so letting a test point

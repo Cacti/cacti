@@ -5,60 +5,70 @@ namespace Cacti\Tests\Helpers;
 
 /** Source contracts ignore formatting, while retaining token kinds and literals. */
 final class PhpSource {
-	/** @return array{source: string, line: int} */
-	public static function functionDefinition(string $source, string $function) : array {
-		$tokens = token_get_all($source);
-		$offset = 0;
+	/** @return array{code: string, line: int} */
+	public static function functionDefinition(string $source, string $name): array {
+		$tokens  = \PhpToken::tokenize($source, TOKEN_PARSE);
+		$matches = [];
 
 		foreach ($tokens as $index => $token) {
-			$text = is_array($token) ? $token[1] : $token;
+			if ($token->id !== T_FUNCTION) {
+				continue;
+			}
+			$next = $index + 1;
 
-			if (is_array($token) && $token[0] === T_FUNCTION) {
-				$next = $index + 1;
+			while (isset($tokens[$next]) && ($tokens[$next]->isIgnorable() || $tokens[$next]->text === '&')) {
+				$next++;
+			}
 
-				while (isset($tokens[$next])) {
-					$part     = $tokens[$next];
-					$partText = is_array($part) ? $part[1] : $part;
+			if (!isset($tokens[$next]) || $tokens[$next]->id !== T_STRING || $tokens[$next]->text !== $name) {
+				continue;
+			}
+			$parentheses = 0;
+			$body        = null;
 
-					if ((is_array($part) && in_array($part[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) || $partText === '&') {
-						$next++;
+			for ($next++; isset($tokens[$next]); $next++) {
+				$text = $tokens[$next]->text;
 
-						continue;
-					}
+				if ($text === '(') {
+					$parentheses++;
+				} elseif ($text === ')') {
+					$parentheses--;
+				} elseif ($text === '{' && $parentheses === 0) {
+					$body = $next;
 
 					break;
-				}
-
-				if (isset($tokens[$next]) && is_array($tokens[$next]) && $tokens[$next][0] === T_STRING && strcasecmp($tokens[$next][1], $function) === 0) {
-					$end    = $offset;
-					$depth  = 0;
-					$opened = false;
-
-					for ($cursor = $index, $length = count($tokens); $cursor < $length; $cursor++) {
-						$part = $tokens[$cursor];
-						$end += strlen(is_array($part) ? $part[1] : $part);
-
-						if ($part === '{' || (is_array($part) && in_array($part[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true))) {
-							$depth++;
-							$opened = true;
-						} elseif ($part === '}' && $opened) {
-							$depth--;
-
-							if ($depth === 0) {
-								return ['source' => substr($source, $offset, $end - $offset), 'line' => $token[2]];
-							}
-						} elseif ($part === ';' && !$opened) {
-							break;
-						}
-					}
-
-					throw new \RuntimeException('Incomplete source function ' . $function);
+				} elseif ($text === ';' && $parentheses === 0) {
+					break;
 				}
 			}
-			$offset += strlen($text);
+
+			if ($body === null) {
+				throw new \RuntimeException('Function has no executable body: ' . $name);
+			}
+			$depth = 0;
+
+			for ($next = $body; isset($tokens[$next]); $next++) {
+				$current = $tokens[$next];
+
+				if ($current->text === '{' || $current->id === T_CURLY_OPEN || $current->id === T_DOLLAR_OPEN_CURLY_BRACES) {
+					$depth++;
+				} elseif ($current->text === '}') {
+					$depth--;
+
+					if ($depth === 0) {
+						$matches[] = ['code' => substr($source, $token->pos, $current->pos + 1 - $token->pos), 'line' => $token->line];
+
+						break;
+					}
+				}
+			}
 		}
 
-		throw new \RuntimeException('Cannot locate source function ' . $function);
+		if (count($matches) !== 1) {
+			throw new \RuntimeException('Expected one source function ' . $name . ', found ' . count($matches));
+		}
+
+		return $matches[0];
 	}
 
 	public static function normalizeWhitespace(string $source) : string {

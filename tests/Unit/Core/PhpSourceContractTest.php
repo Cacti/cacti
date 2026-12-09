@@ -34,42 +34,41 @@ test('PHP whitespace normalization preserves literal contents and removes commen
 	expect($normalized)->toContain('db_qstr( $value );');
 });
 
-test('PHP function extraction preserves multiline signatures nested bodies and source lines', function () {
-	$source = <<<'SOURCE'
-<?php
-// A misleading declaration: function selected() { }
-$message = 'function selected() { }';
-$ignored = function () { return '}'; };
-
-    function selected(
-        string $name,
-        object $object,
-    ): string {
-        $nested = static function () {
-            return ['brace' => '}'];
-        };
-        if ($name !== '') {
-            return "{$object->value} ${name}";
-        }
-        return $nested()['brace'];
-    }
-function following() { return 'excluded'; }
+test('function extraction preserves multiline signatures, nested closures, literals and source lines', function () {
+	$definition = <<<'SOURCE'
+function &fixture(
+    string $value = '} comment-like // text'
+): mixed {
+    $closure = function () use ($value) { return "value {$value}"; };
+    /* } is not a closing token */
+    $result = $closure();
+    return $result;
+}
 SOURCE;
-	$definition = PhpSource::functionDefinition($source, 'selected');
-	expect($definition['line'])->toBe(6)
-		->and($definition['source'])->toStartWith("function selected(\n")
-		->and($definition['source'])->toEndWith("\n    }")
-		->and($definition['source'])->toContain('static function ()', '"{$object->value} ${name}"')
-		->and($definition['source'])->not->toContain('function following');
+	$source = "<?php\n\n" . $definition . "\nfunction unrelated() { return null; }";
+	expect(PhpSource::functionDefinition($source, 'fixture'))->toBe(['code' => $definition, 'line' => 3]);
 });
 
-test('PHP function extraction supports reference returns and rejects missing or incomplete declarations', function () {
-	$source = '<?php function & selected (array &$values): array { return $values; }';
-	expect(PhpSource::functionDefinition($source, 'selected'))->toBe(['source' => substr($source, 6), 'line' => 1]);
-	expect(fn () => PhpSource::functionDefinition('<?php // function missing() {}', 'missing'))
-		->toThrow(RuntimeException::class, 'Cannot locate source function missing');
-	expect(fn () => PhpSource::functionDefinition('<?php function broken() { if (true) { }', 'broken'))
-		->toThrow(RuntimeException::class, 'Incomplete source function broken');
+test('function extraction rejects absent or ambiguous definitions', function () {
+	expect(fn () => PhpSource::functionDefinition('<?php function present() {}', 'absent'))->toThrow(RuntimeException::class)
+		->and(fn () => PhpSource::functionDefinition('<?php namespace A { function same() {} } namespace B { function same() {} }', 'same'))->toThrow(RuntimeException::class)
+		->and(fn () => PhpSource::functionDefinition('<?php function broken( {', 'broken'))->toThrow(ParseError::class);
+});
+
+test('source slices execute unchanged function bodies at their original line numbers', function () {
+	require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+	$path = tempnam(sys_get_temp_dir(), 'cacti-extraction-test-');
+
+	try {
+		file_put_contents($path, "<?php\n\nfunction line_marker(): array {\nreturn [__LINE__, 'literal }'];\n}\n");
+		cacti_fixture_source_function($path, 'line_marker', 'CactiExtractionContract');
+		expect(CactiExtractionContract\line_marker())->toBe([4, 'literal }']);
+		$temporary = array_search(realpath($path), $GLOBALS['cacti_fixture_source_map'], true);
+		expect($temporary)->toBeString()->and(file_exists($temporary))->toBeFalse();
+		unset($GLOBALS['cacti_fixture_source_map'][$temporary]);
+	} finally {
+		unlink($path);
+	}
 });
 
 test('PHP source helpers load standalone without Pest expectation registration', function () {
@@ -81,5 +80,5 @@ test('PHP source helpers load standalone without Pest expectation registration',
 	fclose($pipes[1]);
 	fclose($pipes[2]);
 	expect(proc_close($process))->toBe(0)->and($errors)->toBe('')
-		->and(json_decode($output, true))->toBe(['source' => 'function standalone() {}', 'line' => 1]);
+		->and(json_decode($output, true))->toBe(['code' => 'function standalone() {}', 'line' => 1]);
 });

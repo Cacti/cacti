@@ -78,8 +78,6 @@ function db_execute_prepared(string $sql, array $params = []) : bool {
  * Task cleanup double.
  *
  * @param int $network_id The network.
- *
- * @return void
  */
 function clearAllTasks(int $network_id) : void {
 	$GLOBALS['cacti_entry_probe']['calls'][] = ['clear', $network_id];
@@ -89,8 +87,6 @@ function clearAllTasks(int $network_id) : void {
  * Schema double recording index requests.
  *
  * @param mixed ...$args The db_install_add_key() arguments.
- *
- * @return void
  */
 function db_install_add_key(...$args) : void {
 	$GLOBALS['cacti_entry_probe']['calls'][] = ['add_key', $args];

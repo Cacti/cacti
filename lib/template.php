@@ -738,8 +738,6 @@ function update_graph_data_source_output_type(int $local_graph_id, int $output_t
  * Data Template Data Fields
  * Graph Template Fields
  *
- * @param int $graph_template_id
- *
  * @return bool override allowed
  */
 function graph_template_has_override(int $graph_template_id) : bool {

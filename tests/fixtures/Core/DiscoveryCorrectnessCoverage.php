@@ -82,7 +82,7 @@ function load_at_line(string $file, string $prefix, string $code, int $line, str
  */
 function load_function(string $file, string $function) : void {
 	$definition = PhpSource::functionDefinition(file_get_contents($file), $function);
-	load_at_line($file, '', $definition['source'], $definition['line']);
+	load_at_line($file, '', $definition['code'], $definition['line']);
 }
 
 /**

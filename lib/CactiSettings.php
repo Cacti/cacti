@@ -122,8 +122,6 @@ class CactiSettings {
 	 * flat form. The settings array in global_settings.php is grouped by tab,
 	 * but callers may pass a single tab's slice instead. Both work.
 	 *
-	 * @param array $definitions
-	 *
 	 * @return array
 	 */
 	private static function flatten_definitions(array $definitions) : array {

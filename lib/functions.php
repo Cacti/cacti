@@ -334,7 +334,6 @@ function read_default_graph_config_option(string $config_name) : string {
  * @param string $config_name The name of the configuration setting as
  *                            specified $settings_user array in
  *                            'include/global_settings.php'
- * @param bool   $force
  *
  * @return string The default value of the configuration option
  */
@@ -536,6 +535,86 @@ function read_default_user_setting(string $config_name) : string {
 }
 
 /**
+ * Returns the value of a User Setting from the User Groups of a User.
+ *
+ * A User Group's User Settings apply only to a User who may not keep custom User
+ * Settings, that is when 'Allow this User to Keep Custom Graph Settings' is unchecked on
+ * the User and 'Allow Users of this Group to keep custom User Settings' is unchecked on
+ * every enabled User Group they belong to. Disabled User Groups are ignored. When more
+ * than one User Group sets the value, the User Group with the lowest id whose value is
+ * valid applies.
+ *
+ * @param string $config_name The name of the User Setting.
+ * @param int    $user_id     The User to resolve the value for.
+ *
+ * @return string|false The User Group value, or false when no User Group value applies.
+ */
+function read_user_group_setting(string $config_name, mixed $user_id) : string|false {
+	static $custom_settings = [];
+
+	$user_id = (int) $user_id;
+
+	if ($user_id <= 0 || !db_table_exists('settings_user_group')) {
+		return false;
+	}
+
+	if (!isset($custom_settings[$user_id])) {
+		$custom_settings[$user_id] = (bool) db_fetch_cell_prepared("SELECT COUNT(*)
+			FROM user_auth AS ua
+			LEFT JOIN user_auth_group_members AS uagm
+			ON uagm.user_id = ua.id
+			LEFT JOIN user_auth_group AS uag
+			ON uag.id = uagm.group_id
+			AND uag.enabled = 'on'
+			WHERE ua.id = ?
+			AND (ua.graph_settings = 'on' OR uag.graph_settings = 'on')",
+			[$user_id]);
+	}
+
+	if ($custom_settings[$user_id]) {
+		return false;
+	}
+
+	$values = db_fetch_assoc_prepared("SELECT sug.value
+		FROM settings_user_group AS sug
+		INNER JOIN user_auth_group AS uag
+		ON uag.id = sug.group_id
+		INNER JOIN user_auth_group_members AS uagm
+		ON uagm.group_id = uag.id
+		WHERE uagm.user_id = ?
+		AND uag.enabled = 'on'
+		AND sug.name = ?
+		ORDER BY uag.id",
+		[$user_id, $config_name]);
+
+	if (!cacti_sizeof($values)) {
+		return false;
+	}
+
+	require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
+
+	$field = cacti_user_setting_field($config_name);
+
+	// a group value must pass the checks a user's own value passes, so an invalid one gives way to the next group
+	foreach ($values as $value) {
+		if ($field !== null) {
+			$valid = cacti_validate_user_setting_value($config_name, $value['value'], $field);
+		} elseif ($config_name === 'user_language' && !isset($GLOBALS['settings_user'])) {
+			// the language is read before the settings are defined, so check it against the known locales instead
+			$valid = isset($GLOBALS['lang2locale'][$value['value']]) ? $value['value'] : false;
+		} else {
+			return false;
+		}
+
+		if ($valid !== false) {
+			return $valid;
+		}
+	}
+
+	return false;
+}
+
+/**
  * Finds the current value of a users configuration setting
  *
  * @param string $config_name The name of the configuration setting as
@@ -568,9 +647,11 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 	// but once we know we have one, assume we always
 	// will
 	if (!isset($user_config_array[$config_name])) {
-		$db_setting = false;
+		$db_setting = read_user_group_setting($config_name, $effective_uid);
 
-		if (db_table_exists('settings_user')) {
+		if ($db_setting !== false) {
+			$db_setting = ['value' => $db_setting];
+		} elseif (db_table_exists('settings_user')) {
 			$db_setting = db_fetch_row_prepared('SELECT value
 				FROM settings_user
 				WHERE name = ?
@@ -1027,12 +1108,16 @@ function get_selected_theme() : string {
 
 	// figure out user defined theme
 	if (isset($_SESSION[SESS_USER_ID])) {
-		// fetch user defined theme
-		$user_theme = db_fetch_cell_prepared("SELECT value
-			FROM settings_user
-			WHERE name='selected_theme'
-			AND user_id = ?",
-			[$_SESSION[SESS_USER_ID]], '', false);
+		// fetch user defined theme, or the User Group theme for a User who may not keep their own
+		$user_theme = read_user_group_setting('selected_theme', $_SESSION[SESS_USER_ID]);
+
+		if ($user_theme === false) {
+			$user_theme = db_fetch_cell_prepared("SELECT value
+				FROM settings_user
+				WHERE name='selected_theme'
+				AND user_id = ?",
+				[$_SESSION[SESS_USER_ID]], '', false);
+		}
 
 		// user has a theme
 		if (!empty($user_theme)) {
@@ -1115,10 +1200,24 @@ function cacti_validate_theme(string $requested) : string {
 }
 
 /**
- * Returns true if a theme is valid
+ * Store a theme requested through the newtheme request variable in the
+ * session, reduced to an installed theme name.
  *
- * @param mixed $theme
- * @param int   $set_user
+ * include/global.php calls this once per web request. A non-string value
+ * (newtheme[]) validates like an empty request, so the session receives the
+ * default theme rather than an array or a path.
+ *
+ * @return void
+ */
+function cacti_apply_newtheme_request() : void {
+	if (isrv('newtheme')) {
+		$newtheme                   = gnrv('newtheme');
+		$_SESSION['selected_theme'] = cacti_validate_theme(is_string($newtheme) ? $newtheme : '');
+	}
+}
+
+/**
+ * Returns true if a theme is valid
  *
  * @return bool
  */
@@ -1219,9 +1318,6 @@ function form_input_validate(mixed $field_value, string $field_name, string $reg
 /**
  * check_changed - determines if a request variable has changed between page loads
  *
- * @param mixed  $request
- * @param string $session
- *
  * @return int true if the value changed between loads
  */
 function check_changed(mixed $request, string $session) : int {
@@ -1253,8 +1349,6 @@ function is_error_message() : bool {
 /**
  * Get the level for the current message
  *
- * @param array $current_message
- *
  * @return int
  */
 function get_message_level(array $current_message) : int {
@@ -1280,8 +1374,6 @@ function get_message_level(array $current_message) : int {
 
 /**
  * Get the title for the current message
- *
- * @param array $current_message
  *
  * @return mixed
  */
@@ -1650,8 +1742,6 @@ function clear_messages() : bool {
 
 /**
  * kill_session_var - kills a session variable using unset()
- *
- * @param string $var_name
  *
  * @return void
  */
@@ -2141,10 +2231,7 @@ function tail_file(string $file_name, int $line_cnt, mixed $message_type = -1, m
 /**
  * determine_display_log_entry - function to determine if we display the line
  *
- * @param int    $message_type
- * @param string $line
- * @param string $filter       Search pattern or literal text
- * @param bool   $matches
+ * @param string $filter Search pattern or literal text
  *
  * @return mixed Should the entry be displayed
  */
@@ -2622,8 +2709,6 @@ function is_mac_address(string $result) : mixed {
  * WARNING: The passed parameter may be altered by
  * this function
  *
- * @param string $result
- *
  * @return bool
  */
 function is_hex_string(string &$result) : bool {
@@ -2796,11 +2881,8 @@ function dsv_log(string $message, mixed $data = null, int $level = POLLER_VERBOS
  * function is used by automation to prevent the creation of graphs
  * that will never generate data.
  *
- * @param int    $graph_template_id The Graph Template to test
- * @param int    $host_id           The Host to test
- * @param int    $snmp_query_id
- * @param string $snmp_index
- * @param array  $values
+ * @param int $graph_template_id The Graph Template to test
+ * @param int $host_id           The Host to test
  *
  * @return bool true or false
  */
@@ -2847,7 +2929,6 @@ function test_data_sources(int $graph_template_id, int $host_id, int $snmp_query
  * @param int    $host_id          The Host to test
  * @param int    $snmp_query_id    The data query id
  * @param string $snmp_index       The data query index
- * @param array  $suggested_vals
  *
  * @return bool - true or false
  */
@@ -4110,8 +4191,6 @@ function get_data_source_title(int $local_data_id) : string {
  * includes all titles found durng previous calls to
  * this function in addition to those passed
  *
- * @param array $local_data_ids
- *
  * @return array
  */
 function get_data_source_titles(array $local_data_ids) : array {
@@ -4432,8 +4511,6 @@ function generate_graph_best_cf(mixed $local_data_id, mixed $requested_cf) : str
 
 /**
  * get_rrd_cfs - reads the RRDfile and gets the RRAs stored in it.
- *
- * @param int $local_data_id
  *
  * @return array array of the CF functions
  */
@@ -5032,8 +5109,6 @@ function get_web_browser() : string {
 
 /**
  * draw_login_status - provides a consistent login status page for all pages that use it
- *
- * @param bool $using_guest_account
  *
  * @return void
  */
@@ -6260,9 +6335,12 @@ function sanitize_cdef(string $cdef) : string {
 /**
  * verifies all selected items are numeric to guard against injection
  *
+ * The input must be exactly the serialization of a list: trailing bytes after
+ * the array and non-sequential keys are rejected.
+ *
  * @param mixed $items An array of serialized items from a post
  *
- * @return mixed The sanitized selected items array
+ * @return mixed The sanitized selected items array, or false when invalid
  */
 function sanitize_unserialize_selected_items(mixed $items) : mixed {
 	$return_items = false;
@@ -6274,7 +6352,9 @@ function sanitize_unserialize_selected_items(mixed $items) : mixed {
 		if (preg_match('/^a:[0-9]+:{/', $unstripped) && !preg_match('/(^|;|{|})O:\+?[0-9]+:"/', $unstripped)) {
 			$items = unserialize($unstripped, ['allowed_classes' => false]);
 
-			if (is_array($items)) {
+			/* Deserialization ignores bytes after the array, so require the
+			 * canonical round trip; callers index the result 0..n-1 */
+			if (is_array($items) && array_is_list($items) && serialize($items) === $unstripped) {
 				$return_items = $items;
 
 				foreach ($items as $item) {
@@ -6390,12 +6470,20 @@ function cacti_escapeshellarg(string $string, bool $quote = true) : string {
 		 * on windows, command injection requires to close any open quotation first
 		 * so we have to escape any quotation here
 		 */
+		/* cmd.exe toggles quoting on every double quote, with or without a
+		 * preceding backslash, so embedded quotes are removed before the
+		 * argument is wrapped. */
 		if (substr_count($string, CACTI_ESCAPE_CHARACTER)) {
-			$string = str_replace(CACTI_ESCAPE_CHARACTER, '\\' . CACTI_ESCAPE_CHARACTER, $string);
+			$string = str_replace(CACTI_ESCAPE_CHARACTER, '', $string);
 		}
 
 		// ... before we add our own quotation
 		if ($quote) {
+			/* A trailing backslash must not escape the closing quote in the
+			 * child's Windows argument parser. */
+			$trailing = strlen($string) - strlen(rtrim($string, '\\'));
+			$string .= str_repeat('\\', $trailing);
+
 			return CACTI_ESCAPE_CHARACTER . $string . CACTI_ESCAPE_CHARACTER;
 		} else {
 			return $string;
@@ -8604,8 +8692,6 @@ function get_default_contextoption(mixed $timeout = false, string $peer_name = '
  * repair_system_data_input_methods - This utility will repair
  * system data input methods when they are detected on the system
  *
- * @param string $step
- *
  * @return void
  */
 function repair_system_data_input_methods(string $step = 'import') : void {
@@ -9004,8 +9090,6 @@ function format_cacti_version_text(string $version) : string {
  *
  * @deprecated 1.3
  *
- * @param bool $force
- *
  * @return string The string version
  */
 function get_cacti_version(bool $force = false) : string {
@@ -9017,8 +9101,6 @@ function get_cacti_version(bool $force = false) : string {
 
 /**
  * get_cacti_db_version - Generic function to get the cacti version from the db
- *
- * @param bool $force
  *
  * @return string The string version
  */
@@ -9035,8 +9117,6 @@ function get_cacti_db_version(bool $force = false) : string {
 /**
  * get_cacti_db_version_raw - Generic function to get the cacti version from the db
  *
- * @param bool $force
- *
  * @return string The string version
  */
 function get_cacti_db_version_raw(bool $force = false) : string {
@@ -9052,9 +9132,6 @@ function get_cacti_db_version_raw(bool $force = false) : string {
 /**
  * get_cacti_version_text - Return the cacti version text including beta moniker
  *
- * @param bool   $include_version
- * @param string $version
- *
  * @return string The string version
  */
 function get_cacti_version_text(bool $include_version = true, string $version = CACTI_VERSION_FULL) : string {
@@ -9069,9 +9146,6 @@ function get_cacti_version_text(bool $include_version = true, string $version = 
 
 /**
  * get_cacti_cli_version() {
- *
- * @param bool   $include_db
- * @param string $version
  *
  * @return string The version
  */
@@ -9089,10 +9163,6 @@ function get_cacti_cli_version(bool $include_db = true, string $version = CACTI_
 
 /**
  * cacti_version_compare - Compare Cacti version numbers
- *
- * @param string $version1
- * @param string $version2
- * @param string $operator
  *
  * @return bool The result of the comparison
  */
@@ -9382,9 +9452,6 @@ function char_to_dec(string $part) : int {
 /**
  * cacti_gethostinfo - obtains the dns information for a host
  *
- * @param string $hostname
- * @param mixed  $type
- *
  * @return mixed
  */
 function cacti_gethostinfo(string $hostname, mixed $type = DNS_ALL) : mixed {
@@ -9397,9 +9464,6 @@ function cacti_gethostinfo(string $hostname, mixed $type = DNS_ALL) : mixed {
 
 /**
  * cacti_gethostbyname - A ip/ipv6 replacement for php's gethostbyname function
- *
- * @param string $hostname
- * @param mixed  $type
  *
  * @return string The hostname
  */
@@ -9710,8 +9774,6 @@ function get_md5_include_icon(string $path, bool $async = false, string|null $th
 /**
  * Is the resource available to be written to?
  *
- * @param string $path
- *
  * @return bool
  */
 function is_resource_writable(string $path) : bool {
@@ -9798,9 +9860,6 @@ function recursive_chown(string $path, string|int $uid, string|int $gid) : bool 
  * Verifies that a theme exists.  If the theme does exist
  * return its name, otherwise returns the default theme.
  *
- * @param string|null $theme
- * @param string      $defaultTheme
- *
  * @return string
  */
 function get_validated_theme(string|null $theme, string $defaultTheme) : string {
@@ -9821,9 +9880,6 @@ function get_validated_theme(string|null $theme, string $defaultTheme) : string 
  * Verifies that a language exists.  If the language
  * does exist, returns its name, otherwise returns
  * the default language.
- *
- * @param string $language
- * @param string $defaultLanguage
  *
  * @return string
  */
@@ -10345,10 +10401,6 @@ function cacti_cookie_logout() : void {
 /**
  * cacti_cookie_session_set - Sets the cacti 'keep me logged in' cookie
  *
- * @param string $user
- * @param int    $realm
- * @param string $nssecret
- *
  * @return void
  */
 function cacti_cookie_session_set(string $user, int $realm, string $nssecret) : void {
@@ -10454,8 +10506,6 @@ function cacti_browser_zone_enabled() : bool {
  * cacti_time_zone_set - Given an offset in minutes, attempt
  * to set a PHP date.timezone.  There are some oddballs that
  * we have to accommodate.
- *
- * @param mixed $gmt_offset
  *
  * @return void
  */
@@ -10616,9 +10666,6 @@ function debounce_run_notification(mixed $id, int $frequency = 7200) : bool {
 
 /**
  * Return an array of sorted and unique IDs
- *
- * @param mixed $ids
- * @param bool  $shouldExplode
  *
  * @return array<int>
  */

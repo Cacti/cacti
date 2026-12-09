@@ -180,8 +180,6 @@ function sig_handler(int $signo) : void {
 /**
  * wait_for_start
  *
- * @param int $frequency
- *
  * @return int
  */
 function wait_for_start(int $frequency = -1) : int {
@@ -295,8 +293,6 @@ function get_options() : array {
 
 /**
  * debug
- *
- * @param string $string
  *
  * @return void
  */

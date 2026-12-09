@@ -10,17 +10,30 @@ require_once __DIR__ . '/PhpSource.php';
  * Only checked-in source may be passed; never request data or remote content.
  */
 function cacti_fixture_source_function(string $file, string $function, string $namespace) : void {
+	require_once __DIR__ . '/PhpSource.php';
 	$source = file_get_contents($file);
 
-	if ($source === false) {
+	if ($source === false || realpath($file) === false) {
 		throw new RuntimeException('Cannot read source file ' . $file);
 	}
 	$definition = \Cacti\Tests\Helpers\PhpSource::functionDefinition($source, $function);
-	$line       = $definition['line'];
-	$temporary  = tempnam(sys_get_temp_dir(), 'cacti-source-slice-');
+
+	if ($namespace !== '' && !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*$/D', $namespace)) {
+		throw new InvalidArgumentException('Invalid fixture namespace');
+	}
+	$temporary = tempnam(sys_get_temp_dir(), 'cacti-source-slice-');
+
+	if ($temporary === false) {
+		throw new RuntimeException('Cannot create source fixture');
+	}
 	// Global production code names these classes unqualified; keep them resolving in a fixture namespace.
-	$header     = '<?php ' . ($namespace !== '' ? 'namespace ' . $namespace . '; use \\RuntimeException; use \\Throwable;' : '');
-	file_put_contents($temporary, $header . str_repeat("\n", $line - 1) . $definition['source']);
+	$code = '<?php ' . ($namespace === '' ? '' : 'namespace ' . $namespace . '; use \\RuntimeException; use \\Throwable;') . str_repeat("\n", $definition['line'] - 1) . $definition['code'];
+
+	if (file_put_contents($temporary, $code) !== strlen($code)) {
+		unlink($temporary);
+
+		throw new RuntimeException('Cannot write complete source fixture');
+	}
 	$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath($file);
 
 	try {
