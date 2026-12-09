@@ -48,6 +48,36 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 function display_help() : void {
 }
 
+/**
+ * Stand-in for the importer that returns the result the current mode sets.
+ *
+ * @param string $xml_data        The template XML.
+ * @param bool   $import_as_new   Whether to import as new objects.
+ * @param int    $profile_id      The Data Source Profile id.
+ * @param bool   $remove_orphans  Whether to remove orphaned items.
+ * @param bool   $replace_svalues Whether to replace suggested values.
+ *
+ * @return array|false The configured import result.
+ */
+function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id,
+	bool $remove_orphans = false, bool $replace_svalues = false) : array|false {
+	return $GLOBALS['cli_import_result'];
+}
+
+/**
+ * Stand-in for the result printer that records how it was called.
+ *
+ * @param array $import_debug_info The import result.
+ * @param array $filestatus        The file status list.
+ * @param bool  $web               Whether the output is for the web page.
+ * @param bool  $preview           Whether the import was a preview.
+ *
+ * @return void
+ */
+function import_display_results(array $import_debug_info, array $filestatus, bool $web = false, bool $preview = false) : void {
+	$GLOBALS['cli_display_call'] = ['web' => $web, 'preview' => $preview];
+}
+
 $mode = $argv[1] ?? '';
 
 switch ($mode) {
@@ -78,6 +108,63 @@ switch ($mode) {
 		$output = (string) ob_get_clean();
 
 		check(str_contains($output, '(--bogus)'), 'The invalid argument is named');
+
+		break;
+	case 'template-import-result':
+		$block = '~\n(\t\t\t\$debug_data = import_xml_data\(.*?\n\t\t\timport_display_results\([^\n]*;)~s';
+
+		$GLOBALS['cli_import_result'] = ['graph_template' => []];
+		\cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, $block, [
+			'xml_data'        => '<cacti/>',
+			'id'              => 1,
+			'remove_orphans'  => false,
+			'replace_svalues' => false,
+			'preview_only'    => true,
+			'import_messages' => [],
+			'messages'        => [],
+		]);
+
+		check(($GLOBALS['cli_display_call'] ?? null) === ['web' => false, 'preview' => true], 'A preview is printed as command line output, not web output');
+
+		break;
+	case 'template-import-failure':
+		$block = '~\n(\t\t\t\$debug_data = import_xml_data\(.*?\n\t\t\timport_display_results\([^\n]*;)~s';
+
+		register_shutdown_function(static function () : void {
+			$output = (string) ob_get_clean();
+
+			// exit() here skips the slicer's own cleanup, so remove its temporary copies
+			foreach (array_keys($GLOBALS['cacti_fixture_source_map'] ?? []) as $temporary) {
+				if (is_file($temporary)) {
+					unlink($temporary);
+				}
+			}
+
+			check(!isset($GLOBALS['cli_display_call']), 'A refused import does not reach the result printer');
+			check(str_contains($output, 'ERROR: The Template import failed'), 'A refused import is reported');
+			check(str_contains($output, 'ERROR: XML parse error.'), 'The reason recorded by the importer is printed');
+			check(substr_count($output, 'ERROR:') === 2, 'Message codes without text are skipped');
+
+			print "PASS: template-import-failure\n";
+
+			// the command line script exits 1 here; the probe runner needs 0 once the checks pass
+			exit(0);
+		});
+
+		$GLOBALS['cli_import_result'] = false;
+
+		ob_start();
+		\cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, $block, [
+			'xml_data'        => '<cacti/>',
+			'id'              => 1,
+			'remove_orphans'  => false,
+			'replace_svalues' => false,
+			'preview_only'    => false,
+			'import_messages' => [7, 99],
+			'messages'        => [7 => ['message' => 'XML parse error.']],
+		]);
+
+		check(false, 'A refused import ends the run');
 
 		break;
 	case 'package-info':

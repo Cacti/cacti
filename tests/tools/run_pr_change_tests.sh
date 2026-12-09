@@ -117,7 +117,7 @@ for mode in profile-messages public-key-details template-import-result template-
 done
 run_probe PackageTemplateResults.php package-template-results
 run_probe PackageMissingFile.php package-missing-file
-for mode in template-profile package-info; do
+for mode in template-profile package-info template-import-result template-import-failure; do
 	run_probe CliImportArguments.php "cli-import-$mode" "$mode"
 done
 run_probe ImportExportLibraries.php import-export-libraries

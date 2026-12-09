@@ -79,6 +79,8 @@ test('command line import arguments are handled', function (string $mode) {
 })->with([
 	'template profile selection' => ['template-profile'],
 	'package information'        => ['package-info'],
+	'template import result'     => ['template-import-result'],
+	'template import failure'    => ['template-import-failure'],
 ]);
 
 test('the import and export libraries keep their results and encode what they report', function () {
