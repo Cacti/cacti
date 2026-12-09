@@ -110,7 +110,7 @@ jobs:
         composer install --working-dir=tests --no-interaction --prefer-dist
         (cd tests && vendor/bin/pest --bootstrap bootstrap-unit.php Unit/GraphProfileSecurityTest.php Unit/Core/CactiLogStdoutTest.php Unit/Security/Misc/FollowupSinkEscapingTest.php Unit/Security/Authorization/TreeContentPublishedTest.php Unit/Database/DbCloseForgetsConnectionTest.php Unit/Security/Auth/GraphPermissionDisplayTest.php Unit/UsersGroupsHardening1231Test.php)
         # one file per run: Pest 1 takes a single path
-        for test in Unit/Core/DeviceRemoveDataSourcesTest.php Unit/Core/LockedUserLoginTest.php Unit/Core/LoginRealmBindingTest.php Unit/Core/ReportRefusedRedirectTest.php Unit/Core/TemplateExportEncodingTest.php Unit/Ui/ColorSaveTest.php Unit/Ui/FormHandlerBindingTest.php Unit/Security/ReportBranchTreeZeroTest.php Unit/Security/Shell/PollerChildArgumentsTest.php Unit/Security/Shell/PollerCommandsChildLaunchTest.php Unit/Core/IpAddressZoneTest.php Unit/Security/Sql/CollectorDuplicateCheckBindingTest.php Unit/Core/PingZonedAddressTest.php; do
+        for test in Unit/Core/DeviceRemoveDataSourcesTest.php Unit/Core/LockedUserLoginTest.php Unit/Core/LoginRealmBindingTest.php Unit/Core/ReportRefusedRedirectTest.php Unit/Core/TemplateExportEncodingTest.php Unit/Ui/ColorSaveTest.php Unit/Ui/FormHandlerBindingTest.php Unit/Security/ReportBranchTreeZeroTest.php Unit/Security/Shell/PollerChildArgumentsTest.php Unit/Security/Shell/PollerCommandsChildLaunchTest.php Unit/Core/IpAddressZoneTest.php Unit/Security/Sql/CollectorDuplicateCheckBindingTest.php Unit/Core/PingZonedAddressTest.php Unit/DataCollection/Poller/TimeoutKillRegistrantTest.php; do
           (cd tests && vendor/bin/pest --bootstrap bootstrap-unit.php "$test")
         done
 
@@ -119,7 +119,11 @@ jobs:
         PROCESS_DB_HOST: 127.0.0.1
         PROCESS_DB_USER: root
         PROCESS_DB_PASSWORD: cactiroot
-      run: (cd tests && vendor/bin/pest --bootstrap bootstrap-unit.php integration/ProcessRegistryMariaDbTest.php)
+      run: |
+        # one file per run: Pest 1 takes a single path
+        for test in integration/ProcessRegistryMariaDbTest.php integration/TimeoutKillRegisteredAgeMariaDbTest.php; do
+          (cd tests && vendor/bin/pest --bootstrap bootstrap-unit.php "$test")
+        done
 
     - name: Check CSV export hardening
       working-directory: tests

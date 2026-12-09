@@ -1,0 +1,111 @@
+name: Release Gate
+
+# Scheduled runs only start from the default branch, so a maintenance branch
+# runs its gate on request.
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Suites to run. A release verdict stays incomplete until every tier has a blocking suite.
+        type: choice
+        options: [nightly, release]
+        default: nightly
+      only:
+        description: Optional suite ids to run, separated by spaces. The verdict is then incomplete.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-gate-${{ github.ref }}-${{ inputs.profile || 'nightly' }}
+  cancel-in-progress: true
+
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  gate:
+    name: ${{ inputs.profile || 'nightly' }} gate on PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    # Suites run in series; this covers the sum of their manifest timeouts plus setup.
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.2', '8.3', '8.4']
+
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: cactiroot
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # The upgrade suites read the schema of earlier releases from their tags.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, mbstring, pdo_mysql, sockets, sqlite3, snmp
+          ini-values: "memory_limit=1G, date.timezone=America/New_York"
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@60edb5dd545a775178f52524783378180af0d1f8 # v4.0.2
+        with:
+          node-version: '22'
+
+      - name: Install test tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends rrdtool ripgrep mariadb-client
+          composer install --working-dir=tests --no-interaction --no-progress --prefer-dist
+          # The IPv6 helper tests answer DNS queries on port 53.
+          sudo sysctl -w net.ipv4.ip_unprivileged_port_start=53
+
+      - name: Run the gate
+        env:
+          PROFILE: ${{ inputs.profile || 'nightly' }}
+          ONLY: ${{ inputs.only }}
+          GATE_PHP_VERSION: ${{ matrix.php }}
+          # The HTTP suites and the process registry test share the service database.
+          CACTI_HTTP_TEST_DB_PORT: '3306'
+          CACTI_HTTP_TEST_DB_PASSWORD: cactiroot
+          PROCESS_DB_HOST: 127.0.0.1
+          PROCESS_DB_USER: root
+          PROCESS_DB_PASSWORD: cactiroot
+        run: |
+          set -euo pipefail
+          args=(--profile "$PROFILE")
+          if [[ -n "${ONLY// /}" ]]; then
+            read -r -a ids <<< "$ONLY"
+            for id in "${ids[@]}"; do
+              # A suite id, never an option for the gate.
+              if ! [[ "$id" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+                echo "::error::'$id' is not a suite id"
+                exit 2
+              fi
+            done
+            args+=(--only "${ids[@]}")
+          fi
+          python3 tests/harness/gate.py run "${args[@]}"
+
+      - name: Preserve the report and suite logs
+        if: always()
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: release-gate-${{ inputs.profile || 'nightly' }}-php${{ matrix.php }}
+          path: tests/harness/results/
+          if-no-files-found: error

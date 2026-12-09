@@ -36,7 +36,9 @@ Backported changes
 -issue#9271: Bind the generated form change handlers after the controls exist, so SNMP version and report item type toggle their fields
 -issue#9272: Apply the filter when Enter is pressed in the Graphs list mode search
 -issue#9273: Refuse to save a color with the hex of another color and keep the stored properties of an existing color
+-issue#9314: End a timed-out registered task that another script started, and never signal a pid that a newer process now holds
 -issue#9356: Restore select all for installer template and table selections
+-issue#9368: Quote the data source name and output value with db_qstr() when staging poller output into the boost table
 -issue#9414: Ignore disabled User Groups when choosing the page a user lands on after signing in, and correct the Restrictive Graph Permission Method help text
 -issue: Create a user from the template account in the realm of the method that signed them in, not the realm posted with the sign-in form
 -issue: Fix core, import, export and utility defects, keep shipped scripts and resource files when importing bundled packages, and re-read saved settings from the database
