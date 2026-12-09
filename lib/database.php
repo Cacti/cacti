@@ -2352,7 +2352,7 @@ function db_in_clause(string $sql_column, mixed $values, bool $numeric = true) :
 		$values = ($values === '' || $values === null) ? [] : explode(',', (string) $values);
 	}
 
-	$values = array_filter($values, fn ($v) => $v !== '' && $v !== null);
+	$values = array_filter($values, fn ($v): bool => $v !== '' && $v !== null);
 
 	if ($numeric) {
 		// drop non-numeric garbage instead of letting intval() coerce it to 0,
@@ -2395,7 +2395,7 @@ function db_in_clause(string $sql_column, mixed $values, bool $numeric = true) :
  * @return array [string $placeholders, array $params]
  */
 function db_in_params(array $values, bool $numeric = true) : array {
-	$values = array_filter($values, fn ($v) => $v !== '' && $v !== null);
+	$values = array_filter($values, fn ($v): bool => $v !== '' && $v !== null);
 
 	if ($numeric) {
 		$values = array_filter(array_map('trim', $values), 'is_numeric');
@@ -2454,7 +2454,7 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 
 	if ($table_sql === false) {
 		$error = 'invalid table name';
-	} elseif (!$width || cacti_sizeof(array_filter($columns, fn ($column) => !db_is_safe_identifier($column)))) {
+	} elseif (!$width || cacti_sizeof(array_filter($columns, fn ($column): bool => !db_is_safe_identifier($column)))) {
 		$error = 'the column list is empty or has an invalid name';
 	} elseif (cacti_sizeof(array_unique($columns)) != $width) {
 		$error = 'the column list repeats a column';
