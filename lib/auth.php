@@ -4252,7 +4252,17 @@ function auth_throttle_attempt(string $action, string $account, string $realm, ?
 		}
 
 		$limiters = array_filter(auth_throttle_limiters($action, $address, auth_throttle_identity($account, $realm, $userId), $storage));
+		$shared   = $limiters['address'] ?? null;
+		unset($limiters['address']);
+
+		// Ask the per-account counts first. The address count is shared by
+		// everyone behind one NAT or proxy, so an attempt those counts already
+		// refuse must not use it up.
 		$decision = $limiters !== [] ? (new \Cacti\RateLimiter\CompoundLimiter(...array_values($limiters)))->attempt() : null;
+
+		if ($shared !== null && ($decision === null || $decision->allowed())) {
+			$decision = $shared->attempt();
+		}
 	} catch (\Cacti\RateLimiter\Exception\StorageContentionException) {
 		// The count is held by other requests for the same key. Letting this
 		// attempt through uncounted would let parallel attempts bypass the limit.

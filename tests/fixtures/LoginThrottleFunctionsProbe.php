@@ -184,6 +184,20 @@ auth_throttle_clear('reset', 'bob', 'local', $storage);
 $result['address_only_first']  = auth_throttle_attempt('reset', 'bob', 'local', $storage);
 $result['address_only_second'] = auth_throttle_attempt('reset', 'carol', 'local', $storage)?->capacity();
 
+// Retries an account count already refuses leave the shared address count alone.
+$settings          = ['auth_throttle_address_limit' => 3, 'auth_throttle_account_limit' => 1, 'auth_throttle_interval' => 600];
+$GLOBALS['client'] = '198.51.100.9';
+
+foreach (range(1, 5) as $retry) {
+	auth_throttle_attempt('login', 'dave', 'local', $storage);
+}
+
+$result['shared_address'] = [
+	'other account' => auth_throttle_attempt('login', 'erin', 'local', $storage),
+	'retried name'  => auth_throttle_attempt('login', 'dave', 'local', $storage) !== null,
+];
+$GLOBALS['client'] = '198.51.100.4';
+
 // Account names: refused when padded, and counted per resolved form.
 $result['well_formed'] = array_map('auth_username_well_formed', ['alice' => 'alice', 'inner space' => 'john smith', 'leading' => ' alice', 'trailing' => 'alice ', 'nbsp' => "alice\u{00A0}", 'tab' => "al\tice", 'invalid utf-8' => "al\xffice"]);
 $result['identities']  = [

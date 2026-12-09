@@ -70,6 +70,11 @@ test('clearing forgets the account count but an address-only limit still applies
 		->and($this->result['address_only_second'])->toBe(1);
 });
 
+test('retries an account count refuses do not use up the shared address count', function () {
+	// five tries for dave, four refused by his account count, leave the address count at one of three
+	expect($this->result['shared_address'])->toBe(['other account' => null, 'retried name' => true]);
+});
+
 test('the 1.3.0 upgrade creates the counts table once', function () {
 	expect($this->result['upgrade_sql'])->toHaveCount(1)
 		->and($this->result['upgrade_sql'][0])->toStartWith('CREATE TABLE IF NOT EXISTS rate_limiter_state (');
