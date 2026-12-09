@@ -83,7 +83,7 @@ function cacti_sizeof($value) {
 require_once dirname(__DIR__, 4) . '/lib/user_setting_validation.php';
 
 /* the part of the user settings schema these tests use */
-$GLOBALS['settings_user'] = array('tree' => array('default_tree_id' => array('method' => 'drop_sql')));
+$GLOBALS['settings_user'] = array('tree' => array('default_tree_id' => array('method' => 'drop_sql')), 'general' => array('enable_hscroll' => array('method' => 'checkbox')));
 
 $source = file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php');
 $code   = '';
@@ -134,6 +134,29 @@ function group_settings_seed($user_id, $user_custom, $user_value, array $groups)
 	return read_user_setting('default_tree_id', false, true, $user_id);
 }
 
+/**
+ * Seeds a User who may not keep custom User Settings, in one enabled User Group, where
+ * the User stores 'on' and '11' and the User Group stores '' and '22' for
+ * enable_hscroll and default_tree_id.
+ *
+ * @param int $user_id The User to seed.
+ *
+ * @return void
+ */
+function group_hscroll_seed($user_id) {
+	$db       = db();
+	$group_id = $user_id * 100;
+
+	$db->prepare("INSERT INTO user_auth (id, graph_settings) VALUES (?, '')")->execute(array($user_id));
+	$db->prepare("INSERT INTO user_auth_group (id, enabled, graph_settings) VALUES (?, 'on', '')")->execute(array($group_id));
+	$db->prepare('INSERT INTO user_auth_group_members (group_id, user_id) VALUES (?, ?)')->execute(array($group_id, $user_id));
+
+	foreach (array('enable_hscroll' => array('on', ''), 'default_tree_id' => array('11', '22')) as $name => $values) {
+		$db->prepare('INSERT INTO settings_user (user_id, name, value) VALUES (?, ?, ?)')->execute(array($user_id, $name, $values[0]));
+		$db->prepare('INSERT INTO settings_user_group (group_id, name, value) VALUES (?, ?, ?)')->execute(array($group_id, $name, $values[1]));
+	}
+}
+
 test('a user who may keep custom settings keeps their own value', function () {
 	expect(group_settings_seed(1, 'on', '11', array(1 => array('on', '', '22'))))->toBe('11');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
@@ -166,6 +189,32 @@ test('without a group value the user value and then the default apply', function
 	expect(group_settings_seed(7, '', '11', array(1 => array('on', '', null))))->toBe('11')
 		->and(group_settings_seed(8, '', null, array(1 => array('on', '', null))))->toBe('default');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('the user keeps their own horizontal scroll setting while other settings come from the group (#9422)', function () {
+	group_hscroll_seed(10);
+
+	expect(read_user_setting('enable_hscroll', '', true, 10))->toBe('on')
+		->and(read_user_setting('default_tree_id', false, true, 10))->toBe('22');
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('the signed-in user keeps their own horizontal scroll setting while other settings come from the group (#9422)', function () {
+	group_hscroll_seed(11);
+
+	$saved    = $_SESSION ?? null;
+	$_SESSION = array('sess_user_id' => 11);
+
+	$hscroll = read_user_setting('enable_hscroll', '');
+	$tree    = read_user_setting('default_tree_id');
+
+	if ($saved === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $saved;
+	}
+
+	expect($hscroll)->toBe('on')->and($tree)->toBe('22');
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
 test('clearing the session caches also clears the cached theme and language', function () {
 	require_once dirname(__DIR__, 4) . '/lib/auth.php';
 
