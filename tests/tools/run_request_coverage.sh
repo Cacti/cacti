@@ -39,6 +39,13 @@ run_php_probe tests/fixtures/Core/ConfiguredCommands.php "$command_files" deprec
 validation_files='^((data_input|data_sources|pollers|sites)\.php|lib/(clog_webapi|functions|html|import|plugins)\.php|tests/fixtures/Core/DisplayAndValidation\.php)'
 run_php_probe tests/fixtures/Core/DisplayAndValidation.php "$validation_files"
 run_php_probe tests/fixtures/Core/DisplayAndValidation.php "$validation_files" save
+gate_files='^((pollers|poller_maintenance|rrdcleaner|user_admin|user_group_admin)\.php|lib/functions\.php|tests/fixtures/Core/(CollectorCleanupGates|RrdCleanerProxyQueue|RrdCleanerLocalSource)\.php)'
+run_php_probe tests/fixtures/Core/RrdCleanerProxyQueue.php "$gate_files"
+run_php_probe tests/fixtures/Core/RrdCleanerLocalSource.php "$gate_files"
+for mode in escape collector post queue-rejection 'sync-denied 4' 'sync-denied 6' 'refused user_admin.php' 'refused user_group_admin.php' 'refused rrdcleaner.php' 'refused rrdcleaner.php POST'; do
+	# shellcheck disable=SC2086 # each entry is a mode and its arguments
+	run_php_probe tests/fixtures/Core/CollectorCleanupGates.php "$gate_files" $mode
+done
 for mode in requests denied reorder oauth; do
 	run_php_probe tests/fixtures/Core/AuthorizedActions.php '^((auth_profile|automation_templates|data_debug|graph_templates|graphs|oauth2|tree|utilities)\.php|include/global_arrays\.php|lib/(auth|functions|reports)\.php|tests/fixtures/Core/AuthorizedActions\.php)' "$mode"
 done
@@ -60,7 +67,7 @@ if grep -Eq '^lib/poller\.php$' <<< "$changed_paths"; then
 		tests/integration/ResourceCacheRetryMariaDbTest.php
 fi
 
-run_php_probe tests/fixtures/Core/Auth/BoundaryContracts.php '^(auth_changepassword\.php|include/global\.php|lib/auth\.php|package_import\.php|tests/fixtures/Core/Auth/BoundaryContracts\.php)'
+run_php_probe tests/fixtures/Core/Auth/BoundaryContracts.php '^(auth_changepassword\.php|include/global\.php|lib/(auth|functions)\.php|package_import\.php|tests/fixtures/Core/Auth/BoundaryContracts\.php)'
 run_php_probe tests/fixtures/Core/DbSessionWrite.php '^(include/session\.php|tests/fixtures/Core/DbSessionWrite\.php)$'
 run_php_probe tests/fixtures/Core/DataDebugView.php '^((data_debug|lib/dsdebug)\.php|tests/fixtures/Core/DataDebugView\.php)$'
 
@@ -68,6 +75,11 @@ run_php_probe tests/fixtures/Core/ScriptSubstitutionMatrix.php '^(lib/functions\
 run_php_probe tests/fixtures/Core/DeviceCollectorMessages.php '^(lib/api_device\.php|tests/fixtures/Core/DeviceCollectorMessages\.php)'
 run_php_probe tests/fixtures/Core/ReportMessageDelivery.php '^(lib/(functions|reports)\.php|tests/fixtures/Core/ReportMessageDelivery\.php)'
 run_php_probe tests/fixtures/Core/ExternalLinkMessage.php '^(link\.php|tests/fixtures/Core/ExternalLinkMessage\.php)$'
+hardening_core_files='^((auth_login|help|link)\.php|cli/(float_rrdfiles|genkey)\.php|lib/(Auth/RememberMePolicy|float_rrd_temp|help_error_guard|package_key_writer)\.php|tests/fixtures/Core/Hardening(CoreBulkMatrix|HelpStubs)\.php)$'
+run_php_probe tests/fixtures/Core/HardeningCoreBulkMatrix.php "$hardening_core_files"
+for mode in float-sig genkey-dir-fail genkey-tighten-fail genkey-write-fail; do
+	run_php_probe tests/fixtures/Core/HardeningCoreBulkMatrix.php "$hardening_core_files" "$mode"
+done
 run_php_probe tests/fixtures/Core/ColorMarkup.php '^((color|color_templates)\.php|lib/(api_aggregate|html|html_form)\.php|tests/fixtures/Core/ColorMarkup\.php)$'
 run_php_probe tests/fixtures/Core/ColorPage.php '^(color\.php|lib/functions\.php|tests/fixtures/Core/ColorPage\.php)$'
 run_php_probe tests/fixtures/Core/ColorTemplatePage.php '^(color_templates\.php|tests/fixtures/Core/ColorTemplatePage\.php)$'
@@ -96,6 +108,12 @@ run_php_probe tests/fixtures/Core/SpikekillMutationMatrix.php '^(lib/spikekill\.
 run_php_probe tests/fixtures/Core/RemoveSpikesHelp.php '^(cli/removespikes\.php|tests/fixtures/Core/RemoveSpikesHelp\.php)$'
 run_php_probe tests/fixtures/Core/AddDataQueryHelp.php '^(cli/add_data_query\.php|tests/fixtures/Core/AddDataQueryHelp\.php)$'
 run_php_probe tests/fixtures/Core/SpikekillRequestGate.php '^(spikekill\.php|tests/fixtures/Core/SpikekillRequestGate\.php)'
+
+output_encoding_files='^((graphs_new|package_import|poller_automation|settings|templates_import)\.php|lib/(clog_webapi|dsdebug|html_filter)\.php|tests/fixtures/Core/OutputEncodingPaths\.php)$'
+run_php_probe tests/fixtures/Core/OutputEncodingPaths.php "$output_encoding_files"
+for mode in filter purge-get purge-token purge-post rotate-get rotate-post; do
+	run_php_probe tests/fixtures/Core/OutputEncodingPaths.php "$output_encoding_files" "$mode"
+done
 
 run_php_probe tests/fixtures/Core/Boost/FailedDataSourceIsolation.php '^(poller_boost\.php|tests/fixtures/Core/Boost/FailedDataSourceIsolation\.php)'
 
@@ -127,6 +145,18 @@ run_php_probe tests/fixtures/Core/GraphViewCrossFilterCoverage.php '^(lib/html\.
 
 run_php_probe tests/fixtures/Core/HtmlGraphMarkup.php '^(lib/html_graph\.php|tests/fixtures/Core/HtmlGraphMarkup\.php)'
 
+sort_lookup_files='^((graph_realtime|user_group_admin)\.php|lib/(html|html_tree|html_utility)\.php|tests/fixtures/Core/SortLookupChecks\.php)$'
+for scenario in first-view unregistered-page listed-column unsortable-column unlisted-column listed-credential-column no-default other-action-unlisted other-action-listed other-script single-column single-column-refused default-outside-header wrapped-column stale-stored-sort orphan-stored-sort stored-sort remove-column remove-column-unlisted remove-last-column; do
+	run_php_probe tests/fixtures/Core/SortLookupChecks.php "$sort_lookup_files" sort "$scenario" > /dev/null
+done
+run_php_probe tests/fixtures/Core/SortLookupChecks.php "$sort_lookup_files" helpers > /dev/null
+for case in allowed denied; do
+	run_php_probe tests/fixtures/Core/SortLookupChecks.php "$sort_lookup_files" realtime "$case" > /dev/null
+done
+for case in root-allowed root-denied branch-allowed branch-denied lookup-denied default-denied tree-list; do
+	run_php_probe tests/fixtures/Core/SortLookupChecks.php "$sort_lookup_files" tree "$case" > /dev/null
+done
+
 run_php_probe tests/fixtures/Core/RenderOutputContext.php '^(lib/(html|html_graph|html_reports|html_tree)\.php|tests/fixtures/Core/RenderOutputContext\.php)'
 
 run_php_probe tests/fixtures/Core/FilterRequestVarInt.php '^(lib/html_utility\.php|tests/fixtures/Core/FilterRequestVarInt\.php)'
@@ -148,6 +178,16 @@ run_php_probe tests/fixtures/Core/PackageArchive.php '^(lib/package\.php|tests/f
 run_php_probe tests/fixtures/Core/PackageRepositoryWorkspace.php '^((package_import|lib/package)\.php|tests/fixtures/Core/PackageRepositoryWorkspace\.php)'
 run_php_probe tests/fixtures/Core/PackageImportFileStatus.php '^(lib/(import|package)\.php|tests/fixtures/Core/PackageImportFileStatus\.php)'
 run_php_probe tests/fixtures/Core/PackageDiffBoundary.php '^(package_import\.php|tests/fixtures/Core/PackageDiffBoundary\.php)'
+import_export_files='^((data_source_profiles|templates_import|templates_export|package_import|automation_snmp|automation_tree_rules)\.php|cli/import_(template|package)\.php|tests/fixtures/Core/ImportExportPages\.php)'
+for mode in profile-messages public-key-details template-import-result template-dependencies package-preview-failure package-details-failure repository-import-selection export-type snmp-option-results template-temp-directory package-temp-directory package-diff-link tree-rule-import-form import-flags; do
+	run_php_probe tests/fixtures/Core/ImportExportPages.php "$import_export_files" "$mode"
+done
+run_php_probe tests/fixtures/Core/PackageTemplateResults.php '^(lib/import\.php|tests/fixtures/Core/PackageTemplateResults\.php)'
+run_php_probe tests/fixtures/Core/PackageMissingFile.php '^(lib/package\.php|tests/fixtures/Core/PackageMissingFile\.php)'
+for mode in template-profile package-info template-import-result template-import-failure; do
+	run_php_probe tests/fixtures/Core/CliImportArguments.php '^(cli/import_(template|package)\.php|tests/fixtures/Core/CliImportArguments\.php)' "$mode"
+done
+run_php_probe tests/fixtures/Core/ImportExportLibraries.php '^(lib/(api_automation|export|import|package)\.php|tests/fixtures/Core/ImportExportLibraries\.php)'
 
 row_guard_files='^(aggregate_graphs|auth_changepassword|auth_profile|color|data_input|data_source_profiles|graph_templates)\.php|^cli/add_device\.php|^lib/(api_tree|auth|dsstats|html_reports|plugins|poller|reports|template)\.php|^tests/fixtures/Core/RowGuardMatrix\.php'
 run_php_probe tests/fixtures/Core/RowGuardMatrix.php "$row_guard_files"
@@ -161,15 +201,31 @@ run_probe tests/e2e/installer-coverage.sh '^(lib/installer\.php|cli/(install_cac
 run_probe tests/e2e/installer-resilience-coverage.sh '^(lib/(installer\.php|Installer/)|cli/(install_cacti|upgrade_database)\.php|install/(functions|preflight|report|background|install|step_json)\.php|tests/e2e/installer)' 18278
 
 run_php_probe tests/fixtures/Installer/RetiredThemeCleanup.php '^(install/(functions\.php|upgrades/1_3_0\.php)|tests/fixtures/Installer/RetiredThemeCleanup\.php)'
+run_php_probe tests/fixtures/Installer/RrdcheckUserLogKeys.php '^(install/(functions\.php|upgrades/1_3_0\.php)|tests/fixtures/Installer/RrdcheckUserLogKeys\.php)'
 
 run_php_probe tests/Unit/fixtures/graph_group_probe.php '^(lib/functions\.php|tests/Unit/fixtures/graph_group_probe\.php)'
 
 run_probe tests/e2e/basic_auth_identity_docker.sh '^(include/(auth|global)\.php|lib/auth\.php|tests/e2e/basic_auth_identity_docker\.sh)' 18392
 
 run_php_probe tests/fixtures/Core/DataInputCommand.php '^(data_input\.php|lib/(functions|import)\.php|tests/fixtures/Core/DataInputCommand\.php)'
+run_php_probe tests/fixtures/Core/AutomationImportFields.php '^(lib/api_automation\.php|tests/fixtures/Core/AutomationImportFields\.php)'
 run_php_probe tests/fixtures/Core/AuthHardeningMatrix.php '^(auth_2fa\.php|lib/auth\.php|lib/Auth/(LocalAuthLoginProvider|SamlLoginProvider)\.php|tests/fixtures/(Core/AuthHardeningMatrix|AuthProviderHardeningProbe|AuthSecondFactorBootstrap|AuthSecondFactorProbe)\.php)'
 run_php_probe tests/fixtures/Core/FilterActionCoverage.php '^(lib/html_filter\.php|tests/fixtures/Core/FilterActionCoverage\.php)'
+run_php_probe tests/fixtures/Core/PollerHardening.php '^(poller(_commands)?\.php|tests/fixtures/Core/PollerHardening\.php)'
 run_php_probe tests/Unit/fixtures/document_direction_probe.php '^(include/global_languages\.php|include/top_general_header\.php|lib/auth\.php|tests/Unit/fixtures/(document_direction_probe|i18n_probe_bootstrap)\.php)'
+
+mfa_files='^(lib/Auth/(FreshAuthentication|OpenIdLoginProvider|SamlLoginProvider)\.php|tests/(e2e/mfa-settings\.sh|fixtures/Mfa(ProviderRequest|SsoCallback)\.php))$'
+mfa_http_files='^((auth_login|auth_profile|login_sso|lib/auth|lib/Auth/(LoginResult|FreshAuthentication|OpenIdLoginProvider|SamlLoginProvider))\.php|tests/(e2e/mfa-settings\.sh|integration/MfaSettingsChallengeTest\.php))$'
+run_probe tests/e2e/mfa-settings.sh "$mfa_http_files" 18419
+for provider in oidc saml; do
+	for request in login challenge; do
+		run_php_probe tests/fixtures/MfaProviderRequest.php "$mfa_files" "$provider" "$request"
+	done
+done
+for mode in success wrong-account stale cancelled failed; do
+	run_php_probe tests/fixtures/MfaSsoCallback.php "$mfa_files" "$mode"
+done
+run_php_probe tests/fixtures/SamlCallbackProbe.php "$mfa_files" success
 
 user_settings_realtime_files='^(auth_profile\.php|graph_realtime\.php|lib/(functions|html_tree|user_setting_validation)\.php|tests/fixtures/Core/UserSettingsAndRealtimeHardening\.php)$'
 for mode in core auth-guest-exit auth-disable-2fa auth-enable-2fa auth-verify-2fa realtime-denied realtime-view-denied tree-unpublished; do

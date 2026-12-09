@@ -26,8 +26,33 @@ $guest_account = true;
 require('./include/auth.php');
 require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
 
+use Cacti\Auth\BasicAuthLoginProvider;
+use Cacti\Auth\CredentialLoginProviderInterface;
+use Cacti\Auth\FreshAuthentication;
+use Cacti\Auth\LocalAuthLoginProvider;
+use Cacti\Auth\LoginProviderFactory;
+use Cacti\Auth\LoginProviderInterface;
+use Cacti\Auth\OpenIdLoginProvider;
+use Cacti\Auth\SamlLoginProvider;
+
 // set default action
 set_default_action();
+
+if (grv('action') === 'confirm_mfa_identity') {
+	auth_profile_require_post();
+	auth_profile_deny_guest_write();
+	auth_profile_confirm_mfa_identity();
+	exit;
+}
+
+if (in_array(grv('action'), ['enable_2fa', 'disable_2fa', 'verify_2fa'], true)
+	&& !FreshAuthentication::isFresh((int) $_SESSION[SESS_USER_ID])) {
+	auth_profile_require_post();
+	auth_profile_deny_guest_write();
+	http_response_code(403);
+	print json_encode(['status' => 403, 'text' => __('Confirm your identity in the 2FA settings tab.')]);
+	exit;
+}
 
 // These actions revoke sessions or delete stored settings, so they must
 // arrive by POST with a CSRF token.
@@ -590,6 +615,93 @@ function settings() : bool {
 	return true;
 }
 
+/**
+ * Return the sign-in provider for an account's realm.
+ *
+ * Local (0) and Web Basic Authentication (2) accounts have no login_providers
+ * row, so they are built here the way auth_login.php builds them.
+ *
+ * @param int $realm The account's realm.
+ *
+ * @return LoginProviderInterface|null The provider, or null when the realm has none.
+ */
+function auth_profile_login_provider(int $realm) : ?LoginProviderInterface {
+	return match ($realm) {
+		0       => new LocalAuthLoginProvider(),
+		2       => new BasicAuthLoginProvider(),
+		default => LoginProviderFactory::fromRealm($realm),
+	};
+}
+
+/** Resolve a challenge from the signed-in account's registered realm. */
+function auth_profile_confirm_mfa_identity() : void {
+	if (filter_has_var(INPUT_POST, 'cancel_confirmation')) {
+		unset($_SESSION['sess_mfa_challenge']);
+		cacti_redirect(CACTI_PATH_URL . 'graph_view.php');
+	}
+
+	$user = db_fetch_row_prepared('SELECT id, username, realm, enabled, locked, tfa_enabled, tfa_secret FROM user_auth WHERE id = ?', [$_SESSION[SESS_USER_ID]]);
+
+	if (!is_array($user) || !$user || $user['enabled'] !== 'on' || $user['locked'] === 'on') {
+		http_response_code(403);
+
+		return;
+	}
+
+	$user_id  = (int) $user['id'];
+	$realm    = (int) $user['realm'];
+	$provider = auth_profile_login_provider($realm);
+
+	if ($provider instanceof OpenIdLoginProvider || $provider instanceof SamlLoginProvider) {
+		$provider->challenge(FreshAuthentication::begin($user_id, $realm));
+	}
+
+	if ($provider instanceof BasicAuthLoginProvider && $provider->isEnabled()) {
+		// the same sanitized form include/auth.php uses to find the realm 2 account
+		$server_user = get_basic_auth_username();
+		$tfa_secret  = $user['tfa_enabled'] === 'on' ? (string) $user['tfa_secret'] : '';
+		$code        = filter_input(INPUT_POST, 'confirmation_code', FILTER_UNSAFE_RAW, FILTER_REQUIRE_SCALAR);
+		$code        = is_string($code) ? trim($code) : '';
+
+		auth_checkclear_lockout($user['username'], $realm);
+
+		if (!auth_process_lockout_check($user['username'], $realm)) {
+			if (FreshAuthentication::confirmServerAuthenticated($user_id, $user['username'],
+				$server_user === false ? false : sanitize_search_string($server_user), $tfa_secret, $code)) {
+				cacti_redirect(CACTI_PATH_URL . 'auth_profile.php', ['tab' => '2fa']);
+			}
+
+			// a wrong authenticator code counts toward the account lockout, like a wrong password
+			if ($tfa_secret !== '' && $code !== '') {
+				auth_process_lockout($user['username'], $realm);
+			}
+		}
+	}
+
+	$password = filter_input(INPUT_POST, 'confirmation_password', FILTER_UNSAFE_RAW, FILTER_REQUIRE_SCALAR);
+
+	if ($provider instanceof CredentialLoginProviderInterface && is_string($password) && $password !== '') {
+		auth_checkclear_lockout($user['username'], $realm);
+
+		if (!auth_process_lockout_check($user['username'], $realm)) {
+			$result = $provider->authenticate($user['username'], $password);
+
+			if ($result->success && $result->username === $user['username']) {
+				FreshAuthentication::record($user_id, time());
+				cacti_redirect(CACTI_PATH_URL . 'auth_profile.php', ['tab' => '2fa']);
+			}
+
+			if ($result->isCredentialFailure && $realm !== 0) {
+				auth_process_lockout($user['username'], $realm);
+			}
+		}
+	}
+
+	http_response_code(403);
+	print __esc('Unable to confirm your identity.');
+	print ' <a href="auth_profile.php?tab=2fa">' . __esc('Try Again') . '</a>';
+}
+
 function settings_2fa() : bool {
 	global $tabs_graphs, $settings_user, $current_user, $graph_views, $current_user;
 
@@ -616,6 +728,33 @@ function settings_2fa() : bool {
 		}
 	} elseif (!isset($_SESSION['profile_referer'])) {
 		$_SESSION['profile_referer'] = 'graph_view.php';
+	}
+
+	if (!FreshAuthentication::isFresh((int) $_SESSION[SESS_USER_ID])) {
+		$realm    = (int) db_fetch_cell_prepared('SELECT realm FROM user_auth WHERE id = ?', [$_SESSION[SESS_USER_ID]]);
+		$provider = auth_profile_login_provider($realm);
+
+		if (!$provider instanceof CredentialLoginProviderInterface && !$provider instanceof OpenIdLoginProvider
+			&& !$provider instanceof SamlLoginProvider && !($provider instanceof BasicAuthLoginProvider && $provider->isEnabled())) {
+			print '<p>' . __esc('Your sign-in provider cannot confirm a recent authentication for changes to 2FA settings.') . '</p>';
+
+			return false;
+		}
+
+		form_start('auth_profile.php', 'mfa_identity');
+		form_hidden_box('action', 'confirm_mfa_identity', '');
+		print '<p>' . __esc('Confirm your identity to change your 2FA settings.') . '</p>';
+
+		if ($provider instanceof CredentialLoginProviderInterface) {
+			print '<label>' . __esc('Password') . ' <input type="password" name="confirmation_password" autocomplete="current-password" required></label> ';
+		} elseif ($provider instanceof BasicAuthLoginProvider && db_fetch_cell_prepared('SELECT tfa_enabled FROM user_auth WHERE id = ?', [$_SESSION[SESS_USER_ID]]) === 'on') {
+			print '<label>' . __esc('Authenticator Code') . ' <input type="text" name="confirmation_code" inputmode="numeric" autocomplete="one-time-code" required></label> ';
+		}
+		print '<button type="submit">' . __esc('Confirm') . '</button> ';
+		print '<button type="submit" name="cancel_confirmation" value="1" formnovalidate>' . __esc('Cancel') . '</button>';
+		form_end(false);
+
+		return true;
 	}
 
 	form_start('auth_profile.php', 'chk');
@@ -713,6 +852,12 @@ function settings_2fa() : bool {
 			$('#' + id).html('<div id=\'' + id + '\'' + cls + '>' + text + '</div>');
 		}
 
+		function reloadMfaSettings(xhr) {
+			if (xhr.status === 403) {
+				window.location.assign('auth_profile.php?tab=2fa');
+			}
+		}
+
 		$(function() {
 			$('#row_tfa_token,#row_tfa_verify').hide();
 			$('#tfa_qr_code').parent().parent().html('<div id=\'tfa_qr_code\'></div>');
@@ -736,7 +881,7 @@ function settings_2fa() : bool {
 							} else {
 								set2FAText(data.status + ' - ' + data.text);
 							}
-						}, 'json');
+						}, 'json').fail(reloadMfaSettings);
 					} else {
 						$('#tfa_enabled').prop('disabled', false);
 					}
@@ -745,7 +890,7 @@ function settings_2fa() : bool {
 						$('#tfa_enabled').prop('disabled', false);
 						set2FAText('<?php print __('Disabled') ?>');
 						$('#row_tfa_token,#row_tfa_verify').hide();
-					}, 'json');
+					}, 'json').fail(reloadMfaSettings);
 				}
 			});
 			$('#tfa_verify').click(function(e) {
@@ -760,7 +905,7 @@ function settings_2fa() : bool {
 						data.text = '';
 					}
 					set2FAText(data.text, 'tfa_error', 'textError');
-				}, 'json');
+				}, 'json').fail(reloadMfaSettings);
 			});
 		});
 	</script>
