@@ -82,7 +82,7 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('tests/fixtures/Core/PluginSetupConfigScope.php', 'PluginSetupConfigScope.php')
 
     def test_account_change_runs_the_native_audit_probe(self):
-        self.dispatch('lib/functions.php', ['ScriptSubstitutionMatrix.php', 'ReportMessageDelivery.php', 'MessageFormatting.php', 'UserAdministrationAuditCoverage.php', 'graph_group_probe.php'])
+        self.dispatch('lib/functions.php', ['BoundaryContracts.php', 'ScriptSubstitutionMatrix.php', 'ReportMessageDelivery.php', 'MessageFormatting.php', 'UserAdministrationAuditCoverage.php', 'graph_group_probe.php'])
 
     def test_user_and_group_page_change_runs_the_hardening_probe(self):
         for path in ['auth_profile.php', 'tests/fixtures/UsersGroupsPageProbe.php', 'tests/fixtures/UserPasswordSessionProbe.php']:

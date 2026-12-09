@@ -47,6 +47,9 @@ if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
 		run_probe RowGuardMatrix.php "row-guard-$mode" "$mode"
 	done
 fi
+if [[ -f tests/fixtures/Core/Auth/BoundaryContracts.php ]]; then
+	run_probe Auth/BoundaryContracts.php AuthBoundaryContracts
+fi
 for fixture in DataDebugView UserGroupGraphPolicy; do
 	run_probe "$fixture.php" "$fixture"
 done

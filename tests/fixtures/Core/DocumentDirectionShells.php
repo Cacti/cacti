@@ -87,6 +87,8 @@ foreach (['top_header', 'top_graph_header', 'top_general_header'] as $header) {
 
 // Login failure page.
 $GLOBALS['i18n_probe_options']['auth_method'] = AUTH_METHOD_BASIC;
+cacti_fixture_source_function($root . '/lib/html.php', 'html_escape', '');
+cacti_fixture_source_function($root . '/lib/html.php', 'htmle', '');
 require_once $root . '/lib/auth.php';
 ob_start();
 auth_display_custom_error_message('Fixture authentication error');
