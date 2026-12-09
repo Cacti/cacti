@@ -106,7 +106,7 @@ function draw_actions_dropdown($actions) {
 function form_end() {
 }
 
-cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_validate_sort_column', __NAMESPACE__);
+cacti_fixture_source_function($root . '/lib/html_utility.php', 'cacti_validate_sort_column', __NAMESPACE__);
 cacti_fixture_source_function($root . '/lib/reports.php', 'reports_sort_column', __NAMESPACE__);
 cacti_fixture_source_function($root . '/lib/html_reports.php', 'reports', __NAMESPACE__);
 

@@ -72,6 +72,19 @@ function reports_sort_query_rows(string $column, string $direction) : array {
 		require_once CACTI_PATH_LIBRARY . '/api_scheduler.php';
 		require_once CACTI_PATH_LIBRARY . '/html_reports.php';
 
+		// Show the list once first, as a browser does before a header is
+		// clicked: drawing the headers is what makes their columns sortable.
+		set_request_var('report_type', '-1');
+		set_request_var('rows', '30');
+		ob_start();
+
+		try {
+			reports();
+		} finally {
+			ob_end_clean();
+		}
+		$db->orderedQueries = [];
+
 		$request = ['report_type' => '-1', 'rows' => '30', 'sort_column' => $column, 'sort_direction' => $direction];
 
 		foreach ($request as $name => $value) {
