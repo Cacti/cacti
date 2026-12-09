@@ -8,8 +8,7 @@
 */
 
 $snmpSource = file_get_contents(__DIR__ . '/../../lib/snmp.php');
-$pingSource = file_get_contents(__DIR__ . '/../../lib/ping.php');
-$funcSource = file_get_contents(__DIR__ . '/../../lib/functions.php');
+require_once __DIR__ . '/../../lib/ping.php';
 
 test('cacti_snmp_session brackets IPv6 before port append', function () use ($snmpSource) {
 	$start = strpos($snmpSource, 'function cacti_snmp_session(');
@@ -32,14 +31,8 @@ test('binary SNMP commands use snmp_format_target', function () use ($snmpSource
 	expect($count)->toBeGreaterThanOrEqual(5);
 });
 
-test('ping.php is_ipaddress strips zone index', function () use ($pingSource) {
-	$start = strpos($pingSource, 'function is_ipaddress(');
-	$body = substr($pingSource, $start, 500);
-	expect($body)->toContain("explode('%', \$clean_ip, 2)");
-});
-
-test('functions.php is_ipaddress strips zone index', function () use ($funcSource) {
-	$start = strpos($funcSource, 'function is_ipaddress(');
-	$body = substr($funcSource, $start, 500);
-	expect($body)->toContain("explode('%', \$clean_ip, 2)");
+test('both IP address validators accept a scoped IPv6 address', function () {
+	$address = 'fe80::1%eth0';
+	expect(is_ipaddress($address))->toBeTrue();
+	expect((new Net_Ping())->is_ipaddress($address))->toBeTrue();
 });
