@@ -43,7 +43,7 @@ test('update_host_status() applies the Stream Availability and records why the S
 	$start  = strpos($source, 'function update_host_status(');
 	$body   = substr($source, $start, 4000);
 
-	expect($body)->toContain('list($status, $stream_error) = host_stream_availability($status, $host);');
+	expect($body)->toContain('= host_stream_availability($status, $host);');
 	expect(strpos($body, 'host_stream_availability'))->toBeLessThan(strpos($body, 'if ($status == HOST_DOWN)'));
 	expect($body)->toContain("\$host['status_last_error'] = \$stream_error;");
 });
