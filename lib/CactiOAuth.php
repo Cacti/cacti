@@ -30,20 +30,14 @@ class CactiOAuth {
 	 * @return AbstractProvider|null
 	 */
 	public static function getProvider(string $providerName, array $params): ?AbstractProvider {
-		switch ($providerName) {
-			case 'google':
-				return new Google($params);
-			case 'microsoft':
-				return new Microsoft($params);
-			case 'azure':
-				return new Azure($params);
-			case 'yahoo':
-				return new Yahoo($params);
-			case 'keycloak':
-				return new Keycloak($params);
-			default:
-				return null;
-		}
+		return match ($providerName) {
+			'google'    => new Google($params),
+			'microsoft' => new Microsoft($params),
+			'azure'     => new Azure($params),
+			'yahoo'     => new Yahoo($params),
+			'keycloak'  => new Keycloak($params),
+			default     => null,
+		};
 	}
 
 	/**
@@ -56,21 +50,17 @@ class CactiOAuth {
 	 * @return array
 	 */
 	public static function getDefaultOptions(string $providerName): array {
-		switch ($providerName) {
-			case 'google':
-				return [
-					'scope' => ['https://mail.google.com/']
-				];
-			case 'microsoft':
-				return [
-					'scope' => ['wl.imap', 'wl.offline_access']
-				];
-			case 'azure':
-				return [
-					'scope' => ['https://outlook.office.com/SMTP.Send', 'offline_access']
-				];
-			default:
-				return [];
-		}
+		return match ($providerName) {
+			'google' => [
+				'scope' => ['https://mail.google.com/']
+			],
+			'microsoft' => [
+				'scope' => ['wl.imap', 'wl.offline_access']
+			],
+			'azure' => [
+				'scope' => ['https://outlook.office.com/SMTP.Send', 'offline_access']
+			],
+			default => [],
+		};
 	}
 }

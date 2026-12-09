@@ -1570,15 +1570,11 @@ function import_remove_orphan_graph_item(int $graph_template_id, array $item) : 
  * @return bool True when the value is acceptable for the field
  */
 function import_validate_data_source_item(string $field_name, string $value) : bool {
-	switch ($field_name) {
-		case 'data_source_name':
-			return preg_match('/^[a-zA-Z0-9_-]{1,19}\z/', $value) == 1;
-		case 'rrd_minimum':
-		case 'rrd_maximum':
-			return preg_match('/^(-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?|U|\|query_ifSpeed\||\|query_ifHighSpeed\|)\z/', $value) == 1;
-	}
-
-	return true;
+	return match ($field_name) {
+		'data_source_name'           => preg_match('/^[a-zA-Z0-9_-]{1,19}\z/', $value) == 1,
+		'rrd_minimum', 'rrd_maximum' => preg_match('/^(-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?|U|\|query_ifSpeed\||\|query_ifHighSpeed\|)\z/', $value) == 1,
+		default                      => true,
+	};
 }
 
 function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cache, bool $import_as_new, int $profile_id) : mixed {

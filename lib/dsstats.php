@@ -1523,17 +1523,12 @@ function dsstats_launch_children(string $type) : int {
  * @return string - The sub type
  */
 function dsstats_get_subtype(string $type) : string {
-	switch($type) {
-		case 'master':
-		case 'pmaster':
-			return 'child';
-		case 'bmaster':
-			return 'bchild';
-		case 'dmaster':
-			return 'dchild';
-	}
-
-	return 'false';
+	return match ($type) {
+		'master', 'pmaster' => 'child',
+		'bmaster'           => 'bchild',
+		'dmaster'           => 'dchild',
+		default             => 'false',
+	};
 }
 
 /**
