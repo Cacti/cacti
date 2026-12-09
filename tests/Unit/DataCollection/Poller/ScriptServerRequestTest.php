@@ -380,8 +380,11 @@ dataset('script server arguments', [
 test('an escaped argument parses back to the same single argument', function (string $value) {
 	$args = [];
 
+	// Windows escaping drops double quotes, because cmd.exe toggles quoting on each one.
+	$delivered = CACTI_SERVER_OS == 'win32' ? str_replace('"', '', $value) : $value;
+
 	expect(parseArgs("'host' " . cacti_escapeshellarg($value) . " 'get'", $args))->toBeTrue()
-		->and($args)->toBe(['host', $value, 'get']);
+		->and($args)->toBe(['host', $delivered, 'get']);
 })->with('script server arguments');
 
 test('the Windows escaping form parses back to one argument', function () {

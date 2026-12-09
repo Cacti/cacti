@@ -533,6 +533,8 @@ function parseArgs(string $string, array &$str_list, bool $debug = false) : bool
  *
  * Known secrets are masked as well. Arguments are compared after parsing, so
  * the shell escaping a secret carries on the command line does not hide it.
+ * Escaping can also change the value itself (on Windows it drops double
+ * quotes), so the form each secret arrives in is masked too.
  *
  * @param array $args    The parsed arguments
  * @param array $secrets Known secret values, such as the device credentials
@@ -541,6 +543,14 @@ function parseArgs(string $string, array &$str_list, bool $debug = false) : bool
  */
 function script_server_redact_args(array $args, array $secrets = []) : array {
 	$secrets = array_filter(array_map('strval', $secrets), fn (string $secret) : bool => $secret !== '');
+
+	foreach ($secrets as $secret) {
+		$delivered = [];
+
+		if (parseArgs(cacti_escapeshellarg($secret), $delivered) && isset($delivered[0]) && $delivered[0] !== '' && !in_array($delivered[0], $secrets, true)) {
+			$secrets[] = $delivered[0];
+		}
+	}
 
 	// longest first, so a secret contained in a longer one cannot leave part of it behind
 	usort($secrets, fn ($a, $b) => strlen($b) <=> strlen($a));
