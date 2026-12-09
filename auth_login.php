@@ -23,7 +23,9 @@
 */
 
 use Cacti\Auth\BasicAuthLoginProvider;
+use Cacti\Auth\FreshAuthentication;
 use Cacti\Auth\LocalAuthLoginProvider;
+use Cacti\Auth\RememberMePolicy;
 
 // include ldap support
 require_once(__DIR__ . '/lib/ldap.php');
@@ -89,6 +91,8 @@ if ($throttled || $malformed) {
 
 	cacti_log("DEBUG: User '" . $username . "' attempting to login with realm " . $frv_realm . ', using method ' . $auth_method, false, 'AUTH', POLLER_VERBOSITY_DEBUG);
 
+	$credential_time = 0;
+
 	switch ($auth_method) {
 		case AUTH_METHOD_NONE: // No authentication, should not be reachable
 			$error     = true;
@@ -101,7 +105,12 @@ if ($throttled || $malformed) {
 		case AUTH_METHOD_CACTI: // Local authentication
 			cacti_log("DEBUG: Local User '" . $username . "' to attempt login.", false, 'AUTH', POLLER_VERBOSITY_DEBUG);
 
-			$user = (new LocalAuthLoginProvider())->authenticate($username, gnrv('login_password'))->user ?? [];
+			$result = (new LocalAuthLoginProvider())->authenticate($username, gnrv('login_password'));
+			$user   = $result->user ?? [];
+
+			if ($result->success && $user && gnrv('login_password') !== '') {
+				$credential_time = time();
+			}
 
 			break;
 		case AUTH_METHOD_BASIC: // Basic authentication
@@ -115,6 +124,10 @@ if ($throttled || $malformed) {
 			cacti_log("DEBUG: Provider User '" . $username . "' to attempt login.", false, 'AUTH', POLLER_VERBOSITY_DEBUG);
 
 			$user = login_providers_login_process($username);
+
+			if (!$error && $user && (int) $user['realm'] >= 1000) {
+				$credential_time = time();
+			}
 
 			break;
 		default: // Login Realm not determined
@@ -221,15 +234,16 @@ if ($throttled || $malformed) {
 			$error_msg = __('Access Denied! User account locked.');
 		}
 
-		// remember me support.  Not for guest of basic auth. The transition
-		// gate must pass first so a locked or missing account cannot mint a token.
-		if ($auth_method != AUTH_METHOD_BASIC && $user['id'] !== get_guest_account()) {
-			if (!$error && isrv('remember_me') && read_config_option('auth_cache_enabled') == 'on' && auth_realm_allows_cookies((int) $realm)) {
-				set_auth_cookie($user);
-			}
+		// remember me support.  Not for guest, basic auth, or accounts that must
+		// change their password. The transition gate must pass first so a locked
+		// or missing account cannot mint a token.
+		if (RememberMePolicy::canIssueToken($user, (int) $auth_method, get_guest_account(), (bool) $error, isrv('remember_me'), read_config_option('auth_cache_enabled') == 'on', auth_realm_allows_cookies((int) $realm))) {
+			set_auth_cookie($user);
 		}
 
 		if (!$error) {
+			FreshAuthentication::record((int) $user['id'], $credential_time);
+
 			// set the php session
 			$_SESSION[SESS_USER_ID]     = $user['id'];
 			$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'];

@@ -14,10 +14,11 @@ test('data-input form rejects shell syntax and control characters and keeps quot
 	['"<path_php_binary>" <path_cacti>/scripts/query.php "<hostname>"', true],
 	["<path_php_binary>\t<path_cacti>/scripts/query.php <hostname>", true],
 	['echo alpha; label', false],
-	["echo alpha\nlabel", false],
-	["echo alpha\0label", false],
-	["echo alpha\x1blabel", false],
-	["echo alpha\x7flabel", false],
+	'a newline'  => ["echo alpha\nlabel", false],
+	'a NUL byte' => ["echo alpha\0label", false],
+	// Named, because a raw escape character in a generated name makes the JUnit report invalid XML.
+	'an escape character' => ["echo alpha\x1blabel", false],
+	'a delete character'  => ["echo alpha\x7flabel", false],
 	['echo "$HOME"', false],
 	['echo (label)', false],
 ]);

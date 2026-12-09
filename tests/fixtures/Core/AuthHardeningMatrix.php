@@ -58,4 +58,14 @@ foreach (['enroll-valid' => 200, 'enroll-invalid' => 301, 'enroll-locked' => 429
 	}
 	$assertions++;
 }
+
+// Both routes to the redirect, token accepted and 2FA off for the user, apply the User Group Login Option
+foreach (['group' => 1, 'group-tfa-off' => 0] as $mode => $checks) {
+	$result = cacti_test_isolated_probe($root . '/tests/fixtures/AuthSecondFactorProbe.php', [$mode], true);
+
+	if ($result['authenticated'] !== true || $result['token_checks'] !== $checks || $result['login_opts'] !== 3) {
+		throw new RuntimeException('Group login option mismatch');
+	}
+	$assertions++;
+}
 print json_encode(['passed' => $assertions], JSON_THROW_ON_ERROR) . "\n";

@@ -58,6 +58,11 @@ if ! mysql -h "$DB_HOST" -u"$DB_USER" -p"$DB_PASS" --skip-ssl "$DB_NAME" \
 	echo "seeding cacti schema..."
 	mysql -h "$DB_HOST" -u"$DB_USER" -p"$DB_PASS" --skip-ssl "$DB_NAME" < /var/www/html/cacti.sql
 
+	# The web container serves Cacti at /var/www/html.
+	mysql -h "$DB_HOST" -u"$DB_USER" -p"$DB_PASS" --skip-ssl "$DB_NAME" -e \
+		"UPDATE package_repositories SET repo_location='/var/www/html/install/templates'
+		 WHERE repo_type=1 AND repo_location='/var/www/html/cacti/install/templates'"
+
 	# Mark the install complete so the UI does not redirect to the installer.
 	mysql -h "$DB_HOST" -u"$DB_USER" -p"$DB_PASS" --skip-ssl "$DB_NAME" -e \
 		"REPLACE INTO settings (name, value) VALUES ('install_complete', '1')"

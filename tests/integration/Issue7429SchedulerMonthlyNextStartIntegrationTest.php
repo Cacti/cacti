@@ -117,8 +117,6 @@ function scheduler_cycle(PDO $conn, string $table) : array {
  * Points lib/database.php's default connection at the seeded handle.
  *
  * @param PDO $conn The connection the scheduler should read and write.
- *
- * @return void
  */
 function scheduler_wire(PDO $conn) : void {
 	$GLOBALS['database_hostname']      = 'unittest';

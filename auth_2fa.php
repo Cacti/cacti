@@ -173,6 +173,8 @@ if (empty($user['tfa_enabled'])) {
 }
 
 if (!empty($_SESSION[SESS_USER_2FA])) {
+	$user = auth_apply_group_login_opts($user);
+
 	auth_login_redirect($user['login_opts']);
 
 	exit;

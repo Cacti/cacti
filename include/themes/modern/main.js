@@ -26,7 +26,13 @@ function themeReady() {
 	$('#navigation').css('height', ($(window).height()-40)+'px');
 	$('#navigation_right').css('height', ($(window).height()-40)+'px');
 
-	keepWindowSize();
+	// keepWindowSize() adds a window resize handler; add it once and only re-run the layout on later page loads
+	if (keepWindowSize.bound !== true) {
+		keepWindowSize.bound = true;
+		keepWindowSize();
+	} else {
+		$(window).trigger('resize');
+	}
 
 	// Setup the navigation menu
 	setMenuVisibility();
@@ -55,8 +61,8 @@ function themeReady() {
 
 	// Turn file buttons into jQueryUI buttons
 	$('.import_label').button();
-	$('.import_button').on('change', function() {
-		text=this.value;
+	$('.import_button').rebind('change.theme', function() {
+		const text = this.value;
 		setImportFile(text);
 	});
 	setImportFile(noFileSelected);
@@ -65,9 +71,7 @@ function themeReady() {
 		$('.import_text').text(fileText);
 	}
 
-	maxWidth = 480;
-
-	$('#drp_action').on('change', function() {
+	$('#drp_action').rebind('change.theme', function() {
 		if ($(this).val() != '0') {
 			$('#submit').button('enable');
 		} else {
@@ -75,6 +79,7 @@ function themeReady() {
 		}
 	});
 
+	// Only enables #alpha, so a repeated binding after applySkin() is harmless
 	$('#graph_type_id').on('change', function() {
 		switch($(this).val()) {
 		case '4':

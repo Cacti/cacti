@@ -126,8 +126,6 @@ exit(0);
  * @param string       $line   Changed source line
  * @param list<string> $before Base source lines
  * @param list<string> $after  Current source lines
- *
- * @return bool
  */
 function legacy_serialization_escape_only(string $line, array $before, array $after) : bool {
 	$pattern = '/\bhtml_escape_attr\((serialize\(\$[A-Za-z_][A-Za-z0-9_]*\))\)/';

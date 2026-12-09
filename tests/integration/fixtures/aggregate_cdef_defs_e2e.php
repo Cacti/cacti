@@ -82,8 +82,6 @@ final class PersistedAggregateFakeMySQLPDO extends FakeMySQLPDO {
  * Wire the persisted SQLite handle into lib/database.php's default session slot.
  *
  * @param PDO $conn The persisted SQLite handle.
- *
- * @return void
  */
 function e2e_wire_database(PDO $conn) : void {
 	global $database_hostname, $database_port, $database_default, $database_sessions;
@@ -140,8 +138,6 @@ function e2e_run_process(array $argv) : array {
  * @param int                  $start         Graph window start timestamp (step-aligned).
  * @param int                  $end           Graph window end timestamp (step-aligned).
  * @param bool                 $includeMax    Whether to create an RRA:MAX alongside RRA:AVERAGE.
- *
- * @return void
  */
 function e2e_prepare_rrd_file(string $rrdtoolBinary, string $rrdPath, array $series, int $start, int $end, bool $includeMax = false) : void {
 	if ($rrdtoolBinary === '') {
@@ -254,8 +250,6 @@ function e2e_tokenize_rrd_command(string $command) : array {
  * @param PDO    $conn         SQLite connection.
  * @param int    $localGraphId Local graph ID.
  * @param string $title        Graph title cache.
- *
- * @return void
  */
 function e2e_insert_graph(PDO $conn, int $localGraphId, string $title) : void {
 	$stmt = $conn->prepare('INSERT INTO graph_local (id, graph_template_id, host_id, snmp_query_id, snmp_index) VALUES (?, 1, 1, 0, ?)');
@@ -294,8 +288,6 @@ function e2e_insert_graph(PDO $conn, int $localGraphId, string $title) : void {
  *
  * @param PDO                  $conn SQLite connection.
  * @param array<string, mixed> $row  Item overrides.
- *
- * @return void
  */
 function e2e_insert_graph_item(PDO $conn, array $row) : void {
 	$defaults = [
