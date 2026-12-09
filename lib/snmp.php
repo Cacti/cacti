@@ -1170,8 +1170,23 @@ function snmp_format_agent($hostname, $port) : string {
  * @return string The formatted target string
  */
 function snmp_format_target($hostname, $port) {
+	global $config;
+
 	$hostname = trim((string) $hostname);
 	$port     = (int) $port;
+
+	/* GHSA-rjvj-r52f-8v5q: a hostname/IP never legitimately contains cmd.exe
+	 * metacharacters; strip them so a crafted device address cannot chain
+	 * commands when the SNMP binary runs through cmd.exe on Windows. */
+	$hostname = str_replace(array('"', '&', '|', '^', '<', '>', '(', ')'), '', $hostname);
+
+	/* cmd.exe expands %VAR% and (under delayed expansion) !VAR! even inside
+	 * quotes. '%' is also a valid IPv6 zone-id separator (fe80::1%eth0) on Unix,
+	 * so strip both only on win32, consistent with cacti_escapeshellarg_cmd()
+	 * and the data-query path. */
+	if ($config['cacti_server_os'] == 'win32') {
+		$hostname = str_replace(array('%', '!'), '', $hostname);
+	}
 
 	if (preg_match('/^(udp6?|tcp6?|unix):(.*)$/i', $hostname, $m)) {
 		$transport = $m[1];
@@ -1214,9 +1229,16 @@ function snmp_escape_string($string) {
 	}
 
 	if ($config['cacti_server_os'] == 'win32') {
-		/* SECURITY: Always wrap the string in quotes on Windows,
-		 * preventing command chaining via &, |, or ^ operators. */
-		$string = str_replace(SNMP_ESCAPE_CHARACTER, "\\" . SNMP_ESCAPE_CHARACTER, $string);
+		/* GHSA-rjvj-r52f-8v5q: on Windows the SNMP binaries run through cmd.exe,
+		 * which tokenizes & | ^ < > ( ), toggles quoting on every " (it does not
+		 * honor a backslash escape) and expands %VAR%/!VAR!, so wrapping in
+		 * quotes cannot neutralize any of these. This helper escapes the v1/v2
+		 * community and every v3 credential field (community, auth/priv proto
+		 * and passphrase, context, engine id); those never legitimately contain
+		 * such characters, so fail closed instead of attempting lossy quoting. */
+		if (preg_match('/["&|^%!<>()\r\n]/', $string)) {
+			return '';
+		}
 
 		return SNMP_ESCAPE_CHARACTER . $string . SNMP_ESCAPE_CHARACTER;
 	}

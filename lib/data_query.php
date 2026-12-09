@@ -2562,7 +2562,20 @@ function get_script_query_path($args, $script_path, $host_id) {
 
 		$extra_arguments = '';
 		foreach ($parts as $index => $part) {
-			$extra_arguments .= ($index > 0 ? ' ':'') . cacti_escapeshellarg(substitute_host_data($part, '|', '|', $host_id));
+			$part = substitute_host_data($part, '|', '|', $host_id);
+
+			/* GHSA-rjvj-r52f-8v5q: on Windows the data-query script runs through
+			 * cmd.exe, which ignores the \" escape and toggles quoting on every
+			 * ", so cacti_escapeshellarg cannot neutralize & | ^ < > ( ); cmd.exe
+			 * also expands %VAR% and (under delayed expansion) !VAR! even inside
+			 * quotes. Every substituted value here is device-supplied (an SNMP
+			 * index or system field from a rogue monitored device, or a host
+			 * field), so strip the whole set from all of them before quoting. */
+			if ($config['cacti_server_os'] == 'win32') {
+				$part = str_replace(array('"', '&', '|', '^', '<', '>', '(', ')', '%', '!'), '', $part);
+			}
+
+			$extra_arguments .= ($index > 0 ? ' ':'') . cacti_escapeshellarg($part);
 		}
 	} else {
 		$extra_arguments = '';
