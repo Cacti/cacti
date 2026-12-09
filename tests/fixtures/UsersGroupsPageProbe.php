@@ -165,6 +165,10 @@ function header($value) {
 	call('header', $value);
 }
 
+function http_response_code($code) {
+	call('http_response_code', $code);
+}
+
 // Database boundary: rows keyed by the query, writes recorded.
 function db_fetch_row_prepared($sql, $params = array()) {
 	call('db_fetch_row_prepared', $sql, $params);
@@ -439,10 +443,13 @@ switch ($scenario) {
 		$_SERVER['REQUEST_METHOD']  = $post ? 'POST' : 'GET';
 		$GLOBALS['fixture_request'] = array('update_policy' => '1', 'id' => 6);
 
-		region('user_group_admin.php', "/^(if \\(isset_request_var\\('update_policy'\\).*?\\n\\}\\n)/ms");
+		// a GET is refused with 405 before the dispatcher runs
+		verdict(function () use ($post) {
+			check(count(calls('update_policies')), $post ? 1 : 0, 'the policy updates');
+			check(calls('http_response_code'), $post ? array() : array(array(405)), 'the refused method');
+		});
 
-		check(count(calls('update_policies')), $post ? 1 : 0, 'the policy updates');
-		check(count(calls('user_group')), $post ? 0 : 1, 'the group list');
+		region('user_group_admin.php', "/^(if \\(isset_request_var\\('update_policy'\\) && .*?\\n\\}\\n\\nif \\(isset_request_var\\('update_policy'\\)\\) \\{.*?\\n\\}\\n)/ms");
 
 		break;
 	case 'group-reset-host':
@@ -520,6 +527,6 @@ switch ($scenario) {
 }
 
 // a verdict scenario prints its own result
-if (strpos($scenario, 'referer-') !== 0 && $scenario !== 'group-reset-perm-remove') {
+if (strpos($scenario, 'referer-') !== 0 && strpos($scenario, 'group-policy-') !== 0 && $scenario !== 'group-reset-perm-remove') {
 	print json_encode(array('scenario' => $scenario, 'passed' => true)) . "\n";
 }

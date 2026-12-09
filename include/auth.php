@@ -41,6 +41,11 @@ $auth_method = read_config_option('auth_method');
  */
 check_reset_no_authentication($auth_method);
 
+/* No Authentication mode no longer exists, so the request that migrates it uses local sign-in too */
+if ($auth_method == 0) {
+	$auth_method = 1;
+}
+
 /**
  * Check to see if the Database Cacti version is different
  * from the installed Cacti version and start the install
@@ -169,6 +174,7 @@ if ($auth_method != 0) {
 		/* find guest user */
 		if ($guest_user_id > 0) {
 			if (empty($_SESSION['sess_user_id'])) {
+				/* only bind a new session to the guest account while it is enabled */
 				$guest_user = db_fetch_row_prepared('SELECT *
 					FROM user_auth
 					WHERE id = ?
@@ -178,8 +184,6 @@ if ($auth_method != 0) {
 				if (cacti_sizeof($guest_user)) {
 					$_SESSION['sess_user_id'] = $guest_user_id;
 					$current_user             = $guest_user;
-
-					return true;
 				}
 			} else {
 				$current_user = db_fetch_row_prepared('SELECT *
@@ -187,20 +191,20 @@ if ($auth_method != 0) {
 					WHERE id = ?',
 					[$_SESSION['sess_user_id']]);
 
-				/* Allow explicit guest-page pass-through only for an enabled guest
-				 * session; non-guest accounts still fall through to per-page realm
-				 * authorization below. */
-				if ((int) $_SESSION['sess_user_id'] === $guest_user_id) {
-					if (cacti_sizeof($current_user) && ($current_user['enabled'] ?? '') == 'on') {
-						return true;
-					}
-
+				/* end an existing guest session once the guest account is disabled */
+				if ((int) $_SESSION['sess_user_id'] === $guest_user_id &&
+					(!cacti_sizeof($current_user) || ($current_user['enabled'] ?? '') != 'on')) {
 					kill_session_var('sess_user_id');
 					cacti_session_destroy();
 					cacti_session_start();
 					cacti_session_regenerate();
+
+					$current_user = [];
 				}
 			}
+
+			/* continue to the page realm check below, so the guest account
+			 * reaches only the pages its realms allow */
 		}
 	}
 

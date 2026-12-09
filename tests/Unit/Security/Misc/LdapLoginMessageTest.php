@@ -29,14 +29,15 @@ dataset('login paths', array(
 	'domain realm'  => array('domain_', 'domain realm'),
 ));
 
-test('a failed directory search shows a generic message, logs the server error and counts the failure', function ($prefix) {
+// A failed search is not a wrong password, so it does not count toward the lockout.
+test('a failed directory search shows a generic message, logs the server error and does not count the failure', function ($prefix) {
 	$case = ldapLoginMessageProbe()[$prefix . 'search_error'];
 
 	expect($case['error'])->toBeTrue();
 	expect($case['message'])->toBe('Access Denied!  Login Failed.');
 	expect($case['message'])->not->toContain('uid=ghost');
 	expect($case['log'][0])->toContain('No such object: uid=ghost');
-	expect($case['lockouts'])->toBe(1);
+	expect($case['lockouts'])->toBe(0);
 	expect($case['user'])->toBe(array());
 })->with('login paths');
 

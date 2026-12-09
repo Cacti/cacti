@@ -88,7 +88,10 @@ function db_fetch_row_prepared() {
 
 $function_file = tempnam(sys_get_temp_dir(), 'cacti_ldap_probe_');
 
-file_put_contents($function_file, "<?php\n" . probe_function_source($source, 'ldap_login_process') . "\n" . probe_function_source($source, 'domains_login_process'));
+/* the search failure check the login functions call, when this lib/auth.php has it */
+$helper = strpos($source, "\nfunction auth_ldap_search_account_failed(") === false ? '' : probe_function_source($source, 'auth_ldap_search_account_failed') . "\n";
+
+file_put_contents($function_file, "<?php\n" . $helper . probe_function_source($source, 'ldap_login_process') . "\n" . probe_function_source($source, 'domains_login_process'));
 require $function_file;
 unlink($function_file);
 

@@ -788,21 +788,14 @@ describe('include/auth.php Web Basic Auth and realm check enforcement', function
 			->and($basicBlock)->not->toContain('return true;');
 	});
 
-	it('allows enabled guest pass-through on guest pages while enforcing per-page realm checks for non-guest users', function () use ($src) {
+	it('binds only an enabled guest account and leaves guest pages to the per-page realm check', function () use ($src) {
 		$guestBlock = extract_source_slice($src, 'if (!empty($guest_account))', 'if (!isset($guest_account)');
 
 		expect($guestBlock)->not->toBe('')
 			->and($guestBlock)->toContain('AND enabled = "on"')
 			->and($guestBlock)->toContain('(int) $_SESSION[\'sess_user_id\'] === $guest_user_id')
-			->and($guestBlock)->toContain("(\$current_user['enabled'] ?? '') == 'on'")
-			->and($guestBlock)->toContain('return true;')
-			->and($guestBlock)->toContain('cacti_session_destroy();');
-
-		/* Non-guest users with an existing session must not hit return true inside the guest branch. */
-		$existingSessionBlock = extract_source_slice($guestBlock, '} else {', null);
-
-		expect($existingSessionBlock)->not->toBe('')
-			->and(strpos($existingSessionBlock, 'if ((int) $_SESSION[\'sess_user_id\'] === $guest_user_id)'))
-			->toBeLessThan(strpos($existingSessionBlock, 'return true;'));
+			->and($guestBlock)->toContain("(\$current_user['enabled'] ?? '') != 'on'")
+			->and($guestBlock)->toContain('cacti_session_destroy();')
+			->and($guestBlock)->not->toContain('return true;');
 	});
 });

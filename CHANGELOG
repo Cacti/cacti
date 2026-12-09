@@ -45,6 +45,16 @@ Backported changes
 -issue: Pass one URI to ldap_connect() for each LDAP Server(s) entry, keeping a URI or port the entry names and never sending SSL in cleartext; close LDAP connections on every return, guard false LDAP results, read Getcn() attributes by their lower-case keys, pass the LDAP timeouts as integers, and guard the bind timeout on LDAP_OPT_TIMEOUT
 -issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
+-security: Return the same message for every failed local sign-in and check one password hash for unknown, disabled and enabled accounts
+-security: Keep an administrator-set account lock in place until an administrator clears it; after upgrading, such locks no longer clear when the lockout timer expires
+-security: Move a legacy No Authentication setting to local sign-in without signing anyone in
+-security: Apply the page realm check to guest account sessions
+-security: Discard the old session when a form token fails, and validate the final post-sign-in redirect
+-security: Require POST for user group permission policy changes and return accounts Cacti cannot change the password of to their saved page
+-security: End the account's other database sessions when a user chooses to log out everywhere, as 1.2.x does
+-security: Count only rejected LDAP and domain passwords toward the account lockout, not an unreachable directory or a failed directory search, as 1.2.x does
+-security: Sign form tokens with a random secret kept for each install instead of the secret file in include/vendor/csrf, as 1.2.x does; after upgrading, a form opened before the upgrade must be submitted again
+-security: Leave the stored LDAP domain search password out of the domain edit page and keep it when the field is saved blank, as 1.2.x does
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting
