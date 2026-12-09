@@ -55,19 +55,49 @@ test.describe('CSP header shape', () => {
         expect(scriptSrc).toContain("'unsafe-eval'");
     });
 
-    test('only one CSP header flavor is set at a time', async ({ request }) => {
+    test('report-only mode keeps the default policy enforced beside the nonce trial', async ({ request }) => {
         const resp = await request.get('/', { maxRedirects: 0 });
         const enforce = resp.headers()['content-security-policy'];
         const reportOnly = resp.headers()['content-security-policy-report-only'];
-        /* Dual emission would make the browser honor the intersection
-         * and block content that either policy forbids. */
         if (ENFORCE) {
             expect(enforce).toBeTruthy();
             expect(reportOnly).toBeUndefined();
         } else {
+            /* Only the nonce script policy is on trial. The enforced policy
+             * is the default one, so un-migrated inline scripts still run
+             * while connect-src, object-src, base-uri and form-action keep
+             * blocking. */
             expect(reportOnly).toBeTruthy();
-            expect(enforce).toBeUndefined();
+            expect(enforce).toBeTruthy();
+            expect(enforce).not.toMatch(/'nonce-/);
+            expect(enforce!.match(/script-src[^;]*/)?.[0] ?? '').toContain("'unsafe-inline'");
+            expect(enforce).toContain("connect-src 'self'");
+            expect(enforce).toContain("object-src 'none'");
         }
+    });
+
+    test('a cross-origin fetch is blocked, not just reported', async ({ page }) => {
+        await page.goto('/');
+        /* connect-src 'self' must be enforced in every mode. The target is
+         * never contacted: an enforced violation fails the fetch before any
+         * request leaves the browser, so the address only has to be another
+         * origin. */
+        const dispositions = await page.evaluate(async () => {
+            const seen: string[] = [];
+            document.addEventListener('securitypolicyviolation', (e) => {
+                if (e.effectiveDirective === 'connect-src') {
+                    seen.push(e.disposition);
+                }
+            });
+            try {
+                await fetch('http://192.0.2.1:9/csp-cross-origin', { mode: 'no-cors' });
+            } catch {
+                /* blocked or unreachable; the violation events decide */
+            }
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            return seen;
+        });
+        expect(dispositions).toContain('enforce');
     });
 });
 

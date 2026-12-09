@@ -104,7 +104,7 @@ if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
 	header('Pragma: cache');
 }
 
-header('Cache-Control: max-age=15');
+header('Cache-Control: private, max-age=15');
 if (!isset_request_var('stdout')) {
 	header('Content-Disposition: attachment; filename="' . $filename . '"');
 }

@@ -208,6 +208,23 @@ $disable_log_rotation = false;
 $proxy_headers = null;
 
 /*
+ * When TLS ends at a reverse proxy, list the REMOTE_ADDR of each such
+ * proxy below.  With $proxy_headers enabled, Cacti then treats a request
+ * from one of these addresses that carries 'X-Forwarded-Proto: https' or
+ * 'X-Forwarded-Ssl: on' as HTTPS: it marks its cookies Secure and sends
+ * Strict-Transport-Security.  The same headers from any other address are
+ * ignored.  Entries may be a plain address or a CIDR range, for example:
+ *
+ * $trusted_proxies = array('10.0.0.5', '192.168.10.0/24');
+ *
+ * List the address exactly as the web server reports it: an IPv4 proxy
+ * that reaches an IPv6 listener appears as ::ffff:a.b.c.d and must be
+ * listed in that form.  Note that $proxy_headers also makes Cacti take
+ * the client address from the forwarded headers it names.
+ */
+$trusted_proxies = array();
+
+/*
  * Web Basic Authentication takes the username from REMOTE_USER or
  * REDIRECT_REMOTE_USER, which the web server sets after it has verified
  * the password, and falls back to PHP_AUTH_USER, which PHP decodes from

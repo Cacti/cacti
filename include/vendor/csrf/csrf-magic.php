@@ -143,7 +143,7 @@ function csrf_get_tokens() {
 		setcookie($GLOBALS['csrf']['cookie'], $val, array(
             'expires'  => time() + 3600,
             'path'     => $GLOBALS['csrf']['url_path'],
-            'secure'   => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+            'secure'   => function_exists('cacti_is_https') ? cacti_is_https() : (!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off'),
             'httponly'  => true,
             'samesite' => 'Strict',
         ));

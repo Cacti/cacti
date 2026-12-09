@@ -45,6 +45,9 @@ Backported changes
 -issue: Pass one URI to ldap_connect() for each LDAP Server(s) entry, keeping a URI or port the entry names and never sending SSL in cleartext; close LDAP connections on every return, guard false LDAP results, read Getcn() attributes by their lower-case keys, pass the LDAP timeouts as integers, and guard the bind timeout on LDAP_OPT_TIMEOUT
 -issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
+-issue: Mark the session, remember-me and CSRF cookies Secure and send HSTS when TLS ends at a reverse proxy listed in the new $trusted_proxies setting, and do not treat an empty HTTPS server variable as HTTPS
+-issue: Keep enforcing the default Content-Security-Policy in Nonce Mode - Reporting Only and mark graph image, JSON and export responses private so shared caches do not store them
+-issue: Keep CSP violation report counters in a private directory owned by the web server, prune old counters, and drop reports instead of logging them without a limit when that directory cannot be used safely
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting

@@ -7901,6 +7901,91 @@ function cacti_session_close() {
 }
 
 /**
+ * cacti_https_proxy_trusted - tests an address against the trusted proxy list
+ *
+ * Entries may be a plain IPv4 or IPv6 address or a CIDR range such as
+ * 10.0.0.0/8.  Addresses are compared in binary form, so equivalent IPv6
+ * spellings match, while an IPv4-mapped IPv6 address never matches a bare
+ * IPv4 entry.  A malformed entry matches nothing.
+ *
+ * @param  (string) $address - the address to test, normally REMOTE_ADDR
+ * @param  (array)  $trusted - the configured $trusted_proxies entries
+ *
+ * @return (bool) true when the address matches a trusted entry
+ */
+function cacti_https_proxy_trusted($address, $trusted) {
+	if (!is_string($address) || $address === '' || !is_array($trusted)) {
+		return false;
+	}
+
+	$address_bin = @inet_pton($address);
+
+	foreach ($trusted as $entry) {
+		if (!is_string($entry)) {
+			continue;
+		}
+
+		$entry = trim($entry);
+
+		if ($entry === '') {
+			continue;
+		}
+
+		$slash  = strpos($entry, '/');
+		$prefix = null;
+
+		if ($slash !== false) {
+			$bits = substr($entry, $slash + 1);
+
+			if (!preg_match('/^[0-9]{1,3}$/', $bits)) {
+				continue;
+			}
+
+			$prefix = (int) $bits;
+			$entry  = substr($entry, 0, $slash);
+		}
+
+		$entry_bin = @inet_pton($entry);
+
+		if ($address_bin === false || $entry_bin === false) {
+			continue;
+		}
+
+		/* 4 bytes for IPv4, 16 for IPv6: never match across families */
+		if (strlen($address_bin) !== strlen($entry_bin)) {
+			continue;
+		}
+
+		$width = strlen($address_bin) * 8;
+
+		if ($prefix === null) {
+			$prefix = $width;
+		} elseif ($prefix > $width) {
+			continue;
+		}
+
+		$bytes = intdiv($prefix, 8);
+		$rest  = $prefix % 8;
+
+		if (substr($address_bin, 0, $bytes) !== substr($entry_bin, 0, $bytes)) {
+			continue;
+		}
+
+		if ($rest > 0) {
+			$mask = (0xff << (8 - $rest)) & 0xff;
+
+			if ((ord($address_bin[$bytes]) & $mask) !== (ord($entry_bin[$bytes]) & $mask)) {
+				continue;
+			}
+		}
+
+		return true;
+	}
+
+	return false;
+}
+
+/**
  * cacti_session_destroy - Destroys the login current session
  *
  * @return - null
@@ -7908,6 +7993,54 @@ function cacti_session_close() {
 function cacti_session_destroy() {
 	session_unset();
 	session_destroy();
+}
+
+/**
+ * cacti_is_https - determines whether the browser reached Cacti over HTTPS
+ *
+ * Direct TLS is read from $_SERVER['HTTPS'], where an unset, empty, 'off' or
+ * '0' value means plain HTTP.  TLS that ends at a reverse proxy counts only
+ * when $proxy_headers is enabled and the request came from an address in
+ * $trusted_proxies; from anyone else X-Forwarded-Proto and X-Forwarded-Ssl
+ * are client input.  With several hops, the proto added by the nearest proxy
+ * (the rightmost value) decides.
+ *
+ * @return (bool) true when the connection is HTTPS
+ */
+function cacti_is_https() {
+	global $config;
+
+	if (isset($_SERVER['HTTPS'])) {
+		$https = strtolower(trim((string) $_SERVER['HTTPS']));
+
+		if ($https !== '' && $https !== 'off' && $https !== '0') {
+			return true;
+		}
+	}
+
+	if (empty($config['proxy_headers'])) {
+		return false;
+	}
+
+	$trusted = (isset($config['trusted_proxies']) && is_array($config['trusted_proxies'])) ? $config['trusted_proxies'] : array();
+	$remote  = isset($_SERVER['REMOTE_ADDR']) ? trim((string) $_SERVER['REMOTE_ADDR']) : '';
+
+	if (!cacti_https_proxy_trusted($remote, $trusted)) {
+		return false;
+	}
+
+	/* An explicit proto decides; X-Forwarded-Ssl is the fallback for
+	 * proxies that send only that header. */
+	$proto = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? explode(',', (string) $_SERVER['HTTP_X_FORWARDED_PROTO']) : array('');
+	$proto = strtolower(trim(end($proto)));
+
+	if ($proto !== '') {
+		return ($proto === 'https');
+	}
+
+	$ssl = isset($_SERVER['HTTP_X_FORWARDED_SSL']) ? strtolower(trim((string) $_SERVER['HTTP_X_FORWARDED_SSL'])) : '';
+
+	return ($ssl === 'on');
 }
 
 /**
@@ -7925,11 +8058,7 @@ function cacti_cookie_set($session, $val) {
 		$domain = '';
 	}
 
-	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
-		$secure = true;
-	} else {
-		$secure = false;
-	}
+	$secure = cacti_is_https();
 
 	if (version_compare(PHP_VERSION, '7.3', '>=')) {
 		$options = array(
@@ -7961,11 +8090,7 @@ function cacti_cookie_logout() {
 		$domain = '';
 	}
 
-	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
-		$secure = true;
-	} else {
-		$secure = false;
-	}
+	$secure = cacti_is_https();
 
 	if (version_compare(PHP_VERSION, '7.3', '>=')) {
 		$options = array(
@@ -8001,11 +8126,7 @@ function cacti_cookie_session_set($user, $realm, $nssecret) {
 		$domain = '';
 	}
 
-	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
-		$secure = true;
-	} else {
-		$secure = false;
-	}
+	$secure = cacti_is_https();
 
 	$_SESSION['cacti_remembers'] = true;
 
@@ -8039,11 +8160,7 @@ function cacti_cookie_session_logout() {
 		$domain = '';
 	}
 
-	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
-		$secure = true;
-	} else {
-		$secure = false;
-	}
+	$secure = cacti_is_https();
 
 	if (version_compare(PHP_VERSION, '7.3', '>=')) {
 		$options = array(
