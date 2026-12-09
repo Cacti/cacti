@@ -2865,6 +2865,106 @@ function cacti_process_still_running($pid) : bool {
 }
 
 /**
+ * Whether a live pid is still the process that registered a task. That process was running when
+ * the row was written, so it is at least as old as the row. A pid the kernel has given to a newer
+ * process since then fails the test, whatever the newer process runs. Ages are compared rather
+ * than clock times, so a database server whose clock differs from this host's does not matter.
+ * register_process_start() records the pid of the PHP process that calls it, so a process whose
+ * executable is not a PHP interpreter is not the registrant either. That includes a web server
+ * worker running mod_php, which this sweep therefore never signals; a PHP-FPM worker passes. A
+ * negative process age means the two clocks do not match, as in a container whose uptime is
+ * virtualized, so the answer is left to the caller. Used as part of Cacti's lib functionality.
+ *
+ * @param mixed  $pid            The pid recorded in the processes table.
+ * @param mixed  $registered_age Seconds since the row's started time, as the database counts them.
+ * @param string $proc_root      The procfs mount point.
+ *
+ * @return bool|null True for the registrant, false for another process, or null when procfs
+ *   cannot tell.
+ */
+function cacti_process_is_registrant($pid, $registered_age, string $proc_root = '/proc') : ?bool {
+	if (!cacti_process_pid_is_valid($pid)) {
+		return false;
+	}
+
+	$pid    = (int) $pid;
+	$stat   = @file_get_contents($proc_root . '/' . $pid . '/stat');
+	$uptime = @file_get_contents($proc_root . '/uptime');
+
+	if ($stat === false || $uptime === false || strrpos($stat, ')') === false) {
+		return null;
+	}
+
+	/* the command name in field 2 can hold spaces and parentheses; the fields after it cannot */
+	$fields = preg_split('/\s+/', trim(substr($stat, strrpos($stat, ')') + 1)));
+	$uptime = explode(' ', trim($uptime))[0];
+
+	/* field 22, the start time in clock ticks after boot, is the 20th after the command name */
+	if (!isset($fields[19]) || !ctype_digit($fields[19]) || !is_numeric($uptime)) {
+		return null;
+	}
+
+	$ticks = 100;
+
+	if (function_exists('posix_sysconf') && defined('POSIX_SC_CLK_TCK') && posix_sysconf(POSIX_SC_CLK_TCK) > 0) {
+		$ticks = (int) posix_sysconf(POSIX_SC_CLK_TCK);
+	}
+
+	$process_age = (float) $uptime - (int) $fields[19] / $ticks;
+
+	/* LXCFS virtualizes /proc/uptime but not the start times, which count from the host's boot */
+	if ($process_age < 0) {
+		return null;
+	}
+
+	/* NOW() drops the fraction of a second, and the two ages are read a moment apart */
+	if ($process_age + 2 < (float) $registered_age) {
+		return false;
+	}
+
+	$program = @readlink($proc_root . '/' . $pid . '/exe');
+
+	if ($program === false || $program === '') {
+		$cmdline = @file_get_contents($proc_root . '/' . $pid . '/cmdline');
+		$program = $cmdline === false ? '' : explode("\0", $cmdline)[0];
+	}
+
+	if ($program === '') {
+		return null;
+	}
+
+	/* a binary replaced while the process runs, as by a PHP upgrade, reads as "path (deleted)" */
+	return cacti_process_executable_is_php_interpreter(preg_replace('/ \(deleted\)\z/', '', $program));
+}
+
+/**
+ * Whether the process that registered a timed-out row is still running. The sweep runs from a
+ * different script than the task it ends, so cacti_process_still_running(), which compares the
+ * target with the caller's own script, would report every other task as gone.
+ * cacti_process_is_registrant() asks instead whether the pid still belongs to the process that
+ * wrote the row. Without procfs, the comparison and bare liveness test used before are kept. Used
+ * as part of Cacti's lib functionality.
+ *
+ * @param array  $process   The process table row, with its registered_age.
+ * @param string $proc_root The procfs mount point.
+ *
+ * @return bool True when the registrant is running and this process may signal it.
+ */
+function cacti_process_registrant_running(array $process, string $proc_root = '/proc') : bool {
+	if (!isset($process['registered_age'])) {
+		return cacti_process_still_running($process['pid']);
+	}
+
+	if (!cacti_process_signalable($process['pid'], false)) {
+		return false;
+	}
+
+	$registrant = cacti_process_is_registrant($process['pid'], $process['registered_age'], $proc_root);
+
+	return $registrant ?? cacti_process_still_running($process['pid']);
+}
+
+/**
  * Read the engine of the processes table and whether it has the unique task key, in one query
  * and without the process-local schema cache.
  *
@@ -3249,7 +3349,7 @@ function timeout_kill_registered_processes($tasktype = '', $taskname = '', $task
 		$params[] = $pid;
 	}
 
-	$processes = db_fetch_assoc_prepared("SELECT *
+	$processes = db_fetch_assoc_prepared("SELECT *, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(started) AS registered_age
 		FROM processes
 		WHERE UNIX_TIMESTAMP() > UNIX_TIMESTAMP(started) + timeout
 		$sql_where", $params);
@@ -3261,7 +3361,7 @@ function timeout_kill_registered_processes($tasktype = '', $taskname = '', $task
 
 			if (is_system_pid($proc_pid)) {
 				cacti_log(sprintf('WARNING: Refusing to kill registered process with a reserved system PID! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $logged_pid), false, 'POLLER');
-			} elseif (cacti_process_still_running($proc_pid)) {
+			} elseif (cacti_process_registrant_running($r)) {
 				cacti_log(sprintf('ERROR: Process killed due to timeout! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $logged_pid), false, 'POLLER');
 				cacti_process_kill($proc_pid);
 			} else {
