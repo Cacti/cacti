@@ -21,7 +21,57 @@ test('provider challenge requires recent evidence for the original account and r
 	expect(FreshAuthentication::complete($challenge, $user, $realm, $time))->toBe($allowed)
 		->and(FreshAuthentication::isFresh(21))->toBe($allowed)
 		->and(FreshAuthentication::complete($challenge, $user, $realm, $time))->toBeFalse();
-})->with([[21, 1001, 0, true], [22, 1001, 0, false], [21, 1002, 0, false], [21, 1001, -1, false], [21, 1001, 300, false]]);
+})->with([
+	'same account and realm'          => [21, 1001, 0, true],
+	'different account'               => [22, 1001, 0, false],
+	'different realm'                 => [21, 1002, 0, false],
+	'provider clock slightly behind'  => [21, 1001, -FreshAuthentication::CLOCK_SKEW, true],
+	'sign-in before the challenge'    => [21, 1001, -FreshAuthentication::CLOCK_SKEW - 1, false],
+	'provider clock slightly ahead'   => [21, 1001, FreshAuthentication::CLOCK_SKEW, true],
+	'sign-in time far in the future'  => [21, 1001, FreshAuthentication::WINDOW, false],
+	'no sign-in time'                 => [21, 1001, -PHP_INT_MAX, false],
+]);
+
+test('a provider time outside the challenge is recorded inside it', function () {
+	$challenge = FreshAuthentication::begin(21, 1001);
+	$start     = $_SESSION['sess_mfa_challenge']['start'];
+
+	expect(FreshAuthentication::complete($challenge, 21, 1001, $start - FreshAuthentication::CLOCK_SKEW))->toBeTrue()
+		->and($_SESSION['sess_fresh_auth']['time'])->toBe($start);
+
+	$challenge = FreshAuthentication::begin(21, 1001);
+
+	expect(FreshAuthentication::complete($challenge, 21, 1001, time() + FreshAuthentication::CLOCK_SKEW))->toBeTrue()
+		->and($_SESSION['sess_fresh_auth']['time'])->toBeLessThanOrEqual(time());
+});
+
+test('Web Basic Authentication confirms only the signed-in account', function (int $user, string $username, string|false $server, bool $allowed) {
+	expect(FreshAuthentication::confirmServerAuthenticated($user, $username, $server))->toBe($allowed)
+		->and(FreshAuthentication::isFresh(21))->toBe($allowed);
+})->with([
+	'server user matches'     => [21, 'alice', 'alice', true],
+	'different server user'   => [21, 'alice', 'mallory', false],
+	'case differs'            => [21, 'alice', 'Alice', false],
+	'no server user'          => [21, 'alice', false, false],
+	'empty server user'       => [21, 'alice', '', false],
+	'not the session account' => [22, 'alice', 'alice', false],
+	'no account'              => [0, 'alice', 'alice', false],
+]);
+
+test('Web Basic Authentication needs a current authenticator code once one is enrolled', function () {
+	$authenticator = new \Sonata\GoogleAuthenticator\GoogleAuthenticator();
+	$secret        = $authenticator->generateSecret();
+	$current       = $authenticator->getCode($secret);
+	$wrong         = str_pad((string) (((int) $current + 500000) % 1000000), 6, '0', STR_PAD_LEFT);
+
+	// the browser re-sends the server credential by itself, so identity alone is not enough
+	expect(FreshAuthentication::confirmServerAuthenticated(21, 'alice', 'alice', $secret))->toBeFalse()
+		->and(FreshAuthentication::confirmServerAuthenticated(21, 'alice', 'alice', $secret, $wrong))->toBeFalse()
+		->and(FreshAuthentication::isFresh(21))->toBeFalse()
+		->and(FreshAuthentication::confirmServerAuthenticated(21, 'alice', 'mallory', $secret, $current))->toBeFalse()
+		->and(FreshAuthentication::confirmServerAuthenticated(21, 'alice', 'alice', $secret, $current))->toBeTrue()
+		->and(FreshAuthentication::isFresh(21))->toBeTrue();
+});
 
 test('cancelled and superseded provider challenges cannot confer freshness', function () {
 	$first = FreshAuthentication::begin(21, 1001);

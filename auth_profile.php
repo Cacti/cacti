@@ -26,10 +26,12 @@ $guest_account = true;
 require('./include/auth.php');
 require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
 
+use Cacti\Auth\BasicAuthLoginProvider;
 use Cacti\Auth\CredentialLoginProviderInterface;
 use Cacti\Auth\FreshAuthentication;
 use Cacti\Auth\LocalAuthLoginProvider;
 use Cacti\Auth\LoginProviderFactory;
+use Cacti\Auth\LoginProviderInterface;
 use Cacti\Auth\OpenIdLoginProvider;
 use Cacti\Auth\SamlLoginProvider;
 
@@ -609,6 +611,24 @@ function settings() : bool {
 	return true;
 }
 
+/**
+ * Return the sign-in provider for an account's realm.
+ *
+ * Local (0) and Web Basic Authentication (2) accounts have no login_providers
+ * row, so they are built here the way auth_login.php builds them.
+ *
+ * @param int $realm The account's realm.
+ *
+ * @return LoginProviderInterface|null The provider, or null when the realm has none.
+ */
+function auth_profile_login_provider(int $realm) : ?LoginProviderInterface {
+	return match ($realm) {
+		0       => new LocalAuthLoginProvider(),
+		2       => new BasicAuthLoginProvider(),
+		default => LoginProviderFactory::fromRealm($realm),
+	};
+}
+
 /** Resolve a challenge from the signed-in account's registered realm. */
 function auth_profile_confirm_mfa_identity() : void {
 	if (filter_has_var(INPUT_POST, 'cancel_confirmation')) {
@@ -616,7 +636,7 @@ function auth_profile_confirm_mfa_identity() : void {
 		cacti_redirect(CACTI_PATH_URL . 'graph_view.php');
 	}
 
-	$user = db_fetch_row_prepared('SELECT id, username, realm, enabled, locked FROM user_auth WHERE id = ?', [$_SESSION[SESS_USER_ID]]);
+	$user = db_fetch_row_prepared('SELECT id, username, realm, enabled, locked, tfa_enabled, tfa_secret FROM user_auth WHERE id = ?', [$_SESSION[SESS_USER_ID]]);
 
 	if (!is_array($user) || !$user || $user['enabled'] !== 'on' || $user['locked'] === 'on') {
 		http_response_code(403);
@@ -626,10 +646,32 @@ function auth_profile_confirm_mfa_identity() : void {
 
 	$user_id  = (int) $user['id'];
 	$realm    = (int) $user['realm'];
-	$provider = $realm === 0 ? new LocalAuthLoginProvider() : LoginProviderFactory::fromRealm($realm);
+	$provider = auth_profile_login_provider($realm);
 
 	if ($provider instanceof OpenIdLoginProvider || $provider instanceof SamlLoginProvider) {
 		$provider->challenge(FreshAuthentication::begin($user_id, $realm));
+	}
+
+	if ($provider instanceof BasicAuthLoginProvider && $provider->isEnabled()) {
+		// the same sanitized form include/auth.php uses to find the realm 2 account
+		$server_user = get_basic_auth_username();
+		$tfa_secret  = $user['tfa_enabled'] === 'on' ? (string) $user['tfa_secret'] : '';
+		$code        = filter_input(INPUT_POST, 'confirmation_code', FILTER_UNSAFE_RAW, FILTER_REQUIRE_SCALAR);
+		$code        = is_string($code) ? trim($code) : '';
+
+		auth_checkclear_lockout($user['username'], $realm);
+
+		if (!auth_process_lockout_check($user['username'], $realm)) {
+			if (FreshAuthentication::confirmServerAuthenticated($user_id, $user['username'],
+				$server_user === false ? false : sanitize_search_string($server_user), $tfa_secret, $code)) {
+				cacti_redirect(CACTI_PATH_URL . 'auth_profile.php', ['tab' => '2fa']);
+			}
+
+			// a wrong authenticator code counts toward the account lockout, like a wrong password
+			if ($tfa_secret !== '' && $code !== '') {
+				auth_process_lockout($user['username'], $realm);
+			}
+		}
 	}
 
 	$password = filter_input(INPUT_POST, 'confirmation_password', FILTER_UNSAFE_RAW, FILTER_REQUIRE_SCALAR);
@@ -684,9 +726,10 @@ function settings_2fa() : bool {
 
 	if (!FreshAuthentication::isFresh((int) $_SESSION[SESS_USER_ID])) {
 		$realm    = (int) db_fetch_cell_prepared('SELECT realm FROM user_auth WHERE id = ?', [$_SESSION[SESS_USER_ID]]);
-		$provider = $realm === 0 ? new LocalAuthLoginProvider() : LoginProviderFactory::fromRealm($realm);
+		$provider = auth_profile_login_provider($realm);
 
-		if (!$provider instanceof CredentialLoginProviderInterface && !$provider instanceof OpenIdLoginProvider && !$provider instanceof SamlLoginProvider) {
+		if (!$provider instanceof CredentialLoginProviderInterface && !$provider instanceof OpenIdLoginProvider
+			&& !$provider instanceof SamlLoginProvider && !($provider instanceof BasicAuthLoginProvider && $provider->isEnabled())) {
 			print '<p>' . __esc('Your sign-in provider cannot confirm a recent authentication for changes to 2FA settings.') . '</p>';
 
 			return false;
@@ -698,6 +741,8 @@ function settings_2fa() : bool {
 
 		if ($provider instanceof CredentialLoginProviderInterface) {
 			print '<label>' . __esc('Password') . ' <input type="password" name="confirmation_password" autocomplete="current-password" required></label> ';
+		} elseif ($provider instanceof BasicAuthLoginProvider && db_fetch_cell_prepared('SELECT tfa_enabled FROM user_auth WHERE id = ?', [$_SESSION[SESS_USER_ID]]) === 'on') {
+			print '<label>' . __esc('Authenticator Code') . ' <input type="text" name="confirmation_code" inputmode="numeric" autocomplete="one-time-code" required></label> ';
 		}
 		print '<button type="submit">' . __esc('Confirm') . '</button> ';
 		print '<button type="submit" name="cancel_confirmation" value="1" formnovalidate>' . __esc('Cancel') . '</button>';
