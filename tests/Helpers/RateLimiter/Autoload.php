@@ -13,18 +13,21 @@
 */
 
 /*
- * Loads the Cacti\RateLimiter classes for probe scripts that run without the
- * Composer autoloader, so that no vendor helper functions collide with the
- * runtime fakes those probes declare.
+ * Loads the Cacti\RateLimiter and Cacti\Auth classes for probe scripts that
+ * run without the Composer autoloader, so that no vendor helper functions
+ * collide with the runtime fakes those probes declare. The sign-in page the
+ * probes load names Cacti\Auth classes such as RememberMePolicy.
  */
 spl_autoload_register(static function (string $class) : void {
-	$prefix = 'Cacti\\RateLimiter\\';
+	foreach (['Cacti\\RateLimiter\\' => '/lib/RateLimiter/', 'Cacti\\Auth\\' => '/lib/Auth/'] as $prefix => $directory) {
+		if (str_starts_with($class, $prefix)) {
+			$file = dirname(__DIR__, 3) . $directory . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
 
-	if (str_starts_with($class, $prefix)) {
-		$file = dirname(__DIR__, 3) . '/lib/RateLimiter/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+			if (is_file($file)) {
+				require $file;
+			}
 
-		if (is_file($file)) {
-			require $file;
+			return;
 		}
 	}
 });
