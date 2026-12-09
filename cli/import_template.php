@@ -44,7 +44,7 @@ if (cacti_sizeof($parms)) {
 	$with_profile    = false;
 	$remove_orphans  = false;
 	$replace_svalues = false;
-	$preview_only    = 0;
+	$preview_only    = false;
 	$profile_id      = '';
 
 	foreach ($parms as $parameter) {
