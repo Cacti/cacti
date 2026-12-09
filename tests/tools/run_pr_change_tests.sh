@@ -207,12 +207,20 @@ if [[ -f tests/fixtures/Core/SelectedItemsCoverage.php ]]; then
 	run_probe SelectedItemsCoverage.php selected-items
 fi
 
+if [[ -f tests/fixtures/Core/HardeningCoreBulkMatrix.php ]]; then
+	run_probe HardeningCoreBulkMatrix.php HardeningCoreBulkMatrix
+fi
 if [[ -f tests/fixtures/Core/BasicAuthLogoutProbe.php ]]; then
 	for scenario in validate menu-basic menu-basic-off menu-builtin menu-guest logout-link logout-post logout-confirm logout-bare slo timeout; do
 		run_probe BasicAuthLogoutProbe.php "basic-auth-logout-$scenario" "$scenario" > /dev/null
 	done
 fi
 
+if [[ -f tests/fixtures/Core/HardeningCoreBulkMatrix.php ]]; then
+	for mode in float-sig genkey-dir-fail genkey-tighten-fail genkey-write-fail; do
+		run_probe HardeningCoreBulkMatrix.php "hardening-core-$mode" "$mode"
+	done
+fi
 run_probe ConfiguredCommands.php configured-commands
 run_probe ConfiguredCommands.php deprecated-rebuild deprecated
 run_probe DisplayAndValidation.php display-validation
