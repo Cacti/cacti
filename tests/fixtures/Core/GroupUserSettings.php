@@ -89,6 +89,13 @@ function db_fetch_row_prepared(string $sql, array $params = [], bool $log = true
 	return $row === false ? [] : $row;
 }
 
+function db_fetch_assoc_prepared(string $sql, array $params = [], bool $log = true, mixed $db_conn = false) : array {
+	$stmt = db()->prepare($sql);
+	$stmt->execute($params);
+
+	return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
 function db_execute_prepared(string $sql, array $params = []) : bool {
 	return db()->prepare($sql)->execute($params);
 }
