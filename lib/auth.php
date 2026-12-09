@@ -4214,8 +4214,9 @@ function auth_throttle_unavailable(\Throwable $problem, string $outcome) : void 
 /**
  * Count one authentication attempt before any credential is checked.
  *
- * Every enabled count is charged on every attempt. When any is over its
- * limit the attempt is throttled: the caller must refuse it with its usual
+ * The account counts are charged on every attempt; the shared address count
+ * only when the account counts allow it. When any is over its limit the
+ * attempt is throttled: the caller must refuse it with its usual
  * generic failure response, without checking credentials. This function
  * logs the throttled attempt, including the fail2ban line with reason
  * "rate_limited".
