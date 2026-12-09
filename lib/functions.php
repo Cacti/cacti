@@ -8593,7 +8593,7 @@ function call_remote_data_collector(int $poller_id, string $url, string $logtype
 
 	// register error handlers for the remote agent calls
 	set_error_handler(
-		function ($severity, $message, $file, $line) {
+		function ($severity, $message, $file, $line): never {
 			throw new ErrorException($message, $severity, $severity, $file, $line);
 		}
 	);
