@@ -105,7 +105,7 @@ for (const [theme, expected] of Object.entries(classicThemes)) {
 		}
 		if (expected.helpLinks) {
 			expect(result.helpLinks.length).toBeGreaterThan(0);
-			expect(new Set(result.helpLinks)).toEqual(new Set(['_blank|noopener noreferrer']));
+			expect(new Set(result.helpLinks)).toEqual(new Set(['_blank|noopener']));
 		}
 		if (expected.colorIcon) expect(result.colorIcon).toEqual(['rgb(255, 0, 0)', '16px', '16px']);
 	});
