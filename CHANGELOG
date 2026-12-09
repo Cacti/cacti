@@ -353,6 +353,7 @@ Cacti CHANGELOG
 -issue#9352: Accept RRD updates sent through a write-only pipe, so realtime graphs stop logging "RRDtool did not acknowledge the update" and poller_output_empty.php no longer loops without draining poller_output
 -issue#9357: Note that translated strings formatted with arguments must now use %% for a literal percent sign instead of %%%, which requires Cacti 1.2.32 or later; plugins using %% in such strings should declare compat >= 1.2.32
 -issue#9413: Ignore disabled User Groups when choosing the page a user lands on after signing in, and correct the Restrictive Graph Permission Method help text
+-issue#9420: Apply the next enabled User Group's value when the lowest-id User Group's stored User Setting is no longer valid
 -issue#9422: Keep a User Group member's own horizontal scroll setting when they may not keep custom User Settings
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs

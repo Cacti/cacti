@@ -68,6 +68,13 @@ function db_fetch_row_prepared($sql, $params = array(), $log = true, $db_conn = 
 	return $row === false ? array() : $row;
 }
 
+function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $db_conn = false) {
+	$stmt = db()->prepare($sql);
+	$stmt->execute($params);
+
+	return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+}
+
 function read_config_option($name, $force = false) {
 	return '1';
 }
@@ -183,6 +190,11 @@ test('the lowest group id applies when several groups set the value', function (
 
 test('a group value that fails validation does not apply', function () {
 	expect(group_settings_seed(9, '', '11', array(1 => array('on', '', '22" onmouseover="x'))))->toBe('11');
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('an invalid group value gives way to the next enabled group', function () {
+	expect(group_settings_seed(31, '', '11', array(1 => array('on', '', '22" onmouseover="x'), 2 => array('', '', '33'), 3 => array('on', '', '44'))))->toBe('44')
+		->and(group_settings_seed(32, '', '11', array(1 => array('on', '', 'not-a-tree'), 2 => array('on', '', 'also-bad'))))->toBe('11');
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
 
 test('without a group value the user value and then the default apply', function () {
