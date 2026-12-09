@@ -7,7 +7,9 @@ Backported changes
 -issue#5454: List each orphaned graph once, including graphs whose graph item refers to a missing data source
 -issue#7212: Address a few small memory leaks in realtime graphing
 -issue#7809: Undefined array key "source" warning reindexing SNMP data queries with output-only fields
+-issue#7961: Preserve the full Plugin Management layout after dependency errors
 -issue#8557: Avoid the PHP 8.4+ $http_response_header deprecation in cacti_http()
+-issue#8599: Keep the selected graph list date range when the browser and server time zones differ
 -issue#8603: Restore RRDproxy encryption with the bundled phpseclib 3
 -issue#8604: Guard three divisors that are fatal on PHP 8 (aggregate color templates, report mail time, MySQL recommendations)
 -issue#8653: Keep quoted Windows data query paths intact and reject unsupported paths before running or caching them
