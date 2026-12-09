@@ -127,6 +127,15 @@ test('a group value that fails validation does not apply', function () {
 	expect(read_user_group_setting('default_tree_id', 9111))->toBeFalse();
 });
 
+test('an invalid group value gives way to the next enabled group', function () {
+	group_user_settings_seed($this->conn, 9131, '', '11', [1 => ['on', '', '22" onmouseover="x'], 2 => ['', '', '33'], 3 => ['on', '', '44']]);
+	group_user_settings_seed($this->conn, 9132, '', '11', [1 => ['on', '', 'not-a-tree'], 2 => ['on', '', 'also-bad']]);
+
+	// group 1 fails validation and group 2 is disabled, so group 3 applies; with no valid group value read_user_setting() reads the user's own row
+	expect(read_user_group_setting('default_tree_id', 9131))->toBe('44')
+		->and(read_user_group_setting('default_tree_id', 9132))->toBeFalse();
+});
+
 test('the lowest group id applies, and the default applies without any value', function () {
 	group_user_settings_seed($this->conn, 9106, '', null, [2 => ['on', '', '33'], 1 => ['on', '', '44']]);
 	group_user_settings_seed($this->conn, 9107, '', null, [1 => ['on', '', null]]);

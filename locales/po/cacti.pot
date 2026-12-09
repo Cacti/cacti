@@ -948,6 +948,34 @@ msgid "2FA Settings"
 msgstr ""
 
 #: auth_profile.php
+msgid "Confirm your identity in the 2FA settings tab."
+msgstr ""
+
+#: auth_profile.php login_sso.php
+msgid "Unable to confirm your identity."
+msgstr ""
+
+#: auth_profile.php
+msgid "Try Again"
+msgstr ""
+
+#: auth_profile.php
+msgid "Your sign-in provider cannot confirm a recent authentication for changes to 2FA settings."
+msgstr ""
+
+#: auth_profile.php
+msgid "Confirm your identity to change your 2FA settings."
+msgstr ""
+
+#: auth_profile.php
+msgid "Authenticator Code"
+msgstr ""
+
+#: auth_profile.php
+msgid "Confirm"
+msgstr ""
+
+#: auth_profile.php
 msgid "2FA Enabled"
 msgstr ""
 
@@ -14358,6 +14386,10 @@ msgid "Automation Network Rule Import data is either for another object type or 
 msgstr ""
 
 #: lib/api_automation.php
+msgid "Automation import contains an invalid match field."
+msgstr ""
+
+#: lib/api_automation.php
 #, php-format
 msgid "The Cacti install does not include the Data Query with the hash '%s'!"
 msgstr ""
@@ -23149,6 +23181,11 @@ msgstr ""
 #: settings.php
 #, php-format
 msgid "Setting '%s': %s"
+msgstr ""
+
+#: settings.php
+#, php-format
+msgid "Setting '%s': The log file path must not contain control characters, quotes or angle brackets."
 msgstr ""
 
 #: sites.php
