@@ -22,6 +22,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once __DIR__ . '/ip_address.php';
+
 /**
  * title_trim - takes a string of text, truncates it to $max_length and appends
  * three periods onto the end
@@ -6872,29 +6874,6 @@ if (isset($config['cacti_server_os']) && $config['cacti_server_os'] == 'win32' &
 		} else {
 			return true;
 		}
-	}
-}
-
-function is_ipaddress($ip_address = '') {
-	/* Strip IPv6 Scope ID (Zone Index) for validation, as
-	   filter_var rejects valid link-local addresses like fe80::1%eth0 */
-	$clean_ip = $ip_address;
-	if (strpos($clean_ip, '%') !== false) {
-		$parts = explode('%', $clean_ip, 2);
-		$clean_ip = $parts[0];
-	}
-
-	/* check for ipv4/v6 */
-	if (function_exists('filter_var')) {
-		if (filter_var($clean_ip, FILTER_VALIDATE_IP) !== false) {
-			return true;
-		} else {
-			return false;
-		}
-	} elseif (@inet_pton($clean_ip) !== false) {
-		return true;
-	} else {
-		return false;
 	}
 }
 
