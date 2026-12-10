@@ -174,32 +174,48 @@ def inline_browser_coverage(name, lines, added, browser):
 PHP_DECLARATION = re.compile(
     r'(?:<\?php|[{}]|namespace\s+[\w\\]+\s*;|use\s+[\w\\]+(?:\s+as\s+\w+)?\s*;'
     r'|(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+\w+[^{;]*(?:\{\s*\}|\{)?'
-    r'|(?:(?:public|protected|private|static|readonly|abstract|final)\s+)+(?:function\s+\w+\s*\([^{]*\)[^{]*|[?\w\\|]+\s+\$\w+(?:\s*=\s*(?:\[\]|null|true|false|-?\d+|\'[^\']*\'))?)\s*;'
-    r'|(?:(?:public|protected|private)\s+)?const\s+\w+\s*=\s*[^;]+;'
+    r'|(?:(?:public|protected|private|static|readonly|abstract|final)\s+)+(?:function\s+\w+\s*\([^{;]*\)[^{;]*|[?\w\\|]+\s+\$\w+(?:\s*=\s*(?:\[\]|null|true|false|-?\d+|\'[^\']*\'))?)\s*;'
+    r'|(?:(?:public|protected|private)\s+)?const\s+\w+\s*=\s*[^;()]+;'
     r'|declare\s*\(\s*strict_types\s*=\s*[01]\s*\)\s*;'
     r"|case\s+\w+(?:\s*=\s*(?:'[^']*'|-?\d+))?\s*;)"
 )
 
 
 def php_block_comment_lines(lines):
-    """Return the numbers of lines inside a block comment that opens a line."""
+    """Return the numbers of lines that hold nothing but block comment text.
+
+    A line that closes the comment and then carries code is left out, so
+    the code on it still needs evidence.
+    """
     inside = set()
     open_comment = False
     for number, text in enumerate(lines, 1):
         stripped = text.strip()
         if not open_comment and stripped.startswith('/*'):
             open_comment = True
+            stripped = stripped[2:]
         if open_comment:
-            inside.add(number)
-            if '*/' in stripped:
+            end = stripped.find('*/')
+            if end < 0:
+                inside.add(number)
+            else:
                 open_comment = False
+                if stripped[end + 2:].strip() == '':
+                    inside.add(number)
     return inside
 
 
 def php_declaration_line(text):
-    """Return whether a PHP source line declares structure without running code."""
+    """Return whether a PHP source line declares structure without running code.
+
+    Block comment continuation lines are recognised by php_block_comment_lines,
+    which sees where the comment opens; here only a comment that starts and
+    ends on the line counts.
+    """
     stripped = text.strip()
-    if stripped == '' or stripped.startswith(('//', '#', '/*', '*', '*/')):
+    if stripped == '' or stripped.startswith(('//', '#')):
+        return True
+    if re.fullmatch(r'/\*(?:(?!\*/).)*\*/', stripped):
         return True
     return PHP_DECLARATION.fullmatch(stripped) is not None
 
