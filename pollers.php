@@ -53,13 +53,13 @@ if (POLLER_ID == 1 && is_realm_allowed(15)) {
 }
 
 $poller_status = [
-	POLLER_STATUS_NEW        => '<div class="deviceUnknown">' . __('New/Idle') . '</div>',
-	POLLER_STATUS_RUNNING    => '<div class="deviceUp">' . __('Running') . '</div>',
-	POLLER_STATUS_IDLE       => '<div class="deviceRecovering">' . __('Idle') . '</div>',
-	POLLER_STATUS_DOWN       => '<div class="deviceDown">' . __('Down') . '</div>',
-	POLLER_STATUS_DISABLED   => '<div class="deviceDisabled">' . __('Disabled') . '</div>',
-	POLLER_STATUS_RECOVERING => '<div class="deviceDown">' . __('Recovering') . '</div>',
-	POLLER_STATUS_HEARTBEAT  => '<div class="deviceDown">' . __('Heartbeat') . '</div>',
+	POLLER_STATUS_NEW        => '<span class="deviceStatus deviceUnknown">' . __('New/Idle') . '</span>',
+	POLLER_STATUS_RUNNING    => '<span class="deviceStatus deviceUp">' . __('Running') . '</span>',
+	POLLER_STATUS_IDLE       => '<span class="deviceStatus deviceRecovering">' . __('Idle') . '</span>',
+	POLLER_STATUS_DOWN       => '<span class="deviceStatus deviceDown">' . __('Down') . '</span>',
+	POLLER_STATUS_DISABLED   => '<span class="deviceStatus deviceDisabled">' . __('Disabled') . '</span>',
+	POLLER_STATUS_RECOVERING => '<span class="deviceStatus deviceDown">' . __('Recovering') . '</span>',
+	POLLER_STATUS_HEARTBEAT  => '<span class="deviceStatus deviceDown">' . __('Heartbeat') . '</span>',
 ];
 
 $logfile_verbosity = array_merge([-1 => __('Use Cacti Log Level')], $logfile_verbosity);
