@@ -5006,7 +5006,10 @@ function auth_user_has_access($user) {
 
 			// See if they have general graph access as a guest account
 			if (read_config_option('guest_user') > 0) {
-				if ($g['show_tree'] == 'on' || $g['show_list'] == 'on' || $g['show_preview'] == 'on') {
+				// view rights are stored as 1 (defer), 2 (grant) and 3 (restrict)
+				$views = array($g['show_tree'], $g['show_list'], $g['show_preview']);
+
+				if (in_array('on', $views) || in_array(2, $views)) {
 					return true;
 				}
 			}
