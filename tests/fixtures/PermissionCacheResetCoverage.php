@@ -30,6 +30,8 @@ const SCENARIOS = [
 		['form_actions', 'associate_groups', ['id' => '7', 'associate_groups' => '1', 'drp_action' => '2'], 'user', 7],
 		['form_actions', 'associate_tree', ['id' => '7', 'associate_tree' => '1', 'drp_action' => '1'], 'user', 7],
 		['form_save', 'add_graph', ['id' => '7', 'save_component_graph_perms' => '1', 'add_graph_x' => '1', 'perm_graphs' => '3'], 'user', 7],
+		// a save that raised an error message still stores the policies and resets
+		['form_save', 'graph_policy_after_error', ['id' => '7', 'save_component_graph_perms' => '1', 'policy_graphs' => '2', 'policy_trees' => '1', 'policy_hosts' => '1', 'policy_graph_templates' => '1'], 'user', 7],
 		['perm_remove', 'perm_remove', ['id' => '3', 'user_id' => '7', 'type' => 'graph'], 'user', 7],
 	],
 	'user_group_admin.php' => [
@@ -85,6 +87,7 @@ $GLOBALS['request']                          = $request;
 $GLOBALS['resets']                           = [];
 $GLOBALS['permission_writes']                = [];
 $GLOBALS['permission_redirect']              = '';
+$GLOBALS['error_message']                    = str_ends_with($name, '_after_error');
 $_POST                                       = ['chk_9' => 'on', 'unrelated' => 'control'];
 
 // Checked before RequestCoverage publishes its report. A handler that leaves
@@ -134,7 +137,7 @@ function isrv($key) {
 }
 
 function is_error_message() {
-	return false;
+	return $GLOBALS['error_message'];
 }
 
 function input_validate_input_number(...$arguments) {
