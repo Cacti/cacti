@@ -426,9 +426,7 @@ function get_public_key_sha1() : string {
 }
 
 function get_public_key_sha256() : string {
-	$public_key = "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApH0rQ6cEYMCeHh5b7zCw\n5Mxzrj5N6PNW4NJE6YvjpzR40SE/B+vGnwpQZB+bmAVPJcn7TgUf5+ZnPoLL7BNn\nfFhDOREzQYhcTGTxTFQ/AD/DdgzyALdWsV14mwkaxKchnY3XZY1Jg/tm+AFOBrEX\n3Oa4pkOf7+V2HXVhbMhWrsoW5/tI8AQBQtzadqxXDGMpwlwKb6QNlUPk1slQFn3e\nk9rpWgq/84OxsJs2MVFyo/Nh6ehu8cE7OYHOJ/1qQ+8w99ro+zllwLqStY3/Z3Bl\nQmGcllo3/LfnWc10aqdtpFOxWcJwzkQ1vvjzAuWYPmW/fNbft3+pRuS7sa2jj/oN\nvQIDAQAB\n-----END PUBLIC KEY-----";
-
-	return $public_key;
+	return "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApH0rQ6cEYMCeHh5b7zCw\n5Mxzrj5N6PNW4NJE6YvjpzR40SE/B+vGnwpQZB+bmAVPJcn7TgUf5+ZnPoLL7BNn\nfFhDOREzQYhcTGTxTFQ/AD/DdgzyALdWsV14mwkaxKchnY3XZY1Jg/tm+AFOBrEX\n3Oa4pkOf7+V2HXVhbMhWrsoW5/tI8AQBQtzadqxXDGMpwlwKb6QNlUPk1slQFn3e\nk9rpWgq/84OxsJs2MVFyo/Nh6ehu8cE7OYHOJ/1qQ+8w99ro+zllwLqStY3/Z3Bl\nQmGcllo3/LfnWc10aqdtpFOxWcJwzkQ1vvjzAuWYPmW/fNbft3+pRuS7sa2jj/oN\nvQIDAQAB\n-----END PUBLIC KEY-----";
 }
 
 /**
@@ -439,9 +437,7 @@ function get_public_key_sha256() : string {
  * @return string The legacy PEM encoded public key
  */
 function get_public_key() : string {
-	$public_key = "-----BEGIN PUBLIC KEY-----\nMFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAMbPpuQfwmg93oOGjdLKrAqwEPwvvNjC\nbk2YZiDglh8lQJxNQI9glG1Z/ptvqprFO3iSx9rTP4vzZ0Ek2+EMYTMCAwEAAQ==\n-----END PUBLIC KEY-----";
-
-	return $public_key;
+	return "-----BEGIN PUBLIC KEY-----\nMFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAMbPpuQfwmg93oOGjdLKrAqwEPwvvNjC\nbk2YZiDglh8lQJxNQI9glG1Z/ptvqprFO3iSx9rTP4vzZ0Ek2+EMYTMCAwEAAQ==\n-----END PUBLIC KEY-----";
 }
 
 /**
@@ -607,7 +603,7 @@ function import_validate_signature(string $xmlfile) : bool {
 	}
 
 	// Other trusted keys next
-	$keys = array_map('trim', array_rekey(
+	$keys = array_map(trim(...), array_rekey(
 		db_fetch_assoc('SELECT public_key FROM package_public_keys'),
 		'public_key', 'public_key'
 	));
@@ -698,7 +694,7 @@ function import_read_package_data(string $xmlfile, string &$public_key, bool $pr
 		while (!feof($f)) {
 			$x = fgets($f);
 
-			if (strlen((string) $x) == 0) {
+			if (strlen((string) $x) === 0) {
 				cacti_log('FATAL: Unable to read Cacti Package ' . $filename, true, 'IMPORT', POLLER_VERBOSITY_LOW);
 				fclose($f);
 
@@ -868,7 +864,7 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 		$name            = $f['name'];
 		$normalized_name = str_replace('\\', '/', $name);
 
-		if (strpos($name, chr(0)) !== false || preg_match('#(^|/)\.\.(/|$)#', $normalized_name)) {
+		if (str_contains($name, chr(0)) || preg_match('#(^|/)\.\.(/|$)#', $normalized_name)) {
 			cacti_log("WARNING: Skipping file with path traversal attempt: $name", false, 'IMPORT');
 			$filestatus[$name] = __('rejected');
 
@@ -912,9 +908,9 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 
 			$normalized_resolved = rtrim(str_replace('\\', '/', $resolved_dir), '/');
 			$in_scripts          = $normalized_scripts !== false
-				&& ($normalized_resolved === $normalized_scripts || strpos($normalized_resolved, $normalized_scripts . '/') === 0);
+				&& ($normalized_resolved === $normalized_scripts || str_starts_with($normalized_resolved, $normalized_scripts . '/'));
 			$in_resource         = $normalized_resource !== false
-				&& ($normalized_resolved === $normalized_resource || strpos($normalized_resolved, $normalized_resource . '/') === 0);
+				&& ($normalized_resolved === $normalized_resource || str_starts_with($normalized_resolved, $normalized_resource . '/'));
 
 			if (!$in_scripts && !$in_resource) {
 				cacti_log('FATAL: Package file destination outside allowed boundaries: ' . $name, true, 'IMPORT');
@@ -1913,7 +1909,7 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 		$path_norm    = str_replace('\\', '/', $path);
 
 		$lexically_contained = ($base_norm !== false
-			&& strpos($path_norm, $base_norm . '/') === 0
+			&& str_starts_with($path_norm, $base_norm . '/')
 			&& !str_contains($path_norm, '/../')
 			&& !str_ends_with($path_norm, '/..'));
 
@@ -1923,7 +1919,7 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 			// Candidate is lexically inside the tree; canonicalize now to catch symlink escapes.
 			$resolved = realpath($path);
 
-			if ($resolved === false || strpos(str_replace('\\', '/', $resolved) . '/', $base_norm . '/') !== 0) {
+			if ($resolved === false || !str_starts_with(str_replace('\\', '/', $resolved) . '/', $base_norm . '/')) {
 				$files[$path] = 'missing';
 			} elseif (!is_readable($resolved)) {
 				$files[$path] = 'notreadable';
@@ -2211,7 +2207,7 @@ function xml_to_gprint_preset(string $hash, array &$xml_array, array &$hash_cach
 function xml_to_data_source_profile(string $hash, array &$xml_array, array &$hash_cache, bool $import_as_new, int $profile_id) : mixed {
 	global $fields_profile_edit, $fields_profile_rra_edit, $import_template_id, $preview_only, $import_debug_info;
 
-	if ($import_as_new == true) {
+	if ($import_as_new === true) {
 		$save['id']   = 0;
 		$save['hash'] = get_hash_data_source_profile(0);
 
@@ -3017,7 +3013,7 @@ function hash_to_friendly_name(string $hash, bool $display_type_name) : string {
 		return __('Unknown Field');
 	}
 
-	if ($display_type_name == true) {
+	if ($display_type_name === true) {
 		$prepend = '(<em>' . $hash_type_names[$parsed_hash['type']] . '</em>) ';
 	} else {
 		$prepend = '';

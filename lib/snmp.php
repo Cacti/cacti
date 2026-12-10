@@ -997,7 +997,7 @@ function cacti_snmp_validate_oid(string $oid) : bool {
 		return false;
 	}
 
-	$validate = array_map('is_numeric', explode('.', $oid));
+	$validate = array_map(is_numeric(...), explode('.', $oid));
 
 	return !in_array(false, $validate, true);
 }
@@ -1389,7 +1389,7 @@ function format_snmp_string(string $string, bool $snmp_oid_included, int $value_
  * @return string Escaped command argument.
  */
 function snmp_escape_string(string $string, string $server_os = CACTI_SERVER_OS) : string {
-	if ($server_os == 'win32') {
+	if ($server_os === 'win32') {
 		/* GHSA-rjvj-r52f-8v5q: cmd.exe ignores the \" escape and toggles
 		 * quoting on every ", so wrapping cannot neutralize & | ^ < > ( ).
 		 * SNMP values never legitimately contain these, so strip them. */
@@ -1424,7 +1424,7 @@ function snmp_get_method(string $type = 'walk', mixed $version = 1, mixed $conte
 		return SNMP_METHOD_BINARY;
 	}
 
-	if ($type == 'walk' && file_exists(read_config_option('path_snmpbulkwalk'))) {
+	if ($type === 'walk' && file_exists(read_config_option('path_snmpbulkwalk'))) {
 		return SNMP_METHOD_BINARY;
 	}
 
@@ -1438,7 +1438,7 @@ function snmp_get_method(string $type = 'walk', mixed $version = 1, mixed $conte
 	 * (SHA256/SHA512 + DES/AES/AES128 are accepted from the 8.3 floor), so those
 	 * requests fall back to the binary too. */
 	if ($version == 3) {
-		if ($type != 'get' && $type != 'getnext') {
+		if ($type !== 'get' && $type !== 'getnext') {
 			return SNMP_METHOD_BINARY;
 		}
 
@@ -1612,14 +1612,14 @@ function snmp_format_agent($hostname, $port) {
 	if (preg_match('/^(udp6?|tcp6?):(.*)$/i', $hostname, $m)) {
 		$transport = $m[1];
 		$addr      = $m[2];
-		$addr_base = (strpos($addr, '%') !== false) ? explode('%', $addr, 2)[0] : $addr;
+		$addr_base = (str_contains($addr, '%')) ? explode('%', $addr, 2)[0] : $addr;
 
 		if (filter_var($addr_base, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 			return $transport . ':[' . $addr . ']:' . (int) $port;
 		}
 
 		$has_port = preg_match('/\]:\d+$/', $hostname) ||
-			(strpos($hostname, ']') === false && preg_match('/:\d+$/', $hostname));
+			(!str_contains($hostname, ']') && preg_match('/:\d+$/', $hostname));
 
 		if ($has_port || (int) $port === 161) {
 			return $hostname;
@@ -1630,11 +1630,11 @@ function snmp_format_agent($hostname, $port) {
 
 	/* Already bracketed (IPv6): keep an embedded port, but attach the configured
 	 * one when the target is bracket-only, e.g. [2001:db8::1] -> [2001:db8::1]:1161. */
-	if (strpos($hostname, '[') !== false) {
+	if (str_contains($hostname, '[')) {
 		return preg_match('/\]:\d+$/', $hostname) ? $hostname : $hostname . ':' . $port;
 	}
 
-	$host_ip = (strpos($hostname, '%') !== false) ? explode('%', $hostname, 2)[0] : $hostname;
+	$host_ip = (str_contains($hostname, '%')) ? explode('%', $hostname, 2)[0] : $hostname;
 
 	if (filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return '[' . $hostname . ']:' . $port;
@@ -1658,7 +1658,7 @@ function snmp_format_target(string $hostname, int|string $port = 161) : string {
 	}
 
 	$host_clean = trim($hostname, '[]');
-	$host_ip    = (strpos($host_clean, '%') !== false) ? explode('%', $host_clean, 2)[0] : $host_clean;
+	$host_ip    = (str_contains($host_clean, '%')) ? explode('%', $host_clean, 2)[0] : $host_clean;
 
 	if (filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return cacti_escapeshellarg('udp6:[' . $host_clean . ']:' . $port);

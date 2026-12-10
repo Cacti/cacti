@@ -606,7 +606,7 @@ function form_save() : void {
 
 		foreach ($_POST as $var => $val) {
 			if (preg_match('/^[section]/i', $var)) {
-				if (substr($var, 0, 7) == 'section') {
+				if (str_starts_with($var, 'section')) {
 					db_execute_prepared('REPLACE INTO user_auth_group_realm (group_id, realm_id) VALUES (?, ?)', [grv('id'), substr($var, 7)]);
 				}
 			}
@@ -622,7 +622,7 @@ function form_save() : void {
 	}
 
 	if (isrv('save_component_graph_settings')) {
-		foreach ($settings_user as $tab_short_name => $tab_fields) {
+		foreach ($settings_user as $tab_fields) {
 			foreach ($tab_fields as $field_name => $field_array) {
 				if ((isset($field_array['items'])) && (is_array($field_array['items']))) {
 					foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {
@@ -689,14 +689,14 @@ function user_group_members_edit(string $header_label) : void {
 
 	// form the 'where' clause for our main sql query
 	if (grv('filter') != '') {
-		$sql_where = ($sql_where != '' ? ' AND ' : 'WHERE ') . '(username LIKE ? OR full_name LIKE ?)';
+		$sql_where = 'WHERE (username LIKE ? OR full_name LIKE ?)';
 
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';
 	}
 
 	if (grv('associated') != 'false') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'user_auth_group_members.group_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'user_auth_group_members.group_id = ?';
 		$sql_params[] = grv('id', 0);
 	}
 
@@ -1148,7 +1148,7 @@ function user_group_graph_perms_edit(string $tab, string $header_label) : void {
 					}
 					form_selectable_cell((isset($host_graphs[$host['id']]) ? $host_graphs[$host['id']] : 0), $host['id']);
 					form_selectable_cell((isset($host_data_sources[$host['id']]) ? $host_data_sources[$host['id']] : 0), $host['id']);
-					form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on' ? true : false), $host['status']), $host['id']);
+					form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on'), $host['status']), $host['id']);
 					form_selectable_cell(filter_value($host['hostname'], grv('filter')), $host['id']);
 
 					form_checkbox_cell($host['description'], $host['id']);
@@ -1596,7 +1596,7 @@ function user_group_realms_edit(string $header_label) : void {
 			$realm = $r['realm_id'] + 100;
 
 			// Skip already set realms
-			foreach ($user_auth_roles as $role => $rrealms) {
+			foreach ($user_auth_roles as $rrealms) {
 				foreach ($rrealms as $realm_id) {
 					if ($realm == $realm_id) {
 						unset($all_realms[$realm]);
@@ -1622,7 +1622,7 @@ function user_group_realms_edit(string $header_label) : void {
 
 			$pos = (str_contains($user_auth_realms[$realm], '->') ? strpos($user_auth_realms[$realm], '->') + 2 : 0);
 
-			if ($i == 0) {
+			if ($i === 0) {
 				print "<tr class='tableHeader'><th colspan='2'>" . __('Plugin Permissions') . '</th></tr>';
 				print "<tr class='odd'><td colspan='2'><div class='flexContainer'>";
 				$i++;
@@ -2012,7 +2012,7 @@ function user_group() : void {
 
 	// form the 'where' clause for our main sql query
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . '(name LIKE ? OR description LIKE ?)';
+		$sql_where .= 'WHERE (name LIKE ? OR description LIKE ?)';
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';
 	} else {

@@ -735,7 +735,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 				continue;
 			}
 
-			if ($buf_count == 0) {
+			if ($buf_count === 0) {
 				$delim = ' ';
 			} else {
 				$delim = ', ';
@@ -2188,9 +2188,8 @@ function utilities_php_modules() : string {
 	$php_info = preg_replace('/(\<a name.*\>)([^<>]*)(\<\/a\>)/U', '$2', (string) $php_info);
 	$php_info = preg_replace('/\<img.*\>/U', '', (string) $php_info);
 	$php_info = preg_replace('/\<div[^<>]*\>\<\/div\>/U', '', (string) $php_info);
-	$php_info = preg_replace('/\<\/?address\>/', '', (string) $php_info);
 
-	return $php_info;
+	return preg_replace('/\<\/?address\>/', '', (string) $php_info);
 }
 
 function memory_bytes(mixed $val) : mixed {
@@ -2367,7 +2366,7 @@ function utility_php_verify_extensions(mixed &$extensions, string $source) : voi
 		}
 	}
 
-	uksort($extensions, 'utility_php_sort_extensions');
+	uksort($extensions, utility_php_sort_extensions(...));
 
 	foreach ($extensions as $name=>$extension) {
 		if (extension_loaded($name)) {
@@ -3027,11 +3026,11 @@ function object_cache_get_totals(string $class, mixed $object_ids, bool $diff = 
 function object_cache_update_totals(string $direction) : bool {
 	global $object_totals, $object_totals_diff;
 
-	if ($direction == 'add') {
+	if ($direction === 'add') {
 		$operator = '+';
-	} elseif ($direction == 'delete') {
+	} elseif ($direction === 'delete') {
 		$operator = '-';
-	} elseif ($direction != 'diff') {
+	} elseif ($direction !== 'diff') {
 		cacti_log("WARNING: Object cache direction $direction not known", false, 'WEBUI');
 
 		return false;

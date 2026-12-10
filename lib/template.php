@@ -135,7 +135,7 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
 				 */
 				if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', $input_field['type_code'])) {
 					// this is not a 'host field', so we should either push out the value if it is templated
-					$did_vals .= ($did_cnt == 0 ? '' : ',') .
+					$did_vals .= ($did_cnt === 0 ? '' : ',') .
 						'(' .
 							$input_field['id'] . ', ' .
 							$data_source['id'] . ', ' .
@@ -148,7 +148,7 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
 					$did_cnt++;
 				} elseif ($template_input_fields[$input_field['id']]['value'] != $input_field['value']) {
 					// templated input field deviates from current data source, so update required
-					$did_vals .= ($did_cnt == 0 ? '' : ',') .
+					$did_vals .= ($did_cnt === 0 ? '' : ',') .
 						'(' .
 							$input_field['id'] . ', ' .
 							$data_source['id'] . ', ' .
@@ -162,11 +162,11 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
 			}
 
 			// create large inserts to reduce turns
-			$ds_in_str .= ($ds_cnt == 0 ? '(' : ',') . $data_source['id'];
+			$ds_in_str .= ($ds_cnt === 0 ? '(' : ',') . $data_source['id'];
 			$ds_cnt++;
 
 			// per 1000 data source, update rows
-			if ($ds_cnt % 1000 == 0) {
+			if ($ds_cnt % 1000 === 0) {
 				$ds_in_str .= ')';
 				push_out_data_source_templates($did_vals, $ds_in_str);
 				$ds_cnt    = 0;
@@ -193,7 +193,7 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
  */
 function push_out_data_source_templates(string $did_vals, string $ds_in_str) : void {
 	// update all templated input fields
-	if ($did_vals != '') {
+	if ($did_vals !== '') {
 		db_execute("INSERT INTO data_input_data
 			(data_input_field_id, data_template_data_id, data_template_id, local_data_id, host_id, value)
 			VALUES $did_vals
@@ -341,7 +341,7 @@ function change_data_template(int $local_data_id, int $data_template_id, array $
 		WHERE local_data_id = ?' ,
 		[$local_data_id]);
 
-	if ($data_template_id == 0) {
+	if ($data_template_id === 0) {
 		$template_data = $data;
 	} else {
 		$template_data = db_fetch_row_prepared('SELECT *
@@ -393,7 +393,7 @@ function change_data_template(int $local_data_id, int $data_template_id, array $
 		WHERE local_data_id = ?',
 		[$local_data_id]);
 
-	if ($data_template_id == 0) {
+	if ($data_template_id === 0) {
 		$template_rrds_list = $data_rrds_list;
 	} else {
 		$template_rrds_list = db_fetch_assoc_prepared('SELECT *
@@ -850,7 +850,7 @@ function resequence_graphs(int $graph_template_id, int $local_graph_id = 0, bool
 	// If force is enabled, we are also doing a repair
 	if ($local_graph_id > 0) {
 		$local_graphs[$local_graph_id] = $local_graph_id;
-	} elseif ($local_graph_id == 0) {
+	} elseif ($local_graph_id === 0) {
 		$local_graphs = array_rekey(
 			db_fetch_assoc_prepared('SELECT id
 				FROM graph_local
@@ -926,14 +926,14 @@ function resequence_graphs(int $graph_template_id, int $local_graph_id = 0, bool
 
 	if (cacti_sizeof($template_items)) {
 		foreach ($template_items as $item) {
-			if ($local_graph_id == -1) {
+			if ($local_graph_id === -1) {
 				// Everything including the template
 				db_execute_prepared('UPDATE graph_templates_item
 					SET sequence = ?
 					WHERE graph_template_id = ?
 					AND local_graph_template_item_id = ?',
 					[$item['sequence'], $graph_template_id, $item['id']]);
-			} elseif ($local_graph_id == 0) {
+			} elseif ($local_graph_id === 0) {
 				// Everything except the template
 				db_execute_prepared('UPDATE graph_templates_item
 					SET sequence = ?
@@ -969,7 +969,7 @@ function resequence_graphs(int $graph_template_id, int $local_graph_id = 0, bool
  */
 function retemplate_graphs(int $graph_template_id, int $local_graph_id = 0, bool $sequence_only = false) : void {
 	if (!$sequence_only || $local_graph_id > 0) {
-		if ($local_graph_id == 0) {
+		if ($local_graph_id === 0) {
 			$graphs = db_fetch_assoc_prepared('SELECT id
 				FROM graph_local
 				WHERE graph_template_id = ?',
@@ -1656,7 +1656,7 @@ function graph_template_connect_task_items(int $graph_template_id, array $cache_
 	if (cacti_sizeof($local_data_ids)) {
 		$rrd_item_list = db_fetch_assoc('SELECT id, local_data_template_rrd_id, local_data_id
 			FROM data_template_rrd
-			WHERE local_data_id IN (' . implode(', ', array_map('intval', $local_data_ids)) . ')
+			WHERE local_data_id IN (' . implode(', ', array_map(intval(...), $local_data_ids)) . ')
 			ORDER BY id',
 			true, $db_conn);
 
@@ -2340,9 +2340,9 @@ function create_save_graph(int $host_id, string $form_type, int $form_id1, array
 	$snmp_query_array  = [];
 	$snmp_index_array  = [];
 
-	if ($form_type == 'cg') {
+	if ($form_type === 'cg') {
 		$graph_template_id = $form_id1;
-	} elseif ($form_type == 'sg') {
+	} elseif ($form_type === 'sg') {
 		foreach ($form_array2 as $form_id2 => $form_array3) {
 			// ================= input validation =================
 			input_validate_input_number($form_id2, 'form_id2');
@@ -2361,7 +2361,7 @@ function create_save_graph(int $host_id, string $form_type, int $form_id1, array
 			[$snmp_query_array['snmp_query_graph_id']]);
 	}
 
-	if ($form_type == 'cg') {
+	if ($form_type === 'cg') {
 		$snmp_query_array = [];
 
 		if (isset($values['cg'][$graph_template_id])) {
@@ -2406,7 +2406,7 @@ function create_save_graph(int $host_id, string $form_type, int $form_id1, array
 
 			debug_log_insert('new_graphs', __esc('Graph Not created for %s due to bad data', $name));
 		}
-	} elseif ($form_type == 'sg') {
+	} elseif ($form_type === 'sg') {
 		foreach ($snmp_index_array as $snmp_index => $true) {
 			$snmp_query_array['snmp_index'] = decode_data_query_index($snmp_index, $snmp_query_array['snmp_query_id'], $host_id);
 

@@ -176,7 +176,7 @@ function prepare_template_display(array &$import_info) : array {
 				continue;
 			}
 
-			foreach ($type_array as $index => $vals) {
+			foreach ($type_array as $vals) {
 				$hash = $vals['hash'];
 
 				if (!isset($templates[$hash])) {
@@ -354,7 +354,7 @@ function display_template_data(array &$templates) : void {
 				}
 
 				if (cacti_sizeof($orphan_array)) {
-					$diff_details .= ($diff_details != '' ? '<br>' : '') . __('Orphans', 'package') . '<br>' . implode('<br>', array_map('html_escape', $orphan_array));
+					$diff_details .= ($diff_details != '' ? '<br>' : '') . __('Orphans', 'package') . '<br>' . implode('<br>', array_map(html_escape(...), $orphan_array));
 				}
 
 				form_selectable_cell($diff_details, $id, '', 'white-space:pre-wrap');
@@ -539,7 +539,5 @@ function is_tmp_writable(string $tmp_dir = '') : bool {
 	$tmp_len  = strlen($tmp_dir);
 	$tmp_dir .= ($tmp_len !== 0 && str_ends_with($tmp_dir, '/')) ? '' : '/';
 
-	$is_tmp = is_resource_writable($tmp_dir);
-
-	return $is_tmp;
+	return is_resource_writable($tmp_dir);
 }

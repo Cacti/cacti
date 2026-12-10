@@ -74,13 +74,13 @@ function view_user_log() : void {
 
 	// filter by result
 	if (grv('result') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' ul.result = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' ul.result = ?';
 		$sql_params[] = grv('result');
 	}
 
 	// filter by search string
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (
 			ul.username LIKE ? OR ul.time LIKE ? OR ua.full_name LIKE ? OR ul.ip LIKE ?)';
 
 		$sql_params[] = '%' . grv('filter') . '%';
