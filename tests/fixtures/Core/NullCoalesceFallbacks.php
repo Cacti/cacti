@@ -47,6 +47,7 @@ define('CACTI_PATH_BASE', $library);
 define('CACTI_PATH_URL', '/cacti/');
 
 $GLOBALS['passed'] = 0;
+date_default_timezone_set('UTC');
 $GLOBALS['calls']  = [];
 $GLOBALS['stub']   = [];
 
@@ -205,6 +206,41 @@ function run(string $function, array $request = [], array $stub = [], mixed ...$
 	}
 }
 
+/**
+ * Load one top-level region of a production file, group 1 of $pattern, with
+ * stubs for the functions it calls. Returns the file to require.
+ */
+function region(string $file, string $pattern) : string {
+	$path = $GLOBALS['root'] . '/' . $file;
+
+	if (preg_match($pattern, file_get_contents($path), $matches) !== 1) {
+		throw new RuntimeException('Cannot locate the region in ' . $file);
+	}
+	$namespace = __NAMESPACE__ . '\\' . preg_replace('/\W/', '_', $file);
+	stub_functions($matches[1], $namespace);
+
+	return \cacti_fixture_source_region($path, $pattern, $namespace);
+}
+
+// Run a region with its local variables, stub answers and output capture; returns its variables.
+function run_region(string $region, array $locals, array $stub = []) : array {
+	$GLOBALS['stub']  = $stub;
+	$GLOBALS['calls'] = [];
+	ob_start();
+
+	try {
+		return (static function (string $__region, array $__locals) : array {
+			extract($__locals);
+
+			require $__region;
+
+			return get_defined_vars();
+		})($region, $locals);
+	} finally {
+		$GLOBALS['output'] = ob_get_clean();
+	}
+}
+
 function check(bool $condition, string $label) : void {
 	if (!$condition) {
 		throw new RuntimeException('Failed: ' . $label);
@@ -270,6 +306,10 @@ function finish() : void {
 
 // Run a handler that ends in exit; its checks run once it has exited.
 function run_until_exit(string $function, array $request, array $stub, \Closure $checks) : void {
+	until_exit(static fn () => run($function, $request, $stub), $checks, $function);
+}
+
+function until_exit(\Closure $action, \Closure $checks, string $label) : void {
 	register_shutdown_function(static function () use ($checks) : void {
 		if (!empty($GLOBALS['failed'])) {
 			return;
@@ -280,7 +320,7 @@ function run_until_exit(string $function, array $request, array $stub, \Closure 
 	});
 
 	try {
-		run($function, $request, $stub);
+		$action();
 	} catch (\Throwable $error) {
 		$GLOBALS['failed'] = true;
 
@@ -288,7 +328,7 @@ function run_until_exit(string $function, array $request, array $stub, \Closure 
 	}
 	$GLOBALS['failed'] = true;
 
-	throw new RuntimeException($function . ' returned instead of exiting');
+	throw new RuntimeException($label . ' returned instead of exiting');
 }
 
 // The Location of the last redirect.
@@ -520,6 +560,49 @@ if ($mode === 'pages') {
 	run('html_device_permission_rows', [], [], [], [], [], '1', 'group_id', 7);
 	check($GLOBALS['output'] === '<tr class="tableRow odd"><td colspan="8"><em>No Matching Devices Found</em></td></tr>' && calls('form_alternate_row') === [], 'no devices prints an empty row');
 
+	// Graph exports date each row by its timestamp, or by its position from the start.
+	$xport_region = region('graph_xport.php', '~^(if \(isset\(\$xport_array\[\x27meta\x27\]\[\x27start\x27\]\)\) \{\n.*?^\})\n\n// log the memory usage~ms');
+	$xport        = [
+		'meta' => ['title_cache' => 'Traffic', 'vertical_label' => 'bits', 'start' => 1700000000, 'end' => 1700000300, 'step' => 300, 'rows' => 2, 'expected_rows' => 2, 'missing_rows' => 0, 'local_graph_id' => 5, 'host_id' => 1, 'columns' => 1, 'legend' => ['col1' => 'Inbound']],
+		'data' => [['timestamp' => 1700000000, 'col1' => '1.5'], ['col1' => '2.5']],
+	];
+	$export = ['cacti_csv_cell' => static fn (mixed $value) : string => '"' . $value . '"', 'number_format_i18n' => static fn (mixed $value) : string => (string) $value];
+	run_region($xport_region, ['xport_array' => $xport, 'xport_meta' => [], 'html' => false, 'graph_info' => ['base_value' => 1000]], $export);
+	check(str_contains($GLOBALS['output'], "\"2023-11-14 22:13:20\",\"1.5\"\n\"2023-11-14 22:18:20\",\"2.5\"\n"), 'CSV rows use the row timestamp or the start plus a step per row');
+	run_region($xport_region, ['xport_array' => $xport, 'xport_meta' => [], 'html' => true, 'graph_info' => ['base_value' => 1000]], $export);
+	check(str_contains($GLOBALS['output'], "<tr><td class='left'>2023-11-14 22:13:20</td><td class='right'>1.5</td>") && str_contains($GLOBALS['output'], "<tr><td class='left'>2023-11-14 22:18:20</td><td class='right'>2.5</td>"), 'table rows use the row timestamp or the start plus a step per row');
+
+	// The graph type picker of a data query updates the dependent columns, if the query has any.
+	$picker = region('graphs_new.php', '~^\t{4}(\$data_query_graphs = db_fetch_assoc_prepared\(.*?^\t{4}\})\n\n\t{4}\$script \.= \x27dqUpdateDeps~ms');
+	$types  = ['db_fetch_assoc_prepared' => [['id' => 10, 'name' => 'In/Out Bits'], ['id' => 11, 'name' => 'Errors']]];
+	run_region($picker, ['snmp_query' => ['id' => 3], 'column_counter' => 5], $types);
+	check(str_contains($GLOBALS['output'], "onChange='dqUpdateDeps(3,5);'"), 'picker passes the column count');
+	run_region($picker, ['snmp_query' => ['id' => 3]], $types);
+	check(str_contains($GLOBALS['output'], "onChange='dqUpdateDeps(3,);'"), 'picker without columns passes none');
+
+	// RRDfile checks compare against the data sources Cacti knows, or none.
+	$known = region('lib/rrdcheck.php', '~^\t+(\$cacti_ds = rrdtool_function_info_from_ds\(\$local_data_id\);\n\t+\$cacti_ds = \$cacti_ds\[\x27ds\x27\] \?\? \[\];)~m');
+	check(run_region($known, ['local_data_id' => 4], ['rrdtool_function_info_from_ds' => ['ds' => ['traffic_in' => ['type' => 'COUNTER']]]])['cacti_ds'] === ['traffic_in' => ['type' => 'COUNTER']], 'rrdcheck reads the known data sources');
+	check(run_region($known, ['local_data_id' => 4], ['rrdtool_function_info_from_ds' => []])['cacti_ds'] === [], 'rrdcheck without data source info compares none');
+
+	// Parsed MIB objects keep their declared access, or are not accessible.
+	require_once $root . '/lib/mib_cache.php';
+	require_once $root . '/lib/mib_parser.php';
+	$parser = new class() extends \MibParser {
+		public function generate_from(array $parsed) : array {
+			$this->parsed = $parsed;
+			$this->generate();
+
+			return $this->oids;
+		}
+	};
+	$oids = $parser->generate_from([
+		['NAME' => 'testDescr', 'TYPE' => 'OBJECT-TYPE', 'VALUE' => ['enterprises', '1'], 'SYNTAX' => 'DisplayString', 'MAX-ACCESS' => 'read-only', 'MIB' => 'TEST-MIB', 'DESCRIPTION' => 'Description'],
+		['NAME' => 'testEvent', 'TYPE' => 'NOTIFICATION-TYPE', 'VALUE' => ['enterprises', '2'], 'MIB' => 'TEST-MIB', 'DESCRIPTION' => 'Event'],
+	]);
+	check($oids['testDescr']['max-access'] === 'read-only' && $oids['testDescr']['oid'] === '.1.3.6.1.4.1.1.0', 'MIB object keeps its declared access');
+	check($oids['testEvent']['max-access'] === 'not-accessible' && $oids['testEvent']['kind'] === 'Notification', 'MIB notification is not accessible');
+
 	finish();
 } elseif ($mode === 'aggregate-item' || $mode === 'aggregate-legend') {
 	// Aggregate graph item saves take each field from the request, or from the legend preset.
@@ -555,6 +638,23 @@ if ($mode === 'pages') {
 		check(calls('aggregate_graph_items_save')[0][0] === [['aggregate_graph_id' => 77, 'graph_templates_item_id' => 100, 'color_template' => 4, 'item_skip' => '', 'item_total' => '', 'sequence' => 1], ['aggregate_graph_id' => 77, 'graph_templates_item_id' => 101, 'color_template' => 0, 'item_skip' => '', 'item_total' => '', 'sequence' => 0]], 'new aggregate items keep their color template and sequence or 0');
 		check(location() === 'Location: aggregate_graphs.php?action=edit&tab=details&id=900', 'new aggregate opens its graph');
 	});
+} elseif ($mode === 'snmpagent') {
+	// The SNMP agent answers get and getnext with the cached type, or INTEGER for an unknown type.
+	$namespace = __NAMESPACE__ . '\snmpagent_persist_php';
+	load('snmpagent_persist.php', 'cache_read');
+	load('snmpagent_persist.php', 'cache_get_next');
+	$agent = region('snmpagent_persist.php', '~^(while \(true\) \{.*?^\})\n\nfunction cache_read~ms');
+	$input = fopen('php://memory', 'w+');
+	fwrite($input, "get\n.1.3.6.1.4.1.1\nget\n.1.3.6.1.4.1.2\ngetnext\n.1.3.6.1.4.1.1\ngetnext\n.1.3.6.1.4.1.2\n\n");
+	rewind($input);
+	$answers = fopen('php://memory', 'w+');
+	define($namespace . '\STDIN', $input);
+	define($namespace . '\STDOUT', $answers);
+	$GLOBALS['cache'] = ['.1.3.6.1.4.1.1' => ['type' => 'counter32', 'value' => 5, 'next' => '.1.3.6.1.4.1.2'], '.1.3.6.1.4.1.2' => ['type' => 'enumeration', 'value' => 'up', 'next' => '.1.3.6.1.4.1.3']];
+	until_exit(static fn () => run_region($agent, ['eol' => "\n", 'smi_base_datatypes' => ['counter32' => 'Counter32']]), static function () use ($answers) : void {
+		rewind($answers);
+		check(stream_get_contents($answers) === ".1.3.6.1.4.1.1\nCounter32\n5\n.1.3.6.1.4.1.2\nINTEGER\nup\n.1.3.6.1.4.1.2\nINTEGER\nup\nNONE\n", 'agent answers with the cached or the INTEGER type');
+	}, 'the SNMP agent loop');
 } else {
 	throw new RuntimeException('Unknown mode ' . $mode);
 }
