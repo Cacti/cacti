@@ -208,7 +208,7 @@ switch (grv('action')) {
 	case 'lock':
 	case 'unlock':
 		$_SESSION['sess_graph_lock_id'] = gfrv('id');
-		$_SESSION['sess_graph_locked']  = (grv('action') == 'lock' ? true : false);
+		$_SESSION['sess_graph_locked']  = (grv('action') == 'lock');
 		// Fall through: show the editor with the new lock state.
 	case 'graph_edit':
 		top_header();
@@ -1029,9 +1029,9 @@ function item_edit() : void {
 	}
 
 	if (grv('data_template_id') == '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'dl.data_template_id=0';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : '') . 'dl.data_template_id=0';
 	} elseif (grv('data_template_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'dl.data_template_id = ' . grv('data_template_id');
+		$sql_where .= ($sql_where !== '' ? ' AND ' : '') . 'dl.data_template_id = ' . grv('data_template_id');
 	}
 
 	if (!ierv('id')) {
@@ -1115,7 +1115,7 @@ function item_edit() : void {
 			ON dl.host_id=h.id";
 
 		// Make sure we don't limit the list so that the selected DS isn't in the list in edit mode
-		if ($sql_where != '') {
+		if ($sql_where !== '') {
 			if (!ierv('id')) {
 				$struct_graph_item['task_item_id']['sql'] .= " WHERE ($sql_where) OR (dtr.id=" . $template_item['task_item_id'] . ')';
 			} else {
@@ -2340,7 +2340,7 @@ function is_multi_device_graph(int $local_graph_id) : bool {
 		WHERE gti.local_graph_id = ?',
 		[$local_graph_id]);
 
-	return $devices > 1 ? true : false;
+	return $devices > 1;
 }
 
 function graph_edit() : void {

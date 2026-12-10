@@ -402,7 +402,7 @@ function aggregate_template_edit() : void {
 
 			foreach ($data_query_info['fields'] as $field_name => $field_array) {
 				if ($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') {
-					$helper_string .= ($helper_string != '' ? ', ' : '') . '|query_' . $field_name . '|';
+					$helper_string .= ($helper_string !== '' ? ', ' : '') . '|query_' . $field_name . '|';
 				}
 			}
 		}
@@ -569,7 +569,7 @@ function aggregate_template() : void {
 	}
 
 	if (grv('has_graphs') == 'true') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'gt.graphs > 0';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'gt.graphs > 0';
 	}
 
 	$total_rows = db_fetch_cell("SELECT COUNT(*)

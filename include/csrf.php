@@ -346,7 +346,7 @@ function csrf_writable(string $path) : bool {
 		return false;
 	}
 
-	if (substr($path, -1) === '/') {
+	if (str_ends_with($path, '/')) {
 		return csrf_writable($path . uniqid((string) random_int(0, PHP_INT_MAX)) . '.tmp');
 	}
 

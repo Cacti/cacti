@@ -277,18 +277,6 @@ class MibParser extends MibCache {
 			case 'TimeInterval':
 			case 'Unsigned32':
 			case 'DisplayString':
-				$index++;
-				$ret = $tokens[$index];
-
-				if ($tokens[$index + 1] == '{') {
-					$index++;
-					$ret = [$ret=>MibParser::parse_bracket_token($tokens, $index, '{', '}')];
-				} elseif ($tokens[$index + 1] == '(') {
-					$index++;
-					$ret = [$ret=>MibParser::parse_bracket_token($tokens, $index, '(', ')')];
-				}
-
-				break;
 			default:
 				$index++;
 				$ret = $tokens[$index];

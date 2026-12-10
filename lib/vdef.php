@@ -37,7 +37,7 @@ function get_vdef_item_name(int $vdef_item_id) : string {
 
 	switch ($vdef_item['type']) {
 		case '1': return $vdef_functions[$current_vdef_value];
-		case '4': return $current_vdef_value;
+		case '4':
 		case '6': return $current_vdef_value;
 	}
 

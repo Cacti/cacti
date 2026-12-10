@@ -54,7 +54,7 @@ switch ($action) {
 $return = validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php');
 
 if (basename($return) != 'auth_changepassword.php') {
-	if (strpos($return, '/plugins/') !== false) {
+	if (str_contains($return, '/plugins/')) {
 		$parts  = explode('/plugins/', $return);
 		$return = CACTI_PATH_URL . 'plugins/' . $parts[1];
 	} else {

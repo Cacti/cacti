@@ -1078,9 +1078,9 @@ function automation_tree_rules() : void {
 	}
 
 	if (grv('status') == '-2') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . " AND atr.enabled = 'on'";
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . " AND atr.enabled = 'on'";
 	} elseif (grv('status') == '-3') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . " AND atr.enabled = ''";
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . " AND atr.enabled = ''";
 	}
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(atr.id)

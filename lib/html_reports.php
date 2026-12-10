@@ -476,7 +476,7 @@ function reports_form_actions() : void {
 
 		if ($selected_items != false) {
 			foreach ($selected_items as $report) {
-				if (!is_string($report) || strpos($report, '_') === false) {
+				if (!is_string($report) || !str_contains($report, '_')) {
 					continue;
 				}
 

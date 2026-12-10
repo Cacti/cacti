@@ -32,7 +32,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	[$output, $status, $error] = call_user_func_array('ss_motorola_surfboard_SB6141_collect', $_SERVER['argv']);
+	[$output, $status, $error] = call_user_func_array(ss_motorola_surfboard_SB6141_collect(...), $_SERVER['argv']);
 
 	if ($error !== '') {
 		fwrite(STDERR, $error . PHP_EOL);
@@ -269,7 +269,7 @@ function ss_motorola_surfboard_SB6141_parse(string $page) : array {
 function ss_motorola_surfboard_SB6141_channel_values(array $data, string $category, string $label, string $suffix = '') : array {
 	$section  = $data[$category] ?? [];
 	$readings = $section[$label] ?? [];
-	$channels = array_map('strval', $section['channels'] ?? []);
+	$channels = array_map(strval(...), $section['channels'] ?? []);
 
 	usort($channels, static function (string $a, string $b) : int {
 		$a_digit = ctype_digit($a);

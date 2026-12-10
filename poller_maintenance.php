@@ -357,8 +357,8 @@ function update_graphs_data_source_templates_totals(bool $force) : bool {
 	$last_graph = read_config_option('time_last_change_graph');
 	$cur_time   = time();
 
-	$gr_update = ($last_run < $last_graph ? true : false);
-	$tm_update = ($cur_time - $last_run > 3600 ? true : false);
+	$gr_update = ($last_run < $last_graph);
+	$tm_update = ($cur_time - $last_run > 3600);
 
 	if (!empty($last_run) && !$gr_update && !$tm_update && !$force) {
 		return false;
@@ -753,7 +753,7 @@ function logrotate_file_clean(string $name, string $log, object $date, int $rota
 				if (cacti_sizeof($fileparts) > 1) {
 					foreach ($fileparts as $p) {
 						// Is it in the form YYYYMMDD?
-						if (is_numeric($p) && strlen($p) == 8) {
+						if (is_numeric($p) && strlen($p) === 8) {
 							$matches = true;
 
 							if ($p < $e) {

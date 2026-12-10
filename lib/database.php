@@ -64,7 +64,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 	$flags = [];
 
-	if ($db_type == 'mysql') {
+	if ($db_type === 'mysql') {
 		/**
 		 * Using 'localhost' will force unix sockets mode, which breaks when
 		 * attempting to use mysql on a different port
@@ -888,7 +888,7 @@ function db_fetch_cell_return(PDOStatement $query, string $col_name = '') : mixe
 	$r = $query->fetchAll(PDO::FETCH_BOTH);
 
 	if (isset($r[0]) && is_array($r[0])) {
-		if ($col_name != '') {
+		if ($col_name !== '') {
 			return $r[0][$col_name];
 		} else {
 			return reset($r[0]);
@@ -1458,7 +1458,7 @@ function db_index_matches(string $table, string $index, array $columns, bool $lo
 		}
 	}
 
-	if ($status == 0) {
+	if ($status === 0) {
 		foreach ($_cols as $column) {
 			if (!in_array($column, $columns, true)) {
 				$status = 1;
@@ -2323,7 +2323,7 @@ function array_to_sql_or(array $array, string $sql_column) : mixed {
 	}
 
 	if (cacti_sizeof($array)) {
-		return '(' . $sql_column . ' IN(' . implode(',', array_map('db_qstr', $array)) . '))';
+		return '(' . $sql_column . ' IN(' . implode(',', array_map(db_qstr(...), $array)) . '))';
 	}
 
 	return '';
@@ -2353,10 +2353,10 @@ function db_in_clause(string $sql_column, mixed $values, bool $numeric = true) :
 	if ($numeric) {
 		// drop non-numeric garbage instead of letting intval() coerce it to 0,
 		// which is a meaningful id in the graph_template_id codepaths
-		$values = array_filter(array_map('trim', $values), 'is_numeric');
-		$list   = array_values(array_unique(array_map('intval', $values)));
+		$values = array_filter(array_map(trim(...), $values), is_numeric(...));
+		$list   = array_values(array_unique(array_map(intval(...), $values)));
 	} else {
-		$list = array_map('db_qstr', $values);
+		$list = array_map(db_qstr(...), $values);
 	}
 
 	if (cacti_sizeof($list) == 0) {
@@ -2394,8 +2394,8 @@ function db_in_params(array $values, bool $numeric = true) : array {
 	$values = array_filter($values, fn ($v): bool => $v !== '' && $v !== null);
 
 	if ($numeric) {
-		$values = array_filter(array_map('trim', $values), 'is_numeric');
-		$values = array_unique(array_map('intval', $values));
+		$values = array_filter(array_map(trim(...), $values), is_numeric(...));
+		$values = array_unique(array_map(intval(...), $values));
 	}
 
 	$values = array_values($values);
@@ -2465,7 +2465,7 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 	$values = [];
 
 	foreach ($rows as $row) {
-		if ($error != '') {
+		if ($error !== '') {
 			break;
 		}
 
@@ -2502,7 +2502,7 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 		$values[] = $row;
 	}
 
-	if ($error == '' && !is_object($db_conn)) {
+	if ($error === '' && !is_object($db_conn)) {
 		if (isset($database_sessions["$database_hostname:$database_port:$database_default"])) {
 			$db_conn = $database_sessions["$database_hostname:$database_port:$database_default"];
 		}
@@ -2512,7 +2512,7 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 		}
 	}
 
-	if ($error != '') {
+	if ($error !== '') {
 		$database_last_error = 'DB Insert Batch Failed!, Error: ' . $error;
 
 		if ($log) {
@@ -2657,7 +2657,7 @@ function _db_replace(mixed $db_conn, string $table, array $fieldArray, mixed $ke
 		$first3 = false;
 	}
 
-	$sql .= ") VALUES ($sql2)" . ($sql3 != '' ? " ON DUPLICATE KEY UPDATE $sql3" : '');
+	$sql .= ") VALUES ($sql2)" . ($sql3 !== '' ? " ON DUPLICATE KEY UPDATE $sql3" : '');
 
 	$return_code = db_execute($sql, true, $db_conn);
 
@@ -3109,7 +3109,7 @@ function db_dump_data(string $database = '', string $tables = '', array $credent
 
 	$dump_esc   = cacti_escapeshellcmd($dump);
 	$output_esc = cacti_escapeshellarg((string) $output_file);
-	$tables_esc = $tables !== '' ? implode(' ', array_map('cacti_escapeshellarg', preg_split('/\s+/', trim($tables)))) : '';
+	$tables_esc = $tables !== '' ? implode(' ', array_map(cacti_escapeshellarg(...), preg_split('/\s+/', trim($tables)))) : '';
 
 	if (str_contains($options, '--defaults-extra-file')) {
 		exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);
@@ -3283,7 +3283,7 @@ function utilities_get_mysql_info(int $poller_id = 1) : array {
 function get_mysql_info(int $poller_id = 1) : array {
 	global $local_db_cnn_id;
 
-	if ($poller_id == 1) {
+	if ($poller_id === 1) {
 		$variables = array_rekey(db_fetch_assoc('SHOW GLOBAL VARIABLES'), 'Variable_name', 'Value');
 	} else {
 		$variables = array_rekey(db_fetch_assoc('SHOW GLOBAL VARIABLES', false, $local_db_cnn_id), 'Variable_name', 'Value');

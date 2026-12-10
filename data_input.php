@@ -190,13 +190,13 @@ function data_input_save_message(int $data_input_id, string $type = 'input') : v
 	if ($counts['templates'] == 0 && $counts['data_sources'] == 0) {
 		raise_message(1);
 	} elseif ($counts['templates'] > 0 && $counts['data_sources'] == 0) {
-		if ($type == 'input') {
+		if ($type === 'input') {
 			raise_message('input_save_wo_ds');
 		} else {
 			raise_message('input_field_save_wo_ds');
 		}
 	} else {
-		if ($type == 'input') {
+		if ($type === 'input') {
 			raise_message('input_save_w_ds');
 		} else {
 			raise_message('input_field_save_w_ds');
@@ -369,7 +369,7 @@ function field_remove() : void {
 		$j = 0;
 
 		for ($i = 0; ($i < cacti_count($matches[1])); $i++) {
-			if (in_array($matches[1][$i], $registered_cacti_names, true) == false) {
+			if (in_array($matches[1][$i], $registered_cacti_names, true) === false) {
 				$j++;
 				db_execute_prepared("UPDATE data_input_fields SET sequence = ? WHERE data_input_id = ? AND input_output = 'in' AND data_name = ?", [$j, $field['data_input_id'], $matches[1][$i]]);
 			}
@@ -421,7 +421,7 @@ function field_edit() : void {
 	// obtain a list of available fields for this given field type (input/output)
 	if ($current_field_type == 'in' && (preg_match_all('/<([_a-zA-Z0-9]+)>/', $input_string, $matches))) {
 		for ($i = 0; ($i < cacti_count($matches[1])); $i++) {
-			if (in_array($matches[1][$i], $registered_cacti_names, true) == false) {
+			if (in_array($matches[1][$i], $registered_cacti_names, true) === false) {
 				$current_field_name                     = $matches[1][$i];
 				$array_field_names[$current_field_name] = $current_field_name;
 

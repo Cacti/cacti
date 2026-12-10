@@ -45,7 +45,7 @@ switch (grv('action')) {
 	case 'get_contents':
 		$export_type    = gnrv('export_type');
 		$export_item_id = gnrv('export_item_id');
-		$include_deps   = (gnrv('include_deps') == 'true' ? true : false);
+		$include_deps   = (gnrv('include_deps') == 'true');
 
 		print get_package_contents($export_type, $export_item_id);
 

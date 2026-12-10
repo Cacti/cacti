@@ -1072,17 +1072,17 @@ function data_templates() : void {
 	}
 
 	if (grv('profile') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dtd.data_source_profile_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' dtd.data_source_profile_id = ?';
 		$sql_params[] = grv('profile');
 	}
 
 	if (grv('method') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dtd.data_input_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' dtd.data_input_id = ?';
 		$sql_params[] = grv('method');
 	}
 
 	if (grv('has_data') == 'true') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dt.data_sources > 0';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' dt.data_sources > 0';
 	}
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)

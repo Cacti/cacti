@@ -464,8 +464,8 @@ function data_query_item_moveup_dssv() : void {
 }
 
 function data_query_sv_check_sequences(string $type, int $snmp_query_graph_id, string $field_name) : bool {
-	if ($type == 'ds' || $type == 'gr') {
-		if ($type == 'ds') {
+	if ($type === 'ds' || $type === 'gr') {
+		if ($type === 'ds') {
 			$table = 'snmp_query_graph_rrd_sv';
 		} else {
 			$table = 'snmp_query_graph_sv';
@@ -1139,7 +1139,7 @@ function data_query_edit() : void {
 		// cacti_path_is_within() normalizes Windows casing/long-path forms and matches
 		// the containment check used by the XML loader in lib/data_query.php.  Reject a
 		// NUL byte first so realpath() cannot throw a ValueError on PHP 8+.
-		if ($xml_filename !== '' && strpos($xml_filename, "\0") === false &&
+		if ($xml_filename !== '' && !str_contains($xml_filename, "\0") &&
 			cacti_path_is_within($xml_filename, CACTI_PATH_BASE) &&
 			is_file($xml_filename)) {
 			$text            = "<span class='deviceUp'>" . __('Successfully located XML file') . '</span>';
