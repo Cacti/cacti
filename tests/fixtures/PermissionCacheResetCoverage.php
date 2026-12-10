@@ -90,8 +90,14 @@ $_POST                                       = ['chk_9' => 'on', 'unrelated' => 
 // Checked before RequestCoverage publishes its report. A handler that leaves
 // without resetting the cache fails here and publishes no coverage.
 register_shutdown_function(static function () use ($kind, $expected_id, $scenario) : void {
-	if ($GLOBALS['resets'] !== [[$kind, $expected_id]]) {
-		fwrite(STDERR, 'Expected one ' . $kind . ' reset for ' . $expected_id . ', saw ' . json_encode($GLOBALS['resets']) . "\n");
+	$expected = [[$kind, $expected_id]];
+
+	if ($scenario[1] === 'associate_member') {
+		$expected[] = ['group', (int) $scenario[2]['id']];
+	}
+
+	if ($GLOBALS['resets'] !== $expected) {
+		fwrite(STDERR, 'Expected resets ' . json_encode($expected) . ', saw ' . json_encode($GLOBALS['resets']) . "\n");
 		exit(1);
 	}
 

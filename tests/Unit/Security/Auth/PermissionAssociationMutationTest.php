@@ -105,7 +105,7 @@ test('association updates preserve other owners and types and invalidate after w
 		expect((int) $GLOBALS['permission_database']->query("SELECT COUNT(*) FROM $table WHERE $owner = 7 AND item_id = 9 AND type = $other_type")->fetchColumn())->toBe(1);
 	}
 	$expected = $group && $type === 0
-		? [['write', 9], ['user', 9], ['write', 11], ['user', 11]]
+		? [['write', 9], ['user', 9], ['write', 11], ['user', 11], ['group', 7]]
 		: [['write', 9], ['write', 11], [$group ? 'group' : 'user', 7]];
 	expect($GLOBALS['permission_events'])->toBe($expected);
 })->with('permission association changes');
@@ -114,7 +114,7 @@ test('an empty selection preserves rows and the existing reset behavior', functi
 	$GLOBALS['permission_request']['drp_action'] = $grant ? '1' : '2';
 	$_POST                                       = ['chk_invalid' => 'on'];
 	auth_update_permission_associations($type, $group);
-	expect($GLOBALS['permission_events'])->toBe($group && $type === 0 ? [] : [[$group ? 'group' : 'user', 7]]);
+	expect($GLOBALS['permission_events'])->toBe([[$group ? 'group' : 'user', 7]]);
 	expect((int) $GLOBALS['permission_database']->query('SELECT COUNT(*) FROM user_auth_perms')->fetchColumn())->toBe(16);
 	expect((int) $GLOBALS['permission_database']->query('SELECT COUNT(*) FROM user_auth_group_perms')->fetchColumn())->toBe(16);
 	expect((int) $GLOBALS['permission_database']->query('SELECT COUNT(*) FROM user_auth_group_members')->fetchColumn())->toBe(8);
