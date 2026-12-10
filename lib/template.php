@@ -1656,7 +1656,7 @@ function graph_template_connect_task_items(int $graph_template_id, array $cache_
 	if (cacti_sizeof($local_data_ids)) {
 		$rrd_item_list = db_fetch_assoc('SELECT id, local_data_template_rrd_id, local_data_id
 			FROM data_template_rrd
-			WHERE local_data_id IN (' . implode(', ', array_map('intval', $local_data_ids)) . ')
+			WHERE local_data_id IN (' . implode(', ', array_map(intval(...), $local_data_ids)) . ')
 			ORDER BY id',
 			true, $db_conn);
 

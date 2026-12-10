@@ -2760,7 +2760,7 @@ function get_formatted_data_query_indexes(int $host_id, int $data_query_id) : ar
 	}
 
 	// sort the data using the 'data query index' sort algorithm
-	uasort($sort_field_data, 'usort_data_query_index');
+	uasort($sort_field_data, usort_data_query_index(...));
 
 	$sorted_results = [];
 

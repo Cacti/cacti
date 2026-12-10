@@ -870,7 +870,7 @@ function rrdtool_build_command(array $command) : string|false {
 		}
 	}
 
-	return $operation . ($command === [] ? '' : ' ' . implode(' ', array_map('cacti_escapeshellarg', $command)));
+	return $operation . ($command === [] ? '' : ' ' . implode(' ', array_map(cacti_escapeshellarg(...), $command)));
 }
 
 /**
@@ -6247,8 +6247,8 @@ function add_business_hours(array $data, mixed &$xport_meta) : array {
 		preg_match('/(\d+)\:(\d+)/',read_config_option('business_hours_end'), $bh_end_matches);
 
 		// Convert all the responses to integers
-		$bh_start_matches = array_map('intval', $bh_start_matches);
-		$bh_end_matches   = array_map('intval', $bh_end_matches);
+		$bh_start_matches = array_map(intval(...), $bh_start_matches);
+		$bh_end_matches   = array_map(intval(...), $bh_end_matches);
 
 		$bh_start_matches[1] = $bh_start_matches[1] ?? 0;
 		$bh_start_matches[2] = $bh_start_matches[2] ?? 0;

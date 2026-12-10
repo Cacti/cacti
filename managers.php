@@ -761,7 +761,7 @@ function form_actions() : void {
 			$selected_items = sanitize_unserialize_selected_items(gnrv('selected_graphs_array'));
 
 			if (!empty($selected_items) && is_array($selected_items)) {
-				$selected_ids = implode(',', array_map('intval', $selected_items));
+				$selected_ids = implode(',', array_map(intval(...), $selected_items));
 
 				if (gnrv('drp_action') == '1') { // delete
 					db_execute('DELETE FROM snmpagent_managers WHERE id IN (' . $selected_ids . ')');

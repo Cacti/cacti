@@ -317,7 +317,7 @@ function api_plugin_get_dependencies(string $plugin) : mixed {
 		$info = parse_ini_file($file, true);
 
 		if (isset($info['info']['requires']) && trim($info['info']['requires']) != '') {
-			$parts = array_map('trim', explode(' ', $info['info']['requires']));
+			$parts = array_map(trim(...), explode(' ', $info['info']['requires']));
 
 			foreach ($parts as $p) {
 				$vparts = explode(':', $p);
@@ -2034,7 +2034,7 @@ function plugin_valid_dependencies(string $required) : bool {
 	}
 
 	if (str_contains($required, ' ')) {
-		$requires = array_map('trim', explode(' ', $required));
+		$requires = array_map(trim(...), explode(' ', $required));
 	} else {
 		$requires[] = $required;
 	}

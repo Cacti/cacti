@@ -2323,7 +2323,7 @@ function array_to_sql_or(array $array, string $sql_column) : mixed {
 	}
 
 	if (cacti_sizeof($array)) {
-		return '(' . $sql_column . ' IN(' . implode(',', array_map('db_qstr', $array)) . '))';
+		return '(' . $sql_column . ' IN(' . implode(',', array_map(db_qstr(...), $array)) . '))';
 	}
 
 	return '';
@@ -2353,10 +2353,10 @@ function db_in_clause(string $sql_column, mixed $values, bool $numeric = true) :
 	if ($numeric) {
 		// drop non-numeric garbage instead of letting intval() coerce it to 0,
 		// which is a meaningful id in the graph_template_id codepaths
-		$values = array_filter(array_map('trim', $values), 'is_numeric');
-		$list   = array_values(array_unique(array_map('intval', $values)));
+		$values = array_filter(array_map(trim(...), $values), is_numeric(...));
+		$list   = array_values(array_unique(array_map(intval(...), $values)));
 	} else {
-		$list = array_map('db_qstr', $values);
+		$list = array_map(db_qstr(...), $values);
 	}
 
 	if (cacti_sizeof($list) == 0) {
@@ -2394,8 +2394,8 @@ function db_in_params(array $values, bool $numeric = true) : array {
 	$values = array_filter($values, fn ($v): bool => $v !== '' && $v !== null);
 
 	if ($numeric) {
-		$values = array_filter(array_map('trim', $values), 'is_numeric');
-		$values = array_unique(array_map('intval', $values));
+		$values = array_filter(array_map(trim(...), $values), is_numeric(...));
+		$values = array_unique(array_map(intval(...), $values));
 	}
 
 	$values = array_values($values);
@@ -3109,7 +3109,7 @@ function db_dump_data(string $database = '', string $tables = '', array $credent
 
 	$dump_esc   = cacti_escapeshellcmd($dump);
 	$output_esc = cacti_escapeshellarg((string) $output_file);
-	$tables_esc = $tables !== '' ? implode(' ', array_map('cacti_escapeshellarg', preg_split('/\s+/', trim($tables)))) : '';
+	$tables_esc = $tables !== '' ? implode(' ', array_map(cacti_escapeshellarg(...), preg_split('/\s+/', trim($tables)))) : '';
 
 	if (str_contains($options, '--defaults-extra-file')) {
 		exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);

@@ -2366,7 +2366,7 @@ function utility_php_verify_extensions(mixed &$extensions, string $source) : voi
 		}
 	}
 
-	uksort($extensions, 'utility_php_sort_extensions');
+	uksort($extensions, utility_php_sort_extensions(...));
 
 	foreach ($extensions as $name=>$extension) {
 		if (extension_loaded($name)) {
