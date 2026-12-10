@@ -1493,9 +1493,6 @@ function draw_graph_items_list(array $item_list, string $filename, string $url_d
 
 					break;
 				case preg_match('/(TICK)/', $_graph_type_name):
-					$matrix_title = $item['data_source_name'] . ': ' . $item['text_format'];
-
-					break;
 				case preg_match('/(AREA|STACK|GPRINT|LINE[123])/', $_graph_type_name):
 					$matrix_title = $item['data_source_name'] . ': ' . $item['text_format'];
 

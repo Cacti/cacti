@@ -2121,7 +2121,6 @@ class Installer implements JsonSerializable {
 			case Installer::STEP_INSTALL:
 				return $this->processStepInstall();
 			case Installer::STEP_ERROR:
-				return $this->processStepComplete();
 			case Installer::STEP_COMPLETE:
 				return $this->processStepComplete();
 			default:
