@@ -190,8 +190,6 @@ function form_alternate_row_color(string $row_color1, string $row_color2, int $r
  * @param string $row_id   The ID to assign to the table row. If not provided, no ID will be assigned.
  * @param bool   $light    If true, the row will use the 'even-alternate' class for even rows.
  * @param bool   $disabled If true, the row will not be selectable.
- *
- * @return void
  */
 function form_alternate_row(string $row_id = '', bool $light = false, bool $disabled = false) : void {
 	static $i = 1;
@@ -228,8 +226,6 @@ function form_alternate_row(string $row_id = '', bool $light = false, bool $disa
  * @param mixed  $width      The width of the cell. Default is an empty string.
  * @param string $styleclass The style or class attribute for the cell. Default is an empty string.
  * @param string $title      The title attribute for the cell. Default is an empty string.
- *
- * @return bool
  */
 function form_selectable_ecell(mixed $contents, mixed $id, mixed $width = '', string $styleclass = '', string $title = '') : bool {
 	return form_selectable_cell(htmle($contents), $id, $width, $styleclass, $title);
@@ -578,8 +574,6 @@ function form_process_visible_display_text(string $table_id, array $display_text
  * @param mixed  $id       The unique identifier for the checkbox input element.
  * @param bool   $disabled Whether the checkbox should be disabled. Default is false.
  * @param bool   $checked  Whether the checkbox should be checked. Default is false.
- *
- * @return void
  */
 function form_checkbox_cell(string $title, mixed $id, bool $disabled = false, bool $checked = false) : void {
 	print "\t<td class='checkbox' style='width:1%;'>\n";
@@ -589,8 +583,6 @@ function form_checkbox_cell(string $title, mixed $id, bool $disabled = false, bo
 
 /**
  * Ends a table row that is started with form_alternate_row
- *
- * @return void
  */
 function form_end_row() : void {
 	print "</tr>\n";
@@ -643,8 +635,6 @@ function get_checkbox_style() : string {
  * Sets the required 'action' request variable
  *
  * @param string $default The default action is not set
- *
- * @return void
  */
 function set_default_action(string $default = '') : void {
 	if (!isset_request_var('action')) {
@@ -662,10 +652,6 @@ function set_default_action(string $default = '') : void {
 
 /**
  * alias of unset_request_var
- *
- * @param string $variable
- *
- * @return void
  */
 function unsrv(string $variable) : void {
 	unset_request_var($variable);
@@ -673,10 +659,6 @@ function unsrv(string $variable) : void {
 
 /**
  * Unsets the request variable.
- *
- * @param string $variable
- *
- * @return void
  */
 function unset_request_var(string $variable) : void {
 	global $_CACTI_REQUEST;
@@ -692,10 +674,6 @@ function unset_request_var(string $variable) : void {
 
 /**
  * alias of isset_request_var()
- *
- * @param string $variable
- *
- * @return bool
  */
 function isrv(string $variable) : bool {
 	return isset_request_var($variable);
@@ -703,10 +681,6 @@ function isrv(string $variable) : bool {
 
 /**
  * checks to see if the $_REQUEST variable is set.
- *
- * @param string $variable
- *
- * @return bool
  */
 function isset_request_var(string $variable) : bool {
 	return isset($_REQUEST[$variable]);
@@ -714,10 +688,6 @@ function isset_request_var(string $variable) : bool {
 
 /**
  * alias of isempty_request_var()
- *
- * @param string $variable
- *
- * @return bool
  */
 function ierv(string $variable) : bool {
 	return isempty_request_var($variable);
@@ -725,10 +695,6 @@ function ierv(string $variable) : bool {
 
 /**
  * checks to see if the $_REQUEST variableis empty.
- *
- * @param string $variable
- *
- * @return bool
  */
 function isempty_request_var(string $variable) : bool {
 	if (isset_request_var($variable)) {
@@ -747,8 +713,6 @@ function isempty_request_var(string $variable) : bool {
  *
  * @param string $variable The variable to set
  * @param mixed  $value    The value to set the variable to
- *
- * @return void
  */
 function srv(string $variable, mixed $value) : void {
 	set_request_var($variable, $value);
@@ -759,8 +723,6 @@ function srv(string $variable, mixed $value) : void {
  *
  * @param string $variable The variable to set
  * @param mixed  $value    The value to set the variable to
- *
- * @return void
  */
 function set_request_var(string $variable, mixed $value) : void {
 	global $_CACTI_REQUEST;
@@ -781,8 +743,6 @@ function set_request_var(string $variable, mixed $value) : void {
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function get_request_var(string $name, mixed $default = '') : mixed {
 	global $_CACTI_REQUEST;
@@ -815,8 +775,6 @@ function get_request_var(string $name, mixed $default = '') : mixed {
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function get_request_var_request(string $name, mixed $default = '') : mixed {
 	return get_request_var($name, $default);
@@ -829,8 +787,6 @@ function get_request_var_request(string $name, mixed $default = '') : mixed {
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function grv(string $name, mixed $default = '') : mixed {
 	return get_request_var($name, $default);
@@ -844,8 +800,6 @@ function grv(string $name, mixed $default = '') : mixed {
  * @param int    $filter  the filter mode to use
  * @param array  $options used to pass to filter_var function or to hold the
  *                        default value to be returned
- *
- * @return mixed
  */
 function gfrv(string $name, int $filter = FILTER_VALIDATE_INT, array $options = []) : mixed {
 	return get_filter_request_var($name, $filter, $options);
@@ -990,8 +944,6 @@ function get_filter_request_var(string $name, int $filter = FILTER_VALIDATE_INT,
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function gnrv(string $name, mixed $default = '') : mixed {
 	return get_nfilter_request_var($name, $default);
@@ -1009,8 +961,6 @@ function gnrv(string $name, mixed $default = '') : mixed {
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function get_nfilter_request_var(string $name, mixed $default = '') : mixed {
 	global $_CACTI_REQUEST;
@@ -1035,8 +985,6 @@ function get_nfilter_request_var(string $name, mixed $default = '') : mixed {
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function get_request_var_post(string $name, mixed $default = '') : mixed {
 	return get_nfilter_request_var($name, $default);
@@ -1105,8 +1053,6 @@ function get_request_var_post(string $name, mixed $default = '') : mixed {
  *      FILTER_SANITIZE_STRING             - Strip tags, optionally strip or encode special chars
  *      FILTER_SANITIZE_URL                - Remove all characters except letters, digits, etc.
  *      FILTER_UNSAFE_RAW                  - Nothing and optional strip or encode
- *
- * @return void
  */
 function validate_store_request_vars(array $filters, string $sess_prefix = '') : void {
 	$changed          = 0;
@@ -1249,6 +1195,28 @@ function validate_store_request_vars(array $filters, string $sess_prefix = '') :
 			}
 		}
 
+		/* The page's own default sort is always usable, and it replaces a
+		 * stored or requested column that the page does not list. Before a
+		 * table header has been drawn there is no other column. */
+		if (isset($filters['sort_column']['default'])) {
+			$sort_page    = (string) get_current_page(false);
+			$sort_default = $filters['sort_column']['default'];
+
+			if (!in_array($sort_default, $_SESSION['valid_sort_columns'][$sort_page] ?? [], true)) {
+				$_SESSION['valid_sort_columns'][$sort_page][] = $sort_default;
+			}
+
+			if (validate_sort_column(get_request_var('sort_column')) === '') {
+				foreach (['sort_column' => $sort_default, 'sort_direction' => $filters['sort_direction']['default'] ?? 'ASC'] as $variable => $value) {
+					set_request_var($variable, $value);
+
+					if ($sess_prefix != '') {
+						$_SESSION[$filters[$variable]['session'] ?? $sess_prefix . '_' . $variable] = $value;
+					}
+				}
+			}
+		}
+
 		update_order_string();
 	}
 
@@ -1269,8 +1237,6 @@ function validate_store_request_vars(array $filters, string $sess_prefix = '') :
  * special handling for IP addresses.
  *
  * @param bool $inplace If true, updates the order string in place using the current session data.
- *
- * @return void
  */
 function update_order_string(bool $inplace = false) : void {
 	$page = get_order_string_page(false);
@@ -1293,14 +1259,14 @@ function update_order_string(bool $inplace = false) : void {
 	}
 
 	if ($inplace) {
-		$_SESSION['sort_string'][$page] = 'ORDER BY ';
-
-		foreach ($_SESSION['sort_data'][$page] as $column => $direction) {
+		foreach ($_SESSION['sort_data'][$page] as $stored_column => $direction) {
 			/* Re-validate keys at read time; write-time sanitization may have
 			 * been bypassed by older session data stored before this fix. */
-			$column = sanitize_sql_column($column, '');
+			$column = validate_sort_column($stored_column);
 
 			if ($column === '') {
+				unset($_SESSION['sort_data'][$page][$stored_column]);
+
 				continue;
 			}
 
@@ -1315,7 +1281,11 @@ function update_order_string(bool $inplace = false) : void {
 			}
 		}
 
-		$_SESSION['sort_string'][$page] .= $order;
+		if ($order !== '') {
+			$_SESSION['sort_string'][$page] = 'ORDER BY ' . $order;
+		} else {
+			unset($_SESSION['sort_string'][$page]);
+		}
 	} else {
 		if (isset_request_var('clear')) {
 			unset($_SESSION['sort_data'][$page]);
@@ -1325,7 +1295,7 @@ function update_order_string(bool $inplace = false) : void {
 			unset($_SESSION['sort_string'][$page]);
 
 			$safe_direction = strtoupper(get_request_var('sort_direction')) === 'DESC' ? 'DESC' : 'ASC';
-			$sort_column    = sanitize_sql_column(get_request_var('sort_column'), '');
+			$sort_column    = validate_sort_column(get_request_var('sort_column'));
 
 			if ($sort_column === '') {
 				return;
@@ -1355,17 +1325,17 @@ function update_order_string(bool $inplace = false) : void {
 				unset($_SESSION['sort_string'][$page]);
 			}
 
-			$sort_column = sanitize_sql_column(get_request_var('sort_column'), '');
+			$sort_column = validate_sort_column(get_request_var('sort_column'));
 
-			if ($sort_column === '') {
-				return;
+			/* A refused column is not added, but the stored sort is still rebuilt
+			 * below so that it is rechecked against the page's sortable columns. */
+			if ($sort_column !== '') {
+				$_SESSION['sort_data'][$page][$sort_column] = strtoupper(get_nfilter_request_var('sort_direction')) === 'DESC' ? 'DESC' : 'ASC';
 			}
 
-			$_SESSION['sort_data'][$page][$sort_column] = strtoupper(get_nfilter_request_var('sort_direction')) === 'DESC' ? 'DESC' : 'ASC';
+			$sort_data = $_SESSION['sort_data'][$page] ?? [];
 
-			$_SESSION['sort_string'][$page] = 'ORDER BY ';
-
-			foreach ($_SESSION['sort_data'][$page] as $column => $direction) {
+			foreach ($sort_data as $column => $direction) {
 				if (!str_contains($column, '(') && !str_contains($column, '`')) {
 					$del = '`';
 				} else {
@@ -1375,10 +1345,12 @@ function update_order_string(bool $inplace = false) : void {
 				}
 			}
 
-			foreach ($_SESSION['sort_data'][$page] as $column => $direction) {
-				$column = sanitize_sql_column($column, '');
+			foreach ($sort_data as $stored_column => $direction) {
+				$column = validate_sort_column($stored_column);
 
 				if ($column === '') {
+					unset($_SESSION['sort_data'][$page][$stored_column]);
+
 					continue;
 				}
 
@@ -1393,7 +1365,11 @@ function update_order_string(bool $inplace = false) : void {
 				}
 			}
 
-			$_SESSION['sort_string'][$page] .= $order;
+			if ($order !== '') {
+				$_SESSION['sort_string'][$page] = 'ORDER BY ' . $order;
+			} else {
+				unset($_SESSION['sort_string'][$page]);
+			}
 		} else {
 			unset($_SESSION['sort_data'][$page]);
 			unset($_SESSION['sort_string'][$page]);
@@ -1414,12 +1390,31 @@ function get_order_string() : string {
 	$page = get_order_string_page(true);
 
 	if (isset($_SESSION['sort_string'][$page])) {
-		return $_SESSION['sort_string'][$page];
+		/* A stored sort is rechecked on use. update_order_string() normally
+		 * rebuilt it earlier in this request, but a sort that holds a column
+		 * the page does not list, or one left without its columns, is dropped
+		 * here in favor of the requested column. */
+		$stored = $_SESSION['sort_data'][$page] ?? [];
+		$usable = cacti_sizeof($stored) > 0;
+
+		foreach (array_keys($stored) as $column) {
+			if (validate_sort_column((string) $column) === '') {
+				$usable = false;
+
+				break;
+			}
+		}
+
+		if ($usable) {
+			return $_SESSION['sort_string'][$page];
+		}
+
+		unset($_SESSION['sort_data'][$page], $_SESSION['sort_string'][$page]);
 	}
 
 	/* Allowlist: identifiers are word chars and dots only; backtick in
 	 * the payload would escape the quoting even with $del='`'. */
-	$sort_column = sanitize_sql_column(get_request_var('sort_column'), '');
+	$sort_column = validate_sort_column(get_request_var('sort_column'));
 
 	if ($sort_column === '') {
 		return '';
@@ -1434,6 +1429,63 @@ function get_order_string() : string {
 	}
 
 	return 'ORDER BY ' . $del . implode($del . '.' . $del, explode('.', $sort_column)) . $del . ' ' . $sort_dir;
+}
+
+/**
+ * Checks a sort column before it is used in an ORDER BY clause.
+ *
+ * html_header_sort() and html_header_sort_checkbox() record the columns a
+ * table can be sorted by when they draw its header, and
+ * validate_store_request_vars() adds the page's default sort column. The
+ * list is kept in the session per script, because the sort is validated
+ * before the header is drawn. It is not kept per action or tab: those come
+ * from the request, which could then select a key that has no list. A column
+ * that is not on the list is refused, so a page that has not drawn a header
+ * yet sorts on its default column only. The list covers every table of the
+ * script, so a column whose name marks it as a credential is refused even
+ * when it is listed.
+ *
+ * @param string $column The requested or stored sort column.
+ *
+ * @return string The column when it may be sorted on, otherwise ''.
+ */
+function validate_sort_column(string $column) : string {
+	$column = sanitize_sql_column($column, '');
+
+	if ($column === '' || !in_array($column, $_SESSION['valid_sort_columns'][(string) get_current_page(false)] ?? [], true)) {
+		return '';
+	}
+
+	// the column itself, without a table alias or a sort function around it
+	$name = (string) preg_replace('/(?:^.*[.(])|(?:\)$)/', '', $column);
+
+	if (preg_match('/password|passwd|passphrase|dbpass|_pass$|secret|community|token|hash|_key$|sslkey|authkey|apikey|privatekey/i', $name)) {
+		return '';
+	}
+
+	return $column;
+}
+
+/**
+ * Returns the sort column when it is one the caller allows.
+ *
+ * For pages that build their own ORDER BY clause from a fixed set of columns
+ * rather than through get_order_string(). The comparison is strict, so only
+ * the exact SQL fragments the caller lists are returned.
+ *
+ * @param string $column  The requested sort column.
+ * @param array  $allowed The columns or SQL fragments the page can sort by.
+ * @param string $default Returned when $column is not allowed. Falls back to
+ *                        the first allowed entry when empty.
+ *
+ * @return string An entry of $allowed, or $default.
+ */
+function cacti_validate_sort_column(string $column, array $allowed, string $default = '') : string {
+	if (in_array($column, $allowed, true)) {
+		return $column;
+	}
+
+	return $default !== '' ? $default : (string) ($allowed[0] ?? 'id');
 }
 
 /**
@@ -1484,8 +1536,6 @@ function get_dsstats_order_string(array $sql_order) : string {
  * removes the column from the sort data and updates the order string.
  *
  * @param string $column The name of the column to be removed from the order string.
- *
- * @return void
  */
 function remove_column_from_order_string(string $column) : void {
 	$page = get_order_string_page(false);
@@ -1812,8 +1862,6 @@ function validate_is_regex(string $regex) : bool|string {
  * @param string $request_var_name The name of the request variable to check.
  * @param string $session_var_name The name of the session variable to store the value.
  * @param mixed  $default_value    The default value to set if neither the request nor session variable is set.
- *
- * @return void
  */
 function load_current_session_value(string $request_var_name, string $session_var_name, mixed $default_value) : void {
 	if (isset_request_var($request_var_name)) {

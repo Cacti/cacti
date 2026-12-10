@@ -261,8 +261,6 @@ function plugin_manage_install_allrealms(string $plugin) : bool {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -271,8 +269,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	print ('usage: plugin_manage.php [--plugin=S] [--install --enable --allperms] ' .

@@ -130,8 +130,6 @@ if (!class_exists('HtmlGraphViewOrderingPDO', false)) {
  * Site 2 graphs: 103
  *
  * @param string $dsstats_enable 'on' or ''
- *
- * @return HtmlGraphViewOrderingPDO
  */
 function html_graph_ordering_seed_db(string $dsstats_enable = 'on') : HtmlGraphViewOrderingPDO {
 	$db = new HtmlGraphViewOrderingPDO();
@@ -321,8 +319,6 @@ function html_graph_ordering_seed_db(string $dsstats_enable = 'on') : HtmlGraphV
  * seeded SQLite connection.
  *
  * @param PDO $conn Seeded database handle.
- *
- * @return void
  */
 function html_graph_ordering_wire_env(PDO $conn) : void {
 	$GLOBALS['database_hostname']          = 'unittest';

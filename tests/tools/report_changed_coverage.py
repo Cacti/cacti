@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import xml.etree.ElementTree as ET
 
 
 def added_lines(base):
@@ -168,10 +169,44 @@ def inline_browser_coverage(name, lines, added, browser):
     return executable, covered, instrumented
 
 
+PHP_DECLARATION = re.compile(
+    r'(?:<\?php|[{}]|namespace\s+[\w\\]+\s*;|use\s+[\w\\]+(?:\s+as\s+\w+)?\s*;'
+    r'|(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+\w+[^{;]*(?:\{\s*\}|\{)?'
+    r'|(?:(?:public|protected|private|static|readonly|abstract|final)\s+)+(?:function\s+\w+\s*\([^{]*\)[^{]*|[?\w\\|]+\s+\$\w+(?:\s*=\s*(?:\[\]|null|true|false|-?\d+|\'[^\']*\'))?)\s*;'
+    r'|(?:(?:public|protected|private)\s+)?const\s+\w+\s*=\s*[^;]+;'
+    r'|declare\s*\(\s*strict_types\s*=\s*[01]\s*\)\s*;'
+    r"|case\s+\w+(?:\s*=\s*(?:'[^']*'|-?\d+))?\s*;)"
+)
+
+
+def php_block_comment_lines(lines):
+    """Return the numbers of lines inside a block comment that opens a line."""
+    inside = set()
+    open_comment = False
+    for number, text in enumerate(lines, 1):
+        stripped = text.strip()
+        if not open_comment and stripped.startswith('/*'):
+            open_comment = True
+        if open_comment:
+            inside.add(number)
+            if '*/' in stripped:
+                open_comment = False
+    return inside
+
+
+def php_declaration_line(text):
+    """Return whether a PHP source line declares structure without running code."""
+    stripped = text.strip()
+    if stripped == '' or stripped.startswith(('//', '#', '/*', '*', '*/')):
+        return True
+    return PHP_DECLARATION.fullmatch(stripped) is not None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', required=True)
     parser.add_argument('--php-coverage', nargs='*', default=[])
+    parser.add_argument('--clover', nargs='*', default=[], type=Path)
     parser.add_argument('--browser-root', type=Path)
     parser.add_argument('--minimum', type=float, default=100)
     parser.add_argument('--language', choices=['php', 'js', 'css'])
@@ -194,6 +229,21 @@ def main():
             target = php.setdefault(str(Path(file).resolve()), {})
             for number, hits in lines.items():
                 target[int(number)] = max(hits, target.get(int(number), -2))
+    # PHPUnit's analyser lists every executable line of each file in its scope
+    # and credits a wrapped statement's continuation lines when the statement
+    # runs. Raw Xdebug evidence reported with it must come from the same
+    # analyser (normalize_request_coverage.php) so both use one line model.
+    analysed = set()
+    for name in args.clover:
+        for file in ET.parse(name).iter('file'):
+            path = str(Path(file.attrib['name']).resolve())
+            analysed.add(path)
+            target = php.setdefault(path, {})
+            for item in file.iter('line'):
+                if item.attrib.get('type') == 'stmt':
+                    number = int(item.attrib['num'])
+                    hits = int(item.attrib['count']) or -1
+                    target[number] = max(hits, target.get(number, -2))
     if args.browser_root:
         for file in args.browser_root.rglob('changed-coverage.json'):
             browser.append(json.loads(file.read_text()))
@@ -212,13 +262,23 @@ def main():
             strings = php_string_lines(source)
             # Source slices may instrument only one function in an entry point.
             # Missing statements elsewhere in that same file must fail closed.
-            for number in added:
+            # An analysed file already lists its executable lines, so a missing
+            # line there is a continuation or declaration, not a gap.
+            unlisted = set() if str(file.resolve()) in analysed else added
+            for number in unlisted:
                 # strict_types is a compile-time directive with no Xdebug opcode.
                 # Match the whole line so a following runtime statement still counts.
                 if re.fullmatch(r'\s*declare\s*\(\s*strict_types\s*=\s*[01]\s*\)\s*;\s*', lines[number - 1]):
                     continue
                 if number not in evidence and number not in strings and re.match(r'^\s*(?:\$|return\b|throw\b|if\b|elseif\b|foreach\b|while\b|for\b|[A-Za-z_\\][\w\\]*\()', lines[number - 1]):
                     executable.add(number)
+            # An interface, or a class that only declares typed properties,
+            # compiles to no opcodes, so no analyser reports it. Treat it as
+            # measured only when every added line is a declaration; any
+            # statement keeps the file failing closed.
+            comments = php_block_comment_lines(lines)
+            if not instrumented and all(n in comments or php_declaration_line(lines[n - 1]) for n in added if n <= len(lines)):
+                instrumented = True
             covered = {n for n in executable if evidence.get(n, -1) > 0}
             script = inline_script_lines(source) & added
             script_executable, script_covered, script_instrumented = inline_browser_coverage(name, lines, script, browser)

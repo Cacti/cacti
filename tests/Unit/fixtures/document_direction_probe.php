@@ -90,6 +90,9 @@ function cacti_cookie_logout() {
 
 define('AUTH_METHOD_BASIC', 2);
 $GLOBALS['i18n_probe_options']['auth_method'] = 2;
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+cacti_fixture_source_function($root . '/lib/html.php', 'html_escape', '');
+cacti_fixture_source_function($root . '/lib/html.php', 'htmle', '');
 require_once $root . '/lib/auth.php';
 ob_start();
 auth_display_custom_error_message('Fixture authentication error');
