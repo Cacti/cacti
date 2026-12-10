@@ -21,6 +21,7 @@ namespace AuthUserAccessQueryTest;
 
 $GLOBALS['auth_access_results'] = [];
 $GLOBALS['auth_access_queries'] = [];
+$GLOBALS['auth_access_groups']  = [];
 $GLOBALS['auth_guest_user']     = 0;
 
 /**
@@ -35,6 +36,20 @@ function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
 	$GLOBALS['auth_access_queries'][] = [$sql, $params];
 
 	return array_shift($GLOBALS['auth_access_results']);
+}
+
+/**
+ * Return the queued group view rights.
+ *
+ * @param string $sql    Prepared SQL text
+ * @param array  $params Bound parameters
+ *
+ * @return array Group view right rows
+ */
+function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+	$GLOBALS['auth_access_queries'][] = [$sql, $params];
+
+	return $GLOBALS['auth_access_groups'];
 }
 
 /**
@@ -64,6 +79,7 @@ eval('namespace AuthUserAccessQueryTest;' . $function);
 beforeEach(function () {
 	$GLOBALS['auth_access_results'] = [];
 	$GLOBALS['auth_access_queries'] = [];
+	$GLOBALS['auth_access_groups']  = [];
 	$GLOBALS['auth_guest_user']     = 0;
 });
 
@@ -76,6 +92,19 @@ function access_user(array $overrides = []) : array {
 	], $overrides);
 }
 
+/**
+ * Build a group view right row.
+ *
+ * @param string $tree    Tree view right
+ * @param string $list    List view right
+ * @param string $preview Preview view right
+ *
+ * @return array Group view right row
+ */
+function group_views(string $tree, string $list, string $preview) : array {
+	return ['show_tree' => $tree, 'show_list' => $list, 'show_preview' => $preview];
+}
+
 test('direct realm access returns after one indexed existence query', function () {
 	$GLOBALS['auth_access_results'] = [1];
 
@@ -85,33 +114,52 @@ test('direct realm access returns after one indexed existence query', function (
 		->and($GLOBALS['auth_access_queries'][0][1])->toBe([42]);
 });
 
-test('guest graph access returns without querying group memberships', function () {
-	$GLOBALS['auth_access_results'] = [0];
-	$GLOBALS['auth_guest_user']     = 1;
-
-	expect(auth_user_has_access_under_test(access_user(['show_tree' => 'on'])))->toBeTrue()
-		->and($GLOBALS['auth_access_queries'])->toHaveCount(1);
-});
-
-test('group realms and graph flags are resolved in one query', function () {
+test('an enabled group realm returns before the guest views are read', function () {
 	$GLOBALS['auth_access_results'] = [0, 1];
 	$GLOBALS['auth_guest_user']     = 1;
 
 	expect(auth_user_has_access_under_test(access_user()))->toBeTrue()
 		->and($GLOBALS['auth_access_queries'])->toHaveCount(2)
-		->and($GLOBALS['auth_access_queries'][1][0])->toContain('user_auth_group_members AS uagm')
-		->toContain('user_auth_group_realm AS uagr')
+		->and($GLOBALS['auth_access_queries'][1][0])->toContain('INNER JOIN user_auth_group_realm AS uagr')
 		->toContain("uag.enabled = 'on'")
-		->toContain("uag.show_tree IN ('on', '2')")
-		->toContain("uag.show_list IN ('on', '2')")
-		->toContain("uag.show_preview IN ('on', '2')")
-		->and($GLOBALS['auth_access_queries'][1][1])->toBe([42, 1]);
+		->and($GLOBALS['auth_access_queries'][1][1])->toBe([42]);
 });
 
-test('a user without direct or group access is rejected with two queries', function () {
+test('without a guest user, view rights are not read and grant nothing', function () {
 	$GLOBALS['auth_access_results'] = [0, 0];
+	$GLOBALS['auth_access_groups']  = [group_views('2', '2', '2')];
+
+	expect(auth_user_has_access_under_test(access_user(['show_tree' => 'on'])))->toBeFalse()
+		->and($GLOBALS['auth_access_queries'])->toHaveCount(2);
+});
+
+test('with a guest user, the view rights of enabled groups are read', function () {
+	$GLOBALS['auth_access_results'] = [0, 0];
+	$GLOBALS['auth_guest_user']     = 1;
 
 	expect(auth_user_has_access_under_test(access_user()))->toBeFalse()
-		->and($GLOBALS['auth_access_queries'])->toHaveCount(2)
-		->and($GLOBALS['auth_access_queries'][1][1])->toBe([42, 0]);
+		->and($GLOBALS['auth_access_queries'])->toHaveCount(3)
+		->and($GLOBALS['auth_access_queries'][2][0])->toContain('uag.show_tree, uag.show_list, uag.show_preview')
+		->toContain("uag.enabled = 'on'")
+		->and($GLOBALS['auth_access_queries'][2][1])->toBe([42]);
 });
+
+test('with a guest user, the view decision follows is_view_allowed()', function (array $user, array $groups, bool $expected) {
+	$GLOBALS['auth_access_results'] = [0, 0];
+	$GLOBALS['auth_access_groups']  = $groups;
+	$GLOBALS['auth_guest_user']     = 1;
+
+	expect(auth_user_has_access_under_test(access_user($user)))->toBe($expected);
+})->with([
+	'account checkbox'                      => [['show_tree' => 'on'], [], true],
+	'account checkbox with deferring group' => [['show_list' => 'on'], [group_views('1', '1', '1')], true],
+	'group grants tree'                     => [[], [group_views('2', '1', '1')], true],
+	'group grants list'                     => [[], [group_views('1', '2', '1')], true],
+	'group grants preview'                  => [[], [group_views('1', '1', '2')], true],
+	'legacy on value'                       => [[], [group_views('on', '', '')], true],
+	'group defers'                          => [[], [group_views('1', '1', '1')], false],
+	'group restricts'                       => [[], [group_views('3', '3', '3')], false],
+	'restrict beats another group grant'    => [[], [group_views('2', '1', '1'), group_views('3', '1', '1')], false],
+	'restrict beats account checkbox'       => [['show_tree' => 'on'], [group_views('3', '1', '1')], false],
+	'restrict on one view, grant another'   => [[], [group_views('3', '2', '1')], true],
+]);
