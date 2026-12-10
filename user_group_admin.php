@@ -1126,38 +1126,7 @@ function user_group_graph_perms_edit(string $tab, string $header_label) : void {
 
 			html_header_checkbox($display_text, false);
 
-			if (cacti_sizeof($hosts)) {
-				foreach ($hosts as $host) {
-					form_alternate_row('line' . $host['id'], true);
-
-					form_selectable_cell(filter_value($host['description'], grv('filter')), $host['id']);
-					form_selectable_cell($host['id'], $host['id']);
-
-					if (empty($host['group_id']) || $host['group_id'] == null) {
-						if ($policy['policy_hosts'] == 1) {
-							form_selectable_cell('<span class="accessGranted">' . __('Access Granted') . '</span>', $host['id']);
-						} else {
-							form_selectable_cell('<span class="accessRestricted">' . __('Access Restricted') . '</span>', $host['id']);
-						}
-					} else {
-						if ($policy['policy_hosts'] == 1) {
-							form_selectable_cell('<span class="accessRestricted">' . __('Access Restricted') . '</span>', $host['id']);
-						} else {
-							form_selectable_cell('<span class="accessGranted">' . __('Access Granted') . '</span>', $host['id']);
-						}
-					}
-					form_selectable_cell(($host_graphs[$host['id']] ?? 0), $host['id']);
-					form_selectable_cell(($host_data_sources[$host['id']] ?? 0), $host['id']);
-					form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on'), $host['status']), $host['id']);
-					form_selectable_cell(filter_value($host['hostname'], grv('filter')), $host['id']);
-
-					form_checkbox_cell($host['description'], $host['id']);
-
-					form_end_row();
-				}
-			} else {
-				print '<tr class="tableRow odd"><td colspan="' . (cacti_sizeof($display_text) + 1) . '"><em>' . __('No Matching Devices Found') . '</em></td></tr>';
-			}
+			html_device_permission_rows($hosts, $host_graphs, $host_data_sources, $policy['policy_hosts'], 'group_id', cacti_sizeof($display_text));
 
 			html_end_box(false);
 
