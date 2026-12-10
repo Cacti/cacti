@@ -61,8 +61,6 @@ if (!isset($called_by_script_server)) {
  * @param string $cmd    index, num_indexes, query or get.
  * @param string $field  device, mount, total, used, available or percent.
  * @param string $device The device, for get.
- *
- * @return string
  */
 function ss_query_unix_partitions(string $cmd = '', string $field = '', string $device = '') : string {
 	return ss_query_unix_partitions_collect($cmd, $field, $device)[0];

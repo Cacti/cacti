@@ -1677,8 +1677,6 @@ function db_get_table_column_types(string $table, mixed $db_conn = false) : mixe
  *
  * Called by the DDL helpers when a table's columns change so that a later
  * sql_save() in the same request sees the new schema.
- *
- * @return void
  */
 function db_column_type_cache_reset() : void {
 	global $db_column_type_cache;
@@ -2920,8 +2918,6 @@ function db_get_column_length(string $table, string $column) : mixed {
 /**
  * db_check_password_length - Get the length of the password column in the
  * user_auth table and adjust if the password length to 80 chars
- *
- * @return void
  */
 function db_check_password_length() : void {
 	$len = db_get_column_length('user_auth', 'password');
@@ -2947,8 +2943,6 @@ function db_check_password_length() : void {
  *
  * @param string $line  The SQL data to be executed
  * @param bool   $force Not used
- *
- * @return void
  */
 function db_echo_sql(string $line, bool $force = false) : void {
 	global $config;

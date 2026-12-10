@@ -571,8 +571,6 @@ function snmpagent_get_pluginslist() : array {
 /**
  * snmpagent_cache_install()
  * Generates a SNMP caching tables reflecting all objects of the Cacti MIB
- *
- * @return bool
  */
 function snmpagent_cache_install() : bool {
 	if (!snmpagent_enabled()) {

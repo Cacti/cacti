@@ -25,8 +25,6 @@
 /**
  * dsstats_debug - This simple routine print's a standard message to the console
  * when running in debug mode.
- *
- * @return void
  */
 function dsdebug_debug(string $message) : void {
 	global $debug;
@@ -43,8 +41,6 @@ function dsdebug_debug(string $message) : void {
  * @param string $type   The type of statistics to log, either 'HOURLY', 'DAILY' or 'MAJOR'.
  * @param int    $checks The number of checks performed
  * @param int    $issues The number of issues found
- *
- * @return void
  */
 function log_dsdebug_statistics(string $type, int $checks, int $issues) : void {
 	global $start;

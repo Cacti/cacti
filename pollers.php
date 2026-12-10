@@ -941,8 +941,6 @@ function poller_edit() : void {
  * data collector's form uses as its default.
  *
  * @param int $id The data collector id, 0 for a new one
- *
- * @return string
  */
 function poller_stored_dbpass(int $id) : string {
 	global $database_password;

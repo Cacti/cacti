@@ -423,8 +423,6 @@ function getGraphTemplatesByHostTemplate(mixed $host_template_ids = false) : mix
  *
  * @param mixed $types     An array of query types to display.
  * @param bool  $quietMode Optional. If set to true, suppresses output. Default is false.
- *
- * @return void
  */
 function displayQueryTypes(mixed $types, bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -447,8 +445,6 @@ function displayQueryTypes(mixed $types, bool $quietMode = false) : void {
  *
  * @param mixed $host_templates An array of host templates to display.
  * @param bool  $quietMode      Optional. If set to true, suppresses output. Default is false.
- *
- * @return void
  */
 function displayHostTemplates(mixed $host_templates, bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -470,8 +466,6 @@ function displayHostTemplates(mixed $host_templates, bool $quietMode = false) : 
  * Displays the list of communities.
  *
  * @param bool $quietMode If set to true, suppresses output.
- *
- * @return void
  */
 function displayCommunities(bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -499,8 +493,6 @@ function displayCommunities(bool $quietMode = false) : void {
  * @param mixed $fields    An array of SNMP fields to display.
  * @param int   $hostId    The ID of the host for which the SNMP fields are displayed.
  * @param bool  $quietMode If true, suppresses output. Default is false.
- *
- * @return void
  */
 function displaySNMPFields(mixed $fields, int $hostId, bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -525,8 +517,6 @@ function displaySNMPFields(mixed $fields, int $hostId, bool $quietMode = false) 
  * @param int    $hostId    The ID of the host.
  * @param string $field     The field to display.
  * @param bool   $quietMode If true, suppresses output. Default is false.
- *
- * @return void
  */
 function displaySNMPValues(mixed $values, int $hostId, string $field, bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -549,8 +539,6 @@ function displaySNMPValues(mixed $values, int $hostId, string $field, bool $quie
  *
  * @param mixed $queries   An array of SNMP queries to display.
  * @param bool  $quietMode If set to true, suppresses output. Default is false.
- *
- * @return void
  */
 function displaySNMPQueries(mixed $queries, bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -573,8 +561,6 @@ function displaySNMPQueries(mixed $queries, bool $quietMode = false) : void {
  *
  * @param mixed $input_fields An array of input fields to be displayed.
  * @param bool  $quietMode    If set to true, suppresses output. Default is false.
- *
- * @return void
  */
 function displayInputFields(mixed $input_fields, bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -597,8 +583,6 @@ function displayInputFields(mixed $input_fields, bool $quietMode = false) : void
  *
  * @param mixed $templates An array of graph templates to be displayed.
  * @param bool  $quietMode If set to true, suppresses output. Default is false.
- *
- * @return void
  */
 function displayGraphTemplates(mixed $templates, bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -621,8 +605,6 @@ function displayGraphTemplates(mixed $templates, bool $quietMode = false) : void
  *
  * @param mixed $hosts     An array of host information to be displayed.
  * @param bool  $quietMode If set to true, suppresses output. Default is false.
- *
- * @return void
  */
 function displayHosts(mixed $hosts, bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -645,8 +627,6 @@ function displayHosts(mixed $hosts, bool $quietMode = false) : void {
  *
  * @param mixed $sites     An array of sites to display.
  * @param bool  $quietMode If true, suppresses output. Default is false.
- *
- * @return void
  */
 function displaySites(mixed $sites, bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -668,8 +648,6 @@ function displaySites(mixed $sites, bool $quietMode = false) : void {
  * Displays the trees.
  *
  * @param bool $quietMode If set to true, the function will operate in quiet mode.
- *
- * @return void
  */
 function displayTrees(bool $quietMode = false) : void {
 	global $tree_sort_types;
@@ -702,8 +680,6 @@ function displayTrees(bool $quietMode = false) : void {
  * @param string $nodeType   The type of nodes to display (optional).
  * @param int    $parentNode The ID of the parent node to start displaying from (optional).
  * @param bool   $quietMode  Whether to suppress output (optional).
- *
- * @return void
  */
 function displayTreeNodes(int $tree_id, string $nodeType = '', int $parentNode = 0, bool $quietMode = false) : void {
 	global $tree_sort_types, $tree_item_types, $host_group_types;
@@ -824,8 +800,6 @@ function displayTreeNodes(int $tree_id, string $nodeType = '', int $parentNode =
  * Displays the Round-Robin Archives (RRAs).
  *
  * @param bool $quietMode If set to true, suppresses output.
- *
- * @return void
  */
 function displayRRAs(bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -853,8 +827,6 @@ function displayRRAs(bool $quietMode = false) : void {
  *
  * @param int  $host_id   The ID of the host whose graphs are to be displayed.
  * @param bool $quietMode If set to true, suppresses output. Default is false.
- *
- * @return void
  */
 function displayHostGraphs(int $host_id, bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -890,8 +862,6 @@ function displayHostGraphs(int $host_id, bool $quietMode = false) : void {
  * Displays the list of users.
  *
  * @param bool $quietMode If set to true, suppresses output.
- *
- * @return void
  */
 function displayUsers(bool $quietMode = false) : void {
 	if (!$quietMode) {
@@ -919,8 +889,6 @@ function displayUsers(bool $quietMode = false) : void {
  * Displays the list of groups.
  *
  * @param bool $quietMode If set to true, suppresses output.
- *
- * @return void
  */
 function displayGroups(bool $quietMode = false) : void {
 	if (!$quietMode) {

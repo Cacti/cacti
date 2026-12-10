@@ -27,8 +27,6 @@
  *
  * @param int    $poller_id The ID of the poller impacted by hash update
  * @param string $variable  The hash variable prefix for the replication setting
- *
- * @return void
  */
 function api_data_source_cache_crc_update(int $poller_id, string $variable = 'poller_replicate_data_source_cache_crc') : void {
 	$hash = hash('ripemd160', date('Y-m-d H:i:s') . random_int(0, mt_getrandmax()) . "$poller_id");
@@ -67,8 +65,6 @@ function api_data_source_deletable(int $local_data_id) : bool {
  *
  * @param int  $local_data_id The ID of the local data source to be removed.
  * @param bool $update_totals Whether to update object cache totals after deletion. Default is true.
- *
- * @return void
  */
 function api_data_source_remove(int $local_data_id, bool $update_totals = true) : void {
 	if (empty($local_data_id)) {
@@ -204,8 +200,6 @@ function api_data_source_remove(int $local_data_id, bool $update_totals = true) 
  *
  * @param array $local_data_ids An array of local data IDs to be removed.
  * @param bool  $update_totals  Optional. Whether to update totals after removal. Default is true.
- *
- * @return void
  */
 function api_data_source_remove_multi(array $local_data_ids, bool $update_totals = true) : void {
 	// Shortcut out if no data
@@ -362,8 +356,6 @@ function api_data_source_remove_multi(array $local_data_ids, bool $update_totals
  * Enables a data source by setting its status to 'on' in the database.
  *
  * @param int $local_data_id The ID of the local data source to enable.
- *
- * @return void
  */
 function api_data_source_enable(int $local_data_id) : void {
 	db_execute_prepared("UPDATE data_template_data
@@ -390,8 +382,6 @@ function api_data_source_enable(int $local_data_id) : void {
  * Disables a data source by deleting its poller items and updating its status.
  *
  * @param int $local_data_id The ID of the local data source to be disabled.
- *
- * @return void
  */
 function api_data_source_disable(int $local_data_id) : void {
 	poller_item_delete_for_data_source($local_data_id);
@@ -420,8 +410,6 @@ function api_data_source_disable(int $local_data_id) : void {
  * Disables multiple data sources by their local data IDs.
  *
  * @param array $local_data_ids An array of local data IDs to be disabled.
- *
- * @return void
  */
 function api_data_source_disable_multi(array $local_data_ids) : void {
 	if (!cacti_sizeof($local_data_ids)) {
@@ -527,8 +515,6 @@ function api_data_source_get_interface_speed(array $data_local) : int {
  *
  * @param array $data_sources An array of data source IDs to be updated.
  * @param int   $device_id    The ID of the new host device.
- *
- * @return void
  */
 function api_data_source_change_host(array $data_sources, int $device_id) : void {
 	if (cacti_sizeof($data_sources)) {
@@ -582,8 +568,6 @@ function api_data_source_change_host(array $data_sources, int $device_id) : void
  * Reapplies suggested data source data for a given local data ID.
  *
  * @param int $local_data_id The local data ID for which to reapply suggested data source data.
- *
- * @return void
  */
 function api_reapply_suggested_data_source_data(int $local_data_id) : void {
 	$data_template_data_id = db_fetch_cell_prepared('SELECT id
@@ -929,8 +913,6 @@ function api_data_input_duplicate(int $_data_input_id, string $input_title) : mi
  * Removes a data input and its associated fields and data.
  *
  * @param int $id The ID of the data input to be removed.
- *
- * @return void
  */
 function api_data_input_remove(int $id) : void {
 	$data_input_fields = db_fetch_assoc_prepared('SELECT id

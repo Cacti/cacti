@@ -712,8 +712,6 @@ function float_master_handler(bool $forcerun, bool $resume, int $host_id, int $h
  * @param mixed $step       The RRDstep for the RRDfile
  * @param int   $start_time The float window start time as a timestamp
  * @param int   $end_time   The float window end time as a timestamp
- *
- * @return void
  */
 function float_launch_child(int $thread_id, mixed $step, int $start_time, int $end_time) : void {
 	global $seebug;
@@ -759,8 +757,6 @@ function float_processes_running() : int {
  * when running in debug mode.
  *
  * @param string $message The message to display
- *
- * @return void
  */
 function float_debug(string $message) : void {
 	global $seebug;
@@ -774,8 +770,6 @@ function float_debug(string $message) : void {
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo The signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	global $type, $thread_id, $float_tmp_dir, $seebug;
@@ -804,8 +798,6 @@ function sig_handler(int $signo) : void {
 /**
  * float_kill_running_processes - this function is part of an interrupt
  * handler to kill children processes when the parent is killed
- *
- * @return void
  */
 function float_kill_running_processes() : void {
 	global $type;
@@ -836,8 +828,6 @@ function float_kill_running_processes() : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_version();
@@ -846,8 +836,6 @@ function display_version() : void {
 
 /**
  * display_help - generic help screen for utilities
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

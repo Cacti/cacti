@@ -58,8 +58,6 @@
  * @param mixed $add_label Used with legacy behavior to add specific text to the link.
  *                         This parameter is only used in the legacy behavior.
  * @param bool  $showcols  Show the column selector icon
- *
- * @return void
  */
 function html_start_box(string $title, string $width, bool $div, int $cell_padding, string $align,
 	mixed $url_or_buttons, mixed $add_label = false, bool $showcols = false) : void {
@@ -226,8 +224,6 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
 /**
  * Wrapper function for the html_start_box to control filters which presently are displayed
  * as tables in Cacti.  This function will show the three bar show/hide column setting
- *
- * @return void
  */
 function html_filter_start_box(string $title, mixed $url_or_buttons = '', bool $div = false, bool $showcols = true, mixed $add_label = false, string $width = '100%') : void {
 	html_start_box($title, $width, $div, 3, 'center', $url_or_buttons, $add_label, $showcols);
@@ -308,8 +304,6 @@ function html_sub_tabs(array $tabs, string $uri = '', string $session_var = '') 
  *
  * @param bool $trailing_br Whether to draw a trailing <br> tag after ending
  * @param bool $div         Whether type of box is div or table
- *
- * @return void
  */
 function html_end_box(bool $trailing_br = true, bool $div = false) : void {
 	if ($div) {
@@ -340,8 +334,6 @@ function html_filter_end_box() : void {
  * @param int    $columns           The number of columns to present
  * @param int    $tree_id           The tree id if this is a tree thumbnail
  * @param int    $branch_id         The branch id if this is a tree thumbnail
- *
- * @return void
  */
 function html_graph_area(array &$graph_array, string $no_graphs_message = '', string $extra_url_args = '',
 	string $header = '', int $columns = 0, int $tree_id = 0, int $branch_id = 0) : void {
@@ -424,8 +416,6 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
  * @param int    $columns           The number of columns to present
  * @param int    $tree_id           The tree id if this is a tree thumbnail
  * @param int    $branch_id         The branch id if this is a tree thumbnail
- *
- * @return void
  */
 function html_graph_thumbnail_area(array &$graph_array, string $no_graphs_message = '', string $extra_url_args = '', string $header = '',
 	int $columns = 0, int $tree_id = 0, int $branch_id = 0) : void {
@@ -547,8 +537,6 @@ function graph_drilldown_display_class() : string {
  * @param string $type           The type of icons to generate, default is 'graph_buttons'.
  * @param int    $tree_id        The ID of the tree, default is 0.
  * @param int    $branch_id      The ID of the branch, default is 0.
- *
- * @return void
  */
 function graph_drilldown_icons(int $local_graph_id, string $type = 'graph_buttons', int $tree_id = 0, int $branch_id = 0) : void {
 	static $rand = 0;
@@ -822,8 +810,6 @@ function html_header_sort_column(array $display_array, string $db_column, string
  * @param int    $last_item_colspan The TD 'colspan' to apply to the last cell in the row
  * @param string $url               A base url to redirect sort actions to
  * @param string $return_to         The id of the object to inject output into as a result of the sort action
- *
- * @return void
  */
 function html_header_sort(array $header_items, string $sort_column, string $sort_direction, int $last_item_colspan = 1, string $url = '', string $return_to = '') : void {
 	static $page_count = 0;
@@ -895,8 +881,6 @@ function html_header_sort(array $header_items, string $sort_column, string $sort
  * @param string $form_action    The url to post the 'select all' form to
  * @param string $return_to      The id of the object to inject output into as a result of the sort action
  * @param string $prefix         The prefix to use for the checkbox names
- *
- * @return void
  */
 function html_header_sort_checkbox(array $header_items, string $sort_column, string $sort_direction,
 	bool $include_form = true, string $form_action = '', string $return_to = '', string $prefix = 'chk') : void {
@@ -962,8 +946,6 @@ function html_header_sort_checkbox(array $header_items, string $sort_column, str
  *                                 array('display' = 'blah', 'align' = 'blah')
  * @param int   $last_item_colspan The TD 'colspan' to apply to the last cell in the row
  * @param bool  $resizable         Is the header resizable
- *
- * @return void
  */
 function html_header(array $header_items, int $last_item_colspan = 1, bool $resizable = true) : void {
 	$table_id = form_get_table_id();
@@ -1023,8 +1005,6 @@ function html_header(array $header_items, int $last_item_colspan = 1, bool $resi
  *                                 optional alignment.
  * @param int   $last_item_colspan The TD 'colspan' to apply to the last cell in the row
  * @param bool  $resizable         Will this header be resizable
- *
- * @return void
  */
 function html_section_header(mixed $header_item, int $last_item_colspan = 1, bool $resizable = true) : void {
 	print "<tr class='tableHeader " . ($last_item_colspan > 1 || !$resizable ? 'tableFixed' : '') . "'>";
@@ -1049,8 +1029,6 @@ function html_section_header(mixed $header_item, int $last_item_colspan = 1, boo
  * @param string $form_action  The url to post the 'select all' form to
  * @param bool   $resizable    Whether the table is resizable
  * @param string $prefix       The prefix to use for the checkbox names
- *
- * @return void
  */
 function html_header_checkbox(array $header_items, bool $include_form = true, string $form_action = '', bool $resizable = true, string $prefix = 'chk') : void {
 	$table_id = form_get_table_id();
@@ -1146,8 +1124,6 @@ function html_header_checkbox(array $header_items, bool $include_form = true, st
  * @param string $column_id      Used to identify the key to be used for id data. this
  *                               is only applicable if the array is formatted using the second method above
  * @param string $prev_val       The current value of this form element
- *
- * @return void
  */
 function html_create_list(array $form_data, string $column_display, string $column_id, string $prev_val) : void {
 	if (cacti_sizeof($form_data)) {
@@ -1415,8 +1391,6 @@ function html_split_string(string $string, int $length = 90, int $forgiveness = 
  * @param string $url_data         - any extra GET url information to pass on when referencing any
  *                                 external url
  * @param bool   $disable_controls - whether to hide all edit/delete functionality on this form
- *
- * @return void
  */
 function draw_graph_items_list(array $item_list, string $filename, string $url_data, bool $disable_controls) : void {
 	global $consolidation_functions, $graph_item_types;
@@ -1791,8 +1765,6 @@ function is_menu_pick_active(string $menu_url) : bool {
  * draw_menu - draws the cacti menu for display in the console
  *
  * @param mixed $user_menu - the user menu to display
- *
- * @return void
  */
 function draw_menu(mixed $user_menu = '') : void {
 	global $user_auth_realm_filenames, $menu, $menu_glyphs;
@@ -1952,8 +1924,6 @@ function draw_menu(mixed $user_menu = '') : void {
  *                             be compatible with the form_dropdown() function
  * @param int   $delete_action - if there is a delete action that should suppress removal of rows
  *                             specify it here.  If you don't want any delete actions, set to 0.
- *
- * @return void
  */
 function draw_actions_dropdown(array $actions_array, int $delete_action = 1) : void {
 	global $form_id;
@@ -2044,8 +2014,6 @@ function draw_actions_dropdown(array $actions_array, int $delete_action = 1) : v
  * @param string $matrix_name       The name to be displayed in the matrix header.
  * @param string $matrix_text_color The color of the text in the matrix header.
  * @param int    $column_span       The number of columns the header item should span. Default is 1.
- *
- * @return void
  */
 function DrawMatrixHeaderItem(string $matrix_name, string $matrix_text_color, int $column_span = 1) : void {
 	?>
@@ -2063,8 +2031,6 @@ function DrawMatrixHeaderItem(string $matrix_name, string $matrix_text_color, in
  * to prevent XSS attacks.
  *
  * @param string $text The text to be displayed inside the table cell.
- *
- * @return void
  */
 function form_area(string $text) : void {
 	?>
@@ -2677,8 +2643,6 @@ function html_business_hours_filter(string $callBack = 'applyGraphFilter') : str
  *                          (e.g. by request var) inside their page's own 'ajax_hosts' handler.
  * @param bool   $noany     - Whether to exclude the 'Any' option from the dropdown. Defaults to false.
  * @param bool   $nonone    - Whether to exclude the 'None' option from the dropdown. Defaults to false.
- *
- * @return void
  */
 function html_host_filter(mixed $host_id = -1, string $call_back = 'applyFilter', string $sql_where = '', bool $noany = false, bool $nonone = false) : void {
 	if (!str_contains($call_back, '()')) {
@@ -2720,8 +2684,6 @@ function html_host_filter(mixed $host_id = -1, string $call_back = 'applyFilter'
  * @param string $sql_where - Additional SQL WHERE clause to filter the sites. Defaults to an empty string.
  * @param bool   $noany     - Whether to exclude the 'Any' option from the dropdown. Defaults to false.
  * @param bool   $nonone    - Whether to exclude the 'None' option from the dropdown. Defaults to false.
- *
- * @return void
  */
 function html_site_filter(mixed $site_id = -1, string $call_back = 'applyFilter', string $sql_where = '', bool $noany = false, bool $nonone = false) : void {
 	$theme = get_selected_theme();
@@ -2765,8 +2727,6 @@ function html_site_filter(mixed $site_id = -1, string $call_back = 'applyFilter'
  * @param string $sql_where Additional SQL WHERE clause to filter the locations. Default is an empty string.
  * @param bool   $noany     If true, the "Any" option will not be included in the dropdown. Default is false.
  * @param bool   $nonone    If true, the "None" option will not be included in the dropdown. Default is false.
- *
- * @return void
  */
 function html_location_filter(string $location = '', string $call_back = 'applyFilter', string $sql_where = '', bool $noany = false, bool $nonone = false) : void {
 	$theme = get_selected_theme();
@@ -2817,8 +2777,6 @@ function html_location_filter(string $location = '', string $call_back = 'applyF
  *
  * This function is responsible for creating the HTML elements
  * necessary for spike kill actions within the application.
- *
- * @return void
  */
 function html_spikekill_actions() : void {
 	switch(gnrv('action')) {
@@ -2924,8 +2882,6 @@ function html_spikekill_menu_item(string $text, string $icon = '', string $class
  * variance outliers, kills per RRA, and absolute maximum values.
  *
  * @param int $local_graph_id The ID of the local graph.
- *
- * @return void
  */
 function html_spikekill_menu(int $local_graph_id) : void {
 	global $settings;
@@ -3148,8 +3104,6 @@ function html_spikekill_js() : void {
  *
  * @param string $title         - the title of the page to place in the browser
  * @param string $selectedTheme - optionally sets a specific theme over the current one
- *
- * @return void
  */
 function html_common_header(string $title, string $selectedTheme = '') : void {
 	global $config, $path2calendar, $path2timepicker, $path2colorpicker, $path2ms, $path2msfilter;
@@ -4292,8 +4246,6 @@ function html_help_page(string $page) : mixed {
  * @param string $legend        The legend text to be displayed in the authentication area.
  * @param string $title         The title text to be displayed in the authentication form.
  * @param array  $hook_args     Optional. Additional arguments to be passed to plugin hooks. Default is an empty array.
- *
- * @return void
  */
 function html_auth_header(string $section, string $browser_title, string $legend, string $title, array $hook_args = []) : void {
 	global $themes;
@@ -4334,8 +4286,6 @@ function html_auth_header(string $section, string $browser_title, string $legend
  * @param string $error          Optional. The error message to display. Default is an empty string.
  * @param string $html           Optional. Additional HTML content to include. Default is an empty string.
  * @param bool   $password_reset Show the local password-reset link separately from the error text.
- *
- * @return void
  */
 function html_auth_footer(string $section, string $error = '', string $html = '', bool $password_reset = false) : void {
 	?>
