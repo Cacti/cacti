@@ -197,10 +197,10 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 	// 'poller_id' key on an array $data_source they joined against host themselves)
 	// can skip this per-row lookup entirely
 	$poller_id ??= $data_source['poller_id'] ?? db_fetch_cell_prepared('SELECT poller_id
-			FROM host AS h
-			INNER JOIN data_local AS dl
-			ON h.id = dl.host_id
-			WHERE dl.id = ?',
+		FROM host AS h
+		INNER JOIN data_local AS dl
+		ON h.id = dl.host_id
+		WHERE dl.id = ?',
 		[$data_source['id']]);
 
 	$data_input = db_fetch_row_prepared('SELECT ' . SQL_NO_CACHE . '
