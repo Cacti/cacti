@@ -2333,6 +2333,50 @@ function clog_search_matches(string $filter, string $line, bool $include): bool 
 }
 
 /**
+ * host_stream_availability - combines a Device's own availability result with
+ * its Stream data, as its Stream Availability asks.  With And, a Device whose
+ * own check passes is down while its Stream data is silent; with Or, a Device
+ * whose own check fails is up while its Stream data arrives.  A Stream state
+ * that is not known yet changes nothing, and Stream Devices, whose status
+ * comes from their Stream data alone, are left as they are.  Only the
+ * recorded status changes: cmd.php and spine still collect from a Device
+ * whose own check passes and skip one whose own check fails, so an And Device
+ * whose Stream data stopped keeps its SNMP and script data sources.
+ *
+ * The Stream plugin refreshes stream_state_time with the state every polling
+ * cycle.  A state older than $max_age, as when the plugin is disabled or its
+ * poller stops, is not known either, so it cannot keep a Device down or up.
+ *
+ * @param int   $status  HOST_UP or HOST_DOWN, from the Device's own check
+ * @param array $host    The Device, with availability_method,
+ *                       stream_availability, stream_state and stream_state_time
+ * @param int   $now     The current time
+ * @param int   $max_age How old, in seconds, a Stream state may be
+ *
+ * @return array The status; the error to record when the Stream data made the
+ *               Device down, otherwise ''; and whether the Stream data made it up
+ */
+function host_stream_availability(int $status, array $host, int $now, int $max_age) : array {
+	$mode  = isset($host['stream_availability']) ? (int) $host['stream_availability'] : STREAM_AVAIL_NONE;
+	$state = isset($host['stream_state']) ? (int) $host['stream_state'] : STREAM_STATE_UNKNOWN;
+	$time  = isset($host['stream_state_time']) ? (int) $host['stream_state_time'] : 0;
+
+	if (!isset($host['availability_method']) || $host['availability_method'] == AVAIL_STREAM || $time <= 0 || $now - $time > $max_age) {
+		return [$status, '', false];
+	}
+
+	if ($mode == STREAM_AVAIL_AND && $status == HOST_UP && $state == STREAM_STATE_SILENT) {
+		return [HOST_DOWN, __('No Stream data has arrived within the Stream timeout'), false];
+	}
+
+	if ($mode == STREAM_AVAIL_OR && $status == HOST_DOWN && $state == STREAM_STATE_RECEIVING) {
+		return [HOST_UP, '', true];
+	}
+
+	return [$status, '', false];
+}
+
+/**
  * update_host_status - updates the host table with information about its status.
  * It will also output to the appropriate log file when an event occurs.
  *
@@ -2341,8 +2385,10 @@ function clog_search_matches(string $filter, string $line, bool $include): bool 
  * @param Net_Ping $ping                 Results of the ping command.
  * @param int      $ping_availability    The availability of the ping
  * @param bool     $print_data_to_stdout Whether to print the data to the standard output
+ *
+ * @return int HOST_UP or HOST_DOWN, the Device's own result combined with its Stream data
  */
-function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $ping_availability, bool $print_data_to_stdout) : void {
+function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $ping_availability, bool $print_data_to_stdout) : int {
 	$issue_log_message   = false;
 	$ping_failure_count  = read_config_option('ping_failure_count');
 	$ping_recovery_count = read_config_option('ping_recovery_count');
@@ -2350,8 +2396,13 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 	$host = db_fetch_row_prepared('SELECT * FROM host WHERE id = ?', [$host_id]);
 
 	if (!is_array($host)) {
-		return;
+		return $status;
 	}
+
+	// a Stream state the Stream plugin has not refreshed for two polling cycles is not known
+	$poller_interval = (int) read_config_option('poller_interval');
+
+	[$status, $stream_error, $stream_up] = host_stream_availability($status, $host, time(), 2 * ($poller_interval > 0 ? $poller_interval : 300));
 
 	// initialize fail and recovery dates correctly
 	if ($host['status_fail_date'] == '') {
@@ -2394,6 +2445,10 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 			}
 		} else {
 			$host['status_last_error'] = $ping->ping_response;
+		}
+
+		if ($stream_error != '') {
+			$host['status_last_error'] = $stream_error;
 		}
 
 		// determine if to send an alert and update remainder of statistics
@@ -2464,7 +2519,8 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 		}
 
 		// update times as required
-		if (is_numeric($ping_time)) {
+		// an Up the Stream data made has no response time of its own
+		if (is_numeric($ping_time) && !$stream_up) {
 			$host['cur_time'] = $ping_time;
 
 			// maximum time
@@ -2485,7 +2541,10 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 			 * current sample instead. */
 			$successful_polls = $host['total_polls'] - $host['failed_polls'];
 
-			if ($successful_polls > 0) {
+			// an Or Device's Stream-only Ups count as polls without a response time, so its first measured one seeds the average
+			if (isset($host['stream_availability']) && $host['stream_availability'] == STREAM_AVAIL_OR && $host['avg_time'] == 0) {
+				$host['avg_time'] = $ping_time;
+			} elseif ($successful_polls > 0) {
 				$host['avg_time'] = (($successful_polls - 1)
 					* $host['avg_time'] + $ping_time) / $successful_polls;
 			} else {
@@ -2587,6 +2646,8 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 			$host['id']
 		]
 	);
+
+	return $status;
 }
 
 /**
