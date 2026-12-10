@@ -50,6 +50,10 @@ function db_table_exists(string $table) : bool {
 function db_fetch_cell_prepared(string $sql, array $params = [], string $column = '', bool $log = true) : mixed {
 	return $GLOBALS['fixture']['user_theme'];
 }
+// No User Group setting applies, so the user's own stored theme is read.
+function read_user_group_setting(string $config_name, mixed $user_id) : string|false {
+	return false;
+}
 function db_execute_prepared(string $sql, array $params = []) : bool {
 	$GLOBALS['fixture']['queries'][] = $params;
 
