@@ -2779,7 +2779,7 @@ function get_permission_string(array &$graph, array &$policies) : string {
 	$permStr = '';
 
 	if ($drejectStr !== '') {
-		$reasonStr .= ($reasonStr !== '' ? ', ' : '') . __esc('Restricted By: ') . $drejectStr;
+		$reasonStr = __esc('Restricted By: ') . $drejectStr;
 	}
 
 	if ($grantStr !== '') {
