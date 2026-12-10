@@ -64,7 +64,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 	$flags = [];
 
-	if ($db_type == 'mysql') {
+	if ($db_type === 'mysql') {
 		/**
 		 * Using 'localhost' will force unix sockets mode, which breaks when
 		 * attempting to use mysql on a different port
@@ -888,7 +888,7 @@ function db_fetch_cell_return(PDOStatement $query, string $col_name = '') : mixe
 	$r = $query->fetchAll(PDO::FETCH_BOTH);
 
 	if (isset($r[0]) && is_array($r[0])) {
-		if ($col_name != '') {
+		if ($col_name !== '') {
 			return $r[0][$col_name];
 		} else {
 			return reset($r[0]);
@@ -1458,7 +1458,7 @@ function db_index_matches(string $table, string $index, array $columns, bool $lo
 		}
 	}
 
-	if ($status == 0) {
+	if ($status === 0) {
 		foreach ($_cols as $column) {
 			if (!in_array($column, $columns, true)) {
 				$status = 1;
@@ -2465,7 +2465,7 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 	$values = [];
 
 	foreach ($rows as $row) {
-		if ($error != '') {
+		if ($error !== '') {
 			break;
 		}
 
@@ -2502,7 +2502,7 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 		$values[] = $row;
 	}
 
-	if ($error == '' && !is_object($db_conn)) {
+	if ($error === '' && !is_object($db_conn)) {
 		if (isset($database_sessions["$database_hostname:$database_port:$database_default"])) {
 			$db_conn = $database_sessions["$database_hostname:$database_port:$database_default"];
 		}
@@ -2512,7 +2512,7 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 		}
 	}
 
-	if ($error != '') {
+	if ($error !== '') {
 		$database_last_error = 'DB Insert Batch Failed!, Error: ' . $error;
 
 		if ($log) {
@@ -2657,7 +2657,7 @@ function _db_replace(mixed $db_conn, string $table, array $fieldArray, mixed $ke
 		$first3 = false;
 	}
 
-	$sql .= ") VALUES ($sql2)" . ($sql3 != '' ? " ON DUPLICATE KEY UPDATE $sql3" : '');
+	$sql .= ") VALUES ($sql2)" . ($sql3 !== '' ? " ON DUPLICATE KEY UPDATE $sql3" : '');
 
 	$return_code = db_execute($sql, true, $db_conn);
 
@@ -3283,7 +3283,7 @@ function utilities_get_mysql_info(int $poller_id = 1) : array {
 function get_mysql_info(int $poller_id = 1) : array {
 	global $local_db_cnn_id;
 
-	if ($poller_id == 1) {
+	if ($poller_id === 1) {
 		$variables = array_rekey(db_fetch_assoc('SHOW GLOBAL VARIABLES'), 'Variable_name', 'Value');
 	} else {
 		$variables = array_rekey(db_fetch_assoc('SHOW GLOBAL VARIABLES', false, $local_db_cnn_id), 'Variable_name', 'Value');

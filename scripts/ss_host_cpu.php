@@ -68,7 +68,7 @@ function ss_host_cpu(string $hostname = '', int $host_id = 0, mixed $snmp_auth =
 		'usage' => '.1.3.6.1.2.1.25.3.3.1.2'
 	];
 
-	if (($cmd == 'index')) {
+	if (($cmd === 'index')) {
 		$value = api_plugin_hook_function('hmib_get_cpu_indexes', ['host_id' => $host_id]);
 
 		if (is_array($value)) {
@@ -86,7 +86,7 @@ function ss_host_cpu(string $hostname = '', int $host_id = 0, mixed $snmp_auth =
 				print $index . "\n";
 			}
 		}
-	} elseif (($cmd == 'num_indexes')) {
+	} elseif (($cmd === 'num_indexes')) {
 		$value = api_plugin_hook_function('hmib_get_cpu_indexes', ['host_id' => $host_id]);
 
 		if (is_array($value)) {
@@ -98,7 +98,7 @@ function ss_host_cpu(string $hostname = '', int $host_id = 0, mixed $snmp_auth =
 
 			return cacti_sizeof($indexes);
 		}
-	} elseif ($cmd == 'query') {
+	} elseif ($cmd === 'query') {
 		$value = api_plugin_hook_function('hmib_get_cpu_indexes', ['host_id' => $host_id]);
 
 		if (is_array($value)) {
@@ -123,7 +123,7 @@ function ss_host_cpu(string $hostname = '', int $host_id = 0, mixed $snmp_auth =
 				print $index . '!' . $index . "\n";
 			}
 		}
-	} elseif ($cmd == 'get') {
+	} elseif ($cmd === 'get') {
 		$arg   = $arg1;
 		$index = rtrim($arg2);
 

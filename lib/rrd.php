@@ -114,7 +114,7 @@ function rrd_init(bool $output_to_term = true) : mixed {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
 	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_init' : '__rrd_init';
 
@@ -416,7 +416,7 @@ function __rrd_proxy_init(string $logopt = 'WEBLOG') : mixed {
 	global $encryption;
 	$encryption = true;
 
-	$load_balancing = read_config_option('rrdp_load_balancing') == 'on' ? true : false;
+	$load_balancing = read_config_option('rrdp_load_balancing') == 'on';
 
 	$portp   = intval(read_config_option('rrdp_port'));
 	$portb   = intval(read_config_option('rrdp_port_backup'));
@@ -556,7 +556,7 @@ function rrd_close() : void {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
 	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_close' : '__rrd_close';
 
@@ -814,7 +814,7 @@ function rrdtool_execute() : mixed {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
 	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_execute' : '__rrd_execute';
 
@@ -1845,7 +1845,7 @@ function rrdtool_function_tune(array $rrd_tune_array) : void {
 	}
 
 	if ($rrd_tune != '') {
-		if (file_exists($data_source_path) == true) {
+		if (file_exists($data_source_path) === true) {
 			$result = rrdtool_execute(
 				'tune ' . cacti_escapeshellarg($data_source_path) . $rrd_tune,
 				false,
@@ -4120,9 +4120,6 @@ function rrdtool_function_format_graph_date(array &$graph_data_array) : string {
 
 			break;
 		case GD_Y_MN_D:
-			$graph_date = 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
-
-			break;
 		default:
 			$graph_date = 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
 
@@ -4353,7 +4350,7 @@ function rrdtool_function_get_resstep(mixed $local_data_ids, int $graph_start, i
 	foreach ($local_data_ids as $local_data_id) {
 		foreach ($resolutions_by_data_source[$local_data_id] ?? [] as $resolution) {
 			if ($graph_start > ($time - ($resolution['step'] * $resolution['steps'] * $resolution['rows']))) {
-				return $type == 'res' ?
+				return $type === 'res' ?
 					$resolution['step'] * $resolution['steps'] :
 					$resolution['step'];
 			}
@@ -5964,7 +5961,7 @@ function rrdtool_create_error_image(string $string, mixed $width = '', mixed $he
 		$strings = explode("\n", $cstring);
 		$strings = array_reverse($strings);
 		$lines   = cacti_sizeof($strings);
-	} elseif (strlen(trim($string)) == 0) {
+	} elseif (strlen(trim($string)) === 0) {
 		$strings = [__('Unknown RRDtool Error')];
 		$lines   = 1;
 	} else {
@@ -6088,7 +6085,7 @@ function gradient(string $vname = '', string $start_color = '#0000a0', string $e
 		$g = round($g1 + $diff_g * $factor);
 		$b = round($b1 + $diff_b * $factor);
 
-		if ($i == $steps && $label != '' && strlen($label) > 2) {
+		if ($i == $steps && $label !== '' && strlen($label) > 2) {
 			$spline .= sprintf('AREA:%s%d#%02X%02X%02X%s:%s ' . RRD_NL, $spline_vname, $i, $r, $g, $b, $alpha, $label);
 		} else {
 			$spline .= sprintf('AREA:%s%d#%02X%02X%02X%s ' . RRD_NL, $spline_vname, $i, $r, $g, $b, $alpha);
@@ -6166,7 +6163,7 @@ function colourBrightness(string $hex, float $percent) : string {
 		$hexDigit = dechex((int) $rgb[$i]);
 
 		// Add a leading zero if necessary
-		if (strlen($hexDigit) == 1) {
+		if (strlen($hexDigit) === 1) {
 			$hexDigit = '0' . $hexDigit;
 		}
 

@@ -148,13 +148,13 @@ function aggregate_graph_templates_graph_save(int $local_graph_id, int $graph_te
 		$graph_data = $existing_data;
 	}
 
-	if ($aggregate_template_id == 0) {
+	if ($aggregate_template_id === 0) {
 		// now use new data
 		$graph_data = array_merge($graph_data, $new_data);
 	}
 
 	// safety check - don't allow empty titles
-	if ($graph_title != '') {
+	if ($graph_title !== '') {
 		$graph_data['title']       = $graph_title;
 		$graph_data['title_cache'] = $graph_title;
 	}
@@ -496,10 +496,10 @@ function aggregate_graphs_insert_graph_items(int $_new_graph_id, int $_old_graph
 function aggregate_graph_items_save(array $items, string $table) : bool {
 	$defaults = [];
 
-	if ($table == 'aggregate_graphs_graph_item') {
+	if ($table === 'aggregate_graphs_graph_item') {
 		$defaults['aggregate_graph_id'] = null;
 		$id_field                       = 'aggregate_graph_id';
-	} elseif ($table == 'aggregate_graph_templates_item') {
+	} elseif ($table === 'aggregate_graph_templates_item') {
 		$defaults['aggregate_template_id'] = null;
 		$id_field                          = 'aggregate_template_id';
 	} else {
@@ -759,8 +759,8 @@ function aggregate_reorder_ds_graph(int $base, string $graph_template_id, int $a
 		/* get all different local_data_template_rrd_id's
 		 * respecting the order that the aggregated graph has
 		 */
-		$sql_where     = "WHERE gti.local_graph_id = $base" . ($base == 0 ? " AND gti.graph_template_id = $graph_template_id" : '');
-		$sql_id_column = ($base == 0 ? 'id' : 'local_data_template_rrd_id');
+		$sql_where     = "WHERE gti.local_graph_id = $base" . ($base === 0 ? " AND gti.graph_template_id = $graph_template_id" : '');
+		$sql_id_column = ($base === 0 ? 'id' : 'local_data_template_rrd_id');
 		$sql           = "SELECT DISTINCT dtr.$sql_id_column AS local_data_template_rrd_id
 			FROM data_template_rrd AS dtr
 			LEFT JOIN graph_templates_item AS gti
@@ -1485,10 +1485,6 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = 'aggregate_sum';
 
 											break;
-										case 'max':
-											$new_ppart = 'max';
-
-											break;
 										case 'total_peak':
 											$new_ppart = 'total_peak';
 
@@ -1508,6 +1504,7 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = $pparts[3];
 
 											break;
+										case 'max':
 										default:
 											$new_ppart = 'max';
 
@@ -1567,10 +1564,6 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = 'aggregate_sum';
 
 											break;
-										case 'max':
-											$new_ppart = 'max';
-
-											break;
 										case 'total_peak':
 											$new_ppart = 'total_peak';
 
@@ -1590,6 +1583,7 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = $pparts[3];
 
 											break;
+										case 'max':
 										default:
 											$new_ppart = 'max';
 
@@ -1780,18 +1774,18 @@ function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_templat
 
 	cacti_log(__FUNCTION__ . '  called. graph: ' . $_graph_id . ' template: ' . $_graph_template_id, true, 'AGGREGATE', POLLER_VERBOSITY_DEVDBG);
 
-	if ($_graph_id == 0 && $_graph_template_id == 0) {
+	if ($_graph_id === 0 && $_graph_template_id === 0) {
 		return;
 	}
 
 	$item_list_where = '';
 
 	// fetch graph items
-	if ($_graph_id == 0) {
+	if ($_graph_id === 0) {
 		$item_list_where = "gti.local_graph_id=0 AND gti.graph_template_id=$_graph_template_id ";
 	}
 
-	if ($_graph_template_id == 0) {
+	if ($_graph_template_id === 0) {
 		$item_list_where = "gti.local_graph_id=$_graph_id ";
 	}
 
@@ -1894,7 +1888,7 @@ function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_templat
 				$this_row_style   = 'font-weight: bold;';
 				$use_custom_class = true;
 
-				if ($group_counter % 2 == 0) {
+				if ($group_counter % 2 === 0) {
 					$customClass  = 'graphItem';
 				} else {
 					$customClass  = 'graphItemAlternate';

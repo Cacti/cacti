@@ -194,7 +194,7 @@ function wait_for_start(int $frequency = -1) : int {
 		$now    = time();
 		$offset = $now % $frequency;
 
-		if ($i % 5 == 0) {
+		if ($i % 5 === 0) {
 			debug('PrevOS: ' . $prev_time . ', CurrOS: ' . $offset . ', Freq: ' . $frequency);
 		}
 

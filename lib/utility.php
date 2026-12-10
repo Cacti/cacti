@@ -735,7 +735,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 				continue;
 			}
 
-			if ($buf_count == 0) {
+			if ($buf_count === 0) {
 				$delim = ' ';
 			} else {
 				$delim = ', ';
@@ -3026,11 +3026,11 @@ function object_cache_get_totals(string $class, mixed $object_ids, bool $diff = 
 function object_cache_update_totals(string $direction) : bool {
 	global $object_totals, $object_totals_diff;
 
-	if ($direction == 'add') {
+	if ($direction === 'add') {
 		$operator = '+';
-	} elseif ($direction == 'delete') {
+	} elseif ($direction === 'delete') {
 		$operator = '-';
-	} elseif ($direction != 'diff') {
+	} elseif ($direction !== 'diff') {
 		cacti_log("WARNING: Object cache direction $direction not known", false, 'WEBUI');
 
 		return false;

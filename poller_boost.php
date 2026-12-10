@@ -143,7 +143,7 @@ $rrd_updates = -1;
 ini_set('max_execution_time', '0');
 boost_memory_limit();
 
-$boost_debug = read_config_option('boost_debug_enabled') == 'on' ? true : false;
+$boost_debug = read_config_option('boost_debug_enabled') == 'on';
 $boost_log   = read_config_option('path_boost_log');
 $cacti_log   = read_config_option('path_cactilog');
 

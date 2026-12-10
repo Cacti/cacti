@@ -94,19 +94,19 @@ class spikekill {
 			}
 		}
 
-		if ($rrdfile != '') {
+		if ($rrdfile !== '') {
 			$this->rrdfile = $rrdfile;
 		}
 
-		if ($method != '') {
+		if ($method !== '') {
 			$this->method = $method;
 		}
 
-		if ($avgnan != '') {
+		if ($avgnan !== '') {
 			$this->avgnan = $avgnan;
 		}
 
-		if ($stddev != '') {
+		if ($stddev !== '') {
 			$this->stddev = $stddev;
 		}
 
@@ -126,15 +126,15 @@ class spikekill {
 			}
 		}
 
-		if ($numspike != '') {
+		if ($numspike !== '') {
 			$this->numspike = $numspike;
 		}
 
-		if ($dsfilter != '') {
+		if ($dsfilter !== '') {
 			$this->dsfilter = $dsfilter;
 		}
 
-		if ($absmax != '') {
+		if ($absmax !== '') {
 			$this->absmax = $absmax;
 		}
 
@@ -163,7 +163,7 @@ class spikekill {
 
 		if (cacti_sizeof($this->errors)) {
 			foreach ($this->errors as $error) {
-				$output .= ($output != '' ? ($this->html ? '<br>' : "\n") : '') . $error;
+				$output .= ($output !== '' ? ($this->html ? '<br>' : "\n") : '') . $error;
 			}
 		}
 
