@@ -5001,17 +5001,21 @@ function auth_user_has_access($user) {
 
 	// See if they have general graph access as a guest account
 	if (read_config_option('guest_user') > 0) {
+		if (!is_array($user_groups)) {
+			$user_groups = array();
+		}
+
 		// Decide each view the way is_view_allowed() does. Group rights are stored
 		// as 1 (defer), 2 (grant) and 3 (restrict), plus the legacy 'on'. A group
 		// restriction wins, then a group grant, then the account's own checkbox.
 		foreach (array('show_tree', 'show_list', 'show_preview') as $view) {
-			$values = array_column($user_groups, $view);
+			$values = array_map('strval', array_column($user_groups, $view));
 
-			if (in_array(3, $values)) {
+			if (in_array('3', $values, true)) {
 				continue;
 			}
 
-			if (in_array('on', $values) || in_array(2, $values) || $user[$view] == 'on') {
+			if (in_array('on', $values, true) || in_array('2', $values, true) || $user[$view] == 'on') {
 				return true;
 			}
 		}
