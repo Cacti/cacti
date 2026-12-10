@@ -1441,7 +1441,7 @@ function rrdtool_function_interface_speed(array $data_local) : string {
  * @return bool True when the path is safe to use.
  */
 function rrd_check_path(string $path, ?string $rra_base = null) : bool {
-	if ($path === '' || strpos($path, "\0") !== false) {
+	if ($path === '' || str_contains($path, "\0")) {
 		return false;
 	}
 

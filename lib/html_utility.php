@@ -1776,7 +1776,7 @@ function cacti_force_https_host() : string {
 
 	/* bracket a literal IPv6 host before appending a port so the two remain
 	 * unambiguous when cacti_build_https_redirect_url() splits them back apart */
-	if (strpos($host, ':') !== false) {
+	if (str_contains($host, ':')) {
 		$host = '[' . $host . ']';
 	}
 

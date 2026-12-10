@@ -864,7 +864,7 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 		$name            = $f['name'];
 		$normalized_name = str_replace('\\', '/', $name);
 
-		if (strpos($name, chr(0)) !== false || preg_match('#(^|/)\.\.(/|$)#', $normalized_name)) {
+		if (str_contains($name, chr(0)) || preg_match('#(^|/)\.\.(/|$)#', $normalized_name)) {
 			cacti_log("WARNING: Skipping file with path traversal attempt: $name", false, 'IMPORT');
 			$filestatus[$name] = __('rejected');
 

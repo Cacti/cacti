@@ -239,7 +239,7 @@ final class CactiCsrfGuard {
 
 		$body = substr($value, 4);
 
-		if (strpos($body, ',') === false) {
+		if (!str_contains($body, ',')) {
 			return false;
 		}
 

@@ -108,7 +108,7 @@ function script_server_redact_params(array $params, ?array $secrets = null) : ar
 
 		if (isset($secrets[$param])) {
 			$params[$index] = '********';
-		} elseif (strpos($param, ':') !== false) {
+		} elseif (str_contains($param, ':')) {
 			$fields = explode(':', $param);
 
 			foreach ($fields as $findex => $field) {
