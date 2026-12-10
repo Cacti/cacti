@@ -146,6 +146,7 @@ if ($mode === 'auth-transition') {
 	define('SESS_SIMPLE_TEMPLATE_PERMS', 'st');
 	define('SESS_USER_PERMS_KEY', 'k');
 	define('SESS_USER_2FA', '2');
+	define('SESS_USER_LANGUAGE', 'sess_user_language');
 	define('OPTIONS_USER', 'ou');
 	define('OPTIONS_WEB', 'ow');
 	define('POLLER_VERBOSITY_MEDIUM', 3);
