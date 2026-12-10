@@ -550,8 +550,6 @@ function parseArgs(string $string, array &$str_list, bool $debug = false) : bool
  *
  * @param string $function   The function named by the request.
  * @param string $parameters The raw parameter string.
- *
- * @return void
  */
 function script_server_log_parse_failure(string $function, string $parameters) : void {
 	cacti_log('WARNING: Script Server could not parse the ' . strlen($parameters) . " byte argument list for $function", false, 'PHPSVR');
@@ -565,8 +563,6 @@ function script_server_log_parse_failure(string $function, string $parameters) :
  * @param string $include_file    The script file named by the request.
  * @param string $function        The function named by the request.
  * @param array  $parameter_array The parsed parameters.
- *
- * @return void
  */
 function script_server_log_missing_function(string $include_file, string $function, array $parameter_array) : void {
 	cacti_log("WARNING: Function does not exist  INC: '" .
@@ -642,8 +638,6 @@ function script_server_response(mixed $result) : string {
 
 /**
  * sig_handler - properly handle signals and shutdown
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	global $include_file, $function, $parameter_array;
@@ -678,8 +672,6 @@ function sig_handler(int $signo) : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_version();
@@ -688,8 +680,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

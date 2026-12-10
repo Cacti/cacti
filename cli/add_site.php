@@ -223,8 +223,6 @@ if (cacti_sizeof($parms)) {
 /**
  * Add a new site, or update and existing one
  * Returns the id of the site added
- *
- * @return int
  */
 function addSite() : int {
 	global $quiet, $siteName, $siteAddr1, $siteAddr2, $siteCity, $siteState, $siteZip, $siteCountry, $siteTimezone, $siteLatitude, $siteLongitude, $siteAltname, $geocodeAddress, $siteNotes, $replaceSites;
@@ -571,8 +569,6 @@ function fetchCurl(string $url) : string|false {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -581,8 +577,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	global $log;

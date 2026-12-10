@@ -51,6 +51,7 @@ for mode in requests denied reorder oauth; do
 done
 bulk_action_files='^((aggregate_graphs|aggregate_templates|automation_devices|automation_graph_rules|automation_networks|automation_snmp|automation_templates|automation_tree_rules|cdef|color|color_templates|data_input|data_queries|data_source_profiles|data_sources|data_templates|gprint_presets|graph_templates|graphs|host|host_templates|layouts|links|login_providers|managers|package_keys|package_repos|pollers|sites|user_admin|user_group_admin|vdef)\.php|lib/html_reports\.php|tests/fixtures/Core/BulkActionPostOnly)'
 run_php_probe tests/fixtures/Core/BulkActionPostOnly.php "$bulk_action_files"
+run_php_probe tests/fixtures/StreamAvailabilityProbe.php '^(cmd\.php|include/global_constants\.php|install/upgrades/1_3_0\.php|lib/functions\.php|tests/fixtures/StreamAvailabilityProbe\.php)'
 run_php_probe tests/fixtures/Core/LibraryDataUpdates.php '^(lib/(functions|utility|data_query)\.php|tests/fixtures/Core/LibraryDataUpdates\.php)'
 if [[ -f tests/tools/run_library_regressions.sh ]] && grep -Eq '^lib/(api_data_source|data_query|functions|html_form|ldap|plugins|poller|reports|utility)\.php$' <<< "$changed_paths"; then
 	CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" bash tests/tools/run_library_regressions.sh
@@ -84,6 +85,7 @@ run_php_probe tests/fixtures/Core/ColorMarkup.php '^((color|color_templates)\.ph
 run_php_probe tests/fixtures/Core/ColorPage.php '^(color\.php|lib/functions\.php|tests/fixtures/Core/ColorPage\.php)$'
 run_php_probe tests/fixtures/Core/ColorTemplatePage.php '^(color_templates\.php|tests/fixtures/Core/ColorTemplatePage\.php)$'
 run_php_probe tests/fixtures/Core/ColorQueries.php '^(graphs\.php|lib/utility\.php|tests/fixtures/Core/ColorQueries\.php)$'
+run_php_probe tests/fixtures/Core/StatusPillMarkup.php '^((automation_devices|automation_networks|pollers)\.php|tests/fixtures/Core/StatusPillMarkup\.php)$'
 run_php_probe tests/fixtures/Core/HostReindexCommand.php '^(host\.php|tests/fixtures/Core/HostReindexCommand\.php)$'
 run_php_probe tests/fixtures/Core/TrustedActionMessages.php '^(aggregate_graphs\.php|lib/plugins\.php|tests/fixtures/Core/TrustedActionMessages\.php)$'
 run_php_probe tests/fixtures/Core/PluginSetupConfigScope.php '^((lib/)?plugins\.php|tests/fixtures/Core/PluginSetupConfigScope\.php)$'

@@ -221,8 +221,6 @@ function pkg_debug(string $string) : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	if (defined('CACTI_VERSION')) {
@@ -236,8 +234,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

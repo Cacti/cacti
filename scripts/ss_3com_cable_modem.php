@@ -78,8 +78,6 @@ function ss_3com_cable_modem_collect() : array {
  * '.' matches any character.
  *
  * @param string $page The opcfg page.
- *
- * @return int
  */
 function ss_3com_cable_modem_count(string $page) : int {
 	$lines = explode("\n", $page);

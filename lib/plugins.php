@@ -1098,8 +1098,6 @@ function api_plugin_get_script_plugin(?string $script_filename = null, ?string $
  *
  * @param int  $realm_id The Cacti realm ID being authorized.
  * @param bool $force    Bypass the per-request plugin status cache when true.
- *
- * @return bool
  */
 function api_plugin_realm_is_disabled(int $realm_id, bool $force = false) : bool {
 	global $plugins_integrated;
@@ -1132,8 +1130,6 @@ function api_plugin_realm_is_disabled(int $realm_id, bool $force = false) : bool
  * @param ?string $script_filename Optional override for $_SERVER['SCRIPT_FILENAME'].
  * @param ?string $script_name     Optional override for $_SERVER['SCRIPT_NAME'].
  * @param bool    $force           Bypass the per-request plugin status cache when true.
- *
- * @return bool
  */
 function api_plugin_request_is_disabled(int $realm_id = 0, ?string $script_filename = null, ?string $script_name = null, bool $force = false) : bool {
 	global $plugins_integrated;
@@ -2120,8 +2116,6 @@ function plugin_load_info_defaults(string $file, mixed $info, array $defaults = 
  * rows keyed on that directory then outlive it. The realm rows matter most:
  * they carry user and group grants, and a later plugin taking the same realm id
  * would inherit them.
- *
- * @return void
  */
 function plugin_clean_old_plugin_info() : void {
 	db_execute_prepared('DELETE ph

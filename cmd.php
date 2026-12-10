@@ -275,7 +275,7 @@ if ($active_profiles != 1) {
 	);
 
 	// count in PHP over the rows already fetched above instead of re-running the join
-	$script_server_calls = count(array_filter($poller_items, function ($item) {
+	$script_server_calls = count(array_filter($poller_items, function ($item): bool {
 		return in_array((int) $item['action'], [POLLER_ACTION_SCRIPT_PHP, POLLER_ACTION_SCRIPT_PHP_COUNT], true);
 	}));
 
@@ -302,7 +302,7 @@ if ($active_profiles != 1) {
 		$params1
 	);
 
-	$script_server_calls = count(array_filter($poller_items, function ($item) {
+	$script_server_calls = count(array_filter($poller_items, function ($item): bool {
 		return in_array((int) $item['action'], [POLLER_ACTION_SCRIPT_PHP, POLLER_ACTION_SCRIPT_PHP_COUNT], true);
 	}));
 }
@@ -975,13 +975,13 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 	$ping->host = $item;
 	$ping->port = $host['ping_port'];
 
-	// perform the appropriate ping check of the host
+	// perform the appropriate ping check of the host; Stream Availability may change the recorded status, not the collection below
 	if ($ping->ping($host['availability_method'], $host['ping_method'], $host['ping_timeout'], $host['ping_retries'])) {
 		$host_down = false;
 
-		update_host_status(HOST_UP, $host_id, $ping, $host['availability_method'], $print_data_to_stdout);
+		$status = update_host_status(HOST_UP, $host_id, $ping, $host['availability_method'], $print_data_to_stdout);
 
-		cacti_log("Device[$host_id] STATUS: Device '" . $item['hostname'] . "' is UP.",
+		cacti_log("Device[$host_id] STATUS: Device '" . $item['hostname'] . "' is " . ($status === HOST_DOWN ? 'Down, as no Stream data arrives.' : 'UP.'),
 			$print_data_to_stdout,
 			'POLLER',
 			debug_level($host_id,
@@ -992,9 +992,9 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 		}
 	} else {
 		$host_down = true;
-		update_host_status(HOST_DOWN, $host_id, $ping, $host['availability_method'], $print_data_to_stdout);
+		$status    = update_host_status(HOST_DOWN, $host_id, $ping, $host['availability_method'], $print_data_to_stdout);
 
-		cacti_log("Device[$host_id] STATUS: Device '" . $item['hostname'] . "' is Down.",
+		cacti_log("Device[$host_id] STATUS: Device '" . $item['hostname'] . "' is " . ($status === HOST_UP ? 'UP, as its Stream data arrives.' : 'Down.'),
 			$print_data_to_stdout,
 			'POLLER',
 			debug_level($host_id,
@@ -1350,8 +1350,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

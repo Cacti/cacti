@@ -453,8 +453,6 @@ function process_sanitize_render_filter(bool $render = false) : void {
 
 /**
  * color_filter_where - the WHERE clause for the filter of the Colors list, shared by its export
- *
- * @return string
  */
 function color_filter_where() : string {
 	if (grv('filter') != '') {

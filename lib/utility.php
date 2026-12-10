@@ -24,8 +24,6 @@
 
 /** update_replication_crc - update hash stored in settings table to inform
  * remote pollers to replicate tables
- *
- * @return void
  */
 function update_replication_crc(int $poller_id, string $variable) : void {
 	$hash = hash('ripemd160', date('Y-m-d H:i:s') . random_int(0, mt_getrandmax()) . $poller_id);
@@ -646,8 +644,6 @@ function push_out_data_input_method(int $data_input_id) : void {
  * @param array $local_data_ids Either a scalar (all ids) or an array of data source to act on
  * @param array $poller_items   The new items for poller cache
  * @param int   $poller_id      The poller_id of the buffer
- *
- * @return void
  */
 function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$poller_items, int $poller_id = 1) : void {
 	$ids    = '';
@@ -892,8 +888,6 @@ function push_out_host_field_column(array $template_field) : string {
  * @param int $local_data_id    The id of a single data source, if any
  * @param int $data_template_id The id of data template
  *                              works on table data_input_data and poller cache
- *
- * @return void
  */
 function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_id = 0) : void {
 	include_once(CACTI_PATH_LIBRARY . '/api_data_source.php');
@@ -1459,16 +1453,12 @@ function utilities_mysql_variable_status(array $cap, string $database, ?string $
  * @return string the HTML glyph for the status
  */
 function utilities_mysql_capability_cell(string $status) : string {
-	switch ($status) {
-		case 'removed':
-			return "<span class='deviceDown' title='" . __esc('Removed') . "'>R</span>";
-		case 'deprecated':
-			return "<span class='deviceRecovering' title='" . __esc('Deprecated') . "'>D</span>";
-		case 'na':
-			return "<span title='" . __esc('Not applicable to this engine') . "'>" . __('N/A') . '</span>';
-		default:
-			return "<i class='ti ti-check deviceUp' title='" . __esc('Supported') . "'></i>";
-	}
+	return match ($status) {
+		'removed'    => "<span class='deviceDown' title='" . __esc('Removed') . "'>R</span>",
+		'deprecated' => "<span class='deviceRecovering' title='" . __esc('Deprecated') . "'>D</span>",
+		'na'         => "<span title='" . __esc('Not applicable to this engine') . "'>" . __('N/A') . '</span>',
+		default      => "<i class='ti ti-check deviceUp' title='" . __esc('Supported') . "'></i>",
+	};
 }
 
 /**
@@ -1477,8 +1467,6 @@ function utilities_mysql_capability_cell(string $status) : string {
  * listed with its support status (supported, deprecated, removed or N/A) across
  * the common MariaDB and MySQL releases.  Hovering a variable name shows a hint
  * describing the feature and its available settings.
- *
- * @return void
  */
 function utilities_get_mysql_capabilities() : void {
 	$mysql_info = get_mysql_info(POLLER_ID);
@@ -2579,8 +2567,6 @@ function utility_php_set_installed(array &$extensions) : void {
  * @param string $class      The class of object as above
  * @param mixed  $object_ids The ids for the object class
  * @param bool   $diff       Load the objects into the diff array
- *
- * @return void
  */
 function object_cache_get_totals(string $class, mixed $object_ids, bool $diff = false) : void {
 	global $object_totals, $object_totals_diff;

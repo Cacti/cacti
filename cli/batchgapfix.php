@@ -485,8 +485,6 @@ exit(0);
 
 /**
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	global $child, $type;
@@ -516,8 +514,6 @@ function debug(string $string) : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -526,8 +522,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();
