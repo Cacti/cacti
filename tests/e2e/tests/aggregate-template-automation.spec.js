@@ -82,6 +82,9 @@ test('a new aggregate template hides the automation fields until a graph templat
 	for (const name of automationRows) {
 		await expect(page.locator(`#row_${name}`), name).toBeHidden();
 	}
+	// A total of All shows its type and prefix rows, as in 1.2.x.
+	await expect(page.locator('#row_total_type')).toBeVisible();
+	await expect(page.locator('#row_total_prefix')).toBeVisible();
 	await expect(page.locator('#agg_total_1')).toBeChecked();
 	await expect(page.locator('#submit')).toBeEnabled();
 	await expect(page.locator('#total_prefix')).toHaveValue('Total');
