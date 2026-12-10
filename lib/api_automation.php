@@ -5880,7 +5880,7 @@ function automation_network_import(mixed $json_data) : array {
  */
 function automation_validate_import_match_fields(mixed $rules, string $item_key, array &$debug_data) : bool {
 	$valid    = is_array($rules);
-	$prefixes = implode('|', array_map(fn ($alias) => preg_quote($alias, '/'), automation_query_field_table_aliases()));
+	$prefixes = implode('|', array_map(fn ($alias): string => preg_quote($alias, '/'), automation_query_field_table_aliases()));
 	$no_field = [AUTOMATION_OPER_AND, AUTOMATION_OPER_OR, AUTOMATION_OPER_LEFT_BRACKET, AUTOMATION_OPER_RIGHT_BRACKET];
 
 	foreach ($valid ? $rules : [] as $rule) {

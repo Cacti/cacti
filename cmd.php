@@ -275,7 +275,7 @@ if ($active_profiles != 1) {
 	);
 
 	// count in PHP over the rows already fetched above instead of re-running the join
-	$script_server_calls = count(array_filter($poller_items, function ($item) {
+	$script_server_calls = count(array_filter($poller_items, function ($item): bool {
 		return in_array((int) $item['action'], [POLLER_ACTION_SCRIPT_PHP, POLLER_ACTION_SCRIPT_PHP_COUNT], true);
 	}));
 
@@ -302,7 +302,7 @@ if ($active_profiles != 1) {
 		$params1
 	);
 
-	$script_server_calls = count(array_filter($poller_items, function ($item) {
+	$script_server_calls = count(array_filter($poller_items, function ($item): bool {
 		return in_array((int) $item['action'], [POLLER_ACTION_SCRIPT_PHP, POLLER_ACTION_SCRIPT_PHP_COUNT], true);
 	}));
 }
