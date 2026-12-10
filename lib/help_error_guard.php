@@ -76,8 +76,6 @@ function help_resolve_error_page(string $raw_page, array $known_pages, string $b
  * Validate that a reported HTTP error status is within the 4xx/5xx range.
  *
  * @param int $status HTTP error status code
- *
- * @return bool
  */
 function help_error_status_is_valid(int $status) : bool {
 	return $status >= 400 && $status <= 599;

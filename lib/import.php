@@ -1537,8 +1537,6 @@ function xml_to_graph_template(string $hash, array &$xml_array, array &$hash_cac
  *
  * @param int   $graph_template_id The Template the item belongs to
  * @param array $item              The graph_templates_item row of the orphaned item
- *
- * @return void
  */
 function import_remove_orphan_graph_item(int $graph_template_id, array $item) : void {
 	db_execute_prepared('DELETE FROM graph_templates_item

@@ -1320,8 +1320,6 @@ function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
  * Clears the session caches of the current user's permissions and of the
  * settings derived from them, so the next lookup reads them again. The theme
  * and language are included because a User Group can supply them.
- *
- * @return void
  */
 function auth_clear_session_caches() : void {
 	kill_session_var(SESS_USER_REALMS);
