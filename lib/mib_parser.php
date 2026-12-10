@@ -476,7 +476,7 @@ class MibParser extends MibCache {
 
 					$this->oids[$object['NAME']] = [
 						'oid'         => $oid,
-						'max-access'  => (isset($object['MAX-ACCESS']) ? $object['MAX-ACCESS'] : 'not-accessible'),
+						'max-access'  => ($object['MAX-ACCESS'] ?? 'not-accessible'),
 						'syntax'      => $syntax,
 						'otype'       => $otype,
 						'kind'        => $kind,

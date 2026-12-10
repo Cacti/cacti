@@ -3667,8 +3667,8 @@ function card_stackbar($segments, $legend = false) {
 	$chips = '';
 
 	foreach ($segments as $seg) {
-		$pct = max(0.0, min(100.0, card_finite(isset($seg['percent']) ? $seg['percent'] : 0) ?? 0.0));
-		$sev = card_severity(isset($seg['severity']) ? $seg['severity'] : 'none');
+		$pct = max(0.0, min(100.0, card_finite($seg['percent'] ?? 0) ?? 0.0));
+		$sev = card_severity($seg['severity'] ?? 'none');
 		$lbl = isset($seg['label']) ? (string) $seg['label'] : '';
 
 		$bar .= '<span class="ccStackSeg ccStackSeg--' . $sev . '" style="width:' . number_format($pct, 2, '.', '') . '%"'

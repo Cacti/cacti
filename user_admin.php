@@ -1296,8 +1296,8 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 							form_selectable_cell('<span class="accessGranted">' . __('Access Granted') . '</span>', $host['id']);
 						}
 					}
-					form_selectable_cell((isset($host_graphs[$host['id']]) ? $host_graphs[$host['id']] : 0), $host['id']);
-					form_selectable_cell((isset($host_data_sources[$host['id']]) ? $host_data_sources[$host['id']] : 0), $host['id']);
+					form_selectable_cell(($host_graphs[$host['id']] ?? 0), $host['id']);
+					form_selectable_cell(($host_data_sources[$host['id']] ?? 0), $host['id']);
 					form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on' ? true : false), $host['status']), $host['id']);
 					form_selectable_cell(filter_value($host['hostname'], grv('filter')), $host['id']);
 

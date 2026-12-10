@@ -4683,7 +4683,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 			WHERE dtd.local_data_id = ?',
 			[$data_source_id]);
 
-		$file_ds_before = isset($info['ds']) ? $info['ds'] : [];
+		$file_ds_before = $info['ds'] ?? [];
 
 		if (isset($cacti_info['ds']) && isset($info['ds'])) {
 			foreach ($cacti_info['ds'] as $data_source_name => $data_source) {
@@ -4749,7 +4749,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 			}
 		}
 
-		rrdtool_cacti_compare_ds($diff, $info['filename'], isset($cacti_info['ds']) ? $cacti_info['ds'] : [], $file_ds_before);
+		rrdtool_cacti_compare_ds($diff, $info['filename'], $cacti_info['ds'] ?? [], $file_ds_before);
 
 		if (isset($cacti_info['rra']) && isset($info['rra'])) {
 			$resize = true; // assume a resize operation as long as no rra duplicates are found

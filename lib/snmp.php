@@ -1832,7 +1832,7 @@ function snmp_auth_cache_build_map(array $rows): array {
 	$map = [];
 
 	foreach ($rows as $row) {
-		$username = isset($row['snmp_username']) ? $row['snmp_username'] : '';
+		$username = $row['snmp_username'] ?? '';
 
 		if ($username === '') {
 			continue;
