@@ -102,6 +102,13 @@ test('cmd.php logs the status the Device\'s own check and its Stream data combin
 	]);
 });
 
+test('cmd.php logs the combined status for Devices that only have their up/down status checked', function () {
+	expect(stream_availability_probe()['flows']['validation_log'])->toBe([
+		"Device[5] STATUS: Device 'leaf5' is Down, as no Stream data arrives.",
+		"Device[5] STATUS: Device 'leaf5' is UP, as its Stream data arrives.",
+	]);
+});
+
 test('update_host_status() ignores a Stream state the plugin stopped refreshing, and leaves Stream Devices alone', function () {
 	$flows = stream_availability_probe()['flows'];
 
