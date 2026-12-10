@@ -71,8 +71,9 @@ test('an aggregate template shows its automation fields with the template settin
 	await expect(page.locator('#graph_template_id')).toBeDisabled();
 	// A saved template with no totalled item cannot be saved until one is chosen.
 	await expect(page.locator('#submit')).toBeDisabled();
-	// No total keeps the total type and prefix visible, and the prefix keeps its saved value.
-	await expect(page.locator('#row_total_type')).toBeVisible();
+	// No total hides the total type and prefix, as in 1.2.x, and the prefix keeps its saved value.
+	await expect(page.locator('#row_total_type')).toBeHidden();
+	await expect(page.locator('#row_total_prefix')).toBeHidden();
 	await expect(page.locator('#total_prefix')).toHaveValue('');
 });
 
@@ -81,7 +82,6 @@ test('a new aggregate template hides the automation fields until a graph templat
 	for (const name of automationRows) {
 		await expect(page.locator(`#row_${name}`), name).toBeHidden();
 	}
-	await expect(page.locator('#row_total_type')).toBeHidden();
 	await expect(page.locator('#agg_total_1')).toBeChecked();
 	await expect(page.locator('#submit')).toBeEnabled();
 	await expect(page.locator('#total_prefix')).toHaveValue('Total');
