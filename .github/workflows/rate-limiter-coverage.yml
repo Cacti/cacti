@@ -117,11 +117,11 @@ jobs:
           XDEBUG_MODE: coverage
         run: |
           set -euo pipefail
-          # Parallel workers start in include/, so the configuration path is absolute.
+          # Run serially: the integration suites share the service database,
+          # and parallel mutant runs stalled on it until the job timed out.
           include/vendor/bin/pest \
             --configuration="$GITHUB_WORKSPACE/tests/phpunit-rate-limiter.xml" \
             --mutate \
-            --parallel \
             --everything \
             --covered-only \
             --min=100

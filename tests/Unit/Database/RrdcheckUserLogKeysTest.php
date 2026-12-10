@@ -124,5 +124,15 @@ test('a failed login is written to user_log once', function () use ($root) {
 
 	expect($lockout)->not->toContain('user_log');
 
-	expect(file_get_contents($root . '/auth_login.php'))->toContain("// BAD username/password builtin and LDAP\n\t\tdb_execute_prepared('INSERT IGNORE INTO user_log");
+	// auth_login.php hands every credential failure to auth_login_record_failure(),
+	// which holds the single failure insert.
+	$record = schema_keys_function_body(file_get_contents($root . '/lib/auth.php'), 'auth_login_record_failure');
+
+	expect($record)->toContain("// BAD username/password builtin and LDAP\n\tdb_execute_prepared('INSERT IGNORE INTO user_log");
+	expect(substr_count($record, 'INTO user_log'))->toBe(1);
+
+	$login = file_get_contents($root . '/auth_login.php');
+
+	expect(substr_count($login, 'auth_login_record_failure('))->toBe(1);
+	expect($login)->not->toContain('VALUES (?, ?, 0, ?');
 });
