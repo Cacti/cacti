@@ -67,6 +67,9 @@ function library_runtime(): void {
 		unset($_REQUEST['tab'], $_CACTI_REQUEST['tab']);
 		library_expect(str_ends_with(form_get_table_id(), ':action-edit:'), true, 'An action without a tab keeps its own identity');
 
+		// Only the columns a drawn table registered can be sorted by.
+		html_header_sort_register(['host.description' => [], 'hostname' => [], 'ip_address' => []]);
+
 		foreach ([['host.description', 'DESC'], ['hostname', 'ASC'], ['ip_address', 'DESC']] as [$column, $direction]) {
 			$_CACTI_REQUEST = [];
 			$_REQUEST       = ['add' => 'reset', 'sort_column' => $column, 'sort_direction' => $direction];
@@ -77,6 +80,11 @@ function library_runtime(): void {
 			library_expect(str_starts_with($order, 'ORDER BY ') && str_ends_with($order, ' ' . $direction), true, 'Sort clause retains the requested direction');
 			library_expect(str_contains($order, $column === 'ip_address' ? 'INET_ATON(ip_address)' : ($column === 'host.description' ? '`host`.`description`' : 'hostname')), true, 'Sort clause preserves qualified column identity and address semantics');
 		}
+		$_CACTI_REQUEST = [];
+		$_REQUEST       = ['add' => 'reset', 'sort_column' => 'notes', 'sort_direction' => 'DESC'];
+		update_order_string();
+		$page = get_order_string_page(false);
+		library_expect(isset($_SESSION['sort_data'][$page]) || isset($_SESSION['sort_string'][$page]), false, 'Reset sorting by a column no table registered clears the sort');
 		library_runtime_helpers();
 	} finally {
 		db_execute_prepared('DELETE FROM settings WHERE name = ?', [$setting]);
