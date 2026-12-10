@@ -40,7 +40,7 @@ function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $upda
 	}
 
 	if ($update_totals) {
-		if ($delete_type == 2) {
+		if ($delete_type === 2) {
 			object_cache_get_totals('graph_delete', $local_graph_ids);
 		} else {
 			object_cache_get_totals('graph_leave', $local_graph_ids);

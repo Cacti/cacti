@@ -202,7 +202,7 @@ function ss_netsnmp_lmsensors(int $host_id = 0, string $sensor_type = '', string
 		// ------------------------------------------------------------------------------------
 		// The snmp response should contain a numeric counter (NOT the device index)
 		// ------------------------------------------------------------------------------------
-		if (str_contains($snmp_test, 'No Such Instance') || is_numeric($snmp_test) == false || $snmp_test === '') {
+		if (str_contains($snmp_test, 'No Such Instance') || is_numeric($snmp_test) === false || $snmp_test === '') {
 			if (is_device_debug_enabled($host_id) || read_config_option('spine_log_level') == 2) {
 				cacti_log(sprintf('WARNING: Device with ID %s Does not appear to have lmsensors installed!', $host_id), false, 'LMSENSORS');
 			}
@@ -244,11 +244,11 @@ function ss_netsnmp_lmsensors(int $host_id = 0, string $sensor_type = '', string
 		// ------------------------------------------------------------------------------------
 		// verify that the response contains expected data structures
 		// ------------------------------------------------------------------------------------
-		if ((count($snmp_array) == 0) ||
-			(array_key_exists('oid', $snmp_array[0]) == false) ||
-			(array_key_exists('value', $snmp_array[0]) == false) ||
+		if ((count($snmp_array) === 0) ||
+			(array_key_exists('oid', $snmp_array[0]) === false) ||
+			(array_key_exists('value', $snmp_array[0]) === false) ||
 			(substr($snmp_array[0]['value'],0,16) == 'No Such Instance') ||
-			(is_numeric($snmp_array[0]['value']) == false) ||
+			(is_numeric($snmp_array[0]['value']) === false) ||
 			(trim((string) $snmp_array[0]['value']) == '')) {
 			if (is_device_debug_enabled($host_id) || read_config_option('spine_log_level') == 2) {
 				cacti_log(sprintf('WARNING: Device with ID %s Does not appear to have lmsensors installed!', $host_id), false, 'LMSENSORS');

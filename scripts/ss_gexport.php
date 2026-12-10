@@ -34,7 +34,7 @@ if (!isset($called_by_script_server)) {
 }
 
 function ss_gexport(string $cmd = 'index', string $arg1 = '', string $arg2 = '') : mixed {
-	if ($cmd == 'index') {
+	if ($cmd === 'index') {
 		if (db_table_exists('graph_exports')) {
 			$exports = db_fetch_assoc('SELECT id FROM graph_exports ORDER BY id');
 
@@ -44,10 +44,10 @@ function ss_gexport(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 				}
 			}
 		}
-	} elseif ($cmd == 'query') {
+	} elseif ($cmd === 'query') {
 		$arg = $arg1;
 
-		if ($arg1 == 'exportId') {
+		if ($arg1 === 'exportId') {
 			if (db_table_exists('graph_exports')) {
 				$arr = db_fetch_assoc('SELECT id FROM graph_exports ORDER BY id');
 
@@ -57,7 +57,7 @@ function ss_gexport(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 					}
 				}
 			}
-		} elseif ($arg1 == 'exportName') {
+		} elseif ($arg1 === 'exportName') {
 			if (db_table_exists('graph_exports')) {
 				$arr = db_fetch_assoc('SELECT id, name FROM graph_exports ORDER BY id');
 
@@ -68,7 +68,7 @@ function ss_gexport(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 				}
 			}
 		}
-	} elseif ($cmd == 'get') {
+	} elseif ($cmd === 'get') {
 		$arg   = $arg1;
 		$index = $arg2;
 		$value = 'U';

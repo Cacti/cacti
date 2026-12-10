@@ -1389,7 +1389,7 @@ function format_snmp_string(string $string, bool $snmp_oid_included, int $value_
  * @return string Escaped command argument.
  */
 function snmp_escape_string(string $string, string $server_os = CACTI_SERVER_OS) : string {
-	if ($server_os == 'win32') {
+	if ($server_os === 'win32') {
 		/* GHSA-rjvj-r52f-8v5q: cmd.exe ignores the \" escape and toggles
 		 * quoting on every ", so wrapping cannot neutralize & | ^ < > ( ).
 		 * SNMP values never legitimately contain these, so strip them. */
@@ -1424,7 +1424,7 @@ function snmp_get_method(string $type = 'walk', mixed $version = 1, mixed $conte
 		return SNMP_METHOD_BINARY;
 	}
 
-	if ($type == 'walk' && file_exists(read_config_option('path_snmpbulkwalk'))) {
+	if ($type === 'walk' && file_exists(read_config_option('path_snmpbulkwalk'))) {
 		return SNMP_METHOD_BINARY;
 	}
 
@@ -1438,7 +1438,7 @@ function snmp_get_method(string $type = 'walk', mixed $version = 1, mixed $conte
 	 * (SHA256/SHA512 + DES/AES/AES128 are accepted from the 8.3 floor), so those
 	 * requests fall back to the binary too. */
 	if ($version == 3) {
-		if ($type != 'get' && $type != 'getnext') {
+		if ($type !== 'get' && $type !== 'getnext') {
 			return SNMP_METHOD_BINARY;
 		}
 

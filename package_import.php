@@ -338,7 +338,7 @@ function form_actions() : void {
 
 	if (cacti_sizeof($pkg_array)) {
 		if (gnrv('drp_action') == '1') { // import
-			if ($pkg_file_list != '' || $pkg_import_list != '') {
+			if ($pkg_file_list !== '' || $pkg_import_list !== '') {
 				print "<tr>
 					<td class='textArea'>
 						<p>" . __n('Click \'Continue\' to Import the following Package.', 'Click \'Continue\' to Import all following Packages.', cacti_sizeof($pkg_array)) . "</p>
@@ -346,7 +346,7 @@ function form_actions() : void {
 					</td>
 				</tr>";
 
-				if ($skp_list != '') {
+				if ($skp_list !== '') {
 					print "<tr>
 						<td class='textArea'>
 							<p>" . __n(
@@ -357,7 +357,7 @@ function form_actions() : void {
 					</tr>";
 				}
 
-				if ($pkg_file_list != '') {
+				if ($pkg_file_list !== '') {
 					print '<tr><td><div class="cactiTableTitleRow">' . __('Files to be Imported') . '</div></td></tr>';
 
 					print "<tr>
@@ -374,7 +374,7 @@ function form_actions() : void {
 					</tr>";
 				}
 
-				if ($pkg_import_list != '') {
+				if ($pkg_import_list !== '') {
 					print '<tr><td><div class="cactiTableTitleRow">' . __('Template Items to be Imported') . '</div></td></tr>';
 
 					print "<tr>
@@ -1542,7 +1542,7 @@ function get_import_form(int $repo_id, int $default_profile) : array {
 		]
 	];
 
-	if ($repo_id == 0) {
+	if ($repo_id === 0) {
 		return array_merge($form, $form2);
 	} else {
 		return $form2;

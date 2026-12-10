@@ -647,7 +647,7 @@ class Installer implements JsonSerializable {
 	 *                              and 'Json'.
 	 */
 	public function setRuntime(string $param_runtime = 'unknown') : void {
-		if ($param_runtime == 'Web' || $param_runtime == 'Cli' || $param_runtime == 'Json') {
+		if ($param_runtime === 'Web' || $param_runtime === 'Cli' || $param_runtime === 'Json') {
 			$this->runtime = $param_runtime;
 		} else {
 			$this->addError(Installer::STEP_WELCOME, '', 'Failed to apply specified runtime');
@@ -849,7 +849,7 @@ class Installer implements JsonSerializable {
 	 * was detected.
 	 */
 	private function setTheme(string $param_theme = '') : void {
-		if ($param_theme != '') {
+		if ($param_theme !== '') {
 			log_install_medium('theme', 'Checking theme: ' . $param_theme);
 			$themePath = CACTI_PATH_INCLUDE . '/themes/' . $param_theme . '/main.css';
 
@@ -1843,7 +1843,7 @@ class Installer implements JsonSerializable {
 	}
 
 	private function setAdminEmailAddress(string $admin_email_address = '') : void {
-		if ($admin_email_address != '') {
+		if ($admin_email_address !== '') {
 			if (filter_var($admin_email_address, FILTER_VALIDATE_EMAIL)) {
 				db_execute_prepared('UPDATE user_auth
 					SET email_address = ?
@@ -2646,7 +2646,7 @@ class Installer implements JsonSerializable {
 		}
 
 		foreach ($this->paths as $name => $array) {
-			$class = ($class == 'even' ? 'odd' : 'even');
+			$class = ($class === 'even' ? 'odd' : 'even');
 
 			$current_value = '';
 
@@ -4436,7 +4436,7 @@ class Installer implements JsonSerializable {
 
 		log_install_high('', "beginInstall(): '$backgroundTime' (time) != '$backgroundArg' (arg) && '-b' != '$backgroundArg' (arg)");
 
-		if ("$backgroundTime" != "$backgroundArg" && "$backgroundArg" != '-b') {
+		if ("$backgroundTime" != "$backgroundArg" && "$backgroundArg" !== '-b') {
 			$dateTime = Installer::dateFromMicrotime($backgroundTime);
 			$dateArg  = Installer::dateFromMicrotime($backgroundArg);
 
@@ -4519,7 +4519,7 @@ class Installer implements JsonSerializable {
 	public static function formatModuleStatus(array &$module, string $name, string $badColor = 'red') : string {
 		$pcntl_special = false;
 
-		if ($name == 'pcntl') {
+		if ($name === 'pcntl') {
 			if (!$module['web']) {
 				$pcntl_special = true;
 			}

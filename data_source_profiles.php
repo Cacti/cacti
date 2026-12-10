@@ -1262,7 +1262,7 @@ function get_size(int $id, string $type, string $cfs = '', int $rows = 1) : stri
 	$dsheader = 300;
 	$row      = 8;
 
-	if ($type == 'profile') {
+	if ($type === 'profile') {
 		if (empty($cfs)) {
 			$cfs  = db_fetch_cell_prepared('SELECT COUNT(*)
 				FROM data_source_profiles_cf

@@ -943,13 +943,13 @@ function automation_graph_rules() : void {
 	}
 
 	if (grv('status') == '-2') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "agr.enabled = 'on'";
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "agr.enabled = 'on'";
 	} elseif (grv('status') == '-3') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "agr.enabled = ''";
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "agr.enabled = ''";
 	}
 
 	if (grv('snmp_query_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') . 'agr.snmp_query_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' WHERE ') . 'agr.snmp_query_id = ?';
 		$sql_params[] = grv('snmp_query_id');
 	}
 

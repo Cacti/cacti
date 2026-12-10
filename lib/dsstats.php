@@ -40,7 +40,7 @@ function get_rrdfile_names(int $thread_id = 1, int $max_threads = 1) : array {
 	// Stream data sources are written by a receiver and never have poller items
 	$sql_polled = '(pi.local_data_id IS NOT NULL OR di.type_id IN (' . DATA_INPUT_TYPE_STREAM . ', ' . DATA_INPUT_TYPE_STREAM_QUERY . '))';
 
-	if ($max_threads == 1) {
+	if ($max_threads === 1) {
 		return db_fetch_assoc('SELECT dtd.local_data_id, dtd.data_source_path, dtd.rrd_step,
 			COUNT(DISTINCT dtr.data_source_name) AS dsses, GROUP_CONCAT(DISTINCT dtr.data_source_name) AS dsnames
 			FROM data_template_data AS dtd
@@ -240,7 +240,7 @@ function dsstats_write_buffer(array &$stats_array, string $interval, int $mode) 
 	$max_packet = 256000;
 
 	// Format $stats[ldi][avg|max][rrd_name][metric] = $value
-	if ($mode == 1) {
+	if ($mode === 1) {
 		$sql_prefix = "INSERT INTO data_source_stats_$interval
 			(local_data_id, rrd_name, cf, average, peak, p95n, p90n, p75n, p50n, p25n, sum, stddev, lslslope, lslint, lslcorrel) VALUES";
 
@@ -265,7 +265,7 @@ function dsstats_write_buffer(array &$stats_array, string $interval, int $mode) 
 			peak=VALUES(peak)';
 	}
 
-	if ($mode == 1) {
+	if ($mode === 1) {
 		$metrics = ['avg', 'peak', 'p95n', 'p90n', 'p75n', 'p50n', 'p25n', 'sum', 'stddev', 'lslslope', 'lslint', 'lslcorrel'];
 	} else {
 		$metrics = ['avg', 'peak'];
@@ -292,7 +292,7 @@ function dsstats_write_buffer(array &$stats_array, string $interval, int $mode) 
 							$values[] = dsstats_sql_value($stats[$metric] ?? 'NULL');
 						}
 
-						$outbuf .= ($i == 1 ? ' ' : ', ') . "('" .
+						$outbuf .= ($i === 1 ? ' ' : ', ') . "('" .
 							$local_data_id . "','" .
 							$rrd_name . "','" .
 							$mycf . "'," .
@@ -514,7 +514,7 @@ function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $r
 				}
 			}
 		}
-	} elseif (($interval == 'daily') || ($interval == 'day')) {
+	} elseif (($interval === 'daily') || ($interval === 'day')) {
 		// only alarm if performing the 'daily' averages
 		cacti_log("WARNING: File does not exist!  DS[$local_data_id], FILE[" . $rrdfile . ']', false, 'DSSTATS');
 	}
@@ -606,7 +606,7 @@ function dsstats_get_stats_command(int $local_data_id, string $rrdfile, bool $us
 					$i++;
 				}
 
-				if ($mode == 1) {
+				if ($mode === 1) {
 					$pt = ['95', '90', '75', '50', '25'];
 
 					if ($average) {
@@ -703,7 +703,7 @@ function dsstats_log_statistics(string $type) : void {
 	// take time and log performance data
 	$end = microtime(true);
 
-	if ($sub_type != '') {
+	if ($sub_type !== '') {
 		$totals     = dsstats_fetch_statistics_totals('%' . $sub_type . '%');
 		$rrd_user   = $totals['rrd_user'];
 		$rrd_system = $totals['rrd_system'];
