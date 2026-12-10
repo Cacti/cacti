@@ -143,7 +143,7 @@ function public_keys() : void {
 
 	// form the 'where' clause for our main sql query
 	if ($filter->hasFilter()) {
-		$sql_where = ($sql_where !== '' ? ' AND ' : 'WHERE ') .
+		$sql_where = 'WHERE ' .
 			'(author LIKE ? OR homepage LIKE ? OR email_address LIKE ?)';
 
 		$sql_params[] = '%' . $filter->filter() . '%';

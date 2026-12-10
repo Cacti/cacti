@@ -378,30 +378,14 @@ function form_selectable_vcell(mixed $contents, string $table_id = '', string $c
 		}
 	}
 
-	$output = '';
-	$width  = '';	// Width was undefined, adding this until we know what was intended
-
 	if ($styleclass != '') {
 		if (!str_contains($styleclass, ':')) {
 			$output = "class='nowrap " . $styleclass . "'";
-
-			if ($width !== '') {
-				$output .= " style='width:$width;'";
-			}
 		} else {
-			$output = "class='nowrap' style='" . $styleclass;
-
-			if ($width !== '') {
-				$output .= ";width:$width;";
-			}
-			$output .= "'";
+			$output = "class='nowrap' style='" . $styleclass . "'";
 		}
 	} else {
 		$output = 'class="nowrap"';
-
-		if ($width !== '') {
-			$output .= " style='width:$width;'";
-		}
 	}
 
 	if ($title != '') {

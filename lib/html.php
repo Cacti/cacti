@@ -2414,7 +2414,7 @@ function html_make_device_where() : string {
 	$sql_where = '';
 
 	if (isrv('site_id') && gfrv('site_id') > 0) {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . 'h.site_id = ' . grv('site_id');
+		$sql_where .= ' (h.site_id = ' . grv('site_id');
 	}
 
 	if (isrv('location') && gnrv('location') != '-1') {

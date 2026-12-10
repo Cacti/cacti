@@ -966,7 +966,7 @@ function device_templates() : void {
 	$sql_join   = '';
 
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ht.name LIKE ?';
+		$sql_where .= 'WHERE ht.name LIKE ?';
 		$sql_params[] = '%' . grv('filter') . '%';
 	}
 
@@ -1367,7 +1367,7 @@ function device_archives() : void {
 	$sql_join   = '';
 
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ht.name LIKE ? OR ht.archive_note LIKE ?';
+		$sql_where .= 'WHERE ht.name LIKE ? OR ht.archive_note LIKE ?';
 
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';

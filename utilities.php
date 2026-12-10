@@ -415,9 +415,9 @@ function utilities_view_snmp_cache() : void {
 
 	// filter by host
 	if (grv('host_id') == '0') {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' h.id=0';
+		$sql_where .= 'WHERE h.id=0';
 	} elseif (grv('host_id') > 0) {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' h.id = ?';
+		$sql_where .= 'WHERE h.id = ?';
 		$sql_params[] = grv('host_id');
 	}
 
@@ -530,7 +530,7 @@ function utilities_view_poller_cache() : void {
 	$sql_params = [];
 
 	if (grv('site_id') > 0) {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : ' WHERE') . ' h.site_id = ?';
+		$sql_where .= ' WHERE h.site_id = ?';
 		$sql_params[] = grv('site_id');
 	}
 
@@ -1608,7 +1608,7 @@ function snmpagent_utilities_run_cache() : void {
 
 	// filter by host
 	if (!ierv('mib') && grv('mib') != 'any') {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'snmpagent_cache.mib = ?';
+		$sql_where .= 'WHERE snmpagent_cache.mib = ?';
 		$sql_params[] = grv('mib');
 	}
 
@@ -1822,7 +1822,7 @@ function snmpagent_utilities_run_eventlog() : void {
 
 	// filter by severity
 	if (grv('receiver') != '-1') {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' snl.manager_id = ?';
+		$sql_where .= 'WHERE snl.manager_id = ?';
 		$sql_params[] = grv('receiver');
 	}
 

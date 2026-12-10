@@ -3726,7 +3726,7 @@ function automation_find_os(string $sysDescr, string $sysObject, string $sysName
 	$params     = [];
 
 	if ($sysDescr !== '') {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "((sysDescr != '' AND ? REGEXP sysDescr) OR ? LIKE CONCAT('%', sysDescr, '%'))";
+		$sql_where .= "WHERE ((sysDescr != '' AND ? REGEXP sysDescr) OR ? LIKE CONCAT('%', sysDescr, '%'))";
 
 		$params[] = $sysDescr;
 		$params[] = $sysDescr;

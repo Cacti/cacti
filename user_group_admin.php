@@ -689,7 +689,7 @@ function user_group_members_edit(string $header_label) : void {
 
 	// form the 'where' clause for our main sql query
 	if (grv('filter') != '') {
-		$sql_where = ($sql_where !== '' ? ' AND ' : 'WHERE ') . '(username LIKE ? OR full_name LIKE ?)';
+		$sql_where = 'WHERE (username LIKE ? OR full_name LIKE ?)';
 
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';
@@ -2012,7 +2012,7 @@ function user_group() : void {
 
 	// form the 'where' clause for our main sql query
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . '(name LIKE ? OR description LIKE ?)';
+		$sql_where .= 'WHERE (name LIKE ? OR description LIKE ?)';
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';
 	} else {
