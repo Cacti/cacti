@@ -185,7 +185,7 @@ printf 'Scenario: malformed template import returns a failure exit status\n'
 printf '<cacti><broken>' > "$work/malformed.xml"
 status=0
 output="$(php_cacti cli/import_template.php --filename="$work/malformed.xml" 2>&1)" || status=$?
-[[ "$status" == 1 && "$output" == *'ERROR: Template XML validation failed'* ]] || fail "malformed CLI template: $output"
+[[ "$status" == 1 && "$output" == *'ERROR: The Template import failed'* ]] || fail "malformed CLI template: $output"
 
 printf 'Scenario: incomplete dependencies stop installation before conversion\n'
 sql 'UPDATE version SET cacti = "1.2.31"; DELETE FROM settings WHERE name LIKE "install%"'
