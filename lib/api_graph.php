@@ -30,8 +30,6 @@
  *                               - 1: Remove graphs only.
  *                               - 2: Remove graphs and all associated data sources.
  * @param bool  $update_totals   Optional. Whether to update object cache totals. Default is true.
- *
- * @return void
  */
 function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $update_totals = true) : void {
 	// check for a bad local_graph_id = 0, and remove graphs
@@ -138,8 +136,6 @@ function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $upda
  * Removes a graph and its associated items from the database.
  *
  * @param int $local_graph_id The ID of the local graph to be removed.
- *
- * @return void
  */
 function api_graph_remove(int $local_graph_id) : void {
 	if (empty($local_graph_id)) {
@@ -175,8 +171,6 @@ function api_graph_remove(int $local_graph_id) : void {
  * corresponding entries from the database.
  *
  * @param array $local_graph_ids An array of local graph IDs to be checked and cleaned.
- *
- * @return void
  */
 function api_graph_remove_bad_graphs(array &$local_graph_ids = []) : void {
 	if (cacti_sizeof($local_graph_ids)) {
@@ -209,8 +203,6 @@ function api_graph_remove_bad_graphs(array &$local_graph_ids = []) : void {
  * Removes aggregate items associated with the given local graph IDs.
  *
  * @param mixed $local_graph_ids An array of local graph IDs or a comma-separated string of local graph IDs.
- *
- * @return void
  */
 function api_graph_remove_aggregate_items(mixed $local_graph_ids) : void {
 	if (!is_array($local_graph_ids)) {
@@ -242,8 +234,6 @@ function api_graph_remove_aggregate_items(mixed $local_graph_ids) : void {
  * Removes multiple graphs based on their local graph IDs.
  *
  * @param array $local_graph_ids An array of local graph IDs to be removed.
- *
- * @return void
  */
 function api_graph_remove_multi(array $local_graph_ids) : void {
 	// check for a bad local_graph_id = 0, and remove graphs
@@ -279,8 +269,6 @@ function api_graph_remove_multi(array $local_graph_ids) : void {
  * @param int $local_graph_id The ID of the local graph to resize.
  * @param int $graph_width    The new width of the graph.
  * @param int $graph_height   The new height of the graph.
- *
- * @return void
  */
 function api_resize_graphs(int $local_graph_id, int $graph_width, int $graph_height) : void {
 	// get graphs template id

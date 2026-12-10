@@ -123,8 +123,6 @@ function ss_unix_tcp_connections_collect(string $filter = '') : array {
  * @param string $output The command output.
  * @param string $mode   'netstat' or 'ss'.
  * @param string $filter Text a line must contain, or empty for every line.
- *
- * @return int
  */
 function ss_unix_tcp_connections_count(string $output, string $mode, string $filter) : int {
 	$states = ss_unix_tcp_connections_states();

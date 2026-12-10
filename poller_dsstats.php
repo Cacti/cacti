@@ -468,8 +468,6 @@ function display_help() : void {
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo - the signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler($signo) : void {
 	global $type, $thread_id;

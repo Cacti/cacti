@@ -684,8 +684,6 @@ function __esc_xn() : string {
 
 /**
  * load_fallback_procedure - loads wrapper package if native language (English) has to be used
- *
- * @return void
  */
 function load_fallback_procedure() : void {
 	global $cacti_textdomains, $cacti_locale, $cacti_country, $lang2locale;
@@ -708,8 +706,6 @@ function load_fallback_procedure() : void {
  *
  * @param array $constants An associative array of constants to set, where the
  *                         key is the constant name and the value is the constant value.
- *
- * @return void
  */
 function set_language_constants(array $constants) : void {
 	foreach ($constants as $key => $value) {
@@ -1281,8 +1277,6 @@ function get_new_user_default_language() : string {
  * @param string $text The debug message to log.
  * @param int    $mode The file append mode. Default is FILE_APPEND.
  * @param string $eol  The end-of-line character(s) to use. Default is PHP_EOL.
- *
- * @return void
  */
 function i18n_debug(string $text, int $mode = FILE_APPEND, string $eol = PHP_EOL) : void {
 	global $config;
@@ -1298,8 +1292,6 @@ function i18n_debug(string $text, int $mode = FILE_APPEND, string $eol = PHP_EOL
  * @param string $text The text to be logged.
  * @param int    $mode The file append mode. Default is FILE_APPEND.
  * @param string $eol  The end-of-line character(s) to append to the text. Default is PHP_EOL.
- *
- * @return void
  */
 function i18n_text_debug(string $text, int $mode = FILE_APPEND, string $eol = PHP_EOL) : void {
 	global $config;

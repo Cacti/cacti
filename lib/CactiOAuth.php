@@ -26,8 +26,6 @@ class CactiOAuth {
 	 *
 	 * @param string $providerName The provider name (google, microsoft, azure, yahoo, keycloak).
 	 * @param array  $params       The configuration parameters (clientId, clientSecret, etc).
-	 *
-	 * @return AbstractProvider|null
 	 */
 	public static function getProvider(string $providerName, array $params): ?AbstractProvider {
 		return match ($providerName) {
@@ -46,8 +44,6 @@ class CactiOAuth {
 	 * keycloak: scopes are realm-specific; caller must supply via params, not defaults.
 	 *
 	 * @param string $providerName The provider name.
-	 *
-	 * @return array
 	 */
 	public static function getDefaultOptions(string $providerName): array {
 		return match ($providerName) {

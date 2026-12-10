@@ -552,8 +552,6 @@ function rrdfile_purge(bool $force) : void {
 /**
  * realtime_purge_cache() - This function will purge files in the realtime directory
  * that are older than 2 hours without changes
- *
- * @return void
  */
 function realtime_purge_cache() : void {
 	// remove all Realtime files over than 2 hours
@@ -581,8 +579,6 @@ function realtime_purge_cache() : void {
 
 /**
  * logrotate_rotatenow - Rotates the cacti log
- *
- * @return void
  */
 function logrotate_rotatenow() : void {
 	$poller_start = microtime(true);
@@ -646,8 +642,6 @@ function logrotate_rotatenow() : void {
 
 /**
  * logrotate_file_rotate() - rotates the specified log file, appending date given
- *
- * @return int
  */
 function logrotate_file_rotate(string $name, string $log, object $date) : int {
 	if (empty($log)) {
@@ -728,8 +722,6 @@ function logrotate_file_rotate(string $name, string $log, object $date) : int {
 
 /**
  * logrotate_file_clean - Cleans up any old log files that should be removed
- *
- * @return bool
  */
 function logrotate_file_clean(string $name, string $log, object $date, int $rotation) : bool {
 	if (empty($log)) {
