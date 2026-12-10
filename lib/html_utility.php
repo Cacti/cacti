@@ -1591,7 +1591,7 @@ function get_order_string_page(bool $increment = true) : string {
 function cacti_redirect_host_key(string $host) : string {
 	$address = $host;
 
-	if (strlen($host) > 2 && $host[0] === '[' && substr($host, -1) === ']') {
+	if (strlen($host) > 2 && $host[0] === '[' && str_ends_with($host, ']')) {
 		$address = substr($host, 1, -1);
 	}
 
