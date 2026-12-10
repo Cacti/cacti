@@ -121,6 +121,41 @@ for (const row of ['', 'odd', 'even', 'selected', 'selectable odd', 'selectable 
 	});
 }
 
+// get_colored_device_status() draws every state as a translucent pill in the
+// theme's state colour, as on 1.2.x; Midwinter's solid badges stay on the
+// other status spans
+for (const [theme, file] of [
+	['cacti', 'include/themes/cacti/main.css'],
+	['modern', 'include/themes/modern/main.css'],
+	['paw', 'include/themes/paw/main.css'],
+	['raspberry', 'include/themes/raspberry/main.css'],
+	['sunrise', 'include/themes/sunrise/main.css'],
+	['midwinter', 'include/themes/midwinter/css/media/core.css'],
+]) {
+	test(`${theme} draws device statuses as translucent pills`, async ({ page }) => {
+		const states = ['deviceUp', 'deviceDown', 'deviceRecovering', 'deviceError', 'deviceUnknown', 'deviceDisabled'];
+		await page.setContent('<!DOCTYPE html><table><tr class="odd"><td>' +
+			states.map(state => `<span class="deviceStatus ${state}">${state}</span>`).join(' ') +
+			'<span class="deviceThreshold">Threshold</span></td></tr></table>');
+		await installThemeCss(page, file);
+		const colors = new Set();
+		for (const state of states) {
+			const style = await page.locator('.deviceStatus.' + state).evaluate(element => {
+				const computed = getComputedStyle(element);
+				return { radius: computed.borderTopLeftRadius, display: computed.display, background: computed.backgroundColor, color: computed.color };
+			});
+			expect(style.radius, `${state} radius`).toBe('10px');
+			expect(style.display, `${state} display`).toBe('inline-block');
+			expect(style.background, `${state} background`).toMatch(/^rgba\(\d+, \d+, \d+, 0\.\d+\)$/);
+			colors.add(style.color);
+		}
+		expect(colors.size, 'each state has its own colour').toBe(states.length);
+		if (theme === 'midwinter') {
+			expect(await page.locator('.deviceThreshold').evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(255, 168, 51)');
+		}
+	});
+}
+
 for (const theme of ['modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
 	test(`${theme} titlebars, navigation selections, rows, and active controls retain text contrast`, async ({ page }) => {
 		await page.setContent('<!DOCTYPE html>' +
