@@ -95,6 +95,13 @@ test('update_host_status() keeps an Or Device up while its Stream data arrives, 
 	expect($flows['or_avg'])->toEqual([1.0, 2]);
 });
 
+test('cmd.php logs the status the Device\'s own check and its Stream data combine to', function () {
+	expect(stream_availability_probe()['flows']['cmd_log'])->toBe([
+		"Device[5] STATUS: Device 'leaf5' is Down, as no Stream data arrives.",
+		"Device[5] STATUS: Device 'leaf5' is UP, as its Stream data arrives.",
+	]);
+});
+
 test('update_host_status() ignores a Stream state the plugin stopped refreshing, and leaves Stream Devices alone', function () {
 	$flows = stream_availability_probe()['flows'];
 
