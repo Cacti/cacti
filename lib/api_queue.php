@@ -1376,8 +1376,9 @@ final class CactiQueueWorker {
 
 			$final = $once || ($time_limit > 0 && api_queue_time() - $started >= $time_limit);
 
-			// A poll that ends the run is logged without a wait.
-			if ($busy_error !== null && ($final || $this->stopped)) {
+			// A poll that ends the run is logged without a wait. A signal handler
+			// can call stop() during the poll, which static analysis cannot see.
+			if ($busy_error !== null && ($final || $this->stopped)) { // @phpstan-ignore booleanOr.rightAlwaysFalse
 				api_queue_log('Queue database is busy: ' . $busy_error);
 			}
 
