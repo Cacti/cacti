@@ -89,13 +89,13 @@ try {
 		throw new RuntimeException('Native package metadata rendering did not escape its homepage.');
 	}
 
-	foreach (['modern' => 'modern', '../themes/modern' => null, '../../../tmp/modern' => null, 'array' => null] as $requested => $expected) {
-		$_REQUEST['newtheme'] = $requested === 'array' ? ['modern'] : $requested;
+	// An installed theme name is stored; any other value only drops the cached name.
+	foreach (['modern' => 'modern', '1' => null, '../themes/modern' => null, '../../../tmp/modern' => null, 'array' => null] as $requested => $expected) {
+		$_SESSION['selected_theme'] = 'dark';
+		$_REQUEST['newtheme']       = $requested === 'array' ? ['modern'] : (string) $requested;
 		cacti_apply_newtheme_request();
-		$theme = $_SESSION['selected_theme'];
 
-		if (!is_string($theme) || str_contains($theme, '/') || !is_dir($root . '/include/themes/' . $theme)
-			|| ($expected !== null && $theme !== $expected)) {
+		if (($_SESSION['selected_theme'] ?? null) !== $expected) {
 			throw new RuntimeException('Native theme selection stored an unsafe or unexpected theme.');
 		}
 	}
@@ -139,8 +139,8 @@ try {
 		}
 	}
 
-	if ($_SESSION['selected_theme'] !== 'modern') {
-		throw new RuntimeException('The web bootstrap did not reduce the requested theme.');
+	if (array_key_exists('selected_theme', $_SESSION)) {
+		throw new RuntimeException('The web bootstrap stored the requested theme.');
 	}
 
 	if (str_contains($output['auth_changepassword.php'], '<img src=x') || !str_contains($output['auth_changepassword.php'], '&lt;img src=x')) {
