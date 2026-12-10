@@ -71,14 +71,11 @@ if (!isrv('image_format')) {
 	}
 } else {
 	switch(cacti_strtolower(gnrv('image_format'))) {
-		case 'png':
-			$gtype = 'png';
-
-			break;
 		case 'svg':
 			$gtype = 'svg+xml';
 
 			break;
+		case 'png':
 		default:
 			$gtype = 'png';
 

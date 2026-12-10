@@ -31,7 +31,7 @@ if (!function_exists('cacti_snmp_walk')) {
 // ------------------------------------------------------------------------------------
 if (!isset($called_by_script_server)) {
 	array_shift($_SERVER['argv']);
-	print call_user_func_array('ss_netsnmp_lmsensors', $_SERVER['argv']);
+	print call_user_func_array(ss_netsnmp_lmsensors(...), $_SERVER['argv']);
 }
 
 function ss_netsnmp_lmsensors_is_vhost() : bool {
@@ -197,12 +197,12 @@ function ss_netsnmp_lmsensors(int $host_id = 0, string $sensor_type = '', string
 		// set snmp_get_arguments to sensorIndex plus the requested index value and query
 		// ------------------------------------------------------------------------------------
 		$snmp_get_arguments[2] = $oid_array['sensorReading'] . '.' . $data_request_key;
-		$snmp_test             = trim(call_user_func_array('cacti_snmp_get', $snmp_get_arguments));
+		$snmp_test             = trim(call_user_func_array(cacti_snmp_get(...), $snmp_get_arguments));
 
 		// ------------------------------------------------------------------------------------
 		// The snmp response should contain a numeric counter (NOT the device index)
 		// ------------------------------------------------------------------------------------
-		if (str_contains($snmp_test, 'No Such Instance') || is_numeric($snmp_test) == false || $snmp_test === '') {
+		if (str_contains($snmp_test, 'No Such Instance') || is_numeric($snmp_test) === false || $snmp_test === '') {
 			if (is_device_debug_enabled($host_id) || read_config_option('spine_log_level') == 2) {
 				cacti_log(sprintf('WARNING: Device with ID %s Does not appear to have lmsensors installed!', $host_id), false, 'LMSENSORS');
 			}
@@ -239,16 +239,16 @@ function ss_netsnmp_lmsensors(int $host_id = 0, string $sensor_type = '', string
 		// ------------------------------------------------------------------------------------
 		// walk the tree and capture the resulting array of sensors
 		// ------------------------------------------------------------------------------------
-		$snmp_array = call_user_func_array('cacti_snmp_walk', $snmp_walk_arguments);
+		$snmp_array = call_user_func_array(cacti_snmp_walk(...), $snmp_walk_arguments);
 
 		// ------------------------------------------------------------------------------------
 		// verify that the response contains expected data structures
 		// ------------------------------------------------------------------------------------
-		if ((count($snmp_array) == 0) ||
-			(array_key_exists('oid', $snmp_array[0]) == false) ||
-			(array_key_exists('value', $snmp_array[0]) == false) ||
+		if ((count($snmp_array) === 0) ||
+			(array_key_exists('oid', $snmp_array[0]) === false) ||
+			(array_key_exists('value', $snmp_array[0]) === false) ||
 			(str_starts_with($snmp_array[0]['value'],'No Such Instance')) ||
-			(is_numeric($snmp_array[0]['value']) == false) ||
+			(is_numeric($snmp_array[0]['value']) === false) ||
 			(trim((string) $snmp_array[0]['value']) == '')) {
 			if (is_device_debug_enabled($host_id) || read_config_option('spine_log_level') == 2) {
 				cacti_log(sprintf('WARNING: Device with ID %s Does not appear to have lmsensors installed!', $host_id), false, 'LMSENSORS');
@@ -307,7 +307,7 @@ function ss_netsnmp_lmsensors(int $host_id = 0, string $sensor_type = '', string
 						//
 						$snmp_get_arguments[2] = ($oid_array['sensorName'] . '.' . $sensor['index']);
 
-						$scratch = trim(call_user_func_array('cacti_snmp_get', $snmp_get_arguments));
+						$scratch = trim(call_user_func_array(cacti_snmp_get(...), $snmp_get_arguments));
 
 						//
 						// snmp response should contain the sensor name
@@ -351,7 +351,7 @@ function ss_netsnmp_lmsensors(int $host_id = 0, string $sensor_type = '', string
 						// get the sensor reading for each entry
 						//
 						$snmp_get_arguments[2] = ($oid_array['sensorReading'] . '.' . $sensor['index']);
-						$scratch               = trim(call_user_func_array('cacti_snmp_get', $snmp_get_arguments));
+						$scratch               = trim(call_user_func_array(cacti_snmp_get(...), $snmp_get_arguments));
 
 						//
 						// if no useful data was returned, null the results

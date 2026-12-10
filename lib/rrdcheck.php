@@ -51,7 +51,7 @@ function get_rrdfiles(int $thread_id = 1, int $max_threads = 1) : array {
 		GROUP BY dtd.local_data_id',
 		[CACTI_PATH_RRA]);
 
-	if ($max_threads == 1) {
+	if ($max_threads === 1) {
 		$newrows[0] = $rows;
 
 		return $rows;
@@ -991,7 +991,7 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
 		$command = (string) array_shift($args);
 
 		if (cacti_sizeof($args)) {
-			$command .= ' ' . implode(' ', array_map('cacti_escapeshellarg', $args));
+			$command .= ' ' . implode(' ', array_map(cacti_escapeshellarg(...), $args));
 		}
 	}
 

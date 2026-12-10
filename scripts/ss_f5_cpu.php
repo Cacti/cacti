@@ -28,7 +28,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	print call_user_func_array('ss_f5_cpu', $_SERVER['argv']);
+	print call_user_func_array(ss_f5_cpu(...), $_SERVER['argv']);
 } else {
 	include_once(__DIR__ . '/../lib/snmp.php');
 }
@@ -81,7 +81,7 @@ function ss_f5_cpu(string $hostname = '', int $host_id = 0, mixed $snmp_auth = '
 		$walker = ss_f5_cpu_snmp_walker($hostname, explode(':', (string) $snmp_auth));
 	}
 
-	if ($cmd == 'index') {
+	if ($cmd === 'index') {
 		foreach (array_keys($walker($oids['name'])) as $index) {
 			print $index . "\n";
 		}
@@ -89,11 +89,11 @@ function ss_f5_cpu(string $hostname = '', int $host_id = 0, mixed $snmp_auth = '
 		return '';
 	}
 
-	if ($cmd == 'num_indexes') {
+	if ($cmd === 'num_indexes') {
 		return cacti_count($walker($oids['name']));
 	}
 
-	if ($cmd == 'query') {
+	if ($cmd === 'query') {
 		foreach (ss_f5_cpu_field($walker, $oids, $arg1) as $index => $value) {
 			print $index . '!' . $value . "\n";
 		}
@@ -101,7 +101,7 @@ function ss_f5_cpu(string $hostname = '', int $host_id = 0, mixed $snmp_auth = '
 		return '';
 	}
 
-	if ($cmd == 'get') {
+	if ($cmd === 'get') {
 		$rows = ss_f5_cpu_field($walker, $oids, $arg1);
 
 		return $rows[$arg2] ?? 'U';
@@ -182,7 +182,7 @@ function ss_f5_cpu_flatten(string $base, array $results) : array {
  * @return array<string,string> Composite index to field value.
  */
 function ss_f5_cpu_field(callable $walker, array $oids, string $field) : array {
-	if ($field == 'index') {
+	if ($field === 'index') {
 		$rows = $walker($oids['name']);
 
 		return array_combine(array_keys($rows), array_keys($rows));

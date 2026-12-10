@@ -603,7 +603,7 @@ function import_validate_signature(string $xmlfile) : bool {
 	}
 
 	// Other trusted keys next
-	$keys = array_map('trim', array_rekey(
+	$keys = array_map(trim(...), array_rekey(
 		db_fetch_assoc('SELECT public_key FROM package_public_keys'),
 		'public_key', 'public_key'
 	));
@@ -694,7 +694,7 @@ function import_read_package_data(string $xmlfile, string &$public_key, bool $pr
 		while (!feof($f)) {
 			$x = fgets($f);
 
-			if (strlen((string) $x) == 0) {
+			if (strlen((string) $x) === 0) {
 				cacti_log('FATAL: Unable to read Cacti Package ' . $filename, true, 'IMPORT', POLLER_VERBOSITY_LOW);
 				fclose($f);
 
@@ -2207,7 +2207,7 @@ function xml_to_gprint_preset(string $hash, array &$xml_array, array &$hash_cach
 function xml_to_data_source_profile(string $hash, array &$xml_array, array &$hash_cache, bool $import_as_new, int $profile_id) : mixed {
 	global $fields_profile_edit, $fields_profile_rra_edit, $import_template_id, $preview_only, $import_debug_info;
 
-	if ($import_as_new == true) {
+	if ($import_as_new === true) {
 		$save['id']   = 0;
 		$save['hash'] = get_hash_data_source_profile(0);
 
@@ -3013,7 +3013,7 @@ function hash_to_friendly_name(string $hash, bool $display_type_name) : string {
 		return __('Unknown Field');
 	}
 
-	if ($display_type_name == true) {
+	if ($display_type_name === true) {
 		$prepend = '(<em>' . $hash_type_names[$parsed_hash['type']] . '</em>) ';
 	} else {
 		$prepend = '';
