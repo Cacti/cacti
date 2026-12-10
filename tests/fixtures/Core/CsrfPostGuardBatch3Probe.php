@@ -212,7 +212,8 @@ register_shutdown_function(static function () : void {
 if ($kind === 'dispatch') {
 	$source = file_get_contents($root . '/' . $file);
 
-	if (!preg_match("/^if \\(in_array\\(grv\\('action'\\), \\[(.*?)\\], true\\)\\) \\{\\s*csrf_require_post\\(\\);\\s*\\}/ms", $source, $match, PREG_OFFSET_CAPTURE)) {
+	// The action list holds no ']', so the match cannot run on from an earlier in_array() guard.
+	if (!preg_match("/^if \\(in_array\\(grv\\('action'\\), \\[([^\\]]*)\\], true\\)\\) \\{\\s*csrf_require_post\\(\\);\\s*\\}/ms", $source, $match, PREG_OFFSET_CAPTURE)) {
 		throw new RuntimeException('Missing dispatcher POST guard in ' . $file);
 	}
 	preg_match_all("/'([^']+)'/", $match[1][0], $names);
