@@ -545,6 +545,7 @@ function script_server_redact_args(array $args, array $secrets = []) : array {
 	$secrets = array_filter(array_map('strval', $secrets), fn (string $secret) : bool => $secret !== '');
 
 	foreach ($secrets as $secret) {
+		/** @var list<string> $delivered */
 		$delivered = [];
 
 		if (parseArgs(cacti_escapeshellarg($secret), $delivered) && isset($delivered[0]) && $delivered[0] !== '' && !in_array($delivered[0], $secrets, true)) {
