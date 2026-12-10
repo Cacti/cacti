@@ -12,6 +12,8 @@ coverage_dir=${CACTI_COVERAGE_DIR:-$(mktemp -d)}
 mkdir -p "$coverage_dir"
 coverage_dir=$(cd "$coverage_dir" && pwd)
 php_coverage=()
+# Clover reports from isolated suites; analysed with the main Pest report.
+component_clover=()
 php_binary=${CACTI_TEST_PHP:-php}
 python_binary=${CACTI_TEST_PYTHON:-python3}
 
@@ -51,7 +53,7 @@ if [[ -f phpunit-installer-components.xml && -x include/vendor/bin/pest ]]; then
 	clover="$coverage_dir/installer-components.xml"
 	XDEBUG_MODE=coverage "$php_binary" -d memory_limit=1G include/vendor/bin/pest \
 		--configuration=phpunit-installer-components.xml --colors=never --coverage-clover="$clover"
-	php_coverage+=("$clover")
+	component_clover+=("$clover")
 fi
 if [[ -f tests/fixtures/Core/Auth/BoundaryContracts.php ]]; then
 	run_probe Auth/BoundaryContracts.php AuthBoundaryContracts
@@ -377,6 +379,13 @@ for report_path in sorted(Path(sys.argv[1]).glob('*.json')):
 Path(sys.argv[2]).write_text(json.dumps(merged))
 PY
 	php_coverage=("$coverage_dir/php-coverage.json")
+fi
+if (( ${#component_clover[@]} )); then
+	if (( ${#clover_args[@]} )); then
+		clover_args+=("${component_clover[@]}")
+	else
+		clover_args=(--clover "${component_clover[@]}")
+	fi
 fi
 
 browser_specs=()
