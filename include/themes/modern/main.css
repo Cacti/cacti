@@ -429,7 +429,8 @@ label {
 	display: block;
 }
 
-/* Device status pills - rounded translucent badges per state (get_colored_device_status) */
+/* Device status pills - rounded badges per state (get_colored_device_status).
+ * The backgrounds are opaque so the text keeps its contrast on the dark selected and hover rows. */
 .deviceStatus {
 	display: inline-block;
 	padding: 1px 9px;
@@ -442,39 +443,39 @@ label {
 }
 
 .deviceStatus.deviceUp {
-	background-color: rgba(40, 180, 40, 0.15);
+	background-color: #dff4df;
 	border-color: rgba(40, 180, 40, 0.55);
-	color: #1b7a1b !important;
+	color: #1b5e20 !important;
 }
 
 .deviceStatus.deviceDown {
-	background-color: rgba(211, 47, 47, 0.15);
+	background-color: #f8e0e0;
 	border-color: rgba(211, 47, 47, 0.55);
-	color: #c62828 !important;
+	color: #b71c1c !important;
 }
 
 .deviceStatus.deviceRecovering {
-	background-color: rgba(255, 143, 30, 0.16);
+	background-color: #ffeddb;
 	border-color: rgba(255, 143, 30, 0.55);
-	color: #d35400 !important;
+	color: #a04000 !important;
 }
 
 .deviceStatus.deviceError {
-	background-color: rgba(117, 15, 125, 0.14);
+	background-color: #ecdded;
 	border-color: rgba(117, 15, 125, 0.5);
 	color: #6a1b9a !important;
 }
 
 .deviceStatus.deviceUnknown {
-	background-color: rgba(21, 101, 192, 0.14);
+	background-color: #dee9f6;
 	border-color: rgba(21, 101, 192, 0.5);
-	color: #1565c0 !important;
+	color: #0d47a1 !important;
 }
 
 .deviceStatus.deviceDisabled {
-	background-color: rgba(97, 97, 97, 0.14);
+	background-color: #e9e9e9;
 	border-color: rgba(97, 97, 97, 0.5);
-	color: #616161 !important;
+	color: #424242 !important;
 }
 
 .deviceUp {

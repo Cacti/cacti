@@ -121,37 +121,52 @@ for (const row of ['', 'odd', 'even', 'selected', 'selectable odd', 'selectable 
 	});
 }
 
-// get_colored_device_status() draws every state as a translucent pill in the
-// theme's state colour, as on 1.2.x; Midwinter's solid badges stay on the
-// other status spans
-for (const [theme, file] of [
-	['cacti', 'include/themes/cacti/main.css'],
-	['modern', 'include/themes/modern/main.css'],
-	['paw', 'include/themes/paw/main.css'],
-	['raspberry', 'include/themes/raspberry/main.css'],
-	['sunrise', 'include/themes/sunrise/main.css'],
-	['midwinter', 'include/themes/midwinter/css/media/core.css'],
+// get_colored_device_status() draws every state as a pill in the theme's
+// state colour, as on 1.2.x. The text must stay readable on resting, hovered
+// and selected rows, whose backgrounds are dark in several light themes, and
+// Midwinter's solid badges stay on the other status spans
+for (const [theme, palette] of [
+	['cacti', ''],
+	['modern', ''],
+	['paw', ''],
+	['raspberry', ''],
+	['sunrise', ''],
+	['midwinter', 'dark'],
+	['midwinter', 'light'],
 ]) {
-	test(`${theme} draws device statuses as translucent pills`, async ({ page }) => {
+	test(`${theme}${palette ? ' ' + palette : ''} draws readable device status pills`, async ({ page }) => {
 		const states = ['deviceUp', 'deviceDown', 'deviceRecovering', 'deviceError', 'deviceUnknown', 'deviceDisabled'];
-		await page.setContent('<!DOCTYPE html><table><tr class="odd"><td>' +
+		const rows = ['odd', 'selectable odd', 'selected', 'selectable selected'];
+		await page.setContent('<!DOCTYPE html><table class="cactiTable">' + rows.map((row, index) => `<tr class="${row}" id="row${index}"><td>` +
 			states.map(state => `<span class="deviceStatus ${state}">${state}</span>`).join(' ') +
-			'<span class="deviceThreshold">Threshold</span></td></tr></table>');
-		await installThemeCss(page, file);
+			'<span class="deviceThreshold">Threshold</span></td></tr>').join('') + '</table>');
+		if (palette) await page.evaluate(palette => {
+			document.documentElement.setAttribute('data-theme-color', palette);
+			document.documentElement.setAttribute('data-theme-state', 'ready');
+		}, palette);
+		await installThemeCss(page, `include/themes/${theme}/main.css`);
+		await measureSunriseOnBaseColor(page, theme);
+		await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; } body { opacity: 1 !important; visibility: visible !important; }' });
 		const colors = new Set();
-		for (const state of states) {
-			const style = await page.locator('.deviceStatus.' + state).evaluate(element => {
-				const computed = getComputedStyle(element);
-				return { radius: computed.borderTopLeftRadius, display: computed.display, background: computed.backgroundColor, color: computed.color };
-			});
-			expect(style.radius, `${state} radius`).toBe('10px');
-			expect(style.display, `${state} display`).toBe('inline-block');
-			expect(style.background, `${state} background`).toMatch(/^rgba\(\d+, \d+, \d+, 0\.\d+\)$/);
-			colors.add(style.color);
+		for (const [index, row] of rows.entries()) {
+			const line = page.locator(`#row${index}`);
+			if (row.includes('selectable')) await line.locator('td').hover();
+			else await page.mouse.move(0, 0);
+			for (const state of states) {
+				const pill = line.locator('.deviceStatus.' + state);
+				const style = await pill.evaluate(element => {
+					const computed = getComputedStyle(element);
+					return { radius: computed.borderTopLeftRadius, display: computed.display, color: computed.color };
+				});
+				expect(style.radius, `${state} radius`).toBe('10px');
+				expect(style.display, `${state} display`).toBe('inline-block');
+				expect(await pill.evaluate(textContrast), `${state} on a "${row}" row`).toBeGreaterThanOrEqual(4.5);
+				if (index === 0) colors.add(style.color);
+			}
 		}
 		expect(colors.size, 'each state has its own colour').toBe(states.length);
 		if (theme === 'midwinter') {
-			expect(await page.locator('.deviceThreshold').evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(255, 168, 51)');
+			expect(await page.locator('.deviceThreshold').first().evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(255, 168, 51)');
 		}
 	});
 }
