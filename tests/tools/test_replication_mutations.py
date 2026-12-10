@@ -37,7 +37,8 @@ class ReplicationMutationsTest(unittest.TestCase):
                if name not in ("CACTI_COVERAGE_FILE", "CACTI_PR_RAW_COVERAGE", "CACTI_LIBRARY_COVERAGE")}
         with tempfile.TemporaryDirectory(prefix="cacti-replication-mutations-") as directory:
             root = Path(directory)
-            for path in (FIXTURE, Path("tests/Helpers/SourceSlice.php"), Path("tests/Helpers/FixtureCoverage.php")):
+            for path in (FIXTURE, Path("tests/Helpers/SourceSlice.php"), Path("tests/Helpers/PhpSource.php"),
+                         Path("tests/Helpers/FixtureCoverage.php")):
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / path, root / path)
             target = root / "lib/poller.php"
