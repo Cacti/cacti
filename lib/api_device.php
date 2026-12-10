@@ -560,9 +560,7 @@ function api_device_change_options(array $device_ids, array $post) : void {
 					AND deleted = ''",
 					[gnrv($field_name), $device_id]);
 
-				if (!isset($poller_ids[$device_id])) {
-					$poller_ids[$device_id] = db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = ?', [$device_id]);
-				}
+				$poller_ids[$device_id] ??= db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = ?', [$device_id]);
 
 				$poller_id = $poller_ids[$device_id];
 
