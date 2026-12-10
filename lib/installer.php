@@ -1041,19 +1041,24 @@ class Installer implements JsonSerializable {
 
 		log_install_debug('automation', 'automation_mode: ' . clean_up_lines($enabled));
 
-		if ($enabled == null && db_table_exists('automation_networks')) {
-			$row = db_fetch_row('SELECT id, enabled FROM automation_networks LIMIT 1');
-
-			log_install_debug('automation', 'Network data: ' . clean_up_lines(var_export($row, true)));
-
+		if ($enabled == null) {
+			// A 0.8.x database has neither the setting nor the table, so fall back to the default
 			$enabled = 0;
 
-			if (!empty($row)) {
-				if ($row['enabled'] == 'on') {
-					$enabled = 1;
+			if (db_table_exists('automation_networks')) {
+				$row = db_fetch_row('SELECT id, enabled FROM automation_networks LIMIT 1');
+
+				log_install_debug('automation', 'Network data: ' . clean_up_lines(var_export($row, true)));
+
+				if (!empty($row)) {
+					if ($row['enabled'] == 'on') {
+						$enabled = 1;
+					}
 				}
 			}
 		}
+
+		$enabled = (int) $enabled;
 
 		log_install_medium('automation', "getAutomationMode() returns '$enabled'");
 
