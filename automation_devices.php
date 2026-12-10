@@ -299,8 +299,8 @@ function display_discovery_page() {
 		'sysDescr'    => array('display' => __('Description'), 'align' => 'left', 'sort' => 'ASC'),
 		'os'          => array('display' => __('OS'),          'align' => 'left', 'sort' => 'ASC'),
 		'time'        => array('display' => __('Uptime'),      'align' => 'right', 'sort' => 'DESC'),
-		'snmp'        => array('display' => __('SNMP'),        'align' => 'right', 'sort' => 'DESC'),
-		'up'          => array('display' => __('Status'),      'align' => 'right', 'sort' => 'ASC'),
+		'snmp'        => array('display' => __('SNMP'),        'align' => 'center', 'sort' => 'DESC'),
+		'up'          => array('display' => __('Status'),      'align' => 'center', 'sort' => 'ASC'),
 		'mytime'      => array('display' => __('Last Check'),  'align' => 'right', 'sort' => 'DESC'));
 
 	html_header_sort_checkbox($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), false);
@@ -314,7 +314,7 @@ function display_discovery_page() {
 	$ping_method         = read_config_option('ping_method');
 	$availability_method = read_config_option('availability_method');
 
-	$status = array("<span class='deviceDown'>" . __('Down') . '</span>',"<span class='deviceUp'>" . __('Up') . '</span>');
+	$status = array("<span class='deviceStatus deviceDown'>" . __('Down') . '</span>',"<span class='deviceStatus deviceUp'>" . __('Up') . '</span>');
 	if (cacti_sizeof($results)) {
 		foreach($results as $host) {
 			form_alternate_row('line' . base64_encode($host['ip']), true);
@@ -331,8 +331,8 @@ function display_discovery_page() {
 			form_selectable_cell(filter_value(snmp_data($host['sysDescr']), get_request_var('filter')), $host['id'], '', 'text-align:left;white-space:normal;');
 			form_selectable_cell(filter_value(snmp_data($host['os']), get_request_var('filter')), $host['id'], '', 'text-align:left');
 			form_selectable_cell(snmp_data(get_uptime($host)), $host['id'], '', 'text-align:right');
-			form_selectable_cell($status[$host['snmp']], $host['id'], '', 'text-align:right');
-			form_selectable_cell($status[$host['up']], $host['id'], '', 'text-align:right');
+			form_selectable_cell($status[$host['snmp']], $host['id'], '', 'center');
+			form_selectable_cell($status[$host['up']], $host['id'], '', 'center');
 			form_selectable_cell(substr($host['mytime'],0,16), $host['id'], '', 'text-align:right');
 			form_checkbox_cell($host['ip'], $host['id']);
 			form_end_row();

@@ -41,13 +41,13 @@ if ($config['poller_id'] == 1 && is_realm_allowed(15)) {
 }
 
 $poller_status = array(
-	0 => '<div class="deviceUnknown">'    . __('New/Idle')     . '</div>',
-	1 => '<div class="deviceUp">'         . __('Running')      . '</div>',
-	2 => '<div class="deviceRecovering">' . __('Idle')         . '</div>',
-	3 => '<div class="deviceDown">'       . __('Down')         . '</div>',
-	4 => '<div class="deviceDisabled">'   . __('Disabled')     . '</div>',
-	5 => '<div class="deviceDown">'       . __('Recovering')   . '</div>',
-	6 => '<div class="deviceDown">'       . __('Heartbeat')    . '</div>',
+	0 => '<span class="deviceStatus deviceUnknown">'    . __('New/Idle')     . '</span>',
+	1 => '<span class="deviceStatus deviceUp">'         . __('Running')      . '</span>',
+	2 => '<span class="deviceStatus deviceRecovering">' . __('Idle')         . '</span>',
+	3 => '<span class="deviceStatus deviceDown">'       . __('Down')         . '</span>',
+	4 => '<span class="deviceStatus deviceDisabled">'   . __('Disabled')     . '</span>',
+	5 => '<span class="deviceStatus deviceDown">'       . __('Recovering')   . '</span>',
+	6 => '<span class="deviceStatus deviceDown">'       . __('Heartbeat')    . '</span>',
 );
 
 /* file: pollers.php, action: edit */
