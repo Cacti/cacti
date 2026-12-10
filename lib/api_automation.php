@@ -1810,7 +1810,7 @@ function duplicate_automation_tree_rules(int $_id, string $_title) : void {
  * @return string The generated SQL HAVING clause if the filter is not empty, otherwise null.
  */
 function build_graph_object_sql_having(array $rule, string $filter) : string {
-	if ($filter != '') {
+	if ($filter !== '') {
 		$field_names = get_field_names($rule['snmp_query_id']);
 		$sql_having  = '';
 
@@ -2075,16 +2075,16 @@ function build_sort_order(string $index_order, string $default_order = '') : str
 	$sql_order = $default_order;
 
 	// determine the sort order
-	if ($index_order == 'numeric') {
+	if ($index_order === 'numeric') {
 		$sql_order .= ', CAST(snmp_index AS unsigned)';
-	} elseif ($index_order == 'alphabetic') {
+	} elseif ($index_order === 'alphabetic') {
 		$sql_order .= ', snmp_index';
-	} elseif ($index_order == 'natural') {
+	} elseif ($index_order === 'natural') {
 		$sql_order .= ', INET_ATON(snmp_index)';
 	}
 
 	// if ANY order is requested
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "\n\tORDER BY " . $sql_order;
 	}
 
@@ -2137,7 +2137,7 @@ function get_matching_hosts(array $rule, int $rule_type, string $sql_where = '')
 	// get the WHERE clause for matching hosts
 	$sql_filter = ' WHERE h.deleted = "" AND (' . build_matching_objects_filter($rule['id'], $rule_type) . ')';
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_filter .= ' AND ' . $sql_where;
 	}
 
@@ -2197,7 +2197,7 @@ function get_matching_graphs(array $rule, int $rule_type, string $sql_where = ''
 	// get the WHERE clause for matching graphs
 	$sql_filter = ' WHERE gl.id=gtg.local_graph_id AND ' . build_matching_objects_filter($rule['id'], $rule_type);
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_filter .= ' AND ' . $sql_where;
 	}
 
@@ -3719,22 +3719,22 @@ function automation_find_os(string $sysDescr, string $sysObject, string $sysName
 	$sql_where  = '';
 	$params     = [];
 
-	if ($sysDescr != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((sysDescr != '' AND ? REGEXP sysDescr) OR ? LIKE CONCAT('%', sysDescr, '%'))";
+	if ($sysDescr !== '') {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "((sysDescr != '' AND ? REGEXP sysDescr) OR ? LIKE CONCAT('%', sysDescr, '%'))";
 
 		$params[] = $sysDescr;
 		$params[] = $sysDescr;
 	}
 
-	if ($sysObject != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((sysOid != '' AND ? REGEXP sysOid) OR ? LIKE CONCAT('%', sysOid, '%'))";
+	if ($sysObject !== '') {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "((sysOid != '' AND ? REGEXP sysOid) OR ? LIKE CONCAT('%', sysOid, '%'))";
 
 		$params[] = $sysObject;
 		$params[] = $sysObject;
 	}
 
-	if ($sysName != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((sysName != '' AND ? REGEXP sysName) OR ? LIKE CONCAT('%', sysName, '%'))";
+	if ($sysName !== '') {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "((sysName != '' AND ? REGEXP sysName) OR ? LIKE CONCAT('%', sysName, '%'))";
 
 		$params[] = $sysName;
 		$params[] = $sysName;
@@ -3832,7 +3832,7 @@ function automation_get_valid_subnet_cidr(string $range) : array|false {
 	if ($long !== false) {
 		$bin = decbin($long);
 
-		if (strlen($bin) == 32) {
+		if (strlen($bin) === 32) {
 			$zero = false;
 			$cidr = 0;
 
@@ -4051,7 +4051,7 @@ function automation_calculate_total_ips(string $range) : int|false {
  * @return string|false Returns the next host as a string, or false if no more hosts are available.
  */
 function automation_get_next_host(string $start, int $total, int $count, string $range) : string|false {
-	if ($count == $total || $total < 1) {
+	if ($count === $total || $total < 1) {
 		return false;
 	}
 

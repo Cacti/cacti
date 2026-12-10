@@ -143,7 +143,7 @@ function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type
 		}
 	}
 
-	if ($failed_results == $ping_sweeps) {
+	if ($failed_results === $ping_sweeps) {
 		return 'min:U avg:U max:U dev:U loss:100.00';
 	} else {
 		$loss = ($failed_results / $ping_sweeps) * 100;

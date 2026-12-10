@@ -73,7 +73,7 @@ function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth 
 		'sau'         => '.1.3.6.1.2.1.25.2.3.1.4'
 	];
 
-	if ($cmd == 'index') {
+	if ($cmd === 'index') {
 		$return_arr = ss_host_disk_reindex(
 			cacti_snmp_walk($hostname, $snmp_community, $oids['index'], $snmp_version, $snmp_auth_username,
 				$snmp_auth_password, $snmp_auth_protocol, $snmp_priv_passphrase, $snmp_priv_protocol,
@@ -85,7 +85,7 @@ function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth 
 				print $item . "\n";
 			}
 		}
-	} elseif ($cmd == 'num_indexes') {
+	} elseif ($cmd === 'num_indexes') {
 		$return_arr = ss_host_disk_reindex(
 			cacti_snmp_walk($hostname, $snmp_community, $oids['index'], $snmp_version, $snmp_auth_username,
 				$snmp_auth_password, $snmp_auth_protocol, $snmp_priv_passphrase, $snmp_priv_protocol,
@@ -93,7 +93,7 @@ function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth 
 		);
 
 		return cacti_sizeof($return_arr);
-	} elseif ($cmd == 'query') {
+	} elseif ($cmd === 'query') {
 		$arg = $arg1;
 
 		$arr_index = ss_host_disk_reindex(
@@ -123,7 +123,7 @@ function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth 
 		} else {
 			return '';
 		}
-	} elseif ($cmd == 'get') {
+	} elseif ($cmd === 'get') {
 		$arg   = $arg1;
 		$index = $arg2;
 

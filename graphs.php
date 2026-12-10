@@ -1029,9 +1029,9 @@ function item_edit() : void {
 	}
 
 	if (grv('data_template_id') == '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'dl.data_template_id=0';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : '') . 'dl.data_template_id=0';
 	} elseif (grv('data_template_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'dl.data_template_id = ' . grv('data_template_id');
+		$sql_where .= ($sql_where !== '' ? ' AND ' : '') . 'dl.data_template_id = ' . grv('data_template_id');
 	}
 
 	if (!ierv('id')) {
@@ -1115,7 +1115,7 @@ function item_edit() : void {
 			ON dl.host_id=h.id";
 
 		// Make sure we don't limit the list so that the selected DS isn't in the list in edit mode
-		if ($sql_where != '') {
+		if ($sql_where !== '') {
 			if (!ierv('id')) {
 				$struct_graph_item['task_item_id']['sql'] .= " WHERE ($sql_where) OR (dtr.id=" . $template_item['task_item_id'] . ')';
 			} else {

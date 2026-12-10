@@ -948,22 +948,22 @@ function auth_check_perms(array $objects, int $policy) : bool {
 	$objectSize = cacti_sizeof($objects);
 
 	// policy == allow AND matches = DENY
-	if ($objectSize && $policy == 1) {
+	if ($objectSize && $policy === 1) {
 		return false;
 		// policy == deny AND matches = ALLOW
 	}
 
-	if ($objectSize && $policy == 2) {
+	if ($objectSize && $policy === 2) {
 		return true;
 		// policy == allow AND no matches = ALLOW
 	}
 
-	if (!$objectSize && $policy == 1) {
+	if (!$objectSize && $policy === 1) {
 		return true;
 		// policy == deny AND no matches = DENY
 	}
 
-	if (!$objectSize && $policy == 2) {
+	if (!$objectSize && $policy === 2) {
 		return false;
 	}
 
@@ -1505,17 +1505,17 @@ function get_allowed_tree_level(int  $tree_id, int  $parent_id, bool $editing = 
  * @return array - An array of allowed tree content.
  */
 function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_where = '', string $sql_order = '', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0) : array {
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_where = "WHERE gti.local_graph_id=0
 			AND gti.parent=$parent
 			AND gti.graph_tree_id=$tree_id
@@ -1650,13 +1650,13 @@ function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id = 0, string $
 		}
 	}
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -1902,13 +1902,13 @@ function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order 
 		}
 	}
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -2184,13 +2184,13 @@ function get_allowed_graph_templates(string $sql_where = '', string $sql_order =
 
 	$templates = [];
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -2240,7 +2240,7 @@ function get_allowed_graph_templates(string $sql_where = '', string $sql_order =
 			ON h.id = gl.host_id
 			$sql_where";
 
-		if ($graph_template_id == 0) {
+		if ($graph_template_id === 0) {
 			$total_rows = get_total_row_data($user_id, $sql, [], 'graph');
 		} else {
 			$total_rows = db_fetch_cell($sql);
@@ -2275,22 +2275,22 @@ function get_policy_join_select(array $policies) : array {
 
 	foreach ($policies as $p) {
 		$sql_join .= 'LEFT JOIN (SELECT * FROM user_auth_' . ($p['type'] == 'user' ? '' : 'group_') . 'perms WHERE ' . $p['type'] . '_id = ' . $p['id'] . ") AS uap$j ON (gl.id = uap$j.item_id AND uap$j.type = 1) ";
-		$sql_select .= ($sql_select != '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS graph$i";
+		$sql_select .= ($sql_select !== '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS graph$i";
 		$j++;
 
 		$sql_join .= 'LEFT JOIN (SELECT * FROM user_auth_' . ($p['type'] == 'user' ? '' : 'group_') . 'perms WHERE ' . $p['type'] . '_id = ' . $p['id'] . ") AS uap$j ON (gl.host_id = uap$j.item_id AND uap$j.type = 3) ";
-		$sql_select .= ($sql_select != '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS device$i";
+		$sql_select .= ($sql_select !== '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS device$i";
 		$j++;
 
 		$sql_join .= 'LEFT JOIN (SELECT * FROM user_auth_' . ($p['type'] == 'user' ? '' : 'group_') . 'perms WHERE ' . $p['type'] . '_id = ' . $p['id'] . ") AS uap$j ON (gl.graph_template_id = uap$j.item_id AND uap$j.type = 4) ";
-		$sql_select .= ($sql_select != '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS template$i";
+		$sql_select .= ($sql_select !== '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS template$i";
 		$j++;
 
 		$i++;
 	}
 
 	// callers append the select after a comma, so a disabled group, which has no policy, still needs a column
-	if ($sql_select == '') {
+	if ($sql_select === '') {
 		$sql_select = 'NULL AS graph1';
 	}
 
@@ -2310,7 +2310,7 @@ function get_policy_join_select(array $policies) : array {
 function get_policy_where(string|int $graph_auth_method, array $policies, string $sql_where) : string {
 	// without a policy nothing grants access, and the clauses below would be empty
 	if (!cacti_sizeof($policies)) {
-		return $sql_where . ($sql_where != '' ? ' AND ' : 'WHERE ') . '1 = 0';
+		return $sql_where . ($sql_where !== '' ? ' AND ' : 'WHERE ') . '1 = 0';
 	}
 
 	if ($graph_auth_method == 1) {
@@ -2330,7 +2330,7 @@ function get_policy_where(string|int $graph_auth_method, array $policies, string
 
 		// Permissive means access to the graph, or access to either the host or template
 
-		$sql_where .= ($sql_where != '' ? ' AND (' : 'WHERE (');
+		$sql_where .= ($sql_where !== '' ? ' AND (' : 'WHERE (');
 
 		foreach ($policies as $index => $p) {
 			$sql_where .= ($index > 0 ? ' OR (' : '(');
@@ -2402,7 +2402,7 @@ function get_policy_where(string|int $graph_auth_method, array $policies, string
 
 		// Restrictive means access to the graph, or access to both the host and template
 
-		$sql_where .= ($sql_where != '' ? ' AND (' : 'WHERE (');
+		$sql_where .= ($sql_where !== '' ? ' AND (' : 'WHERE (');
 
 		foreach ($policies as $index => $p) {
 			$sql_where .= ($index == 0 ? '((' : ' OR ((');
@@ -2476,7 +2476,7 @@ function get_policy_where(string|int $graph_auth_method, array $policies, string
 		// 1 - Default Allow, all exceptions are denied
 		// 2 - Default Deny, all exceptions are allowed
 
-		$sql_where .= ($sql_where != '' ? ' AND (' : 'WHERE (');
+		$sql_where .= ($sql_where !== '' ? ' AND (' : 'WHERE (');
 
 		foreach ($policies as $index => $p) {
 			$sql_where .= ($index == 0 ? '((' : ') OR ((');
@@ -2530,7 +2530,7 @@ function get_policy_where(string|int $graph_auth_method, array $policies, string
 		// 1 - Default Allow, all exceptions are denied
 		// 2 - Default Deny, all exceptions are allowed
 
-		$sql_where .= ($sql_where != '' ? ' AND (' : 'WHERE (');
+		$sql_where .= ($sql_where !== '' ? ' AND (' : 'WHERE (');
 
 		foreach ($policies as $index => $p) {
 			$sql_where .= ($index == 0 ? '((' : ') OR ((');
@@ -2780,7 +2780,7 @@ function get_permission_string(array &$graph, array &$policies) : string {
 
 	$permStr = '';
 
-	if ($drejectStr != '') {
+	if ($drejectStr !== '') {
 		$reasonStr .= ($reasonStr != '' ? ', ' : '') . __esc('Restricted By: ') . $drejectStr;
 	}
 
@@ -2791,7 +2791,7 @@ function get_permission_string(array &$graph, array &$policies) : string {
 			$reasonStr .= ', ' . __esc('Restricted By: ') . trim($rejectStr, ',');
 		}
 
-		if ($drejectStr == '') {
+		if ($drejectStr === '') {
 			$permStr = "<span data-tooltip='" . trim($reasonStr) . "' class='accessGranted'>" . __('Granted') . '</span>';
 		} else {
 			$permStr = "<span data-tooltip='" . trim($reasonStr) . "' class='accessRestricted'>" . __('Restricted') . '</span>';
@@ -2826,13 +2826,13 @@ function get_allowed_trees(bool $edit = false, bool $return_sql = false, string 
 		return [];
 	}
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -2862,9 +2862,9 @@ function get_allowed_trees(bool $edit = false, bool $return_sql = false, string 
 
 	foreach ($policies as $policy) {
 		if ($policy['policy_trees'] == '1') {
-			$sql_where1 .= ($sql_where1 != '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NULL';
+			$sql_where1 .= ($sql_where1 !== '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NULL';
 		} elseif ($policy['policy_trees'] == '2') {
-			$sql_where1 .= ($sql_where1 != '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NOT NULL';
+			$sql_where1 .= ($sql_where1 !== '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NOT NULL';
 		}
 
 		$sql_join .= 'LEFT JOIN user_auth_' . ($policy['type'] == 'group' ? 'group_' : '') . "perms AS uap$i
@@ -2873,10 +2873,10 @@ function get_allowed_trees(bool $edit = false, bool $return_sql = false, string 
 		$i++;
 	}
 
-	if ($sql_where != '') {
-		$sql_where = 'WHERE ' . ($edit == false ? '(gt.enabled="on") AND ' : '') . '(' . $sql_where . ') AND (' . $sql_where1 . ')';
+	if ($sql_where !== '') {
+		$sql_where = 'WHERE ' . ($edit === false ? '(gt.enabled="on") AND ' : '') . '(' . $sql_where . ') AND (' . $sql_where1 . ')';
 	} else {
-		$sql_where = 'WHERE ' . ($edit == false ? '(gt.enabled="on") AND ' : '') . '(gt.enabled="on") AND (' . $sql_where1 . ')';
+		$sql_where = 'WHERE ' . ($edit === false ? '(gt.enabled="on") AND ' : '') . '(gt.enabled="on") AND (' . $sql_where1 . ')';
 	}
 
 	$sql = "SELECT id, name
@@ -2921,13 +2921,13 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 
 	$sql_join = '';
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -2972,7 +2972,7 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 			INNER JOIN host AS h
 			ON gti.host_id = h.id
 			WHERE gti.host_id > 0' .
-			($sql_where != '' ? " AND $sql_where" : ''), false);
+			($sql_where !== '' ? " AND $sql_where" : ''), false);
 
 		$tree_hosts = cacti_sizeof($tree_hosts) ? array_rekey($tree_hosts, 'id', 'description') : [];
 		$hosts      = array_intersect_key($hosts, $tree_hosts);
@@ -2989,9 +2989,9 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 
 	foreach ($policies as $policy) {
 		if ($policy['policy_trees'] == '1') {
-			$sql_where1 .= ($sql_where1 != '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NULL';
+			$sql_where1 .= ($sql_where1 !== '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NULL';
 		} elseif ($policy['policy_trees'] == '2') {
-			$sql_where1 .= ($sql_where1 != '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NOT NULL';
+			$sql_where1 .= ($sql_where1 !== '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NOT NULL';
 		}
 
 		$sql_join .= 'LEFT JOIN user_auth_' . ($policy['type'] == 'group' ? 'group_' : '') . "perms AS uap$i
@@ -3000,9 +3000,9 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		$i++;
 	}
 
-	if ($sql_where != '') {
-		$sql_where = 'WHERE gt.enabled="on" AND (' . $sql_where . ')' . ($sql_where1 != '' ? ' AND (' . $sql_where1 . ')' : '');
-	} elseif ($sql_where1 != '') {
+	if ($sql_where !== '') {
+		$sql_where = 'WHERE gt.enabled="on" AND (' . $sql_where . ')' . ($sql_where1 !== '' ? ' AND (' . $sql_where1 . ')' : '');
+	} elseif ($sql_where1 !== '') {
 		$sql_where = 'WHERE gt.enabled="on" AND (' . $sql_where1 . ')';
 	}
 
@@ -3071,13 +3071,13 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 
 	$host_list = [];
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -3140,7 +3140,7 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 				$sql_where
 			) AS rower";
 
-		if ($device_id == 0) {
+		if ($device_id === 0) {
 			$total_rows = get_total_row_data($user_id, $sql, [], 'device');
 		} else {
 			$total_rows = db_fetch_cell($sql);
@@ -3167,22 +3167,22 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 		return [];
 	}
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_where = "WHERE $sql_where";
 	}
 
 	if ($site_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' s.id=' . (int) $site_id;
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' s.id=' . (int) $site_id;
 	}
 
 	$auth_method = read_config_option('auth_method');
@@ -3207,7 +3207,7 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 		}
 
 		$host_ids   = array_map('intval', array_column($hosts, 'id'));
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'h.id IN (' . implode(', ', $host_ids) . ')';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'h.id IN (' . implode(', ', $host_ids) . ')';
 	}
 
 	$sites = db_fetch_assoc("SELECT s.id, s.name
@@ -3264,13 +3264,13 @@ function get_allowed_site_devices(int $site_id, string $sql_where = '', string $
 
 	$graph_auth_method = read_config_option('graph_auth_method');
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -3442,7 +3442,7 @@ function auth_valid_user(int $user_id) : bool {
  */
 function auth_row_cache_purge(int $user_id, string $class = 'all') : void {
 	if ($user_id > 0) {
-		if ($class == 'all') {
+		if ($class === 'all') {
 			db_execute_prepared('DELETE
 				FROM user_auth_row_cache
 				WHERE user_id = ?',
@@ -3455,7 +3455,7 @@ function auth_row_cache_purge(int $user_id, string $class = 'all') : void {
 				[$user_id, $class]);
 		}
 	} else {
-		if ($class == 'all') {
+		if ($class === 'all') {
 			db_execute('TRUNCATE user_auth_row_cache');
 		} else {
 			db_execute_prepared('DELETE
@@ -3770,7 +3770,7 @@ function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', 
 		$user_id = $_SESSION[SESS_USER_ID];
 	}
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_where = 'WHERE ' . $sql_where;
 	}
 
@@ -3780,7 +3780,7 @@ function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', 
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -3962,7 +3962,7 @@ function auth_realm_token(int $realm) : string {
 		return 'local';
 	}
 
-	return $realm == 2 ? 'ldap' : 'domain';
+	return $realm === 2 ? 'ldap' : 'domain';
 }
 
 /**

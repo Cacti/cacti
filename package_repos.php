@@ -425,7 +425,7 @@ function repos() : void {
 
 	// form the 'where' clause for our main sql query
 	if ($filter->hasFilter()) {
-		$sql_where = ($sql_where != '' ? ' AND ' : 'WHERE ') .
+		$sql_where = ($sql_where !== '' ? ' AND ' : 'WHERE ') .
 			'(name LIKE ? OR repo_branch LIKE ? OR repo_location LIKE ?)';
 
 		$sql_params[] = '%' . $filter->filter() . '%';

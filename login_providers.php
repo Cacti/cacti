@@ -833,7 +833,7 @@ function login_providers() : void {
 
 	// form the 'where' clause for our main sql query
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . '(name LIKE ? OR type LIKE ?)';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . '(name LIKE ? OR type LIKE ?)';
 
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';

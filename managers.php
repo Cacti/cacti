@@ -381,13 +381,13 @@ function manager_notifications(int $id, string $header_label) : void {
 
 	// filter by host
 	if (grv('mib') != 'any' && grv('mib') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' snmpagent_cache.mib = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' snmpagent_cache.mib = ?';
 		$sql_params[] = grv('mib');
 	}
 
 	// filter by search string
 	if (grv('filter') != 'any') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (`oid` LIKE ? OR `name` LIKE ? OR `mib` LIKE ?)';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (`oid` LIKE ? OR `name` LIKE ? OR `mib` LIKE ?)';
 
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';

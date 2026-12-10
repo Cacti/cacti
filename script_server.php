@@ -491,7 +491,7 @@ function parseArgs(string $string, array &$str_list, bool $debug = false) : bool
 					$msg      = 'Parse error attempting to parse string';
 				} elseif ($indelim) {
 					$curstr .= $char;
-				} elseif ($curstr != '') {
+				} elseif ($curstr !== '') {
 					$str_list[] = $curstr;
 					$curstr     = '';
 				}
@@ -532,7 +532,7 @@ function parseArgs(string $string, array &$str_list, bool $debug = false) : bool
 		if ($debug) {
 			print 'ERROR: ' . $msg . " '" . $string . "'\n";
 		}
-	} elseif ($curstr != '') {
+	} elseif ($curstr !== '') {
 		$str_list[] = $curstr;
 	}
 
@@ -593,7 +593,7 @@ function script_server_call(string $function, string $parameters, array $paramet
 	ob_start();
 
 	try {
-		if ($parameters == '') {
+		if ($parameters === '') {
 			$result = call_user_func($function);
 		} else {
 			$result = call_user_func_array($function, $parameter_array);

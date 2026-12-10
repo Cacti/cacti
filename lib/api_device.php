@@ -1644,7 +1644,7 @@ function api_device_change_field_match(string $field_name) : bool {
  * @param bool         $down_devices    Whether to include down devices in the synchronization. Default is false.
  */
 function api_device_template_sync_template(int $device_template, array|string $device_ids = '', bool $down_devices = false) : void {
-	if ($down_devices == true) {
+	if ($down_devices === true) {
 		$status_where = '';
 	} else {
 		$status_where = ' AND status IN(3,2)';
@@ -1720,7 +1720,7 @@ function api_device_ping_device(string|null $device_id, bool $from_remote = fals
 	$am   = $host['availability_method'];
 	$anym = false;
 
-	if ($host['poller_id'] != POLLER_ID && $from_remote == false) {
+	if ($host['poller_id'] != POLLER_ID && $from_remote === false) {
 		$url = CACTI_PATH_URL . 'remote_agent.php?action=ping&host_id=' . $host['id'];
 
 		$results = call_remote_data_collector($host['poller_id'], $url);
@@ -1859,7 +1859,7 @@ function api_device_ping_device(string|null $device_id, bool $from_remote = fals
 		print "<span class='" . $class . "'>" . htmle($ping->ping_response) . "</span>\n";
 	}
 
-	if ($anym == false && $host['disabled'] != 'on') {
+	if ($anym === false && $host['disabled'] != 'on') {
 		print __('No Ping or SNMP Availability Check in Use') . "<br><br>\n";
 	}
 }
@@ -2658,7 +2658,7 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 
 	$device_template_hash = generate_hash();
 
-	if ($template_name == '') {
+	if ($template_name === '') {
 		$new_name = $device_template['name'] . $suffix;
 	} else {
 		$new_name = $template_name;
@@ -2722,11 +2722,11 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 	$objects = api_clone_device_template_get_objects($template_id);
 
 	$selection_ids = static function (string $selection, array $available) : array|false {
-		if ($selection == 'all') {
+		if ($selection === 'all') {
 			return array_map('intval', array_keys($available));
 		}
 
-		if ($selection == '') {
+		if ($selection === '') {
 			return [];
 		}
 
@@ -3282,7 +3282,7 @@ function api_device_template_download(string $type, array $ids) : void {
 	$name = 'unknown';
 
 	if (cacti_sizeof($ids) == 1) {
-		if ($type == 'templates') {
+		if ($type === 'templates') {
 			$name = clean_up_name((string) db_fetch_cell_prepared('SELECT name FROM host_template WHERE id = ?', $ids));
 		} else {
 			$name = clean_up_name((string) db_fetch_cell_prepared('SELECT name FROM host_template_archive WHERE id = ?', $ids));
@@ -3311,7 +3311,7 @@ function api_device_template_download(string $type, array $ids) : void {
 		foreach ($ids as $id) {
 			$data = [];
 
-			if ($type == 'archives') {
+			if ($type === 'archives') {
 				$data = db_fetch_row_prepared('SELECT * FROM host_template_archive WHERE id = ?', [$id]);
 
 				if (!cacti_sizeof($data)) {

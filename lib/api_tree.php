@@ -622,7 +622,7 @@ function api_tree_parse_node_data(string $variable) : array {
 	$host_id   = 0;
 	$site_id   = 0;
 
-	if ($variable != '#') {
+	if ($variable !== '#') {
 		// Process the 'id' variable
 		$ndata   = explode('_', $variable);
 

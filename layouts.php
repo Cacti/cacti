@@ -176,7 +176,7 @@ function layouts_manage() : void {
 	}
 
 	if (!$is_admin) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ul.user_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ul.user_id = ?';
 		$sql_params[] = $user_id;
 	}
 

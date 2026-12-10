@@ -966,17 +966,17 @@ function device_templates() : void {
 	$sql_join   = '';
 
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ht.name LIKE ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ht.name LIKE ?';
 		$sql_params[] = '%' . grv('filter') . '%';
 	}
 
 	if (grv('class') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ht.class = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ht.class = ?';
 		$sql_params[] = grv('class');
 	}
 
 	if (grv('graph_template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'gt_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'gt_id = ?';
 		$sql_params[] = grv('graph_template');
 
 		$sql_join   = 'INNER JOIN (
@@ -1367,24 +1367,24 @@ function device_archives() : void {
 	$sql_join   = '';
 
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ht.name LIKE ? OR ht.archive_note LIKE ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ht.name LIKE ? OR ht.archive_note LIKE ?';
 
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';
 	}
 
 	if (grv('class') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ht.class = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ht.class = ?';
 		$sql_params[] = grv('class');
 	}
 
 	if (grv('host_template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ht.host_template_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ht.host_template_id = ?';
 		$sql_params[] = grv('host_template');
 	}
 
 	if (grv('graph_template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'gt_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'gt_id = ?';
 		$sql_params[] = grv('graph_template');
 
 		$sql_join   = 'INNER JOIN (

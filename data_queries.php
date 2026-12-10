@@ -464,8 +464,8 @@ function data_query_item_moveup_dssv() : void {
 }
 
 function data_query_sv_check_sequences(string $type, int $snmp_query_graph_id, string $field_name) : bool {
-	if ($type == 'ds' || $type == 'gr') {
-		if ($type == 'ds') {
+	if ($type === 'ds' || $type === 'gr') {
+		if ($type === 'ds') {
 			$table = 'snmp_query_graph_rrd_sv';
 		} else {
 			$table = 'snmp_query_graph_sv';

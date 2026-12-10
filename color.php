@@ -229,7 +229,7 @@ function color_import_processor(array &$colors) : array {
 			$line_array = str_getcsv($color_line, ',', '"', '');
 
 			// header row
-			if ($i == 0) {
+			if ($i === 0) {
 				$j        = 0;
 				$required = 0;
 

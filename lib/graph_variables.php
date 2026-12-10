@@ -358,7 +358,7 @@ function cacti_stats_calc(array $array, int $ptile = 95) : array {
 	$average  = $sum / $elements;
 	$var      = 'p' . $ptile . 'n';
 
-	if ($var == 'p95n') {
+	if ($var === 'p95n') {
 		$var = '';
 	}
 
@@ -389,7 +389,7 @@ function cacti_stats_calc(array $array, int $ptile = 95) : array {
 		'stddev'   => sqrt($rsquared / $elements)
 	];
 
-	if ($var != '') {
+	if ($var !== '') {
 		$results[$var] = $array[$ptile_index] ?? 0;
 	}
 

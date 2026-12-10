@@ -753,7 +753,7 @@ function logrotate_file_clean(string $name, string $log, object $date, int $rota
 				if (cacti_sizeof($fileparts) > 1) {
 					foreach ($fileparts as $p) {
 						// Is it in the form YYYYMMDD?
-						if (is_numeric($p) && strlen($p) == 8) {
+						if (is_numeric($p) && strlen($p) === 8) {
 							$matches = true;
 
 							if ($p < $e) {
