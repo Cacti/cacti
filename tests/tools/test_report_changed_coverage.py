@@ -138,10 +138,16 @@ class CoverageEvidenceTest(unittest.TestCase):
         self.assertEqual(self.evaluate(None, range(1, 7), source_text=self.STATE), 0)
 
     def test_a_statement_keeps_an_unmeasured_file_failing(self):
-        for line in ["\techo 'x';", '\tcase Bad = compute();','\tpublic array $seen = load();', '\tpublic function items() { return []; }']:
+        for line in ["\techo 'x';", '\tcase Bad = compute();', '\tpublic array $seen = load();', '\tpublic function items() { return []; }',
+                     '\t/** x */ run();', '\t/* a */ run(); /* b */', '\t* run();', '\t*/ run();',
+                     "\tabstract public function f() : int; system('x');", '\tconst X = run();']:
             with self.subTest(line=line):
                 source = '<?php\nfinal class State {\n' + line + '\n}\n'
                 self.assertEqual(self.evaluate(None, (1, 2, 3, 4), source_text=source), 1)
+
+    def test_code_after_a_closing_comment_keeps_an_unmeasured_file_failing(self):
+        source = '<?php\nfinal class State {\n\t/**\n\t * Doc.\n\t */ run();\n}\n'
+        self.assertEqual(self.evaluate(None, (1, 2, 3, 4, 5, 6), source_text=source), 1)
 
     def test_string_continuation_lines_need_no_opcode(self):
         for opener, closer in [("'", "'"), ('"', '"'), ('<<<SQL\n', '\nSQL'), ("<<<'SQL'\n", '\nSQL')]:
