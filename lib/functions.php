@@ -2587,7 +2587,10 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 			 * current sample instead. */
 			$successful_polls = $host['total_polls'] - $host['failed_polls'];
 
-			if ($successful_polls > 0) {
+			// an Or Device's Stream-only Ups count as polls without a response time, so its first measured one seeds the average
+			$unmeasured = isset($host['stream_availability']) && $host['stream_availability'] == STREAM_AVAIL_OR && $host['avg_time'] == 0;
+
+			if ($successful_polls > 0 && !$unmeasured) {
 				$host['avg_time'] = (($successful_polls - 1)
 					* $host['avg_time'] + $ping_time) / $successful_polls;
 			} else {

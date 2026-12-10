@@ -114,6 +114,12 @@ $result['flows']['or'] = [fixture_poll(HOST_DOWN)];
 $result['flows']['or_times'] = [(float) $GLOBALS['fixture_host']['min_time'], (float) $GLOBALS['fixture_host']['cur_time'], (int) $GLOBALS['fixture_host']['total_polls']];
 $result['flows']['or'][] = fixture_poll(HOST_DOWN, 'STREAM_STATE_SILENT');
 
+// Or: a Stream-only Up does not halve the first measured response time in the average
+fixture_device(['availability_method' => AVAIL_PING, 'stream_availability' => STREAM_AVAIL_OR, 'stream_state' => STREAM_STATE_RECEIVING]);
+fixture_poll(HOST_DOWN);
+fixture_poll(HOST_UP);
+$result['flows']['or_avg'] = [(float) $GLOBALS['fixture_host']['avg_time'], (int) $GLOBALS['fixture_host']['total_polls']];
+
 // A Stream state the plugin stopped refreshing, as when it is disabled, changes nothing
 fixture_device(['stream_availability' => STREAM_AVAIL_AND, 'stream_state' => STREAM_STATE_SILENT, 'stream_state_time' => time() - 600]);
 $result['flows']['stale'] = [fixture_poll(HOST_UP), fixture_poll(HOST_UP)];
