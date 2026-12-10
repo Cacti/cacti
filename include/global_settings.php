@@ -200,7 +200,7 @@ $settings['path'] = [
 		'default'       => '',
 		'max_length'    => '255',
 		'constraints'   => [
-			fn () => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\Length => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'path_snmpget' => [
@@ -211,7 +211,7 @@ $settings['path'] = [
 		'default'       => '',
 		'max_length'    => '255',
 		'constraints'   => [
-			fn () => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\Length => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'path_snmpbulkwalk' => [
@@ -244,8 +244,8 @@ $settings['path'] = [
 		'default'       => '',
 		'max_length'    => '255',
 		'constraints'   => [
-			fn () => new Assert\NotBlank(message: __('must not be empty.')),
-			fn () => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\NotBlank => new Assert\NotBlank(message: __('must not be empty.')),
+			fn (): Assert\Length => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'path_php_binary' => [
@@ -256,8 +256,8 @@ $settings['path'] = [
 		'default'       => '',
 		'max_length'    => '255',
 		'constraints'   => [
-			fn () => new Assert\NotBlank(message: __('must not be empty.')),
-			fn () => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\NotBlank => new Assert\NotBlank(message: __('must not be empty.')),
+			fn (): Assert\Length => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'path_composer' => [
@@ -579,7 +579,7 @@ $settings['general'] = [
 	],
 	'graph_auth_method' => [
 		'friendly_name' => __('Graph Permission Method'),
-		'description'   => __('There are four methods for determining a User\'s Graph Permissions.  The first is \'Permissive\'.  Under the \'Permissive\' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under \'Restrictive\', the User must have access to the Graph, the Device, and the Graph Template to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are \'Device Based\', which means if you have access to the Device, you get access to it\'s Graphs.  And lastly \'Graph Template Based\', which means if you have access to the \'Graph Template\' you get access to all Device Graphs of that Template.'),
+		'description'   => __('There are four methods for determining a User\'s Graph Permissions.  The first is \'Permissive\'.  Under the \'Permissive\' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under \'Restrictive\', the User must have access to the Graph itself, or to both the Device and the Graph Template, to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are \'Device Based\', which means if you have access to the Device, you get access to it\'s Graphs.  And lastly \'Graph Template Based\', which means if you have access to the \'Graph Template\' you get access to all Device Graphs of that Template.'),
 		'method'        => 'drop_array',
 		'default'       => '1',
 		'array'         => [
@@ -848,8 +848,8 @@ $settings['general'] = [
 		'max_length'    => '10',
 		'size'          => '10',
 		'constraints'   => [
-			fn () => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer.')),
-			fn () => new Assert\Range(min: 1, max: 16777216, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer.')),
+			fn (): Assert\Range => new Assert\Range(min: 1, max: 16777216, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
 		],
 	],
 	'automation_graphs_enabled' => [
@@ -1090,8 +1090,8 @@ $settings['snmp'] = [
 		'max_length'    => '10',
 		'size'          => '5',
 		'constraints'   => [
-			fn () => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer (milliseconds).')),
-			fn () => new Assert\Range(min: 1, max: 600000, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer (milliseconds).')),
+			fn (): Assert\Range => new Assert\Range(min: 1, max: 600000, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
 		],
 	],
 	'snmp_retries' => [
@@ -1102,8 +1102,8 @@ $settings['snmp'] = [
 		'max_length'    => '10',
 		'size'          => '5',
 		'constraints'   => [
-			fn () => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a non-negative integer.')),
-			fn () => new Assert\Range(min: 0, max: 100, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a non-negative integer.')),
+			fn (): Assert\Range => new Assert\Range(min: 0, max: 100, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
 		],
 	],
 	'snmp_behavior_header' => [
@@ -1523,9 +1523,9 @@ $settings['visual'] = [
 		'max_length'    => 255,
 		'size'          => 40,
 		'constraints'   => [
-			fn () => new Assert\NotBlank(message: __('must not be empty.')),
-			fn () => new Assert\Regex(pattern: '#^([A-Za-z]:\\\\|/)#', message: __('must be an absolute path.')),
-			fn () => new Assert\Length(max: 255, maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\NotBlank => new Assert\NotBlank(message: __('must not be empty.')),
+			fn (): Assert\Regex => new Assert\Regex(pattern: '#^([A-Za-z]:\\\\|/)#', message: __('must be an absolute path.')),
+			fn (): Assert\Length => new Assert\Length(max: 255, maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'rrdtool_header' => [
@@ -1664,7 +1664,7 @@ $settings['poller'] = [
 		// Both string and int forms are accepted because $_POST values arrive
 		// as strings while the canonical keys are int.
 		'constraints'   => [
-			fn () => new Assert\Choice(
+			fn (): Assert\Choice => new Assert\Choice(
 				choices: array_merge(
 					array_keys($GLOBALS['poller_intervals']),
 					array_map('strval', array_keys($GLOBALS['poller_intervals']))
@@ -1681,7 +1681,7 @@ $settings['poller'] = [
 		'array'         => $cron_intervals,
 		// Choices derive from $cron_intervals (keys are interval seconds).
 		'constraints'   => [
-			fn () => new Assert\Choice(
+			fn (): Assert\Choice => new Assert\Choice(
 				choices: array_merge(
 					array_keys($GLOBALS['cron_intervals']),
 					array_map('strval', array_keys($GLOBALS['cron_intervals']))
@@ -2438,7 +2438,7 @@ $settings['mail'] = [
 		// PHP's mail() / sendmail can leave this empty without harm.
 		// Length cap is still enforced to keep DB inserts well-formed.
 		'constraints'   => [
-			fn () => new Assert\Length(max: 255, maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\Length => new Assert\Length(max: 255, maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'settings_smtp_port' => [
@@ -2449,8 +2449,8 @@ $settings['mail'] = [
 		'default'       => 25,
 		'size'          => 5,
 		'constraints'   => [
-			fn () => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer.')),
-			fn () => new Assert\Range(min: 1, max: 65535, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer.')),
+			fn (): Assert\Range => new Assert\Range(min: 1, max: 65535, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
 		],
 	],
 	'settings_smtp_username' => [
@@ -3326,8 +3326,8 @@ $settings_user = [
 			'sql'           => 'SELECT id, name FROM data_source_profiles_rra ORDER BY steps',
 			'default'       => '1',
 			'constraints'   => [
-				fn () => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer id.')),
-				fn () => new Assert\Positive(message: __('must be a positive number.')),
+				fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer id.')),
+				fn (): Assert\Positive => new Assert\Positive(message: __('must be a positive number.')),
 			],
 		],
 		'default_timespan' => [

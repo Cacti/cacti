@@ -23,7 +23,7 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints SecretFieldSaveMatrix AuthHardeningMatrix StreamDeviceSupport; do
+for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup FollowupSinkMarkup CactiLogOutputProbe RenderOutputContext CardWidgetMarkup StatusPillMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix DnsPtrResponseMatrix AuthPermissionScopeMatrix AdministrationHardening HostReindexCommand PluginSetupConfigScope FilterRequestVarInt PageRequestIdOutput FilterActionCoverage ScriptCommandRejection DatabaseConnectionCleanup ReplicateUserPermissions AutomationNetworkRangeLimit AutomationRangeLimitEntryPoints SecretFieldSaveMatrix AuthHardeningMatrix StreamDeviceSupport; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
@@ -47,6 +47,9 @@ if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
 		run_probe RowGuardMatrix.php "row-guard-$mode" "$mode"
 	done
 fi
+if [[ -f tests/fixtures/Core/Auth/BoundaryContracts.php ]]; then
+	run_probe Auth/BoundaryContracts.php AuthBoundaryContracts
+fi
 for fixture in DataDebugView UserGroupGraphPolicy; do
 	run_probe "$fixture.php" "$fixture"
 done
@@ -67,6 +70,10 @@ if [[ -f tests/fixtures/Core/RraContainmentMatrix.php ]]; then
 	run_probe RraContainmentMatrix.php rra-normal normal
 	run_probe RraContainmentMatrix.php rra-missing missing
 fi
+run_probe OutputEncodingPaths.php output-encoding-paths
+for mode in filter purge-get purge-token purge-post rotate-get rotate-post; do
+	run_probe OutputEncodingPaths.php "output-encoding-paths-$mode" "$mode"
+done
 for fixture in ColorMarkup ColorPage ColorTemplatePage ColorQueries; do
 	run_probe "$fixture.php" "$fixture"
 done
@@ -109,16 +116,39 @@ if [[ -f tests/fixtures/Core/QueryHostPartitions.php ]]; then
 	run_probe QueryHostPartitions.php query-host-partitions-missing-unit total '' 100 > /dev/null
 	run_probe QueryHostPartitions.php query-host-partitions-passthrough description '' /var > /dev/null
 fi
+if [[ -f tests/fixtures/Core/PollerHardening.php ]]; then
+	run_probe PollerHardening.php PollerHardening
+fi
 if [[ -f tests/fixtures/BoostOnDemandFailureProbe.php ]]; then
 	for scenario in first middle ok-substring archive-copy temp-create tail ack-create ack-insert ack-delete archive-ok ack-empty no-path; do
 		run_probe ../BoostOnDemandFailureProbe.php "boost-on-demand-$scenario" "$scenario" > /dev/null
 	done
 fi
+for mode in profile-messages public-key-details template-import-result template-dependencies package-preview-failure package-details-failure repository-import-selection export-type snmp-option-results template-temp-directory package-temp-directory package-diff-link tree-rule-import-form import-flags; do
+	run_probe ImportExportPages.php "import-export-$mode" "$mode"
+done
+run_probe PackageTemplateResults.php package-template-results
+run_probe PackageMissingFile.php package-missing-file
+for mode in template-profile package-info template-import-result template-import-failure; do
+	run_probe CliImportArguments.php "cli-import-$mode" "$mode"
+done
+run_probe ImportExportLibraries.php import-export-libraries
 if [[ -f tests/fixtures/BoostSourceExistenceProbe.php ]]; then
 	for scenario in deleted query-failed; do
 		run_probe ../BoostSourceExistenceProbe.php "boost-source-existence-$scenario" "$scenario" > /dev/null
 	done
 fi
+for scenario in first-view unregistered-page listed-column unsortable-column unlisted-column listed-credential-column no-default other-action-unlisted other-action-listed other-script single-column single-column-refused default-outside-header wrapped-column stale-stored-sort orphan-stored-sort stored-sort remove-column remove-column-unlisted remove-last-column; do
+	run_probe SortLookupChecks.php "sort-lookup-$scenario" sort "$scenario" > /dev/null
+done
+run_probe SortLookupChecks.php sort-lookup-helpers helpers > /dev/null
+for case in allowed denied; do
+	run_probe SortLookupChecks.php "sort-lookup-realtime-$case" realtime "$case" > /dev/null
+done
+for case in root-allowed root-denied branch-allowed branch-denied lookup-denied default-denied tree-list; do
+	run_probe SortLookupChecks.php "sort-lookup-tree-$case" tree "$case" > /dev/null
+done
+
 if [[ -f tests/fixtures/Core/DocumentDirectionShells.php ]]; then
 	run_probe DocumentDirectionShells.php document-shells
 	run_probe DocumentDirectionShells.php document-shells-rtl he-IL rtl-fixture
@@ -168,6 +198,9 @@ if [[ -f tests/fixtures/Core/AutomationAggregateReportDefects.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/AutomationImportFields.php ]]; then
+	run_probe AutomationImportFields.php AutomationImportFields
+fi
 if [[ -f tests/fixtures/Core/AutomationRuleFieldMatrix.php ]]; then
 	for mode in fields graph-sensitive graph-invalid tree-sensitive tree-invalid; do
 		run_probe AutomationRuleFieldMatrix.php "automation-rule-fields-$mode" "$mode"
@@ -192,23 +225,51 @@ if [[ -f tests/fixtures/Core/DisabledPluginAuthProbe.php ]]; then
 	done
 fi
 
+if [[ -f tests/fixtures/Core/SelectedItemsRoundTrip.php ]]; then
+	run_probe SelectedItemsRoundTrip.php SelectedItemsRoundTrip
+fi
 if [[ -f tests/fixtures/Core/SelectedItemsCoverage.php ]]; then
 	run_probe SelectedItemsCoverage.php selected-items
 fi
 
+if [[ -f tests/fixtures/Core/HardeningCoreBulkMatrix.php ]]; then
+	run_probe HardeningCoreBulkMatrix.php HardeningCoreBulkMatrix
+fi
 if [[ -f tests/fixtures/Core/BasicAuthLogoutProbe.php ]]; then
 	for scenario in validate menu-basic menu-basic-off menu-builtin menu-guest logout-link logout-post logout-confirm logout-bare slo timeout; do
 		run_probe BasicAuthLogoutProbe.php "basic-auth-logout-$scenario" "$scenario" > /dev/null
 	done
 fi
 
+if [[ -f tests/fixtures/Core/HardeningCoreBulkMatrix.php ]]; then
+	for mode in float-sig genkey-dir-fail genkey-tighten-fail genkey-write-fail; do
+		run_probe HardeningCoreBulkMatrix.php "hardening-core-$mode" "$mode"
+	done
+fi
 run_probe ConfiguredCommands.php configured-commands
 run_probe ConfiguredCommands.php deprecated-rebuild deprecated
 run_probe DisplayAndValidation.php display-validation
 run_probe DisplayAndValidation.php input-method-save save
+run_probe RrdCleanerProxyQueue.php rrd-cleaner-proxy-queue
+run_probe RrdCleanerLocalSource.php rrd-cleaner-local-source
+for mode in escape collector post queue-rejection; do
+	run_probe CollectorCleanupGates.php "collector-cleanup-$mode" "$mode"
+done
+for action in 4 6; do
+	run_probe CollectorCleanupGates.php "collector-cleanup-sync-$action" sync-denied "$action"
+done
+for page in user_admin user_group_admin rrdcleaner; do
+	run_probe CollectorCleanupGates.php "collector-cleanup-get-$page" refused "$page.php"
+done
+run_probe CollectorCleanupGates.php collector-cleanup-token refused rrdcleaner.php POST
 for mode in requests denied reorder oauth; do
 	run_probe AuthorizedActions.php "authorized-actions-$mode" "$mode"
 done
+if [[ -f tests/fixtures/Core/GroupUserSettings.php ]]; then
+	for mode in settings sign-in refresh-reload refresh-redirect refresh-suspend; do
+		run_probe GroupUserSettings.php "group-user-settings-$mode" "$mode"
+	done
+fi
 if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
 	run_probe BulkActionPostOnly.php bulk-action-post-only
 fi
@@ -234,6 +295,84 @@ data_query_files='^(lib/(api_device|data_query|poller)\.php|poller_commands\.php
 if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD | grep -Eq "$data_query_files"; then
 	CACTI_TEST_PHP="$php_binary" bash tests/tools/run_data_query_coverage.sh "$coverage_dir/data-query"
 	php_coverage+=("$coverage_dir"/data-query/*.json)
+fi
+
+# Library code is exercised by Pest and the Docker request probes. Reuse the
+# 80 percent gate's suites, changed-file scope and probe dispatcher so both gates
+# measure the same evidence.
+request_raw="$coverage_dir/request-coverage"
+BASE_COMMIT="$base_commit" CACTI_TEST_COVERAGE=1 CACTI_PR_RAW_COVERAGE="${CACTI_PR_RAW_COVERAGE:-/tmp/cacti-pr-coverage}" \
+	CACTI_PR_COVERAGE_OUTPUT="$request_raw" bash tests/tools/run_request_coverage.sh
+
+clover_args=()
+if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD -- '*.php' ':(exclude)tests/**' ':(exclude)include/vendor/**')" ]]; then
+	"$python_binary" tests/tools/check_changed_php_coverage.py --base "$base_commit" \
+		--prepare-config tests/phpunit.xml --output-config "$coverage_dir/phpunit-changed.xml"
+	XDEBUG_MODE=coverage "$php_binary" -d memory_limit=2G include/vendor/bin/pest --configuration="$coverage_dir/phpunit-changed.xml" \
+		--testsuite=Unit,Integration --coverage-clover="$coverage_dir/pest-clover.xml"
+	clover_args=(--clover "$coverage_dir/pest-clover.xml")
+
+	# Raw Xdebug credits only the first line of a wrapped statement. Normalize the
+	# fixture and request evidence with the analyser that wrote the Clover report,
+	# which rejects a report whose source no longer matches this checkout.
+	native="$coverage_dir/native-coverage"
+	mkdir -p "$native"
+	"$python_binary" - "$native" "${php_coverage[@]}" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+root = Path.cwd().resolve()
+for name in sys.argv[2:]:
+    raw = json.loads(Path(name).read_text())
+    # Probes such as the data query suite already write request reports.
+    if isinstance(raw.get('coverage'), dict) and isinstance(raw.get('root'), str):
+        (Path(sys.argv[1]) / ('fixture-' + Path(name).name)).write_text(json.dumps(raw))
+        continue
+    coverage = {}
+    for file, data in raw.items():
+        path = Path(file)
+        lines = data.get('lines', data) if isinstance(data, dict) else {}
+        # PHP encodes a file without line evidence as an empty list.
+        if path.is_file() and path.resolve().is_relative_to(root) and '/vendor/' not in file and isinstance(lines, dict):
+            coverage[str(path.resolve())] = lines
+    hashes = {file: hashlib.sha256(Path(file).read_bytes()).hexdigest() for file in coverage}
+    report = {'root': str(root), 'coverage': coverage, 'hashes': hashes}
+    (Path(sys.argv[1]) / ('fixture-' + Path(name).name)).write_text(json.dumps(report))
+PY
+	if compgen -G "$request_raw/*.json" > /dev/null; then
+		cp "$request_raw"/*.json "$native/"
+	fi
+	"$php_binary" tests/tools/normalize_request_coverage.php "$native" "$coverage_dir/native-normalized" "$coverage_dir/pest-clover.xml"
+
+	# Rebase each container report onto this checkout, dropping evidence for any
+	# file whose source differs so it stays uninstrumented and fails closed.
+	"$python_binary" - "$coverage_dir/native-normalized" "$coverage_dir/php-coverage.json" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+root = Path.cwd().resolve()
+merged = {}
+for report_path in sorted(Path(sys.argv[1]).glob('*.json')):
+    report = json.loads(report_path.read_text())
+    prefix = report['root'].rstrip('/') + '/'
+    for file, lines in report['coverage'].items():
+        if not file.startswith(prefix):
+            continue
+        local = (root / file[len(prefix):]).resolve()
+        if not local.is_relative_to(root) or not local.is_file():
+            continue
+        if hashlib.sha256(local.read_bytes()).hexdigest() != report['hashes'].get(file):
+            continue
+        target = merged.setdefault(str(local), {})
+        for number, hits in (lines or {}).items():
+            target[number] = max(hits, target.get(number, -2))
+Path(sys.argv[2]).write_text(json.dumps(merged))
+PY
+	php_coverage=("$coverage_dir/php-coverage.json")
 fi
 
 browser_specs=()
@@ -274,4 +413,4 @@ if (( ${#browser_specs[@]} )); then
 fi
 
 "$python_binary" tests/tools/test_report_changed_coverage.py
-"$python_binary" tests/tools/report_changed_coverage.py --base "$base_commit" --php-coverage "${php_coverage[@]}" "${browser_args[@]}" | tee "$coverage_dir/report.json"
+"$python_binary" tests/tools/report_changed_coverage.py --base "$base_commit" --php-coverage "${php_coverage[@]}" "${clover_args[@]}" "${browser_args[@]}" | tee "$coverage_dir/report.json"

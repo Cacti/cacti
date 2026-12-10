@@ -98,8 +98,6 @@ function ss_motorola_surfboard_SB6141_collect(string $category = '', string $hos
  * is what lxml calls the element's text, which the Python script read.
  *
  * @param DOMNode $node The node.
- *
- * @return string
  */
 function ss_motorola_surfboard_SB6141_text(DOMNode $node) : string {
 	$text = '';
@@ -120,8 +118,6 @@ function ss_motorola_surfboard_SB6141_text(DOMNode $node) : string {
  * includes the non-breaking spaces the modem pads its cells with.
  *
  * @param string $text UTF-8 text.
- *
- * @return string
  */
 function ss_motorola_surfboard_SB6141_strip(string $text) : string {
 	$space    = '[\s\x{1c}-\x{1f}\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}]+';
@@ -310,8 +306,6 @@ function ss_motorola_surfboard_SB6141_channel_values(array $data, string $catego
  *
  * @param array<string,array<string,array<int|string,string>>> $data     Parsed readings.
  * @param string                                               $category Downstream, Upstream or Stats.
- *
- * @return string
  */
 function ss_motorola_surfboard_SB6141_format(array $data, string $category) : string {
 	$results = [];

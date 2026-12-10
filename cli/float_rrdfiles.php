@@ -32,6 +32,7 @@ if (function_exists('pcntl_async_signals')) {
 ini_set('output_buffering', 'Off');
 
 require(__DIR__ . '/../include/cli_check.php');
+require_once(CACTI_PATH_LIBRARY . '/float_rrd_temp.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
 require_once(CACTI_PATH_LIBRARY . '/rrd.php');
 
@@ -339,21 +340,39 @@ exit(0);
  * @return bool - True if successful otherwise false
  */
 function float_rrdfile(string $rrd_path, int $local_data_id, mixed $step, int $start_time, int $end_time) : bool {
-	global $seebug;
+	global $seebug, $float_tmp_dir;
 
 	static $rrdtool_bin = false;
 	static $tmp_dir     = false;
+
+	if (!data_source_path_within_rra($rrd_path)) {
+		cacti_log(sprintf('WARNING: Refusing to float RRDfile outside RRA directory: %s', $rrd_path), false, 'RFLOAT');
+
+		return false;
+	}
 
 	if ($rrdtool_bin === false) {
 		$rrdtool_bin = (string) read_config_option('path_rrdtool');
 	}
 
 	if ($tmp_dir === false) {
-		$tmp_dir = sys_get_temp_dir();
+		$tmp_dir = float_rrd_create_private_temp_dir();
+
+		if ($tmp_dir === false) {
+			cacti_log('WARNING: Unable to create private working directory for RRD float', false, 'RFLOAT');
+
+			return false;
+		}
+
+		$float_tmp_dir = $tmp_dir;
+		register_shutdown_function(static function () use ($tmp_dir) : void {
+			global $seebug;
+			float_rrd_cleanup_temp_dir($tmp_dir, (bool) $seebug);
+		});
 	}
 
 	$delta_time = $end_time - $start_time;
-	$tmp_file   = $tmp_dir . '/' . $local_data_id . '.xml';
+	$tmp_file   = float_rrd_build_xml_path($tmp_dir, $local_data_id);
 
 	$return     = 0;
 	$output     = [];
@@ -370,12 +389,12 @@ function float_rrdfile(string $rrd_path, int $local_data_id, mixed $step, int $s
 				return false;
 			}
 
-			$fp = fopen($tmp_file, 'w');
+			$fp = float_rrd_open_private_file($tmp_file, 'wb');
 
 			$lf = false;
 
 			if ($seebug) {
-				$lf = fopen(sys_get_temp_dir() . '/cacti_float_rrdfiles.log', 'a');
+				$lf = float_rrd_open_private_file($tmp_dir . '/cacti_float_rrdfiles.log', 'ab');
 			}
 
 			if (is_resource($fp)) {
@@ -693,8 +712,6 @@ function float_master_handler(bool $forcerun, bool $resume, int $host_id, int $h
  * @param mixed $step       The RRDstep for the RRDfile
  * @param int   $start_time The float window start time as a timestamp
  * @param int   $end_time   The float window end time as a timestamp
- *
- * @return void
  */
 function float_launch_child(int $thread_id, mixed $step, int $start_time, int $end_time) : void {
 	global $seebug;
@@ -740,8 +757,6 @@ function float_processes_running() : int {
  * when running in debug mode.
  *
  * @param string $message The message to display
- *
- * @return void
  */
 function float_debug(string $message) : void {
 	global $seebug;
@@ -755,16 +770,18 @@ function float_debug(string $message) : void {
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo The signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
-	global $type, $thread_id;
+	global $type, $thread_id, $float_tmp_dir, $seebug;
 
 	switch ($signo) {
 		case SIGTERM:
 		case SIGINT:
 			cacti_log('WARNING: RRDfile Data Float Tool terminated by user', false, 'RFLOAT');
+
+			if (!empty($float_tmp_dir)) {
+				float_rrd_cleanup_temp_dir((string) $float_tmp_dir, (bool) $seebug);
+			}
 
 			if (str_contains($type, 'rmaster')) {
 				float_kill_running_processes();
@@ -781,8 +798,6 @@ function sig_handler(int $signo) : void {
 /**
  * float_kill_running_processes - this function is part of an interrupt
  * handler to kill children processes when the parent is killed
- *
- * @return void
  */
 function float_kill_running_processes() : void {
 	global $type;
@@ -813,8 +828,6 @@ function float_kill_running_processes() : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_version();
@@ -823,8 +836,6 @@ function display_version() : void {
 
 /**
  * display_help - generic help screen for utilities
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

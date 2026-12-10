@@ -346,8 +346,6 @@ function pushout_master_handler(bool $forcerun,
  *
  * @param int $thread_id The Thread id to launch with
  * @param int $threads   The number of threads to run with
- *
- * @return void
  */
 function pushout_launch_child(int $thread_id, int $threads) : void {
 	global $config, $debug, $host_template_id, $data_template_id;
@@ -393,8 +391,6 @@ function pushout_processes_running() : int {
  * when running in debug mode.
  *
  * @param string $message The message to display
- *
- * @return void
  */
 function pushout_debug(string $message) : void {
 	global $debug;
@@ -408,8 +404,6 @@ function pushout_debug(string $message) : void {
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo The signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	global $type, $thread_id, $rp_type;
@@ -434,8 +428,6 @@ function sig_handler(int $signo) : void {
 /**
  * pushout_kill_running_processes - this function is part of an interrupt
  * handler to kill children processes when the parent is killed
- *
- * @return void
  */
 function pushout_kill_running_processes() : void {
 	global $type;
@@ -466,8 +458,6 @@ function pushout_kill_running_processes() : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	print 'Cacti Rebuild poller cache Tool, Version ' . CACTI_VERSION . ' ' . COPYRIGHT_YEARS . PHP_EOL;
@@ -475,8 +465,6 @@ function display_version() : void {
 
 /**
  * display_help - generic help screen for utilities
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

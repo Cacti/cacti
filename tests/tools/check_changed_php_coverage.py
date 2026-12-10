@@ -103,6 +103,18 @@ def measure(changed, report, root, request_reports=None):
             raise ValueError('Request coverage directory contains no reports')
         for path in reports:
             request = json.loads(path.read_text())
+            if 'normalization' in request:
+                normalization = request['normalization']
+                if not isinstance(normalization, dict):
+                    raise ValueError('Invalid request coverage normalization evidence')
+                for key, name in [('normalizer_sha256', 'tests/tools/normalize_request_coverage.php'),
+                                  ('composer_lock_sha256', 'composer.lock')]:
+                    if normalization.get(key) != hashlib.sha256((root / name).read_bytes()).hexdigest():
+                        raise ValueError(f'Request coverage normalizer does not match {name}')
+                raw_hash = normalization.get('input_sha256')
+                if not isinstance(raw_hash, str) or not re.fullmatch(r'[0-9a-f]{64}', raw_hash):
+                    raise ValueError('Normalized coverage is missing its raw evidence hash')
+
             validate_package_contract(request, path, root)
             for file, lines in (request['coverage'] or {}).items():
                 name = str(Path(file).relative_to(request['root']))

@@ -88,8 +88,6 @@ function ss_webhits_collect(string $log_path = '') : array {
  * Counts newline characters in a stream, which is what 'wc -l' reports.
  *
  * @param resource $stream An open, readable stream.
- *
- * @return int
  */
 function ss_webhits_count($stream) : int {
 	$count = 0;

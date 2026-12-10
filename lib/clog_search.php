@@ -115,7 +115,7 @@ final class CactiLogSearchPattern {
 		// JIT releases return wrong caseless alternation results; the PCRE 8.x
 		// used by older PHP rejects (*NO_JIT), so retry without it. A pattern PCRE
 		// rejects outright uses the NFA.
-		set_error_handler(function () {
+		set_error_handler(function (): bool {
 			return true;
 		});
 
