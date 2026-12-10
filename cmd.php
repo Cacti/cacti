@@ -1103,22 +1103,22 @@ function ping_and_reindex_check(&$item, $mibs) {
 	$ping->host = $item;
 	$ping->port = $host['ping_port'];
 
-	// perform the appropriate ping check of the host
+	// perform the appropriate ping check of the host; Stream Availability may change the recorded status, not the collection below
 	if ($ping->ping($host['availability_method'], $host['ping_method'], $host['ping_timeout'], $host['ping_retries'])) {
 		$host_down = false;
 
-		update_host_status(HOST_UP, $host_id, $ping, $host['availability_method'], $print_data_to_stdout);
+		$status = update_host_status(HOST_UP, $host_id, $ping, $host['availability_method'], $print_data_to_stdout);
 
-		cacti_log("Device[$host_id] STATUS: Device '" . $item['hostname'] . "' is UP.", $print_data_to_stdout, 'POLLER', debug_level($host_id, POLLER_VERBOSITY_DEBUG));
+		cacti_log("Device[$host_id] STATUS: Device '" . $item['hostname'] . "' is " . ($status === HOST_DOWN ? 'Down, as no Stream data arrives.' : 'UP.'), $print_data_to_stdout, 'POLLER', debug_level($host_id, POLLER_VERBOSITY_DEBUG));
 
 		if ($mibs && $host['availability_method'] != 0 && $host['availability_method'] != 3) {
 			update_system_mibs($host_id);
 		}
 	} else {
 		$host_down = true;
-		update_host_status(HOST_DOWN, $host_id, $ping, $host['availability_method'], $print_data_to_stdout);
+		$status    = update_host_status(HOST_DOWN, $host_id, $ping, $host['availability_method'], $print_data_to_stdout);
 
-		cacti_log("Device[$host_id] STATUS: Device '" . $item['hostname'] . "' is Down.", $print_data_to_stdout, 'POLLER', debug_level($host_id, POLLER_VERBOSITY_DEBUG));
+		cacti_log("Device[$host_id] STATUS: Device '" . $item['hostname'] . "' is " . ($status === HOST_UP ? 'UP, as its Stream data arrives.' : 'Down.'), $print_data_to_stdout, 'POLLER', debug_level($host_id, POLLER_VERBOSITY_DEBUG));
 	}
 
 	if (!$host_down) {
