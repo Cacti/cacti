@@ -829,13 +829,9 @@ function cacti_snmp_session_walk(object $session, mixed $oid, bool $dummy = fals
 
 	$session->value_output_format = $value_output_format;
 
-	if ($non_repeaters === null) {
-		$non_repeaters = 0;
-	}
+	$non_repeaters ??= 0;
 
-	if ($max_repetitions === null) {
-		$max_repetitions = $session->bulk_walk_size;
-	}
+	$max_repetitions ??= $session->bulk_walk_size;
 
 	if ($max_repetitions <= 0) {
 		$max_repetitions = 10;

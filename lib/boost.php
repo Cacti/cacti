@@ -2286,13 +2286,11 @@ function boost_get_stream_rrd_metadata(array $local_data_ids) : array|false {
 	foreach ($rows as $row) {
 		$local_data_id = (int) $row['local_data_id'];
 
-		if (!isset($build[$local_data_id])) {
-			$build[$local_data_id] = [
-				'path'   => (string) $row['data_source_path'],
-				'names'  => [],
-				'unused' => []
-			];
-		}
+		$build[$local_data_id] ??= [
+			'path'   => (string) $row['data_source_path'],
+			'names'  => [],
+			'unused' => []
+		];
 
 		if ((int) $row['unused'] === 1) {
 			$build[$local_data_id]['unused'][$row['data_source_name']] = $row['data_source_name'];

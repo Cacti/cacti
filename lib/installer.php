@@ -488,9 +488,7 @@ class Installer implements JsonSerializable {
 	 * @param mixed  $text    Descriptive text of the error
 	 */
 	public function addError(int $step, string $section, string $item, mixed $text = false) : void {
-		if (!isset($this->errors[$section])) {
-			$this->errors[$section] = [];
-		}
+		$this->errors[$section] ??= [];
 
 		if ($text === false) {
 			$this->errors[$section][] = $item;

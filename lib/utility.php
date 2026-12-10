@@ -196,14 +196,12 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 	// callers that already know the poller_id (via an explicit argument, or a
 	// 'poller_id' key on an array $data_source they joined against host themselves)
 	// can skip this per-row lookup entirely
-	if ($poller_id === null) {
-		$poller_id = $data_source['poller_id'] ?? db_fetch_cell_prepared('SELECT poller_id
+	$poller_id ??= $data_source['poller_id'] ?? db_fetch_cell_prepared('SELECT poller_id
 			FROM host AS h
 			INNER JOIN data_local AS dl
 			ON h.id = dl.host_id
 			WHERE dl.id = ?',
-			[$data_source['id']]);
-	}
+		[$data_source['id']]);
 
 	$data_input = db_fetch_row_prepared('SELECT ' . SQL_NO_CACHE . '
 		di.id, di.type_id, dtd.id AS data_template_data_id,
@@ -953,12 +951,10 @@ function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_
 	if (cacti_sizeof($data_sources)) {
 		foreach ($data_sources as $data_source) {
 			// set the host information
-			if (!isset($hosts[$data_source['host_id']])) {
-				$hosts[$data_source['host_id']] = db_fetch_row_prepared('SELECT *
+			$hosts[$data_source['host_id']] ??= db_fetch_row_prepared('SELECT *
 					FROM host
 					WHERE id = ?',
-					[$data_source['host_id']]);
-			}
+				[$data_source['host_id']]);
 			$host = $hosts[$data_source['host_id']];
 
 			/**

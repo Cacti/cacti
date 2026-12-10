@@ -251,9 +251,7 @@ function form_selectable_cell(mixed $contents, mixed $id, mixed $width = '', str
 
 	$table_id = form_get_table_id();
 
-	if (!isset($tableColumns[$table_id])) {
-		$tableColumns[$table_id] = json_decode(read_user_setting("visible_columns_{$table_id}{$tableCount[$table_id]}"), true);
-	}
+	$tableColumns[$table_id] ??= json_decode(read_user_setting("visible_columns_{$table_id}{$tableCount[$table_id]}"), true);
 
 	static $col_num = null;
 	static $col_id  = null;
