@@ -18,7 +18,11 @@ if (PHP_SAPI !== 'cli') {
 }
 require dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 require dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 $root       = dirname(__DIR__, 3);
+
+// local logins check one hash at the cost new local passwords are written with
+cacti_fixture_source_function($root . '/lib/auth.php', 'cacti_password_algorithm', '');
 $assertions = 0;
 $cases      = [['valid', true, 1, '', 1], ['invalid', false, 1, 'on', 2], ['locked', false, 0, 'on', 1], ['expired', true, 1, '', 0], ['external-valid', true, 1, '', 1], ['external-invalid', false, 1, 'on', 2], ['external-locked', false, 0, 'on', 1], ['external-expired', true, 1, '', 0], ['missing', false, 0, false, 0], ['get', false, 0, '', 1], ['tokenless', false, 0, '', 1]];
 $scenarios  = [];
@@ -44,7 +48,7 @@ foreach ($scenarios as [$fixture, $mode, $expected]) {
 		if ($result['wantAssertionsSigned'] !== ($mode !== 'saml-message') || ($result['wantMessagesSigned'] ?? false) !== false) {
 			throw new RuntimeException('SAML settings mismatch');
 		}
-	} elseif ($result !== ['result'=>[], 'message'=>'Access Denied!  Login Failed.', 'verifications'=>str_starts_with($mode,'empty') ? 0 : 1, 'costs'=>str_starts_with($mode,'empty') ? [] : [PASSWORD_BCRYPT_DEFAULT_COST]]) {
+	} elseif ($result !== ['result'=>[], 'message'=>'Access Denied!  Login Failed.', 'verifications'=>str_starts_with($mode,'empty') ? 0 : 1, 'costs'=>str_starts_with($mode,'empty') ? [] : [cacti_password_algorithm()[1]['cost']]]) {
 		throw new RuntimeException('Generic local failure mismatch');
 	}
 	$assertions++;

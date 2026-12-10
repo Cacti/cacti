@@ -46,7 +46,10 @@ function db_fetch_row_prepared($sql,$params = []) {
 	}
 
 	if ($GLOBALS['mode'] === 'wrong' || $GLOBALS['mode'] === 'empty') {
-		return ['id'=>1, 'username'=>'fixture', 'password'=>password_hash('another password', PASSWORD_DEFAULT), 'enabled'=>'on'];
+		// stored the way Cacti writes a local password
+		[$algo, $options] = cacti_password_algorithm();
+
+		return ['id'=>1, 'username'=>'fixture', 'password'=>password_hash('another password', $algo, $options), 'enabled'=>'on'];
 	}
 
 	return [];
