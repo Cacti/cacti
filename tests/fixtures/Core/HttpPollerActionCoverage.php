@@ -491,6 +491,10 @@ function db_column_exists(string $table, string $column) : bool {
 	return $table === 'sites' && $column === 'disabled';
 }
 
+function display_version() : void {
+	print 'Cacti Legacy Poller, Version fixture' . PHP_EOL;
+}
+
 function db_execute_prepared(string $sql, array $params, bool $log, $connection) : void {
 	check(str_contains($sql, 'INSERT IGNORE INTO poller_output'), 'unexpected HTTP-only write');
 	$GLOBALS['handoff_writes'][] = $params;
@@ -596,6 +600,7 @@ $GLOBALS['pinged']    = [];
 $loop                 = source_blocks($root . '/cmd.php', [
 	["~^require_once\(CACTI_PATH_LIBRARY \. '/CactiHttpPoller\.php'\);$~", '~~'],
 	['~^\$http_outputs = \[\];$~', '~^\$http_reasons = \[\];$~'],
+	['~^global \$http_outputs, \$http_reasons;$~', '~~'],
 	['~^// one request per device and endpoint~', '~^}$~'],
 	['~^\t\$host_checks = \[\];$~', '~~'],
 	['~^\tif \(cacti_sizeof\(\$http_items\)\) \{$~', '~^\t}$~'],
@@ -626,22 +631,35 @@ try {
 	unlink($host_branch);
 }
 
-// cmd_realtime.php fetches a device's HTTP rows once, then reads each item's output
+// cmd_realtime.php fetches a device's HTTP rows once, then each item's action
+// picks its output: the HTTP item reads the prefetched value, the script server
+// item keeps its own path, and an HTTP item without a fetched value is U.
 $poller_items = [http_row(9, "$base/stats", '/in'), $script];
-$item         = $poller_items[0];
 $realtime     = source_blocks($root . '/cmd_realtime.php', [
 	["~^require_once\(CACTI_PATH_LIBRARY \. '/CactiHttpPoller\.php'\);$~", '~~'],
 	['~^\t+\$http_rows = array_filter~', '~^\t+\$http_outputs = cacti_sizeof~'],
-	['~^\t+\$output = \$http_outputs\[CactiHttpPoller::rowKey~', '~~'],
 ]);
+$realtime_switch = source_blocks($root . '/cmd_realtime.php', [
+	['~^\t+switch \(\$item\[\'action\'\]\) \{$~', '~^\t{5}}$~'],
+]);
+$using_proc_function = false;
+$realtime_outputs    = [];
 
 try {
 	require $realtime;
+
+	foreach ([$poller_items[0], $script, http_row(12, "$base/stats", '/missing')] as $item) {
+		unset($output);
+		require $realtime_switch;
+		$realtime_outputs[$item['local_data_id']] = $output ?? null;
+	}
 } finally {
 	unlink($realtime);
+	unlink($realtime_switch);
 }
 
-check(array_keys($http_rows) === [0] && $output === '5', 'cmd_realtime.php output was ' . json_encode($output));
+check(array_keys($http_rows) === [0], 'cmd_realtime.php fetched ' . json_encode(array_keys($http_rows)));
+check($realtime_outputs === [9 => '5', 8 => 'U', 12 => 'U'], 'cmd_realtime.php outputs were ' . json_encode($realtime_outputs));
 
 // remote agent poll-now: the HTTP rows of every requested data source are fetched up front
 $GLOBALS['fixture_rows']    = [http_row(9, "$base/stats", '/in'), http_row(10, REFUSED, '/out'), ['local_data_id' => 11, 'rrd_name' => 'ss', 'action' => POLLER_ACTION_SCRIPT_PHP, 'arg1' => 'ss_fixture']];
@@ -809,6 +827,13 @@ check($started_processes === 1 && $GLOBALS['version_calls'] === 2, 'compatible S
 [$program, $arguments, $redirection] = $GLOBALS['handoff_command'];
 check($program === cacti_escapeshellcmd(PHP_BINARY) && $redirection === 'redirect', 'wrong worker executable or redirection');
 check(str_contains($arguments, strtolower($root) . '/cmd.php') && str_ends_with($arguments, '--poller=2 --http-only --mode=online'), 'remote worker arguments were ' . $arguments);
+
+// cmd.php --help documents the --http-only flag the poller passes to the worker
+cacti_fixture_source_function($root . '/cmd.php', 'display_help', __NAMESPACE__);
+ob_start();
+display_help();
+$help = ob_get_clean();
+check(preg_match('/^    --http-only - Collect only the HTTP items of the poller\./m', $help) === 1, 'cmd.php help omits --http-only: ' . $help);
 
 $GLOBALS['handoff_config']['boost_rrd_update_enable'] = 'on';
 $start                                                = microtime(true);
