@@ -2704,7 +2704,7 @@ function boost_poller_bottom() : void {
 		boost_update_snmp_statistics();
 
 		$boost_log     = read_config_option('path_boost_log');
-		$boost_debug   = read_config_option('boost_debug_enabled') == 'on' ? true : false;
+		$boost_debug   = read_config_option('boost_debug_enabled') == 'on';
 		$boost_logdir  = dirname($boost_log);
 
 		if ($boost_debug && $boost_log != '') {

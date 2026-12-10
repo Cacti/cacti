@@ -138,7 +138,7 @@ function dsstats_get_and_store_ds_avgpeak_values(string $interval, string $type,
 
 	$max_threads = read_config_option('dsstats_parallel');
 	$mode        = read_config_option('dsstats_mode');
-	$peak        = read_config_option('dsstats_peak') == 'on' ? true : false;
+	$peak        = read_config_option('dsstats_peak') == 'on';
 
 	if (empty($max_threads)) {
 		$max_threads = 1;
@@ -154,7 +154,7 @@ function dsstats_get_and_store_ds_avgpeak_values(string $interval, string $type,
 	$stats      = [];
 	$rrd_files += cacti_sizeof($rrdfiles);
 
-	$use_proxy  = (read_config_option('storage_location') > 0 ? true : false);
+	$use_proxy  = (read_config_option('storage_location') > 0);
 
 	// open a pipe to rrdtool for writing and reading
 	if ($use_proxy) {
@@ -1354,7 +1354,7 @@ function dsstats_rrdtool_init() : array {
 function dsstats_rrdtool_execute(string $command, array $rrd_process, int $timeout = 60) : string {
 	static $broken = false;
 
-	$use_proxy = (intval(read_config_option('storage_location')) > 0 ? true : false);
+	$use_proxy = (intval(read_config_option('storage_location')) > 0);
 
 	if ($use_proxy) {
 		$stdout = rrdtool_execute($command, false, RRDTOOL_OUTPUT_STDOUT, $rrd_process, 'DSSTATS');

@@ -114,7 +114,7 @@ function rrd_init(bool $output_to_term = true) : mixed {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
 	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_init' : '__rrd_init';
 
@@ -416,7 +416,7 @@ function __rrd_proxy_init(string $logopt = 'WEBLOG') : mixed {
 	global $encryption;
 	$encryption = true;
 
-	$load_balancing = read_config_option('rrdp_load_balancing') == 'on' ? true : false;
+	$load_balancing = read_config_option('rrdp_load_balancing') == 'on';
 
 	$portp   = intval(read_config_option('rrdp_port'));
 	$portb   = intval(read_config_option('rrdp_port_backup'));
@@ -556,7 +556,7 @@ function rrd_close() : void {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
 	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_close' : '__rrd_close';
 
@@ -814,7 +814,7 @@ function rrdtool_execute() : mixed {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
 	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_execute' : '__rrd_execute';
 

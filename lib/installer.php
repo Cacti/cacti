@@ -1937,7 +1937,7 @@ class Installer implements JsonSerializable {
 		return (isset($rdatabase_default) &&
 			isset($rdatabase_username) &&
 			isset($rdatabase_hostname) &&
-			isset($rdatabase_port)) ? true : false;
+			isset($rdatabase_port));
 	}
 
 	public function exitWithReason(mixed $reason) : string {
@@ -4836,11 +4836,11 @@ class InstallerButton implements JsonSerializable {
 
 					break;
 				case 'Visible':
-					$this->Visible = intval($value) > 0 ? true : false;
+					$this->Visible = intval($value) > 0;
 
 					break;
 				case 'Enabled':
-					$this->Enabled = intval($value) > 0 ? true : false;
+					$this->Enabled = intval($value) > 0;
 
 					break;
 			}
