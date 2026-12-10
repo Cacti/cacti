@@ -1811,7 +1811,7 @@ function aggregate_items() : void {
 }
 
 function aggregate_make_sql_where(string $sql_where, array $items, string $field) : string {
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_where .= ' AND (';
 	} else {
 		$sql_where  = 'WHERE (';

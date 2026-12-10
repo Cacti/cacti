@@ -228,9 +228,7 @@ function process_user_input(array &$timespan, int $timeshift) : void {
 // establish graph timespan from either a user select or the default
 function set_preset_timespan(array &$timespan) : void {
 	// no current timespan: get default timespan
-	if (!isset($_SESSION['sess_current_timespan'])) {
-		$_SESSION['sess_current_timespan'] = read_user_setting('default_timespan');
-	}
+	$_SESSION['sess_current_timespan'] ??= read_user_setting('default_timespan');
 
 	if (preg_match('/graph/i', get_current_page())) {
 		$graph = true;
@@ -259,15 +257,11 @@ function set_preset_timespan(array &$timespan) : void {
 }
 
 function finalize_timespan(array &$timespan) : void {
-	if (!isset($timespan['current_value_date1'])) {
-		// default end date is now default time span
-		$timespan['current_value_date1'] = date('Y-m-d H:i', $timespan['begin_now']);
-	}
+	// default end date is now default time span
+	$timespan['current_value_date1'] ??= date('Y-m-d H:i', $timespan['begin_now']);
 
-	if (!isset($timespan['current_value_date2'])) {
-		// default end date is now
-		$timespan['current_value_date2'] = date('Y-m-d H:i', $timespan['end_now']);
-	}
+	// default end date is now
+	$timespan['current_value_date2'] ??= date('Y-m-d H:i', $timespan['end_now']);
 
 	// correct bad dates on calendar
 	if ($timespan['end_now'] < $timespan['begin_now']) {

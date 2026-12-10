@@ -30,13 +30,9 @@
  * 'realtime_interval' and 'realtime_gwindow' respectively.
  */
 function initialize_realtime_step_and_window() : void {
-	if (!isset($_SESSION['sess_realtime_dsstep'])) {
-		$_SESSION['sess_realtime_dsstep'] = read_config_option('realtime_interval');
-	}
+	$_SESSION['sess_realtime_dsstep'] ??= read_config_option('realtime_interval');
 
-	if (!isset($_SESSION['sess_realtime_window'])) {
-		$_SESSION['sess_realtime_window'] = read_config_option('realtime_gwindow');
-	}
+	$_SESSION['sess_realtime_window'] ??= read_config_option('realtime_gwindow');
 }
 
 /**

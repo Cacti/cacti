@@ -122,6 +122,7 @@ for mode in filter purge-get purge-token purge-post rotate-get rotate-post; do
 done
 
 run_php_probe tests/fixtures/Core/Boost/FailedDataSourceIsolation.php '^(poller_boost\.php|tests/fixtures/Core/Boost/FailedDataSourceIsolation\.php)'
+run_php_probe tests/fixtures/Core/RealtimeCreateCommand.php '^(poller_realtime\.php|tests/fixtures/Core/RealtimeCreateCommand\.php)$'
 
 run_php_probe tests/fixtures/Core/Rrd/FallbackSourceIdentity.php '^(lib/rrd\.php|tests/fixtures/Core/Rrd/FallbackSourceIdentity\.php)'
 run_php_probe tests/fixtures/Core/Rrd/TickFraction.php '^(lib/(rrd|rrd_graph_item)\.php|tests/fixtures/Core/Rrd/TickFraction\.php)'

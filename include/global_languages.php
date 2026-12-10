@@ -236,9 +236,7 @@ if (!empty($i18n_handler)) {
 	$i18n_provider = get_src_language_files($i18n_handler);
 }
 
-if ($i18n_provider === null) {
-	$i18n_provider = get_src_language_files(null);
-}
+$i18n_provider ??= get_src_language_files(null);
 
 $i18n_handler = CACTI_LANGUAGE_HANDLER_DEFAULT;
 
@@ -1048,9 +1046,7 @@ function get_installed_locales() {
  * @return string 'rtl' or 'ltr'
  */
 function get_locale_direction(string|null $locale = null) : string {
-	if ($locale === null) {
-		$locale = defined('CACTI_LOCALE') ? CACTI_LOCALE : '';
-	}
+	$locale ??= defined('CACTI_LOCALE') ? CACTI_LOCALE : '';
 
 	$locales = get_list_of_locales();
 
@@ -1095,9 +1091,7 @@ function get_document_direction(string $locale, string|null $theme = null) : str
 		return 'ltr';
 	}
 
-	if ($theme === null) {
-		$theme = function_exists('get_selected_theme') ? get_selected_theme() : '';
-	}
+	$theme ??= function_exists('get_selected_theme') ? get_selected_theme() : '';
 
 	return theme_supports_rtl($theme) ? 'rtl' : 'ltr';
 }
