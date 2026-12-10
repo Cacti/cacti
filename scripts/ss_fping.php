@@ -70,10 +70,6 @@ function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type
 	}
 
 	switch (cacti_strtoupper($ping_type)) {
-		case 'ICMP':
-			$method = PING_ICMP;
-
-			break;
 		case 'TCP':
 			$method = PING_TCP;
 
@@ -82,6 +78,7 @@ function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type
 			$method = PING_UDP;
 
 			break;
+		case 'ICMP':
 		default:
 			$method = PING_ICMP;
 

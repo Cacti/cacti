@@ -553,18 +553,6 @@ function variable_nth_percentile(array &$regexp_match_array, array &$graph, arra
 				break;
 			case 'total':
 			case 'all_max_current':
-				if (cacti_sizeof($local_data_array)) {
-					$nth_cache = nth_percentile($local_data_array, $graph_start, $graph_end, $percentile, $resolution);
-				}
-
-				break;
-			case 'total_peak':
-			case 'all_max_peak':
-				if (cacti_sizeof($local_data_array)) {
-					$nth_cache = nth_percentile($local_data_array, $graph_start, $graph_end, $percentile, $resolution, true);
-				}
-
-				break;
 			case 'aggregate':
 			case 'aggregate_sum':
 				if (cacti_sizeof($local_data_array)) {
@@ -572,6 +560,8 @@ function variable_nth_percentile(array &$regexp_match_array, array &$graph, arra
 				}
 
 				break;
+			case 'total_peak':
+			case 'all_max_peak':
 			case 'aggregate_peak':
 			case 'aggregate_max':
 			case 'aggregate_sum_peak':

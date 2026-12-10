@@ -97,9 +97,6 @@ switch (grv('action')) {
 
 		break;
 	case 'clear_user_log':
-		header('location: user_log.php?action=purge');
-
-		break;
 	case 'purge_user_log':
 		header('location: user_log.php?action=purge');
 
