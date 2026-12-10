@@ -4761,7 +4761,9 @@ function auth_user_has_access(array $user) : bool {
 		}
 	}
 
-	// Resolve every group membership in one indexed existence query.
+	// Resolve every group membership in one indexed existence query. Group view
+	// rights are stored as 1 (defer), 2 (grant) and 3 (restrict); 'on' is kept
+	// for rows seeded with the user-style checkbox value.
 	return (bool) db_fetch_cell_prepared("SELECT EXISTS(
 		SELECT 1
 		FROM user_auth_group_members AS uagm
@@ -4773,7 +4775,7 @@ function auth_user_has_access(array $user) : bool {
 		AND uag.enabled = 'on'
 		AND (
 			uagr.realm_id IS NOT NULL
-			OR (? = 1 AND (uag.show_tree = 'on' OR uag.show_list = 'on' OR uag.show_preview = 'on'))
+			OR (? = 1 AND (uag.show_tree IN ('on', '2') OR uag.show_list IN ('on', '2') OR uag.show_preview IN ('on', '2')))
 		))",
 		[$user['id'], $guest_access ? 1 : 0]);
 }

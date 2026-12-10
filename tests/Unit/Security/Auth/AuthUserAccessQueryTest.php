@@ -102,7 +102,9 @@ test('group realms and graph flags are resolved in one query', function () {
 		->and($GLOBALS['auth_access_queries'][1][0])->toContain('user_auth_group_members AS uagm')
 		->toContain('user_auth_group_realm AS uagr')
 		->toContain("uag.enabled = 'on'")
-		->toContain('uag.show_tree')
+		->toContain("uag.show_tree IN ('on', '2')")
+		->toContain("uag.show_list IN ('on', '2')")
+		->toContain("uag.show_preview IN ('on', '2')")
 		->and($GLOBALS['auth_access_queries'][1][1])->toBe([42, 1]);
 });
 
