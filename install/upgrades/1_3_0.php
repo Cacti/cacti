@@ -1351,8 +1351,6 @@ function upgrade_dsstats() : void {
  *
  * get_selected_theme() would otherwise fall back to the first theme
  * directory in alphabetical order, which is an accident rather than a choice.
- *
- * @return void
  */
 function upgrade_retired_themes_1_3_0() : void {
 	$retired = ['carrot', 'hollyberry'];
@@ -1370,8 +1368,6 @@ function upgrade_retired_themes_1_3_0() : void {
  * when its data template exists and its field belongs to that template's own
  * data input method.  Databases without the tables, such as partial test
  * schemas, are left alone.
- *
- * @return void
  */
 function upgrade_input_data_1_3_0() : void {
 	foreach (['data_input_data', 'data_input_fields', 'data_template_data'] as $table) {

@@ -71,8 +71,6 @@ function get_rrdfiles(int $thread_id = 1, int $max_threads = 1) : array {
  * when running in debug mode.
  *
  * @param string $message The message to display
- *
- * @return void
  */
 function rrdcheck_debug(string $message) : void {
 	global $debug;
@@ -87,8 +85,6 @@ function rrdcheck_debug(string $message) : void {
  * check all RRDfiles (missing files, ...) and stored information (NaN)
  *
  * @param int $thread_id The rrdcheck parallel thread id
- *
- * @return void
  */
 function do_rrdcheck(int $thread_id = 1) : void {
 	global $type;
@@ -658,8 +654,6 @@ function rrdcheck_tune_rrdfile(string $file, string $spec, int $local_data_id, b
  * table so that the statistics can be graphed as well.
  *
  * @param string $type The type of statistics to log, either 'HOURLY', 'BOOST'.
- *
- * @return void
  */
 function rrdcheck_log_statistics(string $type) : void {
 	global $start;
@@ -729,8 +723,6 @@ function rrdcheck_log_statistics(string $type) : void {
  * @param string $type       The type of child, MAJOR, DAILY, BOOST
  * @param int    $thread_id  The parallel thread id
  * @param float  $total_time The total time to collect date
- *
- * @return void
  */
 function rrdcheck_log_child_stats(string $type, int $thread_id, float $total_time) : void {
 	$rrd_user = db_fetch_cell_prepared('SELECT SUM(value)
@@ -841,8 +833,6 @@ function rrdcheck_purge_old_findings(int $retention_days = 7) : string {
  * rrdcheck_boost_bottom - this routine accommodates rrdcheck after the boost process
  * has completed.  The use of boost will require boost version 2.5 or above.  The idea
  * if that rrdcheck will be started on the boost cycle.
- *
- * @return void
  */
 function rrdcheck_boost_bottom() : void {
 	if (read_config_option('rrdcheck_enable') == 'on') {
@@ -875,8 +865,6 @@ function rrdcheck_boost_bottom() : void {
  *
  * @param string $type              The process type (e.g. 'bmaster')
  * @param int    $expected_children Number of children rrdcheck_launch_children() launched
- *
- * @return void
  */
 function rrdcheck_wait_for_children(string $type, int $expected_children) : void {
 	if ($expected_children <= 0) {
@@ -905,8 +893,6 @@ function rrdcheck_wait_for_children(string $type, int $expected_children) : void
  * rrdcheck_poller_bottom - this routine launches the main rrdcheck poller.
  * It is forked independently
  * to the Cacti poller after all polling has finished.
- *
- * @return void
  */
 function rrdcheck_poller_bottom() : void {
 	if (read_config_option('rrdcheck_enable') == 'on') {
@@ -1114,8 +1100,6 @@ function rrdcheck_get_subtype(string $type) : string {
 /**
  * rrdcheck_kill_running_processes - this function is part of an interrupt
  * handler to kill children processes when the parent is killed.
- *
- * @return void
  */
 function rrdcheck_kill_running_processes() : void {
 	global $type;

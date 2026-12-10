@@ -27,8 +27,6 @@
  * that match a given data template
  *
  * @param int $data_template_id The ID of the data template to match
- *
- * @return void
  */
 function update_data_source_title_cache_from_template(int $data_template_id) : void {
 	$data = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' local_data_id
@@ -50,8 +48,6 @@ function update_data_source_title_cache_from_template(int $data_template_id) : v
  *
  * @param int    $snmp_query_id The ID of the data query to match
  * @param string $snmp_index    The index within the data query to match
- *
- * @return void
  */
 function update_data_source_title_cache_from_query(int $snmp_query_id, string $snmp_index) : void {
 	$data = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' id
@@ -74,8 +70,6 @@ function update_data_source_title_cache_from_query(int $snmp_query_id, string $s
  * @param int   $host_id  The ID of the host to match
  * @param int   $query_id The ID of the snmp query
  * @param array $ids      An array of local data ids
- *
- * @return void
  */
 function update_data_source_title_cache_from_host(int $host_id, int $query_id = 0, array $ids = []) : void {
 	if ($query_id > 0 && !cacti_sizeof($ids)) {
@@ -109,8 +103,6 @@ function update_data_source_title_cache_from_host(int $host_id, int $query_id = 
  * update_data_source_title_cache - updates the title cache for a single data source
  *
  * @param int $local_data_id The ID of the data source to update the title cache for
- *
- * @return void
  */
 function update_data_source_title_cache(int $local_data_id) : void {
 	$old_title = db_fetch_cell_prepared('SELECT name_cache
@@ -144,8 +136,6 @@ function update_data_source_title_cache(int $local_data_id) : void {
  * that match a given graph template
  *
  * @param int $graph_template_id The ID of the graph template to match
- *
- * @return void
  */
 function update_graph_title_cache_from_template(int $graph_template_id) : void {
 	$graphs = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' local_graph_id
@@ -167,8 +157,6 @@ function update_graph_title_cache_from_template(int $graph_template_id) : void {
  *
  * @param int    $snmp_query_id The ID of the data query to match
  * @param string $snmp_index    The index within the data query to match
- *
- * @return void
  */
 function update_graph_title_cache_from_query(int $snmp_query_id, string $snmp_index) : void {
 	$graphs = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' id
@@ -191,8 +179,6 @@ function update_graph_title_cache_from_query(int $snmp_query_id, string $snmp_in
  * @param int   $host_id  The ID of the host to match
  * @param int   $query_id The ID of the data query to match
  * @param array $ids      An array of local_data_ids
- *
- * @return void
  */
 function update_graph_title_cache_from_host(int $host_id, int $query_id = 0, array $ids = []) : void {
 	if ($query_id > 0 && !cacti_sizeof($ids)) {
@@ -230,8 +216,6 @@ function update_graph_title_cache_from_host(int $host_id, int $query_id = 0, arr
  * update_graph_title_cache - updates the title cache for a single graph
  *
  * @param int $local_graph_id The ID of the graph to update the title cache for
- *
- * @return void
  */
 function update_graph_title_cache(int $local_graph_id) : void {
 	$old_title = db_fetch_cell_prepared('SELECT title_cache

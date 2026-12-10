@@ -190,8 +190,6 @@ function form_alternate_row_color(string $row_color1, string $row_color2, int $r
  * @param string $row_id   The ID to assign to the table row. If not provided, no ID will be assigned.
  * @param bool   $light    If true, the row will use the 'even-alternate' class for even rows.
  * @param bool   $disabled If true, the row will not be selectable.
- *
- * @return void
  */
 function form_alternate_row(string $row_id = '', bool $light = false, bool $disabled = false) : void {
 	static $i = 1;
@@ -228,8 +226,6 @@ function form_alternate_row(string $row_id = '', bool $light = false, bool $disa
  * @param mixed  $width      The width of the cell. Default is an empty string.
  * @param string $styleclass The style or class attribute for the cell. Default is an empty string.
  * @param string $title      The title attribute for the cell. Default is an empty string.
- *
- * @return bool
  */
 function form_selectable_ecell(mixed $contents, mixed $id, mixed $width = '', string $styleclass = '', string $title = '') : bool {
 	return form_selectable_cell(htmle($contents), $id, $width, $styleclass, $title);
@@ -578,8 +574,6 @@ function form_process_visible_display_text(string $table_id, array $display_text
  * @param mixed  $id       The unique identifier for the checkbox input element.
  * @param bool   $disabled Whether the checkbox should be disabled. Default is false.
  * @param bool   $checked  Whether the checkbox should be checked. Default is false.
- *
- * @return void
  */
 function form_checkbox_cell(string $title, mixed $id, bool $disabled = false, bool $checked = false) : void {
 	print "\t<td class='checkbox' style='width:1%;'>\n";
@@ -589,8 +583,6 @@ function form_checkbox_cell(string $title, mixed $id, bool $disabled = false, bo
 
 /**
  * Ends a table row that is started with form_alternate_row
- *
- * @return void
  */
 function form_end_row() : void {
 	print "</tr>\n";
@@ -643,8 +635,6 @@ function get_checkbox_style() : string {
  * Sets the required 'action' request variable
  *
  * @param string $default The default action is not set
- *
- * @return void
  */
 function set_default_action(string $default = '') : void {
 	if (!isset_request_var('action')) {
@@ -662,8 +652,6 @@ function set_default_action(string $default = '') : void {
 
 /**
  * alias of unset_request_var
- *
- * @return void
  */
 function unsrv(string $variable) : void {
 	unset_request_var($variable);
@@ -671,8 +659,6 @@ function unsrv(string $variable) : void {
 
 /**
  * Unsets the request variable.
- *
- * @return void
  */
 function unset_request_var(string $variable) : void {
 	global $_CACTI_REQUEST;
@@ -688,8 +674,6 @@ function unset_request_var(string $variable) : void {
 
 /**
  * alias of isset_request_var()
- *
- * @return bool
  */
 function isrv(string $variable) : bool {
 	return isset_request_var($variable);
@@ -697,8 +681,6 @@ function isrv(string $variable) : bool {
 
 /**
  * checks to see if the $_REQUEST variable is set.
- *
- * @return bool
  */
 function isset_request_var(string $variable) : bool {
 	return isset($_REQUEST[$variable]);
@@ -706,8 +688,6 @@ function isset_request_var(string $variable) : bool {
 
 /**
  * alias of isempty_request_var()
- *
- * @return bool
  */
 function ierv(string $variable) : bool {
 	return isempty_request_var($variable);
@@ -715,8 +695,6 @@ function ierv(string $variable) : bool {
 
 /**
  * checks to see if the $_REQUEST variableis empty.
- *
- * @return bool
  */
 function isempty_request_var(string $variable) : bool {
 	if (isset_request_var($variable)) {
@@ -735,8 +713,6 @@ function isempty_request_var(string $variable) : bool {
  *
  * @param string $variable The variable to set
  * @param mixed  $value    The value to set the variable to
- *
- * @return void
  */
 function srv(string $variable, mixed $value) : void {
 	set_request_var($variable, $value);
@@ -747,8 +723,6 @@ function srv(string $variable, mixed $value) : void {
  *
  * @param string $variable The variable to set
  * @param mixed  $value    The value to set the variable to
- *
- * @return void
  */
 function set_request_var(string $variable, mixed $value) : void {
 	global $_CACTI_REQUEST;
@@ -769,8 +743,6 @@ function set_request_var(string $variable, mixed $value) : void {
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function get_request_var(string $name, mixed $default = '') : mixed {
 	global $_CACTI_REQUEST;
@@ -803,8 +775,6 @@ function get_request_var(string $name, mixed $default = '') : mixed {
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function get_request_var_request(string $name, mixed $default = '') : mixed {
 	return get_request_var($name, $default);
@@ -817,8 +787,6 @@ function get_request_var_request(string $name, mixed $default = '') : mixed {
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function grv(string $name, mixed $default = '') : mixed {
 	return get_request_var($name, $default);
@@ -832,8 +800,6 @@ function grv(string $name, mixed $default = '') : mixed {
  * @param int    $filter  the filter mode to use
  * @param array  $options used to pass to filter_var function or to hold the
  *                        default value to be returned
- *
- * @return mixed
  */
 function gfrv(string $name, int $filter = FILTER_VALIDATE_INT, array $options = []) : mixed {
 	return get_filter_request_var($name, $filter, $options);
@@ -978,8 +944,6 @@ function get_filter_request_var(string $name, int $filter = FILTER_VALIDATE_INT,
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function gnrv(string $name, mixed $default = '') : mixed {
 	return get_nfilter_request_var($name, $default);
@@ -997,8 +961,6 @@ function gnrv(string $name, mixed $default = '') : mixed {
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function get_nfilter_request_var(string $name, mixed $default = '') : mixed {
 	global $_CACTI_REQUEST;
@@ -1023,8 +985,6 @@ function get_nfilter_request_var(string $name, mixed $default = '') : mixed {
  *                        valid key in the $_REQUEST array
  * @param mixed  $default the value to return if the specified name does not
  *                        exist in the $_REQUEST array
- *
- * @return mixed
  */
 function get_request_var_post(string $name, mixed $default = '') : mixed {
 	return get_nfilter_request_var($name, $default);
@@ -1093,8 +1053,6 @@ function get_request_var_post(string $name, mixed $default = '') : mixed {
  *      FILTER_SANITIZE_STRING             - Strip tags, optionally strip or encode special chars
  *      FILTER_SANITIZE_URL                - Remove all characters except letters, digits, etc.
  *      FILTER_UNSAFE_RAW                  - Nothing and optional strip or encode
- *
- * @return void
  */
 function validate_store_request_vars(array $filters, string $sess_prefix = '') : void {
 	$changed          = 0;
@@ -1279,8 +1237,6 @@ function validate_store_request_vars(array $filters, string $sess_prefix = '') :
  * special handling for IP addresses.
  *
  * @param bool $inplace If true, updates the order string in place using the current session data.
- *
- * @return void
  */
 function update_order_string(bool $inplace = false) : void {
 	$page = get_order_string_page(false);
@@ -1580,8 +1536,6 @@ function get_dsstats_order_string(array $sql_order) : string {
  * removes the column from the sort data and updates the order string.
  *
  * @param string $column The name of the column to be removed from the order string.
- *
- * @return void
  */
 function remove_column_from_order_string(string $column) : void {
 	$page = get_order_string_page(false);
@@ -1908,8 +1862,6 @@ function validate_is_regex(string $regex) : bool|string {
  * @param string $request_var_name The name of the request variable to check.
  * @param string $session_var_name The name of the session variable to store the value.
  * @param mixed  $default_value    The default value to set if neither the request nor session variable is set.
- *
- * @return void
  */
 function load_current_session_value(string $request_var_name, string $session_var_name, mixed $default_value) : void {
 	if (isset_request_var($request_var_name)) {

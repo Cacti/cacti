@@ -412,8 +412,6 @@ class Installer implements JsonSerializable {
 	 * setDefaults - apply default values from array object
 	 *
 	 * @param array $install_params - optional key/value array where key matches
-	 *
-	 * @return void
 	 */
 	private function setDefaults($install_params = []) : void {
 		$this->tables = $this->getTables();
@@ -488,8 +486,6 @@ class Installer implements JsonSerializable {
 	 * @param string $section Title of section causing a problem
 	 * @param string $item    Individual item that caused the problem
 	 * @param mixed  $text    Descriptive text of the error
-	 *
-	 * @return void
 	 */
 	public function addError(int $step, string $section, string $item, mixed $text = false) : void {
 		if (!isset($this->errors[$section])) {
@@ -517,8 +513,6 @@ class Installer implements JsonSerializable {
 	 * setProgress() - set the progress point of Installer::STEP_INSTALL
 	 *
 	 * @param int $param_progress One of Installer::PROGRESS_ constants
-	 *
-	 * @return void
 	 */
 	private function setProgress(int $param_progress) : void {
 		log_install_medium('', "Progress: $param_progress");
@@ -651,8 +645,6 @@ class Installer implements JsonSerializable {
 	 *
 	 * @param string $param_runtime Default is 'unknown', acceptable modes are 'Cli'
 	 *                              and 'Json'.
-	 *
-	 * @return void
 	 */
 	public function setRuntime(string $param_runtime = 'unknown') : void {
 		if ($param_runtime == 'Web' || $param_runtime == 'Cli' || $param_runtime == 'Json') {
@@ -687,8 +679,6 @@ class Installer implements JsonSerializable {
 	 * @param string $param_language Must be a valid language which is returned from
 	 *                               apply_locale() function located in Core
 	 *
-	 * @return void
-	 *
 	 * Errors: will add an error at STEP_WELCOME if invalid language.
 	 */
 	private function setLanguage(string $param_language = '') : void {
@@ -720,8 +710,6 @@ class Installer implements JsonSerializable {
 	 *
 	 * @param $string param_eula Valid values are 'Accepted', 'True'
 	 *
-	 * @return void
-	 *
 	 * Errors: will add an error at STEP_WELCOME if not accepted.
 	 */
 	private function setEula(string $param_eula = '') : void {
@@ -743,8 +731,6 @@ class Installer implements JsonSerializable {
 	/**
 	 * getRRDVersion() - gets the RRDVersion from the system or if overridden
 	 * during the installer, from the installer option
-	 *
-	 * @return string
 	 */
 	private function getRRDVersion() : string {
 		$rrdver = read_config_option('install_rrdtool_version', true);
@@ -770,8 +756,6 @@ class Installer implements JsonSerializable {
 	/**
 	 * setCSRFSecret() - Initializes the csrf secret file for
 	 * csrf protection.
-	 *
-	 * @return void
 	 */
 	private function setCSRFSecret() : void {
 		$this->setProgress(Installer::PROGRESS_CSRF_BEGIN);
@@ -861,8 +845,6 @@ class Installer implements JsonSerializable {
 	 *
 	 * @param string $param_theme A valid theme which must exist in /include/themes/
 	 *
-	 * @return void
-	 *
 	 * Errors: will add an error at STEP_BINARY_WELCOME if invalid theme
 	 * was detected.
 	 */
@@ -919,8 +901,6 @@ class Installer implements JsonSerializable {
 	 * against $this->paths
 	 *
 	 * @param array $param_paths A list of paths
-	 *
-	 * @return void
 	 *
 	 * Errors: will add an error to STEP_BINARY_LOCATIONS if a problem is
 	 * found with the value.
@@ -1005,8 +985,6 @@ class Installer implements JsonSerializable {
 	 * default once installation has been completed.  It is
 	 * also used by the package installation to attribute
 	 * the installed packages to this collector
-	 *
-	 * @return int
 	 */
 	private function getProfile() : int {
 		$db_profile = read_config_option('install_profile', true);
@@ -1057,8 +1035,6 @@ class Installer implements JsonSerializable {
 	/**
 	 * getAutomationMode() - Gets the automation mode option, if not found
 	 * uses the system default
-	 *
-	 * @return int
 	 */
 	public function getAutomationMode() : int {
 		$enabled = read_config_option('install_automation_mode', true);
@@ -1090,8 +1066,6 @@ class Installer implements JsonSerializable {
 	 *
 	 * @param int $param_mode Must be a valid true or false value
 	 *
-	 * @return void
-	 *
 	 * Errors: will add an error to STEP_PROFILE_AND_AUTOMATION if an
 	 * invalid value is passed.
 	 */
@@ -1108,8 +1082,6 @@ class Installer implements JsonSerializable {
 	/**
 	 * getAutomationOverride() - gets whether the automation snmp options
 	 * are being overridden.
-	 *
-	 * @return string
 	 */
 	public function getAutomationOverride() : string {
 		return (string) read_config_option('install_automation_override', true);
@@ -1120,8 +1092,6 @@ class Installer implements JsonSerializable {
 	 * be overwritten by the SnmpOptions provided.
 	 *
 	 * @param string $param_override Must be a valid true or false value
-	 *
-	 * @return void
 	 *
 	 * Errors: will add an error to STEP_PROFILE_AND_AUTOMATION if an
 	 * invalid value is passed.
@@ -1142,8 +1112,6 @@ class Installer implements JsonSerializable {
 	 *
 	 * @param string $param_interval A value that must exist in the system global
 	 *                               variables $cron_intervals.
-	 *
-	 * @return void
 	 *
 	 * Errors: will set an error in STEP_PROFILE_AND_AUTOMATION when an
 	 * invalid value is passed.
@@ -1202,8 +1170,6 @@ class Installer implements JsonSerializable {
 	 *                            by cacti_pton().  If the return value is false, it is
 	 *                            considered invalid
 	 *
-	 * @return void
-	 *
 	 * Errors: will add an error to STEP_PROFILE_AND_AUTOMATION if an invalid value is passed
 	 */
 	private function setAutomationRange(string $param_range = '') : void {
@@ -1261,8 +1227,6 @@ class Installer implements JsonSerializable {
 	 *
 	 * Errors: will add an error to STEP_PROFILE_AND_AUTOMATION if an
 	 * invalid value is passed
-	 *
-	 * @return void
 	 */
 	private function setSnmpOptions($param_snmp_options = []) : void {
 		global $fields_snmp_item_with_retry;
@@ -1631,8 +1595,6 @@ class Installer implements JsonSerializable {
 	/**
 	 * getTables() - gets a list of tables that require conversion to
 	 * mb4_unicode_utf8.
-	 *
-	 * @return array
 	 */
 	private function getTables() : array {
 		$known_tables = install_setup_get_tables();
@@ -1676,8 +1638,6 @@ class Installer implements JsonSerializable {
 	 * @param array $param_tables Array of table names
 	 *
 	 * Errors: does not add errors as a table may not be present in the
-	 *
-	 * @return void
 	 */
 	private function setTables(array $param_tables = []) : void {
 		$known_tables  = install_setup_get_tables();
@@ -1806,8 +1766,6 @@ class Installer implements JsonSerializable {
 	 * @param int $param_mode The mode to set, must be one of the MODE_ constants
 	 *
 	 * Errors: will add an error when an invalid value is passed
-	 *
-	 * @return void
 	 */
 	private function setMode(int $param_mode = 0) : void {
 		if (intval($param_mode) > Installer::MODE_NONE && intval($param_mode) <= Installer::MODE_DOWNGRADE) {
@@ -1838,8 +1796,6 @@ class Installer implements JsonSerializable {
 	 * setStep() - sets the current step
 	 *
 	 * @param int $param_step Must be a valid value as defined by STEP_ constants
-	 *
-	 * @return void
 	 */
 	private function setStep(int $param_step = -1) : void {
 		$step = Installer::STEP_WELCOME;
@@ -3653,8 +3609,6 @@ class Installer implements JsonSerializable {
 	 * include/vendor tree.  A missing or failing composer is never fatal:
 	 * the vendor tree was complete enough to boot the installer, so the
 	 * outcome is logged and the install continues.
-	 *
-	 * @return void
 	 */
 	private function refreshVendorDependencies() : void {
 		$composer = read_config_option('path_composer', true);
