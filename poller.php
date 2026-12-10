@@ -232,7 +232,7 @@ $poller_interval = intval(read_config_option('poller_interval'));
 $poller_lastrun  = intval(read_config_option('poller_lastrun_' . $poller_id));
 
 // is boost enabled
-$boost_enabled   = read_config_option('boost_rrd_update_enable') == 'on' ? true : false;
+$boost_enabled   = read_config_option('boost_rrd_update_enable') == 'on';
 
 // check the last time a mibs run was executed
 $poller_mibsrun  = read_config_option('poller_mibsrun_' . $poller_id);

@@ -148,7 +148,7 @@ $network_id   = 0;
 $poller_id    = POLLER_ID;
 $thread       = 0;
 $master       = false;
-$serial_scans = read_config_option('automation_serial_scans') == 'on' ? true : false;
+$serial_scans = read_config_option('automation_serial_scans') == 'on';
 
 global $debug, $poller_id, $network_id, $thread, $master, $dryrun;
 

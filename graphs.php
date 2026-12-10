@@ -208,7 +208,7 @@ switch (grv('action')) {
 	case 'lock':
 	case 'unlock':
 		$_SESSION['sess_graph_lock_id'] = gfrv('id');
-		$_SESSION['sess_graph_locked']  = (grv('action') == 'lock' ? true : false);
+		$_SESSION['sess_graph_locked']  = (grv('action') == 'lock');
 		// Fall through: show the editor with the new lock state.
 	case 'graph_edit':
 		top_header();
@@ -2340,7 +2340,7 @@ function is_multi_device_graph(int $local_graph_id) : bool {
 		WHERE gti.local_graph_id = ?',
 		[$local_graph_id]);
 
-	return $devices > 1 ? true : false;
+	return $devices > 1;
 }
 
 function graph_edit() : void {
