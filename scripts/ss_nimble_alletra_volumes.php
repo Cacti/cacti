@@ -171,7 +171,7 @@ function ss_nimble_alletra_volumes(int $host_id = 0, string $cmd = 'index', stri
 		}
 	} elseif ($cmd == 'get') {
 		if ($what == 'index' || $what == 'name') {
-			$return_val = cacti_snmp_get($host['hostname'],
+			return cacti_snmp_get($host['hostname'],
 				$host['snmp_community'],
 				$oids[$what] . '.' . $index,
 				$host['snmp_version'],
@@ -186,8 +186,6 @@ function ss_nimble_alletra_volumes(int $host_id = 0, string $cmd = 'index', stri
 				$host['snmp_retries'],
 				SNMP_POLLER,
 				$host['snmp_engine_id']);
-
-			return $return_val;
 		} else {
 			$return_val_low = cacti_snmp_get($host['hostname'],
 				$host['snmp_community'],

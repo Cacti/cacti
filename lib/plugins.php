@@ -24,9 +24,8 @@
 
 function do_hook(string $name) : array {
 	$data = func_get_args();
-	$data = api_plugin_hook($name, $data);
 
-	return $data;
+	return api_plugin_hook($name, $data);
 }
 
 function do_hook_function(string $name, mixed $parm = null) : mixed {

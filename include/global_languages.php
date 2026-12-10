@@ -929,7 +929,7 @@ function __date(string $format, int|false $timestamp = false, string $domain = '
  * @return array - a multi-dimensional array with the locale code as main key
  */
 function get_list_of_locales() : array {
-	$lang2locale = [
+	return [
 		'af-ZA' => ['language' => 'Afrikaans',           'direction' => 'ltr', 'country' => 'za', 'filename' => 'afrikaans_south_africa'],
 		'sq-AL' => ['language' => 'Albanian',            'direction' => 'ltr', 'country' => 'al', 'filename' => 'albanian_albania'],
 		'am-ET' => ['language' => 'Amharic',             'direction' => 'ltr', 'country' => 'et', 'filename' => 'amharic_ethiopia'],
@@ -997,8 +997,6 @@ function get_list_of_locales() : array {
 		'yo-NG' => ['language' => 'Yoruba',              'direction' => 'ltr', 'country' => 'ng', 'filename' => 'yoruba_nigeria'],
 		'zu-ZA' => ['language' => 'Zulu',                'direction' => 'ltr', 'country' => 'za', 'filename' => 'zulu_south_africa']
 	];
-
-	return $lang2locale;
 }
 
 /**

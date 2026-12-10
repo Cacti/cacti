@@ -2188,9 +2188,8 @@ function utilities_php_modules() : string {
 	$php_info = preg_replace('/(\<a name.*\>)([^<>]*)(\<\/a\>)/U', '$2', (string) $php_info);
 	$php_info = preg_replace('/\<img.*\>/U', '', (string) $php_info);
 	$php_info = preg_replace('/\<div[^<>]*\>\<\/div\>/U', '', (string) $php_info);
-	$php_info = preg_replace('/\<\/?address\>/', '', (string) $php_info);
 
-	return $php_info;
+	return preg_replace('/\<\/?address\>/', '', (string) $php_info);
 }
 
 function memory_bytes(mixed $val) : mixed {

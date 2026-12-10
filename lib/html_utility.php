@@ -1669,9 +1669,7 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 		$ref_path  = parse_url($url, PHP_URL_PATH) ?: '';
 		$ref_query = parse_url($url, PHP_URL_QUERY);
 
-		$safe = sanitize_uri($ref_path . ($ref_query !== null ? '?' . $ref_query : ''));
-
-		return $safe;
+		return sanitize_uri($ref_path . ($ref_query !== null ? '?' . $ref_query : ''));
 	} else {
 		return $default;
 	}

@@ -3827,9 +3827,7 @@ function auth_get_username() : string {
 		$username = '';
 	}
 
-	$username = sanitize_search_string($username);
-
-	return $username;
+	return sanitize_search_string($username);
 }
 
 /**

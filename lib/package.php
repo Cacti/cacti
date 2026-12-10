@@ -106,9 +106,8 @@ function check_template_dependencies(string $export_type, int $template_id) : vo
 function check_get_author_info() : mixed {
 	if (file_exists(CACTI_PATH_PKI . '/package.info')) {
 		$info = parse_ini_file(CACTI_PATH_PKI . '/package.info', true);
-		$info = $info['info'];
 
-		return $info;
+		return $info['info'];
 	} else {
 		?>
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute(); ?>>
@@ -830,7 +829,7 @@ function package_template(string &$template, array &$info, array &$files, string
 function get_item_name(string $export_type, int $export_id) : string {
 	$name = 'Unknown';
 
-	$name = match ($export_type) {
+	return match ($export_type) {
 		'host_template' => db_fetch_cell_prepared('SELECT name
 			FROM host_template
 			WHERE id = ?', [$export_id]),
@@ -844,6 +843,4 @@ function get_item_name(string $export_type, int $export_id) : string {
 			[$export_id]),
 		default => $name,
 	};
-
-	return $name;
 }

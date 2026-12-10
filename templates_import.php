@@ -539,7 +539,5 @@ function is_tmp_writable(string $tmp_dir = '') : bool {
 	$tmp_len  = strlen($tmp_dir);
 	$tmp_dir .= ($tmp_len !== 0 && str_ends_with($tmp_dir, '/')) ? '' : '/';
 
-	$is_tmp = is_resource_writable($tmp_dir);
-
-	return $is_tmp;
+	return is_resource_writable($tmp_dir);
 }

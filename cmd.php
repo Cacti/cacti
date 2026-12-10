@@ -693,9 +693,7 @@ function debug_level(int $host_id, int $level) : int {
 		}
 	}
 
-	$level = $debug_enabled[$host_id] ? POLLER_VERBOSITY_NONE : $level;
-
-	return $level;
+	return $debug_enabled[$host_id] ? POLLER_VERBOSITY_NONE : $level;
 }
 
 // let the poller server know about cmd.php being finished
