@@ -6,44 +6,82 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
  * Stream Availability combines a polled Device's own check with its Stream
  * data: And makes it down while the data is silent, Or keeps it up while the
  * data arrives.  An unknown Stream state, no Stream Availability, and Stream
- * Devices are left to the Device's own result.
+ * Devices are left to the Device's own result.  The probe runs the checked-in
+ * host_stream_availability() and update_host_status() against a held host row.
  */
+function stream_availability_probe() : array {
+	static $result = null;
+
+	if ($result === null) {
+		$snmp  = ['availability_method' => 2];
+		$input = [
+			'and silent'      => ['HOST_UP',   $snmp + ['stream_availability' => 1, 'stream_state' => 2]],
+			'and receiving'   => ['HOST_UP',   $snmp + ['stream_availability' => 1, 'stream_state' => 1]],
+			'and unknown'     => ['HOST_UP',   $snmp + ['stream_availability' => 1, 'stream_state' => 0]],
+			'and check down'  => ['HOST_DOWN', $snmp + ['stream_availability' => 1, 'stream_state' => 1]],
+			'or receiving'    => ['HOST_DOWN', $snmp + ['stream_availability' => 2, 'stream_state' => 1]],
+			'or silent'       => ['HOST_DOWN', $snmp + ['stream_availability' => 2, 'stream_state' => 2]],
+			'or check up'     => ['HOST_UP',   $snmp + ['stream_availability' => 2, 'stream_state' => 2]],
+			'none silent'     => ['HOST_UP',   $snmp + ['stream_availability' => 0, 'stream_state' => 2]],
+			'columns missing' => ['HOST_UP',   $snmp],
+			'stream device'   => ['HOST_UP',   ['availability_method' => 7, 'stream_availability' => 1, 'stream_state' => 2]],
+			'ping and silent' => ['HOST_UP',   ['availability_method' => 3, 'stream_availability' => 1, 'stream_state' => 2]],
+		];
+
+		$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/StreamAvailabilityProbe.php', [json_encode($input)]);
+	}
+
+	return $result;
+}
+
 test('Stream Availability combines the Device check with its Stream data', function () {
-	$snmp = array('availability_method' => 2);
-
-	$cases = array(
-		'and silent'           => array('HOST_UP',   $snmp + array('stream_availability' => 1, 'stream_state' => 2), 'down', true),
-		'and receiving'        => array('HOST_UP',   $snmp + array('stream_availability' => 1, 'stream_state' => 1), 'up',   false),
-		'and unknown'          => array('HOST_UP',   $snmp + array('stream_availability' => 1, 'stream_state' => 0), 'up',   false),
-		'and check down'       => array('HOST_DOWN', $snmp + array('stream_availability' => 1, 'stream_state' => 1), 'down', false),
-		'or receiving'         => array('HOST_DOWN', $snmp + array('stream_availability' => 2, 'stream_state' => 1), 'up',   false),
-		'or silent'            => array('HOST_DOWN', $snmp + array('stream_availability' => 2, 'stream_state' => 2), 'down', false),
-		'or check up'          => array('HOST_UP',   $snmp + array('stream_availability' => 2, 'stream_state' => 2), 'up',   false),
-		'none silent'          => array('HOST_UP',   $snmp + array('stream_availability' => 0, 'stream_state' => 2), 'up',   false),
-		'columns missing'      => array('HOST_UP',   $snmp, 'up', false),
-		'stream device'        => array('HOST_UP',   array('availability_method' => 7, 'stream_availability' => 1, 'stream_state' => 2), 'up', false),
-		'ping and silent'      => array('HOST_UP',   array('availability_method' => 3, 'stream_availability' => 1, 'stream_state' => 2), 'down', true),
-	);
-
-	$input = array();
-
-	foreach ($cases as $name => $case) {
-		$input[$name] = array($case[0], $case[1]);
-	}
-
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/StreamAvailabilityProbe.php', array(json_encode($input)));
-
-	foreach ($cases as $name => $case) {
-		expect($result[$name])->toBe(array($case[2], $case[3]), $name);
-	}
+	expect(stream_availability_probe()['cases'])->toBe([
+		'and silent'      => ['down', true],
+		'and receiving'   => ['up',   false],
+		'and unknown'     => ['up',   false],
+		'and check down'  => ['down', false],
+		'or receiving'    => ['up',   false],
+		'or silent'       => ['down', false],
+		'or check up'     => ['up',   false],
+		'none silent'     => ['up',   false],
+		'columns missing' => ['up',   false],
+		'stream device'   => ['up',   false],
+		'ping and silent' => ['down', true],
+	]);
 });
 
-test('update_host_status() applies the Stream Availability and records why the Stream data made it down', function () {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php');
-	$start  = strpos($source, 'function update_host_status(');
-	$body   = substr($source, $start, 4000);
+test('update_host_status() downs an And Device after the Ping Failure Count while its Stream data is silent, and recovers it', function () {
+	$reason = 'No Stream data has arrived within the Stream timeout';
+	$flows  = stream_availability_probe()['flows'];
 
-	expect($body)->toContain('= host_stream_availability($status, $host);');
-	expect(strpos($body, 'host_stream_availability'))->toBeLessThan(strpos($body, 'if ($status == HOST_DOWN)'));
-	expect($body)->toContain("\$host['status_last_error'] = \$stream_error;");
+	// [status, status_event_count, failed_polls, status_last_error]
+	expect($flows['and'])->toBe([
+		[3, 1, 1, $reason],
+		[1, 0, 2, $reason],
+		[2, 1, 2, $reason],
+		[3, 0, 2, $reason],
+	]);
+
+	expect(array_values(preg_grep('/HOST EVENT/', $flows['and_log'])))->toBe([
+		'Device[5] ERROR: HOST EVENT: Device is DOWN Message: ' . $reason,
+		'Device[5] NOTICE: HOST EVENT: Device Returned FROM DOWN State: ',
+	]);
+});
+
+test('update_host_status() keeps an Or Device up while its Stream data arrives, and leaves Stream Devices alone', function () {
+	$flows = stream_availability_probe()['flows'];
+
+	expect($flows['or'])->toBe([
+		[3, 0, 0, ''],
+		[3, 1, 1, 'ICMP Ping Success'],
+	]);
+
+	expect($flows['stream_device'])->toBe([[3, 0, 0, '']]);
+});
+
+test('the upgrade adds the Stream Availability columns after availability_method', function () {
+	expect(stream_availability_probe()['columns'])->toBe([
+		'host.stream_availability after availability_method',
+		'host.stream_state after stream_availability',
+	]);
 });

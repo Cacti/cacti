@@ -2384,7 +2384,10 @@ function clog_search_matches(string $filter, string $line, bool $include): bool 
  * own check passes is down while its Stream data is silent; with Or, a Device
  * whose own check fails is up while its Stream data arrives.  A Stream state
  * that is not known yet changes nothing, and Stream Devices, whose status
- * comes from their Stream data alone, are left as they are.
+ * comes from their Stream data alone, are left as they are.  Only the
+ * recorded status changes: cmd.php and spine still collect from a Device
+ * whose own check passes and skip one whose own check fails, so an And Device
+ * whose Stream data stopped keeps its SNMP and script data sources.
  *
  * @param int   $status HOST_UP or HOST_DOWN, from the Device's own check
  * @param array $host   The Device, with availability_method,

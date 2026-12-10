@@ -1,0 +1,1 @@
+Combine a polled Device's own availability check with its Stream data: the host columns stream_availability (None, And, Or) and stream_state (Unknown, Receiving, Silent), which the Data Streams plugin sets, make update_host_status() mark a Device down while its Stream data is silent (And), or up while it arrives although its own check fails (Or)
