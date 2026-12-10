@@ -265,9 +265,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 			return $cnn_id;
 		} catch (PDOException $e) {
-			if (!isset($config['DATABASE_ERROR'])) {
-				$config['DATABASE_ERROR'] = [];
-			}
+			$config['DATABASE_ERROR'] ??= [];
 
 			$config['DATABASE_ERROR'][] = [
 				'Code'  => $e->getCode(),
@@ -601,9 +599,7 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 
 	$database_total_queries++;
 
-	if (!isset($database_log)) {
-		$database_log = false;
-	}
+	$database_log ??= false;
 
 	// check for a connection being passed, if not use legacy behavior
 	if (!is_object($db_conn)) {
@@ -1608,13 +1604,9 @@ function db_connection_cache_key(mixed $db_conn) : string {
 	}
 
 	if (is_object($db_conn)) {
-		if ($connection_ids === null) {
-			$connection_ids = new WeakMap();
-		}
+		$connection_ids ??= new WeakMap();
 
-		if (!isset($connection_ids[$db_conn])) {
-			$connection_ids[$db_conn] = ++$next_id;
-		}
+		$connection_ids[$db_conn] ??= ++$next_id;
 
 		return 'object:' . $connection_ids[$db_conn];
 	}

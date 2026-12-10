@@ -1450,9 +1450,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 		return false;
 	}
 
-	if ($rra_base === null) {
-		$rra_base = defined('CACTI_PATH_RRA') ? (string) CACTI_PATH_RRA : '';
-	}
+	$rra_base ??= defined('CACTI_PATH_RRA') ? (string) CACTI_PATH_RRA : '';
 
 	// When the RRA base cannot be resolved (e.g. remote/proxy storage), the
 	// syntactic traversal/NUL checks above are all that apply.
@@ -1934,9 +1932,7 @@ function rrdtool_parse_fetch_output(string $output, int $normalized_end_time, bo
 			continue;
 		}
 
-		if (!isset($fetch_array['timestamp']['start_time'])) {
-			$fetch_array['timestamp']['start_time'] = $timestamp;
-		}
+		$fetch_array['timestamp']['start_time'] ??= $timestamp;
 
 		foreach ($data as $index => $number) {
 			if (cacti_strtolower($number) == 'nan' || cacti_strtolower($number) == '-nan') {

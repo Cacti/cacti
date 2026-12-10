@@ -2332,9 +2332,7 @@ function html_graph_tabs_right() : void {
 			$tabs_right[$i]['selected'] = true;
 		}
 
-		if (!isset($tabs_right[$i]['selected'])) {
-			$tabs_right[$i]['selected'] = false;
-		}
+		$tabs_right[$i]['selected'] ??= false;
 
 		$i++;
 	}

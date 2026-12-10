@@ -898,9 +898,7 @@ function data_query_to_xml(int $data_query_id) : string {
 
 function resolve_dependencies(string $type, int $id, array $dep_array) : array {
 	// make sure we define our variables
-	if (!isset($dep_array[$type])) {
-		$dep_array[$type] = [];
-	}
+	$dep_array[$type] ??= [];
 
 	switch ($type) {
 		case 'graph_template':
