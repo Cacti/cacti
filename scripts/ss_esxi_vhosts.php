@@ -41,7 +41,7 @@ function ss_esxi_vhosts(int $device_id) : string {
 	$array  = cacti_snmp_walk($hostname, $community, $oids['vh_state'], 1, '','', '','', '', '', $port, $timeout, 2, 20, SNMP_POLLER);
 
 	if (cacti_sizeof($array)) {
-		foreach ($array as $key => $value) {
+		foreach ($array as $value) {
 			if (cacti_strtolower(trim($value['value'])) == 'powered on' || cacti_strtolower(trim($value['value'])) == 'poweredon') {
 				$vh_state++;
 			}
@@ -51,7 +51,7 @@ function ss_esxi_vhosts(int $device_id) : string {
 	$array  = cacti_snmp_walk($hostname, $community, $oids['vh_tools'], 1, '', '', '', '', '', '', $port, $timeout, 2, 20, SNMP_POLLER);
 
 	if (cacti_sizeof($array)) {
-		foreach ($array as $key => $value) {
+		foreach ($array as $value) {
 			if (str_contains($value['value'], 'not installed')) {
 				$vh_tools_ninst++;
 			} elseif (str_contains($value['value'], 'not running')) {

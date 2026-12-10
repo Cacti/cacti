@@ -41,7 +41,7 @@ function ss_multicpu_avg(int $device_id) : string {
 	$load = 0;
 
 	if (cacti_sizeof($array)) {
-		foreach ($array as $key=>$value) {
+		foreach ($array as $value) {
 			$load += $value['value'];
 		}
 	} else {

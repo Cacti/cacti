@@ -1317,7 +1317,7 @@ function reportNetworkStatus(int $network_id, array $old_devices) : bool {
 function populateDeviceIndex(array &$ids, bool $is_new, array $devices) : void {
 	$field = ($is_new ? 'new' : 'old');
 
-	foreach ($devices as $index => $device) {
+	foreach ($devices as $device) {
 		$id = $device['ip'];
 
 		if (!isset($ids[$id])) {
