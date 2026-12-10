@@ -243,7 +243,7 @@ function layouts_manage() : void {
 			$summary  = $document !== false ? filter_layouts_document_url($document) : '';
 
 			if ($summary != '') {
-				$sep      = (strpos($summary, '?') !== false) ? '&' : '?';
+				$sep      = (str_contains($summary, '?')) ? '&' : '?';
 				$edit_url = $summary . $sep . 'filter_layout=' . $layout['id'];
 			} else {
 				$edit_url = '';

@@ -975,7 +975,7 @@ class CactiTableFilter {
 					continue;
 				}
 
-				$sep   = (strpos($url, '?') !== false) ? '&' : '?';
+				$sep   = (str_contains($url, '?')) ? '&' : '?';
 				$nav   = $url . $sep . 'filter_layout=' . $layout['id'];
 				$label = $layout['name'] . ($layout['user_id'] == 0 ? ' (' . __('Global') . ')' : '');
 
@@ -1915,7 +1915,7 @@ function filter_layouts_handle_request() : void {
 			} else {
 				$document = filter_layouts_decode($row['data']);
 				$nav      = $document !== false ? filter_layouts_document_url($document) : '';
-				$sep      = (strpos($nav, '?') !== false) ? '&' : '?';
+				$sep      = (str_contains($nav, '?')) ? '&' : '?';
 
 				$result = [
 					'ok'   => true,

@@ -739,7 +739,7 @@ function form_save() : void {
 
 		foreach ($_POST as $var => $val) {
 			if (preg_match('/^[section]/i', $var)) {
-				if (substr($var, 0, 7) == 'section') {
+				if (str_starts_with($var, 'section')) {
 					db_execute_prepared('REPLACE INTO user_auth_realm
 						(user_id, realm_id)
 						VALUES (?, ?)',

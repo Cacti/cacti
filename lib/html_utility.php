@@ -1575,7 +1575,7 @@ function get_order_string_page(bool $increment = true) : string {
 function cacti_redirect_host_key(string $host) : string {
 	$address = $host;
 
-	if (strlen($host) > 2 && $host[0] === '[' && substr($host, -1) === ']') {
+	if (strlen($host) > 2 && $host[0] === '[' && str_ends_with($host, ']')) {
 		$address = substr($host, 1, -1);
 	}
 
@@ -1622,7 +1622,7 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 	}
 
 	// reject protocol-relative URLs
-	if (strpos($url, '//') === 0) {
+	if (str_starts_with($url, '//')) {
 		return $default;
 	}
 
@@ -1749,7 +1749,7 @@ function cacti_force_https_host() : string {
 	 * until the first linked graph report is rendered, see the same check in
 	 * lib/reports.php; parse_url() cannot extract a host without a scheme, so
 	 * add one for parsing purposes only. */
-	$parseable = (substr($base, 0, 4) === 'http') ? $base : 'http://' . $base;
+	$parseable = (str_starts_with($base, 'http')) ? $base : 'http://' . $base;
 
 	$host = parse_url($parseable, PHP_URL_HOST);
 	$port = parse_url($parseable, PHP_URL_PORT);
@@ -1760,7 +1760,7 @@ function cacti_force_https_host() : string {
 
 	/* bracket a literal IPv6 host before appending a port so the two remain
 	 * unambiguous when cacti_build_https_redirect_url() splits them back apart */
-	if (strpos($host, ':') !== false) {
+	if (str_contains($host, ':')) {
 		$host = '[' . $host . ']';
 	}
 

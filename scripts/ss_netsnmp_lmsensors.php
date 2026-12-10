@@ -247,7 +247,7 @@ function ss_netsnmp_lmsensors(int $host_id = 0, string $sensor_type = '', string
 		if ((count($snmp_array) === 0) ||
 			(array_key_exists('oid', $snmp_array[0]) === false) ||
 			(array_key_exists('value', $snmp_array[0]) === false) ||
-			(substr($snmp_array[0]['value'],0,16) == 'No Such Instance') ||
+			(str_starts_with($snmp_array[0]['value'],'No Such Instance')) ||
 			(is_numeric($snmp_array[0]['value']) === false) ||
 			(trim((string) $snmp_array[0]['value']) == '')) {
 			if (is_device_debug_enabled($host_id) || read_config_option('spine_log_level') == 2) {
@@ -312,7 +312,7 @@ function ss_netsnmp_lmsensors(int $host_id = 0, string $sensor_type = '', string
 						//
 						// snmp response should contain the sensor name
 						//
-						if ((substr($scratch, 0, 16) == 'No Such Instance') || ($scratch == '')) {
+						if ((str_starts_with($scratch, 'No Such Instance')) || ($scratch == '')) {
 							//
 							// sensor name unknown, so call it 'sensor N'
 							//
@@ -356,7 +356,7 @@ function ss_netsnmp_lmsensors(int $host_id = 0, string $sensor_type = '', string
 						//
 						// if no useful data was returned, null the results
 						//
-						if ((substr($scratch, 0, 16) == 'No Such Instance') || (is_numeric($scratch) === false) || ($scratch === '')) {
+						if ((str_starts_with($scratch, 'No Such Instance')) || (is_numeric($scratch) === false) || ($scratch === '')) {
 							$sensor['reading'] = '';
 
 							break;

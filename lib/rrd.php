@@ -1441,7 +1441,7 @@ function rrdtool_function_interface_speed(array $data_local) : string {
  * @return bool True when the path is safe to use.
  */
 function rrd_check_path(string $path, ?string $rra_base = null) : bool {
-	if ($path === '' || strpos($path, "\0") !== false) {
+	if ($path === '' || str_contains($path, "\0")) {
 		return false;
 	}
 
@@ -1489,7 +1489,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 
 			if ($parent === $dir) {
 				// reached the root without an existing ancestor
-				$real = (strpos($path, DIRECTORY_SEPARATOR) === 0) ? $path : false;
+				$real = (str_starts_with($path, DIRECTORY_SEPARATOR)) ? $path : false;
 
 				break;
 			}
@@ -1504,7 +1504,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 
 	$base = rtrim($base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
 
-	return strncmp($real . DIRECTORY_SEPARATOR, $base, strlen($base)) === 0;
+	return str_starts_with($real . DIRECTORY_SEPARATOR, $base);
 }
 
 function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $rrdtool_pipe = null) : mixed {

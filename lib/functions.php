@@ -3544,7 +3544,7 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 		if ($quote === '' && $stack[$top]['kind'] !== 'top' &&
 			($ch === '(' || $ch === '#' || $ch === '<' || $ch === '>' ||
 				preg_match('/\Gcase(?=\s|$)/', $template, $unused, 0, $i) &&
-				($i === 0 || strpos(" \t\r\n;|&(", $template[$i - 1]) !== false))) {
+				($i === 0 || str_contains(" \t\r\n;|&(", $template[$i - 1])))) {
 			return '';
 		}
 
@@ -3977,7 +3977,7 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
  * @return bool True when the path resolves inside the RRA directory
  */
 function data_source_path_within_rra(string $path) : bool {
-	if ($path === '' || strpos($path, "\0") !== false) {
+	if ($path === '' || str_contains($path, "\0")) {
 		return false;
 	}
 
@@ -7276,7 +7276,7 @@ function add_email_details(array $emails, bool &$result, callable $addFunc) : st
 			/* Sendmail accepts a bare local address (e.g. "root") and appends
 			 * the local host itself. Symfony's Address requires a domain, so
 			 * qualify the address the same way rather than rejecting it. */
-			if (strpos($address, '@') === false) {
+			if (!str_contains($address, '@')) {
 				$host    = gethostname();
 				$address = $address . '@' . ($host !== false ? $host : 'localhost');
 			}
@@ -11166,9 +11166,9 @@ function cacti_normalize_windows_path(mixed $path) : string {
 	 * preserved for UNC share comparison; then strip bare \\?\ which only
 	 * wraps drive-letter paths for filesystem APIs.
 	 */
-	if (strpos($lower, '\\\\?\\unc\\') === 0) {
+	if (str_starts_with($lower, '\\\\?\\unc\\')) {
 		$lower = '\\\\' . substr($lower, 8);
-	} elseif (strpos($lower, '\\\\?\\') === 0) {
+	} elseif (str_starts_with($lower, '\\\\?\\')) {
 		$lower = substr($lower, 4);
 	}
 
@@ -11209,7 +11209,7 @@ function cacti_path_is_within(string $candidate, string $base, ?bool $windows = 
 		$base_resolved = cacti_normalize_windows_path($base_resolved);
 	}
 
-	return strpos($resolved, $base_resolved . '/') === 0 || $resolved === $base_resolved;
+	return str_starts_with($resolved, $base_resolved . '/') || $resolved === $base_resolved;
 }
 
 /**
@@ -11227,7 +11227,7 @@ function cacti_path_is_within(string $candidate, string $base, ?bool $windows = 
  * @return mixed The validated absolute path, or false when invalid
  */
 function validate_relative_path_within(mixed $path, string $base_dir) : mixed {
-	if (!is_string($path) || $path === '' || strpos($path, "\0") !== false) {
+	if (!is_string($path) || $path === '' || str_contains($path, "\0")) {
 		return false;
 	}
 

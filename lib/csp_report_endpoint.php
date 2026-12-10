@@ -87,7 +87,7 @@ function csp_report_sanitize_field($v): string {
 function csp_report_validate_payload(array $headers, $body, $maxBytes) {
 	$ct = isset($headers['CONTENT_TYPE']) ? strtolower(trim($headers['CONTENT_TYPE'])) : '';
 
-	if (strpos($ct, 'application/csp-report') !== 0 && strpos($ct, 'application/json') !== 0) {
+	if (!str_starts_with($ct, 'application/csp-report') && !str_starts_with($ct, 'application/json')) {
 		return ['ok' => false, 'reason' => 'Unsupported Content-Type', 'summary' => ''];
 	}
 

@@ -1824,7 +1824,7 @@ function aggregate_make_sql_where(string $sql_where, array $items, string $field
 		foreach ($items as $i) {
 			$i = trim($i);
 
-			while (substr($i, 0, 1) == '(') {
+			while (str_starts_with($i, '(')) {
 				$indentation++;
 				$termcount = 0;
 				$sql_where .= '(';
@@ -1852,7 +1852,7 @@ function aggregate_make_sql_where(string $sql_where, array $items, string $field
 			}
 
 			if ($end != '') {
-				while (substr($end, 0, 1) == ')') {
+				while (str_starts_with($end, ')')) {
 					$indentation--;
 					$termcount = 0;
 					$sql_where .= ')';

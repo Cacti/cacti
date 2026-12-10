@@ -635,7 +635,7 @@ function rrdcheck_tune_rrdfile(string $file, string $spec, int $local_data_id, b
 		$failed = ($output === false || trim((string) $output) !== '');
 	} else {
 		$output = rrdcheck_rrdtool_execute(['tune', $file, $spec], $pipes);
-		$failed = ($output === null || $output === false || strpos((string) $output, 'ERROR') !== false || strpos((string) $output, 'OK') === false);
+		$failed = ($output === null || $output === false || str_contains((string) $output, 'ERROR') || !str_contains((string) $output, 'OK'));
 	}
 
 	if ($failed) {

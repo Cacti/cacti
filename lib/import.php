@@ -864,7 +864,7 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 		$name            = $f['name'];
 		$normalized_name = str_replace('\\', '/', $name);
 
-		if (strpos($name, chr(0)) !== false || preg_match('#(^|/)\.\.(/|$)#', $normalized_name)) {
+		if (str_contains($name, chr(0)) || preg_match('#(^|/)\.\.(/|$)#', $normalized_name)) {
 			cacti_log("WARNING: Skipping file with path traversal attempt: $name", false, 'IMPORT');
 			$filestatus[$name] = __('rejected');
 
@@ -908,9 +908,9 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 
 			$normalized_resolved = rtrim(str_replace('\\', '/', $resolved_dir), '/');
 			$in_scripts          = $normalized_scripts !== false
-				&& ($normalized_resolved === $normalized_scripts || strpos($normalized_resolved, $normalized_scripts . '/') === 0);
+				&& ($normalized_resolved === $normalized_scripts || str_starts_with($normalized_resolved, $normalized_scripts . '/'));
 			$in_resource         = $normalized_resource !== false
-				&& ($normalized_resolved === $normalized_resource || strpos($normalized_resolved, $normalized_resource . '/') === 0);
+				&& ($normalized_resolved === $normalized_resource || str_starts_with($normalized_resolved, $normalized_resource . '/'));
 
 			if (!$in_scripts && !$in_resource) {
 				cacti_log('FATAL: Package file destination outside allowed boundaries: ' . $name, true, 'IMPORT');
@@ -1909,7 +1909,7 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 		$path_norm    = str_replace('\\', '/', $path);
 
 		$lexically_contained = ($base_norm !== false
-			&& strpos($path_norm, $base_norm . '/') === 0
+			&& str_starts_with($path_norm, $base_norm . '/')
 			&& !str_contains($path_norm, '/../')
 			&& !str_ends_with($path_norm, '/..'));
 
@@ -1919,7 +1919,7 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 			// Candidate is lexically inside the tree; canonicalize now to catch symlink escapes.
 			$resolved = realpath($path);
 
-			if ($resolved === false || strpos(str_replace('\\', '/', $resolved) . '/', $base_norm . '/') !== 0) {
+			if ($resolved === false || !str_starts_with(str_replace('\\', '/', $resolved) . '/', $base_norm . '/')) {
 				$files[$path] = 'missing';
 			} elseif (!is_readable($resolved)) {
 				$files[$path] = 'notreadable';

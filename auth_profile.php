@@ -420,7 +420,7 @@ function settings() : bool {
 
 	$referer = validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'graph_view.php');
 
-	if (strpos($referer, 'auth_profile.php') === false) {
+	if (!str_contains($referer, 'auth_profile.php')) {
 		$timespan_sel_pos = strpos($referer, '&predefined_timespan');
 
 		if ($timespan_sel_pos !== false) {
