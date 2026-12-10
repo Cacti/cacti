@@ -475,7 +475,7 @@ function api_scheduler_is_time_to_start(array $schedule, string $table = 'automa
 			$start       = strtotime($schedule['start_at']);
 			$next        = strtotime($schedule['next_start']);
 			$days        = array_values(array_unique(array_filter(
-				array_map('intval', explode(',', (string) $schedule['day_of_week'])),
+				array_map(intval(...), explode(',', (string) $schedule['day_of_week'])),
 				static fn (int $d) : bool => $d >= 1 && $d <= 7
 			)));
 

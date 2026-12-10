@@ -135,13 +135,13 @@ function draw_color_template_items_list(array $item_list, string $filename, stri
 
 			print '<td>';
 
-			if ($disable_controls == false) {
+			if ($disable_controls === false) {
 				print "<a class='linkEditMain' href='" . htmle($filename . '?action=item_edit&color_template_item_id=' . $item['color_template_item_id'] . "&$url_data") . "'>";
 			}
 
 			print __('Item # %d', $i);
 
-			if ($disable_controls == false) {
+			if ($disable_controls === false) {
 				print '</a>';
 			}
 
@@ -151,7 +151,7 @@ function draw_color_template_items_list(array $item_list, string $filename, stri
 
 			print '<td>' . htmle($item['hex'] ?? '') . "</td>\n";
 
-			if ($disable_controls == false) {
+			if ($disable_controls === false) {
 				print "<td class='right nowrap'>";
 
 				if (read_config_option('drag_and_drop') == '') {

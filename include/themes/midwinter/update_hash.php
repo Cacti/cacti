@@ -45,9 +45,8 @@ function file_hash(array $match) : string {
 	$md5File = dirname($cssFile) . '/' . $match[2];
 	$md5Real = realpath($md5File);
 	$md5Hash = md5_file($md5File);
-	$result  = $match[1] . $match[2] . '?' . $md5Hash . $match[4];
 
-	return $result;
+	return $match[1] . $match[2] . '?' . $md5Hash . $match[4];
 }
 
 function file_update(string $cssFile) : void {

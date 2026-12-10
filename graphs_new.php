@@ -637,9 +637,9 @@ function graphs() : void {
 		// create a row for each graph template associated with the host template
 		if (cacti_sizeof($graph_templates)) {
 			foreach ($graph_templates as $graph_template) {
-				$query_row = $graph_template['graph_template_id'];
+				$query_row = (int) $graph_template['graph_template_id'];
 
-				print "<tr id='gt_line$query_row' style='display:table-row' class='selectable " . (($i % 2 == 0) ? 'odd' : 'even') . "'>";
+				print "<tr id='gt_line$query_row' style='display:table-row' class='selectable " . (($i % 2 === 0) ? 'odd' : 'even') . "'>";
 
 				$i++;
 
@@ -1013,7 +1013,7 @@ function graphs() : void {
 		}
 	}
 
-	if ($script != '') {
+	if ($script !== '') {
 		$script .= "$(function() {
 			$('[id^=\'reload\']').click(function(data) {
 				$(this).addClass('fa-spin');

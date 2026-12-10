@@ -110,7 +110,7 @@ function boost_array_orderby() : array {
 
 	$args[] = &$data;
 
-	call_user_func_array('array_multisort', $args);
+	call_user_func_array(array_multisort(...), $args);
 
 	return array_pop($args);
 }
@@ -1408,7 +1408,7 @@ function boost_get_arch_table_names(mixed $latest_table = '') : mixed {
 		);
 
 		if (is_array($tableNames)) {
-			$tableNames = array_filter($tableNames, 'boost_is_valid_archive_table');
+			$tableNames = array_filter($tableNames, boost_is_valid_archive_table(...));
 		} else {
 			$tableNames = [];
 		}
@@ -2629,7 +2629,7 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 	}
 
 	if ($valid_entry) {
-		if ($rrd_update_template != '') {
+		if ($rrd_update_template !== '') {
 			boost_debug("update $rrd_path $update_options --template $rrd_update_template $rrd_update_values");
 
 			$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
@@ -2704,7 +2704,7 @@ function boost_poller_bottom() : void {
 		boost_update_snmp_statistics();
 
 		$boost_log     = read_config_option('path_boost_log');
-		$boost_debug   = read_config_option('boost_debug_enabled') == 'on' ? true : false;
+		$boost_debug   = read_config_option('boost_debug_enabled') == 'on';
 		$boost_logdir  = dirname($boost_log);
 
 		if ($boost_debug && $boost_log != '') {

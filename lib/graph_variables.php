@@ -385,7 +385,7 @@ function cacti_stats_calc(array $array, int $ptile = 95) : array {
 	$average  = $sum / $elements;
 	$var      = 'p' . $ptile . 'n';
 
-	if ($var == 'p95n') {
+	if ($var === 'p95n') {
 		$var = '';
 	}
 
@@ -416,7 +416,7 @@ function cacti_stats_calc(array $array, int $ptile = 95) : array {
 		'stddev'   => sqrt($rsquared / $elements)
 	];
 
-	if ($var != '') {
+	if ($var !== '') {
 		$results[$var] = $array[$ptile_index] ?? 0;
 	}
 
@@ -584,18 +584,6 @@ function variable_nth_percentile(array &$regexp_match_array, array &$graph, arra
 				break;
 			case 'total':
 			case 'all_max_current':
-				if (cacti_sizeof($local_data_array)) {
-					$nth_cache = nth_percentile($local_data_array, $graph_start, $graph_end, $percentile, $resolution);
-				}
-
-				break;
-			case 'total_peak':
-			case 'all_max_peak':
-				if (cacti_sizeof($local_data_array)) {
-					$nth_cache = nth_percentile($local_data_array, $graph_start, $graph_end, $percentile, $resolution, true);
-				}
-
-				break;
 			case 'aggregate':
 			case 'aggregate_sum':
 				if (cacti_sizeof($local_data_array)) {
@@ -603,6 +591,8 @@ function variable_nth_percentile(array &$regexp_match_array, array &$graph, arra
 				}
 
 				break;
+			case 'total_peak':
+			case 'all_max_peak':
 			case 'aggregate_peak':
 			case 'aggregate_max':
 			case 'aggregate_sum_peak':

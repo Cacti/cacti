@@ -75,15 +75,15 @@ function rrdcheck_display_problems() : void {
 	$secsback = grv('age');
 
 	if (grv('age') == 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'test_date >= ?';
+		$sql_where .= 'WHERE test_date >= ?';
 		$sql_params[] = date('Y-m-d H:i:s', time() - (7200));
 	} else {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'test_date <= ?';
+		$sql_where .= 'WHERE test_date <= ?';
 		$sql_params[] = date('Y-m-d H:i:s', (time() - $secsback));
 	}
 
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') .
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') .
 			'(message LIKE ? OR h.description LIKE ? OR dtd.name_cache LIKE ? OR dtd.local_data_id LIKE ?)';
 
 		$sql_params[] = '%' . grv('filter') . '%';

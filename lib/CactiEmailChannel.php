@@ -32,7 +32,7 @@ final class CactiEmailChannel implements ChannelInterface {
 
 	public function __construct(?callable $mailer = null) {
 		if ($mailer === null) {
-			$mailer = static fn (...$arguments) : string => (string) call_user_func_array('mailer', $arguments);
+			$mailer = static fn (...$arguments) : string => (string) call_user_func_array(mailer(...), $arguments);
 		}
 
 		$this->mailer = Closure::fromCallable($mailer);

@@ -1057,17 +1057,6 @@ function update_show_current() : void {
 	if (grv('filter') != '') {
 		switch(grv('state')) {
 			case 8:
-				$sql_where = 'WHERE (
-					pi.description LIKE ' . '?' . ' OR
-					pi.author LIKE ' . '?' . ' OR
-					pa.plugin LIKE ' . '?' . ' OR
-					pa.webpage LIKE ' . '?' . ' OR
-					pa.description LIKE ' . '?' . ' OR
-					pa.author LIKE ' . '?' . ' OR
-					pi.plugin LIKE ' . '?' .
-				')';
-
-				break;
 			case 6:
 				$sql_where = 'WHERE (
 					pi.description LIKE ' . '?' . ' OR
