@@ -89,8 +89,6 @@ final class TypedSettingsFilePDO extends FakeMySQLPDO {
 /**
  * Plugin config_insert hook used when CACTI_TYPED_SETTINGS_EXTRA_SCHEMA=1 to
  * exercise every remaining value_type variant and plugin fallback over HTTP.
- *
- * @return void
  */
 function cacti_test_typed_settings_config_insert() : void {
 	global $settings_user;
@@ -171,8 +169,6 @@ function cacti_test_typed_settings_config_insert() : void {
  *
  * @param string $root   Cacti repository root directory.
  * @param string $dbPath Path to the SQLite database file.
- *
- * @return void
  */
 function cacti_test_wire_sqlite_sessions(string $root, string $dbPath) : void {
 	global $database_sessions;

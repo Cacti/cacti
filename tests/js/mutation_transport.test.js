@@ -15,7 +15,7 @@ const actions = JSON.parse(source.slice(start, end).match(/var actions = (\{[\s\
 for (const [file, names] of Object.entries(actions)) {
 	test(`${file} browser transport matches its server-side guard`, () => {
 		const php = fs.readFileSync(path.join(root, file), 'utf8');
-		const guard = php.match(/if \(in_array\(grv\('action'\), \[([\s\S]*?)\], true\)\) \{\s*csrf_require_post\(\);/);
+		const guard = php.match(/if \(in_array\(grv\('action'\), \[([^\]]*)\], true\)\) \{\s*csrf_require_post\(\);/);
 		assert.ok(guard, file);
 		const serverActions = Array.from(guard[1].matchAll(/'([^']+)'/g), match => match[1]);
 		assert.deepEqual(names, serverActions);

@@ -1264,14 +1264,14 @@ function poller_replicate_check() : void {
 		$sync_interval = 7200;
 	}
 
-	$pollers = db_fetch_assoc("SELECT id
+	$pollers = db_fetch_assoc_prepared("SELECT id
 		FROM poller
 		WHERE id > 1
 		AND dbhost NOT IN ('localhost', '127.0.0.1', '')
 		AND disabled = ''
 		AND sync_interval != 0
 		AND (last_sync = '0000-00-00 00:00:00' OR requires_sync = 'on'
-		OR (UNIX_TIMESTAMP()-UNIX_TIMESTAMP(last_sync) >= IFNULL(sync_interval, $sync_interval)))");
+		OR (UNIX_TIMESTAMP()-UNIX_TIMESTAMP(last_sync) >= IFNULL(sync_interval, ?)))", [$sync_interval]);
 
 	if (cacti_sizeof($pollers)) {
 		foreach ($pollers as $poller) {
@@ -1600,8 +1600,6 @@ function spikekill_poller_bottom() : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -1610,8 +1608,6 @@ function display_version() : void {
 
 /**
  * display_help - displays useful help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

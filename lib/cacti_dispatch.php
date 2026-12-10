@@ -43,8 +43,6 @@
  *
  * @param array  $actions Action table (see shape above).
  * @param string $default Action name to use when the request has none.
- *
- * @return void
  */
 function cacti_dispatch(array $actions, string $default = ''): void {
 	$action  = get_nfilter_request_var('action');

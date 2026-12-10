@@ -450,8 +450,6 @@ function csrf_error_callback() : void {
  * State-changing actions reached through a direct action= URL must arrive by
  * POST so they cannot be triggered cross-site with a GET (for example an <img>
  * tag). Reject invalid POST tokens before the action can change state.
- *
- * @return void
  */
 function csrf_require_post() : void {
 	if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {

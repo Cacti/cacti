@@ -31,8 +31,6 @@
 
 /**
  * Allocates an ephemeral local TCP port.
- *
- * @return int
  */
 function html_graph_e2e_pick_port() : int {
 	$sock = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
@@ -108,8 +106,6 @@ function html_graph_e2e_start_server(string $dsstats_enable = 'on') : array {
  * Terminates a running PHP built-in server cleanly.
  *
  * @param array{proc: resource, port: int} $server Server handle.
- *
- * @return void
  */
 function html_graph_e2e_stop_server(array $server) : void {
 	$proc = $server['proc'] ?? null;

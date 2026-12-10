@@ -319,8 +319,6 @@ test('batched identity matching preserves database collation and overrides', fun
  * from cacti.sql.
  *
  * @param callable $callback The assertions to run against the mixed-collation schema.
- *
- * @return void
  */
 function with_mixed_collations(callable $callback) : void {
 	try {

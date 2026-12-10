@@ -24,8 +24,6 @@
 
 /**
  * Processes the tree settings for the current user.
- *
- * @return void
  */
 function process_tree_settings() : void {
 	global $current_user;
@@ -56,8 +54,6 @@ function process_tree_settings() : void {
  * @param string $form_name             The name attribute for the <select> element.
  * @param string $selected_tree_item_id The ID of the tree item to be selected by default.
  * @param int    $tier                  The current tier level in the tree. Default is 0.
- *
- * @return void
  */
 function grow_dropdown_tree(int $tree_id, mixed $parent = 0, string $form_name = '', string $selected_tree_item_id = '', int $tier = 0) : void {
 	$tier++;
@@ -103,8 +99,6 @@ function grow_dropdown_tree(int $tree_id, mixed $parent = 0, string $form_name =
 
 /**
  * Generates and displays the DHTML trees
- *
- * @return void
  */
 function grow_dhtml_trees() : void {
 	include_once(CACTI_PATH_LIBRARY . '/data_query.php');
@@ -1245,8 +1239,6 @@ function draw_tree_filter(bool $render = false) : void {
  * @param int    $tree_id         The ID of the tree to generate the right pane for.
  * @param int    $leaf_id         The ID of the leaf to generate the right pane for.
  * @param string $host_group_data The host group data string, which can include graph template IDs, data query IDs, and data query indexes.
- *
- * @return void
  */
 function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_data) : void {
 	global $current_user, $graphs_per_page, $graph_timeshifts;
@@ -1908,8 +1900,6 @@ function get_host_graph_list(int $host_id, string $graph_template_id, int $data_
  * Retrieves a list of tree branches that match a search string and returns
  * them as a JSON object to the page for filtering the tree list by matching
  * branch object.
- *
- * @return void
  */
 function get_matching_nodes() : void {
 	$my_matches = [];
@@ -2086,6 +2076,15 @@ function html_tree_get_node() : void {
 				}
 			}
 		}
+	}
+
+	// api_tree_get_main() prints the tree name for the root node before any
+	// per-user filter, and its item filter is skipped for a user with no
+	// allowed trees, so check the resolved tree here
+	if ($tree_id > 0 && !is_tree_allowed($tree_id)) {
+		header('Location: permission_denied.php');
+
+		exit;
 	}
 
 	api_tree_get_main($tree_id, $parent);

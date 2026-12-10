@@ -373,4 +373,20 @@ boost_probe_assert(boost_rrdtool_function_update(7, $rrd_path, '', $values, $pro
 boost_probe_expect_single_update('boost_rrdtool_function_update()', '');
 $passed[] = 'untemplated-update';
 
+// The poller's global declarations and its signal handler dropped the retired
+// GET_LOCK() state. Run both unchanged: the declarations at file scope, and the
+// handler with a signal it ignores, which returns instead of exiting.
+require cacti_fixture_source_region($root . '/poller_boost.php', '/^(global \$child, \$run_id, \$next_run_time, \$archive_table;\n)/m', '');
+
+foreach (['SIGHUP' => 1, 'SIGINT' => 2, 'SIGTERM' => 15] as $signal => $number) {
+	if (!defined($signal)) {
+		define($signal, $number);
+	}
+}
+
+cacti_fixture_source_function($root . '/poller_boost.php', 'sig_handler', '');
+sig_handler(SIGHUP);
+boost_probe_assert(!isset($current_lock), 'poller_boost.php must no longer declare the retired lock state');
+$passed[] = 'signal-handler';
+
 print json_encode(['passed' => $passed], JSON_THROW_ON_ERROR) . "\n";
