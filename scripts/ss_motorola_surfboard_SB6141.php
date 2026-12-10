@@ -123,7 +123,7 @@ function ss_motorola_surfboard_SB6141_strip(string $text) : string {
 	$space    = '[\s\x{1c}-\x{1f}\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}]+';
 	$stripped = preg_replace('/^' . $space . '|' . $space . '$/u', '', $text);
 
-	return ($stripped === null ? trim($text) : $stripped);
+	return ($stripped ?? trim($text));
 }
 
 /**

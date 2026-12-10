@@ -257,7 +257,7 @@ function manager_edit() : void {
 			draw_edit_form(
 				[
 					'config' => ['no_form_tag' => true],
-					'fields' => inject_form_variables($fields_manager_edit, (isset($manager) ? $manager : []))
+					'fields' => inject_form_variables($fields_manager_edit, ($manager ?? []))
 				]
 			);
 

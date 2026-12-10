@@ -211,7 +211,7 @@ function form_save() : void {
 			}
 		}
 
-		header('Location: color_templates.php?action=template_edit&color_template_id=' . ($color_template_id === null ? gfrv('color_template_id') : $color_template_id));
+		header('Location: color_templates.php?action=template_edit&color_template_id=' . ($color_template_id ?? gfrv('color_template_id')));
 	} elseif (isrv('save_component_item')) {
 		// ================= input validation =================
 		gfrv('color_template_id');
@@ -249,7 +249,7 @@ function form_save() : void {
 		}
 
 		if (is_error_message()) {
-			header('Location: color_templates.php?action=item_edit&color_template_item_id=' . ($color_template_item_id === null ? gnrv('color_template_item_id') : $color_template_item_id) . '&color_template_id=' . gnrv('color_template_id'));
+			header('Location: color_templates.php?action=item_edit&color_template_item_id=' . ($color_template_item_id ?? gnrv('color_template_item_id')) . '&color_template_id=' . gnrv('color_template_id'));
 
 			exit;
 		} else {
@@ -728,7 +728,7 @@ function color_template_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($fields_color_template_template_edit, (isset($template) ? $template : []))
+			'fields' => inject_form_variables($fields_color_template_template_edit, ($template ?? []))
 		]
 	);
 

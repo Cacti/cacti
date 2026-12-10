@@ -686,7 +686,7 @@ function form_save() : void {
 		}
 
 		if (is_error_message()) {
-			header('Location: data_source_profiles.php?action=item_edit&profile_id=' . grv('profile_id') . '&id=' . ($profile_rra_id === null ? grv('id') : $profile_rra_id));
+			header('Location: data_source_profiles.php?action=item_edit&profile_id=' . grv('profile_id') . '&id=' . ($profile_rra_id ?? grv('id')));
 		} else {
 			header('Location: data_source_profiles.php?action=edit&id=' . grv('profile_id'));
 		}
@@ -1002,7 +1002,7 @@ function item_edit() : void {
 
 	draw_edit_form([
 		'config' => ['no_form_tag' => true],
-		'fields' => inject_form_variables($fields_profile_rra_edit, (isset($rra) ? $rra : []))
+		'fields' => inject_form_variables($fields_profile_rra_edit, ($rra ?? []))
 		]
 	);
 

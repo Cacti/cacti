@@ -155,7 +155,7 @@ function vdef_form_save() : void {
 			cacti_redirect('vdef.php', [
 				'action'  => 'item_edit',
 				'vdef_id' => grv('vdef_id'),
-				'id'      => $vdef_item_id === null ? grv('id') : $vdef_item_id,
+				'id'      => $vdef_item_id ?? grv('id'),
 			]);
 		} else {
 			cacti_redirect('vdef.php', [

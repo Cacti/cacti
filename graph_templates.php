@@ -627,7 +627,7 @@ function form_save() : void {
 		if (is_error_message()) {
 			cacti_redirect('graph_templates.php', [
 				'action'                 => 'item_edit',
-				'graph_template_item_id' => $graph_template_item_id === null ? gnrv('graph_template_item_id') : $graph_template_item_id,
+				'graph_template_item_id' => $graph_template_item_id ?? gnrv('graph_template_item_id'),
 				'id'                     => gnrv('graph_template_id'),
 			]);
 		} else {
@@ -1540,7 +1540,7 @@ function template_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($fields_graph_template_template_edit, (isset($template) ? $template : []), (isset($template_graph) ? $template_graph : []))
+			'fields' => inject_form_variables($fields_graph_template_template_edit, ($template ?? []), ($template_graph ?? []))
 		]
 	);
 
@@ -1862,7 +1862,7 @@ function input_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($fields_graph_template_input_edit, (isset($graph_template_input) ? $graph_template_input : []), (isset($graph_template_items) ? $graph_template_items : []), $_REQUEST)
+			'fields' => inject_form_variables($fields_graph_template_input_edit, ($graph_template_input ?? []), ($graph_template_items ?? []), $_REQUEST)
 		]
 	);
 

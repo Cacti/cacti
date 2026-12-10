@@ -419,7 +419,7 @@ function aggregate_template_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($struct_aggregate_template, (isset($template) ? $template : []))
+			'fields' => inject_form_variables($struct_aggregate_template, ($template ?? []))
 		]
 	);
 

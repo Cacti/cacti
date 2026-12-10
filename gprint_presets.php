@@ -82,7 +82,7 @@ function form_save() : void {
 		}
 
 		if (is_error_message()) {
-			header('Location: gprint_presets.php?action=edit&id=' . ($gprint_preset_id === null ? gnrv('id') : $gprint_preset_id));
+			header('Location: gprint_presets.php?action=edit&id=' . ($gprint_preset_id ?? gnrv('id')));
 
 			exit;
 		} else {
@@ -175,7 +175,7 @@ function gprint_presets_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($fields_grprint_presets_edit, (isset($gprint_preset) ? $gprint_preset : []))
+			'fields' => inject_form_variables($fields_grprint_presets_edit, ($gprint_preset ?? []))
 		]
 	);
 

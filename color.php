@@ -403,7 +403,7 @@ function color_edit() : void {
 
 	draw_edit_form([
 		'config' => ['no_form_tag' => true],
-		'fields' => inject_form_variables($fields_color_edit, (isset($color) ? $color : []))
+		'fields' => inject_form_variables($fields_color_edit, ($color ?? []))
 		]
 	);
 

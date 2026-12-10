@@ -1346,7 +1346,7 @@ function ds_edit() : void {
 		draw_edit_form(
 			[
 				'config' => ['no_form_tag' => true],
-				'fields' => inject_form_variables($form_array, (isset($data) ? $data : []))
+				'fields' => inject_form_variables($form_array, ($data ?? []))
 			]
 		);
 
