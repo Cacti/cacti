@@ -603,6 +603,13 @@ if ($mode === 'pages') {
 	check($oids['testDescr']['max-access'] === 'read-only' && $oids['testDescr']['oid'] === '.1.3.6.1.4.1.1.0', 'MIB object keeps its declared access');
 	check($oids['testEvent']['max-access'] === 'not-accessible' && $oids['testEvent']['kind'] === 'Notification', 'MIB notification is not accessible');
 
+	// A hidden disabled device restricts a granted graph and is named first in the reason.
+	load('lib/auth.php', 'get_permission_string');
+	$graph    = ['disabled' => 'on', 'graph1' => null, 'device1' => null, 'template1' => null];
+	$policies = [['id' => 7, 'type' => 'user', 'name' => 'admin', 'policy_graphs' => 1, 'policy_hosts' => 1, 'policy_graph_templates' => 1]];
+	$label    = run('get_permission_string', ['user_id' => '7'], ['read_config_option' => '1', 'read_user_setting' => true], $graph, $policies);
+	check(str_contains($label, "data-tooltip='Restricted By: Device:(Hide Disabled), Granted By: Graph:(User)") && str_contains($label, "class='accessRestricted'"), 'hidden disabled device restricts the graph');
+
 	finish();
 } elseif ($mode === 'aggregate-item' || $mode === 'aggregate-legend') {
 	// Aggregate graph item saves take each field from the request, or from the legend preset.
