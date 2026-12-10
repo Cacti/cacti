@@ -85,10 +85,15 @@ if [[ "${CACTI_TEST_COVERAGE:-0}" == 1 ]]; then
 	if [[ -n "${CACTI_QUEUE_XDEBUG_EXTENSION:-}" ]]; then
 		php_args+=(-d "zend_extension=$CACTI_QUEUE_XDEBUG_EXTENSION")
 	fi
-	# The raw request coverage directory exists only inside the app container.
-	CACTI_PR_RAW_COVERAGE='' CACTI_QUEUE_TEST_DSN="mysql:host=127.0.0.1;port=${db_address##*:};dbname=cacti_queue_test" \
-		XDEBUG_MODE=coverage php "${php_args[@]}" include/vendor/bin/pest \
-		--configuration=phpunit-changed.xml --testsuite=Unit,Integration --coverage-clover=coverage-changed.xml
+	# The 80 percent gate writes phpunit-changed.xml before its request probes.
+	# The changed-line gate has none here; it runs these suites against a queue
+	# database through tests/tools/run_queue_coverage.sh instead.
+	if [[ -f phpunit-changed.xml ]]; then
+		# The raw request coverage directory exists only inside the app container.
+		CACTI_PR_RAW_COVERAGE='' CACTI_QUEUE_TEST_DSN="mysql:host=127.0.0.1;port=${db_address##*:};dbname=cacti_queue_test" \
+			XDEBUG_MODE=coverage php "${php_args[@]}" include/vendor/bin/pest \
+			--configuration=phpunit-changed.xml --testsuite=Unit,Integration --coverage-clover=coverage-changed.xml
+	fi
 	mkdir -p "$CACTI_PR_COVERAGE_OUTPUT"
 	"${compose[@]}" cp app:/tmp/cacti-pr-coverage/. "$CACTI_PR_COVERAGE_OUTPUT"
 fi
