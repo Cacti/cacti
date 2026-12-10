@@ -1,0 +1,1 @@
+Take the Device shortcut in get_simple_device_perms() only under Permissive and Device Based graph permissions, so Restrictive and Graph Template Based permissions list only Devices with a permitted Graph

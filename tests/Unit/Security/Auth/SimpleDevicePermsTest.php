@@ -27,6 +27,11 @@ function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
 
+/** Answer the graph permission method, Permissive unless a test sets another. */
+function read_config_option($name) {
+	return $name === 'graph_auth_method' ? (string) ($GLOBALS['simple_device_perms']['method'] ?? 1) : '';
+}
+
 /** Answer the policy, or the user's exceptions of the type the query asks for. */
 function db_fetch_cell_prepared($sql, $params = []) {
 	$GLOBALS['simple_device_perms']['queries'][] = $sql;
@@ -65,9 +70,10 @@ cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'get_simple
  * @param int   $policy     The user's Device policy: 1 allow, 2 deny.
  * @param int[] $user_perms The types of the user's exceptions.
  * @param array $groups     Each group's policy and exception types.
+ * @param int   $method     The graph permission method: 1 to 4.
  */
-function simple_device_perms($policy, array $user_perms, array $groups = []) {
-	$GLOBALS['simple_device_perms'] = ['policy' => $policy, 'user_perms' => $user_perms, 'groups' => $groups, 'queries' => []];
+function simple_device_perms($policy, array $user_perms, array $groups = [], $method = 1) {
+	$GLOBALS['simple_device_perms'] = ['policy' => $policy, 'user_perms' => $user_perms, 'groups' => $groups, 'method' => $method, 'queries' => []];
 
 	return get_simple_device_perms(7);
 }
@@ -90,4 +96,13 @@ test('#9454: both the user and group queries count Device exceptions', function 
 	expect($queries)->toContain('AND type = 3')
 		->and($queries)->toContain('uagp.type = 3')
 		->and($queries)->not->toMatch('/type = 2\b/');
+});
+
+test('Device access alone is full access only under Permissive and Device Based graph permissions', function () {
+	expect(simple_device_perms(1, [], [], 1))->toBeTrue()
+		->and(simple_device_perms(1, [], [], 3))->toBeTrue()
+		->and(simple_device_perms(1, [], [], 2))->toBeFalse()
+		->and($GLOBALS['simple_device_perms']['queries'])->toBe([])
+		->and(simple_device_perms(1, [], [], 4))->toBeFalse()
+		->and($GLOBALS['simple_device_perms']['queries'])->toBe([]);
 });
