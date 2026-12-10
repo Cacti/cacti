@@ -3206,7 +3206,7 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 			return [];
 		}
 
-		$host_ids   = array_map('intval', array_column($hosts, 'id'));
+		$host_ids   = array_map(intval(...), array_column($hosts, 'id'));
 		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'h.id IN (' . implode(', ', $host_ids) . ')';
 	}
 

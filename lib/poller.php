@@ -301,7 +301,7 @@ function exec_background(string $filename, string|array $args = '', string|array
 	global $debug;
 
 	if (is_array($args)) {
-		$args = implode(' ', array_map('cacti_escapeshellarg', $args));
+		$args = implode(' ', array_map(cacti_escapeshellarg(...), $args));
 	}
 
 	/* redirect_args intentionally bypass escapeshellarg because they contain
@@ -375,7 +375,7 @@ function exec_background_process(string $filename, array $args = [], ?string $se
 		1 => ['file', $null_device, 'a'],
 		2 => ['file', $null_device, 'a']
 	];
-	$command = array_merge([$filename], array_map('strval', $args));
+	$command = array_merge([$filename], array_map(strval(...), $args));
 	$process = @proc_open($command, $descriptors, $pipes, null, null, ['bypass_shell' => true]);
 
 	if (!is_resource($process)) {
@@ -2124,7 +2124,7 @@ function poller_item_delete_for_data_source(int|array $local_data_ids, mixed $rc
 		$local_data_ids = [$local_data_ids];
 	}
 
-	$local_data_ids = array_map('intval', $local_data_ids);
+	$local_data_ids = array_map(intval(...), $local_data_ids);
 
 	if (!cacti_sizeof($local_data_ids)) {
 		return;
@@ -2159,7 +2159,7 @@ function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false
 		$host_ids = [$host_ids];
 	}
 
-	$host_ids = array_map('intval', $host_ids);
+	$host_ids = array_map(intval(...), $host_ids);
 
 	if (!cacti_sizeof($host_ids)) {
 		return;

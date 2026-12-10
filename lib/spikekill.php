@@ -846,7 +846,7 @@ class spikekill {
 
 	private function selectedDataSources() : array {
 		$selected = [];
-		$patterns = array_filter(array_map('trim', explode(',', (string) $this->dsfilter)), static fn ($value): bool => $value !== '');
+		$patterns = array_filter(array_map(trim(...), explode(',', (string) $this->dsfilter)), static fn ($value): bool => $value !== '');
 
 		foreach ($this->ds_name as $index => $name) {
 			foreach ($patterns as $pattern) {

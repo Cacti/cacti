@@ -997,7 +997,7 @@ function cacti_snmp_validate_oid(string $oid) : bool {
 		return false;
 	}
 
-	$validate = array_map('is_numeric', explode('.', $oid));
+	$validate = array_map(is_numeric(...), explode('.', $oid));
 
 	return !in_array(false, $validate, true);
 }

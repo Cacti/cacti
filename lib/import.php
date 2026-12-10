@@ -603,7 +603,7 @@ function import_validate_signature(string $xmlfile) : bool {
 	}
 
 	// Other trusted keys next
-	$keys = array_map('trim', array_rekey(
+	$keys = array_map(trim(...), array_rekey(
 		db_fetch_assoc('SELECT public_key FROM package_public_keys'),
 		'public_key', 'public_key'
 	));

@@ -991,7 +991,7 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
 		$command = (string) array_shift($args);
 
 		if (cacti_sizeof($args)) {
-			$command .= ' ' . implode(' ', array_map('cacti_escapeshellarg', $args));
+			$command .= ' ' . implode(' ', array_map(cacti_escapeshellarg(...), $args));
 		}
 	}
 

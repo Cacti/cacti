@@ -1387,7 +1387,7 @@ class Installer implements JsonSerializable {
 			WHERE hash IN ($placeholders)",
 			$hashes);
 
-		return array_map('intval', array_rekey($templates, 'hash', 'id'));
+		return array_map(intval(...), array_rekey($templates, 'hash', 'id'));
 	}
 
 	/**

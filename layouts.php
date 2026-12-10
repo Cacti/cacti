@@ -74,7 +74,7 @@ function layouts_form_actions() : void {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
-			$selected_items = array_values(array_map('intval', $selected_items));
+			$selected_items = array_values(array_map(intval(...), $selected_items));
 
 			switch (get_nfilter_request_var('drp_action')) {
 				case '1': // delete
