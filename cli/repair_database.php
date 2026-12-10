@@ -1319,8 +1319,6 @@ function snmp_index_repairs() : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -1329,8 +1327,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

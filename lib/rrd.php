@@ -75,8 +75,6 @@ function rrd_strip_control_chars(string $command_line): string {
  * set the language environment variable for rrdtool functions
  *
  * @param mixed $lang The desired language to set
- *
- * @return void
  */
 function rrdtool_set_language(mixed $lang = false) : void {
 	global $prev_lang, $prev_lc_numeric;
@@ -94,8 +92,6 @@ function rrdtool_set_language(mixed $lang = false) : void {
 
 /**
  * restore the default language environment variable after rrdtool functions
- *
- * @return void
  */
 function rrdtool_reset_language() : void {
 	global $prev_lang, $prev_lc_numeric;
@@ -2410,8 +2406,6 @@ function rrdtool_resolve_graph_text(string $value, array $graph, array $graph_it
  * @param int           $cdef_id          Invalid CDEF identifier
  * @param int           $graph_id         Graph identifier
  * @param callable|null $error_image      Test seam for the image renderer
- *
- * @return string|false
  */
 function rrdtool_invalid_cdef_response(array $graph_data_array, int $cdef_id, int $graph_id, ?callable $error_image = null) : string|false {
 	$message = __('ERROR: Invalid CDEF %d for graph %d.', $cdef_id, $graph_id);
@@ -4610,8 +4604,6 @@ function rrdtool_tune_ds_add_spec(string $ds_name, string $type, $heartbeat, $mi
  * @param string $filename The RRDfile path
  * @param array  $cacti_ds The data sources Cacti expects, keyed by name
  * @param array  $file_ds  The data sources present in the RRDfile, keyed by name
- *
- * @return void
  */
 function rrdtool_cacti_compare_ds(array &$diff, string $filename, array $cacti_ds, array $file_ds) : void {
 	$cacti_count = cacti_sizeof($cacti_ds);
@@ -4866,8 +4858,6 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
  *
  * @param array $info_array An array of rrdtool info data
  * @param array $diff       An array of differences between definition and current rrd file settings
- *
- * @return void
  */
 function rrdtool_info2html(array $info_array, array $diff = []) : void {
 	include_once(CACTI_PATH_LIBRARY . '/time.php');
@@ -5003,8 +4993,6 @@ function rrdtool_info2html(array $info_array, array $diff = []) : void {
  *
  * @param array $array The array of leaves
  * @param bool  $html  Emit div rows for the web UI, or plain text for the CLI
- *
- * @return void
  */
 function rrdtool_tune_print_leaves(array $array, bool $html = true) : void {
 	foreach ($array as $key => $line) {
@@ -5030,8 +5018,6 @@ function rrdtool_tune_print_leaves(array $array, bool $html = true) : void {
  * @param string        $rrd_file The rrd file name
  * @param array         $diff     The array of discrepancies between cacti settings and rrd file info
  * @param callable|null $executor Test seam for RRDtool execution
- *
- * @return void
  */
 function rrdtool_tune_execute(string $rrd_file, array $diff, ?callable $executor = null) : void {
 	$executor ??= 'rrdtool_execute';
@@ -5055,8 +5041,6 @@ function rrdtool_tune_execute(string $rrd_file, array $diff, ?callable $executor
  *
  * @param string $rrd_file The rrd file name
  * @param array  $diff     The array of discrepancies between cacti settings and rrd file info
- *
- * @return void
  */
 function rrdtool_tune_print_cli(string $rrd_file, array $diff) : void {
 	$rrd_path = read_config_option('path_rrdtool');
@@ -5084,8 +5068,6 @@ function rrdtool_tune_print_cli(string $rrd_file, array $diff) : void {
  *
  * @param string $rrd_file The rrd file name
  * @param array  $diff     The array of discrepancies between cacti settings and rrd file info
- *
- * @return void
  */
 function rrdtool_tune_print_html(string $rrd_file, array $diff) : void {
 	$rrd_path = read_config_option('path_rrdtool');
@@ -5125,8 +5107,6 @@ function rrdtool_tune_print_html(string $rrd_file, array $diff) : void {
  * @param string $rrd_file    The rrd file name
  * @param array  $diff        The array of discrepancies between cacti settings and rrd file info
  * @param bool   $show_source Only show text+commands, or execute all commands; execute is for cli mode only!
- *
- * @return void
  */
 function rrdtool_tune(string $rrd_file, array $diff, bool $show_source = true) : void {
 	if (!$show_source) {
@@ -5157,8 +5137,6 @@ function rrd_check(int $data_source_id) : void {
  * rrd_repair - Given a data source id, update the rrdtool file to match the data source definition
  *
  * @param int $data_source_id The data source id
- *
- * @return void
  */
 function rrd_repair(int $data_source_id) : void {
 	global $rrd_tune_array, $data_source_types;
@@ -6254,11 +6232,9 @@ function add_unknown_data(array $graph_array, array &$xport_meta) : array {
 /**
  * add_business_hours - Add business hours highlight support for all rrdtool based charts
  *
- * @param array $data       The graph_array data containing all rrdtool graph options
- * @param mixed $xport_meta
+ * @param array $data The graph_array data containing all rrdtool graph options
  *
  * @return array The graph_array containing AREA definitions for the business hours
- *
  */
 function add_business_hours(array $data, mixed &$xport_meta) : array {
 	if (read_config_option('business_hours_enable') == 'on' && gnrv('business_hours') == 'true') {

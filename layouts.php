@@ -58,8 +58,6 @@ switch (get_nfilter_request_var('action')) {
 /**
  * Apply a bulk action (Delete, Make Global, Make Local) to the layouts selected
  * on the management list, showing the standard confirmation first.
- *
- * @return void
  */
 function layouts_form_actions() : void {
 	global $actions;
@@ -154,8 +152,6 @@ function layouts_form_actions() : void {
  * Render the Layouts management list with the standard preset filter bar and a
  * checkbox-driven actions dropdown. Administrators holding the Settings/Utilities
  * realm manage every user's layouts; other users manage only their own.
- *
- * @return void
  */
 function layouts_manage() : void {
 	global $actions;
@@ -284,8 +280,6 @@ function layouts_manage() : void {
  * raw basename when the page is not registered.
  *
  * @param string $page The stored page basename.
- *
- * @return string
  */
 function layouts_page_name(string $page) : string {
 	global $navigation;

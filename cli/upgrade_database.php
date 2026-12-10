@@ -350,8 +350,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

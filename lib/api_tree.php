@@ -28,8 +28,6 @@
  * @param int  $tree_id The ID of the tree to lock.
  * @param int  $user_id The ID of the user performing the lock operation. Default is 0.
  * @param bool $web     Indicates if the operation is performed via the web interface. Default is true.
- *
- * @return void
  */
 function api_tree_lock(int $tree_id, int $user_id = 0, bool $web = true) : void {
 	// ================= input validation =================
@@ -49,8 +47,6 @@ function api_tree_lock(int $tree_id, int $user_id = 0, bool $web = true) : void 
  * @param int  $tree_id The ID of the tree to unlock.
  * @param int  $user_id The ID of the user performing the unlock action. Default is 0.
  * @param bool $web     Indicates if the action is performed via the web interface. Default is true.
- *
- * @return void
  */
 function api_tree_unlock(int $tree_id, int $user_id = 0, bool $web = true) : void {
 	// ================= input validation =================
@@ -71,8 +67,6 @@ function api_tree_unlock(int $tree_id, int $user_id = 0, bool $web = true) : voi
  * @param int|string $node_id      The ID of the node to copy.
  * @param int|string $new_parent   The ID of the new parent node.
  * @param int        $new_position The position under the new parent node.
- *
- * @return void
  */
 function api_tree_copy_node(int $tree_id, int|string $node_id, int|string $new_parent, int $new_position) : void {
 	input_validate_input_number($tree_id, 'tree_id');
@@ -216,8 +210,6 @@ function api_tree_get_lock(string $lockname, int $timeout = 10) : bool {
  *   This function allows simulating transactions in an MyISAM database.
  *
  * @param string $lockname The name of the lock to be released.
- *
- * @return void
  */
 function api_tree_release_lock(string $lockname) : void {
 	unregister_process('tree_lock', $lockname, 0);
@@ -231,8 +223,6 @@ function api_tree_release_lock(string $lockname) : void {
  * @param mixed  $node_id  The ID of the node to be created.
  * @param int    $position The position of the node within the tree.
  * @param string $title    The title of the node. Defaults to 'New Branch' if not provided.
- *
- * @return bool
  */
 function api_tree_create_node(int $tree_id, mixed $node_id, int $position, string $title = '') : bool {
 	input_validate_input_number($tree_id, 'tree_id');
@@ -397,8 +387,6 @@ function api_tree_graph_exists(int $tree_id, int $parent, int $local_graph_id) :
  *
  * @param int        $tree_id The ID of the tree from which the node will be deleted.
  * @param int|string $node_id The ID of the node to be deleted.
- *
- * @return void
  */
 function api_tree_delete_node(int $tree_id, int|string $node_id) : void {
 	input_validate_input_number($tree_id, 'tree_id');
@@ -449,8 +437,6 @@ function api_tree_delete_node(int $tree_id, int|string $node_id) : void {
  * @param int  $tree_id      The ID of the tree from which the node content is to be deleted.
  * @param int  $leaf_id      The ID of the node whose content is to be deleted.
  * @param bool $update_cache Whether to record the branch change time for caching.
- *
- * @return void
  */
 function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_cache = true) : void {
 	$children = db_fetch_assoc_prepared('SELECT id, host_id, local_graph_id
@@ -488,8 +474,6 @@ function api_tree_delete_node_content(int $tree_id, int $leaf_id, bool $update_c
  * @param int $parent       The parent branch id (0 for root)
  * @param int $leaf_id      The moved leaf id to exclude
  * @param int $new_position The position assigned to the moved leaf
- *
- * @return void
  */
 function api_tree_renumber_siblings(int $tree_id, int $parent, int $leaf_id, int $new_position) : void {
 	$others = db_fetch_assoc_prepared('SELECT id
@@ -526,8 +510,6 @@ function api_tree_renumber_siblings(int $tree_id, int $parent, int $leaf_id, int
  *
  * @param int $tree_id The tree id
  * @param int $leaf_id The moved branch id
- *
- * @return void
  */
 function api_tree_sort_moved_subtree(int $tree_id, int $leaf_id) : void {
 	$sort_type = db_fetch_cell_prepared('SELECT sort_children_type
@@ -558,8 +540,6 @@ function api_tree_sort_moved_subtree(int $tree_id, int $leaf_id) : void {
  * @param int|string $node_id      The ID of the node to move.
  * @param int|string $new_parent   The ID of the new parent node or '#' for the root.
  * @param int        $new_position The new position of the node within the new parent.
- *
- * @return void
  */
 function api_tree_move_node(int $tree_id, int|string $node_id, int|string $new_parent, int $new_position) : void {
 	input_validate_input_number($tree_id, 'tree_id');
@@ -693,8 +673,6 @@ function api_tree_parse_node_data(string $variable) : array {
  * @param int         $tree_id The ID of the tree.
  * @param string|null $node_id The ID of the node to rename. Defaults to an empty string.
  * @param string      $title   The new title for the node. Defaults to an empty string.
- *
- * @return void
  */
 function api_tree_rename_node(int $tree_id, string|null $node_id = '', string $title = '') : void {
 	input_validate_input_number($tree_id, 'tree_id');
@@ -791,8 +769,6 @@ function api_tree_rename_node(int $tree_id, string|null $node_id = '', string $t
  *
  * @param mixed $tree_id The ID of the tree to retrieve. Can be null.
  * @param int   $parent  The parent node ID. Defaults to 0. If -1, it indicates the root node.
- *
- * @return void
  */
 function api_tree_get_main(mixed $tree_id, int $parent = 0) : void {
 	if (!is_view_allowed('show_tree')) {
@@ -864,8 +840,6 @@ function api_tree_get_main(mixed $tree_id, int $parent = 0) : void {
  * @param int    $tree_id The ID of the tree.
  * @param string $node_id The ID of the node. If the node ID is '#', the top-level hierarchy is fetched.
  * @param bool   $editing Whether the tree is being edited. Default is false.
- *
- * @return void
  */
 function api_tree_get_node(int $tree_id, string $node_id, bool $editing = false) : void {
 	if ($node_id == '#') {
@@ -1092,8 +1066,6 @@ function api_tree_get_branch_id(int $tree_id, int $parent, string $title) : int|
  * @param array $inherit_ids The branch ids whose children inherit the ordering
  * @param int   $tree_id     The tree id
  * @param int   $sort_style  The resolved sort style to apply
- *
- * @return void
  */
 function api_tree_sort_inheriting_children(array $inherit_ids, int $tree_id, int $sort_style) : void {
 	if (!cacti_sizeof($inherit_ids)) {
@@ -1126,8 +1098,6 @@ function api_tree_sort_inheriting_children(array $inherit_ids, int $tree_id, int
  * @param int    $sequence      The running position counter
  * @param array  $updates       The id => position map of changed positions
  * @param bool   $check_inherit Whether rows can have inheriting children
- *
- * @return void
  */
 function api_tree_sort_rows(mixed $rows, string $label_field, int $sort_style, int $tree_id, bool $recurse, int &$sequence, array &$updates, bool $check_inherit = false) : void {
 	if (!cacti_sizeof($rows)) {
@@ -1177,8 +1147,6 @@ function api_tree_sort_rows(mixed $rows, string $label_field, int $sort_style, i
  * @param bool       $lock       Whether to lock the tree during sorting. Default is true.
  * @param bool       $recurse    Whether to sort child branches that inherit the ordering. Default is true.
  * @param int|null   $sort_style The sort style to apply, or null to resolve it from the branch or tree.
- *
- * @return void
  */
 function api_tree_sort_branch(int|string $leaf_id, int $tree_id = 0, bool $lock = true, bool $recurse = true, ?int $sort_style = null) : void {
 	if ($lock) {

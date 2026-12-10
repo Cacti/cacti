@@ -63,6 +63,11 @@ function upgrade_to_1_3_0() : void {
 	db_install_add_column('host', ['name' => 'snmp_retries', 'type' => 'tinyint(3) unsigned', 'NULL' => false, 'default' => '3', 'after' => 'snmp_timeout']);
 	db_install_add_column('host', ['name' => 'current_errors', 'type' => 'int(10)', 'unsigned' => true, 'default' => '0', 'after' => 'polling_time']);
 
+	// how a Device's Stream data combines with its own availability check, and whether, as of when, that data arrives
+	db_install_add_column('host', ['name' => 'stream_availability', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'availability_method']);
+	db_install_add_column('host', ['name' => 'stream_state', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_availability']);
+	db_install_add_column('host', ['name' => 'stream_state_time', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_state']);
+
 	db_install_add_key('host', 'INDEX', 'current_errors', ['current_errors']);
 
 	db_install_add_column('poller_item', ['name' => 'snmp_retries', 'type' => 'tinyint(3) unsigned', 'NULL' => false, 'default' => '3', 'after' => 'snmp_timeout']);
@@ -1347,8 +1352,6 @@ function upgrade_dsstats() : void {
  *
  * get_selected_theme() would otherwise fall back to the first theme
  * directory in alphabetical order, which is an accident rather than a choice.
- *
- * @return void
  */
 function upgrade_retired_themes_1_3_0() : void {
 	$retired = ['carrot', 'hollyberry'];
@@ -1366,8 +1369,6 @@ function upgrade_retired_themes_1_3_0() : void {
  * when its data template exists and its field belongs to that template's own
  * data input method.  Databases without the tables, such as partial test
  * schemas, are left alone.
- *
- * @return void
  */
 function upgrade_input_data_1_3_0() : void {
 	foreach (['data_input_data', 'data_input_fields', 'data_template_data'] as $table) {

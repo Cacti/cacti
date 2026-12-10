@@ -28,8 +28,6 @@
  * @param array $array An array that contains all of the information needed to draw
  *                     the html form. see the arrays contained in include/global_settings.php
  *                     for the extract syntax of this array
- *
- * @return void
  */
 function draw_edit_form(array $array) : void {
 	$fields_array = [];
@@ -179,8 +177,6 @@ function draw_edit_form(array $array) : void {
  * @param array  $field_array - An array containing data for this
  *                            control. see include/global_form.php
  *                            for more specific syntax.
- *
- * @return void
  */
 function draw_edit_control(string $field_name, array &$field_array) : void {
 	switch ($field_array['method']) {
@@ -601,8 +597,6 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
  * @param string $value     - The display value for the button
  * @param string $title     - The hover title for the button
  * @param mixed  $action    - The onClick action for the button
- *
- * @return void
  */
 function form_button(string $form_name, string $value, string $title = '', mixed $action = '') : void {
 	print "<button type='button' class='ui-button ui-corner-all ui-widget' " .
@@ -620,8 +614,6 @@ function form_button(string $form_name, string $value, string $title = '', mixed
  * @param string $value     - The display text of the submit button.
  * @param string $title     - The title attribute for the submit button.
  * @param mixed  $action    - JavaScript code to execute on button click.
- *
- * @return void
  */
 function form_submit(string $form_name, string $value, string $title = '', mixed $action = '') : void {
 	print "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' " .
@@ -638,8 +630,6 @@ function form_submit(string $form_name, string $value, string $title = '', mixed
  * @param string $form_name   - The name and ID of the file input element.
  * @param int    $form_size   - The size attribute of the file input element. Default is 30.
  * @param string $form_accept - The accept attribute of the file input element, specifying the types of files that the server accepts. Default is an empty string.
- *
- * @return void
  */
 function form_file(string $form_name, int $form_size = 30, string $form_accept = '') : void {
 	print '<div>';
@@ -673,8 +663,6 @@ function form_file(string $form_name, int $form_size = 30, string $form_accept =
  *                            a current value does exist
  * @param mixed  $data        Array containing 'text' element for display and if
  *                            'error' element present, shows failure
- *
- * @return void
  */
 
 function form_filepath_box(string $form_name, mixed $prev_val, mixed $default_val, mixed $max_length,
@@ -749,8 +737,6 @@ function form_filepath_box(string $form_name, mixed $prev_val, mixed $default_va
  * @param mixed  $current_id  Used to determine if a current value for this form element
  *                            exists or not. a $current_id of '0' indicates that no current value exists,
  *                            a non-zero value indicates that a current value does exist
- *
- * @return void
  */
 function form_dirpath_box(string $form_name, mixed $prev_val, mixed $default_val, mixed $max_length,
 	mixed $form_size = 30, string $type = 'text', mixed $current_id = 0) : void {
@@ -802,8 +788,6 @@ function form_dirpath_box(string $form_name, mixed $prev_val, mixed $default_val
  * @param mixed  $default_val  The value to check for a stored certificate when there is no current value
  * @param int    $form_rows    The number of rows for the textarea
  * @param int    $form_columns The number of columns for the textarea
- *
- * @return void
  */
 function form_cert_box(string $form_name, mixed $stored_val, mixed $default_val, int $form_rows, int $form_columns) : void {
 	if ($stored_val == '') {
@@ -860,8 +844,6 @@ function form_cert_box(string $form_name, mixed $stored_val, mixed $default_val,
  *                             presence is used, its content is never displayed
  * @param int    $form_rows    The number of rows for the textarea
  * @param int    $form_columns The number of columns for the textarea
- *
- * @return void
  */
 function form_privkey_box(string $form_name, mixed $stored_val, int $form_rows, int $form_columns) : void {
 	$error_class = '';
@@ -903,8 +885,6 @@ function form_privkey_box(string $form_name, mixed $stored_val, int $form_rows, 
  *                            a non-zero value indicates that a current value does exist
  * @param string $placeholder Place a placeholder over an empty field
  * @param string $title       Use a title attribute when hovering over the textbox
- *
- * @return void
  */
 function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, mixed $max_length,
 	mixed $form_size = 30, string $type = 'text', mixed $current_id = 0, string $placeholder = '', string $title = '') : void {
@@ -941,8 +921,6 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
  * @param mixed $value      The stored value of the field
  * @param mixed $default    The value used when there is no stored value
  * @param mixed $current_id Non-empty when the record being edited already exists
- *
- * @return bool
  */
 function form_secret_is_stored(mixed $value, mixed $default, mixed $current_id) : bool {
 	if ((string) $value === '' && empty($current_id)) {
@@ -959,8 +937,6 @@ function form_secret_is_stored(mixed $value, mixed $default, mixed $current_id) 
  *
  * @param string $field_name The name of the password field
  * @param string $stored     The value currently stored for the field
- *
- * @return string
  */
 function form_secret_value(string $field_name, string $stored) : string {
 	// no-validation: a password is an arbitrary secret with no format to enforce
@@ -979,9 +955,6 @@ function form_secret_value(string $field_name, string $stored) : string {
  * @param string $form_name   The name of this form element
  * @param mixed  $prev_val    The current value of this form element
  * @param mixed  $default_val The value of this form element to use if there is no current value available
- * @param mixed  $in_form
- *
- * @return void
  */
 function form_hidden_box(string $form_name, mixed $prev_val, mixed $default_val, mixed $in_form = false) : void {
 	if ($prev_val == '') {
@@ -1014,8 +987,6 @@ function form_hidden_box(string $form_name, mixed $prev_val, mixed $default_val,
  * @param string $class          any css that needs to be applied to this form element
  * @param string $on_change      The onChange modifier
  * @param string $display_name   The display name for this form object
- *
- * @return void
  */
 function form_dropdown(string $form_name, array $form_data, string $column_display, mixed $column_id,
 	mixed $prev_val, string $none_entry, mixed $default_val, string $class = '',
@@ -1092,8 +1063,6 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
  * @param string $class          Any css that needs to be applied to this form element
  * @param string $on_change      The onChange modifier
  * @param string $class          The CSS Class for the object
- *
- * @return void
  */
 function form_dropicon(string $form_name, array $form_data, string $column_display, string $column_id,
 	mixed $prev_val, string $none_entry, mixed $default_val, string $class = '', string $on_change = '') : void {
@@ -1146,8 +1115,6 @@ function form_dropicon(string $form_name, array $form_data, string $column_displ
  * @param mixed  $default_val    The default value if no previous value is set.
  * @param string $class          Optional. Additional CSS classes for the select element.
  * @param string $on_change      Optional. JavaScript code to execute on change event.
- *
- * @return void
  */
 function form_droplanguage(string $form_name, string $column_display, string $column_id,
 	mixed  $prev_val, string $none_entry, mixed $default_val, string $class = '',
@@ -1218,8 +1185,6 @@ function form_droplanguage(string $form_name, string $column_display, string $co
  * @param string $on_change      Optional. JavaScript function to call on form element change.
  * @param string $display_name   Optional. The display name for the column.
  * @param string $request_vars   Optional. The the request variables to include in the action
- *
- * @return void
  */
 function form_callback(string $form_name, string $classic_sql, string $column_display, string $column_id,
 	mixed $action, string $previous_id, mixed $prev_val, string $none_entry, mixed $default_val,
@@ -1290,8 +1255,6 @@ function form_callback(string $form_name, string $classic_sql, string $column_di
  * @param string $on_change    Specify a javascript onchange action
  * @param string $title        Specify a title for the checkbox on hover
  * @param bool   $show_label   Show the form caption in the checkbox
- *
- * @return void
  */
 
 function form_checkbox(string $form_name, mixed $prev_val, string $form_caption, mixed $default_val,
@@ -1342,8 +1305,6 @@ function form_checkbox(string $form_name, mixed $prev_val, string $form_caption,
  * @param mixed  $default_val  The value of this form element to use if there is
  * @param string $class        The object class for customization
  * @param string $on_change    An onChange event to attach to the form object no current value available
- *
- * @return void
  */
 function form_radio_button(string $form_name, mixed $prev_val, mixed $current_val,
 	string $form_caption, mixed $default_val, string $class = '', string $on_change = '') : void {
@@ -1392,8 +1353,6 @@ function form_radio_button(string $form_name, mixed $prev_val, mixed $current_va
  * @param string $class        Additional CSS classes to apply to the textarea element. Default is an empty string.
  * @param string $on_change    JavaScript code to execute when the textarea value changes. Default is an empty string.
  * @param string $placeholder  Placeholder text for the textarea element. Default is an empty string.
- *
- * @return void
  */
 function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int $form_columns,
 	mixed $default_val, string $class = '', string $on_change = '', string $placeholder = '') : void {
@@ -1444,8 +1403,6 @@ function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int 
  *                                  after the selected count (e.g. '3 <suffix>').
  * @param string $select_all_value  - Optional. For class 'select2-multi-count', the option value that
  *                                  represents "all" and takes priority over showing a count.
- *
- * @return void
  */
 function form_multi_dropdown(string $form_name, array $array_display, mixed $prev_vals,
 	string $column_id, string $class = '', string $on_change = '', string $select_all_text = '',
@@ -1541,8 +1498,6 @@ function form_multi_dropdown(string $form_name, array $array_display, mixed $pre
  * @param mixed  $default_val The value of this form element to use if there is no current value available
  * @param string $class       Additional CSS classes for the dropdown.
  * @param string $on_change   JavaScript code to execute on change event.
- *
- * @return void
  */
 function form_color_dropdown(string $form_name, mixed $prev_val, string $none_entry, mixed $default_val,
 	string $class = '', string $on_change = '') : void {
@@ -1619,8 +1574,6 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
  *                            a non-zero value indicates that a current
  *                            value does exist.
  * @param string $placeholder The placeholder text for the input element. Default is an empty string.
- *
- * @return void
  */
 function form_font_box(string $form_name, mixed $prev_val, mixed $default_val,
 	mixed $max_length, mixed $form_size = 30, string $type = 'text', mixed $current_id = 0,
@@ -1963,8 +1916,6 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
  * @param string $body_text  The text to prompt the user with on this form
  * @param mixed  $cancel_url The url to go to when the user clicks 'cancel'
  * @param mixed  $action_url The url to go to when the user clicks 'delete'
- *
- * @return void
  */
 function form_confirm(string $title_text, string $body_text, mixed $cancel_url, $action_url) : void { ?>
 	<br>
@@ -1994,8 +1945,6 @@ function form_confirm(string $title_text, string $body_text, mixed $cancel_url, 
  *
  * @param string $cancel_url - The url to go to when the user clicks 'cancel'
  * @param mixed  $action_url - The url to go to when the user clicks 'delete'
- *
- * @return void
  */
 function form_confirm_buttons(mixed $action_url, string $cancel_url) : void {
 	?>
@@ -2018,8 +1967,6 @@ function form_confirm_buttons(mixed $action_url, string $cancel_url) : void {
  *                            this field should be properly auto-detected
  * @param string  $key_field  The name of the key field in the form
  * @param boolean $ajax       Whether or not to use ajax for the return
- *
- * @return void
  */
 function form_save_button(mixed $cancel_url, mixed $force_type = '',
 	string $key_field = 'id', bool $ajax = true) : void {
@@ -2106,8 +2053,6 @@ function form_save_button(mixed $cancel_url, mixed $force_type = '',
  * @param string $force_type For the type of the button to this
  * @param string $key_field  The id of the key field.
  * @param bool   $ajax       Handle the return with ajax or a page load
- *
- * @return void
  */
 function form_save_buttons(array $buttons, mixed $cancel_url = '', string $force_type = '',
 	string $key_field = 'id', bool $ajax = true) : void {
@@ -2223,8 +2168,6 @@ function form_save_buttons(array $buttons, mixed $cancel_url = '', string $force
  * @param mixed  $action    A mandatory php file URI
  * @param string $id        An optional id, if empty, one will be generated
  * @param bool   $multipart Whether or not to use multipart encoding
- *
- * @return void
  */
 function form_start(mixed $action, string $id = '', bool $multipart = false) : void {
 	global $form_id, $form_action;
@@ -2249,8 +2192,6 @@ function form_start(mixed $action, string $id = '', bool $multipart = false) : v
  * includes JavaScript to handle unsaved form data warnings and form validation.
  *
  * @param bool $ajax Whether to include AJAX handling JavaScript. Default true.
- *
- * @return void
  */
 function form_end(bool $ajax = true) : void {
 	global $form_id, $form_action;

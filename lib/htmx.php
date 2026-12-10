@@ -32,8 +32,6 @@ require_once __DIR__ . '/headers_secure.php';
  * Guards on function_exists('read_config_option') so callers during early
  * CLI bootstrap (before the settings table is reachable) get false rather
  * than a fatal call.
- *
- * @return bool
  */
 function cacti_htmx_enabled(): bool {
 	if (!function_exists('read_config_option')) {
@@ -65,8 +63,6 @@ function cacti_htmx_enabled(): bool {
  *
  * PHP normalises header names to HTTP_ + uppercase + underscores, so
  * HX-Request arrives as HTTP_HX_REQUEST.
- *
- * @return bool
  */
 function htmx_is_fragment_request(): bool {
 	return ($_SERVER['HTTP_HX_REQUEST'] ?? '') === 'true';
@@ -75,8 +71,6 @@ function htmx_is_fragment_request(): bool {
 /**
  * Returns the vendored htmx version string (reads include/js/htmx.js.version).
  * Empty string when the version file is missing.
- *
- * @return string
  */
 function htmx_version(): string {
 	$path = CACTI_PATH_BASE . '/include/js/htmx.js.version';
@@ -139,8 +133,6 @@ const HTMX_2_0_11_SRI = 'sha384-gmJEF2eAKY4e+FDN+qtKIivWyb6ANwDB7JUdUybKgQspPKyE
  *     CSRF validation. GET and DELETE are excluded because htmx 2.0.11 encodes
  *     their parameters into the URL (methodsThatUseUrlParams), which would
  *     leak the token into query strings and server logs.
- *
- * @return string
  */
 function htmx_script_tag(): string {
 	if (!cacti_htmx_enabled()) {

@@ -48,8 +48,7 @@ function get_vdef_item_name(int $vdef_item_id) : string {
  * get_vdef - resolves an entire VDEF into its text-based representation for use in the RRDtool 'graph'
  * string. this name will be resolved recursively if necessary
  *
- * @param int  $vdef_id The id of the vdef to resolve
- * @param bool $display
+ * @param int $vdef_id The id of the vdef to resolve
  *
  * @return string A text-based representation of the vdef
  */
