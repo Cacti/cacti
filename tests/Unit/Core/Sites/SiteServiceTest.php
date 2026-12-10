@@ -205,3 +205,39 @@ test('production site storage and factory preserve settings and active-device as
 	expect($repo->find(2))->toBe([])
 		->and((int) $conn->query('SELECT site_id FROM host WHERE id=13')->fetchColumn())->toBe(0);
 });
+
+test('the production service removes site branches and refreshes device titles when a site is deleted', function () : void {
+	require_once dirname(__DIR__, 4) . '/lib/api_tree.php';
+
+	$conn = new FakeMySQLPDO();
+	$conn->exec("CREATE TABLE sites (id INTEGER PRIMARY KEY, name TEXT, disabled TEXT DEFAULT '', notes TEXT)");
+	$conn->exec("CREATE TABLE host (id INTEGER PRIMARY KEY, site_id INTEGER, deleted TEXT DEFAULT '')");
+	$conn->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
+	$conn->exec('CREATE TABLE automation_networks (id INTEGER PRIMARY KEY, site_id INTEGER)');
+	$conn->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, graph_tree_id INTEGER, parent INTEGER DEFAULT 0, site_id INTEGER, host_id INTEGER DEFAULT 0, local_graph_id INTEGER DEFAULT 0)');
+	$conn->exec("INSERT INTO sites VALUES (2,'Other','','')");
+	// The device has no data sources or graphs, so the title refresh queries and finds nothing to rebuild.
+	$conn->exec('CREATE TABLE data_local (id INTEGER PRIMARY KEY, host_id INTEGER, snmp_query_id INTEGER)');
+	$conn->exec('CREATE TABLE graph_local (id INTEGER PRIMARY KEY, host_id INTEGER, snmp_query_id INTEGER)');
+	$conn->exec("INSERT INTO host VALUES (13,2,'')");
+	$conn->exec('INSERT INTO graph_tree_items (id, graph_tree_id, site_id) VALUES (33,6,2),(34,6,0)');
+	$GLOBALS['database_hostname']                                  = 'sites_fixture';
+	$GLOBALS['database_port']                                      = '0';
+	$GLOBALS['database_default']                                   = 'sites_fixture';
+	$GLOBALS['database_sessions']['sites_fixture:0:sites_fixture'] = $conn;
+	$GLOBALS['no_http_headers']                                    = true;
+
+	// The signed-in user may edit tree 6, as sites.php requires before it removes a branch.
+	$_SESSION[SESS_TREE_PERMS][6] = true;
+
+	try {
+		$deleted = site_service()->delete([2]);
+	} finally {
+		unset($_SESSION[SESS_TREE_PERMS][6]);
+	}
+
+	expect($deleted)->toBeTrue()
+		->and($conn->query('SELECT COUNT(*) FROM sites')->fetchColumn())->toBe(0)
+		->and((int) $conn->query('SELECT site_id FROM host WHERE id=13')->fetchColumn())->toBe(0)
+		->and(array_map('intval', $conn->query('SELECT id FROM graph_tree_items ORDER BY id')->fetchAll(PDO::FETCH_COLUMN)))->toBe([34]);
+});
