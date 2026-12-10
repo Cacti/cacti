@@ -45,8 +45,6 @@ if (!defined('CACTI_SECRET_TAG_LENGTH')) {
 
 /**
  * Clears a users security token
- *
- * @return void
  */
 function clear_auth_cookie() : void {
 	if (isset($_COOKIE['cacti_remembers']) && read_config_option('auth_cache_enabled') == 'on') {
@@ -98,8 +96,6 @@ function clear_auth_cookie() : void {
  * set_auth_cookie - sets a users security token
  *
  * @param array $user Is the user_auth row for the user
- *
- * @return void
  */
 function set_auth_cookie(array $user) : void {
 	if (db_table_exists('user_auth_cache')) {
@@ -278,6 +274,7 @@ function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
 		}
 	}
 
+	unset($_SESSION['sess_fresh_auth'], $_SESSION['sess_mfa_challenge']);
 	kill_session_var(SESS_USER_REALMS);
 	kill_session_var(SESS_AUTH_NAMES);
 	kill_session_var(SESS_TREE_PERMS);
@@ -287,6 +284,10 @@ function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
 	kill_session_var(SESS_USER_2FA);
 	kill_session_var(OPTIONS_USER);
 	kill_session_var(OPTIONS_WEB);
+
+	// the theme and language cached before sign-in belong to no user
+	kill_session_var('selected_theme');
+	kill_session_var(SESS_USER_LANGUAGE);
 
 	cacti_log(sprintf('NOTE: auth transition completed for user %d, reason %s', $user_id, $reason), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
 
@@ -678,8 +679,6 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
  * Removes a user and all associated data from the database.
  *
  * @param int $user_id The ID of the user to be removed.
- *
- * @return void
  */
 function user_remove(int $user_id) : void {
 	// ================= input validation =================
@@ -724,8 +723,6 @@ function user_remove(int $user_id) : void {
  * Disable a user account
  *
  * @param int $user_id The ID of the user to disable.
- *
- * @return void
  */
 function user_disable(int $user_id) : void {
 	// ================= input validation =================
@@ -744,8 +741,6 @@ function user_disable(int $user_id) : void {
  * Enable a user account
  *
  * @param int $user_id The ID of the user to enable.
- *
- * @return void
  */
 function user_enable(int $user_id) : void {
 	// ================= input validation =================
@@ -907,8 +902,6 @@ function get_sso_login_providers() : array {
  * auth_cache_enabled setting only, since they have no per-provider row.
  *
  * @param int $realm The login realm (0/2/3, or 1000 + login_providers.id).
- *
- * @return bool
  */
 function auth_realm_allows_cookies(int $realm) : bool {
 	if ($realm < 1000) {
@@ -982,8 +975,6 @@ function auth_check_perms(array $objects, int $policy) : bool {
  *
  * @param string $role_name The name of the role to augment.
  * @param array  $files     An array of file paths to check and associate with realm IDs.
- *
- * @return void
  */
 function auth_augment_roles(string $role_name, array $files) : void {
 	global $user_auth_roles, $user_auth_realm_filenames;
@@ -1032,8 +1023,6 @@ function auth_augment_roles(string $role_name, array $files) : void {
  *
  * @param string $role_name The name of the role to augment.
  * @param string $auth_name The authentication name to look up the realm ID.
- *
- * @return void
  */
 function auth_augment_roles_byname(string $role_name, string $auth_name) : void {
 	global $user_auth_roles, $user_auth_realm_filenames;
@@ -1328,6 +1317,25 @@ function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
 }
 
 /**
+ * Clears the session caches of the current user's permissions and of the
+ * settings derived from them, so the next lookup reads them again. The theme
+ * and language are included because a User Group can supply them.
+ *
+ * @return void
+ */
+function auth_clear_session_caches() : void {
+	kill_session_var(SESS_USER_REALMS);
+	kill_session_var(OPTIONS_USER);
+	kill_session_var(OPTIONS_WEB);
+	kill_session_var(SESS_AUTH_NAMES);
+	kill_session_var(SESS_TREE_PERMS);
+	kill_session_var(SESS_SIMPLE_PERMS);
+	kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+	kill_session_var('selected_theme');
+	kill_session_var(SESS_USER_LANGUAGE);
+}
+
+/**
  * Given a realm and a user, check their permissions if the
  *   admin changed a users settings, setup the case to redirect by clearing
  *   session variables so that when an admin makes a change, the user does not
@@ -1362,38 +1370,20 @@ function is_realm_allowed(int $realm, int|bool $check_user = false) : bool {
 						[$_SESSION[SESS_USER_ID]]);
 
 					kill_session_var(SESS_USER_ID);
-					kill_session_var(SESS_USER_REALMS);
-					kill_session_var(OPTIONS_USER);
-					kill_session_var(OPTIONS_WEB);
-					kill_session_var(SESS_AUTH_NAMES);
-					kill_session_var(SESS_TREE_PERMS);
-					kill_session_var(SESS_SIMPLE_PERMS);
-					kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+					auth_clear_session_caches();
 
 					print '<span style="display:none;">cactiLoginSuspend</span>';
 
 					exit;
 				} else {
-					kill_session_var(SESS_USER_REALMS);
-					kill_session_var(OPTIONS_USER);
-					kill_session_var(OPTIONS_WEB);
-					kill_session_var(SESS_AUTH_NAMES);
-					kill_session_var(SESS_TREE_PERMS);
-					kill_session_var(SESS_SIMPLE_PERMS);
-					kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+					auth_clear_session_caches();
 				}
 
 				print '<span style="display:none;">cactiRedirect</span>';
 
 				exit;
 			} else {
-				kill_session_var(SESS_USER_REALMS);
-				kill_session_var(OPTIONS_USER);
-				kill_session_var(OPTIONS_WEB);
-				kill_session_var(SESS_AUTH_NAMES);
-				kill_session_var(SESS_TREE_PERMS);
-				kill_session_var(SESS_SIMPLE_PERMS);
-				kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+				auth_clear_session_caches();
 			}
 		}
 
@@ -3449,8 +3439,6 @@ function auth_valid_user(int $user_id) : bool {
  *
  * @param int    $user_id The ID of the user whose cache should be purged. If 0, purges cache for all users.
  * @param string $class   The class of cache to purge. Defaults to 'all'.
- *
- * @return void
  */
 function auth_row_cache_purge(int $user_id, string $class = 'all') : void {
 	if ($user_id > 0) {
@@ -3849,8 +3837,6 @@ function auth_get_username() : string {
  *
  * @param string $username The username of the account to check.
  * @param int    $realm    The realm associated with the user account.
- *
- * @return void
  */
 function auth_checkclear_lockout(string $username, int $realm) : void {
 	// Unlock the user account if timing permits
@@ -3948,8 +3934,6 @@ function auth_process_lockout_check(string $username, int $realm) : bool {
  * @param string $username Username supplied by the client.
  * @param string $realm    Realm token: local|ldap|domain.
  * @param string $reason   Reason token: bad_password|no_such_user|2fa.
- *
- * @return void
  */
 function auth_log_failure(string $username, string $realm, string $reason) : void {
 	$clean = static function (string $value) : string {
@@ -3990,8 +3974,6 @@ function auth_realm_token(int $realm) : string {
  *
  * @param string $username The username of the user attempting to log in.
  * @param int    $realm    The authentication realm.
- *
- * @return void
  */
 function auth_process_lockout(string $username, int $realm) : void {
 	global $error, $error_msg;
@@ -4047,12 +4029,6 @@ function auth_process_lockout(string $username, int $realm) : void {
 
 					$user['locked'] = 'on';
 				}
-
-				// Log the invalid password attempt
-				db_execute_prepared('INSERT IGNORE INTO user_log
-					(username, user_id, result, ip, time)
-					VALUES (?, ?, 0, ?, NOW())',
-					[$username, $user['id'] ?? 0, get_client_addr()]);
 
 				if ($user['locked'] == 'on') {
 					cacti_log(sprintf("LOGIN FAILED: Login failed for user '%s' from IP address '%s'. Account is locked out.", $username, get_client_addr()), false, 'AUTH');
@@ -4435,8 +4411,6 @@ function secpass_check_history(int $id, string $password) : bool {
 /**
  * Checks that Cacti ras_public_key is present.  If not
  * it will insert the information into the Cacti database.
- *
- * @return void
  */
 function rsa_check_keypair() : void {
 	$public_key = read_config_option('rsa_public_key');
@@ -4600,8 +4574,6 @@ function cacti_decrypt_secret_with_key(string $ciphertext, string $key) : string
  * from the database.
  *
  * @param int $group_id The ID of the group whose users' permissions need to be reset.
- *
- * @return void
  */
 function reset_group_perms(int $group_id) : void {
 	$users = array_rekey(db_fetch_assoc_prepared('SELECT user_id
@@ -4633,8 +4605,6 @@ function reset_group_perms(int $group_id) : void {
  * be reloaded from the database.
  *
  * @param int $user_id The ID of the user whose permissions are to be reset.
- *
- * @return void
  */
 function reset_user_perms(int $user_id) : void {
 	db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$user_id]);
@@ -4698,8 +4668,6 @@ function is_user_perms_valid(int $user_id) : bool {
  * The cost is read from PASSWORD_BCRYPT_DEFAULT_COST rather than made by
  * password_hash(), which would spend a second hash on every request that
  * needs it; checking a hash costs what its cost field says.
- *
- * @return string
  */
 function auth_throwaway_password_hash() : string {
 	return sprintf('$2y$%02d$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.', PASSWORD_BCRYPT_DEFAULT_COST);
@@ -4816,8 +4784,6 @@ function auth_user_has_access(array $user) : bool {
  * Displays a custom error message to the browser that looks like the pre-defined error messages
  *
  * @param string $message The error message to be displayed.
- *
- * @return void
  */
 function auth_display_custom_error_message(string $message) : void {
 	$auth_method = read_config_option('auth_method');
@@ -4840,7 +4806,8 @@ function auth_display_custom_error_message(string $message) : void {
 
 	print '</head>';
 	print '<body><center>';
-	print '<div class="ui-state-error ui-corner-all" style="width:50%;margin-left:auto;margin-right:auto;margin-top:200px;padding:20px"><p>' . $message . '</p><p>' . $custom_message . '</p></div>';
+	// basic_auth_fail_message is set by an administrator and documented as text or HTML, so it is not escaped.
+	print '<div class="ui-state-error ui-corner-all" style="width:50%;margin-left:auto;margin-right:auto;margin-top:200px;padding:20px"><p>' . htmle($message) . '</p><p>' . $custom_message . '</p></div>';
 
 	if ($auth_method != AUTH_METHOD_BASIC) {
 		print '<div class="ui-corner-all" style="width:50%;margin:auto;padding:20px"><a href="index.php">' . __('Login Again') . '</a></div><script type="text/javascript" ' . CactiSecureHeaders::getNonceAttribute() . '>$(function() { $("a").button(); });</script>';
@@ -4851,7 +4818,8 @@ function auth_display_custom_error_message(string $message) : void {
 
 /**
  * Overrides a freshly authenticated user's login_opts with the highest
- * (MAX) login_opts configured across their groups, when any group sets one.
+ * (MAX) login_opts configured across their enabled groups, when any group sets
+ * one. A disabled group grants nothing, so its login option is ignored too.
  * Shared by every login path (password and SSO) so a group-derived landing
  * page preference applies consistently regardless of how the user signed in.
  *
@@ -4861,12 +4829,13 @@ function auth_display_custom_error_message(string $message) : void {
  */
 function auth_apply_group_login_opts(array $user) : array {
 	if (db_table_exists('user_auth_group')) {
-		$group_options = db_fetch_cell_prepared('SELECT MAX(login_opts)
+		$group_options = db_fetch_cell_prepared("SELECT MAX(uag.login_opts)
 			FROM user_auth_group AS uag
 			INNER JOIN user_auth_group_members AS uagm
-			ON uag.id=uagm.group_id
-			WHERE user_id = ?
-			AND login_opts != 4',
+			ON uag.id = uagm.group_id
+			WHERE uagm.user_id = ?
+			AND uag.enabled = 'on'
+			AND uag.login_opts != 4",
 			[$user['id']]
 		);
 
@@ -4882,8 +4851,6 @@ function auth_apply_group_login_opts(array $user) : array {
  * Provide default page re-direction when a user first logs in.
  *
  * @param string $login_opts The login options for the user. If not provided, it will be fetched from the database.
- *
- * @return void
  */
 function auth_login_redirect(string $login_opts = '') : void {
 	if ($login_opts == '') {
@@ -5201,7 +5168,8 @@ function enable_2fa(int $user_id) : string {
 		} else {
 			$result['status'] = 200;
 			$result['text']   = __('2FA secret has needs verification');
-			$result['link']   = \Sonata\GoogleAuthenticator\GoogleQrUrl::generate($current_user['username'] . '@' . $_SERVER['HTTP_HOST'], $current_user['tfa_secret'], 'Cacti');
+			// Colons separate the issuer in an OTP label, including those in ports and IPv6 hosts.
+			$result['link']   = \Sonata\GoogleAuthenticator\GoogleQrUrl::generate(str_replace(':', '_', $current_user['username'] . '@' . $_SERVER['HTTP_HOST']), $current_user['tfa_secret'], 'Cacti');
 		}
 	}
 

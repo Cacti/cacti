@@ -168,8 +168,6 @@ function api_scheduler_form() : array {
 
 /**
  * Outputs the JavaScript code for the scheduler functionality.
- *
- * @return void
  */
 function api_scheduler_javascript() : void {
 	?>

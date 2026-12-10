@@ -1586,8 +1586,6 @@ function draw_snmp_agent_cache_filter(bool $render = false) : void {
 
 /**
  * snmpagent_utilities_run_cache()
- *
- * @return void
  */
 function snmpagent_utilities_run_cache() : void {
 	$mibs = db_fetch_assoc('SELECT DISTINCT mib FROM snmpagent_cache');

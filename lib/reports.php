@@ -56,8 +56,6 @@ function reports_unserialize_selected_items(mixed $items) : array|false {
  *
  * @param int    $_id    Id of the report
  * @param string $_title Title of the new report
- *
- * @return void
  */
 function duplicate_reports(int $_id, string $_title) : void {
 	global $fields_reports_edit;
@@ -502,8 +500,6 @@ function utime_add(int $timestamp, int $yr = 0, int $mon = 0,
  * @param bool   $output  Whether to output the log line to the browser using pring() or not
  * @param string $environ Tell's from where the script was called from
  * @param int    $level   The logging verbosity to use
- *
- * @return void
  */
 function reports_log(string $string, bool $output = false, string $environ = 'REPORTS', int $level = POLLER_VERBOSITY_NONE) : void {
 	// Define REPORTS_DEBUG if not already set
@@ -801,8 +797,6 @@ function reports_load_format_file(string $format_file, mixed &$output, bool &$re
  * @param int    $branch_id      The branch id
  * @param int    $effective_user The user id
  * @param string $search_key     The search key
- *
- * @return int
  */
 function reports_tree_has_graphs(int $tree_id,int  $branch_id,int  $effective_user,string $search_key) : int {
 	include_once(CACTI_PATH_LIBRARY . '/html_tree.php');
@@ -941,8 +935,6 @@ function reports_generate_history_html(int $history_id, int $output = REPORTS_OU
  * @param int $history_id The id of the reports_log row to remove
  * @param int $report_id  Unused, kept for call compatibility. The report is
  *                        always resolved from the history row.
- *
- * @return void
  */
 function reports_remove_history(int $history_id, int $report_id = 0) : void {
 	$history = db_fetch_row_prepared('SELECT source, source_id
@@ -1896,8 +1888,6 @@ function necturally_sort_graphs(mixed $a, mixed $b) : int {
  * @param int    $output    Type of output
  * @param bool   $format_ok Use css styling
  * @param string $theme     The output format to use
- *
- * @return string
  */
 function reports_graph_area(array $graphs, array &$report, array $item, array $timespan, int $output, bool $format_ok, string $theme = 'modern') : string {
 	global $alignment;
@@ -2266,8 +2256,6 @@ function reports_graphs_action_execute(string $action) : string {
  * @param string $oput_text   The text output if any
  * @param array  $attachments The attachments required to reproduce the report
  * @param mixed  $headers     Any report specific Email headers
- *
- * @return void
  */
 function reports_log_and_notify(int $id, int $start_time, string $report_type, string $source, int $source_id, string $subject,
 	mixed &$raw_data, string &$oput_raw, string &$oput_html, string &$oput_text, array $attachments = [], mixed $headers = false) : void {

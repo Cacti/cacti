@@ -100,8 +100,6 @@ function db_execute_prepared(string $sql, array $params = []) : bool {
  * Captures session cache invalidation requests.
  *
  * @param string $name Session variable name.
- *
- * @return void
  */
 function kill_session_var(string $name) : void {
 	$GLOBALS['auth_cache_session_kills'][] = $name;

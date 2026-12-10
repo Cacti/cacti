@@ -23,8 +23,6 @@ $GLOBALS['shellless_process_logs']        = [];
  * @param string $message Log message.
  * @param bool   $output  Whether to print the message.
  * @param string $environ Log subsystem.
- *
- * @return void
  */
 function cacti_log(string $message, bool $output, string $environ) : void {
 	$GLOBALS['shellless_process_logs'][] = [$message, $output, $environ];

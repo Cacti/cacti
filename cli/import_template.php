@@ -44,7 +44,7 @@ if (cacti_sizeof($parms)) {
 	$with_profile    = false;
 	$remove_orphans  = false;
 	$replace_svalues = false;
-	$preview_only    = 0;
+	$preview_only    = false;
 	$profile_id      = '';
 
 	foreach ($parms as $parameter) {
@@ -94,7 +94,7 @@ if (cacti_sizeof($parms)) {
 				exit(0);
 
 			default:
-				print 'ERROR: Invalid Argument: ($arg)' . PHP_EOL . PHP_EOL;
+				print "ERROR: Invalid Argument: ($arg)" . PHP_EOL . PHP_EOL;
 
 				exit(1);
 		}
@@ -103,13 +103,13 @@ if (cacti_sizeof($parms)) {
 	if ($profile_id > 0) {
 		if ($with_profile) {
 			print "WARNING: '--with-profile' and '--profile-id=N' are exclusive. Ignoring '--with-profile'" . PHP_EOL;
-		} else {
-			$id = db_fetch_cell_prepared('SELECT id FROM data_source_profiles WHERE id = ?', [$profile_id]);
+		}
 
-			if (empty($id)) {
-				print "WARNING: Data Source Profile ID $profile_id not found. Using System Default" . PHP_EOL;
-				$id = db_fetch_cell_prepared('SELECT id FROM data_source_profiles ORDER BY `default` DESC LIMIT 1');
-			}
+		$id = db_fetch_cell_prepared('SELECT id FROM data_source_profiles WHERE id = ?', [$profile_id]);
+
+		if (empty($id)) {
+			print "WARNING: Data Source Profile ID $profile_id not found. Using System Default" . PHP_EOL;
+			$id = db_fetch_cell_prepared('SELECT id FROM data_source_profiles ORDER BY `default` DESC LIMIT 1');
 		}
 	} else {
 		$id = db_fetch_cell_prepared('SELECT id FROM data_source_profiles ORDER BY `default` DESC LIMIT 1');
@@ -131,7 +131,20 @@ if (cacti_sizeof($parms)) {
 
 			$debug_data = import_xml_data($xml_data, false, $id, $remove_orphans, $replace_svalues);
 
-			import_display_results($debug_data, [], $preview_only);
+			// import_xml_data() returns false when it refuses the file before writing anything
+			if ($debug_data === false) {
+				print 'ERROR: The Template import failed' . PHP_EOL;
+
+				foreach ($import_messages ?? [] as $message) {
+					if (isset($messages[$message]['message'])) {
+						print 'ERROR: ' . $messages[$message]['message'] . PHP_EOL;
+					}
+				}
+
+				exit(1);
+			}
+
+			import_display_results($debug_data, [], false, $preview_only);
 		} else {
 			print "ERROR: file $filename is not readable, or does not exist" . PHP_EOL . PHP_EOL;
 
@@ -152,8 +165,6 @@ if (cacti_sizeof($parms)) {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -162,8 +173,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

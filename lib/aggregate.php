@@ -75,8 +75,6 @@ function aggregate_build_children_url(int $local_graph_id, int $graph_start = -1
  * It saves the new aggregate graph configuration to the database and updates the aggregate graph items.
  *
  * @param array $graphs An array of graph IDs to be converted.
- *
- * @return void
  */
 function api_aggregate_convert_template(array $graphs) : void {
 	$aggregate_template_id = gfrv('aggregate_template_id');
@@ -158,8 +156,6 @@ function api_aggregate_convert_template(array $graphs) : void {
  *
  * @param int   $local_graph_id The ID of the local graph to associate with.
  * @param array $graphs         An array of graph IDs to associate with the local graph.
- *
- * @return void
  */
 function api_aggregate_associate(int $local_graph_id, array $graphs) : void {
 	$aggregate_template = db_fetch_cell_prepared('SELECT aggregate_template_id
@@ -216,8 +212,6 @@ function api_aggregate_associate(int $local_graph_id, array $graphs) : void {
  *
  * @param int   $local_graph_id The ID of the local graph to disassociate.
  * @param array $graphs         An array of graph IDs to be disassociated from the aggregate graph.
- *
- * @return void
  */
 function api_aggregate_disassociate(int $local_graph_id, array $graphs) : void {
 	$aggregate_template = db_fetch_cell_prepared('SELECT aggregate_template_id
@@ -258,8 +252,6 @@ function api_aggregate_disassociate(int $local_graph_id, array $graphs) : void {
  * @param string $aggregate_name  The name of the aggregate graph to be created.
  * @param array  $graphs          An array of graph IDs to be included in the aggregate graph.
  * @param int    $agg_template_id Optional. The ID of the aggregate template to use. Default is 0.
- *
- * @return void
  */
 function api_aggregate_create(string $aggregate_name, array $graphs, int $agg_template_id = 0) : void {
 	$graph_items = [];
@@ -348,8 +340,6 @@ function api_aggregate_create(string $aggregate_name, array $graphs, int $agg_te
  * @param string $filename file name
  * @param int    $linenum  line of error
  * @param array  $vars     additional variables
- *
- * @return bool
  */
 function aggregate_error_handler(int $errno, string $errmsg, string $filename, int $linenum, array $vars = []) : bool {
 	$errno &= error_reporting();
@@ -418,7 +408,6 @@ function aggregate_error_handler(int $errno, string $errmsg, string $filename, i
  * @param string $field       The field name that contains the target id
  * @param string $table_name  The table name that contains the target id
  * @param string $group_query An SQL 'where' clause to limit the query
- * @param string $key_field
  *
  * @return int The next available sequence id
  */
@@ -512,8 +501,6 @@ function aggregate_is_stacked_graph(int $_local_graph_id) : bool {
  * @param int $_graph_id The ID of the graph whose item type is to be converted.
  * @param int $_old_type The current type of the graph item.
  * @param int $_new_type The new type to which the graph item should be converted.
- *
- * @return void
  */
 function aggregate_conditional_convert_graph_type(int $_graph_id, int $_old_type, int $_new_type) : void {
 	cacti_log(__FUNCTION__ . '  called: graph: ' . $_graph_id . ' old item type: ' . $_old_type . ' new item type: ' . $_new_type, true, 'AGGREGATE', POLLER_VERBOSITY_DEVDBG);
@@ -648,8 +635,6 @@ function aggregate_change_graph_type(int $graph_index, int $old_graph_type, int 
  *
  * @param int    $_color_template_id   - id of the base color template
  * @param string $color_template_title - title of the duplicated color template
- *
- * @return void
  */
 function duplicate_color_template(int $_color_template_id, string $color_template_title) : void {
 	cacti_log(__FUNCTION__ . ' called. Color Template Id: ' . $_color_template_id . ' Title: ' . $color_template_title, true, 'AGGREGATE', POLLER_VERBOSITY_DEVDBG);
@@ -750,7 +735,6 @@ function aggregate_cdef_make0() : int {
  * Check whether an aggregate item has a usable CDEF expression.
  *
  * @param array<int,array{id:mixed,name:mixed,cdef_text:?string}> $cdefs
- * @param int                                                     $cdef_id
  *
  * @return string|null A usable expression, or null when totalling must skip the item
  */
@@ -1035,8 +1019,6 @@ function auto_title(int $_local_graph_id) : string {
  * Removes multiple aggregate graphs and their associated items from the database.
  *
  * @param array $graphs An array of graph IDs to be removed.
- *
- * @return void
  */
 function api_aggregate_remove_multi(array $graphs) : void {
 	include_once(CACTI_PATH_LIBRARY . '/api_graph.php');
@@ -1072,8 +1054,6 @@ function api_aggregate_remove_multi(array $graphs) : void {
  * @param int $local_graph_id Optional. The ID of a specific local graph to prune. If greater than 0,
  *                            only the specified local graph and its associated items will be pruned.
  *                            Defaults to 0, which means all orphaned graphs will be pruned.
- *
- * @return void
  */
 function aggregate_prune_graphs(int $local_graph_id = 0) : void {
 	$aggregate_graphs = [];
@@ -1156,8 +1136,6 @@ function aggregate_prune_graphs(int $local_graph_id = 0) : void {
  * Converts a list of graphs to a specific graph template.
  *
  * @param array $graphs An array of graph IDs to be converted.
- *
- * @return void
  */
 function api_aggregate_convert_to_graph(array $graphs) : void {
 	if (cacti_sizeof($graphs)) {
