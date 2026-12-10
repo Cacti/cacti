@@ -15775,6 +15775,10 @@ msgid "Error %s is not readable"
 msgstr ""
 
 #: lib/functions.php
+msgid "No Stream data has arrived within the Stream timeout"
+msgstr ""
+
+#: lib/functions.php
 msgid "Logged in a Guest"
 msgstr ""
 

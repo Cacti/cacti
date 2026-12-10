@@ -344,8 +344,6 @@ if ((file_exists($keypair_path . '/package.pem') || file_exists($keypair_path . 
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	if (defined('CACTI_VERSION')) {
@@ -359,8 +357,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

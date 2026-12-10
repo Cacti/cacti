@@ -630,8 +630,6 @@ function draw_nontemplated_fields_custom_data(int $data_template_data_id, string
  * @param int    $data_input_field_id   The ID of the data input field.
  * @param int    $data_template_data_id The ID of the data template data.
  * @param mixed  $current_value         The current value of the field.
- *
- * @return void
  */
 function draw_custom_data_row(string $field_name, int $data_input_field_id, int $data_template_data_id, mixed $current_value) : void {
 	$field = db_fetch_row_prepared('SELECT data_name, type_code

@@ -69,8 +69,6 @@ if (POLLER_ID > 1) {
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo - the signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler($signo) : void {
 	global $network_id, $thread, $master, $poller_id;
@@ -1019,8 +1017,6 @@ function discoverDevices(int $network_id, int $thread) : bool {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -1029,8 +1025,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

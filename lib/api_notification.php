@@ -41,8 +41,6 @@ function api_notification_dependencies_available() : bool {
  * because a core without the option silently delivers to the first recipient
  * only.  Probe with function_exists() so plugins stay compatible with cores
  * that predate it.
- *
- * @return bool
  */
 function api_notification_email_supports_multiple_to() : bool {
 	return true;

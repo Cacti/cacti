@@ -113,6 +113,10 @@ if (!class_exists('CollectorCleanupGatesPDO', false)) {
 				return $prefix . ' ON CONFLICT DO UPDATE SET ' . $assign;
 			}
 
+			// FLOOR(RAND() * n) -> a SQLite random integer below n, for reset_user_perms()
+			$sql  = preg_replace('/FLOOR\(\s*RAND\(\)\s*\*\s*(\d+)\s*\)/i', '(ABS(RANDOM()) % $1)', $sql);
+			$trim = ltrim($sql);
+
 			// TRUNCATE TABLE -> DELETE FROM
 			if (preg_match('/^TRUNCATE\s+TABLE\s+`?([A-Za-z0-9_]+)`?\s*;?\s*$/i', $trim, $m)) {
 				return 'DELETE FROM `' . $m[1] . '`';
