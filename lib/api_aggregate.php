@@ -1485,10 +1485,6 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = 'aggregate_sum';
 
 											break;
-										case 'max':
-											$new_ppart = 'max';
-
-											break;
 										case 'total_peak':
 											$new_ppart = 'total_peak';
 
@@ -1508,6 +1504,7 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = $pparts[3];
 
 											break;
+										case 'max':
 										default:
 											$new_ppart = 'max';
 
@@ -1567,10 +1564,6 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = 'aggregate_sum';
 
 											break;
-										case 'max':
-											$new_ppart = 'max';
-
-											break;
 										case 'total_peak':
 											$new_ppart = 'total_peak';
 
@@ -1590,6 +1583,7 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = $pparts[3];
 
 											break;
+										case 'max':
 										default:
 											$new_ppart = 'max';
 

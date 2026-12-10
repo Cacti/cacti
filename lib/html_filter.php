@@ -1167,7 +1167,6 @@ class CactiTableFilter {
 
 							break;
 						case 'submit':
-							break;
 						default:
 							break;
 					}

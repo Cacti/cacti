@@ -4120,9 +4120,6 @@ function rrdtool_function_format_graph_date(array &$graph_data_array) : string {
 
 			break;
 		case GD_Y_MN_D:
-			$graph_date = 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
-
-			break;
 		default:
 			$graph_date = 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
 
