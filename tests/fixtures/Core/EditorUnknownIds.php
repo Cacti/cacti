@@ -284,7 +284,7 @@ check($trace['filter_host']['id'] === 0 && $_SESSION['cur_device_id'] === 0, 'a 
 $trace = open(host_edit(...), [], []);
 check($trace['filter_host']['id'] === 0 && !isset($trace['lookups']), 'device without an id opens as a new device');
 
-$trace = open(host_edit(...), ['id' => '7'], ['id' => 7, 'description' => 'Core Router', 'snmp_version' => 2]);
+$trace = open(host_edit(...), ['id' => '7'], ['id' => 7, 'description' => 'Core Router', 'snmp_version' => 2, 'availability_method' => AVAIL_SNMP]);
 check($trace['filter_host']['id'] === 7 && $trace['existing'] === true && $_SESSION['cur_device_id'] === 7, 'known device opens for editing');
 check($trace['filter_label'] === 'Device [edit: Core Router]', 'known device is labelled with its name');
 
