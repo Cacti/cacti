@@ -57,6 +57,9 @@ namespace Cacti\Test\SecretFieldSave {
 			return $value;
 		}
 	}
+	// form_save() first refuses a request that is not a POST; these cases model an accepted POST
+	function csrf_require_post() : void {
+	}
 	function isrv($key) {
 		return isset($GLOBALS['request'][$key]);
 	}
