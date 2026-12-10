@@ -30,7 +30,7 @@ function read_config_option(string $name) : mixed {
 	return ['ping_failure_count' => 2, 'ping_recovery_count' => 2, 'poller_interval' => 60][$name] ?? '';
 }
 
-function db_fetch_row_prepared(string $sql, array $params = []) : array {
+function db_fetch_row_prepared(string $sql, array $params = []) : mixed {
 	return $GLOBALS['fixture_host'];
 }
 
@@ -158,6 +158,11 @@ foreach ([[true, ['stream_availability' => STREAM_AVAIL_AND, 'stream_state' => S
 	ping_and_reindex_check($item, false, 10);
 	$result['flows']['cmd_log'] = array_merge($result['flows']['cmd_log'], array_values(preg_grep('/STATUS: Device/', $GLOBALS['fixture_log'])));
 }
+
+// A Device deleted since it was polled keeps the result of its own check
+$GLOBALS['fixture_host'] = false;
+$missing_ping = new Net_Ping();
+$result['flows']['missing'] = update_host_status(HOST_UP, 9, $missing_ping, AVAIL_SNMP, false);
 
 // A Stream Device's status comes from its Stream data alone
 fixture_device(['availability_method' => AVAIL_STREAM, 'stream_availability' => STREAM_AVAIL_AND, 'stream_state' => STREAM_STATE_SILENT]);

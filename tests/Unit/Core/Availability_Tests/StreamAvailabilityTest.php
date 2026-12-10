@@ -107,6 +107,9 @@ test('update_host_status() ignores a Stream state the plugin stopped refreshing,
 
 	expect($flows['stale'])->toBe([[3, 0, 0, ''], [3, 0, 0, '']]);
 	expect($flows['stream_device'])->toBe([[3, 0, 0, '']]);
+
+	// a Device deleted since it was polled is left as its own check found it
+	expect($flows['missing'])->toBe(3);
 });
 
 test('the upgrade adds the Stream Availability columns after availability_method', function () {
