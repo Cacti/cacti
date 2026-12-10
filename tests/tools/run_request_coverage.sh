@@ -87,6 +87,10 @@ run_php_probe tests/fixtures/Core/ColorTemplatePage.php '^(color_templates\.php|
 run_php_probe tests/fixtures/Core/ColorQueries.php '^(graphs\.php|lib/utility\.php|tests/fixtures/Core/ColorQueries\.php)$'
 run_php_probe tests/fixtures/Core/StatusPillMarkup.php '^((automation_devices|automation_networks|pollers)\.php|tests/fixtures/Core/StatusPillMarkup\.php)$'
 run_php_probe tests/fixtures/Core/HostReindexCommand.php '^(host\.php|tests/fixtures/Core/HostReindexCommand\.php)$'
+null_coalesce_files='^((aggregate_graphs|aggregate_templates|automation_graph_rules|automation_snmp|automation_tree_rules|cdef|color|color_templates|data_queries|data_sources|gprint_presets|graph_templates|graphs|links|managers|poller_realtime|tree|user_admin|vdef)\.php|lib/(html|rrd|snmp)\.php|tests/fixtures/Core/NullCoalesceFallbacks\.php)$'
+for mode in pages aggregate-item aggregate-legend tree-save tree-refused graph-aggregate; do
+	run_php_probe tests/fixtures/Core/NullCoalesceFallbacks.php "$null_coalesce_files" "$mode"
+done
 run_php_probe tests/fixtures/Core/TrustedActionMessages.php '^(aggregate_graphs\.php|lib/plugins\.php|tests/fixtures/Core/TrustedActionMessages\.php)$'
 run_php_probe tests/fixtures/Core/PluginSetupConfigScope.php '^((lib/)?plugins\.php|tests/fixtures/Core/PluginSetupConfigScope\.php)$'
 message_pages='automation_devices|automation_networks|color_templates|data_source_profiles|data_templates|graph_templates|graphs|graphs_new|host|host_templates|package|package_import|package_repos|plugins|pollers|settings|support'
