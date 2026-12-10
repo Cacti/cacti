@@ -1982,30 +1982,37 @@ function clog_search_matches($filter, $line, $include) {
  * passes and skip one whose own check fails, so an And Device whose Stream
  * data stopped keeps its SNMP and script data sources.
  *
- * @param int   $status HOST_UP or HOST_DOWN, from the Device's own check.
- * @param array $host   The Device, with availability_method,
- *                      stream_availability and stream_state.
+ * The Stream plugin refreshes stream_state_time with the state every polling
+ * cycle.  A state older than $max_age, as when the plugin is disabled or its
+ * poller stops, is not known either, so it cannot keep a Device down or up.
  *
- * @return array The status, and the error to record when the Stream data
- *               made the Device down, otherwise ''.
+ * @param int   $status  HOST_UP or HOST_DOWN, from the Device's own check.
+ * @param array $host    The Device, with availability_method,
+ *                       stream_availability, stream_state and stream_state_time.
+ * @param int   $now     The current time.
+ * @param int   $max_age How old, in seconds, a Stream state may be.
+ *
+ * @return array The status; the error to record when the Stream data made the
+ *               Device down, otherwise ''; and whether the Stream data made it up.
  */
-function host_stream_availability($status, $host) {
+function host_stream_availability($status, $host, $now, $max_age) {
 	$mode  = isset($host['stream_availability']) ? (int) $host['stream_availability'] : STREAM_AVAIL_NONE;
 	$state = isset($host['stream_state']) ? (int) $host['stream_state'] : STREAM_STATE_UNKNOWN;
+	$time  = isset($host['stream_state_time']) ? (int) $host['stream_state_time'] : 0;
 
-	if (!isset($host['availability_method']) || $host['availability_method'] == AVAIL_STREAM) {
-		return array($status, '');
+	if (!isset($host['availability_method']) || $host['availability_method'] == AVAIL_STREAM || $time <= 0 || $now - $time > $max_age) {
+		return array($status, '', false);
 	}
 
 	if ($mode == STREAM_AVAIL_AND && $status == HOST_UP && $state == STREAM_STATE_SILENT) {
-		return array(HOST_DOWN, __('No Stream data has arrived within the Stream timeout'));
+		return array(HOST_DOWN, __('No Stream data has arrived within the Stream timeout'), false);
 	}
 
 	if ($mode == STREAM_AVAIL_OR && $status == HOST_DOWN && $state == STREAM_STATE_RECEIVING) {
-		return array(HOST_UP, '');
+		return array(HOST_UP, '', true);
 	}
 
-	return array($status, '');
+	return array($status, '', false);
 }
 
 /**
@@ -2018,7 +2025,7 @@ function host_stream_availability($status, $host) {
  * @param int $ping_availability The availability of the ping.
  * @param bool $print_data_to_stdout Whether to print the data to the standard output.
  *
- * @return void No value is returned.
+ * @return int HOST_UP or HOST_DOWN, the Device's own result combined with its Stream data.
  */
 function update_host_status($status, $host_id, &$ping, $ping_availability, $print_data_to_stdout) {
 	$issue_log_message   = false;
@@ -2027,7 +2034,10 @@ function update_host_status($status, $host_id, &$ping, $ping_availability, $prin
 
 	$host = db_fetch_row_prepared('SELECT * FROM host WHERE id = ?', array($host_id));
 
-	list($status, $stream_error) = host_stream_availability($status, $host);
+	/* a Stream state the Stream plugin has not refreshed for two polling cycles is not known */
+	$poller_interval = (int) read_config_option('poller_interval');
+
+	list($status, $stream_error, $stream_up) = host_stream_availability($status, $host, time(), 2 * ($poller_interval > 0 ? $poller_interval : 300));
 
 	/* initialize fail and recovery dates correctly */
 	if ($host['status_fail_date'] == '') {
@@ -2144,7 +2154,8 @@ function update_host_status($status, $host_id, &$ping, $ping_availability, $prin
 		}
 
 		/* update times as required */
-		if (is_numeric($ping_time)) {
+		// an Up the Stream data made has no response time of its own
+		if (is_numeric($ping_time) && !$stream_up) {
 			$host['cur_time'] = $ping_time;
 
 			/* maximum time */
@@ -2257,6 +2268,8 @@ function update_host_status($status, $host_id, &$ping, $ping_availability, $prin
 		)
 
 	);
+
+	return $status;
 }
 
 /**

@@ -27,7 +27,7 @@ function __(string $text, mixed ...$args) : string {
 }
 
 function read_config_option(string $name) : mixed {
-	return ['ping_failure_count' => 2, 'ping_recovery_count' => 2][$name] ?? '';
+	return ['ping_failure_count' => 2, 'ping_recovery_count' => 2, 'poller_interval' => 60][$name] ?? '';
 }
 
 function db_fetch_row_prepared(string $sql, array $params = []) : array {
@@ -69,7 +69,7 @@ class Net_Ping {
 function fixture_device(array $values) : void {
 	$GLOBALS['fixture_host'] = $values + [
 		'id' => 5, 'availability_method' => AVAIL_SNMP, 'stream_availability' => STREAM_AVAIL_NONE, 'stream_state' => STREAM_STATE_UNKNOWN,
-		'snmp_community' => 'public', 'snmp_version' => 2, 'status' => HOST_UP, 'status_event_count' => 0,
+		'stream_state_time' => time(), 'snmp_community' => 'public', 'snmp_version' => 2, 'status' => HOST_UP, 'status_event_count' => 0,
 		'status_fail_date' => '', 'status_rec_date' => '', 'status_last_error' => '', 'min_time' => 9.99999,
 		'max_time' => 0, 'cur_time' => 0, 'avg_time' => 0, 'total_polls' => 0, 'failed_polls' => 0, 'availability' => 100,
 	];
@@ -83,7 +83,7 @@ function fixture_poll(int $status, string $state = '') : array {
 
 	$ping = new Net_Ping();
 
-	update_host_status($status, 5, $ping, (int) $GLOBALS['fixture_host']['availability_method'], false);
+	$GLOBALS['fixture_returned'][] = update_host_status($status, 5, $ping, (int) $GLOBALS['fixture_host']['availability_method'], false);
 
 	$host = $GLOBALS['fixture_host'];
 
@@ -96,30 +96,36 @@ function fixture_poll(int $status, string $state = '') : array {
 $result = ['cases' => [], 'flows' => []];
 
 foreach (json_decode($argv[1], true) as $name => $case) {
-	[$status, $error] = host_stream_availability(constant($case[0]), $case[1]);
+	[$status, $error, $stream_up] = host_stream_availability(constant($case[0]), $case[1], 1000, 120);
 
-	$result['cases'][$name] = [$status == HOST_UP ? 'up' : 'down', $error != ''];
+	$result['cases'][$name] = [$status == HOST_UP ? 'up' : 'down', $error != '', $stream_up];
 }
 
 // And: down after the Ping Failure Count while the Stream data is silent, recovering and up once it arrives
 fixture_device(['stream_availability' => STREAM_AVAIL_AND, 'stream_state' => STREAM_STATE_SILENT]);
+$GLOBALS['fixture_returned'] = [];
 $result['flows']['and'] = [fixture_poll(HOST_UP), fixture_poll(HOST_UP), fixture_poll(HOST_UP, 'STREAM_STATE_RECEIVING'), fixture_poll(HOST_UP)];
 $result['flows']['and_log'] = $GLOBALS['fixture_log'];
+$result['flows']['and_returned'] = $GLOBALS['fixture_returned'];
 
-// Or: a failed own check stays up while the Stream data arrives, and fails once it is silent
+// Or: a failed own check stays up while the Stream data arrives, without a response time of its own, and fails once it is silent
 fixture_device(['availability_method' => AVAIL_PING, 'stream_availability' => STREAM_AVAIL_OR, 'stream_state' => STREAM_STATE_RECEIVING]);
-$result['flows']['or'] = [fixture_poll(HOST_DOWN), fixture_poll(HOST_DOWN, 'STREAM_STATE_SILENT')];
+$result['flows']['or'] = [fixture_poll(HOST_DOWN)];
+$result['flows']['or_times'] = [(float) $GLOBALS['fixture_host']['min_time'], (float) $GLOBALS['fixture_host']['cur_time'], (int) $GLOBALS['fixture_host']['total_polls']];
+$result['flows']['or'][] = fixture_poll(HOST_DOWN, 'STREAM_STATE_SILENT');
+
+// A Stream state the plugin stopped refreshing, as when it is disabled, changes nothing
+fixture_device(['stream_availability' => STREAM_AVAIL_AND, 'stream_state' => STREAM_STATE_SILENT, 'stream_state_time' => time() - 600]);
+$result['flows']['stale'] = [fixture_poll(HOST_UP), fixture_poll(HOST_UP)];
 
 // A Stream Device's status comes from its Stream data alone
 fixture_device(['availability_method' => AVAIL_STREAM, 'stream_availability' => STREAM_AVAIL_AND, 'stream_state' => STREAM_STATE_SILENT]);
 $result['flows']['stream_device'] = [fixture_poll(HOST_UP)];
 
-// the upgrade adds the two columns after availability_method
+// the upgrade adds the three columns after availability_method
 $upgrade = is_file($root . '/install/upgrades/1_3_0.php') ? '1_3_0.php' : '1_2_32.php';
 $GLOBALS['fixture_columns'] = [];
-\cacti_fixture_source_block($root . '/install/upgrades/' . $upgrade, __NAMESPACE__, '/^\t(?:\/\/|\/\*) how a Device\'s Stream data[^\n]*\n(\tdb_install_add_column\(\'host\'[^\n]*stream_availability[^\n]*\n\tdb_install_add_column\(\'host\'[^\n]*stream_state[^\n]*)$/m');
+\cacti_fixture_source_block($root . '/install/upgrades/' . $upgrade, __NAMESPACE__, '/^\t(?:\/\/|\/\*) how a Device\'s Stream data[^\n]*\n(\tdb_install_add_column\(\'host\'[^\n]*stream_availability[^\n]*\n\tdb_install_add_column\(\'host\'[^\n]*stream_state\'[^\n]*\n\tdb_install_add_column\(\'host\'[^\n]*stream_state_time[^\n]*)$/m');
 $result['columns'] = $GLOBALS['fixture_columns'];
-
-$GLOBALS['cacti_fixture_contract'] = ['complete' => true, 'assertions' => 1];
 
 print json_encode($result, JSON_THROW_ON_ERROR);
