@@ -101,6 +101,7 @@ Cacti CHANGELOG
 -security#9017: Harden - Fail closed in tree, branch, site, realm, realtime, report, graph source, automation field and disabled plugin access checks; log a rejected LDAP search account as critical and notify the administrator instead of counting it toward the user's lockout
 -security#9101: Harden - Hide trees that are not published from the tree content pane, as the tree navigation already does
 -security#9390: Harden - Bind the values in the Data Collector duplicate host check and accept only interface names on IPv6 addresses as zone indexes
+-issue: Center the Device Status column in the Automation matching Devices, Graphs, Objects and Tree Items tables
 -issue#9351: Remove the SNMP input data cacti.sql shipped for data templates it does not include, which a data template created later with the same id inherited and Export Templates then referenced without defining, and clean it from existing installs on upgrade
 -issue#9351: Apply the session SQL mode and time zone to the connection db_connect_real() opens, so a remote Data Collector's connection to the main server is no longer left in strict mode
 -issue#2815: Render empty known query fields as blank graph text without changing suggested-value fallback
