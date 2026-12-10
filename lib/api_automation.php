@@ -242,7 +242,7 @@ function display_matching_hosts(array $rule, int $rule_type, string $url) : void
 			form_selectable_cell(filter_value($host['hostname'], grv('filter')), $host['host_id']);
 			form_selectable_cell(filter_value($host['site_name'], grv('filter')), $host['host_id']);
 			form_selectable_cell(filter_value($host['location'], grv('filter')), $host['host_id']);
-			form_selectable_cell(get_colored_device_status((($host['disabled'] == 'on' || $host['site_disabled'] == 'on') ? true : false), $host['status']), $host['host_id'], '', 'center');
+			form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on' || $host['site_disabled'] == 'on'), $host['status']), $host['host_id'], '', 'center');
 			form_selectable_cell(filter_value($host['host_template_name'], grv('filter')), $host['host_id']);
 			form_selectable_cell(round(($host['host_id']), 2), $host['host_id'], '', 'right');
 			form_selectable_cell(($host_graphs[$host['host_id']] ?? 0), $host['host_id'], '', 'right');
@@ -702,7 +702,7 @@ function display_matching_graphs(array $rule, int $rule_type, string $url) : voi
 			form_selectable_cell(filter_value($graph['site_name'], grv('filter')), $graph['local_graph_id']);
 			form_selectable_cell(filter_value($graph['location'], grv('filter')), $graph['local_graph_id']);
 			form_selectable_cell(filter_value($graph['host_template_name'], grv('filter')), $graph['local_graph_id']);
-			form_selectable_cell(get_colored_device_status((($graph['disabled'] == 'on' || $graph['site_disabled'] == 'on') ? true : false), $graph['status']), $graph['local_graph_id'], '', 'center');
+			form_selectable_cell(get_colored_device_status(($graph['disabled'] == 'on' || $graph['site_disabled'] == 'on'), $graph['status']), $graph['local_graph_id'], '', 'center');
 
 			form_end_row();
 		}
@@ -1007,7 +1007,7 @@ function display_new_graphs(array $rule, string $url) : void {
 						if (in_array($field_name, $fields, true)) {
 							if (isset($row[$field_name])) {
 								if ($field_name == 'status') {
-									form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on' ? true : false), $row['status']), 'status', '', 'center');
+									form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on'), $row['status']), 'status', '', 'center');
 								} else {
 									print "<td><span id='text$row_counter" . '_' . $column_counter . "' $style>" . filter_value($row[$field_name], grv('filter')) . '</span></td>';
 								}
@@ -1277,7 +1277,7 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 			form_selectable_cell(filter_value($template['description'], grv('filter'), 'host.php?action=edit&id=' . $template['host_id']), $template['host_id']);
 			form_selectable_cell(filter_value($template['hostname'], grv('filter')), $template['host_id']);
 			form_selectable_cell(filter_value($template['host_template_name'], grv('filter')), $template['host_id']);
-			form_selectable_cell(get_colored_device_status(($template['disabled'] == 'on' ? true : false), $template['status']), $template['host_id'], '', 'center');
+			form_selectable_cell(get_colored_device_status(($template['disabled'] == 'on'), $template['status']), $template['host_id'], '', 'center');
 			form_selectable_ecell($template['source'], $template['host_id']);
 			form_selectable_cell($repl, $template['host_id']);
 

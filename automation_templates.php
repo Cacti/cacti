@@ -1185,7 +1185,7 @@ function template_edit() : void {
 
 		html_header($display_text, 1);
 
-		$dnd = read_config_option('drag_and_drop') == 'on' ? true : false;
+		$dnd = read_config_option('drag_and_drop') == 'on';
 
 		if (cacti_sizeof($graph_rules)) {
 			$i = 0;
@@ -1287,7 +1287,7 @@ function template_edit() : void {
 
 		html_header($display_text, 1);
 
-		$dnd = read_config_option('drag_and_drop') == 'on' ? true : false;
+		$dnd = read_config_option('drag_and_drop') == 'on';
 
 		if (cacti_sizeof($tree_rules)) {
 			$i = 0;

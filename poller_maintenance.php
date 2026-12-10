@@ -357,8 +357,8 @@ function update_graphs_data_source_templates_totals(bool $force) : bool {
 	$last_graph = read_config_option('time_last_change_graph');
 	$cur_time   = time();
 
-	$gr_update = ($last_run < $last_graph ? true : false);
-	$tm_update = ($cur_time - $last_run > 3600 ? true : false);
+	$gr_update = ($last_run < $last_graph);
+	$tm_update = ($cur_time - $last_run > 3600);
 
 	if (!empty($last_run) && !$gr_update && !$tm_update && !$force) {
 		return false;
