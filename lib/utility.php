@@ -1453,16 +1453,12 @@ function utilities_mysql_variable_status(array $cap, string $database, ?string $
  * @return string the HTML glyph for the status
  */
 function utilities_mysql_capability_cell(string $status) : string {
-	switch ($status) {
-		case 'removed':
-			return "<span class='deviceDown' title='" . __esc('Removed') . "'>R</span>";
-		case 'deprecated':
-			return "<span class='deviceRecovering' title='" . __esc('Deprecated') . "'>D</span>";
-		case 'na':
-			return "<span title='" . __esc('Not applicable to this engine') . "'>" . __('N/A') . '</span>';
-		default:
-			return "<i class='ti ti-check deviceUp' title='" . __esc('Supported') . "'></i>";
-	}
+	return match ($status) {
+		'removed'    => "<span class='deviceDown' title='" . __esc('Removed') . "'>R</span>",
+		'deprecated' => "<span class='deviceRecovering' title='" . __esc('Deprecated') . "'>D</span>",
+		'na'         => "<span title='" . __esc('Not applicable to this engine') . "'>" . __('N/A') . '</span>',
+		default      => "<i class='ti ti-check deviceUp' title='" . __esc('Supported') . "'></i>",
+	};
 }
 
 /**

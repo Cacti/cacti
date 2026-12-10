@@ -1086,15 +1086,11 @@ function rrdcheck_launch_children(string $type) : int {
  * @return string The sub type
  */
 function rrdcheck_get_subtype(string $type) : string {
-	switch($type) {
-		case 'master':
-		case 'pmaster':
-			return 'child';
-		case 'bmaster':
-			return 'bchild';
-		default:
-			return 'unknown';
-	}
+	return match ($type) {
+		'master', 'pmaster' => 'child',
+		'bmaster'           => 'bchild',
+		default             => 'unknown',
+	};
 }
 
 /**
