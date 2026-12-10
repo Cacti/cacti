@@ -64,7 +64,7 @@ test('aggregate_graphs.php save_component_item branch sets $graph_template_item_
 	 * assigns it via sql_save(), and the redirect fallback that consumes it. */
 	$initPos     = strpos($branchSlice, '$graph_template_item_id = null;');
 	$foreachPos  = strpos($branchSlice, 'foreach ($items as $item)');
-	$redirectPos = strpos($branchSlice, '$graph_template_item_id ?? ');
+	$redirectPos = strpos($branchSlice, '$graph_template_item_id === null');
 	expect($initPos)->not->toBeFalse();
 	expect($foreachPos)->not->toBeFalse();
 	expect($redirectPos)->not->toBeFalse();
@@ -82,7 +82,7 @@ test('color_templates.php save_component_item branch sets $color_template_item_i
 
 	$initPos     = strpos($branchSlice, '$color_template_item_id = null;');
 	$foreachPos  = strpos($branchSlice, 'foreach ($items as $item)');
-	$redirectPos = strpos($branchSlice, '$color_template_item_id ?? ');
+	$redirectPos = strpos($branchSlice, '$color_template_item_id === null');
 	expect($initPos)->not->toBeFalse();
 	expect($foreachPos)->not->toBeFalse();
 	expect($redirectPos)->not->toBeFalse();
@@ -100,7 +100,7 @@ test('graph_templates.php save_component_item branch sets $graph_template_item_i
 
 	$initPos     = strpos($branchSlice, '$graph_template_item_id = null;');
 	$sqlSavePos  = strpos($branchSlice, "sql_save(\$save, 'graph_templates_item')");
-	$redirectPos = strpos($branchSlice, '$graph_template_item_id ?? ');
+	$redirectPos = strpos($branchSlice, '$graph_template_item_id === null');
 	expect($initPos)->not->toBeFalse();
 	expect($sqlSavePos)->not->toBeFalse();
 	expect($redirectPos)->not->toBeFalse();
@@ -118,7 +118,7 @@ test('graphs.php save_component_item branch sets $graph_template_item_id null se
 
 	$initPos     = strpos($branchSlice, '$graph_template_item_id = null;');
 	$foreachPos  = strpos($branchSlice, 'foreach ($items as $item)');
-	$redirectPos = strpos($branchSlice, '$graph_template_item_id ?? ');
+	$redirectPos = strpos($branchSlice, '$graph_template_item_id === null');
 	expect($initPos)->not->toBeFalse();
 	expect($foreachPos)->not->toBeFalse();
 	expect($redirectPos)->not->toBeFalse();
@@ -131,16 +131,15 @@ test('the null-guarded fallback in the error-redirect URL still uses the variabl
 	 * variable. Guard the call site so this PR does not silently
 	 * regress to a different shape. PR #7317/#7348 replaced the original
 	 * empty() consumer with a `=== null` check, since empty() also
-	 * matches a legitimately-falsy 0 id. The check is now written as `??`,
-	 * which also treats only null as absent. */
+	 * matches a legitimately-falsy 0 id. */
 	$expected = [
-		'aggregate_graphs.php' => '($graph_template_item_id ?? gfrv(\'graph_template_item_id\'))',
-		'color_templates.php'  => '($color_template_item_id ?? gnrv(\'color_template_item_id\'))',
-		'graph_templates.php'  => '$graph_template_item_id ?? gnrv(\'graph_template_item_id\')',
+		'aggregate_graphs.php' => '($graph_template_item_id === null ? gfrv(\'graph_template_item_id\') : $graph_template_item_id)',
+		'color_templates.php'  => '($color_template_item_id === null ? gnrv(\'color_template_item_id\') : $color_template_item_id)',
+		'graph_templates.php'  => '$graph_template_item_id === null ? gnrv(\'graph_template_item_id\') : $graph_template_item_id',
 		/* graphs.php passes this through cacti_redirect()'s params array rather
 		 * than concatenating it into a Location string, so the guard is not
 		 * parenthesised there. Pin the guard, not the punctuation. */
-		'graphs.php'           => '$graph_template_item_id ?? gnrv(\'graph_template_item_id\')',
+		'graphs.php'           => '$graph_template_item_id === null ? gnrv(\'graph_template_item_id\') : $graph_template_item_id',
 	];
 
 	foreach ($expected as $file => $needle) {
@@ -219,15 +218,14 @@ test('PHP empty() on undefined variable is silent at runtime; PHPStan flags it',
 
 // --- Defect-class scan: catch any future reintroduction ---------------
 
-test('no other null-guarded $x_template_item_id lookups happen against an undefined var', function () use ($sources) {
-	/* Cross-cutting check: every "=== null" or "??" consumer of a
-	 * *_template_item_id variable across the touched files must be reachable
-	 * via a null-sentinel init earlier in the same file (PR #7317/#7348
-	 * replaced the original empty()-based consumer with this shape). We
-	 * approximate "in scope" by ensuring an init ($x = null) appears earlier
-	 * in the same file. */
+test('no other $x_template_item_id === null lookups happen against an undefined var', function () use ($sources) {
+	/* Cross-cutting check: every "=== null" consumer of a *_template_item_id
+	 * variable across the touched files must be reachable via a null-sentinel
+	 * init earlier in the same file (PR #7317/#7348 replaced the original
+	 * empty()-based consumer with this shape). We approximate "in scope" by
+	 * ensuring an init ($x = null) appears earlier in the same file. */
 	foreach ($sources as $file => $src) {
-		if (!preg_match_all('/\$(\w*template_item_id)\s*(?:===\s*null|\?\?)/', $src, $m, PREG_OFFSET_CAPTURE)) {
+		if (!preg_match_all('/\$(\w*template_item_id)\s*===\s*null/', $src, $m, PREG_OFFSET_CAPTURE)) {
 			continue;
 		}
 
@@ -237,10 +235,10 @@ test('no other null-guarded $x_template_item_id lookups happen against an undefi
 			$initPattern   = '$' . $varName . ' = null;';
 			$initOffset    = strpos($src, $initPattern);
 			expect($initOffset)->not->toBeFalse(
-				"$file: the \$$varName null guard at offset $consumeOffset must be backed by an earlier '\$$varName = null;' init"
+				"$file: \$$varName === null at offset $consumeOffset must be backed by an earlier '\$$varName = null;' init"
 			);
 			expect($initOffset < $consumeOffset)->toBeTrue(
-				"$file: '\$$varName = null;' must precede the \$$varName null-guarded consumer"
+				"$file: '\$$varName = null;' must precede the \$$varName === null consumer"
 			);
 		}
 	}

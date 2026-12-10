@@ -249,7 +249,7 @@ function form_save() : void {
 		}
 
 		if (is_error_message()) {
-			header('Location: color_templates.php?action=item_edit&color_template_item_id=' . ($color_template_item_id ?? gnrv('color_template_item_id')) . '&color_template_id=' . gnrv('color_template_id'));
+			header('Location: color_templates.php?action=item_edit&color_template_item_id=' . ($color_template_item_id === null ? gnrv('color_template_item_id') : $color_template_item_id) . '&color_template_id=' . gnrv('color_template_id'));
 
 			exit;
 		} else {

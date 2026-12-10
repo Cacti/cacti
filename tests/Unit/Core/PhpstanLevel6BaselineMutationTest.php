@@ -35,7 +35,7 @@ test('component item ids use a null sentinel before their redirect fallback (Mut
 
 	foreach ($variables as $file => $variable) {
 		$init     = '$' . $variable . ' = null;';
-		$fallback = '$' . $variable . ' ?? ';
+		$fallback = '$' . $variable . ' === null ?';
 		$initPos  = strrpos($sources[$file], $init);
 		$guardPos = strrpos($sources[$file], $fallback);
 
@@ -73,10 +73,10 @@ test('lib/html.php right-tab block does not reintroduce isset($tab[image]) (Muta
 
 test('every Level 6 fix preserves the null fallback semantics (Mutation Protection)', function () use ($sources) {
 	$expected = [
-		'aggregate_graphs.php' => "(\$graph_template_item_id ?? gfrv('graph_template_item_id'))",
-		'color_templates.php'  => "(\$color_template_item_id ?? gnrv('color_template_item_id'))",
-		'graph_templates.php'  => "\$graph_template_item_id ?? gnrv('graph_template_item_id')",
-		'graphs.php'           => "\$graph_template_item_id ?? gnrv('graph_template_item_id')",
+		'aggregate_graphs.php' => "(\$graph_template_item_id === null ? gfrv('graph_template_item_id') : \$graph_template_item_id)",
+		'color_templates.php'  => "(\$color_template_item_id === null ? gnrv('color_template_item_id') : \$color_template_item_id)",
+		'graph_templates.php'  => "\$graph_template_item_id === null ? gnrv('graph_template_item_id') : \$graph_template_item_id",
+		'graphs.php'           => "\$graph_template_item_id === null ? gnrv('graph_template_item_id') : \$graph_template_item_id",
 	];
 
 	foreach ($expected as $file => $needle) {

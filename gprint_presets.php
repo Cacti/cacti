@@ -82,7 +82,7 @@ function form_save() : void {
 		}
 
 		if (is_error_message()) {
-			header('Location: gprint_presets.php?action=edit&id=' . ($gprint_preset_id ?? gnrv('id')));
+			header('Location: gprint_presets.php?action=edit&id=' . ($gprint_preset_id === null ? gnrv('id') : $gprint_preset_id));
 
 			exit;
 		} else {
