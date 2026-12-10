@@ -148,6 +148,38 @@ test('remember-me cookie authorization rejects disabled and permissionless accou
 		->and($results[2]['return'])->toBeTrue();
 });
 
+test('sign-in access follows enabled group realms and guest view rights at runtime', function (int $guest_user, int $group_realms, array|false $groups, array $flags, bool $expected) {
+	$results = runAuthCookieProbe([
+		'config'       => ['guest_user' => $guest_user],
+		'group_realms' => $group_realms,
+		'groups'       => $groups,
+		'calls'        => [[
+			'type'   => 'auth_cookie_user_currently_allowed',
+			'realms' => 0,
+			'user'   => array_merge([
+				'id'           => 20,
+				'username'     => 'member',
+				'enabled'      => 'on',
+				'show_tree'    => '',
+				'show_list'    => '',
+				'show_preview' => '',
+			], $flags),
+		]],
+	]);
+
+	expect($results[0]['return'])->toBe($expected)
+		->and($results[0]['warnings'])->toBeEmpty();
+})->with([
+	'enabled group realm'                     => [0, 1, [], [], true],
+	'no guest user ignores view rights'       => [0, 0, [['show_tree' => '2', 'show_list' => '2', 'show_preview' => '2']], ['show_tree' => 'on'], false],
+	'group grant'                             => [3, 0, [['show_tree' => '1', 'show_list' => '2', 'show_preview' => '1']], [], true],
+	'group defer'                             => [3, 0, [['show_tree' => '1', 'show_list' => '1', 'show_preview' => '1']], [], false],
+	'restrict beats another group grant'      => [3, 0, [['show_tree' => '2', 'show_list' => '1', 'show_preview' => '1'], ['show_tree' => '3', 'show_list' => '1', 'show_preview' => '1']], [], false],
+	'restrict beats account checkbox'         => [3, 0, [['show_tree' => '3', 'show_list' => '1', 'show_preview' => '1']], ['show_tree' => 'on'], false],
+	'account checkbox with deferring group'   => [3, 0, [['show_tree' => '1', 'show_list' => '1', 'show_preview' => '1']], ['show_preview' => 'on'], true],
+	'failed group read uses account checkbox' => [3, 0, false, ['show_list' => 'on'], true],
+]);
+
 test('remember-me cookie authorization verifies token before deleting cache rows', function () {
 	$results = runAuthCookieProbe([
 		'config' => [
