@@ -30,7 +30,11 @@ function db_table_exists($table, $log = true, $db_conn = false) {
 }
 
 function db_column_exists($table, $column, $log = true, $db_conn = false) {
-	return $GLOBALS['has_column'];
+	return $column === 'hostname' ? ($GLOBALS['has_hostname'] ?? false) : $GLOBALS['has_column'];
+}
+
+function db_affected_rows($db_conn = false) {
+	return 1;
 }
 
 function db_execute($sql, $log = true, $db_conn = false) {
@@ -100,6 +104,12 @@ reset_state();
 register_process('boost', 'master', 1, 4242, 300);
 $results['register'] = $GLOBALS['sql'][0];
 
+$GLOBALS['has_hostname'] = true;
+reset_state();
+register_process('boost', 'master', 1, 4242, 300);
+$results['register_with_hostname'] = $GLOBALS['sql'][0];
+$GLOBALS['has_hostname']           = false;
+
 $GLOBALS['has_column'] = false;
 reset_state();
 register_process('boost', 'master', 1, 4242, 300);
@@ -146,10 +156,17 @@ $results['kill_no_uptime'] = [cacti_process_kill_db_connection(['connection_id' 
 $GLOBALS['uptime']         = 86400;
 
 // a task that timed out after its process died has its connection ended
-$stale = ['pid'  => GONE_PID, 'tasktype' => 'boost', 'taskname' => 'master', 'taskid' => 1, 'timeout' => 300,
+$stale = ['id'   => 11, 'pid'  => GONE_PID, 'tasktype' => 'boost', 'taskname' => 'master', 'taskid' => 1, 'timeout' => 300,
 	'connection_id' => 88, 'started' => $started, 'timeout_exceeded' => 1700000000, 'current_timestamp' => 1700000400];
 reset_state($stale, [], [88 => ['ID' => 88, 'TIME' => 400, 'COMMAND' => 'Query', 'QUERY_ID' => 9001]]);
 $results['start_timed_out'] = [register_process_start_locked('boost', 'master', 1, 300), kills()];
+
+$foreign = array_merge($stale, ['hostname' => 'another-' . cacti_process_registry_hostname()]);
+reset_state($foreign, [], [88 => ['ID' => 88, 'TIME' => 400, 'COMMAND' => 'Query', 'QUERY_ID' => 9001]]);
+$results['start_foreign'] = [register_process_start_locked('boost', 'master', 1, 300), kills()];
+reset_state([], [$foreign], [88 => ['ID' => 88, 'TIME' => 400, 'COMMAND' => 'Query', 'QUERY_ID' => 9001]]);
+timeout_kill_registered_processes('boost');
+$results['sweep_foreign'] = kills();
 
 // so does a process that exited without unregistering, before its timeout
 reset_state(array_merge($stale, ['timeout_exceeded' => 0]), [], [88 => ['ID' => 88, 'TIME' => 30, 'COMMAND' => 'Query', 'QUERY_ID' => 9001]]);

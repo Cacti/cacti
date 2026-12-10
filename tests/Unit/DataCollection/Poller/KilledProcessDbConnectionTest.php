@@ -37,6 +37,11 @@ test('a process records its database connection when it registers', function () 
 		->and(results()['register'][1])->toBe(['boost', 'master', 1, 4242, 300]);
 });
 
+test('a registry with both optional columns records the hostname and database connection', function () {
+	expect(results()['register_with_hostname'][0])->toContain('INSERT IGNORE', 'hostname', 'connection_id', 'CONNECTION_ID()')
+		->and(results()['register_with_hostname'][1])->toBe(['boost', 'master', 1, 4242, 300, gethostname()]);
+});
+
 test('registering still works before the upgrade adds the column', function () {
 	expect(results()['register_old'][0])->not->toContain('connection_id');
 });
@@ -67,6 +72,11 @@ test('the connection of a timed out or exited process is ended when its row is r
 	expect(results()['start_timed_out'])->toBe([true, ['KILL QUERY ID 9001', 'KILL CONNECTION 88']])
 		->and(results()['start_exited'])->toBe([true, ['KILL QUERY ID 9001', 'KILL CONNECTION 88']])
 		->and(results()['sweep'])->toBe(['KILL QUERY ID 9001', 'KILL CONNECTION 88']);
+});
+
+test('retiring another host registry row after timeout leaves its database connection alone', function () {
+	expect(results()['start_foreign'])->toBe([true, []])
+		->and(results()['sweep_foreign'])->toBe([]);
 });
 
 test('a row registered before the upgrade has no connection to end', function () {
