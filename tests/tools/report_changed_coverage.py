@@ -173,9 +173,11 @@ def inline_browser_coverage(name, lines, added, browser):
 
 PHP_DECLARATION = re.compile(
     r'(?:<\?php|[{}]|namespace\s+[\w\\]+\s*;|use\s+[\w\\]+(?:\s+as\s+\w+)?\s*;'
-    r'|(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+\w+[^{;]*\{?'
+    r'|(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+\w+[^{;]*(?:\{\s*\}|\{)?'
     r'|(?:(?:public|protected|private|static|readonly|abstract|final)\s+)+(?:function\s+\w+\s*\([^{]*\)[^{]*|[?\w\\|]+\s+\$\w+(?:\s*=\s*(?:\[\]|null|true|false|-?\d+|\'[^\']*\'))?)\s*;'
-    r'|(?:(?:public|protected|private)\s+)?const\s+\w+\s*=\s*[^;]+;)'
+    r'|(?:(?:public|protected|private)\s+)?const\s+\w+\s*=\s*[^;]+;'
+    r'|declare\s*\(\s*strict_types\s*=\s*[01]\s*\)\s*;'
+    r"|case\s+\w+(?:\s*=\s*(?:'[^']*'|-?\d+))?\s*;)"
 )
 
 
