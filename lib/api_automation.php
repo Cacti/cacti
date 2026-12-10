@@ -2305,7 +2305,7 @@ function make_host_snnp_cache_sql() : string|false {
  * @return array<string, string> Table name keyed to its alias in the matching SQL.
  */
 function automation_query_field_table_aliases() : array {
-	$aliases = [
+	return [
 		'graph_local'           => 'gl',
 		'graph_templates'       => 'gt',
 		'graph_templates_graph' => 'gtg',
@@ -2314,8 +2314,6 @@ function automation_query_field_table_aliases() : array {
 		'host_template'         => 'ht',
 		'sites'                 => 's',
 	];
-
-	return $aliases;
 }
 
 /**
@@ -4748,7 +4746,7 @@ function automation_change_tree_rule_leaf_type(string $leaf_type, string $rule_i
 function automation_type_to_table(string $type) : string {
 	$table = '';
 
-	$table = match ($type) {
+	return match ($type) {
 		'network'      => 'automation_networks',
 		'device'       => 'automation_templates',
 		'device_rules' => 'automation_templates_rules',
@@ -4760,8 +4758,6 @@ function automation_type_to_table(string $type) : string {
 		'snmp_items'   => 'automation_snmp_items',
 		default        => $table,
 	};
-
-	return $table;
 }
 
 /**

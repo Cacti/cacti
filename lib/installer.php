@@ -1862,9 +1862,7 @@ class Installer implements JsonSerializable {
 	}
 
 	private function getAdminEmailAddress() : mixed {
-		$admin_email_address = db_fetch_cell("SELECT email_address FROM user_auth WHERE username = 'admin' LIMIT 1");
-
-		return $admin_email_address;
+		return db_fetch_cell("SELECT email_address FROM user_auth WHERE username = 'admin' LIMIT 1");
 	}
 
 	// Some utility functions
@@ -4516,9 +4514,7 @@ class Installer implements JsonSerializable {
 			$output_log = '--- NO LOG FOUND ---';
 		}
 
-		$output = Installer::sectionCode($output_log);
-
-		return $output;
+		return Installer::sectionCode($output_log);
 	}
 
 	public static function formatModuleStatus(array &$module, string $name, string $badColor = 'red') : string {

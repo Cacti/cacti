@@ -1061,9 +1061,7 @@ function read_config_option(string $config_name, bool $force = false) : mixed {
 		${$set_var}[$set_key][$config_name] = $value;
 	}
 
-	$value = ${$set_var}[$set_key][$config_name];
-
-	return $value;
+	return ${$set_var}[$set_key][$config_name];
 }
 
 /**
@@ -1391,7 +1389,7 @@ function get_format_message_instance(mixed $current_message) : string {
 		$level    = MESSAGE_LEVEL_INFO;
 	}
 
-	$message = match ($level) {
+	return match ($level) {
 		MESSAGE_LEVEL_NONE  => '<span>' . $fmessage . '</span>',
 		MESSAGE_LEVEL_INFO  => '<span class="deviceUp">' . $fmessage . '</span>',
 		MESSAGE_LEVEL_WARN  => '<span class="deviceWarning">' . $fmessage . '</span>',
@@ -1399,8 +1397,6 @@ function get_format_message_instance(mixed $current_message) : string {
 		MESSAGE_LEVEL_CSRF  => '<span class="deviceDown">' . $fmessage . '</span>',
 		default             => '<span class="deviceUnknown">' . $fmessage . '</span>',
 	};
-
-	return $message;
 }
 
 /**
@@ -3867,9 +3863,8 @@ function get_data_source_item_name(int $data_template_rrd_id) : mixed {
 	if (empty($data_source['data_source_name'])) {
 		// limit input to 19 characters
 		$data_source_name = clean_up_name($data_source['name']);
-		$data_source_name = substr(cacti_strtolower($data_source_name), 0, (19 - strlen('' . $data_template_rrd_id))) . $data_template_rrd_id;
 
-		return $data_source_name;
+		return substr(cacti_strtolower($data_source_name), 0, (19 - strlen('' . $data_template_rrd_id))) . $data_template_rrd_id;
 	} else {
 		return $data_source['data_source_name'];
 	}
@@ -7307,9 +7302,7 @@ function add_email_details(array $emails, bool &$result, callable $addFunc) : st
 		}
 	}
 
-	$text = implode(',', $arrText);
-
-	return $text;
+	return implode(',', $arrText);
 }
 
 function parse_email_details(mixed $emails, int $max_records = 0, array $details = []) : array {
@@ -8653,9 +8646,7 @@ function get_default_contextoption(mixed $timeout = false, string $peer_name = '
 		$peer_name
 	);
 
-	$fgc_contextoption = api_plugin_hook_function('fgc_contextoption', $fgc_contextoption);
-
-	return $fgc_contextoption;
+	return api_plugin_hook_function('fgc_contextoption', $fgc_contextoption);
 }
 
 /**
@@ -9465,12 +9456,10 @@ function cacti_gethostbyname(string $hostname, mixed $type = '') : string {
 function get_nonsystem_data_input(int $data_input_id) : mixed {
 	global $hash_system_data_inputs;
 
-	$diid = db_fetch_cell_prepared('SELECT id FROM data_input
+	return db_fetch_cell_prepared('SELECT id FROM data_input
 		WHERE hash NOT IN ("' . implode('","', $hash_system_data_inputs) . '")
 		AND id = ?',
 		[$data_input_id]);
-
-	return $diid;
 }
 
 function get_rrdtool_version() : string {
@@ -10109,9 +10098,7 @@ function cacti_pton(string $ipaddr) : mixed {
 	// Packed representation of netmask
 	$mask = pack('H*',$mask);
 
-	$result = ['ip' => $addr, 'subnet' => $mask];
-
-	return $result;
+	return ['ip' => $addr, 'subnet' => $mask];
 }
 
 function cacti_ntop(mixed $addr) : mixed {

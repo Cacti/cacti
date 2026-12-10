@@ -481,7 +481,7 @@ function utime_add(int $timestamp, int $yr = 0, int $mon = 0,
 	int $day = 0, int $hr = 0, int $min = 0, int $sec = 0) : int {
 	$dt = localtime($timestamp, true);
 
-	$unixnewtime = mktime(
+	return mktime(
 		$dt['tm_hour'] + $hr,
 		$dt['tm_min'] + $min,
 		$dt['tm_sec'] + $sec,
@@ -489,8 +489,6 @@ function utime_add(int $timestamp, int $yr = 0, int $mon = 0,
 		$dt['tm_mday'] + $day,
 		$dt['tm_year'] + 1900 + $yr
 	);
-
-	return $unixnewtime;
 }
 
 /**

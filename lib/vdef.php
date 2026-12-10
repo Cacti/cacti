@@ -79,7 +79,7 @@ function get_vdef(int $vdef_id, bool $display = false) : string {
 }
 
 function preset_vdef_form_list() : array {
-	$fields_vdef_edit = [
+	return [
 		'name' => [
 			'method'        => 'textbox',
 			'friendly_name' => __('Name'),
@@ -96,16 +96,12 @@ function preset_vdef_form_list() : array {
 			'value'  => '1'
 		]
 	];
-
-	return $fields_vdef_edit;
 }
 
 function preset_vdef_item_form_list() : array {
-	$fields_vdef_item_edit = [
+	return [
 		'sequence' => 'sequence',
 		'type'     => 'type',
 		'value'    => 'value'
 	];
-
-	return $fields_vdef_item_edit;
 }

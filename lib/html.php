@@ -3576,13 +3576,11 @@ function card_gauge($percent, $center_label, $sub_label = '', $severity = 'none'
 			60 + 43 * cos($angle), 60 - 43 * sin($angle), 60 + 57 * cos($angle), 60 - 57 * sin($angle));
 	}
 
-	$html = $html . '</svg>'
+	return $html . '</svg>'
 		. '<div class="ccGaugeText">'
 		. '<span class="ccGaugeValueText">' . html_escape($center_label) . '</span>'
 		. ($sub_label !== '' ? '<span class="ccGaugeSub">' . html_escape($sub_label) . '</span>' : '')
 		. '</div></div>';
-
-	return $html;
 }
 
 /**
@@ -3732,11 +3730,9 @@ function card_bullet($min, $avg, $max, $label, $summary = '', $severity = 'none'
 		$html .= '<div class="ccBulletMarker" style="left:' . number_format($mark, 2, '.', '') . '%"></div>';
 	}
 
-	$html = $html . '</div>'
+	return $html . '</div>'
 		. '<div class="ccBulletScale"><span>' . html_escape((string) $scale_min) . '</span><span>' . html_escape((string) $scale_max) . '</span></div>'
 		. '</div>';
-
-	return $html;
 }
 
 /**
@@ -4014,11 +4010,9 @@ function card_boxplot($min, $q1, $median, $q3, $max, $label, $summary = '', $sev
 		$html .= '<div class="ccBoxMedian" style="left:' . number_format($mid, 2, '.', '') . '%"></div>';
 	}
 
-	$html = $html . '</div>'
+	return $html . '</div>'
 		. '<div class="ccBulletScale"><span>' . html_escape((string) $scale_min) . '</span><span>' . html_escape((string) $scale_max) . '</span></div>'
 		. '</div>';
-
-	return $html;
 }
 
 /**

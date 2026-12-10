@@ -2323,9 +2323,7 @@ function array_to_sql_or(array $array, string $sql_column) : mixed {
 	}
 
 	if (cacti_sizeof($array)) {
-		$sql_or = '(' . $sql_column . ' IN(' . implode(',', array_map('db_qstr', $array)) . '))';
-
-		return $sql_or;
+		return '(' . $sql_column . ' IN(' . implode(',', array_map('db_qstr', $array)) . '))';
 	}
 
 	return '';
@@ -3169,9 +3167,7 @@ function db_create_permissions_array(string $database, bool $default = false) : 
 }
 
 function db_get_grants(bool $log = false, mixed $db_conn = false) : array {
-	$db_grants = db_fetch_assoc('SHOW GRANTS FOR CURRENT_USER', $log, $db_conn);
-
-	return $db_grants;
+	return db_fetch_assoc('SHOW GRANTS FOR CURRENT_USER', $log, $db_conn);
 }
 
 function db_get_permissions(bool $include_unknown = false, bool $log = false, mixed $db_conn = false) : array {
