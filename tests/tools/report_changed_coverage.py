@@ -241,6 +241,13 @@ def main():
                     continue
                 if number not in evidence and number not in strings and re.match(r'^\s*(?:\$|return\b|throw\b|if\b|elseif\b|foreach\b|while\b|for\b|[A-Za-z_\\][\w\\]*\()', lines[number - 1]):
                     executable.add(number)
+            # PHPUnit's analyser counts a CLI script's shebang and the opening
+            # tag after it as inline HTML, but the CLI skips the shebang and
+            # neither line compiles to an opcode Xdebug could report.
+            if lines and lines[0].startswith('#!'):
+                executable.discard(1)
+                if len(lines) > 1 and lines[1].strip() == '<?php':
+                    executable.discard(2)
             covered = {n for n in executable if evidence.get(n, -1) > 0}
             script = inline_script_lines(source) & added
             script_executable, script_covered, script_instrumented = inline_browser_coverage(name, lines, script, browser)

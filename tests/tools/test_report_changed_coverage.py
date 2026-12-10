@@ -66,6 +66,14 @@ class CoverageEvidenceTest(unittest.TestCase):
             with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value={'lib/example.php': {3}}), patch('sys.argv', arguments), redirect_stdout(io.StringIO()):
                 return GATE.main()
 
+    def test_a_cli_shebang_and_its_opening_tag_need_no_evidence(self):
+        source = '#!/usr/bin/env php\n<?php\nexample();\n'
+        self.assertEqual(self.evaluate({'1': -1, '2': -1, '3': 1}, (1, 2, 3), source_text=source), 0)
+        self.assertEqual(self.evaluate({'1': -1, '2': -1, '3': -1}, (1, 2, 3), source_text=source), 1)
+
+    def test_an_opening_tag_without_a_shebang_still_needs_evidence(self):
+        self.assertEqual(self.evaluate({'1': -1, '3': 1}, (1, 3)), 1)
+
     def test_request_coverage_report_credits_the_measured_source(self):
         self.assertEqual(self.evaluate_request({'3': 1}), 0)
         self.assertEqual(self.evaluate_request({'3': -1}), 1)

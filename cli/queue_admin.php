@@ -24,7 +24,9 @@
 */
 
 // Each guard is one statement so that the CLI coverage run executes it.
-PHP_SAPI !== 'cli' && exit(1);
+// php_sapi_name() is called at run time; PHP folds the PHP_SAPI constant
+// away when it compiles the script, leaving no statement to measure.
+php_sapi_name() !== 'cli' && exit(1);
 
 require(__DIR__ . '/../include/cli_check.php');
 
