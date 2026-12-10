@@ -474,7 +474,7 @@ function import_package_max_bytes() : int {
  * @return bool True when the file is readable and within the limit.
  */
 function import_package_within_size_limit(string $xmlfile, ?int $limit = null) : bool {
-	$limit = $limit ?? import_package_max_bytes();
+	$limit ??= import_package_max_bytes();
 
 	$f = (is_file($xmlfile) && is_readable($xmlfile) ? gzopen($xmlfile, 'rb') : false);
 

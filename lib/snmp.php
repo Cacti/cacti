@@ -71,7 +71,7 @@ function cacti_snmp_select_uptime(mixed $system_uptime, mixed $engine_time, ?int
 		return $engine_uptime;
 	}
 
-	$now         = $now ?? time();
+	$now ??= time();
 	$epoch_range = 5 * 366 * 86400;
 
 	if ($now > $epoch_range && abs($engine_time - $now) <= $epoch_range) {
