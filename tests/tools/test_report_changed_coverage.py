@@ -122,6 +122,22 @@ class CoverageEvidenceTest(unittest.TestCase):
                 source = '<?php\n' + directive + '\nreturn true;\n'
                 self.assertEqual(self.evaluate({3: 1}, (2, 3), source_text=source), 1)
 
+    INTERFACE = ('<?php\n/*\n | licence\n*/\nnamespace Cacti\\Example;\n\ninterface Example {\n'
+                 '\t/** @return array */\n\tpublic function items(int $id) : array|false;\n}\n')
+    STATE = '<?php\nfinal class State {\n\t/** @var array */\n\tpublic array $seen = [];\n\tpublic int $count = 0;\n}\n'
+
+    def test_declaration_only_files_need_no_evidence(self):
+        # An interface or a property-only class compiles to no opcodes, so no
+        # analyser lists it; there is nothing to execute.
+        self.assertEqual(self.evaluate(None, range(1, 11), source_text=self.INTERFACE), 0)
+        self.assertEqual(self.evaluate(None, range(1, 7), source_text=self.STATE), 0)
+
+    def test_a_statement_keeps_an_unmeasured_file_failing(self):
+        for line in ["\techo 'x';", '\tpublic array $seen = load();', '\tpublic function items() { return []; }']:
+            with self.subTest(line=line):
+                source = '<?php\nfinal class State {\n' + line + '\n}\n'
+                self.assertEqual(self.evaluate(None, (1, 2, 3, 4), source_text=source), 1)
+
     def test_string_continuation_lines_need_no_opcode(self):
         for opener, closer in [("'", "'"), ('"', '"'), ('<<<SQL\n', '\nSQL'), ("<<<'SQL'\n", '\nSQL')]:
             with self.subTest(opener=opener):
