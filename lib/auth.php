@@ -4977,13 +4977,6 @@ function auth_user_has_access($user) {
 		return true;
 	}
 
-	// See if they have general graph access as a guest account
-	if (read_config_option('guest_user') > 0) {
-		if ($user['show_tree'] == 'on' || $user['show_list'] == 'on' || $user['show_preview'] == 'on') {
-			return true;
-		}
-	}
-
 	// See if they have access to any group realms; a disabled group grants nothing
 	$user_groups = db_fetch_assoc_prepared("SELECT uagm.group_id, uag.show_tree, uag.show_list, uag.show_preview
 		FROM user_auth_group_members AS uagm
@@ -5003,15 +4996,23 @@ function auth_user_has_access($user) {
 			if ($realms > 0) {
 				return true;
 			}
+		}
+	}
 
-			// See if they have general graph access as a guest account
-			if (read_config_option('guest_user') > 0) {
-				// view rights are stored as 1 (defer), 2 (grant) and 3 (restrict)
-				$views = array($g['show_tree'], $g['show_list'], $g['show_preview']);
+	// See if they have general graph access as a guest account
+	if (read_config_option('guest_user') > 0) {
+		// Decide each view the way is_view_allowed() does. Group rights are stored
+		// as 1 (defer), 2 (grant) and 3 (restrict), plus the legacy 'on'. A group
+		// restriction wins, then a group grant, then the account's own checkbox.
+		foreach (array('show_tree', 'show_list', 'show_preview') as $view) {
+			$values = array_column($user_groups, $view);
 
-				if (in_array('on', $views) || in_array(2, $views)) {
-					return true;
-				}
+			if (in_array(3, $values)) {
+				continue;
+			}
+
+			if (in_array('on', $values) || in_array(2, $values) || $user[$view] == 'on') {
+				return true;
 			}
 		}
 	}
