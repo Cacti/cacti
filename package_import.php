@@ -1302,7 +1302,7 @@ function import_display_package_data(array $templates, array $files, string $pac
 				$diff_array   = [];
 				$orphan_array = [];
 
-				foreach ($detail['vals'] as $package => $diffs) {
+				foreach ($detail['vals'] as $diffs) {
 					if (isset($diffs['differences'])) {
 						foreach ($diffs['differences'] as $item) {
 							$diff_array[$item] = $item;
@@ -2111,7 +2111,7 @@ function package_prepare_import_array(array &$templates, array &$files, string $
 				continue;
 			}
 
-			foreach ($type_array as $index => $vals) {
+			foreach ($type_array as $vals) {
 				$hash = $vals['hash'];
 
 				if (!isset($templates[$hash])) {

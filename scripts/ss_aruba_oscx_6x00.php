@@ -117,7 +117,7 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 				SNMP_POLLER,
 				$host['snmp_engine_id']);
 
-			foreach ($return_arr as $key=>$value) {
+			foreach ($return_arr as $value) {
 				$parts = explode('.', $value['oid']);
 				$count = cacti_sizeof($parts);
 
@@ -174,7 +174,7 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 				SNMP_POLLER,
 				$host['snmp_engine_id']);
 
-			foreach ($return_arr as $key=>$value) {
+			foreach ($return_arr as $value) {
 				$parts = explode('.', $value['oid']);
 				$count = cacti_sizeof($parts);
 

@@ -176,7 +176,7 @@ function prepare_template_display(array &$import_info) : array {
 				continue;
 			}
 
-			foreach ($type_array as $index => $vals) {
+			foreach ($type_array as $vals) {
 				$hash = $vals['hash'];
 
 				if (!isset($templates[$hash])) {

@@ -622,7 +622,7 @@ function form_save() : void {
 	}
 
 	if (isrv('save_component_graph_settings')) {
-		foreach ($settings_user as $tab_short_name => $tab_fields) {
+		foreach ($settings_user as $tab_fields) {
 			foreach ($tab_fields as $field_name => $field_array) {
 				if ((isset($field_array['items'])) && (is_array($field_array['items']))) {
 					foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {
@@ -1596,7 +1596,7 @@ function user_group_realms_edit(string $header_label) : void {
 			$realm = $r['realm_id'] + 100;
 
 			// Skip already set realms
-			foreach ($user_auth_roles as $role => $rrealms) {
+			foreach ($user_auth_roles as $rrealms) {
 				foreach ($rrealms as $realm_id) {
 					if ($realm == $realm_id) {
 						unset($all_realms[$realm]);

@@ -1825,7 +1825,7 @@ function form_actions() : void {
 				}
 
 				if (cacti_sizeof($data_sources)) {
-					foreach ($data_sources as $id => $data) {
+					foreach ($data_sources as $data) {
 						$flist .= '<li>' . htmle($data['name_cache']) . '</li>';
 					}
 				}

@@ -277,7 +277,7 @@ function api_auth_clear_user_setting(string $name) : void {
 				[$user, $name]
 			);
 
-			foreach ($settings_user as $tab => $settings) {
+			foreach ($settings_user as $settings) {
 				if (isset($settings[$name])) {
 					if (isset($settings[$name]['default'])) {
 						db_execute_prepared('INSERT INTO settings_user
@@ -326,7 +326,7 @@ function api_auth_update_user_setting(string $name, string $value) : void {
 				return;
 			}
 
-			foreach ($settings_user as $tab => $settings) {
+			foreach ($settings_user as $settings) {
 				if (isset($settings[$name])) {
 					$validated_value = cacti_validate_user_setting_value($name, $value, $settings[$name]);
 
