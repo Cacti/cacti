@@ -169,6 +169,37 @@ def inline_browser_coverage(name, lines, added, browser):
     return executable, covered, instrumented
 
 
+PHP_DECLARATION = re.compile(
+    r'(?:<\?php|[{}]|namespace\s+[\w\\]+\s*;|use\s+[\w\\]+(?:\s+as\s+\w+)?\s*;'
+    r'|(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+\w+[^{;]*\{?'
+    r'|(?:(?:public|protected|private|static|readonly|abstract|final)\s+)+(?:function\s+\w+\s*\([^{]*\)[^{]*|[?\w\\|]+\s+\$\w+(?:\s*=\s*(?:\[\]|null|true|false|-?\d+|\'[^\']*\'))?)\s*;'
+    r'|(?:(?:public|protected|private)\s+)?const\s+\w+\s*=\s*[^;]+;)'
+)
+
+
+def php_block_comment_lines(lines):
+    """Return the numbers of lines inside a block comment that opens a line."""
+    inside = set()
+    open_comment = False
+    for number, text in enumerate(lines, 1):
+        stripped = text.strip()
+        if not open_comment and stripped.startswith('/*'):
+            open_comment = True
+        if open_comment:
+            inside.add(number)
+            if '*/' in stripped:
+                open_comment = False
+    return inside
+
+
+def php_declaration_line(text):
+    """Return whether a PHP source line declares structure without running code."""
+    stripped = text.strip()
+    if stripped == '' or stripped.startswith(('//', '#', '/*', '*', '*/')):
+        return True
+    return PHP_DECLARATION.fullmatch(stripped) is not None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', required=True)
@@ -253,6 +284,13 @@ def main():
                     continue
                 if number not in evidence and number not in strings and re.match(r'^\s*(?:\$|return\b|throw\b|if\b|elseif\b|foreach\b|while\b|for\b|[A-Za-z_\\][\w\\]*\()', lines[number - 1]):
                     executable.add(number)
+            # An interface, or a class that only declares typed properties,
+            # compiles to no opcodes, so no analyser reports it. Treat it as
+            # measured only when every added line is a declaration; any
+            # statement keeps the file failing closed.
+            comments = php_block_comment_lines(lines)
+            if not instrumented and all(n in comments or php_declaration_line(lines[n - 1]) for n in added if n <= len(lines)):
+                instrumented = True
             covered = {n for n in executable if evidence.get(n, -1) > 0}
             script = inline_script_lines(source) & added
             script_executable, script_covered, script_instrumented = inline_browser_coverage(name, lines, script, browser)
