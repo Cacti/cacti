@@ -1,6 +1,7 @@
 Cacti CHANGELOG
 
 1.3.0-dev
+-issue: Draw device statuses as the translucent status pills in the Cacti, Midwinter, Modern, Paw, Raspberry and Sunrise themes, as 1.2.x and the Dark, Deepness and Paper-Plane themes already do, and keep Midwinter's solid status badges off them
 -security: Use a shared locked plugin test harness and cache Composer downloads in coverage jobs
 -security#8158: Harden - Reject SHA-1 signatures across every package import path
 -security#8158: Harden - Confine automation sorting and pagination before SQL and HTML rendering
