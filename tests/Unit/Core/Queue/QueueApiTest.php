@@ -990,7 +990,7 @@ it('guards queue command entry points against web execution', function () {
 	foreach (['queue_worker.php', 'queue_admin.php'] as $script) {
 		$source = file_get_contents("$root/cli/$script");
 
-		expect($source)->toContain("PHP_SAPI !== 'cli'")
+		expect($source)->toContain("php_sapi_name() !== 'cli'")
 			->and($source)->toContain("defined('CACTI_CLI')");
 	}
 });
