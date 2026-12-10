@@ -2168,9 +2168,13 @@ function update_host_status($status, $host_id, &$ping, $ping_availability, $prin
 				$host['min_time'] = $ping_time;
 			}
 
-			/* average time */
-			$host['avg_time'] = (($host['total_polls'] - 1 - $host['failed_polls'])
-				* $host['avg_time'] + $ping_time) / ($host['total_polls'] - $host['failed_polls']);
+			/* average time; an Or Device's Stream-only Ups count as polls without a response time, so its first measured one seeds the average */
+			if (isset($host['stream_availability']) && $host['stream_availability'] == STREAM_AVAIL_OR && $host['avg_time'] == 0) {
+				$host['avg_time'] = $ping_time;
+			} else {
+				$host['avg_time'] = (($host['total_polls'] - 1 - $host['failed_polls'])
+					* $host['avg_time'] + $ping_time) / ($host['total_polls'] - $host['failed_polls']);
+			}
 		}
 
 		/* the host was down, now it's recovering */

@@ -90,6 +90,9 @@ test('update_host_status() keeps an Or Device up while its Stream data arrives, 
 
 	// [min_time, cur_time, total_polls]: the failed check's 0 is not recorded as a response time
 	expect($flows['or_times'])->toEqual([9.99999, 0, 1]);
+
+	// [avg_time, total_polls]: the 1.00 ms Ping is the only measured response, not averaged with the Stream-only Up
+	expect($flows['or_avg'])->toEqual([1.0, 2]);
 });
 
 test('update_host_status() ignores a Stream state the plugin stopped refreshing, and leaves Stream Devices alone', function () {
