@@ -36,6 +36,9 @@ fi
 if [[ -f tests/fixtures/Core/RemoveSpikesHelp.php ]]; then
 	run_probe RemoveSpikesHelp.php RemoveSpikesHelp
 fi
+if [[ -f tests/fixtures/Core/InstallerFullSync.php ]]; then
+	run_probe InstallerFullSync.php InstallerFullSync
+fi
 if [[ -f tests/fixtures/Core/AddDataQueryHelp.php ]]; then
 	run_probe AddDataQueryHelp.php AddDataQueryHelp
 fi

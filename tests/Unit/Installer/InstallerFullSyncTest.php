@@ -13,6 +13,7 @@
 */
 
 require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
+require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 require_once dirname(__DIR__, 3) . '/include/global.php';
 
 test('the full sync guard is read once and recorded after every collector was tried', function () {
@@ -47,4 +48,11 @@ test('a collector whose replication throws is counted as failed and the others s
 	expect($body)->toContain('$replicated = replicate_out($poller[\'id\']);')
 		->and($body)->toContain('} catch (Throwable $e) {')
 		->and($body)->toContain('$replicated = false;');
+});
+
+test('install_full_sync() counts a raising collector as failed, keeps going and does not replicate on a rerun', function () {
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/InstallerFullSync.php');
+
+	expect($verdict['failed'])->toBe([])
+		->and($verdict['passed'])->toBe(7);
 });
