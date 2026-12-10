@@ -648,10 +648,14 @@ $realtime_outputs    = [];
 try {
 	require $realtime;
 
-	foreach ([$poller_items[0], $script, http_row(12, "$base/stats", '/missing')] as $item) {
+	// The script server item shares the HTTP item's output key, so falling
+	// through into the HTTP case would hand it the prefetched value.
+	$shared_key = ['local_data_id' => 9, 'rrd_name' => 'value'] + $script;
+
+	foreach ([$poller_items[0], $shared_key, http_row(12, "$base/stats", '/missing')] as $item) {
 		unset($output);
 		require $realtime_switch;
-		$realtime_outputs[$item['local_data_id']] = $output ?? null;
+		$realtime_outputs[] = $output ?? null;
 	}
 } finally {
 	unlink($realtime);
@@ -659,7 +663,7 @@ try {
 }
 
 check(array_keys($http_rows) === [0], 'cmd_realtime.php fetched ' . json_encode(array_keys($http_rows)));
-check($realtime_outputs === [9 => '5', 8 => 'U', 12 => 'U'], 'cmd_realtime.php outputs were ' . json_encode($realtime_outputs));
+check($realtime_outputs === ['5', 'U', 'U'], 'cmd_realtime.php outputs were ' . json_encode($realtime_outputs));
 
 // remote agent poll-now: the HTTP rows of every requested data source are fetched up front
 $GLOBALS['fixture_rows']    = [http_row(9, "$base/stats", '/in'), http_row(10, REFUSED, '/out'), ['local_data_id' => 11, 'rrd_name' => 'ss', 'action' => POLLER_ACTION_SCRIPT_PHP, 'arg1' => 'ss_fixture']];
