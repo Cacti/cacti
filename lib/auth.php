@@ -1854,6 +1854,18 @@ function get_allowed_aggregate_graphs($sql_where = '', $sql_order = 'gtg.title_c
  * @return bool True if simple permissions are in place, otherwise false.
  */
 function get_simple_device_perms($user) {
+	/*
+	 * Device access alone grants every Device only under Permissive (1) and
+	 * Device Based (3) graph permissions. Restrictive (2) and Graph Template
+	 * Based (4) also depend on Graph and Graph Template access, so those
+	 * callers must apply get_policy_where().
+	 */
+	$graph_auth_method = (int) read_config_option('graph_auth_method');
+
+	if ($graph_auth_method !== 1 && $graph_auth_method !== 3) {
+		return false;
+	}
+
 	$policy_hosts = db_fetch_cell_prepared('SELECT policy_hosts
 		FROM user_auth
 		WHERE id = ?',
