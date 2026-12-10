@@ -11166,9 +11166,9 @@ function cacti_normalize_windows_path(mixed $path) : string {
 	 * preserved for UNC share comparison; then strip bare \\?\ which only
 	 * wraps drive-letter paths for filesystem APIs.
 	 */
-	if (strpos($lower, '\\\\?\\unc\\') === 0) {
+	if (str_starts_with($lower, '\\\\?\\unc\\')) {
 		$lower = '\\\\' . substr($lower, 8);
-	} elseif (strpos($lower, '\\\\?\\') === 0) {
+	} elseif (str_starts_with($lower, '\\\\?\\')) {
 		$lower = substr($lower, 4);
 	}
 
@@ -11209,7 +11209,7 @@ function cacti_path_is_within(string $candidate, string $base, ?bool $windows = 
 		$base_resolved = cacti_normalize_windows_path($base_resolved);
 	}
 
-	return strpos($resolved, $base_resolved . '/') === 0 || $resolved === $base_resolved;
+	return str_starts_with($resolved, $base_resolved . '/') || $resolved === $base_resolved;
 }
 
 /**

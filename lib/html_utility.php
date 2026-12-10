@@ -1638,7 +1638,7 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 	}
 
 	// reject protocol-relative URLs
-	if (strpos($url, '//') === 0) {
+	if (str_starts_with($url, '//')) {
 		return $default;
 	}
 
@@ -1765,7 +1765,7 @@ function cacti_force_https_host() : string {
 	 * until the first linked graph report is rendered, see the same check in
 	 * lib/reports.php; parse_url() cannot extract a host without a scheme, so
 	 * add one for parsing purposes only. */
-	$parseable = (substr($base, 0, 4) === 'http') ? $base : 'http://' . $base;
+	$parseable = (str_starts_with($base, 'http')) ? $base : 'http://' . $base;
 
 	$host = parse_url($parseable, PHP_URL_HOST);
 	$port = parse_url($parseable, PHP_URL_PORT);

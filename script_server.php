@@ -226,7 +226,7 @@ while (1) {
 	if (!empty($input_string)) {
 		$input_string = trim($input_string);
 
-		if (substr($input_string,0,4) == 'quit') {
+		if (str_starts_with($input_string,'quit')) {
 			if (!$called_by_script_server) {
 				fputs(STDOUT, 'PHP Script Server Shutdown request received, exiting' . PHP_EOL);
 				fflush(STDOUT);
@@ -768,7 +768,7 @@ function script_server_path_is_allowed($resolved_path, array $roots) : bool {
 			if (stripos($resolved_path, $prefix) === 0) {
 				return $resolved_paths[$result_key] = true;
 			}
-		} elseif (strpos($resolved_path, $prefix) === 0) {
+		} elseif (str_starts_with($resolved_path, $prefix)) {
 			return $resolved_paths[$result_key] = true;
 		}
 	}

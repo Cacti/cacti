@@ -261,7 +261,7 @@ function process_poller_output_rt(mixed $rrdtool_pipe, string $poller_id, int $i
 				// create the rrdfile without going through a shell
 				$rrdtool = read_config_option('path_rrdtool') . ' ';
 
-				if (strpos($command, $rrdtool) === 0) {
+				if (str_starts_with($command, $rrdtool)) {
 					$command = substr($command, strlen($rrdtool));
 				}
 
