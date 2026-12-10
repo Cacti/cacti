@@ -65,8 +65,9 @@ const classicThemes = {
 	deepness: { bottom: true, logoSize: '20px', helpLinks: true },
 	paw: { bottom: true, logoSize: '20px', helpLinks: true },
 	raspberry: { bottom: true, logoSize: '20px' },
-	'paper-plane': { logoIcons: 'ti ti-paw ti-send' },
-	dark: { colorIcon: true },
+	'paper-plane': { logoIcons: 'ti ti-send' },
+	// the color dropdown icon comes from the shared dropcolor widget in layout.js, not the theme
+	dark: {},
 };
 
 for (const [theme, expected] of Object.entries(classicThemes)) {
