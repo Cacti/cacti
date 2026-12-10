@@ -105,7 +105,7 @@ fi
 if [[ -f tests/fixtures/Core/Rrd/XportLegends.php ]]; then
 	run_probe Rrd/XportLegends.php rrd-xport-legends > /dev/null
 fi
-for fixture in CollectorDuplicateChecks PingZonedAddress; do
+for fixture in CollectorDuplicateChecks PingZonedAddress PingSocketFamily; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
