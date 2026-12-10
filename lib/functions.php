@@ -263,7 +263,7 @@ function filter_value(mixed $value, string $filter, string $href = '', string $t
 	 * and no accent survives the escape for a second pass to find. */
 	$value = htmle($value);
 
-	if ($filter != '') {
+	if ($filter !== '') {
 		$value = preg_replace('#(' . preg_quote($filter) . ')#i', "<span class='filteredValue'>\\1</span>", $value) ?? $value;
 	}
 
@@ -9396,7 +9396,7 @@ function char_to_dec(string $part) : int {
  * cacti_gethostinfo - obtains the dns information for a host
  */
 function cacti_gethostinfo(string $hostname, mixed $type = DNS_ALL) : mixed {
-	if ($hostname != '') {
+	if ($hostname !== '') {
 		return dns_get_record($hostname, $type);
 	} else {
 		return false;
