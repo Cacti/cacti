@@ -19,6 +19,8 @@
 
 namespace AuthUserAccessQueryTest;
 
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
 $GLOBALS['auth_access_results'] = [];
 $GLOBALS['auth_access_queries'] = [];
 $GLOBALS['auth_access_groups']  = [];
@@ -144,22 +146,24 @@ test('with a guest user, the view rights of enabled groups are read', function (
 		->and($GLOBALS['auth_access_queries'][2][1])->toBe([42]);
 });
 
-test('with a guest user, the view decision follows is_view_allowed()', function (array $user, array $groups, bool $expected) {
-	$GLOBALS['auth_access_results'] = [0, 0];
-	$GLOBALS['auth_access_groups']  = $groups;
-	$GLOBALS['auth_guest_user']     = 1;
+test('sign-in access follows realms and the guest view rights of enabled groups', function () {
+	$result = \cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthUserAccessProbe.php', [], true);
 
-	expect(auth_user_has_access_under_test(access_user($user)))->toBe($expected);
-})->with([
-	'account checkbox'                      => [['show_tree' => 'on'], [], true],
-	'account checkbox with deferring group' => [['show_list' => 'on'], [group_views('1', '1', '1')], true],
-	'group grants tree'                     => [[], [group_views('2', '1', '1')], true],
-	'group grants list'                     => [[], [group_views('1', '2', '1')], true],
-	'group grants preview'                  => [[], [group_views('1', '1', '2')], true],
-	'legacy on value'                       => [[], [group_views('on', '', '')], true],
-	'group defers'                          => [[], [group_views('1', '1', '1')], false],
-	'group restricts'                       => [[], [group_views('3', '3', '3')], false],
-	'restrict beats another group grant'    => [[], [group_views('2', '1', '1'), group_views('3', '1', '1')], false],
-	'restrict beats account checkbox'       => [['show_tree' => 'on'], [group_views('3', '1', '1')], false],
-	'restrict on one view, grant another'   => [[], [group_views('3', '2', '1')], true],
-]);
+	expect($result['cases'])->toBe([
+		'direct realm'                            => [true, []],
+		'enabled group realm'                     => [true, []],
+		'no guest user ignores view rights'       => [false, []],
+		'account checkbox'                        => [true, []],
+		'account checkbox with deferring group'   => [true, []],
+		'group grants tree'                       => [true, []],
+		'group grants list'                       => [true, []],
+		'group grants preview'                    => [true, []],
+		'legacy on value'                         => [true, []],
+		'group defers'                            => [false, []],
+		'group restricts'                         => [false, []],
+		'restrict beats another group grant'      => [false, []],
+		'restrict beats account checkbox'         => [false, []],
+		'restrict on one view, grant another'     => [true, []],
+		'failed group read uses account checkbox' => [true, []],
+	]);
+});

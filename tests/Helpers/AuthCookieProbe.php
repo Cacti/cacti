@@ -74,7 +74,7 @@ function db_fetch_cell_prepared($sql, $params = []) {
 		return $GLOBALS['auth_integration_realms'] ?? 0;
 	}
 
-	if (str_contains($sql, 'user_auth_group_realm')) {
+	if (str_contains($sql, 'FROM user_auth_group_realm')) {
 		return $GLOBALS['auth_integration_group_realms'] ?? 0;
 	}
 
