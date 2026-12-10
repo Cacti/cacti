@@ -1269,7 +1269,7 @@ function form_checkbox(string $form_name, mixed $prev_val, string $form_caption,
 		}
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = ' ' . trim($class);
 	}
 
@@ -2173,7 +2173,7 @@ function form_start(mixed $action, string $id = '', bool $multipart = false) : v
 	global $form_id, $form_action;
 	static $counter = 1;
 
-	if ($id == '') {
+	if ($id === '') {
 		$form_id = 'form' . $counter;
 		$counter++;
 	} else {

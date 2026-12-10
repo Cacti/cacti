@@ -3163,11 +3163,11 @@ function parse_xml_hash(string $hash) : mixed {
 		}
 	} else {
 		// bad snmp port hashes
-		if ($hash == '5240353b8f7f259acaf30e6229bc14e7') {
+		if ($hash === '5240353b8f7f259acaf30e6229bc14e7') {
 			return false;
 		}
 
-		if ($hash == 'd94caa7cc3733bd95ee00a3917fdcbb5') {
+		if ($hash === 'd94caa7cc3733bd95ee00a3917fdcbb5') {
 			return false;
 		}
 

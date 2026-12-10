@@ -383,7 +383,7 @@ function form_save() : void {
 	}
 
 	// Save the users graph settings if they have permission
-	if (is_view_allowed('graph_settings') == true && $currentTab == 'general') {
+	if (is_view_allowed('graph_settings') == true && $currentTab === 'general') {
 		save_user_settings($_SESSION[SESS_USER_ID]);
 	} elseif ($currentTab !== '') {
 		api_plugin_hook('auth_profile_save');

@@ -69,7 +69,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 		 * Using 'localhost' will force unix sockets mode, which breaks when
 		 * attempting to use mysql on a different port
 		 */
-		if ($device == 'localhost' && $port != '3306') {
+		if ($device === 'localhost' && $port != '3306') {
 			$device = '127.0.0.1';
 		}
 
@@ -106,11 +106,11 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 		$flags[constant($mysql_attr . 'MULTI_STATEMENTS')] = false;
 
 		if ($db_ssl) {
-			if ($db_ssl_ca != '') {
+			if ($db_ssl_ca !== '') {
 				if (file_exists($db_ssl_ca)) {
 					$flags[constant($mysql_attr . 'SSL_CA')] = $db_ssl_ca;
 				}
-			} elseif ($db_ssl_capath != '') {
+			} elseif ($db_ssl_capath !== '') {
 				if (is_dir($db_ssl_capath)) {
 					$flags[constant($mysql_attr . 'SSL_CAPATH')] = $db_ssl_capath;
 				}
@@ -120,7 +120,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 				$flags[constant($mysql_attr . 'SSL_VERIFY_SERVER_CERT')] = $db_ssl_verify_server_cert;
 			}
 
-			if ($db_ssl_key != '' && $db_ssl_cert != '') {
+			if ($db_ssl_key !== '' && $db_ssl_cert !== '') {
 				if (file_exists($db_ssl_key) && file_exists($db_ssl_cert)) {
 					$flags[constant($mysql_attr . 'SSL_KEY')]  = $db_ssl_key;
 					$flags[constant($mysql_attr . 'SSL_CERT')] = $db_ssl_cert;

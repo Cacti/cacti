@@ -1022,7 +1022,7 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
 		$broken = true;
 	}
 
-	if ($stdout != '') {
+	if ($stdout !== '') {
 		return $stdout;
 	}
 
