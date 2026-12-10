@@ -10,3 +10,7 @@ if [[ -f tests/e2e/installer-coverage.sh ]] && git diff --name-only "$(git merge
 	php_coverage+=("$coverage_dir/installer.json")
 fi
 add_browser_spec installer-page-load
+
+if [[ -f tests/fixtures/Core/InstallerFullSync.php ]]; then
+	run_probe InstallerFullSync.php InstallerFullSync
+fi
