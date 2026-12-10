@@ -347,12 +347,12 @@ function display_discovery_page() : void {
 		],
 		'snmp' => [
 			'display' => __('SNMP'),
-			'align'   => 'right',
+			'align'   => 'center',
 			'sort'    => 'DESC'
 		],
 		'up' => [
 			'display' => __('Status'),
-			'align'   => 'right',
+			'align'   => 'center',
 			'sort'    => 'ASC'
 		],
 		'mytime' => [
@@ -373,7 +373,7 @@ function display_discovery_page() : void {
 	$ping_method         = read_config_option('ping_method');
 	$availability_method = read_config_option('availability_method');
 
-	$status = ["<span class='deviceDown'>" . __('Down') . '</span>', "<span class='deviceUp'>" . __('Up') . '</span>'];
+	$status = ["<span class='deviceStatus deviceDown'>" . __('Down') . '</span>', "<span class='deviceStatus deviceUp'>" . __('Up') . '</span>'];
 
 	if (cacti_sizeof($results)) {
 		foreach ($results as $host) {
@@ -396,8 +396,8 @@ function display_discovery_page() : void {
 			form_selectable_cell(filter_value(snmp_data($host['sysDescr']), grv('filter')), $host['id'], '', 'text-align:left;white-space:normal;');
 			form_selectable_cell(filter_value(snmp_data($host['os']), grv('filter')), $host['id'], '', 'text-align:left');
 			form_selectable_cell(snmp_data(get_uptime($host)), $host['id'], '', 'text-align:right');
-			form_selectable_cell($status[$host['snmp']], $host['id'], '', 'text-align:right');
-			form_selectable_cell($status[$host['up']], $host['id'], '', 'text-align:right');
+			form_selectable_cell($status[$host['snmp']], $host['id'], '', 'center');
+			form_selectable_cell($status[$host['up']], $host['id'], '', 'center');
 			form_selectable_cell(substr($host['mytime'],0,16), $host['id'], '', 'text-align:right');
 			form_checkbox_cell($host['ip'], $host['id']);
 
