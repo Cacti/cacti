@@ -39,6 +39,9 @@ fi
 if [[ -f tests/fixtures/Core/AddDataQueryHelp.php ]]; then
 	run_probe AddDataQueryHelp.php AddDataQueryHelp
 fi
+if [[ -f tests/fixtures/Core/FormTargetCoverage.php ]]; then
+	run_probe FormTargetCoverage.php FormTargetCoverage
+fi
 if [[ -f tests/fixtures/Core/FormHelperEscaping.php ]]; then
 	run_probe FormHelperEscaping.php FormHelperEscaping
 fi
@@ -73,6 +76,9 @@ for fixture in PackageArchive PackageDiffBoundary PackageRepositoryWorkspace Pac
 done
 if [[ -f tests/fixtures/Core/PathContainmentMatrix.php ]]; then
 	run_probe PathContainmentMatrix.php PathContainmentMatrix
+fi
+if [[ -f tests/fixtures/Core/Poller/KilledProcessDbConnection.php ]]; then
+	run_probe Poller/KilledProcessDbConnection.php killed-process-db-connection
 fi
 if [[ -f tests/fixtures/Core/RraContainmentMatrix.php ]]; then
 	run_probe RraContainmentMatrix.php rra-normal normal
@@ -113,6 +119,11 @@ fi
 if [[ -f tests/fixtures/Core/Rrd/XportLegends.php ]]; then
 	run_probe Rrd/XportLegends.php rrd-xport-legends > /dev/null
 fi
+for fixture in CollectorDuplicateChecks PingZonedAddress PingSocketFamily; do
+	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
+		run_probe "$fixture.php" "$fixture"
+	fi
+done
 if [[ -f tests/fixtures/Core/QueryHostPartitions.php ]]; then
 	run_probe QueryHostPartitions.php query-host-partitions-total total 4096 100 > /dev/null
 	run_probe QueryHostPartitions.php query-host-partitions-failed used 4096 U > /dev/null

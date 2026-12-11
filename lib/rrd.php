@@ -2259,7 +2259,7 @@ function rrd_function_process_graph_options(int $graph_start, int $graph_end, ar
 				break;
 			case 'right_axis_label':
 				if (!empty($value)) {
-					$graph_opts .= '--right-axis-label ' . cacti_escapeshellarg($value) . RRD_NL;
+					$graph_opts .= '--right-axis-label=' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
@@ -2357,7 +2357,7 @@ function rrd_function_process_graph_options(int $graph_start, int $graph_end, ar
 	$watermark = str_replace("'", '"', read_config_option('graph_watermark'));
 
 	if ($watermark != '') {
-		$graph_opts .= '--watermark ' . cacti_escapeshellarg($watermark) . RRD_NL;
+		$graph_opts .= '--watermark=' . cacti_escapeshellarg($watermark) . RRD_NL;
 	}
 
 	// if the user desires to hide RRDtools warker, set it
@@ -4213,6 +4213,8 @@ function rrdtool_set_font(string $type, string $no_legend = '', array $themefont
 }
 
 function rrdtool_function_set_font(string $type, string $no_legend, array $themefonts) : string {
+	global $config;
+
 	if (read_config_option('font_method') == 0) {
 		if (read_user_setting('custom_fonts') == 'on') {
 			$font = read_user_setting($type . '_font');
@@ -4226,6 +4228,15 @@ function rrdtool_function_set_font(string $type, string $no_legend, array $theme
 		$size = $themefonts[$type]['size'];
 	} else {
 		return '';
+	}
+
+	/* font files live on the Cacti server, not on the RRDtool Proxy Server, which also rejects
+	 * file paths in options; keep the size and let the proxy use its default font. Graphs that
+	 * render locally through the local_storage override keep their font */
+	$proxy_storage = read_config_option('storage_location') && !(isset($config['local_storage']) && $config['local_storage'] === true);
+
+	if ($font != '' && $proxy_storage && preg_match('~[/\\\\]~', $font)) {
+		$font = '';
 	}
 
 	if ($font != '') {
