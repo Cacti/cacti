@@ -30,6 +30,8 @@ $GLOBALS['mikrotik'] = array(
 		array('host_id' => 1, 'index' => 65536, 'description' => 'main memory', 'allocationUnits' => 1024, 'size' => 1048576, 'used' => 394708, 'present' => 1),
 		array('host_id' => 1, 'index' => 131072, 'description' => 'system disk', 'allocationUnits' => 1024, 'size' => 131072, 'used' => null, 'present' => 1),
 		array('host_id' => 1, 'index' => 196608, 'description' => 'usb disk', 'allocationUnits' => 1024, 'size' => 4096, 'used' => 10, 'present' => 0),
+		// the plugin stores 0 allocation units until the device reports them
+		array('host_id' => 4, 'index' => 65536, 'description' => 'main memory', 'allocationUnits' => 0, 'size' => 1048576, 'used' => 10, 'present' => 1),
 	),
 	'plugin_mikrotik_health_sensors' => array(
 		array('host_id' => 1, 'name' => 'psu1-voltage', 'unit' => 'V', 'value' => 23.9, 'present' => 1),
@@ -151,6 +153,7 @@ check(output(function () { ss_mikrotik_storage(1, 'query', 'storageSize'); }) ==
 check(ss_mikrotik_storage(1, 'get', 'storageSize', '65536') === '1073741824' && ss_mikrotik_storage(1, 'get', 'storageUsed', '65536') === '404180992', 'storage is reported in bytes');
 check(ss_mikrotik_storage(1, 'get', 'storageUsed', '131072') === 'U' && ss_mikrotik_storage(1, 'get', 'storageUsed', '196608') === 'U', 'missing or absent storage is unknown');
 check(ss_mikrotik_storage(1, 'get', 'description', '65536') === 'U', 'an input field has no value');
+check(ss_mikrotik_storage(4, 'get', 'storageSize', '65536') === 'U', 'storage without allocation units is unknown');
 check(ss_mikrotik_storage(1, 'bogus') === '', 'an unknown command returns nothing');
 
 // health sensors

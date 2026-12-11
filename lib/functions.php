@@ -2976,8 +2976,8 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 						$output = shell_exec($script_path);
 
 						if (!is_numeric($output)) {
-							/* as for scripts above, a U output means the graph would never have data */
-							if (trim((string) $output) == 'U') {
+							/* as for scripts above, no output or a U output means the graph would never have data */
+							if ($output === null || trim((string) $output) == 'U') {
 								return false;
 							} elseif (prepare_validate_result($output) === false) {
 								return false;

@@ -105,7 +105,8 @@ function ss_mikrotik_storage_getvalue($host_id, $index, $object) {
 		AND present = 1',
 		[(int) $host_id, $index]);
 
-	if (!isset($row['value'], $row['allocationUnits']) || !is_numeric($row['value']) || !is_numeric($row['allocationUnits'])) {
+	// the plugin stores 0 allocation units until the device reports them
+	if (!isset($row['value'], $row['allocationUnits']) || !is_numeric($row['value']) || !is_numeric($row['allocationUnits']) || $row['allocationUnits'] <= 0) {
 		return 'U';
 	}
 
