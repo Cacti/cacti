@@ -92,7 +92,7 @@ function get_selected_theme() {
 function get_theme_paths($format, $file) {
 	return '';
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_countable($value) ? count($value) : 0;
 }
 function aggregate_build_children_url() {

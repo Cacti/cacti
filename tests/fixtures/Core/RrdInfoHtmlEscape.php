@@ -33,7 +33,7 @@ $GLOBALS['rrdinfo_cells'] = [];
 function __($text) {
 	return $text;
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_countable($value) ? count($value) : 0;
 }
 function cacti_strtolower($value): string {

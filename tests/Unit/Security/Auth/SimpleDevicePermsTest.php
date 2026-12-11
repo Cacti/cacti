@@ -23,7 +23,7 @@ namespace SimpleDevicePermsFixture;
 
 require_once dirname(__DIR__, 4) . '/tests/Helpers/SourceSlice.php';
 
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_array($value) ? count($value) : 0;
 }
 

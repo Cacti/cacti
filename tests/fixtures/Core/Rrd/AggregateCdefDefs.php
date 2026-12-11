@@ -17,7 +17,7 @@ function read_config_option($name, $force = false) {
 }
 
 /** Count like Cacti's helper without loading lib/functions.php. */
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_array($value) || $value instanceof Countable ? count($value) : 0;
 }
 

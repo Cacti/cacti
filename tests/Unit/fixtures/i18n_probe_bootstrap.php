@@ -55,7 +55,7 @@ function read_config_option($name, $force = false) {
 	return $name === 'i18n_language_support' ? $GLOBALS['i18n_support'] : ($GLOBALS['i18n_probe_options'][$name] ?? '');
 }
 
-function cacti_sizeof($array) {
+function cacti_sizeof($array): int {
 	return ($array === false || !is_array($array)) ? 0 : sizeof($array);
 }
 

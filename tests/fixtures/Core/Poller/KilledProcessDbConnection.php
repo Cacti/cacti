@@ -61,7 +61,7 @@ function db_fetch_row_prepared($sql, $params = [], $log = true, $db_conn = false
 	return $GLOBALS['row'];
 }
 
-function db_fetch_row($sql, $log = true, $db_conn = false) {
+function db_fetch_row($sql, $log = true, $db_conn = false): array {
 	record($sql);
 
 	return $GLOBALS['uptime'] === null ? [] : ['Variable_name' => 'Uptime', 'Value' => $GLOBALS['uptime']];
@@ -77,7 +77,7 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') 
 	$GLOBALS['log'][] = $message;
 }
 
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_array($value) || $value instanceof Countable ? count($value) : 0;
 }
 

@@ -40,7 +40,7 @@ function get_request_var($name) {
 function set_request_var($name, $value): void {
 	$GLOBALS['frvi_cache'][$name] = $value;
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_array($value) ? count($value) : 0;
 }
 function die_html_input_error($name, $value): never {

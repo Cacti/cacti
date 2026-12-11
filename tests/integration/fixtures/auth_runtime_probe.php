@@ -26,7 +26,7 @@ $root = dirname(__DIR__, 3);
 
 define('CACTI_PATH_INCLUDE', $root . '/include');
 
-function cacti_sizeof($array) {
+function cacti_sizeof($array): int {
 	return ($array === false || !is_array($array)) ? 0 : sizeof($array);
 }
 

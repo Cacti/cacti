@@ -50,7 +50,7 @@ function get_allowed_graph_templates_normalized($sql_where = '', $order = 'name'
 
 	return [];
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_countable($value) ? count($value) : 0;
 }
 function read_user_setting($name, $default = '') {

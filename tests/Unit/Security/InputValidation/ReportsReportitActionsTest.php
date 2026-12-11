@@ -134,7 +134,7 @@ namespace CactiReportsListReview {
 	function reports_page_actions() {
 		return [];
 	}
-	function cacti_sizeof($value) {
+	function cacti_sizeof($value): int {
 		return is_array($value) ? count($value) : 0;
 	}
 	function __($text, ...$args) {

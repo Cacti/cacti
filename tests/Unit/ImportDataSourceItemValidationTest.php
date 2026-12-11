@@ -36,13 +36,13 @@ if (!defined('CACTI_VERSION')) {
 }
 
 if (!function_exists('cacti_sizeof')) {
-	function cacti_sizeof($a) {
+	function cacti_sizeof($a): int {
 		return is_array($a) ? count($a) : 0;
 	}
 }
 
 if (!function_exists('cacti_count')) {
-	function cacti_count($a) {
+	function cacti_count($a): int {
 		return is_array($a) ? count($a) : 0;
 	}
 }

@@ -21,7 +21,7 @@ if (!function_exists(__NAMESPACE__ . '\\read_config_option') && !function_exists
 }
 
 if (!function_exists(__NAMESPACE__ . '\\cacti_sizeof') && !function_exists('\\cacti_sizeof')) {
-	function cacti_sizeof($array) {
+	function cacti_sizeof($array): int {
 		return is_array($array) || $array instanceof Countable ? count($array) : 0;
 	}
 }

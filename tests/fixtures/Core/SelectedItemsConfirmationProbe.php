@@ -32,7 +32,7 @@ if (!isset($arrays[$name])) {
 function gnrv($key, $default = '') {
 	return $key === 'drp_action' ? '1' : $default;
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_countable($value) ? count($value) : 0;
 }
 function __($text, ...$args) {

@@ -60,7 +60,7 @@ function html_escape_url($url) {
  *
  * @return int The element count, or 0 for non-arrays.
  */
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_array($value) ? count($value) : 0;
 }
 

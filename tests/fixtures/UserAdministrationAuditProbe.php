@@ -80,7 +80,7 @@ function csrf_require_post(): void {
 function sanitize_unserialize_selected_items($value) {
 	return unserialize($value, ['allowed_classes' => false]);
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_countable($value) ? count($value) : 0;
 }
 function compat_password_hash($password, $algorithm) {

@@ -67,7 +67,7 @@ function top_header(): void {
 }
 function bottom_footer(): void {
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_countable($value) ? count($value) : 0;
 }
 function cacti_count($value) {

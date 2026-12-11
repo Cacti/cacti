@@ -60,7 +60,7 @@ function header($location, $replace = true, $response_code = 0): void {
 function rrdtool_function_info($id) {
 	return $GLOBALS['ds_repair_state']['rrd_info'];
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_countable($value) ? count($value) : 0;
 }
 function rrdtool_cacti_compare($id, &$info) {

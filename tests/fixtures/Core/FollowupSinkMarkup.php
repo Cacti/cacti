@@ -39,7 +39,7 @@ function __esc($text, ...$args): string {
 function htmle($value): string {
 	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_countable($value) ? count($value) : 0;
 }
 function gfrv($name): void {

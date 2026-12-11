@@ -26,7 +26,7 @@ function read_config_option($name) {
 function gfrv($name) {
 	return 1001;
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_array($value) ? count($value) : 0;
 }
 function cacti_log(...$args): void {

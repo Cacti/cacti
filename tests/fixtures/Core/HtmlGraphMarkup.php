@@ -109,7 +109,7 @@ function read_user_setting($name, $default = '') {
 function read_config_option($name) {
 	return '';
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_countable($value) ? count($value) : 0;
 }
 function grv($name, $default = '') {

@@ -95,7 +95,7 @@ function script_server_redact_params($params, $secrets = null) {
 	return $params;
 }
 
-function cacti_count($array) {
+function cacti_count($array): int {
 	return is_countable($array) ? count($array) : 0;
 }
 

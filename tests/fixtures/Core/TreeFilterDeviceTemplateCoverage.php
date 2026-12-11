@@ -29,7 +29,7 @@ $GLOBALS['captured_graph_template_where'] = null;
 function __($text, ...$args) {
 	return $args !== [] ? @vsprintf($text, $args) : $text;
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_countable($value) ? count($value) : 0;
 }
 function read_user_setting($name, $default = '') {

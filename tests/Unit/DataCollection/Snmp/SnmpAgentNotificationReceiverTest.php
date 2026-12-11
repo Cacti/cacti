@@ -35,7 +35,7 @@ function db_fetch_assoc_prepared($sql, $params) {
 	return array();
 }
 
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return is_countable($value) ? count($value) : 0;
 }
 
