@@ -65,6 +65,12 @@ function rrdtool_execute(string $command, bool $log_to_stdout, int $output_flag,
 
 			$GLOBALS['fixture_files'][$file][] = explode(':', $parts[2])[1];
 
+			if (isset($GLOBALS['fixture_stat'][$file])) {
+				$GLOBALS['fixture_stat'][$file]['uid']  = $GLOBALS['fixture_poller']['uid'];
+				$GLOBALS['fixture_stat'][$file]['gid']  = $GLOBALS['fixture_poller']['gid'];
+				$GLOBALS['fixture_stat'][$file]['mode'] = $GLOBALS['fixture_poller']['mode'] ?? $GLOBALS['fixture_stat'][$file]['mode'];
+			}
+
 			return true;
 		case 'update':
 			$template = preg_match('/--template (\S+)/', $command, $matches) ? explode(':', $matches[1]) : $GLOBALS['fixture_files'][$file];
@@ -110,6 +116,54 @@ function file_exists(string $path) : bool {
 function boost_debug(string $message) : void {
 }
 
+function is_link(string $path) : bool {
+	return false;
+}
+
+function stat(string $path) : array|false {
+	return $GLOBALS['fixture_stat'][$path] ?? false;
+}
+
+function clearstatcache(bool $clear_realpath_cache = false, string $filename = '') : void {
+}
+
+function posix_getuid() : int {
+	return $GLOBALS['fixture_poller']['root'] ? 0 : $GLOBALS['fixture_poller']['uid'];
+}
+
+function fileowner(string $path) : int|false {
+	return $GLOBALS['fixture_stat'][$path]['uid'] ?? false;
+}
+
+function filegroup(string $path) : int|false {
+	return $GLOBALS['fixture_stat'][$path]['gid'] ?? false;
+}
+
+function fileperms(string $path) : int|false {
+	return $GLOBALS['fixture_stat'][$path]['mode'] ?? false;
+}
+
+function chown(string $path, int $uid) : bool {
+	$GLOBALS['fixture_stat'][$path]['uid'] = $uid;
+
+	return true;
+}
+
+function chgrp(string $path, int $gid) : bool {
+	if (!$GLOBALS['fixture_poller']['root'] && !in_array($gid, $GLOBALS['fixture_poller']['groups'], true)) {
+		return false;
+	}
+
+	$GLOBALS['fixture_stat'][$path]['gid'] = $gid;
+
+	return true;
+}
+
+function chmod(string $path, int $mode) : bool {
+	$GLOBALS['fixture_stat'][$path]['mode'] = 0100000 | $mode;
+
+	return true;
+}
 function db_fetch_row_prepared(string $sql, array $params = []) : array {
 	if (str_contains($sql, 'FROM data_local')) {
 		return $GLOBALS['fixture_no_data_local'] ? [] : ['host_id' => 3, 'snmp_query_id' => 4, 'snmp_index' => '5'];
@@ -131,10 +185,10 @@ function array_rekey(array $array, string $key, string $value) : array {
 }
 
 function substitute_snmp_query_data(string $string, int $host_id, int $snmp_query_id, string $snmp_index) : string {
-	return $string === '|query_ifMaxValue|' ? '5000' : $string;
+	return $string === '|query_ifMaxValue|' ? '5000' : ($string === '|query_ifZero|' ? '0' : $string);
 }
 
-foreach (['rrdtool_function_update', 'rrdtool_file_ds_names', 'rrdtool_missing_ds_spec', 'rrdtool_add_missing_ds', 'rrdtool_tune_ds_add_spec', 'rrdtool_function_interface_speed'] as $function) {
+foreach (['rrdtool_function_update', 'rrdtool_file_ds_names', 'rrdtool_missing_ds_spec', 'rrdtool_restore_file_ownership', 'rrdtool_add_missing_ds', 'rrdtool_tune_ds_add_spec', 'rrdtool_function_interface_speed'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/rrd.php', $function, __NAMESPACE__);
 }
 
@@ -145,6 +199,11 @@ $gauge = ['data_source_type_id' => 1, 'rrd_heartbeat' => 600, 'rrd_minimum' => '
 $GLOBALS['fixture_ds_rows'] = [
 	'extra'   => $gauge,
 	'extra2'  => $gauge,
+	'123'     => $gauge,
+	'qzero'   => ['data_source_type_id' => 2, 'rrd_heartbeat' => 600, 'rrd_minimum' => '0', 'rrd_maximum' => '|query_ifZero|'],
+	'spaced'  => ['data_source_type_id' => 1, 'rrd_heartbeat' => ' 300 ', 'rrd_minimum' => ' 5 ', 'rrd_maximum' => ' 10 '],
+	'badhb'   => ['data_source_type_id' => 1, 'rrd_heartbeat' => '6e2', 'rrd_minimum' => '0', 'rrd_maximum' => 'U'],
+	'compute' => ['data_source_type_id' => 5, 'rrd_heartbeat' => 600, 'rrd_minimum' => '0', 'rrd_maximum' => 'U'],
 	'speed'   => ['data_source_type_id' => 2, 'rrd_heartbeat' => 600, 'rrd_minimum' => '0', 'rrd_maximum' => '|query_ifSpeed|'],
 	'field'   => ['data_source_type_id' => 3, 'rrd_heartbeat' => 600, 'rrd_minimum' => '0', 'rrd_maximum' => '|query_ifMaxValue|'],
 	'gauge'   => ['data_source_type_id' => 1, 'rrd_heartbeat' => 300, 'rrd_minimum' => '10', 'rrd_maximum' => '5'],
@@ -152,11 +211,13 @@ $GLOBALS['fixture_ds_rows'] = [
 	'badtype' => ['data_source_type_id' => 99, 'rrd_heartbeat' => 300, 'rrd_minimum' => '0', 'rrd_maximum' => 'U'],
 ];
 $GLOBALS['fixture_no_data_local']   = false;
+$GLOBALS['fixture_stat']            = [];
+$GLOBALS['fixture_poller']          = ['root' => false, 'uid' => 1000, 'gid' => 1000, 'groups' => [1000, 48]];
 $GLOBALS['fixture_read_only']       = [];
 $GLOBALS['fixture_rrdtool_version'] = '1.7.2';
 
-function reset_fixture(string $setting, array $files) : void {
-	$GLOBALS['fixture_settings'] = ['rrd_add_missing_ds' => $setting];
+function reset_fixture(string $setting, array $files, string $storage = '') : void {
+	$GLOBALS['fixture_settings'] = ['rrd_add_missing_ds' => $setting, 'storage_location' => $storage];
 	$GLOBALS['fixture_files']    = $files;
 	$GLOBALS['fixture_commands'] = [];
 	$GLOBALS['fixture_log']      = [];
@@ -223,4 +284,46 @@ check(rrdtool_missing_ds_spec(7, 'nothing') === false, 'a Data Source Cacti does
 $GLOBALS['fixture_no_data_local'] = true;
 check(rrdtool_missing_ds_spec(8, 'field') === 'DS:field:DERIVE:600:0:5000', 'a data query field maximum is resolved without a data_local row');
 
+// A non-root poller restores the group RRDtool's replacement file lost; the mode is kept.
+reset_fixture('on', ['/rra/group.rrd' => ['traffic_in']]);
+$GLOBALS['fixture_stat']['/rra/group.rrd'] = ['uid' => 1000, 'gid' => 48, 'mode' => 0100660];
+check(rrdtool_add_missing_ds(7, '/rra/group.rrd', 'traffic_in:extra') === true, 'the Data Source is added');
+check($GLOBALS['fixture_stat']['/rra/group.rrd']['gid'] === 48 && $GLOBALS['fixture_stat']['/rra/group.rrd']['uid'] === 1000, 'the web group is restored for a non-root poller');
+
+// A root poller restores the owner and group, and a changed mode is restored.
+$GLOBALS['fixture_poller'] = ['root' => true, 'uid' => 0, 'gid' => 0, 'mode' => 0100600, 'groups' => []];
+reset_fixture('on', ['/rra/root.rrd' => ['traffic_in']]);
+$GLOBALS['fixture_stat']['/rra/root.rrd'] = ['uid' => 48, 'gid' => 48, 'mode' => 0100640];
+check(rrdtool_add_missing_ds(7, '/rra/root.rrd', 'traffic_in:extra') === true, 'the Data Source is added as root');
+check($GLOBALS['fixture_stat']['/rra/root.rrd'] === ['uid' => 48, 'gid' => 48, 'mode' => 0100640], 'root restores the owner, group and mode');
+
+// A group the poller does not belong to cannot be restored, and that is logged.
+$GLOBALS['fixture_poller'] = ['root' => false, 'uid' => 1000, 'gid' => 1000, 'groups' => [1000]];
+reset_fixture('on', ['/rra/foreign.rrd' => ['traffic_in']]);
+$GLOBALS['fixture_stat']['/rra/foreign.rrd'] = ['uid' => 1000, 'gid' => 999, 'mode' => 0100660];
+check(rrdtool_add_missing_ds(7, '/rra/foreign.rrd', 'traffic_in:extra') === true, 'the Data Source is still added');
+check(preg_grep('/previous owner, group or mode could not be restored/', $GLOBALS['fixture_log']) !== [], 'an unrestorable group is logged');
+
+// Remote storage leaves the RRDfile ownership to the proxy.
+reset_fixture('on', ['/rra/remote.rrd' => ['traffic_in']], '1');
+$GLOBALS['fixture_stat']['/rra/remote.rrd'] = ['uid' => 1000, 'gid' => 48, 'mode' => 0100660];
+check(rrdtool_add_missing_ds(7, '/rra/remote.rrd', 'traffic_in:extra') === true, 'the Data Source is added on remote storage');
+check($GLOBALS['fixture_stat']['/rra/remote.rrd']['gid'] === 1000, 'remote storage ownership is not touched locally');
+
+// A numeric Data Source name is compared as a string.
+reset_fixture('on', ['/rra/numeric.rrd' => ['traffic_in']]);
+check(rrdtool_add_missing_ds(7, '/rra/numeric.rrd', 'traffic_in:123') === true, 'a numeric Data Source name is added');
+check(preg_grep("/Data Source '123' was missing/", $GLOBALS['fixture_log']) !== [], 'a numeric Data Source is logged as added');
+
+// A repeated failure with an already checked template does not read the RRDfile again.
+reset_fixture('on', ['/rra/checked.rrd' => ['traffic_in']]);
+rrdtool_add_missing_ds(7, '/rra/checked.rrd', 'traffic_in');
+$infos = count(preg_grep('/^info /', $GLOBALS['fixture_commands']));
+check(rrdtool_add_missing_ds(7, '/rra/checked.rrd', 'traffic_in') === false, 'an already checked template is not repaired');
+check(count(preg_grep('/^info /', $GLOBALS['fixture_commands'])) === $infos, 'an already checked template does not read the RRDfile');
+
+check(rrdtool_missing_ds_spec(7, 'qzero') === 'DS:qzero:COUNTER:600:0:U', 'a query maximum of 0 becomes U, as in RRDfile creation');
+check(rrdtool_missing_ds_spec(7, 'spaced') === 'DS:spaced:GAUGE:300:5:10', 'surrounding whitespace is trimmed');
+check(rrdtool_missing_ds_spec(7, 'badhb') === false, 'a heartbeat outside the RRDtool grammar is rejected');
+check(rrdtool_missing_ds_spec(7, 'compute') === false, 'a COMPUTE Data Source is not added');
 print json_encode(['passed' => 'rrd-add-missing-data-source'], JSON_THROW_ON_ERROR) . "\n";
