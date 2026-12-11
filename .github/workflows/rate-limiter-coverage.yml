@@ -97,6 +97,10 @@ jobs:
           php-version: '8.3'
           coverage: xdebug
           extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          # A mutant that breaks a retry bound recurses without end. With no
+          # memory limit it exhausts the runner, which is then shut down;
+          # with one it fails as a fatal error and counts as killed.
+          ini-values: memory_limit=1G
           dependency-mode: locked-rate-limiter-coverage
           install-args: --prefer-dist --no-progress --no-interaction
 
