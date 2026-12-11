@@ -14244,6 +14244,24 @@ msgid "Report Title"
 msgstr "보고서 제목"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "보고서 제목"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "보고서"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "1 Hour"
+msgid "Hourly"
+msgstr "1시간"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "사용 중지 된 보고서 - 소유자 없음"
 
