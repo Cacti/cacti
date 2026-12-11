@@ -21,7 +21,8 @@ $settings = $titles = $request = $replicated = [];
 
 // Execute production SQL against isolated databases; only persistence/network and UI boundaries are replaced.
 function db_fetch_assoc_prepared($sql, $params = [], $log = true, $db_conn = false) {
-	if (str_ends_with($GLOBALS['scenario'], 'lookup-failure') && str_starts_with($sql, 'SELECT id FROM host WHERE site_id')) {
+	// The second pair of prefixes is the SiteService repository's form of the same lookups.
+	if (str_ends_with($GLOBALS['scenario'], 'lookup-failure') && (str_starts_with($sql, 'SELECT id FROM host WHERE site_id') || str_starts_with($sql, 'SELECT id FROM host WHERE deleted') || str_starts_with($sql, 'SELECT id, graph_tree_id'))) {
 		return false;
 	}
 
@@ -48,6 +49,10 @@ function db_fetch_cell_prepared($sql, $params = [], $col_name = '', $log = true,
 	return $row ? ($col_name === '' ? reset($row) : $row[$col_name]) : false;
 }
 function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) {
+	if ($GLOBALS['scenario'] === 'site-delete-failure' && str_starts_with($sql, 'DELETE FROM sites')) {
+		return false;
+	}
+
 	return ($db_conn ?: $GLOBALS['db'])->prepare($sql)->execute($params);
 }
 function db_execute($sql, $log = true, $db_conn = false) {
@@ -249,6 +254,19 @@ if (str_starts_with($scenario, 'device-')) {
 	foreach (['form_save', 'form_actions'] as $function) {
 		cacti_fixture_source_function($root . '/sites.php', $function, __NAMESPACE__);
 	}
+	// sites.php delegates to the real SiteService; route its repository's
+	// database calls to this fixture's scenario-aware SQLite helpers.
+	require_once $root . '/lib/Sites/DatabaseSiteRepository.php';
+	require_once $root . '/lib/Sites/SiteService.php';
+	cacti_fixture_source_function($root . '/lib/sites.php', 'site_service', __NAMESPACE__);
+	$forwarders = "<?php\nnamespace Cacti\\Sites;\n";
+	foreach (['db_fetch_assoc_prepared', 'db_fetch_row_prepared', 'db_fetch_cell_prepared', 'db_execute_prepared', 'sql_save'] as $function) {
+		$forwarders .= "function $function(...\$args) { return \\" . __NAMESPACE__ . "\\$function(...\$args); }\n";
+	}
+	$shim = tempnam(sys_get_temp_dir(), 'cacti-sites-db-');
+	file_put_contents($shim, $forwarders);
+	require $shim;
+	unlink($shim);
 	foreach (['api_tree_delete_node', 'api_tree_parse_node_data'] as $function) {
 		cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 	}

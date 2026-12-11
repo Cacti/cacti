@@ -21,6 +21,8 @@ CACTI_AGGREGATE_TEST_BROWSER=1 run_probe tests/e2e/aggregate-automation.sh '^(au
 run_probe tests/e2e/accessibility-coverage.sh '^((about|aggregate_graphs|auth_changepassword|auth_resetpassword|automation_templates|color|data_queries|data_templates|graph_realtime|graph_xport|graphs_new|host|host_templates|index|package|permission_denied|plugins|tree|user_admin|user_group_admin|utilities)\.php|include/top_(general_|graph_)?header\.php|install/install\.php|lib/html(_form|_graph)?\.php|tests/e2e/accessibility)' 18275
 run_probe tests/e2e/queue/run.sh '^(lib/api_queue\.php|cli/queue_(admin|worker)\.php|include/global_settings\.php|install/upgrades/1_3_0\.php|tests/e2e/queue/)' 18276
 
+run_probe tests/e2e/sites-coverage.sh '^(sites\.php|lib/sites\.php|lib/Sites/|tests/e2e/(sites|tests/sites-management|definition_resolution))' 18278
+
 run_php_probe() {
 	local script="$1" pattern="$2"
 	shift 2
@@ -32,6 +34,8 @@ run_php_probe() {
 		CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" XDEBUG_MODE=coverage php "${php_args[@]}" "$script" "$@"
 	fi
 }
+
+run_php_probe include/vendor/bin/pest '^(lib/cdef\.php|lib/Cdef/|tests/(phpunit-cdef\.xml|Coverage/CdefCoverageTest\.php|Helpers/CdefCoverageBootstrap\.php|Unit/Core/Rrd/CdefResolverTest\.php))' --configuration=tests/phpunit-cdef.xml
 
 command_files='^((cmd|cmd_realtime|remote_agent)\.php|cli/(audit_database|push_out_hosts|rrdresize|splice_rrd)\.php|lib/(dsstats|poller|rrdcheck|functions)\.php|tests/fixtures/Core/ConfiguredCommands\.php)'
 run_php_probe tests/fixtures/Core/ConfiguredCommands.php "$command_files"
@@ -51,7 +55,6 @@ for mode in requests denied reorder oauth; do
 done
 bulk_action_files='^((aggregate_graphs|aggregate_templates|automation_devices|automation_graph_rules|automation_networks|automation_snmp|automation_templates|automation_tree_rules|cdef|color|color_templates|data_input|data_queries|data_source_profiles|data_sources|data_templates|gprint_presets|graph_templates|graphs|host|host_templates|layouts|links|login_providers|managers|package_keys|package_repos|pollers|sites|user_admin|user_group_admin|vdef)\.php|lib/html_reports\.php|tests/fixtures/Core/BulkActionPostOnly)'
 run_php_probe tests/fixtures/Core/BulkActionPostOnly.php "$bulk_action_files"
-run_php_probe include/vendor/bin/pest '^(lib/cdef\.php|lib/Cdef/|tests/(phpunit-cdef\.xml|Coverage/CdefCoverageTest\.php|Helpers/CdefCoverageBootstrap\.php|Unit/Core/Rrd/CdefResolverTest\.php))' --configuration=tests/phpunit-cdef.xml
 run_php_probe tests/fixtures/StreamAvailabilityProbe.php '^(cmd\.php|include/global_constants\.php|install/upgrades/1_3_0\.php|lib/functions\.php|tests/fixtures/StreamAvailabilityProbe\.php)'
 run_php_probe tests/fixtures/Core/LibraryDataUpdates.php '^(lib/(functions|utility|data_query)\.php|tests/fixtures/Core/LibraryDataUpdates\.php)'
 if [[ -f tests/tools/run_library_regressions.sh ]] && grep -Eq '^lib/(api_data_source|data_query|functions|html_form|ldap|plugins|poller|reports|utility)\.php$' <<< "$changed_paths"; then
