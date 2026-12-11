@@ -26,7 +26,8 @@
  *
  * User 7 allows every Device, denies Graphs by default and is granted Graph
  * Template 5 only. Device 1 has a Graph of Template 5, Device 2 a Graph of
- * Template 6 and Device 3 no Graph.
+ * Template 6 and Device 3 no Graph. The last test makes user 7 a user who was
+ * never restricted: every policy Allow with no exceptions.
  */
 
 namespace AllowedDevicesGraphAuthMethodTest;
@@ -103,7 +104,7 @@ function read_user_setting($name, $default = false, $force = false, $user = 0) {
 	return '';
 }
 
-foreach (array('get_simple_device_perms', 'get_policies', 'get_policy_where', 'get_allowed_devices') as $function) {
+foreach (array('get_fully_simple_perms', 'get_simple_device_perms', 'get_policies', 'get_policy_where', 'get_allowed_devices') as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -131,3 +132,16 @@ test('Permissive and Device Based list every Device through the Device shortcut'
 	expect(allowed_devices_for_method($method))->toBe(array(1, 2, 3))
 		->and(get_simple_device_perms(7))->toBeTrue();
 })->with(array(1, 3));
+
+test('Restrictive and Graph Template Based list every Device, including one without a Graph, for a user who was never restricted', function ($method) {
+	db()->exec('UPDATE user_auth SET policy_graphs = 1, policy_graph_templates = 1 WHERE id = 7');
+	db()->exec('DELETE FROM user_auth_perms');
+
+	try {
+		expect(allowed_devices_for_method($method))->toBe(array(1, 2, 3))
+			->and(get_simple_device_perms(7))->toBeTrue();
+	} finally {
+		db()->exec('UPDATE user_auth SET policy_graphs = 2, policy_graph_templates = 2 WHERE id = 7');
+		db()->exec('INSERT INTO user_auth_perms VALUES (7, 5, 4)');
+	}
+})->with(array(2, 4));

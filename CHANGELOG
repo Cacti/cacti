@@ -102,7 +102,7 @@ Cacti CHANGELOG
 -security#9101: Harden - Hide trees that are not published from the tree content pane, as the tree navigation already does
 -security#9390: Harden - Bind the values in the Data Collector duplicate host check and accept only interface names on IPv6 addresses as zone indexes
 -security#9454: Count Device exceptions instead of tree exceptions in get_simple_device_perms(), so a Device policy of Allow with Device deny exceptions no longer lists the denied Devices, and their sites and tree branches, through get_allowed_devices()
--security#9454: Harden - Take the Device shortcut in get_simple_device_perms() only under Permissive and Device Based graph permissions, so Restrictive and Graph Template Based permissions list only Devices with a permitted Graph
+-security#9454: Harden - Under Restrictive and Graph Template Based graph permissions, take the Device shortcut in get_simple_device_perms() only when the user, or one of their enabled groups, has every Graph, Tree, Device and Graph Template policy Allow with no exceptions, so other users list only Devices with a permitted Graph, and let the Device and Graph shortcuts count an enabled group that has no exceptions
 -issue: Center the Device Status column in the Automation matching Devices, Graphs, Objects and Tree Items tables
 -issue#9351: Remove the SNMP input data cacti.sql shipped for data templates it does not include, which a data template created later with the same id inherited and Export Templates then referenced without defining, and clean it from existing installs on upgrade
 -issue#9351: Apply the session SQL mode and time zone to the connection db_connect_real() opens, so a remote Data Collector's connection to the main server is no longer left in strict mode
