@@ -402,8 +402,6 @@ function get_threshold_status() : array {
 
 	$check_daemon_enabled = read_config_option('thold_daemon_enable');
 
-	$daemon_status = [];
-
 	if (empty($check_daemon_enabled)) {
 		$daemon_status = ['thold_status' => 'Thold daemon is not enabled'];
 	} else {

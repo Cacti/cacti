@@ -4933,8 +4933,6 @@ function get_item(string $tblname, string $field, int $startid, string|array $lm
 		[$startid]);
 
 	if ($sql_operator !== '') {
-		$where_clause = '';
-
 		if (is_array($lmt_query)) {
 			$where_clause = build_where_from_array($lmt_query, $params);
 		} else {
@@ -8263,7 +8261,6 @@ function CactiErrorHandler(int $level, string $message, string $file, int $line,
 	}
 
 	$plugin = cacti_error_plugin($file);
-	$error  = 'Unknown error occurred';
 
 	if ($level != null && isset($phperrors[$level])) {
 		$error  = 'PHP ' . $phperrors[$level] . ($plugin != '' ? " in  Plugin '$plugin'" : '') . ": $message in file: $file  on line: $line";

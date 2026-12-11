@@ -26,8 +26,6 @@ function api_poller_cache_item_add(int $host_id, mixed $host_field_override, int
 	string $data_source_item_name, int $num_rrd_items, string $arg1 = '', string $arg2 = '', string $arg3 = '') : mixed {
 	static $hosts = [];
 
-	$host = [];
-
 	if (!isset($hosts[$host_id])) {
 		$host = db_fetch_row_prepared('SELECT ' . SQL_NO_CACHE . '
 			id, poller_id, hostname, snmp_community, snmp_version,

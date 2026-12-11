@@ -1211,8 +1211,6 @@ function expand_branch(array &$report, array &$item, int $branch_id, int $output
  * @return string generated html
  */
 function reports_graph_image($report, $item, $timespan, $output = REPORTS_OUTPUT_STDOUT, $theme = 'modern') {
-	$out = '';
-
 	if ($output == REPORTS_OUTPUT_STDOUT) {
 		$out = "<img class='image' alt='' src='" . htmle(CACTI_PATH_URL . 'graph_image.php' .
 			'?graph_width=' . $report['graph_width'] .
