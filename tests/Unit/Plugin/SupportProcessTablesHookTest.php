@@ -142,7 +142,7 @@ test('the process query is skipped when no tables are available', function () {
 	// broken "FROM ()" query.
 	$src = file_get_contents(dirname(__DIR__, 3) . '/support.php');
 
-	expect($src)->toContain("if (\$sql_inner == '') {")
+	expect($src)->toMatch("/if \\(\\\$sql_inner ===? ''\\) \\{/")
 		->and($src)->toContain('$processes  = [];');
 });
 

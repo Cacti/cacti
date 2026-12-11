@@ -226,7 +226,7 @@ while (1) {
 	if (!empty($input_string)) {
 		$input_string = trim($input_string);
 
-		if (substr($input_string,0,4) == 'quit') {
+		if (str_starts_with($input_string,'quit')) {
 			if (!$called_by_script_server) {
 				fputs(STDOUT, 'PHP Script Server Shutdown request received, exiting' . PHP_EOL);
 				fflush(STDOUT);
@@ -491,7 +491,7 @@ function parseArgs(string $string, array &$str_list, bool $debug = false) : bool
 					$msg      = 'Parse error attempting to parse string';
 				} elseif ($indelim) {
 					$curstr .= $char;
-				} elseif ($curstr != '') {
+				} elseif ($curstr !== '') {
 					$str_list[] = $curstr;
 					$curstr     = '';
 				}
@@ -532,7 +532,7 @@ function parseArgs(string $string, array &$str_list, bool $debug = false) : bool
 		if ($debug) {
 			print 'ERROR: ' . $msg . " '" . $string . "'\n";
 		}
-	} elseif ($curstr != '') {
+	} elseif ($curstr !== '') {
 		$str_list[] = $curstr;
 	}
 
@@ -593,7 +593,7 @@ function script_server_call(string $function, string $parameters, array $paramet
 	ob_start();
 
 	try {
-		if ($parameters == '') {
+		if ($parameters === '') {
 			$result = call_user_func($function);
 		} else {
 			$result = call_user_func_array($function, $parameter_array);
@@ -768,7 +768,7 @@ function script_server_path_is_allowed($resolved_path, array $roots) : bool {
 			if (stripos($resolved_path, $prefix) === 0) {
 				return $resolved_paths[$result_key] = true;
 			}
-		} elseif (strpos($resolved_path, $prefix) === 0) {
+		} elseif (str_starts_with($resolved_path, $prefix)) {
 			return $resolved_paths[$result_key] = true;
 		}
 	}

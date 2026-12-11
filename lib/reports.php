@@ -481,7 +481,7 @@ function utime_add(int $timestamp, int $yr = 0, int $mon = 0,
 	int $day = 0, int $hr = 0, int $min = 0, int $sec = 0) : int {
 	$dt = localtime($timestamp, true);
 
-	$unixnewtime = mktime(
+	return mktime(
 		$dt['tm_hour'] + $hr,
 		$dt['tm_min'] + $min,
 		$dt['tm_sec'] + $sec,
@@ -489,8 +489,6 @@ function utime_add(int $timestamp, int $yr = 0, int $mon = 0,
 		$dt['tm_mday'] + $day,
 		$dt['tm_year'] + 1900 + $yr
 	);
-
-	return $unixnewtime;
 }
 
 /**
@@ -1368,7 +1366,7 @@ function reports_expand_device(array &$report, array $item, int $device_id, int 
 
 		if (cacti_sizeof($outgraphs)) {
 			// let's sort the graphs naturally
-			usort($outgraphs, 'necturally_sort_graphs');
+			usort($outgraphs, necturally_sort_graphs(...));
 
 			// start graph display
 			if ($title != '') {
@@ -1678,7 +1676,7 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 
 							if (cacti_sizeof($outgraphs)) {
 								// let's sort the graphs naturally
-								usort($outgraphs, 'necturally_sort_graphs');
+								usort($outgraphs, necturally_sort_graphs(...));
 
 								// start graph display
 								if ($title != '') {
@@ -1779,7 +1777,7 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 									}
 
 									// let's sort the graphs naturally
-									usort($graphs, 'necturally_sort_graphs');
+									usort($graphs, necturally_sort_graphs(...));
 
 									foreach ($graphs as $graph) {
 										$snmp_index_to_graph[$graph['snmp_index']][$graph['local_graph_id']] = $graph['title_cache'];
@@ -1899,7 +1897,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 		foreach ($graphs as $graph) {
 			$item['local_graph_id'] = $graph['local_graph_id'];
 
-			if ($column == 0) {
+			if ($column === 0) {
 				$outstr .= "\t\t<tr class='image_row'>" . PHP_EOL;
 
 				if ($format_ok) {
@@ -1930,7 +1928,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 				}
 			}
 
-			if ($column == 0) {
+			if ($column === 0) {
 				$outstr .= "\t\t\t\t\t</tr>" . PHP_EOL;
 				$outstr .= "\t\t\t\t</table>" . PHP_EOL;
 				$outstr .= "\t\t\t</td>" . PHP_EOL;
@@ -1959,7 +1957,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 function png2jpeg(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also
@@ -2000,7 +1998,7 @@ function png2jpeg(string $png_data) : string {
 function png2gif(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also
@@ -2147,7 +2145,7 @@ function reports_graphs_action_prepare(array $save) : mixed {
  * @return string $action
  */
 function reports_graphs_action_execute(string $action) : string {
-	if ($action == 'reports') { // report
+	if ($action === 'reports') { // report
 		$message = '';
 
 		// loop through each of the graph_items selected on the previous page for skipped items
@@ -2533,7 +2531,7 @@ function get_notification_emails(int $id = 0, string $recipient = 'to') : string
 	}
 
 	if ($id > 0) {
-		if ($recipient == 'to') {
+		if ($recipient === 'to') {
 			return trim(db_fetch_cell_prepared('SELECT emails
 				FROM plugin_notification_lists
 				WHERE id = ?',

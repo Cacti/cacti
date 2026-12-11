@@ -52,7 +52,7 @@ test('orphaned graph item text is encoded once, by each renderer that prints it'
 	foreach (['templates_import.php', 'package_import.php'] as $page) {
 		$source = file_get_contents($root . '/' . $page);
 
-		expect($source)->toContain("implode('<br>', array_map('html_escape', \$orphan_array))")
+		expect($source)->toContain("implode('<br>', array_map(html_escape(...), \$orphan_array))")
 			->and($source)->toContain("implode('<br>', \$diff_array)");
 	}
 });

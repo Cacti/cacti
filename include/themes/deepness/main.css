@@ -849,10 +849,10 @@ label {
 }
 
 .even-alternate {
-	#background: none repeat scroll 0 0 var(--dp-panel-alt);
-	#background-color: var(--dp-panel-alt);
+	/* background: none repeat scroll 0 0 var(--dp-panel-alt); */
+	/* background-color: var(--dp-panel-alt); */
 	border: none;
-	#box-shadow: 0 0 1px rgba(0, 0, 0, 0.1);
+	/* box-shadow: 0 0 1px rgba(0, 0, 0, 0.1); */
 }
 
 .saveRow {
@@ -2072,7 +2072,7 @@ th.sortable {
 }
 
 .popupBox {
-	#z-index: 2;
+	/* z-index: 2; */
 	position: absolute;
 	padding: 0px;
 	display: none;
