@@ -174,3 +174,46 @@ test('without a guest user, the view flags of a group are not access', function 
 
 	expect(login_access_with_messages($loginUser))->toBe(array(false, array()));
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('with a guest user configured, Grant Access on an enabled group counts as access', function ($flags) use ($loginUser) {
+	login_access_disabled_group_seed(array(1 => array_merge(array('on'), $flags)), array(array(1, 7)), array(), array(), 3);
+
+	expect(login_access_with_messages($loginUser))->toBe(array(true, array()));
+})->with(array(
+	'tree'    => array(array('2', '1', '1')),
+	'list'    => array(array('1', '2', '1')),
+	'preview' => array(array('1', '1', '2')),
+))->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('with a guest user configured, Defer and Restrict Access on a group grant nothing', function ($value) use ($loginUser) {
+	login_access_disabled_group_seed(array(1 => array('on', $value, $value, $value)), array(array(1, 7)), array(), array(), 3);
+
+	expect(login_access_with_messages($loginUser))->toBe(array(false, array()));
+})->with(array(
+	'defer'    => array('1'),
+	'restrict' => array('3'),
+))->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('a group that restricts a view overrides another group that grants it', function () use ($loginUser) {
+	login_access_disabled_group_seed(array(1 => array('on', '2', '1', '1'), 2 => array('on', '3', '1', '1')), array(array(1, 7), array(2, 7)), array(), array(), 3);
+
+	expect(login_access_with_messages($loginUser))->toBe(array(false, array()));
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('a group that restricts a view overrides the account checkbox for that view', function () use ($loginUser) {
+	login_access_disabled_group_seed(array(1 => array('on', '3', '1', '1')), array(array(1, 7)), array(), array(), 3);
+
+	expect(login_access_with_messages(array_merge($loginUser, array('show_tree' => 'on'))))->toBe(array(false, array()));
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('a restriction on one view leaves a grant on another view as access', function () use ($loginUser) {
+	login_access_disabled_group_seed(array(1 => array('on', '3', '2', '1')), array(array(1, 7)), array(), array(), 3);
+
+	expect(login_access_with_messages($loginUser))->toBe(array(true, array()));
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
+
+test('the account checkbox counts when its groups defer or are disabled', function () use ($loginUser) {
+	login_access_disabled_group_seed(array(1 => array('on', '1', '1', '1'), 2 => array('', '3', '3', '3')), array(array(1, 7), array(2, 7)), array(), array(), 3);
+
+	expect(login_access_with_messages(array_merge($loginUser, array('show_list' => 'on'))))->toBe(array(true, array()));
+})->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
