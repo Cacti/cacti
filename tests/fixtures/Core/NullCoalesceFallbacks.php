@@ -534,7 +534,8 @@ if ($mode === 'pages') {
 	check(calls('aggregate_graph_items_save')[0][0] === [['aggregate_graph_id' => 9, 'graph_templates_item_id' => 100, 'color_template' => 4, 'item_skip' => '', 'item_total' => '', 'sequence' => 1], ['aggregate_graph_id' => 9, 'graph_templates_item_id' => 101, 'color_template' => 0, 'item_skip' => '', 'item_total' => '', 'sequence' => 2]], 'aggregate graph items keep their color template or 0');
 
 	load('aggregate_templates.php', 'aggregate_form_save');
-	run('aggregate_form_save', ['save_component_template' => '1', 'name' => 'Totals', 'graph_template_id_prev' => '6', 'graph_type' => '1'], ['sql_save' => 8, 'array_rekey' => $template_items, 'aggregate_validate_graph_params' => [], 'push_out_aggregates' => true]);
+	$automation = ['automation_enabled' => '', 'automation_pattern' => '', 'automation_title' => '|host_description| - |aggregate_template_name|', 'automation_host_template_id' => 0, 'automation_max_members' => 1000];
+	run('aggregate_form_save', ['save_component_template' => '1', 'name' => 'Totals', 'graph_template_id_prev' => '6', 'graph_type' => '1'], ['sql_save' => 8, 'array_rekey' => $template_items, 'aggregate_validate_graph_params' => [], 'push_out_aggregates' => true, 'automation_aggregate_settings' => $automation]);
 	check(calls('aggregate_graph_items_save')[0][0] === [['aggregate_template_id' => 8, 'graph_templates_item_id' => 100, 'color_template' => 4, 'item_skip' => '', 'item_total' => '', 'sequence' => 1], ['aggregate_template_id' => 8, 'graph_templates_item_id' => 101, 'color_template' => 0, 'item_skip' => '', 'item_total' => '', 'sequence' => 0]] && location() === 'Location: aggregate_templates.php?action=edit&id=8', 'aggregate template items keep their color template and sequence or 0');
 
 	// A color template save returns to the saved template, or to the requested one when the save is refused.
