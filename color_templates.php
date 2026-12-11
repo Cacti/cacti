@@ -211,7 +211,7 @@ function form_save() : void {
 			}
 		}
 
-		header('Location: color_templates.php?action=template_edit&color_template_id=' . ($color_template_id === null ? gfrv('color_template_id') : $color_template_id));
+		header('Location: color_templates.php?action=template_edit&color_template_id=' . ($color_template_id ?? gfrv('color_template_id')));
 	} elseif (isrv('save_component_item')) {
 		// ================= input validation =================
 		gfrv('color_template_id');
@@ -728,13 +728,13 @@ function color_template_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($fields_color_template_template_edit, (isset($template) ? $template : []))
+			'fields' => inject_form_variables($fields_color_template_template_edit, ($template ?? []))
 		]
 	);
 
 	html_end_box(true, true);
 
-	form_hidden_box('color_template_id', (isset($template['color_template_id']) ? $template['color_template_id'] : '0'), '');
+	form_hidden_box('color_template_id', ($template['color_template_id'] ?? '0'), '');
 	form_hidden_box('save_component_color', '1', '');
 
 	// color item list goes here

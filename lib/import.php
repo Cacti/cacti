@@ -474,7 +474,7 @@ function import_package_max_bytes() : int {
  * @return bool True when the file is readable and within the limit.
  */
 function import_package_within_size_limit(string $xmlfile, ?int $limit = null) : bool {
-	$limit = $limit ?? import_package_max_bytes();
+	$limit ??= import_package_max_bytes();
 
 	$f = (is_file($xmlfile) && is_readable($xmlfile) ? gzopen($xmlfile, 'rb') : false);
 
@@ -603,7 +603,7 @@ function import_validate_signature(string $xmlfile) : bool {
 	}
 
 	// Other trusted keys next
-	$keys = array_map('trim', array_rekey(
+	$keys = array_map(trim(...), array_rekey(
 		db_fetch_assoc('SELECT public_key FROM package_public_keys'),
 		'public_key', 'public_key'
 	));
@@ -864,7 +864,7 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 		$name            = $f['name'];
 		$normalized_name = str_replace('\\', '/', $name);
 
-		if (strpos($name, chr(0)) !== false || preg_match('#(^|/)\.\.(/|$)#', $normalized_name)) {
+		if (str_contains($name, chr(0)) || preg_match('#(^|/)\.\.(/|$)#', $normalized_name)) {
 			cacti_log("WARNING: Skipping file with path traversal attempt: $name", false, 'IMPORT');
 			$filestatus[$name] = __('rejected');
 
@@ -908,9 +908,9 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 
 			$normalized_resolved = rtrim(str_replace('\\', '/', $resolved_dir), '/');
 			$in_scripts          = $normalized_scripts !== false
-				&& ($normalized_resolved === $normalized_scripts || strpos($normalized_resolved, $normalized_scripts . '/') === 0);
+				&& ($normalized_resolved === $normalized_scripts || str_starts_with($normalized_resolved, $normalized_scripts . '/'));
 			$in_resource         = $normalized_resource !== false
-				&& ($normalized_resolved === $normalized_resource || strpos($normalized_resolved, $normalized_resource . '/') === 0);
+				&& ($normalized_resolved === $normalized_resource || str_starts_with($normalized_resolved, $normalized_resource . '/'));
 
 			if (!$in_scripts && !$in_resource) {
 				cacti_log('FATAL: Package file destination outside allowed boundaries: ' . $name, true, 'IMPORT');
@@ -1537,8 +1537,6 @@ function xml_to_graph_template(string $hash, array &$xml_array, array &$hash_cac
  *
  * @param int   $graph_template_id The Template the item belongs to
  * @param array $item              The graph_templates_item row of the orphaned item
- *
- * @return void
  */
 function import_remove_orphan_graph_item(int $graph_template_id, array $item) : void {
 	db_execute_prepared('DELETE FROM graph_templates_item
@@ -1909,7 +1907,7 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 		$path_norm    = str_replace('\\', '/', $path);
 
 		$lexically_contained = ($base_norm !== false
-			&& strpos($path_norm, $base_norm . '/') === 0
+			&& str_starts_with($path_norm, $base_norm . '/')
 			&& !str_contains($path_norm, '/../')
 			&& !str_ends_with($path_norm, '/..'));
 
@@ -1919,7 +1917,7 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 			// Candidate is lexically inside the tree; canonicalize now to catch symlink escapes.
 			$resolved = realpath($path);
 
-			if ($resolved === false || strpos(str_replace('\\', '/', $resolved) . '/', $base_norm . '/') !== 0) {
+			if ($resolved === false || !str_starts_with(str_replace('\\', '/', $resolved) . '/', $base_norm . '/')) {
 				$files[$path] = 'missing';
 			} elseif (!is_readable($resolved)) {
 				$files[$path] = 'notreadable';
@@ -3163,11 +3161,11 @@ function parse_xml_hash(string $hash) : mixed {
 		}
 	} else {
 		// bad snmp port hashes
-		if ($hash == '5240353b8f7f259acaf30e6229bc14e7') {
+		if ($hash === '5240353b8f7f259acaf30e6229bc14e7') {
 			return false;
 		}
 
-		if ($hash == 'd94caa7cc3733bd95ee00a3917fdcbb5') {
+		if ($hash === 'd94caa7cc3733bd95ee00a3917fdcbb5') {
 			return false;
 		}
 

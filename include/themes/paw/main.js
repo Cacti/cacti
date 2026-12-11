@@ -23,7 +23,7 @@
 
 function themeReady() {
 	if ($('#cactiPageBottom').length == 0) {
-		$('<div id="cactiPageBottom" class="cactiPageBottom"></a></div>').insertAfter('#cactiContent');
+		$('<div id="cactiPageBottom" class="cactiPageBottom"></div>').insertAfter('#cactiContent');
 	}
 
 	// Setup the navigation menu
@@ -51,7 +51,7 @@ function themeReady() {
 	/* Start clean up */
 
 	//login page
-	$('.cactiLoginLogo').html("<i class='ti ti-paw'/>").css('font-size: 20px');
+	$('.cactiLoginLogo').html("<i class='ti ti-paw'/>").css('font-size', '20px');
 
 	/* clean up the navigation menu */
 	$('.cactiConsoleNavigationArea').find('#menu').appendTo($('.cactiConsoleNavigationArea').find('#navigation'));

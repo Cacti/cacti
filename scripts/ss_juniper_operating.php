@@ -28,7 +28,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	print call_user_func_array('ss_juniper_operating', $_SERVER['argv']);
+	print call_user_func_array(ss_juniper_operating(...), $_SERVER['argv']);
 } else {
 	include_once(__DIR__ . '/../lib/snmp.php');
 }
@@ -78,9 +78,7 @@ function ss_juniper_operating_oids() : array {
 function ss_juniper_operating(string $hostname = '', int $host_id = 0, mixed $snmp_auth = '', string $cmd = 'index', string $arg1 = '', string $arg2 = '', ?callable $walker = null) : mixed {
 	$oids = ss_juniper_operating_oids();
 
-	if ($walker === null) {
-		$walker = ss_juniper_operating_snmp_walker($hostname, explode(':', (string) $snmp_auth));
-	}
+	$walker ??= ss_juniper_operating_snmp_walker($hostname, explode(':', (string) $snmp_auth));
 
 	if ($cmd === 'index') {
 		foreach (array_keys($walker($oids['descr'])) as $index) {

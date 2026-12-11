@@ -224,7 +224,7 @@ function form_actions() : void {
 
 		if ($selected_items != false) {
 			if (gnrv('drp_action') == '1') { // delete
-				$selected_items = array_values(array_map('intval', $selected_items));
+				$selected_items = array_values(array_map(intval(...), $selected_items));
 				$in_use         = false;
 
 				foreach ($selected_items as $cdef_id) {
@@ -461,7 +461,7 @@ function item_edit() : void {
 			'method'        => 'drop_array',
 			'friendly_name' => __('CDEF Item Value'),
 			'description'   => __('Enter a value for this CDEF item.'),
-			'value'         => (isset($cdef['value']) ? $cdef['value'] : '')
+			'value'         => ($cdef['value'] ?? '')
 		],
 		'id' => [
 			'method'        => 'hidden',

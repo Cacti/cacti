@@ -169,8 +169,8 @@ if ($report_id === false) {
 					$from['name']  = $from_name;
 				}
 
-				$to_emails  = array_map('trim', explode(',', $report['email']));
-				$bcc_emails = array_map('trim', explode(',', $report['bcc']));
+				$to_emails  = array_map(trim(...), explode(',', $report['email']));
+				$bcc_emails = array_map(trim(...), explode(',', $report['bcc']));
 
 				if (isset($report['reply_to'])) {
 					$reply_to = $report['reply_to'];

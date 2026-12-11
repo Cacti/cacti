@@ -680,7 +680,7 @@ function form_save() : void {
 			}
 		}
 
-		header('Location: tree.php?action=edit&id=' . (isset($tree_id) ? $tree_id : ''));
+		header('Location: tree.php?action=edit&id=' . ($tree_id ?? ''));
 
 		exit;
 	}

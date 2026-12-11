@@ -279,7 +279,7 @@ final class CactiLogSearchPattern {
 			$bytes[10] = "\0";
 		} elseif ($char === '[') {
 			$bytes = $this->characterClass();
-		} elseif (strpos('*+?{}]', $char) !== false) {
+		} elseif (str_contains('*+?{}]', $char)) {
 			return null;
 		} else {
 			$token = $this->character($char);
