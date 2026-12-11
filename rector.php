@@ -15,7 +15,6 @@ use Rector\DeadCode\Rector\Ternary\RemoveUselessTernaryRector;
 use Rector\Php54\Rector\Array_\LongArrayToShortArrayRector;
 use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\ReturnNeverTypeRector;
-use Rector\TypeDeclaration\Rector\ClassMethod\ReturnTypeFromStrictTypedCallRector;
 use Rector\TypeDeclaration\Rector\Class_\ReturnTypeFromStrictTernaryRector;
 use Rector\TypeDeclaration\Rector\Closure\AddClosureNeverReturnTypeRector;
 use Rector\TypeDeclaration\Rector\Closure\ClosureReturnTypeRector;
@@ -50,7 +49,6 @@ return RectorConfig::configure()
 		RemoveUselessTernaryRector::class,
 		ReturnNeverTypeRector::class,
 		ReturnTypeFromStrictTernaryRector::class,
-		ReturnTypeFromStrictTypedCallRector::class,
 		SimplifyUselessVariableRector::class,
 		UseIdenticalOverEqualWithSameTypeRector::class,
 	]);
