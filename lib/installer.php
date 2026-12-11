@@ -496,9 +496,7 @@ class Installer implements JsonSerializable {
 	 * @param mixed  $text    Descriptive text of the error
 	 */
 	public function addError(int $step, string $section, string $item, mixed $text = false) : void {
-		if (!isset($this->errors[$section])) {
-			$this->errors[$section] = [];
-		}
+		$this->errors[$section] ??= [];
 
 		if ($text === false) {
 			$this->errors[$section][] = $item;
@@ -539,7 +537,7 @@ class Installer implements JsonSerializable {
 	private function sanitizeRRDVersion(string $param_rrdver = '', string $default_version = '') : string {
 		$rrdver = $default_version;
 
-		if ($param_rrdver != '') {
+		if ($param_rrdver !== '') {
 			log_install_debug('rrdversion', 'sanitizeRRDVersion() - Checking for version string');
 
 			if (preg_match("/(?:version|v)*\s*((?:[0-9]+\.?)+)/i", $param_rrdver, $matches)) {
@@ -655,7 +653,7 @@ class Installer implements JsonSerializable {
 	 *                              and 'Json'.
 	 */
 	public function setRuntime(string $param_runtime = 'unknown') : void {
-		if ($param_runtime == 'Web' || $param_runtime == 'Cli' || $param_runtime == 'Json') {
+		if ($param_runtime === 'Web' || $param_runtime === 'Cli' || $param_runtime === 'Json') {
 			$this->runtime = $param_runtime;
 		} else {
 			$this->addError(Installer::STEP_WELCOME, '', 'Failed to apply specified runtime');
@@ -857,7 +855,7 @@ class Installer implements JsonSerializable {
 	 * was detected.
 	 */
 	private function setTheme(string $param_theme = '') : void {
-		if ($param_theme != '') {
+		if ($param_theme !== '') {
 			log_install_medium('theme', 'Checking theme: ' . $param_theme);
 			$themePath = CACTI_PATH_INCLUDE . '/themes/' . $param_theme . '/main.css';
 
@@ -1049,19 +1047,24 @@ class Installer implements JsonSerializable {
 
 		log_install_debug('automation', 'automation_mode: ' . clean_up_lines($enabled));
 
-		if ($enabled == null && db_table_exists('automation_networks')) {
-			$row = db_fetch_row('SELECT id, enabled FROM automation_networks LIMIT 1');
-
-			log_install_debug('automation', 'Network data: ' . clean_up_lines(var_export($row, true)));
-
+		if ($enabled == null) {
+			// A 0.8.x database has neither the setting nor the table, so fall back to the default
 			$enabled = 0;
 
-			if (!empty($row)) {
-				if ($row['enabled'] == 'on') {
-					$enabled = 1;
+			if (db_table_exists('automation_networks')) {
+				$row = db_fetch_row('SELECT id, enabled FROM automation_networks LIMIT 1');
+
+				log_install_debug('automation', 'Network data: ' . clean_up_lines(var_export($row, true)));
+
+				if (!empty($row)) {
+					if ($row['enabled'] == 'on') {
+						$enabled = 1;
+					}
 				}
 			}
 		}
+
+		$enabled = (int) $enabled;
 
 		log_install_medium('automation', "getAutomationMode() returns '$enabled'");
 
@@ -1395,7 +1398,7 @@ class Installer implements JsonSerializable {
 			WHERE hash IN ($placeholders)",
 			$hashes);
 
-		return array_map('intval', array_rekey($templates, 'hash', 'id'));
+		return array_map(intval(...), array_rekey($templates, 'hash', 'id'));
 	}
 
 	/**
@@ -1851,7 +1854,7 @@ class Installer implements JsonSerializable {
 	}
 
 	private function setAdminEmailAddress(string $admin_email_address = '') : void {
-		if ($admin_email_address != '') {
+		if ($admin_email_address !== '') {
 			if (filter_var($admin_email_address, FILTER_VALIDATE_EMAIL)) {
 				db_execute_prepared('UPDATE user_auth
 					SET email_address = ?
@@ -1870,9 +1873,7 @@ class Installer implements JsonSerializable {
 	}
 
 	private function getAdminEmailAddress() : mixed {
-		$admin_email_address = db_fetch_cell("SELECT email_address FROM user_auth WHERE username = 'admin' LIMIT 1");
-
-		return $admin_email_address;
+		return db_fetch_cell("SELECT email_address FROM user_auth WHERE username = 'admin' LIMIT 1");
 	}
 
 	// Some utility functions
@@ -1947,7 +1948,7 @@ class Installer implements JsonSerializable {
 		return (isset($rdatabase_default) &&
 			isset($rdatabase_username) &&
 			isset($rdatabase_hostname) &&
-			isset($rdatabase_port)) ? true : false;
+			isset($rdatabase_port));
 	}
 
 	public function exitWithReason(mixed $reason) : string {
@@ -2131,7 +2132,6 @@ class Installer implements JsonSerializable {
 			case Installer::STEP_INSTALL:
 				return $this->processStepInstall();
 			case Installer::STEP_ERROR:
-				return $this->processStepComplete();
 			case Installer::STEP_COMPLETE:
 				return $this->processStepComplete();
 			default:
@@ -2657,7 +2657,7 @@ class Installer implements JsonSerializable {
 		}
 
 		foreach ($this->paths as $name => $array) {
-			$class = ($class == 'even' ? 'odd' : 'even');
+			$class = ($class === 'even' ? 'odd' : 'even');
 
 			$current_value = '';
 
@@ -4580,7 +4580,7 @@ class Installer implements JsonSerializable {
 
 		log_install_high('', "beginInstall(): '$backgroundTime' (time) != '$backgroundArg' (arg) && '-b' != '$backgroundArg' (arg)");
 
-		if ("$backgroundTime" != "$backgroundArg" && "$backgroundArg" != '-b') {
+		if ("$backgroundTime" != "$backgroundArg" && "$backgroundArg" !== '-b') {
 			$dateTime = Installer::dateFromMicrotime($backgroundTime);
 			$dateArg  = Installer::dateFromMicrotime($backgroundArg);
 
@@ -4663,15 +4663,13 @@ class Installer implements JsonSerializable {
 			$output_log = '--- NO LOG FOUND ---';
 		}
 
-		$output = Installer::sectionCode($output_log);
-
-		return $output;
+		return Installer::sectionCode($output_log);
 	}
 
 	public static function formatModuleStatus(array &$module, string $name, string $badColor = 'red') : string {
 		$pcntl_special = false;
 
-		if ($name == 'pcntl') {
+		if ($name === 'pcntl') {
 			if (!$module['web']) {
 				$pcntl_special = true;
 			}
@@ -4989,11 +4987,11 @@ class InstallerButton implements JsonSerializable {
 
 					break;
 				case 'Visible':
-					$this->Visible = intval($value) > 0 ? true : false;
+					$this->Visible = intval($value) > 0;
 
 					break;
 				case 'Enabled':
-					$this->Enabled = intval($value) > 0 ? true : false;
+					$this->Enabled = intval($value) > 0;
 
 					break;
 			}

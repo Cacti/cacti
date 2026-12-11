@@ -141,25 +141,25 @@ function clog_purge_logfile(string $action = 'purge') : void {
 	$errorLog  = basename(read_config_option('path_stderrlog'));
 
 	// basic checking
-	if ($action == 'rotate' && $log_action == LOG_ACTION_PURGE) {
+	if ($action === 'rotate' && $log_action == LOG_ACTION_PURGE) {
 		raise_message('rotate_failed', __('Cacti Log file rotation failed for Log File \'%s\'.  User \'%s\' wished to rotate, but rotating is disabled', basename($purgefile), get_username()), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}
 
-	if ($action == 'purge' && $log_action == LOG_ACTION_ROTATE) {
+	if ($action === 'purge' && $log_action == LOG_ACTION_ROTATE) {
 		raise_message('purge_failed', __('Cacti Log file purging failed for Log File \'%s\'.  User \'%s\' wished to purge, but purging is disabled', basename($purgefile), get_username()), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}
 
-	if ($filename != $cactiLog && $filename != $errorLog && $action == 'rotate') {
+	if ($filename != $cactiLog && $filename != $errorLog && $action === 'rotate') {
 		raise_message('rotate_failed', __('Cacti Log file rotation failed for Log File \'%s\'.  User \'%s\' wished to rotate, but rotating is not allowed on already rotated files', basename($purgefile), get_username()), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}
 
-	if ($action == 'purge') {
+	if ($action === 'purge') {
 		$imessage = __esc('The Cacti Log File \'%s\' was Removed by user \'%s\'', basename($purgefile), get_username());
 		$message  = sprintf('The Cacti Log File \'%s\', Removed by user \'%s\'', basename($purgefile), get_username());
 	} else {
@@ -170,7 +170,7 @@ function clog_purge_logfile(string $action = 'purge') : void {
 	if (file_exists($purgefile)) {
 		if (is_writable($purgefile)) {
 			if ($logfile != $purgefile) {
-				if ($action == 'purge') {
+				if ($action === 'purge') {
 					unlink($purgefile);
 
 					raise_message('clog_removed', $imessage, MESSAGE_LEVEL_INFO);
@@ -180,7 +180,7 @@ function clog_purge_logfile(string $action = 'purge') : void {
 					raise_message('clog_removed', __('Removal Failed due to the Administrator blocking removal of archived files.  The file \'%s\' can not be removed.', basename($purgefile)), MESSAGE_LEVEL_WARN);
 				}
 			} else {
-				if ($action == 'rotate') {
+				if ($action === 'rotate') {
 					$ext = date('Ymd-His');
 					rename($logfile, $logfile . '-' . $ext);
 				}

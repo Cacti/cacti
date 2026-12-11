@@ -8,9 +8,11 @@ changed-line coverage, not whole-project, branch or path coverage.
 import argparse
 import hashlib
 import json
+import posixpath
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
 
@@ -357,6 +359,16 @@ def main():
                         enclosing = [r for r in ranges if r['startOffset'] <= offset < r['endOffset']]
                         if enclosing and min(enclosing, key=lambda r: r['endOffset'] - r['startOffset'])['count'] > 0:
                             covered.add(number)
+        if file.suffix == '.css':
+            # Chromium never marks an @import rule as used. The import ran when the
+            # browser loaded the sheet it names, which has a coverage entry of its own.
+            loaded = {urlsplit(entry.get('url', '')).path for session in browser for entry in session['css']}
+            for number in executable - covered:
+                target = re.match(r'''\s*@import\s+(?:url\(\s*)?(['"])([^'"?]+)''', lines[number - 1])
+                if target:
+                    path = posixpath.normpath(posixpath.join(posixpath.dirname(name), target.group(2)))
+                    if any(url.endswith('/' + path) for url in loaded):
+                        covered.add(number)
         report[name] = {
             'instrumented': instrumented,
             'covered': len(covered), 'executable': len(executable),

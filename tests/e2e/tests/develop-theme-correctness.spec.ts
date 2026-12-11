@@ -121,6 +121,56 @@ for (const row of ['', 'odd', 'even', 'selected', 'selectable odd', 'selectable 
 	});
 }
 
+// get_colored_device_status() draws every state as a pill in the theme's
+// state colour, as on 1.2.x. The text must stay readable on resting, hovered
+// and selected rows, whose backgrounds are dark in several light themes, and
+// Midwinter's solid badges stay on the other status spans
+for (const [theme, palette] of [
+	['cacti', ''],
+	['modern', ''],
+	['paw', ''],
+	['raspberry', ''],
+	['sunrise', ''],
+	['midwinter', 'dark'],
+	['midwinter', 'light'],
+]) {
+	test(`${theme}${palette ? ' ' + palette : ''} draws readable device status pills`, async ({ page }) => {
+		const states = ['deviceUp', 'deviceDown', 'deviceRecovering', 'deviceError', 'deviceUnknown', 'deviceDisabled'];
+		const rows = ['odd', 'selectable odd', 'selected', 'selectable selected'];
+		await page.setContent('<!DOCTYPE html><table class="cactiTable">' + rows.map((row, index) => `<tr class="${row}" id="row${index}"><td>` +
+			states.map(state => `<span class="deviceStatus ${state}">${state}</span>`).join(' ') +
+			'<span class="deviceThreshold">Threshold</span></td></tr>').join('') + '</table>');
+		if (palette) await page.evaluate(palette => {
+			document.documentElement.setAttribute('data-theme-color', palette);
+			document.documentElement.setAttribute('data-theme-state', 'ready');
+		}, palette);
+		await installThemeCss(page, `include/themes/${theme}/main.css`);
+		await measureSunriseOnBaseColor(page, theme);
+		await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; } body { opacity: 1 !important; visibility: visible !important; }' });
+		const colors = new Set();
+		for (const [index, row] of rows.entries()) {
+			const line = page.locator(`#row${index}`);
+			if (row.includes('selectable')) await line.locator('td').hover();
+			else await page.mouse.move(0, 0);
+			for (const state of states) {
+				const pill = line.locator('.deviceStatus.' + state);
+				const style = await pill.evaluate(element => {
+					const computed = getComputedStyle(element);
+					return { radius: computed.borderTopLeftRadius, display: computed.display, color: computed.color };
+				});
+				expect(style.radius, `${state} radius`).toBe('10px');
+				expect(style.display, `${state} display`).toBe('inline-block');
+				expect(await pill.evaluate(textContrast), `${state} on a "${row}" row`).toBeGreaterThanOrEqual(4.5);
+				if (index === 0) colors.add(style.color);
+			}
+		}
+		expect(colors.size, 'each state has its own colour').toBe(states.length);
+		if (theme === 'midwinter') {
+			expect(await page.locator('.deviceThreshold').first().evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(255, 168, 51)');
+		}
+	});
+}
+
 for (const theme of ['modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
 	test(`${theme} titlebars, navigation selections, rows, and active controls retain text contrast`, async ({ page }) => {
 		await page.setContent('<!DOCTYPE html>' +
@@ -425,6 +475,44 @@ for (const [file, html, selector, pseudo, property, expected] of [
 		expect(await page.locator(selector).evaluate((element, [pseudo, property]) => (getComputedStyle(element, pseudo || null) as any)[property], [pseudo, property])).toMatch(expected);
 	});
 }
+
+// Midwinter radio switches and range sliders stay reachable and visibly focused from the keyboard.
+async function prepareMidwinterControls(page: Page, html: string) {
+	await page.setContent(`<!DOCTYPE html><html data-theme-color="dark"><body><button id="start">Start</button>${html}</body></html>`);
+	await installThemeCss(page, 'include/themes/midwinter/css/pre/colors.css');
+	await installThemeCss(page, 'include/themes/midwinter/css/media/core.css');
+	await page.locator('#start').focus();
+}
+
+test('midwinter radio switches hide the native input but keep it in the tab order', async ({ page }) => {
+	await prepareMidwinterControls(page, "<label class='radioSwitch'><input type='radio' id='mode_1' name='mode' value='1'><span class='radioSlider radioRound'></span></label>" +
+		"<label class='radioLabelWanted' for='mode_1'>One</label>");
+	const input = page.locator('#mode_1');
+	// display: none would take the input out of the tab order.
+	expect(await input.evaluate(element => {
+		const style = getComputedStyle(element);
+		return [style.display === 'none', style.opacity, style.width, style.height];
+	})).toEqual([false, '0', '0px', '0px']);
+	await page.keyboard.press('Tab');
+	await expect(input).toBeFocused();
+	await page.keyboard.press('Space');
+	await expect(input).toBeChecked();
+});
+
+test('midwinter range sliders show a focus ring for keyboard focus', async ({ page }) => {
+	await prepareMidwinterControls(page, "<input type='range' id='zoom' min='50' max='100' value='75'>");
+	const range = page.locator('#zoom');
+	await page.keyboard.press('Tab');
+	await expect(range).toBeFocused();
+	expect(await range.evaluate(element => {
+		const style = getComputedStyle(element);
+		const probe = document.body.appendChild(document.createElement('span'));
+		probe.style.color = 'var(--border-color-highlight)';
+		const highlight = getComputedStyle(probe).color;
+		probe.remove();
+		return [element.matches(':focus-visible'), style.outlineStyle, style.outlineWidth, style.outlineColor === highlight];
+	})).toEqual([true, 'solid', '2px', true]);
+});
 
 for (const width of [700, 900, 1100]) {
 	test(`Midwinter responsive table rules have an explicit root at width ${width}`, async ({ page }) => {
