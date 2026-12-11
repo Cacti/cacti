@@ -8,7 +8,7 @@ include_once(__DIR__ . '/../lib/snmp.php');
 
 if (!isset($called_by_script_server)) {
 	array_shift($_SERVER['argv']);
-	print call_user_func_array('ss_esxi_vhosts', $_SERVER['argv']);
+	print call_user_func_array(ss_esxi_vhosts(...), $_SERVER['argv']);
 }
 
 function ss_esxi_vhosts(int $device_id) : string {
@@ -37,7 +37,7 @@ function ss_esxi_vhosts(int $device_id) : string {
 	$vhosts = cacti_count($array);
 
 	if (cacti_sizeof($array)) {
-		foreach ($array as $key => $value) {
+		foreach ($array as $value) {
 			if (cacti_strtolower(trim($value['value'])) == 'powered on' || cacti_strtolower(trim($value['value'])) == 'poweredon') {
 				$vh_state++;
 			}
@@ -47,7 +47,7 @@ function ss_esxi_vhosts(int $device_id) : string {
 	$array  = ss_esxi_vhosts_walk($host, $oids['vh_tools']);
 
 	if (cacti_sizeof($array)) {
-		foreach ($array as $key => $value) {
+		foreach ($array as $value) {
 			if (str_contains($value['value'], 'not installed')) {
 				$vh_tools_ninst++;
 			} elseif (str_contains($value['value'], 'not running')) {

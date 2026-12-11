@@ -28,7 +28,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	print call_user_func_array('ss_juniper_operating', $_SERVER['argv']);
+	print call_user_func_array(ss_juniper_operating(...), $_SERVER['argv']);
 } else {
 	include_once(__DIR__ . '/../lib/snmp.php');
 }
@@ -78,11 +78,9 @@ function ss_juniper_operating_oids() : array {
 function ss_juniper_operating(string $hostname = '', int $host_id = 0, mixed $snmp_auth = '', string $cmd = 'index', string $arg1 = '', string $arg2 = '', ?callable $walker = null) : mixed {
 	$oids = ss_juniper_operating_oids();
 
-	if ($walker === null) {
-		$walker = ss_juniper_operating_snmp_walker($hostname, snmp_script_auth_fields($host_id, (string) $snmp_auth));
-	}
+	$walker ??= ss_juniper_operating_snmp_walker($hostname, snmp_script_auth_fields($host_id, (string) $snmp_auth));
 
-	if ($cmd == 'index') {
+	if ($cmd === 'index') {
 		foreach (array_keys($walker($oids['descr'])) as $index) {
 			print $index . "\n";
 		}
@@ -90,11 +88,11 @@ function ss_juniper_operating(string $hostname = '', int $host_id = 0, mixed $sn
 		return '';
 	}
 
-	if ($cmd == 'num_indexes') {
+	if ($cmd === 'num_indexes') {
 		return cacti_count($walker($oids['descr']));
 	}
 
-	if ($cmd == 'query') {
+	if ($cmd === 'query') {
 		foreach (ss_juniper_operating_field($walker, $oids, $arg1) as $index => $value) {
 			print $index . '!' . $value . "\n";
 		}
@@ -102,7 +100,7 @@ function ss_juniper_operating(string $hostname = '', int $host_id = 0, mixed $sn
 		return '';
 	}
 
-	if ($cmd == 'get') {
+	if ($cmd === 'get') {
 		$rows = ss_juniper_operating_field($walker, $oids, $arg1);
 
 		return $rows[$arg2] ?? 'U';
@@ -183,7 +181,7 @@ function ss_juniper_operating_flatten(string $base, array $results) : array {
  * @return array<string,string> Composite index to field value.
  */
 function ss_juniper_operating_field(callable $walker, array $oids, string $field) : array {
-	if ($field == 'index') {
+	if ($field === 'index') {
 		$rows = $walker($oids['descr']);
 
 		return array_combine(array_keys($rows), array_keys($rows));

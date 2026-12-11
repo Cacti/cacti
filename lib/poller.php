@@ -164,7 +164,7 @@ function script_server_redact_params(array $params, ?array $secrets = null) : ar
 
 		if (isset($secrets[$param])) {
 			$params[$index] = '********';
-		} elseif (strpos($param, ':') !== false) {
+		} elseif (str_contains($param, ':')) {
 			$fields = explode(':', $param);
 
 			foreach ($fields as $findex => $field) {
@@ -761,7 +761,7 @@ function exec_background(string $filename, string|array $args = '', string|array
 	global $debug;
 
 	if (is_array($args)) {
-		$args = implode(' ', array_map('cacti_escapeshellarg', $args));
+		$args = implode(' ', array_map(cacti_escapeshellarg(...), $args));
 	}
 
 	/* redirect_args intentionally bypass escapeshellarg because they contain
@@ -835,7 +835,7 @@ function exec_background_process(string $filename, array $args = [], ?string $se
 		1 => ['file', $null_device, 'a'],
 		2 => ['file', $null_device, 'a']
 	];
-	$command = array_merge([$filename], array_map('strval', $args));
+	$command = array_merge([$filename], array_map(strval(...), $args));
 	$process = @proc_open($command, $descriptors, $pipes, null, null, ['bypass_shell' => true]);
 
 	if (!is_resource($process)) {
@@ -1073,7 +1073,7 @@ function exec_with_timeout(string|array $cmd, array &$output, int &$return_code,
 		return false;
 	}
 
-	if ($buffer != '') {
+	if ($buffer !== '') {
 		$output = explode("\n", $buffer);
 
 		return (end($output));
@@ -2571,7 +2571,7 @@ function poller_push_to_remote_db_connect(int $device_or_poller, bool $is_poller
 function poller_connect_to_remote(int $poller_id) : mixed {
 	global $local_db_cnn_id;
 
-	if ($poller_id == 1) {
+	if ($poller_id === 1) {
 		return false;
 	}
 
@@ -2655,7 +2655,7 @@ function poller_item_delete_for_data_source(int|array $local_data_ids, mixed $rc
 		$local_data_ids = [$local_data_ids];
 	}
 
-	$local_data_ids = array_map('intval', $local_data_ids);
+	$local_data_ids = array_map(intval(...), $local_data_ids);
 
 	if (!cacti_sizeof($local_data_ids)) {
 		return;
@@ -2690,7 +2690,7 @@ function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false
 		$host_ids = [$host_ids];
 	}
 
-	$host_ids = array_map('intval', $host_ids);
+	$host_ids = array_map(intval(...), $host_ids);
 
 	if (!cacti_sizeof($host_ids)) {
 		return;
@@ -3199,7 +3199,7 @@ function poller_push_reindex_data_to_poller(int $device_id = 0, int $data_query_
 	}
 
 	if ($data_query_id > 0) {
-		$sql_where .= ($sql_where  != '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
 		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
 
 		$sql_params[]  = $data_query_id;
@@ -4224,7 +4224,7 @@ function unregister_process(string $tasktype, string $taskname, int $taskid = 0,
 	if (db_column_exists('processes', 'hostname')) {
 		$hostname = cacti_process_registry_hostname();
 
-		if ($pid == -1) {
+		if ($pid === -1) {
 			db_execute_prepared('DELETE FROM processes
 				WHERE tasktype = ?
 				AND taskname = ?
@@ -4240,7 +4240,7 @@ function unregister_process(string $tasktype, string $taskname, int $taskid = 0,
 				AND hostname IN (\'\', ?)',
 				[$tasktype, $taskname, $taskid, $pid, $hostname]);
 		}
-	} elseif ($pid == -1) {
+	} elseif ($pid === -1) {
 		db_execute_prepared('DELETE FROM processes
 			WHERE tasktype = ?
 			AND taskname = ?
@@ -4297,22 +4297,22 @@ function timeout_kill_registered_processes(string $tasktype = '', string $taskna
 	$sql_where = '';
 	$params    = [];
 
-	if ($tasktype != '') {
+	if ($tasktype !== '') {
 		$sql_where .= ' AND tasktype = ?';
 		$params[] = $tasktype;
 	}
 
-	if ($taskname != '') {
+	if ($taskname !== '') {
 		$sql_where .= ' AND taskname = ?';
 		$params[] = $taskname;
 	}
 
-	if ($taskid != 0) {
+	if ($taskid !== 0) {
 		$sql_where .= ' AND taskid = ?';
 		$params[] = $taskid;
 	}
 
-	if ($pid != -1) {
+	if ($pid !== -1) {
 		$sql_where .= ' AND pid = ?';
 		$params[] = $pid;
 	}

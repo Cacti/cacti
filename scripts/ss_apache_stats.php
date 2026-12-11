@@ -11,7 +11,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	print call_user_func_array('ss_apache_stats', $_SERVER['argv']);
+	print call_user_func_array(ss_apache_stats(...), $_SERVER['argv']);
 }
 
 function ss_apache_stats(string $host = '', string $section = 'all') : mixed {
@@ -153,7 +153,7 @@ function ss_apache_stats_parse(string $result, string $section) : string {
 
 			[$position, $name] = $fields[$key];
 
-			if (($section == $name) || ($section == 'all')) {
+			if (($section === $name) || ($section === 'all')) {
 				// the page comes from the monitored server, so only numbers pass through
 				$output .= $variables[$position] . ':' . (is_numeric($value) ? $value : 'U') . ' ';
 			}
@@ -179,7 +179,7 @@ function ss_apache_stats_parse(string $result, string $section) : string {
 		return 'U';
 	}
 
-	if (($section == 'threads') || ($section == 'all')) {
+	if (($section === 'threads') || ($section === 'all')) {
 		foreach ($threads as $type => $num_threads) {
 			$output .= 'thread' . $type . ':' . $num_threads . ' ';
 		}

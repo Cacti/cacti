@@ -103,7 +103,7 @@ function __() : string {
 
 	if (preg_match($valid_regexp, str_replace('%%', '', $args[0]))) {
 		// process return string against input arguments
-		return call_user_func_array('sprintf', $args);
+		return call_user_func_array(sprintf(...), $args);
 	} else {
 		return __uf($args[0]);
 	}
@@ -236,9 +236,7 @@ if (!empty($i18n_handler)) {
 	$i18n_provider = get_src_language_files($i18n_handler);
 }
 
-if ($i18n_provider === null) {
-	$i18n_provider = get_src_language_files(null);
-}
+$i18n_provider ??= get_src_language_files(null);
 
 $i18n_handler = CACTI_LANGUAGE_HANDLER_DEFAULT;
 
@@ -667,19 +665,19 @@ function repair_locale(mixed $language) : string {
  * Universal escaping wrappers
  */
 function __esc() : string {
-	return htmlspecialchars(call_user_func_array('__', func_get_args()), ENT_QUOTES);
+	return htmlspecialchars(call_user_func_array(__(...), func_get_args()), ENT_QUOTES);
 }
 
 function __esc_n() : string {
-	return htmlspecialchars(call_user_func_array('__n', func_get_args()), ENT_QUOTES);
+	return htmlspecialchars(call_user_func_array(__n(...), func_get_args()), ENT_QUOTES);
 }
 
 function __esc_x() : string {
-	return htmlspecialchars(call_user_func_array('__x', func_get_args()), ENT_QUOTES);
+	return htmlspecialchars(call_user_func_array(__x(...), func_get_args()), ENT_QUOTES);
 }
 
 function __esc_xn() : string {
-	return htmlspecialchars(call_user_func_array('__xn', func_get_args()), ENT_QUOTES);
+	return htmlspecialchars(call_user_func_array(__xn(...), func_get_args()), ENT_QUOTES);
 }
 
 /**
@@ -877,7 +875,7 @@ function __x() : false|string {
 
 		if (preg_match($valid_regexp, str_replace('%%', '', $args[0]))) {
 			// process return string against input arguments
-			return call_user_func_array('sprintf', $args);
+			return call_user_func_array(sprintf(...), $args);
 		} else {
 			return __uf($args[0]);
 		}
@@ -929,7 +927,7 @@ function __date(string $format, int|false $timestamp = false, string $domain = '
  * @return array - a multi-dimensional array with the locale code as main key
  */
 function get_list_of_locales() : array {
-	$lang2locale = [
+	return [
 		'af-ZA' => ['language' => 'Afrikaans',           'direction' => 'ltr', 'country' => 'za', 'filename' => 'afrikaans_south_africa'],
 		'sq-AL' => ['language' => 'Albanian',            'direction' => 'ltr', 'country' => 'al', 'filename' => 'albanian_albania'],
 		'am-ET' => ['language' => 'Amharic',             'direction' => 'ltr', 'country' => 'et', 'filename' => 'amharic_ethiopia'],
@@ -997,8 +995,6 @@ function get_list_of_locales() : array {
 		'yo-NG' => ['language' => 'Yoruba',              'direction' => 'ltr', 'country' => 'ng', 'filename' => 'yoruba_nigeria'],
 		'zu-ZA' => ['language' => 'Zulu',                'direction' => 'ltr', 'country' => 'za', 'filename' => 'zulu_south_africa']
 	];
-
-	return $lang2locale;
 }
 
 /**
@@ -1050,9 +1046,7 @@ function get_installed_locales() {
  * @return string 'rtl' or 'ltr'
  */
 function get_locale_direction(string|null $locale = null) : string {
-	if ($locale === null) {
-		$locale = defined('CACTI_LOCALE') ? CACTI_LOCALE : '';
-	}
+	$locale ??= defined('CACTI_LOCALE') ? CACTI_LOCALE : '';
 
 	$locales = get_list_of_locales();
 
@@ -1097,9 +1091,7 @@ function get_document_direction(string $locale, string|null $theme = null) : str
 		return 'ltr';
 	}
 
-	if ($theme === null) {
-		$theme = function_exists('get_selected_theme') ? get_selected_theme() : '';
-	}
+	$theme ??= function_exists('get_selected_theme') ? get_selected_theme() : '';
 
 	return theme_supports_rtl($theme) ? 'rtl' : 'ltr';
 }

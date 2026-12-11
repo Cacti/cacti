@@ -325,7 +325,7 @@ while (1) {
 	}
 
 	if (!empty($input_string)) {
-		if ($input_string == 'quit') {
+		if ($input_string === 'quit') {
 			// the poller reads one reply per request, so quit stays silent once it has sent work
 			if (!$called_by_script_server) {
 				fputs(STDOUT, 'PHP Script Server Shutdown request received, exiting' . PHP_EOL);

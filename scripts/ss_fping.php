@@ -32,7 +32,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	print call_user_func_array('ss_fping', $_SERVER['argv']);
+	print call_user_func_array(ss_fping(...), $_SERVER['argv']);
 } else {
 	include_once(__DIR__ . '/../lib/snmp.php');
 	include_once(__DIR__ . '/../lib/ping.php');
@@ -73,10 +73,6 @@ function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type
 	}
 
 	switch (cacti_strtoupper($ping_type)) {
-		case 'ICMP':
-			$method = PING_ICMP;
-
-			break;
 		case 'TCP':
 			$method = PING_TCP;
 
@@ -85,6 +81,7 @@ function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type
 			$method = PING_UDP;
 
 			break;
+		case 'ICMP':
 		default:
 			$method = PING_ICMP;
 
@@ -146,7 +143,7 @@ function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type
 		}
 	}
 
-	if ($failed_results == $ping_sweeps) {
+	if ($failed_results === $ping_sweeps) {
 		return 'min:U avg:U max:U dev:U loss:100.00';
 	} else {
 		$loss = ($failed_results / $ping_sweeps) * 100;

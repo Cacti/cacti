@@ -28,7 +28,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	print call_user_func_array('ss_entity_sensor', $_SERVER['argv']);
+	print call_user_func_array(ss_entity_sensor(...), $_SERVER['argv']);
 } else {
 	include_once(__DIR__ . '/../lib/snmp.php');
 }
@@ -77,7 +77,7 @@ function ss_entity_sensor_oids() : array {
 function ss_entity_sensor_scale(int|float $value, int $scale, int $precision) : int|float {
 	$result = $value;
 
-	if ($scale >= 1 && $scale <= 17 && $scale != 9) {
+	if ($scale >= 1 && $scale <= 17 && $scale !== 9) {
 		$result *= 1000 ** ($scale - 9);
 	}
 
@@ -113,11 +113,9 @@ function ss_entity_sensor_scale(int|float $value, int $scale, int $precision) : 
 function ss_entity_sensor(string $hostname = '', int $host_id = 0, mixed $snmp_auth = '', string $cmd = 'index', string $arg1 = '', string $arg2 = '', ?callable $walker = null) : mixed {
 	$oids = ss_entity_sensor_oids();
 
-	if ($walker === null) {
-		$walker = ss_entity_sensor_snmp_walker($hostname, snmp_script_auth_fields($host_id, (string) $snmp_auth));
-	}
+	$walker ??= ss_entity_sensor_snmp_walker($hostname, snmp_script_auth_fields($host_id, (string) $snmp_auth));
 
-	if ($cmd == 'index') {
+	if ($cmd === 'index') {
 		$rows = $walker($oids['type']);
 
 		foreach (array_keys($rows) as $index) {
@@ -127,11 +125,11 @@ function ss_entity_sensor(string $hostname = '', int $host_id = 0, mixed $snmp_a
 		return '';
 	}
 
-	if ($cmd == 'num_indexes') {
+	if ($cmd === 'num_indexes') {
 		return cacti_count($walker($oids['type']));
 	}
 
-	if ($cmd == 'query') {
+	if ($cmd === 'query') {
 		$rows = ss_entity_sensor_field($walker, $oids, $arg1);
 
 		foreach ($rows as $index => $value) {
@@ -141,7 +139,7 @@ function ss_entity_sensor(string $hostname = '', int $host_id = 0, mixed $snmp_a
 		return '';
 	}
 
-	if ($cmd == 'get') {
+	if ($cmd === 'get') {
 		$rows = ss_entity_sensor_field($walker, $oids, $arg1);
 
 		return $rows[$arg2] ?? 'U';
@@ -221,7 +219,7 @@ function ss_entity_sensor_flatten(string $base, array $results) : array {
  * @return array<string,string> entPhysicalIndex to field value.
  */
 function ss_entity_sensor_field(callable $walker, array $oids, string $field) : array {
-	if ($field == 'value') {
+	if ($field === 'value') {
 		$values     = $walker($oids['value']);
 		$scales     = $walker($oids['scale']);
 		$precisions = $walker($oids['precision']);
@@ -238,7 +236,7 @@ function ss_entity_sensor_field(callable $walker, array $oids, string $field) : 
 		return $out;
 	}
 
-	if ($field == 'index') {
+	if ($field === 'index') {
 		$rows = $walker($oids['type']);
 
 		return array_combine(array_keys($rows), array_keys($rows));

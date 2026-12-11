@@ -28,7 +28,7 @@ error_reporting(0);
 if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../include/cli_check.php');
 
-	print call_user_func('ss_sql');
+	print call_user_func(ss_sql(...));
 }
 
 function ss_sql() : string {

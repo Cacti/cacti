@@ -338,7 +338,7 @@ function form_actions() : void {
 
 	if (cacti_sizeof($pkg_array)) {
 		if (gnrv('drp_action') == '1') { // import
-			if ($pkg_file_list != '' || $pkg_import_list != '') {
+			if ($pkg_file_list !== '' || $pkg_import_list !== '') {
 				print "<tr>
 					<td class='textArea'>
 						<p>" . __n('Click \'Continue\' to Import the following Package.', 'Click \'Continue\' to Import all following Packages.', cacti_sizeof($pkg_array)) . "</p>
@@ -346,7 +346,7 @@ function form_actions() : void {
 					</td>
 				</tr>";
 
-				if ($skp_list != '') {
+				if ($skp_list !== '') {
 					print "<tr>
 						<td class='textArea'>
 							<p>" . __n(
@@ -357,7 +357,7 @@ function form_actions() : void {
 					</tr>";
 				}
 
-				if ($pkg_file_list != '') {
+				if ($pkg_file_list !== '') {
 					print '<tr><td><div class="cactiTableTitleRow">' . __('Files to be Imported') . '</div></td></tr>';
 
 					print "<tr>
@@ -374,7 +374,7 @@ function form_actions() : void {
 					</tr>";
 				}
 
-				if ($pkg_import_list != '') {
+				if ($pkg_import_list !== '') {
 					print '<tr><td><div class="cactiTableTitleRow">' . __('Template Items to be Imported') . '</div></td></tr>';
 
 					print "<tr>
@@ -1302,7 +1302,7 @@ function import_display_package_data(array $templates, array $files, string $pac
 				$diff_array   = [];
 				$orphan_array = [];
 
-				foreach ($detail['vals'] as $package => $diffs) {
+				foreach ($detail['vals'] as $diffs) {
 					if (isset($diffs['differences'])) {
 						foreach ($diffs['differences'] as $item) {
 							$diff_array[$item] = $item;
@@ -1321,7 +1321,7 @@ function import_display_package_data(array $templates, array $files, string $pac
 				}
 
 				if (cacti_sizeof($orphan_array)) {
-					$diff_details .= ($diff_details != '' ? '<br>' : '') . __('Orphans') . '<br>' . implode('<br>', array_map('html_escape', $orphan_array));
+					$diff_details .= ($diff_details != '' ? '<br>' : '') . __('Orphans') . '<br>' . implode('<br>', array_map(html_escape(...), $orphan_array));
 				}
 
 				form_selectable_cell($diff_details, $id, '', 'white-space:pre-wrap');
@@ -1542,7 +1542,7 @@ function get_import_form(int $repo_id, int $default_profile) : array {
 		]
 	];
 
-	if ($repo_id == 0) {
+	if ($repo_id === 0) {
 		return array_merge($form, $form2);
 	} else {
 		return $form2;
@@ -2072,9 +2072,8 @@ function is_tmp_writable() : bool {
 	$tmp_dir  = sys_get_temp_dir();
 	$tmp_len  = strlen($tmp_dir);
 	$tmp_dir .= ($tmp_len !== 0 && str_ends_with($tmp_dir, '/')) ? '' : '/';
-	$is_tmp   = is_resource_writable($tmp_dir);
 
-	return $is_tmp;
+	return is_resource_writable($tmp_dir);
 }
 
 function package_prepare_import_array(array &$templates, array &$files, string $package_name, string $package_filename, array $import_info) : void {
@@ -2111,7 +2110,7 @@ function package_prepare_import_array(array &$templates, array &$files, string $
 				continue;
 			}
 
-			foreach ($type_array as $index => $vals) {
+			foreach ($type_array as $vals) {
 				$hash = $vals['hash'];
 
 				if (!isset($templates[$hash])) {

@@ -32,7 +32,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	[$output, $status, $error] = call_user_func_array('ss_motorola_surfboard_SB6141_collect', $_SERVER['argv']);
+	[$output, $status, $error] = call_user_func_array(ss_motorola_surfboard_SB6141_collect(...), $_SERVER['argv']);
 
 	if ($error !== '') {
 		fwrite(STDERR, $error . PHP_EOL);
@@ -123,7 +123,7 @@ function ss_motorola_surfboard_SB6141_strip(string $text) : string {
 	$space    = '[\s\x{1c}-\x{1f}\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}]+';
 	$stripped = preg_replace('/^' . $space . '|' . $space . '$/u', '', $text);
 
-	return ($stripped === null ? trim($text) : $stripped);
+	return ($stripped ?? trim($text));
 }
 
 /**
@@ -269,7 +269,7 @@ function ss_motorola_surfboard_SB6141_parse(string $page) : array {
 function ss_motorola_surfboard_SB6141_channel_values(array $data, string $category, string $label, string $suffix = '') : array {
 	$section  = $data[$category] ?? [];
 	$readings = $section[$label] ?? [];
-	$channels = array_map('strval', $section['channels'] ?? []);
+	$channels = array_map(strval(...), $section['channels'] ?? []);
 
 	usort($channels, static function (string $a, string $b) : int {
 		$a_digit = ctype_digit($a);
