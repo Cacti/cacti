@@ -163,7 +163,7 @@ test('the open strip consumes the theme palette custom properties', async ({ pag
 // Each theme's main.css declares the --cacti-dd-* palette; load one per test (so
 // its stylesheet is instrumented). The filter-table toggle markup exercises the
 // theme's switch rules, and we confirm the drilldown accent variable resolves.
-for (const [theme, accent] of [['classic', '#41708c'], ['dark', '#4aa3df'], ['deepness', '#1f9f6e'], ['midwinter', '#5aa0d0'], ['modern', '#1b6ca8'], ['paper-plane', '#7cb342'], ['paw', '#2f7d6b'], ['sunrise', '#e0922a']]) {
+for (const [theme, accent] of [['classic', '#41708c'], ['dark', '#4aa3df'], ['deepness', '#1f9f6e'], ['emerald', '#5cc46a'], ['midwinter', '#5aa0d0'], ['modern', '#1b6ca8'], ['paper-plane', '#7cb342'], ['paw', '#2f7d6b'], ['sunrise', '#e0922a']]) {
 	test(`the ${theme} stylesheet declares the drilldown palette variables`, async ({ page }) => {
 		await page.setContent('<div class="filterTable"><span><input type="checkbox" id="t"><label for="t">x</label><input type="checkbox" checked><input type="checkbox" disabled></span></div>');
 		await page.addStyleTag({ path: path.join(root, `include/themes/${theme}/main.css`) });

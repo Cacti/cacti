@@ -311,8 +311,17 @@ label {
 	color: var(--dp-accent);
 }
 
+/* The Console tab shows only the glyph; keep its text for screen readers */
 .text_tab-console {
-	display: none;
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	border: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .nowrap {
@@ -2827,7 +2836,18 @@ tr#realtime td:first-child {
 }
 
 .checkboxSwitch input {
-	display: none;
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	opacity: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .checkboxSlider {
@@ -2866,6 +2886,12 @@ input:focus + .checkboxSlider {
 	box-shadow: 0 0 1px var(--dp-accent);
 }
 
+input:focus-visible + .checkboxSlider,
+input:focus-visible + .radioSlider {
+	outline: 2px solid var(--dp-accent);
+	outline-offset: 2px;
+}
+
 input:checked + .checkboxSlider:before {
 	-webkit-transform: translateX(20px);
 	-ms-transform: translateX(20px);
@@ -2902,7 +2928,18 @@ input:checked + .checkboxSlider:before {
 }
 
 .radioSwitch input {
-	display: none;
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	opacity: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .radioSlider {
