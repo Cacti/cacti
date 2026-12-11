@@ -1,7 +1,7 @@
 # Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 services:
   mariadb:
-    image: mariadb:10.11
+    image: mariadb:10.11@sha256:7db29378d4fdab73f8123bbc2b48905c90d1a4b00cf848b028f1e81e623257f2
     environment:
       MARIADB_ROOT_PASSWORD: discovery-root-fixture
       MARIADB_DATABASE: cacti

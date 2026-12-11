@@ -79,7 +79,7 @@ RUN install -d -o www-data -g www-data log rra cache/boost cache/mibcache cache/
     done \
     && php -r 'require "include/vendor/autoload.php";'
 
-FROM nginx:alpine AS web
+FROM nginx:alpine@sha256:0e5caf3555a79db2f1624c61fb1e585c4298a26384fea83f3e5108e451c1eb2c AS web
 COPY --from=fixture /var/www/html/cacti /var/www/html/cacti
 COPY tests/e2e/nginx.conf /etc/nginx/conf.d/default.conf
 
