@@ -182,12 +182,15 @@ test('password checks run once after typing pauses, and plain delayKeyup still a
 
 test('raiseMessage shows its own message once and keeps the pending one', async ({ page }) => {
 	await boot(page, 'settings.php', '');
+	// With nothing pending, and then with a pending message that must survive.
+	await page.evaluate(() => raiseMessage('Title', 'Header', 'first', MESSAGE_LEVEL_INFO));
+	expect(await page.evaluate(() => sessionMessage)).toBeNull();
 	await page.evaluate(() => {
-		raiseMessage('Title', 'Header', 'first', MESSAGE_LEVEL_INFO);
+		sessionMessage = { message: 'pending', level: MESSAGE_LEVEL_INFO };
 		raiseMessage('Title', 'Header', 'second', MESSAGE_LEVEL_ERROR);
 	});
 	expect(await page.evaluate(() => displayed)).toEqual(['first', 'second']);
-	expect(await page.evaluate(() => sessionMessage)).toBeNull();
+	expect(await page.evaluate(() => sessionMessage)).toEqual({ message: 'pending', level: 1 });
 });
 
 test('session notices keep their titles', async ({ page }) => {
