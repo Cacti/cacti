@@ -42,7 +42,7 @@ function htmle($value) {
 function cacti_sizeof($value) {
 	return is_countable($value) ? count($value) : 0;
 }
-function gfrv($name) {
+function gfrv($name): void {
 }
 function ierv($name) {
 	return true;
@@ -62,21 +62,21 @@ function read_user_setting($name, $default = '') {
 function inject_form_variables($fields, $values = []) {
 	return $fields;
 }
-function form_start(...$args) {
+function form_start(...$args): void {
 }
-function form_end(...$args) {
+function form_end(...$args): void {
 }
-function html_start_box(...$args) {
+function html_start_box(...$args): void {
 }
-function html_end_box(...$args) {
+function html_end_box(...$args): void {
 }
-function form_save_button(...$args) {
+function form_save_button(...$args): void {
 }
-function top_header() {
+function top_header(): void {
 }
-function bottom_footer() {
+function bottom_footer(): void {
 }
-function draw_edit_form($array) {
+function draw_edit_form($array): void {
 	$GLOBALS['fsm_drawn'] = $array;
 }
 function get_current_page() {

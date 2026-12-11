@@ -64,7 +64,7 @@ it('verifies CactiValidator::validateInput populates session and raises message 
     // Mock raise_message if it doesn't exist (a full-suite run may have already
     // loaded the real one from lib/functions.php; either is safe to call here).
     if (!function_exists('raise_message')) {
-        function raise_message($id) {}
+        function raise_message($id): void {}
     }
 
     $_SESSION = [];

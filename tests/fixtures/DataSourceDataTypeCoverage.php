@@ -99,25 +99,25 @@ function db_fetch_cell_prepared($sql, $params = []) {
 function array_rekey($array, $key, $value) {
 	return [];
 }
-function draw_data_source_filter($render = false) {
+function draw_data_source_filter($render = false): void {
 	// the filter definition is exercised directly below
 }
 function html_nav_bar(...$args) {
 	return '';
 }
-function form_start(...$args) {
+function form_start(...$args): void {
 	// rendering boundary
 }
-function form_end(...$args) {
+function form_end(...$args): void {
 	// rendering boundary
 }
-function html_start_box(...$args) {
+function html_start_box(...$args): void {
 	// rendering boundary
 }
-function html_end_box(...$args) {
+function html_end_box(...$args): void {
 	// rendering boundary
 }
-function html_header_sort_checkbox($display_text, ...$args) {
+function html_header_sort_checkbox($display_text, ...$args): void {
 	$GLOBALS['fixture']['headers'] = array_keys($display_text);
 }
 function api_data_source_deletable($local_data_id) {
@@ -138,19 +138,19 @@ function get_graphs_aggregates_url($local_data_id) {
 function get_poller_interval($seconds, $data_source_profile_id) {
 	return 'Every 5 Minutes';
 }
-function form_alternate_row(...$args) {
+function form_alternate_row(...$args): void {
 	// rendering boundary
 }
-function form_selectable_cell($contents, $id, ...$args) {
+function form_selectable_cell($contents, $id, ...$args): void {
 	$GLOBALS['fixture']['cells'][$id][] = $contents;
 }
-function form_checkbox_cell(...$args) {
+function form_checkbox_cell(...$args): void {
 	// rendering boundary
 }
-function form_end_row() {
+function form_end_row(): void {
 	// rendering boundary
 }
-function draw_actions_dropdown($actions) {
+function draw_actions_dropdown($actions): void {
 	// rendering boundary
 }
 

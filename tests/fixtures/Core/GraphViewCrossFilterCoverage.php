@@ -67,7 +67,7 @@ function html_graph_order_filter_array() {
 function is_view_allowed($view) {
 	return true;
 }
-function raise_message($message, ...$args) {
+function raise_message($message, ...$args): void {
 }
 function isrv($name) {
 	return isset($GLOBALS['_REQUEST'][$name]);
@@ -81,7 +81,7 @@ function grv($name, $default = '') {
 function gfrv($name, $filter = FILTER_VALIDATE_INT, $options = []) {
 	return (int) ($GLOBALS['_REQUEST'][$name] ?? 0);
 }
-function srv($name, $value) {
+function srv($name, $value): void {
 	$GLOBALS['_REQUEST'][$name] = $value;
 }
 function db_qstr($value) {

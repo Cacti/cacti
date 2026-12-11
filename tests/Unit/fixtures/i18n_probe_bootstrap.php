@@ -79,7 +79,7 @@ function isempty_request_var($name) {
 	return true;
 }
 
-function set_request_var($name, $value) {
+function set_request_var($name, $value): void {
 }
 
 function get_request_var($name, $default = '') {
@@ -90,7 +90,7 @@ function grv($name, $default = '') {
 	return $default;
 }
 
-function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = 0) {
+function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = 0): void {
 }
 
 function cacti_strtoupper($string) {

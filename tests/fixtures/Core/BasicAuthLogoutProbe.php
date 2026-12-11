@@ -82,7 +82,7 @@ function session_id() {
 	return 'probe-session';
 }
 
-function set_config_option($name, $value) {
+function set_config_option($name, $value): void {
 	$GLOBALS['probe']['unlocked'] = ($name == 'cacti_lockout_status' && $value === '');
 }
 
@@ -96,7 +96,7 @@ function read_config_option($name, $force = false) {
 	return $GLOBALS['probe_options'][$name] ?? '';
 }
 
-function set_default_action($default = '') {
+function set_default_action($default = ''): void {
 }
 
 function grv($name, $default = '') {
@@ -119,33 +119,33 @@ function htmle($text) {
 	return htmlspecialchars((string) $text, ENT_QUOTES);
 }
 
-function header($line) {
+function header($line): void {
 	$GLOBALS['probe']['headers'][] = $line;
 }
 
-function api_plugin_hook($name) {
+function api_plugin_hook($name): void {
 }
 
 function api_plugin_hook_function($name, $data = null) {
 	return $data;
 }
 
-function clear_auth_cookie() {
+function clear_auth_cookie(): void {
 }
 
-function cacti_cookie_logout() {
+function cacti_cookie_logout(): void {
 }
 
-function cacti_session_destroy() {
+function cacti_session_destroy(): void {
 	$GLOBALS['probe']['destroyed']++;
 }
 
 // The real header renders a POST form back to logout.php whose hidden action is the section
-function html_auth_header($section, $browser_title, $legend, $title, $hook_args = []) {
+function html_auth_header($section, $browser_title, $legend, $title, $hook_args = []): void {
 	$GLOBALS['probe']['auth_page'] = ['section' => $section, 'legend' => $legend, 'title' => $title];
 }
 
-function html_auth_footer($section, $error = '', $html = '', $password_reset = false) {
+function html_auth_footer($section, $error = '', $html = '', $password_reset = false): void {
 }
 
 function get_guest_account() {

@@ -52,7 +52,7 @@ function read_config_option($name, $force = false) {
 	return $name === 'boost_rrd_update_enable' ? 'on' : '';
 }
 
-function boost_flush_output_batch($output_array, $conn = false) {
+function boost_flush_output_batch($output_array, $conn = false): void {
 }
 
 $output_array     = [];

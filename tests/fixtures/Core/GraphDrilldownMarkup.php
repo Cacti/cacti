@@ -29,7 +29,7 @@ function __esc($text) {
 function htmle($text) {
 	return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
 }
-function api_plugin_hook($type, $args) {
+function api_plugin_hook($type, $args): void {
 	$GLOBALS['graph_markup_hook'] = $args;
 }
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', 'graph_drilldown_icons', __NAMESPACE__);

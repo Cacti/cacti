@@ -62,7 +62,7 @@ function isrv($name) {
 function ierv($name) {
 	return empty($GLOBALS['roc_request'][$name]);
 }
-function srv($name, $value) {
+function srv($name, $value): void {
 	$GLOBALS['roc_request'][$name] = $value;
 }
 function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = []) {
@@ -124,24 +124,24 @@ function api_plugin_hook($name, $data = []) {
 function api_plugin_hook_function($name, $data = []) {
 	return $data;
 }
-function html_graph_single_validate() {
+function html_graph_single_validate(): void {
 }
-function html_graph_check_access() {
+function html_graph_check_access(): void {
 }
 function html_graph_get_info() {
 	return ['rras' => [['id' => 1, 'timespan' => 86400, 'step' => 300, 'rows' => 600, 'steps' => 1, 'rrd_step' => 300, 'name' => 'Daily']], 'title' => 'Graph'];
 }
-function top_header() {
+function top_header(): void {
 }
-function top_graph_header() {
+function top_graph_header(): void {
 }
-function general_header() {
+function general_header(): void {
 }
-function html_end_box() {
+function html_end_box(): void {
 }
-function bottom_footer() {
+function bottom_footer(): void {
 }
-function draw_tree_filter($render = false) {
+function draw_tree_filter($render = false): void {
 }
 function api_tree_get_item_type($leaf_id) {
 	return 'header';

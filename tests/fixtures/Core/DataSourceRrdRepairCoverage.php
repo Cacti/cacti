@@ -51,10 +51,10 @@ function grv($name, $default = '') {
 function data_source_authorized($id) {
 	return $GLOBALS['ds_repair_state']['authorized'];
 }
-function raise_message($id, $message = '', $level = 0) {
+function raise_message($id, $message = '', $level = 0): void {
 	$GLOBALS['ds_repair_messages'][] = $id;
 }
-function header($location, $replace = true, $response_code = 0) {
+function header($location, $replace = true, $response_code = 0): void {
 	// swallow the redirect; this probe runs on the CLI
 }
 function rrdtool_function_info($id) {
@@ -81,7 +81,7 @@ function rrd_strip_control_chars($command_line) {
 function rrdtool_execute($command, $log_to_stdout, $output_flag, $rrdtool_pipe = false, $logopt = 'WEBLOG') {
 	return $GLOBALS['ds_repair_state']['exec_result'];
 }
-function cacti_log($message, $print = false, $type = '', $level = 0) {
+function cacti_log($message, $print = false, $type = '', $level = 0): void {
 	// no-op
 }
 function __($text, ...$args) {

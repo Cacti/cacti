@@ -37,7 +37,7 @@ namespace {
 		return true;
 	}
 
-	function cacti_debug_backtrace(...$args) {
+	function cacti_debug_backtrace(...$args): void {
 	}
 
 	function read_config_option($name, $force = false) {
@@ -170,10 +170,10 @@ namespace Cacti\Test\UserPasswordSessions {
 		return $save;
 	}
 
-	function log_user_action($username, $action) {
+	function log_user_action($username, $action): void {
 	}
 
-	function header($location) {
+	function header($location): void {
 		$GLOBALS['fixture_location'] = $location;
 	}
 

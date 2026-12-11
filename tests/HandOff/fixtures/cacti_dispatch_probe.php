@@ -41,7 +41,7 @@ function get_nfilter_request_var($name, $default = '') {
 	return $_REQUEST[$name];
 }
 
-function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = -1) {
+function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = -1): void {
 	$GLOBALS['cdho_logs'][] = ['message' => $message, 'env' => $environ];
 }
 
@@ -61,7 +61,7 @@ function get_client_addr() {
 	return '127.0.0.1';
 }
 
-function raise_ajax_permission_denied() {
+function raise_ajax_permission_denied(): void {
 	$GLOBALS['cdho_ajax_denied'] = true;
 }
 

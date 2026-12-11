@@ -42,15 +42,15 @@ function cacti_strtolower($value) {
 function number_format_i18n($number, $decimals = 0) {
 	return (string) $number;
 }
-function html_start_box(...$args) {
+function html_start_box(...$args): void {
 }
-function html_header(...$args) {
+function html_header(...$args): void {
 }
-function html_end_box(...$args) {
+function html_end_box(...$args): void {
 }
-function form_alternate_row(...$args) {
+function form_alternate_row(...$args): void {
 }
-function form_end_row() {
+function form_end_row(): void {
 }
 function form_selectable_cell($contents, $id, $width = '', $styleclass = '', $title = '') {
 	$GLOBALS['rrdinfo_cells'][] = [(string) $id, (string) $contents];

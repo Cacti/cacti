@@ -123,16 +123,16 @@ function get_client_addr() {
 	return '192.0.2.10';
 }
 
-function cacti_cookie_session_set($user, $realm, $secret) {
+function cacti_cookie_session_set($user, $realm, $secret): void {
 	$GLOBALS['auth_integration_cookie_calls'][] = ['set', $user, $realm, $secret];
 }
 
-function cacti_cookie_session_logout() {
+function cacti_cookie_session_logout(): void {
 	$GLOBALS['auth_integration_cookie_calls'][] = ['logout'];
 	$GLOBALS['auth_integration_events'][]       = ['cookie', 'logout'];
 }
 
-function cacti_log(...$args) {
+function cacti_log(...$args): void {
 }
 
 require_once $root . '/lib/auth.php';

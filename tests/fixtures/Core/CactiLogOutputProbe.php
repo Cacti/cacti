@@ -19,9 +19,9 @@ function get_selective_log_level() {
 function read_config_option($name) {
 	return '';
 }
-function cacti_system_zone_set() {
+function cacti_system_zone_set(): void {
 }
-function cacti_browser_zone_set() {
+function cacti_browser_zone_set(): void {
 }
 function cacti_log_file() {
 	return '/dev/null';

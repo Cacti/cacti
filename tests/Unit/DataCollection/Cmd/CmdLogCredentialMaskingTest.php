@@ -28,7 +28,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/CmdDeviceStubs.php';
 
 $GLOBALS['cmd_mask_log'] = [];
 
-function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
+function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = ''): void {
 	$GLOBALS['cmd_mask_log'][] = $string;
 }
 

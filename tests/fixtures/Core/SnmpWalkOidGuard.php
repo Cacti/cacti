@@ -60,11 +60,11 @@ function db_commit_transaction() {
 function db_rollback_transaction() {
 	return true;
 }
-function poller_push_reindex_only_data_to_main($host, $query) {
+function poller_push_reindex_only_data_to_main($host, $query): void {
 	global $pushes;
 	$pushes[] = array($host, $query);
 }
-function cacti_log(...$arguments) {
+function cacti_log(...$arguments): void {
 }
 
 \cacti_fixture_source_function($root . '/lib/snmp.php', 'cacti_snmp_walk', __NAMESPACE__);

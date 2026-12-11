@@ -106,15 +106,15 @@ namespace Cacti\Test\SecretFieldSave {
 	function read_config_option($name) {
 		return 300;
 	}
-	function raise_message($id, ...$args) {
+	function raise_message($id, ...$args): void {
 		$GLOBALS['messages'][] = $id;
 	}
-	function header($value) {
+	function header($value): void {
 		$GLOBALS['redirect'] = $value;
 	}
-	function kill_session_var($name) {
+	function kill_session_var($name): void {
 	}
-	function snmpagent_global_settings_update() {
+	function snmpagent_global_settings_update(): void {
 	}
 	function api_plugin_hook_function($name, $data = null) {
 		return $data;
@@ -145,7 +145,7 @@ namespace Cacti\Test\SecretFieldSave {
 
 		return false;
 	}
-	function db_close($connection) {
+	function db_close($connection): void {
 	}
 	function db_fetch_row_prepared($sql, $params = []) {
 		return $GLOBALS['rows'][$params[0]] ?? [];
@@ -153,7 +153,7 @@ namespace Cacti\Test\SecretFieldSave {
 	function db_fetch_cell($sql) {
 		return 1;
 	}
-	function srv($key, $value) {
+	function srv($key, $value): void {
 		$GLOBALS['request'][$key] = $value;
 	}
 	function htmlerv($key) {
@@ -174,34 +174,34 @@ namespace Cacti\Test\SecretFieldSave {
 	function display_tooltip($text) {
 		return '';
 	}
-	function draw_edit_form($form) {
+	function draw_edit_form($form): void {
 		foreach ($form['fields'] as $name => $field) {
 			if (in_array($field['method'] ?? '', ['textbox', 'textbox_password'], true)) {
 				draw_edit_control($name, $field);
 			}
 		}
 	}
-	function top_header() {
+	function top_header(): void {
 	}
-	function bottom_footer() {
+	function bottom_footer(): void {
 	}
-	function validate_settings_filter() {
+	function validate_settings_filter(): void {
 	}
-	function set_config_option($name, $value) {
+	function set_config_option($name, $value): void {
 	}
-	function html_start_box(...$args) {
+	function html_start_box(...$args): void {
 	}
-	function html_end_box(...$args) {
+	function html_end_box(...$args): void {
 	}
-	function form_start(...$args) {
+	function form_start(...$args): void {
 	}
-	function form_hidden_box(...$args) {
+	function form_hidden_box(...$args): void {
 	}
-	function form_save_button(...$args) {
+	function form_save_button(...$args): void {
 	}
-	function form_save_buttons(...$args) {
+	function form_save_buttons(...$args): void {
 	}
-	function api_plugin_hook($name) {
+	function api_plugin_hook($name): void {
 	}
 	function get_url_type() {
 		return 'https';

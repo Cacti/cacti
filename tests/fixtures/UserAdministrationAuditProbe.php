@@ -34,7 +34,7 @@ if (in_array($scenario, ['password', 'failed-save', 'failed-save-id', 'save-read
 	$request['password_confirm'] = $scenario === 'mismatch' ? 'different password' : 'new password';
 }
 
-function load_audit_function($file, $name) {
+function load_audit_function($file, $name): void {
 	cacti_fixture_source_function($file, $name, __NAMESPACE__);
 }
 function gnrv($key, $default = '') {
@@ -55,7 +55,7 @@ function isrv($key) {
 function is_error_message() {
 	return $GLOBALS['messages'] !== [];
 }
-function raise_message($message, ...$args) {
+function raise_message($message, ...$args): void {
 	if ($message !== 1) {
 		$GLOBALS['messages'][] = $message;
 	}
@@ -69,13 +69,13 @@ function is_template_account($id) {
 function get_guest_account() {
 	return $GLOBALS['scenario'] === 'delete-guest' ? 10 : 0;
 }
-function input_validate_input_number(...$args) {
+function input_validate_input_number(...$args): void {
 }
 function cacti_count($value) {
 	return count($value);
 }
 // The bulk scenarios model an accepted POST; BulkActionPostOnly.php covers the guard.
-function csrf_require_post() {
+function csrf_require_post(): void {
 }
 function sanitize_unserialize_selected_items($value) {
 	return unserialize($value, ['allowed_classes' => false]);
@@ -178,7 +178,7 @@ function cacti_log($message, ...$args) {
 
 	return true;
 }
-function reset_user_perms($id) {
+function reset_user_perms($id): void {
 }
 
 load_audit_function($root . '/user_admin.php', 'form_save');

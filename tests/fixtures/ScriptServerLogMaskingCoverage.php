@@ -31,7 +31,7 @@ if (!defined('CACTI_SERVER_OS')) {
 
 $GLOBALS['ss_cov_log'] = [];
 
-function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
+function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = ''): void {
 	$GLOBALS['ss_cov_log'][] = $string;
 }
 

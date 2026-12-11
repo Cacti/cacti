@@ -13,7 +13,7 @@
 define('CACTI_CSP_REPORT_TEST_MODE', 1);
 
 if (!function_exists('cacti_log')) {
-	function cacti_log($message, $stdout = false, $facility = 'CACTI') {
+	function cacti_log($message, $stdout = false, $facility = 'CACTI'): void {
 		/* intentional no-op in test context */
 	}
 }

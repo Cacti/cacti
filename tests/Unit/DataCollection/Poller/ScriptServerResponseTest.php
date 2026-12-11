@@ -29,7 +29,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 $GLOBALS['ss_response_log'] = [];
 
-function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
+function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = ''): void {
 	$GLOBALS['ss_response_log'][] = $string;
 }
 

@@ -32,7 +32,7 @@ function cacti_http($method, $url, $options = []) {
 	return $GLOBALS['manifest_result'];
 }
 
-function raise_message($id, $text, $level) {
+function raise_message($id, $text, $level): void {
 	$GLOBALS['manifest_messages'][] = [$id, $level];
 }
 
@@ -44,7 +44,7 @@ function __esc($text, ...$args) {
 	return vsprintf($text, $args);
 }
 
-function cacti_log($message, $output = false, $environ = 'CMDPHP') {
+function cacti_log($message, $output = false, $environ = 'CMDPHP'): void {
 	$GLOBALS['manifest_logs'][] = $message;
 }
 

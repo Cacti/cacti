@@ -40,7 +40,7 @@ namespace Cacti\Test\ManifestSave {
 
 		return 7;
 	}
-	function raise_message($id, ...$args) {
+	function raise_message($id, ...$args): void {
 		$GLOBALS['save_messages'][] = $id;
 	}
 	function __($text, ...$args) {
@@ -49,7 +49,7 @@ namespace Cacti\Test\ManifestSave {
 	function __esc($text, ...$args) {
 		return vsprintf($text, $args);
 	}
-	function header($value) {
+	function header($value): void {
 		$GLOBALS['save_redirect'] = $value;
 	}
 	function cacti_http($method, $url, $options = []) {

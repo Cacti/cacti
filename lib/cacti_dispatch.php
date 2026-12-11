@@ -145,7 +145,7 @@ function cacti_dispatch(array $actions, string $default = ''): void {
  *
  * @return void
  */
-function cacti_dispatch_deny($status = 403) {
+function cacti_dispatch_deny($status = 403): void {
 	$status = (int) $status;
 
 	if ($status < 400 || $status >= 600) {

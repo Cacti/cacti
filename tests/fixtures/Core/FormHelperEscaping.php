@@ -62,19 +62,19 @@ function db_fetch_assoc($sql) {
 function db_fetch_cell_prepared($sql, $params = []) {
 	return '';
 }
-function html_create_list($form_data, $column_display, $column_id, $prev_val) {
+function html_create_list($form_data, $column_display, $column_id, $prev_val): void {
 }
-function top_header() {
+function top_header(): void {
 }
-function bottom_footer() {
+function bottom_footer(): void {
 }
-function form_start($action, $id = '') {
+function form_start($action, $id = ''): void {
 }
-function form_end() {
+function form_end(): void {
 }
-function html_start_box($title, $width, $div, $cell_padding, $align, $add_text) {
+function html_start_box($title, $width, $div, $cell_padding, $align, $add_text): void {
 }
-function html_end_box($trailing_br = true, $div = false) {
+function html_end_box($trailing_br = true, $div = false): void {
 }
 
 $markup  = "x'><b id=injected>";

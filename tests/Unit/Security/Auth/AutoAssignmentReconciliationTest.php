@@ -40,7 +40,7 @@ namespace Cacti\Auth {
 		return $GLOBALS['__aa_last_affected'] ?? 0;
 	}
 
-	function reset_user_perms($id) {
+	function reset_user_perms($id): void {
 		$GLOBALS['__aa_resets'][] = $id;
 	}
 }

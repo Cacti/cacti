@@ -22,7 +22,7 @@ function read_config_option(...$args) {
 function cacti_rrdtool_valid_path(...$args) {
 	return true;
 }
-function cacti_log(...$args) {
+function cacti_log(...$args): void {
 }
 function boost_rrdtool_function_create(...$args) {
 	throw new RuntimeException('Unverified or deleted data source must not create an RRD.');

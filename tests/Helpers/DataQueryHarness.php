@@ -264,43 +264,43 @@ function __(...$args) {
 	return __esc(...$args);
 }
 
-function query_debug_timer_start() {
+function query_debug_timer_start(): void {
 }
 
 function query_debug_timer_offset($section, $message) {
 	return 0.0;
 }
 
-function debug_log_insert($type, $text) {
+function debug_log_insert($type, $text): void {
 }
 
-function debug_log_insert_section_start($type, $text, $allowcopy = false) {
+function debug_log_insert_section_start($type, $text, $allowcopy = false): void {
 }
 
-function debug_log_insert_section_end($type) {
+function debug_log_insert_section_end($type): void {
 }
 
-function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
+function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = ''): void {
 	$GLOBALS['dq_logs'][] = $string;
 }
 
-function kill_session_var($var) {
+function kill_session_var($var): void {
 	unset($_SESSION[$var]);
 }
 
-function update_data_source_title_cache_from_host($host_id, $query_id = 0, $ids = []) {
+function update_data_source_title_cache_from_host($host_id, $query_id = 0, $ids = []): void {
 }
 
-function update_graph_title_cache_from_host($host_id, $query_id = 0, $ids = []) {
+function update_graph_title_cache_from_host($host_id, $query_id = 0, $ids = []): void {
 }
 
-function automation_execute_data_query($host_id, $snmp_query_id) {
+function automation_execute_data_query($host_id, $snmp_query_id): void {
 	if (isset($GLOBALS['dq_automation_callback'])) {
 		($GLOBALS['dq_automation_callback'])();
 	}
 }
 
-function api_device_purge_from_remote($device_id, $poller_id = 0) {
+function api_device_purge_from_remote($device_id, $poller_id = 0): void {
 	$GLOBALS['dq_purges'][] = $device_id;
 }
 
@@ -308,17 +308,17 @@ function api_plugin_hook_function($name, $parm = null) {
 	return $parm;
 }
 
-function api_data_source_cache_crc_update($poller_id, $variable = 'poller_replicate_data_source_cache_crc') {
+function api_data_source_cache_crc_update($poller_id, $variable = 'poller_replicate_data_source_cache_crc'): void {
 }
 
-function poller_push_reindex_only_data_to_main($host_id, $query_id) {
+function poller_push_reindex_only_data_to_main($host_id, $query_id): void {
 	$GLOBALS['dq_replicated'][] = [$host_id, $query_id];
 }
 
-function poller_push_reindex_data_to_poller($host_id = 0, $data_query_id = 0, $force = false) {
+function poller_push_reindex_data_to_poller($host_id = 0, $data_query_id = 0, $force = false): void {
 }
 
-function poller_item_delete_for_data_source($local_data_ids, $db_conn = false, $log = true) {
+function poller_item_delete_for_data_source($local_data_ids, $db_conn = false, $log = true): void {
 	sql('DELETE FROM poller_item WHERE local_data_id IN (' . implode(',', array_map('intval', $local_data_ids)) . ')');
 }
 
@@ -330,14 +330,14 @@ function poller_push_to_remote_db_connect($device_or_poller_id, $is_poller = fal
 	return $GLOBALS['dq_remote_db'] ?? false;
 }
 
-function raise_message($message_id, $message = '', $message_level = 0) {
+function raise_message($message_id, $message = '', $message_level = 0): void {
 }
 
-function update_poller_cache_from_query($host_id, $query_id, $local_data_ids) {
+function update_poller_cache_from_query($host_id, $query_id, $local_data_ids): void {
 	$GLOBALS['poller_updates'][] = $local_data_ids;
 }
 
-function push_out_host($host_id, $local_data_id = 0, $data_template_id = 0) {
+function push_out_host($host_id, $local_data_id = 0, $data_template_id = 0): void {
 	$GLOBALS['pushes'][] = [$host_id, $local_data_id, $data_template_id];
 
 	if ($local_data_id) {
@@ -652,7 +652,7 @@ function cacti_snmp_session_call($session, $method, $args, &$warning, $fallback_
 	return $GLOBALS['dq_walk_result'];
 }
 
-function cacti_snmp_log_session_error($session, $info, $oid, $warning = '') {
+function cacti_snmp_log_session_error($session, $info, $oid, $warning = ''): void {
 	$GLOBALS['dq_walk_errors'][] = $warning;
 }
 

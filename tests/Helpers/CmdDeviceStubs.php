@@ -44,10 +44,10 @@ function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) 
 	return true;
 }
 
-function update_host_status(...$arguments) {
+function update_host_status(...$arguments): void {
 }
 
-function update_system_mibs($host_id) {
+function update_system_mibs($host_id): void {
 }
 
 function open_snmp_session($host_id, &$item) {

@@ -23,7 +23,7 @@ function read_config_option($name) {
 	return '/usr/bin/' . $name;
 }
 
-function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') {
+function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = ''): void {
 	$GLOBALS['script_path_rejection']['logs'][] = $message;
 }
 

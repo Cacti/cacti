@@ -53,7 +53,7 @@ function grv($name, $default = '') {
 function gfrv($name, $filter = FILTER_VALIDATE_INT, $options = []) {
 	return (int) ($GLOBALS['_REQUEST'][$name] ?? 0);
 }
-function srv($name, $value) {
+function srv($name, $value): void {
 	$GLOBALS['_REQUEST'][$name] = $value;
 }
 function get_allowed_graph_templates_normalized($sql_where = '', $order = 'name', $limit = '', &$total_rows = 0) {

@@ -37,7 +37,7 @@ function get_nfilter_request_var($name) {
 function get_request_var($name) {
 	return $GLOBALS['frvi_cache'][$name] ?? '';
 }
-function set_request_var($name, $value) {
+function set_request_var($name, $value): void {
 	$GLOBALS['frvi_cache'][$name] = $value;
 }
 function cacti_sizeof($value) {

@@ -90,7 +90,7 @@ namespace {
 	function cacti_sizeof($value) {
 		return is_array($value) ? count($value) : false;
 	}
-	function cacti_log($message, $output = false, $environ = '', $level = 0) {
+	function cacti_log($message, $output = false, $environ = '', $level = 0): void {
 	}
 	function get_client_addr() {
 		return '127.0.0.1';
@@ -98,14 +98,14 @@ namespace {
 	function __($text) {
 		return $text;
 	}
-	function set_default_action() {
+	function set_default_action(): void {
 	}
 	function gnrv($name, $default = '') {
 		return $name === 'action' ? 'login_2fa' : (str_contains($GLOBALS['mode'],'invalid') ? 'invalid' : 'valid');
 	}
-	function cacti_cookie_set(...$args) {
+	function cacti_cookie_set(...$args): void {
 	}
-	function auth_login_redirect($options) {
+	function auth_login_redirect($options): void {
 		$GLOBALS['login_opts'] = $options;
 	}
 

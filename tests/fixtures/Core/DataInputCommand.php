@@ -18,20 +18,20 @@ function db_fetch_cell_prepared(...$args) {
 function compare_data(...$args) {
 	return 0;
 }
-function cacti_log(...$args) {
+function cacti_log(...$args): void {
 }
 function sql_save($data, $table) {
 	$GLOBALS['command_writes'][] = $data;
 
 	return 10;
 }
-function update_replication_crc(...$args) {
+function update_replication_crc(...$args): void {
 }
-function generate_data_input_field_sequences(...$args) {
+function generate_data_input_field_sequences(...$args): void {
 }
-function data_input_save_message(...$args) {
+function data_input_save_message(...$args): void {
 }
-function push_out_data_input_method(...$args) {
+function push_out_data_input_method(...$args): void {
 }
 function isrv($name) {
 	return $name === 'save_component_data_input';
@@ -48,7 +48,7 @@ function ierv(...$args) {
 function get_hash_data_input(...$args) {
 	return 'fixture-hash';
 }
-function raise_message(...$args) {
+function raise_message(...$args): void {
 	$GLOBALS['command_error'] = true;
 }
 function is_error_message() {

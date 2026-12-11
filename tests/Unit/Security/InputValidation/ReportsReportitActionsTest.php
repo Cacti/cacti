@@ -34,9 +34,9 @@ namespace CactiReportsReportitReview {
 	function gfrv($name, $filter = FILTER_VALIDATE_INT, $options = []) {
 		return $GLOBALS['reportit_request'][$name] ?? '';
 	}
-	function csrf_require_post() {
+	function csrf_require_post(): void {
 	}
-	function force_session_data() {
+	function force_session_data(): void {
 	}
 	function get_reports_page() {
 		return 'reports.php';
@@ -80,7 +80,7 @@ namespace CactiReportsListReview {
 	function grv($name) {
 		return $GLOBALS['reports_list_request'][$name] ?? '';
 	}
-	function draw_reports_filter($render = false) {
+	function draw_reports_filter($render = false): void {
 	}
 	function read_config_option($name) {
 		return 30;
@@ -119,17 +119,17 @@ namespace CactiReportsListReview {
 	function get_reports_page() {
 		return 'reports.php';
 	}
-	function form_start(...$args) {
+	function form_start(...$args): void {
 	}
-	function html_start_box(...$args) {
+	function html_start_box(...$args): void {
 	}
-	function html_header_sort_checkbox(...$args) {
+	function html_header_sort_checkbox(...$args): void {
 	}
-	function html_end_box(...$args) {
+	function html_end_box(...$args): void {
 	}
-	function form_end(...$args) {
+	function form_end(...$args): void {
 	}
-	function draw_actions_dropdown(...$args) {
+	function draw_actions_dropdown(...$args): void {
 	}
 	function reports_page_actions() {
 		return [];
@@ -205,19 +205,19 @@ namespace {
 
 	// ReportIt's report functions, global as the plugin's are
 	if (!function_exists('api_reportit_delete_report')) {
-		function api_reportit_delete_report($id) {
+		function api_reportit_delete_report($id): void {
 			$GLOBALS['reportit_calls'][] = "delete $id";
 		}
 	}
 
 	if (!function_exists('api_reportit_take_ownership')) {
-		function api_reportit_take_ownership($id, $user) {
+		function api_reportit_take_ownership($id, $user): void {
 			$GLOBALS['reportit_calls'][] = "own $id $user";
 		}
 	}
 
 	if (!function_exists('api_reportit_duplicate_report')) {
-		function api_reportit_duplicate_report($id, $name) {
+		function api_reportit_duplicate_report($id, $name): void {
 			$GLOBALS['reportit_calls'][] = "duplicate $id $name";
 		}
 	}

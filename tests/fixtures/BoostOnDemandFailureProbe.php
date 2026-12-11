@@ -82,16 +82,16 @@ function read_config_option($key) {
 function boost_error_handler(...$args) {
 	return false;
 }
-function cacti_system_zone_set() {
+function cacti_system_zone_set(): void {
 }
-function cacti_log(...$args) {
+function cacti_log(...$args): void {
 }
-function boost_timer(...$args) {
+function boost_timer(...$args): void {
 }
 function rrd_init(...$args) {
 	return [];
 }
-function rrd_close(...$args) {
+function rrd_close(...$args): void {
 }
 function get_rrdtool_version(...$args) {
 	return '1.8';

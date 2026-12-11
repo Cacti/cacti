@@ -44,19 +44,19 @@ function __esc($text, ...$args) {
 function htmle($value) {
 	return htmlspecialchars((string) $value, ENT_QUOTES);
 }
-function top_header() {
+function top_header(): void {
 }
-function bottom_footer() {
+function bottom_footer(): void {
 }
-function form_start($action, $id) {
+function form_start($action, $id): void {
 	print "<form id='" . $id . "'>";
 }
-function form_end() {
+function form_end(): void {
 	print '</form>';
 }
-function html_start_box(...$args) {
+function html_start_box(...$args): void {
 }
-function html_end_box(...$args) {
+function html_end_box(...$args): void {
 }
 
 cacti_fixture_source_function($root . '/lib/html.php', 'html_escape_attr', __NAMESPACE__);

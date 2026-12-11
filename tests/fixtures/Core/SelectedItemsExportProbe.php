@@ -61,11 +61,11 @@ function isrv($key) {
 	return isset($GLOBALS['request'][$key]);
 }
 // the probe models a request that has already passed the POST and token check
-function csrf_require_post() {
+function csrf_require_post(): void {
 }
-function top_header() {
+function top_header(): void {
 }
-function bottom_footer() {
+function bottom_footer(): void {
 }
 function cacti_sizeof($value) {
 	return is_countable($value) ? count($value) : 0;

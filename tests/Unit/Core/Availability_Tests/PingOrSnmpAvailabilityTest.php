@@ -38,7 +38,7 @@ if (!function_exists(__NAMESPACE__ . '\\__') && !function_exists('\\__')) {
 }
 
 if (!function_exists(__NAMESPACE__ . '\\cacti_log') && !function_exists('\\cacti_log')) {
-	function cacti_log($message, $print = false, $tag = 'GENERAL', $level = 1) {
+	function cacti_log($message, $print = false, $tag = 'GENERAL', $level = 1): void {
 	}
 }
 

@@ -57,7 +57,7 @@ function compat_password_verify($password,$hash) {
 
 	return password_verify($password,$hash);
 }
-function cacti_log($message,$output = false,$environ = '',$level = 0) {
+function cacti_log($message,$output = false,$environ = '',$level = 0): void {
 }
 function cacti_decrypt_secret($value) {
 	return false;

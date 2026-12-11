@@ -53,9 +53,9 @@ $GLOBALS['hgm_graph'] = [
 ];
 
 // --- Stubbed I/O boundaries -------------------------------------------------
-function html_graph_single_validate() {
+function html_graph_single_validate(): void {
 }
-function html_graph_check_access() {
+function html_graph_check_access(): void {
 }
 function html_graph_get_info() {
 	return ['rras' => $GLOBALS['hgm_rras'], 'title' => $GLOBALS['hgm_graph']['title_cache']];
@@ -63,17 +63,17 @@ function html_graph_get_info() {
 function get_current_page() {
 	return 'graph.php';
 }
-function top_header() {
+function top_header(): void {
 }
-function top_graph_header() {
+function top_graph_header(): void {
 }
-function general_header() {
+function general_header(): void {
 }
-function bottom_footer() {
+function bottom_footer(): void {
 }
-function html_start_box() {
+function html_start_box(): void {
 }
-function html_end_box() {
+function html_end_box(): void {
 }
 function api_plugin_hook_function($name, $data = []) {
 	return $data;

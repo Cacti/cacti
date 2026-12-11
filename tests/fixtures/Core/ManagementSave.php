@@ -88,11 +88,11 @@ function gfrv($name, $filter = FILTER_VALIDATE_INT, $options = []) {
 function array_to_sql_or($values, $column) {
 	return $column . ' IN (' . implode(',', array_map(static fn($value) => $GLOBALS['db']->quote($value), $values)) . ')';
 }
-function raise_message($id, $message = '', $level = null) {
+function raise_message($id, $message = '', $level = null): void {
 }
-function cacti_log($message, $echo = false, $subsystem = 'SYSTEM', $verbosity = 2) {
+function cacti_log($message, $echo = false, $subsystem = 'SYSTEM', $verbosity = 2): void {
 }
-function set_config_option($name, $value) {
+function set_config_option($name, $value): void {
 	$GLOBALS['settings'][$name] = $value;
 }
 function api_plugin_hook_function($name, $data) {
@@ -107,32 +107,32 @@ function poller_connect_to_remote($id) {
 function poller_push_to_remote_db_connect($id) {
 	return $GLOBALS['remote'];
 }
-function replicate_table_to_poller($conn, &$data, $table, $exclude = false) {
+function replicate_table_to_poller($conn, &$data, $table, $exclude = false): void {
 	$GLOBALS['replicated'][] = $table;
 	foreach ($data as $row) {
 		$columns = array_keys($row);
 		db_execute_prepared('INSERT OR REPLACE INTO ' . $table . ' (' . implode(',', $columns) . ') VALUES (' . implode(',', array_fill(0, count($columns), '?')) . ')', array_values($row), true, $conn);
 	}
 }
-function push_out_host($host_id, $local_data_id = 0, $data_template_id = 0) {
+function push_out_host($host_id, $local_data_id = 0, $data_template_id = 0): void {
 	// Poller cache construction is covered separately; preserve its save-time assignment contract.
 	db_execute_prepared('UPDATE poller_item SET poller_id = (SELECT poller_id FROM host WHERE id = ?) WHERE host_id = ?', [$host_id, $host_id]);
 }
-function api_device_cache_crc_update($poller_id) {
+function api_device_cache_crc_update($poller_id): void {
 }
-function snmpagent_api_device_new($save) {
+function snmpagent_api_device_new($save): void {
 }
-function automation_execute_device_create_tree($id) {
+function automation_execute_device_create_tree($id): void {
 }
-function update_data_source_title_cache($id) {
+function update_data_source_title_cache($id): void {
 	$GLOBALS['titles']['data'][] = $id;
 }
-function update_graph_title_cache($id) {
+function update_graph_title_cache($id): void {
 	$GLOBALS['titles']['graph'][] = $id;
 }
 class Redirect extends \RuntimeException {
 }
-function header($value, $replace = true, $response_code = 0) {
+function header($value, $replace = true, $response_code = 0): void {
 	// The failed delete redirects and then exits, so let it reach the exit.
 	if ($GLOBALS['scenario'] === 'site-delete-failure') {
 		return;
@@ -152,7 +152,7 @@ function is_tree_allowed($tree_id) {
 function csrf_check($fatal = true) {
 	return true;
 }
-function check($condition, $message) {
+function check($condition, $message): void {
 	if (!$condition) {
 		throw new \RuntimeException($message);
 	}

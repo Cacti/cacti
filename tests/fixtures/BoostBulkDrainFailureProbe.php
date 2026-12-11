@@ -132,19 +132,19 @@ function boost_error_handler(...$args) {
 }
 
 /** No-op stand-in for a Cacti runtime function the drain calls. */
-function boost_timer(...$args) {
+function boost_timer(...$args): void {
 }
 
 /** No-op stand-in for a Cacti runtime function the drain calls. */
-function boost_debug(...$args) {
+function boost_debug(...$args): void {
 }
 
 /** No-op stand-in for a Cacti runtime function the drain calls. */
-function cacti_log(...$args) {
+function cacti_log(...$args): void {
 }
 
 /** No-op stand-in for a Cacti runtime function the drain calls. */
-function set_config_option(...$args) {
+function set_config_option(...$args): void {
 }
 
 foreach (['BOOST_TIMER_START'=>0, 'BOOST_TIMER_END'=>1, 'POLLER_VERBOSITY_HIGH'=>4, 'SQL_NO_CACHE'=>''] as $name=>$value) {

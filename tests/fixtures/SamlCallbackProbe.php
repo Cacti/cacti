@@ -29,7 +29,7 @@ function gfrv($name) {
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
-function cacti_log(...$args) {
+function cacti_log(...$args): void {
 }
 function cacti_decrypt_secret($value) {
 	return $value;

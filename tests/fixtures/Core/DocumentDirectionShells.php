@@ -48,18 +48,18 @@ function api_plugin_hook_function($name, $value = null) {
 function draw_navigation_text($type = '') {
 	return 'Document direction fixture';
 }
-function html_common_header($title) {
+function html_common_header($title): void {
 	print '<title>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</title>';
 }
-function html_show_tabs_left() {
+function html_show_tabs_left(): void {
 }
-function html_graph_tabs_right() {
+function html_graph_tabs_right(): void {
 }
-function draw_login_status($guest = false) {
+function draw_login_status($guest = false): void {
 }
-function draw_menu($menu = []) {
+function draw_menu($menu = []): void {
 }
-function grow_dhtml_trees() {
+function grow_dhtml_trees(): void {
 }
 function get_current_page() {
 	return 'index.php';
@@ -70,7 +70,7 @@ function gnrv($name) {
 function isrv($name) {
 	return false;
 }
-function cacti_cookie_logout() {
+function cacti_cookie_logout(): void {
 	$GLOBALS['document_shell_logout'] = true;
 }
 

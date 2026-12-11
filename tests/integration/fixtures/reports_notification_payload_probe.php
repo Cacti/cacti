@@ -24,7 +24,7 @@ function read_config_option($name) {
 	return '';
 }
 
-function cacti_log($message, $output = false, $environ = 'REPORTS') {
+function cacti_log($message, $output = false, $environ = 'REPORTS'): void {
 	$GLOBALS['reports_probe_log'][] = $message;
 }
 

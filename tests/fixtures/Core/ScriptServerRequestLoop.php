@@ -78,17 +78,17 @@ function ss_loop_value($value) {
 	return "value:$value";
 }
 
-function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
+function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = ''): void {
 }
 
 function db_close($db_conn = false) {
 	return true;
 }
 
-function script_server_log_request($pid, $ctr, $include_file, $function, $parameter_array) {
+function script_server_log_request($pid, $ctr, $include_file, $function, $parameter_array): void {
 }
 
-function script_server_log_response($pid, $ctr, $result) {
+function script_server_log_response($pid, $ctr, $result): void {
 }
 
 function script_server_redact_params($params, $secrets = null) {
