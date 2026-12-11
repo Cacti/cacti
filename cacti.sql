@@ -3198,7 +3198,8 @@ CREATE TABLE `user_log` (
   `ip` varchar(40) NOT NULL default '',
   PRIMARY KEY (`id`),
   KEY user_id (`user_id`),
-  KEY `username_user_id_time` (`username`,`user_id`,`time`)
+  KEY `username_user_id_time` (`username`,`user_id`,`time`),
+  KEY `time` (`time`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
 
 --
@@ -3497,7 +3498,8 @@ CREATE TABLE `rrdcheck` (
   `test_date` timestamp NOT NULL default '0000-00-00 00:00:00',
   `message` varchar(250) default '',
   PRIMARY KEY (`id`),
-  KEY `local_data_id` (`local_data_id`)
+  KEY `local_data_id` (`local_data_id`),
+  KEY `test_date` (`test_date`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='rrdcheck';
 
 --

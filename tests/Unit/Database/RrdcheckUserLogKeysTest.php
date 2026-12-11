@@ -37,6 +37,7 @@ test('cacti.sql gives rrdcheck an auto_increment primary key and a local_data_id
 	expect($table)->toContain('`id` bigint(20) unsigned NOT NULL auto_increment,');
 	expect($table)->toContain('PRIMARY KEY (`id`)');
 	expect($table)->toContain('KEY `local_data_id` (`local_data_id`)');
+	expect($table)->toContain('KEY `test_date` (`test_date`)');
 });
 
 test('cacti.sql keys user_log on id and keeps the old key columns as a plain index', function () use ($root) {
@@ -46,6 +47,7 @@ test('cacti.sql keys user_log on id and keeps the old key columns as a plain ind
 	expect($table)->toContain('PRIMARY KEY (`id`)');
 	expect($table)->toContain('KEY `username_user_id_time` (`username`,`user_id`,`time`)');
 	expect($table)->toContain('KEY user_id (`user_id`)');
+	expect($table)->toContain('KEY `time` (`time`)');
 
 	// A unique key over these columns is what dropped same-second events.
 	expect($table)->not->toContain('PRIMARY KEY (`username`,`user_id`,`time`)');
@@ -73,6 +75,8 @@ test('the 1.3.0 upgrade keys an empty copy of each table and swaps it in while t
 
 	expect($body)->toContain("db_install_add_key('rrdcheck', 'INDEX', 'local_data_id', ['local_data_id']);");
 	expect($body)->toContain("db_install_add_key('user_log', 'INDEX', 'username_user_id_time', ['username', 'user_id', 'time']);");
+	expect($body)->toContain("db_install_add_key('rrdcheck', 'INDEX', 'test_date', ['test_date']);");
+	expect($body)->toContain("db_install_add_key('user_log', 'INDEX', 'time', ['time']);");
 });
 
 test('the copy back and the purge use the columns and settings of both tables', function () use ($root) {
@@ -104,13 +108,16 @@ test('audit_schema.sql records the new columns and indexes', function () use ($r
 		"INSERT INTO `table_columns` VALUES ('rrdcheck',2,'local_data_id','mediumint(8) unsigned','NO','MUL',NULL,'');",
 		"INSERT INTO `table_columns` VALUES ('user_log',1,'id','bigint(20) unsigned','NO','PRI',NULL,'auto_increment');",
 		"INSERT INTO `table_columns` VALUES ('user_log',2,'username','varchar(50)','NO','MUL','0','');",
-		"INSERT INTO `table_columns` VALUES ('user_log',4,'time','timestamp','NO','','0000-00-00 00:00:00','');",
+		"INSERT INTO `table_columns` VALUES ('user_log',4,'time','timestamp','NO','MUL','0000-00-00 00:00:00','');",
+		"INSERT INTO `table_columns` VALUES ('rrdcheck',3,'test_date','timestamp','NO','MUL','0000-00-00 00:00:00','');",
 		"INSERT INTO `table_indexes` VALUES ('rrdcheck',0,'PRIMARY',1,'id','A',0,NULL,NULL,'','BTREE','');",
 		"INSERT INTO `table_indexes` VALUES ('rrdcheck',1,'local_data_id',1,'local_data_id','A',0,NULL,NULL,'','BTREE','');",
 		"INSERT INTO `table_indexes` VALUES ('user_log',0,'PRIMARY',1,'id','A',2,NULL,NULL,'','BTREE','');",
 		"INSERT INTO `table_indexes` VALUES ('user_log',1,'username_user_id_time',1,'username','A',2,NULL,NULL,'','BTREE','');",
 		"INSERT INTO `table_indexes` VALUES ('user_log',1,'username_user_id_time',2,'user_id','A',2,NULL,NULL,'','BTREE','');",
 		"INSERT INTO `table_indexes` VALUES ('user_log',1,'username_user_id_time',3,'time','A',2,NULL,NULL,'','BTREE','');",
+		"INSERT INTO `table_indexes` VALUES ('user_log',1,'time',1,'time','A',2,NULL,NULL,'','BTREE','');",
+		"INSERT INTO `table_indexes` VALUES ('rrdcheck',1,'test_date',1,'test_date','A',0,NULL,NULL,'','BTREE','');",
 	];
 
 	foreach ($rows as $row) {

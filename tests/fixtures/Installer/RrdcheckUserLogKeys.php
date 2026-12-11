@@ -6,7 +6,7 @@
 // database and installer helpers. The coverage job has no MySQL server, so the
 // connection below keeps the tables in sqlite and rewrites the MySQL-only
 // statements those paths issue: CREATE TABLE ... LIKE, the primary key ALTER,
-// a two-pair RENAME, ADD INDEX and DELETE ... LIMIT. It rejects a DROP PRIMARY
+// a two-pair RENAME, ADD INDEX and DELETE ... ORDER BY ... LIMIT. It rejects a DROP PRIMARY
 // KEY on a table without one, as MySQL does.
 
 $source = dirname(__DIR__, 3);
@@ -118,8 +118,8 @@ class LogRetentionConnection extends FakeMySQLPDO {
 				WHERE il.origin = 'c'", $options);
 		}
 
-		if (preg_match('/^DELETE FROM `(\w+)` WHERE (.+) LIMIT (\d+)$/', $query, $m)) {
-			return parent::prepare("DELETE FROM $m[1] WHERE rowid IN (SELECT rowid FROM $m[1] WHERE $m[2] LIMIT $m[3])", $options);
+		if (preg_match('/^DELETE FROM `(\w+)` WHERE (.+) ORDER BY (\S+) LIMIT (\d+)$/', $query, $m)) {
+			return parent::prepare("DELETE FROM $m[1] WHERE rowid IN (SELECT rowid FROM $m[1] WHERE $m[2] ORDER BY $m[3] LIMIT $m[4])", $options);
 		}
 
 		return parent::prepare($query, $options);
@@ -339,6 +339,7 @@ log_retention_check(log_retention_column($connection, 'SELECT COUNT(*) FROM user
 log_retention_check(log_retention_column($connection, "SELECT name FROM pragma_table_info('user_log') WHERE pk = 1") === ['id'], 'user_log did not get the id primary key');
 log_retention_check(log_retention_column($connection, "SELECT name FROM pragma_table_info('rrdcheck') WHERE pk = 1") === ['id'], 'rrdcheck did not get the id primary key');
 log_retention_check(db_index_exists('user_log', 'username_user_id_time') && db_index_exists('rrdcheck', 'local_data_id'), 'The upgrade did not add the plain indexes');
+log_retention_check(db_index_exists('user_log', 'time') && db_index_exists('rrdcheck', 'test_date'), 'The upgrade did not index the dating columns');
 log_retention_check(log_retention_pending_tables() === ['user_log', 'rrdcheck'], 'The old tables were not set aside');
 log_retention_check(log_retention_column($connection, 'SELECT COUNT(*) FROM user_log_pre_1_3_0') === [10], 'The old user_log lost rows');
 log_retention_check(log_retention_launches(1) === [$copy_command], 'The upgrade did not start the background copy');
@@ -373,14 +374,16 @@ log_retention_check(!log_retention_copy_pending(2) && log_retention_exists($conn
 $connection->exec('DROP TABLE processes');
 
 // A failed batch is rolled back and keeps the old table for the next try,
-// which resumes without copying a row twice. With no window every row returns.
+// which resumes without copying a row twice. With no window every row returns
+// but a zero date, which a strict SQL mode would refuse to insert.
 $connection->exec("INSERT INTO settings VALUES ('user_log_retention', '0')");
+$connection->exec("INSERT INTO user_log_pre_1_3_0 (username, user_id, time, result, ip) VALUES ('zero', 8, '0000-00-00 00:00:00', 1, '')");
 
 foreach (['/^INSERT INTO `user_log` /', '/^DELETE FROM `user_log_pre_1_3_0` /'] as $failure) {
 	$connection->failures = [$failure];
 
 	log_retention_check(log_retention_copy_table('user_log', 2) === false, 'A failed batch reported success');
-	log_retention_check(log_retention_column($connection, 'SELECT COUNT(*) FROM user_log') === [0] && log_retention_column($connection, 'SELECT COUNT(*) FROM user_log_pre_1_3_0') === [10], 'A failed batch was not rolled back');
+	log_retention_check(log_retention_column($connection, 'SELECT COUNT(*) FROM user_log') === [0] && log_retention_column($connection, 'SELECT COUNT(*) FROM user_log_pre_1_3_0') === [11], 'A failed batch was not rolled back');
 }
 
 $connection->failures = ['/^INSERT INTO `rrdcheck` /'];

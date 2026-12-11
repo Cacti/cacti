@@ -806,6 +806,10 @@ function upgrade_rrdcheck_user_log_keys() : void {
 	db_install_add_key('rrdcheck', 'INDEX', 'local_data_id', ['local_data_id']);
 	db_install_add_key('user_log', 'INDEX', 'username_user_id_time', ['username', 'user_id', 'time']);
 
+	// The retention purge and the copy back select by date.
+	db_install_add_key('rrdcheck', 'INDEX', 'test_date', ['test_date']);
+	db_install_add_key('user_log', 'INDEX', 'time', ['time']);
+
 	if ($deferred) {
 		cacti_log('NOTE: ' . log_retention_notice(), true, 'INSTALL');
 

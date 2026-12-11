@@ -150,7 +150,9 @@ function log_retention_purge(string $table, int $batch = 10000, ?int $now = null
 	$total  = 0;
 
 	do {
-		if (!db_execute_prepared('DELETE FROM `' . $table . '` WHERE `' . $column . '` < ? LIMIT ' . $batch, [$cutoff])) {
+		// Ordered by the indexed date, so each statement reads only the rows it
+		// removes.
+		if (!db_execute_prepared('DELETE FROM `' . $table . '` WHERE `' . $column . '` < ? ORDER BY `' . $column . '` LIMIT ' . $batch, [$cutoff])) {
 			break;
 		}
 
@@ -188,9 +190,10 @@ function log_retention_copy_table(string $table, int $batch = 10000, ?int $now =
 	$definition = log_retention_tables()[$table];
 	$column     = $definition['column'];
 	$columns    = '`' . implode('`, `', $definition['columns']) . '`';
-	$cutoff     = log_retention_cutoff($table, $now);
-	$window     = ($cutoff === null ? '1 = 1' : '`' . $column . '` >= ?');
-	$params     = ($cutoff === null ? [] : [$cutoff]);
+	// With no window, the floor is the earliest TIMESTAMP, which leaves out the
+	// zero dates a strict SQL mode would refuse to insert.
+	$window     = '`' . $column . '` >= ?';
+	$params     = [log_retention_cutoff($table, $now) ?? '1970-01-01 00:00:01'];
 	$copied     = 0;
 
 	if (!db_index_exists($old, $column, false)) {
@@ -280,9 +283,12 @@ function log_retention_launch_copy() : bool {
 		return false;
 	}
 
-	$php = poller_php_binary((string) read_config_option('path_php_binary'));
+	$configured = (string) read_config_option('path_php_binary');
 
-	return exec_background_process($php, ['-q', CACTI_PATH_CLI . '/log_retention_copy.php']);
+	// Without a configured binary, a web request would start its own SAPI, not
+	// the CLI. Maintenance, which runs from the CLI, starts the copy instead.
+	return ($configured !== '' || PHP_SAPI === 'cli')
+		&& exec_background_process(poller_php_binary($configured), ['-q', CACTI_PATH_CLI . '/log_retention_copy.php']);
 }
 
 /**
