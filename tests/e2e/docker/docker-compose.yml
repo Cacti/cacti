@@ -3,7 +3,7 @@
 
 services:
   openldap:
-    image: osixia/openldap:1.5.0
+    image: osixia/openldap:1.5.0@sha256:18742e9c449c9c1afe129d3f2f3ee15fb34cc43e5f940a20f3399728f41d7c28
     container_name: cacti-e2e-openldap
     command: --copy-service
     environment:
@@ -27,7 +27,7 @@ services:
       - cacti-e2e
 
   cacti-db:
-    image: mariadb:10.11
+    image: mariadb:10.11@sha256:7db29378d4fdab73f8123bbc2b48905c90d1a4b00cf848b028f1e81e623257f2
     container_name: cacti-e2e-db
     environment:
       MARIADB_ROOT_PASSWORD: cacti-e2e-root
