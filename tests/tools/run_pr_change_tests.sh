@@ -392,6 +392,8 @@ for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme
 		browser_specs+=("tests/$spec.spec.js")
 	fi
 done
+# The page loader specs record changed-line coverage of include/layout.js.
+browser_specs+=("tests/page-loader-origin.spec.js")
 # Theme stylesheets, and the shared include/css sheets the theme specs install,
 # are only exercised by the theme correctness specs, which record CSS coverage
 # when CACTI_THEME_COVERAGE is set. They are slow, so they run only when the
