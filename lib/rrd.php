@@ -3449,7 +3449,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					break;
 				case GRAPH_ITEM_TYPE_TIC:
 					$_fraction = (empty($graph_item['graph_type_id']) ? '' : rrd_graph_item_tick_fraction($graph_item['value']));
-					$_legend   = ':' . cacti_escapeshellarg(rrdtool_escape_string(html_escape(rrd_graph_item_tick_legend($graph_variables['text_format'][$graph_item_id]))) . $hardreturn[$graph_item_id]);
+					$_legend   = ':' . cacti_escapeshellarg(rrdtool_escape_string(html_escape(rrd_graph_item_tick_legend($graph_variables['text_format'][$graph_item_id], get_rrdtool_version()))) . $hardreturn[$graph_item_id]);
 					$txt_graph_items .= $graph_item_types[$graph_item['graph_type_id']] . ':' . $data_source_name . $graph_item_color_code . $_fraction . $_legend;
 
 					break;
@@ -3679,20 +3679,16 @@ function rrd_graph_item_tick_fraction($value) {
  * two spaces to make room for the coloured legend box, but before 1.10 it did not do this for
  * TICK, so the box covers the first character. Indent the legend for those releases instead.
  *
- * @param mixed       $legend  The TICK item's legend text.
- * @param string|null $version The RRDtool version, or null to use the configured version.
+ * @param mixed  $legend  The TICK item's legend text.
+ * @param string $version The configured RRDtool version.
  *
  * @return string The legend to pass to RRDtool.
  */
-function rrd_graph_item_tick_legend($legend, $version = null) {
+function rrd_graph_item_tick_legend($legend, $version) {
 	$legend = (string) $legend;
 
 	if ($legend == '') {
 		return $legend;
-	}
-
-	if ($version === null) {
-		$version = get_rrdtool_version();
 	}
 
 	return version_compare($version, '1.10.0', '<') ? '  ' . $legend : $legend;
