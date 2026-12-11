@@ -443,21 +443,20 @@ function reports_form_actions() : void {
 	$can_manage_report = static function (string $type, int $report_id) use ($current_user_id, $reports_admin, $reportit_access) : bool {
 		// ReportIt's reports go by ReportIt's realms, not Reports Administration
 		if ($type === 'reportit') {
-			if ($reportit_access === 'admin') {
-				return true;
-			}
-
-			if ($reportit_access !== 'owner') {
+			if ($reportit_access === '') {
 				return false;
 			}
 
+			// as ReportIt's own pages, never a report that is running
 			$owner_id = db_fetch_cell_prepared('SELECT user_id
 				FROM plugin_reportit_reports
-				WHERE id = ?',
+				WHERE id = ?
+				AND state <> 1',
 				[$report_id]
 			);
 
-			return ((int) $owner_id === $current_user_id);
+			return $owner_id !== false && $owner_id !== null && $owner_id !== ''
+				&& ($reportit_access === 'admin' || (int) $owner_id === $current_user_id);
 		}
 
 		if ($reports_admin) {
@@ -610,7 +609,7 @@ function reports_form_actions() : void {
 		$form_data = [
 			'general' => [
 				'page'       => get_current_page(),
-				'actions'    => $reports_actions,
+				'actions'    => reports_page_actions(),
 				'optvar'     => 'drp_action',
 				'item_array' => $iarray,
 				'item_list'  => $ilist
@@ -2274,6 +2273,25 @@ function reports_reportit_access() : string {
 }
 
 /**
+ * The bulk actions of the Reports page: Take Ownership for reports
+ * administrators, and for ReportIt's administrators while ReportIt's reports
+ * are listed.
+ *
+ * @return array The actions, by action id.
+ */
+function reports_page_actions() : array {
+	global $reports_actions;
+
+	$actions = $reports_actions;
+
+	if (!isset($actions[REPORTS_OWN]) && reports_reportit_available() && reports_reportit_access() === 'admin') {
+		$actions[REPORTS_OWN] = __('Take Ownership');
+	}
+
+	return $actions;
+}
+
+/**
  * Whether the ReportIt plugin's reports are listed and managed on the Reports
  * page: the plugin is enabled, its reports table has the scheduler columns,
  * its report functions are loaded, and the user has one of its realms.
@@ -2609,7 +2627,7 @@ function reports() : void {
 	}
 
 	// draw the dropdown containing a list of available actions for this form
-	draw_actions_dropdown($reports_actions);
+	draw_actions_dropdown(reports_page_actions());
 
 	form_end();
 

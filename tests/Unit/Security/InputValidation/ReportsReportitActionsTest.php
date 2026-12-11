@@ -63,7 +63,15 @@ namespace CactiReportsReportitReview {
 		return in_array($realm, $GLOBALS['reportit_realms'], true);
 	}
 	function db_fetch_cell_prepared($sql, $params = []) {
+		// a running report is left alone, as ReportIt's own pages do
+		if (in_array((int) $params[0], $GLOBALS['reportit_running'] ?? [], true) && str_contains($sql, 'state <> 1')) {
+			return false;
+		}
+
 		return $GLOBALS['reportit_owners'][(int) $params[0]] ?? false;
+	}
+	function __($text, ...$args) {
+		return $text;
 	}
 }
 
@@ -120,6 +128,9 @@ namespace CactiReportsListReview {
 	}
 	function draw_actions_dropdown(...$args) {
 	}
+	function reports_page_actions() {
+		return [];
+	}
 	function cacti_sizeof($value) {
 		return is_array($value) ? count($value) : 0;
 	}
@@ -153,7 +164,7 @@ namespace {
 		define('REPORTIT_USER_ADMIN', 1103);
 	}
 
-	foreach (['reports_reportit_access', 'reports_reportit_available', 'reports_sort_column', 'reports_form_actions'] as $function) {
+	foreach (['reports_reportit_access', 'reports_reportit_available', 'reports_page_actions', 'reports_sort_column', 'reports_form_actions'] as $function) {
 		cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html_reports.php', $function, 'CactiReportsReportitReview');
 	}
 
@@ -216,7 +227,8 @@ namespace {
 		$GLOBALS['reportit_realms']  = ['admin' => [REPORTIT_USER_ADMIN], 'owner' => [REPORTIT_USER_OWNER], '' => []][$access];
 		$GLOBALS['reportit_enabled'] = $enabled;
 		$GLOBALS['reportit_calls']   = [];
-		$GLOBALS['reportit_owners']  = [21 => 1, 22 => 2];
+		$GLOBALS['reportit_owners']  = [21 => 1, 22 => 2, 23 => 1];
+		$GLOBALS['reportit_running'] = [23];
 		$GLOBALS['reportit_request'] = [
 			'drp_action'     => $action,
 			'selected_items' => serialize($items),
@@ -301,4 +313,19 @@ namespace {
 		expect(reports_list_queries(true, '', ['report_type' => 'reportit']))->toBe([])
 			->and(reports_list_queries(true, '', ['report_type' => '-1']))->each->not->toContain('plugin_reportit_reports');
 	});
+
+	test('a running ReportIt report is not acted on', function () {
+		expect(reportit_review_actions('admin', true, true, REPORTS_DELETE, ['reportit_21', 'reportit_23']))->toBe(['delete 21']);
+	});
+
+	test('Take Ownership is offered to ReportIt administrators too', function (string $access, bool $offered) {
+		$GLOBALS['reports_actions']  = [REPORTS_DELETE => 'Delete'];
+		$GLOBALS['reportit_realms']  = ['admin' => [REPORTIT_USER_ADMIN], 'owner' => [REPORTIT_USER_OWNER]][$access];
+		$GLOBALS['reportit_enabled'] = true;
+
+		expect(isset(\CactiReportsReportitReview\reports_page_actions()[REPORTS_OWN]))->toBe($offered);
+	})->with([
+		'ReportIt administrator' => ['admin', true],
+		'ReportIt report owner'  => ['owner', false],
+	]);
 }
