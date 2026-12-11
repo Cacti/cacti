@@ -550,7 +550,10 @@ function setupThemeActions() {
 		if(is_function(fname)) window[fname](e);
 	});
 
-	document.addEventListener("fullscreenchange", fullScreenChangeHandler);
+	if (!mdw.fullscreenListenerAdded) {
+		document.addEventListener("fullscreenchange", fullScreenChangeHandler);
+		mdw.fullscreenListenerAdded = true;
+	}
 
 	// make popover draggable
 	$('#mdw-GridContainer-PopOver').draggable({
@@ -1027,7 +1030,7 @@ function preparePopOver(html) {
 	const popover = $('#'+container);
 	const screenOverlay = $('#'+overlay);
 
-	if ( popover !== 'undefined' && screenOverlay !== 'undefined' ) {
+	if (popover.length > 0 && screenOverlay.length > 0) {
 
 		let title = popover.find('.mdw-PopOverTitle:first');
 		let content = popover.find('.mdw-PopOverContent:first');
@@ -1058,7 +1061,7 @@ function preparePopOver(html) {
 
 function togglePopOver(force) {
 	let popover = $('.mdw-PopOver');
-	if (popover !== 'undefined') {
+	if (popover.length > 0) {
 		if (typeof force == 'boolean') {
 			popover.toggleClass('hidden', (force !== true))
 		}else {
@@ -1378,7 +1381,7 @@ registry.midwinter = {
 						+           '<li><a class="pic" role="menuitem" href="'+urlPath+'about.php">'+aboutCacti+'</a></li>'
 						+           '<li><a href="https://github.com/Cacti/documentation/blob/develop/README.md" target="_blank" rel="noopener noreferrer">'+cactiDocumentation+'</a></li>'
 						+           '<li><a href="https://github.com/cacti" target="_blank" rel="noopener noreferrer">'+cactiProjectPage+'</a></li>'
-						+           '<li><a href="https://www.cacti.net" target="_blank" rel="noopener noreferrer">'+cactiHome+'</></a></li>'
+						+           '<li><a href="https://www.cacti.net" target="_blank" rel="noopener noreferrer">'+cactiHome+'</a></li>'
 						+       '</ul>'
 						+   '</li>'
 						+   '<li class="menuitem" id="menu_user_issues">'
@@ -1387,8 +1390,8 @@ registry.midwinter = {
 						+           '<span>'+reportABug+'</span>'
 						+       '</a>'
 						+       '<ul>'
-						+           '<li><a href="https://github.com/Cacti/cacti/issues/new/choose" target="_blank" rel="noopener noreferrer">'+justCacti+'</></a></li>'
-						+           '<li><a href="https://github.com/Cacti/documentation/issues/new/choose" target="_blank" rel="noopener noreferrer">'+cactiDocumentation+'</></a></li>'
+						+           '<li><a href="https://github.com/Cacti/cacti/issues/new/choose" target="_blank" rel="noopener noreferrer">'+justCacti+'</a></li>'
+						+           '<li><a href="https://github.com/Cacti/documentation/issues/new/choose" target="_blank" rel="noopener noreferrer">'+cactiDocumentation+'</a></li>'
 						+           '<li><a href="https://github.com/Cacti/spine/issues/new/choose" target="_blank" rel="noopener noreferrer">'+cactiSpine+'</a></li>'
 						+           '<li><a href="https://github.com/Cacti/rrdproxy/issues/new/choose" target="_blank" rel="noopener noreferrer">'+cactiRRDProxy+'</a></li>'
 						+       '</ul>'
@@ -1420,7 +1423,7 @@ registry.midwinter = {
 					return '<ul class="nav">'
 						+   '<li class="menuitem" id="menu_user_action">'
 						+       '<a class="menu_parent" href="#" inert>'
-						+           '<i class="menu_glyph ti ti-user-edit""></i>'
+						+           '<i class="menu_glyph ti ti-user-edit"></i>'
 						+           '<span>'+cactiProfile+'</span>'
 						+       '</a>'
 						+       '<ul>'

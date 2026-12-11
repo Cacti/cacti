@@ -40,7 +40,7 @@ function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $upda
 	}
 
 	if ($update_totals) {
-		if ($delete_type == 2) {
+		if ($delete_type === 2) {
 			object_cache_get_totals('graph_delete', $local_graph_ids);
 		} else {
 			object_cache_get_totals('graph_leave', $local_graph_ids);
@@ -209,7 +209,7 @@ function api_graph_remove_aggregate_items(mixed $local_graph_ids) : void {
 		$local_graph_ids = explode(',', $local_graph_ids);
 	}
 
-	$local_graph_ids = array_values(array_filter(array_map('intval', $local_graph_ids), static fn (int $id): bool => $id > 0));
+	$local_graph_ids = array_values(array_filter(array_map(intval(...), $local_graph_ids), static fn (int $id): bool => $id > 0));
 
 	foreach ($local_graph_ids as $lgid) {
 		$aggregate_graphs = array_rekey(

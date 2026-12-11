@@ -110,7 +110,7 @@ while (true) {
 				fwrite(STDOUT,
 					$oid .
 						$eol .
-						(isset($smi_base_datatypes[$data['type']]) ? $smi_base_datatypes[$data['type']] : 'INTEGER') .
+						($smi_base_datatypes[$data['type']] ?? 'INTEGER') .
 						$eol .
 						$data['value'] .
 						$eol);
@@ -127,7 +127,7 @@ while (true) {
 					fwrite(STDOUT,
 						$next_oid .
 							$eol .
-							(isset($smi_base_datatypes[$data['type']]) ? $smi_base_datatypes[$data['type']] : 'INTEGER') .
+							($smi_base_datatypes[$data['type']] ?? 'INTEGER') .
 							$eol .
 							$data['value'] .
 							$eol);

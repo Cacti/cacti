@@ -428,9 +428,7 @@ function api_scheduler_is_time_to_start(array $schedule, string $table = 'automa
 		$schedule['next_start'] = date('Y-m-d H:i:s', strtotime($schedule['start_at']) + 86400);
 	}
 
-	if (is_null($schedule['start_at'])) {
-		$schedule['start_at'] = date('Y-m-d H:i:s');
-	}
+	$schedule['start_at'] ??= date('Y-m-d H:i:s');
 
 	switch($schedule['sched_type']) {
 		case SCHEDULE_MANUAL:
@@ -475,7 +473,7 @@ function api_scheduler_is_time_to_start(array $schedule, string $table = 'automa
 			$start       = strtotime($schedule['start_at']);
 			$next        = strtotime($schedule['next_start']);
 			$days        = array_values(array_unique(array_filter(
-				array_map('intval', explode(',', (string) $schedule['day_of_week'])),
+				array_map(intval(...), explode(',', (string) $schedule['day_of_week'])),
 				static fn (int $d) : bool => $d >= 1 && $d <= 7
 			)));
 

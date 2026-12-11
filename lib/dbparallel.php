@@ -338,7 +338,7 @@ function db_query_parallelize(string $sql, bool $log = true, mixed $db_conn = fa
 		}
 	} else {
 		$is_union     = true;
-		$is_union_all = (stripos($sql, 'UNION ALL') !== false) ? true : false;
+		$is_union_all = (stripos($sql, 'UNION ALL') !== false);
 
 		/**
 		 * Here we check if the UNION is properly nested where the

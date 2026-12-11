@@ -163,11 +163,11 @@ function inject_form_variables(array &$form_array, mixed $arg1 = [], mixed $arg2
  * @return string The current color used for the row.
  */
 function form_alternate_row_color(string $row_color1, string $row_color2, int $row_value, string $row_id = '') : string {
-	if ($row_value % 2 == 1) {
+	if ($row_value % 2 === 1) {
 		$class         = 'odd';
 		$current_color = $row_color1;
 	} else {
-		if ($row_color2 == '' || $row_color2 == 'E5E5E5') {
+		if ($row_color2 === '' || $row_color2 === 'E5E5E5') {
 			$class = 'even';
 		} else {
 			$class = 'even-alternate';
@@ -175,7 +175,7 @@ function form_alternate_row_color(string $row_color1, string $row_color2, int $r
 		$current_color = $row_color1;
 	}
 
-	if ($row_id != '') {
+	if ($row_id !== '') {
 		print "<tr class='$class selectable tableRow' id='$row_id'>\n";
 	} else {
 		print "<tr class='$class tableRow'>\n";
@@ -204,11 +204,11 @@ function form_alternate_row(string $row_id = '', bool $light = false, bool $disa
 
 	$i++;
 
-	if ($row_id != '' && !$disabled && !str_starts_with($row_id, 'row_')) {
+	if ($row_id !== '' && !$disabled && !str_starts_with($row_id, 'row_')) {
 		print "<tr class='$class selectable tableRow' id='$row_id'>\n";
 	} elseif (str_starts_with($row_id, 'row_')) {
 		print "<tr class='$class tableRow' id='$row_id'>\n";
-	} elseif ($row_id != '') {
+	} elseif ($row_id !== '') {
 		print "<tr class='$class tableRow' id='$row_id'>\n";
 	} else {
 		print "<tr class='$class tableRow'>\n";
@@ -251,9 +251,7 @@ function form_selectable_cell(mixed $contents, mixed $id, mixed $width = '', str
 
 	$table_id = form_get_table_id();
 
-	if (!isset($tableColumns[$table_id])) {
-		$tableColumns[$table_id] = json_decode(read_user_setting("visible_columns_{$table_id}{$tableCount[$table_id]}"), true);
-	}
+	$tableColumns[$table_id] ??= json_decode(read_user_setting("visible_columns_{$table_id}{$tableCount[$table_id]}"), true);
 
 	static $col_num = null;
 	static $col_id  = null;
@@ -290,7 +288,7 @@ function form_selectable_cell(mixed $contents, mixed $id, mixed $width = '', str
 
 	$output = '';
 
-	if ($styleclass != '') {
+	if ($styleclass !== '') {
 		if (!str_contains($styleclass, ':')) {
 			$output = "class='nowrap " . $styleclass . "'";
 
@@ -313,7 +311,7 @@ function form_selectable_cell(mixed $contents, mixed $id, mixed $width = '', str
 		}
 	}
 
-	if ($title != '') {
+	if ($title !== '') {
 		$wrapper = "<span class='cactiTooltipHint' style='padding:0px;margin:0px;' title='" . str_replace(['"', "'"], '', $title) . "'>" . $contents . '</span>';
 	} else {
 		$wrapper = $contents;
@@ -378,33 +376,17 @@ function form_selectable_vcell(mixed $contents, string $table_id = '', string $c
 		}
 	}
 
-	$output = '';
-	$width  = '';	// Width was undefined, adding this until we know what was intended
-
-	if ($styleclass != '') {
+	if ($styleclass !== '') {
 		if (!str_contains($styleclass, ':')) {
 			$output = "class='nowrap " . $styleclass . "'";
-
-			if ($width != '') {
-				$output .= " style='width:$width;'";
-			}
 		} else {
-			$output = "class='nowrap' style='" . $styleclass;
-
-			if ($width != '') {
-				$output .= ";width:$width;";
-			}
-			$output .= "'";
+			$output = "class='nowrap' style='" . $styleclass . "'";
 		}
 	} else {
 		$output = 'class="nowrap"';
-
-		if ($width != '') {
-			$output .= " style='width:$width;'";
-		}
 	}
 
-	if ($title != '') {
+	if ($title !== '') {
 		$wrapper = "<span class='cactiTooltipHint' style='padding:0px;margin:0px;' title='" . str_replace(['"', "'"], '', $title) . "'>" . $contents . '</span>';
 	} else {
 		$wrapper = $contents;
@@ -599,7 +581,7 @@ function form_end_row() : void {
  * @return bool Returns true if the input string is 'on', otherwise false.
  */
 function html_boolean(string $html_boolean) : bool {
-	return ($html_boolean == 'on');
+	return ($html_boolean === 'on');
 }
 
 /**
@@ -613,7 +595,7 @@ function html_boolean(string $html_boolean) : bool {
  * @return string Returns 'Selected' if the input is 'on', otherwise returns 'Not Selected'.
  */
 function html_boolean_friendly(string $html_boolean) : string {
-	if ($html_boolean == 'on') {
+	if ($html_boolean === 'on') {
 		return __('Selected');
 	} else {
 		return __('Not Selected');
@@ -1062,7 +1044,7 @@ function validate_store_request_vars(array $filters, string $sess_prefix = '') :
 	if (cacti_sizeof($filters)) {
 		foreach ($filters as $variable => $options) {
 			// Establish the session variable first
-			if ($sess_prefix != '') {
+			if ($sess_prefix !== '') {
 				if (isset($options['session'])) {
 					$session_variable = $options['session'];
 				} elseif ($variable != 'rows') {
@@ -1083,7 +1065,7 @@ function validate_store_request_vars(array $filters, string $sess_prefix = '') :
 			}
 
 			if (!isset_request_var($variable)) {
-				if ($sess_prefix != '' && isset($_SESSION[$session_variable])) {
+				if ($sess_prefix !== '' && isset($_SESSION[$session_variable])) {
 					set_request_var($variable, $_SESSION[$session_variable]);
 				} elseif (isset($options['default'])) {
 					set_request_var($variable, $options['default']);
@@ -1186,7 +1168,7 @@ function validate_store_request_vars(array $filters, string $sess_prefix = '') :
 				}
 			}
 
-			if ($sess_prefix != '') {
+			if ($sess_prefix !== '') {
 				if (isset_request_var($variable)) {
 					$_SESSION[$session_variable] = get_request_var($variable);
 				} elseif (isset($_SESSION[$session_variable])) {
@@ -1210,7 +1192,7 @@ function validate_store_request_vars(array $filters, string $sess_prefix = '') :
 				foreach (['sort_column' => $sort_default, 'sort_direction' => $filters['sort_direction']['default'] ?? 'ASC'] as $variable => $value) {
 					set_request_var($variable, $value);
 
-					if ($sess_prefix != '') {
+					if ($sess_prefix !== '') {
 						$_SESSION[$filters[$variable]['session'] ?? $sess_prefix . '_' . $variable] = $value;
 					}
 				}
@@ -1273,11 +1255,11 @@ function update_order_string(bool $inplace = false) : void {
 			$direction = strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC';
 
 			if ($column == 'ip' || $column == 'ip_address') {
-				$order .= ($order != '' ? ', ' : '') . 'INET_ATON(' . $column . ') ' . $direction;
+				$order .= ($order !== '' ? ', ' : '') . 'INET_ATON(' . $column . ') ' . $direction;
 			} elseif ($column == 'hostname' && $natural) {
-				$order .= ($order != '' ? ', ' : '') . 'NATURAL_SORT_KEY(' . $column . ') ' . $direction;
+				$order .= ($order !== '' ? ', ' : '') . 'NATURAL_SORT_KEY(' . $column . ') ' . $direction;
 			} else {
-				$order .= ($order != '' ? ', ' : '') . $column . ' ' . $direction;
+				$order .= ($order !== '' ? ', ' : '') . $column . ' ' . $direction;
 			}
 		}
 
@@ -1357,11 +1339,11 @@ function update_order_string(bool $inplace = false) : void {
 				$direction = strtoupper((string)$direction) === 'DESC' ? 'DESC' : 'ASC';
 
 				if ($column == 'ip' || $column == 'ip_address') {
-					$order .= ($order != '' ? ', ' : '') . 'INET_ATON(' . $column . ') ' . $direction;
+					$order .= ($order !== '' ? ', ' : '') . 'INET_ATON(' . $column . ') ' . $direction;
 				} elseif ($column == 'hostname' && $natural) {
-					$order .= ($order != '' ? ', ' : '') . 'NATURAL_SORT_KEY(' . $del . implode($del . '.' . $del, explode('.', $column)) . $del . ') ' . $direction;
+					$order .= ($order !== '' ? ', ' : '') . 'NATURAL_SORT_KEY(' . $del . implode($del . '.' . $del, explode('.', $column)) . $del . ') ' . $direction;
 				} else {
-					$order .= ($order != '' ? ', ' : '') . $del . implode($del . '.' . $del, explode('.', $column)) . $del . ' ' . $direction;
+					$order .= ($order !== '' ? ', ' : '') . $del . implode($del . '.' . $del, explode('.', $column)) . $del . ' ' . $direction;
 				}
 			}
 
@@ -1571,7 +1553,7 @@ function get_order_string_page(bool $increment = true) : string {
 		$page .= '_' . get_nfilter_request_var('tab');
 	}
 
-	if ($increment == true) {
+	if ($increment === true) {
 		$page_count++;
 	}
 
@@ -1591,7 +1573,7 @@ function get_order_string_page(bool $increment = true) : string {
 function cacti_redirect_host_key(string $host) : string {
 	$address = $host;
 
-	if (strlen($host) > 2 && $host[0] === '[' && substr($host, -1) === ']') {
+	if (strlen($host) > 2 && $host[0] === '[' && str_ends_with($host, ']')) {
 		$address = substr($host, 1, -1);
 	}
 
@@ -1638,7 +1620,7 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 	}
 
 	// reject protocol-relative URLs
-	if (strpos($url, '//') === 0) {
+	if (str_starts_with($url, '//')) {
 		return $default;
 	}
 
@@ -1669,9 +1651,7 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 		$ref_path  = parse_url($url, PHP_URL_PATH) ?: '';
 		$ref_query = parse_url($url, PHP_URL_QUERY);
 
-		$safe = sanitize_uri($ref_path . ($ref_query !== null ? '?' . $ref_query : ''));
-
-		return $safe;
+		return sanitize_uri($ref_path . ($ref_query !== null ? '?' . $ref_query : ''));
 	} else {
 		return $default;
 	}
@@ -1767,7 +1747,7 @@ function cacti_force_https_host() : string {
 	 * until the first linked graph report is rendered, see the same check in
 	 * lib/reports.php; parse_url() cannot extract a host without a scheme, so
 	 * add one for parsing purposes only. */
-	$parseable = (substr($base, 0, 4) === 'http') ? $base : 'http://' . $base;
+	$parseable = (str_starts_with($base, 'http')) ? $base : 'http://' . $base;
 
 	$host = parse_url($parseable, PHP_URL_HOST);
 	$port = parse_url($parseable, PHP_URL_PORT);
@@ -1778,7 +1758,7 @@ function cacti_force_https_host() : string {
 
 	/* bracket a literal IPv6 host before appending a port so the two remain
 	 * unambiguous when cacti_build_https_redirect_url() splits them back apart */
-	if (strpos($host, ':') !== false) {
+	if (str_contains($host, ':')) {
 		$host = '[' . $host . ']';
 	}
 
@@ -1797,7 +1777,7 @@ function cacti_force_https_host() : string {
  * @return bool|string Returns true if the regular expression is valid, otherwise returns an error message string.
  */
 function validate_is_regex(string $regex) : bool|string {
-	if ($regex == '') {
+	if ($regex === '') {
 		return true;
 	}
 
@@ -1965,7 +1945,7 @@ function get_current_graph_end() : mixed {
  *                otherwise an empty string.
  */
 function display_tooltip(string $text) : string {
-	if ($text != '') {
+	if ($text !== '') {
 		return '<div class="cactiTooltipHint ti ti-help"><span style="display:none;">' . $text . "</span></div>\n";
 	} else {
 		return '';
@@ -2037,7 +2017,7 @@ function get_page_list(int $current_page, int $pages_per_screen, int $rows_per_p
 	}
 
 	if ($total_pages > 0) {
-		if ($current_page == 1) {
+		if ($current_page === 1) {
 			$url_page_select .= "<li><a href='#' class='active' onClick='goto$page_var(1);return false'>1</a></li>";
 		} else {
 			$url_page_select .= "<li><a href='#' onClick='goto$page_var(1);return false'>1</a></li>";
