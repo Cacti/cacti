@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122
+      - uses: shivammathur/setup-php@5ce7e2e576dd15b63ab967b972e95cf477a3a6a0
         with:
           php-version: ${{ matrix.php }}
           extensions: intl, mysqli, pdo_mysql, gd, ldap, gmp, xml, curl, mbstring, sockets, snmp
