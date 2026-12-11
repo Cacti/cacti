@@ -14239,6 +14239,24 @@ msgid "Report Title"
 msgstr "Tiêu đề báo cáo"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Tiêu đề báo cáo"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Báo cáo"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "1 Hour"
+msgid "Hourly"
+msgstr "1 Giờ"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Báo cáo bị vô hiệu hóa - Không có chủ sở hữu"
 
