@@ -14294,6 +14294,25 @@ msgid "Report Title"
 msgstr "Tytuł raportu"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Tytuł raportu"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Raport"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Godzina"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Raport Niepełnosprawni - brak właściciela"
 
