@@ -30,13 +30,9 @@
  * 'realtime_interval' and 'realtime_gwindow' respectively.
  */
 function initialize_realtime_step_and_window() : void {
-	if (!isset($_SESSION['sess_realtime_dsstep'])) {
-		$_SESSION['sess_realtime_dsstep'] = read_config_option('realtime_interval');
-	}
+	$_SESSION['sess_realtime_dsstep'] ??= read_config_option('realtime_interval');
 
-	if (!isset($_SESSION['sess_realtime_window'])) {
-		$_SESSION['sess_realtime_window'] = read_config_option('realtime_gwindow');
-	}
+	$_SESSION['sess_realtime_window'] ??= read_config_option('realtime_gwindow');
 }
 
 /**
@@ -782,7 +778,7 @@ function html_graph_custom_data(int $host_id, int $host_template_id, int $snmp_q
 
 	$num_output_fields = [];
 
-	if ($form_type == 'cg') {
+	if ($form_type === 'cg') {
 		$graph_template_id   = intval($form_id1);
 		$graph_template_name = db_fetch_cell_prepared('SELECT name
 			FROM graph_templates
@@ -801,7 +797,7 @@ function html_graph_custom_data(int $host_id, int $host_template_id, int $snmp_q
 		);
 	}
 
-	if ($form_type == 'sg') {
+	if ($form_type === 'sg') {
 		foreach ($form_array2 as $form_id2 => $form_array3) {
 			// ================= input validation =================
 			input_validate_input_number($form_id2, 'form_id2');

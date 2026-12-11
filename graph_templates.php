@@ -477,8 +477,8 @@ function form_save() : void {
 			$save['graph_template_id'] = grv('graph_template_id');
 			$save['local_graph_id']    = 0;
 			$save['task_item_id']      = CactiValidator::validateInput(grv('task_item_id'), 'task_item_id', [new Assert\Regex('/^[0-9]+$/')], 3);
-			$save['color_id']          = CactiValidator::validateInput((isset($item['color_id']) ? $item['color_id'] : grv('color_id')), 'color_id', [], 3);
-			$save['color2_id']         = CactiValidator::validateInput((isset($item['color2_id']) ? $item['color2_id'] : grv('color2_id')), 'color2_id', [], 3);
+			$save['color_id']          = CactiValidator::validateInput(($item['color_id'] ?? grv('color_id')), 'color_id', [], 3);
+			$save['color2_id']         = CactiValidator::validateInput(($item['color2_id'] ?? grv('color2_id')), 'color2_id', [], 3);
 
 			// if alpha is disabled, use invisible_alpha instead
 			if (!isrv('alpha')) {
@@ -489,14 +489,14 @@ function form_save() : void {
 				srv('alpha2', gnrv('invisible_alpha'));
 			}
 
-			$save['alpha']             = CactiValidator::validateInput((isset($item['alpha']) ? $item['alpha'] : gnrv('alpha')), 'alpha', [], 3);
-			$save['alpha2']            = CactiValidator::validateInput((isset($item['alpha2']) ? $item['alpha2'] : gnrv('alpha2')), 'alpha2', [], 3);
-			$save['gradheight']        = CactiValidator::validateInput((isset($item['gradheight']) ? $item['gradheight'] : gnrv('gradheight')), 'gradheight', [], 3);
+			$save['alpha']             = CactiValidator::validateInput(($item['alpha'] ?? gnrv('alpha')), 'alpha', [], 3);
+			$save['alpha2']            = CactiValidator::validateInput(($item['alpha2'] ?? gnrv('alpha2')), 'alpha2', [], 3);
+			$save['gradheight']        = CactiValidator::validateInput(($item['gradheight'] ?? gnrv('gradheight')), 'gradheight', [], 3);
 
-			$save['graph_type_id']     = CactiValidator::validateInput((isset($item['graph_type_id']) ? $item['graph_type_id'] : gfrv('graph_type_id')), 'graph_type_id', [new Assert\Regex('/^[0-9]+$/')], 3);
+			$save['graph_type_id']     = CactiValidator::validateInput(($item['graph_type_id'] ?? gfrv('graph_type_id')), 'graph_type_id', [new Assert\Regex('/^[0-9]+$/')], 3);
 
 			if (isrv('line_width') || isset($item['line_width'])) {
-				$save['line_width']    = CactiValidator::validateInput((isset($item['line_width']) ? $item['line_width'] : gnrv('line_width')), 'line_width', [new Assert\Regex('/(^[0-9]+[\.,0-9]+$|^[0-9]+$)/')], 3);
+				$save['line_width']    = CactiValidator::validateInput(($item['line_width'] ?? gnrv('line_width')), 'line_width', [new Assert\Regex('/(^[0-9]+[\.,0-9]+$|^[0-9]+$)/')], 3);
 			} else {
 				// make sure to transfer old LINEx style into line_width on save
 				switch ($save['graph_type_id']) {
@@ -522,16 +522,16 @@ function form_save() : void {
 			$save['cdef_id']                   = CactiValidator::validateInput(gnrv('cdef_id'), 'cdef_id', [new Assert\Regex('/^[0-9]+$/')], 3);
 			$save['vdef_id']                   = CactiValidator::validateInput(gnrv('vdef_id'), 'vdef_id', [new Assert\Regex('/^[0-9]+$/')], 3);
 			$save['shift']                     = CactiValidator::validateInput((isrv('shift') ? gnrv('shift') : ''), 'shift', [new Assert\Regex('/^((on)|)$/')], 3);
-			$save['consolidation_function_id'] = CactiValidator::validateInput((isset($item['consolidation_function_id']) ? $item['consolidation_function_id'] : gnrv('consolidation_function_id')), 'consolidation_function_id', [new Assert\Regex('/^[0-9]+$/')], 3);
+			$save['consolidation_function_id'] = CactiValidator::validateInput(($item['consolidation_function_id'] ?? gnrv('consolidation_function_id')), 'consolidation_function_id', [new Assert\Regex('/^[0-9]+$/')], 3);
 
 			$save['textalign']                 = CactiValidator::validateInput((isrv('textalign') ? gnrv('textalign') : ''), 'textalign', [new Assert\Regex('/^[a-z]+$/')], 3);
 
-			$save['text_format']               = CactiValidator::validateInput((isset($item['text_format']) ? $item['text_format'] : gnrv('text_format')), 'text_format', [], 3);
-			$save['legend']                    = CactiValidator::validateInput((isset($item['legend']) ? $item['legend'] : gnrv('legend')), 'legend', [], 3);
+			$save['text_format']               = CactiValidator::validateInput(($item['text_format'] ?? gnrv('text_format')), 'text_format', [], 3);
+			$save['legend']                    = CactiValidator::validateInput(($item['legend'] ?? gnrv('legend')), 'legend', [], 3);
 
 			$save['value']                     = CactiValidator::validateInput(gnrv('value'), 'value', [], 3);
 
-			$save['hard_return']               = CactiValidator::validateInput(((isset($item['hard_return']) ? $item['hard_return'] : (isrv('hard_return') ? gnrv('hard_return') : ''))), 'hard_return', [], 3);
+			$save['hard_return']               = CactiValidator::validateInput((($item['hard_return'] ?? (isrv('hard_return') ? gnrv('hard_return') : ''))), 'hard_return', [], 3);
 
 			$save['gprint_id']                 = CactiValidator::validateInput(gnrv('gprint_id'), 'gprint_id', [new Assert\Regex('/^[0-9]+$/')], 3);
 			$save['sequence']                  = $sequence;
@@ -1540,7 +1540,7 @@ function template_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($fields_graph_template_template_edit, (isset($template) ? $template : []), (isset($template_graph) ? $template_graph : []))
+			'fields' => inject_form_variables($fields_graph_template_template_edit, ($template ?? []), ($template_graph ?? []))
 		]
 	);
 
@@ -1554,10 +1554,10 @@ function template_edit() : void {
 		$form_array += [$field_name => $struct_graph[$field_name]];
 
 		if ($form_array[$field_name]['method'] != 'spacer') {
-			$form_array[$field_name]['value'] = (isset($template_graph[$field_name]) ? $template_graph[$field_name] : '');
+			$form_array[$field_name]['value'] = ($template_graph[$field_name] ?? '');
 		}
 
-		$form_array[$field_name]['form_id'] = (isset($template_graph['id']) ? $template_graph['id'] : '0');
+		$form_array[$field_name]['form_id'] = ($template_graph['id'] ?? '0');
 
 		if ($form_array[$field_name]['method'] != 'spacer') {
 			$form_array[$field_name]['sub_checkbox'] = [
@@ -1631,22 +1631,22 @@ function graph_templates() : void {
 	}
 
 	if (grv('vdef_id') > '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' gti.vdef_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' gti.vdef_id = ?';
 		$sql_params[] = grv('vdef_id');
 	}
 
 	if (grv('cdef_id') > '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' gti.cdef_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' gti.cdef_id = ?';
 		$sql_params[] = grv('cdef_id');
 	}
 
 	if (grv('class') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' gt.class = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' gt.class = ?';
 		$sql_params[] = grv('class');
 	}
 
 	if (grv('has_graphs') == 'true') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' gt.graphs > 0';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' gt.graphs > 0';
 	}
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(DISTINCT gt.id)
@@ -1862,7 +1862,7 @@ function input_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($fields_graph_template_input_edit, (isset($graph_template_input) ? $graph_template_input : []), (isset($graph_template_items) ? $graph_template_items : []), $_REQUEST)
+			'fields' => inject_form_variables($fields_graph_template_input_edit, ($graph_template_input ?? []), ($graph_template_items ?? []), $_REQUEST)
 		]
 	);
 

@@ -502,7 +502,7 @@ function poller_check_duplicate_poller_id(int $poller_id, string $hostname, stri
 }
 
 function poller_host_duplicate(int $poller_id, string $host) : mixed {
-	if ($host == 'localhost') {
+	if ($host === 'localhost') {
 		return true;
 	} else {
 		return db_fetch_cell_prepared('SELECT COUNT(*)

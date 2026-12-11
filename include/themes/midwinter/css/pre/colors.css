@@ -39,7 +39,7 @@
     --background-progress-semilight: hsla(var(--special2-hue), 69%, 80%, 0.1);
     --background-autofill: hsla(var(--special2-hue), 69%, 52%, 0.2);
     --table-selectable: #164187; /* hsla(var(--special2-hue), 69%, 52%, 0.2); */
-    --table-selected: hsla(var(--special2-hue), 69%, 12%);
+    --table-selected: hsl(var(--special2-hue), 69%, 12%);
     --background-dark: hsl(var(--hue), 19%, 17%);
     --background-active: limegreen;
     --background-active-section: hsl(var(--special2-hue), 69%, 29%);

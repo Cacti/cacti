@@ -402,10 +402,12 @@ test('a script is recorded as loaded only when its request succeeds', () => {
 
 test('theme actions replace only their own handlers and leave the graph page alone', () => {
 	const page = fakeJQuery();
+	const listeners = [];
 	const context = themeFunctions(['setupThemeActions'], {
 		$: page.$,
-		document: {addEventListener: () => {}},
-		fullScreenChangeHandler: () => {}
+		document: {addEventListener: (type) => listeners.push(type)},
+		fullScreenChangeHandler: () => {},
+		mdw: {}
 	});
 
 	context.setupThemeActions();
@@ -417,6 +419,10 @@ test('theme actions replace only their own handlers and leave the graph page alo
 	}
 
 	assert.equal(page.calls.some((call) => call.selector === '.graphPage'), false);
+
+	// the fullscreen listener is added once, however often the theme actions are set up
+	context.setupThemeActions();
+	assert.deepEqual(listeners, ['fullscreenchange']);
 });
 
 test('the fullscreen handler updates the button that config.js creates', () => {

@@ -246,11 +246,11 @@ function html_filter_start_box(string $title, mixed $url_or_buttons = '', bool $
  */
 function html_sub_tabs(array $tabs, string $uri = '', string $session_var = '') : void {
 	// determine the session variables if not set
-	if ($session_var == '') {
+	if ($session_var === '') {
 		$session_var = basename(get_current_page(), '.php') . '_current_tab';
 	}
 
-	$page_name = get_current_page() . '?' . $uri . ($uri != '' ? '&' : '');
+	$page_name = get_current_page() . '?' . $uri . ($uri !== '' ? '&' : '');
 
 	// set the default settings category
 	if (!isrv('tab')) {
@@ -312,7 +312,7 @@ function html_end_box(bool $trailing_br = true, bool $div = false) : void {
 		print '</table></div>';
 	}
 
-	if ($trailing_br == true) {
+	if ($trailing_br === true) {
 		print "<div class='break'></div>";
 	}
 }
@@ -366,7 +366,7 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
 	print '<div class=\'graphPage\'>';
 
 	if ($num_graphs > 0) {
-		if ($header != '') {
+		if ($header !== '') {
 			print $header;
 		}
 
@@ -395,7 +395,7 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
 			<?php
 		}
 	} else {
-		if ($no_graphs_message != '') {
+		if ($no_graphs_message !== '') {
 			print "<div class='tableHeaderGraph'><span><em>$no_graphs_message</em></span></div>";
 		}
 	}
@@ -448,7 +448,7 @@ function html_graph_thumbnail_area(array &$graph_array, string $no_graphs_messag
 	print '<div class=\'graphPage\'>';
 
 	if ($num_graphs > 0) {
-		if ($header != '') {
+		if ($header !== '') {
 			print $header;
 		}
 
@@ -512,7 +512,7 @@ function html_graph_thumbnail_area(array &$graph_array, string $no_graphs_messag
 			<?php
 		}
 	} else {
-		if ($no_graphs_message != '') {
+		if ($no_graphs_message !== '') {
 			print "<div class='tableHeaderGraph'><span><em>$no_graphs_message</em></span></div>";
 		}
 	}
@@ -774,7 +774,7 @@ function html_header_sort_column(array $display_array, string $db_column, string
 
 	if ($sort_column == $db_column) {
 		$icon      = $sort_direction;
-		$direction = $sort_direction == 'ASC' ? 'DESC' : 'ASC';
+		$direction = $sort_direction === 'ASC' ? 'DESC' : 'ASC';
 		$isSort    = $db_column == $primarySort ? 'primarySort' : 'secondarySort';
 	} elseif (isset($order_data[$db_column])) {
 		$icon      = $order_data[$db_column];
@@ -853,7 +853,7 @@ function html_header_sort(array $header_items, string $sort_column, string $sort
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='$nohide $align' " . ((($i + 1) == cacti_count($header_items)) ? "colspan='$last_item_colspan' " : '') . '>' . $display_text . '</th>';
 		} else {
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='sortable $align $nohide $isSort'>";
-			print "<div class='sortinfo' sort-return='" . ($return_to == '' ? 'main' : $return_to) . "' sort-page='" . ($url == '' ? htmle(get_current_page(false)) : $url) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
+			print "<div class='sortinfo' sort-return='" . ($return_to === '' ? 'main' : $return_to) . "' sort-page='" . ($url === '' ? htmle(get_current_page(false)) : $url) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
 		}
 
 		$i++;
@@ -928,7 +928,7 @@ function html_header_sort_checkbox(array $header_items, string $sort_column, str
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='$align $nohide'>" . $display_text . '</th>';
 		} else {
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='sortable $align $nohide $isSort'>";
-			print "<div class='sortinfo' sort-return='" . ($return_to == '' ? 'main' : $return_to) . "' sort-page='" . htmle($form_action) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
+			print "<div class='sortinfo' sort-return='" . ($return_to === '' ? 'main' : $return_to) . "' sort-page='" . htmle($form_action) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
 		}
 	}
 
@@ -1083,6 +1083,48 @@ function html_header_checkbox(array $header_items, bool $include_form = true, st
 }
 
 /**
+ * html_device_permission_rows - draws the device rows of a user or user group
+ * Device Permissions tab
+ *
+ * @param array  $hosts             The devices on this page, with the permission column
+ * @param array  $host_graphs       Graph counts keyed by device id
+ * @param array  $host_data_sources Data Source counts keyed by device id
+ * @param mixed  $policy_hosts      The device policy, 1 for allow and 2 for deny
+ * @param string $member_column     The column holding an explicit permission, user_id or group_id
+ * @param int    $columns           The number of table columns, without the checkbox
+ */
+function html_device_permission_rows(array $hosts, array $host_graphs, array $host_data_sources, mixed $policy_hosts, string $member_column, int $columns) : void {
+	if (!cacti_sizeof($hosts)) {
+		print '<tr class="tableRow odd"><td colspan="' . ($columns + 1) . '"><em>' . __('No Matching Devices Found') . '</em></td></tr>';
+
+		return;
+	}
+
+	$granted    = '<span class="accessGranted">' . __('Access Granted') . '</span>';
+	$restricted = '<span class="accessRestricted">' . __('Access Restricted') . '</span>';
+
+	foreach ($hosts as $host) {
+		form_alternate_row('line' . $host['id'], true);
+
+		form_selectable_cell(filter_value($host['description'], grv('filter')), $host['id']);
+		form_selectable_cell($host['id'], $host['id']);
+
+		// An explicit permission inverts the device policy.
+		$allowed = ($policy_hosts == 1) !== !empty($host[$member_column]);
+
+		form_selectable_cell($allowed ? $granted : $restricted, $host['id']);
+		form_selectable_cell(($host_graphs[$host['id']] ?? 0), $host['id']);
+		form_selectable_cell(($host_data_sources[$host['id']] ?? 0), $host['id']);
+		form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on'), $host['status']), $host['id']);
+		form_selectable_cell(filter_value($host['hostname'], grv('filter')), $host['id']);
+
+		form_checkbox_cell($host['description'], $host['id']);
+
+		form_end_row();
+	}
+}
+
+/**
  * html_create_list - draws the items for a html dropdown given an array of data
  *
  * @param array $form_data An array containing data for this dropdown. it can be
@@ -1129,7 +1171,7 @@ function html_create_list(array $form_data, string $column_display, string $colu
 	if (cacti_sizeof($form_data)) {
 		foreach ($form_data as $key => $row) {
 			if (is_array($row)) {
-				if ($column_id != '') {
+				if ($column_id !== '') {
 					print "<option value='" . htmle($row[$column_id]) . "'";
 				} else {
 					print "<option value='" . htmle($key) . "'";
@@ -1138,9 +1180,9 @@ function html_create_list(array $form_data, string $column_display, string $colu
 				print "<option value='" . htmle($key) . "'";
 			}
 
-			if ($column_id != '' && isset($row[$column_id]) && $prev_val == $row[$column_id]) {
+			if ($column_id !== '' && isset($row[$column_id]) && $prev_val == $row[$column_id]) {
 				print ' selected';
-			} elseif ($column_id == '' && $key == $prev_val) {
+			} elseif ($column_id === '' && $key == $prev_val) {
 				print ' selected';
 			}
 
@@ -1493,9 +1535,6 @@ function draw_graph_items_list(array $item_list, string $filename, string $url_d
 
 					break;
 				case preg_match('/(TICK)/', $_graph_type_name):
-					$matrix_title = $item['data_source_name'] . ': ' . $item['text_format'];
-
-					break;
 				case preg_match('/(AREA|STACK|GPRINT|LINE[123])/', $_graph_type_name):
 					$matrix_title = $item['data_source_name'] . ': ' . $item['text_format'];
 
@@ -1837,7 +1876,7 @@ function draw_menu(mixed $user_menu = '') : void {
 
 					if ($current_realm_id == -1 || is_realm_allowed($current_realm_id) || !isset($user_auth_realm_filenames[$basename])) {
 						// if the current page exists in the sub-items array, draw each sub-item
-						if (array_key_exists(get_current_page(), $item_title) == true) {
+						if (array_key_exists(get_current_page(), $item_title) === true) {
 							$draw_sub_items = true;
 						} else {
 							$draw_sub_items = false;
@@ -1854,7 +1893,7 @@ function draw_menu(mixed $user_menu = '') : void {
 
 							/* always draw the first item (parent), only draw the children if we are viewing a page
 							that is contained in the sub-items array */
-							if (($i == 0) || ($draw_sub_items)) {
+							if (($i === 0) || ($draw_sub_items)) {
 								if (is_menu_pick_active($item_sub_url)) {
 									print "<li><a role='menuitem' class='pic selected' href='";
 									print htmle($item_sub_url) . "'";
@@ -2335,9 +2374,7 @@ function html_graph_tabs_right() : void {
 			$tabs_right[$i]['selected'] = true;
 		}
 
-		if (!isset($tabs_right[$i]['selected'])) {
-			$tabs_right[$i]['selected'] = false;
-		}
+		$tabs_right[$i]['selected'] ??= false;
 
 		$i++;
 	}
@@ -2417,19 +2454,19 @@ function html_make_device_where() : string {
 	$sql_where = '';
 
 	if (isrv('site_id') && gfrv('site_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.site_id = ' . grv('site_id');
+		$sql_where .= ' (h.site_id = ' . grv('site_id');
 	}
 
 	if (isrv('location') && gnrv('location') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.location = ' . db_qstr(gnrv('location'));
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . 'h.location = ' . db_qstr(gnrv('location'));
 	}
 
 	if (isrv('host_template_id') && gfrv('host_template_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.host_template_id = ' . grv('host_template_id');
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . 'h.host_template_id = ' . grv('host_template_id');
 	}
 
 	if (isrv('external_id') && gnrv('external_id') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.external_id = ' . db_qstr(gnrv('external_id'));
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . 'h.external_id = ' . db_qstr(gnrv('external_id'));
 	}
 
 	// cross-filter the Device list by the selected Graph Template(s); -1 == 'All' applies no restriction
@@ -2442,12 +2479,12 @@ function html_make_device_where() : string {
 			$graph_templates = html_transform_graph_template_ids($requested);
 
 			if ($graph_templates !== '' && $graph_templates !== '-1') {
-				$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . db_in_clause('gl.graph_template_id', $graph_templates);
+				$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . db_in_clause('gl.graph_template_id', $graph_templates);
 			}
 		}
 	}
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_where .= ')';
 	}
 
@@ -3576,13 +3613,11 @@ function card_gauge($percent, $center_label, $sub_label = '', $severity = 'none'
 			60 + 43 * cos($angle), 60 - 43 * sin($angle), 60 + 57 * cos($angle), 60 - 57 * sin($angle));
 	}
 
-	$html = $html . '</svg>'
+	return $html . '</svg>'
 		. '<div class="ccGaugeText">'
 		. '<span class="ccGaugeValueText">' . html_escape($center_label) . '</span>'
 		. ($sub_label !== '' ? '<span class="ccGaugeSub">' . html_escape($sub_label) . '</span>' : '')
 		. '</div></div>';
-
-	return $html;
 }
 
 /**
@@ -3669,8 +3704,8 @@ function card_stackbar($segments, $legend = false) {
 	$chips = '';
 
 	foreach ($segments as $seg) {
-		$pct = max(0.0, min(100.0, card_finite(isset($seg['percent']) ? $seg['percent'] : 0) ?? 0.0));
-		$sev = card_severity(isset($seg['severity']) ? $seg['severity'] : 'none');
+		$pct = max(0.0, min(100.0, card_finite($seg['percent'] ?? 0) ?? 0.0));
+		$sev = card_severity($seg['severity'] ?? 'none');
 		$lbl = isset($seg['label']) ? (string) $seg['label'] : '';
 
 		$bar .= '<span class="ccStackSeg ccStackSeg--' . $sev . '" style="width:' . number_format($pct, 2, '.', '') . '%"'
@@ -3732,11 +3767,9 @@ function card_bullet($min, $avg, $max, $label, $summary = '', $severity = 'none'
 		$html .= '<div class="ccBulletMarker" style="left:' . number_format($mark, 2, '.', '') . '%"></div>';
 	}
 
-	$html = $html . '</div>'
+	return $html . '</div>'
 		. '<div class="ccBulletScale"><span>' . html_escape((string) $scale_min) . '</span><span>' . html_escape((string) $scale_max) . '</span></div>'
 		. '</div>';
-
-	return $html;
 }
 
 /**
@@ -4014,11 +4047,9 @@ function card_boxplot($min, $q1, $median, $q3, $max, $label, $summary = '', $sev
 		$html .= '<div class="ccBoxMedian" style="left:' . number_format($mid, 2, '.', '') . '%"></div>';
 	}
 
-	$html = $html . '</div>'
+	return $html . '</div>'
 		. '<div class="ccBulletScale"><span>' . html_escape((string) $scale_min) . '</span><span>' . html_escape((string) $scale_max) . '</span></div>'
 		. '</div>';
-
-	return $html;
 }
 
 /**
