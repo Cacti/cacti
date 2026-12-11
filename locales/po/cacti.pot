@@ -19094,10 +19094,6 @@ msgid "UDP Ping Success (%s ms)"
 msgstr ""
 
 #: lib/ping.php
-msgid "IPv6 support appears to be missing!"
-msgstr ""
-
-#: lib/ping.php
 #, php-format
 msgid "TCP Ping Success Connection Refused (%s ms)"
 msgstr ""
