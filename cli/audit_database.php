@@ -624,11 +624,10 @@ function report_audit_results(bool $output = true) : array {
 									}
 								}
 
-								// work around MariaDB compatibility issue
-								$c[$col]     = ! $c[$col] ?: str_replace('current_timestamp()', 'CURRENT_TIMESTAMP', $c[$col]);
-								$c[$col]     = ! $c[$col] ?: str_replace('on update', 'ON UPDATE', $c[$col]);
-								$dbc[$dbcol] = ! $dbc[$dbcol] ?: str_replace('current_timestamp()', 'CURRENT_TIMESTAMP', $dbc[$dbcol]);
-								$dbc[$dbcol] = ! $dbc[$dbcol] ?: str_replace('on update', 'ON UPDATE', $dbc[$dbcol]);
+								// work around MariaDB compatibility issue, keeping an empty, '0' or
+								// NULL value as stored rather than collapsing it to true, then '1'
+								$c[$col]     = str_replace(['current_timestamp()', 'on update'], ['CURRENT_TIMESTAMP', 'ON UPDATE'], (string) $c[$col]);
+								$dbc[$dbcol] = str_replace(['current_timestamp()', 'on update'], ['CURRENT_TIMESTAMP', 'ON UPDATE'], (string) $dbc[$dbcol]);
 
 								// work around MySQL 8.x simplified int columns
 								if (str_contains($dbc[$dbcol], 'int(')) {

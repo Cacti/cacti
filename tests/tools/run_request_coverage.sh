@@ -273,6 +273,8 @@ run_php_probe include/vendor/bin/pest '^(lib/(api_device|poller|utility)\.php|te
 	--configuration=tests/phpunit.xml tests/Unit/DataCollection/Poller/RemoteRrdNextStepReplicationTest.php
 run_php_probe include/vendor/bin/pest '^(cli/copy_user\.php|tests/Unit/Security/Auth/CopyUserCliPasswordTest\.php)$' \
 	--configuration=tests/phpunit.xml tests/Unit/Security/Auth/CopyUserCliPasswordTest.php
+run_php_probe include/vendor/bin/pest '^(cli/audit_database\.php|tests/Unit/Database/AuditColumnDefaultCompareTest\.php)$' \
+	--configuration=tests/phpunit.xml tests/Unit/Database/AuditColumnDefaultCompareTest.php
 run_php_probe tests/fixtures/Core/AuthPermissionScopeMatrix.php '^(lib/auth\.php|lib/Auth/LdapLoginProvider\.php|tests/fixtures/Core/AuthPermissionScopeMatrix\.php)$'
 
 basic_auth_logout_files='^(logout\.php|lib/(auth|functions)\.php|tests/fixtures/Core/BasicAuthLogoutProbe\.php)$'
