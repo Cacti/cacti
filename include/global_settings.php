@@ -1667,7 +1667,7 @@ $settings['poller'] = [
 			fn (): Assert\Choice => new Assert\Choice(
 				choices: array_merge(
 					array_keys($GLOBALS['poller_intervals']),
-					array_map('strval', array_keys($GLOBALS['poller_intervals']))
+					array_map(strval(...), array_keys($GLOBALS['poller_intervals']))
 				),
 				message: __('is not a valid choice.')
 			),
@@ -1684,7 +1684,7 @@ $settings['poller'] = [
 			fn (): Assert\Choice => new Assert\Choice(
 				choices: array_merge(
 					array_keys($GLOBALS['cron_intervals']),
-					array_map('strval', array_keys($GLOBALS['cron_intervals']))
+					array_map(strval(...), array_keys($GLOBALS['cron_intervals']))
 				),
 				message: __('is not a valid choice.')
 			),

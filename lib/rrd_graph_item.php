@@ -46,7 +46,7 @@
 function rrd_graph_item_alpha(mixed $alpha) : string {
 	$alpha = trim((string) $alpha);
 
-	return (strlen($alpha) == 2 && ctype_xdigit($alpha)) ? $alpha : '';
+	return (strlen($alpha) === 2 && ctype_xdigit($alpha)) ? $alpha : '';
 }
 
 /**

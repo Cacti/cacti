@@ -51,7 +51,7 @@ function get_rrdfiles(int $thread_id = 1, int $max_threads = 1) : array {
 		GROUP BY dtd.local_data_id',
 		[CACTI_PATH_RRA]);
 
-	if ($max_threads == 1) {
+	if ($max_threads === 1) {
 		$newrows[0] = $rows;
 
 		return $rows;
@@ -273,7 +273,7 @@ function do_rrdcheck(int $thread_id = 1) : void {
 				}
 
 				$cacti_ds = rrdtool_function_info_from_ds($local_data_id);
-				$cacti_ds = isset($cacti_ds['ds']) ? $cacti_ds['ds'] : [];
+				$cacti_ds = $cacti_ds['ds'] ?? [];
 
 				foreach (rrdcheck_ds_findings($data_sources, $rrd_info, $cacti_ds, $file) as $finding) {
 					$suffix = $finding['spec'] !== '' ? '  ' . rrdcheck_tune_rrdfile($file, $finding['spec'], $local_data_id, $use_proxy, $pipes) . '.' : '';
@@ -635,7 +635,7 @@ function rrdcheck_tune_rrdfile(string $file, string $spec, int $local_data_id, b
 		$failed = ($output === false || trim((string) $output) !== '');
 	} else {
 		$output = rrdcheck_rrdtool_execute(['tune', $file, $spec], $pipes);
-		$failed = ($output === null || $output === false || strpos((string) $output, 'ERROR') !== false || strpos((string) $output, 'OK') === false);
+		$failed = ($output === null || $output === false || str_contains((string) $output, 'ERROR') || !str_contains((string) $output, 'OK'));
 	}
 
 	if ($failed) {
@@ -991,7 +991,7 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
 		$command = (string) array_shift($args);
 
 		if (cacti_sizeof($args)) {
-			$command .= ' ' . implode(' ', array_map('cacti_escapeshellarg', $args));
+			$command .= ' ' . implode(' ', array_map(cacti_escapeshellarg(...), $args));
 		}
 	}
 
@@ -1022,7 +1022,7 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
 		$broken = true;
 	}
 
-	if ($stdout != '') {
+	if ($stdout !== '') {
 		return $stdout;
 	}
 

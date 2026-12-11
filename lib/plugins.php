@@ -24,9 +24,8 @@
 
 function do_hook(string $name) : array {
 	$data = func_get_args();
-	$data = api_plugin_hook($name, $data);
 
-	return $data;
+	return api_plugin_hook($name, $data);
 }
 
 function do_hook_function(string $name, mixed $parm = null) : mixed {
@@ -318,7 +317,7 @@ function api_plugin_get_dependencies(string $plugin) : mixed {
 		$info = parse_ini_file($file, true);
 
 		if (isset($info['info']['requires']) && trim($info['info']['requires']) != '') {
-			$parts = array_map('trim', explode(' ', $info['info']['requires']));
+			$parts = array_map(trim(...), explode(' ', $info['info']['requires']));
 
 			foreach ($parts as $p) {
 				$vparts = explode(':', $p);
@@ -371,7 +370,7 @@ function api_plugin_installed(string $plugin) : bool {
 function api_plugin_remote_capabilities(string $plugin) : mixed {
 	global $info_data;
 
-	if ($plugin == 'internal') {
+	if ($plugin === 'internal') {
 		return 'online_view:1 online_mgmt:1 offline_view:1 offline_mgmt:1 remote_collect:1';
 	}
 
@@ -1321,7 +1320,7 @@ function api_plugin_register_hook(string $plugin, string $hook, string $function
 			VALUES (?, ?, ?, ?, ?)',
 			[$plugin, $hook, $function, $file, $status]);
 	} else {
-		if ($enable == true) {
+		if ($enable === true) {
 			$status = 1;
 		}
 
@@ -1415,7 +1414,7 @@ function api_plugin_register_realm(string $plugin, string $file, string $display
 	$sql_where = '(';
 
 	foreach ($files as $tfile) {
-		$sql_where .= ($sql_where != '(' ? ' OR ' : '') .
+		$sql_where .= ($sql_where !== '(' ? ' OR ' : '') .
 			' (file = ? OR file LIKE ? ESCAPE \'!\' OR file LIKE ? ESCAPE \'!\' OR file LIKE ? ESCAPE \'!\')';
 		$literal = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $tfile);
 		array_push($params, $tfile, $literal . ',%', '%,' . $literal . ',%', '%,' . $literal);
@@ -1569,7 +1568,7 @@ function api_plugin_user_realm_auth(string $filename = '') : bool {
 	global $user_auth_realm_filenames;
 	// list all realms that this user has access to
 
-	if ($filename != '' && isset($user_auth_realm_filenames[basename($filename)])) {
+	if ($filename !== '' && isset($user_auth_realm_filenames[basename($filename)])) {
 		$realm_id = (int) $user_auth_realm_filenames[basename($filename)];
 
 		if (api_plugin_realm_is_disabled($realm_id)) {
@@ -1675,7 +1674,7 @@ function api_plugin_archive_remove(string $plugin, string $id) : void {
 }
 
 function api_plugin_archive_restore(string $plugin, string $id, string $type = 'archive') : bool {
-	if ($type == 'archive') {
+	if ($type === 'archive') {
 		$archive = db_fetch_cell_prepared('SELECT archive
 			FROM plugin_archive
 			WHERE plugin = ?
@@ -1720,7 +1719,7 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 			// create directory if required
 			if (!is_dir($restore_path)) {
 				if (!mkdir($restore_path, 0755, true)) {
-					if ($type == 'archive') {
+					if ($type === 'archive') {
 						raise_message('restore_failed', __('Restore failed!  The Plugin \'%s\' archive Restore failed.  Unable to create directory \'%s\'.', $plugin, $restore_path), MESSAGE_LEVEL_ERROR);
 					} else {
 						raise_message('restore_failed', __('Restore failed!  The available Plugin \'%s\' Load failed.  Unable to create directory \'%s\'.', $plugin, $restore_path), MESSAGE_LEVEL_ERROR);
@@ -1744,7 +1743,7 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 				 * an example from the resulting array:
 				 * [CHANGELOG.md] => /Cacti-plugin_cycle-e941f17/CHANGELOG.md
 				 */
-				if ($type != 'archive') {
+				if ($type !== 'archive') {
 					$pfile    = str_replace($pharfile, '', $file->getPathname());
 					$tfile    = ltrim($pfile, '/');
 					$paths    = explode('/', $tfile);
@@ -1832,7 +1831,7 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 
 					if (basename($rfile) != $rfile) {
 						if (!is_dir(dirname($rfile)) && !mkdir(dirname($rfile), 0755, true)) {
-							if ($type == 'archive') {
+							if ($type === 'archive') {
 								raise_message('restore_failed', __('Restore failed!  The archived Plugin \'%s\' Restore failed. Unable to create directory %s', $plugin, dirname($basefile)), MESSAGE_LEVEL_INFO);
 							} else {
 								raise_message('restore_failed', __('Load failed!  The available Plugin \'%s\' Load failed. Unable to create directory %s', $plugin, dirname($basefile)), MESSAGE_LEVEL_INFO);
@@ -1854,7 +1853,7 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 			// remove the archive file
 			unlink($tmpfile);
 
-			if ($type == 'archive') {
+			if ($type === 'archive') {
 				raise_message('archive_restored', __('Restore succeeded!  The archived Plugin \'%s\' Restore succeeded.', $plugin), MESSAGE_LEVEL_INFO);
 
 				db_execute_prepared('UPDATE plugin_config
@@ -1864,7 +1863,7 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 			} else {
 				raise_message('archive_restored', __('Load succeeded!  The available Plugin \'%s\' Load succeeded.', $plugin), MESSAGE_LEVEL_INFO);
 
-				if ($id == 'develop') {
+				if ($id === 'develop') {
 					db_execute_prepared('UPDATE plugin_config
 						SET last_updated = NOW()
 						WHERE directory = ?',
@@ -1879,7 +1878,7 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 
 			return true;
 		} else {
-			if ($type == 'archive') {
+			if ($type === 'archive') {
 				raise_message('archive_failed', __('Restore failed!  The archived Plugin \'%s\' Restore failed.  Check the cacti.log for warnings.', $plugin), MESSAGE_LEVEL_ERROR);
 			} else {
 				raise_message('archive_failed', __('Load failed!  The available Plugin \'%s\' Load failed.  Check the cacti.log for warnings.', $plugin), MESSAGE_LEVEL_ERROR);
@@ -1888,7 +1887,7 @@ function api_plugin_archive_restore(string $plugin, string $id, string $type = '
 			return false;
 		}
 	} else {
-		if ($type == 'archive') {
+		if ($type === 'archive') {
 			raise_message('plugin_archive_not_found', __('Restore failed!  Unable to locate the archive record for Plugin \'%s\' in the database.', $plugin), MESSAGE_LEVEL_ERROR);
 		} else {
 			raise_message('plugin_archive_not_found', __('Load failed!  Unable to locate the available record for Plugin \'%s\' in the database.', $plugin), MESSAGE_LEVEL_ERROR);
@@ -2030,12 +2029,12 @@ function plugin_valid_version_range(string $range_string, string $compare_versio
 }
 
 function plugin_valid_dependencies(string $required) : bool {
-	if ($required == '') {
+	if ($required === '') {
 		return true;
 	}
 
 	if (str_contains($required, ' ')) {
-		$requires = array_map('trim', explode(' ', $required));
+		$requires = array_map(trim(...), explode(' ', $required));
 	} else {
 		$requires[] = $required;
 	}
@@ -2065,7 +2064,7 @@ function plugin_valid_dependencies(string $required) : bool {
 function plugin_load_info_defaults(string $file, mixed $info, array $defaults = []) : mixed {
 	$result = $info;
 
-	if ($file != '') {
+	if ($file !== '') {
 		$dir = basename(dirname($file));
 	} else {
 		$dir = 'unknown';
@@ -2570,9 +2569,9 @@ function plugin_make_github_request(string $url, string $type = 'json') : mixed 
 		$headers  = [];
 		$header[] = 'X-GitHub-Api-Version: 2022-11-28';
 
-		if ($type == 'json') {
+		if ($type === 'json') {
 			$headers[] = 'Content-Type: application/json';
-		} elseif ($type == 'file') {
+		} elseif ($type === 'file') {
 			$file = sys_get_temp_dir() . '/curlfile.output.' . random_int(0, mt_getrandmax()) . '.tgz';
 
 			$fh = fopen($file, 'w');
@@ -2608,15 +2607,15 @@ function plugin_make_github_request(string $url, string $type = 'json') : mixed 
 		}
 
 		if ($errno == 0) {
-			if ($type == 'json') {
+			if ($type === 'json') {
 				return json_decode((string) $data, true);
 			}
 
-			if ($type == 'raw') {
+			if ($type === 'raw') {
 				return $data;
 			}
 
-			if ($type == 'file' && $file != '' && $fh !== false) {
+			if ($type === 'file' && $file != '' && $fh !== false) {
 				fclose($fh);
 
 				$data = file_get_contents($file);

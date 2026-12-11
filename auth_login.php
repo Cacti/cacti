@@ -200,7 +200,7 @@ if ($throttled || $malformed) {
 		$user_enabled = true;
 
 		if (!$guest_user && isset($user['enabled'])) {
-			$user_enabled = ($user['enabled'] == 'on' ? true : false);
+			$user_enabled = ($user['enabled'] == 'on');
 		}
 
 		// check if the user is enabled

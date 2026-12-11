@@ -975,7 +975,7 @@ class CactiTableFilter {
 					continue;
 				}
 
-				$sep   = (strpos($url, '?') !== false) ? '&' : '?';
+				$sep   = (str_contains($url, '?')) ? '&' : '?';
 				$nav   = $url . $sep . 'filter_layout=' . $layout['id'];
 				$label = $layout['name'] . ($layout['user_id'] == 0 ? ' (' . __('Global') . ')' : '');
 
@@ -1099,10 +1099,10 @@ class CactiTableFilter {
 							break;
 						case 'filter_checkbox':
 							if ($this->dynamic && !$this->use_modern_filter()) {
-								$clickChain .= ($clickChain != '' ? ', ' : '') . '#' . $field_name;
+								$clickChain .= ($clickChain !== '' ? ', ' : '') . '#' . $field_name;
 							}
 
-							$applyFilter .= ' + ' . cacti_js_encode(($filterLength == 0 ? '' : '&') . $field_name . '=') . " + $('#" . $field_name . "').is(':checked')";
+							$applyFilter .= ' + ' . cacti_js_encode(($filterLength === 0 ? '' : '&') . $field_name . '=') . " + $('#" . $field_name . "').is(':checked')";
 							$filterLength++;
 
 							break;
@@ -1152,22 +1152,21 @@ class CactiTableFilter {
 							if ($field_array['method'] != 'textbox' && $this->dynamic) {
 								if (!isset($field_array['dynamic']) || $field_array['dynamic'] === true) {
 									if (!$this->use_modern_filter() || $this->field_is_bar($field_name, $field_array) || !empty($field_array['bar'])) {
-										$changeChain .= ($changeChain != '' ? ', ' : '') . '#' . $field_name;
+										$changeChain .= ($changeChain !== '' ? ', ' : '') . '#' . $field_name;
 									}
 								}
 							}
 
 							// A field value becomes one query parameter, so it is encoded as a URL component.
 							if ($field_name != 'rfilter' || ($field_array['filter'] ?? null) === FILTER_UNSAFE_RAW) {
-								$applyFilter .= ' + ' . cacti_js_encode(($filterLength == 0 ? '' : '&') . $field_name . '=') . " + encodeURIComponent($('#" . $field_name . "').val())";
+								$applyFilter .= ' + ' . cacti_js_encode(($filterLength === 0 ? '' : '&') . $field_name . '=') . " + encodeURIComponent($('#" . $field_name . "').val())";
 							} else {
-								$applyFilter .= ' + ' . cacti_js_encode(($filterLength == 0 ? '' : '&') . $field_name . '=') . " + base64_encode($('#" . $field_name . "').val())";
+								$applyFilter .= ' + ' . cacti_js_encode(($filterLength === 0 ? '' : '&') . $field_name . '=') . " + base64_encode($('#" . $field_name . "').val())";
 							}
 							$filterLength++;
 
 							break;
 						case 'submit':
-							break;
 						default:
 							break;
 					}
@@ -1193,7 +1192,7 @@ class CactiTableFilter {
 			$refreshMSeconds = grv('refresh') * 1000;
 		}
 
-		if ($clickChain != '') {
+		if ($clickChain !== '') {
 			$clickReady = "$('" . $clickChain . "').click(function() {\n\t\t\t\t" .
 				"$changeFunction;\n\t\t\t" .
 			'});' . PHP_EOL;
@@ -1201,7 +1200,7 @@ class CactiTableFilter {
 			$clickReady = '';
 		}
 
-		if ($changeChain != '') {
+		if ($changeChain !== '') {
 			$changeReady = "$('" . $changeChain . "').change(function() {\n\t\t\t\t" .
 				"$changeFunction;\n\t\t\t" .
 			'});' . PHP_EOL;
@@ -1916,7 +1915,7 @@ function filter_layouts_handle_request() : void {
 			} else {
 				$document = filter_layouts_decode($row['data']);
 				$nav      = $document !== false ? filter_layouts_document_url($document) : '';
-				$sep      = (strpos($nav, '?') !== false) ? '&' : '?';
+				$sep      = (str_contains($nav, '?')) ? '&' : '?';
 
 				$result = [
 					'ok'   => true,

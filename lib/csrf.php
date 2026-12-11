@@ -233,13 +233,13 @@ final class CactiCsrfGuard {
 	 * @return bool True when the token is a live pre-upgrade token.
 	 */
 	private function validateLegacyHmac(string $value) : bool {
-		if ($this->legacySecret === '' || strpos($value, 'sid:') !== 0) {
+		if ($this->legacySecret === '' || !str_starts_with($value, 'sid:')) {
 			return false;
 		}
 
 		$body = substr($value, 4);
 
-		if (strpos($body, ',') === false) {
+		if (!str_contains($body, ',')) {
 			return false;
 		}
 
