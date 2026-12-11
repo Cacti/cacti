@@ -13,10 +13,12 @@
 */
 
 /*
- * ReportIt's reports on the Reports page: the list sorts by the column names
- * every list selects, which a combined list can order by, and the bulk
- * actions reach ReportIt only while the plugin is enabled and only for the
- * reports the user may act on, with the page's name format for copies.
+ * ReportIt's reports on the Reports page go by ReportIt's own realms: every
+ * user's with Manage Reports, the user's own with Create Reports, none
+ * without either, whatever the user's Reports Administration.  The list sorts
+ * by the column names every list selects, which a combined list can order by,
+ * and the bulk actions reach ReportIt only while the plugin is enabled, with
+ * the page's name format for copies.
  */
 
 namespace CactiReportsReportitReview {
@@ -54,6 +56,12 @@ namespace CactiReportsReportitReview {
 	function db_table_exists($table) {
 		return true;
 	}
+	function db_column_exists($table, $column) {
+		return true;
+	}
+	function is_realm_allowed($realm) {
+		return in_array($realm, $GLOBALS['reportit_realms'], true);
+	}
 	function db_fetch_cell_prepared($sql, $params = []) {
 		return $GLOBALS['reportit_owners'][(int) $params[0]] ?? false;
 	}
@@ -76,7 +84,10 @@ namespace CactiReportsListReview {
 		return $GLOBALS['reports_list_admin'];
 	}
 	function reports_reportit_available() {
-		return $GLOBALS['reports_list_reportit'];
+		return $GLOBALS['reports_list_access'] !== '';
+	}
+	function reports_reportit_access() {
+		return $GLOBALS['reports_list_access'];
 	}
 	function cacti_validate_sort_column(string $column, array $allowed, string $default = '') : string {
 		return in_array($column, $allowed, true) ? $column : $default;
@@ -133,26 +144,36 @@ namespace {
 		}
 	}
 
-	foreach (['reports_reportit_available', 'reports_sort_column', 'reports_form_actions'] as $function) {
+	// ReportIt's realms, as its config_arrays hook defines them
+	if (!defined('REPORTIT_USER_OWNER')) {
+		define('REPORTIT_USER_OWNER', 1102);
+	}
+
+	if (!defined('REPORTIT_USER_ADMIN')) {
+		define('REPORTIT_USER_ADMIN', 1103);
+	}
+
+	foreach (['reports_reportit_access', 'reports_reportit_available', 'reports_sort_column', 'reports_form_actions'] as $function) {
 		cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html_reports.php', $function, 'CactiReportsReportitReview');
 	}
 
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/reports.php', 'reports_unserialize_selected_items', 'CactiReportsReportitReview');
 
-	foreach (['reports_sort_column', 'reports'] as $function) {
+	foreach (['reports_owner_filter', 'reports_sort_column', 'reports'] as $function) {
 		cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html_reports.php', $function, 'CactiReportsListReview');
 	}
 
 	/**
-	 * The queries the Reports page runs for a request, as a reports admin or
-	 * as user 7, with or without ReportIt.
+	 * The queries the Reports page runs for a request, as user 7, a reports
+	 * admin or not, with ReportIt's Manage Reports ('admin') or Create Reports
+	 * ('owner') realm, or without ReportIt ('').
 	 */
-	function reports_list_queries(bool $admin, bool $reportit, array $request) : array {
+	function reports_list_queries(bool $admin, string $access, array $request) : array {
 		$saved = $_SESSION ?? [];
 
 		$_SESSION[SESS_USER_ID]           = 7;
 		$GLOBALS['reports_list_admin']    = $admin;
-		$GLOBALS['reports_list_reportit'] = $reportit;
+		$GLOBALS['reports_list_access']   = $access;
 		$GLOBALS['reports_list_sql']      = [];
 		$GLOBALS['reports_list_request']  = $request + ['filter' => '', 'status' => '-1', 'rows' => '-1', 'page' => 1, 'sort_direction' => 'ASC'];
 
@@ -187,11 +208,12 @@ namespace {
 		}
 	}
 
-	function reportit_review_actions(bool $admin, bool $enabled, int $action, array $items) : array {
+	function reportit_review_actions(string $access, bool $admin, bool $enabled, int $action, array $items) : array {
 		$saved = $_SESSION ?? [];
 
 		$_SESSION[SESS_USER_ID]      = 1;
 		$GLOBALS['reportit_admin']   = $admin;
+		$GLOBALS['reportit_realms']  = ['admin' => [REPORTIT_USER_ADMIN], 'owner' => [REPORTIT_USER_OWNER], '' => []][$access];
 		$GLOBALS['reportit_enabled'] = $enabled;
 		$GLOBALS['reportit_calls']   = [];
 		$GLOBALS['reportit_owners']  = [21 => 1, 22 => 2];
@@ -228,26 +250,43 @@ namespace {
 		'unknown'      => ['report.id; DROP TABLE reports', 'name'],
 	]);
 
-	test('actions reach ReportIt only for the reports the user may act on', function (bool $admin, bool $enabled, int $action, array $calls) {
-		expect(reportit_review_actions($admin, $enabled, $action, ['reportit_21', 'reportit_22', 'reportit_0', 'bogus_21']))->toBe($calls);
+	test('actions reach ReportIt only for the reports the user may act on', function (string $access, bool $admin, bool $enabled, int $action, array $calls) {
+		expect(reportit_review_actions($access, $admin, $enabled, $action, ['reportit_21', 'reportit_22', 'reportit_0', 'bogus_21']))->toBe($calls);
 	})->with([
-		'duplicate'            => [false, true, REPORTS_DUPLICATE, ['duplicate 21 <report_title> (copy)']],
-		'delete'               => [false, true, REPORTS_DELETE, ['delete 21']],
-		'admin take ownership' => [true, true, REPORTS_OWN, ['own 21 1', 'own 22 1']],
-		'plugin disabled'      => [true, false, REPORTS_DELETE, []],
+		'duplicate'                              => ['owner', false, true, REPORTS_DUPLICATE, ['duplicate 21 <report_title> (copy)']],
+		'delete'                                 => ['owner', false, true, REPORTS_DELETE, ['delete 21']],
+		'take ownership'                         => ['owner', false, true, REPORTS_OWN, []],
+		'reports admin with Create Reports'      => ['owner', true, true, REPORTS_DELETE, ['delete 21']],
+		'reports admin take ownership'           => ['owner', true, true, REPORTS_OWN, []],
+		'reports admin without a ReportIt realm' => ['', true, true, REPORTS_DELETE, []],
+		'ReportIt admin take ownership'          => ['admin', false, true, REPORTS_OWN, ['own 21 1', 'own 22 1']],
+		'plugin disabled'                        => ['admin', true, false, REPORTS_DELETE, []],
 	]);
 
 	test('the combined list orders the union by a column it selects', function () {
-		[$count, $list] = reports_list_queries(true, true, ['report_type' => '-1', 'sort_column' => 'report.full_name']);
+		[$count, $list] = reports_list_queries(true, 'admin', ['report_type' => '-1', 'sort_column' => 'report.full_name']);
 
 		expect($count)->toContain('UNION ALL')
 			->and($list)->toContain('UNION ALL')
-			->and($list)->toMatch('/ORDER BY full_name ASC LIMIT 0,30$/')
+			->and($list)->toMatch('/ORDER BY full_name ASC, type, id LIMIT 0,30$/')
 			->and($list)->not->toMatch('/ORDER BY report\\./');
 	});
 
+	test('a reports admin sees only their own ReportIt reports without Manage Reports', function () {
+		[$count, $list] = reports_list_queries(true, 'owner', ['report_type' => '-1', 'sort_column' => 'name']);
+
+		foreach ([$count, $list] as $sql) {
+			[$classic, $reportit] = explode('UNION ALL', $sql);
+
+			expect($classic)->toContain('LEFT JOIN user_auth AS ua')
+				->and($classic)->not->toContain('ua.id=7')
+				->and($reportit)->toContain('INNER JOIN user_auth AS ua')
+				->and($reportit)->toContain('ua.id=7');
+		}
+	});
+
 	test("a user's list is filtered on the joined owner", function (string $type) {
-		$queries = reports_list_queries(false, true, ['report_type' => $type, 'sort_column' => 'report.name']);
+		$queries = reports_list_queries(false, 'owner', ['report_type' => $type, 'sort_column' => 'report.name']);
 
 		expect($queries)->toHaveCount(2);
 
@@ -258,8 +297,8 @@ namespace {
 		}
 	})->with(['all' => '-1', 'classic' => 'reports', 'reportit' => 'reportit']);
 
-	test('the ReportIt list is empty while the plugin is disabled', function () {
-		expect(reports_list_queries(true, false, ['report_type' => 'reportit']))->toBe([])
-			->and(reports_list_queries(true, false, ['report_type' => '-1']))->each->not->toContain('plugin_reportit_reports');
+	test('the ReportIt list is empty without the plugin or a ReportIt realm', function () {
+		expect(reports_list_queries(true, '', ['report_type' => 'reportit']))->toBe([])
+			->and(reports_list_queries(true, '', ['report_type' => '-1']))->each->not->toContain('plugin_reportit_reports');
 	});
 }
