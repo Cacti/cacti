@@ -127,6 +127,16 @@ test('a correct password signs in and clears the account count, as it clears the
 		->and($r['account_counted'])->toBeFalse();
 });
 
+test('a first-time directory user created from the template account clears the per-name count and the new account\'s count', function () {
+	$r = login_throttle_probe('login-provider-template');
+
+	expect($r['redirected'])->toBeTrue()
+		->and($r['template_created'])->toBe(['alice', 1001])
+		->and($r['session_user'])->toBe(8)
+		->and($r['directory_name_counted'])->toBeFalse()
+		->and($r['signed_in_counted'])->toBeNull();
+});
+
 test('a provider that signs a name in as another account clears that account\'s count and leaves the typed name\'s account count alone', function () {
 	$r = login_throttle_probe('login-provider-alias');
 

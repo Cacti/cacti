@@ -19,10 +19,11 @@
  * "-throttled" mode uses up the account count before the page runs.
  *
  *   login-throttled | login-success | login-wrong | login-malformed | login-resolved
- *   | login-basic | reset-throttled | reset-allowed
+ *   | login-basic | login-provider-template | reset-throttled | reset-allowed
  *
  * login-resolved fills the count of failures already resolved to alice's
- * account before the page runs.
+ * account before the page runs. login-provider-template signs in a directory
+ * user who has no Cacti account yet, so one is created from the template.
  *       [client address] [password] [memory|database] [account name] [readonly]
  *
  * With "database" the counts live in the rate_limiter_state table of the
@@ -35,7 +36,7 @@ namespace Cacti\Auth {
 		public function authenticate(string $username, string $password) : object {
 			$GLOBALS['credential_checks']++;
 
-			return (object) ['user' => $password === 'secret' ? $GLOBALS['account'] : []];
+			return (object) ['success' => $password === 'secret', 'user' => $password === 'secret' ? $GLOBALS['account'] : []];
 		}
 	}
 
@@ -76,13 +77,15 @@ namespace {
 		'login-wrong', 'login-held-wrong'                                                                                                             => ['action' => 'login', 'login_password' => 'wrong', 'realm' => 0],
 		'login-held-empty'                                                                                                                            => ['action' => 'login', 'login_password' => '', 'realm' => 0],
 		'login-provider-wrong', 'login-held-provider-wrong', 'login-provider-alias'                                                                   => ['action' => 'login', 'login_password' => 'wrong', 'realm' => 1001],
+		'login-provider-template'                                                                                                                     => ['action' => 'login', 'login_password' => 'secret', 'realm' => 1001],
 		'login-dropdown-local'                                                                                                                        => ['action' => 'login', 'login_password' => 'wrong', 'realm' => 1],
 		'login-dropdown-unknown'                                                                                                                      => ['action' => 'login', 'login_password' => 'secret', 'realm' => 2],
 		'login-basic'                                                                                                                                 => ['realm' => 0],
 		default                                                                                                                                       => ['action' => 'resetrequest', 'identity' => 'alice'],
 	};
 	// alice's user_auth rows by realm: one local, one under Login Provider 1001.
-	$accounts                   = ['alice' => [0 => 7, 1001 => 7]];
+	// The template mode has no directory row yet: the template creates it.
+	$accounts                   = ['alice' => $mode === 'login-provider-template' ? [0 => 7] : [0 => 7, 1001 => 7]];
 	$_SESSION                   = [];
 	$_SERVER['HTTP_USER_AGENT'] = 'Probe';
 
@@ -156,7 +159,13 @@ namespace {
 		return is_array($value) ? count($value) : 0;
 	}
 	function get_template_account($username = '') {
-		return 0;
+		return $GLOBALS['mode'] === 'login-provider-template' ? 5 : 0;
+	}
+	// The account created from the template for a first-time directory user.
+	function auth_login_create_user_from_template($username, $realm) {
+		$GLOBALS['template_created'] = [$username, $realm];
+
+		return ['id' => 8] + $GLOBALS['account'];
 	}
 	// A guest account is configured; a throttled attempt must not fall back to it.
 	function get_guest_account() {
@@ -192,8 +201,13 @@ namespace {
 		return [0 => ['name' => 'Local'], 1001 => ['name' => 'Directory']];
 	}
 	// The provider signs "alice" in as another account (an alias such as a UPN).
+	// In the template mode the directory accepts her, but Cacti has no account.
 	function login_providers_login_process($username) {
 		$GLOBALS['credential_checks']++;
+
+		if ($GLOBALS['mode'] === 'login-provider-template') {
+			$GLOBALS['realm'] = 1001;
+		}
 
 		return $GLOBALS['mode'] === 'login-provider-alias' ? ['id' => 8] + $GLOBALS['account'] : [];
 	}
@@ -248,6 +262,17 @@ namespace {
 		}
 	}
 
+	// Earlier failures from this address under the typed name, and against
+	// the account id that the template will hand out.
+	if ($mode === 'login-provider-template') {
+		for ($failure = 1; $failure <= 3; $failure++) {
+			auth_throttle_attempt('login', 'alice', 'domain');
+			auth_throttle_resolved_limiter('login', 8, auth_throttle_storage())->attempt();
+		}
+
+		$log = [];
+	}
+
 	if (str_ends_with($mode, 'throttled') && !$shared) {
 		auth_throttle_attempt($page === 'auth_login.php' ? 'login' : 'reset', 'alice', 'local');
 		$log = [];
@@ -258,28 +283,32 @@ namespace {
 
 		try {
 			$counted  = auth_throttle_storage()->fetch('auth_' . $action . '_account:' . auth_throttle_address($GLOBALS['client']) . "\0" . auth_throttle_identity('alice', 'local')) !== null;
+			$named    = auth_throttle_storage()->fetch('auth_' . $action . '_account:' . auth_throttle_address($GLOBALS['client']) . "\0" . auth_throttle_identity('alice', 'domain')) !== null;
 			$resolved = auth_throttle_storage()->fetch('auth_login_resolved:' . auth_throttle_address($GLOBALS['client']) . "\0id:7")?->toArray()['counts'];
 			$signedIn = auth_throttle_storage()->fetch('auth_login_resolved:' . auth_throttle_address($GLOBALS['client']) . "\0id:8")?->toArray()['counts'];
 		} catch (\Cacti\RateLimiter\Exception\StorageException) {
 			$counted  = null;
+			$named    = null;
 			$resolved = null;
 			$signedIn = null;
 		}
 
 		print json_encode([
-			'error'             => $GLOBALS['error'] ?? null,
-			'error_msg'         => $GLOBALS['error_msg'] ?? null,
-			'message'           => $GLOBALS['errorMessage'] ?? null,
-			'credential_checks' => $GLOBALS['credential_checks'],
-			'lookups'           => $GLOBALS['lookups'],
-			'hash_checks'       => $GLOBALS['hash_checks'] ?? [],
-			'stored_hash_query' => $GLOBALS['stored_hash_query'] ?? '',
-			'resolved_counted'  => $resolved,
-			'signed_in_counted' => $signedIn,
-			'redirected'        => $GLOBALS['redirected'],
-			'session_user'      => $_SESSION[SESS_USER_ID] ?? null,
-			'account_counted'   => $counted,
-			'log'               => $GLOBALS['log'],
+			'error'                  => $GLOBALS['error'] ?? null,
+			'error_msg'              => $GLOBALS['error_msg'] ?? null,
+			'message'                => $GLOBALS['errorMessage'] ?? null,
+			'credential_checks'      => $GLOBALS['credential_checks'],
+			'lookups'                => $GLOBALS['lookups'],
+			'hash_checks'            => $GLOBALS['hash_checks'] ?? [],
+			'stored_hash_query'      => $GLOBALS['stored_hash_query'] ?? '',
+			'resolved_counted'       => $resolved,
+			'signed_in_counted'      => $signedIn,
+			'redirected'             => $GLOBALS['redirected'],
+			'session_user'           => $_SESSION[SESS_USER_ID] ?? null,
+			'account_counted'        => $counted,
+			'directory_name_counted' => $named,
+			'template_created'       => $GLOBALS['template_created'] ?? null,
+			'log'                    => $GLOBALS['log'],
 		], JSON_THROW_ON_ERROR) . "\n";
 	});
 
