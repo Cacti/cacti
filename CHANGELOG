@@ -5,6 +5,7 @@ Cacti CHANGELOG
 -security#8158: Harden - Reject SHA-1 signatures across every package import path
 -security#8158: Harden - Confine automation sorting and pagination before SQL and HTML rendering
 -security#8158: Harden - Replace sibling password-reset links and revoke authentication state after reset
+-issue: Fix the Reports page with the ReportIt plugin: sort the combined list, filter a user's own reports and the Report Type, show only the notifications in use, name ReportIt copies, and leave ReportIt's reports alone while the plugin is disabled
 -issue#8756: Guard db_fetch_row results before reading offsets, remove dead comparisons flagged by PHPStan 2.3.6, and regenerate the PHPStan baseline so develop CI passes again
 -issue#8689: Register the database session save handler as a SessionHandlerInterface object to resolve the PHP 8.4 deprecation of individual session_set_save_handler() callbacks
 -issue#8641: Present the Details and Time View graph pages' drilldown actions through the three-bar menu, and fix the "unsupported pseudo: hover" console error when the graph area reloads

@@ -438,9 +438,13 @@ function reports_form_actions() : void {
 
 	$current_user_id = (int) $_SESSION[SESS_USER_ID];
 	$reports_admin   = is_reports_admin();
-	$reportit_exists = db_table_exists('plugin_reportit_reports');
+	$reportit_exists = reports_reportit_available();
 
 	$can_manage_report = static function (string $type, int $report_id) use ($current_user_id, $reports_admin, $reportit_exists) : bool {
+		if ($type === 'reportit' && !$reportit_exists) {
+			return false;
+		}
+
 		if ($reports_admin) {
 			return true;
 		}
@@ -455,7 +459,7 @@ function reports_form_actions() : void {
 			return ((int) $owner_id === $current_user_id);
 		}
 
-		if ($type === 'reportit' && $reportit_exists) {
+		if ($type === 'reportit') {
 			$owner_id = db_fetch_cell_prepared('SELECT user_id
 				FROM plugin_reportit_reports
 				WHERE id = ?',
@@ -520,7 +524,8 @@ function reports_form_actions() : void {
 						duplicate_reports((int) $report_id, gnrv('name_format'));
 					} elseif ($type == 'reportit') {
 						if (function_exists('api_reportit_duplicate_report')) {
-							api_reportit_duplicate_report($report_id);
+							// ReportIt names its copies with <report_title> where this page uses <name>
+							api_reportit_duplicate_report((int) $report_id, str_replace('<name>', '<report_title>', gnrv('name_format')));
 						}
 					}
 				} elseif (gnrv('drp_action') == REPORTS_ENABLE) { // enable
@@ -2177,7 +2182,8 @@ function create_reports_filter() : array {
 				'report_type' => [
 					'method'         => 'drop_array',
 					'friendly_name'  => __('Report Type'),
-					'filter'         => FILTER_VALIDATE_INT,
+					'filter'         => FILTER_VALIDATE_REGEXP,
+					'filter_options' => ['options' => ['regexp' => '/^(-1|reports|reportit)$/']],
 					'default'        => '-1',
 					'pageset'        => true,
 					'array'          => $report_types,
@@ -2244,6 +2250,39 @@ function draw_reports_filter(bool $render = false) : void {
 }
 
 /**
+ * Whether the ReportIt plugin's reports are listed and managed on the Reports
+ * page: the plugin is enabled and its reports table exists.
+ *
+ * @return bool True when ReportIt's reports are available.
+ */
+function reports_reportit_available() : bool {
+	return api_plugin_is_enabled('reportit') && db_table_exists('plugin_reportit_reports');
+}
+
+/**
+ * The column the Reports page sorts by.  Every list selects the same column
+ * names, so they sort by those names, which a combined list can order by.
+ *
+ * @return string The column to sort by.
+ */
+function reports_sort_column() : string {
+	$columns = [
+		'name'                => 'name',
+		'report.name'         => 'name',
+		'type'                => 'type',
+		'report.full_name'    => 'full_name',
+		'sched_type'          => 'sched_type',
+		'report.enabled'      => 'enabled',
+		'next_start'          => 'next_start',
+		'report.last_started' => 'last_started',
+		'report.run_limit'    => 'run_limit',
+		'report.last_runtime' => 'last_runtime',
+	];
+
+	return $columns[cacti_validate_sort_column((string) grv('sort_column'), array_keys($columns), 'name')];
+}
+
+/**
  * Generates and displays the reports page with filtering, sorting, and pagination options.
  */
 function reports() : void {
@@ -2277,13 +2316,15 @@ function reports() : void {
 	if (is_reports_admin()) {
 		$sql_join = 'LEFT JOIN user_auth AS ua ON ua.id = report.user_id';
 	} else {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' user_auth.id=' . $_SESSION[SESS_USER_ID];
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' ua.id=' . (int) $_SESSION[SESS_USER_ID];
 		$sql_join = 'INNER JOIN user_auth AS ua ON ua.id = report.user_id';
 	}
 
+	$sql_order = 'ORDER BY ' . reports_sort_column() . ' ' . (strtoupper((string) grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC');
+
 	$reports_list = [];
 
-	if (db_table_exists('plugin_reportit_reports')) {
+	if (reports_reportit_available()) {
 		if (grv('report_type') == '-1') {
 			$total_rows = db_fetch_cell("SELECT SUM(row_count)
 				FROM (
@@ -2301,18 +2342,18 @@ function reports() : void {
 			$reports_list = db_fetch_assoc("
 				SELECT 'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-				report.from_email, report.from_name, report.email, report.bcc, report.next_start
+				report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
 				FROM reports AS report
 				$sql_join
 				$sql_where
-				UNION
+				UNION ALL
 				SELECT 'reportit' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-				'-' AS from_email, '-' AS from_name, '-' AS email, '-' AS bcc, report.next_start
+				'' AS from_email, '' AS from_name, '' AS email, '' AS bcc, 0 AS notify_list, report.next_start
 				FROM plugin_reportit_reports AS report
 				$sql_join
 				$sql_where
-				ORDER BY " . sanitize_sql_column(grv('sort_column')) . ' ' . (strtoupper(grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
+				$sql_order" .
 				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
 		} elseif (grv('report_type') == 'reports') {
 			$total_rows = db_fetch_cell("SELECT COUNT(report.id)
@@ -2323,11 +2364,11 @@ function reports() : void {
 			$reports_list = db_fetch_assoc("SELECT
 				'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-				report.from_email, report.from_name, report.email, report.bcc, report.next_start
+				report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
 				FROM reports AS report
 				$sql_join
 				$sql_where
-				ORDER BY " . sanitize_sql_column(grv('sort_column')) . ' ' . (strtoupper(grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
+				$sql_order" .
 				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
 		} else {
 			$total_rows = db_fetch_cell("SELECT COUNT(report.id)
@@ -2338,11 +2379,11 @@ function reports() : void {
 			$reports_list = db_fetch_assoc("SELECT
 				'reportit' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-				'-' AS from_email, '-' AS from_name, '-' AS email, '-' AS bcc, report.next_start
+				'' AS from_email, '' AS from_name, '' AS email, '' AS bcc, 0 AS notify_list, report.next_start
 				FROM plugin_reportit_reports AS report
 				$sql_join
 				$sql_where
-				ORDER BY " . sanitize_sql_column(grv('sort_column')) . ' ' . (strtoupper(grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
+				$sql_order" .
 				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
 		}
 	} else {
@@ -2354,11 +2395,11 @@ function reports() : void {
 		$reports_list = db_fetch_assoc("SELECT
 			'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 			report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-			report.from_email, report.from_name, report.email, report.bcc, report.next_start
+			report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
 			FROM reports AS report
 			$sql_join
 			$sql_where
-			ORDER BY " . sanitize_sql_column(grv('sort_column')) . ' ' . (strtoupper(grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
+			$sql_order" .
 			' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
 	}
 
@@ -2475,12 +2516,12 @@ function reports() : void {
 			}
 
 			if ($report['bcc'] != '') {
-				$notify .= '<i class="ti ti-eye-off" title="' . __('Blind Copy in Use') . '"></i>';
+				$notify .= '<i class="ti ti-eye-off" title="' . __esc('Blind Copy in Use') . '"></i>';
 				$found  = true;
 			}
 
-			if ($report['bcc'] != '') {
-				$notify .= '<i class="ti ti-flag" title="' . __('Notification List in Use') . '"></i>';
+			if ($report['notify_list'] > 0) {
+				$notify .= '<i class="ti ti-flag" title="' . __esc('Notification List in Use') . '"></i>';
 				$found  = true;
 			}
 
