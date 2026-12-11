@@ -406,6 +406,8 @@ browser_specs+=("tests/authorized-post-actions.spec.js")
 if [[ -f tests/e2e/tests/develop-theme-scripts.spec.js ]]; then
 	browser_specs+=("tests/develop-theme-scripts.spec.js")
 fi
+# applySkin() and the page setup it calls record changed-line coverage of include/layout.js.
+browser_specs+=("tests/layout-rebinding.spec.js")
 theme_coverage=0
 if (( ${#theme_specs[@]} )); then
 	while IFS= read -r changed; do
