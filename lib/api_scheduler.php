@@ -430,6 +430,11 @@ function api_scheduler_is_time_to_start(array $schedule, string $table = 'automa
 
 	$schedule['start_at'] ??= date('Y-m-d H:i:s');
 
+	// a schedule that was never given a start time, such as the stock Test Network row, must not run
+	if (in_array(trim((string) $schedule['start_at']), ['', '0000-00-00 00:00:00'], true)) {
+		return false;
+	}
+
 	switch($schedule['sched_type']) {
 		case SCHEDULE_MANUAL:
 			return false;
