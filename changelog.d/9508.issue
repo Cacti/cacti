@@ -1,0 +1,1 @@
+Stop page setup handlers from stacking up on every partial page load, and fix the jQuery 4 drill-down label error, graph tab aria-selected state, notice titles, the MRTG link and the realtime zoom re-init
