@@ -1,0 +1,1 @@
+Count Device exceptions instead of tree exceptions in get_simple_device_perms(), so a Device policy of Allow with Device deny exceptions no longer lists the denied Devices, and their sites and tree branches, through get_allowed_devices()

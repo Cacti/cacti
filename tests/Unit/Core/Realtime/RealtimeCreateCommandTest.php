@@ -1,0 +1,31 @@
+<?php
+// Copyright (C) 2026 The Cacti Group. GPL-2.0-or-later.
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+beforeAll(function () {
+	$GLOBALS['realtime_create_verdict'] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/RealtimeCreateCommand.php');
+});
+
+test('a data source whose create command cannot be built is skipped', function (string $scenario) {
+	$r = $GLOBALS['realtime_create_verdict'][$scenario];
+
+	expect($r['executed'])->toBe([])
+		->and($r['updated'])->toBe([])
+		->and($r['processed'])->toBe(0);
+})->with(['false', 'failed']);
+
+test('a failed step rewrite skips the data source instead of running a partial command', function () {
+	$r = $GLOBALS['realtime_create_verdict']['pattern'];
+
+	expect($r['executed'])->toBe([])
+		->and($r['updated'])->toBe([]);
+});
+
+test('a built create command runs against the realtime path at a one second step', function () {
+	$r = $GLOBALS['realtime_create_verdict']['built'];
+
+	expect($r['executed'])->toBe(['create  /cache/user_1_7.rrd --step 1 DS:in:GAUGE:600:0:U'])
+		->and($r['updated'])->toBe(['/cache/user_1_7.rrd'])
+		->and($r['processed'])->toBe(1);
+});

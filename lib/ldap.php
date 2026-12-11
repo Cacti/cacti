@@ -106,7 +106,7 @@ function cacti_ldap_auth(string $username, string $password = '', string $dn = '
 	}
 
 	if ($group_require != '') {
-		$ldap->group_require = $group_require == 'on' ? true : false;
+		$ldap->group_require = $group_require == 'on';
 	} else {
 		$ldap->group_require = false;
 	}
@@ -1412,7 +1412,7 @@ class Ldap {
 
 			// user should only be returned once IF they're a member of the group
 			if ($ldapResults !== false) {
-				return isset($ldapResults['count']) && $ldapResults['count'] === 1 ? true : false;
+				return isset($ldapResults['count']) && $ldapResults['count'] === 1;
 			} else {
 				return false;
 			}

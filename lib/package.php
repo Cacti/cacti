@@ -106,9 +106,8 @@ function check_template_dependencies(string $export_type, int $template_id) : vo
 function check_get_author_info() : mixed {
 	if (file_exists(CACTI_PATH_PKI . '/package.info')) {
 		$info = parse_ini_file(CACTI_PATH_PKI . '/package.info', true);
-		$info = $info['info'];
 
-		return $info;
+		return $info['info'];
 	} else {
 		?>
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute(); ?>>
@@ -560,7 +559,7 @@ function find_paths(string $input, string $type = 'cacti_xml') : array {
 			$base_prefix = $real_base . DIRECTORY_SEPARATOR;
 			$path_prefix = ($real_part === false ? '' : $real_part . DIRECTORY_SEPARATOR);
 
-			if ($real_part === false || strpos($path_prefix, $base_prefix) !== 0) {
+			if ($real_part === false || !str_starts_with($path_prefix, $base_prefix)) {
 				$mpaths[] = ['opath' => $opath, 'file' => $part];
 				cacti_log("WARNING: Skipping package path outside CACTI_PATH_BASE: $part", false, 'IMPORT');
 
@@ -570,7 +569,7 @@ function find_paths(string $input, string $type = 'cacti_xml') : array {
 			$within_allowed = false;
 
 			foreach ($allowed_roots as $allowed_root) {
-				if (strpos($path_prefix, $allowed_root) === 0) {
+				if (str_starts_with($path_prefix, $allowed_root)) {
 					$within_allowed = true;
 
 					break;
@@ -830,7 +829,7 @@ function package_template(string &$template, array &$info, array &$files, string
 function get_item_name(string $export_type, int $export_id) : string {
 	$name = 'Unknown';
 
-	$name = match ($export_type) {
+	return match ($export_type) {
 		'host_template' => db_fetch_cell_prepared('SELECT name
 			FROM host_template
 			WHERE id = ?', [$export_id]),
@@ -844,6 +843,4 @@ function get_item_name(string $export_type, int $export_id) : string {
 			[$export_id]),
 		default => $name,
 	};
-
-	return $name;
 }

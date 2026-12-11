@@ -68,7 +68,7 @@ test('find_paths resolves exported paths with realpath before accepting them', f
 
 test('find_paths uses a prefix guard to enforce the CACTI_PATH_BASE boundary', function () {
 	$source = getPackageFindPathsSource();
-	$pattern = '/strpos\s*\(\s*\$path_prefix\s*,\s*\$base_prefix\s*\)\s*!==\s*0/';
+	$pattern = '/!\s*str_starts_with\s*\(\s*\$path_prefix\s*,\s*\$base_prefix\s*\)/';
 	expect(preg_match($pattern, $source))->toBe(1,
 		'find_paths must use a prefix guard to enforce the base directory'
 	);

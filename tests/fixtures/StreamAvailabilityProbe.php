@@ -159,6 +159,16 @@ foreach ([[true, ['stream_availability' => STREAM_AVAIL_AND, 'stream_state' => S
 	$result['flows']['cmd_log'] = array_merge($result['flows']['cmd_log'], array_values(preg_grep('/STATUS: Device/', $GLOBALS['fixture_log'])));
 }
 
+// so does its loop for Devices that only have their up/down status checked
+$result['flows']['validation_log'] = [];
+
+foreach ([[true, ['stream_availability' => STREAM_AVAIL_AND, 'stream_state' => STREAM_STATE_SILENT]], [false, ['availability_method' => AVAIL_PING, 'stream_availability' => STREAM_AVAIL_OR, 'stream_state' => STREAM_STATE_RECEIVING]]] as [$answers, $device]) {
+	fixture_device($device);
+	$GLOBALS['fixture_ping'] = $answers;
+	\cacti_fixture_source_block($root . '/cmd.php', __NAMESPACE__, '/^(\tforeach \(\$hosts as \$host\) \{\n.*?\n\t\})\n\}\n\n\/\/ record the process as having completed/ms', ['hosts' => [$GLOBALS['fixture_host']], 'print_data_to_stdout' => false]);
+	$result['flows']['validation_log'] = array_merge($result['flows']['validation_log'], array_values(preg_grep('/STATUS: Device/', $GLOBALS['fixture_log'])));
+}
+
 // A Device deleted since it was polled keeps the result of its own check
 $GLOBALS['fixture_host'] = false;
 $missing_ping = new Net_Ping();

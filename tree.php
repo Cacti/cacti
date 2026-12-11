@@ -680,7 +680,7 @@ function form_save() : void {
 			}
 		}
 
-		header('Location: tree.php?action=edit&id=' . (isset($tree_id) ? $tree_id : ''));
+		header('Location: tree.php?action=edit&id=' . ($tree_id ?? ''));
 
 		exit;
 	}
@@ -2105,11 +2105,11 @@ function display_graphs() : void {
 	}
 
 	if ($site_ids != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'h.site_id IN( ' . $site_ids . ')';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'h.site_id IN( ' . $site_ids . ')';
 	}
 
 	if ($host_ids != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'gl.host_id IN( ' . $host_ids . ')';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'gl.host_id IN( ' . $host_ids . ')';
 	}
 
 	$graphs = db_fetch_assoc_prepared("SELECT gtg.local_graph_id AS id,
@@ -2320,10 +2320,10 @@ function tree() : void {
 			$sequence = '';
 
 			if (grv('sort_column') == 'sequence' && grv('sort_direction') == 'ASC') {
-				if ($i == 1 && cacti_sizeof($trees) == 1) {
+				if ($i === 1 && cacti_sizeof($trees) == 1) {
 					$sequence .= '<span class="moveArrowNone"></span>';
 					$sequence .= '<span class="moveArrowNone"></span>';
-				} elseif ($i == 1) {
+				} elseif ($i === 1) {
 					$sequence .= '<a class="pic ti ti-caret-down-filled moveArrow cactiPostAction" href="#" data-url="' . html_escape_url('tree.php?action=tree_down&id=' . $tree['id']) . '" title="' . __esc('Move Down') . '"></a>';
 					$sequence .= '<span class="moveArrowNone"></span>';
 				} elseif ($i == cacti_sizeof($trees)) {

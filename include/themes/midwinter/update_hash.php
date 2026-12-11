@@ -53,9 +53,8 @@ function file_hash(array $match) : string {
 		return $match[0];
 	}
 	$md5Hash = md5_file($md5Real);
-	$result  = $match[1] . $match[2] . '?' . $md5Hash . $match[4];
 
-	return $result;
+	return $match[1] . $match[2] . '?' . $md5Hash . $match[4];
 }
 
 function file_update(string $cssFile) : void {
