@@ -1631,22 +1631,22 @@ function graph_templates() : void {
 	}
 
 	if (grv('vdef_id') > '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' gti.vdef_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' gti.vdef_id = ?';
 		$sql_params[] = grv('vdef_id');
 	}
 
 	if (grv('cdef_id') > '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' gti.cdef_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' gti.cdef_id = ?';
 		$sql_params[] = grv('cdef_id');
 	}
 
 	if (grv('class') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' gt.class = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' gt.class = ?';
 		$sql_params[] = grv('class');
 	}
 
 	if (grv('has_graphs') == 'true') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' gt.graphs > 0';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' gt.graphs > 0';
 	}
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(DISTINCT gt.id)

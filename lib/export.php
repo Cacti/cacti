@@ -486,9 +486,7 @@ function vdef_to_xml(int $vdef_id) : string {
 		[$vdef_id]);
 
 	if (empty($vdef['id'])) {
-		$err_msg = 'Invalid VDEF.';
-
-		return $err_msg;
+		return 'Invalid VDEF.';
 	}
 
 	$xml_text .= '<hash_' . $hash['vdef'] . ">\n";
@@ -1125,7 +1123,7 @@ function get_item_xml(string $type, int $id, bool $follow_deps) : string {
 	$xml_text   = '';
 	$xml_indent = '';
 
-	if ($follow_deps == true) {
+	if ($follow_deps === true) {
 		// follow all dependencies recursively
 		$dep_array = resolve_dependencies($type, $id, []);
 	} else {
@@ -1193,9 +1191,7 @@ function get_item_xml(string $type, int $id, bool $follow_deps) : string {
 		$xml_indent .= "\t" . $xml_array[$i] . "\n";
 	}
 
-	$xml_text = '<cacti>' . $xml_indent . '</cacti>';
-
-	return $xml_text;
+	return '<cacti>' . $xml_indent . '</cacti>';
 }
 
 function xml_character_encode(mixed $text) : string {

@@ -2760,7 +2760,7 @@ function get_formatted_data_query_indexes(int $host_id, int $data_query_id) : ar
 	}
 
 	// sort the data using the 'data query index' sort algorithm
-	uasort($sort_field_data, 'usort_data_query_index');
+	uasort($sort_field_data, usort_data_query_index(...));
 
 	$sorted_results = [];
 
@@ -3132,7 +3132,7 @@ function get_script_query_path(string $args, string $script_path, int $host_id) 
 			/* only the hostname/IP placeholders are stripped of '%'; SNMP
 			 * community and credential substitutions may legitimately
 			 * contain one, so they keep their value unmodified. */
-			$strip_env = (strpos($part, '|host_hostname|') !== false || strpos($part, '|host_management_ip|') !== false);
+			$strip_env = (str_contains($part, '|host_hostname|') || str_contains($part, '|host_management_ip|'));
 
 			$part = substitute_host_data($part, '|', '|', $host_id);
 
@@ -3161,7 +3161,7 @@ function get_script_query_path(string $args, string $script_path, int $host_id) 
 	 * the path containment check rejects as outside the base path. */
 	$parsed_script_path = substitute_script_query_path($script_path);
 
-	if (strpos($parsed_script_path, '..') !== false) {
+	if (str_contains($parsed_script_path, '..')) {
 		cacti_log('FATAL: Malicious path traversal detected in Data Query script path: ' . $parsed_script_path, true, 'REINDEX');
 
 		return '';

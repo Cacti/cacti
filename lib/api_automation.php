@@ -242,7 +242,7 @@ function display_matching_hosts(array $rule, int $rule_type, string $url) : void
 			form_selectable_cell(filter_value($host['hostname'], grv('filter')), $host['host_id']);
 			form_selectable_cell(filter_value($host['site_name'], grv('filter')), $host['host_id']);
 			form_selectable_cell(filter_value($host['location'], grv('filter')), $host['host_id']);
-			form_selectable_cell(get_colored_device_status((($host['disabled'] == 'on' || $host['site_disabled'] == 'on') ? true : false), $host['status']), $host['host_id'], '', 'center');
+			form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on' || $host['site_disabled'] == 'on'), $host['status']), $host['host_id'], '', 'center');
 			form_selectable_cell(filter_value($host['host_template_name'], grv('filter')), $host['host_id']);
 			form_selectable_cell(round(($host['host_id']), 2), $host['host_id'], '', 'right');
 			form_selectable_cell(($host_graphs[$host['host_id']] ?? 0), $host['host_id'], '', 'right');
@@ -681,7 +681,8 @@ function display_matching_graphs(array $rule, int $rule_type, string $url) : voi
 		],
 		'status' => [
 			'display' => __('Status'),
-			'sort'    => 'ASC'
+			'sort'    => 'ASC',
+			'align'   => 'center'
 		],
 	];
 
@@ -701,7 +702,7 @@ function display_matching_graphs(array $rule, int $rule_type, string $url) : voi
 			form_selectable_cell(filter_value($graph['site_name'], grv('filter')), $graph['local_graph_id']);
 			form_selectable_cell(filter_value($graph['location'], grv('filter')), $graph['local_graph_id']);
 			form_selectable_cell(filter_value($graph['host_template_name'], grv('filter')), $graph['local_graph_id']);
-			form_selectable_cell(get_colored_device_status((($graph['disabled'] == 'on' || $graph['site_disabled'] == 'on') ? true : false), $graph['status']), $graph['local_graph_id']);
+			form_selectable_cell(get_colored_device_status(($graph['disabled'] == 'on' || $graph['site_disabled'] == 'on'), $graph['status']), $graph['local_graph_id'], '', 'center');
 
 			form_end_row();
 		}
@@ -965,7 +966,11 @@ function display_new_graphs(array $rule, string $url) : void {
 			if ($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') {
 				foreach ($field_names as $row) {
 					if ($row['field_name'] == $field_name) {
-						$display_text[] = $field_array['name'];
+						if ($field_name == 'status') {
+							$display_text[] = ['display' => $field_array['name'], 'align' => 'center'];
+						} else {
+							$display_text[] = $field_array['name'];
+						}
 
 						break;
 					}
@@ -1002,7 +1007,7 @@ function display_new_graphs(array $rule, string $url) : void {
 						if (in_array($field_name, $fields, true)) {
 							if (isset($row[$field_name])) {
 								if ($field_name == 'status') {
-									form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on' ? true : false), $row['status']), 'status');
+									form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on'), $row['status']), 'status', '', 'center');
 								} else {
 									print "<td><span id='text$row_counter" . '_' . $column_counter . "' $style>" . filter_value($row[$field_name], grv('filter')) . '</span></td>';
 								}
@@ -1232,7 +1237,8 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 		],
 		'status' => [
 			'display' => __('Status'),
-			'sort'    => 'ASC'
+			'sort'    => 'ASC',
+			'align'   => 'center'
 		],
 		'source' => [
 			'display' => htmle($item['field']),
@@ -1271,7 +1277,7 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 			form_selectable_cell(filter_value($template['description'], grv('filter'), 'host.php?action=edit&id=' . $template['host_id']), $template['host_id']);
 			form_selectable_cell(filter_value($template['hostname'], grv('filter')), $template['host_id']);
 			form_selectable_cell(filter_value($template['host_template_name'], grv('filter')), $template['host_id']);
-			form_selectable_cell(get_colored_device_status(($template['disabled'] == 'on' ? true : false), $template['status']), $template['host_id']);
+			form_selectable_cell(get_colored_device_status(($template['disabled'] == 'on'), $template['status']), $template['host_id'], '', 'center');
 			form_selectable_ecell($template['source'], $template['host_id']);
 			form_selectable_cell($repl, $template['host_id']);
 
@@ -1810,7 +1816,7 @@ function duplicate_automation_tree_rules(int $_id, string $_title) : void {
  * @return string The generated SQL HAVING clause if the filter is not empty, otherwise null.
  */
 function build_graph_object_sql_having(array $rule, string $filter) : string {
-	if ($filter != '') {
+	if ($filter !== '') {
 		$field_names = get_field_names($rule['snmp_query_id']);
 		$sql_having  = '';
 
@@ -2075,16 +2081,16 @@ function build_sort_order(string $index_order, string $default_order = '') : str
 	$sql_order = $default_order;
 
 	// determine the sort order
-	if ($index_order == 'numeric') {
+	if ($index_order === 'numeric') {
 		$sql_order .= ', CAST(snmp_index AS unsigned)';
-	} elseif ($index_order == 'alphabetic') {
+	} elseif ($index_order === 'alphabetic') {
 		$sql_order .= ', snmp_index';
-	} elseif ($index_order == 'natural') {
+	} elseif ($index_order === 'natural') {
 		$sql_order .= ', INET_ATON(snmp_index)';
 	}
 
 	// if ANY order is requested
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "\n\tORDER BY " . $sql_order;
 	}
 
@@ -2137,7 +2143,7 @@ function get_matching_hosts(array $rule, int $rule_type, string $sql_where = '')
 	// get the WHERE clause for matching hosts
 	$sql_filter = ' WHERE h.deleted = "" AND (' . build_matching_objects_filter($rule['id'], $rule_type) . ')';
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_filter .= ' AND ' . $sql_where;
 	}
 
@@ -2197,7 +2203,7 @@ function get_matching_graphs(array $rule, int $rule_type, string $sql_where = ''
 	// get the WHERE clause for matching graphs
 	$sql_filter = ' WHERE gl.id=gtg.local_graph_id AND ' . build_matching_objects_filter($rule['id'], $rule_type);
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_filter .= ' AND ' . $sql_where;
 	}
 
@@ -2305,7 +2311,7 @@ function make_host_snnp_cache_sql() : string|false {
  * @return array<string, string> Table name keyed to its alias in the matching SQL.
  */
 function automation_query_field_table_aliases() : array {
-	$aliases = [
+	return [
 		'graph_local'           => 'gl',
 		'graph_templates'       => 'gt',
 		'graph_templates_graph' => 'gtg',
@@ -2314,8 +2320,6 @@ function automation_query_field_table_aliases() : array {
 		'host_template'         => 'ht',
 		'sites'                 => 's',
 	];
-
-	return $aliases;
 }
 
 /**
@@ -3721,22 +3725,22 @@ function automation_find_os(string $sysDescr, string $sysObject, string $sysName
 	$sql_where  = '';
 	$params     = [];
 
-	if ($sysDescr != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((sysDescr != '' AND ? REGEXP sysDescr) OR ? LIKE CONCAT('%', sysDescr, '%'))";
+	if ($sysDescr !== '') {
+		$sql_where .= "WHERE ((sysDescr != '' AND ? REGEXP sysDescr) OR ? LIKE CONCAT('%', sysDescr, '%'))";
 
 		$params[] = $sysDescr;
 		$params[] = $sysDescr;
 	}
 
-	if ($sysObject != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((sysOid != '' AND ? REGEXP sysOid) OR ? LIKE CONCAT('%', sysOid, '%'))";
+	if ($sysObject !== '') {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "((sysOid != '' AND ? REGEXP sysOid) OR ? LIKE CONCAT('%', sysOid, '%'))";
 
 		$params[] = $sysObject;
 		$params[] = $sysObject;
 	}
 
-	if ($sysName != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "((sysName != '' AND ? REGEXP sysName) OR ? LIKE CONCAT('%', sysName, '%'))";
+	if ($sysName !== '') {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "((sysName != '' AND ? REGEXP sysName) OR ? LIKE CONCAT('%', sysName, '%'))";
 
 		$params[] = $sysName;
 		$params[] = $sysName;
@@ -3834,7 +3838,7 @@ function automation_get_valid_subnet_cidr(string $range) : array|false {
 	if ($long !== false) {
 		$bin = decbin($long);
 
-		if (strlen($bin) == 32) {
+		if (strlen($bin) === 32) {
 			$zero = false;
 			$cidr = 0;
 
@@ -4053,7 +4057,7 @@ function automation_calculate_total_ips(string $range) : int|false {
  * @return string|false Returns the next host as a string, or false if no more hosts are available.
  */
 function automation_get_next_host(string $start, int $total, int $count, string $range) : string|false {
-	if ($count == $total || $total < 1) {
+	if ($count === $total || $total < 1) {
 		return false;
 	}
 
@@ -4748,7 +4752,7 @@ function automation_change_tree_rule_leaf_type(string $leaf_type, string $rule_i
 function automation_type_to_table(string $type) : string {
 	$table = '';
 
-	$table = match ($type) {
+	return match ($type) {
 		'network'      => 'automation_networks',
 		'device'       => 'automation_templates',
 		'device_rules' => 'automation_templates_rules',
@@ -4760,8 +4764,6 @@ function automation_type_to_table(string $type) : string {
 		'snmp_items'   => 'automation_snmp_items',
 		default        => $table,
 	};
-
-	return $table;
 }
 
 /**

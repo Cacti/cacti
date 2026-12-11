@@ -438,7 +438,7 @@ function form_save_aggregate() : mixed {
 
 		$sql_where = 'graph_templates_item_id = ' . gfrv('graph_template_item_id') . ' AND ';
 
-		if ($save_to == 'aggregate_graph_templates_item') {
+		if ($save_to === 'aggregate_graph_templates_item') {
 			$sql_where .= 'aggregate_template_id=' . gfrv('aggregate_template_id');
 		} else {
 			$sql_where .= 'aggregate_graph_id=' . gfrv('aggregate_graph_id');
@@ -453,11 +453,11 @@ function form_save_aggregate() : mixed {
 		}
 
 		// update existing graphs with the changes to this item
-		if ($save_to == 'aggregate_graphs_graph_item') {
+		if ($save_to === 'aggregate_graphs_graph_item') {
 			if (!push_out_aggregates(0, gfrv('local_graph_id'))) {
 				raise_message(2);
 			}
-		} elseif ($save_to == 'aggregate_graph_templates_item') {
+		} elseif ($save_to === 'aggregate_graph_templates_item') {
 			if (!push_out_aggregates(gfrv('aggregate_template_id'))) {
 				raise_message(2);
 			}
@@ -1824,7 +1824,7 @@ function aggregate_make_sql_where(string $sql_where, array $items, string $field
 		foreach ($items as $i) {
 			$i = trim($i);
 
-			while (substr($i, 0, 1) == '(') {
+			while (str_starts_with($i, '(')) {
 				$indentation++;
 				$termcount = 0;
 				$sql_where .= '(';
@@ -1852,7 +1852,7 @@ function aggregate_make_sql_where(string $sql_where, array $items, string $field
 			}
 
 			if ($end != '') {
-				while (substr($end, 0, 1) == ')') {
+				while (str_starts_with($end, ')')) {
 					$indentation--;
 					$termcount = 0;
 					$sql_where .= ')';
@@ -2009,7 +2009,7 @@ function aggregate_graph() : void {
 
 	// form the 'where' clause for our main sql query
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . '(gtg.title_cache LIKE ? OR ag.title_format LIKE ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . '(gtg.title_cache LIKE ? OR ag.title_format LIKE ?';
 
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';
@@ -2023,9 +2023,9 @@ function aggregate_graph() : void {
 	}
 
 	if (grv('template_id') == '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . '(ag.aggregate_template_id = 0 OR ag.aggregate_template_id IS NULL)';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . '(ag.aggregate_template_id = 0 OR ag.aggregate_template_id IS NULL)';
 	} elseif (grv('template_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ag.aggregate_template_id= ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ag.aggregate_template_id= ?';
 		$sql_params[] = grv('template_id');
 	}
 

