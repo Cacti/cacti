@@ -1,0 +1,265 @@
+#!/usr/bin/env php
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+error_reporting(0);
+
+if (!isset($called_by_script_server)) {
+	include(__DIR__ . '/../include/cli_check.php');
+
+	array_shift($_SERVER['argv']);
+
+	print call_user_func_array(ss_upsd(...), $_SERVER['argv']);
+}
+
+/**
+ * Return a stats value for the script output, U when the UPS does not report it.
+ *
+ * @param mixed $value The apcupsd_ups_stats column value
+ *
+ * @return mixed The value, or 'U' for NULL
+ */
+function ss_upsd_check_null($value) {
+	if ($value === null) {
+		return 'U';
+	} else {
+		return $value;
+	}
+}
+
+/**
+ * Estimate the load in watts, as the apcupsd dashboard does: nominal power x load percent.
+ *
+ * @param mixed $nominal_power The UPS nominal power rating in watts
+ * @param mixed $load_percent  The UPS load percentage
+ *
+ * @return float|string The estimated watts, or 'U' when either value is missing or invalid
+ */
+function ss_upsd_load_watts($nominal_power, $load_percent) {
+	if (!is_numeric($nominal_power) || !is_numeric($load_percent) || $nominal_power <= 0 || $load_percent < 0) {
+		return 'U';
+	}
+
+	return round($nominal_power * $load_percent / 100, 2);
+}
+
+/**
+ * Whether the UPS is running on battery. apcupsd and NUT both store an apcupsd-style
+ * STATUS, for example 'ONLINE' or 'ONBATT LOWBATT'.
+ *
+ * @param mixed $status The UPS status string
+ *
+ * @return int|string 1 on battery, 0 otherwise, or 'U' when there is no status
+ */
+function ss_upsd_on_battery($status) {
+	if ($status === null || trim($status) == '') {
+		return 'U';
+	}
+
+	return in_array('ONBATT', explode(' ', strtoupper(trim($status))), true) ? 1 : 0;
+}
+
+/**
+ * Return the values for one apcupsd graph template.
+ *
+ * @param string     $function The upsd_* metric group to return
+ * @param int|string $host_id  The Cacti host id of the UPS
+ *
+ * @return string 'name:value' pairs, with U for values the UPS does not report
+ */
+function ss_upsd($function, $host_id) {
+	$output = [];
+
+	/* the tables only exist when the apcupsd plugin is installed; no row cache, it would go stale in the script server */
+	if (db_table_exists('apcupsd_ups', false) && db_table_exists('apcupsd_ups_stats', false)) {
+		$ups_id = db_fetch_cell_prepared('SELECT id
+			FROM apcupsd_ups
+			WHERE host_id = ?',
+			[(int) $host_id]);
+
+		if ($ups_id > 0) {
+			$output = db_fetch_row_prepared('SELECT *
+				FROM apcupsd_ups_stats
+				WHERE ups_id = ?',
+				[$ups_id]);
+		}
+	}
+
+	switch ($function) {
+		case 'upsd_voltages':
+			if (cacti_sizeof($output)) {
+				return 'high_transfer:' . ss_upsd_check_null($output['ups_hitrans'])       .
+					' line_volts:'      . ss_upsd_check_null($output['ups_line_voltage'])     .
+					' low_transfer:'    . ss_upsd_check_null($output['ups_lowtrans'])         .
+					' max_line_volts:'  . ss_upsd_check_null($output['ups_max_line_voltage']) .
+					' min_line_volts:'  . ss_upsd_check_null($output['ups_min_line_voltage']) .
+					' output_volts:'    . ss_upsd_check_null($output['ups_output_voltage']);
+			} else {
+				return 'high_transfer:U line_volts:U low_transfer:U max_line_volts:U min_line_volts:U output_volts:U';
+			}
+
+			break;
+		case 'upsd_bvoltages':
+			if (cacti_sizeof($output)) {
+				return 'high_transfer:' . ss_upsd_check_null($output['ups_hitrans'])       .
+					' line_volts:'      . ss_upsd_check_null($output['ups_line_voltage'])     .
+					' low_transfer:'    . ss_upsd_check_null($output['ups_lowtrans']);
+			} else {
+				return 'high_transfer:U line_volts:U low_transfer:U';
+			}
+
+			break;
+		case 'upsd_timeleft':
+			if (cacti_sizeof($output)) {
+				$value = ss_upsd_check_null($output['ups_timeleft']);
+				return 'timeleft:' . $value;
+			} else {
+				return 'timeleft:U';
+			}
+
+			break;
+		case 'upsd_load':
+			if (cacti_sizeof($output)) {
+				$value = ss_upsd_check_null($output['ups_load_percent']);
+				return 'loadpct:' . $value;
+			} else {
+				return 'loadpct:U';
+			}
+
+			break;
+		case 'upsd_frequency':
+			if (cacti_sizeof($output)) {
+				$value = ss_upsd_check_null($output['ups_line_frequency']);
+				return 'frequency:' . $value;
+			} else {
+				return 'frequency:U';
+			}
+
+			break;
+		case 'upsd_temp':
+			if (cacti_sizeof($output)) {
+				$value = ss_upsd_check_null($output['ups_internal_temp']);
+				return 'internal_temp:' . $value;
+			} else {
+				return 'internal_temp:U';
+			}
+
+			break;
+		case 'upsd_battvolts':
+			if (cacti_sizeof($output)) {
+				$value = ss_upsd_check_null($output['ups_battery_voltage']);
+				return 'batt_volts:' . $value;
+			} else {
+				return 'batt_volts:U';
+			}
+
+			break;
+		case 'upsd_batttimes':
+			if (cacti_sizeof($output)) {
+				$value1 = ss_upsd_check_null($output['ups_cumonbatt']);
+				$value2 = ss_upsd_check_null($output['ups_numxfers']);
+				return 'cumonbatt:' . $value1 . ' numxfers:' . $value2;
+			} else {
+				return 'cumonbatt:U numxfers:U';
+			}
+
+			break;
+		case 'upsd_bcharge':
+			if (cacti_sizeof($output)) {
+				$value = ss_upsd_check_null($output['ups_battery_charge']);
+				return 'batt_charge:' . $value;
+			} else {
+				return 'batt_charge:U';
+			}
+
+			break;
+		case 'upsd_watts':
+			if (cacti_sizeof($output)) {
+				return 'load_watts:' . ss_upsd_load_watts($output['ups_nominal_power'], $output['ups_load_percent']) .
+					' nominal_power:'  . ss_upsd_check_null($output['ups_nominal_power']);
+			} else {
+				return 'load_watts:U nominal_power:U';
+			}
+
+			break;
+		case 'upsd_environment':
+			if (cacti_sizeof($output)) {
+				return 'ambient_temp:' . ss_upsd_check_null($output['ups_ambtemp']) .
+					' humidity:'       . ss_upsd_check_null($output['ups_humidity']);
+			} else {
+				return 'ambient_temp:U humidity:U';
+			}
+
+			break;
+		case 'upsd_power_status':
+			if (cacti_sizeof($output)) {
+				return 'on_battery:' . ss_upsd_on_battery($output['ups_status']) .
+					' time_on_batt:'   . ss_upsd_check_null($output['ups_tonbatt']);
+			} else {
+				return 'on_battery:U time_on_batt:U';
+			}
+
+			break;
+		case 'upsd_bcharge_thold':
+			if (cacti_sizeof($output)) {
+				return 'batt_charge:' . ss_upsd_check_null($output['ups_battery_charge']) .
+					' min_batt_charge:' . ss_upsd_check_null($output['ups_mbattchg']);
+			} else {
+				return 'batt_charge:U min_batt_charge:U';
+			}
+
+			break;
+		case 'upsd_timeleft_thold':
+			if (cacti_sizeof($output)) {
+				return 'timeleft:' . ss_upsd_check_null($output['ups_timeleft']) .
+					' min_timeleft:' . ss_upsd_check_null($output['ups_mintimel']);
+			} else {
+				return 'timeleft:U min_timeleft:U';
+			}
+
+			break;
+		case 'upsd_battvolts_thold':
+			if (cacti_sizeof($output)) {
+				return 'batt_volts:' . ss_upsd_check_null($output['ups_battery_voltage']) .
+					' nominal_batt_volts:' . ss_upsd_check_null($output['ups_nominal_batt_voltage']);
+			} else {
+				return 'batt_volts:U nominal_batt_volts:U';
+			}
+
+			break;
+		case 'upsd_bvoltages_thold':
+			if (cacti_sizeof($output)) {
+				return 'high_transfer:' . ss_upsd_check_null($output['ups_hitrans'])       .
+					' line_volts:'      . ss_upsd_check_null($output['ups_line_voltage'])    .
+					' low_transfer:'    . ss_upsd_check_null($output['ups_lowtrans'])        .
+					' nominal_volts:'   . ss_upsd_check_null($output['ups_nominal_voltage']);
+			} else {
+				return 'high_transfer:U line_volts:U low_transfer:U nominal_volts:U';
+			}
+
+			break;
+		default:
+			return 'U';
+	}
+}
