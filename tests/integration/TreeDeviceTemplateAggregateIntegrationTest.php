@@ -232,15 +232,31 @@ test('get_host_graph_list labels each graph by its template and includes untempl
 
 	$_SESSION[SESS_USER_ID] = $user;
 
+	// with authentication on, every listing checks the session viewer's own permissions
+	global $config;
+
+	$saved_options = $config[OPTIONS_CLI] ?? null;
+
+	$config[OPTIONS_CLI]['auth_method']       = '1';
+	$config[OPTIONS_CLI]['graph_auth_method'] = '1';
+
 	$names = static fn (array $graphs) : array => array_column($graphs, 'graph_template_name', 'local_graph_id');
 
-	expect($names(get_host_graph_list(101, '5,0', -1, (string) HOST_GROUPING_GRAPH_TEMPLATE)))
-		->toBe([2 => '(Non Graph Template)', 1 => 'Traffic'])
-		->and($names(get_host_graph_list(101, '-1', -1, (string) HOST_GROUPING_GRAPH_TEMPLATE)))
-		->toBe([3 => 'CPU', 2 => '(Non Graph Template)', 1 => 'Traffic'])
-		// data query grouping falls back to the non-query graphs of the device
-		->and(array_column(get_host_graph_list(101, '', 0, (string) HOST_GROUPING_DATA_QUERY_INDEX), 'data_query_name', 'local_graph_id'))
-		->toBe([3 => 'Non Query Based', 2 => 'Non Query Based', 1 => 'Non Query Based']);
+	try {
+		expect($names(get_host_graph_list(101, '5,0', -1, (string) HOST_GROUPING_GRAPH_TEMPLATE)))
+			->toBe([2 => '(Non Graph Template)', 1 => 'Traffic'])
+			->and($names(get_host_graph_list(101, '-1', -1, (string) HOST_GROUPING_GRAPH_TEMPLATE)))
+			->toBe([3 => 'CPU', 2 => '(Non Graph Template)', 1 => 'Traffic'])
+			// data query grouping falls back to the non-query graphs of the device
+			->and(array_column(get_host_graph_list(101, '', 0, (string) HOST_GROUPING_DATA_QUERY_INDEX), 'data_query_name', 'local_graph_id'))
+			->toBe([3 => 'Non Query Based', 2 => 'Non Query Based', 1 => 'Non Query Based']);
+	} finally {
+		if ($saved_options === null) {
+			unset($config[OPTIONS_CLI]);
+		} else {
+			$config[OPTIONS_CLI] = $saved_options;
+		}
+	}
 });
 
 test('deleting graphs with their data sources keeps sources a surviving graph still uses (#9018)', function () use ($seedViewer) : void {

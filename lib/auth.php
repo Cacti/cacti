@@ -2106,8 +2106,11 @@ function get_simple_device_perms(int $user) : bool {
  * @return bool True if the user has simple graph permissions, false otherwise.
  */
 function get_simple_graph_perms(int $user_id) : bool {
-	if (isset($_SESSION[SESS_SIMPLE_PERMS])) {
-		return $_SESSION[SESS_SIMPLE_PERMS];
+	// cache per user, as a caller may ask about a user other than the session user
+	if (!isset($_SESSION[SESS_SIMPLE_PERMS]) || !is_array($_SESSION[SESS_SIMPLE_PERMS])) {
+		$_SESSION[SESS_SIMPLE_PERMS] = [];
+	} elseif (isset($_SESSION[SESS_SIMPLE_PERMS][$user_id])) {
+		return (bool) $_SESSION[SESS_SIMPLE_PERMS][$user_id];
 	}
 
 	$policy_graphs = db_fetch_cell_prepared('SELECT policy_graphs
@@ -2122,7 +2125,7 @@ function get_simple_graph_perms(int $user_id) : bool {
 		[$user_id]);
 
 	if ($policy_graphs == 1 && $perm_count == 0) {
-		$_SESSION[SESS_SIMPLE_PERMS] = true;
+		$_SESSION[SESS_SIMPLE_PERMS][$user_id] = true;
 
 		return true;
 	} else {
@@ -2142,14 +2145,14 @@ function get_simple_graph_perms(int $user_id) : bool {
 		if (cacti_sizeof($policies)) {
 			foreach ($policies as $p) {
 				if ($p['policy_graphs'] == 1 && $p['exceptions'] == 0) {
-					$_SESSION[SESS_SIMPLE_PERMS] = true;
+					$_SESSION[SESS_SIMPLE_PERMS][$user_id] = true;
 
 					return true;
 				}
 			}
 		}
 
-		$_SESSION[SESS_SIMPLE_PERMS] = false;
+		$_SESSION[SESS_SIMPLE_PERMS][$user_id] = false;
 
 		return false;
 	}
@@ -2165,8 +2168,11 @@ function get_simple_graph_perms(int $user_id) : bool {
  * @return bool True if the user has simple graph template permissions, false otherwise.
  */
 function get_simple_graph_template_perms(int $user_id) : bool {
-	if (isset($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS])) {
-		return $_SESSION[SESS_SIMPLE_TEMPLATE_PERMS];
+	// cache per user, as a caller may ask about a user other than the session user
+	if (!isset($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS]) || !is_array($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS])) {
+		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = [];
+	} elseif (isset($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id])) {
+		return (bool) $_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id];
 	}
 
 	$policy_graph_templates = db_fetch_cell_prepared('SELECT policy_graph_templates
@@ -2181,32 +2187,34 @@ function get_simple_graph_template_perms(int $user_id) : bool {
 		[$user_id]);
 
 	if ($policy_graph_templates == 1 && $perm_count == 0) {
-		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = true;
+		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = true;
 
 		return true;
 	} else {
-		$policies = db_fetch_assoc_prepared('SELECT policy_graph_templates, COUNT(*) AS exceptions
+		// a group without Graph Template exceptions has no user_auth_group_perms rows
+		$policies = db_fetch_assoc_prepared("SELECT uag.policy_graph_templates, COUNT(uagp.item_id) AS exceptions
 			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_perms AS uagp
-			ON uag.id = uagp.group_id
 			INNER JOIN user_auth_group_members AS uagm
 			ON uagm.group_id = uag.id
-			WHERE uagp.type = 4
+			LEFT JOIN user_auth_group_perms AS uagp
+			ON uagp.group_id = uag.id
+			AND uagp.type = 4
+			WHERE uag.enabled = 'on'
 			AND uagm.user_id = ?
-			GROUP BY uag.id',
+			GROUP BY uag.id, uag.policy_graph_templates",
 			[$user_id]);
 
 		if (cacti_sizeof($policies)) {
 			foreach ($policies as $p) {
 				if ($p['policy_graph_templates'] == 1 && $p['exceptions'] == 0) {
-					$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = true;
+					$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = true;
 
 					return true;
 				}
 			}
 		}
 
-		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = false;
+		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = false;
 
 		return false;
 	}

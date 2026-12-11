@@ -80,20 +80,20 @@ afterEach(function () {
 function simple_perms_fixture(array $policies, array $user_perms = [], array $groups = []) : void {
 	$db = test()->conn;
 
-	$db->exec('INSERT INTO user_auth VALUES (7, ' . implode(', ', $policies) . ')');
+	$db->prepare('INSERT INTO user_auth VALUES (7, ?, ?, ?, ?)')->execute($policies);
 
 	foreach ($user_perms as $item => $type) {
-		$db->exec("INSERT INTO user_auth_perms VALUES (7, $item, $type)");
+		$db->prepare('INSERT INTO user_auth_perms VALUES (7, ?, ?)')->execute([$item, $type]);
 	}
 
 	foreach ($groups as $index => $group) {
 		$id = $index + 1;
 
-		$db->exec("INSERT INTO user_auth_group VALUES ($id, '" . $group['enabled'] . "', " . implode(', ', $group['policies']) . ')');
-		$db->exec("INSERT INTO user_auth_group_members VALUES ($id, 7)");
+		$db->prepare('INSERT INTO user_auth_group VALUES (?, ?, ?, ?, ?, ?)')->execute(array_merge([$id, $group['enabled']], $group['policies']));
+		$db->prepare('INSERT INTO user_auth_group_members VALUES (?, 7)')->execute([$id]);
 
 		foreach ($group['perms'] as $item => $type) {
-			$db->exec("INSERT INTO user_auth_group_perms VALUES ($id, $item, $type)");
+			$db->prepare('INSERT INTO user_auth_group_perms VALUES (?, ?, ?)')->execute([$id, $item, $type]);
 		}
 	}
 }
@@ -122,6 +122,17 @@ function simple_graph_perms_uncached() : bool {
 	unset($_SESSION[SESS_SIMPLE_PERMS]);
 
 	return get_simple_graph_perms(7);
+}
+
+/**
+ * Return get_simple_graph_template_perms() for user 7 without the session cache.
+ *
+ * @return bool The function's answer.
+ */
+function simple_graph_template_perms_uncached() : bool {
+	unset($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS]);
+
+	return get_simple_graph_template_perms(7);
 }
 
 test('#9454: a Device policy of Allow with a Device deny exception is not full access', function (int $method) {
@@ -215,3 +226,37 @@ test('one fully simple enabled group is enough when another group is restricted'
 		->and(simple_device_perms_for_method(2))->toBeTrue()
 		->and(simple_device_perms_for_method(4))->toBeTrue();
 });
+
+test('the Graph and Graph Template caches answer each user separately within one session', function () {
+	simple_perms_fixture([1, 1, 1, 1]);
+	test()->conn->exec('INSERT INTO user_auth VALUES (8, 2, 2, 2, 2)');
+
+	unset($_SESSION[SESS_SIMPLE_PERMS], $_SESSION[SESS_SIMPLE_TEMPLATE_PERMS]);
+
+	expect(get_simple_graph_perms(7))->toBeTrue()
+		->and(get_simple_graph_perms(8))->toBeFalse()
+		->and(get_simple_graph_template_perms(7))->toBeTrue()
+		->and(get_simple_graph_template_perms(8))->toBeFalse()
+		->and($_SESSION[SESS_SIMPLE_PERMS])->toBe([7 => true, 8 => false])
+		->and($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS])->toBe([7 => true, 8 => false]);
+});
+
+test('a cached answer stored without a user is not reused', function () {
+	simple_perms_fixture([2, 2, 2, 2]);
+
+	$_SESSION[SESS_SIMPLE_PERMS]          = true;
+	$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = true;
+
+	expect(get_simple_graph_perms(7))->toBeFalse()
+		->and(get_simple_graph_template_perms(7))->toBeFalse();
+});
+
+test('the Graph Template check counts an enabled group without exceptions and ignores a disabled one', function (string $enabled, array $perms, bool $simple) {
+	simple_perms_fixture([2, 2, 2, 2], [], [['enabled' => $enabled, 'policies' => [1, 1, 1, 1], 'perms' => $perms]]);
+
+	expect(simple_graph_template_perms_uncached())->toBe($simple);
+})->with([
+	'enabled without exceptions'              => ['on', [], true],
+	'disabled without exceptions'             => ['', [], false],
+	'enabled with a Graph Template exception' => ['on', [5 => 4], false],
+]);
