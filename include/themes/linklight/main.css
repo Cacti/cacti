@@ -3437,9 +3437,8 @@ a:hover {
 	background: transparent;
 }
 
-/* the lit LED: one shape for status, active tab and current page */
-.maintabs a.selected::before,
-#nav li ul li a.selected::before {
+/* the lit LED: one shape for status and the active tab */
+.maintabs a.selected::before {
 	content: '';
 	display: inline-block;
 	width: 6px;
@@ -3879,10 +3878,11 @@ div#gtabs {
 	width: 200px;
 }
 
-#nav {
+/* ul#nav: the base sheet zeroes the padding with that selector */
+ul#nav {
 	width: 200px;
 	font-size: 13px;
-	padding: 0 6px 0 8px;
+	padding: 0 8px;
 	box-sizing: border-box;
 }
 
@@ -3907,57 +3907,106 @@ div#gtabs {
 
 #nav li a.menu_parent {
 	padding: 7px 8px;
-	font-weight: 700;
+	font-weight: 500;
+	color: var(--ll-ink-2);
 	display: flex;
 	align-items: center;
 }
 
+/* the section holding the current page */
+#nav > li:has(a.selected) > a.menu_parent {
+	color: var(--ll-ink);
+}
+
 #nav li a.menu_parent .menu_glyph {
 	color: var(--ll-muted);
-	width: 26px;
-	height: 26px;
-	line-height: 26px;
+	width: 20px;
+	height: 20px;
+	line-height: 20px;
+	padding: 0; /* the base i.fa padding pushes headings out of line with their pages */
 	text-align: center;
 	margin-right: 10px;
-	border-radius: var(--ll-r-sm);
-	background: var(--ll-surface);
-	box-shadow: 0 0 0 1px var(--ll-line);
-	font-size: 12px;
+	border-radius: var(--ll-r);
+	background: transparent;
+	box-shadow: none;
+	font-size: 13px;
 	flex: none;
+	transition: background var(--ll-ease), color var(--ll-ease), box-shadow var(--ll-ease);
 }
 
 #nav li a.menu_parent:hover {
-	background: var(--ll-tint);
+	background: var(--ll-hover);
+	color: var(--ll-ink);
 }
 
 #nav li ul {
 	padding: 2px 0 6px 0;
-	margin-left: 20px;
-	border-left: 1px solid var(--ll-line-strong);
+	margin-left: 0;
+	border-left: 0;
 }
 
+/* pages line up with their heading's text: 8px padding + 20px icon + 10px gap */
 #nav li ul li a,
 #nav li ul li a.pic {
+	display: flex;
+	align-items: center;
+	height: 30px;
+	box-sizing: border-box;
 	background: transparent;
 	border: 0;
 	font-size: 13px;
-	padding: 5px 10px 5px 16px;
-	margin-left: 8px;
-	color: var(--ll-muted);
+	padding: 0 10px 0 38px;
+	margin-left: 0;
+	color: var(--ll-ink-2);
 }
 
 #nav li a.pic:hover {
-	background: var(--ll-tint);
+	background: var(--ll-hover);
 	color: var(--ll-ink);
 }
 
+/* the current page: the same marked row as the selected search result */
 #nav li ul li a.selected,
 #nav li ul li a.selected:hover {
-	background: var(--ll-surface);
+	background: var(--ll-select);
 	color: var(--ll-ink);
-	font-weight: 700;
-	box-shadow: 0 0 0 1px var(--ll-line), var(--ll-lift);
-	padding-left: 10px;
+	font-weight: 600;
+	box-shadow: inset 3px 0 0 var(--ll-mark);
+}
+
+/* Standard Mode: sections with pages carry an arrow, turned down while open
+ * (core keeps aria-expanded on each section's list in step with it) */
+html:not(.llCompact) #nav > li:has(> ul) > a.menu_parent::after {
+	content: '';
+	flex: none;
+	width: 6px;
+	height: 6px;
+	margin: 0 4px 0 auto;
+	border-right: 1.5px solid var(--ll-muted);
+	border-bottom: 1.5px solid var(--ll-muted);
+	transform: rotate(-45deg);
+	transition: transform var(--ll-ease);
+}
+
+html:not(.llCompact) #nav > li:has(> ul[aria-expanded='true']) > a.menu_parent::after {
+	transform: rotate(45deg);
+}
+
+/* Standard Mode: long labels (plugin sections, translations) wrap inside the 200px menu */
+html:not(.llCompact) #nav li a.menu_parent > span {
+	min-width: 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+html:not(.llCompact) #nav li ul li a,
+html:not(.llCompact) #nav li ul li a.pic {
+	height: auto;
+	min-height: 30px;
+	padding-top: 5px;
+	padding-bottom: 5px;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 /* ---- compact console rail -------------------------------------------------- */
@@ -3966,27 +4015,28 @@ div#gtabs {
  * so the flyout geometry below needs !important to hold. */
 
 .llNavToggle {
-	margin-top: 10px;
-	padding-top: 8px;
-	border-top: 1px solid var(--ll-line);
+	margin-top: 12px;
+	padding-top: 0;
+	border-top: 0;
 }
 
 #nav .llNavToggle a {
 	display: flex;
 	align-items: center;
 	padding: 7px 8px;
-	font-weight: 600;
+	font-weight: 500;
 	color: var(--ll-muted);
 	cursor: pointer;
 }
 
 #nav .llNavToggle a:hover {
-	background: var(--ll-tint);
+	background: var(--ll-hover);
 	color: var(--ll-ink);
 }
 
 .llNavToggle .fa {
-	width: 26px;
+	width: 20px;
+	padding: 0;
 	text-align: center;
 	margin-right: 10px;
 	font-size: 12px;
@@ -4014,16 +4064,18 @@ html.llCompact #nav li a.menu_parent,
 html.llCompact #nav .llNavToggle a {
 	position: relative;
 	justify-content: center;
-	padding: 3px 0;
+	padding: 1px 0; /* 38px icon + 2px = the 40px rows the rail had before */
 }
 
 html.llCompact #nav li a.menu_parent .menu_glyph,
 html.llCompact .llNavToggle .fa {
-	width: 32px;
-	height: 32px;
-	line-height: 32px;
+	width: 38px;
+	height: 38px;
+	line-height: 38px;
 	margin-right: 0;
-	font-size: 13px;
+	border-radius: var(--ll-r);
+	font-size: 15px;
+	transition: background var(--ll-ease), color var(--ll-ease), box-shadow var(--ll-ease);
 }
 
 html.llCompact #nav li a.menu_parent:hover,
@@ -4032,28 +4084,34 @@ html.llCompact #nav .llNavToggle a:hover {
 }
 
 html.llCompact #nav > li:hover > a.menu_parent .menu_glyph,
-html.llCompact #nav > li:focus-within > a.menu_parent .menu_glyph {
+html.llCompact #nav > li:focus-within > a.menu_parent .menu_glyph,
+html.llCompact #nav > li:has(a.selected) > a.menu_parent .menu_glyph,
+html.llCompact #nav .llNavToggle a:hover .fa {
+	background: var(--ll-hover);
 	color: var(--ll-ink);
-	box-shadow: 0 0 0 1px var(--ll-line-strong), var(--ll-lift);
 }
 
-/* the section holding the current page: lit tile with the link LED */
-html.llCompact #nav > li:has(a.selected) > a.menu_parent .menu_glyph {
-	background: var(--ll-primary-bg);
-	color: var(--ll-primary-fg);
-	box-shadow: none;
-}
-
-html.llCompact #nav > li:has(a.selected) > a.menu_parent::after {
+/* the section holding the current page: a yellow bar on the rail's own edge */
+html.llCompact #nav > li:has(a.selected) > a.menu_parent::before {
 	content: '';
 	position: absolute;
-	top: 2px;
-	right: 2px;
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
+	left: -8px;
+	top: 50%;
+	width: 3px;
+	height: 20px;
+	margin-top: -10px;
+	border-radius: 0 3px 3px 0;
 	background: var(--ll-mark);
-	box-shadow: 0 0 0 2px var(--ll-bg), 0 0 8px 1px rgba(255, 196, 0, 0.6);
+}
+
+html.llCompact #nav > li > a.menu_parent:focus-visible,
+html.llCompact #nav .llNavToggle a:focus-visible {
+	outline: 0;
+}
+
+html.llCompact #nav > li > a.menu_parent:focus-visible .menu_glyph,
+html.llCompact #nav .llNavToggle a:focus-visible .fa {
+	box-shadow: 0 0 0 2px var(--ll-ring);
 }
 
 /* names stay in the link for screen readers; shown as a pill where no flyout carries them */
@@ -4128,17 +4186,18 @@ html.llCompact .cactiLogo {
 html.llCompact #nav > li > ul::before {
 	content: attr(data-ll-label);
 	display: block;
-	padding: 6px 10px 8px 10px;
+	padding: 6px 12px 8px 12px;
 	font-size: 13px;
-	font-weight: 700;
+	font-weight: 600;
 	color: var(--ll-ink);
 }
 
 html.llCompact #nav li ul li a,
 html.llCompact #nav li ul li a.pic,
 html.llCompact #nav li ul li a.selected {
+	height: 32px;
 	margin-left: 0;
-	padding: 6px 10px;
+	padding: 0 12px;
 	white-space: nowrap;
 }
 
