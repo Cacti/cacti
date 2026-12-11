@@ -83,6 +83,10 @@ test('the Data Source definition resolves its maximum the way RRDfile creation d
 		'counter' => 'DS:counter:COUNTER:300:10:11',
 		'badtype' => false,
 		'nothing' => false,
+		'qzero'   => 'DS:qzero:COUNTER:600:0:U',
+		'spaced'  => 'DS:spaced:GAUGE:300:5:10',
+		'badhb'   => false,
+		'compute' => false,
 	]);
 })->skip(!getenv('RRDTOOL_BINARY'), 'Set RRDTOOL_BINARY for the real RRDtool update');
 
@@ -90,13 +94,37 @@ test('nothing is retried when the RRDfile cannot be read, nothing is missing, or
 	$result = rrdAddMissingDataSource('edges', 'on');
 
 	expect($result['edges'])->toBe([
-			'unreadable'  => false,
-			'none'        => false,
-			'no_tmpl'     => false,
-			'read_only'   => false,
-		])
-		->and($result['log'])->toContain("ERROR: Unable to add missing Data Source 'extra2'")
-		->and($result['log'])->toContain('Permission denied');
+		'unreadable'  => false,
+		'none'        => false,
+		'no_tmpl'     => false,
+		'read_only'   => false,
+	]);
+
+	// root ignores the read-only mode, so the tune only fails for a non-root poller
+	if (!$result['root']) {
+		expect($result['log'])->toContain("ERROR: Unable to add missing Data Source 'extra2'")
+			->and($result['log'])->toContain('Permission denied');
+	}
+})->skip(!getenv('RRDTOOL_BINARY'), 'Set RRDTOOL_BINARY for the real RRDtool update');
+
+test('the owner, group and mode an RRDfile had before the tune are restored', function () {
+	$result = rrdAddMissingDataSource('edges', 'on');
+
+	expect($result['restore']['mode'])->toBeTrue()
+		->and($result['restore']['mode_now'])->toBe('640');
+
+	// a non-root poller cannot move an RRDfile into a group it does not belong to
+	if (!$result['root']) {
+		expect($result['restore']['group'])->toBeFalse()
+			->and($result['log'])->toContain('its previous owner, group or mode could not be restored');
+	}
+})->skip(!getenv('RRDTOOL_BINARY'), 'Set RRDTOOL_BINARY for the real RRDtool update');
+
+test('a numeric Data Source name is added', function () {
+	$result = rrdAddMissingDataSource('boost', 'on', 'numeric');
+
+	expect($result['results'])->toBe(['OK', 'OK'])
+		->and($result['log'])->toContain("WARNING: Data Source '123' was missing from RRDfile");
 })->skip(!getenv('RRDTOOL_BINARY'), 'Set RRDTOOL_BINARY for the real RRDtool update');
 
 test('a Data Source is not added before RRDtool 1.5', function () {

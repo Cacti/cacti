@@ -1673,14 +1673,16 @@ function rrdtool_file_ds_names($rrd_path, $logopt = 'POLLER') {
 
 /**
  * Build the 'rrdtool tune' DS specification for a Data Source that Cacti defines for a local Data
- * Source, resolving the maximum the same way rrdtool_function_create() does. Used as part of
- * Cacti's lib functionality.
+ * Source, resolving the maximum the same way rrdtool_function_create() does: a query maximum is
+ * substituted and not adjusted, and any other maximum at or below the minimum is corrected. The
+ * heartbeat and bounds must match RRDtool's grammar, and a COMPUTE Data Source, which needs its
+ * formula, is not added. Used as part of Cacti's lib functionality.
  *
  * @param int $local_data_id The local Data Source id.
  * @param string $ds_name The Data Source name.
  *
  * @return string|false The 'DS:name:type:heartbeat:min:max' specification, or false when Cacti
- *   does not define that Data Source for the local Data Source.
+ *   does not define a Data Source that can be added for the local Data Source.
  */
 function rrdtool_missing_ds_spec($local_data_id, $ds_name) {
 	global $data_source_types;
@@ -1692,12 +1694,13 @@ function rrdtool_missing_ds_spec($local_data_id, $ds_name) {
 		LIMIT 1',
 		array($local_data_id, $ds_name));
 
-	if (!cacti_sizeof($ds) || !isset($data_source_types[$ds['data_source_type_id']]) || !is_numeric($ds['rrd_heartbeat'])) {
+	if (!cacti_sizeof($ds) || !isset($data_source_types[$ds['data_source_type_id']]) || $ds['data_source_type_id'] == 5) {
 		return false;
 	}
 
-	$minimum = trim($ds['rrd_minimum']);
-	$maximum = trim($ds['rrd_maximum']);
+	$heartbeat = trim((string) $ds['rrd_heartbeat']);
+	$minimum   = trim((string) $ds['rrd_minimum']);
+	$maximum   = trim((string) $ds['rrd_maximum']);
 
 	if (strpos($maximum, '|query_') !== false) {
 		$data_local = db_fetch_row_prepared('SELECT host_id, snmp_query_id, snmp_index
@@ -1710,9 +1713,9 @@ function rrdtool_missing_ds_spec($local_data_id, $ds_name) {
 		} elseif (cacti_sizeof($data_local)) {
 			$maximum = substitute_snmp_query_data($maximum, $data_local['host_id'], $data_local['snmp_query_id'], $data_local['snmp_index']);
 		}
-	}
 
-	if (is_numeric($minimum) && is_numeric($maximum) && (float) $maximum <= (float) $minimum) {
+		$maximum = trim((string) $maximum);
+	} elseif (is_numeric($minimum) && is_numeric($maximum) && (float) $maximum <= (float) $minimum) {
 		/* max > min is required, as in rrdtool_function_create() */
 		if ($ds['data_source_type_id'] == 1 || $ds['data_source_type_id'] == 4) {
 			$maximum = 'U';
@@ -1721,7 +1724,49 @@ function rrdtool_missing_ds_spec($local_data_id, $ds_name) {
 		}
 	}
 
-	return rrdtool_tune_ds_add_spec($ds_name, $data_source_types[$ds['data_source_type_id']], $ds['rrd_heartbeat'], $minimum, $maximum);
+	$spec  = rrdtool_tune_ds_add_spec($ds_name, $data_source_types[$ds['data_source_type_id']], $heartbeat, $minimum, $maximum);
+	$parts = explode(':', $spec);
+
+	if (!ctype_digit($heartbeat) || !cacti_rrdtool_valid_bound($parts[4]) || !cacti_rrdtool_valid_bound($parts[5])) {
+		return false;
+	}
+
+	return $spec;
+}
+
+/**
+ * Restore the owner, group and mode an RRDfile had before 'rrdtool tune' replaced it with a new
+ * file, which RRDtool creates as the poller's user and primary group. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param string $rrd_path The RRDfile path.
+ * @param array $before The stat() of the RRDfile before it was tuned.
+ * @param string $logopt Optional. The log category.
+ *
+ * @return bool True when the owner, group and mode match what the RRDfile had before.
+ */
+function rrdtool_restore_file_ownership($rrd_path, $before, $logopt = 'POLLER') {
+	clearstatcache(true, $rrd_path);
+
+	$success = true;
+
+	if (function_exists('posix_getuid') && posix_getuid() == 0 && fileowner($rrd_path) !== $before['uid']) {
+		$success = chown($rrd_path, $before['uid']); // NOSONAR restores the RRDfile's own previous owner
+	}
+
+	if (filegroup($rrd_path) !== $before['gid']) {
+		$success = @chgrp($rrd_path, $before['gid']) && $success; // NOSONAR restores the RRDfile's own previous group
+	}
+
+	if ((fileperms($rrd_path) & 07777) !== ($before['mode'] & 07777)) {
+		$success = chmod($rrd_path, $before['mode'] & 07777) && $success; // NOSONAR restores the RRDfile's own previous mode
+	}
+
+	if (!$success) {
+		cacti_log("WARNING: Data Sources were added to RRDfile '$rrd_path', but its previous owner, group or mode could not be restored.", false, $logopt);
+	}
+
+	return $success;
 }
 
 /**
@@ -1748,20 +1793,29 @@ function rrdtool_add_missing_ds($local_data_id, $rrd_path, $template, $error, $l
 		return false;
 	}
 
+	/* each RRDfile and Data Source is checked once per process, before the RRDfile is read */
+	$candidates = array();
+
+	foreach (array_unique(explode(':', $template)) as $ds_name) {
+		$ds_name = (string) $ds_name;
+
+		if (cacti_rrdtool_valid_ds_name($ds_name) && !isset($attempted[$rrd_path . '|' . $ds_name])) {
+			$attempted[$rrd_path . '|' . $ds_name] = true;
+			$candidates[] = $ds_name;
+		}
+	}
+
+	if (!cacti_sizeof($candidates)) {
+		return false;
+	}
+
 	$file_ds = rrdtool_file_ds_names($rrd_path, $logopt);
 
 	if (!cacti_sizeof($file_ds)) {
 		return false;
 	}
 
-	$missing = array();
-
-	foreach (array_unique(explode(':', $template)) as $ds_name) {
-		if (!in_array($ds_name, $file_ds, true) && cacti_rrdtool_valid_ds_name($ds_name) && !isset($attempted[$rrd_path . '|' . $ds_name])) {
-			$attempted[$rrd_path . '|' . $ds_name] = true;
-			$missing[] = $ds_name;
-		}
-	}
+	$missing = array_values(array_diff($candidates, $file_ds));
 
 	if (!cacti_sizeof($missing)) {
 		return false;
@@ -1773,13 +1827,14 @@ function rrdtool_add_missing_ds($local_data_id, $rrd_path, $template, $error, $l
 		return false;
 	}
 
-	$tuned = array();
+	$tuned  = array();
+	$before = (read_config_option('storage_location') > 0 || is_link($rrd_path)) ? false : @stat($rrd_path);
 
 	foreach ($missing as $ds_name) {
 		$spec = rrdtool_missing_ds_spec($local_data_id, $ds_name);
 
 		if ($spec === false) {
-			cacti_log("WARNING: Unable to add missing Data Source '$ds_name' to RRDfile '$rrd_path' for Local Data ID $local_data_id.  Cacti does not define that Data Source.", false, $logopt);
+			cacti_log("WARNING: Unable to add missing Data Source '$ds_name' to RRDfile '$rrd_path' for Local Data ID $local_data_id.  Cacti does not define that Data Source, or it cannot be added.", false, $logopt);
 
 			continue;
 		}
@@ -1795,7 +1850,7 @@ function rrdtool_add_missing_ds($local_data_id, $rrd_path, $template, $error, $l
 	$added   = false;
 
 	foreach ($tuned as $ds_name => $tune) {
-		if (!in_array($ds_name, $file_ds, true)) {
+		if (!in_array((string) $ds_name, $file_ds, true)) {
 			cacti_log("ERROR: Unable to add missing Data Source '$ds_name' to RRDfile '$rrd_path' for Local Data ID $local_data_id: " . trim((string) $tune['output']), false, $logopt);
 
 			continue;
@@ -1804,6 +1859,10 @@ function rrdtool_add_missing_ds($local_data_id, $rrd_path, $template, $error, $l
 		cacti_log("WARNING: Data Source '$ds_name' was missing from RRDfile '$rrd_path' for Local Data ID $local_data_id and was automatically added ({$tune['spec']})", false, $logopt);
 
 		$added = true;
+	}
+
+	if ($added && is_array($before)) {
+		rrdtool_restore_file_ownership($rrd_path, $before, $logopt);
 	}
 
 	return $added;
