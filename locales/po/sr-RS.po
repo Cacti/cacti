@@ -14275,6 +14275,25 @@ msgid "Report Title"
 msgstr "Наслов извештаја"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Наслов извештаја"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Извештај"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Сат"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Извештај онемогућен - Нема власника"
 
