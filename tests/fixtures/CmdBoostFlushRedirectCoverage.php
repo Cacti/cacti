@@ -48,7 +48,7 @@ ksort($parts);
 
 // Minimal stand-ins: the guard must enter its body (the redirect is the
 // permanent default), and the flush itself is covered by the Boost batch tests.
-function read_config_option($name, $force = false) {
+function read_config_option($name, $force = false): string {
 	return $name === 'boost_rrd_update_enable' ? 'on' : '';
 }
 

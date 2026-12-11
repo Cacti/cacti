@@ -24,7 +24,7 @@ require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 cacti_fixture_source_function($root . '/lib/auth.php', 'auth_throwaway_password_hash', '');
 $mode          = $argv[1];
 $verifications = 0;
-function read_config_option($name) {
+function read_config_option($name): string {
 	return $name === 'base_url' ? 'https://cacti.fixture' : '';
 }
 function auth_checkclear_lockout(string $username,int $realm):void {

@@ -252,7 +252,7 @@ function exec_into_array($command_line, &$exit_code = 0) {
 	return $GLOBALS['script'][$command_line];
 }
 
-function read_config_option($name, $force = false) {
+function read_config_option($name, $force = false): string {
 	return $name === 'boost_rrd_update_enable' ? 'on' : '';
 }
 

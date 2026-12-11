@@ -54,13 +54,13 @@ function db_execute_prepared(...$args) {
 
 	return true;
 }
-function boost_get_arch_table_names(...$args) {
+function boost_get_arch_table_names(...$args): array {
 	return in_array($GLOBALS['scenario'], ['archive-copy', 'temp-create', 'archive-ok'], true) ? ['poller_output_boost_arch_1'] : [];
 }
 function boost_get_unused_data_source_names(...$args) {
 	return [];
 }
-function boost_get_rrd_filename_and_template(...$args) {
+function boost_get_rrd_filename_and_template(...$args): array {
 	// a failed Stream metadata lookup yields no metadata
 	return $GLOBALS['scenario'] === 'no-path' ? [] : ['rrd_path'=>'source.rrd', 'rrd_template'=>'in'];
 }
@@ -76,7 +76,7 @@ function boost_rrdtool_function_update(...$args) {
 	// The final flush after the last timestamp is the fourth write.
 	return $call === (['first' => 1, 'middle' => 2, 'tail' => 4][$GLOBALS['scenario']] ?? 0) ? 'ERROR: rejected' : 'OK';
 }
-function read_config_option($key) {
+function read_config_option($key): string {
 	return $key === 'boost_rrd_update_string_length' ? '1' : '100';
 }
 function boost_error_handler(...$args) {

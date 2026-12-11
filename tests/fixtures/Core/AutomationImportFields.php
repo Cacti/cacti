@@ -57,7 +57,7 @@ function db_fetch_row_prepared($sql, $parameters = []) {
 function db_fetch_assoc_prepared($sql, $parameters = []) {
 	return str_contains($sql, 'automation_match_rule_items') ? $GLOBALS['export_rows']['match'] : [];
 }
-function db_fetch_assoc($sql) {
+function db_fetch_assoc($sql): array {
 	return str_contains($sql, 'host_snmp_cache') ? [['field_name' => 'ifAlias']] : [['Field' => 'id', 'Type' => 'int'], ['Field' => 'name', 'Type' => 'varchar(100)']];
 }
 function db_execute_prepared(...$arguments): bool {

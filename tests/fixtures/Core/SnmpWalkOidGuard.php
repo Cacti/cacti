@@ -23,7 +23,7 @@ $writes = array();
 $pushes = array();
 
 // Keep database and remote-collector I/O inside this isolated process.
-function db_fetch_row_prepared($sql, $parameters) {
+function db_fetch_row_prepared($sql, $parameters): array {
 	return strpos($sql, 'host_snmp_query') !== false
 		? array('reindex_method' => DATA_QUERY_AUTOINDEX_INDEX_NUM_CHANGE)
 		: array('id' => $parameters[0]);

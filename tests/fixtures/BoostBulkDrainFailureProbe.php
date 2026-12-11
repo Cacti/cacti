@@ -41,7 +41,7 @@ function db_fetch_assoc($sql) {
  *
  * @return string OK, or an error for the rejected write
  */
-function boost_rrdtool_function_update($id, $path, $tmpl, &$values, $pipe = null) {
+function boost_rrdtool_function_update($id, $path, $tmpl, &$values, $pipe = null): string {
 	$GLOBALS['writes'][] = $id . '@' . $values;
 
 	return count($GLOBALS['writes']) === (['middle' => 2, 'boundary' => 4, 'tail' => 8][$GLOBALS['scenario']] ?? 0) ? 'ERROR: rejected' : 'OK';
@@ -122,7 +122,7 @@ function cacti_version_compare($a, $b, $op) {
 }
 
 /** @return string a tiny update string length so every timestamp flushes */
-function read_config_option($key) {
+function read_config_option($key): string {
 	return $key === 'boost_rrd_update_string_length' ? '1' : '100';
 }
 

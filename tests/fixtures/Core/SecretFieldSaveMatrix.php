@@ -135,7 +135,7 @@ namespace Cacti\Test\SecretFieldSave {
 	function is_realm_allowed($realm) {
 		return true;
 	}
-	function sql_save($save, $table) {
+	function sql_save($save, $table): int {
 		$GLOBALS['saved'] = $save;
 
 		return (int) $save['id'] > 0 ? (int) $save['id'] : 9;

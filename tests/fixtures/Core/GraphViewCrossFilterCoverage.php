@@ -90,7 +90,7 @@ function db_qstr($value) {
 function db_in_clause($column, $ids) {
 	return '(' . $column . ' IN (' . (is_array($ids) ? implode(',', $ids) : (string) $ids) . '))';
 }
-function html_transform_graph_template_ids($ids) {
+function html_transform_graph_template_ids($ids): string {
 	return is_array($ids) ? '' : (string) $ids;
 }
 

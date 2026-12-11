@@ -23,7 +23,7 @@ $GLOBALS['snmpagent_event_severity']    = array(
 	SNMPAGENT_EVENT_SEVERITY_CRITICAL => 'critical'
 );
 
-function read_config_option($name) {
+function read_config_option($name): string {
 	return $name == 'path_snmptrap' ? '/usr/bin/snmptrap' : '';
 }
 

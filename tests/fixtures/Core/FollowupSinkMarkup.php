@@ -50,7 +50,7 @@ function ierv($name) {
 function grv($name) {
 	return '';
 }
-function gnrv($name) {
+function gnrv($name): string {
 	return $name === 'drp_action' ? '1' : '';
 }
 function read_config_option($name) {

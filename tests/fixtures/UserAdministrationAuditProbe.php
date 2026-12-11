@@ -66,7 +66,7 @@ function read_config_option($key) {
 function is_template_account($id) {
 	return $GLOBALS['scenario'] === 'delete-template';
 }
-function get_guest_account() {
+function get_guest_account(): int {
 	return $GLOBALS['scenario'] === 'delete-guest' ? 10 : 0;
 }
 function input_validate_input_number(...$args): void {

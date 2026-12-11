@@ -100,7 +100,7 @@ namespace {
 	}
 	function set_default_action(): void {
 	}
-	function gnrv($name, $default = '') {
+	function gnrv($name, $default = ''): string {
 		return $name === 'action' ? 'login_2fa' : (str_contains($GLOBALS['mode'],'invalid') ? 'invalid' : 'valid');
 	}
 	function cacti_cookie_set(...$args): void {
