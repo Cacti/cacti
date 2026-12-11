@@ -83,6 +83,13 @@ class CoverageEvidenceTest(unittest.TestCase):
     def test_missing_file_evidence_fails(self):
         self.assertEqual(self.evaluate(None), 1)
 
+    def test_analysed_file_without_statements_passes(self):
+        # An interface has no statements, so neither Xdebug nor the Clover
+        # report gives it a line; being listed by the analyser is the evidence.
+        interface = '<?php\ninterface Example {\npublic function now() : float;\n}\n'
+        self.assertEqual(self.evaluate(None, (2, 3), clover={}, source_text=interface), 0)
+        self.assertEqual(self.evaluate(None, (2, 3), source_text=interface), 1)
+
     def test_partial_file_instrumentation_fails(self):
         self.assertEqual(self.evaluate({2: 1}), 1)
 

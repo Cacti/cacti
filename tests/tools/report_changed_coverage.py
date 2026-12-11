@@ -226,7 +226,10 @@ def main():
         instrumented = False
         if file.suffix == '.php':
             evidence = php.get(str(file.resolve()), {})
-            instrumented = bool(evidence)
+            # The analyser that wrote the Clover report lists every file it
+            # parsed, so a file it lists without statements (an interface, an
+            # empty exception class) is measured even though no line has a hit.
+            instrumented = bool(evidence) or str(file.resolve()) in analysed
             executable = {n for n in added if n in evidence and evidence[n] != -2}
             strings = php_string_lines(source)
             # Source slices may instrument only one function in an entry point.
