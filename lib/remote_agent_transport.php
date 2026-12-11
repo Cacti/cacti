@@ -84,7 +84,7 @@ function remote_agent_context_options(string $protocol, int $timeout, bool $veri
 function remote_graph_json_envelope(string $response) : array|false {
 	try {
 		$decoded = json_decode($response, true, 32, JSON_THROW_ON_ERROR);
-	} catch (JsonException $e) {
+	} catch (JsonException) {
 		return false;
 	}
 

@@ -252,7 +252,7 @@ function cacti_snmp_session(string $hostname, mixed $community, mixed $version, 
 
 	try {
 		$session = new CactiSnmpNativeSession($version, snmp_format_agent($hostname, is_numeric($port) ? (int) $port : 161), ($version == 3 ? $auth_user : $community), $timeout_us, $retries);
-	} catch (Throwable $e) {
+	} catch (Throwable) {
 		return false;
 	}
 

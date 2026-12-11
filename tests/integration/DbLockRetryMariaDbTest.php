@@ -143,7 +143,7 @@ test('the deadlock victim statement is retried and succeeds', function () {
 	if (!$enabled($metric())) {
 		try {
 			$this->other->exec("SET GLOBAL innodb_monitor_enable = 'lock_deadlocks'");
-		} catch (PDOException $e) {
+		} catch (PDOException) {
 		}
 
 		if (!$enabled($metric())) {

@@ -54,7 +54,7 @@ test('userland cannot raise E_STRICT, so the removed key is unreachable', functi
 
 	try {
 		trigger_error('probe', $strict);
-	} catch (\ValueError $e) {
+	} catch (\ValueError) {
 		$raised = true;
 	}
 

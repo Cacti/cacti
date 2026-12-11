@@ -525,7 +525,7 @@ function __rrd_proxy_init(string $logopt = 'WEBLOG') : mixed {
 
 	try {
 		$public = RSA::loadPublicKey($rrdp_public_key);
-	} catch (Throwable $e) {
+	} catch (Throwable) {
 		cacti_log('CACTI2RRDP ERROR: Public RSA Key Exchange returned an invalid key.', false, $logopt, POLLER_VERBOSITY_LOW);
 		@socket_close($rrdp_socket);
 
@@ -719,7 +719,7 @@ function __rrd_proxy_close(mixed $rrdp) : void {
 	if (is_array($rrdp) && isset($rrdp[0], $rrdp[1]) && $rrdp[0] instanceof Socket) {
 		try {
 			rrdtool_proxy_write($rrdp[0], encrypt('quit', $rrdp[1]) . RRD_PROXY_END_OF_SEQUENCE);
-		} catch (Throwable $e) {
+		} catch (Throwable) {
 			// The connection still has to be closed when request encoding fails.
 		} finally {
 			@socket_shutdown($rrdp[0], 2);
@@ -794,7 +794,7 @@ function rrdtool_proxy_decrypt(string $input, string $rsa_private_key) : string|
 		$aes->setIV(str_repeat("\0", 16));
 
 		return $aes->decrypt($ciphertext);
-	} catch (Throwable $e) {
+	} catch (Throwable) {
 		return false;
 	}
 }
@@ -1291,7 +1291,7 @@ function __rrd_proxy_execute(string|array $command_line, bool $log_to_stdout, in
 
 	try {
 		$frame = encrypt($command_line, $rrdp_public_key) . RRD_PROXY_END_OF_SEQUENCE;
-	} catch (Throwable $e) {
+	} catch (Throwable) {
 		cacti_log('CACTI2RRDP ERROR: Unable to encode the proxy request.', $log_to_stdout, $logopt, POLLER_VERBOSITY_LOW);
 
 		if ($rrdp_auto_close) {

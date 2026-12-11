@@ -86,7 +86,7 @@ it('sets the time zone of the Data Collector on the connection it opens', functi
 		$setup = new PDO("mysql:host=$host;port=$port;dbname=$name", $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 
 		$previous = $setup->query('SELECT timezone FROM poller WHERE id = ' . (int) POLLER_ID)->fetchColumn();
-	} catch (PDOException $e) {
+	} catch (PDOException) {
 		test()->markTestSkipped('no test database with a poller timezone column; set CACTI_TEST_DB_* to run this test.');
 	}
 

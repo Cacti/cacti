@@ -103,7 +103,7 @@ function handoffTryConnectMysql(): ?PDO {
 			$parts['pass'],
 			[PDO::ATTR_TIMEOUT => 2, PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
 		);
-	} catch (Throwable $e) {
+	} catch (Throwable) {
 		return null;
 	}
 }

@@ -390,7 +390,7 @@ class spikekill {
 		// concurrent spikekill runs from colliding on the same temp file
 		try {
 			$this->seed = bin2hex(random_bytes(8));
-		} catch (Exception $e) {
+		} catch (Exception) {
 			$this->set_error(__('FATAL: Unable to generate a random temporary file name.  Check the system entropy source!'));
 
 			return false;

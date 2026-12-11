@@ -105,7 +105,7 @@ test('output of a script that throws is discarded with any buffer it left open',
 	try {
 		script_server_call(__NAMESPACE__ . '\\ss_response_fixture_echo_throws', '', []);
 		$thrown = false;
-	} catch (\RuntimeException $e) {
+	} catch (\RuntimeException) {
 		$thrown = true;
 	}
 

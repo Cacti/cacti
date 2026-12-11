@@ -202,7 +202,7 @@ function csrf_is_saml_callback() : bool {
 		$provider = \Cacti\Auth\LoginProviderFactory::fromRealm((int) gfrv('realm'));
 
 		return $provider instanceof \Cacti\Auth\SamlLoginProvider;
-	} catch (\Throwable $error) {
+	} catch (\Throwable) {
 		return false;
 	}
 }

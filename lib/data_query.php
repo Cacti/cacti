@@ -2201,7 +2201,7 @@ function data_query_update_host_cache_from_buffer(int $host_id, int $snmp_query_
 		if ($started) {
 			try {
 				db_rollback_transaction();
-			} catch (Throwable $rollback_error) {
+			} catch (Throwable) {
 				// A deadlock or disconnected server can already have rolled it back.
 			}
 		}

@@ -549,7 +549,7 @@ class SharedCache {
 
 		try {
 			$wire = \cacti_encrypt_secret($serialized);
-		} catch (\Throwable $e) {
+		} catch (\Throwable) {
 			return false;
 		}
 

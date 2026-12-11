@@ -829,7 +829,7 @@ function poller_update_poller_reindex_from_buffer(int $host_id, int $data_query_
 		if ($started) {
 			try {
 				db_rollback_transaction();
-			} catch (Throwable $rollback_error) {
+			} catch (Throwable) {
 				// A deadlock or disconnected server can already have rolled it back.
 			}
 		}
