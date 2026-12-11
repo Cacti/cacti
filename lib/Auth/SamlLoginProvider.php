@@ -172,7 +172,7 @@ class SamlLoginProvider extends AbstractLoginProvider implements RedirectLoginPr
 			'email'     => (string) $this->firstAttribute($attributes, (string) $this->param('claim_email')),
 			// The raw SAML2 group attribute values feed automatic User Group
 			// assignment at login time (see AbstractLoginProvider::applyAutoAssignments()).
-			'groups'    => array_values(array_map('strval', (array) $memberships)),
+			'groups'    => array_values(array_map(strval(...), (array) $memberships)),
 		], (bool) ($saved['remember'] ?? false),
 			self::authenticationTime($auth->getLastResponseXML(), $auth->getLastAssertionId()), $saved['challenge'] ?? '');
 	}

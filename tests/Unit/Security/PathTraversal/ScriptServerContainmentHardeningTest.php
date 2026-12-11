@@ -77,7 +77,7 @@ test('get_script_query_path rejects path traversal', function () use ($dq) {
 	$start = strpos($dq, 'function get_script_query_path(');
 	$body  = substr($dq, $start, 3200);
 
-	expect(str_contains($body, "strpos(\$parsed_script_path, '..')"))->toBeTrue();
+	expect(str_contains($body, "str_contains(\$parsed_script_path, '..')"))->toBeTrue();
 });
 
 // ---------------------------------------------------------------------------

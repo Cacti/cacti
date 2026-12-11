@@ -26,8 +26,6 @@
  * Ensure the package PKI directory exists with owner-only permissions when created.
  *
  * @param string $directory Target PKI directory path
- *
- * @return bool
  */
 function package_key_ensure_directory(string $directory) : bool {
 	if ($directory === '' || is_link($directory)) {
@@ -56,8 +54,6 @@ function package_key_ensure_directory(string $directory) : bool {
  *
  * @param string $source_path      Provided source key path
  * @param string $destination_path Target package.key path
- *
- * @return bool
  */
 function package_key_paths_match(string $source_path, string $destination_path) : bool {
 	$real_source = realpath($source_path);
@@ -74,8 +70,6 @@ function package_key_paths_match(string $source_path, string $destination_path) 
  * Enforce owner-only (0600) permissions on an existing regular private key file.
  *
  * @param string $path Path to the private key file
- *
- * @return bool
  */
 function package_key_tighten_permissions(string $path) : bool {
 	if ($path === '' || is_link($path) || !is_file($path)) {
@@ -95,8 +89,6 @@ function package_key_tighten_permissions(string $path) : bool {
  *
  * @param mixed  $private_key      OpenSSLAsymmetricKey or PEM private key string
  * @param string $destination_path Destination file path for package.key
- *
- * @return bool
  */
 function package_key_write_private(mixed $private_key, string $destination_path) : bool {
 	if ($destination_path === '' || is_link($destination_path)) {

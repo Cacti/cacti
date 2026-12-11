@@ -175,7 +175,7 @@ function gprint_presets_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($fields_grprint_presets_edit, (isset($gprint_preset) ? $gprint_preset : []))
+			'fields' => inject_form_variables($fields_grprint_presets_edit, ($gprint_preset ?? []))
 		]
 	);
 

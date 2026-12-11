@@ -437,7 +437,7 @@ function vdef_item_edit() : void {
 			'method'        => 'drop_array',
 			'friendly_name' => __('VDEF Item Value'),
 			'description'   => __('Enter a value for this VDEF item.'),
-			'value'         => (isset($vdef['value']) ? $vdef['value'] : '')
+			'value'         => ($vdef['value'] ?? '')
 		],
 		'id' => [
 			'method'        => 'hidden',

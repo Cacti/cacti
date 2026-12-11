@@ -47,6 +47,11 @@ if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
 		run_probe RowGuardMatrix.php "row-guard-$mode" "$mode"
 	done
 fi
+if [[ -f tests/fixtures/Core/MidwinterUpdateHash.php ]]; then
+	for mode in cli web; do
+		run_probe MidwinterUpdateHash.php "midwinter-update-hash-$mode" "$mode"
+	done
+fi
 if [[ -f tests/fixtures/Core/Auth/BoundaryContracts.php ]]; then
 	run_probe Auth/BoundaryContracts.php AuthBoundaryContracts
 fi
@@ -392,6 +397,9 @@ for spec in develop-theme-correctness develop-theme-cleanup; do
 	fi
 done
 browser_specs+=("tests/authorized-post-actions.spec.js")
+if [[ -f tests/e2e/tests/develop-theme-scripts.spec.js ]]; then
+	browser_specs+=("tests/develop-theme-scripts.spec.js")
+fi
 theme_coverage=0
 if (( ${#theme_specs[@]} )); then
 	while IFS= read -r changed; do
