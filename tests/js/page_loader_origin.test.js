@@ -65,9 +65,41 @@ function collect(item, out = []) {
 	return out;
 }
 
-// Inert stand-in for DOMParser: strips tags the way textContent would.
-// Stands in for the browser's DOMParser: script and style elements are
-// removable nodes, textContent strips tags and decodes the basic entities.
+// Stands in for the browser's DOMParser on the small fixtures below. Elements
+// are found by scanning the string rather than with a tag regex: script and
+// style elements are removable nodes, and textContent keeps the characters
+// outside tags with the basic entities decoded.
+function elements(markup, names) {
+	const found = [];
+	const lower = markup.toLowerCase();
+	for (const name of names) {
+		let from = 0;
+		for (let open = lower.indexOf('<' + name, from); open !== -1; open = lower.indexOf('<' + name, from)) {
+			const close = lower.indexOf('</' + name + '>', open);
+			assert.notEqual(close, -1, `unclosed <${name}> in fixture`);
+			from = close + name.length + 3;
+			found.push(markup.slice(open, from));
+		}
+	}
+	return found;
+}
+
+function text(markup) {
+	let out = '';
+	let inTag = false;
+	for (const character of markup) {
+		if (character === '<') {
+			inTag = true;
+		} else if (character === '>' && inTag) {
+			inTag = false;
+		} else if (!inTag) {
+			out += character;
+		}
+	}
+	const entities = {'&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#039;': "'"};
+	return out.split('&amp;').map((part) => Object.entries(entities).reduce((value, [entity, character]) => value.split(entity).join(character), part)).join('&');
+}
+
 class FakeDOMParser {
 	parseFromString(html, type) {
 		assert.equal(type, 'text/html');
@@ -75,12 +107,10 @@ class FakeDOMParser {
 		return {body: {
 			querySelectorAll(selector) {
 				assert.equal(selector, 'script, style');
-				return (markup.match(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi) || [])
-					.map((element) => ({remove() { markup = markup.replace(element, ''); }}));
+				return elements(markup, ['script', 'style']).map((element) => ({remove() { markup = markup.replace(element, ''); }}));
 			},
 			get textContent() {
-				return markup.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-					.replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&');
+				return text(markup);
 			},
 		}};
 	}
