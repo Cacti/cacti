@@ -656,11 +656,10 @@ function __rrd_proxy_init($logopt = 'WEBLOG') {
 		$rrdproxy = array($rrdp_socket, $rrdp_public_key);
 		/* set the rrdtool default font */
 		if (read_config_option('path_rrdtool_default_font')) {
-			rrdtool_execute("setenv RRD_DEFAULT_FONT '" . read_config_option('path_rrdtool_default_font') . "'", false, RRDTOOL_OUTPUT_NULL, $rrdproxy, $logopt = 'WEBLOG');
+			rrdtool_execute('setenv RRD_DEFAULT_FONT ' . cacti_escapeshellarg(read_config_option('path_rrdtool_default_font')), false, RRDTOOL_OUTPUT_NULL, $rrdproxy, $logopt = 'WEBLOG');
 		}
 
-		/* disable encryption */
-		$encryption = rrdtool_execute('setcnn encryption off', false, RRDTOOL_OUTPUT_BOOLEAN, $rrdproxy, $logopt = 'WEBLOG') ? false : true;
+		/* the RRDtool Proxy Server always encrypts, so there is no encryption setting to negotiate */
 		return $rrdproxy;
 	}
 }
@@ -1085,6 +1084,12 @@ function __rrd_proxy_execute($command_line, $log_to_stdout, $output_flag, $rrdp=
 
 	if (!is_numeric($output_flag)) {
 		$output_flag = RRDTOOL_OUTPUT_STDOUT;
+	}
+
+	/* quote an argument list the same way as __rrd_execute() */
+	if (is_array($command_line)) {
+		$cmd = array_shift($command_line);
+		$command_line = $cmd . ' ' . implode(' ', array_map('cacti_escapeshellarg', $command_line));
 	}
 
 	/* WIN32: before sending this command off to rrdtool, get rid
@@ -3847,6 +3852,12 @@ function rrdtool_function_set_font($type, $no_legend, $themefonts) {
 		$size = $themefonts[$type]['size'];
 	} else {
 		return;
+	}
+
+	/* font files live on the Cacti server, not on the RRDtool Proxy Server, which also rejects
+	 * file paths in options; keep the size and let the proxy use its default font */
+	if ($font != '' && read_config_option('storage_location') && preg_match('~[/\\\\]~', $font)) {
+		$font = '';
 	}
 
 	if ($font != '') {
