@@ -133,6 +133,15 @@ class RequestDispatchTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.dispatch(path, 'SsFpingLostProbeCoverage.php')
 
+    def test_cdef_change_runs_the_isolated_suite(self):
+        for path in ['lib/cdef.php', 'lib/Cdef/CdefResolver.php',
+                     'tests/phpunit-cdef.xml', 'tests/Coverage/CdefCoverageTest.php',
+                     'tests/Helpers/CdefCoverageBootstrap.php',
+                     'tests/Unit/Core/Rrd/CdefResolverTest.php']:
+            with self.subTest(path=path):
+                # the stub records a probe's last argument, which names the suite's configuration
+                self.dispatch(path, 'phpunit-cdef.xml')
+
     def test_session_change_runs_the_session_cleanup_fixture(self):
         for path in ['include/session.php', 'tests/fixtures/DbSessionCleanCoverage.php']:
             with self.subTest(path=path):

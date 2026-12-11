@@ -51,6 +51,7 @@ for mode in requests denied reorder oauth; do
 done
 bulk_action_files='^((aggregate_graphs|aggregate_templates|automation_devices|automation_graph_rules|automation_networks|automation_snmp|automation_templates|automation_tree_rules|cdef|color|color_templates|data_input|data_queries|data_source_profiles|data_sources|data_templates|gprint_presets|graph_templates|graphs|host|host_templates|layouts|links|login_providers|managers|package_keys|package_repos|pollers|sites|user_admin|user_group_admin|vdef)\.php|lib/html_reports\.php|tests/fixtures/Core/BulkActionPostOnly)'
 run_php_probe tests/fixtures/Core/BulkActionPostOnly.php "$bulk_action_files"
+run_php_probe include/vendor/bin/pest '^(lib/cdef\.php|lib/Cdef/|tests/(phpunit-cdef\.xml|Coverage/CdefCoverageTest\.php|Helpers/CdefCoverageBootstrap\.php|Unit/Core/Rrd/CdefResolverTest\.php))' --configuration=tests/phpunit-cdef.xml
 run_php_probe tests/fixtures/StreamAvailabilityProbe.php '^(cmd\.php|include/global_constants\.php|install/upgrades/1_3_0\.php|lib/functions\.php|tests/fixtures/StreamAvailabilityProbe\.php)'
 run_php_probe tests/fixtures/Core/LibraryDataUpdates.php '^(lib/(functions|utility|data_query)\.php|tests/fixtures/Core/LibraryDataUpdates\.php)'
 if [[ -f tests/tools/run_library_regressions.sh ]] && grep -Eq '^lib/(api_data_source|data_query|functions|html_form|ldap|plugins|poller|reports|utility)\.php$' <<< "$changed_paths"; then
