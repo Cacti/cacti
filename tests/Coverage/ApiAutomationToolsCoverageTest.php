@@ -115,6 +115,24 @@ test('automation lookup helpers map database rows and bind optional filters', fu
 		->and(automation_prepare_id_list((string) PHP_INT_MAX . '0'))->toBeFalse();
 });
 
+test('SNMP field and value lookups interpolate the snmp_query_id filter into their SQL', function () : void {
+	$GLOBALS['automation_assoc_results'] = [[], [], [], []];
+
+	getSNMPFields(5, 8);
+	getSNMPValues(5, 'ifName', 8);
+	getSNMPFields(5);
+	getSNMPValues(5, 'ifName');
+
+	expect($GLOBALS['automation_queries'])->toHaveCount(4)
+		->and($GLOBALS['automation_queries'][0][0])->toContain('AND snmp_query_id = ?')
+		->and($GLOBALS['automation_queries'][1][0])->toContain('AND snmp_query_id = ?');
+
+	foreach ($GLOBALS['automation_queries'] as [$sql, $params]) {
+		expect($sql)->not->toContain('$sql_where')
+			->and(substr_count($sql, '?'))->toBe(count($params));
+	}
+});
+
 test('automation display helpers render every supported record type', function () : void {
 	$GLOBALS['automation_assoc_results'] = [
 		[['snmp_community' => 'public']],
