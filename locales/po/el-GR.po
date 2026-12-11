@@ -14267,6 +14267,25 @@ msgid "Report Title"
 msgstr "Τίτλος έκθεσης"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Τίτλος έκθεσης"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Αναφορά"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Ώρα"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Αναφορά απενεργοποιημένη - Δεν υπάρχει κάτοχος"
 
