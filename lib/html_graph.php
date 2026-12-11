@@ -28,17 +28,11 @@
  * This function checks if the session variables 'sess_realtime_dsstep' and 'sess_realtime_window'
  * are set. If they are not set, it initializes them with the values from the configuration options
  * 'realtime_interval' and 'realtime_gwindow' respectively.
- *
- * @return void
  */
 function initialize_realtime_step_and_window() : void {
-	if (!isset($_SESSION['sess_realtime_dsstep'])) {
-		$_SESSION['sess_realtime_dsstep'] = read_config_option('realtime_interval');
-	}
+	$_SESSION['sess_realtime_dsstep'] ??= read_config_option('realtime_interval');
 
-	if (!isset($_SESSION['sess_realtime_window'])) {
-		$_SESSION['sess_realtime_window'] = read_config_option('realtime_gwindow');
-	}
+	$_SESSION['sess_realtime_window'] ??= read_config_option('realtime_gwindow');
 }
 
 /**
@@ -191,8 +185,6 @@ function html_graph_dsstats_order_from_request() : array|string {
  *
  * The function leverages the session sess_graph_view_action to remember the last page that
  * the user visited.  There are only three good values here: tree, preview, and list.
- *
- * @return void
  */
 function set_default_graph_action() : void {
 	// go through the settings and create a default
@@ -629,8 +621,6 @@ function inject_realtime_form() : string {
  * @global array $realtime_refresh Array of real-time refresh interval options.
  * @global array $graph_timeshifts Array of graph time shift options.
  * @global array $graph_timespans Array of graph time span options.
- *
- * @return void
  */
 function html_graph_preview_filter(string $page, string $action, string $devices_where = '', string $templates_where = '') : void {
 	global $graphs_per_page, $realtime_window, $realtime_refresh, $graph_timeshifts, $graph_timespans;
@@ -717,8 +707,6 @@ function html_graph_preview_filter(string $page, string $action, string $devices
  * @param int    $host_id               The ID of the host for which the graphs are being generated.
  * @param int    $host_template_id      The ID of the host template used for generating the graphs.
  * @param array  $selected_graphs_array An array of selected graphs to be generated.
- *
- * @return void
  */
 function html_graph_new_graphs(string $page, int $host_id, int $host_template_id, array $selected_graphs_array) : void {
 	$snmp_query_id     = 0;
@@ -790,7 +778,7 @@ function html_graph_custom_data(int $host_id, int $host_template_id, int $snmp_q
 
 	$num_output_fields = [];
 
-	if ($form_type == 'cg') {
+	if ($form_type === 'cg') {
 		$graph_template_id   = intval($form_id1);
 		$graph_template_name = db_fetch_cell_prepared('SELECT name
 			FROM graph_templates
@@ -809,7 +797,7 @@ function html_graph_custom_data(int $host_id, int $host_template_id, int $snmp_q
 		);
 	}
 
-	if ($form_type == 'sg') {
+	if ($form_type === 'sg') {
 		foreach ($form_array2 as $form_id2 => $form_array3) {
 			// ================= input validation =================
 			input_validate_input_number($form_id2, 'form_id2');
@@ -2627,8 +2615,6 @@ function html_graph_properties() : void {
 
 /**
  * Wrapper for plugins - it is used in mactrack, microtic, hmib, ...
- *
- * @return void
  */
 function html_graph_validate_preview_request_vars() : void {
 	$filters  = create_graphs_preview_filter('sess_pview');

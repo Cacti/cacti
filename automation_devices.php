@@ -188,9 +188,10 @@ function form_actions() : void {
 				$poller_id = $pollers[0]['id'];
 			}
 
-			$devices = db_fetch_assoc('SELECT id, sysName, sysDescr
+			$devices = db_fetch_assoc_prepared('SELECT id, sysName, sysDescr
 				FROM automation_devices
-				WHERE id IN (' . implode(',', $iarray) . ')');
+				WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($iarray), '?')) . ')',
+				$iarray);
 
 			foreach ($devices as $device) {
 				$os = automation_find_os($device['sysDescr'], '', $device['sysName']);
@@ -347,12 +348,12 @@ function display_discovery_page() : void {
 		],
 		'snmp' => [
 			'display' => __('SNMP'),
-			'align'   => 'right',
+			'align'   => 'center',
 			'sort'    => 'DESC'
 		],
 		'up' => [
 			'display' => __('Status'),
-			'align'   => 'right',
+			'align'   => 'center',
 			'sort'    => 'ASC'
 		],
 		'mytime' => [
@@ -373,7 +374,7 @@ function display_discovery_page() : void {
 	$ping_method         = read_config_option('ping_method');
 	$availability_method = read_config_option('availability_method');
 
-	$status = ["<span class='deviceDown'>" . __('Down') . '</span>', "<span class='deviceUp'>" . __('Up') . '</span>'];
+	$status = ["<span class='deviceStatus deviceDown'>" . __('Down') . '</span>', "<span class='deviceStatus deviceUp'>" . __('Up') . '</span>'];
 
 	if (cacti_sizeof($results)) {
 		foreach ($results as $host) {
@@ -396,8 +397,8 @@ function display_discovery_page() : void {
 			form_selectable_cell(filter_value(snmp_data($host['sysDescr']), grv('filter')), $host['id'], '', 'text-align:left;white-space:normal;');
 			form_selectable_cell(filter_value(snmp_data($host['os']), grv('filter')), $host['id'], '', 'text-align:left');
 			form_selectable_cell(snmp_data(get_uptime($host)), $host['id'], '', 'text-align:right');
-			form_selectable_cell($status[$host['snmp']], $host['id'], '', 'text-align:right');
-			form_selectable_cell($status[$host['up']], $host['id'], '', 'text-align:right');
+			form_selectable_cell($status[$host['snmp']], $host['id'], '', 'center');
+			form_selectable_cell($status[$host['up']], $host['id'], '', 'center');
 			form_selectable_cell(substr($host['mytime'],0,16), $host['id'], '', 'text-align:right');
 			form_checkbox_cell($host['ip'], $host['id']);
 
@@ -468,22 +469,22 @@ function get_discovery_results(int &$total_rows = 0, int $rows = 0, bool $export
 	}
 
 	if ($network > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'network_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'network_id = ?';
 		$sql_params[] = $network;
 	}
 
 	if ($snmp != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'snmp = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'snmp = ?';
 		$sql_params[] = $snmp;
 	}
 
 	if ($os != '-1' && in_array($os, $os_arr, true)) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'os = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'os = ?';
 		$sql_params[] = $os;
 	}
 
 	if ($filter != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') .
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') .
 			'(hostname LIKE ? OR ip LIKE ? OR sysName LIKE ? OR sysDescr LIKE ? OR sysLocation LIKE ? OR sysContact LIKE ?)';
 
 		$sql_params[] = "%$filter%";
@@ -714,7 +715,7 @@ function snmp_data(string $item) : string {
 }
 
 function export_data(string $item) : string {
-	if ($item == '') {
+	if ($item === '') {
 		return 'N/A';
 	} else {
 		return $item;

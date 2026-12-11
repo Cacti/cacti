@@ -226,7 +226,7 @@ while (1) {
 	if (!empty($input_string)) {
 		$input_string = trim($input_string);
 
-		if (substr($input_string,0,4) == 'quit') {
+		if (str_starts_with($input_string,'quit')) {
 			if (!$called_by_script_server) {
 				fputs(STDOUT, 'PHP Script Server Shutdown request received, exiting' . PHP_EOL);
 				fflush(STDOUT);
@@ -491,7 +491,7 @@ function parseArgs(string $string, array &$str_list, bool $debug = false) : bool
 					$msg      = 'Parse error attempting to parse string';
 				} elseif ($indelim) {
 					$curstr .= $char;
-				} elseif ($curstr != '') {
+				} elseif ($curstr !== '') {
 					$str_list[] = $curstr;
 					$curstr     = '';
 				}
@@ -532,7 +532,7 @@ function parseArgs(string $string, array &$str_list, bool $debug = false) : bool
 		if ($debug) {
 			print 'ERROR: ' . $msg . " '" . $string . "'\n";
 		}
-	} elseif ($curstr != '') {
+	} elseif ($curstr !== '') {
 		$str_list[] = $curstr;
 	}
 
@@ -550,8 +550,6 @@ function parseArgs(string $string, array &$str_list, bool $debug = false) : bool
  *
  * @param string $function   The function named by the request.
  * @param string $parameters The raw parameter string.
- *
- * @return void
  */
 function script_server_log_parse_failure(string $function, string $parameters) : void {
 	cacti_log('WARNING: Script Server could not parse the ' . strlen($parameters) . " byte argument list for $function", false, 'PHPSVR');
@@ -565,8 +563,6 @@ function script_server_log_parse_failure(string $function, string $parameters) :
  * @param string $include_file    The script file named by the request.
  * @param string $function        The function named by the request.
  * @param array  $parameter_array The parsed parameters.
- *
- * @return void
  */
 function script_server_log_missing_function(string $include_file, string $function, array $parameter_array) : void {
 	cacti_log("WARNING: Function does not exist  INC: '" .
@@ -597,7 +593,7 @@ function script_server_call(string $function, string $parameters, array $paramet
 	ob_start();
 
 	try {
-		if ($parameters == '') {
+		if ($parameters === '') {
 			$result = call_user_func($function);
 		} else {
 			$result = call_user_func_array($function, $parameter_array);
@@ -642,10 +638,6 @@ function script_server_response(mixed $result) : string {
 
 /**
  * sig_handler - properly handle signals and shutdown
- *
- * @param int $signo
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	global $include_file, $function, $parameter_array;
@@ -680,8 +672,6 @@ function sig_handler(int $signo) : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_version();
@@ -690,8 +680,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();
@@ -780,7 +768,7 @@ function script_server_path_is_allowed($resolved_path, array $roots) : bool {
 			if (stripos($resolved_path, $prefix) === 0) {
 				return $resolved_paths[$result_key] = true;
 			}
-		} elseif (strpos($resolved_path, $prefix) === 0) {
+		} elseif (str_starts_with($resolved_path, $prefix)) {
 			return $resolved_paths[$result_key] = true;
 		}
 	}

@@ -8,9 +8,12 @@ changed-line coverage, not whole-project, branch or path coverage.
 import argparse
 import hashlib
 import json
+import posixpath
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urlsplit
+import xml.etree.ElementTree as ET
 
 
 def added_lines(base):
@@ -172,6 +175,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', required=True)
     parser.add_argument('--php-coverage', nargs='*', default=[])
+    parser.add_argument('--clover', nargs='*', default=[], type=Path)
     parser.add_argument('--browser-root', type=Path)
     parser.add_argument('--minimum', type=float, default=100)
     parser.add_argument('--language', choices=['php', 'js', 'css'])
@@ -194,6 +198,21 @@ def main():
             target = php.setdefault(str(Path(file).resolve()), {})
             for number, hits in lines.items():
                 target[int(number)] = max(hits, target.get(int(number), -2))
+    # PHPUnit's analyser lists every executable line of each file in its scope
+    # and credits a wrapped statement's continuation lines when the statement
+    # runs. Raw Xdebug evidence reported with it must come from the same
+    # analyser (normalize_request_coverage.php) so both use one line model.
+    analysed = set()
+    for name in args.clover:
+        for file in ET.parse(name).iter('file'):
+            path = str(Path(file.attrib['name']).resolve())
+            analysed.add(path)
+            target = php.setdefault(path, {})
+            for item in file.iter('line'):
+                if item.attrib.get('type') == 'stmt':
+                    number = int(item.attrib['num'])
+                    hits = int(item.attrib['count']) or -1
+                    target[number] = max(hits, target.get(number, -2))
     if args.browser_root:
         for file in args.browser_root.rglob('changed-coverage.json'):
             browser.append(json.loads(file.read_text()))
@@ -212,7 +231,10 @@ def main():
             strings = php_string_lines(source)
             # Source slices may instrument only one function in an entry point.
             # Missing statements elsewhere in that same file must fail closed.
-            for number in added:
+            # An analysed file already lists its executable lines, so a missing
+            # line there is a continuation or declaration, not a gap.
+            unlisted = set() if str(file.resolve()) in analysed else added
+            for number in unlisted:
                 # strict_types is a compile-time directive with no Xdebug opcode.
                 # Match the whole line so a following runtime statement still counts.
                 if re.fullmatch(r'\s*declare\s*\(\s*strict_types\s*=\s*[01]\s*\)\s*;\s*', lines[number - 1]):
@@ -267,6 +289,16 @@ def main():
                         enclosing = [r for r in ranges if r['startOffset'] <= offset < r['endOffset']]
                         if enclosing and min(enclosing, key=lambda r: r['endOffset'] - r['startOffset'])['count'] > 0:
                             covered.add(number)
+        if file.suffix == '.css':
+            # Chromium never marks an @import rule as used. The import ran when the
+            # browser loaded the sheet it names, which has a coverage entry of its own.
+            loaded = {urlsplit(entry.get('url', '')).path for session in browser for entry in session['css']}
+            for number in executable - covered:
+                target = re.match(r'''\s*@import\s+(?:url\(\s*)?(['"])([^'"?]+)''', lines[number - 1])
+                if target:
+                    path = posixpath.normpath(posixpath.join(posixpath.dirname(name), target.group(2)))
+                    if any(url.endswith('/' + path) for url in loaded):
+                        covered.add(number)
         report[name] = {
             'instrumented': instrumented,
             'covered': len(covered), 'executable': len(executable),

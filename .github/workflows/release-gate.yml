@@ -1,0 +1,104 @@
+name: Release Gate
+
+on:
+  schedule:
+    - cron: '7 8 * * *'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Suites to run. A release verdict stays incomplete until every tier has a blocking suite.
+        type: choice
+        options: [nightly, release]
+        default: nightly
+      only:
+        description: Optional suite ids to run, separated by spaces. The verdict is then incomplete.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-gate-${{ github.ref }}-${{ inputs.profile || 'nightly' }}
+  cancel-in-progress: true
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  gate:
+    name: ${{ inputs.profile || 'nightly' }} gate
+    runs-on: ubuntu-24.04
+    # Suites run in series; this covers the sum of their manifest timeouts plus setup.
+    timeout-minutes: 330
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # The upgrade suite reads the schema of an earlier release from its tag.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      # The release gate tests the JavaScript assets committed at the selected SHA.
+      - name: Install Node test dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Setup locked PHP 8.3 dependencies
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.3'
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          coverage: none
+          dependency-mode: release-gate
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install tool test dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --only-binary=:all: pyyaml==6.0.2
+          sudo apt-get update
+          sudo apt-get install -y gettext
+
+      - name: Set up Docker with the public registry cache
+        uses: ./.github/actions/setup-ci-docker
+
+      - name: Run the gate
+        env:
+          PROFILE: ${{ inputs.profile || 'nightly' }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -euo pipefail
+          args=(--profile "$PROFILE")
+          if [[ -n "${ONLY// /}" ]]; then
+            read -r -a ids <<< "$ONLY"
+            for id in "${ids[@]}"; do
+              # A suite id, never an option for the gate.
+              if ! [[ "$id" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+                echo "::error::'$id' is not a suite id"
+                exit 2
+              fi
+            done
+            args+=(--only "${ids[@]}")
+          fi
+          python tests/harness/gate.py run "${args[@]}"
+
+      - name: Preserve the report and suite logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-gate-${{ inputs.profile || 'nightly' }}
+          path: tests/harness/results/
+          if-no-files-found: error

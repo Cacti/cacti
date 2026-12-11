@@ -56,6 +56,9 @@ switch (grv('action')) {
 		break;
 	case 'remall':
 	case 'arcall':
+		// Both queue every unknown RRDfile for the next maintenance run.
+		csrf_require_post();
+
 		top_header();
 		// fill files name table
 		remove_all_rrds();
@@ -232,7 +235,7 @@ function get_files() : void {
 		$iterator     = new RecursiveIteratorIterator($dir_iterator, RecursiveIteratorIterator::SELF_FIRST);
 
 		foreach ($iterator as $file) {
-			if (substr($file->getPathname(), -3) == 'rrd' && !($archive && strstr($file->getPathname(), $arcbase . '/') !== false)) {
+			if (str_ends_with($file->getPathname(), 'rrd') && !($archive && str_contains($file->getPathname(), $arcbase . '/'))) {
 				$sql[] = "('" . str_replace($rra_path, '', $file->getPathname()) . "', " . $file->getSize() . ", '" . date('Y-m-d H:i:s', $file->getMTime()) . "',0)";
 				$size++;
 
@@ -523,20 +526,20 @@ function create_rrdcleaner_filter() : array {
 				'url'     => 'rrdcleaner.php?action=rescan'
 			],
 			'remall' => [
-				'method'  => 'button',
-				'display' => __('Delete All'),
-				'action'  => 'default',
-				'title'   => __('Delete All RRDfiles'),
-				'status'  => __('Scheduling Purging of All Unknowns'),
-				'url'     => 'rrdcleaner.php?action=remall&raction=3&clear=1'
+				'method'   => 'button',
+				'display'  => __('Delete All'),
+				'action'   => 'default',
+				'title'    => __('Delete All RRDfiles'),
+				'status'   => __('Scheduling Purging of All Unknowns'),
+				'callback' => 'postUrl({ url: \'rrdcleaner.php?action=remall&raction=3&clear=1\', funcEnd: \'finishFinalize\' }, { __csrf_magic: csrfMagicToken })'
 			],
 			'arcall' => [
-				'method'  => 'button',
-				'display' => __('Archive All'),
-				'action'  => 'default',
-				'title'   => __('Archive All RRDfiles'),
-				'status'  => __('Scheduling Archiving of All Unknowns'),
-				'url'     => 'rrdcleaner.php?action=arcall&raction=3&clear=1'
+				'method'   => 'button',
+				'display'  => __('Archive All'),
+				'action'   => 'default',
+				'title'    => __('Archive All RRDfiles'),
+				'status'   => __('Scheduling Archiving of All Unknowns'),
+				'callback' => 'postUrl({ url: \'rrdcleaner.php?action=arcall&raction=3&clear=1\', funcEnd: \'finishFinalize\' }, { __csrf_magic: csrfMagicToken })'
 			]
 		],
 		'sort' => [

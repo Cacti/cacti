@@ -63,6 +63,11 @@ function upgrade_to_1_3_0() : void {
 	db_install_add_column('host', ['name' => 'snmp_retries', 'type' => 'tinyint(3) unsigned', 'NULL' => false, 'default' => '3', 'after' => 'snmp_timeout']);
 	db_install_add_column('host', ['name' => 'current_errors', 'type' => 'int(10)', 'unsigned' => true, 'default' => '0', 'after' => 'polling_time']);
 
+	// how a Device's Stream data combines with its own availability check, and whether, as of when, that data arrives
+	db_install_add_column('host', ['name' => 'stream_availability', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'availability_method']);
+	db_install_add_column('host', ['name' => 'stream_state', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_availability']);
+	db_install_add_column('host', ['name' => 'stream_state_time', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_state']);
+
 	db_install_add_key('host', 'INDEX', 'current_errors', ['current_errors']);
 
 	db_install_add_column('poller_item', ['name' => 'snmp_retries', 'type' => 'tinyint(3) unsigned', 'NULL' => false, 'default' => '3', 'after' => 'snmp_timeout']);
@@ -122,6 +127,8 @@ function upgrade_to_1_3_0() : void {
 	db_install_add_key('host', 'INDEX', 'host_template_id', ['host_template_id']);
 	db_install_add_key('sessions', 'INDEX', 'user_id', ['user_id']);
 	db_install_add_key('sessions', 'INDEX', 'access', ['access']);
+
+	upgrade_rrdcheck_user_log_keys();
 
 	// automation_ips is a MEMORY table, where a HASH index on these mostly
 	// equal values degrades to a scan; BTREE keeps each worker claim O(log n)
@@ -475,6 +482,10 @@ function upgrade_to_1_3_0() : void {
 
 	upgrade_input_data_1_3_0();
 
+	// the database connection of each registered process, so a process killed for running too
+	// long does not leave its statement running on the server
+	db_install_add_column('processes', ['name' => 'connection_id', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'timeout']);
+
 	$data               = [];
 	$data['columns'][]  = ['name' => 'id', 'unsigned' => true, 'type' => 'int(10)', 'NULL' => false, 'auto_increment' => true];
 	$data['columns'][]  = ['name' => 'name', 'type' => 'varchar(32)', 'NULL' => false, 'default' => ''];
@@ -742,6 +753,31 @@ function upgrade_boost_process_table() : void {
 	db_install_execute('DELETE FROM poller_output_boost_processes WHERE run_id = ?', ['']);
 
 	db_install_add_key('poller_output_boost_processes', 'UNIQUE', 'run_child', ['run_id', 'child_id']);
+}
+
+/**
+ * Gives rrdcheck and user_log an auto_increment primary key.
+ *
+ * rrdcheck had no key at all. user_log was keyed on (username, user_id, time),
+ * so a second event for one user inside the same second collided and its
+ * INSERT IGNORE stored nothing. That key stays as a plain index.
+ *
+ * An auto_increment column has to be added together with the key that covers
+ * it, which db_install_add_column() cannot express, so each table changes in
+ * one ALTER that only runs while the column is missing.
+ */
+function upgrade_rrdcheck_user_log_keys() : void {
+	if (!db_column_exists('rrdcheck', 'id', false)) {
+		db_install_execute('ALTER TABLE `rrdcheck` ADD COLUMN `id` bigint(20) unsigned NOT NULL auto_increment FIRST, ADD PRIMARY KEY (`id`)');
+	}
+
+	db_install_add_key('rrdcheck', 'INDEX', 'local_data_id', ['local_data_id']);
+
+	if (!db_column_exists('user_log', 'id', false)) {
+		db_install_execute('ALTER TABLE `user_log` DROP PRIMARY KEY, ADD COLUMN `id` bigint(20) unsigned NOT NULL auto_increment FIRST, ADD PRIMARY KEY (`id`)');
+	}
+
+	db_install_add_key('user_log', 'INDEX', 'username_user_id_time', ['username', 'user_id', 'time']);
 }
 
 /**
@@ -1319,8 +1355,6 @@ function upgrade_dsstats() : void {
  *
  * get_selected_theme() would otherwise fall back to the first theme
  * directory in alphabetical order, which is an accident rather than a choice.
- *
- * @return void
  */
 function upgrade_retired_themes_1_3_0() : void {
 	$retired = ['carrot', 'hollyberry'];
@@ -1338,8 +1372,6 @@ function upgrade_retired_themes_1_3_0() : void {
  * when its data template exists and its field belongs to that template's own
  * data input method.  Databases without the tables, such as partial test
  * schemas, are left alone.
- *
- * @return void
  */
 function upgrade_input_data_1_3_0() : void {
 	foreach (['data_input_data', 'data_input_fields', 'data_template_data'] as $table) {

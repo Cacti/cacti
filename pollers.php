@@ -44,19 +44,22 @@ $actions = [
 	POLLER_CLEAR_STATS => __('Clear Statistics'),
 ];
 
-if (POLLER_ID == 1) {
+// Full Sync and Auth Sync send the main database's tables, including the user
+// and settings tables, to the remote collector, so they take the Settings
+// permission in addition to the one that opens this page.
+if (POLLER_ID == 1 && is_realm_allowed(15)) {
 	$actions += [POLLER_RESYNC   => __('Full Sync')];
 	$actions += [POLLER_AUTHSYNC => __('Auth Sync')];
 }
 
 $poller_status = [
-	POLLER_STATUS_NEW        => '<div class="deviceUnknown">' . __('New/Idle') . '</div>',
-	POLLER_STATUS_RUNNING    => '<div class="deviceUp">' . __('Running') . '</div>',
-	POLLER_STATUS_IDLE       => '<div class="deviceRecovering">' . __('Idle') . '</div>',
-	POLLER_STATUS_DOWN       => '<div class="deviceDown">' . __('Down') . '</div>',
-	POLLER_STATUS_DISABLED   => '<div class="deviceDisabled">' . __('Disabled') . '</div>',
-	POLLER_STATUS_RECOVERING => '<div class="deviceDown">' . __('Recovering') . '</div>',
-	POLLER_STATUS_HEARTBEAT  => '<div class="deviceDown">' . __('Heartbeat') . '</div>',
+	POLLER_STATUS_NEW        => '<span class="deviceStatus deviceUnknown">' . __('New/Idle') . '</span>',
+	POLLER_STATUS_RUNNING    => '<span class="deviceStatus deviceUp">' . __('Running') . '</span>',
+	POLLER_STATUS_IDLE       => '<span class="deviceStatus deviceRecovering">' . __('Idle') . '</span>',
+	POLLER_STATUS_DOWN       => '<span class="deviceStatus deviceDown">' . __('Down') . '</span>',
+	POLLER_STATUS_DISABLED   => '<span class="deviceStatus deviceDisabled">' . __('Disabled') . '</span>',
+	POLLER_STATUS_RECOVERING => '<span class="deviceStatus deviceDown">' . __('Recovering') . '</span>',
+	POLLER_STATUS_HEARTBEAT  => '<span class="deviceStatus deviceDown">' . __('Heartbeat') . '</span>',
 ];
 
 $logfile_verbosity = array_merge([-1 => __('Use Cacti Log Level')], $logfile_verbosity);
@@ -308,7 +311,10 @@ switch (grv('action')) {
 
 		break;
 	case 'ping':
-		test_database_connection();
+		// The connection test takes the same permission as the fields it tests.
+		if (is_realm_allowed(15)) {
+			test_database_connection();
+		}
 
 		break;
 	case 'edit':
@@ -354,7 +360,13 @@ function form_save() : void {
 				'sync_interval',
 				[new Assert\NotBlank(),
 				new Assert\Regex(pattern: '/^[0-9]+$/')]);
+		}
 
+		// The database connection decides where Full Sync and the periodic sync
+		// send the main database's tables. Choosing it is an administrative
+		// decision, so it takes the Settings permission and not only the one
+		// that opens this page.
+		if ($save['id'] != 1 && is_realm_allowed(15)) {
 			// Database settings
 			$save['dbdefault']             = CactiValidator::validateInput(gnrv('dbdefault'), 'dbdefault', []);
 			$save['dbhost']                = CactiValidator::validateInput(gnrv('dbhost'),    'dbhost',    []);
@@ -389,7 +401,7 @@ function form_save() : void {
 			if (poller_check_duplicate_poller_id($save['id'], $save['dbhost'], 'dbhost')) {
 				raise_message('dupe_dbhost',
 					__('You have already used this database hostname \'%s\'.  Please enter a non-duplicate database hostname.',
-						$save['hostname']),
+						$save['dbhost']),
 					MESSAGE_LEVEL_ERROR);
 				$error = true;
 			}
@@ -397,7 +409,7 @@ function form_save() : void {
 
 		if (isset($save['dbhost']) && $save['dbhost'] == 'localhost' && $save['id'] > 1) {
 			raise_message('poller_dbhost');
-		} elseif ($save['id'] > 1 && poller_host_duplicate($save['id'], $save['dbhost'])) {
+		} elseif ($save['id'] > 1 && isset($save['dbhost']) && poller_host_duplicate($save['id'], $save['dbhost'])) {
 			raise_message('poller_nodupe');
 		} elseif (!is_error_message() && $error == false) {
 			$poller_id = sql_save($save, 'poller');
@@ -420,10 +432,9 @@ function poller_check_duplicate_poller_id(int $poller_id, string $hostname, stri
 	if (is_ipaddress($hostname)) {
 		$address = @gethostbyaddr($hostname);
 
-		if ($address != $hostname) {
+		// a failed reverse lookup returns false, which is not a name to match
+		if ($address !== false && $address != $hostname) {
 			$ip_hostnames[$address] = $address;
-		} else {
-			$ip_addresses[$address] = $address;
 		}
 
 		$ip_addresses[$hostname] = $hostname;
@@ -453,7 +464,7 @@ function poller_check_duplicate_poller_id(int $poller_id, string $hostname, stri
 			}
 		}
 	} else {
-		$ip_hostname[$hostname] = $hostname;
+		$ip_hostnames[$hostname] = $hostname;
 
 		$address = @gethostbyname($hostname);
 
@@ -462,36 +473,26 @@ function poller_check_duplicate_poller_id(int $poller_id, string $hostname, stri
 		}
 	}
 
-	$sql_where1 = '';
+	// $column is one of the literal column names passed by form_save(),
+	// every looked up name or address is bound
+	$sql_where  = [];
+	$sql_params = [$poller_id];
 
 	if (cacti_sizeof($ip_addresses)) {
-		$sql_where1 = "$column IN ('" . implode("','", $ip_addresses) . "')";
+		$sql_where[] = "$column IN (" . implode(', ', array_fill(0, cacti_sizeof($ip_addresses), '?')) . ')';
+		$sql_params  = array_merge($sql_params, array_values($ip_addresses));
 	}
 
-	$sql_where2 = '';
-
-	if (cacti_sizeof($ip_hostnames)) {
-		foreach ($ip_hostnames as $host) {
-			$parts = explode('.', $host);
-			$sql_where2 .= ($sql_where2 != '' ? ' OR ' : ' (') .
-				"($column = " . db_qstr($parts[0]) .
-				" OR $column = " . db_qstr($host) . ')';
-		}
-		$sql_where2 .= ')';
+	foreach ($ip_hostnames as $host) {
+		$parts        = explode('.', (string) $host);
+		$sql_where[]  = "($column = ? OR $column = ?)";
+		$sql_params[] = $parts[0];
+		$sql_params[] = $host;
 	}
 
-	if ($sql_where1 != '' || $sql_where2 != '') {
-		$sql_where = ' AND (' . $sql_where1 . ($sql_where1 != '' && $sql_where2 != '' ? ' OR ' : '') . $sql_where2 . ')';
-	} else {
-		$sql_where = '';
-	}
+	$sql = 'SELECT id FROM poller WHERE id != ?' . (cacti_sizeof($sql_where) ? ' AND (' . implode(' OR ', $sql_where) . ')' : '');
 
-	$duplicate = db_fetch_cell_prepared("SELECT id
-		FROM poller
-		WHERE id != ?
-		$sql_where",
-		[$poller_id]
-	);
+	$duplicate = db_fetch_cell_prepared($sql, $sql_params);
 
 	if (empty($duplicate)) {
 		return false;
@@ -501,14 +502,14 @@ function poller_check_duplicate_poller_id(int $poller_id, string $hostname, stri
 }
 
 function poller_host_duplicate(int $poller_id, string $host) : mixed {
-	if ($host == 'localhost') {
+	if ($host === 'localhost') {
 		return true;
 	} else {
 		return db_fetch_cell_prepared('SELECT COUNT(*)
 			FROM poller
 			WHERE dbhost LIKE ?
 			AND id != ?',
-			[$host . '%', $poller_id]);
+			[db_like_escape($host) . '%', $poller_id]);
 	}
 }
 
@@ -554,6 +555,8 @@ function form_actions() : void {
 					$selected_items) . ' enabled by user ' . $_SESSION[SESS_USER_ID],
 					false,
 					'WEBUI');
+			} elseif ((grv('drp_action') == POLLER_RESYNC || grv('drp_action') == POLLER_AUTHSYNC) && !is_realm_allowed(15)) {
+				raise_message('poller_sync_permission', __('Permission Denied'), MESSAGE_LEVEL_ERROR);
 			} elseif (grv('drp_action') == POLLER_RESYNC || grv('drp_action') == POLLER_AUTHSYNC) { // full or auth sync
 				cacti_session_close();
 
@@ -738,23 +741,13 @@ function poller_edit() : void {
 
 	html_start_box($header_label, '100%', true, 3, 'center', '');
 
+	$main_poller = false;
+
 	if (cacti_sizeof($poller)) {
 		if ($poller['id'] == 1) {
+			$main_poller = true;
+
 			unset($fields_poller_edit['sync_interval']);
-			unset($fields_poller_edit['spacer_remotedb']);
-			unset($fields_poller_edit['dbdefault']);
-			unset($fields_poller_edit['dbhost']);
-			unset($fields_poller_edit['dbuser']);
-			unset($fields_poller_edit['dbpass']);
-			unset($fields_poller_edit['dbport']);
-			unset($fields_poller_edit['dbretries']);
-			unset($fields_poller_edit['spacerssl']);
-			unset($fields_poller_edit['dbssl']);
-			unset($fields_poller_edit['dbsslkey']);
-			unset($fields_poller_edit['dbsslcert']);
-			unset($fields_poller_edit['dbsslca']);
-			unset($fields_poller_edit['dbsslcapath']);
-			unset($fields_poller_edit['dbsslverifyservercert']);
 
 			$fields_poller_edit['log_level']['method'] = 'hidden';
 		}
@@ -762,6 +755,21 @@ function poller_edit() : void {
 		if ($poller['timezone'] == '') {
 			$poller['timezone'] = ini_get('date.timezone');
 		}
+	}
+
+	// Only users with the Settings permission see or change the remote
+	// database connection, see form_save().
+	$settings_allowed = is_realm_allowed(15);
+
+	if ($main_poller || !$settings_allowed) {
+		foreach (['spacer_remotedb', 'dbdefault', 'dbhost', 'dbuser', 'dbpass', 'dbport', 'dbretries', 'spacerssl', 'dbssl', 'dbsslkey', 'dbsslcert', 'dbsslca', 'dbsslcapath', 'dbsslverifyservercert'] as $field) {
+			unset($fields_poller_edit[$field]);
+		}
+	}
+
+	// The connection test row is attached to this spacer and reads those fields.
+	if (!$main_poller && !$settings_allowed) {
+		unset($fields_poller_edit['spacertest']);
 	}
 
 	draw_edit_form(
@@ -922,8 +930,6 @@ function poller_edit() : void {
  * data collector's form uses as its default.
  *
  * @param int $id The data collector id, 0 for a new one
- *
- * @return string
  */
 function poller_stored_dbpass(int $id) : string {
 	global $database_password;

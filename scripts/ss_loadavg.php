@@ -31,7 +31,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	[$output, $status] = call_user_func_array('ss_loadavg_collect', $_SERVER['argv']);
+	[$output, $status] = call_user_func_array(ss_loadavg_collect(...), $_SERVER['argv']);
 
 	print $output;
 
@@ -117,8 +117,6 @@ function ss_loadavg_split(string $loadavg) : ?array {
  * @param array<int,string> $averages  The 1, 5 and 15 minute averages.
  * @param string            $minutes   The selector.
  * @param string            $os_family PHP_OS_FAMILY of the host.
- *
- * @return string
  */
 function ss_loadavg_format(array $averages, string $minutes, string $os_family) : string {
 	if ($minutes === '5') {

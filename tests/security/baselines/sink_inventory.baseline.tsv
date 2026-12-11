@@ -138,9 +138,6 @@ fs_write	./cactid.php		$STDERR = fopen('/dev/null', 'wb');
 fs_write	./cactid.php		$STDERR = fopen('null', 'wb');
 fs_write	./cli/audit_database.php		if (file_put_contents($path, $contents) === false) {
 fs_write	./cli/clone_device_template.php			$fin = fopen('php://stdin', 'r');
-fs_write	./cli/float_rrdfiles.php					$lf = fopen(sys_get_temp_dir() . '/cacti_float_rrdfiles.log', 'a');
-fs_write	./cli/float_rrdfiles.php				$fp = fopen($tmp_file, 'w');
-fs_write	./cli/genkey.php				if (file_put_contents("$keypair_path/package.key", $privKey)) {
 fs_write	./cli/genkey.php			if (file_put_contents("$keypair_path/package.pub", $pubKey)) {
 fs_write	./cli/genkey.php		file_put_contents("$keypair_path/package.info", $package_info);
 fs_write	./cli/genmanifest.php					$filesystem->writeFile("$dir/package.manifest", json_encode($package_manifest, JSON_PRETTY_PRINT));
@@ -178,6 +175,7 @@ fs_write	./lib/csp_report_endpoint.php	$inputStream = fopen('php://input', 'rb')
 fs_write	./lib/database.php					file_put_contents(sys_get_temp_dir() . '/cacti-option.log',
 fs_write	./lib/database.php					file_put_contents(sys_get_temp_dir() . '/cacti-option.log',
 fs_write	./lib/database.php		file_put_contents(sys_get_temp_dir() . '/cacti-sql.log', get_debug_prefix() . $line, FILE_APPEND);
+fs_write	./lib/float_rrd_temp.php			$handle = @fopen($path, $mode);
 fs_write	./lib/functions.php					file_put_contents(sys_get_temp_dir() . '/cacti-option.log', get_debug_prefix() .
 fs_write	./lib/functions.php				file_put_contents($tmp_file, 'cacti');
 fs_write	./lib/functions.php				file_put_contents(sys_get_temp_dir() . '/cacti-option.log', get_debug_prefix() .
@@ -193,6 +191,7 @@ fs_write	./lib/import.php		$f   = fopen($filename, 'r');
 fs_write	./lib/installer.php				$file          = fopen($cacheFile, 'r');
 fs_write	./lib/package.php		$f = fopen("compress.zlib://$tmpdir/" . $archive_name . '.xml.gz','wb');
 fs_write	./lib/package.php		file_put_contents($xmlfile, $template);
+fs_write	./lib/package_key_writer.php			if (@file_put_contents($temporary, $pem) === false || !@chmod($temporary, 0600) || !@rename($temporary, $destination_path)) {
 fs_write	./lib/plugins.php						file_put_contents($restore_path . '/' . $basefile, $output);
 fs_write	./lib/plugins.php				$fh = fopen($file, 'w');
 fs_write	./lib/plugins.php				file_put_contents($tmpfile, $file_data);
@@ -349,7 +348,7 @@ header_redirect	./color.php			header('Location: color.php?action=import');
 header_redirect	./color_templates.php				header('Location: color_templates.php?action=item_edit&color_template_item_id=' . ($color_template_item_id === null ? gnrv('color_template_item_id') : $color_template_item_id) . '&color_template_id=' . gnrv('color_template_id'));
 header_redirect	./color_templates.php				header('Location: color_templates.php?action=template_edit&color_template_id=' . gnrv('color_template_id'));
 header_redirect	./color_templates.php			header('Location: color_templates.php');
-header_redirect	./color_templates.php			header('Location: color_templates.php?action=template_edit&color_template_id=' . ($color_template_id === null ? gfrv('color_template_id') : $color_template_id));
+header_redirect	./color_templates.php			header('Location: color_templates.php?action=template_edit&color_template_id=' . ($color_template_id ?? gfrv('color_template_id')));
 header_redirect	./color_templates.php			header('Location: color_templates.php?action=template_edit&color_template_id=' . grv('color_template_id'));
 header_redirect	./color_templates.php			header('Location: color_templates.php?action=template_edit&color_template_id=' . grv('color_template_id'));
 header_redirect	./color_templates.php			header('Location: color_templates.php?action=template_edit&color_template_id=' . grv('id'));
@@ -520,7 +519,7 @@ header_redirect	./lib/auth.php					header('Location: ' . CACTI_PATH_URL . 'index
 header_redirect	./lib/auth.php					header('Location: graph_view.php');
 header_redirect	./lib/auth.php					header('Location: index.php');
 header_redirect	./lib/auth.php				header('Location: ' . CACTI_PATH_URL . 'graph_view.php' . ($newtheme ? '?newtheme=1' : ''));
-header_redirect	./lib/clog_webapi.php				header('Location: clog.php?filename=' . basename($logfile));
+header_redirect	./lib/clog_webapi.php				header('Location: clog.php?filename=' . rawurlencode(basename($logfile)));
 header_redirect	./lib/clog_webapi.php			header('Location: ' . get_current_page());
 header_redirect	./lib/functions.php		header('Location: ' . cacti_url(sanitize_redirect_path($path), $params));
 header_redirect	./lib/html_form.php				header('Location: ' . $page);
@@ -542,6 +541,7 @@ header_redirect	./lib/html_reports.php			header('Location: ' . get_reports_page(
 header_redirect	./lib/html_reports.php			header('Location: ' . get_reports_page());
 header_redirect	./lib/html_reports.php			header('Location: ' . reports_redirect_url(get_reports_page(), (empty($id) ? $post['id'] : $id)));
 header_redirect	./lib/html_tree.php				header('Location: permission_denied.php');
+header_redirect	./lib/html_tree.php			header('Location: permission_denied.php');
 header_redirect	./lib/html_tree.php			header('Location: permission_denied.php');
 header_redirect	./lib/index.php	header('Location:../index.php');
 header_redirect	./lib/plugins.php											header('Location: plugins.php');
@@ -635,6 +635,7 @@ header_redirect	./sites.php			header('Location: sites.php?action=edit&id=' . (em
 header_redirect	./support.php			header('Location: support.php?tab=summary');
 header_redirect	./support.php		header('Location: support.php?tab=summary');
 header_redirect	./templates_export.php					header('Location: templates_export.php');
+header_redirect	./templates_export.php				header('Location: templates_export.php');
 header_redirect	./templates_import.php				header('Location: templates_import.php');
 header_redirect	./templates_import.php				header('Location: templates_import.php');
 header_redirect	./tests/index.php	header('Location:../index.php');
@@ -649,7 +650,7 @@ header_redirect	./tree.php				header('Location: tree.php');
 header_redirect	./tree.php			header('Location: tree.php');
 header_redirect	./tree.php			header('Location: tree.php');
 header_redirect	./tree.php			header('Location: tree.php');
-header_redirect	./tree.php			header('Location: tree.php?action=edit&id=' . (isset($tree_id) ? $tree_id : ''));
+header_redirect	./tree.php			header('Location: tree.php?action=edit&id=' . ($tree_id ?? ''));
 header_redirect	./tree.php		header('Location: tree.php');
 header_redirect	./tree.php		header('Location: tree.php');
 header_redirect	./tree.php		header('Location: tree.php');

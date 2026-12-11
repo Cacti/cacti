@@ -1057,17 +1057,6 @@ function update_show_current() : void {
 	if (grv('filter') != '') {
 		switch(grv('state')) {
 			case 8:
-				$sql_where = 'WHERE (
-					pi.description LIKE ' . '?' . ' OR
-					pi.author LIKE ' . '?' . ' OR
-					pa.plugin LIKE ' . '?' . ' OR
-					pa.webpage LIKE ' . '?' . ' OR
-					pa.description LIKE ' . '?' . ' OR
-					pa.author LIKE ' . '?' . ' OR
-					pi.plugin LIKE ' . '?' .
-				')';
-
-				break;
 			case 6:
 				$sql_where = 'WHERE (
 					pi.description LIKE ' . '?' . ' OR
@@ -1098,38 +1087,38 @@ function update_show_current() : void {
 		case 6:
 			// show all matching plugins
 			if (read_config_option('github_allow_unsafe') == '') {
-				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' pa.tag_name != "develop"';
+				$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pa.tag_name != "develop"';
 			} else {
 				if (grv('type') == '1') {
-					$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' pa.tag_name != "develop"';
+					$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pa.tag_name != "develop"';
 				} elseif (grv('type') == '2') {
-					$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' pa.tag_name = "develop"';
+					$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pa.tag_name = "develop"';
 				} elseif (grv('type') == '3') {
-					$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . '(pi.last_updated != "0000-00-00" AND  pi.last_updated < pa.published_at)';
+					$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . '(pi.last_updated != "0000-00-00" AND  pi.last_updated < pa.published_at)';
 				}
 			}
 
 			break;
 		case 8:
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (pi.status IN(0,1,2,4,7) OR pi.status IS NULL)';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (pi.status IN(0,1,2,4,7) OR pi.status IS NULL)';
 
 			break;
 		case 5:
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' pi.status IN(1,4)';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pi.status IN(1,4)';
 
 			break;
 		case 0:
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (pi.status NOT IN(1,4) OR pi.status IS NULL)';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (pi.status NOT IN(1,4) OR pi.status IS NULL)';
 
 			break;
 		case 7:
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' pi.status = 7';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pi.status = 7';
 
 			break;
 		case -99:
 			break;
 		default:
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' pi.status = ' . grv('state');
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pi.status = ' . grv('state');
 
 			break;
 	}
@@ -1898,10 +1887,11 @@ function format_archive_plugin_row(array $plugin, string $table) : string {
 }
 
 function plugin_required_for_others(array $plugin, string $table) : mixed {
-	$required_for_others = db_fetch_cell("SELECT GROUP_CONCAT(plugin)
+	$required_for_others = db_fetch_cell_prepared("SELECT GROUP_CONCAT(plugin)
 		FROM $table
-		WHERE requires LIKE '%" . $plugin['plugin'] . "%'
-		AND status IN (1,4,7)");
+		WHERE requires LIKE ?
+		AND status IN (1,4,7)",
+		['%' . $plugin['plugin'] . '%']);
 
 	if ($required_for_others) {
 		$parts = explode(',', $required_for_others);

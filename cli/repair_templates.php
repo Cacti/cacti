@@ -93,7 +93,7 @@ $damaged_template_ids = db_fetch_assoc("SELECT DISTINCT data_template_id FROM da
 
 if (cacti_sizeof($damaged_template_ids)) {
 	foreach ($damaged_template_ids as $id) {
-		$template_name = db_fetch_cell('SELECT name FROM data_template WHERE id=' . $id['data_template_id']);
+		$template_name = db_fetch_cell_prepared('SELECT name FROM data_template WHERE id = ?', [$id['data_template_id']]);
 		print "NOTE: Data Template '$template_name' is Damaged and can be repaired" . PHP_EOL;
 	}
 
@@ -105,7 +105,7 @@ if (cacti_sizeof($damaged_template_ids)) {
 		if ($execute) {
 			foreach ($damaged_templates as $template) {
 				$hash = get_hash_data_template($template['local_data_template_rrd_id'], 'data_template_item');
-				db_execute("UPDATE data_template_rrd SET hash='$hash' WHERE id=" . $template['id']);
+				db_execute_prepared('UPDATE data_template_rrd SET hash = ? WHERE id = ?', [$hash, $template['id']]);
 			}
 		}
 	}
@@ -127,7 +127,7 @@ $damaged_template_ids = db_fetch_assoc("SELECT DISTINCT graph_template_id FROM g
 
 if (cacti_sizeof($damaged_template_ids)) {
 	foreach ($damaged_template_ids as $id) {
-		$template_name = db_fetch_cell('SELECT name FROM graph_templates WHERE id=' . $id['graph_template_id']);
+		$template_name = db_fetch_cell_prepared('SELECT name FROM graph_templates WHERE id = ?', [$id['graph_template_id']]);
 		print "NOTE: Graph Template '$template_name' is Damaged and can be repaired" . PHP_EOL;
 	}
 
@@ -139,7 +139,7 @@ if (cacti_sizeof($damaged_template_ids)) {
 		if ($execute) {
 			foreach ($damaged_templates as $template) {
 				$hash = get_hash_graph_template(0, 'graph_template_input');
-				db_execute("UPDATE graph_template_input SET hash='$hash' WHERE id=" . $template['id']);
+				db_execute_prepared('UPDATE graph_template_input SET hash = ? WHERE id = ?', [$hash, $template['id']]);
 			}
 		}
 	}
@@ -149,8 +149,6 @@ if (cacti_sizeof($damaged_template_ids)) {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -159,8 +157,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

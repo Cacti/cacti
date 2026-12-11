@@ -106,9 +106,8 @@ function check_template_dependencies(string $export_type, int $template_id) : vo
 function check_get_author_info() : mixed {
 	if (file_exists(CACTI_PATH_PKI . '/package.info')) {
 		$info = parse_ini_file(CACTI_PATH_PKI . '/package.info', true);
-		$info = $info['info'];
 
-		return $info;
+		return $info['info'];
 	} else {
 		?>
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute(); ?>>
@@ -218,18 +217,14 @@ function get_package_contents(string $export_type, int $export_item_id, bool $in
 
 			break;
 		case 'data_query':
-			$queries = db_fetch_assoc_prepared('SELECT sq.*
-				FROM host_template_snmp_query AS htsq
-				INNER JOIN snmp_query AS sq
-				ON sq.id = htsq.snmp_query_id
-				WHERE host_template_id = ?',
+			$queries = db_fetch_assoc_prepared('SELECT *
+				FROM snmp_query
+				WHERE id = ?',
 				[$export_item_id]);
 
-			$query_graph_templates = db_fetch_assoc_prepared('SELECT sqg.graph_template_id, sqg.name
-				FROM host_template_snmp_query AS htsq
-				INNER JOIN snmp_query_graph AS sqg
-				ON htsq.snmp_query_id = sqg.snmp_query_id
-				WHERE host_template_id = ?',
+			$query_graph_templates = db_fetch_assoc_prepared('SELECT graph_template_id, name
+				FROM snmp_query_graph
+				WHERE snmp_query_id = ?',
 				[$export_item_id]);
 
 			break;
@@ -328,7 +323,7 @@ function get_package_contents(string $export_type, int $export_item_id, bool $in
 		$output .= '<div class="flexChild" style="50%;vertical-align:top;width:24%;padding:0px 5px;">';
 		$output .= '<div class="formHeader"><div class="formHeaderText">' . __('Data Query Graph Templates') . '</div></div>';
 
-		foreach ($graph_templates as $t) {
+		foreach ($query_graph_templates as $t) {
 			$output .= '<div class="formRow"><div class="formColumnLeft nowrap">' . htmle($t['name']) . '</div></div>';
 		}
 
@@ -564,7 +559,7 @@ function find_paths(string $input, string $type = 'cacti_xml') : array {
 			$base_prefix = $real_base . DIRECTORY_SEPARATOR;
 			$path_prefix = ($real_part === false ? '' : $real_part . DIRECTORY_SEPARATOR);
 
-			if ($real_part === false || strpos($path_prefix, $base_prefix) !== 0) {
+			if ($real_part === false || !str_starts_with($path_prefix, $base_prefix)) {
 				$mpaths[] = ['opath' => $opath, 'file' => $part];
 				cacti_log("WARNING: Skipping package path outside CACTI_PATH_BASE: $part", false, 'IMPORT');
 
@@ -574,7 +569,7 @@ function find_paths(string $input, string $type = 'cacti_xml') : array {
 			$within_allowed = false;
 
 			foreach ($allowed_roots as $allowed_root) {
-				if (strpos($path_prefix, $allowed_root) === 0) {
+				if (str_starts_with($path_prefix, $allowed_root)) {
 					$within_allowed = true;
 
 					break;
@@ -759,10 +754,15 @@ function package_template(string &$template, array &$info, array &$files, string
 			$xml .= "           <type>template</type>\n";
 		}
 
-		if (file_exists($name)) {
-			$data = file_get_contents($name);
-		} else {
-			$data = 'Not Found';
+		$data = is_readable($name) ? file_get_contents($name) : false;
+
+		// A missing dependent file would otherwise be packaged as the text 'Not Found'.
+		if ($data === false) {
+			$debug .= "ERROR: Dependent file not found: $name\n";
+
+			unlink($files['template']['file']);
+
+			return false;
 		}
 
 		openssl_sign((string) $data, $binary_signature, $private_key, OPENSSL_ALGO_SHA256);
@@ -829,7 +829,7 @@ function package_template(string &$template, array &$info, array &$files, string
 function get_item_name(string $export_type, int $export_id) : string {
 	$name = 'Unknown';
 
-	$name = match ($export_type) {
+	return match ($export_type) {
 		'host_template' => db_fetch_cell_prepared('SELECT name
 			FROM host_template
 			WHERE id = ?', [$export_id]),
@@ -843,6 +843,4 @@ function get_item_name(string $export_type, int $export_id) : string {
 			[$export_id]),
 		default => $name,
 	};
-
-	return $name;
 }

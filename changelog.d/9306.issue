@@ -1,0 +1,1 @@
+CLI upgrade of a 0.8.8 database stops with a TypeError in Installer::getAutomationMode()

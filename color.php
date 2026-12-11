@@ -229,7 +229,7 @@ function color_import_processor(array &$colors) : array {
 			$line_array = str_getcsv($color_line, ',', '"', '');
 
 			// header row
-			if ($i == 0) {
+			if ($i === 0) {
 				$j        = 0;
 				$required = 0;
 
@@ -403,7 +403,7 @@ function color_edit() : void {
 
 	draw_edit_form([
 		'config' => ['no_form_tag' => true],
-		'fields' => inject_form_variables($fields_color_edit, (isset($color) ? $color : []))
+		'fields' => inject_form_variables($fields_color_edit, ($color ?? []))
 		]
 	);
 
@@ -453,8 +453,6 @@ function process_sanitize_render_filter(bool $render = false) : void {
 
 /**
  * color_filter_where - the WHERE clause for the filter of the Colors list, shared by its export
- *
- * @return string
  */
 function color_filter_where() : string {
 	if (grv('filter') != '') {

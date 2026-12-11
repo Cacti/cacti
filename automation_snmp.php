@@ -235,7 +235,7 @@ function automation_import_process() : void {
 
 	if (is_array($json_data) && cacti_sizeof($json_data) && isset($json_data['snmp'])) {
 		foreach ($json_data['snmp'] as $snmp) {
-			$return_data += automation_snmp_option_import($snmp);
+			$return_data = array_merge_recursive($return_data, automation_snmp_option_import($snmp));
 		}
 	}
 
@@ -644,8 +644,8 @@ function automation_snmp_item_edit() : void {
 	];
 
 	// drop the legacy MD5/DES SNMPv3 algorithms from the pickers when disabled
-	$fields_automation_snmp_item_edit['snmp_auth_protocol']['array'] = snmp_auth_protocol_options(isset($automation_snmp_item['snmp_auth_protocol']) ? $automation_snmp_item['snmp_auth_protocol'] : '');
-	$fields_automation_snmp_item_edit['snmp_priv_protocol']['array'] = snmp_priv_protocol_options(isset($automation_snmp_item['snmp_priv_protocol']) ? $automation_snmp_item['snmp_priv_protocol'] : '');
+	$fields_automation_snmp_item_edit['snmp_auth_protocol']['array'] = snmp_auth_protocol_options($automation_snmp_item['snmp_auth_protocol'] ?? '');
+	$fields_automation_snmp_item_edit['snmp_priv_protocol']['array'] = snmp_priv_protocol_options($automation_snmp_item['snmp_priv_protocol'] ?? '');
 
 	/* For a new Automation SNMP item the auth/priv defaults come from the global
 	 * setting, which on an upgraded install may still be a legacy MD5/DES value just
@@ -669,7 +669,7 @@ function automation_snmp_item_edit() : void {
 	html_end_box(true, true);
 
 	form_hidden_box('item_id', (isrv('item_id') ? grv('item_id') : '0'), '');
-	form_hidden_box('id', (isset($automation_snmp_item['snmp_id']) ? $automation_snmp_item['snmp_id'] : '0'), '');
+	form_hidden_box('id', ($automation_snmp_item['snmp_id'] ?? '0'), '');
 	form_hidden_box('save_component_automation_snmp_item', '1', '');
 
 	form_save_button('automation_snmp.php?action=edit&id=' . grv('id'));

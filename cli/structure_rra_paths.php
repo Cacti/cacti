@@ -375,8 +375,6 @@ print "NOTE: RRD Restructure Complete: $stats" . PHP_EOL;
  * struct_debug - Simple debug function for restructuring
  *
  * @param string $string - The output string
- *
- * @return void
  */
 function struct_debug(string $string) : void {
 	global $debug;
@@ -391,8 +389,6 @@ function struct_debug(string $string) : void {
  * database location
  *
  * @param array $info - an array of local_data_id, new_rrd_path, and the new_data_source_path
- *
- * @return void
  */
 function update_database(array $info) : void {
 	// update table poller_item
@@ -412,11 +408,6 @@ function update_database(array $info) : void {
 
 /**
  * sp_recursive_chown - Recursively chown on a path
- *
- * @param string $path
- * @param mixed  $user
- *
- * @return bool
  */
 function sp_recursive_chown(string $path, mixed $user) : bool {
 	$directory = rtrim($path, '/');
@@ -436,11 +427,6 @@ function sp_recursive_chown(string $path, mixed $user) : bool {
 
 /**
  * sp_recursive_chgrp - Recursively chgrp on a path
- *
- * @param string $path
- * @param mixed  $group
- *
- * @return bool
  */
 function sp_recursive_chgrp(string $path, mixed $group) : bool {
 	$directory = rtrim($path, '/');
@@ -460,8 +446,6 @@ function sp_recursive_chgrp(string $path, mixed $group) : bool {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -470,8 +454,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

@@ -56,8 +56,6 @@ function cacti_effective_log_level() : mixed {
  * @param string $include_file    The script file named by the request.
  * @param string $function        The function named by the request.
  * @param array  $parameter_array The parsed function parameters.
- *
- * @return void
  */
 function script_server_log_request(int $pid, int $ctr, string $include_file, string $function, array $parameter_array) : void {
 	if (cacti_effective_log_level() != POLLER_VERBOSITY_DEBUG) {
@@ -110,7 +108,7 @@ function script_server_redact_params(array $params, ?array $secrets = null) : ar
 
 		if (isset($secrets[$param])) {
 			$params[$index] = '********';
-		} elseif (strpos($param, ':') !== false) {
+		} elseif (str_contains($param, ':')) {
 			$fields = explode(':', $param);
 
 			foreach ($fields as $findex => $field) {
@@ -135,8 +133,6 @@ function script_server_redact_params(array $params, ?array $secrets = null) : ar
  * @param int    $pid    The Script Server process id.
  * @param int    $ctr    The request counter.
  * @param string $result The function result returned to the poller.
- *
- * @return void
  */
 function script_server_log_response(int $pid, int $ctr, string $result) : void {
 	if (cacti_effective_log_level() != POLLER_VERBOSITY_DEBUG) {
@@ -300,14 +296,12 @@ function exec_poll_php(string $command, bool $using_proc_function, array $pipes,
  * @param string       $filename      The full pathname to the script to execute
  * @param string|array $args          Any additional arguments. Arrays are escaped per-element via cacti_escapeshellarg.
  * @param string|array $redirect_args Any additional arguments for file re-direction.  Otherwise output goes to /dev/null
- *
- * @return void
  */
 function exec_background(string $filename, string|array $args = '', string|array $redirect_args = '') : void {
 	global $debug;
 
 	if (is_array($args)) {
-		$args = implode(' ', array_map('cacti_escapeshellarg', $args));
+		$args = implode(' ', array_map(cacti_escapeshellarg(...), $args));
 	}
 
 	/* redirect_args intentionally bypass escapeshellarg because they contain
@@ -381,7 +375,7 @@ function exec_background_process(string $filename, array $args = [], ?string $se
 		1 => ['file', $null_device, 'a'],
 		2 => ['file', $null_device, 'a']
 	];
-	$command = array_merge([$filename], array_map('strval', $args));
+	$command = array_merge([$filename], array_map(strval(...), $args));
 	$process = @proc_open($command, $descriptors, $pipes, null, null, ['bypass_shell' => true]);
 
 	if (!is_resource($process)) {
@@ -565,7 +559,7 @@ function exec_with_timeout(string $cmd, array &$output, int &$return_code, int $
 
 	proc_close($process);
 
-	if ($buffer != '') {
+	if ($buffer !== '') {
 		$output = explode("\n", $buffer);
 
 		return (end($output));
@@ -1364,8 +1358,6 @@ function process_poller_output_batch(mixed &$rrdtool_pipe, array $results, array
  * for remote pollers to consume
  *
  * @param int $poller_id The id of the poller.  1 is the main system
- *
- * @return bool
  */
 function update_resource_cache($poller_id = 1) : bool {
 	global $remote_db_cnn_id;
@@ -1560,8 +1552,6 @@ function update_resource_cache($poller_id = 1) : bool {
  * @param string $path      The path to look for changes
  * @param string $type      The patch types being cached
  * @param bool   $recursive Should the path be scanned recursively
- *
- * @return void
  */
 function cache_in_path(string $path, string $type, bool $recursive = true) : void {
 	// Skip tooling/dev artifacts (.gitignore, .mdlrc, tests/, ...) up front.
@@ -1797,8 +1787,6 @@ function poller_cache_resource_file(string $path, string $relative_path, string 
  *
  * @param string                               $type The path type being cached
  * @param array{path: string, recursive: bool} $path The path to store the contents
- *
- * @return void
  */
 function resource_cache_out(string $type, array $path) : void {
 	global $remote_db_cnn_id;
@@ -1939,8 +1927,6 @@ function resource_cache_out(string $type, array $path) : void {
  *
  * @param string $path      The path to check for the md5sum
  * @param bool   $recursive The path should be verified recursively
- *
- * @return string|false
  */
 function md5sum_path(string $path, bool $recursive = true) : string|false {
 	if (!is_dir($path)) {
@@ -2054,7 +2040,7 @@ function poller_push_to_remote_db_connect(int $device_or_poller, bool $is_poller
 function poller_connect_to_remote(int $poller_id) : mixed {
 	global $local_db_cnn_id;
 
-	if ($poller_id == 1) {
+	if ($poller_id === 1) {
 		return false;
 	}
 
@@ -2132,15 +2118,13 @@ function poller_connect_to_remote(int $poller_id) : mixed {
  *                                  false when the caller already deleted it
  *                                  (or intentionally handles it elsewhere)
  *                                  and only the remote mirror is needed.
- *
- * @return void
  */
 function poller_item_delete_for_data_source(int|array $local_data_ids, mixed $rcnn_id = false, bool $delete_local = true) : void {
 	if (!is_array($local_data_ids)) {
 		$local_data_ids = [$local_data_ids];
 	}
 
-	$local_data_ids = array_map('intval', $local_data_ids);
+	$local_data_ids = array_map(intval(...), $local_data_ids);
 
 	if (!cacti_sizeof($local_data_ids)) {
 		return;
@@ -2169,15 +2153,13 @@ function poller_item_delete_for_data_source(int|array $local_data_ids, mixed $rc
  * @param bool      $delete_local Whether to delete the local row too. Pass
  *                                false when the caller already deleted it
  *                                and only the remote mirror is needed.
- *
- * @return void
  */
 function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false, bool $delete_local = true) : void {
 	if (!is_array($host_ids)) {
 		$host_ids = [$host_ids];
 	}
 
-	$host_ids = array_map('intval', $host_ids);
+	$host_ids = array_map(intval(...), $host_ids);
 
 	if (!cacti_sizeof($host_ids)) {
 		return;
@@ -2284,8 +2266,6 @@ function replicate_out_filtered_table(mixed $db_conn, string $table, int $remote
  *
  * @param int    $remote_poller_id The poller to send data to
  * @param string $class            The class of data to push to the poller
- *
- * @return bool
  */
 function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool {
 	replicate_log('Attempting to replicate to Poller ' . $remote_poller_id);
@@ -2489,8 +2469,6 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
  * @param bool   $truncate         A flag that if true, truncates, otherwise updates
  * @param mixed  $exclude          An array of column names to not update on replication
  * @param int    $level            The logging level
- *
- * @return void
  */
 function replicate_out_table(mixed $db_conn, array &$data, string $table, int $remote_poller_id, bool $truncate = true,
 	mixed $exclude = false, int $level = POLLER_VERBOSITY_NONE) : void {
@@ -2690,7 +2668,7 @@ function poller_push_reindex_data_to_poller(int $device_id = 0, int $data_query_
 	}
 
 	if ($data_query_id > 0) {
-		$sql_where .= ($sql_where  != '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
 		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
 
 		$sql_params[]  = $data_query_id;
@@ -3302,6 +3280,68 @@ function cacti_process_kill(int $pid, int $signal = SIGTERM, string $environ = '
 }
 
 /**
+ * End the database connection of a registered process that was just signaled or found gone. A
+ * signal does not stop a statement the process is running: the server keeps running it and
+ * holding its locks until it finishes, and PHP does not run the process's signal handler until
+ * then. The running statement is killed first, then the connection, which rolls back any
+ * transaction it left open and releases its locks. Only another connection of this database
+ * user is ended.
+ *
+ * @param array  $process The process table row, with the connection it recorded.
+ * @param string $environ The log environment to record the action under.
+ *
+ * @return bool True when the statement or the connection was ended.
+ */
+function cacti_process_kill_db_connection(array $process, string $environ = 'POLLER') : bool {
+	$connection_id = (int) ($process['connection_id'] ?? 0);
+
+	if ($connection_id <= 0 || empty($process['started'])) {
+		return false;
+	}
+
+	// connection ids start over when the server restarts, so the recorded id still names this
+	// process's connection only if the server has been up since the process registered
+	$uptime = db_fetch_row("SHOW GLOBAL STATUS LIKE 'Uptime'", false);
+
+	if (!isset($uptime['Value'])) {
+		return false;
+	}
+
+	// every column, since QUERY_ID exists only on MariaDB
+	$thread = db_fetch_row_prepared('SELECT *
+		FROM information_schema.PROCESSLIST
+		WHERE ID = ?
+		AND ID != CONNECTION_ID()
+		AND USER = SUBSTRING_INDEX(CURRENT_USER(), "@", 1)
+		AND UNIX_TIMESTAMP() - ? <= UNIX_TIMESTAMP(?)',
+		[$connection_id, (int) $uptime['Value'], $process['started']]);
+
+	if (!is_array($thread) || !cacti_sizeof($thread)) {
+		return false;
+	}
+
+	cacti_log(sprintf('WARNING: Ending database connection %d of the killed process, busy for %d seconds.', $connection_id, $thread['TIME']), false, $environ);
+
+	// MariaDB kills a statement by its own query id, which is not the connection id, so a
+	// statement that has already finished is never mistaken for the next one. MySQL has no
+	// query id and kills the statement the connection is running.
+	$query_killed = false;
+
+	if (($thread['COMMAND'] ?? '') !== 'Sleep') {
+		if (isset($thread['QUERY_ID'])) {
+			$query_killed = (bool) db_execute_prepared('KILL QUERY ID ?', [(int) $thread['QUERY_ID']], false);
+		} else {
+			$query_killed = (bool) db_execute_prepared('KILL QUERY ?', [$connection_id], false);
+		}
+	}
+
+	// the process may already have closed the connection once its statement ended
+	$connection_killed = (bool) db_execute_prepared('KILL CONNECTION ?', [$connection_id], false);
+
+	return $query_killed || $connection_killed;
+}
+
+/**
  * Tests whether a pid exists without treating a permissions failure as exit.
  *
  * POSIX kill(2) reports EPERM when the process exists but the caller cannot
@@ -3560,6 +3600,10 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 				cacti_process_kill((int) $r['pid'], SIGTERM);
 			}
 
+			if (cacti_process_registry_row_is_local($r)) {
+				cacti_process_kill_db_connection($r);
+			}
+
 			cacti_process_registry_retire($r);
 			$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
 		} else {
@@ -3578,6 +3622,7 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 		return false;
 	} else {
 		cacti_log(sprintf('WARNING: Detected process that is exited and did not unregister first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER');
+		cacti_process_kill_db_connection($r);
 
 		cacti_process_registry_retire($r);
 		$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
@@ -3680,15 +3725,24 @@ function register_process(string $tasktype, string $taskname, int $taskid, int $
 		return false;
 	}
 
+	$columns = 'tasktype, taskname, taskid, pid, timeout';
+	$values  = '?, ?, ?, ?, ?';
+	$params  = [$tasktype, $taskname, $taskid, $pid, $timeout];
+
 	if (db_column_exists('processes', 'hostname')) {
-		$inserted = db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, hostname, timeout, started, last_update)
-			VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())',
-			[$tasktype, $taskname, $taskid, $pid, cacti_process_registry_hostname(), $timeout]);
-	} else {
-		$inserted = db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
-			VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
-			[$tasktype, $taskname, $taskid, $pid, $timeout]);
+		$columns .= ', hostname';
+		$values .= ', ?';
+		$params[] = cacti_process_registry_hostname();
 	}
+
+	// A pooled web worker can keep its connection beyond this request.
+	if (PHP_SAPI === 'cli' && db_column_exists('processes', 'connection_id')) {
+		$columns .= ', connection_id';
+		$values .= ', CONNECTION_ID()';
+	}
+
+	$inserted = db_execute_prepared("INSERT IGNORE INTO processes ($columns, started, last_update)
+		VALUES ($values, NOW(), NOW())", $params);
 
 	/* the unique task key lets one insert through when two processes register together;
 	   a failed statement's error logging can overwrite the shared affected-row count */
@@ -3706,8 +3760,6 @@ function register_process(string $tasktype, string $taskname, int $taskid, int $
  * @param string $taskname Mandatory task name
  * @param int    $taskid   Optional task id
  * @param int    $pid      Optional task pid
- *
- * @return bool
  */
 function unregister_process(string $tasktype, string $taskname, int $taskid = 0, int $pid = -1) : bool {
 	if (!db_table_exists('processes')) {
@@ -3717,7 +3769,7 @@ function unregister_process(string $tasktype, string $taskname, int $taskid = 0,
 	if (db_column_exists('processes', 'hostname')) {
 		$hostname = cacti_process_registry_hostname();
 
-		if ($pid == -1) {
+		if ($pid === -1) {
 			db_execute_prepared('DELETE FROM processes
 				WHERE tasktype = ?
 				AND taskname = ?
@@ -3733,7 +3785,7 @@ function unregister_process(string $tasktype, string $taskname, int $taskid = 0,
 				AND hostname IN (\'\', ?)',
 				[$tasktype, $taskname, $taskid, $pid, $hostname]);
 		}
-	} elseif ($pid == -1) {
+	} elseif ($pid === -1) {
 		db_execute_prepared('DELETE FROM processes
 			WHERE tasktype = ?
 			AND taskname = ?
@@ -3757,8 +3809,6 @@ function unregister_process(string $tasktype, string $taskname, int $taskid = 0,
  * @param string $tasktype Mandatory task type
  * @param string $taskname Mandatory task name
  * @param int    $taskid   Optional task id
- *
- * @return bool
  */
 function heartbeat_process(string $tasktype, string $taskname, int $taskid = 0) : bool {
 	if (!db_table_exists('processes')) {
@@ -3783,8 +3833,6 @@ function heartbeat_process(string $tasktype, string $taskname, int $taskid = 0) 
  * @param string $taskname Optional task name
  * @param int    $taskid   Optional task id
  * @param int    $pid      Optional pid
- *
- * @return bool
  */
 function timeout_kill_registered_processes(string $tasktype = '', string $taskname = '', int $taskid = 0, int $pid = -1) : bool {
 	if (!db_table_exists('processes')) {
@@ -3794,22 +3842,22 @@ function timeout_kill_registered_processes(string $tasktype = '', string $taskna
 	$sql_where = '';
 	$params    = [];
 
-	if ($tasktype != '') {
+	if ($tasktype !== '') {
 		$sql_where .= ' AND tasktype = ?';
 		$params[] = $tasktype;
 	}
 
-	if ($taskname != '') {
+	if ($taskname !== '') {
 		$sql_where .= ' AND taskname = ?';
 		$params[] = $taskname;
 	}
 
-	if ($taskid != 0) {
+	if ($taskid !== 0) {
 		$sql_where .= ' AND taskid = ?';
 		$params[] = $taskid;
 	}
 
-	if ($pid != -1) {
+	if ($pid !== -1) {
 		$sql_where .= ' AND pid = ?';
 		$params[] = $pid;
 	}
@@ -3828,6 +3876,10 @@ function timeout_kill_registered_processes(string $tasktype = '', string $taskna
 				cacti_process_kill((int) $r['pid'], SIGTERM);
 			} else {
 				cacti_log(sprintf('ERROR: Detected process that is gone and did not unregister first! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']), false, 'POLLER');
+			}
+
+			if (cacti_process_registry_row_is_local($r)) {
+				cacti_process_kill_db_connection($r);
 			}
 
 			cacti_process_registry_retire($r);

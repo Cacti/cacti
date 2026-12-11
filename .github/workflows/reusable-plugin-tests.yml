@@ -1,0 +1,421 @@
+# +-------------------------------------------------------------------------+
+# | Copyright (C) 2004-2026 The Cacti Group                                 |
+# |                                                                         |
+# | This program is free software; you can redistribute it and/or           |
+# | modify it under the terms of the GNU General Public License             |
+# | as published by the Free Software Foundation; either version 2          |
+# | of the License, or (at your option) any later version.                  |
+# +-------------------------------------------------------------------------+
+
+name: Reusable Plugin Tests
+
+on:
+  workflow_call:
+    inputs:
+      plugin_dir:
+        description: 'Directory name of the calling plugin under plugins/'
+        type: string
+        required: true
+      cacti_ref:
+        description: 'Cacti/cacti branch, tag or commit to install'
+        type: string
+        required: false
+        default: '1.2.x'
+      # No default: a branch would let the scripts change under a caller that
+      # pinned this workflow. Callers pass the commit of their uses: line.
+      tools_ref:
+        description: 'Full Cacti/cacti commit SHA to load tests/tools/plugin-harness and the dependency action from; use the commit of the uses: reference'
+        type: string
+        required: true
+      # The default suits 1.2.x (PHP 8.2 and later). develop requires PHP 8.3,
+      # so a caller with a develop cacti_ref must override this list.
+      php_versions:
+        description: 'JSON list of PHP versions to test; a develop cacti_ref needs PHP 8.3 or later, so override the default'
+        type: string
+        required: false
+        default: '["8.2", "8.3", "8.4", "8.5", "8.6"]'
+      install_core_dev:
+        description: 'Install the Cacti development tools (Pest, PHPStan, php-cs-fixer) from the core lock; use for a develop fixture'
+        type: boolean
+        required: false
+        default: false
+      test_command:
+        description: 'Test command, run from the Cacti directory; it writes Clover coverage to $CACTI_COVERAGE_CLOVER'
+        type: string
+        required: false
+        default: '"$CACTI_PEST_BIN" --configuration="plugins/$PLUGIN_DIR/phpunit.xml" --coverage-clover="$CACTI_COVERAGE_CLOVER"'
+      coverage_threshold:
+        description: 'Minimum percentage of changed PHP lines a pull request must cover'
+        type: number
+        required: false
+        default: 100
+      coverage_unmeasured:
+        description: 'Newline-separated plugin files a unit process cannot load, exempt from the coverage report'
+        type: string
+        required: false
+        default: ''
+      e2e_prefix:
+        description: 'Also export the CACTI_E2E_* variables as <prefix>_E2E_*, for example MAINT'
+        type: string
+        required: false
+        default: ''
+      stub_check_files:
+        description: 'Newline-separated plugin files of hand-written core stubs to check against the installed Cacti'
+        type: string
+        required: false
+        default: ''
+      plugin_checks:
+        description: 'Shell commands run in the plugin directory after it is installed, before the tests'
+        type: string
+        required: false
+        default: ''
+      run_poller:
+        description: 'Run one forced poller cycle after the tests'
+        type: boolean
+        required: false
+        default: true
+      log_error_pattern:
+        description: 'Extended regular expression that fails the job when it matches cacti.log lines written after Cacti was installed'
+        type: string
+        required: false
+        default: 'FATAL:|ERROR:|WARNING:'
+
+permissions:
+  contents: read
+
+jobs:
+  plugin-tests:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ${{ fromJSON(inputs.php_versions) }}
+
+    services:
+      mariadb:
+        image: mariadb:11.8@sha256:6422478cb8e159f080fb1d8ccf65101e26fe51385787fde7d16c3b165a331f15
+        env:
+          MYSQL_ROOT_PASSWORD: cactiroot
+          MYSQL_DATABASE: cacti
+          MYSQL_USER: cactiuser
+          MYSQL_PASSWORD: cactiuser
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mariadb-admin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=3
+
+    env:
+      PLUGIN_DIR: ${{ inputs.plugin_dir }}
+      CACTI_DIR: ${{ github.workspace }}/cacti
+      CACTI_COVERAGE_CLOVER: ${{ github.workspace }}/cacti/plugins/${{ inputs.plugin_dir }}/coverage/clover.xml
+      CACTI_E2E_SCHEME: http
+      CACTI_E2E_HOST: 127.0.0.1:8080
+      CACTI_E2E_URL: http://127.0.0.1:8080/
+      CACTI_E2E_CACTI: ${{ github.workspace }}/cacti
+      CACTI_E2E_DB_HOST: 127.0.0.1
+      CACTI_E2E_DB_PORT: '3306'
+      CACTI_E2E_DB_NAME: cacti
+      CACTI_E2E_DB_USER: cactiuser
+      CACTI_E2E_DB_PASS: cactiuser
+
+    steps:
+      - name: Validate inputs
+        env:
+          E2E_PREFIX: ${{ inputs.e2e_prefix }}
+          COVERAGE_THRESHOLD: ${{ inputs.coverage_threshold }}
+          TOOLS_REF: ${{ inputs.tools_ref }}
+        run: |
+          set -euo pipefail
+          [[ "$PLUGIN_DIR" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "plugin_dir must be a plain directory name"; exit 1; }
+          [[ "$TOOLS_REF" =~ ^[0-9a-f]{40}$ ]] || { echo "tools_ref must be a full commit SHA"; exit 1; }
+          [[ -z "$E2E_PREFIX" || "$E2E_PREFIX" =~ ^[A-Z][A-Z0-9_]*$ ]] || { echo "e2e_prefix must be an upper case identifier"; exit 1; }
+          awk -v t="$COVERAGE_THRESHOLD" 'BEGIN { exit !(t >= 0 && t <= 100) }' || { echo "coverage_threshold must be between 0 and 100"; exit 1; }
+
+      - name: Checkout Cacti
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: Cacti/cacti
+          ref: ${{ inputs.cacti_ref }}
+          path: cacti
+
+      - name: Checkout the plugin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: cacti/plugins/${{ inputs.plugin_dir }}
+          # patch-coverage.php diffs against the pull request base.
+          fetch-depth: 0
+
+      # Cacti source archives exclude .github and tests, so the shared tooling
+      # comes from a sparse Git checkout.
+      - name: Checkout shared plugin test tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Cacti/cacti
+          ref: ${{ inputs.tools_ref }}
+          persist-credentials: false
+          path: ci-tools
+          sparse-checkout: |
+            .github/actions/setup-plugin-dependencies
+            tests/tools/plugin-harness
+
+      - name: Install PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@5ce7e2e576dd15b63ab967b972e95cf477a3a6a0 # main (PHP 8.6 stable; after 2.40.0)
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:2.10.3
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring, snmp
+          ini-values: "post_max_size=256M, max_execution_time=60, date.timezone=America/New_York"
+          coverage: xdebug
+
+      - name: Install system dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y snmp snmpd rrdtool fping gettext
+          sudo systemctl start snmpd
+
+      - name: Setup permissions
+        run: |
+          set -euo pipefail
+          # Composer runs as the runner user in a later step and touch()es the
+          # fixture autoloader, which only the file owner may do. The web user
+          # keeps group access, and owns the tree again before polling.
+          sudo chown -R "$(id -un)":www-data "$CACTI_DIR"
+          sudo find "$CACTI_DIR" -type d -exec chmod 775 {} +
+          sudo find "$CACTI_DIR" -type f -exec chmod 664 {} +
+          sudo chmod +x "$CACTI_DIR/cmd.php" "$CACTI_DIR/poller.php"
+
+      - name: Initialize the Cacti database
+        run: |
+          set -euo pipefail
+          echo "::add-mask::cactiroot"
+          printf '[client]\nuser = root\npassword = cactiroot\nhost = 127.0.0.1\n' > ~/.my.cnf
+          chmod 600 ~/.my.cnf
+
+          db() { mysql --defaults-file="$HOME/.my.cnf" "$@"; }
+
+          for host in localhost 127.0.0.1; do
+            db -e "CREATE USER IF NOT EXISTS 'cactiuser'@'$host' IDENTIFIED BY 'cactiuser';"
+            db -e "GRANT ALL PRIVILEGES ON cacti.* TO 'cactiuser'@'$host';"
+            db -e "GRANT SELECT ON mysql.time_zone_name TO 'cactiuser'@'$host';"
+          done
+
+          db -e 'FLUSH PRIVILEGES;'
+          db cacti < "$CACTI_DIR/cacti.sql"
+          db -e "INSERT INTO settings (name, value) VALUES ('path_php_binary', '$(command -v php)')" cacti
+
+      - name: Install locked Cacti and plugin test dependencies
+        uses: ./ci-tools/.github/actions/setup-plugin-dependencies
+        with:
+          cacti-directory: cacti
+          install-core-dev: ${{ inputs.install_core_dev && 'true' || 'false' }}
+
+      - name: Create the Cacti config.php
+        run: |
+          set -euo pipefail
+          sed -e "s/localhost/127.0.0.1/g" "$CACTI_DIR/include/config.php.dist" > "$CACTI_DIR/include/config.php"
+          chmod 664 "$CACTI_DIR/include/config.php"
+
+      - name: Install Cacti
+        working-directory: cacti
+        run: |
+          set -euo pipefail
+          sudo php cli/install_cacti.php --accept-eula --install --force
+          # The log gate reads only what is written from here on.
+          sudo touch log/cacti.log
+          offset=$(sudo stat -c %s log/cacti.log)
+          echo "$offset" > "$RUNNER_TEMP/cacti-log-offset"
+
+      - name: Install the plugin
+        working-directory: cacti
+        run: sudo php cli/plugin_manage.php --plugin="$PLUGIN_DIR" --install --enable
+
+      - name: Check the plugin's PHP syntax
+        working-directory: cacti/plugins/${{ inputs.plugin_dir }}
+        run: |
+          set -euo pipefail
+          find . -path ./vendor -prune -o -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+
+      - name: Run the plugin checks
+        if: inputs.plugin_checks != ''
+        working-directory: cacti/plugins/${{ inputs.plugin_dir }}
+        env:
+          PLUGIN_CHECKS: ${{ inputs.plugin_checks }}
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          bash -euo pipefail -c "$PLUGIN_CHECKS"
+
+      - name: Generate the core function stubs
+        run: |
+          set -euo pipefail
+          php ci-tools/tests/tools/plugin-harness/cacti-stubs.php generate "$CACTI_DIR" "$RUNNER_TEMP/cacti-stubs.php"
+          php -l "$RUNNER_TEMP/cacti-stubs.php"
+          echo "CACTI_STUBS=$RUNNER_TEMP/cacti-stubs.php" >> "$GITHUB_ENV"
+
+      - name: Check the plugin's own core stubs
+        if: inputs.stub_check_files != ''
+        working-directory: cacti/plugins/${{ inputs.plugin_dir }}
+        env:
+          STUB_CHECK_FILES: ${{ inputs.stub_check_files }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(printf '%s\n' "$STUB_CHECK_FILES" | sed '/^[[:space:]]*$/d')
+          php "$GITHUB_WORKSPACE/ci-tools/tests/tools/plugin-harness/cacti-stubs.php" check "$CACTI_DIR" "${files[@]}"
+
+      # The installer runs as root and leaves cacti.log owned by root, and the
+      # tests write to it.
+      - name: Make the Cacti log writable for the tests
+        run: |
+          set -euo pipefail
+          sudo chown -R www-data:"$(id -gn)" "$CACTI_DIR/log"
+          sudo find "$CACTI_DIR/log" -type d -exec chmod 775 {} +
+          sudo find "$CACTI_DIR/log" -type f -exec chmod 664 {} +
+
+      # End-to-end tests send real requests, so serve the installed Cacti with
+      # PHP's built-in server as the web user.
+      - name: Serve Cacti for the end-to-end tests
+        working-directory: cacti
+        run: |
+          set -euo pipefail
+          p="$GITHUB_WORKSPACE"
+          while [ "$p" != "/" ]; do
+            sudo chmod o+x "$p"
+            p=$(dirname "$p")
+          done
+
+          sudo sed -i "s#^\$url_path = .*#\$url_path = '/';#" include/config.php
+          # The runner keeps the server log; the web user only writes to it.
+          # shellcheck disable=SC2024
+          sudo -u www-data nohup php -S "$CACTI_E2E_HOST" -t "$CACTI_DIR" > "$RUNNER_TEMP/cacti-web.log" 2>&1 &
+
+          for _ in $(seq 1 30); do
+            if curl -s -o /dev/null --max-time 2 "${CACTI_E2E_URL}index.php"; then
+              exit 0
+            fi
+            sleep 1
+          done
+
+          cat "$RUNNER_TEMP/cacti-web.log"
+          exit 1
+
+      - name: Export the end-to-end variables under the plugin prefix
+        if: inputs.e2e_prefix != ''
+        env:
+          E2E_PREFIX: ${{ inputs.e2e_prefix }}
+        run: |
+          set -euo pipefail
+          for name in SCHEME HOST URL CACTI DB_HOST DB_PORT DB_NAME DB_USER DB_PASS; do
+            source="CACTI_E2E_$name"
+            echo "${E2E_PREFIX}_E2E_$name=${!source}" >> "$GITHUB_ENV"
+          done
+
+      - name: Run the plugin tests
+        working-directory: cacti
+        env:
+          TEST_COMMAND: ${{ inputs.test_command }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname "$CACTI_COVERAGE_CLOVER")"
+          CACTI_TEST_AUTOLOAD="$(dirname "$CACTI_PEST_BIN")/../autoload.php"
+          export CACTI_TEST_AUTOLOAD
+          bash -euo pipefail -c "$TEST_COMMAND"
+
+      # Most of a plugin only runs inside a live Cacti, so whole-file coverage
+      # says little. What is enforced is that a change covers the lines it adds.
+      # The gate runs only for pull_request events. Under pull_request_target the
+      # plugin checkout above is the base branch, not the pull request, so there
+      # is no change to measure; running the pull request's code there would
+      # also hand untrusted code a privileged token. Callers use pull_request.
+      - name: Enforce coverage of changed lines
+        if: github.event_name == 'pull_request'
+        working-directory: cacti/plugins/${{ inputs.plugin_dir }}
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+          COVERAGE_THRESHOLD: ${{ inputs.coverage_threshold }}
+          COVERAGE_UNMEASURED: ${{ inputs.coverage_unmeasured }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          mapfile -t unmeasured < <(printf '%s\n' "$COVERAGE_UNMEASURED" | sed '/^[[:space:]]*$/d')
+          php "$GITHUB_WORKSPACE/ci-tools/tests/tools/plugin-harness/patch-coverage.php" "$CACTI_COVERAGE_CLOVER" "$BASE_REF" "$COVERAGE_THRESHOLD" "${unmeasured[@]}"
+
+      - name: Upload the coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ inputs.plugin_dir }}-php${{ matrix.php }}
+          path: ${{ github.workspace }}/cacti/plugins/${{ inputs.plugin_dir }}/coverage/
+          if-no-files-found: warn
+
+      - name: Lint, check the coding standard and analyse the plugin
+        if: inputs.install_core_dev
+        working-directory: cacti
+        run: |
+          set -euo pipefail
+          sed -i '/plugins/d' .phpstan.neon
+          # Setup permissions cleared the execute bits of the vendored tools.
+          sudo chmod +x include/vendor/bin/*
+          composer run-script lint "$CACTI_DIR/plugins/$PLUGIN_DIR"
+          composer run-script php-cs-fixer "$CACTI_DIR/plugins/$PLUGIN_DIR"
+          ./include/vendor/bin/phpstan analyse --no-progress --level 6 "$CACTI_DIR/plugins/$PLUGIN_DIR"
+
+      - name: Run the Cacti poller
+        if: inputs.run_poller
+        working-directory: cacti
+        run: |
+          set -euo pipefail
+          sudo chown -R www-data:"$(id -gn)" "$CACTI_DIR"
+          sudo find "$CACTI_DIR" -type d -exec chmod 775 {} +
+          sudo find "$CACTI_DIR" -type f -exec chmod 664 {} +
+          sudo chmod +x cmd.php poller.php
+          sudo runuser -u www-data -g "$(id -gn)" -- php poller.php --poller=1 --force --debug
+
+          if ! sudo grep -q "SYSTEM STATS" log/cacti.log; then
+            echo "The Cacti poller did not finish"
+            exit 1
+          fi
+
+      - name: Show the Cacti log
+        if: always()
+        run: |
+          set -euo pipefail
+          if sudo test -f "$CACTI_DIR/log/cacti.log"; then
+            sudo cat "$CACTI_DIR/log/cacti.log"
+          fi
+
+      - name: Check the Cacti log written since installation
+        if: success() || failure()
+        env:
+          LOG_ERROR_PATTERN: ${{ inputs.log_error_pattern }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "$RUNNER_TEMP/cacti-log-offset" ]; then
+            echo "Cacti was not installed; nothing to check"
+            exit 0
+          fi
+
+          # A failure to read the log fails the step through pipefail.
+          offset=$(cat "$RUNNER_TEMP/cacti-log-offset")
+          window="$RUNNER_TEMP/cacti-log-window"
+          sudo tail -c "+$((offset + 1))" "$CACTI_DIR/log/cacti.log" | tee "$window" > /dev/null
+
+          status=0
+          grep -E -- "$LOG_ERROR_PATTERN" "$window" || status=$?
+
+          if [ "$status" -eq 0 ]; then
+            echo "The Cacti log has entries matching $LOG_ERROR_PATTERN"
+            exit 1
+          elif [ "$status" -gt 1 ]; then
+            echo "Unable to search the Cacti log"
+            exit 1
+          fi

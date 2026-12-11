@@ -190,7 +190,7 @@ if (cacti_sizeof($parms)) {
 	}
 
 	// verify valid host id and get a name for it
-	$host_name = db_fetch_cell('SELECT hostname FROM host WHERE id = ' . $host_id);
+	$host_name = db_fetch_cell_prepared('SELECT hostname FROM host WHERE id = ?', [$host_id]);
 
 	if (!isset($host_name)) {
 		print "ERROR: Unknown Host Id ($host_id)" . PHP_EOL;
@@ -199,7 +199,7 @@ if (cacti_sizeof($parms)) {
 	}
 
 	// verify valid data query and get a name for it
-	$data_query_name = db_fetch_cell('SELECT name FROM snmp_query WHERE id = ' . $data_query_id);
+	$data_query_name = db_fetch_cell_prepared('SELECT name FROM snmp_query WHERE id = ?', [$data_query_id]);
 
 	if (!isset($data_query_name)) {
 		print "ERROR: Unknown Data Query Id ($data_query_id)" . PHP_EOL;
@@ -208,7 +208,7 @@ if (cacti_sizeof($parms)) {
 	}
 
 	// Now, add the data query and run it once to get the cache filled
-	$exists_already = db_fetch_cell("SELECT host_id FROM host_snmp_query WHERE host_id=$host_id AND snmp_query_id=$data_query_id AND reindex_method=$reindex_method");
+	$exists_already = db_fetch_cell_prepared('SELECT host_id FROM host_snmp_query WHERE host_id = ? AND snmp_query_id = ? AND reindex_method = ?', [$host_id, $data_query_id, $reindex_method]);
 
 	if ((isset($exists_already)) &&
 		($exists_already > 0)) {
@@ -219,12 +219,10 @@ if (cacti_sizeof($parms)) {
 
 		exit(1);
 	} else {
-		db_execute('REPLACE INTO host_snmp_query
+		db_execute_prepared('REPLACE INTO host_snmp_query
 			(host_id,snmp_query_id,reindex_method)
-			VALUES (' .
-				$host_id . ',' .
-				$data_query_id . ',' .
-				$reindex_method . ')');
+			VALUES (?, ?, ?)',
+			[$host_id, $data_query_id, $reindex_method]);
 
 		// recache snmp data
 		run_data_query($host_id, $data_query_id);
@@ -253,8 +251,6 @@ if (cacti_sizeof($parms)) {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -263,8 +259,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

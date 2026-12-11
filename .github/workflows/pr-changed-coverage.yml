@@ -16,8 +16,11 @@ on:
       - 'tests/Helpers/SourceSlice.php'
       - 'tests/fixtures/Core/**'
       - 'tests/e2e/tests/**'
+      - 'tests/tools/check_changed_php_coverage.py'
+      - 'tests/tools/normalize_request_coverage.php'
       - 'tests/tools/report_changed_coverage.py'
       - 'tests/tools/run_pr_change_tests.sh'
+      - 'tests/tools/run_request_coverage.sh'
       - 'tests/tools/run_data_query_coverage.sh'
       - 'tests/Helpers/DataQueryHarness.php'
       - 'tests/integration/DataQueryReindexTest.php'
@@ -35,7 +38,7 @@ permissions:
 jobs:
   changed-coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: read
@@ -71,7 +74,7 @@ jobs:
           ini-values: memory_limit=1G
           dependency-mode: locked-tests
           install-args: --prefer-dist --no-progress --no-interaction
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22'
       - name: Install browser test dependencies
