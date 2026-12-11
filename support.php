@@ -877,10 +877,10 @@ function show_cacti_processes() : void {
 	$sql_inner = '';
 
 	foreach (array_keys($tables) as $table) {
-		$sql_inner .= ($sql_inner != '' ? ' UNION ' : '') . $definitions[$table]['select'];
+		$sql_inner .= ($sql_inner !== '' ? ' UNION ' : '') . $definitions[$table]['select'];
 	}
 
-	if ($sql_inner == '') {
+	if ($sql_inner === '') {
 		// no process tables available; render the empty result rather than
 		// building a broken 'FROM ()' UNION
 		$total_rows = 0;
@@ -1234,7 +1234,7 @@ function show_database_permissions() : void {
 		$r     = 0;
 
 		foreach ($perms as $key => $value) {
-			if (($r % 2) == 0 || $first) {
+			if (($r % 2) === 0 || $first) {
 				form_alternate_row("line$j");
 			}
 
@@ -1242,7 +1242,7 @@ function show_database_permissions() : void {
 			print '<td>' . $database . '</td>';
 			print '<td>' . ($value ? __('Yes') : __('No')) . '</td>';
 
-			if (($r % 2) == 1) {
+			if (($r % 2) === 1) {
 				form_end_row();
 			}
 
@@ -1250,7 +1250,7 @@ function show_database_permissions() : void {
 			$first = false;
 		}
 
-		if (($r % 2) == 1) {
+		if (($r % 2) === 1) {
 			print '<td>&nbsp;</td>';
 			print '<td>&nbsp;</td>';
 			print '<td>&nbsp;</td>';

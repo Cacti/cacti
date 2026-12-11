@@ -562,7 +562,7 @@ function aggregate_change_graph_type(int $graph_index, int $old_graph_type, int 
 			 * any AREA/STACKed graph needs a base AREA entry
 			 * but e.g. a graph that prints on both negative and positive y-axis may hold two AREAs
 			 * so it's a good idea to keep all AREA entries of the first aggregated elementary graph (index 0)*/
-			if ($graph_index == 0 &&
+			if ($graph_index === 0 &&
 				($old_graph_type == GRAPH_ITEM_TYPE_STACK ||
 				$old_graph_type == GRAPH_ITEM_TYPE_LINESTACK ||
 				$old_graph_type == GRAPH_ITEM_TYPE_LINE1 ||
@@ -577,7 +577,7 @@ function aggregate_change_graph_type(int $graph_index, int $old_graph_type, int 
 				return GRAPH_ITEM_TYPE_STACK;
 			}
 
-			if ($graph_index == 0 && $old_graph_type == GRAPH_ITEM_TYPE_AREA) {
+			if ($graph_index === 0 && $old_graph_type == GRAPH_ITEM_TYPE_AREA) {
 				// don't change (multi-)AREAs on the first graph
 				return $old_graph_type;
 			} else {
@@ -594,7 +594,7 @@ function aggregate_change_graph_type(int $graph_index, int $old_graph_type, int 
 			 */
 		case AGGREGATE_GRAPH_TYPE_KEEP_STACKED:
 			// Like GRAPH_ITEM_TYPE_STACK but don't convert first item to AREA
-			if ($graph_index == 0) {
+			if ($graph_index === 0) {
 				if ($old_graph_type == GRAPH_ITEM_TYPE_STACK) {
 					return GRAPH_ITEM_TYPE_AREA;
 				}
@@ -604,19 +604,19 @@ function aggregate_change_graph_type(int $graph_index, int $old_graph_type, int 
 				return GRAPH_ITEM_TYPE_STACK;
 			}
 		case AGGREGATE_GRAPH_TYPE_LINE1_STACK:
-			if ($graph_index == 0) {
+			if ($graph_index === 0) {
 				return GRAPH_ITEM_TYPE_LINE1;
 			} else {
 				return GRAPH_ITEM_TYPE_LINESTACK;
 			}
 		case AGGREGATE_GRAPH_TYPE_LINE2_STACK:
-			if ($graph_index == 0) {
+			if ($graph_index === 0) {
 				return GRAPH_ITEM_TYPE_LINE2;
 			} else {
 				return GRAPH_ITEM_TYPE_LINESTACK;
 			}
 		case AGGREGATE_GRAPH_TYPE_LINE3_STACK:
-			if ($graph_index == 0) {
+			if ($graph_index === 0) {
 				return GRAPH_ITEM_TYPE_LINE3;
 			} else {
 				return GRAPH_ITEM_TYPE_LINESTACK;
