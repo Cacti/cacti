@@ -863,6 +863,11 @@ header_redirect	./include/themes/deepness/default/index.php:25	header("Location:
 header_redirect	./include/themes/deepness/images/128/index.php:25	header("Location:../index.php");
 header_redirect	./include/themes/deepness/images/index.php:25	header("Location:../index.php");
 header_redirect	./include/themes/deepness/index.php:25	header("Location:../index.php");
+header_redirect	./include/themes/emerald/default/index.php:25	header("Location:../index.php");
+header_redirect	./include/themes/emerald/fonts/index.php:25	header("Location:../index.php");
+header_redirect	./include/themes/emerald/images/128/index.php:25	header("Location:../index.php");
+header_redirect	./include/themes/emerald/images/index.php:25	header("Location:../index.php");
+header_redirect	./include/themes/emerald/index.php:25	header("Location:../index.php");
 header_redirect	./include/themes/index.php:25	header("Location:../index.php");
 header_redirect	./include/themes/midwinter/css/index.php:25	header("Location:../index.php");
 header_redirect	./include/themes/midwinter/css/media/index.php:25	header("Location:../index.php");

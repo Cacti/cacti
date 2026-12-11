@@ -5,7 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
  * Every theme with a navigation menu takes its host filter, menu section and file import
  * handling from include/layout.js; these tests drive them in a real browser, theme by theme. */
 
-const menuThemes = ['modern', 'dark', 'paw', 'deepness', 'paper-plane', 'sunrise', 'midwinter'];
+const menuThemes = ['modern', 'dark', 'paw', 'deepness', 'emerald', 'paper-plane', 'sunrise', 'midwinter'];
 
 async function login(page: Page): Promise<void> {
 	await page.goto('/');

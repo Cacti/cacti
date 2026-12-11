@@ -38,7 +38,7 @@ test('installer headings and layout fit desktop and narrow screens', async ({ pa
     expect(await style(page, '.cactiInstallTable', 'width')).toBe('900px');
 });
 
-for (const theme of ['deepness', 'paper-plane', 'paw', 'sunrise']) {
+for (const theme of ['deepness', 'emerald', 'paper-plane', 'paw', 'sunrise']) {
     test(`${theme} graph headings use valid white text`, async ({ page }) => {
         await stylesheet(page, `${theme}/main.css`);
         expect(await style(page, '.graphSubHeaderColumn', 'color')).toBe('rgb(255, 255, 255)');
@@ -53,7 +53,7 @@ test('Midwinter graph heading, alignment and description remain valid', async ({
     expect(await style(page, '.formFieldDescription', 'textAlign')).toBe('left');
 });
 
-for (const theme of ['deepness', 'classic', 'midwinter', 'modern', 'paw']) {
+for (const theme of ['deepness', 'emerald', 'classic', 'midwinter', 'modern', 'paw']) {
     test(`${theme} retains the tree icon font with a generic fallback`, async ({ page }) => {
         await stylesheet(page, `${theme}/main.css`);
         expect(await style(page, '.jstree-ocl', 'fontFamily')).toBe('"Font Awesome 5 Free", sans-serif');
@@ -61,7 +61,7 @@ for (const theme of ['deepness', 'classic', 'midwinter', 'modern', 'paw']) {
     });
 }
 
-for (const theme of ['deepness', 'dark', 'modern', 'sunrise']) {
+for (const theme of ['deepness', 'emerald', 'dark', 'modern', 'sunrise']) {
     test(`${theme} spinner keeps its full rotation and prefixed compatibility rules`, async ({ page }) => {
         await stylesheet(page, `${theme}/pace.css`);
         const frames = await page.evaluate(() => {
@@ -203,7 +203,7 @@ async function accessibilityFixture(page, theme, title = 'Status', mode = 'dark'
     });
 }
 
-const maintainedThemes = ['dark', 'deepness', 'modern', 'paw', 'sunrise', 'paper-plane'];
+const maintainedThemes = ['dark', 'deepness', 'emerald', 'modern', 'paw', 'sunrise', 'paper-plane'];
 for (const theme of maintainedThemes) {
     for (const width of [320, 390, 1280]) {
         test(`${theme} native titlebars wrap without losing controls at ${width}px`, async ({ page }) => {
@@ -274,7 +274,7 @@ for (const theme of ['dark', 'modern']) {
     }
 }
 
-for (const theme of ['dark', 'deepness', 'modern', 'paw', 'paper-plane']) {
+for (const theme of ['dark', 'deepness', 'emerald', 'modern', 'paw', 'paper-plane']) {
     test(`${theme} table links remain readable through row and interaction states`, async ({ page }) => {
         await accessibilityFixture(page, theme);
         for (const row of ['odd', 'even', 'selected', 'selectable odd', 'selectable even', 'selectable selected']) {

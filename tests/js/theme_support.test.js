@@ -13,7 +13,7 @@ const root = path.join(__dirname, '..', '..');
 
 // The loader only evaluates the theme scripts shipped in include/themes. They are read here,
 // from fixed paths, so that no caller-supplied value reaches the file name or the script.
-const THEMES = Object.freeze(['classic', 'dark', 'deepness', 'midwinter', 'modern', 'paper-plane', 'paw', 'sunrise']);
+const THEMES = Object.freeze(['classic', 'dark', 'deepness', 'emerald', 'midwinter', 'modern', 'paper-plane', 'paw', 'sunrise']);
 const layout = fs.readFileSync(path.join(root, 'include', 'layout.js'), 'utf8');
 const SOURCES = new Map(THEMES.map((name) => [name, fs.readFileSync(path.join(root, 'include', 'themes', name, 'main.js'), 'utf8')]));
 
