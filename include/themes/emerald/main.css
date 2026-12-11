@@ -435,6 +435,11 @@ label {
 	color: var(--dp-text-muted);
 }
 
+/* The muted text is too faint on the selected row backgrounds */
+tr.selected .updateObject {
+	color: var(--dp-text);
+}
+
 .unmetDependency {
 	color: #ff6b6b;
 }
@@ -3761,3 +3766,8 @@ text.bb-chart-arcs-gauge-title {
 	--cc-series-5: #8fb6e8;
 	--cc-series-6: #ffab52;
 }
+/* Status pills draw white 11px text on the severity colour mixed with black; the brighter Emerald
+   severity colours need a darker mix to keep 4.5:1 */
+:is(.ccGrid, .ccDialogBody) .ccPill--up   { background: color-mix(in srgb, var(--cc-sev-up,   #3c9a5f) 50%, #000); }
+:is(.ccGrid, .ccDialogBody) .ccPill--warn { background: color-mix(in srgb, var(--cc-sev-warn, #d9830f) 50%, #000); }
+:is(.ccGrid, .ccDialogBody) .ccPill--down { background: color-mix(in srgb, var(--cc-sev-down, #cc0000) 50%, #000); }
