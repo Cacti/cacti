@@ -66,7 +66,7 @@ function cacti_stubs_declarations(string $source) : array {
 			$namespace = true;
 		} elseif ($id === T_USE && $stack === []) {
 			$i = cacti_stubs_imports($tokens, $i, $imports);
-		} elseif ($id === T_CLASS || $id === T_INTERFACE || $id === T_TRAIT || (defined('T_ENUM') && $id === T_ENUM)) {
+		} elseif (in_array($id, [T_CLASS, T_INTERFACE, T_TRAIT], true) || (defined('T_ENUM') && $id === T_ENUM)) {
 			$previous = cacti_stubs_previous($tokens, $i);
 
 			// Foo::class and new class are not declarations; an anonymous class still has a body
@@ -162,7 +162,7 @@ function cacti_stubs_imports(array $tokens, int $i, array &$imports) : int {
 		if ($text === '{') {
 			$prefix = $name;
 			$name   = '';
-		} elseif ($text === ',' || $text === '}' || $text === ';') {
+		} elseif (in_array($text, [',', '}', ';'], true)) {
 			if ($name !== '' && !$skip) {
 				$full = ltrim($prefix . $name, '\\');
 
@@ -271,9 +271,9 @@ function cacti_stubs_parameters(string $params) : array {
 
 		$text = is_array($token) ? $token[1] : $token;
 
-		if ($text === '(' || $text === '[' || $text === '{') {
+		if (in_array($text, ['(', '[', '{'], true)) {
 			$depth++;
-		} elseif ($text === ')' || $text === ']' || $text === '}') {
+		} elseif (in_array($text, [')', ']', '}'], true)) {
 			$depth--;
 		}
 

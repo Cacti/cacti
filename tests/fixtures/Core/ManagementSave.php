@@ -223,7 +223,7 @@ if (str_starts_with($scenario, 'device-')) {
 		check(api_device_count_stream([7, '7', 999, 'x']) === 1 && api_device_count_stream([]) === 0, 'Stream Devices were miscounted');
 	}
 	$poller = $scenario === 'device-migrate' || $scenario === 'device-stream' ? 2 : 1;
-	$disabled = $scenario === 'device-migrate' || $scenario === 'device-unchanged' || $scenario === 'device-stream' ? '' : 'on';
+	$disabled = in_array($scenario, ['device-migrate', 'device-unchanged', 'device-stream'], true) ? '' : 'on';
 	$result = api_device_save(7, 0, 'Device', 'router.example', '', 2, '', '', 161, 500, $disabled, 1, 3, 23, $scenario === 'device-invalid' ? -1 : 500, 1, '', '', '', '', '', '', 5, 1, $poller);
 	$state = db_fetch_row_prepared('SELECT disabled, status FROM host WHERE id = 7');
 	if ($scenario === 'device-invalid' || $scenario === 'device-save-failure') {

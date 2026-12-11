@@ -173,7 +173,7 @@ test('mailer helpers map secure modes without the opportunistic STARTTLS downgra
 function test_mailer_normalize_secure_mode(string $secure) : string {
 	$secure = strtolower(trim($secure));
 
-	if ($secure === 'ssl' || $secure === 'tls' || $secure === 'none') {
+	if (in_array($secure, ['ssl', 'tls', 'none'], true)) {
 		return $secure;
 	}
 

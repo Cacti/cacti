@@ -223,7 +223,7 @@ function e2e_tokenize_rrd_command(string $command) : array {
 			continue;
 		}
 
-		if ($ch === ' ' || $ch === "\t" || $ch === "\n" || $ch === "\r") {
+		if (in_array($ch, [' ', "\t", "\n", "\r"], true)) {
 			if ($inToken) {
 				$args[]  = $current;
 				$current = '';

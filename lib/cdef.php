@@ -67,7 +67,7 @@ function get_cdef_item_name(int $cdef_item_id) : ?string {
 		case '5':
 			$cdef_name = db_fetch_cell_prepared('SELECT name FROM cdef WHERE id = ?', [$current_cdef_value]);
 
-			if ($cdef_name === false || $cdef_name === null || $cdef_name === '') {
+			if (in_array($cdef_name, [false, null, ''], true)) {
 				cacti_log(sprintf('ERROR: CDEF item %d references a missing definition.', $cdef_item_id), false, 'CDEF');
 
 				return null;

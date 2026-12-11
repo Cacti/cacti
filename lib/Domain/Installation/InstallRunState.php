@@ -34,7 +34,7 @@ enum InstallRunState: string {
 	public function canTransitionTo(self $next): bool {
 		return match ($this) {
 			self::Ready   => $next === self::Running || $next === self::Cancelled,
-			self::Running => $next === self::Succeeded || $next === self::Failed || $next === self::Cancelled,
+			self::Running => in_array($next, [self::Succeeded, self::Failed, self::Cancelled], true),
 			self::Failed  => $next === self::Ready,
 			default       => false,
 		};

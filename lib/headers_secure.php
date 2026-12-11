@@ -124,7 +124,7 @@ class CactiSecureHeaders {
 	 * Normalize the stored setting without requiring a configuration context.
 	 */
 	public static function normalizeCspMode(mixed $value): string {
-		if ($value === 'nonce' || $value === 'nonce-enforce' || $value === 'unsafe-eval') {
+		if (in_array($value, ['nonce', 'nonce-enforce', 'unsafe-eval'], true)) {
 			return $value;
 		}
 

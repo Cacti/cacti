@@ -91,12 +91,12 @@ dataset('datasource_guard_cases', [
 ]);
 
 test('datasource return guard behaves correctly', function ($value, $expected) {
-	$guard = static fn ($v) => ($v === '' || $v === false || $v === null ? 'U' : $v);
+	$guard = static fn ($v) => (in_array($v, ['', false, null], true) ? 'U' : $v);
 	expect($guard($value))->toBe($expected);
 })->with('datasource_guard_cases');
 
 test('datasource return guard does not throw on non-scalar input', function () {
-	$guard = static fn ($v) => ($v === '' || $v === false || $v === null ? 'U' : $v);
+	$guard = static fn ($v) => (in_array($v, ['', false, null], true) ? 'U' : $v);
 	// Arrays pass strict === checks without error; result is the array itself.
 	expect($guard([]))->toBe([]);
 });

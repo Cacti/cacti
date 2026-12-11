@@ -65,9 +65,9 @@ function raise_message_9737_calls(string $root, string $function = 'raise_messag
 			for ($m = $k; $m < $count; $m++) {
 				$text = is_array($tokens[$m]) ? $tokens[$m][1] : $tokens[$m];
 
-				if ($text === '(' || $text === '[' || $text === '{') {
+				if (in_array($text, ['(', '[', '{'], true)) {
 					$depth++;
-				} elseif ($text === ')' || $text === ']' || $text === '}') {
+				} elseif (in_array($text, [')', ']', '}'], true)) {
 					$depth--;
 
 					if ($depth === 0) {

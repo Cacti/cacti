@@ -207,7 +207,7 @@ if ($scenario === 'partial') {
 	$state['rows'] = [probe_row(1, $time, 'in', '42'), probe_row(1, $time + 60, 'in', '43'), probe_row(2, $time, 'in', '44')];
 } elseif (str_starts_with($scenario, 'fanout')) {
 	$state['rows'] = [probe_row(1, $time, '', 'value:42', $scenario === 'fanout' ? 2 : 1)];
-} elseif ($scenario === 'boundary' || $scenario === 'boundary-partial' || $scenario === 'boundary-failure' || $scenario === 'backlog') {
+} elseif (in_array($scenario, ['boundary', 'boundary-partial', 'boundary-failure', 'backlog'], true)) {
 	for ($i = 1; $i <= ($scenario !== 'backlog' ? 39999 : 40001); $i++) {
 		$state['rows'][] = probe_row($i, $time, 'in', '42', $scenario === 'backlog' ? 2 : 1);
 	}

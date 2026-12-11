@@ -49,7 +49,7 @@ function cacti_user_is_guest_account(mixed $user_id, mixed $guest_account_id) : 
  * @return string|false Returns 'on', '', or false when invalid.
  */
 function cacti_validate_checkbox_setting_value(string $str) : string|false {
-	if ($str === 'on' || $str === '' || $str === 'true' || $str === 'false') {
+	if (in_array($str, ['on', '', 'true', 'false'], true)) {
 		return ($str === 'on' || $str === 'true') ? 'on' : '';
 	}
 

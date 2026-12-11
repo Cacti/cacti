@@ -3536,7 +3536,7 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 		// beyond this quote scanner. Reject the whole template before an ambiguous
 		// closing parenthesis can expose field values to the outer quote context.
 		if ($quote === '' && $stack[$top]['kind'] !== 'top' &&
-			($ch === '(' || $ch === '#' || $ch === '<' || $ch === '>' ||
+			(in_array($ch, ['(', '#', '<', '>'], true) ||
 				preg_match('/\Gcase(?=\s|$)/', $template, $unused, 0, $i) &&
 				($i === 0 || str_contains(" \t\r\n;|&(", $template[$i - 1])))) {
 			return '';
@@ -3599,7 +3599,7 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 				// backslash, or a $/backtick that would otherwise open a command
 				// substitution); for anything else - notably a <token> start -
 				// emit just the backslash so \<arg> still substitutes
-				if ($next === '"' || $next === "'" || $next === '\\' || $next === '$' || $next === '`') {
+				if (in_array($next, ['"', "'", '\\', '$', '`'], true)) {
 					$out .= $ch . $next;
 					$i   += 2;
 
@@ -3626,7 +3626,7 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 				// inside double quotes a backslash is literal unless it escapes one
 				// of " ' \ $ ` - escaping $/` keeps a \$(...) or \`...` from being
 				// treated as a live command substitution
-				if ($next === '"' || $next === "'" || $next === '\\' || $next === '$' || $next === '`') {
+				if (in_array($next, ['"', "'", '\\', '$', '`'], true)) {
 					$out .= $ch . $next;
 					$i                        += 2;
 					$stack[$top]['quoteEmpty'] = false;
@@ -3995,7 +3995,7 @@ function data_source_path_within_rra(string $path) : bool {
 	$parts = [];
 
 	foreach (explode('/', substr($target, strlen($base) + 1)) as $segment) {
-		if ($segment === '' || $segment === '.' || $segment === '..') {
+		if (in_array($segment, ['', '.', '..'], true)) {
 			return false;
 		}
 
@@ -6673,7 +6673,7 @@ function send_mail(mixed $to, mixed $from = null, string $subject = '',
 function mailer_normalize_secure_mode(string $secure) : string {
 	$secure = strtolower(trim($secure));
 
-	if ($secure === 'ssl' || $secure === 'tls' || $secure === 'none') {
+	if (in_array($secure, ['ssl', 'tls', 'none'], true)) {
 		return $secure;
 	}
 
@@ -8948,7 +8948,7 @@ function get_last_line(string $file) : string {
 	$char = fgetc($f);
 
 	// Trim trailing newline characters in the file
-	while ($char === '' || $char === "\r" || $char === "\n") {
+	while (in_array($char, ['', "\r", "\n"], true)) {
 		fseek($f, $cursor--, SEEK_END);
 		$char = fgetc($f);
 	}
@@ -11241,7 +11241,7 @@ function validate_relative_path_within(mixed $path, string $base_dir) : mixed {
 	$parts = [];
 
 	foreach (explode('/', $normalized) as $part) {
-		if ($part === '' || $part === '.' || $part === '..') {
+		if (in_array($part, ['', '.', '..'], true)) {
 			return false;
 		}
 

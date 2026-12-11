@@ -71,7 +71,7 @@ function csrf_facade_called_functions(string $file) : array {
 		for ($back = $index - 1; $back >= 0; $back--) {
 			$previous = $tokens[$back];
 
-			if (is_array($previous) && ($previous[0] === T_WHITESPACE || $previous[0] === T_COMMENT || $previous[0] === T_DOC_COMMENT)) {
+			if (is_array($previous) && (in_array($previous[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true))) {
 				continue;
 			}
 

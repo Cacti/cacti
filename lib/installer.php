@@ -459,9 +459,9 @@ class Installer implements JsonSerializable {
 	private function setTrueFalse(mixed $param, mixed &$field, string $option = '', bool $save = true) : bool {
 		$value = null;
 
-		if ($param === true || $param === 'true' || $param === 'on' || $param === 1 || $param === '1') {
+		if (in_array($param, [true, 'true', 'on', 1, '1'], true)) {
 			$value = true;
-		} elseif ($param === false || $param === 'false' || $param === '' || $param === 0 || $param === '0') {
+		} elseif (in_array($param, [false, 'false', '', 0, '0'], true)) {
 			$value = false;
 		}
 
@@ -645,7 +645,7 @@ class Installer implements JsonSerializable {
 	 *                              and 'Json'.
 	 */
 	public function setRuntime(string $param_runtime = 'unknown') : void {
-		if ($param_runtime === 'Web' || $param_runtime === 'Cli' || $param_runtime === 'Json') {
+		if (in_array($param_runtime, ['Web', 'Cli', 'Json'], true)) {
 			$this->runtime = $param_runtime;
 		} else {
 			$this->addError(Installer::STEP_WELCOME, '', 'Failed to apply specified runtime');

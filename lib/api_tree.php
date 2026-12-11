@@ -789,7 +789,7 @@ function api_tree_get_main(mixed $tree_id, int $parent = 0) : void {
 			AND enabled = 'on'",
 			[$tree_id]);
 
-		if ($name === false || $name === null || $name === '') {
+		if (in_array($name, [false, null, ''], true)) {
 			return;
 		}
 	}

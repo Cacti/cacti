@@ -754,7 +754,7 @@ function reports_load_format_file(string $format_file, mixed &$output, bool &$re
 	// stored report's format_file value might carry.
 	$format_file = basename($format_file);
 
-	if ($format_file === '' || $format_file === '.' || $format_file === '..') {
+	if (in_array($format_file, ['', '.', '..'], true)) {
 		return false;
 	}
 

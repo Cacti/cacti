@@ -92,7 +92,7 @@ function split_call_args(array $tokens, int $open): array {
 	for ($k = $open; $k < $n; $k++) {
 		$t = $tokens[$k];
 
-		if ($t === '(' || $t === '[' || $t === '{') {
+		if (in_array($t, ['(', '[', '{'], true)) {
 			$depth++;
 		} elseif ($t === ')') {
 			$depth--;
@@ -126,7 +126,7 @@ function is_empty_array_literal(array $tokens, int $start, int $end): bool {
 		$tok = $tokens[$i];
 
 		if (is_array($tok)) {
-			if ($tok[0] === T_WHITESPACE || $tok[0] === T_COMMENT || $tok[0] === T_DOC_COMMENT) {
+			if (in_array($tok[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
 				continue;
 			}
 
@@ -137,7 +137,7 @@ function is_empty_array_literal(array $tokens, int $start, int $end): bool {
 			return false; // any other token (T_STRING, T_VARIABLE, ...) means non-empty/dynamic
 		}
 
-		if ($tok === '[' || $tok === ']' || $tok === '(' || $tok === ')') {
+		if (in_array($tok, ['[', ']', '(', ')'], true)) {
 			continue;
 		}
 
@@ -163,7 +163,7 @@ function is_array_literal(array $tokens, int $start, int $end): bool {
 			return true;
 		}
 
-		if (is_array($tok) && ($tok[0] === T_WHITESPACE || $tok[0] === T_COMMENT || $tok[0] === T_DOC_COMMENT)) {
+		if (is_array($tok) && (in_array($tok[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true))) {
 			continue;
 		}
 
@@ -184,7 +184,7 @@ function string_literal_emptiness(array $tokens, int $start, int $end): array {
 	for ($i = $start; $i < $end; $i++) {
 		$tok = $tokens[$i];
 
-		if (is_array($tok) && ($tok[0] === T_WHITESPACE || $tok[0] === T_COMMENT || $tok[0] === T_DOC_COMMENT)) {
+		if (is_array($tok) && (in_array($tok[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true))) {
 			continue;
 		}
 
@@ -359,15 +359,14 @@ function validator_scan_source(string $src): array {
 				!is_array($tokens[$p - 1]) || $tokens[$p - 1][1] !== 'CactiValidator') {
 				continue;
 			}
-		} elseif (is_array($prev) && ($prev[0] === T_OBJECT_OPERATOR ||
-			$prev[0]                              === T_NULLSAFE_OBJECT_OPERATOR || $prev[0] === $double_colon)) {
+		} elseif (is_array($prev) && (in_array($prev[0], [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, $double_colon], true))) {
 			// A method that happens to share the name, not the global helper.
 			continue;
 		}
 
 		$j = $i + 1;
 
-		while ($j < $n && is_array($tokens[$j]) && ($tokens[$j][0] === T_WHITESPACE || $tokens[$j][0] === T_COMMENT || $tokens[$j][0] === T_DOC_COMMENT)) {
+		while ($j < $n && is_array($tokens[$j]) && (in_array($tokens[$j][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true))) {
 			$j++;
 		}
 

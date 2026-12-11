@@ -1725,7 +1725,7 @@ function snmp_php_v3_protocols_supported($auth_proto, $priv_proto) {
 function snmp_cred_version(): string {
 	$version = read_config_option('snmp_cred_version');
 
-	if ($version === '' || $version === null || $version === false) {
+	if (in_array($version, ['', null, false], true)) {
 		$version = uniqid('', true);
 		set_config_option('snmp_cred_version', $version);
 	}
