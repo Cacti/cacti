@@ -52,9 +52,9 @@
         "league/oauth2-google": "^5.0",
         "lipis/flag-icons": "^7.5.0",
         "mikepultz/netdns2": "^2.0",
-        "onelogin/php-saml": "^4.3",
+        "onelogin/php-saml": "^4.6",
         "php-mqtt/client": "^2.2",
-        "phpseclib/phpseclib": "^4.0",
+        "phpseclib/phpseclib": "^3.0.59",
         "psr/log": "^3.0",
         "slim/slim": "^4.14",
         "stevenmaguire/oauth2-keycloak": "^6.1.0",
@@ -136,12 +136,8 @@
             "php": "8.3.0"
         },
         "platform-check": true,
-        "audit": {
-            "block-insecure": false
-        },
         "allow-plugins": {
-            "pestphp/pest-plugin": true,
-            "infection/extension-installer": true
+            "pestphp/pest-plugin": true
         }
     }
 }
