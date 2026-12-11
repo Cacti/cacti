@@ -143,9 +143,7 @@ final class CactiRenderer {
 function cacti_renderer(?string $template_path = null) : CactiRenderer {
 	static $renderers = [];
 
-	if ($template_path === null) {
-		$template_path = CACTI_PATH_INCLUDE . '/views';
-	}
+	$template_path ??= CACTI_PATH_INCLUDE . '/views';
 
 	if (str_contains($template_path, "\0")) {
 		throw new InvalidArgumentException('Renderer template path does not exist');
@@ -157,9 +155,7 @@ function cacti_renderer(?string $template_path = null) : CactiRenderer {
 		throw new InvalidArgumentException('Renderer template path does not exist');
 	}
 
-	if (!isset($renderers[$key])) {
-		$renderers[$key] = new CactiRenderer($key);
-	}
+	$renderers[$key] ??= new CactiRenderer($key);
 
 	return $renderers[$key];
 }

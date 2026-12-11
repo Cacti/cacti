@@ -104,8 +104,6 @@ function ping_needs_sockets() : void {
 
 /**
  * Skips a test when sockets is present, i.e. when the fallback cannot trigger.
- *
- * @return void
  */
 function ping_needs_no_sockets() : void {
 	if (function_exists('socket_create')) {

@@ -351,8 +351,6 @@ function commands_master_handler(bool $forcerun, array &$hosts, int $threads) : 
  * the maximum number of threads and the process type.
  *
  * @param int $host_id The Cacti host_id
- *
- * @return void
  */
 function commands_launch_child(int $host_id) : void {
 	global $seebug;
@@ -368,7 +366,7 @@ function commands_launch_child(int $host_id) : void {
 		'CLEANUP',
 		POLLER_VERBOSITY_MEDIUM);
 
-	exec_background($php_binary, CACTI_PATH_BASE . "/poller_commands.php --child=$host_id" . ($seebug ? ' --debug' : ''));
+	exec_background($php_binary, cacti_escapeshellarg(CACTI_PATH_BASE . '/poller_commands.php') . ' --child=' . $host_id . ($seebug ? ' --debug' : ''));
 }
 
 /**
@@ -397,8 +395,6 @@ function commands_processes_running() : int {
  * when running in debug mode.
  *
  * @param string $message The message to display
- *
- * @return void
  */
 function commands_debug(string $message) : void {
 	global $seebug;
@@ -412,8 +408,6 @@ function commands_debug(string $message) : void {
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo The signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	global $type, $host_id, $poller_id;
@@ -442,8 +436,6 @@ function sig_handler(int $signo) : void {
 /**
  * commands_kill_running_processes - this function is part of an interrupt
  * handler to kill children processes when the parent is killed
- *
- * @return void
  */
 function commands_kill_running_processes() : void {
 	global $type;
@@ -484,8 +476,6 @@ function poller_commands_timeout() : int {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -494,8 +484,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

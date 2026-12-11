@@ -60,6 +60,8 @@ if (isrv('update_policy')) {
 
 			break;
 		case 'perm_remove':
+			csrf_require_post();
+
 			perm_remove();
 
 			break;
@@ -737,7 +739,7 @@ function form_save() : void {
 
 		foreach ($_POST as $var => $val) {
 			if (preg_match('/^[section]/i', $var)) {
-				if (substr($var, 0, 7) == 'section') {
+				if (str_starts_with($var, 'section')) {
 					db_execute_prepared('REPLACE INTO user_auth_realm
 						(user_id, realm_id)
 						VALUES (?, ?)',
@@ -1274,38 +1276,7 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 
 			html_header_checkbox($display_text, false);
 
-			if (cacti_sizeof($hosts)) {
-				foreach ($hosts as $host) {
-					form_alternate_row('line' . $host['id'], true);
-
-					form_selectable_cell(filter_value($host['description'], grv('filter')), $host['id']);
-					form_selectable_cell($host['id'], $host['id']);
-
-					if (empty($host['user_id']) || $host['user_id'] == null) {
-						if ($policy['policy_hosts'] == 1) {
-							form_selectable_cell('<span class="accessGranted">' . __('Access Granted') . '</span>', $host['id']);
-						} else {
-							form_selectable_cell('<span class="accessRestricted">' . __('Access Restricted') . '</span>', $host['id']);
-						}
-					} else {
-						if ($policy['policy_hosts'] == 1) {
-							form_selectable_cell('<span class="accessRestricted">' . __('Access Restricted') . '</span>', $host['id']);
-						} else {
-							form_selectable_cell('<span class="accessGranted">' . __('Access Granted') . '</span>', $host['id']);
-						}
-					}
-					form_selectable_cell((isset($host_graphs[$host['id']]) ? $host_graphs[$host['id']] : 0), $host['id']);
-					form_selectable_cell((isset($host_data_sources[$host['id']]) ? $host_data_sources[$host['id']] : 0), $host['id']);
-					form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on' ? true : false), $host['status']), $host['id']);
-					form_selectable_cell(filter_value($host['hostname'], grv('filter')), $host['id']);
-
-					form_checkbox_cell($host['description'], $host['id']);
-
-					form_end_row();
-				}
-			} else {
-				print '<tr class="tableRow odd"><td colspan="' . (cacti_sizeof($display_text) + 1) . '"><em>' . __('No Matching Devices Found') . '</em></td></tr>';
-			}
+			html_device_permission_rows($hosts, $host_graphs, $host_data_sources, $policy['policy_hosts'], 'user_id', cacti_sizeof($display_text));
 
 			html_end_box(false);
 
@@ -1758,7 +1729,7 @@ function user_realms_edit(string $header_label) : void {
 			$realm = $r['realm_id'] + 100;
 
 			// Skip already set realms
-			foreach ($user_auth_roles as $role => $rrealms) {
+			foreach ($user_auth_roles as $rrealms) {
 				foreach ($rrealms as $realm_id) {
 					if ($realm == $realm_id) {
 						unset($all_realms[$realm]);
@@ -1786,7 +1757,7 @@ function user_realms_edit(string $header_label) : void {
 
 			$pos = (str_contains($local_user_auth_realms, '->') ? strpos($local_user_auth_realms, '->') + 2 : 0);
 
-			if ($i == 0) {
+			if ($i === 0) {
 				print "<tr class='tableHeader'><th class='left' colspan='2'>" . __('Plugin Permissions') . '</th></tr>';
 				print "<tr class='odd'><td colspan='2'><div class='flexContainer'>";
 				$i++;
@@ -2011,7 +1982,7 @@ function user_edit() : void {
 			draw_edit_form(
 				[
 					'config' => ['no_form_tag' => true],
-					'fields' => inject_form_variables($fields_user_edit, (isset($user) ? $user : []))
+					'fields' => inject_form_variables($fields_user_edit, ($user ?? []))
 				]
 			);
 
@@ -2255,7 +2226,7 @@ function user() : void {
 
 	// form the 'where' clause for our main sql query
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . '(ua.username LIKE ? OR ua.full_name LIKE ?)';
+		$sql_where .= 'WHERE (ua.username LIKE ? OR ua.full_name LIKE ?)';
 
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';
@@ -2263,31 +2234,31 @@ function user() : void {
 
 	if (grv('realm') >= 0) {
 		if (grv('realm') < 4) {
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' ua.realm = ?';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' ua.realm = ?';
 			$sql_params[] = grv('realm');
 		} else {
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' ua.realm > 3';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' ua.realm > 3';
 		}
 	}
 
 	if (grv('group') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' ug.group_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' ug.group_id = ?';
 		$sql_params[] = grv('group');
 	}
 
 	if (grv('login') > 0) {
 		if (grv('login') == 1) {
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' time > DATE_SUB(NOW(), INTERVAL 1 WEEK)';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' time > DATE_SUB(NOW(), INTERVAL 1 WEEK)';
 		} elseif (grv('login') == 2) {
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' time > DATE_SUB(NOW(), INTERVAL 1 MONTH)';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' time > DATE_SUB(NOW(), INTERVAL 1 MONTH)';
 		} elseif (grv('login') == 3) {
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' time < DATE_SUB(NOW(), INTERVAL 1 MONTH)';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' time < DATE_SUB(NOW(), INTERVAL 1 MONTH)';
 		} elseif (grv('login') == 4) {
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' time < DATE_SUB(NOW(), INTERVAL 2 MONTH)';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' time < DATE_SUB(NOW(), INTERVAL 2 MONTH)';
 		} elseif (grv('login') == 5) {
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' time < DATE_SUB(NOW(), INTERVAL 4 MONTH)';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' time < DATE_SUB(NOW(), INTERVAL 4 MONTH)';
 		} elseif (grv('login') == 6) {
-			$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' time IS NULL';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' time IS NULL';
 		}
 	}
 

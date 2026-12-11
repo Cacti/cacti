@@ -91,6 +91,11 @@ def record(runner, fixtures, specs, changed=None):
             path.write_text('fixture\n')
 
         write('README.md')
+        # The runner hands the request probes to run_request_coverage.sh,
+        # which test_request_coverage_dispatch.py covers; record the call only.
+        write('tests/tools/run_request_coverage.sh')
+        (repository / 'tests/tools/run_request_coverage.sh').write_text(
+            '{ printf "%s\\t" request "$BASE_COMMIT"; echo; } >> "$CACTI_TEST_LOG"\n')
         for name in fixtures:
             write('tests/fixtures/' + name)
         for name in specs:

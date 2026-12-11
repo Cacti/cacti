@@ -37,7 +37,7 @@ function get_vdef_item_name(int $vdef_item_id) : string {
 
 	switch ($vdef_item['type']) {
 		case '1': return $vdef_functions[$current_vdef_value];
-		case '4': return $current_vdef_value;
+		case '4':
 		case '6': return $current_vdef_value;
 	}
 
@@ -48,8 +48,7 @@ function get_vdef_item_name(int $vdef_item_id) : string {
  * get_vdef - resolves an entire VDEF into its text-based representation for use in the RRDtool 'graph'
  * string. this name will be resolved recursively if necessary
  *
- * @param int  $vdef_id The id of the vdef to resolve
- * @param bool $display
+ * @param int $vdef_id The id of the vdef to resolve
  *
  * @return string A text-based representation of the vdef
  */
@@ -80,7 +79,7 @@ function get_vdef(int $vdef_id, bool $display = false) : string {
 }
 
 function preset_vdef_form_list() : array {
-	$fields_vdef_edit = [
+	return [
 		'name' => [
 			'method'        => 'textbox',
 			'friendly_name' => __('Name'),
@@ -97,16 +96,12 @@ function preset_vdef_form_list() : array {
 			'value'  => '1'
 		]
 	];
-
-	return $fields_vdef_edit;
 }
 
 function preset_vdef_item_form_list() : array {
-	$fields_vdef_item_edit = [
+	return [
 		'sequence' => 'sequence',
 		'type'     => 'type',
 		'value'    => 'value'
 	];
-
-	return $fields_vdef_item_edit;
 }

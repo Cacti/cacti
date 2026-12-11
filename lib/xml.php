@@ -49,9 +49,8 @@ function xml2array(string $data) : mixed {
 
 	$tree = [];
 	$i    = 0;
-	$tree = get_children($vals, $i);
 
-	return $tree;
+	return get_children($vals, $i);
 }
 
 function get_children(mixed $vals, int &$i) : array {
@@ -146,9 +145,8 @@ function rrdxport2array(string $data) : array {
 	$i      = 0;
 	$column = 0;
 	$row    = 0;
-	$tree   = get_rrd_children($vals, $i, $column, $row);
 
-	return $tree;
+	return get_rrd_children($vals, $i, $column, $row);
 }
 
 function get_rrd_children(mixed $vals, int &$i, int &$column, int &$row) : array {

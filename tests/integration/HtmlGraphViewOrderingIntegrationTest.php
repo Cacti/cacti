@@ -69,8 +69,6 @@ function html_graph_ordering_list_ids(string $html) : array {
  *
  * @param array<string, mixed> $params Request parameters.
  * @param callable             $view   View function to invoke.
- *
- * @return string
  */
 function html_graph_ordering_render_view(array $params, callable $view) : string {
 	$action                    = isset($params['action']) ? (string) $params['action'] : 'preview';

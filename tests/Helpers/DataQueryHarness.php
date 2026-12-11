@@ -602,8 +602,6 @@ function reset_fixture(int $count = 2) : void {
  * queued poller_command rows.
  *
  * @param float|null $started The worker start time used for its deadline.
- *
- * @return void
  */
 function worker_fixture(?float $started = null) : void {
 	$source = file_get_contents($GLOBALS['dq_source_root'] . '/poller_commands.php');

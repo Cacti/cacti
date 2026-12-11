@@ -93,8 +93,6 @@ function ss_weatherbug_parse(string $response) : array {
  * not carry prints empty, as in weatherbug.pl.
  *
  * @param array<int,string> $fields The response fields.
- *
- * @return string
  */
 function ss_weatherbug_format(array $fields) : string {
 	$names = [

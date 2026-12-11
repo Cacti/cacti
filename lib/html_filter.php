@@ -434,8 +434,6 @@ class CactiTableFilter {
 	 * layout. Modern requires saved layouts to be active on the page; preset
 	 * pages and an explicit legacy user preference fall back to the inline
 	 * filter.
-	 *
-	 * @return bool
 	 */
 	private function use_modern_filter() : bool {
 		return $this->render_layouts && $this->filter_format === 'modern';
@@ -447,8 +445,6 @@ class CactiTableFilter {
 	 *
 	 * @param string              $field_name  The field key.
 	 * @param array<string,mixed> $field_array The field definition.
-	 *
-	 * @return bool
 	 */
 	private function field_is_bar(string $field_name, array $field_array) : bool {
 		$method = $field_array['method'] ?? '';
@@ -467,8 +463,6 @@ class CactiTableFilter {
 	 *
 	 * @param string              $field_name  The field key.
 	 * @param array<string,mixed> $field_array The field definition.
-	 *
-	 * @return string
 	 */
 	private function emit_field(string $field_name, array $field_array) : string {
 		ob_start();
@@ -762,8 +756,6 @@ class CactiTableFilter {
 	 * and layout action buttons) plus a hidden Edit dialog that holds the filter
 	 * name and all filterable fields. The dialog is activated by create_modern_
 	 * javascript().
-	 *
-	 * @return string
 	 */
 	private function create_modern_filter() : string {
 		$page     = filter_layouts_page_key($this->form_action != '' ? $this->form_action : get_current_page());
@@ -960,8 +952,6 @@ class CactiTableFilter {
 	 *
 	 * @param array<int, array<string,mixed>> $layouts  Available layout rows.
 	 * @param bool                            $can_glob Whether global layouts are manageable.
-	 *
-	 * @return string
 	 */
 	private function layout_select(array $layouts, bool $can_glob) : string {
 		$selected = isset_request_var('filter_layout') ? (int) get_nfilter_request_var('filter_layout') : 0;
@@ -985,7 +975,7 @@ class CactiTableFilter {
 					continue;
 				}
 
-				$sep   = (strpos($url, '?') !== false) ? '&' : '?';
+				$sep   = (str_contains($url, '?')) ? '&' : '?';
 				$nav   = $url . $sep . 'filter_layout=' . $layout['id'];
 				$label = $layout['name'] . ($layout['user_id'] == 0 ? ' (' . __('Global') . ')' : '');
 
@@ -1109,10 +1099,10 @@ class CactiTableFilter {
 							break;
 						case 'filter_checkbox':
 							if ($this->dynamic && !$this->use_modern_filter()) {
-								$clickChain .= ($clickChain != '' ? ', ' : '') . '#' . $field_name;
+								$clickChain .= ($clickChain !== '' ? ', ' : '') . '#' . $field_name;
 							}
 
-							$applyFilter .= ' + ' . cacti_js_encode(($filterLength == 0 ? '' : '&') . $field_name . '=') . " + $('#" . $field_name . "').is(':checked')";
+							$applyFilter .= ' + ' . cacti_js_encode(($filterLength === 0 ? '' : '&') . $field_name . '=') . " + $('#" . $field_name . "').is(':checked')";
 							$filterLength++;
 
 							break;
@@ -1162,23 +1152,21 @@ class CactiTableFilter {
 							if ($field_array['method'] != 'textbox' && $this->dynamic) {
 								if (!isset($field_array['dynamic']) || $field_array['dynamic'] === true) {
 									if (!$this->use_modern_filter() || $this->field_is_bar($field_name, $field_array) || !empty($field_array['bar'])) {
-										$changeChain .= ($changeChain != '' ? ', ' : '') . '#' . $field_name;
+										$changeChain .= ($changeChain !== '' ? ', ' : '') . '#' . $field_name;
 									}
 								}
 							}
 
-							if ($field_name != 'rfilter' && $field_array['method'] != 'textbox') {
-								$applyFilter .= ' + ' . cacti_js_encode(($filterLength == 0 ? '' : '&') . $field_name . '=') . " + $('#" . $field_name . "').val()";
-							} elseif ($field_name != 'rfilter' || ($field_array['filter'] ?? null) === FILTER_UNSAFE_RAW) {
-								$applyFilter .= ' + ' . cacti_js_encode(($filterLength == 0 ? '' : '&') . $field_name . '=') . " + encodeURIComponent($('#" . $field_name . "').val())";
+							// A field value becomes one query parameter, so it is encoded as a URL component.
+							if ($field_name != 'rfilter' || ($field_array['filter'] ?? null) === FILTER_UNSAFE_RAW) {
+								$applyFilter .= ' + ' . cacti_js_encode(($filterLength === 0 ? '' : '&') . $field_name . '=') . " + encodeURIComponent($('#" . $field_name . "').val())";
 							} else {
-								$applyFilter .= ' + ' . cacti_js_encode(($filterLength == 0 ? '' : '&') . $field_name . '=') . " + base64_encode($('#" . $field_name . "').val())";
+								$applyFilter .= ' + ' . cacti_js_encode(($filterLength === 0 ? '' : '&') . $field_name . '=') . " + base64_encode($('#" . $field_name . "').val())";
 							}
 							$filterLength++;
 
 							break;
 						case 'submit':
-							break;
 						default:
 							break;
 					}
@@ -1204,7 +1192,7 @@ class CactiTableFilter {
 			$refreshMSeconds = grv('refresh') * 1000;
 		}
 
-		if ($clickChain != '') {
+		if ($clickChain !== '') {
 			$clickReady = "$('" . $clickChain . "').click(function() {\n\t\t\t\t" .
 				"$changeFunction;\n\t\t\t" .
 			'});' . PHP_EOL;
@@ -1212,7 +1200,7 @@ class CactiTableFilter {
 			$clickReady = '';
 		}
 
-		if ($changeChain != '') {
+		if ($changeChain !== '') {
 			$changeReady = "$('" . $changeChain . "').change(function() {\n\t\t\t\t" .
 				"$changeFunction;\n\t\t\t" .
 			'});' . PHP_EOL;
@@ -1352,8 +1340,6 @@ class CactiTableFilter {
 	 * @param string $applyFilter    The JS expression that builds the filter url.
 	 * @param string $changeFunction The JS apply callback (e.g. applyFilter()).
 	 * @param string $clearFunction  The JS clear callback (e.g. clearFilter()).
-	 *
-	 * @return string
 	 */
 	private function create_modern_javascript(string $applyFilter, string $changeFunction, string $clearFunction) : string {
 		$page     = filter_layouts_page_key($this->form_action != '' ? $this->form_action : get_current_page());
@@ -1531,8 +1517,6 @@ function filter_layouts_page_key(string $page) : string {
 /**
  * Whether the current user may publish or manage global (user_id = 0) layouts.
  * This is gated on the Settings/Utilities realm.
- *
- * @return bool
  */
 function filter_layouts_can_manage_global() : bool {
 	return is_realm_allowed(15);
@@ -1560,8 +1544,6 @@ function filter_layouts_user_format() : string {
  * host, query, or path traversal) before a layout url is rebuilt from it.
  *
  * @param string $page Candidate page basename.
- *
- * @return bool
  */
 function filter_layouts_valid_page(string $page) : bool {
 	return preg_match('/^[a-z0-9_]+\.php$/i', trim($page)) === 1;
@@ -1725,8 +1707,6 @@ function filter_layouts_get_available(string $page, int $user_id = -1) : array {
  * Utilities realm.
  *
  * @param array<string,mixed>|false $layout Layout row.
- *
- * @return bool
  */
 function filter_layouts_user_can_edit($layout) : bool {
 	if (!is_array($layout)) {
@@ -1810,8 +1790,6 @@ function filter_layouts_save(string $name, string $url, int $id = 0) {
  *
  * @param int    $id   Layout id.
  * @param string $name New name.
- *
- * @return bool
  */
 function filter_layouts_rename(int $id, string $name) : bool {
 	$layout = filter_layouts_get($id);
@@ -1830,8 +1808,6 @@ function filter_layouts_rename(int $id, string $name) : bool {
  * Delete a layout.
  *
  * @param int $id Layout id.
- *
- * @return bool
  */
 function filter_layouts_delete(int $id) : bool {
 	$layout = filter_layouts_get($id);
@@ -1850,8 +1826,6 @@ function filter_layouts_delete(int $id) : bool {
  * Settings/Utilities realm.
  *
  * @param int $id Layout id.
- *
- * @return bool
  */
 function filter_layouts_publish(int $id) : bool {
 	if (!filter_layouts_can_manage_global()) {
@@ -1875,8 +1849,6 @@ function filter_layouts_publish(int $id) : bool {
  *
  * @param int $id      Layout id.
  * @param int $user_id Target owner user id.
- *
- * @return bool
  */
 function filter_layouts_unpublish(int $id, int $user_id) : bool {
 	if (!filter_layouts_can_manage_global()) {
@@ -1917,8 +1889,6 @@ function filter_layouts_json(array $data) {
  *
  * Only POST requests are acted on (Cacti validates the CSRF token on POST).
  * Non-layout requests return immediately so normal page loads are unaffected.
- *
- * @return void
  */
 function filter_layouts_handle_request() : void {
 	if (!isset($_SERVER['REQUEST_METHOD']) || strtoupper($_SERVER['REQUEST_METHOD']) !== 'POST') {
@@ -1945,7 +1915,7 @@ function filter_layouts_handle_request() : void {
 			} else {
 				$document = filter_layouts_decode($row['data']);
 				$nav      = $document !== false ? filter_layouts_document_url($document) : '';
-				$sep      = (strpos($nav, '?') !== false) ? '&' : '?';
+				$sep      = (str_contains($nav, '?')) ? '&' : '?';
 
 				$result = [
 					'ok'   => true,

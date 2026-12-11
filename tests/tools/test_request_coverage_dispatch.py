@@ -118,6 +118,14 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/html_form.php', ['accessibility', 'SecretFieldSaveMatrix.php', 'FormHelperEscaping.php', 'SelectedItemsCoverage.php'])
         self.dispatch('tests/fixtures/Core/FormHelperEscaping.php', 'FormHelperEscaping.php')
 
+    def test_poller_entrypoint_change_runs_the_argument_and_query_probe(self):
+        for path in ['poller.php', 'poller_commands.php', 'tests/fixtures/Core/PollerHardening.php']:
+            with self.subTest(path=path):
+                expected = ['PollerHardening.php']
+                if path == 'poller_commands.php':
+                    # groups run in name order: data-query-coverage.sh first
+                    expected.insert(0, 'data-query')
+                self.dispatch(path, expected)
     def test_locale_change_runs_the_document_shell_probe(self):
         self.dispatch('include/global_languages.php', 'document_direction_probe.php')
 
@@ -134,9 +142,10 @@ class RequestDispatchTest(unittest.TestCase):
 
     def test_retired_theme_cleanup_runs_for_upgrade_and_pruning_changes(self):
         for path, expected in [
-                ('install/functions.php', ['installer', 'RetiredThemeCleanup.php']),
-                ('install/upgrades/1_3_0.php', ['queue', 'RetiredThemeCleanup.php']),
-                ('tests/fixtures/Installer/RetiredThemeCleanup.php', ['RetiredThemeCleanup.php'])]:
+                ('install/functions.php', ['installer', 'RetiredThemeCleanup.php', 'RrdcheckUserLogKeys.php']),
+                ('install/upgrades/1_3_0.php', ['queue', 'RetiredThemeCleanup.php', 'RrdcheckUserLogKeys.php']),
+                ('tests/fixtures/Installer/RetiredThemeCleanup.php', ['RetiredThemeCleanup.php']),
+                ('tests/fixtures/Installer/RrdcheckUserLogKeys.php', ['RrdcheckUserLogKeys.php'])]:
             with self.subTest(path=path):
                 self.dispatch(path, expected)
 
@@ -152,8 +161,18 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php', 'RemoteRrdNextStepReplicationTest.php', 'data-query'])
 
     def test_ui_messages_run_their_rendering_probes(self):
-        self.dispatch('link.php', 'ExternalLinkMessage.php')
+        hardening = ['HardeningCoreBulkMatrix.php', 'float-sig', 'genkey-dir-fail', 'genkey-tighten-fail', 'genkey-write-fail']
+        self.dispatch('link.php', ['ExternalLinkMessage.php'] + hardening)
         self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'PluginSetupConfigScope.php', 'MessageFormatting.php'])
+
+    def test_core_hardening_change_runs_every_fixture_mode(self):
+        # the stub records a probe's last argument, which is the mode after the first run
+        expected = ['HardeningCoreBulkMatrix.php', 'float-sig', 'genkey-dir-fail', 'genkey-tighten-fail', 'genkey-write-fail']
+        for path in ['auth_login.php', 'help.php', 'cli/float_rrdfiles.php', 'cli/genkey.php', 'lib/Auth/RememberMePolicy.php',
+                     'lib/float_rrd_temp.php', 'lib/help_error_guard.php', 'lib/package_key_writer.php',
+                     'tests/fixtures/Core/HardeningCoreBulkMatrix.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, expected)
 
     def test_host_change_runs_the_reindex_command_probe(self):
         self.dispatch('host.php', ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php'])
@@ -164,7 +183,7 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('tests/fixtures/Core/PluginSetupConfigScope.php', 'PluginSetupConfigScope.php')
 
     def test_account_change_runs_the_native_audit_probe(self):
-        self.dispatch('lib/functions.php', ['ScriptSubstitutionMatrix.php', 'ReportMessageDelivery.php', 'MessageFormatting.php', 'UserAdministrationAuditCoverage.php', 'graph_group_probe.php'])
+        self.dispatch('lib/functions.php', ['BoundaryContracts.php', 'ScriptSubstitutionMatrix.php', 'ReportMessageDelivery.php', 'MessageFormatting.php', 'UserAdministrationAuditCoverage.php', 'graph_group_probe.php'])
 
     def test_user_and_group_page_change_runs_the_hardening_probe(self):
         for path in ['auth_profile.php', 'tests/fixtures/UsersGroupsPageProbe.php', 'tests/fixtures/UserPasswordSessionProbe.php']:
@@ -194,7 +213,7 @@ class RequestDispatchTest(unittest.TestCase):
     def test_data_query_change_runs_the_mariadb_coverage(self):
         for path, expected in [
                 ('lib/data_query.php', ['MessageFormatting.php', 'data-query']),
-                ('poller_commands.php', ['data-query']),
+                ('poller_commands.php', ['data-query', 'PollerHardening.php']),
                 ('tests/integration/DataQueryReindexTest.php', ['data-query']),
                 ('lib/data_query_extra.php', [])]:
             with self.subTest(path=path):
@@ -280,16 +299,16 @@ class RequestDispatchTest(unittest.TestCase):
                 path.write_text('printf "%s\\n" ' + name + ' >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
             for script in ['Core/Auth/BoundaryContracts.php', 'Core/Rrd/FallbackSourceIdentity.php', 'Core/Rrd/TickFraction.php',
                            'UserAdministrationAuditCoverage.php', 'UsersGroupsHardeningCoverage.php', 'Core/ScriptSubstitutionMatrix.php', 'Core/ReportMessageDelivery.php', 'Core/DeviceCollectorMessages.php',
-                           'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/HostReindexCommand.php', 'Core/TrustedActionMessages.php',
+                           'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/HardeningCoreBulkMatrix.php', 'Core/HostReindexCommand.php', 'Core/TrustedActionMessages.php',
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
                            'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
-                           'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
+                           'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php', 'Core/PollerHardening.php',
                            'Core/SecretFieldSaveMatrix.php',
                            'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php',
                            'SsFpingLostProbeCoverage.php', 'BoostBulkDrainCoverage.php',
                            'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
                            'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
-                           'Core/SelectedItemsCoverage.php', 'DbSessionCleanCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
+                           'Installer/RrdcheckUserLogKeys.php', 'Core/SelectedItemsCoverage.php', 'DbSessionCleanCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')

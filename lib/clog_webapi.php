@@ -118,8 +118,6 @@ function clog_validate_filename(string &$file, string &$filepath = '', string &$
  * Purges or clears a specified log file within the Cacti application.
  *
  * @param string $action The action to be taken 'purge' or 'rotate'
- *
- * @return void
  */
 function clog_purge_logfile(string $action = 'purge') : void {
 	$filename = gnrv('filename');
@@ -143,25 +141,25 @@ function clog_purge_logfile(string $action = 'purge') : void {
 	$errorLog  = basename(read_config_option('path_stderrlog'));
 
 	// basic checking
-	if ($action == 'rotate' && $log_action == LOG_ACTION_PURGE) {
+	if ($action === 'rotate' && $log_action == LOG_ACTION_PURGE) {
 		raise_message('rotate_failed', __('Cacti Log file rotation failed for Log File \'%s\'.  User \'%s\' wished to rotate, but rotating is disabled', basename($purgefile), get_username()), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}
 
-	if ($action == 'purge' && $log_action == LOG_ACTION_ROTATE) {
+	if ($action === 'purge' && $log_action == LOG_ACTION_ROTATE) {
 		raise_message('purge_failed', __('Cacti Log file purging failed for Log File \'%s\'.  User \'%s\' wished to purge, but purging is disabled', basename($purgefile), get_username()), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}
 
-	if ($filename != $cactiLog && $filename != $errorLog && $action == 'rotate') {
+	if ($filename != $cactiLog && $filename != $errorLog && $action === 'rotate') {
 		raise_message('rotate_failed', __('Cacti Log file rotation failed for Log File \'%s\'.  User \'%s\' wished to rotate, but rotating is not allowed on already rotated files', basename($purgefile), get_username()), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}
 
-	if ($action == 'purge') {
+	if ($action === 'purge') {
 		$imessage = __esc('The Cacti Log File \'%s\' was Removed by user \'%s\'', basename($purgefile), get_username());
 		$message  = sprintf('The Cacti Log File \'%s\', Removed by user \'%s\'', basename($purgefile), get_username());
 	} else {
@@ -172,7 +170,7 @@ function clog_purge_logfile(string $action = 'purge') : void {
 	if (file_exists($purgefile)) {
 		if (is_writable($purgefile)) {
 			if ($logfile != $purgefile) {
-				if ($action == 'purge') {
+				if ($action === 'purge') {
 					unlink($purgefile);
 
 					raise_message('clog_removed', $imessage, MESSAGE_LEVEL_INFO);
@@ -182,7 +180,7 @@ function clog_purge_logfile(string $action = 'purge') : void {
 					raise_message('clog_removed', __('Removal Failed due to the Administrator blocking removal of archived files.  The file \'%s\' can not be removed.', basename($purgefile)), MESSAGE_LEVEL_WARN);
 				}
 			} else {
-				if ($action == 'rotate') {
+				if ($action === 'rotate') {
 					$ext = date('Ymd-His');
 					rename($logfile, $logfile . '-' . $ext);
 				}
@@ -209,8 +207,6 @@ function clog_purge_logfile(string $action = 'purge') : void {
 
 /**
  * Displays the log file viewer for Cacti, allowing users to view, filter, and manage log entries.
- *
- * @return void
  */
 function clog_view_logfile() : void {
 	global $logfile_actions;
@@ -242,10 +238,15 @@ function clog_view_logfile() : void {
 	if ($clogAdmin) {
 		$redirect = false;
 
+		// Purging and rotating change the log, so both confirmations arrive as a CSRF-checked POST.
 		if (isrv('purge_continue')) {
+			csrf_require_post();
+
 			$redirect = true;
 			clog_purge_logfile('purge');
 		} elseif (isrv('rotate_continue')) {
+			csrf_require_post();
+
 			$redirect = true;
 			clog_purge_logfile('rotate');
 		}
@@ -253,7 +254,7 @@ function clog_view_logfile() : void {
 		if ($redirect) {
 			$logfile = read_config_option('path_cactilog');
 
-			header('Location: clog.php?filename=' . basename($logfile));
+			header('Location: clog.php?filename=' . rawurlencode(basename($logfile)));
 
 			exit;
 		}
@@ -309,8 +310,7 @@ function clog_view_logfile() : void {
 					<button type='button' class='ui-button ui-corner-all ui-widget' id='pc' name='purge_continue' title='$title'>" . __esc('Continue') . "</button>
 					<script type='text/javascript'>
 					$('#pc').click(function() {
-						strURL = location.pathname+'?$action=1&filename=" . basename($logfile) . "';
-						loadUrl({url:strURL})
+						postUrl({url: location.pathname+" . json_encode('?' . $action . '=1&filename=' . rawurlencode(basename($logfile))) . "}, {__csrf_magic: csrfMagicToken});
 					});
 
 					$('#cancel').click(function() {
@@ -761,14 +761,14 @@ function create_clog_filter(string $logfile, bool $clogAdmin) : array {
 				'display' => __('Purge'),
 				'action'  => 'default',
 				'title'   => __('Purge all data from the existing Cacti Log'),
-				'url'     => 'clog.php?action=purge&filename=' . $logfile
+				'url'     => 'clog.php?action=purge&filename=' . rawurlencode($logfile)
 			],
 			'rotate' => [
 				'method'  => 'button',
 				'display' => __('Rotate'),
 				'action'  => 'default',
 				'title'   => __('Rotate the Cacti Log'),
-				'url'     => 'clog.php?action=rotate&filename=' . $logfile
+				'url'     => 'clog.php?action=rotate&filename=' . rawurlencode($logfile)
 			],
 		]
 	];
@@ -808,8 +808,6 @@ function create_clog_filter(string $logfile, bool $clogAdmin) : array {
  * @param bool        $render    Determines whether to render the filter or sanitize it. Defaults to false.
  * @param bool|string $logfile   Specifies the logfile to filter. Defaults to false.
  * @param bool        $clogAdmin Indicates whether the filter is for an admin user. Defaults to false.
- *
- * @return void
  */
 function draw_clog_filter(bool $render = false, bool|string $logfile = false, bool $clogAdmin = false) : void {
 	$filters = create_clog_filter($logfile, $clogAdmin);

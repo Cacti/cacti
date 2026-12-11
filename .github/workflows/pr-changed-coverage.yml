@@ -16,10 +16,14 @@ on:
       - 'tests/Helpers/SourceSlice.php'
       - 'tests/fixtures/Core/**'
       - 'tests/e2e/tests/**'
+      - 'tests/tools/check_changed_php_coverage.py'
+      - 'tests/tools/normalize_request_coverage.php'
       - 'tests/tools/report_changed_coverage.py'
       - 'tests/tools/run_pr_change_tests.sh'
       - 'tests/tools/pr_change_tests.d/**'
       - 'tests/tools/probe_groups.sh'
+      - 'tests/tools/run_request_coverage.sh'
+      - 'tests/tools/request_coverage.d/**'
       - 'tests/tools/run_data_query_coverage.sh'
       - 'tests/Helpers/DataQueryHarness.php'
       - 'tests/integration/DataQueryReindexTest.php'
@@ -37,7 +41,7 @@ permissions:
 jobs:
   changed-coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: read

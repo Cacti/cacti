@@ -451,8 +451,6 @@ function run_data_query(int $host_id, int $snmp_query_id, bool $automation = fal
  * poller ran the data query on its behalf.
  *
  * @param mixed $result The result of the data query, null when it legitimately found nothing.
- *
- * @return void
  */
 function data_query_remote_result(mixed $result) : void {
 	global $config;
@@ -628,8 +626,6 @@ function data_query_cache_compare(string $expression, string $column, array $col
  * Removes disabled items from the database based on the provided orphaned IDs.
  *
  * @param array $orphaned_ids An array of orphaned `local_data_id` values to be removed.
- *
- * @return void
  */
 function data_query_remove_disabled_items(array $orphaned_ids) : void {
 	if (cacti_sizeof($orphaned_ids)) {
@@ -735,8 +731,6 @@ function query_check_suitable(string $new_sort_field, string $old_sort_field, in
  * Remaps SNMP indexes for local data entries and updates associated graph templates.
  *
  * @param array $local_data An array of local data IDs to process.
- *
- * @return void
  */
 function data_query_remap_indexes(array $local_data) : void {
 	if (cacti_sizeof($local_data)) {
@@ -775,8 +769,6 @@ function data_query_remap_indexes(array $local_data) : void {
  * @param int $snmp_query_id     - The ID of the SNMP query to update.
  * @param int $previous_input_id - The previous data input ID associated with the SNMP query.
  * @param int $new_input_id      - The new data input ID to associate with the SNMP query (optional).
- *
- * @return void
  */
 function data_query_update_input_method(int $snmp_query_id, int $previous_input_id, int $new_input_id = 0) : void {
 	$change_data_input = false;
@@ -1075,8 +1067,6 @@ function query_script_host(int $host_id, int $snmp_query_id) : ?bool {
 
 /**
  * Starts the query debug timer by recording the current time.
- *
- * @return void
  */
 function query_debug_timer_start() : void {
 	global $query_debug_timer, $query_debug_start;
@@ -1969,9 +1959,7 @@ function data_query_format_record(int $host_id, int $snmp_query_id, string $fiel
 
 	$hash = "$host_id@$snmp_query_id@$field_name";
 
-	if (!isset($data_query_rewrite_indexes_cache[$hash])) {
-		$data_query_rewrite_indexes_cache[$hash] = [];
-	}
+	$data_query_rewrite_indexes_cache[$hash] ??= [];
 
 	$data_query_rewrite_indexes_cache[$hash][$snmp_index] = $failed ? false : $value;
 
@@ -2511,8 +2499,6 @@ function decode_data_query_index(string $encoded_index, int $data_query_id, int 
  *
  * @param int $host_id       The ID of the host for which the data query cache is being updated.
  * @param int $data_query_id The ID of the data query to update the cache for.
- *
- * @return void
  */
 function update_data_query_cache(int $host_id, int $data_query_id) : void {
 	$graphs = db_fetch_assoc_prepared('SELECT *
@@ -2571,8 +2557,6 @@ function update_data_query_cache(int $host_id, int $data_query_id) : void {
  * @param string $previous_index The previous index value. If the current
  *                               index differs from this value, the graph's index will
  *                               be updated.
- *
- * @return void
  */
 function update_graph_data_query_cache(int $local_graph_id, int $host_id = 0, int $data_query_id = 0, string $previous_index = '') : void {
 	global $data_query_id_cache;
@@ -2774,7 +2758,7 @@ function get_formatted_data_query_indexes(int $host_id, int $data_query_id) : ar
 	}
 
 	// sort the data using the 'data query index' sort algorithm
-	uasort($sort_field_data, 'usort_data_query_index');
+	uasort($sort_field_data, usort_data_query_index(...));
 
 	$sorted_results = [];
 
@@ -2812,8 +2796,6 @@ function get_formatted_data_query_index(int $host_id, int $data_query_id, string
  * @param array $raw_xml The raw XML data array passed by reference. It may
  *                       be modified to include the 'index_order' key if it
  *                       is not already set.
- *
- * @return void
  */
 function calculate_or_set_index_order(array &$raw_xml) : void {
 	if (!isset($raw_xml['index_order']) && isset($raw_xml['fields']) && is_array($raw_xml['fields'])) {
@@ -3049,8 +3031,6 @@ function update_data_query_sort_cache(int $host_id, int $data_query_id) : string
  *
  * @param int $host_id The ID of the host for which the data query sort cache
  *                     needs to be updated.
- *
- * @return void
  */
 function update_data_query_sort_cache_by_host(int $host_id) : void {
 	$data_queries = db_fetch_assoc_prepared('SELECT snmp_query_id
@@ -3150,7 +3130,7 @@ function get_script_query_path(string $args, string $script_path, int $host_id) 
 			/* only the hostname/IP placeholders are stripped of '%'; SNMP
 			 * community and credential substitutions may legitimately
 			 * contain one, so they keep their value unmodified. */
-			$strip_env = (strpos($part, '|host_hostname|') !== false || strpos($part, '|host_management_ip|') !== false);
+			$strip_env = (str_contains($part, '|host_hostname|') || str_contains($part, '|host_management_ip|'));
 
 			$part = substitute_host_data($part, '|', '|', $host_id);
 
@@ -3179,7 +3159,7 @@ function get_script_query_path(string $args, string $script_path, int $host_id) 
 	 * the path containment check rejects as outside the base path. */
 	$parsed_script_path = substitute_script_query_path($script_path);
 
-	if (strpos($parsed_script_path, '..') !== false) {
+	if (str_contains($parsed_script_path, '..')) {
 		cacti_log('FATAL: Malicious path traversal detected in Data Query script path: ' . $parsed_script_path, true, 'REINDEX');
 
 		return '';
@@ -3246,8 +3226,6 @@ function verify_index_order(array $raw_xml) : bool {
  * This code stems from lib/template.php, function create_complete_graph_from_template.
  *
  * @param array $local_data An associative array containing the local data information
- *
- * @return void
  */
 function update_snmp_index_order(array $local_data) : void {
 	if (cacti_sizeof($local_data)) {

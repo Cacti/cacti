@@ -56,8 +56,6 @@ function cacti_effective_log_level() : mixed {
  * @param string $include_file    The script file named by the request.
  * @param string $function        The function named by the request.
  * @param array  $parameter_array The parsed function parameters.
- *
- * @return void
  */
 function script_server_log_request(int $pid, int $ctr, string $include_file, string $function, array $parameter_array) : void {
 	if (cacti_effective_log_level() != POLLER_VERBOSITY_DEBUG) {
@@ -110,7 +108,7 @@ function script_server_redact_params(array $params, ?array $secrets = null) : ar
 
 		if (isset($secrets[$param])) {
 			$params[$index] = '********';
-		} elseif (strpos($param, ':') !== false) {
+		} elseif (str_contains($param, ':')) {
 			$fields = explode(':', $param);
 
 			foreach ($fields as $findex => $field) {
@@ -135,8 +133,6 @@ function script_server_redact_params(array $params, ?array $secrets = null) : ar
  * @param int    $pid    The Script Server process id.
  * @param int    $ctr    The request counter.
  * @param string $result The function result returned to the poller.
- *
- * @return void
  */
 function script_server_log_response(int $pid, int $ctr, string $result) : void {
 	if (cacti_effective_log_level() != POLLER_VERBOSITY_DEBUG) {
@@ -300,14 +296,12 @@ function exec_poll_php(string $command, bool $using_proc_function, array $pipes,
  * @param string       $filename      The full pathname to the script to execute
  * @param string|array $args          Any additional arguments. Arrays are escaped per-element via cacti_escapeshellarg.
  * @param string|array $redirect_args Any additional arguments for file re-direction.  Otherwise output goes to /dev/null
- *
- * @return void
  */
 function exec_background(string $filename, string|array $args = '', string|array $redirect_args = '') : void {
 	global $debug;
 
 	if (is_array($args)) {
-		$args = implode(' ', array_map('cacti_escapeshellarg', $args));
+		$args = implode(' ', array_map(cacti_escapeshellarg(...), $args));
 	}
 
 	/* redirect_args intentionally bypass escapeshellarg because they contain
@@ -381,7 +375,7 @@ function exec_background_process(string $filename, array $args = [], ?string $se
 		1 => ['file', $null_device, 'a'],
 		2 => ['file', $null_device, 'a']
 	];
-	$command = array_merge([$filename], array_map('strval', $args));
+	$command = array_merge([$filename], array_map(strval(...), $args));
 	$process = @proc_open($command, $descriptors, $pipes, null, null, ['bypass_shell' => true]);
 
 	if (!is_resource($process)) {
@@ -565,7 +559,7 @@ function exec_with_timeout(string $cmd, array &$output, int &$return_code, int $
 
 	proc_close($process);
 
-	if ($buffer != '') {
+	if ($buffer !== '') {
 		$output = explode("\n", $buffer);
 
 		return (end($output));
@@ -1364,8 +1358,6 @@ function process_poller_output_batch(mixed &$rrdtool_pipe, array $results, array
  * for remote pollers to consume
  *
  * @param int $poller_id The id of the poller.  1 is the main system
- *
- * @return bool
  */
 function update_resource_cache($poller_id = 1) : bool {
 	global $remote_db_cnn_id;
@@ -1560,8 +1552,6 @@ function update_resource_cache($poller_id = 1) : bool {
  * @param string $path      The path to look for changes
  * @param string $type      The patch types being cached
  * @param bool   $recursive Should the path be scanned recursively
- *
- * @return void
  */
 function cache_in_path(string $path, string $type, bool $recursive = true) : void {
 	// Skip tooling/dev artifacts (.gitignore, .mdlrc, tests/, ...) up front.
@@ -1797,8 +1787,6 @@ function poller_cache_resource_file(string $path, string $relative_path, string 
  *
  * @param string                               $type The path type being cached
  * @param array{path: string, recursive: bool} $path The path to store the contents
- *
- * @return void
  */
 function resource_cache_out(string $type, array $path) : void {
 	global $remote_db_cnn_id;
@@ -1939,8 +1927,6 @@ function resource_cache_out(string $type, array $path) : void {
  *
  * @param string $path      The path to check for the md5sum
  * @param bool   $recursive The path should be verified recursively
- *
- * @return string|false
  */
 function md5sum_path(string $path, bool $recursive = true) : string|false {
 	if (!is_dir($path)) {
@@ -2054,7 +2040,7 @@ function poller_push_to_remote_db_connect(int $device_or_poller, bool $is_poller
 function poller_connect_to_remote(int $poller_id) : mixed {
 	global $local_db_cnn_id;
 
-	if ($poller_id == 1) {
+	if ($poller_id === 1) {
 		return false;
 	}
 
@@ -2132,15 +2118,13 @@ function poller_connect_to_remote(int $poller_id) : mixed {
  *                                  false when the caller already deleted it
  *                                  (or intentionally handles it elsewhere)
  *                                  and only the remote mirror is needed.
- *
- * @return void
  */
 function poller_item_delete_for_data_source(int|array $local_data_ids, mixed $rcnn_id = false, bool $delete_local = true) : void {
 	if (!is_array($local_data_ids)) {
 		$local_data_ids = [$local_data_ids];
 	}
 
-	$local_data_ids = array_map('intval', $local_data_ids);
+	$local_data_ids = array_map(intval(...), $local_data_ids);
 
 	if (!cacti_sizeof($local_data_ids)) {
 		return;
@@ -2169,15 +2153,13 @@ function poller_item_delete_for_data_source(int|array $local_data_ids, mixed $rc
  * @param bool      $delete_local Whether to delete the local row too. Pass
  *                                false when the caller already deleted it
  *                                and only the remote mirror is needed.
- *
- * @return void
  */
 function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false, bool $delete_local = true) : void {
 	if (!is_array($host_ids)) {
 		$host_ids = [$host_ids];
 	}
 
-	$host_ids = array_map('intval', $host_ids);
+	$host_ids = array_map(intval(...), $host_ids);
 
 	if (!cacti_sizeof($host_ids)) {
 		return;
@@ -2284,8 +2266,6 @@ function replicate_out_filtered_table(mixed $db_conn, string $table, int $remote
  *
  * @param int    $remote_poller_id The poller to send data to
  * @param string $class            The class of data to push to the poller
- *
- * @return bool
  */
 function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool {
 	replicate_log('Attempting to replicate to Poller ' . $remote_poller_id);
@@ -2489,8 +2469,6 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
  * @param bool   $truncate         A flag that if true, truncates, otherwise updates
  * @param mixed  $exclude          An array of column names to not update on replication
  * @param int    $level            The logging level
- *
- * @return void
  */
 function replicate_out_table(mixed $db_conn, array &$data, string $table, int $remote_poller_id, bool $truncate = true,
 	mixed $exclude = false, int $level = POLLER_VERBOSITY_NONE) : void {
@@ -2690,7 +2668,7 @@ function poller_push_reindex_data_to_poller(int $device_id = 0, int $data_query_
 	}
 
 	if ($data_query_id > 0) {
-		$sql_where .= ($sql_where  != '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
 		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
 
 		$sql_params[]  = $data_query_id;
@@ -3706,8 +3684,6 @@ function register_process(string $tasktype, string $taskname, int $taskid, int $
  * @param string $taskname Mandatory task name
  * @param int    $taskid   Optional task id
  * @param int    $pid      Optional task pid
- *
- * @return bool
  */
 function unregister_process(string $tasktype, string $taskname, int $taskid = 0, int $pid = -1) : bool {
 	if (!db_table_exists('processes')) {
@@ -3717,7 +3693,7 @@ function unregister_process(string $tasktype, string $taskname, int $taskid = 0,
 	if (db_column_exists('processes', 'hostname')) {
 		$hostname = cacti_process_registry_hostname();
 
-		if ($pid == -1) {
+		if ($pid === -1) {
 			db_execute_prepared('DELETE FROM processes
 				WHERE tasktype = ?
 				AND taskname = ?
@@ -3733,7 +3709,7 @@ function unregister_process(string $tasktype, string $taskname, int $taskid = 0,
 				AND hostname IN (\'\', ?)',
 				[$tasktype, $taskname, $taskid, $pid, $hostname]);
 		}
-	} elseif ($pid == -1) {
+	} elseif ($pid === -1) {
 		db_execute_prepared('DELETE FROM processes
 			WHERE tasktype = ?
 			AND taskname = ?
@@ -3757,8 +3733,6 @@ function unregister_process(string $tasktype, string $taskname, int $taskid = 0,
  * @param string $tasktype Mandatory task type
  * @param string $taskname Mandatory task name
  * @param int    $taskid   Optional task id
- *
- * @return bool
  */
 function heartbeat_process(string $tasktype, string $taskname, int $taskid = 0) : bool {
 	if (!db_table_exists('processes')) {
@@ -3783,8 +3757,6 @@ function heartbeat_process(string $tasktype, string $taskname, int $taskid = 0) 
  * @param string $taskname Optional task name
  * @param int    $taskid   Optional task id
  * @param int    $pid      Optional pid
- *
- * @return bool
  */
 function timeout_kill_registered_processes(string $tasktype = '', string $taskname = '', int $taskid = 0, int $pid = -1) : bool {
 	if (!db_table_exists('processes')) {
@@ -3794,22 +3766,22 @@ function timeout_kill_registered_processes(string $tasktype = '', string $taskna
 	$sql_where = '';
 	$params    = [];
 
-	if ($tasktype != '') {
+	if ($tasktype !== '') {
 		$sql_where .= ' AND tasktype = ?';
 		$params[] = $tasktype;
 	}
 
-	if ($taskname != '') {
+	if ($taskname !== '') {
 		$sql_where .= ' AND taskname = ?';
 		$params[] = $taskname;
 	}
 
-	if ($taskid != 0) {
+	if ($taskid !== 0) {
 		$sql_where .= ' AND taskid = ?';
 		$params[] = $taskid;
 	}
 
-	if ($pid != -1) {
+	if ($pid !== -1) {
 		$sql_where .= ' AND pid = ?';
 		$params[] = $pid;
 	}

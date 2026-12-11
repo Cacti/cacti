@@ -749,7 +749,7 @@ function template_edit() : void {
 		$form_array += [$field_name => $struct_data_source[$field_name]];
 
 		if ($form_array[$field_name]['method'] != 'spacer') {
-			$form_array[$field_name]['value'] = (isset($template_data[$field_name]) ? $template_data[$field_name] : '');
+			$form_array[$field_name]['value'] = ($template_data[$field_name] ?? '');
 		}
 
 		$form_array[$field_name]['form_id'] = $template_data['data_template_id'] ?? 0;
@@ -789,7 +789,7 @@ function template_edit() : void {
 
 	// select the first "rrd" of this data source by default
 	if (ierv('view_rrd')) {
-		srv('view_rrd', (isset($template_data_rrds[0]['id']) ? $template_data_rrds[0]['id'] : '0'));
+		srv('view_rrd', ($template_data_rrds[0]['id'] ?? '0'));
 	}
 
 	// get more information about the rrd we chose
@@ -1072,17 +1072,17 @@ function data_templates() : void {
 	}
 
 	if (grv('profile') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dtd.data_source_profile_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' dtd.data_source_profile_id = ?';
 		$sql_params[] = grv('profile');
 	}
 
 	if (grv('method') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dtd.data_input_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' dtd.data_input_id = ?';
 		$sql_params[] = grv('method');
 	}
 
 	if (grv('has_data') == 'true') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dt.data_sources > 0';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' dt.data_sources > 0';
 	}
 
 	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)

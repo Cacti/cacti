@@ -386,6 +386,55 @@ label {
 	width: 100%;
 }
 
+/* Device status pills - rounded badges per state (get_colored_device_status).
+ * The backgrounds are opaque so the text keeps its contrast on the dark selected and hover rows. */
+.deviceStatus {
+	display: inline-block;
+	padding: 1px 9px;
+	border: 1px solid transparent;
+	border-radius: 10px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 16px;
+	white-space: nowrap;
+}
+
+.deviceStatus.deviceUp {
+	background-color: #dff4df;
+	border-color: rgba(40, 180, 40, 0.55);
+	color: #1b5e20 !important;
+}
+
+.deviceStatus.deviceDown {
+	background-color: #f8e0e0;
+	border-color: rgba(211, 47, 47, 0.55);
+	color: #b71c1c !important;
+}
+
+.deviceStatus.deviceRecovering {
+	background-color: #ffeddb;
+	border-color: rgba(255, 143, 30, 0.55);
+	color: #a04000 !important;
+}
+
+.deviceStatus.deviceError {
+	background-color: #ecdded;
+	border-color: rgba(117, 15, 125, 0.5);
+	color: #6a1b9a !important;
+}
+
+.deviceStatus.deviceUnknown {
+	background-color: #dee9f6;
+	border-color: rgba(21, 101, 192, 0.5);
+	color: #0d47a1 !important;
+}
+
+.deviceStatus.deviceDisabled {
+	background-color: #e9e9e9;
+	border-color: rgba(97, 97, 97, 0.5);
+	color: #424242 !important;
+}
+
 .deviceUp {
 	color: rgba(40, 180, 40, 1.0) !important;
 }
@@ -645,10 +694,10 @@ label {
 }
 
 .even-alternate {
-	#background: none repeat scroll 0 0 #E7E9F2;
-	#background-color: #E7E9F2;
+	/* background: none repeat scroll 0 0 #E7E9F2; */
+	/* background-color: #E7E9F2; */
 	border: none;
-	#box-shadow: 0 0 1px rgba(0, 0, 0, 0.1);
+	/* box-shadow: 0 0 1px rgba(0, 0, 0, 0.1); */
 }
 
 .saveRow {
@@ -1825,7 +1874,7 @@ th.secondarySort {
 }
 
 .popupBox {
-	#z-index: 2;
+	/* z-index: 2; */
 	position: absolute;
 	padding: 0px;
 	display: none;
