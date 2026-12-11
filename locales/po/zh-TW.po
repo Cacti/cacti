@@ -14221,6 +14221,23 @@ msgid "Report Title"
 msgstr "報表標題"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "報表標題"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "報告"
+
+#: lib/html_reports.php
+#, fuzzy
+msgid "Hourly"
+msgstr "1小時"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "報告已禁用 - 沒有所有者"
 
