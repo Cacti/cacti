@@ -34,7 +34,59 @@
 require(__DIR__ . '/../include/cli_check.php');
 require_once(CACTI_PATH_LIBRARY . '/log_retention.php');
 
+// process calling arguments
+$parms = $_SERVER['argv'];
+array_shift($parms);
+
+foreach ($parms as $parameter) {
+	switch ($parameter) {
+		case '--version':
+		case '-V':
+		case '-v':
+			display_version();
+
+			exit(0);
+		case '--help':
+		case '-H':
+		case '-h':
+			display_help();
+
+			exit(0);
+
+		default:
+			print 'ERROR: Invalid Parameter ' . $parameter . PHP_EOL . PHP_EOL;
+			display_help();
+
+			exit(1);
+	}
+}
+
 ini_set('max_execution_time', '0');
 
 exit(log_retention_copy_pending() ? 0 : 1);
+
+/**
+ * display_version - displays version information
+ *
+ * @return void
+ */
+function display_version() : void {
+	$version = get_cacti_cli_version();
+	print "Cacti Log Retention Copy Utility, Version $version, " . COPYRIGHT_YEARS . PHP_EOL;
+}
+
+/**
+ * display_help - displays the usage of the function
+ *
+ * @return void
+ */
+function display_help() : void {
+	display_version();
+
+	print PHP_EOL . 'usage: log_retention_copy.php' . PHP_EOL . PHP_EOL;
+	print 'Copies the user_log and rrdcheck rows inside their retention windows back' . PHP_EOL;
+	print 'from the tables the 1.3.0 upgrade set aside, then drops those tables.' . PHP_EOL;
+	print 'The upgrade and poller maintenance start it in the background; it exits' . PHP_EOL;
+	print 'at once when another copy is running.' . PHP_EOL . PHP_EOL;
+}
 // @codeCoverageIgnoreEnd
