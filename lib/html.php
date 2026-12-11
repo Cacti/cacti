@@ -58,8 +58,6 @@
  * @param mixed $add_label Used with legacy behavior to add specific text to the link.
  *                         This parameter is only used in the legacy behavior.
  * @param bool  $showcols  Show the column selector icon
- *
- * @return void
  */
 function html_start_box(string $title, string $width, bool $div, int $cell_padding, string $align,
 	mixed $url_or_buttons, mixed $add_label = false, bool $showcols = false) : void {
@@ -226,15 +224,6 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
 /**
  * Wrapper function for the html_start_box to control filters which presently are displayed
  * as tables in Cacti.  This function will show the three bar show/hide column setting
- *
- * @param string $title
- * @param mixed  $url_or_buttons
- * @param bool   $div
- * @param bool   $showcols
- * @param mixed  $add_label
- * @param string $width
- *
- * @return void
  */
 function html_filter_start_box(string $title, mixed $url_or_buttons = '', bool $div = false, bool $showcols = true, mixed $add_label = false, string $width = '100%') : void {
 	html_start_box($title, $width, $div, 3, 'center', $url_or_buttons, $add_label, $showcols);
@@ -257,11 +246,11 @@ function html_filter_start_box(string $title, mixed $url_or_buttons = '', bool $
  */
 function html_sub_tabs(array $tabs, string $uri = '', string $session_var = '') : void {
 	// determine the session variables if not set
-	if ($session_var == '') {
+	if ($session_var === '') {
 		$session_var = basename(get_current_page(), '.php') . '_current_tab';
 	}
 
-	$page_name = get_current_page() . '?' . $uri . ($uri != '' ? '&' : '');
+	$page_name = get_current_page() . '?' . $uri . ($uri !== '' ? '&' : '');
 
 	// set the default settings category
 	if (!isrv('tab')) {
@@ -315,8 +304,6 @@ function html_sub_tabs(array $tabs, string $uri = '', string $session_var = '') 
  *
  * @param bool $trailing_br Whether to draw a trailing <br> tag after ending
  * @param bool $div         Whether type of box is div or table
- *
- * @return void
  */
 function html_end_box(bool $trailing_br = true, bool $div = false) : void {
 	if ($div) {
@@ -325,7 +312,7 @@ function html_end_box(bool $trailing_br = true, bool $div = false) : void {
 		print '</table></div>';
 	}
 
-	if ($trailing_br == true) {
+	if ($trailing_br === true) {
 		print "<div class='break'></div>";
 	}
 }
@@ -347,8 +334,6 @@ function html_filter_end_box() : void {
  * @param int    $columns           The number of columns to present
  * @param int    $tree_id           The tree id if this is a tree thumbnail
  * @param int    $branch_id         The branch id if this is a tree thumbnail
- *
- * @return void
  */
 function html_graph_area(array &$graph_array, string $no_graphs_message = '', string $extra_url_args = '',
 	string $header = '', int $columns = 0, int $tree_id = 0, int $branch_id = 0) : void {
@@ -381,7 +366,7 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
 	print '<div class=\'graphPage\'>';
 
 	if ($num_graphs > 0) {
-		if ($header != '') {
+		if ($header !== '') {
 			print $header;
 		}
 
@@ -410,7 +395,7 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
 			<?php
 		}
 	} else {
-		if ($no_graphs_message != '') {
+		if ($no_graphs_message !== '') {
 			print "<div class='tableHeaderGraph'><span><em>$no_graphs_message</em></span></div>";
 		}
 	}
@@ -431,8 +416,6 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
  * @param int    $columns           The number of columns to present
  * @param int    $tree_id           The tree id if this is a tree thumbnail
  * @param int    $branch_id         The branch id if this is a tree thumbnail
- *
- * @return void
  */
 function html_graph_thumbnail_area(array &$graph_array, string $no_graphs_message = '', string $extra_url_args = '', string $header = '',
 	int $columns = 0, int $tree_id = 0, int $branch_id = 0) : void {
@@ -465,7 +448,7 @@ function html_graph_thumbnail_area(array &$graph_array, string $no_graphs_messag
 	print '<div class=\'graphPage\'>';
 
 	if ($num_graphs > 0) {
-		if ($header != '') {
+		if ($header !== '') {
 			print $header;
 		}
 
@@ -529,7 +512,7 @@ function html_graph_thumbnail_area(array &$graph_array, string $no_graphs_messag
 			<?php
 		}
 	} else {
-		if ($no_graphs_message != '') {
+		if ($no_graphs_message !== '') {
 			print "<div class='tableHeaderGraph'><span><em>$no_graphs_message</em></span></div>";
 		}
 	}
@@ -554,8 +537,6 @@ function graph_drilldown_display_class() : string {
  * @param string $type           The type of icons to generate, default is 'graph_buttons'.
  * @param int    $tree_id        The ID of the tree, default is 0.
  * @param int    $branch_id      The ID of the branch, default is 0.
- *
- * @return void
  */
 function graph_drilldown_icons(int $local_graph_id, string $type = 'graph_buttons', int $tree_id = 0, int $branch_id = 0) : void {
 	static $rand = 0;
@@ -732,6 +713,28 @@ function html_nav_bar(string $base_url, int $max_pages, int $current_page, int $
 }
 
 /**
+ * Record the columns this table can be sorted by for validate_sort_column().
+ *
+ * The list is kept per script and columns are only added to it, so it covers
+ * every sortable table the script has drawn in this session whatever action,
+ * tab or filter state the request named.
+ */
+function html_header_sort_register(array $header_items) : void {
+	$page    = (string) get_current_page(false);
+	$columns = $_SESSION['valid_sort_columns'][$page] ?? [];
+
+	foreach (array_keys($header_items) as $column) {
+		$column = (string) $column;
+
+		if ($column !== '' && !str_contains($column, 'nosort') && !in_array($column, $columns, true)) {
+			$columns[] = $column;
+		}
+	}
+
+	$_SESSION['valid_sort_columns'][$page] = $columns;
+}
+
+/**
  * Retrieve the sort history for this renderer instance, action and tab.
  */
 function html_header_sort_order(int $page_count) : array {
@@ -771,7 +774,7 @@ function html_header_sort_column(array $display_array, string $db_column, string
 
 	if ($sort_column == $db_column) {
 		$icon      = $sort_direction;
-		$direction = $sort_direction == 'ASC' ? 'DESC' : 'ASC';
+		$direction = $sort_direction === 'ASC' ? 'DESC' : 'ASC';
 		$isSort    = $db_column == $primarySort ? 'primarySort' : 'secondarySort';
 	} elseif (isset($order_data[$db_column])) {
 		$icon      = $order_data[$db_column];
@@ -807,8 +810,6 @@ function html_header_sort_column(array $display_array, string $db_column, string
  * @param int    $last_item_colspan The TD 'colspan' to apply to the last cell in the row
  * @param string $url               A base url to redirect sort actions to
  * @param string $return_to         The id of the object to inject output into as a result of the sort action
- *
- * @return void
  */
 function html_header_sort(array $header_items, string $sort_column, string $sort_direction, int $last_item_colspan = 1, string $url = '', string $return_to = '') : void {
 	static $page_count = 0;
@@ -816,6 +817,8 @@ function html_header_sort(array $header_items, string $sort_column, string $sort
 	$table_id = form_get_table_id();
 
 	$header_items = form_process_visible_display_text($table_id, $header_items);
+
+	html_header_sort_register($header_items);
 
 	$order_data = html_header_sort_order($page_count);
 
@@ -850,7 +853,7 @@ function html_header_sort(array $header_items, string $sort_column, string $sort
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='$nohide $align' " . ((($i + 1) == cacti_count($header_items)) ? "colspan='$last_item_colspan' " : '') . '>' . $display_text . '</th>';
 		} else {
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='sortable $align $nohide $isSort'>";
-			print "<div class='sortinfo' sort-return='" . ($return_to == '' ? 'main' : $return_to) . "' sort-page='" . ($url == '' ? htmle(get_current_page(false)) : $url) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
+			print "<div class='sortinfo' sort-return='" . ($return_to === '' ? 'main' : $return_to) . "' sort-page='" . ($url === '' ? htmle(get_current_page(false)) : $url) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
 		}
 
 		$i++;
@@ -878,8 +881,6 @@ function html_header_sort(array $header_items, string $sort_column, string $sort
  * @param string $form_action    The url to post the 'select all' form to
  * @param string $return_to      The id of the object to inject output into as a result of the sort action
  * @param string $prefix         The prefix to use for the checkbox names
- *
- * @return void
  */
 function html_header_sort_checkbox(array $header_items, string $sort_column, string $sort_direction,
 	bool $include_form = true, string $form_action = '', string $return_to = '', string $prefix = 'chk') : void {
@@ -888,6 +889,8 @@ function html_header_sort_checkbox(array $header_items, string $sort_column, str
 	$table_id = form_get_table_id();
 
 	$header_items = form_process_visible_display_text($table_id, $header_items);
+
+	html_header_sort_register($header_items);
 
 	$order_data = html_header_sort_order($page_count);
 
@@ -925,7 +928,7 @@ function html_header_sort_checkbox(array $header_items, string $sort_column, str
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='$align $nohide'>" . $display_text . '</th>';
 		} else {
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='sortable $align $nohide $isSort'>";
-			print "<div class='sortinfo' sort-return='" . ($return_to == '' ? 'main' : $return_to) . "' sort-page='" . htmle($form_action) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
+			print "<div class='sortinfo' sort-return='" . ($return_to === '' ? 'main' : $return_to) . "' sort-page='" . htmle($form_action) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
 		}
 	}
 
@@ -943,8 +946,6 @@ function html_header_sort_checkbox(array $header_items, string $sort_column, str
  *                                 array('display' = 'blah', 'align' = 'blah')
  * @param int   $last_item_colspan The TD 'colspan' to apply to the last cell in the row
  * @param bool  $resizable         Is the header resizable
- *
- * @return void
  */
 function html_header(array $header_items, int $last_item_colspan = 1, bool $resizable = true) : void {
 	$table_id = form_get_table_id();
@@ -1004,8 +1005,6 @@ function html_header(array $header_items, int $last_item_colspan = 1, bool $resi
  *                                 optional alignment.
  * @param int   $last_item_colspan The TD 'colspan' to apply to the last cell in the row
  * @param bool  $resizable         Will this header be resizable
- *
- * @return void
  */
 function html_section_header(mixed $header_item, int $last_item_colspan = 1, bool $resizable = true) : void {
 	print "<tr class='tableHeader " . ($last_item_colspan > 1 || !$resizable ? 'tableFixed' : '') . "'>";
@@ -1030,8 +1029,6 @@ function html_section_header(mixed $header_item, int $last_item_colspan = 1, boo
  * @param string $form_action  The url to post the 'select all' form to
  * @param bool   $resizable    Whether the table is resizable
  * @param string $prefix       The prefix to use for the checkbox names
- *
- * @return void
  */
 function html_header_checkbox(array $header_items, bool $include_form = true, string $form_action = '', bool $resizable = true, string $prefix = 'chk') : void {
 	$table_id = form_get_table_id();
@@ -1086,6 +1083,48 @@ function html_header_checkbox(array $header_items, bool $include_form = true, st
 }
 
 /**
+ * html_device_permission_rows - draws the device rows of a user or user group
+ * Device Permissions tab
+ *
+ * @param array  $hosts             The devices on this page, with the permission column
+ * @param array  $host_graphs       Graph counts keyed by device id
+ * @param array  $host_data_sources Data Source counts keyed by device id
+ * @param mixed  $policy_hosts      The device policy, 1 for allow and 2 for deny
+ * @param string $member_column     The column holding an explicit permission, user_id or group_id
+ * @param int    $columns           The number of table columns, without the checkbox
+ */
+function html_device_permission_rows(array $hosts, array $host_graphs, array $host_data_sources, mixed $policy_hosts, string $member_column, int $columns) : void {
+	if (!cacti_sizeof($hosts)) {
+		print '<tr class="tableRow odd"><td colspan="' . ($columns + 1) . '"><em>' . __('No Matching Devices Found') . '</em></td></tr>';
+
+		return;
+	}
+
+	$granted    = '<span class="accessGranted">' . __('Access Granted') . '</span>';
+	$restricted = '<span class="accessRestricted">' . __('Access Restricted') . '</span>';
+
+	foreach ($hosts as $host) {
+		form_alternate_row('line' . $host['id'], true);
+
+		form_selectable_cell(filter_value($host['description'], grv('filter')), $host['id']);
+		form_selectable_cell($host['id'], $host['id']);
+
+		// An explicit permission inverts the device policy.
+		$allowed = ($policy_hosts == 1) !== !empty($host[$member_column]);
+
+		form_selectable_cell($allowed ? $granted : $restricted, $host['id']);
+		form_selectable_cell(($host_graphs[$host['id']] ?? 0), $host['id']);
+		form_selectable_cell(($host_data_sources[$host['id']] ?? 0), $host['id']);
+		form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on'), $host['status']), $host['id']);
+		form_selectable_cell(filter_value($host['hostname'], grv('filter')), $host['id']);
+
+		form_checkbox_cell($host['description'], $host['id']);
+
+		form_end_row();
+	}
+}
+
+/**
  * html_create_list - draws the items for a html dropdown given an array of data
  *
  * @param array $form_data An array containing data for this dropdown. it can be
@@ -1127,14 +1166,12 @@ function html_header_checkbox(array $header_items, bool $include_form = true, st
  * @param string $column_id      Used to identify the key to be used for id data. this
  *                               is only applicable if the array is formatted using the second method above
  * @param string $prev_val       The current value of this form element
- *
- * @return void
  */
 function html_create_list(array $form_data, string $column_display, string $column_id, string $prev_val) : void {
 	if (cacti_sizeof($form_data)) {
 		foreach ($form_data as $key => $row) {
 			if (is_array($row)) {
-				if ($column_id != '') {
+				if ($column_id !== '') {
 					print "<option value='" . htmle($row[$column_id]) . "'";
 				} else {
 					print "<option value='" . htmle($key) . "'";
@@ -1143,9 +1180,9 @@ function html_create_list(array $form_data, string $column_display, string $colu
 				print "<option value='" . htmle($key) . "'";
 			}
 
-			if ($column_id != '' && isset($row[$column_id]) && $prev_val == $row[$column_id]) {
+			if ($column_id !== '' && isset($row[$column_id]) && $prev_val == $row[$column_id]) {
 				print ' selected';
-			} elseif ($column_id == '' && $key == $prev_val) {
+			} elseif ($column_id === '' && $key == $prev_val) {
 				print ' selected';
 			}
 
@@ -1396,8 +1433,6 @@ function html_split_string(string $string, int $length = 90, int $forgiveness = 
  * @param string $url_data         - any extra GET url information to pass on when referencing any
  *                                 external url
  * @param bool   $disable_controls - whether to hide all edit/delete functionality on this form
- *
- * @return void
  */
 function draw_graph_items_list(array $item_list, string $filename, string $url_data, bool $disable_controls) : void {
 	global $consolidation_functions, $graph_item_types;
@@ -1500,9 +1535,6 @@ function draw_graph_items_list(array $item_list, string $filename, string $url_d
 
 					break;
 				case preg_match('/(TICK)/', $_graph_type_name):
-					$matrix_title = $item['data_source_name'] . ': ' . $item['text_format'];
-
-					break;
 				case preg_match('/(AREA|STACK|GPRINT|LINE[123])/', $_graph_type_name):
 					$matrix_title = $item['data_source_name'] . ': ' . $item['text_format'];
 
@@ -1772,8 +1804,6 @@ function is_menu_pick_active(string $menu_url) : bool {
  * draw_menu - draws the cacti menu for display in the console
  *
  * @param mixed $user_menu - the user menu to display
- *
- * @return void
  */
 function draw_menu(mixed $user_menu = '') : void {
 	global $user_auth_realm_filenames, $menu, $menu_glyphs;
@@ -1846,7 +1876,7 @@ function draw_menu(mixed $user_menu = '') : void {
 
 					if ($current_realm_id == -1 || is_realm_allowed($current_realm_id) || !isset($user_auth_realm_filenames[$basename])) {
 						// if the current page exists in the sub-items array, draw each sub-item
-						if (array_key_exists(get_current_page(), $item_title) == true) {
+						if (array_key_exists(get_current_page(), $item_title) === true) {
 							$draw_sub_items = true;
 						} else {
 							$draw_sub_items = false;
@@ -1863,7 +1893,7 @@ function draw_menu(mixed $user_menu = '') : void {
 
 							/* always draw the first item (parent), only draw the children if we are viewing a page
 							that is contained in the sub-items array */
-							if (($i == 0) || ($draw_sub_items)) {
+							if (($i === 0) || ($draw_sub_items)) {
 								if (is_menu_pick_active($item_sub_url)) {
 									print "<li><a role='menuitem' class='pic selected' href='";
 									print htmle($item_sub_url) . "'";
@@ -1933,8 +1963,6 @@ function draw_menu(mixed $user_menu = '') : void {
  *                             be compatible with the form_dropdown() function
  * @param int   $delete_action - if there is a delete action that should suppress removal of rows
  *                             specify it here.  If you don't want any delete actions, set to 0.
- *
- * @return void
  */
 function draw_actions_dropdown(array $actions_array, int $delete_action = 1) : void {
 	global $form_id;
@@ -2025,8 +2053,6 @@ function draw_actions_dropdown(array $actions_array, int $delete_action = 1) : v
  * @param string $matrix_name       The name to be displayed in the matrix header.
  * @param string $matrix_text_color The color of the text in the matrix header.
  * @param int    $column_span       The number of columns the header item should span. Default is 1.
- *
- * @return void
  */
 function DrawMatrixHeaderItem(string $matrix_name, string $matrix_text_color, int $column_span = 1) : void {
 	?>
@@ -2044,8 +2070,6 @@ function DrawMatrixHeaderItem(string $matrix_name, string $matrix_text_color, in
  * to prevent XSS attacks.
  *
  * @param string $text The text to be displayed inside the table cell.
- *
- * @return void
  */
 function form_area(string $text) : void {
 	?>
@@ -2350,9 +2374,7 @@ function html_graph_tabs_right() : void {
 			$tabs_right[$i]['selected'] = true;
 		}
 
-		if (!isset($tabs_right[$i]['selected'])) {
-			$tabs_right[$i]['selected'] = false;
-		}
+		$tabs_right[$i]['selected'] ??= false;
 
 		$i++;
 	}
@@ -2432,19 +2454,19 @@ function html_make_device_where() : string {
 	$sql_where = '';
 
 	if (isrv('site_id') && gfrv('site_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.site_id = ' . grv('site_id');
+		$sql_where .= ' (h.site_id = ' . grv('site_id');
 	}
 
 	if (isrv('location') && gnrv('location') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.location = ' . db_qstr(gnrv('location'));
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . 'h.location = ' . db_qstr(gnrv('location'));
 	}
 
 	if (isrv('host_template_id') && gfrv('host_template_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.host_template_id = ' . grv('host_template_id');
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . 'h.host_template_id = ' . grv('host_template_id');
 	}
 
 	if (isrv('external_id') && gnrv('external_id') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.external_id = ' . db_qstr(gnrv('external_id'));
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . 'h.external_id = ' . db_qstr(gnrv('external_id'));
 	}
 
 	// cross-filter the Device list by the selected Graph Template(s); -1 == 'All' applies no restriction
@@ -2457,12 +2479,12 @@ function html_make_device_where() : string {
 			$graph_templates = html_transform_graph_template_ids($requested);
 
 			if ($graph_templates !== '' && $graph_templates !== '-1') {
-				$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . db_in_clause('gl.graph_template_id', $graph_templates);
+				$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . db_in_clause('gl.graph_template_id', $graph_templates);
 			}
 		}
 	}
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_where .= ')';
 	}
 
@@ -2658,8 +2680,6 @@ function html_business_hours_filter(string $callBack = 'applyGraphFilter') : str
  *                          (e.g. by request var) inside their page's own 'ajax_hosts' handler.
  * @param bool   $noany     - Whether to exclude the 'Any' option from the dropdown. Defaults to false.
  * @param bool   $nonone    - Whether to exclude the 'None' option from the dropdown. Defaults to false.
- *
- * @return void
  */
 function html_host_filter(mixed $host_id = -1, string $call_back = 'applyFilter', string $sql_where = '', bool $noany = false, bool $nonone = false) : void {
 	if (!str_contains($call_back, '()')) {
@@ -2701,8 +2721,6 @@ function html_host_filter(mixed $host_id = -1, string $call_back = 'applyFilter'
  * @param string $sql_where - Additional SQL WHERE clause to filter the sites. Defaults to an empty string.
  * @param bool   $noany     - Whether to exclude the 'Any' option from the dropdown. Defaults to false.
  * @param bool   $nonone    - Whether to exclude the 'None' option from the dropdown. Defaults to false.
- *
- * @return void
  */
 function html_site_filter(mixed $site_id = -1, string $call_back = 'applyFilter', string $sql_where = '', bool $noany = false, bool $nonone = false) : void {
 	$theme = get_selected_theme();
@@ -2746,8 +2764,6 @@ function html_site_filter(mixed $site_id = -1, string $call_back = 'applyFilter'
  * @param string $sql_where Additional SQL WHERE clause to filter the locations. Default is an empty string.
  * @param bool   $noany     If true, the "Any" option will not be included in the dropdown. Default is false.
  * @param bool   $nonone    If true, the "None" option will not be included in the dropdown. Default is false.
- *
- * @return void
  */
 function html_location_filter(string $location = '', string $call_back = 'applyFilter', string $sql_where = '', bool $noany = false, bool $nonone = false) : void {
 	$theme = get_selected_theme();
@@ -2798,8 +2814,6 @@ function html_location_filter(string $location = '', string $call_back = 'applyF
  *
  * This function is responsible for creating the HTML elements
  * necessary for spike kill actions within the application.
- *
- * @return void
  */
 function html_spikekill_actions() : void {
 	switch(gnrv('action')) {
@@ -2905,8 +2919,6 @@ function html_spikekill_menu_item(string $text, string $icon = '', string $class
  * variance outliers, kills per RRA, and absolute maximum values.
  *
  * @param int $local_graph_id The ID of the local graph.
- *
- * @return void
  */
 function html_spikekill_menu(int $local_graph_id) : void {
 	global $settings;
@@ -3129,8 +3141,6 @@ function html_spikekill_js() : void {
  *
  * @param string $title         - the title of the page to place in the browser
  * @param string $selectedTheme - optionally sets a specific theme over the current one
- *
- * @return void
  */
 function html_common_header(string $title, string $selectedTheme = '') : void {
 	global $config, $path2calendar, $path2timepicker, $path2colorpicker, $path2ms, $path2msfilter;
@@ -3603,13 +3613,11 @@ function card_gauge($percent, $center_label, $sub_label = '', $severity = 'none'
 			60 + 43 * cos($angle), 60 - 43 * sin($angle), 60 + 57 * cos($angle), 60 - 57 * sin($angle));
 	}
 
-	$html = $html . '</svg>'
+	return $html . '</svg>'
 		. '<div class="ccGaugeText">'
 		. '<span class="ccGaugeValueText">' . html_escape($center_label) . '</span>'
 		. ($sub_label !== '' ? '<span class="ccGaugeSub">' . html_escape($sub_label) . '</span>' : '')
 		. '</div></div>';
-
-	return $html;
 }
 
 /**
@@ -3696,8 +3704,8 @@ function card_stackbar($segments, $legend = false) {
 	$chips = '';
 
 	foreach ($segments as $seg) {
-		$pct = max(0.0, min(100.0, card_finite(isset($seg['percent']) ? $seg['percent'] : 0) ?? 0.0));
-		$sev = card_severity(isset($seg['severity']) ? $seg['severity'] : 'none');
+		$pct = max(0.0, min(100.0, card_finite($seg['percent'] ?? 0) ?? 0.0));
+		$sev = card_severity($seg['severity'] ?? 'none');
 		$lbl = isset($seg['label']) ? (string) $seg['label'] : '';
 
 		$bar .= '<span class="ccStackSeg ccStackSeg--' . $sev . '" style="width:' . number_format($pct, 2, '.', '') . '%"'
@@ -3759,11 +3767,9 @@ function card_bullet($min, $avg, $max, $label, $summary = '', $severity = 'none'
 		$html .= '<div class="ccBulletMarker" style="left:' . number_format($mark, 2, '.', '') . '%"></div>';
 	}
 
-	$html = $html . '</div>'
+	return $html . '</div>'
 		. '<div class="ccBulletScale"><span>' . html_escape((string) $scale_min) . '</span><span>' . html_escape((string) $scale_max) . '</span></div>'
 		. '</div>';
-
-	return $html;
 }
 
 /**
@@ -4041,11 +4047,9 @@ function card_boxplot($min, $q1, $median, $q3, $max, $label, $summary = '', $sev
 		$html .= '<div class="ccBoxMedian" style="left:' . number_format($mid, 2, '.', '') . '%"></div>';
 	}
 
-	$html = $html . '</div>'
+	return $html . '</div>'
 		. '<div class="ccBulletScale"><span>' . html_escape((string) $scale_min) . '</span><span>' . html_escape((string) $scale_max) . '</span></div>'
 		. '</div>';
-
-	return $html;
 }
 
 /**
@@ -4273,8 +4277,6 @@ function html_help_page(string $page) : mixed {
  * @param string $legend        The legend text to be displayed in the authentication area.
  * @param string $title         The title text to be displayed in the authentication form.
  * @param array  $hook_args     Optional. Additional arguments to be passed to plugin hooks. Default is an empty array.
- *
- * @return void
  */
 function html_auth_header(string $section, string $browser_title, string $legend, string $title, array $hook_args = []) : void {
 	global $themes;
@@ -4315,8 +4317,6 @@ function html_auth_header(string $section, string $browser_title, string $legend
  * @param string $error          Optional. The error message to display. Default is an empty string.
  * @param string $html           Optional. Additional HTML content to include. Default is an empty string.
  * @param bool   $password_reset Show the local password-reset link separately from the error text.
- *
- * @return void
  */
 function html_auth_footer(string $section, string $error = '', string $html = '', bool $password_reset = false) : void {
 	?>

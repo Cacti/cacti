@@ -71,7 +71,7 @@ function cacti_snmp_select_uptime(mixed $system_uptime, mixed $engine_time, ?int
 		return $engine_uptime;
 	}
 
-	$now         = $now ?? time();
+	$now ??= time();
 	$epoch_range = 5 * 366 * 86400;
 
 	if ($now > $epoch_range && abs($engine_time - $now) <= $epoch_range) {
@@ -782,8 +782,6 @@ function cacti_snmp_session_call(object $session, string $method, array $args, s
  * @param array        $info    Session connection metadata.
  * @param string|array $oid     OID or OID list used by the failed operation.
  * @param string       $warning Warning captured while calling the operation.
- *
- * @return void
  */
 function cacti_snmp_log_session_error(object $session, array $info, string|array $oid, string $warning = '') : void {
 	$error_number = $session->getErrno();
@@ -831,13 +829,9 @@ function cacti_snmp_session_walk(object $session, mixed $oid, bool $dummy = fals
 
 	$session->value_output_format = $value_output_format;
 
-	if ($non_repeaters === null) {
-		$non_repeaters = 0;
-	}
+	$non_repeaters ??= 0;
 
-	if ($max_repetitions === null) {
-		$max_repetitions = $session->bulk_walk_size;
-	}
+	$max_repetitions ??= $session->bulk_walk_size;
 
 	if ($max_repetitions <= 0) {
 		$max_repetitions = 10;
@@ -999,7 +993,7 @@ function cacti_snmp_validate_oid(string $oid) : bool {
 		return false;
 	}
 
-	$validate = array_map('is_numeric', explode('.', $oid));
+	$validate = array_map(is_numeric(...), explode('.', $oid));
 
 	return !in_array(false, $validate, true);
 }
@@ -1391,7 +1385,7 @@ function format_snmp_string(string $string, bool $snmp_oid_included, int $value_
  * @return string Escaped command argument.
  */
 function snmp_escape_string(string $string, string $server_os = CACTI_SERVER_OS) : string {
-	if ($server_os == 'win32') {
+	if ($server_os === 'win32') {
 		/* GHSA-rjvj-r52f-8v5q: cmd.exe ignores the \" escape and toggles
 		 * quoting on every ", so wrapping cannot neutralize & | ^ < > ( ).
 		 * SNMP values never legitimately contain these, so strip them. */
@@ -1426,7 +1420,7 @@ function snmp_get_method(string $type = 'walk', mixed $version = 1, mixed $conte
 		return SNMP_METHOD_BINARY;
 	}
 
-	if ($type == 'walk' && file_exists(read_config_option('path_snmpbulkwalk'))) {
+	if ($type === 'walk' && file_exists(read_config_option('path_snmpbulkwalk'))) {
 		return SNMP_METHOD_BINARY;
 	}
 
@@ -1440,7 +1434,7 @@ function snmp_get_method(string $type = 'walk', mixed $version = 1, mixed $conte
 	 * (SHA256/SHA512 + DES/AES/AES128 are accepted from the 8.3 floor), so those
 	 * requests fall back to the binary too. */
 	if ($version == 3) {
-		if ($type != 'get' && $type != 'getnext') {
+		if ($type !== 'get' && $type !== 'getnext') {
 			return SNMP_METHOD_BINARY;
 		}
 
@@ -1614,14 +1608,14 @@ function snmp_format_agent($hostname, $port) {
 	if (preg_match('/^(udp6?|tcp6?):(.*)$/i', $hostname, $m)) {
 		$transport = $m[1];
 		$addr      = $m[2];
-		$addr_base = (strpos($addr, '%') !== false) ? explode('%', $addr, 2)[0] : $addr;
+		$addr_base = (str_contains($addr, '%')) ? explode('%', $addr, 2)[0] : $addr;
 
 		if (filter_var($addr_base, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 			return $transport . ':[' . $addr . ']:' . (int) $port;
 		}
 
 		$has_port = preg_match('/\]:\d+$/', $hostname) ||
-			(strpos($hostname, ']') === false && preg_match('/:\d+$/', $hostname));
+			(!str_contains($hostname, ']') && preg_match('/:\d+$/', $hostname));
 
 		if ($has_port || (int) $port === 161) {
 			return $hostname;
@@ -1632,11 +1626,11 @@ function snmp_format_agent($hostname, $port) {
 
 	/* Already bracketed (IPv6): keep an embedded port, but attach the configured
 	 * one when the target is bracket-only, e.g. [2001:db8::1] -> [2001:db8::1]:1161. */
-	if (strpos($hostname, '[') !== false) {
+	if (str_contains($hostname, '[')) {
 		return preg_match('/\]:\d+$/', $hostname) ? $hostname : $hostname . ':' . $port;
 	}
 
-	$host_ip = (strpos($hostname, '%') !== false) ? explode('%', $hostname, 2)[0] : $hostname;
+	$host_ip = (str_contains($hostname, '%')) ? explode('%', $hostname, 2)[0] : $hostname;
 
 	if (filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return '[' . $hostname . ']:' . $port;
@@ -1660,7 +1654,7 @@ function snmp_format_target(string $hostname, int|string $port = 161) : string {
 	}
 
 	$host_clean = trim($hostname, '[]');
-	$host_ip    = (strpos($host_clean, '%') !== false) ? explode('%', $host_clean, 2)[0] : $host_clean;
+	$host_ip    = (str_contains($host_clean, '%')) ? explode('%', $host_clean, 2)[0] : $host_clean;
 
 	if (filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return cacti_escapeshellarg('udp6:[' . $host_clean . ']:' . $port);
@@ -1727,8 +1721,6 @@ function snmp_php_v3_protocols_supported($auth_proto, $priv_proto) {
  * cache to decide whether a rebuild (and its DISTINCT scan) is needed, so normal
  * polls never rescan. Seeded on first read so a fresh install builds once. Kept
  * small so it always fits settings.value.
- *
- * @return string
  */
 function snmp_cred_version(): string {
 	$version = read_config_option('snmp_cred_version');
@@ -1750,8 +1742,6 @@ function snmp_cred_version(): string {
  * so in-flight SNMP calls reuse the pre-hardened arguments instead of rebuilding
  * them on every request. The live hardening path remains as a fallback whenever
  * the cache is absent.
- *
- * @return \Cacti\Cache\SharedCache
  */
 function snmp_auth_cache(): \Cacti\Cache\SharedCache {
 	static $cache = null;
@@ -1773,8 +1763,6 @@ function snmp_auth_cache(): \Cacti\Cache\SharedCache {
  * @param mixed $auth_proto The auth protocol.
  * @param mixed $priv_pass  The priv passphrase.
  * @param mixed $priv_proto The priv protocol.
- *
- * @return string
  */
 function snmp_auth_cache_key($community, $username, $password, $auth_proto, $priv_pass, $priv_proto): string {
 	return sha1(implode("\x1f", [
@@ -1835,14 +1823,12 @@ function snmp_build_v3_cred_args($auth_proto, $auth_user, $auth_pass, $priv_prot
  * (those with a username) are stored.
  *
  * @param array $rows The credential rows.
- *
- * @return array
  */
 function snmp_auth_cache_build_map(array $rows): array {
 	$map = [];
 
 	foreach ($rows as $row) {
-		$username = isset($row['snmp_username']) ? $row['snmp_username'] : '';
+		$username = $row['snmp_username'] ?? '';
 
 		if ($username === '') {
 			continue;
@@ -1873,8 +1859,6 @@ function snmp_auth_cache_build_map(array $rows): array {
  * carry a per-data-source SNMP override (e.g. a second agent on another port)
  * that the host row does not reflect. Only v3 rows are scanned because v1/v2
  * community hardening is trivial and resolved live, so only v3 tuples are cached.
- *
- * @return array
  */
 function snmp_auth_cache_rows(): array {
 	$hosts = db_fetch_assoc('SELECT DISTINCT snmp_community, snmp_username, snmp_password, snmp_auth_protocol, snmp_priv_passphrase, snmp_priv_protocol FROM host WHERE snmp_version = 3');
@@ -1885,8 +1869,6 @@ function snmp_auth_cache_rows(): array {
 
 /**
  * Build the SNMP auth map directly from the database (no cache involved).
- *
- * @return array
  */
 function snmp_auth_cache_build(): array {
 	return snmp_auth_cache_build_map(snmp_auth_cache_rows());
@@ -1896,8 +1878,6 @@ function snmp_auth_cache_build(): array {
  * Whether the shared SNMP credential cache is enabled (Console > Settings >
  * Poller > Enable Credential Cache; disabled by default). When off, every call
  * hardens its SNMPv3 arguments live.
- *
- * @return bool
  */
 function snmp_auth_cache_enabled(): bool {
 	return read_config_option('snmp_credential_cache') == 'on';
@@ -1907,8 +1887,6 @@ function snmp_auth_cache_enabled(): bool {
  * Rebuild and reseal the shared SNMP auth cache, but only when the credential
  * set has changed since the last build. Intended to be called once at
  * poller.php startup.
- *
- * @return void
  */
 function snmp_auth_cache_refresh(): void {
 	if (!snmp_auth_cache_enabled()) {
@@ -1932,8 +1910,6 @@ function snmp_auth_cache_refresh(): void {
  * this skips the version check, so it can run out of band (poller maintenance)
  * to sweep orphaned tuples that credential removals leave behind. Resealing at
  * the current version means pollers keep using the cache with no startup rebuild.
- *
- * @return void
  */
 function snmp_auth_cache_rebuild(): void {
 	if (!snmp_auth_cache_enabled()) {
@@ -1947,8 +1923,6 @@ function snmp_auth_cache_rebuild(): void {
  * Decode the shared SNMP auth cache into process memory exactly once. When no
  * shared cache is available or populated, build a per-process copy from the
  * database so lookups still succeed.
- *
- * @return void
  */
 function snmp_auth_cache_load(): void {
 	if (!empty($GLOBALS['snmp_auth_cache_loaded'])) {
@@ -1982,8 +1956,6 @@ function snmp_auth_cache_load(): void {
  * @param mixed $auth_proto The auth protocol.
  * @param mixed $priv_pass  The priv passphrase.
  * @param mixed $priv_proto The priv protocol.
- *
- * @return array|null
  */
 function snmp_auth_cache_cred_lookup($community, $username, $password, $auth_proto, $priv_pass, $priv_proto): ?array {
 	if (!isset($GLOBALS['snmp_auth_cache_map'])) {

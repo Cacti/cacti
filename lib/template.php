@@ -28,8 +28,6 @@
  * and the data template
  *
  * @param int $data_template_id The id of the data template to push out values for
- *
- * @return bool
  */
 function push_out_data_source_custom_data(int $data_template_id) : bool {
 	// valid data template id?
@@ -137,7 +135,7 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
 				 */
 				if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', $input_field['type_code'])) {
 					// this is not a 'host field', so we should either push out the value if it is templated
-					$did_vals .= ($did_cnt == 0 ? '' : ',') .
+					$did_vals .= ($did_cnt === 0 ? '' : ',') .
 						'(' .
 							$input_field['id'] . ', ' .
 							$data_source['id'] . ', ' .
@@ -150,7 +148,7 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
 					$did_cnt++;
 				} elseif ($template_input_fields[$input_field['id']]['value'] != $input_field['value']) {
 					// templated input field deviates from current data source, so update required
-					$did_vals .= ($did_cnt == 0 ? '' : ',') .
+					$did_vals .= ($did_cnt === 0 ? '' : ',') .
 						'(' .
 							$input_field['id'] . ', ' .
 							$data_source['id'] . ', ' .
@@ -164,11 +162,11 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
 			}
 
 			// create large inserts to reduce turns
-			$ds_in_str .= ($ds_cnt == 0 ? '(' : ',') . $data_source['id'];
+			$ds_in_str .= ($ds_cnt === 0 ? '(' : ',') . $data_source['id'];
 			$ds_cnt++;
 
 			// per 1000 data source, update rows
-			if ($ds_cnt % 1000 == 0) {
+			if ($ds_cnt % 1000 === 0) {
 				$ds_in_str .= ')';
 				push_out_data_source_templates($did_vals, $ds_in_str);
 				$ds_cnt    = 0;
@@ -192,12 +190,10 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
  *
  * @param string $did_vals  The data input data fields
  * @param string $ds_in_str All data sources, formatted as SQL 'IN' clause
- *
- * @return void
  */
 function push_out_data_source_templates(string $did_vals, string $ds_in_str) : void {
 	// update all templated input fields
-	if ($did_vals != '') {
+	if ($did_vals !== '') {
 		db_execute("INSERT INTO data_input_data
 			(data_input_field_id, data_template_data_id, data_template_id, local_data_id, host_id, value)
 			VALUES $did_vals
@@ -210,8 +206,6 @@ function push_out_data_source_templates(string $did_vals, string $ds_in_str) : v
  * children.
  *
  * @param int $data_template_rrd_id The id of the data template item to push out values for
- *
- * @return bool
  */
 function push_out_data_source_item(int $data_template_rrd_id) : bool {
 	global $struct_data_source_item;
@@ -245,8 +239,6 @@ function push_out_data_source_item(int $data_template_rrd_id) : bool {
  * push_out_data_source - pushes out templated data template fields to all matching children
  *
  * @param int $data_template_data_id The id of the data template to push out values for
- *
- * @return bool
  */
 function push_out_data_source(int $data_template_data_id) : bool {
 	global $struct_data_source;
@@ -334,8 +326,6 @@ function data_input_field_always_checked(int $data_input_field_id = 0, bool $ret
  * @param int   $local_data_id    The id of the data source to change the data template for
  * @param int   $data_template_id Id the of the data template to change to. specify '0' for no
  * @param array $profile          A structure of data source profile attributes data template
- *
- * @return void
  */
 function change_data_template(int $local_data_id, int $data_template_id, array $profile = []) : void {
 	global $struct_data_source, $struct_data_source_item;
@@ -351,7 +341,7 @@ function change_data_template(int $local_data_id, int $data_template_id, array $
 		WHERE local_data_id = ?' ,
 		[$local_data_id]);
 
-	if ($data_template_id == 0) {
+	if ($data_template_id === 0) {
 		$template_data = $data;
 	} else {
 		$template_data = db_fetch_row_prepared('SELECT *
@@ -403,7 +393,7 @@ function change_data_template(int $local_data_id, int $data_template_id, array $
 		WHERE local_data_id = ?',
 		[$local_data_id]);
 
-	if ($data_template_id == 0) {
+	if ($data_template_id === 0) {
 		$template_rrds_list = $data_rrds_list;
 	} else {
 		$template_rrds_list = db_fetch_assoc_prepared('SELECT *
@@ -485,8 +475,6 @@ function change_data_template(int $local_data_id, int $data_template_id, array $
  * @param int  $graph_template_graph_id The id of the graph template to push out values for
  * @param bool $push_title              If the pattern for the title changes, push out those changes
  *                                      to the various graphs.
- *
- * @return bool
  */
 function push_out_graph(int $graph_template_graph_id, bool $push_title = true) : bool {
 	global $struct_graph;
@@ -542,8 +530,6 @@ function push_out_graph(int $graph_template_graph_id, bool $push_title = true) :
  * @param array $session_members         When looking for the 'active' value of the graph input, ignore these graph
  *                                       template items. typically you want to ignore all items that were just selected and have yet to be
  *                                       saved to the database. this is because these items most likely contain incorrect data
- *
- * @return void
  */
 function push_out_graph_input(int $graph_template_input_id, int $graph_template_item_id, array $session_members) : void {
 	$graph_input = db_fetch_row_prepared('SELECT graph_template_id, column_name
@@ -635,8 +621,6 @@ function push_out_graph_input(int $graph_template_input_id, int $graph_template_
  *
  * @param int  $graph_template_item_id The id of the graph template item to push out values for
  * @param bool $task_item_changed      Add additional steps if the task items changed
- *
- * @return bool
  */
 function push_out_graph_item(int $graph_template_item_id, bool $task_item_changed = false) : bool {
 	global $struct_graph_item;
@@ -737,8 +721,6 @@ function update_graph_data_source_output_type(int $local_graph_id, int $output_t
  * Data Input Fields
  * Data Template Data Fields
  * Graph Template Fields
- *
- * @param int $graph_template_id
  *
  * @return bool override allowed
  */
@@ -868,7 +850,7 @@ function resequence_graphs(int $graph_template_id, int $local_graph_id = 0, bool
 	// If force is enabled, we are also doing a repair
 	if ($local_graph_id > 0) {
 		$local_graphs[$local_graph_id] = $local_graph_id;
-	} elseif ($local_graph_id == 0) {
+	} elseif ($local_graph_id === 0) {
 		$local_graphs = array_rekey(
 			db_fetch_assoc_prepared('SELECT id
 				FROM graph_local
@@ -944,14 +926,14 @@ function resequence_graphs(int $graph_template_id, int $local_graph_id = 0, bool
 
 	if (cacti_sizeof($template_items)) {
 		foreach ($template_items as $item) {
-			if ($local_graph_id == -1) {
+			if ($local_graph_id === -1) {
 				// Everything including the template
 				db_execute_prepared('UPDATE graph_templates_item
 					SET sequence = ?
 					WHERE graph_template_id = ?
 					AND local_graph_template_item_id = ?',
 					[$item['sequence'], $graph_template_id, $item['id']]);
-			} elseif ($local_graph_id == 0) {
+			} elseif ($local_graph_id === 0) {
 				// Everything except the template
 				db_execute_prepared('UPDATE graph_templates_item
 					SET sequence = ?
@@ -984,12 +966,10 @@ function resequence_graphs(int $graph_template_id, int $local_graph_id = 0, bool
  * @param int  $graph_template_id The graph template id to retemplate
  * @param int  $local_graph_id    Optional local graph id
  * @param bool $sequence_only     Optional only perform a resequence on graphs that have a mismatch on graph items
- *
- * @return void
  */
 function retemplate_graphs(int $graph_template_id, int $local_graph_id = 0, bool $sequence_only = false) : void {
 	if (!$sequence_only || $local_graph_id > 0) {
-		if ($local_graph_id == 0) {
+		if ($local_graph_id === 0) {
 			$graphs = db_fetch_assoc_prepared('SELECT id
 				FROM graph_local
 				WHERE graph_template_id = ?',
@@ -1043,8 +1023,6 @@ function retemplate_graphs(int $graph_template_id, int $local_graph_id = 0, bool
  *                                '0' for no graph template.
  * @param bool $force             If true and the target graph template has more or less graph items than
  *                                the current graph, perform a deeper re-template activity, or a full repair.
- *
- * @return bool
  */
 function change_graph_template(int $local_graph_id, int $graph_template_id, bool $force = false) : bool {
 	global $struct_graph, $struct_graph_item;
@@ -1298,8 +1276,6 @@ function change_graph_template(int $local_graph_id, int $graph_template_id, bool
  * @param int  $graph_template_item_id The graph template item id from the template
  * @param bool $task_item_changed      Tells us if this is a new graph item or one that
  *                                     needs to be pushed to all graphs
- *
- * @return void
  */
 function update_graph_template_items(int $graph_template_id, int $graph_template_item_id, bool $task_item_changed) : void {
 	global $struct_graph_item;
@@ -1507,8 +1483,6 @@ function update_graph_template_items(int $graph_template_id, int $graph_template
  * @param int    $local_graph_id The id of the graph to be converted
  * @param string $graph_title    The graph title to use for the new graph template. the variable
  *                               <graph_title> will be substituted for the current graph title.
- *
- * @return void
  */
 function graph_to_graph_template(int $local_graph_id, string $graph_title) : void {
 	// create a new graph template entry
@@ -1559,8 +1533,6 @@ function graph_to_graph_template(int $local_graph_id, string $graph_title) : voi
  * @param int    $local_data_id     The id of the data source to be converted
  * @param string $data_source_title The data source title to use for the new data template. the variable
  *                                  <ds_title> will be substituted for the current data source title.
- *
- * @return void
  */
 function data_source_to_data_template(int $local_data_id, string $data_source_title) : void {
 	// create a new graph template entry
@@ -1641,8 +1613,6 @@ function data_source_to_data_template(int $local_data_id, string $data_source_ti
  * @param int   $graph_template_id The graph template the graph was created from
  * @param array $cache_array       The create cache (local_graph_id + local_data_id map)
  * @param mixed $db_conn           The connection to use or false for the default
- *
- * @return void
  */
 function graph_template_connect_task_items(int $graph_template_id, array $cache_array, mixed $db_conn = false) : void {
 	if (!isset($cache_array['local_graph_id'])) {
@@ -1673,9 +1643,7 @@ function graph_template_connect_task_items(int $graph_template_id, array $cache_
 		[$cache_array['local_graph_id']], true, $db_conn);
 
 	foreach ($graph_item_list as $row) {
-		if (!isset($new_graph_items[$row['local_graph_template_item_id']])) {
-			$new_graph_items[$row['local_graph_template_item_id']] = $row['id'];
-		}
+		$new_graph_items[$row['local_graph_template_item_id']] ??= $row['id'];
 	}
 
 	// new data_template_rrd ids for the created data sources, keyed by
@@ -1686,16 +1654,14 @@ function graph_template_connect_task_items(int $graph_template_id, array $cache_
 	if (cacti_sizeof($local_data_ids)) {
 		$rrd_item_list = db_fetch_assoc('SELECT id, local_data_template_rrd_id, local_data_id
 			FROM data_template_rrd
-			WHERE local_data_id IN (' . implode(', ', array_map('intval', $local_data_ids)) . ')
+			WHERE local_data_id IN (' . implode(', ', array_map(intval(...), $local_data_ids)) . ')
 			ORDER BY id',
 			true, $db_conn);
 
 		foreach ($rrd_item_list as $row) {
 			$key = $row['local_data_template_rrd_id'] . ':' . $row['local_data_id'];
 
-			if (!isset($new_rrd_items[$key])) {
-				$new_rrd_items[$key] = $row['id'];
-			}
+			$new_rrd_items[$key] ??= $row['id'];
 		}
 	}
 
@@ -2131,8 +2097,6 @@ function create_complete_graph_from_template(int $graph_template_id, int $host_i
  * $values['sg'][data_query_id][data_template_id]['data_template_item'][data_template_item_id][field_name] = $value  // data template item (w/ data query)
  *
  * @param array $previous_data_source The data source to compare to
- *
- * @return bool
  */
 function create_graph_custom_data_compatible(mixed $suggested_vals, array $previous_data_source) : bool {
 	$compatible = true;
@@ -2372,9 +2336,9 @@ function create_save_graph(int $host_id, string $form_type, int $form_id1, array
 	$snmp_query_array  = [];
 	$snmp_index_array  = [];
 
-	if ($form_type == 'cg') {
+	if ($form_type === 'cg') {
 		$graph_template_id = $form_id1;
-	} elseif ($form_type == 'sg') {
+	} elseif ($form_type === 'sg') {
 		foreach ($form_array2 as $form_id2 => $form_array3) {
 			// ================= input validation =================
 			input_validate_input_number($form_id2, 'form_id2');
@@ -2393,7 +2357,7 @@ function create_save_graph(int $host_id, string $form_type, int $form_id1, array
 			[$snmp_query_array['snmp_query_graph_id']]);
 	}
 
-	if ($form_type == 'cg') {
+	if ($form_type === 'cg') {
 		$snmp_query_array = [];
 
 		if (isset($values['cg'][$graph_template_id])) {
@@ -2438,7 +2402,7 @@ function create_save_graph(int $host_id, string $form_type, int $form_id1, array
 
 			debug_log_insert('new_graphs', __esc('Graph Not created for %s due to bad data', $name));
 		}
-	} elseif ($form_type == 'sg') {
+	} elseif ($form_type === 'sg') {
 		foreach ($snmp_index_array as $snmp_index => $true) {
 			$snmp_query_array['snmp_index'] = decode_data_query_index($snmp_index, $snmp_query_array['snmp_query_id'], $host_id);
 

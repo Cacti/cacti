@@ -56,8 +56,6 @@ function reports_unserialize_selected_items(mixed $items) : array|false {
  *
  * @param int    $_id    Id of the report
  * @param string $_title Title of the new report
- *
- * @return void
  */
 function duplicate_reports(int $_id, string $_title) : void {
 	global $fields_reports_edit;
@@ -483,7 +481,7 @@ function utime_add(int $timestamp, int $yr = 0, int $mon = 0,
 	int $day = 0, int $hr = 0, int $min = 0, int $sec = 0) : int {
 	$dt = localtime($timestamp, true);
 
-	$unixnewtime = mktime(
+	return mktime(
 		$dt['tm_hour'] + $hr,
 		$dt['tm_min'] + $min,
 		$dt['tm_sec'] + $sec,
@@ -491,8 +489,6 @@ function utime_add(int $timestamp, int $yr = 0, int $mon = 0,
 		$dt['tm_mday'] + $day,
 		$dt['tm_year'] + 1900 + $yr
 	);
-
-	return $unixnewtime;
 }
 
 /**
@@ -502,8 +498,6 @@ function utime_add(int $timestamp, int $yr = 0, int $mon = 0,
  * @param bool   $output  Whether to output the log line to the browser using pring() or not
  * @param string $environ Tell's from where the script was called from
  * @param int    $level   The logging verbosity to use
- *
- * @return void
  */
 function reports_log(string $string, bool $output = false, string $environ = 'REPORTS', int $level = POLLER_VERBOSITY_NONE) : void {
 	// Define REPORTS_DEBUG if not already set
@@ -801,8 +795,6 @@ function reports_load_format_file(string $format_file, mixed &$output, bool &$re
  * @param int    $branch_id      The branch id
  * @param int    $effective_user The user id
  * @param string $search_key     The search key
- *
- * @return int
  */
 function reports_tree_has_graphs(int $tree_id,int  $branch_id,int  $effective_user,string $search_key) : int {
 	include_once(CACTI_PATH_LIBRARY . '/html_tree.php');
@@ -941,8 +933,6 @@ function reports_generate_history_html(int $history_id, int $output = REPORTS_OU
  * @param int $history_id The id of the reports_log row to remove
  * @param int $report_id  Unused, kept for call compatibility. The report is
  *                        always resolved from the history row.
- *
- * @return void
  */
 function reports_remove_history(int $history_id, int $report_id = 0) : void {
 	$history = db_fetch_row_prepared('SELECT source, source_id
@@ -1376,7 +1366,7 @@ function reports_expand_device(array &$report, array $item, int $device_id, int 
 
 		if (cacti_sizeof($outgraphs)) {
 			// let's sort the graphs naturally
-			usort($outgraphs, 'necturally_sort_graphs');
+			usort($outgraphs, necturally_sort_graphs(...));
 
 			// start graph display
 			if ($title != '') {
@@ -1686,7 +1676,7 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 
 							if (cacti_sizeof($outgraphs)) {
 								// let's sort the graphs naturally
-								usort($outgraphs, 'necturally_sort_graphs');
+								usort($outgraphs, necturally_sort_graphs(...));
 
 								// start graph display
 								if ($title != '') {
@@ -1787,7 +1777,7 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 									}
 
 									// let's sort the graphs naturally
-									usort($graphs, 'necturally_sort_graphs');
+									usort($graphs, necturally_sort_graphs(...));
 
 									foreach ($graphs as $graph) {
 										$snmp_index_to_graph[$graph['snmp_index']][$graph['local_graph_id']] = $graph['title_cache'];
@@ -1896,8 +1886,6 @@ function necturally_sort_graphs(mixed $a, mixed $b) : int {
  * @param int    $output    Type of output
  * @param bool   $format_ok Use css styling
  * @param string $theme     The output format to use
- *
- * @return string
  */
 function reports_graph_area(array $graphs, array &$report, array $item, array $timespan, int $output, bool $format_ok, string $theme = 'modern') : string {
 	global $alignment;
@@ -1909,7 +1897,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 		foreach ($graphs as $graph) {
 			$item['local_graph_id'] = $graph['local_graph_id'];
 
-			if ($column == 0) {
+			if ($column === 0) {
 				$outstr .= "\t\t<tr class='image_row'>" . PHP_EOL;
 
 				if ($format_ok) {
@@ -1940,7 +1928,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 				}
 			}
 
-			if ($column == 0) {
+			if ($column === 0) {
 				$outstr .= "\t\t\t\t\t</tr>" . PHP_EOL;
 				$outstr .= "\t\t\t\t</table>" . PHP_EOL;
 				$outstr .= "\t\t\t</td>" . PHP_EOL;
@@ -1969,7 +1957,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 function png2jpeg(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also
@@ -2010,7 +1998,7 @@ function png2jpeg(string $png_data) : string {
 function png2gif(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also
@@ -2157,7 +2145,7 @@ function reports_graphs_action_prepare(array $save) : mixed {
  * @return string $action
  */
 function reports_graphs_action_execute(string $action) : string {
-	if ($action == 'reports') { // report
+	if ($action === 'reports') { // report
 		$message = '';
 
 		// loop through each of the graph_items selected on the previous page for skipped items
@@ -2266,8 +2254,6 @@ function reports_graphs_action_execute(string $action) : string {
  * @param string $oput_text   The text output if any
  * @param array  $attachments The attachments required to reproduce the report
  * @param mixed  $headers     Any report specific Email headers
- *
- * @return void
  */
 function reports_log_and_notify(int $id, int $start_time, string $report_type, string $source, int $source_id, string $subject,
 	mixed &$raw_data, string &$oput_raw, string &$oput_html, string &$oput_text, array $attachments = [], mixed $headers = false) : void {
@@ -2545,7 +2531,7 @@ function get_notification_emails(int $id = 0, string $recipient = 'to') : string
 	}
 
 	if ($id > 0) {
-		if ($recipient == 'to') {
+		if ($recipient === 'to') {
 			return trim(db_fetch_cell_prepared('SELECT emails
 				FROM plugin_notification_lists
 				WHERE id = ?',

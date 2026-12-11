@@ -37,8 +37,6 @@ if (!defined('CACTI_PATH_LOG')) {
  *
  * @param array    $schema SQL statements that create and fill the tables.
  * @param callable $body   Receives the connection.
- *
- * @return void
  */
 function automation_changed_paths_database(array $schema, callable $body) : void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;

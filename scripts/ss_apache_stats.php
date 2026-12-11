@@ -11,7 +11,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	print call_user_func_array('ss_apache_stats', $_SERVER['argv']);
+	print call_user_func_array(ss_apache_stats(...), $_SERVER['argv']);
 }
 
 function ss_apache_stats(string $host = '', string $section = 'all') : mixed {
@@ -48,33 +48,33 @@ function ss_apache_stats(string $host = '', string $section = 'all') : mixed {
 
 		switch ($line[0]) {
 			case 'Total Accesses':
-				if (($section == 'hits') || ($section == 'all')) {
+				if (($section === 'hits') || ($section === 'all')) {
 					$output .= $variables[0] . ':' . trim($line[1]) . ' ';
 				}
 
 				break;
 			case 'Total kBytes':
-				if (($section == 'kbytes') || ($section == 'all')) {
+				if (($section === 'kbytes') || ($section === 'all')) {
 					$output .= $variables[1] . ':' . trim($line[1]) . ' ';
 				}
 
 				break;
 			case 'BusyServers':
 			case 'BusyWorkers':
-				if (($section == 'workers') || ($section == 'all')) {
+				if (($section === 'workers') || ($section === 'all')) {
 					$output .= $variables[2] . ':' . trim($line[1]) . ' ';
 				}
 
 				break;
 			case 'IdleServers':
 			case 'IdleWorkers':
-				if (($section == 'workers') || ($section == 'all')) {
+				if (($section === 'workers') || ($section === 'all')) {
 					$output .= $variables[3] . ':' . trim($line[1]) . ' ';
 				}
 
 				break;
 			case 'CPULoad':
-				if (($section == 'cpuload') || ($section == 'all')) {
+				if (($section === 'cpuload') || ($section === 'all')) {
 					$output .= $variables[4] . ':' . trim($line[1]) . ' ';
 				}
 
@@ -99,7 +99,7 @@ function ss_apache_stats(string $host = '', string $section = 'all') : mixed {
 		}
 	}
 
-	if (($section == 'threads') || ($section == 'all')) {
+	if (($section === 'threads') || ($section === 'all')) {
 		foreach ($threads as $type => $num_threads) {
 			$output .= 'thread' . $type . ':' . $num_threads . ' ';
 		}

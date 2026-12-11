@@ -143,7 +143,7 @@ $rrd_updates = -1;
 ini_set('max_execution_time', '0');
 boost_memory_limit();
 
-$boost_debug = read_config_option('boost_debug_enabled') == 'on' ? true : false;
+$boost_debug = read_config_option('boost_debug_enabled') == 'on';
 $boost_log   = read_config_option('path_boost_log');
 $cacti_log   = read_config_option('path_cactilog');
 
@@ -1570,7 +1570,7 @@ function boost_process_local_data_ids(int $last_id, int $child, mixed $rrdtool_p
  */
 function boost_defer_failed_data_sources(array $local_data_ids, int $child) : bool {
 	// chunked: long IN() lists have crashed some MariaDB/MySQL releases
-	foreach (array_chunk(array_map('intval', array_values($local_data_ids)), 500) as $chunk) {
+	foreach (array_chunk(array_map(intval(...), array_values($local_data_ids)), 500) as $chunk) {
 		$parked = db_execute_prepared('UPDATE poller_output_boost_local_data_ids
 			SET process_handler = 0
 			WHERE process_handler = ?
@@ -1884,8 +1884,6 @@ function boost_purge_cached_png_files(bool $forcerun) : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -1895,8 +1893,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

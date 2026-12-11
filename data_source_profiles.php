@@ -244,13 +244,13 @@ function profile_import_execute(mixed $json_data) : array {
 
 			if (!cacti_sizeof($data['cfs'])) {
 				$error                  = true;
-				$debug_data['errors'][] = __('The Data Source Profile export %s did not include any CFs!', $data['name']);
+				$debug_data['errors'][] = __esc('The Data Source Profile export %s did not include any CFs!', $data['name']);
 				$perror                 = true;
 			}
 
 			if (!cacti_sizeof($data['rras'])) {
 				$error                  = true;
-				$debug_data['errors'][] = __('The Data Source Profile export %s did not include any RRAs!', $data['name']);
+				$debug_data['errors'][] = __esc('The Data Source Profile export %s did not include any RRAs!', $data['name']);
 				$perror                 = true;
 			}
 
@@ -298,7 +298,7 @@ function profile_import_execute(mixed $json_data) : array {
 			// next do the removal of non-found cfs
 			db_execute_prepared('DELETE FROM data_source_profiles_cf
 				WHERE data_source_profile_id = ?
-				AND consolidation_function_id NOT IN (' . implode(',', array_map('intval', array_values($data['cfs']))) . ')',
+				AND consolidation_function_id NOT IN (' . implode(',', array_map(intval(...), array_values($data['cfs']))) . ')',
 				[$data_source_profile_id]);
 
 			/**
@@ -370,7 +370,7 @@ function profile_validate_import_columns(string $table, array &$data, array &$de
 	if (cacti_sizeof($data)) {
 		foreach ($data as $column => $cdata) {
 			if (!db_column_exists($table, $column) && !in_array($column, $exclude, true)) {
-				$debug_data['errors'][] = __('Template column \'' . $column . '\' is not valid column.');
+				$debug_data['errors'][] = __('Template column \'' . html_escape($column) . '\' is not valid column.');
 
 				cacti_log('Template column \'' . $column . '\' is not valid column.', false, 'AUTOM8');
 
@@ -604,7 +604,7 @@ function form_save() : void {
 
 						db_execute_prepared('DELETE FROM data_source_profiles_cf
 							WHERE data_source_profile_id = ?
-							AND consolidation_function_id NOT IN (' . implode(',', array_map('intval', $cfs)) . ')', [$profile_id]);
+							AND consolidation_function_id NOT IN (' . implode(',', array_map(intval(...), $cfs)) . ')', [$profile_id]);
 					}
 
 					// Validate consolidation functions
@@ -1002,7 +1002,7 @@ function item_edit() : void {
 
 	draw_edit_form([
 		'config' => ['no_form_tag' => true],
-		'fields' => inject_form_variables($fields_profile_rra_edit, (isset($rra) ? $rra : []))
+		'fields' => inject_form_variables($fields_profile_rra_edit, ($rra ?? []))
 		]
 	);
 
@@ -1262,7 +1262,7 @@ function get_size(int $id, string $type, string $cfs = '', int $rows = 1) : stri
 	$dsheader = 300;
 	$row      = 8;
 
-	if ($type == 'profile') {
+	if ($type === 'profile') {
 		if (empty($cfs)) {
 			$cfs  = db_fetch_cell_prepared('SELECT COUNT(*)
 				FROM data_source_profiles_cf

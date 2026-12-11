@@ -169,8 +169,8 @@ if ($report_id === false) {
 					$from['name']  = $from_name;
 				}
 
-				$to_emails  = array_map('trim', explode(',', $report['email']));
-				$bcc_emails = array_map('trim', explode(',', $report['bcc']));
+				$to_emails  = array_map(trim(...), explode(',', $report['email']));
+				$bcc_emails = array_map(trim(...), explode(',', $report['bcc']));
 
 				if (isset($report['reply_to'])) {
 					$reply_to = $report['reply_to'];
@@ -257,8 +257,6 @@ exit(0);
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo the signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	switch ($signo) {

@@ -24,11 +24,6 @@
 
 /** update_replication_crc - update hash stored in settings table to inform
  * remote pollers to replicate tables
- *
- * @param int    $poller_id
- * @param string $variable
- *
- * @return void
  */
 function update_replication_crc(int $poller_id, string $variable) : void {
 	$hash = hash('ripemd160', date('Y-m-d H:i:s') . random_int(0, mt_getrandmax()) . $poller_id);
@@ -201,14 +196,12 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 	// callers that already know the poller_id (via an explicit argument, or a
 	// 'poller_id' key on an array $data_source they joined against host themselves)
 	// can skip this per-row lookup entirely
-	if ($poller_id === null) {
-		$poller_id = $data_source['poller_id'] ?? db_fetch_cell_prepared('SELECT poller_id
-			FROM host AS h
-			INNER JOIN data_local AS dl
-			ON h.id = dl.host_id
-			WHERE dl.id = ?',
-			[$data_source['id']]);
-	}
+	$poller_id ??= $data_source['poller_id'] ?? db_fetch_cell_prepared('SELECT poller_id
+		FROM host AS h
+		INNER JOIN data_local AS dl
+		ON h.id = dl.host_id
+		WHERE dl.id = ?',
+		[$data_source['id']]);
 
 	$data_input = db_fetch_row_prepared('SELECT ' . SQL_NO_CACHE . '
 		di.id, di.type_id, dtd.id AS data_template_data_id,
@@ -649,8 +642,6 @@ function push_out_data_input_method(int $data_input_id) : void {
  * @param array $local_data_ids Either a scalar (all ids) or an array of data source to act on
  * @param array $poller_items   The new items for poller cache
  * @param int   $poller_id      The poller_id of the buffer
- *
- * @return void
  */
 function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$poller_items, int $poller_id = 1) : void {
 	$ids    = '';
@@ -742,7 +733,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 				continue;
 			}
 
-			if ($buf_count == 0) {
+			if ($buf_count === 0) {
 				$delim = ' ';
 			} else {
 				$delim = ', ';
@@ -895,8 +886,6 @@ function push_out_host_field_column(array $template_field) : string {
  * @param int $local_data_id    The id of a single data source, if any
  * @param int $data_template_id The id of data template
  *                              works on table data_input_data and poller cache
- *
- * @return void
  */
 function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_id = 0) : void {
 	include_once(CACTI_PATH_LIBRARY . '/api_data_source.php');
@@ -962,12 +951,10 @@ function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_
 	if (cacti_sizeof($data_sources)) {
 		foreach ($data_sources as $data_source) {
 			// set the host information
-			if (!isset($hosts[$data_source['host_id']])) {
-				$hosts[$data_source['host_id']] = db_fetch_row_prepared('SELECT *
+			$hosts[$data_source['host_id']] ??= db_fetch_row_prepared('SELECT *
 					FROM host
 					WHERE id = ?',
-					[$data_source['host_id']]);
-			}
+				[$data_source['host_id']]);
 			$host = $hosts[$data_source['host_id']];
 
 			/**
@@ -1462,16 +1449,12 @@ function utilities_mysql_variable_status(array $cap, string $database, ?string $
  * @return string the HTML glyph for the status
  */
 function utilities_mysql_capability_cell(string $status) : string {
-	switch ($status) {
-		case 'removed':
-			return "<span class='deviceDown' title='" . __esc('Removed') . "'>R</span>";
-		case 'deprecated':
-			return "<span class='deviceRecovering' title='" . __esc('Deprecated') . "'>D</span>";
-		case 'na':
-			return "<span title='" . __esc('Not applicable to this engine') . "'>" . __('N/A') . '</span>';
-		default:
-			return "<i class='ti ti-check deviceUp' title='" . __esc('Supported') . "'></i>";
-	}
+	return match ($status) {
+		'removed'    => "<span class='deviceDown' title='" . __esc('Removed') . "'>R</span>",
+		'deprecated' => "<span class='deviceRecovering' title='" . __esc('Deprecated') . "'>D</span>",
+		'na'         => "<span title='" . __esc('Not applicable to this engine') . "'>" . __('N/A') . '</span>',
+		default      => "<i class='ti ti-check deviceUp' title='" . __esc('Supported') . "'></i>",
+	};
 }
 
 /**
@@ -1480,8 +1463,6 @@ function utilities_mysql_capability_cell(string $status) : string {
  * listed with its support status (supported, deprecated, removed or N/A) across
  * the common MariaDB and MySQL releases.  Hovering a variable name shows a hint
  * describing the feature and its available settings.
- *
- * @return void
  */
 function utilities_get_mysql_capabilities() : void {
 	$mysql_info = get_mysql_info(POLLER_ID);
@@ -2203,9 +2184,8 @@ function utilities_php_modules() : string {
 	$php_info = preg_replace('/(\<a name.*\>)([^<>]*)(\<\/a\>)/U', '$2', (string) $php_info);
 	$php_info = preg_replace('/\<img.*\>/U', '', (string) $php_info);
 	$php_info = preg_replace('/\<div[^<>]*\>\<\/div\>/U', '', (string) $php_info);
-	$php_info = preg_replace('/\<\/?address\>/', '', (string) $php_info);
 
-	return $php_info;
+	return preg_replace('/\<\/?address\>/', '', (string) $php_info);
 }
 
 function memory_bytes(mixed $val) : mixed {
@@ -2382,7 +2362,7 @@ function utility_php_verify_extensions(mixed &$extensions, string $source) : voi
 		}
 	}
 
-	uksort($extensions, 'utility_php_sort_extensions');
+	uksort($extensions, utility_php_sort_extensions(...));
 
 	foreach ($extensions as $name=>$extension) {
 		if (extension_loaded($name)) {
@@ -2582,8 +2562,6 @@ function utility_php_set_installed(array &$extensions) : void {
  * @param string $class      The class of object as above
  * @param mixed  $object_ids The ids for the object class
  * @param bool   $diff       Load the objects into the diff array
- *
- * @return void
  */
 function object_cache_get_totals(string $class, mixed $object_ids, bool $diff = false) : void {
 	global $object_totals, $object_totals_diff;
@@ -3044,11 +3022,11 @@ function object_cache_get_totals(string $class, mixed $object_ids, bool $diff = 
 function object_cache_update_totals(string $direction) : bool {
 	global $object_totals, $object_totals_diff;
 
-	if ($direction == 'add') {
+	if ($direction === 'add') {
 		$operator = '+';
-	} elseif ($direction == 'delete') {
+	} elseif ($direction === 'delete') {
 		$operator = '-';
-	} elseif ($direction != 'diff') {
+	} elseif ($direction !== 'diff') {
 		cacti_log("WARNING: Object cache direction $direction not known", false, 'WEBUI');
 
 		return false;

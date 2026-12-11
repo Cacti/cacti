@@ -110,7 +110,7 @@ function boost_array_orderby() : array {
 
 	$args[] = &$data;
 
-	call_user_func_array('array_multisort', $args);
+	call_user_func_array(array_multisort(...), $args);
 
 	return array_pop($args);
 }
@@ -182,8 +182,6 @@ function boost_get_total_rows() : int {
  * @param int    $linenum  The line number where the error was raised.
  * @param array  $vars     An array of variables that existed in the
  *                         scope the error was triggered in.
- *
- * @return bool
  */
 function boost_error_handler(int $errno, string $errmsg, string $filename, int $linenum, array $vars = []) : bool {
 	if (read_config_option('log_verbosity') >= POLLER_VERBOSITY_DEBUG) {
@@ -1172,8 +1170,6 @@ function boost_prep_graph_array(array $graph_data_array) : array {
  * @param int         $rra_id         The RRA (Round Robin Archive) ID.
  *
  * @throws Exception If the cache directory is not writable, does not exist, or is not set.
- *
- * @return void
  */
 function boost_graph_set_file(string|null &$output, int $local_graph_id, int|null $rra_id) : void {
 	global $graph_data_array;
@@ -1412,7 +1408,7 @@ function boost_get_arch_table_names(mixed $latest_table = '') : mixed {
 		);
 
 		if (is_array($tableNames)) {
-			$tableNames = array_filter($tableNames, 'boost_is_valid_archive_table');
+			$tableNames = array_filter($tableNames, boost_is_valid_archive_table(...));
 		} else {
 			$tableNames = [];
 		}
@@ -1476,8 +1472,6 @@ function boost_archive_table_readable(string $table) : bool {
  *
  * @param int   $local_data_id - The local data id to update.
  * @param mixed $rrdtool_pipe  - An array for the RRDtool process object
- *
- * @return int
  */
 function boost_process_poller_output(int $local_data_id, mixed $rrdtool_pipe = []) : int {
 	global $database_default, $boost_sock, $boost_timeout, $get_memory, $memory_used, $archive_table;
@@ -2292,13 +2286,11 @@ function boost_get_stream_rrd_metadata(array $local_data_ids) : array|false {
 	foreach ($rows as $row) {
 		$local_data_id = (int) $row['local_data_id'];
 
-		if (!isset($build[$local_data_id])) {
-			$build[$local_data_id] = [
-				'path'   => (string) $row['data_source_path'],
-				'names'  => [],
-				'unused' => []
-			];
-		}
+		$build[$local_data_id] ??= [
+			'path'   => (string) $row['data_source_path'],
+			'names'  => [],
+			'unused' => []
+		];
 
 		if ((int) $row['unused'] === 1) {
 			$build[$local_data_id]['unused'][$row['data_source_name']] = $row['data_source_name'];
@@ -2635,7 +2627,7 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 	}
 
 	if ($valid_entry) {
-		if ($rrd_update_template != '') {
+		if ($rrd_update_template !== '') {
 			boost_debug("update $rrd_path $update_options --template $rrd_update_template $rrd_update_values");
 
 			$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
@@ -2668,8 +2660,6 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 
 /**
  * Adjusts the PHP memory limit based on the configuration option 'boost_poller_mem_limit'.
- *
- * @return void
  */
 function boost_memory_limit() : void {
 	$memory_limit = read_config_option('boost_poller_mem_limit');
@@ -2700,8 +2690,6 @@ function boost_memory_limit() : void {
  * - `path_boost_log`: Path to the Boost log file.
  * - `boost_debug_enabled`: Enables or disables Boost debugging.
  * - `path_php_binary`: Path to the PHP binary.
- *
- * @return void
  */
 function boost_poller_bottom() : void {
 	if (read_config_option('boost_rrd_update_enable') == 'on') {
@@ -2714,7 +2702,7 @@ function boost_poller_bottom() : void {
 		boost_update_snmp_statistics();
 
 		$boost_log     = read_config_option('path_boost_log');
-		$boost_debug   = read_config_option('boost_debug_enabled') == 'on' ? true : false;
+		$boost_debug   = read_config_option('boost_debug_enabled') == 'on';
 		$boost_logdir  = dirname($boost_log);
 
 		if ($boost_debug && $boost_log != '') {
@@ -2758,8 +2746,6 @@ function boost_poller_bottom() : void {
  * It calculates various statistics such as the total number of records,
  * average row length, and maximum record length. The gathered data is then
  * stored in the MIB cache for SNMP monitoring.
- *
- * @return void
  */
 function boost_update_snmp_statistics() : void {
 	$mc = new MibCache('CACTI-BOOST-MIB');
@@ -2826,8 +2812,6 @@ function boost_update_snmp_statistics() : void {
  * Logs debug messages to the output or a log file based on the debug settings.
  *
  * @param string $string The message to be logged as a debug message.
- *
- * @return void
  */
 function boost_debug(string $string) : void {
 	global $debug, $boost_log, $boost_debug, $child;

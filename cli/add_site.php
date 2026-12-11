@@ -223,8 +223,6 @@ if (cacti_sizeof($parms)) {
 /**
  * Add a new site, or update and existing one
  * Returns the id of the site added
- *
- * @return int
  */
 function addSite() : int {
 	global $quiet, $siteName, $siteAddr1, $siteAddr2, $siteCity, $siteState, $siteZip, $siteCountry, $siteTimezone, $siteLatitude, $siteLongitude, $siteAltname, $geocodeAddress, $siteNotes, $replaceSites;
@@ -397,9 +395,6 @@ function mapDevices(int $siteId, bool $doMap) : void {
 /**
  * doDeviceMap(): updates the host.site_id entry
  *
- * @param int $deviceId
- * @param int $siteId
- *
  * @return bool - true if successful
  */
 function doDeviceMap(int $deviceId, int $siteId) : bool {
@@ -418,12 +413,6 @@ function doDeviceMap(int $deviceId, int $siteId) : bool {
  * geocodeAddress(): Use Google Geocode API to turn addresses into GPS coordinates
  *
  * Requires an API key, which must be provided with the --geocode-api-key parameter
- *
- * @param string $siteAddr1
- * @param string $siteAddr2
- * @param string $siteCity
- * @param string $siteZip
- * @param string $siteCountry
  *
  * @return array - The geocodeAddress location
  */
@@ -580,8 +569,6 @@ function fetchCurl(string $url) : string|false {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -590,8 +577,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	global $log;

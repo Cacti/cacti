@@ -69,8 +69,6 @@ if (POLLER_ID > 1) {
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo - the signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler($signo) : void {
 	global $network_id, $thread, $master, $poller_id;
@@ -150,7 +148,7 @@ $network_id   = 0;
 $poller_id    = POLLER_ID;
 $thread       = 0;
 $master       = false;
-$serial_scans = read_config_option('automation_serial_scans') == 'on' ? true : false;
+$serial_scans = read_config_option('automation_serial_scans') == 'on';
 
 global $debug, $poller_id, $network_id, $thread, $master, $dryrun;
 
@@ -1019,8 +1017,6 @@ function discoverDevices(int $network_id, int $thread) : bool {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -1029,8 +1025,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();
@@ -1233,9 +1227,9 @@ function reportNetworkStatus(int $network_id, array $old_devices) : bool {
 
 			foreach ($new_devices as $device) {
 				$id        = $device['ip'];
-				$html_line = '<tr><td>' . $device['hostname'] .
-					'</td><td>' . $device['ip'] .
-					'</td><td>' . (empty($device['sysName']) ? '<i><u>None</u></i>' : $device['sysName']) .
+				$html_line = '<tr><td>' . html_escape($device['hostname']) .
+					'</td><td>' . html_escape($device['ip']) .
+					'</td><td>' . (empty($device['sysName']) ? '<i><u>None</u></i>' : html_escape($device['sysName'])) .
 					'</td><td>' . ($device['snmp'] ? $font_up : $font_down) .
 					'</td><td>' . ($device['up'] ? $font_up : $font_down) .
 					'</td></tr>';
@@ -1272,9 +1266,9 @@ function reportNetworkStatus(int $network_id, array $old_devices) : bool {
 				[$network_id]);
 
 			$subject = 'Discovery of ' . $network['name'] . ' (' . $network['subnet_range'] . ') - ' . $status;
-			$output  = '<h1>Discovery of ' . $network['name'] . '</h1><hr><br>' .
+			$output  = '<h1>Discovery of ' . html_escape($network['name']) . '</h1><hr><br>' .
 				'<h2>Summary</h2><table>' .
-				'<tr><td>Network:</td><td>' . $network['subnet_range'] . '</td></tr>' .
+				'<tr><td>Network:</td><td>' . html_escape($network['subnet_range']) . '</td></tr>' .
 				'<tr><td>Started:</td><td>' . $network['last_started'] . '</td></tr>' .
 				'<tr><td>Duration:</td><td>' . intval($network['last_runtime']) . '</td></tr>' .
 				'<tr><td>Existing:</td><td>' . $count_exist . ' devices</td></tr>' .
@@ -1323,7 +1317,7 @@ function reportNetworkStatus(int $network_id, array $old_devices) : bool {
 function populateDeviceIndex(array &$ids, bool $is_new, array $devices) : void {
 	$field = ($is_new ? 'new' : 'old');
 
-	foreach ($devices as $index => $device) {
+	foreach ($devices as $device) {
 		$id = $device['ip'];
 
 		if (!isset($ids[$id])) {

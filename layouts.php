@@ -58,8 +58,6 @@ switch (get_nfilter_request_var('action')) {
 /**
  * Apply a bulk action (Delete, Make Global, Make Local) to the layouts selected
  * on the management list, showing the standard confirmation first.
- *
- * @return void
  */
 function layouts_form_actions() : void {
 	global $actions;
@@ -76,7 +74,7 @@ function layouts_form_actions() : void {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
-			$selected_items = array_values(array_map('intval', $selected_items));
+			$selected_items = array_values(array_map(intval(...), $selected_items));
 
 			switch (get_nfilter_request_var('drp_action')) {
 				case '1': // delete
@@ -154,8 +152,6 @@ function layouts_form_actions() : void {
  * Render the Layouts management list with the standard preset filter bar and a
  * checkbox-driven actions dropdown. Administrators holding the Settings/Utilities
  * realm manage every user's layouts; other users manage only their own.
- *
- * @return void
  */
 function layouts_manage() : void {
 	global $actions;
@@ -180,7 +176,7 @@ function layouts_manage() : void {
 	}
 
 	if (!$is_admin) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ul.user_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ul.user_id = ?';
 		$sql_params[] = $user_id;
 	}
 
@@ -247,7 +243,7 @@ function layouts_manage() : void {
 			$summary  = $document !== false ? filter_layouts_document_url($document) : '';
 
 			if ($summary != '') {
-				$sep      = (strpos($summary, '?') !== false) ? '&' : '?';
+				$sep      = (str_contains($summary, '?')) ? '&' : '?';
 				$edit_url = $summary . $sep . 'filter_layout=' . $layout['id'];
 			} else {
 				$edit_url = '';
@@ -284,8 +280,6 @@ function layouts_manage() : void {
  * raw basename when the page is not registered.
  *
  * @param string $page The stored page basename.
- *
- * @return string
  */
 function layouts_page_name(string $page) : string {
 	global $navigation;

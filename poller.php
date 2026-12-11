@@ -232,7 +232,7 @@ $poller_interval = intval(read_config_option('poller_interval'));
 $poller_lastrun  = intval(read_config_option('poller_lastrun_' . $poller_id));
 
 // is boost enabled
-$boost_enabled   = read_config_option('boost_rrd_update_enable') == 'on' ? true : false;
+$boost_enabled   = read_config_option('boost_rrd_update_enable') == 'on';
 
 // check the last time a mibs run was executed
 $poller_mibsrun  = read_config_option('poller_mibsrun_' . $poller_id);
@@ -1185,7 +1185,7 @@ function host_status_cache_check() : void {
 }
 
 function bad_index_check(bool $mibs) : void {
-	if ($mibs == true) {
+	if ($mibs === true) {
 		$bad_index_devices = db_fetch_cell('SELECT GROUP_CONCAT(DISTINCT dl.host_id)
 			FROM data_local dl
 			LEFT JOIN data_template_data dtd
@@ -1264,14 +1264,14 @@ function poller_replicate_check() : void {
 		$sync_interval = 7200;
 	}
 
-	$pollers = db_fetch_assoc("SELECT id
+	$pollers = db_fetch_assoc_prepared("SELECT id
 		FROM poller
 		WHERE id > 1
 		AND dbhost NOT IN ('localhost', '127.0.0.1', '')
 		AND disabled = ''
 		AND sync_interval != 0
 		AND (last_sync = '0000-00-00 00:00:00' OR requires_sync = 'on'
-		OR (UNIX_TIMESTAMP()-UNIX_TIMESTAMP(last_sync) >= IFNULL(sync_interval, $sync_interval)))");
+		OR (UNIX_TIMESTAMP()-UNIX_TIMESTAMP(last_sync) >= IFNULL(sync_interval, ?)))", [$sync_interval]);
 
 	if (cacti_sizeof($pollers)) {
 		foreach ($pollers as $poller) {
@@ -1342,11 +1342,11 @@ function log_cacti_stats(float $loop_start, string $method, int $concurrent_proc
 		WHERE h.poller_id = ?',
 		[$poller_id]);
 
-	if ($hosts_per_process == -1) {
+	if ($hosts_per_process === -1) {
 		$hosts_per_process = 0;
 	}
 
-	if ($num_hosts == -1) {
+	if ($num_hosts === -1) {
 		$num_hosts = 0;
 	}
 
@@ -1600,8 +1600,6 @@ function spikekill_poller_bottom() : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -1610,8 +1608,6 @@ function display_version() : void {
 
 /**
  * display_help - displays useful help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

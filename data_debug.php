@@ -911,7 +911,7 @@ function debug_icon_valid_result(mixed $result) : string {
 	}
 
 	if (is_array($result)) {
-		foreach ($result as $variable => $value) {
+		foreach ($result as $value) {
 			if (!prepare_validate_result($value)) {
 				return '<i class="ti ti-x" style="color:red"></i>';
 			}

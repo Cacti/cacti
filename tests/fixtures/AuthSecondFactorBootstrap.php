@@ -37,6 +37,8 @@ namespace {
 	$pdo                       = new PDO('sqlite:' . ($argv[2] ?? ':memory:'), null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 	$pdo->exec('CREATE TABLE IF NOT EXISTS user_auth(id INTEGER PRIMARY KEY, username TEXT, realm INTEGER, tfa_enabled TEXT, tfa_secret TEXT, login_opts INTEGER, enabled TEXT, lastfail INTEGER, failed_attempts INTEGER, locked TEXT, password TEXT)');
 	$pdo->exec('CREATE TABLE IF NOT EXISTS user_log(username TEXT, user_id INTEGER, result INTEGER, ip TEXT, time TEXT)');
+	$pdo->exec('CREATE TABLE IF NOT EXISTS user_auth_group(id INTEGER PRIMARY KEY, enabled TEXT, login_opts INTEGER)');
+	$pdo->exec('CREATE TABLE IF NOT EXISTS user_auth_group_members(group_id INTEGER, user_id INTEGER)');
 
 	// Inside the one-minute unlock window, but never equal to a fresh time().
 	$lastfail_before = str_contains($mode,'expired') ? time() - 120 : time() - 30;
@@ -47,7 +49,13 @@ namespace {
 
 	if ($mode !== 'missing' && !$existing->fetchColumn()) {
 		$statement = $pdo->prepare('INSERT INTO user_auth VALUES (?,?,?,?,?,?,?,?,?,?,?)');
-		$statement->execute([$user_id, 'fixture' . $user_id, $realm, 'on', 'fixture', 1, 'on', $lastfail_before, isset($argv[2]) ? 0 : 1, str_contains($mode,'locked') || str_contains($mode,'expired') ? 'on' : '', '']);
+		$statement->execute([$user_id, 'fixture' . $user_id, $realm, $mode === 'group-tfa-off' ? '' : 'on', 'fixture', 1, 'on', $lastfail_before, isset($argv[2]) ? 0 : 1, str_contains($mode,'locked') || str_contains($mode,'expired') ? 'on' : '', '']);
+	}
+
+	// An enabled User Group whose Login Option (3) differs from the user's own (1)
+	if (str_starts_with($mode, 'group')) {
+		$pdo->exec("INSERT INTO user_auth_group VALUES (1, 'on', 3)");
+		$pdo->prepare('INSERT INTO user_auth_group_members VALUES (1, ?)')->execute([$user_id]);
 	}
 	$_SESSION                   = [SESS_USER_ID=>$user_id];
 	$_COOKIE                    = [];
@@ -57,6 +65,7 @@ namespace {
 		return $GLOBALS['mode'] !== 'tokenless';
 	}
 	cacti_fixture_source_function($root . '/include/csrf.php', 'csrf_require_post', '');
+	cacti_fixture_source_function($root . '/lib/auth.php', 'auth_apply_group_login_opts', '');
 
 	function db_fetch_row_prepared($sql, $params = []) {
 		$s = $GLOBALS['pdo']->prepare($sql);
@@ -97,6 +106,18 @@ namespace {
 	function cacti_cookie_set(...$args) {
 	}
 	function auth_login_redirect($options) {
+		$GLOBALS['login_opts'] = $options;
+	}
+
+	/**
+	 * Report every table as present, as on an installed system.
+	 *
+	 * @param string $table The table name.
+	 *
+	 * @return bool Always true.
+	 */
+	function db_table_exists($table) {
+		return true;
 	}
 	function api_plugin_hook_function($name, $default = null) {
 		return $default;
@@ -119,6 +140,6 @@ namespace {
 		if (is_array($user)) {
 			$user['lastfail_before'] = $GLOBALS['lastfail_before'];
 		}
-		print json_encode(['status'=>http_response_code() ?: 200, 'user'=>$user, 'token_checks'=>$GLOBALS['token_checks'], 'authenticated'=>!empty($_SESSION[SESS_USER_2FA]), 'message'=>$GLOBALS['message'] ?? '', 'enrollment'=>$GLOBALS['enrollment'] ?? null],JSON_THROW_ON_ERROR) . "\n";
+		print json_encode(['status'=>http_response_code() ?: 200, 'user'=>$user, 'token_checks'=>$GLOBALS['token_checks'], 'authenticated'=>!empty($_SESSION[SESS_USER_2FA]), 'message'=>$GLOBALS['message'] ?? '', 'enrollment'=>$GLOBALS['enrollment'] ?? null, 'login_opts'=>$GLOBALS['login_opts'] ?? null],JSON_THROW_ON_ERROR) . "\n";
 	});
 }

@@ -18,8 +18,6 @@ require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
 
 /**
  * Locate an executable rrdtool binary on the runner, or return empty string when absent.
- *
- * @return string
  */
 function aggregate_cdef_e2e_find_rrdtool() : string {
 	$candidates = [];
@@ -59,8 +57,6 @@ function aggregate_cdef_e2e_find_rrdtool() : string {
  * Remove a temporary directory and all files created inside it.
  *
  * @param string $directory Temporary directory root.
- *
- * @return void
  */
 function aggregate_cdef_e2e_cleanup_dir(string $directory) : void {
 	if (!is_dir($directory)) {
@@ -135,7 +131,6 @@ function aggregate_cdef_e2e_create_workspace(string $rrdtoolBinary) : array {
  * Run a named E2E render scenario in a fresh isolated PHP subprocess against the persisted SQLite DB.
  *
  * @param array{root: string, sqlite: string, rra: string, rrdtool: string, start: int, end: int} $workspace
- * @param string                                                                                  $scenario
  *
  * @return array<string, mixed>
  */

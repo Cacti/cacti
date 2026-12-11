@@ -94,23 +94,23 @@ class spikekill {
 			}
 		}
 
-		if ($rrdfile != '') {
+		if ($rrdfile !== '') {
 			$this->rrdfile = $rrdfile;
 		}
 
-		if ($method != '') {
+		if ($method !== '') {
 			$this->method = $method;
 		}
 
-		if ($avgnan != '') {
+		if ($avgnan !== '') {
 			$this->avgnan = $avgnan;
 		}
 
-		if ($stddev != '') {
+		if ($stddev !== '') {
 			$this->stddev = $stddev;
 		}
 
-		if ($out_start != '') {
+		if ($out_start !== '') {
 			if (!is_numeric($out_start)) {
 				$this->out_start = strtotime($out_start);
 			} else {
@@ -118,7 +118,7 @@ class spikekill {
 			}
 		}
 
-		if ($out_end != '') {
+		if ($out_end !== '') {
 			if (!is_numeric($out_end)) {
 				$this->out_end = strtotime($out_end);
 			} else {
@@ -126,15 +126,15 @@ class spikekill {
 			}
 		}
 
-		if ($numspike != '') {
+		if ($numspike !== '') {
 			$this->numspike = $numspike;
 		}
 
-		if ($dsfilter != '') {
+		if ($dsfilter !== '') {
 			$this->dsfilter = $dsfilter;
 		}
 
-		if ($absmax != '') {
+		if ($absmax !== '') {
 			$this->absmax = $absmax;
 		}
 
@@ -163,7 +163,7 @@ class spikekill {
 
 		if (cacti_sizeof($this->errors)) {
 			foreach ($this->errors as $error) {
-				$output .= ($output != '' ? ($this->html ? '<br>' : "\n") : '') . $error;
+				$output .= ($output !== '' ? ($this->html ? '<br>' : "\n") : '') . $error;
 			}
 		}
 
@@ -846,7 +846,7 @@ class spikekill {
 
 	private function selectedDataSources() : array {
 		$selected = [];
-		$patterns = array_filter(array_map('trim', explode(',', (string) $this->dsfilter)), static fn ($value) => $value !== '');
+		$patterns = array_filter(array_map(trim(...), explode(',', (string) $this->dsfilter)), static fn ($value): bool => $value !== '');
 
 		foreach ($this->ds_name as $index => $name) {
 			foreach ($patterns as $pattern) {
