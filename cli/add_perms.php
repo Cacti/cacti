@@ -196,7 +196,7 @@ if (cacti_sizeof($parms) == 0) {
 	if ($userId > 0) {
 		// verify existing user id
 		if (db_fetch_cell_prepared('SELECT id FROM user_auth WHERE id = ?', [$userId])) {
-			array_push($userIds, $userId);
+			$userIds[] = $userId;
 		} else {
 			print "ERROR: Invalid Userid: ($userId)" . PHP_EOL . PHP_EOL;
 			display_help();

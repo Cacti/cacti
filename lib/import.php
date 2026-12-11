@@ -68,7 +68,7 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 
 		if (!cacti_sizeof($import_hashes) || in_array($parsed_hash['hash'], $import_hashes, true)) {
 			if (isset($dep_hash_cache[$parsed_hash['type']])) {
-				array_push($dep_hash_cache[$parsed_hash['type']], $parsed_hash);
+				$dep_hash_cache[$parsed_hash['type']][] = $parsed_hash;
 			} else {
 				$dep_hash_cache[$parsed_hash['type']] = [$parsed_hash];
 			}

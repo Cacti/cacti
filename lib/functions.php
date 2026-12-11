@@ -5871,7 +5871,7 @@ function debug_log_insert(string $type, string $text) : void {
 	if (POLLER_ID == 1 || isset($_SESSION)) { // @phpstan-ignore-line
 		$_SESSION['debug_log'][$type] ??= [];
 
-		array_push($_SESSION['debug_log'][$type], $text);
+		$_SESSION['debug_log'][$type][] = $text;
 	} else {
 		if (!isset($config['debug_log'][$type])) {
 			$config['debug_log'][$type] = [];

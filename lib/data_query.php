@@ -2960,7 +2960,7 @@ function get_ordered_index_type_list(int $host_id, int $data_query_id) : array {
 				cacti_log("Field Name '$field_name' found suitable during Re-Index for Device[$host_id], DQ[$data_query_id]", false, 'DSTRACE');
 			}
 
-			array_push($xml_outputs, $field_name);
+			$xml_outputs[] = $field_name;
 		}
 	}
 
@@ -3200,7 +3200,7 @@ function verify_index_order(array $raw_xml) : bool {
 		if (is_array($field_array) && isset($field_array['direction'])) {
 			if ($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') {
 				// create a list of all values for this index
-				array_push($xml_inputs, $field_name);
+				$xml_inputs[] = $field_name;
 			}
 		}
 	}

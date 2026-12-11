@@ -891,10 +891,10 @@ function create_data_query_branch(array $leaf, int $site_id = -1, int $ht = -1) 
 		ORDER BY sq.name',
 		[$leaf['host_id']]);
 
-	array_push($data_queries, [
+	$data_queries[] = [
 		'id'   => '0',
 		'name' => __('Non Query Based')
-	]);
+	];
 
 	if (cacti_sizeof($data_queries)) {
 		if ($leaf['host_id'] > 0) {
@@ -1810,12 +1810,10 @@ function get_host_graph_list(int $host_id, string $graph_template_id, int $data_
 
 		// for graphs without a data query
 		if ($data_query_id <= 0) {
-			array_push($data_queries,
-				[
+			$data_queries[] = [
 					'id'   => '0',
 					'name' => __('Non Query Based')
-				]
-			);
+				];
 		}
 
 		if (cacti_sizeof($data_queries)) {
@@ -1878,14 +1876,14 @@ function get_host_graph_list(int $host_id, string $graph_template_id, int $data_
 					if (isset($snmp_index_to_graph[$snmp_index])) {
 						foreach ($snmp_index_to_graph[$snmp_index] as $local_graph_id => $graph_title) {
 							// reformat the array so it's compatible with the html_graph* area functions
-							array_push($graph_list, [
+							$graph_list[] = [
 								'data_query_name'  => $data_query['name'],
 								'sort_field_value' => $sort_field_value,
 								'local_graph_id'   => $local_graph_id,
 								'title_cache'      => $graph_title,
 								'height'           => $graphs_height[$local_graph_id] ?? intval(read_config_option('default_graph_height')),
 								'width'            => $graphs_width[$local_graph_id] ?? intval(read_config_option('default_graph_width'))
-							]);
+							];
 						}
 					}
 				}

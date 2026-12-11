@@ -28,13 +28,18 @@ foreach (['InnoDB', 'MEMORY'] as $engine) {
 			$params = [];
 
 			for ($id = $start; $id < $start + 1000; $id++) {
-				array_push($params,$id,'in','2026-10-12 00:00:00','42');
+				$params[] = $id;
+				$params[] = 'in';
+				$params[] = '2026-10-12 00:00:00';
+				$params[] = '42';
 			}$insert->execute($params);
 		}
 		$keys = [];
 
 		for ($id = 1; $id <= 1000; $id++) {
-			array_push($keys,$id * 50,'in','2026-10-12 00:00:00');
+			$keys[] = $id * 50;
+			$keys[] = 'in';
+			$keys[] = '2026-10-12 00:00:00';
 		}
 		$sql     = "DELETE FROM $name WHERE (local_data_id,rrd_name,time) IN (" . implode(',',array_fill(0,1000,'(?,?,?)')) . ')';
 		$explain = $pdo->prepare('EXPLAIN ' . $sql);
