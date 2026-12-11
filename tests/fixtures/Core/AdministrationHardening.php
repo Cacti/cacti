@@ -72,6 +72,10 @@ function db_qstr(string $value) : string {
 }
 
 function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+	if ($sql === 'SELECT id FROM user_auth WHERE id = ?') {
+		return in_array($params[0], $GLOBALS['fixture_users'], true) ? $params[0] : false;
+	}
+
 	check(str_contains($sql, "AND enabled != 'on'"), 'The disabled guest lookup did not require a disabled account');
 
 	return $GLOBALS['fixture_disabled_guest'];
@@ -186,6 +190,16 @@ $GLOBALS['fixture_log'] = [];
 	['userIds' => ['3', '4'], 'itemId' => 12, 'itemType' => 3]
 );
 check($GLOBALS['fixture_log'] === ['user_auth_perms ["3",12,3]', 'reset 3', 'user_auth_perms ["4",12,3]', 'reset 4'], 'add_perms did not reset each user\'s permissions: ' . json_encode($GLOBALS['fixture_log']));
+
+// cli/add_perms.php grants the item to an existing --user-id.
+$GLOBALS['fixture_users'] = [7];
+$userIdBlock              = \cacti_fixture_source_block(
+	$root . '/cli/add_perms.php',
+	__NAMESPACE__,
+	'/^(\\tif \\(\\$userId > 0\\) \\{\\n.*?\\n\\t\\}\\n)/ms',
+	['userId' => 7, 'userIds' => []]
+);
+check($userIdBlock['userIds'] === [7], 'add_perms did not accept an existing user id: ' . json_encode($userIdBlock['userIds']));
 
 // 3. A session bound to the guest account ends once the guest account is disabled.
 $guestCheck = "/^(if \\(!empty\\(\\\$_SESSION\\[SESS_USER_ID\\]\\) && read_config_option\\('guest_user'\\) != ''.*?\\n\\}\\n)/ms";

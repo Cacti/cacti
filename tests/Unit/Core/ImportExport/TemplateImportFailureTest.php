@@ -96,3 +96,15 @@ test('an accepted object still reaches the import result', function () {
 	expect($result)->toBeArray()
 		->and($result['vdef'][0]['title'])->toBe('Vdef');
 });
+
+test('every object of the same type reaches the import result', function () {
+	$GLOBALS['preview_only'] = true;
+
+	$first  = 'hash_' . get_hash_version('vdef') . str_repeat('a', 32);
+	$second = 'hash_' . get_hash_version('vdef') . str_repeat('b', 32);
+	$xml    = "<cacti><$first><name>First</name></$first><$second><name>Second</name></$second></cacti>";
+	$result = import_xml_data($xml, false, 1);
+
+	expect($result)->toBeArray()
+		->and(array_column($result['vdef'], 'title'))->toBe(['First', 'Second']);
+});

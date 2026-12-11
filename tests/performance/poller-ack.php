@@ -75,7 +75,10 @@ foreach (['InnoDB', 'MEMORY'] as $engine) {
 				$params  = [];
 
 				for ($i = 0; $i < count($keys); $i += 3) {
-					array_push($params,$keys[$i],$keys[$i + 1],$keys[$i + 2],'42');
+					$params[] = $keys[$i];
+					$params[] = $keys[$i + 1];
+					$params[] = $keys[$i + 2];
+					$params[] = '42';
 				}$restore->execute($params);
 				$samples[] = ['kind'=>$kind, 'round'=>$round + 1, 'milliseconds'=>$elapsed];
 			}
