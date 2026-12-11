@@ -14214,6 +14214,18 @@ msgid "Report Title"
 msgstr ""
 
 #: lib/html_reports.php
+msgid "Report Type"
+msgstr ""
+
+#: lib/html_reports.php
+msgid "ReportIt"
+msgstr ""
+
+#: lib/html_reports.php
+msgid "Hourly"
+msgstr ""
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr ""
 
