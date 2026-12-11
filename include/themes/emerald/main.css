@@ -3699,3 +3699,28 @@ text.bb-chart-arcs-gauge-title {
 	--cacti-dd-border: rgba(238,247,240,0.16);
 	--cacti-dd-accent: #5cc46a;
 }
+
+/* Card API (include/css/cards.css): Emerald card chrome for every plugin dashboard */
+.ccGrid,
+.ccDialogBody {
+	--cc-card: var(--dp-panel);
+	--cc-text: var(--dp-text);
+	--cc-border: var(--dp-border);
+	--cc-header-bg: var(--dp-header);
+	--cc-header-image: none;
+	--cc-header-fg: var(--em-ink);
+}
+
+/* Severity and series colours for the widgets inside a card; the header keeps its translucent wash */
+.ccCardBody,
+.ccDialogBody {
+	--cc-sev-up: #5cc46a;
+	--cc-sev-warn: #ffab52;
+	--cc-sev-down: #ff6b6b;
+	--cc-series-1: #6fe05f;
+	--cc-series-2: #4fd8e8;
+	--cc-series-3: #b1e356;
+	--cc-series-4: #e8a0d0;
+	--cc-series-5: #8fb6e8;
+	--cc-series-6: #ffab52;
+}

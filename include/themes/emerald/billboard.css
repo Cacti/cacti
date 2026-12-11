@@ -300,3 +300,45 @@ text.bb-chart-arcs-gauge-title {
   border-radius: 5px;
   cursor: pointer;
 }
+
+/*-- Emerald palette: keep chart text, axes and grids readable on the dark surfaces --*/
+.bb svg {
+  font-family: 'Space Grotesk', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+}
+.bb path, .bb line {
+  stroke: var(--dp-text-muted, #74897c);
+}
+.bb text,
+.bb-axis text,
+.bb-legend text,
+.bb-chart-arc .bb-gauge-value,
+.bb-chart-arc text,
+.bb-chart-arcs .bb-needle {
+  fill: var(--dp-text, #b8c9be);
+}
+.bb-grid line {
+  stroke: var(--dp-grid, #1f3526);
+}
+.bb-grid text,
+.bb-text.bb-empty {
+  fill: var(--dp-text-muted, #74897c);
+}
+.bb-chart-arc path,
+.bb-chart-arc rect {
+  stroke: var(--dp-panel, #0e1c14);
+}
+.bb-axis .bb-axis-x-tooltip, .bb-axis .bb-axis-y-tooltip, .bb-axis .bb-axis-y2-tooltip {
+  fill: var(--em-ink, #eef7f0);
+}
+.bb-tooltip {
+  background-color: var(--dp-panel-alt, #12231a);
+  color: var(--dp-text, #b8c9be);
+}
+.bb-tooltip th {
+  background-color: var(--dp-elevated, #172b20);
+  color: var(--em-ink, #eef7f0);
+}
+.bb-tooltip td {
+  background-color: var(--dp-panel-alt, #12231a);
+  border-color: var(--dp-border, #1d3324);
+}
