@@ -114,6 +114,9 @@ run_php_probe tests/fixtures/Core/SpikekillMutationMatrix.php '^(lib/spikekill\.
 run_php_probe tests/fixtures/Core/RemoveSpikesHelp.php '^(cli/removespikes\.php|tests/fixtures/Core/RemoveSpikesHelp\.php)$'
 run_php_probe tests/fixtures/Core/AddDataQueryHelp.php '^(cli/add_data_query\.php|tests/fixtures/Core/AddDataQueryHelp\.php)$'
 run_php_probe tests/fixtures/Core/SpikekillRequestGate.php '^(spikekill\.php|tests/fixtures/Core/SpikekillRequestGate\.php)'
+run_php_probe tests/fixtures/Core/CollectorDuplicateChecks.php '^(pollers\.php|lib/(functions|ping)\.php|tests/fixtures/Core/CollectorDuplicateChecks(Runtime)?\.php)$'
+run_php_probe tests/fixtures/Core/PingZonedAddress.php '^(lib/ping\.php|tests/fixtures/Core/PingZonedAddress\.php)$'
+run_php_probe tests/fixtures/Core/PingSocketFamily.php '^(lib/ping\.php|tests/fixtures/Core/PingSocketFamily\.php)$'
 
 output_encoding_files='^((graphs_new|package_import|poller_automation|settings|templates_import)\.php|lib/(clog_webapi|dsdebug|html_filter)\.php|tests/fixtures/Core/OutputEncodingPaths\.php)$'
 run_php_probe tests/fixtures/Core/OutputEncodingPaths.php "$output_encoding_files"

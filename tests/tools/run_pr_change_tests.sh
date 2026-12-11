@@ -110,6 +110,11 @@ fi
 if [[ -f tests/fixtures/Core/Rrd/XportLegends.php ]]; then
 	run_probe Rrd/XportLegends.php rrd-xport-legends > /dev/null
 fi
+for fixture in CollectorDuplicateChecks PingZonedAddress PingSocketFamily; do
+	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
+		run_probe "$fixture.php" "$fixture"
+	fi
+done
 if [[ -f tests/fixtures/Core/QueryHostPartitions.php ]]; then
 	run_probe QueryHostPartitions.php query-host-partitions-total total 4096 100 > /dev/null
 	run_probe QueryHostPartitions.php query-host-partitions-failed used 4096 U > /dev/null
