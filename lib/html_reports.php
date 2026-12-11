@@ -2384,6 +2384,9 @@ function reports() : void {
 	[$rit_join, $rit_where] = reports_owner_filter($reportit && reports_reportit_access() === 'admin', $sql_where);
 	[$sql_join, $sql_where] = reports_owner_filter(is_reports_admin(), $sql_where);
 
+	// ReportIt's recipients, which a fresh ReportIt 3.0 install left out
+	$rit_mail = $reportit && db_column_exists('plugin_reportit_reports', 'bcc') ? 'report.email, report.bcc' : "'' AS email, '' AS bcc";
+
 	$sql_order = 'ORDER BY ' . reports_sort_column() . ' ' . (strtoupper((string) grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') . ', type, id';
 
 	$reports_list = [];
@@ -2413,7 +2416,7 @@ function reports() : void {
 				UNION ALL
 				SELECT 'reportit' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-				'' AS from_email, '' AS from_name, '' AS email, '' AS bcc, report.notify_list, report.next_start
+				'' AS from_email, '' AS from_name, $rit_mail, report.notify_list, report.next_start
 				FROM plugin_reportit_reports AS report
 				$rit_join
 				$rit_where
@@ -2443,7 +2446,7 @@ function reports() : void {
 			$reports_list = db_fetch_assoc("SELECT
 				'reportit' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-				'' AS from_email, '' AS from_name, '' AS email, '' AS bcc, report.notify_list, report.next_start
+				'' AS from_email, '' AS from_name, $rit_mail, report.notify_list, report.next_start
 				FROM plugin_reportit_reports AS report
 				$rit_join
 				$rit_where

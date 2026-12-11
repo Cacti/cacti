@@ -97,6 +97,9 @@ namespace CactiReportsListReview {
 	function reports_reportit_access() {
 		return $GLOBALS['reports_list_access'];
 	}
+	function db_column_exists($table, $column) {
+		return $GLOBALS['reports_list_mail'] ?? true;
+	}
 	function cacti_validate_sort_column(string $column, array $allowed, string $default = '') : string {
 		return in_array($column, $allowed, true) ? $column : $default;
 	}
@@ -327,5 +330,16 @@ namespace {
 	})->with([
 		'ReportIt administrator' => ['admin', true],
 		'ReportIt report owner'  => ['owner', false],
+	]);
+
+	test('ReportIt rows carry their recipients when ReportIt has them', function (bool $columns, string $select) {
+		$GLOBALS['reports_list_mail'] = $columns;
+
+		[, $list] = reports_list_queries(true, 'admin', ['report_type' => 'reportit', 'sort_column' => 'name']);
+
+		expect($list)->toContain($select);
+	})->with([
+		'ReportIt 4.0' => [true, 'report.email, report.bcc, report.notify_list'],
+		'ReportIt 3.0' => [false, "'' AS email, '' AS bcc, report.notify_list"],
 	]);
 }
