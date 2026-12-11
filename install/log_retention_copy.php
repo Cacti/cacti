@@ -26,8 +26,9 @@
  * Copies back the user_log and rrdcheck rows that the 1.3.0 upgrade set aside,
  * as a registered background process. The upgrade and poller_maintenance.php
  * start it through log_retention_launch_copy(); all of its work is done by
- * log_retention_copy_pending() in lib/log_retention.php, which the
- * RrdcheckUserLogKeys fixture covers. This entry point needs a live database.
+ * log_retention_copy_pending() in lib/log_retention.php. The bootstrap needs a
+ * live database, so tests/fixtures/Installer/RrdcheckUserLogKeys.php runs the
+ * lines after it.
  */
 
 // @codeCoverageIgnoreStart
@@ -36,8 +37,8 @@ error_reporting(E_ALL);
 
 include_once(__DIR__ . '/../include/cli_check.php');
 include_once(CACTI_PATH_LIBRARY . '/log_retention.php');
+// @codeCoverageIgnoreEnd
 
 ini_set('max_execution_time', '0');
 
 exit(log_retention_copy_pending() ? 0 : 1);
-// @codeCoverageIgnoreEnd

@@ -50,7 +50,7 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/installer.php', ['installer', 'RrdcheckUserLogKeys.php'])
 
     def test_log_retention_change_runs_the_upgrade_and_retention_probe(self):
-        for path in ['lib/log_retention.php', 'poller_maintenance.php', 'tests/fixtures/Installer/LogRetentionInstallerStubs.php']:
+        for path in ['lib/log_retention.php', 'install/log_retention_copy.php', 'poller_maintenance.php', 'tests/fixtures/Installer/LogRetentionInstallerStubs.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'RrdcheckUserLogKeys.php')
 

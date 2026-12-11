@@ -456,3 +456,17 @@ cacti_fixture_source_block($source . '/poller_maintenance.php', 'LogRetentionFix
 log_retention_check(log_retention_launches(1) === [$copy_command], 'poller_maintenance.php did not start the pending copy');
 
 print "PASS: user_log and rrdcheck are set aside, copied back inside their windows, resumed and trimmed\n";
+
+// Last, the background entry point copies the pending table and exits. Its
+// exit ends this fixture, so the result is checked as the process shuts down.
+register_shutdown_function(static function () : void {
+	if (log_retention_pending_tables() !== []) {
+		fwrite(STDERR, "FAIL: install/log_retention_copy.php left a table pending\n");
+
+		exit(1);
+	}
+});
+
+cacti_fixture_source_block($source . '/install/log_retention_copy.php', 'LogRetentionFixture', "~(ini_set\\('max_execution_time', '0'\\);\n\nexit\\(log_retention_copy_pending\\(\\) \\? 0 : 1\\);)~");
+
+throw new RuntimeException('install/log_retention_copy.php did not exit');
