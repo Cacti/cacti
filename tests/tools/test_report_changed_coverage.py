@@ -89,6 +89,9 @@ class CoverageEvidenceTest(unittest.TestCase):
         interface = '<?php\ninterface Example {\npublic function now() : float;\n}\n'
         self.assertEqual(self.evaluate(None, (2, 3), clover={}, source_text=interface), 0)
         self.assertEqual(self.evaluate(None, (2, 3), source_text=interface), 1)
+        # A listed file without evidence whose added lines hold a statement
+        # still fails, so a Clover report from an older revision cannot pass it.
+        self.assertEqual(self.evaluate(None, (3,), clover={}), 1)
 
     def test_partial_file_instrumentation_fails(self):
         self.assertEqual(self.evaluate({2: 1}), 1)

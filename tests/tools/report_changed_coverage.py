@@ -235,8 +235,10 @@ def main():
             # Source slices may instrument only one function in an entry point.
             # Missing statements elsewhere in that same file must fail closed.
             # An analysed file already lists its executable lines, so a missing
-            # line there is a continuation or declaration, not a gap.
-            unlisted = set() if str(file.resolve()) in analysed else added
+            # line there is a continuation or declaration, not a gap. A listed
+            # file with no evidence at all still gets the check below, so a
+            # stale Clover report cannot wave through statements added since.
+            unlisted = set() if evidence and str(file.resolve()) in analysed else added
             for number in unlisted:
                 # strict_types is a compile-time directive with no Xdebug opcode.
                 # Match the whole line so a following runtime statement still counts.
