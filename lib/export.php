@@ -486,9 +486,7 @@ function vdef_to_xml(int $vdef_id) : string {
 		[$vdef_id]);
 
 	if (empty($vdef['id'])) {
-		$err_msg = 'Invalid VDEF.';
-
-		return $err_msg;
+		return 'Invalid VDEF.';
 	}
 
 	$xml_text .= '<hash_' . $hash['vdef'] . ">\n";
@@ -900,9 +898,7 @@ function data_query_to_xml(int $data_query_id) : string {
 
 function resolve_dependencies(string $type, int $id, array $dep_array) : array {
 	// make sure we define our variables
-	if (!isset($dep_array[$type])) {
-		$dep_array[$type] = [];
-	}
+	$dep_array[$type] ??= [];
 
 	switch ($type) {
 		case 'graph_template':
@@ -1125,7 +1121,7 @@ function get_item_xml(string $type, int $id, bool $follow_deps) : string {
 	$xml_text   = '';
 	$xml_indent = '';
 
-	if ($follow_deps == true) {
+	if ($follow_deps === true) {
 		// follow all dependencies recursively
 		$dep_array = resolve_dependencies($type, $id, []);
 	} else {
@@ -1193,9 +1189,7 @@ function get_item_xml(string $type, int $id, bool $follow_deps) : string {
 		$xml_indent .= "\t" . $xml_array[$i] . "\n";
 	}
 
-	$xml_text = '<cacti>' . $xml_indent . '</cacti>';
-
-	return $xml_text;
+	return '<cacti>' . $xml_indent . '</cacti>';
 }
 
 function xml_character_encode(mixed $text) : string {

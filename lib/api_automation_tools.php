@@ -736,7 +736,7 @@ function displayTreeNodes(int $tree_id, string $nodeType = '', int $parentNode =
 						print $tree_item_types[$current_type] . "\t";
 						print $node['id'] . "\t";
 
-						if ($parent == 0) {
+						if ($parent === 0) {
 							print "N/A\t";
 						} else {
 							print $parent . "\t";
@@ -755,7 +755,7 @@ function displayTreeNodes(int $tree_id, string $nodeType = '', int $parentNode =
 						print $tree_item_types[$current_type] . "\t";
 						print $node['id'] . "\t";
 
-						if ($parent == 0) {
+						if ($parent === 0) {
 							print "N/A\t";
 						} else {
 							print $parent . "\t";
@@ -771,7 +771,7 @@ function displayTreeNodes(int $tree_id, string $nodeType = '', int $parentNode =
 						print $tree_item_types[$current_type] . "\t";
 						print $node['id'] . "\t";
 
-						if ($parent == 0) {
+						if ($parent === 0) {
 							print "N/A\t";
 						} else {
 							print $parent . "\t";
