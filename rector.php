@@ -6,6 +6,8 @@ include(__DIR__ . '/include/vendor/autoload.php');
 
 use Rector\CodeQuality\Rector\Equal\UseIdenticalOverEqualWithSameTypeRector;
 use Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector;
+use Rector\CodeQuality\Rector\Identical\SimplifyBoolIdenticalTrueRector;
+use Rector\CodeQuality\Rector\Ternary\UnnecessaryTernaryExpressionRector;
 use Rector\CodingStyle\Rector\FuncCall\FunctionFirstClassCallableRector;
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector;
@@ -42,6 +44,8 @@ return RectorConfig::configure()
 		RemoveUselessParamTagRector::class,
 		RemoveUselessReturnTagRector::class,
 		RemoveUselessTernaryRector::class,
+		SimplifyBoolIdenticalTrueRector::class,
 		SimplifyUselessVariableRector::class,
+		UnnecessaryTernaryExpressionRector::class,
 		UseIdenticalOverEqualWithSameTypeRector::class,
 	]);
