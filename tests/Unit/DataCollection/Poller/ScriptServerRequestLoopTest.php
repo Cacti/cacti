@@ -40,7 +40,7 @@ test('the Script Server request loop answers the poller and announces only a sta
 	fclose($pipes[1]);
 	fclose($pipes[2]);
 
-	expect(proc_close($process))->toBe(0, (string) $stdout . $stderr)
+	expect(proc_close($process))->toBe(0, $stdout . $stderr)
 		->and(json_decode(trim((string) $stdout), true))->toBe(['mode' => $mode, 'output' => $output]);
 })->with([
 	'request for a loaded function' => ['work', "value:42\n"],

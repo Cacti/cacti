@@ -112,7 +112,7 @@ test('automation lookup helpers map database rows and bind optional filters', fu
 	expect(automation_prepare_id_list(2))->toBe(['placeholders' => '?', 'params' => [2]])
 		->and(automation_prepare_id_list('0002'))->toBe(['placeholders' => '?', 'params' => [2]])
 		->and(automation_prepare_id_list([2, '02', 3]))->toBe(['placeholders' => '?, ?', 'params' => [2, 3]])
-		->and(automation_prepare_id_list((string) PHP_INT_MAX . '0'))->toBeFalse();
+		->and(automation_prepare_id_list(PHP_INT_MAX . '0'))->toBeFalse();
 });
 
 test('automation display helpers render every supported record type', function () : void {

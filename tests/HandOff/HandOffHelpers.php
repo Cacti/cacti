@@ -129,7 +129,7 @@ if (!function_exists('cacti_handoff_stub_cacti_log')) {
 		foreach ($entries as $name => $contents) {
 			if ($zip->addFromString((string) $name, (string) $contents) === false) {
 				$zip->close();
-				throw new RuntimeException('cacti_handoff_make_zip: failed to add ZIP entry "' . (string) $name . '"');
+				throw new RuntimeException('cacti_handoff_make_zip: failed to add ZIP entry "' . $name . '"');
 			}
 		}
 

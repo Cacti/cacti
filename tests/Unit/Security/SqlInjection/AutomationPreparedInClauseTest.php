@@ -37,7 +37,7 @@ test('ID list normalization is strict and fail closed', function () : void {
 		->and(automation_prepare_id_list('1e3'))->toBeFalse()
 		->and(automation_prepare_id_list('1 OR 1=1'))->toBeFalse()
 		->and(automation_prepare_id_list((string) PHP_INT_MAX))->toBe(['placeholders' => '?', 'params' => [PHP_INT_MAX]])
-		->and(automation_prepare_id_list((string) PHP_INT_MAX . '0'))->toBeFalse()
+		->and(automation_prepare_id_list(PHP_INT_MAX . '0'))->toBeFalse()
 		->and(automation_prepare_id_list(str_repeat('9', strlen((string) PHP_INT_MAX) + 1)))->toBeFalse()
 		->and(automation_prepare_id_list(0))->toBeFalse()
 		->and(automation_prepare_id_list(-1))->toBeFalse()

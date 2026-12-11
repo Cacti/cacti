@@ -10298,7 +10298,7 @@ function cacti_cookie_logout() : void {
 
 	$secure = cacti_is_https();
 
-	$cookies = [(string) session_name(), (string) session_name() . '_opt', (string) session_name() . '_otp', 'cacti_remembers'];
+	$cookies = [(string) session_name(), session_name() . '_opt', session_name() . '_otp', 'cacti_remembers'];
 
 	$options = [
 		'path'     => CACTI_PATH_URL,
@@ -10314,7 +10314,7 @@ function cacti_cookie_logout() : void {
 	}
 
 	unset($_COOKIE[$config[CACTI_SESSION_NAME]]);
-	unset($_COOKIE[(string) session_name() . '_otp']);
+	unset($_COOKIE[session_name() . '_otp']);
 	unset($_COOKIE['cacti_remembers']);
 }
 

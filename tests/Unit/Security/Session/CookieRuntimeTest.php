@@ -21,7 +21,7 @@ test('remember-me cookie runtime records session intent and logout clears browse
 	try {
 		$config[COOKIE_OPTIONS]     = [COOKIE_OPTIONS_DOMAIN => 'example.test'];
 		$config[CACTI_SESSION_NAME] = 'Cacti';
-		$otp_cookie                 = (string) session_name() . '_otp';
+		$otp_cookie                 = session_name() . '_otp';
 		$_SESSION                   = [];
 		$_COOKIE                    = [
 			'Cacti'           => 'session-id',

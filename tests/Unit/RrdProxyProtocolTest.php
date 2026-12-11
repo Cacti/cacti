@@ -623,7 +623,7 @@ it('negotiates an encrypted official-protocol connection end to end', function (
 			exit(11);
 		}
 
-		if (!rrdtool_proxy_write($peer, (string) $server_public . RRD_PROXY_END_OF_SEQUENCE)) {
+		if (!rrdtool_proxy_write($peer, $server_public . RRD_PROXY_END_OF_SEQUENCE)) {
 			exit(12);
 		}
 
