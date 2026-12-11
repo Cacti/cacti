@@ -87,6 +87,8 @@ test('the Data Source definition resolves its maximum the way RRDfile creation d
 		'spaced'  => 'DS:spaced:GAUGE:300:5:10',
 		'badhb'   => false,
 		'compute' => false,
+		'sci'     => 'DS:sci:GAUGE:600:-1e3:1e12',
+		'half'    => 'DS:half:GAUGE:600:.5:5.',
 	]);
 })->skip(!getenv('RRDTOOL_BINARY'), 'Set RRDTOOL_BINARY for the real RRDtool update');
 
@@ -111,11 +113,14 @@ test('the owner, group and mode an RRDfile had before the tune are restored', fu
 	$result = rrdAddMissingDataSource('edges', 'on');
 
 	expect($result['restore']['mode'])->toBeTrue()
-		->and($result['restore']['mode_now'])->toBe('640');
+		->and($result['restore']['mode_now'])->toBe('640')
+		->and($result['restore']['gone'])->toBeFalse()
+		->and($result['log'])->toContain('no longer a regular file');
 
 	// a non-root poller cannot move an RRDfile into a group it does not belong to
 	if (!$result['root']) {
 		expect($result['restore']['group'])->toBeFalse()
+			->and($result['restore']['owner'])->toBeFalse()
 			->and($result['log'])->toContain('its previous owner, group or mode could not be restored');
 	}
 })->skip(!getenv('RRDTOOL_BINARY'), 'Set RRDTOOL_BINARY for the real RRDtool update');

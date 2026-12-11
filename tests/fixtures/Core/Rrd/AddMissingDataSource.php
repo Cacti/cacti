@@ -79,6 +79,8 @@ if ($path === 'edges') {
 		'spaced'  => array('data_source_type_id' => 1, 'rrd_heartbeat' => ' 300 ', 'rrd_minimum' => ' 5 ', 'rrd_maximum' => ' 10 '),
 		'badhb'   => array('data_source_type_id' => 1, 'rrd_heartbeat' => '6e2', 'rrd_minimum' => '0', 'rrd_maximum' => 'U'),
 		'compute' => array('data_source_type_id' => 5, 'rrd_heartbeat' => 600, 'rrd_minimum' => '0', 'rrd_maximum' => 'U'),
+		'sci'     => array('data_source_type_id' => 1, 'rrd_heartbeat' => 600, 'rrd_minimum' => '-1e3', 'rrd_maximum' => '1e12'),
+		'half'    => array('data_source_type_id' => 1, 'rrd_heartbeat' => 600, 'rrd_minimum' => '.5', 'rrd_maximum' => '5.'),
 	);
 
 	try {
@@ -86,7 +88,7 @@ if ($path === 'edges') {
 		exec(escapeshellarg($binary) . ' create ' . escapeshellarg($rrd) . ' --start 1700000000 --step 10 DS:traffic_in:GAUGE:600:0:U RRA:LAST:0.5:1:100', $unused, $status);
 
 		$specs = array();
-		foreach (array('speed', 'field', 'gauge', 'counter', 'badtype', 'nothing', 'qzero', 'spaced', 'badhb', 'compute') as $name) {
+		foreach (array('speed', 'field', 'gauge', 'counter', 'badtype', 'nothing', 'qzero', 'spaced', 'badhb', 'compute', 'sci', 'half') as $name) {
 			$specs[$name] = rrdtool_missing_ds_spec(7, $name);
 		}
 
@@ -108,12 +110,13 @@ if ($path === 'edges') {
 		$edges['read_only'] = rrdtool_add_missing_ds(7, $rrd, 'traffic_in:extra2', $missing_error);
 		chmod($rrd, 0600);
 
-		chmod($rrd, 0600);
 		$owner   = array('uid' => fileowner($rrd), 'gid' => filegroup($rrd), 'mode' => 0640);
 		$restore = array('mode' => rrdtool_restore_file_ownership($rrd, $owner));
 		clearstatcache(true, $rrd);
 		$restore['mode_now'] = sprintf('%o', fileperms($rrd) & 0777);
 		$restore['group']    = rrdtool_restore_file_ownership($rrd, array('uid' => fileowner($rrd), 'gid' => 0, 'mode' => 0640));
+		$restore['owner']    = rrdtool_restore_file_ownership($rrd, array('uid' => fileowner($rrd) + 1, 'gid' => filegroup($rrd), 'mode' => 0640));
+		$restore['gone']     = rrdtool_restore_file_ownership($directory . '/gone.rrd', array('uid' => 0, 'gid' => 0, 'mode' => 0640));
 		$restore['root']     = function_exists('posix_getuid') && posix_getuid() == 0;
 
 
