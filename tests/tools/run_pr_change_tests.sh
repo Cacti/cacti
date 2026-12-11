@@ -273,7 +273,7 @@ for page in user_admin user_group_admin rrdcleaner; do
 	run_probe CollectorCleanupGates.php "collector-cleanup-get-$page" refused "$page.php"
 done
 run_probe CollectorCleanupGates.php collector-cleanup-token refused rrdcleaner.php POST
-for mode in requests denied reorder oauth; do
+for mode in requests denied reorder oauth profile; do
 	run_probe AuthorizedActions.php "authorized-actions-$mode" "$mode"
 done
 if [[ -f tests/fixtures/Core/GroupUserSettings.php ]]; then
