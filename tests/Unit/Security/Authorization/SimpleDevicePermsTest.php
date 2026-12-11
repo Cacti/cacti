@@ -56,7 +56,7 @@ function read_config_option($name, $force = false) {
 	return $name === 'graph_auth_method' ? (string) $GLOBALS['simple_perms_method'] : '';
 }
 
-foreach (array('get_fully_simple_perms', 'get_simple_device_perms', 'get_simple_graph_perms') as $function) {
+foreach (array('get_fully_simple_perms', 'get_simple_device_perms', 'get_simple_graph_perms', 'get_simple_graph_template_perms') as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -80,20 +80,20 @@ function simple_perms_fixture(array $policies, array $user_perms = array(), arra
 	$db->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
 	$db->exec('CREATE TABLE user_auth_group_perms (group_id INTEGER, item_id INTEGER, type INTEGER)');
 
-	$db->exec('INSERT INTO user_auth VALUES (7, ' . implode(', ', $policies) . ')');
+	$db->prepare('INSERT INTO user_auth VALUES (7, ?, ?, ?, ?)')->execute($policies);
 
 	foreach ($user_perms as $item => $type) {
-		$db->exec("INSERT INTO user_auth_perms VALUES (7, $item, $type)");
+		$db->prepare('INSERT INTO user_auth_perms VALUES (7, ?, ?)')->execute(array($item, $type));
 	}
 
 	foreach ($groups as $index => $group) {
 		$id = $index + 1;
 
-		$db->exec("INSERT INTO user_auth_group VALUES ($id, '" . $group['enabled'] . "', " . implode(', ', $group['policies']) . ')');
-		$db->exec("INSERT INTO user_auth_group_members VALUES ($id, 7)");
+		$db->prepare('INSERT INTO user_auth_group VALUES (?, ?, ?, ?, ?, ?)')->execute(array_merge(array($id, $group['enabled']), $group['policies']));
+		$db->prepare('INSERT INTO user_auth_group_members VALUES (?, 7)')->execute(array($id));
 
 		foreach ($group['perms'] as $item => $type) {
-			$db->exec("INSERT INTO user_auth_group_perms VALUES ($id, $item, $type)");
+			$db->prepare('INSERT INTO user_auth_group_perms VALUES (?, ?, ?)')->execute(array($id, $item, $type));
 		}
 	}
 
@@ -122,6 +122,17 @@ function simple_graph_perms_uncached() {
 	unset($_SESSION['sess_simple_perms']);
 
 	return get_simple_graph_perms(7);
+}
+
+/**
+ * Return get_simple_graph_template_perms() for user 7 without the session cache.
+ *
+ * @return bool The function's answer.
+ */
+function simple_graph_template_perms_uncached() {
+	unset($_SESSION['sess_simple_template_perms']);
+
+	return get_simple_graph_template_perms(7);
 }
 
 beforeEach(function () {
@@ -227,3 +238,37 @@ test('one fully simple enabled group is enough when another group is restricted'
 		->and(simple_device_perms_for_method(2))->toBeTrue()
 		->and(simple_device_perms_for_method(4))->toBeTrue();
 });
+
+test('the Graph and Graph Template caches answer each user separately within one session', function () {
+	simple_perms_fixture(array(1, 1, 1, 1));
+	db()->exec('INSERT INTO user_auth VALUES (8, 2, 2, 2, 2)');
+
+	unset($_SESSION['sess_simple_perms'], $_SESSION['sess_simple_template_perms']);
+
+	expect(get_simple_graph_perms(7))->toBeTrue()
+		->and(get_simple_graph_perms(8))->toBeFalse()
+		->and(get_simple_graph_template_perms(7))->toBeTrue()
+		->and(get_simple_graph_template_perms(8))->toBeFalse()
+		->and($_SESSION['sess_simple_perms'])->toBe(array(7 => true, 8 => false))
+		->and($_SESSION['sess_simple_template_perms'])->toBe(array(7 => true, 8 => false));
+});
+
+test('a cached answer stored without a user is not reused', function () {
+	simple_perms_fixture(array(2, 2, 2, 2));
+
+	$_SESSION['sess_simple_perms']          = true;
+	$_SESSION['sess_simple_template_perms'] = true;
+
+	expect(get_simple_graph_perms(7))->toBeFalse()
+		->and(get_simple_graph_template_perms(7))->toBeFalse();
+});
+
+test('the Graph Template check counts an enabled group without exceptions and ignores a disabled one', function ($enabled, $perms, $simple) {
+	simple_perms_fixture(array(2, 2, 2, 2), array(), array(array('enabled' => $enabled, 'policies' => array(1, 1, 1, 1), 'perms' => $perms)));
+
+	expect(simple_graph_template_perms_uncached())->toBe($simple);
+})->with(array(
+	'enabled without exceptions'              => array('on', array(), true),
+	'disabled without exceptions'             => array('', array(), false),
+	'enabled with a Graph Template exception' => array('on', array(5 => 4), false),
+));
