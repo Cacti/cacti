@@ -103,7 +103,6 @@ Cacti CHANGELOG
 -security#9390: Harden - Bind the values in the Data Collector duplicate host check and accept only interface names on IPv6 addresses as zone indexes
 -security#9454: Count Device exceptions instead of tree exceptions in get_simple_device_perms(), so a Device policy of Allow with Device deny exceptions no longer lists the denied Devices, and their sites and tree branches, through get_allowed_devices()
 -security#9454: Harden - Under Restrictive and Graph Template Based graph permissions, take the Device shortcut in get_simple_device_perms() only when the user, or one of their enabled groups, has every Graph, Tree, Device and Graph Template policy Allow with no exceptions, so other users list only Devices with a permitted Graph, and let the Device and Graph shortcuts count an enabled group that has no exceptions
--issue: Indent TICK graph item legends for RRDtool releases before 1.10, which draw the legend box over the first character
 -issue: Center the Device Status column in the Automation matching Devices, Graphs, Objects and Tree Items tables
 -issue#9351: Remove the SNMP input data cacti.sql shipped for data templates it does not include, which a data template created later with the same id inherited and Export Templates then referenced without defining, and clean it from existing installs on upgrade
 -issue#9351: Apply the session SQL mode and time zone to the connection db_connect_real() opens, so a remote Data Collector's connection to the main server is no longer left in strict mode
@@ -361,10 +360,10 @@ Cacti CHANGELOG
 -issue#9422: Keep a User Group member's own horizontal scroll setting when they may not keep custom User Settings
 -issue#9435: Show the Data Collectors, Discovered Devices and Automation Networks statuses as theme pills, and centre those columns
 -issue#9463: Align the RRDtool Proxy client with RRDtool Proxy Server 1.2.32: quote argument-list commands such as RRD Check fetch requests, stop negotiating the unsupported encryption setting, quote the default font, omit local font file paths from graphs and send the watermark and right-axis label in the attached --option=value form
+-issue#9486: Indent TICK graph item legends for RRDtool releases before 1.10, which draw the legend box over the first character
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -issue: Show the spike-removal Variance percentage with a single percent sign; the translatable text used %%%, so PHP 8 sprintf() stopped with an unknown format specifier error
--feature: Add ss_upsd.php functions for the apcupsd Load (Watts), Environment, Power Status and threshold graph templates
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
 -feature#7364: Allow Users to Choose to Hide Graph Template on Site Trees
 -feature#7388: Allow admin to pass CSV file to change device script for bulk changes
@@ -409,6 +408,7 @@ Cacti CHANGELOG
 -feature#9433: Combine a polled Device's own availability check with its Stream data: the host columns stream_availability (None, And, Or), stream_state (Unknown, Receiving, Silent) and stream_state_time, which the Data Streams plugin sets, make update_host_status() mark a Device down while its Stream data is silent (And), or up while it arrives although its own check fails (Or); stream_state_time, which the plugin refreshes every polling cycle, makes a state older than two polling intervals count as unknown
 -feature#9416: Apply the User Settings tab of a User Group to members who may not keep custom User Settings
 -feature#9465: List and manage the ReportIt plugin's reports next to the classic reports on the Reports page
+-feature#9486: Add ss_upsd.php functions for the apcupsd Load (Watts), Environment, Power Status and threshold graph templates
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting

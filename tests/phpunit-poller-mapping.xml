@@ -39,6 +39,8 @@
             <file>Unit/Scripts/SqlScriptsTest.php</file>
             <file>Unit/Scripts/DiskfreeArgumentTest.php</file>
             <file>Unit/Scripts/LmSensorsVoltageTest.php</file>
+            <file>Unit/Scripts/SsUpsdTest.php</file>
+            <file>Unit/Security/Shell/GraphItemTickFractionTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

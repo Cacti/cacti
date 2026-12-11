@@ -1,0 +1,90 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Behaviour of the apcupsd script server script. It reads the apcupsd plugin
+ * tables, so a fixture runs it against stub tables in its own process: host 1
+ * is a Back-UPS on line power without an environmental probe, host 2 a UPS on
+ * battery with a probe, host 3 a UPS that reported nothing and host 99 a
+ * device without a UPS.
+ */
+
+function ss_upsd_fixture() {
+	static $results = null;
+
+	if ($results === null) {
+		$fixture = dirname(__DIR__, 2) . '/fixtures/Core/SsUpsd.php';
+		exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
+		expect($status)->toBe(0);
+
+		$results = json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR);
+	}
+
+	return $results;
+}
+
+test('the new functions return the stored values for a UPS on line power', function () {
+	expect(array_slice(ss_upsd_fixture()['host1'], 0, 7))->toBe(array(
+		'upsd_watts'           => 'load_watts:180 nominal_power:900',
+		'upsd_environment'     => 'ambient_temp:U humidity:U',
+		'upsd_power_status'    => 'on_battery:0 time_on_batt:0',
+		'upsd_bcharge_thold'   => 'batt_charge:100 min_batt_charge:5',
+		'upsd_timeleft_thold'  => 'timeleft:33.7 min_timeleft:3',
+		'upsd_battvolts_thold' => 'batt_volts:27.3 nominal_batt_volts:24',
+		'upsd_bvoltages_thold' => 'high_transfer:139 line_volts:122 low_transfer:88 nominal_volts:120',
+	));
+});
+
+test('the original functions keep their output', function () {
+	expect(array_slice(ss_upsd_fixture()['host1'], 7))->toBe(array(
+		'upsd_voltages'  => 'high_transfer:139 line_volts:122 low_transfer:88 max_line_volts:124 min_line_volts:118 output_volts:121',
+		'upsd_bvoltages' => 'high_transfer:139 line_volts:122 low_transfer:88',
+		'upsd_timeleft'  => 'timeleft:33.7',
+		'upsd_load'      => 'loadpct:20',
+		'upsd_frequency' => 'frequency:60',
+		'upsd_temp'      => 'internal_temp:31',
+		'upsd_battvolts' => 'batt_volts:27.3',
+		'upsd_batttimes' => 'cumonbatt:9 numxfers:1',
+		'upsd_bcharge'   => 'batt_charge:100',
+		'upsd_nothing'   => 'U',
+	));
+});
+
+test('a UPS on battery is flagged and reports its probe', function () {
+	$host = ss_upsd_fixture()['host2'];
+
+	expect($host['upsd_power_status'])->toBe('on_battery:1 time_on_batt:95')
+		->and($host['upsd_environment'])->toBe('ambient_temp:24.5 humidity:41')
+		->and($host['upsd_watts'])->toBe('load_watts:750 nominal_power:1500');
+});
+
+test('a UPS that reported nothing and a device without a UPS return unknown values', function ($host) {
+	expect(array_slice(ss_upsd_fixture()[$host], 0, 7))->toBe(array(
+		'upsd_watts'           => 'load_watts:U nominal_power:U',
+		'upsd_environment'     => 'ambient_temp:U humidity:U',
+		'upsd_power_status'    => 'on_battery:U time_on_batt:U',
+		'upsd_bcharge_thold'   => 'batt_charge:U min_batt_charge:U',
+		'upsd_timeleft_thold'  => 'timeleft:U min_timeleft:U',
+		'upsd_battvolts_thold' => 'batt_volts:U nominal_batt_volts:U',
+		'upsd_bvoltages_thold' => 'high_transfer:U line_volts:U low_transfer:U nominal_volts:U',
+	));
+})->with(array('no readings' => array('host3'), 'no UPS' => array('host99')));
+
+test('load watts needs a positive rating and a non-negative load', function () {
+	expect(ss_upsd_fixture()['load_watts'])->toBe(array(129.75, 'U', 'U', 'U'));
+});
+
+test('only an ONBATT status flag counts as on battery', function () {
+	expect(ss_upsd_fixture()['on_battery'])->toBe(array(0, 1, 0, 0, 'U', 'U'));
+});
