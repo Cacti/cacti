@@ -53,6 +53,13 @@ try {
 		require $path;
 		$results[$name] = $txt_graph_items;
 	}
+
+	// an empty legend is not indented
+	$graph_variables['text_format'][$graph_item_id] = '';
+	$graph_item                                     = ['graph_type_id' => GRAPH_ITEM_TYPE_TIC, 'value' => '0.5'];
+	$txt_graph_items                                = '';
+	require $path;
+	$results['nolegend'] = $txt_graph_items;
 } finally {
 	unlink($path);
 }

@@ -24,6 +24,7 @@ test('the graph command builds each TICK through the checked fraction', function
 		'zero'     => "TICK:a#FF0000:0:'  Ticks'",
 		'negative' => "TICK:a#FF0000:-0.25:'  Ticks'",
 		'command'  => "TICK:a#FF0000:0.1:'  Ticks'",
+		'nolegend' => "TICK:a#FF0000:0.5:''",
 	]);
 });
 
