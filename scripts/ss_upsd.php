@@ -99,10 +99,14 @@ function ss_upsd($function, $host_id) {
 			[(int) $host_id]);
 
 		if ($ups_id > 0) {
-			$output = db_fetch_row_prepared('SELECT *
+			$stats = db_fetch_row_prepared('SELECT *
 				FROM apcupsd_ups_stats
 				WHERE ups_id = ?',
 				[$ups_id]);
+
+			if (is_array($stats)) {
+				$output = $stats;
+			}
 		}
 	}
 
@@ -119,7 +123,6 @@ function ss_upsd($function, $host_id) {
 				return 'high_transfer:U line_volts:U low_transfer:U max_line_volts:U min_line_volts:U output_volts:U';
 			}
 
-			break;
 		case 'upsd_bvoltages':
 			if (cacti_sizeof($output)) {
 				return 'high_transfer:' . ss_upsd_check_null($output['ups_hitrans'])       .
@@ -129,7 +132,6 @@ function ss_upsd($function, $host_id) {
 				return 'high_transfer:U line_volts:U low_transfer:U';
 			}
 
-			break;
 		case 'upsd_timeleft':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_timeleft']);
@@ -138,7 +140,6 @@ function ss_upsd($function, $host_id) {
 				return 'timeleft:U';
 			}
 
-			break;
 		case 'upsd_load':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_load_percent']);
@@ -147,7 +148,6 @@ function ss_upsd($function, $host_id) {
 				return 'loadpct:U';
 			}
 
-			break;
 		case 'upsd_frequency':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_line_frequency']);
@@ -156,7 +156,6 @@ function ss_upsd($function, $host_id) {
 				return 'frequency:U';
 			}
 
-			break;
 		case 'upsd_temp':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_internal_temp']);
@@ -165,7 +164,6 @@ function ss_upsd($function, $host_id) {
 				return 'internal_temp:U';
 			}
 
-			break;
 		case 'upsd_battvolts':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_battery_voltage']);
@@ -174,7 +172,6 @@ function ss_upsd($function, $host_id) {
 				return 'batt_volts:U';
 			}
 
-			break;
 		case 'upsd_batttimes':
 			if (cacti_sizeof($output)) {
 				$value1 = ss_upsd_check_null($output['ups_cumonbatt']);
@@ -184,7 +181,6 @@ function ss_upsd($function, $host_id) {
 				return 'cumonbatt:U numxfers:U';
 			}
 
-			break;
 		case 'upsd_bcharge':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_battery_charge']);
@@ -193,7 +189,6 @@ function ss_upsd($function, $host_id) {
 				return 'batt_charge:U';
 			}
 
-			break;
 		case 'upsd_watts':
 			if (cacti_sizeof($output)) {
 				return 'load_watts:' . ss_upsd_load_watts($output['ups_nominal_power'], $output['ups_load_percent']) .
@@ -202,7 +197,6 @@ function ss_upsd($function, $host_id) {
 				return 'load_watts:U nominal_power:U';
 			}
 
-			break;
 		case 'upsd_environment':
 			if (cacti_sizeof($output)) {
 				return 'ambient_temp:' . ss_upsd_check_null($output['ups_ambtemp']) .
@@ -211,7 +205,6 @@ function ss_upsd($function, $host_id) {
 				return 'ambient_temp:U humidity:U';
 			}
 
-			break;
 		case 'upsd_power_status':
 			if (cacti_sizeof($output)) {
 				return 'on_battery:' . ss_upsd_on_battery($output['ups_status']) .
@@ -220,7 +213,6 @@ function ss_upsd($function, $host_id) {
 				return 'on_battery:U time_on_batt:U';
 			}
 
-			break;
 		case 'upsd_bcharge_thold':
 			if (cacti_sizeof($output)) {
 				return 'batt_charge:' . ss_upsd_check_null($output['ups_battery_charge']) .
@@ -229,7 +221,6 @@ function ss_upsd($function, $host_id) {
 				return 'batt_charge:U min_batt_charge:U';
 			}
 
-			break;
 		case 'upsd_timeleft_thold':
 			if (cacti_sizeof($output)) {
 				return 'timeleft:' . ss_upsd_check_null($output['ups_timeleft']) .
@@ -238,7 +229,6 @@ function ss_upsd($function, $host_id) {
 				return 'timeleft:U min_timeleft:U';
 			}
 
-			break;
 		case 'upsd_battvolts_thold':
 			if (cacti_sizeof($output)) {
 				return 'batt_volts:' . ss_upsd_check_null($output['ups_battery_voltage']) .
@@ -247,7 +237,6 @@ function ss_upsd($function, $host_id) {
 				return 'batt_volts:U nominal_batt_volts:U';
 			}
 
-			break;
 		case 'upsd_bvoltages_thold':
 			if (cacti_sizeof($output)) {
 				return 'high_transfer:' . ss_upsd_check_null($output['ups_hitrans'])       .
@@ -258,7 +247,6 @@ function ss_upsd($function, $host_id) {
 				return 'high_transfer:U line_volts:U low_transfer:U nominal_volts:U';
 			}
 
-			break;
 		default:
 			return 'U';
 	}
