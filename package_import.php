@@ -121,8 +121,8 @@ function form_actions() : void {
 
 	$package_location = gfrv('package_location');
 	$profile_id       = gfrv('data_source_profile');
-	$remove_orphans   = isrv('remove_orphans') ? true : false;
-	$replace_svalues  = isrv('replace_svalues') ? true : false;
+	$remove_orphans   = (bool) isrv('remove_orphans');
+	$replace_svalues  = (bool) isrv('replace_svalues');
 	$preview          = false;
 
 	// A stored token carries the parameters that produced the preview. Bind every
@@ -981,8 +981,8 @@ function package_get_details() : void {
 	$package_ids      = gfrv('package_ids', FILTER_VALIDATE_IS_NUMERIC_LIST);
 	$package_location = gfrv('package_location');
 	$profile_id       = gfrv('data_source_profile');
-	$remove_orphans   = isrv('remove_orphans') ? true : false;
-	$replace_svalues  = isrv('replace_svalues') ? true : false;
+	$remove_orphans   = (bool) isrv('remove_orphans');
+	$replace_svalues  = (bool) isrv('replace_svalues');
 	$preview          = true;
 
 	$repo = json_decode(get_repo_manifest_file($package_location), true);

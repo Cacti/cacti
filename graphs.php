@@ -2309,7 +2309,7 @@ function item() : void {
 
 	html_start_box($header_label, '100%', false, 3, 'center', $add_text);
 
-	draw_graph_items_list($template_item_list, 'graphs.php', $anchor_link, (empty($graph_template_id) || empty($host_id) ? false : true));
+	draw_graph_items_list($template_item_list, 'graphs.php', $anchor_link, (!(empty($graph_template_id) || empty($host_id))));
 
 	?>
 	<script type='text/javascript'>

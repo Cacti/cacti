@@ -195,11 +195,11 @@ if (!$backup_folder) {
 $boost_enabled = (function_exists('boost_process_poller_output') &&
 	db_fetch_cell("SELECT 1 FROM `settings`
 		WHERE name = 'boost_rrd_update_enable'
-		AND value = 'on'")) ? true : false;
+		AND value = 'on'"));
 
-$boost_server_enabled = (db_fetch_cell("SELECT 1 FROM `settings`
+$boost_server_enabled = (bool) (db_fetch_cell("SELECT 1 FROM `settings`
 	WHERE name = 'boost_server_enable'
-	AND value = 'on'")) ? true : false;
+	AND value = 'on'"));
 
 // setup paths
 $path_rrdtool = read_config_option('path_rrdtool');
@@ -444,7 +444,7 @@ if ($scanned_directory['folders']) {
 							} else {
 								$ds_mismatch         = true;
 								$ds_error            = 'definition';
-								$ds_mismatch_fixable = ($tmp_ds_rrd['type'] == $defined_ds_type) ? true : false;
+								$ds_mismatch_fixable = ($tmp_ds_rrd['type'] == $defined_ds_type);
 
 								if ($tmp_ds_rrd['minimal_heartbeat'] != $defined_min_heartbeat) {
 									$rrd_info['ds'][$defined_ds_name]['minimal_heartbeat'] = $defined_min_heartbeat;

@@ -920,7 +920,7 @@ int $host_id, int $site_id, int $host_grouping_type, int $sort_children_type, bo
 
 	$save['id']                 = $id;
 	$save['graph_tree_id']      = $tree_id;
-	$save['title']              = form_input_validate($title, 'title', '', ($type == TREE_ITEM_TYPE_HEADER ? false : true), 3);
+	$save['title']              = form_input_validate($title, 'title', '', ($type != TREE_ITEM_TYPE_HEADER), 3);
 	$save['parent']             = $parent_tree_item_id;
 	$save['local_graph_id']     = form_input_validate($local_graph_id, 'local_graph_id', '', true, 3);
 	$save['host_id']            = form_input_validate($host_id, 'host_id', '', true, 3);

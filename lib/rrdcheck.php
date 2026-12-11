@@ -120,7 +120,7 @@ function do_rrdcheck(int $thread_id = 1) : void {
 	$stats      = [];
 	$rrd_files += cacti_sizeof($rrdfiles);
 
-	$use_proxy  = (read_config_option('storage_location') ? true : false);
+	$use_proxy  = ((bool) read_config_option('storage_location'));
 
 	if ($use_proxy) {
 		$rrdtool_pipe = rrd_init(false);

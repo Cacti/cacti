@@ -838,7 +838,7 @@ while ($poller_runs_completed < $poller_runs) {
 						$last_host      = $item['id'];
 						/* if this is the dummy entry for externally updated data sources
 						 * that are not related to any host (host id = 0), do NOT change_proc */
-						$change_proc    = ($item['id'] == 0 ? false : true);
+						$change_proc    = ($item['id'] != 0);
 						$items_launched = 0;
 					}
 				}

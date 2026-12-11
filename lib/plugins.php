@@ -904,11 +904,11 @@ function api_plugin_uninstall_integrated() : void {
 }
 
 function api_plugin_hooks_found(string $plugin) : mixed {
-	return db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hooks WHERE name = ?', [$plugin]) ? true : false;
+	return (bool) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_hooks WHERE name = ?', [$plugin]);
 }
 
 function api_plugin_realms_found(string $plugin) : mixed {
-	return db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_realms WHERE plugin = ?', [$plugin]) ? true : false;
+	return (bool) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_realms WHERE plugin = ?', [$plugin]);
 }
 
 function api_plugin_uninstall(string $plugin, bool $tables = true) : void {

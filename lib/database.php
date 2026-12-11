@@ -1499,7 +1499,7 @@ function db_table_exists(string $table, bool $log = true, mixed $db_conn = false
 	if (cacti_sizeof($matches) && array_key_exists('table', $matches)) {
 		$sql = 'SHOW TABLES LIKE \'' . $matches['table'] . '\'';
 
-		$results[$index][$table] = (db_fetch_cell($sql, '', $log, $db_conn) ? true : false);
+		$results[$index][$table] = ((bool) db_fetch_cell($sql, '', $log, $db_conn));
 
 		return $results[$index][$table];
 	}
@@ -1578,7 +1578,7 @@ function db_column_exists(string $table, string $column, bool $log = true, mixed
 	}
 
 	// GHSA-rp5g-r5vp-q7j6: this helper validates attacker-supplied identifiers, so its own LIKE term must be quoted on the same connection that runs the query.
-	$results[$index][$table][$column] = (db_fetch_cell("SHOW columns FROM `$table` LIKE " . db_qstr($column, $db_conn), '', $log, $db_conn) ? true : false);
+	$results[$index][$table][$column] = ((bool) db_fetch_cell("SHOW columns FROM `$table` LIKE " . db_qstr($column, $db_conn), '', $log, $db_conn));
 
 	return $results[$index][$table][$column];
 }

@@ -641,7 +641,7 @@ function data_template_is_stream(int $data_input_id) : bool {
 		AND id = ?',
 		[$data_input_id]);
 
-	return !empty($id) ? true : false;
+	return !empty($id);
 }
 
 function data_template_is_snmp(int $data_input_id) : bool {
@@ -651,7 +651,7 @@ function data_template_is_snmp(int $data_input_id) : bool {
 		AND id = ?',
 		[$data_input_id]);
 
-	return !empty($id) ? true : false;
+	return !empty($id);
 }
 
 function template_edit() : void {

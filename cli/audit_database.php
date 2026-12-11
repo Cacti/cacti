@@ -422,7 +422,7 @@ function plugin_installed(string $plugin) : bool {
 		AND status = 1',
 		[$plugin]);
 
-	return $installed ? true : false;
+	return (bool) $installed;
 }
 
 function repair_database(bool $run = true) : void {

@@ -58,7 +58,7 @@ function form_save() : void {
 		}
 
 		$export_errors = 0;
-		$xml_data      = get_item_xml(gnrv('export_type'), gnrv('export_item_id'), (((isrv('include_deps') ? gnrv('include_deps') : '') == '') ? false : true));
+		$xml_data      = get_item_xml(gnrv('export_type'), gnrv('export_item_id'), (((isrv('include_deps') ? gnrv('include_deps') : '') != '')));
 
 		if (gnrv('output_format') == '1') {
 			top_header();

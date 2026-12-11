@@ -374,7 +374,7 @@ function dsstats_sql_value(mixed $value) : string {
 function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $rrdfile, string $interval, int $mode, bool $peak, array $rrd_process, int $rrd_step = 300) : array {
 	global $user_time, $system_time, $real_time;
 
-	$use_proxy = (read_config_option('storage_location') ? true : false);
+	$use_proxy = ((bool) read_config_option('storage_location'));
 
 	if ($use_proxy) {
 		$file_exists = rrdtool_execute('file_exists ' . cacti_escapeshellarg($rrdfile), true, RRDTOOL_OUTPUT_BOOLEAN, $rrd_process, 'DSSTATS');

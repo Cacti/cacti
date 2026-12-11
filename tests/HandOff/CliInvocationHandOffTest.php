@@ -227,9 +227,7 @@ test('environment hand-off: absence of CACTI_PHP_TESTING would trigger the Cacti
 	// Simulate the unset-env case: with neither signal, initialize() would
 	// proceed to bootstrap. We assert the truth table the gate uses without
 	// actually executing the require_once.
-	$wouldBootstrap = !$constantSeen && !$envSeen
-		? true
-		: false;
+	$wouldBootstrap = !$constantSeen && !$envSeen;
 
 	expect($wouldBootstrap)->toBeFalse();
 });

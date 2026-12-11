@@ -2045,7 +2045,7 @@ function reports_redirect_url(string $base, mixed $id) : string {
  * @return bool Returns true if the user has reports administrative privileges, false otherwise.
  */
 function is_reports_admin() : bool {
-	return (is_realm_allowed(21) ? true : false);
+	return ((bool) is_realm_allowed(21));
 }
 
 function create_preview_filter() : array {
