@@ -4196,15 +4196,17 @@ function auth_throttle_unavailable(\Throwable $problem, string $outcome) : void 
  * "rate_limited".
  *
  * An attempt whose count cannot be updated because other requests hold the
- * record, or because the database fails while the record is locked, is
- * throttled too: it was not counted, and letting it through would let a
- * flood of parallel attempts bypass the limit.
+ * record (a lock wait timeout, or a deadlock that outlasts the retries), or
+ * whose count would outgrow its column, is throttled too: it was not
+ * counted, and letting it through would let a flood of parallel attempts
+ * bypass the limit.
  *
- * Throttling fails open only when it cannot run at all: when its table is
- * missing, for example before the database upgrade has run, there is no
- * database connection, or the limiter or its settings cannot be loaded.
- * Then the attempt proceeds and the problem is logged once for the
- * request. The account lockout still applies.
+ * Throttling fails open whenever it cannot run at all: its table is missing,
+ * for example before the database upgrade has run; the database refuses or
+ * loses the write (read-only, full, disconnected); there is no database
+ * connection; or the limiter or its settings cannot be loaded. Then the
+ * attempt proceeds and the problem is logged once for the request. The
+ * account lockout still applies.
  *
  * @param string                          $action  login, 2fa or reset.
  * @param string                          $account The account name the attempt is for.
@@ -4394,6 +4396,12 @@ function auth_login_withhold(string $username, string $password, int $dropdown, 
  * The counts taken before the credential check are keyed on the name as
  * typed, and a backend may resolve several spellings to one account, so
  * failures are also counted against the account they resolved to.
+ *
+ * @param string                     $action  login.
+ * @param int                        $userId  The user_auth id of the account.
+ * @param \Cacti\RateLimiter\Storage $storage Where the counts are kept.
+ *
+ * @return \Cacti\RateLimiter\Limiter|null The limiter, or null when the per-account limit is disabled.
  */
 function auth_throttle_resolved_limiter(string $action, int $userId, \Cacti\RateLimiter\Storage $storage) : ?\Cacti\RateLimiter\Limiter {
 	$max = (int) read_config_option('auth_throttle_account_limit');
@@ -4456,6 +4464,12 @@ function auth_throttle_resolved_charge(string $action, string $username, int $re
 /**
  * Forget the failures charged to an account after it signed in from this
  * address, as the per-name count is forgotten, so both start again from zero.
+ *
+ * @param string                          $action  login.
+ * @param int                             $userId  The user_auth id of the account that signed in.
+ * @param \Cacti\RateLimiter\Storage|null $storage Where the counts are kept; the database by default.
+ *
+ * @return void
  */
 function auth_throttle_resolved_clear(string $action, int $userId, ?\Cacti\RateLimiter\Storage $storage = null) : void {
 	try {

@@ -82,6 +82,19 @@ test('the bundled fail2ban filter matches the emitted line and extracts the IP',
 	expect($m6['host'])->toBe('2001:db8::42');
 });
 
+test('the rate_limited reason is documented with the others and matched by the filter', function () use ($authSrc, $filter) {
+	$readme = (string) file_get_contents(CACTI_PATH_BASE . '/misc/fail2ban/README.md');
+
+	expect($authSrc)->toContain('@param string $reason   Reason token: bad_password|no_such_user|2fa|rate_limited.')
+		->and($filter)->toContain('# reason is one of: bad_password, no_such_user, 2fa, rate_limited')
+		->and($readme)->toContain('`bad_password`, `no_such_user`, `2fa`, or `rate_limited`');
+
+	$line = '2026-08-13 09:15:42 - AUTH FAILURE user="alice" realm="local" ip="203.0.113.7" reason="rate_limited"';
+
+	expect(preg_match(_f2b_regex($filter), $line, $m))->toBe(1)
+		->and($m['host'])->toBe('203.0.113.7');
+});
+
 test('the filter does not match successful logins or unrelated lines', function () use ($filter) {
 	$regex = _f2b_regex($filter);
 
