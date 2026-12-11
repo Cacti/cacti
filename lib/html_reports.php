@@ -2386,6 +2386,9 @@ function reports() : void {
 				$sql_order" .
 				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
 		}
+	} elseif (grv('report_type') == 'reportit') {
+		// ReportIt's reports are not listed while the plugin is disabled
+		$total_rows = 0;
 	} else {
 		$total_rows = db_fetch_cell("SELECT COUNT(report.id)
 			FROM reports AS report

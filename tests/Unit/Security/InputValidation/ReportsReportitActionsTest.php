@@ -54,13 +54,69 @@ namespace CactiReportsReportitReview {
 	function db_table_exists($table) {
 		return true;
 	}
-	function reports_unserialize_selected_items($items) {
-		$items = str_starts_with((string) $items, 'a:') ? unserialize($items, ['allowed_classes' => false]) : false;
-
-		return is_array($items) ? $items : false;
-	}
 	function db_fetch_cell_prepared($sql, $params = []) {
 		return $GLOBALS['reportit_owners'][(int) $params[0]] ?? false;
+	}
+}
+
+namespace CactiReportsListReview {
+	// the page around the list, recording the queries it runs
+	function grv($name) {
+		return $GLOBALS['reports_list_request'][$name] ?? '';
+	}
+	function draw_reports_filter($render = false) {
+	}
+	function read_config_option($name) {
+		return 30;
+	}
+	function db_qstr($value) {
+		return "'" . addslashes($value) . "'";
+	}
+	function is_reports_admin() {
+		return $GLOBALS['reports_list_admin'];
+	}
+	function reports_reportit_available() {
+		return $GLOBALS['reports_list_reportit'];
+	}
+	function cacti_validate_sort_column(string $column, array $allowed, string $default = '') : string {
+		return in_array($column, $allowed, true) ? $column : $default;
+	}
+	function db_fetch_cell($sql) {
+		$GLOBALS['reports_list_sql'][] = $sql;
+
+		return 0;
+	}
+	function db_fetch_assoc($sql) {
+		$GLOBALS['reports_list_sql'][] = $sql;
+
+		return [];
+	}
+	function html_nav_bar(...$args) {
+		return '';
+	}
+	function get_reports_page() {
+		return 'reports.php';
+	}
+	function form_start(...$args) {
+	}
+	function html_start_box(...$args) {
+	}
+	function html_header_sort_checkbox(...$args) {
+	}
+	function html_end_box(...$args) {
+	}
+	function form_end(...$args) {
+	}
+	function draw_actions_dropdown(...$args) {
+	}
+	function cacti_sizeof($value) {
+		return is_array($value) ? count($value) : 0;
+	}
+	function __($text, ...$args) {
+		return $text;
+	}
+	function __esc($text, ...$args) {
+		return $text;
 	}
 }
 
@@ -79,6 +135,37 @@ namespace {
 
 	foreach (['reports_reportit_available', 'reports_sort_column', 'reports_form_actions'] as $function) {
 		cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html_reports.php', $function, 'CactiReportsReportitReview');
+	}
+
+	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/reports.php', 'reports_unserialize_selected_items', 'CactiReportsReportitReview');
+
+	foreach (['reports_sort_column', 'reports'] as $function) {
+		cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html_reports.php', $function, 'CactiReportsListReview');
+	}
+
+	/**
+	 * The queries the Reports page runs for a request, as a reports admin or
+	 * as user 7, with or without ReportIt.
+	 */
+	function reports_list_queries(bool $admin, bool $reportit, array $request) : array {
+		$saved = $_SESSION ?? [];
+
+		$_SESSION[SESS_USER_ID]           = 7;
+		$GLOBALS['reports_list_admin']    = $admin;
+		$GLOBALS['reports_list_reportit'] = $reportit;
+		$GLOBALS['reports_list_sql']      = [];
+		$GLOBALS['reports_list_request']  = $request + ['filter' => '', 'status' => '-1', 'rows' => '-1', 'page' => 1, 'sort_direction' => 'ASC'];
+
+		ob_start();
+
+		try {
+			\CactiReportsListReview\reports();
+		} finally {
+			ob_end_clean();
+			$_SESSION = $saved;
+		}
+
+		return $GLOBALS['reports_list_sql'];
 	}
 
 	// ReportIt's report functions, global as the plugin's are
@@ -149,4 +236,30 @@ namespace {
 		'admin take ownership' => [true, true, REPORTS_OWN, ['own 21 1', 'own 22 1']],
 		'plugin disabled'      => [true, false, REPORTS_DELETE, []],
 	]);
+
+	test('the combined list orders the union by a column it selects', function () {
+		[$count, $list] = reports_list_queries(true, true, ['report_type' => '-1', 'sort_column' => 'report.full_name']);
+
+		expect($count)->toContain('UNION ALL')
+			->and($list)->toContain('UNION ALL')
+			->and($list)->toMatch('/ORDER BY full_name ASC LIMIT 0,30$/')
+			->and($list)->not->toMatch('/ORDER BY report\\./');
+	});
+
+	test("a user's list is filtered on the joined owner", function (string $type) {
+		$queries = reports_list_queries(false, true, ['report_type' => $type, 'sort_column' => 'report.name']);
+
+		expect($queries)->toHaveCount(2);
+
+		foreach ($queries as $sql) {
+			expect($sql)->toContain('INNER JOIN user_auth AS ua ON ua.id = report.user_id')
+				->and($sql)->toContain('ua.id=7')
+				->and($sql)->not->toContain('user_auth.id');
+		}
+	})->with(['all' => '-1', 'classic' => 'reports', 'reportit' => 'reportit']);
+
+	test('the ReportIt list is empty while the plugin is disabled', function () {
+		expect(reports_list_queries(true, false, ['report_type' => 'reportit']))->toBe([])
+			->and(reports_list_queries(true, false, ['report_type' => '-1']))->each->not->toContain('plugin_reportit_reports');
+	});
 }
