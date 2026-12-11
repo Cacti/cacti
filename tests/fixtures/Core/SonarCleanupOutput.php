@@ -4,8 +4,9 @@
 /*
  * Runs the unchanged production code behind the SonarCloud cleanup with its
  * boundaries stubbed: the cacti_log() syslog line breaks, the sortable and
- * select-all table headers, the automation rule SQL previews, and the
- * --version option of the add_device.php and change_device.php scripts.
+ * select-all table headers, the automation rule SQL previews, the automation
+ * field name lookup on a database error, and the --version option of the
+ * add_device.php and change_device.php scripts.
  */
 
 namespace Cacti\Test\SonarCleanupOutput;
@@ -21,8 +22,11 @@ $root = dirname(__DIR__, 3);
 require_once $root . '/tests/Helpers/FixtureCoverage.php';
 require_once $root . '/tests/Helpers/SourceSlice.php';
 
-const CACTI_SERVER_OS       = 'unix';
-const POLLER_VERBOSITY_NONE = 1;
+const CACTI_SERVER_OS         = 'unix';
+const POLLER_VERBOSITY_NONE   = 1;
+const POLLER_VERBOSITY_LOW    = 2;
+const POLLER_VERBOSITY_HIGH   = 4;
+const POLLER_VERBOSITY_DEVDBG = 6;
 
 $GLOBALS['cleanup'] = ['config' => [], 'syslog' => [], 'sql' => [], 'error' => ''];
 
@@ -114,8 +118,29 @@ function get_current_page(bool $basename = true) : string {
 }
 
 // Automation rule boundaries.
-function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
-	return [];
+/**
+ * Stub for db_fetch_assoc_prepared() that returns the queued result, or an
+ * empty list when none is queued.
+ *
+ * @param string $sql    The prepared SQL statement.
+ * @param array  $params The bound parameters.
+ *
+ * @return array|false The queued rows, or false to simulate a database error.
+ */
+function db_fetch_assoc_prepared(string $sql, array $params = []) : array|false {
+	return $GLOBALS['cleanup']['assoc_prepared'] ?? [];
+}
+
+/**
+ * Stub for automation_function_with_pid() that labels the trace line without
+ * reading the automation process id.
+ *
+ * @param string $functionName The calling function name.
+ *
+ * @return string The trace label.
+ */
+function automation_function_with_pid(string $functionName) : string {
+	return $functionName . '()';
 }
 function db_fetch_assoc(string $sql) : array {
 	$GLOBALS['cleanup']['sql'][] = $sql;
@@ -156,6 +181,7 @@ function display_version() : void {
 \cacti_fixture_source_function($root . '/lib/html.php', 'html_header_checkbox', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/api_automation.php', 'display_match_rule_items', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/api_automation.php', 'display_graph_rule_items', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/api_automation.php', 'get_field_names', __NAMESPACE__);
 
 // Syslog gets one line per message at the level its prefix selects.
 $GLOBALS['cleanup']['config'] = ['log_destination' => 2, 'log_perror' => 'on', 'log_pwarn' => 'on', 'log_pstats' => 'on', 'log_verbosity' => 5];
@@ -200,6 +226,15 @@ check($GLOBALS['cleanup']['sql'] === ["SELECT '<b>'\nFROM host_snmp_cache"], 'gr
 $GLOBALS['cleanup']['graphs_sql'] = ['indexes_query' => ''];
 $output                           = capture(fn () => display_graph_rule_items('Graphs', $rule, 2, 'automation_graph_rules.php'));
 check(str_contains($output, 'Warning matching Graph Rule returned no matches') && str_contains($output, '&lt;i&gt;bad&lt;/i&gt;'), 'graph rule preview without a query escapes the error');
+
+// The automation field name lookup returns an empty list on a database error.
+$GLOBALS['cleanup']['config']['log_verbosity'] = POLLER_VERBOSITY_NONE;
+$GLOBALS['cleanup']['assoc_prepared']          = false;
+check(get_field_names('5') === [], 'field name lookup returns an empty list on a database error');
+
+$GLOBALS['cleanup']['assoc_prepared'] = [['field_name' => 'ifIndex']];
+check(get_field_names('5') === [['field_name' => 'ifIndex']], 'field name lookup returns the query rows');
+unset($GLOBALS['cleanup']['assoc_prepared']);
 
 // --version with a value next to other options sets the SNMP version; alone it shows the version.
 $loops = [

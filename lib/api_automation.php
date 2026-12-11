@@ -2392,7 +2392,8 @@ function get_field_names(string $snmp_query_id) : array {
 
 	cacti_log($function . ' returns: ' . cacti_sizeof($fields), false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
-	return $fields;
+	// db_fetch_assoc_prepared() returns false on a database error
+	return is_array($fields) ? $fields : [];
 }
 
 function array_to_list(array $array, string $sql_column) : string {
