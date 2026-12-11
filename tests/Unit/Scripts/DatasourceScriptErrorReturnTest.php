@@ -32,7 +32,7 @@ test('ss_webseer.php returns U not 0 on empty/missing value', function () {
 		->and($src)->toContain("? 'U' : \$value")
 		// empty('0') === true in PHP; guard must use strict string comparison
 		->and($src)->not->toContain('empty($value)')
-		->and($src)->toContain("\$value === ''");
+		->and($src)->toContain("in_array(\$value, ['', false, null], true)");
 });
 
 test('ss_webseer.php does not return false on fallthrough', function () {
@@ -68,14 +68,12 @@ test('query_host_cpu.php prints U when get index is absent', function () {
 
 test('ss_webseer.php guard covers false and null from db_fetch_cell_prepared', function () {
 	$src = file_get_contents(__DIR__ . '/../../../scripts/ss_webseer.php');
-	expect($src)->toContain('$value === false')
-		->and($src)->toContain('$value === null');
+	expect($src)->toContain("in_array(\$value, ['', false, null], true)");
 });
 
 test('ss_gexport.php guard covers false and null from db_fetch_cell_prepared', function () {
 	$src = file_get_contents(__DIR__ . '/../../../scripts/ss_gexport.php');
-	expect($src)->toContain('$value === false')
-		->and($src)->toContain('$value === null');
+	expect($src)->toContain("in_array(\$value, ['', false, null], true)");
 });
 
 // Behavioural tests for the return guard expression used in both scripts:

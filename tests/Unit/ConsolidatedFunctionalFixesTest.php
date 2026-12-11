@@ -51,7 +51,7 @@ test('single-value lm-sensors reads use query-path scaling', function (): void {
 	$source = consolidatedSource('scripts/ss_netsnmp_lmsensors.php');
 
 	expect($source)->toContain("if (\$sensor_type == 'voltage' || \$sensor_type == 'temperature')")
-		->and($source)->toContain('$snmp_test = $snmp_test / 1000;')
+		->and($source)->toContain('$snmp_test /= 1000;')
 		->and(42000 / 1000)->toBe(42);
 });
 
