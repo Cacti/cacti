@@ -95,7 +95,12 @@ test('the Data Source definition resolves its maximum the way RRDfile creation d
 test('nothing is retried when the RRDfile cannot be read, nothing is missing, or the tune fails', function () {
 	$result = rrdAddMissingDataSource('edges', 'on');
 
+	expect($result['log'])->toContain('The RRDfile is a symbolic link');
+
 	expect($result['edges'])->toBe([
+		'symlink'     => false,
+		'link_kept'   => true,
+		'newline'     => false,
 		'unreadable'  => false,
 		'none'        => false,
 		'no_tmpl'     => false,

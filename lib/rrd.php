@@ -1835,8 +1835,17 @@ function rrdtool_add_missing_ds($local_data_id, $rrd_path, $template, $error, $l
 		return false;
 	}
 
+	$local = read_config_option('storage_location') <= 0;
+
+	/* 'rrdtool tune' would replace a symbolic link with a regular file and leave its target unchanged */
+	if ($local && is_link($rrd_path)) {
+		cacti_log("WARNING: Unable to add missing Data Source(s) '" . implode("', '", $missing) . "' to RRDfile '$rrd_path' for Local Data ID $local_data_id.  The RRDfile is a symbolic link.", false, $logopt);
+
+		return false;
+	}
+
 	$tuned  = array();
-	$before = (read_config_option('storage_location') > 0 || is_link($rrd_path)) ? false : @stat($rrd_path);
+	$before = $local ? @stat($rrd_path) : false;
 
 	foreach ($missing as $ds_name) {
 		$spec = rrdtool_missing_ds_spec($local_data_id, $ds_name);

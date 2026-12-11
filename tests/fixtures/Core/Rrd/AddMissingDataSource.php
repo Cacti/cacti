@@ -100,7 +100,12 @@ if ($path === 'edges') {
 			exit(0);
 		}
 
+		symlink($rrd, $directory . '/link.rrd');
+
 		$edges = array(
+			'symlink'    => rrdtool_add_missing_ds(7, $directory . '/link.rrd', 'traffic_in:extra', $missing_error),
+			'link_kept'  => is_link($directory . '/link.rrd'),
+			'newline'    => cacti_rrdtool_valid_ds_name("extra\n"),
 			'unreadable' => rrdtool_add_missing_ds(7, $directory . '/missing.rrd', 'traffic_in:extra', $missing_error),
 			'none'       => rrdtool_add_missing_ds(7, $rrd, 'traffic_in', $missing_error),
 			'no_tmpl'    => rrdtool_add_missing_ds(7, $rrd, '', $missing_error),
