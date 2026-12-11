@@ -88,7 +88,7 @@ foreach (['cli/push_out_hosts.php' => ['push_out_rebuild_cache'], 'lib/poller.ph
 
 if (($argv[1] ?? '') === 'deprecated') {
 	$parms = ['--description', 'North Campus'];
-	register_shutdown_function(static function () use ($directory, $parms) : void {
+	register_shutdown_function(static function () use ($parms) : void {
 		check($GLOBALS['received'] === $parms, 'Deprecated CLI lost its operands');
 	});
 	// Capture the real child result before this CLI exits and the fixture directory is removed.

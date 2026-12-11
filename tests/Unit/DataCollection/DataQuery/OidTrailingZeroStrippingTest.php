@@ -79,7 +79,7 @@ describe('OID trailing zero stripping', function () {
 		});
 
 	describe('stripping via oid_index_strip_trailing_zero_padding()', function () use ($defaultRegex) {
-		it('strips trailing .0 octets from a padded multi-row walk', function () use ($defaultRegex) {
+		it('strips trailing .0 octets from a padded multi-row walk', function () {
 			$oids = [
 				'.1.3.6.1.4.1.2636.3.39.1.8.1.1.1.1.1.84.114.117.115.116.0.0.0'         => 'Trust',
 				'.1.3.6.1.4.1.2636.3.39.1.8.1.1.1.1.1.85.110.116.114.117.115.117.0.0.0' => 'Untrust',
@@ -145,7 +145,7 @@ describe('OID trailing zero stripping', function () {
 	});
 
 	describe('no false positives', function () use ($defaultRegex) {
-		it('does not strip when indexes are already unique', function () use ($defaultRegex) {
+		it('does not strip when indexes are already unique', function () {
 			$oids = [
 				'.1.3.6.1.2.1.2.2.1.1.1' => 'eth0',
 				'.1.3.6.1.2.1.2.2.1.1.2' => 'eth1',

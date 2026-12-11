@@ -85,7 +85,7 @@ test('the filter does not match successful logins or unrelated lines', function 
 	expect(preg_match($regex, '2026-08-13 09:15:42 - SYSTEM STATS: Time:1.0'))->toBe(0);
 });
 
-test('a crafted username cannot forge fields or inject a second line', function () use ($authSrc, $filter) {
+test('a crafted username cannot forge fields or inject a second line', function () use ($filter) {
 	// mirror the helper's cleaning: strip quotes and control characters
 	$clean = static fn (string $v): string => preg_replace('/[\x00-\x1f\x7f"]/', '', $v);
 
