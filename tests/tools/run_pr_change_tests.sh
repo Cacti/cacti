@@ -39,6 +39,9 @@ fi
 if [[ -f tests/fixtures/Core/AddDataQueryHelp.php ]]; then
 	run_probe AddDataQueryHelp.php AddDataQueryHelp
 fi
+if [[ -f tests/fixtures/Core/FormTargetCoverage.php ]]; then
+	run_probe FormTargetCoverage.php FormTargetCoverage
+fi
 if [[ -f tests/fixtures/Core/FormHelperEscaping.php ]]; then
 	run_probe FormHelperEscaping.php FormHelperEscaping
 fi
