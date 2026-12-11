@@ -187,10 +187,6 @@ function marker_position(string $before): string {
 		return 'identifier';
 	}
 
-	if ($value_at && !$ident_at) {
-		return 'value';
-	}
-
 	// Ambiguous or no anchor: treat as value so it is not silently trusted.
 	return 'value';
 }

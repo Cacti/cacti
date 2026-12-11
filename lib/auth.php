@@ -963,10 +963,6 @@ function auth_check_perms(array $objects, int $policy) : bool {
 		// policy == deny AND no matches = DENY
 	}
 
-	if (!$objectSize && $policy === 2) {
-		return false;
-	}
-
 	return false;
 }
 
