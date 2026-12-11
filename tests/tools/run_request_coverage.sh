@@ -88,6 +88,10 @@ run_php_probe tests/fixtures/Core/ColorTemplatePage.php '^(color_templates\.php|
 run_php_probe tests/fixtures/Core/ColorQueries.php '^(graphs\.php|lib/utility\.php|tests/fixtures/Core/ColorQueries\.php)$'
 run_php_probe tests/fixtures/Core/StatusPillMarkup.php '^((automation_devices|automation_networks|pollers)\.php|tests/fixtures/Core/StatusPillMarkup\.php)$'
 run_php_probe tests/fixtures/Core/HostReindexCommand.php '^(host\.php|tests/fixtures/Core/HostReindexCommand\.php)$'
+null_coalesce_files='^((aggregate_graphs|aggregate_templates|automation_graph_rules|automation_snmp|automation_tree_rules|cdef|color|color_templates|data_queries|data_sources|gprint_presets|graph_templates|graph_xport|graphs|graphs_new|links|managers|poller_realtime|snmpagent_persist|tree|user_admin|user_group_admin|vdef)\.php|lib/(auth|html|mib_parser|rrd|rrdcheck|snmp)\.php|tests/fixtures/Core/NullCoalesceFallbacks\.php)$'
+for mode in pages aggregate-item aggregate-legend tree-save tree-refused graph-aggregate snmpagent; do
+	run_php_probe tests/fixtures/Core/NullCoalesceFallbacks.php "$null_coalesce_files" "$mode"
+done
 run_php_probe tests/fixtures/Core/TrustedActionMessages.php '^(aggregate_graphs\.php|lib/plugins\.php|tests/fixtures/Core/TrustedActionMessages\.php)$'
 run_php_probe tests/fixtures/Core/PluginSetupConfigScope.php '^((lib/)?plugins\.php|tests/fixtures/Core/PluginSetupConfigScope\.php)$'
 message_pages='automation_devices|automation_networks|color_templates|data_source_profiles|data_templates|graph_templates|graphs|graphs_new|host|host_templates|package|package_import|package_repos|plugins|pollers|settings|support'
@@ -119,6 +123,7 @@ for mode in filter purge-get purge-token purge-post rotate-get rotate-post; do
 done
 
 run_php_probe tests/fixtures/Core/Boost/FailedDataSourceIsolation.php '^(poller_boost\.php|tests/fixtures/Core/Boost/FailedDataSourceIsolation\.php)'
+run_php_probe tests/fixtures/Core/RealtimeCreateCommand.php '^(poller_realtime\.php|tests/fixtures/Core/RealtimeCreateCommand\.php)$'
 
 run_php_probe tests/fixtures/Core/Rrd/FallbackSourceIdentity.php '^(lib/rrd\.php|tests/fixtures/Core/Rrd/FallbackSourceIdentity\.php)'
 run_php_probe tests/fixtures/Core/Rrd/TickFraction.php '^(lib/(rrd|rrd_graph_item)\.php|tests/fixtures/Core/Rrd/TickFraction\.php)'
@@ -202,6 +207,9 @@ run_php_probe tests/fixtures/Core/SelectedItemsCoverage.php '^((automation_(grap
 
 run_probe tests/e2e/installer-coverage.sh '^(lib/installer\.php|cli/(install_cacti|upgrade_database)\.php|install/(functions|preflight|report|background|install)\.php|tests/e2e/installer)' 18277
 
+for mode in cli web; do
+	run_php_probe tests/fixtures/Core/MidwinterUpdateHash.php '^(include/themes/midwinter/update_hash\.php|tests/fixtures/Core/MidwinterUpdateHash\.php)$' "$mode"
+done
 run_php_probe tests/fixtures/Installer/RetiredThemeCleanup.php '^(install/(functions\.php|upgrades/1_3_0\.php)|tests/fixtures/Installer/RetiredThemeCleanup\.php)'
 run_php_probe tests/fixtures/Installer/RrdcheckUserLogKeys.php '^(install/(functions\.php|upgrades/1_3_0\.php)|tests/fixtures/Installer/RrdcheckUserLogKeys\.php)'
 

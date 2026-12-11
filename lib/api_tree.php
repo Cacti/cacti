@@ -630,7 +630,7 @@ function api_tree_parse_node_data(string $variable) : array {
 	$host_id   = 0;
 	$site_id   = 0;
 
-	if ($variable != '#') {
+	if ($variable !== '#') {
 		// Process the 'id' variable
 		$ndata   = explode('_', $variable);
 
@@ -1158,7 +1158,7 @@ function api_tree_sort_inheriting_children(array $inherit_ids, int $tree_id, int
 	$first_children = db_fetch_assoc_prepared('SELECT parent, MIN(id) AS first_child
 		FROM graph_tree_items
 		WHERE graph_tree_id = ?
-		AND parent IN (' . implode(', ', array_map('intval', $inherit_ids)) . ')
+		AND parent IN (' . implode(', ', array_map(intval(...), $inherit_ids)) . ')
 		GROUP BY parent',
 		[$tree_id]);
 

@@ -114,7 +114,7 @@ function rrd_init(bool $output_to_term = true) : mixed {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
 	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_init' : '__rrd_init';
 
@@ -416,7 +416,7 @@ function __rrd_proxy_init(string $logopt = 'WEBLOG') : mixed {
 	global $encryption;
 	$encryption = true;
 
-	$load_balancing = read_config_option('rrdp_load_balancing') == 'on' ? true : false;
+	$load_balancing = read_config_option('rrdp_load_balancing') == 'on';
 
 	$portp   = intval(read_config_option('rrdp_port'));
 	$portb   = intval(read_config_option('rrdp_port_backup'));
@@ -556,7 +556,7 @@ function rrd_close() : void {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
 	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_close' : '__rrd_close';
 
@@ -814,7 +814,7 @@ function rrdtool_execute() : mixed {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
 	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_execute' : '__rrd_execute';
 
@@ -870,7 +870,7 @@ function rrdtool_build_command(array $command) : string|false {
 		}
 	}
 
-	return $operation . ($command === [] ? '' : ' ' . implode(' ', array_map('cacti_escapeshellarg', $command)));
+	return $operation . ($command === [] ? '' : ' ' . implode(' ', array_map(cacti_escapeshellarg(...), $command)));
 }
 
 /**
@@ -1441,7 +1441,7 @@ function rrdtool_function_interface_speed(array $data_local) : string {
  * @return bool True when the path is safe to use.
  */
 function rrd_check_path(string $path, ?string $rra_base = null) : bool {
-	if ($path === '' || strpos($path, "\0") !== false) {
+	if ($path === '' || str_contains($path, "\0")) {
 		return false;
 	}
 
@@ -1450,9 +1450,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 		return false;
 	}
 
-	if ($rra_base === null) {
-		$rra_base = defined('CACTI_PATH_RRA') ? (string) CACTI_PATH_RRA : '';
-	}
+	$rra_base ??= defined('CACTI_PATH_RRA') ? (string) CACTI_PATH_RRA : '';
 
 	// When the RRA base cannot be resolved (e.g. remote/proxy storage), the
 	// syntactic traversal/NUL checks above are all that apply.
@@ -1489,7 +1487,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 
 			if ($parent === $dir) {
 				// reached the root without an existing ancestor
-				$real = (strpos($path, DIRECTORY_SEPARATOR) === 0) ? $path : false;
+				$real = (str_starts_with($path, DIRECTORY_SEPARATOR)) ? $path : false;
 
 				break;
 			}
@@ -1504,7 +1502,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 
 	$base = rtrim($base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
 
-	return strncmp($real . DIRECTORY_SEPARATOR, $base, strlen($base)) === 0;
+	return str_starts_with($real . DIRECTORY_SEPARATOR, $base);
 }
 
 function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $rrdtool_pipe = null) : mixed {
@@ -1845,7 +1843,7 @@ function rrdtool_function_tune(array $rrd_tune_array) : void {
 	}
 
 	if ($rrd_tune != '') {
-		if (file_exists($data_source_path) == true) {
+		if (file_exists($data_source_path) === true) {
 			$result = rrdtool_execute(
 				'tune ' . cacti_escapeshellarg($data_source_path) . $rrd_tune,
 				false,
@@ -1934,9 +1932,7 @@ function rrdtool_parse_fetch_output(string $output, int $normalized_end_time, bo
 			continue;
 		}
 
-		if (!isset($fetch_array['timestamp']['start_time'])) {
-			$fetch_array['timestamp']['start_time'] = $timestamp;
-		}
+		$fetch_array['timestamp']['start_time'] ??= $timestamp;
 
 		foreach ($data as $index => $number) {
 			if (cacti_strtolower($number) == 'nan' || cacti_strtolower($number) == '-nan') {
@@ -4120,9 +4116,6 @@ function rrdtool_function_format_graph_date(array &$graph_data_array) : string {
 
 			break;
 		case GD_Y_MN_D:
-			$graph_date = 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
-
-			break;
 		default:
 			$graph_date = 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
 
@@ -4353,7 +4346,7 @@ function rrdtool_function_get_resstep(mixed $local_data_ids, int $graph_start, i
 	foreach ($local_data_ids as $local_data_id) {
 		foreach ($resolutions_by_data_source[$local_data_id] ?? [] as $resolution) {
 			if ($graph_start > ($time - ($resolution['step'] * $resolution['steps'] * $resolution['rows']))) {
-				return $type == 'res' ?
+				return $type === 'res' ?
 					$resolution['step'] * $resolution['steps'] :
 					$resolution['step'];
 			}
@@ -4683,7 +4676,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 			WHERE dtd.local_data_id = ?',
 			[$data_source_id]);
 
-		$file_ds_before = isset($info['ds']) ? $info['ds'] : [];
+		$file_ds_before = $info['ds'] ?? [];
 
 		if (isset($cacti_info['ds']) && isset($info['ds'])) {
 			foreach ($cacti_info['ds'] as $data_source_name => $data_source) {
@@ -4749,7 +4742,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 			}
 		}
 
-		rrdtool_cacti_compare_ds($diff, $info['filename'], isset($cacti_info['ds']) ? $cacti_info['ds'] : [], $file_ds_before);
+		rrdtool_cacti_compare_ds($diff, $info['filename'], $cacti_info['ds'] ?? [], $file_ds_before);
 
 		if (isset($cacti_info['rra']) && isset($info['rra'])) {
 			$resize = true; // assume a resize operation as long as no rra duplicates are found
@@ -5964,7 +5957,7 @@ function rrdtool_create_error_image(string $string, mixed $width = '', mixed $he
 		$strings = explode("\n", $cstring);
 		$strings = array_reverse($strings);
 		$lines   = cacti_sizeof($strings);
-	} elseif (strlen(trim($string)) == 0) {
+	} elseif (strlen(trim($string)) === 0) {
 		$strings = [__('Unknown RRDtool Error')];
 		$lines   = 1;
 	} else {
@@ -6088,7 +6081,7 @@ function gradient(string $vname = '', string $start_color = '#0000a0', string $e
 		$g = round($g1 + $diff_g * $factor);
 		$b = round($b1 + $diff_b * $factor);
 
-		if ($i == $steps && $label != '' && strlen($label) > 2) {
+		if ($i == $steps && $label !== '' && strlen($label) > 2) {
 			$spline .= sprintf('AREA:%s%d#%02X%02X%02X%s:%s ' . RRD_NL, $spline_vname, $i, $r, $g, $b, $alpha, $label);
 		} else {
 			$spline .= sprintf('AREA:%s%d#%02X%02X%02X%s ' . RRD_NL, $spline_vname, $i, $r, $g, $b, $alpha);
@@ -6166,7 +6159,7 @@ function colourBrightness(string $hex, float $percent) : string {
 		$hexDigit = dechex((int) $rgb[$i]);
 
 		// Add a leading zero if necessary
-		if (strlen($hexDigit) == 1) {
+		if (strlen($hexDigit) === 1) {
 			$hexDigit = '0' . $hexDigit;
 		}
 
@@ -6250,8 +6243,8 @@ function add_business_hours(array $data, mixed &$xport_meta) : array {
 		preg_match('/(\d+)\:(\d+)/',read_config_option('business_hours_end'), $bh_end_matches);
 
 		// Convert all the responses to integers
-		$bh_start_matches = array_map('intval', $bh_start_matches);
-		$bh_end_matches   = array_map('intval', $bh_end_matches);
+		$bh_start_matches = array_map(intval(...), $bh_start_matches);
+		$bh_end_matches   = array_map(intval(...), $bh_end_matches);
 
 		$bh_start_matches[1] = $bh_start_matches[1] ?? 0;
 		$bh_start_matches[2] = $bh_start_matches[2] ?? 0;

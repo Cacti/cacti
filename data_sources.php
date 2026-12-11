@@ -1065,7 +1065,7 @@ function ds_repair() : void {
 		}
 	}
 
-	if ($failures == 0) {
+	if ($failures === 0) {
 		raise_message('ds_repair', __('All RRDfile repairs succeeded.'), MESSAGE_LEVEL_INFO);
 	} else {
 		raise_message('ds_repair', __('One or more RRDfile repairs failed.  See Cacti log for errors.'), MESSAGE_LEVEL_ERROR);
@@ -1312,32 +1312,32 @@ function ds_edit() : void {
 			'none_value'    => __('None'),
 			'sql'           => 'SELECT id, description AS name FROM host ORDER BY name',
 			'action'        => 'ajax_hosts_noany',
-			'id'            => (isset($data_local['host_id']) ? $data_local['host_id'] : 0),
+			'id'            => ($data_local['host_id'] ?? 0),
 			'value'         => $hostDescription
 		],
 		'_data_template_id' => [
 			'method' => 'hidden',
-			'value'  => (isset($data_template['id']) ? $data_template['id'] : '0')
+			'value'  => ($data_template['id'] ?? '0')
 		],
 		'_host_id' => [
 			'method' => 'hidden',
-			'value'  => (isset($data_local['host_id']) ? $data_local['host_id'] : '0')
+			'value'  => ($data_local['host_id'] ?? '0')
 		],
 		'_data_input_id' => [
 			'method' => 'hidden',
-			'value'  => (isset($data['data_input_id']) ? $data['data_input_id'] : '0')
+			'value'  => ($data['data_input_id'] ?? '0')
 		],
 		'data_template_data_id' => [
 			'method' => 'hidden',
-			'value'  => (isset($data['id']) ? $data['id'] : '0')
+			'value'  => ($data['id'] ?? '0')
 		],
 		'local_data_template_data_id' => [
 			'method' => 'hidden',
-			'value'  => (isset($data['local_data_template_data_id']) ? $data['local_data_template_data_id'] : '0')
+			'value'  => ($data['local_data_template_data_id'] ?? '0')
 		],
 		'local_data_id' => [
 			'method' => 'hidden',
-			'value'  => (isset($data['local_data_id']) ? $data['local_data_id'] : '0')
+			'value'  => ($data['local_data_id'] ?? '0')
 		],
 	];
 
@@ -1378,14 +1378,14 @@ function ds_edit() : void {
 			$form_array += [$field_name => $struct_data_source[$field_name]];
 
 			if (($field_array['method'] != 'header') && ($field_array['method'] != 'spacer')) {
-				if (!(($use_data_template == false) || (!empty($data_template_data['t_' . $field_name])) || ($field_array['flags'] == 'NOTEMPLATE'))) {
+				if (!(($use_data_template === false) || (!empty($data_template_data['t_' . $field_name])) || ($field_array['flags'] == 'NOTEMPLATE'))) {
 					$form_array[$field_name]['description'] = '';
 				}
 
-				$form_array[$field_name]['value']   = (isset($data[$field_name]) ? $data[$field_name] : '');
+				$form_array[$field_name]['value']   = ($data[$field_name] ?? '');
 				$form_array[$field_name]['form_id'] = (empty($data['id']) ? '0' : $data['id']);
 
-				if (!(($use_data_template == false) || (!empty($data_template_data['t_' . $field_name])) || ($field_array['flags'] == 'NOTEMPLATE'))) {
+				if (!(($use_data_template === false) || (!empty($data_template_data['t_' . $field_name])) || ($field_array['flags'] == 'NOTEMPLATE'))) {
 					$form_array[$field_name]['method'] = 'template_' . $form_array[$field_name]['method'];
 				}
 			}
@@ -1394,7 +1394,7 @@ function ds_edit() : void {
 		draw_edit_form(
 			[
 				'config' => ['no_form_tag' => true],
-				'fields' => inject_form_variables($form_array, (isset($data) ? $data : []))
+				'fields' => inject_form_variables($form_array, ($data ?? []))
 			]
 		);
 
@@ -1411,7 +1411,7 @@ function ds_edit() : void {
 
 		// select the first "rrd" of this data source by default
 		if (ierv('view_rrd')) {
-			srv('view_rrd', (isset($template_data_rrds[0]['id']) ? $template_data_rrds[0]['id'] : '0'));
+			srv('view_rrd', ($template_data_rrds[0]['id'] ?? '0'));
 		}
 
 		// get more information about the rrd we chose
@@ -1449,7 +1449,7 @@ function ds_edit() : void {
 				print "<div class='tabs' style='float:left;'><nav><ul role='tablist'>";
 
 				foreach ($template_data_rrds as $template_data_rrd) {
-					print "<li class='subTab'><a " . (($template_data_rrd['id'] == gfrv('view_rrd')) ? "class='pic selected'" : "class='pic'") . " href='" . htmle('data_sources.php?action=ds_edit&id=' . gfrv('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>$i: " . htmle($template_data_rrd['data_source_name']) . '</a>' . ($use_data_template == false ? " <a class='pic deleteMarker ti ti-x cactiPostAction' href='#' data-url='" . html_escape_url('data_sources.php?action=rrd_remove&id=' . (int) $template_data_rrd['id'] . '&local_data_id=' . gfrv('id')) . "' title='" . __esc('Delete') . "'></a>" : '') . '</li>';
+					print "<li class='subTab'><a " . (($template_data_rrd['id'] == gfrv('view_rrd')) ? "class='pic selected'" : "class='pic'") . " href='" . htmle('data_sources.php?action=ds_edit&id=' . gfrv('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>$i: " . htmle($template_data_rrd['data_source_name']) . '</a>' . ($use_data_template === false ? " <a class='pic deleteMarker ti ti-x cactiPostAction' href='#' data-url='" . html_escape_url('data_sources.php?action=rrd_remove&id=' . (int) $template_data_rrd['id'] . '&local_data_id=' . gfrv('id')) . "' title='" . __esc('Delete') . "'></a>" : '') . '</li>';
 
 					$i++;
 				}
@@ -1484,13 +1484,13 @@ function ds_edit() : void {
 			$form_array += [$field_name => $struct_data_source_item[$field_name]];
 
 			if (($field_array['method'] != 'header') && ($field_array['method'] != 'spacer')) {
-				if (!(($use_data_template == false) || ($rrd_template['t_' . $field_name] == 'on'))) {
+				if (!(($use_data_template === false) || ($rrd_template['t_' . $field_name] == 'on'))) {
 					$form_array[$field_name]['description'] = '';
 				}
 
 				$form_array[$field_name]['value'] = $rrd[$field_name] ?? '';
 
-				if (!(($use_data_template == false) || ($rrd_template['t_' . $field_name] == 'on'))) {
+				if (!(($use_data_template === false) || ($rrd_template['t_' . $field_name] == 'on'))) {
 					$form_array[$field_name]['method'] = 'template_' . $form_array[$field_name]['method'];
 				}
 			}
@@ -1582,7 +1582,7 @@ function ds_edit() : void {
 }
 
 function get_poller_interval(int $seconds, int $data_source_profile_id) : string {
-	if ($seconds == 0 || $data_source_profile_id == 0) {
+	if ($seconds == 0 || $data_source_profile_id === 0) {
 		return '<em>' . __('External') . '</em>';
 	}
 
@@ -1639,52 +1639,52 @@ function data_sources() : void {
 	}
 
 	if (ierv('host_id')) {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' (dl.host_id = 0 OR dl.host_id IS NULL)';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' (dl.host_id = 0 OR dl.host_id IS NULL)';
 		$sql_where2 .= ' AND (gl.host_id = 0 OR gl.host_id IS NULL)';
 	} elseif (grv('host_id') > 0) {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' dl.host_id = ?';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' dl.host_id = ?';
 		$sql_params1[] = grv('host_id');
 		$sql_where2 .= ' AND gl.host_id = ?';
 		$sql_params2[] = grv('host_id');
 	}
 
 	if (isrv('errored') && grv('errored') == 'true') {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' dl.errored = 1';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' dl.errored = 1';
 	}
 
 	if (ierv('site_id')) {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' (h.site_id=0 OR h.site_id IS NULL)';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' (h.site_id=0 OR h.site_id IS NULL)';
 		$sql_where2 .= ' AND (h.site_id=0 OR h.site_id IS NULL)';
 	} elseif (grv('site_id') > 0) {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' h.site_id = ?';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' h.site_id = ?';
 		$sql_params1[] = grv('site_id');
 		$sql_where2 .= ' AND h.site_id = ?';
 		$sql_params2[] = grv('site_id');
 	}
 
 	if (grv('template_id') == '0') {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' dtd.data_template_id = 0';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' dtd.data_template_id = 0';
 	} elseif (grv('template_id') > 0) {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' dtd.data_template_id = ?';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' dtd.data_template_id = ?';
 		$sql_params1[] = grv('template_id');
 	}
 
 	if (grv('profile') > 0) {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' dtd.data_source_profile_id = ?';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' dtd.data_source_profile_id = ?';
 		$sql_params1[] = grv('profile');
 	}
 
 	if (grv('input_type') > 0) {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' di.type_id = ?';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' di.type_id = ?';
 		$sql_params1[] = grv('input_type');
 	}
 
 	if (grv('status') == '1') {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' (dtd.active = "on" AND h.disabled = "")';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' (dtd.active = "on" AND h.disabled = "")';
 	} elseif (grv('status') == '2') {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' (dtd.active = "" OR h.disabled != "")';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' (dtd.active = "" OR h.disabled != "")';
 	} elseif (grv('status') == '3') {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' (dl.snmp_index = "" AND dl.snmp_query_id > 0)';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND' : 'WHERE') . ' (dl.snmp_index = "" AND dl.snmp_query_id > 0)';
 	}
 
 	$sql_order = get_order_string();
@@ -1698,7 +1698,7 @@ function data_sources() : void {
 	$count_input_join = (grv('input_type') > 0 ? $input_join : '');
 
 	if (grv('orphans') == 'true') {
-		$sql_where1 .= ($sql_where1 != '' ? ' AND ' : 'WHERE ') . '((dl.snmp_index = "" AND dl.snmp_query_id > 0) OR graph_items = 0 IS NULL OR dl.orphan = 1)';
+		$sql_where1 .= ($sql_where1 !== '' ? ' AND ' : 'WHERE ') . '((dl.snmp_index = "" AND dl.snmp_query_id > 0) OR graph_items = 0 IS NULL OR dl.orphan = 1)';
 
 		$orphan_join = "LEFT JOIN (
 			SELECT dtr.local_data_id, COUNT(DISTINCT gti.task_item_id) AS graph_items

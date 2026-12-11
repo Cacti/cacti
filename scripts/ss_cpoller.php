@@ -30,11 +30,11 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	print call_user_func_array('ss_cpoller', $_SERVER['argv']);
+	print call_user_func_array(ss_cpoller(...), $_SERVER['argv']);
 }
 
 function ss_cpoller(string $cmd = 'index', string $arg1 = '', string $arg2 = '') : mixed {
-	if ($cmd == 'index') {
+	if ($cmd === 'index') {
 		$collectors = db_fetch_assoc('SELECT id FROM poller ORDER BY id');
 
 		if (cacti_sizeof($collectors)) {
@@ -42,10 +42,10 @@ function ss_cpoller(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 				print $collector['id'] . PHP_EOL;
 			}
 		}
-	} elseif ($cmd == 'query') {
+	} elseif ($cmd === 'query') {
 		$arg = $arg1;
 
-		if ($arg1 == 'pollerId') {
+		if ($arg1 === 'pollerId') {
 			$arr = db_fetch_assoc('SELECT id FROM poller ORDER BY id');
 
 			if (cacti_sizeof($arr)) {
@@ -53,7 +53,7 @@ function ss_cpoller(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 					print $item['id'] . '!' . $item['id'] . PHP_EOL;
 				}
 			}
-		} elseif ($arg1 == 'pollerName') {
+		} elseif ($arg1 === 'pollerName') {
 			$arr = db_fetch_assoc('SELECT id, name FROM poller ORDER BY id');
 
 			if (cacti_sizeof($arr)) {
@@ -62,7 +62,7 @@ function ss_cpoller(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 				}
 			}
 		}
-	} elseif ($cmd == 'get') {
+	} elseif ($cmd === 'get') {
 		$arg   = $arg1;
 		$index = $arg2;
 		$value = 'U';
