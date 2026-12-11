@@ -48,19 +48,26 @@ function file_hash(array $match) : string {
 	global $cssFile;
 	$md5File = dirname($cssFile) . '/' . $match[2];
 	$md5Real = realpath($md5File);
-	$md5Hash = md5_file($md5File);
+
+	if ($md5Real === false || !is_file($md5Real)) {
+		return $match[0];
+	}
+	$md5Hash = md5_file($md5Real);
 
 	return $match[1] . $match[2] . '?' . $md5Hash . $match[4];
 }
 
 function file_update(string $cssFile) : void {
 	$fileContents = file($cssFile);
-	$fileUpdated  = preg_replace_callback_array(
-		[
-			'/(@import url\(\')([^?]*)(\?.*)*(\'\))/' => 'file_hash',
-			'/(@import url\(")([^?]*)(\?.*)*("\))/'   => 'file_hash',
-		], $fileContents
-	);
+	$patterns     = [];
+
+	// @import url('file'), @import url("file"), @import 'file' and @import "file"
+	$patterns['/(@import url\(\')([^?]*)(\?.*)*(\'\))/'] = 'file_hash';
+	$patterns['/(@import url\(")([^?]*)(\?.*)*("\))/']   = 'file_hash';
+	$patterns['/(@import \')([^?]*)(\?.*)*(\')/']        = 'file_hash';
+	$patterns['/(@import ")([^?]*)(\?.*)*(")/']          = 'file_hash';
+
+	$fileUpdated = preg_replace_callback_array($patterns, $fileContents);
 
 	if ($fileContents != $fileUpdated) {
 		print 'file_update(' . $cssFile . ")\n";

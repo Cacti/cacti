@@ -101,7 +101,7 @@ function poller_script_exec(string $name, array $args = [], int $timeout = 10, a
 		'LC_ALL' => 'C'
 	];
 
-	$command = array_merge([$program], array_map('strval', array_values($args)));
+	$command = array_merge([$program], array_map(strval(...), array_values($args)));
 	$process = @proc_open($command, $descriptors, $pipes, null, $env);
 
 	if (!is_resource($process)) {

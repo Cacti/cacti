@@ -38,8 +38,6 @@ final class RememberMePolicy {
 	 * @param bool                 $remember_requested   Whether the user requested remember-me
 	 * @param bool                 $auth_cache_enabled   Whether remember-me cookies are enabled globally
 	 * @param bool                 $realm_allows_cookies Whether the login realm permits remember-me cookies
-	 *
-	 * @return bool
 	 */
 	public static function canIssueToken(
 		array $user,

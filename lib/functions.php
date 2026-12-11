@@ -263,7 +263,7 @@ function filter_value(mixed $value, string $filter, string $href = '', string $t
 	 * and no accent survives the escape for a second pass to find. */
 	$value = htmle($value);
 
-	if ($filter != '') {
+	if ($filter !== '') {
 		$value = preg_replace('#(' . preg_quote($filter) . ')#i', "<span class='filteredValue'>\\1</span>", $value) ?? $value;
 	}
 
@@ -546,8 +546,7 @@ function read_user_group_setting(string $config_name, mixed $user_id) : string|f
 		return false;
 	}
 
-	if (!isset($custom_settings[$user_id])) {
-		$custom_settings[$user_id] = (bool) db_fetch_cell_prepared("SELECT COUNT(*)
+	$custom_settings[$user_id] ??= (bool) db_fetch_cell_prepared("SELECT COUNT(*)
 			FROM user_auth AS ua
 			LEFT JOIN user_auth_group_members AS uagm
 			ON uagm.user_id = ua.id
@@ -556,8 +555,7 @@ function read_user_group_setting(string $config_name, mixed $user_id) : string|f
 			AND uag.enabled = 'on'
 			WHERE ua.id = ?
 			AND (ua.graph_settings = 'on' OR uag.graph_settings = 'on')",
-			[$user_id]);
-	}
+		[$user_id]);
 
 	if ($custom_settings[$user_id]) {
 		return false;
@@ -1574,9 +1572,7 @@ function raise_message_html(mixed $message_id, string $message = '', int $messag
 		cacti_session_start();
 	}
 
-	if (!isset($_SESSION[SESS_MESSAGES])) {
-		$_SESSION[SESS_MESSAGES] = [];
-	}
+	$_SESSION[SESS_MESSAGES] ??= [];
 
 	$final_message = ['message' => $message, 'level' => $message_level, 'title' => $message_title];
 
@@ -1897,9 +1893,7 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 		exit;
 	}
 
-	if (!isset($database_log)) {
-		$database_log = false;
-	}
+	$database_log ??= false;
 
 	if (is_array($string)) {
 		$string = json_encode($string);
@@ -3571,7 +3565,7 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 		if ($quote === '' && $stack[$top]['kind'] !== 'top' &&
 			($ch === '(' || $ch === '#' || $ch === '<' || $ch === '>' ||
 				preg_match('/\Gcase(?=\s|$)/', $template, $unused, 0, $i) &&
-				($i === 0 || strpos(" \t\r\n;|&(", $template[$i - 1]) !== false))) {
+				($i === 0 || str_contains(" \t\r\n;|&(", $template[$i - 1])))) {
 			return '';
 		}
 
@@ -4004,7 +3998,7 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
  * @return bool True when the path resolves inside the RRA directory
  */
 function data_source_path_within_rra(string $path) : bool {
-	if ($path === '' || strpos($path, "\0") !== false) {
+	if ($path === '' || str_contains($path, "\0")) {
 		return false;
 	}
 
@@ -5902,9 +5896,7 @@ function debug_log_insert(string $type, string $text) : void {
 	global $config;
 
 	if (POLLER_ID == 1 || isset($_SESSION)) { // @phpstan-ignore-line
-		if (!isset($_SESSION['debug_log'][$type])) {
-			$_SESSION['debug_log'][$type] = [];
-		}
+		$_SESSION['debug_log'][$type] ??= [];
 
 		array_push($_SESSION['debug_log'][$type], $text);
 	} else {
@@ -7303,7 +7295,7 @@ function add_email_details(array $emails, bool &$result, callable $addFunc) : st
 			/* Sendmail accepts a bare local address (e.g. "root") and appends
 			 * the local host itself. Symfony's Address requires a domain, so
 			 * qualify the address the same way rather than rejecting it. */
-			if (strpos($address, '@') === false) {
+			if (!str_contains($address, '@')) {
 				$host    = gethostname();
 				$address = $address . '@' . ($host !== false ? $host : 'localhost');
 			}
@@ -8424,7 +8416,7 @@ function enable_device_debug(int $host_id) : bool {
 	$devices = [];
 
 	if ($device_debug != '') {
-		$devices = array_map('intval', explode(',', $device_debug));
+		$devices = array_map(intval(...), explode(',', $device_debug));
 	}
 
 	if (!in_array($host_id, $devices, true)) {
@@ -8463,7 +8455,7 @@ function disable_device_debug(int $host_id) : bool {
  */
 function is_device_debug_enabled(int $host_id) : bool {
 	$device_debug = read_config_option('selective_device_debug', true);
-	$devices      = array_map('intval', explode(',', $device_debug));
+	$devices      = array_map(intval(...), explode(',', $device_debug));
 
 	if (in_array($host_id, $devices, true)) {
 		return true;
@@ -9004,13 +8996,9 @@ function get_source_timestamp() : array {
 		}
 	}
 
-	if ($parts === null) {
-		$parts = [0, 'UNKNOWN'];
-	}
+	$parts ??= [0, 'UNKNOWN'];
 
-	if ($git_status === null) {
-		$git_status = $parts;
-	}
+	$git_status ??= $parts;
 
 	return $parts;
 }
@@ -9435,7 +9423,7 @@ function char_to_dec(string $part) : int {
  * cacti_gethostinfo - obtains the dns information for a host
  */
 function cacti_gethostinfo(string $hostname, mixed $type = DNS_ALL) : mixed {
-	if ($hostname != '') {
+	if ($hostname !== '') {
 		return dns_get_record($hostname, $type);
 	} else {
 		return false;
@@ -9573,9 +9561,7 @@ function get_md5_hash(string $path) : string {
 }
 
 function get_include_relpath(string $path, mixed $basePath = null) : string {
-	if ($basePath === null) {
-		$basePath = CACTI_PATH_BASE;
-	}
+	$basePath ??= CACTI_PATH_BASE;
 
 	$basePath = rtrim($basePath, '/') . '/';
 
@@ -10208,7 +10194,7 @@ function cacti_strtoupper(string $string) : string {
 
 function is_function_enabled(string $name) : bool {
 	return function_exists($name) &&
-		!in_array($name, array_map('trim', explode(', ', (string) (ini_get('disable_functions') ?: ''))), true) &&
+		!in_array($name, array_map(trim(...), explode(', ', (string) (ini_get('disable_functions') ?: ''))), true) &&
 		cacti_strtolower((string) (ini_get('safe_mode') ?: '')) != 1;
 }
 
@@ -10614,7 +10600,7 @@ function cacti_unique_ids(mixed $ids, bool $shouldExplode = true) : array {
 		$ids = [$ids];
 	}
 
-	$ids = array_map('intval', array_filter(array_unique($ids)));
+	$ids = array_map(intval(...), array_filter(array_unique($ids)));
 	sort($ids);
 
 	return $ids;
@@ -11193,9 +11179,9 @@ function cacti_normalize_windows_path(mixed $path) : string {
 	 * preserved for UNC share comparison; then strip bare \\?\ which only
 	 * wraps drive-letter paths for filesystem APIs.
 	 */
-	if (strpos($lower, '\\\\?\\unc\\') === 0) {
+	if (str_starts_with($lower, '\\\\?\\unc\\')) {
 		$lower = '\\\\' . substr($lower, 8);
-	} elseif (strpos($lower, '\\\\?\\') === 0) {
+	} elseif (str_starts_with($lower, '\\\\?\\')) {
 		$lower = substr($lower, 4);
 	}
 
@@ -11236,7 +11222,7 @@ function cacti_path_is_within(string $candidate, string $base, ?bool $windows = 
 		$base_resolved = cacti_normalize_windows_path($base_resolved);
 	}
 
-	return strpos($resolved, $base_resolved . '/') === 0 || $resolved === $base_resolved;
+	return str_starts_with($resolved, $base_resolved . '/') || $resolved === $base_resolved;
 }
 
 /**
@@ -11254,7 +11240,7 @@ function cacti_path_is_within(string $candidate, string $base, ?bool $windows = 
  * @return mixed The validated absolute path, or false when invalid
  */
 function validate_relative_path_within(mixed $path, string $base_dir) : mixed {
-	if (!is_string($path) || $path === '' || strpos($path, "\0") !== false) {
+	if (!is_string($path) || $path === '' || str_contains($path, "\0")) {
 		return false;
 	}
 
