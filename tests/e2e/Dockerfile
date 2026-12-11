@@ -11,7 +11,7 @@
 # | http://www.cacti.net/                                                   |
 # +-------------------------------------------------------------------------+
 
-FROM php:8.3-apache AS runtime
+FROM php:8.3-apache@sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd AS runtime
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -89,14 +89,14 @@ CMD ["apache2-foreground"]
 
 # Build managed assets inside the image; do not copy generated package source
 # into the repository just to run a profile from a clean checkout.
-FROM node:22-bookworm-slim AS profile-assets
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS profile-assets
 WORKDIR /assets
 COPY package.json package-lock.json ./
 COPY build/ build/
 RUN npm ci
 
 # Cache the extension independently of source changes.
-FROM php:8.3-apache AS profiler-extension
+FROM php:8.3-apache@sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd AS profiler-extension
 RUN pecl install xdebug-3.5.3 \
 	&& docker-php-ext-enable xdebug
 
