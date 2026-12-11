@@ -27,7 +27,7 @@
 
 $boostPollerPath = CACTI_PATH_BASE . '/poller_boost.php';
 
-test('archive-table drop is gated on shard completeness, not the status sum', function () use ($boostPollerPath) {
+test('archive-table drop is gated on shard completeness, not the status sum', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	$rrd_updates_pos = strpos($contents, 'COALESCE(SUM(CAST(status AS SIGNED)), 0)');
@@ -50,7 +50,7 @@ test('archive-table drop is gated on shard completeness, not the status sum', fu
 	expect($gate_pos)->toBeGreaterThan(0);
 });
 
-test('partial-completion path logs a warning instead of silently keeping the tables', function () use ($boostPollerPath) {
+test('partial-completion path logs a warning instead of silently keeping the tables', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	$parser   = (new \PhpParser\ParserFactory())->createForNewestSupportedVersion();
@@ -83,7 +83,7 @@ test('partial-completion path logs a warning instead of silently keeping the tab
 	expect($message)->toContain('leaving archive tables in place for the next run to pick up');
 });
 
-test('boost_completed_children and expected_children are still computed the same way the drain loop uses', function () use ($boostPollerPath) {
+test('boost_completed_children and expected_children are still computed the same way the drain loop uses', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	// The drain loop's own completeness check must still be present and

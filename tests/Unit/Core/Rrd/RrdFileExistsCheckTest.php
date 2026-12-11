@@ -51,7 +51,7 @@ function getRrdFileExistsBlock(): string {
 
 // --- the condition no longer restricts the check to export_realtime/export_csv ---
 
-test('file existence check does not reference export_realtime or export_csv', function () {
+test('file existence check does not reference export_realtime or export_csv', function (): void {
 	$source = getRrdFileExistsBlock();
 
 	/*
@@ -68,7 +68,7 @@ test('file existence check does not reference export_realtime or export_csv', fu
 
 // --- the source contains the simplified condition ---
 
-test('file existence check uses simplified unconditional form', function () {
+test('file existence check uses simplified unconditional form', function (): void {
 	$source = getRrdFileExistsBlock();
 
 	/*
@@ -87,7 +87,7 @@ test('file existence check uses simplified unconditional form', function () {
 
 // --- the early return pattern applies to all rendering modes ---
 
-test('file existence check block contains an unconditional return false', function () {
+test('file existence check block contains an unconditional return false', function (): void {
 	$source = getRrdFileExistsBlock();
 
 	/*
@@ -104,7 +104,7 @@ test('file existence check block contains an unconditional return false', functi
 
 // --- negative: the old gated pattern must not appear anywhere in the function ---
 
-test('no rrdtool_file_exists call is gated by export mode checks', function () {
+test('no rrdtool_file_exists call is gated by export mode checks', function (): void {
 	$source = getRrdFileExistsBlock();
 
 	/*

@@ -11,7 +11,7 @@ declare(strict_types = 1);
  +-------------------------------------------------------------------------+
 */
 
-test('graph export and percentile paths share the selected RRA resolution', function () {
+test('graph export and percentile paths share the selected RRA resolution', function (): void {
 	$rrd       = file_get_contents(CACTI_PATH_LIBRARY . '/rrd.php');
 	$variables = file_get_contents(CACTI_PATH_LIBRARY . '/graph_variables.php');
 
@@ -31,7 +31,7 @@ test('graph export and percentile paths share the selected RRA resolution', func
 		->and($variables)->not->toContain('$percentile, 0, true');
 });
 
-test('CSV export no longer shifts the requested start boundary', function () {
+test('CSV export no longer shifts the requested start boundary', function (): void {
 	$rrd = file_get_contents(CACTI_PATH_LIBRARY . '/rrd.php');
 
 	expect($rrd)->not->toBeFalse()

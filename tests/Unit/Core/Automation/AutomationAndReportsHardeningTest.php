@@ -117,8 +117,8 @@ function automation_reports_automation_stubs(string $repoRoot) : string {
 		PHP;
 }
 
-describe('automation credential column filtering', function () use ($repoRoot) {
-	it('refuses all eight SNMP credential columns in api_automation_column_exists(), get_query_fields(), and build_rule_item_filter()', function () use ($repoRoot) {
+describe('automation credential column filtering', function () use ($repoRoot): void {
+	it('refuses all eight SNMP credential columns in api_automation_column_exists(), get_query_fields(), and build_rule_item_filter()', function () use ($repoRoot): void {
 		$apiPath = var_export($repoRoot . '/lib/api_automation.php', true);
 		$stubs   = automation_reports_automation_stubs($repoRoot);
 
@@ -173,7 +173,7 @@ describe('automation credential column filtering', function () use ($repoRoot) {
 			->and($result['filter_safe'])->toBe("`h`.`hostname` LIKE '%core%'");
 	});
 
-	it('casts the data query id in build_data_query_sql() and binds it in get_field_names()', function () use ($repoRoot) {
+	it('casts the data query id in build_data_query_sql() and binds it in get_field_names()', function () use ($repoRoot): void {
 		$apiPath = var_export($repoRoot . '/lib/api_automation.php', true);
 		$stubs   = automation_reports_automation_stubs($repoRoot);
 
@@ -196,10 +196,10 @@ describe('automation credential column filtering', function () use ($repoRoot) {
 	});
 });
 
-describe('automation DNS PTR packet parsing and timeout handling', function () use ($repoRoot) {
+describe('automation DNS PTR packet parsing and timeout handling', function () use ($repoRoot): void {
 	$apiSource = (string) file_get_contents($repoRoot . '/lib/api_automation.php');
 
-	it('parses uncompressed and compressed DNS names and stops on cyclic or truncated packets', function () use ($repoRoot) {
+	it('parses uncompressed and compressed DNS names and stops on cyclic or truncated packets', function () use ($repoRoot): void {
 		$apiPath = var_export($repoRoot . '/lib/api_automation.php', true);
 
 		$result = automation_reports_run_isolated(<<<PHP
@@ -242,7 +242,7 @@ describe('automation DNS PTR packet parsing and timeout handling', function () u
 		]);
 	});
 
-	it('treats only a real timeout as timed out and hands the answer to the bounded parser', function () use ($apiSource) {
+	it('treats only a real timeout as timed out and hands the answer to the bounded parser', function () use ($apiSource): void {
 		$body = automation_reports_function_body($apiSource, 'function automation_get_dns_from_ip(');
 
 		expect($body)->toContain("!empty(\$info['timed_out'])")
@@ -251,8 +251,8 @@ describe('automation DNS PTR packet parsing and timeout handling', function () u
 	});
 });
 
-describe('scheduler recurrence guards', function () use ($repoRoot) {
-	it('handles recur_every <= 0, invalid day_of_week, and stale weekly schedules in api_scheduler_is_time_to_start()', function () use ($repoRoot) {
+describe('scheduler recurrence guards', function () use ($repoRoot): void {
+	it('handles recur_every <= 0, invalid day_of_week, and stale weekly schedules in api_scheduler_is_time_to_start()', function () use ($repoRoot): void {
 		$constants = var_export($repoRoot . '/include/global_constants.php', true);
 		$path      = var_export($repoRoot . '/lib/api_scheduler.php', true);
 
@@ -307,10 +307,10 @@ describe('scheduler recurrence guards', function () use ($repoRoot) {
 	});
 });
 
-describe('automation templates, tree rules, and query counting', function () use ($repoRoot) {
+describe('automation templates, tree rules, and query counting', function () use ($repoRoot): void {
 	$apiSource = (string) file_get_contents($repoRoot . '/lib/api_automation.php');
 
-	it('passes the populated $suggested_values in automation_execute_graph_template()', function () use ($apiSource) {
+	it('passes the populated $suggested_values in automation_execute_graph_template()', function () use ($apiSource): void {
 		$body = automation_reports_function_body($apiSource, 'function automation_execute_graph_template(');
 
 		expect($body)->not->toContain('$suggested_vals')
@@ -318,14 +318,14 @@ describe('automation templates, tree rules, and query counting', function () use
 			->and($body)->toContain('create_complete_graph_from_template($graph_template_id, $host_id, [], $suggested_values)');
 	});
 
-	it('scopes automation_match_rule_items cleanup by rule_type in automation_change_tree_rule_leaf_type()', function () use ($apiSource) {
+	it('scopes automation_match_rule_items cleanup by rule_type in automation_change_tree_rule_leaf_type()', function () use ($apiSource): void {
 		$body = automation_reports_function_body($apiSource, 'function automation_change_tree_rule_leaf_type(');
 
 		expect(substr_count($body, 'AND rule_type = ?'))->toBe(2)
 			->and(substr_count($body, 'AUTOMATION_RULE_TYPE_TREE_MATCH'))->toBe(2);
 	});
 
-	it('does not wrap MySQL REGEXP patterns in literal slashes in automation_find_os()', function () use ($apiSource) {
+	it('does not wrap MySQL REGEXP patterns in literal slashes in automation_find_os()', function () use ($apiSource): void {
 		$body = automation_reports_function_body($apiSource, 'function automation_find_os(');
 
 		foreach (['sysDescr', 'sysOid', 'sysName'] as $col) {
@@ -334,7 +334,7 @@ describe('automation templates, tree rules, and query counting', function () use
 		}
 	});
 
-	it('counts matching rows in SQL instead of fetching every row into PHP', function () use ($apiSource) {
+	it('counts matching rows in SQL instead of fetching every row into PHP', function () use ($apiSource): void {
 		foreach (['function display_matching_hosts(', 'function display_new_graphs(', 'function display_matching_trees(', 'function automation_get_matching_device_sql('] as $needle) {
 			$body = automation_reports_function_body($apiSource, $needle);
 
@@ -348,30 +348,30 @@ describe('automation templates, tree rules, and query counting', function () use
 			->and($newGraphs)->not->toContain("gfrv('rows') * (gfrv('page') - 1)");
 	});
 
-	it('escapes the tree rule source field in the display_matching_trees() header', function () use ($apiSource) {
+	it('escapes the tree rule source field in the display_matching_trees() header', function () use ($apiSource): void {
 		$body = automation_reports_function_body($apiSource, 'function display_matching_trees(');
 
 		expect($body)->toContain("'display' => htmle(\$item['field'])");
 	});
 });
 
-describe('poller_automation discovery, notifications, and task cleanup', function () use ($repoRoot) {
+describe('poller_automation discovery, notifications, and task cleanup', function () use ($repoRoot): void {
 	$pollerSource = (string) file_get_contents($repoRoot . '/poller_automation.php');
 
-	it('uses db_fetch_row_prepared() when loading primary admin details for notifications', function () use ($pollerSource) {
+	it('uses db_fetch_row_prepared() when loading primary admin details for notifications', function () use ($pollerSource): void {
 		$body = automation_reports_function_body($pollerSource, 'function reportNetworkStatus(');
 
 		expect($body)->toContain("db_fetch_row_prepared('SELECT email_address AS notification_email, full_name")
 			->and($body)->not->toContain("db_fetch_cell_prepared('SELECT email_address AS notification_email, full_name");
 	});
 
-	it('scopes clearTask() automation_ips deletion by both pid and network_id', function () use ($pollerSource) {
+	it('scopes clearTask() automation_ips deletion by both pid and network_id', function () use ($pollerSource): void {
 		$body = automation_reports_function_body($pollerSource, 'function clearTask(');
 
 		expect($body)->toMatch('/FROM automation_ips\s+WHERE pid = \?\s+AND network_id = \?\',\s+\[\$pid, \$network_id\]/');
 	});
 
-	it('removes off-by-one dot truncation and preserves the NetBIOS hostname in discoverDevices()', function () use ($pollerSource) {
+	it('removes off-by-one dot truncation and preserves the NetBIOS hostname in discoverDevices()', function () use ($pollerSource): void {
 		$body = automation_reports_function_body($pollerSource, 'function discoverDevices(');
 
 		expect($body)->not->toContain("strpos((string) \$hostname, '.') - 1")
@@ -382,10 +382,10 @@ describe('poller_automation discovery, notifications, and task cleanup', functio
 	});
 });
 
-describe('reports authorization, scheduling, and tree expansion', function () use ($repoRoot) {
+describe('reports authorization, scheduling, and tree expansion', function () use ($repoRoot): void {
 	$reportsSource = (string) file_get_contents($repoRoot . '/lib/reports.php');
 
-	it('blocks unauthorized graphs in reports_add_graphs() before querying graph_local or inserting', function () use ($repoRoot) {
+	it('blocks unauthorized graphs in reports_add_graphs() before querying graph_local or inserting', function () use ($repoRoot): void {
 		$constants   = var_export($repoRoot . '/include/global_constants.php', true);
 		$reportsPath = var_export($repoRoot . '/lib/reports.php', true);
 
@@ -436,14 +436,14 @@ describe('reports authorization, scheduling, and tree expansion', function () us
 			->and($result['messages'])->toBe(['reports_graph_not_found']);
 	});
 
-	it('checks is_device_allowed() instead of is_tree_allowed() for REPORTS_ITEM_HOST', function () use ($reportsSource) {
+	it('checks is_device_allowed() instead of is_tree_allowed() for REPORTS_ITEM_HOST', function () use ($reportsSource): void {
 		$body = automation_reports_function_body($reportsSource, 'function reports_generate_html(');
 
 		expect($body)->toContain("is_device_allowed(\$item['host_id'], \$report['user_id'])")
 			->and($body)->not->toContain("is_tree_allowed(\$item['host_id']");
 	});
 
-	it('parses arbitrary-length <GRAPH:id:timespan> tags and computes monthly-weekday and stale intervals accurately', function () use ($repoRoot) {
+	it('parses arbitrary-length <GRAPH:id:timespan> tags and computes monthly-weekday and stale intervals accurately', function () use ($repoRoot): void {
 		$constants   = var_export($repoRoot . '/include/global_constants.php', true);
 		$reportsPath = var_export($repoRoot . '/lib/reports.php', true);
 
@@ -484,7 +484,7 @@ describe('reports authorization, scheduling, and tree expansion', function () us
 			->and($result['unknown'])->toBe(0);
 	});
 
-	it('hoists the title regexp, filters the untemplated bucket, resets $snmp_index_to_graph, and avoids double-rendering', function () use ($reportsSource) {
+	it('hoists the title regexp, filters the untemplated bucket, resets $snmp_index_to_graph, and avoids double-rendering', function () use ($reportsSource): void {
 		$deviceBody = automation_reports_function_body($reportsSource, 'function reports_expand_device(');
 
 		expect($deviceBody)->not->toContain("\$sql_where .= ' AND title_cache REGEXP '");
@@ -502,28 +502,28 @@ describe('reports authorization, scheduling, and tree expansion', function () us
 	});
 });
 
-describe('html_reports validation, permissions, and pagination', function () use ($repoRoot) {
+describe('html_reports validation, permissions, and pagination', function () use ($repoRoot): void {
 	$htmlReportsSource = (string) file_get_contents($repoRoot . '/lib/html_reports.php');
 
-	it('filters graph_local by host_id instead of id when validating graph_template_id', function () use ($htmlReportsSource) {
+	it('filters graph_local by host_id instead of id when validating graph_template_id', function () use ($htmlReportsSource): void {
 		expect($htmlReportsSource)->toMatch('/WHERE graph_template_id = \?\s+AND host_id = \?\',\s+\[grv\(\'graph_template_id\'\), grv\(\'host_id\'\)\]/')
 			->and($htmlReportsSource)->not->toMatch('/WHERE graph_template_id = \?\s+AND id = \?\',\s+\[grv\(\'graph_template_id\'\), grv\(\'host_id\'\)\]/');
 	});
 
-	it('includes the ? query delimiter and encodes the filter in the pagination URL', function () use ($htmlReportsSource) {
+	it('includes the ? query delimiter and encodes the filter in the pagination URL', function () use ($htmlReportsSource): void {
 		expect($htmlReportsSource)->toContain("html_nav_bar(get_reports_page() . '?filter=' . rawurlencode((string) grv('filter'))")
 			->and($htmlReportsSource)->not->toContain("html_nav_bar(get_reports_page() . 'filter='");
 	});
 
-	it('allows reports administrators in reports_send()', function () use ($htmlReportsSource) {
+	it('allows reports administrators in reports_send()', function () use ($htmlReportsSource): void {
 		$body = automation_reports_function_body($htmlReportsSource, 'function reports_send(');
 
 		expect($body)->toContain('is_reports_admin()');
 	});
 });
 
-describe('reports standalone graph permissions', function () use ($repoRoot) {
-	it('keeps an allowed graph without a template when the report owner can see no graph templates', function () use ($repoRoot) {
+describe('reports standalone graph permissions', function () use ($repoRoot): void {
+	it('keeps an allowed graph without a template when the report owner can see no graph templates', function () use ($repoRoot): void {
 		$child = <<<'PHP'
 			$source = file_get_contents(__REPORTS__);
 			$dir    = sys_get_temp_dir() . '/cacti-report-standalone-' . getmypid();

@@ -28,11 +28,11 @@ function rrd_process_started(array $rrd_process): bool {
 	return is_resource($rrd_process[0] ?? null);
 }
 
-test('guard rejects the [false, false] failure sentinel', function () {
+test('guard rejects the [false, false] failure sentinel', function (): void {
 	expect(rrd_process_started([false, false]))->toBeFalse();
 });
 
-test('guard accepts a live process handle', function () {
+test('guard accepts a live process handle', function (): void {
 	$process = proc_open('echo ok', [
 		0 => ['pipe', 'r'],
 		1 => ['pipe', 'w'],
@@ -50,7 +50,7 @@ test('guard accepts a live process handle', function () {
 	proc_close($process);
 });
 
-test('dereferencing the failure sentinel as pipes would crash without the guard', function () {
+test('dereferencing the failure sentinel as pipes would crash without the guard', function (): void {
 	$rrd_process = [false, false];
 	$pipes       = $rrd_process[1];
 

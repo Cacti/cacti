@@ -25,7 +25,7 @@ use Symfony\Component\Mime\Part\DataPart;
 // Bug 1: inline graph image must carry a Content-ID matching the body cid
 // =====================================================================
 
-test('inline graph embed exposes a Content-ID matching the cid in the HTML body', function () {
+test('inline graph embed exposes a Content-ID matching the cid in the HTML body', function (): void {
 	$cid = getmypid() . '_0@localhost';
 
 	$email = new Email();
@@ -49,7 +49,7 @@ test('inline graph embed exposes a Content-ID matching the cid in the HTML body'
 	expect($rendered)->toContain($cid);
 });
 
-test('embed() returns the Email object, so its return value is not a usable cid', function () {
+test('embed() returns the Email object, so its return value is not a usable cid', function (): void {
 	$email = new Email();
 	$ret   = $email->embed('PNGDATA', 'graph.png', 'image/png');
 
@@ -61,7 +61,7 @@ test('embed() returns the Email object, so its return value is not a usable cid'
 // Bug 2: secure mode -> transport TLS configuration
 // =====================================================================
 
-test("'ssl' secure mode uses implicit TLS on the socket stream", function () {
+test("'ssl' secure mode uses implicit TLS on the socket stream", function (): void {
 	$transport = new EsmtpTransport('smtp.example.com', 465, true);
 	$stream    = $transport->getStream();
 
@@ -69,7 +69,7 @@ test("'ssl' secure mode uses implicit TLS on the socket stream", function () {
 	expect($stream->isTLS())->toBeTrue();
 });
 
-test("'tls' secure mode requires STARTTLS and starts non-implicit", function () {
+test("'tls' secure mode requires STARTTLS and starts non-implicit", function (): void {
 	$transport = new CactiRequireTlsEsmtpTransport('smtp.example.com', 587, false);
 	$stream    = $transport->getStream();
 
@@ -78,14 +78,14 @@ test("'tls' secure mode requires STARTTLS and starts non-implicit", function () 
 	expect($stream->isTLS())->toBeFalse();
 });
 
-test("'none' secure mode attempts no TLS", function () {
+test("'none' secure mode attempts no TLS", function (): void {
 	$transport = new EsmtpTransport('smtp.example.com', 25, false);
 	$stream    = $transport->getStream();
 
 	expect($stream->isTLS())->toBeFalse();
 });
 
-test('require-tls transport fails closed when the stream is still plaintext after start', function () {
+test('require-tls transport fails closed when the stream is still plaintext after start', function (): void {
 	// A stand-in whose parent::start() is a no-op leaves a plaintext stream,
 	// which models a server that never offered STARTTLS.
 	$transport = new class('smtp.example.com', 587, false) extends CactiRequireTlsEsmtpTransport {
@@ -106,7 +106,7 @@ test('require-tls transport fails closed when the stream is still plaintext afte
 // Bug 3: malformed recipient must not throw out of the mailer
 // =====================================================================
 
-test('Address rejects a malformed recipient with RfcComplianceException, not a transport error', function () {
+test('Address rejects a malformed recipient with RfcComplianceException, not a transport error', function (): void {
 	expect(fn () => new Address('not a valid address', 'X'))
 		->toThrow(RfcComplianceException::class);
 
@@ -120,7 +120,7 @@ test('Address rejects a malformed recipient with RfcComplianceException, not a t
 	expect($thrown)->not->toBeInstanceOf(TransportExceptionInterface::class);
 });
 
-test('catching the address exception converts a malformed recipient into a non-empty error string', function () {
+test('catching the address exception converts a malformed recipient into a non-empty error string', function (): void {
 	// Mirror the add_email_details() seam: build addresses, catch the Mime
 	// exception, and return an error string instead of letting it escape.
 	$addRecipient = function (string $address) : string {
@@ -153,7 +153,7 @@ test('catching the address exception converts a malformed recipient into a non-e
 // Source-level guards on the production helpers in lib/functions.php
 // =====================================================================
 
-test('mailer helpers map secure modes without the opportunistic STARTTLS downgrade', function () {
+test('mailer helpers map secure modes without the opportunistic STARTTLS downgrade', function (): void {
 	$src = file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php');
 
 	// The fix removes the inline `($secure == 'tls') ? null` mapping that made
@@ -180,7 +180,7 @@ function test_mailer_normalize_secure_mode(string $secure) : string {
 	return 'none';
 }
 
-test('empty and unknown SMTP secure modes map to none', function () {
+test('empty and unknown SMTP secure modes map to none', function (): void {
 	expect(test_mailer_normalize_secure_mode(''))->toBe('none');
 	expect(test_mailer_normalize_secure_mode('  '))->toBe('none');
 	expect(test_mailer_normalize_secure_mode('garbage'))->toBe('none');
@@ -189,7 +189,7 @@ test('empty and unknown SMTP secure modes map to none', function () {
 	expect(test_mailer_normalize_secure_mode('none'))->toBe('none');
 });
 
-test('non-graph attachment disposition honours inline vs attachment flags', function () {
+test('non-graph attachment disposition honours inline vs attachment flags', function (): void {
 	// attachment disposition
 	$email = new Email();
 	$email->from(new Address('from@example.com'));
@@ -207,7 +207,7 @@ test('non-graph attachment disposition honours inline vs attachment flags', func
 	expect($email2->toString())->toContain('Content-Disposition: inline');
 });
 
-test('mailer fails closed when attachment path is unreadable', function () {
+test('mailer fails closed when attachment path is unreadable', function (): void {
 	$src = file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php');
 	expect($src)->toContain('is_readable($attachment[\'attachment\'])')
 		->toContain("Error attaching file:");

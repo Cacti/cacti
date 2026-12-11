@@ -16,13 +16,13 @@ require_once CACTI_PATH_LIBRARY . '/rrd.php';
 require_once CACTI_PATH_LIBRARY . '/api_scheduler.php';
 require_once CACTI_PATH_LIBRARY . '/package.php';
 
-test('__() formats positional specifiers including reordered arguments', function () {
+test('__() formats positional specifiers including reordered arguments', function (): void {
 	expect(__('Version %1$s | %2$s', '1.3.0', '2026'))->toBe('Version 1.3.0 | 2026')
 		->and(__('Page %2$s returned error %1$d (%3$.2f%%)', 42, 'graphs.php', 12.5))
 		->toBe('Page graphs.php returned error 42 (12.50%)');
 });
 
-test('__() preserves %% until after sprintf() and avoids PHP 8 ValueError', function () {
+test('__() preserves %% until after sprintf() and avoids PHP 8 ValueError', function (): void {
 	global $i18n;
 
 	$origI18n = $i18n;
@@ -57,7 +57,7 @@ test('__() preserves %% until after sprintf() and avoids PHP 8 ValueError', func
 	}
 });
 
-test('__x() handles literal percent, positional specifiers, and %% without crashing', function () {
+test('__x() handles literal percent, positional specifiers, and %% without crashing', function (): void {
 	expect(__x('context', '80% of total memory'))->toBe('80% of total memory')
 		->and(__x('context', 'Alert %1$s (%2$s %%)', 'HostA', '90'))
 		->toBe('Alert HostA (90 %)')
@@ -67,7 +67,7 @@ test('__x() handles literal percent, positional specifiers, and %% without crash
 		->toBe('100% done');
 });
 
-test('number_format_i18n() normalizes ICU locale keys, applies baseu scaling, and preserves LC_NUMERIC', function () {
+test('number_format_i18n() normalizes ICU locale keys, applies baseu scaling, and preserves LC_NUMERIC', function (): void {
 	global $cacti_locale, $cacti_country;
 
 	$origLocale  = $cacti_locale ?? null;
@@ -122,7 +122,7 @@ test('number_format_i18n() normalizes ICU locale keys, applies baseu scaling, an
 	}
 });
 
-test('i18n_text_debug() checks writability of i18n_text_log rather than i18n_log', function () {
+test('i18n_text_debug() checks writability of i18n_text_log rather than i18n_log', function (): void {
 	global $config;
 
 	$origTextLog = $config['i18n_text_log'] ?? null;
@@ -155,7 +155,7 @@ test('i18n_text_debug() checks writability of i18n_text_log rather than i18n_log
 	}
 });
 
-test('get_locale_direction() returns rtl for Arabic/Hebrew and ltr otherwise', function () {
+test('get_locale_direction() returns rtl for Arabic/Hebrew and ltr otherwise', function (): void {
 	expect(get_locale_direction('ar-SA'))->toBe('rtl')
 		->and(get_locale_direction('he-IL'))->toBe('rtl')
 		->and(get_locale_direction('en-US'))->toBe('ltr')
@@ -163,7 +163,7 @@ test('get_locale_direction() returns rtl for Arabic/Hebrew and ltr otherwise', f
 		->and(get_locale_direction())->toBe('ltr');
 });
 
-test('rrdtool_set_language() uses C.UTF-8 with LC_NUMERIC=C and rrdtool_reset_language() restores unset env', function () {
+test('rrdtool_set_language() uses C.UTF-8 with LC_NUMERIC=C and rrdtool_reset_language() restores unset env', function (): void {
 	$origLang = getenv('LANG');
 	$origNum  = getenv('LC_NUMERIC');
 
@@ -203,7 +203,7 @@ test('rrdtool_set_language() uses C.UTF-8 with LC_NUMERIC=C and rrdtool_reset_la
 	}
 });
 
-test('api_scheduler_javascript() emits JSON-encoded translated JS strings', function () {
+test('api_scheduler_javascript() emits JSON-encoded translated JS strings', function (): void {
 	ob_start();
 	api_scheduler_javascript();
 	$output = (string) ob_get_clean();
@@ -213,7 +213,7 @@ test('api_scheduler_javascript() emits JSON-encoded translated JS strings', func
 		->and($output)->toContain('html.replace("Rerun Every", "Rerun Every X Weeks")');
 });
 
-test('check_get_author_info() emits JSON-encoded key prompts when package.info is absent', function () {
+test('check_get_author_info() emits JSON-encoded key prompts when package.info is absent', function (): void {
 	if (file_exists(CACTI_PATH_PKI . '/package.info')) {
 		expect(check_get_author_info())->toBeArray();
 

@@ -51,7 +51,7 @@ function sharedCacheRmTree(string $dir): void {
 	@rmdir($dir);
 }
 
-test('store and fetch round-trip through the file tier across instances', function () {
+test('store and fetch round-trip through the file tier across instances', function (): void {
 	$dir = sharedCacheTmpDir();
 
 	try {
@@ -70,7 +70,7 @@ test('store and fetch round-trip through the file tier across instances', functi
 	}
 });
 
-test('invalidate removes the stored entry from the file tier', function () {
+test('invalidate removes the stored entry from the file tier', function (): void {
 	$dir = sharedCacheTmpDir();
 
 	try {
@@ -88,7 +88,7 @@ test('invalidate removes the stored entry from the file tier', function () {
 	}
 });
 
-test('a corrupt payload is treated as a miss rather than crashing', function () {
+test('a corrupt payload is treated as a miss rather than crashing', function (): void {
 	$dir = sharedCacheTmpDir();
 
 	try {
@@ -105,7 +105,7 @@ test('a corrupt payload is treated as a miss rather than crashing', function () 
 	}
 });
 
-test('malformed JSON in the cache file is treated as a miss', function () {
+test('malformed JSON in the cache file is treated as a miss', function (): void {
 	$dir = sharedCacheTmpDir();
 
 	try {
@@ -119,7 +119,7 @@ test('malformed JSON in the cache file is treated as a miss', function () {
 	}
 });
 
-test('a non-string checksum field does not raise a TypeError', function () {
+test('a non-string checksum field does not raise a TypeError', function (): void {
 	$dir = sharedCacheTmpDir();
 
 	try {
@@ -137,7 +137,7 @@ test('a non-string checksum field does not raise a TypeError', function () {
 	}
 });
 
-test('a failed higher-tier write falls through without serving stale data', function () {
+test('a failed higher-tier write falls through without serving stale data', function (): void {
 	$dir = sharedCacheTmpDir();
 
 	try {

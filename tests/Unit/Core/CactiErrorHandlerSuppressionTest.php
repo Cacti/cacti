@@ -80,17 +80,17 @@ $handler = preg_replace('/if \(defined\(\'IN_CACTI_INSTALL\'\)\) \{\s*return tru
 
 eval('namespace CactiErrorHandlerSuppressionTest;' . $handler);
 
-beforeEach(function () {
+beforeEach(function (): void {
 	$GLOBALS['ceh_log_calls']       = [];
 	$GLOBALS['ceh_backtrace_calls'] = [];
 	$this->previous_reporting       = error_reporting();
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	error_reporting($this->previous_reporting);
 });
 
-test('a level excluded from the error_reporting mask returns before logging', function () {
+test('a level excluded from the error_reporting mask returns before logging', function (): void {
 	// Model a notice raised under the @ operator on PHP 8.
 	error_reporting(AT_OPERATOR_MASK);
 
@@ -101,7 +101,7 @@ test('a level excluded from the error_reporting mask returns before logging', fu
 		->and($GLOBALS['ceh_backtrace_calls'])->toBe([]);
 });
 
-test('a suppressed warning is likewise swallowed under the PHP 8 at-operator mask', function () {
+test('a suppressed warning is likewise swallowed under the PHP 8 at-operator mask', function (): void {
 	error_reporting(AT_OPERATOR_MASK);
 
 	$result = CactiErrorHandler(E_WARNING_LEVEL, 'suppressed warning', '/lib/example.php', 10);
@@ -110,7 +110,7 @@ test('a suppressed warning is likewise swallowed under the PHP 8 at-operator mas
 		->and($GLOBALS['ceh_log_calls'])->toBe([]);
 });
 
-test('an enabled level is logged and reported to PHP as unhandled', function () {
+test('an enabled level is logged and reported to PHP as unhandled', function (): void {
 	error_reporting(E_ALL);
 
 	$result = CactiErrorHandler(E_NOTICE_LEVEL, 'genuine notice', '/lib/example.php', 20);

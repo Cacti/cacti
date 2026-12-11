@@ -21,55 +21,55 @@ $basePath = dirname(__DIR__, 3);
 
 // --- Static analysis: no deprecated calls in changed files ---
 
-test('cli/add_site.php contains no curl_close calls', function () use ($basePath) {
+test('cli/add_site.php contains no curl_close calls', function () use ($basePath): void {
 	$path = $basePath . '/cli/add_site.php';
 	$contents = file_get_contents($path);
 
 	expect($contents)->not->toContain('curl_close(');
 });
 
-test('lib/auth.php contains no curl_close calls', function () use ($basePath) {
+test('lib/auth.php contains no curl_close calls', function () use ($basePath): void {
 	$path = $basePath . '/lib/auth.php';
 	$contents = file_get_contents($path);
 
 	expect($contents)->not->toContain('curl_close(');
 });
 
-test('lib/plugins.php contains no curl_close calls', function () use ($basePath) {
+test('lib/plugins.php contains no curl_close calls', function () use ($basePath): void {
 	$path = $basePath . '/lib/plugins.php';
 	$contents = file_get_contents($path);
 
 	expect($contents)->not->toContain('curl_close(');
 });
 
-test('lib/reports.php contains no imagedestroy calls', function () use ($basePath) {
+test('lib/reports.php contains no imagedestroy calls', function () use ($basePath): void {
 	$path = $basePath . '/lib/reports.php';
 	$contents = file_get_contents($path);
 
 	expect($contents)->not->toContain('imagedestroy(');
 });
 
-test('lib/rrd.php contains no imagedestroy calls', function () use ($basePath) {
+test('lib/rrd.php contains no imagedestroy calls', function () use ($basePath): void {
 	$path = $basePath . '/lib/rrd.php';
 	$contents = file_get_contents($path);
 
 	expect($contents)->not->toContain('imagedestroy(');
 });
 
-test('tests/integration/ContentSecurityPolicyTest.php contains no curl_close calls', function () use ($basePath) {
+test('tests/integration/ContentSecurityPolicyTest.php contains no curl_close calls', function () use ($basePath): void {
 	$path = $basePath . '/tests/integration/ContentSecurityPolicyTest.php';
 	$contents = file_get_contents($path);
 
 	expect($contents)->not->toContain('curl_close(');
 });
 
-test('lib/database.php does not reference PDO::MYSQL_ATTR_* constants directly', function () use ($basePath) {
+test('lib/database.php does not reference PDO::MYSQL_ATTR_* constants directly', function () use ($basePath): void {
 	$contents = file_get_contents($basePath . '/lib/database.php');
 
 	expect($contents)->not->toMatch('/PDO::MYSQL_ATTR_\w+\s*\]/');
 });
 
-test('lib/database.php resolves every MySQL driver attribute on this runtime', function () use ($basePath) {
+test('lib/database.php resolves every MySQL driver attribute on this runtime', function () use ($basePath): void {
 	if (!extension_loaded('pdo_mysql')) {
 		$this->markTestSkipped('pdo_mysql extension is not loaded');
 	}

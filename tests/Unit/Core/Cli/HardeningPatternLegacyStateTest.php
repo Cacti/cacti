@@ -17,7 +17,7 @@ namespace CactiHardeningLegacyStateFixture;
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/tests/tools/check_hardening_patterns.php', 'legacy_serialization_escape_only', __NAMESPACE__);
 
-test('existing serialized state may gain attribute escaping without introducing another field', function () {
+test('existing serialized state may gain attribute escaping without introducing another field', function (): void {
 	$raw     = 'print "<input type=\'hidden\' value=\'" . serialize($items) . "\'>";';
 	$escaped = str_replace('serialize($items)', 'html_escape_attr(serialize($items))', $raw);
 

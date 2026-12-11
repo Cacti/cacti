@@ -22,7 +22,7 @@ use Symfony\Component\Lock\Store\InMemoryStore;
 
 require_once dirname(__DIR__, 3) . '/lib/CactiProcessLock.php';
 
-test('task keys are deterministic and preserve field boundaries', function () {
+test('task keys are deterministic and preserve field boundaries', function (): void {
 	$key = CactiProcessLock::key('poller', 'child', 7);
 
 	expect($key)->toBe(CactiProcessLock::key('poller', 'child', 7))
@@ -32,7 +32,7 @@ test('task keys are deterministic and preserve field boundaries', function () {
 		->and($key)->not->toBe(CactiProcessLock::key('poller', 'child', 8));
 });
 
-test('only one owner can hold a task lock at a time', function () {
+test('only one owner can hold a task lock at a time', function (): void {
 	$factory = new LockFactory(new InMemoryStore());
 	$first   = new CactiProcessLock($factory, 'poller', 'master', 0);
 	$second  = new CactiProcessLock($factory, 'poller', 'master', 0);
@@ -47,7 +47,7 @@ test('only one owner can hold a task lock at a time', function () {
 	$second->release();
 });
 
-test('pdo locks use the declared schema and release ownership', function () {
+test('pdo locks use the declared schema and release ownership', function (): void {
 	$connection = new PDO('sqlite::memory:');
 	$connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
 

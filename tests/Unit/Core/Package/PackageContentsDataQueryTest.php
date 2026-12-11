@@ -11,7 +11,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 4) . '/lib/export.php';
 require_once dirname(__DIR__, 4) . '/lib/package.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$this->session = "$database_hostname:$database_port:$database_default";
@@ -37,7 +37,7 @@ beforeEach(function () {
 	$GLOBALS['fields_data_query_item_edit'] = ['name' => ['method' => 'textbox']];
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	global $database_sessions;
 
 	if ($this->prior === null) {
@@ -49,7 +49,7 @@ afterEach(function () {
 	[$GLOBALS['fields_data_query_edit'], $GLOBALS['fields_data_query_item_edit']] = $this->fields;
 });
 
-test('a data query package lists that data query and its graph templates', function () {
+test('a data query package lists that data query and its graph templates', function (): void {
 	$output = get_package_contents('data_query', 1, false);
 
 	expect($output)->toContain('Data Query Graph Templates')

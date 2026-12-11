@@ -55,7 +55,7 @@ function processGraphItemType(array $graphItem): ?int
 	}
 }
 
-test('GPRINT_AVERAGE uses consolidation_function_id directly', function () {
+test('GPRINT_AVERAGE uses consolidation_function_id directly', function (): void {
 	$cfId = 2; // Example CF ID
 	$item = mockGraphItem(GRAPH_ITEM_TYPE_GPRINT_AVERAGE, $cfId);
 
@@ -64,7 +64,7 @@ test('GPRINT_AVERAGE uses consolidation_function_id directly', function () {
 	expect($result)->toBe($cfId);
 });
 
-test('GPRINT_LAST uses consolidation_function_id directly', function () {
+test('GPRINT_LAST uses consolidation_function_id directly', function (): void {
 	$cfId = 3;
 	$item = mockGraphItem(GRAPH_ITEM_TYPE_GPRINT_LAST, $cfId);
 
@@ -73,7 +73,7 @@ test('GPRINT_LAST uses consolidation_function_id directly', function () {
 	expect($result)->toBe($cfId);
 });
 
-test('GPRINT_MAX uses consolidation_function_id directly', function () {
+test('GPRINT_MAX uses consolidation_function_id directly', function (): void {
 	$cfId = 4;
 	$item = mockGraphItem(GRAPH_ITEM_TYPE_GPRINT_MAX, $cfId);
 
@@ -82,7 +82,7 @@ test('GPRINT_MAX uses consolidation_function_id directly', function () {
 	expect($result)->toBe($cfId);
 });
 
-test('GPRINT_MIN uses consolidation_function_id directly', function () {
+test('GPRINT_MIN uses consolidation_function_id directly', function (): void {
 	$cfId = 5;
 	$item = mockGraphItem(GRAPH_ITEM_TYPE_GPRINT_MIN, $cfId);
 
@@ -91,7 +91,7 @@ test('GPRINT_MIN uses consolidation_function_id directly', function () {
 	expect($result)->toBe($cfId);
 });
 
-test('all four GPRINT types produce identical results for same CF ID', function () {
+test('all four GPRINT types produce identical results for same CF ID', function (): void {
 	$cfId = 2;
 
 	$avgResult  = processGraphItemType(mockGraphItem(GRAPH_ITEM_TYPE_GPRINT_AVERAGE, $cfId));
@@ -106,7 +106,7 @@ test('all four GPRINT types produce identical results for same CF ID', function 
 		->toBe($cfId, 'All four GPRINT types should return the same CF ID');
 });
 
-test('GPRINT consolidation preserves individual CF ID values', function () {
+test('GPRINT consolidation preserves individual CF ID values', function (): void {
 	$cfIds = [1, 2, 3, 4, 5];
 	$types = [
 		GRAPH_ITEM_TYPE_GPRINT_AVERAGE,
@@ -124,7 +124,7 @@ test('GPRINT consolidation preserves individual CF ID values', function () {
 	}
 });
 
-test('non-GPRINT types return null from consolidated case', function () {
+test('non-GPRINT types return null from consolidated case', function (): void {
 	// Test that other graph types don't match the consolidated GPRINT cases
 	$result = processGraphItemType(mockGraphItem(GRAPH_ITEM_TYPE_LINE1, 2));
 

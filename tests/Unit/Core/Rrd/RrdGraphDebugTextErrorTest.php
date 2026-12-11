@@ -44,7 +44,7 @@ function getRrdGraphFunctionSource(): string {
 
 // --- the get_error / print_source combined guard must be present ---
 
-test('rrd.php contains the get_error or print_source text-mode guard when RRD file is missing', function () {
+test('rrd.php contains the get_error or print_source text-mode guard when RRD file is missing', function (): void {
 	$source = getRrdGraphFunctionSource();
 
 	/*
@@ -60,7 +60,7 @@ test('rrd.php contains the get_error or print_source text-mode guard when RRD fi
 
 // --- the guard returns a string containing the expected error prefix ---
 
-test('rrd.php text-mode guard returns a string containing "ERROR: RRD file does not exist"', function () {
+test('rrd.php text-mode guard returns a string containing "ERROR: RRD file does not exist"', function (): void {
 	$source = getRrdGraphFunctionSource();
 
 	/*
@@ -76,7 +76,7 @@ test('rrd.php text-mode guard returns a string containing "ERROR: RRD file does 
 
 // --- the guard appears before the rrdtool graph invocation ---
 
-test('rrd.php text-mode guard precedes the rrdtool graph execution call', function () {
+test('rrd.php text-mode guard precedes the rrdtool graph execution call', function (): void {
 	$source = getRrdGraphFunctionSource();
 
 	$guardPos = strpos($source, "isset(\$graph_data_array['get_error']) || isset(\$graph_data_array['print_source'])");
@@ -101,7 +101,7 @@ test('rrd.php text-mode guard precedes the rrdtool graph execution call', functi
 
 // --- PNG header bytes cannot be returned when get_error is set ---
 
-test('rrd.php does not return PNG header bytes when get_error is set', function () {
+test('rrd.php does not return PNG header bytes when get_error is set', function (): void {
 	$source = getRrdGraphFunctionSource();
 
 	/*

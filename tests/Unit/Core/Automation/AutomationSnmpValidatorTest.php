@@ -18,17 +18,17 @@ require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
 
 use Symfony\Component\Validator\Constraints as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
 	CactiValidator::reset();
 });
 
-it('validates automation name (NotBlank)', function () {
+it('validates automation name (NotBlank)', function (): void {
 	$constraints = [new Assert\NotBlank()];
 	expect(CactiValidator::isValid('Default SNMP', $constraints))->toBeTrue();
 	expect(CactiValidator::isValid('', $constraints))->toBeFalse();
 });
 
-it('validates SNMP community (NotBlank + Regex)', function () {
+it('validates SNMP community (NotBlank + Regex)', function (): void {
 	$constraints = [new Assert\NotBlank(), new Assert\Regex('/^[a-zA-Z0-9_\-\.]+$/')];
 	expect(CactiValidator::isValid('public', $constraints))->toBeTrue();
 	expect(CactiValidator::isValid('v2-community.string_123', $constraints))->toBeTrue();
@@ -37,7 +37,7 @@ it('validates SNMP community (NotBlank + Regex)', function () {
 	expect(CactiValidator::isValid('', $constraints))->toBeFalse();
 });
 
-it('validates SNMP version (Choice)', function () {
+it('validates SNMP version (Choice)', function (): void {
 	$constraints = [new Assert\NotBlank(), new Assert\Choice(['1', '2', '3'])];
 	expect(CactiValidator::isValid('1', $constraints))->toBeTrue();
 	expect(CactiValidator::isValid('2', $constraints))->toBeTrue();
@@ -47,7 +47,7 @@ it('validates SNMP version (Choice)', function () {
 	expect(CactiValidator::isValid('', $constraints))->toBeFalse();
 });
 
-it('validates SNMP port (Range)', function () {
+it('validates SNMP port (Range)', function (): void {
 	$constraints = [new Assert\NotBlank(), new Assert\Range(min: 1, max: 65535)];
 	expect(CactiValidator::isValid('161', $constraints))->toBeTrue();
 	expect(CactiValidator::isValid('1', $constraints))->toBeTrue();
@@ -57,7 +57,7 @@ it('validates SNMP port (Range)', function () {
 	expect(CactiValidator::isValid('-1', $constraints))->toBeFalse();
 });
 
-it('validates numeric fields (NotBlank + GreaterThanOrEqual)', function () {
+it('validates numeric fields (NotBlank + GreaterThanOrEqual)', function (): void {
 	$constraints = [new Assert\NotBlank(), new Assert\Type('numeric'), new Assert\GreaterThanOrEqual(0)];
 	expect(CactiValidator::isValid('0', $constraints))->toBeTrue();
 	expect(CactiValidator::isValid('100', $constraints))->toBeTrue();
@@ -65,7 +65,7 @@ it('validates numeric fields (NotBlank + GreaterThanOrEqual)', function () {
 	expect(CactiValidator::isValid('abc', $constraints))->toBeFalse();
 });
 
-it('validates bulk_walk_size (NotBlank + numeric)', function () {
+it('validates bulk_walk_size (NotBlank + numeric)', function (): void {
 	$constraints = [new Assert\NotBlank(), new Assert\Type('numeric')];
 	expect(CactiValidator::isValid('20', $constraints))->toBeTrue();
 	expect(CactiValidator::isValid('-1', $constraints))->toBeTrue();
@@ -73,7 +73,7 @@ it('validates bulk_walk_size (NotBlank + numeric)', function () {
 	expect(CactiValidator::isValid('abc', $constraints))->toBeFalse();
 });
 
-it('verifies CactiValidator::validateInput behavior for SNMP', function () {
+it('verifies CactiValidator::validateInput behavior for SNMP', function (): void {
 	if (!defined('SESS_FIELD_VALUES')) define('SESS_FIELD_VALUES', 'sess_field_values');
 	if (!defined('SESS_ERROR_FIELDS')) define('SESS_ERROR_FIELDS', 'sess_error_fields');
 

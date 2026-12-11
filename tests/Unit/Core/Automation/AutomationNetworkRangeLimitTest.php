@@ -3,7 +3,7 @@
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-test('automation networks larger than the address limit are refused and never primed', function () {
+test('automation networks larger than the address limit are refused and never primed', function (): void {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationNetworkRangeLimit.php');
 
 	expect($result['save_16'])->toBe(7)
@@ -16,7 +16,7 @@ test('automation networks larger than the address limit are refused and never pr
 		->and($result['prime_over_rows'])->toBe(0);
 });
 
-test('automation priming skips ignored addresses, batches inserts and reports failures', function () {
+test('automation priming skips ignored addresses, batches inserts and reports failures', function (): void {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationNetworkRangeLimit.php');
 
 	expect($result['prime_ignore'])->toBeTrue()
@@ -32,7 +32,7 @@ test('automation priming skips ignored addresses, batches inserts and reports fa
 		->and($result['prime_batch_fail_logs'])->toBe(1);
 });
 
-test('automation priming keeps one row per address when ranges overlap', function () {
+test('automation priming keeps one row per address when ranges overlap', function (): void {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationNetworkRangeLimit.php');
 
 	expect($result['prime_overlap'])->toBeTrue()
@@ -41,7 +41,7 @@ test('automation priming keeps one row per address when ranges overlap', functio
 		->and($result['prime_shared_rows'])->toBe(['192.168.3.1']);
 });
 
-test('the address limit setting, claim index upgrade and poller cleanup hold at their entry points', function () {
+test('the address limit setting, claim index upgrade and poller cleanup hold at their entry points', function (): void {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationRangeLimitEntryPoints.php');
 
 	expect($result['passed'])->toBe(10);

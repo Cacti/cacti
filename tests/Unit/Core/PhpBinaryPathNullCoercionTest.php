@@ -50,7 +50,7 @@ function php_binary_body(string $file, string $function) : string {
 	return substr($source, $start, ($end === false ? strlen($source) : $end) - $start);
 }
 
-test('the six affected binary path settings default to an empty string rather than null', function () {
+test('the six affected binary path settings default to an empty string rather than null', function (): void {
 	$settings = file_get_contents(dirname(__DIR__, 3) . '/include/global_settings.php');
 	expect($settings)->not->toBeFalse('include/global_settings.php must be readable');
 
@@ -67,7 +67,7 @@ test('the six affected binary path settings default to an empty string rather th
 	}
 });
 
-test('a null option is what PHP deprecates, so the guard is not theoretical', function () {
+test('a null option is what PHP deprecates, so the guard is not theoretical', function (): void {
 	$raised                  = null;
 	$previousErrorReporting = error_reporting(E_ALL);
 
@@ -89,17 +89,17 @@ test('a null option is what PHP deprecates, so the guard is not theoretical', fu
 	expect($raised)->toContain('Passing null to parameter');
 });
 
-test('the script query path substitution casts the binary path', function () {
+test('the script query path substitution casts the binary path', function (): void {
 	expect(php_binary_body('lib/variables.php', 'substitute_script_query_path'))
 		->toContain("(string) read_config_option('path_php_binary')");
 });
 
-test('poller maintenance casts the binary path before escaping it', function () {
+test('poller maintenance casts the binary path before escaping it', function (): void {
 	expect(php_binary_body('lib/functions.php', 'poller_maintenance'))
 		->toContain("cacti_escapeshellcmd((string) read_config_option('path_php_binary'))");
 });
 
-test('no shipped file escapes the binary path without casting it first', function () {
+test('no shipped file escapes the binary path without casting it first', function (): void {
 	$root = dirname(__DIR__, 3);
 
 	if (!function_exists('exec') || str_contains((string) ini_get('disable_functions'), 'exec')) {
@@ -137,7 +137,7 @@ test('no shipped file escapes the binary path without casting it first', functio
  * The callers treat an unset path as "assume it is on the PATH", so the cast
  * has to preserve that rather than turn it into a literal 'null' or an error.
  */
-test('casting a null option yields the empty string the callers expect', function () {
+test('casting a null option yields the empty string the callers expect', function (): void {
 	$option = null;
 
 	expect((string) $option)->toBe('')

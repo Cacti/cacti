@@ -37,34 +37,34 @@ function spark_points(string $html) : string {
 	return $match[1] ?? '';
 }
 
-test('scales the series to its own range, oldest sample on the left', function () {
+test('scales the series to its own range, oldest sample on the left', function (): void {
 	expect(spark_points(card_sparkline([10, 20, 30], 'Latency')))->toBe('0.00,26.00 50.00,14.00 100.00,2.00');
 });
 
-test('skips non-numeric and non-finite samples', function () {
+test('skips non-numeric and non-finite samples', function (): void {
 	expect(spark_points(card_sparkline([5, null, 'n/a', INF, NAN, 15], 'Latency')))->toBe('0.00,26.00 100.00,2.00');
 });
 
-test('plots finite samples whose range overflows a float', function () {
+test('plots finite samples whose range overflows a float', function (): void {
 	expect(spark_points(card_sparkline([-1e308, 0, 1e308], 'Latency')))->toBe('0.00,26.00 50.00,14.00 100.00,2.00');
 });
 
-test('draws a flat series through the middle', function () {
+test('draws a flat series through the middle', function (): void {
 	expect(spark_points(card_sparkline([7, 7, 7], 'Flat')))->toBe('0.00,14.00 50.00,14.00 100.00,14.00');
 });
 
-test('renders a placeholder for fewer than two samples', function ($values) {
+test('renders a placeholder for fewer than two samples', function ($values): void {
 	$html = card_sparkline($values, 'Latency');
 
 	expect($html)->toContain('ccSpark--empty')
 		->and($html)->not->toContain('<svg');
 })->with([[[]], [[42]], [['x', 3]]]);
 
-test('closes the area polygon on the baseline', function () {
+test('closes the area polygon on the baseline', function (): void {
 	expect(card_sparkline([1, 2], 'Area'))->toContain('points="0,28 0.00,26.00 100.00,2.00 100,28"');
 });
 
-test('colours the line and area by the normalised severity', function () {
+test('colours the line and area by the normalised severity', function (): void {
 	$html = card_sparkline([1, 2], 'Avg', 'warning');
 
 	expect($html)->toContain('ccSparkLine--warn')
@@ -72,7 +72,7 @@ test('colours the line and area by the normalised severity', function () {
 	expect(card_sparkline([1, 2], 'Avg', 'unknown'))->toContain('ccSparkLine--none');
 });
 
-test('escapes the accessible label', function () {
+test('escapes the accessible label', function (): void {
 	expect(card_sparkline([1, 2], '<b>"x"</b>'))->toContain('aria-label="&lt;b&gt;&quot;x&quot;&lt;/b&gt;"');
 	expect(card_sparkline([], '<i>'))->toContain('aria-label="&lt;i&gt;"');
 });

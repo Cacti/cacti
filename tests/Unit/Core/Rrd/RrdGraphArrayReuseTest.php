@@ -19,7 +19,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/CactiStubs.php';
 require_once dirname(__DIR__, 4) . '/include/global.php';
 require_once CACTI_PATH_LIBRARY . '/rrd.php';
 
-test('successive graph options reuse bootstrapped arrays without rebuilding menus', function () {
+test('successive graph options reuse bootstrapped arrays without rebuilding menus', function (): void {
 	global $menu, $image_types, $datechar, $settings, $settings_user;
 	require CACTI_PATH_INCLUDE . '/global_arrays.php';
 	require CACTI_PATH_INCLUDE . '/global_settings.php';
@@ -49,7 +49,7 @@ test('successive graph options reuse bootstrapped arrays without rebuilding menu
 	}
 });
 
-test('the right axis label is attached to its option so the RRDtool proxy reads it as display text', function () {
+test('the right axis label is attached to its option so the RRDtool proxy reads it as display text', function (): void {
 	global $image_types;
 	require CACTI_PATH_INCLUDE . '/global_arrays.php';
 	$original_types = $image_types;

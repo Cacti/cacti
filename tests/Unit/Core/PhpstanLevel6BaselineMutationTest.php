@@ -25,7 +25,7 @@ $sources  = [
 	'lib/html.php'         => file_get_contents("$repoRoot/lib/html.php"),
 ];
 
-test('component item ids use a null sentinel before their redirect fallback (Mutation Protection)', function () use ($sources) {
+test('component item ids use a null sentinel before their redirect fallback (Mutation Protection)', function () use ($sources): void {
 	$variables = [
 		'aggregate_graphs.php' => 'graph_template_item_id',
 		'color_templates.php'  => 'color_template_item_id',
@@ -45,7 +45,7 @@ test('component item ids use a null sentinel before their redirect fallback (Mut
 	}
 });
 
-test('lib/html.php right-tab block keeps the != \'\' image guard (Mutation Protection)', function () use ($sources) {
+test('lib/html.php right-tab block keeps the != \'\' image guard (Mutation Protection)', function () use ($sources): void {
 	/* If a mutation drops the `!= ''` check, every right-tab entry
 	 * renders an <img> tag even when 'image' is the empty string,
 	 * producing a broken-image badge in the UI. */
@@ -58,7 +58,7 @@ test('lib/html.php right-tab block keeps the != \'\' image guard (Mutation Prote
 	expect(substr_count($slice, "\$tab['image'] != ''"))->toBeGreaterThanOrEqual(3);
 });
 
-test('lib/html.php right-tab block does not reintroduce isset($tab[image]) (Mutation Protection)', function () use ($sources) {
+test('lib/html.php right-tab block does not reintroduce isset($tab[image]) (Mutation Protection)', function () use ($sources): void {
 	/* The pre-fix dead guard. PHPStan flagged this as
 	 * `isset.offset always exists`. A mutation that re-adds it would
 	 * silently reintroduce dead code and the Level 6 error. */
@@ -71,7 +71,7 @@ test('lib/html.php right-tab block does not reintroduce isset($tab[image]) (Muta
 	expect(strpos($slice, "isset(\$tab['image'])"))->toBeFalse();
 });
 
-test('every Level 6 fix preserves the null fallback semantics (Mutation Protection)', function () use ($sources) {
+test('every Level 6 fix preserves the null fallback semantics (Mutation Protection)', function () use ($sources): void {
 	$expected = [
 		'aggregate_graphs.php' => "(\$graph_template_item_id === null ? gfrv('graph_template_item_id') : \$graph_template_item_id)",
 		'color_templates.php'  => "(\$color_template_item_id === null ? gnrv('color_template_item_id') : \$color_template_item_id)",
