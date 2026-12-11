@@ -99,7 +99,8 @@ test('nothing is retried when the RRDfile cannot be read, nothing is missing, or
 		'unreadable'  => false,
 		'none'        => false,
 		'no_tmpl'     => false,
-		'read_only'   => false,
+		// root ignores the read-only mode, so the tune only fails for a non-root poller
+		'read_only'   => $result['root'],
 	]);
 
 	// root ignores the read-only mode, so the tune only fails for a non-root poller
