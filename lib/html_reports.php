@@ -530,6 +530,11 @@ function reports_form_actions() {
 			}
 		}
 
+		/* ReportIt's reports, listed on this page next to the classic ones */
+		if (reports_reportit_available()) {
+			reports_reportit_form_actions(get_nfilter_request_var('drp_action'));
+		}
+
 		force_session_data();
 
 		header('Location: ' . get_reports_page() . '?header=false');
@@ -555,6 +560,10 @@ function reports_form_actions() {
 			$reports_array[$i] = $matches[1];
 
 			$i++;
+		} elseif (preg_match('/^chk_reportit_([0-9]+)$/', $var, $matches) && reports_reportit_available() && reports_reportit_authorized((int) $matches[1])) {
+			$reports_list .= '<li>' . html_escape(db_fetch_cell_prepared('SELECT name FROM plugin_reportit_reports WHERE id = ?', array($matches[1]))) . '</li>';
+
+			$reportit_array[] = $matches[1];
 		}
 	}
 
@@ -564,7 +573,7 @@ function reports_form_actions() {
 
 	html_start_box(escape_page_action($reports_actions, get_nfilter_request_var('drp_action')), '60%', '', '3', 'center', '');
 
-	if (!isset($reports_array)) {
+	if (!isset($reports_array) && !isset($reportit_array)) {
 		raise_message(40);
 		header('Location: ' . get_reports_page() . '?header=false');
 		exit;
@@ -626,6 +635,7 @@ function reports_form_actions() {
 		<td class='saveRow'>
 			<input type='hidden' name='action' value='actions'>
 			<input type='hidden' name='selected_items' value='" . (isset($reports_array) ? serialize($reports_array) : '') . "'>
+			<input type='hidden' name='selected_reportit' value='" . (isset($reportit_array) ? serialize($reportit_array) : '') . "'>
 			<input type='hidden' name='drp_action' value='" . html_escape(get_nfilter_request_var('drp_action')) . "'>
 			<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . ($save_html == '' ? __esc('Return') : __esc('Cancel')) . "' name='cancel'>
 			$save_html
@@ -2047,6 +2057,12 @@ function reports() {
 			'options' => array('options' => array('regexp' => '(true|false)')),
 			'pageset' => true,
 			'default' => 'true'
+			),
+		'report_type' => array(
+			'filter' => FILTER_VALIDATE_REGEXP,
+			'options' => array('options' => array('regexp' => '/^(-1|reports|reportit)$/')),
+			'pageset' => true,
+			'default' => '-1'
 			)
 	);
 
@@ -2089,6 +2105,7 @@ function reports() {
 							<option value='-3'" . (get_request_var('status') == '-3' ? ' selected':'') . ">" . __('Disabled') . "</option>
 						</select>
 					</td>
+					" . reports_reportit_type_filter() . "
 					<td>
 						" . __('Reports') . "
 					</td>
@@ -2145,32 +2162,15 @@ function reports() {
 		$sql_join = 'INNER JOIN user_auth ON user_auth.id=reports.user_id';
 	}
 
-	$total_rows = get_total_row_data($_SESSION['sess_user_id'], "SELECT COUNT(reports.id) FROM reports $sql_join $sql_where", $params);
+	$reportit = reports_reportit_available();
 
-	$sort_columns = array(
-		'name'            => 'reports.name',
-		'full_name'       => 'user_auth.full_name',
-		'cint'            => 'cint',
-		'lastsent'        => 'reports.lastsent',
-		'mailtime'        => 'reports.mailtime',
-		'from_name'       => 'reports.from_name',
-		'attachment_type' => 'reports.attachment_type',
-		'enabled'         => 'reports.enabled'
-	);
-
-	$sort_column = cacti_validate_sort_column(get_request_var('sort_column'), array_keys($sort_columns), 'name');
-	$sortby      = $sort_columns[$sort_column];
-
-	$reports_list = db_fetch_assoc_prepared("SELECT
-		user_auth.full_name, user_auth.username,
-		reports.*,
-		CONCAT_WS('', intrvl, ' ', count, ' ', `offset`, '') AS cint
-		FROM reports
-		$sql_join
-		$sql_where
-		ORDER BY $sortby " .
-		(strtoupper(get_request_var('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
-		' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows, $params);
+	if ($reportit && get_request_var('report_type') != 'reports') {
+		/* ReportIt's reports, by themselves or with the classic ones */
+		list($total_rows, $reports_list) = reports_reportit_list($sql_join, $sql_where, $params, $rows);
+	} else {
+		$total_rows   = get_total_row_data($_SESSION['sess_user_id'], "SELECT COUNT(reports.id) FROM reports $sql_join $sql_where", $params);
+		$reports_list = reports_classic_list($sql_join, $sql_where, $params, $rows);
+	}
 
 	form_start(get_reports_page(), 'chk');
 
@@ -2205,6 +2205,10 @@ function reports() {
 		);
 	}
 
+	if ($reportit) {
+		$display_text = array_slice($display_text, 0, 1, true) + array('type' => array('display' => __('Report Type'), 'align' => 'left', 'sort' => 'ASC')) + array_slice($display_text, 1, null, true);
+	}
+
 	html_header_sort_checkbox($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), false);
 
 	$i = 0;
@@ -2212,6 +2216,12 @@ function reports() {
 		$date_format = reports_date_time_format();
 
 		foreach ($reports_list as $report) {
+			if (($report['type'] ?? 'reports') == 'reportit') {
+				reports_reportit_row($report, $date_format);
+
+				continue;
+			}
+
 			if (!reports_html_account_exists($report['user_id'])) {
 				reports_html_report_disable($report['id']);
 				$report['enabled'] = '';
@@ -2220,6 +2230,10 @@ function reports() {
 			form_alternate_row('line' . $report['id'], true);
 
 			form_selectable_cell(filter_value($report['name'], get_request_var('filter'), get_reports_page() . '?action=edit&tab=details&id=' . $report['id'] . '&page=1'), $report['id']);
+
+			if ($reportit) {
+				form_selectable_cell(__('Classic'), $report['id']);
+			}
 
 			if (is_reports_admin()) {
 				if (reports_html_account_exists($report['user_id'])) {
@@ -2263,6 +2277,7 @@ function reports() {
 		strURL  = '<?php print get_reports_page();?>?header=false&status=' + $('#status').val();
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&filter=' + $('#filter').val();
+		strURL += '&report_type=' + ($('#report_type').length ? $('#report_type').val() : '-1');
 		loadPageNoHeader(strURL);
 	}
 
@@ -2276,7 +2291,7 @@ function reports() {
 			applyFilter();
 		});
 
-		$('#rows, #status').on('change', function() {
+		$('#rows, #status, #report_type').on('change', function() {
 			applyFilter();
 		});
 
@@ -2291,6 +2306,261 @@ function reports() {
 	});
 	</script>
 	<?php
+}
+
+/**
+ * The classic reports of the Reports page, sorted and paged.
+ *
+ * @param string $sql_join   The join to the report owners.
+ * @param string $sql_where  The filter of the page.
+ * @param array  $params     The values bound into the filter.
+ * @param int    $rows       The reports per page.
+ *
+ * @return array The reports.
+ */
+function reports_classic_list($sql_join, $sql_where, $params, $rows) {
+	$sort_columns = array(
+		'name'            => 'reports.name',
+		'full_name'       => 'user_auth.full_name',
+		'cint'            => 'cint',
+		'lastsent'        => 'reports.lastsent',
+		'mailtime'        => 'reports.mailtime',
+		'from_name'       => 'reports.from_name',
+		'attachment_type' => 'reports.attachment_type',
+		'enabled'         => 'reports.enabled'
+	);
+
+	$sort_column = cacti_validate_sort_column(get_request_var('sort_column'), array_keys($sort_columns), 'name');
+	$sortby      = $sort_columns[$sort_column];
+
+	return db_fetch_assoc_prepared("SELECT
+		user_auth.full_name, user_auth.username,
+		reports.*,
+		CONCAT_WS('', intrvl, ' ', count, ' ', `offset`, '') AS cint
+		FROM reports
+		$sql_join
+		$sql_where
+		ORDER BY $sortby " .
+		(strtoupper(get_request_var('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
+		' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows, $params);
+}
+
+/**
+ * Whether the ReportIt plugin's reports are listed and managed on the Reports
+ * page: the plugin is enabled and its reports have the scheduler columns of
+ * ReportIt 3.0 and later.  ReportIt's report functions are loaded when they are.
+ *
+ * @return bool True when ReportIt's reports are available.
+ */
+function reports_reportit_available() {
+	global $config;
+
+	if (!api_plugin_is_enabled('reportit') || !db_table_exists('plugin_reportit_reports') || !db_column_exists('plugin_reportit_reports', 'sched_type')) {
+		return false;
+	}
+
+	if (file_exists($config['base_path'] . '/plugins/reportit/lib/funct_reports.php')) {
+		include_once($config['base_path'] . '/plugins/reportit/lib/funct_reports.php');
+	}
+
+	return true;
+}
+
+/**
+ * Whether the current user may act on a ReportIt report from the Reports
+ * page: a reports administrator, or the report's owner.
+ *
+ * @param int $report_id The ReportIt report.
+ *
+ * @return bool True when the user may act on it.
+ */
+function reports_reportit_authorized($report_id) {
+	$owner = db_fetch_cell_prepared('SELECT user_id
+		FROM plugin_reportit_reports
+		WHERE id = ?',
+		array($report_id));
+
+	if ($owner === false || $owner === null || $owner === '') {
+		return false;
+	}
+
+	return is_reports_admin() || (int) $owner === (int) $_SESSION['sess_user_id'];
+}
+
+/**
+ * The Report Type filter of the Reports page, when ReportIt's reports are
+ * listed too.
+ *
+ * @return string The filter cells, or nothing without ReportIt.
+ */
+function reports_reportit_type_filter() {
+	if (!reports_reportit_available()) {
+		return '';
+	}
+
+	$types = array(
+		'-1'       => __('All'),
+		'reports'  => __('Classic'),
+		'reportit' => __('ReportIt')
+	);
+
+	$html = '<td>' . __('Type') . "</td><td><select id='report_type'>";
+
+	foreach ($types as $value => $name) {
+		$html .= "<option value='" . $value . "'" . (get_request_var('report_type') == $value ? ' selected' : '') . '>' . html_escape($name) . '</option>';
+	}
+
+	return $html . '</select></td>';
+}
+
+/**
+ * The ReportIt reports of the Reports page, alone or with the classic
+ * reports, sorted and paged.  ReportIt's reports take the classic columns: the
+ * last and next run as timestamps to sort by, and no sender, recipients or
+ * attachment.  Their own last and next run come along to be shown, as
+ * ReportIt wrote them in PHP's time zone, which the database's may not be.
+ *
+ * @param string $sql_join   The join to the report owners.
+ * @param string $sql_where  The filter of the page, on the reports alias.
+ * @param array  $params     The values bound into the filter.
+ * @param int    $rows       The reports per page.
+ *
+ * @return array The number of reports, and the reports of the page.
+ */
+function reports_reportit_list($sql_join, $sql_where, $params, $rows) {
+	$reportit = "SELECT 'reportit' AS type, reports.id, reports.user_id, reports.name, reports.enabled,
+		user_auth.full_name, user_auth.username, 0 AS intrvl, 0 AS count, reports.sched_type,
+		IF(reports.last_started > '1971-01-01', UNIX_TIMESTAMP(reports.last_started), 0) AS lastsent,
+		IF(reports.sched_type > 1 AND reports.next_start > '1971-01-01', UNIX_TIMESTAMP(reports.next_start), 0) AS mailtime,
+		'' AS from_name, '' AS email, 0 AS attachment_type, reports.last_started, reports.next_start
+		FROM plugin_reportit_reports AS reports
+		$sql_join
+		$sql_where";
+
+	if (get_request_var('report_type') == 'reportit') {
+		$sql        = $reportit;
+		$sql_params = $params;
+	} else {
+		$sql = "SELECT 'reports' AS type, reports.id, reports.user_id, reports.name, reports.enabled,
+			user_auth.full_name, user_auth.username, reports.intrvl, reports.count, 0 AS sched_type,
+			reports.lastsent, reports.mailtime, reports.from_name, reports.email, reports.attachment_type,
+			NULL AS last_started, NULL AS next_start
+			FROM reports
+			$sql_join
+			$sql_where
+			UNION ALL
+			$reportit";
+
+		$sql_params = array_merge($params, $params);
+	}
+
+	/* a combined list sorts by the columns both kinds of report have */
+	$sort_columns = array(
+		'name'            => 'name',
+		'type'            => 'type',
+		'full_name'       => 'full_name',
+		'lastsent'        => 'lastsent',
+		'mailtime'        => 'mailtime',
+		'from_name'       => 'from_name',
+		'attachment_type' => 'attachment_type',
+		'enabled'         => 'enabled'
+	);
+
+	$sort_column = cacti_validate_sort_column((string) get_request_var('sort_column'), array_keys($sort_columns), 'name');
+
+	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)
+		FROM ($sql) AS report_list",
+		$sql_params);
+
+	$reports_list = db_fetch_assoc_prepared("$sql
+		ORDER BY " . $sort_columns[$sort_column] . ' ' .
+		(strtoupper(get_request_var('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
+		' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows, $sql_params);
+
+	return array($total_rows, $reports_list);
+}
+
+/**
+ * Prints a ReportIt report's row of the Reports page, linked to its ReportIt
+ * editor.
+ *
+ * @param array  $report      The report, as reports_reportit_list() gives it.
+ * @param string $date_format The date format of the page.
+ *
+ * @return void
+ */
+function reports_reportit_row($report, $date_format) {
+	global $config;
+
+	$schedules = array(
+		1 => __('Manual'),
+		6 => __('Hourly'),
+		2 => __('Daily'),
+		3 => __('Weekly'),
+		4 => __('Monthly'),
+		5 => __('Monthly on Day')
+	);
+
+	$id = 'reportit_' . $report['id'];
+
+	form_alternate_row('line' . $id, true);
+
+	form_selectable_cell(filter_value($report['name'], get_request_var('filter'), $config['url_path'] . 'plugins/reportit/reportit.php?action=report_edit&id=' . $report['id']), $id);
+	form_selectable_cell(__('ReportIt'), $id);
+
+	if (is_reports_admin()) {
+		form_selectable_ecell($report['full_name'] != '' ? $report['full_name'] : (string) $report['username'], $id);
+	}
+
+	form_selectable_cell(isset($schedules[$report['sched_type']]) ? $schedules[$report['sched_type']] : __('Manual'), $id);
+	form_selectable_cell($report['lastsent'] == 0 ? __('Never') : date($date_format, strtotime($report['last_started'])), $id);
+	form_selectable_cell($report['mailtime'] == 0 ? __('N/A') : date($date_format, strtotime($report['next_start'])), $id);
+	form_selectable_cell('-', $id);
+	form_selectable_cell('-', $id);
+	form_selectable_cell('-', $id);
+	form_selectable_cell($report['enabled'] ? __('Enabled') : __('Disabled'), $id);
+	form_checkbox_cell($report['name'], $id);
+
+	form_end_row();
+}
+
+/**
+ * Applies a bulk action of the Reports page to the selected ReportIt reports
+ * the user may act on, through ReportIt's report functions.
+ *
+ * @param mixed $action The bulk action.
+ *
+ * @return void
+ */
+function reports_reportit_form_actions($action) {
+	$selected = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_reportit'));
+
+	if (!is_array($selected)) {
+		return;
+	}
+
+	foreach ($selected as $id) {
+		$id = (int) $id;
+
+		if ($id <= 0 || !reports_reportit_authorized($id)) {
+			continue;
+		}
+
+		if ($action == REPORTS_DELETE && function_exists('api_reportit_delete_report')) {
+			api_reportit_delete_report($id);
+		} elseif ($action == REPORTS_OWN && is_reports_admin() && function_exists('api_reportit_take_ownership')) {
+			api_reportit_take_ownership($id, (int) $_SESSION['sess_user_id']);
+		} elseif ($action == REPORTS_DUPLICATE && function_exists('api_reportit_duplicate_report')) {
+			/* ReportIt names its copies with <report_title> where the page uses <name> */
+			api_reportit_duplicate_report($id, str_replace('<name>', '<report_title>', get_nfilter_request_var('name_format')));
+		} elseif ($action == REPORTS_ENABLE && function_exists('api_reportit_enable_report')) {
+			api_reportit_enable_report($id);
+		} elseif ($action == REPORTS_DISABLE && function_exists('api_reportit_disable_report')) {
+			api_reportit_disable_report($id);
+		} elseif ($action == REPORTS_SEND_NOW && function_exists('api_reportit_run_report')) {
+			api_reportit_run_report($id);
+		}
+	}
 }
 
 /**

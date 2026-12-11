@@ -377,6 +377,7 @@ dynamic_include	./lib/functions.php:6578	    require_once($config['include_path'
 dynamic_include	./lib/functions.php:6579	    require_once($config['include_path'] . '/vendor/phpmailer/src/SMTP.php');
 dynamic_include	./lib/graph_variables.php:76		include_once($config['library_path'] . '/rrd.php');
 dynamic_include	./lib/html.php:1132		include($config['include_path'] . '/global_arrays.php');
+dynamic_include	./lib/html_reports.php:2363			include_once($config['base_path'] . '/plugins/reportit/lib/funct_reports.php');
 dynamic_include	./lib/html_tree.php:1040		include($config['include_path'] . '/global_arrays.php');
 dynamic_include	./lib/html_tree.php:1041		include_once($config['library_path'] . '/data_query.php');
 dynamic_include	./lib/html_tree.php:1042		include_once($config['library_path'] . '/html_utility.php');
