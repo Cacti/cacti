@@ -445,10 +445,9 @@ function reports_form_actions() : void {
 	// ====================================================
 
 	$current_user_id = (int) $_SESSION[SESS_USER_ID];
-	$reports_admin   = is_reports_admin();
 	$reportit_access = reports_reportit_available() ? reports_reportit_access() : '';
 
-	$can_manage_report = static function (string $type, int $report_id) use ($current_user_id, $reports_admin, $reportit_access) : bool {
+	$can_manage_report = static function (string $type, int $report_id) use ($current_user_id, $reportit_access) : bool {
 		// ReportIt's reports go by ReportIt's realms, not Reports Administration
 		if ($type === 'reportit') {
 			if ($reportit_access === '') {
@@ -471,10 +470,6 @@ function reports_form_actions() : void {
 			$owner_id = db_fetch_cell_prepared('SELECT user_id FROM reports WHERE id = ?', [$report_id]);
 
 			return reports_owner_authorized($owner_id);
-		}
-
-		if ($reports_admin) {
-			return true;
 		}
 
 		return false;
