@@ -237,7 +237,7 @@ class MibCache {
 			// focus on a dedicated MIB table row only
 			$oid_entry = $this->exists();
 
-			if ($oid_entry !== false) {
+			if ($oid_entry) {
 				if ($column == false) {
 					// fetch the whole row
 					$filter = $oid_entry . '.%.' . $this->active_table_entry;
@@ -386,7 +386,7 @@ class MibCache {
 	public function delete() : bool {
 		$oid_entry = $this->exists();
 
-		if ($oid_entry !== false) {
+		if ($oid_entry) {
 			// get list of columns for this mib table
 			$columns = $this->cache__tables_columns[$this->active_mib][$this->active_table];
 
@@ -406,7 +406,7 @@ class MibCache {
 	public function update(array $values) : bool {
 		$oid_entry = $this->exists();
 
-		if ($oid_entry !== false) {
+		if ($oid_entry) {
 			$columns = $this->cache__tables_columns[$this->active_mib][$this->active_table];
 
 			if (cacti_sizeof($columns) > 0) {

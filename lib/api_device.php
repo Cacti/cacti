@@ -1642,7 +1642,7 @@ function api_device_change_field_match(string $field_name) : bool {
  * @param bool         $down_devices    Whether to include down devices in the synchronization. Default is false.
  */
 function api_device_template_sync_template(int $device_template, array|string $device_ids = '', bool $down_devices = false) : void {
-	if ($down_devices === true) {
+	if ($down_devices) {
 		$status_where = '';
 	} else {
 		$status_where = ' AND status IN(3,2)';

@@ -1121,7 +1121,7 @@ function get_item_xml(string $type, int $id, bool $follow_deps) : string {
 	$xml_text   = '';
 	$xml_indent = '';
 
-	if ($follow_deps === true) {
+	if ($follow_deps) {
 		// follow all dependencies recursively
 		$dep_array = resolve_dependencies($type, $id, []);
 	} else {

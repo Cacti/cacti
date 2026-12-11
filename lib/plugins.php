@@ -1320,7 +1320,7 @@ function api_plugin_register_hook(string $plugin, string $hook, string $function
 			VALUES (?, ?, ?, ?, ?)',
 			[$plugin, $hook, $function, $file, $status]);
 	} else {
-		if ($enable === true) {
+		if ($enable) {
 			$status = 1;
 		}
 

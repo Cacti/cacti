@@ -175,7 +175,7 @@ function cache_refresh() : void {
 	if ($cache_refresh_time !== false) {
 		// initial phase
 		if ($cache_last_refresh === false || $cache_refresh_time > $cache_last_refresh) {
-			while (is_file($path_mibcache_lock) !== false) {
+			while (is_file($path_mibcache_lock)) {
 				sleep(1);
 				clearstatcache();
 			}

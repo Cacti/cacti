@@ -66,13 +66,13 @@ function draw_nontemplated_fields_graph(int $graph_template_id, array &$values_a
 		if ($field_array['method'] == 'spacer') {
 			unset($form_array[$form_field_name]);
 		} elseif (isset($graph_template['t_' . $field_name]) && $graph_template['t_' . $field_name] != 'on') {
-			if ($include_hidden_fields === true) {
+			if ($include_hidden_fields) {
 				$form_array[$form_field_name]['method'] = 'hidden';
 			} else {
 				unset($form_array[$form_field_name]);
 			}
 		} elseif ((!empty($snmp_query_graph_id)) && (cacti_sizeof(db_fetch_assoc_prepared('SELECT id FROM snmp_query_graph_sv WHERE snmp_query_graph_id = ? AND field_name = ?', [$snmp_query_graph_id, $field_name])) > 0)) {
-			if ($include_hidden_fields === true) {
+			if ($include_hidden_fields) {
 				$form_array[$form_field_name]['method'] = 'hidden';
 			} else {
 				unset($form_array[$form_field_name]);
@@ -88,7 +88,7 @@ function draw_nontemplated_fields_graph(int $graph_template_id, array &$values_a
 	}
 
 	// setup form options
-	if ($alternate_colors === true) {
+	if ($alternate_colors) {
 		$form_config_array = ['no_form_tag' => true];
 	} else {
 		$form_config_array = ['no_form_tag' => true, 'force_row_color' => true];
@@ -266,7 +266,7 @@ function draw_nontemplated_fields_graph_item(int $graph_template_id, int $local_
 			}
 
 			// setup form options
-			if ($alternate_colors === true) {
+			if ($alternate_colors) {
 				$form_config_array = ['no_form_tag' => true];
 			} else {
 				$form_config_array = ['no_form_tag' => true, 'force_row_color' => true];
@@ -336,19 +336,19 @@ function draw_nontemplated_fields_data_source(int $data_template_id, int $local_
 		$current_template_flag = ($data_template['t_' . $field_name] ?? 'on');
 
 		if (($current_template_flag != 'on') || ($current_flag == 'ALWAYSTEMPLATE')) {
-			if ($include_hidden_fields === true) {
+			if ($include_hidden_fields) {
 				$form_array[$form_field_name]['method'] = 'hidden';
 			} else {
 				unset($form_array[$form_field_name]);
 			}
 		} elseif ((!empty($snmp_query_graph_id)) && (cacti_sizeof(db_fetch_assoc_prepared('SELECT id FROM snmp_query_graph_rrd_sv WHERE snmp_query_graph_id = ? AND data_template_id = ? AND field_name = ?', [$snmp_query_graph_id, $data_template_id, $field_name])) > 0)) {
-			if ($include_hidden_fields === true) {
+			if ($include_hidden_fields) {
 				$form_array[$form_field_name]['method'] = 'hidden';
 			} else {
 				unset($form_array[$form_field_name]);
 			}
 		} elseif ((empty($local_data_id)) && ($field_name == 'data_source_path')) {
-			if ($include_hidden_fields === true) {
+			if ($include_hidden_fields) {
 				$form_array[$form_field_name]['method'] = 'hidden';
 			} else {
 				unset($form_array[$form_field_name]);
@@ -364,7 +364,7 @@ function draw_nontemplated_fields_data_source(int $data_template_id, int $local_
 	}
 
 	// setup form options
-	if ($alternate_colors === true) {
+	if ($alternate_colors) {
 		$form_config_array = ['no_form_tag' => true];
 	} else {
 		$form_config_array = ['no_form_tag' => true, 'force_row_color' => true];
@@ -413,7 +413,7 @@ function draw_nontemplated_fields_data_source_item(int $data_template_id, array 
 			 * if the user specifies a title, we only want to draw that. if not, we should create our
 			 * own title for each data source item
 			 */
-			if ($draw_title_for_each_item === true) {
+			if ($draw_title_for_each_item) {
 				$draw_any_items = false;
 			}
 
@@ -444,13 +444,13 @@ function draw_nontemplated_fields_data_source_item(int $data_template_id, array 
 				}
 
 				if ($data_template_rrd['t_' . $field_name] != 'on') {
-					if ($include_hidden_fields === true) {
+					if ($include_hidden_fields) {
 						$form_array[$form_field_name]['method'] = 'hidden';
 					} else {
 						unset($form_array[$form_field_name]);
 					}
 				} elseif ((!empty($snmp_query_graph_id)) && (cacti_sizeof(db_fetch_assoc_prepared('SELECT id FROM snmp_query_graph_rrd_sv WHERE snmp_query_graph_id = ? AND data_template_id = ? AND field_name = ?', [$snmp_query_graph_id, $data_template_id, $field_name])) > 0)) {
-					if ($include_hidden_fields === true) {
+					if ($include_hidden_fields) {
 						$form_array[$form_field_name]['method'] = 'hidden';
 					} else {
 						unset($form_array[$form_field_name]);
@@ -458,7 +458,7 @@ function draw_nontemplated_fields_data_source_item(int $data_template_id, array 
 				} else {
 					if ($draw_any_items === false && $draw_title_for_each_item === false && $header_title !== '') {
 						print "<div class='tableHeader'><div class='tableSubHeaderColumn'>$header_title</div></div>\n";
-					} elseif ($draw_any_items === false && $draw_title_for_each_item === true && $header_title !== '') {
+					} elseif ($draw_any_items === false && $draw_title_for_each_item && $header_title !== '') {
 						print "<div class='tableHeader'><div class='tableSubHeaderColumn'>$header_title [" . htmle($rrd['data_source_name']) . "]</div></div>\n";
 					}
 
@@ -486,7 +486,7 @@ function draw_nontemplated_fields_data_source_item(int $data_template_id, array 
 			}
 
 			// setup form options
-			if ($alternate_colors === true) {
+			if ($alternate_colors) {
 				$form_config_array = ['no_form_tag' => true];
 			} else {
 				$form_config_array = ['no_form_tag' => true, 'force_row_color' => true];
@@ -584,17 +584,17 @@ function draw_nontemplated_fields_custom_data(int $data_template_data_id, string
 
 			if ((!empty($host_id)) && (preg_match('/^' . VALID_HOST_FIELDS . '$/i', $field['type_code'])) && (empty($can_template))) {
 				// no host fields
-				if ($include_hidden_fields === true) {
+				if ($include_hidden_fields) {
 					form_hidden_box($form_field_name, $old_value, '');
 				}
 			} elseif ((!empty($snmp_query_id)) && (preg_match('/^(index_type|index_value|output_type)$/i', $field['type_code']))) {
 				// no data query fields
-				if ($include_hidden_fields === true) {
+				if ($include_hidden_fields) {
 					form_hidden_box($form_field_name, $old_value, '');
 				}
 			} elseif (empty($can_template)) {
 				// no templated fields
-				if ($include_hidden_fields === true) {
+				if ($include_hidden_fields) {
 					form_hidden_box($form_field_name, $old_value, '');
 				}
 			} else {

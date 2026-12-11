@@ -1258,7 +1258,7 @@ function form_input_validate(mixed $field_value, string $field_name, string $reg
 	// write current values to the "field_values" array so we can retain them
 	$_SESSION[SESS_FIELD_VALUES][$field_name] = $field_value;
 
-	if ($allow_nulls === true && $field_value == '') {
+	if ($allow_nulls && $field_value == '') {
 		return $field_value;
 	}
 
@@ -1992,7 +1992,7 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 	}
 
 	// print output to standard out if required
-	if ($output === true && PHP_SAPI === 'cli') {
+	if ($output && PHP_SAPI === 'cli') {
 		print $omessage;
 	}
 
@@ -3932,7 +3932,7 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
 		}
 
 		// whether to show the "actual" path or the <path_rra> variable name (for edit boxes)
-		if ($expand_paths === true) {
+		if ($expand_paths) {
 			$data_source_path = str_replace('<path_rra>/', CACTI_PATH_RRA . '/', $data_source_path);
 
 			/* data_source_path is stored without path validation, so a custom

@@ -1843,7 +1843,7 @@ function rrdtool_function_tune(array $rrd_tune_array) : void {
 	}
 
 	if ($rrd_tune != '') {
-		if (file_exists($data_source_path) === true) {
+		if (file_exists($data_source_path)) {
 			$result = rrdtool_execute(
 				'tune ' . cacti_escapeshellarg($data_source_path) . $rrd_tune,
 				false,

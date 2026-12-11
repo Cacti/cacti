@@ -1553,7 +1553,7 @@ function get_order_string_page(bool $increment = true) : string {
 		$page .= '_' . get_nfilter_request_var('tab');
 	}
 
-	if ($increment === true) {
+	if ($increment) {
 		$page_count++;
 	}
 

@@ -1185,7 +1185,7 @@ function host_status_cache_check() : void {
 }
 
 function bad_index_check(bool $mibs) : void {
-	if ($mibs === true) {
+	if ($mibs) {
 		$bad_index_devices = db_fetch_cell('SELECT GROUP_CONCAT(DISTINCT dl.host_id)
 			FROM data_local dl
 			LEFT JOIN data_template_data dtd

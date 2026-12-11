@@ -203,7 +203,7 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
 		}
 		print '</div><div class="cactiTableAction"></div></div>';
 
-		if ($div === true) {
+		if ($div) {
 			print "<div id='$table_id" . "_child' class='cactiTable' data-colsizing='$colsizing_id'>";
 		} else {
 			print "<table id='$table_id" . "_child' class='cactiTable' data-colsizing='$colsizing_id' style='padding:" . $cell_padding . "px;'>";
@@ -211,7 +211,7 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
 	} else {
 		print "<div id='$table_id' class='cactiTable' style='width:$width;text-align:$align;'>";
 
-		if ($div === true) {
+		if ($div) {
 			print "<div id='$table_id" . "_child' class='cactiTable' data-colsizing='$colsizing_id'>";
 		} else {
 			print "<table id='$table_id" . "_child' class='cactiTable' data-colsizing='$colsizing_id' style='padding:" . $cell_padding . "px;'>";
@@ -312,7 +312,7 @@ function html_end_box(bool $trailing_br = true, bool $div = false) : void {
 		print '</table></div>';
 	}
 
-	if ($trailing_br === true) {
+	if ($trailing_br) {
 		print "<div class='break'></div>";
 	}
 }
@@ -1876,7 +1876,7 @@ function draw_menu(mixed $user_menu = '') : void {
 
 					if ($current_realm_id == -1 || is_realm_allowed($current_realm_id) || !isset($user_auth_realm_filenames[$basename])) {
 						// if the current page exists in the sub-items array, draw each sub-item
-						if (array_key_exists(get_current_page(), $item_title) === true) {
+						if (array_key_exists(get_current_page(), $item_title)) {
 							$draw_sub_items = true;
 						} else {
 							$draw_sub_items = false;
