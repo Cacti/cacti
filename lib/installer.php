@@ -3617,12 +3617,25 @@ class Installer implements JsonSerializable {
 			return;
 		}
 
-		// composer refuses to run without a home for its cache
+		/* Composer refuses to run without a home for its configuration and
+		   cache.  The shared temporary directory is writable by every local
+		   user, so the fallback is a directory under the Cacti cache path that
+		   only the web server user can read or write.  That keeps the package
+		   cache in use instead of passing --no-cache, which still reads the
+		   Composer configuration from the home directory. */
 		if (getenv('COMPOSER_HOME') == '' && getenv('HOME') == '') {
-			putenv('COMPOSER_HOME=' . sys_get_temp_dir() . '/cacti-composer');
+			$home = self::composerHome(CACTI_PATH_CACHE);
+
+			if ($home === false) {
+				log_install_always('', __('WARNING: Composer needs a private directory at %s that the web server user can create and own with mode 0700.  Run \'composer install --no-dev\' from the Cacti directory manually.', CACTI_PATH_CACHE . '/composer'));
+
+				return;
+			}
+
+			putenv('COMPOSER_HOME=' . $home);
 		}
 
-		$command = [$composer, 'install', '--no-interaction', '--working-dir=' . CACTI_PATH_BASE];
+		$command = self::composerInstallCommand($composer);
 		$result  = $this->runCommand([...$command, '--dry-run']);
 		$check   = implode(PHP_EOL, $result['output']);
 
@@ -3678,6 +3691,70 @@ class Installer implements JsonSerializable {
 		} else {
 			log_install_always('', __('Composer dependencies refreshed.'));
 		}
+	}
+
+	/**
+	 * Builds the composer install command for the vendor refresh.  Only the
+	 * production packages are installed, from dist archives, and Composer
+	 * plugins and package scripts do not run as the web server user.
+	 *
+	 * @param string $composer The configured composer binary.
+	 *
+	 * @return list<string> The command and its arguments, without --dry-run.
+	 */
+	private static function composerInstallCommand(string $composer) : array {
+		return [
+			$composer,
+			'install',
+			'--no-interaction',
+			'--no-dev',
+			'--no-plugins',
+			'--no-scripts',
+			'--prefer-dist',
+			'--working-dir=' . CACTI_PATH_BASE,
+		];
+	}
+
+	/**
+	 * Returns the private Composer home under the Cacti cache path, creating
+	 * it with mode 0700 when it does not exist.
+	 *
+	 * @param string $cache_path The Cacti cache directory.
+	 *
+	 * @return string|false The directory, or false when it is a link, not a
+	 *                      directory, owned by another user, or cannot be
+	 *                      restricted to its owner.
+	 */
+	private static function composerHome(string $cache_path) : string|false {
+		$home = rtrim($cache_path, '/') . '/composer';
+
+		if (!file_exists($home) && !is_link($home) && !@mkdir($home, 0700)) {
+			return false;
+		}
+
+		clearstatcache(true, $home);
+
+		if (is_link($home) || !is_dir($home)) {
+			return false;
+		}
+
+		// Windows has no owner or mode bits to check
+		if (CACTI_SERVER_OS == 'win32') {
+			return $home;
+		}
+
+		// lstat() so a link swapped in after the checks above is not followed
+		$stat = lstat($home);
+
+		if ($stat === false || ($stat['mode'] & 0170000) !== 0040000 || (function_exists('posix_geteuid') && $stat['uid'] !== posix_geteuid())) {
+			return false;
+		}
+
+		if (($stat['mode'] & 0077) !== 0 && !chmod($home, 0700)) {
+			return false;
+		}
+
+		return $home;
 	}
 
 	private function install() : void {
