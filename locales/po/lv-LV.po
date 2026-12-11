@@ -14317,6 +14317,25 @@ msgid "Report Title"
 msgstr "Pārskata nosaukums"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Pārskata nosaukums"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Atskaite"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Stundas"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Ziņot par atspējotu — nav īpašnieka"
 
