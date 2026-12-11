@@ -14236,6 +14236,25 @@ msgid "Report Title"
 msgstr "Verslagtitel"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Verslagtitel"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Verslag"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Uur"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Verslag gedeaktiveer - Geen eienaar nie"
 
