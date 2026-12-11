@@ -506,6 +506,7 @@ switch ($mode) {
 		break;
 	case 'package-diff-link':
 		\cacti_fixture_source_function($root . '/package_import.php', 'import_display_package_data', __NAMESPACE__);
+		\cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_js_encode', __NAMESPACE__);
 
 		if (!\defined('CACTI_PATH_BASE')) {
 			\define('CACTI_PATH_BASE', $root);
@@ -516,7 +517,9 @@ switch ($mode) {
 
 		ob_start();
 		import_display_package_data([], $files, 'Sample', 'sample.xml.gz', []);
-		ob_end_clean();
+		$output = (string) ob_get_clean();
+
+		check(str_contains($output, 'title: "File Differences for: " + filename,'), 'The differences dialog title is a JavaScript string literal');
 
 		preg_match("~href='([^']*)'~", $GLOBALS['fixture']['cells'][0] ?? '', $match);
 		parse_str(parse_url(html_entity_decode($match[1] ?? '', ENT_QUOTES), PHP_URL_QUERY) ?? '', $query);
