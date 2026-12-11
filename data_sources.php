@@ -1791,8 +1791,6 @@ function data_sources() : void {
 
 	html_header_sort_checkbox($display_text, grv('sort_column'), grv('sort_direction'), false);
 
-	$i = 0;
-
 	if (cacti_sizeof($data_sources)) {
 		foreach ($data_sources as $data_source) {
 			if (api_data_source_deletable($data_source['local_data_id'])) {

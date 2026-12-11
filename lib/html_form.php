@@ -1699,7 +1699,6 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 	$ilist     = $form_data['general']['item_list'];
 	$drpval    = gnrv($drpvar);
 	$poutput   = '';
-	$form_name = 'form';
 	$title     = '';
 	$message   = '';
 

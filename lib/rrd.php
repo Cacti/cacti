@@ -4441,7 +4441,6 @@ function rrdtool_function_info(int $local_data_id, mixed $rrdtool_pipe = null) :
 	}
 
 	$output  = '';
-	$matches = [];
 
 	// Return parsed values
 	return $rrd_info;

@@ -1459,8 +1459,6 @@ function item() : void {
 		$sql_order",
 		[grv('id')]);
 
-	$i = 0;
-
 	if (cacti_sizeof($template_item_list) > 0) {
 		foreach ($template_item_list as $item) {
 			form_alternate_row('', true);
@@ -1762,8 +1760,6 @@ function graph_templates() : void {
 	html_start_box('', '100%', false, 3, 'center', '');
 
 	html_header_sort_checkbox($display_text, grv('sort_column'), grv('sort_direction'), false);
-
-	$i = 0;
 
 	if (cacti_sizeof($template_list)) {
 		foreach ($template_list as $template) {

@@ -532,8 +532,6 @@ function dsstats_get_stats_command(int $local_data_id, string $rrdfile, bool $us
 		$info = dsstats_rrdtool_execute('info ' . cacti_escapeshellarg($rrdfile), $rrd_process);
 	}
 
-	$length = strlen($info);
-
 	$command = '';
 
 	// don't do anything if RRDfile did not return data

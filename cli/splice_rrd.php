@@ -797,7 +797,6 @@ function processXML(array &$output) : array {
 	$cdp_ds_num = 0;
 	$in_ds      = false;
 	$in_rra     = false;
-	$in_db      = false;
 	$in_parm    = false;
 	$in_cdp     = false;
 	$in_cdp_ds  = false;
@@ -906,7 +905,6 @@ function createRRDFileFromXML(string $xmlfile, string $rrdfile) : void {
 
 	// execute the dump command
 	print 'NOTE: Re-Importing \'' . $xmlfile . '\' to \'' . $rrdfile . '\'' . PHP_EOL;
-	$return_code = 0;
 	$output      = [];
 	$command     = cacti_escapeshellarg($rrdtool) . ' restore -f -r ' . cacti_escapeshellarg($xmlfile) . ' ' . cacti_escapeshellarg($rrdfile);
 	$result      = exec($command, $output, $return_var);

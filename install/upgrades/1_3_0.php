@@ -1163,28 +1163,6 @@ function ldap_convert_1_3_0() : void {
 		return;
 	}
 
-	$ldap_fields = [
-		'ldap_server'            => 'server',
-		'ldap_port'              => 'port',
-		'ldap_port_ssl'          => 'port_ssl',
-		'ldap_version'           => 'proto_version',
-		'ldap_encryption'        => 'encryption',
-		'ldap_tls_certificate'   => 'tls_certificate',
-		'ldap_referrals'         => 'referrals',
-		'ldap_mode'              => 'mode',
-		'ldap_dn'                => 'dn',
-		'ldap_group_require'     => 'group_require',
-		'ldap_group_dn'          => 'group_dn',
-		'ldap_group_attrib'      => 'group_attrib',
-		'ldap_group_member_type' => 'group_member_type',
-		'ldap_search_base'       => 'search_base',
-		'ldap_search_filter'     => 'search_filter',
-		'ldap_specific_dn'       => 'specific_dn',
-		'ldap_specific_password' => 'specific_password',
-		'cn_full_name'           => 'cn_full_name',
-		'cn_email'               => 'cn_email',
-	];
-
 	db_install_execute('ALTER TABLE user_domains_ldap
 		MODIFY COLUMN dn varchar(128) NOT NULL default "",
 		MODIFY COLUMN group_require char(2) NOT NULL default "",

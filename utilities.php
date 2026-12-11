@@ -1242,8 +1242,6 @@ function boost_display_run_status() : void {
 
 	$running = db_fetch_cell('SELECT COUNT(*) FROM processes WHERE tasktype="boost" AND taskname="child"');
 
-	$i = 0;
-
 	// boost status display
 	html_section_header(__('Current Boost Status'), 2);
 

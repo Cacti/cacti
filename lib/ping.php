@@ -324,7 +324,6 @@ class Net_Ping {
 		// initialize variables
 		$this->snmp_status   = 'down';
 		$this->snmp_response = 'Device did not respond to SNMP';
-		$output              = '';
 
 		// get start time
 		$this->start_time();
@@ -642,7 +641,6 @@ class Net_Ping {
 
 		// initialize variables
 		$ping_ping = true;
-		$ping_snmp = true;
 
 		$this->ping_status   = 'down';
 		$this->ping_response = __('Ping not performed due to setting.');

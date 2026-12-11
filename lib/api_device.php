@@ -2637,7 +2637,6 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 	$duped_data_input_methods = [];
 	$duped_xmlfiles           = [];
 	$duped_scripts            = [];
-	$duped_data_query_graphs  = [];
 
 	$start = microtime(true);
 

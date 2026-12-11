@@ -842,7 +842,6 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 	$sql_where  = '';
 	$sql_join   = '';
 	$limit      = '';
-	$sql_having = '';
 
 	$policy_array = [
 		1 => __('Allow'),

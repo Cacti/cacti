@@ -199,8 +199,6 @@ function public_keys() : void {
 
 	html_header_sort_checkbox($display_text, $filter->sortColumn(), $filter->sortDirection(), false);
 
-	$i = 0;
-
 	if (cacti_sizeof($keys)) {
 		foreach ($keys as $key) {
 			form_alternate_row('line' . $key['id'], true);

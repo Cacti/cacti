@@ -189,12 +189,6 @@ function get_packager_metadata(string $hash) : mixed {
 function get_package_contents(string $export_type, int $export_item_id, bool $include_deps = true) : string {
 	global $export_errors;
 
-	$types = [
-		'host_template',
-		'graph_template',
-		'data_query'
-	];
-
 	$graph_templates       = [];
 	$queries               = [];
 	$query_graph_templates = [];

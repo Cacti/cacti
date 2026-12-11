@@ -101,8 +101,6 @@ function changelog_view() : void {
 	// Display tech information
 	$changelog = file(CACTI_PATH_BASE . '/CHANGELOG');
 
-	$full = $current_tab == 'full';
-
 	array_shift($changelog);
 	array_shift($changelog);
 

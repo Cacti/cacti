@@ -532,7 +532,6 @@ class spikekill {
 		$this->total_kills = 0;
 
 		$in_rra  = false;
-		$in_db   = false;
 
 		$this->ds_min  = [];
 		$this->ds_max  = [];

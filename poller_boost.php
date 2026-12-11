@@ -817,7 +817,6 @@ function boost_time_to_run(bool $forcerun, int $current_time, int $last_run_time
 function boost_output_rrd_data(int $child) : mixed {
 	global $start, $archive_table, $max_run_duration, $database_default, $debug, $get_memory, $memory_used;
 
-	$rrd_updates      = 0;
 	$processed_rows   = 0;
 	$rrdtool_pipe     = rrd_init();
 	$runtime_exceeded = false;

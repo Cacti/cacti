@@ -117,7 +117,6 @@ function do_rrdcheck(int $thread_id = 1) : void {
 	);
 
 	$rrdfiles   = get_rrdfiles($thread_id, $max_threads);
-	$stats      = [];
 	$rrd_files += cacti_sizeof($rrdfiles);
 
 	$use_proxy  = (read_config_option('storage_location') ? true : false);

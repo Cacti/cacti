@@ -1569,8 +1569,6 @@ function package_import() : void {
 
 	validate_request_vars();
 
-	$display_hideme = false;
-
 	$default = db_fetch_cell('SELECT id
 		FROM package_repositories
 		WHERE `default` = "on"');

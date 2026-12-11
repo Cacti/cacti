@@ -3059,8 +3059,6 @@ function graphs() : void {
 
 	html_header_sort_checkbox($display_text, grv('sort_column'), grv('sort_direction'), false);
 
-	$i = 0;
-
 	if (cacti_sizeof($graph_list)) {
 		foreach ($graph_list as $graph) {
 			$template_details = get_graph_template_details($graph['local_graph_id']);

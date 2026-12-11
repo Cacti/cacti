@@ -781,7 +781,6 @@ function automation_get_new_graphs_sql(array $rule) : mixed {
 
 	$total_rows         = 0;
 	$num_input_fields   = 0;
-	$num_visible_fields = 0;
 
 	$snmp_query = db_fetch_row_prepared('SELECT snmp_query.id, snmp_query.name, snmp_query.xml_path
 		FROM snmp_query

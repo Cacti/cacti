@@ -7300,8 +7300,6 @@ function parse_email_details(mixed $emails, int $max_records = 0, array $details
 		$emails = [$emails];
 	}
 
-	$update = [];
-
 	foreach ($emails as $check_email) {
 		if (!empty($check_email)) {
 			if (!is_array($check_email)) {
@@ -10116,7 +10114,6 @@ function cacti_ntop(mixed $addr) : mixed {
 }
 
 function cacti_ntoc(string $subnet, bool $ipv6 = false) : int {
-	$result = false;
 	$count  = 0;
 
 	foreach (str_split($subnet) as $char) {

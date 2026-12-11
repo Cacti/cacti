@@ -628,8 +628,6 @@ function sites() : void {
 
 	html_header_sort_checkbox($display_text, grv('sort_column'), grv('sort_direction'), false);
 
-	$i = 0;
-
 	if (cacti_sizeof($site_list)) {
 		foreach ($site_list as $site) {
 			$devices_url = CACTI_PATH_URL . 'host.php?reset=1&site_id=' . $site['id'];

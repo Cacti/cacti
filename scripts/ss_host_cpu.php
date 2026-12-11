@@ -63,11 +63,6 @@ function ss_host_cpu(string $hostname = '', int $host_id = 0, mixed $snmp_auth =
 		$snmp_community = $snmp[5];
 	}
 
-	$oids = [
-		'index' => '.1.3.6.1.2.1.25.3.3.1.2',
-		'usage' => '.1.3.6.1.2.1.25.3.3.1.2'
-	];
-
 	if (($cmd === 'index')) {
 		$value = api_plugin_hook_function('hmib_get_cpu_indexes', ['host_id' => $host_id]);
 

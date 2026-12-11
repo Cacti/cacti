@@ -47,7 +47,6 @@ function xml2array(string $data) : mixed {
 		xml_parser_free($p);
 	}
 
-	$tree = [];
 	$i    = 0;
 
 	return get_children($vals, $i);
@@ -141,7 +140,6 @@ function rrdxport2array(string $data) : array {
 		xml_parser_free($p);
 	}
 
-	$tree   = [];
 	$i      = 0;
 	$column = 0;
 	$row    = 0;

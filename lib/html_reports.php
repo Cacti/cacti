@@ -2537,8 +2537,6 @@ function reports() : void {
 
 	html_header_sort_checkbox($display_text, grv('sort_column'), grv('sort_direction'), false);
 
-	$i = 0;
-
 	if (cacti_sizeof($reports_list)) {
 		$date_format = reports_date_time_format();
 

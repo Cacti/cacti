@@ -181,7 +181,6 @@ function get_files() : void {
 	// install the rrdclean error handler
 	set_error_handler('rrdclean_error_handler');
 
-	$files_unused = [];
 	$arc_path     = read_config_option('rrd_archive');
 
 	if (substr_count($arc_path, $rra_path)) {

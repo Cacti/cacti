@@ -822,8 +822,6 @@ function data() : void {
 
 	html_header_sort_checkbox($display_text, grv('sort_column'), grv('sort_direction'), false);
 
-	$i = 0;
-
 	if (cacti_sizeof($data_inputs)) {
 		foreach ($data_inputs as $data_input) {
 			// hide system types

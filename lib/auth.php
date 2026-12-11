@@ -2174,8 +2174,6 @@ function get_allowed_graph_templates(string $sql_where = '', string $sql_order =
 	// For timing
 	$start = microtime(true);
 
-	$init_rows = $total_rows;
-
 	$templates = [];
 
 	if ($sql_limit !== '' && $sql_limit != -1) {
@@ -3061,8 +3059,6 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 
 	$simple_perms = get_simple_device_perms($user_id);
 
-	$init_rows = $total_rows;
-
 	$host_list = [];
 
 	if ($sql_limit !== '' && $sql_limit != -1) {
@@ -3477,7 +3473,6 @@ function auth_row_cache_purge(int $user_id, string $class = 'all') : void {
  * @return int The total number of rows retrieved by the SQL query.
  */
 function get_total_row_data(int $user_id, string $sql, array $sql_params = [], string $class = '', int $timeout = 86400) : int {
-	$execute  = true;
 	$now_time = time();
 
 	if (cacti_sizeof($sql_params)) {

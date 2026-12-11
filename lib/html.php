@@ -337,10 +337,6 @@ function html_filter_end_box() : void {
  */
 function html_graph_area(array &$graph_array, string $no_graphs_message = '', string $extra_url_args = '',
 	string $header = '', int $columns = 0, int $tree_id = 0, int $branch_id = 0) : void {
-	$i = 0;
-	$k = 0;
-	$j = 0;
-
 	$num_graphs = cacti_sizeof($graph_array);
 
 	if ($columns == 0) {
@@ -419,10 +415,6 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
  */
 function html_graph_thumbnail_area(array &$graph_array, string $no_graphs_message = '', string $extra_url_args = '', string $header = '',
 	int $columns = 0, int $tree_id = 0, int $branch_id = 0) : void {
-	$i = 0;
-	$k = 0;
-	$j = 0;
-
 	$num_graphs = cacti_sizeof($graph_array);
 
 	if ($columns == 0) {

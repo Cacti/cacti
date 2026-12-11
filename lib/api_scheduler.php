@@ -338,7 +338,6 @@ function api_scheduler_augment_save(array $save, array $post) : array {
 
 	// convert arrays to strings
 	$variables = ['day_of_week', 'month', 'day_of_month', 'monthly_week', 'monthly_day'];
-	$aposts    = [];
 
 	foreach ($variables as $v) {
 		if (isset($post[$v])) {

@@ -1675,8 +1675,6 @@ function show_tech_summary() : void {
 
 	$database  = $mysql_info['database'];
 	$version   = $mysql_info['version'];
-	$link_ver  = $mysql_info['link_ver'];
-	$variables = $mysql_info['variables'];
 	$myhost    = php_uname('n');
 	$dbhost    = $database_hostname;
 

@@ -1539,8 +1539,6 @@ class Installer implements JsonSerializable {
 			log_install_debug('templates', 'setTemplates(): All flag:' . clean_up_lines(var_export($param_all, true)));
 		}
 
-		$count = 0;
-
 		foreach ($param_templates as $name => $enabled) {
 			$template = false;
 

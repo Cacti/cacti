@@ -1549,8 +1549,6 @@ function html_graph_list_view() : void {
 
 	html_header_checkbox($display_text, false);
 
-	$i = 0;
-
 	if (cacti_sizeof($graphs)) {
 		foreach ($graphs as $graph) {
 			// we're escaping strings here, so no need to escape them on form_selectable_cell
