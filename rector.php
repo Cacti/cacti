@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 include(__DIR__ . '/include/vendor/autoload.php');
 
+use Rector\CodeQuality\Rector\Assign\CombinedAssignRector;
 use Rector\CodeQuality\Rector\Equal\UseIdenticalOverEqualWithSameTypeRector;
 use Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector;
 use Rector\CodingStyle\Rector\FuncCall\FunctionFirstClassCallableRector;
@@ -37,6 +38,7 @@ return RectorConfig::configure()
 		AddArrowFunctionReturnTypeRector::class,
 		AddClosureNeverReturnTypeRector::class,
 		ClosureReturnTypeRector::class,
+		CombinedAssignRector::class,
 		FunctionFirstClassCallableRector::class,
 		RemoveUnusedForeachKeyRector::class,
 		RemoveUselessParamTagRector::class,
