@@ -14236,6 +14236,25 @@ msgid "Report Title"
 msgstr "Cinwaanka Warbixinta"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Cinwaanka Warbixinta"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Warbixin"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Saacad"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Warbixinta waa la damiyay - Milkiile ma jiro"
 
