@@ -6,7 +6,7 @@ const test = require('node:test');
 
 const {fakeJQuery, fakeDocument, loadTheme} = require('./theme_support.test.js');
 
-const olderThemes = ['modern', 'dark', 'paw', 'deepness', 'paper-plane', 'sunrise'];
+const olderThemes = ['modern', 'dark', 'paw', 'deepness', 'emerald', 'paper-plane', 'sunrise'];
 
 function storage(initial = {}) {
 	const values = new Map(Object.entries(initial));
@@ -112,7 +112,7 @@ for (const theme of ['classic', ...olderThemes]) {
 	});
 }
 
-for (const theme of ['paw', 'deepness']) {
+for (const theme of ['paw', 'deepness', 'emerald']) {
 	test(`${theme}: file import fields show the selected file name`, () => {
 		const {context, $} = themeContext(theme);
 
@@ -161,7 +161,7 @@ test('dark: the broken color dropdown handler and the unused description hide ar
 	assert.equal(chainsFor($, '.formItemDescription').length, 0);
 });
 
-for (const theme of ['modern', 'dark', 'paw', 'deepness', 'paper-plane', 'sunrise']) {
+for (const theme of ['modern', 'dark', 'paw', 'deepness', 'emerald', 'paper-plane', 'sunrise']) {
 	test(`${theme}: themeReady() leaves window sizing, anchors and input styling to a single pass`, () => {
 		const {context, $, spies, windowObject} = themeContext(theme);
 

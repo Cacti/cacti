@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img">
+	<title>Cacti</title>
+	<rect width="24" height="24" rx="5.3" fill="#07100b"/>
+	<g transform="translate(2.16 2.16) scale(0.82)" fill="none" stroke="#6fe05f" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M12 4.5V21" stroke-width="4.2"/>
+		<path d="M11 15.5H8.2A2.2 2.2 0 0 1 6 13.3V9.5" stroke-width="3"/>
+		<path d="M13 12H15.8A2.2 2.2 0 0 0 18 9.8V6.5" stroke-width="3"/>
+	</g>
+</svg>
