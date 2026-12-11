@@ -14352,6 +14352,25 @@ msgid "Report Title"
 msgstr "כותרת דו\"ח"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "כותרת דו\"ח"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "דו\"ח"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "שעה"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "הדוח מושבת - אין בעלים"
 
