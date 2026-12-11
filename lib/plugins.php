@@ -317,7 +317,7 @@ function api_plugin_get_dependencies(string $plugin) : mixed {
 		$info = parse_ini_file($file, true);
 
 		if (isset($info['info']['requires']) && trim($info['info']['requires']) != '') {
-			$parts = array_map('trim', explode(' ', $info['info']['requires']));
+			$parts = array_map(trim(...), explode(' ', $info['info']['requires']));
 
 			foreach ($parts as $p) {
 				$vparts = explode(':', $p);
@@ -1568,7 +1568,7 @@ function api_plugin_user_realm_auth(string $filename = '') : bool {
 	global $user_auth_realm_filenames;
 	// list all realms that this user has access to
 
-	if ($filename != '' && isset($user_auth_realm_filenames[basename($filename)])) {
+	if ($filename !== '' && isset($user_auth_realm_filenames[basename($filename)])) {
 		$realm_id = (int) $user_auth_realm_filenames[basename($filename)];
 
 		if (api_plugin_realm_is_disabled($realm_id)) {
@@ -2029,12 +2029,12 @@ function plugin_valid_version_range(string $range_string, string $compare_versio
 }
 
 function plugin_valid_dependencies(string $required) : bool {
-	if ($required == '') {
+	if ($required === '') {
 		return true;
 	}
 
 	if (str_contains($required, ' ')) {
-		$requires = array_map('trim', explode(' ', $required));
+		$requires = array_map(trim(...), explode(' ', $required));
 	} else {
 		$requires[] = $required;
 	}
@@ -2064,7 +2064,7 @@ function plugin_valid_dependencies(string $required) : bool {
 function plugin_load_info_defaults(string $file, mixed $info, array $defaults = []) : mixed {
 	$result = $info;
 
-	if ($file != '') {
+	if ($file !== '') {
 		$dir = basename(dirname($file));
 	} else {
 		$dir = 'unknown';

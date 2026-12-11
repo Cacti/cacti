@@ -559,7 +559,7 @@ function find_paths(string $input, string $type = 'cacti_xml') : array {
 			$base_prefix = $real_base . DIRECTORY_SEPARATOR;
 			$path_prefix = ($real_part === false ? '' : $real_part . DIRECTORY_SEPARATOR);
 
-			if ($real_part === false || strpos($path_prefix, $base_prefix) !== 0) {
+			if ($real_part === false || !str_starts_with($path_prefix, $base_prefix)) {
 				$mpaths[] = ['opath' => $opath, 'file' => $part];
 				cacti_log("WARNING: Skipping package path outside CACTI_PATH_BASE: $part", false, 'IMPORT');
 
@@ -569,7 +569,7 @@ function find_paths(string $input, string $type = 'cacti_xml') : array {
 			$within_allowed = false;
 
 			foreach ($allowed_roots as $allowed_root) {
-				if (strpos($path_prefix, $allowed_root) === 0) {
+				if (str_starts_with($path_prefix, $allowed_root)) {
 					$within_allowed = true;
 
 					break;

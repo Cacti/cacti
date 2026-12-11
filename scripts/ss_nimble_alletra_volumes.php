@@ -7,7 +7,7 @@ if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../lib/snmp.php');
 
 	array_shift($_SERVER['argv']);
-	print call_user_func_array('ss_nimble_alletra_volumes', $_SERVER['argv']);
+	print call_user_func_array(ss_nimble_alletra_volumes(...), $_SERVER['argv']);
 } else {
 	include_once(__DIR__ . '/../lib/snmp.php');
 }

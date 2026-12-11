@@ -915,8 +915,8 @@ function host_edit() : void {
 	}
 
 	// drop the legacy MD5/DES SNMPv3 algorithms from the pickers when disabled
-	$fields_host_edit['snmp_auth_protocol']['array'] = snmp_auth_protocol_options(isset($host['snmp_auth_protocol']) ? $host['snmp_auth_protocol'] : '');
-	$fields_host_edit['snmp_priv_protocol']['array'] = snmp_priv_protocol_options(isset($host['snmp_priv_protocol']) ? $host['snmp_priv_protocol'] : '');
+	$fields_host_edit['snmp_auth_protocol']['array'] = snmp_auth_protocol_options($host['snmp_auth_protocol'] ?? '');
+	$fields_host_edit['snmp_priv_protocol']['array'] = snmp_priv_protocol_options($host['snmp_priv_protocol'] ?? '');
 
 	// a Stream Device moves itself to the Data Collector that receives its data
 	if (!empty($host['id']) && $host['availability_method'] == AVAIL_STREAM) {

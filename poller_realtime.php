@@ -236,6 +236,11 @@ function process_poller_output_rt(mixed $rrdtool_pipe, string $poller_id, int $i
 				// get the syntax
 				$command = @rrdtool_function_create($item['local_data_id'], true);
 
+				// no create command means no realtime RRD to update
+				if (!is_string($command)) {
+					continue;
+				}
+
 				// replace path
 				$command = str_replace($data_source_path, $rt_graph_path, $command);
 
@@ -251,6 +256,10 @@ function process_poller_output_rt(mixed $rrdtool_pipe, string $poller_id, int $i
 				// replace step
 				$command = preg_replace('/--step\s(\d+)/', '--step 1', $command);
 
+				if ($command === null) {
+					continue;
+				}
+
 				/* WIN32: before sending this command off to rrdtool, get rid
 				of all of the '\' characters. Unix does not care; win32 does.
 				Also make sure to replace all of the fancy "\"s at the end of the line,
@@ -261,7 +270,7 @@ function process_poller_output_rt(mixed $rrdtool_pipe, string $poller_id, int $i
 				// create the rrdfile without going through a shell
 				$rrdtool = read_config_option('path_rrdtool') . ' ';
 
-				if (strpos($command, $rrdtool) === 0) {
+				if (is_string($command) && str_starts_with($command, $rrdtool)) {
 					$command = substr($command, strlen($rrdtool));
 				}
 
