@@ -52,23 +52,48 @@ test('cacti.sql keys user_log on id and keeps the old key columns as a plain ind
 	expect($table)->not->toContain('UNIQUE');
 });
 
-test('the 1.3.0 upgrade applies the same definitions and only while the id column is missing', function () use ($root) {
+test('the 1.3.0 upgrade keys an empty copy of each table and swaps it in while the id column is missing', function () use ($root) {
 	$src = file_get_contents($root . '/install/upgrades/1_3_0.php');
 
 	expect(schema_keys_function_body($src, 'upgrade_to_1_3_0'))->toContain('upgrade_rrdcheck_user_log_keys();');
 
 	$body = schema_keys_function_body($src, 'upgrade_rrdcheck_user_log_keys');
 
-	// An auto_increment column must be created with its key, so the ALTER
-	// cannot be split across helpers and is guarded for a second run instead.
-	expect($body)->toContain("if (!db_column_exists('rrdcheck', 'id', false)) {");
-	expect($body)->toContain("if (!db_column_exists('user_log', 'id', false)) {");
-	expect(substr_count($body, 'ADD COLUMN `id` bigint(20) unsigned NOT NULL auto_increment FIRST,'))->toBe(2);
-	expect(substr_count($body, 'ADD PRIMARY KEY (`id`)'))->toBe(2);
+	// An auto_increment column must be created with its key, so each change is
+	// one ALTER. It runs on the empty copy: the upgrade never rebuilds the
+	// rows, which lib/log_retention.php copies back in the background.
+	expect($body)->toContain("if (!db_table_exists(\$table, false) || db_column_exists(\$table, 'id', false)) {");
+	expect(substr_count($body, 'ADD COLUMN `id` bigint(20) unsigned NOT NULL auto_increment FIRST, ADD PRIMARY KEY (`id`)'))->toBe(2);
 	expect(substr_count($body, 'DROP PRIMARY KEY,'))->toBe(1);
+	expect($body)->toContain("db_install_execute('CREATE TABLE `' . \$new . '` LIKE `' . \$table . '`')");
+	expect($body)->toContain("db_install_execute('ALTER TABLE `' . \$new . '` ' . \$change)");
+	expect($body)->not->toContain("'ALTER TABLE `' . \$table");
+	expect($body)->toContain("'RENAME TABLE `' . \$table . '` TO `' . log_retention_old_table(\$table) . '`, `' . \$new . '` TO `' . \$table . '`'");
+	expect($body)->toContain('log_retention_launch_copy();');
 
 	expect($body)->toContain("db_install_add_key('rrdcheck', 'INDEX', 'local_data_id', ['local_data_id']);");
 	expect($body)->toContain("db_install_add_key('user_log', 'INDEX', 'username_user_id_time', ['username', 'user_id', 'time']);");
+});
+
+test('the copy back and the purge use the columns and settings of both tables', function () use ($root) {
+	require_once $root . '/lib/log_retention.php';
+
+	$tables = log_retention_tables();
+
+	expect(array_keys($tables))->toBe(['user_log', 'rrdcheck']);
+	expect($tables['user_log']['columns'])->toBe(['username', 'user_id', 'time', 'result', 'ip']);
+	expect($tables['rrdcheck']['columns'])->toBe(['local_data_id', 'test_date', 'message']);
+
+	$settings = file_get_contents($root . '/include/global_settings.php');
+
+	foreach ($tables as $definition) {
+		expect($settings)->toContain("'" . $definition['setting'] . "' => [");
+		expect($settings)->toContain("'default'       => '" . $definition['default'] . "',");
+	}
+
+	// rrdcheck is trimmed by maintenance now, with or without Boost.
+	expect(file_get_contents($root . '/poller_rrdcheck.php'))->not->toContain('DELETE FROM rrdcheck');
+	expect(file_get_contents($root . '/poller_maintenance.php'))->toContain("\tlog_retention_maintenance();\n");
 });
 
 test('audit_schema.sql records the new columns and indexes', function () use ($root) {

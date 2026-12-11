@@ -47,7 +47,12 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('README.md', None)
 
     def test_installer_change_runs_the_installer_probe(self):
-        self.dispatch('lib/installer.php', 'installer')
+        self.dispatch('lib/installer.php', ['installer', 'RrdcheckUserLogKeys.php'])
+
+    def test_log_retention_change_runs_the_upgrade_and_retention_probe(self):
+        for path in ['lib/log_retention.php', 'poller_maintenance.php', 'tests/fixtures/Installer/LogRetentionInstallerStubs.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'RrdcheckUserLogKeys.php')
 
     def test_retired_theme_cleanup_runs_for_upgrade_and_pruning_changes(self):
         for path, expected in [

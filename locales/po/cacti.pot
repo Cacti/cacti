@@ -744,12 +744,12 @@ msgstr ""
 msgid "There are problems with the Change Password page.  Contact your Cacti administrator right away."
 msgstr ""
 
-#: auth_changepassword.php
-msgid "Please enter your current password and your new<br>Cacti password."
-msgstr ""
-
 #: auth_changepassword.php auth_resetpassword.php
 msgid "Please enter your new Cacti password."
+msgstr ""
+
+#: auth_changepassword.php
+msgid "Please enter your current password and your new<br>Cacti password."
 msgstr ""
 
 #: auth_changepassword.php include/global_form.php lib/functions.php
@@ -826,7 +826,7 @@ msgstr ""
 msgid "Enter your Username and Password below"
 msgstr ""
 
-#: auth_login.php include/global_form.php lib/functions.php
+#: auth_login.php auth_profile.php include/global_form.php lib/functions.php
 msgid "Password"
 msgstr ""
 
@@ -855,6 +855,10 @@ msgstr ""
 msgid "User Account Disabled"
 msgstr ""
 
+#: auth_profile.php
+msgid "Confirm your identity in the 2FA settings tab."
+msgstr ""
+
 #: auth_profile.php include/global_settings.php lib/html.php
 #: login_providers.php managers.php user_admin.php user_group_admin.php
 msgid "General"
@@ -869,6 +873,7 @@ msgid "Method not allowed"
 msgstr ""
 
 #: auth_profile.php include/auth.php lib/functions.php permission_denied.php
+#: pollers.php
 msgid "Permission Denied"
 msgstr ""
 
@@ -943,14 +948,6 @@ msgstr ""
 msgid "User Settings"
 msgstr ""
 
-#: auth_profile.php
-msgid "2FA Settings"
-msgstr ""
-
-#: auth_profile.php
-msgid "Confirm your identity in the 2FA settings tab."
-msgstr ""
-
 #: auth_profile.php login_sso.php
 msgid "Unable to confirm your identity."
 msgstr ""
@@ -973,6 +970,18 @@ msgstr ""
 
 #: auth_profile.php
 msgid "Confirm"
+msgstr ""
+
+#: auth_profile.php automation_snmp.php automation_templates.php cdef.php
+#: color_templates.php data_input.php data_queries.php data_source_profiles.php
+#: host_templates.php lib/clog_webapi.php lib/html.php lib/html_filter.php
+#: lib/html_form.php lib/html_graph.php logout.php package_import.php
+#: package_keys.php package_repos.php plugins.php user_log.php vdef.php
+msgid "Cancel"
+msgstr ""
+
+#: auth_profile.php
+msgid "2FA Settings"
 msgstr ""
 
 #: auth_profile.php
@@ -2104,14 +2113,6 @@ msgstr ""
 #: automation_snmp.php
 #, php-format
 msgid "SNMP Community/Username: <b>%s</b>"
-msgstr ""
-
-#: automation_snmp.php automation_templates.php cdef.php color_templates.php
-#: data_input.php data_queries.php data_source_profiles.php host_templates.php
-#: lib/clog_webapi.php lib/html.php lib/html_filter.php lib/html_form.php
-#: lib/html_graph.php logout.php package_import.php package_keys.php
-#: package_repos.php plugins.php user_log.php vdef.php
-msgid "Cancel"
 msgstr ""
 
 #: automation_snmp.php automation_templates.php cdef.php color_templates.php
@@ -8246,7 +8247,7 @@ msgstr ""
 msgid "Send Now"
 msgstr ""
 
-#: include/global_arrays.php
+#: include/global_arrays.php lib/html_reports.php
 msgid "Take Ownership"
 msgstr ""
 
@@ -12424,6 +12425,18 @@ msgid "If a user authenticates and selects 'Keep me signed in', an authenticatio
 msgstr ""
 
 #: include/global_settings.php
+msgid "User Log Retention"
+msgstr ""
+
+#: include/global_settings.php
+msgid "How long to keep sign-in attempts in the User Log.  Older entries are removed once a day."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Keep All Entries"
+msgstr ""
+
+#: include/global_settings.php
 msgid "Maintenance Settings"
 msgstr ""
 
@@ -13271,6 +13284,14 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "How frequent should RRD be checked ?"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Result Retention"
+msgstr ""
+
+#: include/global_settings.php
+msgid "How long to keep RRDfile Check results.  Older results are removed once a day."
 msgstr ""
 
 #: include/global_settings.php
@@ -15991,6 +16012,18 @@ msgstr ""
 #: lib/html.php
 #, php-format
 msgid "No %s Found"
+msgstr ""
+
+#: lib/html.php
+msgid "No Matching Devices Found"
+msgstr ""
+
+#: lib/html.php user_admin.php user_group_admin.php
+msgid "Access Granted"
+msgstr ""
+
+#: lib/html.php user_admin.php user_group_admin.php
+msgid "Access Restricted"
 msgstr ""
 
 #: lib/html.php
@@ -18998,6 +19031,10 @@ msgstr ""
 msgid "Unexpected error %s (Ldap Error: %s) on Server (%s)"
 msgstr ""
 
+#: lib/log_retention.php
+msgid "Some background tasks that may take more time are being handled in background and will be logged in the Cacti log when complete"
+msgstr ""
+
 #: lib/package.php
 msgid "Key Generation Required to Use Tool"
 msgstr ""
@@ -21495,6 +21532,19 @@ msgid "You must select either a File or a Template Item to import before proceed
 msgstr ""
 
 #: package_import.php
+msgid "Error in Package"
+msgstr ""
+
+#: package_import.php
+msgid "See the cacti.log for more information.  It could be that you had either an API Key error or the package was tamered with, or the location is not available."
+msgstr ""
+
+#: package_import.php
+#, php-format
+msgid "The package \"%s\" download or validation failed"
+msgstr ""
+
+#: package_import.php
 msgid "Invalid filename specified."
 msgstr ""
 
@@ -21544,19 +21594,6 @@ msgstr ""
 #: package_import.php package_repos.php
 #, php-format
 msgid "The Repo '%s' is NOT Reachable at the URL Location or the package.manifest file is missing."
-msgstr ""
-
-#: package_import.php
-msgid "Error in Package"
-msgstr ""
-
-#: package_import.php
-msgid "See the cacti.log for more information.  It could be that you had either an API Key error or the package was tamered with, or the location is not available."
-msgstr ""
-
-#: package_import.php
-#, php-format
-msgid "The package \"%s\" download or validation failed"
 msgstr ""
 
 #: package_import.php
@@ -24702,18 +24739,6 @@ msgstr ""
 
 #: user_admin.php
 msgid "Default Device Policy for this User"
-msgstr ""
-
-#: user_admin.php user_group_admin.php
-msgid "Access Granted"
-msgstr ""
-
-#: user_admin.php user_group_admin.php
-msgid "Access Restricted"
-msgstr ""
-
-#: user_admin.php user_group_admin.php
-msgid "No Matching Devices Found"
 msgstr ""
 
 #: user_admin.php user_group_admin.php
