@@ -3855,8 +3855,11 @@ function rrdtool_function_set_font($type, $no_legend, $themefonts) {
 	}
 
 	/* font files live on the Cacti server, not on the RRDtool Proxy Server, which also rejects
-	 * file paths in options; keep the size and let the proxy use its default font */
-	if ($font != '' && read_config_option('storage_location') && preg_match('~[/\\\\]~', $font)) {
+	 * file paths in options; keep the size and let the proxy use its default font. Graphs that
+	 * are forced to render locally, such as real-time graphs, keep their font */
+	$proxy_storage = read_config_option('storage_location') && !(isset($config['force_storage_location_local']) && $config['force_storage_location_local'] === true);
+
+	if ($font != '' && $proxy_storage && preg_match('~[/\\\\]~', $font)) {
 		$font = '';
 	}
 

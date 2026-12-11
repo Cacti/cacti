@@ -88,3 +88,24 @@ test('a local font file path is not sent when RRD storage is on the proxy', func
 
 	expect(rrdtool_function_set_font('title', '', $themefonts))->toBe("--font TITLE:10:'/usr/share/fonts/dejavu/DejaVuSans.ttf'" . RRD_NL);
 });
+
+test('a graph forced to render locally keeps its font file path under proxy storage', function () {
+	global $config;
+
+	$themefonts = array('title' => array('font' => '/usr/share/fonts/dejavu/DejaVuSans.ttf', 'size' => 10));
+	$saved      = $config['force_storage_location_local'] ?? null;
+
+	$config['config_options_array']['font_method']      = 1;
+	$config['config_options_array']['storage_location'] = 1;
+	$config['force_storage_location_local']             = true;
+
+	$font = rrdtool_function_set_font('title', '', $themefonts);
+
+	if ($saved === null) {
+		unset($config['force_storage_location_local']);
+	} else {
+		$config['force_storage_location_local'] = $saved;
+	}
+
+	expect($font)->toBe("--font TITLE:10:'/usr/share/fonts/dejavu/DejaVuSans.ttf'" . RRD_NL);
+});
