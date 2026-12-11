@@ -135,11 +135,13 @@ namespace CactiFixture\RealtimeCreate {
 
 	$verdict = [];
 
+	// The step rewrite pattern is compiled on first use and cached with its JIT
+	// state, so the scenario that disables JIT runs before any other compiles it.
 	foreach ([
+		'pattern' => '/usr/bin/rrdtool create /rra/source_7.rrd --step 300 DS:in:GAUGE:600:0:U',
 		'false'   => false,
 		'failed'  => -1,
-		'built'   => "/usr/bin/rrdtool create \\\n/rra/source_7.rrd --step 300 DS:in:GAUGE:600:0:U",
-		'pattern' => '/usr/bin/rrdtool create /rra/source_7.rrd --step 300 DS:in:GAUGE:600:0:U'
+		'built'   => "/usr/bin/rrdtool create \\\n/rra/source_7.rrd --step 300 DS:in:GAUGE:600:0:U"
 	] as $name => $create) {
 		$GLOBALS['probe'] = ['create' => $create, 'executed' => [], 'updated' => []];
 

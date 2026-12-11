@@ -651,7 +651,7 @@ function data_query_item_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($fields_data_query_item_edit, (isset($snmp_query_item) ? $snmp_query_item : []), $_REQUEST)
+			'fields' => inject_form_variables($fields_data_query_item_edit, ($snmp_query_item ?? []), $_REQUEST)
 		]
 	);
 
@@ -1123,7 +1123,7 @@ function data_query_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($fields_data_query_edit, (isset($snmp_query) ? $snmp_query : []))
+			'fields' => inject_form_variables($fields_data_query_edit, ($snmp_query ?? []))
 		]
 	);
 
@@ -1236,8 +1236,8 @@ function data_query_edit() : void {
 	?>
 	<script type='text/javascript'>
 
-	var snmp_query_id = '<?php print isset($snmp_query['id']) ? $snmp_query['id'] : '0'; ?>';
-	var snmp_query_graph_id = '<?php print isset($snmp_query_graph['id']) ? $snmp_query_graph['id'] : '0'; ?>';
+	var snmp_query_id = <?php print (int) ($snmp_query['id'] ?? 0); ?>;
+	var snmp_query_graph_id = <?php print (int) ($snmp_query_graph['id'] ?? 0); ?>;
 
 	$(function() {
 		$('.cdialog').remove();

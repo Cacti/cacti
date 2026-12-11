@@ -997,7 +997,7 @@ function graphs() : void {
 							<button type='button' class='ui-button ui-corner-all ui-widget default' id='default_" . $snmp_query['id'] . "' title='" . __esc('Make selection default') . "'>" . __esc('Set Default') . "</button>
 						</td>
 						<td class='right'>
-							<select class='dqselect' name='sgg_" . $snmp_query['id'] . "' id='sgg_" . $snmp_query['id'] . "' onChange='dqUpdateDeps(" . $snmp_query['id'] . ',' . (isset($column_counter) ? $column_counter : '') . ");'>
+							<select class='dqselect' name='sgg_" . $snmp_query['id'] . "' id='sgg_" . $snmp_query['id'] . "' onChange='dqUpdateDeps(" . $snmp_query['id'] . ',' . ($column_counter ?? '') . ");'>
 								";
 					html_create_list($data_query_graphs, 'name', 'id', $selected);
 					print '
@@ -1021,7 +1021,7 @@ function graphs() : void {
 			});
 		});";
 
-		$script .= "$('.default').click(function() { $.post('graphs_new.php?action=ajax_save&query=" . (isset($snmp_query['id']) ? $snmp_query['id'] : '') . "'+'&item='+$(\".dqselect\").val(), {__csrf_magic: csrfMagicToken}).fail(function(data) { getPresentHTTPError(data); });}); $('tr.notemplate').tooltip();</script>";
+		$script .= "$('.default').click(function() { $.post('graphs_new.php?action=ajax_save&query=" . ($snmp_query['id'] ?? '') . "'+'&item='+$(\".dqselect\").val(), {__csrf_magic: csrfMagicToken}).fail(function(data) { getPresentHTTPError(data); });}); $('tr.notemplate').tooltip();</script>";
 
 		print $script;
 	}

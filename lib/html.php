@@ -1083,6 +1083,48 @@ function html_header_checkbox(array $header_items, bool $include_form = true, st
 }
 
 /**
+ * html_device_permission_rows - draws the device rows of a user or user group
+ * Device Permissions tab
+ *
+ * @param array  $hosts             The devices on this page, with the permission column
+ * @param array  $host_graphs       Graph counts keyed by device id
+ * @param array  $host_data_sources Data Source counts keyed by device id
+ * @param mixed  $policy_hosts      The device policy, 1 for allow and 2 for deny
+ * @param string $member_column     The column holding an explicit permission, user_id or group_id
+ * @param int    $columns           The number of table columns, without the checkbox
+ */
+function html_device_permission_rows(array $hosts, array $host_graphs, array $host_data_sources, mixed $policy_hosts, string $member_column, int $columns) : void {
+	if (!cacti_sizeof($hosts)) {
+		print '<tr class="tableRow odd"><td colspan="' . ($columns + 1) . '"><em>' . __('No Matching Devices Found') . '</em></td></tr>';
+
+		return;
+	}
+
+	$granted    = '<span class="accessGranted">' . __('Access Granted') . '</span>';
+	$restricted = '<span class="accessRestricted">' . __('Access Restricted') . '</span>';
+
+	foreach ($hosts as $host) {
+		form_alternate_row('line' . $host['id'], true);
+
+		form_selectable_cell(filter_value($host['description'], grv('filter')), $host['id']);
+		form_selectable_cell($host['id'], $host['id']);
+
+		// An explicit permission inverts the device policy.
+		$allowed = ($policy_hosts == 1) !== !empty($host[$member_column]);
+
+		form_selectable_cell($allowed ? $granted : $restricted, $host['id']);
+		form_selectable_cell(($host_graphs[$host['id']] ?? 0), $host['id']);
+		form_selectable_cell(($host_data_sources[$host['id']] ?? 0), $host['id']);
+		form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on'), $host['status']), $host['id']);
+		form_selectable_cell(filter_value($host['hostname'], grv('filter')), $host['id']);
+
+		form_checkbox_cell($host['description'], $host['id']);
+
+		form_end_row();
+	}
+}
+
+/**
  * html_create_list - draws the items for a html dropdown given an array of data
  *
  * @param array $form_data An array containing data for this dropdown. it can be
@@ -3662,8 +3704,8 @@ function card_stackbar($segments, $legend = false) {
 	$chips = '';
 
 	foreach ($segments as $seg) {
-		$pct = max(0.0, min(100.0, card_finite(isset($seg['percent']) ? $seg['percent'] : 0) ?? 0.0));
-		$sev = card_severity(isset($seg['severity']) ? $seg['severity'] : 'none');
+		$pct = max(0.0, min(100.0, card_finite($seg['percent'] ?? 0) ?? 0.0));
+		$sev = card_severity($seg['severity'] ?? 'none');
 		$lbl = isset($seg['label']) ? (string) $seg['label'] : '';
 
 		$bar .= '<span class="ccStackSeg ccStackSeg--' . $sev . '" style="width:' . number_format($pct, 2, '.', '') . '%"'

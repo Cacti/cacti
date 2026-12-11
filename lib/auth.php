@@ -2779,7 +2779,7 @@ function get_permission_string(array &$graph, array &$policies) : string {
 	$permStr = '';
 
 	if ($drejectStr !== '') {
-		$reasonStr .= ($reasonStr !== '' ? ', ' : '') . __esc('Restricted By: ') . $drejectStr;
+		$reasonStr = __esc('Restricted By: ') . $drejectStr;
 	}
 
 	if ($grantStr !== '') {
@@ -5261,7 +5261,7 @@ function remote_agent_fcrdns_confirmed(string $client_addr, array $forward_recor
 	}
 
 	foreach ($forward_records as $record) {
-		$ip = isset($record['ip']) ? $record['ip'] : (isset($record['ipv6']) ? $record['ipv6'] : '');
+		$ip = $record['ip'] ?? $record['ipv6'] ?? '';
 
 		if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP) !== false && inet_pton($ip) === $client_binary) {
 			return true;
