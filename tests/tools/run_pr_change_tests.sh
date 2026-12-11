@@ -387,7 +387,7 @@ PY
 fi
 
 browser_specs=()
-for spec in graph-drilldown graph-spikekill graph-report-add filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice aggregate-template-totals; do
+for spec in graph-drilldown graph-spikekill graph-report-add graph-zoom-livedata filter-dialog-theme table-column-widths basic-auth-logout realtime-size direct-page-notice aggregate-template-totals; do
 	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
 		browser_specs+=("tests/$spec.spec.js")
 	fi

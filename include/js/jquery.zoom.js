@@ -161,6 +161,24 @@
 		}
 
 		/**
+		 * builds one live data row; the legend is graph item text, so it is
+		 * set as text and never parsed as markup. The server sends the colour
+		 * with its leading '#'.
+		 **/
+		function zoomLiveDataItem(key, entry) {
+			const ref  = 'zoom-livedata-item-' + key;
+			const part = (suffix, className) => $(document.createElement('div')).attr('id', ref + suffix).addClass(className);
+			const item = part('', 'zoom-livedata-item');
+
+			item.color = part('-color', 'zoom-livedata-color').css('background-color', entry.color);
+			item.title = part('-title', 'zoom-livedata-title').text(String(entry.legend ?? ''));
+			item.value = part('-value', 'zoom-livedata-value');
+			item.unit  = part('-unit', 'zoom-livedata-unit');
+
+			return item.append(item.color, item.title, item.value, item.unit);
+		}
+
+		/**
 		 * converts a Unix time stamp to a formatted date string
 		 **/
 		function unixTime2Date(unixTime){
@@ -448,18 +466,8 @@
 			}
 
 			for (let key in zoom.raw.legend) {
-				let ref = 'zoom-livedata-item-' + key;
-				zoom.refs.livedata.items[key] = $('<div id="' + ref + '" class="zoom-livedata-item">' +
-					'<div id="' + ref + '-color" class="zoom-livedata-color"></div>' +
-					'<div id="' + ref + '-title" class="zoom-livedata-title">' + zoom.raw.legend[key].legend + '</div>' +
-					'<div id="' + ref + '-value" class="zoom-livedata-value"></div>' +
-					'<div id="' + ref + '-unit" class="zoom-livedata-unit"></div>' +
-					'</div>').appendTo('#zoom-livedata-content');
-				zoom.refs.livedata.items[key].color = $('#'+ref+'-color');
-				zoom.refs.livedata.items[key].color.css("background-color", '#'+zoom.raw.legend[key].color);
-				zoom.refs.livedata.items[key].title = $('#'+ref+'-title');
-				zoom.refs.livedata.items[key].value = $('#'+ref+'-value');
-				zoom.refs.livedata.items[key].unit 	= $('#'+ref+'-unit');
+				zoom.refs.livedata.items[key] = zoomLiveDataItem(key, zoom.raw.legend[key]);
+				zoom.refs.livedata.content.append(zoom.refs.livedata.items[key]);
 			}
 
 			// ensure that zoom markers are hidden
