@@ -73,7 +73,7 @@ function mikrotik_script_database(callable $body): void {
 	$conn->exec("INSERT INTO plugin_mikrotik_wireless_registrations (host_id, `index`, TxBytes, RxStrengthChl, Uptime, last_seen, present, Strength, SignalToNoise)
 		VALUES (1, 'AA:BB:CC:DD:EE:FF', 5000, -61, '1:2:3:4', '$now', 1, -47, NULL), (1, '11:22:33:44:55:66', 10, -70, '12050', '$now', 1, -63, 30), (2, 'DE:AD:BE:EF:00:01', 0, -80, '0', '$now', 0, -80, 20)");
 	$conn->exec("INSERT INTO plugin_mikrotik_storage (host_id, `index`, type, description, allocationUnits, size, used, failures, present)
-		VALUES (1, 65536, 0, 'main memory', 1024, 1048576, 394708, 0, 1), (1, 131072, 14, 'system disk', 1024, 131072, NULL, 0, 1), (1, 196608, 14, 'usb disk', 1024, 4096, 10, 0, 0)");
+		VALUES (1, 65536, 0, 'main memory', 1024, 1048576, 394708, 0, 1), (1, 131072, 14, 'system disk', 1024, 131072, NULL, 0, 1), (1, 196608, 14, 'usb disk', 1024, 4096, 10, 0, 0), (2, 65536, 0, 'main memory', 0, 1048576, 10, 0, 1)");
 
 	$database_sessions[$session] = $conn;
 

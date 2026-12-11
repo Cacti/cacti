@@ -204,6 +204,7 @@ test('storage entries report their size and used space in bytes', function () {
 			->and(ss_mikrotik_storage(1, 'get', 'storageUsed', '131072'))->toBe('U')
 			->and(ss_mikrotik_storage(1, 'get', 'storageUsed', '196608'))->toBe('U')
 			->and(ss_mikrotik_storage(1, 'get', 'description', '65536'))->toBe('U')
+			->and(ss_mikrotik_storage(2, 'get', 'storageSize', '65536'))->toBe('U')
 			->and(ss_mikrotik_storage(1, 'bogus'))->toBe('');
 	});
 });
