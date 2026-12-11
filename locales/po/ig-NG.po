@@ -14197,6 +14197,25 @@ msgid "Report Title"
 msgstr "Aha Mkpesa"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Aha Mkpesa"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Akụkọ"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Awa"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Agbanyụrụ Mkpesa - Enweghị Onye Nwe"
 
