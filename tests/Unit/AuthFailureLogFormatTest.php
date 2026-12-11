@@ -87,7 +87,8 @@ test('the rate_limited reason is documented with the others and matched by the f
 
 	expect($authSrc)->toContain('@param string $reason   Reason token: bad_password|no_such_user|2fa|rate_limited.')
 		->and($filter)->toContain('# reason is one of: bad_password, no_such_user, 2fa, rate_limited')
-		->and($readme)->toContain('`bad_password`, `no_such_user`, `2fa`, or `rate_limited`');
+		->and($readme)->toContain('`bad_password`, `no_such_user`, `2fa`, or `rate_limited`')
+		->and($readme)->toContain('attempts refused with `rate_limited` also count towards a ban');
 
 	$line = '2026-08-13 09:15:42 - AUTH FAILURE user="alice" realm="local" ip="203.0.113.7" reason="rate_limited"';
 

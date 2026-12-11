@@ -23,7 +23,10 @@ The `user` value is what the client typed, with quotes, backslashes and control
 characters removed and cut to 100 characters, so it cannot end its field early or
 start another line.
 
-The bundled filter matches this line and extracts the IP.
+The bundled filter matches this line and extracts the IP. It matches every
+reason, so attempts refused with `rate_limited` also count towards a ban. To
+exclude them, add `reason="rate_limited"` to `ignoreregex` in a `cacti.local`
+override.
 
 ## Install
 
