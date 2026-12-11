@@ -1269,7 +1269,7 @@ function form_checkbox(string $form_name, mixed $prev_val, string $form_caption,
 		}
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = ' ' . trim($class);
 	}
 
@@ -1881,17 +1881,13 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 	print "<input type='hidden' name='action' value='actions' form='action_confirm'>";
 
 	if (isset($form_data['general']['eaction'])) {
-		if (!isset($form_data['general']['eactionid'])) {
-			$form_data['general']['eactionid'] = 1;
-		}
+		$form_data['general']['eactionid'] ??= 1;
 
 		print "<input type='hidden' name='" . html_escape_attr($form_data['general']['eaction']) . "' value='" . html_escape_attr($form_data['general']['eactionid']) . "' form='action_confirm'>";
 	}
 
 	if (isset($data['eaction'])) {
-		if (!isset($data['eactionid'])) {
-			$data['eactionid'] = 1;
-		}
+		$data['eactionid'] ??= 1;
 
 		print "<input type='hidden' name='" . html_escape_attr($data['eaction']) . "' value='" . html_escape_attr($data['eactionid']) . "' form='action_confirm'>";
 	}
@@ -2173,7 +2169,7 @@ function form_start(mixed $action, string $id = '', bool $multipart = false) : v
 	global $form_id, $form_action;
 	static $counter = 1;
 
-	if ($id == '') {
+	if ($id === '') {
 		$form_id = 'form' . $counter;
 		$counter++;
 	} else {

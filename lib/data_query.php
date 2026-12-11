@@ -1959,9 +1959,7 @@ function data_query_format_record(int $host_id, int $snmp_query_id, string $fiel
 
 	$hash = "$host_id@$snmp_query_id@$field_name";
 
-	if (!isset($data_query_rewrite_indexes_cache[$hash])) {
-		$data_query_rewrite_indexes_cache[$hash] = [];
-	}
+	$data_query_rewrite_indexes_cache[$hash] ??= [];
 
 	$data_query_rewrite_indexes_cache[$hash][$snmp_index] = $failed ? false : $value;
 

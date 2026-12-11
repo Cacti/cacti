@@ -2717,8 +2717,8 @@ input[type="range"] {
     width: 100%;
     margin-right: 15px;
     background: transparent;
-    &:focus {
-        outline: none;
+    &:focus-visible {
+        outline: 2px solid var(--border-color-highlight);
     }
 
     &::-moz-range-track {
@@ -2790,7 +2790,10 @@ button {
 }
 
 .radioSwitch input {
-    display: none;
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
 }
 
 .radioSlider {

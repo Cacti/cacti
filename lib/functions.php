@@ -263,7 +263,7 @@ function filter_value(mixed $value, string $filter, string $href = '', string $t
 	 * and no accent survives the escape for a second pass to find. */
 	$value = htmle($value);
 
-	if ($filter != '') {
+	if ($filter !== '') {
 		$value = preg_replace('#(' . preg_quote($filter) . ')#i', "<span class='filteredValue'>\\1</span>", $value) ?? $value;
 	}
 
@@ -546,8 +546,7 @@ function read_user_group_setting(string $config_name, mixed $user_id) : string|f
 		return false;
 	}
 
-	if (!isset($custom_settings[$user_id])) {
-		$custom_settings[$user_id] = (bool) db_fetch_cell_prepared("SELECT COUNT(*)
+	$custom_settings[$user_id] ??= (bool) db_fetch_cell_prepared("SELECT COUNT(*)
 			FROM user_auth AS ua
 			LEFT JOIN user_auth_group_members AS uagm
 			ON uagm.user_id = ua.id
@@ -556,8 +555,7 @@ function read_user_group_setting(string $config_name, mixed $user_id) : string|f
 			AND uag.enabled = 'on'
 			WHERE ua.id = ?
 			AND (ua.graph_settings = 'on' OR uag.graph_settings = 'on')",
-			[$user_id]);
-	}
+		[$user_id]);
 
 	if ($custom_settings[$user_id]) {
 		return false;
@@ -1547,9 +1545,7 @@ function raise_message_html(mixed $message_id, string $message = '', int $messag
 		cacti_session_start();
 	}
 
-	if (!isset($_SESSION[SESS_MESSAGES])) {
-		$_SESSION[SESS_MESSAGES] = [];
-	}
+	$_SESSION[SESS_MESSAGES] ??= [];
 
 	$final_message = ['message' => $message, 'level' => $message_level, 'title' => $message_title];
 
@@ -1870,9 +1866,7 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 		exit;
 	}
 
-	if (!isset($database_log)) {
-		$database_log = false;
-	}
+	$database_log ??= false;
 
 	if (is_array($string)) {
 		$string = json_encode($string);
@@ -5875,9 +5869,7 @@ function debug_log_insert(string $type, string $text) : void {
 	global $config;
 
 	if (POLLER_ID == 1 || isset($_SESSION)) { // @phpstan-ignore-line
-		if (!isset($_SESSION['debug_log'][$type])) {
-			$_SESSION['debug_log'][$type] = [];
-		}
+		$_SESSION['debug_log'][$type] ??= [];
 
 		array_push($_SESSION['debug_log'][$type], $text);
 	} else {
@@ -8977,13 +8969,9 @@ function get_source_timestamp() : array {
 		}
 	}
 
-	if ($parts === null) {
-		$parts = [0, 'UNKNOWN'];
-	}
+	$parts ??= [0, 'UNKNOWN'];
 
-	if ($git_status === null) {
-		$git_status = $parts;
-	}
+	$git_status ??= $parts;
 
 	return $parts;
 }
@@ -9408,7 +9396,7 @@ function char_to_dec(string $part) : int {
  * cacti_gethostinfo - obtains the dns information for a host
  */
 function cacti_gethostinfo(string $hostname, mixed $type = DNS_ALL) : mixed {
-	if ($hostname != '') {
+	if ($hostname !== '') {
 		return dns_get_record($hostname, $type);
 	} else {
 		return false;
@@ -9546,9 +9534,7 @@ function get_md5_hash(string $path) : string {
 }
 
 function get_include_relpath(string $path, mixed $basePath = null) : string {
-	if ($basePath === null) {
-		$basePath = CACTI_PATH_BASE;
-	}
+	$basePath ??= CACTI_PATH_BASE;
 
 	$basePath = rtrim($basePath, '/') . '/';
 

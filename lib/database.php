@@ -69,7 +69,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 		 * Using 'localhost' will force unix sockets mode, which breaks when
 		 * attempting to use mysql on a different port
 		 */
-		if ($device == 'localhost' && $port != '3306') {
+		if ($device === 'localhost' && $port != '3306') {
 			$device = '127.0.0.1';
 		}
 
@@ -106,11 +106,11 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 		$flags[constant($mysql_attr . 'MULTI_STATEMENTS')] = false;
 
 		if ($db_ssl) {
-			if ($db_ssl_ca != '') {
+			if ($db_ssl_ca !== '') {
 				if (file_exists($db_ssl_ca)) {
 					$flags[constant($mysql_attr . 'SSL_CA')] = $db_ssl_ca;
 				}
-			} elseif ($db_ssl_capath != '') {
+			} elseif ($db_ssl_capath !== '') {
 				if (is_dir($db_ssl_capath)) {
 					$flags[constant($mysql_attr . 'SSL_CAPATH')] = $db_ssl_capath;
 				}
@@ -120,7 +120,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 				$flags[constant($mysql_attr . 'SSL_VERIFY_SERVER_CERT')] = $db_ssl_verify_server_cert;
 			}
 
-			if ($db_ssl_key != '' && $db_ssl_cert != '') {
+			if ($db_ssl_key !== '' && $db_ssl_cert !== '') {
 				if (file_exists($db_ssl_key) && file_exists($db_ssl_cert)) {
 					$flags[constant($mysql_attr . 'SSL_KEY')]  = $db_ssl_key;
 					$flags[constant($mysql_attr . 'SSL_CERT')] = $db_ssl_cert;
@@ -265,9 +265,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 			return $cnn_id;
 		} catch (PDOException $e) {
-			if (!isset($config['DATABASE_ERROR'])) {
-				$config['DATABASE_ERROR'] = [];
-			}
+			$config['DATABASE_ERROR'] ??= [];
 
 			$config['DATABASE_ERROR'][] = [
 				'Code'  => $e->getCode(),
@@ -601,9 +599,7 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 
 	$database_total_queries++;
 
-	if (!isset($database_log)) {
-		$database_log = false;
-	}
+	$database_log ??= false;
 
 	// check for a connection being passed, if not use legacy behavior
 	if (!is_object($db_conn)) {
@@ -1608,13 +1604,9 @@ function db_connection_cache_key(mixed $db_conn) : string {
 	}
 
 	if (is_object($db_conn)) {
-		if ($connection_ids === null) {
-			$connection_ids = new WeakMap();
-		}
+		$connection_ids ??= new WeakMap();
 
-		if (!isset($connection_ids[$db_conn])) {
-			$connection_ids[$db_conn] = ++$next_id;
-		}
+		$connection_ids[$db_conn] ??= ++$next_id;
 
 		return 'object:' . $connection_ids[$db_conn];
 	}

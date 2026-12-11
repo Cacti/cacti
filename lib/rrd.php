@@ -1450,9 +1450,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 		return false;
 	}
 
-	if ($rra_base === null) {
-		$rra_base = defined('CACTI_PATH_RRA') ? (string) CACTI_PATH_RRA : '';
-	}
+	$rra_base ??= defined('CACTI_PATH_RRA') ? (string) CACTI_PATH_RRA : '';
 
 	// When the RRA base cannot be resolved (e.g. remote/proxy storage), the
 	// syntactic traversal/NUL checks above are all that apply.
@@ -1934,9 +1932,7 @@ function rrdtool_parse_fetch_output(string $output, int $normalized_end_time, bo
 			continue;
 		}
 
-		if (!isset($fetch_array['timestamp']['start_time'])) {
-			$fetch_array['timestamp']['start_time'] = $timestamp;
-		}
+		$fetch_array['timestamp']['start_time'] ??= $timestamp;
 
 		foreach ($data as $index => $number) {
 			if (cacti_strtolower($number) == 'nan' || cacti_strtolower($number) == '-nan') {
@@ -4680,7 +4676,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 			WHERE dtd.local_data_id = ?',
 			[$data_source_id]);
 
-		$file_ds_before = isset($info['ds']) ? $info['ds'] : [];
+		$file_ds_before = $info['ds'] ?? [];
 
 		if (isset($cacti_info['ds']) && isset($info['ds'])) {
 			foreach ($cacti_info['ds'] as $data_source_name => $data_source) {
@@ -4746,7 +4742,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 			}
 		}
 
-		rrdtool_cacti_compare_ds($diff, $info['filename'], isset($cacti_info['ds']) ? $cacti_info['ds'] : [], $file_ds_before);
+		rrdtool_cacti_compare_ds($diff, $info['filename'], $cacti_info['ds'] ?? [], $file_ds_before);
 
 		if (isset($cacti_info['rra']) && isset($info['rra'])) {
 			$resize = true; // assume a resize operation as long as no rra duplicates are found

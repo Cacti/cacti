@@ -474,7 +474,7 @@ function import_package_max_bytes() : int {
  * @return bool True when the file is readable and within the limit.
  */
 function import_package_within_size_limit(string $xmlfile, ?int $limit = null) : bool {
-	$limit = $limit ?? import_package_max_bytes();
+	$limit ??= import_package_max_bytes();
 
 	$f = (is_file($xmlfile) && is_readable($xmlfile) ? gzopen($xmlfile, 'rb') : false);
 
@@ -1537,8 +1537,6 @@ function xml_to_graph_template(string $hash, array &$xml_array, array &$hash_cac
  *
  * @param int   $graph_template_id The Template the item belongs to
  * @param array $item              The graph_templates_item row of the orphaned item
- *
- * @return void
  */
 function import_remove_orphan_graph_item(int $graph_template_id, array $item) : void {
 	db_execute_prepared('DELETE FROM graph_templates_item
@@ -3163,11 +3161,11 @@ function parse_xml_hash(string $hash) : mixed {
 		}
 	} else {
 		// bad snmp port hashes
-		if ($hash == '5240353b8f7f259acaf30e6229bc14e7') {
+		if ($hash === '5240353b8f7f259acaf30e6229bc14e7') {
 			return false;
 		}
 
-		if ($hash == 'd94caa7cc3733bd95ee00a3917fdcbb5') {
+		if ($hash === 'd94caa7cc3733bd95ee00a3917fdcbb5') {
 			return false;
 		}
 

@@ -1957,7 +1957,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 function png2jpeg(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also
@@ -1998,7 +1998,7 @@ function png2jpeg(string $png_data) : string {
 function png2gif(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also
