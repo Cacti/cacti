@@ -14236,6 +14236,25 @@ msgid "Report Title"
 msgstr "Kichwa cha Ripoti"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Kichwa cha Ripoti"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Ripoti"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Saa"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Ripoti Imezimwa - Hakuna Mmiliki"
 
