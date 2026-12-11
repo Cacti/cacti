@@ -724,7 +724,7 @@ label {
 	display: block;
 	padding: 2px 15px 2px 15px;
 	font-size: 14px;
-	font-weight: light;
+	font-weight: normal;
 	color: var(--dp-text);
 	text-decoration: none;
 }
@@ -754,7 +754,7 @@ label {
 	display: block;
 	padding: 2px 15px 2px 15px;
 	font-size: 14px;
-	font-weight: light;
+	font-weight: normal;
 	color: var(--dp-text);
 	text-decoration: none;
 }
@@ -1089,7 +1089,6 @@ label {
 /* Graph action icons: hidden until the row is hovered (ported from the dark theme) */
 .graphDrillDown {
 	vertical-align: top;
-	align-self: left;
 	z-index: 4;
 	padding: 3px;
 	height: 100%;
