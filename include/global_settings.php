@@ -2337,9 +2337,15 @@ $settings = array(
 			'array' => $dsstats_max_memory
 		),
 		'rrdcheck_hq_header' => array(
-			'friendly_name' => __('RRDfile Check'),
+			'friendly_name' => __('RRDfile Checking and Repair'),
 			'collapsible' => 'true',
 			'method' => 'spacer',
+		),
+		'rrd_add_missing_ds' => array(
+			'friendly_name' => __('Add Missing Data Sources'),
+			'description' => __('When an RRDfile update fails because the RRDfile does not contain a Data Source that its Data Template defines, add the missing Data Source to the RRDfile with \'rrdtool tune\' and retry the update.  Each Data Source added is logged as a WARNING.  When disabled, the update failure is logged and the RRDfile is left unchanged.  Requires RRDtool 1.5 or later.'),
+			'method' => 'checkbox',
+			'default' => ''
 		),
 		'rrdcheck_enable' => array(
 			'friendly_name' => __('Enable RRDfile Check'),

@@ -3306,7 +3306,7 @@ function boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_update_te
 
 			cacti_log("update $rrd_path $update_options --template $rrd_update_template $rrd_update_values", true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE : POLLER_VERBOSITY_HIGH));
 
-			$result = rrdtool_execute("update $rrd_path $update_options --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'BOOST');
+			$command = "update $rrd_path $update_options --template $rrd_update_template $rrd_update_values";
 		} else {
 			if (cacti_has_control_chars($rrd_update_values)) {
 				cacti_log("ERROR: Invalid RRD update value set for local_data_id: $local_data_id.", false, 'BOOST');
@@ -3316,12 +3316,16 @@ function boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_update_te
 
 			cacti_log("update $rrd_path $update_options $rrd_update_values", true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE : POLLER_VERBOSITY_HIGH));
 
-			$result = rrdtool_execute("update $rrd_path $update_options $rrd_update_values", false, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'BOOST');
+			$command = "update $rrd_path $update_options $rrd_update_values";
 		}
 
-		if (!is_string($result) ||
-			preg_match('/(?:^|\n)OK(?: |\r?\n|$)/', $result) !== 1 ||
-			preg_match('/(?:^|\b)(?:ERROR|Error)(?::|\b)/', trim($result))) {
+		$result = rrdtool_execute($command, false, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'BOOST');
+
+		if (!rrdtool_response_ok($result) && rrdtool_add_missing_ds($local_data_id, $rrd_path, $rrd_update_template, $result, 'BOOST')) {
+			$result = rrdtool_execute($command, false, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'BOOST');
+		}
+
+		if (!rrdtool_response_ok($result)) {
 			return is_string($result) && $result !== '' ? $result : 'ERROR: RRDtool did not acknowledge the update';
 		}
 

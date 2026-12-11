@@ -412,6 +412,7 @@ Cacti CHANGELOG
 -feature#9486: Add ss_upsd.php functions for the apcupsd Load (Watts), Environment, Power Status and threshold graph templates
 -feature#9499: Add the MikroTik Wireless APs, Storage and Health Sensors script server data queries, and return U for a wireless registration field the device does not report
 -feature#9505: Add the Emerald theme, styled after the colors and fonts of www.cacti.net, with a cactus Console glyph
+-feature#9506: Optionally add Data Sources that an RRDfile is missing with 'rrdtool tune' and retry the update, logging each one as a WARNING
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting

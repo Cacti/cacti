@@ -3769,7 +3769,7 @@ function cacti_rrdtool_valid_bound($value) {
  * @return bool True when valid for RRDtool DS syntax.
  */
 function cacti_rrdtool_valid_ds_name($name) {
-	return is_string($name) && preg_match('/^[a-zA-Z0-9_-]{1,19}$/', $name) === 1;
+	return is_string($name) && preg_match('/^[a-zA-Z0-9_-]{1,19}\z/', $name) === 1;
 }
 
 /**
