@@ -5234,7 +5234,6 @@ function automation_tree_rule_create_tree(array $tree_data, array $branch_data) 
 						[$parent, $branch['title']]);
 
 					if (empty($branch_id)) {
-						$save = [];
 						$save = $branch;
 
 						// what we know from the imported object
