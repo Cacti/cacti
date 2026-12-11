@@ -43,7 +43,7 @@ function set_request_var($name, $value): void {
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
-function die_html_input_error($name, $value) {
+function die_html_input_error($name, $value): never {
 	throw new RuntimeException('Unexpected input error for ' . $name);
 }
 

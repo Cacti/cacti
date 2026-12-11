@@ -125,7 +125,7 @@ namespace {
 	function get_selected_theme() {
 		return 'modern';
 	}
-	function html_auth_header(...$args) {
+	function html_auth_header(...$args): never {
 		exit;
 	}
 

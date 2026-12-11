@@ -49,7 +49,7 @@ function ss_response_fixture_multiline() {
 	return "a:1\nb:2";
 }
 
-function ss_response_fixture_echo_throws() {
+function ss_response_fixture_echo_throws(): never {
 	print 'partial output';
 	ob_start();
 	print 'nested buffer left open';

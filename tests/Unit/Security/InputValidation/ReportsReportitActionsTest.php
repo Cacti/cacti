@@ -44,7 +44,7 @@ namespace CactiReportsReportitReview {
 	function is_reports_admin() {
 		return $GLOBALS['reportit_admin'];
 	}
-	function header($header, $replace = true, $response_code = 0) {
+	function header($header, $replace = true, $response_code = 0): never {
 		throw new \RuntimeException('redirect');
 	}
 	function cacti_validate_sort_column(string $column, array $allowed, string $default = '') : string {

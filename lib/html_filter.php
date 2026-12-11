@@ -1897,7 +1897,7 @@ function filter_layouts_unpublish(int $id, int $user_id) : bool {
  *
  * @return never
  */
-function filter_layouts_json(array $data) {
+function filter_layouts_json(array $data): never {
 	header('Content-type: application/json');
 
 	print json_encode($data);

@@ -159,7 +159,7 @@ function draw_navigation_text() {
 	return '';
 }
 // The probe only needs the tree pane up to its inline script; stop there.
-function html_spikekill_js() {
+function html_spikekill_js(): never {
 	throw new RocStop();
 }
 final class RocStop extends \Exception {

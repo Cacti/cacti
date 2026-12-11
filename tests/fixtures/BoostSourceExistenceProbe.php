@@ -24,7 +24,7 @@ function cacti_rrdtool_valid_path(...$args) {
 }
 function cacti_log(...$args): void {
 }
-function boost_rrdtool_function_create(...$args) {
+function boost_rrdtool_function_create(...$args): never {
 	throw new RuntimeException('Unverified or deleted data source must not create an RRD.');
 }
 probe_load($root . '/lib/boost.php','boost_rrdtool_function_update');
