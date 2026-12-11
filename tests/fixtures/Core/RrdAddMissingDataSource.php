@@ -112,7 +112,7 @@ function boost_debug(string $message) : void {
 
 function db_fetch_row_prepared(string $sql, array $params = []) : array {
 	if (str_contains($sql, 'FROM data_local')) {
-		return ['host_id' => 3, 'snmp_query_id' => 4, 'snmp_index' => '5'];
+		return $GLOBALS['fixture_no_data_local'] ? [] : ['host_id' => 3, 'snmp_query_id' => 4, 'snmp_index' => '5'];
 	}
 
 	return $GLOBALS['fixture_ds_rows'][$params[1] ?? ''] ?? [];
@@ -151,6 +151,7 @@ $GLOBALS['fixture_ds_rows'] = [
 	'counter' => ['data_source_type_id' => 2, 'rrd_heartbeat' => 300, 'rrd_minimum' => '10', 'rrd_maximum' => '5'],
 	'badtype' => ['data_source_type_id' => 99, 'rrd_heartbeat' => 300, 'rrd_minimum' => '0', 'rrd_maximum' => 'U'],
 ];
+$GLOBALS['fixture_no_data_local']   = false;
 $GLOBALS['fixture_read_only']       = [];
 $GLOBALS['fixture_rrdtool_version'] = '1.7.2';
 
@@ -218,5 +219,8 @@ check(rrdtool_missing_ds_spec(7, 'gauge') === 'DS:gauge:GAUGE:300:10:U', 'a GAUG
 check(rrdtool_missing_ds_spec(7, 'counter') === 'DS:counter:COUNTER:300:10:11', 'a COUNTER maximum below its minimum becomes minimum plus one');
 check(rrdtool_missing_ds_spec(7, 'badtype') === false, 'an unknown Data Source type is not used');
 check(rrdtool_missing_ds_spec(7, 'nothing') === false, 'a Data Source Cacti does not define has no definition');
+
+$GLOBALS['fixture_no_data_local'] = true;
+check(rrdtool_missing_ds_spec(8, 'field') === 'DS:field:DERIVE:600:0:5000', 'a data query field maximum is resolved without a data_local row');
 
 print json_encode(['passed' => 'rrd-add-missing-data-source'], JSON_THROW_ON_ERROR) . "\n";
