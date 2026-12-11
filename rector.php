@@ -8,9 +8,15 @@ use Rector\CodeQuality\Rector\Equal\UseIdenticalOverEqualWithSameTypeRector;
 use Rector\CodeQuality\Rector\FunctionLike\SimplifyUselessVariableRector;
 use Rector\CodingStyle\Rector\FuncCall\FunctionFirstClassCallableRector;
 use Rector\Config\RectorConfig;
+use Rector\DeadCode\Rector\Assign\RemoveDoubleAssignRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector;
+use Rector\DeadCode\Rector\Cast\RecastingRemovalRector;
+use Rector\DeadCode\Rector\Closure\RemoveUnusedClosureVariableUseRector;
+use Rector\DeadCode\Rector\Concat\RemoveConcatAutocastRector;
 use Rector\DeadCode\Rector\Foreach_\RemoveUnusedForeachKeyRector;
+use Rector\DeadCode\Rector\If_\RemoveOverriddenAssignBeforeIfElseRector;
+use Rector\DeadCode\Rector\Return_\RemoveDeadConditionAboveReturnRector;
 use Rector\DeadCode\Rector\Ternary\RemoveUselessTernaryRector;
 use Rector\Php54\Rector\Array_\LongArrayToShortArrayRector;
 use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
@@ -38,6 +44,12 @@ return RectorConfig::configure()
 		AddClosureNeverReturnTypeRector::class,
 		ClosureReturnTypeRector::class,
 		FunctionFirstClassCallableRector::class,
+		RecastingRemovalRector::class,
+		RemoveConcatAutocastRector::class,
+		RemoveDeadConditionAboveReturnRector::class,
+		RemoveDoubleAssignRector::class,
+		RemoveOverriddenAssignBeforeIfElseRector::class,
+		RemoveUnusedClosureVariableUseRector::class,
 		RemoveUnusedForeachKeyRector::class,
 		RemoveUselessParamTagRector::class,
 		RemoveUselessReturnTagRector::class,
