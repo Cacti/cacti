@@ -117,6 +117,9 @@ run_php_probe tests/fixtures/Core/SpikekillMutationMatrix.php '^(lib/spikekill\.
 run_php_probe tests/fixtures/Core/RemoveSpikesHelp.php '^(cli/removespikes\.php|tests/fixtures/Core/RemoveSpikesHelp\.php)$'
 run_php_probe tests/fixtures/Core/AddDataQueryHelp.php '^(cli/add_data_query\.php|tests/fixtures/Core/AddDataQueryHelp\.php)$'
 run_php_probe tests/fixtures/Core/SpikekillRequestGate.php '^(spikekill\.php|tests/fixtures/Core/SpikekillRequestGate\.php)'
+run_php_probe tests/fixtures/Core/CollectorDuplicateChecks.php '^(pollers\.php|lib/(functions|ping)\.php|tests/fixtures/Core/CollectorDuplicateChecks(Runtime)?\.php)$'
+run_php_probe tests/fixtures/Core/PingZonedAddress.php '^(lib/ping\.php|tests/fixtures/Core/PingZonedAddress\.php)$'
+run_php_probe tests/fixtures/Core/PingSocketFamily.php '^(lib/ping\.php|tests/fixtures/Core/PingSocketFamily\.php)$'
 
 output_encoding_files='^((graphs_new|package_import|poller_automation|settings|templates_import)\.php|lib/(clog_webapi|dsdebug|html_filter)\.php|tests/fixtures/Core/OutputEncodingPaths\.php)$'
 run_php_probe tests/fixtures/Core/OutputEncodingPaths.php "$output_encoding_files"
@@ -131,6 +134,8 @@ run_php_probe tests/fixtures/Core/Rrd/FallbackSourceIdentity.php '^(lib/rrd\.php
 run_php_probe tests/fixtures/Core/Rrd/TickFraction.php '^(lib/(rrd|rrd_graph_item)\.php|tests/fixtures/Core/Rrd/TickFraction\.php)'
 
 run_php_probe tests/fixtures/Core/Rrd/AggregateCdefDefs.php '^(lib/rrd\.php|tests/fixtures/Core/Rrd/AggregateCdefDefs\.php)'
+
+run_php_probe tests/fixtures/Core/Poller/KilledProcessDbConnection.php '^(lib/poller\.php|poller_commands\.php|install/upgrades/1_3_0\.php|tests/fixtures/Core/Poller/KilledProcessDbConnection\.php)'
 
 run_php_probe tests/fixtures/SnmpAgentGlobalSettingsCoverage.php '^(lib/snmpagent\.php|tests/fixtures/SnmpAgentGlobalSettingsCoverage\.php)'
 
@@ -223,6 +228,7 @@ run_php_probe tests/fixtures/Core/DataInputCommand.php '^(data_input\.php|lib/(f
 run_php_probe tests/fixtures/Core/AutomationImportFields.php '^(lib/api_automation\.php|tests/fixtures/Core/AutomationImportFields\.php)'
 run_php_probe tests/fixtures/Core/AuthHardeningMatrix.php '^(auth_2fa\.php|lib/auth\.php|lib/Auth/(LocalAuthLoginProvider|SamlLoginProvider)\.php|tests/fixtures/(Core/AuthHardeningMatrix|AuthProviderHardeningProbe|AuthSecondFactorBootstrap|AuthSecondFactorProbe)\.php)'
 run_php_probe tests/fixtures/Core/FilterActionCoverage.php '^(lib/html_filter\.php|tests/fixtures/Core/FilterActionCoverage\.php)'
+run_php_probe tests/fixtures/Core/FormTargetCoverage.php '^((graphs|links)\.php|lib/(html_filter|html_form)\.php|tests/fixtures/Core/FormTargetCoverage\.php)'
 run_php_probe tests/fixtures/Core/PollerHardening.php '^(poller(_commands)?\.php|tests/fixtures/Core/PollerHardening\.php)'
 run_php_probe tests/Unit/fixtures/document_direction_probe.php '^(include/global_languages\.php|include/top_general_header\.php|lib/auth\.php|tests/Unit/fixtures/(document_direction_probe|i18n_probe_bootstrap)\.php)'
 
