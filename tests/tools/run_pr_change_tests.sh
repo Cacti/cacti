@@ -293,6 +293,10 @@ mkdir -p "$library_coverage"
 CACTI_LIBRARY_NATIVE_COVERAGE="$library_coverage" bash tests/tools/run_library_regressions.sh
 php_coverage+=("$library_coverage"/*.json)
 
+if [[ -f tests/fixtures/Core/QueueMaintenanceSettings.php ]]; then
+	run_probe QueueMaintenanceSettings.php queue-maintenance-settings
+fi
+
 if [[ -f tests/fixtures/Core/ScriptServerRequestLoop.php ]]; then
 	for mode in work standalone; do
 		run_probe ScriptServerRequestLoop.php "script-server-loop-$mode" "$mode"
@@ -306,6 +310,15 @@ data_query_files='^(lib/(api_device|data_query|poller)\.php|poller_commands\.php
 if [[ -f tests/tools/run_data_query_coverage.sh ]] && git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD | grep -Eq "$data_query_files"; then
 	CACTI_TEST_PHP="$php_binary" bash tests/tools/run_data_query_coverage.sh "$coverage_dir/data-query"
 	php_coverage+=("$coverage_dir"/data-query/*.json)
+fi
+
+# The queue suites need two disposable databases on the same MariaDB server,
+# and the queue CLIs run as child processes; every process writes request
+# coverage, including the CLI children.
+queue_files='^(lib/api_queue\.php|cli/queue_(admin|worker)\.php|phpunit\.queue\.xml|tests/(e2e/queue/|integration/(QueueDatabaseTransportIntegrationTest\.php|fixtures/queue_)|Unit/Core/Queue/|tools/run_queue_coverage\.sh))'
+if [[ -f tests/tools/run_queue_coverage.sh ]] && git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD | grep -Eq "$queue_files"; then
+	CACTI_TEST_PHP="$php_binary" bash tests/tools/run_queue_coverage.sh "$coverage_dir/queue"
+	php_coverage+=("$coverage_dir"/queue/*.json)
 fi
 
 # Library code is exercised by Pest and the Docker request probes. Reuse the

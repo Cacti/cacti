@@ -1,0 +1,121 @@
+name: Queue API Coverage
+
+on:
+  push:
+    branches: [develop]
+    paths: &queue-paths
+      - '.github/workflows/queue-api-coverage.yml'
+      - 'cacti.sql'
+      - 'cli/queue_admin.php'
+      - 'cli/queue_worker.php'
+      - 'install/upgrades/1_3_0.php'
+      - 'lib/api_queue.php'
+      - 'phpunit.queue.xml'
+      - 'service/cacti-queue@.service'
+      - 'tests/Unit/Core/Queue/QueueApiTest.php'
+      - 'tests/Unit/Core/Queue/QueueServiceUnitTest.php'
+      - 'tests/integration/QueueDatabaseTransportIntegrationTest.php'
+      - 'tests/integration/fixtures/queue_worker_process.php'
+      - 'tests/integration/fixtures/queue_row_writer.php'
+      - 'tests/integration/fixtures/queue_reaper_process.php'
+      - 'tests/e2e/queue/**'
+  pull_request:
+    branches: [develop]
+    paths: *queue-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: queue-api-coverage-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+
+jobs:
+  coverage:
+    name: Queue API 100% coverage / ${{ matrix.database }}
+    runs-on: ubuntu-24.04
+    # The MariaDB leg also runs the serial mutation step (about 11 to 15 minutes locally).
+    timeout-minutes: 80
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        database: ['mariadb:10.11', 'mysql:8.4']
+        include:
+          - database: 'mariadb:10.11'
+            digest: '7db29378d4fdab73f8123bbc2b48905c90d1a4b00cf848b028f1e81e623257f2'
+          - database: 'mysql:8.4'
+            digest: '6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242'
+
+    services:
+      database:
+        # Copied by ci-images.yml; services pull before any step can set a mirror.
+        image: ghcr.io/cacti/ci-images/${{ matrix.database }}@sha256:${{ matrix.digest }}
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MYSQL_DATABASE: cacti_queue_test
+          MYSQL_ROOT_PASSWORD: fixture-password
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pfixture-password"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
+        with:
+          php-version: '8.3'
+          coverage: xdebug
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          tools: composer:v2
+
+      - name: Install locked dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Enforce line coverage
+        env:
+          CACTI_QUEUE_TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=cacti_queue_test
+          CACTI_QUEUE_TEST_PASSWORD: fixture-password
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration=phpunit.queue.xml \
+            --coverage \
+            --coverage-text \
+            --min=100
+
+      # Serial on purpose: the integration tests share one database, and a
+      # parallel run reported mutants as killed that a serial run shows alive.
+      - name: Enforce mutation score
+        if: matrix.database == 'mariadb:10.11'
+        timeout-minutes: 60
+        env:
+          CACTI_QUEUE_TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=cacti_queue_test
+          CACTI_QUEUE_TEST_PASSWORD: fixture-password
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration=phpunit.queue.xml \
+            --mutate \
+            --everything \
+            --path=lib/api_queue.php \
+            --covered-only \
+            --no-cache \
+            --min=100
