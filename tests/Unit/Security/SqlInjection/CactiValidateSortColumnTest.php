@@ -121,15 +121,3 @@ it('cacti_validate_sort_column: falls back to the first entry of a keyed allowli
 	expect(cacti_validate_sort_column('bad', [3 => 'name', 4 => 'id']))
 		->toBe('name');
 });
-
-it('reports_sort_column: accepts only the sortable list headers', function () {
-	expect(reports_sort_column('full_name'))->toBe('full_name')
-		->and(reports_sort_column('enabled'))->toBe('enabled')
-		->and(reports_sort_column('last_runtime'))->toBe('last_runtime')
-		->and(reports_sort_column('ua.password'))->toBe('name')
-		->and(reports_sort_column('ua.full_name'))->toBe('name')
-		->and(reports_sort_column('report.name'))->toBe('name')
-		->and(reports_sort_column('nosort'))->toBe('name')
-		->and(reports_sort_column(['name']))->toBe('name')
-		->and(reports_sort_column(null))->toBe('name');
-});

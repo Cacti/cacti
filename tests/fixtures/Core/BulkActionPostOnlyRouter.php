@@ -160,6 +160,14 @@ function db_table_exists(string $table) : bool {
 	return false;
 }
 
+function reports_reportit_available() : bool {
+	return false;
+}
+
+function reports_page_actions() : array {
+	return [];
+}
+
 function is_reports_admin() : bool {
 	return true;
 }

@@ -64,6 +64,10 @@ if (!defined('CACTI_PATH_BASE')) {
 	define('CACTI_PATH_BASE', $root);
 }
 
+if (!defined('CACTI_SERVER_OS')) {
+	define('CACTI_SERVER_OS', 'unix');
+}
+
 $GLOBALS['e2e_proxy_pdo']      = $pdo;
 $GLOBALS['e2e_proxy_commands'] = [];
 $GLOBALS['e2e_proxy_logs']     = [];

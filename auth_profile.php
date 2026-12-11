@@ -383,7 +383,7 @@ function form_save() : void {
 	}
 
 	// Save the users graph settings if they have permission
-	if (is_view_allowed('graph_settings') == true && $currentTab == 'general') {
+	if (is_view_allowed('graph_settings') == true && $currentTab === 'general') {
 		save_user_settings($_SESSION[SESS_USER_ID]);
 	} elseif ($currentTab !== '') {
 		api_plugin_hook('auth_profile_save');
@@ -420,7 +420,7 @@ function settings() : bool {
 
 	$referer = validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'graph_view.php');
 
-	if (strpos($referer, 'auth_profile.php') === false) {
+	if (!str_contains($referer, 'auth_profile.php')) {
 		$timespan_sel_pos = strpos($referer, '&predefined_timespan');
 
 		if ($timespan_sel_pos !== false) {

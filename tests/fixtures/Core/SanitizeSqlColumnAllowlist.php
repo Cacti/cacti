@@ -12,8 +12,7 @@ if (PHP_SAPI !== 'cli') {
 /*
  * Run the optional allowlist of the real sanitize_sql_column(), loaded
  * unchanged from lib/functions.php, so the changed-line gates see its branch
- * executed. The reports list resolves its sort through reports_sort_column(),
- * which tests/fixtures/Core/ReportsListSortCoverage.php drives.
+ * executed.
  */
 
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';

@@ -90,6 +90,12 @@ foreach (['get_item', 'move_item_up', 'move_item_down'] as $function) {
 function db_table_exists($name) {
 	return false;
 }
+function reports_reportit_available() {
+	return false;
+}
+function reports_reportit_access() {
+	return '';
+}
 function is_reports_admin() {
 	return $GLOBALS['reports_admin'];
 }

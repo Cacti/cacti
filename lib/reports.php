@@ -74,26 +74,6 @@ function reports_owner_authorized(mixed $owner_id) : bool {
 }
 
 /**
- * Resolves the requested Reports list sort column against the sortable list
- * columns.
- *
- * The list query joins user_auth, so only the sortable header keys of
- * reports() are accepted. Every key is an unqualified alias from the select
- * list, which MySQL also requires for ORDER BY in the combined reports/reportit
- * UNION. The query runs before reports() builds its header, so the keys are
- * listed here; the reports list fixture checks them against the header.
- *
- * @param mixed $column The requested sort column.
- *
- * @return string A sortable header key, or 'name' when the request is not one.
- */
-function reports_sort_column(mixed $column) : string {
-	$allowed = ['name', 'type', 'full_name', 'sched_type', 'enabled', 'next_start', 'last_started', 'run_limit', 'last_runtime'];
-
-	return cacti_validate_sort_column(is_string($column) ? $column : '', $allowed, 'name');
-}
-
-/**
  * duplicate_reports - duplicates a report and all items
  *
  * @param int    $_id    Id of the report
@@ -1409,7 +1389,7 @@ function reports_expand_device(array &$report, array $item, int $device_id, int 
 
 		if (cacti_sizeof($outgraphs)) {
 			// let's sort the graphs naturally
-			usort($outgraphs, 'necturally_sort_graphs');
+			usort($outgraphs, necturally_sort_graphs(...));
 
 			// start graph display
 			if ($title != '') {
@@ -1719,7 +1699,7 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 
 							if (cacti_sizeof($outgraphs)) {
 								// let's sort the graphs naturally
-								usort($outgraphs, 'necturally_sort_graphs');
+								usort($outgraphs, necturally_sort_graphs(...));
 
 								// start graph display
 								if ($title != '') {
@@ -1820,7 +1800,7 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 									}
 
 									// let's sort the graphs naturally
-									usort($graphs, 'necturally_sort_graphs');
+									usort($graphs, necturally_sort_graphs(...));
 
 									foreach ($graphs as $graph) {
 										$snmp_index_to_graph[$graph['snmp_index']][$graph['local_graph_id']] = $graph['title_cache'];
@@ -2000,7 +1980,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 function png2jpeg(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also
@@ -2041,7 +2021,7 @@ function png2jpeg(string $png_data) : string {
 function png2gif(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also

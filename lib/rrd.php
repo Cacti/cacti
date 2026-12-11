@@ -870,7 +870,7 @@ function rrdtool_build_command(array $command) : string|false {
 		}
 	}
 
-	return $operation . ($command === [] ? '' : ' ' . implode(' ', array_map('cacti_escapeshellarg', $command)));
+	return $operation . ($command === [] ? '' : ' ' . implode(' ', array_map(cacti_escapeshellarg(...), $command)));
 }
 
 /**
@@ -1441,7 +1441,7 @@ function rrdtool_function_interface_speed(array $data_local) : string {
  * @return bool True when the path is safe to use.
  */
 function rrd_check_path(string $path, ?string $rra_base = null) : bool {
-	if ($path === '' || strpos($path, "\0") !== false) {
+	if ($path === '' || str_contains($path, "\0")) {
 		return false;
 	}
 
@@ -1450,9 +1450,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 		return false;
 	}
 
-	if ($rra_base === null) {
-		$rra_base = defined('CACTI_PATH_RRA') ? (string) CACTI_PATH_RRA : '';
-	}
+	$rra_base ??= defined('CACTI_PATH_RRA') ? (string) CACTI_PATH_RRA : '';
 
 	// When the RRA base cannot be resolved (e.g. remote/proxy storage), the
 	// syntactic traversal/NUL checks above are all that apply.
@@ -1489,7 +1487,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 
 			if ($parent === $dir) {
 				// reached the root without an existing ancestor
-				$real = (strpos($path, DIRECTORY_SEPARATOR) === 0) ? $path : false;
+				$real = (str_starts_with($path, DIRECTORY_SEPARATOR)) ? $path : false;
 
 				break;
 			}
@@ -1504,7 +1502,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 
 	$base = rtrim($base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
 
-	return strncmp($real . DIRECTORY_SEPARATOR, $base, strlen($base)) === 0;
+	return str_starts_with($real . DIRECTORY_SEPARATOR, $base);
 }
 
 function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $rrdtool_pipe = null) : mixed {
@@ -1934,9 +1932,7 @@ function rrdtool_parse_fetch_output(string $output, int $normalized_end_time, bo
 			continue;
 		}
 
-		if (!isset($fetch_array['timestamp']['start_time'])) {
-			$fetch_array['timestamp']['start_time'] = $timestamp;
-		}
+		$fetch_array['timestamp']['start_time'] ??= $timestamp;
 
 		foreach ($data as $index => $number) {
 			if (cacti_strtolower($number) == 'nan' || cacti_strtolower($number) == '-nan') {
@@ -2263,7 +2259,7 @@ function rrd_function_process_graph_options(int $graph_start, int $graph_end, ar
 				break;
 			case 'right_axis_label':
 				if (!empty($value)) {
-					$graph_opts .= '--right-axis-label ' . cacti_escapeshellarg($value) . RRD_NL;
+					$graph_opts .= '--right-axis-label=' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
@@ -2361,7 +2357,7 @@ function rrd_function_process_graph_options(int $graph_start, int $graph_end, ar
 	$watermark = str_replace("'", '"', read_config_option('graph_watermark'));
 
 	if ($watermark != '') {
-		$graph_opts .= '--watermark ' . cacti_escapeshellarg($watermark) . RRD_NL;
+		$graph_opts .= '--watermark=' . cacti_escapeshellarg($watermark) . RRD_NL;
 	}
 
 	// if the user desires to hide RRDtools warker, set it
@@ -4217,6 +4213,8 @@ function rrdtool_set_font(string $type, string $no_legend = '', array $themefont
 }
 
 function rrdtool_function_set_font(string $type, string $no_legend, array $themefonts) : string {
+	global $config;
+
 	if (read_config_option('font_method') == 0) {
 		if (read_user_setting('custom_fonts') == 'on') {
 			$font = read_user_setting($type . '_font');
@@ -4230,6 +4228,15 @@ function rrdtool_function_set_font(string $type, string $no_legend, array $theme
 		$size = $themefonts[$type]['size'];
 	} else {
 		return '';
+	}
+
+	/* font files live on the Cacti server, not on the RRDtool Proxy Server, which also rejects
+	 * file paths in options; keep the size and let the proxy use its default font. Graphs that
+	 * render locally through the local_storage override keep their font */
+	$proxy_storage = read_config_option('storage_location') && !(isset($config['local_storage']) && $config['local_storage'] === true);
+
+	if ($font != '' && $proxy_storage && preg_match('~[/\\\\]~', $font)) {
+		$font = '';
 	}
 
 	if ($font != '') {
@@ -4680,7 +4687,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 			WHERE dtd.local_data_id = ?',
 			[$data_source_id]);
 
-		$file_ds_before = isset($info['ds']) ? $info['ds'] : [];
+		$file_ds_before = $info['ds'] ?? [];
 
 		if (isset($cacti_info['ds']) && isset($info['ds'])) {
 			foreach ($cacti_info['ds'] as $data_source_name => $data_source) {
@@ -4746,7 +4753,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 			}
 		}
 
-		rrdtool_cacti_compare_ds($diff, $info['filename'], isset($cacti_info['ds']) ? $cacti_info['ds'] : [], $file_ds_before);
+		rrdtool_cacti_compare_ds($diff, $info['filename'], $cacti_info['ds'] ?? [], $file_ds_before);
 
 		if (isset($cacti_info['rra']) && isset($info['rra'])) {
 			$resize = true; // assume a resize operation as long as no rra duplicates are found
@@ -6247,8 +6254,8 @@ function add_business_hours(array $data, mixed &$xport_meta) : array {
 		preg_match('/(\d+)\:(\d+)/',read_config_option('business_hours_end'), $bh_end_matches);
 
 		// Convert all the responses to integers
-		$bh_start_matches = array_map('intval', $bh_start_matches);
-		$bh_end_matches   = array_map('intval', $bh_end_matches);
+		$bh_start_matches = array_map(intval(...), $bh_start_matches);
+		$bh_end_matches   = array_map(intval(...), $bh_end_matches);
 
 		$bh_start_matches[1] = $bh_start_matches[1] ?? 0;
 		$bh_start_matches[2] = $bh_start_matches[2] ?? 0;
