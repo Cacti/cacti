@@ -278,7 +278,7 @@ $database_port         = 3306;
 $database_default      = 'cacti';
 $cacti_upgrade_version = '1.3.0';
 $recorder              = tempnam(sys_get_temp_dir(), 'log-retention-php-');
-$copy_command          = '-q ' . CACTI_PATH_CLI . '/log_retention_copy.php';
+$copy_command          = '-q ' . CACTI_PATH_INSTALL . '/log_retention_copy.php';
 
 $record                = '';
 $scenario              = 0;

@@ -25,7 +25,7 @@
  * primary key, which rebuilds the whole table. Rather than make the upgrade
  * wait for that, it sets each old table aside under log_retention_old_table()
  * and creates an empty one. A registered background process,
- * cli/log_retention_copy.php, then copies back the rows still inside the
+ * install/log_retention_copy.php, then copies back the rows still inside the
  * retention window and drops the old table. poller_maintenance.php removes
  * aged rows once a day from then on.
  */
@@ -288,7 +288,7 @@ function log_retention_launch_copy() : bool {
 	// Without a configured binary, a web request would start its own SAPI, not
 	// the CLI. Maintenance, which runs from the CLI, starts the copy instead.
 	return ($configured !== '' || PHP_SAPI === 'cli')
-		&& exec_background_process(poller_php_binary($configured), ['-q', CACTI_PATH_CLI . '/log_retention_copy.php']);
+		&& exec_background_process(poller_php_binary($configured), ['-q', CACTI_PATH_INSTALL . '/log_retention_copy.php']);
 }
 
 /**

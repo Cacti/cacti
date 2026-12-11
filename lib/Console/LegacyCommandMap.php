@@ -48,7 +48,6 @@ final class LegacyCommandMap {
 		'import_template'                   => 'template:import',
 		'input_whitelist'                   => 'security:input-whitelist',
 		'install_cacti'                     => 'system:install',
-		'log_retention_copy'                => 'database:log-retention-copy',
 		'md5sum'                            => 'integrity:md5',
 		'migrate_poller'                    => 'poller:migrate',
 		'plugin_manage'                     => 'plugin:manage',

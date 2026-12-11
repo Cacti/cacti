@@ -766,7 +766,7 @@ function upgrade_boost_process_table() : void {
  * large user_log or a never pruned rrdcheck. Instead, an empty copy of each
  * table gets the key, the two are swapped in one RENAME, and the old table is
  * kept as log_retention_old_table(). The rows inside the retention window are
- * then copied back in the background by cli/log_retention_copy.php, and
+ * then copied back in the background by install/log_retention_copy.php, and
  * poller_maintenance.php starts that copy again until it is done.
  */
 function upgrade_rrdcheck_user_log_keys() : void {
