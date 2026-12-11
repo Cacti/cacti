@@ -27,7 +27,8 @@ require_once dirname(__DIR__, 4) . '/lib/auth.php';
  *
  * User 7 allows every Device, denies Graphs by default and is granted Graph
  * Template 5 only. Device 1 has a Graph of Template 5, Device 2 a Graph of
- * Template 6 and Device 3 no Graph.
+ * Template 6 and Device 3 no Graph. The last test makes user 7 a user who was
+ * never restricted: every policy Allow with no exceptions.
  */
 
 beforeEach(function () {
@@ -104,3 +105,11 @@ test('Permissive and Device Based list every Device through the Device shortcut'
 	expect(allowed_devices_for_method($method))->toBe([1, 2, 3])
 		->and(get_simple_device_perms(7))->toBeTrue();
 })->with([1, 3]);
+
+test('Restrictive and Graph Template Based list every Device, including one without a Graph, for a user who was never restricted', function (int $method) {
+	$this->conn->exec('UPDATE user_auth SET policy_graphs = 1, policy_graph_templates = 1 WHERE id = 7');
+	$this->conn->exec('DELETE FROM user_auth_perms');
+
+	expect(allowed_devices_for_method($method))->toBe([1, 2, 3])
+		->and(get_simple_device_perms(7))->toBeTrue();
+})->with([2, 4]);
