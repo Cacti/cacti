@@ -5342,6 +5342,62 @@ html[data-theme-color='dark'] .ui-dialog-buttonset .ui-button:first-child {
 	color: var(--ll-primary-fg);
 }
 
+/* button groups (device Re-Index Method, checkbox sets): one segmented control.
+   jQuery UI 1.14 gives the labels no ui-corner-* classes, so round the first and last label */
+html[data-theme-color='dark'] .ui-controlgroup-horizontal .ui-checkboxradio-label.ui-button {
+	box-sizing: border-box;
+	height: 32px;
+	min-height: 32px;
+	margin: 0 0 0 -1px;
+	padding: 0 12px;
+	border: 1px solid var(--ll-line-strong);
+	border-radius: 0;
+	background: transparent;
+	color: var(--ll-ink-2);
+	font-weight: 500;
+	line-height: 30px;
+	box-shadow: none;
+	transform: none;
+}
+
+html[data-theme-color='dark'] .ui-controlgroup-horizontal label.ui-checkboxradio-label.ui-button:first-of-type {
+	margin-left: 0;
+	border-radius: var(--ll-r) 0 0 var(--ll-r);
+}
+
+html[data-theme-color='dark'] .ui-controlgroup-horizontal label.ui-checkboxradio-label.ui-button:last-of-type {
+	border-radius: 0 var(--ll-r) var(--ll-r) 0;
+}
+
+html[data-theme-color='dark'] .ui-controlgroup-horizontal label.ui-checkboxradio-label.ui-button:first-of-type:last-of-type {
+	margin-left: 0;
+	border-radius: var(--ll-r);
+}
+
+html[data-theme-color='dark'] .ui-controlgroup-horizontal .ui-checkboxradio-label.ui-button:hover {
+	background: var(--ll-hover);
+	color: var(--ll-ink);
+}
+
+html[data-theme-color='dark'] .ui-controlgroup-horizontal .ui-checkboxradio-label.ui-button.ui-checkboxradio-checked {
+	position: relative;
+	z-index: 1;
+	border-color: rgba(255, 196, 0, 0.45);
+	background: var(--ll-select);
+	color: var(--ll-ink);
+}
+
+html[data-theme-color='dark'] .ui-controlgroup-horizontal .ui-checkboxradio-label.ui-button.ui-visual-focus {
+	position: relative;
+	z-index: 2;
+	box-shadow: 0 0 0 3px var(--ll-ring);
+}
+
+.ui-controlgroup-horizontal .ui-checkboxradio-label .ui-checkboxradio-icon,
+.ui-controlgroup-horizontal .ui-checkboxradio-label .ui-checkboxradio-icon-space {
+	display: none;
+}
+
 html[data-theme-color='dark'] .select2-container--default .select2-selection--single .select2-selection__arrow b {
 	border-top-color: var(--ll-muted);
 }
