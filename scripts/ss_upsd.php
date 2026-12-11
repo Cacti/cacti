@@ -59,6 +59,15 @@ function ss_upsd_on_battery($status) {
 	return in_array('ONBATT', explode(' ', strtoupper(trim($status))), true) ? 1 : 0;
 }
 
+/* NUT does not report time on battery, so it is 0 while the UPS is known to be on line power */
+function ss_upsd_time_on_battery($tonbatt, $on_battery) {
+	if ($tonbatt !== null) {
+		return $tonbatt;
+	}
+
+	return $on_battery === 0 ? 0 : 'U';
+}
+
 function ss_upsd($function, $host_id) {
 	$output = array();
 
@@ -185,8 +194,10 @@ function ss_upsd($function, $host_id) {
 			break;
 		case 'upsd_power_status':
 			if (cacti_sizeof($output)) {
-				return 'on_battery:' . ss_upsd_on_battery($output['ups_status']) .
-					' time_on_batt:'   . ss_upsd_check_null($output['ups_tonbatt']);
+				$on_battery = ss_upsd_on_battery($output['ups_status']);
+
+				return 'on_battery:' . $on_battery .
+					' time_on_batt:'   . ss_upsd_time_on_battery($output['ups_tonbatt'], $on_battery);
 			} else {
 				return 'on_battery:U time_on_batt:U';
 			}

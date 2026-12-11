@@ -39,6 +39,9 @@ $GLOBALS['upsd_stats'] = array(
 	)),
 	// a UPS that has reported nothing yet
 	3 => array_fill_keys($columns, null),
+	// NUT UPSes, which never report time on battery: one on line power, one on battery
+	4 => array_merge(array_fill_keys($columns, null), array('ups_status' => 'ONLINE')),
+	5 => array_merge(array_fill_keys($columns, null), array('ups_status' => 'ONBATT')),
 );
 
 function db_table_exists($table, $log = true, $db_conn = false) {
@@ -83,5 +86,7 @@ $results['on_battery'] = array(
 	ss_upsd_on_battery('ONLINE'), ss_upsd_on_battery('onbatt'), ss_upsd_on_battery('ONLINE CHARGING'),
 	ss_upsd_on_battery('COMMLOST'), ss_upsd_on_battery(' '), ss_upsd_on_battery(null)
 );
+
+$results['nut_power_status'] = array(ss_upsd('upsd_power_status', 4), ss_upsd('upsd_power_status', 5));
 
 print json_encode($results, JSON_THROW_ON_ERROR) . PHP_EOL;

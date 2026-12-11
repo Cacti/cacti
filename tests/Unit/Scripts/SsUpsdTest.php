@@ -88,3 +88,10 @@ test('load watts needs a positive rating and a non-negative load', function () {
 test('only an ONBATT status flag counts as on battery', function () {
 	expect(ss_upsd_fixture()['on_battery'])->toBe(array(0, 1, 0, 0, 'U', 'U'));
 });
+
+test('a NUT UPS without time on battery reports 0 on line power and U on battery', function () {
+	expect(ss_upsd_fixture()['nut_power_status'])->toBe(array(
+		'on_battery:0 time_on_batt:0',
+		'on_battery:1 time_on_batt:U',
+	));
+});
