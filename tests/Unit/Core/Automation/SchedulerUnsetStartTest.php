@@ -40,7 +40,7 @@ describe('scheduler start time', function () use ($repoRoot) {
 			print json_encode([
 				'stock_daily'  => api_scheduler_is_time_to_start(['id' => 1, 'sched_type' => SCHEDULE_DAILY, 'recur_every' => 1, 'start_at' => \$zero, 'next_start' => \$zero]),
 				'stock_hourly' => api_scheduler_is_time_to_start(['id' => 1, 'sched_type' => SCHEDULE_HOURLY, 'recur_every' => 1, 'start_at' => \$zero, 'next_start' => \$zero]),
-				'empty_start'  => api_scheduler_is_time_to_start(['id' => 1, 'sched_type' => SCHEDULE_DAILY, 'recur_every' => 1, 'start_at' => '', 'next_start' => \$zero]),
+				'date_only'    => api_scheduler_is_time_to_start(['id' => 1, 'sched_type' => SCHEDULE_DAILY, 'recur_every' => 1, 'start_at' => '0000-00-00', 'next_start' => \$zero]),
 				'writes'       => \$GLOBALS['updates'],
 				'real_start'   => api_scheduler_is_time_to_start(['id' => 2, 'sched_type' => SCHEDULE_DAILY, 'recur_every' => 1, 'start_at' => \$past, 'next_start' => \$past]),
 			]);
@@ -62,7 +62,7 @@ describe('scheduler start time', function () use ($repoRoot) {
 		expect(json_decode((string) $stdout, true))->toBe([
 			'stock_daily'  => false,
 			'stock_hourly' => false,
-			'empty_start'  => false,
+			'date_only'    => false,
 			'writes'       => 0,
 			'real_start'   => true,
 		]);
