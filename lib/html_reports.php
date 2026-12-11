@@ -2207,6 +2207,16 @@ function reports() {
 
 	if ($reportit) {
 		$display_text = array_slice($display_text, 0, 1, true) + array('type' => array('display' => __('Report Type'), 'align' => 'left', 'sort' => 'ASC')) + array_slice($display_text, 1, null, true);
+
+		/* each list sorts only by the columns its query has */
+		$relabel = (get_request_var('report_type') == 'reports' ? 'type' : 'cint');
+		$columns = array();
+
+		foreach ($display_text as $column => $header) {
+			$columns[$column == $relabel ? 'nosort_' . $column : $column] = $header;
+		}
+
+		$display_text = $columns;
 	}
 
 	html_header_sort_checkbox($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), false);
@@ -2417,8 +2427,10 @@ function reports_reportit_type_filter() {
  * The ReportIt reports of the Reports page, alone or with the classic
  * reports, sorted and paged.  ReportIt's reports take the classic columns: the
  * last and next run as timestamps to sort by, and no sender, recipients or
- * attachment.  Their own last and next run come along to be shown, as
- * ReportIt wrote them in PHP's time zone, which the database's may not be.
+ * attachment.  Their last and next run are TIMESTAMP columns, so
+ * UNIX_TIMESTAMP() gives the instant they hold whatever the session's time
+ * zone, comparable with the classic reports' epochs.  They come along as
+ * text too, shown as ReportIt's own pages show them.
  *
  * @param string $sql_join   The join to the report owners.
  * @param string $sql_where  The filter of the page, on the reports alias.

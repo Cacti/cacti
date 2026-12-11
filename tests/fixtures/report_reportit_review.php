@@ -48,11 +48,6 @@ function raise_message($message_id, $message = '', $level = null) {}
 function header($header, $replace = true, $response_code = 0) { throw new \RuntimeException('redirect'); }
 function cacti_authorize_resource($user_id, $id, $type) { return false; }
 function cacti_validate_sort_column($column, $allowed, $default) { return in_array($column, $allowed, true) ? $column : $default; }
-function sanitize_unserialize_selected_items($items) {
-	$items = str_starts_with((string) $items, 'a:') ? unserialize($items, array('allowed_classes' => false)) : false;
-
-	return is_array($items) ? $items : false;
-}
 function api_plugin_is_enabled($plugin) { return $GLOBALS['reportit_enabled']; }
 function db_table_exists($table) { return true; }
 function db_column_exists($table, $column) { return true; }

@@ -17,6 +17,8 @@
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__, 3) . '/fixtures/report_reportit_review.php';
 
+cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'sanitize_unserialize_selected_items', 'CactiReportReportitReview');
+
 foreach (array('reports_form_actions', 'reports_reportit_available', 'reports_reportit_authorized', 'reports_reportit_form_actions', 'reports_reportit_list') as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html_reports.php', $function, 'CactiReportReportitReview');
 }
@@ -83,7 +85,7 @@ test('actions reach ReportIt only for the reports the user may act on', function
 	$request = array(
 		'drp_action'        => $action,
 		'selected_items'    => '',
-		'selected_reportit' => serialize(array('21', '22', '0', 'x')),
+		'selected_reportit' => serialize(array('21', '22', '0')),
 		'name_format'       => '<name> (copy)',
 	);
 
@@ -101,11 +103,15 @@ test('actions reach ReportIt only for the reports the user may act on', function
 	'admin delete'         => array(true, REPORTS_DELETE, array('delete 21', 'delete 22')),
 ));
 
-test('a selection that does not unserialize to a list does nothing', function () {
-	[, $made] = reportit_review(true, array('drp_action' => REPORTS_DELETE, 'selected_items' => '', 'selected_reportit' => 'garbage'), '\CactiReportReportitReview\reports_form_actions');
+test('a selection the sanitizer rejects does nothing', function (string $selection) {
+	[, $made] = reportit_review(true, array('drp_action' => REPORTS_DELETE, 'selected_items' => '', 'selected_reportit' => $selection), '\CactiReportReportitReview\reports_form_actions');
 
 	expect($made)->toBe(array());
-});
+})->with(array(
+	'not serialized'    => array('garbage'),
+	'a non-numeric id'  => array(serialize(array('21', 'x'))),
+	'an object'         => array('a:1:{i:0;O:8:"stdClass":0:{}}'),
+));
 
 test('the combined list sorts only by columns both kinds of report have', function (array $request, string $order, int $params) {
 	[, , $sql] = reportit_review(false, $request + array('page' => 1), fn () => \CactiReportReportitReview\reports_reportit_list('LEFT JOIN user_auth ON user_auth.id = reports.user_id', 'WHERE reports.user_id = ?', array(1), 30));
