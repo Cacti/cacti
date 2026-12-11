@@ -22,6 +22,9 @@ trap 'rm -rf -- "$ini_dir"' EXIT
 } > "$ini_dir/rate-limiter-tests.ini"
 export PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR:-}:$ini_dir"
 export CACTI_RATELIMIT_COVERAGE=1
+# Line hits are all the gates read. Branch checking makes the 10,000-attempt
+# integration test take about fifteen minutes instead of under one.
+export CACTI_COVERAGE_LINES_ONLY=1
 export XDEBUG_MODE=coverage
 if [[ $# -ge 1 ]]; then
 	mkdir -p "$1"
