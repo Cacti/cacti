@@ -30,7 +30,9 @@ require_once dirname(__DIR__, 3) . '/scripts/ss_upsd.php';
  * of the apcupsd plugin tables, restoring the prior session afterwards.
  *
  * Host 1 is a Back-UPS on line power, host 2 a UPS on battery with an
- * environmental probe, and host 3 a UPS that reported nothing yet.
+ * environmental probe, host 3 a UPS that reported nothing yet, and hosts 4
+ * and 5 NUT UPSes, which never report time on battery, on line power and on
+ * battery.
  *
  * @param callable $body The test body
  */
@@ -49,11 +51,13 @@ function upsd_script_database(callable $body): void {
 		ups_min_line_voltage REAL, ups_output_voltage REAL, ups_line_frequency REAL, ups_internal_temp REAL, ups_cumonbatt INTEGER,
 		ups_numxfers INTEGER)');
 
-	$conn->exec('INSERT INTO apcupsd_ups VALUES (11, 1), (12, 2), (13, 3)');
+	$conn->exec('INSERT INTO apcupsd_ups VALUES (11, 1), (12, 2), (13, 3), (14, 4), (15, 5)');
 	$conn->exec("INSERT INTO apcupsd_ups_stats VALUES
 		(11, 'ONLINE', 20, 900, NULL, NULL, 0, 100, 5, 33.7, 3, 27.3, 24, 139, 122, 88, 120, 124, 118, 121, 60, 31, 9, 1),
 		(12, 'ONBATT LOWBATT', 50, 1500, 24.5, 41, 95, 40, 5, 4.2, 3, 23.1, 24, 136, 0, 96, 230, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
-		(13, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)");
+		(13, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+		(14, 'ONLINE', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+		(15, 'ONBATT', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)");
 
 	$database_sessions[$session] = $conn;
 
@@ -167,4 +171,11 @@ test('only an ONBATT status flag counts as on battery', function () {
 		->and(ss_upsd_on_battery('COMMLOST'))->toBe(0)
 		->and(ss_upsd_on_battery(' '))->toBe('U')
 		->and(ss_upsd_on_battery(null))->toBe('U');
+});
+
+test('a NUT UPS without time on battery reports 0 on line power and U on battery', function () {
+	upsd_script_database(function () {
+		expect(ss_upsd('upsd_power_status', 4))->toBe('on_battery:0 time_on_batt:0')
+			->and(ss_upsd('upsd_power_status', 5))->toBe('on_battery:1 time_on_batt:U');
+	});
 });

@@ -81,6 +81,23 @@ function ss_upsd_on_battery($status) {
 }
 
 /**
+ * The time on battery for the script output. NUT does not report it, so it is
+ * 0 while the UPS is known to be on line power.
+ *
+ * @param mixed      $tonbatt    The apcupsd_ups_stats time on battery in seconds
+ * @param int|string $on_battery The ss_upsd_on_battery() result
+ *
+ * @return mixed The seconds on battery, 0 on line power, or 'U' when unknown
+ */
+function ss_upsd_time_on_battery($tonbatt, $on_battery) {
+	if ($tonbatt !== null) {
+		return $tonbatt;
+	}
+
+	return $on_battery === 0 ? 0 : 'U';
+}
+
+/**
  * Return the values for one apcupsd graph template.
  *
  * @param string     $function The upsd_* metric group to return
@@ -214,8 +231,10 @@ function ss_upsd($function, $host_id) {
 
 		case 'upsd_power_status':
 			if (cacti_sizeof($output)) {
-				return 'on_battery:' . ss_upsd_on_battery($output['ups_status']) .
-					' time_on_batt:' . ss_upsd_check_null($output['ups_tonbatt']);
+				$on_battery = ss_upsd_on_battery($output['ups_status']);
+
+				return 'on_battery:' . $on_battery .
+					' time_on_batt:' . ss_upsd_time_on_battery($output['ups_tonbatt'], $on_battery);
 			} else {
 				return 'on_battery:U time_on_batt:U';
 			}
