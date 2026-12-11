@@ -91,7 +91,7 @@ function ss_upsd_on_battery($status) {
 function ss_upsd($function, $host_id) {
 	$output = [];
 
-	/* the tables only exist when the apcupsd plugin is installed; no row cache, it would go stale in the script server */
+	// the tables only exist when the apcupsd plugin is installed; no row cache, it would go stale in the script server
 	if (db_table_exists('apcupsd_ups', false) && db_table_exists('apcupsd_ups_stats', false)) {
 		$ups_id = db_fetch_cell_prepared('SELECT id
 			FROM apcupsd_ups
@@ -113,21 +113,21 @@ function ss_upsd($function, $host_id) {
 	switch ($function) {
 		case 'upsd_voltages':
 			if (cacti_sizeof($output)) {
-				return 'high_transfer:' . ss_upsd_check_null($output['ups_hitrans'])       .
-					' line_volts:'      . ss_upsd_check_null($output['ups_line_voltage'])     .
-					' low_transfer:'    . ss_upsd_check_null($output['ups_lowtrans'])         .
-					' max_line_volts:'  . ss_upsd_check_null($output['ups_max_line_voltage']) .
-					' min_line_volts:'  . ss_upsd_check_null($output['ups_min_line_voltage']) .
-					' output_volts:'    . ss_upsd_check_null($output['ups_output_voltage']);
+				return 'high_transfer:' . ss_upsd_check_null($output['ups_hitrans']) .
+					' line_volts:' . ss_upsd_check_null($output['ups_line_voltage']) .
+					' low_transfer:' . ss_upsd_check_null($output['ups_lowtrans']) .
+					' max_line_volts:' . ss_upsd_check_null($output['ups_max_line_voltage']) .
+					' min_line_volts:' . ss_upsd_check_null($output['ups_min_line_voltage']) .
+					' output_volts:' . ss_upsd_check_null($output['ups_output_voltage']);
 			} else {
 				return 'high_transfer:U line_volts:U low_transfer:U max_line_volts:U min_line_volts:U output_volts:U';
 			}
 
 		case 'upsd_bvoltages':
 			if (cacti_sizeof($output)) {
-				return 'high_transfer:' . ss_upsd_check_null($output['ups_hitrans'])       .
-					' line_volts:'      . ss_upsd_check_null($output['ups_line_voltage'])     .
-					' low_transfer:'    . ss_upsd_check_null($output['ups_lowtrans']);
+				return 'high_transfer:' . ss_upsd_check_null($output['ups_hitrans']) .
+					' line_volts:' . ss_upsd_check_null($output['ups_line_voltage']) .
+					' low_transfer:' . ss_upsd_check_null($output['ups_lowtrans']);
 			} else {
 				return 'high_transfer:U line_volts:U low_transfer:U';
 			}
@@ -135,6 +135,7 @@ function ss_upsd($function, $host_id) {
 		case 'upsd_timeleft':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_timeleft']);
+
 				return 'timeleft:' . $value;
 			} else {
 				return 'timeleft:U';
@@ -143,6 +144,7 @@ function ss_upsd($function, $host_id) {
 		case 'upsd_load':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_load_percent']);
+
 				return 'loadpct:' . $value;
 			} else {
 				return 'loadpct:U';
@@ -151,6 +153,7 @@ function ss_upsd($function, $host_id) {
 		case 'upsd_frequency':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_line_frequency']);
+
 				return 'frequency:' . $value;
 			} else {
 				return 'frequency:U';
@@ -159,6 +162,7 @@ function ss_upsd($function, $host_id) {
 		case 'upsd_temp':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_internal_temp']);
+
 				return 'internal_temp:' . $value;
 			} else {
 				return 'internal_temp:U';
@@ -167,6 +171,7 @@ function ss_upsd($function, $host_id) {
 		case 'upsd_battvolts':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_battery_voltage']);
+
 				return 'batt_volts:' . $value;
 			} else {
 				return 'batt_volts:U';
@@ -176,6 +181,7 @@ function ss_upsd($function, $host_id) {
 			if (cacti_sizeof($output)) {
 				$value1 = ss_upsd_check_null($output['ups_cumonbatt']);
 				$value2 = ss_upsd_check_null($output['ups_numxfers']);
+
 				return 'cumonbatt:' . $value1 . ' numxfers:' . $value2;
 			} else {
 				return 'cumonbatt:U numxfers:U';
@@ -184,6 +190,7 @@ function ss_upsd($function, $host_id) {
 		case 'upsd_bcharge':
 			if (cacti_sizeof($output)) {
 				$value = ss_upsd_check_null($output['ups_battery_charge']);
+
 				return 'batt_charge:' . $value;
 			} else {
 				return 'batt_charge:U';
@@ -192,7 +199,7 @@ function ss_upsd($function, $host_id) {
 		case 'upsd_watts':
 			if (cacti_sizeof($output)) {
 				return 'load_watts:' . ss_upsd_load_watts($output['ups_nominal_power'], $output['ups_load_percent']) .
-					' nominal_power:'  . ss_upsd_check_null($output['ups_nominal_power']);
+					' nominal_power:' . ss_upsd_check_null($output['ups_nominal_power']);
 			} else {
 				return 'load_watts:U nominal_power:U';
 			}
@@ -200,7 +207,7 @@ function ss_upsd($function, $host_id) {
 		case 'upsd_environment':
 			if (cacti_sizeof($output)) {
 				return 'ambient_temp:' . ss_upsd_check_null($output['ups_ambtemp']) .
-					' humidity:'       . ss_upsd_check_null($output['ups_humidity']);
+					' humidity:' . ss_upsd_check_null($output['ups_humidity']);
 			} else {
 				return 'ambient_temp:U humidity:U';
 			}
@@ -208,7 +215,7 @@ function ss_upsd($function, $host_id) {
 		case 'upsd_power_status':
 			if (cacti_sizeof($output)) {
 				return 'on_battery:' . ss_upsd_on_battery($output['ups_status']) .
-					' time_on_batt:'   . ss_upsd_check_null($output['ups_tonbatt']);
+					' time_on_batt:' . ss_upsd_check_null($output['ups_tonbatt']);
 			} else {
 				return 'on_battery:U time_on_batt:U';
 			}
@@ -239,10 +246,10 @@ function ss_upsd($function, $host_id) {
 
 		case 'upsd_bvoltages_thold':
 			if (cacti_sizeof($output)) {
-				return 'high_transfer:' . ss_upsd_check_null($output['ups_hitrans'])       .
-					' line_volts:'      . ss_upsd_check_null($output['ups_line_voltage'])    .
-					' low_transfer:'    . ss_upsd_check_null($output['ups_lowtrans'])        .
-					' nominal_volts:'   . ss_upsd_check_null($output['ups_nominal_voltage']);
+				return 'high_transfer:' . ss_upsd_check_null($output['ups_hitrans']) .
+					' line_volts:' . ss_upsd_check_null($output['ups_line_voltage']) .
+					' low_transfer:' . ss_upsd_check_null($output['ups_lowtrans']) .
+					' nominal_volts:' . ss_upsd_check_null($output['ups_nominal_voltage']);
 			} else {
 				return 'high_transfer:U line_volts:U low_transfer:U nominal_volts:U';
 			}
