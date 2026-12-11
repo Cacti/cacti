@@ -837,9 +837,9 @@ function settings_2fa() : bool {
 	?>
 	<script type='text/javascript'>
 		var tfa_enabled = <?php print $current_user['tfa_enabled'] != '' ? 'true' : 'false'; ?>;
-		var tfa_text = '<?php print $current_user['tfa_enabled']   != '' ? __('Enabled') : __('Disabled'); ?>';
+		var tfa_text = <?php print cacti_js_encode($current_user['tfa_enabled'] != '' ? __('Enabled') : __('Disabled')); ?>;
 		var tfa_verified = false;
-		var tfa_enabling = '<?php print __('Enabling...'); ?>';
+		var tfa_enabling = <?php print cacti_js_encode(__('Enabling...')); ?>;
 
 		function set2FAText(text, id, cls) {
 			if (id === undefined) {
@@ -888,7 +888,7 @@ function settings_2fa() : bool {
 				} else {
 					$.post('auth_profile.php?action=disable_2fa', {__csrf_magic: csrfMagicToken}, function(data) {
 						$('#tfa_enabled').prop('disabled', false);
-						set2FAText('<?php print __('Disabled') ?>');
+						set2FAText(<?php print cacti_js_encode(__('Disabled')); ?>);
 						$('#row_tfa_token,#row_tfa_verify').hide();
 					}, 'json').fail(reloadMfaSettings);
 				}
@@ -919,11 +919,11 @@ function settings_2fa() : bool {
 function settings_javascript() : void {
 	?>
 	<script type='text/javascript'>
-		var themeFonts = <?php print read_config_option('font_method'); ?>;
+		var themeFonts = <?php print (int) read_config_option('font_method'); ?>;
 		var currentTab = <?php print json_encode((string) grv('tab')); ?>;
-		var currentTheme = '<?php print get_selected_theme(); ?>';
-		var currentLang = '<?php print read_config_option('user_language'); ?>';
-		var authMethod = '<?php print read_config_option('auth_method'); ?>';
+		var currentTheme = <?php print cacti_js_encode((string) get_selected_theme()); ?>;
+		var currentLang = <?php print cacti_js_encode((string) read_config_option('user_language')); ?>;
+		var authMethod = <?php print cacti_js_encode((string) read_config_option('auth_method')); ?>;
 
 		function clearUserSettings() {
 			$('#clear_settings').blur();
@@ -1031,7 +1031,7 @@ function settings_javascript() : void {
 						function() {
 							var id = $(this).find('select, input[type!="button"]').attr('id');
 
-							$('<a class="resetHover" data-id="' + id + '" style="padding-left:10px" href="#"><?php print __('Reset'); ?></a>').appendTo($(this));
+							$('<a class="resetHover" style="padding-left:10px" href="#"></a>').attr('data-id', id).text(<?php print cacti_js_encode(__('Reset')); ?>).appendTo($(this));
 							$('.resetHover').on('click', function(event) {
 								event.preventDefault();
 
