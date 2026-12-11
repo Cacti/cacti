@@ -14197,6 +14197,25 @@ msgid "Report Title"
 msgstr "Àkọlé Ìròyìn"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Àkọlé Ìròyìn"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Ìjábọ̀"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Wákàtí"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Ìròyìn Ti Wà Ní Àìṣiṣẹ́ - Kò Sí Olùní"
 
