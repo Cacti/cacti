@@ -11343,7 +11343,7 @@ function log_user_action($user, $action) {
  */
 function cacti_object_hash($object) {
 	if (is_object($object)) {
-		return (string) sprintf('%016x0000000000000000', spl_object_id($object));
+		return sprintf('%016x0000000000000000', spl_object_id($object));
 	} else {
 		return false;
 	}

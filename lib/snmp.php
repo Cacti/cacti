@@ -137,7 +137,7 @@ class CactiSnmpBinarySession {
 
 	public function __construct(array $params, int $bulk_walk_size) {
 		$this->params         = $params;
-		$this->bulk_walk_size = (int) $bulk_walk_size;
+		$this->bulk_walk_size = $bulk_walk_size;
 		$this->info           = [
 			'hostname' => $params['hostname'],
 			'timeout'  => $params['timeout'],

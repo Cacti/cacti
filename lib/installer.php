@@ -3632,7 +3632,7 @@ class Installer implements JsonSerializable {
 			return;
 		}
 
-		if (str_contains((string) $check, 'Nothing to install, update or remove')) {
+		if (str_contains($check, 'Nothing to install, update or remove')) {
 			log_install_always('', __('Composer dependencies are current, no vendor refresh needed.'));
 
 			return;

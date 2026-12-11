@@ -154,7 +154,7 @@ class SamlLoginProvider extends AbstractLoginProvider implements RedirectLoginPr
 		}
 
 		$attributes = $auth->getAttributes();
-		$username   = (string) $this->firstAttribute($attributes, (string) $this->param('claim_username')) ?: $auth->getNameId();
+		$username   = $this->firstAttribute($attributes, (string) $this->param('claim_username')) ?: $auth->getNameId();
 
 		if ($username === '') {
 			return LoginResult::failure(__('Access Denied!  Login Failed.'));
@@ -168,8 +168,8 @@ class SamlLoginProvider extends AbstractLoginProvider implements RedirectLoginPr
 		}
 
 		return LoginResult::fromVerifiedAssertion($username, [
-			'full_name' => (string) $this->firstAttribute($attributes, (string) $this->param('claim_full_name')),
-			'email'     => (string) $this->firstAttribute($attributes, (string) $this->param('claim_email')),
+			'full_name' => $this->firstAttribute($attributes, (string) $this->param('claim_full_name')),
+			'email'     => $this->firstAttribute($attributes, (string) $this->param('claim_email')),
 			// The raw SAML2 group attribute values feed automatic User Group
 			// assignment at login time (see AbstractLoginProvider::applyAutoAssignments()).
 			'groups'    => array_values(array_map(strval(...), (array) $memberships)),

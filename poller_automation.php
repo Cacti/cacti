@@ -1051,7 +1051,7 @@ function isProcessRunning(int $pid) : bool {
 }
 
 function killProcess(int $pid) : bool {
-	return cacti_process_kill((int) $pid, SIGTERM, 'AUTOM8');
+	return cacti_process_kill($pid, SIGTERM, 'AUTOM8');
 }
 
 function removeMyProcess(int $pid, int $network_id) : void {

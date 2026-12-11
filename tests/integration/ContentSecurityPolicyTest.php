@@ -150,7 +150,7 @@ function _csp_fetch($port): array {
 		$headers[$name][] = trim(substr($line, $pos + 1));
 	}
 
-	return ['status' => $status, 'headers' => $headers, 'body' => (string) $body];
+	return ['status' => $status, 'headers' => $headers, 'body' => $body];
 }
 
 // ---- default (HTMX) ----

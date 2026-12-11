@@ -62,7 +62,7 @@ function issue7380_insert_rrd_item(PDO $conn, int $id, int $data_template_id, in
 }
 
 function issue7380_integration_wiring(PDO $conn, int $local_graph_id): array {
-	$rows = $conn->query('SELECT id, task_item_id FROM graph_templates_item WHERE local_graph_id = ' . (int) $local_graph_id . ' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+	$rows = $conn->query('SELECT id, task_item_id FROM graph_templates_item WHERE local_graph_id = ' . $local_graph_id . ' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
 	$out  = [];
 
 	foreach ($rows as $r) {

@@ -442,7 +442,7 @@ function collector_e2e_http(int $port, string $method, string $path, string $coo
 		$headers[$name][] = trim(substr($line, $pos + 1));
 	}
 
-	return ['status' => $status, 'headers' => $headers, 'body' => (string) $body];
+	return ['status' => $status, 'headers' => $headers, 'body' => $body];
 }
 
 /**
