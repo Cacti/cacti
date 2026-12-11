@@ -298,12 +298,12 @@ label {
 .glyph_tab-console:before {
 	content: "";
 	display: inline-block;
-	width: 1em;
-	height: 1em;
+	width: 1.75em;
+	height: 1.75em;
 	background-color: currentColor;
 	-webkit-mask: url('./images/cacti_glyph.svg') no-repeat center / contain;
 	mask: url('./images/cacti_glyph.svg') no-repeat center / contain;
-	vertical-align: -0.125em;
+	vertical-align: -0.5em;
 }
 
 /* Neon cactus glyph when the Console tab is not the active tab */
