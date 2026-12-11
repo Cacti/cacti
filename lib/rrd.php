@@ -6137,7 +6137,7 @@ function colourBrightness(string $hex, float $percent) : string {
 
 	// // CALCULATE
 	if (abs($percent) > 1) {
-		$percent = $percent / 100;
+		$percent /= 100;
 	}
 
 	$percent = max(-1.0, min(1.0, $percent));

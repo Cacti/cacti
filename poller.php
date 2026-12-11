@@ -900,7 +900,7 @@ while ($poller_runs_completed < $poller_runs) {
 					}
 
 					if ($poller_id == 1) {
-						$rrds_processed = $rrds_processed + process_poller_output($rrdtool_pipe, 1);
+						$rrds_processed += process_poller_output($rrdtool_pipe, 1);
 					} elseif (CACTI_CONNECTION != 'online') {
 						// truncate until formal remote management is supported
 						db_execute('TRUNCATE poller_output');
@@ -923,7 +923,7 @@ while ($poller_runs_completed < $poller_runs) {
 					$mtb = microtime(true);
 
 					if ($poller_id == 1) {
-						$rrds_processed = $rrds_processed + process_poller_output($rrdtool_pipe);
+						$rrds_processed += process_poller_output($rrdtool_pipe);
 					} elseif (CACTI_CONNECTION != 'online') {
 						// truncate until formal remote management is supported
 						db_execute('TRUNCATE poller_output');

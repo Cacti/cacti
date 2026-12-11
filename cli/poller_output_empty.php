@@ -76,7 +76,7 @@ $rrdtool_pipe = rrd_init();
 $rrds_processed = 0;
 
 while (db_fetch_cell('SELECT COUNT(*) FROM poller_output') > 0) {
-	$rrds_processed = $rrds_processed + process_poller_output($rrdtool_pipe);
+	$rrds_processed += process_poller_output($rrdtool_pipe);
 }
 
 print "There were $rrds_processed RRD updates made this pass" . PHP_EOL;

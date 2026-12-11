@@ -272,7 +272,7 @@ function api_networks_duplicate(int $network_id) : void {
 
 	if (cacti_sizeof($save)) {
 		$save['id']           = 0;
-		$save['name']         = $save['name'] . ' (Duplicate)';
+		$save['name'] .= ' (Duplicate)';
 		$save['enabled']      = '';
 		$save['up_hosts']     = 0;
 		$save['snmp_hosts']   = 0;

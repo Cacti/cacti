@@ -48,7 +48,7 @@ function ss_multicpu_avg(int $device_id) : string {
 		return "load:0\n";
 	}
 
-	$load = $load / cacti_count($array);
+	$load /= cacti_count($array);
 
 	return "load:$load\n";
 }

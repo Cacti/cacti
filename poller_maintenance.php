@@ -806,7 +806,7 @@ function secpass_check_expired() : void {
 			AND enabled = 'on'",
 			[$t]);
 
-		$t = $t - (intval($e) * 86400);
+		$t -= (intval($e) * 86400);
 
 		db_execute_prepared("UPDATE user_auth
 			SET enabled = ''
@@ -828,7 +828,7 @@ function secpass_check_expired() : void {
 			AND enabled = 'on'",
 			[$t]);
 
-		$t = $t - (intval($e) * 86400);
+		$t -= (intval($e) * 86400);
 
 		db_execute_prepared("UPDATE user_auth
 			SET must_change_password = 'on'

@@ -1230,7 +1230,7 @@ function boost_display_run_status() : void {
 			}
 
 			$directory_size = boost_file_size_display($directory_size);
-			$cache_files    = $cache_files . ' Files';
+			$cache_files .= ' Files';
 		} else {
 			$directory_size = '<strong>' . __('WARNING:') . '</strong>' . __('Cannot open directory');
 			$cache_files    = '<strong>' . __('WARNING:') . '</strong> ' . __('Unknown');
