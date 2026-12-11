@@ -46,7 +46,7 @@ function transportFixture(allow = true) {
 	$.get = url => {calls.push({method:'GET', url}); return chain;};
 	$.getJSON = $.get;
 	const env = {...context, $, URLSearchParams, csrfMagicToken:'trusted-token', setCactiTabCookie() {}, clearAllTimeouts() {}, closeDateFilters() {}, handleAjaxResponse() {}, getPresentHTTPError() {}, checkFormStatus:() => allow, sanitizeAjaxOptions:options => ({funcStart:'', loadType:'noheader', ...options})};
-	const prepare = source.slice(source.indexOf('function cactiPreparePostRequest('), source.indexOf('function submitPageUsingPost('));
+	const prepare = source.slice(source.indexOf('function cactiIsSameOrigin('), source.indexOf('function submitPageUsingPost('));
 	const transport = source.slice(source.indexOf('function loadUrl('), source.indexOf('function postUrl('));
 	vm.runInNewContext(prepare + source.slice(start, end) + transport, env);
 	return {env, calls};
