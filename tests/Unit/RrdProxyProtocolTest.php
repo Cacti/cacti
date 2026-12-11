@@ -438,6 +438,17 @@ it('drops local font file paths from graph options when RRD storage is on the pr
 	expect(rrdtool_function_set_font('title', '', $themefonts))->toBe("--font TITLE:10:'/usr/share/fonts/dejavu/DejaVuSans.ttf'" . RRD_NL);
 });
 
+it('keeps local font file paths for graphs rendered through the local storage override', function () {
+	global $config;
+
+	$themefonts = ['title' => ['font' => '/usr/share/fonts/dejavu/DejaVuSans.ttf', 'size' => 10]];
+
+	rrd_proxy_test_set_options(['font_method' => 1, 'storage_location' => 1]);
+	$config['local_storage'] = true;
+
+	expect(rrdtool_function_set_font('title', '', $themefonts))->toBe("--font TITLE:10:'/usr/share/fonts/dejavu/DejaVuSans.ttf'" . RRD_NL);
+});
+
 it('normalizes successful proxy output modes', function () {
 	$ok       = 'OK u:0.01';
 	$payload  = 'payload' . RRD_PROXY_END_OF_PACKET . $ok;
