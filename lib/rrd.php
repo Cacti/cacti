@@ -4228,6 +4228,12 @@ function rrdtool_function_set_font(string $type, string $no_legend, array $theme
 		return '';
 	}
 
+	/* font files live on the Cacti server, not on the RRDtool Proxy Server, which also rejects
+	 * file paths in options; keep the size and let the proxy use its default font */
+	if ($font != '' && read_config_option('storage_location') && preg_match('~[/\\\\]~', $font)) {
+		$font = '';
+	}
+
 	if ($font != '') {
 		/* verifying all possible pango font params is too complex to be tested here
 		 * so we only escape the font

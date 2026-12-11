@@ -422,6 +422,22 @@ it('rejects empty or non-string proxy command argument lists without throwing', 
 		->and(__rrd_proxy_execute(['info', null], false))->toBeFalse();
 });
 
+it('drops local font file paths from graph options when RRD storage is on the proxy', function () {
+	$themefonts = [
+		'title'  => ['font' => '/usr/share/fonts/dejavu/DejaVuSans.ttf', 'size' => 10],
+		'legend' => ['font' => 'DejaVu Sans Mono', 'size' => 8],
+	];
+
+	rrd_proxy_test_set_options(['font_method' => 1, 'storage_location' => 1]);
+
+	expect(rrdtool_function_set_font('title', '', $themefonts))->toBe('--font TITLE:10:' . RRD_NL)
+		->and(rrdtool_function_set_font('legend', '', $themefonts))->toBe("--font LEGEND:8:'DejaVu Sans Mono'" . RRD_NL);
+
+	rrd_proxy_test_set_options(['storage_location' => 0]);
+
+	expect(rrdtool_function_set_font('title', '', $themefonts))->toBe("--font TITLE:10:'/usr/share/fonts/dejavu/DejaVuSans.ttf'" . RRD_NL);
+});
+
 it('normalizes successful proxy output modes', function () {
 	$ok       = 'OK u:0.01';
 	$payload  = 'payload' . RRD_PROXY_END_OF_PACKET . $ok;
