@@ -155,7 +155,7 @@ function api_device_purge_from_remote(array|int $device_ids, int $poller_id = 0)
 	if ($poller_id > 1) {
 		if (remote_poller_up($poller_id)) {
 			if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-				$int_device_ids = array_map('intval', $device_ids);
+				$int_device_ids = array_map(intval(...), $device_ids);
 
 				db_execute('DELETE FROM host             WHERE      ' . db_in_clause('id', $int_device_ids), true, $rcnn_id);
 				db_execute('DELETE FROM host_graph       WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
@@ -240,7 +240,7 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 		$data_sources = [];
 		$graphs       = [];
 
-		$int_device_ids    = array_map('intval', $device_ids);
+		$int_device_ids    = array_map(intval(...), $device_ids);
 		$devices_to_delete = implode(', ', $int_device_ids);
 
 		$data_sources = array_rekey(
@@ -560,9 +560,7 @@ function api_device_change_options(array $device_ids, array $post) : void {
 					AND deleted = ''",
 					[gnrv($field_name), $device_id]);
 
-				if (!isset($poller_ids[$device_id])) {
-					$poller_ids[$device_id] = db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = ?', [$device_id]);
-				}
+				$poller_ids[$device_id] ??= db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = ?', [$device_id]);
 
 				$poller_id = $poller_ids[$device_id];
 
@@ -1666,7 +1664,7 @@ function api_device_template_sync_template(int $device_template, array|string $d
 	}
 
 	if (cacti_sizeof($device_ids)) {
-		$device_ids   = array_map('intval', $device_ids);
+		$device_ids   = array_map(intval(...), $device_ids);
 		$status_where .= ' AND ' . db_in_clause('host.id', $device_ids);
 	}
 
@@ -2723,7 +2721,7 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 
 	$selection_ids = static function (string $selection, array $available) : array|false {
 		if ($selection === 'all') {
-			return array_map('intval', array_keys($available));
+			return array_map(intval(...), array_keys($available));
 		}
 
 		if ($selection === '') {
@@ -2738,7 +2736,7 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 			}
 		}
 
-		return array_values(array_unique(array_map('intval', $ids)));
+		return array_values(array_unique(array_map(intval(...), $ids)));
 	};
 
 	$included_graph_templates = $selection_ids($include_gt, $objects['graph_templates']);
@@ -2766,7 +2764,7 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 	));
 
 	foreach ($objects['data_templates'] as $data_template_id => $data_template) {
-		$graph_template_ids = array_map('intval', array_keys($data_template['graph_template_ids']));
+		$graph_template_ids = array_map(intval(...), array_keys($data_template['graph_template_ids']));
 
 		if (array_intersect($selected_graph_templates, $graph_template_ids) &&
 			!in_array((int) $data_template_id, $selected_data_templates, true)) {

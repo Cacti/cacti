@@ -1075,7 +1075,7 @@ function api_tree_sort_inheriting_children(array $inherit_ids, int $tree_id, int
 	$first_children = db_fetch_assoc_prepared('SELECT parent, MIN(id) AS first_child
 		FROM graph_tree_items
 		WHERE graph_tree_id = ?
-		AND parent IN (' . implode(', ', array_map('intval', $inherit_ids)) . ')
+		AND parent IN (' . implode(', ', array_map(intval(...), $inherit_ids)) . ')
 		GROUP BY parent',
 		[$tree_id]);
 
