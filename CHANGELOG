@@ -358,6 +358,7 @@ Cacti CHANGELOG
 -issue#9420: Apply the next enabled User Group's value when the lowest-id User Group's stored User Setting is no longer valid
 -issue#9422: Keep a User Group member's own horizontal scroll setting when they may not keep custom User Settings
 -issue#9435: Show the Data Collectors, Discovered Devices and Automation Networks statuses as theme pills, and centre those columns
+-issue#9463: Align the RRDtool Proxy client with RRDtool Proxy Server 1.2.32: quote argument-list commands such as RRD Check fetch requests, stop negotiating the unsupported encryption setting, quote the default font, omit local font file paths from graphs and send the watermark and right-axis label in the attached --option=value form
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -issue: Show the spike-removal Variance percentage with a single percent sign; the translatable text used %%%, so PHP 8 sprintf() stopped with an unknown format specifier error
