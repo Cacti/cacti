@@ -111,11 +111,11 @@ function __($text, ...$args) {
 	return $args ? vsprintf($text, $args) : $text;
 }
 
-function __esc($text, ...$args) {
+function __esc($text, ...$args): string {
 	return htmlspecialchars(__($text, ...$args), ENT_QUOTES);
 }
 
-function htmle($text) {
+function htmle($text): string {
 	return htmlspecialchars((string) $text, ENT_QUOTES);
 }
 

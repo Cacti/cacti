@@ -27,7 +27,7 @@ function db_fetch_assoc_prepared($sql, $params = [], $log = true, $db_conn = fal
 
 	return [];
 }
-function cacti_sizeof($value) {
+function cacti_sizeof($value): int {
 	return count($value);
 }
 function commands_debug($message) : void {

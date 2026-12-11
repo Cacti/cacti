@@ -43,10 +43,10 @@ namespace Cacti\Test\ManifestSave {
 	function raise_message($id, ...$args): void {
 		$GLOBALS['save_messages'][] = $id;
 	}
-	function __($text, ...$args) {
+	function __($text, ...$args): string {
 		return vsprintf($text, $args);
 	}
-	function __esc($text, ...$args) {
+	function __esc($text, ...$args): string {
 		return vsprintf($text, $args);
 	}
 	function header($value): void {

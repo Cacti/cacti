@@ -19,7 +19,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
  * markup - not handwritten HTML - is exercised and asserted.
  */
 
-function html_escape($value) {
+function html_escape($value): string {
 	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 

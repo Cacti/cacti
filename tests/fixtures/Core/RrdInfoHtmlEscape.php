@@ -36,7 +36,7 @@ function __($text) {
 function cacti_sizeof($value) {
 	return is_countable($value) ? count($value) : 0;
 }
-function cacti_strtolower($value) {
+function cacti_strtolower($value): string {
 	return strtolower((string) $value);
 }
 function number_format_i18n($number, $decimals = 0) {

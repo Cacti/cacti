@@ -26,7 +26,7 @@
  * file in the suite.
  */
 
-function _render_multi_dropdown($class) {
+function _render_multi_dropdown($class): string {
 	$stub = <<<'PHP'
 <?php
 define('SESS_ERROR_FIELDS', 'sess_error_fields');

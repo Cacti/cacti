@@ -45,11 +45,11 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = -1):
 	$GLOBALS['cdho_logs'][] = ['message' => $message, 'env' => $environ];
 }
 
-function cacti_strtoupper($s) {
+function cacti_strtoupper($s): string {
 	return strtoupper((string) $s);
 }
 
-function cacti_strtolower($s) {
+function cacti_strtolower($s): string {
 	return strtolower((string) $s);
 }
 

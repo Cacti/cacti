@@ -20,7 +20,7 @@ function _snmp_source() {
 	return $src;
 }
 
-function _from_host_body() {
+function _from_host_body(): string {
 	$src   = _snmp_source();
 	$start = strpos($src, 'function cacti_snmp_session_from_host(');
 	expect($start)->not->toBeFalse('cacti_snmp_session_from_host() must exist');

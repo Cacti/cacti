@@ -71,7 +71,7 @@ function get_guest_account() {
 }
 function input_validate_input_number(...$args): void {
 }
-function cacti_count($value) {
+function cacti_count($value): int {
 	return count($value);
 }
 // The bulk scenarios model an accepted POST; BulkActionPostOnly.php covers the guard.

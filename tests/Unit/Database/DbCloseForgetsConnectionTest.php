@@ -21,7 +21,7 @@
 
 namespace DbCloseForgetsConnectionTest;
 
-function cacti_object_hash($object) {
+function cacti_object_hash($object): string {
 	return spl_object_hash($object);
 }
 

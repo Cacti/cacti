@@ -22,7 +22,7 @@ namespace Cacti\Auth {
 	function form_secret_value($name, $stored) {
 		return \Cacti\Test\SecretFieldSave\form_secret_value($name, $stored);
 	}
-	function db_fetch_cell_prepared($sql, $params = []) {
+	function db_fetch_cell_prepared($sql, $params = []): string|false {
 		return json_encode(['specific_password' => 'stored-bind', 'client_secret' => 'stored-client']);
 	}
 }
@@ -69,13 +69,13 @@ namespace Cacti\Test\SecretFieldSave {
 	function gfrv($key) {
 		return gnrv($key);
 	}
-	function htmle($value) {
+	function htmle($value): string {
 		return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 	}
-	function __($text, ...$args) {
+	function __($text, ...$args): string {
 		return vsprintf($text, $args);
 	}
-	function __esc($text, ...$args) {
+	function __esc($text, ...$args): string {
 		return htmle(vsprintf($text, $args));
 	}
 	function db_qstr($value) {
@@ -156,7 +156,7 @@ namespace Cacti\Test\SecretFieldSave {
 	function srv($key, $value): void {
 		$GLOBALS['request'][$key] = $value;
 	}
-	function htmlerv($key) {
+	function htmlerv($key): string {
 		return htmle(gnrv($key));
 	}
 	function ierv($key) {
@@ -165,7 +165,7 @@ namespace Cacti\Test\SecretFieldSave {
 	function config_value_exists($name) {
 		return isset($GLOBALS['stored'][$name]);
 	}
-	function cacti_js_encode($value) {
+	function cacti_js_encode($value): string|false {
 		return json_encode($value);
 	}
 	function csrf_get_tokens() {

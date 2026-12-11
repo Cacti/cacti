@@ -145,7 +145,7 @@ namespace Cacti\Test\UserPasswordSessions {
 		return isset($GLOBALS['fixture_request'][$name]);
 	}
 
-	function __(...$args) {
+	function __(...$args): string {
 		return vsprintf(array_shift($args), $args);
 	}
 

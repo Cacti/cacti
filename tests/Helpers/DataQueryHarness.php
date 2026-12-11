@@ -256,11 +256,11 @@ function read_config_option($name, $force = false) {
 	return $name === 'boost_rrd_update_enable' ? 'on' : '';
 }
 
-function __esc(...$args) {
+function __esc(...$args): string {
 	return vsprintf(array_shift($args), $args);
 }
 
-function __(...$args) {
+function __(...$args): string {
 	return __esc(...$args);
 }
 

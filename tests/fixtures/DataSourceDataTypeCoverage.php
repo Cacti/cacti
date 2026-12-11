@@ -123,7 +123,7 @@ function html_header_sort_checkbox($display_text, ...$args): void {
 function api_data_source_deletable($local_data_id) {
 	return true;
 }
-function htmle($value) {
+function htmle($value): string {
 	return htmlspecialchars((string) $value, ENT_QUOTES);
 }
 function api_plugin_hook_function($hook, $data) {

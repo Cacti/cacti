@@ -38,10 +38,10 @@ function cacti_sizeof($value) {
 function __($text, ...$args) {
 	return $text;
 }
-function __esc($text, ...$args) {
+function __esc($text, ...$args): string {
 	return htmlspecialchars($text, ENT_QUOTES);
 }
-function htmle($value) {
+function htmle($value): string {
 	return htmlspecialchars((string) $value, ENT_QUOTES);
 }
 function top_header(): void {

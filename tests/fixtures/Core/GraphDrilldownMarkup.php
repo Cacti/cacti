@@ -23,10 +23,10 @@ function read_config_option($key) {
 function read_user_setting($key) {
 	return $GLOBALS['graph_markup_user'][$key] ?? '';
 }
-function __esc($text) {
+function __esc($text): string {
 	return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
 }
-function htmle($text) {
+function htmle($text): string {
 	return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
 }
 function api_plugin_hook($type, $args): void {

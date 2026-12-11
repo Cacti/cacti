@@ -33,10 +33,10 @@ $GLOBALS['fsm_base']  = '';
 function __($text, ...$args) {
 	return $args === [] ? $text : vsprintf($text, $args);
 }
-function __esc($text, ...$args) {
+function __esc($text, ...$args): string {
 	return htmlspecialchars(__($text, ...$args), ENT_QUOTES, 'UTF-8');
 }
-function htmle($value) {
+function htmle($value): string {
 	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 function cacti_sizeof($value) {

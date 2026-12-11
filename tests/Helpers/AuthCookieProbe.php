@@ -50,7 +50,7 @@ function cacti_sizeof($array) {
 	return ($array === false || !is_array($array)) ? 0 : sizeof($array);
 }
 
-function __($text, ...$args) {
+function __($text, ...$args): string {
 	return vsprintf($text, $args);
 }
 

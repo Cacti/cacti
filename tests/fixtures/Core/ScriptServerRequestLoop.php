@@ -99,7 +99,7 @@ function cacti_count($array) {
 	return is_countable($array) ? count($array) : 0;
 }
 
-function cacti_strtoupper($string) {
+function cacti_strtoupper($string): string {
 	return strtoupper((string) $string);
 }
 

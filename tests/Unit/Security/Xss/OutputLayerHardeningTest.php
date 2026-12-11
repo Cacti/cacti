@@ -18,7 +18,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/CactiStubs.php';
 function test_html_auth_footer_logic(string $error) : string {
 	// The Hardened Logic: htmle($error)
 	if (!function_exists('htmle')) {
-		function htmle($string) {
+		function htmle($string): string {
 			return htmlspecialchars($string, ENT_QUOTES | ENT_HTML5, 'UTF-8', false);
 		}
 	}

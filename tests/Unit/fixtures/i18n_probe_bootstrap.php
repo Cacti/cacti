@@ -93,11 +93,11 @@ function grv($name, $default = '') {
 function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = 0): void {
 }
 
-function cacti_strtoupper($string) {
+function cacti_strtoupper($string): string {
 	return strtoupper((string) $string);
 }
 
-function cacti_strtolower($string) {
+function cacti_strtolower($string): string {
 	return strtolower((string) $string);
 }
 

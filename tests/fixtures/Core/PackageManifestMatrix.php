@@ -36,11 +36,11 @@ function raise_message($id, $text, $level): void {
 	$GLOBALS['manifest_messages'][] = [$id, $level];
 }
 
-function __($text, ...$args) {
+function __($text, ...$args): string {
 	return vsprintf($text, $args);
 }
 
-function __esc($text, ...$args) {
+function __esc($text, ...$args): string {
 	return vsprintf($text, $args);
 }
 

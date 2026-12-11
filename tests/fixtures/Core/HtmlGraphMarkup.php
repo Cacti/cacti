@@ -127,13 +127,13 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 function gfrv($name, $filter = FILTER_VALIDATE_INT, $options = []) {
 	return get_filter_request_var($name, $filter, $options);
 }
-function htmle($value) {
+function htmle($value): string {
 	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
-function htmlerv($name) {
+function htmlerv($name): string {
 	return htmlspecialchars((string) ($GLOBALS['hgm_request'][$name] ?? ''), ENT_QUOTES, 'UTF-8');
 }
-function __esc($text, ...$args) {
+function __esc($text, ...$args): string {
 	return htmlspecialchars($args !== [] ? vsprintf($text, $args) : $text, ENT_QUOTES, 'UTF-8');
 }
 function db_fetch_cell_prepared($sql, $params = []) {

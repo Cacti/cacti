@@ -47,7 +47,7 @@ if (!defined('SESS_FIELD_VALUES')) {
 function __($text) {
 	return $text;
 }
-function __esc($text) {
+function __esc($text): string {
 	return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
 }
 function gnrv($name, $default = '') {
