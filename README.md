@@ -147,7 +147,7 @@ For a checkout of the 1.2.x maintenance branch, install:
 
 - PHP 8.2 through 8.5 with the extensions listed in [composer.json](composer.json)
 - MariaDB 10.5+ or MySQL 8.0+
-- RRDtool 1.7+
+- RRDtool 1.7+ (1.10+ recommended)
 - Net-SNMP 5.9+
 - A PHP-capable web server and a separate PHP binary for scheduled polling
 
@@ -168,6 +168,12 @@ for every request, set `$php_snmp_support = false;` in `include/config.php`.
 
 Check the RRDtool executable path and version in Cacti's settings if a graph
 does not render.
+
+Upgrading to RRDtool 1.10 or later is recommended but not required. Older
+releases, including the 1.7.2 that Enterprise Linux 9 ships, draw the legend
+box of a TICK graph item over the start of its text. Cacti indents TICK legends
+for these releases when the RRDtool version in its settings is older than 1.10,
+so set that version to match the installed binary.
 
 ## Documentation
 
