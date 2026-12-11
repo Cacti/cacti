@@ -120,19 +120,17 @@ function rrd_graph_item_tick_fraction(mixed $value) : string {
  * TICK, so the box covers the first character.  Indent the legend for those
  * releases instead.
  *
- * @param mixed       $legend  The TICK item's legend text
- * @param string|null $version The RRDtool version, or null for the configured version
+ * @param mixed  $legend  The TICK item's legend text
+ * @param string $version The configured RRDtool version
  *
  * @return string The legend to pass to RRDtool
  */
-function rrd_graph_item_tick_legend(mixed $legend, ?string $version = null) : string {
+function rrd_graph_item_tick_legend(mixed $legend, string $version) : string {
 	$legend = (string) $legend;
 
 	if ($legend === '') {
 		return $legend;
 	}
-
-	$version ??= get_rrdtool_version();
 
 	return version_compare($version, '1.10.0', '<') ? '  ' . $legend : $legend;
 }
