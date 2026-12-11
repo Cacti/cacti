@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 15
     services:
       mysql:
-        image: mariadb:10.6
+        image: mariadb:10.6@sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98
         env:
           MYSQL_DATABASE: cacti_boost_contract
           MYSQL_USER: cactiuser
@@ -53,9 +53,11 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install PHP 8.2
-      uses: shivammathur/setup-php@5ce7e2e576dd15b63ab967b972e95cf477a3a6a0 # main (PHP 8.6 stable; after 2.40.0)
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
       with:
         php-version: '8.2'
         extensions: pdo_mysql
@@ -113,9 +115,11 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install PHP 8.2
-      uses: shivammathur/setup-php@5ce7e2e576dd15b63ab967b972e95cf477a3a6a0 # main (PHP 8.6 stable; after 2.40.0)
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
       with:
         php-version: '8.2'
         coverage: none
@@ -163,6 +167,8 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -191,7 +197,7 @@ jobs:
         
     services:
       mysql:
-        image: mariadb:10.6
+        image: mariadb:10.6@sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98
         env:
           MYSQL_DATABASE: cacti
           MYSQL_HOST: 127.0.0.1
@@ -206,6 +212,8 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install PHP ${{ matrix.php }}
       uses: ./.github/actions/setup-php-composer
@@ -320,6 +328,7 @@ jobs:
         # added the PPA itself, so drop it to keep apt off Launchpad.
         sudo grep -rlZ 'launchpadcontent.net/ondrej/php\|ppa.launchpad.net/ondrej/php' /etc/apt/sources.list.d | xargs -0r sudo rm -f
         curl --proto '=https' --tlsv1.2 -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
+        echo "7511384559c9ddf1d5ce5f60be429ae9d4e7d01d9480d6f1b7a30c0810cf8b60  /tmp/debsuryorg-archive-keyring.deb" | sha256sum -c -
         sudo dpkg -i /tmp/debsuryorg-archive-keyring.deb
         echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" \
           | sudo tee /etc/apt/sources.list.d/php.list >/dev/null
