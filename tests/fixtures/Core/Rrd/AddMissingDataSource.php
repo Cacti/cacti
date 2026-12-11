@@ -100,7 +100,7 @@ if ($path === 'edges') {
 			'no_tmpl'    => rrdtool_add_missing_ds(7, $rrd, '', $missing_error),
 		);
 
-		chmod($rrd, 0444);
+		chmod($rrd, 0400);
 		$edges['read_only'] = rrdtool_add_missing_ds(7, $rrd, 'traffic_in:extra2', $missing_error);
 		chmod($rrd, 0600);
 
@@ -154,7 +154,7 @@ try {
 
 	if ($path === 'boost') {
 		$pipe       = rrd_init(false, true);
-		$values     = '1700000030:' . implode(':', array_fill(0, count(rrdtool_file_ds_names($rrd, $pipe)), 3));
+		$values     = '1700000030:' . implode(':', array_fill(0, count(rrdtool_file_ds_names($rrd)), 3));
 		$notemplate = trim(boost_rrdtool_function_update(7, $rrd, '', $values, $pipe));
 		rrd_close($pipe);
 		$pipe = false;

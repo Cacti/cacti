@@ -3321,7 +3321,7 @@ function boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_update_te
 
 		$result = rrdtool_execute($command, false, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'BOOST');
 
-		if (!rrdtool_response_ok($result) && rrdtool_add_missing_ds($local_data_id, $rrd_path, $rrd_update_template, $result, $rrdtool_pipe, 'BOOST')) {
+		if (!rrdtool_response_ok($result) && rrdtool_add_missing_ds($local_data_id, $rrd_path, $rrd_update_template, $result, 'BOOST')) {
 			$result = rrdtool_execute($command, false, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'BOOST');
 		}
 
