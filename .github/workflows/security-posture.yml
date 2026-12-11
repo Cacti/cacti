@@ -123,11 +123,9 @@ jobs:
     name: Composer dependency audit
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Advisories are reported as non-blocking: a newly published upstream CVE
-    # must not red every open PR. The audit still runs and writes
-    # composer-audit.json (uploaded below), and any advisory is surfaced as a
-    # ::warning:: annotation. Fixes land via separate dependency-bump PRs.
-    continue-on-error: true
+    # A locked package with a published advisory fails this job. To accept one
+    # deliberately, list its advisory ID with a reason under audit.ignore in
+    # composer.json. composer-audit.json is uploaded either way.
 
     steps:
       - name: Checkout
@@ -145,15 +143,15 @@ jobs:
       - name: Run Composer audit
         run: |
           set -euo pipefail
-          # composer audit exits non-zero when it finds advisories. Capture that
-          # exit code without tripping set -e so the JSON is always written, then
-          # report the advisory count as a warning and exit 0. Advisories stay
-          # visible (annotation + artifact) but do not fail the job.
+          # composer audit exits non-zero for advisories or abandoned packages.
+          # Capture that exit code without tripping set -e so the JSON is always
+          # written for the artifact, then fail the step.
           audit_rc=0
           composer audit --locked --no-interaction --format=json | tee composer-audit.json || audit_rc=$?
           if [ "${audit_rc}" -ne 0 ]; then
             count="$(jq '(.advisories // {}) | map(length) | add // 0' composer-audit.json 2>/dev/null || echo '?')"
-            echo "::warning title=Composer advisories::composer audit found ${count} advisory record(s); see composer-audit.json artifact. Tracked via separate dependency-bump PRs."
+            echo "::error title=Composer advisories::composer audit exited ${audit_rc} with ${count} advisory record(s); see the composer-audit.json artifact."
+            exit "${audit_rc}"
           fi
 
       - name: Upload Composer audit artifact

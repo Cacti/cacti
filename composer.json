@@ -136,12 +136,8 @@
             "php": "8.3.0"
         },
         "platform-check": true,
-        "audit": {
-            "block-insecure": false
-        },
         "allow-plugins": {
-            "pestphp/pest-plugin": true,
-            "infection/extension-installer": true
+            "pestphp/pest-plugin": true
         }
     }
 }
