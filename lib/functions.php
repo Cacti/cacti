@@ -3355,7 +3355,8 @@ function test_data_source(int $data_template_id, int $host_id, int $snmp_query_i
 						if (!is_numeric($output)) {
 							$output_str = (string) $output;
 
-							if ($output === null || prepare_validate_result($output_str) === false) {
+							// as for scripts above, a U output means the graph would never have data
+							if ($output === null || trim($output_str) == 'U' || prepare_validate_result($output_str) === false) {
 								return false;
 							}
 						}
