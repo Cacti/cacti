@@ -71,6 +71,7 @@ fi
 run_php_probe tests/fixtures/Core/Auth/BoundaryContracts.php '^(auth_changepassword\.php|include/global\.php|lib/(auth|functions)\.php|package_import\.php|tests/fixtures/Core/Auth/BoundaryContracts\.php)'
 run_php_probe tests/fixtures/Core/DbSessionWrite.php '^(include/session\.php|tests/fixtures/Core/DbSessionWrite\.php)$'
 run_php_probe tests/fixtures/Core/DataDebugView.php '^((data_debug|lib/dsdebug)\.php|tests/fixtures/Core/DataDebugView\.php)$'
+run_php_probe tests/fixtures/Core/RrdAddMissingDataSource.php '^(lib/(boost|rrd)\.php|tests/fixtures/Core/RrdAddMissingDataSource\.php)$'
 
 run_php_probe tests/fixtures/Core/ScriptSubstitutionMatrix.php '^(lib/functions\.php|tests/fixtures/Core/ScriptSubstitutionMatrix\.php)'
 run_php_probe tests/fixtures/Core/DeviceCollectorMessages.php '^(lib/api_device\.php|tests/fixtures/Core/DeviceCollectorMessages\.php)'
