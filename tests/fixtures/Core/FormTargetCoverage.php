@@ -43,7 +43,7 @@ function db_fetch_assoc($sql) {
 function is_multi_device_graph($local_graph_id) {
 	return false;
 }
-function html_header_sort_checkbox(...$arguments) {
+function html_header_sort_checkbox(...$arguments): void {
 	$GLOBALS['fixture']['headers'][] = $arguments;
 }
 

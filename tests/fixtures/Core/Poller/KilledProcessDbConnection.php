@@ -21,7 +21,7 @@ require $root . '/lib/poller.php';
 const GONE_PID = 999999999;
 
 /** Record each statement; the fixture tables answer the reads. */
-function record($sql, $params = []) {
+function record($sql, $params = []): void {
 	$GLOBALS['sql'][] = [preg_replace('/\s+/', ' ', trim($sql)), $params];
 }
 
@@ -73,7 +73,7 @@ function db_fetch_assoc_prepared($sql, $params = [], $log = true, $db_conn = fal
 	return $GLOBALS['rows'];
 }
 
-function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') {
+function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = ''): void {
 	$GLOBALS['log'][] = $message;
 }
 
@@ -86,7 +86,7 @@ function kills() {
 	return array_values(array_map(fn ($s) => vsprintf(str_replace('?', '%s', $s[0]), $s[1]), array_filter($GLOBALS['sql'], fn ($s) => strpos($s[0], 'KILL') === 0)));
 }
 
-function reset_state($row = [], $rows = [], $threads = []) {
+function reset_state($row = [], $rows = [], $threads = []): void {
 	$GLOBALS['sql']     = [];
 	$GLOBALS['log']     = [];
 	$GLOBALS['row']     = $row;
@@ -196,7 +196,7 @@ $results['sweep_running'] = [kills(), $GLOBALS['log'][0] ?? '', microtime(true) 
 
 // the upgrade and poller_commands.php each call into this change with one statement, so run
 // those statements from their own source at their own line numbers
-function db_install_add_column($table, $column) {
+function db_install_add_column($table, $column): void {
 	record("ADD COLUMN $table." . $column['name'], $column);
 }
 
