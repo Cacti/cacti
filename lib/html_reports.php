@@ -572,7 +572,7 @@ function reports_form_actions() {
 
 	form_start(get_reports_page(), 'report');
 
-	html_start_box(escape_page_action($reports_actions, get_nfilter_request_var('drp_action')), '60%', '', '3', 'center', '');
+	html_start_box(escape_page_action(reports_page_actions(), get_nfilter_request_var('drp_action')), '60%', '', '3', 'center', '');
 
 	if (!isset($reports_array) && !isset($reportit_array)) {
 		raise_message(40);
@@ -588,7 +588,7 @@ function reports_form_actions() {
 					<div class='itemlist'><ul>$reports_list</ul></div>
 				</td>
 			</tr>\n";
-		} elseif (is_reports_admin() && get_nfilter_request_var('drp_action') == REPORTS_OWN) { // take ownership
+		} elseif ((is_reports_admin() || ($reportit && reports_reportit_access() == 'admin')) && get_nfilter_request_var('drp_action') == REPORTS_OWN) { // take ownership
 			print "<tr>
 				<td class='textArea'>
 					<p>" . __('Click \'Continue\' to take ownership of the following Report(s).') . "</p>
@@ -2278,7 +2278,7 @@ function reports() {
 	}
 
 	/* draw the dropdown containing a list of available actions for this form */
-	draw_actions_dropdown($reports_actions);
+	draw_actions_dropdown(reports_page_actions());
 
 	form_end();
 
@@ -2395,6 +2395,25 @@ function reports_reportit_access() {
 }
 
 /**
+ * The bulk actions of the Reports page: Take Ownership for reports
+ * administrators, and for ReportIt's administrators while ReportIt's reports
+ * are listed.
+ *
+ * @return array The actions, by action id.
+ */
+function reports_page_actions() {
+	global $reports_actions;
+
+	$actions = $reports_actions;
+
+	if (!isset($actions[REPORTS_OWN]) && reports_reportit_available() && reports_reportit_access() == 'admin') {
+		$actions[REPORTS_OWN] = __('Take Ownership');
+	}
+
+	return $actions;
+}
+
+/**
  * Whether the ReportIt plugin's reports are listed and managed on the Reports
  * page: the plugin is enabled, its reports have the scheduler columns and its
  * report functions of ReportIt 4.0 and later, and the user has one of
@@ -2426,9 +2445,11 @@ function reports_reportit_available() {
  * @return bool True when the user may act on it.
  */
 function reports_reportit_authorized($report_id) {
+	/* as ReportIt's own pages, never a report that is running */
 	$owner = db_fetch_cell_prepared('SELECT user_id
 		FROM plugin_reportit_reports
-		WHERE id = ?',
+		WHERE id = ?
+		AND state <> 1',
 		array($report_id));
 
 	if ($owner === false || $owner === null || $owner === '') {

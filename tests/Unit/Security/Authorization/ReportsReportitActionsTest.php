@@ -21,7 +21,7 @@ require_once dirname(__DIR__, 3) . '/fixtures/report_reportit_review.php';
 
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'sanitize_unserialize_selected_items', 'CactiReportReportitReview');
 
-foreach (array('reports_form_actions', 'reports_owner_filter', 'reports_reportit_access', 'reports_reportit_available', 'reports_reportit_authorized', 'reports_reportit_form_actions', 'reports_reportit_list') as $function) {
+foreach (array('reports_form_actions', 'reports_page_actions', 'reports_owner_filter', 'reports_reportit_access', 'reports_reportit_available', 'reports_reportit_authorized', 'reports_reportit_form_actions', 'reports_reportit_list') as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html_reports.php', $function, 'CactiReportReportitReview');
 }
 
@@ -45,7 +45,9 @@ function reportit_review(string $access, bool $reports_admin, array $request, ca
 	$GLOBALS['reportit_reports']    = array(
 		21 => array('user_id' => 1, 'name' => 'Mine <daily>'),
 		22 => array('user_id' => 2, 'name' => 'Theirs'),
+		23 => array('user_id' => 1, 'name' => 'Mine, running', 'running' => true),
 	);
+	$GLOBALS['reports_actions']     = array(REPORTS_DELETE => 'Delete') + ($reports_admin ? array(REPORTS_OWN => 'Take Ownership') : array());
 
 	ob_start();
 
@@ -166,4 +168,32 @@ test('the combined list sorts only by a column both kinds of report select', fun
 	'by last run'           => array(array('sort_column' => 'lastsent'), 'lastsent', 'ASC', 2),
 	'by an unknown column'  => array(array('sort_column' => 'reports.id; DROP', 'sort_direction' => 'x'), 'name', 'ASC', 2),
 	'ReportIt reports only' => array(array('report_type' => 'reportit', 'sort_column' => 'mailtime'), 'mailtime', 'ASC', 1),
+));
+
+test('a running ReportIt report is neither offered nor acted on', function () {
+	[$page] = reportit_review('admin', false, array('drp_action' => REPORTS_DELETE, 'chk_reportit_21' => 'on', 'chk_reportit_23' => 'on'), '\CactiReportReportitReview\reports_form_actions');
+
+	expect($page)->toContain('<li>Mine &lt;daily&gt;</li>')
+		->and($page)->not->toContain('running');
+
+	[, $made] = reportit_review('admin', false, array('drp_action' => REPORTS_DELETE, 'selected_items' => '', 'selected_reportit' => serialize(array('21', '23'))), '\CactiReportReportitReview\reports_form_actions');
+
+	expect($made)->toBe(array('delete 21'));
+});
+
+test('Take Ownership is offered to ReportIt administrators too', function (string $access, bool $reports_admin, bool $offered) {
+	[$page] = reportit_review($access, $reports_admin, array(), function () {
+		print serialize(\CactiReportReportitReview\reports_page_actions());
+	});
+
+	expect(isset(unserialize($page)[REPORTS_OWN]))->toBe($offered);
+
+	// the confirmation asks to take ownership only of those who may
+	[$page] = reportit_review($access, $reports_admin, array('drp_action' => REPORTS_OWN, 'chk_reportit_21' => 'on'), '\CactiReportReportitReview\reports_form_actions');
+
+	expect(str_contains($page, 'take ownership of the following'))->toBe($offered);
+})->with(array(
+	'ReportIt administrator'          => array('admin', false, true),
+	'reports administrator'           => array('owner', true, true),
+	'ReportIt report owner'           => array('owner', false, false),
 ));

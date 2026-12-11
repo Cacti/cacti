@@ -65,7 +65,12 @@ function db_fetch_cell_prepared($sql, $params = array(), $col_name = '', $log = 
 		return false;
 	}
 
-	return preg_match('/SELECT\s+user_id/', $sql) ? $report['user_id'] : $report['name'];
+	if (preg_match('/SELECT\s+user_id/', $sql)) {
+		// a running report is left alone, as ReportIt's own pages do
+		return (!empty($report['running']) && str_contains($sql, 'state <> 1')) ? false : $report['user_id'];
+	}
+
+	return $report['name'];
 }
 function db_fetch_assoc_prepared($sql, $params = array()) {
 	$GLOBALS['reportit_sql'][] = array($sql, $params);
