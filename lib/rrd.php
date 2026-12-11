@@ -2055,7 +2055,7 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 			break;
 		case 'right_axis_label':
 			if (!empty($value)) {
-				$graph_opts .= '--right-axis-label ' . cacti_escapeshellarg(rrd_substitute_host_query_data($value, $graph, array())) . RRD_NL;
+				$graph_opts .= '--right-axis-label=' . cacti_escapeshellarg(rrd_substitute_host_query_data($value, $graph, array())) . RRD_NL;
 			}
 
 			break;
@@ -2146,7 +2146,7 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 	/* if the user desires a watermark set it */
 	$watermark = str_replace("'", '"', read_config_option('graph_watermark'));
 	if ($watermark != '') {
-		$graph_opts .= '--watermark ' . cacti_escapeshellarg($watermark) . RRD_NL;
+		$graph_opts .= '--watermark=' . cacti_escapeshellarg($watermark) . RRD_NL;
 	}
 
 	return $graph_opts;

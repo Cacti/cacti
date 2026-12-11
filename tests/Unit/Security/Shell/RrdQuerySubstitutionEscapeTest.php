@@ -26,7 +26,7 @@ test('title substitution happens inside cacti_escapeshellarg', function () use (
 
 test('right-axis-label substitution happens inside cacti_escapeshellarg', function () use ($rrd) {
 	expect($rrd)->toContain(
-		"--right-axis-label ' . cacti_escapeshellarg(rrd_substitute_host_query_data(\$value, \$graph, array()))"
+		"--right-axis-label=' . cacti_escapeshellarg(rrd_substitute_host_query_data(\$value, \$graph, array()))"
 	);
 });
 

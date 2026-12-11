@@ -19,7 +19,7 @@
  * graph options.
  */
 
-require_once dirname(__DIR__, 3) . '/lib/rrd.php';
+require_once dirname(__DIR__, 4) . '/lib/rrd.php';
 
 beforeEach(function () {
 	global $config, $encryption;

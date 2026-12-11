@@ -55,13 +55,18 @@ try {
 		$config['config_options_array'][$type . '_size'] = 10;
 	}
 	require $root . '/include/global_arrays.php';
-	$graph = ['auto_scale' => 'on', 'auto_scale_opts' => '1', 'lower_limit' => '0', 'upper_limit' => '100', 'auto_scale_log' => '', 'scale_log_units' => '', 'auto_scale_rigid' => '', 'unit_value' => '', 'unit_exponent_value' => '', 'height' => '120', 'width' => '500', 'image_format_id' => 3, 'title_cache' => 'Capabilities', 'vertical_label' => 'Values', 'legend_position' => 'south', 'legend_direction' => 'topdown', 'left_axis_formatter' => 'numeric', 'right_axis_formatter' => 'numeric'];
+	$config['config_options_array']['graph_watermark'] = 'Host /var';
+	$graph = ['auto_scale' => 'on', 'auto_scale_opts' => '1', 'lower_limit' => '0', 'upper_limit' => '100', 'auto_scale_log' => '', 'scale_log_units' => '', 'auto_scale_rigid' => '', 'unit_value' => '', 'unit_exponent_value' => '', 'height' => '120', 'width' => '500', 'image_format_id' => 3, 'title_cache' => 'Capabilities', 'vertical_label' => 'Values', 'right_axis' => '1:0', 'right_axis_label' => 'Used /var', 'legend_position' => 'south', 'legend_direction' => 'topdown', 'left_axis_formatter' => 'numeric', 'right_axis_formatter' => 'numeric'];
 	$data = ['graph_start' => 1700000000, 'graph_end' => 1700003600, 'graph_theme' => 'modern'];
 	$graphCommand = rrd_function_process_graph_options(1700000000, 1700003600, $graph, $data);
 	foreach (['legend-position', 'legend-direction', 'left-axis-formatter', 'right-axis-formatter'] as $flag) {
 		if (str_contains($graphCommand, '--' . $flag) !== version_compare(get_rrdtool_version(), '1.4', '>=')) {
 			throw new RuntimeException('Native graph formatter capability changed.');
 		}
+	}
+	// the RRDtool Proxy Server exempts display text only in the attached --option=value form
+	if (!str_contains($graphCommand, "--right-axis-label='Used /var'") || !str_contains($graphCommand, "--watermark='Host /var'")) {
+		throw new RuntimeException('Graph text options are not attached to their values.');
 	}
 	echo json_encode(['count' => $count, 'empty' => $empty, 'commands' => $commands], JSON_THROW_ON_ERROR), "\n";
 } finally {

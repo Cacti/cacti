@@ -103,7 +103,7 @@ Cacti CHANGELOG
 -security#9390: Harden - Bind the values in the Data Collector duplicate host check and accept only interface names on IPv6 addresses as zone indexes
 -security#9454: Count Device exceptions instead of tree exceptions in get_simple_device_perms(), so a Device policy of Allow with Device deny exceptions no longer lists the denied Devices, and their sites and tree branches, through get_allowed_devices()
 -issue: Center the Device Status column in the Automation matching Devices, Graphs, Objects and Tree Items tables
--issue: Align the RRDtool Proxy client with RRDtool Proxy Server 1.2.32: quote argument-list commands such as RRD Check fetch requests, stop negotiating the unsupported encryption setting, quote the default font and omit local font file paths from graphs
+-issue: Align the RRDtool Proxy client with RRDtool Proxy Server 1.2.32: quote argument-list commands such as RRD Check fetch requests, stop negotiating the unsupported encryption setting, quote the default font, omit local font file paths from graphs and send the watermark and right-axis label in the attached --option=value form
 -issue#9351: Remove the SNMP input data cacti.sql shipped for data templates it does not include, which a data template created later with the same id inherited and Export Templates then referenced without defining, and clean it from existing installs on upgrade
 -issue#9351: Apply the session SQL mode and time zone to the connection db_connect_real() opens, so a remote Data Collector's connection to the main server is no longer left in strict mode
 -issue#2815: Render empty known query fields as blank graph text without changing suggested-value fallback
