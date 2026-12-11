@@ -404,6 +404,7 @@ Cacti CHANGELOG
 -feature#9351: Let Stream devices move themselves to the Data Collector that receives their data: lock the Poller Association of an existing Stream device on the Device edit page and in api_device_save(), and leave the Data Collector of Stream devices alone in the Change Device Settings action
 -feature#9433: Combine a polled Device's own availability check with its Stream data: the host columns stream_availability (None, And, Or), stream_state (Unknown, Receiving, Silent) and stream_state_time, which the Data Streams plugin sets, make update_host_status() mark a Device down while its Stream data is silent (And), or up while it arrives although its own check fails (Or); stream_state_time, which the plugin refreshes every polling cycle, makes a state older than two polling intervals count as unknown
 -feature#9416: Apply the User Settings tab of a User Group to members who may not keep custom User Settings
+-feature#9465: List and manage the ReportIt plugin's reports next to the classic reports on the Reports page
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting
@@ -499,7 +500,6 @@ Cacti CHANGELOG
 -feature: Update PHPMailer to 6.10 to support SMTPUTF8
 -feature: Update phpseclib for the Service Check plugin
 -feature: Update jstree to 3.3.17 for CSP Level 3 compliance
--feature: List and manage the ReportIt plugin's reports next to the classic reports on the Reports page
 
 1.2.30
 -issue#6089: Unable to add new users

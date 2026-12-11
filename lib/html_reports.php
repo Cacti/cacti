@@ -543,6 +543,7 @@ function reports_form_actions() {
 
 	/* setup some variables */
 	$reports_list = ''; $i = 0;
+	$reportit     = reports_reportit_available();
 	/* loop through each of the graphs selected on the previous page and get more info about them */
 	foreach ($_POST as $var => $val) {
 		if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
@@ -560,7 +561,7 @@ function reports_form_actions() {
 			$reports_array[$i] = $matches[1];
 
 			$i++;
-		} elseif (preg_match('/^chk_reportit_([0-9]+)$/', $var, $matches) && reports_reportit_available() && reports_reportit_authorized((int) $matches[1])) {
+		} elseif (preg_match('/^chk_reportit_([0-9]+)$/', $var, $matches) && $reportit && reports_reportit_authorized((int) $matches[1])) {
 			$reports_list .= '<li>' . html_escape(db_fetch_cell_prepared('SELECT name FROM plugin_reportit_reports WHERE id = ?', array($matches[1]))) . '</li>';
 
 			$reportit_array[] = $matches[1];
@@ -2153,20 +2154,20 @@ function reports() {
 		$sql_where .= ($sql_where != '' ? " AND reports.enabled = ''" : " WHERE reports.enabled = ''");
 	}
 
-	/* account for permissions */
-	if (is_reports_admin()) {
-		$sql_join = 'LEFT JOIN user_auth ON user_auth.id=reports.user_id';
-	} else {
-		$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . ' user_auth.id = ?';
-		$params[] = $_SESSION['sess_user_id'];
-		$sql_join = 'INNER JOIN user_auth ON user_auth.id=reports.user_id';
+	$reportit = reports_reportit_available();
+
+	/* ReportIt's reports go by ReportIt's realms: all of them for its
+	 * administrators, their own for its report owners */
+	if ($reportit) {
+		$reportit_filter = reports_owner_filter(reports_reportit_access() == 'admin', $sql_where, $params);
 	}
 
-	$reportit = reports_reportit_available();
+	/* account for permissions */
+	list($sql_join, $sql_where, $params) = reports_owner_filter(is_reports_admin(), $sql_where, $params);
 
 	if ($reportit && get_request_var('report_type') != 'reports') {
 		/* ReportIt's reports, by themselves or with the classic ones */
-		list($total_rows, $reports_list) = reports_reportit_list($sql_join, $sql_where, $params, $rows);
+		list($total_rows, $reports_list) = reports_reportit_list(array($sql_join, $sql_where, $params), $reportit_filter, $rows);
 	} else {
 		$total_rows   = get_total_row_data($_SESSION['sess_user_id'], "SELECT COUNT(reports.id) FROM reports $sql_join $sql_where", $params);
 		$reports_list = reports_classic_list($sql_join, $sql_where, $params, $rows);
@@ -2356,9 +2357,48 @@ function reports_classic_list($sql_join, $sql_where, $params, $rows) {
 }
 
 /**
+ * Limits a report list to the current user's reports, unless the user may see
+ * everyone's.
+ *
+ * @param bool   $all        Whether the user may see every user's reports.
+ * @param string $sql_where  The filter of the page.
+ * @param array  $params     The values bound into the filter.
+ *
+ * @return array The join to the report owners, the filter, and its values.
+ */
+function reports_owner_filter($all, $sql_where, $params) {
+	if ($all) {
+		return array('LEFT JOIN user_auth ON user_auth.id=reports.user_id', $sql_where, $params);
+	}
+
+	$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . ' user_auth.id = ?';
+	$params[]   = $_SESSION['sess_user_id'];
+
+	return array('INNER JOIN user_auth ON user_auth.id=reports.user_id', $sql_where, $params);
+}
+
+/**
+ * The current user's access to ReportIt's reports, by ReportIt's own realms:
+ * Manage Reports for every user's reports, Create Reports for the user's own.
+ * ReportIt defines the realm constants while it is loaded.
+ *
+ * @return string 'admin', 'owner', or '' for none.
+ */
+function reports_reportit_access() {
+	if (defined('REPORTIT_USER_ADMIN') && is_realm_allowed(REPORTIT_USER_ADMIN)) {
+		return 'admin';
+	} elseif (defined('REPORTIT_USER_OWNER') && is_realm_allowed(REPORTIT_USER_OWNER)) {
+		return 'owner';
+	}
+
+	return '';
+}
+
+/**
  * Whether the ReportIt plugin's reports are listed and managed on the Reports
- * page: the plugin is enabled and its reports have the scheduler columns of
- * ReportIt 3.0 and later.  ReportIt's report functions are loaded when they are.
+ * page: the plugin is enabled, its reports have the scheduler columns and its
+ * report functions of ReportIt 4.0 and later, and the user has one of
+ * ReportIt's realms.  ReportIt's report functions are loaded when they are.
  *
  * @return bool True when ReportIt's reports are available.
  */
@@ -2373,12 +2413,13 @@ function reports_reportit_available() {
 		include_once($config['base_path'] . '/plugins/reportit/lib/funct_reports.php');
 	}
 
-	return true;
+	return function_exists('api_reportit_delete_report') && reports_reportit_access() != '';
 }
 
 /**
  * Whether the current user may act on a ReportIt report from the Reports
- * page: a reports administrator, or the report's owner.
+ * page: a ReportIt administrator, or the report's owner with ReportIt's
+ * Create Reports realm.
  *
  * @param int $report_id The ReportIt report.
  *
@@ -2394,7 +2435,9 @@ function reports_reportit_authorized($report_id) {
 		return false;
 	}
 
-	return is_reports_admin() || (int) $owner === (int) $_SESSION['sess_user_id'];
+	$access = reports_reportit_access();
+
+	return $access == 'admin' || ($access == 'owner' && (int) $owner === (int) $_SESSION['sess_user_id']);
 }
 
 /**
@@ -2432,14 +2475,15 @@ function reports_reportit_type_filter() {
  * zone, comparable with the classic reports' epochs.  They come along as
  * text too, shown as ReportIt's own pages show them.
  *
- * @param string $sql_join   The join to the report owners.
- * @param string $sql_where  The filter of the page, on the reports alias.
- * @param array  $params     The values bound into the filter.
- * @param int    $rows       The reports per page.
+ * @param array $classic          The join to the classic reports' owners, their filter, and its values.
+ * @param array $reportit_filter  The same for ReportIt's reports, on the reports alias.
+ * @param int   $rows             The reports per page.
  *
  * @return array The number of reports, and the reports of the page.
  */
-function reports_reportit_list($sql_join, $sql_where, $params, $rows) {
+function reports_reportit_list($classic, $reportit_filter, $rows) {
+	list($sql_join, $sql_where, $params) = $reportit_filter;
+
 	$reportit = "SELECT 'reportit' AS type, reports.id, reports.user_id, reports.name, reports.enabled,
 		user_auth.full_name, user_auth.username, 0 AS intrvl, 0 AS count, reports.sched_type,
 		IF(reports.last_started > '1971-01-01', UNIX_TIMESTAMP(reports.last_started), 0) AS lastsent,
@@ -2453,17 +2497,19 @@ function reports_reportit_list($sql_join, $sql_where, $params, $rows) {
 		$sql        = $reportit;
 		$sql_params = $params;
 	} else {
+		list($classic_join, $classic_where, $classic_params) = $classic;
+
 		$sql = "SELECT 'reports' AS type, reports.id, reports.user_id, reports.name, reports.enabled,
 			user_auth.full_name, user_auth.username, reports.intrvl, reports.count, 0 AS sched_type,
 			reports.lastsent, reports.mailtime, reports.from_name, reports.email, reports.attachment_type,
 			NULL AS last_started, NULL AS next_start
 			FROM reports
-			$sql_join
-			$sql_where
+			$classic_join
+			$classic_where
 			UNION ALL
 			$reportit";
 
-		$sql_params = array_merge($params, $params);
+		$sql_params = array_merge($classic_params, $params);
 	}
 
 	/* a combined list sorts by the columns both kinds of report have */
@@ -2487,7 +2533,7 @@ function reports_reportit_list($sql_join, $sql_where, $params, $rows) {
 	$reports_list = db_fetch_assoc_prepared("$sql
 		ORDER BY " . $sort_columns[$sort_column] . ' ' .
 		(strtoupper(get_request_var('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
-		' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows, $sql_params);
+		', type, id LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows, $sql_params);
 
 	return array($total_rows, $reports_list);
 }
@@ -2560,7 +2606,7 @@ function reports_reportit_form_actions($action) {
 
 		if ($action == REPORTS_DELETE && function_exists('api_reportit_delete_report')) {
 			api_reportit_delete_report($id);
-		} elseif ($action == REPORTS_OWN && is_reports_admin() && function_exists('api_reportit_take_ownership')) {
+		} elseif ($action == REPORTS_OWN && reports_reportit_access() == 'admin' && function_exists('api_reportit_take_ownership')) {
 			api_reportit_take_ownership($id, (int) $_SESSION['sess_user_id']);
 		} elseif ($action == REPORTS_DUPLICATE && function_exists('api_reportit_duplicate_report')) {
 			/* ReportIt names its copies with <report_title> where the page uses <name> */

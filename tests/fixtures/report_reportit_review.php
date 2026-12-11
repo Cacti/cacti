@@ -33,6 +33,7 @@ function csrf_require_post() {}
 function force_session_data() {}
 function get_reports_page() { return 'reports_user.php'; }
 function is_reports_admin() { return $GLOBALS['reportit_admin']; }
+function is_realm_allowed($realm) { return in_array($realm, $GLOBALS['reportit_realms'], true); }
 function __(...$args) { return $args[0]; }
 function __esc(...$args) { return $args[0]; }
 function html_escape($string) { return htmlspecialchars((string) $string, ENT_QUOTES, 'UTF-8'); }
@@ -74,6 +75,14 @@ function db_fetch_assoc_prepared($sql, $params = array()) {
 }
 
 namespace {
+/* ReportIt's realms, as its config_arrays hook defines them */
+if (!defined('REPORTIT_USER_OWNER')) {
+	define('REPORTIT_USER_OWNER', 1102);
+}
+if (!defined('REPORTIT_USER_ADMIN')) {
+	define('REPORTIT_USER_ADMIN', 1103);
+}
+
 /* ReportIt's report functions, global as the plugin's are, recording what the page asks of them */
 function api_reportit_delete_report($id) { $GLOBALS['reportit_calls'][] = "delete $id"; }
 function api_reportit_take_ownership($id, $user) { $GLOBALS['reportit_calls'][] = "own $id $user"; }

@@ -30,6 +30,7 @@ function get_nfilter_request_var($name, $default = '') { return REPORTS_DELETE; 
 function input_validate_input_number($value, $variable = '') {}
 function get_reports_page() { return 'reports_user.php'; }
 function is_reports_admin() { return $GLOBALS['report_action_admin']; }
+function reports_reportit_available() { return false; }
 function __(...$args) { return $args[0]; }
 function __esc(...$args) { return $args[0]; }
 function html_escape($string) { return htmlspecialchars((string) $string, ENT_QUOTES, 'UTF-8'); }
