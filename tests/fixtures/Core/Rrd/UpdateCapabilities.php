@@ -24,11 +24,17 @@ function capability_fixture_execute($command, ...$args) {
 
 	return 'OK';
 }
+function capability_fixture_response_ok($result) {
+	return $result === 'OK';
+}
+function capability_fixture_add_missing_ds(...$args) {
+	return false;
+}
 $source   = file_get_contents($root . '/lib/rrd.php');
 $start    = strpos($source, 'function rrdtool_function_update(');
 $end      = strpos($source, "\nfunction ", $start + 1);
 $function = substr($source, $start, $end - $start);
-$map      = ['rrdtool_function_update' => 'capability_fixture_update', 'get_rrdtool_version' => 'capability_fixture_version', 'cacti_version_compare' => 'capability_fixture_compare', 'file_exists' => 'capability_fixture_exists', 'read_config_option' => 'capability_fixture_config', 'rrdtool_execute' => 'capability_fixture_execute'];
+$map      = ['rrdtool_function_update' => 'capability_fixture_update', 'get_rrdtool_version' => 'capability_fixture_version', 'cacti_version_compare' => 'capability_fixture_compare', 'file_exists' => 'capability_fixture_exists', 'read_config_option' => 'capability_fixture_config', 'rrdtool_execute' => 'capability_fixture_execute', 'rrdtool_response_ok' => 'capability_fixture_response_ok', 'rrdtool_add_missing_ds' => 'capability_fixture_add_missing_ds'];
 $compiled = '';
 
 foreach (token_get_all('<?php ' . $function) as $token) {
