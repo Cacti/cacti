@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 15
     services:
       mysql:
-        image: ghcr.io/cacti/ci-images/mariadb:10.6@sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98
+        image: mariadb:10.6@sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98
         env:
           MYSQL_DATABASE: cacti_boost_contract
           MYSQL_USER: cactiuser
@@ -197,7 +197,7 @@ jobs:
         
     services:
       mysql:
-        image: ghcr.io/cacti/ci-images/mariadb:10.6@sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98
+        image: mariadb:10.6@sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98
         env:
           MYSQL_DATABASE: cacti
           MYSQL_HOST: 127.0.0.1
