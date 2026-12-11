@@ -120,6 +120,10 @@ function is_link(string $path) : bool {
 	return false;
 }
 
+function is_file(string $path) : bool {
+	return isset($GLOBALS['fixture_stat'][$path]);
+}
+
 function stat(string $path) : array|false {
 	return $GLOBALS['fixture_stat'][$path] ?? false;
 }
@@ -144,6 +148,10 @@ function fileperms(string $path) : int|false {
 }
 
 function chown(string $path, int $uid) : bool {
+	if (!$GLOBALS['fixture_poller']['root']) {
+		return false;
+	}
+
 	$GLOBALS['fixture_stat'][$path]['uid'] = $uid;
 
 	return true;
@@ -204,6 +212,8 @@ $GLOBALS['fixture_ds_rows'] = [
 	'spaced'  => ['data_source_type_id' => 1, 'rrd_heartbeat' => ' 300 ', 'rrd_minimum' => ' 5 ', 'rrd_maximum' => ' 10 '],
 	'badhb'   => ['data_source_type_id' => 1, 'rrd_heartbeat' => '6e2', 'rrd_minimum' => '0', 'rrd_maximum' => 'U'],
 	'compute' => ['data_source_type_id' => 5, 'rrd_heartbeat' => 600, 'rrd_minimum' => '0', 'rrd_maximum' => 'U'],
+	'sci'     => ['data_source_type_id' => 1, 'rrd_heartbeat' => 600, 'rrd_minimum' => '-1e3', 'rrd_maximum' => '1e12'],
+	'half'    => ['data_source_type_id' => 1, 'rrd_heartbeat' => 600, 'rrd_minimum' => '.5', 'rrd_maximum' => '5.'],
 	'speed'   => ['data_source_type_id' => 2, 'rrd_heartbeat' => 600, 'rrd_minimum' => '0', 'rrd_maximum' => '|query_ifSpeed|'],
 	'field'   => ['data_source_type_id' => 3, 'rrd_heartbeat' => 600, 'rrd_minimum' => '0', 'rrd_maximum' => '|query_ifMaxValue|'],
 	'gauge'   => ['data_source_type_id' => 1, 'rrd_heartbeat' => 300, 'rrd_minimum' => '10', 'rrd_maximum' => '5'],
@@ -326,4 +336,18 @@ check(rrdtool_missing_ds_spec(7, 'qzero') === 'DS:qzero:COUNTER:600:0:U', 'a que
 check(rrdtool_missing_ds_spec(7, 'spaced') === 'DS:spaced:GAUGE:300:5:10', 'surrounding whitespace is trimmed');
 check(rrdtool_missing_ds_spec(7, 'badhb') === false, 'a heartbeat outside the RRDtool grammar is rejected');
 check(rrdtool_missing_ds_spec(7, 'compute') === false, 'a COMPUTE Data Source is not added');
+check(rrdtool_missing_ds_spec(7, 'sci') === 'DS:sci:GAUGE:600:-1e3:1e12', 'exponent bounds are accepted');
+check(rrdtool_missing_ds_spec(7, 'half') === 'DS:half:GAUGE:600:.5:5.', 'bounds without a leading or trailing digit are accepted');
+
+// A non-root poller cannot give the RRDfile back to another owner, and that is logged.
+$GLOBALS['fixture_poller'] = ['root' => false, 'uid' => 1000, 'gid' => 1000, 'groups' => [1000, 48]];
+reset_fixture('on', ['/rra/owner.rrd' => ['traffic_in']]);
+$GLOBALS['fixture_stat']['/rra/owner.rrd'] = ['uid' => 48, 'gid' => 48, 'mode' => 0100660];
+check(rrdtool_add_missing_ds(7, '/rra/owner.rrd', 'traffic_in:extra') === true, 'the Data Source is added for another owner');
+check(preg_grep('/previous owner, group or mode could not be restored/', $GLOBALS['fixture_log']) !== [], 'an unrestorable owner is logged');
+
+// An RRDfile that is no longer a regular file after the tune is not changed.
+reset_fixture('on', ['/rra/gone.rrd' => ['traffic_in']]);
+check(rrdtool_restore_file_ownership('/rra/gone.rrd', ['uid' => 1000, 'gid' => 48, 'mode' => 0100660]) === false, 'a missing RRDfile is not changed');
+check(preg_grep('/no longer a regular file/', $GLOBALS['fixture_log']) !== [], 'a missing RRDfile is logged');
 print json_encode(['passed' => 'rrd-add-missing-data-source'], JSON_THROW_ON_ERROR) . "\n";

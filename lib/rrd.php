@@ -1942,7 +1942,10 @@ function rrdtool_missing_ds_spec(int $local_data_id, string $ds_name) : string|f
 
 	$spec = rrdtool_tune_ds_add_spec($ds_name, $data_source_types[$ds['data_source_type_id']], $heartbeat, $minimum, $maximum);
 
-	if (!preg_match('/^DS:[a-zA-Z0-9_]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:(U|-?[0-9]+(\.[0-9]+)?):(U|-?[0-9]+(\.[0-9]+)?)$/', $spec)) {
+	// the bounds use the grammar the Data Template form accepts for the RRD minimum and maximum
+	$bound = '(U|-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)';
+
+	if (!preg_match('/^DS:[a-zA-Z0-9_]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:' . $bound . ':' . $bound . '\z/', $spec)) {
 		return false;
 	}
 
@@ -1962,10 +1965,18 @@ function rrdtool_missing_ds_spec(int $local_data_id, string $ds_name) : string|f
 function rrdtool_restore_file_ownership(string $rrd_path, array $before, string $logopt = 'POLLER') : bool {
 	clearstatcache(true, $rrd_path);
 
+	// the RRDfile was replaced, so check again that it is a regular file before changing it
+	if (is_link($rrd_path) || !is_file($rrd_path)) {
+		cacti_log("WARNING: Data Sources were added to RRDfile '$rrd_path', but it is no longer a regular file, so its owner, group and mode were not restored.", false, $logopt);
+
+		return false;
+	}
+
 	$success = true;
 
-	if (function_exists('posix_getuid') && posix_getuid() == 0 && fileowner($rrd_path) !== $before['uid']) {
-		$success = chown($rrd_path, $before['uid']); // NOSONAR restores the RRDfile's own previous owner
+	// only root can give the RRDfile back to another owner, so a failed chown() is reported
+	if (fileowner($rrd_path) !== $before['uid']) {
+		$success = @chown($rrd_path, $before['uid']); // NOSONAR restores the RRDfile's own previous owner
 	}
 
 	if (filegroup($rrd_path) !== $before['gid']) {
