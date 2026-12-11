@@ -117,7 +117,7 @@ function boost_debug(string $message) : void {
 }
 
 function is_link(string $path) : bool {
-	return false;
+	return in_array($path, $GLOBALS['fixture_links'] ?? [], true);
 }
 
 function is_file(string $path) : bool {
@@ -350,4 +350,16 @@ check(preg_grep('/previous owner, group or mode could not be restored/', $GLOBAL
 reset_fixture('on', ['/rra/gone.rrd' => ['traffic_in']]);
 check(rrdtool_restore_file_ownership('/rra/gone.rrd', ['uid' => 1000, 'gid' => 48, 'mode' => 0100660]) === false, 'a missing RRDfile is not changed');
 check(preg_grep('/no longer a regular file/', $GLOBALS['fixture_log']) !== [], 'a missing RRDfile is logged');
+// A symbolic link is never tuned, so neither the link nor its target is replaced.
+reset_fixture('on', ['/rra/link.rrd' => ['traffic_in']]);
+$GLOBALS['fixture_links'] = ['/rra/link.rrd'];
+check(rrdtool_add_missing_ds(7, '/rra/link.rrd', 'traffic_in:extra') === false, 'a symbolic link is not repaired');
+check(tunes() === [], 'a symbolic link is not tuned');
+check(preg_grep('/The RRDfile is a symbolic link/', $GLOBALS['fixture_log']) !== [], 'a symbolic link is logged');
+$GLOBALS['fixture_links'] = [];
+
+// A name with a trailing newline is not a Data Source name.
+reset_fixture('on', ['/rra/newline.rrd' => ['traffic_in']]);
+check(rrdtool_add_missing_ds(7, '/rra/newline.rrd', "traffic_in:extra\n") === false, 'a name with a trailing newline is not repaired');
+check(tunes() === [], 'a name with a trailing newline is not tuned');
 print json_encode(['passed' => 'rrd-add-missing-data-source'], JSON_THROW_ON_ERROR) . "\n";

@@ -2020,7 +2020,7 @@ function rrdtool_add_missing_ds(int $local_data_id, string $rrd_path, string $te
 	$candidates = [];
 
 	foreach (array_unique(explode(':', $template)) as $ds_name) {
-		if (preg_match('/^[a-zA-Z0-9_]{1,19}$/', $ds_name) && !isset($attempted[$rrd_path . '|' . $ds_name])) {
+		if (preg_match('/^[a-zA-Z0-9_]{1,19}\z/', $ds_name) && !isset($attempted[$rrd_path . '|' . $ds_name])) {
 			$attempted[$rrd_path . '|' . $ds_name] = true;
 			$candidates[]                          = $ds_name;
 		}
@@ -2048,8 +2048,17 @@ function rrdtool_add_missing_ds(int $local_data_id, string $rrd_path, string $te
 		return false;
 	}
 
+	$local = !read_config_option('storage_location');
+
+	// 'rrdtool tune' would replace a symbolic link with a regular file and leave its target unchanged
+	if ($local && is_link($rrd_path)) {
+		cacti_log("WARNING: Unable to add missing Data Source(s) '" . implode("', '", $missing) . "' to RRDfile '$rrd_path' for Local Data ID $local_data_id.  The RRDfile is a symbolic link.", false, $logopt);
+
+		return false;
+	}
+
 	$tuned  = [];
-	$before = (read_config_option('storage_location') || is_link($rrd_path)) ? false : @stat($rrd_path);
+	$before = $local ? @stat($rrd_path) : false;
 
 	foreach ($missing as $ds_name) {
 		$spec = rrdtool_missing_ds_spec($local_data_id, $ds_name);
