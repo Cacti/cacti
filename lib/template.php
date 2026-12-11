@@ -1643,9 +1643,7 @@ function graph_template_connect_task_items(int $graph_template_id, array $cache_
 		[$cache_array['local_graph_id']], true, $db_conn);
 
 	foreach ($graph_item_list as $row) {
-		if (!isset($new_graph_items[$row['local_graph_template_item_id']])) {
-			$new_graph_items[$row['local_graph_template_item_id']] = $row['id'];
-		}
+		$new_graph_items[$row['local_graph_template_item_id']] ??= $row['id'];
 	}
 
 	// new data_template_rrd ids for the created data sources, keyed by
@@ -1656,16 +1654,14 @@ function graph_template_connect_task_items(int $graph_template_id, array $cache_
 	if (cacti_sizeof($local_data_ids)) {
 		$rrd_item_list = db_fetch_assoc('SELECT id, local_data_template_rrd_id, local_data_id
 			FROM data_template_rrd
-			WHERE local_data_id IN (' . implode(', ', array_map('intval', $local_data_ids)) . ')
+			WHERE local_data_id IN (' . implode(', ', array_map(intval(...), $local_data_ids)) . ')
 			ORDER BY id',
 			true, $db_conn);
 
 		foreach ($rrd_item_list as $row) {
 			$key = $row['local_data_template_rrd_id'] . ':' . $row['local_data_id'];
 
-			if (!isset($new_rrd_items[$key])) {
-				$new_rrd_items[$key] = $row['id'];
-			}
+			$new_rrd_items[$key] ??= $row['id'];
 		}
 	}
 

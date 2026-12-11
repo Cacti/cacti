@@ -71,7 +71,7 @@ function cacti_snmp_select_uptime(mixed $system_uptime, mixed $engine_time, ?int
 		return $engine_uptime;
 	}
 
-	$now         = $now ?? time();
+	$now ??= time();
 	$epoch_range = 5 * 366 * 86400;
 
 	if ($now > $epoch_range && abs($engine_time - $now) <= $epoch_range) {
@@ -829,13 +829,9 @@ function cacti_snmp_session_walk(object $session, mixed $oid, bool $dummy = fals
 
 	$session->value_output_format = $value_output_format;
 
-	if ($non_repeaters === null) {
-		$non_repeaters = 0;
-	}
+	$non_repeaters ??= 0;
 
-	if ($max_repetitions === null) {
-		$max_repetitions = $session->bulk_walk_size;
-	}
+	$max_repetitions ??= $session->bulk_walk_size;
 
 	if ($max_repetitions <= 0) {
 		$max_repetitions = 10;
@@ -997,7 +993,7 @@ function cacti_snmp_validate_oid(string $oid) : bool {
 		return false;
 	}
 
-	$validate = array_map('is_numeric', explode('.', $oid));
+	$validate = array_map(is_numeric(...), explode('.', $oid));
 
 	return !in_array(false, $validate, true);
 }
@@ -1612,14 +1608,14 @@ function snmp_format_agent($hostname, $port) {
 	if (preg_match('/^(udp6?|tcp6?):(.*)$/i', $hostname, $m)) {
 		$transport = $m[1];
 		$addr      = $m[2];
-		$addr_base = (strpos($addr, '%') !== false) ? explode('%', $addr, 2)[0] : $addr;
+		$addr_base = (str_contains($addr, '%')) ? explode('%', $addr, 2)[0] : $addr;
 
 		if (filter_var($addr_base, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 			return $transport . ':[' . $addr . ']:' . (int) $port;
 		}
 
 		$has_port = preg_match('/\]:\d+$/', $hostname) ||
-			(strpos($hostname, ']') === false && preg_match('/:\d+$/', $hostname));
+			(!str_contains($hostname, ']') && preg_match('/:\d+$/', $hostname));
 
 		if ($has_port || (int) $port === 161) {
 			return $hostname;
@@ -1630,11 +1626,11 @@ function snmp_format_agent($hostname, $port) {
 
 	/* Already bracketed (IPv6): keep an embedded port, but attach the configured
 	 * one when the target is bracket-only, e.g. [2001:db8::1] -> [2001:db8::1]:1161. */
-	if (strpos($hostname, '[') !== false) {
+	if (str_contains($hostname, '[')) {
 		return preg_match('/\]:\d+$/', $hostname) ? $hostname : $hostname . ':' . $port;
 	}
 
-	$host_ip = (strpos($hostname, '%') !== false) ? explode('%', $hostname, 2)[0] : $hostname;
+	$host_ip = (str_contains($hostname, '%')) ? explode('%', $hostname, 2)[0] : $hostname;
 
 	if (filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return '[' . $hostname . ']:' . $port;
@@ -1658,7 +1654,7 @@ function snmp_format_target(string $hostname, int|string $port = 161) : string {
 	}
 
 	$host_clean = trim($hostname, '[]');
-	$host_ip    = (strpos($host_clean, '%') !== false) ? explode('%', $host_clean, 2)[0] : $host_clean;
+	$host_ip    = (str_contains($host_clean, '%')) ? explode('%', $host_clean, 2)[0] : $host_clean;
 
 	if (filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return cacti_escapeshellarg('udp6:[' . $host_clean . ']:' . $port);
@@ -1832,7 +1828,7 @@ function snmp_auth_cache_build_map(array $rows): array {
 	$map = [];
 
 	foreach ($rows as $row) {
-		$username = isset($row['snmp_username']) ? $row['snmp_username'] : '';
+		$username = $row['snmp_username'] ?? '';
 
 		if ($username === '') {
 			continue;

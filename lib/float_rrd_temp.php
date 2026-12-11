@@ -56,8 +56,6 @@ function float_rrd_create_private_temp_dir(?string $base_dir = null) : string|fa
  *
  * @param string $temp_dir      Private per-run working directory
  * @param int    $local_data_id Local data source ID
- *
- * @return string
  */
 function float_rrd_build_xml_path(string $temp_dir, int $local_data_id) : string {
 	return rtrim($temp_dir, '/\\') . '/' . $local_data_id . '_' . bin2hex(random_bytes(8)) . '.xml';
@@ -105,8 +103,6 @@ function float_rrd_open_private_file(string $path, string $mode) {
  *
  * @param string $temp_dir           Private per-run working directory
  * @param bool   $preserve_debug_log Keep cacti_float_rrdfiles.log and its directory when true
- *
- * @return void
  */
 function float_rrd_cleanup_temp_dir(string $temp_dir, bool $preserve_debug_log = false) : void {
 	if ($temp_dir === '' || !is_dir($temp_dir) || is_link($temp_dir)) {

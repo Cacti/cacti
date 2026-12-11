@@ -5,7 +5,7 @@ include_once(__DIR__ . '/../lib/snmp.php');
 
 if (!isset($called_by_script_server)) {
 	array_shift($_SERVER['argv']);
-	print call_user_func_array('ss_esxi_vhosts', $_SERVER['argv']);
+	print call_user_func_array(ss_esxi_vhosts(...), $_SERVER['argv']);
 }
 
 function ss_esxi_vhosts(int $device_id) : string {

@@ -1366,7 +1366,7 @@ function reports_expand_device(array &$report, array $item, int $device_id, int 
 
 		if (cacti_sizeof($outgraphs)) {
 			// let's sort the graphs naturally
-			usort($outgraphs, 'necturally_sort_graphs');
+			usort($outgraphs, necturally_sort_graphs(...));
 
 			// start graph display
 			if ($title != '') {
@@ -1676,7 +1676,7 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 
 							if (cacti_sizeof($outgraphs)) {
 								// let's sort the graphs naturally
-								usort($outgraphs, 'necturally_sort_graphs');
+								usort($outgraphs, necturally_sort_graphs(...));
 
 								// start graph display
 								if ($title != '') {
@@ -1777,7 +1777,7 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 									}
 
 									// let's sort the graphs naturally
-									usort($graphs, 'necturally_sort_graphs');
+									usort($graphs, necturally_sort_graphs(...));
 
 									foreach ($graphs as $graph) {
 										$snmp_index_to_graph[$graph['snmp_index']][$graph['local_graph_id']] = $graph['title_cache'];
@@ -1957,7 +1957,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 function png2jpeg(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also
@@ -1998,7 +1998,7 @@ function png2jpeg(string $png_data) : string {
 function png2gif(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also
