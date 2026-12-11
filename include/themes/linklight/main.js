@@ -320,9 +320,10 @@ function linklightAvailabilityRings() {
 /* rrdtool draws its grid dashed and themes cannot pass --grid-dash, but the
  * graphs arrive as SVG: drop the dash from the thin grid strokes only, so
  * dashed data lines from graph templates (1px and wider) stay as drawn.
- * Areas get a crisp line along their top edge over a softened fill, so
- * overlapping series stay readable. On a dark canvas, dark series colours are
- * lifted to stay visible and white masks take the canvas colour. */
+ * Areas get a crisp line along their top edge over a fill that fades toward
+ * the base, so overlapping series stay readable. On a dark canvas, dark series
+ * colours are lifted to stay visible and white masks take the canvas colour.
+ * PNG graphs cannot be rewritten and keep rrdtool's drawing. */
 var linklightGridDone = (typeof WeakMap === 'function') ? new WeakMap() : null;
 var linklightGridObserver = null;
 
@@ -445,10 +446,10 @@ function linklightSolidGridImage(img) {
 			return tag;
 		}
 
-		// outside the plot: a legend swatch, shown at full strength like a key
+		// outside the plot: a legend key, at full strength (linklightGraphRestyle makes it a dot)
 		if (box.x0 < canvas.box.x0 - 1 || box.x1 > canvas.box.x1 + 1 || box.y0 < canvas.box.y0 - 1 || box.y1 > canvas.box.y1 + 1) {
-			changed = changed || area[2] !== '1';
-			return tag.replace('fill-opacity="' + area[2] + '"', 'fill-opacity="1"');
+			changed = true;
+			return tag.replace('<path ', '<path class="llKey" ').replace('fill-opacity="' + area[2] + '"', 'fill-opacity="1"');
 		}
 
 		// an opaque white area is a template mask drawn for a white canvas
@@ -461,11 +462,9 @@ function linklightSolidGridImage(img) {
 
 		changed = true;
 
-		if (parseFloat(area[2]) > 0.3) {
-			tag = tag.replace('fill-opacity="' + area[2] + '"', 'fill-opacity="0.3"');
-		}
-
-		return tag + '<path fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" stroke="' + area[1] + '" d="' + line + '"/>';
+		// linklightGraphRestyle gives the area its fading fill
+		return tag.replace('<path ', '<path class="llArea" ') +
+			'<path fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="' + area[1] + '" d="' + line + '"/>';
 	});
 
 	var canvasLuma = canvas === null ? 1 : linklightLuma(canvas.fill.slice(4, -1));
@@ -481,12 +480,281 @@ function linklightSolidGridImage(img) {
 		});
 	}
 
+	if (canvas !== null) {
+		var restyled = linklightGraphRestyle(out, canvas.box);
+
+		changed = changed || restyled !== out;
+		out = restyled;
+	}
+
 	if (changed) {
 		src = prefix + window.btoa(out);
 		img.setAttribute('src', src);
 	}
 
 	linklightGridDone.set(img, src);
+}
+
+var linklightSvgNs = 'http://www.w3.org/2000/svg';
+
+/* jQuery cannot create nodes in an SVG namespace, so new shapes come from the document */
+function linklightSvgNode(doc, name, attrs) {
+	return $(doc.createElementNS(linklightSvgNs, name)).attr(attrs);
+}
+
+/* The quieter canvas, on the parsed SVG: only the labelled horizontal grid
+ * lines and the time axis stay (no vertical lines, ticks or minor grid), 1px
+ * data lines become round 1.5px strokes, areas fade from the series colour at
+ * the top of the plot to almost nothing at its base (one gradient over the
+ * plot height, so equal values look equally strong in every series), and
+ * legend keys become dots. Nothing inside the plot moves. */
+function linklightGraphRestyle(svg, box) {
+	var doc;
+
+	try {
+		doc = $.parseXML(svg);
+	} catch (e) {
+		return svg;
+	}
+
+	var root = $(doc.documentElement);
+	var defs = root.children('defs').first();
+	var fades = {};
+	var count = 0;
+
+	if (!defs.length) {
+		defs = linklightSvgNode(doc, 'defs', {}).prependTo(root);
+	}
+
+	var inside = function(b) {
+		return b.x0 >= box.x0 - 1 && b.x1 <= box.x1 + 1 && b.y0 >= box.y0 - 1 && b.y1 <= box.y1 + 1;
+	};
+
+	// glyph outlines live in <defs>; everything drawn is outside it
+	root.find('path').filter(function() {
+		return !$(this).closest('defs').length;
+	}).each(function() {
+		var path = $(this);
+		var stroke = path.attr('stroke');
+		var width = parseFloat(path.attr('stroke-width')) || 0;
+
+		if (!stroke || stroke === 'none' || width <= 0) {
+			return;
+		}
+
+		var b = linklightPathBox(linklightPathPoints(path.attr('d') || ''));
+
+		if (width < 1) {
+			// grid, axes and ticks: keep only long horizontal lines
+			if ((b.x1 - b.x0 < 0.01 && b.y1 > b.y0) || Math.max(b.x1 - b.x0, b.y1 - b.y0) <= 4) {
+				path.remove();
+			}
+		} else if (width === 1 && inside(b)) {
+			path.attr({ 'stroke-width': '1.5', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+		}
+	});
+
+	root.find('path').filter(function() {
+		return $(this).attr('class') === 'llArea';
+	}).each(function() {
+		var area = $(this);
+		var fill = area.attr('fill');
+		var given = parseFloat(area.attr('fill-opacity'));
+		var opacity = Math.min(isNaN(given) ? 1 : given, 0.4);
+		var key = fill + ' ' + opacity;
+
+		if (!fades[key]) {
+			fades[key] = 'llFade' + count++;
+
+			linklightSvgNode(doc, 'linearGradient', { id: fades[key], gradientUnits: 'userSpaceOnUse', x1: 0, y1: box.y0, x2: 0, y2: box.y1 })
+				.append(linklightSvgNode(doc, 'stop', { offset: 0, 'stop-color': fill, 'stop-opacity': opacity }))
+				.append(linklightSvgNode(doc, 'stop', { offset: 1, 'stop-color': fill, 'stop-opacity': 0.03 }))
+				.appendTo(defs);
+		}
+
+		area.attr('fill', 'url(#' + fades[key] + ')').removeAttr('fill-opacity');
+	});
+
+	root.find('path').filter(function() {
+		return $(this).attr('class') === 'llKey';
+	}).each(function() {
+		var key = $(this);
+		var b = linklightPathBox(linklightPathPoints(key.attr('d') || ''));
+
+		key.replaceWith(linklightSvgNode(doc, 'circle', { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, r: (b.x1 - b.x0) / 2, fill: key.attr('fill') }));
+	});
+
+	linklightGraphLayout(doc, box, parseFloat(root.attr('width')) || 0);
+
+	return new XMLSerializer().serializeToString(doc);
+}
+
+var linklightGraphInk = null;
+
+/* The calmer layout, on the parsed SVG. rrdtool draws text as glyph outlines
+ * (one <g> of <use> glyphs per string), so text is known by where it sits: the
+ * title above the plot, y-axis labels beside it, time labels in the first row
+ * under it, then Cacti's centred "From ... To ..." line and the legend. The
+ * title moves to the legend's left edge, axis labels go muted, and the date
+ * line goes, with the rows under it moving up into its place. The plot never
+ * moves; a graph without a legend (thumbnails) keeps its title where it is. */
+function linklightGraphLayout(doc, box, width) {
+	var root = $(doc.documentElement);
+	var glyphs = {};
+	var texts = [];
+
+	if (linklightGraphInk === null) {
+		linklightGraphInk = {
+			title: String($(':root').css('--ll-ink') || '#e3ecf1').trim(),
+			axis: String($(':root').css('--ll-muted') || '#93a7b4').trim()
+		};
+	}
+
+	// each glyph's outline extent from its origin, from every point including curve
+	// controls (round letters are mostly curves); a space has no outline
+	root.find('defs g[id]').each(function() {
+		var xs = [];
+		var ys = [];
+		var re = /(-?[\d.]+) (-?[\d.]+)/g;
+		var d = $(this).children('path').attr('d') || '';
+		var m;
+
+		while ((m = re.exec(d)) !== null) {
+			xs.push(parseFloat(m[1]));
+			ys.push(parseFloat(m[2]));
+		}
+
+		glyphs[$(this).attr('id')] = xs.length ? { l: Math.min.apply(null, xs), r: Math.max.apply(null, xs), t: Math.min.apply(null, ys), b: Math.max.apply(null, ys) } : null;
+	});
+
+	root.find('g').filter(function() {
+		return !$(this).closest('defs').length;
+	}).each(function() {
+		var group = $(this);
+		var shown = group.children('use').map(function() {
+			var use = $(this);
+			var glyph = glyphs[(use.attr('xlink:href') || '').slice(1)];
+			var x = parseFloat(use.attr('x'));
+
+			var y = parseFloat(use.attr('y'));
+
+			return glyph ? { l: x + glyph.l, r: x + glyph.r, t: y + glyph.t, b: y + glyph.b, y: y } : null;
+		}).get();
+
+		if (!shown.length) {
+			return;
+		}
+
+		texts.push({
+			node: group,
+			left: Math.min.apply(null, shown.map(function(u) { return u.l; })),
+			right: Math.max.apply(null, shown.map(function(u) { return u.r; })),
+			top: Math.min.apply(null, shown.map(function(u) { return u.y; })),
+			inkTop: Math.min.apply(null, shown.map(function(u) { return u.t; })),
+			inkBottom: Math.max.apply(null, shown.map(function(u) { return u.b; })),
+			baseline: shown[0].y,
+			vertical: shown.some(function(u) { return u.y !== shown[0].y; }),
+			faint: parseFloat(group.attr('fill-opacity')) < 1
+		});
+	});
+
+	// y-axis labels sit beside the plot within its height (the '0' just under it); legend
+	// labels can also end left of the plot, but sit below the time labels
+	var axis = texts.filter(function(t) {
+		return t.right < box.x0 && (t.vertical || t.baseline <= box.y1 + 8);
+	});
+
+	var title = texts.filter(function(t) {
+		return !t.vertical && t.baseline < box.y0 && t.left < box.x1;
+	});
+
+	var rows = [];
+
+	texts.filter(function(t) {
+		return !t.vertical && t.baseline > box.y1 && axis.indexOf(t) < 0;
+	}).sort(function(a, b) {
+		return a.baseline - b.baseline;
+	}).forEach(function(t) {
+		var row = rows[rows.length - 1];
+
+		if (row && Math.abs(row.baseline - t.baseline) < 0.5) {
+			row.texts.push(t);
+		} else {
+			rows.push({ baseline: t.baseline, texts: [t] });
+		}
+	});
+
+	var legend = rows.slice(1);
+	var date = legend[0];
+
+	if (date && date.texts.length === 1 && !date.texts[0].faint && Math.abs((date.texts[0].left + date.texts[0].right) / 2 - width / 2) <= 10) {
+		var lift = legend[1] ? legend[1].baseline - date.baseline : 0;
+		var shift = 'translate(0 ' + (-lift) + ')';
+
+		date.texts[0].node.remove();
+		legend = legend.slice(1);
+
+		if (lift > 0) {
+			texts.forEach(function(t) {
+				if (t.top > date.baseline) {
+					t.node.attr('transform', shift);
+				}
+			});
+
+			root.find('path').filter(function() {
+				return !$(this).closest('defs').length && linklightPathBox(linklightPathPoints($(this).attr('d') || '')).y0 > date.baseline;
+			}).attr('transform', shift);
+
+			root.find('circle').each(function() {
+				var dot = $(this);
+				var cy = parseFloat(dot.attr('cy'));
+
+				if (cy - parseFloat(dot.attr('r')) > date.baseline) {
+					dot.attr('cy', cy - lift);
+				}
+			});
+		}
+	}
+
+	var edges = [];
+
+	legend.forEach(function(row) {
+		row.texts.forEach(function(t) {
+			if (!t.faint) {
+				edges.push(t.left);
+			}
+		});
+	});
+
+	root.find('circle').each(function() {
+		var dot = $(this);
+
+		if (parseFloat(dot.attr('cy')) > box.y1) {
+			edges.push(parseFloat(dot.attr('cx')) - parseFloat(dot.attr('r')));
+		}
+	});
+
+	if (edges.length && title.length) {
+		var dx = Math.min.apply(null, edges) - Math.min.apply(null, title.map(function(t) { return t.left; }));
+		var labels = axis.filter(function(t) { return !t.vertical; });
+		var titleTop = Math.min.apply(null, title.map(function(t) { return t.inkTop; }));
+		var dy = 0;
+
+		// over the y-axis labels now: lift it for a 6px gap above the top one, staying in the image
+		if (labels.length) {
+			var gap = Math.min.apply(null, labels.map(function(t) { return t.inkTop; })) - Math.max.apply(null, title.map(function(t) { return t.inkBottom; }));
+
+			dy = Math.max(0, Math.min(6 - gap, titleTop - 2));
+		}
+
+		title.forEach(function(t) {
+			t.node.attr({ transform: 'translate(' + dx + ' ' + (-dy) + ')', fill: linklightGraphInk.title });
+		});
+	}
+
+	axis.concat(rows.length ? rows[0].texts : []).forEach(function(t) {
+		t.node.attr('fill', linklightGraphInk.axis);
+	});
 }
 
 function linklightSolidGrid() {
