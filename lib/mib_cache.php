@@ -416,9 +416,7 @@ class MibCache {
 					$column_params['oid'] .= '.' . $this->active_table_entry;
 
 					if (isset($values[$column_params['name']])) {
-						$sql[] = '(' . db_qstr($column_params['name']) . ', ' .
-							db_qstr($values[$column_params['name']]) . ', ' .
-							db_qstr($column_params['oid']) . ')';
+						$sql[] = '(' . db_qstr($column_params['name']) . ', ' . db_qstr($values[$column_params['name']]) . ', ' . db_qstr($column_params['oid']) . ')';
 					}
 				}
 

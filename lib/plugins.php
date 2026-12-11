@@ -2268,12 +2268,9 @@ function plugin_fetch_latest_plugins() : mixed {
 
 	if ($repo == '' || $user == '') {
 		if (CACTI_WEB) {
-			raise_message('plugins_failed',
-				__('Unable to retrieve Cacti Plugins due to the Base API Repository URL or User not being set in Configuration > Settings > General > GitHub/GitLab API Settings.'),
-				MESSAGE_LEVEL_ERROR);
+			raise_message('plugins_failed', __('Unable to retrieve Cacti Plugins due to the Base API Repository URL or User not being set in Configuration > Settings > General > GitHub/GitLab API Settings.'), MESSAGE_LEVEL_ERROR);
 		} else {
-			print 'Unable to retrieve Cacti Plugins due to the Base API Repository URL or User not being set in ' .
-				'Configuration > Settings > General > GitHub/GitLab API Settings.' . PHP_EOL;
+			print 'Unable to retrieve Cacti Plugins due to the Base API Repository URL or User not being set in Configuration > Settings > General > GitHub/GitLab API Settings.' . PHP_EOL;
 		}
 
 		return false;
@@ -2354,8 +2351,7 @@ function plugin_fetch_latest_plugins() : mixed {
 
 					if ($unchanged) {
 						$skip = true;
-						cacti_log(sprintf('SKIPPED: Plugin:\'%s\', Tag/Release:\'%s\' Skipped as it has not changed',
-							$plugin_name, $tag_name), false, 'PLUGIN');
+						cacti_log(sprintf('SKIPPED: Plugin:\'%s\', Tag/Release:\'%s\' Skipped as it has not changed', $plugin_name, $tag_name), false, 'PLUGIN');
 					} else {
 						$skip = false;
 					}
@@ -2380,8 +2376,7 @@ function plugin_fetch_latest_plugins() : mixed {
 
 								if ($file_details === false) {
 									if (CACTI_WEB) {
-										raise_message('plugins_failed', __('Unable to get archive from GitHub/GitLab location.'),
-											MESSAGE_LEVEL_ERROR);
+										raise_message('plugins_failed', __('Unable to get archive from GitHub/GitLab location.'), MESSAGE_LEVEL_ERROR);
 										header('Location: plugins.php');
 
 										exit;
@@ -2402,8 +2397,7 @@ function plugin_fetch_latest_plugins() : mixed {
 
 								if ($file_details === false) {
 									if (CACTI_WEB) {
-										raise_message('plugins_failed', __('Unable to get %s from GitHub/GitLab location.', $file),
-											MESSAGE_LEVEL_ERROR);
+										raise_message('plugins_failed', __('Unable to get %s from GitHub/GitLab location.', $file), MESSAGE_LEVEL_ERROR);
 										header('Location: plugins.php');
 
 										exit;
@@ -2464,8 +2458,7 @@ function plugin_fetch_latest_plugins() : mixed {
 
 						$pend = microtime(true);
 
-						cacti_log(sprintf('UPDATED: Plugin:\'%s\', Tag/Release:\'%s\' Updated in %0.2f seconds.',
-							$plugin_name, $json_data[0]['tag_name'], $pend - $pstart), false, 'PLUGIN');
+						cacti_log(sprintf('UPDATED: Plugin:\'%s\', Tag/Release:\'%s\' Updated in %0.2f seconds.', $plugin_name, $json_data[0]['tag_name'], $pend - $pstart), false, 'PLUGIN');
 					}
 				}
 			}
@@ -2474,9 +2467,7 @@ function plugin_fetch_latest_plugins() : mixed {
 
 			if ($develop === false) {
 				if (CACTI_WEB) {
-					raise_message('plugins_failed',
-						__('Unable to get develop repo data for plugin %s from GitHub/GitLab location.', $plugin_name),
-						MESSAGE_LEVEL_ERROR);
+					raise_message('plugins_failed', __('Unable to get develop repo data for plugin %s from GitHub/GitLab location.', $plugin_name), MESSAGE_LEVEL_ERROR);
 					header('Location: plugins.php');
 
 					exit;
@@ -2489,8 +2480,7 @@ function plugin_fetch_latest_plugins() : mixed {
 
 			if (cacti_sizeof($develop) && isset($develop['pushed_at'])) {
 				$published_at = date('Y-m-d H:i:s', strtotime($develop['pushed_at']));
-				$tag_name     = (isset($develop['default_branch']) && $develop['default_branch'] != '') ?
-					$develop['default_branch'] : 'develop';
+				$tag_name     = (isset($develop['default_branch']) && $develop['default_branch'] != '') ? $develop['default_branch'] : 'develop';
 
 				$unchanged = db_fetch_cell_prepared('SELECT COUNT(*)
 					FROM plugin_available
@@ -2502,8 +2492,7 @@ function plugin_fetch_latest_plugins() : mixed {
 
 				if ($unchanged) {
 					$skip = true;
-					cacti_log(sprintf('SKIPPED: Plugin:\'%s\', Tag/Release:\'%s\' Skipped as it has not changed',
-						$plugin_name, $tag_name), false, 'PLUGIN');
+					cacti_log(sprintf('SKIPPED: Plugin:\'%s\', Tag/Release:\'%s\' Skipped as it has not changed', $plugin_name, $tag_name), false, 'PLUGIN');
 				} else {
 					$skip = false;
 				}
@@ -2553,8 +2542,7 @@ function plugin_fetch_latest_plugins() : mixed {
 
 							if ($file_details === false) {
 								if (CACTI_WEB) {
-									raise_message('plugins_failed', __('Unable to get %s from GitHub/GitLab location.', $file),
-										MESSAGE_LEVEL_ERROR);
+									raise_message('plugins_failed', __('Unable to get %s from GitHub/GitLab location.', $file), MESSAGE_LEVEL_ERROR);
 									header('Location: plugins.php');
 
 									exit;
@@ -2615,8 +2603,7 @@ function plugin_fetch_latest_plugins() : mixed {
 
 					$pend = microtime(true);
 
-					cacti_log(sprintf('UPDATED: Plugin:\'%s\', Tag/Release:\'%s\' Updated in %0.2f seconds.',
-						$plugin_name, $tag_name, $pend - $pstart), false, 'PLUGIN');
+					cacti_log(sprintf('UPDATED: Plugin:\'%s\', Tag/Release:\'%s\' Updated in %0.2f seconds.', $plugin_name, $tag_name, $pend - $pstart), false, 'PLUGIN');
 				}
 			}
 		}
@@ -2628,18 +2615,12 @@ function plugin_fetch_latest_plugins() : mixed {
 	$updated_plugins = $updated;
 
 	if (cacti_sizeof($avail_plugins)) {
-		raise_message('plugins_fetched',
-			__('There were \'%s\' Plugins found at The Cacti Groups GitHub site and \'%s\' Plugins Tags/Releases were retrieved and updated in %0.2f seconds.',
-				$total_plugins, $updated_plugins, $end - $start),
-			MESSAGE_LEVEL_INFO);
+		raise_message('plugins_fetched', __('There were \'%s\' Plugins found at The Cacti Groups GitHub site and \'%s\' Plugins Tags/Releases were retrieved and updated in %0.2f seconds.', $total_plugins, $updated_plugins, $end - $start), MESSAGE_LEVEL_INFO);
 	} else {
-		raise_message('plugins_fetched',
-			__('Unable to reach The Cacti Groups GitHub site.  No plugin data retrieved in %0.2f seconds.', $end - $start),
-			MESSAGE_LEVEL_WARN);
+		raise_message('plugins_fetched', __('Unable to reach The Cacti Groups GitHub site.  No plugin data retrieved in %0.2f seconds.', $end - $start), MESSAGE_LEVEL_WARN);
 	}
 
-	cacti_log(sprintf('PLUGIN STATS: Time:%0.2f Plugins:%d Updated:%d',
-		$end - $start, cacti_sizeof($avail_plugins), $updated_plugins), false, 'SYSTEM');
+	cacti_log(sprintf('PLUGIN STATS: Time:%0.2f Plugins:%d Updated:%d', $end - $start, cacti_sizeof($avail_plugins), $updated_plugins), false, 'SYSTEM');
 
 	return $avail_plugins;
 }
@@ -2696,9 +2677,7 @@ function plugin_make_github_request(string $url, string $type = 'json') : mixed 
 			if (isset($json_data['message'])) {
 				raise_message('rate_limited', $json_data['message'], MESSAGE_LEVEL_ERROR);
 			} else {
-				raise_message('rate_limited',
-					__('You have been rate limited by Google.  Please create yourself a personal access token before trying this again'),
-					MESSAGE_LEVEL_ERROR);
+				raise_message('rate_limited', __('You have been rate limited by Google.  Please create yourself a personal access token before trying this again'), MESSAGE_LEVEL_ERROR);
 			}
 
 			return false;
