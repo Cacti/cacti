@@ -1458,7 +1458,7 @@ function validate_sort_column(string $column) : string {
  * @param string $column  The requested sort column.
  * @param array  $allowed The columns or SQL fragments the page can sort by.
  * @param string $default Returned when $column is not allowed. Falls back to
- *                        the first allowed entry when empty.
+ *                        the first allowed entry when empty, whatever its key.
  *
  * @return string An entry of $allowed, or $default.
  */
@@ -1467,7 +1467,7 @@ function cacti_validate_sort_column(string $column, array $allowed, string $defa
 		return $column;
 	}
 
-	return $default !== '' ? $default : (string) ($allowed[0] ?? 'id');
+	return $default !== '' ? $default : ($allowed !== [] ? (string) reset($allowed) : 'id');
 }
 
 /**

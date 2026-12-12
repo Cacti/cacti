@@ -379,7 +379,12 @@ describe('report expansion and graph additions', function () {
 	$schema = [
 		'CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)',
 		'CREATE TABLE settings_user (user_id INTEGER, name TEXT, value TEXT)',
-		'CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT)',
+		'CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, reset_perms INTEGER)',
+		// no user holds a realm here, so nobody is a reports administrator
+		'CREATE TABLE user_auth_realm (realm_id INTEGER, user_id INTEGER)',
+		'CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT)',
+		'CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER)',
+		'CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)',
 		'CREATE TABLE host (id INTEGER PRIMARY KEY, description TEXT, host_template_id INTEGER)',
 		'CREATE TABLE graph_templates (id INTEGER PRIMARY KEY, name TEXT)',
 		'CREATE TABLE graph_local (id INTEGER PRIMARY KEY, host_id INTEGER, graph_template_id INTEGER, snmp_query_id INTEGER, snmp_index TEXT)',
@@ -419,20 +424,23 @@ describe('report expansion and graph additions', function () {
 
 	it('refuses to add a graph to another owner\'s report or a graph the owner cannot see', function () use ($schema) {
 		automation_changed_paths_database($schema, function () {
-			$prior = $_SESSION[SESS_USER_ID] ?? null;
+			// the ownership check asks the session whether the user administers reports
+			$keys  = [SESS_USER_ID, SESS_USER_REALMS, SESS_USER_PERMS_KEY];
+			$prior = array_intersect_key($_SESSION ?? [], array_flip($keys));
 
 			try {
+				unset($_SESSION[SESS_USER_REALMS], $_SESSION[SESS_USER_PERMS_KEY]);
+
 				$_SESSION[SESS_USER_ID] = 7;
 				expect(reports_add_graphs(1, 3, 1, '1'))->toBeFalse();
 
 				$_SESSION[SESS_USER_ID] = 8;
 				expect(reports_add_graphs(1, 3, 1, '1'))->toBeFalse();
 			} finally {
-				if ($prior === null) {
-					unset($_SESSION[SESS_USER_ID]);
-				} else {
-					$_SESSION[SESS_USER_ID] = $prior;
+				foreach ($keys as $key) {
+					unset($_SESSION[$key]);
 				}
+				$_SESSION = $prior + ($_SESSION ?? []);
 			}
 		});
 	});
