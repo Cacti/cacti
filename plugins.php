@@ -1887,10 +1887,11 @@ function format_archive_plugin_row(array $plugin, string $table) : string {
 }
 
 function plugin_required_for_others(array $plugin, string $table) : mixed {
-	$required_for_others = db_fetch_cell("SELECT GROUP_CONCAT(plugin)
+	$required_for_others = db_fetch_cell_prepared("SELECT GROUP_CONCAT(plugin)
 		FROM $table
-		WHERE requires LIKE '%" . $plugin['plugin'] . "%'
-		AND status IN (1,4,7)");
+		WHERE requires LIKE ?
+		AND status IN (1,4,7)",
+		['%' . $plugin['plugin'] . '%']);
 
 	if ($required_for_others) {
 		$parts = explode(',', $required_for_others);

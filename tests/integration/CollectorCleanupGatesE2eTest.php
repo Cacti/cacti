@@ -971,7 +971,7 @@ test('poller_maintenance.php proxy mode filters unsafe RRDproxy names and drains
 
 		$result = json_decode($cli['stdout'], true, 512, JSON_THROW_ON_ERROR);
 
-		expect($result['commands'])->toBe(['unlink plain.rrd', 'archive sub/with space.rrd'])
+		expect($result['commands'])->toBe(["unlink 'plain.rrd'", "archive 'sub/with space.rrd'"])
 			->and($result['removed'])->toBe([1, 2])
 			->and($result['purged'])->toBe(1)
 			->and($result['archived'])->toBe(1)
