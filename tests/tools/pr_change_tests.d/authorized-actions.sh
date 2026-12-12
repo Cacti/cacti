@@ -1,0 +1,7 @@
+for mode in requests denied reorder oauth profile; do
+	run_probe AuthorizedActions.php "authorized-actions-$mode" "$mode"
+done
+if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
+	run_probe BulkActionPostOnly.php bulk-action-post-only
+fi
+add_browser_spec authorized-post-actions
