@@ -89,7 +89,7 @@ CMD ["apache2-foreground"]
 
 # Build managed assets inside the image; do not copy generated package source
 # into the repository just to run a profile from a clean checkout.
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS profile-assets
+FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS profile-assets
 WORKDIR /assets
 COPY package.json package-lock.json ./
 COPY build/ build/
