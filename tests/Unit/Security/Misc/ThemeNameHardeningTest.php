@@ -140,7 +140,7 @@ test('the theme name is encoded where pages print it into script', function () u
 	$profile = file_get_contents($root . '/auth_profile.php');
 
 	expect($session)->toContain('var theme=<?php print cacti_js_encode(get_selected_theme()); ?>;')
-		->and($profile)->toContain('var currentTheme = <?php print cacti_js_encode(get_selected_theme()); ?>;')
+		->and($profile)->toContain('var currentTheme = <?php print cacti_js_encode((string) get_selected_theme()); ?>;')
 		->and($profile)->toContain("var currentLang = <?php print cacti_js_encode((string) read_config_option('user_language')); ?>;")
 		->and($profile)->toContain("var authMethod = <?php print cacti_js_encode((string) read_config_option('auth_method')); ?>;")
 		->and($session . $profile)->not->toContain("'<?php print get_selected_theme(); ?>'");
