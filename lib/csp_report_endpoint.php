@@ -220,16 +220,8 @@ function csp_report_should_log() : bool {
 	   endpoint that needs no credentials, and a local user can arrange this
 	   condition deliberately to remove the cap. Dropping reports loses
 	   telemetry until the directory is repaired, which is the smaller harm. */
-	if (is_link($dir)) {
+	if (!csp_report_counter_dir_usable($dir, csp_report_process_uid())) {
 		return false;
-	}
-
-	if (function_exists('posix_getuid')) {
-		$owner = @fileowner($dir);
-
-		if ($owner === false || $owner !== posix_getuid()) {
-			return false;
-		}
 	}
 
 	csp_report_prune_buckets($dir);
@@ -237,7 +229,7 @@ function csp_report_should_log() : bool {
 	$ip     = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : 'unknown';
 	$bucket = $dir . '/' . hash('sha256', $ip . '|' . gmdate('YmdHi'));
 
-	$fh = @fopen($bucket, 'c+');
+	$fh = csp_report_open_bucket($bucket);
 
 	if ($fh === false) {
 		return false;
@@ -261,6 +253,102 @@ function csp_report_should_log() : bool {
 	fclose($fh);
 
 	return $logged;
+}
+
+/**
+ * The user ID this process runs as, or false when it cannot be known. Without the posix functions
+ * a probe file shows the owner on a POSIX host; Windows has no usable file ownership, so the
+ * limiter fails closed there. Used as part of Cacti's lib functionality.
+ *
+ * @return int|false The effective user ID, or false.
+ */
+function csp_report_process_uid() {
+	static $uid = null;
+
+	if ($uid !== null) {
+		return $uid;
+	}
+
+	if (function_exists('posix_geteuid')) {
+		return $uid = posix_geteuid();
+	}
+
+	if (DIRECTORY_SEPARATOR === '\\') {
+		return $uid = false;
+	}
+
+	$probe = @tempnam(sys_get_temp_dir(), 'cacti_csp_uid');
+
+	if ($probe === false) {
+		return false;
+	}
+
+	$owner = @fileowner($probe);
+	@unlink($probe);
+
+	return $uid = ($owner === false ? false : $owner);
+}
+
+/**
+ * True when $dir is a real directory owned by $uid that no other user can read, write or enter.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param string    $dir The counter directory.
+ * @param int|false $uid The user ID this process runs as.
+ *
+ * @return bool True when the directory is safe to keep counters in.
+ */
+function csp_report_counter_dir_usable($dir, $uid) : bool {
+	if ($uid === false) {
+		return false;
+	}
+
+	clearstatcache(true, $dir);
+
+	if (is_link($dir) || !is_dir($dir)) {
+		return false;
+	}
+
+	$stat = @lstat($dir);
+
+	return ($stat !== false && $stat['uid'] === $uid && ($stat['mode'] & 0077) === 0);
+}
+
+/**
+ * Opens a counter file without following a link left at its path. The file opened must be the
+ * regular file now at that path, or it is refused. Used as part of Cacti's lib functionality.
+ *
+ * @param string $bucket The counter file path.
+ *
+ * @return resource|false The open handle, or false when the path is refused.
+ */
+function csp_report_open_bucket($bucket) {
+	clearstatcache(true, $bucket);
+
+	if (is_link($bucket)) {
+		return false;
+	}
+
+	$fh = @fopen($bucket, 'c+');
+
+	if ($fh === false) {
+		return false;
+	}
+
+	clearstatcache(true, $bucket);
+
+	$opened = fstat($fh);
+	$path   = @lstat($bucket);
+
+	if ($opened === false || $path === false
+		|| ($path['mode'] & 0170000) !== 0100000
+		|| $opened['ino'] !== $path['ino'] || $opened['dev'] !== $path['dev']) {
+		fclose($fh);
+
+		return false;
+	}
+
+	return $fh;
 }
 
 /**

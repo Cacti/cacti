@@ -34,10 +34,13 @@ test('permission where-clauses cast the id to int rather than interpolating it r
 	expect($auth)->toContain('(int) $device_id');
 });
 
-test('the Secure cookie flag honours a forwarded-proto only when proxy trust is enabled', function () use ($global) {
+test('the Secure cookie flag honours a forwarded-proto only when proxy trust is enabled', function () use ($global, $functions) {
 	$start = strpos($global, "session.cookie_secure");
 	expect($start)->not->toBeFalse();
-	// the forwarded-proto path is gated on proxy_headers so a client cannot force it
-	expect($global)->toContain("!empty(\$config['proxy_headers'])");
-	expect($global)->toContain('HTTP_X_FORWARDED_PROTO');
+	// the session cookie follows cacti_is_https(), which reads the
+	// forwarded proto only once proxy_headers is enabled
+	expect($global)->toContain('if (cacti_is_https()) {');
+
+	$body = substr($functions, strpos($functions, 'function cacti_is_https('));
+	expect(strpos($body, "if (empty(\$config['proxy_headers'])) {"))->toBeLessThan(strpos($body, 'HTTP_X_FORWARDED_PROTO'));
 });

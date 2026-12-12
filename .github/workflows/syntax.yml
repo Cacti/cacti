@@ -160,6 +160,10 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/CsvSecurityHardeningTest.php Unit/CsvExportContractTest.php Unit/ChangeDeviceCsvParserTest.php integration/CsvRoundTripApplicationTest.php mutation/CsvExportContractMutationTest.php mutation/CsvSecurityHardeningMutationTest.php --colors=never
 
+    - name: Run HTTPS detection contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/CactiIsHttpsTest.php --colors=never
+
   javascript-contracts:
     name: JavaScript contracts
     runs-on: ubuntu-22.04
@@ -430,6 +434,14 @@ jobs:
       run: |
         cd ${{ github.workspace }}
         sudo php cli/install_cacti.php --accept-eula --install --force
+
+    - name: Check security headers and cookie flags over HTTP
+      run: |
+        set -euo pipefail
+        # include/global.php exits 0 when it cannot reach the database,
+        # so require the summary line as well as a zero exit.
+        bash tests/tools/check_security_headers.sh | tee "$RUNNER_TEMP/security-headers.log"
+        grep -qx 'ALL PASS' "$RUNNER_TEMP/security-headers.log"
 
     - name: Audit the Installation Schema
       run: |
