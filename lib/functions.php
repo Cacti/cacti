@@ -3355,7 +3355,8 @@ function test_data_source(int $data_template_id, int $host_id, int $snmp_query_i
 						if (!is_numeric($output)) {
 							$output_str = (string) $output;
 
-							if ($output === null || prepare_validate_result($output_str) === false) {
+							// as for scripts above, a U output means the graph would never have data
+							if ($output === null || trim($output_str) == 'U' || prepare_validate_result($output_str) === false) {
 								return false;
 							}
 						}
@@ -8882,9 +8883,24 @@ if (cacti_strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' && !function_exists('posix_
 }
 
 function is_ipaddress(string $ip_address = '') : bool {
+	// An IPv6 address may carry a zone index (fe80::1%eth0), which filter_var()
+	// does not accept: validate the address without it, and the zone as an
+	// interface name or number.
+	$has_zone = false;
+
+	if (str_contains($ip_address, '%')) {
+		[$ip_address, $zone_id] = explode('%', $ip_address, 2);
+
+		if (preg_match('/^[A-Za-z0-9_.-]{1,64}$/D', $zone_id) !== 1) {
+			return false;
+		}
+
+		$has_zone = true;
+	}
+
 	// check for ipv4/v6
 	if (function_exists('filter_var')) {
-		if (filter_var($ip_address, FILTER_VALIDATE_IP) !== false) {
+		if (filter_var($ip_address, FILTER_VALIDATE_IP, $has_zone ? FILTER_FLAG_IPV6 : 0) !== false) {
 			return true;
 		} else {
 			return false;
