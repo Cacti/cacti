@@ -22,8 +22,28 @@ const themes = fs.readdirSync(themesDir, { withFileTypes: true })
 	.map((entry) => entry.name)
 	.sort();
 
-function read(...parts) {
-	return fs.readFileSync(path.join(themesDir, ...parts), 'utf8');
+// A theme with a `parent` file inherits every stylesheet it does not ship.
+function parentOf(theme) {
+	const file = path.join(themesDir, theme, 'parent');
+
+	return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : null;
+}
+
+// Resolve a theme file the way the runtime does: the theme first, then its parents.
+function read(theme, ...parts) {
+	const seen = new Set();
+
+	for (let current = theme; current && !seen.has(current); current = parentOf(current)) {
+		seen.add(current);
+
+		const file = path.join(themesDir, current, ...parts);
+
+		if (fs.existsSync(file)) {
+			return fs.readFileSync(file, 'utf8');
+		}
+	}
+
+	return fs.readFileSync(path.join(themesDir, theme, ...parts), 'utf8');
 }
 
 function stripComments(css) {
@@ -150,7 +170,7 @@ test('every classic theme styles the graph grid, flex containers and confirm dia
 		'.tableHeaderGraph', '.ui-selectmenu-search input',
 		'.confirm_actions .formColumnLeft', '.confirm_actions .formColumnRight', '.confirm_actions label',
 	];
-	const classic = themes.filter((theme) => theme !== 'midwinter');
+	const classic = themes.filter((theme) => theme !== 'midwinter' && parentOf(theme) === null);
 
 	for (const theme of classic) {
 		const css = read(theme, 'main.css');

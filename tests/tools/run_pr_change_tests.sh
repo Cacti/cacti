@@ -128,6 +128,9 @@ for spec in develop-theme-correctness develop-theme-cleanup; do
 		theme_specs+=("tests/e2e/tests/$spec.spec.ts")
 	fi
 done
+if [[ -f tests/e2e/tests/develop-theme-palettes.spec.ts ]]; then
+	theme_specs+=("tests/e2e/tests/develop-theme-palettes.spec.ts")
+fi
 theme_coverage=0
 if (( ${#theme_specs[@]} )); then
 	while IFS= read -r changed; do
