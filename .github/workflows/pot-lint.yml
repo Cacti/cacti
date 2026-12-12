@@ -57,7 +57,7 @@ jobs:
       - name: Install dependencies
         run: |
           set -euo pipefail
-          python3 -m pip install --only-binary=:all: polib==1.2.0
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
 
       - name: Run POT linter unit tests
         run: python3 -m unittest tests/tools/test_audit_pot.py

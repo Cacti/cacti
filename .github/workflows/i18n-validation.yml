@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y gettext
-          python3 -m pip install --only-binary=:all: msgcheck==4.2.0 polib==1.2.0
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
 
       - name: Run i18n tool unit tests
         run: python3 -m unittest tests/tools/test_run_msgcheck.py tests/tools/test_audit_po.py

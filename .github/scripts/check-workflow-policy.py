@@ -77,7 +77,10 @@ def ls_remote_tag(repository: str, tag: str) -> set[str]:
     """Return the commits refs/tags/<tag> names, peeled and unpeeled."""
     result = subprocess.run(
         ["git", "ls-remote", f"https://github.com/{repository}.git", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}"],
-        capture_output=True, text=True, timeout=60, check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
         # Outside any checkout, so a worktree or missing .git cannot interfere.
         cwd=tempfile.gettempdir(),
     )
@@ -162,9 +165,7 @@ def check_container_image(path: str, location: str, image: object, violations: l
     if not isinstance(image, str):
         return
     if "@sha256:" not in image:
-        violations.append(
-            f"{path}:{location}: container image must be pinned by digest: {image}"
-        )
+        violations.append(f"{path}:{location}: container image must be pinned by digest: {image}")
 
 
 def resolve_workflow_files(root: Path, explicit_paths: list[str]) -> list[Path]:
@@ -181,12 +182,12 @@ def resolve_workflow_files(root: Path, explicit_paths: list[str]) -> list[Path]:
         *root.glob(DEFAULT_WORKFLOW_GLOB),
         *root.glob(DEFAULT_ACTION_GLOB),
     ]
-    return sorted(
-        path for path in candidates if path.suffix in (".yml", ".yaml")
-    )
+    return sorted(path for path in candidates if path.suffix in (".yml", ".yaml"))
 
 
-def check_step(rel: str, step_name: str, step: dict, violations: list[str], checkout: bool = False, privileged_pr: bool = False) -> None:
+def check_step(
+    rel: str, step_name: str, step: dict, violations: list[str], checkout: bool = False, privileged_pr: bool = False
+) -> None:
     uses_value = step.get("uses")
     if isinstance(uses_value, str):
         check_uses(rel, step_name, uses_value.strip(), violations)
@@ -197,7 +198,9 @@ def check_step(rel: str, step_name: str, step: dict, violations: list[str], chec
         check_run(rel, step_name, run_value, violations)
 
 
-def check_checkout(rel: str, step_name: str, step: dict, uses_value: str, violations: list[str], privileged_pr: bool = False) -> None:
+def check_checkout(
+    rel: str, step_name: str, step: dict, uses_value: str, violations: list[str], privileged_pr: bool = False
+) -> None:
     if not uses_value.startswith("actions/checkout@"):
         return
     checkout_with = step.get("with")
@@ -268,8 +271,7 @@ def check_document(rel: str, doc: object, violations: list[str]) -> None:
     # PyYAML's YAML 1.1 loader reads the unquoted `on` key as True.
     events = doc.get("on", doc.get(True, {})) if isinstance(doc, dict) else {}
     privileged_pr = (
-        events == "pull_request_target"
-        or isinstance(events, (dict, list)) and "pull_request_target" in events
+        events == "pull_request_target" or isinstance(events, (dict, list)) and "pull_request_target" in events
     )
     if isinstance(doc, dict):
         check_concurrency(rel, doc, events, violations)

@@ -178,7 +178,14 @@ jobs:
       - name: Install policy checker dependencies
         run: |
           set -euo pipefail
-          python3 -m pip install --only-binary=:all: --disable-pip-version-check pyyaml==6.0.2
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
+
+      # Scope and rules live in ruff.toml.
+      - name: Lint the Python tooling
+        run: |
+          set -euo pipefail
+          ruff check
+          ruff format --check
 
       - name: Enforce workflow policy
         run: |
@@ -206,7 +213,7 @@ jobs:
       - name: Install policy checker dependencies
         run: |
           set -euo pipefail
-          python3 -m pip install --only-binary=:all: --disable-pip-version-check pyyaml==6.0.2
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
 
       - name: Check that each pin's version comment names its tag
         run: python3 .github/scripts/check-workflow-policy.py --verify-tags

@@ -78,7 +78,15 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y gettext
-          python3 -m pip install --only-binary=:all: msgcheck==4.2.0 polib==1.2.0
+          # Callers in other repositories have no .github/requirements-ci.txt,
+          # so the hashed pins (the same as that file's) are written here.
+          requirements="$RUNNER_TEMP/i18n-requirements.txt"
+          cat > "$requirements" <<'REQUIREMENTS'
+          msgcheck==4.2.0 --hash=sha256:5e2c756309248b69a9588ba1bd746b4286eef25cc039732df05224286447a722 --hash=sha256:abdce77eced4df2b8663ce70827587ea69cac84c0bdc729a3d698a7b5c14437c
+          polib==1.2.0 --hash=sha256:1c77ee1b81feb31df9bca258cbc58db1bbb32d10214b173882452c73af06d62d --hash=sha256:f3ef94aefed6e183e342a8a269ae1fc4742ba193186ad76f175938621dbfc26b
+          pyenchant==3.3.0 --hash=sha256:04a5bd0e022ebe2e8c6d9e498ec3d650602e264ec5486e9c6a1b7f99c9507c49 --hash=sha256:1d55e075645a6edbb3c590fb42f9e02b4d455e4affe28a2227d5cb6d4868e626 --hash=sha256:3da00b1d01314d85aac733bb997415d7a3e875666dc81735ddcf320aa36b7a70 --hash=sha256:825288246b5debc9436f91967650974ef0d5636458502619e322c476f1283891
+          REQUIREMENTS
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r "$requirements"
 
       - name: Identify changed catalogs and template
         id: changed

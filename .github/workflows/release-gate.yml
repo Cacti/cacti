@@ -68,7 +68,7 @@ jobs:
       - name: Install tool test dependencies
         run: |
           set -euo pipefail
-          python -m pip install --only-binary=:all: pyyaml==6.0.2
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
           sudo apt-get update
           sudo apt-get install -y gettext
 
