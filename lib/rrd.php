@@ -25,8 +25,8 @@
 require_once(__DIR__ . '/rrd_graph_item.php');
 require_once(__DIR__ . '/rrd_graph_axis.php');
 
-use phpseclib4\Crypt\Rijndael;
-use phpseclib4\Crypt\RSA;
+use phpseclib3\Crypt\Rijndael;
+use phpseclib3\Crypt\RSA;
 
 define('RRD_NL', " \\\n");
 define('MAX_FETCH_CACHE_SIZE', 5);
@@ -732,15 +732,22 @@ function encrypt(string $output, string $rsa_key) : string {
 	global $encryption;
 
 	if ($encryption) {
-		/** @var \phpseclib4\Crypt\RSA\PublicKey $public loadPublicKey() returns the RSA public key implementation, which exposes encrypt() */
+		/** @var \phpseclib3\Crypt\RSA\PublicKey $public loadPublicKey() returns the RSA public key implementation, which exposes encrypt() */
 		$public  = RSA::loadPublicKey($rsa_key);
 		$aes     = new Rijndael('cbc');
 		$aes_key = random_bytes(32);
 
 		$aes->setKey($aes_key);
 		$aes->setIV(str_repeat("\0", 16));
-		$ciphertext     = base64_encode($aes->encrypt($output));
-		$aes_key        = base64_encode($public->encrypt($aes_key));
+		$ciphertext    = base64_encode($aes->encrypt($output));
+		$encrypted_key = $public->encrypt($aes_key);
+
+		// phpseclib 3 declares encrypt() as bool|string; with OAEP it returns a string or throws
+		if (!is_string($encrypted_key)) {
+			throw new RuntimeException('RRDtool proxy session key encryption failed');
+		}
+
+		$aes_key        = base64_encode($encrypted_key);
 		$aes_key_length = str_pad(dechex(strlen($aes_key)), 3, '0', STR_PAD_LEFT);
 
 		return $aes_key_length . $aes_key . $ciphertext;
@@ -776,7 +783,7 @@ function rrdtool_proxy_decrypt(string $input, string $rsa_private_key) : string|
 	}
 
 	try {
-		/** @var \phpseclib4\Crypt\RSA\PrivateKey $private loadPrivateKey() returns the RSA private key implementation, which exposes decrypt() */
+		/** @var \phpseclib3\Crypt\RSA\PrivateKey $private loadPrivateKey() returns the RSA private key implementation, which exposes decrypt() */
 		$private = RSA::loadPrivateKey($rsa_private_key);
 		$aes     = new Rijndael('cbc');
 		$aes_key = $private->decrypt($aes_key);
