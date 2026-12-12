@@ -365,7 +365,7 @@ function html_graph_ordering_wire_env(PDO $conn) : void {
 	];
 	$_SESSION[SESS_USER_ID]                      = 1;
 	$_SESSION[SESS_USER_PERMS_KEY]               = 0;
-	$_SESSION[SESS_SIMPLE_PERMS]                 = true;
+	$_SESSION[SESS_SIMPLE_PERMS]                 = [0 => true]; // auth_method 0 lists as user 0
 	$_SESSION['refresh']                         = ['seconds' => 300, 'page' => '/graph_view.php', 'logout' => 'false'];
 	$_SESSION['sess_current_timespan']           = 1;
 	$_SESSION['sess_current_timespan_begin_now'] = time() - 3600;

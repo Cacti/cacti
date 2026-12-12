@@ -1983,6 +1983,59 @@ function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order 
 }
 
 /**
+ * Returns a boolean true or false if the user was never restricted: the user,
+ *   or one of the user's enabled groups, has a Graph, Tree, Device and Graph
+ *   Template policy of Allow with no exceptions of those types.  Policies
+ *   combine as get_policies() and get_policy_where() combine them, so one such
+ *   policy grants every object under every graph permission method, and
+ *   callers may skip get_policy_where().
+ *
+ * @param int $user_id The ID of the user whose permissions are being checked.
+ *
+ * @return bool True if the user has fully simple permissions, false otherwise.
+ */
+function get_fully_simple_perms(int $user_id) : bool {
+	$user_simple = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM user_auth AS ua
+		WHERE ua.id = ?
+		AND ua.policy_graphs = 1
+		AND ua.policy_trees = 1
+		AND ua.policy_hosts = 1
+		AND ua.policy_graph_templates = 1
+		AND NOT EXISTS (
+			SELECT 1
+			FROM user_auth_perms AS uap
+			WHERE uap.user_id = ua.id
+			AND uap.type IN (1, 2, 3, 4)
+		)',
+		[$user_id]);
+
+	if ($user_simple > 0) {
+		return true;
+	}
+
+	$group_simple = db_fetch_cell_prepared("SELECT COUNT(*)
+		FROM user_auth_group AS uag
+		INNER JOIN user_auth_group_members AS uagm
+		ON uagm.group_id = uag.id
+		WHERE uagm.user_id = ?
+		AND uag.enabled = 'on'
+		AND uag.policy_graphs = 1
+		AND uag.policy_trees = 1
+		AND uag.policy_hosts = 1
+		AND uag.policy_graph_templates = 1
+		AND NOT EXISTS (
+			SELECT 1
+			FROM user_auth_group_perms AS uagp
+			WHERE uagp.group_id = uag.id
+			AND uagp.type IN (1, 2, 3, 4)
+		)",
+		[$user_id]);
+
+	return $group_simple > 0;
+}
+
+/**
  * Returns a boolean true or false if the user has full access to
  *   all devices in the system.  This function is used to shortcut complex queries that may
  *   take multiple seconds to return an answer.
@@ -1992,6 +2045,18 @@ function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order 
  * @return bool True if the user has simple device permissions, false otherwise.
  */
 function get_simple_device_perms(int $user) : bool {
+	/*
+	 * Device access alone grants every Device only under Permissive (1) and
+	 * Device Based (3) graph permissions. Restrictive (2) and Graph Template
+	 * Based (4) also depend on Graph and Graph Template access, so there only
+	 * a user who was never restricted skips get_policy_where().
+	 */
+	$graph_auth_method = (int) read_config_option('graph_auth_method');
+
+	if ($graph_auth_method !== 1 && $graph_auth_method !== 3) {
+		return get_fully_simple_perms($user);
+	}
+
 	$policy_hosts = db_fetch_cell_prepared('SELECT policy_hosts
 		FROM user_auth
 		WHERE id = ?',
@@ -2006,15 +2071,17 @@ function get_simple_device_perms(int $user) : bool {
 	if ($policy_hosts == 1 && $perm_count == 0) {
 		return true;
 	} else {
-		$policies = db_fetch_assoc_prepared('SELECT policy_hosts, COUNT(*) AS exceptions
+		// a group without Device exceptions has no user_auth_group_perms rows
+		$policies = db_fetch_assoc_prepared("SELECT uag.policy_hosts, COUNT(uagp.item_id) AS exceptions
 			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_perms AS uagp
-			ON uag.id = uagp.group_id
 			INNER JOIN user_auth_group_members AS uagm
 			ON uagm.group_id = uag.id
-			WHERE uagp.type = 3
+			LEFT JOIN user_auth_group_perms AS uagp
+			ON uagp.group_id = uag.id
+			AND uagp.type = 3
+			WHERE uag.enabled = 'on'
 			AND uagm.user_id = ?
-			GROUP BY uag.id',
+			GROUP BY uag.id, uag.policy_hosts",
 			[$user]);
 
 		if (cacti_sizeof($policies)) {
@@ -2039,8 +2106,11 @@ function get_simple_device_perms(int $user) : bool {
  * @return bool True if the user has simple graph permissions, false otherwise.
  */
 function get_simple_graph_perms(int $user_id) : bool {
-	if (isset($_SESSION[SESS_SIMPLE_PERMS])) {
-		return $_SESSION[SESS_SIMPLE_PERMS];
+	// cache per user, as a caller may ask about a user other than the session user
+	if (!isset($_SESSION[SESS_SIMPLE_PERMS]) || !is_array($_SESSION[SESS_SIMPLE_PERMS])) {
+		$_SESSION[SESS_SIMPLE_PERMS] = [];
+	} elseif (isset($_SESSION[SESS_SIMPLE_PERMS][$user_id])) {
+		return (bool) $_SESSION[SESS_SIMPLE_PERMS][$user_id];
 	}
 
 	$policy_graphs = db_fetch_cell_prepared('SELECT policy_graphs
@@ -2055,32 +2125,34 @@ function get_simple_graph_perms(int $user_id) : bool {
 		[$user_id]);
 
 	if ($policy_graphs == 1 && $perm_count == 0) {
-		$_SESSION[SESS_SIMPLE_PERMS] = true;
+		$_SESSION[SESS_SIMPLE_PERMS][$user_id] = true;
 
 		return true;
 	} else {
-		$policies = db_fetch_assoc_prepared('SELECT policy_graphs, COUNT(*) AS exceptions
+		// a group without Graph exceptions has no user_auth_group_perms rows
+		$policies = db_fetch_assoc_prepared("SELECT uag.policy_graphs, COUNT(uagp.item_id) AS exceptions
 			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_perms AS uagp
-			ON uag.id = uagp.group_id
 			INNER JOIN user_auth_group_members AS uagm
 			ON uagm.group_id = uag.id
-			WHERE uagp.type = 1
+			LEFT JOIN user_auth_group_perms AS uagp
+			ON uagp.group_id = uag.id
+			AND uagp.type = 1
+			WHERE uag.enabled = 'on'
 			AND uagm.user_id = ?
-			GROUP BY uag.id',
+			GROUP BY uag.id, uag.policy_graphs",
 			[$user_id]);
 
 		if (cacti_sizeof($policies)) {
 			foreach ($policies as $p) {
 				if ($p['policy_graphs'] == 1 && $p['exceptions'] == 0) {
-					$_SESSION[SESS_SIMPLE_PERMS] = true;
+					$_SESSION[SESS_SIMPLE_PERMS][$user_id] = true;
 
 					return true;
 				}
 			}
 		}
 
-		$_SESSION[SESS_SIMPLE_PERMS] = false;
+		$_SESSION[SESS_SIMPLE_PERMS][$user_id] = false;
 
 		return false;
 	}
@@ -2096,8 +2168,11 @@ function get_simple_graph_perms(int $user_id) : bool {
  * @return bool True if the user has simple graph template permissions, false otherwise.
  */
 function get_simple_graph_template_perms(int $user_id) : bool {
-	if (isset($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS])) {
-		return $_SESSION[SESS_SIMPLE_TEMPLATE_PERMS];
+	// cache per user, as a caller may ask about a user other than the session user
+	if (!isset($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS]) || !is_array($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS])) {
+		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = [];
+	} elseif (isset($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id])) {
+		return (bool) $_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id];
 	}
 
 	$policy_graph_templates = db_fetch_cell_prepared('SELECT policy_graph_templates
@@ -2112,32 +2187,34 @@ function get_simple_graph_template_perms(int $user_id) : bool {
 		[$user_id]);
 
 	if ($policy_graph_templates == 1 && $perm_count == 0) {
-		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = true;
+		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = true;
 
 		return true;
 	} else {
-		$policies = db_fetch_assoc_prepared('SELECT policy_graph_templates, COUNT(*) AS exceptions
+		// a group without Graph Template exceptions has no user_auth_group_perms rows
+		$policies = db_fetch_assoc_prepared("SELECT uag.policy_graph_templates, COUNT(uagp.item_id) AS exceptions
 			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_perms AS uagp
-			ON uag.id = uagp.group_id
 			INNER JOIN user_auth_group_members AS uagm
 			ON uagm.group_id = uag.id
-			WHERE uagp.type = 4
+			LEFT JOIN user_auth_group_perms AS uagp
+			ON uagp.group_id = uag.id
+			AND uagp.type = 4
+			WHERE uag.enabled = 'on'
 			AND uagm.user_id = ?
-			GROUP BY uag.id',
+			GROUP BY uag.id, uag.policy_graph_templates",
 			[$user_id]);
 
 		if (cacti_sizeof($policies)) {
 			foreach ($policies as $p) {
 				if ($p['policy_graph_templates'] == 1 && $p['exceptions'] == 0) {
-					$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = true;
+					$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = true;
 
 					return true;
 				}
 			}
 		}
 
-		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = false;
+		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = false;
 
 		return false;
 	}
