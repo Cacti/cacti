@@ -29,6 +29,7 @@ function db_execute_prepared(string $sql, array $params = []) : void {
 
 define('CACTI_PATH_RRA', __DIR__);
 define('CACTI_PATH_BASE', $root);
+define('CACTI_SERVER_OS', 'unix');
 
 function maint_debug(string $message) : void {
 }

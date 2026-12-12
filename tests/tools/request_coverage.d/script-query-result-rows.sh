@@ -1,0 +1,2 @@
+# dispatch: scripts/query_akcp_airflow.php scripts/query_akcp_fourtwenty.php scripts/query_akcp_humidity.php scripts/query_akcp_temperature.php scripts/query_baytech_circuits.php scripts/query_host_cpu.php scripts/query_host_partitions.php
+run_php_probe tests/fixtures/Core/ScriptQueryResultRows.php '^(scripts/query_(akcp_(airflow|fourtwenty|humidity|temperature)|baytech_circuits|host_(cpu|partitions))\.php|tests/fixtures/Core/ScriptQueryResultRows\.php)'

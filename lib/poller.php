@@ -3811,6 +3811,68 @@ function cacti_process_kill(int $pid, int $signal = SIGTERM, string $environ = '
 }
 
 /**
+ * End the database connection of a registered process that was just signaled or found gone. A
+ * signal does not stop a statement the process is running: the server keeps running it and
+ * holding its locks until it finishes, and PHP does not run the process's signal handler until
+ * then. The running statement is killed first, then the connection, which rolls back any
+ * transaction it left open and releases its locks. Only another connection of this database
+ * user is ended.
+ *
+ * @param array  $process The process table row, with the connection it recorded.
+ * @param string $environ The log environment to record the action under.
+ *
+ * @return bool True when the statement or the connection was ended.
+ */
+function cacti_process_kill_db_connection(array $process, string $environ = 'POLLER') : bool {
+	$connection_id = (int) ($process['connection_id'] ?? 0);
+
+	if ($connection_id <= 0 || empty($process['started'])) {
+		return false;
+	}
+
+	// connection ids start over when the server restarts, so the recorded id still names this
+	// process's connection only if the server has been up since the process registered
+	$uptime = db_fetch_row("SHOW GLOBAL STATUS LIKE 'Uptime'", false);
+
+	if (!isset($uptime['Value'])) {
+		return false;
+	}
+
+	// every column, since QUERY_ID exists only on MariaDB
+	$thread = db_fetch_row_prepared('SELECT *
+		FROM information_schema.PROCESSLIST
+		WHERE ID = ?
+		AND ID != CONNECTION_ID()
+		AND USER = SUBSTRING_INDEX(CURRENT_USER(), "@", 1)
+		AND UNIX_TIMESTAMP() - ? <= UNIX_TIMESTAMP(?)',
+		[$connection_id, (int) $uptime['Value'], $process['started']]);
+
+	if (!is_array($thread) || !cacti_sizeof($thread)) {
+		return false;
+	}
+
+	cacti_log(sprintf('WARNING: Ending database connection %d of the killed process, busy for %d seconds.', $connection_id, $thread['TIME']), false, $environ);
+
+	// MariaDB kills a statement by its own query id, which is not the connection id, so a
+	// statement that has already finished is never mistaken for the next one. MySQL has no
+	// query id and kills the statement the connection is running.
+	$query_killed = false;
+
+	if (($thread['COMMAND'] ?? '') !== 'Sleep') {
+		if (isset($thread['QUERY_ID'])) {
+			$query_killed = (bool) db_execute_prepared('KILL QUERY ID ?', [(int) $thread['QUERY_ID']], false);
+		} else {
+			$query_killed = (bool) db_execute_prepared('KILL QUERY ?', [$connection_id], false);
+		}
+	}
+
+	// the process may already have closed the connection once its statement ended
+	$connection_killed = (bool) db_execute_prepared('KILL CONNECTION ?', [$connection_id], false);
+
+	return $query_killed || $connection_killed;
+}
+
+/**
  * Tests whether a pid exists without treating a permissions failure as exit.
  *
  * POSIX kill(2) reports EPERM when the process exists but the caller cannot
@@ -4069,6 +4131,10 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 				cacti_process_kill((int) $r['pid'], SIGTERM);
 			}
 
+			if (cacti_process_registry_row_is_local($r)) {
+				cacti_process_kill_db_connection($r);
+			}
+
 			cacti_process_registry_retire($r);
 			$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
 		} else {
@@ -4087,6 +4153,7 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 		return false;
 	} else {
 		cacti_log(sprintf('WARNING: Detected process that is exited and did not unregister first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER');
+		cacti_process_kill_db_connection($r);
 
 		cacti_process_registry_retire($r);
 		$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
@@ -4189,15 +4256,24 @@ function register_process(string $tasktype, string $taskname, int $taskid, int $
 		return false;
 	}
 
+	$columns = 'tasktype, taskname, taskid, pid, timeout';
+	$values  = '?, ?, ?, ?, ?';
+	$params  = [$tasktype, $taskname, $taskid, $pid, $timeout];
+
 	if (db_column_exists('processes', 'hostname')) {
-		$inserted = db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, hostname, timeout, started, last_update)
-			VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())',
-			[$tasktype, $taskname, $taskid, $pid, cacti_process_registry_hostname(), $timeout]);
-	} else {
-		$inserted = db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
-			VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
-			[$tasktype, $taskname, $taskid, $pid, $timeout]);
+		$columns .= ', hostname';
+		$values .= ', ?';
+		$params[] = cacti_process_registry_hostname();
 	}
+
+	// A pooled web worker can keep its connection beyond this request.
+	if (PHP_SAPI === 'cli' && db_column_exists('processes', 'connection_id')) {
+		$columns .= ', connection_id';
+		$values .= ', CONNECTION_ID()';
+	}
+
+	$inserted = db_execute_prepared("INSERT IGNORE INTO processes ($columns, started, last_update)
+		VALUES ($values, NOW(), NOW())", $params);
 
 	/* the unique task key lets one insert through when two processes register together;
 	   a failed statement's error logging can overwrite the shared affected-row count */
@@ -4331,6 +4407,10 @@ function timeout_kill_registered_processes(string $tasktype = '', string $taskna
 				cacti_process_kill((int) $r['pid'], SIGTERM);
 			} else {
 				cacti_log(sprintf('ERROR: Detected process that is gone and did not unregister first! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']), false, 'POLLER');
+			}
+
+			if (cacti_process_registry_row_is_local($r)) {
+				cacti_process_kill_db_connection($r);
 			}
 
 			cacti_process_registry_retire($r);
