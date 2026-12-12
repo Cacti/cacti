@@ -1898,6 +1898,9 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 	if (is_array($string)) {
 		$string = json_encode($string);
 	} elseif ($string == '' || trim($string) == '') {
+		// Leave the recursion depth as found so the next call is not read as a loop
+		$depth--;
+
 		return false;
 	}
 
@@ -2007,11 +2010,11 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 			}
 
 			if ($log_type == 'err' && read_config_option('log_perror')) {
-				syslog(LOG_CRIT, ($environ !== '' ? $environ . ': ' : '') . $string);
+				syslog(LOG_CRIT, ($environ !== '' ? $environ . ': ' : '') . clean_up_lines($string));
 			} elseif ($log_type == 'warn' && read_config_option('log_pwarn')) {
-				syslog(LOG_WARNING, ($environ !== '' ? $environ . ': ' : '') . $string);
+				syslog(LOG_WARNING, ($environ !== '' ? $environ . ': ' : '') . clean_up_lines($string));
 			} elseif (($log_type == 'stat' || $log_type == 'note') && read_config_option('log_pstats')) {
-				syslog(LOG_INFO, ($environ !== '' ? $environ . ': ' : '') . $string);
+				syslog(LOG_INFO, ($environ !== '' ? $environ . ': ' : '') . clean_up_lines($string));
 			}
 
 			closelog();
@@ -4191,10 +4194,14 @@ function get_data_source_title(int $local_data_id) : string {
 	$title = 'Missing Datasource ' . $local_data_id;
 
 	if (cacti_sizeof($data)) {
+		// The LEFT JOIN finds no data_template_data row for some data sources, leaving the name NULL;
+		// a data source without a name keeps the Missing Datasource title
+		$data['name'] = (string) $data['name'];
+
 		if (str_contains($data['name'], '|') && $data['host_id'] > 0) {
 			$data['name'] = substitute_data_input_data($data['name'], [], $local_data_id);
 			$title        = expand_title($data['host_id'], $data['snmp_query_id'], $data['snmp_index'], $data['name']);
-		} else {
+		} elseif ($data['name'] !== '') {
 			$title = $data['name'];
 		}
 
@@ -4518,8 +4525,10 @@ function generate_graph_best_cf(mixed $local_data_id, mixed $requested_cf) : str
 		}
 
 		if (!isset($best_cf[$local_data_id][$requested_cf])) {
-			$best_cf[$local_data_id][$requested_cf] = 1;
-			$chosen_cf                              = 1;
+			// The RRD does not hold the requested CF, take the first one it does hold
+			$chosen_cf = cacti_sizeof($avail_cf_functions) ? reset($avail_cf_functions) : 1;
+
+			$best_cf[$local_data_id][$requested_cf] = $chosen_cf;
 		} else {
 			$chosen_cf = $requested_cf;
 		}
@@ -6077,12 +6086,23 @@ function cacti_redirect(string $path, array $params = []) : never {
  * distinguish a function wrapper from a subquery.
  * Use before concatenating a user-supplied sort column into an ORDER BY clause.
  *
+ * When the caller knows the finite set of columns its query can legitimately
+ * sort by, it should pass that set as $allowed. The character-class filter then
+ * becomes defence in depth: any value that is not an exact member of the
+ * allowlist falls back to $default, so a crafted sort column can only ever
+ * reach a column the query already exposes. This is the stricter, preferred
+ * form; the character-class-only call (no $allowed) remains supported for
+ * callers that cannot yet enumerate their columns.
+ *
  * @param string $column  Raw sort-column value from user input.
  * @param string $default Fallback returned when all characters are stripped (default 'id').
+ * @param array  $allowed Optional allowlist of exact column names (e.g. the sort
+ *                        keys of the page's $display_text). Empty means no
+ *                        allowlist check, preserving the previous behaviour.
  *
  * @return string Sanitized column name safe to embed in ORDER BY.
  */
-function sanitize_sql_column(string $column, string $default = 'id') : string {
+function sanitize_sql_column(string $column, string $default = 'id', array $allowed = []) : string {
 	$result = preg_replace('/[^a-zA-Z0-9_().]/', '', $column) ?? '';
 
 	if ($result === '') {
@@ -6090,6 +6110,13 @@ function sanitize_sql_column(string $column, string $default = 'id') : string {
 	}
 
 	if (str_contains($result, '(') && preg_match('/^(?:INET_ATON|NATURAL_SORT_KEY)\([a-zA-Z_][a-zA-Z0-9_.]*\)$/i', $result) !== 1) {
+		return $default;
+	}
+
+	/* Strict allowlist (optional): reject anything the caller did not name as a
+	 * legitimate sort column, rather than trusting the character-class filter
+	 * alone. $default itself need not be a member -- it is the fallback. */
+	if ($allowed !== [] && !in_array($result, $allowed, true)) {
 		return $default;
 	}
 
@@ -10460,7 +10487,8 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 		}
 	}
 
-	$hours     = floor($gmt_offset / 60);
+	// Truncate toward zero so -210 splits into -3 hours and -30 minutes
+	$hours     = (int) ($gmt_offset / 60);
 	$remaining = $gmt_offset % 60;
 
 	if (!isset($_SESSION[SESS_PHP_TZ])) {
@@ -10491,63 +10519,18 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 		$time = ($hours > 0 ? '-' : '+') . abs($hours) . ':' . substr('00' . $remaining, -2);
 
 		if ($zone === false) {
-			switch($time) {
-				case '+3:30':
-					$zone = 'IRST';
+			// Use the first zone PHP knows whose offset at this moment is the browser
+			// offset; there is no Etc/GMT zone for these offsets and some of them exist
+			// only during daylight saving time. India and Darwin come before the zones
+			// that share their offset with a different history (Colombo, Adelaide).
+			$now = new \DateTimeImmutable('@' . time());
+
+			foreach (array_merge(['Asia/Kolkata', 'Australia/Darwin'], \DateTimeZone::listIdentifiers()) as $name) {
+				if ((new \DateTimeZone($name))->getOffset($now) === (int) $gmt_offset * 60) {
+					$zone = $name;
 
 					break;
-				case '+4:30':
-					$zone = 'IRDT';
-
-					break;
-				case '+5:30':
-					$zone = 'IST';
-
-					break;
-				case '+5:45':
-					$zone = 'NPT';
-
-					break;
-				case '+6:30':
-					$zone = 'CCT';
-
-					break;
-				case '+9:30':
-					$zone = 'ACST';
-
-					break;
-				case '+10:30':
-					$zone = 'ACDT';
-
-					break;
-				case '+8:45':
-					$zone = 'ACWST';
-
-					break;
-				case '+12:45':
-					$zone = 'CHAST';
-
-					break;
-				case '+13:45':
-					$zone = 'CHADT';
-
-					break;
-				case '-3:30':
-					$zone = 'NST';
-
-					break;
-				case '-2:30':
-					$zone = 'NDT';
-
-					break;
-				case '-9:30':
-					$zone = 'MART';
-
-					break;
-			}
-
-			if ($zone !== false) {
-				$zone = timezone_name_from_abbr($zone);
+				}
 			}
 		}
 
