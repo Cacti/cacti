@@ -14,9 +14,10 @@
 
 require_once CACTI_PATH_LIBRARY . '/csrf.php';
 
-use Symfony\Component\Security\Csrf\CsrfTokenManager;
-use Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator;
-use Symfony\Component\Security\Csrf\TokenStorage\NativeSessionTokenStorage;
+mutates(CactiCsrfGuard::class);
+
+use Cacti\Csrf\SessionSecretStore;
+use Cacti\Csrf\TokenManager;
 
 /*
  * During the upgrade window a browser may still hold a csrf-magic token minted
@@ -30,8 +31,8 @@ const CSRF_TEST_SECRET = 'a-known-test-secret';
 /**
  * Ensure a session exists before a test reads session_id().
  *
- * A legacy token binds to the session id, and NativeSessionTokenStorage only
- * starts a session lazily on first access.  Without this the id a test forges
+ * A legacy token binds to the session id, and nothing in the guard starts a
+ * session.  Without this the id a test forges
  * against is empty while the id validate() later sees is real, so this file
  * passed only when some earlier file in the run had already started one.
  */
@@ -46,10 +47,7 @@ function csrf_test_legacy_guard() : CactiCsrfGuard {
 
 	$_SESSION = [];
 
-	$storage = new NativeSessionTokenStorage();
-	$manager = new CsrfTokenManager(new UriSafeTokenGenerator(), $storage);
-
-	return new CactiCsrfGuard($manager, true, CSRF_TEST_SECRET, 7200);
+	return new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true, CSRF_TEST_SECRET, 7200);
 }
 
 /**
@@ -108,9 +106,7 @@ test('legacy validation is off when no secret is configured', function () {
 
 	$_SESSION = [];
 
-	$storage = new NativeSessionTokenStorage();
-	$manager = new CsrfTokenManager(new UriSafeTokenGenerator(), $storage);
-	$guard   = new CactiCsrfGuard($manager, true, '', 7200);
+	$guard = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true, '', 7200);
 
 	$token = csrf_test_forge_legacy(session_id(), time(), CSRF_TEST_SECRET);
 
@@ -158,7 +154,7 @@ test('a secret rotated by refresh_csrf.php still validates a pre-upgrade token',
 
 		$_SESSION = [];
 
-		$manager = new CsrfTokenManager(new UriSafeTokenGenerator(), new NativeSessionTokenStorage());
+		$manager = new TokenManager(new SessionSecretStore());
 		$token   = csrf_test_forge_legacy(session_id(), time(), $raw);
 
 		$guard = new CactiCsrfGuard($manager, true, $raw, 7200);
@@ -179,4 +175,109 @@ test('neither secret reader normalises the bytes it reads', function () {
 		->and($src)->toContain('(string) @file_get_contents($file)')
 		->and($src)->not->toContain('trim((string) file_get_contents($secret_file))')
 		->and($src)->not->toContain('trim((string) @file_get_contents($file))');
+});
+
+test('a legacy token issued exactly one lifetime ago is rejected', function () {
+	$guard = csrf_test_legacy_guard();
+
+	expect($guard->validate(csrf_test_forge_legacy(session_id(), time() - 7200, CSRF_TEST_SECRET)))->toBeFalse()
+		->and($guard->validate(csrf_test_forge_legacy(session_id(), time() - 7198, CSRF_TEST_SECRET)))->toBeTrue();
+});
+
+test('a legacy token honours the configured legacy expiry', function () {
+	csrf_test_start_session();
+
+	$_SESSION = [];
+
+	$guard = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true, CSRF_TEST_SECRET, 60);
+
+	expect($guard->validate(csrf_test_forge_legacy(session_id(), time() - 61, CSRF_TEST_SECRET)))->toBeFalse()
+		->and($guard->validate(csrf_test_forge_legacy(session_id(), time() - 58, CSRF_TEST_SECRET)))->toBeTrue();
+});
+
+test('a legacy token minted for another session id is rejected', function () {
+	$guard = csrf_test_legacy_guard();
+
+	expect($guard->validate(csrf_test_forge_legacy(session_id() . 'x', time(), CSRF_TEST_SECRET)))->toBeFalse();
+});
+
+test('a legacy token with a signed but altered hash is rejected', function () {
+	$guard = csrf_test_legacy_guard();
+	$token = csrf_test_forge_legacy(session_id(), time(), CSRF_TEST_SECRET);
+
+	expect($guard->validate(substr_replace($token, $token[4] === 'a' ? 'b' : 'a', 4, 1)))->toBeFalse()
+		->and($guard->validate('sid:' . hash_hmac('sha1', time() . ':' . session_id(), CSRF_TEST_SECRET) . ',' . time()))->toBeFalse();
+});
+
+test('a legacy token whose time field carries a sign or space is rejected', function (string $time) {
+	$guard = csrf_test_legacy_guard();
+	$inner = hash_hmac('sha1', $time . ':' . session_id(), CSRF_TEST_SECRET);
+	$outer = hash_hmac('sha1', $inner, CSRF_TEST_SECRET);
+
+	expect($guard->validate('sid:' . $outer . ',' . $time))->toBeFalse();
+})->with([
+	'plus sign'     => [fn () => '+' . time()],
+	'leading space' => [fn () => ' ' . time()],
+]);
+
+test('the same pre-upgrade token also validates through the guard', function () {
+	csrf_test_start_session();
+
+	$_SESSION = [SessionSecretStore::PRE_UPGRADE_KEY => ['cacti' => 'AEXyxw4I0mea587gJxpo6xQq8Gf5by7a9FncKvRDLCs']];
+
+	$guard = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true, CSRF_TEST_SECRET, 7200);
+
+	expect($guard->validate('457.IvDW6QvALinnbSa5LP6SZVhkhxO9u5-gtYKf3zt0D7k.Y7WOkHO3GmDXAEPYGcalAhIc93yLw87RjcX56lkNONgbtriKQLZ8basuVQ'))->toBeTrue();
+});
+
+test('a legacy token signed with an empty secret is rejected when no secret is configured', function () {
+	csrf_test_start_session();
+
+	$_SESSION = [];
+
+	$guard = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true, '', 7200);
+
+	expect($guard->validate(csrf_test_forge_legacy(session_id(), time(), '')))->toBeFalse();
+});
+
+test('a legacy token with a trailing field is rejected', function () {
+	$guard = csrf_test_legacy_guard();
+	$token = csrf_test_forge_legacy(session_id(), time(), CSRF_TEST_SECRET);
+
+	expect($guard->validate($token . ',1'))->toBeFalse()
+		->and($guard->validate($token . "\n"))->toBeFalse();
+});
+
+test('a malformed legacy token is rejected however long the legacy expiry is', function () {
+	csrf_test_start_session();
+
+	$_SESSION = [];
+
+	$guard = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true, CSRF_TEST_SECRET, PHP_INT_MAX >> 1);
+
+	expect($guard->validate('sid:not-hex,1'))->toBeFalse()
+		->and($guard->validate('sid:' . str_repeat('A', 40) . ',1'))->toBeFalse();
+});
+
+test('legacy expiry is measured with the injected clock', function () {
+	csrf_test_start_session();
+
+	$_SESSION = [];
+
+	$clock = new class() implements Cacti\Csrf\Clock {
+		public int $now = 2_000_000_000;
+
+		public function now() : int {
+			return $this->now;
+		}
+	};
+
+	$guard = new CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true, CSRF_TEST_SECRET, 7200, $clock);
+	$token = csrf_test_forge_legacy(session_id(), 2_000_000_000, CSRF_TEST_SECRET);
+
+	$clock->now += 7199;
+	expect($guard->validate($token))->toBeTrue();
+
+	$clock->now += 1;
+	expect($guard->validate($token))->toBeFalse();
 });

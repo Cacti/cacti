@@ -9,7 +9,14 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'include/csrf.php'
+      - 'include/global.php'
+      - 'include/session.php'
+      - 'lib/auth.php'
       - 'lib/csrf.php'
+      - 'lib/Csrf/**'
+      - 'tests/Behaviour/Csrf/**'
+      - 'tests/fixtures/Csrf*.php'
+      - 'tests/Helpers/**'
       - 'tests/phpunit-csrf-coverage.xml'
       - 'tests/Unit/Security/Csrf/**'
   pull_request:
@@ -20,7 +27,14 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'include/csrf.php'
+      - 'include/global.php'
+      - 'include/session.php'
+      - 'lib/auth.php'
       - 'lib/csrf.php'
+      - 'lib/Csrf/**'
+      - 'tests/Behaviour/Csrf/**'
+      - 'tests/fixtures/Csrf*.php'
+      - 'tests/Helpers/**'
       - 'tests/phpunit-csrf-coverage.xml'
       - 'tests/Unit/Security/Csrf/**'
   workflow_dispatch:
@@ -63,6 +77,24 @@ jobs:
           set -euo pipefail
           include/vendor/bin/pest \
             --configuration=tests/phpunit-csrf-coverage.xml \
+            --testsuite='CSRF coverage' \
             --coverage \
             --coverage-text \
+            --min=100
+
+      - name: Run the behaviour scenarios
+        run: include/vendor/bin/pest --configuration=tests/phpunit-csrf-coverage.xml --testsuite=Behaviour
+
+      - name: Enforce mutation score
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration=tests/phpunit-csrf-coverage.xml \
+            --testsuite='CSRF coverage' \
+            --mutate \
+            --everything \
+            --covered-only \
+            --path=lib/Csrf,lib/csrf.php \
             --min=100
