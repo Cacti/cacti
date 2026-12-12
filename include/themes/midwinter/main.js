@@ -550,6 +550,11 @@ function setupThemeActions() {
 		if(is_function(fname)) window[fname](e);
 	});
 
+	// Bound here rather than as onchange/oninput attributes, which a nonce CSP blocks.
+	$('#mdw_themeFontSize').off('change.mdwTheme input.mdwTheme')
+		.on('change.mdwTheme', function() { changeGuiFontSize(); })
+		.on('input.mdwTheme', function() { changeGuiFontSize(false); });
+
 	if (!mdw.fullscreenListenerAdded) {
 		document.addEventListener("fullscreenchange", fullScreenChangeHandler);
 		mdw.fullscreenListenerAdded = true;
@@ -841,10 +846,12 @@ function setupDefaultElements() {
 		$('input[type="text"], input[type="password"], input[type="checkbox"], textarea').not('image').addClass('ui-state-default ui-corner-all');
 
 		/* Highlight sortable table columns */
-		$('.tableHeader th').has('i.fa-sort').removeClass('tableHeaderColumnHover tableHeaderColumnSelected');
+		// Cacti tables mark sorted columns with primarySort/secondarySort; tablesorter tables use the fa-sort icons.
+		$('.tableHeader th').has('i.fa-sort').add('.tableHeader th.sortable:not(.primarySort, .secondarySort)').removeClass('tableHeaderColumnHover tableHeaderColumnSelected');
 		$('.tableHeader th').has('i.fa-sort-up').addClass('tableHeaderColumnSelected');
 		$('.tableHeader th').has('i.fa-sort-down').addClass('tableHeaderColumnSelected');
-		$('.tableHeader th').has('i.fa-sort').rebind('mouseenter.theme', function () {
+		$('.tableHeader th.primarySort, .tableHeader th.secondarySort').addClass('tableHeaderColumnSelected');
+		$('.tableHeader th').has('i.fa-sort').add('.tableHeader th.sortable:not(.primarySort, .secondarySort)').rebind('mouseenter.theme', function () {
 				$(this).addClass("tableHeaderColumnHover");
 			}).rebind('mouseleave.theme', function () {
 				$(this).removeClass("tableHeaderColumnHover");
@@ -1475,7 +1482,7 @@ registry.midwinter = {
 					+           '<li>'
 					+				'<div>' + 'Zoom Level' + '</div>'
 					+				'<div>'
-					+						'<input data-scope="theme" class="mdw_themeFontSize" id="mdw_themeFontSize" onchange="changeGuiFontSize()" oninput="changeGuiFontSize(false)" type="range" min="50" max="100" step="2.5" value="'+ midWinter_Font_Size +'" defaultValue="75">'
+					+						'<input data-scope="theme" class="mdw_themeFontSize" id="mdw_themeFontSize" type="range" min="50" max="100" step="2.5" value="'+ midWinter_Font_Size +'" defaultValue="75">'
 					+                       '<output id="mdw_themeFontSizeValue">'+midWinter_ShownFontSizeValue+'%</output>'
 					+				'</div>'
 					+           '</li>'
