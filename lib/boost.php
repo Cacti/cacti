@@ -1006,7 +1006,7 @@ function boost_graph_cache_check(int $local_graph_id, mixed $rra_id, mixed $rrdt
 
 	// if we want to view the error message, then don't show the cache
 	if ((isset($graph_data_array['output_flag'])) &&
-		($graph_data_array['output_flag'] == RRDTOOL_OUTPUT_STDERR)) {
+		($graph_data_array['output_flag'] == RRDTOOL_OUTPUT_STDERR || $graph_data_array['output_flag'] == RRDTOOL_OUTPUT_RETURN_STDERR)) {
 		// restore original error handler
 		restore_error_handler();
 		error_reporting($previous_error_reporting);
@@ -2631,6 +2631,10 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 			boost_debug("update $rrd_path $update_options --template $rrd_update_template $rrd_update_values");
 
 			$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
+
+			if ($result === false && rrdtool_add_missing_ds($local_data_id, $rrd_path, $rrd_update_template, 'BOOST')) {
+				$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
+			}
 		} else {
 			boost_debug("update $rrd_path $update_options $rrd_update_values");
 

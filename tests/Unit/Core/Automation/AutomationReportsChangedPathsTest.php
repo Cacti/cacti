@@ -116,6 +116,29 @@ describe('api_scheduler_is_time_to_start()', function (): void {
 		});
 	});
 
+	it('does not start, or write next_start for, a schedule that has no start time (#9386)', function () use ($schema): void {
+		automation_changed_paths_database($schema, function (PDO $conn): void {
+			foreach (['0000-00-00 00:00:00', '0000-00-00', '0000-00-00 00:00', '', ' 0000-00-00 '] as $start) {
+				foreach ([SCHEDULE_DAILY, SCHEDULE_WEEKLY, SCHEDULE_HOURLY] as $type) {
+					$schedule = ['id' => 1, 'sched_type' => $type, 'recur_every' => 1, 'day_of_week' => '2', 'start_at' => $start, 'next_start' => '0000-00-00 00:00:00'];
+
+					expect(api_scheduler_is_time_to_start($schedule))->toBeFalse();
+				}
+			}
+
+			expect((string) $conn->query('SELECT next_start FROM automation_networks WHERE id = 1')->fetchColumn())->toBe('');
+		});
+	});
+
+	it('still starts a schedule with a real past start time (#9386)', function () use ($schema): void {
+		automation_changed_paths_database($schema, function (PDO $conn): void {
+			$schedule = ['id' => 1, 'sched_type' => SCHEDULE_DAILY, 'recur_every' => 1, 'start_at' => date('Y-m-d H:i:s', time() - 10 * 86400), 'next_start' => '0000-00-00 00:00:00'];
+
+			expect(api_scheduler_is_time_to_start($schedule))->toBeTrue();
+			expect((string) $conn->query('SELECT next_start FROM automation_networks WHERE id = 1')->fetchColumn())->not->toBe('');
+		});
+	});
+
 	it('refuses a weekly schedule without a valid day of the week', function () use ($schema): void {
 		automation_changed_paths_database($schema, function (): void {
 			$schedule = ['id' => 1, 'sched_type' => SCHEDULE_WEEKLY, 'recur_every' => 0, 'day_of_week' => '0,8,', 'start_at' => date('Y-m-d H:i:s', time() - 86400), 'next_start' => '0000-00-00 00:00:00'];
@@ -356,7 +379,12 @@ describe('report expansion and graph additions', function (): void {
 	$schema = [
 		'CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)',
 		'CREATE TABLE settings_user (user_id INTEGER, name TEXT, value TEXT)',
-		'CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT)',
+		'CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, reset_perms INTEGER)',
+		// no user holds a realm here, so nobody is a reports administrator
+		'CREATE TABLE user_auth_realm (realm_id INTEGER, user_id INTEGER)',
+		'CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT)',
+		'CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER)',
+		'CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)',
 		'CREATE TABLE host (id INTEGER PRIMARY KEY, description TEXT, host_template_id INTEGER)',
 		'CREATE TABLE graph_templates (id INTEGER PRIMARY KEY, name TEXT)',
 		'CREATE TABLE graph_local (id INTEGER PRIMARY KEY, host_id INTEGER, graph_template_id INTEGER, snmp_query_id INTEGER, snmp_index TEXT)',
@@ -396,20 +424,23 @@ describe('report expansion and graph additions', function (): void {
 
 	it('refuses to add a graph to another owner\'s report or a graph the owner cannot see', function () use ($schema): void {
 		automation_changed_paths_database($schema, function (): void {
-			$prior = $_SESSION[SESS_USER_ID] ?? null;
+			// the ownership check asks the session whether the user administers reports
+			$keys  = [SESS_USER_ID, SESS_USER_REALMS, SESS_USER_PERMS_KEY];
+			$prior = array_intersect_key($_SESSION ?? [], array_flip($keys));
 
 			try {
+				unset($_SESSION[SESS_USER_REALMS], $_SESSION[SESS_USER_PERMS_KEY]);
+
 				$_SESSION[SESS_USER_ID] = 7;
 				expect(reports_add_graphs(1, 3, 1, '1'))->toBeFalse();
 
 				$_SESSION[SESS_USER_ID] = 8;
 				expect(reports_add_graphs(1, 3, 1, '1'))->toBeFalse();
 			} finally {
-				if ($prior === null) {
-					unset($_SESSION[SESS_USER_ID]);
-				} else {
-					$_SESSION[SESS_USER_ID] = $prior;
+				foreach ($keys as $key) {
+					unset($_SESSION[$key]);
 				}
+				$_SESSION = $prior + ($_SESSION ?? []);
 			}
 		});
 	});

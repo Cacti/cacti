@@ -127,6 +127,11 @@ function ss_mikrotik_wireless_reg_getvalue($host_id, $index, $object) {
 		return ss_mikrotik_wireless_reg_uptime($value);
 	}
 
+	// a present registration whose collector does not report this field
+	if ($value === null) {
+		return 'U';
+	}
+
 	// a disconnected or unknown registration: zero to prevent logging
 	return is_numeric($value) ? (string) $value : '0';
 }
