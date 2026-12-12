@@ -15,15 +15,15 @@
 
 services:
   openldap:
-    image: osixia/openldap:2.6.15@sha256:b804ae8b3f3e50be7315916e929ad7b21897a2f7eb3a482096967f509c61d264
-    command: --copy-service
+    # Debian slapd; ldap/entrypoint.sh seeds the directory on first start.
+    build:
+      context: ldap
     environment:
       LDAP_ORGANISATION: Cacti E2E
       LDAP_DOMAIN: example.org
       LDAP_ADMIN_PASSWORD: adminpassword
-      LDAP_TLS: "false"
     volumes:
-      - ./ldap/50-e2e.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/50-e2e.ldif:ro
+      - ./ldap/50-e2e.ldif:/ldap/seed/50-e2e.ldif:ro
     healthcheck:
       test: ["CMD", "ldapsearch", "-x", "-H", "ldap://127.0.0.1:389", "-b", "dc=example,dc=org", "-D", "cn=admin,dc=example,dc=org", "-w", "adminpassword", "-LLL", "cn=ldapuser"]
       interval: 5s

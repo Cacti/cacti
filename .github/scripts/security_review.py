@@ -9,15 +9,17 @@ review API with the security review prompt, then posts the result as a
 PR issue comment via the GitHub REST API.
 
 Exits 1 when the review recommends blocking the PR so the workflow step
-fails and gates the merge. Exits 0 for all other outcomes (including API
-errors) to avoid blocking PRs on infrastructure failures.
+fails and gates the merge, or when the API answered without a usable
+review. A truncated or undecided review is posted as REVIEW REQUIRED.
+Infrastructure failures exit 0 so they do not block PRs, but leave a
+warning and a step summary saying the review did not run.
 """
 
 import json
 import os
 from pathlib import Path
+import re
 import sys
-import textwrap
 import urllib.error
 import urllib.request
 
@@ -37,8 +39,10 @@ DIFF_FILE    = os.environ.get("PR_DIFF_FILE",    str(REVIEW_DIR / "pr.diff"))
 GREP_FILE    = os.environ.get("GREP_HITS_FILE",  str(REVIEW_DIR / "grep_hits.txt"))
 HOTSPOT_FILE = os.environ.get("HOTSPOT_FILE",    str(REVIEW_DIR / "hotspot_contents.txt"))
 
-MODEL          = "claude-opus-4-8"
-MAX_TOKENS     = 4096
+MODEL          = os.environ.get("SECURITY_REVIEW_MODEL", "").strip() or "claude-opus-5-5"
+# Large enough that a full review fits; a reply cut off at this limit is
+# treated as incomplete rather than trusted.
+MAX_TOKENS     = 16_000
 MAX_DIFF       = 40_000
 MAX_GREP       = 20_000
 MAX_HOTSPOT    = 20_000
@@ -66,8 +70,31 @@ def read_truncated(path: str, max_chars: int) -> str:
         return "(not available)"
 
 
-def call_claude(system_prompt: str, user_message: str) -> str:
-    """Call the Anthropic Messages API and return the assistant text."""
+# Any opening or closing untrusted_* tag, in any case or spacing.
+_FENCE_TAG = re.compile(r"<\s*/?\s*untrusted_", re.IGNORECASE)
+
+
+def fence(tag: str, content: str) -> str:
+    """Wrap PR-controlled content in a named block the prompt treats as data.
+
+    A closing tag inside the content would end the block early, and an opening
+    one could fake a new block, so both are defused before wrapping.
+    """
+    content = _FENCE_TAG.sub(lambda m: m.group(0).replace("<", "&lt;", 1), content)
+    return f"<{tag}>\n{content}\n</{tag}>"
+
+
+def report_skipped(reason: str) -> None:
+    """Say visibly that the review did not run, without failing the job."""
+    print(f"::warning::Security review did not run: {reason}", file=sys.stderr)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY", "")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write(f"## Security review did not run\n\n{reason}\n")
+
+
+def call_claude(system_prompt: str, user_message: str) -> "tuple[str, str | None]":
+    """Call the Anthropic Messages API; return the assistant text and stop reason."""
     if not ANTHROPIC_API_KEY:
         raise RuntimeError("ANTHROPIC_API_KEY is not set")
 
@@ -100,7 +127,7 @@ def call_claude(system_prompt: str, user_message: str) -> str:
     )
     if not text.strip():
         raise EmptyReviewError(f"no text content in API response (stop_reason={body.get('stop_reason')})")
-    return text
+    return text, body.get("stop_reason")
 
 
 def post_pr_comment(body: str) -> None:
@@ -130,29 +157,105 @@ def post_pr_comment(body: str) -> None:
 # Decision parsing
 # ---------------------------------------------------------------------------
 
-# The review prompt requires the model to END with exactly one of these markers.
+# The review prompt requires the first line to read "DECISION: <marker>".
 DECISION_BLOCK  = "BLOCK PR"
 DECISION_REVIEW = "REVIEW REQUIRED"
 DECISION_PASS   = "NO BLOCKING SECURITY ISSUES FOUND"
 DECISIONS = (DECISION_BLOCK, DECISION_REVIEW, DECISION_PASS)
 
 
+def _marker(raw: str) -> str:
+    return raw.strip().strip("`*_# ").strip().rstrip(".:").strip().upper()
+
+
+def _decision_in(text: str) -> "str | None":
+    """Return the marker that text starts with, ignoring trailing words."""
+    for marker in DECISIONS:
+        if text == marker or re.match(re.escape(marker) + r"[^A-Z0-9]", text):
+            return marker
+    return None
+
+
 def final_decision(review: str) -> "str | None":
-    """Return the review's final decision marker, or None when absent.
+    """Return the review's decision marker, or None when absent.
 
-    We gate on the decision marker rather than substring-matching "BLOCK PR":
-    a substring match misfires on prose ("I would not BLOCK PR") and, worse, on
-    the attacker-controlled diff echoing the instruction text back into the
-    review body. Scan from the bottom and return the first line that, once
-    stripped of markdown decoration, equals one of the markers.
+    The decision is the first line of content, "DECISION: <marker>". Blank
+    lines, code fence lines and a leading heading are skipped. We gate on
+    that line rather than substring-matching "BLOCK PR": a substring match
+    misfires on prose ("I would not BLOCK PR") and on the attacker-controlled
+    diff echoing the instruction text back into the review body. Reviews in
+    the earlier format ended with a bare marker line; the last non-empty line
+    is still accepted for them.
     """
-    for raw in reversed(review.splitlines()):
-        line = raw.strip().strip("`*_# ").strip().rstrip(".:").strip().upper()
+    lines = review.splitlines()
+    for raw in lines:
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("```") or (stripped.startswith("#") and "DECISION" not in stripped.upper()):
+            continue
+        first = _marker(stripped.lstrip("-*> "))
+        if first.startswith("DECISION"):
+            return _decision_in(_marker(first[len("DECISION"):].lstrip(" :")))
+        break
 
-        if line in DECISIONS:
-            return line
+    for raw in reversed(lines):
+        if not raw.strip() or raw.strip().startswith("```"):
+            continue
+        line = _marker(raw)
+        return line if line in DECISIONS else None
 
     return None
+
+
+def review_decision(review: str, stop_reason: "str | None") -> "tuple[str, str | None]":
+    """Return the decision to act on and, when incomplete, why.
+
+    A reply cut off at max_tokens may have lost findings, and a reply without
+    a decision line cannot be trusted either way, so both become REVIEW
+    REQUIRED with a visible note.
+    """
+    decision = final_decision(review)
+    if stop_reason == "max_tokens":
+        # The decision comes first, so it survives the cut-off. A block
+        # stands; anything weaker may have lost findings after the limit.
+        if decision == DECISION_BLOCK:
+            return decision, "the reply reached the output token limit and may be cut off"
+        return DECISION_REVIEW, "the reply reached the output token limit and may be cut off"
+    if decision is None:
+        return DECISION_REVIEW, "the reply did not include a recognizable decision line"
+    return decision, None
+
+
+# Lines the prompt no longer asks for and that must not be published.
+_EXPLOIT_LINE = re.compile(r"^\s*(?:[-*]\s*)?\**\s*exploit path\s*\**\s*:", re.IGNORECASE)
+
+
+def build_comment(review: str, decision: str, incomplete: "str | None") -> str:
+    """Build the PR comment from the review, dropping exploit-path lines."""
+    kept = [line for line in review.splitlines() if not _EXPLOIT_LINE.match(line)]
+    parts = ["## Security Review", ""]
+    if incomplete:
+        parts += [
+            f"**Review incomplete:** {incomplete}. Treat this as `{decision}`.",
+            "",
+        ]
+    parts += kept
+    workflow = ".github/workflows/security-review.yml"
+    if GITHUB_REPO:
+        link = f"https://github.com/{GITHUB_REPO}/blob/develop/{workflow}"
+    else:
+        link = workflow
+    parts += ["", "---", f"*[security-review.yml]({link})*"]
+    return "\n".join(parts)
+
+
+def build_user_message(diff: str, grep_out: str, hotspots: str) -> str:
+    """Assemble the user message with every input in its own data block."""
+    return "\n\n".join([
+        fence("untrusted_diff", diff),
+        fence("untrusted_grep_hits", grep_out),
+        fence("untrusted_hotspots", hotspots),
+        "Perform your review now. Follow the output format in your instructions exactly.",
+    ])
 
 
 # ---------------------------------------------------------------------------
@@ -166,39 +269,19 @@ def main() -> None:
             system_prompt = fh.read()
     except FileNotFoundError:
         print(f"::error::Prompt file not found: {PROMPT_FILE}", file=sys.stderr)
+        report_skipped(f"prompt file {PROMPT_FILE} not found")
         sys.exit(0)  # infrastructure failure; do not block PR
 
     diff     = read_truncated(DIFF_FILE,    MAX_DIFF)
     grep_out = read_truncated(GREP_FILE,    MAX_GREP)
     hotspots = read_truncated(HOTSPOT_FILE, MAX_HOTSPOT)
 
-    user_message = textwrap.dedent(f"""\
-        ## PR Diff
-
-        ```diff
-        {diff}
-        ```
-
-        ## grep / static-analysis hits on changed files
-
-        ```
-        {grep_out}
-        ```
-
-        ## Hotspot file excerpts (prior-advisory targets)
-
-        ```
-        {hotspots}
-        ```
-
-        Perform your review now. Follow the output structure in your instructions exactly.
-    """)
-
     try:
-        review = call_claude(system_prompt, user_message)
+        review, stop_reason = call_claude(system_prompt, build_user_message(diff, grep_out, hotspots))
     except urllib.error.HTTPError as exc:
         body = exc.read().decode(errors="replace")
         print(f"::warning::Anthropic API error {exc.code}: {body[:500]}", file=sys.stderr)
+        report_skipped(f"the review API returned HTTP {exc.code}")
         sys.exit(0)
     except EmptyReviewError as exc:
         # A malformed/empty response means the gate did not actually run; fail
@@ -206,30 +289,26 @@ def main() -> None:
         print(f"::error::Security review failed: {exc}", file=sys.stderr)
         sys.exit(1)
     except Exception as exc:  # noqa: BLE001
-        print(f"::warning::Security review skipped: {exc}", file=sys.stderr)
+        report_skipped(str(exc))
         sys.exit(0)
 
-    comment_body = (
-        "## Security Review\n\n"
-        + review
-        + "\n\n---\n*[security-review.yml](.github/workflows/security-review.yml)*"
-    )
+    decision, incomplete = review_decision(review, stop_reason)
+    if incomplete:
+        print(f"::warning::Security review incomplete: {incomplete}; treating it as {decision}.", file=sys.stderr)
 
+    comment = build_comment(review, decision, incomplete)
     try:
-        post_pr_comment(comment_body)
+        post_pr_comment(comment)
         print("Security review comment posted.")
     except Exception as exc:  # noqa: BLE001
         print(f"::warning::Failed to post review comment: {exc}", file=sys.stderr)
-        # Print to stdout so the review is visible in the workflow log regardless
+        # Print the filtered comment so the review is visible in the workflow
+        # log regardless; the log is as public as the comment would be.
         print("\n--- REVIEW OUTPUT ---\n")
-        print(review)
+        print(comment)
 
-    # Gate the merge on the model's *final decision*, not a substring match.
-    decision = final_decision(review)
-
-    if decision is None:
-        print("::warning::Security review produced no recognizable final decision; not gating.", file=sys.stderr)
-    elif decision == DECISION_BLOCK:
+    # Gate the merge on the model's decision line, not a substring match.
+    if decision == DECISION_BLOCK:
         print("::error::Security review recommends blocking this PR.", file=sys.stderr)
         sys.exit(1)
 
