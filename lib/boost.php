@@ -2640,6 +2640,10 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 			boost_debug("update $rrd_path $update_options --template $rrd_update_template $rrd_update_values");
 
 			$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
+
+			if ($result === false && rrdtool_add_missing_ds($local_data_id, $rrd_path, $rrd_update_template, 'BOOST')) {
+				$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
+			}
 		} else {
 			boost_debug("update $rrd_path $update_options $rrd_update_values");
 
