@@ -687,7 +687,7 @@ function color_item() : void {
 					applySkin();
 
 					$('#cdialog').dialog({
-						title: '<?php print __('Delete Color Item'); ?>',
+						title: <?php print cacti_js_encode(__('Delete Color Item')); ?>,
 						close: function () { $('.delete').blur(); $('.selectable').removeClass('selected'); },
 						minHeight: 80,
 						minWidth: 500

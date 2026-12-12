@@ -263,18 +263,28 @@ function getQueryString(name) {
  * this preventing your backend server from becoming overloaded
  * usage: $("#yourid").delayKeyup(function(){ console.log('do something'); }, 500);
  *
- * @param name - the variable name to return
+ * @param callback  - the function to run once typing pauses
+ * @param ms        - the delay, at least 500ms (defaults to keyup_delay)
+ * @param namespace - optional event namespace; when given, a later call with the
+ *                    same namespace replaces this handler instead of adding one
  */
-$.fn.delayKeyup = function (callback, ms) {
+$.fn.delayKeyup = function (callback, ms, namespace) {
 	var timer = 0;
 	if (ms === undefined || ms < 500) {
 		ms = keyup_delay;
 	}
 
-	$(this).on('keyup', function () {
+	var handler = function () {
 		clearTimeout(timer);
 		timer = setTimeout(callback, ms);
-	});
+	};
+
+	if (namespace) {
+		$(this).rebind('keyup.' + namespace, handler);
+	} else {
+		$(this).on('keyup', handler);
+	}
+
 	return $(this);
 };
 
@@ -910,6 +920,12 @@ function applyTimespanFilterChange() {
 function cactiReturnTo(href) {
 	if (typeof href !== 'string' || href.trim() == '') {
 		href = document.referrer;
+
+		// document.referrer is whatever page linked into Cacti, possibly another
+		// site; only return to it when it is on this origin.
+		if (!cactiIsSameOrigin(href)) {
+			href = urlPath + 'index.php';
+		}
 	}
 
 	loadUrl({ url: href, force: true });
@@ -955,7 +971,7 @@ function applySkin() {
 		theme = 'midwinter';
 
 		// debounce submits
-		$('form').on('submit', function () {
+		$('form').rebind('submit.cactiDebounce', function () {
 			$('input[type="submit"], button[type="submit"]').not('.import, .export').prop('disabled', true);
 		});
 	} else {
@@ -965,7 +981,7 @@ function applySkin() {
 		$('fieldset.reindex_methods').controlgroup();
 
 		// debounce submits
-		$('form').on('submit', function () {
+		$('form').rebind('submit.cactiDebounce', function () {
 			$('input[type="submit"], button[type="submit"]').not('.import, .export').button('disable');
 		});
 	}
@@ -1056,12 +1072,7 @@ function applySkin() {
 
 	$('i, a, th, td, img, input, label, select, button, .drillDown, .checkboxSlider')
 		.tooltip()
-		.on('focus', function () {
-			if ($(this).tooltip('instance')) {
-				$(this).tooltip('close');
-			}
-		})
-		.on('click', function () {
+		.rebind('focus.cactiTooltipClose click.cactiTooltipClose', function () {
 			if ($(this).tooltip('instance')) {
 				$(this).tooltip('close');
 			}
@@ -1108,7 +1119,7 @@ function applySkin() {
 				currentTarget: this
 			}));
 		})
-		.on('click.cactiTooltipPinDismiss', function (event) {
+		.on('click.cactiTooltipPin', function (event) {
 			var tooltipId, tooltip;
 
 			if (!pinnedTooltipElement || !pinnedTooltipElement.length) {
@@ -1126,13 +1137,13 @@ function applySkin() {
 
 			clearPinnedTooltip();
 		})
-		.on('keyup.cactiTooltipPinDismiss', function (event) {
+		.on('keyup.cactiTooltipPin', function (event) {
 			if (event.keyCode === $.ui.keyCode.ESCAPE) {
 				clearPinnedTooltip();
 			}
 		});
 
-	$(document).on('keyup keydown', function (event) {
+	$(document).rebind('keyup.cactiShift keydown.cactiShift', function (event) {
 		shiftPressed = event.shiftKey;
 	});
 
@@ -1147,14 +1158,16 @@ function applySkin() {
 		return dfd;
 	});
 
+	// applySkin() runs again after a handle:false post such as checkpass, so
+	// these must replace their own handler rather than add another one.
 	$('#password').delayKeyup(function () {
 		var url = window.location.href.split('?')[0] + '?action=checkpass';
 		checkPassword(url);
-	});
+	}, undefined, 'cactiCheckPass');
 
 	$('#password_confirm').delayKeyup(function () {
 		checkPasswordConfirm();
-	});
+	}, undefined, 'cactiCheckPassConfirm');
 
 	//keepWindowSize();
 
@@ -1297,7 +1310,7 @@ function applySkin() {
 			rendered.empty().append(label);
 		}
 
-		$select.on('select2:select select2:unselect change', updateSelect2CountLabel);
+		$select.rebind('select2:select.cactiCount select2:unselect.cactiCount change.cactiCount', updateSelect2CountLabel);
 
 		updateSelect2CountLabel();
 	});
@@ -1418,7 +1431,8 @@ function checkPasswordFinalize(options, data) {
 		data = passwordValid;
 	}
 
-	$('#pass').replaceWith('<div id="pass" style="float:left" class="fa ' + className + '" title="' + data + '"></div>');
+	// data is the server response; build the node so it stays an attribute value
+	$('#pass').replaceWith($('<div>', {id: 'pass', style: 'float:left', 'class': 'fa ' + className, title: cactiHtmlToText(data)}));
 	$('#password').tooltip();
 	checkPasswordConfirm();
 }
@@ -1495,8 +1509,9 @@ function raiseMessage(title, header, detail, level) {
 	var origSessionMessageSave  = sessionMessageSave;
 	var origSessionMessage      = sessionMessage;
 
-	sessionMessage.message = detail;
-	sessionMessage.level   = level;
+	// Display a message of its own; mutating the pending one would show it again
+	// once restored below, and it is null after any earlier display.
+	sessionMessage = {message: detail, level: level};
 
 	if (level == MESSAGE_LEVEL_ERROR) {
 		errorReasonTitle  = title;
@@ -1541,7 +1556,7 @@ function sessionNoticesDisplay() {
 			}
 
 			if (notice.title !== undefined) {
-				titLe = notice.tite;
+				title = notice.title;
 			}
 
 			if (notice.level !== undefined) {
@@ -1903,14 +1918,14 @@ function setGraphTabs() {
 		$('#tab-graphs').addClass('selected');
 
 		if (page.indexOf('action=tree') > 0) {
-			$('#preview, #listview, #treeview').removeClass('selected').prop('aria-selected', false);
-			$('#treeview').addClass('selected').prop('aria-selected', true);
+			$('#preview, #listview, #treeview').removeClass('selected').attr('aria-selected', 'false');
+			$('#treeview').addClass('selected').attr('aria-selected', 'true');
 		} else if (page.indexOf('action=list') > 0) {
-			$('#preview, #listview, #treeview').removeClass('selected').prop('aria-selected', false);
-			$('#listview').addClass('selected').prop('aria-selected', true);
+			$('#preview, #listview, #treeview').removeClass('selected').attr('aria-selected', 'false');
+			$('#listview').addClass('selected').attr('aria-selected', 'true');
 		} else if (page.indexOf('action=preview') > 0) {
-			$('#preview, #listview, #treeview').removeClass('selected').prop('aria-selected', false);
-			$('#preview').addClass('selected').prop('aria-selected', true);
+			$('#preview, #listview, #treeview').removeClass('selected').attr('aria-selected', 'false');
+			$('#preview').addClass('selected').attr('aria-selected', 'true');
 		}
 	}
 }
@@ -1941,7 +1956,7 @@ function setupResponsiveMenuAndTabs() {
 		}
 	});
 
-	$(window).on('orientationchange, fullscreenchange', function () {
+	$(window).rebind('orientationchange.cactiResponsive fullscreenchange.cactiResponsive', function () {
 		responsiveUI('force');
 	});
 }
@@ -2839,6 +2854,37 @@ function loadPageNoHeader(href, scroll, force) {
 	});
 }
 
+/**
+ * cactiIsSameOrigin - Returns true when href resolves to the origin of the
+ * current page.
+ *
+ * @param href - an absolute or page-relative URL
+ */
+function cactiIsSameOrigin(href) {
+	try {
+		return new URL(href, window.location.href).origin === window.location.origin;
+	} catch (error) {
+		return false;
+	}
+}
+
+/**
+ * cactiHtmlToText - Returns the visible text of an HTML string. The string is
+ * parsed into an inert document, so no script or handler in it runs, and
+ * script and style elements are dropped so their source is not shown.
+ *
+ * @param html - the markup to convert
+ */
+function cactiHtmlToText(html) {
+	var body = new DOMParser().parseFromString(String(html), 'text/html').body;
+
+	body.querySelectorAll('script, style').forEach(function (node) {
+		node.remove();
+	});
+
+	return body.textContent;
+}
+
 function cactiPreparePostRequest(href, postData) {
 	var target = new URL(href, window.location.href);
 
@@ -2965,9 +3011,14 @@ function cactiIsPostActionUrl(href) {
 		"ajax_dnd"
 	],
 	"reports.php": [
+		"save",
+		"actions",
 		"send",
 		"remove_history",
-		"ajax_dnd"
+		"ajax_dnd",
+		"item_moveup",
+		"item_movedown",
+		"item_remove"
 	],
 	"plugins.php": [
 		"load",
@@ -3007,6 +3058,13 @@ function cactiIsPostActionUrl(href) {
 }
 
 function loadUrl(options) {
+	// Page loads replace #main with the response, so never request another
+	// origin. Refuse before anything else so a refused load changes nothing.
+	if (!cactiIsSameOrigin(options && typeof options.url == 'string' ? options.url : '')) {
+		console.warn('loadUrl: refusing a URL on another origin');
+		return false;
+	}
+
 	setCactiTabCookie();
 
 	clearAllTimeouts();
@@ -3086,6 +3144,13 @@ function loadUrl(options) {
 }
 
 function postUrl(options, data) {
+	// Callers put the CSRF token in data, so it must only go to this origin.
+	// Refuse before anything else so a refused post changes nothing.
+	if (!cactiIsSameOrigin(options && typeof options.url == 'string' ? options.url : '')) {
+		console.warn('postUrl: refusing a URL on another origin');
+		return $.Deferred().reject().promise();
+	}
+
 	setCactiTabCookie();
 
 	statePushed = false;
@@ -3097,6 +3162,7 @@ function postUrl(options, data) {
 	}
 
 	options = sanitizeAjaxOptions(options);
+
 	if (options.funcStart != '') {
 		window[options.funcStart](options);
 	}
@@ -3364,13 +3430,20 @@ function getPresentHTTPErrorOrRedirect(data, url) {
 				errorText = dataText;
 			}
 
-			var returnStr = '<div id="httperror" style="display:none">' +
-				'<h4>' + errorOnPage + '</h4><hr>' +
-				'<div style="padding-bottom: 5px;"><div style="display:table-cell;width:75px"><b>' + errorNumberPrefix + '</b></div> ' +
-				'<div style="display:table-cell"> ' + errorStr + ' ' + errorSub + '</div></div>' +
-				'<div><div style="display:table-cell;width:75px"><b>' + errorReasonPrefix + '</b></div> ' +
-				'<div style="display:table-cell"> ' + errorText + '</div></div>' +
-				'</div></div>';
+			// The response body is not trusted markup: show it as text only. The
+			// labels are HTML-escaped translations, so they keep .html().
+			var returnObj = $('<div>', {id: 'httperror', style: 'display:none'})
+				.append($('<h4>').html(errorOnPage), $('<hr>'))
+				.append($('<div>', {style: 'padding-bottom: 5px;'}).append(
+					$('<div>', {style: 'display:table-cell;width:75px'}).append($('<b>').html(errorNumberPrefix)),
+					' ',
+					$('<div>', {style: 'display:table-cell'}).text(' ' + errorStr + ' ' + cactiHtmlToText(errorSub))
+				))
+				.append($('<div>').append(
+					$('<div>', {style: 'display:table-cell;width:75px'}).append($('<b>').html(errorReasonPrefix)),
+					' ',
+					$('<div>', {style: 'display:table-cell'}).text(' ' + cactiHtmlToText(errorText))
+				));
 
 			var messageWidth = $(window).width();
 			if (messageWidth > 400) {
@@ -3380,7 +3453,7 @@ function getPresentHTTPErrorOrRedirect(data, url) {
 			}
 
 			$('#httperror').remove();
-			$('body').append(returnStr);
+			$('body').append(returnObj);
 			$('#httperror').dialog({
 				resizable: false,
 				height: 'auto',
@@ -3633,7 +3706,7 @@ function setupSpecialKeys() {
  * every time a page is regenerated
  */
 function setupSortable() {
-	$('th.sortable').on('click', function (e) {
+	$('th.sortable').rebind('click.cactiSort', function (e) {
 		document.getSelection().removeAllRanges();
 
 		var $target = $(e.target);
@@ -3671,7 +3744,7 @@ function shouldCaptureClick(event) {
 }
 
 function setupBreadcrumbs() {
-	$('#breadcrumbs > li > a').on('click', function (event) {
+	$('#breadcrumbs > li > a').rebind('click.cactiBreadcrumb', function (event) {
 		if (!shouldCaptureClick(event))
 			return
 
@@ -5019,7 +5092,7 @@ function initGraphDrilldown() {
 			if (glyph.length == 0) {
 				glyph = link.find('i[title]').first();
 			}
-			var label = glyph.attr('title') || link.attr('title') || $.trim(link.text());
+			var label = glyph.attr('title') || link.attr('title') || String(link.text()).trim();
 
 			if (label != '' && link.find('.iconLabel').length == 0) {
 				// The visible label replaces the tooltip, so strip the title from the
@@ -5180,7 +5253,7 @@ function initializeGraphs(disable_cache) {
 
 		var tree = $('#navigation').length ? true:false;
 
-		$(this).attr('href', urlPath + pageName + 'action=view' + (tree ? '-tree':'-preview') + '&local_graph_id=' + graph_id);
+		$(this).attr('href', urlPath + pageName + '?action=view' + (tree ? '-tree':'-preview') + '&local_graph_id=' + graph_id);
 
 		$(this).rebind('click', function (event) {
 			if (!shouldCaptureClick(event))
@@ -5408,7 +5481,7 @@ function initializeGraphs(disable_cache) {
 				setRealtimeLabel(graph_id, false);
 				labelVisibleGraphActions();
 
-				$('graph_id' + graph_id).tooltip().zoom({
+				$('#graph_' + graph_id).tooltip().zoom({
 					inputfieldStartTime: 'date1',
 					inputfieldEndTime: 'date2',
 					serverTimeOffset: timeOffset
@@ -5858,6 +5931,7 @@ var snmp_auth_protocol = '';
 var snmp_priv_protocol = '';
 var snmp_priv_passphrase = '';
 var snmp_security_initialized = false;
+var snmp_updating = false;
 
 function storeSNMPSecurity() {
 	if ($('#snmp_version').val() == '3') {
@@ -5920,7 +5994,24 @@ function setSNMPSecurity() {
 	}
 }
 
+/* The select2 refresh at the end of setSNMP() dispatches a change event, and the
+ * inline onchange of the security level and protocol selects calls setSNMP()
+ * again. Ignore that nested call so the function does not recurse. */
 function setSNMP() {
+	if (snmp_updating) {
+		return;
+	}
+
+	snmp_updating = true;
+
+	try {
+		updateSNMPFields();
+	} finally {
+		snmp_updating = false;
+	}
+}
+
+function updateSNMPFields() {
 	var snmp_version = $('#snmp_version').val();
 
 	storeSNMPSecurity();
@@ -5928,7 +6019,6 @@ function setSNMP() {
 
 	let snmp_advanced = snmp_version > 2;
 	let snmp_basic = snmp_version > 0 && !snmp_advanced;
-	let snmp_none = !snmp_advanced && !snmp_basic;
 
 	if (snmp_version == 3) {
 		if ($('#snmp_security_level').val() == 'noAuthNoPriv') {
@@ -6025,7 +6115,7 @@ function setSNMP() {
 	var canSnmpPrivPass = $('#snmp_priv_protocol').val() != '[None]';
 
 	toggleFields({
-		snmp_username: snmp_advanced && canSnmpAuthPass,
+		snmp_username: snmp_advanced,
 		snmp_password: snmp_advanced && canSnmpAuthPass,
 		snmp_community: snmp_basic,
 		snmp_security_level: snmp_advanced && canSnmpAuth,
@@ -6042,7 +6132,7 @@ function setSNMP() {
 		bulk_walk_size: snmp_basic || snmp_advanced,
 	});
 
-	selectmenu = ($('#snmp_security_level').selectmenu('instance') !== undefined);
+	const selectmenu = ($('#snmp_security_level').selectmenu('instance') !== undefined);
 	if (selectmenu) {
 		$('#snmp_security_level').selectmenu('refresh');
 		$('#snmp_auth_protocol').selectmenu('refresh');

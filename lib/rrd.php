@@ -698,18 +698,13 @@ function rrdtool_prepare_stdin_command(string $command_line) : string|false {
 		}
 
 		/**
-		 * RRDtool control codes such as \: and \n must reach the graph parser
-		 * verbatim. Escaping the backslash leaves a legend like "IO Wait\:"
-		 * ending in a dangling control code, which RRDtool refuses, so only the
-		 * delimiter is escaped here. A value ending in a backslash, or holding
-		 * one immediately before a double quote, has no unambiguous form inside
-		 * a quoted token and is rejected instead.
+		 * RRDtool's command parser has no backslash escape: a backslash is an
+		 * ordinary character, so control codes such as \: and \n reach the
+		 * graph parser verbatim, and \" does not protect a double quote.  It
+		 * does join adjacent quoted pieces into one argument, so a double
+		 * quote is written by closing the token, adding '"' and reopening it.
 		 */
-		if (str_ends_with($value, '\\') || str_contains($value, '\\"')) {
-			return false;
-		}
-
-		$prepared .= '"' . str_replace('"', '\\"', $value) . '"';
+		$prepared .= '"' . str_replace('"', '"\'"\'"', $value) . '"';
 	}
 
 	return $prepared;
@@ -1092,7 +1087,20 @@ function rrdtool_format_result(array $result, int $output_flag) : mixed {
 		case RRDTOOL_OUTPUT_GRAPH_DATA:
 			return $result['output'];
 		case RRDTOOL_OUTPUT_RETURN_STDERR:
-			return $result['error'] !== '' ? $result['error'] : $result['output'];
+			if ($result['error'] !== '') {
+				return $result['error'];
+			}
+
+			// Report a rendered graph the way RRDTOOL_OUTPUT_STDERR does, not as image bytes
+			if (substr($result['output'], 1, 3) === 'PNG') {
+				return 'OK';
+			}
+
+			if (str_starts_with($result['output'], '<?xml')) {
+				return 'SVG/XML Output OK';
+			}
+
+			return $result['output'];
 		case RRDTOOL_OUTPUT_STDERR:
 			if ($result['error'] !== '') {
 				print $result['error'];
@@ -1965,8 +1973,10 @@ function rrdtool_missing_ds_spec(int $local_data_id, string $ds_name) : string|f
 function rrdtool_restore_file_ownership(string $rrd_path, array $before, string $logopt = 'POLLER') : bool {
 	clearstatcache(true, $rrd_path);
 
-	// the RRDfile was replaced, so check again that it is a regular file before changing it
-	if (is_link($rrd_path) || !is_file($rrd_path)) {
+	// the RRDfile was replaced, so check again that it is a single-link regular file before changing it
+	$stat = is_link($rrd_path) ? false : @lstat($rrd_path);
+
+	if ($stat === false || !is_file($rrd_path) || ($stat['mode'] & 0170000) !== 0100000 || $stat['nlink'] !== 1) {
 		cacti_log("WARNING: Data Sources were added to RRDfile '$rrd_path', but it is no longer a regular file, so its owner, group and mode were not restored.", false, $logopt);
 
 		return false;
@@ -1976,15 +1986,24 @@ function rrdtool_restore_file_ownership(string $rrd_path, array $before, string 
 
 	// only root can give the RRDfile back to another owner, so a failed chown() is reported
 	if (fileowner($rrd_path) !== $before['uid']) {
-		$success = @chown($rrd_path, $before['uid']); // NOSONAR restores the RRDfile's own previous owner
+		$success = @lchown($rrd_path, $before['uid']); // NOSONAR restores the RRDfile's own previous owner, without following a symbolic link
 	}
 
 	if (filegroup($rrd_path) !== $before['gid']) {
-		$success = @chgrp($rrd_path, $before['gid']) && $success; // NOSONAR restores the RRDfile's own previous group
+		$success = @lchgrp($rrd_path, $before['gid']) && $success; // NOSONAR restores the RRDfile's own previous group, without following a symbolic link
 	}
 
-	if ((fileperms($rrd_path) & 07777) !== ($before['mode'] & 07777)) {
-		$success = chmod($rrd_path, $before['mode'] & 07777) && $success; // NOSONAR restores the RRDfile's own previous mode
+	if ((fileperms($rrd_path) & 0777) !== ($before['mode'] & 0777)) {
+		// PHP has no lchmod(), and chmod() follows a symbolic link, so check the path once more
+		clearstatcache(true, $rrd_path);
+
+		if (is_link($rrd_path)) {
+			cacti_log("WARNING: Data Sources were added to RRDfile '$rrd_path', but it is no longer a regular file, so its owner, group and mode were not restored.", false, $logopt);
+
+			return false;
+		}
+
+		$success = chmod($rrd_path, $before['mode'] & 0777) && $success; // NOSONAR restores the RRDfile's own previous permission bits
 	}
 
 	if (!$success) {
@@ -2625,11 +2644,7 @@ function rrd_function_process_graph_options(int $graph_start, int $graph_end, ar
  * @return string Resolved graph text with sensitive variables removed
  */
 function rrdtool_resolve_graph_text(string $value, array $graph, array $graph_item = [], ?callable $resolver = null) : string {
-	$value = preg_replace(
-		'/\|host_snmp_(?:community|username|password|priv_passphrase|context|engine_id)\|/i',
-		'',
-		$value
-	) ?? '';
+	$value = strip_credential_variables($value);
 
 	$resolver ??= 'rrd_substitute_host_query_data';
 

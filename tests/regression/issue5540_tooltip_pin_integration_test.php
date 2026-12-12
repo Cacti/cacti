@@ -18,7 +18,7 @@ $needles = array(
 	".on('click.cactiTooltipPin', 'div.cactiTooltipHint, span.cactiTooltipHint'",
 	"target.data('cacti-tooltip-pinned', true);",
 	"$(document).tooltip('open', $.Event('mouseover', {",
-	".on('click.cactiTooltipPinDismiss', function (event) {",
+	".on('click.cactiTooltipPin', function (event) {",
 	"tooltip = tooltipId ? $('#' + tooltipId) : $();"
 );
 
