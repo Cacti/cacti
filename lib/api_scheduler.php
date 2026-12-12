@@ -424,11 +424,16 @@ function api_scheduler_augment_save(array $save, array $post) : array {
 function api_scheduler_is_time_to_start(array $schedule, string $table = 'automation_networks') : bool {
 	$now   = time();
 
+	$schedule['start_at'] ??= date('Y-m-d H:i:s');
+
+	// a schedule that was never given a start time, such as the stock Test Network row, must not run
+	if (trim((string) $schedule['start_at']) === '' || str_starts_with(trim((string) $schedule['start_at']), '0000-00-00')) {
+		return false;
+	}
+
 	if (empty($schedule['next_start'])) {
 		$schedule['next_start'] = date('Y-m-d H:i:s', strtotime($schedule['start_at']) + 86400);
 	}
-
-	$schedule['start_at'] ??= date('Y-m-d H:i:s');
 
 	switch($schedule['sched_type']) {
 		case SCHEDULE_MANUAL:
