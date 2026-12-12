@@ -131,7 +131,7 @@ Minimum supported dependencies by branch:
 
 Notes:
 
-- RRDtool 1.9+ is recommended for newer dynamic graph features in 1.3.x.
+- RRDtool 1.10+ is recommended but not required; 1.8 remains the minimum for 1.3.x. RRDtool 1.10 includes the newer dynamic graph features that arrived in 1.9, and older releases draw the legend box of a TICK graph item over the start of its text. Cacti indents TICK legends for those releases when the RRDtool version in its settings is older than 1.10, so keep that setting matched to the installed binary.
 - A web server with PHP support is required.
 - PHP should be available as CLI or CGI for scheduled polling and maintenance scripts.
 - `php-snmp` is now fully supported. When both `php-snmp` and the Net-SNMP binaries are available, `php-snmp` is used by default; to force the Net-SNMP binaries, set `$php_snmp_support = false;` in `include/config.php`.
