@@ -1216,8 +1216,14 @@ function show_database_settings() : void {
 	}
 }
 
-function show_database_permissions() : void {
-	$status = db_get_permissions(true);
+/**
+ * show_database_permissions - renders the database user's permissions table
+ *
+ * @param array|null $status Permissions keyed by database, then permission name;
+ *                           defaults to the current user's permissions
+ */
+function show_database_permissions(?array $status = null) : void {
+	$status ??= db_get_permissions(true);
 
 	$display_text = [
 		__('Permission Name'), __('Database'), __('Value'),
@@ -1238,8 +1244,8 @@ function show_database_permissions() : void {
 				form_alternate_row("line$j");
 			}
 
-			print '<td>' . $key . '</td>';
-			print '<td>' . $database . '</td>';
+			print '<td>' . htmle($key) . '</td>';
+			print '<td>' . htmle($database) . '</td>';
 			print '<td>' . ($value ? __('Yes') : __('No')) . '</td>';
 
 			if (($r % 2) === 1) {
