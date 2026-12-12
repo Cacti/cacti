@@ -21,7 +21,7 @@ async function measureSunriseOnBaseColor(page: Page, theme: string) {
 	if (theme === 'sunrise') await page.addStyleTag({ content: 'body { background-image: none !important; }' });
 }
 
-for (const theme of ['cacti', 'dark', 'deepness', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
+for (const theme of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
 	for (const width of [320, 390, 1280]) {
 		for (const title of ['Status', 'Analyze Cacti Log Details [ Warnings/Errors ]', 'A'.repeat(180)]) {
 			test(`${theme} titlebar contains wrapped titles and controls at ${width}px: ${title.slice(0, 16)}`, async ({ page }) => {
@@ -51,7 +51,7 @@ for (const theme of ['cacti', 'dark', 'deepness', 'modern', 'paw', 'raspberry', 
 					expect(child.top).toBeGreaterThanOrEqual(boxes.bar.top);
 					expect(child.bottom).toBeLessThanOrEqual(boxes.bar.bottom + 1);
 				}
-				if (theme === 'deepness' || theme === 'modern' || theme === 'paw' || theme === 'raspberry' || theme === 'sunrise' || theme === 'paper-plane') {
+				if (theme === 'deepness' || theme === 'emerald' || theme === 'modern' || theme === 'paw' || theme === 'raspberry' || theme === 'sunrise' || theme === 'paper-plane') {
 					const textBoxes = await page.locator('.cactiTableTitle').evaluate(element => {
 						const range = document.createRange();
 						range.selectNodeContents(element);
@@ -68,14 +68,14 @@ for (const theme of ['cacti', 'dark', 'deepness', 'modern', 'paw', 'raspberry', 
 					if (theme === 'dark') {
 						expect(boxes.bar.height).toBeGreaterThanOrEqual(22);
 						expect(boxes.bar.height).toBeLessThan(24);
-					} else expect(boxes.bar.height).toBe(['deepness', 'raspberry'].includes(theme) ? 28 : theme === 'sunrise' ? 22 : 25);
+					} else expect(boxes.bar.height).toBe(['deepness', 'emerald', 'raspberry'].includes(theme) ? 28 : theme === 'sunrise' ? 22 : 25);
 				}
 			});
 		}
 	}
 }
 
-for (const theme of ['cacti', 'dark', 'deepness', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
+for (const theme of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
 	const rows = theme === 'cacti' ? ['', 'odd', 'even'] : ['', 'odd', 'even', 'selected', 'selectable odd', 'selectable even', 'selectable selected'];
 	if (theme === 'paper-plane') rows.push('even-alternate', 'selectable even-alternate');
 	for (const surface of theme === 'paper-plane' ? ['page', 'dialog'] : ['page']) {
@@ -528,7 +528,7 @@ for (const width of [700, 900, 1100]) {
 	});
 }
 
-for (const theme of ['dark', 'deepness', 'modern', 'sunrise']) {
+for (const theme of ['dark', 'deepness', 'emerald', 'modern', 'sunrise']) {
 	test(`${theme} spinner retains both keyframe endpoints`, async ({ page }) => {
 		await page.setContent('<!DOCTYPE html><div class="pace"><div class="pace-activity"></div></div>');
 		await installThemeCss(page, `include/themes/${theme}/pace.css`);
@@ -571,14 +571,14 @@ for (const theme of ['cacti', 'dark', 'midwinter', 'modern', 'paper-plane', 'paw
 	});
 }
 
-for (const theme of ['dark', 'deepness', 'midwinter', 'modern', 'paw', 'raspberry']) {
+for (const theme of ['dark', 'deepness', 'emerald', 'midwinter', 'modern', 'paw', 'raspberry']) {
 	test(`${theme} console icons, authentication panel, and graph navigation retain their styles`, async ({ page }) => {
 		await page.setContent('<!DOCTYPE html><span class="glyph_tab-console"></span><div class="cactiAuthArea">Login</div>' +
 			'<div class="jstree-default"><ul><li class="jstree-node"><i class="jstree-ocl"></i></li></ul></div>' +
 			'<div class="navBarNavigation"><a href="#next">Next</a></div><div class="graphWrapper">Graph</div><pre class="code">Command</pre>');
 		await installThemeCss(page, `include/themes/${theme}/main.css`);
 		const icon = await page.locator('.jstree-ocl').evaluate(element => getComputedStyle(element).fontFamily);
-		expect(icon).toContain(theme === 'deepness' ? 'Font Awesome 5 Free' : 'tabler-icons');
+		expect(icon).toContain(['deepness', 'emerald'].includes(theme) ? 'Font Awesome 5 Free' : 'tabler-icons');
 		expect(icon).toMatch(/sans-serif$/);
 		if (theme !== 'midwinter') expect(await page.locator('.cactiAuthArea').evaluate(element => getComputedStyle(element).paddingTop)).toBe('15px');
 		if (theme === 'modern') {

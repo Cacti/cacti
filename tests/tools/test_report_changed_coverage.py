@@ -2,7 +2,7 @@
 
 Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 """
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import importlib.util
 import io
 import json
@@ -33,6 +33,32 @@ class CoverageEvidenceTest(unittest.TestCase):
                 '+++ /dev/null\n@@ -1 +0,0 @@\n-body { color: red; }\n')
         with patch.object(GATE.subprocess, 'check_output', side_effect=['base', diff]):
             self.assertEqual(GATE.added_lines('HEAD^'), {'current.css': {1}})
+
+    def test_only_stylesheets_of_a_theme_missing_at_the_base_are_exempt(self):
+        names = {'include/themes/emerald/main.css', 'include/themes/emerald/default/style.css',
+                 'include/themes/emerald/main.js', 'include/themes/deepness/main.css', 'include/css/main.css'}
+        with patch.object(GATE.subprocess, 'check_output', side_effect=['base', 'include/themes/deepness\ninclude/themes/index.php\n']):
+            self.assertEqual(GATE.new_theme_stylesheets('HEAD^', names),
+                             {'include/themes/emerald/main.css', 'include/themes/emerald/default/style.css'})
+
+    def theme_evaluate(self, theme):
+        # No browser evidence at all: only an exempt stylesheet can pass.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            name = f'include/themes/{theme}/main.css'
+            (root / name).parent.mkdir(parents=True)
+            (root / name).write_text('.x { color: red; }\n')
+            listing = 'include/themes/deepness\n'
+            with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value={name: {1}}), \
+                    patch.object(GATE.subprocess, 'check_output', side_effect=['base', listing]), \
+                    patch('sys.argv', ['gate', '--base', 'HEAD', '--language', 'css']), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                return GATE.main()
+
+    def test_a_new_theme_stylesheet_needs_no_rule_coverage(self):
+        self.assertEqual(self.theme_evaluate('emerald'), 0)
+
+    def test_an_existing_theme_stylesheet_still_needs_rule_coverage(self):
+        self.assertEqual(self.theme_evaluate('deepness'), 1)
 
     def evaluate(self, evidence, added=(3,), minimum=None, clover=None, source_text=None):
         with tempfile.TemporaryDirectory() as temporary:
