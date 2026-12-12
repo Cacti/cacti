@@ -18585,6 +18585,11 @@ msgid "Get Started"
 msgstr ""
 
 #: lib/installer.php
+#, php-format
+msgid "WARNING: Composer needs a private directory at %s that the web server user can create and own with mode 0700.  Run 'composer install --no-dev' from the Cacti directory manually."
+msgstr ""
+
+#: lib/installer.php
 msgid "WARNING: Composer could not be executed.  Run 'composer install' from the Cacti directory manually and check its output."
 msgstr ""
 
