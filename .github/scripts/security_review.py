@@ -71,7 +71,8 @@ def read_truncated(path: str, max_chars: int) -> str:
 
 
 # Any opening or closing untrusted_* tag, in any case or spacing.
-_FENCE_TAG = re.compile(r"<\s*/?\s*untrusted_", re.IGNORECASE)
+# One character class rather than \s*/?\s*, which backtracks.
+_FENCE_TAG = re.compile(r"<[\s/]*untrusted_", re.IGNORECASE)
 
 
 def fence(tag: str, content: str) -> str:
@@ -226,12 +227,20 @@ def review_decision(review: str, stop_reason: "str | None") -> "tuple[str, str |
 
 
 # Lines the prompt no longer asks for and that must not be published.
-_EXPLOIT_LINE = re.compile(r"^\s*(?:[-*]\s*)?\**\s*exploit path\s*\**\s*:", re.IGNORECASE)
+_EXPLOIT_LINE = re.compile(r"exploit path ?:")
+
+
+def _is_exploit_line(line: str) -> bool:
+    """True for "Exploit path:" lines, with any bullet, bold or spacing."""
+    # Collapse emphasis and whitespace first so the match needs no
+    # backtracking quantifiers.
+    flat = re.sub(r"[*\s]+", " ", line).strip().lstrip("- ").lower()
+    return _EXPLOIT_LINE.match(flat) is not None
 
 
 def build_comment(review: str, decision: str, incomplete: "str | None") -> str:
     """Build the PR comment from the review, dropping exploit-path lines."""
-    kept = [line for line in review.splitlines() if not _EXPLOIT_LINE.match(line)]
+    kept = [line for line in review.splitlines() if not _is_exploit_line(line)]
     parts = ["## Security Review", ""]
     if incomplete:
         parts += [
