@@ -8789,6 +8789,10 @@ msgid "Deepness"
 msgstr ""
 
 #: include/global_arrays.php
+msgid "Emerald"
+msgstr ""
+
+#: include/global_arrays.php
 msgid "Paper-plane"
 msgstr ""
 
