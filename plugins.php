@@ -965,7 +965,7 @@ function update_show_current() : void {
 
 					var dialogTitle    = <?php print json_encode($archive_title); ?>;
 					var dialogMessage  = <?php print json_encode($archive_msg); ?>;
-					var dialogForm     = '<?php print $archive_form; ?>';
+					var dialogForm     = <?php print cacti_js_encode($archive_form); ?>;
 					var buttonContinue = <?php print json_encode(__('Archive Plugin')); ?>;
 					var buttonCancel   = <?php print json_encode(__('Cancel')); ?>;
 					var url            = $(this).attr('href');

@@ -818,7 +818,7 @@ function poller_edit() : void {
 				}
 
 				$(function() {
-					$('#row_spacertest').after('<?php print $row_html; ?>');
+					$('#row_spacertest').after(<?php print cacti_js_encode($row_html); ?>);
 					$('#dbssl').click(function() {
 						showHideRemoteDB();
 					});

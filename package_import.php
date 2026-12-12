@@ -1378,7 +1378,7 @@ function import_display_package_data(array $templates, array $files, string $pac
 
 				$('#dialog').dialog({
 					autoOpen: true,
-					title: '<?php print __('File Differences for: '); ?>' + filename,
+					title: <?php print cacti_js_encode(__('File Differences for: ')); ?> + filename,
 					width: '60%',
 					maxWidth: '90%',
 					maxHeight: 600
