@@ -15,13 +15,15 @@ Infrastructure failures exit 0 so they do not block PRs, but leave a
 warning and a step summary saying the review did not run.
 """
 
-import json
 import os
 from pathlib import Path
 import re
 import sys
 import urllib.error
 import urllib.request
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ai_review  # noqa: E402  # pyright: ignore[reportMissingImports]  (sibling module, found via sys.path above)
 
 # ---------------------------------------------------------------------------
 # Configuration from environment
@@ -39,119 +41,41 @@ DIFF_FILE    = os.environ.get("PR_DIFF_FILE",    str(REVIEW_DIR / "pr.diff"))
 GREP_FILE    = os.environ.get("GREP_HITS_FILE",  str(REVIEW_DIR / "grep_hits.txt"))
 HOTSPOT_FILE = os.environ.get("HOTSPOT_FILE",    str(REVIEW_DIR / "hotspot_contents.txt"))
 
-MODEL          = os.environ.get("SECURITY_REVIEW_MODEL", "").strip() or "claude-opus-5-5"
+MODEL          = ai_review.model_from_env("SECURITY_REVIEW_MODEL")
 # Large enough that a full review fits; a reply cut off at this limit is
 # treated as incomplete rather than trusted.
 MAX_TOKENS     = 16_000
 MAX_DIFF       = 40_000
 MAX_GREP       = 20_000
 MAX_HOTSPOT    = 20_000
-API_TIMEOUT    = 300   # seconds
-GITHUB_TIMEOUT = 30
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
-class EmptyReviewError(RuntimeError):
-    """API responded but carried no usable review text; gate must fail closed."""
-
-
-def read_truncated(path: str, max_chars: int) -> str:
-    """Return up to max_chars of a file, appending a truncation notice."""
-    try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            content = fh.read(max_chars)
-        if os.path.getsize(path) > max_chars:
-            content += "\n[... truncated ...]"
-        return content
-    except FileNotFoundError:
-        return "(not available)"
-
-
-# Any opening or closing untrusted_* tag, in any case or spacing.
-# One character class rather than \s*/?\s*, which backtracks.
-_FENCE_TAG = re.compile(r"<[\s/]*untrusted_", re.IGNORECASE)
-
-
-def fence(tag: str, content: str) -> str:
-    """Wrap PR-controlled content in a named block the prompt treats as data.
-
-    A closing tag inside the content would end the block early, and an opening
-    one could fake a new block, so both are defused before wrapping.
-    """
-    content = _FENCE_TAG.sub(lambda m: m.group(0).replace("<", "&lt;", 1), content)
-    return f"<{tag}>\n{content}\n</{tag}>"
+# An empty reply means the gate did not run; main() fails closed on it.
+EmptyReviewError = ai_review.EmptyReplyError
+read_truncated = ai_review.read_truncated
+fence = ai_review.fence
 
 
 def report_skipped(reason: str) -> None:
     """Say visibly that the review did not run, without failing the job."""
-    print(f"::warning::Security review did not run: {reason}", file=sys.stderr)
-    summary = os.environ.get("GITHUB_STEP_SUMMARY", "")
-    if summary:
-        with open(summary, "a", encoding="utf-8") as fh:
-            fh.write(f"## Security review did not run\n\n{reason}\n")
+    ai_review.report_skipped("Security review", reason)
 
 
 def call_claude(system_prompt: str, user_message: str) -> "tuple[str, str | None]":
-    """Call the Anthropic Messages API; return the assistant text and stop reason."""
-    if not ANTHROPIC_API_KEY:
-        raise RuntimeError("ANTHROPIC_API_KEY is not set")
-
-    payload = json.dumps({
-        "model": MODEL,
-        "max_tokens": MAX_TOKENS,
-        "system": system_prompt,
-        "messages": [{"role": "user", "content": user_message}],
-    }).encode()
-
-    req = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages",
-        data=payload,
-        headers={
-            "x-api-key": ANTHROPIC_API_KEY,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=API_TIMEOUT) as resp:
-        body = json.loads(resp.read())
-
-    # The Messages API returns a list of content blocks; only some are text
-    # (e.g. tool_use blocks have no "text"). Concatenate every text block.
-    blocks = body.get("content", [])
-    text = "".join(
-        block.get("text", "")
-        for block in blocks
-        if isinstance(block, dict) and block.get("type") == "text"
-    )
-    if not text.strip():
-        raise EmptyReviewError(f"no text content in API response (stop_reason={body.get('stop_reason')})")
-    return text, body.get("stop_reason")
+    """Call the review API; return the assistant text and stop reason."""
+    return ai_review.call_model(ANTHROPIC_API_KEY, MODEL, MAX_TOKENS, system_prompt, user_message)
 
 
 def post_pr_comment(body: str) -> None:
     """Post a comment on the PR via the GitHub REST API."""
     if not GITHUB_TOKEN or not GITHUB_REPO or not PR_NUMBER:
         raise RuntimeError("Missing GITHUB_TOKEN / GITHUB_REPOSITORY / GITHUB_PR_NUMBER")
-
     url = f"https://api.github.com/repos/{GITHUB_REPO}/issues/{PR_NUMBER}/comments"
-    payload = json.dumps({"body": body}).encode()
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {GITHUB_TOKEN}",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "Content-Type": "application/json",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=GITHUB_TIMEOUT) as resp:
-        status = resp.status
-    if status not in (200, 201):
-        raise RuntimeError(f"GitHub API returned HTTP {status}")
+    ai_review.github_request("POST", url, GITHUB_TOKEN, {"body": body})
 
 
 # ---------------------------------------------------------------------------
@@ -259,12 +183,10 @@ def build_comment(review: str, decision: str, incomplete: "str | None") -> str:
 
 def build_user_message(diff: str, grep_out: str, hotspots: str) -> str:
     """Assemble the user message with every input in its own data block."""
-    return "\n\n".join([
-        fence("untrusted_diff", diff),
-        fence("untrusted_grep_hits", grep_out),
-        fence("untrusted_hotspots", hotspots),
+    return ai_review.build_user_message(
+        [("diff", diff), ("grep_hits", grep_out), ("hotspots", hotspots)],
         "Perform your review now. Follow the output format in your instructions exactly.",
-    ])
+    )
 
 
 # ---------------------------------------------------------------------------
