@@ -17,7 +17,7 @@ x-fixture-build: &fixture-build
 
 services:
   mariadb:
-    image: mariadb:10.11@sha256:7db29378d4fdab73f8123bbc2b48905c90d1a4b00cf848b028f1e81e623257f2
+    image: mariadb:10.11@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
     container_name: cacti-e2e-mariadb
     environment:
       MARIADB_ROOT_PASSWORD: cactiroot
