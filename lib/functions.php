@@ -1871,6 +1871,9 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 	if (is_array($string)) {
 		$string = json_encode($string);
 	} elseif ($string == '' || trim($string) == '') {
+		// Leave the recursion depth as found so the next call is not read as a loop
+		$depth--;
+
 		return false;
 	}
 
@@ -4164,10 +4167,14 @@ function get_data_source_title(int $local_data_id) : string {
 	$title = 'Missing Datasource ' . $local_data_id;
 
 	if (cacti_sizeof($data)) {
+		// The LEFT JOIN finds no data_template_data row for some data sources, leaving the name NULL;
+		// a data source without a name keeps the Missing Datasource title
+		$data['name'] = (string) $data['name'];
+
 		if (str_contains($data['name'], '|') && $data['host_id'] > 0) {
 			$data['name'] = substitute_data_input_data($data['name'], [], $local_data_id);
 			$title        = expand_title($data['host_id'], $data['snmp_query_id'], $data['snmp_index'], $data['name']);
-		} else {
+		} elseif ($data['name'] !== '') {
 			$title = $data['name'];
 		}
 
@@ -4491,8 +4498,10 @@ function generate_graph_best_cf(mixed $local_data_id, mixed $requested_cf) : str
 		}
 
 		if (!isset($best_cf[$local_data_id][$requested_cf])) {
-			$best_cf[$local_data_id][$requested_cf] = 1;
-			$chosen_cf                              = 1;
+			// The RRD does not hold the requested CF, take the first one it does hold
+			$chosen_cf = cacti_sizeof($avail_cf_functions) ? reset($avail_cf_functions) : 1;
+
+			$best_cf[$local_data_id][$requested_cf] = $chosen_cf;
 		} else {
 			$chosen_cf = $requested_cf;
 		}
@@ -10433,7 +10442,8 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 		}
 	}
 
-	$hours     = floor($gmt_offset / 60);
+	// Truncate toward zero so -210 splits into -3 hours and -30 minutes
+	$hours     = (int) ($gmt_offset / 60);
 	$remaining = $gmt_offset % 60;
 
 	if (!isset($_SESSION[SESS_PHP_TZ])) {
@@ -10464,63 +10474,18 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 		$time = ($hours > 0 ? '-' : '+') . abs($hours) . ':' . substr('00' . $remaining, -2);
 
 		if ($zone === false) {
-			switch($time) {
-				case '+3:30':
-					$zone = 'IRST';
+			// Use the first zone PHP knows whose offset at this moment is the browser
+			// offset; there is no Etc/GMT zone for these offsets and some of them exist
+			// only during daylight saving time. India and Darwin come before the zones
+			// that share their offset with a different history (Colombo, Adelaide).
+			$now = new \DateTimeImmutable('@' . time());
+
+			foreach (array_merge(['Asia/Kolkata', 'Australia/Darwin'], \DateTimeZone::listIdentifiers()) as $name) {
+				if ((new \DateTimeZone($name))->getOffset($now) === (int) $gmt_offset * 60) {
+					$zone = $name;
 
 					break;
-				case '+4:30':
-					$zone = 'IRDT';
-
-					break;
-				case '+5:30':
-					$zone = 'IST';
-
-					break;
-				case '+5:45':
-					$zone = 'NPT';
-
-					break;
-				case '+6:30':
-					$zone = 'CCT';
-
-					break;
-				case '+9:30':
-					$zone = 'ACST';
-
-					break;
-				case '+10:30':
-					$zone = 'ACDT';
-
-					break;
-				case '+8:45':
-					$zone = 'ACWST';
-
-					break;
-				case '+12:45':
-					$zone = 'CHAST';
-
-					break;
-				case '+13:45':
-					$zone = 'CHADT';
-
-					break;
-				case '-3:30':
-					$zone = 'NST';
-
-					break;
-				case '-2:30':
-					$zone = 'NDT';
-
-					break;
-				case '-9:30':
-					$zone = 'MART';
-
-					break;
-			}
-
-			if ($zone !== false) {
-				$zone = timezone_name_from_abbr($zone);
+				}
 			}
 		}
 

@@ -1,0 +1,1 @@
+Decode a regex filter only when it is base64 of printable text so plain words such as stat are searched as typed

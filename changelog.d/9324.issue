@@ -1,0 +1,1 @@
+Allow LDAP users listed by login name to sign in when Group Member Type is Username and the directory lookup returns their DN
