@@ -21,9 +21,7 @@ on:
     - cron: '40 8,20 * * *'
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: pr-branch-update
@@ -33,6 +31,9 @@ jobs:
   update-branches:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
 
     steps:
       - name: Update PRs that are behind their base branch

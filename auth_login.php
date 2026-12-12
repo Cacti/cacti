@@ -54,7 +54,31 @@ $error_msg     = '';                                  // The errors message in c
 // global variables for exception handling
 global $error, $error_msg;
 
-if (gnrv('action') == 'login' || $auth_method == AUTH_METHOD_BASIC) {
+// Sign-in Throttling counts every password attempt before any credential is
+// checked. Basic authentication is checked by the web server, not here. A
+// name with surrounding whitespace or control characters, or a realm the
+// configured method does not offer, matches no account and is refused the
+// same way. An account already over its count of failed attempts from this
+// address is refused exactly as a wrong password would be, before any
+// provider sees the password, so a correct guess cannot be told apart.
+$password_attempt = gnrv('action') == 'login' && $auth_method != AUTH_METHOD_BASIC;
+$login_realm      = $password_attempt ? auth_login_realm((int) $auth_method, (int) $frv_realm) : null;
+$realm_token      = auth_realm_token($login_realm ?? (int) $frv_realm);
+$throttled        = $password_attempt && auth_throttle_attempt('login', $username, $realm_token) !== null;
+$malformed        = $password_attempt && !$throttled && ($login_realm === null || !auth_username_well_formed($username));
+$charge           = $password_attempt && !$throttled && !$malformed ? auth_throttle_resolved_charge('login', $username, (int) $login_realm) : ['refused' => false, 'id' => null];
+$withheld         = $charge['refused'];
+
+if ($throttled || $malformed) {
+	$error     = true;
+	$error_msg = __('Access Denied!  Login Failed.');
+
+	if ($malformed) {
+		auth_log_failure($username, $realm_token, 'no_such_user');
+	}
+} elseif ($withheld) {
+	auth_login_withhold($username, (string) gnrv('login_password'), (int) $frv_realm, (int) $login_realm);
+} elseif (gnrv('action') == 'login' || $auth_method == AUTH_METHOD_BASIC) {
 	if ($auth_method > AUTH_METHOD_BASIC && $frv_realm <= 1) {
 		// User picked 'local' from dropdown;
 		$auth_method = AUTH_METHOD_CACTI;
@@ -244,46 +268,19 @@ if (gnrv('action') == 'login' || $auth_method == AUTH_METHOD_BASIC) {
 
 			cacti_log("DEBUG: User '" . $username . "' about to re-direct to preferred login page", false, 'AUTH', POLLER_VERBOSITY_DEBUG);
 
+			if (!$guest_user && $auth_method != AUTH_METHOD_BASIC) {
+				auth_throttle_clear('login', $username, $realm_token);
+
+				// Clear the count of the account that signed in. A provider may
+				// sign the typed name in as another account (an alias); the typed
+				// name's account then keeps its count, charge included.
+				auth_throttle_resolved_clear('login', (int) $user['id']);
+			}
+
 			auth_login_redirect($user['login_opts']);
 		}
 	} else {
-		$id = db_fetch_cell_prepared('SELECT id
-			FROM user_auth
-			WHERE username = ?
-			AND realm = ?',
-			[$username, $frv_realm]
-		);
-
-		switch ($frv_realm) {
-			case '0':
-			case '1':
-				$realm_name = 'Local';
-
-				break;
-			case '2':
-				$realm_name = 'LDAP';
-
-				break;
-			default:
-				$realm_name = 'Domains LDAP';
-
-				break;
-		}
-
-		// BAD username/password builtin and LDAP
-		db_execute_prepared('INSERT IGNORE INTO user_log
-			(username, user_id, result, ip, time)
-			VALUES (?, ?, 0, ?, NOW())',
-			[$username, !empty($id) ? $id : 0, get_client_addr()]
-		);
-
-		cacti_log('LOGIN FAILED: ' . $realm_name . " login failed for user '" . $username . "' from IP address '" . get_client_addr() . "'.", false, 'AUTH');
-
-		// Single machine-parseable failure line for fail2ban. This is the universal
-		// choke point for a failed login across every realm, so it fires exactly once
-		// per attempt (auth_process_lockout() deliberately does not emit its own).
-		// $frv_realm is the dropdown value the $realm_name switch above keys on.
-		auth_log_failure($username, auth_realm_token((int) $frv_realm), !empty($id) ? 'bad_password' : 'no_such_user');
+		auth_login_record_failure($username, (int) $frv_realm, $login_realm ?? (int) $frv_realm);
 	}
 }
 

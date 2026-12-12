@@ -1,6 +1,8 @@
 <?php
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
+require_once __DIR__ . '/PhpSource.php';
+
 /**
  * Load an unchanged production function into a fixture namespace, avoiding a
  * web entry point's auth/dispatch side effects and process-global fake APIs.
