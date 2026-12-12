@@ -16,10 +16,9 @@ STRICT_LINE = "set -euo pipefail"
 DEFAULT_WORKFLOW_GLOB = ".github/workflows/*"
 DEFAULT_ACTION_GLOB = ".github/actions/**/action.y*ml"
 ALLOWED_RUNNERS = {"ubuntu-24.04", "ubuntu-slim"}
-CHECKOUT_WRITE_WORKFLOWS = {
-    ".github/workflows/security-baseline-refresh.yml",
-    ".github/workflows/update-contributors.yml",
-}
+# Workflows allowed to keep checkout credentials. Empty: the automation that
+# pushes a branch scopes its git credentials to the push step instead.
+CHECKOUT_WRITE_WORKFLOWS: set[str] = set()
 
 
 def parse_args() -> argparse.Namespace:
