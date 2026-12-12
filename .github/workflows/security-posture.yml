@@ -184,8 +184,8 @@ jobs:
       - name: Lint the Python tooling
         run: |
           set -euo pipefail
-          ruff check
-          ruff format --check
+          python3 -m ruff check
+          python3 -m ruff format --check
 
       - name: Enforce workflow policy
         run: |

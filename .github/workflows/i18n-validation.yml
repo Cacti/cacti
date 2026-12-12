@@ -18,6 +18,7 @@ on:
       - 'tests/tools/run_msgcheck.py'
       - 'tests/tools/test_audit_po.py'
       - 'tests/tools/test_run_msgcheck.py'
+      - '.github/requirements-ci.txt'
   push:
     branches:
       - develop
@@ -28,6 +29,7 @@ on:
       - 'tests/tools/run_msgcheck.py'
       - 'tests/tools/test_audit_po.py'
       - 'tests/tools/test_run_msgcheck.py'
+      - '.github/requirements-ci.txt'
 
 permissions:
   contents: read

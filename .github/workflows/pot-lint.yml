@@ -17,6 +17,7 @@ on:
       - 'tests/tools/test_audit_pot.py'
       - '.github/workflows/pot-lint.yml'
       - '.github/workflows/reusable-i18n-validation.yml'
+      - '.github/requirements-ci.txt'
   push:
     branches:
       - develop
@@ -26,6 +27,7 @@ on:
       - 'tests/tools/test_audit_pot.py'
       - '.github/workflows/pot-lint.yml'
       - '.github/workflows/reusable-i18n-validation.yml'
+      - '.github/requirements-ci.txt'
 
 permissions:
   contents: read

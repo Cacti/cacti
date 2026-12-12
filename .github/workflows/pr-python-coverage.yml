@@ -5,6 +5,7 @@ on:
     paths:
       - '**.py'
       - '.github/workflows/pr-python-coverage.yml'
+      - '.github/requirements-ci.txt'
 
 permissions:
   contents: read
