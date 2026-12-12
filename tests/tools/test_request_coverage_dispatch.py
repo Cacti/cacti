@@ -9,6 +9,96 @@ import subprocess
 import tempfile
 import unittest
 
+GROUPS = Path(__file__).with_name('request_coverage.d')
+
+# The probes that existed when the list moved into request_coverage.d, which
+# the expectations in RequestDispatchTest name in full. A group added later
+# declares its own changed paths in "# dispatch:" lines instead, so it adds a
+# file to that directory and leaves these lists and expectations alone.
+SHELL_PROBES = {'tests/e2e/queue/run.sh': 'queue', 'tests/e2e/accessibility-coverage.sh': 'accessibility',
+                'tests/e2e/installer-coverage.sh': 'installer'}
+PHP_PROBES = ['tests/fixtures/' + script for script in [
+    'Core/Auth/BoundaryContracts.php', 'Core/Rrd/FallbackSourceIdentity.php',
+    'UserAdministrationAuditCoverage.php', 'Core/ScriptSubstitutionMatrix.php', 'Core/ReportMessageDelivery.php', 'Core/DeviceCollectorMessages.php',
+    'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/TrustedActionMessages.php',
+    'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
+    'Core/PackageSaveMatrix.php', 'Core/PackageArchive.php', 'Core/PackageDiffBoundary.php',
+    'Core/PackageRepositoryWorkspace.php', 'Core/PackageImportFileStatus.php',
+    'Installer/RetiredThemeCleanup.php', 'ScriptServerLogMaskingCoverage.php', 'BoostBulkDrainCoverage.php']
+] + ['tests/Unit/fixtures/graph_group_probe.php']
+
+
+def probes_run(changed, shell_probes, php_probes):
+    """Return what the runner starts for one changed path, in order.
+
+    A shell probe reports its marker and a PHP probe its file name.
+    """
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        repository = root / 'repo'
+        repository.mkdir()
+        tools = root / 'tools'
+        tools.mkdir()
+        for command in ['git', 'bash', 'grep', 'mkdir']:
+            (tools / command).symlink_to(shutil.which(command))
+        php = tools / 'php'
+        php.write_text('#!' + shutil.which('bash') + '\n'
+                       'for script in "$@"; do [[ -f "$script" ]] && break; done\n'
+                       'if [[ "$*" == *include/vendor/bin/pest* ]]; then script="${!#}"; fi\n'
+                       'printf "%s\\n" "${script##*/}" >> "$CACTI_PR_RAW_COVERAGE/probes"\n')
+        php.chmod(0o700)
+        env = dict(os.environ, PATH=str(tools))
+
+        def git(*arguments):
+            return subprocess.check_output(
+                ['git', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null',
+                 '-c', 'user.name=Coverage fixture', '-c', 'user.email=fixture@example.invalid',
+                 *arguments], cwd=repository, env=env, text=True).strip()
+
+        git('init', '--quiet')
+        (repository / 'README.md').write_text('fixture\n')
+        for script, name in shell_probes.items():
+            path = repository / script
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('printf "%s\\n" ' + name + ' >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
+        for script in php_probes:
+            path = repository / script
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('<?php // dispatch fixture\n')
+        git('add', '.')
+        git('commit', '--quiet', '-m', 'fixture base')
+        base = git('rev-parse', 'HEAD')
+        path = repository / changed
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # Appending keeps a changed shell probe runnable.
+        with path.open('a') as file:
+            file.write('# changed fixture\n')
+        git('add', '.')
+        git('commit', '--quiet', '-m', 'fixture change')
+        output = root / 'coverage'
+        runner = Path(__file__).with_name('run_request_coverage.sh').resolve()
+        subprocess.run(['bash', str(runner)], cwd=repository, env=dict(
+            env, BASE_COMMIT=base, CACTI_PR_COVERAGE_OUTPUT=str(output)), check=True)
+        probe = output / 'probes'
+        return probe.read_text().splitlines() if probe.exists() else []
+
+
+def group_probes(group):
+    """Return the scripts one probe group names, as the runner would see them.
+
+    The runner's probe functions are replaced by recorders. A recorder appends
+    to a file, so a probe whose output a group discards is still seen.
+    """
+    listing = ('run_probe() { printf "%s\\n" "$1" >> "$PROBE_LOG"; }; run_php_probe() { run_probe "$1"; }; '
+               'run_command_probe() { run_probe "$1"; }; run_pest_probe() { run_probe "$1"; }; source "$1"')
+    with tempfile.TemporaryDirectory() as temporary:
+        log = Path(temporary) / 'probes'
+        log.touch()
+        subprocess.check_call(
+            ['bash', '-c', 'set -euo pipefail; ' + listing, 'groups', str(group)],
+            env=dict(os.environ, PROBE_LOG=str(log), CACTI_PR_COVERAGE_OUTPUT=str(Path(temporary) / 'coverage')))
+        return sorted(set(log.read_text().split()))
+
 
 class RequestDispatchTest(unittest.TestCase):
     def test_package_change_runs_the_signed_archive_probe(self):
@@ -33,7 +123,8 @@ class RequestDispatchTest(unittest.TestCase):
             with self.subTest(path=path):
                 expected = ['PollerHardening.php']
                 if path == 'poller_commands.php':
-                    expected.append('data-query')
+                    # groups run in name order: data-query-coverage.sh first
+                    expected.insert(0, 'data-query')
                 self.dispatch(path, expected)
     def test_locale_change_runs_the_document_shell_probe(self):
         self.dispatch('include/global_languages.php', 'document_direction_probe.php')
@@ -52,7 +143,7 @@ class RequestDispatchTest(unittest.TestCase):
     def test_retired_theme_cleanup_runs_for_upgrade_and_pruning_changes(self):
         for path, expected in [
                 ('install/functions.php', ['installer', 'RetiredThemeCleanup.php', 'RrdcheckUserLogKeys.php']),
-                ('install/upgrades/1_3_0.php', ['queue', 'LoginThrottleMatrix.php', 'RetiredThemeCleanup.php', 'RrdcheckUserLogKeys.php']),
+                ('install/upgrades/1_3_0.php', ['queue', 'RetiredThemeCleanup.php', 'LoginThrottleMatrix.php', 'RrdcheckUserLogKeys.php']),
                 ('tests/fixtures/Installer/RetiredThemeCleanup.php', ['RetiredThemeCleanup.php']),
                 ('tests/fixtures/Installer/RrdcheckUserLogKeys.php', ['RrdcheckUserLogKeys.php'])]:
             with self.subTest(path=path):
@@ -81,8 +172,8 @@ class RequestDispatchTest(unittest.TestCase):
                      'lib/float_rrd_temp.php', 'lib/help_error_guard.php', 'lib/package_key_writer.php',
                      'tests/fixtures/Core/HardeningCoreBulkMatrix.php']:
             with self.subTest(path=path):
-                # the sign-in page also runs the login throttle probe, which runs first
-                self.dispatch(path, ['LoginThrottleMatrix.php'] + expected if path == 'auth_login.php' else expected)
+                # the sign-in page also runs the login throttle probe, whose group sorts after the hardening group
+                self.dispatch(path, expected + ['LoginThrottleMatrix.php'] if path == 'auth_login.php' else expected)
 
     def test_host_change_runs_the_reindex_command_probe(self):
         self.dispatch('host.php', ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php'])
@@ -101,13 +192,13 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, 'UsersGroupsHardeningCoverage.php')
 
     def test_auth_change_runs_the_native_auth_probe(self):
-        self.dispatch('lib/auth.php', ['LoginThrottleMatrix.php', 'BoundaryContracts.php', 'document_direction_probe.php', 'CopiedUserPasswordTest.php'])
+        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php', 'LoginThrottleMatrix.php', 'CopiedUserPasswordTest.php'])
 
     def test_sign_in_page_change_runs_the_throttling_probe(self):
         for path, expected in [
-                ('auth_login.php', ['LoginThrottleMatrix.php', 'HardeningCoreBulkMatrix.php', 'float-sig',
-                                    'genkey-dir-fail', 'genkey-tighten-fail', 'genkey-write-fail']),
-                ('auth_resetpassword.php', ['accessibility', 'LoginThrottleMatrix.php', 'ConstantTimeGuardMatrix.php']),
+                ('auth_login.php', ['HardeningCoreBulkMatrix.php', 'float-sig',
+                                    'genkey-dir-fail', 'genkey-tighten-fail', 'genkey-write-fail', 'LoginThrottleMatrix.php']),
+                ('auth_resetpassword.php', ['accessibility', 'ConstantTimeGuardMatrix.php', 'LoginThrottleMatrix.php']),
                 ('poller_maintenance.php', ['LoginThrottleMatrix.php']),
                 ('tests/fixtures/LoginThrottleProbe.php', ['LoginThrottleMatrix.php'])]:
             with self.subTest(path=path):
@@ -138,7 +229,7 @@ class RequestDispatchTest(unittest.TestCase):
     def test_data_query_change_runs_the_mariadb_coverage(self):
         for path, expected in [
                 ('lib/data_query.php', ['MessageFormatting.php', 'data-query']),
-                ('poller_commands.php', ['PollerHardening.php', 'data-query']),
+                ('poller_commands.php', ['data-query', 'PollerHardening.php']),
                 ('tests/integration/DataQueryReindexTest.php', ['data-query']),
                 ('lib/data_query_extra.php', [])]:
             with self.subTest(path=path):
@@ -204,7 +295,8 @@ class RequestDispatchTest(unittest.TestCase):
             php = tools / 'php'
             php.write_text('#!' + shutil.which('bash') + '\n'
                            'script="${!#}"\n'
-                           'printf "%s\\n" "${script##*/}" >> "$CACTI_PR_RAW_COVERAGE/probes"\n')
+                           'if [[ "$*" == *include/vendor/bin/pest* ]]; then script="${!#}"; fi\n'
+                       'printf "%s\\n" "${script##*/}" >> "$CACTI_PR_RAW_COVERAGE/probes"\n')
             php.chmod(0o700)
             env = dict(os.environ, PATH=str(tools))
 
@@ -256,6 +348,14 @@ if (in_array('tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php
     file_put_contents(getenv('CACTI_PR_COVERAGE_OUTPUT') . '/probes', "CollectorResourceContentsTest.php\\n", FILE_APPEND);
 }
 ''')
+            for test in ['tests/Unit/Security/Auth/CopiedUserPasswordTest.php',
+                         'tests/Unit/Security/Auth/CopyUserCliPasswordTest.php',
+                         'tests/Unit/DataCollection/Poller/RemoteRrdNextStepReplicationTest.php',
+                         'tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php',
+                         'tests/integration/ResourceCacheRetryMariaDbTest.php']:
+                fixture = repository / test
+                fixture.parent.mkdir(parents=True, exist_ok=True)
+                fixture.write_text('<?php // dispatch fixture\n')
             git('add', '.')
             git('commit', '--quiet', '-m', 'fixture base')
             base = git('rev-parse', 'HEAD')
@@ -271,6 +371,30 @@ if (in_array('tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php
             probe = output / 'probes'
             self.assertEqual(probe.read_text().splitlines() if probe.exists() else [],
                              expected if isinstance(expected, list) else [expected] if expected else [])
+
+
+class ProbeGroupTest(unittest.TestCase):
+    def test_each_group_declares_changed_paths_that_reach_every_probe(self):
+        for group in sorted(GROUPS.glob('*.sh')):
+            with self.subTest(group=group.name):
+                paths = [path for line in group.read_text().splitlines() if line.startswith('# dispatch:')
+                         for path in line.split()[2:]]
+                scripts = group_probes(group)
+                self.assertTrue(paths, 'the group needs a "# dispatch:" line naming changed paths')
+                self.assertTrue(scripts, 'the group starts no probe')
+                shell = {script: script for script in scripts if script.endswith('.sh')}
+                php = [script for script in scripts if script not in shell]
+                reached = set()
+                for path in paths:
+                    ran = set(probes_run(path, shell, php))
+                    self.assertTrue(ran, path + ' reaches no probe of this group')
+                    reached |= ran
+                self.assertEqual(reached, set(shell) | {script.rsplit('/', 1)[-1] for script in php})
+
+    def test_documentation_change_reaches_no_group(self):
+        scripts = [script for group in GROUPS.glob('*.sh') for script in group_probes(group)]
+        shell = {script: script for script in scripts if script.endswith('.sh')}
+        self.assertEqual(probes_run('README.md', shell, [script for script in scripts if script not in shell]), [])
 
 
 if __name__ == '__main__':

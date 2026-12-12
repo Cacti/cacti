@@ -963,7 +963,7 @@ function remove_files(array $file_array) : void {
 
 			switch($file['action']) {
 				case '1':
-					if (rrdtool_execute('unlink ' . $file['name'], false, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, $logopt = 'MAINT')) {
+					if (rrdtool_execute('unlink ' . cacti_escapeshellarg($file['name']), false, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, $logopt = 'MAINT')) {
 						maint_debug('Deleted: ' . $file['name']);
 					} else {
 						cacti_log("WARNING RRDfile Maintenance is unable to remove {$file['name']} from the RRDproxy!", true, 'MAINT');
@@ -973,8 +973,8 @@ function remove_files(array $file_array) : void {
 
 					break;
 				case '3':
-					if (rrdtool_execute('archive ' . $file['name'], false, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, $logopt = 'MAINT')) {
-						maint_debug("Moved: {file['name']} to: RRDproxy Archive");
+					if (rrdtool_execute('archive ' . cacti_escapeshellarg($file['name']), false, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, $logopt = 'MAINT')) {
+						maint_debug("Moved: {$file['name']} to: RRDproxy Archive");
 					} else {
 						cacti_log("WARNING RRDfile Maintenance is unable to move {$file['name']} to the RRDproxy Archive!",
 							true,
