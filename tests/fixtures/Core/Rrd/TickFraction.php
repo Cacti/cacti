@@ -16,6 +16,11 @@ function htmle(mixed $string) : string {
 	return htmlspecialchars((string) $string, ENT_QUOTES | ENT_HTML5, 'UTF-8', false);
 }
 
+/** The RRDtool version under test, which decides whether TICK legends are indented. */
+function get_rrdtool_version() : string {
+	return getenv('CACTI_TICK_RRDTOOL_VERSION') ?: '1.7.2';
+}
+
 /** Quote one shell argument the way lib/functions.php does on Unix. */
 function cacti_escapeshellarg(string $string, bool $quote = true) : string {
 	return escapeshellarg($string);
@@ -48,6 +53,13 @@ try {
 		require $path;
 		$results[$name] = $txt_graph_items;
 	}
+
+	// an empty legend is not indented
+	$graph_variables['text_format'][$graph_item_id] = '';
+	$graph_item                                     = ['graph_type_id' => GRAPH_ITEM_TYPE_TIC, 'value' => '0.5'];
+	$txt_graph_items                                = '';
+	require $path;
+	$results['nolegend'] = $txt_graph_items;
 } finally {
 	unlink($path);
 }
