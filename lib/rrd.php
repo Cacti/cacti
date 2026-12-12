@@ -1792,6 +1792,10 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 
 				$update_result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
 
+				if ($update_result === false && rrdtool_add_missing_ds((int) $rrd_fields['local_data_id'], (string) $rrd_path, $rrd_update_template, 'POLLER')) {
+					$update_result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
+				}
+
 				if ($update_result !== false) {
 					$rrds_processed++;
 
@@ -1857,6 +1861,243 @@ function rrdtool_function_tune(array $rrd_tune_array) : void {
 			}
 		}
 	}
+}
+
+/**
+ * Return the Data Source names an RRDfile contains, read with 'rrdtool info'.  The info output of a
+ * large RRDfile can exceed what a shared update process accepts, so it is read through a separate
+ * RRDtool invocation.
+ *
+ * @param string $rrd_path The RRDfile path
+ * @param string $logopt   Optional. The log category
+ *
+ * @return array<int, string> The Data Source names, empty when the RRDfile could not be read
+ */
+function rrdtool_file_ds_names(string $rrd_path, string $logopt = 'POLLER') : array {
+	$info = rrdtool_execute('info ' . cacti_escapeshellarg($rrd_path), false, RRDTOOL_OUTPUT_STDOUT, null, $logopt);
+
+	if (!is_string($info) || !preg_match_all('/^ds\[([^\]]+)\]\.type\s*=/m', $info, $matches)) {
+		return [];
+	}
+
+	return array_values(array_unique($matches[1]));
+}
+
+/**
+ * Build the 'rrdtool tune' DS specification for a Data Source that Cacti defines for a local
+ * Data Source, resolving the maximum the same way rrdtool_function_create() does: a query maximum
+ * is substituted and not adjusted, and any other maximum at or below the minimum is corrected.  The
+ * specification must match RRDtool's DS grammar, so a COMPUTE Data Source, which needs its formula,
+ * is not added.
+ *
+ * @param int    $local_data_id The local Data Source id
+ * @param string $ds_name       The Data Source name
+ *
+ * @return string|false The 'DS:name:type:heartbeat:min:max' specification, or false when Cacti
+ *                      does not define a Data Source that can be added for the local Data Source
+ */
+function rrdtool_missing_ds_spec(int $local_data_id, string $ds_name) : string|false {
+	global $data_source_types;
+
+	$ds = db_fetch_row_prepared('SELECT data_source_type_id, rrd_heartbeat, rrd_minimum, rrd_maximum
+		FROM data_template_rrd
+		WHERE local_data_id = ?
+		AND data_source_name = ?
+		LIMIT 1',
+		[$local_data_id, $ds_name]);
+
+	if (!is_array($ds) || !cacti_sizeof($ds) || !isset($data_source_types[$ds['data_source_type_id']])) {
+		return false;
+	}
+
+	$heartbeat = trim((string) $ds['rrd_heartbeat']);
+	$minimum   = trim((string) $ds['rrd_minimum']);
+	$maximum   = trim((string) $ds['rrd_maximum']);
+
+	if (str_contains($maximum, '|query_')) {
+		$data_local = db_fetch_row_prepared('SELECT host_id, snmp_query_id, snmp_index
+			FROM data_local
+			WHERE id = ?',
+			[$local_data_id]);
+
+		if (!is_array($data_local) || !cacti_sizeof($data_local)) {
+			$data_local = ['host_id' => 0, 'snmp_query_id' => 0, 'snmp_index' => ''];
+		}
+
+		if ($maximum == '|query_ifSpeed|' || $maximum == '|query_ifHighSpeed|') {
+			$maximum = rrdtool_function_interface_speed($data_local);
+		} else {
+			$maximum = substitute_snmp_query_data($maximum, (int) $data_local['host_id'], (int) $data_local['snmp_query_id'], (string) $data_local['snmp_index']);
+		}
+
+		$maximum = trim($maximum);
+	} elseif (is_numeric($minimum) && is_numeric($maximum) && (float) $maximum <= (float) $minimum) {
+		// max > min is required, as in rrdtool_function_create()
+		if ($ds['data_source_type_id'] == 1 || $ds['data_source_type_id'] == 4) {
+			$maximum = 'U';
+		} else {
+			$maximum = (float) $minimum + 1;
+		}
+	}
+
+	$spec = rrdtool_tune_ds_add_spec($ds_name, $data_source_types[$ds['data_source_type_id']], $heartbeat, $minimum, $maximum);
+
+	// the bounds use the grammar the Data Template form accepts for the RRD minimum and maximum
+	$bound = '(U|-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)';
+
+	if (!preg_match('/^DS:[a-zA-Z0-9_]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:' . $bound . ':' . $bound . '\z/', $spec)) {
+		return false;
+	}
+
+	return $spec;
+}
+
+/**
+ * Restore the owner, group and mode an RRDfile had before 'rrdtool tune' replaced it with a new
+ * file, which RRDtool creates as the poller's user and primary group.
+ *
+ * @param string                 $rrd_path The RRDfile path
+ * @param array<int|string, int> $before   The stat() of the RRDfile before it was tuned
+ * @param string                 $logopt   Optional. The log category
+ *
+ * @return bool True when the owner, group and mode match what the RRDfile had before
+ */
+function rrdtool_restore_file_ownership(string $rrd_path, array $before, string $logopt = 'POLLER') : bool {
+	clearstatcache(true, $rrd_path);
+
+	// the RRDfile was replaced, so check again that it is a regular file before changing it
+	if (is_link($rrd_path) || !is_file($rrd_path)) {
+		cacti_log("WARNING: Data Sources were added to RRDfile '$rrd_path', but it is no longer a regular file, so its owner, group and mode were not restored.", false, $logopt);
+
+		return false;
+	}
+
+	$success = true;
+
+	// only root can give the RRDfile back to another owner, so a failed chown() is reported
+	if (fileowner($rrd_path) !== $before['uid']) {
+		$success = @chown($rrd_path, $before['uid']); // NOSONAR restores the RRDfile's own previous owner
+	}
+
+	if (filegroup($rrd_path) !== $before['gid']) {
+		$success = @chgrp($rrd_path, $before['gid']) && $success; // NOSONAR restores the RRDfile's own previous group
+	}
+
+	if ((fileperms($rrd_path) & 07777) !== ($before['mode'] & 07777)) {
+		$success = chmod($rrd_path, $before['mode'] & 07777) && $success; // NOSONAR restores the RRDfile's own previous mode
+	}
+
+	if (!$success) {
+		cacti_log("WARNING: Data Sources were added to RRDfile '$rrd_path', but its previous owner, group or mode could not be restored.", false, $logopt);
+	}
+
+	return $success;
+}
+
+/**
+ * When the 'Add Missing Data Sources' setting is enabled and an RRDtool update failed, add each
+ * Data Source named in the update template that the RRDfile does not contain, and that Cacti
+ * defines, with 'rrdtool tune', so the caller can retry the update.  The RRDfile is read and tuned
+ * through separate RRDtool invocations rather than the caller's update process, a Data Source counts
+ * as added only once the RRDfile reports it, and the RRDfile keeps its owner, group and mode.  Each
+ * RRDfile and Data Source is checked once per process, before the RRDfile is read, and every Data
+ * Source added is logged as a WARNING.
+ *
+ * @param int    $local_data_id The local Data Source id that owns the RRDfile
+ * @param string $rrd_path      The RRDfile path
+ * @param string $template      The update template, the Data Source names separated by ':'
+ * @param string $logopt        Optional. The log category
+ *
+ * @return bool True when at least one Data Source was added and the update should be retried
+ */
+function rrdtool_add_missing_ds(int $local_data_id, string $rrd_path, string $template, string $logopt = 'POLLER') : bool {
+	static $attempted = [];
+
+	if ($template === '' || read_config_option('rrd_add_missing_ds') != 'on') {
+		return false;
+	}
+
+	$candidates = [];
+
+	foreach (array_unique(explode(':', $template)) as $ds_name) {
+		if (preg_match('/^[a-zA-Z0-9_]{1,19}\z/', $ds_name) && !isset($attempted[$rrd_path . '|' . $ds_name])) {
+			$attempted[$rrd_path . '|' . $ds_name] = true;
+			$candidates[]                          = $ds_name;
+		}
+	}
+
+	if (!cacti_sizeof($candidates)) {
+		return false;
+	}
+
+	$file_ds = rrdtool_file_ds_names($rrd_path, $logopt);
+
+	if (!cacti_sizeof($file_ds)) {
+		return false;
+	}
+
+	$missing = array_values(array_diff($candidates, $file_ds));
+
+	if (!cacti_sizeof($missing)) {
+		return false;
+	}
+
+	if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
+		cacti_log("WARNING: Unable to add missing Data Source(s) '" . implode("', '", $missing) . "' to RRDfile '$rrd_path' for Local Data ID $local_data_id.  Adding a Data Source requires RRDtool 1.5 or later.", false, $logopt);
+
+		return false;
+	}
+
+	$local = !read_config_option('storage_location');
+
+	// 'rrdtool tune' would replace a symbolic link with a regular file and leave its target unchanged
+	if ($local && is_link($rrd_path)) {
+		cacti_log("WARNING: Unable to add missing Data Source(s) '" . implode("', '", $missing) . "' to RRDfile '$rrd_path' for Local Data ID $local_data_id.  The RRDfile is a symbolic link.", false, $logopt);
+
+		return false;
+	}
+
+	$tuned  = [];
+	$before = $local ? @stat($rrd_path) : false;
+
+	foreach ($missing as $ds_name) {
+		$spec = rrdtool_missing_ds_spec($local_data_id, $ds_name);
+
+		if ($spec === false) {
+			cacti_log("WARNING: Unable to add missing Data Source '$ds_name' to RRDfile '$rrd_path' for Local Data ID $local_data_id.  Cacti does not define that Data Source, or it cannot be added.", false, $logopt);
+
+			continue;
+		}
+
+		rrdtool_execute('tune ' . cacti_escapeshellarg($rrd_path) . ' ' . $spec, false, RRDTOOL_OUTPUT_BOOLEAN, null, $logopt);
+
+		$tuned[$ds_name] = $spec;
+	}
+
+	if (!cacti_sizeof($tuned)) {
+		return false;
+	}
+
+	$file_ds = rrdtool_file_ds_names($rrd_path, $logopt);
+	$added   = false;
+
+	foreach ($tuned as $ds_name => $spec) {
+		if (!in_array((string) $ds_name, $file_ds, true)) {
+			cacti_log("ERROR: Unable to add missing Data Source '$ds_name' to RRDfile '$rrd_path' for Local Data ID $local_data_id.", false, $logopt);
+
+			continue;
+		}
+
+		cacti_log("WARNING: Data Source '$ds_name' was missing from RRDfile '$rrd_path' for Local Data ID $local_data_id and was automatically added ($spec)", false, $logopt);
+
+		$added = true;
+	}
+
+	if ($added && is_array($before)) {
+		rrdtool_restore_file_ownership($rrd_path, $before, $logopt);
+	}
+
+	return $added;
 }
 
 /**
