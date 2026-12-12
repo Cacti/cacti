@@ -360,6 +360,6 @@ $GLOBALS['fixture_links'] = [];
 
 // A name with a trailing newline is not a Data Source name.
 reset_fixture('on', ['/rra/newline.rrd' => ['traffic_in']]);
-check(rrdtool_add_missing_ds(7, '/rra/newline.rrd', "traffic_in:extra\n") === false, 'a name with a trailing newline is not repaired');
-check(tunes() === [], 'a name with a trailing newline is not tuned');
+check(rrdtool_add_missing_ds(7, '/rra/newline.rrd', "extra\n") === false, 'a name with a trailing newline is not repaired');
+check($GLOBALS['fixture_commands'] === [], 'a name with a trailing newline is rejected before RRDtool runs');
 print json_encode(['passed' => 'rrd-add-missing-data-source'], JSON_THROW_ON_ERROR) . "\n";
