@@ -32,7 +32,7 @@ services:
       start_period: 15s
 
   mariadb:
-    image: mariadb:10.11@sha256:7db29378d4fdab73f8123bbc2b48905c90d1a4b00cf848b028f1e81e623257f2
+    image: mariadb:13.1@sha256:396c449ce655b679f6abca2ecbcf7c2dfe1df233b3f22d83f2db17d5fcd1006c
     environment:
       MYSQL_ROOT_PASSWORD: cactiroot
       MYSQL_DATABASE: cacti
