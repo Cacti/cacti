@@ -75,3 +75,20 @@ test('legacy jQuery transport also restricts token injection to the same origin'
 	assert.equal(context.jQuery.ajax({type:'POST', url:'https://external.example/', data:'value=1'}).data, 'value=1');
 	assert.equal(new URLSearchParams(context.jQuery.ajax({method:'POST', url:'/save', data:null}).data).get('__csrf_magic'), 'trusted+token');
 });
+test('the YUI and Ext transports wrap the XHR object without leaking a global', () => {
+	for (const name of ['YAHOO', 'Ext']) {
+		const conn = {};
+		const library = {createXhrObject: transaction => ({conn, transaction})};
+		const context = {
+			URL, URLSearchParams, csrfMagicName: '__csrf_magic', csrfMagicToken: 'trusted+token',
+			window: {location: {href: 'https://cacti.example/cacti/', origin: 'https://cacti.example'}},
+		};
+		if (name === 'YAHOO') context.window.YAHOO = context.YAHOO = {util: {Connect: library}};
+		else context.window.Ext = context.Ext = {lib: {Ajax: library}};
+		vm.runInNewContext(source, context);
+		const obj = library.createXhrObject(7);
+		assert.equal(obj.transaction, 7);
+		assert.equal(obj.conn.csrf, conn);
+		assert.equal(Object.prototype.hasOwnProperty.call(context, 'obj'), false, name + ' leaks obj');
+	}
+});
