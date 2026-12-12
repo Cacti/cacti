@@ -1,4 +1,4 @@
-FROM php:8.4-fpm-bookworm@sha256:54ce0ded7582385bf6b522aff920d2eff5ec60da9476d8c52ce6aa69c9c5c7cb
+FROM php:8.6-fpm-bookworm@sha256:ca011d23187931fef48cac15c66a298cf16ee0bc3b83830ccaa5f0daa699dab3
 
 # rrdtool 1.7.x from Debian meets Cacti's minimum requirement. 1.9+ (source
 # build) enables graph tooltip output via graphv — not worth the image size
