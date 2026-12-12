@@ -41,6 +41,8 @@ jobs:
       - name: TruffleHog scan
         uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
+          # Pin the scanner image the action runs; its default is "latest".
+          version: '3.100.1@sha256:9c7a8325d43a4af2960d3f21d61a08981d8a1bf0542e007efa2e47097e386452'
           extra_args: --only-verified
 
   semgrep:
@@ -66,7 +68,7 @@ jobs:
             --volume "${PWD}:/src" \
             --workdir /src \
             semgrep/semgrep@sha256:e04d2cb132288d90035db8791d64f610cb255b21e727b94db046243b30c01ae9 \
-            semgrep scan --config p/ci --sarif --output semgrep.sarif . || true
+            semgrep scan --config p/ci --sarif --output semgrep.sarif .
 
       - name: Upload Semgrep SARIF
         # Fork PRs get a read-only GITHUB_TOKEN without security-events: write, so
