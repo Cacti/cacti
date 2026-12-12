@@ -135,6 +135,10 @@ function stat(string $path) : array|false {
 	return $GLOBALS['fixture_stat'][$path] ?? false;
 }
 
+function lstat(string $path) : array|false {
+	return isset($GLOBALS['fixture_stat'][$path]) ? $GLOBALS['fixture_stat'][$path] + ['nlink' => $GLOBALS['fixture_nlink'][$path] ?? 1] : false;
+}
+
 function clearstatcache(bool $clear_realpath_cache = false, string $filename = '') : void {
 }
 
@@ -383,6 +387,22 @@ reset_fixture('on', ['/rra/mode.rrd' => ['traffic_in']]);
 $GLOBALS['fixture_stat']['/rra/mode.rrd'] = ['uid' => 48, 'gid' => 48, 'mode' => 0100600];
 check(rrdtool_restore_file_ownership('/rra/mode.rrd', ['uid' => 48, 'gid' => 48, 'mode' => 0100660]) === true, 'a regular file is given its mode');
 check($GLOBALS['fixture_chmod'] === ['/rra/mode.rrd'] && $GLOBALS['fixture_stat']['/rra/mode.rrd']['mode'] === 0100660, 'the mode is restored');
+
+// An RRDfile with another hard link is not changed, because the link shares its inode.
+reset_fixture('on', ['/rra/hard.rrd' => ['traffic_in']]);
+$GLOBALS['fixture_stat']['/rra/hard.rrd'] = ['uid' => 1000, 'gid' => 1000, 'mode' => 0100600];
+$GLOBALS['fixture_nlink']                 = ['/rra/hard.rrd' => 2];
+$GLOBALS['fixture_chmod']                 = [];
+check(rrdtool_restore_file_ownership('/rra/hard.rrd', ['uid' => 48, 'gid' => 48, 'mode' => 0100660]) === false, 'a hard-linked RRDfile is not restored');
+check($GLOBALS['fixture_chmod'] === [] && $GLOBALS['fixture_stat']['/rra/hard.rrd'] === ['uid' => 1000, 'gid' => 1000, 'mode' => 0100600], 'a hard-linked RRDfile is not changed');
+check(preg_grep('/no longer a regular file/', $GLOBALS['fixture_log']) !== [], 'a hard-linked RRDfile is logged');
+$GLOBALS['fixture_nlink'] = [];
+
+// Only the permission bits are restored, never setuid, setgid or sticky.
+reset_fixture('on', ['/rra/setuid.rrd' => ['traffic_in']]);
+$GLOBALS['fixture_stat']['/rra/setuid.rrd'] = ['uid' => 48, 'gid' => 48, 'mode' => 0100600];
+check(rrdtool_restore_file_ownership('/rra/setuid.rrd', ['uid' => 48, 'gid' => 48, 'mode' => 0107660]) === true, 'a mode with special bits is restored');
+check($GLOBALS['fixture_stat']['/rra/setuid.rrd']['mode'] === 0100660, 'the setuid, setgid and sticky bits are not restored');
 
 // A symbolic link is never tuned, so neither the link nor its target is replaced.
 reset_fixture('on', ['/rra/link.rrd' => ['traffic_in']]);
