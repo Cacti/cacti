@@ -362,6 +362,7 @@ Cacti CHANGELOG
 -issue#9463: Align the RRDtool Proxy client with RRDtool Proxy Server 1.2.32: quote argument-list commands such as RRD Check fetch requests, stop negotiating the unsupported encryption setting, quote the default font, omit local font file paths from graphs and send the watermark and right-axis label in the attached --option=value form
 -issue#9486: Indent TICK graph item legends for RRDtool releases before 1.10, which draw the legend box over the first character
 -issue#9499: Fail the data source test when a script or script server data query returns U, so Test Data Sources skips data query graphs that would never have data
+-issue#9513: Restore an RRDfile's owner and group without following a symbolic link, re-check the path before restoring its mode, and skip the restore unless the path is a single-link regular file; restore permission bits only
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -issue: Show the spike-removal Variance percentage with a single percent sign; the translatable text used %%%, so PHP 8 sprintf() stopped with an unknown format specifier error
