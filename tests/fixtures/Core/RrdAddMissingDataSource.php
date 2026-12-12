@@ -19,6 +19,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 $root = dirname(__DIR__, 3);
 require_once $root . '/include/global_constants.php';
+require_once $root . '/include/vendor/autoload.php';
 
 $GLOBALS['data_source_types'] = [1 => 'GAUGE', 2 => 'COUNTER', 3 => 'DERIVE', 4 => 'ABSOLUTE', 5 => 'COMPUTE', 6 => 'DCOUNTER', 7 => 'DDERIVE'];
 
@@ -40,7 +41,14 @@ function unquote(string $value) : string {
  * Simulated RRDtool: 'info' lists a file's Data Sources, 'tune ... DS:' adds one unless the file is
  * read-only, and 'update' succeeds only when every template Data Source is in the file.
  */
-function rrdtool_execute(string $command, bool $log_to_stdout, int $output_flag, mixed $rrdtool_pipe = null, string $logopt = 'WEBLOG') : mixed {
+function rrdtool_execute(string|\Cacti\Rrd\RrdCommand $command, bool $log_to_stdout, int $output_flag, mixed $rrdtool_pipe = null, string $logopt = 'WEBLOG') : mixed {
+	// The poller update passes a command object; render it as the quoted-path string the simulation parses.
+	if ($command instanceof \Cacti\Rrd\RrdCommand) {
+		$arguments = $command->arguments;
+		$path      = array_shift($arguments);
+		$command   = implode(' ', array_merge([$command->operation, cacti_escapeshellarg((string) $path)], $arguments));
+	}
+
 	$GLOBALS['fixture_commands'][] = $command;
 	$parts                         = explode(' ', $command);
 	$file                          = unquote($parts[1] ?? '');
