@@ -188,6 +188,7 @@ jobs:
           python3 .github/scripts/check-workflow-policy.py
           python3 tests/tools/test_collect_security_review.py
           python3 tests/tools/test_privileged_checkout_policy.py
+          python3 tests/tools/test_ci_image_digests.py
 
   dependency-review:
     name: Dependency review
