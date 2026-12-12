@@ -197,6 +197,11 @@ async function initializeRealtimeGraph(page) {
 	const start = layout.indexOf('function initializeGraphs(');
 	const end = layout.indexOf('\n$.widget(', start);
 	await page.addScriptTag({ content: layout.slice(start, end) });
+	// initializeGraphs() reads the date filter through getGraphFilterTimestamp().
+	if (layout.includes('function getGraphFilterTimestamp(')) {
+		const helper = layout.indexOf('function getGraphFilterTimestamp(');
+		await page.addScriptTag({ content: layout.slice(helper, layout.indexOf('\n/** base64_encode', helper)) });
+	}
 	await page.addScriptTag({ content: realtime.slice(realtime.indexOf('function setRealtimeLabel('), realtime.indexOf('\nfunction stopRealtime(')) });
 	// Develop's graph renderer also retains compressed graph data on the image.
 	if (layout.includes('function cactiGraphImage(')) {
