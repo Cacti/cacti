@@ -1,4 +1,4 @@
-for mode in requests denied reorder oauth; do
+for mode in requests denied reorder oauth profile; do
 	run_probe AuthorizedActions.php "authorized-actions-$mode" "$mode"
 done
 if [[ -f tests/fixtures/Core/BulkActionPostOnly.php ]]; then
