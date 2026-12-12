@@ -199,7 +199,7 @@ class CoverageEvidenceTest(unittest.TestCase):
     def test_lower_threshold_does_not_allow_missing_evidence(self):
         self.assertEqual(self.evaluate(None, minimum=80), 1)
 
-    def import_evaluate(self, loaded):
+    def child_import_evaluate(self, loaded):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / 'themes/child').mkdir(parents=True)
@@ -215,10 +215,10 @@ class CoverageEvidenceTest(unittest.TestCase):
                 return GATE.main()
 
     def test_css_import_is_covered_when_its_sheet_loaded(self):
-        self.assertEqual(self.import_evaluate(loaded=True), 0)
+        self.assertEqual(self.child_import_evaluate(loaded=True), 0)
 
     def test_css_import_fails_when_its_sheet_never_loaded(self):
-        self.assertEqual(self.import_evaluate(loaded=False), 1)
+        self.assertEqual(self.child_import_evaluate(loaded=False), 1)
 
     def test_no_changed_lines_of_the_language_passes(self):
         # A PR that changes nothing in the gated language has nothing to cover,
