@@ -41,11 +41,18 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.sha }}
           FULL: ${{ inputs.full }}
           TRACK: ${{ github.base_ref || github.ref_name }}
         run: |
           set -euo pipefail
+          # A push keeps github.event.before, whose zero SHA ci_scope.py
+          # treats as "run everything".
+          if [ "$EVENT" = pull_request ]; then
+            BASE="$(.github/scripts/pr-base.sh)" || BASE=''
+            export BASE
+          fi
           python3 tests/performance/test_ci_scope.py
           python3 tests/performance/ci_scope.py
 

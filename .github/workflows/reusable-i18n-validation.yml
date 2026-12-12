@@ -95,6 +95,12 @@ jobs:
             BASE="$INPUT_BASE"
           elif [ "$EVENT_NAME" = "pull_request" ]; then
             BASE="$PR_BASE_SHA"
+            # The event's base SHA goes stale as the base branch moves; the
+            # merge checkout's first parent is the base this change sits on.
+            # Callers in other repositories lack .github/scripts/pr-base.sh.
+            if git rev-parse --verify --quiet 'HEAD^2' >/dev/null; then
+              BASE="$(git rev-parse 'HEAD^1')"
+            fi
           else
             BASE="$PUSH_BEFORE"
           fi

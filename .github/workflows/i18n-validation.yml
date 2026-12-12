@@ -32,6 +32,12 @@ on:
 permissions:
   contents: read
 
+# Supersede runs for the same pull request. Other events group by commit, so
+# a push run is never cancelled or replaced by a later push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   validate-po:
     name: Validate Translation Files
@@ -62,19 +68,14 @@ jobs:
       - name: Identify changed .po files
         id: changed
         env:
-          EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            BASE="$PR_BASE_SHA"
-          else
-            BASE="$PUSH_BEFORE"
-          fi
-          # Fall back to HEAD alone on the first push to a branch, or after a
-          # force-push whose previous head is no longer in the clone.
-          if [ -z "$BASE" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+          # Fall back to HEAD alone after a force-push whose previous head is
+          # no longer available.
+          BASE="$(.github/scripts/pr-base.sh)" || BASE=''
+          if [ -z "$BASE" ]; then
             git show --name-only --diff-filter=d --format="" HEAD -- 'locales/po/*.po' > /tmp/changed_po.txt
           else
             git diff --name-only --diff-filter=d "$BASE" HEAD -- 'locales/po/*.po' > /tmp/changed_po.txt

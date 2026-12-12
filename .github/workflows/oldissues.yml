@@ -27,6 +27,11 @@ on:
 
 permissions: {}
 
+# Scheduled housekeeping: let a running sweep finish.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   stale:
     permissions:
