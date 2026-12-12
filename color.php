@@ -390,9 +390,18 @@ function color_edit() : void {
 	gfrv('id');
 	// ====================================================
 
+	$color = [];
+
 	if (!ierv('id')) {
-		$color        = db_fetch_row_prepared('SELECT * FROM colors WHERE id = ?', [grv('id')]);
-		$header_label = __esc('Colors [edit: %s]', is_array($color) ? $color['hex'] : '');
+		$row = db_fetch_row_prepared('SELECT * FROM colors WHERE id = ?', [grv('id')]);
+
+		// A failed lookup is a missing row.
+		$color = is_array($row) ? $row : [];
+	}
+
+	// An id that does not exist is treated as a new Color, like a request without an id.
+	if (cacti_sizeof($color)) {
+		$header_label = __esc('Colors [edit: %s]', $color['hex']);
 	} else {
 		$header_label = __('Colors [new]');
 	}
@@ -403,7 +412,7 @@ function color_edit() : void {
 
 	draw_edit_form([
 		'config' => ['no_form_tag' => true],
-		'fields' => inject_form_variables($fields_color_edit, ($color ?? []))
+		'fields' => inject_form_variables($fields_color_edit, $color)
 		]
 	);
 
