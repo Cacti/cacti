@@ -2181,6 +2181,41 @@ function plugin_load_info_file(string $file) : mixed {
 	return $info;
 }
 
+/**
+ * Parse the contents of a plugin INFO file fetched from a remote repository
+ * into a key/value array.  Lines without an '=' delimiter, comments and
+ * section headers are ignored so that malformed lines can not raise warnings.
+ *
+ * @param string $content The raw INFO file contents
+ *
+ * @return array The parsed key/value pairs
+ */
+function plugin_parse_info_string(string $content) : array {
+	$info = [];
+
+	foreach (preg_split('/\r\n|\r|\n/', $content) as $line) {
+		$line = trim($line);
+
+		if ($line == '' || $line[0] == ';' || $line[0] == '#' || $line[0] == '[') {
+			continue;
+		}
+
+		$parts = explode('=', $line, 2);
+
+		if (count($parts) != 2) {
+			continue;
+		}
+
+		$key = strtolower(trim($parts[0]));
+
+		if ($key != '') {
+			$info[$key] = trim($parts[1]);
+		}
+	}
+
+	return $info;
+}
+
 function plugin_fetch_latest_plugins() : mixed {
 	global $debug;
 
@@ -2342,21 +2377,13 @@ function plugin_fetch_latest_plugins() : mixed {
 						$author      = '';
 
 						if ($ofiles['info'] != '') {
-							$lines = explode("\n", $ofiles['info']);
+							$info = plugin_parse_info_string($ofiles['info']);
 
-							foreach ($lines as $l) {
-								if (str_contains($l, 'compat ')) {
-									$compat = trim(explode('=', $l)[1]);
-								} elseif (str_contains($l, 'requires ')) {
-									$requires = trim(explode('=', $l)[1]);
-								} elseif (str_contains($l, 'longname ')) {
-									$description = trim(explode('=', $l)[1]);
-								} elseif (str_contains($l, 'homepage ')) {
-									$webpage = trim(explode('=', $l)[1]);
-								} elseif (str_contains($l, 'author ')) {
-									$author = trim(explode('=', $l)[1]);
-								}
-							}
+							$compat      = $info['compat'] ?? '';
+							$requires    = $info['requires'] ?? '';
+							$description = $info['longname'] ?? '';
+							$webpage     = $info['homepage'] ?? '';
+							$author      = $info['author'] ?? '';
 						}
 
 						db_execute_prepared('REPLACE INTO plugin_available
@@ -2487,21 +2514,13 @@ function plugin_fetch_latest_plugins() : mixed {
 					$webpage     = '';
 
 					if ($ofiles['info'] != '') {
-						$lines = explode("\n", $ofiles['info']);
+						$info = plugin_parse_info_string($ofiles['info']);
 
-						foreach ($lines as $l) {
-							if (str_contains($l, 'compat ')) {
-								$compat = trim(explode('=', $l)[1]);
-							} elseif (str_contains($l, 'requires ')) {
-								$requires = trim(explode('=', $l)[1]);
-							} elseif (str_contains($l, 'longname ')) {
-								$description = trim(explode('=', $l)[1]);
-							} elseif (str_contains($l, 'homepage ')) {
-								$webpage = trim(explode('=', $l)[1]);
-							} elseif (str_contains($l, 'author ')) {
-								$author = trim(explode('=', $l)[1]);
-							}
-						}
+						$compat      = $info['compat'] ?? '';
+						$requires    = $info['requires'] ?? '';
+						$description = $info['longname'] ?? '';
+						$webpage     = $info['homepage'] ?? '';
+						$author      = $info['author'] ?? '';
 					}
 
 					db_execute_prepared('REPLACE INTO plugin_available
