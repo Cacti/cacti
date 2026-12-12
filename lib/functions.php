@@ -1073,7 +1073,7 @@ function get_selected_theme() : string {
 
 	// shortcut if theme is set in session
 	if (isset($_SESSION['selected_theme']) && isset($_SESSION[SESS_USER_ID])) {
-		if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $_SESSION['selected_theme'] . '/main.css')) {
+		if (cacti_is_theme_name($_SESSION['selected_theme'])) {
 			return $_SESSION['selected_theme'];
 		}
 	}
@@ -1105,9 +1105,9 @@ function get_selected_theme() : string {
 		}
 	}
 
-	if (isset($_SESSION[SESS_USER_ID]) && !file_exists(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css')) {
+	if (isset($_SESSION[SESS_USER_ID]) && !cacti_is_theme_name($theme)) {
 		foreach ($themes as $t => $name) {
-			if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $t . '/main.css')) {
+			if (cacti_is_theme_name($t)) {
 				$theme = $t;
 
 				db_execute_prepared('UPDATE settings_user
@@ -1125,7 +1125,8 @@ function get_selected_theme() : string {
 		$_SESSION['selected_theme'] = (string) $theme;
 	}
 
-	return (string) $theme;
+	// the name becomes part of file paths and page output, so never hand back one that failed the check
+	return cacti_is_theme_name($theme) ? (string) $theme : 'modern';
 }
 
 /**
@@ -1178,17 +1179,43 @@ function cacti_validate_theme(string $requested) : string {
 }
 
 /**
- * Store a theme requested through the newtheme request variable in the
- * session, reduced to an installed theme name.
+ * cacti_is_theme_name - checks that a value names an installed theme
  *
- * include/global.php calls this once per web request. A non-string value
- * (newtheme[]) validates like an empty request, so the session receives the
- * default theme rather than an array or a path.
+ * The name becomes part of file paths and of page output, so it must be a
+ * plain directory name under include/themes that holds a main.css.
+ *
+ * @param mixed $theme - the value to check
+ *
+ * @return bool true when the value is the name of an installed theme
+ */
+function cacti_is_theme_name(mixed $theme) : bool {
+	if (!is_string($theme) || !preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/D', $theme)) {
+		return false;
+	}
+
+	return is_file(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css');
+}
+
+/**
+ * Apply a newtheme request to the theme cached in the session.
+ *
+ * include/global.php calls this once per web request. An installed theme
+ * name switches the theme for this session. Any other value, such as the
+ * newtheme=1 that pages send after a User saves a new theme, drops the cached
+ * name so get_selected_theme() reads the stored theme again. A value that is
+ * not an installed theme name is never stored.
  */
 function cacti_apply_newtheme_request() : void {
-	if (isrv('newtheme')) {
-		$newtheme                   = gnrv('newtheme');
-		$_SESSION['selected_theme'] = cacti_validate_theme(is_string($newtheme) ? $newtheme : '');
+	if (!isrv('newtheme')) {
+		return;
+	}
+
+	$newtheme = gnrv('newtheme');
+
+	if (cacti_is_theme_name($newtheme)) {
+		$_SESSION['selected_theme'] = $newtheme;
+	} else {
+		kill_session_var('selected_theme');
 	}
 }
 
@@ -1200,13 +1227,13 @@ function is_valid_theme(mixed &$theme, int $set_user = 0) : bool {
 
 	$valid = true;
 
-	if ($theme == null || !file_exists(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css')) {
+	if (!cacti_is_theme_name($theme)) {
 		$valid      = false;
 		$user_table = db_table_exists('settings_user');
 
 		$theme = read_config_option('selected_theme', true);
 
-		if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css')) {
+		if (cacti_is_theme_name($theme)) {
 			$valid = true;
 
 			if ($user_table && $set_user && isset($_SESSION[SESS_USER_ID])) {
@@ -1218,7 +1245,7 @@ function is_valid_theme(mixed &$theme, int $set_user = 0) : bool {
 			}
 		} else {
 			foreach ($themes as $t => $name) {
-				if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $t . '/main.css')) {
+				if (cacti_is_theme_name($t)) {
 					$theme = $t;
 					$valid = true;
 
@@ -9686,7 +9713,7 @@ function get_md5_include_js(string $path, bool $async = false, string|null $them
 function get_md5_include_css(string $path, bool $async = false, string|null $theme = null, string|null $file = null) : string {
 	$format = '<link href=\'%s\' type=\'text/css\' rel=\'stylesheet\'%s>';
 
-	return get_theme_paths($format, $path, $theme, $file, true, $async ? ' media=\'print\' online="this.media=\'all\'"' : '');
+	return get_theme_paths($format, $path, $theme, $file, true, $async ? ' media=\'print\' onload="this.media=\'all\'"' : '');
 }
 
 /**
