@@ -1,0 +1,1 @@
+Set the PHP and system time zones for a browser offset that is not a whole hour (such as Newfoundland, Iran, India, Nepal or the Chatham Islands) so both match the browser

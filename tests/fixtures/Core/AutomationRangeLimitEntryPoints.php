@@ -180,16 +180,9 @@ if (json_decode($output, true, 512, JSON_THROW_ON_ERROR) !== [['prime', 7], ['ex
 }
 $passed++;
 
-// Hand the child's line hits to the shared coverage writer instead of re-reading and
-// re-encoding the whole evidence file: that doubled the peak memory of this probe and
-// exhausted the 1G limit once the loaded code grew.  Vendor files carry no changed lines.
+// FixtureCoverage folds the child's line hits into this probe's evidence.
 if ($childCoverage !== null) {
-	$GLOBALS['cacti_fixture_child_coverage'] = array_filter(
-		json_decode(file_get_contents($childCoverage), true, 512, JSON_THROW_ON_ERROR),
-		static fn (string $file) : bool => !str_contains($file, '/include/vendor/'),
-		ARRAY_FILTER_USE_KEY
-	);
-	unlink($childCoverage);
+	$GLOBALS['cacti_child_coverage'][] = $childCoverage;
 }
 
 print json_encode(['passed' => $passed], JSON_THROW_ON_ERROR) . "\n";

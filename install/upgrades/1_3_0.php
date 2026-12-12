@@ -41,6 +41,8 @@ function upgrade_to_1_3_0() : void {
 		KEY page (page)
 	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Stores user defined and published filter layouts'");
 
+	upgrade_rate_limiter_state_table();
+
 	db_install_change_column('version', ['name' => 'cacti', 'type' => 'char(30)', 'NULL' => false, 'default' => '']);
 
 	db_install_add_column('user_auth', ['name' => 'tfa_enabled', 'type' => 'char(3)', 'NULL' => false, 'default' => '']);
@@ -762,22 +764,59 @@ function upgrade_boost_process_table() : void {
  * so a second event for one user inside the same second collided and its
  * INSERT IGNORE stored nothing. That key stays as a plain index.
  *
- * An auto_increment column has to be added together with the key that covers
- * it, which db_install_add_column() cannot express, so each table changes in
- * one ALTER that only runs while the column is missing.
+ * Adding the key rebuilds the table, which took minutes and gigabytes on a
+ * large user_log or a never pruned rrdcheck. Instead, an empty copy of each
+ * table gets the key, the two are swapped in one RENAME, and the old table is
+ * kept as log_retention_old_table(). The rows inside the retention window are
+ * then copied back in the background by install/log_retention_copy.php, and
+ * poller_maintenance.php starts that copy again until it is done.
  */
 function upgrade_rrdcheck_user_log_keys() : void {
-	if (!db_column_exists('rrdcheck', 'id', false)) {
-		db_install_execute('ALTER TABLE `rrdcheck` ADD COLUMN `id` bigint(20) unsigned NOT NULL auto_increment FIRST, ADD PRIMARY KEY (`id`)');
+	include_once(CACTI_PATH_LIBRARY . '/log_retention.php');
+
+	// An auto_increment column has to be added together with the key over it.
+	$changes = [
+		'rrdcheck' => 'ADD COLUMN `id` bigint(20) unsigned NOT NULL auto_increment FIRST, ADD PRIMARY KEY (`id`)',
+		'user_log' => 'DROP PRIMARY KEY, ADD COLUMN `id` bigint(20) unsigned NOT NULL auto_increment FIRST, ADD PRIMARY KEY (`id`)',
+	];
+
+	$deferred = false;
+
+	foreach ($changes as $table => $change) {
+		if (!db_table_exists($table, false) || db_column_exists($table, 'id', false)) {
+			continue;
+		}
+
+		// Nothing writes to the copy, so one left by an interrupted upgrade is empty.
+		$new = $table . '_new';
+
+		db_install_execute('DROP TABLE IF EXISTS `' . $new . '`');
+
+		if (db_install_execute('CREATE TABLE `' . $new . '` LIKE `' . $table . '`') != DB_STATUS_SUCCESS) {
+			continue;
+		}
+
+		if (db_install_execute('ALTER TABLE `' . $new . '` ' . $change) != DB_STATUS_SUCCESS) {
+			continue;
+		}
+
+		if (db_install_execute('RENAME TABLE `' . $table . '` TO `' . log_retention_old_table($table) . '`, `' . $new . '` TO `' . $table . '`') == DB_STATUS_SUCCESS) {
+			$deferred = true;
+		}
 	}
 
 	db_install_add_key('rrdcheck', 'INDEX', 'local_data_id', ['local_data_id']);
-
-	if (!db_column_exists('user_log', 'id', false)) {
-		db_install_execute('ALTER TABLE `user_log` DROP PRIMARY KEY, ADD COLUMN `id` bigint(20) unsigned NOT NULL auto_increment FIRST, ADD PRIMARY KEY (`id`)');
-	}
-
 	db_install_add_key('user_log', 'INDEX', 'username_user_id_time', ['username', 'user_id', 'time']);
+
+	// The retention purge and the copy back select by date.
+	db_install_add_key('rrdcheck', 'INDEX', 'test_date', ['test_date']);
+	db_install_add_key('user_log', 'INDEX', 'time', ['time']);
+
+	if ($deferred) {
+		cacti_log('NOTE: ' . log_retention_notice(), true, 'INSTALL');
+
+		log_retention_launch_copy();
+	}
 }
 
 /**
@@ -1261,6 +1300,22 @@ function ldap_convert_1_3_0() : void {
 
 		set_config_option('install_ldap_builtin', $domain_id);
 	}
+}
+
+/**
+ * Creates the table that holds rate limiter state, such as the sign-in
+ * throttling counters. The definition matches cacti.sql.
+ *
+ * @return void
+ */
+function upgrade_rate_limiter_state_table() : void {
+	db_install_execute("CREATE TABLE IF NOT EXISTS rate_limiter_state (
+		limiter_key char(64) NOT NULL,
+		state varchar(2048) NOT NULL default '',
+		expires_at int(10) unsigned NOT NULL default '0',
+		PRIMARY KEY (limiter_key),
+		KEY expires_at (expires_at)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Rate Limiter State Shared by Web Nodes'");
 }
 
 function upgrade_dsstats() : void {

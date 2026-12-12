@@ -4,7 +4,8 @@
 // Runs the real process_poller_output_rt() from poller_realtime.php with one
 // realtime item whose RRD does not exist yet, so the loop builds the create
 // command. The stand-ins below replace only its database, configuration,
-// filesystem and RRDtool boundaries. Prints one JSON verdict per scenario.
+// filesystem and RRDtool boundaries. Also runs the entry point's local storage
+// override. Prints one JSON verdict per scenario.
 
 namespace {
 	if (PHP_SAPI !== 'cli') {
@@ -162,6 +163,15 @@ namespace CactiFixture\RealtimeCreate {
 			'updated'   => $GLOBALS['probe']['updated']
 		];
 	}
+
+	// Run the entry point's storage override, which must set the key lib/rrd.php
+	// reads so real-time RRDs and graphs stay off the RRDtool Proxy Server.
+	$override = \cacti_fixture_source_block($root . '/poller_realtime.php', __NAMESPACE__, '/^(\$config\[\'local_storage\'\] = true;)$/m', ['config' => []]);
+
+	if (($override['config']['local_storage'] ?? null) !== true) {
+		throw new \RuntimeException('poller_realtime.php no longer forces local storage');
+	}
+	$verdict['local_storage'] = true;
 
 	print json_encode($verdict, JSON_THROW_ON_ERROR);
 }
