@@ -3253,7 +3253,7 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 			'limits.')); ?>;
 		var testFailed = '<?php print __esc('Connection Failed'); ?>';
 		var testSuccessful = '<?php print __esc('Connection Successful'); ?>';
-		var theme = '<?php print $selectedTheme; ?>';
+		var theme = <?php print cacti_js_encode((string) $selectedTheme); ?>;
 		var timeGraphView = '<?php print __esc('Time Graph View'); ?>';
 		var treeView = '<?php print __esc('Tree View'); ?>';
 		var usePreferredColorTheme = '<?php print __esc('Use System Color'); ?>';

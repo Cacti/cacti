@@ -138,12 +138,15 @@ test('a fixed dropdown accepts only its declared keys', function () use ($root) 
 test('the theme name is encoded where pages print it into script', function () use ($root) {
 	$session = file_get_contents($root . '/include/global_session.php');
 	$profile = file_get_contents($root . '/auth_profile.php');
+	$html = file_get_contents($root . '/lib/html.php');
 
+	expect($html)->toContain('var theme = <?php print cacti_js_encode((string) $selectedTheme); ?>;')
+		->and($html)->not->toContain("'<?php print \$selectedTheme; ?>'");
 	expect($session)->toContain('var theme=<?php print cacti_js_encode(get_selected_theme()); ?>;')
 		->and($profile)->toContain('var currentTheme = <?php print cacti_js_encode((string) get_selected_theme()); ?>;')
 		->and($profile)->toContain("var currentLang = <?php print cacti_js_encode((string) read_config_option('user_language')); ?>;")
 		->and($profile)->toContain("var authMethod = <?php print cacti_js_encode((string) read_config_option('auth_method')); ?>;")
-		->and($session . $profile)->not->toContain("'<?php print get_selected_theme(); ?>'");
+		->and($session . $profile . $html)->not->toContain("'<?php print get_selected_theme(); ?>'");
 });
 
 test('cacti_js_encode keeps a hostile value inside its string', function () {
