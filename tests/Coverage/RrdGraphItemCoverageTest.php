@@ -105,3 +105,15 @@ test('tick fraction falls back to the RRDtool default when unset or unusable', f
 	expect(rrd_graph_item_tick_fraction(null))->toBe(':0.1');
 	expect(rrd_graph_item_tick_fraction('0.5:DEF:x=/etc/passwd:a:AVERAGE'))->toBe(':0.1');
 });
+
+test('tick legend is indented for the legend box before RRDtool 1.10', function () : void {
+	expect(rrd_graph_item_tick_legend('On Battery', '1.7.2'))->toBe('  On Battery');
+	expect(rrd_graph_item_tick_legend('On Battery', '1.9.0'))->toBe('  On Battery');
+	expect(rrd_graph_item_tick_legend('On Battery', '1.10.0'))->toBe('On Battery');
+	expect(rrd_graph_item_tick_legend('On Battery', '1.11.0'))->toBe('On Battery');
+});
+
+test('an empty tick legend is not indented', function () : void {
+	expect(rrd_graph_item_tick_legend('', '1.7.2'))->toBe('');
+	expect(rrd_graph_item_tick_legend(null, '1.7.2'))->toBe('');
+});

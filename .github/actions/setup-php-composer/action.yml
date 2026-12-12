@@ -31,7 +31,7 @@ runs:
   using: composite
   steps:
     - name: Setup PHP ${{ inputs.php-version }}
-      uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122 # main (PHP 8.6 stable; after 2.40.0)
+      uses: shivammathur/setup-php@5ce7e2e576dd15b63ab967b972e95cf477a3a6a0 # main (PHP 8.6 stable; after 2.40.0)
       with:
         php-version: ${{ inputs.php-version }}
         coverage: ${{ inputs.coverage }}
