@@ -39,40 +39,27 @@ class Policy:
         return self.manifest_files | self.generated_files
 
 
-ROOT_NPM_ASSETS = frozenset(
-    {
-        "include/js/billboard.js",
-        "include/js/d3.js",
-        "include/js/jquery.tablesorter.js",
-        "include/js/jquery.tablesorter.pager.js",
-        "include/js/jquery.tablesorter.widgets.js",
-        "include/js/jstree.js",
-        "include/js/pace.js",
-        "include/js/purify.js",
-        "include/js/purify.js.map",
-        "include/js/screenfull.js",
-        "include/js/select2.js",
-    }
-)
+POLICY_FILE = Path(__file__).with_name("released_dependency_policies.json")
 
-POLICIES = {
-    ("composer", "/"): Policy(
-        "composer", frozenset({"composer.json", "composer.lock"})
-    ),
-    ("composer", "/tests"): Policy(
-        "composer",
-        frozenset({"tests/composer.json", "tests/composer.lock"}),
-    ),
-    ("npm", "/"): Policy(
-        "npm_and_yarn",
-        frozenset({"package.json", "package-lock.json"}),
-        ROOT_NPM_ASSETS,
-    ),
-    ("npm", "/tests/e2e"): Policy(
-        "npm_and_yarn",
-        frozenset({"tests/e2e/package.json", "tests/e2e/package-lock.json"}),
-    ),
-}
+
+def load_policies(path: Path = POLICY_FILE) -> dict[tuple[str, str], Policy]:
+    """Read the manifest policies, keyed by (ecosystem, directory)."""
+    document = json.loads(path.read_text(encoding="utf-8"))
+    policies: dict[tuple[str, str], Policy] = {}
+    for entry in document["policies"]:
+        key = (entry["ecosystem"], entry["directory"])
+        if key in policies:
+            raise RemediationError(f"duplicate released dependency policy: {key}")
+        policies[key] = Policy(
+            entry["package_manager"],
+            frozenset(entry["manifest_files"]),
+            frozenset(entry.get("generated_files", ())),
+        )
+    return policies
+
+
+POLICIES = load_policies()
+ROOT_NPM_ASSETS = POLICIES[("npm", "/")].generated_files
 
 
 def normalize_directory(directory: str) -> str:
@@ -93,9 +80,7 @@ def policy_for(ecosystem: str, directory: str) -> tuple[str, Policy]:
     try:
         return normalized, POLICIES[(ecosystem, normalized)]
     except KeyError as error:
-        raise RemediationError(
-            f"unsupported released dependency manifest: {ecosystem}:{normalized}"
-        ) from error
+        raise RemediationError(f"unsupported released dependency manifest: {ecosystem}:{normalized}") from error
 
 
 def load_json(path: Path) -> object:
@@ -155,15 +140,11 @@ def composer_security_advisories(report: dict) -> list[dict]:
 
 def npm_security_advisories(report: dict) -> list[dict]:
     """Translate npm audit vulnerabilities into a Dependabot job."""
-    vulnerabilities = require_mapping(
-        report.get("vulnerabilities"), "npm vulnerabilities"
-    )
+    vulnerabilities = require_mapping(report.get("vulnerabilities"), "npm vulnerabilities")
     result = []
     for dependency in sorted(vulnerabilities):
         name = validate_dependency_name(dependency)
-        record = require_mapping(
-            vulnerabilities[dependency], f"npm vulnerability for {name}"
-        )
+        record = require_mapping(vulnerabilities[dependency], f"npm vulnerability for {name}")
         affected = record.get("range")
         if not isinstance(affected, str) or not affected.strip():
             raise RemediationError(f"npm vulnerability range is missing for {name}")
@@ -261,9 +242,7 @@ def event_file_path(file_data: dict, expected_directory: str) -> str:
     """Resolve one Dependabot file entry without allowing path traversal."""
     directory = normalize_directory(file_data.get("directory", ""))
     if directory != expected_directory:
-        raise RemediationError(
-            f"Dependabot event changed directory {directory}, expected {expected_directory}"
-        )
+        raise RemediationError(f"Dependabot event changed directory {directory}, expected {expected_directory}")
 
     name = file_data.get("name")
     if not isinstance(name, str):
@@ -293,9 +272,7 @@ def write_event_files(
         file_data = require_mapping(file_value, "Dependabot updated file")
         path = event_file_path(file_data, directory)
         if path not in policy.manifest_files:
-            raise RemediationError(
-                f"Dependabot attempted to change disallowed file: {path}"
-            )
+            raise RemediationError(f"Dependabot attempted to change disallowed file: {path}")
         if path in written:
             raise RemediationError(f"Dependabot emitted duplicate file: {path}")
 
@@ -399,10 +376,7 @@ def materialize_event(
             ).stdout
             unexpected = nul_paths(unstaged) - policy.allowed_files
             if unexpected:
-                raise RemediationError(
-                    "remediation changed disallowed files: "
-                    + ", ".join(sorted(unexpected))
-                )
+                raise RemediationError("remediation changed disallowed files: " + ", ".join(sorted(unexpected)))
 
             run_command(
                 ["git", "add", "--all", "--", *sorted(policy.allowed_files)],
@@ -416,9 +390,7 @@ def materialize_event(
             ).stdout
             changed = nul_paths(changed_output)
             if not changed:
-                raise RemediationError(
-                    "Dependabot remediation produced no file changes"
-                )
+                raise RemediationError("Dependabot remediation produced no file changes")
             if not changed <= policy.allowed_files:
                 raise RemediationError("staged remediation escaped its file allowlist")
 
@@ -471,18 +443,14 @@ def read_json_lines(path: Path) -> list[dict]:
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError as error:
-        raise RemediationError(
-            f"cannot read Dependabot result {path}: {error}"
-        ) from error
+        raise RemediationError(f"cannot read Dependabot result {path}: {error}") from error
     for number, line in enumerate(lines, start=1):
         if not line.strip():
             continue
         try:
             value = json.loads(line)
         except json.JSONDecodeError as error:
-            raise RemediationError(
-                f"invalid Dependabot JSONL line {number}: {error}"
-            ) from error
+            raise RemediationError(f"invalid Dependabot JSONL line {number}: {error}") from error
         events.append(require_mapping(value, f"Dependabot event on line {number}"))
     return events
 
@@ -553,20 +521,12 @@ def validate_metadata(value: object) -> dict:
     dependencies = metadata.get("dependencies")
     if not isinstance(dependencies, list) or not dependencies:
         raise RemediationError("remediation metadata has no dependencies")
-    metadata["dependencies"] = sorted(
-        {validate_dependency_name(name) for name in dependencies}
-    )
+    metadata["dependencies"] = sorted({validate_dependency_name(name) for name in dependencies})
     if event_id(ecosystem, directory, metadata["dependencies"]) != identifier:
-        raise RemediationError(
-            "remediation event identifier does not match its dependencies"
-        )
+        raise RemediationError("remediation event identifier does not match its dependencies")
 
     files = metadata.get("files")
-    if (
-        not isinstance(files, list)
-        or not files
-        or not all(isinstance(path, str) for path in files)
-    ):
+    if not isinstance(files, list) or not files or not all(isinstance(path, str) for path in files):
         raise RemediationError("remediation metadata has no valid file list")
     if len(files) != len(set(files)) or not set(files) <= policy.allowed_files:
         raise RemediationError("remediation metadata contains disallowed files")
@@ -583,10 +543,7 @@ def branch_name(metadata: dict) -> str:
 def pull_request_title(metadata: dict) -> str:
     """Make the released-branch security blind spot explicit in the title."""
     directory = metadata["directory"].strip("/") or "root"
-    return (
-        "build(deps): remediate 1.2.x security blind spot "
-        f"({metadata['ecosystem']} {directory})"
-    )
+    return f"build(deps): remediate 1.2.x security blind spot ({metadata['ecosystem']} {directory})"
 
 
 def pull_request_body(metadata: dict, *, issue: int, run_url: str) -> str:
@@ -609,9 +566,7 @@ Dependencies:
 """
 
 
-def existing_pull_request(
-    repository: str, base_branch: str, branch: str, cwd: Path
-) -> dict | None:
+def existing_pull_request(repository: str, base_branch: str, branch: str, cwd: Path) -> dict | None:
     """Return the open remediation PR for a dedicated branch, if any."""
     result = run_command(
         [
@@ -665,24 +620,18 @@ def publish_event(
         check=False,
     )
     if ancestor.returncode != 0:
-        raise RemediationError(
-            f"remediation base {base_commit} is not an ancestor of origin/{base_branch}"
-        )
+        raise RemediationError(f"remediation base {base_commit} is not an ancestor of origin/{base_branch}")
 
     branch = branch_name(metadata)
     run_command(["git", "config", "core.hooksPath", "/dev/null"], cwd=repository_root)
-    run_command(
-        ["git", "switch", "-C", branch, f"origin/{base_branch}"], cwd=repository_root
-    )
+    run_command(["git", "switch", "-C", branch, f"origin/{base_branch}"], cwd=repository_root)
     apply_result = run_command(
         ["git", "apply", "--index", "--3way", str(patch_path)],
         cwd=repository_root,
         check=False,
     )
     if apply_result.returncode != 0:
-        raise RemediationError(
-            f"remediation patch no longer applies cleanly: {metadata['id']}"
-        )
+        raise RemediationError(f"remediation patch no longer applies cleanly: {metadata['id']}")
 
     changed_output = run_command(
         ["git", "diff", "--cached", "--name-only", "-z", "--"],
@@ -694,13 +643,9 @@ def publish_event(
     if not changed:
         return False
     if not changed <= set(metadata["files"]):
-        raise RemediationError(
-            "applied patch changed files not declared by the read-only job"
-        )
+        raise RemediationError("applied patch changed files not declared by the read-only job")
 
-    run_command(
-        ["git", "config", "user.name", "github-actions[bot]"], cwd=repository_root
-    )
+    run_command(["git", "config", "user.name", "github-actions[bot]"], cwd=repository_root)
     run_command(
         [
             "git",
@@ -739,9 +684,7 @@ def publish_event(
         body_file.write(body)
         body_path = Path(body_file.name)
     try:
-        existing = existing_pull_request(
-            repository, base_branch, branch, repository_root
-        )
+        existing = existing_pull_request(repository, base_branch, branch, repository_root)
         if existing:
             run_command(
                 [

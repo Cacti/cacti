@@ -21,11 +21,12 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import subprocess
 from pathlib import Path
 
-REPO = "Cacti/cacti"
+REPO = os.environ.get("GITHUB_REPOSITORY") or "Cacti/cacti"
 CONTRIBUTORSRC = Path(".all-contributorsrc")
 README = Path("README.md")
 
@@ -79,6 +80,10 @@ SECURITY_MESSAGE_RE = re.compile(r"CVE-|GHSA|security|XSS|SQLi|vulnerab", re.IGN
 # their login or their stored "name" field. Compiled from about.php
 # credits and verified email evidence during the manual audit that
 # seeded .all-contributorsrc.
+#
+# An alias containing "@" is a commit email. Use one when the stored name is a
+# bare first name that other authors share ("Dmitry" also commits from
+# another address); a login with an email alias is not matched by name.
 FOUNDER_ALIASES = {
     "Rax": ["Ian Berry"],
     "gan-dalf": ["Reinhard Scheck"],
@@ -96,9 +101,9 @@ FOUNDER_ALIASES = {
     "BSOD2600": ["Chris Bell"],
     "paulgevers": ["Paul Gevers"],
     "mortenstevens": ["Morten Stevens"],
-    "jpobeda": ["Javier", "jpobeda"],
-    "nerosketch": ["Dmitry", "nerosketch"],
-    "zersh01": ["Сергей", "zersh01"],
+    "jpobeda": ["jpobeda@users.noreply.github.com", "jpobeda"],
+    "nerosketch": ["nerosketch@gmail.com", "nerosketch"],
+    "zersh01": ["zersh@mail.ru", "zersh01"],
     "nakayama1869": ["Nakayama Kito", "nakayama1869"],
 }
 
@@ -159,13 +164,17 @@ def git_log_by_author() -> dict[str, dict]:
         if line.startswith("@@"):
             name, email, subject = line[2:].split("|", 2)
             key_name, key_email = name.strip().lower(), email.strip().lower()
-            current = by_author.setdefault(key_name, {"emails": set(), "paths": set(), "messages": []})
-            current["emails"].add(key_email)
-            current["messages"].append(subject)
-            # also index by email so either identity resolves to the same bucket
-            by_author.setdefault(key_email, current)
+            named = by_author.setdefault(key_name, {"emails": set(), "paths": set(), "messages": []})
+            # Each email gets its own bucket: two people can share a name, and
+            # an email alias must only collect that address's commits.
+            mailed = by_author.setdefault(key_email, {"emails": set(), "paths": set(), "messages": []})
+            current = (named, mailed)
+            for target in current:
+                target["emails"].add(key_email)
+                target["messages"].append(subject)
         elif line.strip() and current is not None:
-            current["paths"].add(line.strip())
+            for target in current:
+                target["paths"].add(line.strip())
     return by_author
 
 
@@ -191,8 +200,11 @@ def ordered_badges(current: list[str], badges: set[str]) -> list[str]:
 def contributor_activity(contributor: dict, by_author: dict[str, dict]) -> dict | None:
     login = contributor["login"].lower()
     name = contributor.get("name", "").lower()
-    activity = by_author.get(login) or by_author.get(name)
-    for alias in FOUNDER_ALIASES.get(contributor["login"], []):
+    aliases = FOUNDER_ALIASES.get(contributor["login"], [])
+    activity = by_author.get(login)
+    if activity is None and not any("@" in alias for alias in aliases):
+        activity = by_author.get(name)
+    for alias in aliases:
         alias_activity = by_author.get(alias.lower())
         if alias_activity is None or alias_activity is activity:
             continue

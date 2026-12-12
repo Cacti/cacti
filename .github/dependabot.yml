@@ -16,6 +16,17 @@ updates:
       github-actions: {patterns: ["*"], update-types: [minor, patch]}
     labels: [dependencies, github_actions]
     commit-message: {prefix: ci, include: scope}
+  # CI-only Python tools in .github/requirements-ci.txt. Dependabot keeps
+  # the --hash lines in step with each new version.
+  - package-ecosystem: pip
+    directory: /.github
+    schedule: {interval: weekly, day: friday}
+    open-pull-requests-limit: 5
+    cooldown: {semver-major-days: 7}
+    groups:
+      ci-python: {patterns: ["*"], update-types: [minor, patch]}
+    labels: [dependencies]
+    commit-message: {prefix: ci, include: scope}
   - package-ecosystem: composer
     directory: /
     schedule: {interval: weekly, day: monday}
@@ -148,9 +159,12 @@ updates:
       - dependency-name: "pestphp/*"
         versions: [">= 4.0.0"]
 
-  # Images are pinned as tag@digest; these entries move both together.
+  # Images are pinned as tag@digest; these entries move both together in
+  # Dockerfiles and compose files. They do not update .github/ci-images.txt or
+  # workflow image pins; tests/tools/test_ci_image_digests.py fails when those
+  # drift from the compose and Dockerfile pins, so update them in the same PR.
   - package-ecosystem: docker
-    directories: [/docker, /tests/e2e, /tests/fixtures/snmp-coverage, /tests/snmpv3]
+    directories: [/docker, /tests/e2e, /tests/e2e/ldap, /tests/fixtures/snmp-coverage, /tests/snmpv3]
     schedule: {interval: weekly, day: monday}
     open-pull-requests-limit: 5
     cooldown: {default-days: 7}
@@ -198,10 +212,6 @@ updates:
       # Major MariaDB tags include short-lived rolling releases; stay on the
       # LTS lines the workflows test and move between them by hand.
       - dependency-name: mariadb
-        update-types: ["version-update:semver-major"]
-      # 2.x is a rewrite with a different CLI and bootstrap layout; the e2e
-      # stack's --copy-service and custom LDIF mount need 1.x.
-      - dependency-name: osixia/openldap
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directories: [/tests/e2e, /tests/e2e/discovery, /tests/e2e/docker]
