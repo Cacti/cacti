@@ -58,6 +58,27 @@ class CollectionTests(unittest.TestCase):
             self.assertIn("trusted base", hotspots)
             self.assertNotIn("system($_GET", hotspots)
 
+    def test_every_hotspot_exists_on_this_branch(self):
+        repository = SCRIPT.parents[2]
+        missing = [name for name in collector.HOTSPOTS if not (repository / name).is_file()]
+        self.assertEqual(missing, [])
+
+    def test_missing_hotspot_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            base = "a" * 40
+            with patch.object(collector, "git", return_value=b""), \
+                    patch.object(collector, "HOTSPOTS", ("absent.php",)), \
+                    patch("builtins.print") as printed:
+                previous = Path.cwd()
+                try:
+                    os.chdir(root)
+                    collector.collect(base, base, root / "output")
+                finally:
+                    os.chdir(previous)
+            messages = " ".join(str(call.args[0]) for call in printed.call_args_list)
+            self.assertIn("::warning::Security review hotspot absent.php is missing", messages)
+
     def test_rejects_revision_option_injection(self):
         with patch.object(collector, "git") as git:
             with self.assertRaises(ValueError):
