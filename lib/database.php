@@ -3281,17 +3281,18 @@ function db_get_permissions(bool $include_unknown = false, bool $log = false, mi
 										break 3;
 									}
 
-									if (array_key_exists($db_grant_perm, $perms)) {
-										if (str_contains($db_grant, "`$database_default`.*")) {
-											$perms[$db_name][$db_grant_perm . ' ON *'] = true;
-										} else {
+									$known = array_key_exists($db_grant_perm, $perms[$database_default]);
+
+									if ($known || $include_unknown) {
+										$table = str_replace('`', '', $db_grant_match[3]);
+
+										// A database-wide or global grant is recorded under the
+										// privilege's own name, anything narrower per object
+										if ($known && $table == '*') {
 											$perms[$db_name][$db_grant_perm] = true;
+										} else {
+											$perms[$db_name][$db_grant_perm . ' ON ' . $table] = true;
 										}
-									} elseif ($include_unknown) {
-										$gs                                                = explode('.', $db_grant);
-										$table                                             = explode(' ', $gs[1]);
-										$table                                             = str_replace('`', '', $table[0]);
-										$perms[$db_name][$db_grant_perm . ' ON ' . $table] = true;
 									}
 								}
 							}
