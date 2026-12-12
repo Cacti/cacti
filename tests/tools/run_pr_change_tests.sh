@@ -12,6 +12,8 @@ coverage_dir=${CACTI_COVERAGE_DIR:-$(mktemp -d)}
 mkdir -p "$coverage_dir"
 coverage_dir=$(cd "$coverage_dir" && pwd)
 php_coverage=()
+# Clover reports from isolated suites; analysed with the main Pest report.
+component_clover=()
 php_binary=${CACTI_TEST_PHP:-php}
 python_binary=${CACTI_TEST_PYTHON:-python3}
 
@@ -116,6 +118,13 @@ for report_path in sorted(Path(sys.argv[1]).glob('*.json')):
 Path(sys.argv[2]).write_text(json.dumps(merged))
 PY
 	php_coverage=("$coverage_dir/php-coverage.json")
+fi
+if (( ${#component_clover[@]} )); then
+	if (( ${#clover_args[@]} )); then
+		clover_args+=("${component_clover[@]}")
+	else
+		clover_args=(--clover "${component_clover[@]}")
+	fi
 fi
 
 # Theme stylesheets, and the shared include/css sheets the theme specs install,
