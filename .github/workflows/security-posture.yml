@@ -193,6 +193,7 @@ jobs:
           python3 tests/tools/test_ci_maintenance_tools.py
           python3 tests/tools/test_security_review_paths.py
           python3 tests/tools/test_security_review_runner.py
+          python3 tests/tools/test_ai_review.py
           python3 .github/scripts/check-workflow-policy.py
           python3 tests/tools/test_collect_security_review.py
           python3 tests/tools/test_privileged_checkout_policy.py
