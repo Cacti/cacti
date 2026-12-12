@@ -1,0 +1,1 @@
+Build MIB cache row lookups from the table entry OID so SNMP agent row selects return the requested row

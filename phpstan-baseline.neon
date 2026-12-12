@@ -3679,12 +3679,6 @@ parameters:
 			path: lib/ldap.php
 
 		-
-			message: '#^Method MibCache\:\:exists\(\) should return bool but returns string\|false\.$#'
-			identifier: return.type
-			count: 1
-			path: lib/mib_cache.php
-
-		-
 			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
 			identifier: method.notFound
 			count: 1
