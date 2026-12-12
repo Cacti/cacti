@@ -24,8 +24,13 @@
 
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
-// cli/show_perms.php runs when loaded, so load only its formatting function.
-cacti_fixture_source_function(dirname(__DIR__, 3) . '/cli/show_perms.php', 'format_permissions', '');
+beforeAll(function () {
+	// Start request coverage before the source slice loads so its lines are credited to cli/show_perms.php.
+	require_once dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+
+	// cli/show_perms.php runs when loaded, so load only its formatting function.
+	cacti_fixture_source_function(dirname(__DIR__, 3) . '/cli/show_perms.php', 'format_permissions', '');
+});
 
 test('format_permissions prints every grant of the nested db_get_permissions() shape', function () {
 	$output = format_permissions([
@@ -62,4 +67,47 @@ test('format_permissions keeps each permission under its own database', function
 
 test('format_permissions prints nothing for an empty permission set', function () {
 	expect(format_permissions([]))->toBe('');
+});
+
+/**
+ * Run the unchanged output section of cli/show_perms.php for a permission set
+ * and return what it printed.
+ *
+ * @param array $perms  Permissions as returned by db_get_permissions()
+ * @param bool  $json   Whether the --json option was given
+ *
+ * @return string The printed output
+ */
+function show_perms_output(array $perms, bool $json) : string {
+	$region = cacti_fixture_source_region(
+		dirname(__DIR__, 3) . '/cli/show_perms.php',
+		'/^(if \(\$output_json\) \{.*?^\}\n)/ms',
+		''
+	);
+
+	$output_json   = $json;
+	$output_grants = false;
+
+	ob_start();
+
+	try {
+		require $region;
+	} finally {
+		$output = ob_get_clean();
+	}
+
+	return $output;
+}
+
+test('the command prints the formatted permissions of every database', function () {
+	$output = show_perms_output(['cacti' => ['SELECT' => true], 'mysql' => ['DELETE' => false]], false);
+
+	expect($output)->toBe(format_permissions(['cacti' => ['SELECT' => true], 'mysql' => ['DELETE' => false]]))
+		->and($output)->toContain(' mysql' . PHP_EOL);
+});
+
+test('the command prints the permissions as lowercase JSON with --json', function () {
+	$output = show_perms_output(['Cacti' => ['SELECT' => true]], true);
+
+	expect(json_decode($output, true))->toBe(['cacti' => ['select' => true]]);
 });
