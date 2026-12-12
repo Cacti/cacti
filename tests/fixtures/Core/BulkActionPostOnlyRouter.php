@@ -56,6 +56,7 @@ if (!isset($pages[$page])) {
 
 \cacti_fixture_source_function($root . '/lib/functions.php', 'sanitize_unserialize_selected_items', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/reports.php', 'reports_unserialize_selected_items', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/reports.php', 'reports_owner_authorized', __NAMESPACE__);
 
 // layouts.php reads its request through the typed accessors, so those run
 // unchanged too, over the request stand-ins below.
@@ -158,7 +159,8 @@ function db_fetch_cell(string $sql) : string {
 }
 
 function db_fetch_cell_prepared(string $sql, array $params = []) : string {
-	return '';
+	// The selected report exists and belongs to the session user, so its bulk action is authorized.
+	return str_contains($sql, 'SELECT user_id FROM reports') ? (string) $_SESSION[SESS_USER_ID] : '';
 }
 
 function db_fetch_row_prepared(string $sql, array $params = []) : array {

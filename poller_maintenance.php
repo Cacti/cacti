@@ -32,6 +32,7 @@ require_once(CACTI_PATH_LIBRARY . '/rrd.php');
 require_once(CACTI_PATH_LIBRARY . '/utility.php');
 require_once(CACTI_PATH_LIBRARY . '/ping.php');
 require_once(CACTI_PATH_LIBRARY . '/snmp.php');
+require_once(CACTI_PATH_LIBRARY . '/log_retention.php');
 
 // let PHP run just as long as it has to
 ini_set('max_execution_time', '0');
@@ -121,6 +122,9 @@ if (POLLER_ID == 1) {
 
 	remove_aged_password_hashes();
 
+	// Trim user_log and rrdcheck to their retention windows
+	log_retention_maintenance();
+
 	unlock_cacti();
 }
 
@@ -138,6 +142,9 @@ cpu_cores_check();
 
 // Remove deleted devices
 remove_aged_row_cache();
+
+// Remove expired Sign-in Throttling counts from the database this collector uses
+auth_throttle_purge();
 
 // Sweep this collector's SNMP credential cache (each collector has its own
 // host-local cache file / shared-memory segment, so this runs everywhere)

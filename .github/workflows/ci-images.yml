@@ -8,6 +8,7 @@ on:
   # A new workflow cannot be dispatched until it exists on the default branch,
   # so a push of the manifest is how the first copy happens.
   push:
+    branches: [develop]
     paths:
       - '.github/ci-images.txt'
       - '.github/workflows/ci-images.yml'

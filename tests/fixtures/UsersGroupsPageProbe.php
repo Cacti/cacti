@@ -66,6 +66,9 @@ function calls(string $name) : array {
 		array_filter($GLOBALS['fixture_calls'], static fn (array $call) : bool => $call[0] === $name)));
 }
 
+// The loop in form_actions() that hands each association flag to the shared handler.
+const ASSOCIATIONS = "/^(\\tforeach \\(\\['associate_host'.*?\\n\\t\\}\\n)/ms";
+
 // Run a checked-in region of a page file in this namespace.
 function region(string $file, string $pattern, array $locals = []) : array {
 	return \cacti_fixture_source_block($GLOBALS['root'] . '/' . $file, __NAMESPACE__, $pattern, $locals);
@@ -294,6 +297,9 @@ slice('lib/html.php', 'html_escape');
 slice('lib/functions.php', 'array_rekey');
 slice('lib/auth.php', 'reset_user_perms');
 slice('lib/auth.php', 'reset_group_perms');
+// the shared handler the pages run for every permission and membership change
+slice('lib/auth.php', 'auth_permission_association_queries');
+slice('lib/auth.php', 'auth_update_permission_associations');
 slice('include/csrf.php', 'csrf_require_post');
 
 $GLOBALS['fixture_cell'] = static fn (string $sql, array $params) : mixed => '';
@@ -536,7 +542,7 @@ switch ($scenario) {
 			slice($file, 'perm_remove');
 			perm_remove();
 		} else {
-			region($file, "/^(\\tif \\(isrv\\('" . $key . "'\\)\\) \\{\\n.*?\\n\\t\\}\\n)/ms");
+			region($file, ASSOCIATIONS);
 		}
 
 		break;
@@ -565,7 +571,7 @@ switch ($scenario) {
 			check($cleared, [9, 11], 'the accounts whose cached permissions were cleared before the redirect');
 		});
 
-		region('user_group_admin.php', "/^(\\tif \\(isrv\\('associate_member'\\)\\) \\{\\n.*?\\n\\t\\}\\n)/ms");
+		region('user_group_admin.php', ASSOCIATIONS);
 
 		break;
 	case 'profile-get-clear':
