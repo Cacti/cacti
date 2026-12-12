@@ -32,6 +32,7 @@ require_once(CACTI_PATH_LIBRARY . '/rrd.php');
 require_once(CACTI_PATH_LIBRARY . '/utility.php');
 require_once(CACTI_PATH_LIBRARY . '/ping.php');
 require_once(CACTI_PATH_LIBRARY . '/snmp.php');
+require_once(CACTI_PATH_LIBRARY . '/log_retention.php');
 
 // let PHP run just as long as it has to
 ini_set('max_execution_time', '0');
@@ -120,6 +121,9 @@ if (POLLER_ID == 1) {
 	reindex_devices();
 
 	remove_aged_password_hashes();
+
+	// Trim user_log and rrdcheck to their retention windows
+	log_retention_maintenance();
 
 	unlock_cacti();
 }

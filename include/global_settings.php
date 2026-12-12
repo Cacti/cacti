@@ -2021,6 +2021,20 @@ $settings['authentication'] = [
 		'default'       => 'on',
 		'method'        => 'checkbox'
 	],
+	'user_log_retention' => [
+		'friendly_name' => __('User Log Retention'),
+		'description'   => __('How long to keep sign-in attempts in the User Log.  Older entries are removed once a day.'),
+		'method'        => 'drop_array',
+		'default'       => '365',
+		'array'         => [
+			'0'   => __('Keep All Entries'),
+			'30'  => __('%d Days', 30),
+			'90'  => __('%d Days', 90),
+			'180' => __('%d Days', 180),
+			'365' => __('%d Year', 1),
+			'730' => __('%d Years', 2),
+		]
+	],
 	'maintenance_header' => [
 		'friendly_name' => __('Maintenance Settings'),
 		'method'        => 'spacer',
@@ -2949,6 +2963,19 @@ $settings['data'] = [
 		'default'       => '240',
 		'method'        => 'drop_array',
 		'array'         => $rrdcheck_intervals
+	],
+	'rrdcheck_retention' => [
+		'friendly_name' => __('Result Retention'),
+		'description'   => __('How long to keep RRDfile Check results.  Older results are removed once a day.'),
+		'default'       => '7',
+		'method'        => 'drop_array',
+		'array'         => [
+			'1'  => __('%d Day', 1),
+			'3'  => __('%d Days', 3),
+			'7'  => __('%d Week', 1),
+			'14' => __('%d Weeks', 2),
+			'30' => __('%d Days', 30),
+		]
 	],
 	'storage_header' => [
 		'friendly_name' => __('Data Storage Settings'),

@@ -1,2 +1,2 @@
-# dispatch: install/functions.php
-run_php_probe tests/fixtures/Installer/RrdcheckUserLogKeys.php '^(install/(functions\.php|upgrades/1_3_0\.php)|tests/fixtures/Installer/RrdcheckUserLogKeys\.php)'
+# dispatch: install/functions.php install/log_retention_copy.php lib/installer.php lib/log_retention.php poller_maintenance.php
+run_php_probe tests/fixtures/Installer/RrdcheckUserLogKeys.php '^(install/(functions\.php|log_retention_copy\.php|upgrades/1_3_0\.php)|lib/(installer|log_retention)\.php|poller_maintenance\.php|tests/fixtures/Installer/(RrdcheckUserLogKeys|LogRetentionInstallerStubs)\.php)'
