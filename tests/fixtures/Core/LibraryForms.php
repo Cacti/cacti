@@ -100,11 +100,13 @@ function library_aggregate_editor(int $template, array $aggregate): void {
 
 /** Render the generic form helpers with hostile values and check escaping and attributes. */
 function library_forms(): void {
-	global $form_id;
+	global $form_id, $form_open;
 	require_once CACTI_PATH_LIBRARY . '/html_form.php';
 	$session      = $_SESSION;
 	$autocomplete = read_config_option('autocomplete');
 	$form_id      = 'coverage_form';
+	// A dropdown names its form only while a page form is open.
+	$form_open    = true;
 	$value        = 'Café "quoted" & <tag>';
 
 	try {
