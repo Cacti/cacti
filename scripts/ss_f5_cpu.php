@@ -77,7 +77,7 @@ function ss_f5_cpu_oids() : array {
 function ss_f5_cpu(string $hostname = '', int $host_id = 0, mixed $snmp_auth = '', string $cmd = 'index', string $arg1 = '', string $arg2 = '', ?callable $walker = null) : mixed {
 	$oids = ss_f5_cpu_oids();
 
-	$walker ??= ss_f5_cpu_snmp_walker($hostname, explode(':', (string) $snmp_auth));
+	$walker ??= ss_f5_cpu_snmp_walker($hostname, snmp_script_auth_fields($host_id, (string) $snmp_auth));
 
 	if ($cmd === 'index') {
 		foreach (array_keys($walker($oids['name'])) as $index) {

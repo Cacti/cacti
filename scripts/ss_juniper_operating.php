@@ -78,7 +78,7 @@ function ss_juniper_operating_oids() : array {
 function ss_juniper_operating(string $hostname = '', int $host_id = 0, mixed $snmp_auth = '', string $cmd = 'index', string $arg1 = '', string $arg2 = '', ?callable $walker = null) : mixed {
 	$oids = ss_juniper_operating_oids();
 
-	$walker ??= ss_juniper_operating_snmp_walker($hostname, explode(':', (string) $snmp_auth));
+	$walker ??= ss_juniper_operating_snmp_walker($hostname, snmp_script_auth_fields($host_id, (string) $snmp_auth));
 
 	if ($cmd === 'index') {
 		foreach (array_keys($walker($oids['descr'])) as $index) {

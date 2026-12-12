@@ -34,12 +34,13 @@ class CoverageEvidenceTest(unittest.TestCase):
         with patch.object(GATE.subprocess, 'check_output', side_effect=['base', diff]):
             self.assertEqual(GATE.added_lines('HEAD^'), {'current.css': {1}})
 
-    def evaluate(self, evidence, added=(3,), minimum=None, clover=None, source_text=None):
+    def evaluate(self, evidence, added=(3,), minimum=None, clover=None,
+                 text='<?php\nfunction example() {\nreturn true;\n}\n', source_text=None):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / 'lib').mkdir()
             source = root / 'lib/example.php'
-            source.write_text(source_text if source_text is not None else '<?php\nfunction example() {\nreturn true;\n}\n')
+            source.write_text(source_text if source_text is not None else text)
             coverage = root / 'coverage.json'
             coverage.write_text(json.dumps({str(source): {'lines': evidence}} if evidence is not None else {}))
             arguments = ['gate', '--base', 'HEAD', '--php-coverage', str(coverage)]
