@@ -29,7 +29,7 @@ require_once(CACTI_PATH_LIBRARY . '/data_query.php');
 require_once(CACTI_PATH_LIBRARY . '/rrd.php');
 
 // force Cacti to store realtime data locally
-$config['force_storage_location_local'] = true;
+$config['local_storage'] = true;
 
 // initialize some additional variables
 $force     = false;
