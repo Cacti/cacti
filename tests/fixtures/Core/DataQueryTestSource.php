@@ -20,7 +20,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 $root = dirname(__DIR__, 3);
 
 foreach (['SQL_NO_CACHE' => '', 'DATA_INPUT_TYPE_SCRIPT' => 1, 'DATA_INPUT_TYPE_SNMP' => 2, 'DATA_INPUT_TYPE_SNMP_QUERY' => 3,
-	'DATA_INPUT_TYPE_SCRIPT_QUERY' => 4, 'DATA_INPUT_TYPE_PHP_SCRIPT_SERVER' => 5, 'DATA_INPUT_TYPE_QUERY_SCRIPT_SERVER' => 6,
+	'DATA_INPUT_TYPE_SCRIPT_QUERY' => 4, 'DATA_INPUT_TYPE_PHP_SCRIPT_SERVER' => 5, 'DATA_INPUT_TYPE_QUERY_SCRIPT_SERVER' => 6, 'DATA_INPUT_TYPE_HTTP' => 9,
 	'POLLER_ACTION_SCRIPT' => 1, 'POLLER_ACTION_SCRIPT_PHP' => 2, 'POLLER_VERBOSITY_MEDIUM' => 3] as $name => $value) {
 	if (!defined($name)) {
 		define($name, $value);
