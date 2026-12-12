@@ -12,6 +12,7 @@ import posixpath
 from pathlib import Path
 import re
 import subprocess
+import sys
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
@@ -38,6 +39,26 @@ def added_lines(base):
         elif not record.startswith(('-', '\\')):
             line += 1
     return {name: lines for name, lines in files.items() if lines}
+
+
+def new_theme_stylesheets(base, names):
+    """Return the changed stylesheets of themes that do not exist at the base.
+
+    A new theme adds thousands of rules at once, most of them for markup or
+    states that no fixture renders, so rule-match coverage cannot gate it.
+    Changes to an existing theme's stylesheets stay gated.
+    """
+    themes = {}
+    for name in names:
+        parts = Path(name).parts
+        if name.endswith('.css') and len(parts) > 3 and parts[:2] == ('include', 'themes'):
+            themes.setdefault(parts[2], set()).add(name)
+    if not themes:
+        return set()
+    base = subprocess.check_output(['git', 'merge-base', base, 'HEAD'], text=True).strip()
+    listing = subprocess.check_output(['git', 'ls-tree', '--name-only', base, 'include/themes/'], text=True)
+    existing = {Path(entry).name for entry in listing.split()}
+    return {name for theme, files in themes.items() if theme not in existing for name in files}
 
 
 def php_string_lines(source):
@@ -187,6 +208,10 @@ def main():
     if args.language:
         changed = {name: lines for name, lines in changed.items()
                    if Path(name).suffix == '.' + args.language}
+    exempt = new_theme_stylesheets(args.base, changed)
+    for name in sorted(exempt):
+        print(f'Exempt: {name} belongs to a theme added by this change', file=sys.stderr)
+    changed = {name: lines for name, lines in changed.items() if name not in exempt}
     php = {}
     browser = []
     for name in args.php_coverage:

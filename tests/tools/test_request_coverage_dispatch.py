@@ -141,9 +141,12 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/installer.php', ['installer', 'RrdcheckUserLogKeys.php'])
 
     def test_log_retention_change_runs_the_upgrade_and_retention_probe(self):
-        for path in ['lib/log_retention.php', 'install/log_retention_copy.php', 'poller_maintenance.php', 'tests/fixtures/Installer/LogRetentionInstallerStubs.php']:
+        for path in ['lib/log_retention.php', 'install/log_retention_copy.php', 'tests/fixtures/Installer/LogRetentionInstallerStubs.php']:
             with self.subTest(path=path):
                 self.dispatch(path, 'RrdcheckUserLogKeys.php')
+
+        # poller_maintenance.php is also a login-throttle path, so both probes run, in group order.
+        self.dispatch('poller_maintenance.php', ['LoginThrottleMatrix.php', 'RrdcheckUserLogKeys.php'])
 
     def test_retired_theme_cleanup_runs_for_upgrade_and_pruning_changes(self):
         for path, expected in [
@@ -209,7 +212,7 @@ class RequestDispatchTest(unittest.TestCase):
                 ('auth_login.php', ['HardeningCoreBulkMatrix.php', 'float-sig',
                                     'genkey-dir-fail', 'genkey-tighten-fail', 'genkey-write-fail', 'LoginThrottleMatrix.php']),
                 ('auth_resetpassword.php', ['accessibility', 'ConstantTimeGuardMatrix.php', 'LoginThrottleMatrix.php']),
-                ('poller_maintenance.php', ['LoginThrottleMatrix.php']),
+                ('poller_maintenance.php', ['LoginThrottleMatrix.php', 'RrdcheckUserLogKeys.php']),
                 ('tests/fixtures/LoginThrottleProbe.php', ['LoginThrottleMatrix.php'])]:
             with self.subTest(path=path):
                 self.dispatch(path, expected)
