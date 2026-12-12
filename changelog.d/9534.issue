@@ -1,0 +1,1 @@
+Fix PHP "Undefined array key 1" warnings when fetching plugins whose INFO file has lines without a key/value delimiter
