@@ -76,6 +76,7 @@ include/themes/custom.css
 !include/themes/classic/*
 !include/themes/dark/*
 !include/themes/deepness/*
+!include/themes/emerald/*
 !include/themes/modern/*
 !include/themes/paper-plane/*
 !include/themes/paw/*

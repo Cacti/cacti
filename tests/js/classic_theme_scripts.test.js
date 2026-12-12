@@ -9,7 +9,7 @@ const vm = require('node:vm');
 
 const root = path.join(__dirname, '..', '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const classicThemes = ['cacti', 'raspberry', 'paw', 'deepness', 'paper-plane', 'sunrise', 'dark', 'modern'];
+const classicThemes = ['cacti', 'raspberry', 'paw', 'deepness', 'emerald', 'paper-plane', 'sunrise', 'dark', 'modern'];
 
 function extract(source, startText) {
 	const start = source.indexOf(startText);
@@ -128,7 +128,7 @@ test('handlers bound on every page load replace their earlier copies', () => {
 });
 
 test('external links in the classic themes carry well-formed target and rel attributes', () => {
-	for (const name of ['cacti', 'raspberry', 'paw', 'deepness', 'paper-plane', 'sunrise']) {
+	for (const name of ['cacti', 'raspberry', 'paw', 'deepness', 'emerald', 'paper-plane', 'sunrise']) {
 		const source = read(`include/themes/${name}/main.js`);
 
 		for (const line of source.split('\n')) {
