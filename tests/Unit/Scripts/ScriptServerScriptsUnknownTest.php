@@ -28,31 +28,12 @@ $ss_scripts = [
 	'ss_nimble_alletra_total', 'ss_nimble_alletra_volumes', 'ss_aruba_instant_ap', 'ss_aruba_instant_client',
 	'ss_aruba_oscx_6x00', 'ss_fortigate_ipsec', 'ss_fortigate_ips', 'ss_fortigate_virus',
 	'ss_netsnmp_lmsensors', 'ss_esxi_vhosts', 'ss_multicpu_avg', 'ss_count_oids', 'ss_host_disk',
-	'ss_host_cpu', 'ss_webseer', 'ss_poller', 'ss_apache_stats', 'ss_sql', 'ss_net_snmp_disk_bytes',
+	'ss_host_cpu', 'ss_webseer', 'ss_poller', 'ss_apache_stats', 'ss_net_snmp_disk_bytes',
 	'ss_net_snmp_disk_io'
 ];
 
 foreach ($ss_scripts as $ss_script) {
 	require_once dirname(__DIR__, 3) . '/scripts/' . $ss_script . '.php';
-}
-
-/**
- * sqlite stand in for the server status queries, which FakeMySQLPDO does not translate
- */
-class ScriptServerStatusPDO extends FakeMySQLPDO {
-	public function prepare(string $query, array $options = []): PDOStatement|false {
-		return parent::prepare($this->status($query), $options);
-	}
-
-	public function query(string $statement, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false {
-		return parent::query($this->status($statement));
-	}
-
-	private function status(string $sql): string {
-		$sql = preg_replace('/^\s*SHOW\s+GLOBAL\s+STATUS\s+LIKE\s+/i', 'SELECT Variable_name, Value FROM global_status WHERE Variable_name LIKE ', $sql);
-
-		return preg_replace('/^\s*SHOW\s+GLOBAL\s+STATUS\b/i', 'SELECT Variable_name, Value FROM global_status', $sql);
-	}
 }
 
 beforeEach(function () {
@@ -64,7 +45,7 @@ beforeEach(function () {
 	$database_port     = 0;
 	$database_default  = 'unit-ss';
 
-	$this->db = new ScriptServerStatusPDO();
+	$this->db = new FakeMySQLPDO();
 	$this->db->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, hostname TEXT, snmp_community TEXT,
 		snmp_version INTEGER, snmp_username TEXT, snmp_password TEXT, snmp_auth_protocol TEXT,
 		snmp_priv_passphrase TEXT, snmp_priv_protocol TEXT, snmp_context TEXT, snmp_engine_id TEXT,

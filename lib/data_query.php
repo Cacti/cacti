@@ -3166,7 +3166,6 @@ function get_script_query_path(string $args, string $script_path, int $host_id) 
 		$extra_arguments = '';
 	}
 
-	// Match the maintenance branch boundary for imported script commands.
 	$parsed_script_path = substitute_script_query_path($script_path);
 
 	/* A control character would split or truncate the command line, and

@@ -125,7 +125,7 @@ script_server_terminate(false);
 $mode   = 'tail';
 $output = [];
 $code   = 0;
-$result = exec_with_timeout([PHP_BINARY, '-r', 'fwrite(STDERR, "private marker"); exit(3);'], $output, $code, 5, 0,
+$result = exec_with_timeout([PHP_BINARY, '-r', 'fwrite(STDERR, "private marker"); exit(3);'], $output, $code, 5,
 	static fn (string $message): string => str_replace('private marker', '<redacted>', $message));
 
 if ($result !== null || $output || $code !== 3 || count($messages) !== 1 || !str_contains($messages[0], '<redacted>')

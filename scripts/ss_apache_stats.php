@@ -185,5 +185,5 @@ function ss_apache_stats_parse(string $result, string $section) : string {
 		}
 	}
 
-	return trim(str_replace(["\r", "\n"], '', $output));
+	return trim(str_replace(["\r", "\n"],'', $output));
 }

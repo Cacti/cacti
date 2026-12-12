@@ -72,7 +72,7 @@ test('dispatch and log redaction reject non-callables and preserve non-string va
 	$value = ['nested'];
 
 	expect(script_server_dispatch('ss_no_such_function', []))->toBe('U')
-		->and(script_server_redact_args([$value, 'secret'], ['secret']))->toBe([$value, '<redacted>']);
+		->and(script_server_redact_args([$value, '3:161:500:1:10:secret']))->toBe([$value, '3:161:500:1:10:<redacted>']);
 });
 
 test('a function declared by a different file is refused', function () {

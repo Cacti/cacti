@@ -605,7 +605,7 @@ function exec_poll(string $command, int $timeout = 5, array $item = []) : string
 		return poller_redact_snmp_secrets($string, $item);
 	};
 
-	exec_with_timeout($command, $output, $return, $timeout, 0, $redact);
+	exec_with_timeout($command, $output, $return, $timeout, $redact);
 
 	if ($return != 0) {
 		cacti_log($redact(sprintf('WARNING: Script:%s, ErrorCode:%d, Output:%s', $command, $return, implode(',', $output))), false, 'POLLER');
@@ -724,6 +724,7 @@ function exec_poll_php(string $command, bool $using_proc_function, array|false $
 			$lines,
 			$return_code,
 			(int) ceil(script_server_timeout($timeout)),
+			null,
 			SCRIPT_SERVER_MAX_RESPONSE_LENGTH + 2
 		);
 
@@ -912,12 +913,12 @@ function poller_cactid_arguments(string $base_path, bool $debug) : array {
  * @param array         $output           A return array of output.
  * @param int           $return_code      The return code from the script
  * @param int           $timeout          Timeout in seconds.
- * @param int           $max_output_bytes Maximum stdout bytes, or zero for unlimited.
  * @param callable|null $redact           Masks credentials in the command and stderr before they are logged.
+ * @param int           $max_output_bytes Maximum stdout bytes, or zero for unlimited.
  *
  * @return mixed Either the last line of output or false on error
  */
-function exec_with_timeout(string|array $cmd, array &$output, int &$return_code, int $timeout = 5, int $max_output_bytes = 0, ?callable $redact = null) : mixed {
+function exec_with_timeout(string|array $cmd, array &$output, int &$return_code, int $timeout = 5, ?callable $redact = null, int $max_output_bytes = 0) : mixed {
 	if (!function_exists('proc_open')) {
 		$return_code = 1;
 

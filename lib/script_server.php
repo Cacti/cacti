@@ -529,49 +529,18 @@ function parseArgs(string $string, array &$str_list, bool $debug = false) : bool
  *
  * Data query arguments carry a colon joined SNMP string of the form
  * version:port:timeout:retries:max_oids:community[:v3 fields]. Keep the first
- * five fields for troubleshooting and mask the rest.
+ * five fields for troubleshooting and mask the rest, including the SNMPv3
+ * user name that the configured-credential masks do not cover.
  *
- * Known secrets are masked as well. Arguments are compared after parsing, so
- * the shell escaping a secret carries on the command line does not hide it.
- * Escaping can also change the value itself (on Windows it drops double
- * quotes), so the form each secret arrives in is masked too.
- *
- * @param array $args    The parsed arguments
- * @param array $secrets Known secret values, such as the device credentials
+ * @param array $args The parsed arguments
  *
  * @return array The arguments safe for logging
  */
-function script_server_redact_args(array $args, array $secrets = []) : array {
-	$secrets = array_filter(array_map('strval', $secrets), fn (string $secret) : bool => $secret !== '');
-
-	foreach ($secrets as $secret) {
-		/** @var list<string> $delivered */
-		$delivered = [];
-
-		if (parseArgs(cacti_escapeshellarg($secret), $delivered) && isset($delivered[0]) && $delivered[0] !== '' && !in_array($delivered[0], $secrets, true)) {
-			$secrets[] = $delivered[0];
-		}
-	}
-
-	// longest first, so a secret contained in a longer one cannot leave part of it behind
-	usort($secrets, fn ($a, $b) => strlen($b) <=> strlen($a));
-
+function script_server_redact_args(array $args) : array {
 	foreach ($args as $key => $arg) {
-		if (!is_string($arg)) {
-			continue;
-		}
-
-		if (preg_match('/^([0-3]:\d*:\d*:\d*:\d*):/', $arg, $matches)) {
+		if (is_string($arg) && preg_match('/^([0-3]:\d*:\d*:\d*:\d*):/', $arg, $matches)) {
 			$args[$key] = $matches[1] . ':<redacted>';
-
-			continue;
 		}
-
-		foreach ($secrets as $secret) {
-			$arg = str_replace($secret, '<redacted>', $arg);
-		}
-
-		$args[$key] = $arg;
 	}
 
 	return $args;
@@ -581,18 +550,17 @@ function script_server_redact_args(array $args, array $secrets = []) : array {
  * script_server_redact_command - mask SNMP secrets in a Script Server request
  *
  * @param string $command A request line or its parameter string
- * @param array  $secrets Known secret values, such as the device credentials
  *
  * @return string The request safe for logging
  */
-function script_server_redact_command(string $command, array $secrets = []) : string {
+function script_server_redact_command(string $command) : string {
 	$args = [];
 
 	if (!parseArgs($command, $args)) {
 		return '<unparsable request>';
 	}
 
-	return implode(' ', script_server_redact_args($args, $secrets));
+	return implode(' ', script_server_redact_args($args));
 }
 
 /**

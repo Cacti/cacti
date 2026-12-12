@@ -3500,7 +3500,6 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 					// template wrapped the token exactly ("<arg>"): drop the pair
 					// so the already-escaped value stands on its own
 					$out   = substr($out, 0, -1);
-
 					$out .= $value;
 					$i    += 1;
 					$stack[$top]['quote'] = '';

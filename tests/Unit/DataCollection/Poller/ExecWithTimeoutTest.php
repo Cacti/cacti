@@ -177,7 +177,7 @@ test('an explicit stdout limit terminates the command without retaining excess o
 		PHP_BINARY,
 		'-r',
 		'fwrite(STDOUT, str_repeat("x", 65536)); sleep(2);',
-	], $output, $return_code, 5, 128);
+	], $output, $return_code, 5, null, 128);
 
 	expect($result)->toBeFalse()
 		->and($output)->toBe([])
