@@ -201,6 +201,11 @@ class RequestDispatchTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.dispatch(path, expected)
 
+    def test_audit_database_change_runs_the_column_compare_tests(self):
+        for path in ['cli/audit_database.php', 'tests/Unit/Database/AuditColumnDefaultCompareTest.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'AuditColumnDefaultCompareTest.php')
+
     def test_script_server_change_runs_the_log_masking_probe(self):
         for path, expected in [
                 ('script_server.php', ['ScriptServerLogMaskingCoverage.php', 'work', 'standalone']),
@@ -332,6 +337,7 @@ if (in_array('tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php
 ''')
             for test in ['tests/Unit/Security/Auth/CopiedUserPasswordTest.php',
                          'tests/Unit/Security/Auth/CopyUserCliPasswordTest.php',
+                         'tests/Unit/Database/AuditColumnDefaultCompareTest.php',
                          'tests/Unit/DataCollection/Poller/RemoteRrdNextStepReplicationTest.php',
                          'tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php',
                          'tests/integration/ResourceCacheRetryMariaDbTest.php']:
