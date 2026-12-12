@@ -153,6 +153,33 @@ class CoverageEvidenceTest(unittest.TestCase):
             with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value={'lib/example.php': added}), patch('sys.argv', ['gate', '--base', 'HEAD', '--browser-root', str(root)]), redirect_stdout(io.StringIO()):
                 return GATE.main()
 
+    def import_evaluate(self, line, loaded):
+        # Chromium never marks an @import rule as used; the imported sheet's own entry shows it was loaded.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'theme/css').mkdir(parents=True)
+            source = line + '\n.x { color: red; }\n'
+            (root / 'theme/main.css').write_text(source)
+            (root / 'theme/css/a.css').write_text('.y { color: blue; }\n')
+            entries = [{'url': 'http://fixture/theme/main.css', 'text': source, 'ranges': []}]
+            if loaded:
+                entries.append({'url': 'http://fixture/theme/css/a.css?abc', 'text': '.y { color: blue; }\n', 'ranges': []})
+            (root / 'changed-coverage.json').write_text(json.dumps({'js': [], 'css': entries}))
+            with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value={'theme/main.css': {1}}), patch('sys.argv', ['gate', '--base', 'HEAD', '--browser-root', str(root)]), redirect_stdout(io.StringIO()):
+                return GATE.main()
+
+    def test_import_url_of_a_loaded_stylesheet_is_covered(self):
+        self.assertEqual(self.import_evaluate("@import url('css/a.css?abc');", loaded=True), 0)
+
+    def test_import_url_of_an_unloaded_stylesheet_fails(self):
+        self.assertEqual(self.import_evaluate("@import url('css/a.css?abc');", loaded=False), 1)
+
+    def test_import_string_of_a_loaded_stylesheet_is_covered(self):
+        self.assertEqual(self.import_evaluate("@import 'css/a.css?abc' screen;", loaded=True), 0)
+
+    def test_import_string_of_an_unloaded_stylesheet_fails(self):
+        self.assertEqual(self.import_evaluate("@import 'css/a.css?abc' screen;", loaded=False), 1)
+
     def test_measured_inline_script_passes(self):
         self.assertEqual(self.inline_evaluate(), 0)
 

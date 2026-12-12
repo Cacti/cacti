@@ -249,7 +249,7 @@ function rrdtool_build_graph_options(int $graph_start, int $graph_end, array &$g
 				break;
 			case 'right_axis_label':
 				if (!empty($value)) {
-					$graph_opts .= '--right-axis-label ' . cacti_escapeshellarg($value) . RRD_NL;
+					$graph_opts .= '--right-axis-label=' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
@@ -324,7 +324,7 @@ function rrdtool_build_graph_options(int $graph_start, int $graph_end, array &$g
 	$watermark = str_replace("'", '"', read_config_option('graph_watermark'));
 
 	if ($watermark != '') {
-		$graph_opts .= '--watermark ' . cacti_escapeshellarg($watermark) . RRD_NL;
+		$graph_opts .= '--watermark=' . cacti_escapeshellarg($watermark) . RRD_NL;
 	}
 
 	// if the user desires to hide RRDtools warker, set it

@@ -1320,8 +1320,6 @@ function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
  * Clears the session caches of the current user's permissions and of the
  * settings derived from them, so the next lookup reads them again. The theme
  * and language are included because a User Group can supply them.
- *
- * @return void
  */
 function auth_clear_session_caches() : void {
 	kill_session_var(SESS_USER_REALMS);
@@ -2648,17 +2646,17 @@ function get_permission_string(array &$graph, array &$policies) : string {
 			// Default is to allow
 			if (empty($graph["graph$i"])) {
 				// Allow the access at the level
-				$grantStr .= ($grantStr != '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+				$grantStr .= ($grantStr !== '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 			} else {
-				$rejectStr .= ($rejectStr != '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+				$rejectStr .= ($rejectStr !== '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 				$rejected++;
 			}
 		} else {
 			// Default is to Deny
 			if (!empty($graph["graph$i"])) {
-				$grantStr .= ($grantStr != '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+				$grantStr .= ($grantStr !== '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 			} else {
-				$rejectStr .= ($rejectStr != '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+				$rejectStr .= ($rejectStr !== '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 				$rejected++;
 			}
 		}
@@ -2671,13 +2669,13 @@ function get_permission_string(array &$graph, array &$policies) : string {
 			case 1: // Permissive
 				if ($p['policy_hosts'] == 1) {
 					if (empty($graph["device$i"])) {
-						$grantStr .= ($grantStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr .= ($grantStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
 						$rejected++;
 					}
 				} else {
 					if (!empty($graph["device$i"])) {
-						$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
 						$rejected++;
 					}
@@ -2685,20 +2683,20 @@ function get_permission_string(array &$graph, array &$policies) : string {
 
 				if ($p['policy_graph_templates'] == 1) {
 					if (empty($graph["template$i"])) {
-						$grantStr .= ($grantStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr .= ($grantStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
 						$rejected++;
 					}
 				} else {
 					if (!empty($graph["template$i"])) {
-						$grantStr .= ($grantStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr .= ($grantStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
 						$rejected++;
 					}
 				}
 
 				if ($rejected == 3) {
-					$rejectStr .= ($rejectStr != '' ? ', ' : '') . __esc('Graph+Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+					$rejectStr .= ($rejectStr !== '' ? ', ' : '') . __esc('Graph+Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 				}
 
 				break;
@@ -2735,24 +2733,24 @@ function get_permission_string(array &$graph, array &$policies) : string {
 				}
 
 				if ($allowed == 2) {
-					$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+					$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 				} else {
-					$rejectStr = $rejectStr . ($rejectStr != '' ? ', ' : '') . __esc('Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+					$rejectStr = $rejectStr . ($rejectStr !== '' ? ', ' : '') . __esc('Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 				}
 
 				break;
 			case 3: // Device
 				if ($p['policy_hosts'] == 1) {
 					if (empty($graph["device$i"])) {
-						$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
-						$rejectStr = $rejectStr . ($rejectStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$rejectStr = $rejectStr . ($rejectStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					}
 				} else {
 					if (!empty($graph["device$i"])) {
-						$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
-						$rejectStr = $rejectStr . ($rejectStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$rejectStr = $rejectStr . ($rejectStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					}
 				}
 
@@ -2760,15 +2758,15 @@ function get_permission_string(array &$graph, array &$policies) : string {
 			case 4: // Graph Template
 				if ($p['policy_graph_templates'] == 1) {
 					if (empty($graph["template$i"])) {
-						$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
-						$rejectStr = $rejectStr . ($rejectStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$rejectStr = $rejectStr . ($rejectStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					}
 				} else {
 					if (!empty($graph["template$i"])) {
-						$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
-						$rejectStr = $rejectStr . ($rejectStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$rejectStr = $rejectStr . ($rejectStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					}
 				}
 
@@ -2781,13 +2779,13 @@ function get_permission_string(array &$graph, array &$policies) : string {
 	$permStr = '';
 
 	if ($drejectStr !== '') {
-		$reasonStr .= ($reasonStr != '' ? ', ' : '') . __esc('Restricted By: ') . $drejectStr;
+		$reasonStr = __esc('Restricted By: ') . $drejectStr;
 	}
 
-	if ($grantStr != '') {
-		$reasonStr .= ($reasonStr != '' ? ', ' : '') . __esc('Granted By: ') . trim($grantStr, ',');
+	if ($grantStr !== '') {
+		$reasonStr .= ($reasonStr !== '' ? ', ' : '') . __esc('Granted By: ') . trim($grantStr, ',');
 
-		if ($rejectStr != '') {
+		if ($rejectStr !== '') {
 			$reasonStr .= ', ' . __esc('Restricted By: ') . trim($rejectStr, ',');
 		}
 
@@ -2796,8 +2794,8 @@ function get_permission_string(array &$graph, array &$policies) : string {
 		} else {
 			$permStr = "<span data-tooltip='" . trim($reasonStr) . "' class='accessRestricted'>" . __('Restricted') . '</span>';
 		}
-	} elseif ($rejectStr != '') {
-		$reasonStr .= ($reasonStr != '' ? ', ' : '') . __esc('Restricted By: ') . trim($rejectStr, ',');
+	} elseif ($rejectStr !== '') {
+		$reasonStr .= ($reasonStr !== '' ? ', ' : '') . __esc('Restricted By: ') . trim($rejectStr, ',');
 
 		$permStr   = "<span data-tooltip='" . $reasonStr . "' class='accessRestricted'>" . __('Restricted') . '</span>';
 	} else {
@@ -4752,30 +4750,55 @@ function auth_user_has_access(array $user) : bool {
 		return true;
 	}
 
-	// See if they have general graph access as a guest account
-	$guest_access = read_config_option('guest_user') > 0;
-
-	if ($guest_access) {
-		if ($user['show_tree'] == 'on' || $user['show_list'] == 'on' || $user['show_preview'] == 'on') {
-			return true;
-		}
-	}
-
-	// Resolve every group membership in one indexed existence query.
-	return (bool) db_fetch_cell_prepared("SELECT EXISTS(
+	// See if an enabled group grants any realm; a disabled group grants nothing
+	$has_access = db_fetch_cell_prepared("SELECT EXISTS(
 		SELECT 1
 		FROM user_auth_group_members AS uagm
 		INNER JOIN user_auth_group AS uag
 		ON uag.id = uagm.group_id
-		LEFT JOIN user_auth_group_realm AS uagr
+		INNER JOIN user_auth_group_realm AS uagr
 		ON uagr.group_id = uagm.group_id
 		WHERE uagm.user_id = ?
-		AND uag.enabled = 'on'
-		AND (
-			uagr.realm_id IS NOT NULL
-			OR (? = 1 AND (uag.show_tree = 'on' OR uag.show_list = 'on' OR uag.show_preview = 'on'))
-		))",
-		[$user['id'], $guest_access ? 1 : 0]);
+		AND uag.enabled = 'on')",
+		[$user['id']]);
+
+	if ($has_access) {
+		return true;
+	}
+
+	// See if they have general graph access as a guest account
+	if (read_config_option('guest_user') <= 0) {
+		return false;
+	}
+
+	$groups = db_fetch_assoc_prepared("SELECT uag.show_tree, uag.show_list, uag.show_preview
+		FROM user_auth_group_members AS uagm
+		INNER JOIN user_auth_group AS uag
+		ON uag.id = uagm.group_id
+		WHERE uagm.user_id = ?
+		AND uag.enabled = 'on'",
+		[$user['id']]);
+
+	if (!is_array($groups)) {
+		$groups = [];
+	}
+
+	// Decide each view the way is_view_allowed() does. Group rights are stored
+	// as 1 (defer), 2 (grant) and 3 (restrict), plus the legacy 'on'. A group
+	// restriction wins, then a group grant, then the account's own checkbox.
+	foreach (['show_tree', 'show_list', 'show_preview'] as $view) {
+		$values = array_map('strval', array_column($groups, $view));
+
+		if (in_array('3', $values, true)) {
+			continue;
+		}
+
+		if (in_array('on', $values, true) || in_array('2', $values, true) || $user[$view] == 'on') {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 /**
@@ -5263,7 +5286,7 @@ function remote_agent_fcrdns_confirmed(string $client_addr, array $forward_recor
 	}
 
 	foreach ($forward_records as $record) {
-		$ip = isset($record['ip']) ? $record['ip'] : (isset($record['ipv6']) ? $record['ipv6'] : '');
+		$ip = $record['ip'] ?? $record['ipv6'] ?? '';
 
 		if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP) !== false && inet_pton($ip) === $client_binary) {
 			return true;

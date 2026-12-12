@@ -204,11 +204,11 @@ function form_alternate_row(string $row_id = '', bool $light = false, bool $disa
 
 	$i++;
 
-	if ($row_id != '' && !$disabled && !str_starts_with($row_id, 'row_')) {
+	if ($row_id !== '' && !$disabled && !str_starts_with($row_id, 'row_')) {
 		print "<tr class='$class selectable tableRow' id='$row_id'>\n";
 	} elseif (str_starts_with($row_id, 'row_')) {
 		print "<tr class='$class tableRow' id='$row_id'>\n";
-	} elseif ($row_id != '') {
+	} elseif ($row_id !== '') {
 		print "<tr class='$class tableRow' id='$row_id'>\n";
 	} else {
 		print "<tr class='$class tableRow'>\n";
@@ -251,9 +251,7 @@ function form_selectable_cell(mixed $contents, mixed $id, mixed $width = '', str
 
 	$table_id = form_get_table_id();
 
-	if (!isset($tableColumns[$table_id])) {
-		$tableColumns[$table_id] = json_decode(read_user_setting("visible_columns_{$table_id}{$tableCount[$table_id]}"), true);
-	}
+	$tableColumns[$table_id] ??= json_decode(read_user_setting("visible_columns_{$table_id}{$tableCount[$table_id]}"), true);
 
 	static $col_num = null;
 	static $col_id  = null;
@@ -290,7 +288,7 @@ function form_selectable_cell(mixed $contents, mixed $id, mixed $width = '', str
 
 	$output = '';
 
-	if ($styleclass != '') {
+	if ($styleclass !== '') {
 		if (!str_contains($styleclass, ':')) {
 			$output = "class='nowrap " . $styleclass . "'";
 
@@ -313,7 +311,7 @@ function form_selectable_cell(mixed $contents, mixed $id, mixed $width = '', str
 		}
 	}
 
-	if ($title != '') {
+	if ($title !== '') {
 		$wrapper = "<span class='cactiTooltipHint' style='padding:0px;margin:0px;' title='" . str_replace(['"', "'"], '', $title) . "'>" . $contents . '</span>';
 	} else {
 		$wrapper = $contents;
@@ -378,7 +376,7 @@ function form_selectable_vcell(mixed $contents, string $table_id = '', string $c
 		}
 	}
 
-	if ($styleclass != '') {
+	if ($styleclass !== '') {
 		if (!str_contains($styleclass, ':')) {
 			$output = "class='nowrap " . $styleclass . "'";
 		} else {
@@ -388,7 +386,7 @@ function form_selectable_vcell(mixed $contents, string $table_id = '', string $c
 		$output = 'class="nowrap"';
 	}
 
-	if ($title != '') {
+	if ($title !== '') {
 		$wrapper = "<span class='cactiTooltipHint' style='padding:0px;margin:0px;' title='" . str_replace(['"', "'"], '', $title) . "'>" . $contents . '</span>';
 	} else {
 		$wrapper = $contents;
@@ -1779,7 +1777,7 @@ function cacti_force_https_host() : string {
  * @return bool|string Returns true if the regular expression is valid, otherwise returns an error message string.
  */
 function validate_is_regex(string $regex) : bool|string {
-	if ($regex == '') {
+	if ($regex === '') {
 		return true;
 	}
 

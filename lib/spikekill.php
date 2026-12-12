@@ -110,7 +110,7 @@ class spikekill {
 			$this->stddev = $stddev;
 		}
 
-		if ($out_start != '') {
+		if ($out_start !== '') {
 			if (!is_numeric($out_start)) {
 				$this->out_start = strtotime($out_start);
 			} else {
@@ -118,7 +118,7 @@ class spikekill {
 			}
 		}
 
-		if ($out_end != '') {
+		if ($out_end !== '') {
 			if (!is_numeric($out_end)) {
 				$this->out_end = strtotime($out_end);
 			} else {

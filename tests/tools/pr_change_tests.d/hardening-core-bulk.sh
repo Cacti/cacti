@@ -1,0 +1,6 @@
+if [[ -f tests/fixtures/Core/HardeningCoreBulkMatrix.php ]]; then
+	run_probe HardeningCoreBulkMatrix.php HardeningCoreBulkMatrix
+	for mode in float-sig genkey-dir-fail genkey-tighten-fail genkey-write-fail; do
+		run_probe HardeningCoreBulkMatrix.php "hardening-core-$mode" "$mode"
+	done
+fi
