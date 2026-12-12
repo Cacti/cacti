@@ -197,6 +197,7 @@ jobs:
           python3 .github/scripts/check-workflow-policy.py
           python3 tests/tools/test_collect_security_review.py
           python3 tests/tools/test_privileged_checkout_policy.py
+          python3 tests/tools/test_ci_image_digests.py
 
   # Resolving each pin's version comment needs the network, so it runs on the
   # weekly schedule and on demand rather than on every pull request.
