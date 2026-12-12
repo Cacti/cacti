@@ -39,13 +39,16 @@ final readonly class CommandRunner {
 	}
 
 	/** @param list<string> $command
+	 * @param array<string, string> $env Variables added to the child's environment. Symfony
+	 *                                   inherits only variables PHP was started with, so a value
+	 *                                   set with putenv() must be passed here to reach the child.
 	 * @return array{exitCode: int, output: list<string>}
 	 */
-	public function run(array $command) : array {
+	public function run(array $command, array $env = []) : array {
 		$output = '';
 
 		try {
-			$process = new Process($command, timeout: $this->timeout);
+			$process = new Process($command, env: $env === [] ? null : $env, timeout: $this->timeout);
 			// proc_open throws ValueError for an empty command; Symfony does not document it.
 			/** @throws \ValueError|ExceptionInterface */
 			$exitCode = $process->run(function (string $type, string $buffer) use (&$output, $process) : void {

@@ -43,6 +43,12 @@ test('commands preserve literal arguments, output streams, empty output and fail
 		->and($runner->run(['/nonexistent-cacti-command'])['exitCode'])->toBeIn([126, 127]);
 });
 
+test('commands receive the variables passed for their environment', function () {
+	$result = (new CommandRunner())->run([PHP_BINARY, '-r', 'echo getenv("CACTI_RUNNER_ENV");'], ['CACTI_RUNNER_ENV' => 'passed']);
+
+	expect($result['output'])->toBe(['passed']);
+});
+
 test('commands bound output and terminate silent children at the deadline', function () {
 	$result = (new CommandRunner(timeout: 0.1))->run([PHP_BINARY, '-r', 'sleep(20);']);
 	expect($result['exitCode'])->toBe(124)->and($result['output'])->toContain('Installer command exceeded its time limit.');

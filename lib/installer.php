@@ -3708,6 +3708,8 @@ class Installer implements JsonSerializable {
 			return;
 		}
 
+		$env = [];
+
 		/* Composer refuses to run without a home for its configuration and
 		   cache.  The shared temporary directory is writable by every local
 		   user, so the fallback is a directory under the Cacti cache path that
@@ -3724,10 +3726,11 @@ class Installer implements JsonSerializable {
 			}
 
 			putenv('COMPOSER_HOME=' . $home);
+			$env = ['COMPOSER_HOME' => $home];
 		}
 
 		$command = self::composerInstallCommand($composer);
-		$result  = $this->runCommand([...$command, '--dry-run']);
+		$result  = $this->runCommand([...$command, '--dry-run'], $env);
 		$check   = implode(PHP_EOL, $result['output']);
 
 		if ($result['exitCode'] !== 0) {
@@ -3771,7 +3774,7 @@ class Installer implements JsonSerializable {
 
 		log_install_always('', __('Refreshing Composer dependencies in include/vendor.'));
 
-		$result = $this->runCommand([...$command, '--no-progress']);
+		$result = $this->runCommand([...$command, '--no-progress'], $env);
 
 		if ($result['output'] !== []) {
 			log_install_debug('composer', implode(PHP_EOL, $result['output']));
@@ -4441,10 +4444,11 @@ class Installer implements JsonSerializable {
 
 	/**
 	 * @param  list<string>                                     $command
+	 * @param  array<string, string>                            $env     Variables added to the child's environment
 	 * @return array{exitCode: int, output: array<int, string>}
 	 */
-	private function runCommand(array $command) : array {
-		return (new \Cacti\Installer\CommandRunner())->run($command);
+	private function runCommand(array $command, array $env = []) : array {
+		return (new \Cacti\Installer\CommandRunner())->run($command, $env);
 	}
 
 	private function convertDatabase() : string {
