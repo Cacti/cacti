@@ -1734,11 +1734,11 @@ msgid "IP Addresses to Ignore"
 msgstr ""
 
 #: automation_networks.php
-msgid "Enter valid comma separated list command of IP Addresses from this range to ignore."
+msgid "Enter a comma separated list of IP Addresses or CIDR blocks such as 192.168.1.0/28 from this range to ignore."
 msgstr ""
 
 #: automation_networks.php
-msgid "Comma delimited list of IP Addresses to not scan"
+msgid "Comma delimited list of IP Addresses or CIDR blocks to not scan"
 msgstr ""
 
 #: automation_networks.php
