@@ -104,8 +104,8 @@ class DependabotConfigTest(unittest.TestCase):
         self.assertEqual(rule.get('versions'), ['>= 8.0.0'])
 
     def test_develop_images_stay_on_their_chosen_lines(self) -> None:
-        # Unattended jumps to PHP 8.6, Node 25 (EOL), a rolling MariaDB and
-        # the openldap 2.x rewrite each broke or destabilised a test stack.
+        # Unattended jumps to PHP 8.6, Node 25 (EOL) and a rolling MariaDB
+        # each broke or destabilised a test stack.
         expected = {
             ('docker', 'php'): {
                 'version-update:semver-minor',
@@ -113,7 +113,6 @@ class DependabotConfigTest(unittest.TestCase):
             },
             ('docker', 'node'): {MAJOR_UPDATE},
             ('docker-compose', 'mariadb'): {MAJOR_UPDATE},
-            ('docker-compose', 'osixia/openldap'): {MAJOR_UPDATE},
         }
         rules = {
             (update['package-ecosystem'], rule['dependency-name']): set(
@@ -127,6 +126,25 @@ class DependabotConfigTest(unittest.TestCase):
         for key, update_types in expected.items():
             with self.subTest(rule=key):
                 self.assertEqual(rules.get(key), update_types)
+
+    def test_develop_tracks_every_e2e_dockerfile(self) -> None:
+        # The e2e OpenLDAP server is built from tests/e2e/ldap/Dockerfile;
+        # without a docker entry for that directory its Debian base digest
+        # would never be refreshed.
+        develop_dirs = {
+            directory
+            for update in self.updates
+            if update['package-ecosystem'] == 'docker'
+            and 'target-branch' not in update
+            for directory in self.update_directories(update)
+        }
+
+        for dockerfile in sorted((ROOT / 'tests/e2e').glob('**/Dockerfile')):
+            if 'node_modules' in dockerfile.parts:
+                continue
+            directory = '/' + dockerfile.parent.relative_to(ROOT).as_posix()
+            with self.subTest(directory=directory):
+                self.assertIn(directory, develop_dirs)
 
     def test_1_2_x_images_keep_their_php_line(self) -> None:
         php_rules = [
