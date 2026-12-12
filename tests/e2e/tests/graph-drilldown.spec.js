@@ -165,7 +165,8 @@ async function initializeRealtimeGraph(page) {
 	const realtime = fs.readFileSync(path.join(root, 'include/realtime.js'), 'utf8');
 	const start = layout.indexOf('function initializeGraphs(');
 	const end = layout.indexOf('\n$.widget(', start);
-	await page.addScriptTag({ content: layout.slice(start, end) });
+	// Keep line numbers and name the source so changed-line coverage maps back to layout.js.
+	await page.addScriptTag({ content: '\n'.repeat(layout.slice(0, start).split('\n').length - 1) + layout.slice(start, end) + '\n//# sourceURL=http://cacti-fixture/include/layout.js' });
 	await page.addScriptTag({ content: realtime.slice(realtime.indexOf('function setRealtimeLabel('), realtime.indexOf('\nfunction stopRealtime(')) });
 	// Develop's graph renderer also retains compressed graph data on the image.
 	if (layout.includes('function cactiGraphImage(')) {

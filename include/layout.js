@@ -263,18 +263,28 @@ function getQueryString(name) {
  * this preventing your backend server from becoming overloaded
  * usage: $("#yourid").delayKeyup(function(){ console.log('do something'); }, 500);
  *
- * @param name - the variable name to return
+ * @param callback  - the function to run once typing pauses
+ * @param ms        - the delay, at least 500ms (defaults to keyup_delay)
+ * @param namespace - optional event namespace; when given, a later call with the
+ *                    same namespace replaces this handler instead of adding one
  */
-$.fn.delayKeyup = function (callback, ms) {
+$.fn.delayKeyup = function (callback, ms, namespace) {
 	var timer = 0;
 	if (ms === undefined || ms < 500) {
 		ms = keyup_delay;
 	}
 
-	$(this).on('keyup', function () {
+	var handler = function () {
 		clearTimeout(timer);
 		timer = setTimeout(callback, ms);
-	});
+	};
+
+	if (namespace) {
+		$(this).rebind('keyup.' + namespace, handler);
+	} else {
+		$(this).on('keyup', handler);
+	}
+
 	return $(this);
 };
 
@@ -955,7 +965,7 @@ function applySkin() {
 		theme = 'midwinter';
 
 		// debounce submits
-		$('form').on('submit', function () {
+		$('form').rebind('submit.cactiDebounce', function () {
 			$('input[type="submit"], button[type="submit"]').not('.import, .export').prop('disabled', true);
 		});
 	} else {
@@ -965,7 +975,7 @@ function applySkin() {
 		$('fieldset.reindex_methods').controlgroup();
 
 		// debounce submits
-		$('form').on('submit', function () {
+		$('form').rebind('submit.cactiDebounce', function () {
 			$('input[type="submit"], button[type="submit"]').not('.import, .export').button('disable');
 		});
 	}
@@ -1056,12 +1066,7 @@ function applySkin() {
 
 	$('i, a, th, td, img, input, label, select, button, .drillDown, .checkboxSlider')
 		.tooltip()
-		.on('focus', function () {
-			if ($(this).tooltip('instance')) {
-				$(this).tooltip('close');
-			}
-		})
-		.on('click', function () {
+		.rebind('focus.cactiTooltipClose click.cactiTooltipClose', function () {
 			if ($(this).tooltip('instance')) {
 				$(this).tooltip('close');
 			}
@@ -1108,7 +1113,7 @@ function applySkin() {
 				currentTarget: this
 			}));
 		})
-		.on('click.cactiTooltipPinDismiss', function (event) {
+		.on('click.cactiTooltipPin', function (event) {
 			var tooltipId, tooltip;
 
 			if (!pinnedTooltipElement || !pinnedTooltipElement.length) {
@@ -1126,13 +1131,13 @@ function applySkin() {
 
 			clearPinnedTooltip();
 		})
-		.on('keyup.cactiTooltipPinDismiss', function (event) {
+		.on('keyup.cactiTooltipPin', function (event) {
 			if (event.keyCode === $.ui.keyCode.ESCAPE) {
 				clearPinnedTooltip();
 			}
 		});
 
-	$(document).on('keyup keydown', function (event) {
+	$(document).rebind('keyup.cactiShift keydown.cactiShift', function (event) {
 		shiftPressed = event.shiftKey;
 	});
 
@@ -1147,14 +1152,16 @@ function applySkin() {
 		return dfd;
 	});
 
+	// applySkin() runs again after a handle:false post such as checkpass, so
+	// these must replace their own handler rather than add another one.
 	$('#password').delayKeyup(function () {
 		var url = window.location.href.split('?')[0] + '?action=checkpass';
 		checkPassword(url);
-	});
+	}, undefined, 'cactiCheckPass');
 
 	$('#password_confirm').delayKeyup(function () {
 		checkPasswordConfirm();
-	});
+	}, undefined, 'cactiCheckPassConfirm');
 
 	//keepWindowSize();
 
@@ -1297,7 +1304,7 @@ function applySkin() {
 			rendered.empty().append(label);
 		}
 
-		$select.on('select2:select select2:unselect change', updateSelect2CountLabel);
+		$select.rebind('select2:select.cactiCount select2:unselect.cactiCount change.cactiCount', updateSelect2CountLabel);
 
 		updateSelect2CountLabel();
 	});
@@ -1495,8 +1502,9 @@ function raiseMessage(title, header, detail, level) {
 	var origSessionMessageSave  = sessionMessageSave;
 	var origSessionMessage      = sessionMessage;
 
-	sessionMessage.message = detail;
-	sessionMessage.level   = level;
+	// Display a message of its own; mutating the pending one would show it again
+	// once restored below, and it is null after any earlier display.
+	sessionMessage = {message: detail, level: level};
 
 	if (level == MESSAGE_LEVEL_ERROR) {
 		errorReasonTitle  = title;
@@ -1541,7 +1549,7 @@ function sessionNoticesDisplay() {
 			}
 
 			if (notice.title !== undefined) {
-				titLe = notice.tite;
+				title = notice.title;
 			}
 
 			if (notice.level !== undefined) {
@@ -1903,14 +1911,14 @@ function setGraphTabs() {
 		$('#tab-graphs').addClass('selected');
 
 		if (page.indexOf('action=tree') > 0) {
-			$('#preview, #listview, #treeview').removeClass('selected').prop('aria-selected', false);
-			$('#treeview').addClass('selected').prop('aria-selected', true);
+			$('#preview, #listview, #treeview').removeClass('selected').attr('aria-selected', 'false');
+			$('#treeview').addClass('selected').attr('aria-selected', 'true');
 		} else if (page.indexOf('action=list') > 0) {
-			$('#preview, #listview, #treeview').removeClass('selected').prop('aria-selected', false);
-			$('#listview').addClass('selected').prop('aria-selected', true);
+			$('#preview, #listview, #treeview').removeClass('selected').attr('aria-selected', 'false');
+			$('#listview').addClass('selected').attr('aria-selected', 'true');
 		} else if (page.indexOf('action=preview') > 0) {
-			$('#preview, #listview, #treeview').removeClass('selected').prop('aria-selected', false);
-			$('#preview').addClass('selected').prop('aria-selected', true);
+			$('#preview, #listview, #treeview').removeClass('selected').attr('aria-selected', 'false');
+			$('#preview').addClass('selected').attr('aria-selected', 'true');
 		}
 	}
 }
@@ -1941,7 +1949,7 @@ function setupResponsiveMenuAndTabs() {
 		}
 	});
 
-	$(window).on('orientationchange, fullscreenchange', function () {
+	$(window).rebind('orientationchange.cactiResponsive fullscreenchange.cactiResponsive', function () {
 		responsiveUI('force');
 	});
 }
@@ -3633,7 +3641,7 @@ function setupSpecialKeys() {
  * every time a page is regenerated
  */
 function setupSortable() {
-	$('th.sortable').on('click', function (e) {
+	$('th.sortable').rebind('click.cactiSort', function (e) {
 		document.getSelection().removeAllRanges();
 
 		var $target = $(e.target);
@@ -3671,7 +3679,7 @@ function shouldCaptureClick(event) {
 }
 
 function setupBreadcrumbs() {
-	$('#breadcrumbs > li > a').on('click', function (event) {
+	$('#breadcrumbs > li > a').rebind('click.cactiBreadcrumb', function (event) {
 		if (!shouldCaptureClick(event))
 			return
 
@@ -5019,7 +5027,7 @@ function initGraphDrilldown() {
 			if (glyph.length == 0) {
 				glyph = link.find('i[title]').first();
 			}
-			var label = glyph.attr('title') || link.attr('title') || $.trim(link.text());
+			var label = glyph.attr('title') || link.attr('title') || String(link.text()).trim();
 
 			if (label != '' && link.find('.iconLabel').length == 0) {
 				// The visible label replaces the tooltip, so strip the title from the
@@ -5180,7 +5188,7 @@ function initializeGraphs(disable_cache) {
 
 		var tree = $('#navigation').length ? true:false;
 
-		$(this).attr('href', urlPath + pageName + 'action=view' + (tree ? '-tree':'-preview') + '&local_graph_id=' + graph_id);
+		$(this).attr('href', urlPath + pageName + '?action=view' + (tree ? '-tree':'-preview') + '&local_graph_id=' + graph_id);
 
 		$(this).rebind('click', function (event) {
 			if (!shouldCaptureClick(event))
@@ -5408,7 +5416,7 @@ function initializeGraphs(disable_cache) {
 				setRealtimeLabel(graph_id, false);
 				labelVisibleGraphActions();
 
-				$('graph_id' + graph_id).tooltip().zoom({
+				$('#graph_' + graph_id).tooltip().zoom({
 					inputfieldStartTime: 'date1',
 					inputfieldEndTime: 'date2',
 					serverTimeOffset: timeOffset
