@@ -184,10 +184,10 @@
                 "author": "The Cacti Group",
                 "homepage": "cacti.net",
                 "email": "developers@cacti.net",
-                "description": "Cisco Router Device Package",
+                "description": "Cisco Router health templates with combined memory and temperature graphs",
                 "class": "router",
                 "tags": "cisco router",
-                "installation": "This is a fairly generic template for Cisco Routers\n\nGeneral information about Cacti templates:\nhttps:\/\/github.com\/Cacti\/documentation\/blob\/develop\/Device-Templates.md",
+                "installation": "Import this package, assign Cisco Router, then select supported resources under Create Graphs. See docs\/templates\/Cisco-Router-Health.md for compatibility and installation details.",
                 "version": "1.3.0",
                 "copyright": "GNU General Public License"
             }
