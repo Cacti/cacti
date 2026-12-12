@@ -185,8 +185,9 @@ class ChangedPhpCoverageTest(unittest.TestCase):
         # evidence for the changed line, must not pass the gate.
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            git = lambda *args: subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args],
-                                               cwd=root, check=True, capture_output=True)
+            def git(*args):
+                return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args],
+                                      cwd=root, check=True, capture_output=True)
             git('init', '--quiet')
             (root / 'README.md').write_text('fixture\n')
             git('add', 'README.md')

@@ -1,0 +1,55 @@
+name: Issue triage
+
+# Labels newly opened issues from a model classification. Only allowlisted
+# labels that exist in the repository are applied. A possible security report
+# gets a maintainer-attention label, if one exists, and one fixed comment that
+# points to private reporting. The workflow never closes or assigns an issue
+# and never posts model-written text. Issues from owners, members and
+# collaborators are skipped. Without ANTHROPIC_API_KEY the job skips.
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    name: issue triage
+    if: >-
+      github.repository == 'Cacti/cacti' &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+
+    steps:
+      - name: Report a missing key
+        if: env.HAS_KEY != 'true'
+        run: |
+          set -euo pipefail
+          echo '::notice::Issue triage skipped: ANTHROPIC_API_KEY is not set.'
+          printf '## Issue triage did not run\n\nANTHROPIC_API_KEY is not set.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout
+        if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The title and body are read from the event file, never interpolated.
+      - name: Classify and label the issue
+        if: env.HAS_KEY == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          # Optional repository variable; the script defaults when it is empty.
+          ISSUE_TRIAGE_MODEL: ${{ vars.ISSUE_TRIAGE_MODEL }}
+        run: python3 .github/scripts/issue_triage.py

@@ -22,14 +22,15 @@ class PrivilegedCheckoutPolicyTest(unittest.TestCase):
         checkout = {'persist-credentials': False, 'ref': ref}
         if repository is not None:
             checkout['repository'] = repository
-        workflow = {'on': event, 'jobs': {'review': {
+        workflow = {'on': event, 'concurrency': 'review', 'jobs': {'review': {
             'runs-on': runner, 'timeout-minutes': 5, 'steps': [{
                 'uses': 'actions/checkout@' + 'a' * 40, 'with': checkout}]}}}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             path = root / '.github/workflows/review.yml'
             path.parent.mkdir(parents=True)
-            path.write_text(yaml.safe_dump(workflow))
+            # The policy requires a version comment on every SHA pin.
+            path.write_text(yaml.safe_dump(workflow).replace('a' * 40, 'a' * 40 + ' # v1.0.0'))
             output = io.StringIO()
             with patch.object(POLICY, '__file__', str(root / '.github/scripts/check-workflow-policy.py')), \
                     patch('sys.argv', ['policy', '--workflows', '.github/workflows/review.yml']), \
