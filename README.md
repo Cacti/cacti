@@ -278,7 +278,7 @@ Run the disposable browser and SQL/RRD profile with Docker and mise installed:
 bash tests/performance/profile.sh
 ```
 
-The runner selects Node 22 and Python 3.12 through mise and seeds 500 disabled
+The runner selects Node 26 and Python 3.12 through mise and seeds 500 disabled
 devices and 50 deterministic RRD graphs. It profiles all shipped themes, AJAX
 navigation, realtime responses, and graph rendering with Boost enabled and
 disabled. Containers are removed after the run; the printed results directory

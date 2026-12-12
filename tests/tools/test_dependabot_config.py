@@ -103,14 +103,12 @@ class DependabotConfigTest(unittest.TestCase):
         self.assertEqual(update['directory'], '/')
         self.assertEqual(rule.get('versions'), ['>= 8.0.0'])
 
-    def test_develop_images_stay_on_their_chosen_lines(self) -> None:
-        # Unattended jumps to PHP 8.6, Node 25 (EOL) and a rolling MariaDB
-        # each broke or destabilised a test stack.
+    def test_develop_images_stay_on_lts_lines(self) -> None:
+        # Node 25 (EOL), a rolling MariaDB and the openldap 2.x rewrite each
+        # arrived as major updates. PHP is held below 8.6 by version range
+        # (checked below), not by update type.
         expected = {
-            ('docker', 'php'): {
-                'version-update:semver-minor',
-                MAJOR_UPDATE,
-            },
+            ('docker', 'php'): set(),
             ('docker', 'node'): {MAJOR_UPDATE},
             ('docker-compose', 'mariadb'): {MAJOR_UPDATE},
         }
@@ -126,6 +124,16 @@ class DependabotConfigTest(unittest.TestCase):
         for key, update_types in expected.items():
             with self.subTest(rule=key):
                 self.assertEqual(rules.get(key), update_types)
+
+        php_versions = [
+            rule.get('versions')
+            for update in self.updates
+            if 'target-branch' not in update
+            and update['package-ecosystem'] == 'docker'
+            for rule in update.get('ignore', [])
+            if rule.get('dependency-name') == 'php'
+        ]
+        self.assertEqual(php_versions, [['>= 8.6']])
 
     def test_develop_tracks_every_e2e_dockerfile(self) -> None:
         # The e2e OpenLDAP server is built from tests/e2e/ldap/Dockerfile;

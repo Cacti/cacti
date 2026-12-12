@@ -172,15 +172,15 @@ updates:
       docker: {patterns: ["*"], update-types: [minor, patch]}
     labels: [dependencies, docker]
     commit-message: {prefix: deps, include: scope}
-    # The PHP and Node lines are deliberate choices, so move them by hand.
-    # Digest refreshes within the pinned tag still arrive.
     ignore:
-      # A PHP minor is a new language line. On 8.6 the dev image's
-      # docker-php-ext-install opcache fails (OPcache is built in) and the
-      # e2e image lacks mbstring.
+      # The php 8.6 images ship without pecl and mbstring, and neither APCu
+      # 5.1.28 nor Xdebug 3.5.3 builds on 8.6. Drop this once both release
+      # 8.6 support.
       - dependency-name: php
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # Stay on the Node LTS line that .nvmrc and the workflows use.
+        versions: [">= 8.6"]
+      # Odd Node majors never become LTS. Move between LTS lines by hand,
+      # together with .nvmrc and the workflow node-version entries. Digest
+      # refreshes within the pinned tag still arrive.
       - dependency-name: node
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker

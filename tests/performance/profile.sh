@@ -22,9 +22,9 @@ COMPOSE=(docker compose -p "$PROJECT" -f tests/e2e/docker-compose.yml -f tests/p
 cleanup() { "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-mise exec node@22 -- npm ci --prefix tests/e2e --ignore-scripts
-if ! mise exec node@22 -- node -e 'const {chromium}=require("./tests/e2e/node_modules/@playwright/test"); process.exit(require("node:fs").existsSync(chromium.executablePath()) ? 0 : 1);'; then
-	mise exec node@22 -- tests/e2e/node_modules/.bin/playwright install chromium
+mise exec node@26 -- npm ci --prefix tests/e2e --ignore-scripts
+if ! mise exec node@26 -- node -e 'const {chromium}=require("./tests/e2e/node_modules/@playwright/test"); process.exit(require("node:fs").existsSync(chromium.executablePath()) ? 0 : 1);'; then
+	mise exec node@26 -- tests/e2e/node_modules/.bin/playwright install chromium
 fi
 "${COMPOSE[@]}" build cacti
 "${COMPOSE[@]}" up -d --wait --wait-timeout 180
@@ -66,6 +66,6 @@ for scenario in render boost; do
 done
 # Browser runs use real authentication, AJAX navigation, CSS and RRD images.
 # The realtime transport uses controlled response delays/errors, without SNMP.
-mise exec node@22 -- node tests/e2e/profile-client.mjs
+mise exec node@26 -- node tests/e2e/profile-client.mjs
 mise exec python@3.12 -- python tests/performance/profile-report.py "$CACTI_PROFILE_OUTPUT"
 printf 'Profiling results: %s\n' "$CACTI_PROFILE_OUTPUT"
