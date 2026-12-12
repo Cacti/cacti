@@ -88,7 +88,8 @@ class CoverageEvidenceTest(unittest.TestCase):
         # report gives it a line; being listed by the analyser is the evidence.
         interface = '<?php\ninterface Example {\npublic function now() : float;\n}\n'
         self.assertEqual(self.evaluate(None, (2, 3), clover={}, source_text=interface), 0)
-        self.assertEqual(self.evaluate(None, (2, 3), source_text=interface), 1)
+        # A declaration-only file needs no evidence even when the report does not list it.
+        self.assertEqual(self.evaluate(None, (2, 3), source_text=interface), 0)
         # A listed file without evidence whose added lines hold a statement
         # still fails, so a Clover report from an older revision cannot pass it.
         self.assertEqual(self.evaluate(None, (3,), clover={}), 1)
