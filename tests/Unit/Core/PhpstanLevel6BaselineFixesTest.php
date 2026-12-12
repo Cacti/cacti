@@ -52,7 +52,7 @@ $sources  = [
 
 // --- Defect class A: undefined *_template_item_id in empty() ------------
 
-test('aggregate_graphs.php save_component_item branch sets $graph_template_item_id null sentinel', function () use ($sources) {
+test('aggregate_graphs.php save_component_item branch sets $graph_template_item_id null sentinel', function () use ($sources): void {
 	$src       = $sources['aggregate_graphs.php'];
 	$branchPos = strpos($src, "elseif (isrv('save_component_item'))");
 	expect($branchPos)->not->toBeFalse();
@@ -72,7 +72,7 @@ test('aggregate_graphs.php save_component_item branch sets $graph_template_item_
 	expect($initPos < $redirectPos)->toBeTrue('$graph_template_item_id null sentinel must precede the redirect fallback');
 });
 
-test('color_templates.php save_component_item branch sets $color_template_item_id null sentinel', function () use ($sources) {
+test('color_templates.php save_component_item branch sets $color_template_item_id null sentinel', function () use ($sources): void {
 	$src       = $sources['color_templates.php'];
 	$branchPos = strpos($src, "elseif (isrv('save_component_item'))");
 	expect($branchPos)->not->toBeFalse();
@@ -90,7 +90,7 @@ test('color_templates.php save_component_item branch sets $color_template_item_i
 	expect($initPos < $redirectPos)->toBeTrue('$color_template_item_id null sentinel must precede the redirect fallback');
 });
 
-test('graph_templates.php save_component_item branch sets $graph_template_item_id null sentinel', function () use ($sources) {
+test('graph_templates.php save_component_item branch sets $graph_template_item_id null sentinel', function () use ($sources): void {
 	$src       = $sources['graph_templates.php'];
 	$branchPos = strpos($src, "elseif (isrv('save_component_item'))");
 	expect($branchPos)->not->toBeFalse();
@@ -108,7 +108,7 @@ test('graph_templates.php save_component_item branch sets $graph_template_item_i
 	expect($initPos < $redirectPos)->toBeTrue('null sentinel must precede the redirect fallback');
 });
 
-test('graphs.php save_component_item branch sets $graph_template_item_id null sentinel', function () use ($sources) {
+test('graphs.php save_component_item branch sets $graph_template_item_id null sentinel', function () use ($sources): void {
 	$src       = $sources['graphs.php'];
 	$branchPos = strpos($src, "elseif (isrv('save_component_item'))");
 	expect($branchPos)->not->toBeFalse();
@@ -126,7 +126,7 @@ test('graphs.php save_component_item branch sets $graph_template_item_id null se
 	expect($initPos < $redirectPos)->toBeTrue('null sentinel must precede the redirect fallback');
 });
 
-test('the null-guarded fallback in the error-redirect URL still uses the variable', function () use ($sources) {
+test('the null-guarded fallback in the error-redirect URL still uses the variable', function () use ($sources): void {
 	/* The init is a no-op if the redirect ever stops checking the
 	 * variable. Guard the call site so this PR does not silently
 	 * regress to a different shape. PR #7317/#7348 replaced the original
@@ -149,7 +149,7 @@ test('the null-guarded fallback in the error-redirect URL still uses the variabl
 
 // --- Defect class B: redundant isset() on always-set offset -------------
 
-test('lib/html.php right-tab block drops the isset($tab[image]) guard', function () use ($sources) {
+test('lib/html.php right-tab block drops the isset($tab[image]) guard', function () use ($sources): void {
 	$src = $sources['lib/html.php'];
 
 	/* Locate the foreach that walks $tabs_right and contains the three
@@ -171,7 +171,7 @@ test('lib/html.php right-tab block drops the isset($tab[image]) guard', function
 
 // --- Final structural guard: PHPStan-flagged tuples are gone -----------
 
-test('every PHPStan-flagged file:line shows the post-fix shape', function () use ($sources) {
+test('every PHPStan-flagged file:line shows the post-fix shape', function () use ($sources): void {
 	/* Snapshot of the patterns PHPStan flagged at Level 6.
 	 * For each, assert the current source matches the post-fix shape. If a
 	 * future refactor moves the code, this test still helps: the assertion
@@ -199,7 +199,7 @@ test('every PHPStan-flagged file:line shows the post-fix shape', function () use
 
 // --- Behavioural fixture: empty() on undefined vs initialised ---------
 
-test('PHP empty() on undefined variable is silent at runtime; PHPStan flags it', function () {
+test('PHP empty() on undefined variable is silent at runtime; PHPStan flags it', function (): void {
 	/* Document the runtime semantics that hid the bug for years. PHP's
 	 * empty() is one of the few constructs that does not raise on an
 	 * undefined variable; static analysis (PHPStan, Psalm) is what
@@ -218,7 +218,7 @@ test('PHP empty() on undefined variable is silent at runtime; PHPStan flags it',
 
 // --- Defect-class scan: catch any future reintroduction ---------------
 
-test('no other $x_template_item_id === null lookups happen against an undefined var', function () use ($sources) {
+test('no other $x_template_item_id === null lookups happen against an undefined var', function () use ($sources): void {
 	/* Cross-cutting check: every "=== null" consumer of a *_template_item_id
 	 * variable across the touched files must be reachable via a null-sentinel
 	 * init earlier in the same file (PR #7317/#7348 replaced the original

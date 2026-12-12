@@ -27,7 +27,7 @@
 
 $root = dirname(__DIR__, 4);
 
-test('cacti.sql declares poller_output_boost_local_data_ids with USING BTREE on both indexes', function () use ($root) {
+test('cacti.sql declares poller_output_boost_local_data_ids with USING BTREE on both indexes', function () use ($root): void {
 	$sql = file_get_contents($root . '/cacti.sql');
 	expect($sql)->not->toBeFalse();
 
@@ -41,7 +41,7 @@ test('cacti.sql declares poller_output_boost_local_data_ids with USING BTREE on 
 	expect($table)->toContain('KEY `process_handler` USING BTREE (`process_handler`)');
 });
 
-test('poller_boost.php runtime fallback CREATE TABLE matches the corrected cacti.sql schema', function () use ($root) {
+test('poller_boost.php runtime fallback CREATE TABLE matches the corrected cacti.sql schema', function () use ($root): void {
 	$src = file_get_contents($root . '/poller_boost.php');
 	expect($src)->not->toBeFalse();
 
@@ -60,7 +60,7 @@ test('poller_boost.php runtime fallback CREATE TABLE matches the corrected cacti
 	expect($snippet)->toContain('ENGINE=MEMORY');
 });
 
-test('install/upgrades/1_3_0.php rebuilds both indexes as BTREE for existing installs', function () use ($root) {
+test('install/upgrades/1_3_0.php rebuilds both indexes as BTREE for existing installs', function () use ($root): void {
 	$src = file_get_contents($root . '/install/upgrades/1_3_0.php');
 	expect($src)->not->toBeFalse();
 

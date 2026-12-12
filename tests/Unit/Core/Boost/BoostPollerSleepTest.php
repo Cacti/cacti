@@ -24,7 +24,7 @@
 
 $boostPollerPath = __DIR__ . '/../../../../poller_boost.php';
 
-test('poller_boost.php has no unconditional sleep before boost_launch_children', function () use ($boostPollerPath) {
+test('poller_boost.php has no unconditional sleep before boost_launch_children', function () use ($boostPollerPath): void {
 	expect(file_exists($boostPollerPath))->toBeTrue("poller_boost.php not found at {$boostPollerPath}");
 	$contents = file_get_contents($boostPollerPath);
 	expect($contents)->not->toBeFalse("file_get_contents failed for {$boostPollerPath}");
@@ -35,7 +35,7 @@ test('poller_boost.php has no unconditional sleep before boost_launch_children',
 	expect($contents)->not->toMatch('/sleep\s*\(\s*7\s*\)/');
 });
 
-test('poller_boost.php still calls boost_launch_children', function () use ($boostPollerPath) {
+test('poller_boost.php still calls boost_launch_children', function () use ($boostPollerPath): void {
 	expect(file_exists($boostPollerPath))->toBeTrue("poller_boost.php not found at {$boostPollerPath}");
 	$contents = file_get_contents($boostPollerPath);
 	expect($contents)->not->toBeFalse("file_get_contents failed for {$boostPollerPath}");
@@ -44,7 +44,7 @@ test('poller_boost.php still calls boost_launch_children', function () use ($boo
 	expect($contents)->toContain('boost_launch_children()');
 });
 
-test('boost_launch_children call is guarded by $continue', function () use ($boostPollerPath) {
+test('boost_launch_children call is guarded by $continue', function () use ($boostPollerPath): void {
 	expect(file_exists($boostPollerPath))->toBeTrue("poller_boost.php not found at {$boostPollerPath}");
 	$contents = file_get_contents($boostPollerPath);
 	expect($contents)->not->toBeFalse("file_get_contents failed for {$boostPollerPath}");
@@ -54,7 +54,7 @@ test('boost_launch_children call is guarded by $continue', function () use ($boo
 	expect($contents)->toMatch('/if\s*\(\s*\$continue\s*\).*boost_launch_children\s*\(\s*\)/s');
 });
 
-test('no sleep or usleep call immediately precedes boost_launch_children', function () use ($boostPollerPath) {
+test('no sleep or usleep call immediately precedes boost_launch_children', function () use ($boostPollerPath): void {
 	expect(file_exists($boostPollerPath))->toBeTrue("poller_boost.php not found at {$boostPollerPath}");
 	$contents = file_get_contents($boostPollerPath);
 	expect($contents)->not->toBeFalse("file_get_contents failed for {$boostPollerPath}");

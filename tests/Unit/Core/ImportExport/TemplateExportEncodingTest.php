@@ -11,7 +11,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 4) . '/lib/export.php';
 require_once dirname(__DIR__, 4) . '/lib/xml.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$this->session = "$database_hostname:$database_port:$database_default";
@@ -37,7 +37,7 @@ beforeEach(function () {
 	$GLOBALS['fields_data_query_item_edit']    = ['name' => ['method' => 'textbox']];
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	global $database_sessions;
 
 	if ($this->prior === null) {
@@ -49,7 +49,7 @@ afterEach(function () {
 	[$GLOBALS['fields_data_query_edit'], $GLOBALS['fields_data_query_item_edit']] = $this->fields;
 });
 
-test('the data source field name of a data query mapping is encoded in the export', function () {
+test('the data source field name of a data query mapping is encoded in the export', function (): void {
 	$xml = data_query_to_xml(1);
 
 	expect($xml)->toContain('<snmp_field_name>ifIn&lt;/snmp_field_name&gt;&lt;extra&gt;1&lt;/extra&gt;')

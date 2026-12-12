@@ -32,47 +32,47 @@
 
 require_once __DIR__ . '/../../../lib/functions.php';
 
-test('returns true when HTTPS is "on"', function () {
+test('returns true when HTTPS is "on"', function (): void {
 	$_SERVER['HTTPS'] = 'on';
 	expect(cacti_is_https())->toBeTrue();
 });
 
-test('returns true when HTTPS is "ON" (case-insensitive)', function () {
+test('returns true when HTTPS is "ON" (case-insensitive)', function (): void {
 	$_SERVER['HTTPS'] = 'ON';
 	expect(cacti_is_https())->toBeTrue();
 });
 
-test('returns true when HTTPS is "1"', function () {
+test('returns true when HTTPS is "1"', function (): void {
 	$_SERVER['HTTPS'] = '1';
 	expect(cacti_is_https())->toBeTrue();
 });
 
-test('returns true when HTTPS is any non-off truthy string', function () {
+test('returns true when HTTPS is any non-off truthy string', function (): void {
 	$_SERVER['HTTPS'] = 'anything';
 	expect(cacti_is_https())->toBeTrue();
 });
 
-test('returns false when HTTPS is "off"', function () {
+test('returns false when HTTPS is "off"', function (): void {
 	$_SERVER['HTTPS'] = 'off';
 	expect(cacti_is_https())->toBeFalse();
 });
 
-test('returns false when HTTPS is "OFF" (case-insensitive)', function () {
+test('returns false when HTTPS is "OFF" (case-insensitive)', function (): void {
 	$_SERVER['HTTPS'] = 'OFF';
 	expect(cacti_is_https())->toBeFalse();
 });
 
-test('returns false when HTTPS is empty string', function () {
+test('returns false when HTTPS is empty string', function (): void {
 	$_SERVER['HTTPS'] = '';
 	expect(cacti_is_https())->toBeFalse();
 });
 
-test('returns false when HTTPS is "0"', function () {
+test('returns false when HTTPS is "0"', function (): void {
 	$_SERVER['HTTPS'] = '0';
 	expect(cacti_is_https())->toBeFalse();
 });
 
-test('returns false when HTTPS is not set', function () {
+test('returns false when HTTPS is not set', function (): void {
 	unset($_SERVER['HTTPS']);
 	expect(cacti_is_https())->toBeFalse();
 });

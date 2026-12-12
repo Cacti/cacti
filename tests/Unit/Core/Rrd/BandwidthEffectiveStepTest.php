@@ -35,7 +35,7 @@ if (preg_match('/function bandwidth_summation\(.*?^}\R/ms', $source, $matches) !
 
 eval('namespace BandwidthEffectiveStepTest;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
 
-beforeEach(function () {
+beforeEach(function (): void {
 	$GLOBALS['bandwidth_fetch_result'] = [
 		'data_source_names' => ['traffic'],
 		'timestamp'         => ['step' => 1800],
@@ -43,17 +43,17 @@ beforeEach(function () {
 	];
 });
 
-test('bandwidth summation uses the interval observed in fetched rows', function () {
+test('bandwidth summation uses the interval observed in fetched rows', function (): void {
 	expect(bandwidth_summation(1, 0, 3600, 300, 1))->toBe(['traffic' => 9000.0]);
 });
 
-test('bandwidth summation falls back to the requested interval when one row cannot reveal a step', function () {
+test('bandwidth summation falls back to the requested interval when one row cannot reveal a step', function (): void {
 	$GLOBALS['bandwidth_fetch_result']['timestamp']['step'] = 0;
 
 	expect(bandwidth_summation(1, 0, 3600, 300, 2))->toBe(['traffic' => 3000.0]);
 });
 
-test('bandwidth summation handles empty names values and samples', function () {
+test('bandwidth summation handles empty names values and samples', function (): void {
 	$GLOBALS['bandwidth_fetch_result'] = [];
 	expect(bandwidth_summation(1, 0, 3600, 300, 1))->toBe([]);
 

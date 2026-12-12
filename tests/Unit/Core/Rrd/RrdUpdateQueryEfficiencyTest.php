@@ -8,7 +8,7 @@ declare(strict_types = 1);
  +-------------------------------------------------------------------------+
  */
 
-test('RRD updates do not query metadata that is never consumed', function () {
+test('RRD updates do not query metadata that is never consumed', function (): void {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/rrd.php');
 
 	expect($source)->not->toBeFalse();

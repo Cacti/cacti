@@ -30,7 +30,7 @@ function normalize_rra_id(mixed $rra_id): ?int {
 	return (is_int($rra_id) || ctype_digit((string)$rra_id)) ? (int)$rra_id : null;
 }
 
-test('rrdtool_function_graph validates rra_id before the first boost call', function () {
+test('rrdtool_function_graph validates rra_id before the first boost call', function (): void {
 	$src = file_get_contents(__DIR__ . '/../../../../lib/rrd.php');
 	expect($src)->not->toBeFalse('Failed to read lib/rrd.php');
 
@@ -48,7 +48,7 @@ test('rrdtool_function_graph validates rra_id before the first boost call', func
 	expect($normPos)->toBeLessThan($boostPos, 'validation must precede the first boost call');
 });
 
-test('normalization maps caller inputs to int or null', function () {
+test('normalization maps caller inputs to int or null', function (): void {
 	// reports.php and graph_realtime.php pass ''
 	expect(normalize_rra_id(''))->toBeNull();
 	// graph_image.php passes a validated numeric string
@@ -59,7 +59,7 @@ test('normalization maps caller inputs to int or null', function () {
 	expect(normalize_rra_id('all'))->toBeNull();
 });
 
-test('non-integer numerics fall back to best-fit instead of truncating', function () {
+test('non-integer numerics fall back to best-fit instead of truncating', function (): void {
 	expect(normalize_rra_id('1.5'))->toBeNull();
 	expect(normalize_rra_id('1e3'))->toBeNull();
 	expect(normalize_rra_id('-2'))->toBeNull();

@@ -32,7 +32,7 @@ function yaml_codec_tricky_strings() : array {
 	];
 }
 
-test('cacti_yaml_encode writes nested mappings and sequences in block style', function () {
+test('cacti_yaml_encode writes nested mappings and sequences in block style', function (): void {
 	$data = [
 		'name'  => 'Interface - Traffic',
 		'items' => [
@@ -58,11 +58,11 @@ test('cacti_yaml_encode writes nested mappings and sequences in block style', fu
 	);
 });
 
-test('cacti_yaml_encode writes an empty root array as an empty sequence', function () {
+test('cacti_yaml_encode writes an empty root array as an empty sequence', function (): void {
 	expect(cacti_yaml_encode([]))->toBe("[]\n");
 });
 
-test('cacti_yaml_encode quotes every string value', function () {
+test('cacti_yaml_encode quotes every string value', function (): void {
 	foreach (yaml_codec_tricky_strings() as $value) {
 		$line = cacti_yaml_encode(['v' => $value]);
 
@@ -71,16 +71,16 @@ test('cacti_yaml_encode quotes every string value', function () {
 	}
 });
 
-test('cacti_yaml_encode escapes characters YAML does not allow unescaped', function () {
+test('cacti_yaml_encode escapes characters YAML does not allow unescaped', function (): void {
 	expect(cacti_yaml_encode(['v' => "\x00\x1B\x7F\u{0080}\u{0085}\u{009F}\u{2028}\u{FFFE}\u{FFFF}"]))
 		->toBe("v: \"\\u0000\\u001b\\u007F\\u0080\\u0085\\u009F\\u2028\\uFFFE\\uFFFF\"\n");
 });
 
-test('cacti_yaml_encode leaves printable Unicode and slashes unescaped', function () {
+test('cacti_yaml_encode leaves printable Unicode and slashes unescaped', function (): void {
 	expect(cacti_yaml_encode(['v' => 'a/b é 🚀 日本']))->toBe("v: \"a/b é 🚀 日本\"\n");
 });
 
-test('cacti_yaml_encode writes identifier keys bare and quotes the rest', function () {
+test('cacti_yaml_encode writes identifier keys bare and quotes the rest', function (): void {
 	$yaml = cacti_yaml_encode([
 		'hash'      => 1,
 		'_private'  => 2,
@@ -106,23 +106,23 @@ test('cacti_yaml_encode writes identifier keys bare and quotes the rest', functi
 	);
 });
 
-test('cacti_yaml_encode writes floats with a decimal point or exponent', function () {
+test('cacti_yaml_encode writes floats with a decimal point or exponent', function (): void {
 	expect(cacti_yaml_encode([1.0, -0.0, 0.1, 1.0e25, -2.5e-7]))
 		->toBe("- 1.0\n- -0.0\n- 0.1\n- 1.0e+25\n- -2.5e-7\n");
 });
 
-test('cacti_yaml_encode rejects INF and NAN', function () {
+test('cacti_yaml_encode rejects INF and NAN', function (): void {
 	expect(fn () => cacti_yaml_encode([INF]))->toThrow(InvalidArgumentException::class, 'INF or NAN')
 		->and(fn () => cacti_yaml_encode([-INF]))->toThrow(InvalidArgumentException::class, 'INF or NAN')
 		->and(fn () => cacti_yaml_encode([NAN]))->toThrow(InvalidArgumentException::class, 'INF or NAN');
 });
 
-test('cacti_yaml_encode rejects strings and keys that are not valid UTF-8', function () {
+test('cacti_yaml_encode rejects strings and keys that are not valid UTF-8', function (): void {
 	expect(fn () => cacti_yaml_encode(['v' => "bad\xC3"]))->toThrow(InvalidArgumentException::class, 'not valid UTF-8')
 		->and(fn () => cacti_yaml_encode(["bad\xFF" => 1]))->toThrow(InvalidArgumentException::class, 'not valid UTF-8');
 });
 
-test('cacti_yaml_encode rejects objects and resources', function () {
+test('cacti_yaml_encode rejects objects and resources', function (): void {
 	$handle = fopen('php://memory', 'r');
 
 	try {
@@ -133,7 +133,7 @@ test('cacti_yaml_encode rejects objects and resources', function () {
 	}
 });
 
-test('cacti_yaml_encode enforces the nesting limit', function () {
+test('cacti_yaml_encode enforces the nesting limit', function (): void {
 	$nested = ['leaf'];
 
 	for ($i = 1; $i < 4; $i++) {
@@ -145,7 +145,7 @@ test('cacti_yaml_encode enforces the nesting limit', function () {
 	expect(fn () => cacti_yaml_encode(['a' => ['b' => ['c' => 1]]], 2))->toThrow(InvalidArgumentException::class, 'more than 2 levels');
 });
 
-test('cacti_yaml_encode output is read back unchanged by a YAML 1.2 parser', function () {
+test('cacti_yaml_encode output is read back unchanged by a YAML 1.2 parser', function (): void {
 	if (!class_exists(Symfony\Component\Yaml\Yaml::class)) {
 		$this->markTestSkipped('symfony/yaml is not installed with the development dependencies');
 	}
@@ -161,59 +161,59 @@ test('cacti_yaml_encode output is read back unchanged by a YAML 1.2 parser', fun
 	expect(Symfony\Component\Yaml\Yaml::parse(cacti_yaml_encode($data)))->toBe($data);
 });
 
-test('cacti_yaml_decode reads the JSON form of YAML', function () {
+test('cacti_yaml_decode reads the JSON form of YAML', function (): void {
 	expect(cacti_yaml_decode('{"name": "Traffic", "items": [1, 2.5, true, null, {"a": []}]}'))
 		->toBe(['name' => 'Traffic', 'items' => [1, 2.5, true, null, ['a' => []]]]);
 	expect(cacti_yaml_decode('[]'))->toBe([]);
 });
 
-test('cacti_yaml_decode returns what json_encode wrote', function () {
+test('cacti_yaml_decode returns what json_encode wrote', function (): void {
 	$data = ['strings' => yaml_codec_tricky_strings(), 'n' => [0, -1, 1.5, true, null]];
 
 	expect(cacti_yaml_decode(json_encode($data, JSON_THROW_ON_ERROR)))->toBe($data);
 });
 
-test('cacti_yaml_decode skips a UTF-8 byte order mark', function () {
+test('cacti_yaml_decode skips a UTF-8 byte order mark', function (): void {
 	expect(cacti_yaml_decode("\xEF\xBB\xBF{\"a\": 1}"))->toBe(['a' => 1]);
 });
 
-test('cacti_yaml_decode returns integers too large for PHP as strings', function () {
+test('cacti_yaml_decode returns integers too large for PHP as strings', function (): void {
 	expect(cacti_yaml_decode('[123456789012345678901234567890]'))->toBe(['123456789012345678901234567890']);
 });
 
-test('cacti_yaml_decode rejects block-style YAML', function () {
+test('cacti_yaml_decode rejects block-style YAML', function (): void {
 	expect(fn () => cacti_yaml_decode(cacti_yaml_encode(['a' => 1])))
 		->toThrow(InvalidArgumentException::class, 'not in the supported JSON form');
 	expect(fn () => cacti_yaml_decode("a: &x [1]\nb: *x\n"))
 		->toThrow(InvalidArgumentException::class, 'not in the supported JSON form');
 });
 
-test('cacti_yaml_decode rejects a document that is not a mapping or sequence', function () {
+test('cacti_yaml_decode rejects a document that is not a mapping or sequence', function (): void {
 	foreach (['"text"', '1', 'true', 'null'] as $document) {
 		expect(fn () => cacti_yaml_decode($document))
 			->toThrow(InvalidArgumentException::class, 'must be a mapping or a sequence');
 	}
 });
 
-test('cacti_yaml_decode rejects empty and malformed documents', function () {
+test('cacti_yaml_decode rejects empty and malformed documents', function (): void {
 	foreach (['', '   ', '{', '{"a": 1,}', "{\"a\": \"bad\xC3\"}"] as $document) {
 		expect(fn () => cacti_yaml_decode($document))
 			->toThrow(InvalidArgumentException::class, 'not in the supported JSON form');
 	}
 });
 
-test('cacti_yaml_decode enforces the size limit before decoding', function () {
+test('cacti_yaml_decode enforces the size limit before decoding', function (): void {
 	expect(cacti_yaml_decode('[1]', 3))->toBe([1]);
 	expect(fn () => cacti_yaml_decode('[10]', 3))->toThrow(InvalidArgumentException::class, 'larger than 3 bytes');
 });
 
-test('cacti_yaml_decode enforces the nesting limit', function () {
+test('cacti_yaml_decode enforces the nesting limit', function (): void {
 	expect(cacti_yaml_decode('[[["x"]]]', CACTI_YAML_MAX_BYTES, 3))->toBe([[['x']]]);
 	expect(fn () => cacti_yaml_decode('[[[["x"]]]]', CACTI_YAML_MAX_BYTES, 3))
 		->toThrow(InvalidArgumentException::class, 'not in the supported JSON form');
 });
 
-test('cacti_yaml_encode and cacti_yaml_decode reject a nesting limit below 1', function () {
+test('cacti_yaml_encode and cacti_yaml_decode reject a nesting limit below 1', function (): void {
 	expect(fn () => cacti_yaml_encode(['a'], 0))->toThrow(InvalidArgumentException::class, 'at least 1')
 		->and(fn () => cacti_yaml_decode('[]', CACTI_YAML_MAX_BYTES, 0))->toThrow(InvalidArgumentException::class, 'at least 1');
 });

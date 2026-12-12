@@ -5,27 +5,27 @@ require_once dirname(__DIR__, 2) . '/Helpers/PhpSource.php';
 
 use Cacti\Tests\Helpers\PhpSource;
 
-test('PHP source contracts tolerate whitespace without changing literal contents', function () {
+test('PHP source contracts tolerate whitespace without changing literal contents', function (): void {
 	$source = "<?php guard(\n\t\$path, /* boundary */\n\t'line\\n literal');";
 
 	expect(PhpSource::position($source, "guard(\$path, 'line\\n literal')"))->toBe(6)
 		->and(PhpSource::position($source, "guard(\$path, 'line literal')"))->toBeFalse();
 });
 
-test('PHP source contracts reject text in comments or quoted strings', function () {
+test('PHP source contracts reject text in comments or quoted strings', function (): void {
 	$source = '<?php /* guard($path); */ $message = \'guard($path);\';';
 
 	expect(PhpSource::count($source, 'guard($path)'))->toBe(0);
 });
 
-test('PHP source contracts retain argument order and original byte offsets', function () {
+test('PHP source contracts retain argument order and original byte offsets', function (): void {
 	$source = "<?php guard(\n\t\$path, \$base);\nguard(\$base, \$path);";
 
 	expect(PhpSource::count($source, 'guard($path, $base)'))->toBe(1)
 		->and(PhpSource::position($source, 'guard($base, $path)'))->toBe(strrpos($source, 'guard'));
 });
 
-test('PHP whitespace normalization preserves literal contents and removes comment-only contracts', function () {
+test('PHP whitespace normalization preserves literal contents and removes comment-only contracts', function (): void {
 	$source = '<?php $value = "one  two\\n";' . "\n" .
 		'/* db_qstr("comment only"); */ db_qstr(' . "\n\t" . '$value' . "\n" . ');';
 	$normalized = \Cacti\Tests\Helpers\PhpSource::normalizeWhitespace($source);
@@ -34,7 +34,7 @@ test('PHP whitespace normalization preserves literal contents and removes commen
 	expect($normalized)->toContain('db_qstr( $value );');
 });
 
-test('function extraction preserves multiline signatures, nested closures, literals and source lines', function () {
+test('function extraction preserves multiline signatures, nested closures, literals and source lines', function (): void {
 	$definition = <<<'SOURCE'
 function &fixture(
     string $value = '} comment-like // text'
@@ -49,13 +49,13 @@ SOURCE;
 	expect(PhpSource::functionDefinition($source, 'fixture'))->toBe(['code' => $definition, 'line' => 3]);
 });
 
-test('function extraction rejects absent or ambiguous definitions', function () {
+test('function extraction rejects absent or ambiguous definitions', function (): void {
 	expect(fn () => PhpSource::functionDefinition('<?php function present() {}', 'absent'))->toThrow(RuntimeException::class)
 		->and(fn () => PhpSource::functionDefinition('<?php namespace A { function same() {} } namespace B { function same() {} }', 'same'))->toThrow(RuntimeException::class)
 		->and(fn () => PhpSource::functionDefinition('<?php function broken( {', 'broken'))->toThrow(ParseError::class);
 });
 
-test('source slices execute unchanged function bodies at their original line numbers', function () {
+test('source slices execute unchanged function bodies at their original line numbers', function (): void {
 	require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 	$path = tempnam(sys_get_temp_dir(), 'cacti-extraction-test-');
 

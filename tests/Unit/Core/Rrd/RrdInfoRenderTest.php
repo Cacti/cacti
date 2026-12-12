@@ -62,7 +62,7 @@ function rrd_info_hostile_array() : array {
 	];
 }
 
-test('rrdtool_info2html escapes every free-text value it renders', function () {
+test('rrdtool_info2html escapes every free-text value it renders', function (): void {
 	$output = rrd_info_render(rrd_info_hostile_array(), ['filename' => true]);
 
 	expect($output)->not->toContain('<img')
@@ -75,7 +75,7 @@ test('rrdtool_info2html escapes every free-text value it renders', function () {
 		->and($output)->toContain('AVERAGE&lt;img');
 });
 
-test('rrdtool_info2html keeps numeric and unknown values readable', function () {
+test('rrdtool_info2html keeps numeric and unknown values readable', function (): void {
 	$info = rrd_info_hostile_array();
 
 	$info['ds'] = [

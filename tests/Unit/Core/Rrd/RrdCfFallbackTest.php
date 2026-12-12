@@ -76,37 +76,37 @@ function cf_fallback_buggy(array $cf_ds_cache, int $data_template_rrd_id, int $p
 // Fixed behavior tests
 // ===========================================================================
 
-describe('CF fallback selection (fixed)', function () {
-	test('preferred CF available: uses it directly', function () {
+describe('CF fallback selection (fixed)', function (): void {
+	test('preferred CF available: uses it directly', function (): void {
 		$cache = ['10:3' => true, '10:1' => true];
 		expect(cf_fallback_fixed($cache, 10, 3, 3))->toBe(3);
 	});
 
-	test('preferred CF missing: falls back to AVERAGE', function () {
+	test('preferred CF missing: falls back to AVERAGE', function (): void {
 		$cache = ['10:1' => true]; // only AVERAGE available
 		expect(cf_fallback_fixed($cache, 10, 3, 3))->toBe(1);
 	});
 
-	test('preferred CF missing, only MAX available: falls back to MAX', function () {
+	test('preferred CF missing, only MAX available: falls back to MAX', function (): void {
 		$cache = ['10:3' => true];
 		expect(cf_fallback_fixed($cache, 10, 1, 1))->toBe(3);
 	});
 
-	test('preferred CF missing, only MIN available: falls back to MIN', function () {
+	test('preferred CF missing, only MIN available: falls back to MIN', function (): void {
 		$cache = ['10:2' => true];
 		expect(cf_fallback_fixed($cache, 10, 3, 3))->toBe(2);
 	});
 
-	test('preferred CF missing, only LAST available: falls back to LAST', function () {
+	test('preferred CF missing, only LAST available: falls back to LAST', function (): void {
 		$cache = ['10:4' => true];
 		expect(cf_fallback_fixed($cache, 10, 1, 1))->toBe(4);
 	});
 
-	test('no CFs available: defaults to AVERAGE (1)', function () {
+	test('no CFs available: defaults to AVERAGE (1)', function (): void {
 		expect(cf_fallback_fixed([], 10, 3, 3))->toBe(1);
 	});
 
-	test('fallback priority: AVERAGE > MAX > MIN > LAST', function () {
+	test('fallback priority: AVERAGE > MAX > MIN > LAST', function (): void {
 		// All available: AVERAGE wins
 		$all = ['10:1' => true, '10:2' => true, '10:3' => true, '10:4' => true];
 		expect(cf_fallback_fixed($all, 10, 99, 99))->toBe(1);
@@ -129,28 +129,28 @@ describe('CF fallback selection (fixed)', function () {
 // Bug demonstration
 // ===========================================================================
 
-describe('Bug demonstration: buggy vs fixed', function () {
-	test('buggy version ignores fallback, always returns cf_reference', function () {
+describe('Bug demonstration: buggy vs fixed', function (): void {
+	test('buggy version ignores fallback, always returns cf_reference', function (): void {
 		$cache = ['10:1' => true]; // AVERAGE available
 		// Preferred CF 3 (MAX) is not available, fallback should give 1 (AVERAGE)
 		$buggy = cf_fallback_buggy($cache, 10, 3, 3);
 		expect($buggy)->toBe(3); // BUG: returns cf_reference instead of fallback
 	});
 
-	test('fixed version correctly falls back', function () {
+	test('fixed version correctly falls back', function (): void {
 		$cache = ['10:1' => true];
 		$fixed = cf_fallback_fixed($cache, 10, 3, 3);
 		expect($fixed)->toBe(1); // Correctly returns AVERAGE
 	});
 
-	test('buggy and fixed produce different results when fallback needed', function () {
+	test('buggy and fixed produce different results when fallback needed', function (): void {
 		$cache = ['10:1' => true];
 		$buggy = cf_fallback_buggy($cache, 10, 3, 3);
 		$fixed = cf_fallback_fixed($cache, 10, 3, 3);
 		expect($buggy)->not->toBe($fixed);
 	});
 
-	test('both agree when preferred CF is available', function () {
+	test('both agree when preferred CF is available', function (): void {
 		$cache = ['10:3' => true];
 		$buggy = cf_fallback_buggy($cache, 10, 3, 3);
 		$fixed = cf_fallback_fixed($cache, 10, 3, 3);
@@ -162,29 +162,29 @@ describe('Bug demonstration: buggy vs fixed', function () {
 // Mutation killers
 // ===========================================================================
 
-describe('CF fallback mutation killers', function () {
-	test('fallback returns different CF than preferred when preferred missing', function () {
+describe('CF fallback mutation killers', function (): void {
+	test('fallback returns different CF than preferred when preferred missing', function (): void {
 		$cache = ['10:1' => true];
 		$r = cf_fallback_fixed($cache, 10, 3, 3);
 		expect($r)->toBe(1);
 		expect($r)->not->toBe(3);
 	});
 
-	test('AVERAGE(1) and MAX(3) are distinct fallback results', function () {
+	test('AVERAGE(1) and MAX(3) are distinct fallback results', function (): void {
 		$avg_only = ['10:1' => true];
 		$max_only = ['10:3' => true];
 		expect(cf_fallback_fixed($avg_only, 10, 99, 99))->toBe(1);
 		expect(cf_fallback_fixed($max_only, 10, 99, 99))->toBe(3);
 	});
 
-	test('deterministic for same inputs', function () {
+	test('deterministic for same inputs', function (): void {
 		$cache = ['10:1' => true, '10:3' => true];
 		$first  = cf_fallback_fixed($cache, 10, 99, 99);
 		$second = cf_fallback_fixed($cache, 10, 99, 99);
 		expect($second)->toBe($first);
 	});
 
-	test('different rrd_ids are independent', function () {
+	test('different rrd_ids are independent', function (): void {
 		$cache = ['10:1' => true, '20:3' => true];
 		expect(cf_fallback_fixed($cache, 10, 99, 99))->toBe(1);
 		expect(cf_fallback_fixed($cache, 20, 99, 99))->toBe(3);
@@ -195,8 +195,8 @@ describe('CF fallback mutation killers', function () {
 // Source verification: bug is fixed
 // ===========================================================================
 
-describe('Source verification: CF overwrite removed', function () {
-	test('no unconditional cf_reference overwrite after fallback chain', function () {
+describe('Source verification: CF overwrite removed', function (): void {
+	test('no unconditional cf_reference overwrite after fallback chain', function (): void {
 		$c = file_get_contents(__DIR__ . '/../../../../lib/rrd.php');
 		$p = strpos($c, 'first we need to check if there is a DEF');
 		$s = substr($c, $p, 1000);

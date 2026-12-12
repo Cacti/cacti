@@ -40,14 +40,14 @@ function vdef_block(string $src): string {
 	return substr($src, $start, $end - $start);
 }
 
-test('the VDEF block builds only uncached VDEFs (!isset)', function () {
+test('the VDEF block builds only uncached VDEFs (!isset)', function (): void {
 	$block = vdef_block(rrd_source());
 
 	expect($block)->toContain('!isset($vdef_cache[$vdef_cache_key])')
 		->and($block)->toContain('$vdef_cache[$vdef_cache_key] = $i');
 });
 
-test('the VDEF cache is not reset inside the item loop', function () {
+test('the VDEF cache is not reset inside the item loop', function (): void {
 	$src = rrd_source();
 
 	// no reset between the loop-local markers (the per-item VDEF block)
@@ -58,7 +58,7 @@ test('the VDEF cache is not reset inside the item loop', function () {
 		->and($m[0][0][1])->toBeLessThan(strpos($src, 'GRAPH ITEMS: CDEF START'));
 });
 
-test('the vdef data source name is only used when cached', function () {
+test('the vdef data source name is only used when cached', function (): void {
 	$src = rrd_source();
 
 	expect(preg_match(
@@ -68,7 +68,7 @@ test('the vdef data source name is only used when cached', function () {
 	))->toBe(1);
 });
 
-test('XPORT emission excludes VDEF-backed items', function () {
+test('XPORT emission excludes VDEF-backed items', function (): void {
 	$src = rrd_source();
 
 	// the AREA/STACK/LINE selector for xport must gate on vdef_id == 0 so a

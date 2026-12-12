@@ -33,14 +33,14 @@ function shouldRejectMap(int $deviceId, int $siteId): bool {
 }
 
 // Fix #4/#5: DMS passthrough — already-decimal values are unchanged
-test('coordinates unchanged when already decimal', function () {
+test('coordinates unchanged when already decimal', function (): void {
 	[$lat, $lng] = convertCoordinates('51.5115172', '-0.0017868');
 
 	expect($lat)->toBe('51.5115172')
 		->and($lng)->toBe('-0.0017868');
 });
 
-test('converts DMS north-east to positive decimal', function () {
+test('converts DMS north-east to positive decimal', function (): void {
 	// 51°30'26"N 0°7'39"E
 	[$lat, $lng] = convertCoordinates("51\xc2\xb030'26\"N", "0\xc2\xb07'39\"E");
 
@@ -48,7 +48,7 @@ test('converts DMS north-east to positive decimal', function () {
 		->and((float) $lng)->toBeGreaterThan(0.0);
 });
 
-test('converts DMS south-west to negative decimal', function () {
+test('converts DMS south-west to negative decimal', function (): void {
 	// 33°52'0"S 151°12'36"W
 	[$lat, $lng] = convertCoordinates("33\xc2\xb052'0\"S", "151\xc2\xb012'36\"W");
 
@@ -56,7 +56,7 @@ test('converts DMS south-west to negative decimal', function () {
 		->and((float) $lng)->toBeLessThan(0.0);
 });
 
-test('DMS north result is positive, south result is negative', function () {
+test('DMS north result is positive, south result is negative', function (): void {
 	[$latN] = convertCoordinates("10\xc2\xb00'0\"N", "0\xc2\xb00'0\"E");
 	[$latS] = convertCoordinates("10\xc2\xb00'0\"S", "0\xc2\xb00'0\"E");
 
@@ -64,7 +64,7 @@ test('DMS north result is positive, south result is negative', function () {
 		->and((float) $latS)->toBeLessThan(0.0);
 });
 
-test('DMS east result is positive, west result is negative', function () {
+test('DMS east result is positive, west result is negative', function (): void {
 	[, $lngE] = convertCoordinates("0\xc2\xb00'0\"N", "10\xc2\xb00'0\"E");
 	[, $lngW] = convertCoordinates("0\xc2\xb00'0\"N", "10\xc2\xb00'0\"W");
 
@@ -73,24 +73,24 @@ test('DMS east result is positive, west result is negative', function () {
 });
 
 // Fix #6: doDeviceMap() guard rejects zero deviceId or zero siteId
-test('guard rejects when deviceId is zero', function () {
+test('guard rejects when deviceId is zero', function (): void {
 	expect(shouldRejectMap(0, 1))->toBeTrue();
 });
 
-test('guard rejects when siteId is zero', function () {
+test('guard rejects when siteId is zero', function (): void {
 	expect(shouldRejectMap(1, 0))->toBeTrue();
 });
 
-test('guard rejects when both are zero', function () {
+test('guard rejects when both are zero', function (): void {
 	expect(shouldRejectMap(0, 0))->toBeTrue();
 });
 
-test('guard passes when both deviceId and siteId are non-zero', function () {
+test('guard passes when both deviceId and siteId are non-zero', function (): void {
 	expect(shouldRejectMap(1, 1))->toBeFalse();
 });
 
 // Fix #3: regex escaping prevents dot from matching any character
-test('regex escaping prevents dot from matching any character', function () {
+test('regex escaping prevents dot from matching any character', function (): void {
 	$input = 'rtr.east';
 	$pattern = '/^' . preg_quote($input, '/') . '$/';
 
@@ -98,7 +98,7 @@ test('regex escaping prevents dot from matching any character', function () {
 		->and(preg_match($pattern, 'rtrXeast'))->toBe(0);
 });
 
-test('regex escaping prevents plus from being treated as quantifier', function () {
+test('regex escaping prevents plus from being treated as quantifier', function (): void {
 	$input = 'foo+bar';
 	$pattern = '/^' . preg_quote($input, '/') . '$/';
 
@@ -106,7 +106,7 @@ test('regex escaping prevents plus from being treated as quantifier', function (
 		->and(preg_match($pattern, 'foobar'))->toBe(0);
 });
 
-test('wildcard conversion escapes special chars then expands percent', function () {
+test('wildcard conversion escapes special chars then expands percent', function (): void {
 	$input = 'rtr-%-pe.1';
 	$parts = explode('%', $input);
 	$pattern = '/^' . implode('.*', array_map(fn($p) => preg_quote($p, '/'), $parts)) . '$/';
@@ -116,14 +116,14 @@ test('wildcard conversion escapes special chars then expands percent', function 
 });
 
 // Fix #7: replaceSites flag controls update vs insert path
-test('replaceSites true with existing data triggers update path', function () {
+test('replaceSites true with existing data triggers update path', function (): void {
 	$siteData = [['id' => 5, 'name' => 'Test']];
 	$replaceSites = true;
 
 	expect($siteData && $replaceSites)->toBeTrue();
 });
 
-test('replaceSites false with existing data skips to insert path', function () {
+test('replaceSites false with existing data skips to insert path', function (): void {
 	$siteData = [['id' => 5, 'name' => 'Test']];
 	$replaceSites = false;
 
@@ -131,7 +131,7 @@ test('replaceSites false with existing data skips to insert path', function () {
 });
 
 // Fix #10: curl_exec returns string|false; false signals failure
-test('curl_exec false is handled as string|false', function () {
+test('curl_exec false is handled as string|false', function (): void {
 	$buffer = false; // simulates curl_exec failure
 
 	expect($buffer)->toBeFalse()

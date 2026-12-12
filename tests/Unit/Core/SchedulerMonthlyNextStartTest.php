@@ -78,14 +78,14 @@ function scheduler_monthly_on_day_schedule(array $overrides = []) : array {
 	], $overrides);
 }
 
-test('a date already past in the requested year resolves to false', function () {
+test('a date already past in the requested year resolves to false', function (): void {
 	$now = strtotime('2026-08-05 12:00:00');
 
 	expect(api_scheduler_calculate_next_start_for_year(scheduler_monthly_schedule(), 2026, $now))
 		->toBeFalse();
 });
 
-test('the year rolls over instead of returning false once every date has passed', function () {
+test('the year rolls over instead of returning false once every date has passed', function (): void {
 	// pre-fix this was the 1970 case: no candidate left, so false reached the
 	// caller and was written as a next_start of 1970-01-01
 	$next = api_scheduler_calculate_next_start(scheduler_monthly_schedule());
@@ -94,14 +94,14 @@ test('the year rolls over instead of returning false once every date has passed'
 		->and($next)->toBeGreaterThan(time());
 });
 
-test('a day-of-month schedule lands on the selected date at the start time', function () {
+test('a day-of-month schedule lands on the selected date at the start time', function (): void {
 	$now  = strtotime('2026-08-05 12:00:00');
 	$next = api_scheduler_calculate_next_start_for_year(scheduler_monthly_schedule(), 2027, $now);
 
 	expect(date('Y-m-d H:i', $next))->toBe('2027-03-15 09:30');
 });
 
-test('day 32 means the last day of the selected month', function () {
+test('day 32 means the last day of the selected month', function (): void {
 	$now  = strtotime('2026-08-05 12:00:00');
 	$next = api_scheduler_calculate_next_start_for_year(
 		scheduler_monthly_schedule(['month' => '2', 'day_of_month' => '32']),
@@ -113,7 +113,7 @@ test('day 32 means the last day of the selected month', function () {
 	expect(date('Y-m-d H:i', $next))->toBe('2028-02-29 09:30');
 });
 
-test('the fourth week of a month resolves instead of failing to parse', function () {
+test('the fourth week of a month resolves instead of failing to parse', function (): void {
 	$now  = strtotime('2026-08-05 12:00:00');
 	$next = api_scheduler_calculate_next_start_for_year(scheduler_monthly_on_day_schedule(), 2027, $now);
 
@@ -121,7 +121,7 @@ test('the fourth week of a month resolves instead of failing to parse', function
 	expect(date('Y-m-d H:i', $next))->toBe('2027-03-24 09:30');
 });
 
-test('each week label picks the matching Wednesday', function () {
+test('each week label picks the matching Wednesday', function (): void {
 	$now = strtotime('2026-08-05 12:00:00');
 
 	$resolved = [];
@@ -145,7 +145,7 @@ test('each week label picks the matching Wednesday', function () {
 	]);
 });
 
-test('a day that no month has is skipped instead of poisoning the candidate list', function () {
+test('a day that no month has is skipped instead of poisoning the candidate list', function (): void {
 	$now = strtotime('2026-08-05 12:00:00');
 
 	// strtotime('March 40 2027') is false, and date() would render that as
@@ -161,7 +161,7 @@ test('a day that no month has is skipped instead of poisoning the candidate list
 	expect(date('Y-m-d H:i', $next))->toBe('2027-03-15 09:30');
 });
 
-test('an out-of-range month falls back to January rather than the previous loop value', function () {
+test('an out-of-range month falls back to January rather than the previous loop value', function (): void {
 	$now = strtotime('2026-08-05 12:00:00');
 
 	// '99' is not a month; before the fix the default branch assigned $Smonth,
@@ -175,7 +175,7 @@ test('an out-of-range month falls back to January rather than the previous loop 
 	expect(date('Y-m', $next))->toBe('2027-01');
 });
 
-test('a manual schedule has no next start', function () {
+test('a manual schedule has no next start', function (): void {
 	$now = strtotime('2026-08-05 12:00:00');
 
 	expect(api_scheduler_calculate_next_start_for_year(

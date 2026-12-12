@@ -13,7 +13,7 @@ declare(strict_types = 1);
 
 require_once CACTI_PATH_LIBRARY . '/rrd.php';
 
-test('fetch output is bounded by the requested end and reports its observed step', function () {
+test('fetch output is bounded by the requested end and reports its observed step', function (): void {
 	$output = " traffic_in traffic_out\n" .
 		"1700000400: 1.0 2.0\n" .
 		"1700000700: 3.0 4.0\n" .
@@ -33,7 +33,7 @@ test('fetch output is bounded by the requested end and reports its observed step
 		->and($fetch['values'][0])->not->toHaveKey(1700001300);
 });
 
-test('fetch output handles unknown, malformed, sparse, and empty rows safely', function () {
+test('fetch output handles unknown, malformed, sparse, and empty rows safely', function (): void {
 	$output = "value\n" .
 		"not-a-time: 9\n" .
 		"1700000400: NaN\n" .
@@ -53,7 +53,7 @@ test('fetch output handles unknown, malformed, sparse, and empty rows safely', f
 		->and($empty)->toBe([]);
 });
 
-test('a single in-window row derives its observed step from the excluded trailing row', function () {
+test('a single in-window row derives its observed step from the excluded trailing row', function (): void {
 	$fetch = rrdtool_parse_fetch_output("value\n1700000400: 1\n1700000700: 2\n", 1700000400);
 
 	expect($fetch['timestamp'])->toBe([

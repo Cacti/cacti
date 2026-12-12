@@ -26,7 +26,7 @@
 
 $root = dirname(__DIR__, 4);
 
-test('lib/boost.php declares the shared boost_flush_output_batch helper', function () use ($root) {
+test('lib/boost.php declares the shared boost_flush_output_batch helper', function () use ($root): void {
 	$src = file_get_contents($root . '/lib/boost.php');
 	expect($src)->not->toBeFalse();
 
@@ -39,7 +39,7 @@ test('lib/boost.php declares the shared boost_flush_output_batch helper', functi
 	expect($src)->not->toMatch('/INSERT\s+INTO\s+poller_output_boost[^;]*ON\s+DUPLICATE\s+KEY\s+UPDATE/is');
 });
 
-test('boost_poller_on_demand no longer stages poller output inline', function () use ($root) {
+test('boost_poller_on_demand no longer stages poller output inline', function () use ($root): void {
 	$src = file_get_contents($root . '/lib/boost.php');
 
 	$func_pos = strpos($src, 'function boost_poller_on_demand(');
@@ -57,7 +57,7 @@ test('boost_poller_on_demand no longer stages poller output inline', function ()
 		->and($func_body)->not->toContain("SHOW VARIABLES LIKE 'max_allowed_packet'");
 });
 
-test('all three cmd.php call sites use boost_flush_output_batch, none hand-roll the insert', function () use ($root) {
+test('all three cmd.php call sites use boost_flush_output_batch, none hand-roll the insert', function () use ($root): void {
 	$src = file_get_contents($root . '/cmd.php');
 	expect($src)->not->toBeFalse();
 
@@ -69,7 +69,7 @@ test('all three cmd.php call sites use boost_flush_output_batch, none hand-roll 
 	expect($src)->not->toMatch('/db_execute\(\s*[\'"]INSERT IGNORE INTO poller_output_boost/');
 });
 
-test('cmd.php requires lib/boost.php so boost_flush_output_batch is available', function () use ($root) {
+test('cmd.php requires lib/boost.php so boost_flush_output_batch is available', function () use ($root): void {
 	$src = file_get_contents($root . '/cmd.php');
 	expect($src)->toContain("require_once(CACTI_PATH_LIBRARY . '/boost.php');");
 });

@@ -46,7 +46,7 @@ if (preg_match('/function variable_nth_percentile\(.*?^}\R/ms', $source, $matche
 
 eval('namespace PercentileResolutionBehaviorTest;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
 
-beforeEach(function () use (&$savedGlobals) {
+beforeEach(function () use (&$savedGlobals): void {
 	foreach (['graph_item_types', 'percentile_fetch_requests'] as $name) {
 		$savedGlobals[$name] = [
 			'exists' => array_key_exists($name, $GLOBALS),
@@ -58,7 +58,7 @@ beforeEach(function () use (&$savedGlobals) {
 	$GLOBALS['percentile_fetch_requests'] = [];
 });
 
-afterEach(function () use (&$savedGlobals) {
+afterEach(function () use (&$savedGlobals): void {
 	foreach ($savedGlobals as $name => $saved) {
 		if ($saved['exists']) {
 			$GLOBALS[$name] = $saved['value'];
@@ -70,7 +70,7 @@ afterEach(function () use (&$savedGlobals) {
 	$savedGlobals = [];
 });
 
-test('every percentile mode forwards the graph RRA resolution', function (string $type, bool $peak) {
+test('every percentile mode forwards the graph RRA resolution', function (string $type, bool $peak): void {
 	$match = ['token', 95, 'bytes', 0, $type, 2];
 	$graph = ['base_value' => 1000];
 	$item  = [
@@ -106,7 +106,7 @@ test('every percentile mode forwards the graph RRA resolution', function (string
 	['aggregate_current_peak', true],
 ]);
 
-test('invalid and empty percentile tokens fail without fetching', function () {
+test('invalid and empty percentile tokens fail without fetching', function (): void {
 	$graph = ['base_value' => 1000];
 	$item  = [];
 	$items = [];

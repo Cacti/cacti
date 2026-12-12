@@ -22,7 +22,7 @@
 
 require_once dirname(__DIR__, 3) . '/lib/functions.php';
 
-test('a hash is a 32 character lowercase hex string derived from spl_object_id', function () {
+test('a hash is a 32 character lowercase hex string derived from spl_object_id', function (): void {
 	$object = new stdClass();
 
 	$hash = cacti_object_hash($object);
@@ -33,20 +33,20 @@ test('a hash is a 32 character lowercase hex string derived from spl_object_id',
 		->and($hash)->toBe(sprintf('%016x0000000000000000', spl_object_id($object)));
 });
 
-test('the same object always hashes to the same value', function () {
+test('the same object always hashes to the same value', function (): void {
 	$object = new stdClass();
 
 	expect(cacti_object_hash($object))->toBe(cacti_object_hash($object));
 });
 
-test('two distinct live objects hash to different values', function () {
+test('two distinct live objects hash to different values', function (): void {
 	$first  = new stdClass();
 	$second = new stdClass();
 
 	expect(cacti_object_hash($first))->not->toBe(cacti_object_hash($second));
 });
 
-test('non-object arguments return false', function () {
+test('non-object arguments return false', function (): void {
 	expect(cacti_object_hash('a string'))->toBeFalse()
 		->and(cacti_object_hash(42))->toBeFalse()
 		->and(cacti_object_hash(3.14))->toBeFalse()
