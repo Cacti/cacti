@@ -48,6 +48,18 @@ test('format_permissions prints every grant of the nested db_get_permissions() s
 		->and(substr_count($lines[2], 'Yes') + substr_count($lines[2], 'No'))->toBe(1);
 });
 
+test('format_permissions keeps each permission under its own database', function () {
+	$blocks = array_values(array_filter(preg_split('/^ (?:cacti|mysql)$/m', format_permissions([
+		'cacti' => ['SELECT' => true],
+		'mysql' => ['DELETE' => false],
+	])), 'trim'));
+
+	// the heading lines delimit one block per database
+	expect($blocks)->toHaveCount(2)
+		->and($blocks[0])->toContain('SELECT')->not->toContain('DELETE')
+		->and($blocks[1])->toContain('DELETE')->not->toContain('SELECT');
+});
+
 test('format_permissions prints nothing for an empty permission set', function () {
 	expect(format_permissions([]))->toBe('');
 });
