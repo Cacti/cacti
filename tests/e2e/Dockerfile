@@ -11,7 +11,7 @@
 # | http://www.cacti.net/                                                   |
 # +-------------------------------------------------------------------------+
 
-FROM php:8.3-apache@sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd AS runtime
+FROM php:8.6-apache@sha256:17e914da4f48db2a395f3a9e69206cd311b2d8dfdebc802477a31a69a246ecff AS runtime
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -96,7 +96,7 @@ COPY build/ build/
 RUN npm ci
 
 # Cache the extension independently of source changes.
-FROM php:8.3-apache@sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd AS profiler-extension
+FROM php:8.6-apache@sha256:17e914da4f48db2a395f3a9e69206cd311b2d8dfdebc802477a31a69a246ecff AS profiler-extension
 RUN pecl install xdebug-3.5.3 \
 	&& docker-php-ext-enable xdebug
 
