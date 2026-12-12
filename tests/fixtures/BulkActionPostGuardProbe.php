@@ -65,6 +65,9 @@ function is_reports_admin() {
 function db_table_exists($table) {
 	return false;
 }
+function reports_reportit_available() {
+	return false;
+}
 class HandlerReached extends RuntimeException {
 }
 function sanitize_unserialize_selected_items($items) : never {
