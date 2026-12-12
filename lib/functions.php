@@ -1980,11 +1980,11 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 			}
 
 			if ($log_type == 'err' && read_config_option('log_perror')) {
-				syslog(LOG_CRIT, ($environ !== '' ? $environ . ': ' : '') . $string);
+				syslog(LOG_CRIT, ($environ !== '' ? $environ . ': ' : '') . clean_up_lines($string));
 			} elseif ($log_type == 'warn' && read_config_option('log_pwarn')) {
-				syslog(LOG_WARNING, ($environ !== '' ? $environ . ': ' : '') . $string);
+				syslog(LOG_WARNING, ($environ !== '' ? $environ . ': ' : '') . clean_up_lines($string));
 			} elseif (($log_type == 'stat' || $log_type == 'note') && read_config_option('log_pstats')) {
-				syslog(LOG_INFO, ($environ !== '' ? $environ . ': ' : '') . $string);
+				syslog(LOG_INFO, ($environ !== '' ? $environ . ': ' : '') . clean_up_lines($string));
 			}
 
 			closelog();
