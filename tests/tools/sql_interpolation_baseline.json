@@ -29,6 +29,7 @@
     "lib/html_form.php": 2,
     "lib/html_reports.php": 4,
     "lib/import.php": 2,
+    "lib/log_retention.php": 1,
     "lib/mib_cache.php": 1,
     "lib/package.php": 1,
     "lib/plugins.php": 1,

@@ -1,0 +1,131 @@
+name: Rate Limiter Coverage
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/rate-limiter-coverage.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'cacti.sql'
+      - 'install/upgrades/1_3_0.php'
+      - 'lib/RateLimiter/**'
+      - 'tests/phpunit-rate-limiter.xml'
+      - 'tests/Unit/RateLimiter/**'
+      - 'tests/Behaviour/RateLimiter/**'
+      - 'tests/Helpers/RateLimiter/**'
+      - 'tests/integration/RateLimiterDatabaseStorageTest.php'
+      - 'tests/integration/fixtures/rate_limiter_worker.php'
+      - 'tests/fixtures/LoginThrottleProbe.php'
+      - 'tests/integration/LoginThrottleDatabaseTest.php'
+      - 'lib/auth.php'
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/rate-limiter-coverage.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'cacti.sql'
+      - 'install/upgrades/1_3_0.php'
+      - 'lib/RateLimiter/**'
+      - 'tests/phpunit-rate-limiter.xml'
+      - 'tests/Unit/RateLimiter/**'
+      - 'tests/Behaviour/RateLimiter/**'
+      - 'tests/Helpers/RateLimiter/**'
+      - 'tests/integration/RateLimiterDatabaseStorageTest.php'
+      - 'tests/integration/fixtures/rate_limiter_worker.php'
+      - 'tests/fixtures/LoginThrottleProbe.php'
+      - 'tests/integration/LoginThrottleDatabaseTest.php'
+      - 'lib/auth.php'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rate-limiter-coverage-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+
+jobs:
+  coverage:
+    name: Rate limiter 100% coverage and mutation score
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+
+    services:
+      mariadb:
+        # Copied by ci-images.yml; services pull before any step can set a mirror.
+        image: ghcr.io/cacti/ci-images/mariadb:11.4@sha256:611a2fcc5fa7c6ceb8644c6f74b25ede004ff6c3a6b38c8f8c23d3bbf6c26430
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: cacti_ratelimit_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      CACTI_RATELIMIT_DB_HOST: 127.0.0.1
+      CACTI_RATELIMIT_DB_PORT: '3306'
+      CACTI_RATELIMIT_DB_NAME: cacti_ratelimit_test
+      CACTI_RATELIMIT_DB_USER: root
+      CACTI_RATELIMIT_DB_PASS: root
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP 8.3 dependencies
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.3'
+          coverage: xdebug
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          # A mutant that breaks a retry bound recurses without end. With no
+          # memory limit it exhausts the runner, which is then shut down;
+          # with one it fails as a fatal error and counts as killed.
+          ini-values: memory_limit=1G
+          dependency-mode: locked-rate-limiter-coverage
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Enforce line coverage
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration=tests/phpunit-rate-limiter.xml \
+            --fail-on-skipped \
+            --coverage \
+            --coverage-text \
+            --min=100
+
+      - name: Enforce mutation score
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          # Run serially: the integration suites share the service database,
+          # and parallel mutant runs stalled on it until the job timed out.
+          include/vendor/bin/pest \
+            --configuration="$GITHUB_WORKSPACE/tests/phpunit-rate-limiter.xml" \
+            --mutate \
+            --everything \
+            --covered-only \
+            --min=100

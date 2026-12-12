@@ -464,7 +464,7 @@ class MibCache {
 			[$filter]);
 	}
 
-	private function exists() : bool {
+	private function exists() : string|false {
 		$oid_entry = $this->cache__tables[$this->active_mib][$this->active_table] . '.1';
 
 		// check if entry exists

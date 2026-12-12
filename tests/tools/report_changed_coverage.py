@@ -226,14 +226,19 @@ def main():
         instrumented = False
         if file.suffix == '.php':
             evidence = php.get(str(file.resolve()), {})
-            instrumented = bool(evidence)
+            # The analyser that wrote the Clover report lists every file it
+            # parsed, so a file it lists without statements (an interface, an
+            # empty exception class) is measured even though no line has a hit.
+            instrumented = bool(evidence) or str(file.resolve()) in analysed
             executable = {n for n in added if n in evidence and evidence[n] != -2}
             strings = php_string_lines(source)
             # Source slices may instrument only one function in an entry point.
             # Missing statements elsewhere in that same file must fail closed.
             # An analysed file already lists its executable lines, so a missing
-            # line there is a continuation or declaration, not a gap.
-            unlisted = set() if str(file.resolve()) in analysed else added
+            # line there is a continuation or declaration, not a gap. A listed
+            # file with no evidence at all still gets the check below, so a
+            # stale Clover report cannot wave through statements added since.
+            unlisted = set() if evidence and str(file.resolve()) in analysed else added
             for number in unlisted:
                 # strict_types is a compile-time directive with no Xdebug opcode.
                 # Match the whole line so a following runtime statement still counts.

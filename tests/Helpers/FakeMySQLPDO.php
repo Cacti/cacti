@@ -60,6 +60,9 @@ class FakeMySQLPDO extends PDO {
 			return 'SELECT 1' . str_repeat(', ?', substr_count($trim, '?'));
 		}
 
+		// FLOOR(RAND() * n), as reset_user_perms() uses it, is a random integer below n.
+		$trim = preg_replace('/FLOOR\(\s*RAND\(\)\s*\*\s*(\d+)\s*\)/i', '(ABS(RANDOM()) % $1)', $trim);
+
 		// SHOW TABLES LIKE '...'
 		if (preg_match('/^SHOW\s+TABLES\s+LIKE\s+(.+)$/is', $trim, $m)) {
 			return "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE " . trim($m[1], '; ');
