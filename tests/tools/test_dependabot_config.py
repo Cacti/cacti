@@ -103,6 +103,46 @@ class DependabotConfigTest(unittest.TestCase):
         self.assertEqual(update['directory'], '/')
         self.assertEqual(rule.get('versions'), ['>= 8.0.0'])
 
+    def test_develop_images_stay_on_their_chosen_lines(self) -> None:
+        # Unattended jumps to PHP 8.6, Node 25 (EOL), a rolling MariaDB and
+        # the openldap 2.x rewrite each broke or destabilised a test stack.
+        expected = {
+            ('docker', 'php'): {
+                'version-update:semver-minor',
+                MAJOR_UPDATE,
+            },
+            ('docker', 'node'): {MAJOR_UPDATE},
+            ('docker-compose', 'mariadb'): {MAJOR_UPDATE},
+            ('docker-compose', 'osixia/openldap'): {MAJOR_UPDATE},
+        }
+        rules = {
+            (update['package-ecosystem'], rule['dependency-name']): set(
+                rule.get('update-types', [])
+            )
+            for update in self.updates
+            if 'target-branch' not in update
+            for rule in update.get('ignore', [])
+        }
+
+        for key, update_types in expected.items():
+            with self.subTest(rule=key):
+                self.assertEqual(rules.get(key), update_types)
+
+    def test_1_2_x_images_keep_their_php_line(self) -> None:
+        php_rules = [
+            rule
+            for update in self.updates
+            if update.get('target-branch') == '1.2.x'
+            and update['package-ecosystem'] == 'docker'
+            for rule in update.get('ignore', [])
+            if rule.get('dependency-name') == 'php'
+        ]
+
+        self.assertEqual(
+            [set(rule['update-types']) for rule in php_rules],
+            [{'version-update:semver-minor'}],
+        )
+
     def test_github_actions_cooldown_uses_supported_keys(self) -> None:
         # Dependabot rejects semver-*-days for github-actions and then
         # reports the whole configuration as invalid.
