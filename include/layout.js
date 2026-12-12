@@ -920,6 +920,12 @@ function applyTimespanFilterChange() {
 function cactiReturnTo(href) {
 	if (typeof href !== 'string' || href.trim() == '') {
 		href = document.referrer;
+
+		// document.referrer is whatever page linked into Cacti, possibly another
+		// site; only return to it when it is on this origin.
+		if (!cactiIsSameOrigin(href)) {
+			href = urlPath + 'index.php';
+		}
 	}
 
 	loadUrl({ url: href, force: true });
@@ -1425,7 +1431,8 @@ function checkPasswordFinalize(options, data) {
 		data = passwordValid;
 	}
 
-	$('#pass').replaceWith('<div id="pass" style="float:left" class="fa ' + className + '" title="' + data + '"></div>');
+	// data is the server response; build the node so it stays an attribute value
+	$('#pass').replaceWith($('<div>', {id: 'pass', style: 'float:left', 'class': 'fa ' + className, title: cactiHtmlToText(data)}));
 	$('#password').tooltip();
 	checkPasswordConfirm();
 }
@@ -2847,6 +2854,37 @@ function loadPageNoHeader(href, scroll, force) {
 	});
 }
 
+/**
+ * cactiIsSameOrigin - Returns true when href resolves to the origin of the
+ * current page.
+ *
+ * @param href - an absolute or page-relative URL
+ */
+function cactiIsSameOrigin(href) {
+	try {
+		return new URL(href, window.location.href).origin === window.location.origin;
+	} catch (error) {
+		return false;
+	}
+}
+
+/**
+ * cactiHtmlToText - Returns the visible text of an HTML string. The string is
+ * parsed into an inert document, so no script or handler in it runs, and
+ * script and style elements are dropped so their source is not shown.
+ *
+ * @param html - the markup to convert
+ */
+function cactiHtmlToText(html) {
+	var body = new DOMParser().parseFromString(String(html), 'text/html').body;
+
+	body.querySelectorAll('script, style').forEach(function (node) {
+		node.remove();
+	});
+
+	return body.textContent;
+}
+
 function cactiPreparePostRequest(href, postData) {
 	var target = new URL(href, window.location.href);
 
@@ -3015,6 +3053,13 @@ function cactiIsPostActionUrl(href) {
 }
 
 function loadUrl(options) {
+	// Page loads replace #main with the response, so never request another
+	// origin. Refuse before anything else so a refused load changes nothing.
+	if (!cactiIsSameOrigin(options && typeof options.url == 'string' ? options.url : '')) {
+		console.warn('loadUrl: refusing a URL on another origin');
+		return false;
+	}
+
 	setCactiTabCookie();
 
 	clearAllTimeouts();
@@ -3094,6 +3139,13 @@ function loadUrl(options) {
 }
 
 function postUrl(options, data) {
+	// Callers put the CSRF token in data, so it must only go to this origin.
+	// Refuse before anything else so a refused post changes nothing.
+	if (!cactiIsSameOrigin(options && typeof options.url == 'string' ? options.url : '')) {
+		console.warn('postUrl: refusing a URL on another origin');
+		return $.Deferred().reject().promise();
+	}
+
 	setCactiTabCookie();
 
 	statePushed = false;
@@ -3105,6 +3157,7 @@ function postUrl(options, data) {
 	}
 
 	options = sanitizeAjaxOptions(options);
+
 	if (options.funcStart != '') {
 		window[options.funcStart](options);
 	}
@@ -3372,13 +3425,20 @@ function getPresentHTTPErrorOrRedirect(data, url) {
 				errorText = dataText;
 			}
 
-			var returnStr = '<div id="httperror" style="display:none">' +
-				'<h4>' + errorOnPage + '</h4><hr>' +
-				'<div style="padding-bottom: 5px;"><div style="display:table-cell;width:75px"><b>' + errorNumberPrefix + '</b></div> ' +
-				'<div style="display:table-cell"> ' + errorStr + ' ' + errorSub + '</div></div>' +
-				'<div><div style="display:table-cell;width:75px"><b>' + errorReasonPrefix + '</b></div> ' +
-				'<div style="display:table-cell"> ' + errorText + '</div></div>' +
-				'</div></div>';
+			// The response body is not trusted markup: show it as text only. The
+			// labels are HTML-escaped translations, so they keep .html().
+			var returnObj = $('<div>', {id: 'httperror', style: 'display:none'})
+				.append($('<h4>').html(errorOnPage), $('<hr>'))
+				.append($('<div>', {style: 'padding-bottom: 5px;'}).append(
+					$('<div>', {style: 'display:table-cell;width:75px'}).append($('<b>').html(errorNumberPrefix)),
+					' ',
+					$('<div>', {style: 'display:table-cell'}).text(' ' + errorStr + ' ' + cactiHtmlToText(errorSub))
+				))
+				.append($('<div>').append(
+					$('<div>', {style: 'display:table-cell;width:75px'}).append($('<b>').html(errorReasonPrefix)),
+					' ',
+					$('<div>', {style: 'display:table-cell'}).text(' ' + cactiHtmlToText(errorText))
+				));
 
 			var messageWidth = $(window).width();
 			if (messageWidth > 400) {
@@ -3388,7 +3448,7 @@ function getPresentHTTPErrorOrRedirect(data, url) {
 			}
 
 			$('#httperror').remove();
-			$('body').append(returnStr);
+			$('body').append(returnObj);
 			$('#httperror').dialog({
 				resizable: false,
 				height: 'auto',
