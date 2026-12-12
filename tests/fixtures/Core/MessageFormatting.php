@@ -130,7 +130,7 @@ $variables = [
 	'net'                 => 'Lab & Office', 'purgefile' => '/logs/old & new.log', 'logfile' => '/logs/primary.log',
 	'info'                => ['name' => 'Edge & Core'], 'item' => ['field' => 'Rack & Unit'], 'tree_item' => ['field' => 'Building & Floor'],
 	'snmp_query'          => ['id' => 5, 'name' => 'Cards & Ports'], 'data_template_field' => ['dtr_id' => 7, 'data_source_name' => 'Bytes & Packets'],
-	'save'                => ['id' => 8, 'hostname' => 'edge.example', 'name' => 'Lab & QA', 'graph_name_regexp' => 'A & B'],
+	'save'                => ['id' => 8, 'hostname' => 'edge.example', 'dbhost' => 'db.edge.example', 'name' => 'Lab & QA', 'graph_name_regexp' => 'A & B'],
 	'ds'                  => ['data_source_name' => 'CPU & IO'], 'repo' => ['name' => 'Repo & Mirror'], 'report' => ['name' => 'Traffic & Alerts'],
 	'plugin'              => 'test_plugin', 'function' => 'plugin_test_version', 'plugin_name' => 'Table & Chart', 'display_action' => 'Enable',
 	'required'            => 'monitor', 'xmlfile' => 'sample.xml', 'package_name' => 'Test & QA', 'filename' => 'package.manifest',

@@ -337,7 +337,7 @@ function pages() : void {
 		]
 	];
 
-	html_header_sort_checkbox($display_text, grv('sort_column'), grv('sort_direction'));
+	html_header_sort_checkbox($display_text, grv('sort_column'), grv('sort_direction'), false);
 
 	$i = 0;
 

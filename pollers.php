@@ -403,7 +403,7 @@ function form_save() : void {
 			if (poller_check_duplicate_poller_id($save['id'], $save['dbhost'], 'dbhost')) {
 				raise_message('dupe_dbhost',
 					__('You have already used this database hostname \'%s\'.  Please enter a non-duplicate database hostname.',
-						$save['hostname']),
+						$save['dbhost']),
 					MESSAGE_LEVEL_ERROR);
 				$error = true;
 			}
@@ -434,10 +434,9 @@ function poller_check_duplicate_poller_id(int $poller_id, string $hostname, stri
 	if (is_ipaddress($hostname)) {
 		$address = @gethostbyaddr($hostname);
 
-		if ($address != $hostname) {
+		// a failed reverse lookup returns false, which is not a name to match
+		if ($address !== false && $address != $hostname) {
 			$ip_hostnames[$address] = $address;
-		} else {
-			$ip_addresses[$address] = $address;
 		}
 
 		$ip_addresses[$hostname] = $hostname;
@@ -467,7 +466,7 @@ function poller_check_duplicate_poller_id(int $poller_id, string $hostname, stri
 			}
 		}
 	} else {
-		$ip_hostname[$hostname] = $hostname;
+		$ip_hostnames[$hostname] = $hostname;
 
 		$address = @gethostbyname($hostname);
 
@@ -476,36 +475,26 @@ function poller_check_duplicate_poller_id(int $poller_id, string $hostname, stri
 		}
 	}
 
-	$sql_where1 = '';
+	// $column is one of the literal column names passed by form_save(),
+	// every looked up name or address is bound
+	$sql_where  = [];
+	$sql_params = [$poller_id];
 
 	if (cacti_sizeof($ip_addresses)) {
-		$sql_where1 = "$column IN ('" . implode("','", $ip_addresses) . "')";
+		$sql_where[] = "$column IN (" . implode(', ', array_fill(0, cacti_sizeof($ip_addresses), '?')) . ')';
+		$sql_params  = array_merge($sql_params, array_values($ip_addresses));
 	}
 
-	$sql_where2 = '';
-
-	if (cacti_sizeof($ip_hostnames)) {
-		foreach ($ip_hostnames as $host) {
-			$parts = explode('.', $host);
-			$sql_where2 .= ($sql_where2 !== '' ? ' OR ' : ' (') .
-				"($column = " . db_qstr($parts[0]) .
-				" OR $column = " . db_qstr($host) . ')';
-		}
-		$sql_where2 .= ')';
+	foreach ($ip_hostnames as $host) {
+		$parts        = explode('.', (string) $host);
+		$sql_where[]  = "($column = ? OR $column = ?)";
+		$sql_params[] = $parts[0];
+		$sql_params[] = $host;
 	}
 
-	if ($sql_where1 !== '' || $sql_where2 !== '') {
-		$sql_where = ' AND (' . $sql_where1 . ($sql_where1 !== '' && $sql_where2 !== '' ? ' OR ' : '') . $sql_where2 . ')';
-	} else {
-		$sql_where = '';
-	}
+	$sql = 'SELECT id FROM poller WHERE id != ?' . (cacti_sizeof($sql_where) ? ' AND (' . implode(' OR ', $sql_where) . ')' : '');
 
-	$duplicate = db_fetch_cell_prepared("SELECT id
-		FROM poller
-		WHERE id != ?
-		$sql_where",
-		[$poller_id]
-	);
+	$duplicate = db_fetch_cell_prepared($sql, $sql_params);
 
 	if (empty($duplicate)) {
 		return false;
@@ -522,7 +511,7 @@ function poller_host_duplicate(int $poller_id, string $host) : mixed {
 			FROM poller
 			WHERE dbhost LIKE ?
 			AND id != ?',
-			[$host . '%', $poller_id]);
+			[db_like_escape($host) . '%', $poller_id]);
 	}
 }
 

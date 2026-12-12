@@ -1569,10 +1569,11 @@ function show_tech_summary() : void {
 		$max_local_connections = db_get_global_variable('max_connections');
 	}
 
-	$total_dc_threads = db_fetch_cell("SELECT
-		SUM((processes * threads) + (processes * $script_servers)) AS threads
+	$total_dc_threads = db_fetch_cell_prepared("SELECT
+		SUM((processes * threads) + (processes * ?)) AS threads
 		FROM poller
-		WHERE disabled = ''");
+		WHERE disabled = ''",
+		[$script_servers]);
 
 	$recommend_mc = $total_dc_threads + 100;
 
