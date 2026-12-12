@@ -273,7 +273,7 @@ function do_rrdcheck(int $thread_id = 1) : void {
 				}
 
 				$cacti_ds = rrdtool_function_info_from_ds($local_data_id);
-				$cacti_ds = isset($cacti_ds['ds']) ? $cacti_ds['ds'] : [];
+				$cacti_ds = $cacti_ds['ds'] ?? [];
 
 				foreach (rrdcheck_ds_findings($data_sources, $rrd_info, $cacti_ds, $file) as $finding) {
 					$suffix = $finding['spec'] !== '' ? '  ' . rrdcheck_tune_rrdfile($file, $finding['spec'], $local_data_id, $use_proxy, $pipes) . '.' : '';
@@ -1022,7 +1022,7 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
 		$broken = true;
 	}
 
-	if ($stdout != '') {
+	if ($stdout !== '') {
 		return $stdout;
 	}
 

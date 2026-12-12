@@ -488,9 +488,7 @@ class Installer implements JsonSerializable {
 	 * @param mixed  $text    Descriptive text of the error
 	 */
 	public function addError(int $step, string $section, string $item, mixed $text = false) : void {
-		if (!isset($this->errors[$section])) {
-			$this->errors[$section] = [];
-		}
+		$this->errors[$section] ??= [];
 
 		if ($text === false) {
 			$this->errors[$section][] = $item;
@@ -531,7 +529,7 @@ class Installer implements JsonSerializable {
 	private function sanitizeRRDVersion(string $param_rrdver = '', string $default_version = '') : string {
 		$rrdver = $default_version;
 
-		if ($param_rrdver != '') {
+		if ($param_rrdver !== '') {
 			log_install_debug('rrdversion', 'sanitizeRRDVersion() - Checking for version string');
 
 			if (preg_match("/(?:version|v)*\s*((?:[0-9]+\.?)+)/i", $param_rrdver, $matches)) {

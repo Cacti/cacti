@@ -2233,13 +2233,11 @@ function boost_get_stream_rrd_metadata(array $local_data_ids) : array|false {
 	foreach ($rows as $row) {
 		$local_data_id = (int) $row['local_data_id'];
 
-		if (!isset($build[$local_data_id])) {
-			$build[$local_data_id] = [
-				'path'   => (string) $row['data_source_path'],
-				'names'  => [],
-				'unused' => []
-			];
-		}
+		$build[$local_data_id] ??= [
+			'path'   => (string) $row['data_source_path'],
+			'names'  => [],
+			'unused' => []
+		];
 
 		if ((int) $row['unused'] === 1) {
 			$build[$local_data_id]['unused'][$row['data_source_name']] = $row['data_source_name'];
@@ -2574,6 +2572,10 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 			boost_debug("update $rrd_path --skip-past-updates --template $rrd_update_template $rrd_update_values");
 
 			$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
+
+			if ($result === false && rrdtool_add_missing_ds($local_data_id, $rrd_path, $rrd_update_template, 'BOOST')) {
+				$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
+			}
 		} else {
 			boost_debug("update $rrd_path --skip-past-updates $rrd_update_values");
 

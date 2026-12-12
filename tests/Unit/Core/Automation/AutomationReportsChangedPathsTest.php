@@ -116,6 +116,29 @@ describe('api_scheduler_is_time_to_start()', function () {
 		});
 	});
 
+	it('does not start, or write next_start for, a schedule that has no start time (#9386)', function () use ($schema) {
+		automation_changed_paths_database($schema, function (PDO $conn) {
+			foreach (['0000-00-00 00:00:00', '0000-00-00', '0000-00-00 00:00', '', ' 0000-00-00 '] as $start) {
+				foreach ([SCHEDULE_DAILY, SCHEDULE_WEEKLY, SCHEDULE_HOURLY] as $type) {
+					$schedule = ['id' => 1, 'sched_type' => $type, 'recur_every' => 1, 'day_of_week' => '2', 'start_at' => $start, 'next_start' => '0000-00-00 00:00:00'];
+
+					expect(api_scheduler_is_time_to_start($schedule))->toBeFalse();
+				}
+			}
+
+			expect((string) $conn->query('SELECT next_start FROM automation_networks WHERE id = 1')->fetchColumn())->toBe('');
+		});
+	});
+
+	it('still starts a schedule with a real past start time (#9386)', function () use ($schema) {
+		automation_changed_paths_database($schema, function (PDO $conn) {
+			$schedule = ['id' => 1, 'sched_type' => SCHEDULE_DAILY, 'recur_every' => 1, 'start_at' => date('Y-m-d H:i:s', time() - 10 * 86400), 'next_start' => '0000-00-00 00:00:00'];
+
+			expect(api_scheduler_is_time_to_start($schedule))->toBeTrue();
+			expect((string) $conn->query('SELECT next_start FROM automation_networks WHERE id = 1')->fetchColumn())->not->toBe('');
+		});
+	});
+
 	it('refuses a weekly schedule without a valid day of the week', function () use ($schema) {
 		automation_changed_paths_database($schema, function () {
 			$schedule = ['id' => 1, 'sched_type' => SCHEDULE_WEEKLY, 'recur_every' => 0, 'day_of_week' => '0,8,', 'start_at' => date('Y-m-d H:i:s', time() - 86400), 'next_start' => '0000-00-00 00:00:00'];
