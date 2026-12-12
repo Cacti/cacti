@@ -1,6 +1,8 @@
 <?php
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
+require_once __DIR__ . '/PhpSource.php';
+
 /**
  * Open a slice namespace on one line. Production code runs in the global
  * namespace, so import the global classes a slice names unqualified; without
