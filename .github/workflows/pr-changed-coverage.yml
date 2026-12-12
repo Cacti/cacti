@@ -16,6 +16,8 @@ on:
       - 'lib/Installer/**'
       - 'lib/poller.php'
       - 'phpunit-installer-components.xml'
+      - 'lib/html_reports.php'
+      - 'lib/reports.php'
       - 'include/layout.js'
       - 'include/css/graph_drilldown.css'
       - 'include/themes/**/main.css'

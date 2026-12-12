@@ -147,3 +147,49 @@ updates:
       # plugin-harness pins platform.php to 8.2.0; Pest 4+ requires PHP 8.3+.
       - dependency-name: "pestphp/*"
         versions: [">= 4.0.0"]
+
+  # Images are pinned as tag@digest; these entries move both together.
+  - package-ecosystem: docker
+    directories: [/docker, /tests/e2e, /tests/fixtures/snmp-coverage, /tests/snmpv3]
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 5
+    cooldown: {default-days: 7}
+    groups:
+      docker: {patterns: ["*"], update-types: [minor, patch]}
+    labels: [dependencies, docker]
+    commit-message: {prefix: deps, include: scope}
+  - package-ecosystem: docker
+    directories: [/tests/e2e, /tests/e2e/discovery, /tests/e2e/docker]
+    target-branch: 1.2.x
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 5
+    cooldown: {default-days: 7}
+    groups:
+      docker-1-2-x: {patterns: ["*"], update-types: [minor, patch]}
+    labels: [dependencies, docker, 1.2.x]
+    commit-message: {prefix: deps, include: scope}
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker-compose
+    directories: [/, /tests/e2e, /tests/snmpv3]
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 5
+    cooldown: {default-days: 7}
+    groups:
+      docker-compose: {patterns: ["*"], update-types: [minor, patch]}
+    labels: [dependencies, docker]
+    commit-message: {prefix: deps, include: scope}
+  - package-ecosystem: docker-compose
+    directories: [/tests/e2e, /tests/e2e/discovery, /tests/e2e/docker]
+    target-branch: 1.2.x
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 5
+    cooldown: {default-days: 7}
+    groups:
+      docker-compose-1-2-x: {patterns: ["*"], update-types: [minor, patch]}
+    labels: [dependencies, docker, 1.2.x]
+    commit-message: {prefix: deps, include: scope}
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
