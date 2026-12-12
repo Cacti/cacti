@@ -102,21 +102,36 @@ for (const theme of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'r
 	}
 }
 
-for (const row of ['', 'odd', 'even', 'selected', 'selectable odd', 'selectable even', 'selectable selected']) {
-	test(`deepness status and import messages remain readable on ${row || 'page'} rows`, async ({ page }, info) => {
+for (const [theme, row] of ['deepness', 'emerald'].flatMap(theme => ['', 'odd', 'even', 'selected', 'selectable odd', 'selectable even', 'selectable selected'].map(row => [theme, row]))) {
+	test(`${theme} status and import messages remain readable on ${row || 'page'} rows`, async ({ page }, info) => {
 		const classes = ['deviceUp', 'deviceDown', 'deviceUnknown', 'deviceDisabled', 'deviceRecovering', 'deviceError',
 			'deviceDownMuted', 'deviceThreshold', 'deviceUnmonitored', 'deviceWarning', 'deviceAlert',
 			'newObject', 'updateObject', 'foundDependency', 'textError', 'textWarning', 'txtErrorText', 'failed', 'accessRestricted',
 			'accessRestrictedItem', 'badpassword', 'notAssociated', 'running', 'unmetDependency'];
 		await page.setContent('<!DOCTYPE html><table><tr class="' + row + '"><td>' +
 			classes.map(name => `<span class="${name}" style="display:block">${name}</span>`).join('') + '</td></tr></table>');
-		await installThemeCss(page, 'include/themes/deepness/main.css');
+		await installThemeCss(page, `include/themes/${theme}/main.css`);
 		for (const state of ['rest', 'hover']) {
 			if (state === 'hover') await page.locator('td').hover();
 			const ratios = [];
 			for (const name of classes) ratios.push({ name, ratio: await page.locator('.' + name).evaluate(textContrast) });
 			await info.attach(state, { body: JSON.stringify(ratios), contentType: 'application/json' });
 			for (const { name, ratio } of ratios) expect.soft(ratio, `${name} ${state}`).toBeGreaterThanOrEqual(4.5);
+		}
+	});
+}
+
+// Emerald's muted text (not graphed rows, delete markers) sits on the lightest row surfaces too.
+for (const row of ['', 'odd', 'even', 'selected', 'selectable odd', 'selectable even', 'selectable selected']) {
+	test(`emerald muted text remains readable on ${row || 'page'} rows`, async ({ page }) => {
+		await page.setContent('<!DOCTYPE html><table><tr class="' + row + '"><td><span class="notBeingGraphed" style="display:block">Not Being Graphed</span>' +
+			'<span class="deleteMarker" style="display:block">Delete</span><span class="deleteMarkerDisabled" style="display:block">Delete</span></td></tr></table>');
+		await installThemeCss(page, 'include/themes/emerald/main.css');
+		for (const state of ['rest', 'hover']) {
+			if (state === 'hover') await page.locator('td').hover();
+			for (const name of ['notBeingGraphed', 'deleteMarker', 'deleteMarkerDisabled']) {
+				expect.soft(await page.locator('.' + name).evaluate(textContrast), `${name} ${state}`).toBeGreaterThanOrEqual(4.5);
+			}
 		}
 	});
 }
@@ -369,7 +384,7 @@ async function prepareInventoryFixture(page: Page, info: TestInfo) {
 	};
 }
 
-for (const theme of ['cacti', 'dark', 'deepness', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
+for (const theme of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
 	test(`${theme} seeded device inventory and details work with desktop and narrow dialogs`, async ({ page }, info) => {
 		await page.setViewportSize({ width: 1100, height: 380 });
 		await page.setContent(readFileSync(resolve(root, 'tests/fixtures/Ui/cacti-theme.html'), 'utf8').replaceAll('Cacti theme', `${theme[0].toUpperCase() + theme.slice(1)} theme`));

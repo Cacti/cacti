@@ -50,9 +50,6 @@ function themeReady() {
 
 	/* Start clean up */
 
-	//login page
-	$('.cactiLoginLogo').html("<i class='cactiGlyph'></i>");
-
 	/* clean up the navigation menu */
 	$('.cactiConsoleNavigationArea').find('#menu').appendTo($('.cactiConsoleNavigationArea').find('#navigation'));
 	$('.cactiConsoleNavigationArea').find('#navigation > table').remove();
@@ -62,13 +59,14 @@ function themeReady() {
 
 		if (id == 'tab-graphs' && $(this).parent().hasClass('maintabs-has-submenu') == 0 ) {
 			$(this).parent().addClass('maintabs-has-submenu');
-			$('<div class="dropdownMenu">'
-				+'<ul id="submenu-tab-graphs" class="submenuoptions" style="display:none;">'
-					+'<li><a id="tab-graphs-tree-view" href="'+urlPath+'graph_view.php?action=tree">'+treeView+'</a></li>'
-					+'<li><a id="tab-graphs-list-view" href="'+urlPath+'graph_view.php?action=list">'+listView+'</a></li>'
-					+'<li><a id="tab-graphs-pre_view" href="'+urlPath+'graph_view.php?action=preview">'+previewView+'</a></li>'
-				+'</ul>'
-			+'</div>').appendTo('body');
+
+			const views = $('<ul id="submenu-tab-graphs" class="submenuoptions" style="display:none;"></ul>');
+
+			for (const [view, action, label] of [['tree-view', 'tree', treeView], ['list-view', 'list', listView], ['pre_view', 'preview', previewView]]) {
+				$('<li></li>').append($('<a></a>').attr('id', 'tab-graphs-' + view).attr('href', urlPath + 'graph_view.php?action=' + action).text(label)).appendTo(views);
+			}
+
+			$('<div class="dropdownMenu"></div>').append(views).appendTo('body');
 		}
 	});
 
@@ -85,18 +83,35 @@ function themeReady() {
 			+'</ul></nav>'
 		+'</div>').insertAfter('.maintabs');
 
-		$('<div class="dropdownMenu">'
-			+'<ul id="submenu-user-help" class="submenuoptions right" style="display:none;">'
-				+'<li><a href="https://www.cacti.net" target="_blank" rel="noopener"><span>'+cactiHome+'</span></a></li>'
-				+'<li><a href="https://github.com/cacti" target="_blank" rel="noopener"><span>'+cactiProjectPage+'</span></a></li>'
-				+'<li><hr class="menu"></li>'
-				+'<li><a href="https://forums.cacti.net/" target="_blank" rel="noopener"><span>'+cactiCommunityForum+'</span></a></li>'
-				+'<li><a href="https://github.com/Cacti/documentation/blob/develop/README.md" target="_blank" rel="noopener"><span>'+cactiDocumentation+'</span></a></li>'
-				+'<li><hr class="menu"></li>'
-				+'<li><a href="https://github.com/Cacti/cacti/issues/new" target="_blank" rel="noopener"><span>'+reportABug+'</span></a></li>'
-				+'<li><a href="'+urlPath+'about.php"><span>'+aboutCacti+'</span></a></li>'
-			+'</ul>'
-		+'</div>').appendTo('body');
+		const help = $('<ul id="submenu-user-help" class="submenuoptions right" style="display:none;"></ul>');
+
+		// null draws a separator; the last entry is the local About page.
+		for (const link of [
+			['https://www.cacti.net', cactiHome],
+			['https://github.com/cacti', cactiProjectPage],
+			null,
+			['https://forums.cacti.net/', cactiCommunityForum],
+			['https://github.com/Cacti/documentation/blob/develop/README.md', cactiDocumentation],
+			null,
+			['https://github.com/Cacti/cacti/issues/new', reportABug],
+			[urlPath + 'about.php', aboutCacti, false],
+		]) {
+			if (link === null) {
+				$('<li><hr class="menu"></li>').appendTo(help);
+				continue;
+			}
+
+			const [href, label, external = true] = link;
+			const anchor = $('<a></a>').attr('href', href).append($('<span></span>').text(label));
+
+			if (external) {
+				anchor.attr('target', '_blank').attr('rel', 'noopener');
+			}
+
+			$('<li></li>').append(anchor).appendTo(help);
+		}
+
+		$('<div class="dropdownMenu"></div>').append(help).appendTo('body');
 	}
 
 	ajaxAnchors();

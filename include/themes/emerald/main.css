@@ -90,7 +90,7 @@
 
 	/* Text */
 	--dp-text:          #b8c9be;
-	--dp-text-muted:    #74897c;
+	--dp-text-muted:    #8ea797;
 
 	/* Emerald accent */
 	--dp-accent:        #6fe05f;
@@ -1353,7 +1353,8 @@ legend {
 
 .textWarning {
 	font-size: 12px;
-	color: #ee7600 !important;
+	/* brighter than Deepness's #ee7600 so it keeps 4.5:1 on Emerald's selected and hovered rows */
+	color: #ff9c20 !important;
 }
 
 .textInfo {
@@ -3461,7 +3462,7 @@ select.select2-multi-count.select2-hidden-accessible + .select2-container:not(.s
 
 /*-- Chart --*/
 .bb svg {
-	font: 10px sans-serif;
+	font: 10px var(--em-font);
 	-webkit-tap-highlight-color: rgba(0, 0, 0, 0);
 }
 
@@ -3474,6 +3475,12 @@ select.select2-multi-count.select2-hidden-accessible + .select2-container:not(.s
 	-webkit-user-select: none;
 	-moz-user-select: none;
 	user-select: none;
+}
+
+.bb text,
+.bb-axis text,
+.bb-legend text {
+	fill: var(--dp-text);
 }
 
 .bb-legend-item-tile,
@@ -3522,7 +3529,7 @@ select.select2-multi-count.select2-hidden-accessible + .select2-container:not(.s
 
 .bb-axis .bb-axis-x-tooltip, .bb-axis .bb-axis-y-tooltip, .bb-axis .bb-axis-y2-tooltip {
 	font-size: 1em;
-	fill: var(--dp-text);
+	fill: var(--em-ink);
 	white-space: nowrap;
 }
 
@@ -3638,7 +3645,7 @@ select.select2-multi-count.select2-hidden-accessible + .select2-container:not(.s
 
 /*-- Title --*/
 .bb-title {
-	font: 14px sans-serif;
+	font: 14px var(--em-font);
 }
 
 /*-- Treemap --*/
@@ -3656,7 +3663,8 @@ select.select2-multi-count.select2-hidden-accessible + .select2-container:not(.s
 .bb-tooltip {
 	border-collapse: collapse;
 	border-spacing: 0;
-	background-color: var(--dp-elevated);
+	background-color: var(--dp-panel-alt);
+	color: var(--dp-text);
 	empty-cells: show;
 	opacity: 0.9;
 	box-shadow: 7px 7px 12px -9px var(--dp-overlay);
@@ -3672,14 +3680,14 @@ select.select2-multi-count.select2-hidden-accessible + .select2-container:not(.s
 	font-size: 14px;
 	padding: 2px 5px;
 	text-align: left;
-	color: var(--dp-text);
+	color: var(--em-ink);
 }
 
 .bb-tooltip td {
 	font-size: 13px;
 	padding: 3px 6px;
-	background-color: var(--dp-panel);
-	border-left: 1px dotted var(--dp-border-strong);
+	background-color: var(--dp-panel-alt);
+	border-left: 1px dotted var(--dp-border);
 }
 
 .bb-tooltip td > span, .bb-tooltip td > svg {
@@ -3886,46 +3894,3 @@ text.bb-chart-arcs-gauge-title {
 :is(.ccGrid, .ccDialogBody) .ccPill--up   { background: color-mix(in srgb, var(--cc-sev-up,   #3c9a5f) 50%, #000); }
 :is(.ccGrid, .ccDialogBody) .ccPill--warn { background: color-mix(in srgb, var(--cc-sev-warn, #d9830f) 50%, #000); }
 :is(.ccGrid, .ccDialogBody) .ccPill--down { background: color-mix(in srgb, var(--cc-sev-down, #cc0000) 50%, #000); }
-
-/* billboard.js charts - core loads include/css/billboard.css before this file,
-	 so these rules keep chart text, axes and grids readable on the dark surfaces. */
-.bb svg {
-	font-family: 'Space Grotesk', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-}
-.bb path, .bb line {
-	stroke: var(--dp-text-muted, #74897c);
-}
-.bb text,
-.bb-axis text,
-.bb-legend text,
-.bb-chart-arc .bb-gauge-value,
-.bb-chart-arc text,
-.bb-chart-arcs .bb-needle {
-	fill: var(--dp-text, #b8c9be);
-}
-.bb-grid line {
-	stroke: var(--dp-grid, #1f3526);
-}
-.bb-grid text,
-.bb-text.bb-empty {
-	fill: var(--dp-text-muted, #74897c);
-}
-.bb-chart-arc path,
-.bb-chart-arc rect {
-	stroke: var(--dp-panel, #0e1c14);
-}
-.bb-axis .bb-axis-x-tooltip, .bb-axis .bb-axis-y-tooltip, .bb-axis .bb-axis-y2-tooltip {
-	fill: var(--em-ink, #eef7f0);
-}
-.bb-tooltip {
-	background-color: var(--dp-panel-alt, #12231a);
-	color: var(--dp-text, #b8c9be);
-}
-.bb-tooltip th {
-	background-color: var(--dp-elevated, #172b20);
-	color: var(--em-ink, #eef7f0);
-}
-.bb-tooltip td {
-	background-color: var(--dp-panel-alt, #12231a);
-	border-color: var(--dp-border, #1d3324);
-}
