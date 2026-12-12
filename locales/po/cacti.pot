@@ -13259,7 +13259,20 @@ msgid "The number of Days, Weeks, Months, or Years to keep yearly statistics."
 msgstr ""
 
 #: include/global_settings.php
-msgid "RRDfile Check"
+msgid "RRDfile Checking and Repair"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Add Missing Data Sources"
+msgstr ""
+
+#: include/global_settings.php
+msgid ""
+"When an RRDfile update fails because the RRDfile does not contain a Data "
+"Source that its Data Template defines, add the missing Data Source to the "
+"RRDfile with 'rrdtool tune' and retry the update.  Each Data Source added is "
+"logged as a WARNING.  When disabled, the update failure is logged and the "
+"RRDfile is left unchanged.  Requires RRDtool 1.5 or later."
 msgstr ""
 
 #: include/global_settings.php
