@@ -3372,7 +3372,9 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 	print get_md5_include_js('include/js/lzjs.js');
 	print get_md5_include_js('include/js/big.js');
 
-	// Main theme based scripts (included last to allow overrides)
+	// Main theme based scripts (included last to allow overrides). classic.js
+	// only declares the page setup that the classic themes' main.js calls.
+	print get_md5_include_js('include/themes/classic.js');
 	print get_md5_include_js('include/css/', theme: $selectedTheme, file: 'main.js');
 
 	// Language based scripts

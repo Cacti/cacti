@@ -14,6 +14,7 @@ on:
       - 'include/layout.js'
       - 'include/css/graph_drilldown.css'
       - 'include/themes/**/main.css'
+      - 'include/themes/classic.js'
       - 'tests/Helpers/FixtureCoverage.php'
       - 'tests/Helpers/SourceSlice.php'
       - 'tests/fixtures/Core/**'

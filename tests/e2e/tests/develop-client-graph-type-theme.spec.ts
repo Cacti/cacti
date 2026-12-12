@@ -87,7 +87,9 @@ for (const theme of ['modern', 'dark']) {
 		for (const file of ['jquery.js', 'jquery-ui.js', 'select2.js']) {
 			await page.addScriptTag({ path: resolve(root, 'include/js', file) });
 		}
-		const source = readFileSync(resolve(root, `include/themes/${theme}/main.js`), 'utf8');
+		// The theme hands its page setup to the shared plain layout in classic.js.
+		expect(readFileSync(resolve(root, `include/themes/${theme}/main.js`), 'utf8')).toContain('classicThemePlainReady(');
+		const source = readFileSync(resolve(root, 'include/themes/classic.js'), 'utf8');
 		const start = source.indexOf("$('#graph_type_id').on('change', function()");
 		const end = source.indexOf('\n\t});', start);
 		expect(start).toBeGreaterThan(0);

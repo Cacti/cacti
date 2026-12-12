@@ -10,6 +10,8 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '..', '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const classicThemes = ['cacti', 'raspberry', 'paw', 'deepness', 'emerald', 'paper-plane', 'sunrise', 'dark', 'modern'];
+// The page setup the classic themes share; the page header loads it before each theme's main.js.
+const shared = 'include/themes/classic.js';
 
 function extract(source, startText) {
 	const start = source.indexOf(startText);
@@ -62,7 +64,7 @@ test('dark and modern add the window resize handler once and still lay out each 
 			noFileSelected: ''
 		};
 
-		vm.runInNewContext(extract(read(`include/themes/${name}/main.js`), 'function themeReady('), context);
+		vm.runInNewContext(read(shared) + '\n' + extract(read(`include/themes/${name}/main.js`), 'function themeReady('), context);
 
 		context.themeReady();
 		context.themeReady();
@@ -74,8 +76,8 @@ test('dark and modern add the window resize handler once and still lay out each 
 });
 
 test('classic theme scripts do not assign undeclared globals or keep dead handlers', () => {
-	for (const name of classicThemes) {
-		const source = read(`include/themes/${name}/main.js`);
+	for (const name of [...classicThemes.map((theme) => `include/themes/${theme}/main.js`), shared]) {
+		const source = read(name);
 
 		for (const line of source.split('\n')) {
 			assert.doesNotMatch(line, /^\s*(id|text|color|maxWidth)\s*=/, `${name}: ${line.trim()}`);
@@ -106,7 +108,7 @@ test('handlers bound on every page load replace their earlier copies', () => {
 			get: (target, property) => (property in target ? target[property] : (property === Symbol.unscopables ? undefined : noop))
 		});
 
-		vm.runInNewContext(extract(read(`include/themes/${name}/main.js`), 'function themeReady(') + '\nthemeReady();', vm.createContext(context));
+		vm.runInNewContext(read(shared) + '\n' + read(`include/themes/${name}/main.js`) + '\nthemeReady();', vm.createContext(context));
 
 		for (const call of page.calls.filter((call) => call.method === 'on' || call.method === 'rebind')) {
 			const event = String(call.args[0]).split('.')[0];
@@ -128,8 +130,8 @@ test('handlers bound on every page load replace their earlier copies', () => {
 });
 
 test('external links in the classic themes carry well-formed target and rel attributes', () => {
-	for (const name of ['cacti', 'raspberry', 'paw', 'deepness', 'emerald', 'paper-plane', 'sunrise']) {
-		const source = read(`include/themes/${name}/main.js`);
+	for (const name of [...['cacti', 'raspberry', 'paw', 'deepness', 'emerald', 'paper-plane', 'sunrise'].map((theme) => `include/themes/${theme}/main.js`), shared]) {
+		const source = read(name);
 
 		for (const line of source.split('\n')) {
 			if (!line.includes('target="_blank')) continue;
