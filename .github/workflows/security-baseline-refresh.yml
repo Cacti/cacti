@@ -26,8 +26,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: security-baseline-refresh
@@ -42,16 +41,20 @@ jobs:
     if: github.repository == 'Cacti/cacti'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout develop
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: develop
-          # Required only for pushing the dedicated automation branch below.
-          persist-credentials: true
+          # The regeneration scripts run without a stored token; the push
+          # step below supplies credentials for its own duration only.
+          persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@5ce7e2e576dd15b63ab967b972e95cf477a3a6a0 # main (PHP 8.6 stable; after 2.40.0)
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
           coverage: none
@@ -83,10 +86,16 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # Git push credentials exist only for this step: the checkout does not
+      # persist the token, and the helper is removed when the step exits.
       - name: Commit and push refresh branch
         if: steps.drift.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          trap 'git config --global --unset-all credential.https://github.com.helper || true' EXIT
+          gh auth setup-git
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$REFRESH_BRANCH"

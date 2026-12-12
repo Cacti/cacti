@@ -31,7 +31,7 @@ function fixture() {
 	let notifications = 0;
 	let throwNext = false;
 	const context = { snmp_password: '', snmp_auth_protocol: '', snmp_priv_protocol: '',
-		snmp_priv_passphrase: '', snmp_security_initialized: false,
+		snmp_priv_passphrase: '', snmp_security_initialized: false, snmp_updating: false,
 		defaultSNMPSecurityLevel: 'authPriv', defaultSNMPAuthProtocol: 'SHA', defaultSNMPPrivProtocol: 'AES',
 		checkSNMPPassphrase() {}, checkSNMPPassphraseConfirm() {},
 		toggleFields(fields) { for (const [name, visible] of Object.entries(fields)) rows.set(`row_${name}`, visible); },
@@ -54,7 +54,7 @@ function fixture() {
 		},
 	};
 	vm.createContext(context);
-	vm.runInContext(['storeSNMPSecurity', 'setSNMPSecurity', 'renderSNMPControls', 'setSNMP'].map(extract).join('\n'), context);
+	vm.runInContext(['storeSNMPSecurity', 'setSNMPSecurity', 'updateSNMPFields', 'setSNMP'].map(extract).join('\n'), context);
 	return { context, values, rows, render() { notifications = 0; context.setSNMP(); return notifications; },
 		failRefresh() { throwNext = true; } };
 }

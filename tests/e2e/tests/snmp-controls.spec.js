@@ -49,6 +49,7 @@ async function setup(page, values) {
 		window.snmp_priv_protocol = '';
 		window.snmp_priv_passphrase = '';
 		window.snmp_security_initialized = false;
+		window.snmp_updating = false;
 		window.defaultSNMPSecurityLevel = 'authPriv';
 		window.defaultSNMPAuthProtocol = 'SHA';
 		window.defaultSNMPPrivProtocol = 'AES';
@@ -59,7 +60,7 @@ async function setup(page, values) {
 			return this;
 		};
 	});
-	await page.addScriptTag({ content: layoutFunctions(['storeSNMPSecurity', 'setSNMPSecurity', 'setSNMP', 'renderSNMPControls', 'checkSNMPPassphrase', 'checkSNMPPassphraseConfirm', 'toggleFields']) });
+	await page.addScriptTag({ content: layoutFunctions(['storeSNMPSecurity', 'setSNMPSecurity', 'setSNMP', 'updateSNMPFields', 'checkSNMPPassphrase', 'checkSNMPPassphraseConfirm', 'toggleFields']) });
 	await page.evaluate(entries => {
 		for (const [name, value] of Object.entries(entries)) {
 			$('#' + name).val(value);
@@ -84,7 +85,7 @@ test('SNMPv3 without authentication keeps the username row and hides credentials
 	for (const row of ['snmp_community', 'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase']) {
 		await expect(page.locator('#row_' + row)).toBeHidden();
 	}
-	expect(await page.evaluate(() => [$('#snmp_auth_protocol').val(), $('#snmp_priv_protocol').val(), snmp_auth_protocol, setSNMP.rendering]))
+	expect(await page.evaluate(() => [$('#snmp_auth_protocol').val(), $('#snmp_priv_protocol').val(), snmp_auth_protocol, window.snmp_updating]))
 		.toEqual(['[None]', '[None]', 'SHA', false]);
 });
 
@@ -92,14 +93,14 @@ test('Select2 notifications re-enter setSNMP once without rendering recursively'
 	await setup(page, credentials);
 	const result = await page.evaluate(() => {
 		let renders = 0;
-		const render = window.renderSNMPControls;
-		window.renderSNMPControls = function () {
+		const render = window.updateSNMPFields;
+		window.updateSNMPFields = function () {
 			renders++;
 			return render();
 		};
 		$('#snmp_security_level, #snmp_auth_protocol, #snmp_priv_protocol').addClass('select2-hidden-accessible');
 		setSNMP();
-		return { renders, notifications: window.notifications, rendering: setSNMP.rendering, password: $('#snmp_password').val() };
+		return { renders, notifications: window.notifications, rendering: window.snmp_updating, password: $('#snmp_password').val() };
 	});
 	expect(result).toEqual({ renders: 1, notifications: 3, rendering: false, password: 'auth-fixture' });
 	await expect(page.locator('#row_snmp_priv_passphrase')).toBeVisible();
@@ -116,5 +117,5 @@ test('jQuery UI selectmenus refresh after a security level change without leakin
 	await expect(page.locator('#snmp_priv_protocol-button')).toHaveText('[None]');
 	await expect(page.locator('#row_snmp_priv_passphrase')).toBeHidden();
 	await expect(page.locator('#row_snmp_password')).toBeVisible();
-	expect(await page.evaluate(() => ['selectmenu' in window, setSNMP.rendering])).toEqual([false, false]);
+	expect(await page.evaluate(() => ['selectmenu' in window, window.snmp_updating])).toEqual([false, false]);
 });

@@ -167,7 +167,7 @@ function setRealtimeWindowSize() {
 function countRealtimeGraphs() {
 	var graphs = 0;
 
-	for (key in realtimeArray) {
+	for (var key in realtimeArray) {
 		if (realtimeArray[key] === true) {
 			graphs++;
 		}
@@ -185,7 +185,7 @@ function setRealtimeLabel(graph_id, active) {
 function stopRealtime() {
 
 
-	for (key in realtimeArray) {
+	for (var key in realtimeArray) {
 		var graph_id = key;
 
 		$(`#wrapper_${graph_id}`).html(keepRealtime[graph_id]).trigger('change');
