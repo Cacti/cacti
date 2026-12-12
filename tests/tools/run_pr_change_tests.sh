@@ -12,6 +12,8 @@ coverage_dir=${CACTI_COVERAGE_DIR:-$(mktemp -d)}
 mkdir -p "$coverage_dir"
 coverage_dir=$(cd "$coverage_dir" && pwd)
 php_coverage=()
+# PHPUnit Clover reports, which the report reads with --clover rather than as JSON
+clover_reports=()
 php_binary=${CACTI_TEST_PHP:-php}
 python_binary=${CACTI_TEST_PYTHON:-python3}
 
@@ -53,7 +55,7 @@ if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD --
 		--prepare-config tests/phpunit.xml --output-config "$coverage_dir/phpunit-changed.xml"
 	XDEBUG_MODE=coverage "$php_binary" -d memory_limit=2G include/vendor/bin/pest --configuration="$coverage_dir/phpunit-changed.xml" \
 		--testsuite=Unit,Integration --coverage-clover="$coverage_dir/pest-clover.xml"
-	clover_args=(--clover "$coverage_dir/pest-clover.xml")
+	clover_reports+=("$coverage_dir/pest-clover.xml")
 
 	# Raw Xdebug credits only the first line of a wrapped statement. Normalize the
 	# fixture and request evidence with the analyser that wrote the Clover report,
@@ -116,6 +118,9 @@ for report_path in sorted(Path(sys.argv[1]).glob('*.json')):
 Path(sys.argv[2]).write_text(json.dumps(merged))
 PY
 	php_coverage=("$coverage_dir/php-coverage.json")
+fi
+if ((${#clover_reports[@]})); then
+	clover_args=(--clover "${clover_reports[@]}")
 fi
 
 # Theme stylesheets, and the shared include/css sheets the theme specs install,
