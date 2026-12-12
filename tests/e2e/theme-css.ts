@@ -11,6 +11,8 @@ export async function installThemeCss(page: Page, file: string) {
 		contentType: 'text/css', body: readFileSync(resolve(root, file), 'utf8'),
 	}));
 	await page.addStyleTag({ url });
+	// Themes that bundle web fonts (Emerald) must finish swapping them in before layout is measured.
+	await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
 export function collectThemeCoverage() {
