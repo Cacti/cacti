@@ -2673,6 +2673,18 @@ CREATE TABLE `process_locks` (
 ) ENGINE=InnoDB COMMENT='Serializes Cacti Process Registry Mutations';
 
 --
+-- Table structure for table `rate_limiter_state`
+--
+
+CREATE TABLE `rate_limiter_state` (
+  `limiter_key` char(64) NOT NULL,
+  `state` varchar(2048) NOT NULL default '',
+  `expires_at` int(10) unsigned NOT NULL default '0',
+  PRIMARY KEY (`limiter_key`),
+  KEY `expires_at` (`expires_at`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Rate Limiter State Shared by Web Nodes';
+
+--
 -- Table structure for table `reports`
 --
 
@@ -3220,7 +3232,8 @@ CREATE TABLE `user_log` (
   `ip` varchar(40) NOT NULL default '',
   PRIMARY KEY (`id`),
   KEY user_id (`user_id`),
-  KEY `username_user_id_time` (`username`,`user_id`,`time`)
+  KEY `username_user_id_time` (`username`,`user_id`,`time`),
+  KEY `time` (`time`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
 
 --
@@ -3519,7 +3532,8 @@ CREATE TABLE `rrdcheck` (
   `test_date` timestamp NOT NULL default '0000-00-00 00:00:00',
   `message` varchar(250) default '',
   PRIMARY KEY (`id`),
-  KEY `local_data_id` (`local_data_id`)
+  KEY `local_data_id` (`local_data_id`),
+  KEY `test_date` (`test_date`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='rrdcheck';
 
 --

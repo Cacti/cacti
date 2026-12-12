@@ -100,6 +100,17 @@ function cacti_log($text, ...$args) {
 }
 
 /**
+ * Escaping double for the skipped-range warning.
+ *
+ * @param mixed $string The text to escape.
+ *
+ * @return string The HTML-escaped text.
+ */
+function htmle($string) {
+	return htmlspecialchars((string) $string, ENT_QUOTES, 'UTF-8');
+}
+
+/**
  * Message double recording raised UI messages.
  *
  * @param mixed  $id      The message key.
