@@ -15,10 +15,18 @@ AUTH FAILURE user="alice" realm="local" ip="203.0.113.7" reason="bad_password"
 ```
 
 - `realm`  — `local`, `ldap`, or `domain`
-- `reason` — `bad_password`, `no_such_user`, or `2fa`
+- `reason` — `bad_password`, `no_such_user`, `2fa`, or `rate_limited` (the attempt was
+  refused by Sign-in Throttling before any credential was checked)
 - `ip`     — a validated address from Cacti's `get_client_addr()`
 
-The bundled filter matches this line and extracts the IP.
+The `user` value is what the client typed, with quotes, backslashes and control
+characters removed and cut to 100 characters, so it cannot end its field early or
+start another line.
+
+The bundled filter matches this line and extracts the IP. It matches every
+reason, so attempts refused with `rate_limited` also count towards a ban. To
+exclude them, add `reason="rate_limited"` to `ignoreregex` in a `cacti.local`
+override.
 
 ## Install
 

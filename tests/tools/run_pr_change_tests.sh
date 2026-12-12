@@ -102,7 +102,8 @@ merged = {}
 for report_path in sorted(Path(sys.argv[1]).glob('*.json')):
     report = json.loads(report_path.read_text())
     prefix = report['root'].rstrip('/') + '/'
-    for file, lines in report['coverage'].items():
+    # PHP encodes a process that recorded no files as an empty list.
+    for file, lines in (report['coverage'] or {}).items():
         if not file.startswith(prefix):
             continue
         local = (root / file[len(prefix):]).resolve()

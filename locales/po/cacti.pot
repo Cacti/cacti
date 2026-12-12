@@ -785,6 +785,12 @@ msgstr ""
 msgid "Return"
 msgstr ""
 
+#: auth_login.php lib/Auth/LdapLoginProvider.php
+#: lib/Auth/LocalAuthLoginProvider.php lib/Auth/OpenIdLoginProvider.php
+#: lib/Auth/SamlLoginProvider.php lib/auth.php login_sso.php
+msgid "Access Denied!  Login Failed."
+msgstr ""
+
 #: auth_login.php
 msgid "Cacti no longer supports No Authentication mode. Please contact your System Administrator."
 msgstr ""
@@ -12513,6 +12519,42 @@ msgid "1 Day"
 msgstr ""
 
 #: include/global_settings.php
+msgid "Sign-in Throttling"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Attempts per Client Address"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The most sign-in, second factor and password reset attempts accepted from one client address, or one IPv6 /64 network, within the Throttling Interval. Each kind of attempt is counted separately. Further attempts receive the usual failure response without any credential check. Raise this when many users reach Cacti through one proxy or NAT address."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Attempts per Account and Client Address"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The most attempts for one account name from one client address within the Throttling Interval. A successful sign-in clears this count. This works alongside Lock Accounts, which counts failures for an account from every address."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Second Factor Attempts per Account"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The most second factor codes accepted for one account from all client addresses together within the Throttling Interval. Only a session that has already passed the password step can enter a code, so nobody else can use this count to lock the account out."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Throttling Interval"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The period over which attempts are counted. Attempts older than this stop counting gradually over the following period."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Pwned Checks (Online)"
 msgstr ""
 
@@ -14151,12 +14193,6 @@ msgstr ""
 
 #: layouts.php
 msgid "No Layouts Found"
-msgstr ""
-
-#: lib/Auth/LdapLoginProvider.php lib/Auth/LocalAuthLoginProvider.php
-#: lib/Auth/OpenIdLoginProvider.php lib/Auth/SamlLoginProvider.php lib/auth.php
-#: login_sso.php
-msgid "Access Denied!  Login Failed."
 msgstr ""
 
 #: lib/Auth/LocalAuthLoginProvider.php

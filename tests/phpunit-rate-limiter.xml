@@ -1,0 +1,23 @@
+<phpunit bootstrap="bootstrap-unit.php" beStrictAboutOutputDuringTests="false" failOnWarning="true" failOnNotice="true" failOnDeprecation="true">
+    <php>
+        <ini name="error_reporting" value="-1"/>
+        <env name="CACTI_TEST_BOOTSTRAP" value="1"/>
+    </php>
+    <source>
+        <include>
+            <directory suffix=".php">../lib/RateLimiter</directory>
+        </include>
+    </source>
+    <testsuites>
+        <testsuite name="Rate limiter unit">
+            <directory>Unit/RateLimiter</directory>
+        </testsuite>
+        <testsuite name="Rate limiter integration">
+            <file>integration/RateLimiterDatabaseStorageTest.php</file>
+            <file>integration/LoginThrottleDatabaseTest.php</file>
+        </testsuite>
+        <testsuite name="Behaviour">
+            <directory>Behaviour/RateLimiter</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

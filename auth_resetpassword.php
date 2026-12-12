@@ -61,8 +61,12 @@ switch ($action) {
 		$user     = [];
 		$identity = gnrv('identity');
 
-		if (filter_var($identity, FILTER_VALIDATE_EMAIL) ||
-			gfrv('identity', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^[a-zA-Z0-9]+$/']])) {
+		// Sign-in Throttling counts each request before the account is looked up.
+		// A throttled request gets the same reply and sends no mail.
+		$throttled = auth_throttle_attempt('reset', $identity, 'local') !== null;
+
+		if (!$throttled && (filter_var($identity, FILTER_VALIDATE_EMAIL) ||
+			gfrv('identity', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^[a-zA-Z0-9]+$/']]))) {
 			$user = db_fetch_row_prepared('SELECT id, username, email_address
 				FROM user_auth
 				WHERE (username = ? OR email_address = ?)
@@ -92,7 +96,7 @@ switch ($action) {
 			} else {
 				cacti_log(sprintf('ERROR: Unable to replace password reset token for user %s', $user['username']), false, 'AUTH');
 			}
-		} else {
+		} elseif (!$throttled) {
 			cacti_log(sprintf('NOTE: Reset password request for unknown user "%s" from IP %s', db_qstr($identity), get_client_addr()), false, 'SYSTEM');
 		}
 
