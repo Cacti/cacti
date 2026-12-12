@@ -1,0 +1,1 @@
+Editors for an id that does not exist no longer log PHP errors or fail on the device editor; the id opens as a new object

@@ -614,7 +614,6 @@ label.ui-state-hover > span {
 
 .graphDrillDown {
     z-index: 4;
-    align-self: left;
     width: 22px;
     min-width: 22px;
     height: 100%;
@@ -2215,7 +2214,6 @@ table.cactiTable {
 }
 
 .moveArrowNone {
-    padding-left: 8.75;
 }
 
 .action, .shiftArrow, .calendar {

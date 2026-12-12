@@ -35,10 +35,11 @@ beforeEach(function () {
 
 	$database_sessions[$this->connectionKey] = $this->db;
 	$this->db->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, realm INTEGER,
-		password TEXT, must_change_password TEXT, enabled TEXT, full_name TEXT, email_address TEXT)');
-	$this->db->exec("INSERT INTO user_auth VALUES (1, 'template', 0, 'template-marker', '', 'on', '', '')");
+		password TEXT, must_change_password TEXT, enabled TEXT, full_name TEXT, email_address TEXT,
+		reset_perms INTEGER NOT NULL DEFAULT 0)');
+	$this->db->exec("INSERT INTO user_auth (id, username, realm, password, must_change_password, enabled, full_name, email_address) VALUES (1, 'template', 0, 'template-marker', '', 'on', '', '')");
 
-	foreach (['user_auth_perms', 'user_auth_realm', 'settings_user', 'settings_tree', 'user_auth_group_members'] as $table) {
+	foreach (['user_auth_perms', 'user_auth_realm', 'settings_user', 'settings_tree', 'user_auth_group_members', 'user_auth_cache', 'user_auth_row_cache'] as $table) {
 		$this->db->exec("CREATE TABLE $table (user_id INTEGER, group_id INTEGER)");
 	}
 });
@@ -67,16 +68,17 @@ it('stores a default password hash and inherits the template reset policy for a 
 })->with(['', 'on']);
 
 it('preserves an existing password and reset policy when applying a template', function () {
-	$this->db->exec("INSERT INTO user_auth VALUES (2, 'existing', 0, 'existing-marker', 'on', 'on', '', '')");
+	$this->db->exec("INSERT INTO user_auth (id, username, realm, password, must_change_password, enabled, full_name, email_address) VALUES (2, 'existing', 0, 'existing-marker', 'on', 'on', '', '')");
 
 	expect(\user_copy('template', 'existing', 0, 0, true))->not->toBeFalse();
-	$row = $this->db->query('SELECT password, must_change_password FROM user_auth WHERE id = 2')->fetch();
+	$row = $this->db->query('SELECT password, must_change_password, reset_perms FROM user_auth WHERE id = 2')->fetch();
 	expect($row['password'])->toBe('existing-marker')
-		->and($row['must_change_password'])->toBe('on');
+		->and($row['must_change_password'])->toBe('on')
+		->and((int) $row['reset_perms'])->toBeGreaterThan(0);
 });
 
 it('declines an existing destination without permission to overwrite', function () {
-	$this->db->exec("INSERT INTO user_auth VALUES (2, 'existing', 0, 'existing-marker', 'on', 'on', '', '')");
+	$this->db->exec("INSERT INTO user_auth (id, username, realm, password, must_change_password, enabled, full_name, email_address) VALUES (2, 'existing', 0, 'existing-marker', 'on', 'on', '', '')");
 
 	expect(\user_copy('template', 'existing'))->toBeFalse();
 	$row = $this->db->query('SELECT password, must_change_password FROM user_auth WHERE id = 2')->fetch();
@@ -86,7 +88,7 @@ it('declines an existing destination without permission to overwrite', function 
 
 it('honors an explicit password and reset policy for new and existing accounts', function (bool $overwrite) {
 	if ($overwrite) {
-		$this->db->exec("INSERT INTO user_auth VALUES (2, 'destination', 0, 'existing-marker', 'on', 'on', '', '')");
+		$this->db->exec("INSERT INTO user_auth (id, username, realm, password, must_change_password, enabled, full_name, email_address) VALUES (2, 'destination', 0, 'existing-marker', 'on', 'on', '', '')");
 	}
 
 	$this->db->exec("UPDATE user_auth SET must_change_password = 'on' WHERE id = 1");

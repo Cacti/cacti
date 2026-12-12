@@ -130,8 +130,9 @@ class cactiNavigation {
 
         /* setup limited to parent instance only */
         if (this.target === cactiNavigation) {
-            this._validateOptions(options, this.#navOptions);
-            this.#nav.session = $.extend(true, {}, this.#navOptions, this.#nav.session);
+            const accepted = this._validateOptions(options, this.#navOptions);
+            // Options passed by the theme are configuration, so they win over a stored session.
+            this.#nav.session = $.extend(true, {}, this.#navOptions, this.#nav.session, accepted);
             this._checkContainers();
             this._initDockResizables();
             this._applySavedSplits();
@@ -299,8 +300,11 @@ class cactiNavigation {
         return $el;
     }
 
+    /* copies valid options into defaults; returns the accepted options */
     _validateOptions(options, defaults) {
-        if (!this._isObject(options)) return;
+        const accepted = {};
+
+        if (!this._isObject(options)) return accepted;
 
         for (const [key, value] of Object.entries(options)) {
             if (defaults.hasOwnProperty(key)) {
@@ -313,10 +317,11 @@ class cactiNavigation {
 
                     if (this._isObject(value) && this._isObject(defaults[key])) {
                         // Deep merge for nested objects (like 'dock' or 'layout')
-                        this._validateOptions(options[key], defaults[key]);
+                        accepted[key] = this._validateOptions(options[key], defaults[key]);
                     } else {
                         // Direct assignment for primitives or our special toggle-objects
                         defaults[key] = value;
+                        accepted[key] = value;
                         if (this.target === cactiNavigation) {
                             this.#refreshStorage = true;
                         }
@@ -326,6 +331,8 @@ class cactiNavigation {
                 }
             }
         }
+
+        return accepted;
     }
 
     /* helper & utility methods */

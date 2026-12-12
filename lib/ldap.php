@@ -612,13 +612,25 @@ class Ldap {
 		}
 
 		// Walk through ldap servers for a valid connections
-		if ($this->encryption == 1) {
-			cacti_log('LDAP: Connect using ldaps://' . $this->host . ':' . $this->port_ssl, false, 'AUTH', $this->debug);
-			$ldap_conn = ldap_connect('ldaps://' . $this->host . ':' . $this->port_ssl);
-		} else {
-			cacti_log('LDAP: Connect using ldap://' . $this->host . ':' . $this->port, false, 'AUTH', $this->debug);
-			$ldap_conn = ldap_connect($this->host, $this->port);
+		// A host configured as a URI (ldap://host:3389, ldaps://host) is used as given
+		$ldap_uri = trim((string) $this->host);
+
+		if (!str_contains($ldap_uri, '://')) {
+			// A bare IPv6 address needs brackets before the port is appended
+			if (filter_var($ldap_uri, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+				$ldap_uri = '[' . $ldap_uri . ']';
+			}
+
+			if ($this->encryption == 1) {
+				$ldap_uri = 'ldaps://' . $ldap_uri . ':' . $this->port_ssl;
+			} else {
+				// Unencrypted or StartTLS (encryption mode 2, upgraded below) is an administrator choice
+				$ldap_uri = 'ldap://' . $ldap_uri . ':' . $this->port; // NOSONAR
+			}
 		}
+
+		cacti_log('LDAP: Connect using ' . $ldap_uri, false, 'AUTH', $this->debug);
+		$ldap_conn = ldap_connect($ldap_uri); // NOSONAR
 
 		if ($ldap_conn) {
 			cacti_log('LDAP: Successfully Connected to LDAP', false, 'AUTH', $this->debug);
@@ -768,12 +780,20 @@ class Ldap {
 				} elseif ($this->group_member_type == 2) {
 					$filter_user    = ldap_escape($this->username, '', LDAP_ESCAPE_FILTER);
 					$true_dn_result = ldap_search($ldap_conn, $this->search_base, '(|(uid=' . $filter_user . ')(cn=' . $filter_user . ')(userPrincipalName=' . $filter_user . '))', ['dn']);
-					$first_entry    = ldap_first_entry($ldap_conn, $true_dn_result);
+					$first_entry    = ($true_dn_result instanceof LDAP\Result) ? ldap_first_entry($ldap_conn, $true_dn_result) : false;
 
-					// we will test in two ways
 					if ($first_entry !== false) {
-						$true_dn             = ldap_get_dn($ldap_conn, $first_entry);
-						$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $true_dn);
+						$true_dn = ldap_get_dn($ldap_conn, $first_entry);
+
+						if ($true_dn !== false) {
+							$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $true_dn);
+
+							// DN-valued attributes can reject a plain username as invalid syntax.
+							// Keep the original nonmember result unless the username matches.
+							if ($ldap_group_response === false) {
+								$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username) === true;
+							}
+						}
 					} else {
 						$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username);
 					}
@@ -1171,6 +1191,8 @@ class Ldap {
 			// Just bind mode, make dn and return
 			$output       = LdapError::GetErrorDetails(LdapError::Success);
 			$output['dn'] = $this->dn;
+			ldap_close($ldap_conn);
+			$this->connection = [];
 			$this->RestoreCactiHandler();
 
 			return $output;
@@ -1182,6 +1204,8 @@ class Ldap {
 				$output       = LdapError::GetErrorDetails(LdapError::UndefinedDnOrPassword);
 				$output['dn'] = $this->dn;
 				Ldap::RecordError($output, 'LDAP_SEARCH');
+				ldap_close($ldap_conn);
+				$this->connection = [];
 				$this->RestoreCactiHandler();
 
 				return $output;
@@ -1206,12 +1230,12 @@ class Ldap {
 			if ($ldap_results) {
 				$ldap_entries = ldap_get_entries($ldap_conn, $ldap_results);
 
-				if ($ldap_entries !== false && $ldap_entries['count'] === 1) {
+				if ($ldap_entries !== false && isset($ldap_entries['count']) && $ldap_entries['count'] === 1) {
 					// single response return user dn
 					$output       = LdapError::GetErrorDetails(LdapError::Success);
 					$output['dn'] = $ldap_entries['0']['dn'];
 					Ldap::RecordError($output, 'LDAP_SEARCH');
-				} elseif (is_numeric($ldap_entries['count']) && $ldap_entries['count'] > 1) {
+				} elseif ($ldap_entries !== false && isset($ldap_entries['count']) && is_numeric($ldap_entries['count']) && $ldap_entries['count'] > 1) {
 					// more than 1 result
 					$output = LdapError::GetErrorDetails(LdapError::SearchFoundMultiUser);
 				} else {
@@ -1330,7 +1354,8 @@ class Ldap {
 				$ldap_entries =  ldap_get_entries($ldap_conn, $ldap_results);
 
 				if ($ldap_entries !== false && isset($ldap_entries['count']) && $ldap_entries['count'] === 1) {
-					$output = LdapError::GetErrorDetails(LdapError::Success);
+					$output       = LdapError::GetErrorDetails(LdapError::Success);
+					$output['cn'] = [];
 
 					// ldap_get_entries() always lowercases attribute keys
 					// regardless of the case requested (e.g. AD's
@@ -1338,21 +1363,14 @@ class Ldap {
 					// value up case-insensitively but keep it under the
 					// originally-requested key so callers reading
 					// $cn[$this->cn[0]] still match what they asked for.
-					$attr0 = strtolower($this->cn[0]);
-					$attr1 = strtolower($this->cn[1]);
-
-					// check if we got an full username entry
-					if (array_key_exists($attr0, $ldap_entries[0])) {
-						$output['cn'][$this->cn[0]] = $ldap_entries[0][$attr0][0];
-					} else {
-						$output['cn'][$this->cn[0]] = '';
+					if (isset($this->cn[0]) && $this->cn[0] !== '') {
+						$attr0                      = strtolower($this->cn[0]);
+						$output['cn'][$this->cn[0]] = isset($ldap_entries[0][$attr0][0]) ? $ldap_entries[0][$attr0][0] : '';
 					}
 
-					// check if we got an email entry
-					if (array_key_exists($attr1, $ldap_entries[0])) {
-						$output['cn'][$this->cn[1]] = $ldap_entries[0][$attr1][0];
-					} else {
-						$output['cn'][$this->cn[1]] = '';
+					if (isset($this->cn[1]) && $this->cn[1] !== '') {
+						$attr1                      = strtolower($this->cn[1]);
+						$output['cn'][$this->cn[1]] = isset($ldap_entries[0][$attr1][0]) ? $ldap_entries[0][$attr1][0] : '';
 					}
 				} elseif (is_array($ldap_entries) && isset($ldap_entries['count']) && $ldap_entries['count'] > 1) {
 					$output = LdapError::GetErrorDetails(LdapError::SearchFoundMultiUser);

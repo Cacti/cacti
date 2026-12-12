@@ -1,0 +1,1 @@
+Restore an RRDfile's owner and group without following a symbolic link, re-check the path before restoring its mode, and skip the restore unless the path is a single-link regular file; restore permission bits only

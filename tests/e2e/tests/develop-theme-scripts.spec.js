@@ -63,6 +63,7 @@ async function loadScript(page, file) {
 const classicThemes = {
 	cacti: { bottom: true, logoSize: '20px', helpLinks: true },
 	deepness: { bottom: true, logoSize: '20px', helpLinks: true },
+	emerald: { bottom: true, helpLinks: true },
 	paw: { bottom: true, logoSize: '20px', helpLinks: true },
 	raspberry: { bottom: true, logoSize: '20px' },
 	'paper-plane': { logoIcons: 'ti ti-send' },
@@ -111,6 +112,74 @@ for (const [theme, expected] of Object.entries(classicThemes)) {
 		if (expected.colorIcon) expect(result.colorIcon).toEqual(['rgb(255, 0, 0)', '16px', '16px']);
 	});
 }
+
+// Emerald: everything themeReady() wires up, with the real storage and rebind helpers.
+const layoutSource = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
+function layoutFunction(signature) {
+	const start = layoutSource.indexOf(signature);
+	let depth = 0;
+	for (let offset = layoutSource.indexOf('{', start); offset < layoutSource.length; offset++) {
+		if (layoutSource[offset] === '{') depth++;
+		if (layoutSource[offset] === '}' && --depth === 0) return layoutSource.slice(start, offset + 1) + ';';
+	}
+	throw new Error(`${signature} not found in include/layout.js`);
+}
+
+test('emerald themeReady decorates filters, builds the menus and keeps navigation state', async ({ page }) => {
+	await openPage(page, '<div id="cactiContent"><table><tr>' +
+		'<td><input type="text" id="filter"></td><td><input type="text" id="filterd"></td><td><input type="text" id="rfilter"></td></tr></table>' +
+		'<table class="tableHeader"><tr><th id="sortable"><i class="fa fa-sort"></i>Name</th></tr></table></div>' +
+		'<div class="maintabs"><nav><ul><li><a id="tab-graphs" class="lefttab" href="#">Graphs</a></li></ul></nav></div>' +
+		'<div><ul class="menuoptions" style="display:none"><li>Profile</li></ul></div>' +
+		'<div id="navigation"><div id="nav"><ul>' +
+		'<li class="menuitem" id="menu-a"><a class="active" href="#a">A</a><ul><li><a class="selected">Selected</a></li></ul></li>' +
+		'<li class="menuitem" id="menu-b"><a class="active" href="#b">B</a><ul><li><a>Other</a></li></ul></li>' +
+		'<li class="menuitem" id="menu-c"><ul><li><a>Last</a></li></ul><a class="active" href="#c">C</a></li>' +
+		'</ul></div></div>');
+	await loadScript(page, 'include/js/js.storage.js');
+	await page.addScriptTag({ content: layoutFunction('$.fn.rebind = function') });
+	await loadScript(page, 'include/themes/emerald/main.js');
+	await page.evaluate(() => {
+		$.fx.off = true;
+		window.Storages.sessionStorage.removeAll();
+		window.Storages.sessionStorage.set('menu-b', 'active');
+		window.setNavigationScroll = () => {};
+		window.ajaxAnchors = () => {};
+		themeReady();
+	});
+
+	for (const id of ['filter', 'filterd', 'rfilter']) {
+		await expect(page.locator(`#${id} + i.ti-search.filter`)).toHaveCount(1);
+	}
+	await expect(page.locator('#rfilter')).toHaveAttribute('placeholder', 'Search Regex');
+	await expect(page.locator('#submenu-tab-graphs a')).toHaveText(['Tree', 'List', 'Preview']);
+	await expect(page.locator('#tab-graphs').locator('..')).toHaveClass(/maintabs-has-submenu/);
+
+	// A section opens only while it holds the selected page; the stored state follows it.
+	await expect(page.locator('#menu-a > ul')).toBeVisible();
+	await expect(page.locator('#menu-b > ul')).toBeHidden();
+	expect(await page.evaluate(() => ['menu-a', 'menu-b'].map(id => window.Storages.sessionStorage.get(id)))).toEqual(['active', 'collapsed']);
+
+	await page.locator('#menu-b > a').click();
+	await expect(page.locator('#menu-b > ul')).toBeVisible();
+	await expect(page.locator('#menu-a > ul')).toBeHidden();
+	await page.locator('#menu-b > a').click();
+	await expect(page.locator('#menu-b > ul')).toHaveAttribute('aria-expanded', 'false');
+	await page.locator('#menu-c > a').click();
+	expect(await page.evaluate(() => ['menu-a', 'menu-b', 'menu-c'].map(id => window.Storages.sessionStorage.get(id))))
+		.toEqual(['collapsed', 'collapsed', 'collapsed']);
+
+	await page.locator('.action-icon-user').click();
+	await expect(page.locator('.menuoptions')).toBeVisible();
+	await page.locator('.action-icon-user').click();
+	await expect(page.locator('.menuoptions')).toBeHidden();
+
+	await page.locator('#sortable').hover();
+	await expect(page.locator('#sortable')).toHaveClass(/tableHeaderColumnHover/);
+	await page.mouse.move(0, 0);
+	await expect(page.locator('#sortable')).not.toHaveClass(/tableHeaderColumnHover/);
+	expect(await page.evaluate(() => window.errors)).toEqual([]);
+});
 
 // Midwinter: the theme script and its box configuration.
 async function openMidwinter(page, body, { config = true } = {}) {
@@ -297,4 +366,118 @@ test('midwinter help and user menus are well formed', async ({ page }) => {
 	expect(menus.labels).toEqual(['About Cacti', 'Documentation', 'Cacti Project Page', 'Cacti Home', 'Cacti', 'Documentation', 'Spine', 'RRDProxy',
 		'User Community', 'Develop', 'Donate', 'Translate']);
 	expect(menus.glyph).toEqual(['class']);
+});
+
+// Sortable headers: Cacti tables mark the sorted column with primarySort or
+// secondarySort and show Tabler carets; tablesorter tables keep the fa-sort icons.
+const sortHeader = '<table><thead><tr class="tableHeader">' +
+	'<th id="sorted" class="sortable primarySort"><div class="sortinfo"><div>Name<i class="ti ti-caret-up-filled"></i></div></div></th>' +
+	'<th id="secondary" class="sortable secondarySort"><div class="sortinfo"><div>Site<i class="ti ti-caret-down-filled"></i></div></div></th>' +
+	'<th id="unsorted" class="sortable tableHeaderColumnSelected"><div class="sortinfo"><div>Host<i class="ti ti-caret-down-filled"></i></div></div></th>' +
+	'<th id="tablesorter"><i class="fa fa-sort-down"></i></th>' +
+	'</tr></thead></table>';
+
+async function sortHeaderState(page) {
+	// The rebind stub matches layout.js: off() then on() for the same events.
+	return page.evaluate(() => {
+		$('#unsorted').trigger('mouseenter');
+		const hovered = $('#unsorted').hasClass('tableHeaderColumnHover');
+		$('#unsorted').trigger('mouseleave');
+		$('#sorted').trigger('mouseenter');
+		return {
+			sortedHover: $('#sorted').hasClass('tableHeaderColumnHover'),
+			errors: window.errors,
+			sorted: $('#sorted').hasClass('tableHeaderColumnSelected'),
+			secondary: $('#secondary').hasClass('tableHeaderColumnSelected'),
+			unsorted: $('#unsorted').hasClass('tableHeaderColumnSelected'),
+			tablesorter: $('#tablesorter').hasClass('tableHeaderColumnSelected'),
+			hovered,
+			left: $('#unsorted').hasClass('tableHeaderColumnHover'),
+		};
+	});
+}
+
+const sortExpected = { sortedHover: false, errors: [], sorted: true, secondary: true, unsorted: false, tablesorter: true, hovered: true, left: false };
+
+for (const theme of [...Object.keys(classicThemes).filter(theme => theme !== 'dark'), 'sunrise']) {
+	test(`${theme} themeReady highlights the sorted column of a Cacti table`, async ({ page }) => {
+		await openPage(page, `<div id="cactiContent">${sortHeader}</div>`);
+		await loadScript(page, `include/themes/${theme}/main.js`);
+		await page.evaluate(() => {
+			window.setMenuVisibility = () => {};
+			window.setNavigationScroll = () => {};
+			window.ajaxAnchors = () => {};
+			window.keepWindowSize = () => {};
+			window.cactiVersion = '1.3.0';
+			$.fn.rebind = function (event, handler) { return this.off(event).on(event, handler); };
+			themeReady();
+		});
+		expect(await sortHeaderState(page)).toEqual(sortExpected);
+	});
+}
+
+test('midwinter highlights the sorted column of a Cacti table', async ({ page }) => {
+	await openMidwinter(page, `<div id="mdw-GridContainer-PopOver" class="hidden"></div><div id="navigation_right"></div><div id="main">${sortHeader}</div>`);
+	await page.evaluate(() => {
+		$.fn.rebind = function (event, handler) { return this.off(event).on(event, handler); };
+		setupDefaultElements();
+	});
+	expect(await sortHeaderState(page)).toEqual(sortExpected);
+});
+
+test('midwinter zoom slider updates the zoom level without inline handlers', async ({ page }) => {
+	await openMidwinter(page, '<div id="settings"></div>');
+	const result = await page.evaluate(() => {
+		window.usePreferredColorTheme = 'Use System Color';
+		$('#settings').html(registry.midwinter.navigationBox.content.theme());
+		const slider = $('#mdw_themeFontSize');
+		const inline = ['onchange', 'oninput'].filter(name => slider[0].hasAttribute(name));
+		setupThemeActions();
+		const before = document.documentElement.getAttribute('data-zoom-level');
+		slider.val('60').trigger('input');
+		const shown = $('#mdw_themeFontSizeValue').val();
+		// Moving the slider only previews the value; releasing it applies the zoom.
+		const applied = document.documentElement.getAttribute('data-zoom-level') === before;
+		slider.val('70').trigger('change');
+		return { errors: window.errors, inline, shown, applied, zoom: document.documentElement.getAttribute('data-zoom-level') };
+	});
+	expect(result).toEqual({ errors: [], inline: [], shown: '85.0 %', applied: true, zoom: '70' });
+});
+
+test('navigation options from the theme win over a stored navigation session', async ({ page }) => {
+	await openPage(page, '<div id="mdw-Main"></div><div id="mdw-SideBarContainer"></div><div id="mdw-Windows"></div>');
+	const session = await page.evaluate(() => {
+		// A session stored by an earlier visit, before the theme limited the docks.
+		const stored = {
+			container: 'mdw-SideBarContainer',
+			dock: { enabled: true, wrapper: 'mdw-Main', top: true, left: true, right: true, bottom: true },
+			overlay: { enabled: true, left: true, right: false },
+			window: { enabled: true, wrapper: 'mdw-Windows' },
+		};
+		const data = { navigationBox: JSON.stringify(stored) };
+		window.Storages.localStorage = {
+			get: key => data[key], set: (key, value) => { data[key] = value; }, isSet: key => key in data, remove: key => { delete data[key]; },
+		};
+		return data;
+	});
+	expect(session.navigationBox).toBeTruthy();
+	await loadScript(page, 'include/js/navigationBox.js');
+	await page.evaluate(() => {
+		// jQuery UI is not loaded; the docks only call it.
+		$.fn.resizable = function () { return this; };
+	});
+	const result = await page.evaluate(() => {
+		const nav = new cactiNavigation({ dock: { top: false, bottom: false }, window: { enabled: false } });
+		return {
+			errors: window.errors,
+			dock: nav._readConfigOption('dock'),
+			window: nav._readConfigOption('window', 'enabled'),
+			overlayRight: nav._readConfigOption('overlay', 'right'),
+		};
+	});
+	expect(result.errors).toEqual([]);
+	expect(result.dock).toMatchObject({ top: false, bottom: false, left: true, right: true });
+	expect(result.window).toBe(false);
+	// Stored state the theme does not set is kept.
+	expect(result.overlayRight).toBe(false);
 });
