@@ -31,8 +31,12 @@ it('lists 1.2.32 as a known upgrade source', function () use ($versionCodes) {
 it('orders 1.2.32 before 1.3.0', function () use ($versionCodes) {
 	$versions = array_keys($versionCodes());
 
-	expect(array_search('1.2.32', $versions, true))
-		->toBeLessThan(array_search('1.3.0', $versions, true));
+	$known  = array_search('1.2.32', $versions, true);
+	$target = array_search('1.3.0', $versions, true);
+
+	expect($known)->toBeInt();
+	expect($target)->toBeInt();
+	expect($known)->toBeLessThan($target);
 });
 
 it('lists every 1.2.x patch release up to 1.2.32', function () use ($versionCodes) {
