@@ -165,6 +165,7 @@ jobs:
         working-directory: cacti/plugins/${{ inputs.plugin_dir }}
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
           if [[ -z "$PR_BASE_SHA" ]]; then
@@ -174,13 +175,17 @@ jobs:
           # Read the parents from the commit object: a shallow clone records
           # them even though it does not have the parent commits.
           parents=$(git cat-file -p HEAD | sed -n 's/^parent //p')
-          if [[ $(printf '%s\n' "$parents" | grep -c .) -ge 2 ]]; then
+          # Only a pull_request checkout is a merge of the head into the base;
+          # under pull_request_target the checkout is the base branch itself,
+          # which may be a merge commit for unrelated reasons.
+          if [[ "$EVENT_NAME" == pull_request && $(printf '%s\n' "$parents" | grep -c .) -ge 2 ]]; then
             base=$(printf '%s\n' "$parents" | sed -n 1p)
           else
             base=$PR_BASE_SHA
           fi
           if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            git fetch --no-tags --quiet --depth=1 origin "$base" || true
+            git fetch --no-tags --quiet --depth=1 origin "$base" ||
+              echo "Could not fetch $base from origin" >&2
           fi
           base=$(git rev-parse --verify "$base^{commit}")
           echo "BASE_REF=$base" >> "$GITHUB_ENV"
