@@ -1137,8 +1137,8 @@ msgstr ""
 msgid "Poller"
 msgstr ""
 
-#: automation_devices.php host_templates.php include/global_arrays.php
-#: include/global_form.php lib/html_reports.php
+#: automation_devices.php cli/add_device.php host_templates.php
+#: include/global_arrays.php include/global_form.php lib/html_reports.php
 msgid "Device Template"
 msgstr ""
 
@@ -2167,7 +2167,7 @@ msgstr ""
 msgid "Version"
 msgstr ""
 
-#: automation_snmp.php include/global_settings.php
+#: automation_snmp.php cli/add_device.php include/global_settings.php
 msgid "Community"
 msgstr ""
 
@@ -2942,6 +2942,67 @@ msgstr ""
 #: changelog.php support.php
 #, php-format
 msgid "Version %s"
+msgstr ""
+
+#: cli/add_device.php managers.php
+msgid "Id"
+msgstr ""
+
+#: cli/add_device.php
+#, php-format
+msgid "Template %s, poller %s, site %s, availability %s, ping method %s, SNMP port %s, timeout %s ms, %s retries"
+msgstr ""
+
+#: cli/add_device.php
+msgid "show a list as a table instead of tab-separated text"
+msgstr ""
+
+#: cli/add_device.php
+msgid "Output Options:"
+msgstr ""
+
+#: cli/add_device.php
+msgid "write only errors and the result: the new device id, or the bare list values"
+msgstr ""
+
+#: cli/add_device.php
+msgid "also write the settings the device is added with; -vv and -vvv are accepted"
+msgstr ""
+
+#: cli/add_device.php cli/rebuild_poller_cache.php poller.php
+msgid "Exit status:"
+msgstr ""
+
+#: cli/add_device.php
+msgid "The device was added, or help, the version or a list was shown."
+msgstr ""
+
+#: cli/add_device.php
+msgid "An invalid argument or value, a duplicate device or address, or the device could not be saved."
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "Write only errors; no progress or summary lines"
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "Display the --debug messages as well"
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "Finished, or help or version shown, or another rebuild of the same scope is running."
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "An unknown parameter also exits with 0, after the help."
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "An invalid --host-id, --host-template-id, --data-template-id or --threads value,"
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "or the rebuild was interrupted by SIGTERM or SIGINT."
 msgstr ""
 
 #: color.php
@@ -14171,6 +14232,192 @@ msgstr ""
 msgid "Invalid RRDtool axis option."
 msgstr ""
 
+#: lib/Console/Application.php
+#, php-format
+msgid "invalid argument '%s' for '--color'; use always, never or auto"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "Try '%s --help' for more information."
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "Try '%s help %s' for more information."
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "'%s' could be any of: %s"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "unknown command '%s'"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "unknown command '%s'; did you mean %s?"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "usage: %s %s [ARGUMENTS]"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "no command name starts with '%s'"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "usage: %s [OPTIONS] COMMAND [ARGUMENTS]"
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Commands:"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "Run '%s help COMMAND' to see the options of a command."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Show the version."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Write only errors and results."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Write more; give it two or three times for more still."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Colour the output: auto, always or never."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Ask no questions; take the default answers."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "Show the usage of a command, or of bin/cacti itself."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "The command to describe."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "List the commands."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "Write only the names, one to a line."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "Show only the commands whose name starts with this."
+msgstr ""
+
+#: lib/Console/Command/LegacyScriptCommand.php
+#, php-format
+msgid "Runs the legacy cli/%s.php command."
+msgstr ""
+
+#: lib/Console/Command/LegacyScriptCommand.php
+#, php-format
+msgid "This compatibility command forwards arguments, input, output, and the exit status to cli/%s.php."
+msgstr ""
+
+#: lib/Console/Command/LegacyScriptCommand.php
+#, php-format
+msgid "It also runs as %s."
+msgstr ""
+
+#: lib/Console/Command/LegacyScriptCommand.php
+msgid "Its options are those of the script: run it with --help to see them."
+msgstr ""
+
+#: lib/Console/Help.php
+msgid "Required:"
+msgstr ""
+
+#: lib/Console/Help.php
+msgid "Show this help."
+msgstr ""
+
+#: lib/Console/Help.php
+msgid "Optional:"
+msgstr ""
+
+#: lib/Console/Help.php
+#, php-format
+msgid "(default: %s)"
+msgstr ""
+
+#: lib/Console/Help.php
+msgid "(may be repeated)"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "unrecognized option '%s'"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "option '%s' doesn't allow an argument"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "option '%s' requires an argument"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "invalid option -- '%s'"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "option requires an argument -- '%s'"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "missing argument %s"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "unexpected argument '%s'"
+msgstr ""
+
+#: lib/Console/Output/Console.php
+msgid "Please type an answer."
+msgstr ""
+
+#: lib/Console/Output/Console.php
+msgid "Please answer yes or no."
+msgstr ""
+
+#: lib/Console/Output/Console.php
+msgid "Please choose one of the numbers shown."
+msgstr ""
+
+#: lib/Console/Output/Console.php
+#, php-format
+msgid "\"%s\" has no default answer and there is no terminal to ask on."
+msgstr ""
+
 #: lib/aggregate.php
 msgid "Display Graphs from this Aggregate"
 msgstr ""
@@ -21161,10 +21408,6 @@ msgid "SNMP Notification Receivers"
 msgstr ""
 
 #: managers.php
-msgid "Id"
-msgstr ""
-
-#: managers.php
 msgid "No SNMP Notification Receivers"
 msgstr ""
 
@@ -22563,6 +22806,30 @@ msgstr ""
 
 #: poller.php
 msgid "NOTE: A second Cacti data collector has been added.  Therefore, enabling boost automatically!"
+msgstr ""
+
+#: poller.php
+msgid "Do not write the poller wait and timing lines."
+msgstr ""
+
+#: poller.php
+msgid "Write the wait lines at any logging level; -vv and -vvv add the timing lines."
+msgstr ""
+
+#: poller.php
+msgid "The poller ran, or did not need to: help, version, a run too soon after the last,"
+msgstr ""
+
+#: poller.php
+msgid "a database still to be upgraded, or a missing spine binary (logged as an error)."
+msgstr ""
+
+#: poller.php
+msgid "Stopped by SIGTERM or SIGINT, after it ends the polling processes still running."
+msgstr ""
+
+#: poller.php
+msgid "Invalid arguments, or polling is disabled for the system or this poller."
 msgstr ""
 
 #: poller_automation.php
