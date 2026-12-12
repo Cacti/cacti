@@ -399,7 +399,6 @@ Cacti CHANGELOG
 -feature#7681: Add fail2ban support with a stable authentication-failure log line and a bundled filter
 -feature#8281: Log user actions (create, delete, ...)
 -feature#8744: Allow users to keep graph action icons visible beside graphs
--feature#9505: Add the Emerald theme, styled after the colors and fonts of www.cacti.net, with a cactus Console glyph
 
 1.2.32
 -security#GHSA-v2mq-mxpw-55pf: CVE-2026-46530 Escape graph preset names rendered in the gprint presets list
