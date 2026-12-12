@@ -1,0 +1,2 @@
+# dispatch: data_sources.php lib/api_automation.php lib/api_data_source.php lib/api_tree.php lib/data_query.php lib/template.php lib/variables.php
+run_probe tests/e2e/automation-database-coverage.sh '^(data_sources\.php|lib/(api_automation|api_data_source|api_tree|data_query|template|variables)\.php|tests/(e2e/automation-database-coverage\.sh|fixtures/(automation_|template_propagation)|integration/(AutomationCreation|TemplatePropagation)IntegrationTest\.php))' 18278
