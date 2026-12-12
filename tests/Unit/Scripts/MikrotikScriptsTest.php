@@ -25,7 +25,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
 require_once dirname(__DIR__, 3) . '/include/global.php';
 require_once dirname(__DIR__, 2) . '/Helpers/MikrotikScriptDatabase.php';
 
-foreach (['cpu', 'disk', 'health', 'interfaces', 'mem', 'procs', 'qcount', 'qtrees', 'queues', 'qusers', 'snmpget', 'trees', 'uptime', 'users', 'wapcount', 'wireless_reg', 'wrcount'] as $script) {
+foreach (['cpu', 'disk', 'health', 'health_sensors', 'interfaces', 'mem', 'procs', 'qcount', 'qtrees', 'queues', 'qusers', 'snmpget', 'storage', 'trees', 'uptime', 'users', 'wapcount', 'wireless_aps', 'wireless_reg', 'wrcount'] as $script) {
 	require_once dirname(__DIR__, 3) . '/scripts/ss_mikrotik_' . $script . '.php';
 }
 
@@ -143,16 +143,18 @@ test('wireless registrations map the data query fields and graph uptime in secon
 	});
 });
 
-// The poller records zero for disconnected registrations and malformed samples.
+// The poller records zero for disconnected registrations and malformed samples, and U for a field a present registration does not report.
 test('wireless registration polling preserves zero for invalid readings on a present row', function () {
 	mikrotik_script_database(function () {
 		db_execute_prepared('UPDATE plugin_mikrotik_wireless_registrations
 			SET Uptime = ?, TxBytes = ?, RxStrengthChl = ?
 			WHERE host_id = ? AND `index` = ?', ['unavailable', null, 0, 1, 'AA:BB:CC:DD:EE:FF']);
 
-		foreach (['Uptime', 'TxBytes', 'RxStrengthCh1'] as $field) {
+		foreach (['Uptime', 'RxStrengthCh1'] as $field) {
 			expect(ss_mikrotik_wireless_reg(1, 'get', $field, 'AA:BB:CC:DD:EE:FF'))->toBe('0');
 		}
+
+		expect(ss_mikrotik_wireless_reg(1, 'get', 'TxBytes', 'AA:BB:CC:DD:EE:FF'))->toBe('U');
 	});
 });
 
@@ -162,4 +164,68 @@ test('snmpget returns U for a bad device or OID', function () {
 			->and(ss_mikrotik_snmpget(1, '.1.3; ls'))->toBe('U')
 			->and(ss_mikrotik_snmpget(1, '.1.3.6.1.2.1.1.3.0'))->toBe('U');
 	});
+});
+
+test('wireless registrations return U for a field a present registration does not report', function () {
+	mikrotik_script_database(function () {
+		expect(ss_mikrotik_wireless_reg(1, 'get', 'Strength', 'AA:BB:CC:DD:EE:FF'))->toBe('-47')
+			->and(ss_mikrotik_wireless_reg(1, 'get', 'SignalToNoise', 'AA:BB:CC:DD:EE:FF'))->toBe('U')
+			->and(ss_mikrotik_wireless_reg(1, 'get', 'SignalToNoise', '11:22:33:44:55:66'))->toBe('30')
+			->and(ss_mikrotik_wireless_reg(2, 'get', 'Strength', 'DE:AD:BE:EF:00:01'))->toBe('0');
+	});
+});
+
+test('wireless access points are indexed by interface index', function () {
+	mikrotik_script_database(function () {
+		expect(mikrotik_script_output(fn () => ss_mikrotik_wireless_aps(1, 'index')))->toBe('1' . PHP_EOL . '2' . PHP_EOL)
+			->and(ss_mikrotik_wireless_aps(1, 'num_indexes'))->toBe('2')
+			->and(ss_mikrotik_wireless_aps(3, 'num_indexes'))->toBe('0')
+			->and(mikrotik_script_output(fn () => ss_mikrotik_wireless_aps(1, 'query', 'apSSID')))->toBe('1!office' . PHP_EOL . '2!guest' . PHP_EOL)
+			->and(mikrotik_script_output(fn () => ss_mikrotik_wireless_aps(1, 'query', 'apBand')))->toContain('1!5ghz-ax')
+			->and(mikrotik_script_output(fn () => ss_mikrotik_wireless_aps(1, 'query', 'apClientCount')))->toBe('')
+			->and(ss_mikrotik_wireless_aps(1, 'get', 'apClientCount', '1'))->toBe('6')
+			->and(ss_mikrotik_wireless_aps(1, 'get', 'apAuthClientCount', '1'))->toBe('5')
+			->and(ss_mikrotik_wireless_aps(1, 'get', 'apNoiseFloor', '1'))->toBe('-107')
+			->and(ss_mikrotik_wireless_aps(1, 'get', 'apOverallTxCCQ', '1'))->toBe('53')
+			->and(ss_mikrotik_wireless_aps(1, 'get', 'apClientCount', '2'))->toBe('U')
+			->and(ss_mikrotik_wireless_aps(1, 'get', 'apSSID', '1'))->toBe('U')
+			->and(ss_mikrotik_wireless_aps(1, 'bogus'))->toBe('');
+	});
+});
+
+test('storage entries report their size and used space in bytes', function () {
+	mikrotik_script_database(function () {
+		expect(mikrotik_script_output(fn () => ss_mikrotik_storage(1, 'index')))->toBe('65536' . PHP_EOL . '131072' . PHP_EOL . '196608' . PHP_EOL)
+			->and(ss_mikrotik_storage(1, 'num_indexes'))->toBe('3')
+			->and(mikrotik_script_output(fn () => ss_mikrotik_storage(1, 'query', 'storageDescription')))->toContain('131072!system disk')
+			->and(mikrotik_script_output(fn () => ss_mikrotik_storage(1, 'query', 'storageSize')))->toBe('')
+			->and(ss_mikrotik_storage(1, 'get', 'storageSize', '65536'))->toBe('1073741824')
+			->and(ss_mikrotik_storage(1, 'get', 'storageUsed', '65536'))->toBe('404180992')
+			->and(ss_mikrotik_storage(1, 'get', 'storageUsed', '131072'))->toBe('U')
+			->and(ss_mikrotik_storage(1, 'get', 'storageUsed', '196608'))->toBe('U')
+			->and(ss_mikrotik_storage(1, 'get', 'description', '65536'))->toBe('U')
+			->and(ss_mikrotik_storage(2, 'get', 'storageSize', '65536'))->toBe('U')
+			->and(ss_mikrotik_storage(1, 'bogus'))->toBe('');
+	});
+});
+
+test('health sensors are indexed by name and report their value', function () {
+	mikrotik_script_database(function () {
+		expect(mikrotik_script_output(fn () => ss_mikrotik_health_sensors(1, 'index')))->toBe('cpu-temperature' . PHP_EOL . 'psu1-voltage' . PHP_EOL . 'temperature' . PHP_EOL)
+			->and(ss_mikrotik_health_sensors(1, 'num_indexes'))->toBe('3')
+			->and(mikrotik_script_output(fn () => ss_mikrotik_health_sensors(1, 'query', 'sensorUnit')))->toContain('psu1-voltage!V')
+			->and(mikrotik_script_output(fn () => ss_mikrotik_health_sensors(1, 'query', 'sensorValue')))->toBe('')
+			->and(ss_mikrotik_health_sensors(1, 'get', 'sensorValue', 'cpu-temperature'))->toBe('48')
+			->and(ss_mikrotik_health_sensors(1, 'get', 'sensorValue', 'temperature'))->toBe('U')
+			->and(ss_mikrotik_health_sensors(1, 'get', 'sensorUnit', 'cpu-temperature'))->toBe('U')
+			->and(ss_mikrotik_health_sensors(1, 'bogus'))->toBe('');
+	});
+});
+
+test('the data query scripts answer without the plugin tables', function () {
+	$fixture = dirname(__DIR__, 2) . '/fixtures/Core/MikrotikScriptsMissingTables.php';
+	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
+
+	expect($status)->toBe(0)
+		->and(implode("\n", $output))->toBe('{"passed":"mikrotik-scripts-missing-tables"}');
 });

@@ -27,7 +27,10 @@ on:
       - 'tests/tools/normalize_request_coverage.php'
       - 'tests/tools/report_changed_coverage.py'
       - 'tests/tools/run_pr_change_tests.sh'
+      - 'tests/tools/pr_change_tests.d/**'
+      - 'tests/tools/probe_groups.sh'
       - 'tests/tools/run_request_coverage.sh'
+      - 'tests/tools/request_coverage.d/**'
       - 'tests/tools/run_data_query_coverage.sh'
       - 'tests/Helpers/DataQueryHarness.php'
       - 'tests/integration/DataQueryReindexTest.php'
@@ -81,7 +84,7 @@ jobs:
           ini-values: memory_limit=1G
           dependency-mode: locked-tests
           install-args: --prefer-dist --no-progress --no-interaction
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22'
       - name: Install browser test dependencies

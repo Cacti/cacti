@@ -438,9 +438,27 @@ function reports_form_actions() : void {
 
 	$current_user_id = (int) $_SESSION[SESS_USER_ID];
 	$reports_admin   = is_reports_admin();
-	$reportit_exists = db_table_exists('plugin_reportit_reports');
+	$reportit_access = reports_reportit_available() ? reports_reportit_access() : '';
 
-	$can_manage_report = static function (string $type, int $report_id) use ($current_user_id, $reports_admin, $reportit_exists) : bool {
+	$can_manage_report = static function (string $type, int $report_id) use ($current_user_id, $reports_admin, $reportit_access) : bool {
+		// ReportIt's reports go by ReportIt's realms, not Reports Administration
+		if ($type === 'reportit') {
+			if ($reportit_access === '') {
+				return false;
+			}
+
+			// as ReportIt's own pages, never a report that is running
+			$owner_id = db_fetch_cell_prepared('SELECT user_id
+				FROM plugin_reportit_reports
+				WHERE id = ?
+				AND state <> 1',
+				[$report_id]
+			);
+
+			return $owner_id !== false && $owner_id !== null && $owner_id !== ''
+				&& ($reportit_access === 'admin' || (int) $owner_id === $current_user_id);
+		}
+
 		if ($reports_admin) {
 			return true;
 		}
@@ -448,16 +466,6 @@ function reports_form_actions() : void {
 		if ($type === 'reports') {
 			$owner_id = db_fetch_cell_prepared('SELECT user_id
 				FROM reports
-				WHERE id = ?',
-				[$report_id]
-			);
-
-			return ((int) $owner_id === $current_user_id);
-		}
-
-		if ($type === 'reportit' && $reportit_exists) {
-			$owner_id = db_fetch_cell_prepared('SELECT user_id
-				FROM plugin_reportit_reports
 				WHERE id = ?',
 				[$report_id]
 			);
@@ -511,7 +519,7 @@ function reports_form_actions() : void {
 							[$_SESSION[SESS_USER_ID], $report_id]
 						);
 					} elseif ($type == 'reportit') {
-						if (function_exists('api_reportit_take_ownership')) {
+						if ($reportit_access === 'admin' && function_exists('api_reportit_take_ownership')) {
 							api_reportit_take_ownership($report_id, $_SESSION[SESS_USER_ID]);
 						}
 					}
@@ -520,7 +528,8 @@ function reports_form_actions() : void {
 						duplicate_reports((int) $report_id, gnrv('name_format'));
 					} elseif ($type == 'reportit') {
 						if (function_exists('api_reportit_duplicate_report')) {
-							api_reportit_duplicate_report($report_id);
+							// ReportIt names its copies with <report_title> where this page uses <name>
+							api_reportit_duplicate_report((int) $report_id, str_replace('<name>', '<report_title>', gnrv('name_format')));
 						}
 					}
 				} elseif (gnrv('drp_action') == REPORTS_ENABLE) { // enable
@@ -600,7 +609,7 @@ function reports_form_actions() : void {
 		$form_data = [
 			'general' => [
 				'page'       => get_current_page(),
-				'actions'    => $reports_actions,
+				'actions'    => reports_page_actions(),
 				'optvar'     => 'drp_action',
 				'item_array' => $iarray,
 				'item_list'  => $ilist
@@ -2177,7 +2186,8 @@ function create_reports_filter() : array {
 				'report_type' => [
 					'method'         => 'drop_array',
 					'friendly_name'  => __('Report Type'),
-					'filter'         => FILTER_VALIDATE_INT,
+					'filter'         => FILTER_VALIDATE_REGEXP,
+					'filter_options' => ['options' => ['regexp' => '/^(-1|reports|reportit)$/']],
 					'default'        => '-1',
 					'pageset'        => true,
 					'array'          => $report_types,
@@ -2244,6 +2254,101 @@ function draw_reports_filter(bool $render = false) : void {
 }
 
 /**
+ * The current user's access to ReportIt's reports, by ReportIt's own realms:
+ * Manage Reports for every user's reports, Create Reports for the user's own.
+ * ReportIt defines the realm constants while it is loaded.
+ *
+ * @return string 'admin', 'owner', or '' for none.
+ */
+function reports_reportit_access() : string {
+	if (defined('REPORTIT_USER_ADMIN') && is_realm_allowed(constant('REPORTIT_USER_ADMIN'))) {
+		return 'admin';
+	}
+
+	if (defined('REPORTIT_USER_OWNER') && is_realm_allowed(constant('REPORTIT_USER_OWNER'))) {
+		return 'owner';
+	}
+
+	return '';
+}
+
+/**
+ * The bulk actions of the Reports page: Take Ownership for reports
+ * administrators, and for ReportIt's administrators while ReportIt's reports
+ * are listed.
+ *
+ * @return array The actions, by action id.
+ */
+function reports_page_actions() : array {
+	global $reports_actions;
+
+	$actions = $reports_actions;
+
+	if (!isset($actions[REPORTS_OWN]) && reports_reportit_available() && reports_reportit_access() === 'admin') {
+		$actions[REPORTS_OWN] = __('Take Ownership');
+	}
+
+	return $actions;
+}
+
+/**
+ * Whether the ReportIt plugin's reports are listed and managed on the Reports
+ * page: the plugin is enabled, its reports table has the scheduler columns,
+ * its report functions are loaded, and the user has one of its realms.
+ *
+ * @return bool True when ReportIt's reports are available.
+ */
+function reports_reportit_available() : bool {
+	return api_plugin_is_enabled('reportit')
+		&& db_table_exists('plugin_reportit_reports')
+		&& db_column_exists('plugin_reportit_reports', 'sched_type')
+		&& function_exists('api_reportit_delete_report')
+		&& reports_reportit_access() !== '';
+}
+
+/**
+ * Limits a report list to the current user's reports, unless the user may see
+ * everyone's.
+ *
+ * @param bool   $all       Whether the user may see every user's reports.
+ * @param string $sql_where The filter of the page.
+ *
+ * @return array The join to the report owners, and the filter.
+ */
+function reports_owner_filter(bool $all, string $sql_where) : array {
+	if ($all) {
+		return ['LEFT JOIN user_auth AS ua ON ua.id = report.user_id', $sql_where];
+	}
+
+	$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' ua.id=' . (int) $_SESSION[SESS_USER_ID];
+
+	return ['INNER JOIN user_auth AS ua ON ua.id = report.user_id', $sql_where];
+}
+
+/**
+ * The column the Reports page sorts by.  Every list selects the same column
+ * names, so they sort by those names, which a combined list can order by.
+ *
+ * @return string The column to sort by.
+ */
+function reports_sort_column() : string {
+	$columns = [
+		'name'                => 'name',
+		'report.name'         => 'name',
+		'type'                => 'type',
+		'report.full_name'    => 'full_name',
+		'sched_type'          => 'sched_type',
+		'report.enabled'      => 'enabled',
+		'next_start'          => 'next_start',
+		'report.last_started' => 'last_started',
+		'report.run_limit'    => 'run_limit',
+		'report.last_runtime' => 'last_runtime',
+	];
+
+	return $columns[cacti_validate_sort_column((string) grv('sort_column'), array_keys($columns), 'name')];
+}
+
+/**
  * Generates and displays the reports page with filtering, sorting, and pagination options.
  */
 function reports() : void {
@@ -2273,17 +2378,20 @@ function reports() : void {
 		$sql_where .= ($sql_where != '' ? " AND report.enabled=''" : " WHERE report.enabled=''");
 	}
 
-	// account for permissions
-	if (is_reports_admin()) {
-		$sql_join = 'LEFT JOIN user_auth AS ua ON ua.id = report.user_id';
-	} else {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' user_auth.id=' . $_SESSION[SESS_USER_ID];
-		$sql_join = 'INNER JOIN user_auth AS ua ON ua.id = report.user_id';
-	}
+	// account for permissions: ReportIt's reports go by ReportIt's realms
+	$reportit = reports_reportit_available();
+
+	[$rit_join, $rit_where] = reports_owner_filter($reportit && reports_reportit_access() === 'admin', $sql_where);
+	[$sql_join, $sql_where] = reports_owner_filter(is_reports_admin(), $sql_where);
+
+	// ReportIt's recipients, which a fresh ReportIt 3.0 install left out
+	$rit_mail = $reportit && db_column_exists('plugin_reportit_reports', 'bcc') ? 'report.email, report.bcc' : "'' AS email, '' AS bcc";
+
+	$sql_order = 'ORDER BY ' . reports_sort_column() . ' ' . (strtoupper((string) grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') . ', type, id';
 
 	$reports_list = [];
 
-	if (db_table_exists('plugin_reportit_reports')) {
+	if ($reportit) {
 		if (grv('report_type') == '-1') {
 			$total_rows = db_fetch_cell("SELECT SUM(row_count)
 				FROM (
@@ -2294,25 +2402,25 @@ function reports() : void {
 					UNION ALL
 					SELECT COUNT(report.id) AS row_count
 					FROM plugin_reportit_reports AS report
-					$sql_join
-					$sql_where
+					$rit_join
+					$rit_where
 				) AS rs");
 
 			$reports_list = db_fetch_assoc("
 				SELECT 'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-				report.from_email, report.from_name, report.email, report.bcc, report.next_start
+				report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
 				FROM reports AS report
 				$sql_join
 				$sql_where
-				UNION
+				UNION ALL
 				SELECT 'reportit' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-				'-' AS from_email, '-' AS from_name, '-' AS email, '-' AS bcc, report.next_start
+				'' AS from_email, '' AS from_name, $rit_mail, report.notify_list, report.next_start
 				FROM plugin_reportit_reports AS report
-				$sql_join
-				$sql_where
-				ORDER BY " . sanitize_sql_column(grv('sort_column')) . ' ' . (strtoupper(grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
+				$rit_join
+				$rit_where
+				$sql_order" .
 				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
 		} elseif (grv('report_type') == 'reports') {
 			$total_rows = db_fetch_cell("SELECT COUNT(report.id)
@@ -2323,28 +2431,31 @@ function reports() : void {
 			$reports_list = db_fetch_assoc("SELECT
 				'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-				report.from_email, report.from_name, report.email, report.bcc, report.next_start
+				report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
 				FROM reports AS report
 				$sql_join
 				$sql_where
-				ORDER BY " . sanitize_sql_column(grv('sort_column')) . ' ' . (strtoupper(grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
+				$sql_order" .
 				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
 		} else {
 			$total_rows = db_fetch_cell("SELECT COUNT(report.id)
 				FROM plugin_reportit_reports AS report
-				$sql_join
-				$sql_where");
+				$rit_join
+				$rit_where");
 
 			$reports_list = db_fetch_assoc("SELECT
 				'reportit' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 				report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-				'-' AS from_email, '-' AS from_name, '-' AS email, '-' AS bcc, report.next_start
+				'' AS from_email, '' AS from_name, $rit_mail, report.notify_list, report.next_start
 				FROM plugin_reportit_reports AS report
-				$sql_join
-				$sql_where
-				ORDER BY " . sanitize_sql_column(grv('sort_column')) . ' ' . (strtoupper(grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
+				$rit_join
+				$rit_where
+				$sql_order" .
 				' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
 		}
+	} elseif (grv('report_type') == 'reportit') {
+		// ReportIt's reports are not listed while the plugin is disabled
+		$total_rows = 0;
 	} else {
 		$total_rows = db_fetch_cell("SELECT COUNT(report.id)
 			FROM reports AS report
@@ -2354,11 +2465,11 @@ function reports() : void {
 		$reports_list = db_fetch_assoc("SELECT
 			'reports' AS type, ua.full_name, ua.username, report.id, report.user_id, report.name, report.enabled,
 			report.sched_type, report.last_runtime, report.last_started, report.run_limit,
-			report.from_email, report.from_name, report.email, report.bcc, report.next_start
+			report.from_email, report.from_name, report.email, report.bcc, report.notify_list, report.next_start
 			FROM reports AS report
 			$sql_join
 			$sql_where
-			ORDER BY " . sanitize_sql_column(grv('sort_column')) . ' ' . (strtoupper(grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') .
+			$sql_order" .
 			' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
 	}
 
@@ -2475,12 +2586,12 @@ function reports() : void {
 			}
 
 			if ($report['bcc'] != '') {
-				$notify .= '<i class="ti ti-eye-off" title="' . __('Blind Copy in Use') . '"></i>';
+				$notify .= '<i class="ti ti-eye-off" title="' . __esc('Blind Copy in Use') . '"></i>';
 				$found  = true;
 			}
 
-			if ($report['bcc'] != '') {
-				$notify .= '<i class="ti ti-flag" title="' . __('Notification List in Use') . '"></i>';
+			if ($report['notify_list'] > 0) {
+				$notify .= '<i class="ti ti-flag" title="' . __esc('Notification List in Use') . '"></i>';
 				$found  = true;
 			}
 
@@ -2519,7 +2630,7 @@ function reports() : void {
 	}
 
 	// draw the dropdown containing a list of available actions for this form
-	draw_actions_dropdown($reports_actions);
+	draw_actions_dropdown(reports_page_actions());
 
 	form_end();
 
