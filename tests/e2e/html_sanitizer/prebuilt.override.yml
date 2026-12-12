@@ -1,0 +1,10 @@
+# Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+# Optional: run an already built tests/e2e image against the working tree
+# instead of building a new image (CACTI_E2E_IMAGE in html_sanitizer_docker.sh).
+# The tree needs include/vendor and include/config.php (from config.php.dist).
+services:
+  cacti:
+    image: ${CACTI_E2E_IMAGE:?set CACTI_E2E_IMAGE}
+    volumes:
+      - ../..:/var/www/html
+      - ./entrypoint.sh:/usr/local/bin/cacti-entrypoint:ro
