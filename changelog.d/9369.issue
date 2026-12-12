@@ -1,0 +1,1 @@
+Fix getSNMPFields() and getSNMPValues() sending a literal $sql_where to the database, which broke the SNMP field and value checks of add_graphs.php
