@@ -10,10 +10,10 @@ INI
 for dir in /var/www/html/cacti/cache \
            /var/www/html/cacti/rra \
            /var/www/html/cacti/log; do
-    [ -d "$dir" ] && chown -R www-data:www-data "$dir"
+    [[ -d "$dir" ]] && chown -R www-data:www-data "$dir"
 done
 
-if [ ! -f /var/www/html/cacti/include/config.php ]; then
+if [[ ! -f /var/www/html/cacti/include/config.php ]]; then
     # Reject quotes/backslashes that would break the PHP string literals below
     for _var in DB_NAME DB_HOST DB_USER DB_PASS DB_PORT; do
         _val="${!_var:-}"
@@ -75,7 +75,7 @@ PHPCONFIG
     chown root:www-data "$config_tmp"
     chmod 0640 "$config_tmp"
     mv -nT "$config_tmp" /var/www/html/cacti/include/config.php
-    if [ ! -f /var/www/html/cacti/include/config.php ]; then
+    if [[ ! -f /var/www/html/cacti/include/config.php ]]; then
         echo 'ERROR: could not publish a regular include/config.php' >&2
         exit 1
     fi

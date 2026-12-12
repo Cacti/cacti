@@ -49,9 +49,13 @@ test('the structured grammar is fixed and documented in one place', function () 
 	expect($body)->toContain('get_client_addr()');
 });
 
-test('the failure line fires from the universal choke point and the 2FA branch', function () use ($loginSrc, $twofaSrc) {
-	// one emission per login attempt, at auth_login.php's generic failure exit
-	expect($loginSrc)->toContain("auth_log_failure(\$username, auth_realm_token((int) \$frv_realm), !empty(\$id) ? 'bad_password' : 'no_such_user')");
+test('the failure line fires from the universal choke point and the 2FA branch', function () use ($authSrc, $loginSrc, $twofaSrc) {
+	// one emission per login attempt, at auth_login.php's generic failure exit,
+	// which records failures through auth_login_record_failure()
+	expect($loginSrc)->toContain('auth_login_record_failure($username, (int) $frv_realm, $login_realm ?? (int) $frv_realm);');
+	$start = strpos($authSrc, 'function auth_login_record_failure(');
+	$body  = substr($authSrc, $start, strpos($authSrc, "\n}", $start) - $start);
+	expect($body)->toContain("auth_log_failure(\$username, auth_realm_token(\$realm), !empty(\$id) ? 'bad_password' : 'no_such_user')");
 	// a failed second factor is a brute-force signal too
 	expect($twofaSrc)->toContain("auth_log_failure(\$user['username'], auth_realm_token((int) \$user['realm']), '2fa')");
 });
@@ -76,6 +80,20 @@ test('the bundled fail2ban filter matches the emitted line and extracts the IP',
 	expect($m4['host'])->toBe('203.0.113.7');
 	expect(preg_match($regex, $v6, $m6))->toBe(1);
 	expect($m6['host'])->toBe('2001:db8::42');
+});
+
+test('the rate_limited reason is documented with the others and matched by the filter', function () use ($authSrc, $filter) {
+	$readme = (string) file_get_contents(CACTI_PATH_BASE . '/misc/fail2ban/README.md');
+
+	expect($authSrc)->toContain('@param string $reason   Reason token: bad_password|no_such_user|2fa|rate_limited.')
+		->and($filter)->toContain('# reason is one of: bad_password, no_such_user, 2fa, rate_limited')
+		->and($readme)->toContain('`bad_password`, `no_such_user`, `2fa`, or `rate_limited`')
+		->and($readme)->toContain('attempts refused with `rate_limited` also count towards a ban');
+
+	$line = '2026-08-13 09:15:42 - AUTH FAILURE user="alice" realm="local" ip="203.0.113.7" reason="rate_limited"';
+
+	expect(preg_match(_f2b_regex($filter), $line, $m))->toBe(1)
+		->and($m['host'])->toBe('203.0.113.7');
 });
 
 test('the filter does not match successful logins or unrelated lines', function () use ($filter) {
