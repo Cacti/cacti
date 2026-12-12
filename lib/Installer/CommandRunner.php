@@ -39,9 +39,9 @@ final readonly class CommandRunner {
 	}
 
 	/** @param list<string> $command
-	 * @param array<string, string> $env Variables added to the child's environment. Symfony
-	 *                                   inherits only variables PHP was started with, so a value
-	 *                                   set with putenv() must be passed here to reach the child.
+	 * @param  array<string, string>                      $env Variables added to the child's environment. Symfony
+	 *                                                         inherits only variables PHP was started with, so a value
+	 *                                                         set with putenv() must be passed here to reach the child.
 	 * @return array{exitCode: int, output: list<string>}
 	 */
 	public function run(array $command, array $env = []) : array {
