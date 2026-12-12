@@ -150,7 +150,7 @@ updates:
 
   # Images are pinned as tag@digest; these entries move both together.
   - package-ecosystem: docker
-    directories: [/docker, /tests/e2e, /tests/fixtures/snmp-coverage, /tests/snmpv3]
+    directories: [/docker, /tests/e2e, /tests/e2e/ldap, /tests/fixtures/snmp-coverage, /tests/snmpv3]
     schedule: {interval: weekly, day: monday}
     open-pull-requests-limit: 5
     cooldown: {default-days: 7}
@@ -198,10 +198,6 @@ updates:
       # Major MariaDB tags include short-lived rolling releases; stay on the
       # LTS lines the workflows test and move between them by hand.
       - dependency-name: mariadb
-        update-types: ["version-update:semver-major"]
-      # 2.x is a rewrite with a different CLI and bootstrap layout; the e2e
-      # stack's --copy-service and custom LDIF mount need 1.x.
-      - dependency-name: osixia/openldap
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directories: [/tests/e2e, /tests/e2e/discovery, /tests/e2e/docker]
