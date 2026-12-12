@@ -16,6 +16,17 @@ updates:
       github-actions: {patterns: ["*"], update-types: [minor, patch]}
     labels: [dependencies, github_actions]
     commit-message: {prefix: ci, include: scope}
+  # CI-only Python tools in .github/requirements-ci.txt. Dependabot keeps
+  # the --hash lines in step with each new version.
+  - package-ecosystem: pip
+    directory: /.github
+    schedule: {interval: weekly, day: friday}
+    open-pull-requests-limit: 5
+    cooldown: {semver-major-days: 7}
+    groups:
+      ci-python: {patterns: ["*"], update-types: [minor, patch]}
+    labels: [dependencies]
+    commit-message: {prefix: ci, include: scope}
   - package-ecosystem: composer
     directory: /
     schedule: {interval: weekly, day: monday}

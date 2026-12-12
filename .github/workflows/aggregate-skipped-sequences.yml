@@ -8,6 +8,12 @@ on:
       - 'lib/database.php'
       - 'tests/integration/fixtures/aggregate_skipped_sequences.php'
       - '.github/workflows/aggregate-skipped-sequences.yml'
+      - 'lib/aggregate.php'
+      - 'cacti.sql'
+      - 'include/config.php.dist'
+      - 'include/cli_check.php'
+      - 'composer.json'
+      - 'composer.lock'
   push:
     branches: [develop]
     paths:
@@ -15,10 +21,22 @@ on:
       - 'lib/database.php'
       - 'tests/integration/fixtures/aggregate_skipped_sequences.php'
       - '.github/workflows/aggregate-skipped-sequences.yml'
+      - 'lib/aggregate.php'
+      - 'cacti.sql'
+      - 'include/config.php.dist'
+      - 'include/cli_check.php'
+      - 'composer.json'
+      - 'composer.lock'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# Supersede runs for the same pull request. Other events group by commit, so
+# a push run is never cancelled or replaced by a later push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   skipped-sequences:
@@ -56,7 +74,7 @@ jobs:
           --health-interval=5s --health-timeout=5s --health-retries=30
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup PHP

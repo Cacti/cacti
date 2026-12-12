@@ -25,6 +25,11 @@ on:
       - 'tests/e2e/installer_failure_paths.php'
       - 'tests/fixtures/InstallerCliProbe.php'
       - 'tests/integration/Installer*.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+      - 'tests/Unit/Ui/Utility/MysqlCapabilityMatrixTest.php'
+      - 'tests/integration/Issue7343InstallerCsrfRecoveryIntegrationTest.php'
   pull_request:
     branches: [develop]
     paths:
@@ -49,6 +54,11 @@ on:
       - 'tests/e2e/installer_failure_paths.php'
       - 'tests/fixtures/InstallerCliProbe.php'
       - 'tests/integration/Installer*.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+      - 'tests/Unit/Ui/Utility/MysqlCapabilityMatrixTest.php'
+      - 'tests/integration/Issue7343InstallerCsrfRecoveryIntegrationTest.php'
   workflow_dispatch:
 
 permissions:
@@ -66,7 +76,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -106,7 +116,7 @@ jobs:
 
       - name: Upload unit coverage
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer-unit-coverage
           path: installer-unit-coverage.xml
@@ -119,7 +129,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
