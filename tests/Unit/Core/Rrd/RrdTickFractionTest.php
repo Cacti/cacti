@@ -19,12 +19,21 @@ function rrd_tick_fraction_fixture() : array {
 
 test('the graph command builds each TICK through the checked fraction', function () : void {
 	expect(rrd_tick_fraction_fixture())->toBe([
-		'blank'    => "TICK:a#FF0000:0.1:'Ticks'",
-		'half'     => "TICK:a#FF0000:0.5:'Ticks'",
-		'zero'     => "TICK:a#FF0000:0:'Ticks'",
-		'negative' => "TICK:a#FF0000:-0.25:'Ticks'",
-		'command'  => "TICK:a#FF0000:0.1:'Ticks'",
+		'blank'    => "TICK:a#FF0000:0.1:'  Ticks'",
+		'half'     => "TICK:a#FF0000:0.5:'  Ticks'",
+		'zero'     => "TICK:a#FF0000:0:'  Ticks'",
+		'negative' => "TICK:a#FF0000:-0.25:'  Ticks'",
+		'command'  => "TICK:a#FF0000:0.1:'  Ticks'",
+		'nolegend' => "TICK:a#FF0000:0.5:''",
 	]);
+});
+
+test('the graph command leaves the TICK legend to RRDtool 1.10 and later', function () : void {
+	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/TickFraction.php';
+	exec('CACTI_TICK_RRDTOOL_VERSION=1.10.0 ' . escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
+	expect($status)->toBe(0);
+
+	expect(json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR)['half'])->toBe("TICK:a#FF0000:0.5:'Ticks'");
 });
 
 test('RRDtool renders every TICK the graph command builds', function () : void {

@@ -997,9 +997,10 @@ INSERT INTO `table_columns` VALUES ('processes',3,'tasktype','varchar(64)','NO',
 INSERT INTO `table_columns` VALUES ('processes',4,'taskname','varchar(40)','NO','PRI','','');
 INSERT INTO `table_columns` VALUES ('processes',5,'taskid','int(10) unsigned','NO','PRI','0','');
 INSERT INTO `table_columns` VALUES ('processes',6,'timeout','int(10) unsigned','YES','','300','');
-INSERT INTO `table_columns` VALUES ('processes',7,'started','timestamp','NO','','current_timestamp()','');
-INSERT INTO `table_columns` VALUES ('processes',8,'last_update','timestamp','NO','','0000-00-00 00:00:00','');
-INSERT INTO `table_columns` VALUES ('processes',9,'hostname','varchar(100)','NO','','','');
+INSERT INTO `table_columns` VALUES ('processes',7,'connection_id','bigint(20) unsigned','NO','','0','');
+INSERT INTO `table_columns` VALUES ('processes',8,'started','timestamp','NO','','current_timestamp()','');
+INSERT INTO `table_columns` VALUES ('processes',9,'last_update','timestamp','NO','','0000-00-00 00:00:00','');
+INSERT INTO `table_columns` VALUES ('processes',10,'hostname','varchar(100)','NO','','','');
 INSERT INTO `table_columns` VALUES ('reports',1,'id','mediumint(8) unsigned','NO','PRI',NULL,'auto_increment');
 INSERT INTO `table_columns` VALUES ('reports',2,'user_id','mediumint(8) unsigned','NO','','0','');
 INSERT INTO `table_columns` VALUES ('reports',3,'name','varchar(100)','NO','','','');
