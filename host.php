@@ -915,8 +915,8 @@ function host_edit() : void {
 	}
 
 	// drop the legacy MD5/DES SNMPv3 algorithms from the pickers when disabled
-	$fields_host_edit['snmp_auth_protocol']['array'] = snmp_auth_protocol_options(isset($host['snmp_auth_protocol']) ? $host['snmp_auth_protocol'] : '');
-	$fields_host_edit['snmp_priv_protocol']['array'] = snmp_priv_protocol_options(isset($host['snmp_priv_protocol']) ? $host['snmp_priv_protocol'] : '');
+	$fields_host_edit['snmp_auth_protocol']['array'] = snmp_auth_protocol_options($host['snmp_auth_protocol'] ?? '');
+	$fields_host_edit['snmp_priv_protocol']['array'] = snmp_priv_protocol_options($host['snmp_priv_protocol'] ?? '');
 
 	// a Stream Device moves itself to the Data Collector that receives its data
 	if (!empty($host['id']) && $host['availability_method'] == AVAIL_STREAM) {
@@ -1224,7 +1224,7 @@ function device_reindex_methods(array $item, array $host) : void {
 	$i = 0;
 
 	foreach ($reindex_types as $key => $type) {
-		if ($i == 0) {
+		if ($i === 0) {
 			print "<fieldset class='reindex_methods'>";
 		}
 		print "<input name='reindex_radio_" . $item['id'] . "' type='radio' data-device-id='" . $host['id'] . "' data-query-id='" . $item['id'] . "' data-reindex-method='" . $key . "' id='reindex_" . $item['id'] . '_' . $key . "'" . ($item['reindex_method'] == $key ? ' checked="checked"' : '') . ' />';
@@ -1781,7 +1781,7 @@ function host() : void {
 
 	html_header_sort_checkbox($display_text, grv('sort_column'), grv('sort_direction'), false);
 
-	if (sizeof($display_text) != $display_text_size && cacti_sizeof($hosts)) { // display_text changed
+	if (sizeof($display_text) !== $display_text_size && cacti_sizeof($hosts)) { // display_text changed
 		api_plugin_hook_function('device_table_replace', $hosts);
 	} elseif (cacti_sizeof($hosts)) {
 		foreach ($hosts as $host) {

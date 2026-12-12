@@ -153,7 +153,7 @@ function cacti_resolve_client_addr(array $server, array $trusted, array $headers
 			continue;
 		}
 
-		$chain = array_map('trim', explode(',', (string) $server[$key]));
+		$chain = array_map(trim(...), explode(',', (string) $server[$key]));
 
 		for ($i = cacti_sizeof($chain) - 1; $i >= 0; $i--) {
 			if ($chain[$i] === '') {

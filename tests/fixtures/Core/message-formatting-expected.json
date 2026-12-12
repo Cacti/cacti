@@ -228,7 +228,7 @@
     ["plugin_good", 1, "Plugin &apos;test_plugin&apos; passed its configuration check and can be enabled."]
   ],
   "pollers.php": [
-    ["dupe_dbhost", 3, "You have already used this database hostname &apos;edge.example&apos;.  Please enter a non-duplicate database hostname."],
+    ["dupe_dbhost", 3, "You have already used this database hostname &apos;db.edge.example&apos;.  Please enter a non-duplicate database hostname."],
     ["dupe_hostname", 3, "You have already used this hostname &apos;edge.example&apos;.  Please enter a non-duplicate hostname."],
     ["poller_sync_permission", 3, "Permission Denied"]
   ],

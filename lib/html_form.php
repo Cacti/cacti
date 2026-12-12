@@ -892,7 +892,7 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 		$prev_val = $default_val;
 	}
 
-	print "<input type='$type' " . ($type == 'password' || $type == 'password_confirm' ? 'autocomplete="off" readonly onfocus="this.removeAttribute(\'readonly\');"' : '') . ($title != '' ? ' title="' . htmle($title) . '"' : '');
+	print "<input type='$type' " . ($type === 'password' || $type === 'password_confirm' ? 'autocomplete="off" readonly onfocus="this.removeAttribute(\'readonly\');"' : '') . ($title != '' ? ' title="' . htmle($title) . '"' : '');
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
@@ -991,7 +991,7 @@ function form_hidden_box(string $form_name, mixed $prev_val, mixed $default_val,
 function form_dropdown(string $form_name, array $form_data, string $column_display, mixed $column_id,
 	mixed $prev_val, string $none_entry, mixed $default_val, string $class = '',
 	string $on_change = '', string $display_name = '') : void {
-	global $form_id;
+	global $form_id, $form_open;
 
 	if ($prev_val == '') {
 		$prev_val = $default_val;
@@ -999,7 +999,7 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
-			$class .= ($class != '' ? ' ' : '') . 'txtErrorTextBox';
+			$class .= ($class !== '' ? ' ' : '') . 'txtErrorTextBox';
 			unset($_SESSION[SESS_ERROR_FIELDS][$form_name]);
 		}
 	}
@@ -1016,15 +1016,20 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
 		$display = '';
 	}
 
-	if ($class != '') {
-		$class = " class='$class' ";
+	if ($class !== '') {
+		$class = " class='" . htmle($class) . "' ";
 	}
 
-	if ($on_change != '') {
-		$on_change = " onChange='$on_change' ";
+	if ($on_change !== '') {
+		$on_change = " onChange='" . htmle($on_change) . "' ";
 	}
 
-	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . ' form="' . $form_id . '">';
+	// A select drawn outside form_start() and form_end(), as on the action
+	// confirmation pages, has no form to name; form="" would detach it from the
+	// form it is printed in. form_end() leaves $form_id set, so check $form_open.
+	$form = (!empty($form_open) && $form_id != '' ? ' form="' . htmle($form_id) . '"' : '');
+
+	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . $form . '>'; // NOSONAR every value is encoded with htmle() above; the selected value is written by html_create_list()
 
 	if (!empty($none_entry)) {
 		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . '>' . htmle($none_entry) . '</option>';
@@ -1072,7 +1077,7 @@ function form_dropicon(string $form_name, array $form_data, string $column_displ
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
-			$class .= ($class != '' ? ' ' : '') . 'txtErrorTextBox';
+			$class .= ($class !== '' ? ' ' : '') . 'txtErrorTextBox';
 			unset($_SESSION[SESS_ERROR_FIELDS][$form_name]);
 		}
 	}
@@ -1083,13 +1088,13 @@ function form_dropicon(string $form_name, array $form_data, string $column_displ
 		}
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = " class='drop-icon $class' ";
 	} else {
 		$class = " class='drop-icon' ";
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change' ";
 	}
 
@@ -1125,7 +1130,7 @@ function form_droplanguage(string $form_name, string $column_display, string $co
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
-			$class .= ($class != '' ? ' ' : '') . 'txtErrorTextBox';
+			$class .= ($class !== '' ? ' ' : '') . 'txtErrorTextBox';
 			unset($_SESSION[SESS_ERROR_FIELDS][$form_name]);
 		}
 	}
@@ -1136,11 +1141,11 @@ function form_droplanguage(string $form_name, string $column_display, string $co
 		}
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = " class='$class' ";
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change' ";
 	}
 
@@ -1269,11 +1274,11 @@ function form_checkbox(string $form_name, mixed $prev_val, string $form_caption,
 		}
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = ' ' . trim($class);
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change'";
 	}
 
@@ -1318,11 +1323,11 @@ function form_radio_button(string $form_name, mixed $prev_val, mixed $current_va
 		}
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = " $class";
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change' ";
 	}
 
@@ -1362,7 +1367,7 @@ function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int 
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
-			$class .= ($class != '' ? ' ' : '') . 'txtErrorTextBox';
+			$class .= ($class !== '' ? ' ' : '') . 'txtErrorTextBox';
 			unset($_SESSION[SESS_ERROR_FIELDS][$form_name]);
 		}
 	}
@@ -1373,7 +1378,7 @@ function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int 
 		}
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change' ";
 	}
 
@@ -1449,7 +1454,7 @@ function form_multi_dropdown(string $form_name, array $array_display, mixed $pre
 		$class = trim('select2-multi-count ' . $class);
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change' ";
 	}
 
@@ -1505,7 +1510,7 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
 		$prev_val = $default_val;
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = " class='colordropdown $class' ";
 	} else {
 		$class = " class='colordropdown'";
@@ -1517,7 +1522,7 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
 		[$prev_val]
 	);
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = ' ' . $on_change . ';';
 	}
 
@@ -1532,7 +1537,7 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
 
 	print "<select style='background-color: #" . html_escape($current_color) . ";' id='$form_name' name='$form_name'" . $class . $on_change . '>';
 
-	if ($none_entry != '') {
+	if ($none_entry !== '') {
 		print "<option value='0'>$none_entry</option>";
 	}
 
@@ -1881,17 +1886,13 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 	print "<input type='hidden' name='action' value='actions' form='action_confirm'>";
 
 	if (isset($form_data['general']['eaction'])) {
-		if (!isset($form_data['general']['eactionid'])) {
-			$form_data['general']['eactionid'] = 1;
-		}
+		$form_data['general']['eactionid'] ??= 1;
 
 		print "<input type='hidden' name='" . html_escape_attr($form_data['general']['eaction']) . "' value='" . html_escape_attr($form_data['general']['eactionid']) . "' form='action_confirm'>";
 	}
 
 	if (isset($data['eaction'])) {
-		if (!isset($data['eactionid'])) {
-			$data['eactionid'] = 1;
-		}
+		$data['eactionid'] ??= 1;
 
 		print "<input type='hidden' name='" . html_escape_attr($data['eaction']) . "' value='" . html_escape_attr($data['eactionid']) . "' form='action_confirm'>";
 	}
@@ -2069,32 +2070,32 @@ function form_save_buttons(array $buttons, mixed $cancel_url = '', string $force
 		}
 	}
 
-	if (empty($force_type) || $force_type == 'return') {
+	if (empty($force_type) || $force_type === 'return') {
 		if (ierv($key_field)) {
 			$alt = __esc('Create');
 		} else {
 			$alt = __esc('Save');
 
-			if ($force_type != '') {
+			if ($force_type !== '') {
 				$catp   = 'return';
 				$calt   = __esc('Return');
 			} else {
 				$calt   = __esc('Cancel');
 			}
 		}
-	} elseif ($force_type == 'save') {
+	} elseif ($force_type === 'save') {
 		$alt = __esc('Save');
-	} elseif ($force_type == 'create') {
+	} elseif ($force_type === 'create') {
 		$alt = __esc('Create');
-	} elseif ($force_type == 'close') {
+	} elseif ($force_type === 'close') {
 		$alt = __esc('Close');
-	} elseif ($force_type == 'import') {
+	} elseif ($force_type === 'import') {
 		$alt = __esc('Import');
-	} elseif ($force_type == 'export') {
+	} elseif ($force_type === 'export') {
 		$alt = __esc('Export');
 	}
 
-	if ($force_type != 'import' && $force_type != 'export' && $force_type != 'save' && $force_type != 'close' && $cancel_url != '') {
+	if ($force_type !== 'import' && $force_type !== 'export' && $force_type !== 'save' && $force_type !== 'close' && $cancel_url != '') {
 		$cancel_action = "<button type='button' class='ui-button ui-corner-all ui-widget' onClick='cactiReturnTo(\"" . htmle($cancel_url) . "\")' value='" . $catp . "'>" . $calt . '</button>';
 	} else {
 		$cancel_action = '';
@@ -2170,10 +2171,10 @@ function form_save_buttons(array $buttons, mixed $cancel_url = '', string $force
  * @param bool   $multipart Whether or not to use multipart encoding
  */
 function form_start(mixed $action, string $id = '', bool $multipart = false) : void {
-	global $form_id, $form_action;
+	global $form_id, $form_action, $form_open;
 	static $counter = 1;
 
-	if ($id == '') {
+	if ($id === '') {
 		$form_id = 'form' . $counter;
 		$counter++;
 	} else {
@@ -2181,6 +2182,7 @@ function form_start(mixed $action, string $id = '', bool $multipart = false) : v
 	}
 
 	$form_action = $action;
+	$form_open   = true;
 
 	print "<form class='cactiFormStart' id='$form_id' name='$form_id' action='" . html_escape_url($form_action) . "' autocomplete='off' method='post'" . ($multipart ? " enctype='multipart/form-data'" : '') . '>';
 }
@@ -2194,9 +2196,11 @@ function form_start(mixed $action, string $id = '', bool $multipart = false) : v
  * @param bool $ajax Whether to include AJAX handling JavaScript. Default true.
  */
 function form_end(bool $ajax = true) : void {
-	global $form_id, $form_action;
+	global $form_id, $form_action, $form_open;
 
 	print '</form>' . PHP_EOL;
+
+	$form_open = false;
 
 	if ($ajax) {
 		if ($form_id == null) {

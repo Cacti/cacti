@@ -28,7 +28,7 @@ error_reporting(0);
 if (!isset($called_by_script_server)) {
 	include(__DIR__ . '/../include/cli_check.php');
 	array_shift($_SERVER['argv']);
-	print call_user_func_array('ss_mikrotik_wireless_reg', $_SERVER['argv']);
+	print call_user_func_array(ss_mikrotik_wireless_reg(...), $_SERVER['argv']);
 }
 
 /**
@@ -125,6 +125,11 @@ function ss_mikrotik_wireless_reg_getvalue($host_id, $index, $object) {
 
 	if ($object == 'Uptime') {
 		return ss_mikrotik_wireless_reg_uptime($value);
+	}
+
+	// a present registration whose collector does not report this field
+	if ($value === null) {
+		return 'U';
 	}
 
 	// a disconnected or unknown registration: zero to prevent logging

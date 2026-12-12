@@ -46,7 +46,7 @@
 function rrd_graph_item_alpha(mixed $alpha) : string {
 	$alpha = trim((string) $alpha);
 
-	return (strlen($alpha) == 2 && ctype_xdigit($alpha)) ? $alpha : '';
+	return (strlen($alpha) === 2 && ctype_xdigit($alpha)) ? $alpha : '';
 }
 
 /**
@@ -110,4 +110,27 @@ function rrd_graph_item_tick_fraction(mixed $value) : string {
 	}
 
 	return ':0.1';
+}
+
+/**
+ * rrd_graph_item_tick_legend - indents a TICK legend for older RRDtool releases
+ *
+ * RRDtool indents LINE, AREA, STACK and rule legends by two spaces to make
+ * room for the coloured legend box, but before 1.10 it did not do this for
+ * TICK, so the box covers the first character.  Indent the legend for those
+ * releases instead.
+ *
+ * @param mixed  $legend  The TICK item's legend text
+ * @param string $version The configured RRDtool version
+ *
+ * @return string The legend to pass to RRDtool
+ */
+function rrd_graph_item_tick_legend(mixed $legend, string $version) : string {
+	$legend = (string) $legend;
+
+	if ($legend === '') {
+		return $legend;
+	}
+
+	return version_compare($version, '1.10.0', '<') ? '  ' . $legend : $legend;
 }

@@ -1,0 +1,1 @@
+Indent TICK graph item legends for RRDtool releases before 1.10, which draw the legend box over the first character

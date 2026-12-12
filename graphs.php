@@ -208,7 +208,7 @@ switch (grv('action')) {
 	case 'lock':
 	case 'unlock':
 		$_SESSION['sess_graph_lock_id'] = gfrv('id');
-		$_SESSION['sess_graph_locked']  = (grv('action') == 'lock' ? true : false);
+		$_SESSION['sess_graph_locked']  = (grv('action') == 'lock');
 		// Fall through: show the editor with the new lock state.
 	case 'graph_edit':
 		top_header();
@@ -704,8 +704,8 @@ function form_save() : void {
 			$save['local_graph_template_item_id'] = gnrv('local_graph_template_item_id');
 			$save['local_graph_id']               = gnrv('local_graph_id');
 			$save['task_item_id']                 = CactiValidator::validateInput(gnrv('task_item_id'), 'task_item_id', [new Assert\Regex('/^[0-9]+$/')], 3);
-			$save['color_id']                     = CactiValidator::validateInput((isset($item['color_id']) ? $item['color_id'] : gnrv('color_id')), 'color_id', [new Assert\Regex('/^[0-9]+$/')], 3);
-			$save['color2_id']                    = CactiValidator::validateInput((isset($item['color2_id']) ? $item['color2_id'] : gnrv('color2_id')), 'color2_id', [new Assert\Regex('/^[0-9]+$/')], 3);
+			$save['color_id']                     = CactiValidator::validateInput(($item['color_id'] ?? gnrv('color_id')), 'color_id', [new Assert\Regex('/^[0-9]+$/')], 3);
+			$save['color2_id']                    = CactiValidator::validateInput(($item['color2_id'] ?? gnrv('color2_id')), 'color2_id', [new Assert\Regex('/^[0-9]+$/')], 3);
 
 			// if alpha is disabled, use invisible_alpha instead
 			if (!isrv('alpha')) {
@@ -716,11 +716,11 @@ function form_save() : void {
 				srv('alpha2', gnrv('invisible_alpha'));
 			}
 
-			$save['alpha']          = CactiValidator::validateInput((isset($item['alpha']) ? $item['alpha'] : gnrv('alpha')), 'alpha', [], 3);
-			$save['alpha2']         = CactiValidator::validateInput((isset($item['alpha2']) ? $item['alpha2'] : gnrv('alpha2')), 'alpha2', [], 3);
+			$save['alpha']          = CactiValidator::validateInput(($item['alpha'] ?? gnrv('alpha')), 'alpha', [], 3);
+			$save['alpha2']         = CactiValidator::validateInput(($item['alpha2'] ?? gnrv('alpha2')), 'alpha2', [], 3);
 			$save['gradheight']     = CactiValidator::validateInput(gnrv('gradheight'), 'gradheight', [], 3);
 
-			$save['graph_type_id']  = CactiValidator::validateInput((isset($item['graph_type_id']) ? $item['graph_type_id'] : gnrv('graph_type_id')), 'graph_type_id', [new Assert\Regex('/^[0-9]+$/')], 3);
+			$save['graph_type_id']  = CactiValidator::validateInput(($item['graph_type_id'] ?? gnrv('graph_type_id')), 'graph_type_id', [new Assert\Regex('/^[0-9]+$/')], 3);
 
 			if (isrv('line_width')) {
 				$save['line_width'] = CactiValidator::validateInput(gnrv('line_width'), 'line_width', [new Assert\Regex('/(^[0-9]+[\.,0-9]+$|^[0-9]+$)/')], 3);
@@ -748,13 +748,13 @@ function form_save() : void {
 			$save['cdef_id']                   = CactiValidator::validateInput(gnrv('cdef_id'), 'cdef_id', [new Assert\Regex('/^[0-9]+$/')], 3);
 			$save['vdef_id']                   = CactiValidator::validateInput(gnrv('vdef_id'), 'vdef_id', [new Assert\Regex('/^[0-9]+$/')], 3);
 			$save['shift']                     = CactiValidator::validateInput((isrv('shift') ? gnrv('shift') : ''), 'shift', [new Assert\Regex('/^((on)|)$/')], 3);
-			$save['consolidation_function_id'] = CactiValidator::validateInput((isset($item['consolidation_function_id']) ? $item['consolidation_function_id'] : gnrv('consolidation_function_id')), 'consolidation_function_id', [new Assert\Regex('/^[0-9]+$/')], 3);
+			$save['consolidation_function_id'] = CactiValidator::validateInput(($item['consolidation_function_id'] ?? gnrv('consolidation_function_id')), 'consolidation_function_id', [new Assert\Regex('/^[0-9]+$/')], 3);
 			$save['textalign']                 = CactiValidator::validateInput((isrv('textalign') ? gnrv('textalign') : ''), 'textalign', [new Assert\Regex('/^[a-z]+$/')], 3);
-			$save['text_format']               = CactiValidator::validateInput((isset($item['text_format']) ? $item['text_format'] : gnrv('text_format')), 'text_format', [], 3);
+			$save['text_format']               = CactiValidator::validateInput(($item['text_format'] ?? gnrv('text_format')), 'text_format', [], 3);
 			$save['legend']                    = CactiValidator::validateInput(gnrv('legend'), 'legend', [], 3);
 
 			$save['value']                     = CactiValidator::validateInput(gnrv('value'), 'value', [], 3);
-			$save['hard_return']               = CactiValidator::validateInput(((isset($item['hard_return']) ? $item['hard_return'] : (isrv('hard_return') ? gnrv('hard_return') : ''))), 'hard_return', [], 3);
+			$save['hard_return']               = CactiValidator::validateInput((($item['hard_return'] ?? (isrv('hard_return') ? gnrv('hard_return') : ''))), 'hard_return', [], 3);
 			$save['gprint_id']                 = CactiValidator::validateInput(gnrv('gprint_id'), 'gprint_id', [new Assert\Regex('/^[0-9]+$/')], 3);
 			$save['sequence']                  = $sequence;
 
@@ -1029,9 +1029,9 @@ function item_edit() : void {
 	}
 
 	if (grv('data_template_id') == '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'dl.data_template_id=0';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : '') . 'dl.data_template_id=0';
 	} elseif (grv('data_template_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'dl.data_template_id = ' . grv('data_template_id');
+		$sql_where .= ($sql_where !== '' ? ' AND ' : '') . 'dl.data_template_id = ' . grv('data_template_id');
 	}
 
 	if (!ierv('id')) {
@@ -1115,7 +1115,7 @@ function item_edit() : void {
 			ON dl.host_id=h.id";
 
 		// Make sure we don't limit the list so that the selected DS isn't in the list in edit mode
-		if ($sql_where != '') {
+		if ($sql_where !== '') {
 			if (!ierv('id')) {
 				$struct_graph_item['task_item_id']['sql'] .= " WHERE ($sql_where) OR (dtr.id=" . $template_item['task_item_id'] . ')';
 			} else {
@@ -1132,10 +1132,10 @@ function item_edit() : void {
 		$form_array += [$field_name => $struct_graph_item[$field_name]];
 
 		if ($field_name != 'task_item_id') {
-			$form_array[$field_name]['value'] = (isset($template_item[$field_name]) ? $template_item[$field_name] : '');
+			$form_array[$field_name]['value'] = ($template_item[$field_name] ?? '');
 		}
 
-		$form_array[$field_name]['form_id'] = (isset($template_item['id']) ? $template_item['id'] : '0');
+		$form_array[$field_name]['form_id'] = ($template_item['id'] ?? '0');
 	}
 
 	draw_edit_form(
@@ -1603,10 +1603,10 @@ function form_actions() : void {
 						$item_new['aggregate_graph_id']      = $aggregate_graph_id;
 						$item_new['graph_templates_item_id'] = $item_id;
 
-						$item_new['color_template']          = isset($data['color_template']) ? $data['color_template'] : 0;
+						$item_new['color_template']          = $data['color_template'] ?? 0;
 						$item_new['item_skip']               = isset($data['item_skip']) ? 'on' : '';
 						$item_new['item_total']              = isset($data['item_total']) ? 'on' : '';
-						$item_new['sequence']                = isset($data['sequence']) ? $data['sequence'] : 0;
+						$item_new['sequence']                = $data['sequence'] ?? 0;
 
 						$aggregate_graph_items[]             = $item_new;
 					}
@@ -1732,6 +1732,9 @@ function form_actions() : void {
 		$gtarray      = [];
 		$iarray       = [];
 
+		// the Place on a Tree actions name the tree, as on the list
+		add_tree_names_to_actions_array();
+
 		// loop through each of the graphs selected on the previous page and get more info about them
 		foreach ($_POST as $var => $val) {
 			if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
@@ -1825,7 +1828,7 @@ function form_actions() : void {
 				}
 
 				if (cacti_sizeof($data_sources)) {
-					foreach ($data_sources as $id => $data) {
+					foreach ($data_sources as $data) {
 						$flist .= '<li>' . htmle($data['name_cache']) . '</li>';
 					}
 				}
@@ -2340,7 +2343,7 @@ function is_multi_device_graph(int $local_graph_id) : bool {
 		WHERE gti.local_graph_id = ?',
 		[$local_graph_id]);
 
-	return $devices > 1 ? true : false;
+	return $devices > 1;
 }
 
 function graph_edit() : void {
@@ -2526,17 +2529,17 @@ function graph_edit() : void {
 				'graph_template_graph_id' => [
 					'method' => 'hidden',
 					'filter' => FILTER_VALIDATE_INT,
-					'value'  => (isset($graph['id']) ? $graph['id'] : '0')
+					'value'  => ($graph['id'] ?? '0')
 				],
 				'local_graph_id' => [
 					'method' => 'hidden',
 					'filter' => FILTER_VALIDATE_INT,
-					'value'  => (isset($graph['local_graph_id']) ? $graph['local_graph_id'] : '0')
+					'value'  => ($graph['local_graph_id'] ?? '0')
 				],
 				'local_graph_template_graph_id' => [
 					'method' => 'hidden',
 					'filter' => FILTER_VALIDATE_INT,
-					'value'  => (isset($graph['local_graph_template_graph_id']) ? $graph['local_graph_template_graph_id'] : '0')
+					'value'  => ($graph['local_graph_template_graph_id'] ?? '0')
 				],
 				'graph_template_id_prev' => [
 					'method' => 'hidden',
@@ -2546,7 +2549,7 @@ function graph_edit() : void {
 				'host_id_prev' => [
 					'method' => 'hidden',
 					'filter' => FILTER_VALIDATE_INT,
-					'value'  => (isset($host_id) ? $host_id : '0')
+					'value'  => ($host_id ?? '0')
 				],
 				'id' => [
 					'method'  => 'validate',
@@ -2563,7 +2566,7 @@ function graph_edit() : void {
 			],
 			[
 				'display' => __('Edit Graph Template'),
-				'url'     => 'graph_templates.php?action=template_edit&id=' . (isset($graph['graph_template_id']) ? $graph['graph_template_id'] : '0'),
+				'url'     => 'graph_templates.php?action=template_edit&id=' . ($graph['graph_template_id'] ?? '0'),
 				'class'   => 'ti ti-edit editTemplate'
 			],
 		]
@@ -2587,14 +2590,15 @@ function graph_edit() : void {
 		'class'   => 'ti ti-chart-area-line-filled threeBars'
 	];
 
+	// A fixed template is posted hidden: form_save() stores the posted graph_template_id
 	if (cacti_sizeof($graph)) {
 		if ($graph['graph_template_id'] == 0) {
-			$filters['rows'][0]['graph_template_id']['method'] = 'validate';
+			$filters['rows'][0]['graph_template_id']['method'] = 'hidden';
 			$filters['rows'][0]['graph_template_id']['value']  = '0';
 		}
 
 		if ($graph['graph_template_id'] > 0 && $host_id > 0) {
-			$filters['rows'][0]['graph_template_id']['method'] = 'validate';
+			$filters['rows'][0]['graph_template_id']['method'] = 'hidden';
 			$filters['rows'][0]['host_id']['method']           = 'validate';
 		}
 
@@ -2669,7 +2673,7 @@ function graph_edit() : void {
 			$form_array += [$field_name => $struct_graph[$field_name]];
 
 			if (($field_array['method'] != 'header') && ($field_array['method'] != 'spacer')) {
-				$form_array[$field_name]['value']   = (isset($graph[$field_name]) ? $graph[$field_name] : '');
+				$form_array[$field_name]['value']   = ($graph[$field_name] ?? '');
 				$form_array[$field_name]['form_id'] = (isset($graph[$field_name]) ? $graph['id'] : '0');
 
 				if ($use_graph_template == true && isset($graph_template['t_' . $field_name]) && ($graph_template['t_' . $field_name] == 'on')) {
@@ -2882,7 +2886,8 @@ function graphs() : void {
 	if (grv('template_id') == '0') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' IFNULL(gtg.graph_template_id, 0) = 0';
 	} elseif (!ierv('template_id') && grv('template_id') != '-1') {
-		$parts = explode('_', grv('template_id'));
+		// A plain number, as from a bookmarked or typed URL, is a graph template id
+		$parts = str_contains(grv('template_id'), '_') ? explode('_', grv('template_id'), 2) : ['cg', grv('template_id')];
 
 		input_validate_input_number($parts[1], 'template_id[1]');
 

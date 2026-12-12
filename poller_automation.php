@@ -148,7 +148,7 @@ $network_id   = 0;
 $poller_id    = POLLER_ID;
 $thread       = 0;
 $master       = false;
-$serial_scans = read_config_option('automation_serial_scans') == 'on' ? true : false;
+$serial_scans = read_config_option('automation_serial_scans') == 'on';
 
 global $debug, $poller_id, $network_id, $thread, $master, $dryrun;
 
@@ -1299,7 +1299,7 @@ function reportNetworkStatus(int $network_id, array $old_devices) : bool {
 function populateDeviceIndex(array &$ids, bool $is_new, array $devices) : void {
 	$field = ($is_new ? 'new' : 'old');
 
-	foreach ($devices as $index => $device) {
+	foreach ($devices as $device) {
 		$id = $device['ip'];
 
 		if (!isset($ids[$id])) {

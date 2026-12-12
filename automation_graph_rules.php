@@ -749,8 +749,8 @@ function automation_graph_rules_edit() : void {
 
 		html_end_box(true, true);
 
-		form_hidden_box('id', (isset($rule['id']) ? $rule['id'] : '0'), '');
-		form_hidden_box('item_id', (isset($rule['item_id']) ? $rule['item_id'] : '0'), '');
+		form_hidden_box('id', ($rule['id'] ?? '0'), '');
+		form_hidden_box('item_id', ($rule['item_id'] ?? '0'), '');
 		form_hidden_box('save_component_automation_graph_rule', '1', '');
 
 		// display the rule items -------------------------------------------------------------------------------
@@ -943,13 +943,13 @@ function automation_graph_rules() : void {
 	}
 
 	if (grv('status') == '-2') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "agr.enabled = 'on'";
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "agr.enabled = 'on'";
 	} elseif (grv('status') == '-3') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "agr.enabled = ''";
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "agr.enabled = ''";
 	}
 
 	if (grv('snmp_query_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') . 'agr.snmp_query_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' WHERE ') . 'agr.snmp_query_id = ?';
 		$sql_params[] = grv('snmp_query_id');
 	}
 

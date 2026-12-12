@@ -188,9 +188,10 @@ function form_actions() : void {
 				$poller_id = $pollers[0]['id'];
 			}
 
-			$devices = db_fetch_assoc('SELECT id, sysName, sysDescr
+			$devices = db_fetch_assoc_prepared('SELECT id, sysName, sysDescr
 				FROM automation_devices
-				WHERE id IN (' . implode(',', $iarray) . ')');
+				WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($iarray), '?')) . ')',
+				$iarray);
 
 			foreach ($devices as $device) {
 				$os = automation_find_os($device['sysDescr'], '', $device['sysName']);
@@ -468,22 +469,22 @@ function get_discovery_results(int &$total_rows = 0, int $rows = 0, bool $export
 	}
 
 	if ($network > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'network_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'network_id = ?';
 		$sql_params[] = $network;
 	}
 
 	if ($snmp != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'snmp = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'snmp = ?';
 		$sql_params[] = $snmp;
 	}
 
 	if ($os != '-1' && in_array($os, $os_arr, true)) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'os = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'os = ?';
 		$sql_params[] = $os;
 	}
 
 	if ($filter != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') .
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') .
 			'(hostname LIKE ? OR ip LIKE ? OR sysName LIKE ? OR sysDescr LIKE ? OR sysLocation LIKE ? OR sysContact LIKE ?)';
 
 		$sql_params[] = "%$filter%";
@@ -714,7 +715,7 @@ function snmp_data(string $item) : string {
 }
 
 function export_data(string $item) : string {
-	if ($item == '') {
+	if ($item === '') {
 		return 'N/A';
 	} else {
 		return $item;

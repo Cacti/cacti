@@ -1603,7 +1603,7 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 		$graphs = array_merge($graphs, $agg);
 
 		// let's sort the graphs naturally
-		usort($graphs, 'naturally_sort_graphs');
+		usort($graphs, naturally_sort_graphs(...));
 
 		if (cacti_sizeof($graphs)) {
 			foreach ($graphs as $graph) {
@@ -1771,7 +1771,7 @@ function get_host_graph_list(int $host_id, string $graph_template_id, int $data_
 			$graphs = array_merge($graphs, $agg);
 
 			// let's sort the graphs naturally
-			usort($graphs, 'naturally_sort_graphs');
+			usort($graphs, naturally_sort_graphs(...));
 
 			if (cacti_sizeof($graphs)) {
 				foreach ($graphs as $graph) {
@@ -1862,7 +1862,7 @@ function get_host_graph_list(int $host_id, string $graph_template_id, int $data_
 
 				if (cacti_sizeof($graphs)) {
 					// let's sort the graphs naturally
-					usort($graphs, 'naturally_sort_graphs');
+					usort($graphs, naturally_sort_graphs(...));
 
 					foreach ($graphs as $graph) {
 						$snmp_index_to_graph[$graph['snmp_index']][$graph['local_graph_id']] = $graph['title_cache'];

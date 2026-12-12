@@ -10,6 +10,8 @@ on:
       - 'tests/tools/check_changed_php_coverage.py'
       - 'tests/tools/test_check_changed_php_coverage.py'
       - 'tests/tools/run_request_coverage.sh'
+      - 'tests/tools/request_coverage.d/**'
+      - 'tests/tools/probe_groups.sh'
       - 'tests/tools/run_data_query_coverage.sh'
       - 'tests/phpunit-data-query-integration.xml'
       - 'tests/tools/test_request_coverage_dispatch.py'
@@ -56,7 +58,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.22.2
       - uses: ./.github/actions/setup-php-composer
