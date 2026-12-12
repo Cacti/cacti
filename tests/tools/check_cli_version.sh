@@ -88,6 +88,15 @@ for script in $FILES1 $FILES2 $FILES3; do
 		echo "   ==============================================================================="
 	fi
 
+	if [[ "$script" == cli/add_device.php || "$script" == cli/change_device.php ]]; then
+		for alias in -V -v; do
+			if ! alias_output=$(php -q "$script" --quiet "$alias") || [[ "$alias_output" != "$script_output" ]]; then
+				FAILED=2
+				echo "   x $script --quiet $alias should print the same version as --version"
+			fi
+		done
+	fi
+
 	script_output=$(php -q "${script}" --help)
 	script_result=$?
 	script_lines=$(echo "${script_output}" | wc -l)

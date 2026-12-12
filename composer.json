@@ -127,7 +127,8 @@
         "psr-4": {
             "Cacti\\Console\\": "lib/Console/",
             "Cacti\\Auth\\": "lib/Auth/",
-            "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/"
+            "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/",
+            "Cacti\\RateLimiter\\": "lib/RateLimiter/"
         }
     },
     "config": {

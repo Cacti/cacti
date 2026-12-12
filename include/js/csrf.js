@@ -135,9 +135,9 @@ CsrfMagic.process = function(base) {
 CsrfMagic.end = function() {
 	// This rewrites forms AGAIN, so in case buffering didn't work this
 	// certainly will.
-	forms = document.getElementsByTagName('form');
+	var forms = document.getElementsByTagName('form');
 	for (var i = 0; i < forms.length; i++) {
-		form = forms[i];
+		var form = forms[i];
 
 		if (typeof form.method.toUpperCase == 'function' && form.method.toUpperCase() !== 'POST') {
 			continue;
@@ -206,7 +206,7 @@ if (window.XMLHttpRequest && window.XMLHttpRequest.prototype && '\v' != 'v') {
 		// old YUI API
 		YAHOO.util.Connect.csrf_createXhrObject = YAHOO.util.Connect.createXhrObject;
 		YAHOO.util.Connect.createXhrObject = function (transaction) {
-			obj = YAHOO.util.Connect.csrf_createXhrObject(transaction);
+			var obj = YAHOO.util.Connect.csrf_createXhrObject(transaction);
 			obj.conn = new CsrfMagic(obj.conn);
 			return obj;
 		}
@@ -217,7 +217,7 @@ if (window.XMLHttpRequest && window.XMLHttpRequest.prototype && '\v' != 'v') {
 		// it for comprehensiveness's sake.
 		Ext.lib.Ajax.csrf_createXhrObject = Ext.lib.Ajax.createXhrObject;
 		Ext.lib.Ajax.createXhrObject = function (transaction) {
-			obj = Ext.lib.Ajax.csrf_createXhrObject(transaction);
+			var obj = Ext.lib.Ajax.csrf_createXhrObject(transaction);
 			obj.conn = new CsrfMagic(obj.conn);
 			return obj;
 		}

@@ -117,7 +117,14 @@ function boost_debug(string $message) : void {
 }
 
 function is_link(string $path) : bool {
-	return in_array($path, $GLOBALS['fixture_links'] ?? [], true);
+	// a path in fixture_swap reports a regular file that many times, then a symbolic link
+	if (($GLOBALS['fixture_swap'][$path] ?? 0) > 0) {
+		$GLOBALS['fixture_swap'][$path]--;
+
+		return false;
+	}
+
+	return isset($GLOBALS['fixture_swap'][$path]) || in_array($path, $GLOBALS['fixture_links'] ?? [], true);
 }
 
 function is_file(string $path) : bool {
@@ -126,6 +133,10 @@ function is_file(string $path) : bool {
 
 function stat(string $path) : array|false {
 	return $GLOBALS['fixture_stat'][$path] ?? false;
+}
+
+function lstat(string $path) : array|false {
+	return isset($GLOBALS['fixture_stat'][$path]) ? $GLOBALS['fixture_stat'][$path] + ['nlink' => $GLOBALS['fixture_nlink'][$path] ?? 1] : false;
 }
 
 function clearstatcache(bool $clear_realpath_cache = false, string $filename = '') : void {
@@ -148,6 +159,14 @@ function fileperms(string $path) : int|false {
 }
 
 function chown(string $path, int $uid) : bool {
+	throw new \RuntimeException('chown() follows a symbolic link');
+}
+
+function chgrp(string $path, int $gid) : bool {
+	throw new \RuntimeException('chgrp() follows a symbolic link');
+}
+
+function lchown(string $path, int $uid) : bool {
 	if (!$GLOBALS['fixture_poller']['root']) {
 		return false;
 	}
@@ -157,7 +176,7 @@ function chown(string $path, int $uid) : bool {
 	return true;
 }
 
-function chgrp(string $path, int $gid) : bool {
+function lchgrp(string $path, int $gid) : bool {
 	if (!$GLOBALS['fixture_poller']['root'] && !in_array($gid, $GLOBALS['fixture_poller']['groups'], true)) {
 		return false;
 	}
@@ -168,6 +187,7 @@ function chgrp(string $path, int $gid) : bool {
 }
 
 function chmod(string $path, int $mode) : bool {
+	$GLOBALS['fixture_chmod'][]             = $path;
 	$GLOBALS['fixture_stat'][$path]['mode'] = 0100000 | $mode;
 
 	return true;
@@ -350,6 +370,40 @@ check(preg_grep('/previous owner, group or mode could not be restored/', $GLOBAL
 reset_fixture('on', ['/rra/gone.rrd' => ['traffic_in']]);
 check(rrdtool_restore_file_ownership('/rra/gone.rrd', ['uid' => 1000, 'gid' => 48, 'mode' => 0100660]) === false, 'a missing RRDfile is not changed');
 check(preg_grep('/no longer a regular file/', $GLOBALS['fixture_log']) !== [], 'a missing RRDfile is logged');
+// A path replaced by a symbolic link after the first check is not given a mode, and the target keeps its own.
+$GLOBALS['fixture_poller'] = ['root' => true, 'uid' => 0, 'gid' => 0, 'groups' => []];
+reset_fixture('on', ['/rra/swapped.rrd' => ['traffic_in']]);
+$GLOBALS['fixture_stat']['/rra/swapped.rrd'] = ['uid' => 1000, 'gid' => 1000, 'mode' => 0100600];
+$GLOBALS['fixture_swap']                     = ['/rra/swapped.rrd' => 1];
+$GLOBALS['fixture_chmod']                    = [];
+check(rrdtool_restore_file_ownership('/rra/swapped.rrd', ['uid' => 48, 'gid' => 48, 'mode' => 0100660]) === false, 'a path replaced by a symbolic link is not restored');
+check($GLOBALS['fixture_chmod'] === [] && $GLOBALS['fixture_stat']['/rra/swapped.rrd']['mode'] === 0100600, 'a symbolic link is not given a mode');
+check(preg_grep('/no longer a regular file/', $GLOBALS['fixture_log']) !== [], 'a path replaced by a symbolic link is logged');
+$GLOBALS['fixture_swap'] = [];
+
+// An RRDfile that stays a regular file is given its mode.
+$GLOBALS['fixture_chmod'] = [];
+reset_fixture('on', ['/rra/mode.rrd' => ['traffic_in']]);
+$GLOBALS['fixture_stat']['/rra/mode.rrd'] = ['uid' => 48, 'gid' => 48, 'mode' => 0100600];
+check(rrdtool_restore_file_ownership('/rra/mode.rrd', ['uid' => 48, 'gid' => 48, 'mode' => 0100660]) === true, 'a regular file is given its mode');
+check($GLOBALS['fixture_chmod'] === ['/rra/mode.rrd'] && $GLOBALS['fixture_stat']['/rra/mode.rrd']['mode'] === 0100660, 'the mode is restored');
+
+// An RRDfile with another hard link is not changed, because the link shares its inode.
+reset_fixture('on', ['/rra/hard.rrd' => ['traffic_in']]);
+$GLOBALS['fixture_stat']['/rra/hard.rrd'] = ['uid' => 1000, 'gid' => 1000, 'mode' => 0100600];
+$GLOBALS['fixture_nlink']                 = ['/rra/hard.rrd' => 2];
+$GLOBALS['fixture_chmod']                 = [];
+check(rrdtool_restore_file_ownership('/rra/hard.rrd', ['uid' => 48, 'gid' => 48, 'mode' => 0100660]) === false, 'a hard-linked RRDfile is not restored');
+check($GLOBALS['fixture_chmod'] === [] && $GLOBALS['fixture_stat']['/rra/hard.rrd'] === ['uid' => 1000, 'gid' => 1000, 'mode' => 0100600], 'a hard-linked RRDfile is not changed');
+check(preg_grep('/no longer a regular file/', $GLOBALS['fixture_log']) !== [], 'a hard-linked RRDfile is logged');
+$GLOBALS['fixture_nlink'] = [];
+
+// Only the permission bits are restored, never setuid, setgid or sticky.
+reset_fixture('on', ['/rra/setuid.rrd' => ['traffic_in']]);
+$GLOBALS['fixture_stat']['/rra/setuid.rrd'] = ['uid' => 48, 'gid' => 48, 'mode' => 0100600];
+check(rrdtool_restore_file_ownership('/rra/setuid.rrd', ['uid' => 48, 'gid' => 48, 'mode' => 0107660]) === true, 'a mode with special bits is restored');
+check($GLOBALS['fixture_stat']['/rra/setuid.rrd']['mode'] === 0100660, 'the setuid, setgid and sticky bits are not restored');
+
 // A symbolic link is never tuned, so neither the link nor its target is replaced.
 reset_fixture('on', ['/rra/link.rrd' => ['traffic_in']]);
 $GLOBALS['fixture_links'] = ['/rra/link.rrd'];

@@ -1,0 +1,1 @@
+Run the installer vendor refresh without dev packages, Composer plugins or package scripts, and give Composer a private home under the cache path instead of the shared temporary directory
