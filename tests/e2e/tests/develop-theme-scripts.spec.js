@@ -63,6 +63,7 @@ async function loadScript(page, file) {
 const classicThemes = {
 	cacti: { bottom: true, logoSize: '20px', helpLinks: true },
 	deepness: { bottom: true, logoSize: '20px', helpLinks: true },
+	emerald: { bottom: true, helpLinks: true },
 	paw: { bottom: true, logoSize: '20px', helpLinks: true },
 	raspberry: { bottom: true, logoSize: '20px' },
 	'paper-plane': { logoIcons: 'ti ti-send' },

@@ -10,7 +10,7 @@ const { registerSelectmenuThemeTests } = require('./selectmenu-theme-coverage');
 registerSelectmenuThemeTests(test, expect);
 
 // Real jQuery UI and theme styles; no server, credentials or database required.
-for (const theme of ['cacti', 'dark', 'deepness', 'modern', 'paper-plane', 'paw', 'raspberry', 'sunrise']) {
+for (const theme of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paper-plane', 'paw', 'raspberry', 'sunrise']) {
 	for (const width of [360, 1280]) {
 		test(`${theme} filter dialog at ${width}px`, async ({ page }) => {
 			await page.setViewportSize({ width, height: 800 });
@@ -36,7 +36,7 @@ for (const theme of ['cacti', 'dark', 'deepness', 'modern', 'paper-plane', 'paw'
 			expect(geometry.iconColor).toBe(geometry.color);
 			expect(geometry.glyph).toContain('×');
 			expect(geometry.background).toBe('none');
-			if (theme === 'deepness') {
+			if (theme === 'deepness' || theme === 'emerald') {
 				for (const selector of ['input[type=text]', 'input.ui-state-default', 'textarea', 'select']) {
 					const control = page.locator(`#filters ${selector}`);
 					await control.focus();

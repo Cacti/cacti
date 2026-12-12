@@ -17,7 +17,7 @@ const { existsSync } = require('node:fs');
 
 const root = path.resolve(__dirname, '../../..');
 
-const themes = ['cacti', 'dark', 'deepness', 'midwinter', 'paper-plane', 'paw', 'raspberry', 'sunrise'];
+const themes = ['cacti', 'dark', 'deepness', 'emerald', 'midwinter', 'paper-plane', 'paw', 'raspberry', 'sunrise'];
 
 const closedButton = '<span id="closed" tabindex="0" class="ui-selectmenu-button ui-selectmenu-button-closed ui-corner-all ui-button ui-widget">' +
 	'<span class="ui-selectmenu-text">English</span><span class="ui-selectmenu-icon ui-icon ui-icon-triangle-1-s"></span></span>';
