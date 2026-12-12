@@ -2399,13 +2399,7 @@ function plugin_fetch_latest_plugins() : mixed {
 							}
 						}
 
-						[
-							'compat'      => $compat,
-							'requires'    => $requires,
-							'description' => $description,
-							'webpage'     => $webpage,
-							'author'      => $author,
-						] = plugin_info_remote_fields((string) $ofiles['info']);
+						['compat' => $compat, 'requires' => $requires, 'description' => $description, 'webpage' => $webpage, 'author' => $author] = plugin_info_remote_fields((string) $ofiles['info']);
 
 						db_execute_prepared('REPLACE INTO plugin_available
 							(plugin, description, author, webpage, tag_name, compat, requires, published_at, body, info, readme, changelog, archive)
@@ -2528,13 +2522,7 @@ function plugin_fetch_latest_plugins() : mixed {
 						}
 					}
 
-					[
-						'compat'      => $compat,
-						'requires'    => $requires,
-						'description' => $description,
-						'webpage'     => $webpage,
-						'author'      => $author,
-					] = plugin_info_remote_fields((string) $ofiles['info']);
+					['compat' => $compat, 'requires' => $requires, 'description' => $description, 'webpage' => $webpage, 'author' => $author] = plugin_info_remote_fields((string) $ofiles['info']);
 
 					db_execute_prepared('REPLACE INTO plugin_available
 						(plugin, description, author, webpage, tag_name, compat, requires, published_at, body, info, readme, changelog, archive)
