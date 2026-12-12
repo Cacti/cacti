@@ -1748,8 +1748,10 @@ function rrdtool_missing_ds_spec($local_data_id, $ds_name) {
 function rrdtool_restore_file_ownership($rrd_path, $before, $logopt = 'POLLER') {
 	clearstatcache(true, $rrd_path);
 
-	// the RRDfile was replaced, so check again that it is a regular file before changing it
-	if (is_link($rrd_path) || !is_file($rrd_path)) {
+	// the RRDfile was replaced, so check again that it is a single-link regular file before changing it
+	$stat = is_link($rrd_path) ? false : @lstat($rrd_path);
+
+	if ($stat === false || !is_file($rrd_path) || ($stat['mode'] & 0170000) !== 0100000 || $stat['nlink'] !== 1) {
 		cacti_log("WARNING: Data Sources were added to RRDfile '$rrd_path', but it is no longer a regular file, so its owner, group and mode were not restored.", false, $logopt);
 
 		return false;
@@ -1766,7 +1768,7 @@ function rrdtool_restore_file_ownership($rrd_path, $before, $logopt = 'POLLER') 
 		$success = @lchgrp($rrd_path, $before['gid']) && $success; // NOSONAR restores the RRDfile's own previous group, without following a symbolic link
 	}
 
-	if ((fileperms($rrd_path) & 07777) !== ($before['mode'] & 07777)) {
+	if ((fileperms($rrd_path) & 0777) !== ($before['mode'] & 0777)) {
 		// PHP has no lchmod(), and chmod() follows a symbolic link, so check the path once more
 		clearstatcache(true, $rrd_path);
 
@@ -1776,7 +1778,7 @@ function rrdtool_restore_file_ownership($rrd_path, $before, $logopt = 'POLLER') 
 			return false;
 		}
 
-		$success = chmod($rrd_path, $before['mode'] & 07777) && $success; // NOSONAR restores the RRDfile's own previous mode
+		$success = chmod($rrd_path, $before['mode'] & 0777) && $success; // NOSONAR restores the RRDfile's own previous permission bits
 	}
 
 	if (!$success) {
