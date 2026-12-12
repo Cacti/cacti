@@ -4192,6 +4192,13 @@ function api_automation_is_time_to_start($network_id) {
 		return false;
 	}
 
+	// a network that was never given a start time, such as the stock Test Network row, must not run
+	$start_at = trim((string) $net['start_at']);
+
+	if ($start_at === '' || str_starts_with($start_at, '0000-00-00')) {
+		return false;
+	}
+
 	$now   = time();
 
 	switch($net['sched_type']) {
