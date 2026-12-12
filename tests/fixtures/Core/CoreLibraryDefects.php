@@ -214,13 +214,13 @@ cld_check('null name raises nothing', cld_diagnostics(static function () use (&$
 }), []);
 cld_check('null name title', $title, 'Missing Datasource 5');
 
-// A schedule that never recorded a start time keeps its due result without diagnostics.
+// A schedule that never recorded a start time is not due, and reading it raises no diagnostics.
 $due = null;
 cld_check('null start_at raises nothing', cld_diagnostics(static function () use (&$due) : void {
 	$due = api_scheduler_is_time_to_start(['id' => 1, 'sched_type' => SCHEDULE_DAILY, 'start_at' => null, 'next_start' => '', 'recur_every' => 1]);
 }), []);
-cld_check('null start_at is due', $due, true);
-cld_check('null start_at writes next_start', count($GLOBALS['cld_executed']), 1);
+cld_check('null start_at is not due', $due, false);
+cld_check('null start_at writes no next_start', count($GLOBALS['cld_executed']), 0);
 cld_check('manual null start_at', api_scheduler_is_time_to_start(['id' => 1, 'sched_type' => SCHEDULE_MANUAL, 'start_at' => null, 'next_start' => '']), false);
 
 // A malformed translation falls back to the untranslated source.
