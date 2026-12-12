@@ -184,6 +184,7 @@ foreach (['cacti_sizeof', 'array_rekey', 'is_hexadecimal'] as $name) {
 	probe_load($root . '/lib/functions.php', $name);
 }
 probe_load($root . '/lib/rrd.php', 'rrdtool_function_update');
+probe_load($root . '/lib/rrd.php', 'rrdtool_add_missing_ds');
 
 foreach (['boost_flush_output_batch', 'boost_poller_on_demand'] as $name) {
 	probe_load($root . '/lib/boost.php', $name);
