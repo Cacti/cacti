@@ -121,6 +121,7 @@ dynamic_include	./plugins.php				require_once($setup_file);
 dynamic_include	./reports.php		require_once($reportit_api);
 dynamic_include	./script_server.php						require_once($include_file);
 dynamic_include	./scripts/ss_mikrotik_snmpget.php		include_once($config['base_path'] . '/lib/snmp.php');
+dynamic_include	./scripts/ss_netsnmp_lmsensors.php		include($config['base_path'] . '/lib/snmp.php');
 dynamic_include	./snmpagent_persist.php				require($path_mibcache);
 fs_write	./cactid.php		$STDERR = fopen('/dev/null', 'wb');
 fs_write	./cactid.php		$STDERR = fopen('null', 'wb');
