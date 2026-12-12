@@ -4,10 +4,25 @@ error_reporting(0);
 
 include(__DIR__ . '/../include/cli_check.php');
 
-/* mysqladmin status reports the Queries counter in its Questions field, which
- * is the value this script has always printed. Reading it over the existing
- * connection keeps the database password off a command line. */
-$queries = db_fetch_cell("SHOW GLOBAL STATUS LIKE 'Queries'", 'Value');
+print sql_questions();
 
-// Cacti expects 'U' on error, not empty string or 0.
-print ctype_digit((string) $queries) ? $queries : 'U';
+/**
+ * sql_questions - the sixth field of 'mysqladmin status'
+ *
+ * Read over Cacti's own database connection, so no client process is
+ * started and the database password is never placed on a command line.
+ *
+ * @return string the Questions counter, or 'U' when it cannot be read
+ */
+function sql_questions() : string {
+	global $local_db_cnn_id;
+
+	$questions = db_fetch_row("SHOW GLOBAL STATUS LIKE 'Questions'", false, (is_object($local_db_cnn_id) ? $local_db_cnn_id : false));
+
+	// Cacti expects 'U' on error, not empty string or 0.
+	if (!isset($questions['Value']) || $questions['Value'] === '') {
+		return 'U';
+	}
+
+	return (string) $questions['Value'];
+}

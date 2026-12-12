@@ -63,3 +63,30 @@ test('verification shares the account retry budget across sessions and workers b
 		unlink($database);
 	}
 });
+
+test('a throttled token is refused without being checked or counted toward the lockout', function () {
+	$r = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthSecondFactorProbe.php', ['throttled']);
+	expect($r['authenticated'])->toBeFalse()->and($r['token_checks'])->toBe(0)->and($r['message'])->toBe('Failed to verify token');
+	expect($r['user']['failed_attempts'])->toBe(1)->and($r['user']['locked'])->toBe('');
+});
+
+test('a verified token clears the account throttling count and a wrong one keeps it', function () {
+	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthSecondFactorProbe.php', ['valid'])['account_counted'])->toBeFalse()
+		->and(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthSecondFactorProbe.php', ['invalid'])['account_counted'])->toBeTrue();
+});
+
+test('a throttled enrolment code is refused with the generic message', function () {
+	$r = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthSecondFactorProbe.php', ['enroll-throttled']);
+	expect($r['enrollment'])->toBe(['status' => 429, 'text' => 'ERROR: Code was not verified, please try again'])->and($r['token_checks'])->toBe(0);
+});
+
+test('second factor codes for one account are counted across addresses', function () {
+	$r = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthSecondFactorProbe.php', ['throttled-anywhere']);
+	expect($r['authenticated'])->toBeFalse()->and($r['token_checks'])->toBe(0)->and($r['message'])->toBe('Failed to verify token');
+});
+
+test('a verified code clears the account counts, including the one across addresses', function () {
+	$r = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthSecondFactorProbe.php', ['valid']);
+	expect($r['account_counted'])->toBeFalse()->and($r['user_counted'])->toBeFalse();
+	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthSecondFactorProbe.php', ['invalid'])['user_counted'])->toBeTrue();
+});

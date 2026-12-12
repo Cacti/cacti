@@ -413,10 +413,12 @@ test('theme actions replace only their own handlers and leave the graph page alo
 	context.setupThemeActions();
 
 	const offCalls = page.calls.filter((call) => call.method === 'off');
-	assert.equal(offCalls.length, 2);
+	// click and change for the theme controls, plus change and input for the zoom slider
+	assert.equal(offCalls.length, 3);
 	for (const call of offCalls) {
-		assert.match(String(call.args[0]), /^(click|change)\.mdwTheme$/, 'other handlers on these elements must stay bound');
+		assert.match(String(call.args[0]), /^(click|change)\.mdwTheme( input\.mdwTheme)?$/, 'other handlers on these elements must stay bound');
 	}
+	assert.equal(offCalls.filter((call) => call.args[0] === 'change.mdwTheme input.mdwTheme').length, 1);
 
 	assert.equal(page.calls.some((call) => call.selector === '.graphPage'), false);
 

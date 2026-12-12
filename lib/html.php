@@ -853,7 +853,7 @@ function html_header_sort(array $header_items, string $sort_column, string $sort
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='$nohide $align' " . ((($i + 1) == cacti_count($header_items)) ? "colspan='$last_item_colspan' " : '') . '>' . $display_text . '</th>';
 		} else {
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='sortable $align $nohide $isSort'>";
-			print "<div class='sortinfo' sort-return='" . ($return_to === '' ? 'main' : $return_to) . "' sort-page='" . ($url === '' ? htmle(get_current_page(false)) : $url) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
+			print "<div class='sortinfo' sort-return='" . ($return_to === '' ? 'main' : $return_to) . "' sort-page='" . htmle($url === '' ? get_current_page(false) : $url) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
 		}
 
 		$i++;
@@ -932,7 +932,7 @@ function html_header_sort_checkbox(array $header_items, string $sort_column, str
 		}
 	}
 
-	print "<th class='tableSubHeaderCheckbox'><input id='selectall' class='checkbox' type='checkbox' title='" . __esc('Select All Rows') . "' onClick='selectAll(\"$prefix\",this.checked)'><label class='formCheckboxLabel' title='" . __esc('Select All Rows') . "' for='selectall'></label></th>" . ($include_form ? "<th style='display:none;'><form id='$prefix' name='$prefix' method='post' action='$form_action'></th>" : '');
+	print "<th class='tableSubHeaderCheckbox'><input id='selectall' class='checkbox' type='checkbox' title='" . __esc('Select All Rows') . "' onClick='selectAll(\"$prefix\",this.checked)'><label class='formCheckboxLabel' title='" . __esc('Select All Rows') . "' for='selectall'></label></th>" . ($include_form ? "<th style='display:none;'><form id='$prefix' name='$prefix' method='post' action='" . htmle($form_action) . "'></th>" : '');
 	print '</tr></thead>';
 
 	$page_count++;
@@ -1078,7 +1078,7 @@ function html_header_checkbox(array $header_items, bool $include_form = true, st
 		}
 	}
 
-	print "<th class='tableSubHeaderCheckbox'><input id='selectall' class='checkbox' type='checkbox' title='" . __esc('Select All Rows') . "' onClick='selectAll(\"$prefix\",this.checked)'><label class='formCheckboxLabel' title='" . __esc('Select All') . "' for='selectall'></label></th>" . ($include_form ? "<th style='display:none;'><form id='$prefix' name='$prefix' method='post' action='$form_action'></th>" : '');
+	print "<th class='tableSubHeaderCheckbox'><input id='selectall' class='checkbox' type='checkbox' title='" . __esc('Select All Rows') . "' onClick='selectAll(\"$prefix\",this.checked)'><label class='formCheckboxLabel' title='" . __esc('Select All') . "' for='selectall'></label></th>" . ($include_form ? "<th style='display:none;'><form id='$prefix' name='$prefix' method='post' action='" . htmle($form_action) . "'></th>" : '');
 	print '</tr></thead>';
 }
 
@@ -3203,9 +3203,9 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 		var compactGraphicalUserInterface = '<?php print __esc('Compact Mode'); ?>';
 		var keyup_delay = <?php print get_keyup_delay(); ?>;
 		var darkColorMode = '<?php print __esc('Dark Color Mode'); ?>';
-		var defaultSNMPAuthProtocol = '<?php print read_config_option('snmp_auth_protocol'); ?>';
-		var defaultSNMPPrivProtocol = '<?php print read_config_option('snmp_priv_protocol'); ?>';
-		var defaultSNMPSecurityLevel = '<?php print read_config_option('snmp_security_level'); ?>';
+		var defaultSNMPAuthProtocol = <?php print cacti_js_encode((string) read_config_option('snmp_auth_protocol')); ?>;
+		var defaultSNMPPrivProtocol = <?php print cacti_js_encode((string) read_config_option('snmp_priv_protocol')); ?>;
+		var defaultSNMPSecurityLevel = <?php print cacti_js_encode((string) read_config_option('snmp_security_level')); ?>;
 		var editProfile = '<?php print __esc('Edit Profile'); ?>';
 		var errorNumberPrefix = '<?php print __esc('Error:'); ?>';
 		var errorOnPage = '<?php print __esc('Sorry, we could not process your last action.'); ?>';
@@ -3223,7 +3223,7 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 		var mixedOnPage = '<?php print __esc('Note, we could not process all your actions.  Details are below.'); ?>';
 		var mixedReasonTitle = '<?php print __esc('Some Actions failed'); ?>';
 		var noFileSelected = '<?php print __esc('No file selected'); ?>';
-		var passwordMinChars = <?php print read_config_option('secpass_minlen'); ?>;
+		var passwordMinChars = <?php print (int) read_config_option('secpass_minlen'); ?>;
 		var passwordMatch = '<?php print __esc('Passphrases match'); ?>';
 		var passwordMatchTooShort = '<?php print __esc('Passphrase matches but too short'); ?>';
 		var passwordNotMatch = '<?php print __esc('Passphrases do not match'); ?>';
@@ -3259,12 +3259,12 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 		var usePreferredColorTheme = '<?php print __esc('Use System Color'); ?>';
 		var userSettings=<?php print is_view_allowed('graph_settings') ? 'true' : 'false'; ?>;
 		var utilityView = '<?php print __esc('Utility View'); ?>';
-		var allSelectedText = '<?php print __('All Graph Templates'); ?>';
+		var allSelectedText = <?php print cacti_js_encode(__('All Graph Templates')); ?>;
 		var templatesSelected = '<?php print __esc('Templates Selected'); ?>';
 		var notTemplated = '<?php print __esc('Not Templated'); ?>';
 		var multiSelectAllText = <?php print cacti_js_encode(__('All Selected')); ?>;
 		var multiSelectCountText = <?php print cacti_js_encode(__('Selected')); ?>;
-		var allText = '<?php __esc('All'); ?>';
+		var allText = <?php print cacti_js_encode(__esc('All')); ?>;
 		var noneText = '<?php print __esc('None'); ?>';
 		var zoom_i18n_3rd_button = '<?php print __esc('3rd Mouse Button'); ?>';
 		var zoom_i18n_advanced = '<?php print __esc('Advanced'); ?>';

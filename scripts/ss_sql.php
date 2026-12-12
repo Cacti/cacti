@@ -31,77 +31,62 @@ if (!isset($called_by_script_server)) {
 	print call_user_func(ss_sql(...));
 }
 
+/**
+ * ss_sql - report the fields of 'mysqladmin status'
+ *
+ * The values come from the server status variables over Cacti's own
+ * database connection, so no client process is started and the database
+ * password is never placed on a command line or in a file.
+ *
+ * @return string space separated name:value pairs, or 'U' when the status cannot be read
+ */
 function ss_sql() : string {
-	$status = ss_sql_status();
+	global $local_db_cnn_id;
 
-	if (!cacti_sizeof($status)) {
+	$rows = db_fetch_assoc("SHOW GLOBAL STATUS WHERE Variable_name IN
+		('Uptime', 'Threads_connected', 'Questions', 'Slow_queries', 'Opened_tables', 'Flush_commands', 'Open_tables')",
+		false, (is_object($local_db_cnn_id) ? $local_db_cnn_id : false));
+
+	if (!is_array($rows) || !cacti_sizeof($rows)) {
 		return 'U';
 	}
 
-	return ss_sql_format($status);
-}
+	$status = array_column($rows, 'Value', 'Variable_name');
 
-/**
- * ss_sql_status - read the server counters that mysqladmin status reports
- *
- * Reading them over the existing connection avoids starting mysqladmin with
- * the database password on its command line.
- *
- * @return array The status values keyed by variable name, empty on failure
- */
-function ss_sql_status() : array {
-	$rows = db_fetch_assoc("SHOW GLOBAL STATUS
-		WHERE Variable_name IN ('Uptime', 'Threads_connected', 'Queries', 'Questions',
-		'Slow_queries', 'Opened_tables', 'Flush_commands', 'Open_tables')");
-
-	$status = [];
-
-	if (is_array($rows)) {
-		foreach ($rows as $row) {
-			if (isset($row['Variable_name'], $row['Value'])) {
-				$status[$row['Variable_name']] = $row['Value'];
-			}
-		}
+	if (!isset($status['Uptime'], $status['Questions'])) {
+		return 'U';
 	}
 
-	return $status;
-}
-
-/**
- * ss_sql_format - format status values the way ss_sql() has always reported them
- *
- * The server's own status line counts statements by query id, which is the
- * Queries counter, and truncates the average rate to three decimals. MariaDB
- * omits the flush count, so it is only reported when the server has one.
- *
- * @param array $status Status values keyed by variable name
- *
- * @return string The status line, or 'U' when a counter is missing
- */
-function ss_sql_format(array $status) : string {
-	$queries = $status['Queries'] ?? ($status['Questions'] ?? null);
-
-	foreach ([$status['Uptime'] ?? null, $status['Threads_connected'] ?? null, $queries, $status['Slow_queries'] ?? null, $status['Opened_tables'] ?? null, $status['Open_tables'] ?? null] as $value) {
-		if ($value === null || !ctype_digit((string) $value)) {
-			return 'U';
-		}
-	}
-
+	// mysqladmin prints Questions / Uptime truncated to three decimals
 	$uptime = (int) $status['Uptime'];
-	$qps    = ($uptime > 0 ? intdiv((int) $queries * 1000, $uptime) : 0);
 
-	$result = 'Uptime:' . $status['Uptime'] .
-		' Threads:' . $status['Threads_connected'] .
-		' Questions:' . $queries .
-		' SlowQueries:' . $status['Slow_queries'] .
-		' Opens:' . $status['Opened_tables'];
-
-	if (isset($status['Flush_commands']) && ctype_digit((string) $status['Flush_commands'])) {
-		$result .= ' FlushTables:' . $status['Flush_commands'];
+	if ($uptime > 0) {
+		$qps = intdiv((int) $status['Questions'] * 1000, $uptime);
+		$qps = intdiv($qps, 1000) . '.' . sprintf('%03d', $qps % 1000);
+	} else {
+		$qps = '0.000';
 	}
 
-	$result .= ' OpenTables:' . $status['Open_tables'] .
-		' QPS:' . sprintf('%d.%03d', intdiv($qps, 1000), $qps % 1000);
+	$fields = [
+		'Uptime'      => 'Uptime',
+		'Threads'     => 'Threads_connected',
+		'Questions'   => 'Questions',
+		'SlowQueries' => 'Slow_queries',
+		'Opens'       => 'Opened_tables',
+		'FlushTables' => 'Flush_commands',
+		'OpenTables'  => 'Open_tables',
+	];
 
-	return $result;
+	$result = [];
+
+	// MariaDB has no Flush_commands and mysqladmin leaves the field out there
+	foreach ($fields as $name => $variable) {
+		if (isset($status[$variable])) {
+			$result[] = $name . ':' . $status[$variable];
+		}
+	}
+
+	$result[] = 'QPS:' . $qps;
+
+	return implode(' ', $result);
 }

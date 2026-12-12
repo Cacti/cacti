@@ -19,6 +19,8 @@ on:
       - 'tests/Unit/DataCollection/Poller/ScriptServer*'
       - 'tests/Unit/Scripts/NetSnmpDiskStateFileTest.php'
       - 'lib/html.php'
+      - 'lib/html_reports.php'
+      - 'lib/reports.php'
       - 'include/layout.js'
       - 'include/css/graph_drilldown.css'
       - 'include/themes/**/main.css'

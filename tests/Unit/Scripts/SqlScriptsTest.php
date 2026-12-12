@@ -15,32 +15,32 @@
 /*
  * Tests for scripts/sql.php and scripts/ss_sql.php.
  *
- * Both scripts read the server counters over Cacti's database connection
- * instead of starting mysqladmin, so the database password never appears on
- * a command line. Runtime behaviour is covered by
- * tests/Unit/Scripts/ScriptServerScriptsUnknownTest.php.
+ * Both scripts report server status from SHOW GLOBAL STATUS over Cacti's own
+ * database connection, so neither may start a client process or touch the
+ * database password.  Their output is checked in
+ * tests/fixtures/Core/MysqlClientCredentials.php.
  */
 
-$sqlPhpPath   = __DIR__ . '/../../../scripts/sql.php';
-$ssSqlPhpPath = __DIR__ . '/../../../scripts/ss_sql.php';
+dataset('sql scripts', [
+	'sql.php'    => __DIR__ . '/../../../scripts/sql.php',
+	'ss_sql.php' => __DIR__ . '/../../../scripts/ss_sql.php',
+]);
 
-test('the sql scripts start no subprocess', function (string $path) {
+test('the script starts no client process', function (string $path) {
 	$contents = file_get_contents($path);
 
-	expect($contents)->not->toContain('shell_exec(')
-		->and($contents)->not->toContain('exec(')
-		->and($contents)->not->toMatch('/`[^`]*mysqladmin[^`]*`/');
-})->with([$sqlPhpPath, $ssSqlPhpPath]);
+	expect($contents)->not->toMatch('/`[^`]*`/')
+		->and(preg_match('/\b(shell_exec|exec|passthru|system|proc_open|popen)\s*\(/', $contents))->toBe(0)
+		->and($contents)->not->toContain('mysqladmin --');
+})->with('sql scripts');
 
-test('the sql scripts never handle the database password', function (string $path) {
+test('the script never reads the database password', function (string $path) {
 	expect(file_get_contents($path))->not->toContain('$database_password');
-})->with([$sqlPhpPath, $ssSqlPhpPath]);
+})->with('sql scripts');
 
-test('the sql scripts read SHOW GLOBAL STATUS through the database helpers', function (string $path) {
-	expect(file_get_contents($path))->toMatch('/db_fetch_(cell|assoc)\\("SHOW GLOBAL STATUS/');
-})->with([$sqlPhpPath, $ssSqlPhpPath]);
+test('the script reads server status over the database connection', function (string $path) {
+	$contents = file_get_contents($path);
 
-test('the sql scripts return U on error', function (string $path) {
-	// Cacti data source scripts must return 'U' on error, never empty string.
-	expect(file_get_contents($path))->toContain("'U'");
-})->with([$sqlPhpPath, $ssSqlPhpPath]);
+	expect($contents)->toContain('SHOW GLOBAL STATUS')
+		->and($contents)->toContain("return 'U';");
+})->with('sql scripts');

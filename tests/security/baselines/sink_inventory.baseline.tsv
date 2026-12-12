@@ -19,9 +19,6 @@ cmd_exec	./graph_realtime.php			shell_exec($php_binary . ' -q ' . $script_path .
 cmd_exec	./host.php		shell_exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_CLI . '/poller_reindex_hosts.php') . ' --qid=all --id=' . cacti_escapeshellarg((string) $host_id));
 cmd_exec	./install/functions.php				$shell_output       = shell_exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_CLI . '/import_package.php') . ' --filename=' . cacti_escapeshellarg("/$path/$xmlfile") . ' --info');
 cmd_exec	./install/install.php			print '<li>' . __('The shell_exec() and/or exec() functions are currently blocked.') . '<br>' . __('See the PHP Manual: <a href="http://php.net/manual/en/ini.core.php#ini.disable-functions">Disable Functions</a>.') . '</li>';
-cmd_exec	./lib/database.php				exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);
-cmd_exec	./lib/database.php				exec("$dump_esc $options $credentials_string --user=" . cacti_escapeshellarg($username) . ' --password=' . cacti_escapeshellarg($password) . ' ' . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);
-cmd_exec	./lib/database.php			exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ' version >/dev/null 2>&1', $output, $retval);
 cmd_exec	./lib/database.php			exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);
 cmd_exec	./lib/dsstats.php		$process = proc_open($command, $fds, $pipes);
 cmd_exec	./lib/functions.php							$output = shell_exec($script_path);
@@ -124,7 +121,6 @@ dynamic_include	./plugins.php				require_once($setup_file);
 dynamic_include	./reports.php		require_once($reportit_api);
 dynamic_include	./script_server.php						require_once($include_file);
 dynamic_include	./scripts/ss_mikrotik_snmpget.php		include_once($config['base_path'] . '/lib/snmp.php');
-dynamic_include	./scripts/ss_netsnmp_lmsensors.php		include($config['base_path'] . '/lib/snmp.php');
 dynamic_include	./snmpagent_persist.php				require($path_mibcache);
 fs_write	./cactid.php		$STDERR = fopen('/dev/null', 'wb');
 fs_write	./cactid.php		$STDERR = fopen('null', 'wb');
@@ -168,6 +164,7 @@ fs_write	./lib/csp_report_endpoint.php	$inputStream = fopen('php://input', 'rb')
 fs_write	./lib/database.php					file_put_contents(sys_get_temp_dir() . '/cacti-option.log',
 fs_write	./lib/database.php					file_put_contents(sys_get_temp_dir() . '/cacti-option.log',
 fs_write	./lib/database.php		file_put_contents(sys_get_temp_dir() . '/cacti-sql.log', get_debug_prefix() . $line, FILE_APPEND);
+fs_write	./lib/database.php		if (file_put_contents($path, $contents) !== strlen($contents)) {
 fs_write	./lib/float_rrd_temp.php			$handle = @fopen($path, $mode);
 fs_write	./lib/functions.php					file_put_contents(sys_get_temp_dir() . '/cacti-option.log', get_debug_prefix() .
 fs_write	./lib/functions.php				file_put_contents($tmp_file, 'cacti');
@@ -652,13 +649,9 @@ header_redirect	./user_admin.php					header('Location: user_admin.php');
 header_redirect	./user_admin.php					header('Location: user_admin.php');
 header_redirect	./user_admin.php					header('Location: user_admin.php');
 header_redirect	./user_admin.php					header('Location: user_admin.php');
+header_redirect	./user_admin.php				header('Location: user_admin.php?action=user_edit&tab=' . $permission_tab . '&id=' . gnrv('id'));
 header_redirect	./user_admin.php				header('Location: user_admin.php?action=user_edit&tab=graph_perms_edit&id=' . gnrv('id'));
 header_redirect	./user_admin.php			header('Location: user_admin.php');
-header_redirect	./user_admin.php			header('Location: user_admin.php?action=user_edit&tab=permsd&id=' . gnrv('id'));
-header_redirect	./user_admin.php			header('Location: user_admin.php?action=user_edit&tab=permsg&id=' . gnrv('id'));
-header_redirect	./user_admin.php			header('Location: user_admin.php?action=user_edit&tab=permsgr&id=' . gnrv('id'));
-header_redirect	./user_admin.php			header('Location: user_admin.php?action=user_edit&tab=permste&id=' . gnrv('id'));
-header_redirect	./user_admin.php			header('Location: user_admin.php?action=user_edit&tab=permstr&id=' . gnrv('id'));
 header_redirect	./user_admin.php		header('Location: user_admin.php?action=user_edit&id=' . (empty($user_id) ? gfrv('id') : $user_id));
 header_redirect	./user_admin.php		header('Location: user_admin.php?action=user_edit&tab=' . gnrv('tab') . '&id=' . gnrv('id'));
 header_redirect	./user_admin.php		header('Location: user_admin.php?action=user_edit&tab=graph_perms_edit&id=' . grv('user_id'));
@@ -666,13 +659,9 @@ header_redirect	./user_group_admin.php					header('Location: user_group_admin.ph
 header_redirect	./user_group_admin.php					header('Location: user_group_admin.php');
 header_redirect	./user_group_admin.php					header('Location: user_group_admin.php');
 header_redirect	./user_group_admin.php					header('Location: user_group_admin.php');
+header_redirect	./user_group_admin.php				header('Location: user_group_admin.php?action=edit&tab=' . $permission_tab . '&id=' . gnrv('id'));
 header_redirect	./user_group_admin.php			header('Location: user_group_admin.php');
 header_redirect	./user_group_admin.php			header('Location: user_group_admin.php?action=edit&tab=general&id=' . (isset($group_id) && $group_id > 0 ? $group_id : gnrv('id')));
-header_redirect	./user_group_admin.php			header('Location: user_group_admin.php?action=edit&tab=members&id=' . gnrv('id'));
-header_redirect	./user_group_admin.php			header('Location: user_group_admin.php?action=edit&tab=permsd&id=' . gnrv('id'));
-header_redirect	./user_group_admin.php			header('Location: user_group_admin.php?action=edit&tab=permsg&id=' . gnrv('id'));
-header_redirect	./user_group_admin.php			header('Location: user_group_admin.php?action=edit&tab=permste&id=' . gnrv('id'));
-header_redirect	./user_group_admin.php			header('Location: user_group_admin.php?action=edit&tab=permstr&id=' . gnrv('id'));
 header_redirect	./user_group_admin.php			header('Location: user_group_admin.php?action=edit&tab=realms&id=' . grv('id'));
 header_redirect	./user_group_admin.php			header('Location: user_group_admin.php?action=edit&tab=settings&id=' . gnrv('id'));
 header_redirect	./user_group_admin.php		header('Location: user_group_admin.php?action=edit&tab=' . gnrv('tab') . '&id=' . gnrv('id'));
