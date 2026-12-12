@@ -147,10 +147,6 @@ if (cacti_sizeof($parms)) {
 				$host_ids = $value;
 
 				break;
-			case 'all':
-				$all = true;
-
-				break;
 			case 'list':
 				$list = true;
 

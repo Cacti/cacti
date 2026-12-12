@@ -15,6 +15,9 @@ on:
       - 'tests/tools/run_data_query_coverage.sh'
       - 'tests/phpunit-data-query-integration.xml'
       - 'tests/tools/test_request_coverage_dispatch.py'
+      - 'tests/tools/run_discovery_request_coverage.sh'
+      - 'tests/tools/verify_discovery_coverage.py'
+      - 'tests/tools/test_verify_discovery_coverage.py'
       - '.github/workflows/pr-php-coverage.yml'
 
 permissions:
@@ -74,6 +77,7 @@ jobs:
           python3 tests/tools/test_check_changed_php_coverage.py
           python3 tests/tools/test_request_coverage_dispatch.py
           XDEBUG_MODE=coverage php tests/tools/test_normalize_request_coverage.php
+          python3 tests/tools/test_verify_discovery_coverage.py
           python3 tests/tools/check_changed_php_coverage.py --base "$BASE_COMMIT" \
             --prepare-config tests/phpunit.xml --output-config phpunit-changed.xml
       - name: Exercise unit and integration contracts with statement coverage
