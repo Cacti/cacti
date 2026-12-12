@@ -64,6 +64,19 @@ class PrBaseTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), self.moved_base)
 
+    def test_pull_request_target_uses_recorded_base_even_on_a_merge_tip(self):
+        # pull_request_target checks out the base branch tip, which here is a
+        # merge commit; its first parent has nothing to do with the PR.
+        result = self.run_script(self.checkout(self.merge), GITHUB_EVENT_NAME='pull_request_target', PR_BASE_SHA=self.stale_base)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(self.stale_base, result.stdout.strip())
+        self.assertNotEqual(self.moved_base, result.stdout.strip())
+
+    def test_pull_request_target_without_base_fails(self):
+        result = self.run_script(self.checkout(self.merge), GITHUB_EVENT_NAME='pull_request_target', PR_BASE_SHA='')
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('PR_BASE_SHA is not a commit SHA', result.stderr)
+
     def test_head_checkout_uses_recorded_base(self):
         result = self.run_script(self.checkout(self.head), GITHUB_EVENT_NAME='pull_request', PR_BASE_SHA=self.stale_base)
         self.assertEqual(result.stdout.strip(), self.stale_base)

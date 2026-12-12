@@ -17,6 +17,9 @@
 #   stale as the base branch moves, which would pull other merged changes
 #   into the comparison. When HEAD is not a merge commit (a head checkout),
 #   PR_BASE_SHA is used.
+# - pull_request_target: PR_BASE_SHA. That checkout is the base branch tip,
+#   not a merge of the pull request, and the tip may itself be a merge
+#   commit whose first parent is unrelated to the pull request.
 # - merge_group: MERGE_GROUP_BASE_SHA.
 # - push and anything else: PUSH_BEFORE. A new branch reports the zero SHA,
 #   and then HEAD's parent is used, or HEAD itself for a root commit.
@@ -61,7 +64,7 @@ is_sha() {
 }
 
 case ${GITHUB_EVENT_NAME:-} in
-	pull_request | pull_request_target)
+	pull_request)
 		read_lines < <(parents)
 		parent_list=(${lines[@]+"${lines[@]}"})
 		if [[ ${#parent_list[@]} -ge 2 ]]; then
@@ -72,6 +75,13 @@ case ${GITHUB_EVENT_NAME:-} in
 			echo 'pr-base: PR_BASE_SHA is not a commit SHA' >&2
 			exit 1
 		fi
+		;;
+	pull_request_target)
+		if ! is_sha "${PR_BASE_SHA:-}"; then
+			echo 'pr-base: PR_BASE_SHA is not a commit SHA' >&2
+			exit 1
+		fi
+		ensure "$PR_BASE_SHA"
 		;;
 	merge_group)
 		if ! is_sha "${MERGE_GROUP_BASE_SHA:-}"; then
