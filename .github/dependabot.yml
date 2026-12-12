@@ -209,8 +209,11 @@ updates:
     labels: [dependencies, docker]
     commit-message: {prefix: deps, include: scope}
     ignore:
-      # Major MariaDB tags include short-lived rolling releases; stay on the
-      # LTS lines the workflows test and move between them by hand.
+      # MariaDB minors after an LTS are short-term rolling releases (12.4 and
+      # 12.5 follow 12.3), and majors start new lines; move between LTS lines
+      # by hand. Patch releases and digest refreshes still arrive.
+      - dependency-name: mariadb
+        update-types: ["version-update:semver-minor"]
       - dependency-name: mariadb
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
@@ -226,3 +229,7 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # MariaDB minors after an LTS are short-term rolling releases; move
+      # between LTS lines by hand.
+      - dependency-name: mariadb
+        update-types: ["version-update:semver-minor"]
