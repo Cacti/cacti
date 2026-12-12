@@ -4750,30 +4750,55 @@ function auth_user_has_access(array $user) : bool {
 		return true;
 	}
 
-	// See if they have general graph access as a guest account
-	$guest_access = read_config_option('guest_user') > 0;
-
-	if ($guest_access) {
-		if ($user['show_tree'] == 'on' || $user['show_list'] == 'on' || $user['show_preview'] == 'on') {
-			return true;
-		}
-	}
-
-	// Resolve every group membership in one indexed existence query.
-	return (bool) db_fetch_cell_prepared("SELECT EXISTS(
+	// See if an enabled group grants any realm; a disabled group grants nothing
+	$has_access = db_fetch_cell_prepared("SELECT EXISTS(
 		SELECT 1
 		FROM user_auth_group_members AS uagm
 		INNER JOIN user_auth_group AS uag
 		ON uag.id = uagm.group_id
-		LEFT JOIN user_auth_group_realm AS uagr
+		INNER JOIN user_auth_group_realm AS uagr
 		ON uagr.group_id = uagm.group_id
 		WHERE uagm.user_id = ?
-		AND uag.enabled = 'on'
-		AND (
-			uagr.realm_id IS NOT NULL
-			OR (? = 1 AND (uag.show_tree = 'on' OR uag.show_list = 'on' OR uag.show_preview = 'on'))
-		))",
-		[$user['id'], $guest_access ? 1 : 0]);
+		AND uag.enabled = 'on')",
+		[$user['id']]);
+
+	if ($has_access) {
+		return true;
+	}
+
+	// See if they have general graph access as a guest account
+	if (read_config_option('guest_user') <= 0) {
+		return false;
+	}
+
+	$groups = db_fetch_assoc_prepared("SELECT uag.show_tree, uag.show_list, uag.show_preview
+		FROM user_auth_group_members AS uagm
+		INNER JOIN user_auth_group AS uag
+		ON uag.id = uagm.group_id
+		WHERE uagm.user_id = ?
+		AND uag.enabled = 'on'",
+		[$user['id']]);
+
+	if (!is_array($groups)) {
+		$groups = [];
+	}
+
+	// Decide each view the way is_view_allowed() does. Group rights are stored
+	// as 1 (defer), 2 (grant) and 3 (restrict), plus the legacy 'on'. A group
+	// restriction wins, then a group grant, then the account's own checkbox.
+	foreach (['show_tree', 'show_list', 'show_preview'] as $view) {
+		$values = array_map('strval', array_column($groups, $view));
+
+		if (in_array('3', $values, true)) {
+			continue;
+		}
+
+		if (in_array('on', $values, true) || in_array('2', $values, true) || $user[$view] == 'on') {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 /**
