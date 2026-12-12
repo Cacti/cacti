@@ -145,3 +145,11 @@ test('a Data Source is not added before RRDtool 1.5', function () {
 		->and($result['log'])->toContain("Unable to add missing Data Source(s) 'extra'")
 		->and($result['log'])->toContain('Adding a Data Source requires RRDtool 1.5 or later');
 })->skip(!getenv('RRDTOOL_BINARY'), 'Set RRDTOOL_BINARY for the real RRDtool update');
+
+test('the owner and group of an RRDfile are restored without following a symbolic link', function () {
+	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/RrdRestoreFileOwnership.php';
+	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture) . ' 2>&1', $output, $status);
+
+	expect($status)->toBe(0, implode("\n", $output))
+		->and(implode("\n", $output))->toBe('{"passed":"rrd-restore-file-ownership"}');
+});

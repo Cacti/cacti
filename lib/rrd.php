@@ -1759,14 +1759,23 @@ function rrdtool_restore_file_ownership($rrd_path, $before, $logopt = 'POLLER') 
 
 	// only root can give the RRDfile back to another owner, so a failed chown() is reported
 	if (fileowner($rrd_path) !== $before['uid']) {
-		$success = @chown($rrd_path, $before['uid']); // NOSONAR restores the RRDfile's own previous owner
+		$success = @lchown($rrd_path, $before['uid']); // NOSONAR restores the RRDfile's own previous owner, without following a symbolic link
 	}
 
 	if (filegroup($rrd_path) !== $before['gid']) {
-		$success = @chgrp($rrd_path, $before['gid']) && $success; // NOSONAR restores the RRDfile's own previous group
+		$success = @lchgrp($rrd_path, $before['gid']) && $success; // NOSONAR restores the RRDfile's own previous group, without following a symbolic link
 	}
 
 	if ((fileperms($rrd_path) & 07777) !== ($before['mode'] & 07777)) {
+		// PHP has no lchmod(), and chmod() follows a symbolic link, so check the path once more
+		clearstatcache(true, $rrd_path);
+
+		if (is_link($rrd_path)) {
+			cacti_log("WARNING: Data Sources were added to RRDfile '$rrd_path', but it is no longer a regular file, so its owner, group and mode were not restored.", false, $logopt);
+
+			return false;
+		}
+
 		$success = chmod($rrd_path, $before['mode'] & 07777) && $success; // NOSONAR restores the RRDfile's own previous mode
 	}
 
