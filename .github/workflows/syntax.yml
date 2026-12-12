@@ -152,6 +152,10 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/DataCollection/Snmp/SnmpWalkEmptyOidTest.php Unit/DataCollection/Snmp/SnmpFormatAgentTest.php --colors=never
 
+    - name: Run name reapplication selector and link target contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Cli/ReapplyDataSourceNamesWhereTest.php Unit/Core/Cli/RemoveGraphsArgumentGuardTest.php Unit/Security/Xss/FilterValueHrefTest.php --colors=never
+
     - name: Run network actions, locked sign-in, report redirect, device delete and export regressions
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Regression/ --colors=never
@@ -442,6 +446,14 @@ jobs:
         plugins='--plugin=thold --plugin=intropage --plugin=mactrack --plugin=audit --plugin=flowview --plugin=syslog'
         plugins="$plugins --plugin=monitor"
         sudo php cli/plugin_manage.php $plugins --install --enable --allperms
+
+    - name: Check output escaping against the installed schema
+      run: |
+        set -euo pipefail
+        # include/global.php exits 0 when it cannot reach the database,
+        # so require the summary line as well as a zero exit.
+        sudo php tests/integration/HardeningOutputEscapingIntegrationTest.php | tee "$RUNNER_TEMP/output-escaping.log"
+        grep -qx 'ALL PASS' "$RUNNER_TEMP/output-escaping.log"
 
     - name: Add Device for Moc Test, Check CLI scripts for Errors
       run: |

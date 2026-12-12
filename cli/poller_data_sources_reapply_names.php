@@ -27,6 +27,7 @@ require(__DIR__ . '/../include/cli_check.php');
 require_once($config['base_path'] . '/lib/api_data_source.php');
 require_once($config['base_path'] . '/lib/poller.php');
 require_once($config['base_path'] . '/lib/utility.php');
+require_once($config['base_path'] . '/lib/maintenance_cli.php');
 
 ini_set('max_execution_time', '0');
 
@@ -87,37 +88,15 @@ if (cacti_sizeof($parms)) {
 }
 
 /* form the 'where' clause for our main sql query */
-if ($filter != '') {
-	$sql_where = "AND (data_template_data.name_cache like '%" . $filter . "%'" .
-	" OR data_template_data.local_data_id like '%" . $filter . "%'" .
-	" OR data_template.name like '%" . $filter . "%'" .
-	" OR data_input.name like '%" . $filter . "%')";
-} else {
-	$sql_where = "";
-}
+$where = cacti_reapply_data_source_names_where($host_id, $filter);
 
-if (strtolower($host_id) == 'all') {
-	/* Act on all graphs */
-} elseif (substr_count($host_id, ',')) {
-	$hosts = explode(',', $host_id);
-	$host_str = '';
-
-	foreach ($hosts as $host) {
-		if (is_numeric($host) && $host > 0) {
-			$host_str .= ($host_str != '' ? ', ':'') . $host;
-		}
-	}
-
-	$sql_where .= " AND data_local.host_id IN ($host_str)";
-} elseif ($host_id == '0') {
-	$sql_where .= ' AND data_local.host_id=0';
-} elseif (!empty($host_id) && $host_id > 0) {
-	$sql_where .= ' AND data_local.host_id=' . $host_id;
-} else {
+if ($where === false) {
 	print "ERROR: You must specify either a host_id or 'all' to proceed.\n";
 	display_help();
 	exit;
 }
+
+[$sql_where, $sql_params] = $where;
 
 $data_source_list_sql = "SELECT data_template_data.local_data_id, data_template_data.name_cache, data_template_data.active,
 	data_input.name as data_input_name, data_template.name as data_template_name, data_local.host_id
@@ -129,7 +108,7 @@ $data_source_list_sql = "SELECT data_template_data.local_data_id, data_template_
 	WHERE data_local.id=data_template_data.local_data_id
 	$sql_where";
 
-$data_source_list = db_fetch_assoc($data_source_list_sql);
+$data_source_list = db_fetch_assoc_prepared($data_source_list_sql, $sql_params);
 
 /* issue warnings and start message if applicable */
 if (cacti_sizeof($data_source_list) > 0) {

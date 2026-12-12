@@ -3297,13 +3297,29 @@ function getPresentHTTPErrorOrRedirect(data, url) {
 				var errorText = dataText;
 			}
 
-			var returnStr = '<div id="httperror" style="display:none">' +
-				'<h4>' + errorOnPage + '</h4><hr>' +
-				'<div style="padding-bottom: 5px;"><div style="display:table-cell;width:75px"><b>' + errorNumberPrefix + '</b></div> ' +
-				'<div style="display:table-cell"> ' + errorStr + ' ' + errorSub + '</div></div>' +
-				'<div><div style="display:table-cell;width:75px"><b>'  + errorReasonPrefix + '</b></div> ' +
-				'<div style="display:table-cell"> ' + errorText + '</div></div>' +
-				'</div></div>';
+			// The status and body come from an error page, which is HTML. Read
+			// them as text through an inert DOMParser document, which runs no
+			// scripts and loads nothing, so tags show as their text.
+			var errorParser = new DOMParser();
+			errorSub  = errorParser.parseFromString(String(errorSub), 'text/html').body.textContent;
+			errorText = errorParser.parseFromString(String(errorText), 'text/html').body.textContent;
+
+			// Build the dialog as nodes. The labels are trusted, already-escaped
+			// i18n strings, so they are rendered as HTML; the error number,
+			// status and body go in as text nodes.
+			var errorDiv = $('<div>', { id: 'httperror', style: 'display:none' });
+			$('<h4>').html(errorOnPage).appendTo(errorDiv);
+			errorDiv.append('<hr>');
+
+			var numberRow = $('<div>', { style: 'padding-bottom: 5px;' });
+			$('<div>', { style: 'display:table-cell;width:75px' }).append($('<b>').html(errorNumberPrefix)).appendTo(numberRow);
+			$('<div>', { style: 'display:table-cell' }).text(' ' + errorStr + ' ' + errorSub).appendTo(numberRow);
+			errorDiv.append(numberRow);
+
+			var reasonRow = $('<div>');
+			$('<div>', { style: 'display:table-cell;width:75px' }).append($('<b>').html(errorReasonPrefix)).appendTo(reasonRow);
+			$('<div>', { style: 'display:table-cell' }).text(' ' + errorText).appendTo(reasonRow);
+			errorDiv.append(reasonRow);
 
 			var messageWidth = $(window).width();
 			if (messageWidth > 400) {
@@ -3313,7 +3329,7 @@ function getPresentHTTPErrorOrRedirect(data, url) {
 			}
 
 			$('#httperror').remove();
-			$('body').append(returnStr);
+			$('body').append(errorDiv);
 			$('#httperror').dialog({
 				resizable: false,
 				height: 'auto',
