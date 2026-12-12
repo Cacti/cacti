@@ -28,7 +28,7 @@ require('./include/auth.php');
 require_once(CACTI_PATH_LIBRARY . '/rrd.php');
 require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
 
-$config['force_storage_location_local'] = true;
+$config['local_storage'] = true;
 
 // ================= input validation =================
 gfrv('graph_start');

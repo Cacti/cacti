@@ -409,7 +409,7 @@ function display_settings() : void {
 			});
 
 			$('#oauth2token').click(function() {
-				window.open('<?php print read_config_option('settings_oauth2_redirect_uri'); ?>', '_blank');
+				window.open(<?php print cacti_js_encode((string) read_config_option('settings_oauth2_redirect_uri')); ?>, '_blank', 'noopener');
 			});
 		} else if (currentTab == 'visual') {
 			currentTheme = $('#selected_theme').val();
