@@ -113,6 +113,74 @@ for (const [theme, expected] of Object.entries(classicThemes)) {
 	});
 }
 
+// Emerald: everything themeReady() wires up, with the real storage and rebind helpers.
+const layoutSource = fs.readFileSync(path.join(root, 'include/layout.js'), 'utf8');
+function layoutFunction(signature) {
+	const start = layoutSource.indexOf(signature);
+	let depth = 0;
+	for (let offset = layoutSource.indexOf('{', start); offset < layoutSource.length; offset++) {
+		if (layoutSource[offset] === '{') depth++;
+		if (layoutSource[offset] === '}' && --depth === 0) return layoutSource.slice(start, offset + 1) + ';';
+	}
+	throw new Error(`${signature} not found in include/layout.js`);
+}
+
+test('emerald themeReady decorates filters, builds the menus and keeps navigation state', async ({ page }) => {
+	await openPage(page, '<div id="cactiContent"><table><tr>' +
+		'<td><input type="text" id="filter"></td><td><input type="text" id="filterd"></td><td><input type="text" id="rfilter"></td></tr></table>' +
+		'<table class="tableHeader"><tr><th id="sortable"><i class="fa fa-sort"></i>Name</th></tr></table></div>' +
+		'<div class="maintabs"><nav><ul><li><a id="tab-graphs" class="lefttab" href="#">Graphs</a></li></ul></nav></div>' +
+		'<div><ul class="menuoptions" style="display:none"><li>Profile</li></ul></div>' +
+		'<div id="navigation"><div id="nav"><ul>' +
+		'<li class="menuitem" id="menu-a"><a class="active" href="#a">A</a><ul><li><a class="selected">Selected</a></li></ul></li>' +
+		'<li class="menuitem" id="menu-b"><a class="active" href="#b">B</a><ul><li><a>Other</a></li></ul></li>' +
+		'<li class="menuitem" id="menu-c"><ul><li><a>Last</a></li></ul><a class="active" href="#c">C</a></li>' +
+		'</ul></div></div>');
+	await loadScript(page, 'include/js/js.storage.js');
+	await page.addScriptTag({ content: layoutFunction('$.fn.rebind = function') });
+	await loadScript(page, 'include/themes/emerald/main.js');
+	await page.evaluate(() => {
+		$.fx.off = true;
+		window.Storages.sessionStorage.removeAll();
+		window.Storages.sessionStorage.set('menu-b', 'active');
+		window.setNavigationScroll = () => {};
+		window.ajaxAnchors = () => {};
+		themeReady();
+	});
+
+	for (const id of ['filter', 'filterd', 'rfilter']) {
+		await expect(page.locator(`#${id} + i.ti-search.filter`)).toHaveCount(1);
+	}
+	await expect(page.locator('#rfilter')).toHaveAttribute('placeholder', 'Search Regex');
+	await expect(page.locator('#submenu-tab-graphs a')).toHaveText(['Tree', 'List', 'Preview']);
+	await expect(page.locator('#tab-graphs').locator('..')).toHaveClass(/maintabs-has-submenu/);
+
+	// A section opens only while it holds the selected page; the stored state follows it.
+	await expect(page.locator('#menu-a > ul')).toBeVisible();
+	await expect(page.locator('#menu-b > ul')).toBeHidden();
+	expect(await page.evaluate(() => ['menu-a', 'menu-b'].map(id => window.Storages.sessionStorage.get(id)))).toEqual(['active', 'collapsed']);
+
+	await page.locator('#menu-b > a').click();
+	await expect(page.locator('#menu-b > ul')).toBeVisible();
+	await expect(page.locator('#menu-a > ul')).toBeHidden();
+	await page.locator('#menu-b > a').click();
+	await expect(page.locator('#menu-b > ul')).toHaveAttribute('aria-expanded', 'false');
+	await page.locator('#menu-c > a').click();
+	expect(await page.evaluate(() => ['menu-a', 'menu-b', 'menu-c'].map(id => window.Storages.sessionStorage.get(id))))
+		.toEqual(['collapsed', 'collapsed', 'collapsed']);
+
+	await page.locator('.action-icon-user').click();
+	await expect(page.locator('.menuoptions')).toBeVisible();
+	await page.locator('.action-icon-user').click();
+	await expect(page.locator('.menuoptions')).toBeHidden();
+
+	await page.locator('#sortable').hover();
+	await expect(page.locator('#sortable')).toHaveClass(/tableHeaderColumnHover/);
+	await page.mouse.move(0, 0);
+	await expect(page.locator('#sortable')).not.toHaveClass(/tableHeaderColumnHover/);
+	expect(await page.evaluate(() => window.errors)).toEqual([]);
+});
+
 // Midwinter: the theme script and its box configuration.
 async function openMidwinter(page, body, { config = true } = {}) {
 	await openPage(page, body);
