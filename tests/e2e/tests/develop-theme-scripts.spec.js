@@ -298,3 +298,117 @@ test('midwinter help and user menus are well formed', async ({ page }) => {
 		'User Community', 'Develop', 'Donate', 'Translate']);
 	expect(menus.glyph).toEqual(['class']);
 });
+
+// Sortable headers: Cacti tables mark the sorted column with primarySort or
+// secondarySort and show Tabler carets; tablesorter tables keep the fa-sort icons.
+const sortHeader = '<table><thead><tr class="tableHeader">' +
+	'<th id="sorted" class="sortable primarySort"><div class="sortinfo"><div>Name<i class="ti ti-caret-up-filled"></i></div></div></th>' +
+	'<th id="secondary" class="sortable secondarySort"><div class="sortinfo"><div>Site<i class="ti ti-caret-down-filled"></i></div></div></th>' +
+	'<th id="unsorted" class="sortable tableHeaderColumnSelected"><div class="sortinfo"><div>Host<i class="ti ti-caret-down-filled"></i></div></div></th>' +
+	'<th id="tablesorter"><i class="fa fa-sort-down"></i></th>' +
+	'</tr></thead></table>';
+
+async function sortHeaderState(page) {
+	// The rebind stub matches layout.js: off() then on() for the same events.
+	return page.evaluate(() => {
+		$('#unsorted').trigger('mouseenter');
+		const hovered = $('#unsorted').hasClass('tableHeaderColumnHover');
+		$('#unsorted').trigger('mouseleave');
+		$('#sorted').trigger('mouseenter');
+		return {
+			sortedHover: $('#sorted').hasClass('tableHeaderColumnHover'),
+			errors: window.errors,
+			sorted: $('#sorted').hasClass('tableHeaderColumnSelected'),
+			secondary: $('#secondary').hasClass('tableHeaderColumnSelected'),
+			unsorted: $('#unsorted').hasClass('tableHeaderColumnSelected'),
+			tablesorter: $('#tablesorter').hasClass('tableHeaderColumnSelected'),
+			hovered,
+			left: $('#unsorted').hasClass('tableHeaderColumnHover'),
+		};
+	});
+}
+
+const sortExpected = { sortedHover: false, errors: [], sorted: true, secondary: true, unsorted: false, tablesorter: true, hovered: true, left: false };
+
+for (const theme of [...Object.keys(classicThemes).filter(theme => theme !== 'dark'), 'sunrise']) {
+	test(`${theme} themeReady highlights the sorted column of a Cacti table`, async ({ page }) => {
+		await openPage(page, `<div id="cactiContent">${sortHeader}</div>`);
+		await loadScript(page, `include/themes/${theme}/main.js`);
+		await page.evaluate(() => {
+			window.setMenuVisibility = () => {};
+			window.setNavigationScroll = () => {};
+			window.ajaxAnchors = () => {};
+			window.keepWindowSize = () => {};
+			window.cactiVersion = '1.3.0';
+			$.fn.rebind = function (event, handler) { return this.off(event).on(event, handler); };
+			themeReady();
+		});
+		expect(await sortHeaderState(page)).toEqual(sortExpected);
+	});
+}
+
+test('midwinter highlights the sorted column of a Cacti table', async ({ page }) => {
+	await openMidwinter(page, `<div id="mdw-GridContainer-PopOver" class="hidden"></div><div id="navigation_right"></div><div id="main">${sortHeader}</div>`);
+	await page.evaluate(() => {
+		$.fn.rebind = function (event, handler) { return this.off(event).on(event, handler); };
+		setupDefaultElements();
+	});
+	expect(await sortHeaderState(page)).toEqual(sortExpected);
+});
+
+test('midwinter zoom slider updates the zoom level without inline handlers', async ({ page }) => {
+	await openMidwinter(page, '<div id="settings"></div>');
+	const result = await page.evaluate(() => {
+		window.usePreferredColorTheme = 'Use System Color';
+		$('#settings').html(registry.midwinter.navigationBox.content.theme());
+		const slider = $('#mdw_themeFontSize');
+		const inline = ['onchange', 'oninput'].filter(name => slider[0].hasAttribute(name));
+		setupThemeActions();
+		const before = document.documentElement.getAttribute('data-zoom-level');
+		slider.val('60').trigger('input');
+		const shown = $('#mdw_themeFontSizeValue').val();
+		// Moving the slider only previews the value; releasing it applies the zoom.
+		const applied = document.documentElement.getAttribute('data-zoom-level') === before;
+		slider.val('70').trigger('change');
+		return { errors: window.errors, inline, shown, applied, zoom: document.documentElement.getAttribute('data-zoom-level') };
+	});
+	expect(result).toEqual({ errors: [], inline: [], shown: '85.0 %', applied: true, zoom: '70' });
+});
+
+test('navigation options from the theme win over a stored navigation session', async ({ page }) => {
+	await openPage(page, '<div id="mdw-Main"></div><div id="mdw-SideBarContainer"></div><div id="mdw-Windows"></div>');
+	const session = await page.evaluate(() => {
+		// A session stored by an earlier visit, before the theme limited the docks.
+		const stored = {
+			container: 'mdw-SideBarContainer',
+			dock: { enabled: true, wrapper: 'mdw-Main', top: true, left: true, right: true, bottom: true },
+			overlay: { enabled: true, left: true, right: false },
+			window: { enabled: true, wrapper: 'mdw-Windows' },
+		};
+		const data = { navigationBox: JSON.stringify(stored) };
+		window.Storages.localStorage = {
+			get: key => data[key], set: (key, value) => { data[key] = value; }, isSet: key => key in data, remove: key => { delete data[key]; },
+		};
+		return data;
+	});
+	expect(session.navigationBox).toBeTruthy();
+	await loadScript(page, 'include/js/navigationBox.js');
+	await page.evaluate(() => {
+		// jQuery UI is not loaded; the docks only call it.
+		$.fn.resizable = function () { return this; };
+	});
+	const result = await page.evaluate(() => {
+		const nav = new cactiNavigation({ dock: { top: false, bottom: false }, window: { enabled: false } });
+		return {
+			errors: window.errors,
+			dock: nav._readConfigOption('dock'),
+			window: nav._readConfigOption('window', 'enabled'),
+			overlayRight: nav._readConfigOption('overlay', 'right'),
+		};
+	});
+	expect(result.errors).toEqual([]);
+	expect(result.dock).toMatchObject({ top: false, bottom: false, left: true, right: true });
+	expect(result.window).toBe(false);
+	// Stored state the theme does not set is kept.
+	expect(result.overlayRight).toBe(false);
+});

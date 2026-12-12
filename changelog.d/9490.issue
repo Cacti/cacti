@@ -1,0 +1,1 @@
+Pin the remaining actions/checkout references in commented-out workflow jobs, add api/composer.lock and remove the unused mock database dump

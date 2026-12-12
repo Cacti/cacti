@@ -138,19 +138,29 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('README.md', None)
 
     def test_installer_change_runs_the_installer_probe(self):
-        self.dispatch('lib/installer.php', 'installer')
+        self.dispatch('lib/installer.php', ['installer', 'RrdcheckUserLogKeys.php'])
+
+    def test_log_retention_change_runs_the_upgrade_and_retention_probe(self):
+        for path in ['lib/log_retention.php', 'install/log_retention_copy.php', 'poller_maintenance.php', 'tests/fixtures/Installer/LogRetentionInstallerStubs.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'RrdcheckUserLogKeys.php')
 
     def test_retired_theme_cleanup_runs_for_upgrade_and_pruning_changes(self):
         for path, expected in [
                 ('install/functions.php', ['installer', 'RetiredThemeCleanup.php', 'RrdcheckUserLogKeys.php']),
-                ('install/upgrades/1_3_0.php', ['queue', 'RetiredThemeCleanup.php', 'RrdcheckUserLogKeys.php']),
+                ('install/upgrades/1_3_0.php', ['queue', 'RetiredThemeCleanup.php', 'LoginThrottleMatrix.php', 'RrdcheckUserLogKeys.php']),
                 ('tests/fixtures/Installer/RetiredThemeCleanup.php', ['RetiredThemeCleanup.php']),
                 ('tests/fixtures/Installer/RrdcheckUserLogKeys.php', ['RrdcheckUserLogKeys.php'])]:
             with self.subTest(path=path):
                 self.dispatch(path, expected)
 
     def test_graph_change_runs_the_native_graph_probe(self):
-        self.dispatch('lib/rrd.php', ['FallbackSourceIdentity.php', 'TickFraction.php'])
+        self.dispatch('lib/rrd.php', ['FallbackSourceIdentity.php', 'GraphDebugOutput.php', 'TickFraction.php'])
+        self.dispatch('graphs.php', ['MessageFormatting.php', 'GraphDebugOutput.php'])
+
+    def test_rra_path_change_runs_the_containment_probe(self):
+        self.dispatch('cli/structure_rra_paths.php', 'RraContainmentSkip.php')
+
 
     def test_graph_item_change_runs_the_tick_fraction_probe(self):
         for path in ['lib/rrd_graph_item.php', 'tests/fixtures/Core/Rrd/TickFraction.php']:
@@ -172,7 +182,8 @@ class RequestDispatchTest(unittest.TestCase):
                      'lib/float_rrd_temp.php', 'lib/help_error_guard.php', 'lib/package_key_writer.php',
                      'tests/fixtures/Core/HardeningCoreBulkMatrix.php']:
             with self.subTest(path=path):
-                self.dispatch(path, expected)
+                # the sign-in page also runs the login throttle probe, whose group sorts after the hardening group
+                self.dispatch(path, expected + ['LoginThrottleMatrix.php'] if path == 'auth_login.php' else expected)
 
     def test_host_change_runs_the_reindex_command_probe(self):
         self.dispatch('host.php', ['accessibility', 'HostReindexCommand.php', 'MessageFormatting.php'])
@@ -191,7 +202,22 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, 'UsersGroupsHardeningCoverage.php')
 
     def test_auth_change_runs_the_native_auth_probe(self):
-        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php', 'CopiedUserPasswordTest.php'])
+        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php', 'LoginThrottleMatrix.php', 'CopiedUserPasswordTest.php'])
+
+    def test_sign_in_page_change_runs_the_throttling_probe(self):
+        for path, expected in [
+                ('auth_login.php', ['HardeningCoreBulkMatrix.php', 'float-sig',
+                                    'genkey-dir-fail', 'genkey-tighten-fail', 'genkey-write-fail', 'LoginThrottleMatrix.php']),
+                ('auth_resetpassword.php', ['accessibility', 'ConstantTimeGuardMatrix.php', 'LoginThrottleMatrix.php']),
+                ('poller_maintenance.php', ['LoginThrottleMatrix.php']),
+                ('tests/fixtures/LoginThrottleProbe.php', ['LoginThrottleMatrix.php'])]:
+            with self.subTest(path=path):
+                self.dispatch(path, expected)
+
+    def test_rate_limiter_change_runs_its_suites(self):
+        for path in ['lib/RateLimiter/WindowLimiter.php', 'tests/Unit/RateLimiter/LimitersTest.php', 'tests/phpunit-rate-limiter.xml']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'rate-limiter')
 
     def test_copy_user_change_runs_the_copied_password_tests(self):
         for path, expected in [
@@ -200,6 +226,11 @@ class RequestDispatchTest(unittest.TestCase):
                 ('tests/Unit/Security/Auth/CopyUserCliPasswordTest.php', 'CopyUserCliPasswordTest.php')]:
             with self.subTest(path=path):
                 self.dispatch(path, expected)
+
+    def test_audit_database_change_runs_the_column_compare_tests(self):
+        for path in ['cli/audit_database.php', 'tests/Unit/Database/AuditColumnDefaultCompareTest.php']:
+            with self.subTest(path=path):
+                self.dispatch(path, 'AuditColumnDefaultCompareTest.php')
 
     def test_script_server_change_runs_the_log_masking_probe(self):
         for path, expected in [
@@ -243,8 +274,8 @@ class RequestDispatchTest(unittest.TestCase):
     def test_boost_drain_change_runs_the_drain_probe(self):
         for path in ['poller_boost.php', 'lib/boost.php', 'tests/fixtures/ProbeLoader.php', 'tests/fixtures/BoostOnDemandFailureProbe.php']:
             with self.subTest(path=path):
-                self.dispatch(path, ['BoostSkipPastUpdates.php', 'BoostBulkDrainCoverage.php']
-                              if path in ['poller_boost.php', 'lib/boost.php']
+                self.dispatch(path, ['BoostSkipPastUpdates.php', 'BoostBulkDrainCoverage.php', 'GraphDebugOutput.php'] if path == 'lib/boost.php'
+                              else ['BoostSkipPastUpdates.php', 'BoostBulkDrainCoverage.php'] if path == 'poller_boost.php'
                               else 'BoostBulkDrainCoverage.php')
 
     def test_repository_change_runs_manifest_and_save_fixtures(self):
@@ -259,8 +290,8 @@ class RequestDispatchTest(unittest.TestCase):
     def test_boost_flush_change_runs_the_skip_past_updates_probe(self):
         for path in ['lib/boost.php', 'poller_boost.php', 'tests/fixtures/Core/BoostSkipPastUpdates.php']:
             with self.subTest(path=path):
-                self.dispatch(path, ['BoostSkipPastUpdates.php', 'BoostBulkDrainCoverage.php']
-                              if path in ['poller_boost.php', 'lib/boost.php']
+                self.dispatch(path, ['BoostSkipPastUpdates.php', 'BoostBulkDrainCoverage.php', 'GraphDebugOutput.php'] if path == 'lib/boost.php'
+                              else ['BoostSkipPastUpdates.php', 'BoostBulkDrainCoverage.php'] if path == 'poller_boost.php'
                               else 'BoostSkipPastUpdates.php')
 
     def test_rrd_version_fallback_probe_change_runs_itself(self):
@@ -309,7 +340,7 @@ class RequestDispatchTest(unittest.TestCase):
                 path = repository / 'tests/e2e' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('printf "%s\\n" ' + name + ' >> "$CACTI_PR_COVERAGE_OUTPUT/probes"\n')
-            for script in ['Core/Auth/BoundaryContracts.php', 'Core/Rrd/FallbackSourceIdentity.php', 'Core/Rrd/TickFraction.php',
+            for script in ['Core/Auth/BoundaryContracts.php', 'Core/Rrd/GraphDebugOutput.php', 'Core/Rrd/FallbackSourceIdentity.php', 'Core/Rrd/TickFraction.php', 'Core/Rrd/RraContainmentSkip.php',
                            'UserAdministrationAuditCoverage.php', 'UsersGroupsHardeningCoverage.php', 'Core/ScriptSubstitutionMatrix.php', 'Core/ReportMessageDelivery.php', 'Core/DeviceCollectorMessages.php',
                            'Core/MessageFormatting.php', 'Core/ExternalLinkMessage.php', 'Core/HardeningCoreBulkMatrix.php', 'Core/HostReindexCommand.php', 'Core/TrustedActionMessages.php',
                            'Core/ConstantTimeGuardMatrix.php', 'Core/PackageManifestMatrix.php',
@@ -320,13 +351,15 @@ class RequestDispatchTest(unittest.TestCase):
                            'SsFpingLostProbeCoverage.php', 'Core/BoostSkipPastUpdates.php', 'Core/RrdVersionFallback.php', 'BoostBulkDrainCoverage.php',
                            'Core/AutomationRuleFieldMatrix.php', 'Core/CardWidgetMarkup.php', 'Core/FormHelperEscaping.php',
                            'Core/PluginSetupConfigScope.php', 'Core/ScriptServerRequestLoop.php',
-                           'Installer/RrdcheckUserLogKeys.php', 'Core/SelectedItemsCoverage.php', 'DbSessionCleanCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
+                           'Core/LoginThrottleMatrix.php', 'Installer/RrdcheckUserLogKeys.php', 'Core/SelectedItemsCoverage.php', 'DbSessionCleanCoverage.php', 'DsstatsHourlyRollupCoverage.php', 'Core/PageRequestIdOutput.php']:
                 path = repository / 'tests/fixtures' / script
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('<?php // dispatch fixture\n')
             runner = repository / 'tests/tools/run_data_query_coverage.sh'
             runner.parent.mkdir(parents=True, exist_ok=True)
             runner.write_text('printf "%s\\n" data-query >> "$1/probes"\n')
+            runner = repository / 'tests/tools/run_rate_limiter_coverage.sh'
+            runner.write_text('printf "%s\\n" rate-limiter >> "$CACTI_PR_RAW_COVERAGE/probes"\n')
             probe = repository / 'tests/Unit/fixtures/graph_group_probe.php'
             probe.parent.mkdir(parents=True, exist_ok=True)
             probe.write_text('<?php // dispatch fixture\n')
@@ -344,6 +377,7 @@ if (in_array('tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php
 ''')
             for test in ['tests/Unit/Security/Auth/CopiedUserPasswordTest.php',
                          'tests/Unit/Security/Auth/CopyUserCliPasswordTest.php',
+                         'tests/Unit/Database/AuditColumnDefaultCompareTest.php',
                          'tests/Unit/DataCollection/Poller/RemoteRrdNextStepReplicationTest.php',
                          'tests/Unit/DataCollection/Poller/CollectorResourceContentsTest.php',
                          'tests/integration/ResourceCacheRetryMariaDbTest.php']:

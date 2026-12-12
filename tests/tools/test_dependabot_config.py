@@ -75,6 +75,19 @@ class DependabotConfigTest(unittest.TestCase):
         self.assertIn(('composer', '/'), release_jobs)
         self.assertIn(('composer', '/tests'), release_jobs)
 
+    def test_container_images_are_updated_on_both_branches(self) -> None:
+        # Dockerfiles and compose files pin images by digest, which goes
+        # stale without an update entry.
+        jobs = {
+            (update['package-ecosystem'], update.get('target-branch', 'develop'))
+            for update in self.updates
+        }
+
+        for ecosystem in ('docker', 'docker-compose'):
+            for branch in ('develop', '1.2.x'):
+                with self.subTest(ecosystem=ecosystem, branch=branch):
+                    self.assertIn((ecosystem, branch), jobs)
+
     def test_symfony_stays_on_7_x_on_develop(self) -> None:
         symfony_rules = [
             (update, rule)

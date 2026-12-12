@@ -1082,7 +1082,7 @@ INSERT INTO `table_columns` VALUES ('reports_queued',12,'requested_by','varchar(
 INSERT INTO `table_columns` VALUES ('reports_queued',13,'requested_id','int(11)','NO','','-1','');
 INSERT INTO `table_columns` VALUES ('rrdcheck',1,'id','bigint(20) unsigned','NO','PRI',NULL,'auto_increment');
 INSERT INTO `table_columns` VALUES ('rrdcheck',2,'local_data_id','mediumint(8) unsigned','NO','MUL',NULL,'');
-INSERT INTO `table_columns` VALUES ('rrdcheck',3,'test_date','timestamp','NO','','0000-00-00 00:00:00','');
+INSERT INTO `table_columns` VALUES ('rrdcheck',3,'test_date','timestamp','NO','MUL','0000-00-00 00:00:00','');
 INSERT INTO `table_columns` VALUES ('rrdcheck',4,'message','varchar(250)','YES','','','');
 INSERT INTO `table_columns` VALUES ('sessions',1,'id','varchar(32)','NO','PRI',NULL,'');
 INSERT INTO `table_columns` VALUES ('sessions',2,'remote_addr','varchar(25)','NO','','','');
@@ -1302,7 +1302,7 @@ INSERT INTO `table_columns` VALUES ('user_layouts',5,'data','text','NO','',NULL,
 INSERT INTO `table_columns` VALUES ('user_log',1,'id','bigint(20) unsigned','NO','PRI',NULL,'auto_increment');
 INSERT INTO `table_columns` VALUES ('user_log',2,'username','varchar(50)','NO','MUL','0','');
 INSERT INTO `table_columns` VALUES ('user_log',3,'user_id','mediumint(8)','NO','MUL','0','');
-INSERT INTO `table_columns` VALUES ('user_log',4,'time','timestamp','NO','','0000-00-00 00:00:00','');
+INSERT INTO `table_columns` VALUES ('user_log',4,'time','timestamp','NO','MUL','0000-00-00 00:00:00','');
 INSERT INTO `table_columns` VALUES ('user_log',5,'result','tinyint(3) unsigned','NO','','0','');
 INSERT INTO `table_columns` VALUES ('user_log',6,'ip','varchar(40)','NO','','','');
 INSERT INTO `table_columns` VALUES ('vdef',1,'id','mediumint(8) unsigned','NO','PRI',NULL,'auto_increment');
@@ -1657,6 +1657,7 @@ INSERT INTO `table_indexes` VALUES ('reports_queued',1,'source',1,'source','A',0
 INSERT INTO `table_indexes` VALUES ('reports_queued',1,'source_id',1,'source_id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('rrdcheck',1,'local_data_id',1,'local_data_id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('rrdcheck',0,'PRIMARY',1,'id','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('rrdcheck',1,'test_date',1,'test_date','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('sessions',1,'access',1,'access','A',0,NULL,NULL,'YES','BTREE','');
 INSERT INTO `table_indexes` VALUES ('sessions',0,'PRIMARY',1,'id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('sessions',1,'user_id',1,'user_id','A',0,NULL,NULL,'','BTREE','');
@@ -1760,6 +1761,7 @@ INSERT INTO `table_indexes` VALUES ('user_layouts',1,'page',1,'page','A',0,NULL,
 INSERT INTO `table_indexes` VALUES ('user_layouts',0,'PRIMARY',1,'id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('user_layouts',1,'user_id',1,'user_id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('user_log',0,'PRIMARY',1,'id','A',2,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('user_log',1,'time',1,'time','A',2,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('user_log',1,'user_id',1,'user_id','A',2,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('user_log',1,'username_user_id_time',1,'username','A',2,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('user_log',1,'username_user_id_time',2,'user_id','A',2,NULL,NULL,'','BTREE','');

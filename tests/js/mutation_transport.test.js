@@ -46,7 +46,7 @@ function transportFixture(allow = true) {
 	$.get = url => {calls.push({method:'GET', url}); return chain;};
 	$.getJSON = $.get;
 	const env = {...context, $, URLSearchParams, csrfMagicToken:'trusted-token', setCactiTabCookie() {}, clearAllTimeouts() {}, closeDateFilters() {}, handleAjaxResponse() {}, getPresentHTTPError() {}, checkFormStatus:() => allow, sanitizeAjaxOptions:options => ({funcStart:'', loadType:'noheader', ...options})};
-	const prepare = source.slice(source.indexOf('function cactiPreparePostRequest('), source.indexOf('function submitPageUsingPost('));
+	const prepare = source.slice(source.indexOf('function cactiIsSameOrigin('), source.indexOf('function submitPageUsingPost('));
 	const transport = source.slice(source.indexOf('function loadUrl('), source.indexOf('function postUrl('));
 	vm.runInNewContext(prepare + source.slice(start, end) + transport, env);
 	return {env, calls};
@@ -71,4 +71,18 @@ test('cancelled navigation sends nothing and read-only navigation still uses GET
 	const read = transportFixture();
 	read.env.loadUrl({url:'/cacti/utilities.php?action=view_logfile'});
 	assert.equal(read.calls[0].method, 'GET');
+});
+
+
+test('Reports item navigation sends both parent and item in a token-bearing POST', () => {
+	const {env, calls} = transportFixture();
+	env.loadUrl({url:'/cacti/reports.php?action=item_moveup&id=1&item_id=12'});
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0].method, 'POST');
+	assert.equal(calls[0].url, '/cacti/reports.php');
+	const fields = new URLSearchParams(calls[0].data);
+	assert.equal(fields.get('action'), 'item_moveup');
+	assert.equal(fields.get('id'), '1');
+	assert.equal(fields.get('item_id'), '12');
+	assert.equal(fields.get('__csrf_magic'), 'trusted-token');
 });
