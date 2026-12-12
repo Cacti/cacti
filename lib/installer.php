@@ -23,6 +23,7 @@
 */
 
 include_once(__DIR__ . '/../lib/poller.php');
+include_once(__DIR__ . '/../lib/log_retention.php');
 
 class Installer implements JsonSerializable {
 	const EXIT_DB_EMPTY = 1;
@@ -3463,6 +3464,13 @@ class Installer implements JsonSerializable {
 
 			// Remove integrated plugin references only after a successful install.
 			api_plugin_uninstall_integrated();
+
+			// The upgrade may leave tables to copy back in the background.
+			if (log_retention_pending_tables() !== []) {
+				raise_message('log_retention_copy', log_retention_notice(), MESSAGE_LEVEL_INFO);
+
+				$output .= Installer::sectionNormal(html_escape(log_retention_notice()));
+			}
 		} elseif ($this->stepCurrent == Installer::STEP_ERROR) {
 			$output = Installer::sectionTitleError();
 			$output .= Installer::sectionNormal(__('Your Cacti Server v%s has been installed/updated with errors', CACTI_VERSION_BRIEF_FULL));

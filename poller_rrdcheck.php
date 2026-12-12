@@ -228,9 +228,6 @@ function rrdcheck_master_handler(bool $forcerun = false) : void {
 				sleep(2);
 			}
 
-			// delete old data
-			db_execute('DELETE FROM rrdcheck WHERE test_date < DATE_SUB(NOW(), INTERVAL 7 DAY)');
-
 			rrdcheck_log_statistics('HOURLY');
 		}
 	}
