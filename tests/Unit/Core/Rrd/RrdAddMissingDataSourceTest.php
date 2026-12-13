@@ -153,3 +153,7 @@ test('the owner and group of an RRDfile are restored without following a symboli
 	expect($status)->toBe(0, implode("\n", $output))
 		->and(implode("\n", $output))->toBe('{"passed":"rrd-restore-file-ownership"}');
 });
+
+test('adding a data source restores a large multi-archive dump and accepts both values', function () {
+	expect(rrdAddMissingDataSource('append', 'off'))->toBe([true, '1700000100: 42 UNKN', 0, '1700000160: 43 12']);
+})->skip(!getenv('RRDTOOL_BINARY'), 'Set RRDTOOL_BINARY for the real RRDtool restore');

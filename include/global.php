@@ -97,6 +97,9 @@ if (isset($config['cacti_version'])) {
 /* Should we allow proxy ip headers? */
 $config['proxy_headers'] = (isset($proxy_headers) ? $proxy_headers : []);
 
+/* Which reverse proxies may say the browser connected over HTTPS? */
+$config['trusted_proxies'] = (isset($trusted_proxies) && is_array($trusted_proxies) ? $trusted_proxies : array());
+
 /* Should Web Basic Authentication accept PHP_AUTH_USER (see config.php.dist)? */
 $config['auth_basic_allow_php_auth_user'] = (!isset($auth_basic_allow_php_auth_user) || $auth_basic_allow_php_auth_user !== false);
 
@@ -491,21 +494,8 @@ if ($config['is_web']) {
 		$options['cookie_samesite'] = 'Strict';
 	}
 
-	/* Direct TLS, or TLS terminated at a proxy we are configured to trust
-	 * ($config['proxy_headers']). Only honour a forwarded-proto header when
-	 * proxy trust is enabled, so a client cannot force the Secure flag. */
-	$https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off');
-
-	if (!$https && !empty($config['proxy_headers'])) {
-		$fwd_proto = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) : '';
-		$fwd_ssl   = isset($_SERVER['HTTP_X_FORWARDED_SSL'])   ? strtolower($_SERVER['HTTP_X_FORWARDED_SSL'])   : '';
-
-		if ($fwd_proto == 'https' || $fwd_ssl == 'on') {
-			$https = true;
-		}
-	}
-
-	if ($https) {
+	/* Direct TLS, or TLS terminated at a trusted proxy (see cacti_is_https()) */
+	if (cacti_is_https()) {
 		ini_set('session.cookie_secure', true);
 		$options['cookie_secure'] = true;
 	}

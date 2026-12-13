@@ -912,7 +912,7 @@ function display_new_graphs($rule, $url) {
 
 		print $nav;
 
-		html_start_box(__('Matching Objects [ %s ]', html_escape($name)) . display_tooltip(__('A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule.')), '100%', '', '3', 'center', '');
+		html_start_box(__('Matching Objects [ %s ]', html_escape($name)) . display_tooltip(__('Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule.')), '100%', '', '3', 'center', '');
 
 		/*
 		 * print the Data Query table's header
@@ -959,10 +959,11 @@ function display_new_graphs($rule, $url) {
 			foreach($snmp_query_indexes as $row) {
 				form_alternate_row("line$row_counter", true);
 
+				/* the theme colours indexes the rule would graph like other objects a run will create */
 				if (isset($created_graphs[$row['host_id']][$row['snmp_index']])) {
-					$style = ' ';
+					$class = '';
 				} else {
-					$style = ' style="color: blue"';
+					$class = " class='newObject'";
 				}
 
 				$column_counter = 0;
@@ -973,10 +974,10 @@ function display_new_graphs($rule, $url) {
 								if ($field_name == 'status') {
 									form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on' ? true : false), $row['status']), 'status', '', 'center');
 								} else {
-									print "<td><span id='text$row_counter" . '_' . $column_counter . "' $style>" . filter_value($row[$field_name], get_request_var('filter')) . "</span></td>";
+									print "<td><span id='text$row_counter" . '_' . $column_counter . "'$class>" . filter_value($row[$field_name], get_request_var('filter')) . "</span></td>";
 								}
 							} else {
-								print "<td><span id='text$row_counter" . '_' . $column_counter . "' $style></span></td>";
+								print "<td><span id='text$row_counter" . '_' . $column_counter . "'$class></span></td>";
 							}
 							$column_counter++;
 						}

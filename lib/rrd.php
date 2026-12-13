@@ -5187,8 +5187,6 @@ function rrd_repair($data_source_id) {
 function rrd_datasource_add($file_array, $ds_array, $debug) {
 	global $data_source_types, $consolidation_functions;
 
-	$rrdtool_pipe = rrd_init();
-
 	/* iterate all given rrd files */
 	foreach ($file_array as $file) {
 		if (!cacti_rrdtool_valid_path($file)) {
@@ -5197,10 +5195,11 @@ function rrd_datasource_add($file_array, $ds_array, $debug) {
 			return $check;
 		}
 
-		// create a DOM object from an rrdtool dump
-		$dom = new domDocument;
+		// A write-only pipe loses the dump and the acknowledgement reader caps it at 64 KiB.
+		$dom = new DOMDocument;
+		$xml = rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, false, 'UTIL');
 
-		if ($dom->loadXML(rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL')) === false) {
+		if (!$xml || !$dom->loadXML($xml)) {
 			$check['err_msg'] = __('Error while parsing the XML of rrdtool dump');
 			return $check;
 		}
@@ -5239,9 +5238,22 @@ function rrd_datasource_add($file_array, $ds_array, $debug) {
 				/* are we allowed to write the rrd file? */
 				if (is_writable($file)) {
 					// restore the modified XML to rrd
-					rrdtool_execute_restore_command($xml_file, $file, false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL');
+					$pipe = rrd_init(true, true);
+					$restored = $pipe && rrdtool_execute_restore_command($xml_file, $file, false, RRDTOOL_OUTPUT_BOOLEAN, $pipe, 'UTIL');
+
+					if ($pipe) {
+						rrd_close($pipe);
+					}
+
 					// scratch that XML file to avoid filling up the disk
 					unlink($xml_file);
+
+					if (!$restored) {
+						$check['err_msg'] = __('ERROR: Could not restore RRDfile %s', $file);
+
+						return $check;
+					}
+
 					cacti_log('Added Data Source(s) to RRDfile: ' . $file, false, 'UTIL');
 				} else {
 					$check['err_msg'] = __('ERROR: RRDfile %s not writeable', $file);
@@ -5250,8 +5262,6 @@ function rrd_datasource_add($file_array, $ds_array, $debug) {
 			}
 		}
 	}
-
-	rrd_close($rrdtool_pipe);
 
 	return true;
 }
@@ -5511,37 +5521,18 @@ function rrd_append_compute_ds($dom, $version, $name, $type, $cdef) {
  * @return object The modified DOM object.
  */
 function rrd_append_cdp_prep_ds($dom, $version) {
-	/* get all <cdp_prep><ds> entries */
-	#$cdp_prep_list = $xpath->query('/rrd/rra/cdp_prep');
-	$cdp_prep_list = $dom->getElementsByTagName('rra')->item(0)->getElementsByTagName('cdp_prep');
+	foreach ($dom->getElementsByTagName('cdp_prep') as $cdp_prep) {
+		/* Preserve the structure of this archive and reset the new data source. */
+		$new_ds = $cdp_prep->getElementsByTagName('ds')->item(0)->cloneNode(true);
 
-	/* get XPATH notation required for positioning */
-	#$xpath = new DOMXPath($dom);
-
-	/* get XPATH for source <ds> entry */
-	#$src_ds = $xpath->query('/rrd/rra/cdp_prep/ds')->item(0);
-	$src_ds = $dom->getElementsByTagName('rra')->item(0)->getElementsByTagName('cdp_prep')->item(0)->getElementsByTagName('ds')->item(0);
-	/* clone the source ds entry to preserve RRDtool notation */
-	$new_ds = $src_ds->cloneNode(true);
-
-	/* rrdtool version dependencies */
-	if ($version === RRD_FILE_VERSION3) {
-		$new_ds->getElementsByTagName('primary_value')->item(0)->nodeValue = ' NaN ';
-		$new_ds->getElementsByTagName('secondary_value')->item(0)->nodeValue = ' NaN ';
-	}
-
-	/* the new node always has default entries */
-	$new_ds->getElementsByTagName('value')->item(0)->nodeValue = ' NaN ';
-	$new_ds->getElementsByTagName('unknown_datapoints')->item(0)->nodeValue = ' 0 ';
-
-
-	/* iterate all entries found, equals 'number of <rra>' times 'number of <ds>' */
-	if ($cdp_prep_list->length) {
-		foreach ($cdp_prep_list as $cdp_prep) {
-			/* $cdp_prep now points to the next <cdp_prep> XML Element
-			 * and append new ds entry at end of <cdp_prep> child list */
-			$cdp_prep->appendChild($new_ds);
+		if ($version === RRD_FILE_VERSION3) {
+			$new_ds->getElementsByTagName('primary_value')->item(0)->nodeValue = ' NaN ';
+			$new_ds->getElementsByTagName('secondary_value')->item(0)->nodeValue = ' NaN ';
 		}
+
+		$new_ds->getElementsByTagName('value')->item(0)->nodeValue = ' NaN ';
+		$new_ds->getElementsByTagName('unknown_datapoints')->item(0)->nodeValue = ' 0 ';
+		$cdp_prep->appendChild($new_ds);
 	}
 }
 
@@ -5554,23 +5545,11 @@ function rrd_append_cdp_prep_ds($dom, $version) {
  * @return object The modified DOM object.
  */
 function rrd_append_value($dom) {
-	/* get XPATH notation required for positioning */
-	#$xpath = new DOMXPath($dom);
+	// Snapshot the rows so each append does not invalidate a live DOMNodeList.
+	$xpath = new DOMXPath($dom);
 
-	/* get all <cdp_prep><ds> entries */
-	#$itemList = $xpath->query('/rrd/rra/database/row');
-	$itemList = $dom->getElementsByTagName('row');
-
-	/* create <V> entry to preserve RRDtool notation */
-	$new_v = $dom->createElement('v', ' NaN ');
-
-	/* iterate all entries found, equals 'number of <rra>' times 'number of <ds>' */
-	if ($itemList->length) {
-		foreach ($itemList as $item) {
-			/* $item now points to the next <cdp_prep> XML Element
-			 * and append new ds entry at end of <cdp_prep> child list */
-			$item->appendChild($new_v);
-		}
+	foreach ($xpath->query('/rrd/rra/database/row') as $row) {
+		$row->appendChild($dom->createElement('v', ' NaN '));
 	}
 }
 

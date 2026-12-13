@@ -648,3 +648,60 @@ test('Midwinter print stylesheet releases viewport-height constraints and hides 
         expect(await style(page, selector, 'display'), `${selector} display`).toBe('none');
     }
 });
+
+// display_new_graphs() marks the Matching Objects a graph rule would graph with
+// .newObject, the class the import previews use for objects a run will create.
+// Each theme colours it; selected and hovered rows hand their own text colour down.
+const newObjectColors = {
+    classic: 'rgb(0, 0, 255)', dark: 'rgb(255, 255, 0)', deepness: 'rgb(143, 182, 232)', emerald: 'rgb(143, 182, 232)',
+    modern: 'rgb(0, 0, 255)', paw: 'rgb(0, 0, 255)', 'paper-plane': 'rgb(0, 0, 255)', sunrise: 'rgb(143, 182, 232)',
+    'midwinter light': 'rgb(0, 0, 255)', 'midwinter dark': 'rgb(143, 182, 232)',
+};
+for (const name of Object.keys(newObjectColors)) {
+    test(`${name} matching object highlighting keeps its theme colour and stays readable on every row`, async ({ page }) => {
+        const [theme, mode] = name.split(' ');
+        await accessibilityFixture(page, theme, 'Matching Objects', mode || 'dark');
+        for (const row of ['odd', 'even', 'selectable odd', 'selectable even', 'selected', 'selectable selected']) {
+            await page.locator('tbody').evaluate((body, row) => {
+                body.innerHTML = '<tr><td><span class="newObject">ether1</span></td><td>enp1s0</td></tr>';
+                body.firstElementChild.className = row + ' tableRow';
+            }, row);
+            const span = page.locator('tbody .newObject');
+            await page.mouse.move(0, 0);
+            if (!row.includes('selected')) await expect(span, row).toHaveCSS('color', newObjectColors[name]);
+            for (const state of ['rest', 'row-hover']) {
+                await page.mouse.move(0, 0);
+                if (state === 'row-hover') await page.locator('tbody td').last().hover();
+                expect(await span.evaluate(textContrast), `${row} ${state}`).toBeGreaterThanOrEqual(4.5);
+            }
+        }
+    });
+}
+
+// Without a format file reports_generate_html() previews the report on its own
+// light page and sets the text colour with it, so no theme text colour lands on it.
+for (const name of ['classic', ...maintainedThemes, 'midwinter light', 'midwinter dark']) {
+    test(`${name} report preview heading stays readable`, async ({ page }) => {
+        const [theme, mode] = name.split(' ');
+        await accessibilityFixture(page, theme, 'Report Preview', mode || 'dark');
+        await page.locator('main').evaluate(main => {
+            main.insertAdjacentHTML('beforeend', "<table class='report_table' style='background-color:#F9F9F9;color:#000000;'><tr class='title_row'>" +
+                "<td class='title' style='text-align:left;font-size:16pt;'><h3 id='report-title'>Daily Network Report</h3></td></tr><tr class='text_row'>" +
+                "<td style='text-align:center;font-size: 10pt;' class='text'>Device: Adams NAS</td></tr></table>");
+        });
+        for (const selector of ['#report-title', '.report_table .text']) {
+            expect(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+}
+
+for (const theme of ['deepness', 'emerald']) {
+    test(`${theme} sortable table headers pad their label once`, async ({ page }) => {
+        await stylesheet(page, `${theme}/main.css`);
+        await page.locator('body').evaluate(body => body.insertAdjacentHTML('beforeend',
+            '<table class="cactiTable"><thead><tr class="tableHeader"><th class="sortable left">' +
+            '<div class="sortinfo"><div class="textSubHeaderDark">User ID<i class="fa fa-sort"></i></div></div></th></tr></thead></table>'));
+        expect(await style(page, '.sortinfo', 'paddingRight')).toBe('8px');
+        expect(await style(page, '.sortinfo .textSubHeaderDark', 'paddingRight')).toBe('0px');
+    });
+}

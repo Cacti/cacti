@@ -133,7 +133,10 @@ class CactiSecureHeaders {
 			 * 'unsafe-eval' covers jQuery's globalEval + new Function() paths.
 			 * Browsers that honour strict-dynamic (Chrome 52+, Firefox 60+,
 			 * Safari 15.4+) ignore the 'self' source list once strict-dynamic
-			 * is present; the nonce becomes the sole script trust anchor. */
+			 * is present; the nonce becomes the sole script trust anchor.
+			 * 'unsafe-eval' is kept deliberately for jQuery's string-eval
+			 * paths, so nonce mode does not block string evaluation such as
+			 * eval(), new Function() or setTimeout() with a string. */
 			$script_src = "script-src 'self' 'nonce-{$nonce}' 'strict-dynamic' 'unsafe-eval' {$alternates}";
 			/* Style-src keeps 'unsafe-inline' on purpose: jQuery .css(),
 			 * setAttribute('style', ...), and the dozens of legacy inline
@@ -219,12 +222,34 @@ class CactiSecureHeaders {
 	 *   ''            -> Content-Security-Policy with 'unsafe-inline'
 	 *   'unsafe-eval' -> Content-Security-Policy with 'unsafe-inline' + 'unsafe-eval'
 	 *   'nonce'       -> Content-Security-Policy with 'nonce-<token>' (enforce)
-	 *   'nonce-report'-> Content-Security-Policy-Report-Only with 'nonce-<token>'
+	 *   'nonce-report'-> Content-Security-Policy-Report-Only with 'nonce-<token>',
+	 *                    plus the 'unsafe-eval' policy as Content-Security-Policy
 	 *
 	 * Plugins that emit inline <script> or <style> tags must call
 	 * CactiSecureHeaders::getNonceAttribute() and include the attribute;
 	 * otherwise their scripts will be blocked in nonce modes.
 	 */
+
+	/**
+	 * True when the browser connected over HTTPS, directly or through a TLS-terminating proxy
+	 * (see cacti_is_https() in lib/functions.php). The fallback covers callers that load this
+	 * class on its own and only knows about direct TLS. Used as part of Cacti's lib functionality.
+	 *
+	 * @return bool True when the connection is HTTPS.
+	 */
+	private static function isHttps() {
+		if (function_exists('cacti_is_https')) {
+			return cacti_is_https();
+		}
+
+		if (!isset($_SERVER['HTTPS'])) {
+			return false;
+		}
+
+		$https = strtolower(trim((string) $_SERVER['HTTPS']));
+
+		return ($https !== '' && $https !== 'off' && $https !== '0');
+	}
 
 	/**
 	 * Emit the full security-header set. Safe to call multiple times; headers_sent() short-circuits
@@ -273,12 +298,18 @@ class CactiSecureHeaders {
 		header('X-Frame-Options: SAMEORIGIN');
 
 		if ($mode === 'nonce-report') {
+			/* Only the nonce script policy is on trial. Keep enforcing the
+			 * inline policy so connect-src, object-src, base-uri,
+			 * form-action and the rest still block while the trial runs. It
+			 * allows 'unsafe-eval' like the nonce policy does, so the
+			 * enforced policy never blocks a script the trial would allow. */
+			header('Content-Security-Policy: ' . self::buildCspPolicy('unsafe-eval', '', $alternates));
 			header('Content-Security-Policy-Report-Only: ' . $csp);
 		} else {
 			header('Content-Security-Policy: ' . $csp);
 		}
 
-		if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+		if (self::isHttps()) {
 			header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 		}
 
