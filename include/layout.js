@@ -1572,6 +1572,16 @@ function sessionNoticesDisplay() {
 					location.reload();
 
 					break;
+				case MESSAGE_LEVEL_NONE:
+					// Untyped messages, such as the list of graphs created by graphs_new.php,
+					// were shown in the 'Operation successful' dialog before notices existed.
+					if (!title && typeof sessionMessageTitle !== 'undefined') {
+						title = sessionMessageTitle;
+					}
+
+					PopupNotice(message, title);
+
+					break;
 				case MESSAGE_LEVEL_INFO:
 					PopupNotice(message, title);
 
