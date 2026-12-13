@@ -628,6 +628,12 @@ function form_save() {
 		$save['id']                   = get_nfilter_request_var('id');
 		$save['username']             = form_input_validate(get_nfilter_request_var('username'), 'username', "^[A-Za-z0-9\._\\\@\ -]{1,50}$", false, 3);
 		$save['full_name']            = form_input_validate(get_nfilter_request_var('full_name'), 'full_name', '', true, 3);
+
+		if (mb_strlen($save['full_name']) > 100) {
+			raise_message(3);
+			$_SESSION['sess_error_fields']['full_name'] = 'full_name';
+		}
+
 		$save['password']             = $password;
 		$save['must_change_password'] = form_input_validate(get_nfilter_request_var('must_change_password', ''), 'must_change_password', '', true, 3);
 		$save['password_change']      = form_input_validate(get_nfilter_request_var('password_change', ''), 'password_change', '', true, 3);

@@ -141,3 +141,16 @@ test('a user copy validates the new username', function () {
 		->and($copy('copyfail'))->toMatchArray(array('copied' => 'copyfail', 'messages' => array(2)))
 		->and($copy('DOMAIN\\copy.user'))->toMatchArray(array('copied' => 'DOMAIN\\copy.user', 'messages' => array(1)));
 });
+
+test('a full name or group name longer than its column is not saved', function () {
+	$full  = user_save_probe(array('full_name' => str_repeat("\u{e9}", 101)));
+	$group = user_save_probe(array('name' => str_repeat('g', 21)), array('page' => 'group'));
+	$fits  = user_save_probe(array('name' => str_repeat('g', 20)), array('page' => 'group'));
+
+	expect($full['saved'])->toBeNull()
+		->and($full['errors'])->toBe(array('full_name'))
+		->and(user_save_probe(array('full_name' => str_repeat("\u{e9}", 100)))['saved']['row']['full_name'])->toBe(str_repeat("\u{e9}", 100))
+		->and($group['saved'])->toBeNull()
+		->and($group['errors'])->toBe(array('name'))
+		->and($fits['saved']['row']['name'])->toBe(str_repeat('g', 20));
+});
