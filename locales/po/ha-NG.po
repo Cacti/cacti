@@ -12052,7 +12052,9 @@ msgid "Objects"
 msgstr "Abubuwa"
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+#, fuzzy
+#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr "Launin rubutu shuɗi yana nuna cewa za a yi amfani da ƙa'idar akan abubuwan da ake magana a kansu.  Sauran abubuwan ba za su kasance ƙarƙashin ƙa'idar ba."
 
 #: lib/api_automation.php
