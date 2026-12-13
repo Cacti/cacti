@@ -30,6 +30,7 @@
             <file>Unit/Database/BindSqlValuesStatementTest.php</file>
             <file>Unit/Security/ShellInjection/InputStringSafetyTest.php</file>
             <file>Unit/DataCollection/Poller/PushOutHostFieldColumnTest.php</file>
+            <file>Unit/Ui/Utility/UiRegressionGuardsTest.php</file>
         </testsuite>
         <testsuite name="ScriptServer">
             <file>Unit/Scripts/ScriptServerHardeningProbeTest.php</file>

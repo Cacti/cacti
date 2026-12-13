@@ -616,7 +616,8 @@ function get_compatible_graph_template_ids($local_graph_id) {
 	}
 
 	/* change_graph_template() finds each item's Data Source by name, so every name must exist here */
-	$local_names = array_flip(array_column(db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name
+	/* names compare without case, as the database collation does */
+	$local_names = array_flip(array_map('mb_strtolower', array_column(db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name
 		FROM data_template_rrd AS dtr
 		WHERE dtr.local_data_id IN (
 			SELECT DISTINCT dtr2.local_data_id
@@ -625,7 +626,7 @@ function get_compatible_graph_template_ids($local_graph_id) {
 			ON dtr2.id = gti.task_item_id
 			WHERE gti.local_graph_id = ?
 		)',
-		array($local_graph_id)), 'data_source_name'));
+		array($local_graph_id)), 'data_source_name')));
 
 	$required = db_fetch_assoc('SELECT DISTINCT gti.graph_template_id, dtr.data_source_name
 		FROM graph_templates_item AS gti
@@ -637,7 +638,7 @@ function get_compatible_graph_template_ids($local_graph_id) {
 	$compatible = array_flip($candidates);
 
 	foreach ($required as $row) {
-		if ($row['data_source_name'] == '' || !isset($local_names[$row['data_source_name']])) {
+		if ($row['data_source_name'] == '' || !isset($local_names[mb_strtolower($row['data_source_name'])])) {
 			unset($compatible[(int) $row['graph_template_id']]);
 		}
 	}
@@ -689,10 +690,14 @@ function get_common_graph_templates(&$graph, $local_graph_ids = array()) {
 		$allowed[] = (int) $graph['graph_template_id'];
 	}
 
+	$allowed_sql = '';
+
 	if ($allowed !== false) {
+		$allowed_sql = (cacti_sizeof($allowed) ? 'graph_template_id IN (' . implode(',', $allowed) . ')' : '1 = 0');
+
 		$gtsql = 'SELECT gt.id, gt.name
 			FROM graph_templates AS gt
-			WHERE ' . (cacti_sizeof($allowed) ? 'gt.id IN (' . implode(',', $allowed) . ')' : '1 = 0') . '
+			WHERE ' . str_replace('graph_template_id', 'gt.id', $allowed_sql) . '
 			ORDER BY gt.name';
 	}
 
@@ -731,12 +736,13 @@ function get_common_graph_templates(&$graph, $local_graph_ids = array()) {
 					if ($gtids != '') {
 						$gtsql = "SELECT CONCAT_WS('', graph_template_id, '_', id, '') AS id, name
 							FROM snmp_query_graph
-							WHERE (snmp_query_id = $dqid AND id IN ($ids))
-							OR graph_template_id IN ($gtids) ORDER BY name";
+							WHERE ((snmp_query_id = $dqid AND id IN ($ids))
+							OR graph_template_id IN ($gtids))" . ($allowed_sql != '' ? " AND $allowed_sql" : '') . "
+							ORDER BY name";
 					} else {
 						$gtsql = "SELECT CONCAT_WS('', graph_template_id, '_', id, '') AS id, name
 							FROM snmp_query_graph
-							WHERE (snmp_query_id = $dqid AND id IN ($ids))
+							WHERE (snmp_query_id = $dqid AND id IN ($ids))" . ($allowed_sql != '' ? " AND $allowed_sql" : '') . "
 							ORDER BY name";
 					}
 				}
