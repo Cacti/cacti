@@ -837,6 +837,7 @@ header_redirect	./include/auth.php:55		header ('Location: ' . $config['url_path'
 header_redirect	./include/auth.php:76				header ('Location: ' . $config['url_path'] . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
 header_redirect	./include/content/index.php:25	header("Location:../index.php");
 header_redirect	./include/csrf.php:248		header('Location: ' . validate_redirect_url($_SERVER['REQUEST_URI']));
+header_redirect	./include/csrf.php:323		header('Location: ' . $target, true, 303);
 header_redirect	./include/fa/css/index.php:25	header("Location:../index.php");
 header_redirect	./include/fa/index.php:25	header("Location:../index.php");
 header_redirect	./include/fa/js/index.php:25	header("Location:../index.php");
