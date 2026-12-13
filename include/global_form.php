@@ -1519,7 +1519,7 @@ $fields_user_user_edit_host = array(
 		'friendly_name' => __('User Name'),
 		'description' => __('The login name for this user.'),
 		'value' => '|arg1:username|',
-		'max_length' => '255',
+		'max_length' => '50',
 		'size' => '40',
 		),
 	'full_name' => array(

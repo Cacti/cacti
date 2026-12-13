@@ -20257,3 +20257,7 @@ msgstr ""
 #: user_admin.php
 msgid "An enabled local user must have a password."
 msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""

@@ -269,15 +269,15 @@ function form_actions() {
 
 			$overwrite     = array( 'full_name' => get_nfilter_request_var('new_fullname') );
 
-			if ($new_username != '') {
-				if (cacti_sizeof(db_fetch_assoc_prepared('SELECT username FROM user_auth WHERE username = ? AND realm = ?', array($new_username, $new_realm)))) {
-					raise_message(19);
+			if (!preg_match('/^[A-Za-z0-9\._\\\\@\ -]{1,50}$/', $new_username)) {
+				raise_message('new_username', __('The new username is not valid.'), MESSAGE_LEVEL_ERROR);
+			} elseif (cacti_sizeof(db_fetch_assoc_prepared('SELECT username FROM user_auth WHERE username = ? AND realm = ?', array($new_username, $new_realm)))) {
+				raise_message(19);
+			} else {
+				if (user_copy($template_user['username'], $new_username, $template_user['realm'], $new_realm, false, $overwrite) === false) {
+					raise_message(2);
 				} else {
-					if (user_copy($template_user['username'], $new_username, $template_user['realm'], $new_realm, false, $overwrite) === false) {
-						raise_message(2);
-					} else {
-						raise_message(1);
-					}
+					raise_message(1);
 				}
 			}
 		} else {
@@ -626,7 +626,7 @@ function form_save() {
 		}
 
 		$save['id']                   = get_nfilter_request_var('id');
-		$save['username']             = form_input_validate(get_nfilter_request_var('username'), 'username', "^[A-Za-z0-9\._\\\@\ -]+$", false, 3);
+		$save['username']             = form_input_validate(get_nfilter_request_var('username'), 'username', "^[A-Za-z0-9\._\\\@\ -]{1,50}$", false, 3);
 		$save['full_name']            = form_input_validate(get_nfilter_request_var('full_name'), 'full_name', '', true, 3);
 		$save['password']             = $password;
 		$save['must_change_password'] = form_input_validate(get_nfilter_request_var('must_change_password', ''), 'must_change_password', '', true, 3);
@@ -656,6 +656,12 @@ function form_save() {
 		}
 
 		$save['email_address']        = form_input_validate(get_nfilter_request_var('email_address', ''), 'email_address', '', true, 3);
+
+		if ($save['email_address'] != '' && filter_var($save['email_address'], FILTER_VALIDATE_EMAIL) === false) {
+			raise_message(3);
+			$_SESSION['sess_error_fields']['email_address'] = 'email_address';
+		}
+
 		$save['locked']               = form_input_validate(get_nfilter_request_var('locked', ''), 'locked', '', true, 3);
 		$save['reset_perms']          = mt_rand();
 		if ($save['locked'] == '') {

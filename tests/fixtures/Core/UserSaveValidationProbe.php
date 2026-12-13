@@ -163,7 +163,7 @@ function sql_save($save, $table) {
 function user_copy($template, $username, $template_realm, $realm, $overwrite_settings, $overwrite) {
 	$GLOBALS['probe']['copied'] = $username;
 
-	return 99;
+	return $username == 'copyfail' ? false : 99;
 }
 
 function raise_message($id, $message = '', $level = 0) {

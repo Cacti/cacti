@@ -114,3 +114,30 @@ test('an enabled local user cannot be saved without a password', function () {
 		->and($disabled['saved']['row']['password'])->toBe('')
 		->and($existing['saved']['row']['password'])->toBe('hash:Old-Passw0rd');
 });
+
+test('a username longer than the column or an invalid e-mail address is not saved', function () {
+	$long  = user_save_probe(array('username' => str_repeat('x', 51)));
+	$email = user_save_probe(array('email_address' => 'not-an-email'));
+	$valid = user_save_probe(array('username' => str_repeat('x', 50), 'email_address' => 'user@example.com'));
+
+	expect($long['saved'])->toBeNull()
+		->and($long['errors'])->toBe(array('username'))
+		->and($email['saved'])->toBeNull()
+		->and($email['errors'])->toBe(array('email_address'))
+		->and($valid['saved']['row']['username'])->toBe(str_repeat('x', 50))
+		->and($valid['saved']['row']['email_address'])->toBe('user@example.com');
+});
+
+test('a user copy validates the new username', function () {
+	$copy = function ($username) {
+		return user_save_probe(array('selected_items' => '3', 'drp_action' => '2', 'new_username' => $username, 'new_realm' => '0', 'new_fullname' => ''), array('function' => 'form_actions'));
+	};
+
+	foreach (array('', 'r2_<img src=x onerror=alert(1)>', str_repeat('x', 51)) as $invalid) {
+		expect($copy($invalid))->toMatchArray(array('copied' => null, 'messages' => array('The new username is not valid.')));
+	}
+
+	expect($copy('taken'))->toMatchArray(array('copied' => null, 'messages' => array(19)))
+		->and($copy('copyfail'))->toMatchArray(array('copied' => 'copyfail', 'messages' => array(2)))
+		->and($copy('DOMAIN\\copy.user'))->toMatchArray(array('copied' => 'DOMAIN\\copy.user', 'messages' => array(1)));
+});
