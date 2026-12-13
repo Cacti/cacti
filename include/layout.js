@@ -1568,14 +1568,14 @@ function sessionNoticesDisplay() {
 			}
 
 			switch (notice.level) {
-				case MESSAGE_LEVEL_CSRF:
-					location.reload();
-
-					break;
 				case MESSAGE_LEVEL_NONE:
 					// Untyped messages, such as the list of graphs created by graphs_new.php, can be
 					// long, so they keep the scrollable 'Operation successful' dialog they had before.
 					raiseMessage(title ? title : sessionMessageTitle, sessionMessageSave, message, MESSAGE_LEVEL_NONE);
+
+					break;
+				case MESSAGE_LEVEL_CSRF:
+					location.reload();
 
 					break;
 				case MESSAGE_LEVEL_INFO:
