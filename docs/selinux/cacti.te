@@ -1,0 +1,33 @@
+policy_module(cacti, 1.0.0)
+
+########################################
+#
+# Cacti installed from source in /var/www/html/cacti on an SELinux
+# enforcing RHEL 10 family system (Rocky Linux, AlmaLinux, RHEL),
+# optionally with the MariaDB server packages from MariaDB's own
+# repository.
+#
+# Most of what this module does is in cacti.fc.  Once Cacti's writable
+# directories and the MariaDB server binary are labeled, the stock
+# apache and mysql policies allow what the Cacti web UI needs, apart
+# from ICMP ping, which is added below.  Booleans for optional features
+# are listed in README.md.
+#
+
+## <desc>
+## <p>
+## Allow the web server to send ICMP echo requests, so the Cacti web UI
+## can check device availability with ICMP ping.
+## </p>
+## </desc>
+gen_tunable(httpd_cacti_ping, true)
+
+gen_require(`
+	type httpd_t;
+	type httpd_sys_rw_content_t;
+	type mysqld_exec_t;
+')
+
+tunable_policy(`httpd_cacti_ping',`
+	allow httpd_t self:icmp_socket create_socket_perms;
+')

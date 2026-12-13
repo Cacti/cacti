@@ -766,6 +766,7 @@ header_redirect	./data_templates.php:564		header('Location: data_templates.php?a
 header_redirect	./data_templates.php:624		header('Location: data_templates.php?action=template_edit&id=' . get_request_var('id') . "&view_rrd=$data_template_rrd_id");
 header_redirect	./data_templates.php:63			header('Location: data_templates.php?header=false');
 header_redirect	./docs/index.php:34		header("Location: https://github.com/Cacti/documentation/blob/develop/README.md");
+header_redirect	./docs/selinux/index.php:25	header("Location:../index.php");
 header_redirect	./formats/index.php:25	header("Location:../index.php");
 header_redirect	./gprint_presets.php:132			header('Location: gprint_presets.php?header=false');
 header_redirect	./gprint_presets.php:173			header('Location: gprint_presets.php?header=false');
