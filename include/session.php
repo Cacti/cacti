@@ -168,7 +168,7 @@ function cacti_db_session_clean(mixed $max) : int|false {
  * The methods delegate to the cacti_db_session_* functions so that the
  * existing behavior is preserved.
  */
-class Cacti_DB_Session_Handler implements SessionHandlerInterface {
+class Cacti_DB_Session_Handler implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface {
 	public function open(string $path, string $name): bool {
 		return cacti_db_session_open($path, $name);
 	}
@@ -191,6 +191,39 @@ class Cacti_DB_Session_Handler implements SessionHandlerInterface {
 
 	public function gc(int $max_lifetime): int|false {
 		return cacti_db_session_clean($max_lifetime);
+	}
+
+	/**
+	 * create_sid - makes a new session id with the configured session settings
+	 * (required from PHP 9.0).
+	 */
+	public function create_sid(): string {
+		return session_create_id();
+	}
+
+	/**
+	 * validateId - used by session.use_strict_mode: an id is valid only when
+	 * the sessions table holds it (required from PHP 9.0).
+	 */
+	public function validateId(string $id): bool {
+		return db_fetch_cell_prepared('SELECT id
+			FROM sessions
+			WHERE id = ?',
+			[$id]) !== false;
+	}
+
+	/**
+	 * updateTimestamp - called instead of write() when the session data did
+	 * not change; keeps the access time and the transaction count as write()
+	 * does.
+	 */
+	public function updateTimestamp(string $id, string $data): bool {
+		db_execute_prepared('UPDATE sessions
+			SET access = ?, transactions = transactions + 1
+			WHERE id = ?',
+			[time(), $id]);
+
+		return true;
 	}
 }
 
