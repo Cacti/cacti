@@ -16000,6 +16000,11 @@ msgstr "FOUT tydens skryf van XML-lêer: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "FOUT: RRDfile %s is nie skryfbaar nie"
 
