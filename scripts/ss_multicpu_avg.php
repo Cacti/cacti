@@ -15,7 +15,7 @@ function ss_multicpu_avg(int $device_id) : string {
 		[$device_id]);
 
 	if (!cacti_sizeof($host)) {
-		return "load:0\n";
+		return "load:U\n";
 	}
 
 	$snmp_retries = read_config_option('snmp_retries');
@@ -45,7 +45,7 @@ function ss_multicpu_avg(int $device_id) : string {
 			$load += $value['value'];
 		}
 	} else {
-		return "load:0\n";
+		return "load:U\n";
 	}
 
 	$load = $load / cacti_count($array);
