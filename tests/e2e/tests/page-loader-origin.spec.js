@@ -36,7 +36,8 @@ function slice(name) {
 
 const names = ['basename', 'cactiIsSameOrigin', 'cactiHtmlToText', 'sanitizeAjaxOptions', 'getPresentHTTPError',
 	'getPresentHTTPErrorOrRedirect', 'cactiReturnTo', 'loadUrl', 'postUrl', 'handleAjaxResponse', 'findElement',
-	'checkPasswordFinalize'];
+	'checkPasswordFinalize', 'cactiParseUrl', 'cactiSameOriginPath', 'cactiIsViewAction', 'cactiMovePostActionToBody',
+	'cactiHistoryQuery', 'cactiLoadRefusedGet'];
 
 async function boot(page, referer) {
 	const foreign = [];

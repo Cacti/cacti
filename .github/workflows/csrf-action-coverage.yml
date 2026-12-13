@@ -12,6 +12,7 @@ on:
       - 'include/layout.js'
       - '**/*.php'
       - 'tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php'
+      - 'tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php'
       - 'tests/js/csrf_post_actions.test.js'
       - 'tests/js/auth_profile_post_actions.test.js'
   pull_request:
@@ -25,6 +26,7 @@ on:
       - 'include/layout.js'
       - '**/*.php'
       - 'tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php'
+      - 'tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php'
       - 'tests/js/csrf_post_actions.test.js'
       - 'tests/js/auth_profile_post_actions.test.js'
   workflow_dispatch:
@@ -63,7 +65,7 @@ jobs:
           node-version: '26'
 
       - name: Verify guarded actions and links
-        run: include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php
+        run: include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php
 
       - name: Verify browser POST construction
         run: node --test tests/js/csrf_post_actions.test.js tests/js/auth_profile_post_actions.test.js
