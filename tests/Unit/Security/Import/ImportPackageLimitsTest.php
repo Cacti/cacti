@@ -135,3 +135,37 @@ test('the readers still read a Package within the limit', function () {
 		->and($result['key'])->toBe('cacti key')
 		->and($result['log'])->toBe(array());
 });
+
+test('a file that names no public key is not given the Cacti key, and is not trusted', function (string $xml) {
+	$file = import_package_limits_file(gzencode($xml));
+
+	try {
+		$details   = import_package_limits('details', $file);
+		$signature = import_package_limits('signature', $file);
+	} finally {
+		unlink($file);
+	}
+
+	expect($details['details']['public_key'])->toBe('')
+		->and($details['key'])->toBe('')
+		->and($details['warnings'])->toBe(array())
+		->and($signature['trusted'])->toBeFalse()
+		->and($signature['warnings'])->toBe(array());
+})->with(array(
+	'a Package without a key' => array("<cacti>\n<info><name>Local Linux</name></info>\n</cacti>\n"),
+	'a template export'       => array("<cacti>\n<hash_0000001234>\n<name>ACME</name>\n</hash_0000001234>\n</cacti>\n"),
+	'an empty key'            => array("<cacti>\n<info><name>Local Linux</name></info>\n<publickey></publickey>\n</cacti>\n"),
+));
+
+test('a Package that names the Cacti key is still trusted', function () {
+	$file = import_package_limits_file(gzencode("<cacti>\n<info><name>Local Linux</name></info>\n<publickey>" . base64_encode('cacti key') . "</publickey>\n</cacti>\n"));
+
+	try {
+		$signature = import_package_limits('signature', $file);
+	} finally {
+		unlink($file);
+	}
+
+	expect($signature['trusted'])->toBeTrue()
+		->and($signature['keys'])->toBe(array('cacti key'));
+});

@@ -572,12 +572,16 @@ function import_package_get_details($xmlfile) {
 	}
 
 	$pkgarr = xml_to_array($xmlget);
-	$return = $pkgarr['info'];
 
-	if (isset($pkgarr['publickey'])) {
+	if (isset($pkgarr['info']) && is_array($pkgarr['info'])) {
+		$return = $pkgarr['info'];
+	}
+
+	// A Package that names no key has no signer, so it is not given the Cacti key.
+	if (isset($pkgarr['publickey']) && is_string($pkgarr['publickey'])) {
 		$return['public_key'] = base64_decode($pkgarr['publickey']);
 	} else {
-		$return['public_key'] = get_public_key();
+		$return['public_key'] = '';
 	}
 
 	if (isset($pkgarr['publickeyname'])) {

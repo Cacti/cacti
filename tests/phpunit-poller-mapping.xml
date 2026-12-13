@@ -38,6 +38,7 @@
             <file>Unit/Ui/Utility/UiRegressionGuardsTest.php</file>
             <file>Unit/Core/Import/PackageImportPageTest.php</file>
             <file>Unit/Core/Import/TemplateImportPageTest.php</file>
+            <file>Unit/Security/Import/ImportPackageLimitsTest.php</file>
         </testsuite>
         <testsuite name="ScriptServer">
             <file>Unit/Scripts/ScriptServerHardeningProbeTest.php</file>
