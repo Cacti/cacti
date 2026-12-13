@@ -332,6 +332,7 @@ function upgrade_database() : void {
 							$ufunc2(true);
 						} elseif (function_exists($ufunc1)) {
 							cacti_log("NOTE: Upgrading Plugin $pname from $old to $version using standard upgrade path.", true, 'UPGRADE');
+							$ufunc1();
 						} else {
 							cacti_log("WARNING: Plugin $pname lacks an upgrade function.", true, 'UPGRADE');
 						}
