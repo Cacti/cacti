@@ -213,16 +213,18 @@ test('csrf_require_post() offers the redirect only on its non-POST path, before 
 		->and($redirect)->toBeLessThan(strpos($body, 'http_response_code(405);'));
 });
 
-test('the global GET guard offers the redirect before refusing a POST-only action', function () {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/include/global.php');
-	$start  = strpos($source, '$bad_actions = [');
+test('the global GET guard redirects a browser reload of a POST-only action before it runs', function () {
+	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/RefusedGetGlobalGuard.php';
+	$process = proc_open([PHP_BINARY, $fixture], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 
-	expect($start)->not->toBeFalse();
+	expect($process)->not->toBeFalse();
 
-	$guard    = substr($source, $start, strpos($source, 'cacti_time_zone_set();', $start) - $start);
-	$redirect = strpos($guard, 'csrf_redirect_refused_get();');
+	$output = stream_get_contents($pipes[1]);
+	$error  = stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
 
-	expect($redirect)->not->toBeFalse()
-		->and($redirect)->toBeLessThan(strpos($guard, 'http_response_code(405);'))
-		->and($redirect)->toBeGreaterThan(strpos($guard, "!== 'POST'"));
+	expect(proc_close($process))->toBe(0)
+		->and($error)->toBe('')
+		->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR))->toBe(['status' => 303, 'reached' => false, 'logged' => 1]);
 });
