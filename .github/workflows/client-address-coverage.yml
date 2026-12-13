@@ -16,6 +16,10 @@ on:
       - 'tests/Unit/Security/Misc/GetClientAddrTest.php'
       - 'tests/Unit/Core/IpInCidrTest.php'
       - 'tests/Unit/Core/Automation/IpRangeMembershipTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+      - '.github/actions/setup-php-composer/**'
   pull_request:
     branches: [develop]
     paths:
@@ -31,6 +35,10 @@ on:
       - 'tests/Unit/Security/Misc/GetClientAddrTest.php'
       - 'tests/Unit/Core/IpInCidrTest.php'
       - 'tests/Unit/Core/Automation/IpRangeMembershipTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+      - '.github/actions/setup-php-composer/**'
   workflow_dispatch:
 
 permissions:

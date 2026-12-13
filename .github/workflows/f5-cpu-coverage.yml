@@ -12,6 +12,9 @@ on:
       - 'scripts/ss_f5_cpu.php'
       - 'tests/phpunit-f5-cpu.xml'
       - 'tests/Unit/DataCollection/Scripts/F5CpuTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   pull_request:
     branches: [develop]
     paths:
@@ -23,6 +26,9 @@ on:
       - 'scripts/ss_f5_cpu.php'
       - 'tests/phpunit-f5-cpu.xml'
       - 'tests/Unit/DataCollection/Scripts/F5CpuTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   workflow_dispatch:
 
 permissions:

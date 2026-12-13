@@ -77,7 +77,7 @@ function boost_acknowledgement_use(BoostAcknowledgementPDO $connection): callabl
 	$previous                = $database_sessions[$key] ?? null;
 	$database_sessions[$key] = $connection;
 
-	return function () use ($key, $previous) {
+	return function () use ($key, $previous): void {
 		global $database_sessions;
 
 		if ($previous === null) {
@@ -88,7 +88,7 @@ function boost_acknowledgement_use(BoostAcknowledgementPDO $connection): callabl
 	};
 }
 
-test('Boost acknowledgement removes only the fetched keys in one statement', function (bool $failure) {
+test('Boost acknowledgement removes only the fetched keys in one statement', function (bool $failure): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$connection = new BoostAcknowledgementPDO();
@@ -133,11 +133,11 @@ test('Boost acknowledgement removes only the fetched keys in one statement', fun
 	}
 })->with([false, true]);
 
-test('Boost acknowledgement accepts an empty fetched batch', function () {
+test('Boost acknowledgement accepts an empty fetched batch', function (): void {
 	expect(boost_delete_output_keys(1, []))->toBeTrue();
 });
 
-test('Boost acknowledgement keeps every row when staging the keys fails', function (string $statement) {
+test('Boost acknowledgement keeps every row when staging the keys fails', function (string $statement): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$connection = new BoostAcknowledgementPDO();
@@ -160,7 +160,7 @@ test('Boost acknowledgement keeps every row when staging the keys fails', functi
 	}
 })->with(['CREATE TEMPORARY TABLE', 'INSERT IGNORE INTO `poller_output_boost_acked_']);
 
-test('Boost acknowledgement deletes both instants of a DST fall-back hour', function () {
+test('Boost acknowledgement deletes both instants of a DST fall-back hour', function (): void {
 	$connection = new BoostAcknowledgementPDO();
 	$connection->exec('CREATE TABLE poller_output_boost (local_data_id INTEGER, rrd_name TEXT, time TEXT, PRIMARY KEY (local_data_id, rrd_name, time))');
 	$insert = $connection->prepare('INSERT INTO poller_output_boost VALUES (?, ?, ?)');

@@ -1,0 +1,1 @@
+Build the e2e OpenLDAP server from Debian's slapd package instead of the unmaintained osixia/openldap image

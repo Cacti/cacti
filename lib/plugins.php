@@ -2181,6 +2181,70 @@ function plugin_load_info_file(string $file) : mixed {
 	return $info;
 }
 
+/**
+ * Parse the contents of a plugin INFO file fetched from a remote repository
+ * into a key/value array.  Lines without an '=' delimiter, comments and
+ * section headers are ignored so that malformed lines can not raise warnings.
+ *
+ * @param string $content The raw INFO file contents
+ *
+ * @return array<string, string> The parsed key/value pairs
+ */
+function plugin_parse_info_string(string $content) : array {
+	$info = [];
+
+	foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", $content)) as $line) {
+		$line = trim($line);
+
+		if ($line == '' || $line[0] == ';' || $line[0] == '#' || $line[0] == '[') {
+			continue;
+		}
+
+		$parts = explode('=', $line, 2);
+
+		if (count($parts) != 2) {
+			continue;
+		}
+
+		$key = strtolower(trim($parts[0]));
+
+		if ($key == '') {
+			continue;
+		}
+
+		$value = trim($parts[1]);
+
+		// Match parse_ini_file() INI_SCANNER_RAW, which strips one pair of surrounding quotes
+		if (strlen($value) > 1 && ($value[0] == '"' || $value[0] == "'") && $value[-1] == $value[0]) {
+			$value = substr($value, 1, -1);
+		}
+
+		$info[$key] = $value;
+	}
+
+	return $info;
+}
+
+/**
+ * Map the contents of a remote plugin INFO file to the fields stored in the
+ * plugin_available table.  Missing keys default to an empty string.
+ *
+ * @param string $content The raw INFO file contents
+ *
+ * @return array{compat: string, requires: string, description: string, webpage: string, author: string}
+ */
+function plugin_info_remote_fields(string $content) : array {
+	$info = plugin_parse_info_string($content);
+
+	return [
+		'compat'      => $info['compat'] ?? '',
+		'requires'    => $info['requires'] ?? '',
+		'description' => $info['longname'] ?? '',
+		'webpage'     => $info['homepage'] ?? '',
+		'author'      => $info['author'] ?? '',
+	];
+}
+
 function plugin_fetch_latest_plugins() : mixed {
 	global $debug;
 
@@ -2335,29 +2399,7 @@ function plugin_fetch_latest_plugins() : mixed {
 							}
 						}
 
-						$compat      = '';
-						$requires    = '';
-						$description = '';
-						$webpage     = '';
-						$author      = '';
-
-						if ($ofiles['info'] != '') {
-							$lines = explode("\n", $ofiles['info']);
-
-							foreach ($lines as $l) {
-								if (str_contains($l, 'compat ')) {
-									$compat = trim(explode('=', $l)[1]);
-								} elseif (str_contains($l, 'requires ')) {
-									$requires = trim(explode('=', $l)[1]);
-								} elseif (str_contains($l, 'longname ')) {
-									$description = trim(explode('=', $l)[1]);
-								} elseif (str_contains($l, 'homepage ')) {
-									$webpage = trim(explode('=', $l)[1]);
-								} elseif (str_contains($l, 'author ')) {
-									$author = trim(explode('=', $l)[1]);
-								}
-							}
-						}
+						['compat' => $compat, 'requires' => $requires, 'description' => $description, 'webpage' => $webpage, 'author' => $author] = plugin_info_remote_fields((string) $ofiles['info']);
 
 						db_execute_prepared('REPLACE INTO plugin_available
 							(plugin, description, author, webpage, tag_name, compat, requires, published_at, body, info, readme, changelog, archive)
@@ -2480,29 +2522,7 @@ function plugin_fetch_latest_plugins() : mixed {
 						}
 					}
 
-					$compat      = '';
-					$requires    = '';
-					$description = '';
-					$author      = '';
-					$webpage     = '';
-
-					if ($ofiles['info'] != '') {
-						$lines = explode("\n", $ofiles['info']);
-
-						foreach ($lines as $l) {
-							if (str_contains($l, 'compat ')) {
-								$compat = trim(explode('=', $l)[1]);
-							} elseif (str_contains($l, 'requires ')) {
-								$requires = trim(explode('=', $l)[1]);
-							} elseif (str_contains($l, 'longname ')) {
-								$description = trim(explode('=', $l)[1]);
-							} elseif (str_contains($l, 'homepage ')) {
-								$webpage = trim(explode('=', $l)[1]);
-							} elseif (str_contains($l, 'author ')) {
-								$author = trim(explode('=', $l)[1]);
-							}
-						}
-					}
+					['compat' => $compat, 'requires' => $requires, 'description' => $description, 'webpage' => $webpage, 'author' => $author] = plugin_info_remote_fields((string) $ofiles['info']);
 
 					db_execute_prepared('REPLACE INTO plugin_available
 						(plugin, description, author, webpage, tag_name, compat, requires, published_at, body, info, readme, changelog, archive)

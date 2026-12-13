@@ -7,8 +7,15 @@ on:
       - 'auth_resetpassword.php'
       - 'package_import.php'
       - 'package_repos.php'
+      - 'cli/install_cacti.php'
+      - 'cli/upgrade_database.php'
+      - 'install/**'
       - 'lib/functions.php'
       - 'lib/html.php'
+      - 'lib/installer.php'
+      - 'lib/Installer/**'
+      - 'lib/poller.php'
+      - 'phpunit-installer-components.xml'
       - 'lib/html_reports.php'
       - 'lib/reports.php'
       - 'include/layout.js'
@@ -40,6 +47,12 @@ on:
 permissions:
   contents: read
 
+# Supersede runs for the same pull request. Other events group by commit, so
+# a push run is never cancelled or replaced by a later push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   changed-coverage:
     runs-on: ubuntu-24.04
@@ -65,7 +78,7 @@ jobs:
           --health-timeout=5s
           --health-retries=20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -79,7 +92,7 @@ jobs:
           ini-values: memory_limit=1G
           dependency-mode: locked-tests
           install-args: --prefer-dist --no-progress --no-interaction
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: Install browser test dependencies
@@ -101,7 +114,7 @@ jobs:
         run: bash tests/tools/run_pr_change_tests.sh "$BASE_COMMIT"
       - name: Preserve coverage evidence
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: changed-code-coverage
           path: |
