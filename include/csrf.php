@@ -23,6 +23,7 @@
 */
 
 require_once(CACTI_PATH_LIBRARY . '/csrf.php');
+require_once(__DIR__ . '/csrf_refused_get.php');
 
 /**
  * The process-wide CSRF guard.
@@ -480,10 +481,17 @@ function csrf_timeout_redirect_url() : string {
  *
  * State-changing actions reached through a direct action= URL must arrive by
  * POST so they cannot be triggered cross-site with a GET (for example an <img>
- * tag). Reject invalid POST tokens before the action can change state.
+ * tag). Reject invalid POST tokens before the action can change state.  A
+ * browser reload of such a URL is redirected to the bare script instead of
+ * being left on a blank error page; see csrf_redirect_refused_get().
  */
 function csrf_require_post() : void {
 	if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+		// Test fixtures and plugins sometimes load this function on its own.
+		if (function_exists('csrf_redirect_refused_get')) {
+			csrf_redirect_refused_get();
+		}
+
 		header('Allow: POST');
 		http_response_code(405);
 		exit;
