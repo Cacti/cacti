@@ -7,8 +7,15 @@ on:
       - 'auth_resetpassword.php'
       - 'package_import.php'
       - 'package_repos.php'
+      - 'cli/install_cacti.php'
+      - 'cli/upgrade_database.php'
+      - 'install/**'
       - 'lib/functions.php'
       - 'lib/html.php'
+      - 'lib/installer.php'
+      - 'lib/Installer/**'
+      - 'lib/poller.php'
+      - 'phpunit-installer-components.xml'
       - 'lib/html_reports.php'
       - 'lib/reports.php'
       - 'include/layout.js'
@@ -87,7 +94,7 @@ jobs:
           install-args: --prefer-dist --no-progress --no-interaction
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
       - name: Install browser test dependencies
         if: hashFiles('tests/e2e/tests/fixture-coverage.js') != ''
         working-directory: tests/e2e

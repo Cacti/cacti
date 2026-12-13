@@ -41,25 +41,35 @@ BOT_AVATAR_MARKERS = ("githubusercontent.com/in/",)
 # Ordered so the rendered badge list always reads the same way as the
 # hand-built table already in README.md.
 BADGE_ORDER = [
-    "code", "security", "doc", "infra", "translation", "test",
-    "design", "maintenance", "review", "bug", "ideas",
-    "projectManagement", "question",
+    "code",
+    "security",
+    "doc",
+    "infra",
+    "translation",
+    "test",
+    "design",
+    "maintenance",
+    "review",
+    "bug",
+    "ideas",
+    "projectManagement",
+    "question",
 ]
 
 EMOJI = {
-    "code": ("\U0001F4BB", "Code"),
-    "security": ("\U0001F6E1️", "Security"),
-    "doc": ("\U0001F4D6", "Documentation"),
-    "infra": ("\U0001F687", "Infrastructure"),
-    "translation": ("\U0001F30D", "Translation"),
+    "code": ("\U0001f4bb", "Code"),
+    "security": ("\U0001f6e1️", "Security"),
+    "doc": ("\U0001f4d6", "Documentation"),
+    "infra": ("\U0001f687", "Infrastructure"),
+    "translation": ("\U0001f30d", "Translation"),
     "test": ("⚠️", "Tests"),
-    "design": ("\U0001F3A8", "Design"),
-    "maintenance": ("\U0001F6A7", "Maintenance"),
-    "review": ("\U0001F440", "Reviewed Pull Requests"),
-    "bug": ("\U0001F41B", "Bug reports"),
-    "ideas": ("\U0001F914", "Ideas, Planning, & Feedback"),
-    "projectManagement": ("\U0001F4C6", "Project Management"),
-    "question": ("\U0001F4AC", "Answering Questions"),
+    "design": ("\U0001f3a8", "Design"),
+    "maintenance": ("\U0001f6a7", "Maintenance"),
+    "review": ("\U0001f440", "Reviewed Pull Requests"),
+    "bug": ("\U0001f41b", "Bug reports"),
+    "ideas": ("\U0001f914", "Ideas, Planning, & Feedback"),
+    "projectManagement": ("\U0001f4c6", "Project Management"),
+    "question": ("\U0001f4ac", "Answering Questions"),
 }
 
 # path prefix -> badge, checked against every file touched by a commit.
@@ -143,13 +153,15 @@ def merge_new_contributors(config: dict) -> bool:
             continue
         if is_bot(login, c.get("avatar_url", "")):
             continue
-        config["contributors"].append({
-            "login": login,
-            "name": login,
-            "avatar_url": c.get("avatar_url", ""),
-            "profile": f"https://github.com/{login}",
-            "contributions": ["code"],
-        })
+        config["contributors"].append(
+            {
+                "login": login,
+                "name": login,
+                "avatar_url": c.get("avatar_url", ""),
+                "profile": f"https://github.com/{login}",
+                "contributions": ["code"],
+            }
+        )
         existing_logins.add(login.lower())
         changed = True
     return changed
@@ -247,7 +259,8 @@ def reviewer_logins(prs: dict) -> set[str]:
 
 
 def fetch_reviewers() -> set[str]:
-    query = """
+    query = (
+        """
     query($cursor: String) {
       repository(owner: "Cacti", name: "cacti") {
         pullRequests(states: MERGED, first: %d, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
@@ -256,7 +269,9 @@ def fetch_reviewers() -> set[str]:
         }
       }
     }
-    """ % REVIEW_PR_PAGE_SIZE
+    """
+        % REVIEW_PR_PAGE_SIZE
+    )
 
     reviewers: set[str] = set()
     cursor = None
@@ -296,7 +311,8 @@ def refresh_review_badges(config: dict) -> bool:
 def cell_html(contributor: dict, width_pct: str) -> str:
     links = "".join(
         f'<span title="{EMOJI[badge][1]}">{EMOJI[badge][0]}</span>'
-        for badge in BADGE_ORDER if badge in contributor["contributions"]
+        for badge in BADGE_ORDER
+        if badge in contributor["contributions"]
     )
     return (
         f'        <td align="center" valign="top" width="{width_pct}">'
@@ -314,16 +330,14 @@ def render_table(config: dict) -> str:
 
     rows = []
     for i in range(0, len(contributors), per_line):
-        chunk = contributors[i:i + per_line]
+        chunk = contributors[i : i + per_line]
         cells = "\n".join(cell_html(c, width_pct) for c in chunk)
         rows.append(f"      <tr>\n{cells}\n      </tr>")
 
     return (
         "<!-- markdownlint-disable -->\n"
         "<table>\n"
-        "  <tbody>\n"
-        + "\n".join(rows) +
-        "\n  </tbody>\n"
+        "  <tbody>\n" + "\n".join(rows) + "\n  </tbody>\n"
         "</table>\n"
         "<!-- markdownlint-restore -->"
     )

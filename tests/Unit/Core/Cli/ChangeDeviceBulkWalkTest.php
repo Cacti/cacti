@@ -12,7 +12,7 @@
  +-------------------------------------------------------------------------+
 */
 
-test('bulk walk parsing does not fall through to the version action', function () {
+test('bulk walk parsing does not fall through to the version action', function (): void {
 	$source = file_get_contents(__DIR__ . '/../../../../cli/change_device.php');
 
 	expect($source)->toBeString();

@@ -25,16 +25,25 @@ PATTERNS = {
     "Variable file paths": r"(include|require|fopen|file_get_contents)\s*\(\s*\$(?!real_path|resolved)",
 }
 HOTSPOTS = (
-    "auth_login.php", "auth_changepassword.php", "lib/import.php",
-    "lib/package.php", "lib/plugins.php", "lib/auth.php", "managers.php",
-    "help.php", "install/index.php",
+    "auth_login.php",
+    "auth_changepassword.php",
+    "lib/import.php",
+    "lib/package.php",
+    "lib/plugins.php",
+    "lib/auth.php",
+    "managers.php",
+    "help.php",
+    "install/index.php",
 )
 
 
 def git(*arguments):
     result = subprocess.run(
-        ["git", "--no-pager", *arguments], check=True,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120,
+        ["git", "--no-pager", *arguments],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=120,
     )
     # The reviewer sees a bounded excerpt either way; truncating keeps the
     # review running on a very large PR instead of failing the job.

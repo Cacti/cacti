@@ -51,7 +51,7 @@ Browser and graph profiling
 
 Run `bash tests/performance/profile.sh` from the repository root. This uses the
 existing Playwright and Docker E2E stack with an optional Xdebug image. Select
-Node 22 and Python 3.12 through mise; the runner does this automatically. It
+Node 26 and Python 3.12 through mise; the runner does this automatically. It
 creates a new disposable MariaDB database, 500 disabled devices, 50 deterministic
 RRDs, and one fixture user per shipped theme. No live SNMP target is contacted.
 Docker Compose 2.24.4+ is needed for the loopback-only port override.
