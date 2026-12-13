@@ -2619,8 +2619,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Kliknij \"Continue\" (Kontynuuj), aby usunąć następujący kolor szablonu kolorów."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Nazwa koloru:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Szablon kolorowy"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4597,7 +4599,7 @@ msgstr "Pobierz"
 msgid "Change Graph Template"
 msgstr "Zmień szablon wykresu"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Tworzenie wykresu agregatu"
 
@@ -7792,9 +7794,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Automatyczne wykrywanie/ustawianie przy pierwszym ponownym indeksowaniu"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d powtórzenie"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d powtórzeń"
 
 #: include/global_form.php
 #, php-format
@@ -17285,7 +17288,9 @@ msgid "Template Type"
 msgstr "Nazwa Szablonu"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Zmiany/różnice"
 
 #: package_import.php templates_import.php
@@ -18315,6 +18320,30 @@ msgstr[2] "Duplikuj"
 #: sites.php
 msgid "Site not found."
 msgstr "Nie znaleziono lokalizacji."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Nie znaleziono lokalizacji."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Nie znaleziono zasad dotyczących drzew"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Wykres agregowany nie istnieje"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Liczba wykresów i wykresów zbiorczych korzystających z tego źródła danych."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20424,6 +20453,13 @@ msgstr "Typ ogółem"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Metoda wprowadzania danych stosowana do gromadzenia danych dla źródeł danych powiązanych z zapytaniem o dane."
+
+#~ msgid "Color Name:"
+#~ msgstr "Nazwa koloru:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d powtórzenie"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Szczegóły wykresu, narzędzia do powiększania i usuwania błędów"
