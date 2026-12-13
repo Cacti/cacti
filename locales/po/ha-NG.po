@@ -2600,8 +2600,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Danna 'Ci gaba' don share wannan Launin Samfurin Launi."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Sunan Launi:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Samfurin Launi"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4547,7 +4549,7 @@ msgstr "Sauke"
 msgid "Change Graph Template"
 msgstr "Sauya Samfurin Zane"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Ƙirƙiri Haɗaɗɗen Zane"
 
@@ -7740,8 +7742,9 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Gano/Saita da Kansa a Sake Fihirisa na Farko"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
 msgstr "Maimaitawa %d"
 
 #: include/global_form.php
@@ -17205,7 +17208,9 @@ msgid "Template Type"
 msgstr "Nau'in Samfuri"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Canje-canje/Bambance-bambance"
 
 #: package_import.php templates_import.php
@@ -18213,6 +18218,30 @@ msgstr[1] "Kwafa Wurare"
 #: sites.php
 msgid "Site not found."
 msgstr "Ba a sami wuri ba."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Ba a sami wuri ba."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Ba A Sami Dokokin Bishiya Ba"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Haɗaɗɗen Jadawali ba ya Wanzuwa"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Adadin Jadawalai da Haɗaɗɗun Jadawalai da ke amfani da wannan Tushen Bayanai."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20284,6 +20313,13 @@ msgstr "Nau'in Jimilla"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Hanyar Shigar da Bayanai da aka yi amfani da ita don tattara bayanai na Tusoshin Bayanai masu alaƙa da wannan Tambayar Bayanai."
+
+#~ msgid "Color Name:"
+#~ msgstr "Sunan Launi:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "Maimaitawa %d"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Bayanin Jadawali, Zuƙowa da Kayan Aikin Gyaran Kuskure"
