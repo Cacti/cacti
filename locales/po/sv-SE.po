@@ -2597,8 +2597,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Klicka på ”Fortsätt” för att ta bort följande färg i färgmallen."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Färgnamn:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Färgmall"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4544,7 +4546,7 @@ msgstr "Ladda ner"
 msgid "Change Graph Template"
 msgstr "Ändra grafmall"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Skapa grafaggregation"
 
@@ -7737,9 +7739,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Upptäck och ställ in automatiskt vid första omindexeringen"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d upprepning"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d upprepningar"
 
 #: include/global_form.php
 #, php-format
@@ -17206,7 +17209,9 @@ msgid "Template Type"
 msgstr "Malltyp"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Ändringar och skillnader"
 
 #: package_import.php templates_import.php
@@ -18214,6 +18219,30 @@ msgstr[1] "Duplicera platser"
 #: sites.php
 msgid "Site not found."
 msgstr "Platsen hittades inte."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Platsen hittades inte."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Inga trädregler hittades"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Den aggregerade grafen finns inte"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Antalet grafer och grafaggregeringar som använder datakällan."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20287,6 +20316,13 @@ msgstr "Summeringstyp"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Datainmatningsmetoden som används för att samla in data till datakällor som är kopplade till datafrågan."
+
+#~ msgid "Color Name:"
+#~ msgstr "Färgnamn:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d upprepning"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Diagramdetaljer, zoomning och felsökningsverktyg"
