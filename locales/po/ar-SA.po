@@ -16195,6 +16195,11 @@ msgstr "خطأ أثناء كتابة ملف XML: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "خطأ: ملف RRD %s غير قابل للكتابة"
 

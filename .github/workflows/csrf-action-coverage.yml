@@ -10,6 +10,8 @@ on:
       - '**/*.php'
       - 'tests/phpunit-csrf.xml'
       - 'tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php'
+      - 'tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php'
+      - 'tests/Unit/Security/Csrf/CsrfRedirectHardeningTest.php'
       - 'tests/js/csrf_post_actions.test.js'
   pull_request:
     branches: [1.2.x]
@@ -20,6 +22,8 @@ on:
       - '**/*.php'
       - 'tests/phpunit-csrf.xml'
       - 'tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php'
+      - 'tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php'
+      - 'tests/Unit/Security/Csrf/CsrfRedirectHardeningTest.php'
       - 'tests/js/csrf_post_actions.test.js'
   workflow_dispatch:
 

@@ -16039,6 +16039,11 @@ msgstr "POGREŠKA pri pisanju XML datoteke: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "POGREŠKA: U RRDfile %s nije moguće pisati"
 
