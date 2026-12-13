@@ -6,12 +6,12 @@ cd "$ROOT"
 # Resolve the selected runtime explicitly: interactive shell startup files can
 # place a system Node ahead of mise's entries in child process PATH.
 if command -v mise >/dev/null 2>&1; then
-  NODE_BINARY="$(mise exec node@22 -- node -p 'process.execPath')"
+  NODE_BINARY="$(mise exec node@26 -- node -p 'process.execPath')"
   NODE_BIN_DIR="$(dirname "$NODE_BINARY")"
   PATH="$NODE_BIN_DIR:$PATH"
   export PATH
 fi
-[[ "$(node --version)" == v22.* ]] || { echo 'Node 22 is required' >&2; exit 2; }
+[[ "$(node --version)" == v26.* ]] || { echo 'Node 26 is required' >&2; exit 2; }
 export HOST_PORT="${HOST_PORT:-18093}"
 export DISCOVERY_COMPOSE_PROJECT="${DISCOVERY_COMPOSE_PROJECT:-cacti-discovery-review}"
 [[ "$DISCOVERY_COMPOSE_PROJECT" =~ ^cacti-discovery-[a-z0-9-]+$ ]] || exit 2

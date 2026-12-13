@@ -21,7 +21,7 @@ CACHE_VOLUME="${RUN_ID}_cache"
 RRA_VOLUME="${RUN_ID}_rra"
 LOG_VOLUME="${RUN_ID}_log"
 SOURCE_VERSION="${1:-${INSTALLER_SOURCE_VERSION:-1.2.22}}"
-DB_IMAGE="${2:-${INSTALLER_DB_IMAGE:-mariadb:11.8}}"
+DB_IMAGE="${2:-${INSTALLER_DB_IMAGE:-mariadb:12.3}}"
 OLD_SCHEMA="$(mktemp "${TMPDIR:-/tmp}/cacti-upgrade.XXXXXX")"
 
 cleanup() {

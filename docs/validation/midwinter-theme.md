@@ -36,7 +36,7 @@ Use the dependency setup in [Cacti theme validation](cacti-theme.md), then run
 from `tests/e2e`:
 
 ```sh
-CACTI_THEME_COVERAGE=1 mise exec node@22 -- node node_modules/@playwright/test/cli.js test \
+CACTI_THEME_COVERAGE=1 mise exec node@26 -- node node_modules/@playwright/test/cli.js test \
   tests/develop-theme-correctness.spec.ts tests/develop-theme-cleanup.spec.ts --project=chromium
 ```
 
