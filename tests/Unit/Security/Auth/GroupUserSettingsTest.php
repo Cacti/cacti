@@ -199,6 +199,28 @@ test('a sign-in drops the theme and language cached before it', function () {
 		->and($_SESSION)->toBe([]);
 });
 
+test('the newtheme=1 sign-in redirect keeps the user\'s own theme, and a named theme still applies', function () {
+	group_user_settings_seed($this->conn, 9116, 'on', 'dark', [], 'selected_theme');
+
+	$request = $_REQUEST;
+
+	try {
+		// auth_login_redirect() sends newtheme=1 when the user's theme differs from the global 'modern'
+		$_SESSION             = [SESS_USER_ID => 9116, 'selected_theme' => 'modern'];
+		$_REQUEST['newtheme'] = '1';
+		cacti_apply_newtheme_request();
+		$after_sign_in = $_SESSION['selected_theme'];
+
+		$_REQUEST['newtheme'] = 'modern';
+		cacti_apply_newtheme_request();
+
+		expect($after_sign_in)->toBe('dark')
+			->and($_SESSION['selected_theme'])->toBe('modern');
+	} finally {
+		$_REQUEST = $request;
+	}
+});
+
 test('clearing the session caches also clears the cached theme and language', function () {
 	$_SESSION = [SESS_USER_ID => 9110, OPTIONS_USER => ['a' => 'b'], 'selected_theme' => 'dark', SESS_USER_LANGUAGE => 'de-DE'];
 

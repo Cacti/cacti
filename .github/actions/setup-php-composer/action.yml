@@ -37,7 +37,7 @@ runs:
         coverage: ${{ inputs.coverage }}
         extensions: ${{ inputs.extensions }}
         ini-values: ${{ inputs.ini-values }}
-        tools: composer:2.10.2
+        tools: composer:2.10.3
 
     - name: Resolve Composer cache directory
       if: inputs.cache != 'false'

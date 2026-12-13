@@ -574,6 +574,17 @@ label.ui-state-hover > span {
     color: blue;
 }
 
+/* Blue is unreadable on the dark palette's rows */
+[data-theme-color='dark'] .newObject {
+    color: #8fb6e8;
+}
+
+/* Selected and hovered rows recolour their text; highlighted text follows it so it stays readable. */
+tr.selected .newObject,
+tr.selectable:hover .newObject {
+    color: inherit;
+}
+
 .updateObject {
     color: grey;
 }

@@ -52,6 +52,8 @@ function classicThemeReady(theme) {
 		$(theme.pageBottom ? theme.pageBottom() : '<div id="cactiPageBottom" class="cactiPageBottom"></div>').insertAfter('#cactiContent');
 	}
 
+	classicThemeKeepWindowSize();
+
 	// Setup the navigation menu
 	setMenuVisibility();
 
@@ -140,6 +142,21 @@ function classicThemeReady(theme) {
 }
 
 /**
+ * Adds the window resize handler once, and only re-runs the layout on later
+ * page loads, because keepWindowSize() binds a new handler on every call.
+ *
+ * @return {void}
+ */
+function classicThemeKeepWindowSize() {
+	if (keepWindowSize.bound !== true) {
+		keepWindowSize.bound = true;
+		keepWindowSize();
+	} else {
+		$(window).trigger('resize');
+	}
+}
+
+/**
  * Sets up a classic theme page that keeps the plain layout, without the top
  * tab bar, as dark and modern do.
  *
@@ -151,13 +168,7 @@ function classicThemePlainReady(layout) {
 	$('body').css('height', $(window).height());
 	layout();
 
-	// keepWindowSize() adds a window resize handler; add it once and only re-run the layout on later page loads
-	if (keepWindowSize.bound !== true) {
-		keepWindowSize.bound = true;
-		keepWindowSize();
-	} else {
-		$(window).trigger('resize');
-	}
+	classicThemeKeepWindowSize();
 
 	// Setup the navigation menu
 	setMenuVisibility();

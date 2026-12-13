@@ -4,7 +4,7 @@ applyTo: "**/*.php"
 
 # Cacti PHP instructions
 
-Use these instructions for PHP changes in Cacti organization repositories. Repository-local `AGENTS.md`, `.github/copilot-instructions.md`, `CONTRIBUTING.md`, Composer scripts, and CI workflows take precedence when they are more specific.
+Use these instructions for PHP changes in Cacti organization repositories. Repository-local `AGENTS.md`, `CONTRIBUTING.md`, Composer scripts, and CI workflows take precedence when they are more specific.
 
 ## Establish the repository contract first
 
@@ -57,7 +57,7 @@ Use these instructions for PHP changes in Cacti organization repositories. Repos
 
 ## Polling performance
 
-- For polling, script-server, SNMP, subprocess and RRD update changes, follow the detailed polling performance rules in the repository's `.github/copilot-instructions.md` and `AGENTS.md`. Inspect the actual branch's call chain before adding work to a loop.
+- For polling, script-server, SNMP, subprocess and RRD update changes, follow the detailed polling performance rules in the repository's `AGENTS.md`. Inspect the actual branch's call chain before adding work to a loop.
 - Cache shared template metadata once per process or explicit cycle, including empty results, with appropriate invalidation. Avoid repeated per-source metadata reads and caches that grow to millions of entries for a template-level lookup. Preserve source-specific correctness.
 - Avoid fixed per-call sleeps and repeated launches, includes or SNMP requests introduced by wrappers. Measure wrapper overhead against direct execution and preserve streaming output, timeouts, exit status and cleanup.
 - Verify repeated query/call counts and memory at representative scales. Measure credential-cache benefits separately. Label synthetic results accurately; production throughput claims require representative end-to-end evidence.

@@ -151,6 +151,7 @@ test('emerald themeReady decorates filters, builds the menus and keeps navigatio
 		window.Storages.sessionStorage.set('menu-b', 'active');
 		window.setNavigationScroll = () => {};
 		window.ajaxAnchors = () => {};
+		window.keepWindowSize = () => {};
 		themeReady();
 	});
 

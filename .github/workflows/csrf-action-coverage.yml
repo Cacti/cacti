@@ -12,6 +12,7 @@ on:
       - 'include/layout.js'
       - '**/*.php'
       - 'tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php'
+      - 'tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php'
       - 'tests/js/csrf_post_actions.test.js'
       - 'tests/js/auth_profile_post_actions.test.js'
   pull_request:
@@ -25,6 +26,7 @@ on:
       - 'include/layout.js'
       - '**/*.php'
       - 'tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php'
+      - 'tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php'
       - 'tests/js/csrf_post_actions.test.js'
       - 'tests/js/auth_profile_post_actions.test.js'
   workflow_dispatch:
@@ -44,7 +46,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -57,13 +59,13 @@ jobs:
           dependency-mode: locked-tests
           install-args: --prefer-dist --no-progress --no-interaction
 
-      - name: Setup Node 22
+      - name: Setup Node 26
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
 
       - name: Verify guarded actions and links
-        run: include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php
+        run: include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/Security/Csrf/ItemActionPostOnlyTest.php tests/Unit/Security/Csrf/PostOnlyGetSafetyTest.php
 
       - name: Verify browser POST construction
         run: node --test tests/js/csrf_post_actions.test.js tests/js/auth_profile_post_actions.test.js
