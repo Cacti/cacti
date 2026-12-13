@@ -2606,8 +2606,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Κάντε κλικ στο κουμπί \"Συνέχεια\" για να διαγράψετε το παρακάτω χρώμα προτύπου χρώματος."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Όνομα χρώματος:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Πρότυπο χρώματος"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4562,7 +4564,7 @@ msgstr "Λήψη"
 msgid "Change Graph Template"
 msgstr "Αλλαγή προτύπου γραφήματος"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Δημιουργία συνολικού γραφήματος"
 
@@ -7757,9 +7759,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Αυτόματη ανίχνευση/ρύθμιση στο πρώτο Re-Index"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d Επανάληψη"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d επαναλήψεις"
 
 #: include/global_form.php
 #, php-format
@@ -17259,7 +17262,9 @@ msgid "Template Type"
 msgstr "Τίτλος πρότυπου"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Αλλαγές/Διαφορές"
 
 #: package_import.php templates_import.php
@@ -18272,6 +18277,30 @@ msgstr[1] "Διπλασιασμός τοποθεσιών"
 #: sites.php
 msgid "Site not found."
 msgstr "Η τοποθεσία δεν βρέθηκε."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Η τοποθεσία δεν βρέθηκε."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Δεν βρέθηκαν κανάλια δέντρων"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Το συγκεντρωτικό γράφημα δεν υπάρχει"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Ο αριθμός των γραφημάτων και των συγκεντρωτικών γραφημάτων που χρησιμοποιούν την πηγή δεδομένων."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20353,6 +20382,13 @@ msgstr "Συνολικός τύπος"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Η μέθοδος εισαγωγής δεδομένων που χρησιμοποιείται για τη συλλογή δεδομένων για τις Πηγές δεδομένων που σχετίζονται με αυτό το ερώτημα δεδομένων."
+
+#~ msgid "Color Name:"
+#~ msgstr "Όνομα χρώματος:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d Επανάληψη"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Λεπτομέρειες γραφήματος, βοηθητικά προγράμματα μεγέθυνσης και εντοπισμός σφαλμάτων"
