@@ -1,5 +1,9 @@
 name: PR changed-code coverage
 
+# The trigger is an opt-in list, not every PHP, JS or CSS file. This gate
+# requires 100 percent of changed lines, and a file joins the list in the
+# change that gives it fixtures (tests/tools/pr_change_tests.d). Every other
+# changed PHP line is held to 80 percent by pr-php-coverage.yml.
 on:
   pull_request:
     paths:
