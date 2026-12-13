@@ -228,6 +228,16 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 		exit;
 	}
 
+	// A subject linked to another account, or an account linked to another
+	// subject, is refused before the account's groups are touched.
+	if ($provider instanceof OpenIdLoginProvider && $provider->identityConflicts((int) $user['id'], $result->claims)) {
+		cacti_log(sprintf("LOGIN FAILED: User '%s' is linked to a different identity than the one asserted by SSO Provider '%s'.", $user['username'], $provider->getName()), false, 'AUTH');
+
+		auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
+
+		exit;
+	}
+
 	// Reconcile automatic User Group assignments from the IdP's group claim
 	// before the access checks below, so a group that grants (or was meant to
 	// grant) access is reflected on this very login.

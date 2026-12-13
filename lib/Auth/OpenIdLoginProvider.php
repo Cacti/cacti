@@ -225,7 +225,10 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 		$linked   = $this->findLinkedUsername($issuer, $subject);
 		$username = $linked ?? $this->resolveUsername($claims);
 
-		if ($username === '') {
+		// user_auth.username is varchar(50) and compares without trailing
+		// spaces, so a longer or padded claim could create a second row that
+		// matches an existing account.
+		if ($username === '' || ($linked === null && !self::storableUsername($username))) {
 			return LoginResult::failure(__('Access Denied!  Login Failed.'));
 		}
 
@@ -275,8 +278,9 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	 * Choose the Cacti username for a person who has no linked account yet.
 	 *
 	 * The configured claim (preferred_username by default) is used when the
-	 * IdP sends it. Otherwise the email address is used, but only when the IdP
-	 * marks it verified, and finally the subject identifier.
+	 * IdP sends it; a configured email claim counts only when the IdP marks it
+	 * verified. Otherwise the email address is used, again only when verified,
+	 * and finally the subject identifier.
 	 *
 	 * @param array $claims The verified ID token claims merged with UserInfo.
 	 *
@@ -289,8 +293,8 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 		$value      = self::scalarClaim($claims, $configured);
 
 		if ($value !== '') {
-			// An address the IdP itself reports as unverified must not name an account.
-			return ($configured === 'email' && ($verified === false || $verified === 'false')) ? '' : $value;
+			// An address the IdP does not report as verified must not name an account.
+			return ($configured === 'email' && $verified !== true && $verified !== 'true') ? '' : $value;
 		}
 
 		$email = self::scalarClaim($claims, 'email');
@@ -365,6 +369,43 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			AND ua.realm = ?
 			AND uai.user_id IS NULL',
 			[$this->getId(), $issuer, $username, $this->realm()]) > 0;
+	}
+
+	/**
+	 * Tell whether a username fits user_auth.username exactly.
+	 *
+	 * @param string $username The username the claims resolved to.
+	 *
+	 * @return bool True when it has at most 50 characters, no surrounding
+	 *              whitespace and no control characters.
+	 */
+	private static function storableUsername(string $username): bool {
+		return mb_strlen($username) <= 50 && trim($username) === $username && !preg_match('/[\x00-\x1F\x7F]/', $username);
+	}
+
+	/**
+	 * Tell whether linking an account to the asserted identity would fail.
+	 *
+	 * login_sso_complete() asks this before it changes the account's groups,
+	 * so a sign-in that cannot be linked leaves the account untouched.
+	 *
+	 * @param int   $userId The user_auth.id about to sign in.
+	 * @param array $claims The LoginResult claims, carrying issuer and subject.
+	 *
+	 * @return bool True when the subject belongs to another account or the
+	 *              account to another subject at this issuer.
+	 */
+	public function identityConflicts(int $userId, array $claims): bool {
+		return (int) db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM user_auth_identity AS uai
+			INNER JOIN user_auth AS ua
+			ON ua.id = uai.user_id
+			WHERE uai.provider_id = ?
+			AND uai.issuer = ?
+			AND ua.realm = ?
+			AND ((uai.subject = ? AND uai.user_id != ?) OR (uai.subject != ? AND uai.user_id = ?))',
+			[$this->getId(), (string) ($claims['issuer'] ?? ''), $this->realm(),
+				(string) ($claims['subject'] ?? ''), $userId, (string) ($claims['subject'] ?? ''), $userId]) > 0;
 	}
 
 	/**
@@ -538,7 +579,8 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			return null;
 		}
 
-		if (!is_string($decoded['iss'] ?? null) || $discovery['issuer'] === '' || $decoded['iss'] !== $discovery['issuer']) {
+		// The issuer is stored in a varbinary(255) column, like the subject.
+		if (!is_string($decoded['iss'] ?? null) || $discovery['issuer'] === '' || $decoded['iss'] !== $discovery['issuer'] || strlen($decoded['iss']) > 255) {
 			return null;
 		}
 

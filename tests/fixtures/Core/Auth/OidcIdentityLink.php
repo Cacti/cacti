@@ -106,7 +106,7 @@ $provider = new class(['id' => 1, 'name' => 'fixture', 'type' => PROVIDER_TYPE_O
 	 * @return LoginResult The successful result.
 	 */
 	public function complete() : LoginResult {
-		return LoginResult::fromVerifiedAssertion('alice', ['issuer' => 'https://idp.example.test', 'subject' => 'alice-subject'], false, time(), '');
+		return LoginResult::fromVerifiedAssertion('alice', $GLOBALS['oidc_fixture_claims'], false, time(), '');
 	}
 };
 
@@ -127,7 +127,8 @@ function oidc_fixture_callback(OpenIdLoginProvider $provider) : string {
 	throw new RuntimeException('The callback returned without a decision.');
 }
 
-$assertions = 0;
+$assertions                     = 0;
+$GLOBALS['oidc_fixture_claims'] = ['issuer' => 'https://idp.example.test', 'subject' => 'alice-subject'];
 
 if (oidc_fixture_callback($provider) !== 'transition' || (int) $database->query('SELECT user_id FROM user_auth_identity')->fetchColumn() !== 21) {
 	throw new RuntimeException('A first OpenID Connect sign-in must link the account and continue.');
@@ -137,8 +138,16 @@ $assertions++;
 // The same subject is now linked to bob, so alice's account cannot take it.
 $database->exec('UPDATE user_auth_identity SET user_id = 22');
 
+if (oidc_fixture_callback($provider) !== 'denied' || !str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), 'linked to a different identity')) {
+	throw new RuntimeException('A subject linked to another account must be refused before the account is changed.');
+}
+$assertions++;
+
+// An identity that cannot be stored passes the conflict check but not the link.
+$GLOBALS['oidc_fixture_claims'] = ['issuer' => 'https://idp.example.test/' . str_repeat('i', 240), 'subject' => 'alice-subject'];
+
 if (oidc_fixture_callback($provider) !== 'denied' || !str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), 'could not be linked')) {
-	throw new RuntimeException('A subject linked to another account must be refused before the session starts.');
+	throw new RuntimeException('An identity that cannot be linked must be refused before the session starts.');
 }
 $assertions++;
 
@@ -147,10 +156,13 @@ $plain = new OpenIdLoginProvider(['id' => 1, 'name' => 'fixture', 'type' => PROV
 $alice = ['issuer' => 'https://idp.example.test', 'subject' => 'alice-subject'];
 
 $checks = [
-	'a first link succeeds'                           => $plain->linkIdentity(21, $alice)                                   === true,
-	'linking the same pair again succeeds'            => $plain->linkIdentity(21, $alice)                                   === true,
-	'a linked subject cannot move to another account' => $plain->linkIdentity(22, $alice)                                   === false,
-	'a linked account cannot take a second subject'   => $plain->linkIdentity(21, ['subject' => 'second-subject'] + $alice) === false,
+	'a first link succeeds'                           => $plain->linkIdentity(21, $alice)                                        === true,
+	'linking the same pair again succeeds'            => $plain->linkIdentity(21, $alice)                                        === true,
+	'a linked subject cannot move to another account' => $plain->linkIdentity(22, $alice)                                        === false,
+	'a linked account cannot take a second subject'   => $plain->linkIdentity(21, ['subject' => 'second-subject'] + $alice)      === false,
+	'the linked pair is not a conflict'               => $plain->identityConflicts(21, $alice)                                   === false,
+	'the subject is a conflict for another account'   => $plain->identityConflicts(22, $alice)                                   === true,
+	'another subject is a conflict for the account'   => $plain->identityConflicts(21, ['subject' => 'second-subject'] + $alice) === true,
 ];
 
 // A link whose account was removed is replaced by the account now signing in.

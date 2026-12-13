@@ -808,16 +808,17 @@ namespace {
 
 		expect($method->invoke($provider, $claims + ['sub' => 'subject-1']))->toBe($expected);
 	})->with([
-		'preferred_username'          => [[], ['preferred_username' => 'alice', 'email' => 'a@example.test', 'email_verified' => true], 'alice'],
-		'verified email'              => [[], ['email' => 'a@example.test', 'email_verified' => true], 'a@example.test'],
-		'verified email as a string'  => [[], ['email' => 'a@example.test', 'email_verified' => 'true'], 'a@example.test'],
-		'unverified email'            => [[], ['email' => 'a@example.test', 'email_verified' => false], 'subject-1'],
-		'email with no verification'  => [[], ['email' => 'a@example.test'], 'subject-1'],
-		'non-scalar username claim'   => [[], ['preferred_username' => ['alice']], 'subject-1'],
-		'custom claim'                => [['claim_username' => 'upn'], ['upn' => 'alice@corp.test'], 'alice@corp.test'],
-		'blank setting uses default'  => [['claim_username' => ' '], ['preferred_username' => 'alice'], 'alice'],
-		'email claim, unverified'     => [['claim_username' => 'email'], ['email' => 'a@example.test', 'email_verified' => false], ''],
-		'email claim, verified'       => [['claim_username' => 'email'], ['email' => 'a@example.test', 'email_verified' => true], 'a@example.test'],
+		'preferred_username'           => [[], ['preferred_username' => 'alice', 'email' => 'a@example.test', 'email_verified' => true], 'alice'],
+		'verified email'               => [[], ['email' => 'a@example.test', 'email_verified' => true], 'a@example.test'],
+		'verified email as a string'   => [[], ['email' => 'a@example.test', 'email_verified' => 'true'], 'a@example.test'],
+		'unverified email'             => [[], ['email' => 'a@example.test', 'email_verified' => false], 'subject-1'],
+		'email with no verification'   => [[], ['email' => 'a@example.test'], 'subject-1'],
+		'non-scalar username claim'    => [[], ['preferred_username' => ['alice']], 'subject-1'],
+		'custom claim'                 => [['claim_username' => 'upn'], ['upn' => 'alice@corp.test'], 'alice@corp.test'],
+		'blank setting uses default'   => [['claim_username' => ' '], ['preferred_username' => 'alice'], 'alice'],
+		'email claim, unverified'      => [['claim_username' => 'email'], ['email' => 'a@example.test', 'email_verified' => false], ''],
+		'email claim, verified'        => [['claim_username' => 'email'], ['email' => 'a@example.test', 'email_verified' => true], 'a@example.test'],
+		'email claim, no verification' => [['claim_username' => 'email'], ['email' => 'a@example.test'], ''],
 	]);
 
 	// -----------------------------------------------------------------------
@@ -893,6 +894,27 @@ namespace {
 		expect($result->success)->toBeTrue()->and($result->username)->toBe('alice');
 	});
 
+	test('a username claim that user_auth cannot store exactly is refused', function (string $claimed) {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		oidc_stage_callback(oidc_signed_token(['preferred_username' => $claimed], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
+
+		expect(oidc_test_provider()->complete()->success)->toBeFalse();
+	})->with([
+		'longer than 50 characters' => [str_repeat('a', 51)],
+		'trailing padding'          => ['alice' . str_repeat(' ', 45) . 'x'],
+		'surrounding whitespace'    => [' alice'],
+		'control character'         => ["ali\nce"],
+	]);
+
+	test('a token whose issuer cannot be stored is rejected', function () {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		oidc_publish_jwks(oidc_test_jwks($rsaDetails, 'kid-1')['keys']);
+		$issuer = 'https://idp.example.test/' . str_repeat('i', 240);
+
+		expect(oidc_verify_id_token(oidc_test_provider(), oidc_signed_token(['iss' => $issuer], $privateKey),
+			oidc_test_discovery('https://idp.example.test/jwks', $issuer), 'expected-nonce'))->toBeNull();
+	});
+
 	test('a required group is enforced and only scalar group names are reported', function (array $groups, bool $accepted) {
 		[$privateKey, $rsaDetails] = oidc_test_keypair();
 		oidc_stage_callback(oidc_signed_token(['groups' => $groups], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
@@ -938,7 +960,7 @@ namespace {
 
 		expect(proc_close($process))->toBe(0)
 			->and($errors)->toBe('')
-			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(8);
+			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(12);
 	});
 
 	test('linkIdentity() refuses values that cannot be stored exactly', function (int $userId, array $claims) {
