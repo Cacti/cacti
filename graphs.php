@@ -644,9 +644,9 @@ function get_compatible_graph_template_ids($local_graph_id) {
 	}
 
 	/* change_graph_template() finds each item's Data Source by name alone, compared without case
-	 * as the database collation does, so every name must resolve to one Data Source of the
-	 * Data Template the Graph Template expects */
-	$local_rows = db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_template_id, dtr.data_source_name
+	 * as the database collation does, so every name must resolve to exactly one Data Source,
+	 * and that of the Data Template the Graph Template expects */
+	$local_rows = db_fetch_assoc_prepared('SELECT dtr.id, dtr.data_template_id, dtr.data_source_name
 		FROM data_template_rrd AS dtr
 		WHERE dtr.local_data_id IN (
 			SELECT DISTINCT dtr2.local_data_id
@@ -660,7 +660,7 @@ function get_compatible_graph_template_ids($local_graph_id) {
 	$local_names = array();
 
 	foreach ($local_rows as $row) {
-		$local_names[mb_strtolower($row['data_source_name'])][(int) $row['data_template_id']] = true;
+		$local_names[mb_strtolower($row['data_source_name'])][(int) $row['id']] = (int) $row['data_template_id'];
 	}
 
 	$compatible = array_flip($candidates);
@@ -668,7 +668,7 @@ function get_compatible_graph_template_ids($local_graph_id) {
 	foreach ($required as $row) {
 		$name = mb_strtolower($row['data_source_name']);
 
-		if ($name == '' || !isset($local_names[$name]) || array_keys($local_names[$name]) !== array((int) $row['data_template_id'])) {
+		if ($name == '' || !isset($local_names[$name]) || array_values($local_names[$name]) !== array((int) $row['data_template_id'])) {
 			unset($compatible[(int) $row['graph_template_id']]);
 		}
 	}

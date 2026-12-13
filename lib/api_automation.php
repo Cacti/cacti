@@ -1009,7 +1009,7 @@ function display_new_graphs($rule, $url) {
  *
  * @return void No value is returned.
  */
-function display_matching_trees ($rule_id, $rule_type, $item, $url) {
+function display_matching_trees($rule_id, $rule_type, $item, $url) {
 	global $automation_tree_header_types;
 	global $device_actions, $item_rows;
 

@@ -16,6 +16,19 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 beforeAll(function () {
 	$GLOBALS['ui_regression_guards'] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/UiRegressionGuardsProbe.php');
+	$GLOBALS['ui_automation_lists']  = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationMatchingDisplayProbe.php');
+});
+
+test('automation matching lists sort to their own page once and escape the graph template name once', function () {
+	$res = $GLOBALS['ui_automation_lists'];
+
+	expect($res['hosts']['sort_urls'])->toBe(['automation_graph_rules.php?action=edit&id=4&paged=2'])
+		->and($res['hosts']['form_end'])->toBe(0)
+		->and($res['graphs']['sort_urls'])->toBe(['automation_graph_rules.php?action=edit&id=5&page=3'])
+		->and($res['graphs']['form_end'])->toBe(0)
+		->and($res['graphs']['cells'][6])->toBe('In &amp; Out')
+		->and($res['graphs']['cells'][13])->toBe('<em>None</em>')
+		->and($res['trees']['sort_urls'])->toBe(['automation_tree_rules.php?action=item_edit&id=6&page=1']);
 });
 
 test('graph templates are compatible only when they graph the same data templates by resolvable names', function () {
@@ -23,13 +36,15 @@ test('graph templates are compatible only when they graph the same data template
 
 	// 1 matches, 2 graphs a subset, 5 differs only in case; 3 graphs another
 	// data template, 4 mixes both and 6 has a blank data source name; 106 has
-	// value under two data templates so neither 7 nor 8 can bind it by name
+	// value under two data templates so neither 7 nor 8 can bind it by name,
+	// and 108 has two value data sources of data template 30
 	expect($res['compatible']['100'])->toBe([1, 2, 5])
 		->and($res['compatible']['101'])->toBe([3])
 		->and($res['compatible']['102'])->toBe([])
 		->and($res['compatible']['103'])->toBeFalse()
 		->and($res['compatible']['106'])->toBe([])
-		->and($res['compatible']['107'])->toBe([7]);
+		->and($res['compatible']['107'])->toBe([7])
+		->and($res['compatible']['108'])->toBe([]);
 });
 
 test('the change graph template list is the intersection over the selection and keeps the editor current template', function () {

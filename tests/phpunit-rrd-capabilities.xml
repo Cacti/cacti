@@ -16,7 +16,6 @@
             <file>Unit/Core/StreamDeviceSupportTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
             <file>Unit/Ui/Utility/UiRegressionGuardsTest.php</file>
-            <file>Unit/Database/BindSqlValuesStatementTest.php</file>
             <file>Unit/Core/Rrd/RrdGraphItemColorTest.php</file>
             <file>Unit/Core/Rrd/RrdAreaGradientTest.php</file>
             <file>Unit/Core/Rrd/RrdGradientNamesTest.php</file>

@@ -268,7 +268,7 @@ $pdo->exec("INSERT INTO data_template_rrd VALUES
 	(11,0,10,'in'),(12,0,10,'out'),(13,0,20,'proc'),(14,0,10,'IN'),(15,0,10,'OUT'),(16,0,10,''),
 	(31,0,30,'value'),(41,0,40,'value'),
 	(101,500,10,'in'),(102,500,10,'out'),(103,501,20,'proc'),(104,502,0,'manual'),
-	(105,503,30,'value'),(106,504,40,'value'),(107,505,30,'value')");
+	(105,503,30,'value'),(106,504,40,'value'),(107,505,30,'value'),(108,506,30,'value'),(109,507,30,'value')");
 
 $items = array(
 	/* templates */
@@ -289,6 +289,7 @@ $items = array(
 	array(105, 3, 103),
 	array(106, 8, 105), array(106, 8, 106),
 	array(107, 7, 107),
+	array(108, 7, 108), array(108, 7, 109),
 );
 
 $insert = $pdo->prepare('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, task_item_id) VALUES (?, ?, ?)');
@@ -297,7 +298,7 @@ foreach ($items as $item) {
 	$insert->execute($item);
 }
 
-$pdo->exec('INSERT INTO graph_local VALUES (100,0,1),(101,0,3),(102,0,1),(103,0,0),(104,7,1),(105,8,3),(106,0,8),(107,0,7)');
+$pdo->exec('INSERT INTO graph_local VALUES (100,0,1),(101,0,3),(102,0,1),(103,0,0),(104,7,1),(105,8,3),(106,0,8),(107,0,7),(108,0,7)');
 $pdo->exec("INSERT INTO snmp_query_graph VALUES (70,7,1,'Traffic Bits'),(71,7,3,'Processes from Query'),(80,8,3,'Processes'),(90,9,1,'Traffic from Another Query')");
 $pdo->exec("INSERT INTO snmp_query_graph_rrd VALUES (70,'ifIn'),(70,'ifOut'),(71,'ifIn'),(71,'ifOut'),(80,'hrProc')");
 
@@ -309,7 +310,7 @@ cacti_fixture_source_function($root . '/lib/template.php', 'parse_graph_template
 
 $compatible = array();
 
-foreach (array(100, 101, 102, 103, 106, 107) as $local_graph_id) {
+foreach (array(100, 101, 102, 103, 106, 107, 108) as $local_graph_id) {
 	$ids = get_compatible_graph_template_ids($local_graph_id);
 
 	if (is_array($ids)) {
