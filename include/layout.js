@@ -190,6 +190,30 @@ jQuery.ajaxQ = (function () {
 	};
 })();
 
+/* Every same-origin urlencoded POST, including those from plugins, carries its
+ * action in the body rather than the URL; see cactiMovePostActionToBody(). */
+$.ajaxPrefilter(function (options) {
+	var type        = String(options.type || 'GET').toUpperCase();
+	var contentType = options.contentType;
+
+	if (type !== 'POST' || typeof options.url !== 'string') {
+		return;
+	}
+
+	if (contentType !== false && typeof contentType == 'string' && contentType.indexOf('application/x-www-form-urlencoded') !== 0) {
+		return;
+	}
+
+	try {
+		var moved = cactiMovePostActionToBody(options.url, options.data);
+
+		options.url  = moved.url;
+		options.data = moved.data;
+	} catch (e) {
+		// Leave a URL the browser cannot parse to fail as it would have
+	}
+});
+
 /**
  * basename - this function will return the basename
  * of the php script called
@@ -2906,9 +2930,43 @@ function cactiPreparePostRequest(href, postData) {
 		postData.__csrf_magic = csrfMagicToken;
 	}
 
+	return cactiMovePostActionToBody(target.pathname + target.search, postData);
+}
+
+/** cactiMovePostActionToBody - Move the action named in a same-origin POST URL into
+ *  the body. The query string of a POST stays in REQUEST_URI and in the URL the
+ *  page loader records in history, so a CSRF timeout redirect or a reload would
+ *  send a POST-only action as a GET that is answered with an empty 405. An action
+ *  already in the body wins. Data that is not a urlencoded string or a plain
+ *  object is left alone. */
+function cactiMovePostActionToBody(href, data) {
+	var target = new URL(href, window.location.href);
+
+	if (target.origin !== window.location.origin || !target.searchParams.has('action')) {
+		return {url: href, data: data};
+	}
+
+	var action = target.searchParams.get('action');
+
+	if (data === undefined || data === null || data === '') {
+		data = 'action=' + encodeURIComponent(action);
+	} else if (typeof data === 'string') {
+		if (!new URLSearchParams(data).has('action')) {
+			data = 'action=' + encodeURIComponent(action) + '&' + data;
+		}
+	} else if ($.isPlainObject(data)) {
+		if (!Object.prototype.hasOwnProperty.call(data, 'action')) {
+			data = $.extend({action: action}, data);
+		}
+	} else {
+		return {url: href, data: data};
+	}
+
+	target.searchParams.delete('action');
+
 	return {
-		url: target.pathname + target.search,
-		data: postData
+		url: target.pathname + target.search + target.hash,
+		data: data
 	};
 }
 
@@ -3132,7 +3190,9 @@ function loadUrl(options) {
 				return false;
 			})
 			.fail(function (html) {
-				getPresentHTTPError(html);
+				if (!cactiLoadRefusedGet(html, options.url)) {
+					getPresentHTTPError(html);
+				}
 			});
 		} else {
 			return $.get(options.url)
@@ -3141,7 +3201,9 @@ function loadUrl(options) {
 				return false;
 			})
 			.fail(function (html) {
-				getPresentHTTPError(html);
+				if (!cactiLoadRefusedGet(html, options.url)) {
+					getPresentHTTPError(html);
+				}
 			});
 		}
 	}
@@ -3175,7 +3237,11 @@ function postUrl(options, data) {
 
 	$.ajaxQ.abortAll();
 
-	return $.post(options.url, data)
+	// handleAjaxResponse() records options.url in history, so keep the action out of it
+	var request = cactiMovePostActionToBody(options.url, data);
+	options.url = request.url;
+
+	return $.post(options.url, request.data)
 		.done(function (html) {
 			handleAjaxResponse(html, options);
 			return false;
@@ -3400,6 +3466,45 @@ function handleAjaxResponse(html, options) {
 
 function getPresentHTTPError(data) {
 	getPresentHTTPErrorOrRedirect(data);
+}
+
+/** cactiLoadRefusedGet - A GET answered with 405 and "Allow: POST" named a
+ *  POST-only action, for example from a history entry or bookmark saved before the
+ *  action required POST. Load the bare script instead of leaving the page blank,
+ *  replacing the history entry when it is the refused URL. Returns false for any
+ *  other failure, and for the bare script itself so a POST-only script cannot loop. */
+function cactiLoadRefusedGet(xhr, href) {
+	if (!xhr || xhr.status != 405 || typeof xhr.getResponseHeader != 'function') {
+		return false;
+	}
+
+	if (String(xhr.getResponseHeader('Allow') || '').toUpperCase().indexOf('POST') < 0) {
+		return false;
+	}
+
+	var target;
+
+	try {
+		target = new URL(cleanUrlParameters(href), window.location.href);
+	} catch (e) {
+		return false;
+	}
+
+	if (target.origin !== window.location.origin || target.search === '') {
+		return false;
+	}
+
+	var current = new URL(window.location.href);
+
+	$.ajaxQ.abortAll();
+
+	if (current.pathname + current.search == target.pathname + target.search) {
+		window.location.replace(target.pathname);
+	} else {
+		window.location.assign(target.pathname);
+	}
+
+	return true;
 }
 
 function getPresentHTTPErrorOrRedirect(data, url) {
