@@ -21,10 +21,10 @@ checks the alert data and title geometry, and closes the dialog.
 ## Reproduce
 
 Use the dependency setup in [Cacti theme validation](cacti-theme.md). From
-`tests/e2e`, run the existing theme suite with Node.js 22 selected through mise:
+`tests/e2e`, run the existing theme suite with Node.js 26 selected through mise:
 
 ```sh
-CACTI_THEME_COVERAGE=1 mise exec node@22 -- node node_modules/@playwright/test/cli.js test \
+CACTI_THEME_COVERAGE=1 mise exec node@26 -- node node_modules/@playwright/test/cli.js test \
   tests/develop-theme-correctness.spec.ts tests/develop-theme-cleanup.spec.ts --project=chromium
 ```
 
