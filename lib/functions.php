@@ -6302,6 +6302,27 @@ function sanitize_unserialize_selected_items(mixed $items) : mixed {
 }
 
 /**
+ * reads the id of the one item a bulk action confirmation form posted
+ *
+ * The form posts selected_items as a serialized list, never as a plain
+ * integer, so a single item action has to unpack it first.
+ *
+ * @param mixed $items The serialized selected items from a post
+ *
+ * @return int|false The id of the only selected item, or false when there is
+ *                   not exactly one numeric item
+ */
+function sanitize_unserialize_selected_item(mixed $items) : int|false {
+	$list = sanitize_unserialize_selected_items($items);
+
+	if (is_array($list) && count($list) === 1 && is_numeric($list[0]) && (int) $list[0] > 0) {
+		return (int) $list[0];
+	}
+
+	return false;
+}
+
+/**
  * verifies all selected graphs only contain numeric values
  *
  * @param mixed $items An array of serialized items from a post
