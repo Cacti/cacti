@@ -2595,8 +2595,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "'계속'을 클릭하여 다음 색상 템플리트 색을 삭제하십시오."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "색상명:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "색상 템플릿"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4528,7 +4530,7 @@ msgstr "다운로드"
 msgid "Change Graph Template"
 msgstr "그래프 템플릿 변경"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "집계 그래프 만들기"
 
@@ -7725,9 +7727,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "첫 번째 Re-Index에서 자동 감지/설정"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d 반복"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "반복 %d 회"
 
 #: include/global_form.php
 #, php-format
@@ -17240,7 +17243,9 @@ msgid "Template Type"
 msgstr "템플릿 제목"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "변경 사항/차이점"
 
 #: package_import.php templates_import.php
@@ -18246,6 +18251,30 @@ msgstr[0] "사이트 복제하기"
 #| msgid "File not found"
 msgid "Site not found."
 msgstr "파일을 찾을 수 없습니다."
+
+#: tree.php
+#, fuzzy
+#| msgid "File not found"
+msgid "Tree not found."
+msgstr "파일을 찾을 수 없습니다."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "트리 규칙 없음"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "집계 그래프가 존재하지 않습니다"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "데이터 소스를 사용하고 있는 그래프 및 집계 그래프의 수입니다."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20300,6 +20329,13 @@ msgstr "총 유형"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "이 데이터 쿼리와 연결된 데이터 소스에 대한 데이터를 수집하는 데 사용되는 데이터 입력 방법입니다."
+
+#~ msgid "Color Name:"
+#~ msgstr "색상명:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d 반복"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "그래프 세부 정보, 확대 / 축소 및 디버깅 유틸리티"
