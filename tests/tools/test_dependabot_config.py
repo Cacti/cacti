@@ -107,10 +107,7 @@ class DependabotConfigTest(unittest.TestCase):
         # Unattended jumps to PHP 8.6, Node 25 (EOL) and a rolling MariaDB
         # each broke or destabilised a test stack.
         expected = {
-            ('docker', 'php'): {
-                'version-update:semver-minor',
-                MAJOR_UPDATE,
-            },
+            ('docker', 'php'): set(),
             ('docker', 'node'): {MAJOR_UPDATE},
             ('docker-compose', 'mariadb'): {MAJOR_UPDATE},
         }
@@ -160,6 +157,40 @@ class DependabotConfigTest(unittest.TestCase):
             [set(rule['update-types']) for rule in php_rules],
             [{'version-update:semver-minor'}],
         )
+
+    def test_develop_php_stays_below_8_6(self) -> None:
+        # PHP is held by version range rather than update type: the 8.6
+        # images lack pecl and mbstring, and APCu and Xdebug do not build.
+        php_versions = [
+            rule.get('versions')
+            for update in self.updates
+            if 'target-branch' not in update
+            and update['package-ecosystem'] == 'docker'
+            for rule in update.get('ignore', [])
+            if rule.get('dependency-name') == 'php'
+        ]
+        self.assertEqual(php_versions, [['>= 8.6']])
+
+    def test_mariadb_stays_on_its_lts_line(self) -> None:
+        # MariaDB numbers short-term rolling releases as minors after an LTS
+        # (12.4 and 12.5 follow 12.3), so only patches may arrive unattended.
+        compose_updates = [
+            update
+            for update in self.updates
+            if update['package-ecosystem'] == 'docker-compose'
+        ]
+
+        self.assertTrue(compose_updates)
+        for update in compose_updates:
+            ignored = set()
+            for rule in update.get('ignore', []):
+                if rule.get('dependency-name') in ('mariadb', '*'):
+                    ignored |= set(rule.get('update-types', []))
+            with self.subTest(update=self.update_name(update)):
+                self.assertTrue(
+                    {'version-update:semver-minor', MAJOR_UPDATE} <= ignored
+                )
+                self.assertNotIn('version-update:semver-patch', ignored)
 
     def test_github_actions_cooldown_uses_supported_keys(self) -> None:
         # Dependabot rejects semver-*-days for github-actions and then

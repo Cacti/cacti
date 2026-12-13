@@ -37,11 +37,12 @@ on:
         type: boolean
         required: false
         default: true
+      # No default: a branch would let the scripts change under a caller that
+      # pinned this workflow. Callers pass the commit of their uses: line.
       tools_ref:
-        description: 'Git ref of Cacti/cacti to load shared i18n scripts from when absent locally'
+        description: 'Full Cacti/cacti commit SHA to load shared i18n scripts from when absent locally; use the commit of the uses: reference'
         type: string
-        required: false
-        default: 'develop'
+        required: true
 
 permissions:
   contents: read
@@ -53,6 +54,13 @@ jobs:
     timeout-minutes: 15
 
     steps:
+      - name: Validate inputs
+        env:
+          TOOLS_REF: ${{ inputs.tools_ref }}
+        run: |
+          set -euo pipefail
+          [[ "$TOOLS_REF" =~ ^[0-9a-f]{40}$ ]] || { echo "tools_ref must be a full commit SHA"; exit 1; }
+
       - name: Checkout target repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
