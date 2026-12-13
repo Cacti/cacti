@@ -39,7 +39,7 @@ test('loop exit condition uses SELECT COUNT(*) not SELECT *', function () use ($
 			FROM poller_output_boost_local_data_ids');
 });
 
-test('seconds_offset fallback multiplies minutes by 60', function () use ($boostPollerPath) {
+test('seconds_offset fallback multiplies minutes by 60', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	// The old bug: $seconds_offset = 120; (bare, treating minutes as seconds)
@@ -63,7 +63,7 @@ test('seconds_offset normal path multiplies read interval by 60', function () us
 
 $boostLibPath = __DIR__ . '/../../../../lib/boost.php';
 
-test('boost_launch_children passes --archive-table to child processes', function () use ($boostPollerPath) {
+test('boost_launch_children passes --archive-table to child processes', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	// Children need the archive table name so boost_get_arch_table_names has
@@ -74,7 +74,7 @@ test('boost_launch_children passes --archive-table to child processes', function
 	expect($contents)->toContain('exec_background($php_binary, $child_args, $redirect_args)');
 });
 
-test('boost_launch_children declares $archive_table as global', function () use ($boostPollerPath) {
+test('boost_launch_children declares $archive_table as global', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	// The global declaration inside boost_launch_children must include $archive_table
@@ -87,7 +87,7 @@ test('boost_launch_children declares $archive_table as global', function () use 
 	expect($global_line)->toContain('$archive_table');
 });
 
-test('--archive-table argument is validated with regex before assignment', function () use ($boostPollerPath) {
+test('--archive-table argument is validated with regex before assignment', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	// The parsed value must be checked against the expected table name pattern
@@ -96,7 +96,7 @@ test('--archive-table argument is validated with regex before assignment', funct
 	expect($contents)->toMatch('/poller_output_boost_arch_.*\\\\d\+/');
 });
 
-test('boost_get_arch_table_names does not filter by TABLE_ROWS in information_schema fallback', function () use ($boostLibPath) {
+test('boost_get_arch_table_names does not filter by TABLE_ROWS in information_schema fallback', function () use ($boostLibPath): void {
 	$contents = file_get_contents($boostLibPath);
 
 	// InnoDB TABLE_ROWS in information_schema is an estimate; it can be zero
@@ -110,7 +110,7 @@ test('boost_get_arch_table_names does not filter by TABLE_ROWS in information_sc
 	expect($func_body)->not->toContain('TABLE_ROWS > 0');
 });
 
-test('sig_handler gates boost_poller_status update on parent process only', function () use ($boostPollerPath) {
+test('sig_handler gates boost_poller_status update on parent process only', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	$sigterm_pos = strpos($contents, 'case SIGTERM:');
@@ -125,7 +125,7 @@ test('sig_handler gates boost_poller_status update on parent process only', func
 	expect($segment)->toContain('if (!$child)');
 });
 
-test('boost_prepare_process_table guards against misconfigured parallel count', function () use ($boostPollerPath) {
+test('boost_prepare_process_table guards against misconfigured parallel count', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	$func_pos = strpos($contents, 'function boost_prepare_process_table()');
@@ -140,7 +140,7 @@ test('boost_prepare_process_table guards against misconfigured parallel count', 
 	expect($func_body)->toContain("boost_clamp_parallel(read_config_option('boost_parallel'))");
 });
 
-test('boost_output_rrd_data returns 0 not false when no rows are assigned', function () use ($boostPollerPath) {
+test('boost_output_rrd_data returns 0 not false when no rows are assigned', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	$func_pos = strpos($contents, 'function boost_output_rrd_data(');
@@ -159,7 +159,7 @@ test('boost_output_rrd_data returns 0 not false when no rows are assigned', func
 	expect($after_check)->not->toContain('return false;');
 });
 
-test('boost_output_rrd_data guards against zero max_per_select', function () use ($boostPollerPath) {
+test('boost_output_rrd_data guards against zero max_per_select', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	$func_pos = strpos($contents, 'function boost_output_rrd_data(');
@@ -173,7 +173,7 @@ test('boost_output_rrd_data guards against zero max_per_select', function () use
 	expect($func_body)->toContain('$max_per_select = 50000;');
 });
 
-test('boost_process_local_data_ids guards against zero records per select', function () use ($boostPollerPath) {
+test('boost_process_local_data_ids guards against zero records per select', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	$func_pos = strpos($contents, 'function boost_process_local_data_ids(');
@@ -189,7 +189,7 @@ test('boost_process_local_data_ids guards against zero records per select', func
 	expect($func_body)->toContain('$data_ids_to_get = 50000;');
 });
 
-test('parent waits for all children to register before entering monitoring loop', function () use ($boostPollerPath) {
+test('parent waits for all children to register before entering monitoring loop', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	// exec_background() is non-blocking; the barrier must wait for every launched
@@ -208,7 +208,7 @@ test('parent waits for all children to register before entering monitoring loop'
 	expect($barrier_segment)->toContain('$startup_deadline');
 });
 
-test('boost_process_poller_output does not shadow archive_table with static', function () use ($boostLibPath) {
+test('boost_process_poller_output does not shadow archive_table with static', function () use ($boostLibPath): void {
 	$contents = file_get_contents($boostLibPath);
 
 	$func_pos = strpos($contents, 'function boost_process_poller_output(');
@@ -228,7 +228,7 @@ test('boost_process_poller_output does not shadow archive_table with static', fu
 	expect($global_line)->toContain('$archive_table');
 });
 
-test('non-templated data source query joins graph_templates_item before filtering on gti', function () use ($boostLibPath) {
+test('non-templated data source query joins graph_templates_item before filtering on gti', function () use ($boostLibPath): void {
 	$contents = file_get_contents($boostLibPath);
 
 	// The broken queries referenced gti.task_item_id without a FROM/JOIN clause,
@@ -245,7 +245,7 @@ test('non-templated data source query joins graph_templates_item before filterin
 	expect($count)->toBeGreaterThanOrEqual(3);
 });
 
-test('boost_process_local_data_ids non-templated reset_template branch joins gti', function () use ($boostPollerPath) {
+test('boost_process_local_data_ids non-templated reset_template branch joins gti', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	$func_pos = strpos($contents, 'function boost_process_local_data_ids(');
@@ -268,7 +268,7 @@ test('boost_process_local_data_ids non-templated reset_template branch joins gti
 	expect($func_body)->toContain('poller_get_nt_rrd_field_names(');
 });
 
-test('poller_get_unused_data_source_names joins graph_templates_item for the unused-names lookup', function () {
+test('poller_get_unused_data_source_names joins graph_templates_item for the unused-names lookup', function (): void {
 	$contents = file_get_contents(__DIR__ . '/../../../../lib/poller.php');
 
 	$func_pos = strpos($contents, 'function poller_get_unused_data_source_names(');
@@ -289,7 +289,7 @@ test('poller_get_unused_data_source_names joins graph_templates_item for the unu
 	expect($join_pos)->toBeLessThan($where_pos);
 });
 
-test('GROUP_CONCAT field mappings are split into individual RRD fields', function () use ($boostPollerPath) {
+test('GROUP_CONCAT field mappings are split into individual RRD fields', function () use ($boostPollerPath): void {
 	// poller_data_template_field_mappings stores data_source_names via GROUP_CONCAT,
 	// so the $nt_rrd_field_names reconstruction must explode/trim the value rather
 	// than inserting a comma-joined 'in,out' as a single field.
@@ -301,7 +301,7 @@ test('GROUP_CONCAT field mappings are split into individual RRD fields', functio
 	}
 });
 
-test('the orphan-name query is issued only for templated data sources', function () use ($boostPollerPath) {
+test('the orphan-name query is issued only for templated data sources', function () use ($boostPollerPath): void {
 	// Non-templated (data_template_id == 0) items must not hit the metadata query;
 	// every call site is guarded by the template-id check.
 	foreach ([__DIR__ . '/../../../../lib/poller.php', $boostPollerPath] as $path) {
@@ -311,7 +311,7 @@ test('the orphan-name query is issued only for templated data sources', function
 	}
 });
 
-test('boost_output_rrd_data returns 0 not false when arch tables are not found', function () use ($boostPollerPath) {
+test('boost_output_rrd_data returns 0 not false when arch tables are not found', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	$func_pos = strpos($contents, 'function boost_output_rrd_data(');
@@ -330,7 +330,7 @@ test('boost_output_rrd_data returns 0 not false when arch tables are not found',
 	expect($after_arch)->not->toContain('return false;');
 });
 
-test('boost_poller_status is set to complete when $continue is false', function () use ($boostPollerPath) {
+test('boost_poller_status is set to complete when $continue is false', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	// When boost_prepare_process_table() returns false it already set
@@ -347,7 +347,7 @@ test('boost_poller_status is set to complete when $continue is false', function 
 	expect($else_segment)->toContain("'boost_poller_status', 'complete");
 });
 
-test('boost_get_total_rows uses information_schema SUM(TABLE_ROWS) for O(1) row estimation', function () use ($boostLibPath) {
+test('boost_get_total_rows uses information_schema SUM(TABLE_ROWS) for O(1) row estimation', function () use ($boostLibPath): void {
 	$contents = file_get_contents($boostLibPath);
 
 	$func_pos = strpos($contents, 'function boost_get_total_rows()');

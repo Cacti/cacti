@@ -12,17 +12,17 @@
  +-------------------------------------------------------------------------+
 */
 
-test('global.php defines CACTI_CLI constant', function () {
+test('global.php defines CACTI_CLI constant', function (): void {
 	$source = file_get_contents(__DIR__ . '/../../../../include/global.php');
 	expect($source)->toContain("define('CACTI_CLI'");
 });
 
-test('global.php defines CACTI_WEB constant', function () {
+test('global.php defines CACTI_WEB constant', function (): void {
 	$source = file_get_contents(__DIR__ . '/../../../../include/global.php');
 	expect($source)->toContain("define('CACTI_WEB'");
 });
 
-test('session.php uses CACTI_CLI not php_sapi_name', function () {
+test('session.php uses CACTI_CLI not php_sapi_name', function (): void {
 	$source = file_get_contents(__DIR__ . '/../../../../include/session.php');
 	expect($source)->toBeString()
 		->not->toContain("php_sapi_name() == 'cli'")

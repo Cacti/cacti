@@ -26,6 +26,14 @@ function themeReady() {
 		$('<div id="cactiPageBottom" class="cactiPageBottom"></div>').insertAfter('#cactiContent');
 	}
 
+	// keepWindowSize() adds a window resize handler; add it once and only re-run the layout on later page loads
+	if (keepWindowSize.bound !== true) {
+		keepWindowSize.bound = true;
+		keepWindowSize();
+	} else {
+		$(window).trigger('resize');
+	}
+
 	// Setup the navigation menu
 	setMenuVisibility();
 
@@ -135,10 +143,12 @@ function themeReady() {
 	});
 
 	/* Highlight sortable table columns */
-	$('.tableHeader th').has('i.fa-sort').removeClass('tableHeaderColumnHover tableHeaderColumnSelected');
+	// Cacti tables mark sorted columns with primarySort/secondarySort; tablesorter tables use the fa-sort icons.
+	$('.tableHeader th').has('i.fa-sort').add('.tableHeader th.sortable:not(.primarySort, .secondarySort)').removeClass('tableHeaderColumnHover tableHeaderColumnSelected');
 	$('.tableHeader th').has('i.fa-sort-up').addClass('tableHeaderColumnSelected');
 	$('.tableHeader th').has('i.fa-sort-down').addClass('tableHeaderColumnSelected');
-	$('.tableHeader th').has('i.fa-sort').rebind('mouseenter.theme', function() {
+	$('.tableHeader th.primarySort, .tableHeader th.secondarySort').addClass('tableHeaderColumnSelected');
+	$('.tableHeader th').has('i.fa-sort').add('.tableHeader th.sortable:not(.primarySort, .secondarySort)').rebind('mouseenter.theme', function() {
 			$(this).addClass('tableHeaderColumnHover');
 		}).rebind('mouseleave.theme', function() {
 			$(this).removeClass('tableHeaderColumnHover');

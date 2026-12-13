@@ -16,6 +16,17 @@ updates:
       github-actions: {patterns: ["*"], update-types: [minor, patch]}
     labels: [dependencies, github_actions]
     commit-message: {prefix: ci, include: scope}
+  # CI-only Python tools in .github/requirements-ci.txt. Dependabot keeps
+  # the --hash lines in step with each new version.
+  - package-ecosystem: pip
+    directory: /.github
+    schedule: {interval: weekly, day: friday}
+    open-pull-requests-limit: 5
+    cooldown: {semver-major-days: 7}
+    groups:
+      ci-python: {patterns: ["*"], update-types: [minor, patch]}
+    labels: [dependencies]
+    commit-message: {prefix: ci, include: scope}
   - package-ecosystem: composer
     directory: /
     schedule: {interval: weekly, day: monday}
@@ -79,6 +90,11 @@ updates:
       npm: {patterns: ["*"], update-types: [minor, patch]}
     labels: [dependencies, "area:ui"]
     commit-message: {prefix: deps, include: scope}
+    ignore:
+      # 4.x is a rewrite without the jQuery plugin and moment support that
+      # include/js and the date pickers rely on.
+      - dependency-name: daterangepicker
+        versions: [">=4.0.0"]
 
   - package-ecosystem: npm
     directory: /
@@ -148,9 +164,12 @@ updates:
       - dependency-name: "pestphp/*"
         versions: [">= 4.0.0"]
 
-  # Images are pinned as tag@digest; these entries move both together.
+  # Images are pinned as tag@digest; these entries move both together in
+  # Dockerfiles and compose files. They do not update .github/ci-images.txt or
+  # workflow image pins; tests/tools/test_ci_image_digests.py fails when those
+  # drift from the compose and Dockerfile pins, so update them in the same PR.
   - package-ecosystem: docker
-    directories: [/docker, /tests/e2e, /tests/fixtures/snmp-coverage, /tests/snmpv3]
+    directories: [/docker, /tests/e2e, /tests/e2e/ldap, /tests/fixtures/snmp-coverage, /tests/snmpv3]
     schedule: {interval: weekly, day: monday}
     open-pull-requests-limit: 5
     cooldown: {default-days: 7}
@@ -158,15 +177,15 @@ updates:
       docker: {patterns: ["*"], update-types: [minor, patch]}
     labels: [dependencies, docker]
     commit-message: {prefix: deps, include: scope}
-    # The PHP and Node lines are deliberate choices, so move them by hand.
-    # Digest refreshes within the pinned tag still arrive.
     ignore:
-      # A PHP minor is a new language line. On 8.6 the dev image's
-      # docker-php-ext-install opcache fails (OPcache is built in) and the
-      # e2e image lacks mbstring.
+      # The php 8.6 images ship without pecl and mbstring, and neither APCu
+      # 5.1.28 nor Xdebug 3.5.3 builds on 8.6. Drop this once both release
+      # 8.6 support.
       - dependency-name: php
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # Stay on the Node LTS line that .nvmrc and the workflows use.
+        versions: [">= 8.6"]
+      # Odd Node majors never become LTS. Move between LTS lines by hand,
+      # together with .nvmrc and the workflow node-version entries. Digest
+      # refreshes within the pinned tag still arrive.
       - dependency-name: node
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
@@ -195,13 +214,12 @@ updates:
     labels: [dependencies, docker]
     commit-message: {prefix: deps, include: scope}
     ignore:
-      # Major MariaDB tags include short-lived rolling releases; stay on the
-      # LTS lines the workflows test and move between them by hand.
+      # MariaDB minors after an LTS are short-term rolling releases (12.4 and
+      # 12.5 follow 12.3), and majors start new lines; move between LTS lines
+      # by hand. Patch releases and digest refreshes still arrive.
       - dependency-name: mariadb
-        update-types: ["version-update:semver-major"]
-      # 2.x is a rewrite with a different CLI and bootstrap layout; the e2e
-      # stack's --copy-service and custom LDIF mount need 1.x.
-      - dependency-name: osixia/openldap
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: mariadb
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directories: [/tests/e2e, /tests/e2e/discovery, /tests/e2e/docker]
@@ -216,3 +234,7 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # MariaDB minors after an LTS are short-term rolling releases; move
+      # between LTS lines by hand.
+      - dependency-name: mariadb
+        update-types: ["version-update:semver-minor"]

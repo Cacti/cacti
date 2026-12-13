@@ -121,6 +121,22 @@ function registerThemeStylesheetFixTests(test, expect) {
 		});
 	}
 
+	for (const theme of ['deepness', 'emerald']) {
+		test(`${theme} sidebar submenu links are indented under their section`, async ({ page }) => {
+			// draw_menu() markup from lib/html.php.
+			await render(page,
+				'<div id="menu"><ul id="nav" role="menu"><li class="menuitem" role="menuitem" aria-haspopup="true" id="data-collection">' +
+				'<a class="menu_parent active" href="#"><i class="menu_glyph ti ti-affiliate"></i><span>Data Collection</span></a>' +
+				'<ul role="menu" id="data-collection_div" style="display:block;">' +
+				'<li><a role="menuitem" class="pic selected" href="#pollers">Data Collectors</a></li>' +
+				'<li><a role="menuitem" class="pic" href="#queries">Data Queries</a></li></ul></li></ul></div>',
+				[`include/themes/${theme}/main.css`]);
+			for (const link of ['a.pic.selected', 'a.pic:not(.selected)']) {
+				expect(await style(page, `#nav li ul li ${link}`, 'paddingLeft'), link).toBe('32px');
+			}
+		});
+	}
+
 	test('deepness main stylesheet defines the shared layout and confirmation rules', async ({ page }) => {
 		await render(page,
 			'<div class="graphPage"><div>Graph</div></div>' +

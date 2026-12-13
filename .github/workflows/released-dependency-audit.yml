@@ -9,9 +9,11 @@ on:
     paths:
       - '.github/dependabot.yml'
       - '.github/scripts/released_dependency_remediation.py'
+      - '.github/scripts/released_dependency_policies.json'
       - '.github/workflows/released-dependency-audit.yml'
       - 'tests/tools/test_dependabot_config.py'
       - 'tests/tools/test_released_dependency_audit.py'
+      - '.github/requirements-ci.txt'
 
 permissions:
   contents: read
@@ -37,7 +39,7 @@ jobs:
           persist-credentials: false
       - name: Install workflow parser
         run: >-
-          python3 -m pip install --only-binary=:all: --disable-pip-version-check pyyaml==6.0.2
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
       - name: Verify audit reporting and remediation isolation
         run: python3 tests/tools/test_released_dependency_audit.py
       - name: Verify Dependabot branch policy
@@ -106,7 +108,7 @@ jobs:
         if: matrix.ecosystem == 'npm'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
 
       - name: Prepare remediation output
         if: github.event_name != 'pull_request'

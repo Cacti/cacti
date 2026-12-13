@@ -1,0 +1,1 @@
+Move the CI and container images to Node 26 LTS, MariaDB 12.3 LTS, Debian trixie and PHP 8.5, and stop Dependabot from moving Node and MariaDB to non-LTS majors

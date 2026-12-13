@@ -10,7 +10,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$this->session = "$database_hostname:$database_port:$database_default";
@@ -50,7 +50,7 @@ beforeEach(function () {
 	$database_sessions[$this->session] = $conn;
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	global $database_sessions;
 
 	if ($this->prior === null) {
@@ -60,7 +60,7 @@ afterEach(function () {
 	}
 });
 
-test('a device rule export names tree rules and data sources by hash', function () {
+test('a device rule export names tree rules and data sources by hash', function (): void {
 	$export = automation_device_rule_export([1]);
 	$device = $export['device'][0];
 

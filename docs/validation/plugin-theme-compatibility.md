@@ -75,10 +75,10 @@ for plugin, revision in json.loads(pathlib.Path('tests/e2e/plugin-theme-revision
     subprocess.run(['git', 'clone', '--no-checkout', f'https://github.com/Cacti/plugin_{plugin}.git', str(destination)], check=True)
     subprocess.run(['git', '-C', str(destination), 'checkout', '--detach', revision], check=True)
 PYTHON
-mise exec node@22 -- npm ci --ignore-scripts --prefix tests/e2e
+mise exec node@26 -- npm ci --ignore-scripts --prefix tests/e2e
 cd tests/e2e
-mise exec node@22 -- npx --no-install playwright install chromium
-mise exec node@22 -- npx --no-install playwright test tests/develop-plugin-theme-compatibility.spec.ts --project=chromium --output plugin-compat-results
+mise exec node@26 -- npx --no-install playwright install chromium
+mise exec node@26 -- npx --no-install playwright test tests/develop-plugin-theme-compatibility.spec.ts --project=chromium --output plugin-compat-results
 ```
 
 Use `CACTI_PLUGIN_FIXTURES` to select an existing checkout parent directory;

@@ -96,7 +96,7 @@ jobs:
 
     services:
       mariadb:
-        image: mariadb:11.8@sha256:6422478cb8e159f080fb1d8ccf65101e26fe51385787fde7d16c3b165a331f15
+        image: mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
         env:
           MYSQL_ROOT_PASSWORD: cactiroot
           MYSQL_DATABASE: cacti
@@ -152,6 +152,43 @@ jobs:
           path: cacti/plugins/${{ inputs.plugin_dir }}
           # patch-coverage.php diffs against the pull request base.
           fetch-depth: 0
+
+      # pull_request.base.sha is recorded when the event fires and goes stale as
+      # the base branch moves, which pulls other merged changes into the diff.
+      # The checkout above is a merge commit of the pull request into the current
+      # base, so its first parent is the commit to compare against. A head-only
+      # checkout is not a merge commit; the recorded base is the fallback.
+      # This runs in plugin repositories, which cannot call a script from core,
+      # so the logic is inlined from .github/scripts/pr-base.sh in Cacti/cacti.
+      # Keep the two in step; tests/tools/test_plugin_tests_pr_base.py checks it.
+      - name: Resolve the pull request base
+        working-directory: cacti/plugins/${{ inputs.plugin_dir }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$PR_BASE_SHA" ]]; then
+            echo "BASE_REF=" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          # Read the parents from the commit object: a shallow clone records
+          # them even though it does not have the parent commits.
+          parents=$(git cat-file -p HEAD | sed -n 's/^parent //p')
+          # Only a pull_request checkout is a merge of the head into the base;
+          # under pull_request_target the checkout is the base branch itself,
+          # which may be a merge commit for unrelated reasons.
+          if [[ "$EVENT_NAME" == pull_request && $(printf '%s\n' "$parents" | grep -c .) -ge 2 ]]; then
+            base=$(printf '%s\n' "$parents" | sed -n 1p)
+          else
+            base=$PR_BASE_SHA
+          fi
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git fetch --no-tags --quiet --depth=1 origin "$base" ||
+              echo "Could not fetch $base from origin" >&2
+          fi
+          base=$(git rev-parse --verify "$base^{commit}")
+          echo "BASE_REF=$base" >> "$GITHUB_ENV"
 
       # Cacti source archives exclude .github and tests, so the shared tooling
       # comes from a sparse Git checkout.
@@ -249,7 +286,6 @@ jobs:
         working-directory: cacti/plugins/${{ inputs.plugin_dir }}
         env:
           PLUGIN_CHECKS: ${{ inputs.plugin_checks }}
-          BASE_REF: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$PWD"
@@ -340,7 +376,6 @@ jobs:
         if: github.event_name == 'pull_request'
         working-directory: cacti/plugins/${{ inputs.plugin_dir }}
         env:
-          BASE_REF: ${{ github.event.pull_request.base.sha }}
           COVERAGE_THRESHOLD: ${{ inputs.coverage_threshold }}
           COVERAGE_UNMEASURED: ${{ inputs.coverage_unmeasured }}
         run: |

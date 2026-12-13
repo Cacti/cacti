@@ -41,6 +41,8 @@ jobs:
       - name: TruffleHog scan
         uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
+          # Pin the scanner image the action runs; its default is "latest".
+          version: '3.100.1@sha256:9c7a8325d43a4af2960d3f21d61a08981d8a1bf0542e007efa2e47097e386452'
           extra_args: --only-verified
 
   semgrep:
@@ -66,7 +68,7 @@ jobs:
             --volume "${PWD}:/src" \
             --workdir /src \
             semgrep/semgrep@sha256:e04d2cb132288d90035db8791d64f610cb255b21e727b94db046243b30c01ae9 \
-            semgrep scan --config p/ci --sarif --output semgrep.sarif . || true
+            semgrep scan --config p/ci --sarif --output semgrep.sarif .
 
       - name: Upload Semgrep SARIF
         # Fork PRs get a read-only GITHUB_TOKEN without security-events: write, so
@@ -178,16 +180,70 @@ jobs:
       - name: Install policy checker dependencies
         run: |
           set -euo pipefail
-          python3 -m pip install --only-binary=:all: --disable-pip-version-check pyyaml==6.0.2
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
+
+      # Scope and rules live in ruff.toml.
+      - name: Lint the Python tooling
+        run: |
+          set -euo pipefail
+          python3 -m ruff check
+          python3 -m ruff format --check
 
       - name: Enforce workflow policy
         run: |
           set -euo pipefail
           python3 tests/tools/test_ci_maintenance_tools.py
           python3 tests/tools/test_security_review_paths.py
+          python3 tests/tools/test_security_review_runner.py
+          python3 tests/tools/test_ai_review.py
           python3 .github/scripts/check-workflow-policy.py
           python3 tests/tools/test_collect_security_review.py
           python3 tests/tools/test_privileged_checkout_policy.py
+          python3 tests/tools/test_ci_image_digests.py
+
+  # Resolving each pin's version comment needs the network, so it runs on the
+  # weekly schedule and on demand rather than on every pull request.
+  action-pin-tags:
+    name: Action pin tags
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install policy checker dependencies
+        run: |
+          set -euo pipefail
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
+
+      - name: Check that each pin's version comment names its tag
+        run: python3 .github/scripts/check-workflow-policy.py --verify-tags
+
+  # Resolving each pin's version comment needs the network, so it runs on the
+  # weekly schedule and on demand rather than on every pull request.
+  action-pin-tags:
+    name: Action pin tags
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install policy checker dependencies
+        run: |
+          set -euo pipefail
+          python3 -m pip install --only-binary=:all: --disable-pip-version-check pyyaml==6.0.2
+
+      - name: Check that each pin's version comment names its tag
+        run: python3 .github/scripts/check-workflow-policy.py --verify-tags
 
   dependency-review:
     name: Dependency review

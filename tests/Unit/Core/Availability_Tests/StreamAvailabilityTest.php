@@ -39,7 +39,7 @@ function stream_availability_probe() : array {
 	return $result;
 }
 
-test('Stream Availability combines the Device check with its Stream data while the Stream state is fresh', function () {
+test('Stream Availability combines the Device check with its Stream data while the Stream state is fresh', function (): void {
 	expect(stream_availability_probe()['cases'])->toBe([
 		'and silent'      => ['down', true,  false],
 		'and receiving'   => ['up',   false, false],
@@ -59,7 +59,7 @@ test('Stream Availability combines the Device check with its Stream data while t
 	]);
 });
 
-test('update_host_status() downs an And Device after the Ping Failure Count while its Stream data is silent, and recovers it', function () {
+test('update_host_status() downs an And Device after the Ping Failure Count while its Stream data is silent, and recovers it', function (): void {
 	$reason = 'No Stream data has arrived within the Stream timeout';
 	$flows  = stream_availability_probe()['flows'];
 
@@ -80,7 +80,7 @@ test('update_host_status() downs an And Device after the Ping Failure Count whil
 	]);
 });
 
-test('update_host_status() keeps an Or Device up while its Stream data arrives, without a response time of its own', function () {
+test('update_host_status() keeps an Or Device up while its Stream data arrives, without a response time of its own', function (): void {
 	$flows = stream_availability_probe()['flows'];
 
 	expect($flows['or'])->toBe([
@@ -95,21 +95,21 @@ test('update_host_status() keeps an Or Device up while its Stream data arrives, 
 	expect($flows['or_avg'])->toEqual([1.0, 2]);
 });
 
-test('cmd.php logs the status the Device\'s own check and its Stream data combine to', function () {
+test('cmd.php logs the status the Device\'s own check and its Stream data combine to', function (): void {
 	expect(stream_availability_probe()['flows']['cmd_log'])->toBe([
 		"Device[5] STATUS: Device 'leaf5' is Down, as no Stream data arrives.",
 		"Device[5] STATUS: Device 'leaf5' is UP, as its Stream data arrives.",
 	]);
 });
 
-test('cmd.php logs the combined status for Devices that only have their up/down status checked', function () {
+test('cmd.php logs the combined status for Devices that only have their up/down status checked', function (): void {
 	expect(stream_availability_probe()['flows']['validation_log'])->toBe([
 		"Device[5] STATUS: Device 'leaf5' is Down, as no Stream data arrives.",
 		"Device[5] STATUS: Device 'leaf5' is UP, as its Stream data arrives.",
 	]);
 });
 
-test('update_host_status() ignores a Stream state the plugin stopped refreshing, and leaves Stream Devices alone', function () {
+test('update_host_status() ignores a Stream state the plugin stopped refreshing, and leaves Stream Devices alone', function (): void {
 	$flows = stream_availability_probe()['flows'];
 
 	expect($flows['stale'])->toBe([[3, 0, 0, ''], [3, 0, 0, '']]);
@@ -119,7 +119,7 @@ test('update_host_status() ignores a Stream state the plugin stopped refreshing,
 	expect($flows['missing'])->toBe(3);
 });
 
-test('the upgrade adds the Stream Availability columns after availability_method', function () {
+test('the upgrade adds the Stream Availability columns after availability_method', function (): void {
 	expect(stream_availability_probe()['columns'])->toBe([
 		'host.stream_availability after availability_method',
 		'host.stream_state after stream_availability',
