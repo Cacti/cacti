@@ -11,7 +11,7 @@
 # | http://www.cacti.net/                                                   |
 # +-------------------------------------------------------------------------+
 
-FROM php:8.3-apache@sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd AS runtime
+FROM php:8.5-apache-trixie@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1 AS runtime
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -40,7 +40,7 @@ RUN apt-get update \
 		snmp \
 		unzip \
 	&& docker-php-ext-configure gd --with-freetype --with-jpeg \
-	# sqlite3 ships built-in on php:8.3-apache (php -m already lists it) and its
+	# sqlite3 ships built-in on the php images (php -m already lists it) and its
 	# ext/sqlite3 only carries config0.m4, not config.m4, so docker-php-ext-install
 	# can't build it standalone; pdo_sqlite stays since libsqlite3-dev backs it.
 	&& docker-php-ext-install -j"$(nproc)" \
@@ -90,22 +90,25 @@ CMD ["apache2-foreground"]
 
 # Build managed assets inside the image; do not copy generated package source
 # into the repository just to run a profile from a clean checkout.
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS profile-assets
+FROM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS profile-assets
 WORKDIR /assets
 COPY package.json package-lock.json ./
 COPY build/ build/
 RUN npm ci
 
 # Cache the extension independently of source changes.
-FROM php:8.3-apache@sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd AS profiler-extension
+FROM php:8.5-apache-trixie@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1 AS profiler-extension
+# Stage the module at a fixed path; the extension directory name changes
+# with each PHP API version.
 RUN pecl install xdebug-3.5.3 \
-	&& docker-php-ext-enable xdebug
+	&& cp "$(php-config --extension-dir)/xdebug.so" /xdebug.so
 
 # Optional local profiling image. Regular E2E builds use the final stage below.
 FROM runtime AS profiling
 COPY --from=profile-assets /assets/include/js/ /var/www/html/include/js/
-COPY --from=profiler-extension /usr/local/lib/php/extensions/no-debug-non-zts-20230831/xdebug.so /usr/local/lib/php/extensions/no-debug-non-zts-20230831/xdebug.so
-RUN docker-php-ext-enable xdebug \
+COPY --from=profiler-extension /xdebug.so /tmp/xdebug.so
+RUN mv /tmp/xdebug.so "$(php-config --extension-dir)/xdebug.so" \
+	&& docker-php-ext-enable xdebug \
 	&& printf '%s\n' 'xdebug.mode=off' 'xdebug.use_compression=0' > /usr/local/etc/php/conf.d/zz-profile.ini
 
 FROM runtime AS e2e
