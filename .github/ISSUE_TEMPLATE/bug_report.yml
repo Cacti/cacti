@@ -1,0 +1,97 @@
+# Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+name: Bug report
+description: Report a problem so we can reproduce and fix it
+labels: ['type:bug', 'status:needs-verification']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search existing issues first. Report security problems privately through a [security advisory](https://github.com/Cacti/cacti/security/advisories/new), not here.
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: A clear and concise description of what the bug is.
+    validations:
+      required: true
+  - type: input
+    id: cacti-version
+    attributes:
+      label: Cacti version
+      description: As shown under Console > About, for example 1.2.30.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Branch or install source
+      description: For example a release tarball, a distribution package, or a git checkout of 1.2.x or develop with its commit.
+    validations:
+      required: true
+  - type: input
+    id: php-version
+    attributes:
+      label: PHP version
+      placeholder: '8.3.14'
+    validations:
+      required: true
+  - type: input
+    id: database
+    attributes:
+      label: Database and version
+      placeholder: 'MariaDB 10.11.10'
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: 'Debian 12'
+    validations:
+      required: true
+  - type: dropdown
+    id: poller
+    attributes:
+      label: Poller type
+      options:
+        - cmd.php
+        - spine
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to '...'
+        2. Click on '...'
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant lines from cacti.log or the web server error log. Remove passwords and other secrets first.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots and additional context
+      description: Drag images here, or add anything else that helps.
+    validations:
+      required: false

@@ -15,6 +15,9 @@ on:
       - 'lib/api_notification.php'
       - 'tests/phpunit-notification-coverage.xml'
       - 'tests/Unit/Core/CactiNotificationApiTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   pull_request:
     branches: [develop]
     paths:
@@ -29,6 +32,9 @@ on:
       - 'lib/api_notification.php'
       - 'tests/phpunit-notification-coverage.xml'
       - 'tests/Unit/Core/CactiNotificationApiTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   workflow_dispatch:
 
 permissions:

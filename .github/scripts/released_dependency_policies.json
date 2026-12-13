@@ -1,0 +1,42 @@
+{
+  "_comment": "Manifests released_dependency_remediation.py may update on 1.2.x, and the only files a remediation for each may change. generated_files are build outputs the npm postinstall copies into include/js.",
+  "policies": [
+    {
+      "ecosystem": "composer",
+      "directory": "/",
+      "package_manager": "composer",
+      "manifest_files": ["composer.json", "composer.lock"]
+    },
+    {
+      "ecosystem": "composer",
+      "directory": "/tests",
+      "package_manager": "composer",
+      "manifest_files": ["tests/composer.json", "tests/composer.lock"]
+    },
+    {
+      "ecosystem": "npm",
+      "directory": "/",
+      "package_manager": "npm_and_yarn",
+      "manifest_files": ["package.json", "package-lock.json"],
+      "generated_files": [
+        "include/js/billboard.js",
+        "include/js/d3.js",
+        "include/js/jquery.tablesorter.js",
+        "include/js/jquery.tablesorter.pager.js",
+        "include/js/jquery.tablesorter.widgets.js",
+        "include/js/jstree.js",
+        "include/js/pace.js",
+        "include/js/purify.js",
+        "include/js/purify.js.map",
+        "include/js/screenfull.js",
+        "include/js/select2.js"
+      ]
+    },
+    {
+      "ecosystem": "npm",
+      "directory": "/tests/e2e",
+      "package_manager": "npm_and_yarn",
+      "manifest_files": ["tests/e2e/package.json", "tests/e2e/package-lock.json"]
+    }
+  ]
+}

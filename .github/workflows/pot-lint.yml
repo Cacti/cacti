@@ -17,6 +17,7 @@ on:
       - 'tests/tools/test_audit_pot.py'
       - '.github/workflows/pot-lint.yml'
       - '.github/workflows/reusable-i18n-validation.yml'
+      - '.github/requirements-ci.txt'
   push:
     branches:
       - develop
@@ -26,9 +27,16 @@ on:
       - 'tests/tools/test_audit_pot.py'
       - '.github/workflows/pot-lint.yml'
       - '.github/workflows/reusable-i18n-validation.yml'
+      - '.github/requirements-ci.txt'
 
 permissions:
   contents: read
+
+# Supersede runs for the same pull request. Other events group by commit, so
+# a push run is never cancelled or replaced by a later push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint-pot:
@@ -38,7 +46,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -51,7 +59,7 @@ jobs:
       - name: Install dependencies
         run: |
           set -euo pipefail
-          python3 -m pip install --only-binary=:all: polib==1.2.0
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
 
       - name: Run POT linter unit tests
         run: python3 -m unittest tests/tools/test_audit_pot.py
@@ -59,17 +67,12 @@ jobs:
       - name: Resolve base commit
         id: base
         env:
-          EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            BASE="$PR_BASE_SHA"
-          else
-            BASE="$PUSH_BEFORE"
-          fi
-          if [ -n "$BASE" ] && git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+          # Without a base, the audit checks the whole template.
+          if BASE="$(.github/scripts/pr-base.sh)"; then
             echo "sha=$BASE" >> "$GITHUB_OUTPUT"
           fi
 

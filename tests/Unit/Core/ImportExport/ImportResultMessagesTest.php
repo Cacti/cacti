@@ -10,7 +10,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$this->session = "$database_hostname:$database_port:$database_default";
@@ -24,7 +24,7 @@ beforeEach(function () {
 	$database_sessions[$this->session] = $this->conn;
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	global $database_sessions;
 
 	if ($this->prior === null) {
@@ -34,7 +34,7 @@ afterEach(function () {
 	}
 });
 
-test('graph rule import encodes the unknown data query hashes it reports', function () {
+test('graph rule import encodes the unknown data query hashes it reports', function (): void {
 	$result = automation_graph_rule_import(['graph_rules' => [[
 		'hash'          => 'rule',
 		'snmp_query_id' => '<i>query</i>',
@@ -46,7 +46,7 @@ test('graph rule import encodes the unknown data query hashes it reports', funct
 		->and($result['errors'][1])->toContain('&quot;graph&quot;&amp;');
 });
 
-test('device rule import encodes the unknown template and query hashes it reports', function () {
+test('device rule import encodes the unknown template and query hashes it reports', function (): void {
 	$result = automation_template_import(['device' => [[
 		'hash'          => 'device',
 		'host_template' => '<b>template</b>',
@@ -62,7 +62,7 @@ test('device rule import encodes the unknown template and query hashes it report
 		->toContain('&lt;i&gt;query')->toContain('&lt;u&gt;graph')->not->toContain('<');
 });
 
-test('the import column check encodes the column name it rejects', function () {
+test('the import column check encodes the column name it rejects', function (): void {
 	$data  = ['name' => 'network', '<s>column</s>' => 1];
 	$debug = [];
 

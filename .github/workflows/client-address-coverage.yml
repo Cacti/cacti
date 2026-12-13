@@ -13,6 +13,10 @@ on:
       - 'tests/phpunit-client-address.xml'
       - 'tests/Coverage/ClientAddressCoverageTest.php'
       - 'tests/Unit/Security/Misc/GetClientAddrTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+      - '.github/actions/setup-php-composer/**'
   pull_request:
     branches: [develop]
     paths:
@@ -25,6 +29,10 @@ on:
       - 'tests/phpunit-client-address.xml'
       - 'tests/Coverage/ClientAddressCoverageTest.php'
       - 'tests/Unit/Security/Misc/GetClientAddrTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+      - '.github/actions/setup-php-composer/**'
   workflow_dispatch:
 
 permissions:

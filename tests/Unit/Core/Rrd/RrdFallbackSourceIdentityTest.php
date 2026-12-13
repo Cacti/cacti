@@ -1,11 +1,11 @@
 <?php
 // Copyright (C) 2026 The Cacti Group. GPL-2.0-or-later.
 
-beforeAll(function () {
+beforeAll(function (): void {
 	require_once dirname(__DIR__, 4) . '/lib/rrd.php';
 });
 
-test('CF fallback keeps CURRENT_DATA_SOURCE on the same data source', function ($preferred, $available) {
+test('CF fallback keeps CURRENT_DATA_SOURCE on the same data source', function ($preferred, $available): void {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/rrd.php');
 	$start  = strpos($source, '// Restore the $cf_reference');
 	$end    = strpos($source, '// +++++++++++++++++++++++ GRAPH ITEMS: CDEF START', $start);
@@ -34,7 +34,7 @@ test('CF fallback keeps CURRENT_DATA_SOURCE on the same data source', function (
 	expect($cdef_string)->toBe(generate_graph_def_name(9) . ',2,*');
 })->with([[3, 1], [1, 3], [1, 2], [1, 4], [3, 3]]);
 
-test('compiled production fallback and substitution retain the selected source', function () {
+test('compiled production fallback and substitution retain the selected source', function (): void {
 	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/FallbackSourceIdentity.php';
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixture), $output, $status);
 	expect($status)->toBe(0);
