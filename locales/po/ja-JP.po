@@ -16008,6 +16008,11 @@ msgstr "XMLファイルの書き込み中にエラーが発生しました: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "エラー： RRDファイル%sは書き込み可能ではありません"
 
