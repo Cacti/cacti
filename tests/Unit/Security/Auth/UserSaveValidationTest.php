@@ -1,0 +1,91 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * A user or group save that raises a validation error must not be stored.
+ * tests/fixtures/Core/UserSaveValidationProbe.php runs the unchanged save
+ * functions in their own process against fixture rows.
+ */
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+function user_save_probe(array $request, array $scenario = array()) : array {
+	$scenario += array('page' => 'user', 'function' => 'form_save');
+
+	$scenario['request'] = $request + ($scenario['page'] == 'user' ? array(
+		'save_component_user' => '1',
+		'id'                  => '0',
+		'realm'               => '0',
+		'username'            => 'newuser',
+		'password'            => 'Passw0rd!',
+		'password_confirm'    => 'Passw0rd!',
+		'enabled'             => 'on',
+		'password_change'     => 'on',
+		'login_opts'          => '1',
+	) : array(
+		'save_component_group' => '1',
+		'id'                   => '0',
+		'name'                 => 'newgroup',
+		'login_opts'           => '1',
+	));
+
+	$scenario['users'] = $scenario['users'] ?? array(
+		array('id' => 3, 'username' => 'taken', 'realm' => 0, 'password' => 'hash:Old-Passw0rd', 'password_history' => '-1', 'enabled' => 'on', 'locked' => ''),
+	);
+
+	return cacti_test_isolated_probe(dirname(__DIR__, 4) . '/tests/fixtures/Core/UserSaveValidationProbe.php', array(json_encode($scenario)));
+}
+
+test('a valid new user is saved', function () {
+	$result = user_save_probe(array());
+
+	expect($result['saved']['row']['username'])->toBe('newuser')
+		->and($result['saved']['row']['password'])->toBe('hash:Passw0rd!')
+		->and($result['errors'])->toBe(array());
+});
+
+test('a user with a username already in use is not saved', function () {
+	$result = user_save_probe(array('username' => 'taken'));
+
+	expect($result['saved'])->toBeNull()
+		->and($result['errors'])->toBe(array('username'))
+		->and($result['messages'])->toBe(array(12));
+});
+
+test('a user whose passwords do not match is not saved', function () {
+	$result = user_save_probe(array('password_confirm' => 'Passw0rd?'));
+
+	expect($result['saved'])->toBeNull()
+		->and($result['errors'])->toBe(array('password_confirm'));
+});
+
+test('a user forced to change a password they may not change is not saved', function () {
+	$result = user_save_probe(array('must_change_password' => 'on', 'password_change' => ''));
+
+	expect($result['saved'])->toBeNull()
+		->and($result['errors'])->toBe(array('must_change_password'))
+		->and($result['messages'])->toBe(array('password_change'));
+});
+
+test('a group with a name already in use is not saved', function () {
+	$scenario = array('page' => 'group', 'groups' => array(array('id' => 2, 'name' => 'taken')));
+
+	$taken = user_save_probe(array('name' => 'taken'), $scenario);
+	$fresh = user_save_probe(array(), $scenario);
+
+	expect($taken['saved'])->toBeNull()
+		->and($taken['errors'])->toBe(array('name'))
+		->and($taken['messages'])->toBe(array('Group name already in use.'))
+		->and($fresh['saved']['row']['name'])->toBe('newgroup');
+});

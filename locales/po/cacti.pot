@@ -20249,3 +20249,7 @@ msgstr ""
 #: data_sources.php:1903
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr ""
+
+#: user_group_admin.php
+msgid "Group name already in use."
+msgstr ""

@@ -599,6 +599,7 @@ function form_save() {
 		/* check duplicate username */
 		if (cacti_sizeof(db_fetch_row_prepared('SELECT * FROM user_auth WHERE realm = ? AND username = ? AND id != ?', array(get_nfilter_request_var('realm'), get_nfilter_request_var('username'), get_nfilter_request_var('id'))))) {
 			raise_message(12);
+			$_SESSION['sess_error_fields']['username'] = 'username';
 		}
 
 		/* check for guest or template user */
@@ -608,10 +609,12 @@ function form_save() {
 		/* check to make sure the passwords match; if not error */
 		if (get_nfilter_request_var('password') != get_nfilter_request_var('password_confirm')) {
 			raise_message(4);
+			$_SESSION['sess_error_fields']['password_confirm'] = 'password_confirm';
 		}
 
 		if (get_nfilter_request_var('must_change_password') == 'on' && get_nfilter_request_var('password_change') != 'on') {
 			raise_message('password_change');
+			$_SESSION['sess_error_fields']['must_change_password'] = 'must_change_password';
 		}
 
 		$save['id']                   = get_nfilter_request_var('id');

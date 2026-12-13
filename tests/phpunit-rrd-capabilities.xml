@@ -74,6 +74,7 @@
             <file>Unit/TreeStructureIntegrityTest.php</file>
             <file>Unit/Database/BindSqlValuesStatementTest.php</file>
             <file>Unit/Core/Ipv6HelpersTest.php</file>
+            <file>Unit/Security/Auth/UserSaveValidationTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

@@ -616,7 +616,8 @@ function form_save() {
 
 		/* check duplicate group */
 		if (cacti_sizeof(db_fetch_row_prepared('SELECT * FROM user_auth_group WHERE name = ? AND id != ?', array(get_nfilter_request_var('name'), get_nfilter_request_var('id'))))) {
-			raise_message(12);
+			raise_message('group_exists', __('Group name already in use.'), MESSAGE_LEVEL_ERROR);
+			$_SESSION['sess_error_fields']['name'] = 'name';
 		}
 
 		$save['id']             = get_nfilter_request_var('id');
