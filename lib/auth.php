@@ -1233,7 +1233,7 @@ function is_realm_allowed($realm, $check_user = false) {
 						WHERE id = ?',
 						array($_SESSION['sess_user_id']));
 
-					if ($enabled == '' && get_guest_account() !== $_SESSION['sess_user_id']) {
+					if (($enabled == '' && get_guest_account() !== $_SESSION['sess_user_id']) || auth_session_revoked($_SESSION['sess_user_id'])) {
 						db_execute_prepared('DELETE FROM user_auth_cache
 							WHERE user_id = ?',
 							array($_SESSION['sess_user_id']));
@@ -4917,6 +4917,24 @@ function is_user_perms_valid($user_id) {
 }
 
 /**
+ * Checks whether the user chose Logout Everywhere after the current session
+ * signed in. Used as part of Cacti's lib functionality.
+ *
+ * @param int $user_id The id of the current user.
+ *
+ * @return bool True if the session must end, otherwise false.
+ */
+function auth_session_revoked($user_id) {
+	$revoked = db_fetch_cell_prepared('SELECT value
+		FROM settings_user
+		WHERE user_id = ?
+		AND name = ?',
+		array($user_id, 'logout_everywhere'));
+
+	return intval($revoked) > intval($_SESSION['sess_auth_time'] ?? 0);
+}
+
+/**
  * Build a bcrypt hash that no password verifies against, at the cost that
  * password_hash(PASSWORD_DEFAULT) uses on this PHP, so verifying an unknown
  * user does the same work as verifying a hash stored at that cost. A hash
@@ -5430,6 +5448,9 @@ function cacti_auth_transition($user_id, $reason = 'login') {
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		session_regenerate_id(true);
 	}
+
+	/* compared with the time of a later Logout Everywhere */
+	$_SESSION['sess_auth_time'] = (int) (microtime(true) * 1000000);
 
 	/* invalidate cached permissions so fresh checks occur */
 	kill_session_var('sess_user_realms');
