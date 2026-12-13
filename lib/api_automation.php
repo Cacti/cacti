@@ -939,7 +939,7 @@ function display_new_graphs(array $rule, string $url) : void {
 
 		print $nav;
 
-		html_start_box(__('Matching Indexes [ %s ]&nbsp;', htmle($name)) . display_tooltip(__('A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule.')), '100%', false, 3, 'center', '');
+		html_start_box(__('Matching Indexes [ %s ]&nbsp;', htmle($name)) . display_tooltip(__('Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule.')), '100%', false, 3, 'center', '');
 
 		/**
 		 * print the Data Query table's header
