@@ -16,7 +16,7 @@ class BoostNativeHandoffPDO extends FakeMySQLPDO {
 	}
 }
 
-test('Boost drains an empty archive without creating an RRD or leaving a temporary table', function () {
+test('Boost drains an empty archive without creating an RRD or leaving a temporary table', function (): void {
 	$keys  = ['database_sessions', 'config', '_SESSION', 'boost_stats_log', 'archive_table', 'get_memory'];
 	$saved = [];
 

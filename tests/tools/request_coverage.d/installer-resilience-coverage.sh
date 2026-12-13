@@ -1,0 +1,2 @@
+# dispatch: lib/installer.php lib/Installer/Probe.php cli/install_cacti.php cli/upgrade_database.php install/functions.php install/preflight.php install/report.php install/background.php install/install.php install/step_json.php
+run_probe tests/e2e/installer-resilience-coverage.sh '^(lib/(installer\.php|Installer/)|cli/(install_cacti|upgrade_database)\.php|install/(functions|preflight|report|background|install|step_json)\.php|tests/e2e/installer)' 18278
