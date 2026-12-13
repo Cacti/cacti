@@ -353,7 +353,6 @@ label {
 
 .graphDrillDown {
 	vertical-align: top;
-	align-self: left;
 	z-index: 4;
 	padding: 3px;
 	height: 100%;
@@ -2610,7 +2609,6 @@ ul.pagination li a {
 }
 
 ul.pagination li span {
-	color: show;
 	float: left;
 	padding: 0px 0px;
 	text-decoration: none;
@@ -3676,7 +3674,7 @@ div#gtabs {
 
 .infoBar .user::before {
 	content: '\f007';
-	font-family: 'Font Awesome 5 Free';
+	font-family: 'Font Awesome 5 Free', sans-serif;
 	font-weight: 900;
 	font-size: 10px;
 	width: 22px;

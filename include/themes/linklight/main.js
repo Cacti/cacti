@@ -300,9 +300,9 @@ function linklightAvailabilityRings() {
 				return;
 			}
 
-			var value = parseFloat(cell.text());
+			var value = Number.parseFloat(cell.text());
 
-			if (isNaN(value)) {
+			if (Number.isNaN(value)) {
 				return;
 			}
 
@@ -333,7 +333,7 @@ function linklightPathPoints(d) {
 	var m;
 
 	while ((m = re.exec(d)) !== null) {
-		points.push([parseFloat(m[1]), parseFloat(m[2])]);
+		points.push([Number.parseFloat(m[1]), Number.parseFloat(m[2])]);
 	}
 
 	return points;
@@ -369,7 +369,7 @@ function linklightAreaTop(points) {
 /* relative luminance of an SVG 'r%, g%, b%' colour */
 function linklightLuma(rgb) {
 	return rgb.split(',').reduce(function(sum, v, i) {
-		v = parseFloat(v) / 100;
+		v = Number.parseFloat(v) / 100;
 		v = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
 
 		return sum + v * [0.2126, 0.7152, 0.0722][i];
@@ -380,7 +380,7 @@ function linklightLuma(rgb) {
  * greys are left alone so shaded bands (smoke pings) keep their order */
 function linklightLift(rgb, floor) {
 	var c = rgb.split(',').map(function(v) {
-		return parseFloat(v) / 100;
+		return Number.parseFloat(v) / 100;
 	});
 
 	if (Math.max.apply(null, c) - Math.min.apply(null, c) < 0.2 || linklightLuma(rgb) >= floor) {
@@ -536,7 +536,7 @@ function linklightGraphRestyle(svg, box) {
 	}).each(function() {
 		var path = $(this);
 		var stroke = path.attr('stroke');
-		var width = parseFloat(path.attr('stroke-width')) || 0;
+		var width = Number.parseFloat(path.attr('stroke-width')) || 0;
 
 		if (!stroke || stroke === 'none' || width <= 0) {
 			return;
@@ -559,8 +559,8 @@ function linklightGraphRestyle(svg, box) {
 	}).each(function() {
 		var area = $(this);
 		var fill = area.attr('fill');
-		var given = parseFloat(area.attr('fill-opacity'));
-		var opacity = Math.min(isNaN(given) ? 1 : given, 0.4);
+		var given = Number.parseFloat(area.attr('fill-opacity'));
+		var opacity = Math.min(Number.isNaN(given) ? 1 : given, 0.4);
 		var key = fill + ' ' + opacity;
 
 		if (!fades[key]) {
@@ -584,7 +584,7 @@ function linklightGraphRestyle(svg, box) {
 		key.replaceWith(linklightSvgNode(doc, 'circle', { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, r: (b.x1 - b.x0) / 2, fill: key.attr('fill') }));
 	});
 
-	linklightGraphLayout(doc, box, parseFloat(root.attr('width')) || 0);
+	linklightGraphLayout(doc, box, Number.parseFloat(root.attr('width')) || 0);
 
 	return new XMLSerializer().serializeToString(doc);
 }
@@ -615,13 +615,14 @@ function linklightGraphLayout(doc, box, width) {
 	root.find('defs g[id]').each(function() {
 		var xs = [];
 		var ys = [];
-		var re = /(-?[\d.]+) (-?[\d.]+)/g;
+		// anchored to a token start so a stray non-match stays linear (cairo writes 'M x y L x y')
+		var re = /(?:^|\s)(-?[\d.]+) (-?[\d.]+)/g;
 		var d = $(this).children('path').attr('d') || '';
 		var m;
 
 		while ((m = re.exec(d)) !== null) {
-			xs.push(parseFloat(m[1]));
-			ys.push(parseFloat(m[2]));
+			xs.push(Number.parseFloat(m[1]));
+			ys.push(Number.parseFloat(m[2]));
 		}
 
 		glyphs[$(this).attr('id')] = xs.length ? { l: Math.min.apply(null, xs), r: Math.max.apply(null, xs), t: Math.min.apply(null, ys), b: Math.max.apply(null, ys) } : null;
@@ -634,9 +635,9 @@ function linklightGraphLayout(doc, box, width) {
 		var shown = group.children('use').map(function() {
 			var use = $(this);
 			var glyph = glyphs[(use.attr('xlink:href') || '').slice(1)];
-			var x = parseFloat(use.attr('x'));
+			var x = Number.parseFloat(use.attr('x'));
 
-			var y = parseFloat(use.attr('y'));
+			var y = Number.parseFloat(use.attr('y'));
 
 			return glyph ? { l: x + glyph.l, r: x + glyph.r, t: y + glyph.t, b: y + glyph.b, y: y } : null;
 		}).get();
@@ -654,7 +655,7 @@ function linklightGraphLayout(doc, box, width) {
 			inkBottom: Math.max.apply(null, shown.map(function(u) { return u.b; })),
 			baseline: shown[0].y,
 			vertical: shown.some(function(u) { return u.y !== shown[0].y; }),
-			faint: parseFloat(group.attr('fill-opacity')) < 1
+			faint: Number.parseFloat(group.attr('fill-opacity')) < 1
 		});
 	});
 
@@ -707,9 +708,9 @@ function linklightGraphLayout(doc, box, width) {
 
 			root.find('circle').each(function() {
 				var dot = $(this);
-				var cy = parseFloat(dot.attr('cy'));
+				var cy = Number.parseFloat(dot.attr('cy'));
 
-				if (cy - parseFloat(dot.attr('r')) > date.baseline) {
+				if (cy - Number.parseFloat(dot.attr('r')) > date.baseline) {
 					dot.attr('cy', cy - lift);
 				}
 			});
@@ -729,8 +730,8 @@ function linklightGraphLayout(doc, box, width) {
 	root.find('circle').each(function() {
 		var dot = $(this);
 
-		if (parseFloat(dot.attr('cy')) > box.y1) {
-			edges.push(parseFloat(dot.attr('cx')) - parseFloat(dot.attr('r')));
+		if (Number.parseFloat(dot.attr('cy')) > box.y1) {
+			edges.push(Number.parseFloat(dot.attr('cx')) - Number.parseFloat(dot.attr('r')));
 		}
 	});
 
@@ -794,14 +795,14 @@ var linklightCrossNext = null;
 
 function linklightGraphGeometry(img) {
 	var $img = $(img);
-	var scale = $img.width() / parseFloat($img.attr('image_width'));
+	var scale = $img.width() / Number.parseFloat($img.attr('image_width'));
 	var geometry = {
-		start: parseFloat($img.attr('graph_start')),
-		end: parseFloat($img.attr('graph_end')),
-		left: parseFloat($img.attr('canvas_left')) * scale,
-		top: parseFloat($img.attr('canvas_top')) * scale,
-		width: parseFloat($img.attr('canvas_width')) * scale,
-		height: parseFloat($img.attr('canvas_height')) * scale
+		start: Number.parseFloat($img.attr('graph_start')),
+		end: Number.parseFloat($img.attr('graph_end')),
+		left: Number.parseFloat($img.attr('canvas_left')) * scale,
+		top: Number.parseFloat($img.attr('canvas_top')) * scale,
+		width: Number.parseFloat($img.attr('canvas_width')) * scale,
+		height: Number.parseFloat($img.attr('canvas_height')) * scale
 	};
 
 	return (geometry.end > geometry.start && geometry.width > 0 && geometry.height > 0) ? geometry : null;
@@ -1044,7 +1045,7 @@ function linklightJumpFetch(field, query, term) {
 		var items = [];
 
 		rows = (Array.isArray(rows) ? rows : []).filter(function(row) {
-			return row && parseInt(row.id, 10) > 0 && (term === query || linklightJumpNorm(decodeHtmlEntities(String(row.label))).indexOf(wanted) >= 0);
+			return row && Number.parseInt(row.id, 10) > 0 && (term === query || linklightJumpNorm(decodeHtmlEntities(String(row.label))).indexOf(wanted) >= 0);
 		});
 
 		if (!rows.length && term.length > 3 && query.length - term.length < 6) {
@@ -1053,7 +1054,7 @@ function linklightJumpFetch(field, query, term) {
 		}
 
 		rows.slice(0, 6).forEach(function(row) {
-			var id = parseInt(row.id, 10);
+			var id = Number.parseInt(row.id, 10);
 			var label = decodeHtmlEntities(String(row.label));
 
 			if (editPage) {
