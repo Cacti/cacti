@@ -1907,8 +1907,14 @@ th.sortable {
 
 .tableHeader th div {
 	display: block;
-	padding-right: 8px;
+	padding-right: 0px;
 	font-size: 11px;
+}
+
+/* Only the header's own wrapper gets the gap; sortable headers nest
+   .textSubHeaderDark in .sortinfo, and padding both added 16px per column. */
+.tableHeader th > div {
+	padding-right: 8px;
 }
 
 .tableHeaderColumnSelected {
@@ -3692,4 +3698,17 @@ text.bb-chart-arcs-gauge-title {
 	--cacti-dd-panel-bg: rgba(17,22,29,0.94);
 	--cacti-dd-border: rgba(230,237,243,0.16);
 	--cacti-dd-accent: #1f9f6e;
+}
+
+/* Automation Matching Indexes marks indexes that have no graph yet with an
+   inline style="color: blue", which is unreadable on the dark rows. */
+.cactiTable td > span[style*="color: blue"],
+.cactiTable td > span[style*="color:blue"] {
+	color: var(--dp-link) !important;
+}
+
+/* Without a format file the report preview paints the e-mail's light #F9F9F9
+   inline background, so it needs dark text rather than the theme's light text. */
+.report_table[style*="#F9F9F9" i] {
+	color: #1b1f23;
 }
