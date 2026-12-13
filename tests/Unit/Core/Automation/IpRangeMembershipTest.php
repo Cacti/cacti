@@ -117,3 +117,16 @@ test('the ranges filter keeps valid entries and drops malformed ones', function 
 	expect(cacti_ip_ranges_filter([' 10.0.0.1 ', '', '10.0.0.0/2x', '192.168.0.0/16', 'host.local', '::1'], 'a test list'))
 		->toBe(['10.0.0.1', '192.168.0.0/16', '::1']);
 });
+
+test('a compiled range list answers like cacti_ip_in_ranges', function () : void {
+	$ranges = [' 192.0.2.1 ', '', '10.0.0.0/8', '2001:db8::/32', '::1', 'router.example', '192.0.2.0/'];
+	$list   = cacti_ip_ranges_compile($ranges);
+
+	foreach (['192.0.2.1', '192.0.2.2', '10.9.9.9', '11.0.0.1', '2001:db8::5', '2001:db9::5', '0:0:0:0:0:0:0:1', '::ffff:10.0.0.1', 'router.example', 'other.example', '192.0.2.0/', ''] as $ip) {
+		expect(cacti_ip_in_compiled($ip, $list))->toBe(cacti_ip_in_ranges($ip, $ranges), $ip);
+	}
+});
+
+test('a compiled empty range list matches nothing', function () : void {
+	expect(cacti_ip_in_compiled('192.0.2.1', cacti_ip_ranges_compile([])))->toBeFalse();
+});

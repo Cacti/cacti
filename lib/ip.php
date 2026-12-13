@@ -245,6 +245,74 @@ function cacti_ip_in_ranges(string $ip, array $ranges) : bool {
 }
 
 /**
+ * cacti_ip_ranges_compile - prepares an admin-entered range list for repeated matching
+ *
+ * A discovery sweep tests every candidate address against the same list, which
+ * can hold a thousand entries.  Parsing each entry per address makes that
+ * quadratic, so single addresses are keyed by their packed form and only
+ * wider blocks are walked.  Entries are trimmed and empty entries skipped; an
+ * entry that is not an address or block is kept as a literal value, as
+ * cacti_ip_in_ranges() does.
+ *
+ * @param array $ranges The range entries
+ *
+ * @return array{exact: array<string, true>, blocks: list<array{0: string, 1: int}>, literals: array<string, true>}
+ */
+function cacti_ip_ranges_compile(array $ranges) : array {
+	$compiled = ['exact' => [], 'blocks' => [], 'literals' => []];
+
+	foreach ($ranges as $range) {
+		$range = trim((string) $range);
+
+		if ($range === '') {
+			continue;
+		}
+
+		$block = cacti_ip_cidr_parse($range);
+
+		if ($block === null) {
+			$compiled['literals'][$range] = true;
+		} elseif ($block[1] === strlen($block[0]) * 8) {
+			$compiled['exact'][$block[0]] = true;
+		} else {
+			$compiled['blocks'][] = $block;
+		}
+	}
+
+	return $compiled;
+}
+
+/**
+ * cacti_ip_in_compiled - cacti_ip_in_ranges() against a list from cacti_ip_ranges_compile()
+ *
+ * @param string $ip       The address (or literal value) to test
+ * @param array  $compiled The result of cacti_ip_ranges_compile()
+ *
+ * @return bool True when $ip matches any entry of the compiled list
+ */
+function cacti_ip_in_compiled(string $ip, array $compiled) : bool {
+	if ($ip === '') {
+		return false;
+	}
+
+	$packed = cacti_ip_pack($ip);
+
+	if ($packed !== null) {
+		if (isset($compiled['exact'][$packed])) {
+			return true;
+		}
+
+		foreach ($compiled['blocks'] as $block) {
+			if (cacti_ip_cidr_contains($packed, $block)) {
+				return true;
+			}
+		}
+	}
+
+	return isset($compiled['literals'][$ip]);
+}
+
+/**
  * cacti_ip_ranges_filter - drops and logs entries that are not an IP or CIDR
  *
  * Admin-entered lists such as automation_networks.ignore_ips are free text.

@@ -24,7 +24,7 @@
 
 use Symfony\Component\Validator\Constraints as Assert;
 
-/* automation_primeIPAddressTable() filters the ignore list with the CIDR helpers. */
+// automation_primeIPAddressTable() filters the ignore list with the CIDR helpers.
 require_once __DIR__ . '/ip.php';
 
 /**
@@ -4202,6 +4202,7 @@ function automation_primeIPAddressTable(int $network_id) : bool {
 	} else {
 		$ignore_ips = [];
 	}
+	$ignore_ips = cacti_ip_ranges_compile($ignore_ips);
 
 	foreach ($subNets as $subNet) {
 		$total += (int) automation_calculate_total_ips($subNet);
@@ -4230,7 +4231,7 @@ function automation_primeIPAddressTable(int $network_id) : bool {
 			continue;
 		}
 
-		if ($start != '' && !cacti_ip_in_ranges($start, $ignore_ips)) {
+		if ($start != '' && !cacti_ip_in_compiled($start, $ignore_ips)) {
 			$sql[] = $start;
 			$queued++;
 		}
@@ -4243,7 +4244,7 @@ function automation_primeIPAddressTable(int $network_id) : bool {
 			 * be skipped rather than retried or the walk never terminates. */
 			$count++;
 
-			if ($ip != '' && !cacti_ip_in_ranges($ip, $ignore_ips)) {
+			if ($ip != '' && !cacti_ip_in_compiled($ip, $ignore_ips)) {
 				$sql[] = $ip;
 				$queued++;
 			}
