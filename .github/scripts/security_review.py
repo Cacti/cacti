@@ -10,11 +10,13 @@ PR issue comment via the GitHub REST API.
 
 Exits 1 when the review recommends blocking the PR so the workflow step
 fails and gates the merge, or when the API answered without a usable
-review. A truncated or undecided review is posted as REVIEW REQUIRED.
+review. A truncated or undecided review, or one whose input was cut short or
+hid a source file as binary, is posted as REVIEW REQUIRED.
 Infrastructure failures exit 0 so they do not block PRs, but leave a
 warning and a step summary saying the review did not run.
 """
 
+import json
 import os
 from pathlib import Path
 import re
@@ -40,6 +42,7 @@ PROMPT_FILE = os.environ.get("SECURITY_PROMPT_FILE", ".github/prompts/security-r
 DIFF_FILE = os.environ.get("PR_DIFF_FILE", str(REVIEW_DIR / "pr.diff"))
 GREP_FILE = os.environ.get("GREP_HITS_FILE", str(REVIEW_DIR / "grep_hits.txt"))
 HOTSPOT_FILE = os.environ.get("HOTSPOT_FILE", str(REVIEW_DIR / "hotspot_contents.txt"))
+STATUS_FILE = os.environ.get("COLLECTION_STATUS_FILE", str(REVIEW_DIR / "collection.json"))
 
 MODEL = ai_review.model_from_env("SECURITY_REVIEW_MODEL")
 # Large enough that a full review fits; a reply cut off at this limit is
@@ -48,6 +51,8 @@ MAX_TOKENS = 16_000
 MAX_DIFF = 40_000
 MAX_GREP = 20_000
 MAX_HOTSPOT = 20_000
+# GitHub rejects comments over 65,536 characters.
+MAX_COMMENT = 60_000
 
 
 # ---------------------------------------------------------------------------
@@ -58,6 +63,61 @@ MAX_HOTSPOT = 20_000
 EmptyReviewError = ai_review.EmptyReplyError
 read_truncated = ai_review.read_truncated
 fence = ai_review.fence
+
+
+def read_limited(path: str, max_bytes: int) -> "tuple[str, int]":
+    """Return up to max_bytes of a file and how many bytes were left out.
+
+    A missing file counts as entirely unread, so the review cannot pass on it.
+    """
+    try:
+        data = Path(path).read_bytes()
+    except FileNotFoundError:
+        return "(not available)", -1
+    text = data[:max_bytes].decode("utf-8", errors="replace")
+    if len(data) > max_bytes:
+        text += "\n[... truncated ...]"
+    return text, max(len(data) - max_bytes, 0)
+
+
+def input_gaps(status_file: str, omitted: "dict[str, int]") -> "list[str]":
+    """Describe every part of the pull request the model did not see.
+
+    omitted maps an input name to the bytes read_limited left out of it (-1
+    when the file was missing). The collector's status file adds what it cut
+    before writing those files, and any source file git saw as binary.
+    """
+    gaps = []
+    for name, count in omitted.items():
+        if count < 0:
+            gaps.append(f"the {name} input is missing")
+        elif count:
+            gaps.append(f"{count} bytes of the {name} not reviewed")
+    try:
+        status = json.loads(Path(status_file).read_text(encoding="utf-8"))
+        collector_omitted = int(status.get("omitted_bytes", 0))
+        unscanned = int(status.get("unscanned_files", 0))
+        listed = {}
+        for key in ("binary_sources", "hidden_paths", "suspicious_assets", "archives"):
+            value = status.get(key, [])
+            if not isinstance(value, list):
+                raise TypeError(f"{key} is not a list")
+            listed[key] = len(value)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return [*gaps, "the collector's status file is missing or unreadable"]
+    if collector_omitted:
+        gaps.append(f"{collector_omitted} bytes of the diff over the collection limit not reviewed")
+    if unscanned:
+        gaps.append(f"{unscanned} changed PHP files not pattern-scanned")
+    # Counts only: file names come from the pull request and are not posted.
+    messages = {
+        "binary_sources": "source files git treats as binary",
+        "hidden_paths": "changed paths missing from the diff",
+        "suspicious_assets": "image, font or archive files with a PHP open tag or too large to scan",
+        "archives": "archives changed, whose contents are not reviewed",
+    }
+    gaps += [f"{listed[key]} {text}" for key, text in messages.items() if listed[key]]
+    return gaps
 
 
 def report_skipped(reason: str) -> None:
@@ -135,23 +195,28 @@ def final_decision(review: str) -> "str | None":
     return None
 
 
-def review_decision(review: str, stop_reason: "str | None") -> "tuple[str, str | None]":
+def review_decision(
+    review: str, stop_reason: "str | None", gaps: "list[str] | None" = None
+) -> "tuple[str, str | None]":
     """Return the decision to act on and, when incomplete, why.
 
-    A reply cut off at max_tokens may have lost findings, and a reply without
-    a decision line cannot be trusted either way, so both become REVIEW
-    REQUIRED with a visible note.
+    A review of input that was cut short or hidden (gaps) did not see the
+    whole change, a reply cut off at max_tokens may have lost findings, and a
+    reply without a decision line cannot be trusted either way. Each becomes
+    REVIEW REQUIRED with a visible note; a block stands, since the decision
+    line comes first and survives any cut-off.
     """
     decision = final_decision(review)
+    reasons = []
+    if gaps:
+        reasons.append("input incomplete: " + "; ".join(gaps))
     if stop_reason == "max_tokens":
-        # The decision comes first, so it survives the cut-off. A block
-        # stands; anything weaker may have lost findings after the limit.
-        if decision == DECISION_BLOCK:
-            return decision, "the reply reached the output token limit and may be cut off"
-        return DECISION_REVIEW, "the reply reached the output token limit and may be cut off"
-    if decision is None:
-        return DECISION_REVIEW, "the reply did not include a recognizable decision line"
-    return decision, None
+        reasons.append("the reply reached the output token limit and may be cut off")
+    elif decision is None:
+        reasons.append("the reply did not include a recognizable decision line")
+    if not reasons:
+        return decision or DECISION_REVIEW, None
+    return (DECISION_BLOCK if decision == DECISION_BLOCK else DECISION_REVIEW), "; ".join(reasons)
 
 
 # Lines the prompt no longer asks for and that must not be published.
@@ -166,16 +231,40 @@ def _is_exploit_line(line: str) -> bool:
     return _EXPLOIT_LINE.match(flat) is not None
 
 
+def _without_decision_line(lines: "list[str]") -> "list[str]":
+    """Drop the leading DECISION line; the comment states the decision itself."""
+    for index, raw in enumerate(lines):
+        stripped = raw.strip()
+        if (
+            not stripped
+            or stripped.startswith("```")
+            or (stripped.startswith("#") and "DECISION" not in stripped.upper())
+        ):
+            continue
+        if _marker(stripped.lstrip("-*> ")).startswith("DECISION"):
+            return lines[:index] + lines[index + 1 :]
+        break
+    return lines
+
+
 def build_comment(review: str, decision: str, incomplete: "str | None") -> str:
-    """Build the PR comment from the review, dropping exploit-path lines."""
+    """Build the PR comment: the parsed decision, then the review as literal text.
+
+    The diff can steer the model, so none of its words render as Markdown:
+    no links, images, HTML, mentions or issue references reach the comment
+    live. Exploit-path lines are dropped as well.
+    """
     kept = [line for line in review.splitlines() if not _is_exploit_line(line)]
-    parts = ["## Security Review", ""]
+    body = ai_review.truncate("\n".join(_without_decision_line(kept)).strip(), MAX_COMMENT) or "(no details given)"
+    # Only these lines are Markdown: decision is one of DECISIONS, and
+    # incomplete is built here from counts and fixed text, never model text.
+    parts = ["## Security Review", "", f"**DECISION: {decision}**", ""]
     if incomplete:
         parts += [
             f"**Review incomplete:** {incomplete}. Treat this as `{decision}`.",
             "",
         ]
-    parts += kept
+    parts.append(ai_review.literal_block(body))
     workflow = ".github/workflows/security-review.yml"
     if GITHUB_REPO:
         link = f"https://github.com/{GITHUB_REPO}/blob/develop/{workflow}"
@@ -208,9 +297,12 @@ def main() -> None:
         report_skipped(f"prompt file {PROMPT_FILE} not found")
         sys.exit(0)  # infrastructure failure; do not block PR
 
-    diff = read_truncated(DIFF_FILE, MAX_DIFF)
-    grep_out = read_truncated(GREP_FILE, MAX_GREP)
+    diff, diff_omitted = read_limited(DIFF_FILE, MAX_DIFF)
+    grep_out, grep_omitted = read_limited(GREP_FILE, MAX_GREP)
+    # Hotspots are trusted base excerpts, not part of the change; cutting
+    # them short does not hide anything the pull request adds.
     hotspots = read_truncated(HOTSPOT_FILE, MAX_HOTSPOT)
+    gaps = input_gaps(STATUS_FILE, {"diff": diff_omitted, "grep hits": grep_omitted})
 
     try:
         review, stop_reason = call_claude(system_prompt, build_user_message(diff, grep_out, hotspots))
@@ -228,7 +320,7 @@ def main() -> None:
         report_skipped(str(exc))
         sys.exit(0)
 
-    decision, incomplete = review_decision(review, stop_reason)
+    decision, incomplete = review_decision(review, stop_reason, gaps)
     if incomplete:
         print(f"::warning::Security review incomplete: {incomplete}; treating it as {decision}.", file=sys.stderr)
 

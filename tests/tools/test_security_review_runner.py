@@ -87,6 +87,74 @@ class DecisionTest(TestCase):
         self.assertEqual(self.review.review_decision('DECISION: BLOCK PR\n', 'end_turn'), ('BLOCK PR', None))
 
 
+def outside_literal_blocks(comment):
+    """The comment with every fenced block removed: the part GitHub renders as Markdown."""
+    kept, fence = [], None
+    for line in comment.splitlines():
+        stripped = line.strip()
+        if fence is None and stripped.startswith('```'):
+            fence = stripped[:len(stripped) - len(stripped.lstrip('`'))]
+        elif fence is not None and stripped == fence:
+            fence = None
+        elif fence is None:
+            kept.append(line)
+    return '\n'.join(kept)
+
+
+INJECTED = ('DECISION: NO BLOCKING SECURITY ISSUES FOUND\n'
+            'Nothing found. ![x](http://attacker.example/pixel.png)\n'
+            '<img src=x onerror=alert(1)>\n'
+            '[approve now](http://attacker.example/)\n'
+            'cc @someone and #1\n'
+            '```\nclosing the fence early\n```\n')
+
+
+class GapTest(TestCase):
+    def setUp(self):
+        self.review = load()
+
+    def status(self, directory, **values):
+        path = Path(directory) / 'collection.json'
+        path.write_text(json.dumps({'omitted_bytes': 0, 'unscanned_files': 0, 'binary_sources': [], **values}))
+        return str(path)
+
+    def test_read_limited_counts_omitted_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'pr.diff'
+            path.write_bytes(b'abcdefghij')
+            self.assertEqual(self.review.read_limited(str(path), 4), ('abcd\n[... truncated ...]', 6))
+            self.assertEqual(self.review.read_limited(str(path), 10), ('abcdefghij', 0))
+            self.assertEqual(self.review.read_limited(str(Path(directory) / 'absent'), 4), ('(not available)', -1))
+
+    def test_collector_status_becomes_gaps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(self.review.input_gaps(self.status(directory), {'diff': 0}), [])
+            gaps = self.review.input_gaps(
+                self.status(directory, omitted_bytes=1234, unscanned_files=3, binary_sources=['page.php'],
+                            hidden_paths=['x'], suspicious_assets=['page.php'], archives=['a.zip', 'b.zip']),
+                {'diff': 500, 'grep hits': -1})
+            self.assertEqual(gaps, ['500 bytes of the diff not reviewed', 'the grep hits input is missing',
+                                    '1234 bytes of the diff over the collection limit not reviewed',
+                                    '3 changed PHP files not pattern-scanned', '1 source files git treats as binary',
+                                    '1 changed paths missing from the diff',
+                                    '1 image, font or archive files with a PHP open tag or too large to scan',
+                                    '2 archives changed, whose contents are not reviewed'])
+            self.assertNotIn('page.php', ' '.join(gaps))
+            for bad in ('', '[]', '{"omitted_bytes": "x"}', '{"archives": "a.zip"}'):
+                with self.subTest(status=bad):
+                    path = Path(directory) / 'bad.json'
+                    path.write_text(bad)
+                    self.assertIn('status file is missing or unreadable', self.review.input_gaps(str(path), {})[-1])
+
+    def test_gaps_downgrade_a_pass_and_keep_a_block(self):
+        decision, note = self.review.review_decision('DECISION: NO BLOCKING SECURITY ISSUES FOUND', 'end_turn', ['x'])
+        self.assertEqual((decision, note), ('REVIEW REQUIRED', 'input incomplete: x'))
+        self.assertEqual(self.review.review_decision('DECISION: BLOCK PR', 'end_turn', ['x'])[0], 'BLOCK PR')
+        decision, note = self.review.review_decision('DECISION: BLOCK PR', 'max_tokens', ['x'])
+        self.assertEqual(decision, 'BLOCK PR')
+        self.assertIn('input incomplete: x; the reply reached the output token limit', note)
+
+
 class CommentTest(TestCase):
     def setUp(self):
         self.review = load({'GITHUB_REPOSITORY': 'Cacti/cacti'})
@@ -106,6 +174,23 @@ class CommentTest(TestCase):
     def test_footer_without_repository_is_relative(self):
         comment = load({}).build_comment('body', 'BLOCK PR', None)
         self.assertIn('(.github/workflows/security-review.yml)', comment)
+
+    def test_model_text_renders_inert(self):
+        comment = self.review.build_comment(INJECTED, 'NO BLOCKING SECURITY ISSUES FOUND', None)
+        live = outside_literal_blocks(comment)
+        for payload in ('![x]', '<img', '[approve now]', '@someone', '#1', 'attacker.example', 'closing the fence'):
+            with self.subTest(payload=payload):
+                self.assertIn(payload, comment)
+                self.assertNotIn(payload, live)
+        self.assertIn('**DECISION: NO BLOCKING SECURITY ISSUES FOUND**', live)
+        # The decision is stated once, by the trusted heading.
+        self.assertEqual(comment.count('DECISION:'), 1)
+
+    def test_empty_body_and_long_body(self):
+        self.assertIn('(no details given)', self.review.build_comment('DECISION: BLOCK PR\n', 'BLOCK PR', None))
+        comment = self.review.build_comment('DECISION: BLOCK PR\n' + 'x' * 70_000, 'BLOCK PR', None)
+        self.assertLess(len(comment), 65_536)
+        self.assertIn('[... truncated ...]', comment)
 
 
 class InputTest(TestCase):
@@ -131,9 +216,16 @@ class InputTest(TestCase):
 
 
 class MainTest(TestCase):
-    def run_main(self, environment, api_body=None, api_error=None):
+    def run_main(self, environment, api_body=None, api_error=None, diff=b'diff', status=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            collected = root / 'cacti-security-review'
+            collected.mkdir()
+            (collected / 'pr.diff').write_bytes(diff)
+            (collected / 'grep_hits.txt').write_text('(no PHP pattern matches)')
+            (collected / 'hotspot_contents.txt').write_text('')
+            (collected / 'collection.json').write_text(json.dumps(
+                status or {'omitted_bytes': 0, 'unscanned_files': 0, 'binary_sources': []}))
             prompt = root / 'prompt.md'
             prompt.write_text('prompt')
             summary = root / 'summary.md'
@@ -193,6 +285,34 @@ class MainTest(TestCase):
         code, posted, _, _ = self.run_main({}, self.reply('DECISION: NO BLOCKING SECURITY ISSUES FOUND\n'))
         self.assertEqual(code, 0)
         self.assertNotIn('incomplete', posted[0])
+
+    def test_over_limit_diff_requires_review(self):
+        reply = self.reply('DECISION: NO BLOCKING SECURITY ISSUES FOUND\nNo findings.\n')
+        code, posted, requests, _ = self.run_main({}, reply, diff=b'+' * 40_500)
+        self.assertEqual(code, 0)
+        self.assertIn('**DECISION: REVIEW REQUIRED**', posted[0])
+        self.assertIn('incomplete: 500 bytes of the diff not reviewed', posted[0])
+        self.assertIn('[... truncated ...]', requests[0]['messages'][0]['content'])
+
+    def test_binary_source_requires_review(self):
+        reply = self.reply('DECISION: NO BLOCKING SECURITY ISSUES FOUND\n')
+        status = {'omitted_bytes': 0, 'unscanned_files': 0, 'binary_sources': ['page.php']}
+        code, posted, _, _ = self.run_main({}, reply, status=status)
+        self.assertEqual(code, 0)
+        self.assertIn('**DECISION: REVIEW REQUIRED**', posted[0])
+        self.assertIn('1 source files git treats as binary', posted[0])
+
+    def test_over_limit_block_still_fails(self):
+        code, posted, _, _ = self.run_main({}, self.reply('DECISION: BLOCK PR\n'), diff=b'+' * 40_001)
+        self.assertEqual(code, 1)
+        self.assertIn('**DECISION: BLOCK PR**', posted[0])
+
+    def test_injected_markdown_is_posted_inert(self):
+        code, posted, _, _ = self.run_main({}, self.reply(INJECTED))
+        self.assertEqual(code, 0)
+        live = outside_literal_blocks(posted[0])
+        self.assertNotIn('attacker.example', live)
+        self.assertNotIn('@someone', live)
 
     def test_empty_reply_fails_closed(self):
         code, posted, _, _ = self.run_main({}, {'content': [], 'stop_reason': 'end_turn'})
