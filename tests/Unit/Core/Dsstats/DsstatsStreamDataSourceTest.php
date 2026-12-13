@@ -18,7 +18,7 @@
 
 require_once dirname(__DIR__, 3) . '/Helpers/DsstatsTestDatabase.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
 	$this->pdo = dsstats_test_connect();
 
 	$this->pdo->exec('INSERT INTO data_input (id, type_id) VALUES (1, ' . DATA_INPUT_TYPE_SCRIPT . '), (2, ' . DATA_INPUT_TYPE_STREAM . '), (3, ' . DATA_INPUT_TYPE_STREAM_QUERY . ')');
@@ -32,11 +32,11 @@ beforeEach(function () {
 	$this->pdo->exec("INSERT INTO poller_item (local_data_id, rrd_name) VALUES (1, 'value')");
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	dsstats_test_restore();
 });
 
-test('a single worker includes Stream data sources without poller items', function () {
+test('a single worker includes Stream data sources without poller items', function (): void {
 	$ids = array_map(function ($row) {
 		return (int) $row['local_data_id'];
 	}, get_rrdfile_names(1, 1));
@@ -46,7 +46,7 @@ test('a single worker includes Stream data sources without poller items', functi
 	expect($ids)->toBe([1, 2, 3]);
 });
 
-test('the step and data source count come from the data source, not its poller items', function () {
+test('the step and data source count come from the data source, not its poller items', function (): void {
 	// Stream source 2 has a 60 second step, two data sources and no poller items
 	$this->pdo->exec('UPDATE data_template_data SET rrd_step = 300 WHERE local_data_id IN (1, 3)');
 	$this->pdo->exec('UPDATE data_template_data SET rrd_step = 60 WHERE local_data_id = 2');
@@ -68,7 +68,7 @@ test('the step and data source count come from the data source, not its poller i
 	}
 });
 
-test('parallel workers include Stream data sources without poller items', function () {
+test('parallel workers include Stream data sources without poller items', function (): void {
 	$ids = [];
 
 	for ($thread = 1; $thread <= 2; $thread++) {

@@ -14,6 +14,8 @@ coverage_dir=$(cd "$coverage_dir" && pwd)
 php_coverage=()
 # PHPUnit Clover reports, which the report reads with --clover rather than as JSON
 clover_reports=()
+# Clover reports from isolated suites; analysed with the main Pest report.
+component_clover=()
 php_binary=${CACTI_TEST_PHP:-php}
 python_binary=${CACTI_TEST_PYTHON:-python3}
 
@@ -120,6 +122,8 @@ Path(sys.argv[2]).write_text(json.dumps(merged))
 PY
 	php_coverage=("$coverage_dir/php-coverage.json")
 fi
+# Clover reports from the main Pest run and from isolated suites feed one --clover list.
+clover_reports+=("${component_clover[@]}")
 if ((${#clover_reports[@]})); then
 	clover_args=(--clover "${clover_reports[@]}")
 fi

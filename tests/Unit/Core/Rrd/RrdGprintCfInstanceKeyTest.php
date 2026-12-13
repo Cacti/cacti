@@ -77,7 +77,7 @@ function two_host_aggregate(): array {
 	];
 }
 
-test('fixed key resolves each GPRINT to its own item CF', function () {
+test('fixed key resolves each GPRINT to its own item CF', function (): void {
 	$resolved = gprint_cf_resolve(two_host_aggregate(), 'data_template_rrd_id');
 
 	// host A GPRINT at index 2 -> AVERAGE (1); host B GPRINT at index 3 -> MAX (3)
@@ -85,7 +85,7 @@ test('fixed key resolves each GPRINT to its own item CF', function () {
 	expect($resolved[3])->toBe(3);
 });
 
-test('template-scoped key collides across instances of the same template', function () {
+test('template-scoped key collides across instances of the same template', function (): void {
 	$resolved = gprint_cf_resolve(two_host_aggregate(), 'local_data_template_rrd_id');
 
 	// Both hosts share local_data_template_rrd_id 100, so host B's MAX overwrites
@@ -95,7 +95,7 @@ test('template-scoped key collides across instances of the same template', funct
 	expect($resolved[3])->toBe(3);
 });
 
-test('non-templated sources do not collide under the fixed key', function () {
+test('non-templated sources do not collide under the fixed key', function (): void {
 	// Manually built data sources have local_data_template_rrd_id 0 for every
 	// item, so the template-scoped key collapses them all together.
 	$items = [
