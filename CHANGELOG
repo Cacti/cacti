@@ -388,6 +388,7 @@ Cacti CHANGELOG
 -issue: Draw each realm once on the User Permissions tab instead of repeating Console Access
 -issue: Escape Automation rule Graph Template names once and show None as markup
 -issue: Exclude Site items from the tree branch selectors
+-issue: Fix add_graphs.php skipping its ds mode checks and accepting a Graph Template that does not belong to the Data Query graph type
 -issue: Fix Automation Graph and Tree Rule pages ending a form they never started, which broke their page script and posted rule saves twice
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Fix Spike Kill failing with a fatal error when an RRA holds only NaN samples
