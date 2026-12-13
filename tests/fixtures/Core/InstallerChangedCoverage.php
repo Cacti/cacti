@@ -168,9 +168,8 @@ function raise_message($name) {
 function cacti_sizeof($value) {
 	return is_countable($value) ? count($value) : 0;
 }
-// install() checks the prepared vendor tree with this once #8730 is merged.
-function install_validate_vendor_dependencies($base) {
-	return true;
+function install_validate_vendor_dependencies(string $base) : bool {
+	return $GLOBALS['cacti_fixture_vendor_ready'] ?? true;
 }
 function replicate_out($id) {
 	return $GLOBALS['cacti_db']['replicate'] ?? true;
@@ -262,6 +261,7 @@ require_once $root . '/lib/Installer/DependencyPreflight.php';
 // fullSyncDataCollectors() reads its result; the synchronization itself is unchanged.
 cacti_fixture_source_function($root . '/install/functions.php', 'install_full_sync', __NAMESPACE__);
 cacti_fixture_source_function($root . '/install/functions.php', 'install_verify_schema_columns', __NAMESPACE__);
+
 foreach (['install_record_columns', 'install_record_sql', 'install_recorded_columns', 'install_reset_recorded_columns'] as $recorder) {
 	cacti_fixture_source_function($root . '/install/functions.php', $recorder, __NAMESPACE__);
 }
@@ -581,6 +581,20 @@ foreach ([Installer::MODE_UPGRADE, Installer::MODE_INSTALL, Installer::MODE_POLL
 	$installHost->runReport = new \Cacti\Installer\RunReport();
 	$installHost->install();
 }
+
+// Failed dependency validation must stop before database conversion or a version stamp.
+$GLOBALS['cacti_fixture_vendor_ready']              = false;
+$GLOBALS['cacti_db']['settings']['install_version'] = '1.2.22';
+$installHost                                        = new InstallHost();
+$installHost->mode                                  = Installer::MODE_UPGRADE;
+$installHost->install();
+
+if ($installHost->getStep() !== Installer::STEP_ERROR
+	|| !str_contains($GLOBALS['cacti_db']['settings']['install_error'], 'Production dependencies are incomplete')
+	|| $GLOBALS['cacti_db']['settings']['install_version'] !== '1.2.22') {
+	throw new RuntimeException('Installer did not preserve the installed version after dependency validation failed');
+}
+unset($GLOBALS['cacti_fixture_vendor_ready']);
 
 (new CommandHost())->runCommand([PHP_BINARY, '-r', 'echo "ok";']);
 
