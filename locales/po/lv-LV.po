@@ -2622,8 +2622,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Noklikšķiniet uz \"Turpināt\", lai dzēstu šādu krāsu veidnes krāsu."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Krāsas nosaukums:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Krāsu veidne"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4599,7 +4601,7 @@ msgstr "Lejupielādēt"
 msgid "Change Graph Template"
 msgstr "Mainīt diagrammas veidni"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Izveidojiet apkopotu grafiku"
 
@@ -7798,9 +7800,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Automātiska noteikšana/iestatīšana pirmajā atkārtotajā indeksā"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d Atkārtojums"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d atkārtojumi"
 
 #: include/global_form.php
 #, php-format
@@ -17318,7 +17321,9 @@ msgid "Template Type"
 msgstr "Veidnes tips"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Izmaiņas/atšķirības"
 
 #: package_import.php templates_import.php
@@ -18347,6 +18352,30 @@ msgstr[2] "Dublēt vietnes"
 #: sites.php
 msgid "Site not found."
 msgstr "Vietne nav atrasta."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Vietne nav atrasta."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Koku noteikumi netika atrasti"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Apkopotā diagramma neeksistē"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Diagrammu un apkopoto grafiku skaits, kas izmanto datu avotu."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20453,6 +20482,13 @@ msgstr "Kopējais veids"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Datu ievades metode, ko izmanto, lai vāktu datus par datu avotiem, kas saistīti ar šo datu vaicājumu."
+
+#~ msgid "Color Name:"
+#~ msgstr "Krāsas nosaukums:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d Atkārtojums"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Grafika informācija, tālummaiņas un atkļūdošanas utilītas"
