@@ -22,11 +22,14 @@ test('graph templates are compatible only when they graph the same data template
 	$res = $GLOBALS['ui_regression_guards'];
 
 	// 1 matches, 2 graphs a subset, 5 differs only in case; 3 graphs another
-	// data template, 4 mixes both and 6 has a blank data source name
+	// data template, 4 mixes both and 6 has a blank data source name; 106 has
+	// value under two data templates so neither 7 nor 8 can bind it by name
 	expect($res['compatible']['100'])->toBe([1, 2, 5])
 		->and($res['compatible']['101'])->toBe([3])
 		->and($res['compatible']['102'])->toBe([])
-		->and($res['compatible']['103'])->toBeFalse();
+		->and($res['compatible']['103'])->toBeFalse()
+		->and($res['compatible']['106'])->toBe([])
+		->and($res['compatible']['107'])->toBe([7]);
 });
 
 test('the change graph template list is the intersection over the selection and keeps the editor current template', function () {
@@ -37,7 +40,8 @@ test('the change graph template list is the intersection over the selection and 
 		->and($offers['bulk_mixed'])->toBe([])
 		->and($offers['manual_editor'])->toBe([1])
 		->and($offers['manual_bulk'])->toBe([])
-		->and($offers['empty_editor'])->toBe([1, 2, 3, 4, 5, 6])
+		->and($offers['empty_editor'])->toBe([1, 2, 3, 4, 5, 6, 7, 8])
+		// output type 90 uses Graph Template 1 but belongs to another Data Query
 		->and($offers['data_query_editor'])->toBe(['1_70'])
 		->and($offers['queries_a_b'])->toBe([])
 		->and($offers['queries_b_a'])->toBe([]);
