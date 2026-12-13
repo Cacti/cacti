@@ -20,10 +20,11 @@ so the change is reviewable.
 - No bypass actors: the rules apply to everyone, admins included.
 
 Because there is no bypass actor, `github-actions[bot]` cannot push straight to
-develop either (confirmed: the daily `Update Contributors` workflow, which
-does exactly that, has failed with `GH013: Repository rule violations` on every
-run). Any automation that needs to land a change on develop has to open a PR
-like a human contributor and wait for review.
+develop either. A direct push fails with `GH013: Repository rule violations`.
+Any automation that needs to land a change on develop has to open a PR like a
+human contributor and wait for review. The daily `Update Contributors` workflow
+(`.github/workflows/update-contributors.yml`) does this: it opens or updates a
+PR from `ci/update-contributors`.
 
 The `Security Baseline Refresh` workflow (`.github/workflows/security-baseline-refresh.yml`)
 follows this: it regenerates the three security/SQL ratchet baselines on every
@@ -47,8 +48,9 @@ current checks:
 - `Dependency review`
 - `pest coverage gate`
 
-`CI / required` is the stable aggregate for the PHP 8.3 locked integration,
-locked runtime matrix, native dependency matrix, and CHANGELOG validation. This
+`CI / required` is the stable aggregate for the JavaScript contracts, PHP 8.3
+locked integration, locked runtime matrix, native dependency matrix, and
+CHANGELOG validation. This
 keeps branch protection stable when implementation job names or matrix entries
 change. Every required workflow must also listen for `merge_group` before the
 repository enables merge queues.

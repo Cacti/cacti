@@ -3,11 +3,11 @@
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-beforeAll(function () {
+beforeAll(function (): void {
 	$GLOBALS['boost_isolation_verdict'] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Boost/FailedDataSourceIsolation.php');
 });
 
-test('a rejected data source is parked and the rest of its shard is acknowledged', function () {
+test('a rejected data source is parked and the rest of its shard is acknowledged', function (): void {
 	$r = $GLOBALS['boost_isolation_verdict']['isolate'];
 
 	// Data source 2 is written in full, and the shard still returns its row
@@ -24,14 +24,14 @@ test('a rejected data source is parked and the rest of its shard is acknowledged
 		]);
 });
 
-test('a rejected final flush parks the shard\'s last data source', function () {
+test('a rejected final flush parks the shard\'s last data source', function (): void {
 	$r = $GLOBALS['boost_isolation_verdict']['isolate_last'];
 
 	expect($r['result'])->toBe(6)
 		->and($r['statements'][0][0])->toEndWith('AND local_data_id IN (2)');
 });
 
-test('a shard with no rejected update parks nothing', function () {
+test('a shard with no rejected update parks nothing', function (): void {
 	$r = $GLOBALS['boost_isolation_verdict']['clean'];
 
 	expect($r['result'])->toBe(6)
@@ -39,14 +39,14 @@ test('a shard with no rejected update parks nothing', function () {
 		->and($r['statements'][0][0])->toStartWith('DELETE FROM poller_output_boost_local_data_ids');
 });
 
-test('a shard whose failed data source cannot be parked is retained', function () {
+test('a shard whose failed data source cannot be parked is retained', function (): void {
 	$r = $GLOBALS['boost_isolation_verdict']['park_fails'];
 
 	expect($r['result'])->toBe(-1)
 		->and(array_filter($r['statements'], fn ($s) => str_starts_with($s[0], 'DELETE')))->toBeEmpty();
 });
 
-test('parked data sources are carried into the live table within the age cap', function () {
+test('parked data sources are carried into the live table within the age cap', function (): void {
 	$r = $GLOBALS['boost_isolation_verdict']['carry_some'];
 
 	// The table that is not a Boost archive is never read.
@@ -60,17 +60,17 @@ test('parked data sources are carried into the live table within the age cap', f
 		->and($r['logs'])->toContain('WARNING: Boost discarded 3 sample(s) older than 86400 seconds from data sources whose RRD update keeps failing.');
 });
 
-test('nothing is copied when no data source failed', function () {
+test('nothing is copied when no data source failed', function (): void {
 	$r = $GLOBALS['boost_isolation_verdict']['carry_none'];
 
 	expect($r['result'])->toBeTrue()->and($r['statements'])->toBeEmpty();
 });
 
-test('a failed carry-forward read or copy keeps the archive tables', function (string $scenario) {
+test('a failed carry-forward read or copy keeps the archive tables', function (string $scenario): void {
 	expect($GLOBALS['boost_isolation_verdict'][$scenario]['result'])->toBeFalse();
 })->with(['carry_count_fails', 'carry_expiry_fails', 'carry_insert_fails']);
 
-test('the parent drops archive tables only after the failed data sources are carried forward', function () {
+test('the parent drops archive tables only after the failed data sources are carried forward', function (): void {
 	$v = $GLOBALS['boost_isolation_verdict'];
 
 	expect($v['parent_drops']['dropped'])->toBe(['DROP TABLE IF EXISTS `poller_output_boost_arch_1`'])

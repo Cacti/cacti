@@ -21,28 +21,28 @@ function results() {
 	return $results;
 }
 
-test('each member lists its own DEFs in the order its graph names them', function () {
+test('each member lists its own DEFs in the order its graph names them', function (): void {
 	expect(results()['map'])->toBe([
 		'owner'   => [201 => [0 => 0], 202 => [0 => 0], 351 => [1 => 1], 352 => [1 => 1]],
 		'members' => [[[201, 1], [202, 1], [201, 3]], [[351, 1], [352, 1], [351, 3]]],
 	]);
 });
 
-test('every member graph is read with one query', function () {
+test('every member graph is read with one query', function (): void {
 	expect(results()['queries'])->toBe(1);
 });
 
-test('a graph that is not an aggregate needs no mapping', function () {
+test('a graph that is not an aggregate needs no mapping', function (): void {
 	expect(results()['not_aggregate'])->toBe([]);
 });
 
-test('a member item names the DEFs of its own member graph', function () {
+test('a member item names the DEFs of its own member graph', function (): void {
 	expect(results()['first_member'])->toBe('b,a,-')
 		->and(results()['second'])->toBe('e,d,-')
 		->and(results()['special'])->toBe('CURRENT_DATA_SOURCE,f,/');
 });
 
-test('a totalling item sums the named DEF across every member', function () {
+test('a totalling item sums the named DEF across every member', function (): void {
 	$now = results()['total_now'];
 
 	expect(results()['total'])->toBeIn([
@@ -51,32 +51,32 @@ test('a totalling item sums the named DEF across every member', function () {
 	])->and(results()['single_total'])->toBe('a,8,*');
 });
 
-test('names that are not DEFs of the member are left alone', function () {
+test('names that are not DEFs of the member are left alone', function (): void {
 	expect(results()['untouched'])->toBe('cdefe,0,EQ,j,ab,UN,IF')
 		->and(results()['unresolved'])->toBe('a,8,*');
 });
 
-test('a member DEF the aggregate does not draw becomes unknown rather than another DEF', function () {
+test('a member DEF the aggregate does not draw becomes unknown rather than another DEF', function (): void {
 	expect(results()['skipped'])->toBe('CURRENT_DATA_SOURCE,POP,UNKN,a,-')
 		->and(results()['skipped_total'])->toBe('CURRENT_DATA_SOURCE,POP,UNKN,8,*');
 });
 
-test('shared data sources resolve only when member DEF positions agree', function () {
+test('shared data sources resolve only when member DEF positions agree', function (): void {
 	expect(results()['shared_same'])->toBe('a,8,*')
 		->and(results()['shared_different'])->toBe('a,CURRENT_DATA_SOURCE,POP,UNKN,+')
 		->and(results()['shared_missing'])->toBe('CURRENT_DATA_SOURCE,POP,UNKN,8,*');
 });
 
-test('graph items keep the consolidation function their DEFs are built with', function () {
+test('graph items keep the consolidation function their DEFs are built with', function (): void {
 	// a GPRINT follows the CF of the graph item before it, once there is one
 	expect(results()['cfs'])->toBe([4, 3, 3, 1, 4, 3, 2, 3]);
 });
 
-test('a member DEF that falls back to another CF is not listed twice', function () {
+test('a member DEF that falls back to another CF is not listed twice', function (): void {
 	expect(results()['average_only'])->toBe([[351, 1], [352, 1]]);
 });
 
-test('rrdtool_function_graph applies the member mapping to a CDEF that names DEFs', function () {
+test('rrdtool_function_graph applies the member mapping to a CDEF that names DEFs', function (): void {
 	expect(results()['graph'])->toBe([
 		'cf_reference'  => 3,
 		'reset'         => [0, true],
@@ -85,7 +85,7 @@ test('rrdtool_function_graph applies the member mapping to a CDEF that names DEF
 	]);
 });
 
-test('RRDtool evaluates member CDEFs and their total using distinct member values', function () {
+test('RRDtool evaluates member CDEFs and their total using distinct member values', function (): void {
 	$output  = [];
 	$status  = 0;
 	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/AggregateCdefDefs.php';

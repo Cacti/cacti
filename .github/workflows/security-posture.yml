@@ -178,16 +178,48 @@ jobs:
       - name: Install policy checker dependencies
         run: |
           set -euo pipefail
-          python3 -m pip install --only-binary=:all: --disable-pip-version-check pyyaml==6.0.2
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
+
+      # Scope and rules live in ruff.toml.
+      - name: Lint the Python tooling
+        run: |
+          set -euo pipefail
+          python3 -m ruff check
+          python3 -m ruff format --check
 
       - name: Enforce workflow policy
         run: |
           set -euo pipefail
           python3 tests/tools/test_ci_maintenance_tools.py
           python3 tests/tools/test_security_review_paths.py
+          python3 tests/tools/test_security_review_runner.py
+          python3 tests/tools/test_ai_review.py
           python3 .github/scripts/check-workflow-policy.py
           python3 tests/tools/test_collect_security_review.py
           python3 tests/tools/test_privileged_checkout_policy.py
+          python3 tests/tools/test_ci_image_digests.py
+
+  # Resolving each pin's version comment needs the network, so it runs on the
+  # weekly schedule and on demand rather than on every pull request.
+  action-pin-tags:
+    name: Action pin tags
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install policy checker dependencies
+        run: |
+          set -euo pipefail
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
+
+      - name: Check that each pin's version comment names its tag
+        run: python3 .github/scripts/check-workflow-policy.py --verify-tags
 
   dependency-review:
     name: Dependency review
