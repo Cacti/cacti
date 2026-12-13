@@ -869,6 +869,11 @@ header_redirect	./include/themes/emerald/images/128/index.php:25	header("Locatio
 header_redirect	./include/themes/emerald/images/index.php:25	header("Location:../index.php");
 header_redirect	./include/themes/emerald/index.php:25	header("Location:../index.php");
 header_redirect	./include/themes/index.php:25	header("Location:../index.php");
+header_redirect	./include/themes/linklight/default/index.php:25	header("Location:../index.php");
+header_redirect	./include/themes/linklight/fonts/index.php:25	header("Location:../index.php");
+header_redirect	./include/themes/linklight/images/128/index.php:25	header("Location:../index.php");
+header_redirect	./include/themes/linklight/images/index.php:25	header("Location:../index.php");
+header_redirect	./include/themes/linklight/index.php:25	header("Location:../index.php");
 header_redirect	./include/themes/midwinter/css/index.php:25	header("Location:../index.php");
 header_redirect	./include/themes/midwinter/css/media/index.php:25	header("Location:../index.php");
 header_redirect	./include/themes/midwinter/css/pre/index.php:25	header("Location:../index.php");
