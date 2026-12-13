@@ -2600,8 +2600,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "የሚከተለውን የቀለም አብነት ቀለም ለመሰረዝ 'ቀጥል' የሚለውን ጠቅ ያድርጉ."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "የቀለም ስም:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "የቀለም አብነት"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4547,7 +4549,7 @@ msgstr "አውርድ"
 msgid "Change Graph Template"
 msgstr "የግራፍ አብነት ቀይር"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "የተጠቃለለ ግራፍ ፍጠር"
 
@@ -7740,9 +7742,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "በመጀመሪያው ዳግም መረጃ ጠቋሚ ጊዜ በራስ-ሰር አግኝ/አዘጋጅ"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d ድግግሞሽ"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d ድግግሞሾች"
 
 #: include/global_form.php
 #, php-format
@@ -17205,7 +17208,9 @@ msgid "Template Type"
 msgstr "የአብነት ዓይነት"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "ለውጦች/ልዩነቶች"
 
 #: package_import.php templates_import.php
@@ -18213,6 +18218,30 @@ msgstr[1] "ጣቢያዎችን አባዛ"
 #: sites.php
 msgid "Site not found."
 msgstr "ጣቢያው አልተገኘም."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "ጣቢያው አልተገኘም."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "ምንም የዛፍ ደንቦች አልተገኙም"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "ድምር ግራፍ የለም"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "የውሂብ ምንጩን የሚጠቀሙ የግራፎች እና የድምር ግራፎች ብዛት."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20284,6 +20313,13 @@ msgstr "የድምር ዓይነት"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "ከዚህ የውሂብ መጠይቅ ጋር ለተያያዙ የውሂብ ምንጮች ውሂብ ለመሰብሰብ የሚያገለግል የውሂብ ግቤት ዘዴ."
+
+#~ msgid "Color Name:"
+#~ msgstr "የቀለም ስም:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d ድግግሞሽ"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "የግራፍ ዝርዝሮች፣ ማጉላት እና የማረሚያ መገልገያዎች"
