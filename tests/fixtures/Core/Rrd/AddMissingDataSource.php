@@ -3,7 +3,7 @@
 
 /* Update an RRDfile that lacks a Data Source Cacti defines, through rrdtool_function_update() or
  * boost_rrdtool_function_update() against a real RRDtool, with 'Add Missing Data Sources' on or off.
- * Usage: AddMissingDataSource.php <poller|boost|edges> <on|off> [defined|undefined|two|numeric|old] */
+ * Usage: AddMissingDataSource.php <poller|boost|edges|append> <on|off> [defined|undefined|two|numeric|old] */
 $root = dirname(__DIR__, 4);
 require $root . '/tests/Helpers/RequestCoverage.php';
 require $root . '/include/global_constants.php';
@@ -63,6 +63,38 @@ if (!function_exists('substitute_snmp_query_data')) {
 }
 
 require $root . '/lib/rrd.php';
+
+if ($path === 'append') {
+	$rrd = $directory . '/append.rrd';
+	$cmd = escapeshellarg($binary);
+	$file = escapeshellarg($rrd);
+
+	try {
+		exec("$cmd create $file --start 1700000040 --step 60 DS:old:GAUGE:120:U:U RRA:AVERAGE:0.5:1:1000 RRA:MAX:0.5:2:1000", $output, $status);
+		if ($status !== 0) {
+			throw new RuntimeException('Could not create the two-archive fixture');
+		}
+
+		exec("$cmd update $file 1700000100:42", $output, $status);
+		if ($status !== 0) {
+			throw new RuntimeException('Could not seed the original sample');
+		}
+
+		$ds = ['name' => 'extra', 'type' => 'GAUGE', 'heartbeat' => 120, 'min' => 0, 'max' => 100];
+		$result = rrd_datasource_add([$rrd], [$ds], false);
+		exec("$cmd lastupdate $file", $before);
+		exec("$cmd update $file 1700000160:43:12", $output, $status);
+		exec("$cmd lastupdate $file", $after);
+		print json_encode([$result, trim(end($before)), $status, trim(end($after))], JSON_THROW_ON_ERROR);
+	} finally {
+		foreach (glob($directory . '/*') as $temporary) {
+			unlink($temporary);
+		}
+		rmdir($directory);
+	}
+
+	exit;
+}
 
 if ($path === 'boost') {
 	require $root . '/lib/boost.php';
