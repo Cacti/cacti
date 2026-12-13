@@ -48,36 +48,41 @@ function cacti_sizeof($array) {
 function update_replication_crc($poller_id, $variable) {
 }
 
-const TABLES = array(
-	'snmp_query'               => 'id',
-	'snmp_query_graph'         => 'snmp_query_id',
-	'snmp_query_graph_rrd'     => 'snmp_query_graph_id',
-	'snmp_query_graph_rrd_sv'  => 'snmp_query_graph_id',
-	'snmp_query_graph_sv'      => 'snmp_query_graph_id',
-	'host_template_snmp_query' => 'snmp_query_id',
-	'host_snmp_query'          => 'snmp_query_id',
-	'host_snmp_cache'          => 'snmp_query_id',
+// data query 1 (associations 10 and 11) is removed, data query 2 (association 20) is kept
+const SEED = '
+	CREATE TABLE snmp_query (id INTEGER);
+	CREATE TABLE snmp_query_graph (id INTEGER, snmp_query_id INTEGER);
+	CREATE TABLE snmp_query_graph_rrd (snmp_query_graph_id INTEGER);
+	CREATE TABLE snmp_query_graph_rrd_sv (snmp_query_graph_id INTEGER);
+	CREATE TABLE snmp_query_graph_sv (snmp_query_graph_id INTEGER);
+	CREATE TABLE host_template_snmp_query (snmp_query_id INTEGER);
+	CREATE TABLE host_snmp_query (snmp_query_id INTEGER);
+	CREATE TABLE host_snmp_cache (snmp_query_id INTEGER);
+	INSERT INTO snmp_query VALUES (1), (2);
+	INSERT INTO snmp_query_graph VALUES (10, 1), (11, 1), (20, 2);
+	INSERT INTO snmp_query_graph_rrd VALUES (10), (11), (20);
+	INSERT INTO snmp_query_graph_rrd_sv VALUES (10), (11), (20);
+	INSERT INTO snmp_query_graph_sv VALUES (10), (11), (20);
+	INSERT INTO host_template_snmp_query VALUES (1), (2);
+	INSERT INTO host_snmp_query VALUES (1), (2);
+	INSERT INTO host_snmp_cache VALUES (1), (2);
+';
+
+const REMAINING = array(
+	'snmp_query'               => 'SELECT id FROM snmp_query ORDER BY id',
+	'snmp_query_graph'         => 'SELECT snmp_query_id FROM snmp_query_graph ORDER BY snmp_query_id',
+	'snmp_query_graph_rrd'     => 'SELECT snmp_query_graph_id FROM snmp_query_graph_rrd ORDER BY snmp_query_graph_id',
+	'snmp_query_graph_rrd_sv'  => 'SELECT snmp_query_graph_id FROM snmp_query_graph_rrd_sv ORDER BY snmp_query_graph_id',
+	'snmp_query_graph_sv'      => 'SELECT snmp_query_graph_id FROM snmp_query_graph_sv ORDER BY snmp_query_graph_id',
+	'host_template_snmp_query' => 'SELECT snmp_query_id FROM host_template_snmp_query ORDER BY snmp_query_id',
+	'host_snmp_query'          => 'SELECT snmp_query_id FROM host_snmp_query ORDER BY snmp_query_id',
+	'host_snmp_cache'          => 'SELECT snmp_query_id FROM host_snmp_cache ORDER BY snmp_query_id',
 );
 
 function seed() : PDO {
 	$db = new PDO('sqlite::memory:');
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-	foreach (TABLES as $table => $column) {
-		$db->exec($table === 'snmp_query_graph' ? 'CREATE TABLE snmp_query_graph (id INTEGER, snmp_query_id INTEGER)' : "CREATE TABLE $table ($column INTEGER)");
-	}
-
-	// data query 1 (associations 10 and 11) is removed, data query 2 (association 20) is kept
-	$db->exec('INSERT INTO snmp_query VALUES (1), (2)');
-	$db->exec('INSERT INTO snmp_query_graph VALUES (10, 1), (11, 1), (20, 2)');
-
-	foreach (array('snmp_query_graph_rrd', 'snmp_query_graph_rrd_sv', 'snmp_query_graph_sv') as $table) {
-		$db->exec("INSERT INTO $table VALUES (10), (11), (20)");
-	}
-
-	foreach (array('host_template_snmp_query', 'host_snmp_query', 'host_snmp_cache') as $table) {
-		$db->exec("INSERT INTO $table VALUES (1), (2)");
-	}
+	$db->exec(SEED);
 
 	return $db;
 }
@@ -85,8 +90,8 @@ function seed() : PDO {
 function remaining(PDO $db) : array {
 	$left = array();
 
-	foreach (TABLES as $table => $column) {
-		$left[$table] = array_map('intval', $db->query("SELECT $column FROM $table ORDER BY $column")->fetchAll(PDO::FETCH_COLUMN));
+	foreach (REMAINING as $table => $query) {
+		$left[$table] = array_map('intval', $db->query($query)->fetchAll(PDO::FETCH_COLUMN));
 	}
 
 	return $left;
