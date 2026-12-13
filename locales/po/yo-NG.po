@@ -2587,8 +2587,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Tẹ 'Tẹ̀síwájú' láti pa Àwọ̀ Àdàkọ Àwọ̀ yìí rẹ́."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Orúkọ Àwọ̀:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Àdàkọ Àwọ̀"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4508,7 +4510,7 @@ msgstr "Ṣe Ìgbàsílẹ̀"
 msgid "Change Graph Template"
 msgstr "Yí Àdàkọ Gíráfù Padà"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Ṣẹ̀dá Gíráfù Àkópọ̀"
 
@@ -7701,9 +7703,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Ṣàwárí/Ṣètò Fúnra Rẹ̀ ní Àtún-tò àkọ́kọ́"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "Àtúnṣe %d"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "Àwọn Àtúnwí %d"
 
 #: include/global_form.php
 #, php-format
@@ -17163,7 +17166,9 @@ msgid "Template Type"
 msgstr "Irú Àdàkọ"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Àwọn Àyípadà/Ìyàtọ̀"
 
 #: package_import.php templates_import.php
@@ -18158,6 +18163,30 @@ msgstr[0] "Ṣe àdàkọ Ibùdó"
 #: sites.php
 msgid "Site not found."
 msgstr "A kò rí ibùdó náà."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "A kò rí ibùdó náà."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "A Kò Rí Àwọn Òfin Igi Kankan"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Gíráàfù Àkójọpọ̀ kò sí"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Iye àwọn Gíráfù àti àwọn Gíráfù Àkójọpọ̀ tí ó ń lo Orísun Dátà náà."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20203,6 +20232,13 @@ msgstr "Irú Àpapọ̀"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Ọ̀nà Àbáwọlé Dátà tí a lò láti kó dátà jọ fún Àwọn Orísun Dátà tí ó sopọ̀ mọ́ Ìbéèrè Dátà yìí."
+
+#~ msgid "Color Name:"
+#~ msgstr "Orúkọ Àwọ̀:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "Àtúnṣe %d"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Àlàyé Àwòrán-ìṣirò, Sísúnmọ́ àti Àwọn Irinṣẹ́ Àtúnṣe-àṣìṣe"
