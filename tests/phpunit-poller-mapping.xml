@@ -37,6 +37,7 @@
             <file>Unit/DataCollection/Poller/PushOutHostFieldColumnTest.php</file>
             <file>Unit/Ui/Utility/UiRegressionGuardsTest.php</file>
             <file>Unit/Security/Auth/UserSaveValidationTest.php</file>
+            <file>Unit/Security/Auth/ChangePasswordOrderTest.php</file>
         </testsuite>
         <testsuite name="ScriptServer">
             <file>Unit/Scripts/ScriptServerHardeningProbeTest.php</file>
