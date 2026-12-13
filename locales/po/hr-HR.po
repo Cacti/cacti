@@ -2613,8 +2613,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Kliknite 'Nastavi' za brisanje sljedeće boje predloška boje."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Naziv boje:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Predložak boja"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4586,7 +4588,7 @@ msgstr "Preuzmi"
 msgid "Change Graph Template"
 msgstr "Promijeni predložak grafikona"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Stvori zbirni grafikon"
 
@@ -7779,9 +7781,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Automatsko otkrivanje/postavljanje pri prvom ponovnom indeksiranju"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d ponavljanje"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d ponavljanja"
 
 #: include/global_form.php
 #, php-format
@@ -17247,7 +17250,9 @@ msgid "Template Type"
 msgstr "Vrsta predloška"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Promjene/Razlike"
 
 #: package_import.php templates_import.php
@@ -18268,6 +18273,30 @@ msgstr[2] "Dupliciraj lokacije"
 #: sites.php
 msgid "Site not found."
 msgstr "Lokacija nije pronađena."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Lokacija nije pronađena."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Nema pronađenih pravila stabla"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Agregatni grafikon ne postoji"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Broj grafikona i zbirnih grafikona koji koriste ovaj izvor podataka."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20365,6 +20394,13 @@ msgstr "Vrsta zbrajanja"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Način unosa podataka koji se koristi za prikupljanje podataka za izvore podataka pridružene ovom upitu podataka."
+
+#~ msgid "Color Name:"
+#~ msgstr "Naziv boje:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d ponavljanje"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Pojedinosti grafikona, zumiranje i alati za otklanjanje pogrešaka"
