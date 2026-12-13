@@ -202,6 +202,29 @@ test('session notices keep their titles', async ({ page }) => {
 	expect(await page.evaluate(() => notices)).toEqual([['Saved', 'Device Saved']]);
 });
 
+test('untyped session notices, such as the created graphs list, open the Operation successful dialog', async ({ page }) => {
+	await boot(page, 'graphs_new.php', '');
+	const shown = await page.evaluate(() => {
+		const seen = [];
+		window.sessionMessageDisplay = () => seen.push([sessionMessage.message, sessionMessage.level, sessionMessageTitle, sessionMessageSave]);
+		sessionNotices = [
+			{ id: 'debug_message', message: 'Created: Router - Traffic', title: null, level: MESSAGE_LEVEL_NONE },
+			{ message: 'Other', title: 'Own Title', level: MESSAGE_LEVEL_NONE },
+		];
+		sessionNoticesDisplay();
+		return { seen, notices, title: sessionMessageTitle, pending: sessionMessage };
+	});
+	expect(shown).toEqual({
+		seen: [
+			['Created: Router - Traffic', 0, 'Saved', 'Saved page'],
+			['Other', 0, 'Own Title', 'Saved page'],
+		],
+		notices: [],
+		title: 'Saved',
+		pending: null,
+	});
+});
+
 test('drill-down labels work with jQuery 4, which has no jQuery.trim', async ({ page }) => {
 	await boot(page, 'graph_view.php', `
 		<div class="graphDrillDownToggle"><div class="iconWrapper">

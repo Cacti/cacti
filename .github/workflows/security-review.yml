@@ -21,7 +21,7 @@ name: Security Review
 on: # zizmor: ignore[dangerous-triggers] -- trusted base runner, same-repository PRs, no head-code execution
   pull_request_target:
     branches: [develop]
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read

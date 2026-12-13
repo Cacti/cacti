@@ -404,7 +404,8 @@ function form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Name Format'),
 							'default' => '<dataquery_name> (1)',
-							'width'   => 25
+							'width'   => 255,
+							'size'    => 30
 						]
 					]
 				]
@@ -1058,6 +1059,16 @@ function data_query_remove(int $id) : void {
 		foreach ($snmp_query_graph as $item) {
 			db_execute_prepared('DELETE
 				FROM snmp_query_graph_rrd
+				WHERE snmp_query_graph_id = ?',
+				[$item['id']]);
+
+			db_execute_prepared('DELETE
+				FROM snmp_query_graph_rrd_sv
+				WHERE snmp_query_graph_id = ?',
+				[$item['id']]);
+
+			db_execute_prepared('DELETE
+				FROM snmp_query_graph_sv
 				WHERE snmp_query_graph_id = ?',
 				[$item['id']]);
 		}
