@@ -2617,8 +2617,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Клацніть \"Продовжити\", щоб видалити наступний Колір Шаблону Кольору."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Ім'я Кольору:"
+#, fuzzy
+#| msgid "Color Template [new]"
+msgid "Color Template Name:"
+msgstr "Шаблон Кольору [новий]"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4594,7 +4596,7 @@ msgstr "Завантажити"
 msgid "Change Graph Template"
 msgstr "Змінити Шаблон Графіку"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Створити Агрегований Графік"
 
@@ -7788,7 +7790,7 @@ msgstr ""
 
 #: include/global_form.php
 #, php-format
-msgid "%d Repitition"
+msgid "%d Repetition"
 msgstr ""
 
 #: include/global_form.php
@@ -17255,7 +17257,9 @@ msgid "Template Type"
 msgstr "Заголовок Шаблону"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Зміни/Відмінності"
 
 #: package_import.php templates_import.php
@@ -18276,6 +18280,30 @@ msgstr[2] ""
 #: sites.php
 msgid "Site not found."
 msgstr ""
+
+#: tree.php
+#, fuzzy
+#| msgid "GPRINT Preset not found."
+msgid "Tree not found."
+msgstr "Пресет GPRINT не знайдено."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Не знайдено Правил Дерев"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Агрегований Графік не існує"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Кількість Графіків та Агрегованих Графіків, що використовують цей Запит Даних."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20375,6 +20403,9 @@ msgstr "Шаблон Даних"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Метод Введення Даних що використовується для Джерела Даних асоційованих з цим Запитом Даних."
+
+#~ msgid "Color Name:"
+#~ msgstr "Ім'я Кольору:"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Деталі Графіку, Збільшення та Засоби Відлагодження"
