@@ -2608,8 +2608,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Aşağıdaki Renk Şablonu Rengini silmek için 'Devam Et'i tıklayın."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Renk Adı:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Renk şablonu"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4559,7 +4561,7 @@ msgstr "İndir"
 msgid "Change Graph Template"
 msgstr "Grafik Şablonunu Değiştir"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Toplam Grafik Oluştur"
 
@@ -7756,8 +7758,9 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "İlk Yeniden İndekslemede Otomatik Algılama/Ayarlama"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
 msgstr "%d Tekrar"
 
 #: include/global_form.php
@@ -17268,7 +17271,9 @@ msgid "Template Type"
 msgstr "Şablon Türü"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Değişiklikler/Farklılıklar"
 
 #: package_import.php templates_import.php
@@ -18283,6 +18288,30 @@ msgstr[1] "Siteleri Çoğalt"
 #: sites.php
 msgid "Site not found."
 msgstr "Site bulunamadı."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Site bulunamadı."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Ağaç Kuralı Bulunamadı"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Toplu Grafik Mevcut Değil"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Veri Kaynağını kullanan Grafik ve Toplu Grafik sayısı."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20361,6 +20390,13 @@ msgstr "Toplam türü"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Bu Veri Sorgusu ile ilişkili Veri Kaynakları için veri toplamak için kullanılan Veri Girişi Yöntemi."
+
+#~ msgid "Color Name:"
+#~ msgstr "Renk Adı:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d Tekrar"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Grafik Ayrıntıları, Yakınlaştırma ve Hata Ayıklama Araçları"
