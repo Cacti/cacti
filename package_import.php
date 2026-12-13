@@ -846,16 +846,6 @@ function validate_request_vars() {
 			'options' => array('options' => array('regexp' => '(on|true|false)')),
 			'default' => 'on'
 		),
-		'replace_svalues' => array(
-			'filter' => FILTER_VALIDATE_REGEXP,
-			'options' => array('options' => array('regexp' => '(on|true|false)')),
-			'default' => 'on'
-		),
-		'remove_orphans' => array(
-			'filter' => FILTER_VALIDATE_REGEXP,
-			'options' => array('options' => array('regexp' => '(on|true|false)')),
-			'default' => 'on'
-		),
 		'data_source_profile' => array(
 			'filter' => FILTER_VALIDATE_INT,
 			'default' => $default_profile
@@ -874,7 +864,23 @@ function validate_request_vars() {
 		),
 	);
 
-	validate_store_request_vars($filters, 'sess_pimport');
+	validate_store_request_vars($filters, 'sess_package_import');
+
+	/* a checkbox that is not ticked is not posted, so it is off rather than restored from the session */
+	$checkboxes = array(
+		'replace_svalues' => array(
+			'filter' => FILTER_VALIDATE_REGEXP,
+			'options' => array('options' => array('regexp' => '(on|true|false)')),
+			'default' => ''
+		),
+		'remove_orphans' => array(
+			'filter' => FILTER_VALIDATE_REGEXP,
+			'options' => array('options' => array('regexp' => '(on|true|false)')),
+			'default' => ''
+		),
+	);
+
+	validate_store_request_vars($checkboxes);
 	/* ================= input validation ================= */
 }
 

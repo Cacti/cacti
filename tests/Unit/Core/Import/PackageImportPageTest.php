@@ -19,7 +19,9 @@
  *
  * The preview is loaded into the page by AJAX, so a failed preview reports
  * its error in the page instead of redirecting, which would nest the page in
- * itself.
+ * itself. "Remove Orphaned Graph Items" and "Replace Suggested Values" are
+ * checkboxes: off unless ticked, and an unticked box is not restored from the
+ * session of an earlier preview.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/ImportExportProbe.php';
@@ -87,6 +89,37 @@ function package_import_page_call(array $verdict, string $name): ?array {
 
 	return null;
 }
+
+test('the orphan and suggested value options are off unless they are ticked', function () {
+	$verdict = package_import_page(array('preview_only' => ''), array('session' => array('sess_import_package' => 'package')));
+
+	$arguments = package_import_page_call($verdict, 'import_package');
+
+	expect($verdict['error'])->toBeNull()
+		->and($arguments)->not->toBeNull()
+		->and($arguments[2])->toBeFalse()
+		->and($arguments[3])->toBeFalse();
+});
+
+test('a ticked option is applied, and unticking it after the preview is honoured', function () {
+	$preview = package_import_page(array('preview_only' => 'on', 'remove_orphans' => 'on', 'replace_svalues' => 'on'), array('upload_error' => UPLOAD_ERR_OK));
+
+	$previewed = package_import_page_call($preview, 'import_package');
+
+	expect($preview['error'])->toBeNull()
+		->and($previewed[2])->toBeTrue()
+		->and($previewed[3])->toBeTrue()
+		->and($preview['globals']['_SESSION'])->toHaveKey('sess_import_package');
+
+	$import = package_import_page(array('preview_only' => ''), array('session' => $preview['globals']['_SESSION']));
+
+	$imported = package_import_page_call($import, 'import_package');
+
+	expect($import['error'])->toBeNull()
+		->and($imported[2])->toBeFalse()
+		->and($imported[3])->toBeFalse()
+		->and(array_column($import['raised'], 0))->toBe(array('import_success'));
+});
 
 test('a preview of an upload that failed reports why in the page, not the Package kept from before', function () {
 	$verdict = package_import_page(array('preview_only' => 'on'), array('upload_error' => UPLOAD_ERR_INI_SIZE, 'session' => array('sess_import_package' => 'earlier package')));
