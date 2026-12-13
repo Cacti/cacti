@@ -196,7 +196,7 @@ status=0
 output="$(install_cacti 2>&1)" || status=$?
 mv "$lock_backup" composer.lock
 lock_backup=""
-[[ "$status" != 0 && "$output" == *'Production dependencies are incomplete'* ]] || fail 'incomplete dependencies did not stop installation'
+[[ "$status" != 0 && "$output" == *'Dependency metadata is missing or invalid'* ]] || fail 'incomplete dependencies did not stop installation'
 [[ "$(sql 'SELECT cacti FROM version')" == 1.2.31 ]] || fail 'dependency failure advanced the recorded version'
 
 printf 'PASS installer scenarios\n'

@@ -155,7 +155,7 @@ try {
 		exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/install_cacti.php') .
 			' --accept-eula --install --force 2>&1', $output, $status);
 		installer_fixture_check($status !== 0, 'CLI installer accepted incomplete dependencies');
-		installer_fixture_check(str_contains(implode(PHP_EOL, $output), 'Production dependencies are incomplete'), 'CLI did not reach dependency validation');
+		installer_fixture_check(str_contains(implode(PHP_EOL, $output), 'Dependency metadata is missing or invalid'), 'CLI did not stop at the dependency preflight');
 		installer_fixture_check(db_fetch_cell('SELECT cacti FROM version') === $version, 'Dependency failure advanced the recorded version');
 		installer_fixture_check((int) db_fetch_cell("SELECT COUNT(*) FROM processes WHERE tasktype = 'install' AND taskname = 'master'") === 0, 'Dependency failure retained the installer lock');
 	} elseif ($scenario === 'installer-lock') {
