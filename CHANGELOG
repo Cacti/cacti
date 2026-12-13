@@ -364,6 +364,9 @@ Cacti CHANGELOG
 -issue#9374: Hex-escape markup characters in the raise_message JavaScript payload
 -issue#9374: Show the HTTP error dialog number, status and body as text
 -issue#9386: The stock Test Network automation network no longer starts discovery on the first poller run after install
+-issue#9394: Mark the session, remember-me and CSRF cookies Secure and send HSTS when TLS ends at a reverse proxy (sites behind a TLS proxy with $proxy_headers enabled now receive HSTS), honour forwarded headers only from the addresses in the new $trusted_proxies setting when it is set, and do not treat an empty HTTPS server variable as HTTPS
+-issue#9394: Keep enforcing the inline Content-Security-Policy in Nonce Mode - Reporting Only and mark graph image, JSON and export responses private so shared caches do not store them
+-issue#9394: Use the CSP violation report counter directory only when it is private to the web server user, and open only a regular counter file at its path; on Windows CSP reports are accepted but no longer logged
 -issue#9413: Ignore disabled User Groups when choosing the page a user lands on after signing in, and correct the Restrictive Graph Permission Method help text
 -issue#9420: Apply the next enabled User Group's value when the lowest-id User Group's stored User Setting is no longer valid
 -issue#9422: Keep a User Group member's own horizontal scroll setting when they may not keep custom User Settings
