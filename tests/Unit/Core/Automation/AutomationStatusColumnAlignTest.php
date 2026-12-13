@@ -203,12 +203,16 @@ describe('Automation Matching Indexes highlighting', function (): void {
 			db_execute('INSERT INTO data_input_data VALUES (1, 1)');
 			db_execute("INSERT INTO data_input_fields VALUES (1, 'output_type')");
 			db_execute("INSERT INTO host_snmp_cache VALUES (1, 1, 'ifName', 'eth1', '2'), (1, 1, 'ifIndex', '2', '2')");
+			// only eth0 has an alias, so eth1 prints an empty alias cell
+			db_execute("INSERT INTO host_snmp_cache VALUES (1, 1, 'ifAlias', 'uplink', '1')");
 
 			display_new_graphs(['id' => 1, 'snmp_query_id' => 1, 'graph_type_id' => 1], 'automation_graph_rules.php');
 		});
 
 		expect($html)->toMatch("/<span id='text\\d+_\\d+' class='newObject'>eth1<\\/span>/")
 			->and($html)->toMatch("/<span id='text\\d+_\\d+'>eth0<\\/span>/")
+			->and($html)->toMatch("/<span id='text\\d+_\\d+'>uplink<\\/span>/")
+			->and($html)->toMatch("/<span id='text\\d+_\\d+' class='newObject'><\\/span>/")
 			->and($html)->not->toContain('color: blue')
 			->and($html)->toContain('Highlighted text indicates');
 	});
