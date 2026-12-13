@@ -75,7 +75,42 @@ function filter_value($value, $filter, $href = '') {
 	}
 
 	if ($href != '') {
-		$value = '<a class="linkEditMain" href="' . htmlspecialchars($href, ENT_QUOTES, $charset, false) . '">' . $value  . '</a>';
+		/* Only permit http/https or scheme-relative/relative hrefs; drop any
+		 * other link target. Decode character references the way a browser
+		 * does, numeric ones explicitly so control code points are included,
+		 * then remove control characters and spaces before testing. Anything
+		 * that is not http/https and still has a ':' or '&' before its first
+		 * '/', '?' or '#' is refused. */
+		$scheme_test = $href;
+
+		for ($decode = 0; $decode < 3; $decode++) {
+			$decoded = preg_replace_callback('/&#(?:[xX]([0-9A-Fa-f]+)|([0-9]+));?/', function ($ref) {
+				$code = ($ref[1] !== '') ? hexdec($ref[1]) : (int) $ref[2];
+
+				/* a non-ASCII character can only make the scheme invalid, so
+				 * stand in a character that is neither stripped nor a delimiter */
+				return ($code < 0x80) ? chr($code) : '%';
+			}, $scheme_test);
+
+			$decoded = html_entity_decode($decoded, ENT_QUOTES | ENT_HTML5);
+
+			if ($decoded === $scheme_test) {
+				break;
+			}
+
+			$scheme_test = $decoded;
+		}
+
+		$scheme_test = preg_replace('/[\x00-\x20\x7F]+/', '', $scheme_test);
+		$lead        = substr($scheme_test, 0, strcspn($scheme_test, '/?#'));
+
+		if (!preg_match('#^https?://#i', $scheme_test) && (strpos($lead, ':') !== false || strpos($lead, '&') !== false)) {
+			$href = '';
+		}
+	}
+
+	if ($href != '') {
+		$value = '<a class="linkEditMain" href="' . htmlspecialchars($href, ENT_QUOTES, $charset) . '">' . $value  . '</a>';
 	}
 
 	return $value;
@@ -1348,10 +1383,11 @@ function raise_message_html($message_id, $message = '', $message_level = MESSAGE
 function raise_message_javascript($title, $header, $message) {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-	var mixedReasonTitle = DOMPurify.sanitize(<?php print json_encode($title, JSON_THROW_ON_ERROR);?>);
-	var mixedOnPage      = DOMPurify.sanitize(<?php print json_encode($header, JSON_THROW_ON_ERROR);?>);
+	<?php $json_script_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR; ?>
+	var mixedReasonTitle = DOMPurify.sanitize(<?php print json_encode($title, $json_script_flags);?>);
+	var mixedOnPage      = DOMPurify.sanitize(<?php print json_encode($header, $json_script_flags);?>);
 	sessionMessage   = {
-		message: DOMPurify.sanitize(<?php print json_encode($message, JSON_THROW_ON_ERROR);?>),
+		message: DOMPurify.sanitize(<?php print json_encode($message, $json_script_flags);?>),
 		level: MESSAGE_LEVEL_MIXED
 	};
 
@@ -4859,7 +4895,7 @@ function draw_navigation_text($type = 'url') {
 		$url = (isset($current_array['url']) ? $current_array['url']:'');
 
 		if (isset($current_array['title'])) {
-			$current_nav  .= "<li><a id='nav_$i' href='$url'>" . html_escape(resolve_navigation_variables($current_array['title'])) . '</a></li>';
+			$current_nav  .= "<li><a id='nav_$i' href='" . html_escape($url) . "'>" . html_escape(resolve_navigation_variables($current_array['title'])) . '</a></li>';
 		}
 	}
 
