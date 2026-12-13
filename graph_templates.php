@@ -1329,7 +1329,8 @@ function form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Title Format'),
 							'default' => '<template_title> (1)',
-							'width'   => 45
+							'width'   => 255,
+							'size'    => 30
 						]
 					]
 				],

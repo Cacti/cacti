@@ -136,6 +136,70 @@ for (const row of ['', 'odd', 'even', 'selected', 'selectable odd', 'selectable 
 	});
 }
 
+// display_new_graphs() marks the Matching Indexes a graph rule would graph with
+// .newObject, the class the import previews use for objects a run will create.
+// Each theme colours it; selected and hovered rows hand their own text colour down.
+const newObjectColors: Record<string, string> = {
+	cacti: 'rgb(0, 0, 255)', dark: 'rgb(255, 255, 0)', deepness: 'rgb(143, 182, 232)', emerald: 'rgb(143, 182, 232)',
+	modern: 'rgb(0, 0, 255)', paw: 'rgb(0, 0, 255)', raspberry: 'rgb(0, 0, 255)', sunrise: 'rgb(143, 182, 232)', 'paper-plane': 'rgb(0, 0, 255)',
+	'midwinter light': 'rgb(0, 0, 255)', 'midwinter dark': 'rgb(143, 182, 232)',
+};
+for (const name of Object.keys(newObjectColors)) {
+	test(`${name} matching index highlighting keeps its theme colour and stays readable on every row`, async ({ page }) => {
+		const rows = ['odd', 'even', 'selectable odd', 'selectable even', 'selected', 'selectable selected'];
+		await page.setContent('<!DOCTYPE html><table class="cactiTable">' +
+			rows.map((row, index) => `<tr class="${row} tableRow"><td><span id="index${index}" class="newObject">ether1</span></td><td>enp1s0</td></tr>`).join('') +
+			'</table>');
+		const [theme, palette] = name.split(' ');
+		if (palette) {
+			await page.evaluate(palette => {
+				document.documentElement.setAttribute('data-theme-color', palette);
+				document.documentElement.setAttribute('data-theme-state', 'ready');
+				document.documentElement.setAttribute('data-animations', 'off');
+				document.body.style.backgroundColor = 'var(--background-content)';
+			}, palette);
+			await installThemeCss(page, 'include/themes/midwinter/jquery-ui.css');
+		}
+		await installThemeCss(page, `include/themes/${theme}/main.css`);
+		if (palette) await expect(page.locator('body')).toHaveCSS('opacity', '1');
+		await measureSunriseOnBaseColor(page, theme);
+		for (const [index, row] of rows.entries()) {
+			const span = page.locator(`#index${index}`);
+			if (!row.includes('selected')) await expect(span, row).toHaveCSS('color', newObjectColors[name]);
+			for (const state of ['rest', 'hover']) {
+				if (state === 'hover') await span.hover();
+				expect.soft(await span.evaluate(textContrast), `${row} ${state}`).toBeGreaterThanOrEqual(4.5);
+			}
+			await page.mouse.move(0, 0);
+		}
+	});
+}
+
+// Without a format file reports_generate_html() previews the report on its own
+// light page and sets the text colour with it, so no theme text colour lands on it.
+for (const name of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane', 'midwinter light', 'midwinter dark']) {
+	test(`${name} report preview heading stays readable`, async ({ page }) => {
+		await page.setContent('<!DOCTYPE html>' +
+			"<table class='report_table' style='background-color:#F9F9F9;color:#000000;'><tr class='title_row'><td class='title' style='text-align:left;font-size:16pt;'>" +
+			"<h3 id='report-title'>Daily Network Report</h3></td></tr><tr class='text_row'><td style='text-align:center;font-size: 10pt;' class='text'>Device: Adams NAS</td></tr></table>");
+		const [theme, palette] = name.split(' ');
+		if (palette) {
+			await page.evaluate(palette => {
+				document.documentElement.setAttribute('data-theme-color', palette);
+				document.documentElement.setAttribute('data-theme-state', 'ready');
+				document.documentElement.setAttribute('data-animations', 'off');
+			}, palette);
+			await installThemeCss(page, 'include/themes/midwinter/jquery-ui.css');
+		}
+		await installThemeCss(page, `include/themes/${theme}/main.css`);
+		if (palette) await expect(page.locator('body')).toHaveCSS('opacity', '1');
+		await measureSunriseOnBaseColor(page, theme);
+		for (const selector of ['#report-title', '.text']) {
+			expect.soft(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
+		}
+	});
+}
+
 // get_colored_device_status() draws every state as a pill in the theme's
 // state colour, as on 1.2.x. The text must stay readable on resting, hovered
 // and selected rows, whose backgrounds are dark in several light themes, and

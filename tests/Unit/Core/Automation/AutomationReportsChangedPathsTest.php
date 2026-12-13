@@ -445,3 +445,44 @@ describe('report expansion and graph additions', function (): void {
 		});
 	});
 });
+
+describe('report preview markup', function (): void {
+	$schema = [
+		'CREATE TABLE reports (id INTEGER PRIMARY KEY, user_id INTEGER, name TEXT, cformat TEXT, format_file TEXT, font_size INTEGER, alignment INTEGER)',
+		"INSERT INTO reports VALUES (1, 1, 'Daily Network Report', '', '', 16, 0)",
+		'CREATE TABLE reports_items (id INTEGER PRIMARY KEY, report_id INTEGER, item_type INTEGER, item_text TEXT, align INTEGER, font_size INTEGER, sequence INTEGER)',
+		"INSERT INTO reports_items VALUES (1, 1, 2, 'Device: Adams NAS', 0, 10, 1)",
+	];
+
+	it('gives the unformatted preview a text colour with its light background, so no theme text colour lands on it', function () use ($schema): void {
+		automation_changed_paths_database($schema, function (): void {
+			global $alignment;
+
+			$prior     = $_SESSION[OPTIONS_USER] ?? null;
+			$priorAlign = $alignment;
+			$request    = $_REQUEST;
+
+			try {
+				$_SESSION[OPTIONS_USER] = ['first_weekdayid' => 0];
+				$alignment              = [0 => 'left'];
+				unset($_REQUEST['style']);
+
+				$preview = reports_generate_html(1, REPORTS_OUTPUT_STDOUT);
+				$email   = reports_generate_html(1, REPORTS_OUTPUT_EMAIL);
+			} finally {
+				$_REQUEST   = $request;
+				$alignment = $priorAlign;
+
+				if ($prior === null) {
+					unset($_SESSION[OPTIONS_USER]);
+				} else {
+					$_SESSION[OPTIONS_USER] = $prior;
+				}
+			}
+
+			expect($preview)->toContain("<table class='report_table' style='background-color:#F9F9F9;color:#000000;'>")
+				->and($preview)->toContain('Daily Network Report')
+				->and($email)->toContain("<table class='report_table' >");
+		});
+	});
+});

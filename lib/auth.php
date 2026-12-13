@@ -33,7 +33,7 @@ include(__DIR__ . '/../include/vendor/GoogleAuthenticator/RuntimeException.php')
 
 use Cacti\Auth\CredentialLoginProviderInterface;
 use Cacti\Auth\LoginProviderFactory;
-use phpseclib4\Crypt\RSA;
+use phpseclib3\Crypt\RSA;
 
 if (!defined('CACTI_SECRET_CIPHER')) {
 	define('CACTI_SECRET_CIPHER', 'aes-256-gcm');
