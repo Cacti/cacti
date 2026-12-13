@@ -1,4 +1,4 @@
-FROM php:8.4-fpm-bookworm@sha256:54ce0ded7582385bf6b522aff920d2eff5ec60da9476d8c52ce6aa69c9c5c7cb
+FROM php:8.5-fpm-trixie@sha256:d553ecd923f2c205b416b0823015d9dc1553ac6f45cc9eda534eccb5fa7fd1d9
 
 # rrdtool 1.7.x from Debian meets Cacti's minimum requirement. 1.9+ (source
 # build) enables graph tooltip output via graphv — not worth the image size
@@ -21,11 +21,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         rrdtool \
         snmp \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    # OPcache is compiled into PHP 8.5+, so it is not built here.
     && docker-php-ext-install -j$(nproc) \
         gd gmp intl ldap mbstring \
         pdo pdo_mysql mysqli \
         snmp pcntl posix sockets xml \
-        opcache \
     && pecl install apcu && docker-php-ext-enable apcu \
     && apt-get clean && rm -rf /var/lib/apt/lists/* \
     && a2enmod rewrite headers proxy proxy_fcgi setenvif \

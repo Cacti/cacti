@@ -121,6 +121,50 @@ function registerThemeStylesheetFixTests(test, expect) {
 		});
 	}
 
+	for (const theme of ['deepness', 'emerald']) {
+		test(`${theme} sidebar submenu links are indented under their section`, async ({ page }) => {
+			// draw_menu() markup from lib/html.php.
+			await render(page,
+				'<div id="menu"><ul id="nav" role="menu"><li class="menuitem" role="menuitem" aria-haspopup="true" id="data-collection">' +
+				'<a class="menu_parent active" href="#"><i class="menu_glyph ti ti-affiliate"></i><span>Data Collection</span></a>' +
+				'<ul role="menu" id="data-collection_div" style="display:block;">' +
+				'<li><a role="menuitem" class="pic selected" href="#pollers">Data Collectors</a></li>' +
+				'<li><a role="menuitem" class="pic" href="#queries">Data Queries</a></li></ul></li></ul></div>',
+				[`include/themes/${theme}/main.css`]);
+			for (const link of ['a.pic.selected', 'a.pic:not(.selected)']) {
+				expect(await style(page, `#nav li ul li ${link}`, 'paddingLeft'), link).toBe('32px');
+			}
+		});
+	}
+
+	for (const theme of ['deepness', 'emerald']) {
+		test(`${theme} sortable table headers pad their label once`, async ({ page }) => {
+			// html_header_sort() nests the label in .sortinfo, which the theme pads for the resize handle.
+			await render(page,
+				'<table class="cactiTable"><thead><tr class="tableHeader"><th class="sortable left ui-resizable">' +
+				'<div class="sortinfo"><div class="textSubHeaderDark">User ID<i class="ti ti-caret-down-filled"></i></div></div>' +
+				'<div class="ui-resizable-handle ui-resizable-e"></div></th></tr></thead></table>',
+				[`include/themes/${theme}/main.css`]);
+			expect(await style(page, '.sortinfo', 'paddingRight')).toBe('8px');
+			expect(await style(page, '.textSubHeaderDark', 'paddingRight')).toBe('0px');
+		});
+
+		test(`${theme} dialog content spans the dialog below its title`, async ({ page }) => {
+			// The plugins.php Uninstall confirmation as jQuery UI renders it.
+			await render(page,
+				'<div class="ui-dialog ui-corner-all ui-widget ui-widget-content ui-front ui-dialog-buttons" style="position:absolute;height:auto;width:400px;top:10px;left:10px;">' +
+				'<div class="ui-dialog-titlebar ui-corner-all ui-widget-header ui-helper-clearfix"><span class="ui-dialog-title">Are you sure you want to Uninstall?</span>' +
+				'<button type="button" class="ui-button ui-corner-all ui-widget ui-button-icon-only ui-dialog-titlebar-close"><span class="ui-button-icon ui-icon ui-icon-closethick"></span></button></div>' +
+				'<div id="pidialog" class="ui-dialog-content ui-widget-content" style="width:auto;min-height:0px;max-height:none;height:auto;"><div><p id="message">' +
+				'Uninstalling this Plugin and may remove all Plugin Data and Settings.</p></div></div>' +
+				'<div class="ui-dialog-buttonpane ui-widget-content ui-helper-clearfix"><div class="ui-dialog-buttonset"><button type="button" class="ui-button ui-corner-all ui-widget">Cancel</button></div></div></div>',
+				[`include/themes/${theme}/jquery-ui.css`, `include/themes/${theme}/main.css`]);
+			const [dialog, message, title] = await Promise.all(['.ui-dialog', '#message', '.ui-dialog-title'].map(selector => page.locator(selector).boundingBox()));
+			expect(message.width).toBeGreaterThan(dialog.width * 0.8);
+			expect(title.y + title.height).toBeLessThanOrEqual(message.y);
+		});
+	}
+
 	test('deepness main stylesheet defines the shared layout and confirmation rules', async ({ page }) => {
 		await render(page,
 			'<div class="graphPage"><div>Graph</div></div>' +
