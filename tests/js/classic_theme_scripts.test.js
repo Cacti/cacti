@@ -47,29 +47,31 @@ function fakeJQuery() {
 	return {$, calls};
 }
 
-test('dark and modern add the window resize handler once and still lay out each page', () => {
-	for (const name of ['dark', 'modern']) {
+test('classic themes add the window resize handler once and still lay out each page', () => {
+	for (const name of classicThemes) {
 		const page = fakeJQuery();
 		let bound = 0;
 		const keepWindowSize = () => bound++;
-		const context = {
-			$: page.$,
-			window: {},
-			keepWindowSize,
-			setMenuVisibility: () => {},
-			setNavigationScroll: () => {},
-			setTimeout: () => {},
-			noFileSelected: ''
-		};
+		const noop = () => {};
+		const context = new Proxy({$: page.$, window: {}, document: {}, keepWindowSize}, {
+			has: () => true,
+			get: (target, property) => (property in target ? target[property] : (property === Symbol.unscopables ? undefined : noop))
+		});
 
-		vm.runInNewContext(extract(read(`include/themes/${name}/main.js`), 'function themeReady('), context);
+		const resizes = () => page.calls.filter((call) => call.method === 'trigger' && call.args[0] === 'resize').length;
+		const perLoad = [];
 
-		context.themeReady();
-		context.themeReady();
-		context.themeReady();
+		vm.runInNewContext(extract(read(`include/themes/${name}/main.js`), 'function themeReady('), vm.createContext(context));
+
+		for (let load = 0; load < 3; load++) {
+			const before = resizes();
+			context.themeReady();
+			perLoad.push(resizes() - before);
+		}
 
 		assert.equal(bound, 1, `${name}: one resize handler`);
-		assert.equal(page.calls.filter((call) => call.method === 'trigger' && call.args[0] === 'resize').length, 2, `${name}: later page loads re-run the layout`);
+		// some themes trigger resize for their own layout too; later loads add exactly one more
+		assert.deepEqual(perLoad.slice(1), [perLoad[0] + 1, perLoad[0] + 1], `${name}: later page loads re-run the layout`);
 	}
 });
 

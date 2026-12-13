@@ -20,13 +20,13 @@ contain the alert count and the content starts below it.
 
 ## Reproduce
 
-From the repository root, with Node.js 22 selected through mise:
+From the repository root, with Node.js 26 selected through mise:
 
 ```sh
 cd tests/e2e
-mise exec node@22 -- npm ci --ignore-scripts
-mise exec node@22 -- npx --no-install playwright install chromium
-CACTI_THEME_COVERAGE=1 mise exec node@22 -- npx --no-install playwright test \
+mise exec node@26 -- npm ci --ignore-scripts
+mise exec node@26 -- npx --no-install playwright install chromium
+CACTI_THEME_COVERAGE=1 mise exec node@26 -- npx --no-install playwright test \
   tests/develop-theme-correctness.spec.ts tests/develop-theme-cleanup.spec.ts --project=chromium
 ```
 

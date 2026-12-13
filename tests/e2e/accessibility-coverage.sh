@@ -15,10 +15,10 @@ cleanup() {
 }
 trap cleanup EXIT
 export HOST_PORT="${HOST_PORT:-18275}"
-# CI provides Node 22 through actions/setup-node; local runs use mise when it is installed.
+# CI provides Node 26 through actions/setup-node; local runs use mise when it is installed.
 node22() {
     if command -v mise > /dev/null; then
-        mise exec node@22 -- "$@"
+        mise exec node@26 -- "$@"
     else
         "$@"
     fi

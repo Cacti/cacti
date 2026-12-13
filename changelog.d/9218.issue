@@ -1,0 +1,1 @@
+Fix copying a user from Console > Users, which failed with a validation error on selected_items
