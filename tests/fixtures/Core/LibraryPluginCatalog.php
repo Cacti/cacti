@@ -186,8 +186,8 @@ PHP;
 function library_plugin_catalog_web(string $directory, string $plugin): void {
 	$router = <<<'PHP'
 <?php
-// A router script is not subject to auto_prepend_file, so it loads coverage itself.
-require getenv('CACTI_PATH_BASE') . '/tests/Helpers/RequestCoverage.php';
+// The disposable image may already prepend coverage to a router script; loading it twice would publish two reports per request.
+require_once getenv('CACTI_PATH_BASE') . '/tests/Helpers/RequestCoverage.php';
 require getenv('CACTI_PATH_BASE') . '/include/global.php';
 // The catalog logs through the debug() helper of its only shipped caller, cli/fetch_plugins.php.
 require_once CACTI_PATH_BASE . '/tests/Helpers/SourceSlice.php';
