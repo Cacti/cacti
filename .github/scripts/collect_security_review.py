@@ -45,7 +45,17 @@ SOURCE_SUFFIXES = (
 PATHS_PER_CALL = 500
 # --text stops git hiding content behind "Binary files differ"; fixed prefixes
 # and no color keep the output stable whatever the runner's git config says.
-DIFF_OPTIONS = ("--text", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/")
+# --no-renames shows a moved file in full: a pure rename would otherwise show
+# only its old and new names, never the content now at the new path.
+DIFF_OPTIONS = (
+    "--text",
+    "--no-renames",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-color",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+)
 PATTERNS = {
     "SQL sinks": r"db_(query|execute|fetch_assoc|fetch_row|fetch_cell)\s*\(",
     "SQL concatenation": r'"(?:SELECT|INSERT|UPDATE|DELETE|WHERE|FROM|ORDER BY|LIMIT).*\.\s*\$',

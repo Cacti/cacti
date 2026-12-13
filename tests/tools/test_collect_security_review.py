@@ -338,6 +338,19 @@ class CollectionTests(unittest.TestCase):
         self.assertTrue(COLLECT.is_source("dir/.bashrc"))
         self.assertFalse(COLLECT.is_source("logo.PNG"))
 
+    def test_renamed_file_is_shown_in_full(self) -> None:
+        def base(repo):
+            (repo / "docs").mkdir()
+            (repo / "docs" / "notes.txt").write_text("<?php system($_GET['c']);\n")
+
+        def change(repo):
+            (repo / "docs" / "notes.txt").rename(repo / "docs" / "notes.php")
+        with tempfile.TemporaryDirectory() as tmp:
+            diff, status = collect_change(tmp, base, change)
+        self.assertNotIn(b"rename from", diff)
+        self.assertIn(b"+++ b/docs/notes.php\n@@ -0,0 +1 @@\n+<?php system($_GET['c']);", diff)
+        self.assertEqual(NO_GAPS, status)
+
 
 if __name__ == "__main__":
     unittest.main()
