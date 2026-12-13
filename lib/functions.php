@@ -1181,14 +1181,24 @@ function cacti_validate_theme(string $requested) : string {
  * Store a theme requested through the newtheme request variable in the
  * session, reduced to an installed theme name.
  *
- * include/global.php calls this once per web request. A non-string value
- * (newtheme[]) validates like an empty request, so the session receives the
- * default theme rather than an array or a path.
+ * include/global.php calls this once per web request. A value that is not an
+ * installed theme name, such as the newtheme=1 that auth_login_redirect() and
+ * Clear User Settings send, or a non-string value (newtheme[]), drops the
+ * cached theme and resolves it again, so the session receives the user's own
+ * theme, or the default theme, rather than an array or a path.
  */
 function cacti_apply_newtheme_request() : void {
 	if (isrv('newtheme')) {
-		$newtheme                   = gnrv('newtheme');
-		$_SESSION['selected_theme'] = cacti_validate_theme(is_string($newtheme) ? $newtheme : '');
+		$newtheme = gnrv('newtheme');
+		$newtheme = is_string($newtheme) ? $newtheme : '';
+
+		if (cacti_validate_theme($newtheme) !== $newtheme) {
+			unset($_SESSION['selected_theme']);
+
+			$newtheme = get_selected_theme();
+		}
+
+		$_SESSION['selected_theme'] = cacti_validate_theme($newtheme);
 	}
 }
 
