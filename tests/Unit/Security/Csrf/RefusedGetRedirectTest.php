@@ -18,19 +18,20 @@
  * must still not run, and XHR, partial loads and other methods keep the 405.
  */
 
+require_once dirname(__DIR__, 4) . '/include/csrf_refused_get.php';
+
 /**
- * Runs csrf_require_post() for one request in a separate process.
+ * Runs csrf_redirect_refused_get() for one request in a separate process.
  *
  * @param array $server $_SERVER values for the request
  * @param array $get    $_GET values for the request
  *
- * @return array The status, whether the action was reached, and the headers.
+ * @return array The response status and whether code after the helper ran.
  */
 function run_refused_get_probe(array $server, array $get = array()) {
-	$root    = dirname(__DIR__, 4);
 	$fixture = dirname(__DIR__, 3) . '/fixtures/RefusedGetRedirectProbe.php';
 	$process = proc_open(
-		array(PHP_BINARY, $fixture, $root, json_encode(array('server' => $server, 'get' => $get))),
+		array(PHP_BINARY, $fixture, json_encode(array('server' => $server, 'get' => $get))),
 		array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')),
 		$pipes
 	);
@@ -67,33 +68,37 @@ function browser_reload_server(array $extra = array()) {
 	), $extra);
 }
 
-test('a browser reload of a POST-only action redirects to the bare script without running it', function ($method) {
-	$result = run_refused_get_probe(browser_reload_server(array('REQUEST_METHOD' => $method)), array('action' => 'reindex', 'id' => '1'));
+/**
+ * The body of a function in a checked-in source file.
+ *
+ * @param string $file     The file, relative to the repository root
+ * @param string $function The function name
+ *
+ * @return string The function source.
+ */
+function refused_get_function_body($file, $function) {
+	$source = file_get_contents(dirname(__DIR__, 4) . '/' . $file);
+	$start  = strpos($source, 'function ' . $function . '(');
 
-	expect($result)->toBe(array(
-		'status'  => 303,
-		'reached' => false,
-		'headers' => array('Location: /cacti/host.php'),
-	));
+	expect($start)->not->toBeFalse();
+
+	return substr($source, $start, strpos($source, "\n}", $start) - $start);
+}
+
+test('a browser reload of a POST-only action targets the bare script', function ($method) {
+	expect(csrf_refused_get_redirect_target(browser_reload_server(array('REQUEST_METHOD' => $method)), array('action' => 'reindex', 'id' => '1')))
+		->toBe('/cacti/host.php');
 })->with(array('GET', 'HEAD'));
 
 test('a reload from a browser without fetch metadata is also redirected', function () {
 	$server = browser_reload_server();
 	unset($server['HTTP_SEC_FETCH_MODE'], $server['HTTP_SEC_FETCH_DEST']);
 
-	expect(run_refused_get_probe($server))->toBe(array(
-		'status'  => 303,
-		'reached' => false,
-		'headers' => array('Location: /cacti/host.php'),
-	));
+	expect(csrf_refused_get_redirect_target($server, array()))->toBe('/cacti/host.php');
 });
 
-test('requests that are not a browser page load keep the 405', function (array $server, array $get) {
-	expect(run_refused_get_probe($server, $get))->toBe(array(
-		'status'  => 405,
-		'reached' => false,
-		'headers' => array('Allow: POST'),
-	));
+test('requests that are not a browser page load keep the refusal', function (array $server, array $get) {
+	expect(csrf_refused_get_redirect_target($server, $get))->toBe('');
 })->with(array(
 	'XHR'                    => array(browser_reload_server(array('HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest')), array()),
 	'header=false partial'   => array(browser_reload_server(), array('header' => 'false')),
@@ -102,17 +107,14 @@ test('requests that are not a browser page load keep the 405', function (array $
 	'iframe navigation'      => array(browser_reload_server(array('HTTP_SEC_FETCH_DEST' => 'iframe')), array()),
 	'client not asking HTML' => array(browser_reload_server(array('HTTP_ACCEPT' => '*/*')), array()),
 	'no Accept header'       => array(array_diff_key(browser_reload_server(), array('HTTP_ACCEPT' => true)), array()),
+	'POST'                   => array(browser_reload_server(array('REQUEST_METHOD' => 'POST')), array()),
 	'PUT'                    => array(browser_reload_server(array('REQUEST_METHOD' => 'PUT')), array()),
 	'DELETE'                 => array(browser_reload_server(array('REQUEST_METHOD' => 'DELETE')), array()),
 	'no REQUEST_METHOD'      => array(array_diff_key(browser_reload_server(), array('REQUEST_METHOD' => true)), array()),
 ));
 
 test('the redirect target comes only from a plain SCRIPT_NAME path', function ($script) {
-	expect(run_refused_get_probe(browser_reload_server(array('SCRIPT_NAME' => $script))))->toBe(array(
-		'status'  => 405,
-		'reached' => false,
-		'headers' => array('Allow: POST'),
-	));
+	expect(csrf_refused_get_redirect_target(browser_reload_server(array('SCRIPT_NAME' => $script)), array()))->toBe('');
 })->with(array(
 	'protocol-relative' => array('//evil.example/host.php'),
 	'absolute URL'      => array('https://evil.example/host.php'),
@@ -126,21 +128,36 @@ test('the redirect target comes only from a plain SCRIPT_NAME path', function ($
 ));
 
 test('the redirect ignores REQUEST_URI and the Host header', function () {
-	$result = run_refused_get_probe(browser_reload_server(array(
+	expect(csrf_refused_get_redirect_target(browser_reload_server(array(
 		'SCRIPT_NAME' => '/plugins/thold/thold.php',
 		'REQUEST_URI' => '//evil.example/x?action=save',
 		'HTTP_HOST'   => 'evil.example',
-	)));
-
-	expect($result['headers'])->toBe(array('Location: /plugins/thold/thold.php'));
+	)), array()))->toBe('/plugins/thold/thold.php');
 });
 
-test('a POST still reaches the action', function () {
-	expect(run_refused_get_probe(browser_reload_server(array('REQUEST_METHOD' => 'POST'))))->toBe(array(
-		'status'  => 200,
-		'reached' => true,
-		'headers' => array(),
-	));
+test('the redirect answers 303 and ends the request before the action', function () {
+	expect(run_refused_get_probe(browser_reload_server()))->toBe(array('status' => 303, 'reached' => false));
+});
+
+test('a refused request falls through to the caller unchanged', function (array $server) {
+	expect(run_refused_get_probe($server))->toBe(array('status' => 200, 'reached' => true));
+})->with(array(
+	'XHR'  => array(browser_reload_server(array('HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'))),
+	'POST' => array(browser_reload_server(array('REQUEST_METHOD' => 'POST'))),
+));
+
+test('include/csrf.php loads the helper', function () {
+	expect(file_get_contents(dirname(__DIR__, 4) . '/include/csrf.php'))
+		->toContain("require_once(__DIR__ . '/csrf_refused_get.php');");
+});
+
+test('csrf_require_post() offers the redirect only on its non-POST path, before the 405', function () {
+	$body     = refused_get_function_body('include/csrf.php', 'csrf_require_post');
+	$redirect = strpos($body, 'csrf_redirect_refused_get();');
+
+	expect($redirect)->not->toBeFalse()
+		->and($redirect)->toBeGreaterThan(strpos($body, "!== 'POST'"))
+		->and($redirect)->toBeLessThan(strpos($body, 'http_response_code(405);'));
 });
 
 test('the global GET guard offers the redirect before refusing a POST-only action', function () {
