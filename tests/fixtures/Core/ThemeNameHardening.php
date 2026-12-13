@@ -149,12 +149,13 @@ check(!cacti_validate_user_setting_value('selected_theme', true, ['method' => 'd
 check(!cacti_validate_user_setting_value('selected_theme', 1.0, ['method' => 'drop_array', 'array' => [1 => 'One']]), 'Float value');
 check(cacti_validate_user_setting_value('full_name', 'any', ['method' => 'textbox']) === 'any', 'Unlisted setting');
 
-// A newtheme value that is not an installed theme only drops the cached name.
+// A newtheme value that is not an installed theme is never stored: the cached name is dropped and
+// the user's own theme, or the default theme, is resolved again.
 $_SESSION                      = [\SESS_USER_ID => 7, 'selected_theme' => 'dark'];
 $GLOBALS['fixture']['request'] = ['newtheme' => '../../x'];
 \cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_apply_newtheme_request', __NAMESPACE__);
 cacti_apply_newtheme_request();
-check(!isset($_SESSION['selected_theme']), 'newtheme flag');
+check(($_SESSION['selected_theme'] ?? null) === 'modern', 'newtheme flag');
 
 // Pages print the name as an encoded script value.
 $_SESSION = [\SESS_USER_ID => 7, 'selected_theme' => 'dark'];
