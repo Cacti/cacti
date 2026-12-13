@@ -320,7 +320,7 @@ class CactiSecureHeaders {
 		header('P3P: CP="CAO PSA OUR"');
 		header('X-Content-Type-Options: nosniff');
 		header('Referrer-Policy: strict-origin-when-cross-origin');
-		header('Permissions-Policy: camera=(), geolocation=(), interest-cohort=(), microphone=(), payment=(), usb=()');
+		header('Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(), usb=()');
 		header('Cache-Control: no-store, no-cache, must-revalidate');
 	}
 }

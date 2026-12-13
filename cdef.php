@@ -499,7 +499,7 @@ function item_edit() {
 	html_start_box(__esc('CDEF Items [edit: %s]', $cdef_name), '100%', '', '3', 'center', '');
 
 	if (isset_request_var('type_select')) {
-		$current_type = get_request_var('type_select');
+		$current_type = get_filter_request_var('type_select');
 	} elseif (isset($cdef['type'])) {
 		$current_type = $cdef['type'];
 	} else {

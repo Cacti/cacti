@@ -1057,6 +1057,7 @@ function data_query_item_edit() {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	var graph_template_id_prev=<?php print $item;?>;
 
+	$(function() {
 	$('.remover').on('click', function(event) {
 		event.preventDefault();
 		var href = $(this).data('url') || $(this).attr('href');
@@ -1112,6 +1113,7 @@ function data_query_item_edit() {
 				applySkin();
 			});
 		}
+	});
 	});
 	</script>
 	<?php
@@ -1329,7 +1331,7 @@ function data_query_edit() {
 			event.preventDefault();
 
 			request = $(this).attr('href');
-			$.get(request)
+			$.post(request, { __csrf_magic: csrfMagicToken })
 				.done(function(data) {
 					$('#cdialog').html(data);
 

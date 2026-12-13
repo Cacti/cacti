@@ -187,10 +187,6 @@ function draw_edit_form($array) {
 			kill_session_var('form_change_actions');
 			kill_session_var('form_click_actions');
 		}
-
-		if (isset($_SESSION['sess_error_fields'])) {
-			kill_session_var('sess_error_fields');
-		}
 	}
 
 }

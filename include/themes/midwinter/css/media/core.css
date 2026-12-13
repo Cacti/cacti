@@ -2090,7 +2090,7 @@ div.submenu span {
 }
 
 .tabs nav a.selected {
-    color: var(--text-color-lighter);
+    color: #ffffff;
     background: none;
     background-color: #1c1e2d;
     border-bottom: 3px solid var(--background-lowlight);

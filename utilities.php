@@ -3294,8 +3294,14 @@ function snmpagent_utilities_run_eventlog(){
 	/* ================= input validation ================= */
 	get_filter_request_var('receiver');
 
-	if(!in_array(get_request_var('severity'), array_keys($severity_levels)) && get_request_var('severity') != '-1' && get_request_var('severity') != '') {
-		die_html_input_error();
+	if (isset_request_var('severity')) {
+		$severity = get_nfilter_request_var('severity');
+
+		if (!in_array($severity, array_keys($severity_levels)) && $severity != '-1' && $severity != '') {
+			die_html_input_error();
+		}
+
+		set_request_var('severity', $severity);
 	}
 	/* ==================================================== */
 

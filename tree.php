@@ -685,7 +685,7 @@ function form_save() {
 		$save['name']          = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 		$save['sort_type']     = form_input_validate(get_nfilter_request_var('sort_type'), 'sort_type', '', true, 3);
 		$save['last_modified'] = date('Y-m-d H:i:s', time());
-		$save['enabled']       = get_request_var('enabled') == 'true' || get_request_var('enabled') == 'on' ? 'on':'off';
+		$save['enabled']       = in_array(get_nfilter_request_var('enabled'), array('true', 'on'), true) ? 'on':'off';
 		$save['modified_by']   = $_SESSION['sess_user_id'];
 
 		if (isempty_request_var('sequence')) {
@@ -984,6 +984,14 @@ function tree_edit($partial = false) {
 			FROM graph_tree
 			WHERE id = ?',
 			array(get_request_var('id')));
+
+		if (!cacti_sizeof($tree)) {
+			raise_message('tree_not_found', __('Tree not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('tree.php');
+
+			exit;
+		}
 
 		$header_label = __esc('Trees [edit: %s]', $tree['name']);
 
@@ -1497,14 +1505,17 @@ function tree_edit($partial = false) {
 				}
 			})
 			.on('create_node.jstree', function (e, data) {
-				$.post('?action=create_node', { 'id' : data.node.parent, 'tree_id' : $('#id').val(), 'position' : data.position, 'text' : data.node.text, '__csrf_magic' : csrfMagicToken })
+				var requested = data.node.text;
+
+				$.post('?action=create_node', { 'id' : data.node.parent, 'tree_id' : $('#id').val(), 'position' : data.position, 'text' : requested, '__csrf_magic' : csrfMagicToken })
 					.done(function (d) {
 						data.instance.set_id(data.node, d.id);
 						data.instance.set_text(data.node, d.text);
-						data.instance.edit(data.node);
 
-						if (d.text != '<?php print __esc('New Node');?>') {
+						if (d.text != requested) {
 							$('.jstree').jstree(true).refresh();
+						} else {
+							data.instance.edit(data.node);
 						}
 					})
 					.fail(function () {

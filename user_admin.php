@@ -987,7 +987,7 @@ function graph_perms_edit($tab, $header_label) {
 				form_alternate_row('line' . $g['local_graph_id'], true);
 				form_selectable_cell(filter_value($g['title_cache'], get_request_var('filter')), $g['local_graph_id']);
 				form_selectable_cell($g['local_graph_id'], $g['local_graph_id']);
-				form_selectable_cell(get_permission_string($g, $policies), $g['local_graph_id']);
+				form_selectable_cell(get_permission_string($g, $policies, get_request_var('id')), $g['local_graph_id']);
 				form_checkbox_cell($g['title_cache'], $g['local_graph_id']);
 				form_end_row();
 			}
@@ -1612,13 +1612,17 @@ function user_realms_edit($header_label) {
 
 	html_start_box('', '100%', '', '3', 'center', '');
 
-	/* do cacti realms first */
+	/* do cacti realms first, drawing each realm once even when several roles list it */
+	$drawn_realms = array();
+
 	foreach($user_auth_roles as $role_name => $perms) {
 		print "<tr class='tableHeader'><th colspan='2'>" . html_escape($role_name) . "</th></tr>";
 		print "<tr class='odd'><td colspan='2'><div class='flexContainer'>";
 
 		foreach($perms as $realm) {
-			if (isset($user_auth_realms[$realm])) {
+			if (isset($user_auth_realms[$realm]) && !isset($drawn_realms[$realm])) {
+				$drawn_realms[$realm] = true;
+
 				$set = db_fetch_cell_prepared('SELECT realm_id
 					FROM user_auth_realm
 					WHERE user_id = ?

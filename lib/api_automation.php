@@ -309,7 +309,7 @@ function display_matching_hosts($rule, $rule_type, $url) {
 		get_request_var('sort_column'),
 		get_request_var('sort_direction'),
 		'1',
-		$url . '?action=edit&id=' . get_request_var('id') . '&paged=' . get_request_var('paged')
+		$url . '&paged=' . get_request_var('paged')
 	);
 
 	if (cacti_sizeof($hosts)) {
@@ -333,8 +333,6 @@ function display_matching_hosts($rule, $rule_type, $url) {
 	if (cacti_sizeof($hosts)) {
 		print $nav;
 	}
-
-	form_end();
 }
 
 /**
@@ -611,12 +609,12 @@ function display_matching_graphs($rule, $rule_type, $url) {
 		get_request_var('sort_column'),
 		get_request_var('sort_direction'),
 		'1',
-		$url . '?action=edit&id=' . get_request_var('id') . '&page=' . get_request_var('page')
+		$url . '&page=' . get_request_var('page')
 	);
 
 	if (cacti_sizeof($graph_list)) {
 		foreach ($graph_list as $graph) {
-			$template_name = ((empty($graph['name'])) ? '<em>' . __('None') . '</em>' : html_escape($graph['name']));
+			$template_name = ((empty($graph['name'])) ? '<em>' . __('None') . '</em>' : filter_value($graph['name'], get_request_var('filter')));
 			form_alternate_row('line' . $graph['local_graph_id'], true);
 			form_selectable_cell(filter_value($graph['description'], get_request_var('filter'), 'host.php?action=edit&id=' . $graph['host_id']), $graph['local_graph_id']);
 			form_selectable_cell(filter_value($graph['hostname'], get_request_var('filter')), $graph['local_graph_id']);
@@ -624,7 +622,7 @@ function display_matching_graphs($rule, $rule_type, $url) {
 			form_selectable_cell(get_colored_device_status(($graph['disabled'] == 'on' ? true : false), $graph['status']), $graph['local_graph_id'], '', 'center');
 			form_selectable_cell(filter_value(title_trim($graph['title_cache'], read_config_option('max_title_length')), get_request_var('filter'), 'graphs.php?action=graph_edit&id=' . $graph['local_graph_id']), $graph['local_graph_id']);
 			form_selectable_cell($graph['local_graph_id'], $graph['local_graph_id']);
-			form_selectable_cell(filter_value($template_name, get_request_var('filter')), $graph['local_graph_id']);
+			form_selectable_cell($template_name, $graph['local_graph_id']);
 			form_end_row();
 		}
 	} else {
@@ -636,8 +634,6 @@ function display_matching_graphs($rule, $rule_type, $url) {
 	if (cacti_sizeof($graph_list)) {
 		print $nav;
 	}
-
-	form_end();
 }
 
 /**
@@ -1301,7 +1297,7 @@ function display_matching_trees ($rule_id, $rule_type, $item, $url) {
 		get_request_var('sort_column'),
 		get_request_var('sort_direction'),
 		'1',
-		$url . '?action=edit&id=' . get_request_var('id') . '&page=' . get_request_var('page')
+		$url . '&page=' . get_request_var('page')
 	);
 
 	$i = 0;

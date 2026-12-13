@@ -1626,7 +1626,7 @@ function draw_actions_dropdown($actions_array, $delete_action = 1) {
 			});
 
 			$('#submit').each(function() {
-				if ($(this).button === 'function') {
+				if ($(this).button('instance')) {
 					$(this).button('enable');
 				} else {
 					$(this).prop('disabled', false);
@@ -1638,7 +1638,7 @@ function draw_actions_dropdown($actions_array, $delete_action = 1) {
 			});
 
 			$('#submit').each(function() {
-				if ($(this).button === 'function') {
+				if ($(this).button('instance')) {
 					$(this).button('disable');
 				} else {
 					$(this).prop('disabled', true);
@@ -1646,7 +1646,7 @@ function draw_actions_dropdown($actions_array, $delete_action = 1) {
 			});
 		} else if (<?php print $delete_action;?> != 0) {
 			$('#submit').each(function() {
-				if ($(this).button === 'function') {
+				if ($(this).button('instance')) {
 					$(this).button('enable');
 				} else {
 					$(this).prop('disabled', false);

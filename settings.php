@@ -601,13 +601,14 @@ default:
 				}
 			}).trigger('change');
 
-			$('#extended_paths').on('change', function() {
-				if ($(this).is(':checked')) {
-					$('#row_extended_paths_type').show();
-				} else {
-					$('#row_extended_paths_type').hide();
-				}
-			}).trigger('change');
+			$('#extended_paths, #extended_paths_type').on('change', function() {
+				var structured = $('#extended_paths').is(':checked');
+
+				$('#row_extended_paths_type').toggle(structured);
+				$('#row_extended_paths_hashes').toggle(structured && $('#extended_paths_type').val().indexOf('hash') === 0);
+			});
+
+			$('#extended_paths').trigger('change');
 		} else if (currentTab == 'mail') {
 			$('#row_settings_email_header div.formHeaderText').append('<div id="emailtest" class="emailtest">' + <?php print json_encode(__esc('Send a Test Email'));?> + '</div>');
 

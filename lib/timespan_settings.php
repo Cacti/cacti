@@ -36,10 +36,12 @@ $timespan = array();
 
 /* set variables for first time use */
 initialize_timespan($timespan);
-$timeshift = set_timeshift();
 
 /* if the user does not want to see timespan selectors */
 process_html_variables();
+
+/* read the timeshift after the posted one is stored, so a changed shift applies right away */
+$timeshift = set_timeshift();
 process_user_input($timespan, $timeshift);
 
 /* save session variables */

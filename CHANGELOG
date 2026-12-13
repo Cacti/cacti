@@ -381,10 +381,42 @@ Cacti CHANGELOG
 -issue#9593: Use the configured PHP binary for imported Unix Ping scripts and expose interface speed fields as graph outputs
 -issue#9595: Remove the suggested values of a Data Query's Graph Templates when the Data Query is deleted
 -issue#9596: Bind the window resize handler once instead of on every ajax page load
+-issue: Apply a changed graph timeshift on the first shift click instead of the next one
+-issue: Bind the Data Query suggested value Add buttons after the page loads so they also work after a full page load
+-issue: Close the script tag on the Permission Denied page so its page script runs
+-issue: Disable the Create Aggregate Graph Continue button until an item is totalled
+-issue: Draw each realm once on the User Permissions tab instead of repeating Console Access
+-issue: Escape Automation rule Graph Template names once and show None as markup
+-issue: Exclude Site items from the tree branch selectors
+-issue: Fix Automation Graph and Tree Rule pages ending a form they never started, which broke their page script and posted rule saves twice
 -issue: Fix Script Server performance issues with continual checks to the file include file path
+-issue: Fix Spike Kill failing with a fatal error when an RRA holds only NaN samples
+-issue: Fix the Automation rule matching tables' sort links repeating the query string
+-issue: Fix typos and stray markup in the Device Template, Color Template and import confirmation and preview pages
+-issue: Keep invalid field highlights on edit forms that draw several sections
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
+-issue: List only Graph Templates graphing the same Data Templates when changing the Graph Template of a Graph
+-issue: Make the Actions Go button follow the jQuery UI button state
+-issue: Migrate Aggregate Graphs using the Graph Template of their member Graphs
+-issue: Number new Device Rules last and store their sysDescr as entered
+-issue: Open new Reports on the Details tab instead of the tab last used on another Report
+-issue: Post the Data Query Graph Template removal confirmation, which only accepts POST
+-issue: Redirect with a message when editing a Tree or Tree Rule that no longer exists
+-issue: Refresh the tree editor after creating a branch only when the server renamed it, so the new branch can be named in place
+-issue: Refuse to create an Aggregate Graph without a Graph Title
+-issue: Remove the unrecognized interest-cohort feature from the Permissions-Policy header
 -issue: Return an account whose password Cacti does not manage from the Change Password page to its saved return page, and correct a mistyped variable in the page's return address check
+-issue: Send Reports with their configured From Name
+-issue: Show Max Device Hash Directories only for the hash Directory Patterns
+-issue: Show NaN values in the graph data table as gaps instead of unexpected values
+-issue: Show the paper-plane welcome and confirmation text and the midwinter selected Settings tab in readable colors
 -issue: Show the spike-removal Variance percentage with a single percent sign; the translatable text used %%%, so PHP 8 sprintf() stopped with an unknown format specifier error
+-issue: Stop adding a second separator to paging links
+-issue: Treat a numeric Graph Template filter on the Graphs page as a Graph Template id
+-issue: Use the edited user's Hide Disabled setting for the Graph Permissions Effective Policy
+-issue: Validate Data Source Profile step, heartbeat and X-Files Factor values
+-issue: Validate LDAP domain numeric fields before saving the domain
+-issue: Validate request values several pages read without input validation
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
 -feature#7364: Allow Users to Choose to Hide Graph Template on Site Trees
 -feature#7388: Allow admin to pass CSV file to change device script for bulk changes

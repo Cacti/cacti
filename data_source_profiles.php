@@ -121,6 +121,8 @@ function form_save() {
 		set_request_var('profile_id', 0);
 	}
 
+	get_filter_request_var('heartbeat');
+
 	if (get_request_var('id') > 0) {
 		$prev_heartbeat = db_fetch_cell_prepared('SELECT heartbeat
 			FROM data_source_profiles
@@ -137,9 +139,9 @@ function form_save() {
 		$save['name']           = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 
 		if (isset_request_var('step')) {
-			$save['step']           = form_input_validate(get_nfilter_request_var('step'), 'step', '', false, 3);
-			$save['heartbeat']      = form_input_validate(get_nfilter_request_var('heartbeat'), 'heartbeat', '', false, 3);
-			$save['x_files_factor'] = form_input_validate(get_nfilter_request_var('x_files_factor'), 'x_files_factor', '', false, 3);
+			$save['step']           = form_input_validate(get_nfilter_request_var('step'), 'step', '^[0-9]+$', false, 3);
+			$save['heartbeat']      = form_input_validate(get_nfilter_request_var('heartbeat'), 'heartbeat', '^[0-9]+$', false, 3);
+			$save['x_files_factor'] = form_input_validate(get_nfilter_request_var('x_files_factor'), 'x_files_factor', '^(0?\.[0-9]+|0|1|1\.0*)$', false, 3);
 		}
 
 		if (isset_request_var('default')) {

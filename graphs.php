@@ -589,6 +589,33 @@ function get_common_graph_templates(&$graph) {
 	// Default in worst case
 	$gtsql = 'SELECT gt.id, gt.name FROM graph_templates AS gt ORDER BY name';
 
+	/* graphs not built from a Data Query are only compatible with templates graphing the same Data Templates */
+	if (cacti_sizeof($graph) && !empty($graph['local_graph_id'])) {
+		$data_template_ids = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_template_id
+			FROM graph_templates_item AS gti
+			INNER JOIN data_template_rrd AS dtr
+			ON dtr.id = gti.task_item_id
+			WHERE gti.local_graph_id = ?
+			AND dtr.data_template_id > 0',
+			array($graph['local_graph_id'])), 'data_template_id', 'data_template_id');
+
+		if (cacti_sizeof($data_template_ids)) {
+			$dt_list = implode(',', array_map('intval', $data_template_ids));
+
+			$gtsql = "SELECT gt.id, gt.name
+				FROM graph_templates AS gt
+				INNER JOIN graph_templates_item AS gti
+				ON gti.graph_template_id = gt.id
+				AND gti.local_graph_id = 0
+				LEFT JOIN data_template_rrd AS dtr
+				ON dtr.id = gti.task_item_id
+				GROUP BY gt.id, gt.name
+				HAVING SUM(dtr.data_template_id IN ($dt_list)) > 0
+				AND SUM(dtr.data_template_id NOT IN ($dt_list)) = 0
+				ORDER BY gt.name";
+		}
+	}
+
 	if ($dqid > 0) {
 		$sqgi = db_fetch_cell_prepared('SELECT GROUP_CONCAT(id) AS id
 			FROM snmp_query_graph
@@ -718,6 +745,12 @@ function form_actions() {
 				$local_graph_id = 0; // this will be a new graph
 				$member_graphs  = $selected_items;
 				$graph_title    = form_input_validate(get_nfilter_request_var('title_format'), 'title_format', '', true, 3);
+
+				if (trim($graph_title) == '') {
+					raise_message('aggregate_title_required', __('An Aggregate Graph requires a Graph Title.'), MESSAGE_LEVEL_ERROR);
+					header('Location: graphs.php');
+					exit;
+				}
 
 				/* future aggregate_graphs entry */
 				$ag_data = array();
@@ -1292,9 +1325,9 @@ function form_actions() {
 
 				function checkSubmit() {
 					if ($('input[id^="agg_total"]:checked').length == 0) {
-						$('input[type="submit"]').prop('disable', true).addClass('ui-state-disabled');;
+						$('input[type="submit"]').prop('disabled', true).addClass('ui-state-disabled');
 					} else {
-						$('input[type="submit"]').prop('disable', true).removeClass('ui-state-disabled');;
+						$('input[type="submit"]').prop('disabled', false).removeClass('ui-state-disabled');
 					}
 				}
 
@@ -2289,6 +2322,12 @@ function graph_management() {
 		$sql_where  .= ($sql_where != '' ? ' AND ':'WHERE ') . ' gtg.graph_template_id = 0';
 	} elseif (!isempty_request_var('template_id')) {
 		$parts = explode('_', get_request_var('template_id'));
+
+		/* a bare number is a Graph Template id */
+		if (cacti_sizeof($parts) == 1) {
+			$parts = array('cg', $parts[0]);
+		}
+
 		if ($parts[0] == 'cg') {
 			input_validate_input_number($parts[1]);
 			$sql_where  .= ($sql_where != '' ? ' AND ':'WHERE ') . ' gl.graph_template_id = ' . $parts[1];

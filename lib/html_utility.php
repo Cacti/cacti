@@ -1696,10 +1696,8 @@ function get_page_list($current_page, $pages_per_screen, $rows_per_page, $total_
 	$pages_per_screen += 2;
 	$url_page_select = "<ul class='pagination'>";
 
-	if (strpos($url, '?') !== false) {
-		$url .= '&';
-	} else {
-		$url .= '?';
+	if (!in_array(substr($url, -1), array('?', '&'), true)) {
+		$url .= (strpos($url, '?') !== false ? '&' : '?');
 	}
 
 	$url_ellipsis = '<li><span>...</span></li>';

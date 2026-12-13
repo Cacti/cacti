@@ -646,6 +646,15 @@ function automation_tree_rules_edit() {
 	$rule = array();
 	if (!isempty_request_var('id')) {
 		$rule = db_fetch_row_prepared('SELECT * FROM automation_tree_rules WHERE id = ?', array(get_request_var('id')));
+
+		if (!cacti_sizeof($rule)) {
+			raise_message('rule_not_found', __('Tree Rule not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('automation_tree_rules.php');
+
+			exit;
+		}
+
 		$header_label = __esc('Tree Rule Selection [edit: %s]', $rule['name']);
 	} else {
 		$header_label = __('Tree Rules Selection [new]');
