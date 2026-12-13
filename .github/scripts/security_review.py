@@ -30,24 +30,24 @@ import ai_review  # noqa: E402  # pyright: ignore[reportMissingImports]  (siblin
 # ---------------------------------------------------------------------------
 
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
-GITHUB_TOKEN      = os.environ.get("GITHUB_TOKEN", "")
-GITHUB_REPO       = os.environ.get("GITHUB_REPOSITORY", "")   # "owner/repo"
-PR_NUMBER         = os.environ.get("GITHUB_PR_NUMBER", "")
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
+GITHUB_REPO = os.environ.get("GITHUB_REPOSITORY", "")  # "owner/repo"
+PR_NUMBER = os.environ.get("GITHUB_PR_NUMBER", "")
 
 REVIEW_DIR = Path(os.environ.get("RUNNER_TEMP", str(Path(__file__).resolve().parent))) / "cacti-security-review"
 
-PROMPT_FILE  = os.environ.get("SECURITY_PROMPT_FILE", ".github/prompts/security-review.md")
-DIFF_FILE    = os.environ.get("PR_DIFF_FILE",    str(REVIEW_DIR / "pr.diff"))
-GREP_FILE    = os.environ.get("GREP_HITS_FILE",  str(REVIEW_DIR / "grep_hits.txt"))
-HOTSPOT_FILE = os.environ.get("HOTSPOT_FILE",    str(REVIEW_DIR / "hotspot_contents.txt"))
+PROMPT_FILE = os.environ.get("SECURITY_PROMPT_FILE", ".github/prompts/security-review.md")
+DIFF_FILE = os.environ.get("PR_DIFF_FILE", str(REVIEW_DIR / "pr.diff"))
+GREP_FILE = os.environ.get("GREP_HITS_FILE", str(REVIEW_DIR / "grep_hits.txt"))
+HOTSPOT_FILE = os.environ.get("HOTSPOT_FILE", str(REVIEW_DIR / "hotspot_contents.txt"))
 
-MODEL          = ai_review.model_from_env("SECURITY_REVIEW_MODEL")
+MODEL = ai_review.model_from_env("SECURITY_REVIEW_MODEL")
 # Large enough that a full review fits; a reply cut off at this limit is
 # treated as incomplete rather than trusted.
-MAX_TOKENS     = 16_000
-MAX_DIFF       = 40_000
-MAX_GREP       = 20_000
-MAX_HOTSPOT    = 20_000
+MAX_TOKENS = 16_000
+MAX_DIFF = 40_000
+MAX_GREP = 20_000
+MAX_HOTSPOT = 20_000
 
 
 # ---------------------------------------------------------------------------
@@ -83,9 +83,9 @@ def post_pr_comment(body: str) -> None:
 # ---------------------------------------------------------------------------
 
 # The review prompt requires the first line to read "DECISION: <marker>".
-DECISION_BLOCK  = "BLOCK PR"
+DECISION_BLOCK = "BLOCK PR"
 DECISION_REVIEW = "REVIEW REQUIRED"
-DECISION_PASS   = "NO BLOCKING SECURITY ISSUES FOUND"
+DECISION_PASS = "NO BLOCKING SECURITY ISSUES FOUND"
 DECISIONS = (DECISION_BLOCK, DECISION_REVIEW, DECISION_PASS)
 
 
@@ -115,11 +115,15 @@ def final_decision(review: str) -> "str | None":
     lines = review.splitlines()
     for raw in lines:
         stripped = raw.strip()
-        if not stripped or stripped.startswith("```") or (stripped.startswith("#") and "DECISION" not in stripped.upper()):
+        if (
+            not stripped
+            or stripped.startswith("```")
+            or (stripped.startswith("#") and "DECISION" not in stripped.upper())
+        ):
             continue
         first = _marker(stripped.lstrip("-*> "))
         if first.startswith("DECISION"):
-            return _decision_in(_marker(first[len("DECISION"):].lstrip(" :")))
+            return _decision_in(_marker(first[len("DECISION") :].lstrip(" :")))
         break
 
     for raw in reversed(lines):
@@ -193,6 +197,7 @@ def build_user_message(diff: str, grep_out: str, hotspots: str) -> str:
 # Main
 # ---------------------------------------------------------------------------
 
+
 def main() -> None:
     # Load system prompt
     try:
@@ -203,8 +208,8 @@ def main() -> None:
         report_skipped(f"prompt file {PROMPT_FILE} not found")
         sys.exit(0)  # infrastructure failure; do not block PR
 
-    diff     = read_truncated(DIFF_FILE,    MAX_DIFF)
-    grep_out = read_truncated(GREP_FILE,    MAX_GREP)
+    diff = read_truncated(DIFF_FILE, MAX_DIFF)
+    grep_out = read_truncated(GREP_FILE, MAX_GREP)
     hotspots = read_truncated(HOTSPOT_FILE, MAX_HOTSPOT)
 
     try:

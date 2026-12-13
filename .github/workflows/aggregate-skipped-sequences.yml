@@ -53,7 +53,7 @@ jobs:
         database: ['mariadb:10.11', 'mysql:8.4']
         include:
           - database: 'mariadb:10.11'
-            digest: '7db29378d4fdab73f8123bbc2b48905c90d1a4b00cf848b028f1e81e623257f2'
+            digest: 'aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738'
           - database: 'mysql:8.4'
             digest: '6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242'
     services:

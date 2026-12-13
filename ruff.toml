@@ -11,11 +11,4 @@ select = ["E4", "E7", "E9", "F"]
 quote-style = "preserve"
 # tests/tools is linted but not yet reformatted: dozens of open pull requests
 # edit those files, and a mass reformat would conflict with every one.
-# The three scripts below are edited by open pull requests (#9554, #9556,
-# #9558); format them once those merge, then drop them from this list.
-exclude = [
-    "tests/tools/**",
-    ".github/scripts/collect_security_review.py",
-    ".github/scripts/security_review.py",
-    ".github/scripts/update-contributors.py",
-]
+exclude = ["tests/tools/**"]

@@ -20,7 +20,7 @@ import urllib.request
 
 DEFAULT_MODEL = "claude-opus-5-5"
 API_URL = "https://api.anthropic.com/v1/messages"
-API_TIMEOUT = 300   # seconds
+API_TIMEOUT = 300  # seconds
 GITHUB_TIMEOUT = 30
 GITHUB_API = "https://api.github.com/repos/"
 _REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -79,17 +79,21 @@ def build_user_message(inputs: "list[tuple[str, str]]", instruction: str) -> str
     return "\n\n".join([*blocks, instruction])
 
 
-def call_model(api_key: str, model: str, max_tokens: int, system_prompt: str, user_message: str) -> "tuple[str, str | None]":
+def call_model(
+    api_key: str, model: str, max_tokens: int, system_prompt: str, user_message: str
+) -> "tuple[str, str | None]":
     """Call the Anthropic Messages API; return the reply text and stop reason."""
     if not api_key:
         raise RuntimeError("ANTHROPIC_API_KEY is not set")
 
-    payload = json.dumps({
-        "model": model,
-        "max_tokens": max_tokens,
-        "system": system_prompt,
-        "messages": [{"role": "user", "content": user_message}],
-    }).encode()
+    payload = json.dumps(
+        {
+            "model": model,
+            "max_tokens": max_tokens,
+            "system": system_prompt,
+            "messages": [{"role": "user", "content": user_message}],
+        }
+    ).encode()
 
     req = urllib.request.Request(
         API_URL,
@@ -105,18 +109,15 @@ def call_model(api_key: str, model: str, max_tokens: int, system_prompt: str, us
 
     # Only text blocks carry the reply; concatenate them.
     blocks = body.get("content", [])
-    text = "".join(
-        block.get("text", "")
-        for block in blocks
-        if isinstance(block, dict) and block.get("type") == "text"
-    )
+    text = "".join(block.get("text", "") for block in blocks if isinstance(block, dict) and block.get("type") == "text")
     if not text.strip():
         raise EmptyReplyError(f"no text content in API response (stop_reason={body.get('stop_reason')})")
     return text, body.get("stop_reason")
 
 
-def review(prompt_file: str, inputs: "list[tuple[str, str]]", *, api_key: str, model: str,
-           max_tokens: int, instruction: str) -> "tuple[str, str | None]":
+def review(
+    prompt_file: str, inputs: "list[tuple[str, str]]", *, api_key: str, model: str, max_tokens: int, instruction: str
+) -> "tuple[str, str | None]":
     """Run one review: the prompt file as system prompt, inputs fenced."""
     with open(prompt_file, encoding="utf-8") as fh:
         system_prompt = fh.read()
