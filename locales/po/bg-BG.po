@@ -2601,8 +2601,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Кликнете върху „Напред“, за да изтриете следния цвят на цветния шаблон."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Име на цвят:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Шаблон за цвят"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4554,7 +4556,7 @@ msgstr "Изтегли"
 msgid "Change Graph Template"
 msgstr "Промяна на шаблона на графиката"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Създайте съвкупна графика"
 
@@ -7751,9 +7753,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Автоматично откриване/задаване при първо повторно индексиране"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d повторение"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d повторения"
 
 #: include/global_form.php
 #, php-format
@@ -17260,7 +17263,9 @@ msgid "Template Type"
 msgstr "Тип шаблон"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Промени/Разлики"
 
 #: package_import.php templates_import.php
@@ -18275,6 +18280,30 @@ msgstr[1] "Дублиране на сайтове"
 #: sites.php
 msgid "Site not found."
 msgstr "Обектът не е намерен."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Обектът не е намерен."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Не са намерени правила за дърво"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Обобщената графика не съществува"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Броят на шаблоните с графики, използващи това запитване за данни."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20354,6 +20383,13 @@ msgstr "Общ тип"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Метод за въвеждане на данни, използван за събиране на данни за източници на данни, свързани с това запитване за данни."
+
+#~ msgid "Color Name:"
+#~ msgstr "Име на цвят:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d повторение"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Подробности за графиката, Мащабиране и отстраняване на грешки"
