@@ -570,13 +570,57 @@ function get_current_graph_template($local_graph_id) {
 }
 
 /**
+ * Returns the Graph Templates a Graph can change to without losing its Data Sources, which are
+ * those graphing only Data Templates the Graph already uses. Used as part of Cacti's graphs
+ * functionality.
+ *
+ * @param int $local_graph_id The graph.
+ *
+ * @return array|false The compatible Graph Template ids, or false when the Graph has no Data
+ *   Sources and any Graph Template fits.
+ */
+function get_compatible_graph_template_ids($local_graph_id) {
+	$data_templates = db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_template_id
+		FROM graph_templates_item AS gti
+		INNER JOIN data_template_rrd AS dtr
+		ON dtr.id = gti.task_item_id
+		WHERE gti.local_graph_id = ?',
+		array($local_graph_id));
+
+	if (!cacti_sizeof($data_templates)) {
+		return false;
+	}
+
+	$data_template_ids = array_filter(array_map('intval', array_column($data_templates, 'data_template_id')));
+
+	/* Data Sources without a Data Template cannot be matched to any Graph Template */
+	if (cacti_sizeof($data_template_ids) != cacti_sizeof($data_templates)) {
+		return array();
+	}
+
+	$dt_list = implode(',', $data_template_ids);
+
+	return array_map('intval', array_column(db_fetch_assoc("SELECT gt.id
+		FROM graph_templates AS gt
+		INNER JOIN graph_templates_item AS gti
+		ON gti.graph_template_id = gt.id
+		AND gti.local_graph_id = 0
+		LEFT JOIN data_template_rrd AS dtr
+		ON dtr.id = gti.task_item_id
+		GROUP BY gt.id
+		HAVING SUM(dtr.data_template_id IN ($dt_list)) > 0
+		AND SUM(dtr.data_template_id NOT IN ($dt_list)) = 0"), 'id'));
+}
+
+/**
  * Retrieves the common graph templates. Used as part of Cacti's graphs functionality.
  *
  * @param mixed &$graph The graph.
+ * @param array $local_graph_ids All Graphs being changed, the Graph alone when empty.
  *
  * @return string The resulting string.
  */
-function get_common_graph_templates(&$graph) {
+function get_common_graph_templates(&$graph, $local_graph_ids = array()) {
 	$dqid = 0;
 
 	if (cacti_sizeof($graph)) {
@@ -589,31 +633,26 @@ function get_common_graph_templates(&$graph) {
 	// Default in worst case
 	$gtsql = 'SELECT gt.id, gt.name FROM graph_templates AS gt ORDER BY name';
 
-	/* graphs not built from a Data Query are only compatible with templates graphing the same Data Templates */
-	if (cacti_sizeof($graph) && !empty($graph['local_graph_id'])) {
-		$data_template_ids = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_template_id
-			FROM graph_templates_item AS gti
-			INNER JOIN data_template_rrd AS dtr
-			ON dtr.id = gti.task_item_id
-			WHERE gti.local_graph_id = ?
-			AND dtr.data_template_id > 0',
-			array($graph['local_graph_id'])), 'data_template_id', 'data_template_id');
+	/* only offer Graph Templates every Graph being changed is compatible with */
+	if (!cacti_sizeof($local_graph_ids) && cacti_sizeof($graph) && !empty($graph['local_graph_id'])) {
+		$local_graph_ids = array($graph['local_graph_id']);
+	}
 
-		if (cacti_sizeof($data_template_ids)) {
-			$dt_list = implode(',', array_map('intval', $data_template_ids));
+	$allowed = false;
 
-			$gtsql = "SELECT gt.id, gt.name
-				FROM graph_templates AS gt
-				INNER JOIN graph_templates_item AS gti
-				ON gti.graph_template_id = gt.id
-				AND gti.local_graph_id = 0
-				LEFT JOIN data_template_rrd AS dtr
-				ON dtr.id = gti.task_item_id
-				GROUP BY gt.id, gt.name
-				HAVING SUM(dtr.data_template_id IN ($dt_list)) > 0
-				AND SUM(dtr.data_template_id NOT IN ($dt_list)) = 0
-				ORDER BY gt.name";
+	foreach ($local_graph_ids as $local_graph_id) {
+		$compatible = get_compatible_graph_template_ids($local_graph_id);
+
+		if ($compatible !== false) {
+			$allowed = ($allowed === false ? $compatible : array_values(array_intersect($allowed, $compatible)));
 		}
+	}
+
+	if ($allowed !== false) {
+		$gtsql = 'SELECT gt.id, gt.name
+			FROM graph_templates AS gt
+			WHERE ' . (cacti_sizeof($allowed) ? 'gt.id IN (' . implode(',', $allowed) . ')' : '1 = 0') . '
+			ORDER BY gt.name';
 	}
 
 	if ($dqid > 0) {
@@ -697,7 +736,25 @@ function form_actions() {
 				$gt_id_prev_unparsed = get_nfilter_request_var('graph_template_id_prev');
 				parse_validate_graph_template_id('graph_template_id');
 
+				$template_data = parse_graph_template_id($gt_id_unparsed);
+
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
+					/* Data Query Graphs keep their own matching, check the others against their Data Sources */
+					$snmp_query_id = db_fetch_cell_prepared('SELECT snmp_query_id
+						FROM graph_local
+						WHERE id = ?',
+						array($selected_items[$i]));
+
+					if (empty($snmp_query_id)) {
+						$compatible = get_compatible_graph_template_ids($selected_items[$i]);
+
+						if ($compatible !== false && !in_array((int) $template_data['graph_template_id'], $compatible, true)) {
+							raise_message('gt_incompatible_' . $selected_items[$i], __('Graph \'%s\' was not changed because the Graph Template does not use its Data Sources.', get_graph_title($selected_items[$i])), MESSAGE_LEVEL_WARN);
+
+							continue;
+						}
+					}
+
 					change_graph_template($selected_items[$i], $gt_id_unparsed, true);
 				}
 			} elseif (get_request_var('drp_action') == '3') { // duplicate
@@ -1100,7 +1157,7 @@ function form_actions() {
 					<div class='itemlist'><ul>$graph_list</ul></div>
 					<p>" . __('New Graph Template') . "<br>";
 
-					$gtsql = get_common_graph_templates($graph);
+					$gtsql = get_common_graph_templates($graph, $graph_array);
 
 					form_dropdown('graph_template_id', db_fetch_assoc($gtsql), 'name', 'id', '', '', '0');
 

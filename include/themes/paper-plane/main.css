@@ -1923,6 +1923,7 @@ tr>td.textInfo.right {
 .textArea {
 	font-size: 12px;
 	background-color: #222222;
+	color: lightgrey;
 }
 
 .textArea a {

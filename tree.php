@@ -988,9 +988,7 @@ function tree_edit($partial = false) {
 		if (!cacti_sizeof($tree)) {
 			raise_message('tree_not_found', __('Tree not found.'), MESSAGE_LEVEL_ERROR);
 
-			cacti_header('tree.php');
-
-			exit;
+			cacti_redirect('tree.php');
 		}
 
 		$header_label = __esc('Trees [edit: %s]', $tree['name']);

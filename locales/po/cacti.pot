@@ -18188,6 +18188,11 @@ msgstr ""
 msgid "An Aggregate Graph requires a Graph Title."
 msgstr ""
 
+#: graphs.php
+#, php-format
+msgid "Graph '%s' was not changed because the Graph Template does not use its Data Sources."
+msgstr ""
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr ""

@@ -650,9 +650,7 @@ function automation_tree_rules_edit() {
 		if (!cacti_sizeof($rule)) {
 			raise_message('rule_not_found', __('Tree Rule not found.'), MESSAGE_LEVEL_ERROR);
 
-			cacti_header('automation_tree_rules.php');
-
-			exit;
+			cacti_redirect('automation_tree_rules.php');
 		}
 
 		$header_label = __esc('Tree Rule Selection [edit: %s]', $rule['name']);

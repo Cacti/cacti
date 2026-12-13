@@ -145,11 +145,14 @@ function form_save() {
 		}
 
 		if (isset_request_var('default')) {
-			$save['default'] = (isset_request_var('default') ? 'on':'');
-			db_execute('UPDATE data_source_profiles SET `default` = ""');
+			$save['default'] = 'on';
 		}
 
 		if (!is_error_message()) {
+			if (isset($save['default'])) {
+				db_execute('UPDATE data_source_profiles SET `default` = ""');
+			}
+
 			$profile_id = sql_save($save, 'data_source_profiles');
 
 			if ($profile_id) {
