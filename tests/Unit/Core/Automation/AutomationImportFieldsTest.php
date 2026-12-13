@@ -29,12 +29,12 @@
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
-test('automation imports reject malformed fields before writes and preserve exported identifiers (#7470)', function () {
+test('automation imports reject malformed fields before writes and preserve exported identifiers (#7470)', function (): void {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationImportFields.php');
 	expect($result['cases'])->toBe(242);
 });
 
-test('every import field alias is the alias the matching SQL joins that table under (#7470)', function () {
+test('every import field alias is the alias the matching SQL joins that table under (#7470)', function (): void {
 	require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
 
 	$source  = file_get_contents(dirname(__DIR__, 4) . '/lib/api_automation.php');
@@ -48,7 +48,7 @@ test('every import field alias is the alias the matching SQL joins that table un
 	}
 });
 
-test('import refuses every column the rule editors treat as a credential (#7470)', function () {
+test('import refuses every column the rule editors treat as a credential (#7470)', function (): void {
 	require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
 
 	foreach (api_automation_sensitive_host_columns() as $column) {

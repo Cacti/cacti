@@ -10,7 +10,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 4) . '/lib/import.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$this->session = "$database_hostname:$database_port:$database_default";
@@ -40,7 +40,7 @@ beforeEach(function () {
 	$database_sessions[$this->session] = $this->conn;
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	global $database_sessions;
 
 	if ($this->prior === null) {
@@ -50,7 +50,7 @@ afterEach(function () {
 	}
 });
 
-test('an orphaned template item is removed with its graph items only', function () {
+test('an orphaned template item is removed with its graph items only', function (): void {
 	import_remove_orphan_graph_item(1, ['id' => 1, 'hash' => '']);
 
 	$remaining = $this->conn->query('SELECT id FROM graph_templates_item ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);

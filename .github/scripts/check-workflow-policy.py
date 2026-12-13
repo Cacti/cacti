@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -19,6 +21,13 @@ ALLOWED_RUNNERS = {"ubuntu-24.04", "ubuntu-slim"}
 # Workflows allowed to keep checkout credentials. Empty: the automation that
 # pushes a branch scopes its git credentials to the push step instead.
 CHECKOUT_WRITE_WORKFLOWS: set[str] = set()
+# A SHA-pinned action with its release tag as a trailing comment:
+#   uses: owner/repo[/path]@<40 hex> # v1.2.3
+USES_LINE_RE = re.compile(
+    r"^\s*(?:-\s*)?uses:\s*['\"]?(?P<action>[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@(?P<sha>[0-9a-f]{40})['\"]?"
+    r"(?:\s+#\s*(?P<comment>\S.*?))?\s*$"
+)
+VERSION_COMMENT_RE = re.compile(r"^v?\d+(?:\.\d+){0,2}$")
 
 
 def parse_args() -> argparse.Namespace:
@@ -29,7 +38,90 @@ def parse_args() -> argparse.Namespace:
         default=[],
         help="Explicit workflow file paths to validate (relative to repo root).",
     )
+    parser.add_argument(
+        "--verify-tags",
+        action="store_true",
+        help="Also resolve each pin's version comment with git ls-remote (needs network).",
+    )
     return parser.parse_args()
+
+
+def collect_pins(rel: str, text: str, pins: dict, violations: list[str]) -> None:
+    """Record every SHA pin and require a version comment on each."""
+    for number, line in enumerate(text.splitlines(), start=1):
+        match = USES_LINE_RE.match(line)
+        if not match:
+            continue
+        comment = (match["comment"] or "").strip()
+        where = f"{rel}:{number}"
+        if not VERSION_COMMENT_RE.fullmatch(comment):
+            violations.append(f"{where}: SHA-pinned action needs a '# vX[.Y[.Z]]' version comment: {match['action']}")
+            continue
+        pins.setdefault((match["action"], match["sha"]), []).append((comment, where))
+
+
+def check_pin_consistency(pins: dict, violations: list[str]) -> None:
+    """Pins of the same action at the same SHA must name the same version."""
+    for (action, sha), uses in sorted(pins.items()):
+        comments = sorted({comment for comment, _ in uses})
+        if len(comments) > 1:
+            where = ", ".join(f"{loc} ({comment})" for comment, loc in uses)
+            violations.append(f"{action}@{sha}: version comments disagree: {where}")
+
+
+def repository_of(action: str) -> str:
+    return "/".join(action.split("/")[:2])
+
+
+def ls_remote_tag(repository: str, tag: str) -> set[str]:
+    """Return the commits refs/tags/<tag> names, peeled and unpeeled."""
+    result = subprocess.run(
+        ["git", "ls-remote", f"https://github.com/{repository}.git", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        # Outside any checkout, so a worktree or missing .git cannot interfere.
+        cwd=tempfile.gettempdir(),
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or f"git ls-remote exited {result.returncode}")
+    return {line.split()[0] for line in result.stdout.splitlines() if line.strip()}
+
+
+def verify_pin_tags(pins: dict, violations: list[str], resolve=None) -> None:
+    """Check that each version comment's tag points at the pinned SHA."""
+    resolve = resolve or ls_remote_tag
+    resolved: dict = {}
+    for (action, sha), uses in sorted(pins.items()):
+        comment, where = uses[0]
+        repository = repository_of(action)
+        key = (repository, comment)
+        if key not in resolved:
+            try:
+                resolved[key] = resolve(repository, comment)
+            except Exception as exc:  # network or missing repository
+                resolved[key] = exc
+        commits = resolved[key]
+        if isinstance(commits, Exception):
+            violations.append(f"{where}: could not resolve {repository} tag {comment}: {commits}")
+            continue
+        if sha not in commits:
+            found = ", ".join(sorted(commits)) or "no such tag"
+            violations.append(f"{where}: {repository} tag {comment} is {found}, not the pinned {sha}")
+
+
+def check_concurrency(rel: str, doc: dict, events: object, violations: list[str]) -> None:
+    """Every triggered workflow needs a concurrency group, at the top or on each job."""
+    names = set(events) if isinstance(events, (dict, list)) else {events}
+    if names <= {"workflow_call"}:
+        return  # the caller's group applies
+    if "concurrency" in doc:
+        return
+    jobs = doc.get("jobs", {})
+    if isinstance(jobs, dict) and jobs and all(isinstance(job, dict) and "concurrency" in job for job in jobs.values()):
+        return
+    violations.append(f"{rel}: workflow must define a concurrency group")
 
 
 def normalize_steps(job: dict) -> list[dict]:
@@ -73,9 +165,7 @@ def check_container_image(path: str, location: str, image: object, violations: l
     if not isinstance(image, str):
         return
     if "@sha256:" not in image:
-        violations.append(
-            f"{path}:{location}: container image must be pinned by digest: {image}"
-        )
+        violations.append(f"{path}:{location}: container image must be pinned by digest: {image}")
 
 
 def resolve_workflow_files(root: Path, explicit_paths: list[str]) -> list[Path]:
@@ -92,12 +182,12 @@ def resolve_workflow_files(root: Path, explicit_paths: list[str]) -> list[Path]:
         *root.glob(DEFAULT_WORKFLOW_GLOB),
         *root.glob(DEFAULT_ACTION_GLOB),
     ]
-    return sorted(
-        path for path in candidates if path.suffix in (".yml", ".yaml")
-    )
+    return sorted(path for path in candidates if path.suffix in (".yml", ".yaml"))
 
 
-def check_step(rel: str, step_name: str, step: dict, violations: list[str], checkout: bool = False, privileged_pr: bool = False) -> None:
+def check_step(
+    rel: str, step_name: str, step: dict, violations: list[str], checkout: bool = False, privileged_pr: bool = False
+) -> None:
     uses_value = step.get("uses")
     if isinstance(uses_value, str):
         check_uses(rel, step_name, uses_value.strip(), violations)
@@ -108,7 +198,9 @@ def check_step(rel: str, step_name: str, step: dict, violations: list[str], chec
         check_run(rel, step_name, run_value, violations)
 
 
-def check_checkout(rel: str, step_name: str, step: dict, uses_value: str, violations: list[str], privileged_pr: bool = False) -> None:
+def check_checkout(
+    rel: str, step_name: str, step: dict, uses_value: str, violations: list[str], privileged_pr: bool = False
+) -> None:
     if not uses_value.startswith("actions/checkout@"):
         return
     checkout_with = step.get("with")
@@ -179,9 +271,10 @@ def check_document(rel: str, doc: object, violations: list[str]) -> None:
     # PyYAML's YAML 1.1 loader reads the unquoted `on` key as True.
     events = doc.get("on", doc.get(True, {})) if isinstance(doc, dict) else {}
     privileged_pr = (
-        events == "pull_request_target"
-        or isinstance(events, (dict, list)) and "pull_request_target" in events
+        events == "pull_request_target" or isinstance(events, (dict, list)) and "pull_request_target" in events
     )
+    if isinstance(doc, dict):
+        check_concurrency(rel, doc, events, violations)
     if isinstance(jobs, dict):
         for job_name, job in jobs.items():
             if isinstance(job, dict):
@@ -196,14 +289,20 @@ def main() -> int:
     if not workflow_files:
         print("No workflow files found to validate.")
         return 0
+    pins: dict = {}
     for wf in workflow_files:
         rel = str(wf.relative_to(root))
+        text = wf.read_text(encoding="utf-8")
         try:
-            doc = yaml.safe_load(wf.read_text(encoding="utf-8"))
+            doc = yaml.safe_load(text)
         except Exception as exc:  # pragma: no cover
             violations.append(f"{rel}: failed to parse YAML: {exc}")
             continue
         check_document(rel, doc, violations)
+        collect_pins(rel, text, pins, violations)
+    check_pin_consistency(pins, violations)
+    if args.verify_tags:
+        verify_pin_tags(pins, violations)
 
     if violations:
         print("Workflow policy violations:")

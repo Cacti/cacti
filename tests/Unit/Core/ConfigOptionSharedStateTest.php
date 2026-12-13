@@ -29,7 +29,7 @@ require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
 require_once dirname(__DIR__, 3) . '/lib/database.php';
 require_once dirname(__DIR__, 3) . '/lib/functions.php';
 
-beforeEach(function () {
+beforeEach(function (): void {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
@@ -53,7 +53,7 @@ beforeEach(function () {
 	$config[OPTIONS_CLI] = [];
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
 	[$database_sessions, $database_hostname, $database_port, $database_default] = $this->db_globals;
@@ -64,7 +64,7 @@ afterEach(function () {
 	unlink($this->file);
 });
 
-test('a forced read sees a value another connection wrote after it was cached', function () {
+test('a forced read sees a value another connection wrote after it was cached', function (): void {
 	expect(read_config_option('shared_state_test'))->toBe('old');
 
 	$this->other->exec("UPDATE settings SET value = 'new' WHERE name = 'shared_state_test'");
@@ -74,7 +74,7 @@ test('a forced read sees a value another connection wrote after it was cached', 
 		->and(read_config_option('shared_state_test'))->toBe('new');
 });
 
-test('updating an existing setting stores the value and drops the cached copy', function () {
+test('updating an existing setting stores the value and drops the cached copy', function (): void {
 	global $config;
 
 	expect(read_config_option('shared_state_test'))->toBe('old')
@@ -84,11 +84,11 @@ test('updating an existing setting stores the value and drops the cached copy', 
 		->and(read_config_option('shared_state_test'))->toBe('running');
 });
 
-test('a setting that already holds the value still counts as existing', function () {
+test('a setting that already holds the value still counts as existing', function (): void {
 	expect(set_config_option_if_exists('shared_state_test', 'old'))->toBeTrue();
 });
 
-test('a missing setting is not created', function () {
+test('a missing setting is not created', function (): void {
 	global $config;
 
 	$config[OPTIONS_CLI]['shared_state_missing'] = 'cached';
@@ -98,14 +98,14 @@ test('a missing setting is not created', function () {
 		->and($config[OPTIONS_CLI]['shared_state_missing'])->toBe('cached');
 });
 
-test('a row another connection deleted is not recreated', function () {
+test('a row another connection deleted is not recreated', function (): void {
 	$this->other->exec("DELETE FROM settings WHERE name = 'shared_state_test'");
 
 	expect(set_config_option_if_exists('shared_state_test', 'done'))->toBeFalse()
 		->and($this->other->query('SELECT COUNT(*) FROM settings')->fetchColumn())->toBe(0);
 });
 
-test('a failed update returns false', function () {
+test('a failed update returns false', function (): void {
 	$this->conn->exec("CREATE TRIGGER reject_settings BEFORE UPDATE ON settings BEGIN SELECT RAISE(FAIL, 'update rejected'); END");
 
 	expect(set_config_option_if_exists('shared_state_test', 'x'))->toBeFalse();

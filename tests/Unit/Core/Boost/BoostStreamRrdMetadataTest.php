@@ -73,7 +73,7 @@ function boost_stream_generated_path_schema() : PDO {
 	return $pdo;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$this->saved = [$database_sessions, $database_hostname, $database_port, $database_default];
@@ -110,38 +110,38 @@ beforeEach(function () {
 	$database_sessions["$database_hostname:$database_port:$database_default"] = $pdo;
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	[$database_sessions, $database_hostname, $database_port, $database_default] = $this->saved;
 });
 
-test('a Stream data source without poller items resolves from the data source', function () {
+test('a Stream data source without poller items resolves from the data source', function (): void {
 	expect(boost_get_rrd_filename_and_template(9101))->toBe([
 		'rrd_path'     => CACTI_PATH_RRA . '/stream_9101.rrd',
 		'rrd_template' => 'usage_system:usage_user'
 	]);
 });
 
-test('the Stream metadata reports data source items without a graph item as unused', function () {
+test('the Stream metadata reports data source items without a graph item as unused', function (): void {
 	$metadata = boost_get_stream_rrd_metadata([9101, 9102, 9103]);
 
 	expect(array_keys($metadata))->toBe([9101])
 		->and($metadata[9101]['unused'])->toBe(['usage_unused' => 'usage_unused']);
 });
 
-test('a polled data source still resolves through poller_item', function () {
+test('a polled data source still resolves through poller_item', function (): void {
 	expect(boost_get_rrd_filename_and_template(9102))->toBe([
 		'rrd_path'     => '/polled/script_9102.rrd',
 		'rrd_template' => 'value'
 	]);
 });
 
-test('a non Stream data source without poller items stays unresolved', function () {
+test('a non Stream data source without poller items stays unresolved', function (): void {
 	expect(boost_get_rrd_filename_and_template(9103)['rrd_path'])->toBe('');
 });
 
-test('bulk Boost skips the ungraphed fields of templated Stream data sources, as their update template leaves them out', function () {
+test('bulk Boost skips the ungraphed fields of templated Stream data sources, as their update template leaves them out', function (): void {
 	require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 	$names = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Boost/StreamUnusedNamesProbe.php');
@@ -149,14 +149,14 @@ test('bulk Boost skips the ungraphed fields of templated Stream data sources, as
 	expect($names)->toBe(['21' => ['spare' => 'spare'], '22' => ['drops' => 'drops'], '23' => []]);
 });
 
-test('a Stream data source without a stored path gets the generated one', function () {
+test('a Stream data source without a stored path gets the generated one', function (): void {
 	$pdo = boost_stream_generated_path_schema();
 	$pdo->exec("UPDATE data_template_data SET data_source_path = '' WHERE local_data_id = 9101");
 
 	expect(boost_get_stream_rrd_metadata([9101])[9101]['rrd_path'])->toBe(CACTI_PATH_RRA . '/leaf1_usage_user_9101.rrd');
 });
 
-test('a Stream data source removed while its path is read fails the lookup, so Boost retains its rows', function () {
+test('a Stream data source removed while its path is read fails the lookup, so Boost retains its rows', function (): void {
 	$pdo = boost_stream_generated_path_schema();
 	$pdo->exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (9106, 5, 1)');
 	$pdo->exec("INSERT INTO data_template_data (local_data_id, name, data_source_path, data_input_id) VALUES (9106, 'stream', '', 2)");
@@ -166,7 +166,7 @@ test('a Stream data source removed while its path is read fails the lookup, so B
 	expect(boost_get_stream_rrd_metadata([9106]))->toBeFalse();
 });
 
-test('a disabled Stream data source no longer resolves, as a disabled polled one does not', function () {
+test('a disabled Stream data source no longer resolves, as a disabled polled one does not', function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$database_sessions["$database_hostname:$database_port:$database_default"]->exec("UPDATE data_template_data SET active = '' WHERE local_data_id = 9101");
@@ -175,7 +175,7 @@ test('a disabled Stream data source no longer resolves, as a disabled polled one
 		->and(boost_get_rrd_filename_and_template(9101)['rrd_path'])->toBe('');
 });
 
-test('stored Stream paths resolve with the batch, and an escaping one through get_data_source_path()', function () {
+test('stored Stream paths resolve with the batch, and an escaping one through get_data_source_path()', function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$pdo = $database_sessions["$database_hostname:$database_port:$database_default"];
@@ -186,7 +186,7 @@ test('stored Stream paths resolve with the batch, and an escaping one through ge
 		->and(boost_expand_stream_rrd_path(9101, '<path_rra>/../../www/9101.rrd'))->not->toContain('..');
 });
 
-test('a failed Stream lookup yields no metadata, so Boost retains the rows instead of dropping them', function () {
+test('a failed Stream lookup yields no metadata, so Boost retains the rows instead of dropping them', function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$pdo = $database_sessions["$database_hostname:$database_port:$database_default"];
@@ -197,7 +197,7 @@ test('a failed Stream lookup yields no metadata, so Boost retains the rows inste
 });
 
 // The on-demand drain is driven end to end by BoostOnDemandFailureTest's no-path scenario
-test('the scheduled Boost drain parks a data source without resolved metadata for a retry', function () {
+test('the scheduled Boost drain parks a data source without resolved metadata for a retry', function (): void {
 	$poller = file_get_contents(CACTI_PATH_BASE . '/poller_boost.php');
 	$lookup = strpos($poller, '$rrd_data     = boost_get_rrd_filename_and_template($item[\'local_data_id\']);');
 
@@ -206,7 +206,7 @@ test('the scheduled Boost drain parks a data source without resolved metadata fo
 		->and(substr($poller, $lookup, 400))->toContain('$failed_ids[(int) $item[\'local_data_id\']]');
 });
 
-test('the Stream metadata of no valid data source ids is empty, and of a failed read false', function () {
+test('the Stream metadata of no valid data source ids is empty, and of a failed read false', function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	expect(boost_get_stream_rrd_metadata([0, -3]))->toBe([]);

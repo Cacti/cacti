@@ -27,7 +27,7 @@ use Symfony\Component\Notifier\Recipient\RecipientInterface;
 
 require_once dirname(__DIR__, 3) . '/lib/api_notification.php';
 
-test('the notification API gates local classes behind Symfony dependencies', function () {
+test('the notification API gates local classes behind Symfony dependencies', function (): void {
 	$source = file_get_contents(CACTI_PATH_LIBRARY . '/api_notification.php');
 
 	expect($source)->toContain('if (api_notification_dependencies_available()) {')
@@ -48,7 +48,7 @@ final class RecordingNotifier implements NotifierInterface {
 	}
 }
 
-test('Cacti notifications retain content and channel options', function () {
+test('Cacti notifications retain content and channel options', function (): void {
 	$notification = new CactiNotification('Disk warning', 'Disk is full', ['email', 'chat'], [
 		'email' => ['html' => true],
 		'chat'  => 'invalid options',
@@ -62,7 +62,7 @@ test('Cacti notifications retain content and channel options', function () {
 		->and($notification->getOptions('missing'))->toBe([]);
 });
 
-test('Cacti notifications cannot be mutated after construction', function () {
+test('Cacti notifications cannot be mutated after construction', function (): void {
 	$notification = new CactiNotification('Original', 'Body', ['email'], [
 		'importance' => Notification::IMPORTANCE_URGENT,
 	]);
@@ -77,7 +77,7 @@ test('Cacti notifications cannot be mutated after construction', function () {
 		->and(fn () => $notification->channels(['chat']))->toThrow(\LogicException::class, 'immutable');
 });
 
-test('Cacti recipients retain their display name', function () {
+test('Cacti recipients retain their display name', function (): void {
 	$recipient = new CactiRecipient('ops@example.com', '+15551234567', 'Operations');
 
 	expect($recipient->getEmail())->toBe('ops@example.com')
@@ -85,7 +85,7 @@ test('Cacti recipients retain their display name', function () {
 		->and($recipient->getName())->toBe('Operations');
 });
 
-test('the email channel delegates all Cacti mail options', function () {
+test('the email channel delegates all Cacti mail options', function (): void {
 	$args    = [];
 	$channel = new CactiEmailChannel(function (...$received) use (&$args) : string {
 		$args = $received;
@@ -128,12 +128,12 @@ test('the email channel delegates all Cacti mail options', function () {
 		]);
 });
 
-test('the api advertises multiple recipient support', function () {
+test('the api advertises multiple recipient support', function (): void {
 	expect(function_exists('api_notification_email_supports_multiple_to'))->toBeTrue()
 		->and(api_notification_email_supports_multiple_to())->toBeTrue();
 });
 
-test('the email channel folds additional to addresses into one message', function () {
+test('the email channel folds additional to addresses into one message', function (): void {
 	$args    = [];
 	$channel = new CactiEmailChannel(function (...$received) use (&$args) : string {
 		$args = $received;
@@ -153,7 +153,7 @@ test('the email channel folds additional to addresses into one message', functio
 	]);
 });
 
-test('the email channel does not repeat the primary recipient', function () {
+test('the email channel does not repeat the primary recipient', function (): void {
 	$args    = [];
 	$channel = new CactiEmailChannel(function (...$received) use (&$args) : string {
 		$args = $received;
@@ -172,7 +172,7 @@ test('the email channel does not repeat the primary recipient', function () {
 	]);
 });
 
-test('the email channel keeps addresses that differ only in the local part', function () {
+test('the email channel keeps addresses that differ only in the local part', function (): void {
 	$args    = [];
 	$channel = new CactiEmailChannel(function (...$received) use (&$args) : string {
 		$args = $received;
@@ -191,7 +191,7 @@ test('the email channel keeps addresses that differ only in the local part', fun
 	]);
 });
 
-test('the email channel deduplicates domainless sendmail addresses', function () {
+test('the email channel deduplicates domainless sendmail addresses', function (): void {
 	$args    = [];
 	$channel = new CactiEmailChannel(function (...$received) use (&$args) : string {
 		$args = $received;
@@ -210,7 +210,7 @@ test('the email channel deduplicates domainless sendmail addresses', function ()
 	]);
 });
 
-test('the email channel keeps a single recipient when no to option is given', function () {
+test('the email channel keeps a single recipient when no to option is given', function (): void {
 	$args    = [];
 	$channel = new CactiEmailChannel(function (...$received) use (&$args) : string {
 		$args = $received;
@@ -224,7 +224,7 @@ test('the email channel keeps a single recipient when no to option is given', fu
 	expect($args[1])->toBe([['email' => 'ops@example.com', 'name' => 'Operations']]);
 });
 
-test('the email channel supplies safe defaults for standard notifications', function () {
+test('the email channel supplies safe defaults for standard notifications', function (): void {
 	$args    = [];
 	$channel = new CactiEmailChannel(function (...$received) use (&$args) : string {
 		$args = $received;
@@ -242,7 +242,7 @@ test('the email channel supplies safe defaults for standard notifications', func
 		->and($args[11])->toBeFalse();
 });
 
-test('the email channel rejects unsupported recipients and transport overrides', function () {
+test('the email channel rejects unsupported recipients and transport overrides', function (): void {
 	$channel      = new CactiEmailChannel(fn () : string => '');
 	$notification = new Notification('Alert', ['email']);
 
@@ -252,7 +252,7 @@ test('the email channel rejects unsupported recipients and transport overrides',
 		->toThrow(LogicException::class, 'transport selected in Cacti settings');
 });
 
-test('the email channel rejects malformed mailer collection options', function () {
+test('the email channel rejects malformed mailer collection options', function (): void {
 	$channel   = new CactiEmailChannel(fn () : string => '');
 	$recipient = new Recipient('ops@example.com');
 
@@ -269,14 +269,14 @@ test('the email channel rejects malformed mailer collection options', function (
 		->toThrow(LogicException::class, 'headers option must be an array');
 });
 
-test('the email channel surfaces sanitized mailer failures', function () {
+test('the email channel surfaces sanitized mailer failures', function (): void {
 	$channel = new CactiEmailChannel(fn () : string => '<b>SMTP unavailable</b>');
 
 	expect(fn () => $channel->notify(new Notification('Alert'), new Recipient('ops@example.com')))
 		->toThrow(RuntimeException::class, 'SMTP unavailable');
 });
 
-test('notification recipients accept Cacti email forms and Symfony recipients', function () {
+test('notification recipients accept Cacti email forms and Symfony recipients', function (): void {
 	$direct = new Recipient('direct@example.com');
 	$list   = [new Recipient('one@example.com'), new Recipient('two@example.com')];
 
@@ -295,7 +295,7 @@ test('notification recipients accept Cacti email forms and Symfony recipients', 
 		->toThrow(InvalidArgumentException::class, 'cannot be mixed');
 });
 
-test('the public API dispatches through an injected Symfony notifier', function () {
+test('the public API dispatches through an injected Symfony notifier', function (): void {
 	$notifier = new RecordingNotifier();
 
 	expect(api_notification_send(
@@ -312,14 +312,14 @@ test('the public API dispatches through an injected Symfony notifier', function 
 		->and($notifier->recipients[0])->toBeInstanceOf(CactiRecipient::class);
 });
 
-test('the default channel map exposes Cacti email delivery', function () {
+test('the default channel map exposes Cacti email delivery', function (): void {
 	$channels = api_notification_channels();
 
 	expect($channels)->toHaveKey('email')
 		->and($channels['email'])->toBeInstanceOf(CactiEmailChannel::class);
 });
 
-test('plugin channel maps must contain named Symfony channels', function () {
+test('plugin channel maps must contain named Symfony channels', function (): void {
 	$channel = new CactiEmailChannel(fn () : string => '');
 
 	expect(api_notification_validate_channels(['email' => $channel]))->toBe(['email' => $channel])
@@ -329,10 +329,10 @@ test('plugin channel maps must contain named Symfony channels', function () {
 		->toThrow(InvalidArgumentException::class, 'must be named');
 });
 
-test('the public API fails closed for an unknown default channel', function () {
+test('the public API fails closed for an unknown default channel', function (): void {
 	expect(api_notification_send('Alert', 'Unknown channel', 'ops@example.com', ['missing']))->toBeFalse();
 });
 
-test('the public API fails closed when no recipient is usable', function () {
+test('the public API fails closed when no recipient is usable', function (): void {
 	expect(api_notification_send('Alert', 'No recipient', [], notifier: new RecordingNotifier()))->toBeFalse();
 });

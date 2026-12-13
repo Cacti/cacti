@@ -8,7 +8,7 @@ require_once dirname(__DIR__, 3) . '/fixtures/Core/Rrd/AxisOptions.php';
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrd.php', 'rrd_function_process_graph_options', 'CactiAxisFixture');
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/template.php', 'push_out_graph', 'CactiAxisFixture');
 
-test('axis defaults and older configured versions preserve graph commands', function () {
+test('axis defaults and older configured versions preserve graph commands', function (): void {
 	$fields = ['vertical_label_angle' => '90', 'right_axis_label_angle' => '270', 'right_axis_range' => '0:100'];
 
 	foreach (['1.5.0', '1.9.0', '1.10.0'] as $version) {
@@ -18,7 +18,7 @@ test('axis defaults and older configured versions preserve graph commands', func
 		->and(rrd_graph_axis_options(array_fill_keys(array_keys($fields), ''), '1.11.0'))->toBe('');
 });
 
-test('new and future versions emit independent angles including zero', function () {
+test('new and future versions emit independent angles including zero', function (): void {
 	foreach (['1.11.0', '1.12.0'] as $version) {
 		$options = rrd_graph_axis_options(['vertical_label_angle' => '0', 'right_axis_label_angle' => '270', 'right_axis_range' => '0:100'], $version);
 		expect($options)->toBe('--vertical-label-angle ' . cacti_escapeshellarg('0') . RRD_NL .
@@ -27,11 +27,11 @@ test('new and future versions emit independent angles including zero', function 
 	}
 });
 
-test('right axis bounds accept open endpoints and finite numeric values', function (string $range) {
+test('right axis bounds accept open endpoints and finite numeric values', function (string $range): void {
 	expect(rrd_graph_axis_option_is_valid('right_axis_range', $range))->toBeTrue();
 })->with(['', '0:100', '0:', ':100', '-2.5:3.25', '-1e2:1e2', '.5:1.', '0:0']);
 
-test('invalid imported axis values cannot reach the graph command', function (string $field, mixed $value) {
+test('invalid imported axis values cannot reach the graph command', function (string $field, mixed $value): void {
 	expect(rrd_graph_axis_option_is_valid($field, $value))->toBeFalse()
 		->and(rrd_graph_axis_options([$field => $value], '1.11.0'))->toBe('');
 })->with([
@@ -43,7 +43,7 @@ test('invalid imported axis values cannot reach the graph command', function (st
 	['right_axis_range', str_repeat('1', 65) . ':'],
 ]);
 
-test('graph rendering includes the new options only at the configured capability level', function () {
+test('graph rendering includes the new options only at the configured capability level', function (): void {
 	global $image_types;
 	$image_types = [1 => 'PNG'];
 	$graph       = [
@@ -65,7 +65,7 @@ test('graph rendering includes the new options only at the configured capability
 	}
 });
 
-test('aggregate overrides retain zero and reject invalid axis values', function () {
+test('aggregate overrides retain zero and reject invalid axis values', function (): void {
 	$_SESSION[SESS_ERROR_FIELDS] = [];
 	$posted                      = ['t_vertical_label_angle' => 'on', 'vertical_label_angle' => '0',
 		't_right_axis_range'                                    => 'on', 'right_axis_range' => '100:0'];
@@ -78,7 +78,7 @@ test('aggregate overrides retain zero and reject invalid axis values', function 
 	unset($_SESSION[SESS_ERROR_FIELDS], $_SESSION[SESS_FIELD_VALUES], $_SESSION['messages']);
 });
 
-test('new template fields propagate while per graph overrides remain intact', function () {
+test('new template fields propagate while per graph overrides remain intact', function (): void {
 	global $struct_graph;
 	$previous = $struct_graph ?? null;
 	require dirname(__DIR__, 4) . '/include/global_arrays.php';

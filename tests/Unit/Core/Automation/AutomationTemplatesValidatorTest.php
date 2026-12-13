@@ -18,11 +18,11 @@ require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
 
 use Symfony\Component\Validator\Constraints as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
     CactiValidator::reset();
 });
 
-it('validates host_template (NotBlank + Regex)', function () {
+it('validates host_template (NotBlank + Regex)', function (): void {
     $constraints = [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')];
     expect(CactiValidator::isValid('1', $constraints))->toBeTrue();
     expect(CactiValidator::isValid('0', $constraints))->toBeTrue();
@@ -31,7 +31,7 @@ it('validates host_template (NotBlank + Regex)', function () {
     expect(CactiValidator::isValid('abc', $constraints))->toBeFalse();
 });
 
-it('validates availability_method (NotBlank + Regex)', function () {
+it('validates availability_method (NotBlank + Regex)', function (): void {
     $constraints = [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')];
     expect(CactiValidator::isValid('1', $constraints))->toBeTrue();
     expect(CactiValidator::isValid('0', $constraints))->toBeTrue();
@@ -40,7 +40,7 @@ it('validates availability_method (NotBlank + Regex)', function () {
     expect(CactiValidator::isValid('abc', $constraints))->toBeFalse();
 });
 
-it('verifies CactiValidator::validateInput populates session and raises message on failure', function () {
+it('verifies CactiValidator::validateInput populates session and raises message on failure', function (): void {
     // Define constants if not present
     if (!defined('SESS_FIELD_VALUES')) define('SESS_FIELD_VALUES', 'sess_field_values');
     if (!defined('SESS_ERROR_FIELDS')) define('SESS_ERROR_FIELDS', 'sess_error_fields');
