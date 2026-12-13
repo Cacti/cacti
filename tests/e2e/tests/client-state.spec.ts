@@ -18,8 +18,9 @@ async function selectTheme(page: Page, theme: string): Promise<void> {
     await page.goto('/auth_profile.php?action=edit&tab=general');
     if (await page.locator('#selected_theme').inputValue() !== theme) {
         const saved = page.waitForResponse(response =>
-            response.url().includes('auth_profile.php?tab=general&action=update_data') &&
-            response.request().method() === 'POST');
+            response.url().includes('auth_profile.php?tab=general') &&
+            response.request().method() === 'POST' &&
+            (response.request().postData() || '').includes('action=update_data'));
         await page.locator('#selected_theme').selectOption(theme);
         expect((await saved).ok()).toBeTruthy();
         await page.waitForLoadState('networkidle');
