@@ -377,6 +377,7 @@ Cacti CHANGELOG
 -issue#9499: Fail the data source test when a script or script server data query returns U, so Test Data Sources skips data query graphs that would never have data
 -issue#9513: Restore an RRDfile's owner and group without following a symbolic link, re-check the path before restoring its mode, and skip the restore unless the path is a single-link regular file; restore permission bits only
 -issue#9569: Preserve existing samples and add a value to every row in every archive when adding a Data Source to an RRDfile
+-issue#9579: Redirect a browser reload of a POST-only action URL to the bare page instead of a blank 405, without running the action
 -issue#9593: Use the configured PHP binary for imported Unix Ping scripts and expose interface speed fields as graph outputs
 -issue#9595: Remove the suggested values of a Data Query's Graph Templates when the Data Query is deleted
 -issue#9596: Bind the window resize handler once instead of on every ajax page load

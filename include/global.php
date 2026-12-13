@@ -651,6 +651,9 @@ if ($config['is_web']) {
 					cacti_log('WARNING: Attempt to use GET method for POST operations from IP ' . get_client_addr(), false, 'WEBUI');
 				}
 
+				/* A browser reload of the action URL goes back to the bare page. */
+				csrf_redirect_refused_get();
+
 				header('Allow: POST');
 				http_response_code(405);
 				exit;
