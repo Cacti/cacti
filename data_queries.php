@@ -1060,6 +1060,16 @@ function data_query_remove(int $id) : void {
 				FROM snmp_query_graph_rrd
 				WHERE snmp_query_graph_id = ?',
 				[$item['id']]);
+
+			db_execute_prepared('DELETE
+				FROM snmp_query_graph_rrd_sv
+				WHERE snmp_query_graph_id = ?',
+				[$item['id']]);
+
+			db_execute_prepared('DELETE
+				FROM snmp_query_graph_sv
+				WHERE snmp_query_graph_id = ?',
+				[$item['id']]);
 		}
 	}
 
