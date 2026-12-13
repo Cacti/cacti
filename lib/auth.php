@@ -4683,6 +4683,14 @@ function secpass_login_process($username) {
 		return array();
 	}
 
+	/* the failed login count only covers failures since the last good login */
+	if (!empty($user['failed_attempts'])) {
+		db_execute_prepared('UPDATE user_auth
+			SET failed_attempts = 0, lastfail = 0
+			WHERE id = ?',
+			array($user['id']));
+	}
+
 	/**
 	 * Check if old password doesn't meet specifications and must be changed
 	 * This only applies to local logins where we store the actual hashed
