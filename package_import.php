@@ -678,7 +678,7 @@ function import_display_package_data($templates, $files, $package_name, $xmlfile
 				'display' => __('Status')
 			),
 			array(
-				'display' => __('Changes/Diffferences')
+				'display' => __('Changes/Differences')
 			)
 		);
 

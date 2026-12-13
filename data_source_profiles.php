@@ -121,6 +121,8 @@ function form_save() {
 		set_request_var('profile_id', 0);
 	}
 
+	get_filter_request_var('heartbeat');
+
 	if (get_request_var('id') > 0) {
 		$prev_heartbeat = db_fetch_cell_prepared('SELECT heartbeat
 			FROM data_source_profiles
@@ -137,17 +139,26 @@ function form_save() {
 		$save['name']           = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 
 		if (isset_request_var('step')) {
-			$save['step']           = form_input_validate(get_nfilter_request_var('step'), 'step', '', false, 3);
-			$save['heartbeat']      = form_input_validate(get_nfilter_request_var('heartbeat'), 'heartbeat', '', false, 3);
+			$save['step']           = form_input_validate(get_nfilter_request_var('step'), 'step', '^[0-9]+$', false, 3);
+			$save['heartbeat']      = form_input_validate(get_nfilter_request_var('heartbeat'), 'heartbeat', '^[0-9]+$', false, 3);
 			$save['x_files_factor'] = form_input_validate(get_nfilter_request_var('x_files_factor'), 'x_files_factor', '', false, 3);
+
+			/* a number between 0 and 1, which may come back in scientific notation */
+			if (!is_numeric($save['x_files_factor']) || $save['x_files_factor'] < 0 || $save['x_files_factor'] > 1) {
+				raise_message(3);
+				$_SESSION['sess_error_fields']['x_files_factor'] = 'x_files_factor';
+			}
 		}
 
 		if (isset_request_var('default')) {
-			$save['default'] = (isset_request_var('default') ? 'on':'');
-			db_execute('UPDATE data_source_profiles SET `default` = ""');
+			$save['default'] = 'on';
 		}
 
 		if (!is_error_message()) {
+			if (isset($save['default'])) {
+				db_execute('UPDATE data_source_profiles SET `default` = ""');
+			}
+
 			$profile_id = sql_save($save, 'data_source_profiles');
 
 			if ($profile_id) {

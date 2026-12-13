@@ -337,7 +337,7 @@ function automation_snmp_item_dnd() {
     /* ================= Input validation ================= */
 
     if (isset_request_var('snmp_item') && is_array(get_nfilter_request_var('snmp_item'))) {
-		$items    = get_request_var('snmp_item');
+		$items    = get_nfilter_request_var('snmp_item');
 		$sequence = 1;
 
 		foreach($items as $item) {

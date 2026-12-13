@@ -2600,7 +2600,7 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr ""
 
 #: color_templates_items.php
-msgid "Color Name:"
+msgid "Color Template Name:"
 msgstr ""
 
 #: color_templates_items.php
@@ -4542,7 +4542,7 @@ msgstr ""
 msgid "Change Graph Template"
 msgstr ""
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr ""
 
@@ -7731,7 +7731,7 @@ msgstr ""
 
 #: include/global_form.php
 #, php-format
-msgid "%d Repitition"
+msgid "%d Repetition"
 msgstr ""
 
 #: include/global_form.php
@@ -17167,7 +17167,7 @@ msgid "Template Type"
 msgstr ""
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr ""
 
 #: package_import.php templates_import.php
@@ -18174,6 +18174,23 @@ msgstr[1] ""
 
 #: sites.php
 msgid "Site not found."
+msgstr ""
+
+#: tree.php
+msgid "Tree not found."
+msgstr ""
+
+#: automation_tree_rules.php
+msgid "Tree Rule not found."
+msgstr ""
+
+#: graphs.php
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr ""
+
+#: graphs.php
+#, php-format
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
 msgstr ""
 
 #: sites.php tree.php

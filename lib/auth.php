@@ -2544,7 +2544,7 @@ function get_policy_where($graph_auth_method, $policies, $sql_where) {
  *
  * @return string The permission string.
  */
-function get_permission_string(&$graph, &$policies) {
+function get_permission_string(&$graph, &$policies, $user_id = false) {
 	$grantStr   = '';
 	$rejectStr  = '';
 	$reasonStr  = '';
@@ -2557,8 +2557,14 @@ function get_permission_string(&$graph, &$policies) {
 	// 4 - Graph Template
 	$method = read_config_option('graph_auth_method');
 
-	if ($graph['disabled'] == 'on' && read_user_setting('hide_disabled', false, false, get_request_var('user_id'))) {
-		$drejectStr .= __esc('Device:(Hide Disabled)');
+	if ($graph['disabled'] == 'on') {
+		if ($user_id === false) {
+			$user_id = get_request_var('user_id');
+		}
+
+		if (read_user_setting('hide_disabled', false, false, $user_id)) {
+			$drejectStr .= __esc('Device:(Hide Disabled)');
+		}
 	}
 
 	// Policies:

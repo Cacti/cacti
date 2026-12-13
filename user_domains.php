@@ -79,6 +79,13 @@ function form_save() {
 		get_filter_request_var('domain_id');
 		get_filter_request_var('type');
 		get_filter_request_var('user_id');
+		get_filter_request_var('port');
+		get_filter_request_var('port_ssl');
+		get_filter_request_var('proto_version');
+		get_filter_request_var('encryption');
+		get_filter_request_var('referrals');
+		get_filter_request_var('mode');
+		get_filter_request_var('group_member_type');
 		/* ==================================================== */
 
 		$save['domain_id']   = get_nfilter_request_var('domain_id');

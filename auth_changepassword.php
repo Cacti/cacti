@@ -345,7 +345,7 @@ if (isset_request_var('ref')) {
 				<fieldset class='cactiAuthFieldset'>
 				<legend><?php print __('Change Password');?></legend>
 				<input type='hidden' name='action' value='changepassword'>
-				<input type='hidden' name='ref' value='<?php print html_escape(get_request_var('ref')); ?>'>
+				<input type='hidden' name='ref' value='<?php print html_escape(get_nfilter_request_var('ref')); ?>'>
 				<input type='hidden' name='name' value='<?php print isset($user['username']) ? html_escape($user['username']) : '';?>'>
 				<div class='loginTitle'>
 <?php

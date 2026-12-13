@@ -292,7 +292,7 @@ function display_template_data(&$templates) {
 				'display' => __('Dependencies')
 			),
 			array(
-				'display' => __('Changes/Diffferences')
+				'display' => __('Changes/Differences')
 			)
 		);
 
@@ -523,7 +523,7 @@ function import() {
 			$.ajax({
 				type: 'POST',
 				enctype: 'multipart/form-data',
-				url: (urlPath != '/' ? urlPath + '/':'') + 'templates_import.php?preview_only=true',
+				url: urlPath + (urlPath != '' && urlPath.slice(-1) != '/' ? '/' : '') + 'templates_import.php?preview_only=true',
 				data: data,
 				processData: false,
 				contentType: false,

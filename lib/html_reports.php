@@ -1670,6 +1670,11 @@ function reports_edit() {
 		}
 	}
 
+	/* the tab is remembered in the session, but a report that is not saved yet only has details */
+	if (!isset($report['id'])) {
+		set_request_var('tab', 'details');
+	}
+
 	reports_tabs(get_request_var('id'));
 
 	if (isset($report['id'])) {

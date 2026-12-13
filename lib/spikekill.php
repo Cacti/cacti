@@ -967,6 +967,43 @@ class spikekill {
 	}
 
 	/**
+	 * Fills in statistics that are missing or not numeric, which happens when an RRA
+	 * holds only NaN samples, so they print as N/A instead of failing in round().
+	 *
+	 * @param array $ds The statistics for one RRA data source.
+	 *
+	 * @return array The statistics with every printed field set.
+	 */
+	private function normalizeStatistics($ds) {
+		foreach (array('average', 'stddev', 'variance_avg', 'max_value', 'min_value', 'max_cutoff', 'min_cutoff', 'stddev_killed', 'variance_killed', 'outwind_samples', 'outwind_killed') as $key) {
+			if (!isset($ds[$key]) || !is_numeric($ds[$key])) {
+				$ds[$key] = 'N/A';
+			}
+		}
+
+		foreach (array('totalsamples', 'numsamples') as $key) {
+			if (!isset($ds[$key]) || !is_numeric($ds[$key])) {
+				$ds[$key] = 0;
+			}
+		}
+
+		return $ds;
+	}
+
+	/**
+	 * Picks the scientific notation format only for large numeric values.
+	 *
+	 * @param mixed  $value The statistic value.
+	 * @param string $plain The format for regular values.
+	 * @param string $sci   The format for large values.
+	 *
+	 * @return string The format to use.
+	 */
+	private function statFormat($value, $plain, $sci) {
+		return (is_numeric($value) && $value >= 1E6) ? $sci : $plain;
+	}
+
+	/**
 	 * Handles the calculateoverallstatistics. Used as part of Cacti's lib functionality.
 	 *
 	 * @param mixed &$rra The RRA.
@@ -1164,13 +1201,15 @@ class spikekill {
 				foreach($rra as $rra_key => $dses) {
 					if (cacti_sizeof($dses)) {
 						foreach($dses as $dskey => $ds) {
+							$ds = $this->normalizeStatistics($ds);
+
 							$this->strout .= sprintf('%10s %16s %10s %7s %7s ' .
-								($ds['average']    < 1E6 ? '%10s ' : ' %10.2e ') .
-								($ds['stddev']     < 1E6 ? '%10s ' : ' %10.2e ') .
-								($ds['max_value']  < 1E6 ? '%10s ' : ' %10.2e ') .
-								($ds['min_value']  < 1E6 ? '%10s ' : ' %10.2e ') .
-								($ds['max_cutoff'] < 1E6 ? '%10s ' : ' %10.2e ') .
-								($ds['min_cutoff'] < 1E6 ? '%10s ' : ' %10.2e ') .
+								$this->statFormat($ds['average'], '%10s ', ' %10.2e ') .
+								$this->statFormat($ds['stddev'], '%10s ', ' %10.2e ') .
+								$this->statFormat($ds['max_value'], '%10s ', ' %10.2e ') .
+								$this->statFormat($ds['min_value'], '%10s ', ' %10.2e ') .
+								$this->statFormat($ds['max_cutoff'], '%10s ', ' %10.2e ') .
+								$this->statFormat($ds['min_cutoff'], '%10s ', ' %10.2e ') .
 								'%10s %10s %10s %12s %10s' . PHP_EOL,
 								$this->displayTime($this->rra_pdp[$rra_key]),
 								$this->ds_name[$dskey],
@@ -1201,19 +1240,21 @@ class spikekill {
 				foreach($rra as $rra_key => $dses) {
 					if (cacti_sizeof($dses)) {
 						foreach($dses as $dskey => $ds) {
+							$ds = $this->normalizeStatistics($ds);
+
 							$this->strout .= sprintf('<tr>' .
 								'<td class="nowrap">%s</td>' .
 								'<td>%s</td>' .
 								'<td class="right">%s</td>' .
 								'<td class="right">%s</td>' .
 								'<td class="right">%s</td>' .
-								($ds['average']      < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['stddev']       < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['variance_avg'] < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['max_value']    < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['min_value']    < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['max_cutoff']   < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['min_cutoff']   < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['average'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['stddev'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['variance_avg'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['max_value'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['min_value'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['max_cutoff'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['min_cutoff'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
 								'<td class="right">%s</td>' .
 								'<td class="right">%s</td>' .
 								'<td class="right">%s</td>' .

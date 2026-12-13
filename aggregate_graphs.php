@@ -314,7 +314,7 @@ function form_actions() {
 			} elseif (get_request_var('drp_action') == '2') { // migrate to template
 				api_aggregate_convert_template($selected_items);
 			} elseif (get_request_var('drp_action') == '3') { // create aggregate from aggregate
-				$aggregate_name = get_request_var('aggregate_name');
+				$aggregate_name = get_nfilter_request_var('aggregate_name');
 				api_aggregate_create($aggregate_name, $selected_items);
 			} elseif (get_request_var('drp_action') == '4') { // add graphs to report
                 $good = true;
@@ -405,22 +405,17 @@ function form_actions() {
 				}
 			}
 
-			/* for whatever reason,  subquery performance in mysql is sub-optimal.  Therefore, let's do this
-			 * as a few queries instead.
-			 */
-			$task_items = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT task_item_id
-				FROM graph_templates_item
-				WHERE local_graph_id IN(' . implode(',', array_fill(0, cacti_sizeof($local_graph_ids), '?')) . ')',
-				$local_graph_ids), 'task_item_id', 'task_item_id');
-
-			if (cacti_sizeof($task_items)) {
-				$graph_templates = db_fetch_assoc_prepared('SELECT DISTINCT graph_template_id
-					FROM graph_templates_item
-					WHERE task_item_id IN (' . implode(',', array_fill(0, cacti_sizeof($task_items), '?')) . ') AND graph_template_id>0',
-					array_values($task_items));
-			} else {
-				$graph_templates = array();
-			}
+			/* the member graphs tell which Graph Template an Aggregate is built from, the total
+			 * items point at Data Template rows that several Graph Templates share */
+			$graph_templates = db_fetch_assoc_prepared('SELECT DISTINCT gl.graph_template_id
+				FROM aggregate_graphs AS ag
+				INNER JOIN aggregate_graphs_items AS agi
+				ON agi.aggregate_graph_id = ag.id
+				INNER JOIN graph_local AS gl
+				ON gl.id = agi.local_graph_id
+				WHERE ag.local_graph_id IN (' . implode(',', array_fill(0, cacti_sizeof($local_graph_ids), '?')) . ')
+				AND gl.graph_template_id > 0',
+				$local_graph_ids);
 
 			if (cacti_sizeof($graph_templates) > 1) {
 				print "<tr>
@@ -493,7 +488,7 @@ function form_actions() {
 			print "	<tr><td class='textArea' width='170'>" . __('Aggregate Name:') . "</td></tr>";
 			print "	<tr><td class='textArea'><input type='text' class='ui-state-default ui-corner-all' name='aggregate_name' size='40' value='" . __esc('New Aggregate') . "'></td></tr>";
 
-			$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __esc('Delete Graph(s)') . "'>";
+			$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __esc('Create Aggregate Graph') . "'>";
 		} elseif (get_request_var('drp_action') == '4') {
 			global $alignment, $graph_timespans;
 
