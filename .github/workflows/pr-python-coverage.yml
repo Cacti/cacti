@@ -5,9 +5,16 @@ on:
     paths:
       - '**.py'
       - '.github/workflows/pr-python-coverage.yml'
+      - '.github/requirements-ci.txt'
 
 permissions:
   contents: read
+
+# Supersede runs for the same pull request. Other events group by commit, so
+# a push run is never cancelled or replaced by a later push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   coverage:
@@ -28,7 +35,7 @@ jobs:
       - name: Install test instrumentation and gettext
         run: |
           set -euo pipefail
-          python -m pip install coverage==7.13.2 pyyaml==6.0.2
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
           sudo apt-get update
           sudo apt-get install -y gettext
       - name: Exercise maintenance tool contracts

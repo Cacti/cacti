@@ -556,6 +556,8 @@ function db_install_execute(string $sql, array $params = [], bool $log = true) :
 		db_install_add_cache($status, $sql, $params);
 	}
 
+	install_record_sql($sql);
+
 	return $status;
 }
 
@@ -573,6 +575,8 @@ function db_install_update_table(string $table, array $data, bool $removecolumns
 	global $database_last_error;
 
 	$database_last_error = false;
+
+	install_record_columns($table, array_column($data['columns'] ?? [], 'name'));
 
 	$status = db_update_table($table, $data, $removecolumns) ? DB_STATUS_SUCCESS : DB_STATUS_ERROR;
 	$sql    = sprintf('Synchronize table definition for `%s`', str_replace('`', '``', $table));
@@ -610,6 +614,57 @@ function db_install_fetch_function(string $func, string $sql, array $params = []
 	return ['status' => $status, 'data' => $data];
 }
 
+/**
+ * Run a statement outside the upgrade-status ledger, as db_execute() does,
+ * and record any column it adds for the post-upgrade schema check.
+ */
+function db_install_record_execute(string $sql) : bool {
+	install_record_sql($sql);
+
+	return db_execute($sql);
+}
+
+/**
+ * Remember that a migration asked for these columns of $table during this run.
+ *
+ * @param list<string> $columns
+ */
+function install_record_columns(string $table, array $columns) : void {
+	global $install_recorded_columns;
+
+	foreach ($columns as $column) {
+		$install_recorded_columns[$table . '.' . $column] = true;
+	}
+}
+
+/** Record the columns an ALTER TABLE statement adds. */
+function install_record_sql(string $sql) : void {
+	require_once CACTI_PATH_LIBRARY . '/Installer/SchemaRequirements.php';
+
+	foreach (\Cacti\Installer\SchemaRequirements::addedColumns($sql) as $column) {
+		[$table, $name] = explode('.', $column, 2);
+		install_record_columns($table, [$name]);
+	}
+}
+
+/**
+ * The columns the migrations of this run asked to add, as table.column.
+ *
+ * @return list<string>
+ */
+function install_recorded_columns() : array {
+	global $install_recorded_columns;
+
+	return array_map('strval', array_keys($install_recorded_columns ?? []));
+}
+
+/** Forget the columns recorded by an earlier run in this process. */
+function install_reset_recorded_columns() : void {
+	global $install_recorded_columns;
+
+	$install_recorded_columns = [];
+}
+
 function db_install_fetch_assoc(string $sql, array $params = [], bool $log = true) : array {
 	return db_install_fetch_function('db_fetch_assoc_prepared', $sql, $params, $log);
 }
@@ -629,6 +684,8 @@ function db_install_add_column(string $table, array $column, bool $ignore = true
 	$status = DB_STATUS_SKIPPED;
 
 	$sql = 'ALTER TABLE `' . $table . '` ADD COLUMN `' . $column['name'] . '`';
+
+	install_record_columns($table, [$column['name']]);
 
 	if (!db_table_exists($table)) {
 		$database_last_error = 'Table \'' . $table . '\' missing, cannot add column \'' . $column['name'] . '\'';
@@ -656,6 +713,8 @@ function db_install_change_column(string $table, array $column, bool $ignore = t
 	}
 
 	$sql = 'ALTER TABLE `' . $table . '` CHANGE `' . $column['old_name'] . '` `' . $column['name'] . '`';
+
+	install_record_columns($table, [$column['name']]);
 
 	if (!db_table_exists($table)) {
 		$database_last_error = 'Table \'' . $table . '\' missing, cannot change column \'' . $column['name'] . '\'';
@@ -1769,4 +1828,107 @@ function install_full_sync() : array {
 		'timeout' => $timeout,
 		'total'   => cacti_sizeof($pollers)
 	];
+}
+
+/**
+ * Verify shipped columns with one metadata query, permitting site/plugin additions.
+ *
+ * A new installation must have every column cacti.sql declares. After an
+ * upgrade, every column that the migrations of this run asked to add must
+ * exist: db_install_add_column(), db_install_change_column(),
+ * db_install_update_table(), db_install_execute() and
+ * db_install_record_execute() record them as the migrations run, so columns
+ * built in loops or from variables are included. Other missing columns were
+ * already missing from the source installation, for example from tables an
+ * old release created that no migration extends; they are logged as a warning
+ * and returned in $drift instead of blocking the upgrade. A recorded column
+ * blocks even when its whole table is missing: cli/upgrade_database.php has no
+ * missing-table check, and the web installer reports missing tables first.
+ *
+ * @param bool         $upgrade whether the migrations of this run were recorded
+ * @param list<string> $drift   set to the missing columns that do not block, as table.column
+ */
+function install_verify_schema_columns(bool $upgrade = false, array &$drift = []) : string {
+	require_once CACTI_PATH_LIBRARY . '/Installer/SchemaRequirements.php';
+	$schema = file_get_contents(CACTI_PATH_BASE . '/cacti.sql');
+
+	if ($schema === false) {
+		return __('Unable to read the shipped Cacti schema. Restore cacti.sql before retrying.');
+	}
+
+	try {
+		$required = \Cacti\Installer\SchemaRequirements::fromSql($schema);
+	} catch (InvalidArgumentException) {
+		return __('The shipped Cacti schema is incomplete. Restore cacti.sql before retrying.');
+	}
+
+	$columns = db_fetch_assoc('SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()');
+
+	if (!is_array($columns)) {
+		return __('Unable to read database column metadata after migration.');
+	}
+
+	$missing = $required->missing(array_values($columns));
+	$drift   = [];
+
+	if ($upgrade && $missing !== []) {
+		$recorded = install_recorded_columns();
+		$drift    = array_values(array_diff($missing, $recorded));
+		$missing  = array_values(array_intersect($missing, $recorded));
+
+		if ($drift !== []) {
+			log_install_always('', 'WARNING: ' . __('Columns missing since before this upgrade, which no migration adds: %s', implode(', ', $drift)));
+		}
+	}
+
+	return $missing === [] ? '' : __('The Cacti database schema is incomplete. Missing required columns: %s', implode(', ', $missing));
+}
+
+/**
+ * Check provider parameters and existing users' provider mappings without exposing credentials.
+ *
+ * Returns a blocking error for configuration that cannot be trusted at login.
+ * Mappings that already deny the affected logins go to $warnings instead,
+ * so the upgrade completes and the administrator is told what to repair.
+ *
+ * @param array<string, list<int>> $warnings set to the provider and realm IDs needing repair
+ */
+function install_verify_authentication(array &$warnings = []) : string {
+	require_once CACTI_PATH_LIBRARY . '/Installer/AuthenticationRequirements.php';
+	$warnings  = [];
+	$providers = db_fetch_assoc('SELECT id, type, enabled, parameters FROM login_providers');
+	$realms    = db_fetch_assoc("SELECT DISTINCT realm FROM user_auth WHERE enabled = 'on' AND realm >= 1000");
+
+	if (!is_array($providers) || !is_array($realms)) {
+		return __('Unable to verify authentication configuration after migration.');
+	}
+
+	$checker  = new \Cacti\Installer\AuthenticationRequirements();
+	$errors   = $checker->errors(array_values($providers));
+	$warnings = $checker->warnings(array_values($providers), array_map('intval', array_column($realms, 'realm')));
+
+	return $errors === [] ? '' : __('Authentication configuration needs recovery: %s', implode(' ', $errors));
+}
+
+/**
+ * Messages for the problems an otherwise successful run left behind.
+ *
+ * @return list<string> translated messages, empty when there is nothing to report
+ */
+function install_completion_messages(\Cacti\Installer\CompletionWarnings $report) : array {
+	$messages = [];
+
+	foreach ($report->collectors as $state => $ids) {
+		$messages[] = __('Collector synchronization needs attention (%s): IDs %s. Run a manual full synchronization after checking collector status.', $state, implode(', ', $ids));
+	}
+
+	if (isset($report->authentication['ldap_without_server'])) {
+		$messages[] = __('LDAP Login Providers with no server configured: IDs %s. Their users cannot log in until a server is set under Configuration > Login Providers.', implode(', ', $report->authentication['ldap_without_server']));
+	}
+
+	if (isset($report->authentication['realms_without_provider'])) {
+		$messages[] = __('Enabled users belong to login realms with no Login Provider: realms %s. They cannot log in until they are moved to an existing realm or the provider is recreated.', implode(', ', $report->authentication['realms_without_provider']));
+	}
+
+	return $messages;
 }
