@@ -2557,12 +2557,14 @@ function get_permission_string(&$graph, &$policies, $user_id = false) {
 	// 4 - Graph Template
 	$method = read_config_option('graph_auth_method');
 
-	if ($user_id === false) {
-		$user_id = get_request_var('user_id');
-	}
+	if ($graph['disabled'] == 'on') {
+		if ($user_id === false) {
+			$user_id = get_request_var('user_id');
+		}
 
-	if ($graph['disabled'] == 'on' && read_user_setting('hide_disabled', false, false, $user_id)) {
-		$drejectStr .= __esc('Device:(Hide Disabled)');
+		if (read_user_setting('hide_disabled', false, false, $user_id)) {
+			$drejectStr .= __esc('Device:(Hide Disabled)');
+		}
 	}
 
 	// Policies:

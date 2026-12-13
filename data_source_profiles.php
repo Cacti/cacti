@@ -141,7 +141,13 @@ function form_save() {
 		if (isset_request_var('step')) {
 			$save['step']           = form_input_validate(get_nfilter_request_var('step'), 'step', '^[0-9]+$', false, 3);
 			$save['heartbeat']      = form_input_validate(get_nfilter_request_var('heartbeat'), 'heartbeat', '^[0-9]+$', false, 3);
-			$save['x_files_factor'] = form_input_validate(get_nfilter_request_var('x_files_factor'), 'x_files_factor', '^(0?\.[0-9]+|0|1|1\.0*)$', false, 3);
+			$save['x_files_factor'] = form_input_validate(get_nfilter_request_var('x_files_factor'), 'x_files_factor', '', false, 3);
+
+			/* a number between 0 and 1, which may come back in scientific notation */
+			if (!is_numeric($save['x_files_factor']) || $save['x_files_factor'] < 0 || $save['x_files_factor'] > 1) {
+				raise_message(3);
+				$_SESSION['sess_error_fields']['x_files_factor'] = 'x_files_factor';
+			}
 		}
 
 		if (isset_request_var('default')) {

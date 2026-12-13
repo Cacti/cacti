@@ -600,7 +600,7 @@ function get_compatible_graph_template_ids($local_graph_id) {
 
 	$dt_list = implode(',', $data_template_ids);
 
-	return array_map('intval', array_column(db_fetch_assoc("SELECT gt.id
+	$candidates = array_map('intval', array_column(db_fetch_assoc("SELECT gt.id
 		FROM graph_templates AS gt
 		INNER JOIN graph_templates_item AS gti
 		ON gti.graph_template_id = gt.id
@@ -610,6 +610,39 @@ function get_compatible_graph_template_ids($local_graph_id) {
 		GROUP BY gt.id
 		HAVING SUM(dtr.data_template_id IN ($dt_list)) > 0
 		AND SUM(dtr.data_template_id NOT IN ($dt_list)) = 0"), 'id'));
+
+	if (!cacti_sizeof($candidates)) {
+		return array();
+	}
+
+	/* change_graph_template() finds each item's Data Source by name, so every name must exist here */
+	$local_names = array_flip(array_column(db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name
+		FROM data_template_rrd AS dtr
+		WHERE dtr.local_data_id IN (
+			SELECT DISTINCT dtr2.local_data_id
+			FROM graph_templates_item AS gti
+			INNER JOIN data_template_rrd AS dtr2
+			ON dtr2.id = gti.task_item_id
+			WHERE gti.local_graph_id = ?
+		)',
+		array($local_graph_id)), 'data_source_name'));
+
+	$required = db_fetch_assoc('SELECT DISTINCT gti.graph_template_id, dtr.data_source_name
+		FROM graph_templates_item AS gti
+		INNER JOIN data_template_rrd AS dtr
+		ON dtr.id = gti.task_item_id
+		WHERE gti.local_graph_id = 0
+		AND gti.graph_template_id IN (' . implode(',', $candidates) . ')');
+
+	$compatible = array_flip($candidates);
+
+	foreach ($required as $row) {
+		if ($row['data_source_name'] == '' || !isset($local_names[$row['data_source_name']])) {
+			unset($compatible[(int) $row['graph_template_id']]);
+		}
+	}
+
+	return array_keys($compatible);
 }
 
 /**
@@ -634,8 +667,11 @@ function get_common_graph_templates(&$graph, $local_graph_ids = array()) {
 	$gtsql = 'SELECT gt.id, gt.name FROM graph_templates AS gt ORDER BY name';
 
 	/* only offer Graph Templates every Graph being changed is compatible with */
+	$editor = false;
+
 	if (!cacti_sizeof($local_graph_ids) && cacti_sizeof($graph) && !empty($graph['local_graph_id'])) {
 		$local_graph_ids = array($graph['local_graph_id']);
+		$editor          = true;
 	}
 
 	$allowed = false;
@@ -646,6 +682,11 @@ function get_common_graph_templates(&$graph, $local_graph_ids = array()) {
 		if ($compatible !== false) {
 			$allowed = ($allowed === false ? $compatible : array_values(array_intersect($allowed, $compatible)));
 		}
+	}
+
+	/* the editor must always be able to show and keep the Graph's current template */
+	if ($allowed !== false && $editor && !empty($graph['graph_template_id'])) {
+		$allowed[] = (int) $graph['graph_template_id'];
 	}
 
 	if ($allowed !== false) {
@@ -805,8 +846,7 @@ function form_actions() {
 
 				if (trim($graph_title) == '') {
 					raise_message('aggregate_title_required', __('An Aggregate Graph requires a Graph Title.'), MESSAGE_LEVEL_ERROR);
-					header('Location: graphs.php');
-					exit;
+					cacti_redirect('graphs.php');
 				}
 
 				/* future aggregate_graphs entry */
