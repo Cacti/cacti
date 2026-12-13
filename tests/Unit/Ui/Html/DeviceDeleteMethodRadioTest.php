@@ -18,48 +18,17 @@
  * for delete_type 1 and deletes them for delete_type 2, so each radio button
  * must post its own value.  When both posted 2, choosing "Leave" deleted them.
  *
- * The delete_type field is extracted from host.php and evaluated with the
- * translation call replaced, so the test reads the production definition.
+ * tests/fixtures/Core/DeviceDeleteMethod.php runs the real host.php
+ * form_actions() confirmation in a child process and checks the field.
  */
 
-function _device_delete_type_field() : array {
-	$src   = file_get_contents(dirname(__DIR__, 4) . '/host.php');
-	$start = strpos($src, "'delete_type' => [");
+test('the Delete Method radio buttons post 1 to leave and 2 to delete', function () {
+	$fixture = dirname(__DIR__, 4) . '/tests/fixtures/Core/DeviceDeleteMethod.php';
 
-	if ($start === false) {
-		throw new RuntimeException('could not locate the delete_type field in host.php');
-	}
+	$output = [];
+	$status = 0;
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixture) . ' 2>&1', $output, $status);
 
-	$open  = strpos($src, '[', $start);
-	$depth = 0;
-
-	for ($i = $open; $i < strlen($src); $i++) {
-		if ($src[$i] === '[') {
-			$depth++;
-		} elseif ($src[$i] === ']' && --$depth === 0) {
-			break;
-		}
-	}
-
-	$block = substr($src, $open, $i - $open + 1);
-
-	return eval('return ' . str_replace('__(', 'sprintf(', $block) . ';');
-}
-
-test('the Delete Method radio buttons post different values', function () {
-	$values = array_column(_device_delete_type_field()['items'], 'radio_value');
-
-	expect($values)->toHaveCount(2)
-		->and(array_unique(array_map('intval', $values)))->toHaveCount(2);
-});
-
-test('Leave posts delete_type 1 and Delete posts delete_type 2', function () {
-	$values = [];
-
-	foreach (_device_delete_type_field()['items'] as $item) {
-		$key          = str_starts_with($item['radio_caption'], 'Leave') ? 'leave' : 'delete';
-		$values[$key] = (int) $item['radio_value'];
-	}
-
-	expect($values)->toBe(['leave' => 1, 'delete' => 2]);
+	expect($status)->toBe(0, implode("\n", $output))
+		->and($output)->toContain('Device delete method passed');
 });
