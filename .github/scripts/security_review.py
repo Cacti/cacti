@@ -52,8 +52,11 @@ MAX_TOKENS = 16_000
 MAX_DIFF = 40_000
 MAX_GREP = 20_000
 MAX_HOTSPOT = 20_000
-# GitHub rejects comments over 65,536 characters.
+# GitHub rejects comments over 65,536 characters; the whole comment stays under this.
 MAX_COMMENT = 60_000
+# Each listed file name is cut to this many characters, and the list to MAX_LIST_CHARS.
+MAX_NAME = 200
+MAX_LIST_CHARS = 10_000
 # Unreviewed file names listed in the comment before the rest is summarized.
 MAX_LISTED = 50
 # The collector's lists of files the model cannot review, and how to count them.
@@ -252,6 +255,38 @@ def _without_decision_line(lines: "list[str]") -> "list[str]":
     return lines
 
 
+def literal_within(text: str, room: int) -> str:
+    """A literal block of text at most room characters long, cutting text to fit.
+
+    The fence grows with the longest backtick run in the text, so the cut is
+    repeated until the whole block fits.
+    """
+    limit = room
+    while True:
+        block = ai_review.literal_block(ai_review.truncate(text, max(limit, 0)))
+        if len(block) <= room or limit <= 0:
+            return block
+        limit -= len(block) - room
+
+
+def _comment_head(decision: str, incomplete: "str | None") -> "list[str]":
+    # Only these lines are Markdown: decision is one of DECISIONS, and
+    # incomplete is built here from counts and fixed text, never model text.
+    parts = ["## Security Review", "", f"**DECISION: {decision}**", ""]
+    if incomplete:
+        parts += [f"**Review incomplete:** {incomplete}. Treat this as `{decision}`.", ""]
+    return parts
+
+
+def _comment_footer() -> "list[str]":
+    # A reusable workflow names itself and its pinned source in the environment.
+    workflow = os.environ.get("REVIEW_WORKFLOW", ".github/workflows/security-review.yml")
+    link = os.environ.get("REVIEW_WORKFLOW_URL", "")
+    if not link:
+        link = f"https://github.com/{GITHUB_REPO}/blob/develop/{workflow}" if GITHUB_REPO else workflow
+    return ["", "---", f"*[{Path(workflow).name}]({link})*"]
+
+
 def build_comment(review: str, decision: str, incomplete: "str | None", unreviewed: "list[str] | None" = None) -> str:
     """Build the PR comment: the parsed decision, then the review as literal text.
 
@@ -259,35 +294,32 @@ def build_comment(review: str, decision: str, incomplete: "str | None", unreview
     no links, images, HTML, mentions or issue references reach the comment
     live. Exploit-path lines are dropped as well. File names in unreviewed
     come from the pull request, so they are listed in a literal block too.
+    The decision, notes and file list are placed first; the review is cut to
+    whatever room remains under MAX_COMMENT.
     """
-    kept = [line for line in review.splitlines() if not _is_exploit_line(line)]
-    body = ai_review.truncate("\n".join(_without_decision_line(kept)).strip(), MAX_COMMENT) or "(no details given)"
-    # Only these lines are Markdown: decision is one of DECISIONS, and
-    # incomplete is built here from counts and fixed text, never model text.
-    parts = ["## Security Review", "", f"**DECISION: {decision}**", ""]
-    if incomplete:
-        parts += [
-            f"**Review incomplete:** {incomplete}. Treat this as `{decision}`.",
-            "",
-        ]
+    parts = _comment_head(decision, incomplete)
     if unreviewed:
-        listed = [repr(name) for name in unreviewed[:MAX_LISTED]]
+        listed = [ai_review.truncate(repr(name), MAX_NAME) for name in unreviewed[:MAX_LISTED]]
         if len(unreviewed) > MAX_LISTED:
             listed.append(f"... and {len(unreviewed) - MAX_LISTED} more")
         parts += [
             "**Binary files need human review.** The model reads text only and did not review these files:",
             "",
-            ai_review.literal_block("\n".join(listed)),
+            literal_within("\n".join(listed), MAX_LIST_CHARS),
             "",
         ]
-    parts.append(ai_review.literal_block(body))
-    workflow = ".github/workflows/security-review.yml"
-    if GITHUB_REPO:
-        link = f"https://github.com/{GITHUB_REPO}/blob/develop/{workflow}"
-    else:
-        link = workflow
-    parts += ["", "---", f"*[security-review.yml]({link})*"]
-    return "\n".join(parts)
+    footer = _comment_footer()
+    kept = [line for line in review.splitlines() if not _is_exploit_line(line)]
+    body = "\n".join(_without_decision_line(kept)).strip() or "(no details given)"
+    room = MAX_COMMENT - len("\n".join([*parts, "", *footer]))
+    return "\n".join([*parts, literal_within(body, room), *footer])
+
+
+def build_minimal_comment(decision: str, incomplete: "str | None") -> str:
+    """A comment with only the decision and the gap counts, for when the full one is refused."""
+    parts = _comment_head(decision, incomplete)
+    parts.append("The full review could not be posted; the workflow log has it.")
+    return "\n".join([*parts, *_comment_footer()])
 
 
 def build_user_message(diff: str, grep_out: str, hotspots: str) -> str:
@@ -341,11 +373,18 @@ def main() -> None:
         print(f"::warning::Security review incomplete: {incomplete}; treating it as {decision}.", file=sys.stderr)
 
     comment = build_comment(review, decision, incomplete, unreviewed)
-    try:
-        post_pr_comment(comment)
-        print("Security review comment posted.")
-    except Exception as exc:  # noqa: BLE001
-        print(f"::warning::Failed to post review comment: {exc}", file=sys.stderr)
+    posted = False
+    for attempt in (comment, build_minimal_comment(decision, incomplete)):
+        try:
+            post_pr_comment(attempt)
+            posted = True
+            print(
+                "Security review comment posted." if attempt is comment else "Minimal security review comment posted."
+            )
+            break
+        except Exception as exc:  # noqa: BLE001
+            print(f"::warning::Failed to post review comment: {exc}", file=sys.stderr)
+    if not posted or attempt is not comment:
         # Print the filtered comment so the review is visible in the workflow
         # log regardless; the log is as public as the comment would be.
         # Model text must not be read as workflow commands ("::error::...").
@@ -354,6 +393,10 @@ def main() -> None:
         print(f"::stop-commands::{token}")
         print(comment)
         print(f"::{token}::")
+    if not posted and decision != DECISION_PASS:
+        # Nobody would see a decision that needs a human; fail the check instead.
+        print(f"::error::Security review decided {decision} but could not post it.", file=sys.stderr)
+        sys.exit(1)
 
     # Gate the merge on the model's decision line, not a substring match.
     if decision == DECISION_BLOCK:

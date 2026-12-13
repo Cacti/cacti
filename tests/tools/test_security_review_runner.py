@@ -11,6 +11,7 @@ from pathlib import Path
 import tempfile
 from unittest import TestCase, main, mock
 import urllib.error
+from email.message import Message
 
 SCRIPT = Path(__file__).resolve().parents[2] / '.github/scripts/security_review.py'
 
@@ -222,7 +223,7 @@ class InputTest(TestCase):
 
 
 class MainTest(TestCase):
-    def run_main(self, environment, api_body=None, api_error=None, diff=b'diff', status=None):
+    def run_main(self, environment, api_body=None, api_error=None, diff=b'diff', status=None, post_errors=()):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             collected = root / 'cacti-security-review'
@@ -248,6 +249,8 @@ class MainTest(TestCase):
             def urlopen(request, timeout):
                 if 'api.github.com' in request.full_url:
                     posted.append(json.loads(request.data)['body'])
+                    if len(posted) <= len(post_errors):
+                        raise post_errors[len(posted) - 1]
                     return FakeResponse(b'{}')
                 requests.append(json.loads(request.data))
                 if api_error:
@@ -337,6 +340,35 @@ class MainTest(TestCase):
         review = load()
         many = review.build_comment('x', 'REVIEW REQUIRED', 'x', [f'{n}.png' for n in range(review.MAX_LISTED + 5)])
         self.assertIn('... and 5 more', many)
+
+    def test_comment_stays_within_the_budget(self):
+        review = load()
+        names = ['n' * 1_000 + str(i) for i in range(review.MAX_LISTED)]
+        text = 'DECISION: NO BLOCKING SECURITY ISSUES FOUND\n' + '`' * 30_000 + 'x' * 80_000
+        comment = review.build_comment(text, 'REVIEW REQUIRED', 'input incomplete: x', names)
+        self.assertLessEqual(len(comment), review.MAX_COMMENT)
+        self.assertIn('**DECISION: REVIEW REQUIRED**', comment)
+        self.assertIn('[... truncated ...]', comment)
+        self.assertTrue(comment.endswith(')*'))
+        self.assertNotIn('n' * (review.MAX_NAME + 1), comment)
+
+    def test_refused_comment_is_retried_minimal(self):
+        refused = urllib.error.HTTPError('https://api.github.com', 422, 'too big', Message(), io.BytesIO(b''))
+        code, posted, _, _ = self.run_main({}, self.reply('DECISION: NO BLOCKING SECURITY ISSUES FOUND\nbody\n'),
+                                           diff=b'+' * 40_001, post_errors=[refused])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(posted), 2)
+        self.assertIn('**DECISION: REVIEW REQUIRED**', posted[1])
+        self.assertIn('1 bytes of the diff not reviewed', posted[1])
+        self.assertNotIn('body', posted[1])
+
+    def test_unposted_non_pass_fails_the_check(self):
+        for text, expected in (('DECISION: NO BLOCKING SECURITY ISSUES FOUND\n', 0),
+                               ('DECISION: REVIEW REQUIRED\n', 1), ('DECISION: BLOCK PR\n', 1)):
+            with self.subTest(text=text):
+                code, posted, _, _ = self.run_main({'GITHUB_PR_NUMBER': ''}, self.reply(text))
+                self.assertEqual(code, expected)
+                self.assertEqual(posted, [])
 
     def test_unposted_comment_cannot_issue_workflow_commands(self):
         reply = self.reply('DECISION: NO BLOCKING SECURITY ISSUES FOUND\n::error::forged\n')

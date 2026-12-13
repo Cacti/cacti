@@ -21,6 +21,26 @@ ARCHIVES = (".zip", ".gz", ".tgz", ".tar", ".bz2", ".xz", ".7z", ".rar", ".jar",
 # which .gitattributes cannot switch off.
 SNIFF_BYTES = 8_000
 REGULAR_MODES = ("100644", "100755")
+# Source and script types, plus extensionless files, are diffed as text even
+# when classified binary, so a reviewer can still read them; they stay gaps.
+SOURCE_SUFFIXES = (
+    ".php",
+    ".inc",
+    ".js",
+    ".mjs",
+    ".sh",
+    ".py",
+    ".sql",
+    ".pl",
+    ".rb",
+    ".html",
+    ".htm",
+    ".xml",
+    ".svg",
+    ".json",
+    ".yml",
+    ".yaml",
+)
 # Paths per git diff call, well under any command-line length limit.
 PATHS_PER_CALL = 500
 # --text stops git hiding content behind "Binary files differ"; fixed prefixes
@@ -107,13 +127,20 @@ def numstat_entries(numstat):
     return entries
 
 
+def is_source(name):
+    """True for a source or script file, or a file with no extension."""
+    suffix = Path(name).suffix.lower()
+    return not suffix or suffix in SOURCE_SUFFIXES
+
+
 def classify(entries, binary_paths, read_blob):
     """Split changed paths into the text the model reviews and the gaps it cannot.
 
     entries come from raw_entries, binary_paths are the paths git reports
     binary, and read_blob returns a head blob's bytes. A model reads text
     only, so every binary file, symlink, submodule, type change and archive
-    is a gap. Returns the paths to diff as text and the gaps by kind.
+    is a gap. A binary source or script file is still diffed as text.
+    Returns the paths to diff as text and the gaps by kind.
     """
     text = []
     gaps = {"binary_files": [], "special_files": [], "archives": []}
@@ -125,6 +152,8 @@ def classify(entries, binary_paths, read_blob):
         regular_at_head = mode in REGULAR_MODES and status != "D"
         if name in binary_paths or (regular_at_head and b"\0" in read_blob(blob_id)[:SNIFF_BYTES]):
             gaps["binary_files"].append(name)
+            if is_source(name):
+                text.append(name)
         else:
             text.append(name)
     return text, gaps
@@ -170,8 +199,9 @@ def collect(base, head, output):
     }
     text_paths, gaps = classify(entries, binary_paths, lambda blob_id: git("cat-file", "blob", blob_id))
     diff, omitted = cap(diff_paths(span, text_paths, *DIFF_OPTIONS))
-    if gaps["binary_files"]:
-        diff += ("\n[Binary files not shown: " + ", ".join(repr(n) for n in gaps["binary_files"]) + "]\n").encode()
+    hidden_binary = [name for name in gaps["binary_files"] if name not in text_paths]
+    if hidden_binary:
+        diff += ("\n[Binary files not shown: " + ", ".join(repr(n) for n in hidden_binary) + "]\n").encode()
     # Fail closed if any text path is missing from what git diffed.
     shown = {name for name, _ in numstat_entries(diff_paths(span, text_paths, "--numstat", "-z", *plain))}
     gaps["hidden_paths"] = sorted(set(text_paths) - shown)
