@@ -24,7 +24,7 @@ function cacti_renderer_fixture_dir() : string {
 	return $dir;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
 	$dir = cacti_renderer_fixture_dir();
 
 	if (!is_dir($dir)) {
@@ -35,7 +35,7 @@ beforeEach(function () {
 	file_put_contents($dir . '/context.php', '<?php print isset($template_file) ? "leaked" : "isolated"; ?>');
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	$dir = cacti_renderer_fixture_dir();
 
 	foreach (glob($dir . '/*') ?: [] as $file) {
@@ -47,44 +47,44 @@ afterEach(function () {
 	}
 });
 
-it('renders a relative template with context values', function () {
+it('renders a relative template with context values', function (): void {
 	$renderer = new CactiRenderer(cacti_renderer_fixture_dir());
 
 	expect($renderer->render('hello.php', ['name' => 'Cacti']))->toBe('Hello Cacti');
 });
 
-it('renders an explicit template file inside the template path', function () {
+it('renders an explicit template file inside the template path', function (): void {
 	$dir      = cacti_renderer_fixture_dir();
 	$renderer = new CactiRenderer($dir);
 
 	expect($renderer->renderFile($dir . '/hello.php', ['name' => 'Cacti']))->toBe('Hello Cacti');
 });
 
-it('keeps renderer internals out of the template context', function () {
+it('keeps renderer internals out of the template context', function (): void {
 	$renderer = new CactiRenderer(cacti_renderer_fixture_dir());
 
 	expect($renderer->render('context.php'))->toBe('isolated');
 });
 
-it('rejects missing templates', function () {
+it('rejects missing templates', function (): void {
 	$renderer = new CactiRenderer(cacti_renderer_fixture_dir());
 
 	$renderer->render('missing.php');
 })->throws(InvalidArgumentException::class);
 
-it('rejects absolute template names', function () {
+it('rejects absolute template names', function (): void {
 	$renderer = new CactiRenderer(cacti_renderer_fixture_dir());
 
 	$renderer->render('/tmp/hello.php');
 })->throws(InvalidArgumentException::class);
 
-it('rejects UNC-style template names with a leading backslash', function () {
+it('rejects UNC-style template names with a leading backslash', function (): void {
 	$renderer = new CactiRenderer(cacti_renderer_fixture_dir());
 
 	$renderer->render('\\\\server\\share\\hello.php');
 })->throws(InvalidArgumentException::class);
 
-it('rejects template traversal outside the template path', function () {
+it('rejects template traversal outside the template path', function (): void {
 	$dir      = cacti_renderer_fixture_dir();
 	$filename = sprintf('cacti-renderer-outside-%d-%s.php', getmypid(), bin2hex(random_bytes(8)));
 	$outside  = dirname($dir) . '/' . $filename;
@@ -99,13 +99,13 @@ it('rejects template traversal outside the template path', function () {
 	}
 })->throws(InvalidArgumentException::class);
 
-it('refuses a filesystem root as the template path', function () {
+it('refuses a filesystem root as the template path', function (): void {
 	// A "/"-rooted renderer would make the containment prefix match every
 	// absolute path, so construction must fail closed.
 	new CactiRenderer('/');
 })->throws(InvalidArgumentException::class);
 
-it('treats a Windows drive root as a filesystem root', function () {
+it('treats a Windows drive root as a filesystem root', function (): void {
 	// realpath('C:\\') resolves to a bare drive letter, which would collapse the
 	// containment prefix the same way "/" does. A POSIX runner cannot resolve a
 	// drive root, so assert the constructor's normalize + root predicate directly:
@@ -122,42 +122,42 @@ it('treats a Windows drive root as a filesystem root', function () {
 	expect($is_root('C:\\Cacti\\views'))->toBeFalse();
 });
 
-it('rejects a null byte in the constructor template path', function () {
+it('rejects a null byte in the constructor template path', function (): void {
 	new CactiRenderer(cacti_renderer_fixture_dir() . "\0/evil");
 })->throws(InvalidArgumentException::class);
 
-it('rejects a null byte in the template name', function () {
+it('rejects a null byte in the template name', function (): void {
 	$renderer = new CactiRenderer(cacti_renderer_fixture_dir());
 
 	$renderer->render("hello.php\0.txt");
 })->throws(InvalidArgumentException::class);
 
-it('rejects a null byte in an explicit template file', function () {
+it('rejects a null byte in an explicit template file', function (): void {
 	$dir      = cacti_renderer_fixture_dir();
 	$renderer = new CactiRenderer($dir);
 
 	$renderer->renderFile($dir . "/hello.php\0.txt");
 })->throws(InvalidArgumentException::class);
 
-it('rejects a null byte in the cacti_renderer path', function () {
+it('rejects a null byte in the cacti_renderer path', function (): void {
 	cacti_renderer(cacti_renderer_fixture_dir() . "\0/evil");
 })->throws(InvalidArgumentException::class);
 
-it('rejects a template path that does not exist', function () {
+it('rejects a template path that does not exist', function (): void {
 	new CactiRenderer(cacti_renderer_fixture_dir() . '/does-not-exist');
 })->throws(InvalidArgumentException::class);
 
-it('rejects a template path that is a file rather than a directory', function () {
+it('rejects a template path that is a file rather than a directory', function (): void {
 	new CactiRenderer(cacti_renderer_fixture_dir() . '/hello.php');
 })->throws(InvalidArgumentException::class);
 
-it('rejects an empty template name', function () {
+it('rejects an empty template name', function (): void {
 	$renderer = new CactiRenderer(cacti_renderer_fixture_dir());
 
 	$renderer->render('');
 })->throws(InvalidArgumentException::class);
 
-it('cleans the output buffer and rethrows when a template errors', function () {
+it('cleans the output buffer and rethrows when a template errors', function (): void {
 	$dir = cacti_renderer_fixture_dir();
 	file_put_contents($dir . '/boom.php', '<?php throw new RuntimeException("template failure");');
 
@@ -175,7 +175,7 @@ it('cleans the output buffer and rethrows when a template errors', function () {
 	}
 });
 
-it('collects output from a stray buffer a template leaves open', function () {
+it('collects output from a stray buffer a template leaves open', function (): void {
 	$dir = cacti_renderer_fixture_dir();
 	file_put_contents($dir . '/leaky.php', '<?php print "before "; ob_start(); print "after";');
 

@@ -83,6 +83,8 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_PR_NUMBER: ${{ github.event.pull_request.number }}
+          # Optional repository variable; the script defaults when it is empty.
+          SECURITY_REVIEW_MODEL: ${{ vars.SECURITY_REVIEW_MODEL }}
           SECURITY_PROMPT_FILE: .github/prompts/security-review.md
           PR_DIFF_FILE: ${{ runner.temp }}/cacti-security-review/pr.diff
           GREP_HITS_FILE: ${{ runner.temp }}/cacti-security-review/grep_hits.txt

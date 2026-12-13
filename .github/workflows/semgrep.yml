@@ -38,33 +38,13 @@ jobs:
       - name: Resolve scan baseline
         id: baseline
         env:
-          EVENT_NAME: ${{ github.event_name }}
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PUSH_BASE_SHA: ${{ github.event.before }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
 
-          case "$EVENT_NAME" in
-            pull_request)
-              base_sha="$PR_BASE_SHA"
-              ;;
-            push)
-              base_sha="$PUSH_BASE_SHA"
-              ;;
-            merge_group)
-              base_sha="$MERGE_GROUP_BASE_SHA"
-              ;;
-            *)
-              base_sha=""
-              ;;
-          esac
-
-          if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
-            base_sha="$(git rev-parse --verify HEAD^ 2>/dev/null || git rev-parse --verify HEAD)"
-          fi
-
-          git cat-file -e "${base_sha}^{commit}"
+          base_sha="$(.github/scripts/pr-base.sh)"
           echo "sha=$base_sha" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker with the public registry cache

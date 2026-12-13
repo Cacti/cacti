@@ -14,14 +14,14 @@
 
 $source = file_get_contents(__DIR__ . '/../../../../cli/change_device.php');
 
-test('security level option is parsed and documented', function () use ($source) {
+test('security level option is parsed and documented', function () use ($source): void {
 	expect($source)->toContain("case '--security-level':");
 	expect($source)->toContain('noAuthNoPriv|authNoPriv|authPriv');
 	expect($source)->toContain('[None]|MD5|SHA|SHA224|SHA256|SHA384|SHA512');
 	expect($source)->toContain('[None]|DES|AES|AES128|AES192|AES192C|AES256|AES256C');
 });
 
-test('lower security levels clear protocols and secrets they do not use', function () use ($source) {
+test('lower security levels clear protocols and secrets they do not use', function () use ($source): void {
 	$noAuth = strpos($source, "case 'noauthnopriv':");
 	$auth   = strpos($source, "case 'authnopriv':", $noAuth);
 	$priv   = strpos($source, "case 'authpriv':", $auth);
@@ -40,11 +40,11 @@ test('lower security levels clear protocols and secrets they do not use', functi
 	expect($authBlock)->toContain("\$host['snmp_priv_passphrase'] = '';");
 });
 
-test('SNMPv3 password is only required with an auth protocol', function () use ($source) {
+test('SNMPv3 password is only required with an auth protocol', function () use ($source): void {
 	expect($source)->toContain("\$host['snmp_auth_protocol'] != '[None]' && \$host['snmp_password'] == ''");
 	expect($source)->not->toContain("\$host['snmp_username'] == '' || \$host['snmp_password'] == ''");
 });
 
-test('security level is rejected for SNMP versions below 3', function () use ($source) {
+test('security level is rejected for SNMP versions below 3', function () use ($source): void {
 	expect($source)->toContain('--security-level is only valid with SNMP version 3');
 });

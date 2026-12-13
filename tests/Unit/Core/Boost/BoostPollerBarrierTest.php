@@ -34,7 +34,7 @@ require_once CACTI_PATH_LIBRARY . '/boost.php';
 $boostPollerPath = CACTI_PATH_BASE . '/poller_boost.php';
 $boostLibPath    = CACTI_PATH_LIBRARY . '/boost.php';
 
-test('boost_clamp_parallel maps misconfigured values to a single child', function () {
+test('boost_clamp_parallel maps misconfigured values to a single child', function (): void {
 	expect(boost_clamp_parallel(''))->toBe(1);
 	expect(boost_clamp_parallel(null))->toBe(1);
 	expect(boost_clamp_parallel(0))->toBe(1);
@@ -44,14 +44,14 @@ test('boost_clamp_parallel maps misconfigured values to a single child', functio
 	expect(boost_clamp_parallel('abc'))->toBe(1);
 });
 
-test('boost_clamp_parallel preserves valid process counts', function () {
+test('boost_clamp_parallel preserves valid process counts', function (): void {
 	expect(boost_clamp_parallel('8'))->toBe(8);
 	expect(boost_clamp_parallel(8))->toBe(8);
 	expect(boost_clamp_parallel(1))->toBe(1);
 	expect(boost_clamp_parallel('16'))->toBe(16);
 });
 
-test('boost_is_valid_archive_table accepts well-formed names and rejects injection', function () {
+test('boost_is_valid_archive_table accepts well-formed names and rejects injection', function (): void {
 	expect(boost_is_valid_archive_table('poller_output_boost_arch_123'))->toBeTrue();
 	expect(boost_is_valid_archive_table('poller_output_boost_arch_1746000000'))->toBeTrue();
 
@@ -67,7 +67,7 @@ test('boost_is_valid_archive_table accepts well-formed names and rejects injecti
 	expect(boost_is_valid_archive_table(null))->toBeFalse();
 });
 
-test('boost_log_path_is_safe accepts a unix path and rejects shell metacharacters', function () {
+test('boost_log_path_is_safe accepts a unix path and rejects shell metacharacters', function (): void {
 	expect(boost_log_path_is_safe('/var/log/cacti/boost.log'))->toBeTrue();
 	expect(boost_log_path_is_safe('boost.log'))->toBeTrue();
 
@@ -79,7 +79,7 @@ test('boost_log_path_is_safe accepts a unix path and rejects shell metacharacter
 	expect(boost_log_path_is_safe('/var/log/boost.log | cat'))->toBeFalse();
 });
 
-test('boost_log_path_is_safe allow-list permits Windows path characters', function () {
+test('boost_log_path_is_safe allow-list permits Windows path characters', function (): void {
 	// On non-win32 the plain class is applied, so assert the win32 class directly
 	// against the same metacharacter set the helper uses. This is the regex the
 	// helper runs under PHP_OS_FAMILY === 'Windows'.
@@ -95,7 +95,7 @@ test('boost_log_path_is_safe allow-list permits Windows path characters', functi
 	expect(preg_match($winClass, 'C:\\cacti\\`id`.log'))->toBe(1);
 });
 
-test('boost_all_children_registered holds until every launched child is accounted for', function () {
+test('boost_all_children_registered holds until every launched child is accounted for', function (): void {
 	// Four launched, only one registered so far: barrier must not release.
 	expect(boost_all_children_registered(4, 1, 0))->toBeFalse();
 	expect(boost_all_children_registered(4, 0, 0))->toBeFalse();
@@ -111,7 +111,7 @@ test('boost_all_children_registered holds until every launched child is accounte
 	expect(boost_all_children_registered(1, 1, 0))->toBeTrue();
 });
 
-test('archive-table fallback no longer relies on the lagging SHOW TABLES probe', function () use ($boostLibPath) {
+test('archive-table fallback no longer relies on the lagging SHOW TABLES probe', function () use ($boostLibPath): void {
 	$contents = file_get_contents($boostLibPath);
 
 	$func_pos  = strpos($contents, 'function boost_get_arch_table_names');
@@ -128,7 +128,7 @@ test('archive-table fallback no longer relies on the lagging SHOW TABLES probe',
 	expect($func_body)->toContain("Boost ignored an unexpected archive-like table name: ' . \$display_name");
 });
 
-test('boost_archive_table_readable probes data, not metadata, and rejects bad names', function () use ($boostLibPath) {
+test('boost_archive_table_readable probes data, not metadata, and rejects bad names', function () use ($boostLibPath): void {
 	$contents = file_get_contents($boostLibPath);
 
 	$func_pos  = strpos($contents, 'function boost_archive_table_readable');
@@ -144,7 +144,7 @@ test('boost_archive_table_readable probes data, not metadata, and rejects bad na
 	expect($func_body)->not->toContain('information_schema');
 });
 
-test('parent waits for all launched children before draining', function () use ($boostPollerPath) {
+test('parent waits for all launched children before draining', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 	expect($contents)->not->toBeFalse();
 	$contents = (string) $contents;
@@ -160,7 +160,7 @@ test('parent waits for all launched children before draining', function () use (
 	expect($contents)->toContain('Boost startup barrier timed out');
 });
 
-test('drain loop exits only when every child has recorded completion', function () use ($boostPollerPath) {
+test('drain loop exits only when every child has recorded completion', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 	expect($contents)->not->toBeFalse();
 	$contents = (string) $contents;
@@ -171,7 +171,7 @@ test('drain loop exits only when every child has recorded completion', function 
 	expect($contents)->not->toMatch('/while\s*\(\s*\$running\s*=\s*boost_processes_running\(\)\s*\)/');
 });
 
-test('end-of-run cleanup drops only this run\'s archive tables', function () use ($boostPollerPath) {
+test('end-of-run cleanup drops only this run\'s archive tables', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	// The unconditional DROP over every poller_output_boost_arch_% table could
@@ -186,7 +186,7 @@ test('end-of-run cleanup drops only this run\'s archive tables', function () use
 	expect($segment)->toContain('DROP TABLE IF EXISTS `$table`');
 });
 
-test('both boost_parallel call sites use the shared clamp helper', function () use ($boostPollerPath) {
+test('both boost_parallel call sites use the shared clamp helper', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	// boost_prepare_process_table() and boost_launch_children() must agree on the
@@ -197,13 +197,13 @@ test('both boost_parallel call sites use the shared clamp helper', function () u
 	expect($contents)->not->toContain('if (empty($processes)) {');
 });
 
-test('boost_launch_children uses the shared log-path safety helper', function () use ($boostPollerPath) {
+test('boost_launch_children uses the shared log-path safety helper', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	expect($contents)->toContain('boost_log_path_is_safe($boost_log)');
 });
 
-test('parent and child repair the completion schema before using it', function () use ($boostPollerPath) {
+test('parent and child repair the completion schema before using it', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	$master_repair = strpos($contents, 'boost_ensure_process_table(true)');
@@ -220,7 +220,7 @@ test('parent and child repair the completion schema before using it', function (
 		->and($child_repair)->toBeLessThan($child_insert);
 });
 
-test('uses the unit bootstrap cacti_sizeof implementation', function () {
+test('uses the unit bootstrap cacti_sizeof implementation', function (): void {
 	$contents = file_get_contents(__FILE__);
 
 	expect($contents)->not->toContain('function cacti_' . 'sizeof(');

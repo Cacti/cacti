@@ -18,17 +18,17 @@ require_once dirname(__DIR__, 4) . '/lib/api_automation.php';
 
 use Symfony\Component\Validator\Constraints as Assert;
 
-beforeEach(function () {
+beforeEach(function (): void {
 	CactiValidator::reset();
 });
 
-it('validates network rule name (NotBlank)', function () {
+it('validates network rule name (NotBlank)', function (): void {
 	$constraints = [new Assert\NotBlank()];
 	expect(CactiValidator::isValid('My Network', $constraints))->toBeTrue();
 	expect(CactiValidator::isValid('', $constraints))->toBeFalse();
 });
 
-it('validates numeric fields (NotBlank + Regex)', function () {
+it('validates numeric fields (NotBlank + Regex)', function (): void {
 	$constraints = [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')];
 	expect(CactiValidator::isValid('123', $constraints))->toBeTrue();
 	expect(CactiValidator::isValid('0', $constraints))->toBeTrue();
@@ -36,7 +36,7 @@ it('validates numeric fields (NotBlank + Regex)', function () {
 	expect(CactiValidator::isValid('', $constraints))->toBeFalse();
 });
 
-it('validates notification email (Email)', function () {
+it('validates notification email (Email)', function (): void {
 	$constraints = [new Assert\Email(mode: 'html5')];
 	expect(CactiValidator::isValid('test@example.com', $constraints))->toBeTrue();
 	expect(CactiValidator::isValid('invalid-email', $constraints))->toBeFalse();
@@ -45,7 +45,7 @@ it('validates notification email (Email)', function () {
 	expect(CactiValidator::isValid('', $constraints))->toBeTrue(); // Symfony Email allows empty if not combined with NotBlank
 });
 
-it('verifies CactiValidator::validateInput populates session for networks', function () {
+it('verifies CactiValidator::validateInput populates session for networks', function (): void {
 	if (!defined('SESS_FIELD_VALUES')) define('SESS_FIELD_VALUES', 'sess_field_values');
 	if (!defined('SESS_ERROR_FIELDS')) define('SESS_ERROR_FIELDS', 'sess_error_fields');
 

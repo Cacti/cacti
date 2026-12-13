@@ -49,7 +49,7 @@ class WorkflowPolicyTests(unittest.TestCase):
             return result, output.getvalue()
 
     def test_pinned_job_and_checkout_pass(self):
-        result, output = self.validate('jobs:\n  test:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - uses: actions/checkout@' + 'a' * 40 + '\n        with:\n          persist-credentials: false\n      - run: |\n          set -euo pipefail\n          echo ok\n')
+        result, output = self.validate('jobs:\n  test:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - uses: actions/checkout@' + 'a' * 40 + ' # v1.0.0\n        with:\n          persist-credentials: false\n      - run: |\n          set -euo pipefail\n          echo ok\n')
         self.assertEqual(result, 0)
         self.assertEqual(output, 'Workflow policy checks passed.\n')
 
@@ -62,7 +62,7 @@ class WorkflowPolicyTests(unittest.TestCase):
             self.assertTrue(any(expected in message for message in messages), expected)
 
     def test_reusable_workflow_is_pinned_without_runner(self):
-        result, output = self.validate('jobs:\n  call:\n    uses: Cacti/cacti/.github/workflows/test.yml@' + 'a' * 40 + '\n')
+        result, output = self.validate('jobs:\n  call:\n    uses: Cacti/cacti/.github/workflows/test.yml@' + 'a' * 40 + ' # v1.0.0\n')
         self.assertEqual(result, 0, output)
         result, output = self.validate('jobs:\n  call:\n    uses: Cacti/cacti/.github/workflows/test.yml@main\n')
         self.assertEqual(result, 1)

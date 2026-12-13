@@ -21,11 +21,12 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import subprocess
 from pathlib import Path
 
-REPO = "Cacti/cacti"
+REPO = os.environ.get("GITHUB_REPOSITORY") or "Cacti/cacti"
 CONTRIBUTORSRC = Path(".all-contributorsrc")
 README = Path("README.md")
 
@@ -40,25 +41,35 @@ BOT_AVATAR_MARKERS = ("githubusercontent.com/in/",)
 # Ordered so the rendered badge list always reads the same way as the
 # hand-built table already in README.md.
 BADGE_ORDER = [
-    "code", "security", "doc", "infra", "translation", "test",
-    "design", "maintenance", "review", "bug", "ideas",
-    "projectManagement", "question",
+    "code",
+    "security",
+    "doc",
+    "infra",
+    "translation",
+    "test",
+    "design",
+    "maintenance",
+    "review",
+    "bug",
+    "ideas",
+    "projectManagement",
+    "question",
 ]
 
 EMOJI = {
-    "code": ("\U0001F4BB", "Code"),
-    "security": ("\U0001F6E1️", "Security"),
-    "doc": ("\U0001F4D6", "Documentation"),
-    "infra": ("\U0001F687", "Infrastructure"),
-    "translation": ("\U0001F30D", "Translation"),
+    "code": ("\U0001f4bb", "Code"),
+    "security": ("\U0001f6e1️", "Security"),
+    "doc": ("\U0001f4d6", "Documentation"),
+    "infra": ("\U0001f687", "Infrastructure"),
+    "translation": ("\U0001f30d", "Translation"),
     "test": ("⚠️", "Tests"),
-    "design": ("\U0001F3A8", "Design"),
-    "maintenance": ("\U0001F6A7", "Maintenance"),
-    "review": ("\U0001F440", "Reviewed Pull Requests"),
-    "bug": ("\U0001F41B", "Bug reports"),
-    "ideas": ("\U0001F914", "Ideas, Planning, & Feedback"),
-    "projectManagement": ("\U0001F4C6", "Project Management"),
-    "question": ("\U0001F4AC", "Answering Questions"),
+    "design": ("\U0001f3a8", "Design"),
+    "maintenance": ("\U0001f6a7", "Maintenance"),
+    "review": ("\U0001f440", "Reviewed Pull Requests"),
+    "bug": ("\U0001f41b", "Bug reports"),
+    "ideas": ("\U0001f914", "Ideas, Planning, & Feedback"),
+    "projectManagement": ("\U0001f4c6", "Project Management"),
+    "question": ("\U0001f4ac", "Answering Questions"),
 }
 
 # path prefix -> badge, checked against every file touched by a commit.
@@ -79,6 +90,10 @@ SECURITY_MESSAGE_RE = re.compile(r"CVE-|GHSA|security|XSS|SQLi|vulnerab", re.IGN
 # their login or their stored "name" field. Compiled from about.php
 # credits and verified email evidence during the manual audit that
 # seeded .all-contributorsrc.
+#
+# An alias containing "@" is a commit email. Use one when the stored name is a
+# bare first name that other authors share ("Dmitry" also commits from
+# another address); a login with an email alias is not matched by name.
 FOUNDER_ALIASES = {
     "Rax": ["Ian Berry"],
     "gan-dalf": ["Reinhard Scheck"],
@@ -96,9 +111,9 @@ FOUNDER_ALIASES = {
     "BSOD2600": ["Chris Bell"],
     "paulgevers": ["Paul Gevers"],
     "mortenstevens": ["Morten Stevens"],
-    "jpobeda": ["Javier", "jpobeda"],
-    "nerosketch": ["Dmitry", "nerosketch"],
-    "zersh01": ["Сергей", "zersh01"],
+    "jpobeda": ["jpobeda@users.noreply.github.com", "jpobeda"],
+    "nerosketch": ["nerosketch@gmail.com", "nerosketch"],
+    "zersh01": ["zersh@mail.ru", "zersh01"],
     "nakayama1869": ["Nakayama Kito", "nakayama1869"],
 }
 
@@ -138,13 +153,15 @@ def merge_new_contributors(config: dict) -> bool:
             continue
         if is_bot(login, c.get("avatar_url", "")):
             continue
-        config["contributors"].append({
-            "login": login,
-            "name": login,
-            "avatar_url": c.get("avatar_url", ""),
-            "profile": f"https://github.com/{login}",
-            "contributions": ["code"],
-        })
+        config["contributors"].append(
+            {
+                "login": login,
+                "name": login,
+                "avatar_url": c.get("avatar_url", ""),
+                "profile": f"https://github.com/{login}",
+                "contributions": ["code"],
+            }
+        )
         existing_logins.add(login.lower())
         changed = True
     return changed
@@ -159,13 +176,17 @@ def git_log_by_author() -> dict[str, dict]:
         if line.startswith("@@"):
             name, email, subject = line[2:].split("|", 2)
             key_name, key_email = name.strip().lower(), email.strip().lower()
-            current = by_author.setdefault(key_name, {"emails": set(), "paths": set(), "messages": []})
-            current["emails"].add(key_email)
-            current["messages"].append(subject)
-            # also index by email so either identity resolves to the same bucket
-            by_author.setdefault(key_email, current)
+            named = by_author.setdefault(key_name, {"emails": set(), "paths": set(), "messages": []})
+            # Each email gets its own bucket: two people can share a name, and
+            # an email alias must only collect that address's commits.
+            mailed = by_author.setdefault(key_email, {"emails": set(), "paths": set(), "messages": []})
+            current = (named, mailed)
+            for target in current:
+                target["emails"].add(key_email)
+                target["messages"].append(subject)
         elif line.strip() and current is not None:
-            current["paths"].add(line.strip())
+            for target in current:
+                target["paths"].add(line.strip())
     return by_author
 
 
@@ -191,8 +212,11 @@ def ordered_badges(current: list[str], badges: set[str]) -> list[str]:
 def contributor_activity(contributor: dict, by_author: dict[str, dict]) -> dict | None:
     login = contributor["login"].lower()
     name = contributor.get("name", "").lower()
-    activity = by_author.get(login) or by_author.get(name)
-    for alias in FOUNDER_ALIASES.get(contributor["login"], []):
+    aliases = FOUNDER_ALIASES.get(contributor["login"], [])
+    activity = by_author.get(login)
+    if activity is None and not any("@" in alias for alias in aliases):
+        activity = by_author.get(name)
+    for alias in aliases:
         alias_activity = by_author.get(alias.lower())
         if alias_activity is None or alias_activity is activity:
             continue
@@ -235,7 +259,8 @@ def reviewer_logins(prs: dict) -> set[str]:
 
 
 def fetch_reviewers() -> set[str]:
-    query = """
+    query = (
+        """
     query($cursor: String) {
       repository(owner: "Cacti", name: "cacti") {
         pullRequests(states: MERGED, first: %d, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
@@ -244,7 +269,9 @@ def fetch_reviewers() -> set[str]:
         }
       }
     }
-    """ % REVIEW_PR_PAGE_SIZE
+    """
+        % REVIEW_PR_PAGE_SIZE
+    )
 
     reviewers: set[str] = set()
     cursor = None
@@ -284,7 +311,8 @@ def refresh_review_badges(config: dict) -> bool:
 def cell_html(contributor: dict, width_pct: str) -> str:
     links = "".join(
         f'<span title="{EMOJI[badge][1]}">{EMOJI[badge][0]}</span>'
-        for badge in BADGE_ORDER if badge in contributor["contributions"]
+        for badge in BADGE_ORDER
+        if badge in contributor["contributions"]
     )
     return (
         f'        <td align="center" valign="top" width="{width_pct}">'
@@ -302,16 +330,14 @@ def render_table(config: dict) -> str:
 
     rows = []
     for i in range(0, len(contributors), per_line):
-        chunk = contributors[i:i + per_line]
+        chunk = contributors[i : i + per_line]
         cells = "\n".join(cell_html(c, width_pct) for c in chunk)
         rows.append(f"      <tr>\n{cells}\n      </tr>")
 
     return (
         "<!-- markdownlint-disable -->\n"
         "<table>\n"
-        "  <tbody>\n"
-        + "\n".join(rows) +
-        "\n  </tbody>\n"
+        "  <tbody>\n" + "\n".join(rows) + "\n  </tbody>\n"
         "</table>\n"
         "<!-- markdownlint-restore -->"
     )
