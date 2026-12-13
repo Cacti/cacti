@@ -46,7 +46,10 @@ const context = {
 	},
 };
 
-vm.runInNewContext(['cactiPreparePostRequest', 'cactiPreparePostRequestFromUrl', 'cactiMovePostActionToBody'].map((name) => extractFunction(source, name)).join('\n'), context);
+// The helpers cactiMovePostActionToBody() calls.
+const postHelpers = ['cactiParseUrl', 'cactiSameOriginPath', 'cactiIsViewAction', 'cactiMovePostActionToBody'];
+
+vm.runInNewContext(['cactiPreparePostRequest', 'cactiPreparePostRequestFromUrl', ...postHelpers].map((name) => extractFunction(source, name)).join('\n'), context);
 
 for (const page of ['links.php', 'plugins.php']) {
 	test(`${page} drag-and-drop sends the serialized order and trusted CSRF token in a POST body`, () => {
@@ -148,10 +151,7 @@ test('a URL without an action, on another origin, or with opaque data is left al
 });
 
 function prefilterHarness() {
-	const start = source.indexOf('$.ajaxPrefilter(');
-	assert.notEqual(start, -1, 'the POST prefilter must be registered');
-	const fnStart = source.indexOf('function', start);
-	const body = extractFunction(source.slice(fnStart).replace(/^function\s*\(/, 'function prefilter('), 'prefilter');
+	assert.match(source, /^\$\.ajaxPrefilter\(cactiPostActionPrefilter\);$/m, 'the POST prefilter must be registered');
 	const ctx = {
 		URL,
 		URLSearchParams,
@@ -162,9 +162,9 @@ function prefilterHarness() {
 		},
 	};
 
-	vm.runInNewContext(`${extractFunction(source, 'cactiMovePostActionToBody')}\n${body}`, ctx);
+	vm.runInNewContext([...postHelpers, 'cactiPostActionPrefilter'].map((name) => extractFunction(source, name)).join('\n'), ctx);
 
-	return ctx.prefilter;
+	return ctx.cactiPostActionPrefilter;
 }
 
 test('the jQuery prefilter moves the action out of every urlencoded POST URL, plugins included', () => {
@@ -204,7 +204,7 @@ test('postUrl() records a URL without the POST-only action in history', () => {
 		getPresentHTTPError: () => {},
 	};
 
-	vm.runInNewContext(['cactiMovePostActionToBody', 'postUrl'].map((name) => extractFunction(source, name)).join('\n'), ctx);
+	vm.runInNewContext([...postHelpers, 'postUrl'].map((name) => extractFunction(source, name)).join('\n'), ctx);
 	ctx.postUrl({url: 'rrdcheck.php?action=purge'}, {__csrf_magic: 't'});
 
 	assert.equal(calls.posted.url, '/cacti/rrdcheck.php');
@@ -216,8 +216,11 @@ function refusedGetHarness(current) {
 	const calls = {assign: [], replace: []};
 	const ctx = {
 		URL,
+		URLSearchParams,
 		window: {location: {
 			href: current,
+			pathname: new URL(current).pathname,
+			search: new URL(current).search,
 			origin: 'https://cacti.example',
 			assign: (url) => calls.assign.push(url),
 			replace: (url) => calls.replace.push(url),
@@ -225,7 +228,7 @@ function refusedGetHarness(current) {
 		$: {ajaxQ: {abortAll: () => {}}},
 	};
 
-	vm.runInNewContext(['cleanUrlParameters', 'cactiLoadRefusedGet'].map((name) => extractFunction(source, name)).join('\n'), ctx);
+	vm.runInNewContext(['cactiParseUrl', 'cactiSameOriginPath', 'cactiHistoryQuery', 'cactiLoadRefusedGet'].map((name) => extractFunction(source, name)).join('\n'), ctx);
 
 	return {calls, ctx};
 }
