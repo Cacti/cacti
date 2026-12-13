@@ -25,16 +25,25 @@ PATTERNS = {
     "Variable file paths": r"(include|require|fopen|file_get_contents)\s*\(\s*\$(?!real_path|resolved)",
 }
 HOTSPOTS = (
-    "auth/auth_login.php", "auth/changepassword.php", "lib/import.php",
-    "lib/package.php", "lib/plugins.php", "lib/auth.php", "managers.php",
-    "help.php", "install/index.php",
+    "auth_login.php",
+    "auth_changepassword.php",
+    "lib/import.php",
+    "lib/package.php",
+    "lib/plugins.php",
+    "lib/auth.php",
+    "managers.php",
+    "help.php",
+    "install/index.php",
 )
 
 
 def git(*arguments):
     result = subprocess.run(
-        ["git", "--no-pager", *arguments], check=True,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120,
+        ["git", "--no-pager", *arguments],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=120,
     )
     # The reviewer sees a bounded excerpt either way; truncating keeps the
     # review running on a very large PR instead of failing the job.
@@ -88,6 +97,9 @@ def collect(base, head, output):
         if path.is_file() and not path.is_symlink():
             lines = path.read_text(errors="replace").splitlines()[:120]
             hotspots.append(f"=== Trusted base: {name} ===\n" + "\n".join(lines))
+        else:
+            # A renamed hotspot silently drops out of every review otherwise.
+            print(f"::warning::Security review hotspot {name} is missing from the base checkout")
     output.mkdir(mode=0o700, parents=True, exist_ok=True)
     write_private(output / "pr.diff", diff)
     write_private(output / "grep_hits.txt", "\n".join(hits) or "(no PHP pattern matches)")

@@ -1,0 +1,1 @@
+Compute the pull request base for plugin tests from the merge commit instead of the stale recorded base SHA
