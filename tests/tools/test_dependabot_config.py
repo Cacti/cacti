@@ -104,8 +104,8 @@ class DependabotConfigTest(unittest.TestCase):
         self.assertEqual(rule.get('versions'), ['>= 8.0.0'])
 
     def test_develop_images_stay_on_their_chosen_lines(self) -> None:
-        # Unattended jumps to PHP 8.6, Node 25 (EOL), a rolling MariaDB and
-        # the openldap 2.x rewrite each broke or destabilised a test stack.
+        # Unattended jumps to PHP 8.6, Node 25 (EOL) and a rolling MariaDB
+        # each broke or destabilised a test stack.
         expected = {
             ('docker', 'php'): set(),
             ('docker', 'node'): {MAJOR_UPDATE},
