@@ -136,23 +136,23 @@ if (cacti_sizeof($parms) == 0) {
 
 	if ($displayGroups) {
 		displayGroups($quietMode);
-		exit(1);
+		exit(0);
 	}
 
 	if ($displayUsers) {
 		displayUsers($quietMode);
-		exit(1);
+		exit(0);
 	}
 
 	if ($displayTrees) {
 		displayTrees($quietMode);
-		exit(1);
+		exit(0);
 	}
 
 	if ($displayHosts) {
 		$hosts = getHosts();
 		displayHosts($hosts, $quietMode);
-		exit(1);
+		exit(0);
 	}
 
 	if ($displayGraphs) {
@@ -163,14 +163,14 @@ if (cacti_sizeof($parms) == 0) {
 			exit(1);
 		} else {
 			displayHostGraphs($hostId, $quietMode);
-			exit(1);
+			exit(0);
 		}
 	}
 
 	if ($displayGraphTemplates) {
 		$graphTemplates = getGraphTemplates();
 		displayGraphTemplates($graphTemplates, $quietMode);
-		exit(1);
+		exit(0);
 	}
 
 	/* verify, that a valid userid is provided */
@@ -181,10 +181,14 @@ if (cacti_sizeof($parms) == 0) {
 		if ( db_fetch_cell_prepared('SELECT id FROM user_auth WHERE id = ?', array($userId)) ) {
 			array_push($userIds, $userId);
 		} else {
-			print "ERROR: Invalid Userid: ($value)\n\n";
+			print "ERROR: Invalid Userid: ($userId)\n\n";
 			display_help();
 			exit(1);
 		}
+	} else {
+		print "ERROR: --user-id missing. Please specify.\n\n";
+		display_help();
+		exit(1);
 	}
 	/* now, we should have at least one verified userid */
 
@@ -238,6 +242,8 @@ if (cacti_sizeof($parms) == 0) {
 		db_execute_prepared('REPLACE INTO user_auth_perms (user_id, item_id, type) VALUES (?, ?, ?)', array($id, $itemId, $itemType));
 
 		reset_user_perms($id);
+
+		print "Success - Permission added for user-id ($id) item-type ($itemType) item-id ($itemId)\n";
 	}
 }
 

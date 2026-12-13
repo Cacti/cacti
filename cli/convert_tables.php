@@ -121,21 +121,21 @@ if (cacti_sizeof($parms)) {
 if (cacti_sizeof($skip_tables) && $table_name != '') {
 	print_or_log($installer,  "ERROR: You can not specify a single table and skip tables at the same time.\n\n");
 	display_help();
-	exit;
+	exit(1);
 }
 
 if (!($innodb || $utf8 || $latin)) {
 	print_or_log($installer,  "ERROR: Must select either UTF8, LATIN1 or InnoDB conversion.\n\n");
 	display_help();
-	exit;
+	exit(1);
 }
 
 if (!$local && $config['poller_id'] > 1) {
 	db_switch_remote_to_main();
 
-	print_or_log($installer, "NOTE: Repairing Tables for Main Database\n");
+	print_or_log($installer, "NOTE: Converting Tables for Main Database\n");
 } else {
-	print_or_log($installer, "NOTE: Repairing Tables for Local Database\n");
+	print_or_log($installer, "NOTE: Converting Tables for Local Database\n");
 }
 
 if (cacti_sizeof($skip_tables)) {
@@ -143,7 +143,7 @@ if (cacti_sizeof($skip_tables)) {
 		if (!db_table_exists($table)) {
 			print_or_log($installer,  "ERROR: Skip Table $table does not Exist.  Can not continue.\n\n");
 			display_help();
-			exit;
+			exit(1);
 		}
 	}
 }
@@ -174,6 +174,11 @@ if ($innodb) {
 }
 
 if (strlen($table_name)) {
+	if (!db_table_exists($table_name)) {
+		print_or_log($installer,  "ERROR: Table $table_name does not Exist.  Can not continue.\n\n");
+		exit(1);
+	}
+
 	$tables = array($table_name);
 } else {
 	$tables = get_cacti_base_tables();

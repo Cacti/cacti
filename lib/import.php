@@ -548,6 +548,12 @@ function import_package_get_details($xmlfile) {
 	}
 
 	$pkgarr = xml_to_array($xmlget);
+
+	/* a plain template export has no package information block */
+	if (!isset($pkgarr['info']) || !is_array($pkgarr['info'])) {
+		return array();
+	}
+
 	$return = $pkgarr['info'];
 
 	if (isset($pkgarr['publickey'])) {

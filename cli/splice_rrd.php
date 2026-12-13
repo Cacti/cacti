@@ -217,10 +217,7 @@ if ($overwrite && $finrrd == '') {
 }
 
 if ($finrrd == '') {
-	print 'FATAL: You must specify a New RRDfile or use the overwrite option!' . PHP_EOL . PHP_EOL;
-	display_help();
-
-	exit(1);
+	$finrrd = dirname($newrrd) . '/' . basename($newrrd) . '.new';
 }
 
 debug('Entering Mainline');
@@ -273,10 +270,6 @@ if ($tempdir === false || !unlink($tempdir) || !mkdir($tempdir, 0700)) {
 
 $oldxmlfile = $tempdir . '/' . str_replace('.rrd', '', basename($oldrrd)) . '.dump';
 $newxmlfile = $tempdir . '/' . str_replace('.rrd', '', basename($newrrd)) . '.dump';
-
-if ($finrrd == '') {
-	$finrrd = dirname($newrrd) . '/' . basename($newrrd) . '.new';
-}
 
 /* execute the dump commands */
 debug("Creating XML file '$oldxmlfile' from '$oldrrd'");
@@ -1100,7 +1093,7 @@ function display_help() {
 	display_version();
 
 	print PHP_EOL . 'usage: splice_rrd.php --oldrrd=file --newrrd=file [--finrrd=file]' . PHP_EOL;
-	print '       [--owner=apache] [--debug] [--dryrun]' . PHP_EOL . PHP_EOL;
+	print '       [--overwrite] [--owner=apache] [--debug] [--dryrun]' . PHP_EOL . PHP_EOL;
 
 	print 'The splice_rrd.php file is designed to allow two RRDfiles to be merged.' . PHP_EOL . PHP_EOL;
 
@@ -1108,11 +1101,12 @@ function display_help() {
 	print 'so long as the new RRDfile already has the correct step.' . PHP_EOL . PHP_EOL;
 
 	print 'The Old and New input parameters are mandatory.  If the finrrd option is' . PHP_EOL;
-	print 'not specified, it will be the newrrd plus a timestamp.' . PHP_EOL . PHP_EOL;
+	print 'not specified, it will be the newrrd with \'.new\' appended.' . PHP_EOL . PHP_EOL;
 
 	print '--oldrrd=file    - The old RRDfile that contains old data.' . PHP_EOL;
 	print '--newrrd=file    - The new RRDfile that contains more recent data.' . PHP_EOL;
-	print '--finrrd=file    - The final RRDfile that contains data from both rrdfiles.' . PHP_EOL . PHP_EOL;
+	print '--finrrd=file    - The final RRDfile that contains data from both rrdfiles.' . PHP_EOL;
+	print '--overwrite      - Write the final RRDfile over the newrrd when --finrrd is not given.' . PHP_EOL . PHP_EOL;
 	print '--owner=apache   - Change the owner of the resulting file.  Note requires root.' . PHP_EOL;
 	print '--dryrun         - Simply test the splicing of the RRDfiles, don\'t write.' . PHP_EOL . PHP_EOL;
 }

@@ -396,6 +396,7 @@ Cacti CHANGELOG
 -issue: Fix Spike Kill failing with a fatal error when an RRA holds only NaN samples
 -issue: Fix the Automation rule matching tables' sort links repeating the query string
 -issue: Fix typos and stray markup in the Device Template, Color Template and import confirmation and preview pages
+-issue: Fix wrong exit codes, banners, messages and option handling in several CLI maintenance scripts
 -issue: Keep add_device.php from changing an existing Device when it refuses a duplicate, and compare a new address with every Device using it
 -issue: Keep install_cacti.php from clearing the installer state and settings when it does not install
 -issue: Keep invalid field highlights on edit forms that draw several sections
