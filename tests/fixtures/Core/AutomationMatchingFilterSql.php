@@ -18,6 +18,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $root = dirname(__DIR__, 3);
+require_once $root . '/tests/Helpers/FixtureCoverage.php';
 require_once $root . '/include/global_constants.php';
 require_once $root . '/tests/Helpers/SourceSlice.php';
 
