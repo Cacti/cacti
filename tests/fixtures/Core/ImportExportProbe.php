@@ -114,7 +114,8 @@ $fakes = array(
 	'resolve_hash_to_id', 'raise_message_javascript', 'clean_up_file_name', 'get_public_key',
 	'cacti_csv_safe', 'compare_data', 'read_config_option', 'isempty_request_var', 'graph_template_input_column_is_allowed',
 	'get_hash_version', 'get_hash_vdef', 'get_hash_data_query', 'get_hash_data_input', 'get_hash_graph_template', 'get_hash_data_template',
-	'cacti_redirect', 'die_html_input_error', 'get_default_profile', 'update_order_string',
+	'cacti_redirect', 'die_html_input_error', 'get_default_profile', 'update_order_string', 'form_start', 'html_start_box', 'html_end_box',
+	'draw_edit_form', 'form_hidden_box', 'form_save_button',
 );
 
 $fake_source = '<?php namespace ' . __NAMESPACE__ . ';' . PHP_EOL;
@@ -200,6 +201,12 @@ function get_filter_request_var($name) {
 
 function api_plugin_hook_function($name, $data = '') {
 	return $data;
+}
+
+class CactiSecureHeaders {
+	public static function getNonceAttribute() {
+		return '';
+	}
 }
 
 function db() {

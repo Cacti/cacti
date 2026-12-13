@@ -18286,10 +18286,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr ""
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr ""
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr ""
 
@@ -18324,6 +18320,16 @@ msgstr ""
 #: templates_export.php
 #, php-format
 msgid "Available Templates [%s]"
+msgstr ""
+
+#: templates_export.php
+#, php-format
+msgid "The selected %s does not exist."
+msgstr ""
+
+#: templates_export.php
+#, php-format
+msgid "%s to Export"
 msgstr ""
 
 #: templates_import.php

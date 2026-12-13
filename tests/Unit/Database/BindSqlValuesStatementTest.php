@@ -241,7 +241,7 @@ test('the template export file name comes from a bound title lookup', function (
 	Recorder::$results = ['My Template'];
 	$types             = ['graph_template' => ['title_sql' => 'SELECT name FROM graph_templates WHERE id=|id|']];
 
-	run_statements('templates_export.php', [["header('Content-Disposition: attachment; filename=cacti_'"]], ['export_types' => $types]);
+	run_statements('templates_export.php', [['$item_name = db_fetch_cell_prepared('], ["header('Content-Disposition: attachment; filename=cacti_'"]], ['export_types' => $types, 'export_type' => 'graph_template']);
 	[$sql, $params] = only_query();
 
 	expect($sql)->toBe('SELECT name FROM graph_templates WHERE id=?')
