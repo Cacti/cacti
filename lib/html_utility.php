@@ -1522,7 +1522,8 @@ function validate_is_regex($regex) {
 
 	restore_error_handler();
 
-	if (@preg_match("'" . $regex . "'", '') !== false) {
+	/* a delimiter no search can contain, so a quote or slash is part of the pattern */
+	if (@preg_match("\x01" . $regex . "\x01", '') !== false) {
 		if (!defined('IN_CACTI_INSTALL')) {
 			set_error_handler('CactiErrorHandler');
 		}

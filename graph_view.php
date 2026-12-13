@@ -701,7 +701,7 @@ case 'preview':
 
 	$graphs     = get_allowed_graphs($sql_where, $order, $limit, $total_graphs);
 
-	$nav = html_nav_bar('graph_view.php', MAX_DISPLAY_PAGES, get_request_var('page'), get_request_var('graphs'), $total_graphs, get_request_var('columns'), __('Graphs'), 'page', 'main');
+	$nav = html_nav_bar('graph_view.php', MAX_DISPLAY_PAGES, $current_page, $graphs_per_page_limit, $total_graphs, get_request_var('columns'), __('Graphs'), 'page', 'main');
 
 	print $nav;
 

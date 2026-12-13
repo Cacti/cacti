@@ -42,3 +42,11 @@ test('values restored from the session are normalised the same way', function ()
 test('an integer filter whose default is empty keeps the empty value', function () {
 	expect($GLOBALS['request_filter_normalize']['empty_request']['host_id'])->toBe('');
 });
+
+test('a regular expression filter may contain a quote or a slash, an invalid one is still refused', function () {
+	expect($GLOBALS['request_filter_normalize']['regex'])->toBe([
+		'quote'   => true,
+		'slash'   => true,
+		'invalid' => false,
+	]);
+});

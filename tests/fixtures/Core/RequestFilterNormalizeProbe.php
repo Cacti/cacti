@@ -61,4 +61,10 @@ foreach ($cases as $case => [$request, $session]) {
 	];
 }
 
-print json_encode($result);
+print json_encode(array_merge($result, [
+	'regex' => [
+		'quote'   => validate_is_regex("Bob's"),
+		'slash'   => validate_is_regex('eth0/1'),
+		'invalid' => validate_is_regex('(unclosed') === true,
+	],
+]));
