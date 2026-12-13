@@ -62,10 +62,12 @@ starts in its own domain:
 
 ```shell
 dnf install selinux-policy-devel
-cp -r /var/www/html/cacti/docs/selinux /tmp/cacti-selinux
-cd /tmp/cacti-selinux
+builddir=$(mktemp -d)
+cp /var/www/html/cacti/docs/selinux/cacti.te /var/www/html/cacti/docs/selinux/cacti.fc "$builddir"
+cd "$builddir"
 make -f /usr/share/selinux/devel/Makefile cacti.pp
 semodule -i cacti.pp
+cd / && rm -rf "$builddir"
 restorecon -RF /var/www/html/cacti /usr/sbin/mariadbd
 systemctl restart mariadb
 ```
