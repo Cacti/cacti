@@ -708,19 +708,23 @@ namespace {
 	// verifyIdToken(): time, nonce, subject and audience claims
 	// -----------------------------------------------------------------------
 
-	test('time claims are enforced with a small clock skew', function (array $claims, bool $accepted) {
+	test('time claims are enforced with a small clock skew', function (array $offsets, bool $accepted) {
 		[$privateKey, $rsaDetails] = oidc_test_keypair();
 		oidc_publish_jwks(oidc_test_jwks($rsaDetails, 'kid-1')['keys']);
 
+		// Offsets are applied here, not in the dataset: datasets are built when
+		// the suite loads, which can be minutes before this test runs.
+		$claims = array_map(fn (?int $offset) => $offset === null ? null : time() + $offset, $offsets);
+
 		expect(oidc_verify(oidc_signed_token($claims, $privateKey)) !== null)->toBe($accepted);
 	})->with([
-		'expired within the skew'       => [['exp' => time() - 30], true],
-		'expired beyond the skew'       => [['exp' => time() - 120], false],
-		'no exp'                        => [['exp' => null], false],
-		'no iat'                        => [['iat' => null], false],
-		'iat beyond the skew ahead'     => [['iat' => time() + 120], false],
-		'nbf beyond the skew ahead'     => [['nbf' => time() + 120], false],
-		'nbf within the skew ahead'     => [['nbf' => time() + 30], true],
+		'expired within the skew'   => [['exp' => -30], true],
+		'expired beyond the skew'   => [['exp' => -120], false],
+		'no exp'                    => [['exp' => null], false],
+		'no iat'                    => [['iat' => null], false],
+		'iat beyond the skew ahead' => [['iat' => 120], false],
+		'nbf beyond the skew ahead' => [['nbf' => 120], false],
+		'nbf within the skew ahead' => [['nbf' => 30], true],
 	]);
 
 	test('a token without the expected nonce is rejected', function () {
