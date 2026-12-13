@@ -27,7 +27,7 @@
 $boostPollerPath = __DIR__ . '/../../../../poller_boost.php';
 $boostLibPath    = __DIR__ . '/../../../../lib/boost.php';
 
-test('poller_boost.php passes PHP syntax check', function () use ($boostPollerPath) {
+test('poller_boost.php passes PHP syntax check', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 	expect($contents)->not->toBeFalse("Cannot read $boostPollerPath");
 
@@ -39,7 +39,7 @@ test('poller_boost.php passes PHP syntax check', function () use ($boostPollerPa
 	}
 });
 
-test('lib/boost.php passes PHP syntax check', function () use ($boostLibPath) {
+test('lib/boost.php passes PHP syntax check', function () use ($boostLibPath): void {
 	$contents = file_get_contents($boostLibPath);
 	expect($contents)->not->toBeFalse("Cannot read $boostLibPath");
 
@@ -51,7 +51,7 @@ test('lib/boost.php passes PHP syntax check', function () use ($boostLibPath) {
 	}
 });
 
-test('generated archive table name passes child validation regex', function () {
+test('generated archive table name passes child validation regex', function (): void {
 	// The parent sets: $archive_table = 'poller_output_boost_arch_' . time()
 	// The child validates: preg_match('/^poller_output_boost_arch_\d+$/', $value)
 	// Verify a realistic generated name passes.
@@ -61,7 +61,7 @@ test('generated archive table name passes child validation regex', function () {
 	expect(preg_match($pattern, $generated))->toBe(1, "Generated name '$generated' must pass child validation");
 });
 
-test('SHOW TABLES LIKE pattern covers the generated archive table name format', function () {
+test('SHOW TABLES LIKE pattern covers the generated archive table name format', function (): void {
 	// The SHOW TABLES LIKE pattern in boost_get_arch_table_names is:
 	// 'poller_output_boost_arch%'
 	// MySQL LIKE: % matches any sequence, no special meaning for _
@@ -72,7 +72,7 @@ test('SHOW TABLES LIKE pattern covers the generated archive table name format', 
 	expect(preg_match($pattern, $generated))->toBe(1, "Generated name '$generated' must match LIKE prefix");
 });
 
-test('child validation regex rejects injection attempts', function () {
+test('child validation regex rejects injection attempts', function (): void {
 	$pattern = '/^poller_output_boost_arch_\d+$/';
 
 	$bad = [
@@ -91,7 +91,7 @@ test('child validation regex rejects injection attempts', function () {
 	}
 });
 
-test('poller_boost.php passes --archive-table to exec_background via $child_args', function () use ($boostPollerPath) {
+test('poller_boost.php passes --archive-table to exec_background via $child_args', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	// The case label handles the incoming argument on the child side.
@@ -103,7 +103,7 @@ test('poller_boost.php passes --archive-table to exec_background via $child_args
 	expect($contents)->toContain('exec_background($php_binary, $child_args, $redirect_args)');
 });
 
-test('poller_boost.php child arg block handles --archive-table', function () use ($boostPollerPath) {
+test('poller_boost.php child arg block handles --archive-table', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	// Both the case label and the assignment must be present.
@@ -111,7 +111,7 @@ test('poller_boost.php child arg block handles --archive-table', function () use
 	expect($contents)->toContain('$archive_table = $value;');
 });
 
-test('boost_launch_children has $archive_table in its global declaration', function () use ($boostPollerPath) {
+test('boost_launch_children has $archive_table in its global declaration', function () use ($boostPollerPath): void {
 	$contents = file_get_contents($boostPollerPath);
 
 	$start = strpos($contents, 'function boost_launch_children()');

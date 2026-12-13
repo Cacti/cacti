@@ -22,55 +22,55 @@ function ptr_reply(string $rdata, ?int $rdlength = null) : string {
 	return QUERY . "\xC0\x0C\0\x0C\0\1\0\0\x0E\x10" . pack('n', $rdlength ?? strlen($rdata)) . $rdata;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
 	set_error_handler(function (int $level, string $message) : bool {
 		throw new \ErrorException($message, 0, $level);
 	});
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	restore_error_handler();
 });
 
-test('a PTR answer yields the upper cased hostname', function () {
+test('a PTR answer yields the upper cased hostname', function (): void {
 	$reply = ptr_reply("\4host\7example\3com\0");
 
 	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('HOST.EXAMPLE.COM');
 });
 
-test('an error reply shorter than the query is rejected without a warning', function () {
+test('an error reply shorter than the query is rejected without a warning', function (): void {
 	// A REFUSED header with no question or answer section.
 	$reply = "12\x81\x05\0\0\0\0\0\0\0\0";
 
 	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('');
 });
 
-test('a reply truncated inside the hostname is rejected without a warning', function () {
+test('a reply truncated inside the hostname is rejected without a warning', function (): void {
 	$reply = substr(ptr_reply("\4host\7example\3com\0"), 0, -6);
 
 	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('');
 });
 
-test('a compression pointer in the hostname is rejected rather than misread', function () {
+test('a compression pointer in the hostname is rejected rather than misread', function (): void {
 	$reply = ptr_reply("\4host\xC0\x0C");
 
 	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('');
 });
 
-test('a hostname terminator beyond the declared RDLENGTH is rejected', function () {
+test('a hostname terminator beyond the declared RDLENGTH is rejected', function (): void {
 	// RDLENGTH covers only "\4host"; the zero byte belongs to whatever follows.
 	$reply = ptr_reply("\4host\0", 5);
 
 	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('');
 });
 
-test('RDATA declared longer than the reply is rejected', function () {
+test('RDATA declared longer than the reply is rejected', function (): void {
 	$reply = ptr_reply("\4host\0", 40);
 
 	expect(get_dns_parse_ptr_response($reply, strlen(QUERY)))->toBe('');
 });
 
-test('get_dns_from_ip resolves a PTR answer and falls back to the IP on a short REFUSED reply', function () {
+test('get_dns_from_ip resolves a PTR answer and falls back to the IP on a short REFUSED reply', function (): void {
 	$responder = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/DnsResponder.php', 'ptr', 'refused'], [1 => ['pipe', 'w']], $pipes);
 	$server    = trim((string) fgets($pipes[1]));
 

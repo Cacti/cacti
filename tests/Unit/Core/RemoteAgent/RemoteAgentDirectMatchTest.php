@@ -81,7 +81,7 @@ function authorized(array $pollers, string $client) : bool {
 	}
 }
 
-test('a peer at a configured poller address is authorized', function (string $poller, string $client) {
+test('a peer at a configured poller address is authorized', function (string $poller, string $client): void {
 	expect(authorized([$poller], $client))->toBeTrue();
 })->with([
 	'IPv4'                         => ['192.0.2.5', '192.0.2.5'],
@@ -91,7 +91,7 @@ test('a peer at a configured poller address is authorized', function (string $po
 	'IPv4-mapped written two ways' => ['::ffff:192.0.2.5', '::ffff:c000:205'],
 ]);
 
-test('a peer at any other address is refused', function (string $poller, string $client) {
+test('a peer at any other address is refused', function (string $poller, string $client): void {
 	expect(authorized([$poller], $client))->toBeFalse()
 		->and($GLOBALS['remote_agent_test_log'])->toContain("Unauthorized remote agent access attempt from $client");
 })->with([
@@ -102,7 +102,7 @@ test('a peer at any other address is refused', function (string $poller, string 
 	'zone index on the poller'        => ['fe80::5%eth0', 'fe80::5'],
 ]);
 
-test('a host name poller is not matched as an address', function () {
+test('a host name poller is not matched as an address', function (): void {
 	expect(authorized(['poller.example'], '192.0.2.5'))->toBeFalse()
 		->and($GLOBALS['remote_agent_test_log'])->toContain('Unauthorized remote agent access attempt from 192.0.2.5');
 });

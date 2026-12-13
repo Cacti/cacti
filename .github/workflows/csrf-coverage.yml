@@ -12,6 +12,9 @@ on:
       - 'lib/csrf.php'
       - 'tests/phpunit-csrf-coverage.xml'
       - 'tests/Unit/Security/Csrf/**'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   pull_request:
     branches: [develop]
     paths:
@@ -23,6 +26,9 @@ on:
       - 'lib/csrf.php'
       - 'tests/phpunit-csrf-coverage.xml'
       - 'tests/Unit/Security/Csrf/**'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   workflow_dispatch:
 
 permissions:
@@ -43,7 +49,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
