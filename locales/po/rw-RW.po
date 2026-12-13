@@ -2600,8 +2600,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Kanda 'Komeza' kugira ngo usibe Ibara ry'Inyandikorugero y'Amabara rikurikira."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Izina ry'Ibara:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Inyandikorugero y'amabara"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4547,7 +4549,7 @@ msgstr "Manura"
 msgid "Change Graph Template"
 msgstr "Hindura icyitegererezo cy'igishushanyo"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Kora igishushanyo gihurije hamwe"
 
@@ -7740,9 +7742,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Kubona/Gushyiraho mu buryo bwikora mu kongera gutondekanya kwa mbere"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "Isubiramo %d"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "Amasubiramo %d"
 
 #: include/global_form.php
 #, php-format
@@ -17205,7 +17208,9 @@ msgid "Template Type"
 msgstr "Ubwoko bw'inyandikorugero"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Impinduka/Itandukaniro"
 
 #: package_import.php templates_import.php
@@ -18213,6 +18218,30 @@ msgstr[1] "Kora kopi y'ibibanza"
 #: sites.php
 msgid "Site not found."
 msgstr "Icyicaro nticyabonetse."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Icyicaro nticyabonetse."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Nta mategeko y'igiti yabonetse"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Igishushanyo cyegeranyijwe ntigihari"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Umubare w'ibishushanyo n'ibishushanyo byegeranijwe bikoresha iyi nkomoko y'amakuru."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20284,6 +20313,13 @@ msgstr "Ubwoko bw'igiteranyo"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Uburyo bwo Kwinjiza Amakuru bukoreshwa mu gukusanya amakuru y'Inkomoko z'Amakuru zihujwe n'iri Shakisha ry'Amakuru."
+
+#~ msgid "Color Name:"
+#~ msgstr "Izina ry'Ibara:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "Isubiramo %d"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Ibisobanuro by'igishushanyo, ibikoresho byo kwagura no gukosora amakosa"
