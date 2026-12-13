@@ -83,7 +83,7 @@ foreach (['reports_send', 'reports_form_save', 'reports_edit', 'reports_item_edi
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html_reports.php', $function, __NAMESPACE__);
 }
 
-foreach (['get_item', 'move_item_up', 'move_item_down'] as $function) {
+foreach (['get_item', '_move_item_swap_sequence', 'move_item_up', 'move_item_down'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', $function, __NAMESPACE__);
 }
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/reports.php', 'reports_unserialize_selected_items', __NAMESPACE__);

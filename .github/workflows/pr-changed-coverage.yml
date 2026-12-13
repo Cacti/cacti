@@ -1,5 +1,9 @@
 name: PR changed-code coverage
 
+# The trigger is an opt-in list, not every PHP, JS or CSS file. This gate
+# requires 100 percent of changed lines, and a file joins the list in the
+# change that gives it fixtures (tests/tools/pr_change_tests.d). Every other
+# changed PHP line is held to 80 percent by pr-php-coverage.yml.
 on:
   pull_request:
     paths:
@@ -95,7 +99,7 @@ jobs:
           install-args: --prefer-dist --no-progress --no-interaction
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
       - name: Install browser test dependencies
         if: hashFiles('tests/e2e/tests/fixture-coverage.js') != ''
         working-directory: tests/e2e

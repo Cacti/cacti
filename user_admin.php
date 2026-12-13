@@ -126,7 +126,16 @@ function form_actions() : void {
 
 		if (gnrv('drp_action') == '2') { // copy
 			// ================= input validation =================
-			gfrv('selected_items');
+			$template_id = sanitize_unserialize_selected_item(gnrv('selected_items'));
+
+			if ($template_id === false) {
+				raise_message(2);
+
+				header('Location: user_admin.php');
+
+				exit;
+			}
+
 			gfrv('new_realm');
 			// ====================================================
 
@@ -136,7 +145,7 @@ function form_actions() : void {
 			$template_user = db_fetch_row_prepared('SELECT username, realm
 				FROM user_auth
 				WHERE id = ?',
-				[gnrv('selected_items')]);
+				[$template_id]);
 
 			$overwrite     = [ 'full_name' => gnrv('new_fullname') ];
 

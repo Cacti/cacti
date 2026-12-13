@@ -14,6 +14,7 @@ test('graph criteria save the validated identity and preserve existing hashes', 
 	// form_save() validates the field through the production rule field checks
 	$functions = [
 		['automation_graph_rules.php', 'form_save'],
+		['lib/functions.php', '_get_hash_from_table'],
 		['lib/functions.php', 'get_hash_automation'],
 		['lib/api_automation.php', 'api_automation_sensitive_host_columns'],
 		['lib/api_automation.php', 'cacti_automation_is_sensitive_host_field'],
