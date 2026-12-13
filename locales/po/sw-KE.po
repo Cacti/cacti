@@ -2600,8 +2600,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Bofya 'Endelea' ili kufuta Rangi ifuatayo ya Kiolezo cha Rangi."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Jina la Rangi:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Kigezo cha Rangi"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4547,7 +4549,7 @@ msgstr "Pakua"
 msgid "Change Graph Template"
 msgstr "Badilisha Kiolezo cha Grafu"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Unda Grafu ya Jumla"
 
@@ -7740,8 +7742,9 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Tambua/Weka Kiotomatiki Wakati wa Kuorodhesha Upya kwa Mara ya Kwanza"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
 msgstr "Marudio %d"
 
 #: include/global_form.php
@@ -17205,7 +17208,9 @@ msgid "Template Type"
 msgstr "Aina ya Kiolezo"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Mabadiliko/Tofauti"
 
 #: package_import.php templates_import.php
@@ -18213,6 +18218,30 @@ msgstr[1] "Rudufu Maeneo"
 #: sites.php
 msgid "Site not found."
 msgstr "Eneo halijapatikana."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Eneo halijapatikana."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Hakuna Kanuni za Mti Zilizopatikana"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Grafu Jumuishi Haipo"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Idadi ya Grafu na Grafu Unganishi zinazotumia Chanzo cha Data."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20284,6 +20313,13 @@ msgstr "Aina ya Jumla"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Mbinu ya Ingizo la Data inayotumika kukusanya data kwa ajili ya Vyanzo vya Data vinavyohusishwa na Hoja hii ya Data."
+
+#~ msgid "Color Name:"
+#~ msgstr "Jina la Rangi:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "Marudio %d"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Maelezo ya Grafu, Kukuza na Zana za Utatuzi"
