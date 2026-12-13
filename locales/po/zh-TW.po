@@ -2593,8 +2593,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "單擊“繼續”以刪除以下顏色模板顏色。"
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "顏色名稱:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "彩色模板"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4520,7 +4522,7 @@ msgstr "下載"
 msgid "Change Graph Template"
 msgstr "更改圖表模板"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "創建聚合圖"
 
@@ -7712,8 +7714,9 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "第一次重新索引時自動檢測/設置"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
 msgstr "%d 次重複"
 
 #: include/global_form.php
@@ -17193,7 +17196,9 @@ msgid "Template Type"
 msgstr "範本類型"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "變更／差異"
 
 #: package_import.php templates_import.php
@@ -18191,6 +18196,30 @@ msgstr[0] "複製"
 #: sites.php
 msgid "Site not found."
 msgstr "找不到站點。"
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "找不到站點。"
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "找不到樹規則"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "彙總圖表不存在"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "正在使用此資料來源的圖表與彙總圖表數量。"
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20238,6 +20267,13 @@ msgstr "總類型"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "用於收集與此數據查詢關聯的數據源的數據的數據輸入方法。"
+
+#~ msgid "Color Name:"
+#~ msgstr "顏色名稱:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d 次重複"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "圖表詳細資訊、縮放與偵錯公用程式"
