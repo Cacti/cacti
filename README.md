@@ -278,7 +278,7 @@ Run the disposable browser and SQL/RRD profile with Docker and mise installed:
 bash tests/performance/profile.sh
 ```
 
-The runner selects Node 22 and Python 3.12 through mise and seeds 500 disabled
+The runner selects Node 26 and Python 3.12 through mise and seeds 500 disabled
 devices and 50 deterministic RRD graphs. It profiles all shipped themes, AJAX
 navigation, realtime responses, and graph rendering with Boost enabled and
 disabled. Containers are removed after the run; the printed results directory
@@ -552,7 +552,7 @@ Thanks go to these wonderful people ([emoji key](https://allcontributors.org/doc
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/andretorresdg"><img src="https://avatars.githubusercontent.com/u/43342188?v=4" width="100px;" alt="andretorresdg"/><br /><sub><b>andretorresdg</b></sub></a><br /><span title="Code">💻</span></td>
       </tr>
       <tr>
-        <td align="center" valign="top" width="14.28%"><a href="https://github.com/TomasVotruba"><img src="https://avatars.githubusercontent.com/u/924196?v=4" width="100px;" alt="TomasVotruba"/><br /><sub><b>TomasVotruba</b></sub></a><br /><span title="Code">💻</span></td>
+        <td align="center" valign="top" width="14.28%"><a href="https://github.com/TomasVotruba"><img src="https://avatars.githubusercontent.com/u/924196?v=4" width="100px;" alt="TomasVotruba"/><br /><sub><b>TomasVotruba</b></sub></a><br /><span title="Code">💻</span><span title="Reviewed Pull Requests">👀</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/arsalankhan786777"><img src="https://avatars.githubusercontent.com/u/56648169?v=4" width="100px;" alt="arsalankhan786777"/><br /><sub><b>arsalankhan786777</b></sub></a><br /><span title="Code">💻</span></td>
       </tr>
   </tbody>

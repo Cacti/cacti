@@ -26,6 +26,14 @@ function themeReady() {
 		$('<div id="cactiPageBottom" class="cactiPageBottom"></div>').insertAfter('#cactiContent');
 	}
 
+	// keepWindowSize() adds a window resize handler; add it once and only re-run the layout on later page loads
+	if (keepWindowSize.bound !== true) {
+		keepWindowSize.bound = true;
+		keepWindowSize();
+	} else {
+		$(window).trigger('resize');
+	}
+
 	// Setup the navigation menu
 	setMenuVisibility();
 

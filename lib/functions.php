@@ -1181,14 +1181,24 @@ function cacti_validate_theme(string $requested) : string {
  * Store a theme requested through the newtheme request variable in the
  * session, reduced to an installed theme name.
  *
- * include/global.php calls this once per web request. A non-string value
- * (newtheme[]) validates like an empty request, so the session receives the
- * default theme rather than an array or a path.
+ * include/global.php calls this once per web request. A value that is not an
+ * installed theme name, such as the newtheme=1 that auth_login_redirect() and
+ * Clear User Settings send, or a non-string value (newtheme[]), drops the
+ * cached theme and resolves it again, so the session receives the user's own
+ * theme, or the default theme, rather than an array or a path.
  */
 function cacti_apply_newtheme_request() : void {
 	if (isrv('newtheme')) {
-		$newtheme                   = gnrv('newtheme');
-		$_SESSION['selected_theme'] = cacti_validate_theme(is_string($newtheme) ? $newtheme : '');
+		$newtheme = gnrv('newtheme');
+		$newtheme = is_string($newtheme) ? $newtheme : '';
+
+		if (cacti_validate_theme($newtheme) !== $newtheme) {
+			unset($_SESSION['selected_theme']);
+
+			$newtheme = get_selected_theme();
+		}
+
+		$_SESSION['selected_theme'] = cacti_validate_theme($newtheme);
 	}
 }
 
@@ -5004,6 +5014,38 @@ function get_sequence(mixed $id, string $field, string $table_name, string|array
 }
 
 /**
+ * _move_item_swap_sequence - swaps the sequence values of two rows
+ *
+ * Internal helper shared by move_item_down() and move_item_up().  When both ids
+ * are the same row, the row keeps its sequence.
+ *
+ * @param string $table_name The table name that contains both ids
+ * @param int    $current_id The id of the item being moved
+ * @param int    $other_id   The id of the item it trades places with
+ */
+function _move_item_swap_sequence(string $table_name, int $current_id, int $other_id) : void {
+	$sequence = db_fetch_cell_prepared("SELECT sequence
+		FROM $table_name
+		WHERE id = ?",
+		[$current_id]);
+
+	$sequence_other = db_fetch_cell_prepared("SELECT sequence
+		FROM $table_name
+		WHERE id = ?",
+		[$other_id]);
+
+	db_execute_prepared("UPDATE $table_name
+		SET sequence = ?
+		WHERE id = ?",
+		[$sequence_other, $current_id]);
+
+	db_execute_prepared("UPDATE $table_name
+		SET sequence = ?
+		WHERE id = ?",
+		[$sequence, $other_id]);
+}
+
+/**
  * move_item_down - moves an item down by swapping it with the item below it
  *
  * @param string $table_name  The table name that contains the target id
@@ -5013,25 +5055,7 @@ function get_sequence(mixed $id, string $field, string $table_name, string|array
 function move_item_down(string $table_name, int $current_id, string|array $group_query = '') : void {
 	$next_item = get_item($table_name, 'sequence', $current_id, $group_query, 'next');
 
-	$sequence = db_fetch_cell_prepared("SELECT sequence
-		FROM $table_name
-		WHERE id = ?",
-		[$current_id]);
-
-	$sequence_next = db_fetch_cell_prepared("SELECT sequence
-		FROM $table_name
-		WHERE id = ?",
-		[$next_item]);
-
-	db_execute_prepared("UPDATE $table_name
-		SET sequence = ?
-		WHERE id = ?",
-		[$sequence_next, $current_id]);
-
-	db_execute_prepared("UPDATE $table_name
-		SET sequence = ?
-		WHERE id = ?",
-		[$sequence, $next_item]);
+	_move_item_swap_sequence($table_name, $current_id, $next_item);
 }
 
 /**
@@ -5044,25 +5068,7 @@ function move_item_down(string $table_name, int $current_id, string|array $group
 function move_item_up(string $table_name, int $current_id, string|array $group_query = '') : void {
 	$last_item = get_item($table_name, 'sequence', $current_id, $group_query, 'previous');
 
-	$sequence = db_fetch_cell_prepared("SELECT sequence
-		FROM $table_name
-		WHERE id = ?",
-		[$current_id]);
-
-	$sequence_last = db_fetch_cell_prepared("SELECT sequence
-		FROM $table_name
-		WHERE id = ?",
-		[$last_item]);
-
-	db_execute_prepared("UPDATE $table_name
-		SET sequence = ?
-		WHERE id = ?",
-		[$sequence_last, $current_id]);
-
-	db_execute_prepared("UPDATE $table_name
-		SET sequence = ?
-		WHERE id = ?",
-		[$sequence, $last_item]);
+	_move_item_swap_sequence($table_name, $current_id, $last_item);
 }
 
 /**
@@ -5558,6 +5564,40 @@ function get_current_script_name(): string {
 }
 
 /**
+ * _get_hash_from_table - returns the stored hash of a row, or a new hash when
+ * the row has no usable one
+ *
+ * Internal helper shared by the get_hash_*() functions.  $table is always a
+ * table name chosen by the caller's code, never request input.
+ *
+ * @param null|string $table       The table holding the hash column, or null
+ *                                 for an unknown sub type, which returns a new
+ *                                 hash without a query
+ * @param int         $id          The id of the row to read
+ * @param bool        $loose_match true to accept any value that contains 32
+ *                                 hex digits, the historical rule of the graph
+ *                                 template, data template and data input
+ *                                 lookups; false to require exactly 32
+ *
+ * @return string A 128-bit, hexadecimal hash
+ */
+function _get_hash_from_table(?string $table, int $id, bool $loose_match = false) : string {
+	if ($table === null) {
+		return generate_hash();
+	}
+
+	$hash = (string) db_fetch_cell_prepared("SELECT hash FROM $table WHERE id = ?", [$id]);
+
+	if ($loose_match) {
+		$valid = preg_match('/[a-fA-F0-9]{32}/', $hash) === 1;
+	} else {
+		$valid = strlen($hash) === 32 && ctype_xdigit($hash);
+	}
+
+	return $valid ? $hash : generate_hash();
+}
+
+/**
  * get_hash_graph_template - returns the current unique hash for a graph template
  *
  * @param int    $graph_template_id The ID of the graph template to return a hash for
@@ -5566,28 +5606,13 @@ function get_current_script_name(): string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_graph_template(int $graph_template_id, string $sub_type = 'graph_template') : string {
-	switch ($sub_type) {
-		case 'graph_template':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM graph_templates WHERE id = ?', [$graph_template_id]);
+	$tables = [
+		'graph_template'       => 'graph_templates',
+		'graph_template_item'  => 'graph_templates_item',
+		'graph_template_input' => 'graph_template_input',
+	];
 
-			break;
-		case 'graph_template_item':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM graph_templates_item WHERE id = ?', [$graph_template_id]);
-
-			break;
-		case 'graph_template_input':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM graph_template_input WHERE id = ?', [$graph_template_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (preg_match('/[a-fA-F0-9]{32}/', $hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $graph_template_id, true);
 }
 
 /**
@@ -5599,24 +5624,12 @@ function get_hash_graph_template(int $graph_template_id, string $sub_type = 'gra
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_data_template(int $data_template_id, string $sub_type = 'data_template') : string {
-	switch ($sub_type) {
-		case 'data_template':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM data_template WHERE id = ?', [$data_template_id]);
+	$tables = [
+		'data_template'      => 'data_template',
+		'data_template_item' => 'data_template_rrd',
+	];
 
-			break;
-		case 'data_template_item':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM data_template_rrd WHERE id = ?', [$data_template_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (preg_match('/[a-fA-F0-9]{32}/', $hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $data_template_id, true);
 }
 
 /**
@@ -5628,24 +5641,12 @@ function get_hash_data_template(int $data_template_id, string $sub_type = 'data_
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_data_input(int $data_input_id, string $sub_type = 'data_input_method') : string {
-	switch ($sub_type) {
-		case 'data_input_method':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM data_input WHERE id = ?', [$data_input_id]);
+	$tables = [
+		'data_input_method' => 'data_input',
+		'data_input_field'  => 'data_input_fields',
+	];
 
-			break;
-		case 'data_input_field':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM data_input_fields WHERE id = ?', [$data_input_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (preg_match('/[a-fA-F0-9]{32}/', $hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $data_input_id, true);
 }
 
 /**
@@ -5657,24 +5658,12 @@ function get_hash_data_input(int $data_input_id, string $sub_type = 'data_input_
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_cdef(int $cdef_id, string $sub_type = 'cdef') : string {
-	switch ($sub_type) {
-		case 'cdef':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM cdef WHERE id = ?', [$cdef_id]);
+	$tables = [
+		'cdef'      => 'cdef',
+		'cdef_item' => 'cdef_items',
+	];
 
-			break;
-		case 'cdef_item':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM cdef_items WHERE id = ?', [$cdef_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (strlen($hash) === 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $cdef_id, false);
 }
 
 /**
@@ -5685,13 +5674,7 @@ function get_hash_cdef(int $cdef_id, string $sub_type = 'cdef') : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_gprint(int $gprint_id) : string {
-	$hash = (string) db_fetch_cell_prepared('SELECT hash FROM graph_templates_gprint WHERE id = ?', [$gprint_id]);
-
-	if (strlen($hash) === 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table('graph_templates_gprint', $gprint_id);
 }
 
 /**
@@ -5703,16 +5686,7 @@ function get_hash_gprint(int $gprint_id) : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_automation(int $unique_id, string $table) : string {
-	$hash = (string) db_fetch_cell_prepared("SELECT hash
-		FROM $table
-		WHERE id = ?",
-		[$unique_id]);
-
-	if (strlen($hash) === 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($table, $unique_id);
 }
 
 /**
@@ -5724,24 +5698,12 @@ function get_hash_automation(int $unique_id, string $table) : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_vdef(int $vdef_id, string $sub_type = 'vdef') : string {
-	switch ($sub_type) {
-		case 'vdef':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM vdef WHERE id = ?', [$vdef_id]);
+	$tables = [
+		'vdef'      => 'vdef',
+		'vdef_item' => 'vdef_items',
+	];
 
-			break;
-		case 'vdef_item':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM vdef_items WHERE id = ?', [$vdef_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (strlen($hash) === 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $vdef_id, false);
 }
 
 /**
@@ -5752,13 +5714,7 @@ function get_hash_vdef(int $vdef_id, string $sub_type = 'vdef') : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_data_source_profile(int $data_source_profile_id) : string {
-	$hash = (string) db_fetch_cell_prepared('SELECT hash FROM data_source_profiles WHERE id = ?', [$data_source_profile_id]);
-
-	if (strlen($hash) === 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table('data_source_profiles', $data_source_profile_id);
 }
 
 /**
@@ -5769,13 +5725,7 @@ function get_hash_data_source_profile(int $data_source_profile_id) : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_host_template(int $host_template_id) : string {
-	$hash = (string) db_fetch_cell_prepared('SELECT hash FROM host_template WHERE id = ?', [$host_template_id]);
-
-	if (strlen($hash) === 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table('host_template', $host_template_id);
 }
 
 /**
@@ -5787,32 +5737,14 @@ function get_hash_host_template(int $host_template_id) : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_data_query(int $data_query_id, string $sub_type = 'data_query') : string {
-	switch ($sub_type) {
-		case 'data_query':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM snmp_query WHERE id = ?', [$data_query_id]);
+	$tables = [
+		'data_query'                => 'snmp_query',
+		'data_query_graph'          => 'snmp_query_graph',
+		'data_query_sv_data_source' => 'snmp_query_graph_rrd_sv',
+		'data_query_sv_graph'       => 'snmp_query_graph_sv',
+	];
 
-			break;
-		case 'data_query_graph':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM snmp_query_graph WHERE id = ?', [$data_query_id]);
-
-			break;
-		case 'data_query_sv_data_source':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM snmp_query_graph_rrd_sv WHERE id = ?', [$data_query_id]);
-
-			break;
-		case 'data_query_sv_graph':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM snmp_query_graph_sv WHERE id = ?', [$data_query_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (strlen($hash) === 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $data_query_id, false);
 }
 
 /**
@@ -6377,6 +6309,27 @@ function sanitize_unserialize_selected_items(mixed $items) : mixed {
 	}
 
 	return $return_items;
+}
+
+/**
+ * reads the id of the one item a bulk action confirmation form posted
+ *
+ * The form posts selected_items as a serialized list, never as a plain
+ * integer, so a single item action has to unpack it first.
+ *
+ * @param mixed $items The serialized selected items from a post
+ *
+ * @return int|false The id of the only selected item, or false when there is
+ *                   not exactly one numeric item
+ */
+function sanitize_unserialize_selected_item(mixed $items) : int|false {
+	$list = sanitize_unserialize_selected_items($items);
+
+	if (is_array($list) && count($list) === 1 && is_numeric($list[0]) && (int) $list[0] > 0) {
+		return (int) $list[0];
+	}
+
+	return false;
 }
 
 /**
@@ -9244,50 +9197,30 @@ function is_install_needed(mixed $version = null) : bool {
 	}
 }
 
+/**
+ * _cacti_version_parts - splits a version into its dotted parts
+ *
+ * Internal helper shared by is_cacti_develop() and is_cacti_release().  Each
+ * call reads the version afresh; neither caller caches the result.
+ *
+ * @param mixed $version The version to split, or null for the running version
+ *
+ * @return array The dotted parts of the formatted version
+ */
+function _cacti_version_parts(mixed $version) : array {
+	return explode('.', $version === null ? CACTI_VERSION_FULL : format_cacti_version($version));
+}
+
 function is_cacti_develop(mixed $version = null) : bool {
-	static $isStaticRelease = null;
+	$parts = _cacti_version_parts($version);
 
-	if ($isStaticRelease === null || $version !== null) {
-		if ($version === null) {
-			$version = CACTI_VERSION_FULL;
-		} else {
-			$version = format_cacti_version($version);
-		}
-
-		$parts     = explode('.', $version);
-		$isRelease = (count($parts) > 3 && $parts[3] == '99');
-
-		if ($version === null) {
-			$isStaticRelease = $isRelease;
-		}
-	} else {
-		$isRelease = $isStaticRelease;
-	}
-
-	return $isRelease;
+	return (count($parts) > 3 && $parts[3] == '99');
 }
 
 function is_cacti_release(mixed $version = null) : bool {
-	static $isStaticRelease = null;
+	$parts = _cacti_version_parts($version);
 
-	if ($isStaticRelease === null || $version !== null) {
-		if ($version === null) {
-			$version = CACTI_VERSION_FULL;
-		} else {
-			$version = format_cacti_version($version);
-		}
-
-		$parts     = explode('.', $version);
-		$isRelease = ((count($parts) < 4) || ($parts[3] == '0'));
-
-		if ($version === null) {
-			$isStaticRelease = $isRelease;
-		}
-	} else {
-		$isRelease = $isStaticRelease;
-	}
-
-	return $isRelease;
+	return ((count($parts) < 4) || ($parts[3] == '0'));
 }
 
 /**
@@ -10811,6 +10744,35 @@ function text_get_regex_array(mixed $extraSubstitutions = []) : array {
 	return array_merge($regex_array, $regex_extra);
 }
 
+/**
+ * _text_regex_replace_ids - links or names every id listed in a text_regex match
+ *
+ * Internal helper shared by the text_regex_*() linkers whose names come from a
+ * cache the caller already holds.  An empty id list returns the whole match.
+ *
+ * @param array  $matches The four match groups: whole match, prefix, ids, suffix
+ * @param mixed  $link    Whether to render each id as a link
+ * @param string $url     The sprintf() pattern of the edit page, relative to the Cacti URL
+ * @param mixed  $cache   The id => name cache of the calling linker
+ *
+ * @return string The replacement text
+ */
+function _text_regex_replace_ids(array $matches, mixed $link, string $url, mixed $cache) : string {
+	$result = $matches[0];
+
+	$ids = cacti_unique_ids($matches[2]);
+
+	if (cacti_sizeof($ids)) {
+		$result = '';
+
+		foreach ($ids as $id) {
+			$result .= text_regex_replace($id, $link, $url, $matches, $cache);
+		}
+	}
+
+	return $result;
+}
+
 function text_regex_replace(int $id, string $link, string $url, array $matches, array $cache) : string {
 	if ($link) {
 		return $matches[1] . '<a href=\'' . htmle(CACTI_PATH_URL . sprintf($url,  $id)) . '\'>' . (isset($cache[$id]) ? htmle($cache[$id]) : $id) . '</a>' . $matches[3];
@@ -10967,19 +10929,7 @@ function text_regex_poller(array $matches, mixed $link = false) : string {
 		);
 	}
 
-	$result = $matches[0];
-
-	$poller_ids = cacti_unique_ids($matches[2]);
-
-	if (cacti_sizeof($poller_ids)) {
-		$result = '';
-
-		foreach ($poller_ids as $poller_id) {
-			$result .= text_regex_replace($poller_id, $link, 'pollers.php?action=edit&id=%s', $matches, $poller_cache);
-		}
-	}
-
-	return $result;
+	return _text_regex_replace_ids($matches, $link, 'pollers.php?action=edit&id=%s', $poller_cache);
 }
 
 function text_regex_dataquery(array $matches, mixed $link = false) : string {
@@ -10994,19 +10944,7 @@ function text_regex_dataquery(array $matches, mixed $link = false) : string {
 		);
 	}
 
-	$result = $matches[0];
-
-	$query_ids = cacti_unique_ids($matches[2]);
-
-	if (cacti_sizeof($query_ids)) {
-		$result = '';
-
-		foreach ($query_ids as $query_id) {
-			$result .= text_regex_replace($query_id, $link, 'data_queries.php?action=edit&id=%s', $matches, $query_cache);
-		}
-	}
-
-	return $result;
+	return _text_regex_replace_ids($matches, $link, 'data_queries.php?action=edit&id=%s', $query_cache);
 }
 
 function text_regex_rra(array $matches, mixed $link = false) : string {
@@ -11080,19 +11018,7 @@ function text_regex_graphtemplates(array $matches, mixed $link = false) : string
 		);
 	}
 
-	$result = $matches[0];
-
-	$ids = cacti_unique_ids($matches[2]);
-
-	if (cacti_sizeof($ids)) {
-		$result = '';
-
-		foreach ($ids as $id) {
-			$result .= text_regex_replace($id, $link, 'graph_templates.php?action=template_edit&id=%s', $matches, $templates_cache);
-		}
-	}
-
-	return $result;
+	return _text_regex_replace_ids($matches, $link, 'graph_templates.php?action=template_edit&id=%s', $templates_cache);
 }
 
 function text_regex_users(array $matches, mixed $link = false) : string {
@@ -11134,19 +11060,7 @@ function text_regex_rule(array $matches, mixed $link = false) : string {
 		);
 	}
 
-	$result = $matches[0];
-
-	$dev_ids = cacti_unique_ids($matches[2]);
-
-	if (cacti_sizeof($dev_ids)) {
-		$result = '';
-
-		foreach ($dev_ids as $rule_id) {
-			$result .= text_regex_replace($rule_id, $link, 'automation_graph_rules.php?action=edit&id=%s', $matches, $rules_cache);
-		}
-	}
-
-	return $result;
+	return _text_regex_replace_ids($matches, $link, 'automation_graph_rules.php?action=edit&id=%s', $rules_cache);
 }
 
 function get_keyup_delay() : int {

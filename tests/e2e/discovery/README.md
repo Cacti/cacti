@@ -1,9 +1,9 @@
 # Discovery integration tests
 
-Run from the repository root with Docker Compose 2.24.4 or later and Node 22:
+Run from the repository root with Docker Compose 2.24.4 or later and Node 26:
 
 ```sh
-mise exec node@22 -- tests/e2e/discovery/run.sh
+mise exec node@26 -- tests/e2e/discovery/run.sh
 ```
 
 The runner builds the existing Cacti browser-test image, creates a disposable
