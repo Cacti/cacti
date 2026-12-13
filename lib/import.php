@@ -475,6 +475,30 @@ function import_package_within_size_limit($xmlfile, $limit = null) {
 }
 
 /**
+ * Describe why an uploaded import file can not be read, so the import pages can report it
+ * instead of silently redirecting. Used as part of Cacti's lib functionality.
+ *
+ * @param array $file The entry of $_FILES for the upload.
+ *
+ * @return string The reason, or an empty string when the file can be read.
+ */
+function import_upload_error($file) {
+	$code = (is_array($file) && isset($file['error']) ? (int) $file['error'] : UPLOAD_ERR_NO_FILE);
+
+	if ($code == UPLOAD_ERR_INI_SIZE || $code == UPLOAD_ERR_FORM_SIZE) {
+		return __('The file is larger than the upload limit of %s.', ini_get('upload_max_filesize'));
+	} elseif ($code == UPLOAD_ERR_NO_FILE) {
+		return __('No file was uploaded.');
+	} elseif ($code != UPLOAD_ERR_OK || empty($file['tmp_name']) || !is_readable($file['tmp_name'])) {
+		return __('The file upload failed with error code %d.', $code);
+	} elseif (filesize($file['tmp_name']) == 0) {
+		return __('The file is empty.');
+	}
+
+	return '';
+}
+
+/**
  * Handles the import package get public key. Used as part of Cacti's lib functionality.
  *
  * @param string $xmlfile The xmlfile.
