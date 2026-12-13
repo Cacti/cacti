@@ -391,6 +391,7 @@ Cacti CHANGELOG
 -issue: Fix add_graphs.php skipping its ds mode checks and accepting a Graph Template that does not belong to the Data Query graph type
 -issue: Fix Automation Graph and Tree Rule pages ending a form they never started, which broke their page script and posted rule saves twice
 -issue: Fix copy_user.php creating an enabled user with an empty name and exiting 0 on errors
+-issue: Fix rebuild_poller_cache.php rebuilding every Device when given --host-id and failing with --threads=0
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Fix Spike Kill failing with a fatal error when an RRA holds only NaN samples
 -issue: Fix the Automation rule matching tables' sort links repeating the query string
