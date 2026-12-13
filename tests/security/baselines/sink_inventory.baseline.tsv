@@ -656,6 +656,7 @@ header_redirect	./user_admin.php					header('Location: user_admin.php');
 header_redirect	./user_admin.php					header('Location: user_admin.php');
 header_redirect	./user_admin.php					header('Location: user_admin.php');
 header_redirect	./user_admin.php					header('Location: user_admin.php');
+header_redirect	./user_admin.php					header('Location: user_admin.php');
 header_redirect	./user_admin.php				header('Location: user_admin.php?action=user_edit&tab=' . $permission_tab . '&id=' . gnrv('id'));
 header_redirect	./user_admin.php				header('Location: user_admin.php?action=user_edit&tab=graph_perms_edit&id=' . gnrv('id'));
 header_redirect	./user_admin.php			header('Location: user_admin.php');

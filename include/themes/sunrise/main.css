@@ -403,7 +403,13 @@ label.ui-state-hover > span {
 }
 
 .newObject {
-	color: blue;
+	color: #8fb6e8;
+}
+
+/* Selected and hovered rows recolour their text; highlighted text follows it so it stays readable. */
+tr.selected .newObject,
+tr.selectable:hover .newObject {
+	color: inherit;
 }
 
 .updateObject {

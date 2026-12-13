@@ -431,7 +431,8 @@ function form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Name Format'),
 							'default' => '<name> (1)',
-							'width'   => 25
+							'width'   => 255,
+							'size'    => 30
 						]
 					]
 				],
