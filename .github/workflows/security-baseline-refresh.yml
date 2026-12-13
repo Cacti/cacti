@@ -53,12 +53,12 @@ jobs:
           # step below supplies credentials for its own duration only.
           persist-credentials: false
 
+      # The regeneration scripts need PHP only, not Composer dependencies.
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: ./.github/actions/setup-php-composer
         with:
           php-version: '8.4'
-          coverage: none
-          tools: none
+          cache: 'false'
 
       - name: Install ripgrep
         run: |
@@ -73,46 +73,17 @@ jobs:
           tests/security/build_architectural_helper_report.sh --hotspots | tr -d '\r' | LC_ALL=C sort > tests/security/baselines/architectural_hotspots.baseline.tsv
           php tests/tools/sql_interpolation_audit.php --write-baseline
 
-      - name: Check for drift
-        id: drift
-        run: |
-          set -euo pipefail
-          if git diff --quiet -- \
-            tests/security/baselines/sink_inventory.baseline.tsv \
-            tests/security/baselines/architectural_hotspots.baseline.tsv \
-            tests/tools/sql_interpolation_baseline.json; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Git push credentials exist only for this step: the checkout does not
-      # persist the token, and the helper is removed when the step exits.
-      - name: Commit and push refresh branch
-        if: steps.drift.outputs.changed == 'true'
+      # refresh-pr.sh skips the push when the refresh branch already holds the
+      # same files, so a no-op run does not dismiss approvals or restart CI.
+      #
+      # GITHUB_TOKEN pushes do not start workflow runs, so the refresh PR shows
+      # no checks until someone re-runs them. Switching GH_TOKEN to a GitHub App
+      # installation token would start CI; the organization has no App for it yet.
+      - name: Open or update the refresh pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          trap 'git config --global --unset-all credential.https://github.com.helper || true' EXIT
-          gh auth setup-git
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$REFRESH_BRANCH"
-          git add \
-            tests/security/baselines/sink_inventory.baseline.tsv \
-            tests/security/baselines/architectural_hotspots.baseline.tsv \
-            tests/tools/sql_interpolation_baseline.json
-          git commit -s -m "ci: refresh security/SQL-interpolation baselines"
-          git push --force origin "HEAD:refs/heads/${REFRESH_BRANCH}"
-
-      - name: Open or update refresh pull request
-        if: steps.drift.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          existing="$(gh pr list --repo "${{ github.repository }}" --head "$REFRESH_BRANCH" --base develop --state open --json number --jq '.[0].number // empty')"
           body_file="$(mktemp)"
           cat > "$body_file" <<'BODY'
           Automated baseline refresh, triggered by a push to develop.
@@ -125,11 +96,12 @@ jobs:
           If your open PR is blocked on one of these baselines, rebase onto
           develop after this merges instead of regenerating it yourself.
           BODY
-
-          if [ -n "$existing" ]; then
-            gh pr edit "$existing" --repo "${{ github.repository }}" --body-file "$body_file"
-          else
-            gh pr create --repo "${{ github.repository }}" --base develop --head "$REFRESH_BRANCH" \
-              --title "ci: refresh security/SQL-interpolation baselines" \
-              --body-file "$body_file"
-          fi
+          .github/scripts/refresh-pr.sh \
+            --branch "$REFRESH_BRANCH" \
+            --message 'ci: refresh security/SQL-interpolation baselines' \
+            --title 'ci: refresh security/SQL-interpolation baselines' \
+            --body-file "$body_file" \
+            -- \
+            tests/security/baselines/sink_inventory.baseline.tsv \
+            tests/security/baselines/architectural_hotspots.baseline.tsv \
+            tests/tools/sql_interpolation_baseline.json

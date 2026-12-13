@@ -1181,14 +1181,24 @@ function cacti_validate_theme(string $requested) : string {
  * Store a theme requested through the newtheme request variable in the
  * session, reduced to an installed theme name.
  *
- * include/global.php calls this once per web request. A non-string value
- * (newtheme[]) validates like an empty request, so the session receives the
- * default theme rather than an array or a path.
+ * include/global.php calls this once per web request. A value that is not an
+ * installed theme name, such as the newtheme=1 that auth_login_redirect() and
+ * Clear User Settings send, or a non-string value (newtheme[]), drops the
+ * cached theme and resolves it again, so the session receives the user's own
+ * theme, or the default theme, rather than an array or a path.
  */
 function cacti_apply_newtheme_request() : void {
 	if (isrv('newtheme')) {
-		$newtheme                   = gnrv('newtheme');
-		$_SESSION['selected_theme'] = cacti_validate_theme(is_string($newtheme) ? $newtheme : '');
+		$newtheme = gnrv('newtheme');
+		$newtheme = is_string($newtheme) ? $newtheme : '';
+
+		if (cacti_validate_theme($newtheme) !== $newtheme) {
+			unset($_SESSION['selected_theme']);
+
+			$newtheme = get_selected_theme();
+		}
+
+		$_SESSION['selected_theme'] = cacti_validate_theme($newtheme);
 	}
 }
 
@@ -6299,6 +6309,27 @@ function sanitize_unserialize_selected_items(mixed $items) : mixed {
 	}
 
 	return $return_items;
+}
+
+/**
+ * reads the id of the one item a bulk action confirmation form posted
+ *
+ * The form posts selected_items as a serialized list, never as a plain
+ * integer, so a single item action has to unpack it first.
+ *
+ * @param mixed $items The serialized selected items from a post
+ *
+ * @return int|false The id of the only selected item, or false when there is
+ *                   not exactly one numeric item
+ */
+function sanitize_unserialize_selected_item(mixed $items) : int|false {
+	$list = sanitize_unserialize_selected_items($items);
+
+	if (is_array($list) && count($list) === 1 && is_numeric($list[0]) && (int) $list[0] > 0) {
+		return (int) $list[0];
+	}
+
+	return false;
 }
 
 /**

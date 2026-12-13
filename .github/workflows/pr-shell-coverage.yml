@@ -22,7 +22,12 @@ concurrency:
 
 jobs:
   coverage:
-    if: contains(fromJSON('["security/develop-sonar-tooling","fix/installer-completion-contracts"]'), github.head_ref)
+    # Only the locales scripts have a kcov harness (test_gettext_scripts.py);
+    # a change to docker/entrypoint.sh or scripts/diskfree.sh has no coverage
+    # source and fails as "missing". The gate stays opt-in per branch until
+    # those scripts get a harness. test_prepare_install.py arrives with the
+    # installer branch below.
+    if: contains(fromJSON('["fix/installer-completion-contracts"]'), github.head_ref)
     name: Changed shell lines >= 80%
     runs-on: ubuntu-24.04
     timeout-minutes: 10
