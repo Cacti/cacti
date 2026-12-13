@@ -23,15 +23,16 @@ require_once dirname(__DIR__, 4) . '/include/csrf_refused_get.php';
 /**
  * Runs csrf_redirect_refused_get() for one request in a separate process.
  *
- * @param array $server $_SERVER values for the request
- * @param array $get    $_GET values for the request
+ * @param array  $server $_SERVER values for the request
+ * @param array  $get    $_GET values for the request
+ * @param string $call   'redirect' for csrf_redirect_refused_get(), 'require_post' for csrf_require_post()
  *
- * @return array The response status and whether code after the helper ran.
+ * @return array The response status and whether code after the call ran.
  */
-function run_refused_get_probe(array $server, array $get = []) : array {
+function run_refused_get_probe(array $server, array $get = [], string $call = 'redirect') : array {
 	$fixture = dirname(__DIR__, 2) . '/fixtures/refused_get_redirect_probe.php';
 	$process = proc_open(
-		[PHP_BINARY, $fixture, json_encode(['server' => $server, 'get' => $get])],
+		[PHP_BINARY, $fixture, json_encode(['call' => $call, 'server' => $server, 'get' => $get])],
 		[1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
 		$pipes
 	);
@@ -145,6 +146,32 @@ test('a refused request falls through to the caller unchanged', function (array 
 	'XHR'  => [browser_reload_server(['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'])],
 	'POST' => [browser_reload_server(['REQUEST_METHOD' => 'POST'])],
 ]);
+
+test('the helper returns without a response when the refusal stands', function () {
+	$saved   = [$_SERVER, $_GET];
+	$_SERVER = browser_reload_server(['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+	$_GET    = [];
+	$returned = false;
+
+	try {
+		csrf_redirect_refused_get();
+		$returned = true;
+	} finally {
+		[$_SERVER, $_GET] = $saved;
+	}
+
+	expect($returned)->toBeTrue();
+});
+
+test('csrf_require_post() redirects a browser reload without running the action', function () {
+	expect(run_refused_get_probe(browser_reload_server(), ['action' => 'reindex'], 'require_post'))
+		->toBe(['status' => 303, 'reached' => false]);
+});
+
+test('csrf_require_post() still answers 405 to a refused non-browser GET', function () {
+	expect(run_refused_get_probe(browser_reload_server(['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']), [], 'require_post'))
+		->toBe(['status' => 405, 'reached' => false]);
+});
 
 test('include/csrf.php loads the helper', function () {
 	expect(file_get_contents(dirname(__DIR__, 4) . '/include/csrf.php'))
