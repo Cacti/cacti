@@ -26,7 +26,7 @@ function template_import_failure_document(string $type, string $body) : string {
 	return '<cacti><hash_' . get_hash_version($type) . str_repeat('a', 32) . '>' . $body . '</hash_' . get_hash_version($type) . str_repeat('a', 32) . '></cacti>';
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$this->session = "$database_hostname:$database_port:$database_default";
@@ -59,7 +59,7 @@ beforeEach(function () {
 	$GLOBALS['import_messages']                = [];
 });
 
-afterEach(function () {
+afterEach(function (): void {
 	global $database_sessions;
 
 	if ($this->prior === null) {
@@ -73,7 +73,7 @@ afterEach(function () {
 	}
 });
 
-test('a rejected object fails the template import without a type error', function (string $type, string $body, bool $preview) {
+test('a rejected object fails the template import without a type error', function (string $type, string $body, bool $preview): void {
 	$GLOBALS['preview_only'] = $preview;
 
 	$xml = template_import_failure_document($type, $body);
@@ -87,7 +87,7 @@ test('a rejected object fails the template import without a type error', functio
 	'vdef with a damaged item hash'                          => ['vdef', '<name>Vdef</name><items><damaged><value>1</value></damaged></items>', true],
 ]);
 
-test('an accepted object still reaches the import result', function () {
+test('an accepted object still reaches the import result', function (): void {
 	$GLOBALS['preview_only'] = true;
 
 	$xml    = template_import_failure_document('vdef', '<name>Vdef</name>');

@@ -19,7 +19,7 @@ require_once dirname(__DIR__, 3) . '/include/global.php';
  * Test for PR #6702: Verify CACTI_PATH_MIBS constant is defined
  */
 
-test('CACTI_PATH_MIBS constant is defined in global_path.php', function () {
+test('CACTI_PATH_MIBS constant is defined in global_path.php', function (): void {
 	// Simulate config array that would be set before including global_path.php
 	global $config;
 
@@ -27,7 +27,7 @@ test('CACTI_PATH_MIBS constant is defined in global_path.php', function () {
 		->toBeTrue('CACTI_PATH_MIBS constant should be defined');
 });
 
-test('CACTI_PATH_MIBS uses mibs_path from config', function () {
+test('CACTI_PATH_MIBS uses mibs_path from config', function (): void {
 	global $config;
 
 	$expectedPath = CACTI_PATH_BASE . '/mibs';
@@ -36,7 +36,7 @@ test('CACTI_PATH_MIBS uses mibs_path from config', function () {
 		->toBe($expectedPath, 'CACTI_PATH_MIBS should match config mibs_path');
 });
 
-test('CACTI_PATH_MIBS constant matches other CACTI_PATH_ patterns', function () {
+test('CACTI_PATH_MIBS constant matches other CACTI_PATH_ patterns', function (): void {
 	global $config;
 
 	// Verify it follows the same pattern as other path constants
