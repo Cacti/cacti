@@ -21,6 +21,44 @@ SPEC.loader.exec_module(collector)
 COLLECT = collector
 
 
+PNG = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + bytes(range(32))
+NO_GAPS = {"omitted_bytes": 0, "unscanned_files": 0, "binary_sources": [], "hidden_paths": [], "archives": []}
+
+
+def collect_change(tmp: str, base, change):
+    """Commit base(repo) then change(repo), collect from the base checkout and
+    return the diff bytes and the parsed collection.json."""
+    repo, out = Path(tmp) / "repo", Path(tmp) / "out"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+           "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+
+    def commit(message: str) -> str:
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", message], check=True)
+        return subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+    subprocess.run([*git, "init", "-q"], check=True)
+    base(repo)
+    first = commit("base")
+    change(repo)
+    second = commit("head")
+    subprocess.run([*git, "checkout", "-q", first], check=True)
+    previous = os.getcwd()
+    os.chdir(repo)
+    try:
+        with mock.patch.dict(os.environ, {"SECURITY_REVIEW_HOTSPOTS": ""}), \
+                mock.patch("sys.stdout", new_callable=io.StringIO):
+            COLLECT.collect(first, second, out)
+    finally:
+        os.chdir(previous)
+    return (out / "pr.diff").read_bytes(), json.loads((out / "collection.json").read_text())
+
+
+def nothing(repo: Path) -> None:
+    """A commit that changes no files."""
+
+
 class CollectionTests(unittest.TestCase):
     def test_head_scripts_and_symlinks_are_data(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -104,95 +142,6 @@ class CollectionTests(unittest.TestCase):
         self.assertEqual(omitted, 5)
         self.assertTrue(output.startswith(b"x" * 10))
 
-    def test_numstat_entries(self):
-        numstat = b"1\t0\ta.php\0-\t-\tb.php\0-\t-\t\0old.txt\0new.php\0"
-        self.assertEqual(collector.numstat_entries(numstat), [("a.php", False), ("b.php", True), ("new.php", True)])
-
-    def test_assets_are_excluded_only_when_binary_and_never_cover_other_paths(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo, out = Path(tmp) / "repo", Path(tmp) / "out"
-            repo.mkdir()
-            git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                   "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
-            subprocess.run([*git, "init", "-q"], check=True)
-            (repo / "logo.png").write_bytes(b"\x89PNG\x00base")
-            (repo / "icon.png").write_bytes(b"\x89PNG\x00base")
-            subprocess.run([*git, "add", "."], check=True)
-            subprocess.run([*git, "commit", "-qm", "base"], check=True)
-            base = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-            # logo.png becomes a directory: excluding it would hide logo.png/evil.js.
-            (repo / "logo.png").unlink()
-            (repo / "logo.png").mkdir()
-            (repo / "logo.png" / "evil.js").write_text("fetch('/steal')\n")
-            (repo / "icon.png").write_bytes(b"\x89PNG\x00changed")
-            (repo / "notes.png").write_text("plain text named like an image\n")
-            (repo / "link.png").symlink_to("target-of-link")
-            (repo / "shell.gif").write_bytes(b"GIF89a\x00<?php system($_GET['c']);")
-            (repo / "bundle.zip").write_bytes(b"PK\x03\x04\x00\x00")
-            subprocess.run([*git, "add", "-A"], check=True)
-            subprocess.run([*git, "commit", "-qm", "head"], check=True)
-            head = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-            subprocess.run([*git, "checkout", "-q", base], check=True)
-            previous = os.getcwd()
-            os.chdir(repo)
-            try:
-                with mock.patch.dict(os.environ, {"SECURITY_REVIEW_HOTSPOTS": ""}), \
-                        mock.patch("sys.stdout", new_callable=io.StringIO):
-                    COLLECT.collect(base, head, out)
-            finally:
-                os.chdir(previous)
-            diff = (out / "pr.diff").read_bytes()
-            for shown in (b"+++ b/logo.png/evil.js", b"+fetch('/steal')", b"+plain text named like an image",
-                          b"+++ b/link.png", b"+target-of-link"):
-                with self.subTest(shown=shown):
-                    self.assertIn(shown, diff)
-            self.assertNotIn(b"+++ b/icon.png", diff)
-            self.assertNotIn(b"+++ b/shell.gif", diff)
-            self.assertEqual({"omitted_bytes": 0, "unscanned_files": 0, "binary_sources": ["logo.png"],
-                              "hidden_paths": [], "suspicious_assets": ["shell.gif"], "archives": ["bundle.zip"]},
-                             json.loads((out / "collection.json").read_text()))
-
-    def test_classify_binary(self):
-        changed = [("logo.png", True), ("logo.png/evil.js", False), ("a.png", True), ("b.php", True), ("c.png", False)]
-        self.assertEqual((["a.png"], ["logo.png", "b.php"]), COLLECT.classify_binary(changed))
-
-    def test_source_with_a_nul_byte_is_shown_and_flagged(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-
-            def git(*args):
-                return subprocess.check_output(["git", "-c", "core.hooksPath=/dev/null", *args], cwd=root).decode().strip()
-            git("init", "-q")
-            git("config", "user.email", "test@example.invalid")
-            git("config", "user.name", "Test")
-            git("config", "commit.gpgsign", "false")
-            git("commit", "-q", "--allow-empty", "-m", "base")
-            base = git("rev-parse", "HEAD")
-            (root / "page.php").write_bytes(b"<?php\x00\nsystem($_GET['c']);\n")
-            (root / "logo.png").write_bytes(b"\x89PNG\x00\x01hidden")
-            git("add", ".")
-            git("commit", "-qm", "head")
-            head = git("rev-parse", "HEAD")
-            git("checkout", "-q", base)
-            previous = Path.cwd()
-            try:
-                os.chdir(root)
-                with patch.object(collector, "HOTSPOTS", ()), patch("builtins.print") as printed:
-                    collector.collect(base, head, root / "output")
-            finally:
-                os.chdir(previous)
-            diff = (root / "output/pr.diff").read_bytes()
-            self.assertIn(b"+system($_GET['c']);", diff)
-            self.assertIn(b"--- /dev/null\n+++ b/page.php", diff)
-            self.assertNotIn(b"Binary files", diff)
-            self.assertNotIn(b"hidden", diff)
-            self.assertIn(b"not shown: 'logo.png'", diff)
-            status = json.loads((root / "output/collection.json").read_text())
-            self.assertEqual(status["binary_sources"], ["page.php"])
-            self.assertEqual(status["suspicious_assets"], [])
-            messages = " ".join(str(call.args[0]) for call in printed.call_args_list)
-            self.assertIn("binary_sources=1", messages)
-
     def test_sources_over_the_limit_are_counted_as_unscanned(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -242,6 +191,97 @@ class CollectionTests(unittest.TestCase):
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 1)
             self.assertIn("trusted base SHA", result.stdout)
+
+    def test_source_with_a_nul_byte_is_shown_and_flagged(self) -> None:
+        def change(repo):
+            (repo / "page.php").write_bytes(b"<?php\x00\nsystem($_GET['c']);\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            diff, status = collect_change(tmp, nothing, change)
+        self.assertIn(b"+system($_GET['c']);", diff)
+        self.assertIn(b"--- /dev/null\n+++ b/page.php", diff)
+        self.assertNotIn(b"Binary files", diff)
+        self.assertEqual({**NO_GAPS, "binary_sources": ["page.php"]}, status)
+
+    def test_php_marked_binary_by_gitattributes_is_shown(self) -> None:
+        def base(repo):
+            (repo / ".gitattributes").write_text("*.php binary\n")
+        def change(repo):
+            (repo / "page.php").write_text("<?php\nsystem($_GET['c']);\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            diff, status = collect_change(tmp, base, change)
+        self.assertIn(b"+system($_GET['c']);", diff)
+        self.assertNotIn(b"Binary files", diff)
+        self.assertEqual(["page.php"], status["binary_sources"])
+
+    def test_real_assets_are_excluded_and_archives_recorded(self) -> None:
+        def change(repo):
+            (repo / "logo.png").write_bytes(PNG)
+            (repo / "bundle.zip").write_bytes(b"PK\x03\x04\x00\x00compressed")
+        with tempfile.TemporaryDirectory() as tmp:
+            diff, status = collect_change(tmp, nothing, change)
+        self.assertNotIn(b"+++ b/logo.png", diff)
+        self.assertNotIn(b"IHDR", diff)
+        self.assertIn(b"not shown: 'bundle.zip', 'logo.png'", diff)
+        self.assertEqual({**NO_GAPS, "archives": ["bundle.zip"]}, status)
+
+    def test_png_replaced_by_a_symlink_or_text_is_shown(self) -> None:
+        def base(repo):
+            (repo / "a.png").write_bytes(PNG)
+            (repo / "b.png").write_bytes(PNG)
+        def change(repo):
+            (repo / "a.png").unlink()
+            (repo / "a.png").symlink_to("target-of-link")
+            (repo / "b.png").write_text("plain text named like an image\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            diff, status = collect_change(tmp, base, change)
+        self.assertIn(b"+target-of-link", diff)
+        self.assertIn(b"+plain text named like an image", diff)
+        self.assertNotIn(b"not shown", diff)
+        self.assertEqual([], status["hidden_paths"])
+
+    def test_gif_with_a_short_open_tag_is_shown(self) -> None:
+        def change(repo):
+            (repo / "x.gif").write_bytes(b"GIF89a\x00\x00<? system($_GET['c']); ?>")
+        with tempfile.TemporaryDirectory() as tmp:
+            diff, status = collect_change(tmp, nothing, change)
+        self.assertIn(b"+++ b/x.gif", diff)
+        self.assertIn(b"<? system($_GET['c']);", diff)
+        self.assertEqual(["x.gif"], status["binary_sources"])
+
+    def test_excluded_name_never_covers_a_descendant(self) -> None:
+        def base(repo):
+            (repo / "logo.png").write_bytes(PNG)
+        def change(repo):
+            (repo / "logo.png").unlink()
+            (repo / "logo.png").mkdir()
+            (repo / "logo.png" / "evil.js").write_text("fetch('/steal')\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            diff, status = collect_change(tmp, base, change)
+        self.assertIn(b"+++ b/logo.png/evil.js", diff)
+        self.assertIn(b"+fetch('/steal')", diff)
+        self.assertEqual([], status["hidden_paths"])
+
+    def test_asset_rule(self) -> None:
+        self.assertTrue(COLLECT.is_asset_blob("a.PNG", PNG))
+        self.assertTrue(COLLECT.is_asset_blob("a.png", PNG + b'<?xpacket begin="" ?><?XML version="1.0"?>'))
+        for name, blob in (("a.png", PNG.replace(b"\x00", b"\x01")), ("a.png", b"GIF89a\x00"),
+                           ("a.webp", b"RIFF\x00\x00\x00\x00WEBP"), ("a.png", PNG + b"<?xmlfoo"),
+                           ("a.png", PNG + b"<?= $x ?>"), ("a.png", PNG + b"<?PHP")):
+            with self.subTest(name=name, blob=blob[-12:]):
+                self.assertFalse(COLLECT.is_asset_blob(name, blob))
+        entries = [("logo.png", "100644", "1", "A"), ("logo.png/x.js", "100644", "2", "A"),
+                   ("link.png", "120000", "3", "A"), ("kind.png", "100644", "4", "T"),
+                   ("gone.png", "000000", "5", "D"), ("ok.png", "100755", "6", "M"), ("big.png", "100644", "7", "A")]
+        blobs = {"6": (PNG, 0), "7": (PNG, 1)}
+        self.assertEqual(["ok.png"], COLLECT.excluded_assets(entries, lambda blob: blobs.get(blob, (PNG, 0))))
+
+    def test_raw_and_numstat_entries(self) -> None:
+        raw = (b":000000 100644 " + b"0" * 40 + b" " + b"a" * 40 + b" A\0new.png\0"
+               b":100644 120000 " + b"b" * 40 + b" " + b"c" * 40 + b" T\0link.png\0")
+        self.assertEqual([("new.png", "100644", "a" * 40, "A"), ("link.png", "120000", "c" * 40, "T")],
+                         COLLECT.raw_entries(raw))
+        numstat = b"1\t0\ta.php\0-\t-\tb.php\0-\t-\t\0old.txt\0new.php\0"
+        self.assertEqual([("a.php", False), ("b.php", True), ("new.php", True)], COLLECT.numstat_entries(numstat))
 
 
 if __name__ == "__main__":

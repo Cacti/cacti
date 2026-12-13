@@ -131,13 +131,12 @@ class GapTest(TestCase):
             self.assertEqual(self.review.input_gaps(self.status(directory), {'diff': 0}), [])
             gaps = self.review.input_gaps(
                 self.status(directory, omitted_bytes=1234, unscanned_files=3, binary_sources=['page.php'],
-                            hidden_paths=['x'], suspicious_assets=['page.php'], archives=['a.zip', 'b.zip']),
+                            hidden_paths=['x'], archives=['a.zip', 'b.zip']),
                 {'diff': 500, 'grep hits': -1})
             self.assertEqual(gaps, ['500 bytes of the diff not reviewed', 'the grep hits input is missing',
                                     '1234 bytes of the diff over the collection limit not reviewed',
                                     '3 changed PHP files not pattern-scanned', '1 source files git treats as binary',
                                     '1 changed paths missing from the diff',
-                                    '1 image, font or archive files with a PHP open tag or too large to scan',
                                     '2 archives changed, whose contents are not reviewed'])
             self.assertNotIn('page.php', ' '.join(gaps))
             for bad in ('', '[]', '{"omitted_bytes": "x"}', '{"archives": "a.zip"}'):

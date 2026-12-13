@@ -98,7 +98,7 @@ def input_gaps(status_file: str, omitted: "dict[str, int]") -> "list[str]":
         collector_omitted = int(status.get("omitted_bytes", 0))
         unscanned = int(status.get("unscanned_files", 0))
         listed = {}
-        for key in ("binary_sources", "hidden_paths", "suspicious_assets", "archives"):
+        for key in ("binary_sources", "hidden_paths", "archives"):
             value = status.get(key, [])
             if not isinstance(value, list):
                 raise TypeError(f"{key} is not a list")
@@ -113,7 +113,6 @@ def input_gaps(status_file: str, omitted: "dict[str, int]") -> "list[str]":
     messages = {
         "binary_sources": "source files git treats as binary",
         "hidden_paths": "changed paths missing from the diff",
-        "suspicious_assets": "image, font or archive files with a PHP open tag or too large to scan",
         "archives": "archives changed, whose contents are not reviewed",
     }
     gaps += [f"{listed[key]} {text}" for key, text in messages.items() if listed[key]]

@@ -15,31 +15,31 @@ MAX_LINE = 4_096
 TRUNCATED = b"\n[... truncated ...]\n"
 # What the review could not see, for security_review.py to fail closed on.
 STATUS = "collection.json"
-# Image, font and archive types. A changed file of one of these types is left
-# out of the diff only when git also reports it binary; its blob is still
-# scanned for a PHP open tag. Any other binary file is a binary source: its
-# diff is forced to text and the review is marked incomplete.
-BINARY_ASSETS = (
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".gif",
-    ".ico",
-    ".webp",
-    ".bmp",
-    ".woff",
-    ".woff2",
-    ".ttf",
-    ".otf",
-    ".eot",
-    ".mo",
-    ".gz",
-    ".zip",
-    ".pdf",
-)
+# Leading bytes of each image, font, catalog and archive type that may be left
+# out of the diff. A type with no fixed signature is never left out.
+ASSET_MAGIC = {
+    ".png": (b"\x89PNG\r\n\x1a\n",),
+    ".gif": (b"GIF87a", b"GIF89a"),
+    ".jpg": (b"\xff\xd8\xff",),
+    ".jpeg": (b"\xff\xd8\xff",),
+    ".ico": (b"\x00\x00\x01\x00",),
+    ".bmp": (b"BM",),
+    ".woff": (b"wOFF",),
+    ".woff2": (b"wOF2",),
+    ".ttf": (b"\x00\x01\x00\x00", b"true"),
+    ".otf": (b"OTTO",),
+    ".mo": (b"\xde\x12\x04\x95", b"\x95\x04\x12\xde"),
+    ".pdf": (b"%PDF-",),
+    ".gz": (b"\x1f\x8b",),
+    ".zip": (b"PK\x03\x04", b"PK\x05\x06"),
+}
 # Archives can carry code the review cannot see, so any change to one is a gap.
 ARCHIVES = (".gz", ".zip")
-PHP_OPEN_TAG = re.compile(rb"<\?(?:php|=)", re.IGNORECASE)
+# git's own binary check also looks for a NUL in the first 8000 bytes.
+SNIFF_BYTES = 8_000
+# "<?" opens PHP code, short tags included. Only an XML declaration or an XMP
+# packet header, both followed by whitespace, is allowed in an asset.
+OPEN_TAG = re.compile(rb"<\?(?!(?:xml|xpacket)\s)", re.IGNORECASE)
 # --text stops git hiding content behind "Binary files differ"; fixed prefixes
 # and no color keep the output stable whatever the runner's git config says.
 DIFF_OPTIONS = ("--text", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/")
@@ -89,9 +89,15 @@ def git(*arguments):
     return git_output(*arguments)[0]
 
 
-def is_binary_asset(name):
-    """True for a file type whose content is binary by design, such as an image."""
-    return name.lower().endswith(BINARY_ASSETS)
+def raw_entries(raw):
+    """(path, head mode, head blob, status letter) for each record of
+    git diff --raw -z --no-abbrev --no-renames."""
+    entries = []
+    fields = raw.split(b"\0")
+    for index in range(0, len(fields) - 1, 2):
+        _, head_mode, _, head_blob, status = fields[index].decode().lstrip(":").split(" ")
+        entries.append((os.fsdecode(fields[index + 1]), head_mode, head_blob, status[:1]))
+    return entries
 
 
 def numstat_entries(numstat):
@@ -114,22 +120,34 @@ def numstat_entries(numstat):
     return entries
 
 
-def classify_binary(changed):
-    """Split binary changed files into excludable assets and binary sources.
+def is_asset_blob(name, blob):
+    """True when blob is binary, starts with its type's signature and holds no "<?"."""
+    magic = ASSET_MAGIC.get(Path(name).suffix.lower())
+    return (
+        magic is not None and b"\0" in blob[:SNIFF_BYTES] and blob.startswith(magic) and OPEN_TAG.search(blob) is None
+    )
 
-    An excluded path also hides every path below it, so a name that is also
-    the directory of another changed path is never excluded.
+
+def excluded_assets(entries, read_blob):
+    """The changed paths that may be left out of the text diff.
+
+    A path qualifies only when it is a regular file added or modified by the
+    change, its extension has a signature, its head blob (read_blob returns
+    the bytes and how many were cut) passes is_asset_blob in full, and no
+    other changed path lies below it: an excluded path also hides those.
+    git's attribute-driven binary detection is not consulted.
     """
-    paths = {name for name, _ in changed}
-    assets, sources = [], []
-    for name, binary in changed:
-        if not binary:
+    paths = {name for name, *_ in entries}
+    assets = []
+    for name, mode, blob_id, status in entries:
+        if status not in ("A", "M") or mode not in ("100644", "100755"):
             continue
-        if is_binary_asset(name) and not any(other.startswith(name + "/") for other in paths):
+        if Path(name).suffix.lower() not in ASSET_MAGIC or any(other.startswith(name + "/") for other in paths):
+            continue
+        blob, cut = read_blob(blob_id)
+        if not cut and is_asset_blob(name, blob):
             assets.append(name)
-        else:
-            sources.append(name)
-    return assets, sources
+    return assets
 
 
 def match_lines(name, source):
@@ -156,14 +174,10 @@ def collect(base, head, output):
     merge_base = git("merge-base", base, head).decode().strip()
     span = f"{merge_base}..{head}"
     plain = ("--no-renames", "--no-ext-diff", "--no-textconv")
-    # Without --text, git says which changed files it would hide as binary.
-    changed = numstat_entries(git("diff", "--numstat", "-z", *plain, span, "--"))
-    deleted = {
-        os.fsdecode(raw)
-        for raw in git("diff", "--name-only", "-z", "--diff-filter=D", *plain, span, "--").split(b"\0")
-        if raw
-    }
-    assets, binary_sources = classify_binary(changed)
+    entries = raw_entries(git("diff", "--raw", "-z", "--no-abbrev", *plain, span, "--"))
+    paths = {name for name, *_ in entries}
+    deleted = {name for name, _, _, status in entries if status == "D"}
+    assets = excluded_assets(entries, lambda blob_id: git_output("cat-file", "blob", blob_id))
     # Literal pathspecs: a changed file name must never act as a glob or magic.
     excluded = [f":(exclude,literal){name}" for name in assets]
     diff, omitted = git_output("diff", *DIFF_OPTIONS, span, "--", ".", *excluded)
@@ -171,16 +185,15 @@ def collect(base, head, output):
         diff += ("\n[Binary assets changed, not shown: " + ", ".join(repr(n) for n in assets) + "]\n").encode()
     # Fail closed if the exclusions hid anything besides the assets themselves.
     shown = {name for name, _ in numstat_entries(git("diff", "--numstat", "-z", *plain, span, "--", ".", *excluded))}
-    hidden_paths = sorted({name for name, _ in changed} - set(assets) - shown)
-    suspicious_assets = []
-    for name in assets:
-        if name in deleted:
-            continue
-        blob, cut = git_output("cat-file", "blob", f"{head}:{name}")
-        # A PHP open tag can be included as code; a blob too large to scan is unknown.
-        if cut or PHP_OPEN_TAG.search(blob):
-            suspicious_assets.append(name)
-    archives = sorted(name for name, _ in changed if name.lower().endswith(ARCHIVES) and name not in deleted)
+    hidden_paths = sorted(paths - set(assets) - shown)
+    # Files git would have hidden as binary are shown as text above, but the
+    # reviewer may still miss what they hold.
+    binary_sources = [
+        name
+        for name, binary in numstat_entries(git("diff", "--numstat", "-z", *plain, span, "--"))
+        if binary and name not in assets and name not in deleted
+    ]
+    archives = sorted(name for name in paths - deleted if name.lower().endswith(ARCHIVES))
     names = git("diff", "--name-only", "-z", "--diff-filter=ACMRT", merge_base, head, "--")
     hits = []
     unscanned = 0
@@ -220,7 +233,6 @@ def collect(base, head, output):
         "unscanned_files": unscanned,
         "binary_sources": binary_sources,
         "hidden_paths": hidden_paths,
-        "suspicious_assets": suspicious_assets,
         "archives": archives,
     }
     write_private(output / STATUS, json.dumps(status))
