@@ -52,7 +52,7 @@ function api_data_source_cache_crc_update($poller_id, $variable = 'poller_replic
 function poller_update_poller_cache_from_buffer($local_data_ids, $poller_items, $poller_id) {
 }
 
-foreach (['cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 'array_rekey', 'cacti_has_control_chars'] as $function) {
+foreach (['cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 'array_rekey', 'cacti_has_control_chars', 'cacti_is_sensitive_key', 'cacti_redact_value'] as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
 }
 cacti_fixture_source_function($root . '/lib/utility.php', 'push_out_host_field_column', '');
@@ -97,10 +97,27 @@ try {
 	push_out_host(1);
 
 	$value = $pdo->query('SELECT value FROM data_input_data WHERE data_input_field_id = 1 AND data_template_data_id = 2')->fetchColumn();
+
+	$warnings = function () {
+		return array_values(array_filter($GLOBALS['logged'] ?? [], function ($line) {
+			return str_contains($line, 'Poller Cache updated');
+		}));
+	};
+
+	// A field the template copied in empty is being filled in, not changed.
+	$pdo->exec("UPDATE data_input_data SET value = '' WHERE data_input_field_id = 1 AND data_template_data_id = 2");
+	$GLOBALS['logged'] = [];
+	push_out_host(1);
+	$filled = $warnings();
+
+	$pdo->exec("UPDATE host SET hostname = '192.0.2.78' WHERE id = 1");
+	$GLOBALS['logged'] = [];
+	push_out_host(1);
+	$changed = $warnings();
 } finally {
 	$pdo->exec("DROP DATABASE `$database_default`"); // NOSONAR: the name is generated above from random_bytes(), not input
 	unlink($library . '/api_data_source.php');
 	rmdir($library);
 }
 
-print json_encode(['value' => $value]);
+print json_encode(['value' => $value, 'filled' => $filled, 'changed' => $changed]);

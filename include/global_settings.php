@@ -974,7 +974,9 @@ $settings = array(
 			'method' => 'textbox',
 			'default' => '40',
 			'max_length' => '10',
-			'size' => '5'
+			'size' => '5',
+			'filter' => FILTER_VALIDATE_INT,
+			'options' => array('options' => array('min_range' => 0))
 		),
 		'graphs_new_header' => array(
 			'friendly_name' => __('Graph Creation'),

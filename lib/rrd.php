@@ -1340,6 +1340,11 @@ function rrdtool_function_create($local_data_id, $show_source, $rrdtool_pipe = f
 			array($local_data_id)
 		);
 	} else {
+		$data_sources = array();
+	}
+
+	/* a Data Source no Graph uses yet, or one without a Data Template, keeps every item */
+	if (!cacti_sizeof($data_sources)) {
 		$data_sources = db_fetch_assoc_prepared('SELECT DISTINCT dtr.id, dtr.data_source_name, dtr.rrd_heartbeat,
 			dtr.rrd_minimum, dtr.rrd_maximum, dtr.data_source_type_id
 			FROM data_template_rrd AS dtr
@@ -1347,6 +1352,12 @@ function rrdtool_function_create($local_data_id, $show_source, $rrdtool_pipe = f
 			ORDER BY local_data_template_rrd_id',
 			array($local_data_id)
 		);
+	}
+
+	if (!cacti_sizeof($data_sources)) {
+		cacti_log("ERROR: There are no Data Source items for local_data_id: $local_data_id.", false, 'POLLER');
+
+		return false;
 	}
 
 	/**
