@@ -83,7 +83,6 @@ switch (get_request_var('action')) {
 		header('Location: data_queries.php?header=false&action=item_edit&id=' . get_filter_request_var('snmp_query_graph_id') . '&snmp_query_id=' . get_filter_request_var('snmp_query_id'));
 		break;
 	case 'item_remove_confirm':
-		csrf_require_post();
 		data_query_item_remove_confirm();
 
 		break;
