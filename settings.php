@@ -38,9 +38,16 @@ case 'save':
 	$errors = array();
 	$inserts = array();
 
+	/* the primary admin and the signed in user may not become the guest or template user */
+	$reserved_accounts = array_diff(array(intval(read_config_option('admin_user')), intval($_SESSION['sess_user_id'])), array(0));
+
 	foreach ($settings[get_request_var('tab')] as $field_name => $field_array) {
 		if (($field_array['method'] == 'header') || ($field_array['method'] == 'spacer' )){
 			/* do nothing */
+		} elseif (($field_name == 'guest_user' || $field_name == 'user_template') && in_array(intval(get_nfilter_request_var($field_name)), $reserved_accounts, true)) {
+			$_SESSION['sess_error_fields'][$field_name] = $field_name;
+			$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
+			$errors[3] = 3;
 		} elseif ($field_array['method'] == 'checkbox') {
 			if (isset_request_var($field_name)) {
 				$inserts[] = '(' . db_qstr($field_name) . ', "on")';
@@ -246,7 +253,7 @@ case 'save':
 	}
 
 	// Disable template user from being able to login
-	if (isset_request_var('user_template')) {
+	if (isset_request_var('user_template') && !in_array(intval(get_nfilter_request_var('user_template')), $reserved_accounts, true)) {
 		db_execute_prepared('UPDATE user_auth
 			SET enabled=""
 			WHERE id = ?',
