@@ -23,8 +23,13 @@ test('csrf timeout handler uses validate_redirect_url not sanitize_uri for Locat
     $end = strpos($src, "\n}", $timeoutPos);
     expect($end)->not->toBeFalse();
     $body = substr($src, $timeoutPos, $end - $timeoutPos);
-    expect($body)->toContain('validate_redirect_url(');
+    expect($body)->toContain('csrf_timeout_redirect_url()');
     expect($body)->not->toContain("sanitize_uri(\$_SERVER['REQUEST_URI'])");
+
+    $helperPos = strpos($src, 'function csrf_timeout_redirect_url(');
+    expect($helperPos)->not->toBeFalse();
+    $helper = substr($src, $helperPos, strpos($src, "\n}", $helperPos) - $helperPos);
+    expect($helper)->toContain('validate_redirect_url(');
 });
 
 test('csrf.php Location header does not use sanitize_uri on REQUEST_URI', function () use ($src) {
