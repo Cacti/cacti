@@ -1789,6 +1789,9 @@ function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '
 
 	$fp = fopen($file_name, 'r');
 
+	$page_nr         = max(1, (int) $page_nr);
+	$number_of_lines = max(1, (int) $number_of_lines);
+
 	/* Count all lines in the logfile */
 	$total_rows = 0;
 	while (($line = fgets($fp)) !== false) {

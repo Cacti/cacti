@@ -180,7 +180,7 @@ function api_networks_discover($network_id, $discover_debug) {
 	if ($enabled == 'on') {
 		if (!$running) {
 			if ($config['poller_id'] == $poller_id) {
-				$argv = array('-q', read_config_option('path_webroot') . '/poller_automation.php', '--network=' . (int)$network_id, '--force');
+				$argv = array('-q', $config['base_path'] . '/poller_automation.php', '--network=' . (int)$network_id, '--force');
 				if ($discover_debug) {
 					$argv[] = '--debug';
 				}

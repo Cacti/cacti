@@ -241,7 +241,7 @@ if ($master) {
 
 			if (api_automation_is_time_to_start($network['id']) || $force) {
 				automation_debug("Launching Network Master for '" . $network['name'] . "'\n");
-				$argv = array('-q', read_config_option('path_webroot') . '/poller_automation.php', '--poller=' . (int)$poller_id, '--network=' . (int)$network['id']);
+				$argv = array('-q', $config['base_path'] . '/poller_automation.php', '--poller=' . (int)$poller_id, '--network=' . (int)$network['id']);
 				if ($force) {
 					$argv[] = '--force';
 				}
@@ -330,7 +330,7 @@ if (!$master && $thread == 0) {
 	$curthread = 1;
 	while($curthread <= $threads) {
 		automation_debug("Launching Thread $curthread\n");
-		$argv = array('-q', read_config_option('path_webroot') . '/poller_automation.php', '--poller=' . (int)$poller_id, '--thread=' . (int)$curthread, '--network=' . (int)$network_id);
+		$argv = array('-q', $config['base_path'] . '/poller_automation.php', '--poller=' . (int)$poller_id, '--thread=' . (int)$curthread, '--network=' . (int)$network_id);
 		if ($force) {
 			$argv[] = '--force';
 		}
