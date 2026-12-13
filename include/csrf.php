@@ -23,6 +23,7 @@
 */
 
 require_once($config['include_path'] .'/vendor/csrf/csrf-conf.php');
+require_once(__DIR__ . '/csrf_refused_get.php');
 
 /**
  * Cross site request forgery library. Used as part of Cacti's include functionality.
@@ -247,80 +248,6 @@ function csrf_error_callback() {
 	ob_end_clean();
 	header('Location: ' . validate_redirect_url($_SERVER['REQUEST_URI']));
 	csrf_log(__FUNCTION__, 'Timeout, redirecting to ' . validate_redirect_url($_SERVER['REQUEST_URI']));
-	exit;
-}
-
-/**
- * Decide where a refused GET of a POST-only action may be sent instead.
- *
- * Pressing F5 while the address bar holds a POST-only URL such as
- * host.php?action=save re-sends it as a GET, which the POST guards refuse.
- * For a top-level browser page load that refusal is a blank page, so the
- * request is sent to the bare script instead.  Everything else keeps the
- * refusal: other methods, XHR and header=false partial loads, fetch metadata
- * that is not a document navigation, and clients that do not accept HTML.
- *
- * The target is SCRIPT_NAME, set by the server, never REQUEST_URI or Host,
- * and only a plain absolute path to a .php file is accepted, so the redirect
- * is same-origin and drops the query string that named the action.
- *
- * @param array $server The $_SERVER values for the request.
- * @param array $get    The $_GET values for the request.
- *
- * @return string The path to redirect to, or '' to keep the refusal.
- */
-function csrf_refused_get_redirect_target($server, $get) {
-	$method = isset($server['REQUEST_METHOD']) ? strtoupper((string) $server['REQUEST_METHOD']) : '';
-
-	if ($method !== 'GET' && $method !== 'HEAD') {
-		return '';
-	}
-
-	if (isset($server['HTTP_X_REQUESTED_WITH']) && strtolower((string) $server['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
-		return '';
-	}
-
-	if (isset($get['header']) && $get['header'] === 'false') {
-		return '';
-	}
-
-	if (isset($server['HTTP_SEC_FETCH_MODE']) && $server['HTTP_SEC_FETCH_MODE'] !== 'navigate') {
-		return '';
-	}
-
-	if (isset($server['HTTP_SEC_FETCH_DEST']) && $server['HTTP_SEC_FETCH_DEST'] !== 'document') {
-		return '';
-	}
-
-	if (!isset($server['HTTP_ACCEPT']) || stripos((string) $server['HTTP_ACCEPT'], 'text/html') === false) {
-		return '';
-	}
-
-	$script = isset($server['SCRIPT_NAME']) ? (string) $server['SCRIPT_NAME'] : '';
-
-	if (!preg_match('#^(/[A-Za-z0-9_.~-]+)+\.php$#D', $script)) {
-		return '';
-	}
-
-	return $script;
-}
-
-/**
- * Redirect a refused browser GET of a POST-only action to the bare script.
- *
- * Returns without output when the refusal should stand; otherwise sends a 303
- * to the script path and exits, so the POST-only action is never run.
- *
- * @return void No value is returned.
- */
-function csrf_redirect_refused_get() {
-	$target = csrf_refused_get_redirect_target($_SERVER, $_GET);
-
-	if ($target === '' || headers_sent()) {
-		return;
-	}
-
-	header('Location: ' . $target, true, 303);
 	exit;
 }
 
