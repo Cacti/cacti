@@ -105,3 +105,13 @@ it('applies a global grant to the cacti database', function () {
 
 	expect(db_has_permissions('INSERT', false, true, $conn))->toBeTrue();
 });
+
+it('keeps the cacti privileges when ALL is granted on another database', function () {
+	$conn = grants_connection([
+		'GRANT ALL PRIVILEGES ON `mysql`.* TO `cactiuser`@`localhost`',
+		'GRANT SELECT ON `cacti`.* TO `cactiuser`@`localhost`',
+	]);
+
+	expect(db_has_permissions('SELECT', false, true, $conn))->toBeTrue()
+		->and(db_has_permissions('INSERT', false, true, $conn))->toBeFalse();
+});

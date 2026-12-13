@@ -3276,7 +3276,8 @@ function db_get_permissions(bool $include_unknown = false, bool $log = false, mi
 
 									if ($db_grant_perm == 'ALL' ||
 										$db_grant_perm == 'ALL PRIVILEGES') {
-										$perms = db_create_permissions_array($db_name, true);
+										// Keep the entries already collected for the other databases
+										$perms[$db_name] = db_create_permissions_array($db_name, true)[$db_name];
 
 										break 3;
 									}
