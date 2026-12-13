@@ -39,3 +39,14 @@ test('a successful login clears the failed login count', function () {
 		->and(local_login_probe('wrong', array('failed_attempts' => 2))['queries'])->toBe(array('auth_process_lockout'))
 		->and(local_login_probe('Passw0rd!')['queries'])->toBe(array());
 });
+
+test('a password below forced complexity completes the login with a forced change', function () {
+	$result = local_login_probe('Passw0rd!', array(), array('secpass_forceold' => 'on', 'secpass_minlen' => '12'));
+
+	expect($result['user']['id'])->toBe(7)
+		->and($result['location'])->toBe('')
+		->and($result['messages'])->toBe(array(array('forced_password', 2)))
+		->and($result['queries'])->toBe(array(
+			array("UPDATE user_auth SET must_change_password = 'on' WHERE username = ? AND realm = 0 AND enabled = 'on'", array('probe')),
+		));
+});

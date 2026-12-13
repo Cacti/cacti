@@ -4707,11 +4707,8 @@ function secpass_login_process($username) {
 				AND enabled = 'on'",
 				array($username));
 
-			$error_msg = __('Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now.');
-
-			raise_message('forced_password', $error_msg, MESSAGE_LEVEL_INFO);
-			header('Location: auth_changepassword.php?header=false');
-			exit;
+			/* the login completes and the forced change sends the user to the change password form */
+			raise_message('forced_password', __('Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now.'), MESSAGE_LEVEL_WARN);
 		}
 	}
 
