@@ -2720,19 +2720,36 @@ function cactiPreparePostRequest(href, postData) {
 	if (typeof postData === 'string') {
 		postData = postData.replace(/(^|&)__csrf_magic=[^&]*/g, '').replace(/^&|&$/g, '');
 		postData = '__csrf_magic=' + encodeURIComponent(csrfMagicToken) + (postData === '' ? '' : '&' + postData);
+	} else if (Array.isArray(postData)) {
+		postData = [{name: '__csrf_magic', value: csrfMagicToken}].concat(postData.filter(function(field) {
+			return !field || field.name !== '__csrf_magic';
+		}));
 	} else {
 		postData = $.extend({__csrf_magic: csrfMagicToken}, postData || {});
 		postData.__csrf_magic = csrfMagicToken;
 	}
 
-	return cactiMovePostActionToBody(target.pathname + target.search, postData);
+	target.hash = '';
+
+	return cactiMovePostActionToBody(cactiSameOriginPath(target), postData);
+}
+
+/** cactiSameOriginPath - The path, query and fragment of a same-origin URL object,
+ *  as a URL that still resolves to that origin. A path beginning with // would be
+ *  read as a protocol-relative URL naming another host, so it keeps the origin. */
+function cactiSameOriginPath(target) {
+	var path = target.pathname + target.search + target.hash;
+
+	return path.indexOf('//') === 0 ? target.origin + path : path;
 }
 
 /** cactiMovePostActionToBody - Move the action named in a same-origin POST URL into
  *  the body. The query string of a POST stays in REQUEST_URI, so a redirect that
  *  replays the request, such as a CSRF timeout, would send a POST-only action as a
- *  GET that is answered with an empty 405. An action already in the body wins.
- *  Data that is not a urlencoded string or a plain object is left alone. */
+ *  GET that is answered with an empty 405. An action already in the body wins;
+ *  otherwise the last action in the URL is moved, the one PHP dispatches. Data
+ *  that is not a urlencoded string, a plain object or a serializeArray() list of
+ *  name/value pairs is left alone. */
 function cactiMovePostActionToBody(href, data) {
 	var target = new URL(href, window.location.href);
 
@@ -2740,13 +2757,22 @@ function cactiMovePostActionToBody(href, data) {
 		return {url: href, data: data};
 	}
 
-	var action = target.searchParams.get('action');
+	var actions = target.searchParams.getAll('action');
+	var action  = actions[actions.length - 1];
 
 	if (data === undefined || data === null || data === '') {
 		data = 'action=' + encodeURIComponent(action);
 	} else if (typeof data === 'string') {
 		if (!new URLSearchParams(data).has('action')) {
 			data = 'action=' + encodeURIComponent(action) + '&' + data;
+		}
+	} else if (Array.isArray(data)) {
+		var hasAction = data.some(function(field) {
+			return field && field.name === 'action';
+		});
+
+		if (!hasAction) {
+			data = [{name: 'action', value: action}].concat(data);
 		}
 	} else if ($.isPlainObject(data)) {
 		if (!Object.prototype.hasOwnProperty.call(data, 'action')) {
@@ -2759,7 +2785,7 @@ function cactiMovePostActionToBody(href, data) {
 	target.searchParams.delete('action');
 
 	return {
-		url: target.pathname + target.search + target.hash,
+		url: cactiSameOriginPath(target),
 		data: data
 	};
 }
@@ -2777,7 +2803,7 @@ function cactiPreparePostRequestFromUrl(href) {
 		}
 	});
 
-	return cactiPreparePostRequest(target.pathname, $.param(fields));
+	return cactiPreparePostRequest(target.origin + target.pathname, $.param(fields));
 }
 
 function submitPageUsingPost(href) {
@@ -3362,17 +3388,27 @@ function cactiLoadRefusedGet(xhr, href) {
 		return false;
 	}
 
-	var current = new URL(window.location.href);
+	var current = new URL(cleanHeader(window.location.href));
+	var bare    = new URL(target.href);
+
+	bare.search = '';
+	bare.hash   = '';
 
 	$.ajaxQ.abortAll();
 
-	if (current.pathname + current.search == target.pathname + target.search) {
-		window.location.replace(target.pathname);
+	if (cactiComparableLocation(current) == cactiComparableLocation(target)) {
+		window.location.replace(cactiSameOriginPath(bare));
 	} else {
-		window.location.assign(target.pathname);
+		window.location.assign(cactiSameOriginPath(bare));
 	}
 
 	return true;
+}
+
+/** cactiComparableLocation - The path and re-serialized query of a URL object, so
+ *  URLs that differ only in empty delimiters left by cleanHeader() compare equal. */
+function cactiComparableLocation(target) {
+	return target.pathname + '?' + new URLSearchParams(target.search).toString();
 }
 
 function getPresentHTTPErrorOrRedirect(data, url) {

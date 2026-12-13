@@ -39,7 +39,7 @@ const context = {
 	},
 };
 
-vm.runInNewContext(['cactiPreparePostRequest', 'cactiPreparePostRequestFromUrl', 'cactiMovePostActionToBody'].map((name) => extractFunction(source, name)).join('\n'), context);
+vm.runInNewContext(['cactiPreparePostRequest', 'cactiPreparePostRequestFromUrl', 'cactiMovePostActionToBody', 'cactiSameOriginPath'].map((name) => extractFunction(source, name)).join('\n'), context);
 
 test('state-changing URL fields move into a same-origin POST body with the trusted token', () => {
 	const request = context.cactiPreparePostRequestFromUrl('/cacti/cdef.php?action=item_remove&id=7&__csrf_magic=attacker');
@@ -156,6 +156,7 @@ function postActionHarness() {
 		'cactiPreparePostRequest',
 		'cactiPreparePostRequestFromUrl',
 		'cactiMovePostActionToBody',
+		'cactiSameOriginPath',
 		'appendHeaderSuppression',
 		'loadPageUsingPostAction',
 		'cactiShowPostActionLocation',
@@ -304,6 +305,36 @@ test('an action already in the body wins over the one in the URL', () => {
 	assert.equal(new URLSearchParams(moved.data).getAll('action').join(), 'save');
 });
 
+test('a repeated action moves the last one, the action PHP dispatches', () => {
+	const moved = context.cactiMovePostActionToBody('/cacti/host.php?action=reindex&action=query_reload&host_id=9', '');
+
+	assert.equal(moved.url, '/cacti/host.php?host_id=9');
+	assert.equal(new URLSearchParams(moved.data).getAll('action').join(), 'query_reload');
+});
+
+test('a serializeArray() body gets the action unless it already names one', () => {
+	const added = context.cactiMovePostActionToBody('/cacti/host.php?action=query_reload&host_id=9', [{name: 'id', value: '3'}]);
+	const kept  = context.cactiMovePostActionToBody('/cacti/host.php?action=edit', [{name: 'action', value: 'save'}]);
+	const token = context.cactiPreparePostRequest('/cacti/host.php?action=save', [{name: '__csrf_magic', value: 'attacker'}, {name: 'id', value: '3'}]);
+
+	assert.equal(added.url, '/cacti/host.php?host_id=9');
+	assert.deepEqual(Array.from(added.data, ({name, value}) => `${name}=${value}`), ['action=query_reload', 'id=3']);
+	assert.equal(kept.url, '/cacti/host.php');
+	assert.deepEqual(Array.from(kept.data, ({name, value}) => `${name}=${value}`), ['action=save']);
+	assert.equal(token.url, '/cacti/host.php');
+	assert.deepEqual(Array.from(token.data, ({name, value}) => `${name}=${value}`), ['action=save', '__csrf_magic=trusted-token', 'id=3']);
+});
+
+test('a same-origin path beginning with // keeps the origin instead of naming another host', () => {
+	const href  = 'https://cacti.example//other.example/cacti/host.php?action=query_reload&host_id=9';
+	const moved = context.cactiMovePostActionToBody(href, '');
+	const built = context.cactiPreparePostRequestFromUrl(href);
+
+	assert.equal(moved.url, 'https://cacti.example//other.example/cacti/host.php?host_id=9');
+	assert.equal(new URL(built.url, 'https://cacti.example/cacti/').origin, 'https://cacti.example');
+	assert.equal(new URLSearchParams(built.data).get('action'), 'query_reload');
+});
+
 test('a URL without an action, on another origin, or with opaque data is left alone', () => {
 	const formData = new (class FormDataLike { append() {} })();
 
@@ -330,7 +361,7 @@ function prefilterHarness() {
 		},
 	};
 
-	vm.runInNewContext(`${extractFunction(source, 'cactiMovePostActionToBody')}\n${body}`, ctx);
+	vm.runInNewContext(`${extractFunction(source, 'cactiMovePostActionToBody')}\n${extractFunction(source, 'cactiSameOriginPath')}\n${body}`, ctx);
 
 	return ctx.prefilter;
 }
@@ -355,6 +386,7 @@ function refusedGetHarness(current) {
 	const calls = {assign: [], replace: [], aborted: 0, dialogs: 0};
 	const ctx = {
 		URL,
+		URLSearchParams,
 		window: {location: {
 			href: current,
 			origin: 'https://cacti.example',
@@ -365,7 +397,7 @@ function refusedGetHarness(current) {
 	};
 	ctx.$.ajaxQ = {abortAll: () => { calls.aborted++; }};
 
-	vm.runInNewContext(['cleanHeader', 'stripHeaderSuppression', 'cactiLoadRefusedGet', 'getPresentHTTPErrorOrRedirect'].map((name) => extractFunction(source, name)).join('\n'), ctx);
+	vm.runInNewContext(['cleanHeader', 'stripHeaderSuppression', 'cactiLoadRefusedGet', 'cactiComparableLocation', 'cactiSameOriginPath', 'getPresentHTTPErrorOrRedirect'].map((name) => extractFunction(source, name)).join('\n'), ctx);
 
 	return {calls, ctx};
 }
@@ -390,6 +422,23 @@ test('a refused history entry is replaced, so Back does not return to it', () =>
 
 	assert.deepEqual(h.calls.replace, ['/cacti/tree.php']);
 	assert.deepEqual(h.calls.assign, []);
+});
+
+test('a refused tab load is replaced even though cleanHeader() leaves an empty delimiter', () => {
+	const h = refusedGetHarness('https://cacti.example/cacti/host.php?action=reindex&host_id=1');
+
+	h.ctx.getPresentHTTPErrorOrRedirect(refusal(405, 'POST'), 'host.php?action=reindex&host_id=1&headercontent=true');
+
+	assert.deepEqual(h.calls.replace, ['/cacti/host.php']);
+	assert.deepEqual(h.calls.assign, []);
+});
+
+test('a refused path beginning with // stays on this origin', () => {
+	const h = refusedGetHarness('https://cacti.example/cacti/host.php');
+
+	h.ctx.getPresentHTTPErrorOrRedirect(refusal(405, 'POST'), 'https://cacti.example//other.example/cacti/host.php?action=query_reload');
+
+	assert.deepEqual(h.calls.assign, ['https://cacti.example//other.example/cacti/host.php']);
 });
 
 test('other failures and the bare script keep the error handling', () => {

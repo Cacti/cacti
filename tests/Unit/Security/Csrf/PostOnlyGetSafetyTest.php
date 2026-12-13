@@ -82,21 +82,25 @@ namespace {
 			$lines = explode("\n", $src);
 			$count = count($lines);
 
+			/* dispatchers are written both indented inside switch and flush with it */
 			for ($i = 0; $i < $count; $i++) {
-				if (!preg_match("/^ {4}case\s+'([\w-]+)'\s*:/", $lines[$i], $match)) {
+				if (!preg_match("/^( {4}|)case\s+'([\w-]+)'\s*:/", $lines[$i], $match)) {
 					continue;
 				}
 
-				$labels = array($match[1]);
+				$indent = $match[1];
+				$labels = array($match[2]);
+				$label  = '/^' . $indent . "case\s+'([\w-]+)'\s*:/";
+				$end    = '/^(' . $indent . '(case\s|default\s*:)|\})/';
 
-				while ($i + 1 < $count && preg_match("/^ {4}case\s+'([\w-]+)'\s*:/", $lines[$i + 1], $match)) {
+				while ($i + 1 < $count && preg_match($label, $lines[$i + 1], $match)) {
 					$labels[] = $match[1];
 					$i++;
 				}
 
 				$block = '';
 
-				for ($j = $i + 1; $j < $count && !preg_match('/^( {4}(case\s|default\s*:)|\})/', $lines[$j]); $j++) {
+				for ($j = $i + 1; $j < $count && !preg_match($end, $lines[$j]); $j++) {
 					$block .= $lines[$j] . "\n";
 				}
 
@@ -155,11 +159,73 @@ namespace {
 		return $files;
 	}
 
+	/**
+	 * The GET requests a source makes to a POST-only action: links, explicit GET
+	 * loaders, including calls whose URL is on a later line, and page loads. A
+	 * placeholder href='#' or a data-url read by a POST handler is not a GET, but a
+	 * GET loader in the same anchor's handler still is.
+	 *
+	 * @return array<int, string> "line script?action=name" for each offence.
+	 */
+	function post_only_get_offences($src) {
+		$regions  = array();
+		$offences = array();
+
+		if (preg_match_all('/(?<![\w.$])(?:loadPage|loadPageNoHeader|loadTopTab|loadUrl|\$\.get|\$\.getJSON)\s*\(/', $src, $calls, PREG_OFFSET_CAPTURE)) {
+			foreach ($calls[0] as $call) {
+				$start = $call[1];
+				$depth = 0;
+				$end   = min(strlen($src), $start + 4000);
+
+				for ($k = $start + strlen($call[0]) - 1; $k < $end; $k++) {
+					if ($src[$k] === '(') {
+						$depth++;
+					} elseif ($src[$k] === ')' && --$depth === 0) {
+						$end = $k + 1;
+
+						break;
+					}
+				}
+
+				$regions[] = array($start, substr($src, $start, $end - $start));
+			}
+		}
+
+		if (preg_match_all('/(?:document|window)\.location(?:\.href)?\s*=(?!=)[^;\n]*/', $src, $loads, PREG_OFFSET_CAPTURE)) {
+			foreach ($loads[0] as $load) {
+				$regions[] = array($load[1], $load[0]);
+			}
+		}
+
+		if (preg_match_all('/href=(?!\\\\?[\'"]#\\\\?[\'"])[^\n]*/', $src, $links, PREG_OFFSET_CAPTURE)) {
+			foreach ($links[0] as $link) {
+				$value = preg_split('/\s[\w-]+=\\\\?[\'"]/', $link[0], 2)[0];
+
+				$regions[] = array($link[1], $value);
+			}
+		}
+
+		foreach ($regions as $region) {
+			if (preg_match_all('/([\w]+\.php)\?[^\'"\s]*?\baction=([\w-]+)/', $region[1], $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+				foreach ($matches as $match) {
+					if (post_only_action_is_refused($match[1][0], $match[2][0])) {
+						$line = substr_count($src, "\n", 0, $region[0] + $match[0][1]) + 1;
+
+						$offences[$line . ' ' . $match[1][0] . '?action=' . $match[2][0]] = true;
+					}
+				}
+			}
+		}
+
+		return array_keys($offences);
+	}
+
 	test('the POST-only map is read from the guards', function () {
 		$map = post_only_actions();
 
 		expect($map['host.php'] ?? array())->toContain('reindex', 'query_reload', 'save')
 			->and($map['tree.php'] ?? array())->toContain('lock')
+			->and($map['graph_view.php'] ?? array())->toContain('ajax_reports')
 			->and($map['host.php'])->not->toContain('edit')
 			->and($map['*'])->toContain('save', 'item_remove');
 	});
@@ -185,26 +251,25 @@ namespace {
 		$offences = array();
 
 		foreach (post_only_source_files() as $file) {
-			foreach (explode("\n", file_get_contents($root . '/' . $file)) as $number => $line) {
-				if (strpos($line, 'href=\'#\'') !== false || strpos($line, 'href="#"') !== false) {
-					continue;
-				}
-
-				if (!preg_match('/href=|\$\.get\(|loadPage\(|loadPageNoHeader\(|document\.location\s*=/', $line)) {
-					continue;
-				}
-
-				if (preg_match_all('/([\w]+\.php)\?[^\'"\s]*?\baction=([\w-]+)/', $line, $matches, PREG_SET_ORDER)) {
-					foreach ($matches as $match) {
-						if (post_only_action_is_refused($match[1], $match[2])) {
-							$offences[] = $file . ':' . ($number + 1) . ' ' . $match[1] . '?action=' . $match[2];
-						}
-					}
-				}
+			foreach (post_only_get_offences(file_get_contents($root . '/' . $file)) as $offence) {
+				$offences[] = $file . ':' . $offence;
 			}
 		}
 
 		expect($offences)->toBe(array());
+	});
+
+	test('the GET scanner sees loaders behind a placeholder href and on later lines', function () {
+		expect(post_only_get_offences("<a href='#' onclick=\"loadPage('host.php?action=reindex&host_id=1')\">"))
+			->toBe(array('1 host.php?action=reindex'))
+			->and(post_only_get_offences("loadPageNoHeader(\n\turlPath + 'host.php?action=query_reload&host_id=1'\n);"))
+			->toBe(array('2 host.php?action=query_reload'))
+			->and(post_only_get_offences("<a href='host.php?action=reindex&host_id=1'>"))
+			->toBe(array('1 host.php?action=reindex'))
+			->and(post_only_get_offences("<a class='cactiPostAction' href='#' data-url='host.php?action=reindex&host_id=1'>"))
+			->toBe(array())
+			->and(post_only_get_offences("<a href='host.php?action=edit&id=1' data-url='host.php?action=reindex&host_id=1'>"))
+			->toBe(array());
 	});
 
 	test('a CSRF timeout replays a POST without its action', function () {
