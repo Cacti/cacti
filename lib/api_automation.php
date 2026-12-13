@@ -24,6 +24,9 @@
 
 use Symfony\Component\Validator\Constraints as Assert;
 
+/* automation_primeIPAddressTable() filters the ignore list with the CIDR helpers. */
+require_once __DIR__ . '/ip.php';
+
 /**
  * Creates a filter for tree devices.
  *
