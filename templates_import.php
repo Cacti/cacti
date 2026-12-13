@@ -161,7 +161,7 @@ function form_save() {
 				}
 			}
 
-			raise_message_javascript(__('Error in Template'), __('The Template XML file "%s" validation failed', $_FILES['import_file']['name']), __('See the cacti.log for more information, and review the XML file for proper syntax.  The error details are shown below.<br><br><b>Errors:</b><br>%s', $message_text));
+			raise_message_javascript(__('Error in Template'), __('The Template XML file "%s" validation failed', html_escape(basename($_FILES['import_file']['name']))), __('See the cacti.log for more information, and review the XML file for proper syntax.  The error details are shown below.<br><br><b>Errors:</b><br>%s', $message_text));
 		}
 	}
 }

@@ -128,3 +128,13 @@ test('an import of an upload that failed is reported as failed', function (int $
 	'no file'      => array(UPLOAD_ERR_NO_FILE, 'No file was uploaded.'),
 	'partial file' => array(UPLOAD_ERR_PARTIAL, 'The file upload failed with error code 3.'),
 ));
+
+test('the validation error shows the uploaded file name as text', function () {
+	$verdict = template_import_upload('<cacti>', UPLOAD_ERR_OK, 'true', 'x/<img src=x onerror=alert(1)>.xml');
+
+	$message = template_import_message($verdict);
+
+	expect($verdict['error'])->toBeNull()
+		->and($message[1])->toBe('The Template XML file "&lt;img src=x onerror=alert(1)&gt;.xml" validation failed')
+		->and($message[1])->not->toContain('<img');
+});
