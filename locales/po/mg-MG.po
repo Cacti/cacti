@@ -12052,7 +12052,9 @@ msgid "Objects"
 msgstr "Zavatra"
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+#, fuzzy
+#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr "Ny loko manga amin'ny soratra dia manondro fa hampiharina amin'ireo zavatra resahina ny fitsipika. Tsy hiharan'ny fitsipika ireo zavatra hafa."
 
 #: lib/api_automation.php

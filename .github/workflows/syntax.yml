@@ -140,6 +140,10 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit-permission-display.xml --colors=never
 
+    - name: Run change password return contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Security/Auth/ChangePasswordReturnTest.php --colors=never
+
     - name: Run spike-removal regression tests
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/Ui/Spikekill/ --colors=never
@@ -152,6 +156,10 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/DataCollection/Snmp/SnmpWalkEmptyOidTest.php Unit/DataCollection/Snmp/SnmpFormatAgentTest.php --colors=never
 
+    - name: Run name reapplication selector and link target contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Cli/ReapplyDataSourceNamesWhereTest.php Unit/Core/Cli/RemoveGraphsArgumentGuardTest.php Unit/Security/Xss/FilterValueHrefTest.php --colors=never
+
     - name: Run network actions, locked sign-in, report redirect, device delete and export regressions
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Regression/ --colors=never
@@ -159,6 +167,10 @@ jobs:
     - name: Run CSV export hardening contracts
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/CsvSecurityHardeningTest.php Unit/CsvExportContractTest.php Unit/ChangeDeviceCsvParserTest.php integration/CsvRoundTripApplicationTest.php mutation/CsvExportContractMutationTest.php mutation/CsvSecurityHardeningMutationTest.php --colors=never
+
+    - name: Run HTTPS detection contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/CactiIsHttpsTest.php --colors=never
 
   javascript-contracts:
     name: JavaScript contracts
@@ -431,6 +443,18 @@ jobs:
         cd ${{ github.workspace }}
         sudo php cli/install_cacti.php --accept-eula --install --force
 
+    - name: Check security headers and cookie flags over HTTP
+      run: |
+        set -euo pipefail
+        # include/global.php exits 0 when it cannot reach the database,
+        # so require the summary line as well as a zero exit.
+        # The CLI install above ran as root; the fixture runs as the runner
+        # user and needs to write the Cacti log.
+        sudo touch log/cacti.log
+        sudo chmod a+rw log/cacti.log
+        bash tests/tools/check_security_headers.sh | tee "$RUNNER_TEMP/security-headers.log"
+        grep -qx 'ALL PASS' "$RUNNER_TEMP/security-headers.log"
+
     - name: Audit the Installation Schema
       run: |
         cd ${{ github.workspace }}
@@ -442,6 +466,14 @@ jobs:
         plugins='--plugin=thold --plugin=intropage --plugin=mactrack --plugin=audit --plugin=flowview --plugin=syslog'
         plugins="$plugins --plugin=monitor"
         sudo php cli/plugin_manage.php $plugins --install --enable --allperms
+
+    - name: Check output escaping against the installed schema
+      run: |
+        set -euo pipefail
+        # include/global.php exits 0 when it cannot reach the database,
+        # so require the summary line as well as a zero exit.
+        sudo php tests/integration/HardeningOutputEscapingIntegrationTest.php | tee "$RUNNER_TEMP/output-escaping.log"
+        grep -qx 'ALL PASS' "$RUNNER_TEMP/output-escaping.log"
 
     - name: Add Device for Moc Test, Check CLI scripts for Errors
       run: |
