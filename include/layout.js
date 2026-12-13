@@ -202,6 +202,21 @@ function getTimestampFromDate(dateStamp) {
 	return '';
 }
 
+/** getGraphFilterTimestamp - Return the start or end of the graph date filter.
+ *  The filter shows server time, so the epoch the server printed with the page
+ *  is used when it has one. Reading the text in the browser moves the range by
+ *  the difference between the browser and server time zones.
+ *  @param serverEpoch - the page's graph_start or graph_end
+ *  @param dateStamp - the text of the matching date filter
+ *  @returns - the Unix timestamp */
+function getGraphFilterTimestamp(serverEpoch, dateStamp) {
+	if (serverEpoch > 0) {
+		return Number(serverEpoch);
+	}
+
+	return getTimestampFromDate(dateStamp);
+}
+
 /** base64_encode - Simple function to base64 encode a utf-8 string */
 function base64_encode(string) {
 	return btoa(unescape(encodeURIComponent(string)));
@@ -3297,13 +3312,29 @@ function getPresentHTTPErrorOrRedirect(data, url) {
 				var errorText = dataText;
 			}
 
-			var returnStr = '<div id="httperror" style="display:none">' +
-				'<h4>' + errorOnPage + '</h4><hr>' +
-				'<div style="padding-bottom: 5px;"><div style="display:table-cell;width:75px"><b>' + errorNumberPrefix + '</b></div> ' +
-				'<div style="display:table-cell"> ' + errorStr + ' ' + errorSub + '</div></div>' +
-				'<div><div style="display:table-cell;width:75px"><b>'  + errorReasonPrefix + '</b></div> ' +
-				'<div style="display:table-cell"> ' + errorText + '</div></div>' +
-				'</div></div>';
+			// The status and body come from an error page, which is HTML. Read
+			// them as text through an inert DOMParser document, which runs no
+			// scripts and loads nothing, so tags show as their text.
+			var errorParser = new DOMParser();
+			errorSub  = errorParser.parseFromString(String(errorSub), 'text/html').body.textContent;
+			errorText = errorParser.parseFromString(String(errorText), 'text/html').body.textContent;
+
+			// Build the dialog as nodes. The labels are trusted, already-escaped
+			// i18n strings, so they are rendered as HTML; the error number,
+			// status and body go in as text nodes.
+			var errorDiv = $('<div>', { id: 'httperror', style: 'display:none' });
+			$('<h4>').html(errorOnPage).appendTo(errorDiv);
+			errorDiv.append('<hr>');
+
+			var numberRow = $('<div>', { style: 'padding-bottom: 5px;' });
+			$('<div>', { style: 'display:table-cell;width:75px' }).append($('<b>').html(errorNumberPrefix)).appendTo(numberRow);
+			$('<div>', { style: 'display:table-cell' }).text(' ' + errorStr + ' ' + errorSub).appendTo(numberRow);
+			errorDiv.append(numberRow);
+
+			var reasonRow = $('<div>');
+			$('<div>', { style: 'display:table-cell;width:75px' }).append($('<b>').html(errorReasonPrefix)).appendTo(reasonRow);
+			$('<div>', { style: 'display:table-cell' }).text(' ' + errorText).appendTo(reasonRow);
+			errorDiv.append(reasonRow);
 
 			var messageWidth = $(window).width();
 			if (messageWidth > 400) {
@@ -3313,7 +3344,7 @@ function getPresentHTTPErrorOrRedirect(data, url) {
 			}
 
 			$('#httperror').remove();
-			$('body').append(returnStr);
+			$('body').append(errorDiv);
 			$('#httperror').dialog({
 				resizable: false,
 				height: 'auto',
@@ -4880,8 +4911,8 @@ function initializeGraphs(disable_cache) {
 	});
 
 	// Get these outside of the each to reduce calls
-	var timestampDate1 = getTimestampFromDate($('#date1').val());
-	var timestampDate2 = getTimestampFromDate($('#date2').val());
+	var timestampDate1 = getGraphFilterTimestamp(window.graph_start, $('#date1').val());
+	var timestampDate2 = getGraphFilterTimestamp(window.graph_end, $('#date2').val());
 
 	$('a[id$="_csv"]').each(function() {
 		var graph_id=$(this).attr('id').replace('graph_','').replace('_csv','');
@@ -5047,8 +5078,8 @@ function initializeGraphs(disable_cache) {
 				'&header=false' +
 				'&rra_id=0'     +
 				'&local_graph_id=' + graph_id +
-				'&graph_start='    + getTimestampFromDate($('#date1').val()) +
-				'&graph_end='      + getTimestampFromDate($('#date2').val());
+				'&graph_start='    + getGraphFilterTimestamp(window.graph_start, $('#date1').val()) +
+				'&graph_end='      + getGraphFilterTimestamp(window.graph_end, $('#date2').val());
 
 			$.ajaxQ.abortAll();
 			$.get(url)

@@ -1144,6 +1144,16 @@ function data_query_remove($id) {
 				FROM snmp_query_graph_rrd
 				WHERE snmp_query_graph_id = ?',
 				array($item['id']));
+
+			db_execute_prepared('DELETE
+				FROM snmp_query_graph_rrd_sv
+				WHERE snmp_query_graph_id = ?',
+				array($item['id']));
+
+			db_execute_prepared('DELETE
+				FROM snmp_query_graph_sv
+				WHERE snmp_query_graph_id = ?',
+				array($item['id']));
 		}
 	}
 

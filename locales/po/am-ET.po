@@ -12052,7 +12052,9 @@ msgid "Objects"
 msgstr "ነገሮች"
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+#, fuzzy
+#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr "ሰማያዊ የፊደል ቀለም ደንቡ በተጠቀሱት ነገሮች ላይ እንደሚተገበር ያመለክታል። ሌሎች ነገሮች ለደንቡ ተገዢ አይሆኑም."
 
 #: lib/api_automation.php
