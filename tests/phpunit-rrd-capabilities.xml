@@ -15,6 +15,7 @@
             <file>Unit/Core/ManagementSaveTest.php</file>
             <file>Unit/Core/StreamDeviceSupportTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
+            <file>Unit/Ui/Utility/TimespanCustomDatesTest.php</file>
             <file>Unit/Core/DateTimeFormatTest.php</file>
             <file>Unit/Core/AutomationSnmpCredentialsTest.php</file>
             <file>Unit/Ui/Utility/RequestFilterNormalizeTest.php</file>

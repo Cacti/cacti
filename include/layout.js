@@ -214,14 +214,16 @@ function basename(path, suffix) {
 /** getTimestampFromDate - Simple function to convert a MySQL Date
  * to a timestamp */
 function getTimestampFromDate(dateStamp) {
-	if (typeof dateStamp != 'undefined') {
+	if (typeof dateStamp == 'string' && dateStamp.indexOf(' ') > 0) {
 		var dateParts = dateStamp.split(' ');
 		var timeParts = dateParts[1].split(':');
 
 		dateParts = dateParts[0].split('-');
 		var date = new Date(dateParts[0], parseInt(dateParts[1], 10) - 1, dateParts[2], timeParts[0], timeParts[1]);
 
-		return date.getTime() / 1000;
+		if (!isNaN(date.getTime())) {
+			return date.getTime() / 1000;
+		}
 	}
 	return '';
 }
