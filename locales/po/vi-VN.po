@@ -2595,8 +2595,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Nhấp vào 'Tiếp tục' để xóa Màu mẫu Màu sau."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Tên màu:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Mẫu màu"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4526,7 +4528,7 @@ msgstr "Tải xuống"
 msgid "Change Graph Template"
 msgstr "Thay đổi mẫu biểu đồ"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Tạo đồ thị tổng hợp"
 
@@ -7719,8 +7721,9 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Tự động phát hiện / Đặt vào chỉ mục lại đầu tiên"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
 msgstr "%d lần lặp"
 
 #: include/global_form.php
@@ -17226,7 +17229,9 @@ msgid "Template Type"
 msgstr "Loại mẫu"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Thay đổi/Khác biệt"
 
 #: package_import.php templates_import.php
@@ -18228,6 +18233,30 @@ msgstr[0] "Bản sao"
 #: sites.php
 msgid "Site not found."
 msgstr "Không tìm thấy địa điểm."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Không tìm thấy địa điểm."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Không tìm thấy quy tắc cây"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Đồ thị tổng hợp không tồn tại"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Số lượng Biểu đồ và Biểu đồ tổng hợp đang sử dụng Nguồn dữ liệu."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20280,6 +20309,13 @@ msgstr "Tổng số loại"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Phương thức nhập dữ liệu được sử dụng để thu thập dữ liệu cho các nguồn dữ liệu được liên kết với truy vấn dữ liệu này."
+
+#~ msgid "Color Name:"
+#~ msgstr "Tên màu:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d lần lặp"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Chi tiết đồ thị, thu phóng và gỡ lỗi tiện ích"
