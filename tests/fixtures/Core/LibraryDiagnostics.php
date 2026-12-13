@@ -80,7 +80,6 @@ function library_dispatch(): void {
 		foreach ([
 			['missing', [], '', 403, []],
 			['go', ['method' => 'PATCH', 'callback' => $callback], '', 403, []],
-			['go', ['method' => 'POST', 'object_acl' => $acl, 'callback' => $callback], '', 405, []],
 			['go', ['realm' => 987654, 'object_acl' => $acl, 'callback' => $callback], '', 403, []],
 			['go', ['object_acl' => 'not_a_callable', 'callback' => $callback], '', 403, []],
 			['go', ['object_acl' => static fn (): bool => false, 'callback' => $callback], '', 403, []],
@@ -88,6 +87,8 @@ function library_dispatch(): void {
 			['go', ['method' => 'GET', 'object_acl' => $acl, 'callback' => $callback], '', 200, ['acl', 'callback']],
 			['bad/name', ['callback' => $callback], 'go', 200, ['callback']],
 			['', ['callback' => $callback], 'go', 200, ['callback']],
+			// PHP 8.5 refuses to change the status after header('HTTP/...'), so the method guard runs last.
+			['go', ['method' => 'POST', 'object_acl' => $acl, 'callback' => $callback], '', 405, []],
 		] as [$action, $entry, $default, $expected, $calls]) {
 			$events                    = [];
 			$_SERVER['REQUEST_METHOD'] = 'GET';
@@ -100,6 +101,8 @@ function library_dispatch(): void {
 		}
 	} finally {
 		[$_CACTI_REQUEST, $_REQUEST, $_GET, $_POST, $_SERVER] = $saved;
-		http_response_code($status ?: 200);
+		if (http_response_code() !== 405) {
+			http_response_code($status ?: 200);
+		}
 	}
 }
