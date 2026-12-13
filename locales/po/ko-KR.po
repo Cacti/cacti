@@ -16012,6 +16012,11 @@ msgstr "XML 파일을 쓰는 동안 오류가 발생했습니다 : %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "오류 : RRD 파일 %s을 (를) 쓸 수 없습니다"
 
