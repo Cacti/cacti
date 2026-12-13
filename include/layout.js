@@ -992,7 +992,13 @@ function applySkin() {
 		return dfd;
 	});
 
-	keepWindowSize();
+	// applySkin() runs on every ajax page load, so bind the resize handler once
+	if (keepWindowSize.bound !== true) {
+		keepWindowSize.bound = true;
+		keepWindowSize();
+	} else {
+		$(window).trigger('resize');
+	}
 
 	displayMessages();
 
