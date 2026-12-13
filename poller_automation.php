@@ -296,7 +296,12 @@ if (!$master && $thread == 0) {
 
 	registerTask($network_id, getmypid(), $poller_id, 'tmaster');
 
-	cacti_log(automation_get_pid() . " Network Discover is now running for Subnet Range '$network_id'", true, 'AUTOM8');
+	$subnet_range = db_fetch_cell_prepared('SELECT subnet_range
+		FROM automation_networks
+		WHERE id = ?',
+		array($network_id));
+
+	cacti_log(automation_get_pid() . " Network Discover is now running for Subnet Range '$subnet_range'", true, 'AUTOM8');
 
 	$preexisting_devices = getNetworkDevices($network_id);
 
@@ -762,6 +767,12 @@ function discoverDevices($network_id, $thread) {
 								$host_id = automation_add_device($device);
 
 								if (!empty($host_id)) {
+									/* every graph of a device added just now was created by this run */
+									$count_graph += (int) db_fetch_cell_prepared('SELECT COUNT(*)
+										FROM graph_local
+										WHERE host_id = ?',
+										array($host_id));
+
 									if (isset($device['snmp_sysDescr']) && $device['snmp_sysDescr'] != '') {
 										db_execute_prepared('UPDATE host
 											SET snmp_sysDescr = ?

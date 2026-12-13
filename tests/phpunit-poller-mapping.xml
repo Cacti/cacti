@@ -11,6 +11,8 @@
             <file>Unit/DataCollection/DataQuery/WindowsQueryPathTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
+            <file>Unit/Core/DateTimeFormatTest.php</file>
+            <file>Unit/Core/AutomationSnmpCredentialsTest.php</file>
             <file>Unit/Ui/Utility/RequestFilterNormalizeTest.php</file>
             <file>Unit/Core/Rrd/RrdCreateItemsTest.php</file>
             <file>Unit/DataCollection/DataQuery/DataQueryFieldLengthTest.php</file>

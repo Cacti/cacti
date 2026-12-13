@@ -3904,6 +3904,12 @@ function automation_valid_snmp_device(&$device) {
 	$device['snmp_status'] = HOST_DOWN;
 	$device['ping_status'] = 0;
 
+	/* the options tried are only kept when one of them answers */
+	$credential_fields = array('snmp_id', 'snmp_version', 'snmp_port', 'snmp_timeout', 'snmp_retries', 'snmp_community',
+		'snmp_username', 'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol',
+		'snmp_context', 'snmp_engine_id', 'max_oids', 'bulk_walk_size');
+	$original = $device;
+
 	/* force php to return numeric oid's */
 	cacti_oid_numeric_format();
 
@@ -4019,6 +4025,10 @@ function automation_valid_snmp_device(&$device) {
 			$session->close();
 		} else {
 			automation_debug('No response');
+
+			foreach ($credential_fields as $field) {
+				$device[$field] = $original[$field] ?? '';
+			}
 		}
 	}
 

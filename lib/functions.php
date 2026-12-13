@@ -8302,17 +8302,21 @@ function date_time_format() {
 		GDC_DOT    => '.'
 	);
 
-	/* setup date format */
+	/* setup date format, using the setting defaults when nothing has been saved yet */
 	$date_fmt        = read_config_option('default_date_format');
 	$dateCharSetting = read_config_option('default_datechar');
 
-	if ($dateCharSetting === null || !isset($datechar[$dateCharSetting])) {
-		$dateCharSetting = GDC_SLASH;
+	if ($date_fmt === null || $date_fmt === '') {
+		$date_fmt = GD_Y_MO_D;
+	}
+
+	if ($dateCharSetting === null || $dateCharSetting === '' || !isset($datechar[$dateCharSetting])) {
+		$dateCharSetting = GDC_HYPHEN;
 	}
 
 	$datecharacter = $datechar[$dateCharSetting];
 
-	switch ($date_fmt) {
+	switch ((int) $date_fmt) {
 		case GD_MO_D_Y:
 			return 'm' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
 		case GD_MN_D_Y:
