@@ -101,14 +101,18 @@ def summarize_eol(body: dict) -> str:
         if not isinstance(release, dict):
             continue
         latest = release.get("latest") or {}
-        lines.append(json.dumps({
-            "name": release.get("name"),
-            "releaseDate": release.get("releaseDate"),
-            "isMaintained": release.get("isMaintained"),
-            "isEol": release.get("isEol"),
-            "eolFrom": release.get("eolFrom"),
-            "latest": latest.get("name") if isinstance(latest, dict) else None,
-        }))
+        lines.append(
+            json.dumps(
+                {
+                    "name": release.get("name"),
+                    "releaseDate": release.get("releaseDate"),
+                    "isMaintained": release.get("isMaintained"),
+                    "isEol": release.get("isEol"),
+                    "eolFrom": release.get("eolFrom"),
+                    "latest": latest.get("name") if isinstance(latest, dict) else None,
+                }
+            )
+        )
     return f"product: {result.get('name', '?')}\n" + "\n".join(lines)
 
 
@@ -146,11 +150,20 @@ def build_comment(reply: str, verdict: "str | None") -> str:
     else:
         heading = "**VERDICT: CHECK**: the review did not start with a recognizable verdict line."
     reasons = ai_review.truncate("\n".join(lines).strip(), MAX_COMMENT) or "(no reasons given)"
-    return "\n".join([
-        MARKER, f"## {TITLE}", "", heading, "", ai_review.literal_block(reasons), "", "---",
-        "*Advisory only; this check never blocks the pull request. "
-        "Generated from `.github/prompts/dependency-review.md`.*",
-    ])
+    return "\n".join(
+        [
+            MARKER,
+            f"## {TITLE}",
+            "",
+            heading,
+            "",
+            ai_review.literal_block(reasons),
+            "",
+            "---",
+            "*Advisory only; this check never blocks the pull request. "
+            "Generated from `.github/prompts/dependency-review.md`.*",
+        ]
+    )
 
 
 def upsert_comment(repo: str, number: str, token: str, body: str) -> None:
@@ -184,12 +197,17 @@ def main() -> None:
             ("dependabot_config", ai_review.read_truncated(CONFIG_FILE, MAX_CONFIG)),
         ]
         reply, _ = ai_review.review(
-            PROMPT_FILE, inputs, api_key=api_key,
-            model=ai_review.model_from_env("DEPENDENCY_REVIEW_MODEL"), max_tokens=MAX_TOKENS,
+            PROMPT_FILE,
+            inputs,
+            api_key=api_key,
+            model=ai_review.model_from_env("DEPENDENCY_REVIEW_MODEL"),
+            max_tokens=MAX_TOKENS,
             instruction="Review this dependency update now. Start with the VERDICT line.",
         )
         verdict = parse_verdict(reply)
-        upsert_comment(env.get("GITHUB_REPOSITORY", ""), number, env.get("GITHUB_TOKEN", ""), build_comment(reply, verdict))
+        upsert_comment(
+            env.get("GITHUB_REPOSITORY", ""), number, env.get("GITHUB_TOKEN", ""), build_comment(reply, verdict)
+        )
         print(f"Dependency review posted: {verdict or 'CHECK (no verdict line)'}")
     except Exception as exc:  # noqa: BLE001  advisory: never fail the job
         ai_review.report_skipped(TITLE, f"{type(exc).__name__}: {exc}")

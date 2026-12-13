@@ -76,12 +76,15 @@ MAINTAINER_ATTENTION_LABELS = ("maintainer-attention", "needs-maintainer")
 
 BOT_LOGIN = "github-actions[bot]"
 SECURITY_MARKER = "<!-- cacti-issue-triage-security -->"
-SECURITY_COMMENT = SECURITY_MARKER + """
+SECURITY_COMMENT = (
+    SECURITY_MARKER
+    + """
 Thank you for the report. If this issue describes a security vulnerability, \
 please do not add further technical details here. Report it privately at \
 https://github.com/Cacti/cacti/security/advisories/new instead. \
 [SECURITY.md](https://github.com/Cacti/cacti/blob/develop/SECURITY.md) \
 explains the process. A maintainer will review this issue."""
+)
 
 
 def allowed_values() -> str:
@@ -100,7 +103,7 @@ def parse_classification(reply: str) -> "dict | None":
     if start < 0 or end < start:
         return None
     try:
-        data = json.loads(text[start:end + 1])
+        data = json.loads(text[start : end + 1])
     except ValueError:
         return None
     if not isinstance(data, dict):
@@ -153,7 +156,8 @@ class GitHub:
         comments = ai_review.github_list(f"{self.base}/issues/{number}/comments", self.token)
         return any(
             (c.get("user") or {}).get("login") == BOT_LOGIN and marker in (c.get("body") or "")
-            for c in comments if isinstance(c, dict)
+            for c in comments
+            if isinstance(c, dict)
         )
 
     def comment(self, number: str, body: str) -> None:
@@ -187,8 +191,11 @@ def main() -> None:
             ("templates", read_templates()),
         ]
         reply, _ = ai_review.review(
-            PROMPT_FILE, inputs, api_key=api_key,
-            model=ai_review.model_from_env("ISSUE_TRIAGE_MODEL"), max_tokens=MAX_TOKENS,
+            PROMPT_FILE,
+            inputs,
+            api_key=api_key,
+            model=ai_review.model_from_env("ISSUE_TRIAGE_MODEL"),
+            max_tokens=MAX_TOKENS,
             instruction="Classify this issue now. Reply with the JSON object only.",
         )
         classification = parse_classification(reply)

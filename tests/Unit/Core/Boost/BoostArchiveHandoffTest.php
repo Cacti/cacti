@@ -62,7 +62,7 @@ if (!function_exists('boost_handoff_extract_function')) {
 	}
 }
 
-test('archive-table cleanup forwards still-open-round rows before deleting', function () use ($boostLibPath) {
+test('archive-table cleanup forwards still-open-round rows before deleting', function () use ($boostLibPath): void {
 	$contents  = file_get_contents($boostLibPath);
 	$func_body = boost_handoff_extract_function($contents, 'function boost_process_poller_output(');
 
@@ -84,7 +84,7 @@ test('archive-table cleanup forwards still-open-round rows before deleting', fun
 	expect($insert_pos)->toBeLessThan($delete_pos);
 });
 
-test('archive-table delete removes the whole local_data_id slice once forwarding has run, not just the closed rounds', function () use ($boostLibPath) {
+test('archive-table delete removes the whole local_data_id slice once forwarding has run, not just the closed rounds', function () use ($boostLibPath): void {
 	$contents  = file_get_contents($boostLibPath);
 	$func_body = boost_handoff_extract_function($contents, 'function boost_process_poller_output(');
 
@@ -107,7 +107,7 @@ test('archive-table delete removes the whole local_data_id slice once forwarding
 	expect($delete_segment)->toContain('WHERE local_data_id = ?');
 });
 
-test('the archive-side temp-table seed that forwarded rows must not collide with has no time filter', function () use ($boostLibPath) {
+test('the archive-side temp-table seed that forwarded rows must not collide with has no time filter', function () use ($boostLibPath): void {
 	$contents  = file_get_contents($boostLibPath);
 	$func_body = boost_handoff_extract_function($contents, 'function boost_process_poller_output(');
 
@@ -124,7 +124,7 @@ test('the archive-side temp-table seed that forwarded rows must not collide with
 	expect($seed_segment)->not->toContain('time');
 });
 
-test('duplicate-record guard reassigns $last_item after processing each row', function () use ($boostLibPath) {
+test('duplicate-record guard reassigns $last_item after processing each row', function () use ($boostLibPath): void {
 	$contents  = file_get_contents($boostLibPath);
 	$func_body = boost_handoff_extract_function($contents, 'function boost_process_poller_output(');
 
@@ -144,7 +144,7 @@ test('duplicate-record guard reassigns $last_item after processing each row', fu
 	expect(substr_count($between, '$last_item = ['))->toBe(0);
 });
 
-test('$last_item sentinel starts at values no real row can match', function () use ($boostLibPath) {
+test('$last_item sentinel starts at values no real row can match', function () use ($boostLibPath): void {
 	$contents  = file_get_contents($boostLibPath);
 	$func_body = boost_handoff_extract_function($contents, 'function boost_process_poller_output(');
 

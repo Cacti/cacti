@@ -41,7 +41,7 @@ jobs:
       - name: Setup Node.js release toolchain
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
           package-manager-cache: false
 
       - name: Setup PHP 8.3 release toolchain
@@ -71,13 +71,17 @@ jobs:
           mkdir -p "$package_dir" dist
           git archive HEAD | tar -x -C "$package_dir"
 
-          npm --prefix "$package_dir" ci
+          # Install without running dependency lifecycle scripts, then run only
+          # the root postinstall that syncs include/js from node_modules.
+          npm --prefix "$package_dir" ci --ignore-scripts
+          npm --prefix "$package_dir" run postinstall
           rm -rf "$package_dir/node_modules"
 
           composer --working-dir="$package_dir" install \
             --no-dev --optimize-autoloader \
             --prefer-dist --no-progress --no-interaction
           composer --working-dir="$package_dir" check-platform-reqs --no-dev
+          php "$package_dir/install/preflight.php"
 
           source_epoch="$(git show -s --format=%ct HEAD)"
           artifact="dist/cacti-$safe_version.tar.gz"
@@ -171,9 +175,17 @@ jobs:
 
           # The tag can arrive before anyone opens the release. Create it as a
           # draft so an artifact is never published without a human.
-          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          if ! is_draft="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)"; then
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --title "$tag" \
               --notes 'Download the cacti-*.tar.gz asset rather than the generated source archive. Only the asset carries the Composer dependencies; the source archive needs composer install.'
+            is_draft="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+          fi
+
+          # Replacing assets is only safe before publication. A published
+          # release keeps the assets people have already downloaded and verified.
+          if [ "$is_draft" != "true" ]; then
+            echo "::error::Release $tag is already published; refusing to replace its assets."
+            exit 1
           fi
 
           find dist -type f -print0 | xargs -0 gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber

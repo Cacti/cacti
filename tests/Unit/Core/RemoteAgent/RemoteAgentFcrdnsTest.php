@@ -27,25 +27,25 @@ require_once $root . '/lib/auth.php';
  * must NOT authorize via source-IP fallback, since get_client_addr() honors a
  * client-supplied X-Forwarded-For when proxy_headers is enabled. */
 
-test('fcrdns confirms when a forward A record matches the source address', function () {
+test('fcrdns confirms when a forward A record matches the source address', function (): void {
 	expect(remote_agent_fcrdns_confirmed('10.0.0.5', [
 		['type' => 'A', 'ip' => '10.0.0.5'],
 	]))->toBeTrue();
 });
 
-test('fcrdns confirms when a forward AAAA record matches the source address', function () {
+test('fcrdns confirms when a forward AAAA record matches the source address', function (): void {
 	expect(remote_agent_fcrdns_confirmed('2001:db8::1', [
 		['type' => 'AAAA', 'ipv6' => '2001:db8::1'],
 	]))->toBeTrue();
 });
 
-test('fcrdns compares IPv6 addresses by binary value', function () {
+test('fcrdns compares IPv6 addresses by binary value', function (): void {
 	expect(remote_agent_fcrdns_confirmed('2001:0db8:0:0:0:0:0:1', [
 		['type' => 'AAAA', 'ipv6' => '2001:db8::1'],
 	]))->toBeTrue();
 });
 
-test('fcrdns rejects when forward records resolve to a different address', function () {
+test('fcrdns rejects when forward records resolve to a different address', function (): void {
 	// PTR exists but forward lookup points elsewhere: the spoofing/inconsistency
 	// signal. The caller must reject rather than fall back to IP matching.
 	expect(remote_agent_fcrdns_confirmed('10.0.0.5', [
@@ -53,11 +53,11 @@ test('fcrdns rejects when forward records resolve to a different address', funct
 	]))->toBeFalse();
 });
 
-test('fcrdns rejects when no forward records exist', function () {
+test('fcrdns rejects when no forward records exist', function (): void {
 	expect(remote_agent_fcrdns_confirmed('10.0.0.5', []))->toBeFalse();
 });
 
-test('fcrdns rejects an attacker spoofing a known poller address via forwarded headers', function () {
+test('fcrdns rejects an attacker spoofing a known poller address via forwarded headers', function (): void {
 	// attacker controls 203.0.113.7, sends X-Forwarded-For: 10.0.0.5 (a poller IP).
 	// gethostbyaddr on 10.0.0.5 yields the poller PTR, but the attacker cannot make
 	// that hostname forward-resolve to their own connection, so confirmation fails.
@@ -75,14 +75,14 @@ test('fcrdns rejects an attacker spoofing a known poller address via forwarded h
 	expect(remote_agent_fcrdns_confirmed('203.0.113.7', $poller_forward_records))->toBeFalse();
 });
 
-test('effective-user delegation accepts only the exact enabled user', function () {
+test('effective-user delegation accepts only the exact enabled user', function (): void {
 	$lookup = static fn (int $id) : array => ['id' => $id, 'enabled' => 'on'];
 
 	expect(remote_agent_validate_effective_user(7, $lookup))->toBe(7)
 		->and(remote_agent_validate_effective_user('7', $lookup))->toBe(7);
 });
 
-test('effective-user delegation rejects malformed missing and disabled users', function (mixed $value, callable $lookup) {
+test('effective-user delegation rejects malformed missing and disabled users', function (mixed $value, callable $lookup): void {
 	expect(remote_agent_validate_effective_user($value, $lookup))->toBeFalse();
 })->with([
 	'zero'          => [0, static fn (int $_id) : array => ['id' => 0, 'enabled' => 'on']],

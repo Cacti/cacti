@@ -119,7 +119,7 @@ jobs:
     services:
       mariadb:
         # Copied by ci-images.yml; services pull before any step can set a mirror.
-        image: ghcr.io/cacti/ci-images/mariadb:10.11@sha256:7db29378d4fdab73f8123bbc2b48905c90d1a4b00cf848b028f1e81e623257f2
+        image: ghcr.io/cacti/ci-images/mariadb:10.11@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
         credentials:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
@@ -176,7 +176,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
       - name: SNMP form regression tests
         run: node --test tests/js/snmp_controls.test.js
       - name: Install Chromium system dependencies

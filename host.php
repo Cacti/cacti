@@ -507,7 +507,7 @@ function form_actions() : void {
 							'default' => 2,
 							'items'   => [
 								'1' => [
-									'radio_value'   => 2,
+									'radio_value'   => 1,
 									'radio_caption' => __('Leave all Graph(s) and Data Source(s) untouched.  Data Source(s) will be disabled.')
 								],
 								'2' => [

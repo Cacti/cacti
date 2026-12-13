@@ -69,7 +69,7 @@ def installation():
         else:
             run('docker', 'run', '--rm', '-d', '--name', name, '--tmpfs', '/var/lib/mysql',
                 '-p', '127.0.0.1::3306', '-e', 'MARIADB_ROOT_PASSWORD',
-                'mariadb:11.8', stdout=subprocess.DEVNULL)
+                'mariadb:12.3', stdout=subprocess.DEVNULL)
             stack.callback(run, 'docker', 'stop', name, stdout=subprocess.DEVNULL)
             for _ in range(120):
                 if subprocess.run(['docker', 'exec', name, 'healthcheck.sh', '--connect', '--innodb_initialized'],
