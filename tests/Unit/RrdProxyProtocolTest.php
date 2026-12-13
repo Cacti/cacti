@@ -12,8 +12,8 @@
  +-------------------------------------------------------------------------+
 */
 
-use phpseclib4\Crypt\Rijndael;
-use phpseclib4\Crypt\RSA;
+use phpseclib3\Crypt\Rijndael;
+use phpseclib3\Crypt\RSA;
 
 if (!defined('POLLER_VERBOSITY_LOW')) {
 	define('POLLER_VERBOSITY_LOW', 2);
@@ -383,6 +383,21 @@ it('round trips encrypted packets using the official proxy cipher contract', fun
 	$packet      = encrypt('encrypted payload', (string) $public_key);
 
 	expect(rrdtool_proxy_decrypt($packet, (string) $private_key))->toBe('encrypted payload');
+});
+
+it('decrypts packets and loads keys made by phpseclib 4, so proxies and stored keys from either major keep working', function () {
+	global $encryption;
+
+	$fixture = json_decode((string) file_get_contents(__DIR__ . '/../fixtures/RrdProxy/phpseclib4-packet.json'), true, 512, JSON_THROW_ON_ERROR);
+
+	expect(rrdtool_proxy_decrypt($fixture['packet'], $fixture['private_key']))->toBe($fixture['plaintext'])
+		->and(RSA::loadPublicKey($fixture['public_key'])->getFingerprint())->toBe($fixture['fingerprint']);
+
+	// A packet built by the installed library under the phpseclib 4 public key decrypts with its private key.
+	$encryption = true;
+	$packet     = encrypt('reply payload', $fixture['public_key']);
+
+	expect(rrdtool_proxy_decrypt($packet, $fixture['private_key']))->toBe('reply payload');
 });
 
 it('accepts legacy oversized Rijndael keys by applying the phpseclib 2 truncation contract', function () {

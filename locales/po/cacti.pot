@@ -744,12 +744,12 @@ msgstr ""
 msgid "There are problems with the Change Password page.  Contact your Cacti administrator right away."
 msgstr ""
 
-#: auth_changepassword.php
-msgid "Please enter your current password and your new<br>Cacti password."
-msgstr ""
-
 #: auth_changepassword.php auth_resetpassword.php
 msgid "Please enter your new Cacti password."
+msgstr ""
+
+#: auth_changepassword.php
+msgid "Please enter your current password and your new<br>Cacti password."
 msgstr ""
 
 #: auth_changepassword.php include/global_form.php lib/functions.php
@@ -783,6 +783,12 @@ msgstr ""
 #: auth_changepassword.php auth_profile.php auth_resetpassword.php
 #: include/auth.php lib/html_form.php permission_denied.php pollers.php
 msgid "Return"
+msgstr ""
+
+#: auth_login.php lib/Auth/LdapLoginProvider.php
+#: lib/Auth/LocalAuthLoginProvider.php lib/Auth/OpenIdLoginProvider.php
+#: lib/Auth/SamlLoginProvider.php lib/auth.php login_sso.php
+msgid "Access Denied!  Login Failed."
 msgstr ""
 
 #: auth_login.php
@@ -826,7 +832,7 @@ msgstr ""
 msgid "Enter your Username and Password below"
 msgstr ""
 
-#: auth_login.php include/global_form.php lib/functions.php
+#: auth_login.php auth_profile.php include/global_form.php lib/functions.php
 msgid "Password"
 msgstr ""
 
@@ -855,6 +861,10 @@ msgstr ""
 msgid "User Account Disabled"
 msgstr ""
 
+#: auth_profile.php
+msgid "Confirm your identity in the 2FA settings tab."
+msgstr ""
+
 #: auth_profile.php include/global_settings.php lib/html.php
 #: login_providers.php managers.php user_admin.php user_group_admin.php
 msgid "General"
@@ -869,6 +879,7 @@ msgid "Method not allowed"
 msgstr ""
 
 #: auth_profile.php include/auth.php lib/functions.php permission_denied.php
+#: pollers.php
 msgid "Permission Denied"
 msgstr ""
 
@@ -943,14 +954,6 @@ msgstr ""
 msgid "User Settings"
 msgstr ""
 
-#: auth_profile.php
-msgid "2FA Settings"
-msgstr ""
-
-#: auth_profile.php
-msgid "Confirm your identity in the 2FA settings tab."
-msgstr ""
-
 #: auth_profile.php login_sso.php
 msgid "Unable to confirm your identity."
 msgstr ""
@@ -973,6 +976,18 @@ msgstr ""
 
 #: auth_profile.php
 msgid "Confirm"
+msgstr ""
+
+#: auth_profile.php automation_snmp.php automation_templates.php cdef.php
+#: color_templates.php data_input.php data_queries.php data_source_profiles.php
+#: host_templates.php lib/clog_webapi.php lib/html.php lib/html_filter.php
+#: lib/html_form.php lib/html_graph.php logout.php package_import.php
+#: package_keys.php package_repos.php plugins.php user_log.php vdef.php
+msgid "Cancel"
+msgstr ""
+
+#: auth_profile.php
+msgid "2FA Settings"
 msgstr ""
 
 #: auth_profile.php
@@ -1726,7 +1741,7 @@ msgid "Subnet Range"
 msgstr ""
 
 #: automation_networks.php
-msgid "Enter valid Network Ranges separated by commas.  You may use an IP address, a Network range such as 192.168.1.0/24 or 192.168.1.0/255.255.255.0, or using wildcards such as 192.168.*.*"
+msgid "Enter valid Network Ranges separated by commas.  You may use an IP address, a Network range such as 192.168.1.0/24 or 192.168.1.0/255.255.255.0, or using wildcards such as 192.168.*.*.  Wildcards must be the trailing octets, so a form such as 10.1.*.1 is rejected."
 msgstr ""
 
 #: automation_networks.php
@@ -2104,14 +2119,6 @@ msgstr ""
 #: automation_snmp.php
 #, php-format
 msgid "SNMP Community/Username: <b>%s</b>"
-msgstr ""
-
-#: automation_snmp.php automation_templates.php cdef.php color_templates.php
-#: data_input.php data_queries.php data_source_profiles.php host_templates.php
-#: lib/clog_webapi.php lib/html.php lib/html_filter.php lib/html_form.php
-#: lib/html_graph.php logout.php package_import.php package_keys.php
-#: package_repos.php plugins.php user_log.php vdef.php
-msgid "Cancel"
 msgstr ""
 
 #: automation_snmp.php automation_templates.php cdef.php color_templates.php
@@ -2942,6 +2949,19 @@ msgstr ""
 #: changelog.php support.php
 #, php-format
 msgid "Version %s"
+msgstr ""
+
+#: cli/install_cacti.php cli/upgrade_database.php lib/installer.php
+msgid "Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md."
+msgstr ""
+
+#: cli/upgrade_database.php install/functions.php
+#, php-format
+msgid "Columns missing since before this upgrade, which no migration adds: %s"
+msgstr ""
+
+#: cli/upgrade_database.php
+msgid "Unexpected upgrade failure. Preserve the installer report and follow docs/INSTALLER_RECOVERY.md before retrying."
 msgstr ""
 
 #: color.php
@@ -8246,7 +8266,7 @@ msgstr ""
 msgid "Send Now"
 msgstr ""
 
-#: include/global_arrays.php
+#: include/global_arrays.php lib/html_reports.php
 msgid "Take Ownership"
 msgstr ""
 
@@ -8786,6 +8806,10 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "Deepness"
+msgstr ""
+
+#: include/global_arrays.php
+msgid "Emerald"
 msgstr ""
 
 #: include/global_arrays.php
@@ -12424,6 +12448,18 @@ msgid "If a user authenticates and selects 'Keep me signed in', an authenticatio
 msgstr ""
 
 #: include/global_settings.php
+msgid "User Log Retention"
+msgstr ""
+
+#: include/global_settings.php
+msgid "How long to keep sign-in attempts in the User Log.  Older entries are removed once a day."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Keep All Entries"
+msgstr ""
+
+#: include/global_settings.php
 msgid "Maintenance Settings"
 msgstr ""
 
@@ -12510,6 +12546,42 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "1 Day"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Sign-in Throttling"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Attempts per Client Address"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The most sign-in, second factor and password reset attempts accepted from one client address, or one IPv6 /64 network, within the Throttling Interval. Each kind of attempt is counted separately. Further attempts receive the usual failure response without any credential check. Raise this when many users reach Cacti through one proxy or NAT address."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Attempts per Account and Client Address"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The most attempts for one account name from one client address within the Throttling Interval. A successful sign-in clears this count. This works alongside Lock Accounts, which counts failures for an account from every address."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Second Factor Attempts per Account"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The most second factor codes accepted for one account from all client addresses together within the Throttling Interval. Only a session that has already passed the password step can enter a code, so nobody else can use this count to lock the account out."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Throttling Interval"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The period over which attempts are counted. Attempts older than this stop counting gradually over the following period."
 msgstr ""
 
 #: include/global_settings.php
@@ -13246,7 +13318,20 @@ msgid "The number of Days, Weeks, Months, or Years to keep yearly statistics."
 msgstr ""
 
 #: include/global_settings.php
-msgid "RRDfile Check"
+msgid "RRDfile Checking and Repair"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Add Missing Data Sources"
+msgstr ""
+
+#: include/global_settings.php
+msgid ""
+"When an RRDfile update fails because the RRDfile does not contain a Data "
+"Source that its Data Template defines, add the missing Data Source to the "
+"RRDfile with 'rrdtool tune' and retry the update.  Each Data Source added is "
+"logged as a WARNING.  When disabled, the update failure is logged and the "
+"RRDfile is left unchanged.  Requires RRDtool 1.5 or later."
 msgstr ""
 
 #: include/global_settings.php
@@ -13271,6 +13356,14 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "How frequent should RRD be checked ?"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Result Retention"
+msgstr ""
+
+#: include/global_settings.php
+msgid "How long to keep RRDfile Check results.  Older results are removed once a day."
 msgstr ""
 
 #: include/global_settings.php
@@ -13984,6 +14077,47 @@ msgstr ""
 msgid "New Poller"
 msgstr ""
 
+#: install/functions.php
+msgid "Unable to read the shipped Cacti schema. Restore cacti.sql before retrying."
+msgstr ""
+
+#: install/functions.php
+msgid "The shipped Cacti schema is incomplete. Restore cacti.sql before retrying."
+msgstr ""
+
+#: install/functions.php
+msgid "Unable to read database column metadata after migration."
+msgstr ""
+
+#: install/functions.php
+#, php-format
+msgid "The Cacti database schema is incomplete. Missing required columns: %s"
+msgstr ""
+
+#: install/functions.php
+msgid "Unable to verify authentication configuration after migration."
+msgstr ""
+
+#: install/functions.php
+#, php-format
+msgid "Authentication configuration needs recovery: %s"
+msgstr ""
+
+#: install/functions.php
+#, php-format
+msgid "Collector synchronization needs attention (%s): IDs %s. Run a manual full synchronization after checking collector status."
+msgstr ""
+
+#: install/functions.php
+#, php-format
+msgid "LDAP Login Providers with no server configured: IDs %s. Their users cannot log in until a server is set under Configuration > Login Providers."
+msgstr ""
+
+#: install/functions.php
+#, php-format
+msgid "Enabled users belong to login realms with no Login Provider: realms %s. They cannot log in until they are moved to an existing realm or the provider is recreated."
+msgstr ""
+
 #: install/install.php
 msgid "Cacti Install Help"
 msgstr ""
@@ -14138,12 +14272,6 @@ msgstr ""
 
 #: layouts.php
 msgid "No Layouts Found"
-msgstr ""
-
-#: lib/Auth/LdapLoginProvider.php lib/Auth/LocalAuthLoginProvider.php
-#: lib/Auth/OpenIdLoginProvider.php lib/Auth/SamlLoginProvider.php lib/auth.php
-#: login_sso.php
-msgid "Access Denied!  Login Failed."
 msgstr ""
 
 #: lib/Auth/LocalAuthLoginProvider.php
@@ -14508,6 +14636,11 @@ msgstr ""
 
 #: lib/api_automation.php
 msgid "Automation Device Rule Import data is either for another object type or not JSON formatted."
+msgstr ""
+
+#: lib/api_automation.php
+#, php-format
+msgid "ERROR: Network '%s' is Invalid.  Wildcards must be the trailing octets, such as 10.1.*.*."
 msgstr ""
 
 #: lib/api_automation.php
@@ -15991,6 +16124,18 @@ msgstr ""
 #: lib/html.php
 #, php-format
 msgid "No %s Found"
+msgstr ""
+
+#: lib/html.php
+msgid "No Matching Devices Found"
+msgstr ""
+
+#: lib/html.php user_admin.php user_group_admin.php
+msgid "Access Granted"
+msgstr ""
+
+#: lib/html.php user_admin.php user_group_admin.php
+msgid "Access Restricted"
 msgstr ""
 
 #: lib/html.php
@@ -18389,6 +18534,18 @@ msgid "All your tables appear to be UTF8 and Dynamic row format compliant"
 msgstr ""
 
 #: lib/installer.php
+msgid "Integrated into Cacti"
+msgstr ""
+
+#: lib/installer.php
+msgid "Disabled because plugin files are missing"
+msgstr ""
+
+#: lib/installer.php
+msgid "Disabled because the plugin is incompatible"
+msgstr ""
+
+#: lib/installer.php
 msgid "Confirm Upgrade"
 msgstr ""
 
@@ -18418,6 +18575,34 @@ msgstr ""
 
 #: lib/installer.php
 msgid "Your Cacti Server is almost ready.  Please check that you are happy to proceed."
+msgstr ""
+
+#: lib/installer.php
+msgid "Upgrade plan"
+msgstr ""
+
+#: lib/installer.php
+msgid "Device Packages"
+msgstr ""
+
+#: lib/installer.php
+msgid "Migrations"
+msgstr ""
+
+#: lib/installer.php
+msgid "Plugin compatibility changes"
+msgstr ""
+
+#: lib/installer.php
+msgid "Table Upgrades"
+msgstr ""
+
+#: lib/installer.php
+msgid "Remote Data Collectors"
+msgstr ""
+
+#: lib/installer.php
+msgid "Backup and recovery"
 msgstr ""
 
 #: lib/installer.php
@@ -18490,10 +18675,6 @@ msgid "Using the Default SNMP Options"
 msgstr ""
 
 #: lib/installer.php
-msgid "Device Packages"
-msgstr ""
-
-#: lib/installer.php
 #, php-format
 msgid "%d Device Packages to be Installed"
 msgstr ""
@@ -18508,10 +18689,6 @@ msgstr ""
 
 #: lib/installer.php
 msgid "No Device Packages to be Installed"
-msgstr ""
-
-#: lib/installer.php
-msgid "Table Upgrades"
 msgstr ""
 
 #: lib/installer.php
@@ -18550,6 +18727,10 @@ msgid "Complete"
 msgstr ""
 
 #: lib/installer.php
+msgid "Complete with warnings"
+msgstr ""
+
+#: lib/installer.php
 #, php-format
 msgid "Your Cacti Server v%s has been installed/updated.  You may now start using the software."
 msgstr ""
@@ -18557,6 +18738,10 @@ msgstr ""
 #: lib/installer.php
 #, php-format
 msgid "Your Cacti Server v%s has been installed/updated with errors"
+msgstr ""
+
+#: lib/installer.php
+msgid "Download installer report"
 msgstr ""
 
 #: lib/installer.php
@@ -18569,6 +18754,11 @@ msgstr ""
 
 #: lib/installer.php
 msgid "Get Started"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "WARNING: Composer needs a private directory at %s that the web server user can create and own with mode 0700.  Run 'composer install --no-dev' from the Cacti directory manually."
 msgstr ""
 
 #: lib/installer.php
@@ -18776,14 +18966,6 @@ msgstr ""
 
 #: lib/installer.php
 msgid "Unable to execute the configured PHP binary or CLI script"
-msgstr ""
-
-#: lib/installer.php
-msgid "Unable to create a temporary file for CLI errors"
-msgstr ""
-
-#: lib/installer.php
-msgid "Unable to start the Cacti CLI process"
 msgstr ""
 
 #: lib/installer.php
@@ -18996,6 +19178,10 @@ msgstr ""
 #: lib/ldap.php
 #, php-format
 msgid "Unexpected error %s (Ldap Error: %s) on Server (%s)"
+msgstr ""
+
+#: lib/log_retention.php
+msgid "Some background tasks that may take more time are being handled in background and will be logged in the Cacti log when complete"
 msgstr ""
 
 #: lib/package.php
@@ -21495,6 +21681,19 @@ msgid "You must select either a File or a Template Item to import before proceed
 msgstr ""
 
 #: package_import.php
+msgid "Error in Package"
+msgstr ""
+
+#: package_import.php
+msgid "See the cacti.log for more information.  It could be that you had either an API Key error or the package was tamered with, or the location is not available."
+msgstr ""
+
+#: package_import.php
+#, php-format
+msgid "The package \"%s\" download or validation failed"
+msgstr ""
+
+#: package_import.php
 msgid "Invalid filename specified."
 msgstr ""
 
@@ -21544,19 +21743,6 @@ msgstr ""
 #: package_import.php package_repos.php
 #, php-format
 msgid "The Repo '%s' is NOT Reachable at the URL Location or the package.manifest file is missing."
-msgstr ""
-
-#: package_import.php
-msgid "Error in Package"
-msgstr ""
-
-#: package_import.php
-msgid "See the cacti.log for more information.  It could be that you had either an API Key error or the package was tamered with, or the location is not available."
-msgstr ""
-
-#: package_import.php
-#, php-format
-msgid "The package \"%s\" download or validation failed"
 msgstr ""
 
 #: package_import.php
@@ -24702,18 +24888,6 @@ msgstr ""
 
 #: user_admin.php
 msgid "Default Device Policy for this User"
-msgstr ""
-
-#: user_admin.php user_group_admin.php
-msgid "Access Granted"
-msgstr ""
-
-#: user_admin.php user_group_admin.php
-msgid "Access Restricted"
-msgstr ""
-
-#: user_admin.php user_group_admin.php
-msgid "No Matching Devices Found"
 msgstr ""
 
 #: user_admin.php user_group_admin.php

@@ -12,6 +12,7 @@ import posixpath
 from pathlib import Path
 import re
 import subprocess
+import sys
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
@@ -38,6 +39,26 @@ def added_lines(base):
         elif not record.startswith(('-', '\\')):
             line += 1
     return {name: lines for name, lines in files.items() if lines}
+
+
+def new_theme_stylesheets(base, names):
+    """Return the changed stylesheets of themes that do not exist at the base.
+
+    A new theme adds thousands of rules at once, most of them for markup or
+    states that no fixture renders, so rule-match coverage cannot gate it.
+    Changes to an existing theme's stylesheets stay gated.
+    """
+    themes = {}
+    for name in names:
+        parts = Path(name).parts
+        if name.endswith('.css') and len(parts) > 3 and parts[:2] == ('include', 'themes'):
+            themes.setdefault(parts[2], set()).add(name)
+    if not themes:
+        return set()
+    base = subprocess.check_output(['git', 'merge-base', base, 'HEAD'], text=True).strip()
+    listing = subprocess.check_output(['git', 'ls-tree', '--name-only', base, 'include/themes/'], text=True)
+    existing = {Path(entry).name for entry in listing.split()}
+    return {name for theme, files in themes.items() if theme not in existing for name in files}
 
 
 def php_string_lines(source):
@@ -171,6 +192,55 @@ def inline_browser_coverage(name, lines, added, browser):
     return executable, covered, instrumented
 
 
+PHP_DECLARATION = re.compile(
+    r'(?:<\?php|[{}]|namespace\s+[\w\\]+\s*;|use\s+[\w\\]+(?:\s+as\s+\w+)?\s*;'
+    r'|(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+\w+[^{;]*(?:\{\s*\}|\{)?'
+    r'|(?:(?:public|protected|private|static|readonly|abstract|final)\s+)+(?:function\s+\w+\s*\([^{;]*\)[^{;]*|[?\w\\|]+\s+\$\w+(?:\s*=\s*(?:\[\]|null|true|false|-?\d+|\'[^\']*\'))?)\s*;'
+    r'|(?:(?:public|protected|private)\s+)?const\s+\w+\s*=\s*[^;()]+;'
+    r'|declare\s*\(\s*strict_types\s*=\s*[01]\s*\)\s*;'
+    r"|case\s+\w+(?:\s*=\s*(?:'[^']*'|-?\d+))?\s*;)"
+)
+
+
+def php_block_comment_lines(lines):
+    """Return the numbers of lines that hold nothing but block comment text.
+
+    A line that closes the comment and then carries code is left out, so
+    the code on it still needs evidence.
+    """
+    inside = set()
+    open_comment = False
+    for number, text in enumerate(lines, 1):
+        stripped = text.strip()
+        if not open_comment and stripped.startswith('/*'):
+            open_comment = True
+            stripped = stripped[2:]
+        if open_comment:
+            end = stripped.find('*/')
+            if end < 0:
+                inside.add(number)
+            else:
+                open_comment = False
+                if stripped[end + 2:].strip() == '':
+                    inside.add(number)
+    return inside
+
+
+def php_declaration_line(text):
+    """Return whether a PHP source line declares structure without running code.
+
+    Block comment continuation lines are recognised by php_block_comment_lines,
+    which sees where the comment opens; here only a comment that starts and
+    ends on the line counts.
+    """
+    stripped = text.strip()
+    if stripped == '' or stripped.startswith(('//', '#')):
+        return True
+    if re.fullmatch(r'/\*(?:(?!\*/).)*\*/', stripped):
+        return True
+    return PHP_DECLARATION.fullmatch(stripped) is not None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base', required=True)
@@ -187,10 +257,28 @@ def main():
     if args.language:
         changed = {name: lines for name, lines in changed.items()
                    if Path(name).suffix == '.' + args.language}
+    exempt = new_theme_stylesheets(args.base, changed)
+    for name in sorted(exempt):
+        print(f'Exempt: {name} belongs to a theme added by this change', file=sys.stderr)
+    changed = {name: lines for name, lines in changed.items() if name not in exempt}
     php = {}
     browser = []
     for name in args.php_coverage:
-        evidence = json.loads(Path(name).read_text())
+        payload = Path(name).read_text()
+        if payload.lstrip().startswith('<'):
+            for file_el in ET.fromstring(payload).iter('file'):
+                file = file_el.get('name') or file_el.get('path')
+                if not file:
+                    continue
+                target = php.setdefault(str(Path(file).resolve()), {})
+                for line_el in file_el.iter('line'):
+                    if line_el.get('type') not in (None, 'stmt'):
+                        continue
+                    number = int(line_el.get('num'))
+                    hits = int(line_el.get('count', 0))
+                    target[number] = max(hits, target.get(number, -2))
+            continue
+        evidence = json.loads(payload)
         if isinstance(evidence, dict) and {'root', 'coverage', 'hashes'} <= evidence.keys():
             evidence = request_coverage(evidence)
         for file, data in evidence.items():
@@ -226,14 +314,19 @@ def main():
         instrumented = False
         if file.suffix == '.php':
             evidence = php.get(str(file.resolve()), {})
-            instrumented = bool(evidence)
+            # The analyser that wrote the Clover report lists every file it
+            # parsed, so a file it lists without statements (an interface, an
+            # empty exception class) is measured even though no line has a hit.
+            instrumented = bool(evidence) or str(file.resolve()) in analysed
             executable = {n for n in added if n in evidence and evidence[n] != -2}
             strings = php_string_lines(source)
             # Source slices may instrument only one function in an entry point.
             # Missing statements elsewhere in that same file must fail closed.
             # An analysed file already lists its executable lines, so a missing
-            # line there is a continuation or declaration, not a gap.
-            unlisted = set() if str(file.resolve()) in analysed else added
+            # line there is a continuation or declaration, not a gap. A listed
+            # file with no evidence at all still gets the check below, so a
+            # stale Clover report cannot wave through statements added since.
+            unlisted = set() if evidence and str(file.resolve()) in analysed else added
             for number in unlisted:
                 # strict_types is a compile-time directive with no Xdebug opcode.
                 # Match the whole line so a following runtime statement still counts.
@@ -241,6 +334,13 @@ def main():
                     continue
                 if number not in evidence and number not in strings and re.match(r'^\s*(?:\$|return\b|throw\b|if\b|elseif\b|foreach\b|while\b|for\b|[A-Za-z_\\][\w\\]*\()', lines[number - 1]):
                     executable.add(number)
+            # An interface, or a class that only declares typed properties,
+            # compiles to no opcodes, so no analyser reports it. Treat it as
+            # measured only when every added line is a declaration; any
+            # statement keeps the file failing closed.
+            comments = php_block_comment_lines(lines)
+            if not instrumented and all(n in comments or php_declaration_line(lines[n - 1]) for n in added if n <= len(lines)):
+                instrumented = True
             covered = {n for n in executable if evidence.get(n, -1) > 0}
             script = inline_script_lines(source) & added
             script_executable, script_covered, script_instrumented = inline_browser_coverage(name, lines, script, browser)

@@ -1,0 +1,2 @@
+# dispatch: poller_automation.php automation_graph_rules.php lib/api_automation.php
+run_probe tests/tools/run_discovery_request_coverage.sh '^(poller_automation\.php|automation_graph_rules\.php|lib/api_automation\.php|tests/e2e/discovery/|tests/Unit/Core/Automation/|tests/Coverage/DiscoveryWorkerPingCoverageTest\.php|tests/fixtures/(discovery_|automation_matching_)|tests/Helpers/(SourceSlice|RequestCoverage|IsolatedProbe)\.php|tests/tools/(run_discovery_request_coverage\.sh|verify_discovery_coverage\.py))' 18278

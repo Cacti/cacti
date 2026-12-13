@@ -75,6 +75,19 @@ class DependabotConfigTest(unittest.TestCase):
         self.assertIn(('composer', '/'), release_jobs)
         self.assertIn(('composer', '/tests'), release_jobs)
 
+    def test_container_images_are_updated_on_both_branches(self) -> None:
+        # Dockerfiles and compose files pin images by digest, which goes
+        # stale without an update entry.
+        jobs = {
+            (update['package-ecosystem'], update.get('target-branch', 'develop'))
+            for update in self.updates
+        }
+
+        for ecosystem in ('docker', 'docker-compose'):
+            for branch in ('develop', '1.2.x'):
+                with self.subTest(ecosystem=ecosystem, branch=branch):
+                    self.assertIn((ecosystem, branch), jobs)
+
     def test_symfony_stays_on_7_x_on_develop(self) -> None:
         symfony_rules = [
             (update, rule)
@@ -89,6 +102,64 @@ class DependabotConfigTest(unittest.TestCase):
         self.assertEqual(update['package-ecosystem'], 'composer')
         self.assertEqual(update['directory'], '/')
         self.assertEqual(rule.get('versions'), ['>= 8.0.0'])
+
+    def test_develop_images_stay_on_their_chosen_lines(self) -> None:
+        # Unattended jumps to PHP 8.6, Node 25 (EOL) and a rolling MariaDB
+        # each broke or destabilised a test stack.
+        expected = {
+            ('docker', 'php'): {
+                'version-update:semver-minor',
+                MAJOR_UPDATE,
+            },
+            ('docker', 'node'): {MAJOR_UPDATE},
+            ('docker-compose', 'mariadb'): {MAJOR_UPDATE},
+        }
+        rules = {
+            (update['package-ecosystem'], rule['dependency-name']): set(
+                rule.get('update-types', [])
+            )
+            for update in self.updates
+            if 'target-branch' not in update
+            for rule in update.get('ignore', [])
+        }
+
+        for key, update_types in expected.items():
+            with self.subTest(rule=key):
+                self.assertEqual(rules.get(key), update_types)
+
+    def test_develop_tracks_every_e2e_dockerfile(self) -> None:
+        # The e2e OpenLDAP server is built from tests/e2e/ldap/Dockerfile;
+        # without a docker entry for that directory its Debian base digest
+        # would never be refreshed.
+        develop_dirs = {
+            directory
+            for update in self.updates
+            if update['package-ecosystem'] == 'docker'
+            and 'target-branch' not in update
+            for directory in self.update_directories(update)
+        }
+
+        for dockerfile in sorted((ROOT / 'tests/e2e').glob('**/Dockerfile')):
+            if 'node_modules' in dockerfile.parts:
+                continue
+            directory = '/' + dockerfile.parent.relative_to(ROOT).as_posix()
+            with self.subTest(directory=directory):
+                self.assertIn(directory, develop_dirs)
+
+    def test_1_2_x_images_keep_their_php_line(self) -> None:
+        php_rules = [
+            rule
+            for update in self.updates
+            if update.get('target-branch') == '1.2.x'
+            and update['package-ecosystem'] == 'docker'
+            for rule in update.get('ignore', [])
+            if rule.get('dependency-name') == 'php'
+        ]
+
+        self.assertEqual(
+            [set(rule['update-types']) for rule in php_rules],
+            [{'version-update:semver-minor'}],
+        )
 
     def test_github_actions_cooldown_uses_supported_keys(self) -> None:
         # Dependabot rejects semver-*-days for github-actions and then

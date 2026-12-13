@@ -35,7 +35,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The upgrade suite reads the schema of an earlier release from its tag.
           fetch-depth: 0
@@ -68,7 +68,7 @@ jobs:
       - name: Install tool test dependencies
         run: |
           set -euo pipefail
-          python -m pip install --only-binary=:all: pyyaml==6.0.2
+          python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
           sudo apt-get update
           sudo apt-get install -y gettext
 

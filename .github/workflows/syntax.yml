@@ -45,12 +45,12 @@ jobs:
     timeout-minutes: 10
     steps:
     - name: Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
 
     - name: Install Node.js
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: '22'
 
@@ -67,7 +67,7 @@ jobs:
 #    runs-on: ubuntu-latest
 #    steps:
 #    - name: Checkout
-#      uses: actions/checkout@v7.0.0
+#      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
 #    - name: Install codespell
 #      run: pip install codespell==2.4.1
@@ -91,7 +91,7 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
 
@@ -127,12 +127,12 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
 
     - name: Setup Node
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: '22'
         cache: npm
@@ -185,7 +185,7 @@ jobs:
     name: PHP 8.3 locked integration
     steps:
     - name: Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
         persist-credentials: false
@@ -260,7 +260,7 @@ jobs:
         exit 1
 
     - name: Setup Node
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: '22'
         cache: npm
@@ -299,7 +299,12 @@ jobs:
 
     - name: Run hardening pattern guard
       if: github.event_name == 'pull_request'
-      run: composer run-script hardening-patterns -- --base="${{ github.event.pull_request.base.sha }}" --head=HEAD
+      env:
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        set -euo pipefail
+        base="$(.github/scripts/pr-base.sh)"
+        composer run-script hardening-patterns -- --base="$base" --head=HEAD
       working-directory: .
 
     - name: Reject committed Composer dependencies
@@ -537,6 +542,8 @@ jobs:
     # it when a pull request touches only tests, workflows or documentation.
     - name: Decide whether the page crawl can affect this change
       id: crawl_scope
+      env:
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
         set -euo pipefail
 
@@ -545,10 +552,9 @@ jobs:
           exit 0
         fi
 
-        base='${{ github.event.pull_request.base.sha }}'
-
-        # Fail open: if the diff cannot be read, run the crawl.
-        if ! changed=$(git diff --name-only "$base" HEAD 2>/dev/null); then
+        # Fail open: if the base or the diff cannot be read, run the crawl.
+        if ! base=$(.github/scripts/pr-base.sh) \
+            || ! changed=$(git diff --name-only "$base" HEAD 2>/dev/null); then
           echo 'required=true' >> "$GITHUB_OUTPUT"
           exit 0
         fi

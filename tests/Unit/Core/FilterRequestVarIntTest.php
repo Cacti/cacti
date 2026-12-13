@@ -17,7 +17,7 @@
  * request helper stubs stay out of the suite.
  */
 
-test('gfrv returns an int with the default filter and no options', function () {
+test('gfrv returns an int with the default filter and no options', function (): void {
 	$pipes   = [];
 	$process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/Core/FilterRequestVarInt.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
@@ -26,5 +26,5 @@ test('gfrv returns an int with the default filter and no options', function () {
 	fclose($pipes[1]);
 	fclose($pipes[2]);
 	expect(proc_close($process))->toBe(0)->and($errors)->toBe('');
-	expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(9);
+	expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(19);
 });

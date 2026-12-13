@@ -2,7 +2,7 @@
 
 Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 """
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import importlib.util
 import io
 import json
@@ -33,6 +33,32 @@ class CoverageEvidenceTest(unittest.TestCase):
                 '+++ /dev/null\n@@ -1 +0,0 @@\n-body { color: red; }\n')
         with patch.object(GATE.subprocess, 'check_output', side_effect=['base', diff]):
             self.assertEqual(GATE.added_lines('HEAD^'), {'current.css': {1}})
+
+    def test_only_stylesheets_of_a_theme_missing_at_the_base_are_exempt(self):
+        names = {'include/themes/emerald/main.css', 'include/themes/emerald/default/style.css',
+                 'include/themes/emerald/main.js', 'include/themes/deepness/main.css', 'include/css/main.css'}
+        with patch.object(GATE.subprocess, 'check_output', side_effect=['base', 'include/themes/deepness\ninclude/themes/index.php\n']):
+            self.assertEqual(GATE.new_theme_stylesheets('HEAD^', names),
+                             {'include/themes/emerald/main.css', 'include/themes/emerald/default/style.css'})
+
+    def theme_evaluate(self, theme):
+        # No browser evidence at all: only an exempt stylesheet can pass.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            name = f'include/themes/{theme}/main.css'
+            (root / name).parent.mkdir(parents=True)
+            (root / name).write_text('.x { color: red; }\n')
+            listing = 'include/themes/deepness\n'
+            with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value={name: {1}}), \
+                    patch.object(GATE.subprocess, 'check_output', side_effect=['base', listing]), \
+                    patch('sys.argv', ['gate', '--base', 'HEAD', '--language', 'css']), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                return GATE.main()
+
+    def test_a_new_theme_stylesheet_needs_no_rule_coverage(self):
+        self.assertEqual(self.theme_evaluate('emerald'), 0)
+
+    def test_an_existing_theme_stylesheet_still_needs_rule_coverage(self):
+        self.assertEqual(self.theme_evaluate('deepness'), 1)
 
     def evaluate(self, evidence, added=(3,), minimum=None, clover=None, source_text=None):
         with tempfile.TemporaryDirectory() as temporary:
@@ -77,11 +103,50 @@ class CoverageEvidenceTest(unittest.TestCase):
     def test_covered_statement_passes(self):
         self.assertEqual(self.evaluate({3: 1}), 0)
 
+    def test_clover_statement_passes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'lib').mkdir()
+            source = root / 'lib/example.php'
+            source.write_text('<?php\nfunction example() {\nreturn true;\n}\n')
+            clover = root / 'coverage.xml'
+            clover.write_text(
+                '<?xml version="1.0"?><coverage><project><file name="'
+                + str(source) + '"><line num="3" type="stmt" count="1"/></file></project></coverage>')
+            with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(
+                    GATE, 'added_lines', return_value={'lib/example.php': {3}}), patch(
+                    'sys.argv', ['gate', '--base', 'HEAD', '--php-coverage', str(clover)]), redirect_stdout(io.StringIO()):
+                self.assertEqual(GATE.main(), 0)
+
+    def test_declare_directive_is_not_an_executable_statement(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'lib').mkdir()
+            source = root / 'lib/example.php'
+            source.write_text('<?php\ndeclare(strict_types = 1);\nfunction example() {\nreturn true;\n}\n')
+            coverage = root / 'coverage.json'
+            coverage.write_text(json.dumps({str(source): {'lines': {4: 1}}}))
+            with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(
+                    GATE, 'added_lines', return_value={'lib/example.php': {2, 4}}), patch(
+                    'sys.argv', ['gate', '--base', 'HEAD', '--php-coverage', str(coverage)]), redirect_stdout(io.StringIO()):
+                self.assertEqual(GATE.main(), 0)
+
     def test_unexecuted_statement_fails(self):
         self.assertEqual(self.evaluate({3: -1}), 1)
 
     def test_missing_file_evidence_fails(self):
         self.assertEqual(self.evaluate(None), 1)
+
+    def test_analysed_file_without_statements_passes(self):
+        # An interface has no statements, so neither Xdebug nor the Clover
+        # report gives it a line; being listed by the analyser is the evidence.
+        interface = '<?php\ninterface Example {\npublic function now() : float;\n}\n'
+        self.assertEqual(self.evaluate(None, (2, 3), clover={}, source_text=interface), 0)
+        # A declaration-only file needs no evidence even when the report does not list it.
+        self.assertEqual(self.evaluate(None, (2, 3), source_text=interface), 0)
+        # A listed file without evidence whose added lines hold a statement
+        # still fails, so a Clover report from an older revision cannot pass it.
+        self.assertEqual(self.evaluate(None, (3,), clover={}), 1)
 
     def test_partial_file_instrumentation_fails(self):
         self.assertEqual(self.evaluate({2: 1}), 1)
@@ -121,6 +186,33 @@ class CoverageEvidenceTest(unittest.TestCase):
             with self.subTest(directive=directive):
                 source = '<?php\n' + directive + '\nreturn true;\n'
                 self.assertEqual(self.evaluate({3: 1}, (2, 3), source_text=source), 1)
+
+    INTERFACE = ('<?php\n/*\n | licence\n*/\nnamespace Cacti\\Example;\n\ninterface Example {\n'
+                 '\t/** @return array */\n\tpublic function items(int $id) : array|false;\n}\n')
+    STATE = '<?php\nfinal class State {\n\t/** @var array */\n\tpublic array $seen = [];\n\tpublic int $count = 0;\n}\n'
+
+    ENUM = "<?php\ndeclare(strict_types = 1);\n\nenum Mode : string {\n\tcase Shared    = 'shared';\n\tcase Exclusive = 'exclusive';\n}\n"
+    EXCEPTION = '<?php\ndeclare(strict_types = 1);\nnamespace Cacti\\Lock;\nfinal class LockLapsed extends \\RuntimeException implements LockError {}\n'
+
+    def test_declaration_only_files_need_no_evidence(self):
+        self.assertEqual(self.evaluate(None, range(1, 8), source_text=self.ENUM), 0)
+        self.assertEqual(self.evaluate(None, range(1, 5), source_text=self.EXCEPTION), 0)
+        # An interface or a property-only class compiles to no opcodes, so no
+        # analyser lists it; there is nothing to execute.
+        self.assertEqual(self.evaluate(None, range(1, 11), source_text=self.INTERFACE), 0)
+        self.assertEqual(self.evaluate(None, range(1, 7), source_text=self.STATE), 0)
+
+    def test_a_statement_keeps_an_unmeasured_file_failing(self):
+        for line in ["\techo 'x';", '\tcase Bad = compute();', '\tpublic array $seen = load();', '\tpublic function items() { return []; }',
+                     '\t/** x */ run();', '\t/* a */ run(); /* b */', '\t* run();', '\t*/ run();',
+                     "\tabstract public function f() : int; system('x');", '\tconst X = run();']:
+            with self.subTest(line=line):
+                source = '<?php\nfinal class State {\n' + line + '\n}\n'
+                self.assertEqual(self.evaluate(None, (1, 2, 3, 4), source_text=source), 1)
+
+    def test_code_after_a_closing_comment_keeps_an_unmeasured_file_failing(self):
+        source = '<?php\nfinal class State {\n\t/**\n\t * Doc.\n\t */ run();\n}\n'
+        self.assertEqual(self.evaluate(None, (1, 2, 3, 4, 5, 6), source_text=source), 1)
 
     def test_string_continuation_lines_need_no_opcode(self):
         for opener, closer in [("'", "'"), ('"', '"'), ('<<<SQL\n', '\nSQL'), ("<<<'SQL'\n", '\nSQL')]:

@@ -1,0 +1,1 @@
+Align the scheduler and request-coverage dispatch test expectations with the start_at guard and the two probe groups that run for poller_maintenance.php

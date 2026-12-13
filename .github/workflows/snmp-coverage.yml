@@ -14,6 +14,8 @@ on:
       - 'tests/Unit/DataCollection/Snmp/SnmpSessionErrorLoggingTest.php'
       - 'tests/fixtures/snmp-coverage/**'
       - 'tests/fixtures/snmp_command_probe.php'
+      - 'lib/cache.php'
+      - 'tests/Pest.php'
   pull_request:
     branches: [develop]
     paths:
@@ -27,6 +29,8 @@ on:
       - 'tests/Unit/DataCollection/Snmp/SnmpSessionErrorLoggingTest.php'
       - 'tests/fixtures/snmp-coverage/**'
       - 'tests/fixtures/snmp_command_probe.php'
+      - 'lib/cache.php'
+      - 'tests/Pest.php'
   workflow_dispatch:
 
 permissions:
@@ -47,7 +51,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 

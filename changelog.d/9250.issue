@@ -1,0 +1,1 @@
+Return the empty-message depth to normal in cacti_log() so a later log line is not read as a recursion loop

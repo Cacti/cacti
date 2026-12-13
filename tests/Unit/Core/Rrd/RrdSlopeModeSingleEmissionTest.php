@@ -21,7 +21,7 @@ declare(strict_types = 1);
  * @group regression
  */
 
-test('lib/rrd.php emits --slope-mode from exactly one site', function () {
+test('lib/rrd.php emits --slope-mode from exactly one site', function (): void {
 	$path   = dirname(__DIR__, 4) . '/lib/rrd.php';
 	$source = file_get_contents($path);
 

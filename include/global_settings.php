@@ -2021,6 +2021,20 @@ $settings['authentication'] = [
 		'default'       => 'on',
 		'method'        => 'checkbox'
 	],
+	'user_log_retention' => [
+		'friendly_name' => __('User Log Retention'),
+		'description'   => __('How long to keep sign-in attempts in the User Log.  Older entries are removed once a day.'),
+		'method'        => 'drop_array',
+		'default'       => '365',
+		'array'         => [
+			'0'   => __('Keep All Entries'),
+			'30'  => __('%d Days', 30),
+			'90'  => __('%d Days', 90),
+			'180' => __('%d Days', 180),
+			'365' => __('%d Year', 1),
+			'730' => __('%d Years', 2),
+		]
+	],
 	'maintenance_header' => [
 		'friendly_name' => __('Maintenance Settings'),
 		'method'        => 'spacer',
@@ -2105,6 +2119,64 @@ $settings['authentication'] = [
 			'480'  => __('%d Hours', 8),
 			'960'  => __('%d Hours', 16),
 			'1440' => __('1 Day'),
+		],
+	],
+	'auth_throttle_header' => [
+		'friendly_name' => __('Sign-in Throttling'),
+		'method'        => 'spacer',
+		'collapsible'   => 'true'
+	],
+	'auth_throttle_address_limit' => [
+		'friendly_name' => __('Attempts per Client Address'),
+		'description'   => __('The most sign-in, second factor and password reset attempts accepted from one client address, or one IPv6 /64 network, within the Throttling Interval. Each kind of attempt is counted separately. Further attempts receive the usual failure response without any credential check. Raise this when many users reach Cacti through one proxy or NAT address.'),
+		'method'        => 'drop_array',
+		'default'       => '200',
+		'array'         => [
+			'0'    => __('Disabled'),
+			'50'   => '50',
+			'100'  => '100',
+			'200'  => '200',
+			'500'  => '500',
+			'1000' => '1000',
+		],
+	],
+	'auth_throttle_account_limit' => [
+		'friendly_name' => __('Attempts per Account and Client Address'),
+		'description'   => __('The most attempts for one account name from one client address within the Throttling Interval. A successful sign-in clears this count. This works alongside Lock Accounts, which counts failures for an account from every address.'),
+		'method'        => 'drop_array',
+		'default'       => '10',
+		'array'         => [
+			'0'  => __('Disabled'),
+			'5'  => '5',
+			'10' => '10',
+			'20' => '20',
+			'50' => '50',
+		],
+	],
+	'auth_throttle_2fa_limit' => [
+		'friendly_name' => __('Second Factor Attempts per Account'),
+		'description'   => __('The most second factor codes accepted for one account from all client addresses together within the Throttling Interval. Only a session that has already passed the password step can enter a code, so nobody else can use this count to lock the account out.'),
+		'method'        => 'drop_array',
+		'default'       => '20',
+		'array'         => [
+			'0'   => __('Disabled'),
+			'10'  => '10',
+			'20'  => '20',
+			'50'  => '50',
+			'100' => '100',
+		],
+	],
+	'auth_throttle_interval' => [
+		'friendly_name' => __('Throttling Interval'),
+		'description'   => __('The period over which attempts are counted. Attempts older than this stop counting gradually over the following period.'),
+		'method'        => 'drop_array',
+		'default'       => '600',
+		'array'         => [
+			'300'  => __('%d Minutes', 5),
+			'600'  => __('%d Minutes', 10),
+			'900'  => __('%d Minutes', 15),
+			'1800' => __('%d Minutes', 30),
+			'3600' => __('1 Hour'),
 		],
 	],
 	'secpass_pwned_header' => [
@@ -2899,9 +2971,15 @@ $settings['data'] = [
 		'array'         => $yearly_timespans
 	],
 	'rrdcheck_hq_header' => [
-		'friendly_name' => __('RRDfile Check'),
+		'friendly_name' => __('RRDfile Checking and Repair'),
 		'collapsible'   => 'true',
 		'method'        => 'spacer',
+	],
+	'rrd_add_missing_ds' => [
+		'friendly_name' => __('Add Missing Data Sources'),
+		'description'   => __('When an RRDfile update fails because the RRDfile does not contain a Data Source that its Data Template defines, add the missing Data Source to the RRDfile with \'rrdtool tune\' and retry the update.  Each Data Source added is logged as a WARNING.  When disabled, the update failure is logged and the RRDfile is left unchanged.  Requires RRDtool 1.5 or later.'),
+		'method'        => 'checkbox',
+		'default'       => ''
 	],
 	'rrdcheck_enable' => [
 		'friendly_name' => __('Enable RRDfile Check'),
@@ -2943,6 +3021,19 @@ $settings['data'] = [
 		'default'       => '240',
 		'method'        => 'drop_array',
 		'array'         => $rrdcheck_intervals
+	],
+	'rrdcheck_retention' => [
+		'friendly_name' => __('Result Retention'),
+		'description'   => __('How long to keep RRDfile Check results.  Older results are removed once a day.'),
+		'default'       => '7',
+		'method'        => 'drop_array',
+		'array'         => [
+			'1'  => __('%d Day', 1),
+			'3'  => __('%d Days', 3),
+			'7'  => __('%d Week', 1),
+			'14' => __('%d Weeks', 2),
+			'30' => __('%d Days', 30),
+		]
 	],
 	'storage_header' => [
 		'friendly_name' => __('Data Storage Settings'),
