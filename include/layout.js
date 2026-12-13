@@ -1573,13 +1573,9 @@ function sessionNoticesDisplay() {
 
 					break;
 				case MESSAGE_LEVEL_NONE:
-					// Untyped messages, such as the list of graphs created by graphs_new.php,
-					// were shown in the 'Operation successful' dialog before notices existed.
-					if (!title && typeof sessionMessageTitle !== 'undefined') {
-						title = sessionMessageTitle;
-					}
-
-					PopupNotice(message, title);
+					// Untyped messages, such as the list of graphs created by graphs_new.php, can be
+					// long, so they keep the scrollable 'Operation successful' dialog they had before.
+					raiseMessage(title ? title : sessionMessageTitle, sessionMessageSave, message, MESSAGE_LEVEL_NONE);
 
 					break;
 				case MESSAGE_LEVEL_INFO:
