@@ -3098,6 +3098,25 @@ CREATE TABLE `user_auth_group_realm` (
 --
 
 --
+-- Table structure for table `user_auth_identity`
+--
+
+CREATE TABLE `user_auth_identity` (
+  `provider_id` int(10) unsigned NOT NULL,
+  `issuer` varbinary(255) NOT NULL,
+  `subject` varbinary(255) NOT NULL,
+  `user_id` int(10) unsigned NOT NULL,
+  `created` timestamp NOT NULL default current_timestamp,
+  PRIMARY KEY (`provider_id`,`issuer`,`subject`),
+  UNIQUE KEY `provider_user` (`provider_id`,`issuer`,`user_id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Links OpenID Connect issuer and subject pairs to user accounts';
+
+--
+-- Dumping data for table `user_auth_identity`
+--
+
+--
 -- Table structure for table `user_auth_perms`
 --
 

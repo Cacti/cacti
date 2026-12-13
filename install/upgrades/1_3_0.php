@@ -41,6 +41,19 @@ function upgrade_to_1_3_0() : void {
 		KEY page (page)
 	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Stores user defined and published filter layouts'");
 
+	// Opaque OpenID Connect issuer and subject values compare byte for byte,
+	// so they are binary rather than case-insensitive text.
+	db_install_execute("CREATE TABLE IF NOT EXISTS user_auth_identity (
+		provider_id int(10) unsigned NOT NULL,
+		issuer varbinary(255) NOT NULL,
+		subject varbinary(255) NOT NULL,
+		user_id int(10) unsigned NOT NULL,
+		created timestamp NOT NULL default current_timestamp,
+		PRIMARY KEY (provider_id, issuer, subject),
+		UNIQUE KEY provider_user (provider_id, issuer, user_id),
+		KEY user_id (user_id)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Links OpenID Connect issuer and subject pairs to user accounts'");
+
 	upgrade_rate_limiter_state_table();
 
 	db_install_change_column('version', ['name' => 'cacti', 'type' => 'char(30)', 'NULL' => false, 'default' => '']);

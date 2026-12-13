@@ -57,6 +57,7 @@ require_once('./include/auth.php');
 
 use Cacti\Auth\FreshAuthentication;
 use Cacti\Auth\LoginProviderFactory;
+use Cacti\Auth\OpenIdLoginProvider;
 use Cacti\Auth\RedirectLoginProviderInterface;
 use Cacti\Auth\SamlLoginProvider;
 
@@ -242,6 +243,16 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 
 	if (!auth_user_has_access($user)) {
 		auth_display_custom_error_message(__('You do not have access to any area of Cacti.  Contact your administrator.'));
+
+		exit;
+	}
+
+	// OpenID Connect accounts follow the ID token's issuer and subject from
+	// here on. The link is only written for an account allowed to sign in.
+	if ($provider instanceof OpenIdLoginProvider && !$provider->linkIdentity((int) $user['id'], $result->claims)) {
+		cacti_log(sprintf("LOGIN FAILED: User '%s' could not be linked to the identity asserted by SSO Provider '%s'.", $user['username'], $provider->getName()), false, 'AUTH');
+
+		auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
 
 		exit;
 	}

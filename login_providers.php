@@ -667,12 +667,12 @@ function provider_edit() : void {
 			'method'        => 'spacer'
 		],
 		'discovery_url' => [
-			'friendly_name' => __('Discovery URL'),
-			'description'   => __('The Identity Provider\'s OpenID Connect discovery document URL, typically ending in "/.well-known/openid-configuration".'),
+			'friendly_name' => __('Issuer URL'),
+			'description'   => __('The Identity Provider\'s issuer URL, or its full OpenID Connect discovery document URL ending in "/.well-known/openid-configuration". The issuer named in the discovery document must match this URL.'),
 			'method'        => 'textbox',
 			'value'         => '|arg1:discovery_url|',
 			'max_length'    => '255',
-			'placeholder'   => __('https://idp.example.com/.well-known/openid-configuration')
+			'placeholder'   => __('https://idp.example.com/realms/example')
 		],
 		'oidc_claims_header' => [
 			'friendly_name' => __('Claims'),
@@ -680,11 +680,18 @@ function provider_edit() : void {
 		],
 		'oidc_claim_username' => [
 			'friendly_name' => __('Username Claim'),
-			'description'   => __('The ID Token/UserInfo claim that identifies the Cacti username.'),
+			'description'   => __('The ID Token/UserInfo claim that names a new user\'s Cacti account. When the Identity Provider does not send it, a verified email address is used, then the subject identifier. After the first login the account stays linked to the Identity Provider\'s issuer and subject, not to this claim.'),
 			'method'        => 'textbox',
 			'value'         => '|arg1:claim_username|',
 			'default'       => 'preferred_username',
 			'max_length'    => '255'
+		],
+		'oidc_link_existing' => [
+			'friendly_name' => __('Link Existing Accounts'),
+			'description'   => __('Allow the first login of an Identity Provider user to take over an existing Cacti account of this Login Provider whose username matches the Username Claim, and link that account to the user from then on. Leave this off unless the Username Claim is assigned by Identity Provider administrators and cannot be changed by users, otherwise a user could claim another person\'s account.'),
+			'method'        => 'checkbox',
+			'value'         => '|arg1:link_existing|',
+			'default'       => ''
 		],
 		'oidc_claim_full_name' => [
 			'friendly_name' => __('Full Name Claim'),
