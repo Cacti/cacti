@@ -32,6 +32,8 @@ $action = get_request_var('action');
 
 if (in_array($action, array('save', 'update_data', 'clear_user_settings', 'reset_default', 'logout_everywhere'), true)) {
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+		csrf_redirect_refused_get();
+
 		header('Allow: POST');
 		http_response_code(405);
 		exit;
