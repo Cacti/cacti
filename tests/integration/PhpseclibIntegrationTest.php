@@ -13,8 +13,8 @@
  */
 
 use Composer\InstalledVersions;
-use phpseclib4\Crypt\Rijndael;
-use phpseclib4\Crypt\RSA;
+use phpseclib3\Crypt\Rijndael;
+use phpseclib3\Crypt\RSA;
 
 beforeEach(function () {
 	global $config, $database_default, $database_hostname, $database_port, $database_sessions, $encryption;
@@ -40,17 +40,17 @@ afterEach(function () {
 	$encryption        = $this->phpseclibGlobals['encryption'];
 });
 
-test('Composer loads phpseclib 4 without the retired version 3 namespace', function () {
-	expect(InstalledVersions::getPrettyVersion('phpseclib/phpseclib'))->toStartWith('4.')
+test('Composer loads phpseclib 3, the series the SAML signature library requires', function () {
+	expect(InstalledVersions::getPrettyVersion('phpseclib/phpseclib'))->toStartWith('3.')
 		->and(class_exists(RSA::class))->toBeTrue()
 		->and(class_exists(Rijndael::class))->toBeTrue()
-		->and(class_exists('phpseclib3\\Crypt\\RSA'))->toBeFalse();
+		->and(class_exists('phpseclib4\\Crypt\\RSA'))->toBeFalse();
 });
 
-test('Cacti generates and persists a phpseclib 4 RSA key pair', function () {
+test('Cacti generates and persists a phpseclib RSA key pair', function () {
 	global $config, $database_default, $database_hostname, $database_port, $database_sessions;
 
-	$database_hostname = 'phpseclib4-integration';
+	$database_hostname = 'phpseclib-integration';
 	$database_port     = 0;
 	$database_default  = 'cacti';
 	$connection        = new PDO('sqlite::memory:');
@@ -73,7 +73,7 @@ test('Cacti generates and persists a phpseclib 4 RSA key pair', function () {
 		->and($public->getFingerprint())->toBe($settings['rsa_fingerprint']);
 });
 
-test('Cacti encrypted proxy packets round trip through phpseclib 4 keys', function () {
+test('Cacti encrypted proxy packets round trip through phpseclib keys', function () {
 	global $encryption;
 
 	$privateKey = RSA::createKey(2048);
@@ -107,7 +107,7 @@ test('Cacti accepts the legacy oversized symmetric-key packet contract', functio
 	expect(rrdtool_proxy_decrypt($packet, (string) $privateKey))->toBe($plaintext);
 });
 
-test('Cacti fails closed for invalid and unrelated phpseclib 4 private keys', function () {
+test('Cacti fails closed for invalid and unrelated phpseclib private keys', function () {
 	global $encryption;
 
 	$privateKey = RSA::createKey(2048);

@@ -2631,7 +2631,7 @@ input[type="checkbox"].checkbox {
 }
 
 #nav li ul li a {
-	padding: 2px 4px 2px 5px;
+	padding: 2px 4px 2px 32px;
 	background: var(--dp-sidebar);
 }
 
