@@ -90,6 +90,11 @@ updates:
       npm: {patterns: ["*"], update-types: [minor, patch]}
     labels: [dependencies, "area:ui"]
     commit-message: {prefix: deps, include: scope}
+    ignore:
+      # 4.x is a rewrite without the jQuery plugin and moment support that
+      # include/js and the date pickers rely on.
+      - dependency-name: daterangepicker
+        versions: [">=4.0.0"]
 
   - package-ecosystem: npm
     directory: /
