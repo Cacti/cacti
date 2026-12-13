@@ -610,6 +610,14 @@ function form_save() {
 		if (get_nfilter_request_var('password') != get_nfilter_request_var('password_confirm')) {
 			raise_message(4);
 			$_SESSION['sess_error_fields']['password_confirm'] = 'password_confirm';
+		} elseif (get_nfilter_request_var('password') != '') {
+			/* a password an administrator sets is held to the same policy as one the user sets */
+			$policy = secpass_check_pass(get_nfilter_request_var('password'));
+
+			if ($policy != 'ok') {
+				raise_message('password_policy', $policy, MESSAGE_LEVEL_ERROR);
+				$_SESSION['sess_error_fields']['password'] = 'password';
+			}
 		}
 
 		if (get_nfilter_request_var('must_change_password') == 'on' && get_nfilter_request_var('password_change') != 'on') {
@@ -640,6 +648,11 @@ function form_save() {
 		} else {
 			$save['enabled'] = form_input_validate(get_nfilter_request_var('enabled', ''), 'enabled', '', true, 3);
 			$save['realm']   = get_nfilter_request_var('realm', 0);
+		}
+
+		if ($save['realm'] == 0 && $save['enabled'] == 'on' && $password == '') {
+			raise_message('password_required', __('An enabled local user must have a password.'), MESSAGE_LEVEL_ERROR);
+			$_SESSION['sess_error_fields']['password'] = 'password';
 		}
 
 		$save['email_address']        = form_input_validate(get_nfilter_request_var('email_address', ''), 'email_address', '', true, 3);

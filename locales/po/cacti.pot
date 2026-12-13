@@ -20253,3 +20253,7 @@ msgstr ""
 #: user_group_admin.php
 msgid "Group name already in use."
 msgstr ""
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""

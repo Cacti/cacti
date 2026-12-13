@@ -89,3 +89,28 @@ test('a group with a name already in use is not saved', function () {
 		->and($taken['messages'])->toBe(array('Group name already in use.'))
 		->and($fresh['saved']['row']['name'])->toBe('newgroup');
 });
+
+test('a password an administrator sets must meet the password policy', function () {
+	$policy = array('options' => array('secpass_minlen' => '8', 'secpass_reqnum' => 'on', 'secpass_reqmixcase' => 'on', 'secpass_reqspec' => 'on'));
+
+	$weak   = user_save_probe(array('password' => 'a', 'password_confirm' => 'a'), $policy);
+	$strong = user_save_probe(array(), $policy);
+
+	expect($weak['saved'])->toBeNull()
+		->and($weak['errors'])->toBe(array('password'))
+		->and($weak['messages'])->toBe(array('Password must be at least 8 characters!'))
+		->and($strong['saved']['row']['password'])->toBe('hash:Passw0rd!');
+});
+
+test('an enabled local user cannot be saved without a password', function () {
+	$blank    = array('password' => '', 'password_confirm' => '');
+	$new      = user_save_probe($blank);
+	$disabled = user_save_probe($blank + array('enabled' => ''));
+	$existing = user_save_probe($blank + array('id' => '3', 'username' => 'taken'));
+
+	expect($new['saved'])->toBeNull()
+		->and($new['errors'])->toBe(array('password'))
+		->and($new['messages'])->toBe(array('An enabled local user must have a password.'))
+		->and($disabled['saved']['row']['password'])->toBe('')
+		->and($existing['saved']['row']['password'])->toBe('hash:Old-Passw0rd');
+});
