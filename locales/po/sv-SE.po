@@ -16001,6 +16001,11 @@ msgstr "FEL vid skrivning av XML-filen: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "FEL: RRD-filen %s är inte skrivbar"
 
