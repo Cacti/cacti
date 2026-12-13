@@ -16,46 +16,24 @@
  * form_continue_confirmation() renders an 'extra' textbox's 'width' as the
  * input's maxlength.  The Duplicate dialogs' name and title format inputs
  * were given 'width' => 25, so a name such as 'udp/net - udp In Datagrams'
- * could not be typed.  1.2.x allowed 255 characters in all of them.
+ * could not be typed.  1.2.x allowed 255 characters in all of them.  The
+ * probe runs each page's unchanged bulk-action handler up to its dialogs.
  */
 
-function duplicateFormatTextboxes() : array {
-	$root  = dirname(__DIR__, 3);
-	$files = array_merge(glob($root . '/*.php'), [$root . '/lib/html_reports.php']);
-	$found = [];
-
-	foreach ($files as $file) {
-		$source = file_get_contents($file);
-
-		preg_match_all("/'(\w+)'\s*=>\s*\[([^\[\]]*'method'\s*=>\s*'textbox'[^\[\]]*)\]/", $source, $matches, PREG_SET_ORDER);
-
-		foreach ($matches as [, $name, $body]) {
-			// format inputs default to a placeholder such as '<template_title> (1)'
-			if (preg_match("/'default'\s*=>\s*'<\w+>/", $body)) {
-				preg_match("/'width'\s*=>\s*(\d+)/", $body, $width);
-
-				$found[basename($file) . ':' . $name] = isset($width[1]) ? (int) $width[1] : null;
-			}
-		}
-	}
-
-	return $found;
-}
-
 test('duplicate dialogs accept names as long as 1.2.x did', function () {
-	$fields = duplicateFormatTextboxes();
+	$pipes   = [];
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/Core/DuplicateNameFormat.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	expect(is_resource($process))->toBeTrue();
+	$output = stream_get_contents($pipes[1]);
+	$errors = stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	$status = proc_close($process);
 
-	expect($fields)->toHaveKeys([
-		'data_templates.php:title_format',
-		'graph_templates.php:title_format',
-		'host_templates.php:title_format',
-		'cdef.php:title_format',
-		'vdef.php:title_format',
-		'automation_graph_rules.php:name_format',
-		'automation_tree_rules.php:name_format',
-	]);
+	$verdict = json_decode((string) $output, true, 512, JSON_THROW_ON_ERROR);
 
-	foreach ($fields as $field => $width) {
-		expect($width)->toBeGreaterThanOrEqual(255, $field . ' must allow at least 255 characters');
-	}
+	expect($verdict['failures'])->toBe([])
+		->and($status)->toBe(0, $errors)
+		->and(array_keys($verdict['pages']))->toHaveCount(14)
+		->and($verdict['pages']['data_templates'][0])->toMatchArray(['name' => 'title_format', 'width' => 255, 'size' => 30]);
 });
