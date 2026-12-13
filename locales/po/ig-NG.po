@@ -2587,8 +2587,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Pịa 'Gaa n'ihu' iji hichapụ agba nke ụdị agba na-esonụ."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Aha Agba:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Nlereanya Agba"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4508,7 +4510,7 @@ msgstr "Budata"
 msgid "Change Graph Template"
 msgstr "Gbanwee Nlereanya Eserese"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Mepụta Eserese Nchịkọta"
 
@@ -7701,9 +7703,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Chọpụta/Tọọ n'Onwe na Ndepụta Ọzọ Mbụ"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "Nkwugharị %d"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d Nghaghachi"
 
 #: include/global_form.php
 #, php-format
@@ -17163,7 +17166,9 @@ msgid "Template Type"
 msgstr "Ụdị Nlereanya"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Mgbanwe/Ndịiche"
 
 #: package_import.php templates_import.php
@@ -18158,6 +18163,30 @@ msgstr[0] "Mepụta Oyiri Saịtị"
 #: sites.php
 msgid "Site not found."
 msgstr "Ahụghị saịtị."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Ahụghị saịtị."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Ahụghị Iwu Osisi Ọ Bụla"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Eserese Nchịkọta Adịghị"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Ọnụọgụgụ Grafụ na Grafụ Nchịkọta na-eji Isi Data ahụ."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20203,6 +20232,13 @@ msgstr "Ụdị Ngụkọta"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Ụzọ Ntinye Data e ji anakọta data maka Isi Iyi Data jikọtara na Ajụjụ Data a."
+
+#~ msgid "Color Name:"
+#~ msgstr "Aha Agba:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "Nkwugharị %d"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Nkọwa Eserese, Mbugharị na Ngwa Nchọpụta Mperi"
