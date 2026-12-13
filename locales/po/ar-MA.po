@@ -2652,8 +2652,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "انقر فوق &quot;متابعة&quot; لحذف لون قالب اللون التالي."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "اسم اللون:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "قالب اللون"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4703,7 +4705,7 @@ msgstr "تحميل"
 msgid "Change Graph Template"
 msgstr "تغيير قالب الرسم البياني"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "قم بإنشاء Aggregate Graph"
 
@@ -7896,8 +7898,9 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "الاكتشاف التلقائي / التعيين عند أول إعادة فهرسة"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
 msgstr "%d التكرار"
 
 #: include/global_form.php
@@ -17373,7 +17376,9 @@ msgid "Template Type"
 msgstr "نوع القالب"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "التغييرات / الاختلافات"
 
 #: package_import.php templates_import.php
@@ -18433,6 +18438,30 @@ msgstr[5] "تكرار المواقع"
 #: sites.php
 msgid "Site not found."
 msgstr "الموقع غير موجود."
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "الموقع غير موجود."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "لم يتم العثور على قواعد شجرة"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "اعدادات الرسم الكلي"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "عدد قوالب الرسومات البيانية التي تستخدم هذا الاستعلام عن البيانات."
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20608,6 +20637,13 @@ msgstr "النوع الكلي"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "طريقة إدخال البيانات المستخدمة لجمع البيانات لمصادر البيانات المرتبطة بطلب البيانات هذا."
+
+#~ msgid "Color Name:"
+#~ msgstr "اسم اللون:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d التكرار"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "تفاصيل الرسم البياني ، وتصغير المرافق وتصحيح الأخطاء"
