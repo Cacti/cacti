@@ -2606,8 +2606,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "निम्न रंग टेम्पलेट रंग को हटाने के लिए 'जारी रखें' पर क्लिक करें।"
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "रंग का नाम:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "रंग टेम्पलेट"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -4557,7 +4559,7 @@ msgstr "डाउनलोड"
 msgid "Change Graph Template"
 msgstr "ग्राफ़ टेम्पलेट बदलें"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "एग्रीगेट ग्राफ बनाएं"
 
@@ -7752,9 +7754,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "ऑटो डिटेक्ट/पहले री-इंडेक्स पर सेट करें"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d पुनरावृत्ति"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d पुनरावृत्तियाँ"
 
 #: include/global_form.php
 #, php-format
@@ -17245,7 +17248,9 @@ msgid "Template Type"
 msgstr "टेम्पलेट प्रकार"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "परिवर्तन/अंतर"
 
 #: package_import.php templates_import.php
@@ -18260,6 +18265,30 @@ msgstr[1] "साइटों की प्रतिलिपि बनाएँ
 #: sites.php
 msgid "Site not found."
 msgstr "साइट नहीं मिली।"
+
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "साइट नहीं मिली।"
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "कोई ट्री नियम नहीं मिला"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "एग्रीगेट ग्राफ़ मौजूद नहीं है"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "इस डेटा स्रोत का उपयोग करने वाले ग्राफ़ और एग्रीगेट ग्राफ़ की संख्या।"
 
 #: sites.php tree.php
 msgid "Site Name"
@@ -20338,6 +20367,13 @@ msgstr "कुल प्रकार"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "डेटा इनपुट विधि इस डेटा क्वेरी से जुड़े डेटा स्रोतों के लिए डेटा एकत्र करने के लिए उपयोग की जाती है।"
+
+#~ msgid "Color Name:"
+#~ msgstr "रंग का नाम:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d पुनरावृत्ति"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "ग्राफ विवरण, ज़ूमिंग और डिबगिंग यूटिलिटीज"
