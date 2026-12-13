@@ -14,6 +14,9 @@ on:
       - 'sites.php'
       - 'tests/Unit/CactiFormTest.php'
       - 'tests/integration/CactiFormIntegrationTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   pull_request:
     branches: [develop]
     paths:
@@ -27,6 +30,9 @@ on:
       - 'sites.php'
       - 'tests/Unit/CactiFormTest.php'
       - 'tests/integration/CactiFormIntegrationTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   workflow_dispatch:
 
 permissions:

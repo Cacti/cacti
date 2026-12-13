@@ -5,7 +5,7 @@
  +-------------------------------------------------------------------------+
 */
 
-test('mailer implementation uses Symfony Mailer instead of PHPMailer', function () {
+test('mailer implementation uses Symfony Mailer instead of PHPMailer', function (): void {
 	$functions = file_get_contents(__DIR__ . '/../../../../lib/functions.php');
 	$composer  = file_get_contents(__DIR__ . '/../../../../composer.json');
 

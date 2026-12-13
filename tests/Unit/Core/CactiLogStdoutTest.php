@@ -13,7 +13,7 @@
  * loaded unchanged into a probe run as a CLI script and as a web router.
  */
 
-test('cacti_log prints to standard output only under the command line', function () {
+test('cacti_log prints to standard output only under the command line', function (): void {
 	$root = dirname(__DIR__, 3);
 	$php  = escapeshellarg(PHP_BINARY);
 	$cli  = (string) shell_exec($php . ' ' . escapeshellarg($root . '/tests/fixtures/Core/CactiLogOutputProbe.php') . ' 2>&1');

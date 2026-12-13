@@ -20,14 +20,14 @@ require_once dirname(__DIR__, 3) . '/Helpers/UnitStubs.php';
 require_once CACTI_PATH_INCLUDE . '/vendor/autoload.php';
 require_once CACTI_PATH_LIBRARY . '/boost.php';
 
-test('flush still logs through boost_log_ignored_sample_keys', function () use ($root) {
+test('flush still logs through boost_log_ignored_sample_keys', function () use ($root): void {
 	$src = file_get_contents($root . '/lib/boost.php');
 
 	expect($src)->toContain('boost_log_ignored_sample_keys($chunk, $rows, $inserted)');
 	expect($src)->not->toContain('Boost staging ignored one or more duplicate sample keys.');
 });
 
-test('parser reads quoted boost_poller_on_demand tuples', function () {
+test('parser reads quoted boost_poller_on_demand tuples', function (): void {
 	$row = boost_parse_output_tuple("(12,'traffic_in','2026-09-08 09:54:02','1.25')");
 
 	expect($row)->toBe([
@@ -37,7 +37,7 @@ test('parser reads quoted boost_poller_on_demand tuples', function () {
 	]);
 });
 
-test('parser reads cmd.php CURRENT_TIMESTAMP tuples', function () {
+test('parser reads cmd.php CURRENT_TIMESTAMP tuples', function (): void {
 	$row = boost_parse_output_tuple("(7, 'ifHCInOctets', CURRENT_TIMESTAMP(), 'U')");
 
 	expect($row)->toBe([
@@ -47,7 +47,7 @@ test('parser reads cmd.php CURRENT_TIMESTAMP tuples', function () {
 	]);
 });
 
-test('in-batch duplicates name the colliding DS, field, and time', function () {
+test('in-batch duplicates name the colliding DS, field, and time', function (): void {
 	$message = boost_describe_ignored_sample_keys([
 		"(12,'traffic_in','2026-09-08 09:54:02','1')",
 		"(12,'traffic_in','2026-09-08 09:54:02','2')",
@@ -61,7 +61,7 @@ test('in-batch duplicates name the colliding DS, field, and time', function () {
 		->and($message)->not->toContain('traffic_out');
 });
 
-test('collisions against existing rows list the attempted keys', function () {
+test('collisions against existing rows list the attempted keys', function (): void {
 	$message = boost_describe_ignored_sample_keys([
 		"(44,'ds','2026-09-08 09:54:06','9')",
 	], 1, 0);
@@ -71,6 +71,6 @@ test('collisions against existing rows list the attempted keys', function () {
 		->and($message)->toContain('DS[44] ds @ 2026-09-08 09:54:06');
 });
 
-test('describe returns empty when every row was inserted', function () {
+test('describe returns empty when every row was inserted', function (): void {
 	expect(boost_describe_ignored_sample_keys(["(1,'ds','t','1')"], 1, 1))->toBe('');
 });

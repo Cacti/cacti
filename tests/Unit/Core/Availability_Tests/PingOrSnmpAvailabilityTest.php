@@ -111,7 +111,7 @@ function ping_needs_no_sockets() : void {
 	}
 }
 
-test('an OR-mode device answering neither ping nor SNMP is reported down', function () {
+test('an OR-mode device answering neither ping nor SNMP is reported down', function (): void {
 	ping_needs_sockets();
 
 	$ping = ping_probe([], false, false);
@@ -120,7 +120,7 @@ test('an OR-mode device answering neither ping nor SNMP is reported down', funct
 	expect($ping->ping(AVAIL_SNMP_OR_PING, PING_ICMP))->toBeFalse();
 });
 
-test('an OR-mode device that fails ping but answers SNMP is reported up', function () {
+test('an OR-mode device that fails ping but answers SNMP is reported up', function (): void {
 	ping_needs_sockets();
 
 	$ping = ping_probe([], false, true);
@@ -129,7 +129,7 @@ test('an OR-mode device that fails ping but answers SNMP is reported up', functi
 		->and($ping->snmp_calls)->toBe(1);
 });
 
-test('a successful ping still short-circuits the SNMP probe in OR mode', function () {
+test('a successful ping still short-circuits the SNMP probe in OR mode', function (): void {
 	ping_needs_sockets();
 
 	$ping = ping_probe([], true, false);
@@ -139,7 +139,7 @@ test('a successful ping still short-circuits the SNMP probe in OR mode', functio
 		->and($ping->snmp_calls)->toBe(0);
 });
 
-test('a v1/v2 device with no community is still assumed up when the ping fails', function () {
+test('a v1/v2 device with no community is still assumed up when the ping fails', function (): void {
 	ping_needs_sockets();
 
 	$ping = ping_probe(['snmp_community' => '', 'snmp_version' => 2], false, false);
@@ -149,7 +149,7 @@ test('a v1/v2 device with no community is still assumed up when the ping fails',
 		->and($ping->snmp_calls)->toBe(0);
 });
 
-test('a v3 device with no community is still probed over SNMP', function () {
+test('a v3 device with no community is still probed over SNMP', function (): void {
 	ping_needs_sockets();
 
 	$ping = ping_probe(['snmp_community' => '', 'snmp_version' => 3], false, true);
@@ -158,7 +158,7 @@ test('a v3 device with no community is still probed over SNMP', function () {
 		->and($ping->snmp_calls)->toBe(1);
 });
 
-test('AND mode still needs both probes to answer', function () {
+test('AND mode still needs both probes to answer', function (): void {
 	ping_needs_sockets();
 
 	$ping = ping_probe([], true, false);
@@ -170,7 +170,7 @@ test('AND mode still needs both probes to answer', function () {
 	expect($ping->ping(AVAIL_SNMP_AND_PING, PING_ICMP))->toBeTrue();
 });
 
-test('AND mode skips the SNMP probe once the ping has already failed', function () {
+test('AND mode skips the SNMP probe once the ping has already failed', function (): void {
 	ping_needs_sockets();
 
 	$ping = ping_probe([], false, true);
@@ -183,7 +183,7 @@ test('AND mode skips the SNMP probe once the ping has already failed', function 
  * cmd.php builds reduced host arrays, so these keys can be absent rather than
  * empty. Reading them unguarded raised an undefined-key warning.
  */
-test('a host array with no snmp keys at all is handled without warnings', function () {
+test('a host array with no snmp keys at all is handled without warnings', function (): void {
 	ping_needs_sockets();
 
 	$ping = new RecordingPing();
@@ -196,7 +196,7 @@ test('a host array with no snmp keys at all is handled without warnings', functi
 		->and($ping->snmp_calls)->toBe(0);
 });
 
-test('the no-sockets fallback reports a communityless device down, not up', function () {
+test('the no-sockets fallback reports a communityless device down, not up', function (): void {
 	ping_needs_no_sockets();
 
 	// the fallback forces AVAIL_SNMP on a device that has no SNMP configured,
@@ -207,7 +207,7 @@ test('the no-sockets fallback reports a communityless device down, not up', func
 		->and($ping->snmp_calls)->toBe(0);
 });
 
-test('the no-sockets fallback still probes a device that has a community', function () {
+test('the no-sockets fallback still probes a device that has a community', function (): void {
 	ping_needs_no_sockets();
 
 	$ping = ping_probe([], false, true);

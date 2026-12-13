@@ -31,7 +31,7 @@ PHP;
 	return [$process, $pipes[1], trim((string) fgets($pipes[1]))];
 }
 
-test('cacti_format_ipv6_colon brackets an IPv6 literal with a zone index', function () {
+test('cacti_format_ipv6_colon brackets an IPv6 literal with a zone index', function (): void {
 	expect(cacti_format_ipv6_colon('fe80::1%eth0'))->toBe('[fe80::1%eth0]')
 		->and(cacti_format_ipv6_colon('2001:db8::1'))->toBe('[2001:db8::1]')
 		->and(cacti_format_ipv6_colon('[2001:db8::1]'))->toBe('[2001:db8::1]')
@@ -44,7 +44,7 @@ test('cacti_format_ipv6_colon brackets an IPv6 literal with a zone index', funct
 		->and(cacti_format_ipv6_colon('fe80::1%eth0]'))->toBe('fe80::1%eth0]');
 });
 
-test('get_dns_from_ip queries a DNS server given as an IPv6 address', function () {
+test('get_dns_from_ip queries a DNS server given as an IPv6 address', function (): void {
 	$dns = dns_server();
 
 	try {
