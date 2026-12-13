@@ -2632,6 +2632,13 @@ function xml_to_data_input_method($hash, &$xml_array, &$hash_cache) {
 				}
 			}
 
+			/* The packaged Unix - Ping Host script cannot rely on PHP being in the poller's PATH. */
+			if ($field_name == 'input_string' && $hash === '8bd153aeb06e3ff89efc73f35849a7a0'
+				&& isset($xml_array['type_id']) && $xml_array['type_id'] == DATA_INPUT_TYPE_SCRIPT
+				&& $save[$field_name] === '<path_cacti>/scripts/ss_ping.php <ip>') {
+				$save[$field_name] = '<path_php_binary> -q ' . $save[$field_name];
+			}
+
 			/* Apply the same shell-metacharacter guard the GUI save path uses
 			 * so a hostile XML/package cannot persist a command-injection
 			 * payload that the UI would have rejected at data_input.php. */
