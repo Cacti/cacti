@@ -15,31 +15,14 @@ MAX_LINE = 4_096
 TRUNCATED = b"\n[... truncated ...]\n"
 # What the review could not see, for security_review.py to fail closed on.
 STATUS = "collection.json"
-# Leading bytes of each image, font, catalog and archive type that may be left
-# out of the diff. A type with no fixed signature is never left out.
-ASSET_MAGIC = {
-    ".png": (b"\x89PNG\r\n\x1a\n",),
-    ".gif": (b"GIF87a", b"GIF89a"),
-    ".jpg": (b"\xff\xd8\xff",),
-    ".jpeg": (b"\xff\xd8\xff",),
-    ".ico": (b"\x00\x00\x01\x00",),
-    ".bmp": (b"BM",),
-    ".woff": (b"wOFF",),
-    ".woff2": (b"wOF2",),
-    ".ttf": (b"\x00\x01\x00\x00", b"true"),
-    ".otf": (b"OTTO",),
-    ".mo": (b"\xde\x12\x04\x95", b"\x95\x04\x12\xde"),
-    ".pdf": (b"%PDF-",),
-    ".gz": (b"\x1f\x8b",),
-    ".zip": (b"PK\x03\x04", b"PK\x05\x06"),
-}
-# Archives can carry code the review cannot see, so any change to one is a gap.
-ARCHIVES = (".gz", ".zip")
-# git's own binary check also looks for a NUL in the first 8000 bytes.
+# Archives can carry code the review cannot see, whatever their bytes are.
+ARCHIVES = (".zip", ".gz", ".tgz", ".tar", ".bz2", ".xz", ".7z", ".rar", ".jar", ".phar")
+# git's binary check looks for a NUL in the first 8000 bytes; so does this one,
+# which .gitattributes cannot switch off.
 SNIFF_BYTES = 8_000
-# "<?" opens PHP code, short tags included. Only an XML declaration or an XMP
-# packet header, both followed by whitespace, is allowed in an asset.
-OPEN_TAG = re.compile(rb"<\?(?!(?:xml|xpacket)\s)", re.IGNORECASE)
+REGULAR_MODES = ("100644", "100755")
+# Paths per git diff call, well under any command-line length limit.
+PATHS_PER_CALL = 500
 # --text stops git hiding content behind "Binary files differ"; fixed prefixes
 # and no color keep the output stable whatever the runner's git config says.
 DIFF_OPTIONS = ("--text", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/")
@@ -68,25 +51,29 @@ HOTSPOTS = (
 )
 
 
-def git_output(*arguments):
-    """Run git and return its whole output and how many bytes past MAX_BYTES were dropped."""
-    result = subprocess.run(
+def run_git(*arguments):
+    """Run git and return its whole output."""
+    return subprocess.run(
         ["git", "--no-pager", *arguments],
         check=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         timeout=120,
-    )
+    ).stdout
+
+
+def cap(data):
+    """Cut data to MAX_BYTES with a marker; return it and how many bytes were dropped."""
     # The reviewer sees a bounded excerpt either way; truncating keeps the
     # review running on a very large PR instead of failing the job.
-    if len(result.stdout) > MAX_BYTES:
-        return result.stdout[:MAX_BYTES] + TRUNCATED, len(result.stdout) - MAX_BYTES
-    return result.stdout, 0
+    if len(data) > MAX_BYTES:
+        return data[:MAX_BYTES] + TRUNCATED, len(data) - MAX_BYTES
+    return data, 0
 
 
 def git(*arguments):
     """Run git and return its output, cut to MAX_BYTES with a marker."""
-    return git_output(*arguments)[0]
+    return cap(run_git(*arguments))[0]
 
 
 def raw_entries(raw):
@@ -120,34 +107,37 @@ def numstat_entries(numstat):
     return entries
 
 
-def is_asset_blob(name, blob):
-    """True when blob is binary, starts with its type's signature and holds no "<?"."""
-    magic = ASSET_MAGIC.get(Path(name).suffix.lower())
-    return (
-        magic is not None and b"\0" in blob[:SNIFF_BYTES] and blob.startswith(magic) and OPEN_TAG.search(blob) is None
-    )
+def classify(entries, binary_paths, read_blob):
+    """Split changed paths into the text the model reviews and the gaps it cannot.
 
-
-def excluded_assets(entries, read_blob):
-    """The changed paths that may be left out of the text diff.
-
-    A path qualifies only when it is a regular file added or modified by the
-    change, its extension has a signature, its head blob (read_blob returns
-    the bytes and how many were cut) passes is_asset_blob in full, and no
-    other changed path lies below it: an excluded path also hides those.
-    git's attribute-driven binary detection is not consulted.
+    entries come from raw_entries, binary_paths are the paths git reports
+    binary, and read_blob returns a head blob's bytes. A model reads text
+    only, so every binary file, symlink, submodule, type change and archive
+    is a gap. Returns the paths to diff as text and the gaps by kind.
     """
-    paths = {name for name, *_ in entries}
-    assets = []
+    text = []
+    gaps = {"binary_files": [], "special_files": [], "archives": []}
     for name, mode, blob_id, status in entries:
-        if status not in ("A", "M") or mode not in ("100644", "100755"):
-            continue
-        if Path(name).suffix.lower() not in ASSET_MAGIC or any(other.startswith(name + "/") for other in paths):
-            continue
-        blob, cut = read_blob(blob_id)
-        if not cut and is_asset_blob(name, blob):
-            assets.append(name)
-    return assets
+        if mode in ("120000", "160000") or status == "T":
+            gaps["special_files"].append(name)
+        if name.lower().endswith(ARCHIVES):
+            gaps["archives"].append(name)
+        regular_at_head = mode in REGULAR_MODES and status != "D"
+        if name in binary_paths or (regular_at_head and b"\0" in read_blob(blob_id)[:SNIFF_BYTES]):
+            gaps["binary_files"].append(name)
+        else:
+            text.append(name)
+    return text, gaps
+
+
+def diff_paths(span, paths, *options):
+    """git diff output for exactly these paths, in chunks of literal pathspecs."""
+    output = b""
+    for start in range(0, len(paths), PATHS_PER_CALL):
+        # Literal pathspecs: a changed file name must never act as a glob or magic.
+        specs = [f":(literal){name}" for name in paths[start : start + PATHS_PER_CALL]]
+        output += run_git("diff", *options, span, "--", *specs)
+    return output
 
 
 def match_lines(name, source):
@@ -175,33 +165,23 @@ def collect(base, head, output):
     span = f"{merge_base}..{head}"
     plain = ("--no-renames", "--no-ext-diff", "--no-textconv")
     entries = raw_entries(git("diff", "--raw", "-z", "--no-abbrev", *plain, span, "--"))
-    paths = {name for name, *_ in entries}
-    deleted = {name for name, _, _, status in entries if status == "D"}
-    assets = excluded_assets(entries, lambda blob_id: git_output("cat-file", "blob", blob_id))
-    # Literal pathspecs: a changed file name must never act as a glob or magic.
-    excluded = [f":(exclude,literal){name}" for name in assets]
-    diff, omitted = git_output("diff", *DIFF_OPTIONS, span, "--", ".", *excluded)
-    if assets:
-        diff += ("\n[Binary assets changed, not shown: " + ", ".join(repr(n) for n in assets) + "]\n").encode()
-    # Fail closed if the exclusions hid anything besides the assets themselves.
-    shown = {name for name, _ in numstat_entries(git("diff", "--numstat", "-z", *plain, span, "--", ".", *excluded))}
-    hidden_paths = sorted(paths - set(assets) - shown)
-    # Files git would have hidden as binary are shown as text above, but the
-    # reviewer may still miss what they hold.
-    binary_sources = [
-        name
-        for name, binary in numstat_entries(git("diff", "--numstat", "-z", *plain, span, "--"))
-        if binary and name not in assets and name not in deleted
-    ]
-    archives = sorted(name for name in paths - deleted if name.lower().endswith(ARCHIVES))
-    names = git("diff", "--name-only", "-z", "--diff-filter=ACMRT", merge_base, head, "--")
+    binary_paths = {
+        name for name, binary in numstat_entries(git("diff", "--numstat", "-z", *plain, span, "--")) if binary
+    }
+    text_paths, gaps = classify(entries, binary_paths, lambda blob_id: git("cat-file", "blob", blob_id))
+    diff, omitted = cap(diff_paths(span, text_paths, *DIFF_OPTIONS))
+    if gaps["binary_files"]:
+        diff += ("\n[Binary files not shown: " + ", ".join(repr(n) for n in gaps["binary_files"]) + "]\n").encode()
+    # Fail closed if any text path is missing from what git diffed.
+    shown = {name for name, _ in numstat_entries(diff_paths(span, text_paths, "--numstat", "-z", *plain))}
+    gaps["hidden_paths"] = sorted(set(text_paths) - shown)
     hits = []
     unscanned = 0
     total = len(diff)
-    for raw in names.split(b"\0"):
-        if not raw:
+    for name, mode, _, status in entries:
+        # A gitlink has no blob to read; a deleted file has nothing at head.
+        if status == "D" or mode == "160000":
             continue
-        name = os.fsdecode(raw)
         if not name.endswith(".php") or name.startswith(("include/vendor/", "locales/")):
             continue
         if unscanned:
@@ -228,18 +208,14 @@ def collect(base, head, output):
     write_private(output / "pr.diff", diff)
     write_private(output / "grep_hits.txt", "\n".join(hits) or "(no PHP pattern matches)")
     write_private(output / "hotspot_contents.txt", "\n\n".join(hotspots))
-    status = {
-        "omitted_bytes": omitted,
-        "unscanned_files": unscanned,
-        "binary_sources": binary_sources,
-        "hidden_paths": hidden_paths,
-        "archives": archives,
-    }
+    status = {"omitted_bytes": omitted, "unscanned_files": unscanned, **gaps}
     write_private(output / STATUS, json.dumps(status))
     print(f"Collected {len(diff)} diff bytes and {len(hits)} static pattern matches.")
-    gaps = {key: value for key, value in status.items() if value}
-    if gaps:
-        counts = ", ".join(f"{key}={value if isinstance(value, int) else len(value)}" for key, value in gaps.items())
+    incomplete = {key: value for key, value in status.items() if value}
+    if incomplete:
+        counts = ", ".join(
+            f"{key}={value if isinstance(value, int) else len(value)}" for key, value in incomplete.items()
+        )
         print(f"::warning::Security review input is incomplete: {counts}")
 
 

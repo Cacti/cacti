@@ -20,6 +20,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import sys
 import urllib.error
 import urllib.request
@@ -53,6 +54,15 @@ MAX_GREP = 20_000
 MAX_HOTSPOT = 20_000
 # GitHub rejects comments over 65,536 characters.
 MAX_COMMENT = 60_000
+# Unreviewed file names listed in the comment before the rest is summarized.
+MAX_LISTED = 50
+# The collector's lists of files the model cannot review, and how to count them.
+UNREVIEWED = {
+    "binary_files": "binary files not reviewed",
+    "special_files": "symlinks, submodules or type changes not reviewed",
+    "archives": "archives not reviewed",
+    "hidden_paths": "changed paths missing from the diff",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -80,12 +90,13 @@ def read_limited(path: str, max_bytes: int) -> "tuple[str, int]":
     return text, max(len(data) - max_bytes, 0)
 
 
-def input_gaps(status_file: str, omitted: "dict[str, int]") -> "list[str]":
+def input_gaps(status_file: str, omitted: "dict[str, int]") -> "tuple[list[str], list[str]]":
     """Describe every part of the pull request the model did not see.
 
     omitted maps an input name to the bytes read_limited left out of it (-1
     when the file was missing). The collector's status file adds what it cut
-    before writing those files, and any source file git saw as binary.
+    before writing those files and the files a text model cannot review.
+    Returns the gap descriptions (counts only) and the unreviewed file names.
     """
     gaps = []
     for name, count in omitted.items():
@@ -98,25 +109,20 @@ def input_gaps(status_file: str, omitted: "dict[str, int]") -> "list[str]":
         collector_omitted = int(status.get("omitted_bytes", 0))
         unscanned = int(status.get("unscanned_files", 0))
         listed = {}
-        for key in ("binary_sources", "hidden_paths", "archives"):
+        for key in UNREVIEWED:
             value = status.get(key, [])
-            if not isinstance(value, list):
-                raise TypeError(f"{key} is not a list")
-            listed[key] = len(value)
+            if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+                raise TypeError(f"{key} is not a list of names")
+            listed[key] = value
     except (OSError, ValueError, TypeError, AttributeError):
-        return [*gaps, "the collector's status file is missing or unreadable"]
+        return [*gaps, "the collector's status file is missing or unreadable"], []
     if collector_omitted:
         gaps.append(f"{collector_omitted} bytes of the diff over the collection limit not reviewed")
     if unscanned:
         gaps.append(f"{unscanned} changed PHP files not pattern-scanned")
-    # Counts only: file names come from the pull request and are not posted.
-    messages = {
-        "binary_sources": "source files git treats as binary",
-        "hidden_paths": "changed paths missing from the diff",
-        "archives": "archives changed, whose contents are not reviewed",
-    }
-    gaps += [f"{listed[key]} {text}" for key, text in messages.items() if listed[key]]
-    return gaps
+    gaps += [f"{len(listed[key])} {text}" for key, text in UNREVIEWED.items() if listed[key]]
+    names = sorted({name for value in listed.values() for name in value})
+    return gaps, names
 
 
 def report_skipped(reason: str) -> None:
@@ -246,12 +252,13 @@ def _without_decision_line(lines: "list[str]") -> "list[str]":
     return lines
 
 
-def build_comment(review: str, decision: str, incomplete: "str | None") -> str:
+def build_comment(review: str, decision: str, incomplete: "str | None", unreviewed: "list[str] | None" = None) -> str:
     """Build the PR comment: the parsed decision, then the review as literal text.
 
     The diff can steer the model, so none of its words render as Markdown:
     no links, images, HTML, mentions or issue references reach the comment
-    live. Exploit-path lines are dropped as well.
+    live. Exploit-path lines are dropped as well. File names in unreviewed
+    come from the pull request, so they are listed in a literal block too.
     """
     kept = [line for line in review.splitlines() if not _is_exploit_line(line)]
     body = ai_review.truncate("\n".join(_without_decision_line(kept)).strip(), MAX_COMMENT) or "(no details given)"
@@ -261,6 +268,16 @@ def build_comment(review: str, decision: str, incomplete: "str | None") -> str:
     if incomplete:
         parts += [
             f"**Review incomplete:** {incomplete}. Treat this as `{decision}`.",
+            "",
+        ]
+    if unreviewed:
+        listed = [repr(name) for name in unreviewed[:MAX_LISTED]]
+        if len(unreviewed) > MAX_LISTED:
+            listed.append(f"... and {len(unreviewed) - MAX_LISTED} more")
+        parts += [
+            "**Binary files need human review.** The model reads text only and did not review these files:",
+            "",
+            ai_review.literal_block("\n".join(listed)),
             "",
         ]
     parts.append(ai_review.literal_block(body))
@@ -301,7 +318,7 @@ def main() -> None:
     # Hotspots are trusted base excerpts, not part of the change; cutting
     # them short does not hide anything the pull request adds.
     hotspots = read_truncated(HOTSPOT_FILE, MAX_HOTSPOT)
-    gaps = input_gaps(STATUS_FILE, {"diff": diff_omitted, "grep hits": grep_omitted})
+    gaps, unreviewed = input_gaps(STATUS_FILE, {"diff": diff_omitted, "grep hits": grep_omitted})
 
     try:
         review, stop_reason = call_claude(system_prompt, build_user_message(diff, grep_out, hotspots))
@@ -323,7 +340,7 @@ def main() -> None:
     if incomplete:
         print(f"::warning::Security review incomplete: {incomplete}; treating it as {decision}.", file=sys.stderr)
 
-    comment = build_comment(review, decision, incomplete)
+    comment = build_comment(review, decision, incomplete, unreviewed)
     try:
         post_pr_comment(comment)
         print("Security review comment posted.")
@@ -331,8 +348,12 @@ def main() -> None:
         print(f"::warning::Failed to post review comment: {exc}", file=sys.stderr)
         # Print the filtered comment so the review is visible in the workflow
         # log regardless; the log is as public as the comment would be.
+        # Model text must not be read as workflow commands ("::error::...").
+        token = secrets.token_hex(16)
         print("\n--- REVIEW OUTPUT ---\n")
+        print(f"::stop-commands::{token}")
         print(comment)
+        print(f"::{token}::")
 
     # Gate the merge on the model's decision line, not a substring match.
     if decision == DECISION_BLOCK:
