@@ -37,6 +37,9 @@ $GLOBALS['probe_error']   = false;
 $GLOBALS['probe_calls']   = array();
 $GLOBALS['probe_session'] = array();
 
+function cacti_log($message, $output = false, $facility = '', $level = 0) {
+}
+
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
@@ -279,19 +282,24 @@ $items = array(
 	array(102, 1, 104),
 	array(103, 0, 0),
 	array(104, 1, 101), array(104, 1, 102),
+	array(105, 3, 103),
 );
 
+$insert = $pdo->prepare('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, task_item_id) VALUES (?, ?, ?)');
+
 foreach ($items as $item) {
-	$pdo->exec('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, task_item_id) VALUES (' . implode(',', $item) . ')');
+	$insert->execute($item);
 }
 
-$pdo->exec('INSERT INTO graph_local VALUES (100,0,1),(101,0,3),(102,0,1),(103,0,0),(104,7,1)');
-$pdo->exec("INSERT INTO snmp_query_graph VALUES (70,7,1,'Traffic Bits'),(71,7,3,'Processes from Query')");
-$pdo->exec("INSERT INTO snmp_query_graph_rrd VALUES (70,'ifIn'),(70,'ifOut'),(71,'ifIn'),(71,'ifOut')");
+$pdo->exec('INSERT INTO graph_local VALUES (100,0,1),(101,0,3),(102,0,1),(103,0,0),(104,7,1),(105,8,3)');
+$pdo->exec("INSERT INTO snmp_query_graph VALUES (70,7,1,'Traffic Bits'),(71,7,3,'Processes from Query'),(80,8,3,'Processes')");
+$pdo->exec("INSERT INTO snmp_query_graph_rrd VALUES (70,'ifIn'),(70,'ifOut'),(71,'ifIn'),(71,'ifOut'),(80,'hrProc')");
 
 cacti_fixture_source_function($root . '/lib/database.php', 'array_to_sql_or', '');
 cacti_fixture_source_function($root . '/graphs.php', 'get_compatible_graph_template_ids', '');
 cacti_fixture_source_function($root . '/graphs.php', 'get_common_graph_templates', '');
+cacti_fixture_source_function($root . '/graphs.php', 'get_incompatible_graph_template_changes', '');
+cacti_fixture_source_function($root . '/lib/template.php', 'parse_graph_template_id', '');
 
 $compatible = array();
 
@@ -325,7 +333,24 @@ $offers = array(
 	'manual_bulk'       => $offered($manual_editor, array(102)),
 	'empty_editor'      => $offered($empty_editor),
 	'data_query_editor' => $offered($data_query_editor),
+	'queries_a_b'       => $offered($data_query_editor, array(104, 105)),
+	'queries_b_a'       => $offered(array('local_graph_id' => 105, 'graph_template_id' => 3), array(105, 104)),
 );
+
+/* every selected Graph is checked before any is changed, in either selection order */
+$refused = array();
+
+foreach (array(
+	'query_a_output_a_b' => array(array(104, 105), '1_70'),
+	'query_a_output_b_a' => array(array(105, 104), '1_70'),
+	'query_b_output_a_b' => array(array(104, 105), '3_80'),
+	'query_b_output_b_a' => array(array(105, 104), '3_80'),
+	'query_a_alone'      => array(array(104), '1_70'),
+	'plain_mixed'        => array(array(100, 101), '1'),
+	'plain_same'         => array(array(100, 104), '1'),
+) as $case => $change) {
+	$refused[$case] = get_incompatible_graph_template_changes($change[0], parse_graph_template_id($change[1]));
+}
 
 /* ---------- Spike Kill statistics for an archive holding only NaN ---------- */
 
@@ -445,6 +470,7 @@ $color_confirm = ob_get_clean();
 $GLOBALS['probe_results'] = array(
 	'compatible' => $compatible,
 	'offers'     => $offers,
+	'refused'    => $refused,
 	'spike'      => $spike,
 	'paging'     => $paging,
 	'profiles'   => $profiles,

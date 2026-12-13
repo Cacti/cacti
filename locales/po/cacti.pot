@@ -18190,7 +18190,7 @@ msgstr ""
 
 #: graphs.php
 #, php-format
-msgid "Graph '%s' was not changed because the Graph Template does not use its Data Sources."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
 msgstr ""
 
 #: sites.php tree.php

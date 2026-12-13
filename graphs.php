@@ -580,6 +580,15 @@ function get_current_graph_template($local_graph_id) {
  *   Sources and any Graph Template fits.
  */
 function get_compatible_graph_template_ids($local_graph_id) {
+	/* the bulk list and the save check ask for the same Graphs, and Graphs with the same Data
+	 * Templates share the Graph Template requirements, so remember both for the request */
+	static $by_graph = array();
+	static $by_data_templates = array();
+
+	if (array_key_exists($local_graph_id, $by_graph)) {
+		return $by_graph[$local_graph_id];
+	}
+
 	$data_templates = db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_template_id
 		FROM graph_templates_item AS gti
 		INNER JOIN data_template_rrd AS dtr
@@ -588,35 +597,54 @@ function get_compatible_graph_template_ids($local_graph_id) {
 		array($local_graph_id));
 
 	if (!cacti_sizeof($data_templates)) {
-		return false;
+		return $by_graph[$local_graph_id] = false;
 	}
 
 	$data_template_ids = array_filter(array_map('intval', array_column($data_templates, 'data_template_id')));
 
 	/* Data Sources without a Data Template cannot be matched to any Graph Template */
 	if (cacti_sizeof($data_template_ids) != cacti_sizeof($data_templates)) {
-		return array();
+		return $by_graph[$local_graph_id] = array();
 	}
+
+	sort($data_template_ids);
 
 	$dt_list = implode(',', $data_template_ids);
 
-	$candidates = array_map('intval', array_column(db_fetch_assoc("SELECT gt.id
-		FROM graph_templates AS gt
-		INNER JOIN graph_templates_item AS gti
-		ON gti.graph_template_id = gt.id
-		AND gti.local_graph_id = 0
-		LEFT JOIN data_template_rrd AS dtr
-		ON dtr.id = gti.task_item_id
-		GROUP BY gt.id
-		HAVING SUM(dtr.data_template_id IN ($dt_list)) > 0
-		AND SUM(dtr.data_template_id NOT IN ($dt_list)) = 0"), 'id'));
+	if (!isset($by_data_templates[$dt_list])) {
+		$candidates = array_map('intval', array_column(db_fetch_assoc("SELECT gt.id
+			FROM graph_templates AS gt
+			INNER JOIN graph_templates_item AS gti
+			ON gti.graph_template_id = gt.id
+			AND gti.local_graph_id = 0
+			LEFT JOIN data_template_rrd AS dtr
+			ON dtr.id = gti.task_item_id
+			GROUP BY gt.id
+			HAVING SUM(dtr.data_template_id IN ($dt_list)) > 0
+			AND SUM(dtr.data_template_id NOT IN ($dt_list)) = 0"), 'id'));
 
-	if (!cacti_sizeof($candidates)) {
-		return array();
+		$required = array();
+
+		if (cacti_sizeof($candidates)) {
+			$required = db_fetch_assoc('SELECT DISTINCT gti.graph_template_id, dtr.data_source_name
+				FROM graph_templates_item AS gti
+				INNER JOIN data_template_rrd AS dtr
+				ON dtr.id = gti.task_item_id
+				WHERE gti.local_graph_id = 0
+				AND gti.graph_template_id IN (' . implode(',', $candidates) . ')');
+		}
+
+		$by_data_templates[$dt_list] = array($candidates, $required);
 	}
 
-	/* change_graph_template() finds each item's Data Source by name, so every name must exist here */
-	/* names compare without case, as the database collation does */
+	[$candidates, $required] = $by_data_templates[$dt_list];
+
+	if (!cacti_sizeof($candidates)) {
+		return $by_graph[$local_graph_id] = array();
+	}
+
+	/* change_graph_template() finds each item's Data Source by name, so every name must exist
+	 * here, compared without case as the database collation does */
 	$local_names = array_flip(array_map('mb_strtolower', array_column(db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name
 		FROM data_template_rrd AS dtr
 		WHERE dtr.local_data_id IN (
@@ -628,13 +656,6 @@ function get_compatible_graph_template_ids($local_graph_id) {
 		)',
 		array($local_graph_id)), 'data_source_name')));
 
-	$required = db_fetch_assoc('SELECT DISTINCT gti.graph_template_id, dtr.data_source_name
-		FROM graph_templates_item AS gti
-		INNER JOIN data_template_rrd AS dtr
-		ON dtr.id = gti.task_item_id
-		WHERE gti.local_graph_id = 0
-		AND gti.graph_template_id IN (' . implode(',', $candidates) . ')');
-
 	$compatible = array_flip($candidates);
 
 	foreach ($required as $row) {
@@ -643,7 +664,55 @@ function get_compatible_graph_template_ids($local_graph_id) {
 		}
 	}
 
-	return array_keys($compatible);
+	return $by_graph[$local_graph_id] = array_keys($compatible);
+}
+
+/**
+ * Lists the selected Graphs a Graph Template change would disconnect from their Data Sources, so
+ * the change can be refused before any Graph is updated. Used as part of Cacti's graphs
+ * functionality.
+ *
+ * @param array $local_graph_ids The Graphs to change.
+ * @param array $template_data The parsed Graph Template, with the Data Query output type when set.
+ *
+ * @return array The ids of the Graphs the change does not fit.
+ */
+function get_incompatible_graph_template_changes($local_graph_ids, $template_data) {
+	$graph_template_id = (int) $template_data['graph_template_id'];
+	$output_type_id    = (isset($template_data['output_type_id']) ? (int) $template_data['output_type_id'] : 0);
+	$output            = array();
+	$incompatible      = array();
+
+	if ($output_type_id > 0) {
+		$output = db_fetch_row_prepared('SELECT snmp_query_id, graph_template_id
+			FROM snmp_query_graph
+			WHERE id = ?',
+			array($output_type_id));
+	}
+
+	foreach ($local_graph_ids as $local_graph_id) {
+		/* a Data Query output type only fits Graphs of its own Data Query */
+		if ($output_type_id > 0) {
+			$snmp_query_id = (int) db_fetch_cell_prepared('SELECT snmp_query_id
+				FROM graph_local
+				WHERE id = ?',
+				array($local_graph_id));
+
+			if (!cacti_sizeof($output) || (int) $output['snmp_query_id'] != $snmp_query_id || (int) $output['graph_template_id'] != $graph_template_id) {
+				$incompatible[] = $local_graph_id;
+
+				continue;
+			}
+		}
+
+		$compatible = get_compatible_graph_template_ids($local_graph_id);
+
+		if ($compatible !== false && !in_array($graph_template_id, $compatible, true)) {
+			$incompatible[] = $local_graph_id;
+		}
+	}
+
+	return $incompatible;
 }
 
 /**
@@ -673,6 +742,20 @@ function get_common_graph_templates(&$graph, $local_graph_ids = array()) {
 	if (!cacti_sizeof($local_graph_ids) && cacti_sizeof($graph) && !empty($graph['local_graph_id'])) {
 		$local_graph_ids = array($graph['local_graph_id']);
 		$editor          = true;
+	}
+
+	/* a Data Query output type belongs to one Data Query, so a selection spanning several has no common choice */
+	$query_ids = array();
+
+	foreach ($local_graph_ids as $local_graph_id) {
+		$query_ids[(int) db_fetch_cell_prepared('SELECT snmp_query_id
+			FROM graph_local
+			WHERE id = ?',
+			array($local_graph_id))] = true;
+	}
+
+	if (cacti_sizeof($query_ids) > 1) {
+		return 'SELECT gt.id, gt.name FROM graph_templates AS gt WHERE 1 = 0';
 	}
 
 	$allowed = false;
@@ -785,24 +868,15 @@ function form_actions() {
 
 				$template_data = parse_graph_template_id($gt_id_unparsed);
 
-				for ($i=0;($i<cacti_count($selected_items));$i++) {
-					/* Data Query Graphs keep their own matching, check the others against their Data Sources */
-					$snmp_query_id = db_fetch_cell_prepared('SELECT snmp_query_id
-						FROM graph_local
-						WHERE id = ?',
-						array($selected_items[$i]));
+				/* check every Graph first, so a change that does not fit one of them changes none */
+				$incompatible = get_incompatible_graph_template_changes($selected_items, $template_data);
 
-					if (empty($snmp_query_id)) {
-						$compatible = get_compatible_graph_template_ids($selected_items[$i]);
-
-						if ($compatible !== false && !in_array((int) $template_data['graph_template_id'], $compatible, true)) {
-							raise_message('gt_incompatible_' . $selected_items[$i], __('Graph \'%s\' was not changed because the Graph Template does not use its Data Sources.', get_graph_title($selected_items[$i])), MESSAGE_LEVEL_WARN);
-
-							continue;
-						}
+				if (cacti_sizeof($incompatible)) {
+					raise_message('gt_incompatible', __('No Graphs were changed because the Graph Template does not use the Data Sources of %s.', implode(', ', array_map('get_graph_title', $incompatible))), MESSAGE_LEVEL_ERROR);
+				} else {
+					for ($i=0;($i<cacti_count($selected_items));$i++) {
+						change_graph_template($selected_items[$i], $gt_id_unparsed, true);
 					}
-
-					change_graph_template($selected_items[$i], $gt_id_unparsed, true);
 				}
 			} elseif (get_request_var('drp_action') == '3') { // duplicate
 				for ($i=0;($i<cacti_count($selected_items));$i++) {

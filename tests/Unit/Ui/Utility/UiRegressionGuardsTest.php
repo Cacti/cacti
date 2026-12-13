@@ -38,7 +38,22 @@ test('the change graph template list is the intersection over the selection and 
 		->and($offers['manual_editor'])->toBe([1])
 		->and($offers['manual_bulk'])->toBe([])
 		->and($offers['empty_editor'])->toBe([1, 2, 3, 4, 5, 6])
-		->and($offers['data_query_editor'])->toBe(['1_70']);
+		->and($offers['data_query_editor'])->toBe(['1_70'])
+		->and($offers['queries_a_b'])->toBe([])
+		->and($offers['queries_b_a'])->toBe([]);
+});
+
+test('a graph template change that does not fit every selected graph is refused before any graph changes', function () {
+	$refused = $GLOBALS['ui_regression_guards']['refused'];
+
+	// 104 belongs to Data Query 7 and graphs in/out, 105 to Data Query 8 and graphs proc
+	expect($refused['query_a_output_a_b'])->toBe([105])
+		->and($refused['query_a_output_b_a'])->toBe([105])
+		->and($refused['query_b_output_a_b'])->toBe([104])
+		->and($refused['query_b_output_b_a'])->toBe([104])
+		->and($refused['query_a_alone'])->toBe([])
+		->and($refused['plain_mixed'])->toBe([101])
+		->and($refused['plain_same'])->toBe([]);
 });
 
 test('spike kill statistics print an archive holding only NaN samples instead of failing', function () {
