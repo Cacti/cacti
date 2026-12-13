@@ -3904,16 +3904,3 @@ text.bb-chart-arcs-gauge-title {
 :is(.ccGrid, .ccDialogBody) .ccPill--up   { background: color-mix(in srgb, var(--cc-sev-up,   #3c9a5f) 50%, #000); }
 :is(.ccGrid, .ccDialogBody) .ccPill--warn { background: color-mix(in srgb, var(--cc-sev-warn, #d9830f) 50%, #000); }
 :is(.ccGrid, .ccDialogBody) .ccPill--down { background: color-mix(in srgb, var(--cc-sev-down, #cc0000) 50%, #000); }
-
-/* Automation Matching Indexes marks indexes that have no graph yet with an
-   inline style="color: blue", which is unreadable on the dark rows. */
-.cactiTable td > span[style*="color: blue"],
-.cactiTable td > span[style*="color:blue"] {
-	color: var(--dp-link) !important;
-}
-
-/* Without a format file the report preview paints the e-mail's light #F9F9F9
-   inline background, so it needs dark text rather than the theme's light text. */
-.report_table[style*="#F9F9F9" i] {
-	color: #1b1f1c;
-}

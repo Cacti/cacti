@@ -360,6 +360,12 @@ label {
 	color: blue;
 }
 
+/* Selected and hovered rows recolour their text; highlighted text follows it so it stays readable. */
+tr.selected .newObject,
+tr.selectable:hover .newObject {
+	color: inherit;
+}
+
 .updateObject {
 	color: grey;
 }

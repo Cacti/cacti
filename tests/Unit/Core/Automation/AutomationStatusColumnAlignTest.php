@@ -191,3 +191,25 @@ describe('Automation status column alignment', function (): void {
 		automation_status_align_expect($html, 'Status');
 	});
 });
+
+describe('Automation Matching Indexes highlighting', function (): void {
+	it('marks the indexes a rule would graph with the theme newObject class instead of an inline colour', function (): void {
+		$html = automation_status_align_render(function (): void {
+			// eth0 already has a graph, and a second interface eth1 has none yet
+			db_execute('INSERT INTO graph_templates_item VALUES (1, 1, 1)');
+			db_execute('INSERT INTO data_template_rrd VALUES (1, 1)');
+			db_execute('INSERT INTO data_local VALUES (1, 1)');
+			db_execute('INSERT INTO data_template_data VALUES (1, 1)');
+			db_execute('INSERT INTO data_input_data VALUES (1, 1)');
+			db_execute("INSERT INTO data_input_fields VALUES (1, 'output_type')");
+			db_execute("INSERT INTO host_snmp_cache VALUES (1, 1, 'ifName', 'eth1', '2'), (1, 1, 'ifIndex', '2', '2')");
+
+			display_new_graphs(['id' => 1, 'snmp_query_id' => 1, 'graph_type_id' => 1], 'automation_graph_rules.php');
+		});
+
+		expect($html)->toMatch("/<span id='text\\d+_\\d+' class='newObject'>eth1<\\/span>/")
+			->and($html)->toMatch("/<span id='text\\d+_\\d+'>eth0<\\/span>/")
+			->and($html)->not->toContain('color: blue')
+			->and($html)->toContain('Highlighted text indicates');
+	});
+});

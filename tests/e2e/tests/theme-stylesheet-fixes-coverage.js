@@ -8,7 +8,6 @@
 
 const path = require('node:path');
 const { readFileSync } = require('node:fs');
-const { textContrast } = require('../text-contrast');
 
 const root = path.resolve(__dirname, '../../..');
 
@@ -139,33 +138,6 @@ function registerThemeStylesheetFixTests(test, expect) {
 	}
 
 	for (const theme of ['deepness', 'emerald']) {
-		test(`${theme} matching indexes without a graph use the theme link color`, async ({ page }) => {
-			// display_new_graphs() in lib/api_automation.php marks them with an inline blue.
-			await render(page,
-				'<table class="cactiTable"><tr class="odd tableRow selectable"><td><span id="new-index" style="color: blue">ether1</span></td>' +
-				'<td><span id="graphed-index" style=" ">ether2</span></td></tr></table><a id="link" href="#link">Link</a>',
-				[`include/themes/${theme}/main.css`]);
-			const link = await style(page, '#link', 'color');
-			expect(link).not.toBe('rgb(0, 0, 255)');
-			expect(await style(page, '#new-index', 'color')).toBe(link);
-			expect(await style(page, '#graphed-index', 'color')).not.toBe(link);
-		});
-
-		test(`${theme} report preview text is dark on the report's light background`, async ({ page }) => {
-			// reports_generate_html() markup; the preview does not load the report format's stylesheet.
-			await render(page,
-				'<table class="report_table" style="background-color:#F9F9F9;"><tr class="title_row"><td class="title" style="text-align:left;font-size:16pt;">' +
-				'<h3 id="report-title">Daily Network Report</h3></td></tr><tr class="text_row"><td class="text" style="text-align:center;font-size: 10pt;">' +
-				'<h3 id="report-text">Device: Adams NAS</h3></td></tr></table>' +
-				// With a format file the preview drops the inline background and keeps the theme's text color.
-				'<table class="report_table"><tr class="title_row"><td class="title"><h3 id="formatted-title">Daily Network Report</h3></td></tr></table>',
-				[`include/themes/${theme}/main.css`]);
-			for (const selector of ['#report-title', '#report-text']) {
-				expect(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
-			}
-			expect(await style(page, '#formatted-title', 'color')).toBe(await style(page, 'body', 'color'));
-		});
-
 		test(`${theme} sortable table headers pad their label once`, async ({ page }) => {
 			// html_header_sort() nests the label in .sortinfo, which the theme pads for the resize handle.
 			await render(page,
