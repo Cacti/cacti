@@ -48,9 +48,41 @@ function csrf_error_callback() {
 	session_regenerate_id();
 	raise_message('csrf_timeout');
 	ob_end_clean();
-	header('Location: ' . validate_redirect_url($_SERVER['REQUEST_URI']));
-	csrf_log(__FUNCTION__, 'Timeout, redirecting to ' . validate_redirect_url($_SERVER['REQUEST_URI']));
+
+	$url = csrf_timeout_redirect_url();
+
+	header('Location: ' . $url);
+	csrf_log(__FUNCTION__, 'Timeout, redirecting to ' . $url);
 	exit;
+}
+
+/**
+ * Returns the URL a CSRF timeout sends the browser back to. The browser follows the redirect
+ * with a GET, so for any other method the action named in the query string is dropped: it can be
+ * POST-only, and a GET of it is answered with an empty 405.
+ *
+ * @return string The validated local URL.
+ */
+function csrf_timeout_redirect_url() {
+	$url    = validate_redirect_url($_SERVER['REQUEST_URI']);
+	$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : 'GET';
+	$parts  = explode('?', $url, 2);
+
+	if ($method === 'GET' || $method === 'HEAD' || !isset($parts[1])) {
+		return $url;
+	}
+
+	$kept = array();
+
+	foreach (explode('&', $parts[1]) as $pair) {
+		$name = urldecode(explode('=', $pair, 2)[0]);
+
+		if ($pair !== '' && $name !== 'action') {
+			$kept[] = $pair;
+		}
+	}
+
+	return $parts[0] . (cacti_sizeof($kept) ? '?' . implode('&', $kept) : '');
 }
 
 /**
