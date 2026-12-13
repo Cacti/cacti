@@ -539,7 +539,6 @@ fs_write	./cli/audit_database.php:213		if (file_put_contents($path, $contents) =
 fs_write	./cli/change_device.php:1169		$fh = fopen($file, 'r');
 fs_write	./cli/float_rrdfiles.php:359				$fp = fopen($tmp_file, 'w');
 fs_write	./cli/float_rrdfiles.php:363					$lf     = @fopen('php://stderr', 'w');
-fs_write	./cli/import_template.php:121				$fp = fopen($filename,'r');
 fs_write	./cli/input_whitelist.php:195			if ($tmp_file === false || file_put_contents($tmp_file, $encoded, LOCK_EX) === false || !rename($tmp_file, $config['input_whitelist'])) {
 fs_write	./cli/md5sum.php:180		if (file_put_contents($md5_file,$output) === false) {
 fs_write	./cli/splice_rrd.php:341	file_put_contents($newxmlfile, $new_xml);

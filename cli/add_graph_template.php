@@ -120,7 +120,7 @@ if (cacti_sizeof($parms)) {
 	}
 
 	if (!isset($graph_template_id)) {
-		print "ERROR: You must supply a valid data-query-id for all hosts!\n";
+		print "ERROR: You must supply a valid graph-template-id for all hosts!\n";
 		exit(1);
 	}
 
@@ -128,7 +128,7 @@ if (cacti_sizeof($parms)) {
 	 * verify valid host id and get a name for it
 	 */
 	$host_name = db_fetch_cell_prepared('SELECT hostname FROM host WHERE id = ?', array($host_id));
-	if (!isset($host_name)) {
+	if (empty($host_name)) {
 		print "ERROR: Unknown Host Id ($host_id)\n";
 		exit(1);
 	}
@@ -137,8 +137,15 @@ if (cacti_sizeof($parms)) {
 	 * verify valid graph template and get a name for it
 	 */
 	$graph_template_name = db_fetch_cell_prepared('SELECT name FROM graph_templates WHERE id = ?', array($graph_template_id));
-	if (!isset($graph_template_name)) {
+	if (empty($graph_template_name)) {
 		print "ERROR: Unknown Graph Template Id ($graph_template_id)\n";
+		exit(1);
+	}
+
+	/* data query graph templates are added through their data query */
+	$data_query_graph = db_fetch_cell_prepared('SELECT id FROM snmp_query_graph WHERE graph_template_id = ? LIMIT 1', array($graph_template_id));
+	if (!empty($data_query_graph)) {
+		print "ERROR: Graph Template ($graph_template_id: $graph_template_name) belongs to a Data Query, use add_data_query.php instead\n";
 		exit(1);
 	}
 

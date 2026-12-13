@@ -2969,13 +2969,7 @@ function create_dq_graphs($host_id, $snmp_query_id, $rule) {
 
 				if ($return_array !== false) {
 					if (cacti_sizeof($return_array) && array_key_exists('local_graph_id', $return_array) && array_key_exists('local_data_id', $return_array)) {
-						$data_source_id = db_fetch_cell_prepared('SELECT
-							data_template_rrd.local_data_id
-							FROM graph_templates_item, data_template_rrd
-							WHERE graph_templates_item.local_graph_id = ?
-							AND graph_templates_item.task_item_id = data_template_rrd.id
-							LIMIT 1',
-							array($return_array['local_graph_id']));
+						$data_source_id = '';
 
 						foreach($return_array['local_data_id'] as $item) {
 							push_out_host($host_id, $item);

@@ -253,7 +253,7 @@ function plugin_manage_install_allrealms($plugin) {
  */
 function display_version() {
 	$version = get_cacti_cli_version();
-	print "Cacti Install Utility, Version $version, " . COPYRIGHT_YEARS . PHP_EOL;
+	print "Cacti Plugin Manage Utility, Version $version, " . COPYRIGHT_YEARS . PHP_EOL;
 }
 
 /**

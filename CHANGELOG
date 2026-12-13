@@ -388,11 +388,17 @@ Cacti CHANGELOG
 -issue: Draw each realm once on the User Permissions tab instead of repeating Console Access
 -issue: Escape Automation rule Graph Template names once and show None as markup
 -issue: Exclude Site items from the tree branch selectors
+-issue: Fix add_graphs.php skipping its ds mode checks and accepting a Graph Template that does not belong to the Data Query graph type
 -issue: Fix Automation Graph and Tree Rule pages ending a form they never started, which broke their page script and posted rule saves twice
+-issue: Fix copy_user.php creating an enabled user with an empty name and exiting 0 on errors
+-issue: Fix rebuild_poller_cache.php rebuilding every Device when given --host-id and failing with --threads=0
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Fix Spike Kill failing with a fatal error when an RRA holds only NaN samples
 -issue: Fix the Automation rule matching tables' sort links repeating the query string
 -issue: Fix typos and stray markup in the Device Template, Color Template and import confirmation and preview pages
+-issue: Fix wrong exit codes, banners, messages and option handling in several CLI maintenance scripts
+-issue: Keep add_device.php from changing an existing Device when it refuses a duplicate, and compare a new address with every Device using it
+-issue: Keep install_cacti.php from clearing the installer state and settings when it does not install
 -issue: Keep invalid field highlights on edit forms that draw several sections
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -issue: List only Graph Templates graphing the same Data Templates when changing the Graph Template of a Graph
@@ -417,6 +423,7 @@ Cacti CHANGELOG
 -issue: Validate Data Source Profile step, heartbeat and X-Files Factor values
 -issue: Validate LDAP domain numeric fields before saving the domain
 -issue: Validate request values several pages read without input validation
+-issue: Validate the Device, Template, Data Query, Tree and parent node ids given to the add_data_query, add_datasource, add_graph_template and add_tree CLI scripts
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
 -feature#7364: Allow Users to Choose to Hide Graph Template on Site Trees
 -feature#7388: Allow admin to pass CSV file to change device script for bulk changes

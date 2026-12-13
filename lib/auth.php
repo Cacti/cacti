@@ -484,6 +484,10 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 	input_validate_input_number($new_realm);
 	/* ==================================================== */
 
+	if (trim((string) $new_user) === '') {
+		return false;
+	}
+
 	/* Check get template users array */
 	$user_auth = db_fetch_row_prepared('SELECT *
 		FROM user_auth

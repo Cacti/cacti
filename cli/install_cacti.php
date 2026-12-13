@@ -41,7 +41,12 @@ $force_install  = false;
 display_version();
 
 error_reporting(E_ALL);
-db_execute("DELETE FROM settings WHERE name like 'log_install%' or name = 'install_eula'");
+
+/* Only an install run starts with fresh installer logging and EULA state */
+if (in_array('--install', $parms, true)) {
+	db_execute("DELETE FROM settings WHERE name like 'log_install%' or name = 'install_eula'");
+}
+
 define('log_install_echo', 'on');
 
 if (cacti_sizeof($parms)) {
@@ -188,7 +193,14 @@ $update_char = 'o';
 
 debug_install_array('Options', $options);
 $installer = new Installer($options);
-$results = $installer->jsonSerialize();
+
+if ($installer->getStep() == Installer::STEP_COMPLETE && !$should_install) {
+	/* Rendering the Complete step clears the installer state, so only report it */
+	$results = array('Step' => Installer::STEP_COMPLETE);
+} else {
+	$results = $installer->jsonSerialize();
+}
+
 debug_install_array('Result', $results);
 
 process_install_errors($results);
