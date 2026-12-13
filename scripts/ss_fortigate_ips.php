@@ -39,13 +39,17 @@ function ss_fortigate_ips(int $host_id = 0) : mixed {
 	global $environ, $poller_id, $config;
 
 	if ($host_id <= 0) {
-		return 'ips_detected:0 ips_blocked:0 ips_crit:0 ips_high:0 ips_ano:0' . PHP_EOL;
+		return 'ips_detected:U ips_blocked:U ips_crit:U ips_high:U ips_ano:U' . PHP_EOL;
 	}
 
 	$host = db_fetch_row_prepared('SELECT *
 		FROM host
 		WHERE id = ?',
 		[$host_id]);
+
+	if (!cacti_sizeof($host)) {
+		return 'ips_detected:U ips_blocked:U ips_crit:U ips_high:U ips_ano:U' . PHP_EOL;
+	}
 
 	$oids = [
 		'ips_detected' => '.1.3.6.1.4.1.12356.101.9.2.1.1.1.1',

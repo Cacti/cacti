@@ -84,7 +84,7 @@ function ss_net_snmp_disk_bytes(mixed $host_id_or_hostname = '') : string {
 	global $environ, $poller_id, $config;
 
 	if (empty($host_id_or_hostname) || $host_id_or_hostname === null) {
-		return 'reads:0 writes:0';
+		return 'bytesread:U byteswritten:U';
 	}
 
 	if (!is_numeric($host_id_or_hostname)) {
@@ -160,7 +160,7 @@ function ss_net_snmp_disk_bytes(mixed $host_id_or_hostname = '') : string {
 		[$host_id]);
 
 	if (!cacti_sizeof($host)) {
-		return 'reads:0 writes:0';
+		return 'bytesread:U byteswritten:U';
 	}
 
 	$uptime  = cacti_snmp_get($host['hostname'],
@@ -194,6 +194,7 @@ function ss_net_snmp_disk_bytes(mixed $host_id_or_hostname = '') : string {
 		$host['snmp_port'],
 		$host['snmp_timeout'],
 		$host['snmp_retries'],
+		$host['max_oids'],
 		SNMP_POLLER,
 		$host['snmp_engine_id']);
 
@@ -239,7 +240,8 @@ function ss_net_snmp_disk_bytes(mixed $host_id_or_hostname = '') : string {
 					$bytesread = 'U';
 				} elseif (!isset($previous["br$index"])) {
 					$bytesread = 'U';
-				} else {
+				} elseif ($bytesread !== 'U') {
+					// once one disk has no usable sample the total is unknown
 					$bytesread = ss_counter_step($bytesread, (string) $measure['value'], (string) $previous["br$index"], '18446744073709551616');
 				}
 
@@ -275,7 +277,8 @@ function ss_net_snmp_disk_bytes(mixed $host_id_or_hostname = '') : string {
 					$byteswritten = 'U';
 				} elseif (!isset($previous["bw$index"])) {
 					$byteswritten = 'U';
-				} else {
+				} elseif ($byteswritten !== 'U') {
+					// once one disk has no usable sample the total is unknown
 					$byteswritten = ss_counter_step($byteswritten, (string) $measure['value'], (string) $previous["bw$index"], '18446744073709551616');
 				}
 
@@ -298,6 +301,6 @@ function ss_net_snmp_disk_bytes(mixed $host_id_or_hostname = '') : string {
 	if ($found) {
 		return "bytesread:$bytesread byteswritten:$byteswritten";
 	} else {
-		return 'bytesread:0 byteswritten:0';
+		return 'bytesread:U byteswritten:U';
 	}
 }

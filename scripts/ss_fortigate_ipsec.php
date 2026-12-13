@@ -42,13 +42,17 @@ function ss_fortigate_ipsec(int $host_id = 0) : mixed {
 	$down  = 0;
 
 	if ($host_id <= 0) {
-		return 'total:0 down:0' . PHP_EOL;
+		return 'total:U down:U' . PHP_EOL;
 	}
 
 	$host = db_fetch_row_prepared('SELECT *
 		FROM host
 		WHERE id = ?',
 		[$host_id]);
+
+	if (!cacti_sizeof($host)) {
+		return 'total:U down:U' . PHP_EOL;
+	}
 
 	$tunnels  = cacti_snmp_walk($host['hostname'],
 		$host['snmp_community'],
@@ -63,6 +67,7 @@ function ss_fortigate_ipsec(int $host_id = 0) : mixed {
 		$host['snmp_port'],
 		$host['snmp_timeout'],
 		$host['snmp_retries'],
+		$host['max_oids'],
 		SNMP_POLLER,
 		$host['snmp_engine_id']);
 

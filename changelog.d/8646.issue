@@ -1,0 +1,1 @@
+Report unknown, not zero, from the disk, CPU and FortiGate data collection scripts when a device or sample is missing, keep a disk total unknown once any disk lacks a previous sample, count Cacti Stats logins once per poller interval, and list a filesystem mounted twice once in the Unix partitions query

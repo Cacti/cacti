@@ -37,6 +37,13 @@ test('parse keeps device-backed filesystems with a mount point', function () {
 		->and($rows[1]['device'])->toBe('/dev/mapper/vg.root');
 });
 
+test('a device mounted more than once is listed once (#8646)', function () {
+	$rows = ss_query_unix_partitions_parse(SS_QUERY_UNIX_PARTITIONS_DF . "/dev/hda2             20157744  18553884    579860      97% /srv/bind\n");
+
+	expect(array_column($rows, 'device'))->toBe(['/dev/hda2', '/dev/mapper/vg.root'])
+		->and($rows[0]['mount'])->toBe('/var');
+});
+
 test('index, num_indexes and query print the data query lines', function () {
 	$rows = ss_query_unix_partitions_parse(SS_QUERY_UNIX_PARTITIONS_DF);
 

@@ -117,10 +117,18 @@ function ss_query_unix_partitions_collect(string $cmd = '', string $field = '', 
  */
 function ss_query_unix_partitions_parse(string $df) : array {
 	$rows = [];
+	$seen = [];
 
 	foreach (explode("\n", $df) as $line) {
 		// /dev/hda2             20157744  18553884    579860  97% /var
 		if (preg_match('/^(\/\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(\/\S*)$/', $line, $matches)) {
+			// the device is the index: a device mounted more than once (bind mounts, btrfs subvolumes) reports the same filesystem, so keep its first line only
+			if (isset($seen[$matches[1]])) {
+				continue;
+			}
+
+			$seen[$matches[1]] = true;
+
 			$rows[] = [
 				'device'    => $matches[1],
 				'mount'     => $matches[6],

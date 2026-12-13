@@ -35,7 +35,10 @@ function ss_multicpu_avg(int $device_id) : string {
 		$host['snmp_context'],
 		$host['snmp_port'],
 		$host['snmp_timeout'],
-		$snmp_retries
+		$snmp_retries,
+		$host['max_oids'],
+		SNMP_POLLER,
+		$host['snmp_engine_id']
 	);
 
 	$load = 0;

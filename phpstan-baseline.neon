@@ -6019,6 +6019,12 @@ parameters:
 			path: scripts/ss_fortigate_ipsec.php
 
 		-
+			message: '#^Cannot access offset ''max_oids'' on array\|bool\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: scripts/ss_fortigate_ipsec.php
+
+		-
 			message: '#^Cannot access offset ''snmp_auth_protocol'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -6295,6 +6301,12 @@ parameters:
 			path: scripts/ss_multicpu_avg.php
 
 		-
+			message: '#^Cannot access offset ''max_oids'' on array\|bool\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: scripts/ss_multicpu_avg.php
+
+		-
 			message: '#^Cannot access offset ''snmp_auth_protocol'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -6308,6 +6320,12 @@ parameters:
 
 		-
 			message: '#^Cannot access offset ''snmp_context'' on array\|bool\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: scripts/ss_multicpu_avg.php
+
+		-
+			message: '#^Cannot access offset ''snmp_engine_id'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: scripts/ss_multicpu_avg.php
@@ -6363,7 +6381,7 @@ parameters:
 		-
 			message: '#^Cannot access offset ''max_oids'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
+			count: 3
 			path: scripts/ss_net_snmp_disk_bytes.php
 
 		-
@@ -6447,7 +6465,7 @@ parameters:
 		-
 			message: '#^Cannot access offset ''max_oids'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
+			count: 3
 			path: scripts/ss_net_snmp_disk_io.php
 
 		-

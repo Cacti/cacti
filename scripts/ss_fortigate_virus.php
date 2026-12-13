@@ -39,13 +39,17 @@ function ss_fortigate_virus(int $host_id = 0) : mixed {
 	global $environ, $poller_id, $config;
 
 	if ($host_id <= 0) {
-		return 'vir_detected:0 vir_blocked:0 vir_det_web:0 vir_det_smb:0 vir_det_mail:0' . PHP_EOL;
+		return 'vir_detected:U vir_blocked:U vir_det_web:U vir_det_smb:U vir_det_mail:U' . PHP_EOL;
 	}
 
 	$host = db_fetch_row_prepared('SELECT *
 		FROM host
 		WHERE id = ?',
 		[$host_id]);
+
+	if (!cacti_sizeof($host)) {
+		return 'vir_detected:U vir_blocked:U vir_det_web:U vir_det_smb:U vir_det_mail:U' . PHP_EOL;
+	}
 
 	$oids = [
 		'vir_detected' => '.1.3.6.1.4.1.12356.101.8.2.1.1.1.1',

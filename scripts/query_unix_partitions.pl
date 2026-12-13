@@ -13,7 +13,7 @@ my $val2 = $ARGV[1] // '';
 ($val2) = $val2 =~ /^([\w]+)$/ if $val2 ne '';
 
 my $val3 = $ARGV[2] // '';
-($val3) = $val3 =~ /^([\w\/-]+)$/ if $val3 ne '';
+($val3) = $val3 =~ /^([\w\/.-]+)$/ if $val3 ne '';
 
 my %valid_fields = map { $_ => 1 } qw(device mount total used available percent);
 
@@ -41,9 +41,14 @@ if (($val1 eq "query") || ($val1 eq "get")) {
 open(my $df_fh, '-|', '/bin/df', '-P', '-k', '-l') or exit;
 
 my $count=0;
+my %seen;
 while (<$df_fh>) {
   #/dev/hda2             20157744  18553884    579860  97% /var
   if (/^(\/\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(\/\S*)$/) {
+   # the device is the index: a device mounted more than once (bind mounts,
+   # btrfs subvolumes) reports the same filesystem, so use its first line only
+   next if ($seen{$1}++);
+
    my %output = (
     device => $1,
     mount => $6,
