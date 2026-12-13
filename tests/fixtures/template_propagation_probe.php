@@ -26,7 +26,7 @@
 require __DIR__ . '/automation_creation_bootstrap.php';
 
 require_once $root . '/lib/graph_template_input.php';
-load_actual_functions($root . '/lib/functions.php', ['array_to_sql_or', 'get_hash_data_template', 'generate_hash']);
+load_actual_functions($root . '/lib/functions.php', ['array_to_sql_or', 'get_hash_data_template', '_get_hash_from_table', 'generate_hash']);
 
 $mode = $argv[1];
 clear_fixture();
