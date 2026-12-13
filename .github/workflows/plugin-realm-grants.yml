@@ -10,6 +10,7 @@ on:
       - 'tests/integration/PluginRealmGrantsTest.php'
       - 'tests/integration/fixtures/plugin_realm_grants.php'
       - '.github/workflows/plugin-realm-grants.yml'
+      - '.github/actions/setup-php-composer/**'
   push:
     branches: [develop]
     paths:
@@ -18,6 +19,7 @@ on:
       - 'cli/plugin_manage.php'
       - 'tests/integration/fixtures/plugin_realm_grants.php'
       - '.github/workflows/plugin-realm-grants.yml'
+      - '.github/actions/setup-php-composer/**'
   workflow_dispatch:
 
 permissions:
@@ -68,15 +70,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - name: Setup PHP and install locked dependencies
+        uses: ./.github/actions/setup-php-composer
         with:
           php-version: ${{ matrix.php }}
-          coverage: none
           extensions: pdo_mysql, mbstring, gd, intl, gmp, ldap, sockets, xml, sqlite3
-          tools: composer:2.10.3
-      - name: Install locked dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress
+          dependency-mode: locked-plugin-realm-grants
+          install-args: --no-interaction --prefer-dist --no-progress
       - name: Seed disposable database
         env:
           MYSQL_PWD: fixture-password
