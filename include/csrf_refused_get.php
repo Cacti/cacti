@@ -34,8 +34,10 @@
  * host.php?action=save re-sends it as a GET, which the POST guards refuse.
  * For a top-level browser page load that refusal is a blank page, so the
  * request is sent to the bare script instead.  Everything else keeps the
- * refusal: other methods, XHR and header=false partial loads, fetch metadata
- * that is not a document navigation, and clients that do not accept HTML.
+ * refusal: other methods, XHR and header=false partial loads, a request for
+ * the bare script itself (no query string, so no redirect loop), fetch
+ * metadata that is not a document navigation, and clients that do not accept
+ * HTML.
  *
  * The target is SCRIPT_NAME, set by the server, never REQUEST_URI or Host,
  * and only a plain absolute path to a .php file is accepted, so the redirect
@@ -58,6 +60,12 @@ function csrf_refused_get_redirect_target($server, $get) {
 	}
 
 	if (isset($get['header']) && $get['header'] === 'false') {
+		return '';
+	}
+
+	// Without a query string the request is already the bare script.  Some
+	// scripts require POST even there, so redirecting would loop.
+	if (empty($get)) {
 		return '';
 	}
 

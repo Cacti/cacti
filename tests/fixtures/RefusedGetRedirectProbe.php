@@ -13,13 +13,29 @@
 */
 
 /*
- * Runs csrf_redirect_refused_get() for one request in its own process,
- * because a redirect ends the request with exit.  The helper is loaded from
- * its fixed checked-in path; argv[1] is JSON that only fills $_SERVER and
- * $_GET.  Prints {"status", "reached"} on shutdown.
+ * Runs the real csrf_require_post() or csrf_redirect_refused_get() for one
+ * request in its own process, because both can end the request with exit.
+ * include/csrf.php is loaded from its fixed checked-in path, with csrf-magic
+ * disabled as it is outside the web server.  argv[1] is JSON
+ * {"call": "require_post"|"redirect", "server": {...}, "get": {...}}; it only
+ * selects one of the two direct calls below and fills $_SERVER and $_GET.
+ * Prints {"status", "reached"} on shutdown.
  */
 
-require_once dirname(__DIR__, 2) . '/include/csrf_refused_get.php';
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+$root   = dirname(__DIR__, 2);
+$config = array(
+	'include_path' => $root . '/include',
+	'library_path' => $root . '/lib',
+	'url_path'     => '/',
+	'is_web'       => false,
+);
+
+require_once $root . '/include/csrf.php';
 
 $scenario = json_decode(isset($argv[1]) ? $argv[1] : '{}', true, 512, JSON_THROW_ON_ERROR);
 
@@ -37,6 +53,10 @@ register_shutdown_function(static function () {
 	));
 });
 
-csrf_redirect_refused_get();
+if (isset($scenario['call']) && $scenario['call'] === 'require_post') {
+	csrf_require_post();
+} else {
+	csrf_redirect_refused_get();
+}
 
 $GLOBALS['probe_reached'] = true;
