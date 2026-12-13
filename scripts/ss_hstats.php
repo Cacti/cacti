@@ -65,6 +65,11 @@ function ss_hstats($host_id = 0, $stat = '') {
 			WHERE id = ?",
 			array($host_id));
 
+		/* a device that never reported an uptime has none, not one of zero */
+		if ($stat == 'uptime' && (string) $value === '0') {
+			return 'U';
+		}
+
 		return ($value == '' ? 'U' : $value);
 	}
 

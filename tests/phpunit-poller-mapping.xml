@@ -11,6 +11,7 @@
             <file>Unit/DataCollection/DataQuery/WindowsQueryPathTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
+            <file>Unit/Scripts/DeviceStatsUptimeTest.php</file>
             <file>Unit/Ui/Utility/TimespanCustomDatesTest.php</file>
             <file>Unit/Core/DateTimeFormatTest.php</file>
             <file>Unit/Core/AutomationSnmpCredentialsTest.php</file>
