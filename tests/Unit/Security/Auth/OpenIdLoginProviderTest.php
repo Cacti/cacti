@@ -21,6 +21,17 @@
  */
 
 namespace Cacti\Auth {
+	/**
+	 * Record a log line from the Cacti\Auth classes, then log it as usual.
+	 *
+	 * @param mixed ...$args The cacti_log() arguments.
+	 */
+	function cacti_log(mixed ...$args): void {
+		$GLOBALS['__oidc_test_log'][] = (string) ($args[0] ?? '');
+
+		\cacti_log(...$args);
+	}
+
 	function cacti_http(string $method, string $url, array $options = []): array {
 		$responses = $GLOBALS['__oidc_test_http_responses'] ?? [];
 
@@ -952,11 +963,11 @@ namespace {
 	// linkIdentity()
 	// -----------------------------------------------------------------------
 
-	test('linkIdentity() links an account once, the callback refuses a subject linked elsewhere, and deleting the provider drops its links', function () {
+	test('the callback links an account, refuses an identity it cannot link, and deleting the provider drops its links', function (string $mode, int $passed) {
 		// The fixture writes to its own in-memory database in a separate process:
 		// other files in this suite stub db_execute_prepared() in Cacti\Auth.
 		$pipes   = [];
-		$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/Auth/OidcIdentityLink.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/Auth/OidcIdentityLink.php', $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 		$output  = stream_get_contents($pipes[1]);
 		$errors  = stream_get_contents($pipes[2]);
 		fclose($pipes[1]);
@@ -964,8 +975,30 @@ namespace {
 
 		expect(proc_close($process))->toBe(0)
 			->and($errors)->toBe('')
-			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(12);
-	});
+			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe($passed);
+	})->with([
+		'link and linkIdentity()'         => ['all', 10],
+		'subject linked to another user'  => ['conflict', 1],
+		'identity that cannot be stored'  => ['unlinkable', 1],
+	]);
+
+	test('refusals are logged when provider debugging is on', function (string $claimed, string $logged) {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001), (6, 'bob', 1001)");
+		$this->oidcDb->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (1, 'https://idp.example.test', 'alice-subject', 5)");
+		oidc_stage_callback(oidc_signed_token(['preferred_username' => $claimed], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
+
+		$provider = new class(['id' => 1, 'name' => 'Test OIDC', 'type' => PROVIDER_TYPE_OPENID, 'enabled' => 'on', 'debug' => 'on', 'parameters' => json_encode(['client_id' => 'test-client', 'discovery_url' => 'https://idp.example.test'])]) extends OpenIdLoginProvider {
+		};
+
+		$GLOBALS['__oidc_test_log'] = [];
+
+		expect($provider->complete()->success)->toBeFalse()
+			->and(implode("\n", $GLOBALS['__oidc_test_log']))->toContain($logged);
+	})->with([
+		'claim names a linked account'    => ['alice', 'linked to a different subject'],
+		'claim names an unlinked account' => ['bob', 'Link Existing Accounts is off'],
+	]);
 
 	test('linkIdentity() refuses values that cannot be stored exactly', function (int $userId, array $claims) {
 		expect(oidc_test_provider()->linkIdentity($userId, $claims))->toBeFalse();

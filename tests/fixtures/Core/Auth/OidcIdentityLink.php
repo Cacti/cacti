@@ -18,6 +18,8 @@
  * session transition, and a subject already linked to another account is
  * refused before the transition. It then checks linkIdentity() directly.
  *
+ * Usage: php OidcIdentityLink.php [all|conflict|unlinkable]
+ *
  * This runs in its own process because Pest files stub the database helpers
  * in the Cacti\Auth namespace, which would shadow the real ones here.
  */
@@ -58,14 +60,17 @@ function auth_user_has_access(array $user) : bool {
 }
 
 /**
- * Stop the callback where it would show an error page.
+ * Record a refusal. In the default mode it stops the callback; in a refusal
+ * mode it returns, so login_sso_complete() reaches its own exit.
  *
  * @param string $message The error shown to the user.
- *
- * @return never
  */
-function auth_display_custom_error_message(string $message) : never {
-	throw new LogicException('denied');
+function auth_display_custom_error_message(string $message) : void {
+	if ($GLOBALS['oidc_fixture_mode'] === 'all') {
+		throw new LogicException('denied');
+	}
+
+	$GLOBALS['oidc_fixture_denied'] = true;
 }
 
 /**
@@ -127,27 +132,40 @@ function oidc_fixture_callback(OpenIdLoginProvider $provider) : string {
 	throw new RuntimeException('The callback returned without a decision.');
 }
 
+$GLOBALS['oidc_fixture_mode']   = $argv[1] ?? 'all';
 $assertions                     = 0;
 $GLOBALS['oidc_fixture_claims'] = ['issuer' => 'https://idp.example.test', 'subject' => 'alice-subject'];
 
+// The refusal modes let login_sso_complete() exit as it does in production
+// and check the outcome at shutdown.
+if ($GLOBALS['oidc_fixture_mode'] !== 'all') {
+	$expected = $GLOBALS['oidc_fixture_mode'] === 'conflict' ? 'linked to a different identity' : 'could not be linked';
+
+	if ($GLOBALS['oidc_fixture_mode'] === 'conflict') {
+		// The subject is linked to bob, so alice's account cannot take it.
+		$database->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (1, 'https://idp.example.test', 'alice-subject', 22)");
+	} else {
+		// An identity that cannot be stored passes the conflict check but not the link.
+		$GLOBALS['oidc_fixture_claims']['issuer'] = 'https://idp.example.test/' . str_repeat('i', 240);
+	}
+
+	register_shutdown_function(static function () use ($expected) : void {
+		if (empty($GLOBALS['oidc_fixture_denied']) || !str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), $expected)) {
+			fwrite(STDERR, 'The sign-in was not refused with: ' . $expected . "\n");
+
+			exit(1);
+		}
+
+		print json_encode(['passed' => 1]);
+	});
+
+	login_sso_complete($provider, 1001);
+
+	throw new RuntimeException('The callback continued after a refusal.');
+}
+
 if (oidc_fixture_callback($provider) !== 'transition' || (int) $database->query('SELECT user_id FROM user_auth_identity')->fetchColumn() !== 21) {
 	throw new RuntimeException('A first OpenID Connect sign-in must link the account and continue.');
-}
-$assertions++;
-
-// The same subject is now linked to bob, so alice's account cannot take it.
-$database->exec('UPDATE user_auth_identity SET user_id = 22');
-
-if (oidc_fixture_callback($provider) !== 'denied' || !str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), 'linked to a different identity')) {
-	throw new RuntimeException('A subject linked to another account must be refused before the account is changed.');
-}
-$assertions++;
-
-// An identity that cannot be stored passes the conflict check but not the link.
-$GLOBALS['oidc_fixture_claims'] = ['issuer' => 'https://idp.example.test/' . str_repeat('i', 240), 'subject' => 'alice-subject'];
-
-if (oidc_fixture_callback($provider) !== 'denied' || !str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), 'could not be linked')) {
-	throw new RuntimeException('An identity that cannot be linked must be refused before the session starts.');
 }
 $assertions++;
 

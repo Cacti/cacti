@@ -1,3 +1,5 @@
 if [[ -f tests/fixtures/Core/Auth/OidcIdentityLink.php ]]; then
-	run_probe Auth/OidcIdentityLink.php OidcIdentityLink
+	for mode in all conflict unlinkable; do
+		run_probe Auth/OidcIdentityLink.php "OidcIdentityLink-$mode" "$mode"
+	done
 fi
