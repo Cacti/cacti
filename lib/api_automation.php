@@ -287,16 +287,16 @@ function automation_get_matching_device_sql(array &$rule, int $rule_type) : arra
 			OR h.description LIKE ' . db_qstr('%' . grv('filter') . '%') . '
 			OR h.location LIKE ' . db_qstr('%' . grv('filter') . '%') . '
 			OR h.external_id LIKE ' . db_qstr('%' . grv('filter') . '%') . '
-			OR s.site LIKE ' . db_qstr('%' . grv('filter') . '%') . '
+			OR s.name LIKE ' . db_qstr('%' . grv('filter') . '%') . '
 			OR ht.name LIKE ' . db_qstr('%' . grv('filter') . '%') . ')';
 	} else {
 		$sql_where = "WHERE h.deleted = ''";
 	}
 
 	if (db_column_exists('sites', 'disabled')) {
-		$host_where_disabled = "(IFNULL(TRIM(s.disabled),'') == 'on' OR IFNULL(TRIM(h.disabled),'') == 'on')";
+		$host_where_disabled = "(IFNULL(TRIM(s.disabled),'') = 'on' OR IFNULL(TRIM(h.disabled),'') = 'on')";
 	} else {
-		$host_where_disabled = "(IFNULL(TRIM(h.disabled),'') == 'on')";
+		$host_where_disabled = "(IFNULL(TRIM(h.disabled),'') = 'on')";
 	}
 
 	$host_where_status = gfrv('status');
@@ -313,12 +313,12 @@ function automation_get_matching_device_sql(array &$rule, int $rule_type) : arra
 		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') . "(h.status=$host_where_status AND NOT ($host_where_disabled))";
 	}
 
-	if (grv('host_template_id') == '-1') {
+	if (grv('template_id') == '-1') {
 		// Show all items
-	} elseif (grv('host_template_id') == '0') {
+	} elseif (grv('template_id') == '0') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') . 'h.host_template_id=0';
-	} elseif (!ierv('host_template_id')) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') . 'h.host_template_id=' . (int) grv('host_template_id');
+	} elseif (!ierv('template_id')) {
+		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') . 'h.host_template_id=' . (int) grv('template_id');
 	}
 
 	// build magic query, for matching hosts JOIN tables host and host_template
@@ -942,7 +942,7 @@ function display_new_graphs(array $rule, string $url) : void {
 
 		print $nav;
 
-		html_start_box(__('Matching Indexes [ %s ]&nbsp;', htmle($name)) . display_tooltip(__('A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule.')), '100%', false, 3, 'center', '');
+		html_start_box(__('Matching Indexes [ %s ]&nbsp;', htmle($name)) . display_tooltip(__('Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule.')), '100%', false, 3, 'center', '');
 
 		/**
 		 * print the Data Query table's header
@@ -997,10 +997,11 @@ function display_new_graphs(array $rule, string $url) : void {
 			foreach ($dq_indexes as $row) {
 				form_alternate_row("line$row_counter", true);
 
+				// the theme colours indexes the rule would graph like other objects a run will create
 				if (isset($created_graphs[$row['host_id']][$row['snmp_index']])) {
-					$style = ' ';
+					$class = '';
 				} else {
-					$style = ' style="color: blue"';
+					$class = " class='newObject'";
 				}
 
 				$column_counter = 0;
@@ -1012,10 +1013,10 @@ function display_new_graphs(array $rule, string $url) : void {
 								if ($field_name == 'status') {
 									form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on'), $row['status']), 'status', '', 'center');
 								} else {
-									print "<td><span id='text$row_counter" . '_' . $column_counter . "' $style>" . filter_value($row[$field_name], grv('filter')) . '</span></td>';
+									print "<td><span id='text$row_counter" . '_' . $column_counter . "'$class>" . filter_value($row[$field_name], grv('filter')) . '</span></td>';
 								}
 							} else {
-								print "<td><span id='text$row_counter" . '_' . $column_counter . "' $style></span></td>";
+								print "<td><span id='text$row_counter" . '_' . $column_counter . "'$class></span></td>";
 							}
 
 							$column_counter++;
@@ -1163,17 +1164,17 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 	} elseif ($host_where_status == '-3') {
 		$sql_where .= " AND NOT $host_where_disabled";
 	} elseif ($host_where_status == '-4') {
-		$sql_where .= " AND (h.status!='3' OR $host_where_disabled";
+		$sql_where .= " AND (h.status!='3' OR $host_where_disabled)";
 	} else {
 		$sql_where .= " AND (h.status=$host_where_status AND NOT $host_where_disabled)";
 	}
 
-	if (grv('host_template_id') == '-1') {
+	if (grv('template_id') == '-1') {
 		// Show all items
-	} elseif (grv('host_template_id') == '0') {
+	} elseif (grv('template_id') == '0') {
 		$sql_where .= ' AND h.host_template_id=0';
-	} elseif (!ierv('host_template_id')) {
-		$sql_where .= ' AND h.host_template_id=' . (int) grv('host_template_id');
+	} elseif (!ierv('template_id')) {
+		$sql_where .= ' AND h.host_template_id=' . (int) grv('template_id');
 	}
 
 	// get the WHERE clause for matching hosts

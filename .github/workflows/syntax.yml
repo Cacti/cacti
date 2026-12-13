@@ -564,7 +564,11 @@ jobs:
           exit 0
         fi
 
-        if printf '%s\n' "$changed" | grep -qvE '^(tests/|\.github/|docs/|locales/|CHANGELOG|changelog\.d/|.*\.md$)'; then
+        # The crawl's own script, its server config and this workflow are
+        # under the skipped prefixes, but a change to them must run the crawl.
+        if grep -qxE 'tests/tools/check_all_pages\.sh|tests/tools/cacti\.conf|\.github/workflows/syntax\.yml' <<< "$changed"; then
+          echo 'required=true' >> "$GITHUB_OUTPUT"
+        elif grep -qvE '^(tests/|\.github/|docs/|locales/|CHANGELOG|changelog\.d/|.*\.md$)' <<< "$changed"; then
           echo 'required=true' >> "$GITHUB_OUTPUT"
         else
           echo 'required=false' >> "$GITHUB_OUTPUT"
