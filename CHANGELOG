@@ -375,6 +375,7 @@ Cacti CHANGELOG
 -issue#9486: Indent TICK graph item legends for RRDtool releases before 1.10, which draw the legend box over the first character
 -issue#9499: Fail the data source test when a script or script server data query returns U, so Test Data Sources skips data query graphs that would never have data
 -issue#9513: Restore an RRDfile's owner and group without following a symbolic link, re-check the path before restoring its mode, and skip the restore unless the path is a single-link regular file; restore permission bits only
+-issue#9569: Preserve existing samples and add a value to every row in every archive when adding a Data Source to an RRDfile
 -issue#9593: Use the configured PHP binary for imported Unix Ping scripts and expose interface speed fields as graph outputs
 -issue#9595: Remove the suggested values of a Data Query's Graph Templates when the Data Query is deleted
 -issue: Fix Script Server performance issues with continual checks to the file include file path
