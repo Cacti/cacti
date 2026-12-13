@@ -378,6 +378,7 @@ Cacti CHANGELOG
 -issue#9569: Preserve existing samples and add a value to every row in every archive when adding a Data Source to an RRDfile
 -issue#9593: Use the configured PHP binary for imported Unix Ping scripts and expose interface speed fields as graph outputs
 -issue#9595: Remove the suggested values of a Data Query's Graph Templates when the Data Query is deleted
+-issue#9596: Bind the window resize handler once instead of on every ajax page load
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -issue: Return an account whose password Cacti does not manage from the Change Password page to its saved return page, and correct a mistyped variable in the page's return address check
