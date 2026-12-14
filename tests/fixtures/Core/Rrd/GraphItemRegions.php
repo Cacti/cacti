@@ -123,10 +123,10 @@ foreach (['AVERAGE', 'LAST', 'MAX', 'MIN'] as $cf) {
 	$verdict['gprint'][] = graph_region($region, $locals + ['graph_item' => $item])['txt_graph_items'];
 }
 
-// a VDEF item without a data source falls back to the first DEF, as the CDEF branch does
-$vdef                  = graph_region('/(\$vdef_string = str_replace\(\'CURRENT_DATA_SOURCE\', generate_graph_def_name\(\$cf_ds_cache[^\n]+)/',
-	['vdef_string' => 'CURRENT_DATA_SOURCE,MAXIMUM', 'cf_ds_cache' => ['7:1' => 3], 'cf_ds_key' => ':1']);
-$verdict['vdef_none'] = $vdef['vdef_string'];
+// a VDEF item without a data source reads an unknown CDEF of its own, not a DEF
+$vdef                  = graph_region('/(\$unknown_name = \'nodata\'.*?\$unknown_name, \$vdef_string\);)/s',
+	['vdef_string' => 'CURRENT_DATA_SOURCE,MAXIMUM', 'graph_defs' => '', 'i' => 4]);
+$verdict['vdef_none'] = [$vdef['vdef_string'], $vdef['graph_defs']];
 
 // each least squares variable uses the DEF of its own item
 $lsl = '/prediction\/trending\n(\t+\$def_name = .*?)\n\n\t+if \(\(str_contains\(\$cdef_string, \'\|query_ifHighSpeed/s';
