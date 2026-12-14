@@ -144,6 +144,9 @@ foreach (['collector', 'domain'] as $kind) {
 		// A changed connection: a blank password saves nothing, a typed one saves both.
 		$modes[] = 'moved';
 		$modes[] = 'moved-typed';
+		// A new collector has no saved password: a typed one is saved, an id below zero is refused.
+		$modes[] = 'new-typed';
+		$modes[] = 'negative';
 	}
 	foreach ($modes as $mode) {
 		$GLOBALS['settings_realm'] = $mode !== 'no-settings';
@@ -151,12 +154,12 @@ foreach (['collector', 'domain'] as $kind) {
 		$_REQUEST = $kind === 'collector' ? $collector : $domain;
 		db_execute_prepared('DELETE FROM ' . $table);
 		$db->exec('DELETE FROM user_domains');
-		if ($mode !== 'new') {
+		if (!in_array($mode, ['new', 'new-typed', 'negative'], true)) {
 			$seed = array_intersect_key($_REQUEST + ['group_require' => ''], db_get_table_column_types($table));
 			$seed[$field] = 'stored-fixture';
 			check(sql_save($seed, $table, $key) !== false, 'Seed failed');
 		}
-		$_REQUEST[$field] = $mode === 'replace' || $mode === 'moved-typed' ? "replacement-'fixture" : '';
+		$_REQUEST[$field] = in_array($mode, ['replace', 'moved-typed', 'new-typed', 'negative'], true) ? "replacement-'fixture" : '';
 		if ($mode === 'moved' || $mode === 'moved-typed') {
 			$_REQUEST['dbhost'] = 'moved.example';
 		}
@@ -167,8 +170,11 @@ foreach (['collector', 'domain'] as $kind) {
 		if ($mode === 'clear') {
 			$_REQUEST[$field . '_clear'] = 'on';
 		}
-		if ($mode === 'new') {
+		if ($mode === 'new' || $mode === 'new-typed') {
 			$_REQUEST[$key] = 0;
+		}
+		if ($mode === 'negative') {
+			$_REQUEST[$key] = -5;
 		}
 		if ($mode === 'invalid') {
 			$_REQUEST[$kind === 'collector' ? 'name' : 'server'] = '';
@@ -181,7 +187,14 @@ foreach (['collector', 'domain'] as $kind) {
 		} catch (\SecretCollectorSave\Redirect $redirect) {
 		}
 		$actual = db_fetch_cell_prepared('SELECT ' . $field . ' FROM ' . $table);
-		$expected = $mode === 'replace' || $mode === 'moved-typed' ? "replacement-'fixture" : ($mode === 'clear' ? '' : ($mode === 'new' ? ($kind === 'collector' ? $database_password : '') : 'stored-fixture'));
+		// A new collector without a typed password, or with an id below zero, is not saved (false).
+		if ($kind === 'collector' && ($mode === 'new' || $mode === 'negative')) {
+			$expected = false;
+		} elseif (in_array($mode, ['replace', 'moved-typed', 'new-typed'], true)) {
+			$expected = "replacement-'fixture";
+		} else {
+			$expected = $mode === 'clear' || $mode === 'new' ? '' : 'stored-fixture';
+		}
 		check($actual === $expected, $kind . ' ' . $mode . ' save changed the credential incorrectly');
 		if ($mode === 'no-settings') {
 			check(db_fetch_cell_prepared('SELECT dbhost FROM poller') === $collector['dbhost'], 'Collector database host changed without Settings permission');

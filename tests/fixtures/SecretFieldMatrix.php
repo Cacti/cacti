@@ -161,11 +161,11 @@ foreach ($cases as $case => $data) {
 	check((isset($GLOBALS['writes']['settings_smtp_password']) ? $GLOBALS['writes']['settings_smtp_password'] : null) === $data[2], 'settings ' . $case);
 }
 
-// pollers.php: the saved password, or the main one for a new data collector, backs a blank save.
+// pollers.php: only the saved password backs a blank save; a new data collector has none.
 $GLOBALS['database_password'] = 'main-db-secret';
 $GLOBALS['stored']            = array(2 => 'remote-secret');
 
-check(poller_stored_dbpass(2) === 'remote-secret' && poller_stored_dbpass(0) === 'main-db-secret', 'poller stored');
+check(poller_stored_dbpass(2) === 'remote-secret' && poller_stored_dbpass(0) === '' && poller_stored_dbpass(-5) === '', 'poller stored');
 
 // pollers.php connection test: a blank password only reuses the saved one for the saved target.
 $target = array('dbhost' => 'db.example', 'dbuser' => 'cacti', 'dbdefault' => 'cacti', 'dbport' => '3306', 'dbretries' => '2', 'dbsslkey' => '', 'dbsslcert' => '', 'dbsslca' => '');
