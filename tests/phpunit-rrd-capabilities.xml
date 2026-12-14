@@ -16,6 +16,7 @@
             <file>Unit/Core/ManagementSaveTest.php</file>
             <file>Unit/Core/StreamDeviceSupportTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
+            <file>Unit/Core/PushOutHostChangeLogTest.php</file>
             <file>Unit/Scripts/DeviceStatsUptimeTest.php</file>
             <file>Unit/Ui/Utility/TimespanCustomDatesTest.php</file>
             <file>Unit/Core/DateTimeFormatTest.php</file>
@@ -26,7 +27,7 @@
             <file>Unit/Ui/Utility/UtilityListSearchTest.php</file>
             <file>Unit/Ui/Utility/ExternalLinkSaveTest.php</file>
             <file>Unit/Core/Rrd/RrdCreateItemsTest.php</file>
-            <file>Unit/DataCollection/DataQuery/DataQueryFieldLengthTest.php</file>
+            <file>Unit/Core/DataQueryFieldLengthTest.php</file>
             <file>Unit/Ui/Utility/UiRegressionGuardsTest.php</file>
             <file>Unit/Ui/Utility/TemplateFormValidationTest.php</file>
             <file>Unit/Ui/Utility/FormValidationGuardsTest.php</file>

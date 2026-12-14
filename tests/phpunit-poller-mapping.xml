@@ -11,17 +11,6 @@
             <file>Unit/DataCollection/DataQuery/WindowsQueryPathTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
-            <file>Unit/Scripts/DeviceStatsUptimeTest.php</file>
-            <file>Unit/Ui/Utility/TimespanCustomDatesTest.php</file>
-            <file>Unit/Core/DateTimeFormatTest.php</file>
-            <file>Unit/Core/AutomationSnmpCredentialsTest.php</file>
-            <file>Unit/Ui/Utility/RequestFilterNormalizeTest.php</file>
-            <file>Unit/Ui/Utility/LogViewerPagesTest.php</file>
-            <file>Unit/Security/InputValidation/SettingsTabSaveTest.php</file>
-            <file>Unit/Ui/Utility/UtilityListSearchTest.php</file>
-            <file>Unit/Ui/Utility/ExternalLinkSaveTest.php</file>
-            <file>Unit/Core/Rrd/RrdCreateItemsTest.php</file>
-            <file>Unit/DataCollection/DataQuery/DataQueryFieldLengthTest.php</file>
             <file>Unit/Core/Rrd/PollerOutputRetentionTest.php</file>
             <file>Unit/PollerMappingCacheTest.php</file>
             <file>Unit/DataCollection/Snmp/SnmpWalkEmptyOidTest.php</file>
@@ -42,16 +31,6 @@
             <file>Unit/Security/ShellInjection/InputStringSafetyTest.php</file>
             <file>Unit/DataCollection/Poller/PushOutHostFieldColumnTest.php</file>
             <file>Unit/Ui/Utility/UiRegressionGuardsTest.php</file>
-            <file>Unit/Core/Import/PackageImportPageTest.php</file>
-            <file>Unit/Core/Import/TemplateImportPageTest.php</file>
-            <file>Unit/Core/Export/TemplateExportTest.php</file>
-            <file>Unit/Security/Import/ImportPackageLimitsTest.php</file>
-            <file>Unit/Security/Auth/UserSaveValidationTest.php</file>
-            <file>Unit/Security/Auth/ReservedAccountSettingsTest.php</file>
-            <file>Unit/Security/Auth/LocalLoginProcessTest.php</file>
-            <file>Unit/Security/Auth/ChangePasswordOrderTest.php</file>
-            <file>Unit/Ui/Utility/TemplateFormValidationTest.php</file>
-            <file>Unit/Ui/Utility/FormValidationGuardsTest.php</file>
         </testsuite>
         <testsuite name="ScriptServer">
             <file>Unit/Scripts/ScriptServerHardeningProbeTest.php</file>
