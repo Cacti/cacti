@@ -103,7 +103,6 @@ function rrdtool_reset_language() {
 function rrd_init($output_to_term = true, $read_response = false) {
 	global $config;
 
-	$args = array($output_to_term);
 	$force_storage_location_local = (isset($config['force_storage_location_local']) && $config['force_storage_location_local'] === true ) ? true : false;
 	$function = ($force_storage_location_local === false && read_config_option('storage_location')) ? '__rrd_proxy_init' : '__rrd_init';
 
@@ -111,7 +110,8 @@ function rrd_init($output_to_term = true, $read_response = false) {
 		return __rrd_init_acknowledged();
 	}
 
-	return call_user_func_array($function, $args);
+	/* the proxy takes a log context, not the output flag */
+	return $function === '__rrd_init' ? __rrd_init($output_to_term) : __rrd_proxy_init();
 }
 
 /**
