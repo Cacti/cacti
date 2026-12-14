@@ -396,6 +396,7 @@ Cacti CHANGELOG
 -issue: Draw each realm once on the User Permissions tab instead of repeating Console Access
 -issue: Draw graph errors and denied graphs as an error image instead of text sent as an image
 -issue: Encode search text and filters in list page requests and paging links so &, #, + and % are kept
+-issue: End the other file based sessions of a User on Logout Everywhere
 -issue: Escape Automation rule Graph Template names once and show None as markup
 -issue: Escape the uploaded file name in the template import error and report unreadable, empty or tampered uploads
 -issue: Exclude Site items from the tree branch selectors
