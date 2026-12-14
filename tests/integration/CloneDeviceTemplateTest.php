@@ -76,7 +76,8 @@ beforeEach(function () {
 	$GLOBALS['struct_data_source_item']                                  = ['data_source_name' => [], 'rrd_maximum' => []];
 	$GLOBALS['debug']                                                    = false;
 
-	// device template 1 has graph templates 3 and 4, and data query 1 with the graph templates 1 and 2;
+	// device template 1 has graph templates 3 and 4, and data query 1 with the graph templates 1 and 2,
+	// where graph template 1 serves two graph types;
 	// 1, 2, 4 and 5 all use data template 1, and 2 also uses data template 2
 	$this->db->exec("INSERT INTO data_input (id, hash, name) VALUES (1, 'di1', 'Get SNMP Data')");
 	$this->db->exec("INSERT INTO host_template (id, hash, name) VALUES (1, 'ht1', 'Router'), (2, 'ht2', 'Other')");
@@ -92,11 +93,11 @@ beforeEach(function () {
 		(0, 3, 'g', 4, 1), (0, 4, 'h', 1, 1), (0, 5, 'i', 1, 1), (9, 1, '', 11, 1)");
 	$this->db->exec("INSERT INTO snmp_query (id, hash, name, data_input_id) VALUES (1, 'dq1', 'Interfaces', 1), (2, 'dq2', 'Disks', 1)");
 	$this->db->exec('INSERT INTO host_template_snmp_query (host_template_id, snmp_query_id) VALUES (1, 1), (2, 2)');
-	$this->db->exec("INSERT INTO snmp_query_graph (id, hash, snmp_query_id, name, graph_template_id) VALUES (1, 's1', 1, 'In/Out Bits', 1), (2, 's2', 1, 'In/Out Bytes', 2)");
+	$this->db->exec("INSERT INTO snmp_query_graph (id, hash, snmp_query_id, name, graph_template_id) VALUES (1, 's1', 1, 'In/Out Bits', 1), (2, 's2', 1, 'In/Out Bytes', 2), (3, 's3', 1, 'In/Out Bits (64-bit)', 1)");
 	$this->db->exec("INSERT INTO snmp_query_graph_rrd (snmp_query_graph_id, data_template_id, data_template_rrd_id, snmp_field_name) VALUES
-		(1, 1, 1, 'ifInOctets'), (1, 1, 2, 'ifOutOctets'), (2, 1, 1, 'ifInOctets'), (2, 1, 2, 'ifOutOctets'), (2, 2, 3, 'ifSpeed')");
-	$this->db->exec("INSERT INTO snmp_query_graph_rrd_sv (hash, snmp_query_graph_id, data_template_id, sequence, field_name, text) VALUES ('v1', 1, 1, 1, 'name', '|query_ifName|'), ('v2', 2, 1, 1, 'name', '|query_ifName|')");
-	$this->db->exec("INSERT INTO snmp_query_graph_sv (hash, snmp_query_graph_id, sequence, field_name, text) VALUES ('v3', 1, 1, 'title', '|query_ifAlias|'), ('v4', 2, 1, 'title', '|query_ifAlias|')");
+		(1, 1, 1, 'ifInOctets'), (1, 1, 2, 'ifOutOctets'), (2, 1, 1, 'ifInOctets'), (2, 1, 2, 'ifOutOctets'), (2, 2, 3, 'ifSpeed'), (3, 1, 1, 'ifHCInOctets'), (3, 1, 2, 'ifHCOutOctets')");
+	$this->db->exec("INSERT INTO snmp_query_graph_rrd_sv (hash, snmp_query_graph_id, data_template_id, sequence, field_name, text) VALUES ('v1', 1, 1, 1, 'name', '|query_ifName|'), ('v2', 2, 1, 1, 'name', '|query_ifName|'), ('v5', 3, 1, 1, 'name', '|query_ifName|')");
+	$this->db->exec("INSERT INTO snmp_query_graph_sv (hash, snmp_query_graph_id, sequence, field_name, text) VALUES ('v3', 1, 1, 'title', '|query_ifAlias|'), ('v4', 2, 1, 'title', '|query_ifAlias|'), ('v6', 3, 1, 'title', '|query_ifAlias|')");
 
 	/** @return array<int, string> one line for each row */
 	$this->rows = fn (string $sql): array => array_map(static fn (array $row): string => implode(' ', $row), $this->db->query($sql)->fetchAll(PDO::FETCH_NUM));
@@ -154,7 +155,7 @@ test('cloning a data query twice leaves the original as it is and connects each 
 		INNER JOIN snmp_query AS sq ON sq.id = sqg.snmp_query_id
 		INNER JOIN data_template AS dt ON dt.id = m.data_template_id
 		INNER JOIN data_template_rrd AS r ON r.id = m.data_template_rrd_id
-		WHERE sq.name = %s ORDER BY sqg.id, dt.id DESC, r.id';
+		WHERE sq.name = %s ORDER BY sqg.name, dt.id DESC, r.id';
 	$before  = ($this->rows)(sprintf($mapping, '"Interfaces"'));
 
 	foreach (['(1)', '(2)'] as $number) {
@@ -168,19 +169,35 @@ test('cloning a data query twice leaves the original as it is and connects each 
 			])
 			->and(($this->rows)(sprintf($mapping, "'Interfaces $number'")))->toBe([
 				"Interfaces $number In/Out Bits Traffic $number in ifInOctets", "Interfaces $number In/Out Bits Traffic $number out ifOutOctets",
+				"Interfaces $number In/Out Bits (64-bit) Traffic $number in ifHCInOctets", "Interfaces $number In/Out Bits (64-bit) Traffic $number out ifHCOutOctets",
 				"Interfaces $number In/Out Bytes Traffic $number in ifInOctets", "Interfaces $number In/Out Bytes Traffic $number out ifOutOctets",
 				"Interfaces $number In/Out Bytes Speed speed ifSpeed",
 			])
-			->and(($this->rows)("SELECT sqg.name, dt.name, v.text FROM snmp_query_graph_rrd_sv AS v INNER JOIN data_template AS dt ON dt.id = v.data_template_id INNER JOIN snmp_query_graph AS sqg ON sqg.id = v.snmp_query_graph_id INNER JOIN snmp_query AS sq ON sq.id = sqg.snmp_query_id WHERE sq.name = 'Interfaces $number' ORDER BY v.id"))->toBe([
-				"In/Out Bits Traffic $number |query_ifName|", "In/Out Bytes Traffic $number |query_ifName|",
+			->and(($this->rows)("SELECT sqg.name, dt.name, v.text FROM snmp_query_graph_rrd_sv AS v INNER JOIN data_template AS dt ON dt.id = v.data_template_id INNER JOIN snmp_query_graph AS sqg ON sqg.id = v.snmp_query_graph_id INNER JOIN snmp_query AS sq ON sq.id = sqg.snmp_query_id WHERE sq.name = 'Interfaces $number' ORDER BY sqg.name"))->toBe([
+				"In/Out Bits Traffic $number |query_ifName|", "In/Out Bits (64-bit) Traffic $number |query_ifName|", "In/Out Bytes Traffic $number |query_ifName|",
 			])
-			->and(($this->rows)("SELECT sqg.name, v.text FROM snmp_query_graph_sv AS v INNER JOIN snmp_query_graph AS sqg ON sqg.id = v.snmp_query_graph_id INNER JOIN snmp_query AS sq ON sq.id = sqg.snmp_query_id WHERE sq.name = 'Interfaces $number' ORDER BY v.id"))->toBe([
-				'In/Out Bits |query_ifAlias|', 'In/Out Bytes |query_ifAlias|',
+			->and(($this->rows)("SELECT sqg.name, v.text FROM snmp_query_graph_sv AS v INNER JOIN snmp_query_graph AS sqg ON sqg.id = v.snmp_query_graph_id INNER JOIN snmp_query AS sq ON sq.id = sqg.snmp_query_id WHERE sq.name = 'Interfaces $number' ORDER BY sqg.name"))->toBe([
+				'In/Out Bits |query_ifAlias|', 'In/Out Bits (64-bit) |query_ifAlias|', 'In/Out Bytes |query_ifAlias|',
+			])
+			->and(($this->rows)("SELECT sqg.name, gt.name FROM snmp_query_graph AS sqg INNER JOIN graph_templates AS gt ON gt.id = sqg.graph_template_id INNER JOIN snmp_query AS sq ON sq.id = sqg.snmp_query_id WHERE sq.name = 'Interfaces $number' ORDER BY sqg.name"))->toBe([
+				"In/Out Bits Bits $number", "In/Out Bits (64-bit) Bits $number", "In/Out Bytes Bytes $number",
 			]);
 	}
 
 	expect(($this->rows)(sprintf($mapping, '"Interfaces"')))->toBe($before)
 		->and(($this->rows)('SELECT task_item_id FROM graph_templates_item WHERE local_graph_id = 9'))->toBe(['11']);
+});
+
+test('a graph template of two data queries is cloned once for both', function () {
+	$this->db->exec('INSERT INTO host_template_snmp_query (host_template_id, snmp_query_id) VALUES (1, 2)');
+	$this->db->exec("INSERT INTO snmp_query_graph (id, hash, snmp_query_id, name, graph_template_id) VALUES (4, 's4', 2, 'Disk Bits', 1)");
+	$this->db->exec("INSERT INTO snmp_query_graph_rrd (snmp_query_graph_id, data_template_id, data_template_rrd_id, snmp_field_name) VALUES (4, 1, 1, 'dskIn')");
+
+	expect(($this->clone)(['include_gt' => 'all', 'clone_dq' => 'all', 'include_dt' => 'all']))->toBeInt()
+		->and(($this->rows)("SELECT sq.name, sqg.name, gt.name FROM snmp_query_graph AS sqg INNER JOIN graph_templates AS gt ON gt.id = sqg.graph_template_id INNER JOIN snmp_query AS sq ON sq.id = sqg.snmp_query_id WHERE sq.name LIKE '%(1)' ORDER BY sq.id, sqg.name"))->toBe([
+			'Interfaces (1) In/Out Bits Bits (1)', 'Interfaces (1) In/Out Bits (64-bit) Bits (1)', 'Interfaces (1) In/Out Bytes Bytes (1)', 'Disks (1) Disk Bits Bits (1)',
+		])
+		->and(array_slice(($this->items)(), 0, count($this->original)))->toBe($this->original);
 });
 
 test('cloned graph templates and data templates belong together', function () {
@@ -217,7 +234,7 @@ test('a list of IDs selects the parts', function (array $choice, array $parts) {
 
 test('a list with a wrong ID is refused before anything is written', function (string $kind, string $name, int $known, int $elsewhere) {
 	foreach (['include' => 'included', 'clone' => 'cloned'] as $option => $word) {
-		foreach (['0', '-1', 'x', '', ' 1', $known . '.0'] as $bad) {
+		foreach (['0', '-1', 'x', '%s', '', ' 1', $known . '.0'] as $bad) {
 			expect(($this->clone)(["{$option}_$kind" => "$known,$bad"]))->toContain("FATAL: $name to be $word $bad is not numeric");
 		}
 

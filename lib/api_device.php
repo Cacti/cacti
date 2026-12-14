@@ -2232,17 +2232,17 @@ string $include_dq, string $clone_dq, string $include_dt, string $clone_dt, stri
 	$clone_dq   = cacti_strtolower($clone_dq);
 	$clone_dt   = cacti_strtolower($clone_dt);
 
-	printf('Cloning Criteria for Device Template are:' . PHP_EOL);
-	printf('---------------------------------------------------------------------------' . PHP_EOL);
-	printf('NOTE: Include Graph Template: ' . ($include_gt != '' ? $include_gt : 'none') . PHP_EOL);
-	printf('NOTE: Include Data Query:     ' . ($include_dq != '' ? $include_dq : 'none') . PHP_EOL);
-	printf('NOTE: Include Data Template:  ' . ($include_dt != '' ? $include_dt : 'none') . PHP_EOL);
-	printf('NOTE: Clone Graph Template:   ' . ($clone_gt != '' ? $clone_gt : 'none') . PHP_EOL);
-	printf('NOTE: Clone Data Query:       ' . ($clone_dq != '' ? $clone_dq : 'none') . PHP_EOL);
-	printf('NOTE: Clone Data Template:    ' . ($clone_dt != '' ? $clone_dt : 'none') . PHP_EOL);
-	printf('NOTE: Clone XML Files:        ' . ($clone_xml != '' ? 'yes' : 'no') . PHP_EOL);
-	printf('NOTE: Clone Script Files:     ' . ($clone_script != '' ? 'yes' : 'no') . PHP_EOL);
-	printf('---------------------------------------------------------------------------' . PHP_EOL);
+	print 'Cloning Criteria for Device Template are:' . PHP_EOL;
+	print '---------------------------------------------------------------------------' . PHP_EOL;
+	print 'NOTE: Include Graph Template: ' . ($include_gt != '' ? $include_gt : 'none') . PHP_EOL;
+	print 'NOTE: Include Data Query:     ' . ($include_dq != '' ? $include_dq : 'none') . PHP_EOL;
+	print 'NOTE: Include Data Template:  ' . ($include_dt != '' ? $include_dt : 'none') . PHP_EOL;
+	print 'NOTE: Clone Graph Template:   ' . ($clone_gt != '' ? $clone_gt : 'none') . PHP_EOL;
+	print 'NOTE: Clone Data Query:       ' . ($clone_dq != '' ? $clone_dq : 'none') . PHP_EOL;
+	print 'NOTE: Clone Data Template:    ' . ($clone_dt != '' ? $clone_dt : 'none') . PHP_EOL;
+	print 'NOTE: Clone XML Files:        ' . ($clone_xml != '' ? 'yes' : 'no') . PHP_EOL;
+	print 'NOTE: Clone Script Files:     ' . ($clone_script != '' ? 'yes' : 'no') . PHP_EOL;
+	print '---------------------------------------------------------------------------' . PHP_EOL;
 
 	if ($include_gt == 'all' && $clone_gt != '') {
 		$return['errors'][] = sprintf('FATAL: Include Graph Templates can not be \'all\' when Clone Graph Templates is in use!');
@@ -3033,16 +3033,24 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 					[$new_xmlfile, $new_dq]);
 			}
 
-			// Clone Data Query Graph Templates now
-			$dqgt = $objects['data_query_graph_templates'];
+			// Clone Data Query Graph Templates now; several graph types can share one
+			$dqgt = db_fetch_assoc_prepared('SELECT sqg.id, sqg.graph_template_id, gt.name
+				FROM snmp_query_graph AS sqg
+				INNER JOIN graph_templates AS gt
+				ON gt.id = sqg.graph_template_id
+				WHERE sqg.snmp_query_id = ?
+				ORDER BY sqg.id',
+				[$new_dq]);
 
-			foreach ($dqgt as $gt_id => $gt_data) {
-				if ($gt_data['snmp_query_id'] == $id) {
-					$old_name  = $objects['data_query_graph_templates'][$gt_id]['name'];
-					$new_name  = api_clone_get_unique_name($old_name, 'graph_templates', 'name');
-					$dqgt_name = $objects['data_query_graph_templates'][$gt_id]['sqname'];
+			if (cacti_sizeof($dqgt)) {
+				foreach ($dqgt as $gt_data) {
+					$snmp_query_graph_id = $gt_data['id'];
+					$gt_id               = $gt_data['graph_template_id'];
+					$old_name            = $gt_data['name'];
 
 					if (!isset($duped_graph_templates[$gt_id])) {
+						$new_name = api_clone_get_unique_name($old_name, 'graph_templates', 'name');
+
 						api_clone_message(sprintf('NOTE: Cloning Data Query Graph Template \'%s\' to \'%s\'', $old_name, $new_name), true);
 
 						$new_gt = api_duplicate_graph(0, $gt_id, $new_name, false);
@@ -3053,90 +3061,77 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 						$new_gt = $duped_graph_templates[$gt_id];
 					}
 
+					db_execute_prepared('UPDATE snmp_query_graph
+						SET graph_template_id = ?
+						WHERE id = ?',
+						[$new_gt, $snmp_query_graph_id]);
+
 					/**
-					 * update the snmp_query_graph entries
-					 * Get the snmp_query_graph_id from the duplicated
-					 * data query first to use to update the rest
+					 * Since we clone the Data Query, we will clone the
+					 * Data Template too.  So, get the new SNMP Query Graphs
+					 * Data Template ID
 					 */
-					$snmp_query_graph_id = db_fetch_cell_prepared('SELECT id
-						FROM snmp_query_graph
-						WHERE snmp_query_id = ?
-						AND graph_template_id = ?',
-						[$new_dq, $gt_id]);
+					$data_template_id = db_fetch_cell_prepared('SELECT data_template_id
+						FROM snmp_query_graph_rrd
+						WHERE snmp_query_graph_id = ?',
+						[$snmp_query_graph_id]);
 
-					if ($snmp_query_graph_id > 0) {
-						db_execute_prepared('UPDATE snmp_query_graph
-							SET graph_template_id = ?, name = ?
+					if ($data_template_id > 0) {
+						$old_name = db_fetch_cell_prepared('SELECT name
+							FROM data_template
 							WHERE id = ?',
-							[$new_gt, $dqgt_name, $snmp_query_graph_id]);
+							[$data_template_id]);
 
-						/**
-						 * Since we clone the Data Query, we will clone the
-						 * Data Template too.  So, get the new SNMP Query Graphs
-						 * Data Template ID
-						 */
-						$data_template_id = db_fetch_cell_prepared('SELECT data_template_id
-							FROM snmp_query_graph_rrd
-							WHERE snmp_query_graph_id = ?',
-							[$snmp_query_graph_id]);
+						if (!isset($duped_data_templates[$data_template_id])) {
+							$new_name = api_clone_get_unique_name($old_name, 'data_template', 'name');
 
-						if ($data_template_id > 0) {
-							$old_name = db_fetch_cell_prepared('SELECT name
-								FROM data_template
-								WHERE id = ?',
-								[$data_template_id]);
+							api_clone_message(sprintf('NOTE: Cloning Data Template \'%s\' to \'%s\'', $old_name, $new_name), true);
 
-							if (!isset($duped_data_templates[$data_template_id])) {
-								$new_name = api_clone_get_unique_name($old_name, 'data_template', 'name');
+							$new_dt = api_data_source_duplicate(0, $data_template_id, $new_name);
 
-								api_clone_message(sprintf('NOTE: Cloning Data Template \'%s\' to \'%s\'', $old_name, $new_name), true);
-
-								$new_dt = api_data_source_duplicate(0, $data_template_id, $new_name);
-
-								if (!$new_dt) {
-									return false;
-								}
-
-								$duped_data_templates[$data_template_id] = $new_dt;
+							if (!$new_dt) {
+								return false;
 							}
 
-							$new_dt = $duped_data_templates[$data_template_id];
-
-							// data_query_duplicate() copied these rows, but they still name the original Data Template
-							db_execute_prepared('UPDATE snmp_query_graph_rrd AS sqgr
-								INNER JOIN data_template_rrd AS old_rrd
-								ON old_rrd.id = sqgr.data_template_rrd_id
-								INNER JOIN data_template_rrd AS new_rrd
-								ON new_rrd.data_source_name = old_rrd.data_source_name
-								SET sqgr.data_template_id = new_rrd.data_template_id, sqgr.data_template_rrd_id = new_rrd.id
-								WHERE sqgr.snmp_query_graph_id = ?
-								AND sqgr.data_template_id = ?
-								AND new_rrd.data_template_id = ?
-								AND new_rrd.local_data_id = 0',
-								[$snmp_query_graph_id, $data_template_id, $new_dt]);
-
-							db_execute_prepared('UPDATE snmp_query_graph_rrd_sv
-								SET data_template_id = ?
-								WHERE snmp_query_graph_id = ?
-								AND data_template_id = ?',
-								[$new_dt, $snmp_query_graph_id, $data_template_id]);
-
-							// only the items of the clone, as the original Graph Templates keep their Data Template
-							db_execute_prepared('UPDATE graph_templates_item AS gti
-								INNER JOIN data_template_rrd AS old_rrd
-								ON old_rrd.id = gti.task_item_id
-								INNER JOIN data_template_rrd AS new_rrd
-								ON new_rrd.data_source_name = old_rrd.data_source_name
-								SET gti.task_item_id = new_rrd.id
-								WHERE gti.graph_template_id = ?
-								AND gti.local_graph_id = 0
-								AND old_rrd.data_template_id = ?
-								AND new_rrd.data_template_id = ?
-								AND new_rrd.local_data_id = 0',
-								[$new_gt, $data_template_id, $new_dt]);
-						} else {
-							api_clone_message(sprintf('WARNING: Data Query Graph Template \'%s\' not mapped to a Data Template', $snmp_query_graph_id));
+							$duped_data_templates[$data_template_id] = $new_dt;
 						}
+
+						$new_dt = $duped_data_templates[$data_template_id];
+
+						// data_query_duplicate() copied these rows, but they still name the original Data Template
+						db_execute_prepared('UPDATE snmp_query_graph_rrd AS sqgr
+							INNER JOIN data_template_rrd AS old_rrd
+							ON old_rrd.id = sqgr.data_template_rrd_id
+							INNER JOIN data_template_rrd AS new_rrd
+							ON new_rrd.data_source_name = old_rrd.data_source_name
+							SET sqgr.data_template_id = new_rrd.data_template_id, sqgr.data_template_rrd_id = new_rrd.id
+							WHERE sqgr.snmp_query_graph_id = ?
+							AND sqgr.data_template_id = ?
+							AND new_rrd.data_template_id = ?
+							AND new_rrd.local_data_id = 0',
+							[$snmp_query_graph_id, $data_template_id, $new_dt]);
+
+						db_execute_prepared('UPDATE snmp_query_graph_rrd_sv
+							SET data_template_id = ?
+							WHERE snmp_query_graph_id = ?
+							AND data_template_id = ?',
+							[$new_dt, $snmp_query_graph_id, $data_template_id]);
+
+						// only the items of the clone, as the original Graph Templates keep their Data Template
+						db_execute_prepared('UPDATE graph_templates_item AS gti
+							INNER JOIN data_template_rrd AS old_rrd
+							ON old_rrd.id = gti.task_item_id
+							INNER JOIN data_template_rrd AS new_rrd
+							ON new_rrd.data_source_name = old_rrd.data_source_name
+							SET gti.task_item_id = new_rrd.id
+							WHERE gti.graph_template_id = ?
+							AND gti.local_graph_id = 0
+							AND old_rrd.data_template_id = ?
+							AND new_rrd.data_template_id = ?
+							AND new_rrd.local_data_id = 0',
+							[$new_gt, $data_template_id, $new_dt]);
+					} else {
+						api_clone_message(sprintf('WARNING: Data Query Graph Template \'%s\' not mapped to a Data Template', $snmp_query_graph_id));
 					}
 				}
 			}
