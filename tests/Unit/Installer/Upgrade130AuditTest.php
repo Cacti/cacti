@@ -179,7 +179,7 @@ test('the Audit event time is converted in the zone the plugin wrote it in', fun
 	expect($body)->toContain("\$lookup = db_install_fetch_cell('SELECT timezone\n\t\t\tFROM poller\n\t\t\tWHERE id = ?'")
 		->toContain("if (\$lookup['status'] !== DB_STATUS_SUCCESS) {")
 		->toContain("db_install_execute('SET SESSION time_zone = ?', [\$writer])")
-		->toContain('if ($zoned === DB_STATUS_SUCCESS && upgrade_audit_event_time_repairs_1_3_0()) {')
+		->toContain('if ($zoned === DB_STATUS_SUCCESS && upgrade_audit_event_time_repairs_1_3_0($local)) {')
 		->and(strpos($body, "if (\$lookup['status'] !== DB_STATUS_SUCCESS) {"))->toBeLessThan(strpos($body, 'ALTER TABLE audit_log MODIFY event_time'));
 });
 
