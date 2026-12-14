@@ -473,6 +473,11 @@ class spikekill {
 			if (copy($this->rrdfile, $bakfile)) {
 				$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') . __esc("NOTE: RRDfile '%s' backed up to '%s'", $this->rrdfile, $bakfile) . ($this->html ? "</p>\n" : "\n");
 			} else {
+				// Only a partial copy is disposable. A requested backup must survive cleanup.
+				if (file_exists($bakfile)) {
+					unlink($bakfile);
+				}
+
 				$this->set_error(__esc("FATAL: RRDfile Backup of '%s' to '%s' FAILED!", $this->rrdfile, $bakfile));
 
 				return false;
@@ -755,7 +760,7 @@ class spikekill {
 			if ($continue) {
 				if ($new_output != '') {
 					if ($this->writeXMLFile($new_output, $xmlfile)) {
-						if ($this->backupRRDFile($this->rrdfile)) {
+						if ($this->backup || $this->backupRRDFile($this->rrdfile)) {
 							if ($this->createRRDFileFromXML($xmlfile, $this->rrdfile)) {
 								$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') .
 									__esc('NOTE: Time:%s, Spikes Found and Remediated.  Total Spikes %s', $total, $this->total_kills) . ($this->html ? "</p>\n" : "\n");
@@ -786,10 +791,6 @@ class spikekill {
 
 		if (file_exists($xmlfile)) {
 			unlink($xmlfile);
-		}
-
-		if (file_exists($bakfile)) {
-			unlink($bakfile);
 		}
 
 		return !$this->is_error_set();
