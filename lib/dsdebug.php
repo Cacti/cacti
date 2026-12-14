@@ -218,7 +218,7 @@ function dsdebug_poller_bottom() : bool {
 				$info['runas_poller'] = get_running_user();
 
 				// convert_name
-				$info['convert_name'] = (!str_contains('|', get_data_source_title($c['datasource'])) ? 1 : 0);
+				$info['convert_name'] = (!str_contains(get_data_source_title($c['datasource']), '|') ? 1 : 0);
 
 				// last_result  (processed by hook)
 				if (is_array($info['last_result']) && !empty($info['last_result']) && $info['valid_data'] == '') {
