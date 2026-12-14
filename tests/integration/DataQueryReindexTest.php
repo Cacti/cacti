@@ -453,6 +453,22 @@ test('identities that differ only in case keep their own index', function () {
 	expect($indexes(['1!/Data', '2!/data']))->toBe([[1 => '2', 2 => '1'], [51 => '2', 52 => '1']]);
 });
 
+test('the first of several rows with the same value is taken', function () {
+	// the order of rows that compare equal only shows with many of them
+	sql('DELETE FROM host_snmp_cache');
+
+	for ($index = 1; $index < 120; $index++) {
+		sql("INSERT INTO host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid) VALUES (1,1,'ifName',?,?,'')", [$index % 6 === 2 ? '/data' : "port$index", $index]);
+	}
+
+	sql("INSERT INTO host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid) VALUES (1,1,'ifName','/Data','200','')");
+	sql("UPDATE data_input_data SET value='/data' WHERE data_template_data_id=1 AND data_input_field_id=1");
+
+	expect(data_query_index('ifName', '/data', 1, 1))->toBe('104')
+		->and(data_query_index('ifName', '/Data', 1, 1))->toBe('200')
+		->and(array_column(data_query_local_data(1, 1, 'ifName', 'ifName'), 'current_index', 'local_data_id')[1])->toBe('104');
+});
+
 test('an identity that was renamed only in case is still found', function () {
 	$GLOBALS['script']['query ifName'] = ['1!port2', '2!PORT1'];
 
