@@ -1,0 +1,140 @@
+<?php
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+
+/*
+ * Runs the real data source lifecycle code (delete with graph items, change
+ * data template, add a data template item, single output item mapping)
+ * against a disposable MariaDB database and prints what changed as JSON.
+ *
+ *   php DataSourceLifecycleProbe.php <delete_graph_items|change_template|rrd_add|single_output>
+ *
+ * See tests/Helpers/LifecycleDatabase.php for the database settings. Without a
+ * database server the probe reports that it was skipped.
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+$root = dirname(__DIR__, 3);
+
+require $root . '/tests/Helpers/RequestCoverage.php';
+require $root . '/tests/Helpers/LifecycleDatabase.php';
+
+if (!lifecycle_db_available()) {
+	print json_encode(['skipped' => true]);
+
+	exit(0);
+}
+
+require $root . '/tests/Helpers/SourceSlice.php';
+require $root . '/include/global_constants.php';
+require $root . '/lib/database.php';
+
+$config           = ['is_web' => false];
+$ds_actions       = [];
+$struct_data_source = [];
+$struct_data_source_item = array_fill_keys(['data_source_name', 'rrd_minimum', 'rrd_maximum', 'data_source_type_id', 'rrd_heartbeat', 'data_input_field_id'], []);
+$GLOBALS['calls']   = [];
+$GLOBALS['logged']  = [];
+$GLOBALS['request'] = [];
+
+final class ProbeActionDone extends Exception {
+}
+
+function cacti_log($message, $output = false, $facility = 'CMDPHP', $level = '') {
+	if (strpos($message, 'DEVEL: ') !== 0) {
+		$GLOBALS['logged'][] = $message;
+	}
+}
+function read_config_option($name, $force = false) {
+	return '';
+}
+function cacti_debug_backtrace($message, $output = false, $log = true, $level = 0, $skip = 0) {
+	throw new RuntimeException('Unexpected SQL failure: ' . implode(' | ', $GLOBALS['logged']));
+}
+function csrf_require_post() {
+}
+function isset_request_var($name) {
+	return isset($GLOBALS['request'][$name]);
+}
+function get_request_var($name) {
+	return $GLOBALS['request'][$name] ?? '';
+}
+function get_nfilter_request_var($name) {
+	return get_request_var($name);
+}
+function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = []) {
+	return get_request_var($name);
+}
+function set_request_var($name, $value) {
+	$GLOBALS['request'][$name] = $value;
+}
+function sanitize_unserialize_selected_items($items) {
+	return $items;
+}
+function api_plugin_hook_function($name, $data = '') {
+	if ($name == 'data_source_action_bottom') {
+		throw new ProbeActionDone();
+	}
+
+	return $data;
+}
+function snmpagent_data_source_action_bottom($data) {
+}
+function poller_push_to_remote_db_connect($id, $is_poller = false) {
+	$GLOBALS['calls']['remote'][] = [$id, $is_poller];
+
+	return false;
+}
+function api_data_source_remove_multi($local_data_ids) {
+	$GLOBALS['calls']['remove'][] = array_map('intval', $local_data_ids);
+}
+function get_hash_data_template($id, $type = 'data_template') {
+	return md5(random_bytes(8));
+}
+
+foreach (['cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 'array_rekey'] as $function) {
+	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
+}
+
+
+$pdo = lifecycle_db_open($root, [
+	'host', 'data_local', 'data_template_data', 'data_template_rrd', 'data_input_data',
+	'data_input_fields', 'data_source_profiles', 'graph_templates_item',
+]);
+
+$rows = function ($sql) use ($pdo) {
+	return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+};
+
+$scenario = $argv[1] ?? '';
+$result   = [];
+
+switch ($scenario) {
+	case 'delete_graph_items':
+		cacti_fixture_source_function($root . '/data_sources.php', 'form_actions', '');
+
+		$pdo->exec("INSERT INTO host (id, poller_id, description, hostname) VALUES (1, 1, 'main', '192.0.2.1'), (2, 2, 'remote', '192.0.2.2')");
+		$pdo->exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (30, 1, 2), (31, 1, 1)');
+		$pdo->exec("INSERT INTO data_template_rrd (id, local_data_id, data_template_id, data_source_name) VALUES (100, 30, 1, 'a'), (101, 31, 1, 'b'), (102, 32, 1, 'c')");
+		$pdo->exec('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, task_item_id) VALUES (20, 5, 100), (20, 5, 101), (20, 5, 102), (0, 5, 100)');
+
+		$GLOBALS['request'] = ['selected_items' => [30, 31], 'drp_action' => '1', 'delete_type' => '2'];
+
+		try {
+			form_actions();
+		} catch (ProbeActionDone $e) {
+		}
+
+		$result['calls'] = $GLOBALS['calls'];
+		$result['items'] = $rows('SELECT local_graph_id, task_item_id FROM graph_templates_item ORDER BY local_graph_id, task_item_id');
+
+		break;
+	default:
+		fwrite(STDERR, "unknown scenario '$scenario'\n");
+
+		exit(1);
+}
+
+print json_encode($result);
