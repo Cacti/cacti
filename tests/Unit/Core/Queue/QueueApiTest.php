@@ -1693,11 +1693,12 @@ it('dispatches a message that is not a queue message contract to its class handl
 it('reads numeric settings strictly and clamps them exactly', function (string $setting, string $value, int $expected) {
 	$GLOBALS['cacti_queue_test_settings'][$setting] = $value;
 
-	$read = match ($setting) {
-		'queue_lease_seconds'            => api_queue_lease_seconds(),
-		'queue_max_payload_bytes'        => api_queue_payload_limit(),
-		'queue_completed_retention_days' => api_queue_completed_retention_days(),
-	};
+	$readers = [
+		'queue_lease_seconds'            => 'api_queue_lease_seconds',
+		'queue_max_payload_bytes'        => 'api_queue_payload_limit',
+		'queue_completed_retention_days' => 'api_queue_completed_retention_days',
+	];
+	$read = $readers[$setting]();
 
 	expect($read)->toBe($expected);
 })->with([
@@ -1734,11 +1735,15 @@ it('does not idle after a poll that delivered or failed to decode a message', fu
 		public function get() : iterable {
 			$this->polls++;
 
-			return match ($this->polls) {
-				1       => [new CactiQueueEnvelope(new CactiQueueMessage('reports.generate', []), [new CactiQueueStamp('reports')])],
-				2       => throw new CactiQueueMessageException('poison'),
-				default => [],
-			};
+			if ($this->polls === 1) {
+				return [new CactiQueueEnvelope(new CactiQueueMessage('reports.generate', []), [new CactiQueueStamp('reports')])];
+			}
+
+			if ($this->polls === 2) {
+				throw new CactiQueueMessageException('poison');
+			}
+
+			return [];
 		}
 
 		public function ack(CactiQueueEnvelope $envelope) : void {
