@@ -153,6 +153,8 @@ test('an input string is decoded only when it was encoded', function (string $te
 	yield 'empty' => array('', false);
 	yield 'script' => array(base64_encode('<path_cacti>/scripts/a.pl <host>'), true);
 	yield 'accented' => array(base64_encode('Überwachung <x>'), true);
+	/* still decoded, so that the command check sees and refuses it */
+	yield 'control character' => array(base64_encode("run\0<x>"), true);
 });
 
 test('input fields take their order from the decoded input string', function () {
@@ -248,6 +250,19 @@ test('a file with one bad nested hash is refused before anything is imported', f
 	expect($verdict['result'])->toBeFalse()
 		->and(cacti_import_export_called($verdict))->not->toContain('xml_to_cdef');
 });
+
+test('a Data Query is checked before anything is imported', function ($graphs, bool $accepted) {
+	$verdict = import_robust_probe(array('import_data_query_is_valid'), array('call' => 'import_data_query_is_valid', 'arguments' => array(array('name' => 'Demo', 'graphs' => $graphs))));
+
+	expect($verdict['result'])->toBe($accepted);
+})->with(array(
+	'no graphs'         => array('', true),
+	'empty lists'       => array(array('g' => array('rrd' => '', 'sv_graph' => '', 'sv_data_source' => '')), true),
+	'empty graph'       => array(array('g' => ''), false),
+	'text for a list'   => array(array('g' => array('rrd' => 'text')), false),
+	'empty list entry'  => array(array('g' => array('rrd' => array('item_000' => ''))), false),
+	'empty value entry' => array(array('g' => array('rrd' => '', 'sv_graph' => array('s' => ''))), false),
+));
 
 test('a CDEF whose inherited CDEF is unknown is reported and keeps its stored item', function () {
 	$verdict = import_robust_probe(array('xml_to_cdef'), array(

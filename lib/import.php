@@ -221,6 +221,10 @@ function import_xml_data(&$xml_data, $import_as_new, $profile_id, $remove_orphan
 					if (xml_detect_ignorable_hash_cache($dep_hash_cache[$type][$i]['hash'], $hash_array)) {
 						$repair++;
 					}
+				} elseif ($type == 'data_query' && !import_data_query_is_valid($hash_array)) {
+					$import_messages[] = 7; /* xml parse error */
+
+					return false;
 				} elseif ($type == 'graph_template' && !graph_template_input_xml_preflight($hash_array)) {
 					cacti_log('ERROR: Graph template import refused invalid input relationships before the write pass', false, 'SECURITY');
 
@@ -380,6 +384,42 @@ function import_nested_hashes_are_valid($items) {
 
 		if (is_array($value) && !import_nested_hashes_are_valid($value)) {
 			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Check the lists inside a Data Query of a template file, which the importer
+ * reads while it writes. An empty list is exported as an empty element.
+ *
+ * @param array $data_query The Data Query.
+ *
+ * @return bool False when a graph or an entry of one of its lists has no content.
+ */
+function import_data_query_is_valid($data_query) {
+	$graphs = $data_query['graphs'] ?? '';
+
+	if ($graphs === '') {
+		return true;
+	}
+
+	if (!is_array($graphs)) {
+		return false;
+	}
+
+	foreach ($graphs as $graph) {
+		if (!is_array($graph)) {
+			return false;
+		}
+
+		foreach (array('rrd', 'sv_graph', 'sv_data_source') as $list) {
+			$entries = $graph[$list] ?? '';
+
+			if ($entries !== '' && (!is_array($entries) || count($entries) !== count(array_filter($entries, 'is_array')))) {
+				return false;
+			}
 		}
 	}
 
@@ -3465,6 +3505,6 @@ function import_is_base64_encoded($string) {
 		return false;
 	}
 
-	/* a path such as /usr/bin/uptime uses the same characters, but does not decode to text */
-	return preg_match('/^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+$/Du', $decoded) === 1;
+	/* a path such as /usr/bin/uptime uses the same characters, but does not decode to text; whether the text is allowed is for cacti_input_string_is_safe() to decide */
+	return $decoded !== '' && preg_match('//u', $decoded) === 1;
 }
