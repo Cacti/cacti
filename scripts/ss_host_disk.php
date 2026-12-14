@@ -147,7 +147,7 @@ function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth 
 				if ($snmp_data != '' && $snmp_data < 0) {
 					$snmp_data = intval($snmp_data);
 
-					return (abs($snmp_data) + 2147483647) * $sau;
+					return ($snmp_data + 4294967296) * $sau;
 				}
 
 				if (is_numeric($snmp_data)) {
