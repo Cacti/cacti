@@ -65,6 +65,8 @@ final class PluginServiceHarness {
 		$this->db->exec('CREATE TABLE plugin_config (id INTEGER PRIMARY KEY, directory TEXT, name TEXT, author TEXT, webpage TEXT, version TEXT, last_updated TEXT, status INTEGER DEFAULT 0)');
 		// NOCASE stands in for MySQL's case-insensitive collation.
 		$this->db->exec('CREATE TABLE plugin_available (plugin TEXT COLLATE NOCASE, tag_name TEXT COLLATE NOCASE, published_at TEXT, archive TEXT, is_branch INTEGER NOT NULL DEFAULT 0)');
+		$this->db->exec('CREATE TABLE plugin_hooks (id INTEGER PRIMARY KEY, name TEXT, hook TEXT, file TEXT, function TEXT, status INTEGER DEFAULT 1)');
+		$this->db->exec('CREATE TABLE poller (id INTEGER, last_status TEXT, disabled TEXT)');
 		$this->db->exec('CREATE TABLE plugin_archive (id INTEGER PRIMARY KEY AUTOINCREMENT, plugin TEXT, description TEXT, author TEXT, webpage TEXT, version TEXT, requires TEXT, compat TEXT, user_id INTEGER, dir_md5sum TEXT, last_updated TEXT, archive_note TEXT, archive TEXT)');
 
 		$GLOBALS['database_hostname']      = 'plugin-service-test';

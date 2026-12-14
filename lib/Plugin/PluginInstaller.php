@@ -32,6 +32,8 @@ require_once __DIR__ . '/PluginException.php';
 require_once __DIR__ . '/PluginResult.php';
 require_once __DIR__ . '/PluginArchive.php';
 require_once __DIR__ . '/PluginPreflight.php';
+require_once __DIR__ . '/PluginUpgradePlan.php';
+require_once __DIR__ . '/PluginUpgradeReport.php';
 require_once dirname(__DIR__) . '/CactiFilesystem.php';
 require_once dirname(__DIR__) . '/CactiProcessLock.php';
 
@@ -53,6 +55,7 @@ final class PluginInstaller {
 	private \Closure $lockFactory;
 	private LoggerInterface $logger;
 	private \Closure $rename;
+	private \Closure $schemaSignature;
 
 	/**
 	 * @param string               $pluginsPath     The plugins directory.
@@ -61,22 +64,32 @@ final class PluginInstaller {
 	 * @param \Closure|null        $rename          Replaces rename() for the swap, so tests can fail it.
 	 * @param int                  $maxPluginBytes  The largest plugin directory that is archived before it is replaced.
 	 * @param int                  $maxArchiveBytes The largest compressed archive kept, so every archive can be restored.
+	 * @param \Closure|null        $schemaSignature Returns a fingerprint of the database columns, to tell whether a failed upgrade changed them.
 	 */
-	public function __construct(private string $pluginsPath = CACTI_PATH_PLUGINS, ?\Closure $lockFactory = null, ?LoggerInterface $logger = null, ?\Closure $rename = null, private int $maxPluginBytes = PluginArchive::MAX_SOURCE_BYTES, private int $maxArchiveBytes = PluginArchive::MAX_ARCHIVE_BYTES) {
+	public function __construct(private string $pluginsPath = CACTI_PATH_PLUGINS, ?\Closure $lockFactory = null, ?LoggerInterface $logger = null, ?\Closure $rename = null, private int $maxPluginBytes = PluginArchive::MAX_SOURCE_BYTES, private int $maxArchiveBytes = PluginArchive::MAX_ARCHIVE_BYTES, ?\Closure $schemaSignature = null) {
 		$this->lockFactory = $lockFactory ?? plugin_operation_lock(...);
 		$this->logger      = $logger ?? new \Cacti\Logging\Logger('PLUGIN');
 		$this->rename      = $rename ?? static fn (string $from, string $to) : bool => @rename($from, $to);
+
+		$this->schemaSignature = $schemaSignature ?? static fn () : string => (string) db_fetch_cell("SELECT CONCAT(COUNT(*), ':', COALESCE(SUM(CRC32(CONCAT_WS(':', TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COALESCE(COLUMN_DEFAULT, '')))), 0))
+			FROM information_schema.COLUMNS
+			WHERE TABLE_SCHEMA = DATABASE()");
 	}
 
 	/**
 	 * Places a fetched plugin release or branch from plugin_available.
 	 *
-	 * @param string $plugin The plugin directory name.
-	 * @param string $tag    The release tag or branch.
+	 * An older version than the one installed is placed only when
+	 * $allowDowngrade is set, because the database changes the newer version
+	 * made are not reverted.
+	 *
+	 * @param string $plugin         The plugin directory name.
+	 * @param string $tag            The release tag or branch.
+	 * @param bool   $allowDowngrade Whether the administrator confirmed a downgrade.
 	 *
 	 * @return PluginResult The outcome.
 	 */
-	public function load(string $plugin, string $tag) : PluginResult {
+	public function load(string $plugin, string $tag, bool $allowDowngrade = false) : PluginResult {
 		$source = 'available:' . $tag;
 
 		$row = db_fetch_row_prepared('SELECT plugin, tag_name, is_branch, archive, published_at
@@ -105,17 +118,10 @@ final class PluginInstaller {
 			return $this->refuse('load', $plugin, $source, __('Plugin \'%s\' was not loaded. Its downloaded archive could not be found.', $plugin));
 		}
 
+		$updated = $branch ? date('Y-m-d H:i:s') : (string) $row['published_at'];
+
 		// A release must contain the version its tag names.
-		$result = $this->deploy($plugin, $archive, $source, true, null, $branch ? null : $tag);
-
-		if ($result->ok) {
-			db_execute_prepared('UPDATE plugin_config
-				SET last_updated = ?
-				WHERE directory = ?',
-				[$branch ? date('Y-m-d H:i:s') : $row['published_at'], $plugin]);
-		}
-
-		return $result;
+		return $this->deploy($plugin, $archive, $source, true, null, $branch ? null : $tag, $allowDowngrade, $updated);
 	}
 
 	/**
@@ -141,16 +147,8 @@ final class PluginInstaller {
 			return $this->refuse('restore', $plugin, $source, __('Plugin \'%s\' was not restored. The archive could not be found.', $plugin));
 		}
 
-		$result = $this->deploy($plugin, $archive, $source, false, (string) $row['dir_md5sum']);
-
-		if ($result->ok) {
-			db_execute_prepared('UPDATE plugin_config
-				SET last_updated = ?
-				WHERE directory = ?',
-				[$row['last_updated'], $plugin]);
-		}
-
-		return $result;
+		// The restore dialog already warns that it may go back a version.
+		return $this->deploy($plugin, $archive, $source, false, (string) $row['dir_md5sum'], null, true, (string) $row['last_updated']);
 	}
 
 	/**
@@ -231,72 +229,359 @@ final class PluginInstaller {
 	 * @param bool        $repositoryLayout Whether entries sit under one top-level directory, as in a repository tarball.
 	 * @param string|null $expectedChecksum The dir_md5sum the plugin must match, or null to skip that check.
 	 * @param string|null $releaseTag       The release tag the INFO version must match, or null to skip that check.
+	 * @param bool        $allowDowngrade   Whether an older version than the installed one may be placed.
+	 * @param string|null $lastUpdated      The plugin_config last_updated value to record, or null to leave it.
 	 *
 	 * @return PluginResult The outcome.
 	 */
-	public function deploy(string $plugin, string $archive, string $source, bool $repositoryLayout, ?string $expectedChecksum = null, ?string $releaseTag = null) : PluginResult {
+	public function deploy(string $plugin, string $archive, string $source, bool $repositoryLayout, ?string $expectedChecksum = null, ?string $releaseTag = null, bool $allowDowngrade = true, ?string $lastUpdated = null) : PluginResult {
 		$hash = hash('sha256', $archive);
 
-		return $this->locked('deploy', $plugin, $source, function () use ($plugin, $archive, $repositoryLayout, $expectedChecksum, $releaseTag) : PluginResult {
-			$target  = $this->pluginsPath . '/' . $plugin;
-			$from    = $this->readInfo($target)['version'] ?? $this->installedVersion($plugin) ?? '';
-			$staging = '';
-			$retired = '';
+		return $this->locked('deploy', $plugin, $source, function () use ($plugin, $archive, $repositoryLayout, $expectedChecksum, $releaseTag, $allowDowngrade, $lastUpdated) : PluginResult {
+			$result = $this->place($plugin, $archive, $repositoryLayout, $expectedChecksum, $releaseTag, $allowDowngrade);
+
+			if ($lastUpdated !== null) {
+				db_execute_prepared('UPDATE plugin_config
+					SET last_updated = ?
+					WHERE directory = ?',
+					[$lastUpdated, $plugin]);
+			}
 
 			try {
-				$files    = $this->relativeEntries(PluginArchive::entries($archive), $repositoryLayout);
-				$expanded = array_sum(array_map(static fn (array $entry) : int => strlen($entry['data']), $files));
-				$errors   = PluginPreflight::filesystemErrors($this->pluginsPath, $expanded);
+				return $this->awaitUpgrade($plugin, $result);
+			} catch (\Throwable $e) {
+				// The files are already in place; say so rather than report a failure.
+				$this->logger->error(sprintf('Plugin %s upgrade could not be scheduled: %s', $plugin, $e::class));
 
-				if ($errors !== []) {
-					throw new PluginException(implode(' ', $errors));
-				}
-
-				$staging = $this->createStaging($plugin);
-
-				$this->extract($files, $staging);
-
-				$info = $this->verify($plugin, $staging);
-				$to   = (string) ($info['version'] ?? '');
-
-				if ($expectedChecksum !== null) {
-					$this->verifyChecksum($staging, $expectedChecksum);
-				}
-
-				if ($releaseTag !== null && !plugin_release_matches_version($releaseTag, $to)) {
-					throw new PluginException(__('The plugin archive contains version %s, not release %s.', $to !== '' ? $to : __('Unknown'), $releaseTag));
-				}
-
-				$errors = $this->preflight($info, false);
-
-				if ($errors !== []) {
-					throw new PluginException(implode(' ', $errors));
-				}
-
-				if (is_link($target)) {
-					throw new PluginException(__('The plugin directory is a symbolic link and was not replaced.'));
-				}
-
-				if (is_dir($target)) {
-					$this->archiveCurrent($plugin, __('Automatic archive before replacing version %s', $from !== '' ? $from : __('Unknown')));
-					$this->carryOver($target, $staging);
-				}
-
-				$retired = $this->swap($target, $staging);
-				$staging = '';
-
-				return new PluginResult(true, __('Plugin \'%s\' files were updated from %s to %s.', $plugin, $from !== '' ? $from : __('none'), $to !== '' ? $to : __('Unknown')), $from, $to);
-			} finally {
-				// The staging copy goes whether the swap happened or not; the
-				// retired copy goes only after the new copy is in place.
-				$this->removeLeftover($staging);
-
-				// The retired copy goes only while the new copy is in place.
-				if (is_dir($target) && !is_link($target)) {
-					$this->removeLeftover($retired);
-				}
+				return new PluginResult(true, $result->message . ' ' . __('The Upgrade could not be scheduled; check the Cacti log and run Upgrade from the command line.'), $result->fromVersion, $result->toVersion, $result->archiveId);
 			}
 		}, $hash);
+	}
+
+	/**
+	 * Runs a plugin's upgrade after its files changed, rolling back on failure.
+	 *
+	 * The plugin's upgrade step is plugin_<name>_upgrade(string $old_version,
+	 * string $new_version): bool. A plugin that keeps the older
+	 * plugin_<name>_upgrade() with no required arguments, or only upgrades
+	 * itself from plugin_<name>_check_config(), runs that unchanged and keeps
+	 * its own version bookkeeping. Any exception, or false from the two
+	 * argument form, restores the archive taken before the new files went in
+	 * and the previous plugin_config row. Database changes the step made are
+	 * not undone; the plugin is then left disabled and reported as partially
+	 * upgraded.
+	 *
+	 * @param string $plugin The plugin directory name.
+	 *
+	 * @return PluginResult The outcome.
+	 */
+	public function upgrade(string $plugin) : PluginResult {
+		return $this->locked('upgrade', $plugin, 'directory', function () use ($plugin) : PluginResult {
+			$row = db_fetch_row_prepared('SELECT version, status FROM plugin_config WHERE directory = ?', [$plugin]);
+
+			if (!is_array($row) || !isset($row['version'])) {
+				throw new PluginException(__('Plugin \'%s\' is not installed, so it cannot be upgraded.', $plugin));
+			}
+
+			$to      = (string) ($this->readInfo($this->pluginsPath . '/' . $plugin)['version'] ?? '');
+			$pending = PluginUpgradePlan::load($plugin);
+			$prior   = (int) $row['status'] === 3 ? 4 : (int) $row['status'];
+			$plan    = new PluginUpgradePlan($plugin, $pending->fromVersion ?? (string) $row['version'], $to, $pending->archiveId ?? 0, $pending->priorStatus ?? $prior);
+
+			if ($plan->fromVersion === $plan->toVersion) {
+				PluginUpgradePlan::clear($plugin);
+				$this->restoreStatus($plugin, $plan->priorStatus);
+
+				return new PluginResult(true, __('Plugin \'%s\' is already at version %s.', $plugin, $to), $to, $to);
+			}
+
+			$report = new PluginUpgradeReport();
+			$before = ($this->schemaSignature)();
+			$step   = 'hook';
+
+			try {
+				$style = $this->runUpgradeHook($plugin, $plan);
+				$report->record('hook:' . $style, true);
+
+				// A plugin on the older contract records its own version, often
+				// only when one of its pages loads; recording it here would mark
+				// that pending work as done.
+				if ($style === 'contract' || $style === 'none') {
+					$step = 'register';
+					api_plugin_upgrade_register($plugin);
+
+					if ($this->installedVersion($plugin) !== $to) {
+						throw new PluginException(__('The new version was not recorded.'));
+					}
+
+					$report->record('register', true);
+				}
+
+				$step = 'status';
+				$this->restoreStatus($plugin, $plan->priorStatus);
+				$report->record('status', true);
+			} catch (\Throwable $e) {
+				$report->record($step, false);
+
+				throw new PluginException($this->rollBack($plan, $report, ($this->schemaSignature)() !== $before, $e));
+			} finally {
+				PluginUpgradePlan::clear($plugin);
+			}
+
+			$report->finish(PluginUpgradeReport::SUCCEEDED);
+			$this->logger->notice(sprintf('Plugin upgrade plugin=%s from=%s to=%s steps=%s state=%s', $plugin, $plan->fromVersion, $plan->toVersion, $report->summary(), $report->state()));
+
+			return new PluginResult(true, __('Plugin \'%s\' was upgraded from %s to %s.', $plugin, $plan->fromVersion, $plan->toVersion), $plan->fromVersion, $plan->toVersion);
+		});
+	}
+
+	/**
+	 * Marks an installed plugin whose files changed version as awaiting upgrade.
+	 *
+	 * Its hooks are switched off until the upgrade runs, so the new code does
+	 * not run against the old database. The upgrade itself runs in a later
+	 * request or process, which loads the new setup.php.
+	 *
+	 * @param string       $plugin The plugin directory name.
+	 * @param PluginResult $result The outcome of placing the files.
+	 *
+	 * @return PluginResult The outcome, telling the administrator to upgrade when needed.
+	 */
+	private function awaitUpgrade(string $plugin, PluginResult $result) : PluginResult {
+		$row = db_fetch_row_prepared('SELECT version, status FROM plugin_config WHERE directory = ?', [$plugin]);
+
+		if (!$result->ok || !is_array($row) || !isset($row['version'])) {
+			return $result;
+		}
+
+		// Loading twice before upgrading keeps the first plan's rollback point.
+		$pending = PluginUpgradePlan::load($plugin);
+
+		// Files back at the recorded version need no upgrade; undo a pending one.
+		if ((string) $row['version'] === $result->toVersion) {
+			if ($pending !== null) {
+				PluginUpgradePlan::clear($plugin);
+				$this->restoreStatus($plugin, $pending->priorStatus);
+			}
+
+			return $result;
+		}
+
+		(new PluginUpgradePlan(
+			$plugin,
+			$pending->fromVersion ?? (string) $row['version'],
+			$result->toVersion,
+			$pending->archiveId ?? $result->archiveId,
+			$pending->priorStatus ?? (int) $row['status']
+		))->save();
+
+		db_execute_prepared('UPDATE plugin_config SET status = 3 WHERE directory = ?', [$plugin]);
+		api_plugin_disable_hooks_all($plugin);
+
+		return new PluginResult(true, $result->message . ' ' . __('Run Upgrade to finish moving Plugin \'%s\' to version %s.', $plugin, $result->toVersion), $result->fromVersion, $result->toVersion, $result->archiveId);
+	}
+
+	/**
+	 * Loads the plugin's new setup.php and runs its upgrade step.
+	 *
+	 * @param string            $plugin The plugin directory name.
+	 * @param PluginUpgradePlan $plan   The versions on either side.
+	 *
+	 * @throws PluginException When the step reports failure.
+	 *
+	 * @return string Which step ran: contract, legacy, check_config or none.
+	 */
+	private function runUpgradeHook(string $plugin, PluginUpgradePlan $plan) : string {
+		// Legacy setup.php files read $config at file level.
+		global $config;
+
+		$setup = $this->pluginsPath . '/' . $plugin . '/setup.php';
+
+		if (!is_file($setup)) {
+			throw new PluginException(__('Plugin setup file not found.'));
+		}
+
+		require_once $setup;
+
+		$function = 'plugin_' . $plugin . '_upgrade';
+
+		if (function_exists($function)) {
+			if ((new \ReflectionFunction($function))->getNumberOfRequiredParameters() >= 2) {
+				if ($function($plan->fromVersion, $plan->toVersion) === false) {
+					throw new PluginException(__('The plugin upgrade step reported a failure.'));
+				}
+
+				return 'contract';
+			}
+
+			// The older hook's return value never meant success or failure.
+			$function();
+
+			return 'legacy';
+		}
+
+		$check = 'plugin_' . $plugin . '_check_config';
+
+		if (function_exists($check)) {
+			$check();
+
+			return 'check_config';
+		}
+
+		return 'none';
+	}
+
+	/**
+	 * Puts back the previous files and plugin_config row after a failed upgrade.
+	 *
+	 * @param PluginUpgradePlan   $plan    The upgrade that failed.
+	 * @param PluginUpgradeReport $report  The steps so far.
+	 * @param bool                $partial Whether the database columns changed before the failure.
+	 * @param \Throwable          $error   What failed.
+	 *
+	 * @return string The message for the administrator.
+	 */
+	private function rollBack(PluginUpgradePlan $plan, PluginUpgradeReport $report, bool $partial, \Throwable $error) : string {
+		$plugin = $plan->plugin;
+		$files  = false;
+
+		if ($plan->archiveId > 0) {
+			$row = db_fetch_row_prepared('SELECT archive, dir_md5sum FROM plugin_archive WHERE plugin = ? AND id = ?', [$plugin, $plan->archiveId]);
+
+			try {
+				$this->place($plugin, (string) base64_decode((string) ($row['archive'] ?? ''), true), false, (string) ($row['dir_md5sum'] ?? ''), null, true);
+				$files = true;
+			} catch (\Throwable) {
+				$files = false;
+			}
+		}
+
+		$report->record('restore files', $files);
+
+		db_execute_prepared('UPDATE plugin_config SET version = ? WHERE directory = ?', [$plan->fromVersion, $plugin]);
+
+		$this->restoreStatus($plugin, $partial ? 7 : $plan->priorStatus);
+		$report->finish($partial ? PluginUpgradeReport::PARTIAL : PluginUpgradeReport::ROLLED_BACK);
+
+		$this->logger->error(sprintf('Plugin upgrade plugin=%s from=%s to=%s steps=%s state=%s error=%s', $plugin, $plan->fromVersion, $plan->toVersion, $report->summary(), $report->state(), $error::class));
+
+		$message = $error instanceof PluginException ? $error->getMessage() . ' ' : '';
+
+		if ($partial) {
+			return $message . __('Plugin \'%s\' upgrade from %s to %s failed at step \'%s\' after changing the database. The database is partially upgraded and is not rolled back, so the plugin is disabled. %s', $plugin, $plan->fromVersion, $plan->toVersion, $report->failedStep(), $files ? __('The previous files were restored.') : __('The previous files could not be restored.'));
+		}
+
+		if ($files) {
+			$detail = __('The previous files and status were restored.');
+		} elseif ($plan->archiveId > 0) {
+			$detail = __('The previous status was restored, but the previous files could not be restored from archive %d; restore it from the Archived list.', $plan->archiveId);
+		} else {
+			$detail = __('The previous status was restored, but there was no archive of the previous files to restore.');
+		}
+
+		return $message . __('Plugin \'%s\' upgrade from %s to %s failed at step \'%s\'. %s', $plugin, $plan->fromVersion, $plan->toVersion, $report->failedStep(), $detail);
+	}
+
+	/**
+	 * Sets a plugin's status and matches its hooks to it.
+	 *
+	 * @param string $plugin The plugin directory name.
+	 * @param int    $status The plugin_config status.
+	 */
+	private function restoreStatus(string $plugin, int $status) : void {
+		db_execute_prepared('UPDATE plugin_config SET status = ? WHERE directory = ?', [$status, $plugin]);
+
+		if ($status === 1) {
+			api_plugin_enable_hooks($plugin);
+		} elseif ($status === 4) {
+			// An installed, disabled plugin keeps only its configuration hooks.
+			api_plugin_enable_hooks($plugin);
+			api_plugin_disable_hooks($plugin);
+		} else {
+			api_plugin_disable_hooks_all($plugin);
+		}
+	}
+
+	/**
+	 * Stages, checks and swaps in a plugin archive; the caller holds the lock.
+	 *
+	 * @param string      $plugin           The plugin directory name.
+	 * @param string      $archive          The tar or tar.gz bytes.
+	 * @param bool        $repositoryLayout Whether entries sit under one top-level directory.
+	 * @param string|null $expectedChecksum The dir_md5sum the plugin must match, or null to skip that check.
+	 * @param string|null $releaseTag       The release tag the INFO version must match, or null to skip that check.
+	 * @param bool        $allowDowngrade   Whether an older version than the installed one may be placed.
+	 *
+	 * @throws PluginException When the archive is refused or cannot be placed.
+	 *
+	 * @return PluginResult The outcome, with the id of the archive taken of the previous files.
+	 */
+	private function place(string $plugin, string $archive, bool $repositoryLayout, ?string $expectedChecksum, ?string $releaseTag, bool $allowDowngrade) : PluginResult {
+		$target  = $this->pluginsPath . '/' . $plugin;
+		$from    = $this->readInfo($target)['version'] ?? $this->installedVersion($plugin) ?? '';
+		$staging = '';
+		$retired = '';
+
+		try {
+			$files    = $this->relativeEntries(PluginArchive::entries($archive), $repositoryLayout);
+			$expanded = array_sum(array_map(static fn (array $entry) : int => strlen($entry['data']), $files));
+			$errors   = PluginPreflight::filesystemErrors($this->pluginsPath, $expanded);
+
+			if ($errors !== []) {
+				throw new PluginException(implode(' ', $errors));
+			}
+
+			$staging = $this->createStaging($plugin);
+
+			$this->extract($files, $staging);
+
+			$info = $this->verify($plugin, $staging);
+			$to   = (string) ($info['version'] ?? '');
+
+			if ($expectedChecksum !== null) {
+				$this->verifyChecksum($staging, $expectedChecksum);
+			}
+
+			if ($releaseTag !== null && !plugin_release_matches_version($releaseTag, $to)) {
+				throw new PluginException(__('The plugin archive contains version %s, not release %s.', $to !== '' ? $to : __('Unknown'), $releaseTag));
+			}
+
+			$errors = $this->preflight($info, false);
+
+			if ($errors !== []) {
+				throw new PluginException(implode(' ', $errors));
+			}
+
+			$installed = $this->installedVersion($plugin);
+
+			if (!$allowDowngrade && $installed !== null && $to !== '' && cacti_version_compare($to, $installed, '<')) {
+				throw new PluginException(__('Plugin \'%s\' %s is older than the installed %s. Confirm the downgrade to continue; database changes made by the newer version are not reverted.', $plugin, $to, $installed));
+			}
+
+			if (is_link($target)) {
+				throw new PluginException(__('The plugin directory is a symbolic link and was not replaced.'));
+			}
+
+			$archiveId = 0;
+
+			if (is_dir($target)) {
+				$archiveId = $this->archiveCurrent($plugin, __('Automatic archive before replacing version %s', $from !== '' ? $from : __('Unknown')));
+				$this->carryOver($target, $staging);
+			}
+
+			$retired = $this->swap($target, $staging);
+			$staging = '';
+
+			return new PluginResult(true, __('Plugin \'%s\' files were updated from %s to %s.', $plugin, $from !== '' ? $from : __('none'), $to !== '' ? $to : __('Unknown')), $from, $to, $archiveId);
+		} finally {
+			// The staging copy goes whether the swap happened or not.
+			$this->removeLeftover($staging);
+
+			// The retired copy goes only while the new copy is in place.
+			if (is_dir($target) && !is_link($target)) {
+				$this->removeLeftover($retired);
+			}
+		}
 	}
 
 	/**

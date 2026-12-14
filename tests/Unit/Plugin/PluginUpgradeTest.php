@@ -1,0 +1,327 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * A Load that changes an installed plugin's version leaves it awaiting
+ * upgrade; the upgrade runs the plugin's step and rolls the files and
+ * plugin_config row back if it fails.
+ */
+
+use Cacti\Plugin\PluginInstaller;
+use Cacti\Plugin\PluginUpgradePlan;
+
+require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
+require_once dirname(__DIR__, 3) . '/include/global.php';
+require_once dirname(__DIR__, 3) . '/lib/plugins.php';
+require_once dirname(__DIR__, 2) . '/Helpers/PluginServiceHarness.php';
+
+beforeEach(function () {
+	$this->harness            = new PluginServiceHarness();
+	$this->name               = 'upg_' . bin2hex(random_bytes(5));
+	$this->schema             = new ArrayObject(['value' => 'before', 'after_hook' => 'before']);
+	$schema                   = $this->schema;
+	$this->installer          = new PluginInstaller(CACTI_PATH_PLUGINS, fn (string $plugin) => $this->harness->lock($plugin), $this->harness->logger, null, Cacti\Plugin\PluginArchive::MAX_SOURCE_BYTES, Cacti\Plugin\PluginArchive::MAX_ARCHIVE_BYTES, static fn () : string => $schema['value']);
+	$GLOBALS['upgrade_calls'] = [];
+});
+
+afterEach(function () {
+	PluginServiceHarness::removeTree(CACTI_PATH_PLUGINS . '/' . $this->name);
+	PluginServiceHarness::removeTree(CACTI_PATH_PLUGINS . '/.staging');
+	$this->harness->close();
+});
+
+/**
+ * Returns a setup.php for a fixture plugin.
+ *
+ * @param string $name    The plugin name.
+ * @param string $version The version.
+ * @param string $upgrade The upgrade function, or an empty string for none.
+ *
+ * @return string The PHP source.
+ */
+function upgrade_fixture_setup(string $name, string $version, string $upgrade) : string {
+	return '<?php // ' . $version . "\n" . 'function plugin_' . $name . '_version() { return ["name" => "' . $name . '", "longname" => "Fixture", "author" => "Cacti tests", "version" => "' . $version . '"]; } ' . str_replace('NAME', $name, $upgrade);
+}
+
+/**
+ * Installs version 1.0 of a fixture plugin and loads version 2.0 over it.
+ *
+ * @param object $test    The test case.
+ * @param string $upgrade The 2.0 upgrade function source, NAME for the plugin name.
+ *
+ * @return Cacti\Plugin\PluginResult The load result.
+ */
+function upgrade_fixture_load(object $test, string $upgrade, string $version = '2.0') : Cacti\Plugin\PluginResult {
+	$name = $test->name;
+	$dir  = CACTI_PATH_PLUGINS . '/' . $name;
+	mkdir($dir);
+	file_put_contents($dir . '/INFO', PluginServiceHarness::info($name, '1.0'));
+	file_put_contents($dir . '/setup.php', upgrade_fixture_setup($name, '1.0', ''));
+	$test->harness->db->prepare('INSERT INTO plugin_config (directory, name, author, webpage, version, status) VALUES (?, ?, ?, ?, ?, 1)')->execute([$name, 'Fixture', 'Cacti tests', '', '1.0']);
+	$test->harness->db->prepare('INSERT INTO plugin_hooks (name, hook, file, function, status) VALUES (?, ?, ?, ?, 1)')->execute([$name, 'config_arrays', 'setup.php', 'plugin_' . $name . '_config_arrays']);
+
+	return $test->installer->deploy($name, PluginServiceHarness::repository([
+		'INFO'      => PluginServiceHarness::info($name, $version),
+		'setup.php' => upgrade_fixture_setup($name, $version, $upgrade),
+	]), 'test', true);
+}
+
+/**
+ * Reads the fixture plugin's plugin_config row and hook status.
+ *
+ * @param object $test The test case.
+ *
+ * @return array{version: string, status: int, hooks: int} The state.
+ */
+function upgrade_fixture_state(object $test) : array {
+	$row = $test->harness->db->query("SELECT version, status FROM plugin_config WHERE directory = '" . $test->name . "'")->fetch();
+
+	return [
+		'version' => (string) $row['version'],
+		'status'  => (int) $row['status'],
+		'hooks'   => (int) $test->harness->db->query("SELECT status FROM plugin_hooks WHERE name = '" . $test->name . "'")->fetchColumn(),
+	];
+}
+
+test('a version-changing load leaves the plugin awaiting upgrade with its hooks off', function () {
+	$result = upgrade_fixture_load($this, '');
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and($result->message)->toContain('Run Upgrade')
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 3, 'hooks' => 0])
+		->and(PluginUpgradePlan::load($this->name))->toEqual(new PluginUpgradePlan($this->name, '1.0', '2.0', $result->archiveId, 1))
+		->and($result->archiveId)->toBeGreaterThan(0);
+});
+
+test('a plugin with the two-argument upgrade step upgrades and its version is refreshed', function () {
+	upgrade_fixture_load($this, 'function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { $GLOBALS["upgrade_calls"][] = [$old_version, $new_version]; return true; }');
+
+	$result = $this->installer->upgrade($this->name);
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and($result->message)->toContain('upgraded from 1.0 to 2.0')
+		->and($GLOBALS['upgrade_calls'])->toBe([['1.0', '2.0']])
+		->and(upgrade_fixture_state($this))->toBe(['version' => '2.0', 'status' => 1, 'hooks' => 1])
+		->and(PluginUpgradePlan::load($this->name))->toBeNull();
+});
+
+test('a plugin with the older upgrade hook or only check_config keeps working unchanged', function (string $upgrade, string $style) {
+	upgrade_fixture_load($this, $upgrade);
+
+	$result = $this->installer->upgrade($this->name);
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and($GLOBALS['upgrade_calls'])->toBe([$style])
+		->and(upgrade_fixture_state($this))->toBe(['version' => '2.0', 'status' => 1, 'hooks' => 1])
+		->and(implode("\n", array_column($this->harness->logger->lines, 1)))->toContain('hook:' . $style);
+})->with([
+	// The older hook records its own version and returns false on success.
+	'legacy hook'  => ['function plugin_NAME_upgrade(?int $php_version_id = null) { $GLOBALS["upgrade_calls"][] = "legacy"; db_execute_prepared("UPDATE plugin_config SET version = ? WHERE directory = ?", ["2.0", "NAME"]); return false; }', 'legacy'],
+	'check_config' => ['function plugin_NAME_check_config() { $GLOBALS["upgrade_calls"][] = "check_config"; db_execute_prepared("UPDATE plugin_config SET version = ? WHERE directory = ?", ["2.0", "NAME"]); return true; }', 'check_config'],
+]);
+
+test('a plugin with no upgrade step has its version refreshed', function () {
+	upgrade_fixture_load($this, '');
+
+	expect($this->installer->upgrade($this->name)->ok)->toBeTrue()
+		->and(upgrade_fixture_state($this))->toBe(['version' => '2.0', 'status' => 1, 'hooks' => 1]);
+});
+
+test('a failing upgrade step restores the previous files, version and status', function (string $upgrade, string $reason) {
+	upgrade_fixture_load($this, $upgrade);
+
+	$result = $this->installer->upgrade($this->name);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain("failed at step 'hook'")
+		->and($result->message)->toContain('previous files and status were restored')
+		->and($result->message)->toContain($reason)
+		->and(file_get_contents(CACTI_PATH_PLUGINS . '/' . $this->name . '/setup.php'))->toStartWith('<?php // 1.0')
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 1, 'hooks' => 1])
+		->and(PluginUpgradePlan::load($this->name))->toBeNull()
+		->and(implode("\n", array_column($this->harness->logger->lines, 1)))->toContain('state=rolled back');
+})->with([
+	'an exception' => ['function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { throw new RuntimeException("boom"); }', ''],
+	'false'        => ['function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { return false; }', 'reported a failure'],
+	'legacy throw' => ['function plugin_NAME_upgrade() { throw new RuntimeException("boom"); }', ''],
+]);
+
+test('a failure after database changes is reported as a partial upgrade and leaves the plugin disabled', function () {
+	$schema = $this->schema;
+	upgrade_fixture_load($this, 'function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { $GLOBALS["upgrade_schema"]["value"] = "after"; throw new RuntimeException("half way"); }');
+	$GLOBALS['upgrade_schema'] = $schema;
+
+	$result = $this->installer->upgrade($this->name);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('partially upgraded')
+		->and($result->message)->toContain('previous files were restored')
+		->and(file_get_contents(CACTI_PATH_PLUGINS . '/' . $this->name . '/setup.php'))->toStartWith('<?php // 1.0')
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 7, 'hooks' => 0]);
+});
+
+test('a failure without an archive of the previous files restores only the database row', function () {
+	upgrade_fixture_load($this, 'function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { return false; }');
+	(new PluginUpgradePlan($this->name, '1.0', '2.0', 0, 4))->save();
+
+	$result = $this->installer->upgrade($this->name);
+
+	// A disabled plugin keeps only its configuration hooks, and the fixture registers config_arrays.
+	expect($result->message)->toContain('no archive of the previous files')
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 4, 'hooks' => 1]);
+});
+
+test('an upgrade is refused while the plugin is locked', function () {
+	upgrade_fixture_load($this, 'function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { $GLOBALS["upgrade_calls"][] = 1; return true; }');
+	$held = $this->harness->lock($this->name);
+	$held->acquire();
+
+	try {
+		$result = $this->installer->upgrade($this->name);
+	} finally {
+		$held->release();
+	}
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('in progress')
+		->and($GLOBALS['upgrade_calls'])->toBe([])
+		->and(upgrade_fixture_state($this)['status'])->toBe(3);
+});
+
+test('an older release is loaded only when the downgrade is confirmed', function () {
+	upgrade_fixture_load($this, '');
+	$this->installer->upgrade($this->name);
+	$this->harness->db->prepare('INSERT INTO plugin_available VALUES (?, ?, ?, ?, 0)')->execute([$this->name, 'v1.5', '2026-01-02 03:04:05', base64_encode(PluginServiceHarness::repository([
+		'INFO'      => PluginServiceHarness::info($this->name, '1.5'),
+		'setup.php' => upgrade_fixture_setup($this->name, '1.5', ''),
+	]))]);
+
+	$refused = $this->installer->load($this->name, 'v1.5');
+
+	expect($refused->ok)->toBeFalse()
+		->and($refused->message)->toContain('Confirm the downgrade')
+		->and($refused->message)->toContain('not reverted')
+		->and(file_get_contents(CACTI_PATH_PLUGINS . '/' . $this->name . '/setup.php'))->toStartWith('<?php // 2.0');
+
+	$confirmed = $this->installer->load($this->name, 'v1.5', true);
+
+	expect($confirmed->ok)->toBeTrue($confirmed->message)
+		->and(PluginUpgradePlan::load($this->name)?->isDowngrade())->toBeTrue()
+		->and(upgrade_fixture_state($this)['status'])->toBe(3);
+});
+
+test('upgrade reports a plugin that is not installed or already current', function () {
+	expect($this->installer->upgrade($this->name)->message)->toContain('not installed');
+
+	upgrade_fixture_load($this, '', '1.0');
+
+	$result = $this->installer->upgrade($this->name);
+
+	expect($result->ok)->toBeTrue()
+		->and($result->message)->toContain('already at version 1.0')
+		->and(upgrade_fixture_state($this)['status'])->toBe(1);
+});
+
+test('the upgrade step fails cleanly when setup.php is gone', function () {
+	upgrade_fixture_load($this, '');
+	unlink(CACTI_PATH_PLUGINS . '/' . $this->name . '/setup.php');
+
+	$result = $this->installer->upgrade($this->name);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('setup file not found');
+});
+
+test('files that cannot be scheduled for upgrade are still reported as placed', function () {
+	$this->harness->db->exec('DROP TABLE plugin_hooks');
+
+	$name = $this->name;
+	$dir  = CACTI_PATH_PLUGINS . '/' . $name;
+	mkdir($dir);
+	file_put_contents($dir . '/INFO', PluginServiceHarness::info($name, '1.0'));
+	file_put_contents($dir . '/setup.php', '<?php');
+	$this->harness->db->prepare('INSERT INTO plugin_config (directory, name, author, webpage, version, status) VALUES (?, ?, ?, ?, ?, 1)')->execute([$name, 'Fixture', '', '', '1.0']);
+
+	$result = $this->installer->deploy($name, PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info($name, '2.0'), 'setup.php' => '<?php']), 'test', true);
+
+	expect($result->ok)->toBeTrue()
+		->and($result->message)->toContain('could not be scheduled');
+});
+
+test('a stored plan survives a round trip and an unreadable one is ignored', function () {
+	$plan = new PluginUpgradePlan($this->name, '2.0', '1.0', 3, 1);
+	$plan->save();
+
+	expect(PluginUpgradePlan::load($this->name))->toEqual($plan)
+		->and($plan->isDowngrade())->toBeTrue()
+		->and((new PluginUpgradePlan($this->name, '', '1.0', 0, 1))->isDowngrade())->toBeFalse();
+
+	set_config_option(PluginUpgradePlan::SETTING . $this->name, '{"from":"1.0"}');
+
+	expect(PluginUpgradePlan::load($this->name))->toBeNull();
+
+	PluginUpgradePlan::clear($this->name);
+
+	expect(PluginUpgradePlan::load($this->name))->toBeNull();
+});
+
+test('the upgrade report records steps and the first failure', function () {
+	$report = new Cacti\Plugin\PluginUpgradeReport();
+	$report->record('hook:contract', true);
+	$report->record('register', false);
+	$report->record('restore files', false);
+	$report->finish(Cacti\Plugin\PluginUpgradeReport::ROLLED_BACK);
+
+	expect($report->summary())->toBe('hook:contract:ok,register:failed,restore files:failed')
+		->and($report->failedStep())->toBe('register')
+		->and($report->state())->toBe('rolled back');
+});
+
+test('an upgrade whose new version is not recorded is rolled back', function () {
+	// The step rewrites INFO, so the version Cacti records is not the one placed.
+	upgrade_fixture_load($this, 'function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { file_put_contents(__DIR__ . "/INFO", str_replace("version = 2.0", "version = 9.9", file_get_contents(__DIR__ . "/INFO"))); return true; }');
+
+	$result = $this->installer->upgrade($this->name);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('new version was not recorded')
+		->and($result->message)->toContain("failed at step 'register'")
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 1, 'hooks' => 1]);
+});
+
+test('restoring the recorded version cancels a pending upgrade', function () {
+	$loaded = upgrade_fixture_load($this, '');
+
+	$result = $this->installer->restore($this->name, $loaded->archiveId);
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and(PluginUpgradePlan::load($this->name))->toBeNull()
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 1, 'hooks' => 1]);
+});
+
+test('a rollback whose archive cannot be restored says so', function () {
+	$loaded = upgrade_fixture_load($this, 'function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { return false; }');
+	$this->harness->db->prepare('UPDATE plugin_archive SET archive = ? WHERE id = ?')->execute([base64_encode('not an archive'), $loaded->archiveId]);
+
+	$result = $this->installer->upgrade($this->name);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('could not be restored from archive ' . $loaded->archiveId)
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 1, 'hooks' => 1]);
+});

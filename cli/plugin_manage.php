@@ -30,6 +30,7 @@ $install   = false;
 $enable    = false;
 $disable   = false;
 $uninstall = false;
+$upgrade   = false;
 $allperms  = false;
 $plugins   = [];
 
@@ -42,6 +43,7 @@ if (cacti_sizeof($parms)) {
 		'enable',
 		'disable',
 		'uninstall',
+		'upgrade',
 		'allperms',
 		'version',
 		'help'
@@ -65,6 +67,10 @@ if (cacti_sizeof($parms)) {
 				break;
 			case 'uninstall':
 				$uninstall = true;
+
+				break;
+			case 'upgrade':
+				$upgrade = true;
 
 				break;
 			case 'disable':
@@ -103,6 +109,12 @@ if (cacti_sizeof($parms)) {
 	// Sanity checks
 	if ($enable && $disable) {
 		print 'FATAL: Options --enable and --disable are mutually exclusive' . PHP_EOL;
+
+		exit(1);
+	}
+
+	if ($upgrade && ($install || $uninstall)) {
+		print 'FATAL: Option --upgrade can not be combined with --install or --uninstall' . PHP_EOL;
 
 		exit(1);
 	}
@@ -207,6 +219,16 @@ if (cacti_sizeof($plugins)) {
 					$success = false;
 				}
 			}
+		} elseif ($upgrade) {
+			// Runs the upgrade a Load or Restore left waiting, in this process,
+			// so the plugin's new setup.php is the one that loads.
+			$outcome = plugin_installer()->upgrade($plugin);
+
+			print ($outcome->ok ? 'NOTE: ' : 'ERROR: ') . $outcome->message . PHP_EOL;
+
+			if (!$outcome->ok) {
+				$success = false;
+			}
 		} elseif ($uninstall || $disable || $enable) {
 			if ($disable) {
 				print "NOTE: Disabling Plugin $plugin." . PHP_EOL;
@@ -284,7 +306,7 @@ function display_version() : void {
  */
 function display_help() : void {
 	print ('usage: plugin_manage.php [--plugin=S] [--install --enable --allperms] ' .
-		'[--uninstall ] [--disable]') . PHP_EOL . PHP_EOL;
+		'[--uninstall ] [--disable] [--upgrade]') . PHP_EOL . PHP_EOL;
 
 	print 'A utility to install/uninstall a Cacti plugin or plugins' . PHP_EOL . PHP_EOL;
 
@@ -296,4 +318,5 @@ function display_help() : void {
 	print '  --allperms   - Enable all permission for plugin or plugins' . PHP_EOL;
 	print '  --uninstall  - Uninstall the plugin or plugins' . PHP_EOL;
 	print '  --disable    - Disable the plugin or plugins' . PHP_EOL;
+	print '  --upgrade    - Finish the upgrade of a plugin whose files were loaded or restored' . PHP_EOL;
 }

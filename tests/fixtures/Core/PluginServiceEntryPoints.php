@@ -19,6 +19,7 @@ require $root . '/tests/Helpers/FixtureCoverage.php';
 require $root . '/tests/Helpers/SourceSlice.php';
 
 define('POLLER_ID', 2);
+define('CACTI_PATH_URL', '/cacti/');
 
 $GLOBALS['fixture_calls']  = [];
 $GLOBALS['fixture_option'] = [];
@@ -221,6 +222,24 @@ function db_column_exists(string $table, string $column) : bool {
 }
 
 /**
+ * Stub for csrf_require_post().
+ */
+function csrf_require_post() : void {
+	$GLOBALS['fixture_posted'] = true;
+}
+
+/**
+ * Stub for htmle().
+ *
+ * @param string $value The value.
+ *
+ * @return string The escaped value.
+ */
+function htmle(string $value) : string {
+	return htmlspecialchars($value, ENT_QUOTES);
+}
+
+/**
  * Stub for db_execute().
  *
  * @param string $sql The SQL.
@@ -253,7 +272,7 @@ $page = $root . '/plugins.php';
 // The Plugins page actions call the plugin service.
 $GLOBALS['fixture_vars'] = ['tag' => 'v1.0', 'id' => '7', 'archive_note' => 'note'];
 
-foreach (['->load(' => ['load', 'thold', 'v1.0'], '->install(' => ['install', 'thold'], '->restore(' => ['restore', 'thold', 7], '->archive(' => ['archive', 'thold', 'note'], '->uninstall($plugin)' => ['uninstall', 'thold'], '->uninstall($plugin, true)' => ['uninstall', 'thold', true]] as $marker => $expected) {
+foreach (['->upgrade(' => ['upgrade', 'thold'], '->load(' => ['load', 'thold', 'v1.0', false], '->install(' => ['install', 'thold'], '->restore(' => ['restore', 'thold', 7], '->archive(' => ['archive', 'thold', 'note'], '->uninstall($plugin)' => ['uninstall', 'thold'], '->uninstall($plugin, true)' => ['uninstall', 'thold', true]] as $marker => $expected) {
 	$GLOBALS['fixture_calls'] = [];
 	$line                     = line_of($page, 'plugin_installer()' . $marker);
 
@@ -272,6 +291,22 @@ foreach ([false, true] as $has) {
 	cacti_fixture_map_fragment($page, $from, $from + 3, '');
 	check(count($GLOBALS['fixture_calls']) === ($has ? 0 : 2), 'The is_branch column check ran ' . count($GLOBALS['fixture_calls']) . ' statements');
 }
+
+// The page knows the upgrade action and requires POST for it.
+$from = line_of($page, '$actions = [');
+cacti_fixture_map_fragment($page, $from, line_of($page, "'ajax_dnd'       => __('Drag and Drop'),") + 1, '', [line_of($page, "'ajax_dnd'       => __('Drag and Drop'),") + 1 => "];\n\$GLOBALS['fixture_actions'] = \$actions;\n"]);
+check(($GLOBALS['fixture_actions']['upgrade'] ?? '') === 'Upgrade', 'The upgrade action is not listed');
+
+$from                              = line_of($page, "if (in_array(grv('action'), [");
+$GLOBALS['fixture_vars']['action'] = 'upgrade';
+$GLOBALS['fixture_posted']         = false;
+cacti_fixture_map_fragment($page, $from, line_of($page, 'csrf_require_post();') + 1, '');
+check($GLOBALS['fixture_posted'], 'The upgrade action does not require POST');
+
+// An installed plugin awaiting upgrade offers the Upgrade action.
+$from = line_of($page, "case '3':");
+cacti_fixture_map_fragment($page, $from + 1, $from + 5, '$link = ""; $plugin = ["plugin" => "thold"];', [$from + 5 => "\$link .= \"<a href='#' title='\" . __esc('Plugin can not be archived while its Upgrade is pending') . \"' class='piarchive linkEditMain'><i class='ti ti-package-export deviceDisabled'></i></a>\";\n\$GLOBALS['fixture_link'] = \$link;\n"]);
+check(str_contains($GLOBALS['fixture_link'], 'action=upgrade&amp;plugin=thold'), 'The awaiting-upgrade row has no Upgrade action');
 
 // The Available list filters branches by the stored flag.
 $from = line_of($page, "if (read_config_option('github_allow_unsafe') == '') {");
@@ -323,6 +358,37 @@ foreach ([true, false] as $ok) {
 	$printed = (string) ob_get_clean();
 	check($GLOBALS['fixture_success'] === $ok && ($ok ? $printed === '' : $printed === 'ERROR: outcome of uninstall' . PHP_EOL), 'cli/plugin_manage.php uninstall printed ' . $printed);
 }
+
+// cli/plugin_manage.php parses --upgrade, refuses it with --install, and runs it.
+$from = line_of($cli, '$upgrade   = false;');
+cacti_fixture_map_fragment($cli, $from, $from, '');
+
+$from = line_of($cli, '$longopts = [');
+cacti_fixture_map_fragment($cli, $from, line_of($cli, "'help'") + 1, '', [line_of($cli, "'help'") + 1 => "];\n\$GLOBALS['fixture_longopts'] = \$longopts;\n"]);
+check(in_array('upgrade', $GLOBALS['fixture_longopts'], true), 'cli/plugin_manage.php does not accept --upgrade');
+
+$from = line_of($cli, '$upgrade = true;');
+cacti_fixture_map_fragment($cli, $from, $from, '');
+
+$from = line_of($cli, 'if ($upgrade && ($install || $uninstall)) {');
+ob_start();
+cacti_fixture_map_fragment($cli, $from, $from + 4, '$upgrade = true; $install = true; $uninstall = false;', [$from + 3 => "\$GLOBALS['fixture_exit'] = 1;\n"]);
+check(str_contains((string) ob_get_clean(), '--upgrade can not be combined') && ($GLOBALS['fixture_exit'] ?? 0) === 1, 'cli/plugin_manage.php allowed --upgrade with --install');
+
+$from = line_of($cli, '$outcome = plugin_installer()->upgrade($plugin);');
+
+foreach ([true, false] as $ok) {
+	$GLOBALS['fixture_ok'] = $ok;
+	ob_start();
+	cacti_fixture_map_fragment($cli, $from, $from + 6, '$plugin = "thold"; $success = true;', [$from + 6 => "}\n\$GLOBALS['fixture_success'] = \$success;\n"]);
+	$printed = (string) ob_get_clean();
+	check($GLOBALS['fixture_success'] === $ok && $printed === ($ok ? 'NOTE: ' : 'ERROR: ') . 'outcome of upgrade' . PHP_EOL, 'cli/plugin_manage.php upgrade printed ' . $printed);
+}
+
+cacti_fixture_source_function($cli, 'display_help', '');
+ob_start();
+display_help();
+check(str_contains((string) ob_get_clean(), '--upgrade    - Finish the upgrade'), 'The CLI help does not describe --upgrade');
 
 // The HTTP repository opt-in is a checkbox that is off by default.
 $settings = $root . '/include/global_settings.php';

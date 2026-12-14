@@ -55,17 +55,18 @@ function e2e_check(bool $passed, string $label) : void {
  * @param string                $version The release version.
  * @param array<string, string> $extra   Extra files, relative path => contents.
  * @param string                $name    The plugin name written to INFO.
+ * @param string                $upgrade The upgrade step source put in setup.php.
  *
  * @return string The tar.gz bytes.
  */
-function e2e_release(string $version, array $extra = [], string $name = 'e2efixture') : string {
+function e2e_release(string $version, array $extra = [], string $name = 'e2efixture', string $upgrade = '') : string {
 	$work = sys_get_temp_dir() . '/e2e_release_' . bin2hex(random_bytes(4));
 	$top  = $work . '/Cacti-plugin_e2efixture-' . substr(md5($version), 0, 7);
 
 	mkdir($top, 0755, true);
 
 	foreach (['INFO', 'setup.php'] as $file) {
-		file_put_contents($top . '/' . $file, str_replace(['@VERSION@', 'name = e2efixture'], [$version, 'name = ' . $name], (string) file_get_contents(__DIR__ . '/plugin_install/' . $file)));
+		file_put_contents($top . '/' . $file, str_replace(['@VERSION@', 'name = e2efixture', '// @UPGRADE@'], [$version, 'name = ' . $name, $upgrade], (string) file_get_contents(__DIR__ . '/plugin_install/' . $file)));
 	}
 
 	foreach ($extra as $path => $contents) {
@@ -105,6 +106,8 @@ function e2e_status() : int {
 }
 
 // Start clean.
+db_execute('DROP TABLE IF EXISTS plugin_e2efixture_marker');
+db_execute_prepared('DELETE FROM settings WHERE name = ?', ['plugin_upgrade_pending_' . $plugin]);
 db_execute_prepared('DELETE FROM plugin_available WHERE plugin = ?', [$plugin]);
 db_execute_prepared('DELETE FROM plugin_archive WHERE plugin = ?', [$plugin]);
 db_execute_prepared('DELETE FROM plugin_config WHERE directory = ?', [$plugin]);
@@ -124,15 +127,36 @@ e2e_check($code === 0 && e2e_status() === 1, 'cli/plugin_manage.php installs and
 file_put_contents($target . '/config.php', '<?php // local settings');
 
 // 2. Load release 2.0 over it. The current copy is archived first and local files stay.
-e2e_publish('v2.0', e2e_release('2.0', ['new.php' => '<?php']));
+$upgrade_step = 'function plugin_e2efixture_upgrade(string $old_version, string $new_version) : bool { db_execute("CREATE TABLE IF NOT EXISTS plugin_e2efixture_marker (id int)"); db_execute_prepared("INSERT INTO plugin_e2efixture_marker VALUES (?)", [1]); return $old_version === "1.0" && $new_version === "2.0"; }';
+e2e_publish('v2.0', e2e_release('2.0', ['new.php' => '<?php'], 'e2efixture', $upgrade_step));
 
 $result = plugin_installer()->load($plugin, 'v2.0');
 e2e_check($result->ok && $result->fromVersion === '1.0' && $result->toVersion === '2.0', 'load v2.0 over v1.0: ' . $result->message);
 e2e_check(str_contains((string) @file_get_contents($target . '/INFO'), 'version = 2.0') && is_file($target . '/new.php'), 'v2.0 files are in place');
 e2e_check(is_file($target . '/config.php'), 'the local config.php is kept');
+e2e_check(e2e_status() === 3, 'the plugin is awaiting upgrade');
 
 $archive_id = (int) db_fetch_cell_prepared('SELECT MAX(id) FROM plugin_archive WHERE plugin = ?', [$plugin]);
 e2e_check($archive_id > 0, 'the v1.0 copy was archived automatically');
+
+// The upgrade runs in its own process, as the Upgrade action's request does.
+$output = [];
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/plugin_manage.php') . ' --plugin=' . $plugin . ' --upgrade 2>&1', $output, $code);
+e2e_check($code === 0 && e2e_status() === 1 && db_fetch_cell_prepared('SELECT version FROM plugin_config WHERE directory = ?', [$plugin]) === '2.0', 'cli/plugin_manage.php --upgrade runs the upgrade step: ' . implode(' ', $output));
+e2e_check((int) db_fetch_cell('SELECT COUNT(*) FROM plugin_e2efixture_marker') === 1, 'the upgrade step ran once with the old and new versions');
+
+// 2a. A release whose upgrade step fails is rolled back to 2.0.
+e2e_publish('v3.0', e2e_release('3.0', [], 'e2efixture', 'function plugin_e2efixture_upgrade(string $old_version, string $new_version) : bool { throw new RuntimeException("fixture upgrade failure"); }'));
+$result = plugin_installer()->load($plugin, 'v3.0');
+$output = [];
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/plugin_manage.php') . ' --plugin=' . $plugin . ' --upgrade 2>&1', $output, $code);
+e2e_check($result->ok && $code === 1 && str_contains(implode(' ', $output), "failed at step 'hook'"), 'a failing upgrade step is reported: ' . implode(' ', $output));
+e2e_check(str_contains((string) file_get_contents($target . '/INFO'), 'version = 2.0') && e2e_status() === 1 && db_fetch_cell_prepared('SELECT version FROM plugin_config WHERE directory = ?', [$plugin]) === '2.0', 'the failed upgrade restored the 2.0 files, version and status');
+
+// 2b. An older release needs the downgrade confirmed.
+e2e_publish('v1.5', e2e_release('1.5'));
+$result = plugin_installer()->load($plugin, 'v1.5');
+e2e_check(!$result->ok && str_contains($result->message, 'Confirm the downgrade'), 'a downgrade is refused until confirmed');
 
 // 3. Rejected archives leave v2.0 in place.
 $header    = str_pad('Cacti-plugin_e2efixture-bad/../../escape.php', 100, "\0") . sprintf("%07o\0%07o\0%07o\0%011o\0%011o\0", 0644, 0, 0, 5, 0) . '        0' . str_repeat("\0", 100) . "ustar\00000" . str_repeat("\0", 247);
@@ -153,9 +177,15 @@ e2e_check(!$result->ok && str_contains($result->message, 'Unsafe Plugin Installs
 $result = plugin_installer()->load($plugin, 'MAIN');
 e2e_check(!$result->ok && str_contains((string) file_get_contents($target . '/INFO'), 'version = 2.0'), 'a case variant of the branch name is refused: ' . $result->message);
 
-// 4. Restore the automatic archive of v1.0.
+// 4. Restore the automatic archive of v1.0, then finish the move back to 1.0.
 $result = plugin_installer()->restore($plugin, $archive_id);
-e2e_check($result->ok && str_contains((string) file_get_contents($target . '/INFO'), 'version = 1.0'), 'restore puts v1.0 back: ' . $result->message);
+e2e_check($result->ok && str_contains((string) file_get_contents($target . '/INFO'), 'version = 1.0') && e2e_status() === 3, 'restore puts v1.0 back and awaits upgrade: ' . $result->message);
+
+$output = [];
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/plugin_manage.php') . ' --plugin=' . $plugin . ' --upgrade 2>&1', $output, $code);
+// 1.0 has no upgrade step, only check_config, so it keeps its own version
+// bookkeeping as plugins on the older contract do.
+e2e_check($code === 0 && e2e_status() === 1, 'the move back to 1.0 runs check_config and re-enables the plugin: ' . implode(' ', $output));
 
 db_execute_prepared('UPDATE plugin_archive SET dir_md5sum = ? WHERE id = ?', [str_repeat('0', 32), $archive_id]);
 $result = plugin_installer()->restore($plugin, $archive_id);
@@ -172,6 +202,7 @@ $lock->release();
 exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/plugin_manage.php') . ' --plugin=' . $plugin . ' --uninstall 2>&1');
 db_execute_prepared('DELETE FROM plugin_available WHERE plugin = ?', [$plugin]);
 db_execute_prepared('DELETE FROM plugin_archive WHERE plugin = ?', [$plugin]);
+db_execute('DROP TABLE IF EXISTS plugin_e2efixture_marker');
 exec('rm -rf ' . escapeshellarg($target));
 
 print ($failed === 0 ? 'ALL PASSED' : "$failed FAILED") . PHP_EOL;

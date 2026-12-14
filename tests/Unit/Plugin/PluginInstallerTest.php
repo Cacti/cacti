@@ -475,8 +475,6 @@ test('install runs the plugin setup after the pre-flight checks pass', function 
 	$h    = $this->harness;
 	$name = 'svcinst_' . bin2hex(random_bytes(4));
 	$dir  = CACTI_PATH_PLUGINS . '/' . $name;
-	$h->db->exec('CREATE TABLE plugin_hooks (name TEXT, status INTEGER)');
-	$h->db->exec('CREATE TABLE poller (id INTEGER, last_status TEXT, disabled TEXT)');
 	mkdir($dir);
 	file_put_contents($dir . '/INFO', PluginServiceHarness::info($name, '1.0'));
 	file_put_contents($dir . '/setup.php', '<?php function plugin_' . $name . '_version() { return ["longname" => "Fixture", "author" => "Cacti tests", "version" => "1.0"]; } function plugin_' . $name . '_install() { ' . $hook . ' } function plugin_' . $name . '_check_config() { return true; }');
@@ -748,10 +746,8 @@ test('a planted .htaccess link in the staging root is refused', function () {
 test('uninstall runs under the plugin lock', function () {
 	$h = $this->harness;
 	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php']);
-	$h->db->exec('CREATE TABLE plugin_hooks (id INTEGER PRIMARY KEY, name TEXT, hook TEXT, file TEXT, function TEXT, status INTEGER)');
 	$h->db->exec('CREATE TABLE plugin_realms (id INTEGER PRIMARY KEY, plugin TEXT, file TEXT, display TEXT)');
 	$h->db->exec('CREATE TABLE plugin_db_changes (id INTEGER PRIMARY KEY, plugin TEXT, `table` TEXT, `column` TEXT, method TEXT)');
-	$h->db->exec('CREATE TABLE poller (id INTEGER, last_status TEXT, disabled TEXT)');
 	$held = $h->lock('fixture');
 	$held->acquire();
 
@@ -772,7 +768,7 @@ test('uninstall reports a plugin that is still installed afterwards, and accepts
 	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php']);
 	$h->db->prepare('INSERT INTO plugin_config (directory, name, author, webpage, version, status) VALUES (?, ?, ?, ?, ?, 1)')->execute(['old plugin', 'Old', '', '', '1.0']);
 
-	foreach (['CREATE TABLE plugin_hooks (id INTEGER PRIMARY KEY, name TEXT, hook TEXT, file TEXT, function TEXT, status INTEGER)', 'CREATE TABLE plugin_realms (id INTEGER PRIMARY KEY, plugin TEXT, file TEXT, display TEXT)', 'CREATE TABLE plugin_db_changes (id INTEGER PRIMARY KEY, plugin TEXT, `table` TEXT, `column` TEXT, method TEXT)', 'CREATE TABLE poller (id INTEGER, last_status TEXT, disabled TEXT)'] as $sql) {
+	foreach (['CREATE TABLE plugin_realms (id INTEGER PRIMARY KEY, plugin TEXT, file TEXT, display TEXT)', 'CREATE TABLE plugin_db_changes (id INTEGER PRIMARY KEY, plugin TEXT, `table` TEXT, `column` TEXT, method TEXT)'] as $sql) {
 		$h->db->exec($sql);
 	}
 
