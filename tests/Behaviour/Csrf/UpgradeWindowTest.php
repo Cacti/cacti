@@ -49,6 +49,21 @@ test('a form submitted from a page opened before the upgrade is still accepted',
 	expect($accepted)->toBeTrue();
 });
 
+test('a form submitted over HTTPS from a page opened before the upgrade is still accepted', function () {
+	// Given a session on an HTTPS site that holds a token from before the upgrade
+	$_SERVER['HTTPS'] = 'on';
+	$_SESSION         = [SessionSecretStore::PRE_UPGRADE_KEY => ['https-cacti' => CSRF_BDD_UPGRADE_STORED]];
+	$guard            = new CactiCsrfGuard(new TokenManager(new SessionSecretStore(), null, csrf_bdd_upgrade_clock()));
+
+	// When the first request after the upgrade submits the old page's form
+	$accepted = $guard->validate(CSRF_BDD_UPGRADE_TOKEN);
+
+	unset($_SERVER['HTTPS']);
+
+	// Then the submission is accepted
+	expect($accepted)->toBeTrue();
+});
+
 test('a page opened before the upgrade is refused once the upgrade window has closed', function () {
 	// Given a session that holds a token from before the upgrade
 	$_SESSION = [SessionSecretStore::PRE_UPGRADE_KEY => ['cacti' => CSRF_BDD_UPGRADE_STORED]];

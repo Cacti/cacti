@@ -21,6 +21,11 @@ mutates(SessionSecretStore::class);
 
 beforeEach(function () {
 	$_SESSION = [];
+	unset($_SERVER['HTTPS']);
+});
+
+afterEach(function () {
+	unset($_SERVER['HTTPS']);
 });
 
 test('the first request mints a 32 byte secret and keeps it in the session', function () {
@@ -106,6 +111,47 @@ test('a pre-upgrade entry for another intent is not used', function () {
 	$_SESSION[SessionSecretStore::PRE_UPGRADE_KEY] = ['other' => 'previous-value'];
 
 	expect((new SessionSecretStore())->preUpgradeValue('cacti', 1000, 7200))->toBeNull();
+});
+
+test('a request over HTTPS reads the entry the replaced implementation kept for HTTPS', function (mixed $https) {
+	$_SERVER['HTTPS']                              = $https;
+	$_SESSION[SessionSecretStore::PRE_UPGRADE_KEY] = ['cacti' => 'plain-value', 'https-cacti' => 'secure-value'];
+
+	expect((new SessionSecretStore())->preUpgradeValue('cacti', 1000, 7200))->toBe('secure-value');
+})->with([
+	'on'        => ['on'],
+	'uppercase' => ['ON'],
+	'one'       => ['1'],
+	// a server API may hand over a non-string, which strtolower() refuses
+	'integer'   => [1],
+]);
+
+test('a request without HTTPS reads the unprefixed entry', function (?string $https) {
+	if ($https !== null) {
+		$_SERVER['HTTPS'] = $https;
+	}
+
+	$_SESSION[SessionSecretStore::PRE_UPGRADE_KEY] = ['cacti' => 'plain-value', 'https-cacti' => 'secure-value'];
+
+	expect((new SessionSecretStore())->preUpgradeValue('cacti', 1000, 7200))->toBe('plain-value');
+})->with([
+	'unset'         => [null],
+	'empty'         => [''],
+	'zero'          => ['0'],
+	'off'           => ['off'],
+	'uppercase off' => ['OFF'],
+]);
+
+test('a session that only ever used HTTPS has no unprefixed entry to fall back on', function () {
+	$_SESSION[SessionSecretStore::PRE_UPGRADE_KEY] = ['https-cacti' => 'secure-value'];
+
+	$store = new SessionSecretStore();
+
+	expect($store->preUpgradeValue('cacti', 1000, 7200))->toBeNull();
+
+	$_SERVER['HTTPS'] = 'on';
+
+	expect($store->preUpgradeValue('cacti', 1000, 7200))->toBe('secure-value');
 });
 
 test('a malformed pre-upgrade entry is not used', function (mixed $entry) {

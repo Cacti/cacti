@@ -36,6 +36,13 @@ final readonly class SessionSecretStore {
 	/** Unix time after which pre-upgrade tokens stop being accepted. */
 	public const string UPGRADE_UNTIL_KEY = 'sess_csrf_upgrade_until';
 
+	/**
+	 * The replaced implementation filed a value under the intent with this
+	 * prefix when the request arrived over HTTPS, and under the bare intent
+	 * otherwise.
+	 */
+	private const string PRE_UPGRADE_HTTPS_PREFIX = 'https-';
+
 	private const int SECRET_BYTES = 32;
 
 	/**
@@ -104,7 +111,11 @@ final readonly class SessionSecretStore {
 			return null;
 		}
 
-		$value = $values[$intent] ?? null;
+		// Read the entry the same way it was written, or a site served over
+		// HTTPS would never find the value its open pages were rendered with.
+		$https  = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+		$prefix = in_array($https, ['', '0', 'off'], true) ? '' : self::PRE_UPGRADE_HTTPS_PREFIX;
+		$value  = $values[$prefix . $intent] ?? null;
 
 		return is_string($value) && $value !== '' ? $value : null;
 	}
