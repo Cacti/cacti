@@ -1112,6 +1112,18 @@ function get_selected_theme() {
 function form_input_validate($field_value, $field_name, $regexp_match, $allow_nulls, $custom_message = 3) {
 	global $messages;
 
+	/* a field posted as name[]=x is never a valid single value, and it would
+	 * reach preg_match() or the database as an array */
+	if (is_array($field_value)) {
+		$_SESSION['sess_field_values'][$field_name] = '';
+
+		raise_message($custom_message);
+
+		$_SESSION['sess_error_fields'][$field_name] = $field_name;
+
+		return '';
+	}
+
 	/* write current values to the "field_values" array so we can retain them */
 	$_SESSION['sess_field_values'][$field_name] = $field_value;
 

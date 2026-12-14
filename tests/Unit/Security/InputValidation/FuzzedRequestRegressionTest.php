@@ -52,3 +52,9 @@ test('the graph preview validates the external id before it queries with it', fu
 	expect($check)->not->toBeFalse()
 		->and($check)->toBeLessThan($use);
 });
+
+test('the utilities log viewer validates the file name before basename()', function () use ($root) {
+	$source = file_get_contents($root . '/utilities.php');
+
+	expect($source)->toContain("\tget_filter_request_var('filename', FILTER_DEFAULT);\n\n\t\$logfile = basename(get_nfilter_request_var('filename'));");
+});
