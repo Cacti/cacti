@@ -28,7 +28,7 @@ $root = dirname(__DIR__, 3);
 
 require_once $root . '/tests/Helpers/SourceSlice.php';
 
-foreach (['install_write_poller_config', 'install_rewrite_poller_config', 'install_write_whole_stream', 'prime_default_settings'] as $name) {
+foreach (['install_write_poller_config', 'install_rewrite_poller_config', 'install_write_whole_stream', 'prime_default_settings', 'remote_update_config_file'] as $name) {
 	cacti_fixture_source_function($root . '/install/functions.php', $name, __NAMESPACE__);
 }
 
@@ -53,7 +53,35 @@ function rename(string $from, string $to) : bool {
 }
 
 function db_fetch_cell_prepared($sql, $params = [], $col_name = '', $log = true, $db_conn = false) {
+	if ($db_conn instanceof \PDO) {
+		$statement = $db_conn->prepare($sql);
+		$statement->execute($params);
+
+		return $statement->fetchColumn();
+	}
+
 	return $GLOBALS['installer_saved_defaults'][$params[0]] ?? '';
+}
+
+function db_connect_real(...$args) {
+	return $GLOBALS['installer_main_db'];
+}
+
+function db_close($connection) : void {
+}
+
+function sql_save($save, $table, $key = 'id', $autoinc = true, $db_conn = false) {
+	$db_conn->prepare('INSERT INTO poller (hostname) VALUES (?)')->execute([$save['hostname']]);
+
+	return (int) $db_conn->lastInsertId();
+}
+
+function gethostname() : string {
+	return 'collector';
+}
+
+function __($text, ...$args) : string {
+	return $args ? vsprintf($text, $args) : $text;
 }
 
 function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) : bool {
@@ -192,3 +220,38 @@ test('poller config follows symlinks and refuses ambiguous assignments', functio
 		rmdir($directory);
 	}
 });
+
+test('remote installer never takes the main poller id when the hostnames match', function (array $pollers, int $expected) {
+	$directory = sys_get_temp_dir() . '/cacti-remote-install-' . bin2hex(random_bytes(8));
+	mkdir($directory . '/include', 0700, true);
+	file_put_contents($directory . '/include/config.php', "<?php\n\$poller_id = 1;\n");
+
+	$db = new \PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE poller (id INTEGER PRIMARY KEY AUTOINCREMENT, hostname TEXT)');
+
+	foreach ($pollers as $id => $hostname) {
+		$db->prepare('INSERT INTO poller (id, hostname) VALUES (?, ?)')->execute([$id, $hostname]);
+	}
+
+	$GLOBALS['installer_main_db'] = $db;
+	$GLOBALS['config']            = ['base_path' => $directory];
+
+	foreach (['database_default', 'database_hostname', 'database_username', 'database_password', 'database_port', 'database_retries', 'database_ssl_key', 'database_ssl_cert', 'database_ssl_ca'] as $name) {
+		$GLOBALS[$name] = '';
+	}
+
+	$GLOBALS['database_ssl'] = false;
+
+	try {
+		expect(remote_update_config_file())->toBe('')
+			->and(file_get_contents($directory . '/include/config.php'))->toBe("<?php\n\$poller_id = $expected;\n")
+			->and($db->query("SELECT COUNT(*) FROM poller WHERE hostname = 'collector'")->fetchColumn())->toBe(2);
+	} finally {
+		unlink($directory . '/include/config.php');
+		rmdir($directory . '/include');
+		rmdir($directory);
+	}
+})->with([
+	'main poller only'       => [[1 => 'collector'], 2],
+	'existing remote poller' => [[1 => 'collector', 3 => 'collector'], 3],
+]);
