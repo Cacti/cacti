@@ -3109,24 +3109,95 @@ function audit_default_connection(): mixed {
 }
 
 /**
+ * The details db_connect_real() recorded for a connection, without the
+ * connection itself, so the server can be reached again once it is closed.
+ *
+ * @param mixed $connection The connection.
+ *
+ * @return array<string,mixed>|null The details, or null when none were recorded.
+ */
+function audit_connection_details(mixed $connection): ?array {
+	global $database_details;
+
+	if (!is_object($connection)) {
+		return null;
+	}
+
+	$details = $database_details[cacti_object_hash($connection)] ?? null;
+
+	if (!is_array($details)) {
+		return null;
+	}
+
+	unset($details['database_conn']);
+
+	return $details;
+}
+
+/**
+ * Opens a new connection to the server described by audit_connection_details().
+ *
+ * @param array<string,mixed> $details The recorded details.
+ *
+ * @return mixed The connection, or false when it could not be opened.
+ */
+function audit_reconnect(array $details): mixed {
+	return db_connect_real(
+		(string) $details['database_hostname'],
+		(string) $details['database_username'],
+		(string) $details['database_password'],
+		(string) $details['database_default'],
+		(string) ($details['database_type'] ?? 'mysql'),
+		(int) ($details['database_port'] ?? 3306),
+		(int) ($details['database_retries'] ?? 2),
+		(bool) ($details['database_ssl'] ?? false),
+		(string) ($details['database_ssl_key'] ?? ''),
+		(string) ($details['database_ssl_cert'] ?? ''),
+		(string) ($details['database_ssl_ca'] ?? ''),
+		(string) ($details['database_ssl_capath'] ?? ''),
+		(bool) ($details['database_ssl_verify_server_cert'] ?? true),
+		(bool) ($details['database_persist'] ?? false)
+	);
+}
+
+/**
  * Finalizes a captured event on the connection it was written to.  A CLI
  * script on a remote collector writes its event locally and may then switch
  * the default connection to the main database, where the same id names
  * another event, so the finalizer, its hash and its delivery run on the
  * original connection and the switch is put back afterwards.
  *
+ * A page that renders its footer has closed that connection with db_close(),
+ * which kills it on the server, so the finalizer opens a new connection to
+ * the same server and closes it again when it is done.
+ *
  * @param mixed      $connection The connection the event was inserted on.
  * @param int        $id         The audit_log.id to finalize.
  * @param float|null $started_at When the request started.
  * @param array|null $verifier   The deferred outcome check, if any.
+ * @param array|null $details    The connection's audit_connection_details().
  *
  * @return void
  */
-function audit_finalize_on_connection(mixed $connection, int $id, ?float $started_at = null, ?array $verifier = null): void {
+function audit_finalize_on_connection(mixed $connection, int $id, ?float $started_at = null, ?array $verifier = null, ?array $details = null): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
-	$key     = "$database_hostname:$database_port:$database_default";
-	$current = $database_sessions[$key] ?? null;
+	$key      = "$database_hostname:$database_port:$database_default";
+	$current  = $database_sessions[$key] ?? null;
+	$opened   = null;
+
+	// db_close() empties the session slot that owned the connection
+	if ($connection !== null && $details !== null && !in_array($connection, (array) $database_sessions, true)) {
+		$opened = audit_reconnect($details);
+
+		if (!is_object($opened)) {
+			cacti_log('WARNING: The audit event ' . $id . ' could not be finalized because its database could not be reached again.', false, 'AUDIT');
+
+			return;
+		}
+
+		$connection = $opened;
+	}
 
 	if ($connection !== null) {
 		$database_sessions[$key] = $connection;
@@ -3137,6 +3208,14 @@ function audit_finalize_on_connection(mixed $connection, int $id, ?float $starte
 	} finally {
 		if ($connection !== null) {
 			$database_sessions[$key] = $current;
+		}
+
+		if ($opened !== null) {
+			foreach (array_keys((array) $database_sessions, $opened, true) as $slot) {
+				$database_sessions[$slot] = null;
+			}
+
+			db_close($opened);
 		}
 	}
 }
@@ -3311,7 +3390,9 @@ function audit_capture_request(): void {
 			return;
 		}
 
-		register_shutdown_function('audit_finalize_on_connection', audit_default_connection(), $audit_id, $started_at, $verifier);
+		$connection = audit_default_connection();
+
+		register_shutdown_function('audit_finalize_on_connection', $connection, $audit_id, $started_at, $verifier, audit_connection_details($connection));
 
 		if ($external_logging && $audit_log == '') {
 			set_config_option('audit_log_external_path', $base . '/log/audit.log');
@@ -3373,7 +3454,9 @@ function audit_capture_request(): void {
 		}
 
 		// A CLI script on a remote collector can switch to the main database after this
-		register_shutdown_function('audit_finalize_on_connection', audit_default_connection(), $audit_id, $started_at);
+		$connection = audit_default_connection();
+
+		register_shutdown_function('audit_finalize_on_connection', $connection, $audit_id, $started_at, null, audit_connection_details($connection));
 	}
 }
 
