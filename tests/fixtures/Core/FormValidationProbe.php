@@ -1,0 +1,602 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Runs one form save or edit scenario, named by the first argument, with the
+ * production code sliced into a namespace that owns header(), the real
+ * form_input_validate() and is_error_message(), and a SQLite stand-in for the
+ * database. Several saves end with exit, so the verdict is printed as JSON
+ * from a shutdown function.
+ */
+
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+$root     = dirname(__DIR__, 3);
+$scenario = $argv[1] ?? '';
+
+require $root . '/include/global_constants.php';
+
+$config = array('base_path' => __DIR__ . '/FormValidationNoLibrary', 'url_path' => '/');
+
+$GLOBALS['probe'] = array('req' => array(), 'messages' => array(), 'headers' => array(), 'saves' => array(),
+	'executes' => array(), 'warnings' => array(), 'out' => array());
+$GLOBALS['probe_stop_on_box'] = false;
+$GLOBALS['probe_stop_on_save'] = false;
+
+class ProbeStop extends Exception {
+}
+
+set_error_handler(function ($errno, $errstr) {
+	$GLOBALS['probe']['warnings'][] = $errstr;
+
+	return true;
+});
+
+register_shutdown_function(function () {
+	print json_encode(array(
+		'messages' => $GLOBALS['probe']['messages'],
+		'headers'  => $GLOBALS['probe']['headers'],
+		'saves'    => $GLOBALS['probe']['saves'],
+		'executes' => $GLOBALS['probe']['executes'],
+		'warnings' => $GLOBALS['probe']['warnings'],
+		'errors'   => array_keys($_SESSION['sess_error_fields'] ?? array()),
+		'out'      => $GLOBALS['probe']['out'],
+	), JSON_THROW_ON_ERROR);
+});
+
+/* ---------- framework stand-ins ---------- */
+
+function __($text, ...$args) {
+	return cacti_sizeof($args) ? vsprintf($text, $args) : $text;
+}
+
+function __esc($text, ...$args) {
+	return html_escape(__($text, ...$args));
+}
+
+function html_escape($value) {
+	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+function cacti_sizeof($value) {
+	return is_array($value) ? count($value) : 0;
+}
+
+function cacti_log($message, $output = false, $facility = '', $level = 0) {
+}
+
+function cacti_debug_backtrace($message = '') {
+}
+
+function read_config_option($name, $force = false) {
+	return $name == 'poller_interval' ? 300 : '';
+}
+
+function set_config_option($name, $value) {
+}
+
+function api_plugin_hook_function($name, $data = '') {
+	return $data;
+}
+
+function api_plugin_hook($name) {
+}
+
+function csrf_require_post() {
+}
+
+function input_validate_input_number($value) {
+}
+
+function cacti_authorize_resource($user_id, $id, $type) {
+	return true;
+}
+
+function raise_message($id, $message = '', $level = 0) {
+	$GLOBALS['probe']['messages'][] = $id;
+}
+
+function probe_header($location) {
+	$GLOBALS['probe']['headers'][] = $location;
+}
+
+function cacti_header($location) {
+	probe_header($location);
+}
+
+function isset_request_var($name) {
+	return array_key_exists($name, $GLOBALS['probe']['req']);
+}
+
+function isempty_request_var($name) {
+	return empty($GLOBALS['probe']['req'][$name]);
+}
+
+function get_request_var($name, $default = '') {
+	return $GLOBALS['probe']['req'][$name] ?? $default;
+}
+
+function get_nfilter_request_var($name, $default = '') {
+	return $GLOBALS['probe']['req'][$name] ?? $default;
+}
+
+function set_request_var($name, $value) {
+	$GLOBALS['probe']['req'][$name] = $value;
+}
+
+function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = array()) {
+	$value = $GLOBALS['probe']['req'][$name] ?? '';
+
+	if ($filter != FILTER_VALIDATE_INT) {
+		return filter_var($value, $filter);
+	}
+
+	if ($value !== '' && !is_numeric($value)) {
+		throw new RuntimeException('validation error for ' . $name);
+	}
+
+	return $value;
+}
+
+function sql_save($save, $table, $key = 'id', $autoinc = true) {
+	$GLOBALS['probe']['saves'][] = array('table' => $table, 'save' => $save);
+
+	if ($GLOBALS['probe_stop_on_save']) {
+		throw new ProbeStop('saved');
+	}
+
+	return 7;
+}
+
+function form_start($action, $id = '') {
+}
+
+function html_start_box($label, ...$args) {
+	$GLOBALS['probe']['out']['header'] = $label;
+
+	if ($GLOBALS['probe_stop_on_box']) {
+		throw new ProbeStop('box');
+	}
+}
+
+function inject_form_variables($fields, ...$args) {
+	return $fields;
+}
+
+function draw_edit_form($form) {
+	$GLOBALS['probe']['out']['fields'] = $form['fields'];
+
+	throw new ProbeStop('form');
+}
+
+function null_out_substitutions($value) {
+	return $value;
+}
+
+function array_rekey($array, $key, $key_value) {
+	return array_column($array, $key_value, $key);
+}
+
+function db_table_exists($table) {
+	return false;
+}
+
+/* ---------- a SQLite stand-in for the database helpers ---------- */
+
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+function probe_query($sql, $params) {
+	try {
+		$statement = $GLOBALS['pdo']->prepare($sql);
+		$statement->execute($params);
+
+		return $statement->fetchAll(PDO::FETCH_ASSOC);
+	} catch (PDOException $e) {
+		return array();
+	}
+}
+
+function db_fetch_assoc_prepared($sql, $params = array()) {
+	return probe_query($sql, $params);
+}
+
+function db_fetch_row_prepared($sql, $params = array()) {
+	$rows = probe_query($sql, $params);
+
+	return cacti_sizeof($rows) ? $rows[0] : array();
+}
+
+function db_fetch_cell_prepared($sql, $params = array()) {
+	$row = db_fetch_row_prepared($sql, $params);
+
+	return cacti_sizeof($row) ? reset($row) : false;
+}
+
+function db_fetch_cell($sql) {
+	return db_fetch_cell_prepared($sql);
+}
+
+function db_execute_prepared($sql, $params = array()) {
+	$GLOBALS['probe']['executes'][] = array(preg_replace('/\s+/', ' ', $sql), $params);
+
+	return true;
+}
+
+/* production code is sliced into this namespace, whose header() records the redirect */
+require __DIR__ . '/FormValidationProbeHeader.php';
+
+function probe_load($file, $functions) {
+	foreach ((array) $functions as $function) {
+		cacti_fixture_source_function($GLOBALS['root'] . '/' . $file, $function, 'FormProbe');
+	}
+}
+
+function probe_request(array $request) {
+	$GLOBALS['probe']['req'] = $request;
+	$_SESSION                = array('sess_user_id' => 1);
+}
+
+cacti_fixture_source_function($root . '/lib/functions.php', 'form_input_validate', '');
+cacti_fixture_source_function($root . '/lib/functions.php', 'is_error_message', '');
+
+/* ---------- scenarios ---------- */
+
+$snmp_item = array('save_component_automation_snmp_item' => '1', 'item_id' => '4', 'id' => '2', 'sequence' => '1',
+	'snmp_community' => 'public', 'snmp_version' => '3', 'snmp_username' => 'u', 'snmp_auth_protocol' => 'SHA',
+	'snmp_password' => 'authpass1', 'snmp_password_confirm' => 'authpass1', 'snmp_priv_protocol' => 'AES',
+	'snmp_priv_passphrase' => 'privpass1', 'snmp_priv_passphrase_confirm' => 'privpass1', 'snmp_context' => '',
+	'snmp_engine_id' => '', 'snmp_port' => '161', 'snmp_timeout' => '500', 'snmp_retries' => '3', 'max_oids' => '10',
+	'bulk_walk_size' => '-1');
+
+$report = array('save_component_report' => '1', 'id' => '', 'name' => 'probe', 'email' => 'ops@example.com, Bob <bob@example.com>, root',
+	'font_size' => '10', 'alignment' => '0', 'graph_columns' => '1', 'graph_width' => '300', 'graph_height' => '100',
+	'intrvl' => '1', 'count' => '1', 'mailtime' => '2030-01-01 10:00', 'subject' => '', 'from_name' => '',
+	'from_email' => 'cacti@example.com', 'bcc' => '', 'attachment_type' => '1');
+
+$report_item = array('save_component_report_item' => '1', 'report_id' => '5', 'id' => '0', 'item_type' => '1',
+	'local_graph_id' => '9', 'host_id' => '3', 'item_text' => 'heading');
+
+$network = array('id' => '0', 'name' => 'probe', 'poller_id' => '1', 'site_id' => '1', 'subnet_range' => '192.168.1.0/24',
+	'dns_servers' => '192.0.2.53 ns1.example.com', 'threads' => '1', 'run_limit' => '60', 'notification_email' => '',
+	'notification_fromname' => '', 'notification_fromemail' => '', 'snmp_id' => '1', 'ping_method' => '1',
+	'ping_port' => '23', 'ping_timeout' => '400', 'ping_retries' => '1', 'sched_type' => '2',
+	'start_at' => '2030-01-01 01:00', 'orig_start_at' => '', 'orig_sched_type' => '2', 'recur_every' => '1');
+
+$site = array('save_component_site' => '1', 'id' => '0', 'name' => 'probe', 'latitude' => '-38.88', 'longitude' => '-177.03',
+	'zoom' => '23');
+
+$device = array('snmp_version' => '2', 'snmp_port' => '161', 'snmp_timeout' => '500', 'ping_port' => '23',
+	'ping_timeout' => '400', 'ping_retries' => '1');
+
+[$case, $variant] = array_pad(explode(':', $scenario, 2), 2, '');
+
+try {
+	switch ($case) {
+		case 'tree_save':
+			function tree_get_max_sequence() {
+				return 1;
+			}
+
+			$pdo->exec('CREATE TABLE graph_tree (id INTEGER, sort_type INTEGER)');
+			$pdo->exec('INSERT INTO graph_tree VALUES (3, 1)');
+
+			probe_load('tree.php', 'form_save');
+			probe_request(array('save_component_tree' => '1', 'id' => '3', 'sequence' => '1', 'name' => '', 'sort_type' => '1'));
+			\FormProbe\form_save();
+
+			break;
+		case 'tree_rename':
+			$pdo->exec('CREATE TABLE graph_tree_items (id INTEGER, graph_tree_id INTEGER, parent INTEGER, title TEXT)');
+			$pdo->exec("INSERT INTO graph_tree_items VALUES (10, 1, 0, 'Servers'), (11, 1, 0, 'Network'), (12, 1, 10, 'Network')");
+
+			probe_load('lib/api_tree.php', 'api_tree_rename_node');
+
+			foreach (array('blank' => array(11, '  '), 'sibling' => array(11, 'Servers'), 'self' => array(11, 'Network'),
+				'cousin' => array(10, 'Network'), 'fresh' => array(11, 'Routers')) as $name => $rename) {
+				ob_start();
+				\FormProbe\api_tree_rename_node(1, 'tbranch:' . $rename[0], $rename[1]);
+				$GLOBALS['probe']['out'][$name] = json_decode(ob_get_clean(), true);
+			}
+
+			break;
+		case 'snmp_item':
+			$changes = array(
+				'auth_mismatch' => array('snmp_password_confirm' => 'other1234'),
+				'auth_short'    => array('snmp_password' => 'abc', 'snmp_password_confirm' => 'abc'),
+				'priv_mismatch' => array('snmp_priv_passphrase_confirm' => 'p2p2p2p2'),
+				'priv_short'    => array('snmp_priv_passphrase' => 'p1', 'snmp_priv_passphrase_confirm' => 'p1'),
+				'no_auth'       => array('snmp_auth_protocol' => '[None]', 'snmp_priv_protocol' => '[None]', 'snmp_password' => 'x', 'snmp_priv_passphrase' => 'y'),
+				'v2'            => array('snmp_version' => '2', 'snmp_password' => 'abc'),
+				'valid'         => array(),
+			);
+
+			probe_load('automation_snmp.php', 'form_automation_snmp_save');
+
+			foreach ($changes as $name => $change) {
+				probe_request(array_merge($snmp_item, $change));
+				$GLOBALS['probe']['messages'] = $GLOBALS['probe']['saves'] = $GLOBALS['probe']['headers'] = array();
+				\FormProbe\form_automation_snmp_save();
+				$GLOBALS['probe']['out'][$name] = array('saved' => cacti_sizeof($GLOBALS['probe']['saves']),
+					'messages' => $GLOBALS['probe']['messages'], 'errors' => array_keys($_SESSION['sess_error_fields'] ?? array()),
+					'header' => $GLOBALS['probe']['headers'][0] ?? '');
+			}
+
+			break;
+		case 'color':
+			$pdo->exec('CREATE TABLE colors (id INTEGER, name TEXT, hex TEXT, read_only TEXT)');
+			$pdo->exec("INSERT INTO colors VALUES (4, '', 'FAFD9E', '')");
+
+			cacti_fixture_source_function($root . '/color.php', 'form_save', 'FormProbe');
+			cacti_fixture_source_function($root . '/color_templates.php', 'aggregate_color_form_save', 'FormProbe');
+
+			/* the color save ends with exit, so each variant runs alone */
+			if ($variant == 'template') {
+				probe_request(array('save_component_color' => '1', 'color_template_id' => '0', 'name' => 'Warm <b>&"'));
+				\FormProbe\aggregate_color_form_save();
+			} else {
+				probe_request(array('save_component_color' => '1', 'id' => '4', 'name' => ($variant == 'blank' ? '' : 'Gold <b>&"'), 'hex' => 'FAFD9E'));
+				\FormProbe\form_save();
+			}
+
+			break;
+		case 'headers':
+			$GLOBALS['probe_stop_on_box'] = true;
+
+			$pdo->exec('CREATE TABLE poller (id INTEGER, name TEXT)');
+			$pdo->exec("INSERT INTO poller VALUES (1, 'Main Poller')");
+			$pdo->exec('CREATE TABLE color_templates (color_template_id INTEGER, name TEXT)');
+			$pdo->exec("INSERT INTO color_templates VALUES (5, 'Warm')");
+			$pdo->exec('CREATE TABLE color_template_items (color_template_item_id INTEGER, color_template_id INTEGER)');
+			$pdo->exec('INSERT INTO color_template_items VALUES (8, 5)');
+
+			probe_load('pollers.php', 'poller_edit');
+			probe_load('color_templates_items.php', 'aggregate_color_item_edit');
+
+			foreach (array(
+				'poller_edit'     => array('poller_edit', array('id' => '1')),
+				'poller_new'      => array('poller_edit', array('id' => '')),
+				'color_item_edit' => array('aggregate_color_item_edit', array('color_template_id' => '5', 'color_template_item_id' => '8')),
+				'color_item_new'  => array('aggregate_color_item_edit', array('color_template_id' => '5')),
+			) as $name => $call) {
+				probe_request($call[1]);
+
+				try {
+					call_user_func('FormProbe\\' . $call[0]);
+				} catch (ProbeStop $e) {
+				}
+
+				$GLOBALS['probe']['out'][$name] = $GLOBALS['probe']['out']['header'];
+			}
+
+			unset($GLOBALS['probe']['out']['header']);
+
+			break;
+		case 'report_dropdown':
+			function get_allowed_trees() {
+				return array();
+			}
+
+			function get_reports_page() {
+				return 'reports_admin.php';
+			}
+
+			function get_current_page() {
+				return 'reports_admin.php';
+			}
+
+			function reports_tabs($id) {
+			}
+
+			$item_types = $graph_timespans = $alignment = array();
+
+			$pdo->exec('CREATE TABLE reports (id INTEGER, name TEXT, alignment INTEGER, font_size INTEGER)');
+			$pdo->exec("INSERT INTO reports VALUES (5, 'probe', 0, 10)");
+
+			probe_load('lib/html_reports.php', 'reports_item_edit');
+			cacti_fixture_source_function($root . '/lib/html_form.php', 'form_dropdown', '');
+			cacti_fixture_source_function($root . '/lib/html.php', 'html_create_list', '');
+
+			probe_request(array('id' => '5'));
+
+			try {
+				\FormProbe\reports_item_edit();
+			} catch (ProbeStop $e) {
+			}
+
+			$field = $GLOBALS['probe']['out']['fields']['host_template_id'];
+			unset($GLOBALS['probe']['out']['fields']);
+
+			/* the rows the field SQL returns ahead of the Device Templates */
+			ob_start();
+			form_dropdown('host_template_id', array(array('id' => -1, 'name' => 'Any'), array('id' => 0, 'name' => 'None'), array('id' => 21, 'name' => 'Linux')),
+				'name', 'id', '', $field['none_value'] ?? '', $field['default']);
+			preg_match_all('/<option[^>]*>([^<]*)<\/option>/', ob_get_clean(), $options);
+			$GLOBALS['probe']['out']['options'] = $options[1];
+
+			break;
+		case 'report_save':
+		case 'report_item':
+			function get_reports_page() {
+				return 'reports_admin.php';
+			}
+
+			function reports_item_resequence($report_id) {
+			}
+
+			cacti_fixture_source_function($root . '/lib/functions.php', 'split_emaildetail', '');
+			probe_load('lib/html_reports.php', 'reports_form_save');
+
+			try {
+				probe_load('lib/html_reports.php', 'reports_email_list_valid');
+			} catch (RuntimeException $e) {
+				/* a tree from before the address check, so the save shows what it accepts */
+			}
+
+			$changes = array(
+				'bad_to'       => array('email' => 'ops@example.com, bad@'),
+				'bad_name_to'  => array('email' => 'Bob <bob@>'),
+				'spaced_to'    => array('email' => 'not an email'),
+				'bad_from'     => array('from_email' => 'bad@'),
+				'two_from'     => array('from_email' => 'a@example.com, b@example.com'),
+				'bad_bcc'      => array('bcc' => 'audit@example.com,,x@'),
+				'garbage_time' => array('mailtime' => 'garbage'),
+				'blank_time'   => array('mailtime' => ''),
+				'count_zero'   => array('count' => '0'),
+				'valid'        => array(),
+				'graph_none'   => array('local_graph_id' => '0'),
+				'host_none'    => array('item_type' => '5', 'host_id' => '0'),
+				'host_any'     => array('item_type' => '5', 'host_id' => '-1'),
+				'text_blank'   => array('item_type' => '2', 'item_text' => ' '),
+				'graph_ok'     => array(),
+				'host_ok'      => array('item_type' => '5'),
+				'text_ok'      => array('item_type' => '2'),
+				'tree_ok'      => array('item_type' => '3', 'local_graph_id' => '0', 'host_id' => '0', 'item_text' => ''),
+			);
+
+			probe_request(array_merge($case == 'report_save' ? $report : $report_item, $changes[$variant]));
+			\FormProbe\reports_form_save();
+
+			break;
+		case 'tree_rule':
+			probe_load('automation_tree_rules.php', 'automation_tree_rules_form_save');
+
+			foreach (array('blank' => '', 'named' => 'probe') as $name => $value) {
+				probe_request(array('save_component_automation_tree_rule' => '1', 'id' => '0', 'name' => $value, 'tree_id' => '1'));
+				$GLOBALS['probe']['saves'] = array();
+				\FormProbe\automation_tree_rules_form_save();
+				$GLOBALS['probe']['out'][$name] = cacti_sizeof($GLOBALS['probe']['saves']);
+			}
+
+			break;
+		case 'network':
+			function automation_calculate_total_ips($net) {
+				return 254;
+			}
+
+			probe_load('automation_networks.php', 'api_networks_save');
+
+			foreach (array(
+				'garbage_start' => array('start_at' => 'garbage'),
+				'bad_dns'       => array('dns_servers' => 'not-an-ip'),
+				'bad_dns_list'  => array('dns_servers' => '192.0.2.53, bad_name.example'),
+				'no_dns'        => array('dns_servers' => ''),
+				'valid'         => array(),
+			) as $name => $change) {
+				probe_request(array());
+				$GLOBALS['probe']['saves'] = array();
+				\FormProbe\api_networks_save(array_merge($network, $change));
+				$GLOBALS['probe']['out'][$name] = array('saved' => cacti_sizeof($GLOBALS['probe']['saves']),
+					'errors' => array_keys($_SESSION['sess_error_fields'] ?? array()));
+			}
+
+			break;
+		case 'sites':
+			probe_load('sites.php', 'form_save');
+
+			foreach (array(
+				'latitude'  => array('latitude' => '200'),
+				'longitude' => array('longitude' => '-500'),
+				'zoom'      => array('zoom' => '99'),
+				'edge'      => array('latitude' => '-90', 'longitude' => '180', 'zoom' => '0'),
+				'blank'     => array('latitude' => '', 'longitude' => '', 'zoom' => ''),
+				'valid'     => array(),
+			) as $name => $change) {
+				probe_request(array_merge($site, $change));
+				$GLOBALS['probe']['saves'] = array();
+				\FormProbe\form_save();
+				$GLOBALS['probe']['out'][$name] = array('saved' => cacti_sizeof($GLOBALS['probe']['saves']),
+					'errors' => array_keys($_SESSION['sess_error_fields'] ?? array()));
+			}
+
+			break;
+		case 'aggregate':
+			function aggregate_transaction($operation) {
+				return $operation();
+			}
+
+			probe_load('aggregate_templates.php', array('aggregate_form_save', 'aggregate_template_save'));
+
+			probe_request(array('save_component_template' => '1', 'id' => '0', 'name' => '', 'graph_template_id_prev' => '1',
+				'gprint_prefix' => '', 'graph_type' => '1', 'total' => '0', 'total_type' => '0', 'order_type' => '0'));
+			\FormProbe\aggregate_form_save();
+
+			break;
+		case 'device':
+			function api_device_quick_save(&$save) {
+				return false;
+			}
+
+			$GLOBALS['probe_stop_on_save'] = true;
+
+			probe_load('lib/api_device.php', 'api_device_save');
+
+			foreach (array(
+				'snmp_port_high'    => array('snmp_port' => '99999'),
+				'snmp_port_zero'    => array('snmp_port' => '0'),
+				'snmp_timeout_high' => array('snmp_timeout' => '99999999'),
+				'snmp_timeout_zero' => array('snmp_timeout' => '0'),
+				'ping_port_high'    => array('ping_port' => '70000'),
+				'ping_retries_high' => array('ping_retries' => '9999999999'),
+				'ping_timeout_high' => array('ping_timeout' => '4294967296'),
+				'no_snmp_zero'      => array('snmp_version' => '0', 'snmp_port' => '0', 'snmp_timeout' => '0'),
+				'ping_blank'        => array('ping_port' => '', 'ping_timeout' => ''),
+				'edges'             => array('snmp_port' => '65535', 'snmp_timeout' => '16777215', 'ping_port' => '65535', 'ping_retries' => '4294967295'),
+				'valid'             => array(),
+			) as $name => $change) {
+				$values = array_merge($device, $change);
+				probe_request(array());
+				$GLOBALS['probe']['saves'] = array();
+
+				try {
+					\FormProbe\api_device_save(0, 0, 'probe', 'probe.example.com', 'public', $values['snmp_version'], '', '',
+						$values['snmp_port'], $values['snmp_timeout'], '', AVAIL_PING, PING_TCP, $values['ping_port'],
+						$values['ping_timeout'], $values['ping_retries'], '', '', '', '', '', '', 10, 1, 1, 1, '', '', -1);
+				} catch (ProbeStop $e) {
+				}
+
+				$GLOBALS['probe']['out'][$name] = array('saved' => cacti_sizeof($GLOBALS['probe']['saves']),
+					'errors' => array_keys($_SESSION['sess_error_fields'] ?? array()));
+			}
+
+			break;
+		case 'global_form':
+			include $root . '/include/global_form.php';
+
+			$lengths = array();
+
+			foreach (array('fields_data_input_edit', 'struct_data_source_item', 'struct_graph', 'struct_graph_item',
+				'fields_host_template_edit', 'fields_manager_edit', 'struct_aggregate', 'struct_aggregate_graph',
+				'struct_aggregate_template') as $variable) {
+				foreach ($$variable as $field => $definition) {
+					if (isset($definition['max_length'])) {
+						$lengths[$variable][$field] = (int) $definition['max_length'];
+					}
+				}
+			}
+
+			$GLOBALS['probe']['out'] = array('lengths' => $lengths, 'manager_fields' => array_keys($fields_manager_edit));
+
+			break;
+		default:
+			throw new RuntimeException('unknown scenario ' . $scenario);
+	}
+} catch (ProbeStop $e) {
+}
