@@ -198,7 +198,7 @@ function guards() {
 		ob_start();
 		$returned = include $file;
 		$output   = ob_get_clean();
-		$headers  = function_exists('xdebug_get_headers') ? xdebug_get_headers() : null;
+		$headers  = function_exists('xdebug_info') && in_array('develop', xdebug_info('mode'), true) ? xdebug_get_headers() : null;
 
 		$result[substr($file, strlen($root) + 1)] = array(
 			'returned' => $returned,

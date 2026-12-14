@@ -17,6 +17,60 @@
  * so the advisory it guards against remains traceable.
  */
 
+namespace SessionRegressionTest;
+
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
+function session_call($name, $args = array()) {
+	$GLOBALS['session_calls'][] = array($name, $args, $_SESSION['sess_user_id'] ?? null);
+}
+
+function cacti_session_start(...$args) {
+	session_call('start', $args);
+}
+
+function cacti_session_regenerate() {
+	session_call('regenerate');
+}
+
+function cacti_session_destroy() {
+	session_call('destroy');
+
+	$_SESSION = array();
+}
+
+function cacti_auth_transition(...$args) {
+	session_call('transition', $args);
+
+	return $GLOBALS['session_transition'];
+}
+
+function __($text) {
+	return $text;
+}
+
+/**
+ * Run the part of auth_login.php that opens the session of a user who signed in.
+ *
+ * @param bool $transition The answer of cacti_auth_transition()
+ *
+ * @return array The variables the block leaves
+ */
+function session_form_login($transition) {
+	$GLOBALS['session_calls']      = array();
+	$GLOBALS['session_transition'] = $transition;
+
+	// what an earlier visitor of this browser could have left
+	$_SESSION = array();
+
+	return \cacti_fixture_source_block(
+		__DIR__ . '/../../../../auth_login.php',
+		__NAMESPACE__,
+		'#(/\* avoid session fixation \*/.*?)/\* a locked account falls through#s',
+		array('user' => array('id' => 7), 'auth_method' => 1, 'error' => false, 'error_msg' => '')
+	);
+}
+
 $authLoginSource   = file_get_contents(__DIR__ . '/../../../../auth_login.php');
 $includeAuthSource = file_get_contents(__DIR__ . '/../../../../include/auth.php');
 $libAuthSource     = file_get_contents(__DIR__ . '/../../../../lib/auth.php');
@@ -32,13 +86,32 @@ test('GHSA-273r: cacti_auth_transition rotates the session id', function () use 
 	expect($body)->toContain('session_regenerate_id(true);');
 });
 
-test('GHSA-273r: form login routes through cacti_auth_transition before assigning sess_user_id', function () use ($authLoginSource) {
-	$transitionPos = strpos($authLoginSource, "cacti_auth_transition((int)\$user['id'], 'login')");
-	$assignPos     = strpos($authLoginSource, "\$_SESSION['sess_user_id'] = \$user['id']");
+test('GHSA-273r: form login starts a new session, sets the user and then routes through cacti_auth_transition', function () use ($authLoginSource) {
+	$result = session_form_login(true);
 
-	expect($transitionPos)->not->toBeFalse();
-	expect($assignPos)->not->toBeFalse();
-	expect($transitionPos)->toBeLessThan($assignPos);
+	expect($GLOBALS['session_calls'])->toBe(array(
+		array('start', array(true), null),
+		array('transition', array(7, 'login'), 7),
+	))
+		->and($result['error'])->toBeFalse()
+		->and($_SESSION['sess_user_id'])->toBe(7);
+
+	// the page sets the user nowhere else
+	expect(substr_count($authLoginSource, "\$_SESSION['sess_user_id'] ="))->toBe(1);
+});
+
+test('GHSA-273r: a sign-in that cacti_auth_transition refuses leaves no session', function () use ($authLoginSource) {
+	$result = session_form_login(false);
+
+	expect(array_column($GLOBALS['session_calls'], 0))->toBe(array('start', 'transition', 'destroy', 'start', 'regenerate'))
+		->and($result['error'])->toBeTrue()
+		->and($_SESSION)->toBe(array());
+
+	// the redirect and the remember-me cookie are behind the check of $error
+	$refusal = strpos($authLoginSource, '/* a locked account falls through');
+	$tail    = substr($authLoginSource, $refusal, 1800);
+
+	expect($tail)->toMatch('/^[^\n]*\n\s*if \(!\$error\) \{.*set_auth_cookie\(\$user\);.*auth_login_redirect\(/s');
 });
 
 test('GHSA-273r: cookie-restore path routes through cacti_auth_transition', function () use ($includeAuthSource) {

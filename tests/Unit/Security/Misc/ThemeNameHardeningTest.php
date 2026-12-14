@@ -292,7 +292,8 @@ test('the index guards inside the midwinter vendor tree also redirect', function
 		expect($returned)->toBe(1)
 			->and($output)->toBe('');
 
-		if (function_exists('xdebug_get_headers')) {
+		// Xdebug records headers only in develop mode
+		if (function_exists('xdebug_info') && in_array('develop', xdebug_info('mode'), true)) {
 			expect(xdebug_get_headers())->toContain('Location:../index.php');
 		}
 	}

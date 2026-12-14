@@ -184,6 +184,8 @@ function read_config_option(\$name, \$force = false) { return \$name === 'auth_m
 function get_current_page() { return basename(\$_SERVER['SCRIPT_NAME']); }
 function is_install_needed() { return false; }
 function get_guest_account() { return 0; }
+function auth_password_change_pending(\$user_id) { return false; }
+function auth_session_revoked(\$user_id) { return false; }
 function db_table_exists(\$t) { return false; }
 function cacti_sizeof(\$v) { return is_array(\$v) ? count(\$v) : 0; }
 function db_fetch_assoc_prepared(\$sql, \$params = array()) { return array(); }

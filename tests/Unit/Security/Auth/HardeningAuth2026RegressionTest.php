@@ -7,6 +7,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once dirname(__DIR__, 3) . '/Helpers/DomainsLoginProcessHarness.php';
+
 $authSource = file_get_contents(dirname(__DIR__, 4) . '/lib/auth.php');
 
 // --- GHSA-9ffc-rr2g-c8hh: Remote-User header gate ---
@@ -66,57 +68,58 @@ test('GHSA-9ffc-rr2g-c8hh: header reads only appear after the auth_method gate',
 
 // --- GHSA-3jj2-v5ch-wmq5: LDAP realm boundary ---
 
-test('GHSA-3jj2-v5ch-wmq5: domains_login_process uses >= 3 realm boundary', function () use ($authSource) {
-    // realm=3 is a valid domain realm; > 3 would allow it to bypass the LDAP bind.
-    // The guard and comment sit ~605-640 chars into the function body.
-    $start = strpos($authSource, 'function domains_login_process(');
-    expect($start)->not->toBeFalse();
+test('GHSA-3jj2-v5ch-wmq5: a realm that is not an LDAP domain never signs a user in', function ($realm) {
+    $result = cacti_test_run_domains_login_process_1_2(array(
+        'request'       => array('realm' => $realm, 'login_password' => 'any'),
+        'user_row'      => array('id' => 9, 'username' => 'attacker', 'realm' => $realm),
+        'template_user' => 4,
+        'template_row'  => array('id' => 4, 'username' => 'template'),
+    ));
 
-    $body = substr($authSource, $start, 800);
-    expect($body)->toContain('$realm >= 3');
-});
+    // ldap_ok is the default, so only a refusal before the bind explains an error
+    expect($result['error'])->toBeTrue()
+        ->and($result['user'])->toBe(array())
+        ->and($result['ldap_calls'])->toBe(0)
+        ->and($result['copy_calls'])->toBe(0);
+})->with(array(0, 1, 2, 3, 4, 999, 1000, 1002, -1));
 
-test('GHSA-3jj2-v5ch-wmq5: realm boundary comment cites the advisory', function () use ($authSource) {
-    $start = strpos($authSource, 'function domains_login_process(');
-    expect($start)->not->toBeFalse();
+test('GHSA-3jj2-v5ch-wmq5: a configured domain signs a user in only after the LDAP bind', function ($bind, $user) {
+    $result = cacti_test_run_domains_login_process_1_2(array(
+        'request'  => array('realm' => 1001, 'login_password' => 'any'),
+        'ldap_ok'  => $bind,
+        'user_row' => array('id' => 9, 'username' => 'attacker', 'realm' => 1001),
+    ));
 
-    $body = substr($authSource, $start, 800);
-    expect($body)->toContain('GHSA-3jj2-v5ch-wmq5');
-});
+    expect($result['ldap_calls'])->toBe(2)
+        ->and($result['error'])->toBe(!$bind)
+        ->and($result['user'])->toBe($user);
+})->with(array(
+    'bind works'   => array(true, array('id' => 9, 'username' => 'attacker', 'realm' => 1001)),
+    'bind refused' => array(false, array()),
+));
 
 // --- GHSA-2px8-gvmq-85f3: LDAP lockout call-site ---
 
-test('GHSA-2px8-gvmq-85f3: lockout condition uses error_num not error_text', function () use ($authSource) {
-    // error_text is a human-readable string; using it in a numeric comparison
-    // always evaluates to zero (false), silently skipping the lockout call.
-    // The condition sits ~4865 chars into the function; use 5200 to be safe.
-    $start = strpos($authSource, 'function domains_login_process(');
-    expect($start)->not->toBeFalse();
+test('GHSA-2px8-gvmq-85f3: only a refused password counts toward the lockout', function ($error_num, $lockouts) {
+    $result = cacti_test_run_domains_login_process_1_2(array(
+        'request'        => array('realm' => 1001, 'login_password' => 'wrong'),
+        'ldap_ok'        => false,
+        'auth_error_num' => $error_num,
+    ));
 
-    $body = substr($authSource, $start, 5200);
-    expect($body)->toContain('$ldap_auth_response[\'error_num\'] == 1');
-});
-
-test('GHSA-2px8-gvmq-85f3: error_num == 1 appears adjacent to auth_process_lockout', function () use ($authSource) {
-    $start = strpos($authSource, 'function domains_login_process(');
-    expect($start)->not->toBeFalse();
-
-    $body = substr($authSource, $start, 5200);
-
-    $errorNumPos = strpos($body, "'error_num'] == 1");
-    $lockoutPos  = strpos($body, 'auth_process_lockout(');
-
-    expect($errorNumPos)->not->toBeFalse();
-    expect($lockoutPos)->not->toBeFalse();
-    // The lockout call must follow closely (within 150 chars) after the condition.
-    expect($lockoutPos - $errorNumPos)->toBeLessThan(150);
-});
+    expect($result['error'])->toBeTrue()
+        ->and($result['user'])->toBe(array())
+        ->and($result['lockout_calls'])->toBe($lockouts);
+})->with(array(
+    'password refused'       => array(1, 1),
+    'server does not answer' => array(2, 0),
+));
 
 test('GHSA-2px8-gvmq-85f3: error_text is not used in a numeric comparison inside domains_login_process', function () use ($authSource) {
     $start = strpos($authSource, 'function domains_login_process(');
     expect($start)->not->toBeFalse();
 
-    $body = substr($authSource, $start, 5200);
+    $body = substr($authSource, $start, strpos($authSource, "\n}\n", $start) - $start);
     // The pre-fix bug was 'error_text' == 1; that pattern must not exist.
     expect($body)->not->toContain("'error_text'] == 1");
 });
