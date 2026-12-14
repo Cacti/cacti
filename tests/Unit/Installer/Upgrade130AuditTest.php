@@ -236,3 +236,26 @@ test('a fresh install and an upgrade create the same Audit tables', function () 
 	expect($fresh)->toContain("INSERT INTO user_auth_realm VALUES (31,1);\n")
 		->toContain("INSERT INTO user_auth_realm VALUES (32,1);\n");
 });
+
+test('an event time conversion that can not read or stage what it needs waits for the next attempt', function () {
+	$verdict = upgrade_audit_probe('repair_errors');
+
+	expect($verdict['zones'])->toBeFalse()
+		->and($verdict['events'])->toBeFalse()
+		->and($verdict['create'])->toBeFalse()
+		->and($verdict['replace'])->toBeFalse()
+		->and($verdict['local'])->toBeFalse()
+		->and($verdict['local_stage'])->toBeFalse()
+		// an Audit 1.2 time that can not be read is left as it is
+		->and($verdict['unreadable'])->toBeTrue()
+		->and($verdict['staged'])->toBe(['4' => '2026-01-01 09:00:00'])
+		->and($verdict['tables'])->toBe(['audit_log']);
+});
+
+test('queue rows of the replaced event table that can not be cleared stop the rename', function () {
+	$verdict = upgrade_audit_probe('delete_error');
+
+	expect($verdict['renamed'])->toBeFalse()
+		->and($verdict['tables'])->toBe(['audit_syslog_delivery', 'plugin_audit_log'])
+		->and((int) $verdict['delivery'])->toBe(1);
+});

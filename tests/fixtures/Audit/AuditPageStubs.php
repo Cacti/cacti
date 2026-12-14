@@ -50,6 +50,18 @@ class AuditPageOutputStream {
 	}
 }
 
+/**
+ * A php:// wrapper that opens nothing, as a request whose output is gone.
+ */
+class AuditPageClosedStream {
+	/** @var resource|null */
+	public $context;
+
+	public function stream_open(string $path, string $mode, int $options, ?string &$opened_path): bool {
+		return false;
+	}
+}
+
 if (!function_exists('html_escape_attr')) {
 	function html_escape_attr(mixed $value): string {
 		return htmlspecialchars((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');

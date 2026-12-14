@@ -626,3 +626,12 @@ it('closes the socket of a test delivery', function () {
 		fclose($receiver);
 	}
 });
+
+it('reports no Syslog health while Remote Syslog is off', function () {
+	audit_test_set_config_option('audit_syslog_enabled', '');
+
+	audit_syslog_check_health();
+
+	expect($GLOBALS['__test_db_calls'])->toBe([])
+		->and($GLOBALS['__test_logs'])->toBe([]);
+});

@@ -138,3 +138,35 @@ it('ends an export cut short with a line that says so, and records it as failed'
 		->and($page['events'])->toBe(['audit.log.exported'])
 		->and($page['outcomes'])->toBe(['failure']);
 });
+
+it('keeps the selected page and user, and shows the last Syslog delivery error', function () {
+	$page = audit_page_probe('search_selected');
+
+	expect($page['output'])->toContain("<option value='host.php' selected>host.php</option>")
+		->toContain("<option value='3' selected>")
+		->toContain('Last Error:')
+		->toContain('refused');
+});
+
+it('fills the last row of an odd number of request attributes and shows booleans and nulls as words', function () {
+	$page = audit_page_probe('getdata_odd');
+
+	expect($page['output'])->toContain('<td></td><td></td></tr>')
+		->toContain('<td>true</td>')
+		->toContain('<td>null</td>');
+});
+
+it('reports a Syslog test the local socket took', function () {
+	$page = audit_page_probe('syslog_test_sent');
+
+	expect($page['events'])->toContain('audit.syslog.test')
+		->and($page['outcomes'])->toContain('success');
+});
+
+it('records an export it could not write as failed', function () {
+	$page = audit_page_probe('export_unwritable');
+
+	expect($page['export'])->toBe('')
+		->and($page['events'])->toBe(['audit.log.exported'])
+		->and($page['outcomes'])->toBe(['failure']);
+});

@@ -28,7 +28,7 @@
  * db_table_exists() from caching a table a scenario renames; IN_CACTI_INSTALL
  * cannot be undefined, so it is defined in this process and not in the suite.
  *
- * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|event_time_zones|time_repairs|drop_error|settings_error|realms_error|settings|realms
+ * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|event_time_zones|time_repairs|drop_error|settings_error|realms_error|settings|realms|repair_errors|delete_error
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -97,6 +97,10 @@ class Upgrade130AuditPDO extends FakeMySQLPDO {
 			return 'CREATE TABLE IF NOT EXISTS audit_log_time_repair (id INTEGER PRIMARY KEY, event_time TEXT NOT NULL)';
 		}
 
+		if (trim($sql) === 'SELECT @@session.time_zone') {
+			return "SELECT 'SYSTEM'";
+		}
+
 		if (preg_match('/^SET FOREIGN_KEY_CHECKS = (\d)$/', trim($sql), $matches)) {
 			return 'PRAGMA foreign_keys = ' . $matches[1];
 		}
@@ -110,6 +114,45 @@ class Upgrade130AuditPDO extends FakeMySQLPDO {
  */
 function audit_probe_tables(PDO $conn): array {
 	return $conn->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%audit%' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
+}
+
+/**
+ * Collectors in two zones, and events each written as the instant 08:00 UTC,
+ * which the column reads back in the converting zone.
+ */
+function audit_probe_zone_events(PDO $conn): void {
+	require_once CACTI_PATH_LIBRARY . '/audit.php';
+
+	$conn->exec('CREATE TABLE poller (id INTEGER PRIMARY KEY, timezone TEXT)');
+	$conn->exec("INSERT INTO poller VALUES (1, ''), (2, '+02:00')");
+	$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, event_uuid TEXT, correlation_id TEXT, event_type TEXT, user_id TEXT,
+		action TEXT, event_time TEXT, operation_outcome TEXT, target_type TEXT, target_id TEXT, details TEXT, integrity_hash TEXT)');
+
+	// Each event stores the instant 08:00 UTC, which the column reads back in the converting zone
+	$events = [
+		1 => '2026-01-01 08:00:00',
+		2 => '2026-01-01 10:00:00',
+		3 => '2026-01-01 05:00:00',
+	];
+
+	foreach ($events as $id => $written) {
+		$event = [
+			'id'                => $id,
+			'event_uuid'        => 'u' . $id,
+			'correlation_id'    => '',
+			'event_type'        => 'cacti.test',
+			'user_id'           => '1',
+			'action'            => 'save',
+			'event_time'        => $written,
+			'operation_outcome' => 'success',
+			'target_type'       => '',
+			'target_id'         => '',
+			'details'           => '',
+		];
+
+		$insert = $conn->prepare('INSERT INTO audit_log VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+		$insert->execute([$id, $event['event_uuid'], '', 'cacti.test', '1', 'save', '2026-01-01 08:00:00', 'success', '', '', '', audit_event_integrity_hash($event)]);
+	}
 }
 
 $conn = new Upgrade130AuditPDO();
@@ -301,38 +344,7 @@ switch ($scenario) {
 
 		break;
 	case 'event_time_zones':
-		require_once CACTI_PATH_LIBRARY . '/audit.php';
-
-		$conn->exec('CREATE TABLE poller (id INTEGER PRIMARY KEY, timezone TEXT)');
-		$conn->exec("INSERT INTO poller VALUES (1, ''), (2, '+02:00')");
-		$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, event_uuid TEXT, correlation_id TEXT, event_type TEXT, user_id TEXT,
-			action TEXT, event_time TEXT, operation_outcome TEXT, target_type TEXT, target_id TEXT, details TEXT, integrity_hash TEXT)');
-
-		// Each event stores the instant 08:00 UTC, which the column reads back in the converting zone
-		$events = [
-			1 => '2026-01-01 08:00:00',
-			2 => '2026-01-01 10:00:00',
-			3 => '2026-01-01 05:00:00',
-		];
-
-		foreach ($events as $id => $written) {
-			$event = [
-				'id'                => $id,
-				'event_uuid'        => 'u' . $id,
-				'correlation_id'    => '',
-				'event_type'        => 'cacti.test',
-				'user_id'           => '1',
-				'action'            => 'save',
-				'event_time'        => $written,
-				'operation_outcome' => 'success',
-				'target_type'       => '',
-				'target_id'         => '',
-				'details'           => '',
-			];
-
-			$insert = $conn->prepare('INSERT INTO audit_log VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-			$insert->execute([$id, $event['event_uuid'], '', 'cacti.test', '1', 'save', '2026-01-01 08:00:00', 'success', '', '', '', audit_event_integrity_hash($event)]);
-		}
+		audit_probe_zone_events($conn);
 
 		// Audit 1.2 wrote PHP's local time and no event uuid
 		date_default_timezone_set('Europe/Berlin');
@@ -408,6 +420,63 @@ switch ($scenario) {
 
 		$verdict['users']  = $conn->query('SELECT realm_id || ":" || user_id FROM user_auth_realm WHERE realm_id IN (30, 31, 32) ORDER BY realm_id, user_id')->fetchAll(PDO::FETCH_COLUMN);
 		$verdict['groups'] = $conn->query('SELECT realm_id || ":" || group_id FROM user_auth_group_realm WHERE realm_id IN (30, 31, 32) ORDER BY realm_id, group_id')->fetchAll(PDO::FETCH_COLUMN);
+
+		break;
+	case 'repair_errors':
+		audit_probe_zone_events($conn);
+
+		// A zone PHP does not know is left to the converting zone
+		$conn->exec("INSERT INTO poller VALUES (3, 'SYSTEM')");
+
+		// Each step that fails leaves the conversion for the next attempt
+		foreach ([
+			'zones'   => 'SELECT DISTINCT timezone',
+			'events'  => 'integrity_hash IS NOT NULL',
+			'create'  => 'CREATE TABLE IF NOT EXISTS `audit_log_time_repair`',
+			'replace' => 'REPLACE INTO audit_log_time_repair',
+		] as $step => $query) {
+			Upgrade130AuditPDO::$query_error = $query;
+			$verdict[$step] = upgrade_audit_event_time_repairs_1_3_0();
+			$conn->exec('DROP TABLE IF EXISTS audit_log_time_repair');
+		}
+
+		// Audit 1.2 events, one with a time that can not be read
+		date_default_timezone_set('Europe/Berlin');
+		$conn->exec("INSERT INTO audit_log (id, event_uuid, event_time) VALUES (4, NULL, '2026-01-01 10:00:00'), (5, NULL, 'not a time')");
+
+		Upgrade130AuditPDO::$query_error = 'event_uuid IS NULL';
+		$verdict['local'] = upgrade_audit_stage_local_time_repairs_1_3_0();
+
+		Upgrade130AuditPDO::$query_error = 'CREATE TABLE IF NOT EXISTS `audit_log_time_repair`';
+		$verdict['local_stage'] = upgrade_audit_stage_local_time_repairs_1_3_0();
+
+		Upgrade130AuditPDO::$query_error = '';
+		$verdict['unreadable'] = upgrade_audit_stage_local_time_repairs_1_3_0();
+		$verdict['staged']     = $conn->query('SELECT id, event_time FROM audit_log_time_repair ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+		$conn->exec('DROP TABLE audit_log_time_repair');
+
+		// A column type or writer zone that can not be read converts nothing
+		Upgrade130AuditPDO::$query_error = 'information_schema.COLUMNS';
+		upgrade_audit_event_time_1_3_0();
+
+		Upgrade130AuditPDO::$query_error = 'SELECT timezone';
+		upgrade_audit_convert_event_time_1_3_0();
+
+		Upgrade130AuditPDO::$query_error = '';
+		$verdict['tables'] = audit_probe_tables($conn);
+
+		break;
+	case 'delete_error':
+		$conn->exec('CREATE TABLE plugin_audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec('CREATE TABLE audit_syslog_delivery (audit_id INTEGER, state TEXT)');
+		$conn->exec("INSERT INTO audit_syslog_delivery VALUES (1, 'pending')");
+
+		// Queue rows naming the events plugin_audit_log replaces can not be cleared
+		Upgrade130AuditPDO::$query_error = 'DELETE FROM `audit_syslog_delivery`';
+
+		$verdict['renamed']  = upgrade_audit_rename_tables_1_3_0();
+		$verdict['tables']   = audit_probe_tables($conn);
+		$verdict['delivery'] = $conn->query('SELECT COUNT(*) FROM audit_syslog_delivery')->fetchColumn();
 
 		break;
 }

@@ -222,6 +222,51 @@ switch ($scenario) {
 		audit_test_mock_db('db_fetch_cell_prepared', 'COUNT(*)', 0);
 
 		break;
+	case 'search_selected':
+		// Remote Syslog is configured and its last delivery failed
+		$GLOBALS['__test_request'] = ['event_page' => 'host.php', 'user_id' => '3'];
+		audit_test_set_config_option('audit_syslog_enabled', 'on');
+		audit_test_set_config_option('audit_syslog_receiver', '127.0.0.1');
+		audit_test_mock_db('db_fetch_cell', 'last_error', 'refused');
+		audit_test_mock_db('db_fetch_assoc', 'DISTINCT page', [['page' => 'host.php'], ['page' => 'tree.php']]);
+		audit_test_mock_db('db_fetch_assoc', 'DISTINCT user_id', [['user_id' => 3], ['user_id' => 4]]);
+		audit_test_mock_db('db_fetch_assoc_prepared', 'SELECT audit_log.id', []);
+
+		break;
+	case 'getdata_odd':
+		$GLOBALS['__test_request'] = ['action' => 'getdata', 'id' => '5'];
+		$post                      = ['enabled' => true, 'missing' => null];
+
+		// An odd number of request attributes leaves the last row half full
+		for ($i = 0; $i < 15; $i++) {
+			$post['field' . $i] = 'value' . $i;
+		}
+
+		audit_test_mock_db('db_fetch_row_prepared', 'FROM audit_syslog_delivery', []);
+		audit_test_mock_db('db_fetch_row_prepared', 'FROM audit_log', audit_page_event(['post' => json_encode($post)]));
+
+		break;
+	case 'syslog_test_sent':
+		// A receiver on this host takes the test record
+		$receiver = stream_socket_server('udp://127.0.0.1:0', $code, $message, STREAM_SERVER_BIND);
+
+		audit_test_set_config_option('audit_syslog_receiver', '127.0.0.1');
+		audit_test_set_config_option('audit_syslog_port', substr(strrchr(stream_socket_get_name($receiver, false), ':'), 1));
+		audit_page_post(['action' => 'syslog_test']);
+		audit_test_mock_db('db_fetch_assoc_prepared', 'SELECT audit_log.id', []);
+
+		break;
+	case 'export_unwritable':
+		$GLOBALS['__test_request'] = ['action' => 'export'];
+		audit_test_mock_db('db_fetch_cell', 'MAX(id)', 6);
+		audit_test_mock_db('db_fetch_cell_prepared', 'COUNT(*)', 2);
+
+		// php://output can not be opened
+		stream_wrapper_unregister('php');
+		stream_wrapper_register('php', AuditPageClosedStream::class);
+		set_error_handler(fn () => true, E_WARNING);
+
+		break;
 	default:
 		fwrite(STDERR, "Unknown scenario $scenario\n");
 		exit(2);
