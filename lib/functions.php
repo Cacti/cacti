@@ -37,6 +37,7 @@ use Symfony\Component\Mime\Part\File;
 
 require_once __DIR__ . '/remote_agent_transport.php';
 require_once __DIR__ . '/client_address.php';
+require_once __DIR__ . '/ip.php';
 
 /**
  * Performs an SSRF-hardened outbound HTTP request.
@@ -1124,7 +1125,7 @@ function get_selected_theme() : string {
 
 	// shortcut if theme is set in session
 	if (isset($_SESSION['selected_theme']) && isset($_SESSION[SESS_USER_ID])) {
-		if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $_SESSION['selected_theme'] . '/main.css')) {
+		if (cacti_is_theme_name($_SESSION['selected_theme'])) {
 			return $_SESSION['selected_theme'];
 		}
 	}
@@ -1156,9 +1157,9 @@ function get_selected_theme() : string {
 		}
 	}
 
-	if (isset($_SESSION[SESS_USER_ID]) && !file_exists(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css')) {
+	if (isset($_SESSION[SESS_USER_ID]) && !cacti_is_theme_name($theme)) {
 		foreach ($themes as $t => $name) {
-			if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $t . '/main.css')) {
+			if (cacti_is_theme_name($t)) {
 				$theme = $t;
 
 				db_execute_prepared('UPDATE settings_user
@@ -1176,7 +1177,8 @@ function get_selected_theme() : string {
 		$_SESSION['selected_theme'] = (string) $theme;
 	}
 
-	return (string) $theme;
+	// the name becomes part of file paths and page output, so never hand back one that failed the check
+	return cacti_is_theme_name($theme) ? (string) $theme : 'modern';
 }
 
 /**
@@ -1229,27 +1231,47 @@ function cacti_validate_theme(string $requested) : string {
 }
 
 /**
- * Store a theme requested through the newtheme request variable in the
- * session, reduced to an installed theme name.
+ * cacti_is_theme_name - checks that a value names an installed theme
  *
- * include/global.php calls this once per web request. A value that is not an
- * installed theme name, such as the newtheme=1 that auth_login_redirect() and
- * Clear User Settings send, or a non-string value (newtheme[]), drops the
- * cached theme and resolves it again, so the session receives the user's own
- * theme, or the default theme, rather than an array or a path.
+ * The name becomes part of file paths and of page output, so it must be a
+ * plain directory name under include/themes that holds a main.css.
+ *
+ * @param mixed $theme - the value to check
+ *
+ * @return bool true when the value is the name of an installed theme
+ */
+function cacti_is_theme_name(mixed $theme) : bool {
+	if (!is_string($theme) || !preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/D', $theme)) {
+		return false;
+	}
+
+	return is_file(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css');
+}
+
+/**
+ * Apply a newtheme request to the theme cached in the session.
+ *
+ * include/global.php calls this once per web request. An installed theme
+ * name switches the theme for this session. Any other value, such as the
+ * newtheme=1 that auth_login_redirect() and Clear User Settings send, or a
+ * non-string value (newtheme[]), drops the cached name and resolves it again
+ * through get_selected_theme(), so the session receives the user's own theme,
+ * or the default theme, rather than an array or a path. A value that is not an
+ * installed theme name is never stored.
  */
 function cacti_apply_newtheme_request() : void {
-	if (isrv('newtheme')) {
-		$newtheme = gnrv('newtheme');
-		$newtheme = is_string($newtheme) ? $newtheme : '';
+	if (!isrv('newtheme')) {
+		return;
+	}
 
-		if (cacti_validate_theme($newtheme) !== $newtheme) {
-			unset($_SESSION['selected_theme']);
+	$newtheme = gnrv('newtheme');
 
-			$newtheme = get_selected_theme();
-		}
+	if (cacti_is_theme_name($newtheme)) {
+		$_SESSION['selected_theme'] = $newtheme;
+	} else {
+		kill_session_var('selected_theme');
 
-		$_SESSION['selected_theme'] = cacti_validate_theme($newtheme);
+		get_selected_theme();
 	}
 }
 
@@ -1261,13 +1283,13 @@ function is_valid_theme(mixed &$theme, int $set_user = 0) : bool {
 
 	$valid = true;
 
-	if ($theme == null || !file_exists(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css')) {
+	if (!cacti_is_theme_name($theme)) {
 		$valid      = false;
 		$user_table = db_table_exists('settings_user');
 
 		$theme = read_config_option('selected_theme', true);
 
-		if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css')) {
+		if (cacti_is_theme_name($theme)) {
 			$valid = true;
 
 			if ($user_table && $set_user && isset($_SESSION[SESS_USER_ID])) {
@@ -1279,7 +1301,7 @@ function is_valid_theme(mixed &$theme, int $set_user = 0) : bool {
 			}
 		} else {
 			foreach ($themes as $t => $name) {
-				if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $t . '/main.css')) {
+				if (cacti_is_theme_name($t)) {
 					$theme = $t;
 					$valid = true;
 
@@ -9692,6 +9714,87 @@ function get_include_relpath(string $path, mixed $basePath = null) : string {
 }
 
 /**
+ * Returns the theme specific search locations for a file, in lookup order.
+ *
+ * @param string $path  The base path, with a trailing slash
+ * @param string $theme The theme directory name
+ *
+ * @return array<int, string> Path + theme, include/themes + theme + path, include/themes + theme
+ */
+function get_theme_candidate_paths(string $path, string $theme) : array {
+	$themePath = rtrim($theme, '/') . '/';
+
+	return [$path . $themePath, 'include/themes/' . $themePath . $path, 'include/themes/' . $themePath];
+}
+
+/**
+ * Returns the parent theme named in a theme's `parent` file.
+ *
+ * A child theme ships only the files it changes and inherits the rest from
+ * its parent. The name read from disk builds include paths, so it must be a
+ * plain theme directory name with a main.css and must not be the child
+ * itself. Inheritance is a single level; a parent's own `parent` file is
+ * never followed, which rules out chains and cycles.
+ *
+ * @param string $theme The child theme directory name
+ *
+ * @return string The parent theme name, or '' when there is none or it is invalid
+ */
+function get_theme_parent(string $theme) : string {
+	static $parents = [];
+
+	if (isset($parents[$theme])) {
+		return $parents[$theme];
+	}
+
+	$parent     = '';
+	$themes_dir = CACTI_PATH_INCLUDE . '/themes/';
+
+	if (preg_match('/^[a-z0-9_-]+$/', $theme) && is_file($themes_dir . $theme . '/parent')) {
+		$name = file_get_contents($themes_dir . $theme . '/parent', false, null, 0, 64);
+		$name = trim($name === false ? '' : $name);
+
+		if ($name !== $theme && preg_match('/^[a-z0-9_-]+$/', $name) && is_file($themes_dir . $name . '/main.css')) {
+			$parent = $name;
+		}
+	}
+
+	$parents[$theme] = $parent;
+
+	return $parent;
+}
+
+/**
+ * Returns a theme followed by the theme it inherits from, in lookup order.
+ *
+ * Plugins that ship a stylesheet per theme name can try each entry in turn,
+ * so a child theme such as canvas picks up the plugin's midwinter.css when the
+ * plugin has no canvas.css.  get_selected_theme() is unchanged and still
+ * returns the theme name alone.
+ *
+ * Inheritance is a single level (see get_theme_parent()), so the list holds at
+ * most two names.  A name that is not a plain theme directory name is dropped,
+ * because callers build file paths from the result.
+ *
+ * @param string|null $theme The theme directory name.  Defaults to the selected theme.
+ *
+ * @return array<int, string> The theme, then its parent; empty when the theme name is invalid
+ */
+function get_theme_chain(string|null $theme = null) : array {
+	if ($theme === null) {
+		$theme = get_selected_theme();
+	}
+
+	if (!preg_match('/^[a-z0-9_-]+$/', $theme)) {
+		return [];
+	}
+
+	$parent = get_theme_parent($theme);
+
+	return $parent === '' ? [$theme] : [$theme, $parent];
+}
+
+/**
  * Returns a formatted output based on found paths.  If no paths are found
  * output will be blank
  *
@@ -9737,20 +9840,40 @@ function get_theme_paths(string $format, string $path, string|null $theme = null
 		}
 
 		if (!empty($theme)) {
-			$themePath = rtrim($theme, '/') . '/';
+			$themePaths = get_theme_candidate_paths($path, $theme);
+			$parent     = get_theme_parent($theme);
+
+			// The output loop below emits every candidate that exists, so the
+			// parent is consulted only when the child ships no copy of the file.
+			// Otherwise both copies would load and the parent's would cascade
+			// over the child's.
+			if ($parent !== '') {
+				$childHasFile = false;
+
+				foreach ($themePaths as $themePath) {
+					if (!empty(get_include_relpath($themePath . $file))) {
+						$childHasFile = true;
+
+						break;
+					}
+				}
+
+				if (!$childHasFile) {
+					$themePaths = get_theme_candidate_paths($path, $parent);
+				}
+			}
+
 			// Add path + theme to see if there is a themed version
-			$paths[] = $path . $themePath;
+			$paths[] = $themePaths[0];
 
 			// If we aren't expliciting include themes, check them
 			if ($path !== 'include/themes/') {
 				// Add default theme include location
 				$paths[] = 'include/themes/';
 
-				// Add include + theme + path to see if there is a themed version
-				$paths[] = 'include/themes/' . $themePath . $path;
-
-				// Add include + theme to see if there is a themed version
-				$paths[] = 'include/themes/' . $themePath;
+				// Add include + theme + path, then include + theme
+				$paths[] = $themePaths[1];
+				$paths[] = $themePaths[2];
 			}
 		}
 	}
@@ -9810,7 +9933,7 @@ function get_md5_include_js(string $path, bool $async = false, string|null $them
 function get_md5_include_css(string $path, bool $async = false, string|null $theme = null, string|null $file = null) : string {
 	$format = '<link href=\'%s\' type=\'text/css\' rel=\'stylesheet\'%s>';
 
-	return get_theme_paths($format, $path, $theme, $file, true, $async ? ' media=\'print\' online="this.media=\'all\'"' : '');
+	return get_theme_paths($format, $path, $theme, $file, true, $async ? ' media=\'print\' onload="this.media=\'all\'"' : '');
 }
 
 /**
@@ -11293,7 +11416,9 @@ function cacti_path_is_within(string $candidate, string $base, ?bool $windows = 
 		$base_resolved = cacti_normalize_windows_path($base_resolved);
 	}
 
-	return str_starts_with($resolved, $base_resolved . '/') || $resolved === $base_resolved;
+	/* rtrim() so a filesystem root ('/') is a prefix of everything below it
+	 * instead of being compared as '//'. */
+	return str_starts_with($resolved, rtrim($base_resolved, '/') . '/') || $resolved === $base_resolved;
 }
 
 /**
@@ -11368,6 +11493,192 @@ function validate_relative_path_within(mixed $path, string $base_dir) : mixed {
 	$resolved = realpath($deepest_existing);
 
 	return $resolved !== false && cacti_path_is_within($resolved, $base_real) ? $candidate : false;
+}
+
+/**
+ * cacti_path_root - returns the root of a '/'-separated path
+ *
+ * A leading '/' (POSIX, or a UNC path once its backslashes are folded) is the
+ * root '/'.  A drive letter followed by '/' or ending the string is a Windows
+ * root such as 'C:/'.  Drive roots are recognised on every platform, so a
+ * Windows-style absolute path supplied on POSIX is treated as absolute and
+ * fails containment rather than being read as a relative directory 'C:'.
+ *
+ * @param string $path A path with '/' separators
+ *
+ * @return string The root ('/', 'C:/') or '' for a relative path
+ */
+function cacti_path_root(string $path) : string {
+	if (str_starts_with($path, '/')) {
+		return '/';
+	}
+
+	if (preg_match('#^[A-Za-z]:(/|$)#', $path)) {
+		return substr($path, 0, 2) . '/';
+	}
+
+	return '';
+}
+
+/**
+ * cacti_path_canonicalize - lexically canonicalizes a path
+ *
+ * Backslashes become '/', repeated separators collapse, '.' segments are
+ * dropped and '..' removes the preceding segment.  A relative path keeps any
+ * leading '..' it cannot resolve; an absolute path drops '..' at the root, so
+ * '/a/../../b' is '/b'.  The result has no trailing slash except for a bare
+ * root.  The filesystem is never consulted, so symlinks are not resolved and
+ * '~' is an ordinary name.
+ *
+ * @param string $path The path to canonicalize
+ *
+ * @return string The canonical path, or '' for an empty path
+ */
+function cacti_path_canonicalize(string $path) : string {
+	$path = str_replace('\\', '/', $path);
+	$root = cacti_path_root($path);
+	$rest = (string) substr($path, strlen(rtrim($root, '/')));
+
+	$parts = [];
+
+	foreach (explode('/', $rest) as $part) {
+		if ($part === '' || $part === '.') {
+			continue;
+		}
+
+		if ($part === '..' && $parts !== [] && end($parts) !== '..') {
+			array_pop($parts);
+
+			continue;
+		}
+
+		if ($part !== '..' || $root === '') {
+			$parts[] = $part;
+		}
+	}
+
+	return $root . implode('/', $parts);
+}
+
+/**
+ * cacti_path_is_base_path - lexically tests whether a path lies under a base
+ *
+ * Both paths are canonicalized first.  The comparison appends a separator so
+ * '/base/foobar' is not under '/base/foo', and is case sensitive.  A path is
+ * under itself.
+ *
+ * @param string $base The base path
+ * @param string $path The path to test
+ *
+ * @return bool True when $path equals $base or lies below it
+ */
+function cacti_path_is_base_path(string $base, string $path) : bool {
+	$base = cacti_path_canonicalize($base);
+	$path = cacti_path_canonicalize($path);
+
+	if ($base === '' || $path === '') {
+		return false;
+	}
+
+	return str_starts_with($path . '/', rtrim($base, '/') . '/');
+}
+
+/**
+ * cacti_path_within - resolves an untrusted path against a trusted base
+ *
+ * Containment is checked twice.  The candidate is first resolved against the
+ * base lexically with cacti_path_canonicalize(), and anything that climbs out
+ * with '..' or names an unrelated absolute path is rejected.  The deepest part
+ * of the result that exists is then resolved with realpath(), following every
+ * symlink, and must still lie inside the real base (cacti_path_is_within()).
+ * A symlink whose target stays inside the base is accepted; one that leads out
+ * is rejected, and so is a dangling symlink, whose eventual target is unknown.
+ * Segments that do not exist yet are allowed, so the helper also suits a file
+ * that is about to be written.
+ *
+ * Unlike validate_relative_path_within(), the candidate may be absolute or
+ * contain '.' and '..', and in-base symlinks are followed rather than refused.
+ * The return value is the physical location that was checked, with '/'
+ * separators, so the caller uses that rather than a path through a symlink
+ * that could be repointed after the check.
+ *
+ * @param string $base      The trusted absolute base directory, which must exist
+ * @param string $candidate An untrusted path, relative to $base or absolute
+ *
+ * @return string|false The contained physical path, or false when the
+ *                      candidate escapes the base or either input is invalid
+ */
+function cacti_path_within(string $base, string $candidate) : string|false {
+	/* A null byte throws a ValueError from the filesystem functions, and a
+	 * stream wrapper is never a contained local path. */
+	foreach ([$base, $candidate] as $path) {
+		if ($path === '' || str_contains($path, "\0") || str_contains($path, '://')) {
+			return false;
+		}
+	}
+
+	$abs_base = cacti_path_canonicalize($base);
+
+	if (cacti_path_root($abs_base) === '') {
+		return false;
+	}
+
+	$candidate = str_replace('\\', '/', $candidate);
+	$abs_cand  = cacti_path_canonicalize(cacti_path_root($candidate) !== '' ? $candidate : $abs_base . '/' . $candidate);
+
+	if (!cacti_path_is_base_path($abs_base, $abs_cand)) {
+		return false;
+	}
+
+	/* Resolve the base as given, not its lexical form.  Canonicalizing folds a
+	 * UNC root (\\server\share) to '/server/share', which Windows reads as a
+	 * directory on the current drive, so the walk starts from the native
+	 * resolved base instead. */
+	$real_base = realpath($base);
+
+	if ($real_base === false || !is_dir($real_base)) {
+		return false;
+	}
+
+	$relative = ltrim(substr($abs_cand, strlen($abs_base)), '/');
+	$existing = $real_base;
+	$missing  = [];
+
+	if ($relative !== '') {
+		$walk = rtrim($real_base, '/\\');
+
+		foreach (explode('/', $relative) as $segment) {
+			$walk .= '/' . $segment;
+
+			if ($missing === [] && file_exists($walk)) {
+				$existing = $walk;
+
+				continue;
+			}
+
+			/* file_exists() follows a link and is false for a dangling one,
+			 * whose target cannot be checked and could later lie anywhere. */
+			if (is_link($walk)) {
+				return false;
+			}
+
+			$missing[] = $segment;
+		}
+	}
+
+	$real_target = realpath($existing);
+
+	if ($real_target === false || !cacti_path_is_within($real_target, $real_base)) {
+		return false;
+	}
+
+	$real_target = str_replace('\\', '/', $real_target);
+
+	if ($missing === []) {
+		return $real_target;
+	}
+
+	return rtrim($real_target, '/') . '/' . implode('/', $missing);
 }
 
 /**
