@@ -999,7 +999,7 @@ test('card sparkline takes its colours from the theme tokens and keeps its size 
 // card_multiline(), card_waffle(), the card_stat() change indicator, the
 // distribution and mini bar severities and the --cc-series-* palette.
 test('card-widget stylesheet renders the extended chart widgets', async ({ page }) => {
-	const series = [1, 2, 3, 4, 5, 6].map(n => `s${n}`);
+	const series = Array.from({ length: 16 }, (_, n) => `s${n + 1}`);
 	const all = (prefix: string, tokens: string[]) => tokens.map(token => `${prefix}--${token}`).join(' ');
 	const severities = ['up', 'warn', 'down', 'none'];
 	await page.setContent('<!DOCTYPE html><html><body style="width:320px">'
@@ -1010,6 +1010,7 @@ test('card-widget stylesheet renders the extended chart widgets', async ({ page 
 		+ '<div class="ccSpark"><svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none">'
 		+ `<polyline class="ccSparkLine ${all('ccSparkLine', series)}" points="0,26 100,2" fill="none"></polyline>`
 		+ '<polyline class="ccSparkLine ccSparkLine--s1" id="line-s1" points="0,2 100,26" fill="none"></polyline>'
+		+ '<polyline class="ccSparkLine ccSparkLine--s16" id="line-s16" points="0,2 100,26" fill="none"></polyline>'
 		+ '</svg></div>'
 		+ '<div class="ccDonut"><div class="ccDonutFigure"><svg class="ccDonutSvg" viewBox="0 0 100 100">'
 		+ '<circle class="ccDonutTrack" cx="50" cy="50" r="40" fill="none"></circle>'
@@ -1029,6 +1030,7 @@ test('card-widget stylesheet renders the extended chart widgets', async ({ page 
 		+ '</body></html>');
 	await installThemeCss(page, 'include/css/card-widgets.css');
 	expect(await page.locator('#line-s1').evaluate(element => getComputedStyle(element).stroke)).toBe('rgb(0, 114, 178)');
+	expect(await page.locator('#line-s16').evaluate(element => getComputedStyle(element).stroke)).toBe('rgb(122, 147, 21)');
 	expect(await page.locator('.ccColsBase').evaluate(element => getComputedStyle(element).strokeWidth)).toBe('1px');
 	expect(await page.locator('#cols-empty').evaluate(element => getComputedStyle(element).borderBottomStyle)).toBe('dashed');
 	expect(await page.locator('#donut-text').evaluate(element => getComputedStyle(element).position)).toBe('absolute');
@@ -1041,6 +1043,23 @@ test('card-widget stylesheet renders the extended chart widgets', async ({ page 
 	expect(ring.width).toBe(96);
 	expect(ring.height).toBe(96);
 	expect(ring.fill).toContain('conic-gradient');
+});
+
+// Emerald sets all sixteen --cc-series-* colours inside a card, each distinct and
+// series 3 no longer the light green that sat beside series 1 in a donut.
+test('emerald card body colours all sixteen series distinctly', async ({ page }) => {
+	const series = Array.from({ length: 16 }, (_, n) => n + 1);
+	await page.setContent('<!DOCTYPE html><html><body><div class="ccCardBody"><div class="ccSpark"><svg class="ccSparkSvg" viewBox="0 0 100 28">'
+		+ series.map(n => `<polyline class="ccSparkLine ccSparkLine--s${n}" points="0,26 100,2" fill="none"></polyline>`).join('')
+		+ '</svg></div></div></body></html>');
+	await installThemeCss(page, 'include/css/card-widgets.css');
+	await installThemeCss(page, 'include/themes/emerald/main.css');
+	const strokes = await page.locator('.ccSparkLine').evaluateAll(lines => lines.map(line => getComputedStyle(line).stroke));
+	expect(strokes).toHaveLength(16);
+	expect(new Set(strokes).size).toBe(16);
+	expect(strokes[0]).toBe('rgb(111, 224, 95)');
+	expect(strokes[2]).toBe('rgb(242, 212, 92)');
+	expect(strokes[15]).toBe('rgb(238, 101, 43)');
 });
 
 test('card controller keeps a live expand toggle made during a pending refresh', async ({ page }) => {

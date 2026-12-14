@@ -327,16 +327,16 @@
 .ccSparkLine--s4 { stroke: var(--cc-series-4, #cc79a7); }
 .ccSparkLine--s5 { stroke: var(--cc-series-5, #56b4e9); }
 .ccSparkLine--s6 { stroke: var(--cc-series-6, #d55e00); }
-.ccSparkLine--s7 { stroke: var(--cc-series-7, #875692); }
-.ccSparkLine--s8 { stroke: var(--cc-series-8, #8db600); }
-.ccSparkLine--s9 { stroke: var(--cc-series-9, #882d17); }
-.ccSparkLine--s10 { stroke: var(--cc-series-10, #a1caf1); }
-.ccSparkLine--s11 { stroke: var(--cc-series-11, #c2b280); }
-.ccSparkLine--s12 { stroke: var(--cc-series-12, #604e97); }
-.ccSparkLine--s13 { stroke: var(--cc-series-13, #e68fac); }
-.ccSparkLine--s14 { stroke: var(--cc-series-14, #2b7a78); }
-.ccSparkLine--s15 { stroke: var(--cc-series-15, #654522); }
-.ccSparkLine--s16 { stroke: var(--cc-series-16, #dcd300); }
+.ccSparkLine--s7 { stroke: var(--cc-series-7, #a824e0); }
+.ccSparkLine--s8 { stroke: var(--cc-series-8, #7a6b2e); }
+.ccSparkLine--s9 { stroke: var(--cc-series-9, #db1f4e); }
+.ccSparkLine--s10 { stroke: var(--cc-series-10, #18a518); }
+.ccSparkLine--s11 { stroke: var(--cc-series-11, #3661e2); }
+.ccSparkLine--s12 { stroke: var(--cc-series-12, #e024a8); }
+.ccSparkLine--s13 { stroke: var(--cc-series-13, #ae5742); }
+.ccSparkLine--s14 { stroke: var(--cc-series-14, #2e767a); }
+.ccSparkLine--s15 { stroke: var(--cc-series-15, #a659c0); }
+.ccSparkLine--s16 { stroke: var(--cc-series-16, #7a9315); }
 
 .ccDonutSeg--s1 { stroke: var(--cc-series-1, #0072b2); }
 .ccDonutSeg--s2 { stroke: var(--cc-series-2, #e69f00); }
@@ -344,16 +344,16 @@
 .ccDonutSeg--s4 { stroke: var(--cc-series-4, #cc79a7); }
 .ccDonutSeg--s5 { stroke: var(--cc-series-5, #56b4e9); }
 .ccDonutSeg--s6 { stroke: var(--cc-series-6, #d55e00); }
-.ccDonutSeg--s7 { stroke: var(--cc-series-7, #875692); }
-.ccDonutSeg--s8 { stroke: var(--cc-series-8, #8db600); }
-.ccDonutSeg--s9 { stroke: var(--cc-series-9, #882d17); }
-.ccDonutSeg--s10 { stroke: var(--cc-series-10, #a1caf1); }
-.ccDonutSeg--s11 { stroke: var(--cc-series-11, #c2b280); }
-.ccDonutSeg--s12 { stroke: var(--cc-series-12, #604e97); }
-.ccDonutSeg--s13 { stroke: var(--cc-series-13, #e68fac); }
-.ccDonutSeg--s14 { stroke: var(--cc-series-14, #2b7a78); }
-.ccDonutSeg--s15 { stroke: var(--cc-series-15, #654522); }
-.ccDonutSeg--s16 { stroke: var(--cc-series-16, #dcd300); }
+.ccDonutSeg--s7 { stroke: var(--cc-series-7, #a824e0); }
+.ccDonutSeg--s8 { stroke: var(--cc-series-8, #7a6b2e); }
+.ccDonutSeg--s9 { stroke: var(--cc-series-9, #db1f4e); }
+.ccDonutSeg--s10 { stroke: var(--cc-series-10, #18a518); }
+.ccDonutSeg--s11 { stroke: var(--cc-series-11, #3661e2); }
+.ccDonutSeg--s12 { stroke: var(--cc-series-12, #e024a8); }
+.ccDonutSeg--s13 { stroke: var(--cc-series-13, #ae5742); }
+.ccDonutSeg--s14 { stroke: var(--cc-series-14, #2e767a); }
+.ccDonutSeg--s15 { stroke: var(--cc-series-15, #a659c0); }
+.ccDonutSeg--s16 { stroke: var(--cc-series-16, #7a9315); }
 
 .ccStackChip--s1 { background: var(--cc-series-1, #0072b2); }
 .ccStackChip--s2 { background: var(--cc-series-2, #e69f00); }
@@ -361,16 +361,16 @@
 .ccStackChip--s4 { background: var(--cc-series-4, #cc79a7); }
 .ccStackChip--s5 { background: var(--cc-series-5, #56b4e9); }
 .ccStackChip--s6 { background: var(--cc-series-6, #d55e00); }
-.ccStackChip--s7 { background: var(--cc-series-7, #875692); }
-.ccStackChip--s8 { background: var(--cc-series-8, #8db600); }
-.ccStackChip--s9 { background: var(--cc-series-9, #882d17); }
-.ccStackChip--s10 { background: var(--cc-series-10, #a1caf1); }
-.ccStackChip--s11 { background: var(--cc-series-11, #c2b280); }
-.ccStackChip--s12 { background: var(--cc-series-12, #604e97); }
-.ccStackChip--s13 { background: var(--cc-series-13, #e68fac); }
-.ccStackChip--s14 { background: var(--cc-series-14, #2b7a78); }
-.ccStackChip--s15 { background: var(--cc-series-15, #654522); }
-.ccStackChip--s16 { background: var(--cc-series-16, #dcd300); }
+.ccStackChip--s7 { background: var(--cc-series-7, #a824e0); }
+.ccStackChip--s8 { background: var(--cc-series-8, #7a6b2e); }
+.ccStackChip--s9 { background: var(--cc-series-9, #db1f4e); }
+.ccStackChip--s10 { background: var(--cc-series-10, #18a518); }
+.ccStackChip--s11 { background: var(--cc-series-11, #3661e2); }
+.ccStackChip--s12 { background: var(--cc-series-12, #e024a8); }
+.ccStackChip--s13 { background: var(--cc-series-13, #ae5742); }
+.ccStackChip--s14 { background: var(--cc-series-14, #2e767a); }
+.ccStackChip--s15 { background: var(--cc-series-15, #a659c0); }
+.ccStackChip--s16 { background: var(--cc-series-16, #7a9315); }
 
 /* ---- Donut ---- */
 .ccDonut {
