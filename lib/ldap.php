@@ -118,9 +118,13 @@ function cacti_ldap_auth($username, $password = '', $dn = '', $host = '', $port 
 	$ldap_servers = preg_split('/\s+/', $ldap->host);
 
 	foreach($ldap_servers as $ldap_server) {
-		$ldap->host = $ldap_server;
+		/* an attempt decodes the credentials in place and keeps a connection
+		 * that failed to start, so every server gets its own copy
+		 */
+		$server_ldap       = clone $ldap;
+		$server_ldap->host = $ldap_server;
 
-		$response = $ldap->Authenticate();
+		$response = $server_ldap->Authenticate();
 
 		if ($response['error_num'] == 0) {
 			return $response;
@@ -230,9 +234,13 @@ function cacti_ldap_search_dn($username, $dn = '', $host = '', $port = '', $port
 	$ldap_servers = preg_split('/\s+/', $ldap->host);
 
 	foreach($ldap_servers as $ldap_server) {
-		$ldap->host = $ldap_server;
+		/* an attempt decodes the credentials in place and keeps a connection
+		 * that failed to start, so every server gets its own copy
+		 */
+		$server_ldap       = clone $ldap;
+		$server_ldap->host = $ldap_server;
 
-		$response = $ldap->Search();
+		$response = $server_ldap->Search();
 
 		if ($response['error_num'] == 0) {
 			return $response;
