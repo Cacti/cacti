@@ -77,6 +77,48 @@ test('users and groups with Users/Groups get Manage Credentials, and only they d
 		->and(array_map('intval', $groups))->toBe([1]);
 });
 
+test('running the upgrade again does not give the realm back after it was removed', function () {
+	$this->conn->exec('INSERT INTO user_auth_realm (realm_id, user_id) VALUES (1, 1), (1, 2)');
+	$this->conn->exec('INSERT INTO user_auth_group_realm (group_id, realm_id) VALUES (1, 1)');
+
+	ob_start();
+	upgrade_credentials_realm_1_3_0();
+	ob_end_clean();
+
+	$this->conn->exec('DELETE FROM user_auth_realm WHERE realm_id = 30 AND user_id = 2');
+	$this->conn->exec('DELETE FROM user_auth_group_realm WHERE realm_id = 30');
+
+	ob_start();
+	upgrade_credentials_realm_1_3_0();
+	ob_end_clean();
+
+	$users  = $this->conn->query('SELECT user_id FROM user_auth_realm WHERE realm_id = 30')->fetchAll(\PDO::FETCH_COLUMN);
+	$groups = $this->conn->query('SELECT group_id FROM user_auth_group_realm WHERE realm_id = 30')->fetchAll(\PDO::FETCH_COLUMN);
+
+	expect(array_map('intval', $users))->toBe([1])
+		->and($groups)->toBe([]);
+});
+
+test('the upgrade forgets the plugin registration but keeps every other plugin', function () {
+	$this->conn->exec('CREATE TABLE plugin_config (id INTEGER PRIMARY KEY, directory TEXT, status INTEGER)');
+	$this->conn->exec('CREATE TABLE plugin_hooks (id INTEGER PRIMARY KEY, name TEXT, hook TEXT)');
+	$this->conn->exec('CREATE TABLE plugin_realms (id INTEGER PRIMARY KEY, plugin TEXT, file TEXT)');
+	$this->conn->exec('CREATE TABLE plugin_db_changes (id INTEGER PRIMARY KEY, plugin TEXT, `table` TEXT)');
+
+	$this->conn->exec("INSERT INTO plugin_config (directory, status) VALUES ('credentials', 1), ('thold', 1)");
+	$this->conn->exec("INSERT INTO plugin_hooks (name, hook) VALUES ('credentials', 'config_arrays'), ('thold', 'config_arrays')");
+	$this->conn->exec("INSERT INTO plugin_realms (plugin, file) VALUES ('thold', 'thold.php')");
+	$this->conn->exec("INSERT INTO plugin_db_changes (plugin, `table`) VALUES ('credentials', 'credentials'), ('credentials', 'credential_providers'), ('thold', 'thold_data')");
+
+	ob_start();
+	upgrade_credentials_plugin_rows_1_3_0();
+	ob_end_clean();
+
+	foreach (['plugin_config' => 'directory', 'plugin_hooks' => 'name', 'plugin_realms' => 'plugin', 'plugin_db_changes' => 'plugin'] as $table => $column) {
+		expect($this->conn->query("SELECT DISTINCT $column FROM $table")->fetchAll(\PDO::FETCH_COLUMN))->toBe(['thold']);
+	}
+});
+
 test('the 1.3.0 upgrade adopts the credentials tables', function () {
 	$source = file_get_contents(CACTI_PATH_BASE . '/install/upgrades/1_3_0.php');
 

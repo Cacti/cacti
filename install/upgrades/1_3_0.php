@@ -1625,13 +1625,25 @@ function upgrade_credentials_1_3_0() : void {
 	db_install_update_table('credential_providers', $data);
 
 	upgrade_credentials_realm_1_3_0();
+	upgrade_credentials_plugin_rows_1_3_0();
 }
 
 /**
  * The Credentials plugin pages were gated by the Users/Groups realm, so every
  * user and group with that realm keeps access through Manage Credentials.
+ * The grant runs once: running the upgrade again must not give the realm
+ * back to a user or group an administrator has since removed it from.
  */
 function upgrade_credentials_realm_1_3_0() : void {
+	$granted = db_fetch_cell_prepared('SELECT value
+		FROM settings
+		WHERE name = ?',
+		['credentials_realm_granted']);
+
+	if ($granted == 'on') {
+		return;
+	}
+
 	db_install_execute('INSERT IGNORE INTO user_auth_realm
 		(realm_id, user_id)
 		SELECT 30, user_id
@@ -1643,6 +1655,36 @@ function upgrade_credentials_realm_1_3_0() : void {
 		SELECT 30, group_id
 		FROM user_auth_group_realm
 		WHERE realm_id = 1');
+
+	db_install_execute('REPLACE INTO settings
+		(name, value)
+		VALUES (?, ?)',
+		['credentials_realm_granted', 'on']);
+}
+
+/**
+ * Forgets the Credentials plugin's registration.  The web installer does this
+ * when it completes, but a command line upgrade does not, and a plugin that
+ * is still registered can be uninstalled, which drops the tables core now
+ * owns.  The tables themselves are kept; the plugin tables are core tables
+ * that every 1.x database has.
+ */
+function upgrade_credentials_plugin_rows_1_3_0() : void {
+	db_install_execute('DELETE FROM plugin_hooks
+		WHERE name = ?',
+		['credentials']);
+
+	db_install_execute('DELETE FROM plugin_realms
+		WHERE plugin = ?',
+		['credentials']);
+
+	db_install_execute('DELETE FROM plugin_config
+		WHERE directory = ?',
+		['credentials']);
+
+	db_install_execute('DELETE FROM plugin_db_changes
+		WHERE plugin = ?',
+		['credentials']);
 }
 
 /**
