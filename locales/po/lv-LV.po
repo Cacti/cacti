@@ -221,8 +221,14 @@ msgstr "Kopējais nosaukums:"
 msgid "New Aggregate"
 msgstr "Jauns agregāts"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "Noklikšķiniet 'Turpināt', lai pievienotu atlasītos grafikus zemāk esošajam pārskatam."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "Noklikšķiniet 'Turpināt', lai pievienotu atlasītos grafikus zemāk esošajam pārskatam."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2569,7 +2575,7 @@ msgstr[2] "Sinhronizēt krāsu veidnes"
 msgid "Color Template Items [new]"
 msgstr "Krāsu veidņu vienumi [jauns]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "Krāsu veidņu vienumi [rediģēt: %s]"
@@ -2636,14 +2642,10 @@ msgid "Remove Color Item"
 msgstr "Noņemt krāsu elementu"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "Krāsu veidnes elementi [labot atskaites vienumu: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "Krāsu veidnes elementi [jauns pārskata vienums: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "Krāsu veidņu vienumi [jauns]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2983,6 +2985,22 @@ msgstr ""
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "Regulārā izteiksme \"%s\" nav derīga. Kļūda ir %s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "Šīs datu ievades metodes nosaukums."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3171,6 +3189,10 @@ msgstr "Metode, ko izmanto informācijas vākšanai šai datu ievades metodei."
 #: data_input.php
 msgid "No Data Input Methods Found"
 msgstr "Nav atrasta neviena datu ievades metode"
+
+#: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
 
 #: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
@@ -3365,6 +3387,10 @@ msgid "No Data Queries Found"
 msgstr "Datu vaicājumi nav atrasti"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Mainot RRD datu pulsu šajā lapā, neizmaina pulsu jūsu esošajos datu avotos. Izmantojiet RRDtool 'tune' funkciju, lai veiktu pulsa izmaiņas esošajos RRD failos, vai palaidiet update_heartbeat.php skriptu no komandrindas, lai atjauninātu pulsu uz jauno vērtību.<br>"
 
@@ -3425,6 +3451,12 @@ msgstr "(Daži elementi ir tikai lasāmi)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [rediģēt: %s %s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[jauns]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3917,6 +3949,11 @@ msgstr "Nav agregātu"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Mainīt profilu"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -5759,6 +5796,12 @@ msgstr "Grafiks nav atrasts. Vai nu tas ir izdzēsts, vai arī jūsu datu bāzei
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "SNMPv3 autentifikācijas piekļuves frāzēm ir jābūt 8 vai vairāk rakstzīmēm."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "SNMPv3 autentifikācijas piekļuves frāzēm ir jābūt 8 vai vairāk rakstzīmēm."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "Daži grafiki nav atjaunināti. Nevar mainīt ierīci uz datu vaicājumu balstītiem grafikiem."
@@ -6453,6 +6496,18 @@ msgstr "Datu apkopošana"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "Datu savācēji"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "Krāsas [rediģēt: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "Datu apkopotājs"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -10088,7 +10143,9 @@ msgid "Exclusion Regex"
 msgstr "Izslēgšana Regex"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "Visas virknes, kas atbilst šim regulārajam izteiksmei, tiks izslēgtas no lietotāja displeja. <strong>Piemēram, ja vēlaties izslēgt visas žurnāla rindas, kurās ir vārdi \"Administrators\" vai \"Pieteikšanās\", ierakstiet \"(Admin || Login)\".</strong>"
 
 #: include/global_settings.php
@@ -10937,7 +10994,9 @@ msgid "Search Filter"
 msgstr "Meklēšanas filtrs"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "Meklēšanas filtrs, ko izmantot, lai atrastu lietotāju LDAP direktorijā, piemēram, logiem: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;lietotājvārds&gt;*))'</i> vai OpenLDAP: <i>'(&amp;(objectClass =konts)(uid=&lt;lietotājvārds&gt;))'</i> . “&lt;lietotājvārds&gt;” tiek aizstāts ar lietotājvārdu, kas tika norādīts pieteikšanās uzvednē. "
 
 #: include/global_settings.php user_domains.php
@@ -14566,6 +14625,28 @@ msgstr "Atrastā atkarība:"
 msgid "Unmet Dependency:"
 msgstr "Neapmierinātā atkarība:"
 
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "Nav atlasīti faili"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "ir tukšs"
+
 #: lib/installer.php
 msgid "Path was not writable"
 msgstr "Ceļš nebija rakstāms"
@@ -16956,8 +17037,10 @@ msgid "Sort for Ordering"
 msgstr "Kārtot pasūtīšanai"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "Nav atrasta neviena lapa"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "Ārējās saites"
 
 #: links.php
 msgid "Console Menu"
@@ -17016,7 +17099,9 @@ msgid "Web URL Location"
 msgstr "Tīmekļa URL atrašanās vieta"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "Derīgs URL, kas jāizmanto šai ārējai saitei. Jānorāda veids, piemēram, http://www.cacti.net. Ņemiet vērā, ka daudzas vietnes neļauj tos iegult iframe no svešas vietnes, un tāpēc ārējā saite var nedarboties."
 
 #: links.php
@@ -17353,6 +17438,32 @@ msgstr "Aizstāt datu avota un diagrammas veidnes ieteicamās vērtības ierakst
 #: package_import.php
 msgid "Package Import"
 msgstr "Pakotnes ievietošana"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "Lokālā dokumentācijas lapa nav sasniegta '%s' reizes."
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "No turienes jūs varat iegūt vairāk informācijas."
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "Pakotnes \"%s\" lejupielāde vai validācija neizdevās"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr ""
 
 #: plugins.php
 msgid "Uninstall"
@@ -17858,12 +17969,12 @@ msgstr[0] "Notīrīt statistiku datu vācējiem"
 msgstr[1] "Notīrīt statistiku datu vācējam"
 msgstr[2] "Notīrīt statistiku datu vācējiem"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "Vietne [labot: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "Vietne [jauna]"
 
@@ -18145,7 +18256,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "Pēc grafika atļaujas modeļa maiņas jums ir jārevidē jūsu lietotāju un lietotāju grupu faktiskā grafika atļauja, lai pārliecinātos, ka jums joprojām ir atbilstoša kontrole pār jūsu grafikiem.  PIEZĪME: Ja vēlaties ierobežot visus grafikus ierīces vai grafika veidnes grafika atļauju modelī, noklusējuma grafika politikai jābūt iestatītai uz \"Noraidīt\"."
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "Pollera intervālam ir jābūt mazākam par Krona intervālu"
 
 #: settings.php
@@ -18431,10 +18544,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Atlasiet veidnes veidu, kuru vēlaties izgūt no Cacti."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "Ierīces veidne, kuru izgūt"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "Atlasiet veidni, kuru izgūt XML formātā."
 
@@ -18470,6 +18579,18 @@ msgstr "Saglabāt failu lokāli"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "Pieejamās veidnes [%s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "LETĀLS: '%s' datne neeksistē."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "Izgūt"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18538,6 +18659,12 @@ msgstr "Kļūda"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "Neizdevās piekļūt pagaidu mapei, ievietošanas funkcija ir atspējota"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "Veidnes XML faila \"%s\" validācija neizdevās"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20482,6 +20609,38 @@ msgstr "Kopējais veids"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Datu ievades metode, ko izmanto, lai vāktu datus par datu avotiem, kas saistīti ar šo datu vaicājumu."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "Lietotājvārds jau tiek lietots."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "Krāsu veidnes elementi [labot atskaites vienumu: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "Krāsu veidnes elementi [jauns pārskata vienums: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "Nav atrasta neviena lapa"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "Ierīces veidne, kuru izgūt"
 
 #~ msgid "Color Name:"
 #~ msgstr "Krāsas nosaukums:"
