@@ -6172,7 +6172,7 @@ function rrdtool_parse_error(string $string) : string {
 				$rra_path = '(' . __('RRA Folder') . ': ' . ((empty($rra_path) || $rra_path == '.') ? __('Root') : $rra_path) . ')';
 			}
 
-			$string = $message . ":\n\0x27\n" . $rra_name;
+			$string = $message . ":\n\n" . $rra_name;
 
 			if (!empty($rra_path)) {
 				$string .= "\n" . $rra_path;
@@ -6348,16 +6348,22 @@ function rrdtool_create_error_image(string $string, mixed $width = '', mixed $he
 		}
 	}
 
-	if ($width != '' && $height != '') {
-		$nimage = imagecreatetruecolor($width, $height);
-		imagecopyresized($nimage, $image, 0, 0, 0, 0, $width, $height, 450, 200);
+	$width  = is_numeric($width) ? (int) $width : 0;
+	$height = is_numeric($height) ? (int) $height : 0;
 
-		// create the image
-		imagepng($image);
-	} else {
-		// create the image
-		imagepng($image);
+	// keep the native size when the requested one cannot be drawn
+	if ($width > 0 && $height > 0) {
+		$nimage = @imagecreatetruecolor($width, $height);
+
+		if ($nimage !== false) {
+			imagecopyresized($nimage, $image, 0, 0, 0, 0, $width, $height, 450, 200);
+
+			$image = $nimage;
+		}
 	}
+
+	// create the image
+	imagepng($image);
 
 	// get the image from the buffer
 	$image_data = ob_get_contents();
