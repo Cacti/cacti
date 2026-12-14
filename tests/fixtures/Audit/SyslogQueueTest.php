@@ -635,3 +635,27 @@ it('reports no Syslog health while Remote Syslog is off', function () {
 	expect($GLOBALS['__test_db_calls'])->toBe([])
 		->and($GLOBALS['__test_logs'])->toBe([]);
 });
+
+it('checks the queue health each cycle from the waiting and dead-letter deliveries alone', function () {
+	audit_test_set_config_option('audit_syslog_health_state', 'healthy');
+	audit_test_mock_db('db_fetch_cell', "WHERE state = 'dead_letter'", 0);
+	audit_test_mock_db('db_fetch_cell', "WHERE state IN ('pending', 'retry', 'sending')", 1200);
+
+	audit_syslog_check_health();
+
+	$queries = array_column(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === 'db_fetch_cell' && str_contains($call['sql'], 'audit_syslog_delivery')), 'sql');
+
+	// A delivery waiting longer than the 900 second warning makes the queue unhealthy
+	expect($GLOBALS['__test_config_options']['audit_syslog_health_state'])->toBe('unhealthy')
+		->and($queries)->toHaveCount(2);
+
+	foreach ($queries as $sql) {
+		expect($sql)->toContain('WHERE state');
+	}
+
+	expect(audit_syslog_queue_health())->toBe(['dead_letter' => 0, 'oldest_pending_seconds' => 1200]);
+
+	audit_test_mock_db('db_table_exists', 'audit_syslog_delivery', false);
+
+	expect(audit_syslog_queue_health())->toBe(['dead_letter' => 0, 'oldest_pending_seconds' => 0]);
+});

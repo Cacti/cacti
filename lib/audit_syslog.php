@@ -1454,6 +1454,29 @@ function audit_syslog_health(): array {
 }
 
 /**
+ * The two measures the poller checks Syslog delivery by every cycle: the
+ * dead letters, and the age of the oldest delivery still waiting.  Both read
+ * the deliveries in those states through the state index, so the cost
+ * follows the queue rather than the delivered history the log retains.
+ *
+ * @return array{dead_letter:int,oldest_pending_seconds:int}
+ */
+function audit_syslog_queue_health(): array {
+	if (!db_table_exists('audit_syslog_delivery')) {
+		return ['dead_letter' => 0, 'oldest_pending_seconds' => 0];
+	}
+
+	$dead_letter = db_fetch_cell("SELECT COUNT(*)
+		FROM audit_syslog_delivery
+		WHERE state = 'dead_letter'");
+	$oldest = db_fetch_cell("SELECT COALESCE(TIMESTAMPDIFF(SECOND, MIN(created_time), UTC_TIMESTAMP(6)), 0)
+		FROM audit_syslog_delivery
+		WHERE state IN ('pending', 'retry', 'sending')");
+
+	return ['dead_letter' => (int) $dead_letter, 'oldest_pending_seconds' => (int) $oldest];
+}
+
+/**
  * Evaluates whether Syslog delivery has transitioned between healthy and
  * unhealthy (invalid config, too many dead-letters, or pending items
  * aging past the warning threshold) and, on a state change, logs a
@@ -1473,7 +1496,7 @@ function audit_syslog_check_health(?array $config = null): void {
 	}
 
 	$config ??= audit_syslog_config();
-	$health    = audit_syslog_health();
+	$health    = audit_syslog_queue_health();
 	$unhealthy = !$config['valid'] ||
 		$health['dead_letter'] >= $config['dead_letter_warning'] ||
 		$health['oldest_pending_seconds'] >= $config['pending_age_warning'];
