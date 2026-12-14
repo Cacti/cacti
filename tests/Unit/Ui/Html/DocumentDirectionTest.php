@@ -119,6 +119,8 @@ test('every html emitter prints the document attributes', function () {
 		// Not emitters: the CSRF buffer looks for the tag and reports strip it from a format file.
 		'lib/csrf.php'    => 1,
 		'lib/reports.php' => 1,
+		// Not an emitter: the filter wraps a fragment in a document only to parse it.
+		'lib/HtmlSanitizer/MarkupFilter.php' => 1,
 	];
 
 	$iterator = new RecursiveIteratorIterator(

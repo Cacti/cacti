@@ -38,13 +38,18 @@ test('a non-numeric payload passes the > 0 guard that used to protect the query'
 test('both host_id filter builders validate at the read', function () use ($src) {
 	expect($src)->not->toContain("\$host_id = grv('host_id');");
 
-	expect(substr_count($src, "\$host_id = gfrv('host_id');"))->toBe(2);
+	expect(substr_count($src, "\$host_id = gfrv('host_id');"))->toBe(1);
+
+	foreach (['create_graphs_preview_filter', 'create_listview_filter'] as $builder) {
+		expect(preg_match('/function ' . $builder . '\(.*?\n}\n/s', $src, $matches))->toBe(1);
+		expect($matches[0])->toContain('html_graph_device_filters($session_var)');
+	}
 });
 
 test('the host template lookup casts host_id before interpolating it', function () use ($src) {
 	expect($src)->not->toContain("'gl.host_id=' . \$host_id");
 
-	expect(substr_count($src, "'gl.host_id=' . (int) \$host_id"))->toBe(2);
+	expect(substr_count($src, "'gl.host_id=' . (int) \$host_id"))->toBe(1);
 });
 
 test('the cast covers the session sourced value as well as the request', function () use ($src) {

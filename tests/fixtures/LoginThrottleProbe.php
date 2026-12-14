@@ -216,6 +216,9 @@ namespace {
 
 		return false;
 	}
+	// The work a withheld attempt adds is measured in Core/LoginWorkMatrix.php.
+	function cacti_password_fill_login_work($password, $hash) {
+	}
 	function db_qstr($value) {
 		return "'" . $value . "'";
 	}
@@ -243,7 +246,7 @@ namespace {
 		return OPER_MODE_RESKIN;
 	}
 
-	foreach (['auth_log_failure', 'auth_log_value', 'auth_realm_token', 'auth_throttle_address', 'auth_throttle_account_key', 'auth_username_well_formed', 'auth_throttle_identity', 'auth_throttle_limiters', 'auth_throttle_unavailable', 'auth_throttle_attempt', 'auth_throttle_clear', 'auth_login_realm', 'auth_login_record_failure', 'auth_login_withhold', 'auth_throttle_resolved_limiter', 'auth_throttle_resolved_charge', 'auth_throttle_resolved_clear', 'auth_throwaway_password_hash'] as $function) {
+	foreach (['auth_log_failure', 'auth_log_value', 'auth_realm_token', 'auth_throttle_address', 'auth_throttle_account_key', 'auth_username_well_formed', 'auth_throttle_identity', 'auth_throttle_limiters', 'auth_throttle_unavailable', 'auth_throttle_attempt', 'auth_throttle_clear', 'auth_login_realm', 'auth_login_record_failure', 'auth_login_withhold', 'auth_throttle_resolved_limiter', 'auth_throttle_resolved_charge', 'auth_throttle_resolved_clear', 'cacti_password_algorithm', 'cacti_password_decoy_for', 'cacti_password_decoy_hash'] as $function) {
 		cacti_fixture_source_function($root . '/lib/auth.php', $function, '');
 	}
 

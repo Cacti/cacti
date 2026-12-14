@@ -39,3 +39,14 @@ dn: cn=cacti-operators,ou=groups,dc=example,dc=org
 objectClass: groupOfNames
 cn: cacti-operators
 member: cn=claimuser,ou=users,dc=example,dc=org
+
+dn: ou=other,ou=users,dc=example,dc=org
+objectClass: organizationalUnit
+ou: other
+
+dn: cn=nested,ou=other,ou=users,dc=example,dc=org
+objectClass: inetOrgPerson
+cn: nested
+sn: User
+uid: nested
+userPassword: ldap-e2e-pass

@@ -80,6 +80,18 @@ $cssFiles   = file_search(__DIR__ . '/css', ['css']);
 $cssFiles[] = __DIR__ . '/main.css';
 $cssFiles[] = __DIR__ . '/billboard.midwinter.css';
 
+// Child themes import midwinter's main.css, so its hash changes whenever a
+// midwinter stylesheet does. Refresh them after midwinter, so each child picks
+// up the new hash in the same run.
+foreach (glob(dirname(__DIR__) . '/*/parent') ?: [] as $parentFile) {
+	$childDir = dirname($parentFile);
+
+	if (is_file($childDir . '/main.css')) {
+		$cssFiles   = array_merge($cssFiles, file_search($childDir . '/css', ['css']));
+		$cssFiles[] = $childDir . '/main.css';
+	}
+}
+
 foreach ($cssFiles as $cssFile) {
 	file_update($cssFile);
 }
