@@ -1795,7 +1795,7 @@ $fields_manager_edit = array(
 		'friendly_name' => __('SNMP Options'),
 		'collapsible' => 'true'
 	)
-) + $fields_snmp_item + array(
+) + array_diff_key($fields_snmp_item, array('snmp_context' => true, 'snmp_timeout' => true)) + array(
 	'snmp_message_type' => array(
 		'friendly_name' => __('SNMP Message Type'),
 		'description' => __('SNMP traps are always unacknowledged. To send out acknowledged SNMP notifications, formally called "INFORMS", SNMPv2 or above will be required.'),
