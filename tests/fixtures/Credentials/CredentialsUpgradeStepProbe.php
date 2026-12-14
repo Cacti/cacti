@@ -49,6 +49,9 @@ function db_install_execute(...$args) {
 function upgrade_rate_limiter_state_table(...$args) {
 	return cus_record(__FUNCTION__);
 }
+function upgrade_aggregate_item_overrides(...$args) {
+	return cus_record(__FUNCTION__);
+}
 function db_install_change_column(...$args) {
 	return cus_record(__FUNCTION__);
 }
@@ -122,6 +125,15 @@ function upgrade_credentials_1_3_0(...$args) {
 	return cus_record(__FUNCTION__);
 }
 function login_providers_convert_1_3_0(...$args) {
+	return cus_record(__FUNCTION__);
+}
+function upgrade_user_auth_disabled_reason_1_3_0(...$args) {
+	return cus_record(__FUNCTION__);
+}
+function upgrade_aggregate_automation_schema(...$args) {
+	return cus_record(__FUNCTION__);
+}
+function upgrade_oidc_link_legacy_1_3_0(...$args) {
 	return cus_record(__FUNCTION__);
 }
 
