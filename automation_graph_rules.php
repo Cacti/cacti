@@ -612,11 +612,6 @@ function automation_graph_rules_edit() {
 	get_filter_request_var('show_rule');
 	/* ==================================================== */
 
-	/* clean up rule name */
-	if (isset_request_var('name')) {
-		set_request_var('name', sanitize_search_string(get_request_var('name')));
-	}
-
 	/* handle show_rule mode */
 	if (isset_request_var('show_rule')) {
 		if (get_request_var('show_rule') == '0') {
