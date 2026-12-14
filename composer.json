@@ -128,6 +128,7 @@
             "Cacti\\Logging\\": "lib/Logging/",
             "Cacti\\Console\\": "lib/Console/",
             "Cacti\\Auth\\": "lib/Auth/",
+            "Cacti\\Credentials\\": "lib/Credentials/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/"
         }
     },
