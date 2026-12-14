@@ -464,7 +464,14 @@ function form_save() : void {
 			}
 		}
 
-		if (gnrv('must_change_password') == 'on' && gnrv('password_change') != 'on') {
+		// only a local account has a password to change here, and the form does
+		// not submit the Change Password box for any other realm
+		$must_change_password = gnrv('realm', 0) == 0 ? gnrv('must_change_password', '') : '';
+
+		// keep the chosen realm when the save is refused
+		$_SESSION[SESS_FIELD_VALUES]['realm'] = gnrv('realm', 0);
+
+		if ($must_change_password == 'on' && gnrv('password_change') != 'on') {
 			raise_message('password_change');
 			$_SESSION[SESS_ERROR_FIELDS]['must_change_password'] = 'must_change_password';
 		}
@@ -473,7 +480,7 @@ function form_save() : void {
 		$save['username']             = form_input_validate(gnrv('username'), 'username', "^[A-Za-z0-9\._\\\@\ -]+$", false, 3);
 		$save['full_name']            = form_input_validate(gnrv('full_name'), 'full_name', '', true, 3);
 		$save['password']             = $password;
-		$save['must_change_password'] = form_input_validate(gnrv('must_change_password', ''), 'must_change_password', '', true, 3);
+		$save['must_change_password'] = form_input_validate($must_change_password, 'must_change_password', '', true, 3);
 		$save['password_change']      = form_input_validate(gnrv('password_change', ''), 'password_change', '', true, 3);
 		$save['show_tree']            = form_input_validate(gnrv('show_tree', ''), 'show_tree', '', true, 3);
 		$save['show_list']            = form_input_validate(gnrv('show_list', ''), 'show_list', '', true, 3);

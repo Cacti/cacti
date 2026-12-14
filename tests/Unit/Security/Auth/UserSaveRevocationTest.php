@@ -212,3 +212,20 @@ test('a stored forced change or disabled account removes the sessions and tokens
 	'must change password' => [['must_change_password' => 'on']],
 	'disabled'             => [['enabled' => '']],
 ]);
+
+test('a user of another realm can be saved without the disabled Change Password box', function () {
+	save_user(['realm' => '3', 'must_change_password' => 'on', 'password_change' => '']);
+
+	expect($GLOBALS['revocation']['messages'])->toBe([1])
+		->and($GLOBALS['revocation']['saved']['realm'])->toBe('3')
+		->and($GLOBALS['revocation']['saved']['must_change_password'])->toBe('')
+		->and(session_deletes())->toBe([]);
+});
+
+test('a refused save keeps the chosen realm for the form', function () {
+	$GLOBALS['revocation']['duplicate'] = ['id' => 9];
+
+	save_user(['realm' => '3']);
+
+	expect($_SESSION['sess_field_values']['realm'])->toBe('3');
+});

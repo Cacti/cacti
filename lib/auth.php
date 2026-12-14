@@ -875,22 +875,19 @@ function get_auth_realms(bool $login = false) : array {
 			}
 
 			return $new_realms;
-		} else {
-			$new_realms['0'] = [
-				'name'     => __('Local'),
-				'selected' => false
-			];
-
-			return $new_realms;
 		}
+
+		return ['0' => $login ? ['name' => __('Local'), 'selected' => false] : __('Local')];
 	}
 
-	// TODO: Verify this array
-	return [
-		'0' => ['name' => __('Local')],
-		'3' => ['name' => __('LDAP')],
-		'2' => ['name' => __('Web Basic')],
+	// the login page reads a name from each realm, a form dropdown takes the text itself
+	$realms = [
+		'0' => __('Local'),
+		'3' => __('LDAP'),
+		'2' => __('Web Basic'),
 	];
+
+	return $login ? array_map(static fn (string $name) : array => ['name' => $name], $realms) : $realms;
 }
 
 /**

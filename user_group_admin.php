@@ -416,6 +416,7 @@ function form_save() : void {
 		// check duplicate group
 		if (cacti_sizeof(db_fetch_row_prepared('SELECT * FROM user_auth_group WHERE name = ? AND id != ?', [gnrv('name'), gnrv('id')]))) {
 			raise_message(12);
+			$_SESSION[SESS_ERROR_FIELDS]['name'] = 'name';
 		}
 
 		$save['id']             = gnrv('id');
