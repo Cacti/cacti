@@ -144,7 +144,7 @@ foreach (['collector', 'domain'] as $kind) {
 		// A changed connection: a blank password saves nothing, a typed one saves both.
 		$modes[] = 'moved';
 		$modes[] = 'moved-typed';
-		// A new collector has no saved password: a typed one is saved, an id below zero is refused.
+		// A new collector has no saved password: blank or typed is saved as sent, an id below zero is refused.
 		$modes[] = 'new-typed';
 		$modes[] = 'negative';
 	}
@@ -187,8 +187,8 @@ foreach (['collector', 'domain'] as $kind) {
 		} catch (\SecretCollectorSave\Redirect $redirect) {
 		}
 		$actual = db_fetch_cell_prepared('SELECT ' . $field . ' FROM ' . $table);
-		// A new collector without a typed password, or with an id below zero, is not saved (false).
-		if ($kind === 'collector' && ($mode === 'new' || $mode === 'negative')) {
+		// An id below zero is not saved (false); a new collector has no saved password, so blank stays blank.
+		if ($kind === 'collector' && $mode === 'negative') {
 			$expected = false;
 		} elseif (in_array($mode, ['replace', 'moved-typed', 'new-typed'], true)) {
 			$expected = "replacement-'fixture";
