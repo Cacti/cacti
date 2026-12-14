@@ -12,6 +12,8 @@ coverage_dir=${CACTI_COVERAGE_DIR:-$(mktemp -d)}
 mkdir -p "$coverage_dir"
 coverage_dir=$(cd "$coverage_dir" && pwd)
 php_coverage=()
+# PHPUnit Clover reports, which the report reads with --clover rather than as JSON
+clover_reports=()
 # Clover reports from isolated suites; analysed with the main Pest report.
 component_clover=()
 php_binary=${CACTI_TEST_PHP:-php}
@@ -55,13 +57,13 @@ if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD --
 		--prepare-config tests/phpunit.xml --output-config "$coverage_dir/phpunit-changed.xml"
 	XDEBUG_MODE=coverage "$php_binary" -d memory_limit=2G include/vendor/bin/pest --configuration="$coverage_dir/phpunit-changed.xml" \
 		--testsuite=Unit,Integration --coverage-clover="$coverage_dir/pest-clover.xml"
-	clover_args=(--clover "$coverage_dir/pest-clover.xml")
+	clover_reports+=("$coverage_dir/pest-clover.xml")
 	# The SNMP suite needs its own database doubles. Its script-query tests run
 	# without an SNMP daemon and cover the worker's device credential cache.
 	if ! git diff --quiet "$(git merge-base "$base_commit" HEAD)" HEAD -- lib/snmp.php; then
 		XDEBUG_MODE=coverage "$php_binary" -d memory_limit=1G include/vendor/bin/pest --configuration=tests/phpunit-snmp.xml \
 			--filter='script data query SNMP fields' --coverage-clover="$coverage_dir/snmp-script-clover.xml"
-		clover_args+=("$coverage_dir/snmp-script-clover.xml")
+		clover_reports+=("$coverage_dir/snmp-script-clover.xml")
 	fi
 	XDEBUG_MODE=coverage "$php_binary" tests/tools/test_normalize_request_coverage.php
 
@@ -136,12 +138,10 @@ Path(sys.argv[2]).write_text(json.dumps(merged))
 PY
 	php_coverage=("$coverage_dir/php-coverage.json")
 fi
-if (( ${#component_clover[@]} )); then
-	if (( ${#clover_args[@]} )); then
-		clover_args+=("${component_clover[@]}")
-	else
-		clover_args=(--clover "${component_clover[@]}")
-	fi
+# Clover reports from the main Pest run and from isolated suites feed one --clover list.
+clover_reports+=("${component_clover[@]}")
+if ((${#clover_reports[@]})); then
+	clover_args=(--clover "${clover_reports[@]}")
 fi
 
 # Theme stylesheets, and the shared include/css sheets the theme specs install,
