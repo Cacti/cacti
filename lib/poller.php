@@ -2082,6 +2082,76 @@ function poller_connect_to_remote($poller_id) {
 }
 
 /**
+ * Remove poller items from a Remote Data Collector that the main server no longer has.
+ * Used as part of Cacti's poller functionality.
+ *
+ * @param mixed $conn The connection of the Remote Data Collector.
+ * @param mixed $data The poller items that the collector must keep, false for a failed read.
+ * @param int $remote_poller_id The ID of the Remote Data Collector.
+ *
+ * @return void No value is returned.
+ */
+function replicate_out_stale_poller_items($conn, $data, $remote_poller_id) {
+	/* replicate_out_table() leaves the table alone after a failed read and clears it when there is nothing to keep */
+	if (!cacti_sizeof($data)) {
+		return;
+	}
+
+	$current = array();
+
+	foreach ($data as $item) {
+		$current[$item['local_data_id'] . ':' . strtolower($item['rrd_name'])] = true;
+	}
+
+	$items = db_fetch_assoc('SELECT local_data_id, rrd_name FROM poller_item', false, $conn);
+	$stale = array();
+
+	if (cacti_sizeof($items)) {
+		foreach ($items as $item) {
+			$key = $item['local_data_id'] . ':' . strtolower($item['rrd_name']);
+
+			if (!isset($current[$key])) {
+				$stale[$key] = $item;
+			}
+		}
+	}
+
+	foreach (array_chunk($stale, 500, true) as $chunk) {
+		/* an item saved since $data was read is not stale, it is stored on the main server before the collector */
+		$saved = db_fetch_assoc_prepared('SELECT local_data_id, rrd_name
+			FROM poller_item
+			WHERE poller_id = ?
+			AND local_data_id IN (' . implode(', ', array_map('intval', array_column($chunk, 'local_data_id'))) . ')',
+			array($remote_poller_id));
+
+		if (!is_array($saved)) {
+			cacti_log('WARNING: Unable to read poller_item, keeping the stale items of Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+			return;
+		}
+
+		foreach ($saved as $item) {
+			unset($chunk[$item['local_data_id'] . ':' . strtolower($item['rrd_name'])]);
+		}
+
+		if (!cacti_sizeof($chunk)) {
+			continue;
+		}
+
+		$params = array();
+
+		foreach ($chunk as $item) {
+			$params[] = $item['local_data_id'];
+			$params[] = $item['rrd_name'];
+		}
+
+		db_execute_prepared('DELETE FROM poller_item
+			WHERE (local_data_id, rrd_name) IN (' . implode(', ', array_fill(0, cacti_sizeof($chunk), '(?, ?)')) . ')',
+			$params, true, $conn);
+	}
+}
+
+/**
  * This function sends table changes from the resource cache to the remote database. This happens
  * as a result of a full sync within Cacti. Used as part of Cacti's lib functionality.
  *
@@ -2281,22 +2351,8 @@ function replicate_out($remote_poller_id = 1, $class = 'all') {
 		// rrd_next_step is owned by the Remote Data Collector's poll schedule, never overwrite it
 		replicate_out_table($rcnn_id, $data, 'poller_item', $remote_poller_id, false, array('last_updated', 'rrd_next_step'));
 
-		// Remove anything not updated recently
-		$time = db_fetch_cell('SELECT MAX(UNIX_TIMESTAMP(last_updated)) FROM poller_item', '', false, $rcnn_id);
-
-		if (!empty($time)) {
-			// You must update the last_updated locally
-			db_execute_prepared('UPDATE poller_item
-				SET last_updated = FROM_UNIXTIME(?)
-				WHERE poller_id = ?',
-				array($time, $remote_poller_id));
-
-			db_execute_prepared("DELETE FROM poller_item
-				WHERE last_updated < ?
-				AND last_updated > '0000-00-00'
-				AND last_updated NOT NULL",
-				array(date('Y-m-d H:i:s', $time)), false, $rcnn_id);
-		}
+		// Since we are doing an update, remove stale data
+		replicate_out_stale_poller_items($rcnn_id, $data, $remote_poller_id);
 
 		$data = db_fetch_assoc_prepared('SELECT dl.*
 			FROM data_local AS dl
