@@ -124,6 +124,27 @@ test('a selective import also imports the new objects the selected template refe
 		->and($imported)->toBe(array('xml_to_cdef:d', 'xml_to_cdef:c', 'xml_to_graph_template:a'));
 });
 
+test('a selective import does not queue a data source profile that already exists', function () {
+	$hash = fn (string $code, string $c) => 'hash_' . $code . '0103' . str_repeat($c, 32);
+
+	/* data template a uses existing profile c and new profile b */
+	$xml = array(
+		$hash('20', 'c') => array('name' => 'existing'),
+		$hash('20', 'b') => array('name' => 'new'),
+		$hash('01', 'a') => array('name' => 'Traffic', 'ds' => array('data_source_profile_id' => $hash('20', 'c')), 'other' => $hash('20', 'b')),
+	);
+
+	$verdict = cacti_import_export_probe(array(
+		'slice'     => array(array('lib/import.php', 'import_new_dependencies'), array('lib/import.php', 'parse_xml_hash'),
+			array('lib/import.php', 'check_hash_type'), array('lib/import.php', 'check_hash_version')),
+		'call'      => 'import_new_dependencies',
+		'arguments' => array($xml, array(str_repeat('a', 32)), array('data_source_profiles' => array(str_repeat('c', 32) => 3))),
+	));
+
+	expect($verdict['error'])->toBeNull()
+		->and(array_column($verdict['result'], 'hash'))->toBe(array(str_repeat('b', 32)));
+});
+
 test('the preview keeps the dependencies of each template for the Dependencies column', function () {
 	$dep = 'hash_050103' . str_repeat('d', 32);
 
