@@ -2967,10 +2967,10 @@ function audit_settings_field_groups(array $post): array {
  * @return void
  */
 function audit_enforce_syslog_settings_request(?array $post = null, ?array $query = null): void {
-	$page   = basename($_SERVER['SCRIPT_NAME'] ?? '');
-	$method = $_SERVER['REQUEST_METHOD'] ?? '';
+	$page = basename($_SERVER['SCRIPT_NAME'] ?? '');
 
-	if ($page !== 'settings.php' || $method !== 'POST') {
+	// settings.php saves on any method, so a GET save is guarded as a POST is
+	if ($page !== 'settings.php') {
 		return;
 	}
 

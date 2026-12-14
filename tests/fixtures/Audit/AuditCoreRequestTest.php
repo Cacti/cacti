@@ -443,3 +443,22 @@ test('the Audit settings guard reads the tab settings.php saves, whatever the re
 	'query string last (PG)' => [['action' => 'save', 'tab' => 'audit', 'audit_enabled' => 'on'], true],
 	'body last (GP)'         => [['action' => 'save', 'tab' => 'general', 'audit_enabled' => 'on'], false],
 ]);
+
+test('a save of the Audit settings tab sent with GET still needs Audit Log Admin', function () {
+	$GLOBALS['__test_realms'][32]        = false;
+	$GLOBALS['audit_event_schema_ready'] = true;
+	audit_test_set_config_option('audit_enabled', 'on');
+
+	$saved = $_REQUEST;
+
+	$_SERVER['SCRIPT_NAME']    = '/cacti/settings.php';
+	$_SERVER['REQUEST_METHOD'] = 'GET';
+	$_REQUEST                  = ['action' => 'save', 'tab' => 'audit'];
+
+	try {
+		expect(fn () => audit_enforce_syslog_settings_request())->toThrow(AuditTestRedirect::class, 'settings.php?tab=audit');
+	} finally {
+		$_REQUEST = $saved;
+		unset($GLOBALS['__test_realms'][32], $GLOBALS['audit_event_schema_ready']);
+	}
+});
