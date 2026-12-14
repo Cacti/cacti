@@ -125,6 +125,13 @@ test('a failed plugin realm lookup is an upgrade error and grants nothing', func
 		->and($verdict['errors'])->toBeGreaterThan(0);
 });
 
+test('the plugin outcome column is dropped only after its values were copied', function () {
+	$source = file_get_contents(dirname(__DIR__, 3) . '/install/upgrades/1_3_0.php');
+
+	expect($source)->toContain("\$copied = db_install_execute(\"UPDATE audit_log\n\t\t\t\tSET request_status = outcome")
+		->toContain("if (\$copied === DB_STATUS_SUCCESS) {\n\t\t\t\tdb_install_drop_column('audit_log', 'outcome');");
+});
+
 test('the Audit event time is converted in the zone the plugin wrote it in', function () {
 	$source = file_get_contents(dirname(__DIR__, 3) . '/install/upgrades/1_3_0.php');
 	$start  = strpos($source, 'function upgrade_audit_event_time_1_3_0(');

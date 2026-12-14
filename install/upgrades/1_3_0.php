@@ -1642,11 +1642,14 @@ function upgrade_audit_schema_1_3_0() : void {
 		if (!db_column_exists('audit_log', 'request_status', false)) {
 			db_install_execute("ALTER TABLE audit_log CHANGE COLUMN outcome request_status varchar(20) NOT NULL default 'unknown'");
 		} else {
-			db_install_execute("UPDATE audit_log
+			$copied = db_install_execute("UPDATE audit_log
 				SET request_status = outcome
 				WHERE request_status = 'unknown'");
 
-			db_install_drop_column('audit_log', 'outcome');
+			// outcome is the only copy until the UPDATE succeeds, and a retry repeats it
+			if ($copied === DB_STATUS_SUCCESS) {
+				db_install_drop_column('audit_log', 'outcome');
+			}
 		}
 	} else {
 		db_install_add_column('audit_log', ['name' => 'request_status', 'type' => 'varchar(20)', 'NULL' => false, 'default' => 'unknown', 'after' => 'action']);
@@ -1841,7 +1844,7 @@ function upgrade_audit_settings_1_3_0() : void {
 		WHERE name LIKE ?',
 		['plugin_audit_%']);
 
-	foreach ($legacy_settings as $setting) {
+	foreach (is_array($legacy_settings) ? $legacy_settings : [] as $setting) {
 		// LIKE also takes the underscores as wildcards
 		if (!str_starts_with($setting['name'], 'plugin_audit_')) {
 			continue;
