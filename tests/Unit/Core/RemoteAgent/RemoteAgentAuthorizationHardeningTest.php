@@ -10,7 +10,12 @@
 $remoteAgentSource = file_get_contents(__DIR__ . '/../../../../remote_agent.php');
 
 test('remote agent authorization checks direct poller IP before DNS', function () use ($remoteAgentSource) {
-	expect($remoteAgentSource)->toContain('if ($poller_host === $client_addr)');
+	$direct = strpos($remoteAgentSource, 'if (remote_agent_same_address($poller_host, $client_addr))');
+	$lookup = strpos($remoteAgentSource, 'dns_get_record($client_name');
+
+	expect($direct)->not->toBeFalse()
+		->and($lookup)->not->toBeFalse()
+		->and($direct)->toBeLessThan($lookup);
 });
 
 test('remote agent authorization requires hostname allowlist membership', function () use ($remoteAgentSource) {

@@ -319,10 +319,11 @@ test('add_perms rejects a missing, zero or unknown host before it lists graphs',
 	'known host'   => [['hostId' => 5], true, false],
 ]);
 
-test('structure_rra_paths waits until it holds the boost lock', function () : void {
-	Recorder::$results = [0, 1];
-	run_condition('cli/structure_rra_paths.php', "db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)'", '{ $tries = ($tries ?? 0) + 1; }', ['local_data_id' => 77]);
+// tests/Unit/Core/StructureRraPathsLockTest.php covers the repeated tries
+test('structure_rra_paths binds the name of the boost lock', function () : void {
+	Recorder::$results = [1];
+	run_statements('cli/structure_rra_paths.php', [["db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)'"]], ['local_data_id' => 77]);
 
-	expect(count(Recorder::$queries))->toBe(2)
+	expect(count(Recorder::$queries))->toBe(1)
 		->and(Recorder::$queries[0][2])->toBe(['boost.single_ds.77']);
 });
