@@ -523,6 +523,7 @@ Cacti CHANGELOG
 -issue: Remove the SNMP Timeout and Context fields the notification receiver never saves
 -issue: Remove the unrecognized interest-cohort feature from the Permissions-Policy header
 -issue: Render graphs whose template stores a Unit Grid Value of zero
+-issue: Repair every item of a Data Template with several items in repair_graphs.php
 -issue: Replicate grouped checkbox settings to Remote Data Collectors under their own names
 -issue: Report a discovery network that does not exist in poller_automation.php
 -issue: Report Devices that Sync to Device Template skips because they are not Up
