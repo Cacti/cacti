@@ -172,8 +172,21 @@ function import_xml_data(&$xml_data, $import_as_new, $profile_id, $remove_orphan
 
 	/* a selective import also brings the new objects that the selected ones reference */
 	if (cacti_sizeof($import_hashes)) {
+		$wanted = array_flip($import_hashes);
+
 		foreach (import_new_dependencies($xml_array, $import_hashes, $hash_cache) as $parsed_hash) {
-			$dep_hash_cache[$parsed_hash['type']][] = $parsed_hash;
+			$wanted[$parsed_hash['hash']] = true;
+		}
+
+		/* keep the file order, which lists each object after the objects it uses */
+		$dep_hash_cache = array();
+
+		foreach ($xml_array as $hash => $hash_array) {
+			$parsed_hash = parse_xml_hash($hash);
+
+			if ($parsed_hash !== false && isset($wanted[$parsed_hash['hash']])) {
+				$dep_hash_cache[$parsed_hash['type']][] = $parsed_hash;
+			}
 		}
 	}
 

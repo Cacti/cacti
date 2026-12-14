@@ -91,12 +91,12 @@ test('a selective import also imports the new objects the selected template refe
 	$schema = array_map(fn ($table) => "CREATE TABLE $table (id INTEGER PRIMARY KEY, hash TEXT DEFAULT '')", $tables);
 	$schema[] = "CREATE TABLE data_source_profiles_rra (id INTEGER PRIMARY KEY, name TEXT DEFAULT '')";
 
-	/* the graph template uses new CDEF c, which uses new CDEF d, and existing CDEF e; new CDEF f is not used */
+	/* the graph template uses new CDEF c, which uses new CDEF d listed before it, and existing CDEF e; new CDEF f is not used */
 	$xml = array(
 		$hash('00', 'a') => array('name' => 'Traffic', 'items' => array($hash('10', '1') => array('cdef_id' => $hash('05', 'c'))),
 			'other' => array($hash('10', '2') => array('cdef_id' => $hash('05', 'e')))),
-		$hash('05', 'c') => array('name' => 'c', 'items' => array($hash('14', '3') => array('value' => $hash('05', 'd')))),
 		$hash('05', 'd') => array('name' => 'd'),
+		$hash('05', 'c') => array('name' => 'c', 'items' => array($hash('14', '3') => array('value' => $hash('05', 'd')))),
 		$hash('05', 'e') => array('name' => 'e'),
 		$hash('05', 'f') => array('name' => 'f'),
 	);
@@ -121,7 +121,7 @@ test('a selective import also imports the new objects the selected template refe
 	}
 
 	expect($verdict['error'])->toBeNull()
-		->and($imported)->toBe(array('xml_to_cdef:c', 'xml_to_cdef:d', 'xml_to_graph_template:a'));
+		->and($imported)->toBe(array('xml_to_cdef:d', 'xml_to_cdef:c', 'xml_to_graph_template:a'));
 });
 
 test('the preview keeps the dependencies of each template for the Dependencies column', function () {

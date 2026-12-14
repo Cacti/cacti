@@ -930,6 +930,51 @@ function data_query_to_xml($data_query_id) {
 }
 
 /**
+ * Orders CDEFs and the CDEFs they use so that every used CDEF comes before the CDEFs that use
+ * it. A CDEF that is still being visited is not entered again, so a loop ends, while a CDEF
+ * shared by several others is placed once, before its first user.
+ *
+ * @param array $cdef_ids The ids of the CDEFs to export.
+ *
+ * @return array The CDEF ids, each after the CDEFs it uses.
+ */
+function export_cdef_dependency_order($cdef_ids) {
+	$order    = array();
+	$visiting = array();
+
+	$visit = function ($cdef_id) use (&$visit, &$order, &$visiting) {
+		$cdef_id = (int) $cdef_id;
+
+		if (isset($order[$cdef_id]) || isset($visiting[$cdef_id])) {
+			return;
+		}
+
+		$visiting[$cdef_id] = true;
+
+		$used = db_fetch_assoc_prepared('SELECT value
+			FROM cdef_items
+			WHERE cdef_id = ?
+			AND type = 5
+			ORDER BY sequence',
+			array($cdef_id));
+
+		foreach ($used as $item) {
+			$visit($item['value']);
+		}
+
+		unset($visiting[$cdef_id]);
+
+		$order[$cdef_id] = $cdef_id;
+	};
+
+	foreach ($cdef_ids as $cdef_id) {
+		$visit($cdef_id);
+	}
+
+	return array_values($order);
+}
+
+/**
  * Handles the resolve dependencies. Used as part of Cacti's lib functionality.
  *
  * @param string $type The type.
@@ -972,49 +1017,10 @@ function resolve_dependencies($type, $id, $dep_array) {
 			AND cdef_id > 0
 			GROUP BY cdef_id', array($id));
 
-		$recursive = true;
-		/* in the first turn, search all inherited cdef items related to all cdef's known on highest recursion level */
-		$search_cdef_items = array_rekey($cdef_items, 'cdef_id', 'cdef_id');
-		$searched_cdefs    = $search_cdef_items;
-		if (cacti_sizeof($cdef_items) > 0) {
-			while ($recursive) {
-				/* are there any inherited cdef's within those referenced by any graph item?
-				 * search for all cdef_items of type = 5 (inherited cdef)
-				 * but fetch only those related to already given cdef's */
-				$sql = 'SELECT value as cdef_id ' .
-					'FROM cdef_items ' .
-					'WHERE type = 5 ' .
-					'AND ' . array_to_sql_or($search_cdef_items, 'cdef_id');
-
-				$inherited_cdef_items = db_fetch_assoc($sql);
-
-				/* in case we found any */
-				if (cacti_sizeof($inherited_cdef_items) > 0) {
-					/* join all cdef's found
-					 * ATTENTION!
-					 * sequence of parameters matters!
-					 * we must place the newly found inherited items first
-					 * reason is, that during import, the leaves have to be tackled first,
-					 * that is, the inherited items must be placed first so that they are "resolved" (decoded)
-					 * first during re-import */
-					$cdef_items = array_merge_recursive($inherited_cdef_items, $cdef_items);
-					/* for the next turn, search only new cdef's; one already searched would loop forever */
-					$search_cdef_items = array_diff_key(array_rekey($inherited_cdef_items, 'cdef_id', 'cdef_id'), $searched_cdefs);
-					$searched_cdefs   += $search_cdef_items;
-
-					if (!cacti_sizeof($search_cdef_items)) {
-						$recursive = false;
-					}
-				} else {
-					/* else stop recursion */
-					$recursive = false;
-				}
-			}
-
-			foreach ($cdef_items as $item) {
-				if (!isset($dep_array['cdef'][$item['cdef_id']])) {
-					$dep_array = resolve_dependencies('cdef', $item['cdef_id'], $dep_array);
-				}
+		/* the CDEFs used by other CDEFs come first, an import creates them before their users */
+		foreach (export_cdef_dependency_order(array_column($cdef_items, 'cdef_id')) as $cdef_id) {
+			if (!isset($dep_array['cdef'][$cdef_id])) {
+				$dep_array = resolve_dependencies('cdef', $cdef_id, $dep_array);
 			}
 		}
 
