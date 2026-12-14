@@ -4428,6 +4428,10 @@ msgid "Min:"
 msgstr ""
 
 #: graph_templates_items.php
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr ""
+
+#: graph_templates_items.php
 #, php-format
 msgid "Graph Template Items [edit graph: %s]"
 msgstr ""
@@ -20415,10 +20419,6 @@ msgstr ""
 
 #: gprint_presets.php
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
-msgstr ""
-
-#: graph_templates_items.php
-msgid "The Graph Item does not belong to this Graph Template."
 msgstr ""
 
 #: graph_templates_items.php graphs_items.php
