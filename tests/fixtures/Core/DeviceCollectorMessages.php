@@ -96,6 +96,9 @@ $operations       = [
 	'api_device_gt_remove'         => [17, 5],
 ];
 
+// Change Device Settings first checks the SNMPv3 pass phrases it is asked to change
+cacti_fixture_source_function($root . '/lib/api_device.php', 'api_device_change_snmpv3_valid', __NAMESPACE__);
+
 foreach ($operations as $operation => $args) {
 	cacti_fixture_source_function($root . '/lib/api_device.php', $operation, __NAMESPACE__);
 	poller_warning($operation, $args, []);
