@@ -191,6 +191,16 @@ function form_save(): void {
 			}
 
 			if ($posted === '') {
+				if (isset_request_var($fname . '_clear')) {
+					if (!empty($field['required'])) {
+						raise_message('cred_req_' . $fname, __('\'%s\' is required.', $field['friendly_name']), MESSAGE_LEVEL_ERROR);
+						cacti_redirect('credentials.php', ['action' => 'edit', 'id' => $id > 0 ? $id : null, 'type' => $type]);
+					}
+
+					// an optional secret the user chose to clear stays empty
+					continue;
+				}
+
 				// keep the existing encrypted value when left blank
 				if (isset($prev_props[$fname]) && $prev_props[$fname] !== '') {
 					$props[$fname] = $prev_props[$fname];
@@ -327,71 +337,50 @@ function form_actions(): void {
 		cacti_redirect('credentials.php');
 	}
 
-	/* confirmation list. The checked rows arrive as chk_<id> fields - Cacti's
-	 * standard bulk-selection mechanism (see core user_domains.php). Validate
-	 * each id through the Cacti request API and bind them as prepared params. */
-	$ids   = [];
-	$items = '';
+	$ilist  = '';
+	$iarray = [];
 
 	foreach (array_keys($_POST) as $var) {
 		if (preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
 			input_validate_input_number($matches[1], 'chk_id');
-			$ids[] = (int) $matches[1];
+
+			$name = db_fetch_cell_prepared('SELECT name
+				FROM credentials
+				WHERE id = ?',
+				[$matches[1]]);
+
+			if ($name !== false && $name !== null) {
+				$ilist .= '<li>' . html_escape($name) . '</li>';
+				$iarray[] = (int) $matches[1];
+			}
 		}
 	}
 
-	$drp_action = get_nfilter_request_var('drp_action');
+	$form_data = [
+		'general' => [
+			'page'       => 'credentials.php',
+			'actions'    => $actions,
+			'optvar'     => 'drp_action',
+			'item_array' => $iarray,
+			'item_list'  => $ilist,
+		],
+		'options' => [
+			1 => [
+				'message' => __('Delete the following credential(s)?'),
+				'cont'    => __('Delete'),
+			],
+			2 => [
+				'message' => __('Enable the following credential(s)?'),
+				'cont'    => __('Enable'),
+			],
+			3 => [
+				'message' => __('Disable the following credential(s)?'),
+				'cont'    => __('Disable'),
+			],
+		],
+	];
 
-	if (!isset($actions[$drp_action])) {
-		cacti_redirect('credentials.php');
-	}
-
-	top_header();
-
-	form_start('credentials.php');
-
-	html_start_box($actions[$drp_action], '60%', false, 3, 'center', '');
-
-	if (cacti_sizeof($ids)) {
-		$placeholders = implode(',', array_fill(0, cacti_sizeof($ids), '?'));
-		$names        = db_fetch_assoc_prepared("SELECT id, name FROM credentials WHERE id IN ($placeholders) ORDER BY name", $ids);
-
-		foreach ($names as $row) {
-			$items .= '<li>' . html_escape($row['name']) . '</li>';
-		}
-	}
-
-	if ($drp_action == '1') {
-		$title = __('Delete the following credential(s)?');
-	} elseif ($drp_action == '2') {
-		$title = __('Enable the following credential(s)?');
-	} else {
-		$title = __('Disable the following credential(s)?');
-	}
-
-	print "<tr>
-		<td class='textArea'>
-			<p>$title</p>
-			<ul>$items</ul>
-		</td>
-	</tr>";
-
-	$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget' value='" . __esc('Cancel') . "' onClick='cactiReturnTo()'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "'>";
-
-	print "<tr>
-		<td class='saveRow' colspan='2'>
-			<input type='hidden' name='action' value='actions'>
-			<input type='hidden' name='selected_items' value='" . html_escape_attr(serialize($ids)) . "'>
-			<input type='hidden' name='drp_action' value='" . html_escape_attr($drp_action) . "'>
-			$save_html
-		</td>
-	</tr>";
-
-	html_end_box();
-
-	form_end();
-
-	bottom_footer();
+	form_continue_confirmation($form_data);
 }
 
 /**
@@ -787,7 +776,13 @@ function credentials_edit(): void {
 				// never echo a stored secret back to the browser
 				$field['value'] = '';
 
-				if (credentials_secret_is_set($props, $fname)) {
+				if ($field['method'] == 'textbox_password' && credentials_secret_is_set($props, $fname)) {
+					/* core notes the stored value and offers its clear checkbox; the
+					 * placeholder only tells it a value exists and is never printed */
+					$field['secret']  = true;
+					$field['value']   = 'stored';
+					$field['form_id'] = (int) $row['id'];
+				} elseif (credentials_secret_is_set($props, $fname)) {
 					$field['description'] .= '<br><br><strong>' . __('A value is currently stored (encrypted).') . '</strong> ' . __('Leave this blank to keep it, or enter a new value to replace it.');
 				} else {
 					$field['description'] .= '<br><br><em>' . __('No value stored yet.') . '</em>';
