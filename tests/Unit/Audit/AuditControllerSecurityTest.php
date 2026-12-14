@@ -1,0 +1,159 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Static checks that audit.php, lib/audit.php and include/js/audit.js keep the
+ * guards that make the Audit Log controller and its admin actions safe
+ * (POST-only mutation, CSRF checks, Audit Log Admin authorization and
+ * request-operation verification), and that core calls the Audit Log
+ * directly where the plugin used to hook in.
+ */
+
+$root       = dirname(__DIR__, 3);
+$controller = file_get_contents($root . '/audit.php');
+$functions  = file_get_contents($root . '/lib/audit.php');
+$javascript = file_get_contents($root . '/include/js/audit.js');
+
+test('audit.php keeps the controller security guards', function () use ($controller) {
+	foreach ([
+		"\$_SERVER['REQUEST_METHOD'] !== 'POST'",
+		'audit_user_is_admin()',
+		'csrf_check(false)',
+		'html_escape($data',
+		"__('Outcome Reason:')",
+		"header('Content-Type: text/csv; charset=UTF-8')",
+		'fputcsv(',
+		"case 'syslog_test':",
+		"case 'syslog_retry':",
+		'audit_syslog_test_delivery()',
+		'audit_syslog_retry_dead_letters()',
+		'if (!is_array($data) || cacti_sizeof($data) === 0)',
+		"if (db_table_exists('audit_syslog_delivery'))",
+		'cacti_sizeof($syslog) > 0',
+	] as $guard) {
+		expect($controller)->toContain($guard);
+	}
+
+	// Purge, the Syslog test and the dead-letter retry each check the admin realm and the CSRF token
+	expect(substr_count($controller, 'audit_user_is_admin()'))->toBeGreaterThanOrEqual(4)
+		->and(substr_count($controller, 'csrf_check(false)'))->toBeGreaterThanOrEqual(3);
+});
+
+test('audit.php is a core page that loads its script from include/js', function () use ($controller) {
+	expect($controller)->toContain("require('./include/auth.php');")
+		->toContain("get_md5_include_js('include/js/audit.js')")
+		->not->toContain('plugins/audit')
+		->not->toContain("chdir('../../')");
+});
+
+test('Audit Log Admin is core realm 32', function () use ($functions) {
+	expect($functions)->toContain("function audit_user_is_admin(): bool {\n\treturn is_realm_allowed(32);\n}")
+		->not->toContain('api_plugin_user_realm_auth(')
+		->not->toContain("'audit_purge.php'");
+});
+
+test('lib/audit.php keeps operation verification and authentication auditing', function () use ($functions) {
+	foreach ([
+		'audit_operation_verifier_for_request',
+		"'user_realm_permissions'",
+		"'realm_permissions_verified'",
+		"register_shutdown_function('audit_finalize_request', \$audit_id, \$started_at, \$verifier)",
+		'function audit_poll_user_log',
+		'function audit_detect_failed_login_volume',
+		'function audit_access_denied',
+		'function audit_logout_post_session_destroy',
+		"'cacti.auth.authorization.denied'",
+		"'authentication.logout.completed'",
+		"'audit.configuration.denied'",
+		"'audit.syslog.configuration.denied'",
+		'audit_enforce_syslog_settings_request()',
+	] as $fragment) {
+		expect($functions)->toContain($fragment);
+	}
+});
+
+test('include/js/audit.js only changes state with POST requests', function () use ($javascript) {
+	expect($javascript)->not->toContain("loadPageNoHeader('audit.php?action=purge")
+		->toContain("loadPageUsingPost('audit.php?action=purge")
+		->toContain("loadPageUsingPost('audit.php?action=syslog_test")
+		->toContain("loadPageUsingPost('audit.php?action=syslog_retry");
+});
+
+test('a non-admin save of the Audit settings tab is refused even when it posts no Audit fields', function () use ($functions) {
+	$start = strpos($functions, 'function audit_enforce_syslog_settings_request(');
+	$body  = substr($functions, $start, strpos($functions, "\n}\n", $start) - $start);
+
+	// settings.php resets every unposted checkbox of the tab, so the admin check comes first
+	expect(strpos($body, 'if (!audit_user_is_admin()) {'))->toBeLessThan(strpos($body, 'if (!$has_syslog_fields && !$has_auth_fields) {'));
+});
+
+test('core calls the Audit Log where the plugin hooked in', function () use ($root) {
+	$sites = [
+		'include/global.php'    => ["audit_capture_request();\n\napi_plugin_hook('config_insert');"],
+		'logout.php'            => ["audit_logout_pre_session_destroy();\n\n\tapi_plugin_hook('logout_pre_session_destroy');", "audit_logout_post_session_destroy();\n\n\tapi_plugin_hook('logout_post_session_destroy');"],
+		'include/auth.php'      => ["audit_access_denied();\n\n\t\t\tif (api_plugin_hook_function('custom_denied'"],
+		'permission_denied.php' => ["audit_access_denied();\n"],
+	];
+
+	foreach ($sites as $file => $calls) {
+		$source = file_get_contents($root . '/' . $file);
+
+		foreach ($calls as $call) {
+			expect($source)->toContain($call);
+		}
+	}
+
+	// Once per poller run, on the main and on every remote data collector
+	expect(substr_count(file_get_contents($root . '/poller.php'), "\tpoller_maintenance();\n\t"))->toBe(2)
+		->and(substr_count(file_get_contents($root . '/poller.php'), "\taudit_poller_bottom();\n\tapi_plugin_hook('poller_bottom');"))->toBe(2);
+});
+
+test('no core file registers the Audit plugin hooks or realms', function () use ($root) {
+	foreach (['lib/audit.php', 'lib/audit_database.php', 'lib/audit_syslog.php', 'audit.php', 'install/upgrades/1_3_0.php'] as $file) {
+		$source = file_get_contents($root . '/' . $file);
+
+		expect($source)->not->toContain('api_plugin_register_hook(')
+			->not->toContain('api_plugin_register_realm(')
+			->not->toContain('function plugin_audit_')
+			->not->toMatch("/,\\s*'audit'\\)/");
+	}
+
+	expect(file_get_contents($root . '/include/plugins.php'))->toMatch("/\\\$plugins_integrated = \\[[^\\]]*'audit'\\];/");
+});
+
+test('the Audit Log page has a core menu entry, breadcrumb, realm and role', function () use ($root) {
+	// The unit bootstrap does not load the arrays at global scope
+	$arrays = (function () {
+		include CACTI_PATH_INCLUDE . '/global_arrays.php';
+
+		return compact('menu', 'navigation', 'user_auth_realms', 'user_auth_realm_filenames', 'user_auth_roles', 'audit_retentions');
+	})();
+
+	expect($arrays['menu'][__('Utilities')]['audit.php'] ?? null)->toBe(__('Audit Log'))
+		->and($arrays['navigation']['audit.php:']['url'] ?? null)->toBe('audit.php')
+		->and($arrays['user_auth_realms'][31] ?? null)->toBe(__('Audit Log User'))
+		->and($arrays['user_auth_realms'][32] ?? null)->toBe(__('Audit Log Admin'))
+		->and($arrays['user_auth_realms'])->not->toHaveKey(30)
+		->and($arrays['user_auth_realm_filenames']['audit.php'] ?? null)->toBe(31)
+		->and($arrays['user_auth_roles'][__('System Administration')])->toContain(31)
+		->and($arrays['user_auth_roles'][__('System Administration')])->toContain(32)
+		->and($arrays['audit_retentions'])->toHaveKey(90);
+
+	$settings = file_get_contents($root . '/include/global_settings.php');
+
+	expect($settings)->toContain("\t'audit'          => __('Audit')\n")
+		->toContain("\$settings['audit'] = [\n")
+		->toContain("'array'         => \$audit_retentions")
+		->toContain("'default'       => CACTI_PATH_LOG . '/audit.log',");
+});

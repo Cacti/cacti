@@ -1,0 +1,124 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Behaviour that changed when the Audit plugin moved into core:
+ * audit_capture_request() now runs for every request and CLI process, and
+ * Cacti 1.3.0 keys user_log on an id while keeping the identity tuple and
+ * the Audit indexes as plain indexes.
+ */
+
+uses()->beforeEach(function () {
+	audit_test_reset_db_mocks();
+});
+
+beforeEach(function () {
+	$this->server = $_SERVER;
+});
+
+afterEach(function () {
+	$_SERVER = $this->server;
+});
+
+/**
+ * @return list<string>
+ */
+function audit_core_test_called(string $fn): array {
+	return array_column(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === $fn), 'sql');
+}
+
+test('a data collection process is never audited and costs no schema lookup', function (string $script) {
+	audit_test_set_config_option('audit_enabled', 'on');
+
+	unset($_SERVER['REQUEST_METHOD']);
+	$_SERVER['SCRIPT_NAME'] = $script;
+	$_SERVER['argv']        = [$script, '--poller=1'];
+
+	audit_capture_request();
+
+	expect($GLOBALS['__test_db_calls'])->toBe([]);
+})->with([
+	'poller'        => ['/var/www/html/cacti/poller.php'],
+	'cmd.php'       => ['/var/www/html/cacti/cmd.php'],
+	'script server' => ['/var/www/html/cacti/script_server.php'],
+	'input script'  => ['/var/www/html/cacti/scripts/ss_host_cpu.php'],
+	'background'    => ['/var/www/html/cacti/cli/poller_reindex_process.php'],
+]);
+
+test('a CLI script is not audited while the Audit Log is disabled', function () {
+	audit_test_set_config_option('audit_enabled', '');
+
+	unset($_SERVER['REQUEST_METHOD']);
+	$_SERVER['SCRIPT_NAME'] = '/var/www/html/cacti/cli/add_device.php';
+	$_SERVER['argv']        = ['/var/www/html/cacti/cli/add_device.php', '--description=x'];
+
+	audit_capture_request();
+
+	expect($GLOBALS['__test_db_calls'])->toBe([]);
+});
+
+test('a CLI script is audited with its secrets redacted while the Audit Log is enabled', function () {
+	audit_test_set_config_option('audit_enabled', 'on');
+
+	unset($_SERVER['REQUEST_METHOD']);
+	$_SERVER['SCRIPT_NAME'] = '/var/www/html/cacti/cli/add_device.php';
+	$_SERVER['argv']        = ['/var/www/html/cacti/cli/add_device.php', '--community=secret'];
+
+	audit_capture_request();
+
+	$inserts = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'INSERT INTO audit_log')));
+
+	expect($inserts)->toHaveCount(1)
+		->and($inserts[0]['params'][0])->toBe('add_device.php')
+		->and($inserts[0]['params'][2])->toBe('cli')
+		->and($inserts[0]['params'][7])->not->toContain('secret');
+});
+
+test('the user_log identity is found as the 1.3.0 index or the earlier primary key', function (array $rows, bool $supported) {
+	audit_test_mock_db('db_fetch_assoc_prepared', 'information_schema.STATISTICS', $rows);
+
+	expect(audit_user_log_identity_supported())->toBe($supported);
+})->with([
+	'1.3.0 index' => [[
+		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'username'],
+		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'user_id'],
+		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'time'],
+	], true],
+	'earlier primary key' => [[
+		['INDEX_NAME' => 'PRIMARY', 'COLUMN_NAME' => 'username'],
+		['INDEX_NAME' => 'PRIMARY', 'COLUMN_NAME' => 'user_id'],
+		['INDEX_NAME' => 'PRIMARY', 'COLUMN_NAME' => 'time'],
+	], true],
+	'id primary key only' => [[
+		['INDEX_NAME' => 'PRIMARY', 'COLUMN_NAME' => 'id'],
+	], false],
+	'reordered' => [[
+		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'time'],
+		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'username'],
+		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'user_id'],
+	], false],
+	'query failed' => [[], false],
+]);
+
+test('authentication auditing reads user_log through the core Audit indexes', function () {
+	audit_test_mock_db('db_index_exists', 'user_log|audit_time', true);
+
+	expect(audit_user_log_indexes_available())->toBeFalse();
+
+	audit_test_mock_db('db_index_exists', 'user_log|audit_result_time', true);
+
+	expect(audit_user_log_indexes_available())->toBeTrue()
+		->and(audit_user_log_indexes_available(1))->toBeFalse()
+		->and(implode(',', audit_core_test_called('db_index_exists')))->not->toContain('plugin_audit');
+});

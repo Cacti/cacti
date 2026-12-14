@@ -1,0 +1,173 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDTool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Runs the 1.3.0 adoption of the Audit plugin against an in-memory database
+ * for Upgrade130AuditTest.  Upgrades run as the installer, which keeps
+ * db_table_exists() from caching a table a scenario renames; IN_CACTI_INSTALL
+ * cannot be undefined, so it is defined in this process and not in the suite.
+ *
+ * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|settings|realms
+ */
+
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+define('IN_CACTI_INSTALL', true);
+
+$root = dirname(__DIR__, 3);
+require $root . '/tests/bootstrap-unit.php';
+require_once $root . '/tests/Helpers/FakeMySQLPDO.php';
+require_once CACTI_PATH_BASE . '/install/functions.php';
+require_once CACTI_PATH_BASE . '/install/upgrades/1_3_0.php';
+
+/**
+ * Translates the MySQL statements of the table rename that FakeMySQLPDO
+ * leaves alone.
+ */
+class Upgrade130AuditPDO extends FakeMySQLPDO {
+	public function prepare(string $query, array $options = []): PDOStatement|false {
+		return parent::prepare($this->rename($query), $options);
+	}
+
+	public function query(string $statement, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false {
+		return $fetchMode === null
+			? parent::query($this->rename($statement))
+			: parent::query($this->rename($statement), $fetchMode, ...$fetchModeArgs);
+	}
+
+	private function rename(string $sql): string {
+		if (preg_match('/^RENAME TABLE `(\w+)` TO `(\w+)`$/', trim($sql), $matches)) {
+			return 'ALTER TABLE `' . $matches[1] . '` RENAME TO `' . $matches[2] . '`';
+		}
+
+		if (preg_match('/^SET FOREIGN_KEY_CHECKS = (\d)$/', trim($sql), $matches)) {
+			return 'PRAGMA foreign_keys = ' . $matches[1];
+		}
+
+		return $sql;
+	}
+}
+
+/**
+ * @return list<string>
+ */
+function audit_probe_tables(PDO $conn): array {
+	return $conn->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%audit%' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
+}
+
+$conn = new Upgrade130AuditPDO();
+// db_install_execute() reads its log settings
+$conn->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
+
+$GLOBALS['database_sessions']["$database_hostname:$database_port:$database_default"] = $conn;
+
+$scenario = $argv[1] ?? 'rename';
+$verdict  = [];
+
+ob_start();
+
+switch ($scenario) {
+	case 'rename':
+		$conn->exec('CREATE TABLE plugin_audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec("INSERT INTO plugin_audit_log VALUES (1, 'host.php'), (2, 'tree.php')");
+		$conn->exec('CREATE TABLE plugin_audit_user_log_state (source_username TEXT, audit_id INTEGER)');
+
+		upgrade_audit_rename_tables_1_3_0();
+
+		// A second run finds nothing left to rename
+		upgrade_audit_rename_tables_1_3_0();
+
+		$verdict['tables'] = audit_probe_tables($conn);
+		$verdict['pages']  = $conn->query('SELECT page FROM audit_log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
+		break;
+	case 'replace_empty':
+		$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec('CREATE TABLE plugin_audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec("INSERT INTO plugin_audit_log VALUES (1, 'host.php')");
+
+		upgrade_audit_rename_tables_1_3_0();
+
+		$verdict['tables'] = audit_probe_tables($conn);
+		$verdict['pages']  = $conn->query('SELECT page FROM audit_log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
+		break;
+	case 'keep_both':
+		$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec("INSERT INTO audit_log VALUES (1, 'graphs.php')");
+		$conn->exec('CREATE TABLE plugin_audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec("INSERT INTO plugin_audit_log VALUES (1, 'host.php')");
+
+		upgrade_audit_rename_tables_1_3_0();
+
+		$verdict['tables'] = audit_probe_tables($conn);
+		$verdict['pages']  = $conn->query('SELECT page FROM audit_log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+		$verdict['legacy'] = $conn->query('SELECT page FROM plugin_audit_log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
+		break;
+	case 'settings':
+		$conn->exec("INSERT INTO settings VALUES
+			('plugin_audit_enabled', 'on'),
+			('plugin_audit_retention', '30'),
+			('audit_retention', '365'),
+			('audit_user_log_indexes_owned', 'plugin_audit_time,plugin_audit_result_time'),
+			('audit_install_incomplete', 'on'),
+			('audit_syslog_port', '514'),
+			('pluginXauditXother', 'kept')");
+
+		upgrade_audit_settings_1_3_0();
+		upgrade_audit_settings_1_3_0();
+
+		$verdict['settings'] = $conn->query("SELECT name, value FROM settings WHERE name != 'install_updated' ORDER BY name")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+		break;
+	case 'realms':
+		$conn->exec('CREATE TABLE plugin_realms (id INTEGER PRIMARY KEY, plugin TEXT, file TEXT, display TEXT)');
+		$conn->exec('CREATE TABLE user_auth_realm (realm_id INTEGER, user_id INTEGER, PRIMARY KEY (realm_id, user_id))');
+		$conn->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER, PRIMARY KEY (group_id, realm_id))');
+
+		// Audit Log User is plugin realm 105, Audit Log Admin 106, and another plugin's realm 107
+		$conn->exec("INSERT INTO plugin_realms VALUES
+			(5, 'audit', 'audit.php', 'Audit Log User'),
+			(6, 'audit', 'audit_manage.php', 'Audit Log Admin'),
+			(7, 'thold', 'thold.php', 'Thresholds')");
+		$conn->exec('INSERT INTO user_auth_realm VALUES (105, 3), (106, 4), (105, 4), (107, 5), (15, 6)');
+		$conn->exec('INSERT INTO user_auth_group_realm VALUES (2, 105), (2, 106), (3, 107)');
+		$conn->exec("INSERT INTO settings VALUES ('admin_user', '1')");
+
+		upgrade_audit_realms_1_3_0();
+		upgrade_audit_realms_1_3_0();
+
+		$verdict['users']  = $conn->query('SELECT realm_id || ":" || user_id FROM user_auth_realm WHERE realm_id IN (30, 31, 32) ORDER BY realm_id, user_id')->fetchAll(PDO::FETCH_COLUMN);
+		$verdict['groups'] = $conn->query('SELECT realm_id || ":" || group_id FROM user_auth_group_realm WHERE realm_id IN (30, 31, 32) ORDER BY realm_id, group_id')->fetchAll(PDO::FETCH_COLUMN);
+
+		break;
+}
+
+ob_end_clean();
+
+print json_encode($verdict);

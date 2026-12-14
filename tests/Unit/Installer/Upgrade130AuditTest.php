@@ -1,0 +1,121 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDTool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * The 1.3.0 upgrade adopts the Audit plugin's tables, settings and realms.
+ * The renames and grants run for real against an in-memory database in a
+ * child process, which runs as the installer without putting the rest of the
+ * suite into installer mode.
+ */
+
+require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
+
+function upgrade_audit_probe(string $scenario) : array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Installer/Upgrade130AuditProbe.php', [$scenario], true);
+}
+
+/**
+ * The column names of one CREATE TABLE statement, in order.
+ *
+ * @return list<string>
+ */
+function upgrade_audit_columns(string $sql, string $table) : array {
+	$start = strpos($sql, '`' . $table . '` (');
+	expect($start)->not->toBeFalse();
+
+	$body = substr($sql, $start, strpos($sql, ') ENGINE=', $start) - $start);
+
+	preg_match_all('/^\s*`(\w+)` /m', $body, $matches);
+
+	return $matches[1];
+}
+
+test('a plugin_ prefixed Audit table is renamed with its rows', function () {
+	$verdict = upgrade_audit_probe('rename');
+
+	expect($verdict['tables'])->toBe(['audit_log', 'audit_user_log_state'])
+		->and($verdict['pages'])->toBe(['host.php', 'tree.php']);
+});
+
+test('a prefixed Audit table replaces an empty table of the new name', function () {
+	$verdict = upgrade_audit_probe('replace_empty');
+
+	expect($verdict['tables'])->toBe(['audit_log'])
+		->and($verdict['pages'])->toBe(['host.php']);
+});
+
+test('when both Audit tables hold rows, neither is dropped', function () {
+	$verdict = upgrade_audit_probe('keep_both');
+
+	expect($verdict['tables'])->toBe(['audit_log', 'plugin_audit_log'])
+		->and($verdict['pages'])->toBe(['graphs.php'])
+		->and($verdict['legacy'])->toBe(['host.php']);
+});
+
+test('plugin_audit settings lose the prefix, an existing audit setting is kept, and plugin-only settings go', function () {
+	expect(upgrade_audit_probe('settings')['settings'])->toBe([
+		'audit_enabled'      => 'on',
+		'audit_retention'    => '365',
+		'audit_syslog_port'  => '514',
+		'pluginXauditXother' => 'kept',
+	]);
+});
+
+test('holders of the plugin realms and the primary administrator receive the core Audit realms', function () {
+	$verdict = upgrade_audit_probe('realms');
+
+	expect($verdict['users'])->toBe(['31:1', '31:3', '31:4', '32:1', '32:4'])
+		->and($verdict['groups'])->toBe(['31:2', '32:2']);
+});
+
+test('the Audit adoption runs during the 1.3.0 upgrade', function () {
+	$source = file_get_contents(CACTI_PATH_BASE . '/install/upgrades/1_3_0.php');
+
+	$start = strpos($source, 'function upgrade_to_1_3_0(');
+	$body  = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	// After user_log is rebuilt with its id key, so the Audit indexes land on the new table
+	expect($body)->toContain("\tupgrade_audit_1_3_0();\n")
+		->and(strpos($body, 'upgrade_audit_1_3_0();'))->toBeGreaterThan(strpos($body, 'upgrade_rrdcheck_user_log_keys();'));
+});
+
+test('a fresh install and an upgrade create the same Audit tables', function () {
+	$fresh   = file_get_contents(CACTI_PATH_BASE . '/cacti.sql');
+	$upgrade = file_get_contents(CACTI_PATH_BASE . '/install/upgrades/1_3_0.php');
+
+	foreach (['audit_log', 'audit_syslog_delivery', 'audit_user_log_state'] as $table) {
+		expect(upgrade_audit_columns($upgrade, $table))->toBe(upgrade_audit_columns($fresh, $table));
+	}
+
+	$user_log = substr($fresh, strpos($fresh, 'CREATE TABLE `user_log` ('));
+	$user_log = substr($user_log, 0, strpos($user_log, ') ENGINE='));
+
+	expect($user_log)->toContain('KEY `audit_time` (`time`,`username`,`user_id`)')
+		->toContain('KEY `audit_result_time` (`result`,`time`)')
+		->and($upgrade)->toContain("db_install_add_key('user_log', 'INDEX', 'audit_time', ['time', 'username', 'user_id']);")
+		->toContain("db_install_add_key('user_log', 'INDEX', 'audit_result_time', ['result', 'time']);");
+
+	expect($fresh)->toContain("INSERT INTO user_auth_realm VALUES (31,1);\n")
+		->toContain("INSERT INTO user_auth_realm VALUES (32,1);\n");
+});
