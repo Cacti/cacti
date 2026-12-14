@@ -741,7 +741,6 @@ function dsstats_error_handler($errno, $errmsg, $filename, $linenum, $vars = [])
 function dsstats_poller_output(&$rrd_update_array) {
 	global $config;
 
-	static $ds_types = array();
 	static $ds_multi = array();
 
 	/* suppress warnings */
@@ -769,16 +768,40 @@ function dsstats_poller_output(&$rrd_update_array) {
 			$overhead         = strlen($sql_cache_prefix) + strlen($sql_suffix);
 			$overhead_last    = strlen($sql_last_prefix) + strlen($sql_last_suffix);
 
-			/* determine the keyvalue pairs to decide on how to store data */
-			if (!cacti_sizeof($ds_types)) {
-				$ds_types = array_rekey(
-					db_fetch_assoc('SELECT DISTINCT data_source_name, data_source_type_id, rrd_step, rrd_maximum
-						FROM data_template_rrd AS dtr
-						INNER JOIN data_template_data AS dtd
-						ON dtd.local_data_id = dtr.local_data_id
-						WHERE dtd.local_data_id > 0'),
-					'data_source_name', array('data_source_type_id', 'rrd_step', 'rrd_maximum')
-				);
+			/**
+			 * Two Data Sources can use the same name with a different type, step or
+			 * maximum, so the properties and the last value belong to the pair of
+			 * Data Source and name.
+			 */
+			$ds_types = array();
+			$ds_lasts = array();
+
+			$local_data_ids = array_unique(array_map('intval', array_column($rrd_update_array, 'local_data_id')));
+
+			foreach (array_chunk($local_data_ids, 1000) as $chunk) {
+				$rows = db_fetch_assoc('SELECT SQL_NO_CACHE dtr.local_data_id, dtr.data_source_name,
+					dtr.data_source_type_id, dtd.rrd_step, dtr.rrd_maximum
+					FROM data_template_rrd AS dtr
+					INNER JOIN data_template_data AS dtd
+					ON dtd.local_data_id = dtr.local_data_id
+					WHERE dtr.local_data_id IN (' . implode(', ', $chunk) . ')');
+
+				if (cacti_sizeof($rows)) {
+					foreach ($rows as $row) {
+						$ds_types[$row['local_data_id']][$row['data_source_name']] = $row;
+					}
+				}
+
+				/* not joined by name, as the two name columns can have different collations */
+				$rows = db_fetch_assoc('SELECT SQL_NO_CACHE local_data_id, rrd_name, `value`
+					FROM data_source_stats_hourly_last
+					WHERE local_data_id IN (' . implode(', ', $chunk) . ')');
+
+				if (cacti_sizeof($rows)) {
+					foreach ($rows as $row) {
+						$ds_lasts[$row['local_data_id']][strtolower($row['rrd_name'])] = $row['value'];
+					}
+				}
 			}
 
 			/* make the association between the multi-part name value pairs and the RRDfile internal
@@ -829,33 +852,37 @@ function dsstats_poller_output(&$rrd_update_array) {
 									'Please check your script or data input method for errors.');
 							}
 
-							$lastval = '';
+							$currentval = 'NULL';
+							$lastval    = '';
 
-							if (!isset($ds_types[$result['rrd_name']]['data_source_type_id'])) {
-								$polling_interval = db_fetch_cell_prepared('SELECT rrd_step
-									FROM data_template_data
-									WHERE local_data_id = ?',
-									array($data_source['local_data_id']));
+							if (!isset($ds_types[$data_source['local_data_id']][$ds])) {
+								/* not found by the exact name, so let the database compare it */
+								$row = db_fetch_row_prepared('SELECT dtr.data_source_type_id, dtd.rrd_step, dtr.rrd_maximum
+									FROM data_template_rrd AS dtr
+									INNER JOIN data_template_data AS dtd
+									ON dtd.local_data_id = dtr.local_data_id
+									WHERE dtr.local_data_id = ?
+									AND dtr.data_source_name = ?
+									LIMIT 1',
+									array($data_source['local_data_id'], $ds));
 
-								$ds_type = db_fetch_cell_prepared('SELECT data_source_type_id
-									FROM data_template_rrd
-									WHERE local_data_id = ?',
-									array($data_source['local_data_id']));
-							} else {
-								$polling_interval = $ds_types[$result['rrd_name']]['rrd_step'];
-								$ds_type          = $ds_types[$result['rrd_name']]['data_source_type_id'];
+								if (!cacti_sizeof($row)) {
+									$row = array('data_source_type_id' => '', 'rrd_step' => 0, 'rrd_maximum' => 'U');
+								}
+
+								$ds_types[$data_source['local_data_id']][$ds] = $row;
 							}
+
+							$ds_key = strtolower($ds);
+
+							$polling_interval = $ds_types[$data_source['local_data_id']][$ds]['rrd_step'];
+							$ds_type          = $ds_types[$data_source['local_data_id']][$ds]['data_source_type_id'];
+							$max_value        = $ds_types[$data_source['local_data_id']][$ds]['rrd_maximum'];
+							$ds_last          = isset($ds_lasts[$data_source['local_data_id']][$ds_key]) ? $ds_lasts[$data_source['local_data_id']][$ds_key] : '';
 
 							switch ($ds_type) {
 							case 2:	// COUNTER
 							case 6:	// DCOUNTER
-								/* get the last values from the database for COUNTER and DERIVE data sources */
-								$ds_last = db_fetch_cell_prepared('SELECT SQL_NO_CACHE `value`
-									FROM data_source_stats_hourly_last
-									WHERE local_data_id = ?
-									AND rrd_name = ?',
-									array($result['local_data_id'], $result['rrd_name']));
-
 								if ($ds_last == '' || $ds_last == 'NULL') {
 									$currentval = 'NULL';
 								} elseif ($result['output'] == 'NULL') {
@@ -864,8 +891,6 @@ function dsstats_poller_output(&$rrd_update_array) {
 									/* everything is normal */
 									$currentval = $result['output'] - $ds_last;
 								} else {
-									$max_value = $ds_types[$result['rrd_name']]['rrd_maximum'];
-
 									/**
 									 * Possible overflow, see if its 32bit or 64bit.  A counter
 									 * wraps at 2^n, so the delta is 2^n - last + current.  2^64
@@ -885,6 +910,11 @@ function dsstats_poller_output(&$rrd_update_array) {
 									}
 								}
 
+								/* a Data Source without a step has no rate */
+								if ($polling_interval <= 0) {
+									$currentval = 'NULL';
+								}
+
 								if ($currentval != 'NULL') {
 									$currentval = $currentval / $polling_interval;
 
@@ -895,22 +925,19 @@ function dsstats_poller_output(&$rrd_update_array) {
 
 								$lastval = $result['output'];
 
-								if ($ds_type == 6) {
+								if ($ds_type == 6 && $lastval != 'NULL') {
 									$lastval = round($lastval, 0);
 								}
+
+								/* the next sample in this batch starts from this one */
+								$ds_lasts[$result['local_data_id']][$ds_key] = ($lastval == 'NULL' ? '' : $lastval);
 
 								break;
 							case 3:	// DERIVE
 							case 7:	// DDERIVE
-								// get the last values from the database for COUNTER and DERIVE data sources
-								$ds_last = db_fetch_cell_prepared('SELECT SQL_NO_CACHE `value`
-									FROM data_source_stats_hourly_last
-									WHERE local_data_id = ?
-									AND rrd_name = ?', [$result['local_data_id'], $result['rrd_name']]);
-
 								if ($ds_last == '') {
 									$currentval = 'NULL';
-								} elseif ($result['output'] != 'NULL') {
+								} elseif ($result['output'] != 'NULL' && $polling_interval > 0) {
 									$currentval = ($result['output'] - $ds_last) / $polling_interval;
 
 									if ($ds_type == 7) {
@@ -922,9 +949,12 @@ function dsstats_poller_output(&$rrd_update_array) {
 
 								$lastval = $result['output'];
 
-								if ($ds_type == 7) {
+								if ($ds_type == 7 && $lastval != 'NULL') {
 									$lastval = round($lastval, 0);
 								}
+
+								/* the next sample in this batch starts from this one */
+								$ds_lasts[$result['local_data_id']][$ds_key] = ($lastval == 'NULL' ? '' : $lastval);
 
 								break;
 							case 4:	// ABSOLUTE
@@ -952,7 +982,7 @@ function dsstats_poller_output(&$rrd_update_array) {
 
 								break;
 							default:
-								cacti_log("WARNING: Unknown RRDtool Data Type '" . $ds_types[$result['rrd_name']]['data_source_type_id'] . "', For '" . $result['rrd_name'] . "'", false, 'DSSTATS');
+								cacti_log("WARNING: Unknown RRDtool Data Type '" . $ds_type . "', For '" . $result['rrd_name'] . "'", false, 'DSSTATS');
 
 								break;
 							}

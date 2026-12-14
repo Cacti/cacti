@@ -16,6 +16,14 @@
 
 namespace DsstatsCounterWrapTest;
 
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/dsstats.php', 'dsstats_format_sql_numeric', __NAMESPACE__);
+
+function db_qstr($value) {
+	return "'" . addslashes($value) . "'";
+}
+
 function read_config_option($name, $force = false) {
 	return ($name == 'dsstats_enable' ? 'on' : 300);
 }
@@ -32,19 +40,35 @@ function dsstats_error_handler($errno, $errmsg, $filename, $linenum, $vars = arr
 }
 
 function db_fetch_assoc($sql) {
-	if (strpos($sql, 'data_source_type_id') !== false) {
-		return array(
-			array('data_source_name' => 'ctr32', 'data_source_type_id' => 2, 'rrd_step' => 100, 'rrd_maximum' => 'U'),
-			array('data_source_name' => 'ctr64', 'data_source_type_id' => 2, 'rrd_step' => 1, 'rrd_maximum' => 'U'),
-			array('data_source_name' => 'gauge', 'data_source_type_id' => 1, 'rrd_step' => 300, 'rrd_maximum' => 'U'),
-		);
+	$lasts = strpos($sql, 'data_source_stats_hourly_last') !== false;
+
+	if (strpos($sql, 'data_source_type_id') === false && !$lasts) {
+		return array();
 	}
 
-	return array();
-}
+	$rows = array();
 
-function db_fetch_cell_prepared($sql, $params = array()) {
-	return $GLOBALS['dsstats_wrap_last'][$params[1]];
+	preg_match('/IN \(([0-9, ]+)\)/', $sql, $ids);
+
+	foreach (array_map('intval', explode(',', $ids[1])) as $local_data_id) {
+		foreach (array('ctr32' => array(2, 100), 'ctr64' => array(2, 1), 'gauge' => array(1, 300)) as $name => $properties) {
+			if ($lasts) {
+				$rows[] = array('local_data_id' => $local_data_id, 'rrd_name' => $name, 'value' => $GLOBALS['dsstats_wrap_last'][$name] ?? null);
+
+				continue;
+			}
+
+			$rows[] = array(
+				'local_data_id'       => $local_data_id,
+				'data_source_name'    => $name,
+				'data_source_type_id' => $properties[0],
+				'rrd_step'            => $properties[1],
+				'rrd_maximum'         => 'U',
+			);
+		}
+	}
+
+	return $rows;
 }
 
 function db_execute($sql) {
