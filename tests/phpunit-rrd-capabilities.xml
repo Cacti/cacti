@@ -18,6 +18,7 @@
             <file>Unit/Ui/PostActionLinksTest.php</file>
             <file>Unit/Core/PushOutHostChangeLogTest.php</file>
             <file>Unit/Scripts/DeviceStatsUptimeTest.php</file>
+            <file>Unit/Scripts/ScriptCliEntryOrderTest.php</file>
             <file>Unit/Ui/Utility/TimespanCustomDatesTest.php</file>
             <file>Unit/Core/DateTimeFormatTest.php</file>
             <file>Unit/Core/AutomationSnmpCredentialsTest.php</file>
