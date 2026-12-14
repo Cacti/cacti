@@ -72,10 +72,16 @@ final class DatePoint extends DateTimeImmutable {
 		$this->__unserialize((array) $now);
 
 		// That copy goes through the local time, which names two instants in
-		// the hour a daylight-saving change repeats, and PHP takes the first.
-		// For the second, keep the instant and report the zone as its offset.
+		// the hour a daylight-saving change repeats, and which one PHP takes
+		// depends on the zone. A string naming the zone gets the summer-time
+		// one; if that is still wrong, keep the instant with the offset as
+		// the zone, which no longer follows daylight-saving rules.
 		if ($this != $now) {
-			parent::__construct($now->format('Y-m-d H:i:s.uP'));
+			parent::__construct($now->format('Y-m-d H:i:s.u e'));
+
+			if ($this != $now) {
+				parent::__construct($now->format('Y-m-d H:i:s.uP'));
+			}
 		}
 	}
 

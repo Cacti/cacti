@@ -103,6 +103,19 @@ describe('DatePoint construction', function () {
 			->and((new DatePoint('+1 minute'))->getTimestamp())->toBe(1_793_514_660);
 	});
 
+	it('keeps the instant and the named zone for both occurrences of a repeated hour in Paris', function () {
+		$zone = new DateTimeZone('Europe/Paris');
+
+		// 02:30 CEST and 02:30 CET on 2026-10-25.
+		foreach ([1_792_888_200 => '02:30 CEST', 1_792_891_800 => '02:30 CET'] as $timestamp => $local) {
+			$this->mockTime((new DateTimeImmutable('@' . $timestamp))->setTimezone($zone));
+			$point = new DatePoint();
+
+			expect($point->getTimestamp())->toBe($timestamp)
+				->and($point->format('H:i T e'))->toBe($local . ' Europe/Paris');
+		}
+	});
+
 	it('advances with the mocked clock', function () {
 		$clock = $this->mockTime('2026-01-01 00:00:00');
 
