@@ -74,7 +74,7 @@ $pdo->exec('CREATE TABLE automation_devices (hostname TEXT)');
 $pdo->exec("INSERT INTO automation_devices VALUES ('vrlchost01'), ('10.0.0.10'), ('alpha'), ('10.0.0.2'), ('mid')");
 
 foreach (['ASC', 'DESC'] as $direction) {
-	$result['sort'][$direction] = $pdo->query('SELECT hostname FROM automation_devices ORDER BY ' . cacti_build_sort_fragment('hostname', $direction))->fetchAll(PDO::FETCH_COLUMN);
+	$result['sort'][$direction] = $pdo->query('SELECT hostname FROM automation_devices ORDER BY ' . cacti_build_sort_fragment('hostname', $direction))->fetchAll(PDO::FETCH_COLUMN); // NOSONAR: the ORDER BY fragment is built from the fixed column and direction above, not input
 }
 
 $result['sort']['column'] = cacti_build_sort_fragment('h.description', 'desc');

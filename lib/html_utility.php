@@ -1526,8 +1526,9 @@ function validate_is_regex($regex) {
 
 	restore_error_handler();
 
-	/* a delimiter no search can contain, so a quote or slash is part of the pattern */
-	if (@preg_match("\x01" . $regex . "\x01", '') !== false) {
+	/* a delimiter no search can contain, so a quote or slash is part of the pattern; compiling the
+	 * submitted pattern against an empty subject is how this validator checks it */
+	if (@preg_match("\x01" . $regex . "\x01", '') !== false) { // NOSONAR: validates the length-limited pattern, matches nothing
 		if (!defined('IN_CACTI_INSTALL')) {
 			set_error_handler('CactiErrorHandler');
 		}
