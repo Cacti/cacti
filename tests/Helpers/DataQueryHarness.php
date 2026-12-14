@@ -300,6 +300,10 @@ function automation_execute_data_query($host_id, $snmp_query_id) {
 	}
 }
 
+// Aggregate automation has its own probes; a reindex here only needs the call to resolve.
+function automation_reconcile_device_aggregates($host_id) {
+}
+
 function api_device_purge_from_remote($device_id, $poller_id = 0) {
 	$GLOBALS['dq_purges'][] = $device_id;
 }

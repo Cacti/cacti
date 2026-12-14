@@ -406,6 +406,14 @@ class spikekill {
 			$bakfile       = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.backup.' . $this->seed . '.rrd';
 		}
 
+		// The dump goes to the same folder first, and its failure would be blamed on the RRDtool path.
+		if ($this->backup && !$this->dryrun && (!is_dir($this->tempdir) || !is_writable($this->tempdir))) {
+			$this->set_error(__esc("FATAL: RRDfile Backup of '%s' to '%s' FAILED!", $this->rrdfile, $bakfile));
+			$this->set_error(__esc("FATAL: File '%s' is not writable by '%s'.", $this->tempdir, get_execution_user()));
+
+			return false;
+		}
+
 		if (!empty($this->out_start) && !$this->dryrun) {
 			$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') . __('NOTE: Removing Outliers in Range and Replacing with Last') . ($this->html ? "</p>\n" : "\n");
 		}
@@ -473,6 +481,11 @@ class spikekill {
 			if (copy($this->rrdfile, $bakfile)) {
 				$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') . __esc("NOTE: RRDfile '%s' backed up to '%s'", $this->rrdfile, $bakfile) . ($this->html ? "</p>\n" : "\n");
 			} else {
+				// Only a partial copy is disposable. A requested backup must survive cleanup.
+				if (file_exists($bakfile)) {
+					unlink($bakfile);
+				}
+
 				$this->set_error(__esc("FATAL: RRDfile Backup of '%s' to '%s' FAILED!", $this->rrdfile, $bakfile));
 
 				return false;
@@ -755,7 +768,7 @@ class spikekill {
 			if ($continue) {
 				if ($new_output != '') {
 					if ($this->writeXMLFile($new_output, $xmlfile)) {
-						if ($this->backupRRDFile($this->rrdfile)) {
+						if ($this->backup || $this->backupRRDFile($this->rrdfile)) {
 							if ($this->createRRDFileFromXML($xmlfile, $this->rrdfile)) {
 								$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') .
 									__esc('NOTE: Time:%s, Spikes Found and Remediated.  Total Spikes %s', $total, $this->total_kills) . ($this->html ? "</p>\n" : "\n");
@@ -788,8 +801,9 @@ class spikekill {
 			unlink($xmlfile);
 		}
 
-		if (file_exists($bakfile)) {
-			unlink($bakfile);
+		// The normal output is not shown after an error, so name the copy that can replace the file.
+		if ($this->backup && $this->is_error_set() && file_exists($bakfile)) {
+			$this->set_error(__esc("NOTE: RRDfile '%s' backed up to '%s'", $this->rrdfile, $bakfile));
 		}
 
 		return !$this->is_error_set();

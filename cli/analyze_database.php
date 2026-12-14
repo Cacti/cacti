@@ -26,56 +26,15 @@
 require(__DIR__ . '/../include/cli_check.php');
 
 // process calling arguments
-$parms = $_SERVER['argv'];
-array_shift($parms);
+require_once(CACTI_PATH_LIBRARY . '/cli_flags.php');
 
 global $debug, $database_default;
 
-$debug = false;
-$local = false;
-$form  = '';
 $start = time();
-
-if (cacti_sizeof($parms)) {
-	foreach ($parms as $parameter) {
-		if (str_contains($parameter, '=')) {
-			[$arg, $value] = explode('=', $parameter, 2);
-		} else {
-			$arg   = $parameter;
-			$value = '';
-		}
-
-		switch ($arg) {
-			case '-d':
-			case '--debug':
-				$debug = true;
-
-				break;
-			case '--local':
-				$local = true;
-
-				break;
-			case '--version':
-			case '-V':
-			case '-v':
-				display_version();
-
-				exit(0);
-			case '--help':
-			case '-H':
-			case '-h':
-				display_help();
-
-				exit(0);
-
-			default:
-				print 'ERROR: Invalid Parameter ' . $parameter . PHP_EOL . PHP_EOL;
-				display_help();
-
-				exit(1);
-		}
-	}
-}
+$flags = cacti_cli_flags(array_slice($_SERVER['argv'], 1), ['--local'], display_help(...), display_version(...));
+$debug = isset($flags['--debug']);
+$local = isset($flags['--local']);
+$form  = '';
 
 print 'NOTE: Analyzing All Cacti Database Tables' . PHP_EOL;
 

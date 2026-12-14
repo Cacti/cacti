@@ -16,6 +16,9 @@ namespace Cacti\Auth {
 	function gfrv($key) {
 		return gnrv($key);
 	}
+	function isrv($key) {
+		return \Cacti\Test\SecretFieldSave\isrv($key);
+	}
 	function form_input_validate($value, $name, $regex, $allow_nulls, $error) {
 		return $value;
 	}
