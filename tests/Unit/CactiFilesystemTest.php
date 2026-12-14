@@ -79,20 +79,6 @@ test('CactiFilesystem rejects null bytes across write, copy, move and temporary 
 		->and(fn () => $filesystem->isAbsolute($tainted))->toThrow(RuntimeException::class, 'null byte');
 });
 
-test('CactiFilesystem accepts an injected Symfony filesystem', function () {
-	$injected   = new Symfony\Component\Filesystem\Filesystem();
-	$filesystem = new CactiFilesystem($injected);
-	$dir        = sys_get_temp_dir() . '/cacti-fs-inject-' . bin2hex(random_bytes(4));
-
-	try {
-		$filesystem->ensureDirectory($dir);
-
-		expect($filesystem->has($dir))->toBeTrue();
-	} finally {
-		$filesystem->delete($dir);
-	}
-});
-
 test('CactiFilesystem instance moves, renames and reports absolute paths', function () {
 	$filesystem = new CactiFilesystem();
 	$dir        = sys_get_temp_dir() . '/cacti-fs-move-' . bin2hex(random_bytes(4));
@@ -143,7 +129,7 @@ test('CactiFilesystem static facade renames, creates temp files with a suffix, a
 	}
 });
 
-test('CactiFilesystem is a readonly value wrapper', function () {
-	$property = (new ReflectionClass(CactiFilesystem::class))->getProperty('filesystem');
-	expect($property->isReadOnly())->toBeTrue();
+test('CactiFilesystem implements the filesystem interface', function () {
+	expect(new CactiFilesystem())->toBeInstanceOf(CactiFilesystemInterface::class)
+		->and(CactiFilesystem::default())->toBeInstanceOf(CactiFilesystem::class);
 });

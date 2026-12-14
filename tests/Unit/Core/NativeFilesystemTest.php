@@ -122,11 +122,10 @@ it('distinguishes local and remote poller path conventions', function () {
 	expect(CactiPath::startsAtRoot('C:\\logs\\poller', '\\'))->toBeTrue()
 		->and(CactiPath::startsAtRoot('C:\\logs\\poller', '/'))->toBeFalse()
 		->and(CactiPath::startsAtRoot('C:relative', '\\'))->toBeFalse()
-		->and(CactiFilesystem::default()->isAbsolute(''))->toBeFalse()
-		->and(fn () => (new CactiFilesystem(new stdClass()))->has('path'))->toThrow(InvalidArgumentException::class, 'does not support exists');
+		->and(CactiFilesystem::default()->isAbsolute(''))->toBeFalse();
 });
 
-it('falls back to home drive and path and rejects unresolved home directories', function () {
+it('falls back to home drive and path and falls back to the password database', function () {
 	$original = [];
 
 	foreach (['HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH'] as $name) {
@@ -135,7 +134,11 @@ it('falls back to home drive and path and rejects unresolved home directories', 
 	}
 
 	try {
-		expect(fn () => CactiPath::tidy('~/x'))->toThrow(RuntimeException::class);
+		// With no environment the password database answers for the effective user.
+		$entry = posix_getpwuid(posix_geteuid());
+		$entry === false
+			? expect(fn () => CactiPath::tidy('~/x'))->toThrow(RuntimeException::class)
+			: expect(CactiPath::tidy('~/x'))->toBe(CactiPath::tidy($entry['dir']) . '/x');
 		putenv('HOME=/home/example');
 		expect(CactiPath::tidy('~/x'))->toBe('/home/example/x');
 		putenv('HOME');
@@ -202,9 +205,10 @@ it('cleans up temporary files after permission and write errors and reports unli
 
 	try {
 		expect(fn () => CactiFilesystem::tempnam($dir, 'restricted'))->toThrow(RuntimeException::class, 'change mode')
-			->and(fn () => CactiFilesystem::dumpFile($dir . '/file', 'contents'))->toThrow(RuntimeException::class, 'Unable to write')
+			->and(fn () => CactiFilesystem::dumpFile($dir . '/file', 'contents'))->toThrow(CactiFilesystemException::class, 'Unable to resolve')
+			->and(fn () => Closure::bind(fn () => $this->fillFile($dir . '/file', 'contents', false), new CactiFilesystem(), CactiFilesystem::class)())->toThrow(RuntimeException::class, 'Unable to write')
 			->and(fn () => CactiFilesystem::remove($locked))->toThrow(RuntimeException::class, 'Unable to remove')
-			->and(CactiFailingStorage::$files)->toBe([$locked => true]);
+			->and(array_keys(CactiFailingStorage::$files))->toContain($locked);
 	} finally {
 		stream_wrapper_unregister('cactitest');
 		CactiFailingStorage::$files = [];

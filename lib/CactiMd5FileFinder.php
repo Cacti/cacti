@@ -36,6 +36,7 @@ final class CactiMd5FileFinder {
 		$finder = (new CactiFinder())
 			->regularFilesOnly()
 			->skipUnreadable()
+			->sortByName()
 			->withoutDirectories($excludedDirectories)
 			->under($basePath);
 

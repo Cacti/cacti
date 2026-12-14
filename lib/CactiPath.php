@@ -28,6 +28,14 @@ final class CactiPath {
 		$root = $match[0] ?? '';
 		$tail = substr($path, strlen($root));
 
+		/* A UNC path (//server/share) is a root of its own; the share cannot be climbed out of with '..'.
+		 * The device prefixes //?/ and //./ take the same form. A bare //server is the server root. */
+		if ($separator === '\\' && $root === '' && preg_match('~^//([^/]+)(?:/([^/]+))?(?:/|$)~', $tail, $unc)) {
+			$unc_root = '//' . $unc[1] . '/' . (isset($unc[2]) ? $unc[2] . '/' : '');
+
+			return [$unc_root, ltrim(substr($tail, strlen($unc[0])), '/')];
+		}
+
 		if (str_starts_with($tail, '/')) {
 			return [$root . '/', ltrim($tail, '/')];
 		}
@@ -51,11 +59,22 @@ final class CactiPath {
 		return str_ends_with($root, '://') ? '' : $root;
 	}
 
+	/**
+	 * The home directory of the current user, from the environment or else the password database.
+	 *
+	 * @throws RuntimeException when no usable home directory is known
+	 */
 	private static function home(): string {
 		$home = getenv('HOME') ?: getenv('USERPROFILE');
 
 		if (!$home && getenv('HOMEDRIVE') && getenv('HOMEPATH')) {
 			$home = getenv('HOMEDRIVE') . getenv('HOMEPATH');
+		}
+
+		// A service account often has no HOME; ask the password database about the effective user.
+		if (!$home && function_exists('posix_getpwuid') && function_exists('posix_geteuid')) {
+			$entry = posix_getpwuid(posix_geteuid());
+			$home  = is_array($entry) ? $entry['dir'] : '';
 		}
 
 		if (!$home || str_starts_with($home, '~')) {
@@ -65,13 +84,28 @@ final class CactiPath {
 		return self::tidy($home);
 	}
 
-	/** Resolve '~', '.' and '..' and use '/' between the parts. */
-	public static function tidy(string $path): string {
-		if (str_starts_with($path, '~')) {
+	/** Whether a path asks for the home directory: a bare '~' or '~' followed by a separator, never '~name'. */
+	private static function startsAtHome(string $path, string $separator): bool {
+		if ($path === '~' || str_starts_with($path, '~/')) {
+			return true;
+		}
+
+		return $separator === '\\' && str_starts_with($path, '~\\');
+	}
+
+	/**
+	 * Resolve '~', '.' and '..' and use '/' between the parts. Only '~' and '~/...' name the home
+	 * directory; '~name' is an ordinary file name, as in a shell that does not know the user.
+	 *
+	 * @param string $path      the path to tidy
+	 * @param string $separator the directory separator of the system the path belongs to
+	 */
+	public static function tidy(string $path, string $separator = DIRECTORY_SEPARATOR): string {
+		if (self::startsAtHome($path, $separator)) {
 			$path = self::home() . substr($path, 1);
 		}
 
-		[$root, $tail] = self::parts($path);
+		[$root, $tail] = self::parts($path, $separator);
 		$segments      = [];
 
 		foreach (explode('/', $tail) as $part) {
@@ -114,5 +148,59 @@ final class CactiPath {
 		}
 
 		return self::tidy($result);
+	}
+
+	/**
+	 * Whether a path lies at or below a base directory, judged by the text of the paths alone.
+	 *
+	 * A relative path is taken to start in the base, so '..' that climbs out of it fails. Paths
+	 * that name a stream wrapper (phar://, data://, php://) and paths with a null byte are never
+	 * within anything. Windows compares without regard to case. This does not look at the disk:
+	 * use CactiFilesystem::resolveWithin() when links must be taken into account.
+	 *
+	 * @param string $base      the directory the path must stay in
+	 * @param string $path      an absolute path, or one relative to the base
+	 * @param string $separator the directory separator of the system the paths belong to
+	 *
+	 * @return bool true when the path is the base or below it
+	 */
+	public static function isWithin(string $base, string $path, string $separator = DIRECTORY_SEPARATOR): bool {
+		if ($base === '' || $path === '' || str_contains($base . $path, "\0")
+			|| preg_match(self::SCHEME, $base) || preg_match(self::SCHEME, $path)) {
+			return false;
+		}
+
+		$base = self::tidy($base, $separator);
+
+		if (self::startsAtRoot($path, $separator)) {
+			$path = self::tidy($path, $separator);
+		} else {
+			$path = self::tidy(self::tidyJoin($base, self::forwardSlashes($path, $separator)), $separator);
+		}
+
+		// A base that still climbs out of its own start has no fixed place to compare with.
+		if ($base === '..' || str_starts_with($base, '../') || self::startsAtRoot($base, $separator) !== self::startsAtRoot($path, $separator)) {
+			return false;
+		}
+
+		if ($separator === '\\') {
+			$base = strtolower($base);
+			$path = strtolower($path);
+		}
+
+		if ($path === $base) {
+			return true;
+		}
+
+		// The current directory contains every relative path that does not climb out of it.
+		if ($base === '') {
+			return $path !== '..' && !str_starts_with($path, '../');
+		}
+
+		return str_starts_with($path, str_ends_with($base, '/') ? $base : $base . '/');
+	}
+
+	private static function tidyJoin(string $base, string $relative): string {
+		return $base === '' ? $relative : rtrim($base, '/') . '/' . $relative;
 	}
 }
