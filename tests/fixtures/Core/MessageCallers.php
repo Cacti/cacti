@@ -11,7 +11,7 @@ require $root . '/lib/functions.php';
 require $root . '/lib/html.php';
 require $root . '/lib/html_validate.php';
 require __DIR__ . '/MessagePluginHooks.php';
-$config = ['base_path' => $root, 'library_path' => $root . '/lib', 'is_web' => false, 'config_options_array' => ['storage_location' => 0]];
+$config = ['base_path' => $root, 'library_path' => $root . '/lib', 'is_web' => false, 'poller_id' => 1, 'config_options_array' => ['storage_location' => 0]];
 $no_http_headers = true;
 $messages = [1 => ['message' => 'Save Successful.', 'level' => MESSAGE_LEVEL_INFO]];
 $_SESSION = ['sess_user_id' => 1];
@@ -226,7 +226,8 @@ try {
 			query('UPDATE host SET poller_id = 2, disabled = ?, snmp_version = 0 WHERE id = 7', ['']);
 			$result = api_device_save(7, 0, $name, 'router.example.test', '', 0, '', '', 161, 500, '', 1, 3, 23, 500, 1, '', '', '', '', '', '', 5, 1, $poller);
 			check($result === 7, 'Collector failure must not reject the local save');
-			message('poller_down_7', 'FullSync', MESSAGE_LEVEL_WARN);
+			/* a device leaving a collector that is down is purged from it later, so that collector is named */
+			message($poller == 1 ? 'poller_down_2' : 'poller_down_7', 'FullSync', MESSAGE_LEVEL_WARN);
 			check(db_fetch_cell_prepared('SELECT description FROM host WHERE id = 7') === $name, 'Save altered the device name');
 		}
 		query('INSERT INTO host_template_snmp_query (host_template_id, snmp_query_id) VALUES (1, 1)');
