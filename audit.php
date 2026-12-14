@@ -307,30 +307,38 @@ function audit_render_value(mixed $value): string {
  * Deletes every audit_log row that has no pending/retry remote-Syslog
  * delivery and no dead_letter delivery, preserving rows whose delivery
  * hasn't yet completed (or that ended up dead-lettered, so an
- * administrator can still retry them) so they aren't lost before being
- * shipped, and records an audit event summarizing the purge. Invoked
+ * administrator can still retry them) and, while Remote Syslog is on,
+ * completed rows still waiting to be queued, so they aren't lost before
+ * being shipped, and records an audit event summarizing the purge. Invoked
  * from this file's dispatcher when the request's 'action' is 'purge'
  * (admin-only, POST + CSRF-protected).
  *
  * @return void
  */
 function audit_purge(): void {
-	$protected = db_fetch_cell("SELECT COUNT(*)
+	// An event still waiting to be queued for Syslog is kept as well
+	$awaiting_syslog = audit_syslog_enabled() ? 1 : 0;
+
+	$protected = db_fetch_cell_prepared("SELECT COUNT(*)
 		FROM audit_log
 		WHERE EXISTS (
 			SELECT 1
 			FROM audit_syslog_delivery
 			WHERE audit_syslog_delivery.audit_id = audit_log.id
 			AND audit_syslog_delivery.state IN ('pending', 'retry', 'sending', 'dead_letter')
-		)");
+		)
+		OR (? = 1 AND syslog_status = 'pending' AND request_status <> 'started')",
+		[$awaiting_syslog]);
 
-	db_execute("DELETE FROM audit_log
+	db_execute_prepared("DELETE FROM audit_log
 		WHERE NOT EXISTS (
 			SELECT 1
 			FROM audit_syslog_delivery
 			WHERE audit_syslog_delivery.audit_id = audit_log.id
 			AND audit_syslog_delivery.state IN ('pending', 'retry', 'sending', 'dead_letter')
-		)");
+		)
+		AND NOT (? = 1 AND syslog_status = 'pending' AND request_status <> 'started')",
+		[$awaiting_syslog]);
 	$purged = db_affected_rows();
 
 	audit_record_event('audit.log.purged', [

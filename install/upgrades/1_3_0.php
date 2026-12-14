@@ -1492,7 +1492,9 @@ function upgrade_audit_rename_tables_1_3_0() : void {
 		return;
 	}
 
-	if (in_array('audit_log', $legacy, true)) {
+	$family = in_array('audit_log', $legacy, true);
+
+	if ($family) {
 		if (db_table_exists('audit_log', false) && db_fetch_cell('SELECT COUNT(*) FROM `audit_log`') > 0) {
 			$names = array_map(fn ($table) => 'plugin_' . $table, $legacy);
 
@@ -1508,12 +1510,13 @@ function upgrade_audit_rename_tables_1_3_0() : void {
 		}
 	}
 
-	// Children first, so that an empty audit_log is no longer referenced when it is replaced
+	$renames = [];
+
 	foreach ($legacy as $table) {
 		$prefixed = 'plugin_' . $table;
 
 		if (db_table_exists($table, false)) {
-			if ($table !== 'audit_log' && !in_array('audit_log', $legacy, true) && db_fetch_cell('SELECT COUNT(*) FROM `' . $table . '`') > 0) {
+			if (!$family && db_fetch_cell('SELECT COUNT(*) FROM `' . $table . '`') > 0) {
 				cacti_log(sprintf('WARNING: Both %s and %s exist and hold rows.  %s is used and %s was left in place for review.', $prefixed, $table, $table, $prefixed), false, 'INSTALL');
 
 				continue;
@@ -1525,7 +1528,17 @@ function upgrade_audit_rename_tables_1_3_0() : void {
 			db_install_execute('SET FOREIGN_KEY_CHECKS = 1');
 		}
 
-		db_install_rename_table($prefixed, $table);
+		$renames[] = $table;
+	}
+
+	// Every table being replaced is gone before anything is renamed, and the
+	// event table goes first.  A retry after an interruption then finds either
+	// the whole prefixed family, or audit_log adopted and only prefixed
+	// children with nothing in their way, so an adopted queue is never cleared.
+	usort($renames, fn ($a, $b) => ($b === 'audit_log') <=> ($a === 'audit_log'));
+
+	foreach ($renames as $table) {
+		db_install_rename_table('plugin_' . $table, $table);
 	}
 }
 

@@ -88,6 +88,14 @@ test('adopting the prefixed event table clears queue rows that named events of t
 		->and($verdict['state'])->toBe(['admin']);
 });
 
+test('an upgrade interrupted between the Audit renames keeps the queue when it runs again', function () {
+	$verdict = upgrade_audit_probe('interrupted');
+
+	expect($verdict['first'])->toBe(['audit_log', 'plugin_audit_syslog_delivery'])
+		->and($verdict['tables'])->toBe(['audit_log', 'audit_syslog_delivery'])
+		->and((int) $verdict['delivery'])->toBe(1);
+});
+
 test('plugin_audit settings lose the prefix, an existing audit setting is kept, and plugin-only settings go', function () {
 	expect(upgrade_audit_probe('settings')['settings'])->toBe([
 		'audit_enabled'      => 'on',

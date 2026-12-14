@@ -28,7 +28,7 @@
  * db_table_exists() from caching a table a scenario renames; IN_CACTI_INSTALL
  * cannot be undefined, so it is defined in this process and not in the suite.
  *
- * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|settings|realms
+ * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|settings|realms
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -49,6 +49,9 @@ require_once CACTI_PATH_BASE . '/install/upgrades/1_3_0.php';
  * leaves alone.
  */
 class Upgrade130AuditPDO extends FakeMySQLPDO {
+	/** Renames to allow before the rest fail, as an interrupted upgrade would */
+	public static int $renames_allowed = PHP_INT_MAX;
+
 	public function prepare(string $query, array $options = []): PDOStatement|false {
 		return parent::prepare($this->rename($query), $options);
 	}
@@ -61,6 +64,10 @@ class Upgrade130AuditPDO extends FakeMySQLPDO {
 
 	private function rename(string $sql): string {
 		if (preg_match('/^RENAME TABLE `(\w+)` TO `(\w+)`$/', trim($sql), $matches)) {
+			if (self::$renames_allowed-- <= 0) {
+				throw new RuntimeException('The upgrade was interrupted');
+			}
+
 			return 'ALTER TABLE `' . $matches[1] . '` RENAME TO `' . $matches[2] . '`';
 		}
 
@@ -160,6 +167,29 @@ switch ($scenario) {
 		$verdict['tables']   = audit_probe_tables($conn);
 		$verdict['delivery'] = $conn->query('SELECT COUNT(*) FROM audit_syslog_delivery')->fetchColumn();
 		$verdict['state']    = $conn->query('SELECT source_username FROM audit_user_log_state')->fetchAll(PDO::FETCH_COLUMN);
+
+		break;
+	case 'interrupted':
+		$conn->exec('CREATE TABLE plugin_audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec("INSERT INTO plugin_audit_log VALUES (1, 'host.php')");
+		$conn->exec('CREATE TABLE plugin_audit_syslog_delivery (audit_id INTEGER, state TEXT)');
+		$conn->exec("INSERT INTO plugin_audit_syslog_delivery VALUES (1, 'pending')");
+
+		// The upgrade stops after its first rename and is then run again
+		Upgrade130AuditPDO::$renames_allowed = 1;
+
+		try {
+			upgrade_audit_rename_tables_1_3_0();
+		} catch (RuntimeException) {
+		}
+
+		$verdict['first'] = audit_probe_tables($conn);
+
+		Upgrade130AuditPDO::$renames_allowed = PHP_INT_MAX;
+		upgrade_audit_rename_tables_1_3_0();
+
+		$verdict['tables']   = audit_probe_tables($conn);
+		$verdict['delivery'] = $conn->query('SELECT COUNT(*) FROM audit_syslog_delivery')->fetchColumn();
 
 		break;
 	case 'settings':

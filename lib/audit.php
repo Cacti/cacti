@@ -3138,6 +3138,7 @@ function audit_poller_bottom(): void {
 		if ($retention > 0) {
 			$cutoff = audit_retention_cutoff($retention);
 
+			// Events still waiting to be queued for Syslog are kept as well
 			db_execute_prepared("DELETE FROM audit_log
 				WHERE event_time < ?
 				AND NOT EXISTS (
@@ -3145,8 +3146,9 @@ function audit_poller_bottom(): void {
 					FROM audit_syslog_delivery
 					WHERE audit_syslog_delivery.audit_id = audit_log.id
 					AND audit_syslog_delivery.state IN ('pending', 'retry', 'sending', 'dead_letter')
-				)",
-				[$cutoff->format('Y-m-d H:i:s')]);
+				)
+				AND NOT (? = 1 AND syslog_status = 'pending' AND request_status <> 'started')",
+				[$cutoff->format('Y-m-d H:i:s'), audit_syslog_enabled() ? 1 : 0]);
 			$rows = db_affected_rows();
 			cacti_log('NOTE: Purged ' . $rows . ' Audit Log Records from Cacti', false, 'POLLER');
 		}
