@@ -6,7 +6,7 @@
  * data template, add a data template item, single output item mapping)
  * against a disposable MariaDB database and prints what changed as JSON.
  *
- *   php DataSourceLifecycleProbe.php <delete_graph_items|change_template|rrd_add|single_output>
+ *   php DataSourceLifecycleProbe.php <delete_graph_items|change_template|rrd_add|single_output|change_host>
  *
  * See tests/Helpers/LifecycleDatabase.php for the database settings. Without a
  * database server the probe reports that it was skipped.
@@ -85,7 +85,21 @@ function snmpagent_data_source_action_bottom($data) {
 function poller_push_to_remote_db_connect($id, $is_poller = false) {
 	$GLOBALS['calls']['remote'][] = [$id, $is_poller];
 
-	return false;
+	return $is_poller ? ($GLOBALS['remotes'][$id] ?? false) : false;
+}
+function remote_poller_up($poller_id) {
+	return isset($GLOBALS['remotes'][$poller_id]);
+}
+function raise_message($id, $text = '', $level = 0) {
+	$GLOBALS['calls']['messages'][] = $id;
+}
+function __($text, ...$args) {
+	return vsprintf($text, $args);
+}
+function push_out_host($host_id, $local_data_id = 0, $data_template_id = 0) {
+	$GLOBALS['calls']['push_out_host'][] = [(int) $host_id, (int) $local_data_id];
+}
+function update_data_source_title_cache($local_data_id) {
 }
 function api_data_source_remove_multi($local_data_ids) {
 	$GLOBALS['calls']['remove'][] = array_map('intval', $local_data_ids);
@@ -101,7 +115,7 @@ foreach (['cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 
 
 $pdo = lifecycle_db_open($root, [
 	'host', 'data_local', 'data_template_data', 'data_template_rrd', 'data_input_data',
-	'data_input_fields', 'data_source_profiles', 'graph_templates_item',
+	'data_input_fields', 'data_source_profiles', 'graph_templates_item', 'poller_item', 'settings',
 ]);
 
 $rows = function ($sql) use ($pdo) {
@@ -184,7 +198,14 @@ switch ($scenario) {
 
 		$result['graphed']   = (int) get_single_output_data_source_item_id(1439);
 		$result['ungraphed'] = (int) get_single_output_data_source_item_id(1440);
-		$result['missing']   = get_single_output_data_source_item_id(1441);
+		$result['missing']   = get_single_output_data_source_item_id(1449);
+
+		// The poller writes 'snmp_oid' to an ungraphed data source, then only the new 'ds_1' is graphed.
+		$pdo->exec("INSERT INTO data_template_rrd (id, local_data_id, data_template_id, data_source_name) VALUES (2510, 1441, 433, 'snmp_oid'), (2511, 1441, 433, 'ds_1')");
+		$pdo->exec('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, task_item_id) VALUES (867, 5, 2511)');
+		$pdo->exec("INSERT INTO poller_item (local_data_id, rrd_name, rrd_path, arg1) VALUES (1441, 'snmp_oid', '/rra/probe_1441.rrd', '.1.3.6.1.2.1.1.3.0')");
+
+		$result['mapped'] = (int) get_single_output_data_source_item_id(1441);
 
 		break;
 	default:

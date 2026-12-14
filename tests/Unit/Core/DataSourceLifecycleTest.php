@@ -59,5 +59,6 @@ test('a single output data source writes to its graphed item, not one added to t
 		'graphed'   => 2473,
 		'ungraphed' => 2500,
 		'missing'   => false,
+		'mapped'    => 2510,
 	]);
 });
