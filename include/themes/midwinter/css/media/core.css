@@ -254,7 +254,7 @@ th .fa {
 }
 
 pre {
-    color: var(--textcolor-light);
+    color: var(--text-color-light);
 }
 
 input, select {
