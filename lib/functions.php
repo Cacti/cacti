@@ -3139,8 +3139,6 @@ function substitute_script_path($template, $escaped_values) {
 		'\$\'(?!(?:(?!<[A-Za-z0-9_]+>)[^\'\\\\]|\\\\(?:[^\'<]|(?=<)))*\')',
 		// [[ ]] comparisons
 		'\[\[(?=[\s;|&()<>]|\z)',
-		// array subscripts in an assignment or a {name[...]}> redirect
-		'\](?:\+?=|\}[<>])',
 		// >& and <& unless a plain word is the whole target
 		'[<>]&(?![ \t]*[A-Za-z0-9_./+:,@%=-]+(?:[ \t\n;|&)]|(?!<[A-Za-z0-9_]+>)[<>](?!\()|\z))',
 		// a comment that is followed by another line
@@ -3160,6 +3158,16 @@ function substitute_script_path($template, $escaped_values) {
 
 		return (strlen($text) - strlen(rtrim($text, '\\'))) % 2 === 0;
 	};
+
+	// The shell evaluates the text between the brackets in name[...]=value, in an
+	// element of name=([...]=value) and in {name[...]}>file. A word so far that has
+	// no quoting or expansion in it, and that has one of - / : ? @ % before any
+	// bracket, is an option, a path or a URL and can never become one of those.
+	$ordinary = '~(?:\A|(?<!\\\\)[ \t\n;|&])(?:<[A-Za-z0-9_]+>|[A-Za-z0-9_=+.\x80-\xff])*+' .
+		'[-/:?@%](?:<[A-Za-z0-9_]+>|[-A-Za-z0-9_=+./:?@%[\]\x80-\xff])*+\z~D';
+
+	// true once an opening bracket was seen that may start such a subscript
+	$subscript = false;
 
 	$out = '';
 	$len = strlen($template);
@@ -3291,6 +3299,18 @@ function substitute_script_path($template, $escaped_values) {
 
 			if ($quote === '' && preg_match($declined, $template, $unused, 0, $i) !== 0) {
 				return '';
+			}
+
+			if ($quote === '' && ($ch === '[' || $ch === ']')) {
+				$isOrdinary = preg_match($ordinary, substr($template, 0, $i)) === 1;
+
+				if ($ch === '[' && !$isOrdinary) {
+					$subscript = true;
+				}
+
+				if ($ch === ']' && ($subscript || !$isOrdinary) && preg_match('/\G\](?:\+?=|\}[<>])/', $template, $unused, 0, $i) !== 0) {
+					return '';
+				}
 			}
 		}
 

@@ -207,3 +207,39 @@ test('a long earlier value does not change how a template is judged', function (
 	'dollars'         => [str_repeat('$', 65000)],
 	'invalid UTF-8'   => [str_repeat("\xE3\\", 32000)],
 ]);
+
+// The shell reads name[...]= as an array assignment only when the word starts
+// with the name. In an option or a URL the same text is an ordinary argument.
+test('brackets inside an ordinary word remain usable', function (string $template) {
+	$value = escapeshellarg('device value');
+
+	expect(substitute_script_path($template, ['field' => $value]))->toBe(str_replace('<field>', $value, $template));
+})->with([
+	'url query'            => ['command http://<field>/?a[]=1'],
+	'url query with index' => ['command http://<field>/path?x=1.5&y=2 http://host/?a[key]=<field>'],
+	'long option'          => ['command --x[0]=<field> --y[name]+=<field>'],
+	'option and pipe'      => ['command --x[0]=<field>|next'],
+	'field in brackets'    => ['command /path[<field>]=1'],
+]);
+
+test('brackets that can start an array assignment are declined', function (string $template) {
+	expect(substitute_script_path($template, ['field' => escapeshellarg('device value'), 'raw' => 'name']))->toBe('');
+})->with([
+	'second command'               => ['command http://host/?x=1&name[<field>]=1'],
+	'after a separator'            => ['command; name[<field>]=1'],
+	'after a pipe'                 => ['command|name[<field>]+=1'],
+	'quoted name'                  => ['declare "name"[<field>]=1'],
+	'escaped bracket'              => ['declare name\\[<field>]=1'],
+	'quoted bracket'               => ['declare name"["<field>]=1'],
+	'name from a raw value'        => ['<raw>[<field>]=1'],
+	'name after an expansion'      => ['declare $-name[<field>]=1'],
+	'brace expansion'              => ['declare {"x"/,name[<field>]=1}'],
+	'option text in a subscript'   => ['name[ -x[<field>]]=1'],
+	'url text in a subscript'      => ['name[ http://<field>/?a[0]]=1'],
+	'text after an escaped blank'  => ['declare name\\[\\ /x[<field>]]=1'],
+	'text after a substitution'    => ['declare $(command)/x[<field>]=1'],
+	'compound element'             => ['name=(--x [<field>]=1)'],
+	'compound element with option' => ['name=([ --x[<field>]]=1)'],
+	'redirect subscript'           => ['command {name[ /x[<field>]]}>/dev/null'],
+	'non-ASCII name'               => ["n\xE9[<field>]=1"],
+]);
