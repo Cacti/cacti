@@ -2258,6 +2258,7 @@ function audit_poll_user_log(): void {
 				'target_id'         => $user_id > 0 ? (string) $user_id : $username,
 				'ip_address'        => (string) ($row['ip'] ?? ''),
 				'user_agent'        => '',
+				'user_id'           => $user_id,
 				'page'              => 'user_log.php',
 				'event_time'        => gmdate('Y-m-d H:i:s', $source_epoch),
 				'defer_delivery'    => true,
@@ -2567,12 +2568,14 @@ function audit_settings_field_groups(array $post): array {
  * generic request-capture flow, before Cacti core processes the
  * settings save.
  *
- * @param array|null $post The submitted POST fields; read from the request
- *                         when null.
+ * @param array|null $post  The submitted POST fields; read from the request
+ *                          when null.
+ * @param array|null $query The query string fields; read from the request
+ *                          when null.
  *
  * @return void
  */
-function audit_enforce_syslog_settings_request(?array $post = null): void {
+function audit_enforce_syslog_settings_request(?array $post = null, ?array $query = null): void {
 	$page   = basename($_SERVER['SCRIPT_NAME'] ?? '');
 	$method = $_SERVER['REQUEST_METHOD'] ?? '';
 
@@ -2582,6 +2585,11 @@ function audit_enforce_syslog_settings_request(?array $post = null): void {
 
 	$post ??= filter_input_array(INPUT_POST, FILTER_UNSAFE_RAW);
 	$post = is_array($post) ? $post : [];
+
+	// settings.php reads its action, tab and fields from the whole request,
+	// with the body taking precedence over the query string
+	$query ??= filter_input_array(INPUT_GET, FILTER_UNSAFE_RAW);
+	$post  = array_merge(is_array($query) ? $query : [], $post);
 
 	if (($post['action'] ?? '') !== 'save' || ($post['tab'] ?? '') !== 'audit') {
 		return;
@@ -2879,7 +2887,7 @@ function audit_capture_request(): void {
 				preg_replace('/\.php$/', '', $page), $target_id, 'unknown',
 				$_SERVER['REQUEST_METHOD'] ?? null
 			]);
-		$audit_id = db_fetch_insert_id();
+		$audit_id = (int) db_fetch_insert_id();
 		register_shutdown_function('audit_finalize_request', $audit_id, $started_at, $verifier);
 
 		if ($external_logging && $audit_log == '') {
@@ -2935,7 +2943,7 @@ function audit_capture_request(): void {
 				audit_request_correlation_id(), 'cacti.cli.executed', 'system',
 				'info', 'system', 'cli_command', $page, 'unknown'
 			]);
-		$audit_id = db_fetch_insert_id();
+		$audit_id = (int) db_fetch_insert_id();
 		register_shutdown_function('audit_finalize_request', $audit_id, $started_at);
 	}
 }

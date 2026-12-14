@@ -511,6 +511,25 @@ it('records one event per new user_log row and deduplicates on re-poll', functio
 	expect($state['recorded_events'])->toBe([]);
 });
 
+it('attributes each authentication event to the user_log row, not the polling session', function () {
+	$state = &audit_auth_test_environment();
+
+	$_SESSION['sess_user_id'] = 3;
+
+	$state['user_log_rows'] = [
+		['username' => 'alice', 'user_id' => 5, 'result' => 1, 'ip' => '10.0.0.1', 'time' => audit_auth_test_recent_datetime('10:00:01')],
+		['username' => 'bob',   'user_id' => 0, 'result' => 0, 'ip' => '10.0.0.2', 'time' => audit_auth_test_recent_datetime('10:00:02')],
+	];
+
+	try {
+		audit_poll_user_log();
+	} finally {
+		unset($_SESSION['sess_user_id']);
+	}
+
+	expect(array_map(fn ($event) => $event['params'][1], $state['recorded_events']))->toBe([5, 0]);
+});
+
 it('gates polling on audit_auth_log_enabled and fails closed when indexes are missing', function () {
 	$state = &audit_auth_test_environment();
 

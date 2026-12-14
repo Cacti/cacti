@@ -85,6 +85,24 @@ test('a CLI script is audited with its secrets redacted while the Audit Log is e
 		->and($inserts[0]['params'][7])->not->toContain('secret');
 });
 
+test('a save of the Audit settings tab routed through the query string still needs Audit Log Admin', function (array $post, array $query) {
+	$GLOBALS['__test_realms'][32] = false;
+
+	$_SERVER['SCRIPT_NAME']    = '/cacti/settings.php';
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+
+	expect(fn () => audit_enforce_syslog_settings_request($post, $query))
+		->toThrow(AuditTestRedirect::class, 'settings.php?tab=audit');
+
+	$GLOBALS['__test_realms'][32] = true;
+
+	audit_enforce_syslog_settings_request($post, $query);
+})->with([
+	'action and tab in the query' => [[], ['action' => 'save', 'tab' => 'audit']],
+	'tab in the query'            => [['action' => 'save'], ['tab' => 'audit']],
+	'fields in the query'         => [['action' => 'save', 'tab' => 'audit'], ['audit_enabled' => '']],
+]);
+
 test('the user_log identity is found as the 1.3.0 index or the earlier primary key', function (array $rows, bool $supported) {
 	audit_test_mock_db('db_fetch_assoc_prepared', 'information_schema.STATISTICS', $rows);
 

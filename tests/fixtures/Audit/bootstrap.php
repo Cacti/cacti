@@ -693,4 +693,22 @@ if (!function_exists('sanitize_unserialize_selected_items')) {
 	}
 }
 
+/**
+ * Thrown by the cacti_redirect() stand-in, which must not return.
+ */
+class AuditTestRedirect extends RuntimeException {
+}
+
+if (!function_exists('cacti_redirect')) {
+	/**
+	 * @param string $path
+	 * @param array  $params
+	 *
+	 * @return never
+	 */
+	function cacti_redirect(string $path, array $params = []): never {
+		throw new AuditTestRedirect($path . '?' . http_build_query($params));
+	}
+}
+
 require_once CACTI_PATH_BASE . '/lib/audit.php';

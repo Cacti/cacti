@@ -346,7 +346,8 @@ it('marks the request event failed instead of creating a refused external log fi
 	audit_test_set_config_option('audit_enabled', 'on');
 	audit_test_set_config_option('audit_log_external', 'on');
 	audit_test_set_config_option('audit_log_external_path', $path);
-	audit_test_mock_db('db_fetch_insert_id', '', 0);
+	// PDO reports the insert id as a string
+	audit_test_mock_db('db_fetch_insert_id', '', '17');
 
 	try {
 		audit_capture_request();
@@ -355,6 +356,7 @@ it('marks the request event failed instead of creating a refused external log fi
 
 		expect(file_exists($path))->toBeFalse()
 			->and($failures)->toHaveCount(1)
+			->and($failures[0]['params'][3])->toBe(17)
 			->and($failures[0]['params'][1])->toBe($refused
 				? audit_external_log_path_error($path)
 				: 'Destination is not a regular file or is a symbolic link.');
