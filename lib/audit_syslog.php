@@ -1144,8 +1144,9 @@ function audit_syslog_update_delivery(array $delivery, array $result, array $con
 				last_error = NULL,
 				updated_time = UTC_TIMESTAMP(6)
 			WHERE id = ?
-			AND state = 'sending'",
-			[$config['fingerprint'], $attempts, $delivery['delivery_id']]);
+			AND state = 'sending'
+			AND claim_token = ?",
+			[$config['fingerprint'], $attempts, $delivery['delivery_id'], $delivery['claim_token'] ?? '']);
 
 		return;
 	}
@@ -1165,8 +1166,9 @@ function audit_syslog_update_delivery(array $delivery, array $result, array $con
 			last_error = ?,
 			updated_time = UTC_TIMESTAMP(6)
 		WHERE id = ?
-		AND state = 'sending'",
-		[$state, $config['fingerprint'], $attempts, $delay, $delay, $stored_error, $delivery['delivery_id']]);
+		AND state = 'sending'
+		AND claim_token = ?",
+		[$state, $config['fingerprint'], $attempts, $delay, $delay, $stored_error, $delivery['delivery_id'], $delivery['claim_token'] ?? '']);
 }
 
 /**
@@ -1174,22 +1176,28 @@ function audit_syslog_update_delivery(array $delivery, array $result, array $con
  * the same queue row at the same time. Called immediately before sending a
  * row selected by audit_process_syslog_queue().
  *
+ * The claim carries a token of its own, which the result update must match,
+ * so a sender that outlived its lease cannot overwrite a later claim.
+ *
  * @param array<string,mixed> $delivery The selected delivery row.
  *
- * @return bool True when this poller acquired the delivery claim.
+ * @return string|null The claim token when this poller acquired the claim.
  */
-function audit_syslog_claim_delivery(array $delivery): bool {
+function audit_syslog_claim_delivery(array $delivery): ?string {
+	$token = bin2hex(random_bytes(16));
+
 	db_execute_prepared("UPDATE audit_syslog_delivery
 		SET state = 'sending',
 			attempts = attempts + 1,
+			claim_token = ?,
 			updated_time = UTC_TIMESTAMP(6)
 		WHERE id = ?
 		AND attempts = ?
 		AND state IN ('pending', 'retry')
 		AND next_attempt <= UTC_TIMESTAMP(6)",
-		[$delivery['delivery_id'], (int) $delivery['attempts']]);
+		[$token, $delivery['delivery_id'], (int) $delivery['attempts']]);
 
-	return db_affected_rows() === 1;
+	return db_affected_rows() === 1 ? $token : null;
 }
 
 /**
@@ -1254,7 +1262,9 @@ function audit_process_syslog_queue(): void {
 
 	if (is_array($deliveries)) {
 		foreach ($deliveries as $delivery) {
-			if (!audit_syslog_claim_delivery($delivery)) {
+			$delivery['claim_token'] = audit_syslog_claim_delivery($delivery);
+
+			if ($delivery['claim_token'] === null) {
 				continue;
 			}
 

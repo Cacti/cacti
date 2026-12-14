@@ -225,6 +225,7 @@ INSERT INTO `table_columns` VALUES ('audit_syslog_delivery',11,'sent_time','date
 INSERT INTO `table_columns` VALUES ('audit_syslog_delivery',12,'last_error','varchar(1024)','YES','',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_syslog_delivery',13,'created_time','datetime(6)','NO','',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_syslog_delivery',14,'updated_time','datetime(6)','NO','',NULL,'');
+INSERT INTO `table_columns` VALUES ('audit_syslog_delivery',15,'claim_token','char(32)','YES','',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_user_log_state',1,'source_username','varchar(50)','NO','PRI','0','');
 INSERT INTO `table_columns` VALUES ('audit_user_log_state',2,'source_user_id','mediumint(8)','NO','PRI','0','');
 INSERT INTO `table_columns` VALUES ('audit_user_log_state',3,'source_epoch','bigint(20) unsigned','NO','PRI',NULL,'');

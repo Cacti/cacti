@@ -269,6 +269,7 @@ CREATE TABLE `audit_syslog_delivery` (
   `last_error` varchar(1024) default NULL,
   `created_time` datetime(6) NOT NULL,
   `updated_time` datetime(6) NOT NULL,
+  `claim_token` char(32) default NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `audit_destination` (`audit_id`,`destination_fingerprint`),
   KEY `event_uuid` (`event_uuid`),

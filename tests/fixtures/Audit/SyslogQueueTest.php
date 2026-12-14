@@ -128,10 +128,14 @@ it('transitions failed deliveries between retry, dead-letter, and sent states', 
 	];
 
 	$calls    = [];
-	$delivery = ['delivery_id' => 9, 'attempts' => 0];
+	$delivery = ['delivery_id' => 9, 'attempts' => 0, 'claim_token' => str_repeat('a', 32)];
 	audit_queue_test_track_calls($calls);
 	audit_syslog_update_delivery($delivery, $failure, $config);
 	expect($calls[0]['params'][0])->toBe('retry', 'A transient failure before maximum attempts must enter retry state.');
+
+	// A sender that outlived its lease must not overwrite a later claim
+	expect($calls[0]['sql'])->toContain('AND claim_token = ?')
+		->and(end($calls[0]['params']))->toBe(str_repeat('a', 32));
 	expect($calls[0]['params'][2])->toBe(1, 'A failed delivery must increment attempts.');
 	expect($calls[0]['params'][3] === 5 && $calls[0]['params'][4] === 5)->toBeTrue('A transient failure must schedule the bounded exponential delay.');
 	expect($calls[0]['params'][5])->not->toContain("\n");
@@ -155,7 +159,9 @@ it('transitions failed deliveries between retry, dead-letter, and sent states', 
 	$success = ['status' => 'sent_unconfirmed', 'error_code' => '', 'error' => '', 'permanent' => false];
 	audit_queue_test_track_calls($calls);
 	audit_syslog_update_delivery($delivery, $success, $config);
-	expect($calls[0]['sql'])->toContain("state = 'sent_unconfirmed'");
+	expect($calls[0]['sql'])->toContain("state = 'sent_unconfirmed'")
+		->and($calls[0]['sql'])->toContain('AND claim_token = ?')
+		->and(end($calls[0]['params']))->toBe(str_repeat('a', 32));
 });
 
 it('claims a due delivery atomically and refuses rows another poller claimed', function () {
@@ -163,8 +169,11 @@ it('claims a due delivery atomically and refuses rows another poller claimed', f
 	audit_queue_test_track_calls($calls);
 	audit_test_set_affected_rows(1);
 
-	expect(audit_syslog_claim_delivery(['delivery_id' => 12, 'attempts' => 2]))->toBeTrue();
-	expect($calls[0]['params'])->toBe([12, 2]);
+	$token = audit_syslog_claim_delivery(['delivery_id' => 12, 'attempts' => 2]);
+
+	expect($token)->toMatch('/^[0-9a-f]{32}$/');
+	expect($calls[0]['params'])->toBe([$token, 12, 2]);
+	expect($calls[0]['sql'])->toContain('claim_token = ?');
 	expect($calls[0]['sql'])->toContain("state = 'sending'");
 	expect($calls[0]['sql'])->toContain("state IN ('pending', 'retry')");
 	expect($calls[0]['sql'])->toContain('next_attempt <= UTC_TIMESTAMP(6)');
@@ -176,7 +185,7 @@ it('claims a due delivery atomically and refuses rows another poller claimed', f
 
 	audit_test_set_affected_rows(0);
 
-	expect(audit_syslog_claim_delivery(['delivery_id' => 12, 'attempts' => 1]))->toBeFalse();
+	expect(audit_syslog_claim_delivery(['delivery_id' => 12, 'attempts' => 1]))->toBeNull();
 });
 
 it('reclaims claims left stale by a stopped poller', function () {
@@ -212,7 +221,7 @@ it('skips a delivery when another poller wins the atomic claim', function () {
 	}));
 
 	expect($claim_calls)->toHaveCount(1);
-	expect($claim_calls[0]['params'])->toBe([12, 0]);
+	expect(array_slice($claim_calls[0]['params'], 1))->toBe([12, 0]);
 	expect($calls)->toHaveCount(2, 'The poller must skip sending and updating when it loses the claim.');
 });
 

@@ -1625,6 +1625,7 @@ function upgrade_audit_schema_1_3_0() : void {
 		`last_error` varchar(1024) default NULL,
 		`created_time` datetime(6) NOT NULL,
 		`updated_time` datetime(6) NOT NULL,
+		`claim_token` char(32) default NULL,
 		PRIMARY KEY (`id`),
 		UNIQUE KEY `audit_destination` (`audit_id`, `destination_fingerprint`),
 		KEY `event_uuid` (`event_uuid`),
@@ -1635,6 +1636,7 @@ function upgrade_audit_schema_1_3_0() : void {
 
 	db_install_add_column('audit_syslog_delivery', ['name' => 'node_id', 'type' => 'varchar(255)', 'NULL' => false, 'default' => 'cacti', 'after' => 'destination_fingerprint']);
 	db_install_add_column('audit_syslog_delivery', ['name' => 'poller_id', 'type' => 'varchar(64)', 'NULL' => true, 'after' => 'node_id']);
+	db_install_add_column('audit_syslog_delivery', ['name' => 'claim_token', 'type' => 'char(32)', 'NULL' => true, 'after' => 'updated_time']);
 
 	// The plugin created node_id without a default when it created the table
 	db_install_execute("ALTER TABLE audit_syslog_delivery ALTER COLUMN node_id SET DEFAULT 'cacti'");
