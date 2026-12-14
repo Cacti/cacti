@@ -325,15 +325,16 @@ namespace Cacti\Test\SecretFieldSave {
 	$GLOBALS['rows'] = [2 => ['dbhost' => 'db.example', 'dbport' => '3306', 'dbuser' => 'cacti', 'dbpass' => 'remote-secret', 'dbssl' => '', 'dbsslkey' => '', 'dbsslcert' => '', 'dbsslca' => '', 'dbsslcapath' => '', 'dbsslverifyservercert' => '']];
 
 	// A blank password is kept for the saved target only: a save that changes
-	// the target without a password saves nothing (null), and so does a new
-	// collector without one, which has no saved password to keep.
+	// the target without a password saves nothing (null).  A new collector, or
+	// one saved without a password, has none to keep: blank is saved as blank.
 	$check(poller_stored_dbpass(0) === '' && poller_stored_dbpass(-5) === '', 'no stored password without a saved collector');
 
 	foreach ([
 		'existing blank keeps'        => [['id' => '2', 'dbpass' => ''], 'remote-secret'],
 		'existing change'             => [['id' => '2', 'dbpass' => 'new-remote'], 'new-remote'],
 		'existing clear'              => [['id' => '2', 'dbpass' => '', 'dbpass_clear' => 'on'], ''],
-		'new blank'                   => [['id' => '0', 'dbpass' => ''], null],
+		'new blank'                   => [['id' => '0', 'dbpass' => ''], ''],
+		'nothing saved, new host'     => [['id' => '5', 'dbpass' => '', 'dbhost' => 'other.example'], ''],
 		'new typed'                   => [['id' => '0', 'dbpass' => 'new-remote'], 'new-remote'],
 		'negative id blank'           => [['id' => '-5', 'dbpass' => ''], null],
 		'negative id typed'           => [['id' => '-5', 'dbpass' => 'new-remote'], null],

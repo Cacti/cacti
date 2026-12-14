@@ -409,15 +409,16 @@ function form_save() : void {
 
 		// A blank password keeps the saved one.  As in the connection test, it
 		// is kept for the saved target only, so that it is never sent to a
-		// different one.  A new Data Collector has no saved password to keep.
+		// different one.  Without a saved password there is nothing to keep,
+		// and a blank field means a connection without one.
 		// no-validation: only whether a password was typed matters here
 		$blank = isset($save['dbhost']) && (string) gnrv('dbpass') === '' && !isrv('dbpass_clear');
 
 		if ((int) $save['id'] < 0) {
 			raise_message('poller_id', __('The Data Collector id is not valid.'), MESSAGE_LEVEL_ERROR);
 			$error = true;
-		} elseif ($blank && (empty($save['id']) || poller_saved_test_dbpass((int) $save['id'], $save) === null)) {
-			raise_message('poller_dbpass', __('Enter the database password to save a new or changed connection.'), MESSAGE_LEVEL_ERROR);
+		} elseif ($blank && poller_stored_dbpass((int) $save['id']) !== '' && poller_saved_test_dbpass((int) $save['id'], $save) === null) {
+			raise_message('poller_dbpass', __('Enter the database password to save a changed connection.'), MESSAGE_LEVEL_ERROR);
 			$error = true;
 		}
 
