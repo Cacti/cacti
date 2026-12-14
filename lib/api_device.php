@@ -1445,7 +1445,7 @@ function api_device_update_host_template($device_id, $device_template_id) {
 	$snmp_queries = db_fetch_assoc_prepared('SELECT snmp_query_id
 		FROM host_template_snmp_query AS htsq
 		WHERE host_template_id = ?
-		AND htsq.snmp_query_id NOT IN (SELECT snmp_query_id FROM host_snmp_cache WHERE host_id = ?)',
+		AND htsq.snmp_query_id NOT IN (SELECT snmp_query_id FROM host_snmp_query WHERE host_id = ?)',
 		array($device_template_id, $device_id));
 
 	if (cacti_sizeof($snmp_queries)) {
@@ -1462,7 +1462,7 @@ function api_device_update_host_template($device_id, $device_template_id) {
 							(host_id, snmp_query_id, reindex_method)
 							VALUES (?, ?, ?)',
 							array($device_id, $snmp_query['snmp_query_id'], read_config_option('reindex_method')), true, $rcnn_id);
-					} elseif ($raised[$poller_id]) {
+					} elseif (!isset($raised[$poller_id])) {
 						raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 						$raised[$poller_id] = true;
 					}

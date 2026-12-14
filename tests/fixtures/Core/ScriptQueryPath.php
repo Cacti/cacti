@@ -47,6 +47,13 @@ function cacti_log($message, $echo = false, $subsystem = 'SYSTEM', $verbosity = 
 	$GLOBALS['messages'][] = $message;
 }
 
+/* optional host values, as a JSON object of placeholder => value */
+$substitutions = json_decode($argv[5] ?? '{}', true);
+
+function substitute_host_data($string, $l_escape_string, $r_escape_string, $host_id) {
+	return strtr($string, $GLOBALS['substitutions']);
+}
+
 cacti_fixture_source_function($root . '/lib/data_query.php', 'get_script_query_path', __NAMESPACE__);
 $result = get_script_query_path($argv[3], $argv[2], 0);
 print json_encode(array('command' => $result, 'rejected' => count($messages) > 0), JSON_THROW_ON_ERROR);

@@ -43,7 +43,7 @@ require_once($config['base_path'] . '/lib/dsstats.php');
  */
 function display_version() {
 	$version = get_cacti_version();
-	print "Cacti Boost RRD Update Poller, Version $version " . COPYRIGHT_YEARS . "\n";
+	print "Cacti Poller Recovery Utility, Version $version " . COPYRIGHT_YEARS . "\n";
 }
 
 /**
@@ -179,7 +179,7 @@ if (cacti_sizeof($parms)) {
 			default:
 				print 'ERROR: Invalid Parameter ' . $parameter . "\n\n";
 				display_help();
-				exit;
+				exit(1);
 		}
 	}
 }

@@ -388,21 +388,34 @@ Cacti CHANGELOG
 -issue: Add the local Device to the default Tree only once during installation and run its own Data Queries
 -issue: Apply a changed graph timeshift on the first shift click instead of the next one
 -issue: Bind the Data Query suggested value Add buttons after the page loads so they also work after a full page load
+-issue: Cancel the Data Input field delete dialog
+-issue: Check batch Spike Kill templates only when a run is due
 -issue: Check SNMPv3 Automation SNMP option passphrase confirmations and minimum lengths
+-issue: Check the converted title in Data Source Debug
 -issue: Check the current password first when changing a password
+-issue: Check the Tree View permission on the Tree view page
+-issue: Clear the User Settings when the profile Clear User Settings button is used
 -issue: Close the script tag on the Permission Denied page so its page script runs
+-issue: Close the wrapper of every preview Graph
+-issue: Compare the RRD maximum of a Data Source in Data Source Debug and repair
 -issue: Create the RRDfile of a Data Source that no Graph uses yet instead of an RRDfile without data sources
 -issue: Default the log date format before the date settings are saved, so CLI and web log lines match
+-issue: Delete the Graph Items of a deleted Data Source without a SQL error
 -issue: Disable the Create Aggregate Graph Continue button until an item is totalled
+-issue: Disable the Tree Rules of a deleted tree
+-issue: Do not copy the lock state, failed logins, last login or password history of the template user
 -issue: Do not give a Package without a public key the official Cacti key
 -issue: Do not save a User or User Group that failed validation, and keep the primary admin out of the Guest User and User Template lists
 -issue: Draw each realm once on the User Permissions tab instead of repeating Console Access
 -issue: Draw graph errors and denied graphs as an error image instead of text sent as an image
 -issue: Encode search text and filters in list page requests and paging links so &, #, + and % are kept
 -issue: End the other file based sessions of a User on Logout Everywhere
+-issue: End the other sessions of a user when an administrator locks the user or a password changes
 -issue: Escape Automation rule Graph Template names once and show None as markup
 -issue: Escape the uploaded file name in the template import error and report unreadable, empty or tampered uploads
 -issue: Exclude Site items from the tree branch selectors
+-issue: Exit with an error on bad options in batchgapfix.php and poller_recovery.php and correct the poller_recovery banner
+-issue: Export a CDEF that references another CDEF with its dependencies
 -issue: Fix add_graphs.php skipping its ds mode checks and accepting a Graph Template that does not belong to the Data Query graph type
 -issue: Fix Automation Graph and Tree Rule pages ending a form they never started, which broke their page script and posted rule saves twice
 -issue: Fix copy_user.php creating an enabled user with an empty name and exiting 0 on errors
@@ -415,64 +428,127 @@ Cacti CHANGELOG
 -issue: Fix wrong exit codes, banners, messages and option handling in several CLI maintenance scripts
 -issue: Give form text boxes a valid autocomplete attribute
 -issue: Graph an unknown uptime for a Device that never reported one instead of zero
+-issue: Hide the title of a Graph the user may not view
+-issue: Hide TimeZone Support and User Language in the User Profile when they are turned off
+-issue: Hide tree, branch and Device names the user may not view in the page title, tree pane, Device filter and tree search
 -issue: Hold passwords set in User Management to the password policy and refuse enabled local users without a password
+-issue: Honour the script_server.php --environ option
+-issue: Honour the user setting that lets a Graph extend into the future when zooming out
+-issue: Import the new objects that selected template objects reference
 -issue: Keep a custom graph date range that can not be read from replacing the range shown
+-issue: Keep a daily shift that crosses midnight in order
 -issue: Keep add_device.php from changing an existing Device when it refuses a duplicate, and compare a new address with every Device using it
+-issue: Keep duplicate name placeholders untranslated
+-issue: Keep editing a Graph Item Input after a validation error
 -issue: Keep empty and out of range paging and integer filters out of the log viewer and list pages
+-issue: Keep empty arguments in their place when a script Data Query runs, so AKCP and BayTech queries index
+-issue: Keep External Links in order after a bulk delete
 -issue: Keep External Links in order when edited, refuse an empty or invalid Web URL and give the Link form a Cancel button
 -issue: Keep install_cacti.php from clearing the installer state and settings when it does not install
 -issue: Keep invalid field highlights on edit forms that draw several sections
 -issue: Keep only the SNMP credentials of the option that answered when discovering a Device
+-issue: Keep report items to the Graphs and Devices the user may view
 -issue: Keep the Change Graph Template action after a reload while a Graph Template filter is set
+-issue: Keep the Data Query of a duplicated Graph so Reapply Suggested Names works
+-issue: Keep the length of the range when shifting right stops at now
+-issue: Keep the Logout Everywhere button when authentication cookies are off
 -issue: Keep the non-admin log viewer paging on its own page, and drop excluded log lines before paging
 -issue: Keep the Package import orphan and suggested value options off unless they are ticked
+-issue: Keep the re-index method of Data Queries without cached rows on Sync to Device Template
+-issue: Keep the report Graph cell alignment
+-issue: Keep the RRDtool version when the General settings are saved
+-issue: Keep the timespan of the first Graph page of a session
+-issue: Keep updating the RRDfile of a single value Data Source after an item is added to its Data Template
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -issue: Limit form text fields to the size of their database columns
+-issue: Link the items of a Data Source to its new Data Template
 -issue: List group names in the Users page Group filter
 -issue: List only Graph Templates graphing the same Data Templates when changing the Graph Template of a Graph
+-issue: Load the SNMP library in add_graph_template.php and apply_automation_rules.php
 -issue: Log only real poller cache changes and name the Data Source they belong to
 -issue: Make the Actions Go button follow the jQuery UI button state
 -issue: Make the log viewer Type filter match the line types and search the log as text
 -issue: Migrate Aggregate Graphs using the Graph Template of their member Graphs
+-issue: Move a tree item down within the same branch to the right position
+-issue: Name Data Query mappings uniquely only when duplicating a Graph Template with more than one
+-issue: Name new Data Template items validly with an unknown maximum
 -issue: Name the selected template type on Export Templates and refuse a template that does not exist
+-issue: Never save a Graph Template Item over an item of another Graph Template
 -issue: Number new Device Rules last and store their sysDescr as entered
+-issue: Open a new User or User Group on a valid page when a tab is remembered
 -issue: Open new Reports on the Details tab instead of the tab last used on another Report
 -issue: Open the change password form when old passwords must meet the complexity rules
+-issue: Open the user Default Tree in the Tree view
 -issue: Order tree view headers from the root and stop the tree root showing the last Device viewed
 -issue: Post the Data Query Graph Template removal confirmation, which only accepts POST
+-issue: Print plain text messages from removespikes.php and resolve a relative --rrdfile
 -issue: Raise the contrast of buttons, inputs, links, date pickers and tree nodes in the midwinter, paper-plane, classic, linklight, modern and paw themes
+-issue: Raise the contrast of low contrast text in the midwinter, paw, paper-plane and linklight themes
+-issue: Re-sort a sorted tree branch after it is renamed
+-issue: Rebuild the poller cache and titles when Graphs change Device
 -issue: Redirect with a message when editing a Tree or Tree Rule that no longer exists
 -issue: Refresh the tree editor after creating a branch only when the server renamed it, so the new branch can be named in place
+-issue: Refuse a Batch Copy over the current login account or the Primary Admin account
+-issue: Refuse an invalid Data Query when changing a Device query
 -issue: Refuse blank or duplicate Tree branch and Tree Rule names and keep the Tree on a failed save
+-issue: Refuse Data Query Graph Templates in add_graphs.php cg mode
 -issue: Refuse Device port, timeout, retry, Site location and Graph Template size values outside their range
+-issue: Refuse duplicate or invalid User Group copy names
+-issue: Refuse LEGEND types for existing Graph Items
 -issue: Refuse regular expression searches containing characters the database search removes instead of silently dropping them
+-issue: Refuse to add an empty Graph Template or Data Query to a Device Template
 -issue: Refuse to create an Aggregate Graph without a Graph Title
+-issue: Refuse to delete GPRINT Presets, Data Source Profiles, VDEFs, Data Input Methods and Data Queries that are in use
+-issue: Refuse tree nodes under Graph or Device leaves and list Site nodes by name in add_tree.php
+-issue: Remove aggregate and report references when a Graph is converted to a Graph Template or deleted
 -issue: Remove the SNMP Timeout and Context fields the notification receiver never saves
 -issue: Remove the unrecognized interest-cohort feature from the Permissions-Policy header
+-issue: Replicate grouped checkbox settings to Remote Data Collectors under their own names
+-issue: Report a discovery network that does not exist in poller_automation.php
+-issue: Report Devices that Sync to Device Template skips because they are not Up
+-issue: Report orphaned Data Sources of deleted Devices once in repair_database.php instead of repairing them every run
 -issue: Report the subnet and the Graphs added by network discovery
 -issue: Reset the failed login count after a successful local login
 -issue: Return an account whose password Cacti does not manage from the Change Password page to its saved return page, and correct a mistyped variable in the page's return address check
+-issue: Run rrdcheck --force while Boost is on and let the periodic RRD check run
+-issue: Run the Net-SNMP disk I/O and disk bytes scripts from the command line so Automation can test them
+-issue: Save and reset the User Profile Thumbnail Sections checkboxes
+-issue: Save the Graph View filter defaults
 -issue: Save the rest of a settings tab when only its password confirmation does not match
+-issue: Save User Profile text fields only after typing stops and mark refused values
 -issue: Say Devices in the Place Device on Report confirmation
+-issue: Select rows in the import preview when the package has no files
 -issue: Send Reports with their configured From Name
+-issue: Show a failed Data Query as failed with a reason
+-issue: Show a message when a user has no Graph view rights and stop the User Profile warning
 -issue: Show an error when the Cron Interval is below the Poller Interval and hide the Boost failure queue settings when Boost is off
 -issue: Show Max Device Hash Directories only for the hash Directory Patterns
 -issue: Show NaN values in the graph data table as gaps instead of unexpected values
 -issue: Show one error when an Aggregate Template fails validation and stop creating an Aggregate Graph when its settings fail validation
+-issue: Show only the settings rows that apply to the ping method, log destination and Stream Device
 -issue: Show the last page of a list instead of an impossible range when the page asked for is past the end
+-issue: Show the login page instead of a blank page after a session is ended
+-issue: Show the paper-plane scroll to top icon
 -issue: Show the paper-plane welcome and confirmation text and the midwinter selected Settings tab in readable colors
 -issue: Show the Ping Port row for the TCP Ping Closed method
+-issue: Show the remote logout message
 -issue: Show the spike-removal Variance percentage with a single percent sign; the translatable text used %%%, so PHP 8 sprintf() stopped with an unknown format specifier error
+-issue: Show the status icon for RRDfile updated in Data Source Debug
 -issue: Show the Technical Support Summary for an unknown tab and stop the fatal error page throwing a script error
 -issue: Sort Device lists by host name as well as by address so DNS names sort
+-issue: Sort every level of a tree when its sort type changes
 -issue: Span the empty list row across the whole table on the SNMP Notification Receivers, RRD Cleaner and Colors pages
 -issue: Spawn network discovery from the Cacti base path so it works before the first poller run
 -issue: Stop adding a second separator to paging links
 -issue: Stop poller_output_empty.php when a pass leaves rows it can not process
+-issue: Stop the Graph zoom page raising a script error for a Graph without data yet
+-issue: Stop the spurious Graph Item warning when a Graph Template changes
+-issue: Stop wrapped column headers overlapping in several themes
 -issue: Store an unpublished Tree as not enabled instead of a truncated value
 -issue: Store Color and Color Template names as typed
 -issue: Title the Data Collector edit page and the Color Template items correctly and list None once in the report item Device Template list
 -issue: Treat a numeric Graph Template filter on the Graphs page as a Graph Template id
+-issue: Use the declared defaults for Graph thumbnails, Graphs per page and tree width
 -issue: Use the edited user's Hide Disabled setting for the Graph Permissions Effective Policy
 -issue: Validate Data Input regular expressions and output field names, graph item line widths and Data Template item names
 -issue: Validate Data Source Profile heartbeats against the step and require RRA rows and names
@@ -485,8 +561,12 @@ Cacti CHANGELOG
 -issue: Validate request values several pages read without input validation
 -issue: Validate the Automation Network start time and DNS servers and keep Graph and Tree Rule names as typed
 -issue: Validate the Data Source Field Length setting as a whole number
+-issue: Validate the Device Template class
 -issue: Validate the Device, Template, Data Query, Tree and parent node ids given to the add_data_query, add_datasource, add_graph_template and add_tree CLI scripts
+-issue: Validate the e-mail address and full name saved from the User Profile
+-issue: Validate threads, maximum OIDs and ping port in add_device.php
 -issue: Validate usernames, group names and e-mail addresses in User Management
+-issue: Write buffered Boost samples after Boost is turned off
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
 -feature#7364: Allow Users to Choose to Hide Graph Template on Site Trees
 -feature#7388: Allow admin to pass CSV file to change device script for bulk changes

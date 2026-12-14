@@ -424,7 +424,7 @@ function form_actions() {
 							INNER JOIN data_local AS dl
 							ON dl.host_id=h.id
 							WHERE poller_id > 1
-							AND id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+							AND dl.id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
 							$selected_items);
 
 						api_plugin_hook_function('graph_items_remove', $data_template_rrds);
@@ -438,7 +438,7 @@ function form_actions() {
 
 							if (cacti_sizeof($poller_ids)) {
 								foreach($poller_ids as $poller_id) {
-									if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
+									if (($rcnn_id = poller_push_to_remote_db_connect($poller_id['poller_id'], true)) !== false) {
 										db_execute_prepared('DELETE FROM graph_templates_item
 											WHERE task_item_id IN (' . implode(',', array_fill(0, cacti_sizeof($data_template_rrds), '?')) . ')
 											AND local_graph_id > 0',

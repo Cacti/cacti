@@ -506,7 +506,7 @@ tr.selected .deviceUp:not(.deviceStatus) {
 }
 
 .beingGraphed {
-	color: rgba(148, 179, 107, 0.8);
+	color: #4a7020;
 }
 
 .notBeingGraphed {
@@ -1651,7 +1651,7 @@ legend {
 
 th.sortable {
 	cursor: pointer;
-	line-height: 10px;
+	line-height: normal;
 }
 
 .tableHeader th {
