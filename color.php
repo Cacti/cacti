@@ -94,7 +94,8 @@ function form_save() {
 			array($save['id'])) == 'on';
 
 		if (!$read_only) {
-			$save['name']      = get_filter_request_var('name', FILTER_SANITIZE_SPECIAL_CHARS);
+			/* the stock colors are unnamed, so a name stays optional */
+			$save['name']      = form_input_validate(get_nfilter_request_var('name'), 'name', '', true, 3);
 			$save['hex']       = form_input_validate(get_nfilter_request_var('hex'),  'hex',  '^[a-fA-F0-9]{6}\z' , false, 3);
 
 			/* hex is a unique key, so saving one that another color has would change that color or nothing */

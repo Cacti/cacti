@@ -2547,7 +2547,7 @@ msgstr[1] ""
 msgid "Color Template Items [new]"
 msgstr ""
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr ""
@@ -2613,12 +2613,7 @@ msgstr ""
 
 #: color_templates_items.php
 #, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr ""
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
+msgid "Color Template Items [new: %s]"
 msgstr ""
 
 #: data_debug.php
