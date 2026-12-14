@@ -14819,6 +14819,10 @@ msgid "%d Stream Device(s) kept their Data Collector.  A Stream Device moves its
 msgstr ""
 
 #: lib/api_device.php
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr ""
+
+#: lib/api_device.php
 msgid "ERROR: Device ID is Blank"
 msgstr ""
 
@@ -18644,6 +18648,15 @@ msgstr ""
 
 #: lib/installer.php
 msgid "Disabled because the plugin is incompatible"
+msgstr ""
+
+#: lib/installer.php
+msgid "Important Upgrade Notice"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
 msgstr ""
 
 #: lib/installer.php
