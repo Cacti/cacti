@@ -723,7 +723,7 @@ function form_save() {
 			}
 		}
 
-		header("Location: tree.php?header=false&action=edit&id=$tree_id");
+		header('Location: tree.php?header=false&action=edit&id=' . (empty($tree_id) ? get_request_var('id') : $tree_id));
 		exit;
 	}
 }
