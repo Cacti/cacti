@@ -67,3 +67,16 @@ test('the first graph page of a session keeps the preset named in the link', fun
 		->and($linked['begin'])->toBe('2026-12-07 00:00')
 		->and($plain['timespan'])->toBe(7);
 });
+
+test('a shift right that may not reach the future stops at now and keeps the length of the range', function () {
+	$scenario = array('now' => '2026-12-13 23:20',
+		'session'  => array('sess_current_timespan' => 7, 'sess_current_date1' => '2026-12-12 23:20', 'sess_current_date2' => '2026-12-13 23:20',
+			'sess_current_timespan_begin_now' => strtotime('2026-12-12 23:20 UTC'), 'sess_current_timespan_end_now' => strtotime('2026-12-13 23:20 UTC'), 'custom' => 0),
+		'request'  => array('date1' => '2026-12-12 23:20', 'date2' => '2026-12-13 23:20', 'move_right_x' => '1'));
+
+	$future = timespan_preferences_probe($scenario);
+	$now    = timespan_preferences_probe($scenario + array('settings' => array('allow_graph_dates_in_future' => '')));
+
+	expect(array($future['begin'], $future['end']))->toBe(array('2026-12-13 23:20', '2026-12-14 23:20'))
+		->and(array($now['begin'], $now['end']))->toBe(array('2026-12-12 23:20', '2026-12-13 23:20'));
+});

@@ -178,7 +178,17 @@ function process_user_input(&$timespan, $timeshift) {
 				/* time shifter: shift right                                          */
 				if (isset_request_var('move_right_x')) {
 					shift_time($timespan, '+', $timeshift);
-				}
+
+					/* a range that may not reach the future stops at now and keeps its length */
+					$now = time();
+
+					if ($timespan['end_now'] > $now && read_user_setting('allow_graph_dates_in_future') == '') {
+						$timespan['begin_now'] -= $timespan['end_now'] - $now;
+						$timespan['end_now']    = $now;
+
+						$timespan['current_value_date1'] = date('Y-m-d H:i', $timespan['begin_now']);
+						$timespan['current_value_date2'] = date('Y-m-d H:i', $timespan['end_now']);
+					}
 				}
 
 				/* custom display refresh */
