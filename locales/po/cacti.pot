@@ -24943,6 +24943,10 @@ msgid "User Settings %s"
 msgstr ""
 
 #: user_admin.php user_group_admin.php
+msgid "Unavailable"
+msgstr ""
+
+#: user_admin.php user_group_admin.php
 msgid "Permissions"
 msgstr ""
 
@@ -25025,10 +25029,6 @@ msgstr ""
 
 #: user_admin.php user_group_admin.php
 msgid "Template Policy"
-msgstr ""
-
-#: user_admin.php user_group_admin.php
-msgid "Unavailable"
 msgstr ""
 
 #: user_admin.php
@@ -25222,6 +25222,10 @@ msgstr ""
 
 #: user_group_admin.php
 msgid "Disable User Groups"
+msgstr ""
+
+#: user_group_admin.php
+msgid "Group name already in use."
 msgstr ""
 
 #: user_group_admin.php
