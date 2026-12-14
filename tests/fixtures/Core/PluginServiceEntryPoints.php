@@ -240,6 +240,17 @@ function htmle(string $value) : string {
 }
 
 /**
+ * Stub for plugin_awaiting_upgrade().
+ *
+ * @param string $plugin The plugin.
+ *
+ * @return bool True, as for a plugin awaiting upgrade.
+ */
+function plugin_awaiting_upgrade(string $plugin) : bool {
+	return true;
+}
+
+/**
  * Stub for db_execute().
  *
  * @param string $sql The SQL.
@@ -389,6 +400,17 @@ cacti_fixture_source_function($cli, 'display_help', '');
 ob_start();
 display_help();
 check(str_contains((string) ob_get_clean(), '--upgrade    - Finish the upgrade'), 'The CLI help does not describe --upgrade');
+
+// cli/plugin_manage.php refuses --enable and --disable while an upgrade is pending.
+$from = line_of($cli, 'if (($disable || $enable) && plugin_awaiting_upgrade($plugin)) {');
+ob_start();
+
+// The fragment's continue needs a loop around it.
+cacti_fixture_map_fragment($cli, $from, $from + 5, '$plugin = "thold"; $success = true; $disable = true; $enable = false;', [
+	$from     => "foreach ([0] as \$unused) { if ((\$disable || \$enable) && plugin_awaiting_upgrade(\$plugin)) {\n",
+	$from + 5 => "} }\n\$GLOBALS['fixture_success'] = \$success;\n",
+]);
+check(str_contains((string) ob_get_clean(), 'Awaiting Upgrade') && $GLOBALS['fixture_success'] === false, 'cli/plugin_manage.php enabled or disabled a plugin awaiting upgrade');
 
 // The HTTP repository opt-in is a checkbox that is off by default.
 $settings = $root . '/include/global_settings.php';

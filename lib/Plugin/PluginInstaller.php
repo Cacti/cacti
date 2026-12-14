@@ -681,7 +681,7 @@ final class PluginInstaller {
 
 			// A repository release's recorded modes are not trusted; Cacti's own
 			// snapshots record the modes the plugin had.
-			$this->extract($files, $staging, !$repositoryLayout);
+			$directoryModes = $this->extract($files, $staging, !$repositoryLayout);
 
 			$info = $this->verify($plugin, $staging);
 			$to   = (string) ($info['version'] ?? '');
@@ -728,6 +728,9 @@ final class PluginInstaller {
 				$shipped = array_column(array_filter($files, static fn (array $entry) : bool => $entry['type'] === 'file' && $entry['path'] !== self::MANIFEST), 'path');
 				\CactiFilesystem::dumpFile($staging . '/' . self::MANIFEST, implode("\n", $shipped) . "\n");
 			}
+
+			// Directory modes go on once local files have been carried in.
+			self::applyDirectoryModes($directoryModes);
 
 			if ($beforeSwap !== null) {
 				$beforeSwap($to);
@@ -1050,8 +1053,10 @@ final class PluginInstaller {
 	 * @param bool                                                             $trusted Whether the archive's recorded modes are applied as they are.
 	 *
 	 * @throws PluginException When an entry escapes the directory or would be written through a link.
+	 *
+	 * @return array<string, int> Directory modes still to apply with applyDirectoryModes(), so files can be added first.
 	 */
-	private function extract(array $files, string $staging, bool $trusted) : void {
+	private function extract(array $files, string $staging, bool $trusted) : array {
 		// Everything is created private, then given its final mode, so no file
 		// is ever more open than that mode.
 		$umask = umask(0077);
@@ -1072,6 +1077,11 @@ final class PluginInstaller {
 					continue;
 				}
 
+				// A parent the archive names no entry for gets the default mode.
+				for ($parent = dirname($path); $parent !== $staging && !is_dir($parent); $parent = dirname($parent)) {
+					$modes[$parent] ??= self::entryMode(['path' => '', 'type' => 'dir', 'data' => '', 'mode' => 0755], false, $umask);
+				}
+
 				\CactiFilesystem::mkdir(dirname($path), 0700);
 				\CactiFilesystem::dumpFile($path, $entry['data']);
 				chmod($path, self::entryMode($entry, $trusted, $umask));
@@ -1080,8 +1090,16 @@ final class PluginInstaller {
 			umask($umask);
 		}
 
-		// Directory modes go last, deepest first, so a read-only directory
-		// does not stop its own entries from being written.
+		return $modes;
+	}
+
+	/**
+	 * Applies directory modes deepest first, after every file is written, so
+	 * a read-only directory does not stop its own entries from being written.
+	 *
+	 * @param array<string, int> $modes Directory => mode.
+	 */
+	private static function applyDirectoryModes(array $modes) : void {
 		krsort($modes);
 
 		foreach ($modes as $directory => $mode) {
@@ -1289,7 +1307,7 @@ final class PluginInstaller {
 		$copy = $this->createStaging($plugin);
 
 		try {
-			$this->extract(PluginArchive::entries($archive), $copy, true);
+			self::applyDirectoryModes($this->extract(PluginArchive::entries($archive), $copy, true));
 
 			return (string) md5sum_path($copy);
 		} finally {

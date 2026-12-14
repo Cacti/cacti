@@ -230,6 +230,13 @@ if (cacti_sizeof($plugins)) {
 				$success = false;
 			}
 		} elseif ($uninstall || $disable || $enable) {
+			if (($disable || $enable) && plugin_awaiting_upgrade($plugin)) {
+				$success = false;
+				print "ERROR: Plugin '$plugin' is Awaiting Upgrade. Run --upgrade before enabling or disabling it." . PHP_EOL;
+
+				continue;
+			}
+
 			if ($disable) {
 				print "NOTE: Disabling Plugin $plugin." . PHP_EOL;
 				api_plugin_disable($plugin);

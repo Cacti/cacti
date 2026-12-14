@@ -657,3 +657,40 @@ test('a release archive cannot make plugin files group or world writable, but a 
 
 	expect(fileperms($h->plugins . '/fixture/INFO') & 0777)->toBe(0600);
 })->skip(fn () => umask() & 0022 ? false : true, 'needs a umask that removes group and world write');
+
+test('a release without directory entries gets readable directories', function () {
+	$h         = $this->harness;
+	$installer = new PluginInstaller($h->plugins, fn (string $plugin) => $h->lock($plugin), $h->logger);
+
+	$result = $installer->deploy('fixture', PluginServiceHarness::tarball([
+		['top/INFO', PluginServiceHarness::info('fixture')],
+		['top/setup.php', '<?php'],
+		['top/lib/deep/helper.php', '<?php'],
+	]), 'test', true);
+	clearstatcache();
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and(fileperms($h->plugins . '/fixture/lib') & 0777)->toBe(0755 & ~umask())
+		->and(fileperms($h->plugins . '/fixture/lib/deep') & 0777)->toBe(0755 & ~umask());
+});
+
+test('a snapshot with a read-only directory restores with local files carried into it', function () {
+	$h         = $this->harness;
+	$installer = new PluginInstaller($h->plugins, fn (string $plugin) => $h->lock($plugin), $h->logger);
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php', 'ro/shipped.txt' => 's']);
+	chmod($h->plugins . '/fixture/ro', 0555);
+	$archived = $installer->archive('fixture');
+	chmod($h->plugins . '/fixture/ro', 0755);
+	file_put_contents($h->plugins . '/fixture/ro/local.txt', 'mine');
+
+	try {
+		$result = $installer->restore('fixture', (int) substr($archived->toVersion, 8));
+		clearstatcache();
+
+		expect($result->ok)->toBeTrue($result->message)
+			->and(file_get_contents($h->plugins . '/fixture/ro/local.txt'))->toBe('mine')
+			->and(fileperms($h->plugins . '/fixture/ro') & 0777)->toBe(0555);
+	} finally {
+		@chmod($h->plugins . '/fixture/ro', 0755);
+	}
+})->skip(fn () => function_exists('posix_geteuid') && posix_geteuid() === 0, 'root ignores directory permissions');
