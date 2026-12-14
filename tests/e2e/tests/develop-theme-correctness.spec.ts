@@ -250,6 +250,43 @@ for (const [theme, palette] of [
 	});
 }
 
+// The Card API widgets take their neutrals from currentColor, so a dark theme must
+// give the card grid, toolbar and maximize dialog light text or every dashboard
+// renders black on black. Sunrise also tints the title bars and severity palette.
+test('sunrise card dashboards draw light text, Sunrise title bars and readable pills', async ({ page }) => {
+	const pills = '<span class="ccPill ccPill--up">up</span> <span class="ccPill ccPill--warn">warn</span> <span class="ccPill ccPill--down">down</span>';
+	await page.setContent('<!DOCTYPE html><html><body>'
+		+ '<div class="ccToolbar"><span class="ccToolbarLabel">Add a card</span></div>'
+		+ '<div class="ccGrid" style="--cc-cols:1">'
+		+ '<section class="ccCard ccW1" data-severity="up"><header class="ccCardHeader"><h2 class="ccTitle">Stream Devices</h2></header>'
+		+ '<div class="ccCardBody"><span id="cardText">76</span> <span class="ccStatLabel">Active Senders</span> ' + pills + '</div></section>'
+		+ '</div>'
+		+ '<div class="ccDialogBody"><span id="dialogText">Maximized body</span> ' + pills + '</div>'
+		+ '</body></html>');
+	await installThemeCss(page, 'include/css/cards.css');
+	await installThemeCss(page, 'include/css/card-widgets.css');
+	await installThemeCss(page, 'include/themes/sunrise/main.css');
+	await measureSunriseOnBaseColor(page, 'sunrise');
+	const light = 'rgb(232, 232, 232)';
+	for (const selector of ['.ccToolbar', '.ccGrid', '.ccDialogBody', '.ccToolbarLabel', '#cardText', '#dialogText']) {
+		expect(await page.locator(selector).evaluate(element => getComputedStyle(element).color), selector).toBe(light);
+	}
+	expect(await page.locator('.ccTitle').evaluate(element => getComputedStyle(element).color)).toBe('rgb(255, 170, 0)');
+	expect(await page.locator('.ccCard').evaluate(element => getComputedStyle(element).borderTopColor)).toBe('rgba(255, 255, 255, 0.2)');
+	for (const scope of ['.ccCardBody', '.ccDialogBody']) {
+		const tokens = await page.locator(scope).evaluate(element => {
+			const computed = getComputedStyle(element);
+			return ['--cc-sev-up', '--cc-sev-warn', '--cc-sev-down', '--cc-series-1'].map(name => computed.getPropertyValue(name).trim());
+		});
+		expect(tokens, `${scope} severity and series tokens`).toEqual(['#5cc46a', '#ffab52', '#ff6b6b', '#4fb3ff']);
+	}
+	for (const selector of ['#cardText', '.ccStatLabel', '#dialogText', '.ccToolbarLabel']) {
+		expect(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
+	}
+	for (const pill of await page.locator('.ccPill').all()) {
+		expect(await pill.evaluate(textContrast), await pill.evaluate(element => element.className)).toBeGreaterThanOrEqual(4.5);
+	}
+});
 for (const theme of ['modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
 	test(`${theme} titlebars, navigation selections, rows, and active controls retain text contrast`, async ({ page }) => {
 		await page.setContent('<!DOCTYPE html>' +
