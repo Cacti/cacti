@@ -423,6 +423,8 @@ foreach (array('rejected' => '2', 'scientific' => '1.0E-5', 'text' => 'abc') as 
 /* ---------- LDAP domain save ---------- */
 
 cacti_fixture_source_function($root . '/user_domains.php', 'form_save', 'UiProbeDomains');
+cacti_fixture_source_function($root . '/user_domains.php', 'user_domains_validate_name', 'UiProbeDomains');
+cacti_fixture_source_function($root . '/user_domains.php', 'user_domains_validate_port', 'UiProbeDomains');
 
 $domains = array();
 
