@@ -15,7 +15,7 @@
             <file>Unit/PollerMappingCacheTest.php</file>
             <file>Unit/DataCollection/Snmp/SnmpWalkEmptyOidTest.php</file>
             <file>Unit/DataCollection/Snmp/SnmpFormatAgentTest.php</file>
-            <file>Unit/Scripts/MikrotikSnmpgetAbsentObjectTest.php</file>
+            <file>Unit/DataCollection/Snmp/SnmpAbsentObjectTest.php</file>
             <file>Unit/DataCollection/Poller/KilledProcessDbConnectionTest.php</file>
             <file>Unit/DataCollection/Poller/TimeoutKillRegistrantTest.php</file>
             <file>Unit/DataCollection/Poller/ReplicateOutTableFailedReadTest.php</file>

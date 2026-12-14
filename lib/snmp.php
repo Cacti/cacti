@@ -329,13 +329,14 @@ function cacti_snmp_session($hostname, $community, $version, $auth_user = '', $a
  * @param mixed $environ The environ.
  * @param mixed $engineid The engineid.
  * @param int $value_output_format The value output format.
+ * @param callable|null $native_get Optional replacement for the extension call, used by tests.
  *
  * @return string Formatted SNMP value, or `U` when the request fails.
  */
 function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
 	$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
 	$port = 161, $timeout_ms = 500, $retries = 0, $environ = 'SNMP',
-	$engineid = '', $value_output_format = SNMP_STRING_OUTPUT_GUESS) {
+	$engineid = '', $value_output_format = SNMP_STRING_OUTPUT_GUESS, $native_get = null) {
 
 	global $config, $snmp_error, $banned_snmp_strings;
 
@@ -349,10 +350,12 @@ function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', 
 	if (snmp_get_method('get', $version, $context, $engineid, $value_output_format, $auth_proto, $priv_proto) == SNMP_METHOD_PHP) {
 		/* make sure snmp* is verbose so we can see what types of data
 		we are getting back */
-		snmp_set_quick_print(0);
+		if ($native_get === null) {
+			snmp_set_quick_print(0);
 
-		if (function_exists('snmp_set_enum_print')) {
-			snmp_set_enum_print(true);
+			if (function_exists('snmp_set_enum_print')) {
+				snmp_set_enum_print(true);
+			}
 		}
 
 		$timeout_us = (int) ($timeout_ms * 1000);
@@ -371,7 +374,9 @@ function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', 
 		}, E_WARNING | E_USER_WARNING);
 
 		try {
-			if ($version == '1') {
+			if ($native_get !== null) {
+				$snmp_value = $native_get();
+			} elseif ($version == '1') {
 				$snmp_value = @snmpget(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} elseif ($version == '2') {
 				$snmp_value = @snmp2_get(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
@@ -399,8 +404,9 @@ function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', 
 		if ($snmp_value === false) {
 			$absent = false;
 
-			/* a device that lacks the object is not a failure: report U quietly,
-			 * the same way the binary method does through format_snmp_string() */
+			/* a device that lacks the object is not a failure: report U with a debug
+			 * log only. The binary method instead gets '' back from format_snmp_string(),
+			 * which blanks any value containing a banned string, and logs nothing. */
 			foreach ($banned_snmp_strings as $item) {
 				if (strpos($warning, $item) !== false) {
 					$absent = true;
@@ -411,7 +417,7 @@ function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', 
 			if ($absent) {
 				cacti_log("SNMP: Object not present, Device:'$hostname', OID:'$oid'", false, $environ, POLLER_VERBOSITY_DEBUG);
 			} else {
-				cacti_log("WARNING: SNMP Error:'$snmp_error', Device:'$hostname', OID:'$oid'", false, $environ);
+				cacti_log("WARNING: SNMP Error:'" . ($snmp_error !== '' ? $snmp_error : $warning) . "', Device:'$hostname', OID:'$oid'", false, $environ);
 			}
 
 			$snmp_value = 'U';
