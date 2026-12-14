@@ -59,7 +59,7 @@
  * @param int    $version       - '2' or '3', LDAP protocol version, Default = Configured settings value
  * @param int    $encryption    - '0' None, '1' SSL, '2' TLS, Default = Configured settings value
  * @param int    $referrals     - '0' Referrals from server are ignored, '1' Referrals from server are processed, Default = Configured setting value
- * @param mixed  $group_require - false Group membership is not required, '1' Group membership is required
+ * @param mixed  $group_require - false Group membership is not required, '1', true or 'on' Group membership is required
  * @param string $group_dn      - LDAP Group DN
  * @param string $group_attrib  - Name of the LDAP Attrib that contains members
  *
@@ -105,11 +105,8 @@ function cacti_ldap_auth(string $username, string $password = '', string $dn = '
 		$ldap->referrals = $referrals;
 	}
 
-	if ($group_require != '') {
-		$ldap->group_require = $group_require == 'on';
-	} else {
-		$ldap->group_require = false;
-	}
+	// '1', 1, true and the settings value 'on' all ask for the group
+	$ldap->group_require = !empty($group_require);
 
 	if (!empty($group_dn)) {
 		$ldap->group_dn = $group_dn;
