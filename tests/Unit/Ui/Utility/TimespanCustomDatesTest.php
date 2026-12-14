@@ -35,3 +35,26 @@ test('a readable custom date range becomes the custom range', function () {
 		->and($res['custom'])->toBe(1)
 		->and($res['messages'])->toBe([]);
 });
+
+function timespan_preferences_probe(array $scenario) {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/TimespanPreferencesProbe.php', array(json_encode($scenario)));
+}
+
+test('a daily shift that crosses midnight ends on the next day', function () {
+	$night   = array('day_shift_start' => '22:00', 'day_shift_end' => '06:00');
+	$evening = timespan_preferences_probe(array('now' => '2026-12-13 23:20', 'preset' => 20, 'settings' => $night));
+	$morning = timespan_preferences_probe(array('now' => '2026-12-13 03:00', 'preset' => 20, 'settings' => $night));
+	$day     = timespan_preferences_probe(array('now' => '2026-12-13 23:20', 'preset' => 20));
+
+	expect(array($evening['begin'], $evening['end']))->toBe(array('2026-12-13 22:00', '2026-12-14 06:00'))
+		->and(array($morning['begin'], $morning['end']))->toBe(array('2026-12-12 22:00', '2026-12-13 06:00'))
+		->and(array($day['begin'], $day['end']))->toBe(array('2026-12-13 07:00', '2026-12-13 18:00'));
+});
+
+test('a range that ends before it begins is replaced by the default range', function () {
+	$result = timespan_preferences_probe(array('now' => '2026-12-13 23:20', 'settings' => array('default_timespan' => 22),
+		'session' => array('sess_current_timespan' => 0, 'sess_current_date1' => '2026-12-13 10:00', 'sess_current_date2' => '2026-12-13 12:00', 'custom' => 1),
+		'request' => array('date1' => '2026-12-13 12:00', 'date2' => '2026-12-13 10:00')));
+
+	expect($result)->toBe(array('begin' => '2026-12-07 00:00', 'end' => '2026-12-13 23:59', 'timespan' => 22));
+});
