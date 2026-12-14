@@ -252,8 +252,11 @@ namespace {
 		$resource = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => $curve]);
 		openssl_pkey_export($resource, $privateKeyPem);
 		$ec = openssl_pkey_get_details($resource)['ec'];
+		// OpenSSL drops leading zero bytes; a JWK coordinate is the full field size.
+		$size = $crv === 'P-384' ? 48 : 32;
 
-		return [$privateKeyPem, ['kty' => 'EC', 'crv' => $crv, 'kid' => $kid, 'use' => 'sig', 'x' => oidc_base64url($ec['x']), 'y' => oidc_base64url($ec['y'])]];
+		return [$privateKeyPem, ['kty' => 'EC', 'crv' => $crv, 'kid' => $kid, 'use' => 'sig',
+			'x'                           => oidc_base64url(str_pad($ec['x'], $size, "\0", STR_PAD_LEFT)), 'y' => oidc_base64url(str_pad($ec['y'], $size, "\0", STR_PAD_LEFT))]];
 	}
 
 	/**
