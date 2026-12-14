@@ -3759,8 +3759,8 @@ function get_allowed_ajax_graph_items($include_none = true, $sql_where = '') {
 	$term = get_filter_request_var('term', FILTER_CALLBACK, array('options' => 'sanitize_search_string'));
 	if ($term != '') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : '') .
-			'name_cache LIKE ' . db_qstr("%$term%") .
-			' OR data_source_name LIKE ' . db_qstr("%$term%");
+			'(name_cache LIKE ' . db_qstr("%$term%") .
+			' OR data_source_name LIKE ' . db_qstr("%$term%") . ')';
 	}
 
 	if (get_request_var('term') == '') {
