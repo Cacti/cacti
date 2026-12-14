@@ -52,10 +52,17 @@ function sql_save($data, $table, $key = 'id', $autoinc = true, $db_conn = false)
 		return 0;
 	}
 	$columns = array_keys($data);
+	// The production sql_save() refuses a column the target table does not have
+	if (array_diff($columns, array_keys(db_get_table_column_types($table, $db_conn)))) {
+		return false;
+	}
 	$updates = array_map(static fn($column) => $column . '=excluded.' . $column, $columns);
 	db_execute_prepared('INSERT INTO ' . $table . ' (' . implode(',', $columns) . ') VALUES (' . implode(',', array_fill(0, count($columns), '?')) . ') ON CONFLICT (' . $key . ') DO UPDATE SET ' . implode(',', $updates), array_values($data), true, $db_conn);
 
 	return $data[$key];
+}
+function db_get_table_column_types($table, $db_conn = false) {
+	return array_column(db_fetch_assoc_prepared('PRAGMA table_info(' . $table . ')', [], true, $db_conn), null, 'name');
 }
 function get_nfilter_request_var($name) {
 	return $GLOBALS['request'][$name] ?? null;
@@ -77,6 +84,11 @@ function set_config_option($name, $value) {
 	$GLOBALS['settings'][$name] = $value;
 }
 function api_plugin_hook_function($name, $data) {
+	// A plugin such as thold adds its own host columns to the device save
+	if ($GLOBALS['scenario'] === 'device-remote-plugin' && $name === 'api_device_save') {
+		$data['thold_send_email'] = '1';
+	}
+
 	return $data;
 }
 function remote_poller_up($id) {
@@ -183,9 +195,15 @@ if (str_starts_with($scenario, 'device-')) {
 		$db->exec("UPDATE host SET availability_method = '7'");
 		check(api_device_count_stream(array(7, '7', 999, 'x')) === 1 && api_device_count_stream(array()) === 0, 'Stream Devices were miscounted');
 	}
-	$poller = $scenario === 'device-migrate' || $scenario === 'device-stream' ? 2 : 1;
-	$disabled = $scenario === 'device-migrate' || $scenario === 'device-unchanged' || $scenario === 'device-stream' ? '' : 'on';
-	$result = api_device_save(7, 0, 'Device', 'router.example', '', 2, '', '', 161, 500, $disabled, 1, 3, 23, $scenario === 'device-invalid' ? 'invalid-timeout' : 500, 1, '', '', '', '', '', '', 5, 1, $poller);
+	if ($scenario === 'device-remote-plugin') {
+		$db->exec('ALTER TABLE host ADD COLUMN thold_send_email TEXT');
+		$db->exec("UPDATE host SET poller_id = '2'");
+		$remote->exec("INSERT INTO host (id, poller_id, notes) VALUES (7, '2', '')");
+	}
+	$poller = in_array($scenario, ['device-migrate', 'device-stream', 'device-remote-plugin'], true) ? 2 : 1;
+	$disabled = in_array($scenario, ['device-migrate', 'device-unchanged', 'device-stream', 'device-remote-plugin'], true) ? '' : 'on';
+	$notes = $scenario === 'device-remote-plugin' ? 'Remote notes' : '';
+	$result = api_device_save(7, 0, 'Device', 'router.example', '', 2, '', '', 161, 500, $disabled, 1, 3, 23, $scenario === 'device-invalid' ? 'invalid-timeout' : 500, 1, $notes, '', '', '', '', '', 5, 1, $poller);
 	$state = db_fetch_row_prepared('SELECT disabled, status FROM host WHERE id = 7');
 	if ($scenario === 'device-invalid' || $scenario === 'device-save-failure') {
 		check($result === 0 && $state === ['disabled' => '', 'status' => '3'] && !$titles, 'Rejected save changed the device');
@@ -197,6 +215,8 @@ if (str_starts_with($scenario, 'device-')) {
 		check(db_fetch_cell_prepared('SELECT poller_id FROM poller_item', [], '', true, $remote) === 2, 'Collector received stale poller items');
 	} elseif ($scenario === 'device-stream') {
 		check($result === 7 && !$replicated && db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = 7') === '1', 'A save moved a Stream Device to another Data Collector');
+	} elseif ($scenario === 'device-remote-plugin') {
+		check($result === 7 && db_fetch_cell_prepared('SELECT notes FROM host WHERE id = 7', [], '', true, $remote) === 'Remote notes', 'A plugin host column stopped the edit reaching the Remote Data Collector');
 	} elseif ($scenario === 'device-unchanged') {
 		check($result === 7 && !$replicated, 'Ordinary save unnecessarily replicated the device');
 	} else {

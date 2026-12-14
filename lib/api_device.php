@@ -1316,7 +1316,11 @@ function api_device_save($id, $device_template_id, $description, $hostname, $snm
 				if (remote_poller_up($poller_id)) {
 					if (($rcnn_id = poller_push_to_remote_db_connect($device_id)) !== false) {
 						$save['id'] = $device_id;
-						sql_save($save, 'host', 'id', true, $rcnn_id);
+
+						/* plugin columns reach the remote host table only with the next Full Sync */
+						$remote_columns = db_get_table_column_types('host', $rcnn_id);
+
+						sql_save(is_array($remote_columns) ? array_intersect_key($save, $remote_columns) : $save, 'host', 'id', true, $rcnn_id);
 					} elseif (!$raised) {
 						raise_message('poller_down_' . $save['id'], __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 						$raised = true;
