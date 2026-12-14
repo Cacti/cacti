@@ -3292,7 +3292,7 @@ function test_data_source(int $data_template_id, int $host_id, int $snmp_query_i
 					$host['snmp_priv_protocol'], $host['snmp_context'], $host['snmp_engine_id'], $host['snmp_port'],
 					$host['snmp_timeout'], $host['ping_retries'], $host['max_oids']);
 
-				/* a session refused at setup fails the test, as a failed get does */
+				// a session refused at setup fails the test, as a failed get does
 				$output = ($session === false ? false : cacti_snmp_session_get($session, $host['snmp_oid']));
 
 				dsv_log('SNMP output', $output);
@@ -3381,7 +3381,7 @@ function test_data_source(int $data_template_id, int $host_id, int $snmp_query_i
 							$host['snmp_priv_protocol'], $host['snmp_context'], $host['snmp_engine_id'], $host['snmp_port'],
 							$host['snmp_timeout'], $host['ping_retries'], $host['max_oids']);
 
-						/* a session refused at setup fails the test, as a failed get does */
+						// a session refused at setup fails the test, as a failed get does
 						$output = ($session === false ? false : cacti_snmp_session_get($session, $oid));
 
 						if (!is_numeric($output)) {
