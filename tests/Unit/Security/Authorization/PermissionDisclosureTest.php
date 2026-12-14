@@ -47,6 +47,8 @@ test('the page title names only a tree, branch or device the user may see', func
 })->with(array(
 	'denied tree and device' => array('tbranch-3', 'auth_profile.php', 'User Profile (Edit)  (Leaf)'),
 	'denied tree anchor'     => array('tree_anchor-1', 'graph_view.php', 'Tree Mode '),
+	'unpublished tree'       => array('tree_anchor-5', 'graph_view.php', 'Tree Mode '),
+	'unpublished tree item'  => array('tbranch-50', 'auth_profile.php', 'User Profile (Edit)  (Leaf)'),
 	'hidden branch'          => array('tbranch-20', 'graph_view.php', 'Tree Mode  (Leaf)'),
 	'allowed device'         => array('tbranch-22', 'graph_view.php', 'Tree Mode r3p_tree (valma01)'),
 	'allowed branch'         => array('tbranch-21', 'graph_view.php', 'Tree Mode r3p_tree (Visible branch)'),
@@ -167,6 +169,11 @@ test('the tree search reads permissions once per search, however many devices an
 test('the tree pane names no device the user may not view from the request', function () {
 	expect(permission_disclosure_probe(array('mode' => 'pane_host', 'request' => array('host_id' => 65)))['output'])->toBe('')
 		->and(permission_disclosure_probe(array('mode' => 'pane_host', 'request' => array('host_id' => 2)))['output'])->toBe('valma01');
+});
+
+test('the tree pane names no site the user may not view from the request', function () {
+	expect(permission_disclosure_probe(array('mode' => 'pane_site', 'request' => array('site_id' => 2)))['output'])->toBe('')
+		->and(permission_disclosure_probe(array('mode' => 'pane_site', 'request' => array('site_id' => 1)))['output'])->toBe('Site');
 });
 
 test('graph_view.php tells a user without any graph view so instead of showing a blank page', function () {

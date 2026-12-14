@@ -1094,7 +1094,9 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 			array(get_request_var('host_id')));
 	}
 
-	if (!empty($leaf_id) && isset_request_var('site_id') && get_request_var('site_id') > 0 && $site_name == '') {
+	$total_rows = 0;
+
+	if (!empty($leaf_id) && isset_request_var('site_id') && get_request_var('site_id') > 0 && $site_name == '' && cacti_sizeof(get_allowed_sites('', 'name', '', $total_rows, 0, get_request_var('site_id')))) {
 		$site_name = db_fetch_cell_prepared('SELECT name
 			FROM sites
 			WHERE id = ?',
