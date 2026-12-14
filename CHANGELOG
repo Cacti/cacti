@@ -490,6 +490,7 @@ Cacti CHANGELOG
 -issue: Redirect with a message when editing a Tree or Tree Rule that no longer exists
 -issue: Refresh the tree editor after creating a branch only when the server renamed it, so the new branch can be named in place
 -issue: Refuse a Batch Copy over the current login account or the Primary Admin account
+-issue: Refuse a tree content node whose tree or branch id is not a whole number before the permission check
 -issue: Refuse an invalid Data Query when changing a Device query
 -issue: Refuse blank or duplicate Tree branch and Tree Rule names and keep the Tree on a failed save
 -issue: Refuse Data Query Graph Templates in add_graphs.php cg mode
