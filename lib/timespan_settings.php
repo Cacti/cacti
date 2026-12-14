@@ -105,6 +105,14 @@ function process_span_shift(string $type, array &$allvals) : void {
 	} else {
 		srv("predefined_$type", $default);
 	}
+
+	// a value the request filter rejected is left empty, and a session may
+	// already hold one: neither is a preset
+	if (!is_numeric(grv("predefined_$type"))) {
+		// 7 is the preset initialize_timespan() uses without a stored default
+		srv("predefined_$type", is_numeric($default) ? $default : 7);
+	}
+
 	$_SESSION["sess_current_$type"] = grv("predefined_$type");
 }
 
