@@ -116,6 +116,21 @@ switch ($scenario) {
 		$result['host_id'] = (int) $rows('SELECT host_id FROM graph_local WHERE id = 20')[0]['host_id'];
 
 		break;
+	case 'to_template':
+		$pdo->exec("INSERT INTO graph_local (id, graph_template_id, host_id) VALUES (40, 0, 1)");
+		$pdo->exec("INSERT INTO graph_templates_graph (local_graph_id, graph_template_id, title) VALUES (40, 0, 'probe graph')");
+		$pdo->exec('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, task_item_id) VALUES (40, 0, 100)');
+		$pdo->exec("INSERT INTO aggregate_graphs (id, aggregate_template_id, local_graph_id, title_format, graph_template_id, gprint_prefix, graph_type, total, total_type, total_prefix, order_type, user_id) VALUES (1, 1, 854, 'aggregate', 5, '', 0, 0, 0, '', 0, 1)");
+		$pdo->exec('INSERT INTO aggregate_graphs_items (aggregate_graph_id, local_graph_id, sequence) VALUES (1, 40, 1)');
+		$pdo->exec("INSERT INTO reports_items (report_id, local_graph_id, item_text) VALUES (1, 40, ''), (1, 41, '')");
+
+		graph_to_graph_template(40, '<graph_title> Template');
+
+		$result['calls']         = $GLOBALS['calls'];
+		$result['reports_items'] = array_map('intval', array_column($rows('SELECT local_graph_id FROM reports_items ORDER BY local_graph_id'), 'local_graph_id'));
+		$result['graph_local']   = count($rows('SELECT id FROM graph_local WHERE id = 40'));
+
+		break;
 	default:
 		fwrite(STDERR, "unknown scenario '$scenario'\n");
 

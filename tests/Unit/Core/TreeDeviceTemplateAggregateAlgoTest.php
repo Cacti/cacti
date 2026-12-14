@@ -751,9 +751,9 @@ test('api_delete_graphs removes aggregate items before deletion, fixes SQL 3VL o
 function set_config_option(\$k, \$v) {}
 function api_plugin_hook_function(\$hook, \$args = []) {}
 function array_to_sql_or(\$arr, \$col) { return \$col . ' IN (' . implode(', ', array_map('intval', \$arr)) . ')'; }
-function api_aggregate_disassociate(\$ag, \$lgid) {
+function api_aggregate_disassociate(\$ag, \$graphs) {
 	\$GLOBALS['disassoc_calls']++;
-	\$lgid = (int) \$lgid;
+	\$lgid = (int) \$graphs[0];
 	\$GLOBALS['events'][] = 'disassoc:' . \$lgid;
 	\$GLOBALS['agg_items'][\$lgid] = array_values(array_diff(\$GLOBALS['agg_items'][\$lgid] ?? [], [(int) \$ag]));
 }
@@ -767,7 +767,7 @@ function db_fetch_assoc_prepared(\$sql, \$params = []) {
 		return [];
 	}
 	\$lgid = (int) (\$params[0] ?? 0);
-	return array_map(static fn (int \$ag) => ['aggregate_graph_id' => \$ag], \$GLOBALS['agg_items'][\$lgid] ?? []);
+	return array_map(static fn (int \$ag) => ['local_graph_id' => \$ag], \$GLOBALS['agg_items'][\$lgid] ?? []);
 }
 function db_fetch_assoc(\$sql) {
 	\$GLOBALS['events'][]  = 'sql';

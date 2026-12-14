@@ -42,3 +42,11 @@ test('changing the device of a graph moves its data sources through the data sou
 		->and($result['calls']['change_host'])->toBe([[[30, 31], 2]])
 		->and($result['calls']['title'])->toBe([20]);
 });
+
+test('converting a graph to a template removes its aggregate and report memberships', function () {
+	$result = graph_lifecycle_probe('to_template');
+
+	expect($result['calls']['disassociate'])->toBe([[854, [40]]])
+		->and($result['reports_items'])->toBe([41])
+		->and($result['graph_local'])->toBe(0);
+});

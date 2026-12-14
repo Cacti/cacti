@@ -1465,6 +1465,13 @@ function update_graph_template_items($graph_template_id, $graph_template_item_id
  * @return void No value is returned.
  */
 function graph_to_graph_template($local_graph_id, $graph_title) {
+	/* the graph goes away, so drop its aggregate and report memberships like a graph delete */
+	api_graph_remove_aggregate_items(array($local_graph_id));
+
+	db_execute_prepared('DELETE FROM reports_items
+		WHERE local_graph_id = ?',
+		array($local_graph_id));
+
 	/* create a new graph template entry */
 	$title_template = db_fetch_cell_prepared('SELECT title
 		FROM graph_templates_graph WHERE local_graph_id = ?',
