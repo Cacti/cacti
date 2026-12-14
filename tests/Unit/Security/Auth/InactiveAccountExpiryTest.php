@@ -43,12 +43,12 @@ function maint_debug(string $message) : void {
 }
 
 function db_install_add_column(string $table, array $column) : int {
-	$GLOBALS['expiry_upgrade_columns'][] = $column;
+	$GLOBALS['expiry_upgrade_columns'][] = [$table, $column];
 
-	$columns = array_column(\db_fetch_assoc("SELECT name FROM pragma_table_info('$table')"), 'name');
+	$columns = array_column(\db_fetch_assoc("SELECT name FROM pragma_table_info('user_auth')"), 'name');
 
-	if (!in_array($column['name'], $columns, true)) {
-		db_execute('ALTER TABLE `' . $table . '` ADD `' . $column['name'] . '` ' . $column['type'] . " NOT NULL DEFAULT ''");
+	if (!in_array('disabled_reason', $columns, true)) {
+		\db_execute("ALTER TABLE user_auth ADD disabled_reason varchar(20) NOT NULL DEFAULT ''");
 	}
 
 	return 1;
@@ -145,7 +145,7 @@ function db_fetch_assoc(string $sql) : array {
 class RacingPDO extends FakeMySQLPDO {
 	public function prepare(string $query, array $options = []) : \PDOStatement|false {
 		if (isset($GLOBALS['expiry_sign_in']) && str_contains($query, "SET enabled = '', disabled_reason = 'inactive'")) {
-			parent::exec('UPDATE user_auth SET lastlogin = ' . (int) $GLOBALS['expiry_sign_in']);
+			parent::prepare('UPDATE user_auth SET lastlogin = ?')->execute([$GLOBALS['expiry_sign_in']]);
 			unset($GLOBALS['expiry_sign_in']);
 		}
 
@@ -182,9 +182,9 @@ function expiry_seed(array $accounts) : FakeMySQLPDO {
 	$db->exec('CREATE TABLE login_providers (id INTEGER PRIMARY KEY, user_id INTEGER)');
 	$db->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
 
-	foreach (['user_auth_cache', 'user_auth_row_cache', 'sessions'] as $table) {
-		$db->exec("CREATE TABLE $table (user_id INTEGER, token TEXT)");
-	}
+	$db->exec('CREATE TABLE user_auth_cache (user_id INTEGER, token TEXT)');
+	$db->exec('CREATE TABLE user_auth_row_cache (user_id INTEGER, token TEXT)');
+	$db->exec('CREATE TABLE sessions (user_id INTEGER, token TEXT)');
 
 	foreach ($accounts as $id => $account) {
 		$db->prepare('INSERT INTO user_auth (id, username, password, enabled, lastlogin) VALUES (?, ?, ?, ?, ?)')
@@ -212,11 +212,13 @@ function expiry_seed(array $accounts) : FakeMySQLPDO {
 }
 
 function expiry_column(int $id, string $column) : mixed {
-	return db_fetch_cell_prepared_real("SELECT $column FROM user_auth WHERE id = ?", [$id]);
-}
+	global $database_sessions, $database_hostname, $database_port, $database_default;
 
-function db_fetch_cell_prepared_real(string $sql, array $params) : mixed {
-	return \db_fetch_cell_prepared($sql, $params);
+	$statement = $database_sessions["$database_hostname:$database_port:$database_default"]->prepare('SELECT * FROM user_auth WHERE id = ?');
+	$statement->execute([$id]);
+	$row = $statement->fetch(\PDO::FETCH_ASSOC);
+
+	return $row === false ? false : $row[$column];
 }
 
 function expiry_enabled(array $ids) : array {
@@ -234,16 +236,16 @@ function expiry_grant_user_admin(int $user_id) : void {
 }
 
 function expiry_session(int $user_id) : void {
-	foreach (['user_auth_cache', 'user_auth_row_cache', 'sessions'] as $table) {
-		\db_execute_prepared("INSERT INTO $table (user_id, token) VALUES (?, 'token')", [$user_id]);
-	}
+	\db_execute_prepared("INSERT INTO user_auth_cache (user_id, token) VALUES (?, 'token')", [$user_id]);
+	\db_execute_prepared("INSERT INTO user_auth_row_cache (user_id, token) VALUES (?, 'token')", [$user_id]);
+	\db_execute_prepared("INSERT INTO sessions (user_id, token) VALUES (?, 'token')", [$user_id]);
 }
 
 function expiry_sessions(int $user_id) : int {
 	$rows = 0;
 
-	foreach (['user_auth_cache', 'user_auth_row_cache', 'sessions'] as $table) {
-		$rows += (int) \db_fetch_cell_prepared("SELECT COUNT(*) FROM $table WHERE user_id = ?", [$user_id]);
+	foreach (['SELECT COUNT(*) FROM user_auth_cache WHERE user_id = ?', 'SELECT COUNT(*) FROM user_auth_row_cache WHERE user_id = ?', 'SELECT COUNT(*) FROM sessions WHERE user_id = ?'] as $sql) {
+		$rows += (int) \db_fetch_cell_prepared($sql, [$user_id]);
 	}
 
 	return $rows;
@@ -381,7 +383,7 @@ test('a locked administrator is kept when no unlocked one would stay enabled', f
 		->and(expiry_enabled([7, 8]))->toBe([7 => 'on', 8 => '']);
 
 	// An older unlocked administrator is kept rather than a newer locked one
-	\db_execute("UPDATE user_auth SET enabled = 'on', lastlogin = " . ($this->idle - DAY) . ' WHERE id = 8');
+	\db_execute_prepared("UPDATE user_auth SET enabled = 'on', lastlogin = ? WHERE id = 8", [$this->idle - DAY]);
 	expiry_grant_user_admin(8);
 
 	expect(\secpass_expire_inactive_accounts(90, $this->now))->toBe([7])
@@ -581,7 +583,7 @@ test('the 1.3.0 upgrade adds the disabled reason column once and can be rerun', 
 	$columns = array_column($db->query("SELECT name FROM pragma_table_info('user_auth')")->fetchAll(), 'name');
 
 	expect(array_count_values($columns)['disabled_reason'] ?? 0)->toBe(1)
-		->and($GLOBALS['expiry_upgrade_columns'][0])->toBe(['name' => 'disabled_reason', 'type' => 'varchar(20)', 'NULL' => false, 'default' => '', 'after' => 'tfa_secret']);
+		->and($GLOBALS['expiry_upgrade_columns'][0])->toBe(['user_auth', ['name' => 'disabled_reason', 'type' => 'varchar(20)', 'NULL' => false, 'default' => '', 'after' => 'tfa_secret']]);
 
 	// upgrade_to_1_3_0() runs it
 	cacti_fixture_source_block(expiry_root() . '/install/upgrades/1_3_0.php', __NAMESPACE__, '/^(\tupgrade_user_auth_disabled_reason_1_3_0\(\);)$/m');
