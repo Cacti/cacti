@@ -95,6 +95,7 @@
             <file>Unit/Security/Auth/ChangePasswordOrderTest.php</file>
             <file>Unit/Core/Automation/AutomationTreeRuleTargetTest.php</file>
             <file>Unit/Ui/Html/ReportGraphAreaTest.php</file>
+            <file>Unit/Ui/Graph/GraphTemplateDuplicateMappingTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>
