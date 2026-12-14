@@ -132,6 +132,55 @@ function recovery_delete_acknowledged_rows($rows, $conn) {
 	return true;
 }
 
+/**
+ * Find the Data Sources that the main server confirms are no longer this
+ * collector's: the Data Source was deleted, or its Device is now on another
+ * collector. A Data Source without poller items, as a disabled one, but still
+ * on a Device of this collector, is not among them.
+ *
+ * @param array $local_data_ids The Data Source ids without poller items here.
+ * @param int   $poller_id      The Data Collector id.
+ * @param mixed $conn           The database connection of the main Cacti server.
+ *
+ * @return array|false The confirmed ids, or false when they could not be read.
+ */
+function recovery_reassigned_local_data_ids($local_data_ids, $poller_id, $conn) {
+	$reassigned = array();
+
+	foreach (array_chunk($local_data_ids, 1000) as $chunk) {
+		$placeholders = implode(',', array_fill(0, cacti_sizeof($chunk), '?'));
+
+		$assigned = db_fetch_assoc_prepared("SELECT dl.id AS local_data_id, h.poller_id
+			FROM data_local AS dl
+			LEFT JOIN host AS h
+			ON h.id = dl.host_id
+			WHERE dl.id IN ($placeholders)",
+			$chunk, true, $conn);
+
+		if ($assigned === false) {
+			return false;
+		}
+
+		$found = array();
+
+		foreach ($assigned as $row) {
+			$found[(int) $row['local_data_id']] = true;
+
+			if ($row['poller_id'] !== null && (int) $row['poller_id'] != $poller_id) {
+				$reassigned[] = (int) $row['local_data_id'];
+			}
+		}
+
+		foreach ($chunk as $local_data_id) {
+			if (!isset($found[(int) $local_data_id])) {
+				$reassigned[] = (int) $local_data_id;
+			}
+		}
+	}
+
+	return $reassigned;
+}
+
 global $local_db_cnn_id, $remote_db_cnn_id;
 
 $recovery_pid = db_fetch_cell("SELECT value FROM settings WHERE name='recovery_pid'", '', true, $local_db_cnn_id);
@@ -295,13 +344,31 @@ if ($run) {
 					break;
 				}
 
-				/* a Data Source moved to another Data Collector or deleted while this one was
-				   offline would otherwise hold back every record behind it, so it is dropped */
-				$owned    = array_flip($owned);
-				$orphaned = array();
+				/* a Data Source deleted, or moved to another Data Collector with its Device, while
+				   this one was offline would otherwise hold back every record behind it, so it is
+				   dropped. One without poller items but still here, as a disabled one, is sent. */
+				$owned   = array_flip($owned);
+				$unowned = array();
+
+				foreach ($rows as $r) {
+					if (!isset($owned[(int) $r['local_data_id']])) {
+						$unowned[(int) $r['local_data_id']] = (int) $r['local_data_id'];
+					}
+				}
+
+				$reassigned = cacti_sizeof($unowned) ? recovery_reassigned_local_data_ids(array_values($unowned), $poller_id, $remote_db_cnn_id) : array();
+
+				if ($reassigned === false) {
+					cacti_log('RECOVERY ERROR: Retaining local rows because their data-source assignment could not be verified.', false, 'POLLER');
+					$transfer_failed = true;
+					break;
+				}
+
+				$reassigned = array_flip($reassigned);
+				$orphaned   = array();
 
 				foreach ($rows as $index => $r) {
-					if (!isset($owned[(int) $r['local_data_id']])) {
+					if (isset($reassigned[(int) $r['local_data_id']])) {
 						$orphaned[] = $r;
 						unset($rows[$index]);
 					}

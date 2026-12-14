@@ -106,6 +106,8 @@ function recovery_delete_acknowledged_rows($rows, $conn) {
 	return true;
 }
 
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/poller_recovery.php', 'recovery_reassigned_local_data_ids', __NAMESPACE__);
+
 test('a Data Source moved away while the collector was offline does not hold back the others', function () {
 	$GLOBALS['recovery_owned']   = array(11);
 	$GLOBALS['recovery_sent']    = array();
@@ -116,7 +118,45 @@ test('a Data Source moved away while the collector was offline does not hold bac
 		array('local_data_id' => 12, 'rrd_name' => 'value', 'time' => '2026-01-01 00:00:00', 'output' => '2'),
 	);
 
-	expect(run_recovery(array('2026-01-01 00:00:00', $rows, null)))->toBe(array('failed' => false, 'online' => 1))
+	/* the main server has Data Source 12 on a Device of collector 3 */
+	$assigned = array(array('local_data_id' => 12, 'poller_id' => 3));
+
+	expect(run_recovery(array('2026-01-01 00:00:00', $rows, $assigned, null)))->toBe(array('failed' => false, 'online' => 1))
 		->and($GLOBALS['recovery_sent'])->toBe(array("(11,'value','2026-01-01 00:00:00','1')"))
 		->and($GLOBALS['recovery_deleted'])->toEqualCanonicalizing(array(11, 12));
+});
+
+test('a disabled Data Source still on this collector is sent, a deleted one is dropped', function () {
+	$GLOBALS['recovery_owned']   = array();
+	$GLOBALS['recovery_sent']    = array();
+	$GLOBALS['recovery_deleted'] = array();
+
+	$rows = array(
+		array('local_data_id' => 13, 'rrd_name' => 'value', 'time' => '2026-01-01 00:00:00', 'output' => '3'),
+		array('local_data_id' => 14, 'rrd_name' => 'value', 'time' => '2026-01-01 00:00:00', 'output' => '4'),
+		array('local_data_id' => 15, 'rrd_name' => 'value', 'time' => '2026-01-01 00:00:00', 'output' => '5'),
+	);
+
+	/* 13 is disabled, so it has no poller items, but its Device is still here; 14 was
+	   deleted; 15 has no Device, so its assignment can not be confirmed */
+	$assigned = array(
+		array('local_data_id' => 13, 'poller_id' => 2),
+		array('local_data_id' => 15, 'poller_id' => null),
+	);
+
+	expect(run_recovery(array('2026-01-01 00:00:00', $rows, $assigned, null)))->toBe(array('failed' => false, 'online' => 1))
+		->and($GLOBALS['recovery_sent'])->toBe(array("(13,'value','2026-01-01 00:00:00','3')", "(15,'value','2026-01-01 00:00:00','5')"))
+		->and($GLOBALS['recovery_deleted'])->toEqualCanonicalizing(array(14, 13, 15));
+});
+
+test('rows are kept when the Data Source assignment can not be read', function () {
+	$GLOBALS['recovery_owned']   = array();
+	$GLOBALS['recovery_sent']    = array();
+	$GLOBALS['recovery_deleted'] = array();
+
+	$rows = array(array('local_data_id' => 13, 'rrd_name' => 'value', 'time' => '2026-01-01 00:00:00', 'output' => '3'));
+
+	expect(run_recovery(array('2026-01-01 00:00:00', $rows, false)))->toBe(array('failed' => true, 'online' => 0))
+		->and($GLOBALS['recovery_sent'])->toBe(array())
+		->and($GLOBALS['recovery_deleted'])->toBe(array());
 });
