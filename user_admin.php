@@ -2286,8 +2286,8 @@ function user() : void {
 				$last_login = date('l, F d, Y H:i:s ', $user['dtime']);
 			}
 
-			// The days the inactive account policy counts, from the last successful sign in
-			if ($user['lastlogin'] > 0) {
+			// The days the inactive account policy counts; lastlogin only moves while it is on
+			if ($user['lastlogin'] > 0 && read_config_option('secpass_expireaccount') > 0) {
 				$last_login .= ' (' . __('%d Days', intdiv(time() - (int) $user['lastlogin'], 86400)) . ')';
 			}
 

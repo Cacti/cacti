@@ -631,6 +631,13 @@ test('User Management marks and filters accounts disabled for inactivity and sho
 		->and($GLOBALS['expiry_cells'][9][8])->toEndWith(' (2 Days)')
 		->and($GLOBALS['expiry_cells'][8][8])->toBe('N/A');
 
+	// With the policy off lastlogin does not move, so no days are shown
+	expiry_setting('secpass_expireaccount', '0');
+	$GLOBALS['expiry_cells'] = [];
+	user();
+
+	expect($GLOBALS['expiry_cells'][9][8])->not->toContain('Days');
+
 	if ($where === '') {
 		expect($GLOBALS['expiry_list_sql'])->not->toContain('ua.enabled =');
 	} else {
