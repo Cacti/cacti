@@ -712,11 +712,15 @@ function exec_poll_php(string $command, bool $using_proc_function, array|false $
 			return 'U';
 		}
 
-		$arguments[0] = $script;
-		$command      = array_merge([
+		/* A Script Server script run on its own calls its own function with
+		 * the arguments after the script path, so the function name selects
+		 * nothing here and is left out; passing it would shift every argument
+		 * by one. */
+		$command = array_merge([
 			poller_php_binary(read_config_option('path_php_binary')),
-			'-q'
-		], $arguments);
+			'-q',
+			$script
+		], array_slice($arguments, 2));
 		$return_code = 0;
 		$lines       = [];
 		$output      = exec_with_timeout(

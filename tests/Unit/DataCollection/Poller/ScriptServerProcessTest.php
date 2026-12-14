@@ -704,6 +704,55 @@ test('short and long CLI options select help version and environment', function 
 	expect($banner)->toBe('PHP Script Server has Started - Parent is cmd');
 });
 
+test('a collector in recovery mode starts a Script Server that serves requests', function () {
+	[$this->process, $this->pipes, $banner] = ss_process_test_start(['--environ=cmd', '--poller=2', '--mode=recovery']);
+
+	$healthy = true;
+	$request = $this->script . ' ' . $this->prefix . '_echo ' . escapeshellarg('recovered');
+
+	expect($banner)->toBe('PHP Script Server has Started - Parent is cmd')
+		->and(exec_poll_php($request, true, $this->pipes, $this->process, 3.0, $healthy))->toBe('recovered')
+		->and($healthy)->toBeTrue();
+
+});
+
+test('script_server_open starts a worker for a collector in recovery mode', function () {
+	if (DIRECTORY_SEPARATOR === '\\') {
+		$this->markTestSkipped('requires an executable test wrapper');
+	}
+
+	global $config;
+
+	$wrapper       = ss_process_test_php_wrapper();
+	$had_binary    = array_key_exists('path_php_binary', $config[OPTIONS_CLI]);
+	$original      = $config[OPTIONS_CLI]['path_php_binary'] ?? null;
+	$process       = false;
+	$pipes         = false;
+	$using_process = false;
+
+	$config[OPTIONS_CLI]['path_php_binary'] = $wrapper;
+
+	try {
+		[$process, $pipes, $using_process] = script_server_open('cmd', 2, 'recovery', 3.0);
+
+		$healthy = true;
+		$request = $this->script . ' ' . $this->prefix . '_echo recovered';
+
+		expect($using_process)->toBeTrue()
+			->and(exec_poll_php($request, true, $pipes, $process, 1.0, $healthy))->toBe('recovered')
+			->and(script_server_replace($process, $pipes, $using_process, 'cmd', 2, 'recovery', 3.0))->toBeTrue();
+	} finally {
+		script_server_close($process, $pipes, false);
+		@unlink($wrapper);
+
+		if ($had_binary) {
+			$config[OPTIONS_CLI]['path_php_binary'] = $original;
+		} else {
+			unset($config[OPTIONS_CLI]['path_php_binary']);
+		}
+	}
+});
+
 test('invalid CLI poller and mode values fail closed', function (array $arguments, string $message) {
 	[$status, $stdout, $stderr] = ss_process_test_run($arguments);
 
