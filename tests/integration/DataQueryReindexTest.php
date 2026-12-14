@@ -681,10 +681,6 @@ test('concurrent refreshes serialize and readers never see the mark phase', func
 })->repeat(10);
 
 function renumbered_fixture($index_order, $stored) {
-	if (!function_exists(__NAMESPACE__ . '\\calculate_or_set_index_order')) {
-		load_functions($GLOBALS['dq_source_root'] . '/lib/data_query.php', array('calculate_or_set_index_order'));
-	}
-
 	unset($GLOBALS['xml']['index_order']);
 
 	if ($index_order !== null) {
@@ -693,11 +689,52 @@ function renumbered_fixture($index_order, $stored) {
 
 	$GLOBALS['xml']['fields']['ifIndex'] = array('name' => 'Index', 'direction' => 'input', 'source' => 'index', 'query_name' => 'ifIndex');
 	$GLOBALS['script']['query ifIndex']  = array('1!1', '2!2');
-	calculate_or_set_index_order($GLOBALS['xml']);
+	Xml\use_xml_file($GLOBALS['xml']);
 	sql('UPDATE host_snmp_query SET sort_field=?', array($stored));
 }
 
-test('a re-index chooses the sort field of the device', function ($index_order, $stored, $expected) {
+test('reading the XML file derives index_order from the index field', function ($direction, $expected) {
+	$GLOBALS['xml']['fields']['ifIndex'] = array('direction' => $direction, 'source' => 'index', 'query_name' => 'ifIndex');
+	unset($GLOBALS['xml']['index_order']);
+	Xml\use_xml_file($GLOBALS['xml']);
+
+	$xml = get_data_query_array(1);
+
+	expect($xml['index_order'] ?? null)->toBe($expected)
+		->and(!empty($xml['index_order_derived']))->toBe($expected !== null)
+		->and(verify_index_order($xml))->toBeTrue();
+})->with(array(
+	'input field'  => array('input', 'ifIndex'),
+	'output field' => array('output', null),
+));
+
+test('an index_order in the XML file is not replaced', function () {
+	$GLOBALS['xml']['fields']['ifIndex'] = array('direction' => 'input', 'source' => 'index', 'query_name' => 'ifIndex');
+	Xml\use_xml_file($GLOBALS['xml']);
+
+	$xml = get_data_query_array(1);
+
+	expect($xml['index_order'])->toBe('ifName:ifDescr')
+		->and($xml)->not->toHaveKey('index_order_derived');
+});
+
+test('a derived index_order offers every suitable field with the index first', function () {
+	renumbered_fixture(null, 'ifName');
+
+	expect(run_data_query(1, 1))->toBeTrue()
+		->and(get_ordered_index_type_list(1, 1))->toBe(array('ifIndex', 'ifName', 'ifDescr'));
+
+	sql("UPDATE host_snmp_cache SET field_value='same' WHERE field_name='ifIndex'");
+
+	expect(get_ordered_index_type_list(1, 1))->toBe(array('ifName', 'ifDescr'));
+});
+
+test('a re-index chooses the sort field of the device', function ($index_order, $stored, $expected, $duplicate = false, $direction = 'input') {
+	if ($duplicate) {
+		$GLOBALS['script']['query ifDescr'] = array('1!same', '2!same');
+	}
+
+	$GLOBALS['xml']['fields']['ifDescr']['direction'] = $direction;
 	renumbered_fixture($index_order, $stored);
 
 	expect(run_data_query(1, 1))->toBeTrue()
@@ -706,6 +743,8 @@ test('a re-index chooses the sort field of the device', function ($index_order, 
 	'no index_order, field in use'     => array(null, 'ifName', 'ifName'),
 	'no index_order, new device'       => array(null, '', 'ifIndex'),
 	'no index_order, field not in XML' => array(null, 'ifGone', 'ifIndex'),
+	'no index_order, field not unique' => array(null, 'ifDescr', 'ifIndex', true),
+	'no index_order, not an input'     => array(null, 'ifDescr', 'ifIndex', false, 'output'),
 	'index_order names another field'  => array('ifIndex', 'ifName', 'ifIndex'),
 ));
 
