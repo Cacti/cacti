@@ -80,6 +80,10 @@ test('the CSV export reads the log in bounded batches up to a fixed last id', fu
 		->toContain("SELECT audit_log.*, user_auth.username\n\t\t\tFROM audit_log\n\t\t\tLEFT JOIN user_auth")
 		->toContain('} while (cacti_sizeof($events) == $batch_size);');
 
+	// csrf.php buffers the page, which would hold the whole file in memory
+	expect(strpos($body, "while (ob_get_level() > 0) {\n\t\tob_end_clean();\n\t}"))->toBeLessThan(strpos($body, "fopen('php://output', 'w')"))
+		->and(strpos($body, 'ob_end_clean();'))->not->toBeFalse();
+
 	// The export's own event is recorded after the snapshot, so it is not part of the export
 	expect(strpos($body, '$last_id ='))->toBeLessThan(strpos($body, "audit_record_event('audit.log.exported'"));
 });

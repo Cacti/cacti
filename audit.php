@@ -427,6 +427,11 @@ function audit_export_rows(): void {
 	header('Content-Type: text/csv; charset=UTF-8');
 	header('X-Content-Type-Options: nosniff');
 
+	// The page's output buffers would hold the whole file until shutdown, so the export streams past them
+	while (ob_get_level() > 0) {
+		ob_end_clean();
+	}
+
 	$output = fopen('php://output', 'w');
 
 	if ($output === false) {

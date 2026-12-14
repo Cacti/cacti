@@ -1607,20 +1607,26 @@ function audit_user_log_event_descriptor(int $result, int $user_id): array {
 
 /**
  * Deterministically derives a version-5-shaped UUID for a user_log row
- * from its stable identity (username, user_id, source epoch), so the
- * same source row always maps to the same audit event UUID even if
- * re-processed. Called from audit_poll_user_log() when recording an
+ * from its stable identity (username, user_id, source epoch, row id and
+ * the collector whose user_log it is), so the same source row always maps
+ * to the same audit event UUID even if re-processed, and two collectors
+ * never share one. Called from audit_poll_user_log() when recording an
  * audit event for a newly observed user_log row.
  *
  * @param string $username     The user_log.username value.
  * @param int    $user_id      The user_log.user_id value.
  * @param int    $source_epoch The user_log row's Unix timestamp.
+ * @param int    $source_id    The user_log.id value, or 0 for a row read
+ *                             before user_log had one.
+ * @param int    $poller_id    The collector whose user_log holds the row.
  *
  * @return string The derived, deterministic UUID.
  */
-function audit_user_log_event_uuid(string $username, int $user_id, int $source_epoch, int $source_id = 0): string {
-	// Rows read before user_log had an id keep the identity they were given
-	$identity = "cacti-audit-user-log\0{$username}\0{$user_id}\0{$source_epoch}" . ($source_id > 0 ? "\0{$source_id}" : '');
+function audit_user_log_event_uuid(string $username, int $user_id, int $source_epoch, int $source_id = 0, int $poller_id = 1): string {
+	// Rows read before user_log had an id, and the main poller's rows, keep the identity they were given
+	$identity = "cacti-audit-user-log\0{$username}\0{$user_id}\0{$source_epoch}" .
+		($source_id > 0 ? "\0{$source_id}" : '') .
+		($poller_id > 1 ? "\0poller{$poller_id}" : '');
 	$hex      = hash('sha256', $identity);
 	$variant  = dechex((hexdec($hex[16]) & 0x3) | 0x8);
 
@@ -2316,10 +2322,12 @@ function audit_poll_user_log(): void {
 		}
 
 		$descriptor = audit_user_log_event_descriptor($result, $user_id);
-		$event_uuid = audit_user_log_event_uuid($username, $user_id, $source_epoch, $source_id);
-		$audit_id   = (int) db_fetch_cell_prepared(
-			'SELECT id FROM audit_log WHERE event_uuid = ?',
-			[$event_uuid]
+		$event_uuid = audit_user_log_event_uuid($username, $user_id, $source_epoch, $source_id, defined('POLLER_ID') ? (int) POLLER_ID : 1);
+
+		// An event a collector recorded before its uuid named the collector is found by the old one
+		$audit_id = (int) db_fetch_cell_prepared(
+			'SELECT id FROM audit_log WHERE event_uuid IN (?, ?) ORDER BY id LIMIT 1',
+			[$event_uuid, audit_user_log_event_uuid($username, $user_id, $source_epoch, $source_id)]
 		);
 
 		if ($audit_id <= 0) {

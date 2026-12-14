@@ -431,7 +431,7 @@ function &audit_auth_test_environment(): array {
 
 		if (str_contains($sql, 'FROM audit_log WHERE event_uuid')) {
 			foreach ($state['recorded_events'] as $event) {
-				if (($event['params'][10] ?? null) === ($params[0] ?? null)) {
+				if (in_array($event['params'][10] ?? null, $params, true)) {
 					return (int) $event['id'];
 				}
 			}
@@ -488,6 +488,14 @@ it('derives a stable deterministic UUID from the same source row', function () {
 
 	expect(audit_user_log_event_uuid('alice', 5, 1721926800))->toBe($source_uuid);
 	expect(preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $source_uuid))->toBe(1);
+});
+
+it('gives the same user_log row on two collectors different UUIDs and keeps the main poller\'s', function () {
+	$main = audit_user_log_event_uuid('alice', 5, 1721926800, 12);
+
+	expect(audit_user_log_event_uuid('alice', 5, 1721926800, 12, 1))->toBe($main)
+		->and(audit_user_log_event_uuid('alice', 5, 1721926800, 12, 2))->not->toBe($main)
+		->and(audit_user_log_event_uuid('alice', 5, 1721926800, 12, 3))->not->toBe(audit_user_log_event_uuid('alice', 5, 1721926800, 12, 2));
 });
 
 it('records one event per new user_log row and deduplicates on re-poll', function () {
