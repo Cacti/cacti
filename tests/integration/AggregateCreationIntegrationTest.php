@@ -61,7 +61,8 @@ test('removing the final member clears generated graph items', function () {
 test('membership edits preserve order and roll back with failed rebuilds', function ($case, $members) {
 	$r = aggregate_probe('membership', $case);
 	$failure = str_starts_with($case, 'failure-');
-	expect($r['returned'])->toBe(!$failure)->and(array_map('intval', $r['members']))->toBe($members);
+	expect($r['returned'])->toBe(!$failure)->and(array_map('intval', $r['members']))->toBe($members)
+		->and($r['owner'])->toBe($case === 'remove-by-script' ? 7 : 1);
 	if ($failure) {
 		expect($r['unchanged'])->toBeTrue();
 	}
@@ -69,6 +70,7 @@ test('membership edits preserve order and roll back with failed rebuilds', funct
 	'append' => ['add', [102, 101, 200]],
 	'duplicate' => ['duplicate', [102, 101]],
 	'remove' => ['remove', [102]],
+	'remove by a script without a user' => ['remove-by-script', [102]],
 	'failed append' => ['failure-add', [102, 101]],
 	'failed removal' => ['failure-remove', [102, 101]]
 ]);
