@@ -160,10 +160,17 @@ function audit_test_db_result($fn, $sql, $params, $default) {
 if (!function_exists('db_execute')) {
 	/**
 	 * @param string $sql
+	 * @param bool   $log
+	 * @param mixed  $db_conn
 	 *
 	 * @return bool
 	 */
-	function db_execute($sql) {
+	function db_execute($sql, $log = true, $db_conn = false) {
+		// db_close() kills the connection it closes
+		if ($sql === 'KILL CONNECTION CONNECTION_ID()' && is_object($db_conn)) {
+			$db_conn->killed = true;
+		}
+
 		return audit_test_db_result('db_execute', $sql, [], true);
 	}
 }
@@ -765,6 +772,84 @@ if (!function_exists('cacti_redirect')) {
 	function cacti_redirect(string $path, array $params = []): never {
 		throw new AuditTestRedirect($path . '?' . http_build_query($params));
 	}
+}
+
+if (!function_exists('cacti_object_hash')) {
+	/**
+	 * @param object $object
+	 *
+	 * @return string
+	 */
+	function cacti_object_hash($object) {
+		return spl_object_hash($object);
+	}
+}
+
+/**
+ * Opens a stand-in connection the way db_connect_real() does: it fills the
+ * session slot named for the device and records the details to reach it.
+ *
+ * @param string      $host     The device.
+ * @param int         $port     The port.
+ * @param string      $name     The database.
+ * @param string|null $recorded The hostname db_connect_real() records, if it differs.
+ *
+ * @return stdClass
+ */
+function audit_test_open_connection($host = 'database', $port = 3306, $name = 'cacti', $recorded = null) {
+	$connection = new stdClass();
+
+	$GLOBALS['database_sessions']["$host:$port:$name"] = $connection;
+	$GLOBALS['database_details'][spl_object_hash($connection)] = [
+		'database_conn'     => $connection,
+		'database_hostname' => $recorded ?? $host,
+		'database_username' => 'cactiuser',
+		'database_password' => 'secret',
+		'database_default'  => $name,
+		'database_type'     => 'mysql',
+		'database_port'     => $port,
+		'database_persist'  => false,
+	];
+
+	return $connection;
+}
+
+if (!function_exists('db_connect_real')) {
+	/**
+	 * Records each connection attempt, and checks the schema on the default
+	 * connection as the real function does.
+	 *
+	 * @return mixed
+	 */
+	function db_connect_real($device, $user, $pass, $db_name, $db_type = 'mysql', $port = 3306, $retries = 20,
+		$db_ssl = false, $db_ssl_key = '', $db_ssl_cert = '', $db_ssl_ca = '', $db_ssl_capath = '',
+		$db_ssl_verify_server_cert = true, $persist = false) {
+		$GLOBALS['__test_connects'][] = [$device, $user, $pass, $db_name, $port, $persist];
+
+		if (!empty($GLOBALS['__test_unreachable'])) {
+			return false;
+		}
+
+		$connection = audit_test_open_connection($device, $port, $db_name);
+
+		$GLOBALS['__test_schema_checked'][] = audit_test_default_connection() === $connection;
+
+		return $connection;
+	}
+}
+
+/**
+ * The connection the db_* functions use when none is passed.
+ *
+ * @return mixed
+ */
+function audit_test_default_connection() {
+	return $GLOBALS['database_sessions'][($GLOBALS['database_hostname'] ?? '') . ':' . ($GLOBALS['database_port'] ?? '') . ':' . ($GLOBALS['database_default'] ?? '')] ?? null;
+}
+
+// The real db_close(), so the finalizer meets the connection a rendered page leaves behind
+if (!function_exists('db_close')) {
+	cacti_fixture_source_function(CACTI_PATH_BASE . '/lib/database.php', 'db_close', '');
 }
 
 require_once CACTI_PATH_BASE . '/lib/audit.php';

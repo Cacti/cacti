@@ -733,3 +733,76 @@ it('keeps only the field names of a request without a signed-in user, and bounds
 	expect(strlen($stored))->toBeLessThanOrEqual(65536)
 		->and(json_decode($stored, true))->toBe(['audit_truncated' => 'The request body was larger than 64 KiB.', 'field_count' => 100]);
 });
+
+it('records the names of the objects a bulk action selected on each audited page', function (string $page, string $table, array $row) {
+	audit_test_reset_db_mocks();
+	audit_test_mock_db('db_fetch_assoc_prepared', " $table\n", [$row]);
+
+	expect(json_decode(audit_process_page_data($page, '1', ['7']), true))->toBe([[$row]])
+		->and(end($GLOBALS['__test_db_calls'])['params'])->toBe(['7']);
+})->with([
+	'device templates'   => ['host_templates.php', 'host_template', ['name' => 'Linux Host']],
+	'template export'    => ['templates_export.php', 'graph_templates', ['name' => 'Traffic']],
+	'graph templates'    => ['graph_templates.php', 'graph_templates', ['name' => 'Traffic']],
+	'thresholds'         => ['thold.php', 'thold_data', ['id' => 7, 'THOLD_NAME' => 'CPU', 'Data_Source' => 'cpu']],
+	'data sources'       => ['data_sources.php', 'data_template_data', ['Data_Source_Name' => 'cpu', 'active' => 'on']],
+	'data templates'     => ['data_templates.php', 'data_template', ['name' => 'Interface']],
+	'aggregate'          => ['aggregate_templates.php', 'aggregate_graph_templates', ['name' => 'Sum']],
+	'threshold template' => ['thold_templates.php', 'thold_template', ['name' => 'High CPU']],
+	'users'              => ['user_admin.php', 'user_auth', ['username' => 'operator']],
+	'user groups'        => ['user_group_admin.php', 'user_auth_group', ['name' => 'Operators']],
+]);
+
+it('shows the SNMP and reachability state of a discovered device in words', function () {
+	audit_test_reset_db_mocks();
+	audit_test_mock_db('db_fetch_assoc_prepared', 'FROM automation_devices', [
+		['id' => 1, 'snmp' => 1, 'up' => 1],
+		['id' => 2, 'snmp' => 0, 'up' => 0],
+	]);
+
+	expect(json_decode(audit_process_page_data('automation_devices.php', '1', ['1']), true))
+		->toBe([[['id' => 1, 'snmp' => 'UP', 'up' => 'Yes'], ['id' => 2, 'snmp' => 'Down', 'up' => 'No']]]);
+});
+
+it('records no objects for a request without a page', function () {
+	expect(audit_process_page_data('', '1', ['7']))->toBe('[]');
+});
+
+it('judges a custom data value a Data Template posts by data name by the field of that data name', function () {
+	audit_test_reset_db_mocks();
+	audit_test_mock_db('db_fetch_assoc_prepared', 'AND data_name IN', [
+		['name' => 'Password', 'data_name' => 'arg1'],
+		['name' => 'Hostname', 'data_name' => 'host'],
+	]);
+
+	$redacted = audit_redact_sensitive_data([
+		'data_input_id'  => '3',
+		'value_arg1'     => 'hunter2',
+		'value_host'     => 'router1',
+		'value_missing'  => 'kept out',
+		't_value_arg1'   => 'on',
+		'nested'         => ['value_arg1' => 'hunter2'],
+	]);
+
+	$lookups = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'AND data_name IN')));
+
+	expect($redacted)->toBe([
+		'data_input_id' => '3',
+		'value_arg1'    => '[REDACTED]',
+		'value_host'    => 'router1',
+		'value_missing' => '[REDACTED]',
+		't_value_arg1'  => 'on',
+		'nested'        => ['value_arg1' => '[REDACTED]'],
+	])
+		// one lookup for the whole tree, in the posted data input method
+		->and($lookups)->toHaveCount(1)
+		->and($lookups[0]['params'])->toBe([3, 'arg1', 'host', 'missing']);
+});
+
+it('redacts every value posted by data name when no data input method names its fields', function () {
+	audit_test_reset_db_mocks();
+
+	expect(audit_redact_sensitive_data(['value_host' => 'router1']))->toBe(['value_host' => '[REDACTED]'])
+		->and(audit_is_sensitive_key('value_host'))->toBe(1)
+		->and(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'data_input_fields')))->toBe([]);
+});
