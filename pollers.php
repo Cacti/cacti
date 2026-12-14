@@ -407,6 +407,15 @@ function form_save() : void {
 			}
 		}
 
+		// A blank password keeps the saved one.  As in the connection test, it
+		// is kept for the saved target only, so that it is never sent to a
+		// different one.
+		// no-validation: only whether a password was typed matters here
+		if (isset($save['dbhost']) && $save['id'] > 0 && (string) gnrv('dbpass') === '' && !isrv('dbpass_clear') && poller_saved_test_dbpass((int) $save['id'], $save) === null) {
+			raise_message('poller_dbpass', __('Enter the database password to save a changed connection.'), MESSAGE_LEVEL_ERROR);
+			$error = true;
+		}
+
 		if (isset($save['dbhost']) && $save['dbhost'] == 'localhost' && $save['id'] > 1) {
 			raise_message('poller_dbhost');
 		} elseif ($save['id'] > 1 && isset($save['dbhost']) && poller_host_duplicate($save['id'], $save['dbhost'])) {
