@@ -355,6 +355,37 @@ test('add_device compares a new address with every device using it and checks th
 	expect($output)->toContain('[--template=[ID]] [--location=[S]]');
 });
 
+test('add_graph_template and apply_automation_rules test SNMP data sources without a fatal error', function () {
+	clihard_fixture();
+
+	$hash = static fn (): string => bin2hex(random_bytes(16));
+	$dt   = clihard_insert('data_template', array('hash' => $hash(), 'name' => CLIHARD_PREFIX . 'dt_snmp'));
+	$dtd  = clihard_insert('data_template_data', array('local_data_id' => 0, 'data_template_id' => $dt, 'data_input_id' => 1, 'name' => CLIHARD_PREFIX . 'dt_snmp', 'active' => 'on'));
+	clihard_insert('data_input_data', array('data_input_field_id' => 6, 'data_template_data_id' => $dtd, 't_value' => '', 'value' => '.1.3.6.1.2.1.1.3.0'));
+	$dtr  = clihard_insert('data_template_rrd', array('hash' => $hash(), 'local_data_id' => 0, 'data_template_id' => $dt, 'data_source_name' => 'clihard_snmp'));
+	$gt   = clihard_insert('graph_templates', array('hash' => $hash(), 'name' => CLIHARD_PREFIX . 'gt_snmp', 'test_source' => 'on'));
+	clihard_insert('graph_templates_graph', array('local_graph_id' => 0, 'graph_template_id' => $gt, 'title' => '|host_description| - clihard snmp'));
+	clihard_insert('graph_templates_item', array('hash' => $hash(), 'local_graph_id' => 0, 'graph_template_id' => $gt, 'task_item_id' => $dtr, 'graph_type_id' => 4));
+
+	$host    = clihard_new_device('snmpt', '192.0.2.70', array('--timeout=100'));
+	$enabled = clihard_cell("SELECT value FROM settings WHERE name = 'automation_graphs_enabled'");
+
+	try {
+		clihard_setting('automation_graphs_enabled', 'on');
+
+		[$status, $output] = clihard_run('cli/add_graph_template.php', array('--host-id=' . $host, '--graph-template-id=' . $gt));
+		expect($output)->not->toContain('cacti_snmp_session')
+			->and($status)->toBe(0, $output)
+			->and($output)->toContain('Success: Graph Template associated');
+
+		[$status, $output] = clihard_run('cli/apply_automation_rules.php', array('--ids=' . $host));
+		expect($output)->not->toContain('cacti_snmp_session')
+			->and($status)->toBe(0, $output);
+	} finally {
+		clihard_setting('automation_graphs_enabled', $enabled === false ? null : $enabled);
+	}
+});
+
 test('install_cacti keeps the installer state when nothing is installed', function () {
 	$saved   = clihard_pdo()->query('SELECT name, value FROM settings')->fetchAll();
 	$version = trim(file_get_contents(clihard_root() . '/include/cacti_version'));
