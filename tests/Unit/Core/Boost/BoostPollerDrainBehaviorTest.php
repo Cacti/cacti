@@ -226,3 +226,26 @@ test('scheduler runs for row pressure and disabled-mode cleanup', function () {
 	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeTrue()
 		->and($GLOBALS['boost_poller_drain']['row_limits'])->toBe(array(1));
 });
+
+test('a disabled Boost keeps its system flag until its buffer is written', function () {
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['plain_cells'] = array(1);
+	$GLOBALS['boost_poller_drain']['total_rows']  = 1453;
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeTrue()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('on')
+		->and($GLOBALS['boost_poller_drain']['queries'][0])->toBe("SELECT COUNT(*) FROM poller WHERE disabled = ''");
+
+	boostPollerDrainReset();
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['plain_cells'] = array(1);
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('');
+});

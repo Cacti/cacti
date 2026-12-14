@@ -382,7 +382,39 @@ function change_data_template($local_data_id, $data_template_id, $profile = arra
 	}
 
 	if (cacti_sizeof($data_rrds_list)) {
-		/* this data source already has 'child' items */
+		/* this data source already has 'child' items; re-link any that still point at another
+		data template to the new template's item of the same name */
+		if ($data_template_id > 0 && cacti_sizeof($template_rrds_list)) {
+			$template_items = array();
+
+			foreach ($template_rrds_list as $template_rrd) {
+				$template_items[$template_rrd['data_source_name']] = $template_rrd;
+			}
+
+			$template_item_ids = array_column($template_rrds_list, 'id');
+
+			foreach ($data_rrds_list as $data_rrd) {
+				if (in_array($data_rrd['local_data_template_rrd_id'], $template_item_ids) || !isset($template_items[$data_rrd['data_source_name']])) {
+					continue;
+				}
+
+				$template_rrd = $template_items[$data_rrd['data_source_name']];
+
+				$save = array();
+				$save['id']                         = $data_rrd['id'];
+				$save['local_data_template_rrd_id'] = $template_rrd['id'];
+				$save['data_template_id']           = $data_template_id;
+
+				/* the new template owns the fields it does not let a data source override */
+				foreach ($struct_data_source_item as $field_name => $field_array) {
+					if (empty($template_rrd['t_' . $field_name])) {
+						$save[$field_name] = $template_rrd[$field_name];
+					}
+				}
+
+				sql_save($save, 'data_template_rrd');
+			}
+		}
 	} else {
 		/* this data source does NOT have 'child' items; loop through each item in the template
 		and write it exactly to each item */
@@ -825,10 +857,11 @@ function resequence_graphs_simple($graph_template_id) {
  * @param int $graph_template_id The graph template ID.
  * @param int $local_graph_id The local graph ID.
  * @param bool $force The force.
+ * @param bool $log_mismatch Log an item count mismatch as a warning; a template change expects one.
  *
  * @return bool True on success, false otherwise.
  */
-function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = false) {
+function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = false, $log_mismatch = true) {
 	static $repairs = 0;
 	static $template_item_ids = array();
 
@@ -873,7 +906,7 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
 				$deletes = array();
 
 				if (cacti_sizeof($graph_items) != cacti_sizeof($template_items)) {
-					cacti_log(sprintf('WARNING: Graph Item Issue for Graph: %s, Template: %s, Items: %s/%s', $lgid, $graph_template_id, cacti_sizeof($graph_items), cacti_sizeof($template_items)), false);
+					cacti_log(sprintf('%sGraph Item Issue for Graph: %s, Template: %s, Items: %s/%s', ($log_mismatch ? 'WARNING: ' : ''), $lgid, $graph_template_id, cacti_sizeof($graph_items), cacti_sizeof($template_items)), false, 'CMDPHP', ($log_mismatch ? '' : POLLER_VERBOSITY_DEBUG));
 
 					// First search the graph_items list for items that don't exist in the template
 					foreach($graph_items as $gitem) {
@@ -1248,7 +1281,10 @@ function change_graph_template($local_graph_id, $graph_template_id, $force = fal
 	}
 
 	if ($new_save == false && $force) {
-		resequence_graphs($graph_template_id, $local_graph_id, $force);
+		/* moving to another template adds its items before the old ones are pruned */
+		$template_changed = cacti_sizeof($graph_list) && $graph_list['graph_template_id'] != $graph_template_id;
+
+		resequence_graphs($graph_template_id, $local_graph_id, $force, !$template_changed);
 	}
 
 	/* handle changes in data template if there are any */
@@ -1465,6 +1501,13 @@ function update_graph_template_items($graph_template_id, $graph_template_item_id
  * @return void No value is returned.
  */
 function graph_to_graph_template($local_graph_id, $graph_title) {
+	/* the graph goes away, so drop its aggregate and report memberships like a graph delete */
+	api_graph_remove_aggregate_items(array($local_graph_id));
+
+	db_execute_prepared('DELETE FROM reports_items
+		WHERE local_graph_id = ?',
+		array($local_graph_id));
+
 	/* create a new graph template entry */
 	$title_template = db_fetch_cell_prepared('SELECT title
 		FROM graph_templates_graph WHERE local_graph_id = ?',

@@ -1277,7 +1277,7 @@
 			]
 		},
 		"function": "db_fetch_assoc_prepared",
-		"sql": "SELECT DISTINCT poller_id FROM host AS h INNER JOIN data_local AS dl ON dl.host_id=h.id WHERE poller_id > 1 AND id IN (?,?,?)",
+		"sql": "SELECT DISTINCT poller_id FROM host AS h INNER JOIN data_local AS dl ON dl.host_id=h.id WHERE poller_id > 1 AND dl.id IN (?,?,?)",
 		"params": [
 			101,
 			102,

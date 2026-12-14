@@ -1282,6 +1282,18 @@ function boost_poller_on_demand(&$results) {
 		error_reporting($previous_error_reporting);
 
 		return $return_value;
+	} elseif ($config['poller_id'] == 1 && read_config_option('boost_rrd_update_system_enable') == 'on' && boost_get_total_rows(1) > 0) {
+		/**
+		 * Boost was turned off with samples still buffered.  Keep buffering until poller_boost.php
+		 * has written them, as an RRDfile that receives a newer sample first drops the older ones.
+		 */
+		$value_tuples = array();
+
+		foreach ($results as $result) {
+			$value_tuples[] = '(' . (int) $result['local_data_id'] . ', ' . db_qstr($result['rrd_name']) . ', ' . db_qstr($result['time']) . ', ' . db_qstr($result['output']) . ')';
+		}
+
+		return !boost_flush_output_batch($value_tuples, $conn);
 	} else {
 		return true;
 	}
@@ -3367,7 +3379,8 @@ function boost_memory_limit() {
 function boost_poller_bottom() {
 	global $config;
 
-	if (read_config_option('boost_rrd_update_enable') == 'on') {
+	/* after Boost is turned off, keep launching it until the buffered samples are written */
+	if (read_config_option('boost_rrd_update_enable') == 'on' || read_config_option('boost_rrd_update_system_enable') == 'on') {
 		include_once($config['library_path'] . '/poller.php');
 
 		chdir($config['base_path']);
