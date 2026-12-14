@@ -73,6 +73,25 @@ function html_log_input_error(string $variable) : void {
 }
 
 /**
+ * Encodes the current request for a validation error backtrace with the
+ * values of credential and token fields masked, so passwords and SNMP secrets
+ * submitted alongside the rejected variable are not copied into the Cacti log.
+ *
+ * @return string The JSON-encoded request.
+ */
+function html_validation_request_summary() : string {
+	$request = $_REQUEST;
+
+	foreach ($request as $key => $value) {
+		if (preg_match('/pass|secret|community|token|csrf|key/i', (string) $key)) {
+			$request[$key] = '********';
+		}
+	}
+
+	return (string) json_encode($request, JSON_INVALID_UTF8_SUBSTITUTE);
+}
+
+/**
  * Writes a structured security event for an input validation failure.
  *
  * Rejected values and request payloads are deliberately excluded to avoid
@@ -131,7 +150,7 @@ function die_html_input_error(mixed $variable = null, mixed $value = null, strin
 	}
 
 	if (isrv('json')) {
-		cacti_debug_backtrace('Validation Error, Event: ' . $event_id . $variable . $value . ', Source: ' . get_client_addr() . ', Request: ' . json_encode($_REQUEST), false);
+		cacti_debug_backtrace('Validation Error, Event: ' . $event_id . $variable . $value . ', Source: ' . get_client_addr() . ', Request: ' . html_validation_request_summary(), false);
 
 		print json_encode(
 			[
@@ -141,7 +160,7 @@ function die_html_input_error(mixed $variable = null, mixed $value = null, strin
 			]
 		);
 	} else {
-		cacti_debug_backtrace('Validation Error, Event: ' . $event_id . $variable . $value . ', Source: ' . get_client_addr() . ', Request: ' . json_encode($_REQUEST), true);
+		cacti_debug_backtrace('Validation Error, Event: ' . $event_id . $variable . $value . ', Source: ' . get_client_addr() . ', Request: ' . html_validation_request_summary(), true);
 
 		print "<table style='width:100%;text-align:center;'><tr><td>$message</td></tr></table>";
 
