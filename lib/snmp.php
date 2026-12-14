@@ -333,9 +333,9 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 			if ($native_get !== null) {
 				$snmp_value = $native_get();
 			} elseif ($version == '1') {
-				$snmp_value = @snmpget(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmpget(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} elseif ($version == '2') {
-				$snmp_value = @snmp2_get(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp2_get(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} else {
 				if ($priv_proto == '[None]' || $priv_pass == '') {
 					$sec_level  = ($auth_pass == '' || $auth_proto == '[None]') ? 'noAuthNoPriv' : 'authNoPriv';
@@ -344,7 +344,7 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 					$sec_level = 'authPriv';
 				}
 
-				$snmp_value = @snmp3_get(snmp_format_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp3_get(snmp_format_native_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
 			}
 		} catch (Throwable $ex) {
 			$snmp_error = $ex->getMessage();
@@ -438,9 +438,9 @@ function cacti_snmp_get_raw(string $hostname, mixed $community, string $oid, mix
 			if ($native_get !== null) {
 				$snmp_value = $native_get();
 			} elseif ($version == '1') {
-				$snmp_value = @snmpget(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmpget(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} elseif ($version == '2') {
-				$snmp_value = @snmp2_get(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp2_get(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} else {
 				if ($priv_proto == '[None]' || $priv_pass == '') {
 					$sec_level  = ($auth_pass == '' || $auth_proto == '[None]') ? 'noAuthNoPriv' : 'authNoPriv';
@@ -449,7 +449,7 @@ function cacti_snmp_get_raw(string $hostname, mixed $community, string $oid, mix
 					$sec_level = 'authPriv';
 				}
 
-				$snmp_value = @snmp3_get(snmp_format_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp3_get(snmp_format_native_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
 			}
 		} catch (Throwable $ex) {
 			$snmp_error = $ex->getMessage();
@@ -536,9 +536,9 @@ function cacti_snmp_getnext(string $hostname, mixed $community, mixed $oid, mixe
 			if ($native_get !== null) {
 				$snmp_value = $native_get();
 			} elseif ($version == '1') {
-				$snmp_value = @snmpgetnext(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmpgetnext(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} elseif ($version == '2') {
-				$snmp_value = @snmp2_getnext(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp2_getnext(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} else {
 				if ($priv_proto == '[None]' || $priv_pass == '') {
 					$sec_level  = ($auth_pass == '' || $auth_proto == '[None]') ? 'noAuthNoPriv' : 'authNoPriv';
@@ -547,7 +547,7 @@ function cacti_snmp_getnext(string $hostname, mixed $community, mixed $oid, mixe
 					$sec_level = 'authPriv';
 				}
 
-				$snmp_value = @snmp3_getnext(snmp_format_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp3_getnext(snmp_format_native_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
 			}
 		} catch (Throwable $ex) {
 			$snmp_error = $ex->getMessage();
@@ -1041,9 +1041,9 @@ function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed 
 		snmp_set_quick_print(false);
 
 		if ($version == '1') {
-			$temp_array = snmprealwalk($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+			$temp_array = snmprealwalk(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 		} elseif ($version == 2) {
-			$temp_array = snmp2_real_walk($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+			$temp_array = snmp2_real_walk(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 		}
 
 		// check for bad entries
@@ -2081,7 +2081,7 @@ function cacti_snmp_get_multi($hostname, $community, $oids, $version, $auth_user
 	}
 
 	$timeout_us  = (int) ($timeout_ms * 1000);
-	$agent       = snmp_format_agent($hostname, $port);
+	$agent       = snmp_format_native_agent($hostname, $port);
 	$auth_native = '';
 	$priv_native = '';
 	$sec_level   = '';

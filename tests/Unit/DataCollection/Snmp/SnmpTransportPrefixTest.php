@@ -68,3 +68,21 @@ test('only tcp: and tcp6: hosts need the Net-SNMP binary', function (string $hos
 	'bracketed'   => ['[::1]:1161', false],
 	'plain'       => ['localhost', false],
 ]);
+
+test('every procedural ext-snmp call builds its target with snmp_format_native_agent', function () : void {
+	// CACTI_PHP_SNMP is off in the unit tests, so the calls cannot be driven
+	// directly: inspect the target each ext-snmp call is given instead.
+	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/snmp.php');
+
+	preg_match_all('/@(snmp(?:2_|3_)?(?:get|getnext)|snmprealwalk|snmp2_real_walk)\(([^,]*),/', $source, $matches);
+
+	// get, getnext and get_raw (v1, v2c, v3) plus the v1 and v2c walk
+	expect(count($matches[2]))->toBeGreaterThanOrEqual(11);
+
+	foreach ($matches[2] as $i => $target) {
+		// get_multi builds $agent once, asserted below
+		expect($target === '$agent' || str_starts_with($target, 'snmp_format_native_agent('))->toBeTrue("{$matches[1][$i]}() target: {$target}");
+	}
+
+	expect($source)->toContain('$agent       = snmp_format_native_agent($hostname, $port);');
+});
