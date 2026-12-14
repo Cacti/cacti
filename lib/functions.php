@@ -1064,13 +1064,16 @@ function set_user_setting(string $config_name, mixed $value, mixed $user = null)
 			ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)',
 			[$user, $config_name, $value]);
 
-		$_SESSION[OPTIONS_USER][$config_name] = $value;
-		$settings_user[$config_name]['value'] = $value;
+		// these copies hold the session user's settings, not those of another account being edited
+		if ($user == ($_SESSION[SESS_USER_ID] ?? 0)) {
+			$_SESSION[OPTIONS_USER][$config_name] = $value;
+			$settings_user[$config_name]['value'] = $value;
+		}
 	}
 }
 
 /**
- * Determines if a value exists for the current user/setting specified
+ * Determines if a value exists for the user/setting specified
  *
  * @param string $config_name The name of the configuration setting as
  *                            specified $settings_user array in
@@ -1079,27 +1082,16 @@ function set_user_setting(string $config_name, mixed $value, mixed $user = null)
  *                            configuration value for
  */
 function user_setting_exists(string $config_name, mixed $user_id) : bool {
-	static $exists_user_setting = [];
-
-	// We use isset instead of array_key_exists so that
-	// if we never had a value, we can see if we got on
-	// but once we know we have one, assume we always
-	// will
-	if (!isset($config_name[$exists_user_setting])) {
-		$value = 0;
-
-		if (db_table_exists('settings_user')) {
-			$value = db_fetch_cell_prepared('SELECT COUNT(*)
-				FROM settings_user
-				WHERE name = ?
-				AND user_id = ?',
-				[$config_name, $user_id]);
-		}
-
-		$exists_user_setting[$config_name] = ($value !== false && $value > 0);
+	if (!db_table_exists('settings_user')) {
+		return false;
 	}
 
-	return $exists_user_setting[$config_name];
+	// Not cached: a setting can be saved or cleared later in the same request.
+	return db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM settings_user
+		WHERE name = ?
+		AND user_id = ?',
+		[$config_name, $user_id]) > 0;
 }
 
 /**
@@ -1258,7 +1250,10 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 		$effective_uid = $user;
 	}
 
-	if (!$force) {
+	// the cache holds the session user's settings, so another user's are read from the database and not stored
+	$use_cache = $effective_uid == ($_SESSION[SESS_USER_ID] ?? 0);
+
+	if (!$force && $use_cache) {
 		if (isset($_SESSION[OPTIONS_USER])) {
 			$user_config_array = $_SESSION[OPTIONS_USER];
 		}
@@ -1289,10 +1284,12 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 			$user_config_array[$config_name] = read_default_user_setting($config_name);
 		}
 
-		$set_var = CACTI_WEB ? '_SESSION' : 'config';
-		$set_key = CACTI_WEB ? OPTIONS_USER : 'config_user_options_array';
+		if ($use_cache) {
+			$set_var = CACTI_WEB ? '_SESSION' : 'config';
+			$set_key = CACTI_WEB ? OPTIONS_USER : 'config_user_options_array';
 
-		${$set_var}[$set_key] = $user_config_array;
+			${$set_var}[$set_key] = $user_config_array;
+		}
 	}
 
 	return $user_config_array[$config_name];
