@@ -567,6 +567,18 @@ test('a quoted pass phrase that matches no credential is still redacted', functi
 	'nothing quoted' => ['No response from 192.0.2.1:161', 'No response from 192.0.2.1:161'],
 ]);
 
+test('a short credential does not hide a recognised reason', function () : void {
+	[$value, $logs] = snmp_coverage_native_get(false, 'snmp3_get(): Fatal error: Authentication failure (incorrect password, community or key)', ['e', 'key', 'privpw78']);
+
+	expect($logs[0][0])->toStartWith("WARNING: SNMP Error:'Authentication failure (incorrect password, community or key)'");
+});
+
+test('a credential HTML-escaped in the warning is redacted', function () : void {
+	$secret = 'pw<&>"q\'1';
+
+	expect(cacti_snmp_redact_secrets('Odd ' . htmlspecialchars($secret, ENT_QUOTES) . ' and ' . htmlspecialchars($secret, ENT_COMPAT), [$secret]))->toBe('Odd [REDACTED] and [REDACTED]');
+});
+
 test('credentials are redacted longest first and empty ones are ignored', function () : void {
 	expect(cacti_snmp_redact_secrets('keys abc and abcdef', ['abc', 'abcdef', '', null]))->toBe('keys [REDACTED] and [REDACTED]')
 		->and(cacti_snmp_redact_secrets("it\\'s here", ["it's"]))->toBe('[REDACTED] here')
@@ -590,7 +602,9 @@ test('the SNMP extension\'s own key warning never puts a pass phrase in the log'
 
 	$logged = implode("\n", array_column($GLOBALS['snmp_coverage_logs'], 0));
 
+	// get_raw and getnext suppress the warning with @, so they have no reason to log
 	expect($logged)->toContain("WARNING: SNMP Error:'The SNMPv3 privacy pass phrase is shorter than the 8 characters SNMPv3 requires'")
+		->and(substr_count($logged, "WARNING: SNMP Error:'', Device:'127.0.0.1'"))->toBe(2)
 		->and($logged)->not->toContain('privpw7')
 		->and($logged)->not->toContain('authpass1');
 })->skip(!function_exists('snmp3_get'), 'the SNMP extension is not loaded');

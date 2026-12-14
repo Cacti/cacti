@@ -304,7 +304,8 @@ function cacti_snmp_session(string $hostname, mixed $community, mixed $version, 
  * Each non-empty credential is replaced wherever it appears, which covers the quoted form the
  * extension writes ("pass phrase '<value>'") as well as its escaped form. Any quoted value that
  * still follows "pass phrase" is replaced too, so a pass phrase that does not match the
- * credentials given here never reaches the log either.
+ * credentials given here never reaches the log either. The HTML-escaped forms are replaced too,
+ * since PHP escapes warning text when html_errors is on.
  *
  * @param string $message The message to redact.
  * @param array  $secrets The community and the SNMPv3 authentication and privacy pass phrases.
@@ -319,11 +320,15 @@ function cacti_snmp_redact_secrets(string $message, array $secrets = []) : strin
 
 		if ($secret !== '') {
 			$forms[] = addslashes($secret);
+			$forms[] = htmlspecialchars($secret, ENT_COMPAT);
+			$forms[] = htmlspecialchars($secret, ENT_QUOTES);
 			$forms[] = $secret;
 		}
 	}
 
 	// longest first, so a credential that contains another one is replaced whole
+	$forms = array_unique($forms);
+
 	usort($forms, static fn (string $a, string $b) : int => strlen($b) <=> strlen($a));
 
 	foreach ($forms as $form) {
@@ -351,13 +356,14 @@ function cacti_snmp_redact_secrets(string $message, array $secrets = []) : strin
  * @return string The reason to log, or '' when there is no message.
  */
 function cacti_snmp_failure_reason(string $message, array $secrets = []) : string {
-	// match on the redacted text, so a credential never decides the reason either
-	$message = cacti_snmp_redact_secrets($message, $secrets);
+	// classify with only the quoted pass phrase removed: replacing a short credential
+	// such as 'e' would garble the extension's own words and hide a known reason
+	$classify = cacti_snmp_redact_secrets($message);
 
-	if (preg_match('/Error generating a key for (authentication|privacy) pass phrase/i', $message, $matches)) {
+	if (preg_match('/Error generating a key for (authentication|privacy) pass phrase/i', $classify, $matches)) {
 		$which = strtolower($matches[1]);
 
-		if (stripos($message, 'too short') !== false) {
+		if (stripos($classify, 'too short') !== false) {
 			return "The SNMPv3 $which pass phrase is shorter than the 8 characters SNMPv3 requires";
 		}
 
@@ -382,12 +388,12 @@ function cacti_snmp_failure_reason(string $message, array $secrets = []) : strin
 	];
 
 	foreach ($known as $match => $reason) {
-		if (stripos($message, $match) !== false) {
+		if (stripos($classify, $match) !== false) {
 			return $reason;
 		}
 	}
 
-	return trim($message);
+	return trim(cacti_snmp_redact_secrets($message, $secrets));
 }
 
 /**
