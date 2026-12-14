@@ -23,7 +23,12 @@
 namespace UserCopyAccountStateTest;
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
-cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'user_copy', __NAMESPACE__);
+
+beforeAll(function () : void {
+	// Start request coverage before the source slice loads so its lines are credited to lib/auth.php.
+	require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
+	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'user_copy', __NAMESPACE__);
+});
 
 function input_validate_input_number($value, $variable = '') : void {
 }

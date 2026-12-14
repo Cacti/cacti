@@ -1,0 +1,5 @@
+# dispatch: user_admin.php lib/auth.php
+# These tests also run under Pest; the request coverage helper they load
+# credits the lines they run from a source slice to the real files.
+run_pest_probe tests/Unit/Security/Auth/UserSaveRevocationTest.php '^(user_admin\.php|tests/Unit/Security/Auth/UserSaveRevocationTest\.php)$'
+run_pest_probe tests/Unit/Security/Auth/UserCopyAccountStateTest.php '^(lib/auth\.php|tests/Unit/Security/Auth/UserCopyAccountStateTest\.php)$'

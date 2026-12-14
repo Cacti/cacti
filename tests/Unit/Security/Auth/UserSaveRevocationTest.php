@@ -120,9 +120,11 @@ function session_id() {
 	return 'current-session';
 }
 
-if (!function_exists(__NAMESPACE__ . '\\form_save')) {
+beforeAll(function () : void {
+	// Start request coverage before the source slice loads so its lines are credited to user_admin.php.
+	require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/user_admin.php', 'form_save', __NAMESPACE__);
-}
+});
 
 /** Statements that remove sessions, as [sql, params] pairs. */
 function session_deletes() {
