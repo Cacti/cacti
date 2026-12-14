@@ -103,6 +103,7 @@ Cacti CHANGELOG
 -security#9390: Harden - Bind the values in the Data Collector duplicate host check and accept only interface names on IPv6 addresses as zone indexes
 -security#9454: Count Device exceptions instead of tree exceptions in get_simple_device_perms(), so a Device policy of Allow with Device deny exceptions no longer lists the denied Devices, and their sites and tree branches, through get_allowed_devices()
 -security#9454: Harden - Under Restrictive and Graph Template Based graph permissions, take the Device shortcut in get_simple_device_perms() only when the user, or one of their enabled groups, has every Graph, Tree, Device and Graph Template policy Allow with no exceptions, so other users list only Devices with a permitted Graph, and let the Device and Graph shortcuts count an enabled group that has no exceptions
+-security#9643: Keep sign-in state and old group memberships out of user copies, end a user's sessions after a password change, and ask for a Data Collector's database password when its connection changes
 -issue#9598: Stop a CSRF timeout, a stale history entry or the Data Query graph mapping delete dialog from requesting a POST-only action by GET and leaving a blank page
 -issue#9597: Colour the Automation Matching Objects highlight and the report preview text through the theme so they stay readable in dark themes, and stop Emerald and Deepness padding sortable table headers twice
 -issue: Center the Device Status column in the Automation matching Devices, Graphs, Objects and Tree Items tables
