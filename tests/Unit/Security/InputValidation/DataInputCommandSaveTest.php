@@ -24,7 +24,7 @@ test('data-input form rejects shell syntax and control characters and keeps quot
 
 test('saving an input string that cannot be run still saves it and warns the administrator', function (string $command, int $type, bool $warned) {
 	$result  = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/DataInputCommand.php', ['form', base64_encode($command), (string) $type]);
-	$warning = 'The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) or a variable as the command name.  Use $(...) for backticks, or put the command in a wrapper script and call that script from the input string.';
+	$warning = 'The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string.';
 
 	expect($result['writes'])->toBe(1)
 		->and($result['blocked'])->toBeFalse()

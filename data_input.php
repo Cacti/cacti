@@ -144,7 +144,7 @@ function form_save() {
 				data_input_save_message($data_input_id);
 
 				if (in_array((int) $save['type_id'], array(DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER), true) && !data_input_template_is_supported((string) $save['input_string'])) {
-					raise_message('data_input_unsupported', __('The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) or a variable as the command name.  Use $(...) for backticks, or put the command in a wrapper script and call that script from the input string.'), MESSAGE_LEVEL_WARN);
+					raise_message('data_input_unsupported', __('The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string.'), MESSAGE_LEVEL_WARN);
 				}
 
 				/* get a list of each field so we can note their sequence of occurrence in the database */

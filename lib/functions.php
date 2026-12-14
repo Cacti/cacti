@@ -3210,6 +3210,11 @@ function substitute_script_path($template, $escaped_values) {
 	$name  = '(?:[A-Za-z]|_[A-Za-z0-9_])[A-Za-z0-9_]*+';
 	$field = '<[A-Za-z0-9_]+>';
 
+	// Variables that the shell calculates with when they are set, which can evaluate even
+	// plain text, and variables that decide how the shell runs commands.
+	$numbers = 'HISTCMD|OPTIND|PS4|S?RANDOM|SECONDS';
+	$special = 'BASH\S*+|(?:DY)?LD_[A-Z0-9_]++|ENV|IFS|PATH|PROMPT_COMMAND|SHELLOPTS';
+
 	$patterns = [
 		// text outside quotes, inside double quotes and inside single quotes
 		''         => '~\G(?:\{[a-z_]*+\}|[A-Za-z0-9_./:,@%+=\~^*?![\]#\r\x80-\xff-]|\\\\(?!' . $field . ')[\x20-\x7e])++~',
@@ -3224,7 +3229,7 @@ function substitute_script_path($template, $escaped_values) {
 		'dollar"'  => '~\G\$(?=[ /|),.:;%]|\\\\(?!' . $field . ')|"(?:[ \t\r\n;|&)]|\z))~',
 		// {} and {a,b} as an argument
 		'brace'    => '~\G\{[A-Za-z0-9_.,/-]*+\}(?=[ \t\n;|&)]|\z)~',
-		'for'      => '~\Gfor[ \t]++' . $name . '[ \t]++in(?=[ \t])~',
+		'for'      => '~\Gfor[ \t]++(?!(?:' . $numbers . '|' . $special . ')[ \t])' . $name . '[ \t]++in(?=[ \t])~',
 		// a file or string test without a field, in front of the next command
 		'test'     => '~\G\[\[ ++-[defhrswxnzL] ++(?:"\$?[A-Za-z0-9_./-]++"|[A-Za-z0-9_./-]++) ++\]\](?= *+(?:&&|\|\||[;\n]|\z))~',
 		'comment'  => '~\G\#[^\'"`$\\\\<>\n]*+(?=\n|\z)~',
@@ -3249,7 +3254,7 @@ function substitute_script_path($template, $escaped_values) {
 
 	// The command that is being read:
 	//   command   - its name, or null while the next word is a command name
-	//   word      - the current word without its quotes, or null; "\0" is an expansion
+	//   word      - the current word without its quotes, or null; "\0" is around an expansion
 	//   field     - whether the word holds a field
 	//   expansion - whether it holds a variable, $(...) or a wildcard, whose value is not known here
 	//   split     - whether an expansion in it is not quoted, so it can be more than one word
@@ -3260,7 +3265,7 @@ function substitute_script_path($template, $escaped_values) {
 	$now  = $new;
 
 	// Judges the word that ends here. False declines the template.
-	$finish = static function (array &$now) use ($idle, $prefix, $refused, $evaluates) {
+	$finish = static function (array &$now) use ($idle, $prefix, $refused, $evaluates, $numbers, $special) {
 		$last  = $now;
 		$word  = (string) $last['word'];
 		$plain = !$last['field'] && !$last['expansion'];
@@ -3275,6 +3280,19 @@ function substitute_script_path($template, $escaped_values) {
 		$now['known'] = $plain && $word !== '-v' && $word !== '-R';
 		$rest         = ltrim($word, 'A..Za..z0..9_');
 		$assignment   = strncmp($rest, '=', 1) === 0 || strncmp($rest, '+=', 2) === 0;
+
+		if ($assignment || strncmp($word, 'BASH_FUNC_', 10) === 0) {
+			// PATH=/opt/bin:$PATH adds to the old value, which is allowed
+			$name  = substr($word, 0, strcspn($word, '+='));
+			$other = str_replace(["\0$" . $name . "\0", "\0\${" . $name . "}\0"], '', $word);
+
+			if (preg_match('~\A(?:' . $numbers . (strpbrk($other, "\0$") === false ? '' : '|' . $special) . ')\z~', $name) !== 0) {
+				return false;
+			}
+		} elseif (in_array($last['command'], ['eval', 'getopts', 'read'], true) &&
+			preg_match('~\A(?:-[A-Za-z]*)?(?:' . $numbers . '|' . $special . ')\z~', $word) !== 0) {
+			return false;
+		}
 
 		if ($last['command'] === null) {
 			if ($assignment || in_array($word, $prefix, true)) {
@@ -3390,7 +3408,7 @@ function substitute_script_path($template, $escaped_values) {
 				$text             = '$(';
 				$now['expansion'] = true;
 				$now['split']     = $now['split'] || $quote === '';
-				$now['word'] .= "\0";
+				$now['word'] .= "\0(";
 				$outer = [$now, $quote];
 				$now   = $new;
 				$quote = '';
@@ -3400,7 +3418,7 @@ function substitute_script_path($template, $escaped_values) {
 			} elseif (($text = $match('variable')) !== '') {
 				$now['expansion'] = true;
 				$now['split']     = $now['split'] || $quote === '';
-				$now['word'] .= "\0";
+				$now['word'] .= "\0" . $text . "\0";
 			} elseif ($outer === null) {
 				// these have one meaning everywhere, but not inside $(...)
 				$text = $match('number');
@@ -3553,7 +3571,7 @@ function log_unsupported_data_input($data_source, $affected) {
 	if (trim((string) preg_replace('/<[A-Za-z0-9_]+>/', '', (string) $data_source['input_string'])) === '') {
 		$reason = 'The input string gives an empty command.';
 	} else {
-		$reason = 'The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) or a variable as the command name.  Use $(...) for backticks, or put the command in a wrapper script and call that script from the input string.';
+		$reason = 'The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string.';
 	}
 
 	cacti_log(sprintf("WARNING: Data Input Method[%d] '%s' cannot run, first seen for %s.  %s", $id, str_replace(array("\r", "\n"), ' ', $data_source['data_input_name']), $affected, $reason), false);

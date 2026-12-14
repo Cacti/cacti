@@ -64,17 +64,65 @@ test('GHSA-c4qp: get_full_test_script_path does not wrap raw field values in man
 	expect($functionsSource)->not->toContain("\$value = \"'\" . \$item['value'] . \"'\";");
 });
 
-// GHSA-g9c7: cacti_exec() must reject binaries starting with a dash or containing
-// embedded whitespace (both are argv-injection vectors).
-test('GHSA-g9c7: cacti_exec rejects binary strings that begin with dash', function () use ($functionsSource) {
-	expect($functionsSource)->toContain('function cacti_exec(');
-	expect($functionsSource)->toContain("if (\$binary[0] === '-')");
-	expect($functionsSource)->toContain('binary must not begin with "-"');
-});
+/**
+ * Runs cacti_exec() in a process of its own, in a directory that holds an executable "-probe".
+ *
+ * @param string $binary The command name to run
+ *
+ * @return array The exit status, the output, the log and whether a command ran
+ */
+function shell_injection_exec($binary) {
+	$root      = dirname(__DIR__, 4);
+	$directory = sys_get_temp_dir() . '/cacti-exec-' . bin2hex(random_bytes(6));
+	mkdir($directory, 0700);
+	file_put_contents($directory . '/-probe', "#!/bin/sh\ntouch ran\n");
+	chmod($directory . '/-probe', 0700);
 
-test('GHSA-g9c7: cacti_exec still rejects whitespace-mixed command strings', function () use ($functionsSource) {
-	expect($functionsSource)->toContain("preg_match('/\\s/', \$binary)");
-});
+	$script = 'define("POLLER_VERBOSITY_LOW", 2); function cacti_log($text) { $GLOBALS["log"][] = $text; } $log = array(); $output = array();'
+		. '$source = file_get_contents(' . var_export($root . '/lib/functions.php', true) . ');'
+		. 'foreach (array("cacti_exec_log_describe", "cacti_exec_host_id", "cacti_exec") as $name) {'
+		. ' preg_match("/^function " . $name . "\\(.*?^}/ms", $source, $match); eval($match[0]); }'
+		. '$status = cacti_exec($argv[1], array("argument"), $output, "", 5);'
+		. 'echo "\n" . json_encode(array("status" => $status, "output" => $output, "log" => $log));';
+
+	$pipes   = array();
+	$process = proc_open(array(PHP_BINARY, '-d', 'display_errors=stderr', '-r', $script, '--', $binary), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes, $directory, array('PATH' => $directory . ':' . getenv('PATH')));
+	$stdout  = stream_get_contents($pipes[1]);
+	$stderr  = stream_get_contents($pipes[2]);
+	proc_close($process);
+
+	$lines  = explode("\n", trim($stdout));
+	$result = json_decode((string) end($lines), true);
+
+	if (!is_array($result)) {
+		throw new RuntimeException('cacti_exec() gave no result: ' . $stdout . $stderr);
+	}
+
+	$result['ran'] = is_file($directory . '/ran');
+
+	array_map('unlink', glob($directory . '/*'));
+	rmdir($directory);
+
+	return $result;
+}
+
+test('cacti_exec does not run a command name that begins with a dash', function ($binary) {
+	$result = shell_injection_exec($binary);
+
+	expect($result['status'])->toBe(255);
+	expect($result['ran'])->toBeFalse();
+	expect($result['output'])->toBe(array());
+	expect($result['log'])->toHaveCount(1);
+	expect($result['log'][0])->toContain('starting with dash');
+})->with(array('-probe', ' -probe'));
+
+test('cacti_exec takes a command name with blanks as one name, not as shell text', function ($binary) {
+	$result = shell_injection_exec($binary);
+
+	expect($result['status'])->toBe(127);
+	expect($result['ran'])->toBeFalse();
+	expect($result['output'])->toBe(array());
+})->with(array('touch ran', 'true; touch ran', "true\ttouch"));
 
 // GHSA-fq9x: the data-input <field> substitution must be single-pass so a value
 // that happens to contain another field's <token> cannot re-inject that later
@@ -135,7 +183,7 @@ test('GHSA-fq9x: a field whose value is another field token is not re-substitute
 	expect($result)->not->toContain('PAYLOAD');
 });
 
-test('GHSA-fq9x: unknown tokens are removed and known tokens are replaced once', function () {
+test('unknown tokens are removed and known tokens are replaced once', function () {
 	expect(substitute_script_path('<unknown>', array()))->toBe('');
 	expect(substitute_script_path('x <f>-<f>', array('f' => "'v'")))->toBe("x 'v'-'v'");
 	expect(substitute_script_path('<a><b>', array('a' => 'X', 'b' => 'Y')))->toBe('XY');

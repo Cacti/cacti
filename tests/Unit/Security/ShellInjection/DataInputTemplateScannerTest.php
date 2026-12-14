@@ -342,6 +342,62 @@ test('an expansion remains usable as text and as a number', function (string $te
 	'export'            => ['export NAME=$NAME:/opt/bin; script <field>'],
 ]);
 
+// The shell calculates with the value of some variables, and others decide what it runs.
+test('a variable with a meaning for the shell takes no unknown value', function (string $template) {
+	expect(substitute_script_path($template, ['field' => escapeshellarg('device value')]))->toBe('');
+})->with([
+	'PATH'                        => ['PATH=$(script <field>) next'],
+	'PATH and another variable'   => ['NAME=$(script <field>); PATH=$PATH:$NAME next'],
+	'PATH and a similar name'     => ['PATH=/opt:$PATHS script <field>'],
+	'PATH in export'              => ['export "PATH=$NAME"; script <field>'],
+	'PATH in env'                 => ['env PATH=$(script <field>) next'],
+	'appended PATH'               => ['PATH+=:$NAME script <field>'],
+	'IFS'                         => ['IFS=$(script <field>); next'],
+	'ENV'                         => ['ENV="$NAME" script <field>'],
+	'BASH_ENV'                    => ['BASH_ENV="$NAME" script <field>'],
+	'BASH_FUNC'                   => ['export BASH_FUNC_next=$NAME; script <field>'],
+	'BASH_FUNC in env'            => ['env "BASH_FUNC_next%%=$NAME" script <field>'],
+	'BASH_ENV in single quotes'   => ['BASH_ENV=\'$NAME\' script <field>'],
+	'loop over BASH_ENV'          => ['for BASH_ENV in $(script <field>); do next; done'],
+	'printf into a variable'      => ['script <field>; printf -v RANDOM %s _'],
+	'BASHOPTS'                    => ['BASHOPTS=$NAME script <field>'],
+	'SHELLOPTS'                   => ['SHELLOPTS=$NAME script <field>'],
+	'PROMPT_COMMAND'              => ['PROMPT_COMMAND=$NAME script <field>'],
+	'LD_PRELOAD'                  => ['LD_PRELOAD=$NAME script <field>'],
+	'DYLD_INSERT_LIBRARIES'       => ['DYLD_INSERT_LIBRARIES=$NAME script <field>'],
+	'PS4'                         => ['script <field>; PS4=x; set -x; next'],
+	'RANDOM'                      => ['script <field>; RANDOM=_'],
+	'SRANDOM in readonly'         => ['script <field>; readonly SRANDOM=_'],
+	'SECONDS in export'           => ['script <field>; export SECONDS=_'],
+	'OPTIND'                      => ['OPTIND=$(script <field>)'],
+	'HISTCMD behind an option'    => ['script <field>; command -p export HISTCMD=_'],
+	'default that is assigned'    => ['script <field> ${OPTIND:=1}'],
+	'loop'                        => ['for RANDOM in 1 2; do script <field>; done'],
+	'loop over PATH'              => ['for PATH in $(script <field>); do next; done'],
+	'read'                        => ['script <field> | while read SECONDS; do next; done'],
+	'read of several'             => ['script <field> | { read -r NAME LD_PRELOAD; next; }'],
+	'read of a quoted name'       => ['script <field> | { read "PA"TH; next; }'],
+	'read into an array'          => ['script <field> | { read -raRANDOM; next; }'],
+	'read behind an option'       => ['script <field> | { command -p read PATH; next; }'],
+	'getopts'                     => ['getopts ab PATH; script <field>'],
+]);
+
+test('a variable with a meaning for the shell takes plain text and its own value', function (string $template) {
+	$value = escapeshellarg('device value');
+	expect(substitute_script_path($template, ['field' => $value]))->toBe(str_replace('<field>', $value, $template));
+})->with([
+	'PATH in front'     => ['PATH=/opt/x:$PATH script <field>'],
+	'PATH at the end'   => ['PATH="${PATH}:/opt/x"; script <field>'],
+	'PATH in export'    => ['export PATH=$PATH:/opt/x LC_ALL=C; script <field>'],
+	'library path'      => ['LD_LIBRARY_PATH=/opt/lib:$LD_LIBRARY_PATH script <field>'],
+	'plain PATH'        => ['PATH=/bin:/usr/bin script <field>'],
+	'locale'            => ['LC_ALL=C LANG=C script <field>'],
+	'empty IFS'         => ['script <field> | while IFS= read -r NAME; do echo "$NAME"; done'],
+	'IFS and a list'    => ['script <field> | while IFS=: read NAME PATHS; do echo "$NAME"; done'],
+	'other variables'   => ['MYPATH=$(script <field>); RANDOM_ID=$MYPATH next "$MYPATH"'],
+	'value of a number' => ['script <field> $RANDOM "$SECONDS"'],
+]);
+
 test('a path setting cannot complete the name of a variable', function () {
 	$values = ['field' => escapeshellarg('device value'), 'path' => 'php', 'full' => '/usr/bin/php'];
 
