@@ -62,7 +62,7 @@ foreach (['db_current_connection', 'db_check_reconnect'] as $function) {
 	eval('namespace DbCheckReconnectTest; use WeakMap;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
 }
 
-const DB_CHECK_RECONNECT_GLOBALS = ['database_hostname', 'database_port', 'database_default', 'database_sessions', 'database_details', 'database_replaced'];
+const DB_CHECK_RECONNECT_GLOBALS = ['config', 'database_hostname', 'database_port', 'database_default', 'database_sessions', 'database_details', 'database_replaced'];
 
 function connection(bool $lost) : object {
 	return new class($lost) {
@@ -80,6 +80,7 @@ beforeEach(function () : void {
 	$this->main  = connection(false);
 	$this->other = connection(true);
 
+	$GLOBALS['config']            = ['base_path' => '/nonexistent'];
 	$GLOBALS['database_hostname'] = 'main';
 	$GLOBALS['database_port']     = 3306;
 	$GLOBALS['database_default']  = 'cacti';
@@ -148,6 +149,21 @@ test('a failed reconnect is logged and keeps the details for the next try', func
 		->and($GLOBALS['db_check_reconnect_log'])->toBe(['ERROR: Unable to replace a lost database connection to other:3306/cacti'])
 		->and($GLOBALS['database_sessions']['main:3306:cacti'])->toBe($this->main)
 		->and($GLOBALS['database_details'])->toHaveCount(2);
+});
+
+test('the default connection can be replaced after a failed reconnect', function () : void {
+	$this->main->lost                  = true;
+	$GLOBALS['db_check_reconnect_new'] = false;
+	$default                           = false;
+
+	expect(db_check_reconnect($default))->toBeFalse();
+
+	$GLOBALS['db_check_reconnect_new'] = connection(false);
+
+	expect(db_check_reconnect($default))->toBeTrue()
+		->and(db_current_connection($this->main))->toBe($GLOBALS['db_check_reconnect_new'])
+		->and($GLOBALS['database_sessions']['main:3306:cacti'])->toBe($GLOBALS['db_check_reconnect_new'])
+		->and(array_column($GLOBALS['database_details'], 'database_hostname'))->toBe(['other']);
 });
 
 test('a lost connection from elsewhere is not replaced by the default one', function () : void {

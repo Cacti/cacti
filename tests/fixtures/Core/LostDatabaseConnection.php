@@ -190,6 +190,16 @@ try {
 	$handle                                   = $second;
 	$result['server is back']                 = [db_check_reconnect($handle), $where($handle), $where($second)];
 
+	// the same for the default connection, with a holder of the lost handle
+	$holder = db_current_connection($connect($database_default));
+
+	$database_details[cacti_object_hash($holder)]['database_port'] = 1;
+	$lose();
+	$failed  = [db_execute('DELETE FROM note'), db_execute('DELETE FROM note')];
+	$default = false;
+
+	$result['default is back'] = [$failed, db_check_reconnect($default), $where(), $where($holder), count($database_details)];
+
 	// a connection that lib/database.php did not open
 	$foreign = new PDO("mysql:host=$database_hostname;port=$database_port;dbname=$second_database", $database_username, $database_password);
 	$lose($foreign);

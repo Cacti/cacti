@@ -53,7 +53,8 @@ test('a lost connection is replaced, and no other one', function () : void {
 				'default is open' => ['default ', ['default']],
 				'messages'        => ['ERROR: Unable to replace a lost database connection to SERVER'],
 			],
-			'server is back' => [true, 'second ', 'second '],
-			'foreign'        => [false, false, 1],
+			'server is back'  => [true, 'second ', 'second '],
+			'default is back' => [[false, false], true, 'default ', 'default ', 2],
+			'foreign'         => [false, false, 1],
 		]);
 })->skip(!getenv('HELPER_DB_HOST'), 'Set HELPER_DB_HOST to a disposable server with CREATE DATABASE permission');

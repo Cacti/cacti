@@ -387,6 +387,13 @@ function db_check_reconnect(&$db_conn = false, $log = true) {
 	}
 
 	if ($cnn_id === false) {
+		// the next try has to find the lost default connection, to replace it for all its holders
+		if ($lost === $default) {
+			foreach ($slots as $slot) {
+				$database_sessions[$slot] = $lost;
+			}
+		}
+
 		if ($log) {
 			cacti_log('ERROR: Unable to replace a lost database connection' . (cacti_sizeof($details) ? ' to ' . $details[0] . ':' . $details[5] . '/' . $details[3] : ''), false, 'DBCALL');
 		}
