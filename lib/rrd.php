@@ -4686,7 +4686,7 @@ function rrdtool_cacti_compare($data_source_id, &$info) {
 	/* create an empty diff array to hold the differences */
 	$diff = array();
 
-	if ($cacti_info['step'] != $info['step']) {
+	if (isset($cacti_info['step']) && $cacti_info['step'] != $info['step']) {
 		$diff['step'] = __("The required RRDfile step size is '%s' but observed step is '%s'", $cacti_info['step'], $info['step']);
 	}
 
