@@ -18066,6 +18066,16 @@ msgstr "Pēdējo reizi šis datu savācējs tika pilnībā sinhronizēts ar galv
 msgid "No Data Collectors Found"
 msgstr "Nav atrasts neviens datu savācējs"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Nav atrasts neviens datu savācējs"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Palaist pārbaudi"

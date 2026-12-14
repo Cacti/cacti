@@ -17939,6 +17939,16 @@ msgstr "Die laaste keer wat hierdie dataversamelaar volledig met die hoof-Cacti-
 msgid "No Data Collectors Found"
 msgstr "Geen dataversamelaars gevind nie"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Geen dataversamelaars gevind nie"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "RRD-kontrole"

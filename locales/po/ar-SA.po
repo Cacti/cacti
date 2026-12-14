@@ -18208,6 +18208,16 @@ msgstr "كانت آخر مرة تمت فيها مزامنة أداة تجميع 
 msgid "No Data Collectors Found"
 msgstr "لا توجد جامعي البيانات"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "لا توجد جامعي البيانات"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "فحص RRD"
