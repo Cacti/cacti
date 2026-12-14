@@ -32,17 +32,15 @@ set_default_action();
 
 switch (get_request_var('action')) {
 	case 'save':
+		// form_save() always redirects, so the request never falls through
 		form_save();
-
-		break;
 	case 'actions':
 		form_actions();
 
 		break;
 	case 'ajax_test':
+		// provider_ajax_test() always ends the request, so it never falls through
 		provider_ajax_test();
-
-		break;
 	case 'edit':
 		top_header();
 
@@ -68,9 +66,9 @@ switch (get_request_var('action')) {
  * value. Switching the provider type replaces the type-specific configuration
  * entirely (the user is warned client-side first).
  *
- * @return void
+ * @return never
  */
-function form_save(): void {
+function form_save(): never {
 	/* saving changes state: require POST so the request carries Cacti's CSRF
 	 * token and cannot be triggered through a crafted GET link */
 	if (!isset($_SERVER['REQUEST_METHOD']) || strtoupper($_SERVER['REQUEST_METHOD']) !== 'POST') {
@@ -321,9 +319,9 @@ function form_actions(): void {
  * the outcome as JSON. State-reading but network-touching, so it requires POST
  * (carrying Cacti's CSRF token) and the Users/Groups realm asserted above.
  *
- * @return void
+ * @return never
  */
-function provider_ajax_test(): void {
+function provider_ajax_test(): never {
 	header('Content-Type: application/json; charset=utf-8');
 
 	if (!isset($_SERVER['REQUEST_METHOD']) || strtoupper($_SERVER['REQUEST_METHOD']) !== 'POST') {

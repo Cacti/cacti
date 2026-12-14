@@ -32,9 +32,8 @@ set_default_action();
 
 switch (get_request_var('action')) {
 	case 'save':
+		// form_save() always redirects, so the request never falls through
 		form_save();
-
-		break;
 	case 'actions':
 		form_actions();
 
@@ -63,9 +62,9 @@ switch (get_request_var('action')) {
  * the previously stored value. Switching the credential type replaces the
  * type-specific properties entirely (the user is warned client-side first).
  *
- * @return void
+ * @return never
  */
-function form_save(): void {
+function form_save(): never {
 	/* saving changes state: require POST so the request carries Cacti's CSRF
 	 * token and cannot be triggered through a crafted GET link */
 	if (!isset($_SERVER['REQUEST_METHOD']) || strtoupper($_SERVER['REQUEST_METHOD']) !== 'POST') {
