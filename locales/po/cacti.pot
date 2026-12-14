@@ -2938,9 +2938,9 @@ msgstr ""
 #: data_input.php
 msgid ""
 "The input string uses shell syntax that is not supported together with input "
-"fields, such as a field inside backticks, $((...)) or an array subscript.  "
-"Put the command in a wrapper script and call that script from the input "
-"string."
+"fields, such as backticks, $((...)) or a variable as the command name.  Use "
+"$(...) for backticks, or put the command in a wrapper script and call that "
+"script from the input string."
 msgstr ""
 
 #: data_input.php

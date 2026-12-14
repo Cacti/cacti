@@ -179,7 +179,7 @@ test('complete shell units beside a field remain usable', function (string $temp
 	'awk program'                     => ["script <field> | awk '{a[$1]=$2} END {print a[\"x\"]}'", "script VALUE | awk '{a[$1]=$2} END {print a[\"x\"]}'"],
 	'sed program'                     => ["script <field> | sed 's/[^0-9]//g'", "script VALUE | sed 's/[^0-9]//g'"],
 	'subshell'                        => ['(cd /tmp && script <field>)', '(cd /tmp && script VALUE)'],
-	'substitution without a field'    => ['script `uname -n` "$(date +%s)" <field>', 'script `uname -n` "$(date +%s)" VALUE'],
+	'substitution without a field'    => ['script $(uname -n) "$(date +%s)" <field>', 'script $(uname -n) "$(date +%s)" VALUE'],
 	'test command and glob'           => ['[ -n <field> ] && script /tmp/[a-z]*', '[ -n VALUE ] && script /tmp/[a-z]*'],
 ]);
 
@@ -301,9 +301,45 @@ test('the output of a command that got a field remains usable as text', function
 	'format with brackets'  => ['printf "[%s] *?" <field>'],
 	'loop over output'      => ['for NAME in $(script <field>); do echo $NAME; done'],
 	'lines of output'       => ['script <field> | while read NAME REST; do echo "$NAME"; done'],
-	'other variable'        => ['TOOL="$(command -v script)"; "$TOOL" <field>'],
-	'variable without a -v' => ['[ $NAME -gt 5 ] && script <field>'],
+	'variable without a -v' => ['[ "$NAME" -gt 5 ] && script <field>'],
 	'export'                => ['export LANG=C PATH=$PATH:/opt/bin; script <field>'],
+]);
+
+test('an expansion is declined where its value would be evaluated', function (string $template) {
+	expect(substitute_script_path($template, ['field' => escapeshellarg('device value')]))->toBe('');
+})->with([
+	'backticks'                    => ['script `next` <field>'],
+	'backticks, double-quoted'     => ['script "`next`" <field>'],
+	'backticks behind a field'     => ['script <field>; `let _`'],
+	'variable as a name'           => ['"$NAME" <field>'],
+	'variable in a name'           => ['script <field> | $NAME/bin/next'],
+	'output as a name'             => ['script <field> > /tmp/x; "$(cat /tmp/x)"'],
+	'output behind a pipe'         => ['script <field> | $(cat)'],
+	'variable as a format'         => ['script <field>; printf "$NAME" x'],
+	'output as a format'           => ['script <field> > /tmp/x; printf "$(cat /tmp/x)" x'],
+	'variable for printf -v'       => ['script <field>; printf -v "$NAME" x'],
+	'unquoted variable in a test'  => ['script <field>; [ $NAME -gt 5 ]'],
+	'unquoted output in a test'    => ['script <field> > /tmp/x; test $(cat /tmp/x) -gt 5'],
+	'unquoted variable in [['      => ['script <field>; [[ -f $NAME ]] && next'],
+	'variable for test -v'         => ['script <field>; [ -v "$NAME" ]'],
+	'variable for read'            => ['script <field> | read "$NAME"'],
+	'variable for set'             => ['script <field>; set -- $NAME'],
+	'variable behind an option'    => ['script <field>; command -p $NAME'],
+]);
+
+test('an expansion remains usable as text and as a number', function (string $template) {
+	$value = escapeshellarg('device value');
+	expect(substitute_script_path($template, ['field' => $value]))->toBe(str_replace('<field>', $value, $template));
+})->with([
+	'exit status'       => ['script <field>; if [ $? -eq 0 ]; then echo $?; fi'],
+	'status of output'  => ['NAME=$(script <field>; echo $?); echo $NAME'],
+	'quoted in a test'  => ['script <field>; [ "$NAME" -gt "$OTHER" ] && echo 1'],
+	'quoted in [['      => ['[[ -f "$NAME" ]] && script <field>'],
+	'printf argument'   => ['printf "%s %s" "$NAME" $(script <field>)'],
+	'stored and tested' => ['NAME=$(script <field>); [ "$NAME" -gt 5 ] && echo 1'],
+	'stored by read'    => ['script <field> | while read NAME REST; do echo "$NAME"; done'],
+	'file name'         => ['script <field> > "$NAME"'],
+	'export'            => ['export NAME=$NAME:/opt/bin; script <field>'],
 ]);
 
 test('a path setting cannot complete the name of a variable', function () {
@@ -449,7 +485,6 @@ test('the same commands without a field remain usable beside one', function (str
 	'condition'      => ['if [ -r <field> ]; then cat <field>; else echo U; fi'],
 	'group'          => ['{ script <field>; next <field>; } | sort'],
 	'test'           => ['[ <field> = x ] || printf "%s %s\\n" <field> <field>'],
-	'quoted command' => ['"$NAME" <field>'],
 ]);
 
 // Inside $(...) the shells do not agree on what a $, a bracket, a parenthesis or
@@ -512,7 +547,6 @@ test('shell syntax that cannot evaluate a field remains usable', function (strin
 	'error redirect in a substitution'  => ['echo $(script <field> 2>/dev/null)'],
 	'quoted substitution with redirect' => ['echo "$(script <field> 2>&1 | tail -1)"', 'echo "$(script VALUE 2>&1 | tail -1)"'],
 	'file redirects in a substitution'  => ['echo $(wc -l < /etc/hosts > /tmp/x) $(cat < "<field>")', 'echo $(wc -l < /etc/hosts > /tmp/x) $(cat < VALUE)'],
-	'redirect in backticks'             => ['script `date 2>/dev/null` <field>'],
 	'arithmetic on numbers'             => ['script $((24 * 60 + 1)) "$((1 + 2))" <field>'],
 	'default value'                     => ['script ${NAME:-/usr/bin:x} ${NAME-x} ${NAME:+yes} <field>'],
 	'trimmed value'                     => ['script ${NAME##*/} "${NAME%/}/x" ${NAME%.*} <field>'],

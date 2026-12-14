@@ -69,7 +69,7 @@ $cases = [
 	['${name#<field>}', ['field' => "'p'"], ''],
 	['$' . "\\\n" . '{name:-<field>}', ['field' => "'p'"], ''],
 	['"prefix' . "\\\r\n" . '<field>"', ['field' => "'p'"], ''],
-	['"${HOME}" <field>', ['field' => "'p'"], '"${HOME}" \'p\''],
+	['x "${HOME}" <field>', ['field' => "'p'"], 'x "${HOME}" \'p\''],
 	['"<<" <field>', ['field' => "'p'"], '"<<" \'p\''],
 	['x "\\$(<field>)"', ['field' => "'p'"], 'x "\\$("\'p\'")"'],
 	['x "\\`<field>"', ['field' => "'p'"], 'x "\\`"\'p\'""'],
@@ -87,7 +87,7 @@ $cases = [
 	// A field right after a nested substitution is not an exact wrap of the
 	// outer quote; its closing ) or backtick and that quote must survive.
 	['x "$(printf x)<field>"', ['field' => "'p'"], 'x "$(printf x)"\'p\'""'],
-	['x "`printf x`<field>"', ['field' => "'p'"], 'x "`printf x`"\'p\'""'],
+	['x "`printf x`<field>"', ['field' => "'p'"], ''],
 	['"$(printf x)<path>"', ['path' => '/space path'], '"$(printf x)/space path"'],
 	// Grouping, redirection and plain ${...} operators cannot evaluate a field.
 	['x $(cmd 2>/dev/null) <field>', ['field' => "'p'"], 'x $(cmd 2>/dev/null) \'p\''],
@@ -170,7 +170,7 @@ try {
 	}
 
 	foreach ($payloads as $value) {
-		foreach (['"$(printf x)<field>"', '"`printf x`<field>"'] as $template) {
+		foreach (['"$(printf x)<field>"', '"$(printf x 2>/dev/null)<field>"'] as $template) {
 			$escaped  = $value === '' ? escapeshellarg($value) : cacti_escapeshellarg($value);
 			$command  = substitute_script_path('printf %s ' . $template, ['field' => $escaped]);
 			$expected = 'x' . str_replace(["\r", "\n"], '', $value);

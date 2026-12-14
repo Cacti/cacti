@@ -28,7 +28,7 @@ if (!function_exists(__NAMESPACE__ . '\\get_full_script_path')) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', 'get_full_test_script_path', __NAMESPACE__);
 }
 
-const SCRIPT_PATH_REJECTION_REASON = 'The input string uses shell syntax that is not supported together with input fields, such as a field inside backticks, $((...)) or an array subscript.  Put the command in a wrapper script and call that script from the input string.';
+const SCRIPT_PATH_REJECTION_REASON = 'The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) or a variable as the command name.  Use $(...) for backticks, or put the command in a wrapper script and call that script from the input string.';
 
 beforeEach(function () {
 	$GLOBALS['script_path_rejection_config'] = $GLOBALS['config'];
