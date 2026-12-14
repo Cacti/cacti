@@ -47,6 +47,9 @@ beforeEach(function () {
 afterEach(function () {
 	global $database_sessions;
 
+	// leave no column list for the next connection that reuses this one's object id
+	db_column_type_cache_reset();
+
 	if ($this->previous === null) {
 		unset($database_sessions[$this->connectionKey]);
 	} else {
