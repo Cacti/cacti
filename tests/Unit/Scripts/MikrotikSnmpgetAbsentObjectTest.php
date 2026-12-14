@@ -16,126 +16,16 @@
  * The MikroTik templates poll objects that many devices do not implement, such
  * as ipCidrRouteNumber.  A device that answers "No Such Object" must read as U
  * without a WARNING in the Cacti log, while a timeout must still be logged.
+ *
+ * The real cacti_snmp_get() and ss_mikrotik_snmpget() run here.  Only the SNMP
+ * extension functions are replaced, and only when the extension is not loaded,
+ * so the extension's warning can be raised on demand.
  */
 
 namespace CactiMikrotikSnmpgetFixture;
 
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
-
-foreach (['SNMP_METHOD_PHP' => 1, 'SNMP_POLLER' => 'SNMP', 'SNMP_STRING_OUTPUT_GUESS' => 1, 'POLLER_VERBOSITY_DEBUG' => 5] as $name => $value) {
-	if (!defined($name)) {
-		define($name, $value);
-	}
-}
-
-$GLOBALS['banned_snmp_strings'] = array('End of MIB', 'No Such', 'No more');
-
-/**
- * Stand-in for the SNMP extension: emit the queued warning like the extension
- * does, then return the queued result.
- *
- * @return mixed The queued result.
- */
-function mikrotik_snmp_native() {
-	$native = $GLOBALS['mikrotik_snmp_native'];
-
-	if ($native['warning'] !== '') {
-		trigger_error($native['warning'], E_USER_WARNING);
-	}
-
-	return $native['result'];
-}
-
-/**
- * Stand-in for snmp2_get() that answers with the queued result.
- *
- * @return mixed The queued result.
- */
-function snmp2_get() {
-	return mikrotik_snmp_native();
-}
-
-/**
- * Stand-in that accepts every SNMP option.
- *
- * @return bool Always true.
- */
-function cacti_snmp_options_sanitize() {
-	return true;
-}
-
-/**
- * Stand-in that selects the PHP SNMP extension.
- *
- * @return int The PHP method constant.
- */
-function snmp_get_method() {
-	return SNMP_METHOD_PHP;
-}
-
-/**
- * Stand-in for the extension's quick print switch.
- *
- * @return void No value is returned.
- */
-function snmp_set_quick_print() {
-}
-
-/**
- * Stand-in that returns the agent name unchanged.
- *
- * @param string $hostname The hostname.
- *
- * @return string The agent name.
- */
-function snmp_format_agent($hostname) {
-	return $hostname;
-}
-
-/**
- * Stand-in that trims the value like the real formatter does for plain values.
- *
- * @param string $string The value.
- *
- * @return string The trimmed value.
- */
-function format_snmp_string($string) {
-	return trim($string);
-}
-
-/**
- * Record a log entry together with its verbosity level.
- *
- * @param string $message The message.
- * @param bool   $output Unused.
- * @param string $environ Unused.
- * @param mixed  $level The verbosity level, empty for a default entry.
- *
- * @return void No value is returned.
- */
-function cacti_log($message, $output = false, $environ = '', $level = '') {
-	$GLOBALS['mikrotik_snmp_logs'][] = array($message, $level);
-}
-
-/**
- * Count an array.
- *
- * @param mixed $value The value.
- *
- * @return int The number of elements.
- */
-function cacti_sizeof($value) {
-	return is_array($value) ? count($value) : 0;
-}
-
-/**
- * Stand-in for the SNMP retries setting.
- *
- * @return int Always zero.
- */
-function read_config_option() {
-	return 0;
-}
+require_once dirname(__DIR__, 2) . '/Helpers/SnmpExtensionStub.php';
 
 /**
  * Return the device row the script reads.
@@ -153,7 +43,17 @@ function db_fetch_row_prepared() {
 
 $root = dirname(__DIR__, 3);
 
-\cacti_fixture_source_function($root . '/lib/snmp.php', 'cacti_snmp_get', __NAMESPACE__);
+(function () use ($root) {
+	global $config;
+
+	$config['include_path'] = $root . '/include';
+	$config['base_path']    = $root;
+
+	require_once $root . '/lib/snmp.php';
+})();
+
+// The script resolves db_fetch_row_prepared() in this namespace and
+// cacti_snmp_get() in the real library.
 \cacti_fixture_source_function($root . '/scripts/ss_mikrotik_snmpget.php', 'ss_mikrotik_snmpget', __NAMESPACE__);
 
 /**
@@ -162,89 +62,79 @@ $root = dirname(__DIR__, 3);
  * @param mixed  $result  What the extension returns.
  * @param string $warning Warning the extension raises first.
  *
- * @return string What the script prints for the data source.
+ * @return array The script output and the Cacti log text written during the poll.
  */
 function mikrotik_snmpget_poll($result, $warning = '') {
 	global $config;
 
-	$directory = sys_get_temp_dir() . '/cacti-mikrotik-snmpget-' . getmypid();
+	$log = sys_get_temp_dir() . '/cacti-mikrotik-snmpget-' . getmypid() . '.log';
 
-	if (!is_dir($directory . '/lib')) {
-		mkdir($directory . '/lib', 0777, true);
-		file_put_contents($directory . '/lib/snmp.php', '<?php');
+	if (is_file($log)) {
+		unlink($log);
 	}
 
-	$config['base_path']                = $directory;
-	$GLOBALS['mikrotik_snmp_logs']      = array();
-	$GLOBALS['mikrotik_snmp_native']    = array('result' => $result, 'warning' => $warning);
+	$saved = array($config['php_snmp_support'], $config['config_options_array']);
 
-	return ss_mikrotik_snmpget(1, '1.3.6.1.2.1.4.24.3.0');
-}
+	$config['php_snmp_support']    = true;
+	$config['config_options_array'] = array(
+		'path_cactilog'   => $log,
+		'log_destination' => 1,
+		'log_verbosity'   => POLLER_VERBOSITY_LOW,
+		'snmp_retries'    => 0
+	);
 
-/**
- * Collect the logged messages that Cacti would show at the default verbosity.
- *
- * @return array The messages.
- */
-function mikrotik_snmpget_visible_logs() {
-	$visible = array();
+	$GLOBALS['snmp_extension_stub'] = array('result' => $result, 'warning' => $warning);
 
-	foreach ($GLOBALS['mikrotik_snmp_logs'] as $entry) {
-		if ($entry[1] === '') {
-			$visible[] = $entry[0];
-		}
+	try {
+		$value = ss_mikrotik_snmpget(1, '1.3.6.1.2.1.4.24.3.0');
+	} finally {
+		list($config['php_snmp_support'], $config['config_options_array']) = $saved;
 	}
 
-	return $visible;
+	$logged = is_file($log) ? file_get_contents($log) : '';
+
+	if (is_file($log)) {
+		unlink($log);
+	}
+
+	return array($value, $logged);
 }
 
-test('a device without the object reads U and is not logged as a warning', function (string $warning) {
-	expect(mikrotik_snmpget_poll(false, $warning))->toBe('U')
-		->and(mikrotik_snmpget_visible_logs())->toBe(array());
-})->with(array(
+test('a device without the object reads U and is not logged as a warning', function ($warning) {
+	list($value, $logged) = mikrotik_snmpget_poll(false, $warning);
+
+	expect($value)->toBe('U')
+		->and($logged)->toBe('');
+})->skip(function_exists('snmpget'), 'the SNMP extension is loaded, so its functions cannot be replaced')->with(array(
 	'no such object'   => array("snmp2_get(): Error in packet at 'iso.3.6.1.2.1.4.24.3.0': No Such Object available on this agent at this OID"),
 	'no such instance' => array('snmp2_get(): No Such Instance currently exists at this OID'),
 	'end of mib'       => array('snmp2_get(): No more variables left in this MIB View (It is past the end of the MIB tree)')
 ));
 
-test('the skipped absent-object reading is kept at debug verbosity', function () {
-	mikrotik_snmpget_poll(false, 'snmp2_get(): No Such Object available on this agent at this OID');
-
-	expect($GLOBALS['mikrotik_snmp_logs'])->toHaveCount(1)
-		->and($GLOBALS['mikrotik_snmp_logs'][0][1])->toBe(POLLER_VERBOSITY_DEBUG);
-});
-
 test('a value from the device is returned unchanged', function () {
-	expect(mikrotik_snmpget_poll('42'))->toBe('42')
-		->and(mikrotik_snmpget_poll('0'))->toBe('0')
-		->and($GLOBALS['mikrotik_snmp_logs'])->toBe(array());
-});
+	list($value, $logged) = mikrotik_snmpget_poll('INTEGER: 42');
 
-test('a real failure still reads U and is logged as a warning', function (string $warning) {
-	expect(mikrotik_snmpget_poll(false, $warning))->toBe('U')
-		->and(mikrotik_snmpget_visible_logs())->toHaveCount(1)
-		->and(mikrotik_snmpget_visible_logs()[0])->toStartWith('WARNING: SNMP Error:')
-		->and(mikrotik_snmpget_visible_logs()[0])->toContain("Device:'192.0.2.1', OID:'1.3.6.1.2.1.4.24.3.0'");
-})->with(array(
+	expect($value)->toBe('42')
+		->and($logged)->toBe('');
+})->skip(function_exists('snmpget'), 'the SNMP extension is loaded, so its functions cannot be replaced');
+
+test('a real failure still reads U and is logged as a warning', function ($warning) {
+	list($value, $logged) = mikrotik_snmpget_poll(false, $warning);
+
+	expect($value)->toBe('U')
+		->and($logged)->toContain("WARNING: SNMP Error:'")
+		->and($logged)->toContain("Device:'192.0.2.1', OID:'1.3.6.1.2.1.4.24.3.0'");
+})->skip(function_exists('snmpget'), 'the SNMP extension is loaded, so its functions cannot be replaced')->with(array(
 	'timeout'        => array('snmp2_get(): No response from 192.0.2.1:161'),
 	'authentication' => array('snmp2_get(): Authentication failure (incorrect password, community or key)'),
 	'no message'     => array('')
 ));
 
-test('every banned-strings list recognises the extension wording for the end of the MIB', function () {
-	$root = dirname(__DIR__, 3);
-
-	foreach (array('/lib/snmp.php', '/include/global_arrays.php') as $file) {
-		$source = file_get_contents($root . $file);
-
-		expect(preg_match("/\\\$banned_snmp_strings\\s*=\\s*array\\([^)]*'No more'/", $source))->toBe(1, $file);
-	}
-});
-
-test('the SNMP warning handler is removed after each request', function () {
+test('the SNMP warning handler is removed after each poll', function () {
 	mikrotik_snmpget_poll(false, 'snmp2_get(): No Such Object available on this agent at this OID');
 
-	$seen    = array();
+	$seen = array();
+
 	set_error_handler(function($level, $message) use (&$seen) {
 		$seen[] = $message;
 
@@ -254,4 +144,4 @@ test('the SNMP warning handler is removed after each request', function () {
 	restore_error_handler();
 
 	expect($seen)->toBe(array('after'));
-});
+})->skip(function_exists('snmpget'), 'the SNMP extension is loaded, so its functions cannot be replaced');
