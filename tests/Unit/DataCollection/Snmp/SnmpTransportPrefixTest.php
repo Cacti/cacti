@@ -69,20 +69,28 @@ test('only tcp: and tcp6: hosts need the Net-SNMP binary', function (string $hos
 	'plain'       => ['localhost', false],
 ]);
 
-test('every procedural ext-snmp call builds its target with snmp_format_native_agent', function () : void {
-	// CACTI_PHP_SNMP is off in the unit tests, so the calls cannot be driven
-	// directly: inspect the target each ext-snmp call is given instead.
-	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/snmp.php');
+test('the ext-snmp calls are given a target without the udp/udp6 prefix', function () : void {
+	require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SnmpTransportPrefixCoverage.php');
 
-	preg_match_all('/@(snmp(?:2_|3_)?(?:get|getnext)|snmprealwalk|snmp2_real_walk)\(([^,]*),/', $source, $matches);
+	// get, get_raw, getnext, get_multi and the session for every version, plus the v1/v2c walk
+	expect(array_map('count', $result['targets']))->each->toBeIn([5, 6]);
 
-	// get, getnext and get_raw (v1, v2c, v3) plus the v1 and v2c walk
-	expect(count($matches[2]))->toBeGreaterThanOrEqual(11);
-
-	foreach ($matches[2] as $i => $target) {
-		// get_multi builds $agent once, asserted below
-		expect($target === '$agent' || str_starts_with($target, 'snmp_format_native_agent('))->toBeTrue("{$matches[1][$i]}() target: {$target}");
+	foreach ($result['targets'] as $calls) {
+		foreach ($calls as [$call, $agent]) {
+			expect($agent)->not->toMatch('/^(udp|tcp)/i', $call);
+		}
 	}
 
-	expect($source)->toContain('$agent       = snmp_format_native_agent($hostname, $port);');
+	expect($result['targets']['udp6:[2001:db8::1]:1161 v2'][0][1])->toBe('[2001:db8::1]:1161')
+		->and($result['targets']['udp:192.0.2.1 v1'][0][1])->toBe('192.0.2.1:1161');
+});
+
+test('a tcp: host uses the Net-SNMP binary for the session and the get', function () : void {
+	require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SnmpTransportPrefixCoverage.php');
+
+	expect($result['binary']['tcp:192.0.2.1:1161'])->toBe(['native_calls' => 0, 'binary_session' => true])
+		->and($result['binary']['tcp6:[2001:db8::1]:1161'])->toBe(['native_calls' => 0, 'binary_session' => true])
+		->and($result['binary']['udp:192.0.2.1:1161']['binary_session'])->toBeFalse();
 });
