@@ -19372,56 +19372,6 @@ msgstr ""
 
 #: lib/plugins.php
 #, php-format
-msgid "Restore failed!  The Plugin '%s' archive Restore failed.  Unable to create directory '%s'."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Restore failed!  The available Plugin '%s' Load failed.  Unable to create directory '%s'."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Restore failed!  The archived Plugin '%s' Restore failed. Unable to create directory %s"
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Load failed!  The available Plugin '%s' Load failed. Unable to create directory %s"
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Restore succeeded!  The archived Plugin '%s' Restore succeeded."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Load succeeded!  The available Plugin '%s' Load succeeded."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Restore failed!  The archived Plugin '%s' Restore failed.  Check the cacti.log for warnings."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Load failed!  The available Plugin '%s' Load failed.  Check the cacti.log for warnings."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Restore failed!  Unable to locate the archive record for Plugin '%s' in the database."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Load failed!  Unable to locate the available record for Plugin '%s' in the database."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
 msgid "The Plugin '%s' has been archived successfully."
 msgstr ""
 
@@ -19437,11 +19387,6 @@ msgstr ""
 
 #: lib/plugins.php plugins.php
 msgid "Plugins"
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Requires: Cacti >= %s"
 msgstr ""
 
 #: lib/plugins.php
@@ -19487,10 +19432,6 @@ msgstr ""
 #: lib/plugins.php
 #, php-format
 msgid "Unable to reach The Cacti Groups GitHub site.  No plugin data retrieved in %0.2f seconds."
-msgstr ""
-
-#: lib/plugins.php
-msgid "You have been rate limited by Google.  Please create yourself a personal access token before trying this again"
 msgstr ""
 
 #: lib/reports.php
@@ -25905,4 +25846,200 @@ msgstr ""
 
 #: vdef.php
 msgid "No VDEFs"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Allow HTTP Plugin Repository"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The Base API Repository URL must use HTTPS. Check this only for a lab mirror that cannot offer HTTPS; plugin archives are then fetched without transport encryption."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive is larger than the size limit."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive could not be decompressed or expands past the size limit."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive expands past the size limit."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive is truncated."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive contains a link or special file, which is not allowed."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive contains too many entries."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin directory is missing."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "A plugin file could not be read."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive is corrupt."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' was not loaded. Its downloaded archive could not be found."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' was not loaded. Installing from a development branch is disabled; enable Unsafe Plugin Installs under Configuration > Settings > General to allow it."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' was not restored. The archive could not be found."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' cannot be installed. %s"
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' installation failed. Review the Cacti log."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' has been installed."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "The plugin archive contains version %s, not release %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin directory is a symbolic link and was not replaced."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Automatic archive before replacing version %s"
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' files were updated from %s to %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin name is not valid."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Another operation on Plugin '%s' is in progress. Try again shortly."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' could not be updated. The current files were left in place. Check the Cacti log."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin archive does not have the expected layout."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin staging directory is a symbolic link."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin archive contains a path outside the plugin directory."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "The plugin archive does not contain the required file %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "The plugin archive is for a plugin named '%s', not '%s'."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin archive does not match its recorded checksum and was not restored."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "A local plugin file could not be kept."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The current plugin directory could not be moved aside."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The new plugin directory could not be moved into place."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+#, php-format
+msgid "The plugin requires Cacti %s, but this is Cacti %s."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+#, php-format
+msgid "The plugin requires PHP %s, but this is PHP %s."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+#, php-format
+msgid "The plugin requires the PHP extension '%s', which is not loaded."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+#, php-format
+msgid "The plugin requires the plugin '%s', which is not installed."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+#, php-format
+msgid "The plugin requires '%s' %s, but version %s is installed."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+msgid "The plugins directory is not writable by Cacti."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+msgid "There is not enough free disk space to stage the plugin."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "Requires: Cacti %s"
+msgstr ""
+
+#: lib/plugins.php
+msgid "(no version declared)"
+msgstr ""
+
+#: lib/plugins.php
+msgid "You have been rate limited by GitHub.  Please create yourself a personal access token before trying this again"
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "The plugin repository request failed: %s"
 msgstr ""

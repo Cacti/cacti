@@ -1,0 +1,732 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDTool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+ | This code is designed, written, and maintained by the Cacti Group. See  |
+ | about.php and/or the AUTHORS file for specific developer information.   |
+ +-------------------------------------------------------------------------+
+ | http://www.cacti.net/                                                   |
+ +-------------------------------------------------------------------------+
+*/
+
+declare(strict_types = 1);
+
+namespace Cacti\Plugin;
+
+use Psr\Log\LoggerInterface;
+
+require_once __DIR__ . '/PluginException.php';
+require_once __DIR__ . '/PluginResult.php';
+require_once __DIR__ . '/PluginArchive.php';
+require_once __DIR__ . '/PluginPreflight.php';
+require_once dirname(__DIR__) . '/CactiFilesystem.php';
+require_once dirname(__DIR__) . '/CactiProcessLock.php';
+
+/**
+ * Places plugin files on disk: load from the repository, restore from an
+ * archive, archive, and install.
+ *
+ * A new copy is never written over the live plugin. It is extracted into
+ * plugins/.staging/<name>-<random>, checked, and only then swapped in by
+ * renaming directories, after the current copy has been archived. If any step
+ * fails the live plugin is left as it was and the staging copy is removed.
+ * Every operation on one plugin holds a per-plugin lock, and each one is
+ * recorded through the PSR-3 logger, which also writes to the Cacti log.
+ */
+final class PluginInstaller {
+	/** The staging directory under the plugins directory. */
+	public const STAGING = '.staging';
+
+	private \Closure $lockFactory;
+	private LoggerInterface $logger;
+	private \Closure $rename;
+
+	/**
+	 * @param string               $pluginsPath The plugins directory.
+	 * @param \Closure|null        $lockFactory Returns the lock for a plugin name, or false.
+	 * @param LoggerInterface|null $logger      The audit logger.
+	 * @param \Closure|null        $rename      Replaces rename() for the swap, so tests can fail it.
+	 */
+	public function __construct(private string $pluginsPath = CACTI_PATH_PLUGINS, ?\Closure $lockFactory = null, ?LoggerInterface $logger = null, ?\Closure $rename = null) {
+		$this->lockFactory = $lockFactory ?? plugin_operation_lock(...);
+		$this->logger      = $logger ?? new \Cacti\Logging\Logger('PLUGIN');
+		$this->rename      = $rename ?? static fn (string $from, string $to) : bool => @rename($from, $to);
+	}
+
+	/**
+	 * Places a fetched plugin release or branch from plugin_available.
+	 *
+	 * @param string $plugin The plugin directory name.
+	 * @param string $tag    The release tag or branch.
+	 *
+	 * @return PluginResult The outcome.
+	 */
+	public function load(string $plugin, string $tag) : PluginResult {
+		$source = 'available:' . $tag;
+
+		$row = db_fetch_row_prepared('SELECT plugin, tag_name, is_branch, archive, published_at
+			FROM plugin_available
+			WHERE plugin = ?
+			AND tag_name = ?',
+			[$plugin, $tag]);
+
+		// The table collates case-insensitively, so the stored row must match
+		// the request exactly before its flags are trusted.
+		if (!is_array($row) || ($row['plugin'] ?? null) !== $plugin || ($row['tag_name'] ?? null) !== $tag) {
+			return $this->refuse('load', $plugin, $source, __('Plugin \'%s\' was not loaded. Its downloaded archive could not be found.', $plugin));
+		}
+
+		$branch = (int) $row['is_branch'] !== 0;
+
+		// The list hides branches unless they are allowed, but the request
+		// names the tag, so the setting is enforced here as well.
+		if ($branch && read_config_option('github_allow_unsafe') !== 'on') {
+			return $this->refuse('load', $plugin, $source, __('Plugin \'%s\' was not loaded. Installing from a development branch is disabled; enable Unsafe Plugin Installs under Configuration > Settings > General to allow it.', $plugin));
+		}
+
+		$archive = base64_decode((string) ($row['archive'] ?? ''), true);
+
+		if ($archive === false || $archive === '') {
+			return $this->refuse('load', $plugin, $source, __('Plugin \'%s\' was not loaded. Its downloaded archive could not be found.', $plugin));
+		}
+
+		// A release must contain the version its tag names.
+		$result = $this->deploy($plugin, $archive, $source, true, null, $branch ? null : $tag);
+
+		if ($result->ok) {
+			db_execute_prepared('UPDATE plugin_config
+				SET last_updated = ?
+				WHERE directory = ?',
+				[$branch ? date('Y-m-d H:i:s') : $row['published_at'], $plugin]);
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Places a plugin copy saved in plugin_archive.
+	 *
+	 * @param string $plugin The plugin directory name.
+	 * @param int    $id     The archive id.
+	 *
+	 * @return PluginResult The outcome.
+	 */
+	public function restore(string $plugin, int $id) : PluginResult {
+		$source = 'archive:' . $id;
+
+		$row = db_fetch_row_prepared('SELECT archive, dir_md5sum, last_updated
+			FROM plugin_archive
+			WHERE plugin = ?
+			AND id = ?',
+			[$plugin, $id]);
+
+		$archive = is_array($row) && isset($row['archive']) ? base64_decode((string) $row['archive'], true) : false;
+
+		if ($archive === false || $archive === '') {
+			return $this->refuse('restore', $plugin, $source, __('Plugin \'%s\' was not restored. The archive could not be found.', $plugin));
+		}
+
+		$result = $this->deploy($plugin, $archive, $source, false, (string) $row['dir_md5sum']);
+
+		if ($result->ok) {
+			db_execute_prepared('UPDATE plugin_config
+				SET last_updated = ?
+				WHERE directory = ?',
+				[$row['last_updated'], $plugin]);
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Saves a copy of the plugin directory in plugin_archive.
+	 *
+	 * @param string $plugin The plugin directory name.
+	 * @param string $note   The administrator's note.
+	 *
+	 * @return PluginResult The outcome.
+	 */
+	public function archive(string $plugin, string $note = '') : PluginResult {
+		return $this->locked('archive', $plugin, 'directory', function () use ($plugin, $note) : PluginResult {
+			$version = $this->installedVersion($plugin) ?? '';
+			$id      = $this->archiveCurrent($plugin, $note);
+
+			return new PluginResult(true, __('The Plugin \'%s\' has been archived successfully.', $plugin), $version, 'archive:' . $id);
+		});
+	}
+
+	/**
+	 * Installs a plugin that is already on disk.
+	 *
+	 * The INFO file is checked first, including the plugins it requires, and
+	 * then the plugin's own install hook runs through api_plugin_install().
+	 *
+	 * @param string $plugin The plugin directory name.
+	 *
+	 * @return PluginResult The outcome.
+	 */
+	public function install(string $plugin) : PluginResult {
+		return $this->locked('install', $plugin, 'directory', function () use ($plugin) : PluginResult {
+			$info   = $this->readInfo($this->pluginsPath . '/' . $plugin);
+			$errors = $this->preflight($info, true);
+
+			if ($errors !== []) {
+				throw new PluginException(__('Plugin \'%s\' cannot be installed. %s', $plugin, implode(' ', $errors)));
+			}
+
+			if (!api_plugin_install($plugin)) {
+				throw new PluginException(__('Plugin \'%s\' installation failed. Review the Cacti log.', $plugin));
+			}
+
+			return new PluginResult(true, __('Plugin \'%s\' has been installed.', $plugin), '', (string) ($info['version'] ?? ''));
+		});
+	}
+
+	/**
+	 * Stages, checks and swaps in a plugin archive.
+	 *
+	 * @param string      $plugin           The plugin directory name.
+	 * @param string      $archive          The tar or tar.gz bytes.
+	 * @param string      $source           Where the archive came from, for the log.
+	 * @param bool        $repositoryLayout Whether entries sit under one top-level directory, as in a repository tarball.
+	 * @param string|null $expectedChecksum The dir_md5sum the plugin must match, or null to skip that check.
+	 * @param string|null $releaseTag       The release tag the INFO version must match, or null to skip that check.
+	 *
+	 * @return PluginResult The outcome.
+	 */
+	public function deploy(string $plugin, string $archive, string $source, bool $repositoryLayout, ?string $expectedChecksum = null, ?string $releaseTag = null) : PluginResult {
+		$hash = hash('sha256', $archive);
+
+		return $this->locked('deploy', $plugin, $source, function () use ($plugin, $archive, $repositoryLayout, $expectedChecksum, $releaseTag) : PluginResult {
+			$target  = $this->pluginsPath . '/' . $plugin;
+			$from    = $this->readInfo($target)['version'] ?? $this->installedVersion($plugin) ?? '';
+			$staging = '';
+			$retired = '';
+
+			try {
+				$files    = $this->relativeEntries(PluginArchive::entries($archive), $repositoryLayout);
+				$expanded = array_sum(array_map(static fn (array $entry) : int => strlen($entry['data']), $files));
+				$errors   = PluginPreflight::filesystemErrors($this->pluginsPath, $expanded);
+
+				if ($errors !== []) {
+					throw new PluginException(implode(' ', $errors));
+				}
+
+				$staging = $this->createStaging($plugin);
+
+				$this->extract($files, $staging);
+
+				$info = $this->verify($plugin, $staging);
+				$to   = (string) ($info['version'] ?? '');
+
+				if ($expectedChecksum !== null) {
+					$this->verifyChecksum($staging, $expectedChecksum);
+				}
+
+				if ($releaseTag !== null && !plugin_release_matches_version($releaseTag, $to)) {
+					throw new PluginException(__('The plugin archive contains version %s, not release %s.', $to !== '' ? $to : __('Unknown'), $releaseTag));
+				}
+
+				$errors = $this->preflight($info, false);
+
+				if ($errors !== []) {
+					throw new PluginException(implode(' ', $errors));
+				}
+
+				if (is_link($target)) {
+					throw new PluginException(__('The plugin directory is a symbolic link and was not replaced.'));
+				}
+
+				if (is_dir($target)) {
+					$this->archiveCurrent($plugin, __('Automatic archive before replacing version %s', $from !== '' ? $from : __('Unknown')));
+					$this->carryOver($target, $staging);
+				}
+
+				$retired = $this->swap($target, $staging);
+				$staging = '';
+
+				return new PluginResult(true, __('Plugin \'%s\' files were updated from %s to %s.', $plugin, $from !== '' ? $from : __('none'), $to !== '' ? $to : __('Unknown')), $from, $to);
+			} finally {
+				// The staging copy goes whether the swap happened or not; the
+				// retired copy goes only after the new copy is in place.
+				foreach ([$staging, $retired] as $leftover) {
+					$this->removeLeftover($leftover);
+				}
+			}
+		}, $hash);
+	}
+
+	/**
+	 * Removes a staging or retired copy, logging rather than failing when it
+	 * cannot be removed; by then the operation's outcome is already settled.
+	 *
+	 * @param string $directory The directory, or an empty string for none.
+	 */
+	private function removeLeftover(string $directory) : void {
+		if ($directory === '' || !file_exists($directory)) {
+			return;
+		}
+
+		try {
+			\CactiFilesystem::remove($directory);
+		} catch (\Throwable $e) {
+			$this->logger->warning(sprintf('Plugin staging copy %s could not be removed: %s', basename($directory), $e::class));
+		}
+	}
+
+	/**
+	 * Runs one operation under the plugin's lock and records the outcome.
+	 *
+	 * @param string   $operation The operation name, for the log.
+	 * @param string   $plugin    The plugin directory name.
+	 * @param string   $source    Where the files came from, for the log.
+	 * @param \Closure $work      The operation; returns a result or throws.
+	 * @param string   $hash      The archive's SHA-256, for the log.
+	 *
+	 * @return PluginResult The outcome.
+	 */
+	private function locked(string $operation, string $plugin, string $source, \Closure $work, string $hash = '') : PluginResult {
+		if (!plugin_valid_directory_name($plugin)) {
+			return $this->refuse($operation, $plugin, $source, __('The plugin name is not valid.'), $hash);
+		}
+
+		$lock = null;
+
+		try {
+			$lock = ($this->lockFactory)($plugin);
+
+			if (!$lock instanceof \CactiProcessLock || !$lock->acquire()) {
+				$lock = null;
+
+				return $this->refuse($operation, $plugin, $source, __('Another operation on Plugin \'%s\' is in progress. Try again shortly.', $plugin), $hash);
+			}
+
+			$result = $work();
+		} catch (PluginException $e) {
+			$result = PluginResult::failed($e->getMessage(), $this->installedVersion($plugin) ?? '');
+		} catch (\Throwable $e) {
+			$this->logger->error(sprintf('Plugin %s of %s raised %s', $operation, $plugin, $e::class));
+			$result = PluginResult::failed(__('Plugin \'%s\' could not be updated. The current files were left in place. Check the Cacti log.', $plugin), $this->installedVersion($plugin) ?? '');
+		} finally {
+			$lock?->release();
+		}
+
+		$this->audit($operation, $plugin, $source, $hash, $result);
+
+		return $result;
+	}
+
+	/**
+	 * Records and returns a refused operation.
+	 *
+	 * @param string $operation The operation name.
+	 * @param string $plugin    The plugin directory name.
+	 * @param string $source    Where the files came from.
+	 * @param string $message   The reason.
+	 * @param string $hash      The archive's SHA-256, if any.
+	 *
+	 * @return PluginResult The failed result.
+	 */
+	private function refuse(string $operation, string $plugin, string $source, string $message, string $hash = '') : PluginResult {
+		$result = PluginResult::failed($message);
+
+		$this->audit($operation, $plugin, $source, $hash, $result);
+
+		return $result;
+	}
+
+	/**
+	 * Writes one audit line: who, which plugin, versions, source, hash and result.
+	 *
+	 * @param string       $operation The operation name.
+	 * @param string       $plugin    The plugin directory name.
+	 * @param string       $source    Where the files came from.
+	 * @param string       $hash      The archive's SHA-256, if any.
+	 * @param PluginResult $result    The outcome.
+	 */
+	private function audit(string $operation, string $plugin, string $source, string $hash, PluginResult $result) : void {
+		$fields = [
+			'user'   => plugin_operation_actor(),
+			'plugin' => $plugin,
+			'from'   => $result->fromVersion,
+			'to'     => $result->toVersion,
+			'source' => $source,
+			'sha256' => $hash,
+			'result' => $result->ok ? 'success' : 'failure',
+		];
+
+		$line = 'Plugin ' . $operation;
+
+		foreach ($fields as $name => $value) {
+			$line .= ' ' . $name . '=' . ($value === '' ? '-' : preg_replace('/[^A-Za-z0-9_.:@+-]/', '_', substr($value, 0, 128)));
+		}
+
+		if ($result->ok) {
+			$this->logger->notice($line);
+		} else {
+			$this->logger->warning($line . ' reason=' . preg_replace('/[\r\n]+/', ' ', $result->message));
+		}
+	}
+
+	/**
+	 * Maps archive entries to paths relative to the plugin directory.
+	 *
+	 * A repository tarball puts every entry under one top-level directory,
+	 * which is removed, and its hidden top-level entries such as .github are
+	 * skipped, as the earlier loader did.
+	 *
+	 * @param list<array{path: string, type: string, data: string}> $entries          The archive entries.
+	 * @param bool                                                  $repositoryLayout Whether to remove the top-level directory.
+	 *
+	 * @throws PluginException When a repository tarball has entries outside its top-level directory.
+	 *
+	 * @return list<array{path: string, type: string, data: string}> The relative entries.
+	 */
+	private function relativeEntries(array $entries, bool $repositoryLayout) : array {
+		if (!$repositoryLayout) {
+			return $entries;
+		}
+
+		$top      = null;
+		$relative = [];
+
+		foreach ($entries as $entry) {
+			$parts = explode('/', $entry['path'], 2);
+
+			if ($top === null) {
+				$top = $parts[0];
+			}
+
+			if ($parts[0] !== $top) {
+				throw new PluginException(__('The plugin archive does not have the expected layout.'));
+			}
+
+			if (!isset($parts[1]) || $parts[1] === '') {
+				if ($entry['type'] !== 'dir') {
+					throw new PluginException(__('The plugin archive does not have the expected layout.'));
+				}
+
+				continue;
+			}
+
+			// A '..' segment is not hidden; it is left for the containment check to refuse.
+			if (str_starts_with($parts[1], '.') && !str_starts_with($parts[1], '../') && $parts[1] !== '..' && $parts[1] !== '.htaccess') {
+				continue;
+			}
+
+			$entry['path'] = $parts[1];
+			$relative[]    = $entry;
+		}
+
+		return $relative;
+	}
+
+	/**
+	 * Creates a private staging directory for one plugin.
+	 *
+	 * @param string $plugin The plugin directory name.
+	 *
+	 * @throws PluginException When the staging area is unusable.
+	 *
+	 * @return string The new staging directory.
+	 */
+	private function createStaging(string $plugin) : string {
+		$root = $this->pluginsPath . '/' . self::STAGING;
+
+		if (is_link($root)) {
+			throw new PluginException(__('The plugin staging directory is a symbolic link.'));
+		}
+
+		\CactiFilesystem::mkdir($root, 0700);
+
+		// The staging area sits under the web root; deny it to web clients.
+		if (!file_exists($root . '/.htaccess')) {
+			\CactiFilesystem::dumpFile($root . '/.htaccess', "Require all denied\n");
+		}
+
+		$directory = $root . '/' . $plugin . '-' . bin2hex(random_bytes(16));
+
+		\CactiFilesystem::mkdir($directory, 0700);
+		chmod($directory, 0700);
+
+		return $directory;
+	}
+
+	/**
+	 * Writes archive entries into the staging directory.
+	 *
+	 * @param list<array{path: string, type: string, data: string}> $files   The relative entries.
+	 * @param string                                                $staging The staging directory.
+	 *
+	 * @throws PluginException When an entry escapes the directory or would be written through a link.
+	 */
+	private function extract(array $files, string $staging) : void {
+		foreach ($files as $entry) {
+			$path = validate_relative_path_within($entry['path'], $staging);
+
+			if (!is_string($path) || plugin_write_blocked_by_symlink($path, $entry['path'])) {
+				throw new PluginException(__('The plugin archive contains a path outside the plugin directory.'));
+			}
+
+			if ($entry['type'] === 'dir') {
+				\CactiFilesystem::mkdir($path, 0755);
+
+				continue;
+			}
+
+			\CactiFilesystem::mkdir(dirname($path), 0755);
+			\CactiFilesystem::dumpFile($path, $entry['data']);
+		}
+	}
+
+	/**
+	 * Checks that the staged copy is a plugin with the expected name.
+	 *
+	 * @param string $plugin  The plugin directory name.
+	 * @param string $staging The staging directory.
+	 *
+	 * @throws PluginException When INFO or setup.php is missing or the name differs.
+	 *
+	 * @return array<string, string> The INFO keys.
+	 */
+	private function verify(string $plugin, string $staging) : array {
+		foreach (['INFO', 'setup.php'] as $required) {
+			if (is_link($staging . '/' . $required) || !is_file($staging . '/' . $required)) {
+				throw new PluginException(__('The plugin archive does not contain the required file %s.', $required));
+			}
+		}
+
+		$info = $this->readInfo($staging);
+
+		if (strtolower($info['name'] ?? '') !== strtolower($plugin)) {
+			throw new PluginException(__('The plugin archive is for a plugin named \'%s\', not \'%s\'.', $info['name'] ?? '', $plugin));
+		}
+
+		return $info;
+	}
+
+	/**
+	 * Checks the staged copy against the checksum recorded when it was archived.
+	 *
+	 * @param string $staging  The staging directory.
+	 * @param string $expected The recorded dir_md5sum.
+	 *
+	 * @throws PluginException When the checksum is missing or differs.
+	 */
+	private function verifyChecksum(string $staging, string $expected) : void {
+		require_once CACTI_PATH_LIBRARY . '/poller.php';
+
+		if ($expected === '' || md5sum_path($staging) !== $expected) {
+			throw new PluginException(__('The plugin archive does not match its recorded checksum and was not restored.'));
+		}
+	}
+
+	/**
+	 * Reads a plugin directory's INFO file.
+	 *
+	 * @param string $directory The plugin directory.
+	 *
+	 * @return array<string, string> The INFO keys, empty when there is no file.
+	 */
+	private function readInfo(string $directory) : array {
+		$file = $directory . '/INFO';
+
+		if (!is_file($file) || is_link($file)) {
+			return [];
+		}
+
+		// Parse exactly as plugin_load_info_file() does, so the values checked
+		// here are the values Cacti uses once the plugin is in place.
+		$sections = @parse_ini_string((string) file_get_contents($file), true, INI_SCANNER_RAW);
+		$info     = is_array($sections) && isset($sections['info']) && is_array($sections['info']) ? $sections['info'] : [];
+
+		return array_map(strval(...), array_filter($info, is_scalar(...)));
+	}
+
+	/**
+	 * Runs the INFO checks for a plugin.
+	 *
+	 * @param array<string, string> $info         The INFO keys.
+	 * @param bool                  $dependencies Whether to check the plugins it requires.
+	 *
+	 * @return list<string> Problems; empty when the plugin fits.
+	 */
+	private function preflight(array $info, bool $dependencies) : array {
+		if (!$dependencies) {
+			unset($info['requires']);
+		}
+
+		return (new PluginPreflight($info, fn (string $name) : ?string => $this->installedVersion($name)))->errors();
+	}
+
+	/**
+	 * Returns an installed plugin's recorded version.
+	 *
+	 * @param string $plugin The plugin directory name.
+	 *
+	 * @return string|null The version, or null when it is not installed.
+	 */
+	private function installedVersion(string $plugin) : ?string {
+		$version = db_fetch_cell_prepared('SELECT version FROM plugin_config WHERE directory = ?', [$plugin]);
+
+		return is_string($version) && $version !== '' ? $version : null;
+	}
+
+	/**
+	 * Archives the plugin directory as it is now.
+	 *
+	 * @param string $plugin The plugin directory name.
+	 * @param string $note   The archive note.
+	 *
+	 * @throws PluginException When the directory cannot be archived.
+	 *
+	 * @return int The archive id.
+	 */
+	private function archiveCurrent(string $plugin, string $note) : int {
+		require_once CACTI_PATH_LIBRARY . '/poller.php';
+
+		$directory = $this->pluginsPath . '/' . $plugin;
+		$checksum  = is_link($directory) ? false : md5sum_path($directory);
+
+		if ($checksum === false) {
+			throw new PluginException(__('The Plugin \'%s\' archiving process has failed due to the plugin directory being missing.', $plugin));
+		}
+
+		$info   = $this->readInfo($directory);
+		$config = db_fetch_row_prepared('SELECT name, author, webpage, version
+			FROM plugin_config
+			WHERE directory = ?',
+			[$plugin]);
+		$config = is_array($config) ? $config : [];
+
+		$saved = db_execute_prepared('INSERT INTO plugin_archive
+			(plugin, description, author, webpage, version, requires, compat, user_id, dir_md5sum, last_updated, archive_note, archive)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+			[
+				$plugin,
+				$config['name'] ?? ($info['longname'] ?? $plugin),
+				$config['author'] ?? ($info['author'] ?? ''),
+				$config['webpage'] ?? ($info['homepage'] ?? ''),
+				$config['version'] ?? ($info['version'] ?? ''),
+				$info['requires'] ?? '',
+				$info['compat'] ?? '',
+				(int) ($_SESSION[SESS_USER_ID] ?? 0),
+				$checksum,
+				date('Y-m-d H:i:s'),
+				$note,
+				base64_encode(PluginArchive::build($directory)),
+			]);
+
+		if (!$saved) {
+			throw new PluginException(__('The Plugin \'%s\' archiving process has failed.  Check the Cacti log for errors.', $plugin));
+		}
+
+		return (int) db_fetch_insert_id();
+	}
+
+	/**
+	 * Copies files the new copy does not ship from the current plugin directory.
+	 *
+	 * The earlier loader wrote archive files over the live directory, so local
+	 * files such as config.php and plugin data stayed. Copying what the archive
+	 * does not replace keeps that behaviour. Every path that exists in both
+	 * copies takes the current copy's permissions, so a file an administrator
+	 * made private stays private.
+	 *
+	 * @param string $current The live plugin directory.
+	 * @param string $staging The staging directory.
+	 */
+	private function carryOver(string $current, string $staging) : void {
+		$modes    = [];
+		$iterator = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator($current, \FilesystemIterator::SKIP_DOTS),
+			\RecursiveIteratorIterator::SELF_FIRST
+		);
+
+		foreach ($iterator as $file) {
+			/** @var \SplFileInfo $file */
+			$relative    = substr($file->getPathname(), strlen($current) + 1);
+			$destination = $staging . '/' . $relative;
+
+			if ($file->isLink()) {
+				if (!file_exists($destination) && !is_link($destination)) {
+					symlink((string) readlink($file->getPathname()), $destination);
+				}
+
+				continue;
+			}
+
+			if (!file_exists($destination)) {
+				if ($file->isDir()) {
+					\CactiFilesystem::mkdir($destination, 0700);
+				} elseif (!@copy($file->getPathname(), $destination)) {
+					throw new PluginException(__('A local plugin file could not be kept.'));
+				}
+			}
+
+			// A file and a directory of the same name keep the staged type.
+			if ($file->isDir() && is_dir($destination)) {
+				$modes[$destination] = $file->getPerms() & 0777;
+			} elseif (!$file->isDir() && is_file($destination)) {
+				chmod($destination, $file->getPerms() & 0777);
+			}
+		}
+
+		// Directory modes go last, deepest first, so a read-only directory
+		// does not stop its own contents from being copied.
+		foreach (array_reverse($modes, true) as $directory => $mode) {
+			chmod($directory, $mode);
+		}
+	}
+
+	/**
+	 * Replaces the live plugin directory with the staged copy.
+	 *
+	 * @param string $target  The live plugin directory.
+	 * @param string $staging The staging directory.
+	 *
+	 * @throws PluginException When either rename fails; the live copy is put back.
+	 *
+	 * @return string The retired copy to remove, or an empty string.
+	 */
+	private function swap(string $target, string $staging) : string {
+		$retired = '';
+
+		// The new root takes the mode of the directory it replaces, once it is
+		// in place, so a failed swap never leaves an unremovable staging copy.
+		$mode = is_dir($target) ? fileperms($target) & 0777 : 0755;
+
+		if (is_dir($target)) {
+			$retired = $staging . '.old';
+
+			if (!($this->rename)($target, $retired)) {
+				throw new PluginException(__('The current plugin directory could not be moved aside.'));
+			}
+		}
+
+		if (!($this->rename)($staging, $target)) {
+			if ($retired !== '') {
+				($this->rename)($retired, $target);
+			}
+
+			throw new PluginException(__('The new plugin directory could not be moved into place.'));
+		}
+
+		chmod($target, $mode);
+
+		return $retired;
+	}
+}

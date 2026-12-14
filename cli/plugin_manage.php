@@ -148,7 +148,13 @@ if (cacti_sizeof($plugins)) {
 					$message = '';
 
 					if (api_plugin_can_install($plugin, $message)) {
-						$result = api_plugin_install($plugin);
+						$outcome = plugin_installer()->install($plugin);
+						$result  = $outcome->ok;
+
+						if (!$result) {
+							print 'ERROR: ' . $outcome->message . PHP_EOL;
+						}
+
 						$status = db_fetch_cell_prepared('SELECT status FROM plugin_config WHERE directory = ?', [$plugin]);
 
 						if ($result !== false && $status == 4) {

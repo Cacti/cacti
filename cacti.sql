@@ -2309,6 +2309,7 @@ CREATE TABLE `plugin_available` (
   `changelog` blob default NULL,
   `archive` longblob default NULL,
   `last_updated` timestamp NULL default current_timestamp() ON UPDATE current_timestamp(),
+  `is_branch` tinyint(1) unsigned NOT NULL default '0',
   PRIMARY KEY (`plugin`,`tag_name`)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
 
