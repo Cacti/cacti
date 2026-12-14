@@ -296,11 +296,11 @@ check(rrdtool_add_missing_ds(7, '/rra/complete.rrd', 'traffic_in') === false, 'a
 check(rrdtool_add_missing_ds(7, '/rra/readonly.rrd', 'traffic_in:extra') === false, 'a failed tune does not trigger a retry');
 check(preg_grep("/ERROR: Unable to add missing Data Source 'extra'/", $GLOBALS['fixture_log']) !== [], 'a failed tune is logged');
 
-// RRDtool before 1.5 cannot add a Data Source.
+// The stored RRDtool version does not gate the repair; every supported release can tune a Data Source in.
 reset_fixture('on', ['/rra/old.rrd' => ['traffic_in']]);
 $GLOBALS['fixture_rrdtool_version'] = '1.4.9';
-check(rrdtool_add_missing_ds(7, '/rra/old.rrd', 'traffic_in:extra') === false, 'RRDtool before 1.5 is not used to add a Data Source');
-check(preg_grep('/requires RRDtool 1.5 or later/', $GLOBALS['fixture_log']) !== [], 'the RRDtool version limit is logged');
+check(rrdtool_add_missing_ds(7, '/rra/old.rrd', 'traffic_in:extra') === true, 'the repair does not depend on the stored RRDtool version');
+check(preg_grep('/requires RRDtool 1.5 or later/', $GLOBALS['fixture_log']) === [], 'no RRDtool version limit is logged');
 $GLOBALS['fixture_rrdtool_version'] = '1.7.2';
 
 // The Data Source definition resolves its maximum as RRDfile creation does.

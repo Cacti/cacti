@@ -2062,12 +2062,6 @@ function rrdtool_add_missing_ds(int $local_data_id, string $rrd_path, string $te
 		return false;
 	}
 
-	if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
-		cacti_log("WARNING: Unable to add missing Data Source(s) '" . implode("', '", $missing) . "' to RRDfile '$rrd_path' for Local Data ID $local_data_id.  Adding a Data Source requires RRDtool 1.5 or later.", false, $logopt);
-
-		return false;
-	}
-
 	$local = !read_config_option('storage_location');
 
 	// 'rrdtool tune' would replace a symbolic link with a regular file and leave its target unchanged
