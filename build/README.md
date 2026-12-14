@@ -18,7 +18,7 @@ npm run build:js   # or run the sync explicitly
 
 ## What is managed here
 
-jstree, billboard.js, d3, DOMPurify, pace-js, screenfull, select2 and the
+jquery, jstree, billboard.js, d3, DOMPurify, pace-js, screenfull, select2 and the
 tablesorter files (core, widgets, pager) are copied from npm by `sync-js.mjs`.
 
 `pace-js` and `tablesorter` each carry a one-line local fix applied through
@@ -28,11 +28,14 @@ tablesorter files (core, widgets, pager) are copied from npm by `sync-js.mjs`.
 `screenfull` is pinned to 5.2.0, the last non-ESM (UMD) release, so it loads as a
 classic `<script>` without transpilation.
 
-`jquery` is pinned in `package.json` only so npm can resolve the select2/jstree
-peer dependency; its `include/js/jquery.js` is hand-maintained on the committed
-3.7.1 build and is not regenerated here. `jquery-ui` is intentionally not npm
-managed because the committed `include/js/jquery-ui.js` keeps a
-`$.uiBackCompat = true;` build that the upstream dist omits.
+`jquery-ui` is intentionally not npm managed because the committed
+`include/js/jquery-ui.js` keeps a `$.uiBackCompat = true;` build that the
+upstream dist omits.
+
+The `javascript-contracts` job in `.github/workflows/syntax.yml` runs a clean
+`npm ci` and fails when the regenerated files differ from the committed ones,
+and `tests/js/bundled_asset_map.test.js` fails when a package declared in
+`package.json` has no entry in the sync map.
 
 Only Cacti's own themed CSS for jquery-ui and jstree remains hand-maintained;
 those are Cacti theme assets, not upstream library files.

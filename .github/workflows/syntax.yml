@@ -190,6 +190,21 @@ jobs:
     - name: Test JavaScript contracts
       run: node --test tests/js/*.test.js
 
+    # include/js is committed on 1.2.x. Reinstall from the lockfile, run the
+    # project's own postinstall (patch-package, then build/sync-js.mjs) and fail
+    # when the regenerated files differ from the committed ones.
+    - name: Verify bundled JavaScript matches package.json
+      run: |
+        npm ci --ignore-scripts
+        npm run postinstall
+        changed="$(git status --porcelain --untracked-files=all -- include/js)"
+        if [ -n "$changed" ]; then
+          echo "::error title=Bundled JavaScript is out of sync::include/js does not match package.json and package-lock.json. Run 'npm ci' (its postinstall regenerates include/js) and commit the changed files."
+          printf '%s\n' "$changed"
+          git --no-pager diff --stat -- include/js
+          exit 1
+        fi
+
   check:
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.experimental }}
