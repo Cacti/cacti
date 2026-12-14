@@ -229,22 +229,19 @@ function api_auth_clear_user_setting($name) {
 			AND name = ?',
 			array($user, $name));
 
-		foreach($settings_user as $tab => $settings) {
-			if (isset($settings[$name])) {
-				if (isset($settings[$name]['default'])) {
-					db_execute_prepared('INSERT INTO settings_user
-						(name, value, user_id)
-						VALUES (?, ?, ?)',
-						array($name, $settings[$name]['default'], $user));
+		/* the field may also be an item of a checkbox group, such as the thumbnail sections */
+		$field = cacti_user_setting_field($name);
 
-					print html_escape($settings[$name]['default']);
+		if (isset($field['default'])) {
+			db_execute_prepared('INSERT INTO settings_user
+				(name, value, user_id)
+				VALUES (?, ?, ?)',
+				array($name, $field['default'], $user));
 
-					kill_session_var('sess_user_config_array');
-
-					break;
-				}
-			}
+			print html_escape($field['default']);
 		}
+
+		kill_session_var('sess_user_config_array');
 	} else {
 		api_plugin_hook_function('auth_profile_reset_value', $name);
 	}
@@ -275,19 +272,14 @@ function api_auth_clear_user_setting($name) {
  * @return bool   true when the value may be stored
  */
 function api_auth_user_setting_allowed($name, $value) {
-	global $settings_user;
-
 	if ($name !== 'enable_hscroll' && !is_view_allowed('graph_settings')) {
 		return false;
 	}
 
-	foreach ($settings_user as $settings) {
-		if (isset($settings[$name])) {
-			return cacti_user_setting_value_allowed($settings[$name], $value);
-		}
-	}
+	/* the field may also be an item of a checkbox group, such as the thumbnail sections */
+	$field = cacti_user_setting_field($name);
 
-	return false;
+	return $field !== null && cacti_user_setting_value_allowed($field, $value);
 }
 
 function api_auth_update_user_setting($name, $value) {
@@ -322,27 +314,25 @@ function api_auth_update_user_setting($name, $value) {
 		return;
 	}
 
-	foreach($settings_user as $tab => $settings) {
-		if (isset($settings[$name])) {
-			$validated = cacti_validate_user_setting_value($name, $value, $settings[$name]);
+	$field = cacti_user_setting_field($name);
 
-			if ($validated === false) {
-				http_response_code(400);
+	if ($field !== null) {
+		$validated = cacti_validate_user_setting_value($name, $value, $field);
 
-				return;
-			}
+		if ($validated === false) {
+			http_response_code(400);
 
-			db_execute_prepared('REPLACE INTO settings_user
-				(name, value, user_id)
-				VALUES (?, ?, ?)',
-				array($name, $validated, $user));
-
-			kill_session_var('sess_user_config_array');
-			kill_session_var('selected_theme');
-			kill_session_var('sess_user_language');
-
-			break;
+			return;
 		}
+
+		db_execute_prepared('REPLACE INTO settings_user
+			(name, value, user_id)
+			VALUES (?, ?, ?)',
+			array($name, $validated, $user));
+
+		kill_session_var('sess_user_config_array');
+		kill_session_var('selected_theme');
+		kill_session_var('sess_user_language');
 	}
 }
 
