@@ -106,6 +106,8 @@ test('an existing credential warns before switching its type', async ({ page }) 
 	await open(page, 'credentials.php', credentialForm);
 	await page.addScriptTag({ content: credentialsJs() });
 	await page.addScriptTag({ content: credentialEditScript({ id: 12, type: 'userpass', provider: 0 }) });
+	// the page script binds from a ready handler, after cactiReady()
+	await page.waitForFunction(() => ($._data($('#type')[0], 'events') || {}).change);
 
 	// Choosing the rendered type again changes nothing.
 	await page.locator('#type').dispatchEvent('change');
@@ -175,6 +177,8 @@ async function providerEdit(page, id) {
 		[/'title'/, strings.providers],
 		[/getNonceAttribute/, ''],
 	]) });
+	// the page script binds from a ready handler, after cactiReady()
+	await page.waitForFunction(() => ($._data($('#provider_test')[0], 'events') || {}).click);
 }
 
 test('an existing provider warns before switching its type', async ({ page }) => {
