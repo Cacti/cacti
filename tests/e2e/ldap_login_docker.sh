@@ -341,10 +341,28 @@ tls_login() {
 		--data-urlencode "realm=1001" >/dev/null
 }
 
+# libldap reads its TLS settings once per process, so each phase below starts
+# with fresh Apache workers; otherwise a worker left over from one phase could
+# answer the next with the previous phase's verification mode. No request is
+# in flight between phases, so a graceful restart retires every idle worker
+# at once.
+restart_workers() {
+	"${DC[@]}" exec -T -u root cacti apache2ctl -k graceful 2>/dev/null
+	for _ in $(seq 1 30); do
+		if "${DC[@]}" exec -T cacti curl -fsS -o /dev/null http://127.0.0.1/ 2>/dev/null; then
+			return 0
+		fi
+		sleep 1
+	done
+	echo "FAIL: Apache did not come back after a restart" >&2
+	exit 1
+}
+
 # Control for the refusal below: with verification off the same untrusted
 # certificate is accepted, so the refusal is Cacti's tls_certificate setting
 # at work and not a listener that is down.
 echo "[ldap-e2e] LDAPS and StartTLS sign in when certificate verification is off"
+restart_workers
 for encryption in 1 2; do
 	tls_login "$encryption" 0
 	if ! jar_is_signed_in_as /tmp/c_ldap_tls.jar claimuser; then
@@ -354,6 +372,7 @@ for encryption in 1 2; do
 done
 
 echo "[ldap-e2e] LDAPS and StartTLS refuse a server certificate from an unknown CA"
+restart_workers
 for encryption in 1 2; do
 	tls_login "$encryption" 2
 	if ! body_is_login_page || jar_is_signed_in_as /tmp/c_ldap_tls.jar claimuser; then
@@ -364,14 +383,8 @@ done
 
 echo "[ldap-e2e] LDAPS and StartTLS sign in once the directory's CA is trusted"
 "${DC[@]}" exec -T openldap cat /etc/ldap/tls/ca.crt \
-	| "${DC[@]}" exec -T -u root cacti sh -c 'mkdir -p /etc/ldap && cat > /etc/ssl/certs/ldap-e2e-ca.pem && printf "TLS_CACERT /etc/ssl/certs/ldap-e2e-ca.pem\n" > /etc/ldap/ldap.conf && apache2ctl -k graceful 2>/dev/null'
-# The graceful restart drops the listener for a moment.
-for _ in $(seq 1 30); do
-	if "${DC[@]}" exec -T cacti curl -fsS -o /dev/null http://127.0.0.1/ 2>/dev/null; then
-		break
-	fi
-	sleep 1
-done
+	| "${DC[@]}" exec -T -u root cacti sh -c 'mkdir -p /etc/ldap && cat > /etc/ssl/certs/ldap-e2e-ca.pem && printf "TLS_CACERT /etc/ssl/certs/ldap-e2e-ca.pem\n" > /etc/ldap/ldap.conf'
+restart_workers
 for encryption in 1 2; do
 	tls_login "$encryption" 2
 	if ! jar_is_signed_in_as /tmp/c_ldap_tls.jar claimuser; then
