@@ -43,6 +43,17 @@ test('an integer filter whose default is empty keeps the empty value', function 
 	expect($GLOBALS['request_filter_normalize']['empty_request']['host_id'])->toBe('');
 });
 
+test('a row count below one falls back to the default unless it is the default or a sentinel the page declares', function () {
+	expect($GLOBALS['request_filter_normalize']['rows'])->toBe([
+		'zero'     => '-1',
+		'minus_2'  => '-1',
+		'default'  => -1,
+		'positive' => 25,
+		'stored'   => '-1',
+		'sentinel' => -2,
+	]);
+});
+
 test('a regular expression filter may contain a quote or a slash, an invalid one is still refused', function () {
 	expect($GLOBALS['request_filter_normalize']['regex'])->toBe([
 		'quote'   => true,

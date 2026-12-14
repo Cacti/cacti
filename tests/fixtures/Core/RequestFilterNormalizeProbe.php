@@ -31,6 +31,7 @@ $filters = [
 	'page'       => ['filter' => FILTER_VALIDATE_INT, 'default' => '1'],
 	'tail_lines' => ['filter' => FILTER_VALIDATE_INT, 'pageset' => true, 'default' => '-1'],
 	'host_id'    => ['filter' => FILTER_VALIDATE_INT, 'default' => ''],
+	'rows'       => ['filter' => FILTER_VALIDATE_INT, 'pageset' => true, 'default' => '-1'],
 ];
 
 $cases = [
@@ -43,6 +44,19 @@ $cases = [
 ];
 
 $result = [];
+
+/* the row count a page reads after a request, or a stored session value, for $filters */
+function probe_rows(array $filters, ?string $requested, ?string $stored = null) {
+	$_SESSION = ($stored === null ? [] : ['sess_default_rows' => $stored]);
+	$_REQUEST = ($requested === null ? [] : ['rows' => $requested]);
+	$_GET     = $_REQUEST;
+
+	$GLOBALS['_CACTI_REQUEST'] = [];
+
+	validate_store_request_vars($filters, 'sess_log');
+
+	return get_request_var('rows');
+}
 
 foreach ($cases as $case => [$request, $session]) {
 	$_SESSION = $session;
@@ -62,6 +76,14 @@ foreach ($cases as $case => [$request, $session]) {
 }
 
 print json_encode(array_merge($result, [
+	'rows'  => [
+		'zero'     => probe_rows($filters, '0'),
+		'minus_2'  => probe_rows($filters, '-2'),
+		'default'  => probe_rows($filters, '-1'),
+		'positive' => probe_rows($filters, '25'),
+		'stored'   => probe_rows($filters, null, '-5'),
+		'sentinel' => probe_rows(array_merge($filters, ['rows' => $filters['rows'] + ['sentinels' => [-2]]]), '-2'),
+	],
 	'regex' => [
 		'quote'   => validate_is_regex("Bob's"),
 		'slash'   => validate_is_regex('eth0/1'),

@@ -830,8 +830,9 @@ function validate_store_request_vars($filters, $sess_prefix = '', $sort_columns 
 			}
 
 			/* an empty integer filter, also one restored from the session, falls back to its
-			 * default, and a page below the first one becomes the first one, so neither
-			 * reaches arithmetic or a LIMIT clause */
+			 * default, a page below the first one becomes the first one, and a row count
+			 * other than the default (-1) or a sentinel the page declares must be positive,
+			 * so none reaches arithmetic or a LIMIT clause */
 			if ($options['filter'] == FILTER_VALIDATE_INT && isset_request_var($variable)) {
 				$current = get_request_var($variable);
 
@@ -839,6 +840,9 @@ function validate_store_request_vars($filters, $sess_prefix = '', $sort_columns 
 					set_request_var($variable, $options['default']);
 				} elseif ($variable == 'page' && (int) $current < 1) {
 					set_request_var($variable, 1);
+				} elseif ($variable == 'rows' && (int) $current < 1 && (int) $current != -1 && isset($options['default'])
+					&& !in_array((int) $current, array_map('intval', $options['sentinels'] ?? array()), true)) {
+					set_request_var($variable, $options['default']);
 				}
 			}
 

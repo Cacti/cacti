@@ -1110,7 +1110,8 @@ function networks() {
 		'rows' => array(
 			'filter' => FILTER_VALIDATE_INT,
 			'pageset' => true,
-			'default' => '-1'
+			'default' => '-1',
+			'sentinels' => array(-2)
 			),
 		'page' => array(
 			'filter' => FILTER_VALIDATE_INT,
