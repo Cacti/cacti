@@ -352,8 +352,9 @@ function secpass_user_admin_ids() {
 
 /**
  * Disables the enabled local accounts that have not signed in for the given number of days.
- * Exempt accounts are skipped, and when every enabled account with User Management rights
- * would be disabled the most recently active of them stays enabled. An account that has
+ * Exempt accounts are skipped, and when no unlocked local account with User Management rights
+ * would stay enabled, the newest of them being disabled stays enabled, preferring an unlocked
+ * one. An account that has
  * never signed in (lastlogin -1) is left alone; poller maintenance stamps it first so it
  * gets a full period. Each disabled account is logged. Used as part of Cacti's lib
  * functionality.
