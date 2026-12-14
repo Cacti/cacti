@@ -133,4 +133,15 @@ foreach (['create_graphs_preview_filter', 'create_listview_filter'] as $builder)
 	}
 }
 
+// Only a single, positive template can keep its graph ordering.
+foreach (['5', '5,6', '0', '-1'] as $templates) {
+	$_REQUEST = ['graph_template_id' => $templates, 'graph_order' => 'desc', 'graph_source' => 'traffic'];
+	create_graphs_preview_filter('sess_probe');
+	$expected = $templates === '5' ? ['desc', 'traffic'] : ['', ''];
+
+	if ([$_REQUEST['graph_order'], $_REQUEST['graph_source']] !== $expected) {
+		throw new RuntimeException('Wrong preview ordering for template selection ' . $templates);
+	}
+}
+
 print json_encode(['cross_filter' => true], JSON_THROW_ON_ERROR) . "\n";
