@@ -672,6 +672,53 @@ function get_request_var_post($name, $default = '') {
 }
 
 /**
+ * Returns a page and a number of rows that give a valid SQL LIMIT. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param mixed $page The requested page.
+ * @param mixed $rows The requested number of rows per page.
+ * @param int $default_rows The number of rows when the requested number is not valid.
+ *
+ * @return array The page and the number of rows per page.
+ */
+function html_graph_pagination($page, $rows, $default_rows) {
+	$options = array('options' => array('min_range' => 1));
+	$page    = filter_var($page, FILTER_VALIDATE_INT, $options);
+	$rows    = filter_var($rows, FILTER_VALIDATE_INT, $options);
+
+	if ($rows === false) {
+		$rows = $default_rows;
+	}
+
+	/* the offset of the page has to fit in an integer */
+	if ($page === false || $page > intdiv(PHP_INT_MAX, $rows)) {
+		$page = 1;
+	}
+
+	return array($page, $rows);
+}
+
+/**
+ * Replaces a page, a number of graphs, or a number of columns that can not be used, both in the
+ * request and in the session. Used as part of Cacti's lib functionality.
+ *
+ * @param string $session_prefix The prefix of the session variables of the page.
+ * @param int $default_rows The number of graphs when the requested number is not valid.
+ *
+ * @return void No value is returned.
+ */
+function html_graph_normalize_filters($session_prefix, $default_rows) {
+	list($page, $rows) = html_graph_pagination(get_request_var('page'), get_request_var('graphs'), $default_rows);
+
+	$columns = filter_var(get_request_var('columns'), FILTER_VALIDATE_INT, array('options' => array('min_range' => 1, 'max_range' => 6)));
+
+	foreach (array('page' => $page, 'graphs' => $rows, 'columns' => $columns === false ? 2 : $columns) as $field => $value) {
+		set_request_var($field, $value);
+		$_SESSION[$session_prefix . '_' . $field] = $value;
+	}
+}
+
+/**
  * Validate, sanitize, and store request variables into the custom $_CACTI_REQUEST and desired
  * session variables for Cacti filtering. Used as part of Cacti's lib functionality.
  *

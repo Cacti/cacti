@@ -968,6 +968,9 @@ case 'list':
 		$rows = get_request_var('rows');
 	}
 
+	list($page, $rows) = html_graph_pagination(get_request_var('page'), $rows, 30);
+	set_request_var('page', $page);
+
 	/* check to see if site_id and location are mismatched */
 	if (get_request_var('site_id') >= 0) {
 		if (get_request_var('location') != '0' && get_request_var('location') != '-1') {
