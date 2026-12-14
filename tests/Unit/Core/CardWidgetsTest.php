@@ -275,11 +275,29 @@ test('the stylesheet colours all sixteen series tokens, far enough apart to tell
 		}
 	}
 
-	preg_match_all('/--cc-series-(\d+):\s*(#[0-9a-f]{6});/i', (string) file_get_contents($root . '/include/themes/emerald/main.css'), $emerald);
 	preg_match_all('/\.ccSparkLine--s(\d+) \{ stroke: var\(--cc-series-\d+, (#[0-9a-f]{6})\); \}/i', $css, $fallback);
 
-	expect(array_map('intval', $emerald[1]))->toBe(range(1, 16))
-		->and(array_map('intval', $fallback[1]))->toBe(range(1, 16));
+	expect(array_map('intval', $fallback[1]))->toBe(range(1, 16));
+
+	// The card each theme with its own series colours draws them on: Emerald's panel, and
+	// Sunrise's translucent black card over the #04335b stop of its page gradient.
+	$cards = ['emerald' => '#15241c', 'sunrise' => '#0b2846'];
+
+	$themes = [];
+
+	foreach (glob($root . '/include/themes/*/main.css') as $file) {
+		if (preg_match_all('/--cc-series-(\d+):\s*(#[0-9a-f]{6});/i', (string) file_get_contents($file), $match)) {
+			$theme = basename(dirname($file));
+
+			// A theme with only some series would draw the rest with the light-card fallbacks.
+			expect(array_map('intval', $match[1]))->toBe(range(1, 16), $theme . ' sets all sixteen series')
+				->and($cards)->toHaveKey($theme);
+
+			$themes[$theme] = $match[2];
+		}
+	}
+
+	expect($themes)->toHaveKey('emerald');
 
 	// WCAG relative luminance, and the CIE76 distance between two sRGB colours
 	$linear = function (string $hex): array {
@@ -317,17 +335,21 @@ test('the stylesheet colours all sixteen series tokens, far enough apart to tell
 	};
 
 	// Emerald's old series 1 and 3 were under 20 apart and could not be told apart in a donut.
-	expect($closest($emerald[2]))->toBeGreaterThan(25)
-		->and($closest($fallback[2]))->toBeGreaterThan(25)
-		->and($emerald[2][2])->not->toBe('#b1e356');
+	expect($closest($fallback[2]))->toBeGreaterThan(25)
+		->and($themes['emerald'][2])->not->toBe('#b1e356');
 
-	// The added colours stay visible on the default light card and on Emerald's dark card.
+	// The added fallbacks stay visible on the default light card and on Emerald's dark card,
+	// where a plugin with its own copies of them draws them on an older core.
 	foreach (array_slice($fallback[2], 6) as $colour) {
 		expect($contrast($colour, '#f6f7f7'))->toBeGreaterThanOrEqual(3.0, $colour . ' on the light card')
-			->and($contrast($colour, '#15241c'))->toBeGreaterThanOrEqual(3.0, $colour . ' on the Emerald card');
+			->and($contrast($colour, $cards['emerald']))->toBeGreaterThanOrEqual(3.0, $colour . ' on the Emerald card');
 	}
 
-	foreach (array_slice($emerald[2], 6) as $colour) {
-		expect($contrast($colour, '#15241c'))->toBeGreaterThanOrEqual(4.5, $colour . ' on the Emerald card');
+	foreach ($themes as $theme => $palette) {
+		expect($closest($palette))->toBeGreaterThan(25, $theme . ' series are far enough apart');
+
+		foreach (array_slice($palette, 6) as $colour) {
+			expect($contrast($colour, $cards[$theme]))->toBeGreaterThanOrEqual(4.5, $colour . ' on the ' . $theme . ' card');
+		}
 	}
 });

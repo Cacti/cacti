@@ -3608,8 +3608,18 @@ select.select2-multi-count.select2-hidden-accessible + .select2-container:not(.s
 	--cc-series-2: #ffaa00;
 	--cc-series-3: #5cc46a;
 	--cc-series-4: #e8a0d0;
-	--cc-series-5: #93ceff;
+	--cc-series-5: #ef34ef;
 	--cc-series-6: #ff8a50;
+	--cc-series-7: #e9dcb4;
+	--cc-series-8: #d1ee2b;
+	--cc-series-9: #47f0f0;
+	--cc-series-10: #2bee2b;
+	--cc-series-11: #9d80f5;
+	--cc-series-12: #f25a78;
+	--cc-series-13: #f25abd;
+	--cc-series-14: #cbb84d;
+	--cc-series-15: #b4d4e9;
+	--cc-series-16: #db9284;
 }
 
 /* Status pills draw white text on the severity colour mixed with black; the brighter Sunrise
