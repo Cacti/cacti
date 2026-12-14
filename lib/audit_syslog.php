@@ -1047,7 +1047,17 @@ function audit_enqueue_syslog_event(int $audit_id): bool {
 		return false;
 	}
 
-	if ($event['request_status'] === 'started' || $event['event_uuid'] === '') {
+	if ($event['request_status'] === 'started') {
+		return true;
+	}
+
+	if ((string) $event['event_uuid'] === '') {
+		// Without a uuid the event cannot be sent, so stop reconciling it
+		db_execute_prepared("UPDATE audit_log
+			SET syslog_status = 'disabled'
+			WHERE id = ?",
+			[$event['id']]);
+
 		return true;
 	}
 
@@ -1055,7 +1065,7 @@ function audit_enqueue_syslog_event(int $audit_id): bool {
 	$state  = $config['valid'] ? 'pending' : 'dead_letter';
 	$error  = $config['valid'] ? null : audit_syslog_bounded_error('configuration_invalid: ' . implode(',', $config['errors']));
 
-	return (bool) db_execute_prepared('INSERT IGNORE INTO audit_syslog_delivery (
+	$queued = (bool) db_execute_prepared('INSERT IGNORE INTO audit_syslog_delivery (
 			audit_id, event_uuid, destination_fingerprint, node_id, poller_id, state, attempts,
 			next_attempt, last_error, created_time, updated_time
 		) VALUES (?, ?, ?, ?, ?, ?, 0, UTC_TIMESTAMP(6), ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))',
@@ -1063,6 +1073,61 @@ function audit_enqueue_syslog_event(int $audit_id): bool {
 			$event['id'], $event['event_uuid'], $config['fingerprint'],
 			$config['node_id'], $config['poller_id'], $state, $error
 		]);
+
+	if ($queued) {
+		db_execute_prepared("UPDATE audit_log
+			SET syslog_status = 'queued'
+			WHERE id = ?
+			AND syslog_status = 'pending'",
+			[$event['id']]);
+	}
+
+	return $queued;
+}
+
+/**
+ * The syslog_status a new audit_log event is written with: 'pending' while
+ * Remote Syslog is enabled, so audit_syslog_reconcile_pending() can queue the
+ * event if the request ends before audit_enqueue_syslog_event() succeeds.
+ *
+ * @return string 'pending' or 'disabled'.
+ */
+function audit_syslog_intent_status(): string {
+	return audit_syslog_enabled() ? 'pending' : 'disabled';
+}
+
+/**
+ * Queues completed events that were written for Syslog delivery but never
+ * reached audit_syslog_delivery, because the enqueue failed or the process
+ * ended first. INSERT IGNORE on the queue's unique key keeps this safe to
+ * repeat. Called from audit_process_syslog_queue() on every poller cycle.
+ *
+ * @param int $limit The most events to queue in one pass.
+ *
+ * @return int The number of events queued.
+ */
+function audit_syslog_reconcile_pending(int $limit): int {
+	$ids = db_fetch_assoc_prepared("SELECT id
+		FROM audit_log
+		WHERE syslog_status = 'pending'
+		AND request_status <> 'started'
+		ORDER BY id
+		LIMIT " . max(1, $limit),
+		[]);
+
+	$queued = 0;
+
+	if (is_array($ids)) {
+		foreach ($ids as $row) {
+			if (!audit_enqueue_syslog_event((int) $row['id'])) {
+				break;
+			}
+
+			$queued++;
+		}
+	}
+
+	return $queued;
 }
 
 /**
@@ -1250,6 +1315,9 @@ function audit_process_syslog_queue(): void {
 	audit_syslog_reclaim_stale_deliveries((int) $config['max_attempts']);
 
 	$batch_size = (int) $config['batch_size'];
+
+	audit_syslog_reconcile_pending($batch_size);
+
 	$deliveries = db_fetch_assoc_prepared("SELECT
 			d.id AS delivery_id, d.attempts, d.event_uuid AS delivery_event_uuid,
 			d.node_id AS delivery_node_id, d.poller_id AS delivery_poller_id,

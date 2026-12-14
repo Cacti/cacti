@@ -237,6 +237,7 @@ CREATE TABLE `audit_log` (
   `external_attempts` int(10) unsigned NOT NULL default '0',
   `external_last_attempt` datetime(6) default NULL,
   `external_delivered_time` datetime(6) default NULL,
+  `syslog_status` varchar(20) NOT NULL default 'disabled',
   PRIMARY KEY (`id`),
   UNIQUE KEY `event_uuid` (`event_uuid`),
   KEY `user_id` (`user_id`),
@@ -247,7 +248,8 @@ CREATE TABLE `audit_log` (
   KEY `correlation_id` (`correlation_id`),
   KEY `event_type` (`event_type`),
   KEY `operation_outcome` (`operation_outcome`),
-  KEY `external_status` (`external_status`)
+  KEY `external_status` (`external_status`),
+  KEY `syslog_status` (`syslog_status`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Audit Log for all GUI activities';
 
 --

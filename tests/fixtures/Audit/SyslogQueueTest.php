@@ -95,7 +95,8 @@ it('enqueues a Syslog delivery row with the event, uuid, node identity, and pend
 
 	audit_enqueue_syslog_event(42);
 
-	expect($calls)->toHaveCount(1, 'Finalization must enqueue one Syslog delivery row.');
+	expect($calls)->toHaveCount(2, 'Finalization must enqueue one Syslog delivery row and mark the event queued.');
+	expect($calls[1]['sql'])->toContain("SET syslog_status = 'queued'");
 	expect($calls[0]['sql'])->toContain('INSERT IGNORE INTO audit_syslog_delivery');
 	expect($calls[0]['params'][0])->toBe(42, 'Queue insertion must retain the audit event ID.');
 	expect($calls[0]['params'][1])->toBe('32e0a97d-d9e8-4abc-8f41-2bbbc50793ca', 'Queue insertion must retain the stable event UUID.');
@@ -115,6 +116,34 @@ it('reports failure and queues nothing when the event lookup fails, so ingestion
 	'query failure' => [false],
 	'missing row'   => [[]],
 ]);
+
+it('queues a completed event whose enqueue never happened on the next poller pass', function () {
+	$calls = [];
+	audit_queue_test_track_calls($calls);
+
+	audit_test_mock_db('db_fetch_assoc_prepared', "WHERE syslog_status = 'pending'", fn () => [['id' => 7], ['id' => 9]]);
+
+	expect(audit_syslog_reconcile_pending(10))->toBe(2);
+
+	$inserts = array_values(array_filter($calls, fn ($call) => str_contains($call['sql'], 'INSERT IGNORE INTO audit_syslog_delivery')));
+
+	expect(array_column(array_column($inserts, 'params'), 0))->toBe([7, 9]);
+});
+
+it('stops reconciling at the first event that still cannot be queued', function () {
+	audit_test_mock_db('db_fetch_assoc_prepared', "WHERE syslog_status = 'pending'", fn () => [['id' => 7], ['id' => 9]]);
+	audit_test_mock_db('db_execute_prepared', '', fn () => false);
+
+	expect(audit_syslog_reconcile_pending(10))->toBe(0);
+});
+
+it('writes a new event with Syslog intent only while Remote Syslog is enabled', function () {
+	expect(audit_syslog_intent_status())->toBe('pending');
+
+	audit_test_set_config_option('audit_syslog_enabled', '');
+
+	expect(audit_syslog_intent_status())->toBe('disabled');
+});
 
 it('captures the retry node/poller identity and computes bounded exponential retry delay', function () {
 	$config         = audit_syslog_config();

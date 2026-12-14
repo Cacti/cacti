@@ -1467,22 +1467,54 @@ function upgrade_audit_1_3_0() : void {
 }
 
 /**
- * Drop the plugin_ prefix from any Audit table that carries it.  When both
- * names exist, the prefixed table replaces the other only while that one is
- * empty; otherwise both are kept and the prefixed one is reported.
+ * Drop the plugin_ prefix from any Audit table that carries it.
+ *
+ * audit_syslog_delivery and audit_user_log_state point into audit_log by
+ * audit_id, so a queue or marker table must stay with the event table it was
+ * written against.  When plugin_audit_log exists and audit_log already holds
+ * events, every prefixed table is left in place for review.  Otherwise the
+ * prefixed tables replace the others, and rows still in an unreplaced child
+ * table are removed, because the events they named are gone.  Without a
+ * plugin_audit_log, a prefixed child replaces its table only while that one
+ * is empty.
  */
 function upgrade_audit_rename_tables_1_3_0() : void {
-	// Children first, so that an empty audit_log is no longer referenced when it is replaced
-	foreach (['audit_syslog_delivery', 'audit_user_log_state', 'audit_log'] as $table) {
-		$legacy = 'plugin_' . $table;
+	$children = ['audit_syslog_delivery', 'audit_user_log_state'];
+	$legacy   = [];
 
-		if (!db_table_exists($legacy, false)) {
-			continue;
+	foreach (array_merge($children, ['audit_log']) as $table) {
+		if (db_table_exists('plugin_' . $table, false)) {
+			$legacy[] = $table;
+		}
+	}
+
+	if (!cacti_sizeof($legacy)) {
+		return;
+	}
+
+	if (in_array('audit_log', $legacy, true)) {
+		if (db_table_exists('audit_log', false) && db_fetch_cell('SELECT COUNT(*) FROM `audit_log`') > 0) {
+			$names = array_map(fn ($table) => 'plugin_' . $table, $legacy);
+
+			cacti_log(sprintf('WARNING: Both plugin_audit_log and audit_log exist and hold rows.  audit_log is used and %s were left in place for review.', implode(', ', $names)), false, 'INSTALL');
+
+			return;
 		}
 
+		foreach ($children as $table) {
+			if (!in_array($table, $legacy, true) && db_table_exists($table, false)) {
+				db_install_execute('DELETE FROM `' . $table . '`');
+			}
+		}
+	}
+
+	// Children first, so that an empty audit_log is no longer referenced when it is replaced
+	foreach ($legacy as $table) {
+		$prefixed = 'plugin_' . $table;
+
 		if (db_table_exists($table, false)) {
-			if (db_fetch_cell('SELECT COUNT(*) FROM `' . $table . '`') > 0) {
-				cacti_log(sprintf('WARNING: Both %s and %s exist and hold rows.  %s is used and %s was left in place for review.', $legacy, $table, $table, $legacy), false, 'INSTALL');
+			if ($table !== 'audit_log' && !in_array('audit_log', $legacy, true) && db_fetch_cell('SELECT COUNT(*) FROM `' . $table . '`') > 0) {
+				cacti_log(sprintf('WARNING: Both %s and %s exist and hold rows.  %s is used and %s was left in place for review.', $prefixed, $table, $table, $prefixed), false, 'INSTALL');
 
 				continue;
 			}
@@ -1493,7 +1525,7 @@ function upgrade_audit_rename_tables_1_3_0() : void {
 			db_install_execute('SET FOREIGN_KEY_CHECKS = 1');
 		}
 
-		db_install_rename_table($legacy, $table);
+		db_install_rename_table($prefixed, $table);
 	}
 }
 
@@ -1535,6 +1567,7 @@ function upgrade_audit_schema_1_3_0() : void {
 		`external_attempts` int(10) unsigned NOT NULL default '0',
 		`external_last_attempt` datetime(6) default NULL,
 		`external_delivered_time` datetime(6) default NULL,
+		`syslog_status` varchar(20) NOT NULL default 'disabled',
 		PRIMARY KEY (`id`),
 		UNIQUE KEY `event_uuid` (`event_uuid`),
 		KEY `user_id` (`user_id`),
@@ -1545,7 +1578,8 @@ function upgrade_audit_schema_1_3_0() : void {
 		KEY `correlation_id` (`correlation_id`),
 		KEY `event_type` (`event_type`),
 		KEY `operation_outcome` (`operation_outcome`),
-		KEY `external_status` (`external_status`)
+		KEY `external_status` (`external_status`),
+		KEY `syslog_status` (`syslog_status`)
 	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Audit Log for all GUI activities'");
 
 	// Early plugin releases recorded the request state in an outcome column
@@ -1596,6 +1630,7 @@ function upgrade_audit_schema_1_3_0() : void {
 		['name' => 'external_attempts', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0'],
 		['name' => 'external_last_attempt', 'type' => 'datetime(6)', 'NULL' => true],
 		['name' => 'external_delivered_time', 'type' => 'datetime(6)', 'NULL' => true],
+		['name' => 'syslog_status', 'type' => 'varchar(20)', 'NULL' => false, 'default' => 'disabled'],
 	];
 
 	foreach ($columns as $column) {
@@ -1606,7 +1641,7 @@ function upgrade_audit_schema_1_3_0() : void {
 
 	db_install_add_key('audit_log', 'UNIQUE INDEX', 'event_uuid', ['event_uuid']);
 
-	foreach (['user_id', 'page', 'ip_address', 'event_time', 'action', 'correlation_id', 'event_type', 'operation_outcome', 'external_status'] as $key) {
+	foreach (['user_id', 'page', 'ip_address', 'event_time', 'action', 'correlation_id', 'event_type', 'operation_outcome', 'external_status', 'syslog_status'] as $key) {
 		db_install_add_key('audit_log', 'INDEX', $key, [$key]);
 	}
 

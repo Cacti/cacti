@@ -211,6 +211,7 @@ INSERT INTO `table_columns` VALUES ('audit_log',29,'integrity_hash','char(64)','
 INSERT INTO `table_columns` VALUES ('audit_log',30,'external_attempts','int(10) unsigned','NO','','0','');
 INSERT INTO `table_columns` VALUES ('audit_log',31,'external_last_attempt','datetime(6)','YES','',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_log',32,'external_delivered_time','datetime(6)','YES','',NULL,'');
+INSERT INTO `table_columns` VALUES ('audit_log',33,'syslog_status','varchar(20)','NO','MUL','disabled','');
 INSERT INTO `table_columns` VALUES ('audit_syslog_delivery',1,'id','bigint(20) unsigned','NO','PRI',NULL,'auto_increment');
 INSERT INTO `table_columns` VALUES ('audit_syslog_delivery',2,'audit_id','bigint(20) unsigned','NO','MUL',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_syslog_delivery',3,'event_uuid','char(36)','NO','MUL',NULL,'');
@@ -1422,7 +1423,7 @@ INSERT INTO `table_indexes` VALUES ('aggregate_graphs_items',0,'PRIMARY',1,'aggr
 INSERT INTO `table_indexes` VALUES ('aggregate_graphs_items',0,'PRIMARY',2,'local_graph_id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_log',1,'action',1,'action','A',0,NULL,NULL,'YES','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_log',1,'correlation_id',1,'correlation_id','A',0,NULL,NULL,'YES','BTREE','');
-INSERT INTO `table_indexes` VALUES ('audit_log',1,'event_time',1,'event_time','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('audit_log',1,'event_time',1,'event_time','A',0,NULL,NULL,'YES','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_log',1,'event_type',1,'event_type','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_log',0,'event_uuid',1,'event_uuid','A',0,NULL,NULL,'YES','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_log',1,'external_status',1,'external_status','A',0,NULL,NULL,'','BTREE','');
@@ -1430,6 +1431,7 @@ INSERT INTO `table_indexes` VALUES ('audit_log',1,'ip_address',1,'ip_address','A
 INSERT INTO `table_indexes` VALUES ('audit_log',1,'operation_outcome',1,'operation_outcome','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_log',1,'page',1,'page','A',0,NULL,NULL,'YES','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_log',0,'PRIMARY',1,'id','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('audit_log',1,'syslog_status',1,'syslog_status','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_log',1,'user_id',1,'user_id','A',0,NULL,NULL,'YES','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_syslog_delivery',0,'audit_destination',1,'audit_id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_syslog_delivery',0,'audit_destination',2,'destination_fingerprint','A',0,NULL,NULL,'','BTREE','');

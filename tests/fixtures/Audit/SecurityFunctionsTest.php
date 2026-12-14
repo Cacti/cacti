@@ -401,11 +401,13 @@ it('redacts secrets from CLI arguments, including inline and URI-embedded creden
 		'secret-two',
 		'https://user:secret-three@example.com/path',
 		'--description=test',
+		'--proxy=http://operator:secret-four@proxy.example:8080',
 	]);
 
 	expect($arguments[1])->toBe('--password=[REDACTED]');
 	expect($arguments[3])->toBe('[REDACTED]');
 	expect($arguments[4])->toBe('https://user:[REDACTED]@example.com/path');
+	expect($arguments[6])->toBe('--proxy=http://operator:[REDACTED]@proxy.example:8080');
 });
 
 it('neutralizes spreadsheet formulas in CSV cells', function () {

@@ -73,6 +73,21 @@ test('when both Audit tables hold rows, neither is dropped', function () {
 		->and($verdict['legacy'])->toBe(['host.php']);
 });
 
+test('a prefixed Syslog queue stays with its prefixed event table when audit_log already holds events', function () {
+	$verdict = upgrade_audit_probe('keep_family');
+
+	expect($verdict['tables'])->toBe(['audit_log', 'audit_syslog_delivery', 'plugin_audit_log', 'plugin_audit_syslog_delivery'])
+		->and((int) $verdict['delivery'])->toBe(0);
+});
+
+test('adopting the prefixed event table clears queue rows that named events of the replaced table', function () {
+	$verdict = upgrade_audit_probe('orphans');
+
+	expect($verdict['tables'])->toBe(['audit_log', 'audit_syslog_delivery', 'audit_user_log_state'])
+		->and((int) $verdict['delivery'])->toBe(0)
+		->and($verdict['state'])->toBe(['admin']);
+});
+
 test('plugin_audit settings lose the prefix, an existing audit setting is kept, and plugin-only settings go', function () {
 	expect(upgrade_audit_probe('settings')['settings'])->toBe([
 		'audit_enabled'      => 'on',

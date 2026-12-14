@@ -63,19 +63,19 @@ function audit_log_table_available(): bool {
 
 /**
  * Determines whether the audit_log event schema is current enough to record
- * events, i.e. the table exists and carries the request_status column added
- * by the 1.3.0 upgrade. Requests can reach the event recorders before that
- * upgrade has run; this lets them skip logging cleanly instead of emitting
- * "Unknown column 'request_status'" errors until the upgrade completes.
+ * events, i.e. the table exists and carries the syslog_status column, the
+ * newest column the 1.3.0 upgrade adds. Requests can reach the event
+ * recorders before that upgrade has run; this lets them skip logging cleanly
+ * instead of emitting "Unknown column" errors until the upgrade completes.
  * Called from audit_capture_request() and audit_record_event() before inserting.
  * Like audit_log_table_available(), only a ready schema is remembered.
  *
- * @return bool True when the request_status column is present on audit_log.
+ * @return bool True when the syslog_status column is present on audit_log.
  */
 function audit_event_schema_ready(): bool {
 	if (empty($GLOBALS['audit_event_schema_ready'])) {
 		$GLOBALS['audit_event_schema_ready'] = audit_log_table_available() &&
-			db_fetch_cell("SHOW COLUMNS FROM `audit_log` LIKE 'request_status'", '', false) == 'request_status';
+			db_fetch_cell("SHOW COLUMNS FROM `audit_log` LIKE 'syslog_status'", '', false) == 'syslog_status';
 	}
 
 	return $GLOBALS['audit_event_schema_ready'];
@@ -507,7 +507,8 @@ function audit_redact_cli_arguments(array $arguments): array {
 			continue;
 		}
 
-		$redacted[] = preg_replace('#^([a-z][a-z0-9+.-]*://[^:/@\s]+):[^@\s]+@#i', '$1:[REDACTED]@', $argument) ?? $argument;
+		// Userinfo may follow an option prefix, as in --proxy=http://user:pass@host
+		$redacted[] = preg_replace('#([a-z][a-z0-9+.-]*://[^:/@\s]+):[^@\s]+@#i', '$1:[REDACTED]@', $argument) ?? $argument;
 	}
 
 	return $redacted;
@@ -1323,8 +1324,8 @@ function audit_record_event(string $event_type, array $options = []): int {
 			post, object_data, external_status, event_uuid, correlation_id, event_type,
 			event_category, severity, actor_type, target_type, target_id,
 			operation_outcome, outcome_reason, http_method, http_status,
-			completed_time, duration_ms, details
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+			completed_time, duration_ms, details, syslog_status
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
 		[
 			$page, $user_id, $action, 'completed', $ip_address, $user_agent, $event_time,
 			'{}', '[]', $external ? 'pending' : 'disabled', $event_uuid, $correlation_id,
@@ -1334,7 +1335,7 @@ function audit_record_event(string $event_type, array $options = []): int {
 			$options['operation_outcome'] ?? 'success', $options['outcome_reason'] ?? null,
 			$options['http_method'] ?? ($_SERVER['REQUEST_METHOD'] ?? null),
 			$options['http_status'] ?? null, $options['completed_time'] ?? $event_time,
-			$options['duration_ms'] ?? 0, $details
+			$options['duration_ms'] ?? 0, $details, audit_syslog_intent_status()
 		]);
 
 	if (!$inserted) {
@@ -2906,14 +2907,14 @@ function audit_capture_request(): void {
 				page, user_id, action, request_status, ip_address, user_agent, event_time,
 				post, object_data, external_status, event_uuid, correlation_id, event_type,
 				event_category, severity, actor_type, target_type, target_id,
-				operation_outcome, http_method
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+				operation_outcome, http_method, syslog_status
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
 			[
 				$page, $user_id, $action, 'started', $ip_address, $user_agent, $event_time,
 				$post, $object_data, $external_status, $event_uuid, $correlation_id,
 				$event_type, $category, 'info', $user_id ? 'user' : 'system',
 				preg_replace('/\.php$/', '', $page), $target_id, 'unknown',
-				$_SERVER['REQUEST_METHOD'] ?? null
+				$_SERVER['REQUEST_METHOD'] ?? null, audit_syslog_intent_status()
 			]);
 		$audit_id = (int) db_fetch_insert_id();
 		register_shutdown_function('audit_finalize_request', $audit_id, $started_at, $verifier);
@@ -2963,13 +2964,14 @@ function audit_capture_request(): void {
 				page, user_id, action, request_status, ip_address, user_agent, event_time,
 				post, object_data, external_status, event_uuid, correlation_id, event_type,
 				event_category, severity, actor_type, target_type, target_id,
-				operation_outcome
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+				operation_outcome, syslog_status
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
 			[
 				$page, $user_id, $action, 'started', $ip_address, $user_agent,
 				$event_time, $post, '[]', $external_status, audit_uuid_v4(),
 				audit_request_correlation_id(), 'cacti.cli.executed', 'system',
-				'info', 'system', 'cli_command', $page, 'unknown'
+				'info', 'system', 'cli_command', $page, 'unknown',
+				audit_syslog_intent_status()
 			]);
 		$audit_id = (int) db_fetch_insert_id();
 		register_shutdown_function('audit_finalize_request', $audit_id, $started_at);

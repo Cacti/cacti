@@ -28,7 +28,7 @@
  * db_table_exists() from caching a table a scenario renames; IN_CACTI_INSTALL
  * cannot be undefined, so it is defined in this process and not in the suite.
  *
- * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|settings|realms
+ * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|settings|realms
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -127,6 +127,39 @@ switch ($scenario) {
 		$verdict['tables'] = audit_probe_tables($conn);
 		$verdict['pages']  = $conn->query('SELECT page FROM audit_log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
 		$verdict['legacy'] = $conn->query('SELECT page FROM plugin_audit_log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
+		break;
+	case 'keep_family':
+		$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec("INSERT INTO audit_log VALUES (1, 'graphs.php')");
+		$conn->exec('CREATE TABLE plugin_audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec("INSERT INTO plugin_audit_log VALUES (1, 'host.php')");
+		$conn->exec('CREATE TABLE audit_syslog_delivery (audit_id INTEGER, state TEXT)');
+		$conn->exec('CREATE TABLE plugin_audit_syslog_delivery (audit_id INTEGER, state TEXT)');
+		$conn->exec("INSERT INTO plugin_audit_syslog_delivery VALUES (1, 'pending')");
+
+		upgrade_audit_rename_tables_1_3_0();
+
+		$verdict['tables']   = audit_probe_tables($conn);
+		$verdict['delivery'] = $conn->query('SELECT COUNT(*) FROM audit_syslog_delivery')->fetchColumn();
+
+		break;
+	case 'orphans':
+		$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec('CREATE TABLE plugin_audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec("INSERT INTO plugin_audit_log VALUES (1, 'host.php')");
+		$conn->exec('CREATE TABLE audit_syslog_delivery (audit_id INTEGER, state TEXT)');
+		$conn->exec("INSERT INTO audit_syslog_delivery VALUES (1, 'pending')");
+		$conn->exec('CREATE TABLE audit_user_log_state (source_username TEXT, audit_id INTEGER)');
+		$conn->exec('CREATE TABLE plugin_audit_user_log_state (source_username TEXT, audit_id INTEGER)');
+		$conn->exec("INSERT INTO audit_user_log_state VALUES ('stale', 1)");
+		$conn->exec("INSERT INTO plugin_audit_user_log_state VALUES ('admin', 1)");
+
+		upgrade_audit_rename_tables_1_3_0();
+
+		$verdict['tables']   = audit_probe_tables($conn);
+		$verdict['delivery'] = $conn->query('SELECT COUNT(*) FROM audit_syslog_delivery')->fetchColumn();
+		$verdict['state']    = $conn->query('SELECT source_username FROM audit_user_log_state')->fetchAll(PDO::FETCH_COLUMN);
 
 		break;
 	case 'settings':

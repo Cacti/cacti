@@ -48,7 +48,7 @@ $GLOBALS['database_sessions']["$database_hostname:$database_port:$database_defau
 $before = audit_event_schema_ready();
 
 // The upgrade then creates the table
-$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, request_status TEXT)');
+$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, request_status TEXT, syslog_status TEXT)');
 
 print json_encode([
 	'before' => $before,

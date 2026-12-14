@@ -11,12 +11,12 @@ uses()->beforeEach(function () {
 
 /*
  * Covers the audit_log schema-readiness guard added so CLI/poller and
- * shutdown callbacks skip logging until the request_status migration has run:
+ * shutdown callbacks skip logging until the 1.3.0 migration has run:
  * audit_event_schema_ready() and the three write entry points it protects
  * (audit_record_event(), audit_finalize_request(), audit_capture_request()),
  * plus the finalizer's best-effort writes when the schema is ready.
  *
- * The "not ready" cases drive the guard through a missing request_status
+ * The "not ready" cases drive the guard through a missing syslog_status
  * column (the actual migration-in-progress state), asserting each creator
  * makes no INSERT INTO audit_log.
  */
@@ -36,13 +36,13 @@ function audit_guard_test_sql(): array {
 	}, $GLOBALS['__test_db_calls']);
 }
 
-it('reports the schema ready when the table and request_status column exist', function () {
+it('reports the schema ready when the table and syslog_status column exist', function () {
 	// The unit bootstrap defaults db_table_exists()/db_column_exists() to true.
 	expect(audit_event_schema_ready())->toBeTrue();
 });
 
-it('reports the schema not ready when the request_status column is missing', function () {
-	audit_test_mock_db('db_column_exists', 'audit_log|request_status', false);
+it('reports the schema not ready when the syslog_status column is missing', function () {
+	audit_test_mock_db('db_column_exists', 'audit_log|syslog_status', false);
 
 	expect(audit_event_schema_ready())->toBeFalse();
 });
@@ -53,8 +53,8 @@ it('reports the schema not ready when the audit_log table is missing', function 
 	expect(audit_event_schema_ready())->toBeFalse();
 });
 
-it('records no event and inserts nothing while request_status is missing', function () {
-	audit_test_mock_db('db_column_exists', 'audit_log|request_status', false);
+it('records no event and inserts nothing while syslog_status is missing', function () {
+	audit_test_mock_db('db_column_exists', 'audit_log|syslog_status', false);
 
 	expect(audit_record_event('audit.test.schema_guard'))->toBe(0);
 
@@ -65,8 +65,8 @@ it('records no event and inserts nothing while request_status is missing', funct
 	expect($inserts)->toBeEmpty();
 });
 
-it('inserts no config event while request_status is missing', function () {
-	audit_test_mock_db('db_column_exists', 'audit_log|request_status', false);
+it('inserts no config event while syslog_status is missing', function () {
+	audit_test_mock_db('db_column_exists', 'audit_log|syslog_status', false);
 
 	audit_capture_request();
 
@@ -77,8 +77,8 @@ it('inserts no config event while request_status is missing', function () {
 	expect($inserts)->toBeEmpty();
 });
 
-it('finalizes nothing while request_status is missing', function () {
-	audit_test_mock_db('db_column_exists', 'audit_log|request_status', false);
+it('finalizes nothing while syslog_status is missing', function () {
+	audit_test_mock_db('db_column_exists', 'audit_log|syslog_status', false);
 
 	audit_finalize_request(123);
 
