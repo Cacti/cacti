@@ -261,6 +261,30 @@ function reports_item_dnd() {
 }
 
 /**
+ * Checks a comma separated list of report email addresses the way the mailer
+ * reads them. A name without a domain is a local sendmail recipient.
+ *
+ * @param string $emails The address list, which may be empty.
+ *
+ * @return bool True when every address in the list can be mailed.
+ */
+function reports_email_list_valid($emails) {
+	foreach (explode(',', $emails) as $email) {
+		if (trim($email) == '') {
+			continue;
+		}
+
+		$address = split_emaildetail($email)['email'];
+
+		if ($address == '' || preg_match('/[\s<>"\';]/', $address) || (strpos($address, '@') !== false && split_emaildetail($address)['email'] == '')) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
  * Save the report form data. This function handles the saving of report form data, including
  * validation and database operations. It processes both the main report and individual report
  * items. Used as part of Cacti's lib functionality.
@@ -312,13 +336,14 @@ function reports_form_save() {
 		$save['thumbnails']    = form_input_validate((isset_request_var('thumbnails') ? get_nfilter_request_var('thumbnails'):''), 'thumbnails', '', true, 3);
 
 		$save['intrvl']        = form_input_validate(get_nfilter_request_var('intrvl'), 'intrvl', '^[-+]?[0-9]+$', false, 3);
-		$save['count']         = form_input_validate(get_nfilter_request_var('count'), 'count', '^[0-9]+$', false, 3);
+		$save['count']         = form_input_validate(get_nfilter_request_var('count'), 'count', '^[1-9][0-9]*$', false, 3);
 		$save['offset']        = '0';
 
 		/* adjust mailtime according to rules */
 		$timestamp = strtotime(get_nfilter_request_var('mailtime'));
 		if ($timestamp === false) {
-			$timestamp  = $now;
+			/* an unreadable time fails the mailtime validation below rather than becoming now */
+			$timestamp = get_nfilter_request_var('mailtime');
 		} elseif (($timestamp + read_config_option('poller_interval')) < $now) {
 			$timestamp += 86400;
 
@@ -339,8 +364,15 @@ function reports_form_save() {
 		}
 
 		$save['from_name']        = get_nfilter_request_var('from_name');
-		$save['from_email']       = get_nfilter_request_var('from_email');
-		$save['bcc']              = get_nfilter_request_var('bcc');
+		$save['from_email']       = form_input_validate(get_nfilter_request_var('from_email'), 'from_email', '', true, 3);
+		$save['bcc']              = form_input_validate(get_nfilter_request_var('bcc'), 'bcc', '', true, 3);
+
+		foreach (array('email', 'from_email', 'bcc') as $field) {
+			if (!reports_email_list_valid($save[$field]) || ($field == 'from_email' && strpos($save[$field], ',') !== false)) {
+				raise_message(3);
+				$_SESSION['sess_error_fields'][$field] = $field;
+			}
+		}
 
 		$atype = get_nfilter_request_var('attachment_type');
 		if (($atype != REPORTS_TYPE_INLINE_PNG) &&
@@ -424,6 +456,16 @@ function reports_form_save() {
 		$save['item_text']         = (isset_request_var('item_text') ? form_input_validate(get_nfilter_request_var('item_text'), 'item_text', '', true, 3) : '');
 		$save['align']             = (isset_request_var('align') ? form_input_validate(get_nfilter_request_var('align'), 'align', '^[0-9]+$', true, 3) : REPORTS_ALIGN_LEFT);
 		$save['font_size']         = (isset_request_var('font_size') ? form_input_validate(get_nfilter_request_var('font_size'), 'font_size', '^[0-9]+$', true, 3) : REPORTS_FONT_SIZE);
+
+		/* each item type needs the object it shows */
+		if ($save['item_type'] == REPORTS_ITEM_GRAPH) {
+			form_input_validate($save['local_graph_id'], 'local_graph_id', '^[1-9][0-9]*$', false, 3);
+		} elseif ($save['item_type'] == REPORTS_ITEM_HOST) {
+			form_input_validate($save['host_id'], 'host_id', '^[1-9][0-9]*$', false, 3);
+		} elseif ($save['item_type'] == REPORTS_ITEM_TEXT && trim($save['item_text']) == '') {
+			raise_message(3);
+			$_SESSION['sess_error_fields']['item_text'] = 'item_text';
+		}
 
 		if (!is_error_message()) {
 			$item_id = sql_save($save, 'reports_items');
