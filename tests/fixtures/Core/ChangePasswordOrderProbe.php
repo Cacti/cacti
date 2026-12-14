@@ -36,6 +36,7 @@ $root = dirname(__DIR__, 3);
 $GLOBALS['probe'] = array(
 	'request'  => json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR),
 	'location' => '',
+	'revoked'  => array(),
 );
 
 \cacti_fixture_source_function($root . '/lib/auth.php', 'secpass_check_pass', __NAMESPACE__);
@@ -90,6 +91,10 @@ function kill_session_var($name) {
 function raise_message($id) {
 }
 
+function auth_revoke_user_sessions($user_id) {
+	$GLOBALS['probe']['revoked'][] = $user_id;
+}
+
 function header($header) {
 	$GLOBALS['probe']['location'] = $header;
 }
@@ -100,6 +105,7 @@ register_shutdown_function(static function () : void {
 	print json_encode(array(
 		'error'    => strip_tags($GLOBALS['probe']['vars']['errorMessage'] ?? ''),
 		'location' => $GLOBALS['probe']['location'],
+		'revoked'  => $GLOBALS['probe']['revoked'],
 	));
 });
 

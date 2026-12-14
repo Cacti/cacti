@@ -175,6 +175,8 @@ function form_actions() {
 					db_execute_prepared('DELETE FROM user_auth_realm WHERE realm_id = ?', array($selected_items[$i]+10000));
 					db_execute_prepared('DELETE FROM user_auth_group_realm WHERE realm_id = ?', array($selected_items[$i]+10000));
 				}
+
+				page_resort();
 			}
 		}
 
@@ -500,12 +502,27 @@ function page_resort() {
  */
 function page_move($pageid, $junk, $direction) {
 	$oldorder = db_fetch_cell_prepared('SELECT sortorder FROM external_links WHERE id = ?', array($pageid));
-	$neworder = $oldorder + $direction;
-	$otherid  = db_fetch_cell_prepared('SELECT id FROM external_links WHERE sortorder = ?', array($neworder));
 
-	if (!empty($otherid)) {
-		db_execute_prepared('UPDATE external_links SET sortorder = ? WHERE id = ?', array($neworder, $pageid));
-		db_execute_prepared('UPDATE external_links SET sortorder = ? WHERE id = ?', array($oldorder, $otherid));
+	/* the neighbour is the closest link in that direction, even across a gap in the order */
+	if ($direction > 0) {
+		$other = db_fetch_row_prepared('SELECT id, sortorder
+			FROM external_links
+			WHERE sortorder > ?
+			ORDER BY sortorder ASC
+			LIMIT 1',
+			array($oldorder));
+	} else {
+		$other = db_fetch_row_prepared('SELECT id, sortorder
+			FROM external_links
+			WHERE sortorder < ?
+			ORDER BY sortorder DESC
+			LIMIT 1',
+			array($oldorder));
+	}
+
+	if (cacti_sizeof($other)) {
+		db_execute_prepared('UPDATE external_links SET sortorder = ? WHERE id = ?', array($other['sortorder'], $pageid));
+		db_execute_prepared('UPDATE external_links SET sortorder = ? WHERE id = ?', array($oldorder, $other['id']));
 	}
 }
 

@@ -112,6 +112,10 @@ if (cacti_sizeof($repaired_hosts) && $total_repairs > 0) {
 			WHERE id = ?',
 			array($host_id));
 
+		if (!cacti_sizeof($h)) {
+			continue;
+		}
+
 		printf('NOTE: Pushing out Device %s (%s) after repair!' . PHP_EOL, $h['description'], $h['hostname']);
 
 		push_out_host($host_id);
@@ -793,7 +797,8 @@ function snmp_index_repairs() {
 	if (cacti_sizeof($entries)) {
 		printf('NOTE: Found and repairing %s Data Sources with missing host information.' . PHP_EOL, cacti_sizeof($entries));
 
-		$fixes = 0;
+		$fixes   = 0;
+		$orphans = 0;
 
 		foreach($entries as $e) {
 			$data_template_data = db_fetch_row_prepared('SELECT *
@@ -806,6 +811,13 @@ function snmp_index_repairs() {
 					FROM data_local
 					WHERE id = ?',
 					array($data_template_data['local_data_id']));
+
+				/* the device is gone, so there is nothing to repair the value from */
+				if (cacti_sizeof($local_data) && !db_fetch_cell_prepared('SELECT id FROM host WHERE id = ?', array($local_data['host_id']))) {
+					$orphans++;
+
+					continue;
+				}
 
 				if (cacti_sizeof($local_data)) {
 					switch($e['type_code']) {
@@ -844,6 +856,10 @@ function snmp_index_repairs() {
 		}
 
 		printf('NOTE: Found and repaired %s of %s Data Sources entries with invalid Device information.' . PHP_EOL, $fixes, cacti_sizeof($entries));
+
+		if ($orphans > 0) {
+			printf('NOTE: Skipped %s Data Sources entries whose Device no longer exists.' . PHP_EOL, $orphans);
+		}
 
 		$total_errors  += $fixes;
 		$total_repairs += $fixes;

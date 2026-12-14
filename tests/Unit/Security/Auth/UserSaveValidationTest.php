@@ -190,3 +190,57 @@ test('an LDAP domain is saved only when both its domain and LDAP settings are va
 	expect(user_save_probe(array('save_component_domain_ldap' => null, 'save_component_domain' => '1', 'domain_name' => str_repeat('d', 21)), $domain))
 		->toMatchArray(array('tables' => array(), 'errors' => array('domain_name')));
 });
+
+test('locking a user, setting a new password or forcing a password change ends the sessions the user has open', function () {
+	$user = array('id' => 3, 'username' => 'taken', 'realm' => 0, 'password' => 'hash:Old-Passw0rd', 'password_history' => '-1', 'enabled' => 'on', 'locked' => '', 'must_change_password' => '');
+	$edit = array('id' => '3', 'username' => 'taken', 'password' => '', 'password_confirm' => '');
+
+	$revoked = function (array $request, array $stored = array()) use ($user) {
+		return user_save_probe($request, array('users' => array($stored + $user)))['revoked'];
+	};
+
+	expect($revoked($edit + array('locked' => 'on')))->toBe(array(99))
+		->and($revoked(array('id' => '3', 'username' => 'taken')))->toBe(array(99))
+		->and($revoked($edit + array('must_change_password' => 'on')))->toBe(array(99))
+		->and($revoked($edit))->toBe(array())
+		->and($revoked($edit + array('locked' => 'on'), array('locked' => 'on')))->toBe(array())
+		->and($revoked($edit + array('must_change_password' => 'on'), array('must_change_password' => 'on')))->toBe(array());
+});
+
+test('a batch copy does not overwrite the current login account or the primary admin account', function () {
+	$users = array(
+		array('id' => 1, 'username' => 'me', 'realm' => 0),
+		array('id' => 2, 'username' => 'primary', 'realm' => 0),
+		array('id' => 3, 'username' => 'taken', 'realm' => 0),
+		array('id' => 4, 'username' => 'template', 'realm' => 0),
+	);
+	$refused = 'You are not allowed to Batch Copy over the current login account or the Primary Admin account';
+
+	$result = user_save_probe(array('selected_items' => '3,1,2', 'drp_action' => '5', 'template_user' => '4'),
+		array('function' => 'form_actions', 'users' => $users, 'options' => array('admin_user' => '2')));
+
+	expect($result['copied'])->toBe('taken')
+		->and($result['messages'])->toBe(array($refused, $refused, 1));
+});
+
+test('a group copy needs a prefix that leaves a valid group name', function () {
+	$copy = function ($prefix) {
+		return user_save_probe(array('selected_items' => '3', 'drp_action' => '2', 'group_prefix' => $prefix), array('page' => 'group', 'function' => 'form_actions'));
+	};
+
+	foreach (array('', 'r3p_<i>x</i>"quote', str_repeat('g', 19)) as $invalid) {
+		expect($copy($invalid))->toMatchArray(array('copied' => null, 'messages' => array('The Group Prefix is not valid.')));
+	}
+
+	expect($copy(' Operators '))->toMatchArray(array('copied' => 'Operators', 'messages' => array()))
+		->and($copy('copyfail'))->toMatchArray(array('copied' => 'copyfail', 'messages' => array(2)));
+});
+
+test('a new user or group opens on the General tab, whichever tab was viewed last', function (string $page) {
+	$tab = function ($id) use ($page) {
+		return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AccountEditTabProbe.php', array(json_encode(array('page' => $page, 'id' => $id, 'last_tab' => 'settings'))));
+	};
+
+	expect($tab(''))->toBe(array('current_tab' => 'general', 'tab' => 'general'))
+		->and($tab('3'))->toBe(array('current_tab' => 'settings', 'tab' => 'settings'));
+})->with(array('user', 'group'));

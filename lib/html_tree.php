@@ -125,43 +125,11 @@ function grow_dhtml_trees() {
 
 	html_validate_tree_vars();
 
-	$default_tree_id = read_user_setting('default_tree_id');
+	$default_tree_id = (int) read_user_setting('default_tree_id');
 
-	if (empty($default_tree_id)) {
-		$user = db_fetch_row_prepared('SELECT policy_trees
-			FROM user_auth
-			WHERE id = ?',
-			array($_SESSION['sess_user_id']));
-
-		if ($user['policy_trees'] == 1) {
-			$default_tree_id = db_fetch_cell_prepared('SELECT graph_tree.id
-				FROM graph_tree
-				LEFT JOIN user_auth_perms
-				ON user_auth_perms.item_id = graph_tree.id
-				AND user_auth_perms.type = 2
-				AND user_auth_perms.user_id = ?
-				WHERE user_auth_perms.item_id IS NULL
-				AND graph_tree.enabled = "on"
-				ORDER BY graph_tree.id
-				LIMIT 1',
-				array($_SESSION['sess_user_id']));
-		} else {
-			$default_tree_id = db_fetch_cell_prepared('SELECT graph_tree.id
-				FROM graph_tree
-				INNER JOIN user_auth_perms
-				ON user_auth_perms.item_id = graph_tree.id
-				AND user_auth_perms.type = 2
-				AND user_auth_perms.user_id = ?
-				WHERE graph_tree.enabled = "on"
-				ORDER BY graph_tree.id
-				LIMIT 1',
-				array($_SESSION['sess_user_id']));
-		}
-	} else {
-		$default_tree_id = db_fetch_cell('SELECT id
-			FROM graph_tree
-			ORDER BY sequence
-			LIMIT 1');
+	/* only a tree the user may see is opened for them */
+	if ($default_tree_id > 0 && !is_tree_allowed($default_tree_id)) {
+		$default_tree_id = 0;
 	}
 
 	print "<div class='cactiTreeSearch' style='white-space:nowrap'><span style='padding-right:4px;'>" . __('Search') . "</span><input type='text' class='ui-state-default ui-corner-all' id='searcher' style='padding:2px;font-size:12px;max-width:200px;' size='35'><hr></div>\n";
@@ -179,6 +147,11 @@ function grow_dhtml_trees() {
 		?>var nodes = <?php print $path;?>;<?php
 	} else {
 		?>var nodes = [];<?php
+
+		if ($default_tree_id > 0) {
+			/* the user's Default Tree opens when there is no tree history to restore */
+			?>if (localStorage.getItem('graph_tree_history') === null) { nodes = ['tree_anchor-<?php print $default_tree_id;?>_anchor']; }<?php
+		}
 	}
 	?>
 
@@ -1114,7 +1087,7 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 	}
 
 	/* the tree root shows no device or site, whatever the last one viewed was */
-	if (!empty($leaf_id) && isset_request_var('host_id') && get_request_var('host_id') > 0 && $host_name == '') {
+	if (!empty($leaf_id) && isset_request_var('host_id') && get_request_var('host_id') > 0 && $host_name == '' && is_device_allowed(get_request_var('host_id'))) {
 		$host_name = db_fetch_cell_prepared('SELECT description
 			FROM host
 			WHERE id = ?',
@@ -1425,7 +1398,7 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 						<span id='countdown'></span>
 					</td>
 					<td>
-						<input id='future' type='hidden' value='<?php print read_config_option('allow_graph_dates_in_future');?>'></input>
+						<input id='future' type='hidden' value='<?php print html_escape(read_user_setting('allow_graph_dates_in_future'));?>'></input>
 					</td>
 				</tr>
 			</table>

@@ -17,7 +17,7 @@
  * reports whether it redirected to permission_denied.php or rendered the tree.
  * The block exits on a denial, so each case runs in its own process.
  *
- *   php TreeContentPublishedProbe.php published|unpublished|forbidden
+ *   php TreeContentPublishedProbe.php published|unpublished|forbidden|node|hidden_node
  */
 
 namespace CactiTreeContentPublishedProbe;
@@ -33,6 +33,7 @@ require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 $root = dirname(__DIR__, 3);
 $case = $argv[1] ?? 'published';
 
+$GLOBALS['fixture_case']      = $case;
 $GLOBALS['fixture_allowed']   = $case !== 'forbidden';
 $GLOBALS['fixture_published'] = $case === 'unpublished' ? 0 : 1;
 $GLOBALS['fixture_headers']   = [];
@@ -40,6 +41,10 @@ $GLOBALS['fixture_rendered']  = [];
 
 function is_tree_allowed($tree_id) {
 	return $GLOBALS['fixture_allowed'];
+}
+
+function is_tree_item_allowed($item_id) {
+	return $GLOBALS['fixture_case'] !== 'hidden_node';
 }
 
 function db_fetch_cell_prepared($sql, $params = []) {
@@ -63,4 +68,4 @@ register_shutdown_function(static function () : void {
 
 $block = "/case 'tree_content':.*?\\n(\\tif \\(\\\$tree_id > 0\\) \\{\\n.*?\\n\\t\\})\\n/ms";
 
-\cacti_fixture_source_block($root . '/graph_view.php', __NAMESPACE__, $block, ['tree_id' => 7, 'node_id' => 0, 'hgdata' => 0]);
+\cacti_fixture_source_block($root . '/graph_view.php', __NAMESPACE__, $block, ['tree_id' => 7, 'node_id' => str_contains($case, 'node') ? 20 : 0, 'hgdata' => 0]);

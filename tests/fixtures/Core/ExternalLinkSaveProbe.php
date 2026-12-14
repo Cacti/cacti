@@ -90,7 +90,85 @@ foreach (array(
 	);
 }
 
-print json_encode($result + array('list' => probe_link_list($root)), JSON_THROW_ON_ERROR) . "\n";
+print json_encode($result + array('list' => probe_link_list($root), 'order' => probe_link_order($root)), JSON_THROW_ON_ERROR) . "\n";
+
+/**
+ * Deletes a link with the bulk Delete action, then moves the remaining links
+ * up and down, against a SQLite copy of external_links.
+ */
+function probe_link_order(string $root) : array {
+	$GLOBALS['probe_pdo'] = new \PDO('sqlite::memory:');
+	$GLOBALS['probe_pdo']->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+	$GLOBALS['probe_pdo']->exec('CREATE TABLE external_links (id INTEGER, sortorder INTEGER)');
+	$GLOBALS['probe_pdo']->exec('CREATE TABLE user_auth_realm (realm_id INTEGER)');
+	$GLOBALS['probe_pdo']->exec('CREATE TABLE user_auth_group_realm (realm_id INTEGER)');
+	$GLOBALS['probe_pdo']->exec('INSERT INTO external_links VALUES (1, 1), (2, 2), (3, 3), (4, 5)');
+
+	foreach (array('form_actions', 'page_resort', 'page_move') as $function) {
+		\cacti_fixture_source_function($root . '/links.php', $function, __NAMESPACE__);
+	}
+
+	$order = static function () : array {
+		return array_map('intval', $GLOBALS['probe_pdo']->query('SELECT id FROM external_links ORDER BY sortorder')->fetchAll(\PDO::FETCH_COLUMN));
+	};
+
+	$result = array();
+
+	/* a gap left by an older bulk delete: 4 sits at 5, so 3 and 4 still swap */
+	page_move(3, '', '1');
+	$result['gap_down'] = $order();
+	page_move(3, '', '-1');
+	$result['gap_up'] = $order();
+
+	$GLOBALS['probe_req'] = array('selected_items' => 'x', 'drp_action' => '1');
+
+	try {
+		form_actions();
+	} catch (ProbeRedirect $e) {
+	}
+
+	$result['deleted'] = array_map('intval', $GLOBALS['probe_pdo']->query('SELECT sortorder FROM external_links ORDER BY sortorder')->fetchAll(\PDO::FETCH_COLUMN));
+
+	return $result;
+}
+
+class ProbeRedirect extends \Exception {
+}
+
+function header($location) {
+	throw new ProbeRedirect($location);
+}
+
+function csrf_require_post() {
+}
+
+function sanitize_unserialize_selected_items($items) {
+	return array(2);
+}
+
+function cacti_count($value) {
+	return cacti_sizeof($value);
+}
+
+function db_execute_prepared($sql, $params = array()) {
+	$GLOBALS['probe_pdo']->prepare($sql)->execute($params);
+
+	return true;
+}
+
+function db_fetch_cell_prepared($sql, $params = array()) {
+	$statement = $GLOBALS['probe_pdo']->prepare($sql);
+	$statement->execute($params);
+
+	return $statement->fetchColumn();
+}
+
+function db_fetch_row_prepared($sql, $params = array()) {
+	$statement = $GLOBALS['probe_pdo']->prepare($sql);
+	$statement->execute($params);
+
+	return $statement->fetch(\PDO::FETCH_ASSOC) ?: array();
+}
 
 /**
  * Runs the unchanged External Links list against a SQLite copy of its table,
