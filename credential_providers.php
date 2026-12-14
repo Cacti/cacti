@@ -138,6 +138,16 @@ function form_save(): void {
 		if (!empty($field['secret'])) {
 			$posted = isset_request_var($fname) ? get_nfilter_request_var($fname) : '';
 
+			// short secrets (textbox_password) require a matching confirm box
+			if (empty($field['long'])) {
+				$confirm = isset_request_var($fname . '_confirm') ? get_nfilter_request_var($fname . '_confirm') : $posted;
+
+				if ($posted !== $confirm) {
+					raise_message('prov_mismatch', __('The value and its confirmation for \'%s\' do not match.', $field['friendly_name']), MESSAGE_LEVEL_ERROR);
+					cacti_redirect('credential_providers.php', ['action' => 'edit', 'id' => $id > 0 ? $id : null, 'type' => $type]);
+				}
+			}
+
 			if ($posted === '') {
 				if (isset($prev_props[$fname]) && $prev_props[$fname] !== '') {
 					$props[$fname] = $prev_props[$fname];
