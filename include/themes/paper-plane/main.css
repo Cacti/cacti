@@ -2589,6 +2589,7 @@ form#tree_edit>div a:hover, .filteredValue a:hover, .graphItem a:hover, .graphIt
 
 .ui-tooltip {
 	max-width: 500px;
+	width: max-content;
 	word-break: break-word;
 }
 

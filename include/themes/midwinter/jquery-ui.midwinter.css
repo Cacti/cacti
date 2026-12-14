@@ -225,6 +225,7 @@
 
 .ui-tooltip {
     max-width: none !important;
+    width: max-content;
 }
 
 .ui-tooltip-content div.header {
