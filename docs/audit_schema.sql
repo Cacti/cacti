@@ -1359,7 +1359,7 @@ INSERT INTO `table_columns` VALUES ('user_log',1,'id','bigint(20) unsigned','NO'
 INSERT INTO `table_columns` VALUES ('user_log',2,'username','varchar(50)','NO','MUL','0','');
 INSERT INTO `table_columns` VALUES ('user_log',3,'user_id','mediumint(8)','NO','MUL','0','');
 INSERT INTO `table_columns` VALUES ('user_log',4,'time','timestamp','NO','MUL','0000-00-00 00:00:00','');
-INSERT INTO `table_columns` VALUES ('user_log',5,'result','tinyint(3) unsigned','NO','','0','');
+INSERT INTO `table_columns` VALUES ('user_log',5,'result','tinyint(3) unsigned','NO','MUL','0','');
 INSERT INTO `table_columns` VALUES ('user_log',6,'ip','varchar(40)','NO','','','');
 INSERT INTO `table_columns` VALUES ('vdef',1,'id','mediumint(8) unsigned','NO','PRI',NULL,'auto_increment');
 INSERT INTO `table_columns` VALUES ('vdef',2,'hash','varchar(32)','NO','MUL','','');
