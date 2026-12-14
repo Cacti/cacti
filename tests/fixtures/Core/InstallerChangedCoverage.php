@@ -220,6 +220,11 @@ function is_realm_allowed($realm) {
 	return true;
 }
 function db_install_add_column(...$args) {
+	if ($args[0] === 'host' && $args[1]['name'] === 'created') {
+		$GLOBALS['host_created_column'] = $args[1];
+	}
+}
+function upgrade_rate_limiter_state_table() : void {
 }
 function db_install_add_key(...$args) {
 }
@@ -262,6 +267,7 @@ require_once $root . '/lib/Installer/DependencyPreflight.php';
 // fullSyncDataCollectors() reads its result; the synchronization itself is unchanged.
 cacti_fixture_source_function($root . '/install/functions.php', 'install_full_sync', __NAMESPACE__);
 cacti_fixture_source_function($root . '/install/functions.php', 'install_verify_schema_columns', __NAMESPACE__);
+
 foreach (['install_record_columns', 'install_record_sql', 'install_recorded_columns', 'install_reset_recorded_columns'] as $recorder) {
 	cacti_fixture_source_function($root . '/install/functions.php', $recorder, __NAMESPACE__);
 }
@@ -634,6 +640,10 @@ cacti_fixture_source_function($root . '/install/upgrades/1_3_0.php', 'upgrade_to
 try {
 	upgrade_to_1_3_0();
 } catch (Throwable $error) {
+}
+
+if (($GLOBALS['host_created_column']['NULL'] ?? null) !== false || $GLOBALS['host_created_column']['default'] !== 'CURRENT_TIMESTAMP') {
+	throw new RuntimeException('An upgraded host needs the same non-null creation timestamp as a fresh install');
 }
 
 foreach (['include/global_arrays.php', 'install/background.php', 'install/install.php'] as $instrument) {
