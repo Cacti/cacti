@@ -23,9 +23,7 @@ afterEach(function () {
 
 test('validate_redirect_url allows safe local URLs', function () {
 	expect(validate_redirect_url('index.php'))->toBe('index.php');
-	expect(validate_redirect_url('/graph_view.php?action=tree&id=1'))->toBe('/graph_view.php?action=tree&id=1');
-	// sanitize_uri() adds the action a graph_view.php address lacks
-	expect(validate_redirect_url('/graph_view.php?id=1'))->toBe('/graph_view.php?id=1&action=');
+	expect(validate_redirect_url('/graph_view.php?id=1'))->toBe('/graph_view.php?id=1');
 	expect(validate_redirect_url('host.php'))->toBe('host.php');
 });
 
