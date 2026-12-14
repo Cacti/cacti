@@ -532,6 +532,26 @@ test('the poller uses the interval', function (string $stored, int $interval) : 
 	expect($locals['poller_interval'])->toBe($interval);
 })->with(INTERVAL_CASES);
 
+test('the poller derives its run count and limits from the interval', function (string $stored, int $interval, int $active_profiles) : void {
+	set_interval($stored);
+
+	$read   = run_block('poller.php', '/(\$poller_interval\s*=\s*read_poller_interval\(\);)/');
+	$locals = run_block(
+		'poller.php',
+		'/(\$poller_runs\s*=\s*intval\(\$cron_interval \/ \$poller_interval\);.*?define\(\'MAX_POLLER_RUNTIME\'[^;]+;)/s',
+		['poller_interval' => $read['poller_interval'], 'cron_interval' => 300, 'active_profiles' => $active_profiles, 'poller_id' => 1],
+		['define(\'MAX_POLLER_RUNTIME\'' => 'capture_define(\'MAX_POLLER_RUNTIME\'']
+	);
+
+	$runs = intdiv(300, $interval);
+
+	expect($locals['poller_runs'])->toBe($runs)
+		->and($GLOBALS['poller_interval_defined']['MAX_POLLER_RUNTIME'])->toBe($runs * $interval - 2)
+		->and($locals['sql_where'])->toBe($active_profiles === 1
+			? "WHERE pi.poller_id = 1 AND h.disabled = ''"
+			: "WHERE rrd_next_step <= $interval AND h.disabled = '' AND pi.poller_id = 1");
+})->with(INTERVAL_CASES)->with([0, 1]);
+
 test('the profile forms default to the interval', function (string $stored, int $interval) : void {
 	set_interval($stored);
 
