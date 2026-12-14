@@ -42,8 +42,8 @@ function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) 
 		return false;
 	}
 
-	// SQLite spells the MySQL upsert of a queued poller command differently
-	$sql = str_replace(array('NOW()', 'ON DUPLICATE KEY UPDATE time=VALUES(time)'), array("datetime('now')", 'ON CONFLICT (poller_id, action, command) DO UPDATE SET time = excluded.time'), $sql);
+	// SQLite spells the MySQL time, upsert and string functions of the poller command statements differently
+	$sql = str_replace(array('NOW()', 'ON DUPLICATE KEY UPDATE time=VALUES(time)', 'SUBSTRING_INDEX(command, ":", 1)'), array("datetime('now')", 'ON CONFLICT (poller_id, action, command) DO UPDATE SET time = excluded.time', "(CASE WHEN instr(command, ':') > 0 THEN substr(command, 1, instr(command, ':') - 1) ELSE command END)"), $sql);
 
 	return ($db_conn ?: $GLOBALS['db'])->prepare($sql)->execute($params);
 }
@@ -98,7 +98,7 @@ function api_plugin_hook_function($name, $data) {
 	return $data;
 }
 function remote_poller_up($id) {
-	return $GLOBALS['scenario'] !== 'device-migrate-down';
+	return !in_array($GLOBALS['scenario'], ['device-migrate-down', 'device-purge-self'], true);
 }
 function poller_connect_to_remote($id) {
 	return $GLOBALS['remote'];
@@ -204,6 +204,18 @@ if (str_starts_with($scenario, 'device-')) {
 	}
 	if ($scenario === 'device-migrate-down') {
 		$db->exec("UPDATE host SET poller_id = '2'");
+	}
+	// The Remote Data Collector runs a queued purge against itself, its own status row is only a stale copy
+	if ($scenario === 'device-purge-self') {
+		foreach (['host_graph', 'graph_tree_items', 'reports_items'] as $table) {
+			$remote->exec('CREATE TABLE ' . $table . ' (host_id INTEGER)');
+		}
+		$remote->exec("INSERT INTO host (id, poller_id) VALUES (7, '2')");
+		$config['poller_id'] = 2;
+		api_device_purge_from_remote(7, 2);
+		check(db_fetch_cell_prepared('SELECT COUNT(*) FROM host', [], '', true, $remote) === 0 && db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_command', [], '', true, $remote) === 0, 'The Remote Data Collector skipped or requeued its own purge');
+		echo json_encode(['scenario' => $scenario, 'ok' => true], JSON_THROW_ON_ERROR), "\n";
+		exit;
 	}
 	if ($scenario === 'device-remote-plugin') {
 		$db->exec('ALTER TABLE host ADD COLUMN thold_send_email TEXT');

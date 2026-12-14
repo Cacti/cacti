@@ -133,7 +133,8 @@ function api_device_purge_from_remote($device_ids, $poller_id = 0) {
 	}
 
 	if ($poller_id > 1) {
-		if (remote_poller_up($poller_id)) {
+		/* a Remote Data Collector running a purge command only has a stale copy of its own status */
+		if ($config['poller_id'] == $poller_id || remote_poller_up($poller_id)) {
 			if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
 				db_execute('DELETE FROM host             WHERE      id IN (' . implode(', ', $device_ids) . ')', true, $rcnn_id);
 				db_execute('DELETE FROM host_graph       WHERE host_id IN (' . implode(', ', $device_ids) . ')', true, $rcnn_id);
