@@ -389,13 +389,13 @@ dynamic_include	./lib/import.php:2429		include_once($config['library_path'] . '/
 dynamic_include	./lib/import.php:42		include_once($config['library_path'] . '/xml.php');
 dynamic_include	./lib/installer.php:3744			require_once($config['base_path'] . '/install/upgrades/1_2_32.php');
 dynamic_include	./lib/installer.php:4204					include_once($upgrade_file);
-dynamic_include	./lib/plugins.php:847			include_once($plugin_setup);
 dynamic_include	./lib/plugins.php:1308		include_once($config['base_path'] . '/lib/poller.php');
 dynamic_include	./lib/plugins.php:1341		include_once($config['base_path'] . '/lib/poller.php');
 dynamic_include	./lib/plugins.php:163							include_once($full_path);
 dynamic_include	./lib/plugins.php:243							include_once($plugin_include);
 dynamic_include	./lib/plugins.php:644		include_once($config['library_path'] . '/database.php');
 dynamic_include	./lib/plugins.php:753		include_once($config['library_path'] . '/database.php');
+dynamic_include	./lib/plugins.php:847			include_once($plugin_setup);
 dynamic_include	./lib/poller.php:689		include_once($config['library_path'] . '/data_query.php');
 dynamic_include	./lib/poller.php:690		include_once($config['library_path'] . '/snmp.php');
 dynamic_include	./lib/poller.php:991		include_once($config['library_path'] . '/rrd.php');
@@ -707,6 +707,7 @@ header_redirect	./data_debug.php:258					header('Location: data_debug.php?header
 header_redirect	./data_debug.php:261					header('Location: data_debug.php?header=false&debug=1');
 header_redirect	./data_debug.php:55				header('Location: data_debug.php?action=view&id=' . get_filter_request_var('id'));
 header_redirect	./data_debug.php:80				header('Location: data_debug.php?action=view&id=' . get_filter_request_var('id'));
+header_redirect	./data_debug.php:93				header('Location: data_debug.php?header=false');
 header_redirect	./data_input.php:129					header('Location: data_input.php?action=edit&id=' . (empty($save['id']) ? '' : $save['id']));
 header_redirect	./data_input.php:161			header('Location: data_input.php?header=false&action=edit&id=' . (empty($data_input_id) ? get_nfilter_request_var('id') : $data_input_id));
 header_redirect	./data_input.php:204				header('Location: data_input.php?header=false&action=field_edit&data_input_id=' . get_request_var('data_input_id') . '&id=' . (empty($data_input_field_id) ? get_request_var('id') : $data_input_field_id) . (!isempty_request_var('input_output') ? '&type=' . get_request_var('input_output') : ''));
@@ -757,7 +758,6 @@ header_redirect	./data_sources.php:883			header('Location: data_sources.php');
 header_redirect	./data_sources.php:892			header('Location: data_sources.php?header=false&action=ds_edit&id=' . $id);
 header_redirect	./data_sources.php:901			header('Location: data_sources.php?header=false&action=ds_edit&id=' . $id);
 header_redirect	./data_sources.php:910			header('Location: data_sources.php?header=false&action=ds_edit&id=' . $id);
-header_redirect	./data_sources.php:92			header ('Location: data_sources.php');
 header_redirect	./data_sources.php:943		header('Location: data_sources.php?header=false&action=ds_edit&id=' . $id);
 header_redirect	./data_sources.php:988				header ('Location: data_sources.php');
 header_redirect	./data_templates.php:170					header('Location: data_templates.php?header=false&action=template_edit&id=' . (empty($data_template_id) ? get_request_var('data_template_id') : $data_template_id) . (isempty_request_var('current_rrd') ? '' : '&view_rrd=' . (get_nfilter_request_var('current_rrd') ? get_nfilter_request_var('current_rrd') : get_request_var('data_template_rrd_id'))));
@@ -766,7 +766,6 @@ header_redirect	./data_templates.php:448			header('Location: data_templates.php?
 header_redirect	./data_templates.php:514			header('Location: data_templates.php?header=false');
 header_redirect	./data_templates.php:564		header('Location: data_templates.php?action=template_edit&id=' . get_request_var('data_template_id'));
 header_redirect	./data_templates.php:624		header('Location: data_templates.php?action=template_edit&id=' . get_request_var('id') . "&view_rrd=$data_template_rrd_id");
-header_redirect	./data_templates.php:63			header('Location: data_templates.php?header=false');
 header_redirect	./docs/index.php:34		header("Location: https://github.com/Cacti/documentation/blob/develop/README.md");
 header_redirect	./docs/selinux/index.php:25	header("Location:../index.php");
 header_redirect	./formats/index.php:25	header("Location:../index.php");
@@ -775,10 +774,9 @@ header_redirect	./gprint_presets.php:173			header('Location: gprint_presets.php?
 header_redirect	./gprint_presets.php:93				header('Location: gprint_presets.php?header=false&action=edit&id=' . (empty($gprint_preset_id) ? get_nfilter_request_var('id') : $gprint_preset_id));
 header_redirect	./gprint_presets.php:96				header('Location: gprint_presets.php?header=false');
 header_redirect	./graph.php:74		header('Location: permission_denied.php');
-header_redirect	./graph_templates.php:218		header('Location: graph_templates.php?header=false&action=template_edit&id=' . (empty($graph_template_id) ? get_nfilter_request_var('graph_template_id') : $graph_template_id));
+header_redirect	./graph_templates.php:207		header('Location: graph_templates.php?header=false&action=template_edit&id=' . (empty($graph_template_id) ? $request_template_id : $graph_template_id));
 header_redirect	./graph_templates.php:356			header('Location: graph_templates.php?header=false');
 header_redirect	./graph_templates.php:446			header('Location: graph_templates.php?header=false');
-header_redirect	./graph_templates.php:61			header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_request_var('graph_template_id'));
 header_redirect	./graph_templates_inputs.php:138				header('Location: graph_templates_inputs.php?header=false&action=input_edit&id=' . (empty($graph_template_input_id) ? get_nfilter_request_var('graph_template_input_id') : $graph_template_input_id) . '&graph_template_id=' . get_nfilter_request_var('graph_template_id'));
 header_redirect	./graph_templates_inputs.php:141				header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_nfilter_request_var('graph_template_id'));
 header_redirect	./graph_templates_inputs.php:39			header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_request_var('graph_template_id'));
@@ -791,6 +789,7 @@ header_redirect	./graph_templates_items.php:91			header('Location: graph_templat
 header_redirect	./graph_view.php:369		header('Location: graph_view.php?action=list&header=false');
 header_redirect	./graph_view.php:492			header('Location: permission_denied.php');
 header_redirect	./graph_view.php:584				header('Location: permission_denied.php');
+header_redirect	./graph_view.php:785				header('Location: permission_denied.php');
 header_redirect	./graphs.php:1443			header('Location: graphs.php?header=false');
 header_redirect	./graphs.php:1637				header('Location: graphs.php');
 header_redirect	./graphs.php:293				header('Location: graphs.php?action=graph_edit&header=false&id=' . $local_graph_id);
@@ -968,6 +967,7 @@ header_redirect	./plugins.php:247				header('Location: plugins.php' . ($option !
 header_redirect	./plugins.php:267				header('Location: plugins.php' . ($option != '' ? '?' . $option:''));
 header_redirect	./plugins.php:88					header('Location: plugins.php?state=5' . ($option != '' ? '&' . $option:''));
 header_redirect	./plugins.php:90					header('Location: plugins.php' . ($option != '' ? '?' . $option:''));
+header_redirect	./plugins.php:96					header('Location: plugins.php' . ($option != '' ? '?' . $option:''));
 header_redirect	./pollers.php:356			header('Location: pollers.php?header=false&action=edit&id=' . (empty($poller_id) ? get_nfilter_request_var('id') : $poller_id));
 header_redirect	./pollers.php:572			header('Location: pollers.php?header=false');
 header_redirect	./pollers.php:648			header('Location: pollers.php?header=false');
