@@ -441,3 +441,91 @@ test('an exact restore whose final tree differs from its archive is reported', f
 		->and($result->message)->toContain('left disabled')
 		->and(upgrade_fixture_state($this)['status'])->toBe(3);
 });
+
+test('an exact rollback restores the recorded permissions', function () {
+	$name = $this->name;
+	$dir  = CACTI_PATH_PLUGINS . '/' . $name;
+	mkdir($dir);
+	mkdir($dir . '/private');
+	file_put_contents($dir . '/INFO', PluginServiceHarness::info($name, '1.0'));
+	file_put_contents($dir . '/setup.php', upgrade_fixture_setup($name, '1.0', ''));
+	file_put_contents($dir . '/config.php', '<?php // secret');
+	chmod($dir . '/config.php', 0600);
+	chmod($dir . '/setup.php', 0640);
+	chmod($dir . '/private', 0700);
+	$this->harness->db->prepare('INSERT INTO plugin_config (directory, name, author, webpage, version, status) VALUES (?, ?, ?, ?, ?, 1)')->execute([$name, 'Fixture', '', '', '1.0']);
+
+	$this->installer->deploy($name, PluginServiceHarness::repository([
+		'INFO'      => PluginServiceHarness::info($name, '2.0'),
+		'setup.php' => upgrade_fixture_setup($name, '2.0', 'function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { return false; }'),
+	]), 'test', true);
+	chmod($dir . '/config.php', 0644);
+
+	$this->installer->upgrade($name);
+	clearstatcache();
+
+	expect(file_get_contents($dir . '/setup.php'))->toStartWith('<?php // 1.0')
+		->and(fileperms($dir . '/config.php') & 0777)->toBe(0600)
+		->and(fileperms($dir . '/setup.php') & 0777)->toBe(0640)
+		->and(fileperms($dir . '/private') & 0777)->toBe(0700);
+});
+
+test('a release keeps the live mode of a file both releases ship', function () {
+	upgrade_fixture_load($this, '');
+	$this->installer->upgrade($this->name);
+	$dir = CACTI_PATH_PLUGINS . '/' . $this->name;
+	chmod($dir . '/setup.php', 0640);
+
+	$this->installer->deploy($this->name, PluginServiceHarness::repository([
+		'INFO'      => PluginServiceHarness::info($this->name, '2.1'),
+		'setup.php' => upgrade_fixture_setup($this->name, '2.1', ''),
+	]), 'test', true);
+	clearstatcache();
+
+	expect(file_get_contents($dir . '/setup.php'))->toStartWith('<?php // 2.1')
+		->and(fileperms($dir . '/setup.php') & 0777)->toBe(0640);
+});
+
+test('restoring an archive keeps its own release list, so local files stay local', function () {
+	upgrade_fixture_load($this, '');
+	$this->installer->upgrade($this->name);
+	$dir = CACTI_PATH_PLUGINS . '/' . $this->name;
+	file_put_contents($dir . '/.htaccess', 'Require all denied');
+	file_put_contents($dir . '/local.php', '<?php');
+	$release = file_get_contents($dir . '/' . PluginInstaller::MANIFEST);
+
+	$archived = $this->installer->archive($this->name);
+	$id       = (int) substr($archived->toVersion, strlen('archive:'));
+
+	expect($this->installer->restore($this->name, $id)->ok)->toBeTrue()
+		->and(file_get_contents($dir . '/' . PluginInstaller::MANIFEST))->toBe($release);
+
+	// A later release keeps the local files the restore did not mark as shipped.
+	$this->installer->deploy($this->name, PluginServiceHarness::repository([
+		'INFO'      => PluginServiceHarness::info($this->name, '2.1'),
+		'setup.php' => upgrade_fixture_setup($this->name, '2.1', ''),
+	]), 'test', true);
+
+	expect(file_get_contents($dir . '/.htaccess'))->toBe('Require all denied')
+		->and(is_file($dir . '/local.php'))->toBeTrue();
+});
+
+test('an archive without a release list is restored without one', function () {
+	$h    = $this->harness;
+	$name = $this->name;
+	$dir  = CACTI_PATH_PLUGINS . '/' . $name;
+	mkdir($dir);
+	file_put_contents($dir . '/INFO', PluginServiceHarness::info($name, '1.0'));
+	file_put_contents($dir . '/setup.php', '<?php');
+	file_put_contents($dir . '/.htaccess', 'Require all denied');
+	$h->db->prepare('INSERT INTO plugin_config (directory, name, author, webpage, version, status) VALUES (?, ?, ?, ?, ?, 4)')->execute([$name, 'Fixture', '', '', '1.0']);
+	$archived = $this->installer->archive($name);
+	$id       = (int) substr($archived->toVersion, strlen('archive:'));
+
+	// The live copy now carries a release list that the archive does not.
+	file_put_contents($dir . '/' . PluginInstaller::MANIFEST, ".htaccess\n");
+
+	expect($this->installer->restore($name, $id)->ok)->toBeTrue()
+		->and(file_exists($dir . '/' . PluginInstaller::MANIFEST))->toBeFalse()
+		->and(file_get_contents($dir . '/.htaccess'))->toBe('Require all denied');
+});

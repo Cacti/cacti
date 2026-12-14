@@ -152,3 +152,32 @@ test('a GNU header is not read as having a ustar prefix', function () {
 
 	expect(array_column(PluginArchive::entries($raw), 'path'))->toBe(['file.txt']);
 });
+
+test('archives record and return permission bits', function () {
+	$root = sys_get_temp_dir() . '/cacti_plugin_modes_' . bin2hex(random_bytes(6));
+	mkdir($root . '/private', 0700, true);
+	file_put_contents($root . '/secret.php', 'x');
+	chmod($root . '/secret.php', 0600);
+	chmod($root . '/private', 0700);
+
+	try {
+		$modes = array_column(PluginArchive::entries(PluginArchive::build($root)), 'mode', 'path');
+
+		expect($modes['secret.php'])->toBe(0600)
+			->and($modes['private'])->toBe(0700);
+	} finally {
+		PluginServiceHarness::removeTree($root);
+	}
+});
+
+test('an unreadable mode field falls back to a default', function () {
+	$raw = gzdecode(PluginServiceHarness::tarball([['file.txt', 'F'], ['dir/', '', '5']]));
+
+	foreach ([0, 1024] as $offset) {
+		$raw = substr_replace($raw, 'zzzzzzz' . "\0", $offset + 100, 8);
+		$raw = substr_replace($raw, '        ', $offset + 148, 8);
+		$raw = substr_replace($raw, sprintf("%06o\0 ", array_sum(array_map(ord(...), str_split(substr($raw, $offset, 512))))), $offset + 148, 8);
+	}
+
+	expect(array_column(PluginArchive::entries($raw), 'mode', 'path'))->toBe(['file.txt' => 0644, 'dir' => 0755]);
+});

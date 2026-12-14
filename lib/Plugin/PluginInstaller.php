@@ -647,9 +647,11 @@ final class PluginInstaller {
 				}
 			}
 
-			// Record what this release shipped, so the next replacement keeps
-			// only the files that are local rather than this release's own.
-			if ($keepLocal) {
+			// Record what a repository release shipped, so the next replacement
+			// keeps only the files that are local rather than this release's own.
+			// An archive snapshot keeps the list it was taken with, if any; with
+			// none, every file in it counts as local.
+			if ($keepLocal && $repositoryLayout) {
 				$shipped = array_column(array_filter($files, static fn (array $entry) : bool => $entry['type'] === 'file' && $entry['path'] !== self::MANIFEST), 'path');
 				\CactiFilesystem::dumpFile($staging . '/' . self::MANIFEST, implode("\n", $shipped) . "\n");
 			}
@@ -823,12 +825,12 @@ final class PluginInstaller {
 	 * which is removed, and its hidden top-level entries such as .github are
 	 * skipped, as the earlier loader did.
 	 *
-	 * @param list<array{path: string, type: string, data: string}> $entries          The archive entries.
-	 * @param bool                                                  $repositoryLayout Whether to remove the top-level directory.
+	 * @param list<array{path: string, type: string, data: string, mode: int}> $entries          The archive entries.
+	 * @param bool                                                             $repositoryLayout Whether to remove the top-level directory.
 	 *
 	 * @throws PluginException When a repository tarball has entries outside its top-level directory.
 	 *
-	 * @return list<array{path: string, type: string, data: string}> The relative entries.
+	 * @return list<array{path: string, type: string, data: string, mode: int}> The relative entries.
 	 */
 	private function relativeEntries(array $entries, bool $repositoryLayout) : array {
 		if (!$repositoryLayout) {
@@ -966,27 +968,46 @@ final class PluginInstaller {
 	/**
 	 * Writes archive entries into the staging directory.
 	 *
-	 * @param list<array{path: string, type: string, data: string}> $files   The relative entries.
-	 * @param string                                                $staging The staging directory.
+	 * @param list<array{path: string, type: string, data: string, mode: int}> $files   The relative entries.
+	 * @param string                                                           $staging The staging directory.
 	 *
 	 * @throws PluginException When an entry escapes the directory or would be written through a link.
 	 */
 	private function extract(array $files, string $staging) : void {
-		foreach ($files as $entry) {
-			$path = validate_relative_path_within($entry['path'], $staging);
+		// Everything is created private, then given the mode the archive
+		// recorded, so no file is ever more open than it was archived.
+		$umask = umask(0077);
+		$modes = [];
 
-			if (!is_string($path) || plugin_write_blocked_by_symlink($path, $entry['path'])) {
-				throw new PluginException(__('The plugin archive contains a path outside the plugin directory.'));
+		try {
+			foreach ($files as $entry) {
+				$path = validate_relative_path_within($entry['path'], $staging);
+
+				if (!is_string($path) || plugin_write_blocked_by_symlink($path, $entry['path'])) {
+					throw new PluginException(__('The plugin archive contains a path outside the plugin directory.'));
+				}
+
+				if ($entry['type'] === 'dir') {
+					\CactiFilesystem::mkdir($path, 0700);
+					$modes[$path] = $entry['mode'];
+
+					continue;
+				}
+
+				\CactiFilesystem::mkdir(dirname($path), 0700);
+				\CactiFilesystem::dumpFile($path, $entry['data']);
+				chmod($path, $entry['mode']);
 			}
+		} finally {
+			umask($umask);
+		}
 
-			if ($entry['type'] === 'dir') {
-				\CactiFilesystem::mkdir($path, 0755);
+		// Directory modes go last, deepest first, so a read-only directory
+		// does not stop its own entries from being written.
+		krsort($modes);
 
-				continue;
-			}
-
-			\CactiFilesystem::mkdir(dirname($path), 0755);
-			\CactiFilesystem::dumpFile($path, $entry['data']);
+		foreach ($modes as $directory => $mode) {
+			chmod($directory, $mode);
 		}
 	}
 
@@ -1249,9 +1270,18 @@ final class PluginInstaller {
 				continue;
 			}
 
+			// The release list belongs to the copy it describes and is never carried.
+			if ($relative === self::MANIFEST) {
+				continue;
+			}
+
 			// A file the replaced release shipped is not local; the new release
-			// decides whether it exists.
+			// decides whether it exists, but keeps the mode set on the live copy.
 			if (!$file->isDir() && isset($shipped[$relative])) {
+				if (is_file($destination) && !is_link($destination)) {
+					chmod($destination, $file->getPerms() & 0777);
+				}
+
 				continue;
 			}
 
