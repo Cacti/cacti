@@ -162,17 +162,13 @@ test('rrdtool_tune_execute runs the commands and relocates the resized file besi
 	// produces resize.rrd beside the rrd when the resize command actually runs
 	$commands = array();
 	$executor = function ($command) use (&$commands, $dir) {
-		if (strpos($command, 'info ') === 0) {
-			return 'rrd_version = "0003"';
-		}
-
 		$commands[] = $command;
 
 		if (strpos($command, 'resize ') === 0) {
 			file_put_contents($dir . '/resize.rrd', 'resized');
 		}
 
-		return '';
+		return true;
 	};
 
 	$diff = array(
@@ -208,17 +204,13 @@ test('rrdtool_tune_execute relocates the resized file from the working directory
 
 	$commands = array();
 	$executor = function ($command) use (&$commands) {
-		if (strpos($command, 'info ') === 0) {
-			return 'rrd_version = "0003"';
-		}
-
 		$commands[] = $command;
 
 		if (strpos($command, 'resize ') === 0) {
 			file_put_contents('resize.rrd', 'resized');
 		}
 
-		return '';
+		return true;
 	};
 
 	rrdtool_tune_execute($target, array('resize' => array(cacti_escapeshellarg($target) . ' 0 GROW 10')), $executor);

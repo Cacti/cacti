@@ -361,6 +361,53 @@ function rrdtool_local_path_is_valid($base_path, $path, $must_exist = false) {
 }
 
 /**
+ * Log a warning when an RRDfile that is about to be updated is outside the RRA folder. The update
+ * still runs; a later release refuses it. Each folder is checked and logged once per process,
+ * because a poller run can update thousands of files in the same one. Realtime graphs keep their
+ * files in their own cache folder, so those are left out.
+ *
+ * @param string $path The RRDfile path.
+ * @param string $logopt Cacti log facility.
+ *
+ * @return bool True when a warning was logged.
+ */
+function rrdtool_warn_outside_rra($path, $logopt = 'POLLER') {
+	global $config;
+
+	static $checked = array();
+
+	/* the RRDtool proxy keeps the files on its own server */
+	if (read_config_option('storage_location') > 0) {
+		return false;
+	}
+
+	$folder = dirname($path);
+	$key    = is_link($path) ? $path : $folder;
+
+	if (isset($checked[$key])) {
+		return false;
+	}
+
+	$checked[$key] = true;
+
+	$base   = realpath($config['rra_path']);
+	$actual = is_link($path) ? realpath($path) : realpath($folder);
+
+	/* a folder that does not exist yet is checked when the file is created */
+	if ($base === false || $actual === false || rrdtool_local_path_is_valid($base, $actual, true)) {
+		return false;
+	}
+
+	if ($actual === realpath((string) read_config_option('realtime_cache_path')) && preg_match('/^user_[a-zA-Z0-9_-]+_[0-9]+\.rrd\z/', basename($path)) === 1) {
+		return false;
+	}
+
+	cacti_log("WARNING: Updating RRDfiles in '" . $folder . "', which is outside the RRA folder '" . $config['rra_path'] . "'.  Cacti 1.3 will not update them unless the folder is allowed in its settings.", false, $logopt);
+
+	return true;
+}
+
+/**
  * Create a local structured RRD directory while preserving inherited group collaboration.
  *
  * The nearest existing ancestor supplies owner, group, permission bits, and setgid. An explicit
@@ -1028,6 +1075,17 @@ function __rrd_execute($command_line, $log_to_stdout, $output_flag, $rrdtool_pip
 			}
 
 			break;
+		case RRDTOOL_OUTPUT_BOOLEAN:
+			/* RRDtool acknowledges a command only once it is complete */
+			$output = stream_get_contents($fp);
+
+			if (isset($process)) {
+				fclose($fp);
+				proc_close($process);
+			}
+
+			return preg_match('/(?:^|\n)OK(?: |\r?\n|$)/', (string) $output) === 1;
+			break;
 		case RRDTOOL_OUTPUT_NULL:
 		default:
 			return;
@@ -1498,6 +1556,8 @@ function rrdtool_function_update($update_cache_array, $rrdtool_pipe = false, $un
 
 			continue;
 		}
+
+		rrdtool_warn_outside_rra($rrd_path);
 
 		if (is_array($rrd_fields['times']) && cacti_sizeof($rrd_fields['times'])) {
 			/* create the rrd if one does not already exist */
@@ -3944,7 +4004,7 @@ function rrdtool_escape_string($text, $ignore_percent = true) {
 function rrdtool_escape_gprint_text($text, $gprint_text) {
 	/* %% is a literal and %s is only the unit, so neither supplies the value.  In a time format
 	   %s and %S are the time. */
-	$units = substr((string) $gprint_text, -9) === ':strftime' ? array('%%') : array('%%', '%s', '%S');
+	$units = preg_match('/:(?:val)?strf(?:time|duration)\z/', (string) $gprint_text) === 1 ? array('%%') : array('%%', '%s', '%S');
 
 	if (strpos(str_replace($units, '', (string) $gprint_text), '%') !== false) {
 		$text = str_replace(array('%%', '%'), array('%', '%%'), (string) $text);
@@ -5099,18 +5159,9 @@ function rrdtool_tune_execute($rrd_file, $diff, $executor = null) {
 				continue;
 			}
 
-			$result = $executor("resize $line", true, RRDTOOL_OUTPUT_RETURN_STDERR);
-
-			/* RRDtool reports a failure as text, and a missing executable returns nothing.  One that
-			   was stopped part way returns the same as a success, so have it read the new file. */
-			$resized = is_string($result) && strpos($result, 'ERROR') === false && is_file($resize_rrd);
-
-			if ($resized) {
-				$info    = $executor('info ' . cacti_escapeshellarg($resize_rrd), false, RRDTOOL_OUTPUT_RETURN_STDERR);
-				$resized = is_string($info) && strpos($info, 'rrd_version') !== false;
-			}
-
-			if ($resized) {
+			/* a file cut short has a valid header and the full size, so only RRDtool's
+			   acknowledgement shows that the whole file was written */
+			if ($executor("resize $line", true, RRDTOOL_OUTPUT_BOOLEAN) === true && is_file($resize_rrd)) {
 				rename($resize_rrd, $rrd_file);
 			} else {
 				cacti_log("ERROR: RRDtool did not resize '$rrd_file'", false, 'RRDTOOL');

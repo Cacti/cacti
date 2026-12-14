@@ -62,5 +62,7 @@ test('a preset without a conversion of its own leaves the one in the text alone'
 
 test('a time format uses %s and %S as conversions', function () {
 	expect(rrdtool_escape_gprint_text('a%sb', '%S:strftime'))->toBe('a%%sb')
-		->and(rrdtool_escape_gprint_text('a%sb', '%s:strftime'))->toBe('a%%sb');
+		->and(rrdtool_escape_gprint_text('a%sb', '%s:strftime'))->toBe('a%%sb')
+		->and(rrdtool_escape_gprint_text('a%sb', '%S:valstrftime'))->toBe('a%%sb')
+		->and(rrdtool_escape_gprint_text('a%sb', '%S:valstrfduration'))->toBe('a%%sb');
 });

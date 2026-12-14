@@ -66,6 +66,7 @@
             <file>Unit/Core/Rrd/RrdGraphItemArgumentsTest.php</file>
             <file>Unit/Core/Rrd/RrdProxyLogContextTest.php</file>
             <file>Unit/Core/Rrd/RrdResizeInstallTest.php</file>
+            <file>Unit/Core/Rrd/RrdOutsideRraWarningTest.php</file>
             <file>Unit/Core/Rrd/RrdResizeStaleFileTest.php</file>
             <file>Unit/Core/Rrd/RrdTextEscapeTest.php</file>
             <file>Unit/Core/Rrd/RrdTuneOptionsTest.php</file>

@@ -55,14 +55,10 @@ beforeEach(function () {
 
 test('a resized RRDfile is installed from the working directory', function () {
 	$content = rrd_resize_in_directory(static function ($file) {
-		rrdtool_tune_execute($file, array('resize' => array('x.rrd 0 GROW 10')), static function ($command) {
-			if (strpos($command, 'info ') === 0) {
-				return "filename = \"resize.rrd\"\nrrd_version = \"0003\"\n";
-			}
-
+		rrdtool_tune_execute($file, array('resize' => array('x.rrd 0 GROW 10')), static function () {
 			file_put_contents('resize.rrd', 'resized');
 
-			return '';
+			return true;
 		});
 
 		return (string) file_get_contents($file);
@@ -76,11 +72,7 @@ test('a failed resize leaves the RRDfile alone', function ($result, $partial) {
 		file_put_contents('resize.rrd', 'from an earlier run');
 		file_put_contents(dirname($file) . '/resize.rrd', 'from an earlier run');
 
-		rrdtool_tune_execute($file, array('resize' => array('x.rrd 0 GROW 10')), static function ($command) use ($result, $partial) {
-			if (strpos($command, 'info ') === 0) {
-				return "ERROR: 'resize.rrd' is too small";
-			}
-
+		rrdtool_tune_execute($file, array('resize' => array('x.rrd 0 GROW 10')), static function () use ($result, $partial) {
 			if ($partial) {
 				file_put_contents('resize.rrd', 'partly written');
 			}
@@ -93,10 +85,38 @@ test('a failed resize leaves the RRDfile alone', function ($result, $partial) {
 
 	expect($content)->toBe('original');
 })->with(array(
-	'RRDtool error'              => array("ERROR: opening 'x.rrd': No such file or directory", false),
-	'RRDtool error, file begun'  => array('ERROR: short write', true),
-	'RRDtool stopped part way'   => array('', true),
+	'RRDtool error'              => array(false, false),
+	'RRDtool stopped part way'   => array(false, true),
 	'missing RRDtool executable' => array(null, false),
-	'failed pipe'                => array(false, false),
-	'no file written'            => array('', false)
+	'no file written'            => array(true, false)
 ));
+
+test('a command counts as done only when RRDtool acknowledges it', function ($reply, $done) {
+	$directory = sys_get_temp_dir() . '/cacti-rrd-acknowledge-' . getmypid();
+	$saved     = isset($GLOBALS['config']['config_options_array']) ? $GLOBALS['config']['config_options_array'] : null;
+
+	if (!defined('CACTI_LOCALE')) {
+		define('CACTI_LOCALE', 'en-US');
+	}
+
+	mkdir($directory, 0700);
+	file_put_contents($directory . '/rrdtool', "#!/bin/sh\ncat > /dev/null\nprintf '" . $reply . "'\n");
+	chmod($directory . '/rrdtool', 0700);
+
+	$GLOBALS['config']['is_web']               = false;
+	$GLOBALS['config']['config_options_array'] = array('path_rrdtool' => $directory . '/rrdtool', 'log_verbosity' => 1, 'storage_location' => 0) + (array) $saved;
+
+	try {
+		expect(__rrd_execute('resize x.rrd 0 GROW 10', false, RRDTOOL_OUTPUT_BOOLEAN))->toBe($done);
+	} finally {
+		$GLOBALS['config']['config_options_array'] = $saved;
+
+		unlink($directory . '/rrdtool');
+		rmdir($directory);
+	}
+})->with(array(
+	'complete'          => array('OK u:0.00 s:0.00 r:0.00\\n', true),
+	'stopped part way'  => array('', false),
+	'error'             => array('ERROR: opening x.rrd\\n', false),
+	'OK inside a word'  => array('ERROR: BOOK 1\\n', false)
+))->skipOnWindows();
