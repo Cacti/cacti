@@ -766,3 +766,38 @@ test('uninstall runs under the plugin lock', function () {
 	expect($result->ok)->toBeTrue($result->message)
 		->and((int) $h->db->query("SELECT COUNT(*) FROM plugin_config WHERE directory = 'fixture'")->fetchColumn())->toBe(0);
 });
+
+test('uninstall reports a plugin that is still installed afterwards, and accepts any name the Plugins page does', function () {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php']);
+	$h->db->prepare('INSERT INTO plugin_config (directory, name, author, webpage, version, status) VALUES (?, ?, ?, ?, ?, 1)')->execute(['old plugin', 'Old', '', '', '1.0']);
+
+	foreach (['CREATE TABLE plugin_hooks (id INTEGER PRIMARY KEY, name TEXT, hook TEXT, file TEXT, function TEXT, status INTEGER)', 'CREATE TABLE plugin_realms (id INTEGER PRIMARY KEY, plugin TEXT, file TEXT, display TEXT)', 'CREATE TABLE plugin_db_changes (id INTEGER PRIMARY KEY, plugin TEXT, `table` TEXT, `column` TEXT, method TEXT)', 'CREATE TABLE poller (id INTEGER, last_status TEXT, disabled TEXT)'] as $sql) {
+		$h->db->exec($sql);
+	}
+
+	expect($h->installer()->uninstall('old plugin')->ok)->toBeTrue()
+		->and($h->installer()->uninstall('../x')->message)->toContain('not valid');
+
+	$h->db->exec("CREATE TRIGGER keep_fixture BEFORE DELETE ON plugin_config WHEN OLD.directory = 'fixture' BEGIN SELECT RAISE(IGNORE); END");
+
+	$result = $h->installer()->uninstall('fixture');
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('could not be uninstalled');
+});
+
+test('a plugin with more files than an archive may hold is not replaced', function () {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php // v1']);
+	mkdir($h->plugins . '/fixture/many');
+
+	for ($i = 0; $i <= Cacti\Plugin\PluginArchive::MAX_ENTRIES; $i++) {
+		touch($h->plugins . '/fixture/many/' . $i);
+	}
+
+	$result = $h->installer()->deploy('fixture', PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture', '2.0'), 'setup.php' => '<?php // v2']), 'test', true);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('too large to archive');
+});

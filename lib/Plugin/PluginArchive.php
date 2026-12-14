@@ -43,6 +43,12 @@ final class PluginArchive {
 	/** Largest uncompressed tar stream accepted, in bytes. */
 	public const MAX_EXPANDED_BYTES = 268435456;
 
+	/**
+	 * Largest plugin directory archived before it is replaced, in bytes.
+	 * Building, checking and storing an archive holds several copies in memory.
+	 */
+	public const MAX_SOURCE_BYTES = 67108864;
+
 	/** Most entries accepted in one archive. */
 	public const MAX_ENTRIES = 20000;
 

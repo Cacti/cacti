@@ -25924,6 +25924,11 @@ msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 #, php-format
+msgid "Plugin '%s' could not be uninstalled. Check the Cacti log."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
 msgid "Plugin '%s' has been uninstalled."
 msgstr ""
 

@@ -313,6 +313,17 @@ foreach ([true, false] as $ok) {
 	check($ok ? $printed === '' : $printed === 'ERROR: outcome of install' . PHP_EOL, 'cli/plugin_manage.php printed ' . $printed);
 }
 
+// cli/plugin_manage.php uninstalls through the service and reports a failure.
+$from = line_of($cli, '$outcome = plugin_installer()->uninstall($plugin);');
+
+foreach ([true, false] as $ok) {
+	$GLOBALS['fixture_ok'] = $ok;
+	ob_start();
+	cacti_fixture_map_fragment($cli, $from, $from + 5, '$plugin = "thold"; $success = true;', [$from + 5 => "}\n\$GLOBALS['fixture_success'] = \$success;\n"]);
+	$printed = (string) ob_get_clean();
+	check($GLOBALS['fixture_success'] === $ok && ($ok ? $printed === '' : $printed === 'ERROR: outcome of uninstall' . PHP_EOL), 'cli/plugin_manage.php uninstall printed ' . $printed);
+}
+
 // The HTTP repository opt-in is a checkbox that is off by default.
 $settings = $root . '/include/global_settings.php';
 $from     = line_of($settings, "'github_allow_http' => [");

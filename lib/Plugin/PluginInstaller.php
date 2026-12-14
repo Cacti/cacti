@@ -62,7 +62,7 @@ final class PluginInstaller {
 	 * @param int                  $maxPluginBytes  The largest plugin directory that is archived before it is replaced.
 	 * @param int                  $maxArchiveBytes The largest compressed archive kept, so every archive can be restored.
 	 */
-	public function __construct(private string $pluginsPath = CACTI_PATH_PLUGINS, ?\Closure $lockFactory = null, ?LoggerInterface $logger = null, ?\Closure $rename = null, private int $maxPluginBytes = PluginArchive::MAX_EXPANDED_BYTES, private int $maxArchiveBytes = PluginArchive::MAX_ARCHIVE_BYTES) {
+	public function __construct(private string $pluginsPath = CACTI_PATH_PLUGINS, ?\Closure $lockFactory = null, ?LoggerInterface $logger = null, ?\Closure $rename = null, private int $maxPluginBytes = PluginArchive::MAX_SOURCE_BYTES, private int $maxArchiveBytes = PluginArchive::MAX_ARCHIVE_BYTES) {
 		$this->lockFactory = $lockFactory ?? plugin_operation_lock(...);
 		$this->logger      = $logger ?? new \Cacti\Logging\Logger('PLUGIN');
 		$this->rename      = $rename ?? static fn (string $from, string $to) : bool => @rename($from, $to);
@@ -207,13 +207,19 @@ final class PluginInstaller {
 	 * @return PluginResult The outcome.
 	 */
 	public function uninstall(string $plugin, bool $tables = true) : PluginResult {
+		// Force Uninstall also clears rows whose directory name was never a
+		// valid plugin name, so any name the Plugins page accepts is allowed.
 		return $this->locked('uninstall', $plugin, 'directory', function () use ($plugin, $tables) : PluginResult {
 			$version = $this->installedVersion($plugin) ?? '';
 
 			api_plugin_uninstall($plugin, $tables);
 
+			if ($this->installedVersion($plugin) !== null) {
+				throw new PluginException(__('Plugin \'%s\' could not be uninstalled. Check the Cacti log.', $plugin));
+			}
+
 			return new PluginResult(true, __('Plugin \'%s\' has been uninstalled.', $plugin), $version);
-		});
+		}, '', true);
 	}
 
 	/**
@@ -334,12 +340,16 @@ final class PluginInstaller {
 	 *
 	 * @return PluginResult The outcome.
 	 */
-	private function locked(string $operation, string $plugin, string $source, \Closure $work, string $hash = '') : PluginResult {
-		if (!plugin_valid_directory_name($plugin)) {
+	private function locked(string $operation, string $plugin, string $source, \Closure $work, string $hash = '', bool $anyName = false) : PluginResult {
+		$valid = $anyName ? preg_match('/^[A-Za-z0-9 _-]{1,64}$/D', $plugin) === 1 : plugin_valid_directory_name($plugin);
+
+		if (!$valid) {
 			return $this->refuse($operation, $plugin, $source, __('The plugin name is not valid.'), $hash);
 		}
 
 		$lock = null;
+		/** @var \ArrayObject<string, \CactiProcessLock|null> $held */
+		$held = new \ArrayObject(['lock' => null]);
 
 		try {
 			$lock = ($this->lockFactory)($plugin);
@@ -350,6 +360,17 @@ final class PluginInstaller {
 				return $this->refuse($operation, $plugin, $source, __('Another operation on Plugin \'%s\' is in progress. Try again shortly.', $plugin), $hash);
 			}
 
+			// A fatal error skips finally; release the lock at shutdown instead
+			// of leaving the plugin blocked until the lock expires.
+			$held['lock'] = $lock;
+			register_shutdown_function(static function () use ($held) : void {
+				$pending = $held->offsetGet('lock');
+
+				if ($pending instanceof \CactiProcessLock) {
+					$pending->release();
+				}
+			});
+
 			$result = $work();
 		} catch (PluginException $e) {
 			$result = PluginResult::failed($e->getMessage(), $this->installedVersion($plugin) ?? '');
@@ -357,6 +378,7 @@ final class PluginInstaller {
 			$this->logger->error(sprintf('Plugin %s of %s raised %s', $operation, $plugin, $e::class));
 			$result = PluginResult::failed(__('Plugin \'%s\' could not be updated. The current files were left in place. Check the Cacti log.', $plugin), $this->installedVersion($plugin) ?? '');
 		} finally {
+			$held['lock'] = null;
 			$lock?->release();
 		}
 
@@ -504,8 +526,16 @@ final class PluginInstaller {
 		\CactiFilesystem::mkdir($directory, 0700);
 		chmod($directory, 0700);
 
-		// A fatal error skips finally blocks; remove the copy at shutdown too.
-		register_shutdown_function(fn () => $this->removeLeftover($directory));
+		// A fatal error skips finally blocks; remove the copy at shutdown too,
+		// unless the plugin directory is missing, when it may be the only copy
+		// of the new version.
+		$target = $this->pluginsPath . '/' . $plugin;
+
+		register_shutdown_function(function () use ($directory, $target) : void {
+			if (is_dir($target)) {
+				$this->removeLeftover($directory);
+			}
+		});
 
 		return $directory;
 	}
@@ -695,13 +725,17 @@ final class PluginInstaller {
 			throw new PluginException(__('The Plugin \'%s\' archiving process has failed due to the plugin directory being missing.', $plugin));
 		}
 
-		if (self::treeSize($directory) > $this->maxPluginBytes) {
+		[$size, $count] = self::treeSize($directory);
+
+		if ($size > $this->maxPluginBytes || $count > PluginArchive::MAX_ENTRIES) {
 			throw new PluginException(__('Plugin \'%s\' is too large to archive, so it was not changed. Move its data out of the plugin directory first.', $plugin));
 		}
 
 		$archive = PluginArchive::build($directory);
 
-		if (strlen($archive) > $this->maxArchiveBytes) {
+		// The archive is stored base64 encoded in one statement, which the
+		// server refuses beyond max_allowed_packet.
+		if (strlen($archive) > min($this->maxArchiveBytes, self::packetLimit())) {
 			throw new PluginException(__('Plugin \'%s\' is too large to archive, so it was not changed. Move its data out of the plugin directory first.', $plugin));
 		}
 
@@ -768,18 +802,41 @@ final class PluginInstaller {
 	 *
 	 * @param string $directory The directory.
 	 *
-	 * @return int The size in bytes.
+	 * @return array{int, int} The size in bytes and the number of entries.
 	 */
-	private static function treeSize(string $directory) : int {
-		$size = 0;
+	private static function treeSize(string $directory) : array {
+		$size  = 0;
+		$count = 0;
 
-		foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)) as $file) {
-			if ($file->isFile() && !$file->isLink()) {
+		foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::SELF_FIRST) as $file) {
+			if ($file->isLink()) {
+				continue;
+			}
+
+			$count++;
+
+			if ($file->isFile()) {
 				$size += $file->getSize();
 			}
 		}
 
-		return $size;
+		return [$size, $count];
+	}
+
+	/**
+	 * Returns the largest archive the database accepts in one statement.
+	 *
+	 * @return int Bytes before base64 encoding, PHP_INT_MAX when unknown.
+	 */
+	private static function packetLimit() : int {
+		try {
+			$packet = (int) db_fetch_cell('SELECT @@max_allowed_packet');
+		} catch (\Throwable) {
+			$packet = 0;
+		}
+
+		// Base64 grows the data by a third; leave room for the other columns.
+		return $packet > 0 ? intdiv(($packet - 1048576) * 3, 4) : PHP_INT_MAX;
 	}
 
 	/**
