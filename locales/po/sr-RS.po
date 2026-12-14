@@ -1075,6 +1075,12 @@ msgstr "Омогући"
 msgid "Disable"
 msgstr "Онемогући"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "Назив овог шаблона графикона."
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Покушано је извршавање SQL инјекције у аутоматизацији графикона"
@@ -1813,6 +1819,10 @@ msgid "Clear Filtered"
 msgstr "Очисти филтрирано"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "Кликните на 'Настави' да бисте обрисали следеће SNMP опције."
 
@@ -2207,6 +2217,10 @@ msgid "Invalid CDEF"
 msgstr "Неважећи CDEF"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr "Један или више CDEF-ова је у употреби и не могу да се обришу."
 
@@ -2599,6 +2613,12 @@ msgid "No Color Templates Found"
 msgstr "Није пронађен ниједан шаблон боје"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "Назив овог шаблона графикона."
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "Шаблон боја или ставка нису пронађени."
 
@@ -2962,6 +2982,12 @@ msgid "Input Whitelisting is in effect.  Changes in this Data Input Method requi
 msgstr "На снази је бела листа улаза. Измене у овом методу уноса података захтевају поновно покретање CLI скрипте беле листе улаза (cli/input_whitelist.php) са обе опције --audit и --update пре него што извор података поново буде упитан."
 
 #: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "Метод који се користи за прикупљање информација за овај метод уноса података."
+
+#: data_input.php
 #, php-format
 msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Улазно поље <%s> захтева посебан код типа \"%s\"."
@@ -3178,6 +3204,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "Број шаблона графикона који користе овај упит података."
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Кликните на 'Настави' да бисте обрисали следећи упит података."
@@ -3208,6 +3240,12 @@ msgid_plural "Duplicate Data Queries"
 msgstr[0] "Дуплирај упит података"
 msgstr[1] "Дуплирај упите података"
 msgstr[2] "Дуплирај упите података"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "Назив овог шаблона графикона."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3376,6 +3414,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Промена вредности Heartbeat на овој страници не мења Heartbeat за ваше постојеће изворе података. Користите RRDtool функцију 'tune' да бисте извршили ту промену на постојећим RRD датотекама или покрените CLI алатку update_heartbeat.php ради исправке.<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "Назив овог шаблона графикона."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3608,6 +3652,12 @@ msgid "Reapply Suggested Names"
 msgstr "Поново примени предложене називе"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "Метод уноса података који се користи за прикупљање података за изворе података повезане са овим упитом података."
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "Кликните на 'Настави' да бисте обрисали следећи извор података"
@@ -3723,6 +3773,12 @@ msgstr "Ништа није унето"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "Нема улазних поља за изабрани извор уноса података"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "Извор података не постоји."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3930,6 +3986,12 @@ msgstr "Нема агрегата"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Промени профил"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "Назив овог шаблона графикона."
 
 #: data_templates.php
 #, php-format
@@ -4267,6 +4329,10 @@ msgid "Quick Sync Graphs"
 msgstr "Брза синхронизација графикона"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "Синхронизација шаблона графикона '%s' резултирала је са %s поправки!"
@@ -4404,6 +4470,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr "Веза улаза ставке графикона није исправна."
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "Назив овог шаблона графикона."
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "Улази ставки графикона [уреди графикон: %s]"
@@ -4432,6 +4504,12 @@ msgstr "Макс:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "Мин:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "Назив овог шаблона графикона."
 
 #: graph_templates_items.php
 #, php-format
@@ -4641,6 +4719,12 @@ msgstr "Направљен графикон: %s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "ГРЕШКА: Није повезан ниједан извор података. Проверите шаблон"
+
+#: graphs.php
+#, fuzzy
+#| msgid "The Graph you requested does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "Графикон који сте затражили не постоји."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4864,6 +4948,12 @@ msgstr "Интерни ID базе података за овај графико
 #: graphs.php
 msgid "Empty Graph"
 msgstr "Празан графикон"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "Назив овог шаблона графикона."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20376,6 +20466,10 @@ msgid "Severity Level: %s"
 msgstr "Ниво озбиљности: %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "VDEF није пронађен."
 
@@ -20570,12 +20664,6 @@ msgstr "Један или више CDEF-ова је у употреби и не 
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr "Један или више CDEF-ова је у употреби и не могу да се обришу."
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "Назив овог шаблона графикона."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."
