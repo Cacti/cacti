@@ -10035,8 +10035,14 @@ function get_client_addr() : string|false {
 /**
  * cacti_is_https - Determine whether the current request was made over HTTPS.
  *
- * Checks $_SERVER['HTTPS'] which is set by the web server. Values of 'off',
+ * Direct TLS is read from $_SERVER['HTTPS'], which the web server sets: 'off',
  * '0', '' or unset mean HTTP; anything else (typically 'on' or '1') means HTTPS.
+ *
+ * TLS that ends at a reverse proxy counts only when $proxy_headers is enabled.
+ * When $trusted_proxies lists any address the request must also come from one
+ * of them; from anyone else X-Forwarded-Proto and X-Forwarded-Ssl are client
+ * input. With several hops the proto added by the nearest proxy (the rightmost
+ * value) decides, and X-Forwarded-Ssl is read only when no proto was sent.
  *
  * @return bool True when the connection is HTTPS, false otherwise.
  */
@@ -10049,16 +10055,24 @@ function cacti_is_https() : bool {
 
 	// Honour a forwarded proto only when we are configured to trust proxy
 	// headers, so a client cannot force the Secure flag on a plaintext request.
-	if (!empty($config['proxy_headers'])) {
-		$fwd_proto = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) : '';
-		$fwd_ssl   = isset($_SERVER['HTTP_X_FORWARDED_SSL']) ? strtolower($_SERVER['HTTP_X_FORWARDED_SSL']) : '';
-
-		if ($fwd_proto === 'https' || $fwd_ssl === 'on') {
-			return true;
-		}
+	if (empty($config['proxy_headers'])) {
+		return false;
 	}
 
-	return false;
+	$trusted = $config['trusted_proxies'] ?? [];
+
+	if (cacti_sizeof($trusted) && !cacti_trusted_proxy_match(trim((string) ($_SERVER['REMOTE_ADDR'] ?? '')), $trusted)) {
+		return false;
+	}
+
+	$fwd_proto = explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+	$fwd_proto = strtolower(trim(end($fwd_proto)));
+
+	if ($fwd_proto !== '') {
+		return $fwd_proto === 'https';
+	}
+
+	return strtolower(trim((string) ($_SERVER['HTTP_X_FORWARDED_SSL'] ?? ''))) === 'on';
 }
 
 /**
