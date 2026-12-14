@@ -31,6 +31,7 @@ function stri_replace($find, $replace, $string) {
 	return str_ireplace($find, $replace, $string);
 }
 
+cacti_fixture_source_function($root . '/lib/variables.php', 'plain_variable_value', '');
 cacti_fixture_source_function($root . '/lib/variables.php', 'substitute_snmp_query_data', '');
 
 $result = array();
