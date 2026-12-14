@@ -58,7 +58,12 @@ function initialize_timespan(&$timespan) {
 	/* initialize the default timespan if not set */
 	if ((!isset($_SESSION['sess_current_timespan'])) || (isset_request_var('button_clear'))) {
 		$_SESSION['sess_current_timespan'] = read_user_setting('default_timespan') ?? 7;
-		set_request_var('predefined_timespan', read_user_setting('default_timespan') ?? 7);
+
+		/* a preset named in the request, as by a bookmarked link, is kept */
+		if (isset_request_var('button_clear') || !isset_request_var('predefined_timespan')) {
+			set_request_var('predefined_timespan', read_user_setting('default_timespan') ?? 7);
+		}
+
 		$_SESSION['custom'] = 0;
 	}
 
@@ -173,6 +178,17 @@ function process_user_input(&$timespan, $timeshift) {
 				/* time shifter: shift right                                          */
 				if (isset_request_var('move_right_x')) {
 					shift_time($timespan, '+', $timeshift);
+
+					/* a range that may not reach the future stops at now and keeps its length */
+					$now = time();
+
+					if ($timespan['end_now'] > $now && read_user_setting('allow_graph_dates_in_future') == '') {
+						$timespan['begin_now'] -= $timespan['end_now'] - $now;
+						$timespan['end_now']    = $now;
+
+						$timespan['current_value_date1'] = date('Y-m-d H:i', $timespan['begin_now']);
+						$timespan['current_value_date2'] = date('Y-m-d H:i', $timespan['end_now']);
+					}
 				}
 
 				/* custom display refresh */
@@ -268,9 +284,10 @@ function finalize_timespan(&$timespan) {
 
 	/* correct bad dates on calendar */
 	if ($timespan['end_now'] < $timespan['begin_now']) {
-		set_preset_timespan($timespan);
-
+		/* the default range replaces the bad one, so it must be set before the range is worked out */
 		$_SESSION['sess_current_timespan'] = read_user_setting('default_timespan');
+
+		set_preset_timespan($timespan);
 
 		$timespan['current_value_date1'] = date('Y-m-d H:i', $timespan['begin_now']);
 		$timespan['current_value_date2'] = date('Y-m-d H:i', $timespan['end_now']);

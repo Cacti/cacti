@@ -66,6 +66,16 @@ test('the host MIB script queries keep a PHP binary path with spaces as one word
 	'Unix partitions query' => array('host_disk.xml', 'unix', '/usr/bin/php', "\"/usr/bin/php\" -q /srv/cacti/scripts/query_host_partitions.php 'index'")
 ));
 
+test('script query paths keep an empty host value as an empty argument', function ($os, $path, $expected) {
+	$args   = '|host_hostname| |host_snmp_community| |host_snmp_username| |host_snmp_context| index';
+	$values = json_encode(array('|host_hostname|' => '192.0.2.1', '|host_snmp_community|' => 'public', '|host_snmp_username|' => '', '|host_snmp_context|' => ''));
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/ScriptQueryPath.php', array($os, $path, $args, '/usr/bin/php', $values));
+	expect($result['command'])->toBe($expected);
+})->with(array(
+	'Unix' => array('unix', '/srv/cacti/scripts/query_akcp_temperature.php', "/srv/cacti/scripts/query_akcp_temperature.php '192.0.2.1' 'public' '' '' 'index'"),
+	'Windows' => array('win32', 'C:\\cacti\\scripts\\query_akcp_temperature.php', 'C:\\cacti\\scripts\\query_akcp_temperature.php "192.0.2.1" "public" "" "" "index"')
+));
+
 test('query_host_partitions.php multiplies numeric sizes and prints U on failed gets', function ($field, $sau, $value, $expected) {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/QueryHostPartitions.php', array($field, $sau, $value));
 	expect($result['output'])->toBe($expected);

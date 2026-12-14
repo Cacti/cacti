@@ -35,6 +35,14 @@ test('an empty or invalid Web URL is refused instead of being saved as page 0', 
 		->and($res['error_field'])->toBe(['fileurl']);
 })->with(['empty_url', 'not_a_url', 'javascript']);
 
+test('a link moves past a gap in the order and a bulk delete closes the gap', function () {
+	$res = $GLOBALS['external_link_save']['order'];
+
+	expect($res['gap_down'])->toBe([1, 2, 4, 3])
+		->and($res['gap_up'])->toBe([1, 2, 3, 4])
+		->and($res['deleted'])->toBe([1, 2, 3]);
+});
+
 test('only a new link is placed last, an edited link keeps its sort order', function () {
 	$res = $GLOBALS['external_link_save'];
 

@@ -322,6 +322,13 @@ function form_actions() {
 						array(get_nfilter_request_var('template_user')));
 
 					for ($i=0;($i<cacti_count($selected_items));$i++) {
+						/* a batch copy replaces the realms, so it may lock the current or the primary administrator out */
+						if ($_SESSION['sess_user_id'] == $selected_items[$i] || read_config_option('admin_user') == $selected_items[$i]) {
+							raise_message('attempt current', __('You are not allowed to Batch Copy over the current login account or the Primary Admin account'), MESSAGE_LEVEL_ERROR);
+
+							continue;
+						}
+
 						$user = db_fetch_row_prepared('SELECT username, realm
 							FROM user_auth
 							WHERE id = ?',
@@ -574,7 +581,7 @@ function form_save() {
 		get_filter_request_var('policy_graph_templates');
 		/* ==================================================== */
 
-		$original_user = db_fetch_row_prepared('SELECT username, enabled, locked
+		$original_user = db_fetch_row_prepared('SELECT username, enabled, locked, must_change_password
 			FROM user_auth
 			WHERE id = ?',
 			array(get_nfilter_request_var('id')));
@@ -716,6 +723,13 @@ function form_save() {
 
 					if ($was_locked !== $is_locked) {
 						log_user_action($save['username'], $is_locked ? 'locked' : 'unlocked');
+					}
+
+					$must_change = ($original_user['must_change_password'] ?? '') !== 'on' && $save['must_change_password'] === 'on';
+
+					/* a lock, a new password or a forced password change ends the sessions the user has open */
+					if ((!$was_locked && $is_locked) || $password != $old_password || $must_change) {
+						auth_revoke_user_sessions($user_id);
 					}
 				}
 
@@ -2004,6 +2018,12 @@ function user_edit() {
 	/* set the default tab */
 	load_current_session_value('tab', 'sess_user_admin_tab', 'general');
 	$current_tab = get_nfilter_request_var('tab');
+
+	/* a new user has only the General tab, whichever tab was viewed last */
+	if (isempty_request_var('id')) {
+		set_request_var('tab', 'general');
+		$current_tab = 'general';
+	}
 
 	if (!isempty_request_var('id')) {
 		$user = db_fetch_row_prepared('SELECT * FROM user_auth WHERE id = ?', array(get_request_var('id')));

@@ -4955,7 +4955,8 @@ function draw_navigation_text($type = 'url') {
 				WHERE id = ?',
 				array($leaf_id));
 
-			if (cacti_sizeof($leaf)) {
+			/* an item or tree the user may not see is not named */
+			if (cacti_sizeof($leaf) && is_tree_item_allowed($leaf_id)) {
 				if ($leaf['host_id'] > 0) {
 					$leaf_name = db_fetch_cell_prepared('SELECT description
 						FROM host
@@ -5000,7 +5001,7 @@ function draw_navigation_text($type = 'url') {
 			$leaf_name = '';
 			$leaf_sub  = '';
 
-			if ($tree_id > 0) {
+			if ($tree_id > 0 && is_tree_allowed($tree_id)) {
 				$tree_name = db_fetch_cell_prepared('SELECT name
 					FROM graph_tree
 					WHERE id = ?',
@@ -5059,12 +5060,15 @@ function draw_navigation_text($type = 'url') {
  * @return string The original navigation text with all substitutions made.
  */
 function resolve_navigation_variables($text) {
-	$graphTitle = get_graph_title(get_filter_request_var('local_graph_id'));
-
 	if (preg_match_all("/\|([a-zA-Z0-9_]+)\|/", $text, $matches)) {
 		foreach($matches[1] as $i => $match) {
 			switch ($match) {
 				case 'current_graph_title':
+					$local_graph_id = get_filter_request_var('local_graph_id');
+
+					/* the title of a graph the user may not view is not shown */
+					$graphTitle = is_graph_allowed($local_graph_id) ? get_graph_title($local_graph_id) : __('Graph');
+
 					$text = str_replace('|' . $match . '|', $graphTitle, $text);
 					break;
 			}

@@ -28,10 +28,6 @@ global $config;
 if (!isset($called_by_script_server)) {
 	include_once(dirname(__FILE__) . '/../include/cli_check.php');
 	include_once(dirname(__FILE__) . '/../lib/snmp.php');
-
-	array_shift($_SERVER['argv']);
-
-	print call_user_func_array('ss_net_snmp_disk_bytes', $_SERVER['argv']);
 } else {
 	include_once(dirname(__FILE__) . '/../lib/snmp.php');
 }
@@ -408,3 +404,9 @@ function ss_net_snmp_disk_bytes($host_id_or_hostname = '') {
 	}
 }
 
+/* run from the command line only after the helpers above are defined */
+if (!isset($called_by_script_server)) {
+	array_shift($_SERVER['argv']);
+
+	print call_user_func_array('ss_net_snmp_disk_bytes', $_SERVER['argv']);
+}

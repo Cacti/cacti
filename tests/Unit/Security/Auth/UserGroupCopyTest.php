@@ -26,6 +26,7 @@ use PDOException;
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 $GLOBALS['group_copy_pdo']  = null;
 $GLOBALS['group_copy_fail'] = '';
@@ -52,6 +53,13 @@ function db_execute_prepared($sql, $params = array()) {
 	} catch (PDOException $e) {
 		return false;
 	}
+}
+
+function db_fetch_cell_prepared($sql, $params = array()) {
+	$statement = $GLOBALS['group_copy_pdo']->prepare($sql);
+	$statement->execute($params);
+
+	return $statement->fetchColumn();
 }
 
 function db_affected_rows() {
@@ -145,8 +153,25 @@ test('copying a missing group reports failure without creating one', function ()
 		->and(group_copy_rows('SELECT id FROM user_auth_group ORDER BY id'))->toBe(array(array('id' => 3), array('id' => 4)));
 });
 
-test('the copy action reports a failed copy', function () {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/user_group_admin.php');
+/* the naming runs in a probe of its own, see tests/fixtures/Core/UserGroupCopyProbe.php */
+function group_copy_probe(array $names, array $copies) : array {
+	return \cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/UserGroupCopyProbe.php', array(json_encode(array('names' => $names, 'copies' => $copies))));
+}
 
-	expect($source)->toContain("if (!user_group_copy(\$selected_items[\$i], get_nfilter_request_var('group_prefix'))) {\n\t\t\t\t\t\traise_message(2);");
+test('each copy takes the next unused name, also across requests', function () {
+	expect(group_copy_probe(array('Copy 1', 'Copy 3'), array('Copy', 'Copy')))
+		->toBe(array('results' => array(true, true), 'names' => array('Copy 2', 'Copy 4')));
+});
+
+test('a copy whose name would not fit the 20 character group name is not made', function () {
+	$taken = array();
+
+	for ($i = 1; $i <= 9; $i++) {
+		$taken[] = 'abcdefghijklmnopqr ' . $i;
+	}
+
+	expect(group_copy_probe(array(), array('abcdefghijklmnopqr')))
+		->toBe(array('results' => array(true), 'names' => array('abcdefghijklmnopqr 1')))
+		->and(group_copy_probe($taken, array('abcdefghijklmnopqr')))
+		->toBe(array('results' => array(false), 'names' => array()));
 });

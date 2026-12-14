@@ -37,9 +37,10 @@ define('POLLER_VERBOSITY_MEDIUM', 3);
 
 $scenario = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
 
-$GLOBALS['probe'] = array('scenario' => $scenario, 'queries' => array());
+$GLOBALS['probe']  = array('scenario' => $scenario, 'queries' => array(), 'headers' => array(), 'user_auth' => null, 'result' => null);
+$GLOBALS['config'] = array('url_path' => '/cacti/', 'cacti_db_version' => '1.2.30');
 
-foreach (array('auth_session_revoked', 'is_realm_allowed', 'cacti_auth_transition', 'user_copy') as $function) {
+foreach (array('auth_session_revoked', 'is_realm_allowed', 'cacti_auth_transition', 'user_copy', 'auth_revoke_user_sessions') as $function) {
 	\cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -80,7 +81,39 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 		return $GLOBALS['probe']['scenario']['revoked'] ?? '';
 	}
 
-	return strpos($sql, 'enabled') !== false ? 'on' : '';
+	if (strpos($sql, 'SELECT enabled') !== false) {
+		return $GLOBALS['probe']['scenario']['enabled'] ?? 'on';
+	}
+
+	if (strpos($sql, 'SELECT reset_perms') !== false) {
+		return 'new-perms-key';
+	}
+
+	return strpos($sql, 'SELECT realm_id') !== false ? 8 : '';
+}
+
+function is_page_ajax() {
+	return $GLOBALS['probe']['scenario']['ajax'] ?? true;
+}
+
+function header($header) {
+	$GLOBALS['probe']['headers'][] = $header;
+}
+
+function cacti_version_compare($a, $b, $operator) {
+	return true;
+}
+
+function reset_user_perms($user_id) {
+	$GLOBALS['probe']['queries'][] = array('reset_user_perms', array($user_id));
+}
+
+function session_id() {
+	return 'current-session-id';
+}
+
+function compat_password_hash($password, $algo) {
+	return 'hash';
 }
 
 function db_execute_prepared($sql, $params = array()) {
@@ -123,8 +156,10 @@ function db_fetch_row_prepared($sql, $params = array()) {
 		return array('locked' => '', 'enabled' => 'on');
 	}
 
-	$users = array('template' => array('id' => 3, 'username' => 'template'), 'existing' => array('id' => 9, 'username' => 'existing',
-		'password' => 'x', 'realm' => 0, 'full_name' => '', 'email_address' => '', 'must_change_password' => '', 'enabled' => 'on'));
+	$state = array('locked' => 'on', 'failed_attempts' => 5, 'lastfail' => 100, 'lastlogin' => 100, 'lastchange' => 100, 'password_history' => 'template-hashes');
+	$users = array('template' => array('id' => 3, 'username' => 'template') + $state, 'existing' => array('id' => 9, 'username' => 'existing',
+		'password' => 'x', 'realm' => 0, 'full_name' => '', 'email_address' => '', 'must_change_password' => '', 'enabled' => 'on',
+		'locked' => '', 'failed_attempts' => 1, 'lastfail' => 200, 'lastlogin' => 200, 'lastchange' => 200, 'password_history' => 'own-hashes'));
 
 	return $users[$params[0]] ?? array();
 }
@@ -145,6 +180,10 @@ function db_fetch_assoc_prepared($sql, $params = array()) {
 }
 
 function sql_save($row, $table, $key = 'id', $autoinc = true) {
+	if ($table == 'user_auth') {
+		$GLOBALS['probe']['user_auth'] = $row;
+	}
+
 	if ($table == 'settings_user') {
 		$GLOBALS['probe']['queries'][] = array('sql_save settings_user', array($row['user_id'], $row['name']));
 	}
@@ -180,15 +219,18 @@ register_shutdown_function(static function () : void {
 	$output = ob_get_clean();
 
 	print json_encode(array(
-		'output'  => $output,
-		'session' => $_SESSION,
-		'queries' => $GLOBALS['probe']['queries'],
+		'output'    => $output,
+		'session'   => $_SESSION,
+		'queries'   => $GLOBALS['probe']['queries'],
+		'headers'   => $GLOBALS['probe']['headers'],
+		'user_auth' => $GLOBALS['probe']['user_auth'],
+		'result'    => $GLOBALS['probe']['result'],
 	));
 });
 
 switch ($scenario['mode']) {
 	case 'realm':
-		is_realm_allowed(8);
+		$GLOBALS['probe']['result'] = is_realm_allowed(8);
 
 		break;
 	case 'transition':
@@ -216,7 +258,11 @@ switch ($scenario['mode']) {
 
 		break;
 	case 'copy':
-		user_copy('template', 'existing', 0, 0, true);
+		user_copy('template', $scenario['to'] ?? 'existing', 0, 0, true);
+
+		break;
+	case 'revoke':
+		auth_revoke_user_sessions($scenario['user']);
 
 		break;
 }

@@ -3394,6 +3394,11 @@ body, table, tr, td, textarea, .textArea, .textAreaNotes {
 	color: var(--ll-ink);
 }
 
+/* the time picker grid stays light in every colour mode, so its labels keep dark ink */
+.ui-datepicker .ui-tpicker-grid-label td {
+	color: #2d2d2d;
+}
+
 a, a:active, a:visited {
 	color: var(--ll-link);
 	text-decoration: none;
