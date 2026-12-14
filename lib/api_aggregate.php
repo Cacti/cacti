@@ -1282,7 +1282,13 @@ function aggregate_create_update_graph(&$local_graph_id, $member_graphs, $attrib
 		$save1['total_type']        = $_total_type;
 		$save1['total_prefix']      = $_total_prefix;
 		$save1['order_type']        = $_reorder;
-		$save1['user_id']           = $_SESSION['sess_user_id'];
+
+		/* a command line script has no user, so the aggregate keeps its owner */
+		$save1['user_id'] = isset($_SESSION['sess_user_id']) ? $_SESSION['sess_user_id'] : (int) db_fetch_cell_prepared('SELECT user_id
+			FROM aggregate_graphs
+			WHERE local_graph_id = ?',
+			array($local_graph_id));
+
 		$aggregate_graph_id = aggregate_sql_save($save1, 'aggregate_graphs');
 		if (!$aggregate_graph_id) {
 			return false;
