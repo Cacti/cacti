@@ -136,6 +136,18 @@ function automation_tree_rules_form_save() {
 		get_filter_request_var('item_id');
 		/* ==================================================== */
 
+		/* a stale or altered form must not overwrite the row of another parent */
+		if (!isempty_request_var('item_id') && (int) db_fetch_cell_prepared('SELECT rule_id
+			FROM automation_match_rule_items
+			WHERE id = ?
+			AND rule_type = ?',
+			array(get_request_var('item_id'), AUTOMATION_RULE_TYPE_TREE_MATCH)) !== (int) get_request_var('id')) {
+			raise_message('rule_item_mismatch', __('The Rule Item no longer exists or does not belong to this Rule.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: automation_tree_rules.php?header=false&action=edit&id=' . get_request_var('id'));
+			exit;
+		}
+
 		$save = array();
 		$save['id']        = form_input_validate(get_request_var('item_id'), 'item_id', '^[0-9]+$', false, 3);
 		$save['rule_id']   = form_input_validate(get_request_var('id'), 'id', '^[0-9]+$', false, 3);
@@ -181,6 +193,17 @@ function automation_tree_rules_form_save() {
 		get_filter_request_var('id');
 		get_filter_request_var('item_id');
 		/* ==================================================== */
+
+		/* a stale or altered form must not overwrite the row of another parent */
+		if (!isempty_request_var('item_id') && (int) db_fetch_cell_prepared('SELECT rule_id
+			FROM automation_tree_rule_items
+			WHERE id = ?',
+			array(get_request_var('item_id'))) !== (int) get_request_var('id')) {
+			raise_message('rule_item_mismatch', __('The Rule Item no longer exists or does not belong to this Rule.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: automation_tree_rules.php?header=false&action=edit&id=' . get_request_var('id'));
+			exit;
+		}
 
 		unset($save);
 

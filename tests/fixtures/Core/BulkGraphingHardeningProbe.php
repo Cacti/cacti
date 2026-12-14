@@ -299,6 +299,10 @@ function isset_request_var($name) {
 	return isset($GLOBALS['bulk_req'][$name]);
 }
 
+function isempty_request_var($name) {
+	return empty($GLOBALS['bulk_req'][$name]);
+}
+
 function get_request_var($name) {
 	return isset($GLOBALS['bulk_req'][$name]) ? $GLOBALS['bulk_req'][$name] : '';
 }

@@ -92,6 +92,17 @@ function aggregate_color_item_form_save() {
 		get_filter_request_var('sequence');
 		/* ==================================================== */
 
+		/* a stale or altered form must not overwrite the row of another parent */
+		if (!isempty_request_var('color_template_item_id') && (int) db_fetch_cell_prepared('SELECT color_template_id
+			FROM color_template_items
+			WHERE color_template_item_id = ?',
+			array(get_request_var('color_template_item_id'))) !== (int) get_request_var('color_template_id')) {
+			raise_message('color_item_mismatch', __('The Color Template Item no longer exists or does not belong to this Color Template.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: color_templates.php?header=false&action=template_edit&color_template_id=' . get_request_var('color_template_id'));
+			exit;
+		}
+
 		$items[0] = array();
 		$sequence = get_nfilter_request_var('sequence');
 

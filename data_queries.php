@@ -188,6 +188,17 @@ function form_save() {
 		get_filter_request_var('graph_template_id');
 		/* ==================================================== */
 
+		/* a stale or altered form must not overwrite the row of another parent */
+		if (!isempty_request_var('id') && (int) db_fetch_cell_prepared('SELECT snmp_query_id
+			FROM snmp_query_graph
+			WHERE id = ?',
+			array(get_request_var('id'))) !== (int) get_request_var('snmp_query_id')) {
+			raise_message('data_query_graph_mismatch', __('The associated Graph Template no longer exists or does not belong to this Data Query.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: data_queries.php?header=false&action=edit&id=' . get_request_var('snmp_query_id'));
+			exit;
+		}
+
 		$save['id'] = get_request_var('id');
 		$save['hash'] = get_hash_data_query(get_nfilter_request_var('id'), 'data_query_graph');
 		$save['snmp_query_id'] = get_request_var('snmp_query_id');

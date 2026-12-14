@@ -15,12 +15,14 @@
 /*
  * Runs one save, move or remove handler of a template, graph or data source page
  * against an SQLite copy of the tables that hold both template and live rows, and
- * prints what the handler changed as JSON.
+ * of the tables whose rows belong to one parent, and prints what the handler
+ * changed as JSON.
  *
  * argv: page, handler, JSON request variables.
  *
  * Rows 1 and 2 belong to templates 1 and 2. Rows 11 and 12 belong to graph and
- * data source 11 and 12, which use template 1.
+ * data source 11 and 12, which use template 1. In the parent tables rows 1 and 2
+ * belong to parents 1 and 2, and match rule item 3 is a tree rule item of rule 1.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -34,22 +36,44 @@ $root     = dirname(__DIR__, 3);
 $request  = json_decode($argv[3], true);
 $messages = array();
 $saved    = array();
+$created  = array();
 $moved    = array();
 $_SESSION = array();
+
+$_SERVER['REQUEST_METHOD'] = 'POST';
 
 require $root . '/include/global_constants.php';
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-foreach (array('graph_templates_item' => 'local_graph_id, graph_template_id', 'data_template_data' => 'local_data_id, data_template_id', 'data_template_rrd' => 'local_data_id, data_template_id') as $table => $owner) {
+foreach (array('graph_templates_graph' => 'local_graph_id, graph_template_id', 'graph_templates_item' => 'local_graph_id, graph_template_id', 'data_template_data' => 'local_data_id, data_template_id', 'data_template_rrd' => 'local_data_id, data_template_id') as $table => $owner) {
 	$pdo->exec("CREATE TABLE $table (id INTEGER PRIMARY KEY, " . str_replace(',', ' INTEGER,', $owner) . ' INTEGER,
-		graph_type_id INTEGER DEFAULT 1, task_item_id INTEGER DEFAULT 0, local_graph_template_item_id INTEGER DEFAULT 0, local_data_template_rrd_id INTEGER DEFAULT 0, data_source_name TEXT)');
+		graph_type_id INTEGER DEFAULT 1, task_item_id INTEGER DEFAULT 0, local_graph_template_item_id INTEGER DEFAULT 0, local_data_template_rrd_id INTEGER DEFAULT 0, data_source_name TEXT, title TEXT)');
 	$pdo->exec("INSERT INTO $table (id, $owner) VALUES (1, 0, 1), (2, 0, 2), (11, 11, 1), (12, 12, 1)");
 }
 
+/* graph and data source 11 use no template, 12 uses template 1 */
+foreach (array('graph_local' => 'graph_template_id', 'data_local' => 'data_template_id') as $table => $template) {
+	$pdo->exec("CREATE TABLE $table (id INTEGER PRIMARY KEY, $template INTEGER)");
+	$pdo->exec("INSERT INTO $table VALUES (11, 0), (12, 1)");
+}
+
+$pdo->exec('CREATE TABLE data_template (id INTEGER PRIMARY KEY)');
+$pdo->exec('INSERT INTO data_template VALUES (1), (2)');
+
+foreach (array('color_template_items' => 'color_template_id', 'snmp_query_graph' => 'snmp_query_id', 'automation_graph_rule_items' => 'rule_id',
+	'automation_match_rule_items' => 'rule_id', 'automation_tree_rule_items' => 'rule_id', 'graph_template_input' => 'graph_template_id') as $table => $parent) {
+	$key = $table === 'color_template_items' ? 'color_template_item_id' : 'id';
+
+	$pdo->exec("CREATE TABLE $table ($key INTEGER PRIMARY KEY, $parent INTEGER, rule_type INTEGER DEFAULT " . AUTOMATION_RULE_TYPE_GRAPH_MATCH . ')');
+	$pdo->exec("INSERT INTO $table ($key, $parent) VALUES (1, 1), (2, 2)");
+}
+
+$pdo->exec('INSERT INTO automation_match_rule_items (id, rule_id, rule_type) VALUES (3, 1, ' . AUTOMATION_RULE_TYPE_TREE_MATCH . ')');
+
 register_shutdown_function(function () {
-	global $messages, $saved, $moved, $pdo;
+	global $messages, $saved, $created, $moved, $pdo;
 
 	$gone = array();
 
@@ -61,7 +85,11 @@ register_shutdown_function(function () {
 		}
 	}
 
-	print json_encode(array('messages' => $messages, 'saved' => $saved, 'moved' => $moved, 'gone' => $gone), JSON_THROW_ON_ERROR);
+	foreach (array_diff(array(1, 2), $pdo->query('SELECT id FROM graph_template_input')->fetchAll(PDO::FETCH_COLUMN)) as $id) {
+		$gone[] = 'graph_template_input:' . $id;
+	}
+
+	print json_encode(array('messages' => $messages, 'saved' => $saved, 'created' => $created, 'moved' => $moved, 'gone' => $gone), JSON_THROW_ON_ERROR);
 });
 
 /* ---------- request and messages ---------- */
@@ -124,7 +152,13 @@ function probe_query($sql, $params) {
 
 function db_fetch_cell_prepared($sql, $params = array()) {
 	/* the lookups of other tables do not decide which row is changed */
-	return preg_match('/FROM (graph_templates_item|data_template_data|data_template_rrd)\b/', $sql) ? probe_query($sql, $params)->fetchColumn() : 0;
+	return preg_match('/FROM (' . implode('|', array_keys($GLOBALS['tracked'])) . '|graph_local|data_local)\b/', $sql) ? probe_query($sql, $params)->fetchColumn() : 0;
+}
+
+function db_fetch_row_prepared($sql, $params = array()) {
+	$row = probe_query($sql, $params)->fetch(PDO::FETCH_ASSOC);
+
+	return $row === false ? array() : $row;
 }
 
 function db_fetch_assoc_prepared($sql, $params = array()) {
@@ -132,19 +166,23 @@ function db_fetch_assoc_prepared($sql, $params = array()) {
 }
 
 function db_execute_prepared($sql, $params = array()) {
-	if (preg_match('/^DELETE FROM (graph_templates_item|data_template_rrd)\b/', $sql)) {
+	if (preg_match('/^DELETE FROM (graph_templates_item|data_template_rrd|graph_template_input)\b/', $sql)) {
 		probe_query($sql, $params);
 	}
 
 	return true;
 }
 
-function sql_save($save, $table) {
-	if ($save['id'] > 0 && isset($GLOBALS['tracked'][$table])) {
-		$GLOBALS['saved'][] = $table . ':' . $save['id'];
+function sql_save($save, $table, $key = 'id') {
+	if ($save[$key] > 0 && isset($GLOBALS['tracked'][$table])) {
+		$GLOBALS['saved'][] = $table . ':' . $save[$key];
+	} elseif (preg_match('/^(graph|data)_template(s_graph|s_item|_data|_rrd)$/', $table, $match)) {
+		$live = $match[1] === 'graph' ? 'local_graph_id' : 'local_data_id';
+
+		$GLOBALS['created'][] = $table . ':' . (isset($save[$live]) ? $save[$live] : 0) . ':' . $save[$match[1] . '_template_id'];
 	}
 
-	return $save['id'] > 0 ? $save['id'] : 99;
+	return $save[$key] > 0 ? $save[$key] : 99;
 }
 
 /* ---------- helpers the handlers call ---------- */
@@ -161,13 +199,27 @@ function move_graph_group($id, $group, $target, $direction) {
 	$GLOBALS['moved'][] = $id;
 }
 
-foreach (array('get_hash_data_template', 'get_sequence', 'set_config_option', 'push_out_host', 'push_out_data_source',
+function html_escape_request_var($name) {
+	return get_request_var($name);
+}
+
+function api_data_query_errors($id, $post) {
+	return false;
+}
+
+function cacti_automation_is_sensitive_host_field($field) {
+	return false;
+}
+
+foreach (array('get_hash_graph_template', 'get_hash_data_query', 'get_next_sequence', 'push_out_graph', 'update_graph_title_cache', 'parse_validate_graph_template_id',
+	'db_column_exists', 'db_begin_transaction', 'db_commit_transaction', 'db_rollback_transaction', 'get_hash_data_template', 'get_sequence', 'set_config_option', 'push_out_host', 'push_out_data_source',
 	'push_out_data_source_item', 'push_out_data_source_custom_data', 'update_data_source_data_query_cache', 'generate_data_source_path', 'change_data_template',
 	'update_data_source_title_cache', 'update_poller_cache', 'resequence_graphs_simple', 'cacti_log', 'array_rekey') as $function) {
 	eval('function ' . $function . '(...$args) { return 1; }');
 }
 
-$tracked           = array('graph_templates_item' => true, 'data_template_data' => true, 'data_template_rrd' => true);
+$tracked           = array_fill_keys(array('graph_templates_graph', 'graph_templates_item', 'data_template_data', 'data_template_rrd', 'color_template_items', 'snmp_query_graph',
+	'automation_graph_rule_items', 'automation_match_rule_items', 'automation_tree_rule_items', 'graph_template_input'), true);
 $graph_item_types  = array(1 => 'COMMENT');
 $graph_color_alpha = array('FF' => '100%');
 
@@ -175,6 +227,7 @@ if (strpos(file_get_contents($root . '/lib/template.php'), 'function template_ro
 	cacti_fixture_source_function($root . '/lib/template.php', 'template_row_belongs_to', '');
 }
 
+cacti_fixture_source_function($root . '/lib/graph_template_input.php', 'graph_template_input_relationships_are_valid', '');
 cacti_fixture_source_function($root . '/' . $argv[1], $argv[2], '');
 
 $argv[2]();

@@ -40,10 +40,17 @@ $graph_item = array('save_component_item' => '1', 'local_graph_id' => '11', 'gra
 	'local_graph_template_item_id' => '1', 'sequence' => '1', 'graph_type_id' => '1', 'task_item_id' => '0', 'color_id' => '0', 'alpha' => 'FF',
 	'cdef_id' => '0', 'vdef_id' => '0', 'consolidation_function_id' => '1', 'text_format' => '', 'value' => '', 'gprint_id' => '0');
 
+$graph_template = array('save_component_template' => '1', 'graph_template_id' => '1', 'graph_template_graph_id' => '1', 'name' => 'probe', 'title' => 'probe');
+
+$graph = array('save_component_graph' => '1', 'local_graph_id' => '11', 'graph_template_graph_id' => '11', 'graph_template_id' => '0', 'host_id' => '1', 'host_id_prev' => '1', 'title' => 'probe');
+
+$rule_item = array('id' => '1', 'item_id' => '1', 'field' => 'h.description', 'sequence' => '1');
+
 test('a remove or move handler only changes a row of the object it names', function (string $page, string $handler, string $owner, int $object, int $own, array $others, string $result) {
+	$table = array('data_templates.php' => 'data_template_rrd', 'data_sources.php' => 'data_template_rrd', 'graph_templates_inputs.php' => 'graph_template_input')[$page] ?? 'graph_templates_item';
 	$kept = template_live_row_probe($page, $handler, array('id' => $own, $owner => $object));
 
-	expect($kept[$result])->toBe(array($result === 'moved' ? $own : ($page === 'data_templates.php' || $page === 'data_sources.php' ? 'data_template_rrd:' : 'graph_templates_item:') . $own))
+	expect($kept[$result])->toBe(array($result === 'moved' ? $own : $table . ':' . $own))
 		->and($kept['messages'])->toBe(array());
 
 	foreach ($others as $other) {
@@ -59,29 +66,53 @@ test('a remove or move handler only changes a row of the object it names', funct
 	'graph template item remove'  => array('graph_templates_items.php', 'item_remove', 'graph_template_id', 1, 1, array(2, 11, 77), 'gone'),
 	'graph template item up'      => array('graph_templates_items.php', 'item_moveup', 'graph_template_id', 1, 1, array(2, 11, 77), 'moved'),
 	'graph template item down'    => array('graph_templates_items.php', 'item_movedown', 'graph_template_id', 1, 1, array(2, 11, 77), 'moved'),
+	'graph template input remove' => array('graph_templates_inputs.php', 'input_remove', 'graph_template_id', 1, 1, array(2, 77), 'gone'),
 	'graph item remove'           => array('graphs_items.php', 'item_remove', 'local_graph_id', 11, 11, array(1, 12, 77), 'gone'),
 	'graph item up'               => array('graphs_items.php', 'item_moveup', 'local_graph_id', 11, 11, array(1, 12, 77), 'moved'),
 	'graph item down'             => array('graphs_items.php', 'item_movedown', 'local_graph_id', 11, 11, array(1, 12, 77), 'moved'),
 ));
 
-test('a save only overwrites the rows of the object it names', function (string $page, array $request, array $saved, array $mismatches) {
-	$kept = template_live_row_probe($page, 'form_save', $request);
+test('a save only overwrites the rows of the object it names', function (string $page, array $request, array $saved, array $mismatches, string $handler = 'form_save') {
+	$kept = template_live_row_probe($page, $handler, $request);
 
 	expect($kept['saved'])->toBe($saved);
 
 	foreach ($mismatches as $mismatch) {
-		$refused = template_live_row_probe($page, 'form_save', $mismatch + $request);
+		$refused = template_live_row_probe($page, $handler, $mismatch + $request);
 
 		expect($refused['saved'])->toBe(array())
+			->and($refused['created'])->toBe(array())
 			->and($refused['messages'])->toHaveCount(1);
 	}
 })->with(array(
 	'data template' => array('data_templates.php', $data_template, array('data_template_data:1', 'data_template_rrd:1'), array(
-		array('data_template_data_id' => '11'), array('data_template_rrd_id' => '11'), array('data_template_rrd_id' => '2'), array('data_template_id' => '0'))),
+		array('data_template_data_id' => '11'), array('data_template_rrd_id' => '11'), array('data_template_rrd_id' => '2'), array('data_template_id' => '0'),
+		array('data_template_data_id' => '0'))),
 	'data source'   => array('data_sources.php', $data_source, array('data_template_data:11', 'data_template_rrd:11'), array(
-		array('data_template_data_id' => '1'), array('current_rrd' => '1'), array('current_rrd' => '12'), array('local_data_id' => '0'))),
+		array('data_template_data_id' => '1'), array('current_rrd' => '1'), array('current_rrd' => '12'), array('local_data_id' => '0'),
+		array('data_template_data_id' => '0'), array('local_data_id' => '77', 'data_template_data_id' => '0', 'current_rrd' => '0'),
+		array('local_data_id' => '0', 'data_template_data_id' => '0', 'current_rrd' => '0', '_data_template_id' => '1'), array('_data_template_id' => '1'))),
 	'graph item'    => array('graphs_items.php', $graph_item, array('graph_templates_item:11'), array(
-		array('graph_template_item_id' => '1'), array('graph_template_item_id' => '12'), array('local_graph_id' => '0'))),
+		array('graph_template_item_id' => '1'), array('graph_template_item_id' => '12'), array('local_graph_id' => '0'),
+		array('local_graph_id' => '0', 'graph_template_item_id' => '0'), array('local_graph_id' => '77', 'graph_template_item_id' => '0'))),
+	'graph template' => array('graph_templates.php', $graph_template, array('graph_templates_graph:1'), array(
+		array('graph_template_graph_id' => '2'), array('graph_template_graph_id' => '11'), array('graph_template_graph_id' => '77'), array('graph_template_id' => '0'),
+		array('graph_template_graph_id' => '0'))),
+	'graph'          => array('graphs.php', $graph, array('graph_templates_graph:11'), array(
+		array('graph_template_graph_id' => '1'), array('graph_template_graph_id' => '12'), array('graph_template_graph_id' => '77'), array('local_graph_id' => '0'),
+		array('graph_template_graph_id' => '0'), array('local_graph_id' => '77', 'graph_template_graph_id' => '0'))),
+	'color template item' => array('color_templates_items.php', array('save_component_item' => '1', 'color_template_id' => '1', 'color_template_item_id' => '1', 'color_id' => '1', 'sequence' => '1'),
+		array('color_template_items:1'), array(array('color_template_item_id' => '2'), array('color_template_item_id' => '77')), 'aggregate_color_item_form_save'),
+	'data query graph template' => array('data_queries.php', array('save_component_snmp_query_item' => '1', 'id' => '1', 'snmp_query_id' => '1', 'graph_template_id' => '1', 'graph_template_id_prev' => '1'),
+		array('snmp_query_graph:1'), array(array('id' => '2'), array('id' => '77'))),
+	'graph rule item' => array('automation_graph_rules.php', array('save_component_automation_graph_rule_item' => '1') + $rule_item, array('automation_graph_rule_items:1'), array(
+		array('item_id' => '2'), array('item_id' => '77')), 'save'),
+	'graph rule match item' => array('automation_graph_rules.php', array('save_component_automation_match_item' => '1') + $rule_item, array('automation_match_rule_items:1'), array(
+		array('item_id' => '2'), array('item_id' => '3'), array('item_id' => '77')), 'save'),
+	'tree rule match item' => array('automation_tree_rules.php', array('save_component_automation_match_item' => '1', 'item_id' => '3') + $rule_item, array('automation_match_rule_items:3'), array(
+		array('item_id' => '1'), array('item_id' => '2'), array('item_id' => '77')), 'automation_tree_rules_form_save'),
+	'tree rule item' => array('automation_tree_rules.php', array('save_component_automation_tree_rule_item' => '1') + $rule_item, array('automation_tree_rule_items:1'), array(
+		array('item_id' => '2'), array('item_id' => '77')), 'automation_tree_rules_form_save'),
 ));
 
 test('new objects and templated data sources still save', function () use ($data_template, $data_source, $graph_item) {
@@ -89,13 +120,31 @@ test('new objects and templated data sources still save', function () use ($data
 	$new_source   = template_live_row_probe('data_sources.php', 'form_save', array('local_data_id' => '0', 'data_template_data_id' => '0', 'current_rrd' => '0') + $data_source);
 	$new_item     = template_live_row_probe('graphs_items.php', 'form_save', array('graph_template_item_id' => '0') + $graph_item);
 
+	/* the graph, not the form, names the template of a new item */
+	$adopted = template_live_row_probe('graphs_items.php', 'form_save', array('local_graph_id' => '12', 'graph_template_item_id' => '0', 'graph_template_id' => '2') + $graph_item);
+
 	/* a templated data source saves every item it has and does not use current_rrd */
-	$templated = template_live_row_probe('data_sources.php', 'form_save', array('data_template_id' => '1', '_data_template_id' => '1', 'current_rrd' => '77', 'rrd_maximum_11' => 'U',
-		'rrd_minimum_11' => '0', 'rrd_heartbeat_11' => '600', 'data_source_type_id_11' => '1', 'data_source_name_11' => 'probe') + $data_source);
+	$templated = template_live_row_probe('data_sources.php', 'form_save', array('local_data_id' => '12', 'data_template_data_id' => '12', 'data_template_id' => '1', '_data_template_id' => '1', 'current_rrd' => '77', 'rrd_maximum_12' => 'U',
+		'rrd_minimum_12' => '0', 'rrd_heartbeat_12' => '600', 'data_source_type_id_12' => '1', 'data_source_name_12' => 'probe') + $data_source);
 
 	expect($new_template['messages'])->toBe(array(1, 1, 1))
 		->and($new_source['messages'])->toBe(array(1, 1))
 		->and($new_item['messages'])->toBe(array(1))
-		->and($templated['saved'])->toBe(array('data_template_data:11', 'data_template_rrd:11'))
+		->and($adopted['messages'])->toBe(array(1))
+		->and($adopted['created'])->toBe(array('graph_templates_item:12:1'))
+		->and($templated['saved'])->toBe(array('data_template_data:12', 'data_template_rrd:12'))
 		->and($templated['messages'])->toBe(array(1, 1));
 });
+
+test('a new graph, graph template or child item still saves', function (string $page, string $handler, array $request, array $messages) {
+	expect(template_live_row_probe($page, $handler, $request)['messages'])->toBe($messages);
+})->with(array(
+	'graph template'            => array('graph_templates.php', 'form_save', array('graph_template_id' => '0', 'graph_template_graph_id' => '0') + $graph_template, array(1, 1)),
+	'graph'                     => array('graphs.php', 'form_save', array('local_graph_id' => '0', 'graph_template_graph_id' => '0') + $graph, array(1)),
+	'color template item'       => array('color_templates_items.php', 'aggregate_color_item_form_save', array('save_component_item' => '1', 'color_template_id' => '1', 'color_template_item_id' => '0', 'color_id' => '1', 'sequence' => '1'), array(1)),
+	'data query graph template' => array('data_queries.php', 'form_save', array('save_component_snmp_query_item' => '1', 'id' => '0', 'snmp_query_id' => '1', 'graph_template_id' => '1', 'graph_template_id_prev' => '1'), array(1)),
+	'graph rule item'           => array('automation_graph_rules.php', 'save', array('save_component_automation_graph_rule_item' => '1', 'item_id' => '0') + $rule_item, array(1)),
+	'graph rule match item'     => array('automation_graph_rules.php', 'save', array('save_component_automation_match_item' => '1', 'item_id' => '0') + $rule_item, array(1)),
+	'tree rule match item'      => array('automation_tree_rules.php', 'automation_tree_rules_form_save', array('save_component_automation_match_item' => '1', 'item_id' => '0') + $rule_item, array(1)),
+	'tree rule item'            => array('automation_tree_rules.php', 'automation_tree_rules_form_save', array('save_component_automation_tree_rule_item' => '1', 'item_id' => '0') + $rule_item, array(1)),
+));

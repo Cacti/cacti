@@ -391,7 +391,7 @@ function item_movedown() {
 	/* ==================================================== */
 
 	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('graph_template_id'), false)) {
-		raise_message('graph_item_template_mismatch', __('The Graph Item no longer exists or does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
+		raise_message('graph_item_template_mismatch', __('The Graph Item does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}
@@ -434,7 +434,7 @@ function item_moveup() {
 	/* ==================================================== */
 
 	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('graph_template_id'), false)) {
-		raise_message('graph_item_template_mismatch', __('The Graph Item no longer exists or does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
+		raise_message('graph_item_template_mismatch', __('The Graph Item does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}
@@ -477,7 +477,7 @@ function item_remove() {
 	/* ==================================================== */
 
 	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('graph_template_id'), false)) {
-		raise_message('graph_item_template_mismatch', __('The Graph Item no longer exists or does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
+		raise_message('graph_item_template_mismatch', __('The Graph Item does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}
