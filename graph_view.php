@@ -415,6 +415,12 @@ case 'save':
 
 	break;
 case 'tree':
+	if (!is_view_allowed('show_tree')) {
+		print "<font class='txtErrorTextBox'>" . __('YOU DO NOT HAVE RIGHTS FOR TREE VIEW') . '</font>';
+		bottom_footer();
+		exit;
+	}
+
 	html_validate_tree_vars();
 
 	if (isset_request_var('tree_id')) {

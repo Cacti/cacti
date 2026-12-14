@@ -62,3 +62,13 @@ test('no tree is opened without a Default Tree the user may see', function () {
 		->and($denied['nodes'])->toBe('var nodes = [];')
 		->and($linked['nodes'])->toBe('var nodes = ["tree_anchor-2_anchor"];');
 });
+
+test('the tree page tells a user without Tree View rights so', function () {
+	$denied  = graph_view_action_probe(array('action' => 'tree', 'views' => array('show_preview')));
+	$allowed = graph_view_action_probe(array('action' => 'tree', 'views' => array('show_tree')));
+
+	expect($denied['output'])->toContain('YOU DO NOT HAVE RIGHTS FOR TREE VIEW')
+		->and($denied['output'])->not->toContain('[header]')
+		->and($allowed['output'])->toStartWith('[header]')
+		->and($allowed['output'])->not->toContain('YOU DO NOT HAVE RIGHTS');
+});
