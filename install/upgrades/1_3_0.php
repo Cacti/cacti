@@ -1841,7 +1841,7 @@ function upgrade_audit_schema_1_3_0() : void {
 
 	if (db_column_exists('audit_log', 'outcome', false)) {
 		if (!db_column_exists('audit_log', 'request_status', false)) {
-			db_install_execute("ALTER TABLE audit_log CHANGE COLUMN outcome request_status varchar(20) NOT NULL default 'unknown'");
+			db_install_execute("ALTER TABLE audit_log CHANGE COLUMN outcome request_status varchar(20) NOT NULL default 'unknown' AFTER action");
 		} else {
 			$copied = db_install_execute("UPDATE audit_log
 				SET request_status = outcome
