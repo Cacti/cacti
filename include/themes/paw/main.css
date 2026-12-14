@@ -1651,7 +1651,7 @@ legend {
 
 th.sortable {
 	cursor: pointer;
-	line-height: 10px;
+	line-height: normal;
 }
 
 .tableHeader th {

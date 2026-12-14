@@ -1726,7 +1726,7 @@ tr>td.textInfo.right {
 
 .tableHeader th.sortable {
 	cursor: pointer !important;
-	line-height: 10px;
+	line-height: normal;
 }
 
 .tableHeader th, .tableHeader td {
