@@ -2093,9 +2093,9 @@ function data_query_rewrite_indexes(&$errmsg, $host_id, $snmp_query_id, $rewrite
 					$hash =  "$host_id@$snmp_query_id@$iv";
 					if (!isset($data_query_rewrite_indexes_cache[$hash])) {
 						$data_query_rewrite_indexes_cache[$hash] = array();
-						$iv = db_qstr($iv);
 
-						$field_values = db_fetch_assoc_prepared("SELECT snmp_index, field_value
+						/* the table still holds the last run, so a field that returned nothing in this run has no values */
+						$field_values = is_array($fields_processed) ? array() : db_fetch_assoc_prepared("SELECT snmp_index, field_value
 							FROM host_snmp_cache
 							WHERE host_id = ?
 							AND snmp_query_id = ?
@@ -2103,8 +2103,8 @@ function data_query_rewrite_indexes(&$errmsg, $host_id, $snmp_query_id, $rewrite
 							array($host_id, $snmp_query_id, $iv));
 
 						if (cacti_sizeof($field_values)) {
-							foreach ($field_values as $item) {
-								$data_query_rewrite_indexes_cache[$hash][$item['snmp_index']] = $item['field_value'];
+							foreach ($field_values as $field_item) {
+								$data_query_rewrite_indexes_cache[$hash][$field_item['snmp_index']] = $field_item['field_value'];
 							}
 						} else {
 							$errmsg[] = " field '$iv' was not found either in cache nor in DB";
@@ -2197,10 +2197,18 @@ function rewrite_snmp_enum_value($field_name, $value = null, $map = null) {
 				if ($matches[1] == 'NC') {
 					$src = '/' . str_replace('/', '\/', $matches[2]) . '/i';
 				} else {
-					$src = '/' . str_replace('/', '\/', $matches[1]) . '/';
+					$src = '/' . str_replace('/', '\/', $matches[2]) . '/';
 				}
 			} else {
-				$src = '/^' . str_replace('/^', '\/', $src) . '$/';
+				/* the text itself always matches, and older XML files also use it as an expression */
+				$literal = preg_quote($src, '/');
+				$pattern = str_replace('/', '\/', $src);
+
+				if (@preg_match('/^(?:' . $pattern . ')$/', '') === false) {
+					$src = '/^' . $literal . '$/';
+				} else {
+					$src = '/^(?:' . $pattern . '|' . $literal . ')$/';
+				}
 			}
 
 			$mapcache[$field_name][$src] = $dst;
