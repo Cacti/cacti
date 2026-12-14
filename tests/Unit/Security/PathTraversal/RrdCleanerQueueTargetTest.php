@@ -14,12 +14,12 @@
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-test('proxy maintenance only passes on plain relative names', function () {
+test('proxy maintenance only passes on plain relative names of files that no Data Source uses', function () {
 	$proxy = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/RrdCleanerProxyQueue.php', []);
 
 	expect($proxy['commands'])->toBe(["unlink 'plain.rrd'", "archive 'sub/with space.rrd'"])
-		->and($proxy['skipped'])->toBe(5)
-		->and($proxy['dequeued'])->toBe(7)
+		->and($proxy['skipped'])->toBe(6)
+		->and($proxy['dequeued'])->toBe(8)
 		->and($proxy['removed'])->toBe([1, 2]);
 
 	foreach ($proxy['logs'] as $line) {

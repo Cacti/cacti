@@ -29,6 +29,7 @@ require_once(CACTI_PATH_LIBRARY . '/api_device.php');
 require_once(CACTI_PATH_LIBRARY . '/api_graph.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
 require_once(CACTI_PATH_LIBRARY . '/rrd.php');
+require_once(CACTI_PATH_LIBRARY . '/rrdcleaner.php');
 require_once(CACTI_PATH_LIBRARY . '/utility.php');
 require_once(CACTI_PATH_LIBRARY . '/ping.php');
 require_once(CACTI_PATH_LIBRARY . '/snmp.php');
@@ -906,71 +907,52 @@ function remove_files(array $file_array) : void {
 
 		rrdtool_execute('setcnn timeout off', false, RRDTOOL_OUTPUT_NULL, $rrdtool_pipe, $logopt = 'POLLER');
 	} else {
-		// let's prepare the archive directory
-		$rrd_archive = read_config_option('rrd_archive', true);
-
-		if ($rrd_archive == '') {
-			$rrd_archive = $rra_path . '/archive';
-		}
-
-		$rrd_archive = rtrim($rrd_archive, '/');
-		rrdclean_create_path($rrd_archive);
+		$rra_path    = rtrim($rra_path, '/\\');
+		$rrd_archive = rrdclean_archive_path($rra_path, (string) read_config_option('rrd_archive', true), CACTI_PATH_BASE);
 	}
 
-	// now scan the files
-	foreach ($file_array as $file) {
-		$real_file = $proxy ? '' : rrdclean_queue_local_source($file['name'], $rra_path);
+	$in_use = null;
 
-		if ($real_file === null) {
-			cacti_log('WARNING: RRDfile Maintenance skipped ' . json_encode($file['name']), true, 'MAINT');
+	// now scan the files
+	foreach ($file_array as $index => $file) {
+		// Data Sources can change while the queue is processed. One query for each 100 files keeps
+		// the answer recent without a full read of data_template_data for every file.
+		if ($index % 100 === 0) {
+			$in_use = rrdclean_names_in_use(array_column(array_slice($file_array, $index, 100), 'name'), $rra_path);
+		}
+
+		$real_file = $proxy ? '' : rrdclean_queue_local_source($file['name'], $rra_path);
+		$present   = !$proxy && $real_file !== null && (file_exists($real_file) || is_link($real_file));
+		$skipped   = '';
+
+		if ($proxy ? !rrdclean_proxy_name_is_allowed($file['name']) : $real_file === null) {
+			$skipped = 'it is not a path below the RRA directory';
+		} elseif ($in_use === null) {
+			$skipped = 'the Data Sources could not be read';
+		} elseif (isset($in_use[$file['name']])) {
+			$skipped = 'a Data Source uses it';
+		} elseif ($present && !rrdclean_apply_local_action($real_file, $rra_path, $rrd_archive, (int) $file['action'])) {
+			$skipped = 'it is not a regular RRDfile, or it could not be deleted or archived';
+		}
+
+		if ($skipped !== '') {
+			cacti_log('WARNING: RRDfile Maintenance skipped ' . json_encode($file['name'], JSON_INVALID_UTF8_SUBSTITUTE) . ': ' . $skipped, true, 'MAINT');
+
+			// drop the entry, or the purge would fetch it again forever
 			db_execute_prepared('DELETE FROM data_source_purge_action WHERE name = ?', [$file['name']]);
 
 			continue;
 		}
 
-		$base_file = str_replace('<path_rra>', '', $file['name']);
-		$base_file = str_replace('<path_cacti>', '', $base_file);
-
-		if (read_config_option('storage_location') == 0) {
-			switch ($file['action']) {
-				case '1':
-					if (file_exists($real_file) && cacti_strtolower(pathinfo($real_file, PATHINFO_EXTENSION)) === 'rrd') {
-						if (unlink($real_file)) {
-							maint_debug('Deleted: ' . $real_file);
-							$purged++;
-						} else {
-							cacti_log("WARNING: RRDfile Maintenance is unable to remove $real_file from $rra_path!", true, 'MAINT');
-						}
-					}
-
-					break;
-				case '3':
-					$target_file = $rrd_archive . '/' . $base_file;
-					$target_dir  = dirname($target_file);
-
-					if (!is_dir($target_dir)) {
-						rrdclean_create_path($target_dir);
-					}
-
-					if (file_exists($real_file)) {
-						if (rename($real_file, $target_file)) {
-							maint_debug("Moved: $real_file to: $target_file");
-							$archived++;
-						} else {
-							cacti_log("WARNING: RRDfile Maintenance is unable to move $real_file to $target_file!", true, 'MAINT');
-						}
-					}
-
-					break;
+		if ($present) {
+			if ((int) $file['action'] === 1) {
+				maint_debug('Deleted: ' . $real_file);
+				$purged++;
+			} else {
+				maint_debug("Moved: $real_file to: $rrd_archive");
+				$archived++;
 			}
-		} else {
-			if (!rrdclean_proxy_name_is_allowed($file['name'])) {
-				cacti_log('WARNING: RRDfile Maintenance skipped ' . rrd_strip_control_chars($file['name']), true, 'MAINT');
-				db_execute_prepared('DELETE FROM data_source_purge_action WHERE name = ?', [$file['name']]);
-
-				continue;
-			}
-
+		} elseif ($proxy) {
 			switch($file['action']) {
 				case '1':
 					if (rrdtool_execute('unlink ' . cacti_escapeshellarg($file['name']), false, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, $logopt = 'MAINT')) {
@@ -1044,32 +1026,6 @@ function remove_files(array $file_array) : void {
 	}
 
 	maint_debug('RRDClean has finished a purge pass of ' . cacti_sizeof($file_array) . ' items');
-}
-
-function rrdclean_create_path(string $path) : bool {
-	if (!is_dir($path)) {
-		if (mkdir($path, 0775, true)) {
-			if (CACTI_SERVER_OS != 'win32') {
-				$owner_id = fileowner(CACTI_PATH_RRA);
-				$group_id = filegroup(CACTI_PATH_RRA);
-
-				// NOTE: chown/chgrp fails for non-root users, checking their
-				// result is therefore irrelevant
-				if ($owner_id !== false) {
-					@chown($path, $owner_id);
-				}
-
-				if ($group_id !== false) {
-					@chgrp($path, $group_id);
-				}
-			}
-		} else {
-			cacti_log("ERROR: RRDfile Maintenance unable to create directory '" . $path . "'", false, 'MAINT');
-		}
-	}
-
-	// if path existed, we can return true
-	return is_dir($path) && is_writable($path);
 }
 
 // cleanup_ds_and_graphs - courtesy John Rembo
