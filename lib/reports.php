@@ -637,7 +637,7 @@ function generate_report($report, $force = false) {
 	$headers['User-Agent'] = 'Cacti-Reports-v' . $v;
 
 	$error = mailer(
-		array($report['from_email'], $report['from_name']),
+		array(array('email' => $report['from_email'], 'name' => $report['from_name'])),
 		$report['email'],
 		'',
 		$report['bcc'],
@@ -894,7 +894,8 @@ function reports_generate_html($reports_id, $output = REPORTS_OUTPUT_STDOUT, &$t
 		if ($format_ok) {
 			$outstr .= "\t<table class='report_table'>" . PHP_EOL;
 		} else {
-			$outstr .= "\t<table class='report_table' " . ($output == REPORTS_OUTPUT_STDOUT ? "style='background-color:#F9F9F9;'":'') . ">" . PHP_EOL;
+			/* the preview paints its own light page, so it sets the text colour too rather than inherit the theme's */
+			$outstr .= "\t<table class='report_table' " . ($output == REPORTS_OUTPUT_STDOUT ? "style='background-color:#F9F9F9;color:#000000;'":'') . ">" . PHP_EOL;
 		}
 
 		$outstr .= "\t\t<tr class='title_row'>" . PHP_EOL;

@@ -219,8 +219,12 @@ msgstr ""
 msgid "New Aggregate"
 msgstr ""
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr ""
+
+#: host.php
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr ""
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2547,7 +2551,7 @@ msgstr[1] ""
 msgid "Color Template Items [new]"
 msgstr ""
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr ""
@@ -2600,7 +2604,7 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr ""
 
 #: color_templates_items.php
-msgid "Color Name:"
+msgid "Color Template Name:"
 msgstr ""
 
 #: color_templates_items.php
@@ -2613,12 +2617,7 @@ msgstr ""
 
 #: color_templates_items.php
 #, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr ""
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
+msgid "Color Template Items [new: %s]"
 msgstr ""
 
 #: data_debug.php
@@ -2958,6 +2957,19 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""
 
 #: data_input.php
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr ""
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, php-format
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr ""
+
+#: data_input.php
 msgid "Click 'Continue' to delete the following Data Input Method"
 msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] ""
@@ -3141,6 +3153,10 @@ msgstr ""
 
 #: data_input.php
 msgid "No Data Input Methods Found"
+msgstr ""
+
+#: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
 msgstr ""
 
 #: data_queries.php
@@ -3332,6 +3348,10 @@ msgid "No Data Queries Found"
 msgstr ""
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr ""
 
@@ -3387,6 +3407,10 @@ msgstr ""
 #: data_source_profiles.php
 #, php-format
 msgid "RRA [edit: %s %s]"
+msgstr ""
+
+#: data_source_profiles.php
+msgid "RRA [new]"
 msgstr ""
 
 #: data_source_profiles.php
@@ -3864,6 +3888,11 @@ msgstr ""
 
 #: data_templates.php
 msgid "Change Profile"
+msgstr ""
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
 msgstr ""
 
 #: data_templates.php
@@ -4542,7 +4571,7 @@ msgstr ""
 msgid "Change Graph Template"
 msgstr ""
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr ""
 
@@ -5692,6 +5721,10 @@ msgstr ""
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr ""
 
+#: automation_snmp.php
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr ""
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr ""
@@ -6382,6 +6415,15 @@ msgstr ""
 
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
+msgstr ""
+
+#: pollers.php
+#, php-format
+msgid "Data Collector [edit: %s]"
+msgstr ""
+
+#: pollers.php
+msgid "Data Collector [new]"
 msgstr ""
 
 #: include/global_arrays.php
@@ -7731,7 +7773,7 @@ msgstr ""
 
 #: include/global_form.php
 #, php-format
-msgid "%d Repitition"
+msgid "%d Repetition"
 msgstr ""
 
 #: include/global_form.php
@@ -10003,7 +10045,7 @@ msgid "Exclusion Regex"
 msgstr ""
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr ""
 
 #: include/global_settings.php
@@ -10844,7 +10886,7 @@ msgid "Search Filter"
 msgstr ""
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr ""
 
 #: include/global_settings.php user_domains.php
@@ -12034,7 +12076,7 @@ msgid "Objects"
 msgstr ""
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr ""
 
 #: lib/api_automation.php
@@ -14214,6 +14256,18 @@ msgid "Report Title"
 msgstr ""
 
 #: lib/html_reports.php
+msgid "Report Type"
+msgstr ""
+
+#: lib/html_reports.php
+msgid "ReportIt"
+msgstr ""
+
+#: lib/html_reports.php
+msgid "Hourly"
+msgstr ""
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr ""
 
@@ -14435,6 +14489,24 @@ msgstr ""
 
 #: lib/import.php
 msgid "Unmet Dependency:"
+msgstr ""
+
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+msgid "No file was uploaded."
+msgstr ""
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+msgid "The file is empty."
 msgstr ""
 
 #: lib/installer.php
@@ -15955,6 +16027,11 @@ msgstr ""
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr ""
 
@@ -16792,7 +16869,7 @@ msgid "Sort for Ordering"
 msgstr ""
 
 #: links.php
-msgid "No Pages Found"
+msgid "No External Links Found"
 msgstr ""
 
 #: links.php
@@ -16852,7 +16929,7 @@ msgid "Web URL Location"
 msgstr ""
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr ""
 
 #: links.php
@@ -17150,7 +17227,7 @@ msgid "Template Type"
 msgstr ""
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr ""
 
 #: package_import.php templates_import.php
@@ -17179,6 +17256,27 @@ msgstr ""
 
 #: package_import.php
 msgid "Package Import"
+msgstr ""
+
+#: package_import.php
+msgid "The Package file could not be read"
+msgstr ""
+
+#: package_import.php
+msgid "See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php
+#, php-format
+msgid "The Package \"%s\" validation failed"
+msgstr ""
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
 msgstr ""
 
 #: plugins.php
@@ -17669,12 +17767,12 @@ msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr ""
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr ""
 
@@ -17956,7 +18054,7 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr ""
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr ""
 
 #: settings.php
@@ -18159,6 +18257,23 @@ msgstr[1] ""
 msgid "Site not found."
 msgstr ""
 
+#: tree.php
+msgid "Tree not found."
+msgstr ""
+
+#: automation_tree_rules.php
+msgid "Tree Rule not found."
+msgstr ""
+
+#: graphs.php
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr ""
+
+#: graphs.php
+#, php-format
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr ""
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr ""
@@ -18213,10 +18328,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr ""
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr ""
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr ""
 
@@ -18251,6 +18362,16 @@ msgstr ""
 #: templates_export.php
 #, php-format
 msgid "Available Templates [%s]"
+msgstr ""
+
+#: templates_export.php
+#, php-format
+msgid "The selected %s does not exist."
+msgstr ""
+
+#: templates_export.php
+#, php-format
+msgid "%s to Export"
 msgstr ""
 
 #: templates_import.php
@@ -18319,6 +18440,10 @@ msgstr ""
 
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
+msgstr ""
+
+#: templates_import.php
+msgid "The Template XML file could not be read"
 msgstr ""
 
 #: tree.php
@@ -20214,4 +20339,20 @@ msgstr ""
 
 #: data_sources.php:1903
 msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr ""
+
+#: user_group_admin.php
+msgid "Group name already in use."
+msgstr ""
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
 msgstr ""

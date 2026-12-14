@@ -110,7 +110,7 @@ if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
 	header('Pragma: cache');
 }
 
-header('Cache-Control: max-age=15');
+header('Cache-Control: private, max-age=15');
 if (!isset_request_var('stdout')) {
 	header('Content-Disposition: attachment; filename="' . $filename . '"');
 }
@@ -317,7 +317,7 @@ if (isset($xport_array['data']) && is_array($xport_array['data'])) {
 				} elseif($row_data == 0) {
 					$row_data = '-';
 
-					if (!is_numeric($row['col'.$i])) {
+					if (!is_numeric($row['col'.$i]) && strcasecmp(trim((string) $row['col'.$i]), 'nan') !== 0) {
 						$row_data .= '(unexpected: ' . $row['col' . $i] . ')';
 					}
 				} elseif (is_numeric($row_data)) {

@@ -49,26 +49,35 @@ if ($config['poller_id'] > 1) {
 }
 
 $template_user = $_SERVER['argv'][1];
-$new_user      = $_SERVER['argv'][2];
+$new_user      = trim($_SERVER['argv'][2] ?? '');
+
+if ($new_user == '') {
+	print 'Error: You must supply a non-empty new user name!' . PHP_EOL . PHP_EOL;
+	display_help();
+	exit(1);
+}
 
 print 'Template User: ' . $template_user . PHP_EOL;
 print 'New User:      ' . $new_user . PHP_EOL;
 
 /* Check that user exists */
 $user_auth = db_fetch_row_prepared('SELECT * FROM user_auth WHERE username = ? AND realm = 0', array($template_user));
-if (! isset($user_auth)) {
-	die("Error: Template user does not exist!" . PHP_EOL . PHP_EOL);
+if (!cacti_sizeof($user_auth)) {
+	print 'Error: Template user does not exist!' . PHP_EOL . PHP_EOL;
+	exit(1);
 }
 
 print PHP_EOL . 'Copying User...' . PHP_EOL;
 
 if (user_copy($template_user, $new_user) === false) {
-	die('Error: User not copied!' . PHP_EOL . PHP_EOL);
+	print 'Error: User not copied!' . PHP_EOL . PHP_EOL;
+	exit(1);
 }
 
 $user_auth = db_fetch_row_prepared('SELECT * FROM user_auth WHERE username = ? AND realm = 0', array($new_user));
-if (! isset($user_auth)) {
-	die('Error: User not copied!' . PHP_EOL . PHP_EOL);
+if (!cacti_sizeof($user_auth)) {
+	print 'Error: User not copied!' . PHP_EOL . PHP_EOL;
+	exit(1);
 }
 
 print "User copied..." . PHP_EOL;

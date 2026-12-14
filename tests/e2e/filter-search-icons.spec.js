@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '../..');
 const layout = readFileSync(path.join(root, 'include/layout.js'), 'utf8');
 const helper = layout.match(/^function addFilterSearchIcons\(\) \{.*?^\}/ms)[0];
 
-for (const theme of ['modern', 'dark', 'deepness', 'midwinter', 'paper-plane', 'paw', 'sunrise']) {
+for (const theme of ['modern', 'dark', 'deepness', 'emerald', 'midwinter', 'paper-plane', 'paw', 'sunrise']) {
     test(`${theme} decorates revealed filters once and preserves input behavior`, async ({ page }) => {
         const themeScript = readFileSync(path.join(root, 'include/themes', theme, 'main.js'), 'utf8');
         expect(themeScript).toContain('setTimeout(addFilterSearchIcons, 0)');

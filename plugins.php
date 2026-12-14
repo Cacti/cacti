@@ -512,7 +512,7 @@ function update_show_current () {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	function applyFilter() {
 		strURL  = 'plugins.php?header=false';
-		strURL += '&filter='+$('#filter').val();
+		strURL += '&filter='+encodeURIComponent($('#filter').val());
 		strURL += '&rows='+$('#rows').val();
 		strURL += '&state='+$('#state').val();
 		loadPageNoHeader(strURL);
@@ -691,7 +691,7 @@ function update_show_current () {
 
 	$plugins = db_fetch_assoc($sql);
 
-	$nav = html_nav_bar('plugins.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('Plugins'), 'page', 'main');
+	$nav = html_nav_bar('plugins.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('Plugins'), 'page', 'main');
 
 	form_start('plugins.php', 'chk');
 
@@ -860,7 +860,7 @@ function format_plugin_row($plugin, $last_plugin, $include_ordering, $table) {
 
 	if ($plugin['status'] == '-1') {
 		$status = plugin_is_compatible($plugin['directory']);
-		$row .= "<td class='nowrap'>" . __('Not Compatible, %s', $status['requires']);
+		$row .= "<td class='nowrap'>" . __esc('Not Compatible, %s', $status['requires']);
 	} elseif ($plugin['status'] < -1) {
 		$row .= "<td class='nowrap'>" . __('Plugin Error');
 	} else {
@@ -871,7 +871,7 @@ function format_plugin_row($plugin, $last_plugin, $include_ordering, $table) {
 		if (isset($plugin['capabilities']) && (strpos($plugin['capabilities'], 'remote_collect:1') !== false || strpos($plugin['capabilities'], 'remote_poller:1') !== false)) {
 			if ($plugin['remote_status'] == '-1') {
 				$status = plugin_is_compatible($plugin['directory']);
-				$row .= ' / ' . __('Not Compatible, %s', $status['requires']);
+				$row .= ' / ' . __esc('Not Compatible, %s', $status['requires']);
 			} elseif ($plugin['remote_status'] < -1) {
 				$row .= ' / ' . __('Plugin Error');
 			} else {
@@ -895,9 +895,9 @@ function format_plugin_row($plugin, $last_plugin, $include_ordering, $table) {
 		$requires = $plugin['requires'];
 	}
 
-	$row .= "<td class='nowrap'>" . $plugin['author'] . "</td>\n";
-	$row .= "<td class='nowrap'>" . $requires . "</td>\n";
-	$row .= "<td class='right'>"  . $plugin['version'] . "</td>\n";
+	$row .= "<td class='nowrap'>" . html_escape($plugin['author']) . "</td>\n";
+	$row .= "<td class='nowrap'>" . html_escape($requires) . "</td>\n";
+	$row .= "<td class='right'>"  . html_escape($plugin['version']) . "</td>\n";
 
 	if ($include_ordering) {
 		$row .= "<td class='nowrap right'>";

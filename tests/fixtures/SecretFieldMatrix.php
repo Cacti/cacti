@@ -94,8 +94,8 @@ $slices = array(
 	fixture_source($root . '/pollers.php', '/^function test_database_connection\(.*?^\}/ms'),
 	'function settings_password_branch($field_name, $field_array) { global $errors, $inserts; do { if (false) {' .
 	fixture_source($root . '/settings.php', "/\} elseif \(\\\$field_array\['method'\] == 'textbox_password'\) \{.*?(?=\} elseif \(\(isset\(\\\$field_array\['items'\]\)\))/s") . '} } while (false); }',
-	'function user_domains_password($domain_id) { $save = array();' .
-	fixture_source($root . '/user_domains.php', "/\\\$save\['specific_password'\]\s*=.*?;\n/") . ' return $save[\'specific_password\']; }',
+	'function user_domains_password($domain_id) { $save = array(\'domain_id\' => $domain_id); $ldap = array();' .
+	fixture_source($root . '/user_domains.php', "/\\\$ldap\['specific_password'\]\s*=.*?;\n/") . ' return $ldap[\'specific_password\']; }',
 );
 
 $slice_file = tempnam(sys_get_temp_dir(), 'cacti-secret-fixture');

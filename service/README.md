@@ -33,7 +33,9 @@ There are only a few steps.  For this service here they are.
 
 1. Copy the cactid.service file to /usr/lib/systemd/system
 2. Modify the file to point to the real path of the cactid.php file located
-   in the cacti base directory by default
+   in the cacti base directory by default.  Keep running it through the PHP
+   binary, as the shipped file does, since SELinux does not let systemd
+   execute files in the web root.  See docs/selinux/README.md
 3. Modify the file to use the user and group that your Cacti is installed
    with, on RedHat variants, it usually: apache:apache, for Debian variants,
    its generally www-run:www

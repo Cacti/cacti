@@ -217,8 +217,14 @@ msgstr "Aha Nchịkọta:"
 msgid "New Aggregate"
 msgstr "Nchịkọta Ọhụrụ"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "Pịa 'Gaa n'ihu' iji tinye Eserese ndị a họọrọ n'Akụkọ dị n'okpuru."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "Pịa 'Gaa n'ihu' iji tinye Eserese ndị a họọrọ n'Akụkọ dị n'okpuru."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2534,7 +2540,7 @@ msgstr[0] "Mekọrịta Ndebiri Agba"
 msgid "Color Template Items [new]"
 msgstr "Ihe Ndị Dị n'Ụdị Agba [ọhụrụ]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "Ihe Ndị Dị n'Ụdị Agba [dezie: %s]"
@@ -2587,8 +2593,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Pịa 'Gaa n'ihu' iji hichapụ agba nke ụdị agba na-esonụ."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Aha Agba:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Nlereanya Agba"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -2599,14 +2607,10 @@ msgid "Remove Color Item"
 msgstr "Wepụ Ihe Agba"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "Ihe Ndị Dị n'Ụdị Agba [dezie Ihe Akụkọ: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "Ihe Ndị Dị n'Ụdị Agba [Ihe Akụkọ ọhụrụ: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "Ihe Ndị Dị n'Ụdị Agba [ọhụrụ]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2946,6 +2950,22 @@ msgstr "Mpaghara ntinye <%1$s> chọrọ Koodu Ụdị Pụrụ Iche \"%2$s\"."
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "Ngosipụta mgbe niile \"%1$s\" adịghị ire. Njehie bụ %2$s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "Aha nke Ụzọ Ntinye Data a."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3132,6 +3152,10 @@ msgid "No Data Input Methods Found"
 msgstr "Ahụghị Ụzọ Ntinye Data Ọ Bụla"
 
 #: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Pịa 'Gaa n'ihu' iji hichapụ Ajụjụ Data na-esonụ."
@@ -3316,6 +3340,10 @@ msgid "No Data Queries Found"
 msgstr "Ahụghị Ajụjụ Data Ọ Bụla"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Ịgbanwe Ntikụ Obi (Heartbeat) site na ibe a anaghị agbanwe Ntikụ Obi maka Isi Iyi Data gị dị adị.  Jiri ọrụ 'tune' nke RRDtool mee mgbanwe ahụ na heartbeat nke faịlụ RRD gị dị adị, ma ọ bụ gbaa ngwa CLI update_heartbeat.php iji dozie ya.<br>"
 
@@ -3368,6 +3396,12 @@ msgstr "(Ụfọdụ Ihe Bụ Naanị Ọgụgụ)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [dezie: %1$s %2$s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[ọhụrụ]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3832,6 +3866,11 @@ msgstr "Enweghị Nchịkọta"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Gbanwee Profaịlụ"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -4508,7 +4547,7 @@ msgstr "Budata"
 msgid "Change Graph Template"
 msgstr "Gbanwee Nlereanya Eserese"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Mepụta Eserese Nchịkọta"
 
@@ -5664,6 +5703,12 @@ msgstr "Ahụghị Eserese. O nwere ike ịbụ na ehichapụla ya ma ọ bụ n
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "Ahịrịokwu nzuzo njirimara SNMPv3 ga-abụrịrị mkpụrụedemede 8 ma ọ bụ karịa."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "Ahịrịokwu nzuzo njirimara SNMPv3 ga-abụrịrị mkpụrụedemede 8 ma ọ bụ karịa."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "Emeliteghị ụfọdụ Eserese. Enweghị ike ịgbanwe ngwaọrụ maka Eserese ndị dabere na Ajụjụ Data."
@@ -6353,6 +6398,18 @@ msgstr "Nchịkọta Data"
 
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
+msgstr "Ngwa Nchịkọta Data"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "Agba [dezie: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
 msgstr "Ngwa Nchịkọta Data"
 
 #: include/global_arrays.php
@@ -7701,9 +7758,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Chọpụta/Tọọ n'Onwe na Ndepụta Ọzọ Mbụ"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "Nkwugharị %d"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d Nghaghachi"
 
 #: include/global_form.php
 #, php-format
@@ -9978,7 +10036,9 @@ msgid "Exclusion Regex"
 msgstr "Regex Mwepu"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "Eriri ederede ọ bụla dabara na regex a ga-ewepụ na ngosipụta onye ọrụ.  <strong>Dịka ọmụmaatụ, ọ bụrụ na ịchọrọ iwepụ ahịrị ndekọ niile nwere okwu 'Admin' ma ọ bụ 'Login', ị ga-ede '(Admin || Login)'</strong>"
 
 #: include/global_settings.php
@@ -10823,7 +10883,9 @@ msgid "Search Filter"
 msgstr "Ihe Nzacha Nchọta"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "Nzacha nchọta a ga-eji chọta onye ọrụ na ndekọ LDAP, dịka maka Windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> maọbụ maka OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  A na-eji aha njirimara e nyere n'ebe mbanye dochie '&lt;username&gt'. "
 
 #: include/global_settings.php user_domains.php
@@ -12013,7 +12075,9 @@ msgid "Objects"
 msgstr "Ihe Dị Iche Iche"
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+#, fuzzy
+#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr "Agba mkpụrụedemede na-acha anụnụ anụnụ na-egosi na a ga-etinye iwu ahụ n'ihe ndị a na-ekwu maka ha.  Ihe ndị ọzọ agaghị adị n'okpuru iwu ahụ."
 
 #: lib/api_automation.php
@@ -14197,6 +14261,25 @@ msgid "Report Title"
 msgstr "Aha Mkpesa"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Aha Mkpesa"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Akụkọ"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Awa"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Agbanyụrụ Mkpesa - Enweghị Onye Nwe"
 
@@ -14421,6 +14504,28 @@ msgstr "Chọtara Ndabere:"
 #: lib/import.php
 msgid "Unmet Dependency:"
 msgstr "Ndabere A Na-emezughị:"
+
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "Ọ dịghị faịlụ ahọpụtara"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "dị efu"
 
 #: lib/installer.php
 msgid "Path was not writable"
@@ -15940,6 +16045,11 @@ msgstr "NJỌ mgbe a na-ede faịlụ XML: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "NJỌ: RRDfile %s enweghị ike ide ihe n'ime ya"
 
@@ -16778,8 +16888,10 @@ msgid "Sort for Ordering"
 msgstr "Hazie maka Usoro"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "Enweghị Peeji A Hụrụ"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "Njikọ Mpụga"
 
 #: links.php
 msgid "Console Menu"
@@ -16838,7 +16950,9 @@ msgid "Web URL Location"
 msgstr "Ebe URL Weebụ Dị"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "URL ziri ezi a ga-eji maka njikọ mpụga a. Ọ ga-agụnyerịrị ụdị ya, dịka ọmụmaatụ http://www.cacti.net. Rịba ama na ọtụtụ weebụsaịtị anaghị ekwe ka e tinye ha n'ime iframe site na saịtị ọzọ, yabụ Njikọ Mpụga nwere ike ịghara ịrụ ọrụ."
 
 #: links.php
@@ -17137,7 +17251,9 @@ msgid "Template Type"
 msgstr "Ụdị Nlereanya"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Mgbanwe/Ndịiche"
 
 #: package_import.php templates_import.php
@@ -17167,6 +17283,34 @@ msgstr "Dochie Ndekọ Uru A Tụrụ Aro nke Isi Iyi Data na Ndebiri Eserese. E
 #: package_import.php
 msgid "Package Import"
 msgstr "Mbubata Ngwugwu"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "Enweghị ike iru ibe Akwụkwọ '%s' na mpaghara."
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "Site n'ebe ahụ ị nwere ike inweta ozi ndị ọzọ."
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "Nbudata ma ọ bụ nkwado nke ngwugwu \"%s\" dara"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+#, fuzzy
+#| msgid "The RRDfile could not be read, so no repairs were performed."
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr "Enweghị ike ịgụ RRDfile ahụ, ya mere emeghị nrụzi ọ bụla."
 
 #: plugins.php
 msgid "Uninstall"
@@ -17647,12 +17791,12 @@ msgid "Clear Statistics for Data Collector"
 msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "Hichapụ Ndekọ Ọnụọgụgụ maka Ngwa Nchịkọta Data"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "Saịtị [dezie: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "Saịtị [ọhụrụ]"
 
@@ -17934,7 +18078,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "Mgbe ị gbanwechara Usoro Ikike Eserese, i kwesịrị inyocha ikike Eserese dị irè nke Ndị Ọrụ na Otu Ndị Ọrụ gị iji hụ na ị ka nwere njikwa zuru oke n'elu Eserese gị.  RỊBA AMA: Ọ bụrụ na ịchọrọ igbochi Eserese niile na Ngwaọrụ ma ọ bụ Usoro Ikike Eserese nke Ụkpụrụ Eserese, ekwesịrị ịtọ Iwu Eserese ndabara ka ọ bụrụ 'Jụ'."
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "Oge Poller ga-adị ntakịrị karịa Oge Cron"
 
 #: settings.php
@@ -18133,6 +18279,30 @@ msgstr[0] "Mepụta Oyiri Saịtị"
 msgid "Site not found."
 msgstr "Ahụghị saịtị."
 
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Ahụghị saịtị."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Ahụghị Iwu Osisi Ọ Bụla"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Eserese Nchịkọta Adịghị"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Ọnụọgụgụ Grafụ na Grafụ Nchịkọta na-eji Isi Data ahụ."
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr "Aha Saịtị"
@@ -18187,10 +18357,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Họrọ ụdị Templeeti ị chọrọ ibupụ site na Cacti."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "Templeeti Ngwaọrụ Maka Mbupụ"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "Họrọ Templeeti ị ga-ebupụ gaa na XML."
 
@@ -18226,6 +18392,18 @@ msgstr "Chekwaa Faịlụ N'ebe A"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "Nlereanya ndị dị [%s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "NNUKWU NJỌ: Faịlụ '%s' adịghị."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "Bupụ"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18294,6 +18472,12 @@ msgstr "NJEHIE"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "Enweghị ike ịbanye n'ime folda nwa oge, agbanyụrụ ọrụ mbubata"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "Nkwado faịlụ XML Templeeti \"%s\" dara"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20177,6 +20361,45 @@ msgstr "Ụdị Ngụkọta"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Ụzọ Ntinye Data e ji anakọta data maka Isi Iyi Data jikọtara na Ajụjụ Data a."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "A na-ejilarị aha onye ọrụ."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "Ihe Ndị Dị n'Ụdị Agba [dezie Ihe Akụkọ: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "Ihe Ndị Dị n'Ụdị Agba [Ihe Akụkọ ọhụrụ: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "Enweghị Peeji A Hụrụ"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "Templeeti Ngwaọrụ Maka Mbupụ"
+
+#~ msgid "Color Name:"
+#~ msgstr "Aha Agba:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "Nkwugharị %d"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Nkọwa Eserese, Mbugharị na Ngwa Nchọpụta Mperi"

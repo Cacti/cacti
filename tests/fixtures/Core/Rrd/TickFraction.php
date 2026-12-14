@@ -16,6 +16,11 @@ function read_config_option($name, $force = false) {
 	return '';
 }
 
+/** The RRDtool version under test, which decides whether TICK legends are indented. */
+function get_rrdtool_version($force = false) {
+	return getenv('CACTI_TICK_RRDTOOL_VERSION') ?: '1.7.2';
+}
+
 /** Escape a legend for HTML the way lib/html.php does. */
 function html_escape($string) {
 	return htmlspecialchars((string) $string, ENT_QUOTES | ENT_HTML5, 'UTF-8', false);

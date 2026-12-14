@@ -214,8 +214,14 @@ msgstr "Агрегирано име:"
 msgid "New Aggregate"
 msgstr "Нов сбор"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "Кликнете върху „Напред“, за да добавите избраните графики към отчета по-долу."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "Кликнете върху „Напред“, за да добавите избраните графики към отчета по-долу."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2548,7 +2554,7 @@ msgstr[1] "Синхронизиране на цветни шаблони"
 msgid "Color Template Items [new]"
 msgstr "Елементи на цветни шаблони [нови]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "Елементи на цветни шаблони [редактиране: %s]"
@@ -2601,8 +2607,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Кликнете върху „Напред“, за да изтриете следния цвят на цветния шаблон."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Име на цвят:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Шаблон за цвят"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -2613,14 +2621,10 @@ msgid "Remove Color Item"
 msgstr "Премахване на цветния елемент"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "Елементи на цветни шаблони [редактиране на елемента от отчета: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "Елементи на цветни шаблони [нов елемент на отчета: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "Елементи на цветни шаблони [нови]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2960,6 +2964,22 @@ msgstr ""
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "Регулярният израз \"%1$s\" не е валиден. Грешката е %2$s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "Името на този метод за въвеждане на данни."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3146,6 +3166,10 @@ msgstr "Методът, използван за събиране на инфор
 #: data_input.php
 msgid "No Data Input Methods Found"
 msgstr "Няма намерени методи за въвеждане на данни"
+
+#: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
 
 #: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
@@ -3336,6 +3360,10 @@ msgid "No Data Queries Found"
 msgstr "Не са намерени заявки за данни"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Промяната на сърдечния ритъм от тази страница не променя сърдечния ритъм за съществуващите Ви източници на данни.  Използвайте функцията „Tune“ на RRDtool, за да направите тази промяна на съществуващите си сърдечни удари в RRDfiles, или стартирайте помощната програма на CLI update_heartbeat.php, за да коригирате.<br>"
 
@@ -3392,6 +3420,12 @@ msgstr "(Някои елементи само за четене)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [редактиране: %1$s %2$s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[Ново]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3871,6 +3905,11 @@ msgstr "Няма агрегати"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Промяна на профила"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -4554,7 +4593,7 @@ msgstr "Изтегли"
 msgid "Change Graph Template"
 msgstr "Промяна на шаблона на графиката"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Създайте съвкупна графика"
 
@@ -5712,6 +5751,12 @@ msgstr "Графиката не е намерена. Или е изтрита, �
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "Протоколите за автентичност SNMPv3 трябва да са с 8 или повече знака."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "Протоколите за автентичност SNMPv3 трябва да са с 8 или повече знака."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "Някои графики не са актуализирани. Устройството не може да се промени за графики, базирани на заявки за данни."
@@ -6404,6 +6449,18 @@ msgstr "Събиране на данни"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "Събирачи на данни"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "Цветове [редактиране: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "Събирач на данни"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -7751,9 +7808,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Автоматично откриване/задаване при първо повторно индексиране"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d повторение"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d повторения"
 
 #: include/global_form.php
 #, php-format
@@ -10036,7 +10094,9 @@ msgid "Exclusion Regex"
 msgstr "Изключване Regex"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "Всички низове, които съвпадат с този regex, ще бъдат изключени от потребителския дисплей. <strong>Например, ако искате да изключите всички редове в дневника, които включват думите „Admin“ или „Login“, трябва да въведете „(Admin || Login)“</strong>"
 
 #: include/global_settings.php
@@ -10886,7 +10946,9 @@ msgid "Search Filter"
 msgstr "Търсене филтър"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "Филтър за търсене, който да се използва за намиране на потребителя в LDAP директорията, например за Windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> или за OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>. '&lt;username&gt' се заменя с потребителското име, въведено при влизане в системата. "
 
 #: include/global_settings.php user_domains.php
@@ -12078,7 +12140,9 @@ msgid "Objects"
 msgstr "Обекти"
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+#, fuzzy
+#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr "Синият цвят на шрифта показва, че правилото ще бъде приложено към въпросните обекти. Други обекти няма да бъдат предмет на правилото."
 
 #: lib/api_automation.php
@@ -14268,6 +14332,25 @@ msgid "Report Title"
 msgstr "Заглавие на отчета"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Заглавие на отчета"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Отчет"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Час"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Отчетът е деактивиран - няма собственик"
 
@@ -14492,6 +14575,28 @@ msgstr "Намерена зависимост:"
 #: lib/import.php
 msgid "Unmet Dependency:"
 msgstr "Неудовлетворена зависимост:"
+
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "Не е избран файл"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "е празно"
 
 #: lib/installer.php
 msgid "Path was not writable"
@@ -16014,6 +16119,11 @@ msgstr "ГРЕШКА при писане на XML файл: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "ГРЕШКА: RRDfile %s не може да се запише"
 
@@ -16872,8 +16982,10 @@ msgid "Sort for Ordering"
 msgstr "Сортиране за поръчка"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "Няма намерени страници"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "Външни линкове"
 
 #: links.php
 msgid "Console Menu"
@@ -16932,7 +17044,9 @@ msgid "Web URL Location"
 msgstr "Уеб URL адрес"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "Валидният URL адрес, който да използвате за тази външна връзка. Трябва да включва типа, например http://www.cacti.net. Обърнете внимание, че много уебсайтове не им позволяват да бъдат вградени в вградена рамка от чужд сайт и затова Външното свързване може да не работи."
 
 #: links.php
@@ -17234,7 +17348,9 @@ msgid "Template Type"
 msgstr "Тип шаблон"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Промени/Разлики"
 
 #: package_import.php templates_import.php
@@ -17264,6 +17380,32 @@ msgstr "Замяна на източника на данни и графични
 #: package_import.php
 msgid "Package Import"
 msgstr "Импорт"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "Страницата с документация '%s' не може да бъде достъпена локално."
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "От там можете да получите повече информация."
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "Изтеглянето или проверката на пакета \"%s\" се провали"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr ""
 
 #: plugins.php
 msgid "Uninstall"
@@ -17760,12 +17902,12 @@ msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "Изчистване на статистиката за събирач на данни"
 msgstr[1] "Изчистване на статистиката за събирачи на данни"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "Сайт [редактиране: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "Сайт [нов]"
 
@@ -18047,7 +18189,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "След като промените модела за разрешения за графики, трябва да проверите вашите потребители и разрешения за ефективни графики на потребителски групи, за да сте сигурни, че все още имате адекватен контрол върху вашите графики.  ЗАБЕЛЕЖКА: Ако искате да ограничите всички графики в модела за разрешения за графики на устройството или графичния шаблон, правилата за графики по подразбиране трябва да бъдат зададени на „Отказ “."
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "Интервалът на Poller трябва да бъде по-малък от Cron Interval"
 
 #: settings.php
@@ -18250,6 +18394,30 @@ msgstr[1] "Дублиране на сайтове"
 msgid "Site not found."
 msgstr "Обектът не е намерен."
 
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Обектът не е намерен."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Не са намерени правила за дърво"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Обобщената графика не съществува"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Броят на шаблоните с графики, използващи това запитване за данни."
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr "Име на сайта"
@@ -18304,10 +18472,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Изберете типа шаблон, който искате да експортирате от Cacti."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "Шаблон на устройството за експортиране"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "Изберете шаблон за експортиране в XML."
 
@@ -18343,6 +18507,18 @@ msgstr "Запазете файла локално"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "Налични шаблони [ %s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "ФАТАЛНО: Файлът '%s' не съществува."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "Експортиране"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18411,6 +18587,12 @@ msgstr "ГРЕШКА"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "Достъпът до временната папка не бе успешен, функцията за импортиране е деактивирана"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "Неуспешна валидация на XML файла на шаблона \"%s\""
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20328,6 +20510,45 @@ msgstr "Общ тип"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Метод за въвеждане на данни, използван за събиране на данни за източници на данни, свързани с това запитване за данни."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "Потребителското име вече се използва."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "Елементи на цветни шаблони [редактиране на елемента от отчета: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "Елементи на цветни шаблони [нов елемент на отчета: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "Няма намерени страници"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "Шаблон на устройството за експортиране"
+
+#~ msgid "Color Name:"
+#~ msgstr "Име на цвят:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d повторение"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Подробности за графиката, Мащабиране и отстраняване на грешки"

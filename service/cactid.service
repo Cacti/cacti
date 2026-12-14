@@ -28,7 +28,7 @@ Type=forking
 User=apache
 Group=apache
 EnvironmentFile=/etc/sysconfig/cactid
-ExecStart=/var/www/html/cacti/cactid.php
+ExecStart=/usr/bin/php /var/www/html/cacti/cactid.php
 Restart=always
 RestartSec=5s
 

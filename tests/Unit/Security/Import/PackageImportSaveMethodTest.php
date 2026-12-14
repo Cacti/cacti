@@ -26,7 +26,7 @@ function package_import_save(string $method): array {
 
 	try {
 		return cacti_import_export_probe(array(
-			'slice'   => array(array('package_import.php', 'form_save'), array('include/csrf.php', 'csrf_require_post')),
+			'slice'   => array(array('package_import.php', 'form_save'), array('include/csrf.php', 'csrf_require_post'), array('lib/import.php', 'import_upload_error')),
 			'server'  => array('REQUEST_METHOD' => $method),
 			'session' => array('sess_import_package' => 'package'),
 			'request' => array('action' => 'save', 'save_component_import' => '1', 'data_source_profile' => '1', 'preview_only' => '', 'remove_orphans' => 'on'),

@@ -15,7 +15,7 @@ test.beforeAll(async ({ browser }) => {
     await login(page);
     await page.goto('/auth_profile.php?action=edit&tab=general');
     if (await page.locator('#selected_theme').inputValue() !== 'classic') {
-        const changed = page.waitForResponse(response => response.url().includes('action=update_data') && response.request().method() === 'POST');
+        const changed = page.waitForResponse(response => response.url().includes('auth_profile.php') && response.request().method() === 'POST' && (response.request().postData() || '').includes('action=update_data'));
         await page.locator('#selected_theme').selectOption('classic');
         expect((await changed).ok()).toBeTruthy();
         await page.waitForLoadState('networkidle');

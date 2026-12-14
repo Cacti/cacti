@@ -17,6 +17,9 @@
  * empty string and the item editor does not require it. RRDtool 1.7 rejects an
  * empty fraction field, and a float cast would draw zero-length ticks, so an
  * unset value falls back to RRDtool's documented default of 0.1.
+ *
+ * Before RRDtool 1.10 the coloured legend box covers the first character of a
+ * TICK legend, so Cacti indents the legend by two spaces for those releases.
  */
 
 require_once dirname(__DIR__, 4) . '/lib/rrd.php';
@@ -43,13 +46,37 @@ test('the graph command builds each TICK through the checked fraction', function
 	expect($status)->toBe(0);
 
 	expect(json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR))->toBe(array(
-		'blank'    => "TICK:a#FF0000:0.1:'Ticks'",
-		'half'     => "TICK:a#FF0000:0.5:'Ticks'",
-		'zero'     => "TICK:a#FF0000:0:'Ticks'",
-		'negative' => "TICK:a#FF0000:-0.25:'Ticks'",
-		'command'  => "TICK:a#FF0000:0.1:'Ticks'",
+		'blank'    => "TICK:a#FF0000:0.1:'  Ticks'",
+		'half'     => "TICK:a#FF0000:0.5:'  Ticks'",
+		'zero'     => "TICK:a#FF0000:0:'  Ticks'",
+		'negative' => "TICK:a#FF0000:-0.25:'  Ticks'",
+		'command'  => "TICK:a#FF0000:0.1:'  Ticks'",
 	));
 });
+
+test('the graph command leaves the TICK legend to RRDtool 1.10 and later', function () {
+	$fixture = dirname(__DIR__, 4) . '/tests/fixtures/Core/Rrd/TickFraction.php';
+	exec('CACTI_TICK_RRDTOOL_VERSION=1.10.0 ' . escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
+	expect($status)->toBe(0);
+
+	expect(json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR)['half'])->toBe("TICK:a#FF0000:0.5:'Ticks'");
+});
+
+test('a TICK legend is indented for the legend box before RRDtool 1.10', function ($version, $legend) {
+	expect(rrd_graph_item_tick_legend('On Battery', $version))->toBe($legend);
+})->with(array(
+	'1.7.2'  => array('1.7.2', '  On Battery'),
+	'1.9.0'  => array('1.9.0', '  On Battery'),
+	'1.10.0' => array('1.10.0', 'On Battery'),
+	'1.11.0' => array('1.11.0', 'On Battery'),
+));
+
+test('an empty TICK legend is not indented', function ($legend) {
+	expect(rrd_graph_item_tick_legend($legend, '1.7.2'))->toBe('');
+})->with(array(
+	'empty' => array(''),
+	'null'  => array(null),
+));
 
 test('RRDtool renders every TICK the graph command builds', function () {
 	$rrdtool = getenv('RRDTOOL_BINARY') ?: trim((string) shell_exec('command -v rrdtool'));

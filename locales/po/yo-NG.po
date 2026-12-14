@@ -217,8 +217,14 @@ msgstr "Orúkọ Àpapọ̀:"
 msgid "New Aggregate"
 msgstr "Àkójọpọ̀ Tuntun"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "Tẹ 'Tẹ̀síwájú' láti fi àwọn Àwòrán tí a yàn kún Ìròyìn ní ìsàlẹ̀."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "Tẹ 'Tẹ̀síwájú' láti fi àwọn Àwòrán tí a yàn kún Ìròyìn ní ìsàlẹ̀."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2534,7 +2540,7 @@ msgstr[0] "Ṣe Àmúṣọ̀kan Àwọn Àdàkọ Àwọ̀"
 msgid "Color Template Items [new]"
 msgstr "Àwọn Ohun Àdàkọ Àwọ̀ [tuntun]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "Àwọn Ohun Àdàkọ Àwọ̀ [ṣàtúnṣe: %s]"
@@ -2587,8 +2593,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Tẹ 'Tẹ̀síwájú' láti pa Àwọ̀ Àdàkọ Àwọ̀ yìí rẹ́."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Orúkọ Àwọ̀:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Àdàkọ Àwọ̀"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -2599,14 +2607,10 @@ msgid "Remove Color Item"
 msgstr "Yọ Ohun Àwọ̀ Kúrò"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "Àwọn Ohun Àdàkọ Àwọ̀ [ṣàtúnṣe Ohun Ìròyìn: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "Àwọn Ohun Àdàkọ Àwọ̀ [Ohun Ìròyìn tuntun: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "Àwọn Ohun Àdàkọ Àwọ̀ [tuntun]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2946,6 +2950,22 @@ msgstr "Pápá ìgbéwọlé <%1$s> nílò Àmì Irú Pàtàkì \"%2$s\"."
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "Àfihàn déédéé \"%1$s\" kò tọ́. Àṣìṣe náà ni %2$s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "Orúkọ Ọ̀nà Àbáwọlé Dátà yìí."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3132,6 +3152,10 @@ msgid "No Data Input Methods Found"
 msgstr "Kò sí Àwọn Ọ̀nà Àbáwọlé Dátà Tí A Rí"
 
 #: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Tẹ 'Tẹ̀síwájú' láti pa Ìbéèrè Dátà wọ̀nyí rẹ́."
@@ -3316,6 +3340,10 @@ msgid "No Data Queries Found"
 msgstr "Kò sí Àwọn Ìbéèrè Dátà Tí A Rí"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Yíyí Heartbeat padà láti ojú-ewé yìí kò ní yí Heartbeat padà fún àwọn Orísun Dátà rẹ tó wà tẹ́lẹ̀. Lo iṣẹ́ 'tune' ti RRDtool láti ṣe àyípadà yẹn sí heartbeat àwọn fáìlì RRD rẹ tó wà tẹ́lẹ̀, tàbí kí o ṣiṣẹ́ ohun-èlò CLI update_heartbeat.php láti tún un ṣe.<br>"
 
@@ -3368,6 +3396,12 @@ msgstr "(Àwọn Ohun Èlò Kan Jẹ́ Fún Kíkà Nìkan)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [àtúnṣe: %1$s %2$s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[tuntun]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3832,6 +3866,11 @@ msgstr "Kò Sí Àkójọpọ̀"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Yí Púrófáìlì Padà"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -4508,7 +4547,7 @@ msgstr "Ṣe Ìgbàsílẹ̀"
 msgid "Change Graph Template"
 msgstr "Yí Àdàkọ Gíráfù Padà"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Ṣẹ̀dá Gíráfù Àkópọ̀"
 
@@ -5664,6 +5703,12 @@ msgstr "A kò rí Àwòrán Ìtọ́ka. Bóyá a ti pa á rẹ́ tàbí ibi ìpa
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "Àwọn gbólóhùn aṣínà Ìjẹ́rìísí SNMPv3 gbọ́dọ̀ jẹ́ àmì-ìkọ̀wé 8 tàbí jù bẹ́ẹ̀ lọ."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "Àwọn gbólóhùn aṣínà Ìjẹ́rìísí SNMPv3 gbọ́dọ̀ jẹ́ àmì-ìkọ̀wé 8 tàbí jù bẹ́ẹ̀ lọ."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "A kò ṣàtúnṣe àwọn Àwòrán Ìtọ́ka kan. Kò ṣeé ṣe láti yí ẹ̀rọ padà fún àwọn Àwòrán Ìtọ́ka tí ó dá lórí Ìbéèrè Dátà."
@@ -6354,6 +6399,18 @@ msgstr "Ìkójọpọ̀ Dátà"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "Àwọn Olùkójọpọ̀ Dátà"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "Àwọn Àwọ̀ [ṣàtúnṣe: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "Olùkójọ Dátà"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -7701,9 +7758,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Ṣàwárí/Ṣètò Fúnra Rẹ̀ ní Àtún-tò àkọ́kọ́"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "Àtúnṣe %d"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "Àwọn Àtúnwí %d"
 
 #: include/global_form.php
 #, php-format
@@ -9978,7 +10036,9 @@ msgid "Exclusion Regex"
 msgstr "Regex Ìyọkúrò"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "Èyíkéyìí àwọn ọ̀rọ̀ tó bá regex yìí mu ni a ó yọ kúrò ní ìfihàn olùlò.  <strong>Fún àpẹẹrẹ, tí o bá fẹ́ yọ gbogbo àwọn ìlà àkọsílẹ̀ tó ní àwọn ọ̀rọ̀ 'Admin' tàbí 'Login' kúrò, wàá tẹ '(Admin || Login)'</strong>"
 
 #: include/global_settings.php
@@ -10823,7 +10883,9 @@ msgid "Search Filter"
 msgstr "Àṣẹ́ Ìṣàwárí"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "Àlẹ̀mọ́ ìwádìí láti lò láti wá olùmúlò nínú àtòjọ LDAP, bíi fún windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> tàbí fún OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>. A máa ń rọ́pò '&lt;username&gt' pẹ̀lú orúkọ olùmúlò tí a pèsè ní ibi ìwọlé. "
 
 #: include/global_settings.php user_domains.php
@@ -12013,7 +12075,9 @@ msgid "Objects"
 msgstr "Àwọn Ohun"
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+#, fuzzy
+#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr "Àwọ̀ lẹ́tà búlúù fi hàn pé òfin náà yóò ṣiṣẹ́ lórí àwọn ohun tí a ń sọ̀rọ̀ rẹ̀.  Àwọn ohun mìíràn kò ní wà lábẹ́ òfin náà."
 
 #: lib/api_automation.php
@@ -14197,6 +14261,25 @@ msgid "Report Title"
 msgstr "Àkọlé Ìròyìn"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Àkọlé Ìròyìn"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Ìjábọ̀"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Wákàtí"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Ìròyìn Ti Wà Ní Àìṣiṣẹ́ - Kò Sí Olùní"
 
@@ -14421,6 +14504,28 @@ msgstr "Ìgbẹ́kẹ̀lé tí a rí:"
 #: lib/import.php
 msgid "Unmet Dependency:"
 msgstr "Ìgbẹ́kẹ̀lé tí kò tíì pé:"
+
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "Kò sí fáìlì tí a yàn"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "ṣófo"
 
 #: lib/installer.php
 msgid "Path was not writable"
@@ -15940,6 +16045,11 @@ msgstr "ÀṢÌṢE nígbà tí a ń kọ fáìlì XML: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "ÀṢÌṢE: RRDfile %s kò ṣeé kọ sí"
 
@@ -16778,8 +16888,10 @@ msgid "Sort for Ordering"
 msgstr "Tò fún Ìtòlẹ́sẹẹsẹ"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "Kò sí Ojú-ewé Kankan tí a rí"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "Àwọn Ìjápọ̀ Òde"
 
 #: links.php
 msgid "Console Menu"
@@ -16838,7 +16950,9 @@ msgid "Web URL Location"
 msgstr "Ibùdó URL Wẹ́ẹ̀bù"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "URL tó tọ́ láti lò fún ìjápọ̀ òde yìí. Ó gbọ́dọ̀ ní irú rẹ̀ nínú, fún àpẹẹrẹ http://www.cacti.net. Kíyèsí i pé ọ̀pọ̀ ojú-òpó wẹ́ẹ̀bù kì í gba kí a fi wọ́n sínú iframe láti ojú-òpó òkèèrè, nítorí náà Ìjápọ̀ Òde lè má ṣiṣẹ́."
 
 #: links.php
@@ -17137,7 +17251,9 @@ msgid "Template Type"
 msgstr "Irú Àdàkọ"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Àwọn Àyípadà/Ìyàtọ̀"
 
 #: package_import.php templates_import.php
@@ -17167,6 +17283,34 @@ msgstr "Rọ́pò Àwọn Àkọsílẹ̀ Iye Tí A Dábàá ti Orísun Dátà �
 #: package_import.php
 msgid "Package Import"
 msgstr "Ìkówọlé Àpò"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "Ojú-ìwé Àkọsílẹ̀ '%s' kò ṣeé dé lórí ẹ̀rọ."
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "Láti ibẹ̀ o lè rí ìfitónilétí sí i."
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "Ìgbàsílẹ̀ tàbí ìfìdí-òdodo àpò \"%s\" ti kùnà"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+#, fuzzy
+#| msgid "The RRDfile could not be read, so no repairs were performed."
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr "Kò ṣeé ṣe láti ka RRDfile náà, nítorí náà kò sí àtúnṣe kankan tí a ṣe."
 
 #: plugins.php
 msgid "Uninstall"
@@ -17647,12 +17791,12 @@ msgid "Clear Statistics for Data Collector"
 msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "Pa Àkójọpọ̀ Ìṣirò rẹ́ fún Olùkójọ Dátà"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "Ibùdó [àtúnṣe: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "Ibùdó [tuntun]"
 
@@ -17934,7 +18078,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "Lẹ́yìn tí o bá ti yí Àwòṣe Àṣẹ Àwòrán padà, o gbọ́dọ̀ ṣàyẹ̀wò àṣẹ Àwòrán tó ṣiṣẹ́ fún Àwọn Olùmúlò àti Àwọn Ẹgbẹ́ Olùmúlò rẹ láti rí i dájú pé o ṣì ní ìṣàkóso tó péye lórí Àwọn Àwòrán rẹ. ÀKÍYÈSÍ: Tí o bá fẹ́ dín gbogbo Àwọn Àwòrán kù ní Àwòṣe Àṣẹ Àwòrán Ohun-èlò tàbí Àpẹẹrẹ Àwòrán, ó yẹ kí a ṣètò Ìlànà Àwòrán àìyípadà sí 'Kọ̀'."
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "Ààrìn Àkókò Poller gbọ́dọ̀ kéré sí Ààrìn Àkókò Cron"
 
 #: settings.php
@@ -18133,6 +18279,30 @@ msgstr[0] "Ṣe àdàkọ Ibùdó"
 msgid "Site not found."
 msgstr "A kò rí ibùdó náà."
 
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "A kò rí ibùdó náà."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "A Kò Rí Àwọn Òfin Igi Kankan"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Gíráàfù Àkójọpọ̀ kò sí"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Iye àwọn Gíráfù àti àwọn Gíráfù Àkójọpọ̀ tí ó ń lo Orísun Dátà náà."
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr "Orúkọ Ibi-ìṣẹ́"
@@ -18187,10 +18357,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Yan irú Àdàkọ tí o fẹ́ kó jáde láti inú Cacti."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "Àdàkọ Ẹ̀rọ Láti Kó Jáde"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "Yan Àdàkọ láti kó jáde sí XML."
 
@@ -18226,6 +18392,18 @@ msgstr "Fi Fáìlì Pamọ́ Sí Orí Ẹ̀rọ"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "Àwọn Àdàkọ Tó Wà [%s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "ÀṢÌṢE PÀTÀKÌ: Fáìlì '%s' kò sí."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "Kó Jáde"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18294,6 +18472,12 @@ msgstr "ÀṢÌṢE"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "Kò ṣeé ráyè wọ fódà ìgbà díẹ̀, iṣẹ́ ìkówọlé ti wà ní pípa"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "Ìfọwọ́sí fáìlì XML Àdàkọ \"%s\" kùnà"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20177,6 +20361,45 @@ msgstr "Irú Àpapọ̀"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Ọ̀nà Àbáwọlé Dátà tí a lò láti kó dátà jọ fún Àwọn Orísun Dátà tí ó sopọ̀ mọ́ Ìbéèrè Dátà yìí."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "Orúkọ olùmúlò ti wà ní lílò tẹ́lẹ̀."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "Àwọn Ohun Àdàkọ Àwọ̀ [ṣàtúnṣe Ohun Ìròyìn: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "Àwọn Ohun Àdàkọ Àwọ̀ [Ohun Ìròyìn tuntun: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "Kò sí Ojú-ewé Kankan tí a rí"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "Àdàkọ Ẹ̀rọ Láti Kó Jáde"
+
+#~ msgid "Color Name:"
+#~ msgstr "Orúkọ Àwọ̀:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "Àtúnṣe %d"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Àlàyé Àwòrán-ìṣirò, Sísúnmọ́ àti Àwọn Irinṣẹ́ Àtúnṣe-àṣìṣe"

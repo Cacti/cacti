@@ -173,12 +173,18 @@ if ($config['poller_id'] == 1 || read_config_option('storage_location')) {
 	}
 }
 
+/* rrdtool reports an error, and a denied graph its reason, as text instead of an image */
+if (is_string($output) && ($output == 'GRAPH ACCESS DENIED' || strpos($output, 'ERROR:') === 0)) {
+	$output_error = $output;
+	$output       = false;
+}
+
 if ($output !== false && $output != '') {
 	/* flush the headers now */
 	ob_end_clean();
 
 	header('Content-type: image/'. $gtype);
-	header('Cache-Control: max-age=15');
+	header('Cache-Control: private, max-age=15');
 
 	print $output;
 } else {
@@ -187,9 +193,13 @@ if ($output !== false && $output != '') {
 	/* get the error string */
 	$graph_data_array['get_error'] = true;
 	$null_param = array();
-	rrdtool_function_graph(get_request_var('local_graph_id'), $rra_id, $graph_data_array, '', $null_param, $_SESSION['sess_user_id']);
+	$returned   = rrdtool_function_graph(get_request_var('local_graph_id'), $rra_id, $graph_data_array, '', $null_param, $_SESSION['sess_user_id']);
 
 	$error = ob_get_contents();
+
+	if ($error == '') {
+		$error = (is_string($returned) ? $returned : ($output_error ?? ''));
+	}
 
 	if (read_config_option('stats_poller') == '') {
 		$error = __('The Cacti Poller has not run yet.');
@@ -204,7 +214,7 @@ if ($output !== false && $output != '') {
 	ob_end_clean();
 
 	header('Content-type: image/png');
-	header('Cache-Control: max-age=15');
+	header('Cache-Control: private, max-age=15');
 
 	if ($image !== false) {
 		print $image;

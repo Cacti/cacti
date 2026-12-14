@@ -770,7 +770,8 @@ function validate_store_request_vars($filters, $sess_prefix = '', $sort_columns 
 						$_REQUEST[$variable] = mb_convert_encoding(base64_decode($_REQUEST[$variable]), 'UTF-8');
 					}
 
-					$valid = validate_is_regex($_REQUEST[$variable]);
+					/* an RLIKE filter is told about the characters db_qstr_rlike() would drop */
+					$valid = empty($options['rlike']) ? validate_is_regex($_REQUEST[$variable]) : validate_is_rlike_regex($_REQUEST[$variable]);
 					if ($valid === true) {
 						$value = $_REQUEST[$variable];
 					} else {
@@ -825,6 +826,23 @@ function validate_store_request_vars($filters, $sess_prefix = '', $sort_columns 
 					}
 				} else {
 					set_request_var($variable, $value);
+				}
+			}
+
+			/* an empty integer filter, also one restored from the session, falls back to its
+			 * default, a page below the first one becomes the first one, and a row count
+			 * other than the default (-1) or a sentinel the page declares must be positive,
+			 * so none reaches arithmetic or a LIMIT clause */
+			if ($options['filter'] == FILTER_VALIDATE_INT && isset_request_var($variable)) {
+				$current = get_request_var($variable);
+
+				if ($current === '' && isset($options['default'])) {
+					set_request_var($variable, $options['default']);
+				} elseif ($variable == 'page' && (int) $current < 1) {
+					set_request_var($variable, 1);
+				} elseif ($variable == 'rows' && (int) $current < 1 && (int) $current != -1 && isset($options['default'])
+					&& !in_array((int) $current, array_map('intval', $options['sentinels'] ?? array()), true)) {
+					set_request_var($variable, $options['default']);
 				}
 			}
 
@@ -919,11 +937,14 @@ function cacti_build_sort_fragment($column, $direction) {
 		return '';
 	}
 
+	$direction = cacti_normalize_sort_direction($direction);
+
+	/* INET_ATON() is NULL for a DNS name, so names are sorted by the name itself */
 	if ($column === 'hostname' || $column === 'ip' || $column === 'ip_address') {
-		return 'INET_ATON(' . $column . ') ' . cacti_normalize_sort_direction($direction);
+		return 'INET_ATON(' . $column . ') ' . $direction . ', `' . $column . '` ' . $direction;
 	}
 
-	return '`' . implode('`.`', explode('.', $column)) . '` ' . cacti_normalize_sort_direction($direction);
+	return '`' . implode('`.`', explode('.', $column)) . '` ' . $direction;
 }
 
 /**
@@ -1509,7 +1530,9 @@ function validate_is_regex($regex) {
 
 	restore_error_handler();
 
-	if (@preg_match("'" . $regex . "'", '') !== false) {
+	/* a delimiter no search can contain, so a quote or slash is part of the pattern; compiling the
+	 * submitted pattern against an empty subject is how this validator checks it */
+	if (@preg_match("\x01" . $regex . "\x01", '') !== false) { // NOSONAR: validates the length-limited pattern, matches nothing
 		if (!defined('IN_CACTI_INSTALL')) {
 			set_error_handler('CactiErrorHandler');
 		}
@@ -1696,10 +1719,8 @@ function get_page_list($current_page, $pages_per_screen, $rows_per_page, $total_
 	$pages_per_screen += 2;
 	$url_page_select = "<ul class='pagination'>";
 
-	if (strpos($url, '?') !== false) {
-		$url .= '&';
-	} else {
-		$url .= '?';
+	if (!in_array(substr($url, -1), array('?', '&'), true)) {
+		$url .= (strpos($url, '?') !== false ? '&' : '?');
 	}
 
 	$url_ellipsis = '<li><span>...</span></li>';

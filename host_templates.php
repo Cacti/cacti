@@ -355,7 +355,7 @@ function template_item_remove_gt_confirm() {
 	<tr>
 		<td class='topBoxAlt'>
 			<p><?php print __('Click \'Continue\' to delete the following Graph Template will be disassociated from the Device Template.');?></p>
-			<p><?php print __('Graph Template Name: %s', html_escape($template['name']));?>'<br>
+			<p><?php print __('Graph Template Name: %s', html_escape($template['name']));?><br>
 		</td>
 	</tr>
 	<tr>
@@ -435,7 +435,7 @@ function template_item_remove_dq_confirm() {
 	<tr>
 		<td class='topBoxAlt'>
 			<p><?php print __('Click \'Continue\' to delete the following Data Queries will be disassociated from the Device Template.');?></p>
-			<p><?php print __('Data Query Name: %s', html_escape($query['name']));?>'<br>
+			<p><?php print __('Data Query Name: %s', html_escape($query['name']));?><br>
 		</td>
 	</tr>
 	<tr>
@@ -877,7 +877,7 @@ function template() {
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 		function applyFilter() {
 			strURL  = 'host_templates.php?header=false';
-			strURL += '&filter='+$('#filter').val();
+			strURL += '&filter='+encodeURIComponent($('#filter').val());
 			strURL += '&class='+$('#class').val();
 			strURL += '&rows='+$('#rows').val();
 			strURL += '&graph_template='+$('#graph_template').val();
@@ -1014,7 +1014,7 @@ function template() {
 		)
 	);
 
-	$nav = html_nav_bar('host_templates.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Device Templates'), 'page', 'main');
+	$nav = html_nav_bar('host_templates.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Device Templates'), 'page', 'main');
 
 	form_start('host_templates.php', 'chk');
 

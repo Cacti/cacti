@@ -99,9 +99,11 @@
 	text-align: center;
 	border-radius: 3px;
 }
+/* main.css paints every .ui-state-default white !important, so the hover
+   and selected day backgrounds must override it to stay visible. */
 .ui-datepicker td a.ui-state-hover,
 .ui-datepicker td a.ui-state-focus {
-	background: #dde3ec;
+	background: #dde3ec !important;
 	border: 1px solid transparent;
 	color: #203348;
 }
@@ -113,7 +115,7 @@
 }
 .ui-datepicker td a.ui-state-active,
 .ui-datepicker td.ui-datepicker-current-day a.ui-state-active {
-	background: #4f6b8f;
+	background: #4f6b8f !important;
 	border: 1px solid #4f6b8f;
 	color: #ffffff;
 }

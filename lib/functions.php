@@ -75,7 +75,42 @@ function filter_value($value, $filter, $href = '') {
 	}
 
 	if ($href != '') {
-		$value = '<a class="linkEditMain" href="' . htmlspecialchars($href, ENT_QUOTES, $charset, false) . '">' . $value  . '</a>';
+		/* Only permit http/https or scheme-relative/relative hrefs; drop any
+		 * other link target. Decode character references the way a browser
+		 * does, numeric ones explicitly so control code points are included,
+		 * then remove control characters and spaces before testing. Anything
+		 * that is not http/https and still has a ':' or '&' before its first
+		 * '/', '?' or '#' is refused. */
+		$scheme_test = $href;
+
+		for ($decode = 0; $decode < 3; $decode++) {
+			$decoded = preg_replace_callback('/&#(?:[xX]([0-9A-Fa-f]+)|([0-9]+));?/', function ($ref) {
+				$code = ($ref[1] !== '') ? hexdec($ref[1]) : (int) $ref[2];
+
+				/* a non-ASCII character can only make the scheme invalid, so
+				 * stand in a character that is neither stripped nor a delimiter */
+				return ($code < 0x80) ? chr($code) : '%';
+			}, $scheme_test);
+
+			$decoded = html_entity_decode($decoded, ENT_QUOTES | ENT_HTML5);
+
+			if ($decoded === $scheme_test) {
+				break;
+			}
+
+			$scheme_test = $decoded;
+		}
+
+		$scheme_test = preg_replace('/[\x00-\x20\x7F]+/', '', $scheme_test);
+		$lead        = substr($scheme_test, 0, strcspn($scheme_test, '/?#'));
+
+		if (!preg_match('#^https?://#i', $scheme_test) && (strpos($lead, ':') !== false || strpos($lead, '&') !== false)) {
+			$href = '';
+		}
+	}
+
+	if ($href != '') {
+		$value = '<a class="linkEditMain" href="' . htmlspecialchars($href, ENT_QUOTES, $charset) . '">' . $value  . '</a>';
 	}
 
 	return $value;
@@ -343,7 +378,8 @@ function read_default_user_setting($config_name) {
  * Settings, that is when 'Allow this User to Keep Custom Graph Settings' is unchecked on
  * the User and 'Allow Users of this Group to keep custom User Settings' is unchecked on
  * every enabled User Group they belong to. Disabled User Groups are ignored. When more
- * than one User Group sets the value, the User Group with the lowest id applies.
+ * than one User Group sets the value, the User Group with the lowest id whose value is
+ * valid applies.
  *
  * @param string $config_name The name of the User Setting.
  * @param int    $user_id     The User to resolve the value for.
@@ -354,6 +390,11 @@ function read_user_group_setting($config_name, $user_id) {
 	static $custom_settings = array();
 
 	$user_id = (int) $user_id;
+
+	// every User may save their own horizontal scroll choice (auth_profile.php), so no group value applies
+	if ($config_name === 'enable_hscroll') {
+		return false;
+	}
 
 	if ($user_id <= 0 || !db_table_exists('settings_user_group')) {
 		return false;
@@ -376,7 +417,7 @@ function read_user_group_setting($config_name, $user_id) {
 		return false;
 	}
 
-	$value = db_fetch_row_prepared("SELECT sug.value
+	$values = db_fetch_assoc_prepared("SELECT sug.value
 		FROM settings_user_group AS sug
 		INNER JOIN user_auth_group AS uag
 		ON uag.id = sug.group_id
@@ -385,11 +426,10 @@ function read_user_group_setting($config_name, $user_id) {
 		WHERE uagm.user_id = ?
 		AND uag.enabled = 'on'
 		AND sug.name = ?
-		ORDER BY uag.id
-		LIMIT 1",
+		ORDER BY uag.id",
 		array($user_id, $config_name));
 
-	if (!is_array($value) || !isset($value['value'])) {
+	if (!cacti_sizeof($values)) {
 		return false;
 	}
 
@@ -399,13 +439,23 @@ function read_user_group_setting($config_name, $user_id) {
 
 	$field = cacti_user_setting_field($config_name);
 
-	// a group value must pass the checks a user's own value passes before it applies
-	if ($field !== null) {
-		return cacti_validate_user_setting_value($config_name, $value['value'], $field);
+	// a group value must pass the checks a user's own value passes, so an invalid one gives way to the next group
+	foreach ($values as $value) {
+		if ($field !== null) {
+			$valid = cacti_validate_user_setting_value($config_name, $value['value'], $field);
+		} elseif ($config_name === 'user_language' && !isset($GLOBALS['settings_user'])) {
+			// the language is read before the settings are defined, so check it against the known locales instead
+			$valid = isset($GLOBALS['lang2locale'][$value['value']]) ? $value['value'] : false;
+		} else {
+			return false;
+		}
+
+		if ($valid !== false) {
+			return $valid;
+		}
 	}
 
-	// the language is read before the settings are defined, so check it against the known locales instead
-	return ($config_name === 'user_language' && !isset($GLOBALS['settings_user']) && isset($GLOBALS['lang2locale'][$value['value']])) ? $value['value'] : false;
+	return false;
 }
 
 /**
@@ -1333,10 +1383,11 @@ function raise_message_html($message_id, $message = '', $message_level = MESSAGE
 function raise_message_javascript($title, $header, $message) {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-	var mixedReasonTitle = DOMPurify.sanitize(<?php print json_encode($title, JSON_THROW_ON_ERROR);?>);
-	var mixedOnPage      = DOMPurify.sanitize(<?php print json_encode($header, JSON_THROW_ON_ERROR);?>);
+	<?php $json_script_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR; ?>
+	var mixedReasonTitle = DOMPurify.sanitize(<?php print json_encode($title, $json_script_flags);?>);
+	var mixedOnPage      = DOMPurify.sanitize(<?php print json_encode($header, $json_script_flags);?>);
 	sessionMessage   = {
-		message: DOMPurify.sanitize(<?php print json_encode($message, JSON_THROW_ON_ERROR);?>),
+		message: DOMPurify.sanitize(<?php print json_encode($message, $json_script_flags);?>),
 		level: MESSAGE_LEVEL_MIXED
 	};
 
@@ -1715,10 +1766,11 @@ function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
  * @param mixed &$page_nr (int) the page we want to show rows for.
  * @param mixed &$total_rows (int) the total number of rows in the logfile.
  * @param mixed $matches (bool) match or does not match the filter.
+ * @param string $exclude A Log Viewer Exclusion Regex; matching lines are left out and not counted.
  *
  * @return array Array.
  */
-function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '', &$page_nr = 1, &$total_rows = 0, $matches = true) {
+function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '', &$page_nr = 1, &$total_rows = 0, $matches = true, $exclude = '') {
 	if (!file_exists($file_name)) {
 		touch($file_name);
 		return array();
@@ -1738,10 +1790,15 @@ function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '
 
 	$fp = fopen($file_name, 'r');
 
+	$page_nr         = max(1, (int) $page_nr);
+	$number_of_lines = max(1, (int) $number_of_lines);
+	$exclude         = $exclude != '' ? clog_exclude_pattern($exclude) : false;
+
 	/* Count all lines in the logfile */
 	$total_rows = 0;
 	while (($line = fgets($fp)) !== false) {
-		if (determine_display_log_entry($message_type, $line, $filter, $matches, $host_descriptions)) {
+		if (determine_display_log_entry($message_type, $line, $filter, $matches, $host_descriptions) &&
+			($exclude === false || !preg_match($exclude, $line))) {
 			++$total_rows;
 		}
 	}
@@ -1770,7 +1827,7 @@ function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '
 	while (($line = fgets($fp)) !== false) {
 		$display = determine_display_log_entry($message_type, $line, $filter, $matches, $host_descriptions);
 
-		if ($display === false) {
+		if ($display === false || ($exclude !== false && preg_match($exclude, $line))) {
 			continue;
 		}
 		if ($i < $start) {
@@ -1957,6 +2014,72 @@ function clog_search_matches($filter, $line, $include) {
 }
 
 /**
+ * Compiles the Log Viewer Exclusion Regex.  A value that is already a complete
+ * pattern with its own delimiters, such as '/AUTH/i' or '(Admin|Login)', is used
+ * as it is, any other value is the body of the pattern.  Also used as the filter
+ * of the setting.
+ *
+ * @param string $regex The Exclusion Regex.
+ *
+ * @return string|false The pattern to pass to preg_match(), or false when it is not valid.
+ */
+function clog_exclude_pattern($regex) {
+	$regex = (string) $regex;
+
+	foreach (array($regex, "\x01" . $regex . "\x01") as $pattern) {
+		if ($regex !== '' && @preg_match($pattern, '') !== false) {
+			return $pattern;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Combines a Device's own availability result with its Stream data, as its
+ * Stream Availability asks.  With And, a Device whose own check passes is
+ * down while its Stream data is silent; with Or, a Device whose own check
+ * fails is up while its Stream data arrives.  A Stream state that is not
+ * known yet changes nothing, and Stream Devices, whose status comes from
+ * their Stream data alone, are left as they are.  Only the recorded status
+ * changes: cmd.php and spine still collect from a Device whose own check
+ * passes and skip one whose own check fails, so an And Device whose Stream
+ * data stopped keeps its SNMP and script data sources.
+ *
+ * The Stream plugin refreshes stream_state_time with the state every polling
+ * cycle.  A state older than $max_age, as when the plugin is disabled or its
+ * poller stops, is not known either, so it cannot keep a Device down or up.
+ *
+ * @param int   $status  HOST_UP or HOST_DOWN, from the Device's own check.
+ * @param array $host    The Device, with availability_method,
+ *                       stream_availability, stream_state and stream_state_time.
+ * @param int   $now     The current time.
+ * @param int   $max_age How old, in seconds, a Stream state may be.
+ *
+ * @return array The status; the error to record when the Stream data made the
+ *               Device down, otherwise ''; and whether the Stream data made it up.
+ */
+function host_stream_availability($status, $host, $now, $max_age) {
+	$mode  = isset($host['stream_availability']) ? (int) $host['stream_availability'] : STREAM_AVAIL_NONE;
+	$state = isset($host['stream_state']) ? (int) $host['stream_state'] : STREAM_STATE_UNKNOWN;
+	$time  = isset($host['stream_state_time']) ? (int) $host['stream_state_time'] : 0;
+
+	if (!isset($host['availability_method']) || $host['availability_method'] == AVAIL_STREAM || $time <= 0 || $now - $time > $max_age) {
+		return array($status, '', false);
+	}
+
+	if ($mode == STREAM_AVAIL_AND && $status == HOST_UP && $state == STREAM_STATE_SILENT) {
+		return array(HOST_DOWN, __('No Stream data has arrived within the Stream timeout'), false);
+	}
+
+	if ($mode == STREAM_AVAIL_OR && $status == HOST_DOWN && $state == STREAM_STATE_RECEIVING) {
+		return array(HOST_UP, '', true);
+	}
+
+	return array($status, '', false);
+}
+
+/**
  * Updates the host table with information about its status. It will also output to the
  * appropriate log file when an event occurs. Used as part of Cacti's lib functionality.
  *
@@ -1966,7 +2089,7 @@ function clog_search_matches($filter, $line, $include) {
  * @param int $ping_availability The availability of the ping.
  * @param bool $print_data_to_stdout Whether to print the data to the standard output.
  *
- * @return void No value is returned.
+ * @return int HOST_UP or HOST_DOWN, the Device's own result combined with its Stream data.
  */
 function update_host_status($status, $host_id, &$ping, $ping_availability, $print_data_to_stdout) {
 	$issue_log_message   = false;
@@ -1974,6 +2097,11 @@ function update_host_status($status, $host_id, &$ping, $ping_availability, $prin
 	$ping_recovery_count = read_config_option('ping_recovery_count');
 
 	$host = db_fetch_row_prepared('SELECT * FROM host WHERE id = ?', array($host_id));
+
+	/* a Stream state the Stream plugin has not refreshed for two polling cycles is not known */
+	$poller_interval = (int) read_config_option('poller_interval');
+
+	list($status, $stream_error, $stream_up) = host_stream_availability($status, $host, time(), 2 * ($poller_interval > 0 ? $poller_interval : 300));
 
 	/* initialize fail and recovery dates correctly */
 	if ($host['status_fail_date'] == '') {
@@ -2016,6 +2144,10 @@ function update_host_status($status, $host_id, &$ping, $ping_availability, $prin
 			}
 		} else {
 			$host['status_last_error'] = $ping->ping_response;
+		}
+
+		if ($stream_error != '') {
+			$host['status_last_error'] = $stream_error;
 		}
 
 		/* determine if to send an alert and update remainder of statistics */
@@ -2086,7 +2218,8 @@ function update_host_status($status, $host_id, &$ping, $ping_availability, $prin
 		}
 
 		/* update times as required */
-		if (is_numeric($ping_time)) {
+		// an Up the Stream data made has no response time of its own
+		if (is_numeric($ping_time) && !$stream_up) {
 			$host['cur_time'] = $ping_time;
 
 			/* maximum time */
@@ -2099,9 +2232,13 @@ function update_host_status($status, $host_id, &$ping, $ping_availability, $prin
 				$host['min_time'] = $ping_time;
 			}
 
-			/* average time */
-			$host['avg_time'] = (($host['total_polls'] - 1 - $host['failed_polls'])
-				* $host['avg_time'] + $ping_time) / ($host['total_polls'] - $host['failed_polls']);
+			/* average time; an Or Device's Stream-only Ups count as polls without a response time, so its first measured one seeds the average */
+			if (isset($host['stream_availability']) && $host['stream_availability'] == STREAM_AVAIL_OR && $host['avg_time'] == 0) {
+				$host['avg_time'] = $ping_time;
+			} else {
+				$host['avg_time'] = (($host['total_polls'] - 1 - $host['failed_polls'])
+					* $host['avg_time'] + $ping_time) / ($host['total_polls'] - $host['failed_polls']);
+			}
 		}
 
 		/* the host was down, now it's recovering */
@@ -2199,6 +2336,8 @@ function update_host_status($status, $host_id, &$ping, $ping_availability, $prin
 		)
 
 	);
+
+	return $status;
 }
 
 /**
@@ -2901,7 +3040,10 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 						$output = shell_exec($script_path);
 
 						if (!is_numeric($output)) {
-							if (prepare_validate_result($output) === false) {
+							/* as for scripts above, no output or a U output means the graph would never have data */
+							if ($output === null || trim((string) $output) == 'U') {
+								return false;
+							} elseif (prepare_validate_result($output) === false) {
 								return false;
 							}
 						}
@@ -3691,7 +3833,7 @@ function cacti_rrdtool_valid_bound($value) {
  * @return bool True when valid for RRDtool DS syntax.
  */
 function cacti_rrdtool_valid_ds_name($name) {
-	return is_string($name) && preg_match('/^[a-zA-Z0-9_-]{1,19}$/', $name) === 1;
+	return is_string($name) && preg_match('/^[a-zA-Z0-9_-]{1,19}\z/', $name) === 1;
 }
 
 /**
@@ -4781,7 +4923,7 @@ function draw_navigation_text($type = 'url') {
 		$url = (isset($current_array['url']) ? $current_array['url']:'');
 
 		if (isset($current_array['title'])) {
-			$current_nav  .= "<li><a id='nav_$i' href='$url'>" . html_escape(resolve_navigation_variables($current_array['title'])) . '</a></li>';
+			$current_nav  .= "<li><a id='nav_$i' href='" . html_escape($url) . "'>" . html_escape(resolve_navigation_variables($current_array['title'])) . '</a></li>';
 		}
 	}
 
@@ -6565,6 +6707,44 @@ function parse_email_details($emails, $max_records = 0, $details = array()) {
 }
 
 /**
+ * Returns the filter keys settings.php checks a setting's value with before it saves it,
+ * for example settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)).
+ *
+ * @param int $filter The filter_var() filter.
+ * @param mixed $options The filter options, or the callback of FILTER_CALLBACK.
+ *
+ * @return array The 'filter' and 'options' keys of the setting.
+ */
+function settings_filter($filter, $options = array()) {
+	return array('filter' => $filter, 'options' => array('options' => $options));
+}
+
+/**
+ * Checks a comma separated list of Email addresses the way the mailer reads it:
+ * each entry is an address, an address written as 'Name <address>', or a bare
+ * local mailbox name for Sendmail.  Used as the filter of the Email settings.
+ *
+ * @param string $value The list to check.
+ *
+ * @return string|false The list when every entry is valid, otherwise false.
+ */
+function validate_email_list($value) {
+	foreach (explode(',', (string) $value) as $email) {
+		$email = trim($email);
+
+		if (preg_match('/<([^<>]*)>$/', $email, $match)) {
+			$email = trim($match[1]);
+		}
+
+		if (filter_var($email, FILTER_VALIDATE_EMAIL) === false && !preg_match('/^[A-Za-z0-9._-]+$/', $email)) {
+			return false;
+		}
+	}
+
+	return $value;
+}
+
+/**
  * Handles the split emaildetail. Used as part of Cacti's lib functionality.
  *
  * @param mixed $email The email.
@@ -8135,22 +8315,37 @@ if (isset($config['cacti_server_os']) && $config['cacti_server_os'] == 'win32' &
  * @return bool True on success, false otherwise.
  */
 function is_ipaddress($ip_address = '') {
+	if (!is_string($ip_address) || $ip_address === '') {
+		return false;
+	}
+
 	/* Strip IPv6 Scope ID (Zone Index) for validation, as
-	   filter_var rejects valid link-local addresses like fe80::1%eth0 */
+	   filter_var rejects valid link-local addresses like fe80::1%eth0.
+	   The zone is an interface name or number on an IPv6 address, the
+	   same rule as Net_Ping::is_ipaddress(). */
 	$clean_ip = $ip_address;
+	$has_zone = false;
 	if (strpos($clean_ip, '%') !== false) {
 		$parts = explode('%', $clean_ip, 2);
 		$clean_ip = $parts[0];
+		if (preg_match('/^[A-Za-z0-9_.-]{1,64}$/D', $parts[1]) !== 1) {
+			return false;
+		}
+		$has_zone = true;
 	}
 
 	/* check for ipv4/v6 */
 	if (function_exists('filter_var')) {
-		if (filter_var($clean_ip, FILTER_VALIDATE_IP) !== false) {
+		$flags = $has_zone ? FILTER_FLAG_IPV6 : 0;
+		if (filter_var($clean_ip, FILTER_VALIDATE_IP, $flags) !== false) {
 			return true;
 		} else {
 			return false;
 		}
 	} elseif (@inet_pton($clean_ip) !== false) {
+		if ($has_zone && strpos($clean_ip, ':') === false) {
+			return false;
+		}
 		return true;
 	} else {
 		return false;
@@ -8170,17 +8365,21 @@ function date_time_format() {
 		GDC_DOT    => '.'
 	);
 
-	/* setup date format */
+	/* setup date format, using the setting defaults when nothing has been saved yet */
 	$date_fmt        = read_config_option('default_date_format');
 	$dateCharSetting = read_config_option('default_datechar');
 
-	if ($dateCharSetting === null || !isset($datechar[$dateCharSetting])) {
-		$dateCharSetting = GDC_SLASH;
+	if ($date_fmt === null || $date_fmt === '') {
+		$date_fmt = GD_Y_MO_D;
+	}
+
+	if ($dateCharSetting === null || $dateCharSetting === '' || !isset($datechar[$dateCharSetting])) {
+		$dateCharSetting = GDC_HYPHEN;
 	}
 
 	$datecharacter = $datechar[$dateCharSetting];
 
-	switch ($date_fmt) {
+	switch ((int) $date_fmt) {
 		case GD_MO_D_Y:
 			return 'm' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
 		case GD_MN_D_Y:
@@ -9681,6 +9880,140 @@ function cacti_session_close() {
 }
 
 /**
+ * Tests an address against the trusted proxy list. Entries may be a plain IPv4 or IPv6 address
+ * or a CIDR range such as 10.0.0.0/8. Addresses are compared in binary form, so equivalent IPv6
+ * spellings match, while an IPv4-mapped IPv6 address never matches a bare IPv4 entry. A
+ * malformed entry matches nothing. Used as part of Cacti's lib functionality.
+ *
+ * @param mixed $address The address to test, normally REMOTE_ADDR.
+ * @param mixed $trusted The configured $trusted_proxies entries.
+ *
+ * @return bool True when the address matches a trusted entry.
+ */
+function cacti_https_proxy_trusted($address, $trusted) {
+	if (!is_string($address) || $address === '' || !is_array($trusted)) {
+		return false;
+	}
+
+	$address_bin = @inet_pton($address);
+
+	foreach ($trusted as $entry) {
+		if (!is_string($entry)) {
+			continue;
+		}
+
+		$entry = trim($entry);
+
+		if ($entry === '') {
+			continue;
+		}
+
+		$slash  = strpos($entry, '/');
+		$prefix = null;
+
+		if ($slash !== false) {
+			$bits = substr($entry, $slash + 1);
+
+			if (!preg_match('/^[0-9]{1,3}$/', $bits)) {
+				continue;
+			}
+
+			$prefix = (int) $bits;
+			$entry  = substr($entry, 0, $slash);
+		}
+
+		$entry_bin = @inet_pton($entry);
+
+		if ($address_bin === false || $entry_bin === false) {
+			continue;
+		}
+
+		/* 4 bytes for IPv4, 16 for IPv6: never match across families */
+		if (strlen($address_bin) !== strlen($entry_bin)) {
+			continue;
+		}
+
+		$width = strlen($address_bin) * 8;
+
+		if ($prefix === null) {
+			$prefix = $width;
+		} elseif ($prefix > $width) {
+			continue;
+		}
+
+		$bytes = intdiv($prefix, 8);
+		$rest  = $prefix % 8;
+
+		if (substr($address_bin, 0, $bytes) !== substr($entry_bin, 0, $bytes)) {
+			continue;
+		}
+
+		if ($rest > 0) {
+			$mask = (0xff << (8 - $rest)) & 0xff;
+
+			if ((ord($address_bin[$bytes]) & $mask) !== (ord($entry_bin[$bytes]) & $mask)) {
+				continue;
+			}
+		}
+
+		return true;
+	}
+
+	return false;
+}
+
+/**
+ * Determines whether the browser reached Cacti over HTTPS. Direct TLS is read from
+ * $_SERVER['HTTPS'], where an unset, empty, 'off' or '0' value means plain HTTP. TLS that ends at
+ * a reverse proxy counts only when $proxy_headers is enabled. When $trusted_proxies lists any
+ * address, the request must also come from one of them; from anyone else X-Forwarded-Proto and
+ * X-Forwarded-Ssl are client input. An empty $trusted_proxies keeps the earlier behaviour of
+ * honouring the forwarded headers whenever $proxy_headers is enabled. With several hops, the proto
+ * added by the nearest proxy (the rightmost value) decides. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @return bool True when the connection is HTTPS.
+ */
+function cacti_is_https() {
+	global $config;
+
+	if (isset($_SERVER['HTTPS'])) {
+		$https = strtolower(trim((string) $_SERVER['HTTPS']));
+
+		if ($https !== '' && $https !== 'off' && $https !== '0') {
+			return true;
+		}
+	}
+
+	if (empty($config['proxy_headers'])) {
+		return false;
+	}
+
+	$trusted = (isset($config['trusted_proxies']) && is_array($config['trusted_proxies'])) ? $config['trusted_proxies'] : array();
+
+	if (cacti_sizeof($trusted)) {
+		$remote = isset($_SERVER['REMOTE_ADDR']) ? trim((string) $_SERVER['REMOTE_ADDR']) : '';
+
+		if (!cacti_https_proxy_trusted($remote, $trusted)) {
+			return false;
+		}
+	}
+
+	/* An explicit proto decides; X-Forwarded-Ssl is the fallback for
+	 * proxies that send only that header. */
+	$proto = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? explode(',', (string) $_SERVER['HTTP_X_FORWARDED_PROTO']) : array('');
+	$proto = strtolower(trim(end($proto)));
+
+	if ($proto !== '') {
+		return ($proto === 'https');
+	}
+
+	$ssl = isset($_SERVER['HTTP_X_FORWARDED_SSL']) ? strtolower(trim((string) $_SERVER['HTTP_X_FORWARDED_SSL'])) : '';
+
+	return ($ssl === 'on');
+}
+
+/**
  * Destroys the login current session. Used as part of Cacti's lib functionality.
  *
  * @return void Null.
@@ -9707,11 +10040,7 @@ function cacti_cookie_set($session, $val) {
 		$domain = '';
 	}
 
-	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
-		$secure = true;
-	} else {
-		$secure = false;
-	}
+	$secure = cacti_is_https();
 
 	if (version_compare(PHP_VERSION, '7.3', '>=')) {
 		$options = array(
@@ -9744,11 +10073,7 @@ function cacti_cookie_logout() {
 		$domain = '';
 	}
 
-	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
-		$secure = true;
-	} else {
-		$secure = false;
-	}
+	$secure = cacti_is_https();
 
 	if (version_compare(PHP_VERSION, '7.3', '>=')) {
 		$options = array(
@@ -9788,11 +10113,7 @@ function cacti_cookie_session_set($user, $realm, $nssecret) {
 		$domain = '';
 	}
 
-	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
-		$secure = true;
-	} else {
-		$secure = false;
-	}
+	$secure = cacti_is_https();
 
 	$_SESSION['cacti_remembers'] = true;
 
@@ -9826,11 +10147,7 @@ function cacti_cookie_session_logout() {
 		$domain = '';
 	}
 
-	if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
-		$secure = true;
-	} else {
-		$secure = false;
-	}
+	$secure = cacti_is_https();
 
 	if (version_compare(PHP_VERSION, '7.3', '>=')) {
 		$options = array(

@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 15
     services:
       mysql:
-        image: mariadb:10.6
+        image: mariadb:10.6@sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98
         env:
           MYSQL_DATABASE: cacti_boost_contract
           MYSQL_USER: cactiuser
@@ -53,9 +53,11 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install PHP 8.2
-      uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122 # main (PHP 8.6 stable; after 2.40.0)
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
       with:
         php-version: '8.2'
         extensions: pdo_mysql
@@ -113,9 +115,11 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install PHP 8.2
-      uses: shivammathur/setup-php@e8d43d139fbfbe401c32ef3a3a32e14075f20122 # main (PHP 8.6 stable; after 2.40.0)
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
       with:
         php-version: '8.2'
         coverage: none
@@ -136,6 +140,10 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit-permission-display.xml --colors=never
 
+    - name: Run change password return contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Security/Auth/ChangePasswordReturnTest.php --colors=never
+
     - name: Run spike-removal regression tests
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/Ui/Spikekill/ --colors=never
@@ -148,6 +156,10 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/DataCollection/Snmp/SnmpWalkEmptyOidTest.php Unit/DataCollection/Snmp/SnmpFormatAgentTest.php --colors=never
 
+    - name: Run name reapplication selector and link target contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Cli/ReapplyDataSourceNamesWhereTest.php Unit/Core/Cli/RemoveGraphsArgumentGuardTest.php Unit/Security/Xss/FilterValueHrefTest.php --colors=never
+
     - name: Run network actions, locked sign-in, report redirect, device delete and export regressions
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Regression/ --colors=never
@@ -156,6 +168,10 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/CsvSecurityHardeningTest.php Unit/CsvExportContractTest.php Unit/ChangeDeviceCsvParserTest.php integration/CsvRoundTripApplicationTest.php mutation/CsvExportContractMutationTest.php mutation/CsvSecurityHardeningMutationTest.php --colors=never
 
+    - name: Run HTTPS detection contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/CactiIsHttpsTest.php --colors=never
+
   javascript-contracts:
     name: JavaScript contracts
     runs-on: ubuntu-22.04
@@ -163,9 +179,11 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install Node.js
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
         node-version: '22'
 
@@ -191,7 +209,7 @@ jobs:
         
     services:
       mysql:
-        image: mariadb:10.6
+        image: mariadb:10.6@sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98
         env:
           MYSQL_DATABASE: cacti
           MYSQL_HOST: 127.0.0.1
@@ -206,6 +224,8 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install PHP ${{ matrix.php }}
       uses: ./.github/actions/setup-php-composer
@@ -320,6 +340,7 @@ jobs:
         # added the PPA itself, so drop it to keep apt off Launchpad.
         sudo grep -rlZ 'launchpadcontent.net/ondrej/php\|ppa.launchpad.net/ondrej/php' /etc/apt/sources.list.d | xargs -0r sudo rm -f
         curl --proto '=https' --tlsv1.2 -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
+        echo "7511384559c9ddf1d5ce5f60be429ae9d4e7d01d9480d6f1b7a30c0810cf8b60  /tmp/debsuryorg-archive-keyring.deb" | sha256sum -c -
         sudo dpkg -i /tmp/debsuryorg-archive-keyring.deb
         echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" \
           | sudo tee /etc/apt/sources.list.d/php.list >/dev/null
@@ -422,6 +443,18 @@ jobs:
         cd ${{ github.workspace }}
         sudo php cli/install_cacti.php --accept-eula --install --force
 
+    - name: Check security headers and cookie flags over HTTP
+      run: |
+        set -euo pipefail
+        # include/global.php exits 0 when it cannot reach the database,
+        # so require the summary line as well as a zero exit.
+        # The CLI install above ran as root; the fixture runs as the runner
+        # user and needs to write the Cacti log.
+        sudo touch log/cacti.log
+        sudo chmod a+rw log/cacti.log
+        bash tests/tools/check_security_headers.sh | tee "$RUNNER_TEMP/security-headers.log"
+        grep -qx 'ALL PASS' "$RUNNER_TEMP/security-headers.log"
+
     - name: Audit the Installation Schema
       run: |
         cd ${{ github.workspace }}
@@ -433,6 +466,14 @@ jobs:
         plugins='--plugin=thold --plugin=intropage --plugin=mactrack --plugin=audit --plugin=flowview --plugin=syslog'
         plugins="$plugins --plugin=monitor"
         sudo php cli/plugin_manage.php $plugins --install --enable --allperms
+
+    - name: Check output escaping against the installed schema
+      run: |
+        set -euo pipefail
+        # include/global.php exits 0 when it cannot reach the database,
+        # so require the summary line as well as a zero exit.
+        sudo php tests/integration/HardeningOutputEscapingIntegrationTest.php | tee "$RUNNER_TEMP/output-escaping.log"
+        grep -qx 'ALL PASS' "$RUNNER_TEMP/output-escaping.log"
 
     - name: Add Device for Moc Test, Check CLI scripts for Errors
       run: |

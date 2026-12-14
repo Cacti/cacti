@@ -161,10 +161,18 @@ function table_structural_repair() {
 				$status = db_execute("REPAIR TABLE $table QUICK" . $form);
 				printf(($status == 0 ? ' Failed' : ' Successful') . PHP_EOL);
 
-				if ($dynamic && stripos($table['CREATE_OPTIONS'], 'dynamic') === false && $table['ENGINE'] != 'MEMORY') {
-					printf("Changing table row format to Dynamic '%s'", $table);
-					$status = db_execute("ALTER TABLE $table ROW_FORMAT=DYNAMIC");
-					print ($status == 0 ? ' Failed' : ' Successful') . PHP_EOL;
+				if ($dynamic) {
+					$table_info = db_fetch_row_prepared('SELECT ENGINE, ROW_FORMAT, CREATE_OPTIONS
+						FROM information_schema.TABLES
+						WHERE TABLE_SCHEMA = SCHEMA()
+						AND TABLE_NAME = ?',
+						array($table));
+
+					if (cacti_sizeof($table_info) && stripos($table_info['ROW_FORMAT'] . ' ' . $table_info['CREATE_OPTIONS'], 'dynamic') === false && $table_info['ENGINE'] != 'MEMORY') {
+						printf("Changing table row format to Dynamic '%s'", $table);
+						$status = db_execute("ALTER TABLE $table ROW_FORMAT=DYNAMIC");
+						print ($status == 0 ? ' Failed' : ' Successful') . PHP_EOL;
+					}
 				}
 			}
 		}
@@ -1260,9 +1268,11 @@ function display_version() {
 function display_help () {
 	display_version();
 
-	print PHP_EOL . 'usage: repair_database.php [--dynamic] [--debug] [--force] [--form]' . PHP_EOL . PHP_EOL;
+	print PHP_EOL . 'usage: repair_database.php [--tables] [--dynamic] [--local] [--debug] [--force] [--form]' . PHP_EOL . PHP_EOL;
 	print 'A utility designed to repair the Cacti database if damaged, and optionally repair any' . PHP_EOL;
 	print 'corruption found in the Cacti databases various Templates.' . PHP_EOL . PHP_EOL;
+	print 'NOTE: Even without --force, this utility updates and deletes invalid records, so make' . PHP_EOL;
+	print 'a Cacti backup first.' . PHP_EOL . PHP_EOL;
 	print 'Optional:' . PHP_EOL;
 	print '    --dynamic - Convert a table to Dynamic row format if available' . PHP_EOL;
 	print '    --form    - Force rebuilding the indexes from the database creation syntax.' . PHP_EOL;

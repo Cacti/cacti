@@ -221,8 +221,14 @@ msgstr "집계 이름 :"
 msgid "New Aggregate"
 msgstr "새 집계"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "선택한 그래프를 아래의 보고서에 추가하려면 '계속'을 클릭하십시오."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "선택한 그래프를 아래의 보고서에 추가하려면 '계속'을 클릭하십시오."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2542,7 +2548,7 @@ msgstr[0] "색상 템플릿 동기화"
 msgid "Color Template Items [new]"
 msgstr "색상 템플릿 항목 [신규]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "색상 템플릿 항목 [편집 : %s]"
@@ -2595,8 +2601,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "'계속'을 클릭하여 다음 색상 템플리트 색을 삭제하십시오."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "색상명:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "색상 템플릿"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -2607,14 +2615,10 @@ msgid "Remove Color Item"
 msgstr "색상 항목 제거"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "색상 템플릿 항목 [보고서 항목 편집 : %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "색상 템플릿 항목 [새 보고서 항목 : %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "색상 템플릿 항목 [신규]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2954,6 +2958,22 @@ msgstr ""
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "검색어 \" %1$s\"이 (가) 유효하지 않습니다. 오류는 %2$s입니다"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "이 데이터 입력 메소드의 이름."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3140,6 +3160,10 @@ msgid "No Data Input Methods Found"
 msgstr "데이터 입력 방법을 찾을 수 없음"
 
 #: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "다음 데이터 쿼리를 삭제하려면 '계속'을 클릭하십시오."
@@ -3324,6 +3348,10 @@ msgid "No Data Queries Found"
 msgstr "데이터 쿼리 없음"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "이 페이지에서 하트비트를 변경해도 기존 데이터 소스의 하트비트는 변경되지 않습니다. RRDtool의 '조정' 기능을 사용하여 기존 RRD 파일 하트비트를 변경하거나 CLI 유틸리티 update_heartbeat.php를 실행하여 수정하십시오.<br>"
 
@@ -3376,6 +3404,12 @@ msgstr "(일부 요소 읽기 전용)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [편집 : %s %s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[새로운]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3844,6 +3878,11 @@ msgstr "집계 없음"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "프로필 변경"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -4528,7 +4567,7 @@ msgstr "다운로드"
 msgid "Change Graph Template"
 msgstr "그래프 템플릿 변경"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "집계 그래프 만들기"
 
@@ -5686,6 +5725,12 @@ msgstr "그래프를 찾을 수 없습니다. 데이터베이스가 삭제되었
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "SNMPv3 인증 암호문구는 8자 이상이어야 합니다."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "SNMPv3 인증 암호문구는 8자 이상이어야 합니다."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "일부 그래프가 업데이트되지 않았습니다. 데이터 쿼리 기반 그래프에 대해 장치를 변경할 수 없습니다."
@@ -6377,6 +6422,18 @@ msgstr "데이터 수집"
 
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
+msgstr "데이터 수집기"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "색상 [편집 : %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
 msgstr "데이터 수집기"
 
 #: include/global_arrays.php
@@ -7725,9 +7782,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "첫 번째 Re-Index에서 자동 감지/설정"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d 반복"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "반복 %d 회"
 
 #: include/global_form.php
 #, php-format
@@ -10012,7 +10070,9 @@ msgid "Exclusion Regex"
 msgstr "제외 정규 표현식"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "이 정규 표현식과 일치하는 문자열은 사용자 디스플레이에서 제외됩니다. <strong>예를 들어 '관리'또는 '로그인'이라는 단어가 포함 된 모든 로그 행을 제외하려면 '(관리자 || 로그인)'을 입력하십시오.</strong>"
 
 #: include/global_settings.php
@@ -10864,7 +10924,9 @@ msgid "Search Filter"
 msgstr "검색 필터"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "window : <i>'(&amp; (objectclass = user) (objectcategory = user) (userPrincipalName = &lt;username&gt; *))'</i> 또는 OpenLDAP의 경우와 같이 LDAP 디렉토리에서 사용자를 찾는 데 사용할 검색 필터 : <i>'(&amp; (objectClass = 계정) (uid = &lt;사용자 이름&gt;)) '</i> . '&lt;username&gt;'은 로그인 프롬프트에서 제공 한 사용자 이름으로 바뀝니다. "
 
 #: include/global_settings.php user_domains.php
@@ -12056,7 +12118,9 @@ msgid "Objects"
 msgstr "객체"
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+#, fuzzy
+#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr "파란색 글꼴 색은 규칙이 문제의 객체에 적용됨을 나타냅니다. 다른 오브젝트는 규칙의 적용을받지 않습니다."
 
 #: lib/api_automation.php
@@ -14244,6 +14308,24 @@ msgid "Report Title"
 msgstr "보고서 제목"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "보고서 제목"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "보고서"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "1 Hour"
+msgid "Hourly"
+msgstr "1시간"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "사용 중지 된 보고서 - 소유자 없음"
 
@@ -14468,6 +14550,28 @@ msgstr "발견 종속성 :"
 #: lib/import.php
 msgid "Unmet Dependency:"
 msgstr "충족되지 않은 종속성:"
+
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "선택된 파일이 없음"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "비었다"
 
 #: lib/installer.php
 msgid "Path was not writable"
@@ -15992,6 +16096,11 @@ msgstr "XML 파일을 쓰는 동안 오류가 발생했습니다 : %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "오류 : RRD 파일 %s을 (를) 쓸 수 없습니다"
 
@@ -16854,8 +16963,10 @@ msgid "Sort for Ordering"
 msgstr "주문 정렬"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "페이지르 찾을 수 없습니다"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "외부링크"
 
 #: links.php
 msgid "Console Menu"
@@ -16914,7 +17025,9 @@ msgid "Web URL Location"
 msgstr "웹 URL 위치"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "이 외부 링크에 사용할 유효한 URL입니다. 유형을 포함해야합니다 (예 : http://www.cacti.net). 많은 웹 사이트에서 외부 사이트의 iframe에 삽입 할 수 없으므로 외부 링크가 작동하지 않을 수 있습니다."
 
 #: links.php
@@ -17215,7 +17328,9 @@ msgid "Template Type"
 msgstr "템플릿 제목"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "변경 사항/차이점"
 
 #: package_import.php templates_import.php
@@ -17245,6 +17360,32 @@ msgstr "데이터 원본 및 그래프 템플릿 제안 값 레코드를 대체�
 #: package_import.php
 msgid "Package Import"
 msgstr "가져오기"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "문서 페이지 '%s' 수에 로컬로 연결할 수 없습니다."
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "거기에서 더 많은 정보를 얻을 수 있습니다."
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "패키지 \"%s\" 다운로드 또는 유효성 검사 실패"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr ""
 
 #: plugins.php
 msgid "Uninstall"
@@ -17734,12 +17875,12 @@ msgid "Clear Statistics for Data Collector"
 msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "데이터 수집기 통계 지우기"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "사이트 [편집 : %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "사이트 [신규]"
 
@@ -18021,7 +18162,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "그래프 사용 권한 모델을 변경한 후에도 그래프를 적절히 제어할 수 있도록 사용자 및 사용자 그룹 유효 그래프 사용 권한을 감사해야 합니다. 참고: 장치 또는 그래프 템플릿 그래프 사용 권한 모델의 모든 그래프를 제한하려면 기본 그래프 정책을 '거부' 로 설정해야 합니다."
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "폴러 간격은 크론 간격보다 작아야합니다"
 
 #: settings.php
@@ -18222,6 +18365,30 @@ msgstr[0] "사이트 복제하기"
 msgid "Site not found."
 msgstr "파일을 찾을 수 없습니다."
 
+#: tree.php
+#, fuzzy
+#| msgid "File not found"
+msgid "Tree not found."
+msgstr "파일을 찾을 수 없습니다."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "트리 규칙 없음"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "집계 그래프가 존재하지 않습니다"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "데이터 소스를 사용하고 있는 그래프 및 집계 그래프의 수입니다."
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr "사이트 이름"
@@ -18276,10 +18443,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Cacti에서 내보낼 템플릿 유형을 선택하십시오."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "내보낼 장치 템플릿"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "XML로 내보낼 템플릿을 선택하십시오."
 
@@ -18315,6 +18478,18 @@ msgstr "로컬 파일 저장"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "사용 가능한 템플릿 [ %s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "치명적 오류: '%s' 파일이 존재하지 않습니다."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "내보내기"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18383,6 +18558,12 @@ msgstr "오류"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "임시 폴더에 액세스하지 못했습니다. 가져 오기 기능을 사용할 수 없습니다"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "템플릿 XML 파일 \"%s\" 유효성 검사 실패"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20275,6 +20456,45 @@ msgstr "총 유형"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "이 데이터 쿼리와 연결된 데이터 소스에 대한 데이터를 수집하는 데 사용되는 데이터 입력 방법입니다."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "이미 사용중인 사용자 이름."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "색상 템플릿 항목 [보고서 항목 편집 : %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "색상 템플릿 항목 [새 보고서 항목 : %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "페이지르 찾을 수 없습니다"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "내보낼 장치 템플릿"
+
+#~ msgid "Color Name:"
+#~ msgstr "색상명:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d 반복"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "그래프 세부 정보, 확대 / 축소 및 디버깅 유틸리티"

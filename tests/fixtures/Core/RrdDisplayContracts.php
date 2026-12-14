@@ -54,7 +54,7 @@ if ($view === 'properties') {
 
 ob_start();
 if ($view === 'graph') {
-	foreach (array('get_current_graph_template', 'get_common_graph_templates', 'is_multi_device_graph', 'item', 'graph_edit') as $function) {
+	foreach (array('get_current_graph_template', 'get_compatible_graph_template_ids', 'get_common_graph_templates', 'is_multi_device_graph', 'item', 'graph_edit') as $function) {
 		cacti_fixture_source_function('graphs.php', $function, '');
 	}
 	graph_edit();

@@ -484,6 +484,10 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 	input_validate_input_number($new_realm);
 	/* ==================================================== */
 
+	if (trim((string) $new_user) === '') {
+		return false;
+	}
+
 	/* Check get template users array */
 	$user_auth = db_fetch_row_prepared('SELECT *
 		FROM user_auth
@@ -557,7 +561,8 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 	if (cacti_sizeof($user_exist) && $overwrite) {
 		db_execute_prepared('DELETE FROM user_auth_perms WHERE user_id = ?', array($user_exist['id']));
 		db_execute_prepared('DELETE FROM user_auth_realm WHERE user_id = ?', array($user_exist['id']));
-		db_execute_prepared('DELETE FROM settings_user WHERE user_id = ?', array($user_exist['id']));
+		/* the destination's Logout Everywhere mark still applies to its own sessions */
+		db_execute_prepared('DELETE FROM settings_user WHERE user_id = ? AND name != ?', array($user_exist['id'], 'logout_everywhere'));
 		db_execute_prepared('DELETE FROM settings_tree WHERE user_id = ?', array($user_exist['id']));
 	}
 
@@ -585,10 +590,12 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 		}
 	}
 
+	/* the template's Logout Everywhere mark belongs to the template's sessions only */
 	$settings_user = db_fetch_assoc_prepared('SELECT *
 		FROM settings_user
-		WHERE user_id = ?',
-		array($template_id));
+		WHERE user_id = ?
+		AND name != ?',
+		array($template_id, 'logout_everywhere'));
 
 	if (cacti_sizeof($settings_user)) {
 		foreach ($settings_user as $row) {
@@ -1233,7 +1240,7 @@ function is_realm_allowed($realm, $check_user = false) {
 						WHERE id = ?',
 						array($_SESSION['sess_user_id']));
 
-					if ($enabled == '' && get_guest_account() !== $_SESSION['sess_user_id']) {
+					if (($enabled == '' && get_guest_account() !== $_SESSION['sess_user_id']) || auth_session_revoked($_SESSION['sess_user_id'])) {
 						db_execute_prepared('DELETE FROM user_auth_cache
 							WHERE user_id = ?',
 							array($_SESSION['sess_user_id']));
@@ -1845,6 +1852,58 @@ function get_allowed_aggregate_graphs($sql_where = '', $sql_order = 'gtg.title_c
 }
 
 /**
+ * Returns a boolean true or false if the user was never restricted: the user, or one of the
+ * user's enabled groups, has a Graph, Tree, Device and Graph Template policy of Allow with no
+ * exceptions of those types. Policies combine as get_policies() and get_policy_where() combine
+ * them, so one such policy grants every object under every graph permission method, and callers
+ * may skip get_policy_where().
+ *
+ * @param int $user_id The user id to check for permissions for.
+ *
+ * @return bool True if fully simple permissions are in place, otherwise false.
+ */
+function get_fully_simple_perms($user_id) {
+	$user_simple = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM user_auth AS ua
+		WHERE ua.id = ?
+		AND ua.policy_graphs = 1
+		AND ua.policy_trees = 1
+		AND ua.policy_hosts = 1
+		AND ua.policy_graph_templates = 1
+		AND NOT EXISTS (
+			SELECT 1
+			FROM user_auth_perms AS uap
+			WHERE uap.user_id = ua.id
+			AND uap.type IN (1, 2, 3, 4)
+		)',
+		array($user_id));
+
+	if ($user_simple > 0) {
+		return true;
+	}
+
+	$group_simple = db_fetch_cell_prepared("SELECT COUNT(*)
+		FROM user_auth_group AS uag
+		INNER JOIN user_auth_group_members AS uagm
+		ON uagm.group_id = uag.id
+		WHERE uagm.user_id = ?
+		AND uag.enabled = 'on'
+		AND uag.policy_graphs = 1
+		AND uag.policy_trees = 1
+		AND uag.policy_hosts = 1
+		AND uag.policy_graph_templates = 1
+		AND NOT EXISTS (
+			SELECT 1
+			FROM user_auth_group_perms AS uagp
+			WHERE uagp.group_id = uag.id
+			AND uagp.type IN (1, 2, 3, 4)
+		)",
+		array($user_id));
+
+	return $group_simple > 0;
+}
+
+/**
  * Returns a boolean true or false if the user has full access to all devices in the system. This
  * function is used to shortcut complex queries that may take multiple seconds to return an
  * answer.
@@ -1854,6 +1913,18 @@ function get_allowed_aggregate_graphs($sql_where = '', $sql_order = 'gtg.title_c
  * @return bool True if simple permissions are in place, otherwise false.
  */
 function get_simple_device_perms($user) {
+	/*
+	 * Device access alone grants every Device only under Permissive (1) and
+	 * Device Based (3) graph permissions. Restrictive (2) and Graph Template
+	 * Based (4) also depend on Graph and Graph Template access, so there only
+	 * a user who was never restricted skips get_policy_where().
+	 */
+	$graph_auth_method = (int) read_config_option('graph_auth_method');
+
+	if ($graph_auth_method !== 1 && $graph_auth_method !== 3) {
+		return get_fully_simple_perms($user);
+	}
+
 	$policy_hosts = db_fetch_cell_prepared('SELECT policy_hosts
 		FROM user_auth
 		WHERE id = ?',
@@ -1862,21 +1933,23 @@ function get_simple_device_perms($user) {
 	$perm_count = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM user_auth_perms
 		WHERE user_id = ?
-		AND type = 2',
+		AND type = 3',
 		array($user));
 
 	if ($policy_hosts == 1 && $perm_count == 0) {
 		return true;
 	} else {
-		$policies = db_fetch_assoc_prepared('SELECT policy_hosts, COUNT(*) AS exceptions
+		// a group without Device exceptions has no user_auth_group_perms rows
+		$policies = db_fetch_assoc_prepared("SELECT uag.policy_hosts, COUNT(uagp.item_id) AS exceptions
 			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_perms AS uagp
-			ON uag.id = uagp.group_id
 			INNER JOIN user_auth_group_members AS uagm
 			ON uagm.group_id = uag.id
-			WHERE uagp.type = 2
+			LEFT JOIN user_auth_group_perms AS uagp
+			ON uagp.group_id = uag.id
+			AND uagp.type = 3
+			WHERE uag.enabled = 'on'
 			AND uagm.user_id = ?
-			GROUP BY uag.id',
+			GROUP BY uag.id, uag.policy_hosts",
 			array($user));
 
 		if (cacti_sizeof($policies)) {
@@ -1901,8 +1974,11 @@ function get_simple_device_perms($user) {
  * @return bool True if simple permissions are in place, otherwise false.
  */
 function get_simple_graph_perms($user_id) {
-	if (isset($_SESSION['sess_simple_perms'])) {
-		return $_SESSION['sess_simple_perms'];
+	// cache per user, as a caller may ask about a user other than the session user
+	if (!isset($_SESSION['sess_simple_perms']) || !is_array($_SESSION['sess_simple_perms'])) {
+		$_SESSION['sess_simple_perms'] = array();
+	} elseif (isset($_SESSION['sess_simple_perms'][$user_id])) {
+		return (bool) $_SESSION['sess_simple_perms'][$user_id];
 	}
 
 	$policy_graphs = db_fetch_cell_prepared('SELECT policy_graphs
@@ -1917,32 +1993,34 @@ function get_simple_graph_perms($user_id) {
 		array($user_id));
 
 	if ($policy_graphs == 1 && $perm_count == 0) {
-		$_SESSION['sess_simple_perms'] = true;
+		$_SESSION['sess_simple_perms'][$user_id] = true;
 
 		return true;
 	} else {
-		$policies = db_fetch_assoc_prepared('SELECT policy_graphs, COUNT(*) AS exceptions
+		// a group without Graph exceptions has no user_auth_group_perms rows
+		$policies = db_fetch_assoc_prepared("SELECT uag.policy_graphs, COUNT(uagp.item_id) AS exceptions
 			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_perms AS uagp
-			ON uag.id = uagp.group_id
 			INNER JOIN user_auth_group_members AS uagm
 			ON uagm.group_id = uag.id
-			WHERE uagp.type = 1
+			LEFT JOIN user_auth_group_perms AS uagp
+			ON uagp.group_id = uag.id
+			AND uagp.type = 1
+			WHERE uag.enabled = 'on'
 			AND uagm.user_id = ?
-			GROUP BY uag.id',
+			GROUP BY uag.id, uag.policy_graphs",
 			array($user_id));
 
 		if (cacti_sizeof($policies)) {
 			foreach($policies as $p) {
 				if ($p['policy_graphs'] == 1 && $p['exceptions'] == 0) {
-					$_SESSION['sess_simple_perms'] = true;
+					$_SESSION['sess_simple_perms'][$user_id] = true;
 
 					return true;
 				}
 			}
 		}
 
-		$_SESSION['sess_simple_perms'] = false;
+		$_SESSION['sess_simple_perms'][$user_id] = false;
 
 		return false;
 	}
@@ -1958,8 +2036,11 @@ function get_simple_graph_perms($user_id) {
  * @return bool True if simple permissions are in place, otherwise false.
  */
 function get_simple_graph_template_perms($user_id) {
-	if (isset($_SESSION['sess_simple_template_perms'])) {
-		return $_SESSION['sess_simple_template_perms'];
+	// cache per user, as a caller may ask about a user other than the session user
+	if (!isset($_SESSION['sess_simple_template_perms']) || !is_array($_SESSION['sess_simple_template_perms'])) {
+		$_SESSION['sess_simple_template_perms'] = array();
+	} elseif (isset($_SESSION['sess_simple_template_perms'][$user_id])) {
+		return (bool) $_SESSION['sess_simple_template_perms'][$user_id];
 	}
 
 	$policy_graph_templates = db_fetch_cell_prepared('SELECT policy_graph_templates
@@ -1974,32 +2055,34 @@ function get_simple_graph_template_perms($user_id) {
 		array($user_id));
 
 	if ($policy_graph_templates == 1 && $perm_count == 0) {
-		$_SESSION['sess_simple_template_perms'] = true;
+		$_SESSION['sess_simple_template_perms'][$user_id] = true;
 
 		return true;
 	} else {
-		$policies = db_fetch_assoc_prepared('SELECT policy_graph_templates, COUNT(*) AS exceptions
+		// a group without Graph Template exceptions has no user_auth_group_perms rows
+		$policies = db_fetch_assoc_prepared("SELECT uag.policy_graph_templates, COUNT(uagp.item_id) AS exceptions
 			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_perms AS uagp
-			ON uag.id = uagp.group_id
 			INNER JOIN user_auth_group_members AS uagm
 			ON uagm.group_id = uag.id
-			WHERE uagp.type = 4
+			LEFT JOIN user_auth_group_perms AS uagp
+			ON uagp.group_id = uag.id
+			AND uagp.type = 4
+			WHERE uag.enabled = 'on'
 			AND uagm.user_id = ?
-			GROUP BY uag.id',
+			GROUP BY uag.id, uag.policy_graph_templates",
 			array($user_id));
 
 		if (cacti_sizeof($policies)) {
 			foreach($policies as $p) {
 				if ($p['policy_graph_templates'] == 1 && $p['exceptions'] == 0) {
-					$_SESSION['sess_simple_template_perms'] = true;
+					$_SESSION['sess_simple_template_perms'][$user_id] = true;
 
 					return true;
 				}
 			}
 		}
 
-		$_SESSION['sess_simple_template_perms'] = false;
+		$_SESSION['sess_simple_template_perms'][$user_id] = false;
 
 		return false;
 	}
@@ -2468,7 +2551,7 @@ function get_policy_where($graph_auth_method, $policies, $sql_where) {
  *
  * @return string The permission string.
  */
-function get_permission_string(&$graph, &$policies) {
+function get_permission_string(&$graph, &$policies, $user_id = false) {
 	$grantStr   = '';
 	$rejectStr  = '';
 	$reasonStr  = '';
@@ -2481,8 +2564,14 @@ function get_permission_string(&$graph, &$policies) {
 	// 4 - Graph Template
 	$method = read_config_option('graph_auth_method');
 
-	if ($graph['disabled'] == 'on' && read_user_setting('hide_disabled', false, false, get_request_var('user_id'))) {
-		$drejectStr .= __esc('Device:(Hide Disabled)');
+	if ($graph['disabled'] == 'on') {
+		if ($user_id === false) {
+			$user_id = get_request_var('user_id');
+		}
+
+		if (read_user_setting('hide_disabled', false, false, $user_id)) {
+			$drejectStr .= __esc('Device:(Hide Disabled)');
+		}
 	}
 
 	// Policies:
@@ -4601,6 +4690,14 @@ function secpass_login_process($username) {
 		return array();
 	}
 
+	/* the failed login count only covers failures since the last good login */
+	if (!empty($user['failed_attempts'])) {
+		db_execute_prepared('UPDATE user_auth
+			SET failed_attempts = 0, lastfail = 0
+			WHERE id = ?',
+			array($user['id']));
+	}
+
 	/**
 	 * Check if old password doesn't meet specifications and must be changed
 	 * This only applies to local logins where we store the actual hashed
@@ -4617,11 +4714,8 @@ function secpass_login_process($username) {
 				AND enabled = 'on'",
 				array($username));
 
-			$error_msg = __('Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now.');
-
-			raise_message('forced_password', $error_msg, MESSAGE_LEVEL_INFO);
-			header('Location: auth_changepassword.php?header=false');
-			exit;
+			/* the login completes and the forced change sends the user to the change password form */
+			raise_message('forced_password', __('Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now.'), MESSAGE_LEVEL_WARN);
 		}
 	}
 
@@ -4830,6 +4924,29 @@ function is_user_perms_valid($user_id) {
 }
 
 /**
+ * Checks whether the user chose Logout Everywhere after the current session
+ * signed in. Used as part of Cacti's lib functionality.
+ *
+ * @param int $user_id The id of the current user.
+ *
+ * @return bool True if the session must end, otherwise false.
+ */
+function auth_session_revoked($user_id) {
+	/* the shared guest account can not use Logout Everywhere, so a mark kept from before it became the guest is ignored */
+	if ((int) $user_id === (int) get_guest_account()) {
+		return false;
+	}
+
+	$revoked = db_fetch_cell_prepared('SELECT value
+		FROM settings_user
+		WHERE user_id = ?
+		AND name = ?',
+		array($user_id, 'logout_everywhere'));
+
+	return intval($revoked) > intval($_SESSION['sess_auth_time'] ?? 0);
+}
+
+/**
  * Build a bcrypt hash that no password verifies against, at the cost that
  * password_hash(PASSWORD_DEFAULT) uses on this PHP, so verifying an unknown
  * user does the same work as verifying a hash stored at that cost. A hash
@@ -4977,13 +5094,6 @@ function auth_user_has_access($user) {
 		return true;
 	}
 
-	// See if they have general graph access as a guest account
-	if (read_config_option('guest_user') > 0) {
-		if ($user['show_tree'] == 'on' || $user['show_list'] == 'on' || $user['show_preview'] == 'on') {
-			return true;
-		}
-	}
-
 	// See if they have access to any group realms; a disabled group grants nothing
 	$user_groups = db_fetch_assoc_prepared("SELECT uagm.group_id, uag.show_tree, uag.show_list, uag.show_preview
 		FROM user_auth_group_members AS uagm
@@ -5003,12 +5113,27 @@ function auth_user_has_access($user) {
 			if ($realms > 0) {
 				return true;
 			}
+		}
+	}
 
-			// See if they have general graph access as a guest account
-			if (read_config_option('guest_user') > 0) {
-				if ($g['show_tree'] == 'on' || $g['show_list'] == 'on' || $g['show_preview'] == 'on') {
-					return true;
-				}
+	// See if they have general graph access as a guest account
+	if (read_config_option('guest_user') > 0) {
+		if (!is_array($user_groups)) {
+			$user_groups = array();
+		}
+
+		// Decide each view the way is_view_allowed() does. Group rights are stored
+		// as 1 (defer), 2 (grant) and 3 (restrict), plus the legacy 'on'. A group
+		// restriction wins, then a group grant, then the account's own checkbox.
+		foreach (array('show_tree', 'show_list', 'show_preview') as $view) {
+			$values = array_map('strval', array_column($user_groups, $view));
+
+			if (in_array('3', $values, true)) {
+				continue;
+			}
+
+			if (in_array('on', $values, true) || in_array('2', $values, true) || $user[$view] == 'on') {
+				return true;
 			}
 		}
 	}
@@ -5335,6 +5460,9 @@ function cacti_auth_transition($user_id, $reason = 'login') {
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		session_regenerate_id(true);
 	}
+
+	/* compared with the time of a later Logout Everywhere */
+	$_SESSION['sess_auth_time'] = (int) (microtime(true) * 1000000);
 
 	/* invalidate cached permissions so fresh checks occur */
 	kill_session_var('sess_user_realms');

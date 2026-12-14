@@ -110,7 +110,7 @@ function display_matching_hosts($rule, $rule_type, $url) {
 		strURL  = '<?php print $url;?>' + '&host_status=' + $('#host_status').val();
 		strURL += '&host_template_id=' + $('#host_template_id').val();
 		strURL += '&rowsd=' + $('#rowsd').val();
-		strURL += '&filterd=' + $('#filterd').val();
+		strURL += '&filterd=' + encodeURIComponent($('#filterd').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -297,7 +297,7 @@ function display_matching_hosts($rule, $rule_type, $url) {
 	$display_text = array(
 		'description'        => array(__('Description'), 'ASC'),
 		'hostname'           => array(__('Hostname'), 'ASC'),
-		'status'             => array(__('Status'), 'ASC'),
+		'status'             => array('display' => __('Status'), 'align' => 'center', 'sort' => 'ASC'),
 		'host_template_name' => array(__('Device Template Name'), 'ASC'),
 		'id'                 => array(__('ID'), 'ASC'),
 		'nosort1'            => array(__('Graphs'), 'ASC'),
@@ -309,7 +309,7 @@ function display_matching_hosts($rule, $rule_type, $url) {
 		get_request_var('sort_column'),
 		get_request_var('sort_direction'),
 		'1',
-		$url . '?action=edit&id=' . get_request_var('id') . '&paged=' . get_request_var('paged')
+		$url . '&paged=' . get_request_var('paged')
 	);
 
 	if (cacti_sizeof($hosts)) {
@@ -317,7 +317,7 @@ function display_matching_hosts($rule, $rule_type, $url) {
 			form_alternate_row('line' . $host['host_id'], true);
 			form_selectable_cell(filter_value($host['description'], get_request_var('filterd'), 'host.php?action=edit&id=' . $host['host_id']), $host['host_id']);
 			form_selectable_cell(filter_value($host['hostname'], get_request_var('filterd')), $host['host_id']);
-			form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on' ? true : false), $host['status']), $host['host_id']);
+			form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on' ? true : false), $host['status']), $host['host_id'], '', 'center');
 			form_selectable_cell(filter_value($host['host_template_name'], get_request_var('filterd')), $host['host_id']);
 			form_selectable_cell(round(($host['host_id']), 2), $host['host_id']);
 			form_selectable_cell((isset($host_graphs[$host['host_id']]) ? $host_graphs[$host['host_id']] : 0), $host['host_id']);
@@ -333,8 +333,6 @@ function display_matching_hosts($rule, $rule_type, $url) {
 	if (cacti_sizeof($hosts)) {
 		print $nav;
 	}
-
-	form_end();
 }
 
 /**
@@ -410,7 +408,7 @@ function display_matching_graphs($rule, $rule_type, $url) {
 	function applyFilter() {
 		strURL  = '<?php print $url;?>' + '&host_id=' + $('#host_id').val();
 		strURL += '&rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&template_id=' + $('#template_id').val();
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
@@ -600,7 +598,7 @@ function display_matching_graphs($rule, $rule_type, $url) {
 		'description'        => array(__('Device Description'), 'ASC'),
 		'hostname'           => array(__('Hostname'), 'ASC'),
 		'host_template_name' => array(__('Device Template Name'), 'ASC'),
-		'status'             => array(__('Status'), 'ASC'),
+		'status'             => array('display' => __('Status'), 'align' => 'center', 'sort' => 'ASC'),
 		'title_cache'        => array(__('Graph Title'), 'ASC'),
 		'local_graph_id'     => array(__('Graph ID'), 'ASC'),
 		'name'               => array(__('Graph Template Name'), 'ASC'),
@@ -611,20 +609,20 @@ function display_matching_graphs($rule, $rule_type, $url) {
 		get_request_var('sort_column'),
 		get_request_var('sort_direction'),
 		'1',
-		$url . '?action=edit&id=' . get_request_var('id') . '&page=' . get_request_var('page')
+		$url . '&page=' . get_request_var('page')
 	);
 
 	if (cacti_sizeof($graph_list)) {
 		foreach ($graph_list as $graph) {
-			$template_name = ((empty($graph['name'])) ? '<em>' . __('None') . '</em>' : html_escape($graph['name']));
+			$template_name = ((empty($graph['name'])) ? '<em>' . __('None') . '</em>' : filter_value($graph['name'], get_request_var('filter')));
 			form_alternate_row('line' . $graph['local_graph_id'], true);
 			form_selectable_cell(filter_value($graph['description'], get_request_var('filter'), 'host.php?action=edit&id=' . $graph['host_id']), $graph['local_graph_id']);
 			form_selectable_cell(filter_value($graph['hostname'], get_request_var('filter')), $graph['local_graph_id']);
 			form_selectable_cell(filter_value($graph['host_template_name'], get_request_var('filter')), $graph['local_graph_id']);
-			form_selectable_cell(get_colored_device_status(($graph['disabled'] == 'on' ? true : false), $graph['status']), $graph['local_graph_id']);
+			form_selectable_cell(get_colored_device_status(($graph['disabled'] == 'on' ? true : false), $graph['status']), $graph['local_graph_id'], '', 'center');
 			form_selectable_cell(filter_value(title_trim($graph['title_cache'], read_config_option('max_title_length')), get_request_var('filter'), 'graphs.php?action=graph_edit&id=' . $graph['local_graph_id']), $graph['local_graph_id']);
 			form_selectable_cell($graph['local_graph_id'], $graph['local_graph_id']);
-			form_selectable_cell(filter_value($template_name, get_request_var('filter')), $graph['local_graph_id']);
+			form_selectable_cell($template_name, $graph['local_graph_id']);
 			form_end_row();
 		}
 	} else {
@@ -636,8 +634,6 @@ function display_matching_graphs($rule, $rule_type, $url) {
 	if (cacti_sizeof($graph_list)) {
 		print $nav;
 	}
-
-	form_end();
 }
 
 /**
@@ -703,7 +699,7 @@ function display_new_graphs($rule, $url) {
 	function applyObjectFilter() {
 		strURL  = '<?php print $url;?>';
 		strURL += '&rows=' + $('#orows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -912,7 +908,7 @@ function display_new_graphs($rule, $url) {
 
 		print $nav;
 
-		html_start_box(__('Matching Objects [ %s ]', html_escape($name)) . display_tooltip(__('A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule.')), '100%', '', '3', 'center', '');
+		html_start_box(__('Matching Objects [ %s ]', html_escape($name)) . display_tooltip(__('Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule.')), '100%', '', '3', 'center', '');
 
 		/*
 		 * print the Data Query table's header
@@ -933,7 +929,11 @@ function display_new_graphs($rule, $url) {
 			if ($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') {
 				foreach($field_names as $row) {
 					if ($row['field_name'] == $field_name) {
-						$display_text[] = $field_array['name'];
+						if ($field_name == 'status') {
+							$display_text[] = array('display' => $field_array['name'], 'align' => 'center');
+						} else {
+							$display_text[] = $field_array['name'];
+						}
 						break;
 					}
 				}
@@ -955,10 +955,11 @@ function display_new_graphs($rule, $url) {
 			foreach($snmp_query_indexes as $row) {
 				form_alternate_row("line$row_counter", true);
 
+				/* the theme colours indexes the rule would graph like other objects a run will create */
 				if (isset($created_graphs[$row['host_id']][$row['snmp_index']])) {
-					$style = ' ';
+					$class = '';
 				} else {
-					$style = ' style="color: blue"';
+					$class = " class='newObject'";
 				}
 
 				$column_counter = 0;
@@ -967,12 +968,12 @@ function display_new_graphs($rule, $url) {
 						if (in_array($field_name, $fields)) {
 							if (isset($row[$field_name])) {
 								if ($field_name == 'status') {
-									form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on' ? true : false), $row['status']), 'status');
+									form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on' ? true : false), $row['status']), 'status', '', 'center');
 								} else {
-									print "<td><span id='text$row_counter" . '_' . $column_counter . "' $style>" . filter_value($row[$field_name], get_request_var('filter')) . "</span></td>";
+									print "<td><span id='text$row_counter" . '_' . $column_counter . "'$class>" . filter_value($row[$field_name], get_request_var('filter')) . "</span></td>";
 								}
 							} else {
-								print "<td><span id='text$row_counter" . '_' . $column_counter . "' $style></span></td>";
+								print "<td><span id='text$row_counter" . '_' . $column_counter . "'$class></span></td>";
 							}
 							$column_counter++;
 						}
@@ -1008,7 +1009,7 @@ function display_new_graphs($rule, $url) {
  *
  * @return void No value is returned.
  */
-function display_matching_trees ($rule_id, $rule_type, $item, $url) {
+function display_matching_trees($rule_id, $rule_type, $item, $url) {
 	global $automation_tree_header_types;
 	global $device_actions, $item_rows;
 
@@ -1075,7 +1076,7 @@ function display_matching_trees ($rule_id, $rule_type, $item, $url) {
 		strURL  = '<?php print $url;?>' + '&host_status=' + $('#host_status').val();
 		strURL += '&host_template_id=' + $('#host_template_id').val();
 		strURL += '&rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -1286,7 +1287,7 @@ function display_matching_trees ($rule_id, $rule_type, $item, $url) {
 		'description'        => array(__('Description'), 'ASC'),
 		'hostname'           => array(__('Hostname'), 'ASC'),
 		'host_template_name' => array(__('Device Template Name'), 'ASC'),
-		'status'             => array(__('Status'), 'ASC'),
+		'status'             => array('display' => __('Status'), 'align' => 'center', 'sort' => 'ASC'),
 		'source'             => [html_escape($item['field']), 'ASC'],
 		'result'             => array(__('Resulting Branch'), 'ASC'),
 	);
@@ -1296,7 +1297,7 @@ function display_matching_trees ($rule_id, $rule_type, $item, $url) {
 		get_request_var('sort_column'),
 		get_request_var('sort_direction'),
 		'1',
-		$url . '?action=edit&id=' . get_request_var('id') . '&page=' . get_request_var('page')
+		$url . '&page=' . get_request_var('page')
 	);
 
 	$i = 0;
@@ -1322,7 +1323,7 @@ function display_matching_trees ($rule_id, $rule_type, $item, $url) {
 			form_selectable_cell(filter_value($template['description'], get_request_var('filter'), "host.php?action=edit&id=" . $template['host_id']), $template['host_id']);
 			form_selectable_cell(filter_value($template['hostname'], get_request_var('filter')), $template['host_id']);
 			form_selectable_cell(filter_value($template['host_template_name'], get_request_var('filter')), $template['host_id']);
-			form_selectable_cell(get_colored_device_status(($template['disabled'] == 'on' ? true : false), $template['status']), $template['host_id']);
+			form_selectable_cell(get_colored_device_status(($template['disabled'] == 'on' ? true : false), $template['status']), $template['host_id'], '', 'center');
 			form_selectable_cell(filter_value($template['source'], get_request_var('filter')), $template['host_id']);
 			form_selectable_cell($repl, $template['host_id']);
 			form_end_row();
@@ -2968,13 +2969,7 @@ function create_dq_graphs($host_id, $snmp_query_id, $rule) {
 
 				if ($return_array !== false) {
 					if (cacti_sizeof($return_array) && array_key_exists('local_graph_id', $return_array) && array_key_exists('local_data_id', $return_array)) {
-						$data_source_id = db_fetch_cell_prepared('SELECT
-							data_template_rrd.local_data_id
-							FROM graph_templates_item, data_template_rrd
-							WHERE graph_templates_item.local_graph_id = ?
-							AND graph_templates_item.task_item_id = data_template_rrd.id
-							LIMIT 1',
-							array($return_array['local_graph_id']));
+						$data_source_id = '';
 
 						foreach($return_array['local_data_id'] as $item) {
 							push_out_host($host_id, $item);
@@ -3903,6 +3898,12 @@ function automation_valid_snmp_device(&$device) {
 	$device['snmp_status'] = HOST_DOWN;
 	$device['ping_status'] = 0;
 
+	/* the options tried are only kept when one of them answers */
+	$credential_fields = array('snmp_id', 'snmp_version', 'snmp_port', 'snmp_timeout', 'snmp_retries', 'snmp_community',
+		'snmp_username', 'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol',
+		'snmp_context', 'snmp_engine_id', 'max_oids', 'bulk_walk_size');
+	$original = $device;
+
 	/* force php to return numeric oid's */
 	cacti_oid_numeric_format();
 
@@ -4018,6 +4019,10 @@ function automation_valid_snmp_device(&$device) {
 			$session->close();
 		} else {
 			automation_debug('No response');
+
+			foreach ($credential_fields as $field) {
+				$device[$field] = $original[$field] ?? '';
+			}
 		}
 	}
 
@@ -4185,6 +4190,13 @@ function api_automation_is_time_to_start($network_id) {
 		array($network_id));
 
 	if (!cacti_sizeof($net)) {
+		return false;
+	}
+
+	// a network that was never given a start time, such as the stock Test Network row, must not run
+	$start_at = trim((string) $net['start_at']);
+
+	if ($start_at === '' || str_starts_with($start_at, '0000-00-00')) {
 		return false;
 	}
 

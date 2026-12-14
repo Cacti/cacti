@@ -21,7 +21,7 @@ $spikekillSource     = file_get_contents(__DIR__ . '/../../../../poller_spikekil
 
 test('rrd maximum and minimum validators are fully anchored', function () use ($dataSourcesSource, $dataTemplatesSource) {
 	expect($dataSourcesSource)->toContain('^((-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U|\|query_ifSpeed\||\|query_ifHighSpeed\|)$');
-	expect($dataTemplatesSource)->toContain('^((-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U|\|query_ifSpeed\|)$');
+	expect($dataTemplatesSource)->toContain('^((-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U|\|query_ifSpeed\||\|query_ifHighSpeed\|)$');
 	expect($dataTemplatesSource)->toContain('^((-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U)$');
 });
 

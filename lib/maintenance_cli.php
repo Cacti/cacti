@@ -102,7 +102,6 @@ function cacti_remove_graphs_quiet_enabled($options) {
  *   selector.
  */
 function cacti_reapply_names_where($host_id, $filter) {
-	$host_id = trim($host_id);
 	$params = array();
 	$where  = '';
 
@@ -110,6 +109,49 @@ function cacti_reapply_names_where($host_id, $filter) {
 		$where  = 'AND (graph_templates_graph.title_cache LIKE ? OR graph_templates.name LIKE ?)';
 		$params = array('%' . $filter . '%', '%' . $filter . '%');
 	}
+
+	return cacti_reapply_host_where($host_id, 'graph_local.host_id', $where, $params);
+}
+
+/**
+ * Build the prepared host/filter predicate for data source name reapplication. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @param string $host_id A single id, comma-delimited ids, zero, or "all".
+ * @param string $filter Optional data source name, id, template or input method filter.
+ *
+ * @return array|false A SQL fragment and parameter list, or false for an invalid or missing host
+ *   selector.
+ */
+function cacti_reapply_data_source_names_where($host_id, $filter) {
+	$params = array();
+	$where  = '';
+
+	if ($filter != '') {
+		$where  = 'AND (data_template_data.name_cache LIKE ?'
+			. ' OR data_template_data.local_data_id LIKE ?'
+			. ' OR data_template.name LIKE ?'
+			. ' OR data_input.name LIKE ?)';
+		$params = array_fill(0, 4, '%' . $filter . '%');
+	}
+
+	return cacti_reapply_host_where($host_id, 'data_local.host_id', $where, $params);
+}
+
+/**
+ * Append the prepared host selector shared by the name reapplication scripts. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @param string $host_id A single id, comma-delimited ids, zero, or "all".
+ * @param string $column The fixed host id column to compare.
+ * @param string $where The SQL fragment built so far.
+ * @param array  $params The parameters for that fragment.
+ *
+ * @return array|false A SQL fragment and parameter list, or false for an invalid or missing host
+ *   selector.
+ */
+function cacti_reapply_host_where($host_id, $column, $where, $params) {
+	$host_id = trim($host_id);
 
 	if (strtolower($host_id) == 'all') {
 		return array($where, $params);
@@ -128,14 +170,14 @@ function cacti_reapply_names_where($host_id, $filter) {
 			$host_ids[] = (int) $host;
 		}
 
-		$where  .= ' AND graph_local.host_id IN (' . implode(',', array_fill(0, count($host_ids), '?')) . ')';
+		$where  .= ' AND ' . $column . ' IN (' . implode(',', array_fill(0, count($host_ids), '?')) . ')';
 		$params  = array_merge($params, $host_ids);
 
 		return array($where, $params);
 	}
 
 	if (ctype_digit($host_id)) {
-		$where   .= ' AND graph_local.host_id=?';
+		$where   .= ' AND ' . $column . '=?';
 		$params[] = (int) $host_id;
 
 		return array($where, $params);

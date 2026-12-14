@@ -180,7 +180,7 @@ function api_networks_discover($network_id, $discover_debug) {
 	if ($enabled == 'on') {
 		if (!$running) {
 			if ($config['poller_id'] == $poller_id) {
-				$argv = array('-q', read_config_option('path_webroot') . '/poller_automation.php', '--network=' . (int)$network_id, '--force');
+				$argv = array('-q', $config['base_path'] . '/poller_automation.php', '--network=' . (int)$network_id, '--force');
 				if ($discover_debug) {
 					$argv[] = '--debug';
 				}
@@ -222,6 +222,14 @@ function api_networks_save($post) {
 		$save['subnet_range']  = form_input_validate($post['subnet_range'], 'subnet_range', '', false, 3);
 		$save['dns_servers']   = form_input_validate($post['dns_servers'], 'dns_servers', '', true, 3);
 
+		/* alternate DNS servers are IP addresses or fully qualified names */
+		foreach (preg_split('/[\s,]+/', trim($save['dns_servers']), -1, PREG_SPLIT_NO_EMPTY) as $server) {
+			if (filter_var($server, FILTER_VALIDATE_IP) === false && (strpos($server, '.') === false || filter_var($server, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) === false)) {
+				raise_message(3);
+				$_SESSION['sess_error_fields']['dns_servers'] = 'dns_servers';
+			}
+		}
+
 		$save['threads']       = form_input_validate($post['threads'], 'threads', '^[0-9]+$', false, 3);
 		$save['run_limit']     = form_input_validate($post['run_limit'], 'run_limit', '^[0-9]+$', false, 3);
 
@@ -248,7 +256,12 @@ function api_networks_save($post) {
 
 		/* discovery schedule settings */
 		$save['sched_type']    = form_input_validate($post['sched_type'], 'sched_type', '^[0-9]+$', false, 3);
-		$save['start_at']      = form_input_validate($post['start_at'], 'start_at', '', false, 3);;
+		$save['start_at']      = form_input_validate($post['start_at'], 'start_at', '', false, 3);
+
+		if ($save['start_at'] != '' && strtotime($save['start_at']) === false) {
+			raise_message(3);
+			$_SESSION['sess_error_fields']['start_at'] = 'start_at';
+		}
 
 		// accommodate a schedule start change
 		if ($post['orig_start_at'] != $post['start_at']) {
@@ -971,6 +984,7 @@ function network_edit() {
 			break;
 		case '2':
 		case '3':
+		case '5':
 			$('#row_ping_port').show();
 			$('#row_ping_timeout').show();
 			$('#row_ping_retries').show();
@@ -1096,7 +1110,8 @@ function networks() {
 		'rows' => array(
 			'filter' => FILTER_VALIDATE_INT,
 			'pageset' => true,
-			'default' => '-1'
+			'default' => '-1',
+			'sentinels' => array(-2)
 			),
 		'page' => array(
 			'filter' => FILTER_VALIDATE_INT,
@@ -1171,7 +1186,7 @@ function networks() {
 		'data_collector' => array('display' => __('Data Collector'), 'align' => 'left', 'sort' => 'DESC'),
 		'sched_type'     => array('display' => __('Schedule'), 'align' => 'left', 'sort' => 'DESC'),
 		'total_ips'      => array('display' => __('Total IPs'), 'align' => 'right', 'sort' => 'DESC'),
-		'nosort1'        => array('display' => __('Status'), 'align' => 'right', 'sort' => 'DESC', 'tip' => __('The Current Status of this Networks Discovery')),
+		'nosort1'        => array('display' => __('Status'), 'align' => 'center', 'sort' => 'DESC', 'tip' => __('The Current Status of this Networks Discovery')),
 		'nosort2'        => array('display' => __('Progress'), 'align' => 'right', 'sort' => 'DESC', 'tip' => __('Pending/Running/Done')),
 		'nosort3'        => array('display' => __('Up/SNMP Hosts'), 'align' => 'right', 'sort' => 'DESC'),
 		'threads'        => array('display' => __('Threads'), 'align' => 'right', 'sort' => 'DESC'),
@@ -1186,7 +1201,7 @@ function networks() {
 	if (cacti_sizeof($networks)) {
 		foreach ($networks as $network) {
 			if ($network['enabled'] == '') {
-				$mystat   = "<span class='disabled'>" . __('Disabled') . "</span>";
+				$mystat   = "<span class='deviceStatus deviceDisabled'>" . __('Disabled') . "</span>";
 				$progress = "0/0/0";
 				$status   = array();
 				$updown['up'] = $updown['snmp'] = '0';
@@ -1206,7 +1221,7 @@ function networks() {
 						FROM automation_ips
 						WHERE network_id = ?', array($network['id']));
 
-					$mystat   = "<span class='running'>" . __('Running') . "</span>";
+					$mystat   = "<span class='deviceStatus deviceRecovering'>" . __('Running') . "</span>";
 
 					if (empty($status['total'])) {
 						$progress = "0/0/0";
@@ -1230,7 +1245,7 @@ function networks() {
 					$updown['up']   = $network['up_hosts'];
 					$updown['snmp'] = $network['snmp_hosts'];
 
-					$mystat   = "<span class='idle'>" . __('Idle') . "</span>";
+					$mystat   = "<span class='deviceStatus deviceUp'>" . __('Idle') . "</span>";
 					$progress = "0/0/0";
 				}
 			}
@@ -1240,7 +1255,7 @@ function networks() {
 			form_selectable_ecell($network['data_collector'], $network['id']);
 			form_selectable_cell($sched_types[$network['sched_type']], $network['id']);
 			form_selectable_cell(number_format_i18n($network['total_ips']), $network['id'], '', 'right');
-			form_selectable_cell($mystat, $network['id'], '', 'right');
+			form_selectable_cell($mystat, $network['id'], '', 'center');
 			form_selectable_cell($progress, $network['id'], '', 'right');
 			form_selectable_cell(number_format_i18n($updown['up']) . '/' . number_format_i18n($updown['snmp']), $network['id'], '', 'right');
 			form_selectable_cell(number_format_i18n($network['threads']), $network['id'], '', 'right');
@@ -1335,7 +1350,7 @@ function networks_filter() {
 			<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 			function applyFilter() {
 				strURL  = '?rows=' + $('#rows').val();
-				strURL += '&filter=' + $('#filter').val();
+				strURL += '&filter=' + encodeURIComponent($('#filter').val());
 				strURL += '&refresh=' + $('#refresh').val();
 				strURL += '&header=false';
 

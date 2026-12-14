@@ -90,19 +90,18 @@ if ($config['cacti_server_os'] == 'win32') {
 	unset($mail_methods[CACTI_MAIL_SENDMAIL]);
 }
 
-/* cache the admin account */
+/* the primary admin and the current user may not become the guest or template user */
 $admin_account = '0';
 
-if (isset($_SESSION['admin_account']) && isset($_SESSION['sess_user_id'])) {
-	$admin_account = $_SESSION['admin_account'];
-} elseif (isset($_SESSION['sess_user_id'])) {
-	$admin_account = db_fetch_cell('SELECT value FROM settings WHERE name="admin_user"');
+if (isset($_SESSION['sess_user_id'])) {
+	if (!isset($_SESSION['sess_admin_user'])) {
+		/* a missing row means the default admin account, id 1 */
+		$admin_user = db_fetch_cell("SELECT value FROM settings WHERE name = 'admin_user'");
 
-	if (!empty($admin_account)) {
-		$_SESSION['admin_account'] = db_qstr($admin_account) . ', ' . $_SESSION['sess_user_id'];
-	} else {
-		$_SESSION['admin_account'] = $_SESSION['sess_user_id'];
+		$_SESSION['sess_admin_user'] = ($admin_user == '' ? 1 : intval($admin_user));
 	}
+
+	$admin_account = intval($_SESSION['sess_admin_user']) . ', ' . intval($_SESSION['sess_user_id']);
 }
 
 /* setting information */
@@ -207,7 +206,7 @@ $settings = array(
 			'default' => '7',
 			'max_length' => 3,
 			'size' => 4
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 0, 'max_range' => 365)),
 		'pollerpaths_header' => array(
 			'friendly_name' => __('Alternate Poller Path'),
 			'collapsible' => 'true',
@@ -315,7 +314,7 @@ $settings = array(
 			'size' => '30',
 			'max_length' => 30,
 			'default' => ''
-		),
+		) + settings_filter(FILTER_VALIDATE_REGEXP, array('regexp' => '/^\d+(\s*,\s*\d+)*$/')),
 		'poller_log' => array(
 			'friendly_name' => __('Syslog/Eventlog Item Selection'),
 			'description' => __('When using Syslog/Eventlog for logging, the Cacti log messages that will be forwarded to the Syslog/Eventlog.'),
@@ -569,7 +568,7 @@ $settings = array(
 			'method' => 'textbox',
 			'default' => '',
 			'max_length' => '128',
-		),
+		) + settings_filter(FILTER_CALLBACK, 'validate_email_list'),
 		'automation_fromname' => array(
 			'friendly_name' => __('Automation Notification From Name'),
 			'description' => __('The Email Name to use for Automation Notification Emails to if not specified at the Automation Network level.  If either this field, or the Automation Network value are left blank, Cacti will use the system default From Name.'),
@@ -584,7 +583,7 @@ $settings = array(
 			'method' => 'textbox',
 			'default' => '',
 			'max_length' => '100',
-		),
+		) + settings_filter(FILTER_CALLBACK, 'validate_email_list'),
 		'other_header' => array(
 			'friendly_name' => __('Graph Template Defaults'),
 			'collapsible' => 'true',
@@ -610,7 +609,7 @@ $settings = array(
 			'default' => '200',
 			'size' => '5',
 			'max_length' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'default_graph_width' => array(
 			'friendly_name' => __('Graph Template Width'),
 			'description' => __('The default Graph Width to be used for all new Graph Templates.'),
@@ -618,7 +617,7 @@ $settings = array(
 			'default' => '700',
 			'size' => '5',
 			'max_length' => '5'
-		)
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1))
 	),
 	'snmp' => array(
 		'general_header' => array(
@@ -779,7 +778,7 @@ $settings = array(
 			'default' => '161',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1, 'max_range' => 65535)),
 		'snmp_timeout' => array(
 			'friendly_name' => __('Timeout'),
 			'description' => __('Default SNMP timeout in milli-seconds for all new Devices.'),
@@ -787,7 +786,7 @@ $settings = array(
 			'default' => '500',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'snmp_retries' => array(
 			'friendly_name' => __('Retries'),
 			'description' => __('Default SNMP retries for all new Devices.'),
@@ -795,7 +794,7 @@ $settings = array(
 			'default' => '3',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 0)),
 		'availability_header' => array(
 			'friendly_name' => __('Availability/Reachability'),
 			'method' => 'spacer',
@@ -822,7 +821,7 @@ $settings = array(
 			'default' => '23',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 0, 'max_range' => 65535)),
 		'ping_timeout' => array(
 			'friendly_name' => __('Ping Timeout Value'),
 			'description' => __('Default Ping Timeout value in milli-seconds for all new Devices.  The timeout values to use for Device SNMP, ICMP, UDP and TCP pinging.  ICMP Pings will be rounded up to the nearest second.  TCP and UDP connection timeouts on Windows are controlled by the operating system, and are therefore not recommended on Windows.'),
@@ -830,7 +829,7 @@ $settings = array(
 			'default' => '400',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'ping_retries' => array(
 			'friendly_name' => __('Ping Retry Count'),
 			'description' => __('The number of times Cacti will attempt to ping a Device before marking it as down.'),
@@ -838,7 +837,7 @@ $settings = array(
 			'default' => '1',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 0)),
 		'updown_header' => array(
 			'friendly_name' => __('Up/Down Settings'),
 			'collapsible' => 'true',
@@ -851,7 +850,7 @@ $settings = array(
 			'default' => '2',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 0)),
 		'ping_recovery_count' => array(
 			'friendly_name' => __('Recovery Count'),
 			'description' => __('The number of polling intervals a Device must remain up before returning Device to an up status and issuing a notice.'),
@@ -859,7 +858,7 @@ $settings = array(
 			'default' => '3',
 			'max_length' => '10',
 			'size' => '5'
-			)
+			) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 0))
 	),
 	'visual' => array(
 		'themes_header' => array(
@@ -929,7 +928,7 @@ $settings = array(
 			'default' => '170',
 			'max_length' => '5',
 			'size' => '7'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'max_tree_width' => array(
 			'friendly_name' => __('Maximum Tree Width'),
 			'description' => __('The Maximum width of the Tree to expand to, after which time, Tree branches will scroll on the page.') . ' ' . __( '.  This is limited by the php setting \'max_input_vars\', currently:') .  ' ' . ini_get('max_input_vars'),
@@ -937,7 +936,7 @@ $settings = array(
 			'default' => '300',
 			'max_length' => '5',
 			'size' => '7'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'tree_site_includes_templates' => array(
 			'friendly_name' => __('Site Graph Template Expansion'),
 			'description' => __('When viewing Site Trees, should the Graph Templates branch be included as a Site sub-branch?'),
@@ -967,7 +966,7 @@ $settings = array(
 			'default' => '110',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'max_data_query_field_length' => array(
 			'friendly_name' => __('Data Source Field Length'),
 			'description' => __('The maximum Data Query field length.'),
@@ -975,7 +974,7 @@ $settings = array(
 			'default' => '40',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 0)),
 		'graphs_new_header' => array(
 			'friendly_name' => __('Graph Creation'),
 			'collapsible' => 'true',
@@ -1010,7 +1009,7 @@ $settings = array(
 			'max_length' => 5,
 			'size' => 5,
 			'default' => 1000
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'log_refresh_interval' => array(
 			'friendly_name' => __('Log Tail Refresh'),
 			'description' => __('How often do you want the Cacti log display to update.'),
@@ -1025,12 +1024,12 @@ $settings = array(
 		),
 		'clog_exclude' => array(
 			'friendly_name' => __('Exclusion Regex'),
-			'description' => __('Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words \'Admin\' or \'Login\' you would type \'(Admin || Login)\'</strong>'),
+			'description' => __('Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words \'Admin\' or \'Login\' you would type \'(Admin|Login)\'</strong>'),
 			'method' => 'textarea',
 			'textarea_rows' => '4',
 			'textarea_cols' => '80',
 			'max_length' => 512
-		),
+		) + settings_filter(FILTER_CALLBACK, 'clog_exclude_pattern'),
 		'realtime_header' => array(
 			'friendly_name' => __('Real-time Graphs'),
 			'method' => 'spacer',
@@ -1115,7 +1114,7 @@ $settings = array(
 			'default' => '10',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_FLOAT, array('min_range' => 1)),
 		'title_font' => array(
 			'friendly_name' => __('Title Font Setting'),
 			'description' => __('The font to use for Graph Titles.  Enter either a valid True Type Font file or valid Pango font-config value.'),
@@ -1130,7 +1129,7 @@ $settings = array(
 			'default' => '8',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_FLOAT, array('min_range' => 1)),
 		'legend_font' => array(
 			'friendly_name' => __('Legend Font Setting'),
 			'description' => __('The font to use for Graph Legends.  Enter either a valid True Type Font file or valid Pango font-config value.'),
@@ -1145,7 +1144,7 @@ $settings = array(
 			'default' => '7',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_FLOAT, array('min_range' => 1)),
 		'axis_font' => array(
 			'friendly_name' => __('Axis Font Setting'),
 			'description' => __('The font to use for Graph Axis items.  Enter either a valid True Type Font file or valid Pango font-config value.'),
@@ -1160,7 +1159,7 @@ $settings = array(
 			'default' => '7',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_FLOAT, array('min_range' => 1)),
 		'unit_font' => array(
 			'friendly_name' => __('Unit Font Setting'),
 			'description' => __('The font to use for Graph Unit items.  Enter either a valid True Type Font file or valid Pango font-config value.'),
@@ -1180,7 +1179,7 @@ $settings = array(
 			'default' => '08:00',
 			'max_length' => '5',
 			'size' => '60'
-			),
+			) + settings_filter(FILTER_VALIDATE_REGEXP, array('regexp' => '/^\d{1,2}:\d{2}$/')),
 		'business_hours_end' => array(
 			'friendly_name' => __('End of Business Day'),
 			'description' => __('The time your business hours end. Format: hh:mm'),
@@ -1188,7 +1187,7 @@ $settings = array(
 			'default' => '18:00',
 			'max_length' => '6',
 			'size' => '60'
-			),
+			) + settings_filter(FILTER_VALIDATE_REGEXP, array('regexp' => '/^\d{1,2}:\d{2}$/')),
 		'business_hours_hideWeekends' => array(
 			'friendly_name' => __('Hide Weekends'),
 			'description' => __('Only show business hours during weekdays.'),
@@ -1208,7 +1207,7 @@ $settings = array(
 			'default' => 'ccccccff',
 			'max_length' => '8',
 			'size' => '60'
-		),
+		) + settings_filter(FILTER_VALIDATE_REGEXP, array('regexp' => '/^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/')),
         'business_hours_max_days' => array(
             'friendly_name' => __('Maximum number of days to show business hours'),
             'description' => __('After this number of days, the business hours will not be added to the graph. <br/>Recommended: 62 days'),
@@ -1216,7 +1215,7 @@ $settings = array(
             'default' => '62',
             'max_length' => '3',
             'size' => '60'
-        )
+        ) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1))
 
 	),
 	'poller' => array(
@@ -1327,7 +1326,7 @@ $settings = array(
 			'default' => '10',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'snmp_bulk_walk_size' => array(
 			'friendly_name' => __('SNMP Bulkwalk Fetch Size'),
 			'description' => __('How many OID\'s should be returned per snmpbulkwalk request?  For Devices with large SNMP trees, increasing this size will increase re-index performance over a WAN.'),
@@ -1377,7 +1376,7 @@ $settings = array(
 			'default' => '1',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1, 'max_range' => 15)),
 		'script_timeout' => array(
 			'friendly_name' => __('Script and Script Server Timeout Value'),
 			'description' => __('The maximum time that spine will wait on a script to complete.  This timeout value is in seconds and is only valid for the spine Data Collector.'),
@@ -1385,7 +1384,7 @@ $settings = array(
 			'default' => '25',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'reindex_header' => array(
 			'friendly_name' => __('Periodic All Device Re-Index'),
 			'collapsible' => 'true',
@@ -1534,7 +1533,7 @@ $settings = array(
 			'default' => '1',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'max_threads' => array(
 			'friendly_name' => __('Threads per Process'),
 			'description' => __('The Default Threads allowed per process.  NOTE: Starting in Cacti 1.2+, this setting is maintained in the Data Collector, and this is simply the Preset.  Using a higher number when using Spine will improve performance.  However, ensure that you have enough MySQL/MariaDB connections to support the following equation: connections = data collectors * processes * (threads + script servers).  You must also ensure that you have enough spare connections for user login connections as well.'),
@@ -1542,7 +1541,7 @@ $settings = array(
 			'default' => '1',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 	),
 	'authentication' => array(
 		'auth_header' => array(
@@ -1642,7 +1641,7 @@ $settings = array(
 			'default' => '8',
 			'max_length' => 2,
 			'size' => 4
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 0, 'max_range' => 99)),
 		'secpass_reqmixcase' => array(
 			'friendly_name' => __('Require Mix Case'),
 			'description' => __('This will require new passwords to contains both lower and upper-case characters.'),
@@ -1771,7 +1770,7 @@ $settings = array(
 			'max_length' => '5',
 			'default' => '389',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1, 'max_range' => 65535)),
 		'ldap_port_ssl' => array(
 			'friendly_name' => __('Port SSL'),
 			'description' => __('TCP port for LDAPS for SSL communications.  Default is 636.'),
@@ -1779,7 +1778,7 @@ $settings = array(
 			'max_length' => '5',
 			'default' => '636',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1, 'max_range' => 65535)),
 		'ldap_version' => array(
 			'friendly_name' => __('Protocol Version'),
 			'description' => __('Protocol Version to connect to the server with.'),
@@ -1794,7 +1793,7 @@ $settings = array(
 			'max_length' => '5',
 			'default' => '2',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 0)),
 		'ldap_bind_timeout' => array(
 			'friendly_name' => __('Bind Timeout'),
 			'description' => __('The Bind Timeout in seconds.'),
@@ -1802,7 +1801,7 @@ $settings = array(
 			'max_length' => '5',
 			'default' => '5',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 0)),
 		'ldap_debug' => array(
 			'friendly_name' => __('LDAP Debug Mode'),
 			'description' => __('If Checked Cacti will log extra LDAP information to the Cacti log during Binding and Searching activities.'),
@@ -1893,7 +1892,7 @@ $settings = array(
 		),
 		'ldap_search_filter' => array(
 			'friendly_name' => __('Search Filter'),
-			'description' => __('Search filter to use to locate the user in the LDAP directory, such as for windows: <i>\'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))\'</i> or for OpenLDAP: <i>\'(&(objectClass=account)(uid=&lt;username&gt))\'</i>.  \'&lt;username&gt\' is replaced with the username that was supplied at the login prompt. '),
+			'description' => __('Search filter to use to locate the user in the LDAP directory, such as for windows: <i>\'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))\'</i> or for OpenLDAP: <i>\'(&amp;(objectClass=account)(uid=&lt;username&gt;))\'</i>.  \'&lt;username&gt;\' is replaced with the username that was supplied at the login prompt. '),
 			'method' => 'textbox',
 			'max_length' => '255'
 		),
@@ -1939,7 +1938,7 @@ $settings = array(
 			'max_length' => 255,
 			'size' => '60',
 			'default' => 'http://' . gethostname() . $config['url_path']
-		),
+		) + settings_filter(FILTER_CALLBACK, 'auth_basic_logout_url_validate'),
 		'settings_email_header' => array(
 			'friendly_name' => __('Emailing Options'),
 			'method' => 'spacer',
@@ -1955,7 +1954,7 @@ $settings = array(
 			'description' => __('This is a Email account used for sending a test message to ensure everything is working properly.'),
 			'method' => 'textbox',
 			'max_length' => 255,
-		),
+		) + settings_filter(FILTER_CALLBACK, 'validate_email_list'),
 		'settings_how' => array(
 			'friendly_name' => __('Mail Services'),
 			'description' => __('Which mail service to use in order to send mail'),
@@ -1978,7 +1977,7 @@ $settings = array(
 			'description' => __('This is the Email address that the Email will appear from.'),
 			'method' => 'textbox',
 			'max_length' => 255,
-		),
+		) + settings_filter(FILTER_CALLBACK, 'validate_email_list'),
 		'settings_from_name' => array(
 			'friendly_name' => __('From Name'),
 			'description' => __('This is the actual name that the Email will appear from.'),
@@ -1992,7 +1991,7 @@ $settings = array(
 			'default' => 120,
 			'max_length' => 4,
 			'size' => 5
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 0, 'max_range' => 9999)),
 		'settings_sendmail_header' => array(
 			'friendly_name' => __('Sendmail Options'),
 			'collapsible' => 'true',
@@ -2026,7 +2025,7 @@ $settings = array(
 			'max_length' => 255,
 			'default' => 25,
 			'size' => 5
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1, 'max_range' => 65535)),
 		'settings_smtp_username' => array(
 			'friendly_name' => __('SMTP Username'),
 			'description' => __('The username to authenticate with when sending via SMTP. (Leave blank if you do not require authentication.)'),
@@ -2057,7 +2056,7 @@ $settings = array(
 			'default' => '10',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'reports_header' => array(
 			'friendly_name' => __('Reporting Presets'),
 			'method' => 'spacer',
@@ -2101,14 +2100,14 @@ $settings = array(
 			'method' => 'textbox',
 			'default' => '',
 			'max_length' => '30'
-		),
+		) + settings_filter(FILTER_VALIDATE_IP),
 		'settings_dns_secondary' => array(
 			'friendly_name' => __('Secondary DNS IP Address'),
 			'description' => __('Enter the secondary DNS IP Address to utilize for reverse lookups.'),
 			'method' => 'textbox',
 			'default' => '',
 			'max_length' => '30'
-		),
+		) + settings_filter(FILTER_VALIDATE_IP),
 		'settings_dns_timeout' => array(
 			'friendly_name' => __('DNS Timeout'),
 			'description' => __('Please enter the DNS timeout in milliseconds.  Cacti uses a PHP based DNS resolver.'),
@@ -2116,7 +2115,7 @@ $settings = array(
 			'default' => '500',
 			'max_length' => '10',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 	),
 	'boost' => array(
 		'boost_hq_header' => array(
@@ -2178,7 +2177,7 @@ $settings = array(
 			'default' => '1000000',
 			'max_length' => '20',
 			'size' => '10'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'boost_rrd_update_max_records_per_select' => array(
 			'friendly_name' => __('Target Archive Rows Per Range'),
 			'description' => __('The Boost updater assigns complete Local Data IDs to contiguous ranges near this row count. A single Local Data ID is never split, so a range can exceed the target. Lower this value to reduce updater memory and query time. The default value is 50000.'),
@@ -2193,7 +2192,7 @@ $settings = array(
 			'default' => '2000',
 			'max_length' => '20',
 			'size' => '10'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'boost_poller_mem_limit' => array(
 			'friendly_name' => __('Memory Limit for Boost and Poller'),
 			'description' => __('The maximum amount of memory for the Cacti Poller and Boosts Poller'),
@@ -2215,7 +2214,7 @@ $settings = array(
 			'default' => '10000',
 			'max_length' => '6',
 			'size' => '8'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1, 'max_range' => 100000)),
 		'boost_failure_retry_budget' => array(
 			'friendly_name' => __('Failed RRD Retry Budget'),
 			'description' => __('Maximum queued RRD destinations retried by one scheduled Boost run.'),
@@ -2223,7 +2222,7 @@ $settings = array(
 			'default' => '100',
 			'max_length' => '4',
 			'size' => '8'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1, 'max_range' => 1000)),
 		'boost_failure_max_retries' => array(
 			'friendly_name' => __('Maximum Failed RRD Retries'),
 			'description' => __('Queued RRD updates are explicitly discarded after this many failed automatic attempts.'),
@@ -2231,7 +2230,7 @@ $settings = array(
 			'default' => '8',
 			'max_length' => '3',
 			'size' => '8'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1, 'max_range' => 100)),
 		'boost_failure_max_age_days' => array(
 			'friendly_name' => __('Maximum Failed RRD Age'),
 			'description' => __('Days to retain the latest failed RRD update before explicit discard.'),
@@ -2239,7 +2238,7 @@ $settings = array(
 			'default' => '7',
 			'max_length' => '2',
 			'size' => '8'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1, 'max_range' => 30)),
 		'path_boost_log' => array(
 			'friendly_name' => __('Boost Debug Log'),
 			'description' => __('If this field is non-blank, Boost will log RRDUpdate output from the boost	poller process.'),
@@ -2328,7 +2327,7 @@ $settings = array(
 			'default' => '12:00am',
 			'max_length' => '20',
 			'size' => '10'
-		),
+		) + settings_filter(FILTER_VALIDATE_REGEXP, array('regexp' => '/^\d{1,2}:\d{2}\s*([ap]m)?$/i')),
 		'dsstats_poller_mem_limit' => array(
 			'friendly_name' => __('Memory Limit for Data Source Statistics Data Collector'),
 			'description' => __('The maximum amount of memory for the Cacti Poller and Data Source Statistics Poller'),
@@ -2337,9 +2336,15 @@ $settings = array(
 			'array' => $dsstats_max_memory
 		),
 		'rrdcheck_hq_header' => array(
-			'friendly_name' => __('RRDfile Check'),
+			'friendly_name' => __('RRDfile Checking and Repair'),
 			'collapsible' => 'true',
 			'method' => 'spacer',
+		),
+		'rrd_add_missing_ds' => array(
+			'friendly_name' => __('Add Missing Data Sources'),
+			'description' => __('When an RRDfile update fails because the RRDfile does not contain a Data Source that its Data Template defines, add the missing Data Source to the RRDfile with \'rrdtool tune\' and retry the update.  Each Data Source added is logged as a WARNING.  When disabled, the update failure is logged and the RRDfile is left unchanged.  Requires RRDtool 1.5 or later.'),
+			'method' => 'checkbox',
+			'default' => ''
 		),
 		'rrdcheck_enable' => array(
 			'friendly_name' => __('Enable RRDfile Check'),
@@ -2426,7 +2431,7 @@ $settings = array(
 			'max_length' => '5',
 			'size' => '5',
 			'default' => '100'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)),
 		'rrdp_header' => array(
 			'friendly_name' => __('RRDtool Proxy Server'),
 			'method' => 'spacer',
@@ -2445,7 +2450,7 @@ $settings = array(
 			'max_length' => '5',
 			'default' => '40301',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1, 'max_range' => 65535)),
 		'rrdp_fingerprint' => array(
 			'friendly_name' => __('RSA Fingerprint'),
 			'description' => __('The fingerprint of the current public RSA key the proxy is using. This is required to establish a trusted connection.'),
@@ -2477,7 +2482,7 @@ $settings = array(
 			'max_length' => '5',
 			'default' => '40301',
 			'size' => '5'
-		),
+		) + settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1, 'max_range' => 65535)),
 		'rrdp_fingerprint_backup' => array(
 			'friendly_name' => __('RSA Fingerprint'),
 			'description' => __('The fingerprint of the current public RSA key the backup proxy is using. This required to establish a trusted connection.'),
@@ -2633,7 +2638,7 @@ $settings = array(
 			'default' => '12:00am',
 			'max_length' => '10',
 			'size' => '10'
-		),
+		) + settings_filter(FILTER_VALIDATE_REGEXP, array('regexp' => '/^\d{1,2}:\d{2}\s*([ap]m)?$/i')),
 		'spikekill_templates' => array(
 			'friendly_name' => __('Graph Templates to Spike Kill'),
 			'method' => 'drop_multi',

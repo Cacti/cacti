@@ -1,6 +1,6 @@
 # Cisco HSRP state query
 
-The Cisco Router package includes the Cisco HSRP State data query. It discovers
+The updated Cisco HSRP State query discovers
 rows exposed by CISCO-HSRP-MIB, using the complete `ifIndex.group` index. For
 example, `15.1` and `17.1` are separate groups even though both use group number 1.
 
@@ -8,6 +8,13 @@ The query polls the state column and displays the virtual IPv4 address, priority
 and learned hold time in milliseconds. State values are initial (1), learn (2),
 listen (3), speak (4), standby (5) and active (6). The learned hold-time column is
 used rather than the configured hello-time column previously labelled as hold time.
+
+## Check the package before upgrading
+
+The query and graph title need to be updated together. Check that the installed
+`resource/snmp_queries/cisco_hsrp.xml` uses `hsrpIndex` and that the graph title
+ends in `|query_hsrpIndex|`. A package with the old query can overwrite a manual
+update. Check both settings again after importing Cisco Router.
 
 ## Existing installations
 
@@ -17,11 +24,16 @@ group number alone. When two interfaces report the same state, re-indexing can
 silently bind the data source to the wrong interface and mix its samples into
 the original graph's history.
 
-After installing the corrected Cisco Router package, confirm that
-`resource/snmp_queries/cisco_hsrp.xml` contains the corrected query. If the importer
-preserves an existing resource file, replace that file with the matching version
-from this release. Re-run the device's Cisco HSRP State data query and inspect the
-interface/group indexes in Create Graphs.
+Use the signed Cisco Router package once it includes both updates. To test
+from source with Cisco Router already installed, copy the updated
+`resource/snmp_queries/cisco_hsrp.xml` into the same path under Cacti. In
+**Import Templates**, preview `install/templates/Cisco_HSRP.xml`. It updates
+the existing **Cisco - HSRP State** graph template and uses its installed
+data source. Check for local customisations before applying the update.
+
+Re-run **Cisco - HSRP State** on the device. Check the interface and group
+indexes under **Create Graphs**. A device with group 1 on interfaces 15 and 17
+should show separate rows for `15.1` and `17.1`.
 
 Re-point each old data source to the verified `ifIndex.group` or create a
 replacement graph from the correct row. For example, if the original state OID

@@ -214,8 +214,14 @@ msgstr "集約名："
 msgid "New Aggregate"
 msgstr "新しい集計"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "[続行]をクリックして、選択したグラフを下のレポートに追加します。"
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "[続行]をクリックして、選択したグラフを下のレポートに追加します。"
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2535,7 +2541,7 @@ msgstr[0] "カラーテンプレートを同期"
 msgid "Color Template Items [new]"
 msgstr "カラーテンプレートアイテム [新規]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "カラーテンプレートアイテム[編集：%s]"
@@ -2588,8 +2594,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "次のカラーテンプレートの色を削除するには、[続行]をクリックします。"
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "カラー名："
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "カラーテンプレート"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -2600,14 +2608,10 @@ msgid "Remove Color Item"
 msgstr "カラーアイテムを削除"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "カラーテンプレート項目[レポート項目を編集：%s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "カラーテンプレート項目[新しいレポート項目：%s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "カラーテンプレートアイテム [新規]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2947,6 +2951,22 @@ msgstr ""
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "正規表現\"%s\"は無効です。エラーは%sです"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "このデータ入力方式の名前。"
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3133,6 +3153,10 @@ msgid "No Data Input Methods Found"
 msgstr "データ入力方法が見つかりません"
 
 #: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "次のデータクエリを削除するには、[続行]をクリックします。"
@@ -3317,6 +3341,10 @@ msgid "No Data Queries Found"
 msgstr "データクエリが見つかりません"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "このページからハートビートを変更しても、既存のデータソースのハートビートは変更されません。RRDtoolの「調整」機能を使用して、既存のRRDfilesハートビートに変更を加えるか、CLIユーティリティupdate_heartbeat.phpを実行して修正します。<br>"
 
@@ -3369,6 +3397,12 @@ msgstr "（一部の要素は読み取り専用）"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [編集：%s %s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[新規]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3835,6 +3869,11 @@ msgstr "アグリゲートがありません"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "プロファイルを変更(G)"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -4523,7 +4562,7 @@ msgstr "ダウンロード"
 msgid "Change Graph Template"
 msgstr "新規グラフテンプレートを変更する"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "集約グラフを作成する"
 
@@ -5681,6 +5720,12 @@ msgstr "グラフが見つかりません。削除されたか、データベー
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "SNMPv3認証パスフレーズは8文字以上でなければなりません。"
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "SNMPv3認証パスフレーズは8文字以上でなければなりません。"
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "一部のグラフは更新されません。データクエリベースのグラフのデバイスを変更できません。"
@@ -6375,6 +6420,18 @@ msgstr "サーベイ"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "データコレクタ"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "色[編集：%s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "データコレクター"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -7723,9 +7780,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "最初の再インデックスでの自動検出/設定"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d繰り返し"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d 反復回数"
 
 #: include/global_form.php
 #, php-format
@@ -10006,7 +10064,9 @@ msgid "Exclusion Regex"
 msgstr "除外正規表現"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "この正規表現に一致するすべての文字列はユーザー表示から除外されます。 <strong>たとえば、「Admin」または「Login」という単語を含むすべてのログ行を除外する場合は、「（Admin || Login）」と入力します。</strong>"
 
 #: include/global_settings.php
@@ -10856,7 +10916,9 @@ msgid "Search Filter"
 msgstr "検索フィルター"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "LDAP ディレクトリ内でユーザーを検索するために使用する検索フィルターです。Windows の場合は <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i>、OpenLDAP の場合は <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i> のようになります。'&lt;username&gt' はログインプロンプトで入力されたユーザー名に置き換えられます。 "
 
 #: include/global_settings.php user_domains.php
@@ -12048,7 +12110,9 @@ msgid "Objects"
 msgstr "道具とイメージ"
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+#, fuzzy
+#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr "青いフォント色は、ルールが問題のオブジェクトに適用されることを示します。他のオブジェクトはルールの対象になりません。"
 
 #: lib/api_automation.php
@@ -14238,6 +14302,24 @@ msgid "Report Title"
 msgstr "レポートのタイトル"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "レポートのタイトル"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "レポート"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "1 Hour"
+msgid "Hourly"
+msgstr "1時間"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "レポート無効 - 所有者なし"
 
@@ -14462,6 +14544,28 @@ msgstr "依存関係が見つかりました："
 #: lib/import.php
 msgid "Unmet Dependency:"
 msgstr "満たされていない依存関係："
+
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "ファイルが選択されてません"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "空"
 
 #: lib/installer.php
 msgid "Path was not writable"
@@ -15988,6 +16092,11 @@ msgstr "XMLファイルの書き込み中にエラーが発生しました: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "エラー： RRDファイル%sは書き込み可能ではありません"
 
@@ -16854,8 +16963,10 @@ msgid "Sort for Ordering"
 msgstr "注文のために並べ替え"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "ページが見つかりません"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "外部リンク"
 
 #: links.php
 msgid "Console Menu"
@@ -16914,7 +17025,9 @@ msgid "Web URL Location"
 msgstr "Web URLの場所"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "この外部リンクに使用する有効なURL。タイプを含める必要があります（例：http://www.cacti.net）。多くのWebサイトでは、外部サイトのiframeに埋め込むことが許可されていないため、外部リンクが機能しない場合があります。"
 
 #: links.php
@@ -17213,7 +17326,9 @@ msgid "Template Type"
 msgstr "テンプレート タイトル"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "変更点/差分"
 
 #: package_import.php templates_import.php
@@ -17243,6 +17358,32 @@ msgstr "データソースとグラフテンプレートの推奨値レコード
 #: package_import.php
 msgid "Package Import"
 msgstr "インポート"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "ドキュメントページ'%s'カウントにローカルで到達できません。"
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "そこからあなたはより多くの情報を得ることができます。"
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "パッケージ\"%s\"のダウンロードまたは検証に失敗しました"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr ""
 
 #: plugins.php
 msgid "Uninstall"
@@ -17732,12 +17873,12 @@ msgid "Clear Statistics for Data Collector"
 msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "データコレクターの統計をクリア"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "サイト[編集:%s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "サイト[新規]"
 
@@ -18019,7 +18160,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "グラフアクセス許可モデルを変更した後、ユーザーとユーザーグループの有効なグラフアクセス許可を監査して、グラフを適切に制御できることを確認する必要があります。注：デバイスまたはグラフテンプレートグラフ権限モデルですべてのグラフを制限する場合は、デフォルトのグラフポリシーを「拒否」に設定する必要があります。"
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "ポーラー間隔はCron間隔より小さくなければなりません"
 
 #: settings.php
@@ -18218,6 +18361,30 @@ msgstr[0] "サイトを複製します"
 msgid "Site not found."
 msgstr "サイトが見つかりません。"
 
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "サイトが見つかりません。"
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "ツリールールが見つかりません"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "集約グラフは存在しません"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "データソースを使用しているグラフおよび集約グラフの数です。"
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr "サイト名"
@@ -18272,10 +18439,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Cactiからエクスポートしたいテンプレートタイプを選択します。"
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "エクスポートするデバイステンプレート"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "XMLにエクスポートするテンプレートを選択します。"
 
@@ -18311,6 +18474,18 @@ msgstr "ファイルをローカルに保存する"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "利用可能なテンプレート [%s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "致命的エラー: ファイル '%s' が存在しません。"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "エクスポート"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18379,6 +18554,12 @@ msgstr "エラー"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "一時フォルダにアクセスできませんでした。インポート機能は無効です"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "テンプレートXMLファイル\"%s\"の検証に失敗しました"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20273,6 +20454,45 @@ msgstr "合計タイプ"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "このデータクエリに関連付けられたデータソースのデータを収集するために使用されるデータ入力メソッド。"
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "ユーザー名は既に使用されています。"
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "カラーテンプレート項目[レポート項目を編集：%s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "カラーテンプレート項目[新しいレポート項目：%s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "ページが見つかりません"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "エクスポートするデバイステンプレート"
+
+#~ msgid "Color Name:"
+#~ msgstr "カラー名："
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d繰り返し"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "グラフの詳細、ズーミングおよびデバッグユーティリティ"

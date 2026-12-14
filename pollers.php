@@ -41,13 +41,13 @@ if ($config['poller_id'] == 1 && is_realm_allowed(15)) {
 }
 
 $poller_status = array(
-	0 => '<div class="deviceUnknown">'    . __('New/Idle')     . '</div>',
-	1 => '<div class="deviceUp">'         . __('Running')      . '</div>',
-	2 => '<div class="deviceRecovering">' . __('Idle')         . '</div>',
-	3 => '<div class="deviceDown">'       . __('Down')         . '</div>',
-	4 => '<div class="deviceDisabled">'   . __('Disabled')     . '</div>',
-	5 => '<div class="deviceDown">'       . __('Recovering')   . '</div>',
-	6 => '<div class="deviceDown">'       . __('Heartbeat')    . '</div>',
+	0 => '<span class="deviceStatus deviceUnknown">'    . __('New/Idle')     . '</span>',
+	1 => '<span class="deviceStatus deviceUp">'         . __('Running')      . '</span>',
+	2 => '<span class="deviceStatus deviceRecovering">' . __('Idle')         . '</span>',
+	3 => '<span class="deviceStatus deviceDown">'       . __('Down')         . '</span>',
+	4 => '<span class="deviceStatus deviceDisabled">'   . __('Disabled')     . '</span>',
+	5 => '<span class="deviceStatus deviceDown">'       . __('Recovering')   . '</span>',
+	6 => '<span class="deviceStatus deviceDown">'       . __('Heartbeat')    . '</span>',
 );
 
 /* file: pollers.php, action: edit */
@@ -334,7 +334,7 @@ function form_save() {
 
 		if (isset($save['dbhost'])) {
 			if (poller_check_duplicate_poller_id($save['id'], $save['dbhost'], 'dbhost')) {
-				raise_message('dupe_dbhost', __('You have already used this database hostname \'%s\'.  Please enter a non-duplicate database hostname.', $save['hostname']), MESSAGE_LEVEL_ERROR);
+				raise_message('dupe_dbhost', __('You have already used this database hostname \'%s\'.  Please enter a non-duplicate database hostname.', $save['dbhost']), MESSAGE_LEVEL_ERROR);
 				$error = true;
 			}
 		}
@@ -373,10 +373,9 @@ function poller_check_duplicate_poller_id($poller_id, $hostname, $column) {
 	if (is_ipaddress($hostname)) {
 		$address = @gethostbyaddr($hostname);
 
-		if ($address != $hostname) {
+		/* a failed reverse lookup returns false, which is not a name to match */
+		if ($address !== false && $address != $hostname) {
 			$ip_hostnames[$address] = $address;
-		} else {
-			$ip_addresses[$address] = $address;
 		}
 
 		$ip_addresses[$hostname] = $hostname;
@@ -406,7 +405,7 @@ function poller_check_duplicate_poller_id($poller_id, $hostname, $column) {
 			}
 		}
 	} else {
-		$ip_hostname[$hostname] = $hostname;
+		$ip_hostnames[$hostname] = $hostname;
 
 		$address = @gethostbyname($hostname);
 
@@ -415,33 +414,26 @@ function poller_check_duplicate_poller_id($poller_id, $hostname, $column) {
 		}
 	}
 
-	$sql_where1 = '';
+	/* $column is one of the literal column names passed by form_save(),
+	   every looked up name or address is bound */
+	$sql_where  = array();
+	$sql_params = array($poller_id);
+
 	if (cacti_sizeof($ip_addresses)) {
-		$sql_where1 = "$column IN ('" . implode("','", $ip_addresses) . "')";
+		$sql_where[] = "$column IN (" . implode(', ', array_fill(0, cacti_sizeof($ip_addresses), '?')) . ')';
+		$sql_params  = array_merge($sql_params, array_values($ip_addresses));
 	}
 
-	$sql_where2 = '';
-	if (cacti_sizeof($ip_hostnames)) {
-		foreach($ip_hostnames as $host) {
-			$parts = explode('.', $host);
-			$sql_where2 .= ($sql_where2 != '' ? ' OR ':' (') .
-				"($column = " . db_qstr($parts[0]) .
-				" OR $column = " . db_qstr($host) . ")";
-		}
-		$sql_where2 .= ')';
+	foreach($ip_hostnames as $host) {
+		$parts = explode('.', $host);
+		$sql_where[]  = "($column = ? OR $column = ?)";
+		$sql_params[] = $parts[0];
+		$sql_params[] = $host;
 	}
 
-	if ($sql_where1 != '' || $sql_where2 != '') {
-		$sql_where = ' AND (' . $sql_where1 . ($sql_where1 != '' && $sql_where2 != '' ? ' OR ':'') . $sql_where2 . ')';
-	} else {
-		$sql_where = '';
-	}
+	$sql = 'SELECT id FROM poller WHERE id != ?' . (cacti_sizeof($sql_where) ? ' AND (' . implode(' OR ', $sql_where) . ')' : '');
 
-	$duplicate = db_fetch_cell_prepared("SELECT id
-		FROM poller
-		WHERE id != ?
-		$sql_where",
-		array($poller_id));
+	$duplicate = db_fetch_cell_prepared($sql, $sql_params);
 
 	if (empty($duplicate)) {
 		return false;
@@ -466,7 +458,7 @@ function poller_host_duplicate($poller_id, $host) {
 			FROM poller
 			WHERE dbhost LIKE ?
 			AND id != ?',
-			array($host . '%', $poller_id));
+			array(db_like_escape($host) . '%', $poller_id));
 	}
 }
 
@@ -688,11 +680,11 @@ function poller_edit() {
 			WHERE id = ?',
 			array(get_request_var('id')));
 
-		$header_label = __esc('Site [edit: %s]', $poller['name']);
+		$header_label = __esc('Data Collector [edit: %s]', $poller['name']);
 	} else {
 		$poller = array();
 
-		$header_label = __('Site [new]');
+		$header_label = __('Data Collector [new]');
 	}
 
 	form_start('pollers.php', 'poller');
@@ -1037,7 +1029,7 @@ function pollers() {
 
 			function applyFilter() {
 				strURL  = 'pollers.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&refresh='+$('#refresh').val();
 				strURL += '&rows='+$('#rows').val();
 				loadPageNoHeader(strURL);
@@ -1091,7 +1083,7 @@ function pollers() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('pollers.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('Pollers'), 'page', 'main');
+	$nav = html_nav_bar('pollers.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('Pollers'), 'page', 'main');
 
 	form_start('pollers.php', 'chk');
 

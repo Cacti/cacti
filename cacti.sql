@@ -1115,7 +1115,6 @@ CREATE TABLE data_input_data (
   value text,
   PRIMARY KEY (data_input_field_id,data_template_data_id),
   KEY data_template_data_id (data_template_data_id),
-  KEY data_input_field_id (data_input_field_id),
   KEY t_value (t_value)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
 
@@ -1845,6 +1844,9 @@ CREATE TABLE host (
   snmp_sysName varchar(300) NOT NULL default '',
   snmp_sysLocation varchar(300) NOT NULL default '',
   availability_method smallint(5) unsigned NOT NULL default '1',
+  stream_availability tinyint(3) unsigned NOT NULL default '0',
+  stream_state tinyint(3) unsigned NOT NULL default '0',
+  stream_state_time int(10) unsigned NOT NULL default '0',
   ping_method smallint(5) unsigned default '0',
   ping_port int(10) unsigned default '0',
   ping_timeout int(10) unsigned default '500',

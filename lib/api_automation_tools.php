@@ -114,7 +114,7 @@ function getHostsByDescription($hostTemplateIds = false) {
 
 	$tmpArray = db_fetch_assoc_prepared("SELECT h.id, h.description
 		FROM host AS h
-		INNER JOIN host_template AS ht
+		LEFT JOIN host_template AS ht
 		ON h.host_template_id = ht.id
 		$sql_where
 		ORDER BY h.description", $filter['params']);

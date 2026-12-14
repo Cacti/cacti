@@ -77,7 +77,9 @@ function form_save() {
 		$save['id']          = get_request_var('id');
 		$save['hash']        = get_hash_gprint(get_request_var('id'));
 		$save['name']        = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
-		$save['gprint_text'] = form_input_validate(get_nfilter_request_var('gprint_text'), 'gprint_text', '', false, 3);
+		/* rrdtool wants one numeric conversion and at most one unit conversion, or a right axis
+		 * timestamp or duration format made of strftime conversions */
+		$save['gprint_text'] = form_input_validate(get_nfilter_request_var('gprint_text'), 'gprint_text', '^(([^%]|%%)*%[-+ 0#]?[0-9]*(\.[0-9]+)?l[eEfFgG]([^%]|%%)*(%[sS])?([^%]|%%)*|([^%]|%%)*(%[-+ 0#]?[0-9]*(\.[0-9]+)?[aAbBcCdDeFGhHIjkmMnprRStTuUVwWxXyYzZ]([^%]|%%)*)+)$', false, 3);
 
 		if (!is_error_message()) {
 			$gprint_preset_id = sql_save($save, 'graph_templates_gprint');
@@ -314,7 +316,7 @@ function gprint_presets() {
 
 			function applyFilter() {
 				strURL  = 'gprint_presets.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&rows='+$('#rows').val();
 				strURL += '&has_graphs='+$('#has_graphs').is(':checked');
 				loadPageNoHeader(strURL);
@@ -428,7 +430,7 @@ function gprint_presets() {
 		)
 	);
 
-	$nav = html_nav_bar('gprint_presets.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('GPRINTs'), 'page', 'main');
+	$nav = html_nav_bar('gprint_presets.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('GPRINTs'), 'page', 'main');
 
 	form_start('gprint_presets.php', 'chk');
 

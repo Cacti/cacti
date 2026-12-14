@@ -177,6 +177,12 @@ function utilities_view_tech() {
 
 	/* set the default tab */
 	load_current_session_value('tab', 'sess_ts_tabs', 'summary');
+
+	if (!isset($tabs[get_nfilter_request_var('tab')])) {
+		set_request_var('tab', 'summary');
+		$_SESSION['sess_ts_tabs'] = 'summary';
+	}
+
 	$current_tab = get_nfilter_request_var('tab');
 
 	$page = 'utilities.php?action=view_tech&header=false&tab=' . $current_tab;
@@ -1344,7 +1350,7 @@ function utilities_view_logfile() {
 			'default' => '-1'
 			),
 		'rfilter' => array(
-			'filter'  => FILTER_VALIDATE_IS_REGEX,
+			'filter'  => FILTER_UNSAFE_RAW,
 			'pageset' => true,
 			'default' => ''
 			),
@@ -1414,7 +1420,7 @@ function utilities_view_logfile() {
 			'&message_type=' + $('#message_type').val() +
 			'&refresh=' + $('#refresh').val() +
 			'&reverse=' + $('#reverse').val() +
-			'&rfilter=' + base64_encode($('#rfilter').val()) +
+			'&rfilter=' + encodeURIComponent($('#rfilter').val()) +
 			'&filename=' + encodeURIComponent($('#filename').val()) +
 			'&action=view_logfile' +
 			'&header=false';
@@ -1494,12 +1500,11 @@ function utilities_view_logfile() {
 					</td>
 					<td>
 						<select id='message_type'>
-							<option value='-1'<?php if (get_request_var('message_type') == '-1') {?> selected<?php }?>><?php print __('All');?></option>
-							<option value='1'<?php if (get_request_var('message_type') == '1') {?> selected<?php }?>><?php print __('Stats');?></option>
-							<option value='2'<?php if (get_request_var('message_type') == '2') {?> selected<?php }?>><?php print __('Warnings');?></option>
-							<option value='3'<?php if (get_request_var('message_type') == '3') {?> selected<?php }?>><?php print __('Errors');?></option>
-							<option value='4'<?php if (get_request_var('message_type') == '4') {?> selected<?php }?>><?php print __('Debug');?></option>
-							<option value='5'<?php if (get_request_var('message_type') == '5') {?> selected<?php }?>><?php print __('SQL Calls');?></option>
+							<?php
+							foreach (clog_message_types() as $index => $type) {
+								print "<option value='" . $index . "'" . (get_request_var('message_type') == $index ? ' selected' : '') . '>' . $type . '</option>';
+							}
+							?>
 						</select>
 					</td>
 					<td>
@@ -1545,7 +1550,7 @@ function utilities_view_logfile() {
 
 	/* read logfile into an array and display */
 	$total_rows      = 0;
-	$number_of_lines = get_request_var('tail_lines') < 0 ? read_config_option('max_display_rows') : get_request_var('tail_lines');
+	$number_of_lines = clog_display_lines(get_request_var('tail_lines'));
 
 	$logcontents = tail_file($logfile, $number_of_lines, get_request_var('message_type'), get_request_var('rfilter'), $page_nr, $total_rows);
 
@@ -3294,8 +3299,14 @@ function snmpagent_utilities_run_eventlog(){
 	/* ================= input validation ================= */
 	get_filter_request_var('receiver');
 
-	if(!in_array(get_request_var('severity'), array_keys($severity_levels)) && get_request_var('severity') != '-1' && get_request_var('severity') != '') {
-		die_html_input_error();
+	if (isset_request_var('severity')) {
+		$severity = get_nfilter_request_var('severity');
+
+		if (!in_array($severity, array_keys($severity_levels)) && $severity != '-1' && $severity != '') {
+			die_html_input_error();
+		}
+
+		set_request_var('severity', $severity);
 	}
 	/* ==================================================== */
 
@@ -3352,7 +3363,7 @@ function snmpagent_utilities_run_eventlog(){
 		strURL += '&severity=' + $('#severity').val();
 		strURL += '&receiver=' + $('#receiver').val();
 		strURL += '&rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -3459,26 +3470,28 @@ function snmpagent_utilities_run_eventlog(){
 
 	html_end_box();
 
-	$sql_where = ' 1';
+	$sql_where  = 'WHERE 1';
+	$sql_params = array();
 
-	/* filter by severity */
-	if(get_request_var('receiver') != '-1') {
-		$sql_where .= " AND snl.manager_id='" . get_request_var('receiver') . "'";
+	/* filter by receiver */
+	if (get_request_var('receiver') != '-1') {
+		$sql_where   .= ' AND snl.manager_id = ?';
+		$sql_params[] = get_request_var('receiver');
 	}
 
 	/* filter by severity */
 	if (get_request_var('severity') == '-1') {
 	/* Show all items */
 	} elseif (!isempty_request_var('severity')) {
-		$sql_where .= " AND snl.severity='" . get_request_var('severity') . "'";
+		$sql_where   .= ' AND snl.severity = ?';
+		$sql_params[] = get_request_var('severity');
 	}
 
 	/* filter by search string */
 	if (get_request_var('filter') != '') {
-		$sql_where .= ' AND (`varbinds` LIKE ' . db_qstr('%' . get_request_var('filter') . '%');
+		$sql_where   .= ' AND snl.varbinds LIKE ?';
+		$sql_params[] = '%' . get_request_var('filter') . '%';
 	}
-
-	$sql_where .= ' ORDER by `time` DESC';
 
 	$sql_query  = "SELECT snl.*, sm.hostname, sc.description
 		FROM snmpagent_notifications_log AS snl
@@ -3486,20 +3499,22 @@ function snmpagent_utilities_run_eventlog(){
 		ON sm.id = snl.manager_id
 		LEFT JOIN snmpagent_cache AS sc
 		ON sc.name = snl.notification
-		WHERE $sql_where
+		$sql_where
+		ORDER BY snl.time DESC
 		LIMIT " . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
-	$total_rows = db_fetch_cell("SELECT COUNT(*)
+	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)
 		FROM snmpagent_notifications_log AS snl
 		INNER JOIN snmpagent_managers AS sm
 		ON sm.id = snl.manager_id
 		LEFT JOIN snmpagent_cache AS sc
 		ON sc.name = snl.notification
-		WHERE $sql_where");
+		$sql_where",
+		$sql_params);
 
-	$logs = db_fetch_assoc($sql_query);
+	$logs = db_fetch_assoc_prepared($sql_query, $sql_params);
 
-	$nav = html_nav_bar('utilities.php?action=view_snmpagent_events&severity='. get_request_var('severity').'&receiver='. get_request_var('receiver').'&filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Log Entries'), 'page', 'main');
+	$nav = html_nav_bar('utilities.php?action=view_snmpagent_events&severity='. get_request_var('severity').'&receiver='. get_request_var('receiver').'&filter=' . rawurlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Log Entries'), 'page', 'main');
 
 	form_start('managers.php', 'chk');
 

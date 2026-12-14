@@ -214,8 +214,14 @@ msgstr "Den aggregerade grafens namn:"
 msgid "New Aggregate"
 msgstr "Ny grafaggregation"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "Klicka på ”Fortsätt” för att lägga till de valda graferna i rapporten nedan."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "Klicka på ”Fortsätt” för att lägga till de valda graferna i rapporten nedan."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2544,7 +2550,7 @@ msgstr[1] "Synkronisera färgmallar"
 msgid "Color Template Items [new]"
 msgstr "Färgmallens objekt [nytt]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "Färgmallens objekt [redigera: %s]"
@@ -2597,8 +2603,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Klicka på ”Fortsätt” för att ta bort följande färg i färgmallen."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Färgnamn:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Färgmall"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -2609,14 +2617,10 @@ msgid "Remove Color Item"
 msgstr "Ta bort färgobjekt"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "Färgmallens objekt [redigera rapportobjekt: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "Färgmallens objekt [nytt rapportobjekt: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "Färgmallens objekt [nytt]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2956,6 +2960,22 @@ msgstr "Inmatningsfältet <%s> kräver specialtypskoden \"%s\"."
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "Det reguljära uttrycket ”%s” är ogiltigt. Felet är %s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "Namnet på denna datainmatningsmetod."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3142,6 +3162,10 @@ msgstr "Metoden som används för att samla information för denna datainmatning
 #: data_input.php
 msgid "No Data Input Methods Found"
 msgstr "Inga datainmatningsmetoder hittades"
+
+#: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
 
 #: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
@@ -3332,6 +3356,10 @@ msgid "No Data Queries Found"
 msgstr "Inga datafrågor hittades"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Om du ändrar hjärtslagsintervallet här påverkas inte befintliga datakällor. Använd funktionen ”tune” i RRDtool för att ändra intervallet i befintliga RRD-filer, eller kör kommandoradsverktyget update_heartbeat.php.<br>"
 
@@ -3388,6 +3416,12 @@ msgstr "(Vissa objekt är skrivskyddade)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [redigera: %s %s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[nytt]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3865,6 +3899,11 @@ msgstr "Inga aggregerade grafer"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Byt profil"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -4544,7 +4583,7 @@ msgstr "Ladda ner"
 msgid "Change Graph Template"
 msgstr "Ändra grafmall"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Skapa grafaggregation"
 
@@ -5700,6 +5739,12 @@ msgstr "Grafen hittades inte. Antingen har den tagits bort eller så behöver da
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "Lösenfraser för SNMPv3-autentisering måste vara minst åtta tecken långa."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "Lösenfraser för SNMPv3-autentisering måste vara minst åtta tecken långa."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "Vissa grafer uppdaterades inte. Det går inte att byta enhet för grafer som bygger på datafrågor."
@@ -6389,6 +6434,18 @@ msgstr "Datainsamling"
 
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
+msgstr "Datainsamlare"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "Färger [redigera: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
 msgstr "Datainsamlare"
 
 #: include/global_arrays.php
@@ -7737,9 +7794,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Upptäck och ställ in automatiskt vid första omindexeringen"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d upprepning"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d upprepningar"
 
 #: include/global_form.php
 #, php-format
@@ -10014,7 +10072,9 @@ msgid "Exclusion Regex"
 msgstr "Reguljärt uttryck för undantag"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "Strängar som matchar detta reguljära uttryck visas inte för användaren. <strong>Om du till exempel vill utesluta loggrader som innehåller ”Admin” eller ”Login” anger du ”(Admin|Login)”.</strong>"
 
 #: include/global_settings.php
@@ -10859,7 +10919,9 @@ msgid "Search Filter"
 msgstr "Sökfilter"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "Sökfilter för att hitta användaren i LDAP-katalogen, till exempel i Windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> eller i OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>. '&lt;username&gt;' ersätts med användarnamnet som angavs vid inloggningen. "
 
 #: include/global_settings.php user_domains.php
@@ -12051,7 +12113,9 @@ msgid "Objects"
 msgstr "Objekt"
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+#, fuzzy
+#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr "Blå text anger att regeln tillämpas på objekten i fråga. Andra objekt omfattas inte av regeln."
 
 #: lib/api_automation.php
@@ -14237,6 +14301,25 @@ msgid "Report Title"
 msgstr "Rapporttitel"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Rapporttitel"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Rapport"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "Timme"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Rapporten är inaktiverad – ingen ägare"
 
@@ -14461,6 +14544,28 @@ msgstr "Hittade beroende:"
 #: lib/import.php
 msgid "Unmet Dependency:"
 msgstr "Beroende som inte uppfylls:"
+
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "Ingen fil vald"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "är tom"
 
 #: lib/installer.php
 msgid "Path was not writable"
@@ -15980,6 +16085,11 @@ msgstr "FEL vid skrivning av XML-filen: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "FEL: RRD-filen %s är inte skrivbar"
 
@@ -16818,8 +16928,10 @@ msgid "Sort for Ordering"
 msgstr "Sortera för att ändra ordningen"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "Inga sidor hittades"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "Externa länkar"
 
 #: links.php
 msgid "Console Menu"
@@ -16878,7 +16990,9 @@ msgid "Web URL Location"
 msgstr "Webbadress"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "Den giltiga URL:en för denna externa länk. Den måste innehålla typen, till exempel http://www.cacti.net. Observera att många webbplatser inte tillåter inbäddning i en iframe från en extern webbplats och att extern länkning därför kanske inte fungerar."
 
 #: links.php
@@ -17180,7 +17294,9 @@ msgid "Template Type"
 msgstr "Malltyp"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Ändringar och skillnader"
 
 #: package_import.php templates_import.php
@@ -17210,6 +17326,34 @@ msgstr "Ersätt föreslagna värden för datakällor och grafmallar. Grafer och 
 #: package_import.php
 msgid "Package Import"
 msgstr "Paketimport"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "Dokumentationssidan ”%s” kunde inte nås lokalt."
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "Därifrån kan du få mer information."
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "Nedladdningen eller valideringen av paketet ”%s” misslyckades"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+#, fuzzy
+#| msgid "The RRDfile could not be read, so no repairs were performed."
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr "RRD-filen kunde inte läsas, så inga reparationer utfördes."
 
 #: plugins.php
 msgid "Uninstall"
@@ -17699,12 +17843,12 @@ msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "Rensa datainsamlarens statistik"
 msgstr[1] "Rensa datainsamlarnas statistik"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "Plats [redigera: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "Plats [ny]"
 
@@ -17986,7 +18130,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "När du har ändrat grafbehörighetsmodellen bör du granska användarnas och användargruppernas faktiska grafbehörigheter för att säkerställa att du fortfarande har tillräcklig kontroll över graferna. OBS! Om du vill begränsa alla grafer med behörighetsmodellen för enheter eller grafmallar bör standardprincipen för grafer vara ”Neka”."
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "Insamlingsintervallet måste vara kortare än cronintervallet"
 
 #: settings.php
@@ -18189,6 +18335,30 @@ msgstr[1] "Duplicera platser"
 msgid "Site not found."
 msgstr "Platsen hittades inte."
 
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Platsen hittades inte."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Inga trädregler hittades"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Den aggregerade grafen finns inte"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Antalet grafer och grafaggregeringar som använder datakällan."
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr "Platsnamn"
@@ -18243,10 +18413,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Välj vilken typ av mall du vill exportera från Cacti."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "Enhetsmall för export"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "Välj mall som ska exporteras till XML."
 
@@ -18282,6 +18448,18 @@ msgstr "Spara fil lokalt"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "Tillgängliga mallar [%s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "ALLVARLIGT: Filen '%s' finns inte."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "Exportera"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18350,6 +18528,12 @@ msgstr "FEL"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "Det gick inte att komma åt den tillfälliga mappen. Importfunktionen är inaktiverad"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "Valideringen av mallens XML-fil ”%s” misslyckades"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20261,6 +20445,45 @@ msgstr "Summeringstyp"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Datainmatningsmetoden som används för att samla in data till datakällor som är kopplade till datafrågan."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "Användarnamnet används redan."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "Färgmallens objekt [redigera rapportobjekt: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "Färgmallens objekt [nytt rapportobjekt: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "Inga sidor hittades"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "Enhetsmall för export"
+
+#~ msgid "Color Name:"
+#~ msgstr "Färgnamn:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d upprepning"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Diagramdetaljer, zoomning och felsökningsverktyg"

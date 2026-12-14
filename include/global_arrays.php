@@ -2016,6 +2016,7 @@ $i18n_themes = array(
 	__('Modern'),
 	__('Dark'),
 	__('Deepness'),
+	__('Emerald'),
 	__('Paper-plane'),
 	__('Paw'),
 	__('Sunrise'),

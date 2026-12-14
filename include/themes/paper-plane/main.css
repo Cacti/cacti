@@ -277,6 +277,12 @@ label {
 	color: blue;
 }
 
+/* Selected and hovered rows recolour their text; highlighted text follows it so it stays readable. */
+tr.selected .newObject,
+tr.selectable:hover .newObject {
+	color: inherit;
+}
+
 .updateObject {
 	color: grey;
 }
@@ -1916,7 +1922,8 @@ tr>td.textInfo.right {
 
 .textArea {
 	font-size: 12px;
-	background-color: #f5f5f5;
+	background-color: #222222;
+	color: lightgrey;
 }
 
 .textArea a {
@@ -1942,9 +1949,10 @@ tr>td.textInfo.right {
 	background-color: #e5e5e5;
 }
 
-.textAreaNotes {
+td.textAreaNotes {
 	font-size: 12px;
 	font-family: Verdana, Arial, Helvetica, sans-serif;
+	color: lightgrey;
 }
 
 .textEditTitle {

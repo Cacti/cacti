@@ -215,11 +215,16 @@ if ($output !== false && $output != '' && strpos($output, 'image = ') !== false)
 	$graph_data_array['get_error'] = true;
 
 	$null_param = array();
-	rrdtool_function_graph(get_request_var('local_graph_id'), $rra_id, $graph_data_array, '', $null_param, $_SESSION['sess_user_id']);
+	$returned   = rrdtool_function_graph(get_request_var('local_graph_id'), $rra_id, $graph_data_array, '', $null_param, $_SESSION['sess_user_id']);
 
 	$error = ob_get_contents();
 
 	ob_end_clean();
+
+	/* a denied graph returns its reason instead of printing it */
+	if ($error == '' && is_string($returned)) {
+		$error = $returned;
+	}
 
 	if (read_config_option('stats_poller') == '') {
 		$error = __('The Cacti Poller has not run yet.');
@@ -249,6 +254,12 @@ if ($output !== false && $output != '' && strpos($output, 'image = ') !== false)
 			FROM graph_templates_graph
 			WHERE local_graph_id = ?',
 			array(get_request_var('local_graph_id'))), 0);
+
+		/* a missing graph still needs room for its error image */
+		if (empty($oarray['image_width']) || empty($oarray['image_height'])) {
+			$oarray['image_width']  = (int) read_config_option('default_graph_width');
+			$oarray['image_height'] = (int) read_config_option('default_graph_height');
+		}
 	}
 
 	if ($image !== false) {
@@ -259,7 +270,7 @@ if ($output !== false && $output != '' && strpos($output, 'image = ') !== false)
 }
 
 header('Content-Type: application/json');
-header('Cache-Control: max-age=15');
+header('Cache-Control: private, max-age=15');
 $json = json_encode($oarray);
 header('Content-Length: ' . strlen($json));
 print $json;

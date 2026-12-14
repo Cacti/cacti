@@ -475,6 +475,30 @@ function import_package_within_size_limit($xmlfile, $limit = null) {
 }
 
 /**
+ * Describe why an uploaded import file can not be read, so the import pages can report it
+ * instead of silently redirecting. Used as part of Cacti's lib functionality.
+ *
+ * @param array $file The entry of $_FILES for the upload.
+ *
+ * @return string The reason, or an empty string when the file can be read.
+ */
+function import_upload_error($file) {
+	$code = (is_array($file) && isset($file['error']) ? (int) $file['error'] : UPLOAD_ERR_NO_FILE);
+
+	if ($code == UPLOAD_ERR_INI_SIZE || $code == UPLOAD_ERR_FORM_SIZE) {
+		return __('The file is larger than the upload limit of %s.', ini_get('upload_max_filesize'));
+	} elseif ($code == UPLOAD_ERR_NO_FILE) {
+		return __('No file was uploaded.');
+	} elseif ($code != UPLOAD_ERR_OK || empty($file['tmp_name']) || !is_readable($file['tmp_name'])) {
+		return __('The file upload failed with error code %d.', $code);
+	} elseif (filesize($file['tmp_name']) == 0) {
+		return __('The file is empty.');
+	}
+
+	return '';
+}
+
+/**
  * Handles the import package get public key. Used as part of Cacti's lib functionality.
  *
  * @param string $xmlfile The xmlfile.
@@ -484,11 +508,8 @@ function import_package_within_size_limit($xmlfile, $limit = null) {
 function import_package_get_public_key($xmlfile) {
 	$data = import_package_get_details($xmlfile);
 
-	if (isset($data['public_key'])) {
-		return $data['public_key'];
-	} else {
-		return get_public_key();
-	}
+	/* a file that names no key has no signer, so it is never given the Cacti key */
+	return $data['public_key'] ?? '';
 }
 
 /**
@@ -548,12 +569,19 @@ function import_package_get_details($xmlfile) {
 	}
 
 	$pkgarr = xml_to_array($xmlget);
+
+	/* a plain template export has no package information block */
+	if (!isset($pkgarr['info']) || !is_array($pkgarr['info'])) {
+		return array();
+	}
+
 	$return = $pkgarr['info'];
 
-	if (isset($pkgarr['publickey'])) {
+	// A Package that names no key has no signer, so it is not given the Cacti key.
+	if (isset($pkgarr['publickey']) && is_string($pkgarr['publickey'])) {
 		$return['public_key'] = base64_decode($pkgarr['publickey']);
 	} else {
-		$return['public_key'] = get_public_key();
+		$return['public_key'] = '';
 	}
 
 	if (isset($pkgarr['publickeyname'])) {
@@ -2630,6 +2658,13 @@ function xml_to_data_input_method($hash, &$xml_array, &$hash_cache) {
 					$save[$field_name] = str_replace('>""<', '>" "<', $save[$field_name]);
 					$save[$field_name] = str_replace('>\'\'<', '>\' \'<', $save[$field_name]);
 				}
+			}
+
+			/* The packaged Unix - Ping Host script cannot rely on PHP being in the poller's PATH. */
+			if ($field_name == 'input_string' && $hash === '8bd153aeb06e3ff89efc73f35849a7a0'
+				&& isset($xml_array['type_id']) && $xml_array['type_id'] == DATA_INPUT_TYPE_SCRIPT
+				&& $save[$field_name] === '<path_cacti>/scripts/ss_ping.php <ip>') {
+				$save[$field_name] = '<path_php_binary> -q ' . $save[$field_name];
 			}
 
 			/* Apply the same shell-metacharacter guard the GUI save path uses

@@ -160,6 +160,12 @@ if (cacti_sizeof($parms)) {
 
 			/* Device Templates get the class of the Package, as in the web import */
 			$details = import_package_get_details($filename);
+
+			if (!cacti_sizeof($details)) {
+				print "ERROR: file $filename is not a Cacti Package, use import_template.php for template XML files" . PHP_EOL . PHP_EOL;
+				exit(1);
+			}
+
 			$class   = (isset($details['class']) ? $details['class'] : '');
 
 			$result = import_package($filename, $profile_id, $remove_orphans, $replace_svalues, $preview_only, false, true, array(), array(), $class);

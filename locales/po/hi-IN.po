@@ -221,8 +221,14 @@ msgstr "सकल नाम:"
 msgid "New Aggregate"
 msgstr "न्यू एग्रीगेट"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "नीचे दी गई रिपोर्ट में चयनित ग्राफ़ जोड़ने के लिए 'जारी रखें' पर क्लिक करें।"
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "नीचे दी गई रिपोर्ट में चयनित ग्राफ़ जोड़ने के लिए 'जारी रखें' पर क्लिक करें।"
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2553,7 +2559,7 @@ msgstr[1] "रंग टेम्पलेट्स सिंक्रोना�
 msgid "Color Template Items [new]"
 msgstr "रंग टेम्पलेट आइटम [नया]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "रंग टेम्पलेट आइटम [संपादित करें: %s]"
@@ -2606,8 +2612,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "निम्न रंग टेम्पलेट रंग को हटाने के लिए 'जारी रखें' पर क्लिक करें।"
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "रंग का नाम:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "रंग टेम्पलेट"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -2618,14 +2626,10 @@ msgid "Remove Color Item"
 msgstr "रंग आइटम निकालें"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "रंग टेम्पलेट आइटम [रिपोर्ट आइटम संपादित करें: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "रंग टेम्पलेट आइटम [नई रिपोर्ट आइटम: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "रंग टेम्पलेट आइटम [नया]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2965,6 +2969,22 @@ msgstr ""
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "रेगुलर एक्सप्रेशन \"%s\" मान्य नहीं है। त्रुटि %s है"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "इस डेटा इनपुट विधि का नाम।"
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3151,6 +3171,10 @@ msgstr "इस डेटा इनपुट विधि के लिए जा
 #: data_input.php
 msgid "No Data Input Methods Found"
 msgstr "कोई डेटा इनपुट विधियाँ नहीं मिलीं"
+
+#: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
 
 #: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
@@ -3341,6 +3365,10 @@ msgid "No Data Queries Found"
 msgstr "कोई डेटा क्वेरी नहीं मिली"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "इस पृष्ठ से दिल की धड़कन को बदलना, आपके मौजूदा डेटा स्रोतों के लिए दिल की धड़कन को नहीं बदलता है। अपने मौजूदा RRDfiles दिल की धड़कन में बदलाव करने के लिए RRDtool के 'ट्यून' फ़ंक्शन का उपयोग करें, या सही करने के लिए CLI उपयोगिता update_heartbeat.php चलाएं।<br>"
 
@@ -3397,6 +3425,12 @@ msgstr "(कुछ तत्व केवल पढ़ें)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [संपादित करें: %s %s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[नया]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3876,6 +3910,11 @@ msgstr "कोई एग्रीगेट नहीं"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "प्रोफ़ाइल बदलें"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -4557,7 +4596,7 @@ msgstr "डाउनलोड"
 msgid "Change Graph Template"
 msgstr "ग्राफ़ टेम्पलेट बदलें"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "एग्रीगेट ग्राफ बनाएं"
 
@@ -5713,6 +5752,12 @@ msgstr "ग्राफ नहीं मिला। या तो इसे ह
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "SNMPv3 प्रामाणिक पासफ़्रेज़ 8 वर्ण या अधिक होने चाहिए।"
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "SNMPv3 प्रामाणिक पासफ़्रेज़ 8 वर्ण या अधिक होने चाहिए।"
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "कुछ ग्राफ़ अपडेट नहीं हुए। डेटा क्वेरी आधारित ग्राफ़ के लिए डिवाइस को बदलने में असमर्थ।"
@@ -6405,6 +6450,18 @@ msgstr "डेटा संग्रहण"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "डेटा संग्राहक"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "रंग [संपादित करें: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "जानकारी संग्रहकर्ता"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -7752,9 +7809,10 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "ऑटो डिटेक्ट/पहले री-इंडेक्स पर सेट करें"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
-msgstr "%d पुनरावृत्ति"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
+msgstr "%d पुनरावृत्तियाँ"
 
 #: include/global_form.php
 #, php-format
@@ -10033,7 +10091,9 @@ msgid "Exclusion Regex"
 msgstr "अपवर्जन Regex"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "इस regex से मेल खाने वाली कोई भी स्ट्रिंग उपयोगकर्ता डिस्प्ले से बाहर रखी जाएगी। <strong>उदाहरण के लिए, यदि आप उन सभी लॉग पंक्तियों को बाहर रखना चाहते हैं जिनमें 'Admin' या 'Login' शब्द शामिल हैं, तो आप '(Admin || Login)' टाइप करेंगे</strong>"
 
 #: include/global_settings.php
@@ -10880,7 +10940,9 @@ msgid "Search Filter"
 msgstr "फ़िल्टर खोजें"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "LDAP डायरेक्टरी में उपयोगकर्ता को खोजने के लिए उपयोग किया जाने वाला खोज फ़िल्टर, जैसे कि Windows के लिए: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> या OpenLDAP के लिए: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>। '&lt;username&gt' को लॉगिन प्रॉम्प्ट पर दिए गए उपयोगकर्ता नाम से बदल दिया जाता है। "
 
 #: include/global_settings.php user_domains.php
@@ -12072,7 +12134,9 @@ msgid "Objects"
 msgstr "ऑब्जेक्ट"
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+#, fuzzy
+#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr "एक नीला फ़ॉन्ट रंग इंगित करता है कि नियम वस्तुओं में लागू किया जाएगा अन्य वस्तुएं नियम के अधीन नहीं होंगी।"
 
 #: lib/api_automation.php
@@ -14258,6 +14322,25 @@ msgid "Report Title"
 msgstr "रिपोर्ट शीर्षक"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "रिपोर्ट शीर्षक"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "रिपोर्ट"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Hour"
+#| msgid_plural "Hours"
+msgid "Hourly"
+msgstr "घंटा"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "रिपोर्ट अक्षम - कोई स्वामी नहीं"
 
@@ -14482,6 +14565,28 @@ msgstr "मिली निर्भरता:"
 #: lib/import.php
 msgid "Unmet Dependency:"
 msgstr "असममित निर्भरता:"
+
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "कोई फ़ाइल चयनित नहीं"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "खाली है"
 
 #: lib/installer.php
 msgid "Path was not writable"
@@ -16004,6 +16109,11 @@ msgstr "XML फ़ाइल लिखते समय ERROR: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "त्रुटि: RRDfile %s लिखने योग्य नहीं है"
 
@@ -16857,8 +16967,10 @@ msgid "Sort for Ordering"
 msgstr "क्रमबद्ध करने के लिए"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "कोई पृष्ठ नहीं मिला"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "बाहरी कड़ियाँ"
 
 #: links.php
 msgid "Console Menu"
@@ -16917,7 +17029,9 @@ msgid "Web URL Location"
 msgstr "वेब URL स्थान"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "इस बाहरी लिंक का उपयोग करने के लिए मान्य URL। उदाहरण के लिए, http://www.cacti.net प्रकार शामिल करना चाहिए। ध्यान दें कि कई वेबसाइटें उन्हें विदेशी साइट से iframe में एम्बेड नहीं होने देती हैं, और इसलिए बाहरी लिंकिंग काम नहीं कर सकती है।"
 
 #: links.php
@@ -17219,7 +17333,9 @@ msgid "Template Type"
 msgstr "टेम्पलेट प्रकार"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "परिवर्तन/अंतर"
 
 #: package_import.php templates_import.php
@@ -17249,6 +17365,32 @@ msgstr "डेटा स्रोत और ग्राफ़ टेम्प�
 #: package_import.php
 msgid "Package Import"
 msgstr "आयात करें"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "दस्तावेज़ पृष्ठ '%s' तक स्थानीय रूप से नहीं पहुँचा जा सका।"
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "वहां से आप अधिक जानकारी प्राप्त कर सकते हैं।"
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "पैकेज \"%s\" का डाउनलोड या सत्यापन विफल रहा"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr ""
 
 #: plugins.php
 msgid "Uninstall"
@@ -17745,12 +17887,12 @@ msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "डेटा कलेक्टर के लिए आंकड़े साफ़ करें"
 msgstr[1] "डेटा कलेक्टर्स के लिए आंकड़े साफ़ करें"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "साइट [संपादित करें: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "साइट [नया]"
 
@@ -18032,7 +18174,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "ग्राफ़ अनुमति मॉडल बदलने के बाद आपको अपने उपयोगकर्ताओं और उपयोगकर्ता समूहों की प्रभावी ग्राफ़ अनुमति का ऑडिट करना चाहिए ताकि यह सुनिश्चित किया जा सके कि आपके पास अभी भी आपके ग्राफ़ का पर्याप्त नियंत्रण है।  ध्यान दें: यदि आप डिवाइस या ग्राफ़ टेम्पलेट ग्राफ़ अनुमति मॉडल पर सभी ग्राफ़ को प्रतिबंधित करना चाहते हैं, तो डिफ़ॉल्ट ग्राफ़ नीति को 'अस्वीकार करें' पर सेट किया जाना चाहिए।"
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "पोलर इंटरवल क्रोन इंटरवल से कम होना चाहिए"
 
 #: settings.php
@@ -18235,6 +18379,30 @@ msgstr[1] "साइटों की प्रतिलिपि बनाएँ
 msgid "Site not found."
 msgstr "साइट नहीं मिली।"
 
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "साइट नहीं मिली।"
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "कोई ट्री नियम नहीं मिला"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "एग्रीगेट ग्राफ़ मौजूद नहीं है"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "इस डेटा स्रोत का उपयोग करने वाले ग्राफ़ और एग्रीगेट ग्राफ़ की संख्या।"
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr "साइट नाम"
@@ -18289,10 +18457,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "उस टेम्पलेट प्रकार का चयन करें जिसे आप Cacti से निर्यात करना चाहते हैं।"
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "डिवाइस टेम्पलेट निर्यात करने के लिए"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "XML में निर्यात करने के लिए खाका चुनें।"
 
@@ -18328,6 +18492,18 @@ msgstr "स्थानीय रूप से फ़ाइल सहेजे�
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "उपलब्ध टेम्पलेट [ %s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "गंभीर त्रुटि: फ़ाइल '%s' मौजूद नहीं है।"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "एक्सपोर्ट"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18396,6 +18572,12 @@ msgstr "त्रुटि"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "अस्थायी फ़ोल्डर तक पहुंचने में विफल, आयात कार्यक्षमता अक्षम है"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "टेम्पलेट XML फ़ाइल \"%s\" का सत्यापन विफल रहा"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20312,6 +20494,45 @@ msgstr "कुल प्रकार"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "डेटा इनपुट विधि इस डेटा क्वेरी से जुड़े डेटा स्रोतों के लिए डेटा एकत्र करने के लिए उपयोग की जाती है।"
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "उपयोगकर्ता का नाम पहले से ही उपयोग में है।"
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "रंग टेम्पलेट आइटम [रिपोर्ट आइटम संपादित करें: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "रंग टेम्पलेट आइटम [नई रिपोर्ट आइटम: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "कोई पृष्ठ नहीं मिला"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "डिवाइस टेम्पलेट निर्यात करने के लिए"
+
+#~ msgid "Color Name:"
+#~ msgstr "रंग का नाम:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d पुनरावृत्ति"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "ग्राफ विवरण, ज़ूमिंग और डिबगिंग यूटिलिटीज"

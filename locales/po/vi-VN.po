@@ -219,8 +219,14 @@ msgstr "Tên tổng hợp:"
 msgid "New Aggregate"
 msgstr "Tập hợp mới"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "Nhấp vào 'Tiếp tục' để thêm Đồ thị đã chọn vào Báo cáo bên dưới."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "Nhấp vào 'Tiếp tục' để thêm Đồ thị đã chọn vào Báo cáo bên dưới."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2542,7 +2548,7 @@ msgstr[0] "Đồng bộ hóa Mẫu màu"
 msgid "Color Template Items [new]"
 msgstr "Mục mẫu màu [mới]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "Mục mẫu màu [chỉnh sửa: %s]"
@@ -2595,8 +2601,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "Nhấp vào 'Tiếp tục' để xóa Màu mẫu Màu sau."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "Tên màu:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "Mẫu màu"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -2607,14 +2615,10 @@ msgid "Remove Color Item"
 msgstr "Xóa mục màu"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "Mục mẫu màu [chỉnh sửa mục báo cáo: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "Mục mẫu màu [Mục báo cáo mới: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "Mục mẫu màu [mới]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2954,6 +2958,22 @@ msgstr ""
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "Biểu thức chính quy \"%1$s\" không hợp lệ. Lỗi là %2$s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "Tên của Phương thức nhập dữ liệu này."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3140,6 +3160,10 @@ msgid "No Data Input Methods Found"
 msgstr "Không tìm thấy phương thức nhập dữ liệu"
 
 #: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Nhấp vào 'Tiếp tục' để xóa Truy vấn dữ liệu sau."
@@ -3324,6 +3348,10 @@ msgid "No Data Queries Found"
 msgstr "Không tìm thấy truy vấn dữ liệu"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr ""
 
@@ -3376,6 +3404,12 @@ msgstr "(Một số yếu tố chỉ đọc)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [chỉnh sửa: %1$s %2$s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[Mới]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3842,6 +3876,11 @@ msgstr "Không có mục tổng hợp"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Thay đổi hồ sơ"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -4526,7 +4565,7 @@ msgstr "Tải xuống"
 msgid "Change Graph Template"
 msgstr "Thay đổi mẫu biểu đồ"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "Tạo đồ thị tổng hợp"
 
@@ -5680,6 +5719,12 @@ msgstr "Không tìm thấy đồ thị. Hoặc nó đã bị xóa hoặc cơ s�
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "Cụm mật khẩu SNMPv3 phải có 8 ký tự trở lên."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "Cụm mật khẩu SNMPv3 phải có 8 ký tự trở lên."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "Một số đồ thị không được cập nhật. Không thể thay đổi thiết bị cho Đồ thị dựa trên Truy vấn Dữ liệu."
@@ -6372,6 +6417,18 @@ msgstr "Thu thập dữ liệu"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "Người thu thập dữ liệu"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "Màu sắc [chỉnh sửa: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "Trình thu thập dữ liệu"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -7719,8 +7776,9 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "Tự động phát hiện / Đặt vào chỉ mục lại đầu tiên"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
 msgstr "%d lần lặp"
 
 #: include/global_form.php
@@ -10004,7 +10062,9 @@ msgid "Exclusion Regex"
 msgstr "Regex loại trừ"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "Mọi chuỗi khớp với biểu thức chính quy (regex) này sẽ bị loại trừ khỏi màn hình hiển thị của người dùng. <strong>Ví dụ: nếu bạn muốn loại trừ tất cả các dòng nhật ký chứa từ 'Admin' hoặc 'Login', bạn hãy nhập '(Admin || Login)'</strong>"
 
 #: include/global_settings.php
@@ -10853,7 +10913,9 @@ msgid "Search Filter"
 msgstr "Tìm kiếm Bộ lọc"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "Bộ lọc tìm kiếm dùng để định vị người dùng trong thư mục LDAP, chẳng hạn đối với Windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> hoặc đối với OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' được thay thế bằng tên người dùng đã cung cấp tại màn hình đăng nhập. "
 
 #: include/global_settings.php user_domains.php
@@ -12045,7 +12107,9 @@ msgid "Objects"
 msgstr "Đối tượng"
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+#, fuzzy
+#| msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr "Màu phông chữ màu xanh biểu thị rằng quy tắc sẽ được áp dụng cho các đối tượng được đề cập. Các đối tượng khác sẽ không phải tuân theo quy tắc."
 
 #: lib/api_automation.php
@@ -14239,6 +14303,24 @@ msgid "Report Title"
 msgstr "Tiêu đề báo cáo"
 
 #: lib/html_reports.php
+#, fuzzy
+#| msgid "Report Title"
+msgid "Report Type"
+msgstr "Tiêu đề báo cáo"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "Report"
+msgid "ReportIt"
+msgstr "Báo cáo"
+
+#: lib/html_reports.php
+#, fuzzy
+#| msgid "1 Hour"
+msgid "Hourly"
+msgstr "1 Giờ"
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr "Báo cáo bị vô hiệu hóa - Không có chủ sở hữu"
 
@@ -14463,6 +14545,28 @@ msgstr "Tìm thấy phụ thuộc:"
 #: lib/import.php
 msgid "Unmet Dependency:"
 msgstr "Phụ thuộc chưa được đáp ứng:"
+
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "Không có tệp tin nào được chọn"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "trống"
 
 #: lib/installer.php
 msgid "Path was not writable"
@@ -15984,6 +16088,11 @@ msgstr "LỖI khi ghi tệp XML: %s"
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr "LRI: RRDfile %s không thể ghi"
 
@@ -16842,8 +16951,10 @@ msgid "Sort for Ordering"
 msgstr "Sắp xếp để phân thứ tự"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "Không tìm thấy trang nào"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "Liên kết Bên ngoài"
 
 #: links.php
 msgid "Console Menu"
@@ -16902,7 +17013,9 @@ msgid "Web URL Location"
 msgstr "Vị trí URL web"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "URL hợp lệ để sử dụng cho liên kết bên ngoài này. Phải bao gồm loại, ví dụ: http://www.cacti.net. Lưu ý rằng nhiều trang web không cho phép chúng được nhúng vào iframe từ trang web nước ngoài và do đó Liên kết ngoài có thể không hoạt động."
 
 #: links.php
@@ -17201,7 +17314,9 @@ msgid "Template Type"
 msgstr "Loại mẫu"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "Thay đổi/Khác biệt"
 
 #: package_import.php templates_import.php
@@ -17231,6 +17346,29 @@ msgstr ""
 #: package_import.php
 msgid "Package Import"
 msgstr "Nhập gói"
+
+#: package_import.php
+msgid "The Package file could not be read"
+msgstr ""
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "Từ đó bạn có thể có thêm thông tin."
+
+#: package_import.php
+#, php-format
+msgid "The Package \"%s\" validation failed"
+msgstr ""
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr ""
 
 #: plugins.php
 msgid "Uninstall"
@@ -17718,12 +17856,12 @@ msgid "Clear Statistics for Data Collector"
 msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "Xóa thống kê cho Bộ thu thập dữ liệu"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "Trang web [chỉnh sửa: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "Trang web [mới]"
 
@@ -18005,7 +18143,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr ""
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "Khoảng thời gian của Poller phải nhỏ hơn Cron Interval"
 
 #: settings.php
@@ -18204,6 +18344,30 @@ msgstr[0] "Bản sao"
 msgid "Site not found."
 msgstr "Không tìm thấy địa điểm."
 
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "Không tìm thấy địa điểm."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "Không tìm thấy quy tắc cây"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "Đồ thị tổng hợp không tồn tại"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "Số lượng Biểu đồ và Biểu đồ tổng hợp đang sử dụng Nguồn dữ liệu."
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr "Tên trang web"
@@ -18258,10 +18422,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Chọn loại Mẫu mà bạn muốn xuất từ Cacti."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "Mẫu thiết bị cần xuất"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "Chọn Mẫu để xuất sang XML."
 
@@ -18297,6 +18457,18 @@ msgstr "Lưu tệp cục bộ"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "Mẫu có sẵn [ %s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "LỖI NGHIÊM TRỌNG: Tệp '%s' không tồn tại."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "Xuất ra"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18365,6 +18537,12 @@ msgstr "LỖI"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "Không thể truy cập thư mục tạm thời, chức năng nhập bị tắt"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "No Graph Templates Found"
+msgid "The Template XML file could not be read"
+msgstr "Không tìm thấy mẫu đồ thị"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20255,6 +20433,45 @@ msgstr "Tổng số loại"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Phương thức nhập dữ liệu được sử dụng để thu thập dữ liệu cho các nguồn dữ liệu được liên kết với truy vấn dữ liệu này."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "Tên tài khoản đã được sử dụng."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "Mục mẫu màu [chỉnh sửa mục báo cáo: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "Mục mẫu màu [Mục báo cáo mới: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "Không tìm thấy trang nào"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "Mẫu thiết bị cần xuất"
+
+#~ msgid "Color Name:"
+#~ msgstr "Tên màu:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d lần lặp"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "Chi tiết đồ thị, thu phóng và gỡ lỗi tiện ích"

@@ -172,7 +172,10 @@ function form_save() {
 		$save['cdef_id']  = form_input_validate(get_nfilter_request_var('cdef_id'), 'cdef_id', '^[0-9]+$', false, 3);
 		$save['sequence'] = $sequence;
 		$save['type']     = form_input_validate(get_nfilter_request_var('type'), 'type', '^[0-9]+$', false, 3);
-		$save['value']    = form_input_validate(get_nfilter_request_var('value'), 'value', '', false, 3);
+
+		/* a custom string is a comma separated list of rpn numbers, names, operators and |variables| */
+		$token            = '(-?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][-+]?[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?|[-+*\/%]|\|[A-Za-z0-9_:]+\|)';
+		$save['value']    = form_input_validate(get_nfilter_request_var('value'), 'value', ($save['type'] == CVDEF_ITEM_TYPE_STRING ? '^' . $token . '(,' . $token . ')*$' : ''), false, 3);
 
 		if (!is_error_message()) {
 			$cdef_item_id = sql_save($save, 'cdef_items');
@@ -499,7 +502,7 @@ function item_edit() {
 	html_start_box(__esc('CDEF Items [edit: %s]', $cdef_name), '100%', '', '3', 'center', '');
 
 	if (isset_request_var('type_select')) {
-		$current_type = get_request_var('type_select');
+		$current_type = get_filter_request_var('type_select');
 	} elseif (isset($cdef['type'])) {
 		$current_type = $cdef['type'];
 	} else {
@@ -857,7 +860,7 @@ function cdef() {
 
 			function applyFilter() {
 				strURL  = 'cdef.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&rows='+$('#rows').val();
 				strURL += '&has_graphs='+$('#has_graphs').is(':checked');
 				loadPageNoHeader(strURL);
@@ -946,7 +949,7 @@ function cdef() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('cdef.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('CDEFs'), 'page', 'main');
+	$nav = html_nav_bar('cdef.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('CDEFs'), 'page', 'main');
 
 	form_start('cdef.php', 'chk');
 
