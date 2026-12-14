@@ -102,3 +102,28 @@ it('names an AWS API error with or without a qualified exception type', function
 	expect($error->invoke($aws, 400, json_encode(['__type' => 'com.amazonaws.secretsmanager#ResourceNotFoundException'])))->toContain('ResourceNotFoundException (HTTP 400)')
 		->and($error->invoke($aws, 400, json_encode(['__type' => 'AccessDeniedException'])))->toContain(': AccessDeniedException (HTTP 400)');
 });
+/** An AWS driver whose HTTP calls return a canned GetSecretValue response. */
+class CredentialsCannedAwsProvider extends AwsSecretsManagerProvider {
+	public string $response = '';
+
+	protected function http(array $config, string $method, string $url, array $headers = [], ?string $body = null): array {
+		return [200, $this->response, ''];
+	}
+}
+
+it('fails a malformed AWS secret instead of resolving it to an empty value', function () {
+	$aws    = new CredentialsCannedAwsProvider();
+	$config = ['region' => 'us-east-1', 'access_key_id' => 'AKIDEXAMPLE', 'secret_access_key' => 'secret'];
+
+	$aws->response = json_encode(['SecretBinary' => base64_encode('bin-secret')]);
+	expect($aws->resolve($config, 'app/bin'))->toBe([true, 'bin-secret', '']);
+
+	foreach ([['SecretBinary' => '%%% not base64 %%%'], ['SecretBinary' => ['x']], ['SecretString' => ['nested' => 'x']]] as $payload) {
+		$aws->response = json_encode($payload);
+
+		[$ok, $value] = $aws->resolve($config, 'app/bad');
+
+		expect($ok)->toBeFalse()
+			->and($value)->toBeNull();
+	}
+});

@@ -27258,3 +27258,7 @@ msgstr ""
 #: lib/Credentials/Providers/AbstractProvider.php
 msgid "Secret providers can only be reached over HTTP or HTTPS."
 msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "AWS returned an unexpected secret payload."
+msgstr ""

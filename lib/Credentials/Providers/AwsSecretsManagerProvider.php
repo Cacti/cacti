@@ -160,9 +160,19 @@ class AwsSecretsManagerProvider extends AbstractProvider {
 		}
 
 		if (isset($decoded['SecretString'])) {
-			$payload = (string) $decoded['SecretString'];
+			if (!is_string($decoded['SecretString'])) {
+				return [false, null, __('AWS returned an unexpected secret payload.')];
+			}
+
+			$payload = $decoded['SecretString'];
 		} elseif (isset($decoded['SecretBinary'])) {
-			$payload = (string) base64_decode((string) $decoded['SecretBinary'], true);
+			$binary = is_string($decoded['SecretBinary']) ? base64_decode($decoded['SecretBinary'], true) : false;
+
+			if ($binary === false) {
+				return [false, null, __('AWS returned an unexpected secret payload.')];
+			}
+
+			$payload = $binary;
 		} else {
 			return [false, null, __('The AWS secret has no retrievable value.')];
 		}

@@ -24,9 +24,10 @@ namespace Cacti\Credentials\Providers;
 /**
  * HashiCorp Vault driver. Supports the KV v1 and KV v2 secrets engines and two
  * auth methods: a static token, or AppRole (role_id + secret_id exchanged for a
- * short-lived token at resolve time). A reference names the secret path and the
- * key within it, for example 'secret/data/network/snmp#community' - or, more
- * simply, 'network/snmp#community' with the engine mount supplied by config.
+ * short-lived token at resolve time). A reference names the secret path,
+ * relative to the configured KV mount, and the key within it, for example
+ * 'network/snmp#community'.  The driver adds the mount, and 'data/' for KV v2,
+ * so the reference must not include them.
  */
 class VaultProvider extends AbstractProvider {
 	public function type(): string {
