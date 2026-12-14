@@ -914,3 +914,24 @@ test('batchgapfix and poller_recovery exit non-zero on invalid parameters', func
 	expect($output)->toContain('Cacti Poller Recovery Utility')
 		->and($output)->not->toContain('Boost');
 });
+
+test('removespikes prints plain text errors and accepts a path relative to the current directory', function () {
+	clihard_fixture();
+
+	$dir = clihard_tmpdir();
+
+	[$status, $output] = clihard_run('cli/removespikes.php', array("--rrdfile=$dir/missing.rrd", '--dryrun'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain("FATAL: File '$dir/missing.rrd' does not exist.\n")
+		->and($output)->not->toContain('&#039;');
+
+	$name = CLIHARD_PREFIX . getmypid() . '.rrd';
+	touch(clihard_root() . '/rra/' . $name);
+
+	try {
+		[, $output] = clihard_run('cli/removespikes.php', array('--rrdfile=rra/' . $name, '--dryrun'));
+		expect($output)->not->toContain('outside the RRA directory');
+	} finally {
+		unlink(clihard_root() . '/rra/' . $name);
+	}
+});
