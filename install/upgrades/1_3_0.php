@@ -1666,6 +1666,40 @@ function upgrade_audit_1_3_0() : void {
 }
 
 /**
+ * Adopt the Audit tables of a Remote Data Collector's own database.
+ *
+ * Each collector records its events and authentication ingestion state in
+ * its own database, which replication does not carry and the main server's
+ * upgrade does not reach.  Its tables are renamed and brought up to the
+ * current layout as the main server's are, keeping their rows.  Settings and
+ * realms come from the main server, so they are left to it.
+ *
+ * @param mixed $connection The collector's own database connection.
+ *
+ * @return bool False when a rename failed, leaving the tables for the next attempt.
+ */
+function upgrade_audit_collector_1_3_0(mixed $connection) : bool {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$key     = "$database_hostname:$database_port:$database_default";
+	$current = $database_sessions[$key] ?? null;
+
+	$database_sessions[$key] = $connection;
+
+	try {
+		if (!upgrade_audit_rename_tables_1_3_0()) {
+			return false;
+		}
+
+		upgrade_audit_schema_1_3_0();
+
+		return true;
+	} finally {
+		$database_sessions[$key] = $current;
+	}
+}
+
+/**
  * Drop the plugin_ prefix from any Audit table that carries it.
  *
  * audit_syslog_delivery and audit_user_log_state point into audit_log by

@@ -252,8 +252,56 @@ test('an event table the plugin left half upgraded is finished and its Audit 1.2
 
 	$event = $this->other->query('SELECT request_status, event_time FROM audit_log')->fetch(PDO::FETCH_ASSOC);
 
+	// 10:00 Berlin time is 09:00 UTC
 	expect($event['request_status'])->toBe('completed')
-		->and($event['event_time'])->not->toBeNull()
+		->and($event['event_time'])->toBe('2026-01-01 09:00:00.000000')
 		->and($this->other->query("SHOW TABLES LIKE 'audit_log_time_repair'")->fetchAll())->toBe([])
 		->and(audit_adoption_schema($this->other)['audit_log'])->toBe(audit_adoption_schema($this->shipped_pdo)['audit_log']);
+});
+
+test('a Remote Data Collector adopts the Audit tables of its own database and leaves the main one alone', function () {
+	$server    = audit_adoption_server();
+	$collector = $this->database . '_collector';
+
+	$this->admin->exec("DROP DATABASE IF EXISTS `$collector`");
+	$this->admin->exec("CREATE DATABASE `$collector` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+
+	try {
+		$local = audit_adoption_pdo($collector);
+		$local->exec((string) file_get_contents(dirname(__DIR__, 2) . '/cacti.sql'));
+		$local->exec('DROP TABLE audit_syslog_delivery, audit_log');
+		$local->exec("CREATE TABLE plugin_audit_log (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			page varchar(40) DEFAULT NULL,
+			user_id int(10) unsigned DEFAULT NULL,
+			action varchar(20) DEFAULT NULL,
+			ip_address varchar(40) DEFAULT NULL,
+			user_agent varchar(256) DEFAULT NULL,
+			event_time timestamp DEFAULT CURRENT_TIMESTAMP,
+			post longblob,
+			outcome varchar(20) NOT NULL DEFAULT 'unknown',
+			PRIMARY KEY (id)
+		) ENGINE=InnoDB COMMENT='Audit Log for all GUI activities'");
+		$local->exec("SET time_zone = '+00:00'");
+		$local->exec("INSERT INTO plugin_audit_log (page, action, outcome, event_time) VALUES ('cmd.php', 'cli', 'request_completed', '2026-01-01 10:00:00')");
+		$local->exec("UPDATE poller SET timezone = 'UTC'");
+
+		// The main database keeps a table of the same name, which the collector's upgrade must not touch
+		$this->other->exec('CREATE TABLE plugin_audit_log (id int) ENGINE=InnoDB');
+
+		$connection = db_connect_real($server['host'], $server['user'], $server['pass'], $collector, 'mysql', $server['port'], 1);
+
+		ob_start();
+		$adopted = upgrade_audit_collector_1_3_0($connection);
+		ob_end_clean();
+
+		expect($adopted)->toBeTrue()
+			->and($local->query('SELECT page, request_status, event_time FROM audit_log')->fetchAll(PDO::FETCH_ASSOC))
+			->toBe([['page' => 'cmd.php', 'request_status' => 'completed', 'event_time' => '2026-01-01 10:00:00.000000']])
+			->and(audit_adoption_schema($local))->toBe(audit_adoption_schema($this->shipped_pdo))
+			->and($this->other->query("SHOW TABLES LIKE 'plugin_audit_log'")->fetchAll())->toHaveCount(1)
+			->and(audit_adoption_schema($this->other))->toBe(audit_adoption_schema($this->shipped_pdo));
+	} finally {
+		$this->admin->exec("DROP DATABASE IF EXISTS `$collector`");
+	}
 });

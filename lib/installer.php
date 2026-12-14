@@ -4176,6 +4176,15 @@ class Installer implements JsonSerializable {
 
 		$failure = remote_update_config_file();
 
+		// The collector's own Audit Log tables are upgraded before its version moves on
+		if ($failure == '') {
+			require_once(CACTI_PATH_INSTALL . '/upgrades/1_3_0.php');
+
+			if (!upgrade_audit_collector_1_3_0($local_db_cnn_id)) {
+				$failure = __('Unable to upgrade the Audit Log tables of this Remote Data Collector.  They were left for the next upgrade attempt.');
+			}
+		}
+
 		if ($failure == '') {
 			// change cacti version
 			db_execute('DELETE FROM version', true, $local_db_cnn_id);

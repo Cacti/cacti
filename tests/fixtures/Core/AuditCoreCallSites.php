@@ -151,6 +151,20 @@ $to   = line_of($file, "'audit.php'     => __('Audit Log'),") + 2;
 cacti_fixture_map_fragment($file, $from, $to, '', [$to => "];\n\$GLOBALS['fixture_menu'] = \$menu;\n"]);
 check(isset($GLOBALS['fixture_menu']['Utilities']['audit.php']), 'The offline Remote Data Collector menu has no Audit Log');
 
+// The installer upgrades a Remote Data Collector's own Audit tables before its version, and stops when it can not
+define('CACTI_PATH_INSTALL', __DIR__ . '/audit-install-root');
+
+$file = $root . '/lib/installer.php';
+$from = line_of($file, "// The collector's own Audit Log tables are upgraded before its version moves on");
+
+foreach ([true => '', false => 'Unable to upgrade the Audit Log tables of this Remote Data Collector.  They were left for the next upgrade attempt.'] as $adopted => $expected) {
+	$GLOBALS['fixture_calls']   = [];
+	$GLOBALS['fixture_adopted'] = (bool) $adopted;
+
+	cacti_fixture_map_fragment($file, $from, $from + 7, '$failure = ""; $local_db_cnn_id = "local";', [$from + 7 => "}\n\$GLOBALS['fixture_failure'] = \$failure;\n"]);
+	check($GLOBALS['fixture_calls'] === ['collector:local'] && $GLOBALS['fixture_failure'] === $expected, 'The installer did not upgrade the collector Audit tables before its version');
+}
+
 // include/auth.php records a denial and lets a plugin draw its own page, which ends the request
 $GLOBALS['fixture_calls'] = [];
 $file                     = $root . '/include/auth.php';
