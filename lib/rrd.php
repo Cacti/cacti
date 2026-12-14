@@ -2200,6 +2200,27 @@ function rrdtool_function_fetch($local_data_id, $start_time, $end_time, $resolut
 }
 
 /**
+ * Tells if a Unit Grid Value is one that RRDtool accepts for --y-grid: 'none', or a grid step
+ * above zero and a label factor of at least one, as in '10:2'. RRDtool refuses to draw the
+ * graph for any other value, such as the '0' of some shipped templates.
+ *
+ * @param string $value The Unit Grid Value of the graph.
+ *
+ * @return bool True if RRDtool accepts the value.
+ */
+function rrdtool_y_grid_is_valid($value) {
+	$value = trim((string) $value);
+
+	if ($value === 'none') {
+		return true;
+	}
+
+	$parts = explode(':', $value);
+
+	return cacti_sizeof($parts) == 2 && is_numeric($parts[0]) && $parts[0] > 0 && ctype_digit($parts[1]) && $parts[1] > 0;
+}
+
+/**
  * Handles the RRD function process graph options. Used as part of Cacti's lib functionality.
  *
  * @param int $graph_start The graph start.
@@ -2271,7 +2292,7 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 		$rigid = '--rigid' . RRD_NL;
 	}
 
-	if ($graph['unit_value'] != '') {
+	if (rrdtool_y_grid_is_valid($graph['unit_value'])) {
 		$unit_value = '--y-grid=' . cacti_escapeshellarg($graph['unit_value']) . RRD_NL;
 	}
 
@@ -2347,7 +2368,7 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 
 			break;
 		case 'unit_value':
-			if (!empty($value)) {
+			if (rrdtool_y_grid_is_valid($value)) {
 				$graph_opts .= '--y-grid=' . cacti_escapeshellarg($value) . RRD_NL;
 			}
 
