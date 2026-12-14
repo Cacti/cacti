@@ -1037,6 +1037,26 @@ it('drives a worker through claim, handling, retry and dead-lettering', function
 	unset($GLOBALS['cacti_queue_handlers'], $GLOBALS['cacti_queue_transport_factories'], $GLOBALS['cacti_queue_transport_routes'], $GLOBALS['cacti_queue_transport_instances']);
 });
 
+it('settles a failed delivery whose error text is not valid UTF-8', function () {
+	$transport = new CactiDatabaseQueueTransport('reports', 60);
+	api_queue_register_handler('reports.generate', static function () : void {
+		throw new RuntimeException("device answered \xFF\xFE binary");
+	});
+	api_queue_register_transport('integration', static fn () => $transport);
+	api_queue_route('reports', 'integration');
+	$transport->send(queue_test_envelope([], 50, 2));
+
+	(new CactiQueueWorker($transport))->run(true);
+
+	$row = $this->db->query('SELECT status, attempts, last_error FROM queue_messages')->fetch(PDO::FETCH_ASSOC);
+
+	expect($row['status'])->toBe('pending')
+		->and(mb_check_encoding((string) $row['last_error'], 'UTF-8'))->toBeTrue()
+		->and($row['last_error'])->toContain('device answered');
+
+	unset($GLOBALS['cacti_queue_handlers'], $GLOBALS['cacti_queue_transport_factories'], $GLOBALS['cacti_queue_transport_routes'], $GLOBALS['cacti_queue_transport_instances']);
+});
+
 it('fails closed and rolls back when the claim query fails', function () {
 	$transport = new CactiDatabaseQueueTransport('reports');
 	$transport->send(queue_test_envelope([]));

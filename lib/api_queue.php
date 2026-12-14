@@ -2340,8 +2340,11 @@ function api_queue_is_message_id(string $id) : bool {
 /**
  * @param string $reason A failure description
  *
- * @return string The description cut to fit a TEXT column without splitting a character
+ * @return string The description as valid UTF-8, cut to fit a TEXT column without splitting a character
  */
 function api_queue_limit_error(string $reason) : string {
-	return mb_strcut($reason, 0, 65535, 'UTF-8');
+	// A handler's exception text can carry bytes from a device or a binary
+	// payload. A strict server refuses invalid UTF-8 in a utf8mb4 column, and
+	// that failure would leave the delivery reserved and stop the worker.
+	return mb_strcut(mb_scrub($reason, 'UTF-8'), 0, 65535, 'UTF-8');
 }
