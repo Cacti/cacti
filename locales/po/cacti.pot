@@ -3345,6 +3345,10 @@ msgid "No Data Queries Found"
 msgstr ""
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr ""
 
@@ -3400,6 +3404,10 @@ msgstr ""
 #: data_source_profiles.php
 #, php-format
 msgid "RRA [edit: %s %s]"
+msgstr ""
+
+#: data_source_profiles.php
+msgid "RRA [new]"
 msgstr ""
 
 #: data_source_profiles.php
