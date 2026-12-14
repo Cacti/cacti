@@ -2977,7 +2977,7 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 			$sql_where = 'WHERE gt.enabled="on" AND (' . $sql_where1 . ')';
 		}
 
-		$sql = "(SELECT gti.id, CONCAT('". __('Branch:') . " ', gti.title) AS name
+		$sql = "(SELECT gti.id, CONCAT('". __('Branch:') . " ', gti.title) AS name, gti.graph_tree_id, IF(gti.site_id > 0, gti.parent, gti.id) AS branch_id
 			FROM graph_tree AS gt
 			INNER JOIN graph_tree_items AS gti
 			ON gti.graph_tree_id = gt.id
@@ -2986,7 +2986,7 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 			$sql_join
 			$sql_where
 			) UNION (
-			SELECT gti.id, CONCAT('" . __('Device:') . " ', h.description) AS name
+			SELECT gti.id, CONCAT('" . __('Device:') . " ', h.description) AS name, gti.graph_tree_id, 0 AS branch_id
 			FROM graph_tree AS gt
 			INNER JOIN graph_tree_items AS gti
 			ON gti.graph_tree_id = gt.id
@@ -3004,6 +3004,18 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 		$sql = 'SELECT COUNT(*) FROM (' . $sql . ') AS rower';
 
 		$total_rows = get_total_row_data($user_id, $sql, array(), 'branch');
+
+		/* as in the tree view, leave out a branch that holds nothing a restricted user may view, and the sites in it */
+		if (cacti_sizeof($branches) && (!$simple_perms || !get_simple_graph_perms($user_id))) {
+			foreach ($branches as $key => $branch) {
+				if ($branch['branch_id'] > 0 && is_tree_branch_empty($branch['graph_tree_id'], $branch['branch_id'])) {
+					unset($branches[$key]);
+					$total_rows--;
+				}
+			}
+
+			$branches = array_values($branches);
+		}
 	} else {
 		if ($sql_where != '') {
 			$sql_where = "WHERE gt.enabled='on' AND h.disabled='' AND ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) AND $sql_where";
