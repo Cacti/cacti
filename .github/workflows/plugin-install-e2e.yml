@@ -43,5 +43,6 @@ jobs:
           install-args: --no-interaction --prefer-dist --no-progress
       - name: Run the plugin install end-to-end test
         run: |
+          set -euo pipefail
           sudo chown -R 33:33 .
           sudo bash tests/integration/plugin_install_e2e.sh
