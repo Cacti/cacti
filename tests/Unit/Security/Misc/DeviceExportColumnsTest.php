@@ -35,7 +35,7 @@ test('the device export leaves out the SNMP credentials and keeps the other colu
 	);
 
 	$verdict = cacti_import_export_probe(array(
-		'slice'   => array(array('host.php', 'host_export'), array('lib/functions.php', 'cacti_csv_safe')),
+		'slice'   => array(array('host.php', 'host_export'), array('lib/functions.php', 'cacti_csv_safe'), array('lib/functions.php', 'cacti_csv_write_row')),
 		'returns' => array('get_device_records' => array($device, array_merge($device, array('description' => 'switch', 'hostname' => '192.0.2.2')))),
 		'call'    => 'host_export',
 	));

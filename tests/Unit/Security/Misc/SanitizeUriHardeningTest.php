@@ -17,14 +17,17 @@
 
 $src = file_get_contents(__DIR__ . '/../../../../lib/functions.php');
 
-test('sanitize_uri drop-char list contains backslash', function () use ($src) {
-    $start = strpos($src, 'function sanitize_uri(');
-    expect($start)->not->toBeFalse();
-
-    $body = substr($src, $start, 2000);
-    // Stored in source as "\\" (double-quoted two-char escape)
-    expect($body)->toContain('"\\' . '\\"');
-});
+test('sanitize_uri removes the characters that change a path or a header', function ($uri, $result) {
+    expect(sanitize_uri($uri))->toBe($result);
+})->with(array(
+    'backslash'               => array('/cacti\\host.php', '/cactihost.php'),
+    'leading backslash'       => array('/\\example.net', '/example.net'),
+    'NUL'                     => array("host.php\0", 'host.php'),
+    'line break'              => array("host.php\r\nX-Test: 1", 'host.phpX-Test: 1'),
+    'encoded backslash'       => array('/%5Cexample.net', '/example.net'),
+    'encoded line break'      => array('host.php%0d%0aX-Test: 1', 'host.phpX-Test: 1'),
+    'a URI without any'       => array('/cacti/host.php?action=edit&id=5', '/cacti/host.php?action=edit&id=5'),
+));
 
 test('sanitize_uri drop-char list contains NUL character', function () use ($src) {
     $start = strpos($src, 'function sanitize_uri(');

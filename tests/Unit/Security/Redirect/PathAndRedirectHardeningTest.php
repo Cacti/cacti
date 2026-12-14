@@ -7,6 +7,15 @@
  +-------------------------------------------------------------------------+
 */
 
+namespace PathAndRedirectHardeningTest;
+
+function cacti_log(...$arguments) {
+}
+
+function __($text) {
+	return $text;
+}
+
 $functionsSource = file_get_contents(__DIR__ . '/../../../../lib/functions.php');
 $importSource    = file_get_contents(__DIR__ . '/../../../../lib/import.php');
 $htmlUtilitySource = file_get_contents(__DIR__ . '/../../../../lib/html_utility.php');
@@ -49,9 +58,43 @@ test('validate_relative_path_within enforces canonical containment checks', func
 	expect($body)->toContain('cacti_path_is_within($parent, $base_real)');
 });
 
-test('import path policy is anchored to scripts/resource prefixes', function () use ($importSource) {
-	expect($importSource)->toContain("preg_match('/^(scripts|resource)\\/[A-Za-z0-9._\\/-]+$/', \$normalized_name)");
-});
+test('import path policy is anchored to scripts/resource prefixes', function ($name, $destination) use ($importSource) {
+	$start = strpos($importSource, "\$normalized_name = str_replace('\\\\', '/', \$name);");
+	$end   = strpos($importSource, '$filename = $validated_path;', (int) $start);
+
+	expect($start)->not->toBeFalse()
+		->and($end)->not->toBeFalse();
+
+	// the checks of one file of a Package, up to the line that accepts its destination
+	$check = eval('namespace ' . __NAMESPACE__ . '; return function ($name, $config) { foreach (array(1) as $once) {' . substr($importSource, $start, $end - $start) . ' return substr($validated_path, strlen(realpath($config["base_path"]))); } } return false; };');
+	$base  = sys_get_temp_dir() . '/cacti_import_' . bin2hex(random_bytes(6));
+
+	mkdir($base . '/scripts', 0700, true);
+	mkdir($base . '/resource');
+	mkdir($base . '/lib/scripts', 0700, true);
+
+	try {
+		expect($check($name, array('base_path' => $base)))->toBe($destination);
+	} finally {
+		rmdir($base . '/lib/scripts');
+		rmdir($base . '/lib');
+		rmdir($base . '/resource');
+		rmdir($base . '/scripts');
+		rmdir($base);
+	}
+})->with(array(
+	'script'                  => array('scripts/ss_demo.php', '/scripts/ss_demo.php'),
+	'resource'                => array('resource/demo.xml', '/resource/demo.xml'),
+	'other directory'         => array('lib/demo.php', false),
+	'scripts below another'   => array('lib/scripts/demo.php', false),
+	'name with the prefix'    => array('scripts_old/demo.php', false),
+	'parent directory'        => array('scripts/../demo.php', false),
+	'backslash parent'        => array('scripts\\..\\demo.php', false),
+	'absolute'                => array('/scripts/demo.php', false),
+	'drive letter'            => array('C:/scripts/demo.php', false),
+	'stream wrapper'          => array('phar://scripts/demo.php', false),
+	'NUL byte'                => array("scripts/demo.php\0.xml", false),
+));
 
 test('validate_redirect_url normalizes backslashes before validation', function () use ($htmlUtilitySource) {
 	$start = strpos($htmlUtilitySource, 'function validate_redirect_url(');
