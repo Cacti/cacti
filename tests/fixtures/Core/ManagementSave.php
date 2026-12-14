@@ -252,6 +252,12 @@ if (str_starts_with($scenario, 'device-')) {
 	foreach (['api_tree_delete_node', 'api_tree_parse_node_data'] as $function) {
 		cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 	}
+	// the tree write lock is a MariaDB GET_LOCK(), which this SQLite database cannot take
+	function api_tree_acquire_write_lock($tree_id) {
+		return true;
+	}
+	function api_tree_release_write_lock($tree_id) {
+	}
 	$request = ['save_component_site' => 1, 'id' => 1, 'name' => 'New Site', 'address1' => '', 'address2' => '', 'city' => '', 'state' => '', 'postal_code' => '', 'country' => '', 'timezone' => 'UTC', 'latitude' => '', 'longitude' => '', 'zoom' => '12', 'alternate_id' => '', 'notes' => 'Updated'];
 	$db->exec('CREATE TABLE sites (
 		id INTEGER PRIMARY KEY, name TEXT, disabled TEXT, region TEXT, address1 TEXT, address2 TEXT, city TEXT,
