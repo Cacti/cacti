@@ -234,21 +234,43 @@ test('the last enabled account with User Management rights stays enabled', funct
 	db()->exec('INSERT INTO user_auth_group_members (group_id, user_id) VALUES (1, 8), (2, 9)');
 	db()->exec('INSERT INTO user_auth_group_realm (group_id, realm_id) VALUES (1, 1), (2, 1)');
 
-	expect(secpass_user_admin_ids())->toEqualCanonicalizing(array(7, 8))
+	expect(array_keys(secpass_user_admin_ids()))->toEqualCanonicalizing(array(7, 8))
 		->and(secpass_expire_inactive_accounts(90, $this->now))->toBe(array(9, 7))
 		->and(enabled(array(7, 8, 9)))->toBe(array(7 => '', 8 => 'on', 9 => ''))
 		->and($GLOBALS['expiry_logs'][0])->toBe('NOTE: User newer was not disabled for inactivity because it is the last enabled account with User Management rights');
 
-	/* an account of another realm or a locked account cannot stand in for the last one */
+	/* an account of another realm cannot stand in for the last one, nor can a locked one */
 	db()->exec("INSERT INTO user_auth (id, username, password, realm, enabled, lastlogin) VALUES (20, 'ldapadmin', '', 3, 'on', -1)");
 	db()->exec("INSERT INTO user_auth (id, username, password, realm, enabled, lastlogin, locked) VALUES (21, 'lockedadmin', '', 0, 'on', -1, 'on')");
 	grant_user_admin(20);
 	grant_user_admin(21);
 
-	expect(secpass_user_admin_ids())->toBe(array(8));
+	expect(secpass_user_admin_ids())->toEqualCanonicalizing(array(8 => false, 21 => true));
 
 	/* the kept account is still the last one on the next run */
 	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array());
+});
+
+test('a locked administrator is kept when no unlocked one would stay enabled', function () {
+	seed(array(
+		1 => array('admin', $this->idle, ''),
+		7 => array('lockedadmin', $this->idle),
+		8 => array('operator', $this->idle),
+		9 => array('recentadmin', $this->now - DAY, ''),
+	));
+
+	$GLOBALS['expiry_settings']['admin_user'] = '0';
+	db()->exec("UPDATE user_auth SET locked = 'on' WHERE id = 7");
+	grant_user_admin(7);
+	grant_user_admin(9);
+
+	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array(8))
+		->and(enabled(array(7, 8)))->toBe(array(7 => 'on', 8 => ''));
+
+	/* with an unlocked administrator left, the locked idle one is disabled */
+	db()->exec("UPDATE user_auth SET enabled = 'on' WHERE id = 9");
+
+	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array(7));
 });
 
 test('an account that signs in while the policy runs stays enabled', function () {

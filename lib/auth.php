@@ -317,14 +317,14 @@ function secpass_expire_exempt($user_id) {
 }
 
 /**
- * Returns the enabled, unlocked local accounts that hold User Management rights, either directly
- * or through an enabled user group. Accounts of other realms are not counted, as they cannot sign
- * in once Cacti uses local authentication again. Used as part of Cacti's lib functionality.
+ * Returns the enabled local accounts that hold User Management rights, either directly or through
+ * an enabled user group. Accounts of other realms are not counted, as they cannot sign in once
+ * Cacti uses local authentication again. Used as part of Cacti's lib functionality.
  *
- * @return array The ids of the accounts.
+ * @return array Whether each account, by id, is locked.
  */
 function secpass_user_admin_ids() {
-	$accounts = db_fetch_assoc("SELECT DISTINCT ua.id
+	$accounts = db_fetch_assoc("SELECT DISTINCT ua.id, ua.locked
 		FROM user_auth AS ua
 		LEFT JOIN user_auth_realm AS uar
 		ON uar.user_id = ua.id
@@ -339,10 +339,15 @@ function secpass_user_admin_ids() {
 		AND uagr.realm_id = 1
 		WHERE ua.enabled = 'on'
 		AND ua.realm = 0
-		AND ua.locked != 'on'
 		AND (uar.user_id IS NOT NULL OR uagr.group_id IS NOT NULL)");
 
-	return array_map('intval', array_column(cacti_sizeof($accounts) ? $accounts : array(), 'id'));
+	$admins = array();
+
+	foreach ((cacti_sizeof($accounts) ? $accounts : array()) as $account) {
+		$admins[intval($account['id'])] = $account['locked'] == 'on';
+	}
+
+	return $admins;
 }
 
 /**
@@ -393,9 +398,16 @@ function secpass_expire_inactive_accounts($days, $now, $user_id = 0) {
 
 	$admins = secpass_user_admin_ids();
 
-	if (cacti_sizeof($admins) && !cacti_sizeof(array_diff($admins, array_keys($expire)))) {
+	/* a locked account cannot manage users until its lock clears, so it does not count as the
+	   one left; when no unlocked one is left, keep the newest of those being disabled, locked
+	   or not, as a lock clears and a disable does not */
+	$unlocked = array_keys(array_filter($admins, function ($locked) {
+		return !$locked;
+	}));
+
+	if (cacti_sizeof($admins) && !cacti_sizeof(array_diff($unlocked, array_keys($expire)))) {
 		foreach ($expire as $id => $candidate) {
-			if (in_array($id, $admins, true)) {
+			if (isset($admins[$id])) {
 				unset($expire[$id]);
 
 				cacti_log(sprintf('NOTE: User %s was not disabled for inactivity because it is the last enabled account with User Management rights', $candidate['username']), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
