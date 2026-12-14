@@ -100,21 +100,12 @@ if ($forcever == '') {
 }
 
 /* try to find current (old) version in the array */
-$old_version_index = (array_key_exists($old_cacti_version, $cacti_version_codes) ? $old_cacti_version : '');
+$problem = upgrade_database_version_problem($old_cacti_version, $cacti_version_codes);
 
 /* do a version check */
-if ($old_cacti_version == CACTI_VERSION) {
-	print 'Your Cacti is already up to date (v' . CACTI_VERSION . ' vs v' . $old_cacti_version . ')' . PHP_EOL;
-	exit;
-} elseif ($old_cacti_version < 0.7) {
-	print 'You are attempting to install cacti ' . CACTI_VERSION . ' onto a 0.6.x database.' . PHP_EOL . "To continue, you must create a new database, import 'cacti.sql' into it," . PHP_EOL . "and\tupdate 'include/config.php' to point to the new database." . PHP_EOL;
-	exit;
-} elseif (empty($old_cacti_version)) {
-	print "You have created a new database, but have not yet imported the 'cacti.sql' file." . PHP_EOL;
-	exit;
-} elseif ($old_version_index == '') {
-	print "Invalid Cacti version $old_cacti_version, cannot upgrade to " . CACTI_VERSION . PHP_EOL;
-	exit;
+if ($problem !== false) {
+	print $problem['message'] . PHP_EOL;
+	exit($problem['code']);
 }
 
 if (!register_process_start('install', 'master', 0, 86400)) {
@@ -129,6 +120,7 @@ print 'Upgrading from v' . $old_cacti_version . PHP_EOL;
 
 $prev_cacti_version = $old_cacti_version;
 $orig_cacti_version = get_cacti_version();
+$failed_version     = '';
 
 // loop through versions from old version to the current, performing updates for each version in the chain
 foreach ($cacti_version_codes as $cacti_upgrade_version => $hash_code)  {
@@ -156,6 +148,7 @@ foreach ($cacti_version_codes as $cacti_upgrade_version => $hash_code)  {
 		}
 
 		if ($status == DB_STATUS_ERROR) {
+			$failed_version = $cacti_upgrade_version;
 			break;
 		}
 
@@ -168,7 +161,12 @@ foreach ($cacti_version_codes as $cacti_upgrade_version => $hash_code)  {
 		$prev_cacti_version = $cacti_upgrade_version;
 	}
 
-	db_execute_prepared("UPDATE version SET cacti = ?", array($cacti_upgrade_version));
+	/* a --forcever rerun must not move the recorded version backwards */
+	if (cacti_version_compare($orig_cacti_version, $cacti_upgrade_version, '<')) {
+		db_execute_prepared("UPDATE version SET cacti = ?", array($cacti_upgrade_version));
+
+		$orig_cacti_version = $cacti_upgrade_version;
+	}
 
 	if (CACTI_VERSION == $cacti_upgrade_version) {
 		break;
@@ -176,6 +174,49 @@ foreach ($cacti_version_codes as $cacti_upgrade_version => $hash_code)  {
 }
 
 print PHP_EOL;
+
+if ($failed_version != '') {
+	print 'ERROR: The upgrade to v' . $failed_version . ' failed, the database remains at v' . $orig_cacti_version . '.  Correct the errors above and run the upgrade again.' . PHP_EOL;
+	exit(1);
+}
+
+/**
+ * Describes why this Cacti cannot upgrade a database at the given version.
+ *
+ * @param string $old_version   The version recorded in the database.
+ * @param array  $version_codes The versions this Cacti knows, keyed by version.
+ *
+ * @return array|false The 'message' to print and the exit 'code', or false when the upgrade can proceed.
+ */
+function upgrade_database_version_problem($old_version, $version_codes) {
+	if ($old_version == CACTI_VERSION) {
+		return array('code' => 0, 'message' => 'Your Cacti is already up to date (v' . CACTI_VERSION . ' vs v' . $old_version . ')');
+	}
+
+	if (empty($old_version)) {
+		return array('code' => 1, 'message' => "You have created a new database, but have not yet imported the 'cacti.sql' file.");
+	}
+
+	if ($old_version == 'new_install') {
+		return array('code' => 1, 'message' => 'This database has not been installed yet.  Use cli/install_cacti.php or the web installer to install it.');
+	}
+
+	if (array_key_exists($old_version, $version_codes)) {
+		return false;
+	}
+
+	if (preg_match('/^[0-9]+(\.[0-9]+)+[a-z]?$/', $old_version)) {
+		if (cacti_version_compare($old_version, '0.7', '<')) {
+			return array('code' => 1, 'message' => 'You are attempting to install cacti ' . CACTI_VERSION . ' onto a 0.6.x database.' . PHP_EOL . "To continue, you must create a new database, import 'cacti.sql' into it," . PHP_EOL . "and\tupdate 'include/config.php' to point to the new database.");
+		}
+
+		if (cacti_version_compare($old_version, CACTI_VERSION, '>')) {
+			return array('code' => 1, 'message' => 'The database is at v' . $old_version . ', which is newer than this Cacti v' . CACTI_VERSION . '.  A database cannot be downgraded, install Cacti v' . $old_version . ' or later.');
+		}
+	}
+
+	return array('code' => 1, 'message' => 'Invalid Cacti version ' . $old_version . ', cannot upgrade to ' . CACTI_VERSION);
+}
 
 /**
  * Handles the DB install errors. Used as part of Cacti's CLI functionality.

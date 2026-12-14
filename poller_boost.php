@@ -734,11 +734,11 @@ function boost_prepare_process_table($table) {
 
 	if (db_execute('DROP TABLE IF EXISTS poller_output_boost_local_data_ids') === false ||
 		db_execute('CREATE TABLE poller_output_boost_local_data_ids (
-			run_id char(32) NOT NULL,
-			local_data_id int unsigned NOT NULL default 0,
-			process_handler int unsigned NOT NULL default 0,
-			range_handler bigint unsigned NOT NULL default 0,
-			archive_rows bigint unsigned NOT NULL default 0,
+			run_id char(32) NOT NULL default \'\',
+			local_data_id int(10) unsigned NOT NULL default 0,
+			process_handler int(10) unsigned NOT NULL default 0,
+			range_handler bigint(20) unsigned NOT NULL default 0,
+			archive_rows bigint(20) unsigned NOT NULL default 0,
 			PRIMARY KEY (run_id, local_data_id),
 			INDEX process_handler(run_id, process_handler, range_handler, local_data_id))
 			ENGINE=InnoDB ROW_FORMAT=Dynamic') === false) {

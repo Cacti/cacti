@@ -791,7 +791,8 @@ class Installer implements JsonSerializable {
 	 * @return void No value is returned.
 	 */
 	public function setRuntime($param_runtime = 'unknown') {
-		if ($param_runtime == 'Web' || $param_runtime == 'Cli' || $param_runtime == 'Json') {
+		if ($param_runtime == 'Web' || $param_runtime == 'Cli' || $param_runtime == 'Json' || $param_runtime === 'unknown') {
+			/* 'unknown' is the default of install/background.php, which names no runtime */
 			$this->runtime = $param_runtime;
 		} else {
 			$this->addError(Installer::STEP_WELCOME, '', 'Failed to apply specified runtime');
@@ -1477,6 +1478,11 @@ class Installer implements JsonSerializable {
 		$default_template = read_config_option('default_template', true);
 		log_install_always('templates', 'getDefaultTemplate(): Default Device Template is \'' . $default_template . '\'');
 
+		/* keep a Device Template the administrator chose, as long as it still exists */
+		if (!empty($default_template) && db_fetch_cell_prepared('SELECT id FROM host_template WHERE id = ?', array($default_template))) {
+			return $default_template;
+		}
+
 		$sysDescrMatch = $config['cacti_server_os'] == 'win32' ? 'Windows' : 'Linux';
 		foreach ($this->defaultAutomation as $item) {
 			if ($item['sysDescrMatch'] == $sysDescrMatch || !empty($default_template)) {
@@ -1908,7 +1914,7 @@ class Installer implements JsonSerializable {
 	 * @return void No value is returned.
 	 */
 	private function setMode($param_mode = 0) {
-		if (intval($param_mode) > Installer::MODE_NONE && intval($param_mode) <= Installer::MODE_DOWNGRADE) {
+		if (intval($param_mode) > Installer::MODE_NONE && intval($param_mode) <= Installer::MODE_DOWNGRADE && Installer::isModeAllowed($this->old_cacti_version, intval($param_mode))) {
 			log_install_high('mode','setMode(' . $param_mode . ')');
 			set_install_config_option('install_mode', $param_mode);
 			$this->mode = $param_mode;
@@ -1916,6 +1922,34 @@ class Installer implements JsonSerializable {
 		} elseif ($param_mode != 0) {
 			$this->addError(Installer::STEP_INSTALL_TYPE, 'mode', 'Failed to apply mode: ' . $param_mode);
 		}
+	}
+
+	/**
+	 * Whether a database at the given version may be handled in the given mode.
+	 * Only an empty database can be installed, as a main server or a remote
+	 * Data Collector; an installed one is upgraded or downgraded, as its
+	 * version says. Installing over an existing database skipped its upgrade
+	 * steps and re-created the default device, automation network and keys.
+	 *
+	 * @param string $old_version The version recorded in the database.
+	 * @param int    $mode        One of the MODE_ constants.
+	 *
+	 * @return bool Whether the mode may be used.
+	 */
+	public static function isModeAllowed($old_version, $mode) {
+		if ($old_version == 'new_install') {
+			return $mode == Installer::MODE_INSTALL || $mode == Installer::MODE_POLLER;
+		}
+
+		if (cacti_version_compare($old_version, CACTI_VERSION, '<')) {
+			return $mode == Installer::MODE_UPGRADE;
+		}
+
+		if (cacti_version_compare($old_version, CACTI_VERSION, '>')) {
+			return $mode == Installer::MODE_DOWNGRADE;
+		}
+
+		return false;
 	}
 
 	/**
@@ -4409,7 +4443,12 @@ class Installer implements JsonSerializable {
 			$date = DateTime::createFromFormat('U', (string) (int) $value);
 		}
 
-		return $date === false ? new DateTime() : $date;
+		if ($date === false) {
+			return new DateTime();
+		}
+
+		/* a Unix timestamp parses as UTC; report it in the server's time zone like the rest of the log */
+		return $date->setTimezone(new DateTimeZone(date_default_timezone_get()));
 	}
 
 	/**
