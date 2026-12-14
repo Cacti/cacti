@@ -38,6 +38,20 @@ test('GHSA-w3qw: the GET action guard fails closed on an array action', function
 	expect($guard)->toBeLessThan($loop);
 });
 
+/* An array-form tab[], report[] or id[] reached the page chrome (tab bar, table
+ * ids, sort order key) raw and produced array-to-string warnings on every page. */
+test('the page chrome parameters are refused in array form before any page runs', function () use ($root) {
+	$source = file_get_contents($root . '/include/global.php');
+
+	$web   = strpos($source, "if (\$config['is_web']) {", strpos($source, 'csrf.php'));
+	$guard = strpos($source, "foreach (array('tab', 'report', 'id') as \$scalar_var) {");
+
+	expect($guard)->not->toBeFalse()
+		->and($guard)->toBeGreaterThan($web)
+		->and(substr($source, $guard, 400))->toContain('is_array($_REQUEST[$scalar_var])')
+		->and(substr($source, $guard, 400))->toContain('http_response_code(400);');
+});
+
 /* GHSA-xhpr-w454-cc9w: output_type is a stored snmp_query_graph_id interpolated
  * into a query in update_poller_cache(); it must be cast to int. */
 test('GHSA-xhpr: update_poller_cache casts output_type before interpolation', function () use ($root) {

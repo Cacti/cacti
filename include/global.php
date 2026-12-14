@@ -661,6 +661,17 @@ if ($config['is_web']) {
 		}
 	}
 
+	/* the page chrome reads tab, report and id raw to build the tab bar, the table
+	 * ids and the sort order key, so an array form only produces PHP warnings */
+	foreach (array('tab', 'report', 'id') as $scalar_var) {
+		if (isset($_REQUEST[$scalar_var]) && is_array($_REQUEST[$scalar_var])) {
+			security_log_input_validation_failure($scalar_var);
+			http_response_code(400);
+			print __esc('Validation Error');
+			exit;
+		}
+	}
+
 	if (isset($_COOKIE['CactiTimeZone'])) {
 		$gmt_offset = $_COOKIE['CactiTimeZone'];
 
