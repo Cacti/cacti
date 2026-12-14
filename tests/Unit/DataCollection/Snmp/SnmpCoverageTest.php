@@ -467,15 +467,18 @@ test('native and binary get operations cover success and failure results', funct
 /**
  * Poll one object through the native getter with the extension's answer queued.
  *
- * @param mixed  $result  What the extension returns.
- * @param string $warning Warning the extension raises first.
+ * @param mixed  $result      What the extension returns.
+ * @param string $warning     Warning the extension raises first.
+ * @param array  $credentials The community, authentication and privacy pass phrases of the device.
  *
  * @return array{0: string, 1: array} The value and the entries logged during the poll.
  */
-function snmp_coverage_native_get(mixed $result, string $warning = '') : array {
+function snmp_coverage_native_get(mixed $result, string $warning = '', array $credentials = ['public', '', '']) : array {
 	$GLOBALS['snmp_coverage_logs'] = [];
 
-	$value = cacti_snmp_get('192.0.2.1', 'public', '.1.3.6.1.2.1.4.24.3.0', 2, native_get: static function () use ($result, $warning) : mixed {
+	[$community, $auth_pass, $priv_pass] = $credentials;
+
+	$value = cacti_snmp_get('192.0.2.1', $community, '.1.3.6.1.2.1.4.24.3.0', 2, 'probe', $auth_pass, 'SHA', $priv_pass, 'AES', native_get: static function () use ($result, $warning) : mixed {
 		if ($warning !== '') {
 			trigger_error($warning, E_USER_WARNING);
 		}
@@ -505,15 +508,92 @@ test('a native value is returned unchanged and a real failure is still logged as
 	expect($value)->toBe('42')
 		->and($logs)->toBe([]);
 
-	foreach (['snmp2_get(): No response from 192.0.2.1:161', 'snmp2_get(): Authentication failure (incorrect password, community or key)', ''] as $warning) {
-		[$value, $logs] = snmp_coverage_native_get(false, $warning);
+	foreach ([
+		'snmp2_get(): No response from 192.0.2.1:161'                                             => 'No response from the device',
+		'snmp3_get(): Fatal error: Authentication failure (incorrect password, community or key)' => 'Authentication failure (incorrect password, community or key)',
+		'snmp3_get(): Fatal error: Unknown user name'                                             => 'Unknown user name',
+		'snmp2_get(): php_network_getaddresses: getaddrinfo for nohost.invalid failed'            => 'Unknown host',
+		''                                                                                        => '',
+	] as $warning => $reason) {
+		[$value, $logs] = snmp_coverage_native_get(false, (string) $warning);
 
 		expect($value)->toBe('U')
 			->and($logs)->toHaveCount(1)
-			->and($logs[0][0])->toStartWith("WARNING: SNMP Error:'" . $warning . "', Device:'192.0.2.1'")
+			->and($logs[0][0])->toStartWith("WARNING: SNMP Error:'" . $reason . "', Device:'192.0.2.1'")
 			->and($logs[0][3])->toBe(0);
 	}
 });
+
+// dummy credentials; the extension copies a pass phrase it cannot turn into a key into its warning
+const SNMP_COVERAGE_CREDENTIALS = ['community-dummy', 'authpw7', 'privpw7'];
+
+test('a pass phrase the extension cannot use is logged as a reason, never as the pass phrase', function (string $warning, string $reason) : void {
+	[$value, $logs] = snmp_coverage_native_get(false, $warning, SNMP_COVERAGE_CREDENTIALS);
+
+	expect($value)->toBe('U')
+		->and($logs)->toHaveCount(1)
+		->and($logs[0][0])->toStartWith("WARNING: SNMP Error:'" . $reason . "', Device:'192.0.2.1'")
+		->and($logs[0][0])->not->toContain('authpw7')
+		->and($logs[0][0])->not->toContain('privpw7');
+})->with([
+	'short privacy'        => ["snmp3_get(): Error generating a key for privacy pass phrase 'privpw7': Generic error (The supplied password length is too short.)", 'The SNMPv3 privacy pass phrase is shorter than the 8 characters SNMPv3 requires'],
+	'short authentication' => ["snmp3_get(): Error generating a key for authentication pass phrase 'authpw7': Generic error (The supplied password length is too short.)", 'The SNMPv3 authentication pass phrase is shorter than the 8 characters SNMPv3 requires'],
+	'other key error'      => ["snmp3_get(): Error generating a key for privacy pass phrase 'privpw7': Generic error", 'Unable to generate a key from the SNMPv3 privacy pass phrase'],
+	// a credential that contains a recognised word must not decide the reason
+	'credential as word'   => ["snmp3_get(): Error generating a key for privacy pass phrase 'Timeout': Generic error (The supplied password length is too short.)", 'The SNMPv3 privacy pass phrase is shorter than the 8 characters SNMPv3 requires'],
+]);
+
+test('an unrecognised warning is logged with each credential redacted', function (string $warning, string $expected) : void {
+	[$value, $logs] = snmp_coverage_native_get(false, $warning, SNMP_COVERAGE_CREDENTIALS);
+
+	expect($value)->toBe('U')
+		->and($logs[0][0])->toStartWith("WARNING: SNMP Error:'" . $expected . "', Device:'192.0.2.1'")
+		->and($logs[0][0])->not->toContain('community-dummy')
+		->and($logs[0][0])->not->toContain('authpw7')
+		->and($logs[0][0])->not->toContain('privpw7');
+})->with([
+	'community'   => ['snmp2_get(): Odd failure for community-dummy here', 'snmp2_get(): Odd failure for [REDACTED] here'],
+	'quoted auth' => ["snmp3_get(): Odd failure for 'authpw7'", "snmp3_get(): Odd failure for '[REDACTED]'"],
+	'double priv' => ['snmp3_get(): Odd failure for "privpw7"', 'snmp3_get(): Odd failure for "[REDACTED]"'],
+	'line break'  => ["snmp3_get(): Odd\nfailure privpw7", 'snmp3_get(): Odd failure [REDACTED]'],
+]);
+
+test('a quoted pass phrase that matches no credential is still redacted', function (string $warning, string $expected) : void {
+	expect(cacti_snmp_redact_secrets($warning))->toBe($expected);
+})->with([
+	'single quote'   => ["Bad pass phrase 'other-value': Generic error", "Bad pass phrase '[REDACTED]': Generic error"],
+	'quote in value' => ["Bad pass phrase 'it's-secret': Generic error", "Bad pass phrase '[REDACTED]': Generic error"],
+	'no closing'     => ['Bad passphrase "unterminated value', 'Bad passphrase "[REDACTED]'],
+	'nothing quoted' => ['No response from 192.0.2.1:161', 'No response from 192.0.2.1:161'],
+]);
+
+test('credentials are redacted longest first and empty ones are ignored', function () : void {
+	expect(cacti_snmp_redact_secrets('keys abc and abcdef', ['abc', 'abcdef', '', null]))->toBe('keys [REDACTED] and [REDACTED]')
+		->and(cacti_snmp_redact_secrets("it\\'s here", ["it's"]))->toBe('[REDACTED] here')
+		->and(cacti_snmp_failure_reason(''))->toBe('');
+});
+
+test('the SNMP extension\'s own key warning never puts a pass phrase in the log', function () : void {
+	$GLOBALS['snmp_coverage_logs'] = [];
+
+	// net-snmp refuses to make a key from a 7 character pass phrase before anything is sent.
+	// Like Cacti's own error handler, this one honours the @ that get_raw and getnext use.
+	set_error_handler(static fn () : bool => true);
+
+	try {
+		foreach (['cacti_snmp_get', 'cacti_snmp_get_raw', 'cacti_snmp_getnext'] as $function) {
+			expect($function('127.0.0.1', 'community-dummy', '.1.3.6.1.2.1.1.5.0', 3, 'probe', 'authpass1', 'SHA', 'privpw7', 'AES', '', 161, 500, 0))->toBe('U', $function);
+		}
+	} finally {
+		restore_error_handler();
+	}
+
+	$logged = implode("\n", array_column($GLOBALS['snmp_coverage_logs'], 0));
+
+	expect($logged)->toContain("WARNING: SNMP Error:'The SNMPv3 privacy pass phrase is shorter than the 8 characters SNMPv3 requires'")
+		->and($logged)->not->toContain('privpw7')
+		->and($logged)->not->toContain('authpass1');
+})->skip(!function_exists('snmp3_get'), 'the SNMP extension is not loaded');
 
 test('the native getter warning handler is removed after each poll', function () : void {
 	snmp_coverage_native_get(false, 'snmp2_get(): No Such Object available on this agent at this OID');
