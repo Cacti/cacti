@@ -872,8 +872,8 @@ it('drains a queue with concurrent workers without failed acknowledgements', fun
 
 	// Expired reservations give the reapers work while the workers acknowledge.
 	$this->db->exec("UPDATE queue_messages SET status = 'reserved', attempts = 1, reservation_token = REPEAT('e', 48), reserved_until = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id % 5 = 0");
-	$this->db->exec("UPDATE queue_messages SET attempts = max_attempts WHERE id % 25 = 0");
-	$exhausted = (int) $this->db->query("SELECT COUNT(*) FROM queue_messages WHERE attempts = max_attempts")->fetchColumn();
+	$this->db->exec('UPDATE queue_messages SET attempts = max_attempts WHERE id % 25 = 0');
+	$exhausted = (int) $this->db->query('SELECT COUNT(*) FROM queue_messages WHERE attempts = max_attempts')->fetchColumn();
 
 	$processes = [];
 
@@ -1036,6 +1036,41 @@ it('drives a worker through claim, handling, retry and dead-lettering', function
 
 	unset($GLOBALS['cacti_queue_handlers'], $GLOBALS['cacti_queue_transport_factories'], $GLOBALS['cacti_queue_transport_routes'], $GLOBALS['cacti_queue_transport_instances']);
 });
+
+it('settles handler retry signals against the stored delivery limit', function (Throwable $failure, int $limit, ?int $delay) {
+	// Freeze the database clock so the exact retry time is observable.
+	$this->db->exec('SET timestamp = 1700000000');
+	$transport = new CactiDatabaseQueueTransport('reports', retry_strategy: new CactiQueueRetryStrategy(11, 2, 60));
+	api_queue_register_handler('reports.generate', static fn () => throw $failure);
+
+	try {
+		$transport->send(queue_test_envelope([], 50, $limit));
+		(new CactiQueueWorker($transport))->run(true);
+
+		$row = $this->db->query('SELECT status, attempts, last_error, reservation_token,
+			TIMESTAMPDIFF(SECOND, NOW(), available_at) AS delay_seconds
+			FROM queue_messages')->fetch(PDO::FETCH_ASSOC);
+
+		expect($row['status'])->toBe($delay === null ? 'dead' : 'pending')
+			->and((int) $row['attempts'])->toBe(1)
+			->and($row['last_error'])->toBe('handler failed')
+			->and($row['reservation_token'])->toBeNull();
+
+		if ($delay !== null) {
+			expect((int) $row['delay_seconds'])->toBe($delay);
+		}
+	} finally {
+		unset($GLOBALS['cacti_queue_handlers']);
+	}
+})->with([
+	'normal failure'      => [new RuntimeException('handler failed'), 2, 11],
+	'normal backoff'      => [new CactiQueueRecoverableException('handler failed'), 2, 11],
+	'explicit delay'      => [new CactiQueueRecoverableException('handler failed', 31), 2, 31],
+	'immediate retry'     => [new CactiQueueRecoverableException('handler failed', 0), 2, 0],
+	'capped delay'        => [new CactiQueueRecoverableException('handler failed', 61), 2, 60],
+	'attempts exhausted'  => [new CactiQueueRecoverableException('handler failed', 9), 1, null],
+	'permanent failure'   => [new CactiQueueUnrecoverableException('handler failed'), 2, null],
+]);
 
 it('settles a failed delivery whose error text is not valid UTF-8', function () {
 	$transport = new CactiDatabaseQueueTransport('reports', 60);

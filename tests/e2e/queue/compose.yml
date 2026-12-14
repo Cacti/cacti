@@ -23,16 +23,15 @@ services:
     build:
       context: ../../..
       dockerfile: tests/e2e/queue/Database.Dockerfile
-      args:
-        DATABASE_IMAGE: mysql:8.4
     environment:
       MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
       MYSQL_DATABASE: cacti_queue_e2e
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot"]
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s
       timeout: 5s
       retries: 20
+      start_period: 120s
 
 volumes:
   queue_cache:

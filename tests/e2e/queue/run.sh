@@ -49,7 +49,7 @@ echo "Queue admin health passed: $health"
 
 # A running worker is visible in the processes table and removes its row on exit.
 queue_processes() {
-	"${compose[@]}" exec --no-TTY db mysql --user=root --skip-column-names \
+	"${compose[@]}" exec --no-TTY db mariadb --user=root --skip-column-names \
 		--execute="SELECT COUNT(*) FROM cacti_queue_e2e.processes WHERE tasktype = 'queue' AND taskname = 'queue-e2e'"
 }
 "${compose[@]}" exec --no-TTY app php cli/queue_worker.php --queue=queue-e2e --sleep=1 --time-limit=4 &
@@ -79,7 +79,7 @@ echo 'Queue worker process registration passed'
 "${compose[@]}" exec --no-TTY app php tests/e2e/queue/contracts.php
 
 if [[ "${CACTI_TEST_COVERAGE:-0}" == 1 ]]; then
-	"${compose[@]}" exec --no-TTY db mysql --user=root --execute='CREATE DATABASE cacti_queue_test'
+	"${compose[@]}" exec --no-TTY db mariadb --user=root --execute='CREATE DATABASE cacti_queue_test'
 	db_address="$("${compose[@]}" port db 3306)"
 	php_args=(-d memory_limit=2G)
 	if [[ -n "${CACTI_QUEUE_XDEBUG_EXTENSION:-}" ]]; then

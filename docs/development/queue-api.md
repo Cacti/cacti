@@ -25,7 +25,7 @@ api_queue_register_handler(
 );
 ```
 
-Topics and queue names must use lowercase letters and numbers separated by `.`, `_`, or `-`. Unless explicitly supplied, the queue is the first segment of the topic (`reports.generate` uses `reports`). Payloads default to the 256 KiB `queue_max_payload_bytes` limit, delayed delivery is capped at one year, and lower numeric priority values run first.
+Topics and queue names must use lowercase letters and numbers separated by `.`, `_`, or `-`. Without a route or explicit override, the queue is the first segment of the topic (`reports.generate` uses `reports`). Payloads default to the 256 KiB `queue_max_payload_bytes` limit, delayed delivery is capped at one year, and lower numeric priority values run first.
 
 Run a worker for each queue:
 
@@ -58,6 +58,47 @@ php cli/queue_admin.php --queue=reports --dead --limit=50
 php cli/queue_admin.php --queue=reports --requeue=550e8400e29b41d4a716446655440000
 php cli/queue_admin.php --queue=reports --purge
 ```
+
+## Message bus
+
+Register routes, middleware and observers on `api_queue_bus()` during process startup. Producers and workers each have their own bus. The existing `api_queue_publish()` and `api_queue_dispatch_message()` functions use it automatically.
+
+```php
+$bus = api_queue_bus();
+$bus->route('reports.*', 'batch');
+$bus->route('reports.preview', 'interactive');
+
+$bus->useMiddleware(static function (CactiQueueEnvelope $envelope, callable $next, string $phase) : CactiQueueEnvelope {
+	if ($phase === CactiQueueMessageBus::RECEIVED) {
+		check_report_permissions($envelope->getMessage());
+	}
+
+	return $next($envelope);
+});
+
+$bus->on(CactiQueueMessageBus::FAILED, static function (CactiQueueEnvelope $envelope, Throwable $error) : void {
+	api_queue_log($error->getMessage());
+});
+```
+
+`dispatch()` sends a message to a transport. The first matching destination wins in this order.
+
+1. The producer's explicit `queue` option.
+2. An exact topic, then the concrete message class.
+3. The longest dotted prefix, then `*`.
+4. The first topic segment.
+
+The queue selects a provider using the transport routes below. A worker calls `handle()` locally, so receiving a routed message cannot publish it again. Use `dispatchSync($message)` to invoke the handler immediately. Read its return value from `$envelope->last(CactiQueueHandledStamp::class)?->result`. The serializer omits this stamp.
+
+Middleware runs in registration order on both paths. Pass the envelope to `$next` once and return its result. Preserve the producer's queue stamp when changing a message. Returning without calling `$next` consumes the message. A worker acknowledges this outcome. Throw an exception to reject delivery.
+
+Observers receive the envelope and an optional error. The bus emits `sending` or `received` before middleware, then `sent` or `handled` after a successful delivery. A thrown error emits `failed` and propagates to the caller. Observer errors are logged on a best-effort basis. These events describe dispatch and handling. The worker settles its receipt afterwards.
+
+## Delivery retries
+
+The database transport retries ordinary handler failures after 2, 4, 8 and then progressively more seconds up to one hour. Pass a `retry_strategy` to `CactiDatabaseQueueTransport` to change the schedule. For example, `new CactiQueueRetryStrategy(delay: 5, multiplier: 2, max_delay: 300, jitter: 0.1)` varies each delay by up to ten percent within a five-minute cap.
+
+Throw `CactiQueueRecoverableException('Provider busy', 30)` to request a specific delay in seconds, subject to the cap. Throw `CactiQueueUnrecoverableException` to dead-letter immediately. The delivery count always respects `max_attempts`. Provider plugins can inspect `retryable` and `retry_delay` on the failure stamp when rejecting a delivery.
 
 ## Provider plugins
 
@@ -107,7 +148,7 @@ One installation may route different queues to different providers at the same t
 
 ## Verification
 
-The PHP 8.3 CI job runs the queue unit suite and the database integration suite on MariaDB 10.11 and MySQL 8.4 with Xdebug, publishes a text report, and enforces 100% line coverage for `lib/api_queue.php`.
+The PHP 8.3 CI job runs the queue unit suite and the database integration suite on MariaDB 12.3 and MySQL 8.4 with Xdebug, publishes a text report, and enforces 100% line coverage for `lib/api_queue.php`.
 
 Run the full producer-to-worker path in disposable PHP and MySQL 8.4 containers with:
 

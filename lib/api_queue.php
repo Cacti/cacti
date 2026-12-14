@@ -350,9 +350,11 @@ final class CactiQueueReceiptStamp implements CactiQueueStampInterface {
  */
 final class CactiQueueFailureStamp implements CactiQueueStampInterface {
 	/**
-	 * @param string $reason The failure description
+	 * @param string   $reason      The failure description
+	 * @param bool     $retryable   Whether another delivery could succeed
+	 * @param int|null $retry_delay Explicit retry delay in seconds
 	 */
-	public function __construct(private string $reason) {
+	public function __construct(private string $reason, public readonly bool $retryable = true, public readonly ?int $retry_delay = null) {
 	}
 
 	/**
@@ -691,6 +693,84 @@ final class CactiQueueSerializer implements CactiQueueSerializerInterface {
 }
 
 /**
+ * A handler can request a specific delay, still subject to the transport's
+ * delay cap and the message's attempt limit.
+ */
+final class CactiQueueRecoverableException extends RuntimeException {
+	/**
+	 * @param string   $message     The failure description
+	 * @param int|null $retry_delay Seconds until redelivery, or null for normal backoff
+	 */
+	public function __construct(string $message, public readonly ?int $retry_delay = null) {
+		parent::__construct($message);
+	}
+}
+
+/**
+ * The handler cannot process this message, even if it is delivered again.
+ */
+final class CactiQueueUnrecoverableException extends RuntimeException {
+}
+
+/**
+ * Backoff for failed deliveries. Database lock retries have a separate policy.
+ */
+final class CactiQueueRetryStrategy {
+	/**
+	 * @param int                        $delay      Seconds after the first failed delivery
+	 * @param float                      $multiplier Growth factor per subsequent failure
+	 * @param int                        $max_delay  Maximum delay in seconds, including jitter
+	 * @param float                      $jitter     Fraction of the delay to vary in either direction
+	 * @param Closure(int,int): int|null $random     Draw an integer between the inclusive bounds
+	 */
+	public function __construct(
+		private int $delay = 2,
+		private float $multiplier = 2.0,
+		private int $max_delay = 3600,
+		private float $jitter = 0.0,
+		private ?Closure $random = null
+	) {
+		if ($delay < 0 || $max_delay < 0 || $max_delay > 31536000) {
+			throw new InvalidArgumentException('Queue retry delays must be nonnegative and the cap cannot exceed one year.');
+		}
+
+		if (!is_finite($multiplier) || $multiplier < 1) {
+			throw new InvalidArgumentException('Queue retry multiplier must be finite and at least one.');
+		}
+
+		if (!is_finite($jitter) || $jitter < 0 || $jitter > 1) {
+			throw new InvalidArgumentException('Queue retry jitter must be between zero and one.');
+		}
+	}
+
+	/**
+	 * @param int      $attempt     Number of deliveries attempted, starting at one
+	 * @param int|null $retry_delay An explicit delay bypasses backoff and jitter
+	 *
+	 * @return int Seconds until the message becomes available
+	 */
+	public function delay(int $attempt, ?int $retry_delay = null) : int {
+		if ($retry_delay !== null) {
+			return min($this->max_delay, max(0, $retry_delay));
+		}
+
+		// The initial delay is in whole seconds. Capping the growth first
+		// also keeps an immediate retry at zero when the power overflows.
+		$growth  = min($this->max_delay, $this->multiplier ** ($attempt - 1));
+		$seconds = (int) round(min($this->delay * $growth, $this->max_delay));
+		$spread  = (int) floor($seconds * $this->jitter);
+
+		if ($spread === 0) {
+			return $seconds;
+		}
+
+		$random = $this->random ?? random_int(...);
+
+		return $random($seconds - $spread, min($this->max_delay, $seconds + $spread));
+	}
+}
+
+/**
  * The built-in transport, backed by the queue_messages table.
  *
  * Claims and the lease reaper select with FOR UPDATE SKIP LOCKED inside a
@@ -714,11 +794,17 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	private CactiQueueSerializerInterface $serializer;
 
 	/**
-	 * @param string                             $queue         The queue this transport serves
-	 * @param int                                $lease_seconds Reservation length for claimed messages
-	 * @param CactiQueueSerializerInterface|null $serializer    Defaults to CactiQueueSerializer
+	 * @param string                             $queue          The queue this transport serves
+	 * @param int                                $lease_seconds  Reservation length for claimed messages
+	 * @param CactiQueueSerializerInterface|null $serializer     Defaults to CactiQueueSerializer
+	 * @param CactiQueueRetryStrategy            $retry_strategy Backoff for failed deliveries
 	 */
-	public function __construct(private string $queue, private int $lease_seconds = 3600, CactiQueueSerializerInterface|null $serializer = null) {
+	public function __construct(
+		private string $queue,
+		private int $lease_seconds = 3600,
+		CactiQueueSerializerInterface|null $serializer = null,
+		private CactiQueueRetryStrategy $retry_strategy = new CactiQueueRetryStrategy()
+	) {
 		api_queue_validate_name($queue, 'queue');
 		$this->lease_seconds = max(1, $lease_seconds);
 		$this->serializer    = $serializer !== null ? $serializer : new CactiQueueSerializer();
@@ -819,7 +905,7 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 			// Retry with backoff; max_attempts still bounds the deliveries.
 			$reason = $e->getMessage();
 			// Equivalent: the value goes to a typed parameter, which coerces it the same way.
-			$status = $this->retry('Unable to return the queue message.', fn (PDO $connection) : string => $this->release($connection, (int) $row['id'], $token, $reason)); // @pest-mutate-ignore: RemoveIntegerCast
+			$status = $this->retry('Unable to return the queue message.', fn (PDO $connection) : string => $this->release($connection, (int) $row['id'], $token, new CactiQueueFailureStamp($reason))); // @pest-mutate-ignore: RemoveIntegerCast
 			// Equivalent: %s and a coercive parameter format the value the same way.
 			api_queue_log(sprintf($status === 'dead' ? "Queue message '%s' on '%s' was moved to the dead-letter state: %s" : "Queue message '%s' on '%s' will be retried: %s", (string) $row['message_id'], $this->queue, $reason)); // @pest-mutate-ignore: RemoveStringCast
 
@@ -857,8 +943,8 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	}
 
 	/**
-	 * Retry with exponential backoff (2^attempts seconds, at most one hour),
-	 * or dead-letter the message once max_attempts deliveries have failed.
+	 * Retry according to the transport strategy unless the handler reports a
+	 * permanent failure or the message has exhausted its attempts.
 	 *
 	 * @param CactiQueueEnvelope $envelope A delivery returned by get()
 	 *
@@ -866,10 +952,9 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	 */
 	public function reject(CactiQueueEnvelope $envelope) : void {
 		$receipt = $this->receipt($envelope);
-		$failure = $envelope->last(CactiQueueFailureStamp::class);
-		$reason  = $failure instanceof CactiQueueFailureStamp ? $failure->reason() : 'Queue handler rejected the message.';
+		$failure = $envelope->last(CactiQueueFailureStamp::class) ?? new CactiQueueFailureStamp('Queue handler rejected the message.');
 
-		$this->retry('Unable to reject the queue message.', fn (PDO $connection) => $this->release($connection, $receipt->id(), $receipt->token(), $reason));
+		$this->retry('Unable to reject the queue message.', fn (PDO $connection) => $this->release($connection, $receipt->id(), $receipt->token(), $failure));
 	}
 
 	/**
@@ -1066,18 +1151,16 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 	}
 
 	/**
-	 * Return a failed delivery for a later retry with exponential backoff
-	 * (2^attempts seconds, at most one hour), or dead-letter it once its
-	 * attempts are exhausted.
+	 * Return a failed delivery for retry or move it to the dead-letter queue.
 	 *
-	 * @param PDO    $connection The Cacti database connection
-	 * @param int    $id         The queue_messages row id
-	 * @param string $token      The reservation token
-	 * @param string $reason     The failure to record
+	 * @param PDO                    $connection The Cacti database connection
+	 * @param int                    $id         The queue_messages row id
+	 * @param string                 $token      The reservation token
+	 * @param CactiQueueFailureStamp $failure    The failure and any retry instructions
 	 *
 	 * @return string The new status, 'pending' or 'dead'
 	 */
-	private function release(PDO $connection, int $id, string $token, string $reason) : string {
+	private function release(PDO $connection, int $id, string $token, CactiQueueFailureStamp $failure) : string {
 		$row = $this->execute($connection, 'SELECT attempts, max_attempts FROM queue_messages WHERE id = ? AND reservation_token = ?', [$id, $token])->fetch(PDO::FETCH_ASSOC);
 
 		if (!is_array($row)) {
@@ -1085,16 +1168,14 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 		}
 
 		// Equivalent: PDO already returns this column with this type, and this file uses coercive typing.
-		if ((int) $row['attempts'] >= (int) $row['max_attempts']) { // @pest-mutate-ignore: RemoveIntegerCast
-			$this->markDead($connection, $id, $token, $reason);
+		if (!$failure->retryable || (int) $row['attempts'] >= (int) $row['max_attempts']) { // @pest-mutate-ignore: RemoveIntegerCast
+			$this->markDead($connection, $id, $token, $failure->reason());
 
 			return 'dead';
 		}
 
-		// Equivalent above 12: 2^12 already exceeds the one-hour cap.
-		$cap     = 12; // @pest-mutate-ignore: IncrementInteger
-		$delay   = min(3600, 2 ** min($cap, $row['attempts']));
-		$updated = $this->execute($connection, 'UPDATE queue_messages SET status = ?, available_at = DATE_ADD(NOW(), INTERVAL ? SECOND), last_error = ?, reservation_token = NULL, reserved_until = NULL, completed_at = NULL WHERE id = ? AND reservation_token = ?', ['pending', $delay, api_queue_limit_error($reason), $id, $token])->rowCount();
+		$delay   = $this->retry_strategy->delay($row['attempts'], $failure->retry_delay);
+		$updated = $this->execute($connection, 'UPDATE queue_messages SET status = ?, available_at = DATE_ADD(NOW(), INTERVAL ? SECOND), last_error = ?, reservation_token = NULL, reserved_until = NULL, completed_at = NULL WHERE id = ? AND reservation_token = ?', ['pending', $delay, api_queue_limit_error($failure->reason()), $id, $token])->rowCount();
 		$this->requireReceiptUpdated($updated, 'Queue message receipt is stale; retry was refused.');
 
 		return 'pending';
@@ -1438,7 +1519,12 @@ final class CactiQueueWorker {
 		} catch (Throwable $e) {
 			$this->failed = true;
 			api_queue_log('Queue message failed: ' . $e->getMessage());
-			$this->settle(fn () => $this->receiver->reject($envelope->with(new CactiQueueFailureStamp($e->getMessage()))));
+			$failure = new CactiQueueFailureStamp(
+				$e->getMessage(),
+				!($e instanceof CactiQueueUnrecoverableException),
+				$e instanceof CactiQueueRecoverableException ? $e->retry_delay : null
+			);
+			$this->settle(fn () => $this->receiver->reject($envelope->with($failure)));
 
 			return;
 		}
@@ -1470,6 +1556,187 @@ final class CactiQueueWorker {
 }
 
 /**
+ * A handler result belongs to this process. It never enters the transport payload.
+ */
+final class CactiQueueHandledStamp implements CactiQueueStampInterface {
+	public function __construct(public readonly mixed $result) {
+	}
+}
+
+/**
+ * Publish to a transport or handle locally. A received envelope always goes to
+ * the handler, even when a producer route matches its topic.
+ */
+final class CactiQueueMessageBus {
+	public const SENDING  = 'sending';
+	public const SENT     = 'sent';
+	public const RECEIVED = 'received';
+	public const HANDLED  = 'handled';
+	public const FAILED   = 'failed';
+
+	/** @var array<string, string> */
+	private array $routes = [];
+
+	/** @var list<callable> */
+	private array $middleware = [];
+
+	/** @var array<string, list<callable>> */
+	private array $listeners = [];
+
+	/**
+	 * Map an exact topic, message class, dotted prefix (reports.*) or * to a queue.
+	 */
+	public function route(string $pattern, string $queue) : void {
+		api_queue_validate_name($queue, 'queue');
+
+		if ($pattern !== '*' && !is_a($pattern, CactiQueueMessageInterface::class, true)) {
+			api_queue_validate_name(str_ends_with($pattern, '.*') ? substr($pattern, 0, -2) : $pattern, 'topic');
+		}
+
+		$this->routes[$pattern] = $queue;
+	}
+
+	/**
+	 * Middleware receives the envelope, a continuation and SENDING or RECEIVED.
+	 * Return an envelope without calling the continuation to consume the delivery.
+	 */
+	public function useMiddleware(callable $middleware) : void {
+		$this->middleware[] = $middleware;
+	}
+
+	/**
+	 * Listeners observe delivery. Use middleware for changes that should abort it.
+	 */
+	public function on(string $event, callable $listener) : void {
+		if (!in_array($event, [self::SENDING, self::SENT, self::RECEIVED, self::HANDLED, self::FAILED], true)) {
+			throw new InvalidArgumentException('Unknown queue event: ' . $event);
+		}
+
+		$this->listeners[$event][] = $listener;
+	}
+
+	private function destination(CactiQueueMessageInterface $message) : string {
+		$topic = $message->queueTopic();
+		$queue = $this->routes[$topic] ?? $this->routes[$message::class] ?? null;
+
+		if ($queue !== null) {
+			return $queue;
+		}
+
+		while (($dot = strrpos($topic, '.')) !== false) {
+			$topic = substr($topic, 0, $dot);
+
+			if (isset($this->routes[$topic . '.*'])) {
+				return $this->routes[$topic . '.*'];
+			}
+		}
+
+		return $this->routes['*'] ?? $topic;
+	}
+
+	/**
+	 * Dispatch asynchronously. Preserve the producer's explicit queue and limits.
+	 */
+	public function dispatch(CactiQueueMessageInterface $message, array $options = []) : CactiQueueEnvelope {
+		$queue    = api_queue_option_string($options, 'queue', $this->destination($message));
+		$limit    = api_queue_payload_limit();
+		$policy   = new CactiQueueStamp($queue, (int) ($options['priority'] ?? 50), (int) ($options['max_attempts'] ?? 5), api_queue_metadata_value($options, 'correlation_id'), min($limit, (int) ($options['max_payload_bytes'] ?? $limit)));
+		$envelope = new CactiQueueEnvelope($message, [$policy]);
+		// Equivalent for -1: only a positive delay adds a stamp.
+		$delay = (int) ($options['delay'] ?? 0); // @pest-mutate-ignore: DecrementInteger
+
+		if ($delay > 0) {
+			$envelope = $envelope->with(new CactiQueueDelayStamp($delay));
+		}
+
+		return $this->run($envelope, self::SENDING, self::SENT, static function (CactiQueueEnvelope $delivery) use ($policy) : CactiQueueEnvelope {
+			// Check the final payload even for providers that do not use the default serializer.
+			if ($delivery->last(CactiQueueStamp::class) !== $policy) {
+				throw new LogicException('Queue middleware cannot replace the delivery policy.');
+			}
+
+			(new CactiQueueSerializer())->encode($delivery);
+
+			return api_queue_transport($policy->queue())->send($delivery);
+		});
+	}
+
+	/**
+	 * Invoke a handler in this process, without publishing or claiming a receipt.
+	 */
+	public function dispatchSync(CactiQueueMessageInterface $message) : CactiQueueEnvelope {
+		return $this->handle(new CactiQueueEnvelope($message));
+	}
+
+	/**
+	 * Process a received envelope locally. The worker retains its original receipt.
+	 */
+	public function handle(CactiQueueEnvelope $envelope) : CactiQueueEnvelope {
+		return $this->run($envelope, self::RECEIVED, self::HANDLED, 'api_queue_invoke_handler');
+	}
+
+	private function run(CactiQueueEnvelope $envelope, string $before, string $after, callable $deliver) : CactiQueueEnvelope {
+		$this->notify($before, $envelope);
+
+		$attempted = false;
+		$completed = false;
+		$next      = static function (CactiQueueEnvelope $current) use (&$attempted, &$completed, $deliver) : CactiQueueEnvelope {
+			if ($attempted) {
+				throw new LogicException('Queue middleware attempted the same delivery twice.');
+			}
+
+			$attempted = true;
+
+			$result    = $deliver($current);
+			$completed = true;
+
+			return $result;
+		};
+
+		// Each dispatch owns its chain, including a nested dispatch on this bus.
+		foreach (array_reverse($this->middleware) as $middleware) {
+			$next = static fn (CactiQueueEnvelope $current) : CactiQueueEnvelope => $middleware($current, $next, $before);
+		}
+
+		try {
+			$result = $next($envelope);
+		} catch (Throwable $error) {
+			$this->notify(self::FAILED, $envelope, $error);
+
+			throw $error;
+		}
+
+		if ($completed) {
+			$this->notify($after, $result);
+		}
+
+		return $result;
+	}
+
+	private function notify(string $event, CactiQueueEnvelope $envelope, ?Throwable $error = null) : void {
+		foreach ($this->listeners[$event] ?? [] as $listener) {
+			try {
+				$listener($envelope, $error);
+			} catch (Throwable $failure) {
+				// A broken observer after a successful send must not trigger another send.
+				try {
+					api_queue_log("Queue $event listener failed: " . $failure->getMessage());
+				} catch (Throwable) {
+					// Logging is best effort. Preserve the delivery outcome.
+				}
+			}
+		}
+	}
+}
+
+/**
+ * The process-local bus shared by producers, plugin registration and workers.
+ */
+function api_queue_bus() : CactiQueueMessageBus {
+	return $GLOBALS['cacti_queue_bus'] ?? ($GLOBALS['cacti_queue_bus'] = new CactiQueueMessageBus());
+}
+
+/**
  * Publish a generic message.
  *
  * @param string $topic   The routing topic; its first segment is the default queue
@@ -1492,22 +1759,7 @@ function api_queue_publish(string $topic, array $payload, array $options = []) :
  * @return CactiQueueEnvelope The stored envelope with its CactiQueueMessageIdStamp
  */
 function api_queue_dispatch_message(CactiQueueMessageInterface $message, array $options = []) : CactiQueueEnvelope {
-	$queue   = api_queue_option_string($options, 'queue', api_queue_topic_queue($message->queueTopic()));
-	$limit   = api_queue_payload_limit();
-	$stamps  = [new CactiQueueStamp($queue, (int) ($options['priority'] ?? 50), (int) ($options['max_attempts'] ?? 5), api_queue_metadata_value($options, 'correlation_id'), min($limit, (int) ($options['max_payload_bytes'] ?? $limit)))];
-	$encoded = (new CactiQueueSerializer())->encode(new CactiQueueEnvelope($message));
-
-	// Equivalent: CactiQueueSerializer::encode() always returns a string body.
-	api_queue_validate_payload_size((string) $encoded['body'], $stamps[0]->maxPayloadBytes()); // @pest-mutate-ignore: RemoveStringCast
-
-	// Equivalent for -1: only a positive delay adds a stamp.
-	$delay = (int) ($options['delay'] ?? 0); // @pest-mutate-ignore: DecrementInteger
-
-	if ($delay > 0) {
-		$stamps[] = new CactiQueueDelayStamp($delay);
-	}
-
-	return api_queue_transport($queue)->send(new CactiQueueEnvelope($message, $stamps));
+	return api_queue_bus()->dispatch($message, $options);
 }
 
 /**
@@ -1527,7 +1779,7 @@ function api_queue_register_transport(string $name, callable $factory) : void {
  * Register a handler for a topic or for a message class.
  *
  * @param string   $topic_or_class A topic name or a CactiQueueMessageInterface class
- * @param callable $handler        fn (CactiQueueMessageInterface $message) : void
+ * @param callable $handler        fn (CactiQueueMessageInterface $message) : mixed
  *
  * @return void
  */
@@ -1748,6 +2000,13 @@ function api_queue_handler_for(object $message) : ?callable {
  * @return void
  */
 function api_queue_dispatch(CactiQueueEnvelope $envelope) : void {
+	api_queue_bus()->handle($envelope);
+}
+
+/**
+ * Run the terminal handler and retain its result for synchronous callers.
+ */
+function api_queue_invoke_handler(CactiQueueEnvelope $envelope) : CactiQueueEnvelope {
 	$message = $envelope->getMessage();
 	$handler = api_queue_handler_for($message);
 
@@ -1757,12 +2016,17 @@ function api_queue_dispatch(CactiQueueEnvelope $envelope) : void {
 
 	// api_queue_renew() finds the delivery for the message object it is given.
 	$id                                           = spl_object_id($message);
+	$previous                                     = $GLOBALS['cacti_queue_active_envelopes'][$id] ?? null;
 	$GLOBALS['cacti_queue_active_envelopes'][$id] = $envelope;
 
 	try {
-		$handler($message);
+		return $envelope->with(new CactiQueueHandledStamp($handler($message)));
 	} finally {
-		unset($GLOBALS['cacti_queue_active_envelopes'][$id]);
+		if ($previous === null) {
+			unset($GLOBALS['cacti_queue_active_envelopes'][$id]);
+		} else {
+			$GLOBALS['cacti_queue_active_envelopes'][$id] = $previous;
+		}
 	}
 }
 
