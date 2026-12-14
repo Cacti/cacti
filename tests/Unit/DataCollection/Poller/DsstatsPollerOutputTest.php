@@ -14,92 +14,9 @@
 
 namespace DsstatsPollerOutputTest;
 
-require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+use function DsstatsPollerOutputFixture\dsstats_poller_output;
 
-\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/dsstats.php', 'dsstats_format_sql_numeric', __NAMESPACE__);
-
-function db_qstr($value) {
-	return "'" . addslashes($value) . "'";
-}
-
-function read_config_option($name, $force = false) {
-	return ($name == 'dsstats_enable' ? 'on' : 300);
-}
-
-function cacti_sizeof($value) {
-	return is_array($value) ? count($value) : 0;
-}
-
-function cacti_log($message, $output = false, $environ = 'CMDPHP') {
-	$GLOBALS['dsstats_output_log'][] = $message;
-}
-
-function dsstats_error_handler($errno, $errmsg, $filename, $linenum, $vars = array()) {
-	throw new \ErrorException($errmsg, 0, $errno, $filename, $linenum);
-}
-
-function db_fetch_assoc($sql) {
-	$lasts = strpos($sql, 'data_source_stats_hourly_last') !== false;
-
-	if (strpos($sql, 'data_source_type_id') === false && !$lasts) {
-		return array();
-	}
-
-	$rows = array();
-
-	foreach ($GLOBALS['dsstats_output_sources'] as $row) {
-		if (preg_match('/WHERE (?:dtr\.)?local_data_id IN \(([0-9, ]+)\)/', $sql, $ids) !== 1 || in_array((string) $row['local_data_id'], explode(', ', $ids[1]), true)) {
-			$rows[] = $lasts ? array('local_data_id' => $row['local_data_id'], 'rrd_name' => $row['data_source_name'], 'value' => $row['last_value']) : $row;
-		}
-	}
-
-	return $rows;
-}
-
-function db_fetch_row_prepared($sql, $params = array()) {
-	foreach ($GLOBALS['dsstats_output_sources'] as $row) {
-		if ($row['local_data_id'] == $params[0] && (!isset($params[1]) || strcasecmp($row['data_source_name'], $params[1]) == 0)) {
-			return $row;
-		}
-	}
-
-	return array();
-}
-
-function db_fetch_cell_prepared($sql, $params = array()) {
-	foreach ($GLOBALS['dsstats_output_sources'] as $row) {
-		if ($row['local_data_id'] == $params[0] && (!isset($params[1]) || $row['data_source_name'] == $params[1])) {
-			if (strpos($sql, 'rrd_step') !== false) {
-				return $row['rrd_step'];
-			}
-
-			return strpos($sql, 'data_source_type_id') !== false ? $row['data_source_type_id'] : $row['last_value'];
-		}
-	}
-
-	return '';
-}
-
-function db_execute($sql) {
-	$GLOBALS['dsstats_output_writes'][] = $sql;
-
-	return true;
-}
-
-$source = file_get_contents(dirname(__DIR__, 4) . '/lib/dsstats.php');
-
-if ($source === false || preg_match('/^function dsstats_poller_output\(.*?^}\R/ms', $source, $matches) !== 1) {
-	throw new \RuntimeException('Unable to extract dsstats_poller_output().');
-}
-
-$temporary = tempnam(sys_get_temp_dir(), 'dsstats-source-');
-file_put_contents($temporary, '<?php namespace DsstatsPollerOutputTest;' . str_replace("set_error_handler('dsstats_error_handler')", "set_error_handler('DsstatsPollerOutputTest\\\\dsstats_error_handler')", $matches[0]));
-
-try {
-	require $temporary;
-} finally {
-	unlink($temporary);
-}
+require_once dirname(__DIR__, 3) . '/fixtures/Core/DsstatsPollerOutput.php';
 
 function source($local_data_id, $type, $step, $last, $name = 'traffic', $maximum = 'U') {
 	return array(

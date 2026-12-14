@@ -15,6 +15,8 @@
 
 namespace BoostRecoveryReadErrorTest;
 
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
 function db_fetch_cell(...$arguments) {
 	return array_shift($GLOBALS['recovery_reads']);
 }
@@ -46,29 +48,27 @@ function sleep($seconds) {
 }
 
 function run_recovery(array $reads) {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/poller_recovery.php');
-	$start  = strpos($source, "if (\$run) {\n\t\$my_pid");
-	$end    = strpos($source, "\n} else {\n\tdebug('Recovery process still running", (int) $start);
-
-	expect($start)->not->toBeFalse()
-		->and($end)->not->toBeFalse();
-
 	$GLOBALS['recovery_reads']  = $reads;
 	$GLOBALS['recovery_writes'] = array();
 
-	$run              = true;
-	$poller_id        = 2;
-	$record_limit     = 10;
-	$sleep_time       = 1;
-	$transfer_failed  = false;
-	$records_inserted = 0;
-	$local_db_cnn_id  = false;
-	$remote_db_cnn_id = false;
-
-	eval('namespace BoostRecoveryReadErrorTest; ' . substr($source, $start, $end - $start + 2));
+	$result = \cacti_fixture_source_block(
+		dirname(__DIR__, 4) . '/poller_recovery.php',
+		__NAMESPACE__,
+		'/^(if \(\$run\) \{\n\t\$my_pid.*?^\})(?= else \{\n\tdebug\(\'Recovery process still running)/ms',
+		array(
+			'run'              => true,
+			'poller_id'        => 2,
+			'record_limit'     => 10,
+			'sleep_time'       => 1,
+			'transfer_failed'  => false,
+			'records_inserted' => 0,
+			'local_db_cnn_id'  => false,
+			'remote_db_cnn_id' => false,
+		)
+	);
 
 	return array(
-		'failed' => $transfer_failed,
+		'failed' => $result['transfer_failed'],
 		'online' => count(preg_grep('/SET status = 2/', $GLOBALS['recovery_writes'])),
 	);
 }
