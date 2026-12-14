@@ -3582,3 +3582,38 @@ select.select2-multi-count.select2-hidden-accessible + .select2-container:not(.s
 	--cacti-dd-border: rgba(242,233,223,0.16);
 	--cacti-dd-accent: #e0922a;
 }
+
+/* Card API (include/css/cards.css, include/css/card-widgets.css): the card widgets derive their
+   text, rings, legends and captions from currentColor, so give the grid, toolbar and maximize
+   dialog Sunrise's light text and native title bar chrome instead of the light-theme defaults */
+.ccToolbar,
+.ccGrid,
+.ccDialogBody {
+	color: #e8e8e8;
+	--cc-surface: transparent;
+	--cc-card: rgba(0,0,0,0.35);
+	--cc-text: #e8e8e8;
+	--cc-border: rgba(255,255,255,0.2);
+	--cc-header-bg: rgba(0,0,0,0.25);
+	--cc-header-image: linear-gradient(to right, rgba(0,0,0,0.5), rgba(0,0,0,0.1));
+	--cc-header-fg: #FFAA00;
+}
+
+.ccCardBody,
+.ccDialogBody {
+	--cc-sev-up: #5cc46a;
+	--cc-sev-warn: #ffab52;
+	--cc-sev-down: #ff6b6b;
+	--cc-series-1: #4fb3ff;
+	--cc-series-2: #ffaa00;
+	--cc-series-3: #5cc46a;
+	--cc-series-4: #e8a0d0;
+	--cc-series-5: #93ceff;
+	--cc-series-6: #ff8a50;
+}
+
+/* Status pills draw white text on the severity colour mixed with black; the brighter Sunrise
+   severity colours need a darker mix to keep 4.5:1 */
+:is(.ccGrid, .ccDialogBody) .ccPill--up   { background: color-mix(in srgb, var(--cc-sev-up,   #3c9a5f) 50%, #000); }
+:is(.ccGrid, .ccDialogBody) .ccPill--warn { background: color-mix(in srgb, var(--cc-sev-warn, #d9830f) 50%, #000); }
+:is(.ccGrid, .ccDialogBody) .ccPill--down { background: color-mix(in srgb, var(--cc-sev-down, #cc0000) 50%, #000); }

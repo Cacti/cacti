@@ -219,8 +219,14 @@ msgstr "匯總名稱："
 msgid "New Aggregate"
 msgstr "新聚合"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "點擊“繼續”將選定的圖表添加到下面的報告中。"
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "點擊“繼續”將選定的圖表添加到下面的報告中。"
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2540,7 +2546,7 @@ msgstr[0] "同步色彩範本"
 msgid "Color Template Items [new]"
 msgstr "顏色模板項[新]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "顏色模板項[編輯：%s]"
@@ -2607,14 +2613,10 @@ msgid "Remove Color Item"
 msgstr "刪除顏色項目"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "顏色模板項[編輯報告項目：%s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "顏色模板項[新報告項目：%s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "顏色模板項[新]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2954,6 +2956,22 @@ msgstr ""
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "正規表示式 \"%1$s\" 無效。錯誤為 %2$s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "此數據輸入法的名稱。"
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3140,6 +3158,10 @@ msgid "No Data Input Methods Found"
 msgstr "找不到數據輸入方法"
 
 #: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "單擊“繼續”以刪除以下數據查詢。"
@@ -3324,6 +3346,10 @@ msgid "No Data Queries Found"
 msgstr "沒有找到數據查詢"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr ""
 
@@ -3376,6 +3402,12 @@ msgstr "（有些元素只讀）"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [編輯: %1$s %2$s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[新]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3841,6 +3873,11 @@ msgstr "無彙總圖表"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "變更設定檔"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -5676,6 +5713,12 @@ msgstr "找不到圖表。它已被刪除或您的數據庫需要修復。"
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "SNMPv3 驗證複雜密碼必須為 8 個字元或以上。"
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "SNMPv3 驗證複雜密碼必須為 8 個字元或以上。"
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "某些圖表未更新。無法更改基於數據查詢的圖形的設備。"
@@ -6367,6 +6410,18 @@ msgstr "數據採集"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "數據收集者"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "顏色[編輯：%s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "數據收集器"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -9997,7 +10052,9 @@ msgid "Exclusion Regex"
 msgstr "排除正則表達式"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "任何符合此正規表示式的字串都會從使用者顯示中排除。<strong>例如，若要排除所有包含 'Admin' 或 'Login' 字詞的日誌行，您可以輸入 '(Admin || Login)'</strong>"
 
 #: include/global_settings.php
@@ -10843,7 +10900,9 @@ msgid "Search Filter"
 msgstr "搜索過濾器"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "搜索過濾器用於在LDAP目錄中定位用戶，例如對於windows： <i>'（＆（objectclass = user）（objectcategory = user）（userPrincipalName = &lt;username&gt; *））'</i>或OpenLDAP： <i>'（＆（objectClass） = account）（uid = &lt;username&gt;））'</i> 。 '&lt;username&gt;'將替換為登錄提示符下提供的用戶名。 "
 
 #: include/global_settings.php user_domains.php
@@ -14468,6 +14527,28 @@ msgstr "找到依賴關係:"
 msgid "Unmet Dependency:"
 msgstr "未滿足的依賴關係:"
 
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "尚未選取檔案"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "為空"
+
 #: lib/installer.php
 msgid "Path was not writable"
 msgstr "路徑不可寫"
@@ -16837,8 +16918,10 @@ msgid "Sort for Ordering"
 msgstr "排序以進行排列"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "找不到頁面"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "外部連結"
 
 #: links.php
 msgid "Console Menu"
@@ -16897,7 +16980,9 @@ msgid "Web URL Location"
 msgstr "網址位置"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "用於此外部鏈接的有效URL。必須包含類型，例如http://www.cacti.net。請注意，許多網站不允許將它們嵌入到外部網站的iframe中，因此外部鏈接可能無法正常工作。"
 
 #: links.php
@@ -17228,6 +17313,29 @@ msgstr ""
 #: package_import.php
 msgid "Package Import"
 msgstr "套件匯入"
+
+#: package_import.php
+msgid "The Package file could not be read"
+msgstr ""
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "從那裡你可以獲得更多信息。"
+
+#: package_import.php
+#, php-format
+msgid "The Package \"%s\" validation failed"
+msgstr ""
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr ""
 
 #: plugins.php
 msgid "Uninstall"
@@ -17711,12 +17819,12 @@ msgid "Clear Statistics for Data Collector"
 msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "清除資料收集器的統計資料"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "網站[編輯：%s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "網站[新]"
 
@@ -17998,7 +18106,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr ""
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "Poller Interval必須小於Cron Interval"
 
 #: settings.php
@@ -18275,10 +18385,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "選擇要從Cacti導出的模板類型。"
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "要導出的設備模板"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "選擇要導出到XML的模板。"
 
@@ -18314,6 +18420,18 @@ msgstr "本地保存文件"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "可用模板[%s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "嚴重錯誤：檔案 '%s' 不存在。"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "匯出"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18382,6 +18500,11 @@ msgstr "錯誤"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "無法訪問臨時文件夾，導入功能被禁用"
+
+#: templates_import.php
+#, fuzzy
+msgid "The Template XML file could not be read"
+msgstr "找不到圖表模板"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20267,6 +20390,38 @@ msgstr "總類型"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "用於收集與此數據查詢關聯的數據源的數據的數據輸入方法。"
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "用戶名已在使用中。"
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "顏色模板項[編輯報告項目：%s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "顏色模板項[新報告項目：%s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "找不到頁面"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "要導出的設備模板"
 
 #~ msgid "Color Name:"
 #~ msgstr "顏色名稱:"

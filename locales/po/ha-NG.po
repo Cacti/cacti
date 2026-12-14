@@ -217,8 +217,14 @@ msgstr "Sunan Haɗaɗɗe:"
 msgid "New Aggregate"
 msgstr "Sabon Haɗaɗɗe"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "Danna 'Ci gaba' don ƙara Jadawalai da aka zaɓa zuwa Rahoto da ke ƙasa."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "Danna 'Ci gaba' don ƙara Jadawalai da aka zaɓa zuwa Rahoto da ke ƙasa."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2547,7 +2553,7 @@ msgstr[1] "Daidaita Samfuran Launi"
 msgid "Color Template Items [new]"
 msgstr "Abubuwan Samfurin Launi [sabo]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "Abubuwan Samfurin Launi [gyara: %s]"
@@ -2614,14 +2620,10 @@ msgid "Remove Color Item"
 msgstr "Cire Abun Launi"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "Abubuwan Samfurin Launi [gyara Abun Rahoto: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "Abubuwan Samfurin Launi [sabon Abun Rahoto: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "Abubuwan Samfurin Launi [sabo]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2961,6 +2963,22 @@ msgstr "Filin shigarwa <%1$s> yana buƙatar Lambar Nau'i ta Musamman \"%2$s\"."
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "Tsarin kalmomi na yau da kullun \"%1$s\" ba daidai ba ne. Kuskuren shi ne %2$s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "Sunan wannan Hanyar Shigar da Bayanai."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3147,6 +3165,10 @@ msgstr "Hanyar da aka yi amfani da ita don tattara bayanai na wannan Hanyar Shig
 #: data_input.php
 msgid "No Data Input Methods Found"
 msgstr "Ba a Samu Hanyoyin Shigar da Bayanai Ba"
+
+#: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
 
 #: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
@@ -3337,6 +3359,10 @@ msgid "No Data Queries Found"
 msgstr "Ba a Samu Tambayoyin Bayanai Ba"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Canza Bugun Zuciya daga wannan shafin ba ya canza Bugun Zuciya ga Tusoshin Bayanai naku da ke akwai. Yi amfani da aikin 'tune' na RRDtool don yin wannan canjin a bugun zuciyar RRDfiles ɗinku da ke akwai, ko gudanar da kayan aikin CLI na update_heartbeat.php don gyarawa.<br>"
 
@@ -3393,6 +3419,12 @@ msgstr "(Wasu Abubuwa Na Karatu Kawai Ne)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [gyara: %1$s %2$s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[sabo]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3870,6 +3902,11 @@ msgstr "Babu Haɗaɗɗu"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Canja Tsari"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -5705,6 +5742,12 @@ msgstr "Ba a sami Zane ba. Ko dai an share shi ko kuma rumbun bayanan ku yana bu
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "Dole ne Kalmomin Sirrin Tantancewa na SNMPv3 su kasance haruffa 8 ko fiye."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "Dole ne Kalmomin Sirrin Tantancewa na SNMPv3 su kasance haruffa 8 ko fiye."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "Ba a sabunta wasu Zane-zane ba. Ba a iya canza na'ura don Zane-zanen da suka dogara da Tambayar Bayanai ba."
@@ -6395,6 +6438,18 @@ msgstr "Tattara Bayanai"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "Masu Tattara Bayanai"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "Launuka [gyara: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "Mai Tara Bayanai"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -10020,7 +10075,9 @@ msgid "Exclusion Regex"
 msgstr "Regex na Keɓewa"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "Duk wani rubutun da ya dace da wannan regex za a cire shi daga abin da ake nunawa mai amfani.  <strong>Alal misali, idan kana son cire duk layukan rajista da suka ƙunshi kalmomin 'Admin' ko 'Login' za ka rubuta '(Admin || Login)'</strong>"
 
 #: include/global_settings.php
@@ -10865,7 +10922,9 @@ msgid "Search Filter"
 msgstr "Matacin Bincike"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "Matacin bincike da za a yi amfani da shi don gano mai amfani a cikin kundin adireshi na LDAP, kamar na Windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> ko na OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>. Ana maye gurbin '&lt;username&gt' da sunan mai amfani da aka bayar a wurin shiga. "
 
 #: include/global_settings.php user_domains.php
@@ -14485,6 +14544,28 @@ msgstr "An Samo Abin Dogaro:"
 msgid "Unmet Dependency:"
 msgstr "Abin Dogaro da Ba a Cika Ba:"
 
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "Ba a zaɓi fayil ba"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "babu komai a ciki"
+
 #: lib/installer.php
 msgid "Path was not writable"
 msgstr "Ba za a iya rubutu a hanyar ba"
@@ -16846,8 +16927,10 @@ msgid "Sort for Ordering"
 msgstr "Jera don Tsari"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "Ba a Samu Shafuka Ba"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "Hanyoyin Haɗi na Waje"
 
 #: links.php
 msgid "Console Menu"
@@ -16906,7 +16989,9 @@ msgid "Web URL Location"
 msgstr "Wurin URL na Yanar Gizo"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "URL mai inganci da za a yi amfani da shi don wannan hanyar haɗi ta waje. Dole ne ya haɗa da nau'in, misali http://www.cacti.net. Lura cewa yawancin gidajen yanar gizo ba sa bari a saka su a cikin iframe daga wani shafi na daban, don haka Haɗin Waje yana iya ƙin yin aiki."
 
 #: links.php
@@ -17240,6 +17325,34 @@ msgstr "Maye gurbin Bayanan Ƙimomin da Aka Shawarta na Tushen Bayanai da Samfur
 #: package_import.php
 msgid "Package Import"
 msgstr "Shigo da Fakiti"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "Ba a iya samun shafin Takardu '%s' a na'urar gida ba."
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "Daga nan za ka iya samun ƙarin bayani."
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "Saukewa ko tabbatar da fakitin \"%s\" ya gaza"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+#, fuzzy
+#| msgid "The RRDfile could not be read, so no repairs were performed."
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr "Ba a iya karanta RRDfile ba, don haka ba a yi wani gyara ba."
 
 #: plugins.php
 msgid "Uninstall"
@@ -17729,12 +17842,12 @@ msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "Share Ƙididdiga don Mai Tattara Bayanai"
 msgstr[1] "Share Ƙididdiga don Masu Tattara Bayanai"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "Wuri [gyara: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "Wuri [sabo]"
 
@@ -18016,7 +18129,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "Bayan kun sauya Tsarin Izinin Jadawali, ya kamata ku bincika ainihin izinin Jadawali na Masu Amfani da Rukunin Masu Amfani don tabbatar da cewa har yanzu kuna da cikakken iko kan Jadawalan ku.  LURA: Idan kuna son hana dukkan Jadawalai a Tsarin Izinin Jadawali na Na'ura ko Samfurin Jadawali, ya kamata a saita Manufar Jadawali ta asali zuwa 'Hana'."
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "Tazarar Poller dole ne ta zama ƙasa da Tazarar Cron"
 
 #: settings.php
@@ -18297,10 +18412,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Zaɓi nau'in Samfuri da kuke son fitarwa daga Cacti."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "Samfurin Na'ura da Za a Fitar"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "Zaɓi Samfurin da za a fitar zuwa XML."
 
@@ -18336,6 +18447,18 @@ msgstr "Ajiye Fayil a Na'ura"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "Samfuran da Ake da Su [%s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "BABBAN KUSKURE: Fayil '%s' ba ya wanzuwa."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "Fitarwa"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18404,6 +18527,12 @@ msgstr "KUSKURE"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "An kasa samun damar shiga babban fayil na wucin gadi, an kashe aikin shigo da bayanai"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "Tabbatar da fayil ɗin XML na Samfurin \"%s\" ya gaza"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20313,6 +20442,38 @@ msgstr "Nau'in Jimilla"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Hanyar Shigar da Bayanai da aka yi amfani da ita don tattara bayanai na Tusoshin Bayanai masu alaƙa da wannan Tambayar Bayanai."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "Ana amfani da sunan mai amfani tuni."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "Abubuwan Samfurin Launi [gyara Abun Rahoto: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "Abubuwan Samfurin Launi [sabon Abun Rahoto: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "Ba a Samu Shafuka Ba"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "Samfurin Na'ura da Za a Fitar"
 
 #~ msgid "Color Name:"
 #~ msgstr "Sunan Launi:"

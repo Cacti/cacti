@@ -219,8 +219,14 @@ msgstr "Συνολικό όνομα:"
 msgid "New Aggregate"
 msgstr "Νέο συγκεντρωτικό"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "Κάντε κλικ στο κουμπί \"Συνέχεια\" για να προσθέσετε τα επιλεγμένα Γραφήματα στην παρακάτω αναφορά."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "Κάντε κλικ στο κουμπί \"Συνέχεια\" για να προσθέσετε τα επιλεγμένα Γραφήματα στην παρακάτω αναφορά."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2553,7 +2559,7 @@ msgstr[1] "Συγχρονισμός προτύπων χρωμάτων"
 msgid "Color Template Items [new]"
 msgstr "Είδη προτύπου χρώματος [νέο]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "Έγγραφα προτύπων χρώματος [επεξεργασία: %s]"
@@ -2620,14 +2626,10 @@ msgid "Remove Color Item"
 msgstr "Αφαίρεση στοιχείου χρώματος"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "Έγγραφα προτύπων χρώματος [επεξεργασία στοιχείου αναφοράς: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "Έγγραφα προτύπων χρώματος [νέο στοιχείο αναφοράς: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "Είδη προτύπου χρώματος [νέο]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2968,6 +2970,22 @@ msgstr ""
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "Η κανονική έκφραση \"%s\" δεν είναι έγκυρη. Το σφάλμα είναι %s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "Το όνομα αυτής της μεθόδου εισαγωγής δεδομένων."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3154,6 +3172,10 @@ msgstr "Η μέθοδος που χρησιμοποιείται για τη συ
 #: data_input.php
 msgid "No Data Input Methods Found"
 msgstr "Δεν βρέθηκαν μέθοδοι εισαγωγής δεδομένων"
+
+#: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
 
 #: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
@@ -3344,6 +3366,10 @@ msgid "No Data Queries Found"
 msgstr "Δεν βρέθηκαν ερωτήματα δεδομένων"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Η αλλαγή του καρδιακού παλμού από αυτήν τη σελίδα, δεν αλλάζει τον καρδιακό παλμό για τις υπάρχουσες πηγές δεδομένων σας.  Χρησιμοποιήστε τη λειτουργία \"Συντονισμός\" του RRDtool για να κάνετε αυτήν την αλλαγή στους υπάρχοντες καρδιακούς παλμούς RRDfiles ή εκτελέστε το βοηθητικό πρόγραμμα CLI update_heartbeat.php για διόρθωση.<br>"
 
@@ -3400,6 +3426,12 @@ msgstr "(Μερικά στοιχεία μόνο για ανάγνωση)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [επεξεργασία: %s %s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[νέο]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3879,6 +3911,11 @@ msgstr "Χωρίς συγκεντρωτικά"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Αλλάγή Προφίλ"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -5720,6 +5757,12 @@ msgstr "Δεν βρέθηκε γράφημα. Είτε έχει διαγραφε
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "Οι φράσεις πρόσβασης Autm του SNMPv3 πρέπει να είναι 8 ή περισσότεροι χαρακτήρες."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "Οι φράσεις πρόσβασης Autm του SNMPv3 πρέπει να είναι 8 ή περισσότεροι χαρακτήρες."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "Ορισμένα γραφήματα δεν ενημερώθηκαν. Δεν είναι δυνατή η αλλαγή συσκευής για γραφήματα που βασίζονται σε ερωτήματα δεδομένων."
@@ -6412,6 +6455,18 @@ msgstr "Συλλογή δεδομένων"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "Συλλέκτες δεδομένων"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "Χρώματα [επεξεργασία: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "Συλλέκτης δεδομένων"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -10043,7 +10098,9 @@ msgid "Exclusion Regex"
 msgstr "Αποκλεισμός Regex"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "Οποιεσδήποτε συμβολοσειρές που ταιριάζουν με αυτό το regex θα αποκλειστούν από την οθόνη του χρήστη. <strong>Για παράδειγμα, εάν θέλετε να εξαιρέσετε όλες τις γραμμές καταγραφής που περιέχουν τις λέξεις 'Admin' ή 'Login', πληκτρολογήστε '(Admin || Login)'</strong>"
 
 #: include/global_settings.php
@@ -10890,7 +10947,9 @@ msgid "Search Filter"
 msgstr "Φίλτρο αναζήτησης"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "Φίλτρο αναζήτησης που χρησιμοποιείται για τον εντοπισμό του χρήστη στον κατάλογο LDAP, όπως για Windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> ή για OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  Το '&lt;username&gt' αντικαθίσταται από το όνομα χρήστη που δόθηκε στην προτροπή σύνδεσης. "
 
 #: include/global_settings.php user_domains.php
@@ -14516,6 +14575,28 @@ msgstr "Βρήκε Εξάρτηση:"
 msgid "Unmet Dependency:"
 msgstr "Μη καλυμμένη εξάρτηση:"
 
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "Δεν επιλέχθηκε αρχείο"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "είναι κενό"
+
 #: lib/installer.php
 msgid "Path was not writable"
 msgstr "Το μονοπάτι δεν ήταν εγγράψιμο"
@@ -16900,8 +16981,10 @@ msgid "Sort for Ordering"
 msgstr "Ταξινόμηση για παραγγελία"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "Δεν βρέθηκαν σελίδες"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "Εξωτερικοί σύνδεσμοι"
 
 #: links.php
 msgid "Console Menu"
@@ -16960,7 +17043,9 @@ msgid "Web URL Location"
 msgstr "Τοποθεσία URL ιστότοπου"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "Η έγκυρη διεύθυνση URL που θα χρησιμοποιηθεί για αυτόν τον εξωτερικό σύνδεσμο. Πρέπει να περιλαμβάνει τον τύπο, για παράδειγμα http://www.cacti.net. Σημειώστε ότι πολλοί ιστότοποι δεν επιτρέπουν την ενσωμάτωσή τους σε ένα iframe από έναν ξένο ιστότοπο και συνεπώς ενδέχεται να μην λειτουργήσει η εξωτερική σύνδεση."
 
 #: links.php
@@ -17294,6 +17379,32 @@ msgstr "Αντικαταστήστε τις εγγραφές προτεινόμ�
 #: package_import.php
 msgid "Package Import"
 msgstr "Εισαγωγή"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "Η καταμέτρηση της σελίδας εγγράφου '%s' δεν πραγματοποιείται τοπικά."
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "Από εκεί μπορείτε να λάβετε περισσότερες πληροφορίες."
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "Η λήψη ή η επικύρωση του πακέτου \"%s\" απέτυχε"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr ""
 
 #: plugins.php
 msgid "Uninstall"
@@ -17788,12 +17899,12 @@ msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "Εκκαθάριση στατιστικών για συλλέκτη δεδομένων"
 msgstr[1] "Εκκαθάριση στατιστικών για συλλέκτες δεδομένων"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "Τοποθεσία [επεξεργασία: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "Ιστοσελίδα [νέο]"
 
@@ -18075,7 +18186,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "Αφού αλλάξετε το Μοντέλο άδειας γραφήματος, θα πρέπει να ελέγξετε την άδεια του Αποτελεσματικού γραφήματος χρηστών και ομάδων χρηστών για να διασφαλίσετε ότι εξακολουθείτε να έχετε επαρκή έλεγχο των γραφημάτων σας.  ΣΗΜΕΊΩΣΗ: Εάν θέλετε να περιορίσετε όλα τα γραφήματα στο μοντέλο άδειας γραφήματος προτύπου συσκευής ή γραφήματος, η προεπιλεγμένη πολιτική γραφήματος θα πρέπει να οριστεί σε \"Απόρριψη\"."
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "Το διάστημα διαστήματος πρέπει να είναι μικρότερο από το διάστημα Cron"
 
 #: settings.php
@@ -18356,10 +18469,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Επιλέξτε τον τύπο προτύπου που θέλετε να εξάγετε από τον Cacti."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "Πρότυπο συσκευής για εξαγωγή"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "Επιλέξτε το πρότυπο για εξαγωγή σε XML."
 
@@ -18395,6 +18504,18 @@ msgstr "Αποθήκευση αρχείου τοπικά"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "Διαθέσιμα πρότυπα [ %s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "ΚΡΙΣΙΜΟ ΣΦΑΛΜΑ: Το αρχείο '%s' δεν υπάρχει."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "Εξαγωγή"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18463,6 +18584,12 @@ msgstr "Σφάλμα"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "Αποτυχία πρόσβασης στο προσωρινό φάκελο, η λειτουργία εισαγωγής είναι απενεργοποιημένη"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "Η επικύρωση του προτύπου XML \"%s\" απέτυχε"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20382,6 +20509,38 @@ msgstr "Συνολικός τύπος"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Η μέθοδος εισαγωγής δεδομένων που χρησιμοποιείται για τη συλλογή δεδομένων για τις Πηγές δεδομένων που σχετίζονται με αυτό το ερώτημα δεδομένων."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "Το όνομα χρήστη χρησιμοποιείται ήδη."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "Έγγραφα προτύπων χρώματος [επεξεργασία στοιχείου αναφοράς: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "Έγγραφα προτύπων χρώματος [νέο στοιχείο αναφοράς: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "Δεν βρέθηκαν σελίδες"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "Πρότυπο συσκευής για εξαγωγή"
 
 #~ msgid "Color Name:"
 #~ msgstr "Όνομα χρώματος:"
