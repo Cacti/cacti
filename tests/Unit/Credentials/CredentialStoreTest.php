@@ -97,6 +97,18 @@ it('returns false from credentials_get for a missing credential', function () {
 	expect(credentials_get(999))->toBeFalse();
 });
 
+it('never resolves a disabled credential', function () {
+	credentials_test_insert($this->store, 'credentials', [
+		'id'         => 9,
+		'name'       => 'retired',
+		'type'       => 'userpass',
+		'enabled'    => '',
+		'properties' => json_encode(['username' => 'old', 'password' => credentials_encrypt('pw')]),
+	]);
+
+	expect(credentials_get(9))->toBeFalse();
+});
+
 it('returns a stored credential with its secret fields decrypted', function () {
 	credentials_test_insert($this->store, 'credentials', [
 		'id'         => 7,

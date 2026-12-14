@@ -112,8 +112,9 @@ require_once(CACTI_PATH_LIBRARY . '/credentials.php');
 
 $credential = credentials_get($credential_id);
 
+// false when the credential does not exist or is disabled
 if ($credential === false) {
-	cacti_log('Credential not found');
+	cacti_log('Credential not found or disabled');
 
 	return;
 }
@@ -142,7 +143,9 @@ switch ($credential['type']) {
 ```
 
 The returned array also includes `id`, `name`, `description`, `type`,
-`provider_id`, `user_id`, `enabled`, `create_date` and `last_updated`.
+`provider_id`, `user_id`, `enabled`, `create_date` and `last_updated`. A
+disabled credential is never resolved: `credentials_get()` returns `false` for
+it, as it does for a missing one.
 
 ## Upgrading from the plugin
 

@@ -165,12 +165,18 @@ function credentials_secret_is_set(array $props, string $field): bool {
  * @param int $id The credential id.
  *
  * @return array|false The credential meta (including 'provider_id') plus a
- *                     'fields' map, or false when the credential does not exist.
+ *                     'fields' map, or false when the credential does not
+ *                     exist or is disabled.
  */
 function credentials_get(int $id): array|false {
 	$credential = db_fetch_row_prepared('SELECT * FROM credentials WHERE id = ?', [$id]);
 
 	if (!is_array($credential) || cacti_sizeof($credential) == 0) {
+		return false;
+	}
+
+	// a disabled credential must not be usable, so its secrets are never resolved
+	if ($credential['enabled'] != 'on') {
 		return false;
 	}
 
