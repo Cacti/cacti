@@ -213,7 +213,7 @@ $db->exec('INSERT INTO poller_item (local_data_id, host_id) VALUES (1, 8)');
 \cacti_fixture_source_function($root . '/lib/database.php', 'db_in_params', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/database.php', 'db_connect_real', __NAMESPACE__);
 
-foreach (array('api_device_is_stream', 'api_device_count_stream', 'api_device_change_options') as $function) {
+foreach (array('api_device_is_stream', 'api_device_count_stream', 'api_device_change_snmpv3_valid', 'api_device_change_options') as $function) {
 	\cacti_fixture_source_function($root . '/lib/api_device.php', $function, __NAMESPACE__);
 }
 

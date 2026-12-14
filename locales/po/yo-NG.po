@@ -1075,6 +1075,12 @@ msgstr "Mú Ṣiṣẹ́"
 msgid "Disable"
 msgstr "Dá Dúró"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "Orúkọ Àdàkọ Àwòrán yìí."
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Ìgbìyànjú wáyé láti ṣe ìfibọ̀ SQL nínú ìṣiṣẹ́ aládàáṣe Àwòrán"
@@ -1811,6 +1817,10 @@ msgid "Clear Filtered"
 msgstr "Ko Àwọn Tí A Sẹ̀ Kúrò"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "Tẹ 'Tẹ̀síwájú' láti pa àwọn Àṣàyàn SNMP tí ó tẹ̀lé rẹ́."
 
@@ -2205,6 +2215,10 @@ msgid "Invalid CDEF"
 msgstr "CDEF Tí Kò Tọ́"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr "Ọ̀kan tàbí jù bẹ́ẹ̀ lọ lára àwọn CDEF wà ní ìlò, a kò sì lè pa wọ́n rẹ́."
 
@@ -2573,6 +2587,12 @@ msgid "No Color Templates Found"
 msgstr "Kò Sí Àdàkọ Àwọ̀ Tí A Rí"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "Orúkọ Àdàkọ Àwòrán yìí."
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "A kò rí Àdàkọ Àwọ̀ tàbí Ohun."
 
@@ -2928,8 +2948,18 @@ msgid "Input string contains dangerous shell characters"
 msgstr "Ọ̀rọ̀ ìtẹ̀wọlé ní àwọn àmì shell tó léwu nínú"
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr "Àkójọ Àṣààyàn Àbáwọlé ń ṣiṣẹ́ lọ́wọ́. Àwọn àtúnṣe nínú Ọ̀nà Ìgbéwọlé Dátà yìí nílò ṣíṣe àtúnṣe ìwé-àṣẹ CLI Àkójọ Àṣààyàn Àbáwọlé (cli/input_whitelist.php) nípa lílo àwọn àṣàyàn --audit àti --update méjèèjì kí a tó lè béèrè lọ́wọ́ Orísun Dátà lẹ́ẹ̀kan sí i."
+
+#: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "Ọ̀nà tí a lò láti kó àlàyé jọ fún Ọ̀nà Àbáwọlé Dátà yìí."
 
 #: data_input.php
 #, php-format
@@ -3144,6 +3174,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "Iye Àwọn Àdàkọ Gíráàfù tí ó ń lo Ìbéèrè Dátà yìí."
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Tẹ 'Tẹ̀síwájú' láti pa Ìbéèrè Dátà wọ̀nyí rẹ́."
@@ -3166,6 +3202,12 @@ msgstr "Ìtòlẹ́sẹẹsẹ Orúkọ:"
 msgid "Duplicate Data Query"
 msgid_plural "Duplicate Data Queries"
 msgstr[0] "Ṣe ẹ̀dà Ìbéèrè Dátà"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "Orúkọ Àdàkọ Àwòrán yìí."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3334,6 +3376,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Yíyí Heartbeat padà láti ojú-ewé yìí kò ní yí Heartbeat padà fún àwọn Orísun Dátà rẹ tó wà tẹ́lẹ̀. Lo iṣẹ́ 'tune' ti RRDtool láti ṣe àyípadà yẹn sí heartbeat àwọn fáìlì RRD rẹ tó wà tẹ́lẹ̀, tàbí kí o ṣiṣẹ́ ohun-èlò CLI update_heartbeat.php láti tún un ṣe.<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "Orúkọ Àdàkọ Àwòrán yìí."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3558,6 +3606,12 @@ msgid "Reapply Suggested Names"
 msgstr "Tún Àwọn Orúkọ tí a Dábàá Lò"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "Ọ̀nà Àbáwọlé Dátà tí a lò láti kó dátà jọ fún Àwọn Orísun Dátà tí ó sopọ̀ mọ́ Ìbéèrè Dátà yìí."
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "Tẹ 'Tẹ̀síwájú' láti pa Orísun Dátà wọ̀nyí rẹ́"
@@ -3647,6 +3701,12 @@ msgstr "Kò sí Ohun tí a Tẹ̀ Wọlé"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "Kò sí Àwọn Ààyè Ìtẹ̀wọlé fún Orísun Ìtẹ̀wọlé Dátà tí a Yàn"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "Orísun Dátà kò sí."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3854,6 +3914,12 @@ msgstr "Kò Sí Àkójọpọ̀"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Yí Púrófáìlì Padà"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "Orúkọ Àdàkọ Àwòrán yìí."
 
 #: data_templates.php
 #, php-format
@@ -4185,6 +4251,10 @@ msgid "Quick Sync Graphs"
 msgstr "Ìbámu Àwòrán Kíákíá"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "Ìbámu Àdàkọ Àwòrán '%1$s' yọrí sí Àtúnṣe %2$s!"
@@ -4322,6 +4392,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr "Ìbáṣepọ̀ Ìtẹ̀wọlé Ohun Àwòrán kò tọ́."
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "Orúkọ Àdàkọ Àwòrán yìí."
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "Àwọn Àtẹ̀wọlé Ohun Gíráfù [ṣàtúnṣe gíráfù: %s]"
@@ -4350,6 +4426,12 @@ msgstr "Gíga:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "Kéré:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "Orúkọ Àdàkọ Àwòrán yìí."
 
 #: graph_templates_items.php
 #, php-format
@@ -4559,6 +4641,12 @@ msgstr "A ti ṣẹ̀dá gíráfù: %s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "ÀṢÌṢE: Kò sí Orísun Dátà tí ó sopọ̀. Ṣàyẹ̀wò Àdàkọ"
+
+#: graphs.php
+#, fuzzy
+#| msgid "The Graph you requested does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "Àwòrán-ìṣirò tí o béèrè fún kò sí."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4782,6 +4870,12 @@ msgstr "ID ibi-ìpamọ́ dátà inú ilé fún Àwòrán yìí.  Ó wúlò níg
 #: graphs.php
 msgid "Empty Graph"
 msgstr "Àwòrán Òfo"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "Orúkọ Àdàkọ Àwòrán yìí."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20218,6 +20312,10 @@ msgid "Severity Level: %s"
 msgstr "Ìpele Bíburú: %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "A kò rí VDEF."
 
@@ -20404,12 +20502,6 @@ msgstr "Ọ̀kan tàbí jù bẹ́ẹ̀ lọ lára àwọn CDEF wà ní ìlò, a
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr "Ọ̀kan tàbí jù bẹ́ẹ̀ lọ lára àwọn CDEF wà ní ìlò, a kò sì lè pa wọ́n rẹ́."
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "Orúkọ Àdàkọ Àwòrán yìí."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."

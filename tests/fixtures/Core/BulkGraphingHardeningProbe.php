@@ -65,7 +65,7 @@ function db_execute_prepared($sql, $params = array()) {
 function db_fetch_assoc($sql) {
 	if (strpos($sql, 'FROM data_template_rrd') !== false) {
 		return array(
-			array('data_source_name' => 'traffic_in', 'data_source_type_id' => 1),
+			array('local_data_id' => 101, 'data_source_name' => 'traffic_in', 'data_source_type_id' => 1, 'rrd_step' => 300, 'rrd_maximum' => 'U', 'last_value' => null),
 		);
 	}
 	return array();
@@ -231,6 +231,10 @@ function get_graph_title($id) {
 function push_out_host($host_id, $item) {
 }
 
+function item_belongs_to_parent($table, $id, $parent, $message) {
+	return true;
+}
+
 function automation_hook_graph_create_tree($save) {
 }
 
@@ -301,6 +305,10 @@ function csrf_require_post() {
 
 function isset_request_var($name) {
 	return isset($GLOBALS['bulk_req'][$name]);
+}
+
+function isempty_request_var($name) {
+	return empty($GLOBALS['bulk_req'][$name]);
 }
 
 function get_request_var($name) {

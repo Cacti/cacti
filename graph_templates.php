@@ -108,6 +108,14 @@ function form_save() {
 		get_filter_request_var('graph_template_graph_id');
 		/* ==================================================== */
 
+		/* a stale or altered form must not overwrite the row of a graph or another template */
+		if ((!empty($graph_template_id) || !isempty_request_var('graph_template_graph_id')) && !template_row_belongs_to('graph_templates_graph', get_request_var('graph_template_graph_id'), $graph_template_id, false)) {
+			raise_message('graph_template_mismatch', __('The Graph Template no longer exists or does not match this form.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: graph_templates.php?header=false&action=template_edit&id=' . $graph_template_id);
+			exit;
+		}
+
 		$push_title = true;
 		if ($graph_template_id > 0) {
 			$prev_title = db_fetch_cell_prepared('SELECT title
@@ -536,7 +544,7 @@ function item() {
 				<a class='linkEditMain' href='<?php print html_escape('graph_templates_inputs.php?action=input_edit&id=' . $item['id'] . '&graph_template_id=' . get_filter_request_var('id'));?>'><?php print html_escape($item['name']);?></a>
 			</td>
 			<td class='right'>
-				<a class='deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='#' data-id='<?php print (int) $item['id'];?>'></a>
+				<a class='deleteMarker deleteInputMarker fa fa-times' title='<?php print __esc('Delete');?>' href='#' data-id='<?php print (int) $item['id'];?>'></a>
 			</td>
 		</tr>
 		<?php
@@ -548,7 +556,7 @@ function item() {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	$(function() {
-		$('.deleteMarker').on('click', function(event) {
+		$('.deleteInputMarker').on('click', function(event) {
 			event.preventDefault();
 
 			loadPageUsingPost('graph_templates_inputs.php', {

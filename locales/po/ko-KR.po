@@ -1079,6 +1079,12 @@ msgstr "활성화"
 msgid "Disable"
 msgstr "비활성화"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "이 그래프 템플릿의 이름입니다."
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
@@ -1817,6 +1823,10 @@ msgid "Clear Filtered"
 msgstr "필터링 지우기"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "다음 SNMP 옵션을 삭제하려면 '계속'을 클릭하십시오."
 
@@ -2213,6 +2223,10 @@ msgid "Invalid CDEF"
 msgstr "유효하지 않은"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr ""
 
@@ -2581,6 +2595,12 @@ msgid "No Color Templates Found"
 msgstr "색상 템플릿을 찾을 수 없음"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "이 그래프 템플릿의 이름입니다."
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "색상 템플릿 또는 항목을 찾을 수 없습니다."
 
@@ -2936,8 +2956,18 @@ msgid "Input string contains dangerous shell characters"
 msgstr ""
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr ""
+
+#: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "이 데이터 입력 메서드의 정보를 수집 할 때 사용하는 메서드입니다."
 
 #: data_input.php
 #, php-format
@@ -3152,6 +3182,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "이 데이터 쿼리를 사용하는 그래프 템플릿 수입니다."
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "다음 데이터 쿼리를 삭제하려면 '계속'을 클릭하십시오."
@@ -3174,6 +3210,12 @@ msgstr "이름 형식:"
 msgid "Duplicate Data Query"
 msgid_plural "Duplicate Data Queries"
 msgstr[0] "데이터 쿼리 복제"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "이 그래프 템플릿의 이름입니다."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3342,6 +3384,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "이 페이지에서 하트비트를 변경해도 기존 데이터 소스의 하트비트는 변경되지 않습니다. RRDtool의 '조정' 기능을 사용하여 기존 RRD 파일 하트비트를 변경하거나 CLI 유틸리티 update_heartbeat.php를 실행하여 수정하십시오.<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "이 그래프 템플릿의 이름입니다."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3566,6 +3614,12 @@ msgid "Reapply Suggested Names"
 msgstr "제안 된 이름 재 적용"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "이 데이터 쿼리와 연결된 데이터 소스에 대한 데이터를 수집하는 데 사용되는 데이터 입력 방법입니다."
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "다음 데이터 소스를 삭제하려면 '계속'을 클릭하십시오"
@@ -3655,6 +3709,12 @@ msgstr "입력 한 내용 없음"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "선택한 데이터 입력 소스에 대한 입력 필드가 없습니다"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "데이터 소스가 없습니다."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3866,6 +3926,12 @@ msgstr "집계 없음"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "프로필 변경"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "이 그래프 템플릿의 이름입니다."
 
 #: data_templates.php
 #, php-format
@@ -4205,6 +4271,10 @@ msgid "Quick Sync Graphs"
 msgstr "동기화 그래프"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "그래프 템플릿 '%s'의 동기화로 인해 %s개의 수리가 발생했습니다!"
@@ -4342,6 +4412,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr ""
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "이 그래프 템플릿의 이름입니다."
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "그래프 항목 입력 [그래프 편집 : %s]"
@@ -4370,6 +4446,12 @@ msgstr "최대:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "최소:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "이 그래프 템플릿의 이름입니다."
 
 #: graph_templates_items.php
 #, php-format
@@ -4579,6 +4661,12 @@ msgstr "그래프 생성 : %s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "오류 : 연결된 데이터 소스가 없습니다. 템플릿 확인"
+
+#: graphs.php
+#, fuzzy
+#| msgid "The Graph you requested does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "요청한 그래프가 존재하지 않습니다."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4802,6 +4890,12 @@ msgstr "이 그래프의 내부 데이터베이스 ID입니다. 자동화 또는
 #: graphs.php
 msgid "Empty Graph"
 msgstr "그래프 복사"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "이 그래프 템플릿의 이름입니다."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20311,6 +20405,10 @@ msgid "Severity Level: %s"
 msgstr "심각도 수준 : %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "VDEF를 찾을 수 없습니다."
 
@@ -20493,12 +20591,6 @@ msgstr "이 데이터 소스가 그래프에서 오랫동안 사용되지 않으
 #: gprint_presets.php
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr ""
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "이 그래프 템플릿의 이름입니다."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."

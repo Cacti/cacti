@@ -30,7 +30,7 @@ run_probe() {
 	done
 }
 
-for fixture in ScriptSubstitutionMatrix PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics DnsPtrResponseMatrix CactiLogOutputProbe FollowupSinkMarkup RrdInfoHtmlEscape EscapingSinks LmSensorsFailedReading MailerBinaryAttachment RrdRestoreFileOwnership CactiHttpDestinationMatrix BulkSnmpv3Passphrase; do
+for fixture in ScriptSubstitutionMatrix ScriptCommandRejection PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics RemoveSpikesBackup DnsPtrResponseMatrix CactiLogOutputProbe FollowupSinkMarkup RrdInfoHtmlEscape EscapingSinks LmSensorsFailedReading MailerBinaryAttachment RrdRestoreFileOwnership CactiHttpDestinationMatrix BulkSnmpv3Passphrase SnmpSessionSetupFailure; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
@@ -62,6 +62,10 @@ if [[ -f tests/fixtures/Core/ForcedPasswordChangeProbe.php ]]; then
 	run_probe ForcedPasswordChangeProbe.php forced-request-cookie "{\"mode\":\"request\",\"cookie_user\":7,$forced_users}" > /dev/null
 	run_probe ForcedPasswordChangeProbe.php forced-request-guest "{\"mode\":\"request\",\"guest\":7,\"session\":{\"sess_user_id\":7},$forced_users}" > /dev/null
 	run_probe ForcedPasswordChangeProbe.php forced-request-withdrawn '{"mode":"request","session":{"sess_user_id":7,"sess_change_password":true},"users":[{"id":7,"realm":0,"must_change_password":"","password_change":"on"}]}' > /dev/null
+	run_probe ForcedPasswordChangeProbe.php forced-request-json "{\"mode\":\"request\",\"auth_json\":true,\"cookie_user\":7,$forced_users}" > /dev/null
+	run_probe ForcedPasswordChangeProbe.php forced-request-text "{\"mode\":\"request\",\"auth_text\":true,\"cookie_user\":7,$forced_users}" > /dev/null
+	run_probe ForcedPasswordChangeProbe.php forced-request-ajax "{\"mode\":\"request\",\"ajax\":\"text/html\",\"cookie_user\":7,$forced_users}" > /dev/null
+	run_probe ForcedPasswordChangeProbe.php forced-request-ajax-json "{\"mode\":\"request\",\"ajax\":\"application/json\",\"cookie_user\":7,$forced_users}" > /dev/null
 	run_probe ForcedPasswordChangeProbe.php forced-cookie "{\"mode\":\"cookie\",\"user\":{\"id\":7},$forced_users}" > /dev/null
 	run_probe ForcedPasswordChangeProbe.php forced-login-change "{\"mode\":\"login\",$forced_login,\"user\":{$forced_account,\"password_change\":\"on\"}}" > /dev/null
 	run_probe ForcedPasswordChangeProbe.php forced-login-refused "{\"mode\":\"login\",$forced_login,\"user\":{$forced_account,\"password_change\":\"\"}}" > /dev/null
@@ -72,6 +76,9 @@ if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
 fi
 if [[ -f tests/fixtures/Core/PollerIntervalReaders.php ]]; then
 	run_probe PollerIntervalReaders.php poller-interval-readers > /dev/null
+fi
+if [[ -f tests/fixtures/Core/ReorderDataQuery.php ]]; then
+	run_probe ReorderDataQuery.php reorder-data-query --qid=all > /dev/null
 fi
 if [[ -f tests/fixtures/Core/UserSettingAndMessageScope.php ]]; then
 	run_probe UserSettingAndMessageScope.php user-setting-and-message-scope > /dev/null

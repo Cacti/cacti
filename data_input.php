@@ -143,6 +143,10 @@ function form_save() {
 			if ($data_input_id) {
 				data_input_save_message($data_input_id);
 
+				if (in_array((int) $save['type_id'], array(DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER), true) && !data_input_template_is_supported((string) $save['input_string'])) {
+					raise_message('data_input_unsupported', __('The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string.'), MESSAGE_LEVEL_WARN);
+				}
+
 				/* get a list of each field so we can note their sequence of occurrence in the database */
 				if (!isempty_request_var('id')) {
 					db_execute_prepared('UPDATE data_input_fields SET sequence = 0 WHERE data_input_id = ?', array(get_nfilter_request_var('id')));
@@ -166,6 +170,12 @@ function form_save() {
 		get_filter_request_var('sequence');
 		get_filter_request_var('input_output', FILTER_VALIDATE_REGEXP, array('options' => array('regexp' => '/^(in|out)$/')));
 		/* ==================================================== */
+
+		/* a stale or altered form must not overwrite the row of another parent */
+		if (!isempty_request_var('id') && !item_belongs_to_parent('data_input_fields', get_request_var('id'), array('data_input_id' => get_request_var('data_input_id')), __('The Data Input Field no longer exists or does not belong to this Data Input Method.'))) {
+			header('Location: data_input.php?header=false&action=edit&id=' . get_request_var('data_input_id'));
+			exit;
+		}
 
 		$save['id']            = get_request_var('id');
 		$save['hash']          = get_hash_data_input(get_nfilter_request_var('id'), 'data_input_field');
@@ -461,6 +471,10 @@ function field_remove() {
 	get_filter_request_var('id');
 	get_filter_request_var('data_input_id');
 	/* ==================================================== */
+
+	if (!item_belongs_to_parent('data_input_fields', get_request_var('id'), array('data_input_id' => get_request_var('data_input_id')), __('The Data Input Field no longer exists or does not belong to this Data Input Method.'))) {
+		return;
+	}
 
 	/* get information about the field we're going to delete so we can re-order the seqs */
 	$field = db_fetch_row_prepared('SELECT input_output, data_input_id

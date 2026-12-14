@@ -447,8 +447,8 @@ try {
 			$GLOBALS['graph_color_alpha'] = array('FF' => '100%');
 
 			/* item 380 belongs to graph template 40, item 11522 to template 380 and item 5 to graph 9 */
-			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER)');
-			$pdo->exec('INSERT INTO graph_templates_item VALUES (380, 40, 0, 1), (11522, 380, 0, 1), (5, 0, 9, 1)');
+			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER, local_graph_template_item_id INTEGER DEFAULT 0)');
+			$pdo->exec('INSERT INTO graph_templates_item (id, graph_template_id, local_graph_id, task_item_id) VALUES (380, 40, 0, 1), (11522, 380, 0, 1), (5, 0, 9, 1)');
 
 			$item = array('save_component_item' => '1', 'sequence' => '3', 'task_item_id' => '1', '_task_item_id' => '1',
 				'color_id' => '0', 'alpha' => 'FF', 'graph_type_id' => '7', 'cdef_id' => '0', 'vdef_id' => '0',
@@ -466,6 +466,7 @@ try {
 
 			$files = array('gt_item' => 'graph_templates_items.php', 'graph_item' => 'graphs_items.php', 'gt_input' => 'graph_templates_inputs.php');
 
+			probe_load('lib/template.php', 'template_row_belongs_to');
 			probe_load($files[$case], 'form_save');
 			probe_request($requests[$scenario]);
 			\FormProbe\form_save();
@@ -560,6 +561,10 @@ try {
 				'v2'            => array('snmp_version' => '2', 'snmp_password' => 'abc'),
 				'valid'         => array(),
 			);
+
+			/* item 4 belongs to SNMP option 2 */
+			$pdo->exec('CREATE TABLE automation_snmp_items (id INTEGER, snmp_id INTEGER)');
+			$pdo->exec('INSERT INTO automation_snmp_items VALUES (4, 2)');
 
 			probe_load('automation_snmp.php', 'form_automation_snmp_save');
 
@@ -829,8 +834,15 @@ try {
 
 			probe_load('aggregate_templates.php', array('aggregate_form_save', 'aggregate_template_save'));
 
+			/* the save checks the graph type against the types global_arrays.php offers */
+			$locals = cacti_fixture_source_block($root . '/include/global_arrays.php', 'ProbeAggregateTypes', "/^(\\\$agg_graph_types = array\(.*?\n\);)/ms");
+
+			$GLOBALS['agg_graph_types'] = $locals['agg_graph_types'];
+
+			cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_validate_graph_type', '');
+
 			probe_request(array('save_component_template' => '1', 'id' => '0', 'name' => '', 'graph_template_id_prev' => '1',
-				'gprint_prefix' => '', 'graph_type' => '1', 'total' => '0', 'total_type' => '0', 'order_type' => '0'));
+				'gprint_prefix' => '', 'graph_type' => '8', 'total' => '0', 'total_type' => '0', 'order_type' => '0'));
 			\FormProbe\aggregate_form_save();
 
 			break;

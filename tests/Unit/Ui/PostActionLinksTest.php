@@ -88,3 +88,16 @@ test('a translated start box icon title with an apostrophe renders as the transl
 		->toBe(array("Ajouter l'arbre", "Trier l'ordre croissant", "Trier l'ordre décroissant"))
 		->and($html)->not->toContain('&amp;');
 });
+
+test('the graph item delete icon of a graph template does not also remove an input', function () {
+	$root = dirname(__DIR__, 3);
+	$page = file_get_contents($root . '/graph_templates.php');
+
+	/* the page lists items and inputs, so the input handler must select the input icons only */
+	expect(preg_match("/\\$\('\.([a-zA-Z]+)'\)\.on\('click', function\(event\) \{\s+event\.preventDefault\(\);\s+loadPageUsingPost\('graph_templates_inputs\.php'/", $page, $handler))->toBe(1)
+		->and(preg_match("/<a class='([^']*)'[^\n]*data-id=/", $page, $input))->toBe(1)
+		->and(preg_match("/<a class='(deleteMarker[^']*)'[^\n]*action=item_remove/", file_get_contents($root . '/lib/html.php'), $item))->toBe(1);
+
+	expect(explode(' ', $input[1]))->toContain($handler[1])
+		->and(explode(' ', $item[1]))->not->toContain($handler[1]);
+});

@@ -2200,6 +2200,27 @@ function rrdtool_function_fetch($local_data_id, $start_time, $end_time, $resolut
 }
 
 /**
+ * Tells if a Unit Grid Value is one that RRDtool accepts for --y-grid: 'none', or a grid step
+ * above zero and a label factor of at least one, as in '10:2'. RRDtool refuses to draw the
+ * graph for any other value, such as the '0' of some shipped templates.
+ *
+ * @param string $value The Unit Grid Value of the graph.
+ *
+ * @return bool True if RRDtool accepts the value.
+ */
+function rrdtool_y_grid_is_valid($value) {
+	$value = trim((string) $value);
+
+	if ($value === 'none') {
+		return true;
+	}
+
+	$parts = explode(':', $value);
+
+	return cacti_sizeof($parts) == 2 && is_numeric($parts[0]) && $parts[0] > 0 && ctype_digit($parts[1]) && $parts[1] > 0;
+}
+
+/**
  * Handles the RRD function process graph options. Used as part of Cacti's lib functionality.
  *
  * @param int $graph_start The graph start.
@@ -2271,11 +2292,11 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 		$rigid = '--rigid' . RRD_NL;
 	}
 
-	if ($graph['unit_value'] != '') {
-		$unit_value = '--y-grid=' . cacti_escapeshellarg($graph['unit_value']) . RRD_NL;
+	if (rrdtool_y_grid_is_valid($graph['unit_value'])) {
+		$unit_value = '--y-grid=' . cacti_escapeshellarg(trim($graph['unit_value'])) . RRD_NL;
 	}
 
-	if (preg_match('/^[0-9]+$/', $graph['unit_exponent_value'])) {
+	if (preg_match('/^-?[0-9]+$/', $graph['unit_exponent_value'])) {
 		$unit_exponent_value = '--units-exponent=' . cacti_escapeshellarg($graph['unit_exponent_value']) . RRD_NL;
 	}
 
@@ -2347,13 +2368,13 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 
 			break;
 		case 'unit_value':
-			if (!empty($value)) {
-				$graph_opts .= '--y-grid=' . cacti_escapeshellarg($value) . RRD_NL;
+			if (rrdtool_y_grid_is_valid($value)) {
+				$graph_opts .= '--y-grid=' . cacti_escapeshellarg(trim($value)) . RRD_NL;
 			}
 
 			break;
 		case 'unit_exponent_value':
-			if (preg_match('/^[0-9]+$/', $value)) {
+			if (preg_match('/^-?[0-9]+$/', $value)) {
 				$graph_opts .= '--units-exponent=' . $value . RRD_NL;
 			}
 
@@ -3658,7 +3679,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					if (!isset($graph_data_array['graph_nolegend'])) {
 						$comments = array();
 
-						$comment_arg = rrd_substitute_host_query_data($graph_variables['text_format'][$graph_item_id], $graph, $graph_item);
+						$comment_arg = $graph_variables['text_format'][$graph_item_id];
 
 						// Check for a wrapping comment
 						$max = read_config_option('max_title_length') - 20;
@@ -3807,10 +3828,10 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 
 					break;
 				case GRAPH_ITEM_TYPE_HRULE:
-					// perform variable substitution; if this does not return a number, rrdtool will FAIL!
-					$substitute = strip_alpha(rrd_substitute_host_query_data($graph_variables['value'][$graph_item_id], $graph, $graph_item));
+					// the variables are already replaced; if this does not return a number, rrdtool will FAIL!
+					$substitute = strip_alpha($graph_variables['value'][$graph_item_id]);
 
-					$text_format = rrdtool_escape_string(html_escape(rrd_substitute_host_query_data($graph_variables['text_format'][$graph_item_id], $graph, $graph_item)));
+					$text_format = rrdtool_escape_string(html_escape($graph_variables['text_format'][$graph_item_id]));
 
 					// don't break rrdtool if the strip_alpha() returns false
 					if ($substitute !== false) {
@@ -4326,7 +4347,7 @@ function rrd_substitute_host_query_data($txt_graph_item, $graph, $graph_item) {
 
 	/* replace query variables in graph elements */
 	if (strpos($txt_graph_item, '|input_') !== false && isset($graph_item['local_data_id'])) {
-		return substitute_data_input_data($txt_graph_item, $graph, $graph_item['local_data_id']);
+		return substitute_data_input_data($txt_graph_item, $graph, $graph_item['local_data_id'], 0, true);
 	} else {
 		return $txt_graph_item;
 	}

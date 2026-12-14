@@ -1061,7 +1061,12 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 			$leaf_names = array();
 		}
 
-		while ($parent != 0) {
+		$visited = array($leaf_id => true);
+
+		// stop at the root, a missing parent, or a stored parent cycle
+		while ($parent != 0 && !isset($visited[$parent])) {
+			$visited[$parent] = true;
+
 			$pleaf = db_fetch_row_prepared('SELECT * FROM graph_tree_items
 				WHERE id = ?',
 				array($parent));
@@ -1095,7 +1100,9 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 			array(get_request_var('host_id')));
 	}
 
-	if (!empty($leaf_id) && isset_request_var('site_id') && get_request_var('site_id') > 0 && $site_name == '') {
+	$total_rows = 0;
+
+	if (!empty($leaf_id) && isset_request_var('site_id') && get_request_var('site_id') > 0 && $site_name == '' && cacti_sizeof(get_allowed_sites('', 'name', '', $total_rows, 0, get_request_var('site_id')))) {
 		$site_name = db_fetch_cell_prepared('SELECT name
 			FROM sites
 			WHERE id = ?',

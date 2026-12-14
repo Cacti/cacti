@@ -95,7 +95,17 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'ajax_graph_items':
-		get_ajax_graph_items();
+		$sql_where = '';
+
+		if (!isempty_request_var('host_id')) {
+			$sql_where .= ($sql_where != '' ? ' AND ':'') . 'dl.host_id=' . get_filter_request_var('host_id');
+		}
+
+		if (!isempty_request_var('data_template_id')) {
+			$sql_where .= ($sql_where != '' ? ' AND ':'') . 'dtd.data_template_id=' . get_filter_request_var('data_template_id');
+		}
+
+		get_allowed_ajax_graph_items(true, $sql_where);
 
 		break;
 	case 'ajax_hosts':
@@ -144,61 +154,6 @@ switch (get_request_var('action')) {
  *
  * @return void No value is returned.
  */
-
-function get_ajax_graph_items() {
-	$rrd_id  = get_filter_request_var('rrd_id');
-	$host_id = get_filter_request_var('host_id');
-
-	if ($host_id > 0) {
-		$sql_where = ' AND data_local.host_id=' . $host_id;
-	} else {
-		$sql_where = '';
-	}
-
-	if (get_request_var('term') != '') {
-		$sql_where .= ' HAVING name LIKE "%' . trim(db_qstr(get_request_var('term')),"'") . '%"';
-	}
-
-	$items  = db_fetch_assoc_prepared("SELECT *
-		FROM (SELECT data_template_rrd.id AS id,
-			CONCAT_WS('',
-			CASE
-			WHEN host.description IS NULL THEN '" . __esc('No Device - ') . "'
-			WHEN host.description IS NOT NULL THEN ''
-			END,
-			data_template_data.name_cache,' (',data_template_rrd.data_source_name,')') AS name
-			FROM (data_template_data,data_template_rrd,data_local)
-			LEFT JOIN host ON (data_local.host_id=host.id)
-			WHERE data_template_rrd.local_data_id=data_local.id
-			AND data_template_data.local_data_id=data_local.id
-			AND data_template_rrd.id = ?
-		) AS a
-		UNION
-		SELECT *
-		FROM (SELECT data_template_rrd.id AS id,
-			CONCAT_WS('',
-			CASE
-			WHEN host.description IS NULL THEN '" . __esc('No Device - ') . "'
-			WHEN host.description IS NOT NULL THEN ''
-			END,
-			data_template_data.name_cache,' (',data_template_rrd.data_source_name,')') AS name
-			FROM (data_template_data,data_template_rrd,data_local)
-			LEFT JOIN host ON (data_local.host_id=host.id)
-			WHERE data_template_rrd.local_data_id=data_local.id
-			AND data_template_data.local_data_id=data_local.id
-			$sql_where
-			ORDER BY name
-		) AS b
-		LIMIT " . read_config_option('autocomplete_rows'),
-		array($rrd_id));
-
-	foreach($items as $key => $item) {
-		$items[$key]['label'] = $item['name'];
-	}
-
-	header('Content-Type: application/json');
-	print json_encode($items);
-}
 
 /**
  * Handles the add tree names to actions array. Used as part of Cacti's graphs functionality.
@@ -310,6 +265,16 @@ function form_save() {
 	if (isset_request_var('save_component_graph')) {
 		if (get_filter_request_var('host_id') == '-1') {
 			set_request_var('host_id', '0');
+		}
+
+		/* a stale or altered form must not overwrite the row of a template or another graph, or put a former graph template back */
+		if ((!isempty_request_var('local_graph_id') || !isempty_request_var('graph_template_graph_id')) &&
+			(!template_row_belongs_to('graph_templates_graph', get_request_var('graph_template_graph_id'), get_request_var('local_graph_id'), true) ||
+			(int) $gt_id_prev_unparsed !== (int) db_fetch_cell_prepared('SELECT graph_template_id FROM graph_local WHERE id = ?', array(get_request_var('local_graph_id'))))) {
+			raise_message('graph_mismatch', __('The Graph no longer exists or does not match this form.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: graphs.php?header=false&action=graph_edit&id=' . get_request_var('local_graph_id'));
+			exit;
 		}
 
 		$save1['id']                   = get_nfilter_request_var('local_graph_id');
@@ -965,7 +930,7 @@ function form_actions() {
 					$ag_data['template_propogation']  = '';
 					$ag_data['graph_template_id']     = form_input_validate(get_nfilter_request_var('graph_template_id'), 'graph_template_id', '^[0-9]+$', true, 3);
 					$ag_data['gprint_prefix']         = form_input_validate(get_nfilter_request_var('gprint_prefix'), 'gprint_prefix', '', true, 3);
-					$ag_data['graph_type']            = form_input_validate(get_nfilter_request_var('aggregate_graph_type'), 'aggregate_graph_type', '^[0-9]+$', true, 3);
+					$ag_data['graph_type']            = aggregate_validate_graph_type(get_nfilter_request_var('aggregate_graph_type'), 'aggregate_graph_type');
 					$ag_data['total']                 = form_input_validate(get_nfilter_request_var('aggregate_total'), 'aggregate_total', '^[0-9]+$', true, 3);
 					$ag_data['total_type']            = form_input_validate(get_nfilter_request_var('aggregate_total_type'), 'aggregate_total_type', '^[0-9]+$', true, 3);
 					$ag_data['total_prefix']          = form_input_validate(get_nfilter_request_var('aggregate_total_prefix'), 'aggregate_total_prefix', '', true, 3);

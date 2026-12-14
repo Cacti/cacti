@@ -1075,6 +1075,12 @@ msgstr "Hawl-geli"
 msgid "Disable"
 msgstr "Hawl-jooji"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "Magaca Qaabka Garaafkan."
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Waxaa la isku dayay in la sameeyo duritaan SQL gudaha otomaatigga Garaafka"
@@ -1812,6 +1818,10 @@ msgid "Clear Filtered"
 msgstr "Nadiifi kuwa la shaandheeyay"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "Guji 'Sii wad' si aad u tirtirto Ikhtiyaar(ada) SNMP ee soo socda."
 
@@ -2206,6 +2216,10 @@ msgid "Invalid CDEF"
 msgstr "CDEF Aan Ansax Ahayn"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr "Hal ama in ka badan oo CDEF ah ayaa la isticmaalayaa lamana tirtiri karo."
 
@@ -2586,6 +2600,12 @@ msgid "No Color Templates Found"
 msgstr "Lama Helin Wax Qaab-dhismeedyada Midabka ah"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "Magaca Qaabka Garaafkan."
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "Qaab-dhismeedka Midabka ama Shayga lama helin."
 
@@ -2941,8 +2961,18 @@ msgid "Input string contains dangerous shell characters"
 msgstr "Xadhigga gelinta wuxuu ka kooban yahay xarfo shell oo khatar ah"
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr "Liiska Cad ee Gelinta waa shaqeynayaa.  Isbeddellada lagu sameeyo Habkan Gelinta Xogta waxay u baahan yihiin in mar kale la socodsiiyo qoraalka CLI ee Liiska Cad ee Gelinta (cli/input_whitelist.php) iyadoo la adeegsanayo labada ikhtiyaar ee --audit iyo --update ka hor inta aan mar kale la weydiin Isha Xogta."
+
+#: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "Habka loo isticmaalo ururinta macluumaadka Habkan Gelinta Xogta."
 
 #: data_input.php
 #, php-format
@@ -3159,6 +3189,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "Tirada Qaababka Jaantusyada isticmaala Weydiintan Xogta."
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Guji 'Sii wad' si aad u tirtirto Weydiinta Xogta ee soo socota."
@@ -3185,6 +3221,12 @@ msgid "Duplicate Data Query"
 msgid_plural "Duplicate Data Queries"
 msgstr[0] "Nuqul ka samee Weydiinta Xogta"
 msgstr[1] "Nuqul ka samee Weydiimaha Xogta"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "Magaca Qaabka Garaafkan."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3353,6 +3395,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Beddelidda Garaaca (Heartbeat) ee boggan ma beddelayso Garaaca (Heartbeat) ee Ilahaaga Xogta ee jira. Isticmaal hawsha 'tune' ee RRDtool si aad isbeddelkaas ugu samayso garaacyada RRDfiles ee jira, ama socodsii barnaamijka CLI ee update_heartbeat.php si aad u saxdo.<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "Magaca Qaabka Garaafkan."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3581,6 +3629,12 @@ msgid "Reapply Suggested Names"
 msgstr "Dib u Dabaq Magacyada la Soo Jeediyay"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "Habka Gelinta Xogta ee loo isticmaalo ururinta xogta Ilaha Xogta ee la xiriira Weydiintan Xogta."
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "Guji 'Sii wad' si aad u tirtirto Isha Xogta ee soo socota"
@@ -3683,6 +3737,12 @@ msgstr "Waxba Lama Gelin"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "Ma jiraan Goobo Gelin ah oo loogu talagalay Isha Gelinta Xogta la Doortay"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "Isha Xogta ma jirto."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3890,6 +3950,12 @@ msgstr "Isu-geynno ma jiraan"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Beddel Astaanta"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "Magaca Qaabka Garaafkan."
 
 #: data_templates.php
 #, php-format
@@ -4224,6 +4290,10 @@ msgid "Quick Sync Graphs"
 msgstr "Iswaafajin Degdeg ah oo Garaafyada"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "Iswaafajinta Qaabka Garaafka '%1$s' waxay keentay %2$s hagaajin!"
@@ -4361,6 +4431,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr "Xiriirka Gelinta Shayga Garaafka waa mid aan sax ahayn."
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "Magaca Qaabka Garaafkan."
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "Gelinta Shayga Garaafka [wax ka beddel garaafka: %s]"
@@ -4389,6 +4465,12 @@ msgstr "Ugu bad.:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "Ugu yar.:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "Magaca Qaabka Garaafkan."
 
 #: graph_templates_items.php
 #, php-format
@@ -4598,6 +4680,12 @@ msgstr "Garaafka la sameeyay: %s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "KHALAD: Ma jirto Il Xogeed oo la xiriirta. Hubi Qaabka"
+
+#: graphs.php
+#, fuzzy
+#| msgid "The Graph you requested does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "Jaantuska aad codsatay ma jiro."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4821,6 +4909,12 @@ msgstr "Aqoonsiga (ID) gudaha ee xog-ururinta ee Garaafkan. Waxtar ayay u leedah
 #: graphs.php
 msgid "Empty Graph"
 msgstr "Garaaf Madhan"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "Magaca Qaabka Garaafkan."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20295,6 +20389,10 @@ msgid "Severity Level: %s"
 msgstr "Heerka Darnaanta: %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "VDEF lama helin."
 
@@ -20485,12 +20583,6 @@ msgstr "Hal ama in ka badan oo CDEF ah ayaa la isticmaalayaa lamana tirtiri karo
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr "Hal ama in ka badan oo CDEF ah ayaa la isticmaalayaa lamana tirtiri karo."
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "Magaca Qaabka Garaafkan."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."

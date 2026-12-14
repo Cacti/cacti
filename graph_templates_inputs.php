@@ -84,6 +84,9 @@ function form_save() {
 		if (!graph_template_input_relationships_are_valid((int) $save['id'], (int) $save['graph_template_id'], array_values($selected_graph_items))) {
 			cacti_log('ERROR: Graph input save refused a cross-template relationship', false, 'SECURITY');
 			raise_message('graph_input_relationship_invalid', __('The Graph Item Input relationship is invalid.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_request_var('graph_template_id'));
+			exit;
 		}
 
 		if (!is_error_message()) {
@@ -169,6 +172,7 @@ function input_remove() {
 
 	if (!graph_template_input_relationships_are_valid((int) get_request_var('id'), (int) get_request_var('graph_template_id'), array())) {
 		cacti_log('ERROR: Graph input delete refused a cross-template relationship', false, 'SECURITY');
+		raise_message('graph_input_mismatch', __('The Graph Item Input no longer exists or does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}

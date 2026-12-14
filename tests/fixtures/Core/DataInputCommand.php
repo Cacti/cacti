@@ -8,6 +8,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
 require_once dirname(__DIR__, 3) . '/include/global.php';
 $GLOBALS['command_writes'] = [];
 $GLOBALS['command_error']  = false;
+$GLOBALS['command_warnings'] = [];
 function db_fetch_cell_prepared(...$args) {
 	return 0;
 }
@@ -52,8 +53,12 @@ function isempty_request_var(...$args) {
 function get_hash_data_input(...$args) {
 	return 'fixture-hash';
 }
-function raise_message(...$args) {
-	$GLOBALS['command_error'] = true;
+function raise_message($id, $message = '', $level = MESSAGE_LEVEL_NONE) {
+	if ($level === MESSAGE_LEVEL_WARN) {
+		$GLOBALS['command_warnings'][] = $message;
+	} else {
+		$GLOBALS['command_error'] = true;
+	}
 }
 function is_error_message() {
 	return $GLOBALS['command_error'];
@@ -68,8 +73,8 @@ $invalid = ['echo alpha; label', 'echo alpha | label', 'echo $(label)', 'echo `l
 
 if (($argv[1] ?? '') === 'form') {
 	$command = base64_decode($argv[2], true);
-	$_POST   = ['id' => 0, 'name' => 'Fixture', 'input_string' => $command, 'type_id' => 1];
-	register_shutdown_function(function () { print json_encode(['writes' => count($GLOBALS['command_writes']), 'blocked' => $GLOBALS['command_error']]); });
+	$_POST   = ['id' => 0, 'name' => 'Fixture', 'input_string' => $command, 'type_id' => (int) ($argv[3] ?? 1)];
+	register_shutdown_function(function () { print json_encode(['writes' => count($GLOBALS['command_writes']), 'blocked' => $GLOBALS['command_error'], 'warnings' => $GLOBALS['command_warnings']]); });
 	form_save();
 	exit;
 }

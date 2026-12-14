@@ -986,7 +986,13 @@ function reports_generate_html($reports_id, $output = REPORTS_OUTPUT_STDOUT, &$t
 					$outstr .= reports_expand_device($report, $item, $item['host_id'], $output, $format_ok, $theme);
 				}
 			} elseif ($item['item_type'] == REPORTS_ITEM_TREE) {
-				if (is_tree_allowed($item['tree_id'], $report['user_id'])) {
+				/* the permission alone says nothing about whether the tree is published */
+				$tree_enabled = db_fetch_cell_prepared('SELECT enabled
+					FROM graph_tree
+					WHERE id = ?',
+					array($item['tree_id']));
+
+				if ($tree_enabled == 'on' && is_tree_allowed($item['tree_id'], $report['user_id'])) {
 					if ($item['tree_cascade'] == 'on') {
 						$outstr .= expand_branch($report, $item, $item['branch_id'], $output, $format_ok, $theme);
 					} elseif (reports_tree_has_graphs($item['tree_id'], $item['branch_id'], $report['user_id'], $item['graph_name_regexp'])) {
@@ -1444,7 +1450,7 @@ function reports_expand_tree(&$report, $item, $parent, $output, $format_ok, $the
 						$nested_title                            = $title;
 					}
 				}
-			} elseif ($leaf_type == 'graph') {
+			} elseif ($leaf_type == 'graph' && is_graph_allowed($leaf['local_graph_id'], $user)) {
 				$gr_where = '';
 				if ($item['graph_name_regexp'] != '') {
 					$gr_where .= ' AND title_cache ' . db_qstr_rlike($item['graph_name_regexp']);

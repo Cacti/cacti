@@ -1072,6 +1072,12 @@ msgstr "Aktivera"
 msgid "Disable"
 msgstr "Inaktivera"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "Namnet på den här grafmallen."
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Ett försök till SQL-injektion gjordes i grafautomatiseringen"
@@ -1809,6 +1815,10 @@ msgid "Clear Filtered"
 msgstr "Rensa filtret"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "Klicka på ”Fortsätt” för att ta bort följande SNMP-alternativ."
 
@@ -2203,6 +2213,10 @@ msgid "Invalid CDEF"
 msgstr "Ogiltig CDEF"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr "En eller flera CDEF:er används och kan inte tas bort."
 
@@ -2583,6 +2597,12 @@ msgid "No Color Templates Found"
 msgstr "Inga färgmallar hittades"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "Namnet på den här grafmallen."
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "Färgmall eller objekt hittades inte."
 
@@ -2938,8 +2958,18 @@ msgid "Input string contains dangerous shell characters"
 msgstr "Indatasträngen innehåller farliga skaltecken"
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr "En tillåtelselista för indata används. Om du ändrar datainmatningsmetoden måste du köra kommandoradsskriptet för tillåtelselistan (cli/input_whitelist.php) med både --audit och --update innan datakällan kan läsas in igen."
+
+#: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "Metoden som används för att samla information för denna datainmatningsmetod."
 
 #: data_input.php
 #, php-format
@@ -3156,6 +3186,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "Antalet grafmallar som använder datafrågan."
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Klicka på ”Fortsätt” för att ta bort följande datafråga."
@@ -3182,6 +3218,12 @@ msgid "Duplicate Data Query"
 msgid_plural "Duplicate Data Queries"
 msgstr[0] "Duplicera datafråga"
 msgstr[1] "Duplicera datafrågor"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "Namnet på den här grafmallen."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3350,6 +3392,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Om du ändrar hjärtslagsintervallet här påverkas inte befintliga datakällor. Använd funktionen ”tune” i RRDtool för att ändra intervallet i befintliga RRD-filer, eller kör kommandoradsverktyget update_heartbeat.php.<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "Namnet på den här grafmallen."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3578,6 +3626,12 @@ msgid "Reapply Suggested Names"
 msgstr "Använd föreslagna namn igen"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "Datainmatningsmetoden som används för att samla in data till datakällor som är kopplade till datafrågan."
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "Klicka på \"Fortsätt\" för att radera följande datakälla"
@@ -3680,6 +3734,12 @@ msgstr "Inget angivet"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "Inga inmatningsfält för den valda datainmatningskällan"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "Datakällan finns inte."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3887,6 +3947,12 @@ msgstr "Inga aggregerade grafer"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Byt profil"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "Namnet på den här grafmallen."
 
 #: data_templates.php
 #, php-format
@@ -4221,6 +4287,10 @@ msgid "Quick Sync Graphs"
 msgstr "Snabb synkronisering av grafer"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "Synkroniseringen av grafmallen ”%s” resulterade i %s reparationer!"
@@ -4358,6 +4428,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr "Kopplingen för grafobjektets indata är ogiltig."
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "Namnet på den här grafmallen."
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "Grafobjektets indata [redigera graf: %s]"
@@ -4386,6 +4462,12 @@ msgstr "Max:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "Min:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "Namnet på den här grafmallen."
 
 #: graph_templates_items.php
 #, php-format
@@ -4595,6 +4677,12 @@ msgstr "Skapad graf: %s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "FEL: Ingen datakälla är kopplad. Kontrollera mallen"
+
+#: graphs.php
+#, fuzzy
+#| msgid "The Graph you requested does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "Grafen du begärde finns inte."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4818,6 +4906,12 @@ msgstr "Grafens interna databas-ID. Användbart vid automatisering eller felsök
 #: graphs.php
 msgid "Empty Graph"
 msgstr "Tom graf"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "Namnet på den här grafmallen."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20296,6 +20390,10 @@ msgid "Severity Level: %s"
 msgstr "Allvarighetsnivå: %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "VDEF hittades inte."
 
@@ -20488,12 +20586,6 @@ msgstr "En eller flera CDEF:er används och kan inte tas bort."
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr "En eller flera CDEF:er används och kan inte tas bort."
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "Namnet på den här grafmallen."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."

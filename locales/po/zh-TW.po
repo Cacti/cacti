@@ -1079,6 +1079,12 @@ msgstr "啟用"
 msgid "Disable"
 msgstr "停用"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "此圖表模板的名稱。"
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
@@ -1816,6 +1822,10 @@ msgid "Clear Filtered"
 msgstr "清除已篩選"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "按一下「繼續」以刪除下列 SNMP 選項。"
 
@@ -2211,6 +2221,10 @@ msgid "Invalid CDEF"
 msgstr "無效"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr ""
 
@@ -2579,6 +2593,12 @@ msgid "No Color Templates Found"
 msgstr "找不到顏色模板"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "此圖表模板的名稱。"
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "找不到色彩範本或項目。"
 
@@ -2934,8 +2954,18 @@ msgid "Input string contains dangerous shell characters"
 msgstr ""
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr ""
+
+#: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "用於收集此數據輸入方法的信息的方法。"
 
 #: data_input.php
 #, php-format
@@ -3150,6 +3180,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "使用此數據查詢的圖表模板數。"
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "單擊“繼續”以刪除以下數據查詢。"
@@ -3172,6 +3208,12 @@ msgstr "名稱格式："
 msgid "Duplicate Data Query"
 msgid_plural "Duplicate Data Queries"
 msgstr[0] "複製資料查詢"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "此圖表模板的名稱。"
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3340,6 +3382,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr ""
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "此圖表模板的名稱。"
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3564,6 +3612,12 @@ msgid "Reapply Suggested Names"
 msgstr "重新套用建議名稱"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "用於收集與此數據查詢關聯的數據源的數據的數據輸入方法。"
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "單擊“繼續”以刪除以下數據源"
@@ -3653,6 +3707,12 @@ msgstr "沒有輸入"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "所選數據輸入源沒有輸入字段"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "數據源不存在。"
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3861,6 +3921,12 @@ msgstr "無彙總圖表"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "變更設定檔"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "此圖表模板的名稱。"
 
 #: data_templates.php
 #, php-format
@@ -4197,6 +4263,10 @@ msgid "Quick Sync Graphs"
 msgstr "快速同步圖表"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "圖表範本 '%1$s' 的同步作業已完成 %2$s 項修復！"
@@ -4334,6 +4404,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr ""
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "此圖表模板的名稱。"
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "圖表項輸入[編輯圖：%s]"
@@ -4362,6 +4438,12 @@ msgstr "最大:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "最小值:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "此圖表模板的名稱。"
 
 #: graph_templates_items.php
 #, php-format
@@ -4571,6 +4653,11 @@ msgstr "創建圖：%s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "錯誤：沒有數據源關聯。檢查模板"
+
+#: graphs.php
+#, fuzzy
+msgid "The Graph no longer exists or does not match this form."
+msgstr "數據源不存在。"
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4794,6 +4881,12 @@ msgstr "此圖的內部數據庫ID。在執行自動化或調試時很有用。"
 #: graphs.php
 msgid "Empty Graph"
 msgstr "空白圖表"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "此圖表模板的名稱。"
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20247,6 +20340,10 @@ msgid "Severity Level: %s"
 msgstr "嚴重級別：%s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "找不到 VDEF。"
 
@@ -20427,12 +20524,6 @@ msgstr "如果圖表不再使用此數據源，則可以將其刪除。"
 #: gprint_presets.php
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr ""
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "此圖表模板的名稱。"
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."

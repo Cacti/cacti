@@ -474,6 +474,13 @@ class spikekill {
 			$bakfile = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.backup.' . $this->seed . '.rrd';
 		}
 
+		/* the dump goes to the same folder first, and its failure would be blamed on the RRDtool path */
+		if ($this->backup && !$this->dryrun && (!is_dir($this->tempdir) || !is_writable($this->tempdir))) {
+			$this->set_error(__esc("FATAL: RRDfile Backup of '%s' to '%s' FAILED!", $this->rrdfile, $bakfile));
+			$this->set_error(__esc("FATAL: File '%s' is not writable by '%s'.", $this->tempdir, get_execution_user()));
+			return false;
+		}
+
 		if (!empty($this->out_start) && !$this->dryrun) {
 			$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') . "NOTE: Removing Outliers in Range and Replacing with Last" . ($this->html ? "</p>\n":"\n");
 		}
@@ -538,9 +545,14 @@ class spikekill {
 
 		/* backup the rrdfile if requested */
 		if ($this->backup && !$this->dryrun) {
-			if (copy($this->rrdfile, $bakfile)) {
+			if ($this->copyRRDFile($this->rrdfile, $bakfile)) {
 				$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') . "NOTE: RRDfile '$this->rrdfile' backed up to '$bakfile'" . ($this->html ? "</p>\n":"\n");
 			} else {
+				/* only a partial copy is disposable, a requested backup must survive cleanup */
+				if (file_exists($bakfile)) {
+					unlink($bakfile);
+				}
+
 				$this->set_error(__esc("FATAL: RRDfile Backup of '%s' to '%s' FAILED!", $this->rrdfile, $bakfile));
 				return false;
 			}
@@ -807,7 +819,7 @@ class spikekill {
 			if ($continue) {
 				if ($output == true && $new_output != '') {
 					if ($this->writeXMLFile($new_output, $xmlfile)) {
-						if ($this->backupRRDFile($this->rrdfile)) {
+						if ($this->backup || $this->backupRRDFile($this->rrdfile)) {
 							if ($this->createRRDFileFromXML($xmlfile, $this->rrdfile)) {
 							$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') .
 								__('NOTE: Spikes Found and Remediated.  Total Spikes %s', $this->total_kills) . ($this->html ? "</p>\n":"\n");
@@ -837,8 +849,9 @@ class spikekill {
 			unlink($xmlfile);
 		}
 
-		if (file_exists($bakfile)) {
-			unlink($bakfile);
+		// The normal output is not shown after an error, so name the copy that can replace the file.
+		if ($this->backup && $this->is_error_set() && file_exists($bakfile)) {
+			$this->set_error(__esc("NOTE: RRDfile '%s' backed up to '%s'", $this->rrdfile, $bakfile));
 		}
 
 		return !$this->is_error_set();
@@ -916,7 +929,37 @@ class spikekill {
 		$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') .
 			__esc("NOTE: Backing Up '%s' to '%s/%s'", $rrdfile, $backupdir, $newfile) . ($this->html ? "</p>\n":"\n");
 
-		return @copy($rrdfile, $backupdir . "/" . $newfile);
+		return $this->copyRRDFile($rrdfile, $backupdir . '/' . $newfile);
+	}
+
+	/**
+	 * Copies an RRDfile and gives the copy the mode of the original, so that the
+	 * copy has no more readers than the original.
+	 *
+	 * @param string $rrdfile The RRDfile.
+	 * @param string $newfile The path of the copy.
+	 *
+	 * @return bool True when the copy was made.
+	 */
+	private function copyRRDFile($rrdfile, $newfile) {
+		$mode = @fileperms($rrdfile);
+
+		/* close the copy to other users before it holds any data */
+		if ($mode === false || !@touch($newfile)) {
+			return false;
+		}
+
+		@chmod($newfile, 0600);
+
+		if (!@copy($rrdfile, $newfile)) {
+			@unlink($newfile);
+
+			return false;
+		}
+
+		@chmod($newfile, $mode & 0777);
+
+		return true;
 	}
 
 	/**

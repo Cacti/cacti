@@ -102,6 +102,15 @@ function form_save() {
 		get_filter_request_var('rrd_heartbeat');
 		/* ==================================================== */
 
+		/* a stale or altered form must not overwrite the rows of a data source or another template */
+		if (((!isempty_request_var('data_template_id') || !isempty_request_var('data_template_data_id')) && !template_row_belongs_to('data_template_data', get_request_var('data_template_data_id'), get_request_var('data_template_id'), false)) ||
+			(!isempty_request_var('data_template_rrd_id') && !template_row_belongs_to('data_template_rrd', get_request_var('data_template_rrd_id'), get_request_var('data_template_id'), false))) {
+			raise_message('data_template_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Template.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: data_templates.php?header=false&action=template_edit&id=' . get_request_var('data_template_id'));
+			exit;
+		}
+
 		/* save: data_template */
 		$save1['id']   = get_request_var('data_template_id');
 		$save1['hash'] = get_hash_data_template(get_request_var('data_template_id'));
@@ -565,6 +574,14 @@ function template_rrd_remove() {
 	get_filter_request_var('id');
 	get_filter_request_var('data_template_id');
 	/* ==================================================== */
+
+	if (!template_row_belongs_to('data_template_rrd', get_request_var('id'), get_request_var('data_template_id'), false)) {
+		raise_message('data_template_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Template.'), MESSAGE_LEVEL_ERROR);
+
+		header('Location: data_templates.php?action=template_edit&id=' . get_request_var('data_template_id'));
+
+		return;
+	}
 
 	$children = db_fetch_assoc_prepared('SELECT id
 		FROM data_template_rrd

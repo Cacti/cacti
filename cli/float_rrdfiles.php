@@ -186,7 +186,13 @@ if (!is_numeric($end_time)) {
 
 /* validate the start and end times are sane */
 if ($start_time >= $end_time) {
-	printf('ERROR: The Start Time \'%s\' is equal or grater to the End Time \'%s\' is not a valid date/time' . PHP_EOL, date('Y-m-d H:i:s', $start_time), date('Y-m-d H:i:s', $end_time));
+	printf('ERROR: The Start Time \'%s\' is equal to or greater than the End Time \'%s\'' . PHP_EOL, date('Y-m-d H:i:s', $start_time), date('Y-m-d H:i:s', $end_time));
+	exit(1);
+}
+
+/* without a thread no RRDfile is processed, yet the run would report success */
+if (!is_numeric($threads) || $threads != (int) $threads || $threads < 1) {
+	printf('ERROR: The value of %s for --threads is invalid!' . PHP_EOL, $threads);
 	exit(1);
 }
 

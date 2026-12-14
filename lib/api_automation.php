@@ -23,6 +23,31 @@
 */
 
 /**
+ * Checks that a rule item belongs to the rule that a request names, and tells the user when it
+ * does not. Used as part of Cacti's automation functionality.
+ *
+ * @param int $item_id The rule item.
+ * @param int $rule_id The rule that must own the item.
+ * @param int $rule_type One of the AUTOMATION_RULE_TYPE_* constants.
+ *
+ * @return bool True when the rule owns the item.
+ */
+function automation_rule_item_belongs_to($item_id, $rule_id, $rule_type) {
+	$parent  = array('rule_id' => $rule_id);
+	$message = __('The Rule Item no longer exists or does not belong to this Rule.');
+
+	if ($rule_type == AUTOMATION_RULE_TYPE_GRAPH_ACTION) {
+		return item_belongs_to_parent('automation_graph_rule_items', $item_id, $parent, $message);
+	}
+
+	if ($rule_type == AUTOMATION_RULE_TYPE_TREE_ACTION) {
+		return item_belongs_to_parent('automation_tree_rule_items', $item_id, $parent, $message);
+	}
+
+	return item_belongs_to_parent('automation_match_rule_items', $item_id, $parent + array('rule_type' => $rule_type), $message);
+}
+
+/**
  * Displays the hosts that match the given rule. Used as part of Cacti's lib functionality.
  *
  * @param array $rule The rule to match hosts against. The type of this parameter depends on the

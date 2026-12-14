@@ -259,7 +259,13 @@ if ($run) {
 				LIMIT $record_limit
 			) AS rs", '', true, $local_db_cnn_id);
 
-		if (empty($max_time)) {
+		if ($max_time === false) {
+			/* an unreadable table is not an empty one, so the collector stays in recovery */
+			cacti_log('RECOVERY ERROR: Unable to read the local Boost rows; they will be sent by the next run.', false, 'POLLER');
+			$transfer_failed = true;
+
+			break;
+		} elseif (empty($max_time)) {
 			db_execute_prepared("DELETE FROM settings WHERE name='recovery_pid'", array(), true, $local_db_cnn_id);
 
 			break;
@@ -272,6 +278,13 @@ if ($run) {
 				ORDER BY time ASC, local_data_id ASC, rrd_name ASC
 				LIMIT ' . (int) $record_limit,
 				array($max_time), true, $local_db_cnn_id);
+
+			if ($rows === false) {
+				cacti_log('RECOVERY ERROR: Unable to read the local Boost rows; they will be sent by the next run.', false, 'POLLER');
+				$transfer_failed = true;
+
+				break;
+			}
 
 			if (cacti_sizeof($rows)) {
 				if (!boost_validate_poller_ownership($rows, $poller_id, $remote_db_cnn_id)) {
