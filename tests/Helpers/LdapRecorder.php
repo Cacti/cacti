@@ -30,6 +30,8 @@ final class CactiLdapRecorder {
 		'ldap_first_entry'   => 'ldap-entry',
 		'ldap_get_dn'        => 'uid=user,dc=example,dc=test',
 		'ldap_compare'       => true,
+		'ldap_exop_whoami'   => false,
+		'ldap_read'          => false,
 		'ldap_get_entries'   => ['count' => 1, 0 => ['dn' => 'uid=user,dc=example,dc=test']],
 		'ldap_errno'         => 0x31,
 		'ldap_error'         => 'Invalid credentials',
@@ -108,6 +110,7 @@ final class CactiLdapRecorder {
 		}
 
 		$stubs .= 'function ldap_escape($v, $i = "", $f = 0) { return \\ldap_escape($v, $i, $f); }'
+			. 'function function_exists($f) { return $f !== (\\CactiLdapRecorder::$config["missing"] ?? "") && \\function_exists($f); }'
 			. 'function ldap_explode_dn($d, $w) { return \\ldap_explode_dn($d, $w); }'
 			. 'function read_config_option($n, $f = false) { return \\CactiLdapRecorder::$config[$n] ?? ""; }'
 			. 'function get_selective_log_level() { return 0; }'

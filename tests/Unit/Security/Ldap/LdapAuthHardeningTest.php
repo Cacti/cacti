@@ -94,7 +94,7 @@ test('username group membership looks the entry up by the name used for the bind
 	$body  = substr($ldapSource, $start, 3000);
 
 	expect($body)->toContain("array('(userPrincipalName=<dn>)', '(|(uid=<dn>)(cn=<dn>))')");
-	expect($body)->toContain("cacti_ldap_filter(\$template, array('dn' => \$this->dn))");
+	expect($body)->toContain("cacti_ldap_filter(\$template, array('dn' => \$this->dn, 'account' => \$account))");
 });
 
 test('bind timeout is gated on LDAP_OPT_TIMEOUT', function () use ($ldapSource) {
