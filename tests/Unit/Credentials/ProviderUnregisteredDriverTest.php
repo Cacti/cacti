@@ -85,7 +85,8 @@ afterEach(function () {
 it('fails a reference whose driver is unregistered during the lookup', function () {
 	expect(credentials_provider_resolve_reference(1, 'ref'))->toBeFalse()
 		->and($this->driver->calls)->toBe(0)
-		->and($GLOBALS['__credentials_resolve_cache'])->toBe(['1|ref' => false]);
+		->and($GLOBALS['__credentials_resolve_cache']['values'])->toBe([])
+		->and($GLOBALS['__credentials_resolve_cache']['providers'])->toHaveKey(1);
 });
 
 it('fails a self-test whose driver is unregistered during the lookup', function () {

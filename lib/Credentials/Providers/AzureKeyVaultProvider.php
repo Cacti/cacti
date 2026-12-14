@@ -29,7 +29,7 @@ namespace Cacti\Credentials\Providers;
  * a version ('name/version') and an optional '#key' to select a field from a
  * JSON secret value.
  */
-class AzureKeyVaultProvider extends AbstractProvider {
+class AzureKeyVaultProvider extends DocumentProvider {
 	/** The Key Vault data-plane scope requested for access tokens. */
 	private const SCOPE = 'https://vault.azure.net/.default';
 
@@ -116,6 +116,12 @@ class AzureKeyVaultProvider extends AbstractProvider {
 			return [false, __('A Key Vault URL is required.')];
 		}
 
+		$invalid = $this->configError($config);
+
+		if ($invalid !== '') {
+			return [false, $invalid];
+		}
+
 		[$token, $err] = $this->accessToken($config);
 
 		if ($token === null) {
@@ -138,11 +144,19 @@ class AzureKeyVaultProvider extends AbstractProvider {
 		return [false, $this->apiError($status, $body)];
 	}
 
-	public function resolve(array $config, string $reference): array {
-		[$locator, $json_key] = $this->splitReference($reference);
-
+	public function fetchPayload(array $config, string $locator): array {
 		if ($locator === '') {
 			return [false, null, __('A Key Vault secret name is required.')];
+		}
+
+		if (self::hasDotSegment($locator)) {
+			return [false, null, __('The secret reference must not contain \'.\' or \'..\' path segments.')];
+		}
+
+		$invalid = $this->configError($config);
+
+		if ($invalid !== '') {
+			return [false, null, $invalid];
 		}
 
 		[$token, $err] = $this->accessToken($config);
@@ -179,7 +193,15 @@ class AzureKeyVaultProvider extends AbstractProvider {
 			return [false, null, __('Azure returned an unexpected response reading the secret.')];
 		}
 
-		return $this->selectValue((string) $decoded['value'], $json_key);
+		return [true, (string) $decoded['value'], ''];
+	}
+
+	protected function urlFields(): array {
+		return ['vault_url'];
+	}
+
+	protected function pathFields(): array {
+		return ['tenant_id'];
 	}
 
 	/**

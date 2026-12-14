@@ -32,7 +32,13 @@ namespace Cacti\Credentials\Providers;
  * The Signature Version 4 routine is implemented as pure static helpers so it
  * can be verified against the published AWS test vectors without a network.
  */
-class AwsSecretsManagerProvider extends AbstractProvider {
+class AwsSecretsManagerProvider extends DocumentProvider {
+	/**
+	 * An AWS region code: a two-letter area, one or more words and a number,
+	 * for example us-east-1, cn-north-1, us-gov-west-1 or us-isob-east-1.
+	 */
+	private const REGION_PATTERN = '/^[a-z]{2}(-[a-z]+)+-\d+$/';
+
 	public function type(): string {
 		return 'aws';
 	}
@@ -109,6 +115,12 @@ class AwsSecretsManagerProvider extends AbstractProvider {
 			return [false, __('An AWS region is required.')];
 		}
 
+		$invalid = $this->configError($config);
+
+		if ($invalid !== '') {
+			return [false, $invalid];
+		}
+
 		[$creds, $err] = $this->credentials($config);
 
 		if ($creds === null) {
@@ -130,11 +142,15 @@ class AwsSecretsManagerProvider extends AbstractProvider {
 		return [false, $this->apiError($status, $body)];
 	}
 
-	public function resolve(array $config, string $reference): array {
-		[$secret_id, $json_key] = $this->splitReference($reference);
-
+	public function fetchPayload(array $config, string $secret_id): array {
 		if ($secret_id === '') {
 			return [false, null, __('An AWS secret id is required.')];
+		}
+
+		$invalid = $this->configError($config);
+
+		if ($invalid !== '') {
+			return [false, null, $invalid];
 		}
 
 		[$creds, $err] = $this->credentials($config);
@@ -177,7 +193,30 @@ class AwsSecretsManagerProvider extends AbstractProvider {
 			return [false, null, __('The AWS secret has no retrievable value.')];
 		}
 
-		return $this->selectValue($payload, $json_key);
+		return [true, $payload, ''];
+	}
+
+	/**
+	 * {@inheritDoc} The region also becomes part of the request host name, so
+	 * it must look like an AWS region code before any request is built.
+	 */
+	public function validateConfig(array $config): array {
+		$errors = parent::validateConfig($config);
+		$region = (string) $this->cfg($config, 'region');
+
+		if ($region !== '' && preg_match(self::REGION_PATTERN, $region) !== 1) {
+			$errors['region'] = __('The AWS region must be a region code such as us-east-1.');
+		}
+
+		return $errors;
+	}
+
+	protected function urlFields(): array {
+		return ['endpoint'];
+	}
+
+	protected function headerFields(): array {
+		return ['access_key_id', 'session_token'];
 	}
 
 	/**
@@ -453,7 +492,9 @@ class AwsSecretsManagerProvider extends AbstractProvider {
 	}
 
 	/**
-	 * The Secrets Manager host for a region, honouring an endpoint override.
+	 * The Secrets Manager host for a region, honouring an endpoint override. An
+	 * override on a port other than 443 keeps the port, as botocore does, so the
+	 * signed Host header matches the one cURL sends.
 	 *
 	 * @param array  $config The decrypted provider configuration.
 	 * @param string $region The AWS region.
@@ -464,7 +505,10 @@ class AwsSecretsManagerProvider extends AbstractProvider {
 		$endpoint = (string) $this->cfg($config, 'endpoint');
 
 		if ($endpoint !== '') {
-			return (string) parse_url($endpoint, PHP_URL_HOST);
+			$host = (string) parse_url($endpoint, PHP_URL_HOST);
+			$port = parse_url($endpoint, PHP_URL_PORT);
+
+			return is_int($port) && $port !== 443 ? $host . ':' . $port : $host;
 		}
 
 		/* the China partition (cn-north-1, cn-northwest-1) uses the

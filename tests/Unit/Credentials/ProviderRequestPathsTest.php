@@ -458,3 +458,175 @@ it('fails an Azure secret read that answers with an empty body', function () {
 
 	expect(credentials_queue(new CredentialsQueuedAzureVault(), [[200, '{"access_token":"sp"}', ''], [200, '', '']])->resolve($principal, 'db')[2])->toContain('unexpected response reading the secret');
 });
+
+/** The cURL wrapper with a tiny response limit, for the size cap test. */
+class CredentialsSmallLimitProbe extends CredentialsHttpProbe {
+	protected const MAX_RESPONSE_BYTES = 8;
+}
+
+/**
+ * Run a request against the loopback echo server.
+ *
+ * @return array{0: ?int, 1: string, 2: string}
+ */
+function credentials_echo_request(CredentialsHttpProbe $probe) : array {
+	$socket = stream_socket_server('tcp://127.0.0.1:0');
+	$port   = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
+	fclose($socket);
+
+	$router = dirname(__DIR__, 2) . '/fixtures/Credentials/http-echo.php';
+	$server = proc_open([PHP_BINARY, '-n', '-S', '127.0.0.1:' . $port, $router], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+
+	try {
+		for ($attempt = 0; $attempt < 250 && ($connection = @fsockopen('127.0.0.1', $port)) === false; $attempt++) {
+			usleep(20000);
+		}
+		fclose($connection);
+
+		return $probe->request(['timeout' => '5'], 'GET', 'http://127.0.0.1:' . $port . '/');
+	} finally {
+		proc_terminate($server);
+		proc_close($server);
+	}
+}
+
+it('accepts only https base URLs with a valid host and nothing hidden in them', function () {
+	foreach (['https://vault.example', 'https://Vault.Example.com:8200/', 'https://10.0.0.5/base', 'https://[::1]:8443', 'https://vault.example.'] as $url) {
+		expect(AbstractProvider::validBaseUrl($url))->toBeTrue($url);
+	}
+
+	$refused = [
+		'http://vault.example', 'ftp://vault.example', 'vault.example', 'https://', 'https:///v1',
+		'https://user:pw@vault.example', 'https://vault.example@evil.example', 'https://vault.example/?x=1',
+		'https://vault.example/#frag', "https://vault.example/\r\nX: y", 'https://vault .example', "https://vault.example\\@evil.example",
+		'https://-vault.example', 'https://vault_example', 'https://[zz::1]', 'https://vault.example:99999',
+	];
+
+	foreach ($refused as $url) {
+		expect(AbstractProvider::validBaseUrl($url))->toBeFalse($url);
+	}
+
+	expect(AbstractProvider::hasControlCharacters("a\tb"))->toBeTrue()
+		->and(AbstractProvider::hasControlCharacters("a\x7Fb"))->toBeTrue()
+		->and(AbstractProvider::hasControlCharacters('plain-token.1'))->toBeFalse()
+		->and(AbstractProvider::hasDotSegment('a/../b'))->toBeTrue()
+		->and(AbstractProvider::hasDotSegment('.'))->toBeTrue()
+		->and(AbstractProvider::hasDotSegment('a/.b/c..'))->toBeFalse()
+		->and(AbstractProvider::hasDotSegment('/secret/'))->toBeFalse();
+});
+
+it('reports each unsafe setting of every driver by field', function () {
+	$cases = [
+		'vault'   => [['address' => 'http://vault.example', 'namespace' => "ns\r\nX-Evil: 1", 'token' => "s.\0tok", 'mount' => 'kv/..'], ['address', 'namespace', 'token', 'mount']],
+		'openbao' => [['address' => 'https://u@bao.example', 'mount' => '.'], ['address', 'mount']],
+		'conjur'  => [['appliance_url' => 'https://conjur.example/#x', 'account' => '..', 'login' => 'host/.'], ['appliance_url', 'account', 'login']],
+		'azure'   => [['vault_url' => 'https://kv.example/?a=b', 'tenant_id' => '..'], ['vault_url', 'tenant_id']],
+		'gcp'     => [['project_id' => '..'], ['project_id']],
+		'aws'     => [['endpoint' => 'https://a:b@vpce.example', 'region' => 'us-east-1.evil.example', 'access_key_id' => "AK\nIA", 'session_token' => "tok\x01en"], ['endpoint', 'region', 'access_key_id', 'session_token']],
+	];
+
+	foreach ($cases as $type => [$config, $fields]) {
+		$errors = credentials_provider_validate_config($type, $config);
+
+		expect(array_keys($errors))->toEqualCanonicalizing($fields, $type);
+	}
+
+	$errors = credentials_provider_validate_config('vault', ['address' => 'http://vault.example', 'namespace' => "a\nb", 'mount' => '..']);
+
+	expect($errors['address'])->toBe('The Vault Address must be an https:// URL with a valid host and no user name, password, query or fragment.')
+		->and($errors['namespace'])->toBe('The Namespace must not contain control characters.')
+		->and($errors['mount'])->toBe('The KV Mount Path must not contain \'.\' or \'..\' path segments.')
+		->and(credentials_provider_validate_config('aws', ['region' => 'eu'])['region'])->toBe('The AWS region must be a region code such as us-east-1.')
+		->and(credentials_provider_validate_config('aws', ['region' => 'us-gov-west-1', 'endpoint' => 'https://vpce.example:8443']))->toBe([])
+		->and(credentials_provider_validate_config('vault', ['address' => 'https://vault.example:8200', 'namespace' => 'team/a', 'token' => 's.tok', 'mount' => 'kv/v2']))->toBe([])
+		->and(credentials_provider_validate_config('no-such-driver', ['address' => 'http://x']))->toBe([]);
+});
+
+it('refuses an unsafe setting or reference before any request is sent', function () {
+	$drivers = [
+		[new CredentialsQueuedVault(), ['address' => 'http://vault.example', 'token' => 't'], 'app#k', 'Vault Address must be an https:// URL'],
+		[new CredentialsQueuedVault(), ['address' => 'https://vault.example', 'token' => "t\r\nX: y"], 'app#k', 'Token must not contain control characters'],
+		[new CredentialsQueuedConjur(), ['appliance_url' => 'https://u:p@conjur.example'] + credentials_conjur_config(), 'db', 'Appliance URL must be an https:// URL'],
+		[new CredentialsQueuedAzureVault(), ['vault_url' => 'https://kv.example#x', 'tenant_id' => 't', 'client_id' => 'c', 'client_secret' => 's'], 'db', 'Vault URL must be an https:// URL'],
+		[new CredentialsQueuedSecretManager(), ['project_id' => '..', 'use_instance_sa' => 'on'], 'app', 'Project Id must not contain'],
+		[new CredentialsQueuedAws(), ['region' => 'us-east-1/evil', 'access_key_id' => 'AKIA', 'secret_access_key' => 's'], 'app', 'region must be a region code'],
+	];
+
+	foreach ($drivers as [$driver, $config, $reference, $message]) {
+		expect($driver->test($config)[1])->toContain($message)
+			->and($driver->resolve($config, $reference)[2])->toContain($message)
+			->and($driver->requests)->toBe([]);
+	}
+
+	$references = [
+		[new CredentialsQueuedVault(), ['address' => 'https://vault.example', 'token' => 't'], 'app/../other#k'],
+		[new CredentialsQueuedConjur(), credentials_conjur_config(), 'prod/./db'],
+		[new CredentialsQueuedAzureVault(), ['vault_url' => 'https://kv.example', 'tenant_id' => 't', 'client_id' => 'c', 'client_secret' => 's'], 'db/..'],
+		[new CredentialsQueuedSecretManager(), ['project_id' => 'demo', 'use_instance_sa' => 'on'], '../app'],
+	];
+
+	foreach ($references as [$driver, $config, $reference]) {
+		expect($driver->resolve($config, $reference))->toBe([false, null, 'The secret reference must not contain \'.\' or \'..\' path segments.'])
+			->and($driver->requests)->toBe([]);
+	}
+});
+
+it('signs a custom AWS endpoint on a non-default port with host and port', function () {
+	$keys = ['region' => 'eu-west-1', 'access_key_id' => 'AKIA', 'secret_access_key' => 's', 'endpoint' => 'https://vpce.example:8443'];
+	$aws  = credentials_queue(new CredentialsQueuedAws(), [[200, '{"SecretString":"pw"}', ''], [200, '{"SecretString":"pw"}', '']]);
+
+	expect($aws->resolve($keys, 'app'))->toBe([true, 'pw', ''])
+		->and($aws->requests[0]['url'])->toBe('https://vpce.example:8443/')
+		->and($aws->requests[0]['headers'])->toContain('Host: vpce.example:8443');
+
+	$headers = [];
+
+	foreach (array_slice($aws->requests[0]['headers'], 1) as $line) {
+		[$name, $value]             = explode(': ', $line, 2);
+		$headers[strtolower($name)] = $value;
+	}
+
+	$amzdate  = $headers['x-amz-date'];
+	$expected = AwsSecretsManagerProvider::sign('secretsmanager', 'eu-west-1', 'POST', '/', '', $headers, $aws->requests[0]['body'], 'AKIA', 's', $amzdate, substr($amzdate, 0, 8));
+
+	expect($aws->requests[0]['headers'][0])->toBe('Authorization: ' . $expected)
+		->and($expected)->toContain('SignedHeaders=content-type;host;x-amz-date;x-amz-target');
+
+	expect($aws->resolve(['endpoint' => 'https://vpce.example:443/'] + $keys, 'app')[0])->toBeTrue()
+		->and($aws->requests[1]['headers'])->toContain('Host: vpce.example');
+});
+
+it('refuses plain HTTP, control characters and an unreadable CA bundle before connecting', function () {
+	$probe = new CredentialsHttpProbe();
+
+	expect($probe->request([], 'GET', 'http://vault.example/v1/x'))->toBe([null, '', 'The secret provider URL is not allowed. Provider URLs must use HTTPS; plain HTTP is only used for the local instance metadata services.'])
+		->and($probe->request([], 'GET', "https://vault.example/v1/x\r\nHost: evil")[2])->toContain('URL is not allowed')
+		->and($probe->request([], 'GET', 'https://vault.example', ['X-Vault-Token: a', "X-Vault-Namespace: a\r\nX-Evil: 1"]))->toBe([null, '', 'A request header for the secret provider contains control characters.']);
+
+	$missing = dirname(__DIR__, 2) . '/fixtures/Credentials/no-such-ca.pem';
+	$folder  = dirname(__DIR__, 2) . '/fixtures/Credentials';
+
+	expect($probe->request(['ca_bundle_path' => $missing], 'GET', 'https://vault.example'))->toBe([null, '', 'The CA bundle \'' . $missing . '\' does not exist or is not readable by the Cacti server.'])
+		->and($probe->request(['ca_bundle_path' => $folder], 'GET', 'https://vault.example')[2])->toContain('does not exist or is not readable')
+		->and($probe->transportFailures())->toBe(0);
+
+	// with verification off the bundle is not used, so its absence does not matter
+	[$status, , $error] = $probe->request(['ca_bundle_path' => $missing, 'tls_verify' => '', 'timeout' => '1'], 'GET', 'http://127.0.0.1:1/');
+
+	expect($status)->toBeNull()
+		->and($error)->not->toContain('CA bundle')
+		->and($probe->transportFailures())->toBe(1);
+
+	// the local metadata and container services are still reached over plain HTTP
+	expect($probe->request(['timeout' => '1'], 'GET', 'http://localhost:1/')[2])->not->toContain('URL is not allowed')
+		->and($probe->transportFailures())->toBe(2);
+});
+
+it('abandons a provider response larger than the size limit', function () {
+	expect(credentials_echo_request(new CredentialsSmallLimitProbe()))->toBe([null, '', 'The secret provider response is larger than the 8 byte limit.']);
+
+	[$status, $body] = credentials_echo_request(new CredentialsHttpProbe());
+
+	expect($status)->toBe(201)
+		->and(json_decode($body, true)['method'])->toBe('GET');
+});

@@ -28,7 +28,7 @@ namespace Cacti\Credentials\Providers;
  * is the Conjur variable id, with an optional '#key' to select a field from a
  * JSON secret value, for example 'prod/network/snmp#community'.
  */
-class ConjurProvider extends AbstractProvider {
+class ConjurProvider extends DocumentProvider {
 	public function type(): string {
 		return 'conjur';
 	}
@@ -108,6 +108,12 @@ class ConjurProvider extends AbstractProvider {
 			}
 		}
 
+		$invalid = $this->configError($config);
+
+		if ($invalid !== '') {
+			return [false, $invalid];
+		}
+
 		[$token, $err] = $this->authToken($config);
 
 		if ($token === null) {
@@ -117,11 +123,19 @@ class ConjurProvider extends AbstractProvider {
 		return [true, __('Successfully authenticated to CyberArk Conjur.')];
 	}
 
-	public function resolve(array $config, string $reference): array {
-		[$variable, $json_key] = $this->splitReference($reference);
-
+	public function fetchPayload(array $config, string $variable): array {
 		if ($variable === '') {
 			return [false, null, __('A Conjur variable id is required.')];
+		}
+
+		if (self::hasDotSegment($variable)) {
+			return [false, null, __('The secret reference must not contain \'.\' or \'..\' path segments.')];
+		}
+
+		$invalid = $this->configError($config);
+
+		if ($invalid !== '') {
+			return [false, null, $invalid];
 		}
 
 		[$token, $err] = $this->authToken($config);
@@ -148,7 +162,15 @@ class ConjurProvider extends AbstractProvider {
 			return [false, null, __('Conjur returned HTTP %d reading the variable.', $status)];
 		}
 
-		return $this->selectValue($body, $json_key);
+		return [true, $body, ''];
+	}
+
+	protected function urlFields(): array {
+		return ['appliance_url'];
+	}
+
+	protected function pathFields(): array {
+		return ['account', 'login'];
 	}
 
 	/**

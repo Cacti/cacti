@@ -25,11 +25,15 @@
  */
 
 use Cacti\Credentials\Providers\AbstractProvider;
+use Cacti\Credentials\Providers\DocumentProvider;
 
 require_once dirname(__DIR__, 2) . '/Helpers/CredentialsTestStore.php';
 
 class CredentialsInMemoryProvider extends AbstractProvider {
 	public int $resolveCalls = 0;
+
+	/** When set, each lookup first fails to connect, as an unreachable store would. */
+	public bool $unreachable = false;
 
 	/** @var array{0: bool, 1: ?string, 2: string} */
 	public array $resolveReturn = [true, 'resolved-secret', ''];
@@ -69,8 +73,95 @@ class CredentialsInMemoryProvider extends AbstractProvider {
 	public function resolve(array $config, string $reference) : array {
 		$this->resolveCalls++;
 
+		if ($this->unreachable) {
+			[, , $error] = $this->http(['timeout' => '1'], 'GET', 'http://127.0.0.1:1/');
+
+			return [false, null, $error];
+		}
+
 		return $this->resolveReturn;
 	}
+}
+
+/** An in-memory two-step driver: documents by locator, selected by '#key'. */
+class CredentialsInMemoryDocuments extends DocumentProvider {
+	public int $fetches = 0;
+
+	public bool $unreachable = false;
+
+	/** @var array<string, array{0: bool, 1: ?string, 2: string}> */
+	public array $documents = [];
+
+	public function type() : string {
+		return 'fakedocs';
+	}
+
+	public function label() : string {
+		return 'Fake Documents';
+	}
+
+	public function description() : string {
+		return '';
+	}
+
+	public function referenceHint() : string {
+		return '';
+	}
+
+	public function configFields() : array {
+		return [];
+	}
+
+	public function test(array $config) : array {
+		return [true, 'ok'];
+	}
+
+	public function fetchPayload(array $config, string $locator) : array {
+		$this->fetches++;
+
+		if ($this->unreachable) {
+			[, , $error] = $this->http(['timeout' => '1'], 'GET', 'http://127.0.0.1:1/');
+
+			return [false, null, $error];
+		}
+
+		return $this->documents[$locator] ?? [false, null, 'no such document'];
+	}
+}
+
+/**
+ * Run $callback with cacti_log() writing to a scratch log, and return the log.
+ */
+function credentials_test_capture_log(callable $callback) : string {
+	global $config;
+
+	$file  = dirname(__DIR__, 3) . '/log/credentials-unit-' . getmypid() . '.log';
+	$saved = $config[OPTIONS_CLI];
+
+	$config[OPTIONS_CLI]['path_cactilog']          = $file;
+	$config[OPTIONS_CLI]['log_destination']        = 1;
+	$config[OPTIONS_CLI]['selective_debug']        = '';
+	$config[OPTIONS_CLI]['selective_plugin_debug'] = '';
+	$config[OPTIONS_CLI]['log_verbosity']          = POLLER_VERBOSITY_LOW;
+
+	try {
+		$callback();
+
+		return is_file($file) ? (string) file_get_contents($file) : '';
+	} finally {
+		$config[OPTIONS_CLI] = $saved;
+
+		if (is_file($file)) {
+			unlink($file);
+		}
+	}
+}
+
+function credentials_test_use_documents(CredentialsInMemoryDocuments $driver) : CredentialsInMemoryDocuments {
+	$GLOBALS['__credentials_test_drivers'] = [$driver];
+	unset($GLOBALS['__credentials_provider_registry']);
+
+	return $driver;
 }
 
 function credentials_test_use_driver(CredentialsInMemoryProvider $driver) : CredentialsInMemoryProvider {
@@ -202,4 +293,132 @@ it('resolves provider-backed secret fields through credentials_get', function ()
 	expect($credential['provider_id'])->toBe(30)
 		->and($credential['fields']['username'])->toBe('bob')
 		->and($credential['fields']['password'])->toBe('resolved-pw');
+});
+
+it('logs a setting that cannot be decrypted, without the secret, and fails the provider', function () {
+	global $config;
+
+	$driver = credentials_test_use_driver(new CredentialsInMemoryProvider());
+	$stored = credentials_encrypt('super-token');
+
+	credentials_test_add_provider($this->store, ['id' => 50, 'properties' => json_encode(['token' => $stored])]);
+
+	// the encryption key changed after the setting was saved
+	$config[OPTIONS_CLI]['secret_encryption_key'] = base64_encode(str_repeat('w', 32));
+
+	$log = credentials_test_capture_log(function () use (&$provider, &$resolved, &$tested) {
+		$provider = credentials_provider_get(50);
+		$resolved = credentials_provider_resolve_reference(50, 'ref');
+		$tested   = credentials_provider_test(50);
+	});
+
+	$message = 'The Token setting of this provider could not be decrypted. The Cacti secret encryption key may have changed; enter the setting again.';
+
+	expect($provider['config']['token'])->toBe('')
+		->and($provider['config_error'])->toBe($message)
+		->and($resolved)->toBeFalse()
+		->and($tested)->toBe([false, $message])
+		->and($driver->resolveCalls)->toBe(0)
+		->and($log)->toContain("CREDENTIALS - could not decrypt the 'token' setting of secret provider 'Fake'. The secret encryption key may have changed")
+		->and($log)->toContain("provider 'Fake' cannot resolve secrets: " . $message)
+		->and($log)->not->toContain($stored)
+		->and($log)->not->toContain('super-token')
+		->and($GLOBALS['__credentials_resolve_cache']['providers'])->toHaveKey(50);
+});
+
+it('logs a local credential secret that cannot be decrypted', function () {
+	credentials_test_insert($this->store, 'credentials', [
+		'id'         => 6,
+		'name'       => 'Router',
+		'type'       => 'userpass',
+		'properties' => json_encode(['username' => 'bob', 'password' => base64_encode(random_bytes(48))]),
+	]);
+
+	$log = credentials_test_capture_log(function () use (&$credential) {
+		$credential = credentials_get(6);
+	});
+
+	expect($credential['fields']['password'])->toBeFalse()
+		->and($log)->toContain("could not decrypt the 'password' field of credential 'Router'");
+});
+
+it('remembers a failed lookup for a short time instead of for the life of the process', function () {
+	$driver                = credentials_test_use_driver(new CredentialsInMemoryProvider());
+	$driver->resolveReturn = [false, null, 'not found'];
+	credentials_test_add_provider($this->store, ['id' => 12]);
+
+	expect(credentials_provider_resolve_reference(12, 'ref'))->toBeFalse()
+		->and(credentials_provider_resolve_reference(12, 'ref'))->toBeFalse()
+		->and($driver->resolveCalls)->toBe(1)
+		->and($GLOBALS['__credentials_resolve_cache']['failures']['12|ref'])->toBeGreaterThan(time() + CREDENTIALS_PROVIDER_FAILURE_TTL - 5)
+		->and($GLOBALS['__credentials_resolve_cache']['providers'])->toBe([]);
+
+	// once the failure expires the reference is looked up again, and recovers
+	$GLOBALS['__credentials_resolve_cache']['failures']['12|ref'] = time() - 1;
+	$driver->resolveReturn                                       = [true, 'back', ''];
+
+	expect(credentials_provider_resolve_reference(12, 'ref'))->toBe('back')
+		->and($driver->resolveCalls)->toBe(2)
+		->and($GLOBALS['__credentials_resolve_cache']['failures'])->toBe([]);
+});
+
+it('fails every reference of an unreachable provider after one attempt', function () {
+	$driver              = credentials_test_use_driver(new CredentialsInMemoryProvider());
+	$driver->unreachable = true;
+	credentials_test_add_provider($this->store, ['id' => 14]);
+
+	// a process that never flushed starts from an empty cache
+	unset($GLOBALS['__credentials_resolve_cache']);
+
+	expect(credentials_provider_resolve_reference(14, 'a'))->toBeFalse()
+		->and(credentials_provider_resolve_reference(14, 'b'))->toBeFalse()
+		->and($driver->resolveCalls)->toBe(1)
+		->and($GLOBALS['__credentials_resolve_cache']['providers'])->toHaveKey(14);
+
+	credentials_provider_flush_cache();
+
+	expect(credentials_provider_resolve_reference(14, 'b'))->toBeFalse()
+		->and($driver->resolveCalls)->toBe(2);
+
+	// a missing provider is remembered the same way
+	expect(credentials_provider_resolve_reference(900, 'ref'))->toBeFalse()
+		->and($GLOBALS['__credentials_resolve_cache']['providers'])->toHaveKey(900);
+});
+
+it('fetches a secret document once for every field that names it', function () {
+	$driver                  = credentials_test_use_documents(new CredentialsInMemoryDocuments());
+	$driver->documents['db'] = [true, '{"user":"svc","pass":"s3cret"}', ''];
+	credentials_test_add_provider($this->store, ['id' => 40, 'type' => 'fakedocs']);
+
+	expect(credentials_provider_resolve_reference(40, 'db#user'))->toBe('svc')
+		->and(credentials_provider_resolve_reference(40, 'db#pass'))->toBe('s3cret')
+		->and(credentials_provider_resolve_reference(40, 'db#user'))->toBe('svc')
+		->and($driver->fetches)->toBe(1)
+		->and(credentials_provider_resolve_reference(40, 'db#missing'))->toBeFalse()
+		->and(credentials_provider_resolve_reference(40, 'db#missing'))->toBeFalse()
+		->and($driver->fetches)->toBe(1)
+		->and($GLOBALS['__credentials_resolve_cache']['failures'])->toHaveKey('40|db#missing');
+
+	// a document that cannot be fetched fails each of its fields without a new request
+	expect(credentials_provider_resolve_reference(40, 'gone#a'))->toBeFalse()
+		->and(credentials_provider_resolve_reference(40, 'gone#b'))->toBeFalse()
+		->and($driver->fetches)->toBe(2)
+		->and($GLOBALS['__credentials_resolve_cache']['fetch_failures'])->toHaveKey('40|gone');
+
+	credentials_provider_flush_cache();
+
+	expect(credentials_provider_resolve_reference(40, 'db#pass'))->toBe('s3cret')
+		->and($driver->fetches)->toBe(3);
+});
+
+it('stops fetching documents from an unreachable provider', function () {
+	$driver              = credentials_test_use_documents(new CredentialsInMemoryDocuments());
+	$driver->unreachable = true;
+	credentials_test_add_provider($this->store, ['id' => 41, 'type' => 'fakedocs']);
+
+	expect(credentials_provider_resolve_reference(41, 'x#a'))->toBeFalse()
+		->and(credentials_provider_resolve_reference(41, 'y#a'))->toBeFalse()
+		->and($driver->fetches)->toBe(1)
+		->and($GLOBALS['__credentials_resolve_cache']['providers'])->toHaveKey(41)
+		->and($GLOBALS['__credentials_resolve_cache']['fetch_failures'])->toBe([]);
 });

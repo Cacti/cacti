@@ -110,19 +110,29 @@ function credentials_cross_field_error(string $type, array $props): string {
 
 /**
  * Decrypt a stored secret for a consumer of the credential store. The
- * management pages never decrypt for display.
+ * management pages never decrypt for display. A value that cannot be
+ * decrypted - usually because the Cacti secret encryption key changed - is
+ * logged with its context, never with the stored value.
  *
  * @param string $ciphertext The stored (encrypted) value.
+ * @param string $context    What the value is, for the log, for example "the
+ *                           'token' setting of secret provider 'Vault'".
  *
  * @return string|false The decrypted secret, '' for empty input, or false when
  *                      the value cannot be decrypted.
  */
-function credentials_decrypt(string $ciphertext) : string|false {
+function credentials_decrypt(string $ciphertext, string $context = 'a stored secret') : string|false {
 	if ($ciphertext === '') {
 		return '';
 	}
 
-	return cacti_decrypt_secret($ciphertext);
+	$plaintext = cacti_decrypt_secret($ciphertext);
+
+	if ($plaintext === false) {
+		cacti_log('ERROR: CREDENTIALS - could not decrypt ' . $context . '. The secret encryption key may have changed or the stored value is damaged; enter the secret again.', false, 'CREDENTIALS');
+	}
+
+	return $plaintext;
 }
 
 /**
@@ -195,7 +205,7 @@ function credentials_get(int $id): array|false {
 					 * resolve it to the live secret through the provider driver */
 					$value = credentials_provider_resolve_reference($provider_id, $value);
 				} else {
-					$value = credentials_decrypt($value);
+					$value = credentials_decrypt($value, 'the \'' . $name . '\' field of credential \'' . $credential['name'] . '\'');
 				}
 			}
 

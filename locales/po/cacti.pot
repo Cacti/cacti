@@ -27697,3 +27697,52 @@ msgstr ""
 #, php-format
 msgid "The provider destination changed, so '%s' must be entered again."
 msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The %s must be an https:// URL with a valid host and no user name, password, query or fragment."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The %s must not contain control characters."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The %s must not contain '.' or '..' path segments."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+msgid "The secret provider URL is not allowed. Provider URLs must use HTTPS; plain HTTP is only used for the local instance metadata services."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+msgid "A request header for the secret provider contains control characters."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The CA bundle '%s' does not exist or is not readable by the Cacti server."
+msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+#, php-format
+msgid "The secret provider response is larger than the %d byte limit."
+msgstr ""
+
+#: lib/Credentials/Providers/AzureKeyVaultProvider.php
+#: lib/Credentials/Providers/ConjurProvider.php
+#: lib/Credentials/Providers/GcpSecretManagerProvider.php
+#: lib/Credentials/Providers/VaultProvider.php
+msgid "The secret reference must not contain '.' or '..' path segments."
+msgstr ""
+
+#: lib/Credentials/Providers/AwsSecretsManagerProvider.php
+msgid "The AWS region must be a region code such as us-east-1."
+msgstr ""
+
+#: lib/credential_providers.php
+#, php-format
+msgid "The %s setting of this provider could not be decrypted. The Cacti secret encryption key may have changed; enter the setting again."
+msgstr ""

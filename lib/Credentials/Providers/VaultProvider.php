@@ -29,7 +29,7 @@ namespace Cacti\Credentials\Providers;
  * 'network/snmp#community'.  The driver adds the mount, and 'data/' for KV v2,
  * so the reference must not include them.
  */
-class VaultProvider extends AbstractProvider {
+class VaultProvider extends DocumentProvider {
 	public function type(): string {
 		return 'vault';
 	}
@@ -147,6 +147,12 @@ class VaultProvider extends AbstractProvider {
 			return [false, __('The %s address is required.', $this->product())];
 		}
 
+		$invalid = $this->configError($config);
+
+		if ($invalid !== '') {
+			return [false, $invalid];
+		}
+
 		[$token, $err] = $this->authToken($config);
 
 		if ($token === null) {
@@ -172,15 +178,21 @@ class VaultProvider extends AbstractProvider {
 		return [false, __('%s returned HTTP %d during token verification.', $this->product(), $status)];
 	}
 
-	public function resolve(array $config, string $reference): array {
-		[$path, $json_key] = $this->splitReference($reference);
-
+	public function fetchPayload(array $config, string $path): array {
 		if ($path === '') {
 			return [false, null, __('The %s secret path is required.', $this->product())];
 		}
 
-		/* a reference with no '#key' and a KV v2 data document is ambiguous;
-		 * default the key to the path leaf's common case only when selected */
+		if (self::hasDotSegment($path)) {
+			return [false, null, __('The secret reference must not contain \'.\' or \'..\' path segments.')];
+		}
+
+		$invalid = $this->configError($config);
+
+		if ($invalid !== '') {
+			return [false, null, $invalid];
+		}
+
 		[$token, $err] = $this->authToken($config);
 
 		if ($token === null) {
@@ -229,20 +241,41 @@ class VaultProvider extends AbstractProvider {
 			return [false, null, __('%s returned an unexpected secret payload.', $this->product())];
 		}
 
-		if ($json_key === null) {
-			// no key selected: only unambiguous when the secret holds one field
-			if (count($data) === 1) {
-				$only = reset($data);
+		return [true, (string) json_encode($data), ''];
+	}
 
-				return [true, is_array($only) ? (string) json_encode($only) : (string) $only, ''];
-			}
-
-			return [false, null, __('The %s secret holds multiple fields; append \'#key\' to the reference to select one.', $this->product())];
+	/**
+	 * {@inheritDoc} The document is the secret's key/value map. Without a
+	 * '#key' the reference is only unambiguous when the map holds one field.
+	 */
+	public function selectPayload(string $payload, ?string $json_key): array {
+		if ($json_key !== null) {
+			/* key selection - including dotted nested paths and structured
+			 * values - uses the shared helper the other drivers use */
+			return parent::selectPayload($payload, $json_key);
 		}
 
-		/* delegate key selection - including dotted nested paths and structured
-		 * values - to the shared helper the other drivers use */
-		return $this->selectValue((string) json_encode($data), $json_key);
+		$data = json_decode($payload, true);
+
+		if (is_array($data) && count($data) === 1) {
+			$only = reset($data);
+
+			return [true, is_array($only) ? (string) json_encode($only) : (string) $only, ''];
+		}
+
+		return [false, null, __('The %s secret holds multiple fields; append \'#key\' to the reference to select one.', $this->product())];
+	}
+
+	protected function urlFields(): array {
+		return ['address'];
+	}
+
+	protected function headerFields(): array {
+		return ['namespace', 'token'];
+	}
+
+	protected function pathFields(): array {
+		return ['mount'];
 	}
 
 	/**

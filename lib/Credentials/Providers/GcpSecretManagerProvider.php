@@ -29,7 +29,7 @@ namespace Cacti\Credentials\Providers;
  * is the secret id, optionally a version as 'name/version' (default 'latest'),
  * with an optional '#key' to select a field from a JSON secret payload.
  */
-class GcpSecretManagerProvider extends AbstractProvider {
+class GcpSecretManagerProvider extends DocumentProvider {
 	/** The OAuth2 scope required to access secret versions. */
 	private const SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 
@@ -90,6 +90,12 @@ class GcpSecretManagerProvider extends AbstractProvider {
 			return [false, __('A Google Cloud project id is required.')];
 		}
 
+		$invalid = $this->configError($config);
+
+		if ($invalid !== '') {
+			return [false, $invalid];
+		}
+
 		[$token, $err] = $this->accessToken($config);
 
 		if ($token === null) {
@@ -112,11 +118,19 @@ class GcpSecretManagerProvider extends AbstractProvider {
 		return [false, $this->apiError($status, $body)];
 	}
 
-	public function resolve(array $config, string $reference): array {
-		[$locator, $json_key] = $this->splitReference($reference);
-
+	public function fetchPayload(array $config, string $locator): array {
 		if ($locator === '') {
 			return [false, null, __('A Secret Manager secret name is required.')];
+		}
+
+		if (self::hasDotSegment($locator)) {
+			return [false, null, __('The secret reference must not contain \'.\' or \'..\' path segments.')];
+		}
+
+		$invalid = $this->configError($config);
+
+		if ($invalid !== '') {
+			return [false, null, $invalid];
 		}
 
 		[$token, $err] = $this->accessToken($config);
@@ -158,7 +172,11 @@ class GcpSecretManagerProvider extends AbstractProvider {
 			return [false, null, __('The Secret Manager payload could not be decoded.')];
 		}
 
-		return $this->selectValue($payload, $json_key);
+		return [true, $payload, ''];
+	}
+
+	protected function pathFields(): array {
+		return ['project_id'];
 	}
 
 	/**

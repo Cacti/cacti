@@ -19,8 +19,8 @@ if (($argv[1] ?? '') === 'without-curl') {
 	require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 
 	// Composer's platform check refuses to load without the extensions, so the
-	// three provider classes are required directly.
-	foreach (['CredentialProvider', 'AbstractProvider', 'VaultProvider'] as $class) {
+	// four provider classes are required directly.
+	foreach (['CredentialProvider', 'AbstractProvider', 'DocumentProvider', 'VaultProvider'] as $class) {
 		require_once dirname(__DIR__, 3) . '/lib/Credentials/Providers/' . $class . '.php';
 	}
 
