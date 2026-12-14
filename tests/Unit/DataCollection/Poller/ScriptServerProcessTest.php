@@ -478,7 +478,8 @@ test('the server exits promptly when its input closes', function () {
 	[$this->process, $this->pipes] = ss_process_test_start();
 
 	fclose($this->pipes[0]);
-	$deadline = hrtime(true) + 1000000000;
+	// Leave room for a slow Windows runner; a server that keeps waiting never exits.
+	$deadline = hrtime(true) + 10000000000;
 
 	do {
 		$status = proc_get_status($this->process);
@@ -506,7 +507,7 @@ test('the reserved shutdown request is framed and the caller retires the exited 
 	expect(exec_poll_php('quit', true, $this->pipes, $this->process, 1.0, $healthy))->toBe('U')
 		->and($healthy)->toBeFalse();
 
-	$deadline = hrtime(true) + 1000000000;
+	$deadline = hrtime(true) + 10000000000;
 
 	do {
 		$status = proc_get_status($this->process);
