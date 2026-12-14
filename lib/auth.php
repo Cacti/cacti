@@ -597,6 +597,11 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 	// Save the user
 	$new_id = sql_save($user_auth, 'user_auth');
 
+	// false, or '0' when the save assigned no id
+	if (empty($new_id)) {
+		return false;
+	}
+
 	// Create/Update permissions and settings
 	if (cacti_sizeof($user_exist) && $overwrite === true) {
 		db_execute_prepared('DELETE FROM user_auth_perms WHERE user_id = ?', [$user_exist['id']]);
