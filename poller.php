@@ -1139,7 +1139,7 @@ if ($poller_id == 1) {
 exit(0);
 
 function poller_heartbeat_check() : void {
-	$poller_interval = read_config_option('poller_interval');
+	$poller_interval = read_poller_interval();
 
 	$heartbeat_pollers = db_fetch_assoc_prepared('SELECT *, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(last_status) AS heartbeat
 		FROM poller
