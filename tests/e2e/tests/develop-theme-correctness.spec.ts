@@ -250,6 +250,69 @@ for (const [theme, palette] of [
 	});
 }
 
+// The Card API widgets take their neutrals from currentColor, so a dark theme must
+// give the card grid, toolbar and maximize dialog light text or every dashboard
+// renders black on black. Sunrise also tints the title bars and severity palette.
+test('sunrise card dashboards draw light text, Sunrise title bars and readable pills', async ({ page }) => {
+	const pills = '<span class="ccPill ccPill--up">up</span> <span class="ccPill ccPill--warn">warn</span> <span class="ccPill ccPill--down">down</span>';
+	await page.setContent('<!DOCTYPE html><html><body>'
+		+ '<div class="ccToolbar"><span class="ccToolbarLabel">Add a card</span></div>'
+		+ '<div class="ccGrid" style="--cc-cols:1">'
+		+ '<section class="ccCard ccW1" data-severity="up"><header class="ccCardHeader"><h2 class="ccTitle">Stream Devices</h2></header>'
+		+ '<div class="ccCardBody"><span id="cardText">76</span> <span class="ccStatLabel">Active Senders</span> ' + pills + '</div></section>'
+		+ '</div>'
+		+ '<div class="ccDialogBody"><span id="dialogText">Maximized body</span> ' + pills + '</div>'
+		// Stream's stylesheet points --cc-text at currentColor on its grid; the grid must still read light
+		+ '<style>#stream_dashboard.ccGrid { --cc-card: transparent; --cc-text: currentColor; }</style>'
+		+ '<div id="stream_dashboard" class="ccGrid"><section class="ccCard"><div class="ccCardBody"><span id="streamText">Stream</span></div></section></div>'
+		+ '</body></html>');
+	await installThemeCss(page, 'include/css/cards.css');
+	await installThemeCss(page, 'include/css/card-widgets.css');
+	await installThemeCss(page, 'include/themes/sunrise/main.css');
+	await measureSunriseOnBaseColor(page, 'sunrise');
+	const light = 'rgb(232, 232, 232)';
+	for (const selector of ['.ccToolbar', '.ccGrid >> nth=0', '.ccDialogBody', '.ccToolbarLabel', '#cardText', '#dialogText', '#stream_dashboard', '#streamText']) {
+		expect(await page.locator(selector).evaluate(element => getComputedStyle(element).color), selector).toBe(light);
+	}
+	expect(await page.locator('.ccTitle').first().evaluate(element => getComputedStyle(element).color)).toBe('rgb(255, 170, 0)');
+	expect(await page.locator('.ccCard').first().evaluate(element => getComputedStyle(element).borderTopColor)).toBe('rgba(255, 255, 255, 0.2)');
+	for (const scope of ['.ccCardBody', '.ccDialogBody']) {
+		const tokens = await page.locator(scope).first().evaluate(element => {
+			const computed = getComputedStyle(element);
+			return ['--cc-sev-up', '--cc-sev-warn', '--cc-sev-down', '--cc-series-1', '--cc-series-6', '--cc-series-16'].map(name => computed.getPropertyValue(name).trim());
+		});
+		expect(tokens, `${scope} severity and series tokens`).toEqual(['#5cc46a', '#ffab52', '#ff6b6b', '#19e619', '#abe3c7', '#ee652b']);
+	}
+	for (const selector of ['#cardText', '.ccStatLabel', '#dialogText', '.ccToolbarLabel', '#streamText']) {
+		expect(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
+	}
+	for (const pill of await page.locator('.ccPill').all()) {
+		expect(await pill.evaluate(textContrast), await pill.evaluate(element => element.className)).toBeGreaterThanOrEqual(4.5);
+	}
+});
+
+// Dark card themes darken the status pills through one --cc-pill-mix token instead of
+// repeating the card-widgets.css pill rules; without it the pills keep the 70% mix.
+for (const [theme, mix] of [['', '70%'], ['emerald', '50%'], ['sunrise', '50%']]) {
+	test(`${theme || 'unthemed'} card pills mix their severity colour ${mix} with black`, async ({ page }) => {
+		const severities = ['up', 'warn', 'down'];
+		await page.setContent('<!DOCTYPE html><html><body><div class="ccGrid"><section class="ccCard"><div class="ccCardBody">'
+			+ severities.map(severity => `<span class="ccPill ccPill--${severity}">${severity}</span><span class="reference" data-severity="${severity}"></span>`).join(' ')
+			+ '</div></section></div></body></html>');
+		await installThemeCss(page, 'include/css/card-widgets.css');
+		if (theme) await installThemeCss(page, `include/themes/${theme}/main.css`);
+		for (const severity of severities) {
+			const [actual, expected] = await page.evaluate(([severity, mix]) => {
+				const pill = document.querySelector(`.ccPill--${severity}`) as HTMLElement;
+				const reference = document.querySelector(`.reference[data-severity="${severity}"]`) as HTMLElement;
+				const fallback = { up: '#3c9a5f', warn: '#d9830f', down: '#cc0000' }[severity];
+				reference.style.background = `color-mix(in srgb, var(--cc-sev-${severity}, ${fallback}) ${mix}, #000)`;
+				return [getComputedStyle(pill).backgroundColor, getComputedStyle(reference).backgroundColor];
+			}, [severity, mix]);
+			expect(actual, `${severity} pill`).toBe(expected);
+		}
+	});
+}
 for (const theme of ['modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
 	test(`${theme} titlebars, navigation selections, rows, and active controls retain text contrast`, async ({ page }) => {
 		await page.setContent('<!DOCTYPE html>' +

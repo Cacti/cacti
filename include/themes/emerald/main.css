@@ -3884,6 +3884,8 @@ text.bb-chart-arcs-gauge-title {
 	--cc-header-bg: var(--dp-header);
 	--cc-header-image: none;
 	--cc-header-fg: var(--em-ink);
+	/* status pills draw white 11px text; the brighter Emerald severity colours need a darker mix to keep 4.5:1 */
+	--cc-pill-mix: 50%;
 }
 
 /* Severity and series colours for the widgets inside a card; the header keeps its translucent wash */
@@ -3899,8 +3901,3 @@ text.bb-chart-arcs-gauge-title {
 	--cc-series-5: #8fb6e8;
 	--cc-series-6: #ffab52;
 }
-/* Status pills draw white 11px text on the severity colour mixed with black; the brighter Emerald
-   severity colours need a darker mix to keep 4.5:1 */
-:is(.ccGrid, .ccDialogBody) .ccPill--up   { background: color-mix(in srgb, var(--cc-sev-up,   #3c9a5f) 50%, #000); }
-:is(.ccGrid, .ccDialogBody) .ccPill--warn { background: color-mix(in srgb, var(--cc-sev-warn, #d9830f) 50%, #000); }
-:is(.ccGrid, .ccDialogBody) .ccPill--down { background: color-mix(in srgb, var(--cc-sev-down, #cc0000) 50%, #000); }
