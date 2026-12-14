@@ -2808,18 +2808,21 @@ function replicate_table_to_poller(mixed $db_conn, array &$data, string $table, 
 				}
 			}
 			$sql_row .= ')';
-			$sql .= ($rowcnt > 0 ? ', ' : '') . $sql_row;
 
-			$rowcnt++;
-			$sqllen += strlen($sql_row);
-
-			if ($rowcnt > 150000 || ($sqllen + 1000 > $max_packet)) {
+			// write the rows before this one, when this row does not fit into the same packet
+			if ($rowcnt > 0 && ($rowcnt >= 150000 || $sqllen + strlen($sql_row) + 1000 > $max_packet)) {
 				db_execute($prefix . $sql . $suffix, true, $db_conn);
 				$rows_done += db_affected_rows($db_conn);
 				$sql    = '';
 				$rowcnt = 0;
 				$sqllen = $ohead;
 			}
+
+			$sql_row = ($rowcnt > 0 ? ', ' : '') . $sql_row;
+			$sql .= $sql_row;
+
+			$rowcnt++;
+			$sqllen += strlen($sql_row);
 		}
 
 		if ($rowcnt > 0) {
