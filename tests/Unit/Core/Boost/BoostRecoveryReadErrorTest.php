@@ -16,6 +16,8 @@
 namespace BoostRecoveryReadErrorTest;
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+// Start request coverage before the block is compiled, so its lines are credited to poller_recovery.php.
+require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 
 function db_fetch_cell(...$arguments) {
 	return array_shift($GLOBALS['recovery_reads']);
@@ -39,6 +41,7 @@ function poller_push_reindex_data_to_poller(...$arguments) {
 }
 
 function cacti_log(...$arguments) {
+	$GLOBALS['recovery_logs'][] = $arguments[0];
 }
 
 function cacti_sizeof($array) {
@@ -54,6 +57,7 @@ function sleep($seconds) {
 function run_recovery(array $reads) {
 	$GLOBALS['recovery_reads']  = $reads;
 	$GLOBALS['recovery_writes'] = [];
+	$GLOBALS['recovery_logs']   = [];
 
 	$result = \cacti_fixture_source_block(
 		dirname(__DIR__, 4) . '/poller_recovery.php',
@@ -74,13 +78,14 @@ function run_recovery(array $reads) {
 	return [
 		'failed' => $result['transfer_failed'],
 		'online' => count(preg_grep('/SET status ?= ?2/', $GLOBALS['recovery_writes'])),
+		'errors' => count(preg_grep('/^RECOVERY ERROR: Unable to read the local Boost rows/', $GLOBALS['recovery_logs'])),
 	];
 }
 
-test('a recovery that cannot read its rows ends and is reported as failed', function ($reads, $failed, $online) {
-	expect(run_recovery($reads))->toBe(['failed' => $failed, 'online' => $online]);
+test('a recovery that cannot read its rows ends and is reported as failed', function ($reads, $failed, $errors) {
+	expect(run_recovery($reads))->toBe(['failed' => $failed, 'online' => 1, 'errors' => $errors]);
 })->with([
-	'no rows left'        => [[null], false, 1],
+	'no rows left'        => [[null], false, 0],
 	'the time is unread'  => [[false], true, 1],
 	'the rows are unread' => [['2026-01-01 00:00:00', false], true, 1],
 ]);
