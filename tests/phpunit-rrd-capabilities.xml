@@ -123,6 +123,7 @@
             <file>Unit/Core/DeviceLifecycleTest.php</file>
             <file>Unit/Core/Boost/BoostDisableDrainTest.php</file>
             <file>Unit/Core/Clog/ClogNamePermissionTest.php</file>
+            <file>Unit/Security/Authorization/ExternalLinkTitleTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

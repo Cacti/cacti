@@ -5243,8 +5243,9 @@ function draw_navigation_text($type = 'url') {
 		if ($tree_title != '') {
 			$current_nav .= "<li><a id='nav_title' href='#'>" . html_escape($tree_title) . '</a></li>';
 		}
-	} elseif (preg_match('#link.php\?id=(\d+)#', $_SERVER['REQUEST_URI'], $matches)) {
-		$externalLinks = db_fetch_row_prepared('SELECT title, style FROM external_links WHERE id = ?', array($matches[1]));
+	} elseif ($current_page == 'link.php' && preg_match('#link.php\?id=(\d+)#', $_SERVER['REQUEST_URI'], $matches) &&
+		cacti_sizeof($externalLinks = db_fetch_row_prepared('SELECT title, style FROM external_links WHERE id = ?', array($matches[1])))) {
+		/* only the External Link page itself is named after its link */
 		$title = $externalLinks['title'];
 		$style = $externalLinks['style'];
 
@@ -5259,6 +5260,7 @@ function draw_navigation_text($type = 'url') {
 			$current_nav = "<ul id='breadcrumbs'><li><a id='nav_0'>" . html_escape($title) . '</a></li>';
 		}
 
+		$title      = html_escape($title) . ' ';
 		$tree_title = '';
 	} else {
 		$tree_title = '';
