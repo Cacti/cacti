@@ -1075,6 +1075,12 @@ msgstr "Gbanye"
 msgid "Disable"
 msgstr "Gbanyụọ"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "Aha Nlereanya Eserese a."
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "E mere mgbalị ime SQL injection na njikwa akpaaka nke Eserese"
@@ -1811,6 +1817,10 @@ msgid "Clear Filtered"
 msgstr "Hichapụ Ndị A Zachara"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "Pịa 'Gaa n'ihu' iji hichapụ Nhọrọ SNMP ndị na-esonụ."
 
@@ -2205,6 +2215,10 @@ msgid "Invalid CDEF"
 msgstr "CDEF Na-ezighị Ezi"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr "Otu ma ọ bụ karịa CDEF nọ n'ọrụ ma enweghị ike ihichapụ ha."
 
@@ -2573,6 +2587,12 @@ msgid "No Color Templates Found"
 msgstr "Ahụghị Ụdị Agba Ọ Bụla"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "Aha Nlereanya Eserese a."
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "Ahụghị Ụkpụrụ Agba ma ọ bụ Ihe."
 
@@ -2936,6 +2956,12 @@ msgid "Input Whitelisting is in effect.  Changes in this Data Input Method requi
 msgstr "Ndepụta Nkwado Ntinye (Input Whitelisting) na-arụ ọrụ ugbu a. Mgbanwe na Ụzọ Ntinye Data a chọrọ ka e megharịa edemede CLI nke Input Whitelist (cli/input_whitelist.php) site na iji nhọrọ --audit na --update tupu a jụọ Isi Iyi Data ọzọ."
 
 #: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "Ụzọ e ji anakọta ozi maka Ụzọ Ntinye Data a."
+
+#: data_input.php
 #, php-format
 msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Mpaghara ntinye <%1$s> chọrọ Koodu Ụdị Pụrụ Iche \"%2$s\"."
@@ -3148,6 +3174,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "Ọnụ ọgụgụ Templeeti Eserese ndị na-eji Ajụjụ Data a."
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Pịa 'Gaa n'ihu' iji hichapụ Ajụjụ Data na-esonụ."
@@ -3170,6 +3202,12 @@ msgstr "Ụdị Nhazi Aha:"
 msgid "Duplicate Data Query"
 msgid_plural "Duplicate Data Queries"
 msgstr[0] "Mepụta Oyiri Ajụjụ Data"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "Aha Nlereanya Eserese a."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3338,6 +3376,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Ịgbanwe Ntikụ Obi (Heartbeat) site na ibe a anaghị agbanwe Ntikụ Obi maka Isi Iyi Data gị dị adị.  Jiri ọrụ 'tune' nke RRDtool mee mgbanwe ahụ na heartbeat nke faịlụ RRD gị dị adị, ma ọ bụ gbaa ngwa CLI update_heartbeat.php iji dozie ya.<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "Aha Nlereanya Eserese a."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3562,6 +3606,12 @@ msgid "Reapply Suggested Names"
 msgstr "Tinyegharịa Aha A Tụrụ Aro"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "Ụzọ Ntinye Data e ji anakọta data maka Isi Iyi Data jikọtara na Ajụjụ Data a."
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "Pịa 'Gaa n'ihu' iji hichapụ Isi Data na-esonụ"
@@ -3651,6 +3701,12 @@ msgstr "Enweghị Ihe E Tinyere"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "Enweghị Ubi Ntinye maka Isi Ntinye Data A Họọrọ"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "Isi mmalite Data adịghị."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3858,6 +3914,12 @@ msgstr "Enweghị Nchịkọta"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Gbanwee Profaịlụ"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "Aha Nlereanya Eserese a."
 
 #: data_templates.php
 #, php-format
@@ -4189,6 +4251,10 @@ msgid "Quick Sync Graphs"
 msgstr "Mmekọrịta Eserese Ngwa Ngwa"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "Mmekọrịta Nlereanya Eserese '%1$s' rụpụtara nrụzi %2$s!"
@@ -4326,6 +4392,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr "Mmekọrịta Ntinye Ihe Eserese adịghị mma."
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "Aha Nlereanya Eserese a."
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "Ntinye Ihe Eserese [dezie eserese: %s]"
@@ -4354,6 +4426,12 @@ msgstr "Kachasị:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "Kacha nta:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "Aha Nlereanya Eserese a."
 
 #: graph_templates_items.php
 #, php-format
@@ -4563,6 +4641,12 @@ msgstr "Emepụtara eserese: %s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "NJEHIE: Enweghị Isi Iyi Data ejikọtara. Lelee Nlereanya"
+
+#: graphs.php
+#, fuzzy
+#| msgid "The Graph you requested does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "Eserese ị rịọrọ adịghị."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4786,6 +4870,12 @@ msgstr "ID nchekwa data dị n'ime maka Eserese a. Ọ bara uru mgbe a na-eme nh
 #: graphs.php
 msgid "Empty Graph"
 msgstr "Eserese Efu"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "Aha Nlereanya Eserese a."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20222,6 +20312,10 @@ msgid "Severity Level: %s"
 msgstr "Ọkwa Njọ: %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "Ahụghị VDEF."
 
@@ -20408,12 +20502,6 @@ msgstr "Otu ma ọ bụ karịa CDEF nọ n'ọrụ ma enweghị ike ihichapụ 
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr "Otu ma ọ bụ karịa CDEF nọ n'ọrụ ma enweghị ike ihichapụ ha."
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "Aha Nlereanya Eserese a."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."
