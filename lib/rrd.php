@@ -2296,7 +2296,7 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 		$unit_value = '--y-grid=' . cacti_escapeshellarg($graph['unit_value']) . RRD_NL;
 	}
 
-	if (preg_match('/^[0-9]+$/', $graph['unit_exponent_value'])) {
+	if (preg_match('/^-?[0-9]+$/', $graph['unit_exponent_value'])) {
 		$unit_exponent_value = '--units-exponent=' . cacti_escapeshellarg($graph['unit_exponent_value']) . RRD_NL;
 	}
 
@@ -2374,7 +2374,7 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 
 			break;
 		case 'unit_exponent_value':
-			if (preg_match('/^[0-9]+$/', $value)) {
+			if (preg_match('/^-?[0-9]+$/', $value)) {
 				$graph_opts .= '--units-exponent=' . $value . RRD_NL;
 			}
 

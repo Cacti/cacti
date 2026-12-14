@@ -87,7 +87,7 @@ foreach (array('rrdtool_y_grid_is_valid', 'rrd_function_process_graph_options') 
 	cacti_fixture_source_function($source, $function, __NAMESPACE__);
 }
 
-$verdict = array();
+$verdict = array('y_grid' => array(), 'units_exponent' => array());
 
 foreach (array('0', '10:1', '', 'none', '10:0') as $unit_value) {
 	$graph = array(
@@ -108,7 +108,29 @@ foreach (array('0', '10:1', '', 'none', '10:0') as $unit_value) {
 	$graph_data_array = array();
 	$options          = rrd_function_process_graph_options(-86400, 0, $graph, $graph_data_array);
 
-	$verdict[$unit_value] = substr_count($options, '--y-grid=');
+	$verdict['y_grid'][$unit_value] = substr_count($options, '--y-grid=');
+}
+
+foreach (array('3', '-6', '', 'k') as $exponent) {
+	$graph = array(
+		'auto_scale'          => '',
+		'auto_scale_opts'     => 2,
+		'auto_scale_log'      => '',
+		'scale_log_units'     => '',
+		'auto_scale_rigid'    => '',
+		'upper_limit'         => '',
+		'lower_limit'         => '',
+		'unit_value'          => '',
+		'unit_exponent_value' => $exponent,
+		'height'              => 100,
+		'width'               => 400,
+		'image_format_id'     => 1
+	);
+
+	$graph_data_array = array();
+	$options          = rrd_function_process_graph_options(-86400, 0, $graph, $graph_data_array);
+
+	$verdict['units_exponent'][$exponent] = substr_count($options, '--units-exponent=');
 }
 
 print json_encode($verdict) . "\n";
