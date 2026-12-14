@@ -112,7 +112,7 @@ function automation_tree_rules_form_save() {
 		/* ==================================================== */
 
 		$save['id']                 = get_request_var('id');
-		$save['name']               = form_input_validate(get_nfilter_request_var('name'), 'name', '', true, 3);
+		$save['name']               = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 		$save['tree_id']            = form_input_validate(get_nfilter_request_var('tree_id'), 'tree_id', '^[0-9]+$', false, 3);
 		$save['tree_item_id']       = isset_request_var('tree_item_id') ? form_input_validate(get_nfilter_request_var('tree_item_id'), 'tree_item_id', '^[0-9]+$', false, 3) : 0;
 		$save['leaf_type']          = (isset_request_var('leaf_type')) ? form_input_validate(get_nfilter_request_var('leaf_type'), 'leaf_type', '^[0-9]+$', false, 3) : 0;
