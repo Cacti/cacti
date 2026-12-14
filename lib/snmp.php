@@ -1850,6 +1850,11 @@ function snmp_format_target($hostname, $port) {
 		$hostname = str_replace('%', '', $hostname);
 	}
 
+	/* an explicit transport is kept as configured */
+	if (preg_match('/^(udp6?|tcp6?|unix):/i', $hostname)) {
+		return cacti_escapeshellarg(snmp_format_target_arg($hostname, $port));
+	}
+
 	if (strpos($hostname, ':') !== false) {
 		/* IPv6: force udp6: transport and bracket-encapsulate */
 		$clean = str_replace(array('[', ']'), '', $hostname);
@@ -1870,6 +1875,17 @@ function snmp_format_target($hostname, $port) {
  * @return string The resulting string.
  */
 function snmp_format_target_arg($hostname, $port) {
+	if (preg_match('/^(udp6?|tcp6?|unix):(.+)$/i', $hostname, $matches)) {
+		/* a socket path has no port, and a port in the hostname is kept */
+		if (strtolower($matches[1]) == 'unix' || preg_match('/^(\[.+\]|[^:]+):[0-9]+$/', $matches[2])) {
+			return $hostname;
+		}
+
+		$clean = trim($matches[2], '[]');
+
+		return $matches[1] . ':' . (strpos($clean, ':') !== false ? '[' . $clean . ']' : $clean) . ':' . $port;
+	}
+
 	if (strpos($hostname, ':') !== false) {
 		$clean = str_replace(array('[', ']'), '', $hostname);
 
