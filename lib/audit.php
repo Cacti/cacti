@@ -849,7 +849,7 @@ function audit_external_log_format(array $data, string $format = 'json'): string
 
 		foreach ($data as $name => $value) {
 			if (is_array($value) || is_object($value)) {
-				$value = audit_json_encode($value);
+				$value = audit_json_encode_complete($value);
 			} elseif ($value === null) {
 				$value = '';
 			} elseif (is_bool($value)) {
@@ -877,7 +877,8 @@ function audit_external_log_format(array $data, string $format = 'json'): string
 		}
 	}
 
-	return audit_json_encode($data, JSON_UNESCAPED_SLASHES) . "\n";
+	// The stored payloads were bounded when written, so they go out whole
+	return audit_json_encode_complete($data, JSON_UNESCAPED_SLASHES) . "\n";
 }
 
 /**

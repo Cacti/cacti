@@ -556,8 +556,9 @@ function audit_syslog_cef_event_field(mixed $value): string {
 		}
 	}
 
+	// A stored payload was bounded when written, so only the redaction applies
 	if (is_array($value)) {
-		return audit_json_encode(
+		return audit_json_encode_complete(
 			audit_redact_sensitive_data($value),
 			JSON_UNESCAPED_SLASHES
 		);

@@ -654,3 +654,17 @@ it('hashes the complete details, so a change past the logging bound is still det
 		// The plugin's bounded form cannot tell them apart, and is kept only to verify its events
 		->and(audit_event_integrity_hash($changed, true))->toBe(audit_event_integrity_hash($event, true));
 });
+
+it('writes a stored payload whole to the external log, without spending the logging bounds again', function () {
+	$details = [];
+
+	for ($i = 0; $i < 990; $i++) {
+		$details['field' . $i] = $i;
+	}
+
+	// The event's own fields count against the same 1,000-field budget
+	$record = json_decode(audit_external_log_format(audit_external_event_data(['event_uuid' => 'u', 'details' => json_encode($details)])), true);
+
+	expect($record['details'])->toHaveCount(990)
+		->and($record)->not->toHaveKey('audit_truncated');
+});
