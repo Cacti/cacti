@@ -720,7 +720,7 @@ function displayTreeNodes($tree_id, $nodeType = '', $parentNode = 0, $quietMode 
 	$parentID = 0;
 
 	$nodes = db_fetch_assoc_prepared('SELECT id, local_graph_id, title,
-		host_id, host_grouping_type, sort_children_type
+		host_id, site_id, host_grouping_type, sort_children_type
 		FROM graph_tree_items
 		WHERE graph_tree_id = ?
 		AND parent = ?
@@ -728,6 +728,18 @@ function displayTreeNodes($tree_id, $nodeType = '', $parentNode = 0, $quietMode 
 
 	if (cacti_sizeof($nodes)) {
 		foreach ($nodes as $node) {
+			if ($node['site_id'] > 0 && $node['local_graph_id'] == 0 && $node['host_id'] == 0) {
+				if ($nodeType == '' || $nodeType == 'site') {
+					$site_name = db_fetch_cell_prepared('SELECT name FROM sites WHERE id = ?', array($node['site_id']));
+
+					print __('Site') . "\t" . $node['id'] . "\t" . ($parentNode == 0 ? 'N/A' : $parentNode) . "\t" . $site_name . "\t" . PHP_EOL;
+				}
+
+				displayTreeNodes($tree_id, $nodeType, $node['id'], $quietMode);
+
+				continue;
+			}
+
 			/* taken from tree.php, function item_edit() */
 			$current_type = TREE_ITEM_TYPE_HEADER;
 			if ($node['local_graph_id'] > 0) { $current_type = TREE_ITEM_TYPE_GRAPH; }

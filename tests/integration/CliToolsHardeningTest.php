@@ -612,6 +612,41 @@ test('add_tree validates the tree and parent node and reports nodes it did not a
 	expect((int) clihard_cell('SELECT COUNT(*) FROM graph_tree_items WHERE graph_tree_id = ?', array($tree)))->toBe(1);
 });
 
+test('add_tree refuses children under device nodes and lists site nodes', function () {
+	$fixture = clihard_fixture();
+
+	[$status, $output] = clihard_run('cli/add_tree.php', array('--type=tree', '--name=' . CLIHARD_PREFIX . 'leaftree', '--sort-method=manual'));
+	expect(preg_match('/tree-id: \((\d+)\)/', $output, $matches))->toBe(1, $output);
+	$tree = $matches[1];
+
+	[$status, $output] = clihard_run('cli/add_tree.php', array('--type=node', '--node-type=host', '--tree-id=' . $tree, '--host-id=' . $fixture['host']));
+	expect(preg_match('/node-id: \((\d+)\)/', $output, $matches))->toBe(1, $output);
+	$leaf = $matches[1];
+
+	[$status, $output] = clihard_run('cli/add_tree.php', array('--type=node', '--node-type=header', '--tree-id=' . $tree, '--parent-node=' . $leaf, '--name=' . CLIHARD_PREFIX . 'child'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain("parent-node $leaf is a Graph or Device node");
+
+	$site = clihard_insert('sites', array('name' => CLIHARD_PREFIX . 'site'));
+
+	try {
+		[$status, $output] = clihard_run('cli/add_tree.php', array('--type=node', '--node-type=site', '--tree-id=' . $tree, '--site-id=' . $site));
+		expect(preg_match('/node-id: \((\d+)\)/', $output, $matches))->toBe(1, $output);
+		$node = $matches[1];
+
+		[$status, $output] = clihard_run('cli/add_tree.php', array('--list-nodes', '--tree-id=' . $tree));
+		expect($status)->toBe(0, $output)
+			->and($output)->toContain("Site\t$node\tN/A\t" . CLIHARD_PREFIX . 'site');
+	} finally {
+		clihard_exec('DELETE FROM graph_tree_items WHERE site_id = ?', array($site));
+		clihard_exec('DELETE FROM sites WHERE id = ?', array($site));
+	}
+
+	[$status, $output] = clihard_run('cli/add_tree.php', array('--list-nodes', '--tree-id=999999'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain('No such tree-id (999999)');
+});
+
 test('add_perms reports the right ids, requires a user and lists with exit status 0', function () {
 	clihard_fixture();
 
