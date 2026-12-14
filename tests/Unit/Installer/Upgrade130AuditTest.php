@@ -148,9 +148,18 @@ test('an event another collector wrote in its own zone keeps the time its hash v
 	expect(upgrade_audit_probe('event_time_zones')['repairs'])->toBe(['2' => '2026-01-01 10:00:00']);
 });
 
+test('event times staged before the conversion are restored after it, and kept until that works', function () {
+	$verdict = upgrade_audit_probe('time_repairs');
+
+	expect($verdict['staged'])->toBe(['2' => '2026-01-01 10:00:00'])
+		->and($verdict['kept'])->toBe(['audit_log', 'audit_log_time_repair'])
+		->and($verdict['times'])->toBe(['2026-01-01 08:00:00', '2026-01-01 10:00:00'])
+		->and($verdict['tables'])->toBe(['audit_log']);
+});
+
 test('the Audit event time is converted in the zone the plugin wrote it in', function () {
 	$source = file_get_contents(dirname(__DIR__, 3) . '/install/upgrades/1_3_0.php');
-	$start  = strpos($source, 'function upgrade_audit_event_time_1_3_0(');
+	$start  = strpos($source, 'function upgrade_audit_convert_event_time_1_3_0(');
 	$body   = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
 	// lib/database.php sets every connection of a collector to its poller's time zone

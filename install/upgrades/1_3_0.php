@@ -1805,10 +1805,20 @@ function upgrade_audit_event_time_1_3_0() : void {
 		AND TABLE_NAME = 'audit_log'
 		AND COLUMN_NAME = 'event_time'");
 
-	if (strcasecmp((string) $type, 'timestamp') != 0) {
-		return;
+	if (strcasecmp((string) $type, 'timestamp') == 0) {
+		upgrade_audit_convert_event_time_1_3_0();
 	}
 
+	// Repairs staged by an attempt that stopped after the conversion are finished here
+	upgrade_audit_apply_time_repairs_1_3_0();
+}
+
+/**
+ * Convert the plugin's TIMESTAMP event_time to DATETIME, first staging in
+ * audit_log_time_repair the times of events another collector wrote, so
+ * they survive an attempt that stops once the column is converted.
+ */
+function upgrade_audit_convert_event_time_1_3_0() : void {
 	$zone = db_fetch_cell('SELECT @@session.time_zone');
 
 	// Every connection of this collector wrote in its poller's time zone, when
@@ -1837,16 +1847,98 @@ function upgrade_audit_event_time_1_3_0() : void {
 
 	$repairs = $zoned === DB_STATUS_SUCCESS ? upgrade_audit_event_time_repairs_1_3_0() : null;
 
-	if ($repairs !== null && db_install_execute('ALTER TABLE audit_log MODIFY event_time datetime(6) default NULL') === DB_STATUS_SUCCESS) {
-		foreach ($repairs as $id => $event_time) {
-			db_install_execute('UPDATE audit_log
-				SET event_time = ?
-				WHERE id = ?',
-				[$event_time, $id], false);
-		}
+	if ($repairs !== null && upgrade_audit_stage_time_repairs_1_3_0($repairs)) {
+		db_install_execute('ALTER TABLE audit_log MODIFY event_time datetime(6) default NULL');
 	}
 
 	db_install_execute('SET SESSION time_zone = ?', [$zone]);
+}
+
+/**
+ * Keep the event times to restore after the conversion in a table of their
+ * own, which outlives an attempt that stops part way.
+ *
+ * @param array<int,string> $repairs The event time to keep, by event id.
+ *
+ * @return bool Whether every repair was stored.
+ */
+function upgrade_audit_stage_time_repairs_1_3_0(array $repairs) : bool {
+	if (!cacti_sizeof($repairs)) {
+		return true;
+	}
+
+	$created = db_install_execute('CREATE TABLE IF NOT EXISTS `audit_log_time_repair` (
+		`id` bigint(20) unsigned NOT NULL,
+		`event_time` varchar(32) NOT NULL,
+		PRIMARY KEY (`id`)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT=\'Audit Log event times to restore after the 1.3.0 conversion\'');
+
+	if ($created !== DB_STATUS_SUCCESS) {
+		return false;
+	}
+
+	foreach (array_chunk($repairs, 500, true) as $chunk) {
+		$params = [];
+
+		foreach ($chunk as $id => $event_time) {
+			$params[] = $id;
+			$params[] = $event_time;
+		}
+
+		$stored = db_install_execute('REPLACE INTO audit_log_time_repair
+			(id, event_time)
+			VALUES ' . implode(', ', array_fill(0, cacti_sizeof($chunk), '(?, ?)')),
+			$params, false);
+
+		if ($stored !== DB_STATUS_SUCCESS) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Restore the event times staged before the conversion, once the column
+ * holds DATETIME values, and drop the staging table only when that worked.
+ */
+function upgrade_audit_apply_time_repairs_1_3_0() : void {
+	if (!db_table_exists('audit_log_time_repair', false)) {
+		return;
+	}
+
+	$type = db_fetch_cell("SELECT DATA_TYPE
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = SCHEMA()
+		AND TABLE_NAME = 'audit_log'
+		AND COLUMN_NAME = 'event_time'");
+
+	// Restoring a time into the TIMESTAMP column would move it again
+	if (strcasecmp((string) $type, 'timestamp') == 0) {
+		return;
+	}
+
+	upgrade_audit_restore_time_repairs_1_3_0();
+}
+
+/**
+ * Write the staged event times back and drop the staging table.
+ */
+function upgrade_audit_restore_time_repairs_1_3_0() : void {
+	$restored = db_install_execute('UPDATE audit_log
+		SET event_time = (
+			SELECT repair.event_time
+			FROM audit_log_time_repair AS repair
+			WHERE repair.id = audit_log.id
+		)
+		WHERE id IN (
+			SELECT id
+			FROM audit_log_time_repair
+		)');
+
+	if ($restored === DB_STATUS_SUCCESS) {
+		db_install_drop_table('audit_log_time_repair');
+	}
 }
 
 /**
@@ -1891,7 +1983,8 @@ function upgrade_audit_event_time_repairs_1_3_0() : ?array {
 	$last_id   = 0;
 
 	do {
-		$events = db_fetch_assoc_prepared('SELECT id, event_uuid, correlation_id, event_type, user_id,
+		// A batch that could not be read would leave its events unplaced
+		$batch = db_install_fetch_assoc('SELECT id, event_uuid, correlation_id, event_type, user_id,
 				action, event_time, operation_outcome, target_type, target_id, details,
 				integrity_hash, UNIX_TIMESTAMP(event_time) AS epoch
 			FROM audit_log
@@ -1899,9 +1992,15 @@ function upgrade_audit_event_time_repairs_1_3_0() : ?array {
 			AND integrity_hash IS NOT NULL
 			ORDER BY id
 			LIMIT 1000',
-			[$last_id]);
+			[$last_id], false);
 
-		$events = is_array($events) ? $events : [];
+		if ($batch['status'] !== DB_STATUS_SUCCESS || !is_array($batch['data'])) {
+			cacti_log('ERROR: Unable to read the Audit Log events.  audit_log.event_time was left for the next upgrade attempt.', false, 'INSTALL');
+
+			return null;
+		}
+
+		$events = $batch['data'];
 
 		foreach ($events as $event) {
 			$last_id = (int) $event['id'];

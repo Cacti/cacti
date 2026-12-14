@@ -28,7 +28,7 @@
  * db_table_exists() from caching a table a scenario renames; IN_CACTI_INSTALL
  * cannot be undefined, so it is defined in this process and not in the suite.
  *
- * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|event_time_zones|drop_error|settings_error|realms_error|settings|realms
+ * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|event_time_zones|time_repairs|drop_error|settings_error|realms_error|settings|realms
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -89,6 +89,10 @@ class Upgrade130AuditPDO extends FakeMySQLPDO {
 			}
 
 			return 'ALTER TABLE `' . $matches[1] . '` RENAME TO `' . $matches[2] . '`';
+		}
+
+		if (str_starts_with(trim($sql), 'CREATE TABLE IF NOT EXISTS `audit_log_time_repair`')) {
+			return 'CREATE TABLE IF NOT EXISTS audit_log_time_repair (id INTEGER PRIMARY KEY, event_time TEXT NOT NULL)';
 		}
 
 		if (preg_match('/^SET FOREIGN_KEY_CHECKS = (\d)$/', trim($sql), $matches)) {
@@ -329,6 +333,26 @@ switch ($scenario) {
 		}
 
 		$verdict['repairs'] = upgrade_audit_event_time_repairs_1_3_0();
+
+		break;
+	case 'time_repairs':
+		$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, event_time TEXT)');
+		$conn->exec("INSERT INTO audit_log VALUES (1, '2026-01-01 08:00:00'), (2, '2026-01-01 08:00:00')");
+
+		upgrade_audit_stage_time_repairs_1_3_0([2 => '2026-01-01 10:00:00']);
+
+		$verdict['staged'] = $conn->query('SELECT id, event_time FROM audit_log_time_repair')->fetchAll(PDO::FETCH_KEY_PAIR);
+
+		// A restore that fails keeps the staged times for the next attempt
+		Upgrade130AuditPDO::$query_error = 'SET event_time = (';
+		upgrade_audit_restore_time_repairs_1_3_0();
+		$verdict['kept'] = audit_probe_tables($conn);
+
+		Upgrade130AuditPDO::$query_error = '';
+		upgrade_audit_restore_time_repairs_1_3_0();
+
+		$verdict['times']  = $conn->query('SELECT event_time FROM audit_log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+		$verdict['tables'] = audit_probe_tables($conn);
 
 		break;
 	case 'realms_error':
