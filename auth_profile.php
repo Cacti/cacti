@@ -650,6 +650,8 @@ function settings_javascript() {
 				done(name);
 			}
 		}).fail(function() {
+			/* the value was not stored, so the same value may be sent again */
+			$(element).data('savedValue', null);
 			$(element).addClass('txtErrorTextBox');
 		});
 	}

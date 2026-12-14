@@ -135,3 +135,12 @@ test('a refused value marks the field until a value is stored', () => {
 
 	assert.ok(!fixed.field.classes.has('txtErrorTextBox'));
 });
+
+test('a value whose save failed is sent again on the next change', () => {
+	const form = profileField('200', true);
+
+	form.save(form.field);
+	form.save(form.field);
+
+	assert.deepEqual(form.posts.map((post) => post.value), ['200', '200']);
+});
