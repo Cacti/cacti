@@ -25,7 +25,10 @@ test('graph zoom treats an empty graph_start or graph_end as not given', functio
 test('the remove actions without a handler function are gone', function () use ($root) {
 	expect(file_get_contents($root . '/data_sources.php'))->not->toContain("case 'ds_remove':")
 		->and(file_get_contents($root . '/data_templates.php'))->not->toContain("case 'template_remove':")
-		->and(file_get_contents($root . '/color_templates_items.php'))->not->toContain("case 'item':");
+		->and(file_get_contents($root . '/color_templates_items.php'))->not->toContain("case 'item':")
+		->and(file_get_contents($root . '/graph_templates_items.php'))->not->toContain("case 'item':")
+		->and(file_get_contents($root . '/graph_templates.php'))->not->toContain("case 'input_edit':")
+		->and(file_get_contents($root . '/graph_templates.php'))->not->toContain("case 'input_remove':");
 });
 
 test('the rule edit pages validate the name they echo back', function ($file, $function) use ($root) {
@@ -115,4 +118,11 @@ test('the save and lookup handlers keep array values away from trim(), LIKE and 
 		->and(file_get_contents($root . '/pollers.php'))->toContain("array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')")
 		->and($groups)->toContain("WHERE name = ? AND id != ?', array(\$save['name'], get_nfilter_request_var('id'))")
 		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->toBeLessThan(strpos($colors, "\$save1['color_template_id'] = get_nfilter_request_var('color_template_id');"));
+});
+test('the package details refuse a package that is not in the manifest', function () use ($root) {
+	$source = file_get_contents($root . '/package_import.php');
+
+	expect($source)->toContain("\$manifest = (is_array(\$repo) && isset(\$repo['manifest']) && is_array(\$repo['manifest'])) ? \$repo['manifest'] : array();")
+		->and($source)->toContain("cacti_sizeof(array_diff(explode(',', \$package_ids), array_keys(\$manifest)))")
+		->and($source)->not->toContain("\$manifest = \$repo['manifest'];");
 });

@@ -53,20 +53,6 @@ switch (get_request_var('action')) {
 		form_actions();
 
 		break;
-	case 'input_remove':
-		get_filter_request_var('graph_template_id');
-
-		input_remove();
-
-		header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_request_var('graph_template_id'));
-		break;
-	case 'input_edit':
-		top_header();
-
-		input_edit();
-
-		bottom_footer();
-		break;
 	case 'template_edit':
 		top_header();
 
