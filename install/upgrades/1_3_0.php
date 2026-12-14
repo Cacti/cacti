@@ -2148,11 +2148,27 @@ function upgrade_audit_convert_event_time_1_3_0(?int $poller_id = null) : void {
 		$writer = (string) $lookup['data'];
 	}
 
+	// Audit 1.2 wrote PHP's local time.  A Full Sync runs on the main server,
+	// whose PHP zone says nothing of the collector's, so a collector's Audit 1.2
+	// events are read in the collector's own zone, and left for a later attempt
+	// while that zone is not one PHP knows.
+	$local = null;
+
+	if ($poller_id !== null) {
+		$local = upgrade_audit_php_zone_1_3_0($writer);
+
+		if ($local === null && upgrade_audit_legacy_events_1_3_0()) {
+			cacti_log(sprintf('ERROR: The time zone of Data Collector %d is not set, so its Audit 1.2 events could not be converted to UTC.  Set it under Data Collectors, then run a Full Sync.', $poller_id), false, 'INSTALL');
+
+			return;
+		}
+	}
+
 	$zoned = $writer !== ''
 		? db_install_execute('SET SESSION time_zone = ?', [$writer])
 		: db_install_execute('SET SESSION time_zone = @@global.time_zone');
 
-	if ($zoned === DB_STATUS_SUCCESS && upgrade_audit_event_time_repairs_1_3_0()) {
+	if ($zoned === DB_STATUS_SUCCESS && upgrade_audit_event_time_repairs_1_3_0($local)) {
 		db_install_execute('ALTER TABLE audit_log MODIFY event_time datetime(6) default NULL');
 	}
 
@@ -2251,12 +2267,14 @@ function upgrade_audit_restore_time_repairs_1_3_0() : void {
  * counted in the log.
  *
  * Audit 1.2 recorded no event uuid and wrote PHP's local time rather than
- * UTC, so its events are moved from this PHP's time zone to UTC.
+ * UTC, so its events are moved from that PHP's time zone to UTC.
+ *
+ * @param DateTimeZone|null $local The zone Audit 1.2 wrote in, this PHP's when null.
  *
  * @return bool False when the zones or events could not be read, or a repair
  *              could not be staged, so the conversion waits.
  */
-function upgrade_audit_event_time_repairs_1_3_0() : bool {
+function upgrade_audit_event_time_repairs_1_3_0(?DateTimeZone $local = null) : bool {
 	require_once(CACTI_PATH_LIBRARY . '/audit.php');
 
 	$zones = [];
@@ -2342,7 +2360,7 @@ function upgrade_audit_event_time_repairs_1_3_0() : bool {
 		cacti_log(sprintf('NOTE: %d Audit Log events verify in no collector time zone and were converted in the default zone.', $unplaced), false, 'INSTALL');
 	}
 
-	return upgrade_audit_stage_local_time_repairs_1_3_0();
+	return upgrade_audit_stage_local_time_repairs_1_3_0($local);
 }
 
 /**
@@ -2362,14 +2380,48 @@ function upgrade_audit_hash_verifies_1_3_0(array $event, string $event_time) : b
 }
 
 /**
+ * The PHP time zone of a collector's recorded zone, which MySQL and PHP both
+ * know when it is a named zone or an offset.
+ *
+ * @param string $zone The collector's poller.timezone.
+ *
+ * @return DateTimeZone|null Null when PHP does not know it, as for '' or SYSTEM.
+ */
+function upgrade_audit_php_zone_1_3_0(string $zone) : ?DateTimeZone {
+	try {
+		return $zone === '' ? null : new DateTimeZone($zone);
+	} catch (Exception) {
+		return null;
+	}
+}
+
+/**
+ * Whether audit_log holds an event Audit 1.2 recorded, which carries no
+ * event uuid.  A lookup that failed counts as one, so nothing is converted on
+ * a guess.
+ *
+ * @return bool
+ */
+function upgrade_audit_legacy_events_1_3_0() : bool {
+	$lookup = db_install_fetch_cell('SELECT COUNT(*)
+		FROM audit_log
+		WHERE event_uuid IS NULL
+		AND event_time IS NOT NULL', [], false);
+
+	return $lookup['status'] !== DB_STATUS_SUCCESS || (int) $lookup['data'] > 0;
+}
+
+/**
  * Stage UTC times for the events Audit 1.2 recorded in PHP's local time.
  * They carry no event uuid, and the column reads them back in the zone they
- * were written in, so their text is this PHP's local time.
+ * were written in, so their text is the local time of the PHP that wrote them.
+ *
+ * @param DateTimeZone|null $local The zone that PHP ran in, this PHP's when null.
  *
  * @return bool False when the events could not be read or staged.
  */
-function upgrade_audit_stage_local_time_repairs_1_3_0() : bool {
-	$local = new DateTimeZone(date_default_timezone_get());
+function upgrade_audit_stage_local_time_repairs_1_3_0(?DateTimeZone $local = null) : bool {
+	$local ??= new DateTimeZone(date_default_timezone_get());
 	$utc   = new DateTimeZone('UTC');
 
 	$last_id = 0;
