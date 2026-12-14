@@ -25,6 +25,7 @@
 use Cacti\Plugin\PluginFetcher;
 use Cacti\Plugin\PluginInstaller;
 use Cacti\Plugin\PluginResult;
+use Cacti\Plugin\PluginUpgradePlan;
 
 require_once __DIR__ . '/Plugin/PluginInstaller.php';
 require_once __DIR__ . '/Plugin/PluginFetcher.php';
@@ -1031,6 +1032,10 @@ function api_plugin_check_config(string $plugin) : ?bool {
 }
 
 function api_plugin_enable(string $plugin) : void {
+	if (plugin_awaiting_upgrade($plugin)) {
+		return;
+	}
+
 	$ready = api_plugin_check_config($plugin);
 
 	if ($ready) {
@@ -1192,6 +1197,10 @@ function api_plugin_request_is_disabled(int $realm_id = 0, ?string $script_filen
 }
 
 function api_plugin_disable(string $plugin) : void {
+	if (plugin_awaiting_upgrade($plugin)) {
+		return;
+	}
+
 	api_plugin_disable_hooks($plugin);
 
 	db_execute_prepared('UPDATE plugin_config
@@ -1721,6 +1730,15 @@ function api_plugin_get_available_file_contents(string $plugin, string $tag, str
 }
 
 function api_plugin_archive_remove(string $plugin, string $id) : void {
+	$pending = PluginUpgradePlan::load($plugin);
+
+	// The archive a pending upgrade would roll back to must stay.
+	if ($pending !== null && $pending->archiveId === (int) $id) {
+		raise_message('plugin_archive_pending', __('The Archive for Plugin \'%s\' is needed to roll back its pending Upgrade and was not removed.', $plugin), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	db_execute_prepared('DELETE FROM plugin_archive
 		WHERE plugin = ? AND id = ?',
 		[$plugin, $id]);
@@ -1841,6 +1859,29 @@ function plugin_release_matches_version(string $tag, string $version) : bool {
 	}
 
 	return $tag === $version || cacti_version_compare($tag, $version, '=');
+}
+
+/**
+ * Refuses a status change while a plugin is Awaiting Upgrade.
+ *
+ * Enabling would run the new code against the old database without its
+ * upgrade, and disabling would drop the point the upgrade rolls back to.
+ *
+ * @param string $plugin The plugin directory name.
+ *
+ * @return bool True when the plugin is awaiting upgrade and the change was refused.
+ */
+function plugin_awaiting_upgrade(string $plugin) : bool {
+	$status = db_fetch_cell_prepared('SELECT status FROM plugin_config WHERE directory = ?', [$plugin]);
+
+	if ((int) $status !== 3) {
+		return false;
+	}
+
+	raise_message('plugin_awaiting_upgrade', __('Plugin \'%s\' is Awaiting Upgrade. Run its Upgrade before enabling or disabling it.', $plugin), MESSAGE_LEVEL_ERROR);
+	cacti_log(sprintf('WARNING: Plugin %s status change refused while it is Awaiting Upgrade', $plugin), false, 'PLUGIN');
+
+	return true;
 }
 
 /**

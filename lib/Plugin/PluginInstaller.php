@@ -58,6 +58,12 @@ final class PluginInstaller {
 	/** Marks a failure the plugin reported before changing anything. */
 	private const REFUSED = 1;
 
+	/** Marks a swap that left no plugin directory in place. */
+	private const DIRECTORY_MISSING = 2;
+
+	/** Marks an exact restore whose final tree failed verification. */
+	private const UNVERIFIED = 3;
+
 	private \Closure $lockFactory;
 	private LoggerInterface $logger;
 	private \Closure $rename;
@@ -248,7 +254,19 @@ final class PluginInstaller {
 		$hash = hash('sha256', $archive);
 
 		return $this->locked('deploy', $plugin, $source, function () use ($plugin, $archive, $repositoryLayout, $expectedChecksum, $releaseTag, $allowDowngrade, $lastUpdated) : PluginResult {
-			$result = $this->place($plugin, $archive, $repositoryLayout, $expectedChecksum, $releaseTag, $allowDowngrade);
+			/** @var \ArrayObject<string, int|null> $held */
+			$held = new \ArrayObject(['status' => null]);
+
+			try {
+				$result = $this->place($plugin, $archive, $repositoryLayout, $expectedChecksum, $releaseTag, $allowDowngrade, true, fn (string $to) => $held['status'] = $this->holdForUpgrade($plugin, $to));
+			} catch (\Throwable $e) {
+				// The files were not replaced; give the plugin back its status.
+				if ($held['status'] !== null) {
+					$this->restoreStatus($plugin, (int) $held['status']);
+				}
+
+				throw $e;
+			}
 
 			if ($lastUpdated !== null) {
 				db_execute_prepared('UPDATE plugin_config
@@ -258,7 +276,7 @@ final class PluginInstaller {
 			}
 
 			try {
-				return $this->awaitUpgrade($plugin, $result);
+				return $this->awaitUpgrade($plugin, $result, $held['status'] === null ? null : (int) $held['status']);
 			} catch (\Throwable $e) {
 				// The files are already in place; say so rather than report a failure.
 				$this->logger->error(sprintf('Plugin %s upgrade could not be scheduled: %s', $plugin, $e::class));
@@ -365,10 +383,11 @@ final class PluginInstaller {
 	 *
 	 * @param string       $plugin The plugin directory name.
 	 * @param PluginResult $result The outcome of placing the files.
+	 * @param int|null     $held   The status the plugin had before holdForUpgrade() switched it off.
 	 *
 	 * @return PluginResult The outcome, telling the administrator to upgrade when needed.
 	 */
-	private function awaitUpgrade(string $plugin, PluginResult $result) : PluginResult {
+	private function awaitUpgrade(string $plugin, PluginResult $result, ?int $held = null) : PluginResult {
 		$row = db_fetch_row_prepared('SELECT version, status FROM plugin_config WHERE directory = ?', [$plugin]);
 
 		if (!$result->ok || !is_array($row) || !isset($row['version'])) {
@@ -388,16 +407,18 @@ final class PluginInstaller {
 			return $result;
 		}
 
+		// Status 3 without a plan has nothing to return to; treat it as installed.
+		$current = $held ?? (int) $row['status'];
+
 		(new PluginUpgradePlan(
 			$plugin,
 			$pending->fromVersion ?? (string) $row['version'],
 			$result->toVersion,
 			$pending->archiveId ?? $result->archiveId,
-			$pending->priorStatus ?? (int) $row['status']
+			$pending->priorStatus ?? ($current === 3 ? 4 : $current)
 		))->save();
 
-		db_execute_prepared('UPDATE plugin_config SET status = 3 WHERE directory = ?', [$plugin]);
-		api_plugin_disable_hooks_all($plugin);
+		$this->holdForUpgrade($plugin, $result->toVersion);
 
 		return new PluginResult(true, $result->message . ' ' . __('Run Upgrade to finish moving Plugin \'%s\' to version %s.', $plugin, $result->toVersion), $result->fromVersion, $result->toVersion, $result->archiveId);
 	}
@@ -430,7 +451,13 @@ final class PluginInstaller {
 		$function = 'plugin_' . $plugin . '_upgrade';
 
 		if (function_exists($function)) {
-			if ((new \ReflectionFunction($function))->getNumberOfRequiredParameters() >= 2) {
+			$required = (new \ReflectionFunction($function))->getNumberOfRequiredParameters();
+
+			if ($required !== 0 && $required !== 2) {
+				throw new PluginException(__('The plugin upgrade step must take no arguments or the old and new versions.'), self::REFUSED);
+			}
+
+			if ($required === 2) {
 				// false is the contract's way to refuse before changing anything.
 				if ($function($plan->fromVersion, $plan->toVersion) === false) {
 					throw new PluginException(__('The plugin upgrade step reported a failure.'), self::REFUSED);
@@ -476,6 +503,7 @@ final class PluginInstaller {
 	private function rollBack(PluginUpgradePlan $plan, PluginUpgradeReport $report, bool $partial, \Throwable $error, bool &$kept) : string {
 		$plugin = $plan->plugin;
 		$files  = false;
+		$stuck  = null;
 
 		if ($plan->archiveId > 0) {
 			$row = db_fetch_row_prepared('SELECT archive, dir_md5sum FROM plugin_archive WHERE plugin = ? AND id = ?', [$plugin, $plan->archiveId]);
@@ -483,6 +511,8 @@ final class PluginInstaller {
 			try {
 				$this->place($plugin, (string) base64_decode((string) ($row['archive'] ?? ''), true), false, (string) ($row['dir_md5sum'] ?? ''), null, true, false);
 				$files = true;
+			} catch (PluginException $e) {
+				$stuck = in_array($e->getCode(), [self::DIRECTORY_MISSING, self::UNVERIFIED], true) ? $e : null;
 			} catch (\Throwable) {
 				$files = false;
 			}
@@ -492,10 +522,15 @@ final class PluginInstaller {
 
 		db_execute_prepared('UPDATE plugin_config SET version = ? WHERE directory = ?', [$plan->fromVersion, $plugin]);
 
-		if (!$files) {
-			// The failed version's files are still in place; never enable them.
+		if ($stuck !== null) {
+			// The swap went part way: the directory is missing, or holds the
+			// previous files unverified. Neither may run; an administrator decides.
+			$this->restoreStatus($plugin, 7);
+		} elseif (!$files) {
+			// The failed version's files are still in place. Keep the plugin
+			// Awaiting Upgrade, which cannot be enabled, with the plan for a retry.
 			$kept = true;
-			$this->restoreStatus($plugin, $partial ? 7 : 3);
+			$this->restoreStatus($plugin, 3);
 		} else {
 			$this->restoreStatus($plugin, $partial ? 7 : $plan->priorStatus);
 		}
@@ -507,10 +542,16 @@ final class PluginInstaller {
 		$message = $error instanceof PluginException ? $error->getMessage() . ' ' : '';
 		$failed  = __('Plugin \'%s\' upgrade from %s to %s failed at step \'%s\'.', $plugin, $plan->fromVersion, $plan->toVersion, $report->failedStep());
 
+		if ($stuck !== null) {
+			return $message . $failed . ' ' . $stuck->getMessage() . ' ' . __('The plugin was disabled; check its directory before enabling it.');
+		}
+
 		if (!$files) {
 			$restore = $plan->archiveId > 0 ? __('The previous files could not be restored from archive %d.', $plan->archiveId) : __('There was no archive of the previous files to restore.');
 
-			return $message . $failed . ' ' . $restore . ' ' . __('The plugin was left disabled with the new files in place; fix the cause and run Upgrade again, or restore an archive.');
+			$state   = $partial ? __('Its database may be partially upgraded. ') : '';
+
+			return $message . $failed . ' ' . $restore . ' ' . $state . __('The plugin was left disabled with the new files in place; fix the cause and run Upgrade again, or restore an archive.');
 		}
 
 		if ($partial) {
@@ -518,6 +559,35 @@ final class PluginInstaller {
 		}
 
 		return $message . $failed . ' ' . __('The previous files and status were restored.');
+	}
+
+	/**
+	 * Switches off an installed plugin whose version is about to change.
+	 *
+	 * Called just before the new files go in, so the new code never runs
+	 * with the plugin's hooks on against the old database.
+	 *
+	 * @param string $plugin The plugin directory name.
+	 * @param string $to     The version being placed.
+	 *
+	 * @throws PluginException When the status cannot be written.
+	 *
+	 * @return int|null The status the plugin had, or null when it was left alone.
+	 */
+	private function holdForUpgrade(string $plugin, string $to) : ?int {
+		$row = db_fetch_row_prepared('SELECT version, status FROM plugin_config WHERE directory = ?', [$plugin]);
+
+		if (!is_array($row) || !isset($row['version']) || (string) $row['version'] === $to) {
+			return null;
+		}
+
+		if (db_execute_prepared('UPDATE plugin_config SET status = 3 WHERE directory = ?', [$plugin]) === false) {
+			throw new PluginException(__('Plugin \'%s\' could not be switched off before its files changed.', $plugin));
+		}
+
+		api_plugin_disable_hooks_all($plugin);
+
+		return (int) $row['status'];
 	}
 
 	/**
@@ -579,19 +649,20 @@ final class PluginInstaller {
 	/**
 	 * Stages, checks and swaps in a plugin archive; the caller holds the lock.
 	 *
-	 * @param string      $plugin           The plugin directory name.
-	 * @param string      $archive          The tar or tar.gz bytes.
-	 * @param bool        $repositoryLayout Whether entries sit under one top-level directory.
-	 * @param string|null $expectedChecksum The dir_md5sum the plugin must match, or null to skip that check.
-	 * @param string|null $releaseTag       The release tag the INFO version must match, or null to skip that check.
-	 * @param bool        $allowDowngrade   Whether an older version than the installed one may be placed.
-	 * @param bool        $keepLocal        Whether to keep local files from the current copy; false restores the archive exactly.
+	 * @param string        $plugin           The plugin directory name.
+	 * @param string        $archive          The tar or tar.gz bytes.
+	 * @param bool          $repositoryLayout Whether entries sit under one top-level directory.
+	 * @param string|null   $expectedChecksum The dir_md5sum the plugin must match, or null to skip that check.
+	 * @param string|null   $releaseTag       The release tag the INFO version must match, or null to skip that check.
+	 * @param bool          $allowDowngrade   Whether an older version than the installed one may be placed.
+	 * @param bool          $keepLocal        Whether to keep local files from the current copy; false restores the archive exactly.
+	 * @param \Closure|null $beforeSwap       Called with the new version just before the swap.
 	 *
 	 * @throws PluginException When the archive is refused or cannot be placed.
 	 *
 	 * @return PluginResult The outcome, with the id of the archive taken of the previous files.
 	 */
-	private function place(string $plugin, string $archive, bool $repositoryLayout, ?string $expectedChecksum, ?string $releaseTag, bool $allowDowngrade, bool $keepLocal = true) : PluginResult {
+	private function place(string $plugin, string $archive, bool $repositoryLayout, ?string $expectedChecksum, ?string $releaseTag, bool $allowDowngrade, bool $keepLocal = true, ?\Closure $beforeSwap = null) : PluginResult {
 		$target  = $this->pluginsPath . '/' . $plugin;
 		$from    = $this->readInfo($target)['version'] ?? $this->installedVersion($plugin) ?? '';
 		$staging = '';
@@ -608,7 +679,9 @@ final class PluginInstaller {
 
 			$staging = $this->createStaging($plugin);
 
-			$this->extract($files, $staging);
+			// A repository release's recorded modes are not trusted; Cacti's own
+			// snapshots record the modes the plugin had.
+			$this->extract($files, $staging, !$repositoryLayout);
 
 			$info = $this->verify($plugin, $staging);
 			$to   = (string) ($info['version'] ?? '');
@@ -643,7 +716,7 @@ final class PluginInstaller {
 				$archiveId = $this->archiveCurrent($plugin, __('Automatic archive before replacing version %s', $from !== '' ? $from : __('Unknown')));
 
 				if ($keepLocal) {
-					$this->carryOver($target, $staging);
+					$this->carryOver($target, $staging, $repositoryLayout);
 				}
 			}
 
@@ -656,6 +729,10 @@ final class PluginInstaller {
 				\CactiFilesystem::dumpFile($staging . '/' . self::MANIFEST, implode("\n", $shipped) . "\n");
 			}
 
+			if ($beforeSwap !== null) {
+				$beforeSwap($to);
+			}
+
 			$retired = $this->swap($target, $staging);
 			$staging = '';
 
@@ -663,7 +740,7 @@ final class PluginInstaller {
 			require_once CACTI_PATH_LIBRARY . '/poller.php';
 
 			if (!$keepLocal && $expectedChecksum !== null && md5sum_path($target) !== $expectedChecksum) {
-				throw new PluginException(__('The restored plugin directory does not match its archive.'));
+				throw new PluginException(__('The restored plugin directory does not match its archive.'), self::UNVERIFIED);
 			}
 
 			return new PluginResult(true, __('Plugin \'%s\' files were updated from %s to %s.', $plugin, $from !== '' ? $from : __('none'), $to !== '' ? $to : __('Unknown')), $from, $to, $archiveId);
@@ -970,12 +1047,13 @@ final class PluginInstaller {
 	 *
 	 * @param list<array{path: string, type: string, data: string, mode: int}> $files   The relative entries.
 	 * @param string                                                           $staging The staging directory.
+	 * @param bool                                                             $trusted Whether the archive's recorded modes are applied as they are.
 	 *
 	 * @throws PluginException When an entry escapes the directory or would be written through a link.
 	 */
-	private function extract(array $files, string $staging) : void {
-		// Everything is created private, then given the mode the archive
-		// recorded, so no file is ever more open than it was archived.
+	private function extract(array $files, string $staging, bool $trusted) : void {
+		// Everything is created private, then given its final mode, so no file
+		// is ever more open than that mode.
 		$umask = umask(0077);
 		$modes = [];
 
@@ -989,14 +1067,14 @@ final class PluginInstaller {
 
 				if ($entry['type'] === 'dir') {
 					\CactiFilesystem::mkdir($path, 0700);
-					$modes[$path] = $entry['mode'];
+					$modes[$path] = self::entryMode($entry, $trusted, $umask);
 
 					continue;
 				}
 
 				\CactiFilesystem::mkdir(dirname($path), 0700);
 				\CactiFilesystem::dumpFile($path, $entry['data']);
-				chmod($path, $entry['mode']);
+				chmod($path, self::entryMode($entry, $trusted, $umask));
 			}
 		} finally {
 			umask($umask);
@@ -1009,6 +1087,30 @@ final class PluginInstaller {
 		foreach ($modes as $directory => $mode) {
 			chmod($directory, $mode);
 		}
+	}
+
+	/**
+	 * Returns the mode an extracted entry gets.
+	 *
+	 * A snapshot Cacti took keeps its recorded mode. Anything else gets 0755
+	 * for directories and 0644 for files, as the earlier loader wrote them, limited by
+	 * the process umask, so a downloaded release can never make a plugin file
+	 * group or world writable.
+	 *
+	 * @param array{path: string, type: string, data: string, mode: int} $entry   The archive entry.
+	 * @param bool                                                       $trusted Whether the recorded mode is applied as it is.
+	 * @param int                                                        $umask   The process umask.
+	 *
+	 * @return int The permission bits.
+	 */
+	private static function entryMode(array $entry, bool $trusted, int $umask) : int {
+		if ($trusted) {
+			return $entry['mode'];
+		}
+
+		$mode = $entry['type'] === 'dir' ? 0755 : 0644;
+
+		return $mode & ~$umask;
 	}
 
 	/**
@@ -1187,7 +1289,7 @@ final class PluginInstaller {
 		$copy = $this->createStaging($plugin);
 
 		try {
-			$this->extract(PluginArchive::entries($archive), $copy);
+			$this->extract(PluginArchive::entries($archive), $copy, true);
 
 			return (string) md5sum_path($copy);
 		} finally {
@@ -1246,10 +1348,11 @@ final class PluginInstaller {
 	 * copies takes the current copy's permissions, so a file an administrator
 	 * made private stays private.
 	 *
-	 * @param string $current The live plugin directory.
-	 * @param string $staging The staging directory.
+	 * @param string $current   The live plugin directory.
+	 * @param string $staging   The staging directory.
+	 * @param bool   $liveModes Whether paths in both copies take the live copy's mode, as they do for a release.
 	 */
-	private function carryOver(string $current, string $staging) : void {
+	private function carryOver(string $current, string $staging, bool $liveModes) : void {
 		$modes    = [];
 		$shipped  = self::shippedFiles($current);
 		$iterator = new \RecursiveIteratorIterator(
@@ -1278,14 +1381,16 @@ final class PluginInstaller {
 			// A file the replaced release shipped is not local; the new release
 			// decides whether it exists, but keeps the mode set on the live copy.
 			if (!$file->isDir() && isset($shipped[$relative])) {
-				if (is_file($destination) && !is_link($destination)) {
+				if ($liveModes && is_file($destination) && !is_link($destination)) {
 					chmod($destination, $file->getPerms() & 0777);
 				}
 
 				continue;
 			}
 
-			if (!file_exists($destination)) {
+			$copied = !file_exists($destination);
+
+			if ($copied) {
 				if ($file->isDir()) {
 					\CactiFilesystem::mkdir($destination, 0700);
 				} elseif (!@copy($file->getPathname(), $destination)) {
@@ -1293,7 +1398,14 @@ final class PluginInstaller {
 				}
 			}
 
-			// A file and a directory of the same name keep the staged type.
+			// A snapshot already holds the modes it was taken with; only what is
+			// copied from the live copy, or a release's untrusted modes, take the
+			// live copy's mode. A file and a directory of the same name keep the
+			// staged type.
+			if (!$copied && !$liveModes) {
+				continue;
+			}
+
 			if ($file->isDir() && is_dir($destination)) {
 				$modes[$destination] = $file->getPerms() & 0777;
 			} elseif (!$file->isDir() && is_file($destination)) {
@@ -1357,7 +1469,7 @@ final class PluginInstaller {
 				// Both copies are intact; say where the previous one is.
 				$this->logger->critical(sprintf('Plugin %s could not be put back; its previous files are in %s', basename($target), $retired));
 
-				throw new PluginException(__('The new plugin directory could not be moved into place, and the previous one could not be put back. Its files are in %s; move them to %s by hand.', $retired, $target));
+				throw new PluginException(__('The new plugin directory could not be moved into place, and the previous one could not be put back. Its files are in %s; move them to %s by hand.', $retired, $target), self::DIRECTORY_MISSING);
 			}
 
 			throw new PluginException(__('The new plugin directory could not be moved into place.'));

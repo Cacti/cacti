@@ -272,7 +272,7 @@ test('the upgrade step fails cleanly when setup.php is gone', function () {
 		->and($result->message)->toContain('setup file not found');
 });
 
-test('files that cannot be scheduled for upgrade are still reported as placed', function () {
+test('a plugin that cannot be switched off before its files change is not changed', function () {
 	$this->harness->db->exec('DROP TABLE plugin_hooks');
 
 	$name = $this->name;
@@ -284,8 +284,9 @@ test('files that cannot be scheduled for upgrade are still reported as placed', 
 
 	$result = $this->installer->deploy($name, PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info($name, '2.0'), 'setup.php' => '<?php']), 'test', true);
 
-	expect($result->ok)->toBeTrue()
-		->and($result->message)->toContain('could not be scheduled');
+	// Switching the plugin off happens before the swap, so the files stay.
+	expect($result->ok)->toBeFalse()
+		->and(file_get_contents($dir . '/INFO'))->toContain('version = 1.0');
 });
 
 test('a stored plan survives a round trip and an unreadable one is ignored', function () {
@@ -438,8 +439,9 @@ test('an exact restore whose final tree differs from its archive is reported', f
 	$result = $installer->upgrade($this->name);
 
 	expect($result->ok)->toBeFalse()
-		->and($result->message)->toContain('left disabled')
-		->and(upgrade_fixture_state($this)['status'])->toBe(3);
+		->and($result->message)->toContain('does not match its archive')
+		->and($result->message)->toContain('check its directory')
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 7, 'hooks' => 0]);
 });
 
 test('an exact rollback restores the recorded permissions', function () {
@@ -529,3 +531,129 @@ test('an archive without a release list is restored without one', function () {
 		->and(file_exists($dir . '/' . PluginInstaller::MANIFEST))->toBeFalse()
 		->and(file_get_contents($dir . '/.htaccess'))->toBe('Require all denied');
 });
+
+test('enabling or disabling a plugin awaiting upgrade is refused', function () {
+	upgrade_fixture_load($this, '');
+	$_SESSION[SESS_MESSAGES] = [];
+
+	api_plugin_enable($this->name);
+	api_plugin_disable($this->name);
+
+	expect(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 3, 'hooks' => 0])
+		->and(PluginUpgradePlan::load($this->name))->not->toBeNull()
+		->and($_SESSION[SESS_MESSAGES]['plugin_awaiting_upgrade']['message'])->toContain('Run its Upgrade');
+});
+
+test('the archive a pending upgrade rolls back to cannot be removed', function () {
+	$loaded = upgrade_fixture_load($this, '');
+
+	api_plugin_archive_remove($this->name, (string) $loaded->archiveId);
+
+	expect((int) $this->harness->db->query('SELECT COUNT(*) FROM plugin_archive WHERE id = ' . $loaded->archiveId)->fetchColumn())->toBe(1)
+		->and($_SESSION[SESS_MESSAGES]['plugin_archive_pending']['message'])->toContain('pending Upgrade');
+});
+
+test('an upgrade step with an unsupported signature is refused before it runs', function () {
+	upgrade_fixture_load($this, 'function plugin_NAME_upgrade(string $old_version) : bool { $GLOBALS["upgrade_calls"][] = 1; return true; }');
+
+	$result = $this->installer->upgrade($this->name);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('no arguments or the old and new versions')
+		->and($GLOBALS['upgrade_calls'])->toBe([])
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 1, 'hooks' => 1]);
+});
+
+test('a load whose swap fails gives the plugin back its status', function () {
+	$name = $this->name;
+	$dir  = CACTI_PATH_PLUGINS . '/' . $name;
+	mkdir($dir);
+	file_put_contents($dir . '/INFO', PluginServiceHarness::info($name, '1.0'));
+	file_put_contents($dir . '/setup.php', upgrade_fixture_setup($name, '1.0', ''));
+	$this->harness->db->prepare('INSERT INTO plugin_config (directory, name, author, webpage, version, status) VALUES (?, ?, ?, ?, ?, 1)')->execute([$name, 'Fixture', '', '', '1.0']);
+	$this->harness->db->prepare('INSERT INTO plugin_hooks (name, hook, file, function, status) VALUES (?, ?, ?, ?, 1)')->execute([$name, 'config_arrays', 'setup.php', 'x']);
+
+	$installer = new PluginInstaller(CACTI_PATH_PLUGINS, fn (string $plugin) => $this->harness->lock($plugin), $this->harness->logger, static fn () : bool => false);
+	$result    = $installer->deploy($name, PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info($name, '2.0'), 'setup.php' => upgrade_fixture_setup($name, '2.0', '')]), 'test', true);
+
+	expect($result->ok)->toBeFalse()
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 1, 'hooks' => 1])
+		->and(PluginUpgradePlan::load($name))->toBeNull();
+});
+
+test('a partial failure whose files cannot be restored stays awaiting upgrade', function () {
+	$loaded = upgrade_fixture_load($this, 'function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { throw new RuntimeException("half way"); }');
+	$this->harness->db->prepare('UPDATE plugin_archive SET archive = ? WHERE id = ?')->execute([base64_encode('not an archive'), $loaded->archiveId]);
+
+	$result = $this->installer->upgrade($this->name);
+
+	expect($result->message)->toContain('partially upgraded')
+		->and($result->message)->toContain('left disabled')
+		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 3, 'hooks' => 0])
+		->and(PluginUpgradePlan::load($this->name))->not->toBeNull();
+});
+
+test('a rollback that leaves the plugin directory missing disables the plugin and says where the files are', function () {
+	upgrade_fixture_load($this, 'function plugin_NAME_upgrade(string $old_version, string $new_version) : bool { return false; }');
+
+	$calls     = 0;
+	$rename    = static function (string $from, string $to) use (&$calls) : bool {
+		return ++$calls === 1 && rename($from, $to);
+	};
+	$installer = new PluginInstaller(CACTI_PATH_PLUGINS, fn (string $plugin) => $this->harness->lock($plugin), $this->harness->logger, $rename, Cacti\Plugin\PluginArchive::MAX_SOURCE_BYTES, Cacti\Plugin\PluginArchive::MAX_ARCHIVE_BYTES, fn () : string => $this->schema['value']);
+
+	$result = $installer->upgrade($this->name);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('by hand')
+		->and(upgrade_fixture_state($this)['status'])->toBe(7);
+
+	// Put the retired copy back so the test can clean up.
+	foreach (glob(CACTI_PATH_PLUGINS . '/.staging/' . $this->name . '-*.old') ?: [] as $retired) {
+		rename($retired, CACTI_PATH_PLUGINS . '/' . $this->name);
+	}
+});
+
+test('a release archive cannot make plugin files group or world writable, but a snapshot keeps its modes', function () {
+	$h    = $this->harness;
+	$tar  = gzdecode(PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture'), 'setup.php' => '<?php', 'run.sh' => 'x']));
+	$wide = '';
+
+	// Rewrite every recorded mode as 0777 and fix each header checksum.
+	for ($offset = 0; $offset + 512 <= strlen($tar); $offset += 512) {
+		$header = substr($tar, $offset, 512);
+
+		if (trim($header, "\0") === '' || substr($header, 257, 5) !== 'ustar') {
+			$wide .= $header;
+
+			continue;
+		}
+
+		$header = substr_replace($header, sprintf("%07o\0", 0777), 100, 8);
+		$header = substr_replace($header, '        ', 148, 8);
+		$header = substr_replace($header, sprintf("%06o\0 ", array_sum(array_map(ord(...), str_split($header)))), 148, 8);
+		$size   = (int) octdec(trim(substr($header, 124, 12), "\0 "));
+		$data   = substr($tar, $offset + 512, (int) ceil($size / 512) * 512);
+		$wide .= $header . $data;
+		$offset += strlen($data);
+	}
+
+	$installer = new PluginInstaller($h->plugins, fn (string $plugin) => $h->lock($plugin), $h->logger);
+	$umask     = umask();
+
+	expect($installer->deploy('fixture', (string) gzencode($wide), 'test', true)->ok)->toBeTrue();
+	clearstatcache();
+
+	expect(fileperms($h->plugins . '/fixture/setup.php') & 0777)->toBe(0644 & ~$umask)
+		->and(fileperms($h->plugins . '/fixture/run.sh') & 0777)->toBe(0644 & ~$umask);
+
+	chmod($h->plugins . '/fixture/INFO', 0600);
+	$h->db->prepare('INSERT INTO plugin_config (directory, name, author, webpage, version, status) VALUES (?, ?, ?, ?, ?, 4)')->execute(['fixture', 'Fixture', '', '', '2.0']);
+	$archived = $installer->archive('fixture');
+	chmod($h->plugins . '/fixture/INFO', 0644);
+
+	expect($installer->restore('fixture', (int) substr($archived->toVersion, 8))->ok)->toBeTrue();
+	clearstatcache();
+
+	expect(fileperms($h->plugins . '/fixture/INFO') & 0777)->toBe(0600);
+})->skip(fn () => umask() & 0022 ? false : true, 'needs a umask that removes group and world write');

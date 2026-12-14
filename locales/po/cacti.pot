@@ -26081,6 +26081,10 @@ msgid "Run Upgrade to finish moving Plugin '%s' to version %s."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
+msgid "The plugin upgrade step must take no arguments or the old and new versions."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
 msgid "The plugin upgrade step reported a failure."
 msgstr ""
 
@@ -26090,12 +26094,20 @@ msgid "Plugin '%s' upgrade from %s to %s failed at step '%s'."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
+msgid "The plugin was disabled; check its directory before enabling it."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
 #, php-format
 msgid "The previous files could not be restored from archive %d."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 msgid "There was no archive of the previous files to restore."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "Its database may be partially upgraded. "
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
@@ -26112,11 +26124,26 @@ msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 #, php-format
+msgid "Plugin '%s' could not be switched off before its files changed."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
 msgid "Plugin '%s' %s is older than the installed %s. Confirm the downgrade to continue; database changes made by the newer version are not reverted."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 msgid "The restored plugin directory does not match its archive."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "The Archive for Plugin '%s' is needed to roll back its pending Upgrade and was not removed."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "Plugin '%s' is Awaiting Upgrade. Run its Upgrade before enabling or disabling it."
 msgstr ""
 
 #: plugins.php
