@@ -2854,7 +2854,8 @@ function replicate_out_audit_schema(mixed $rcnn_id, int $remote_poller_id) : boo
 
 	// The installer's progress marks have no place in a synchronization
 	ob_start();
-	$adopted = upgrade_audit_collector_1_3_0($rcnn_id);
+	// The main server runs the sync, so the collector's own time zone is named for it
+	$adopted = upgrade_audit_collector_1_3_0($rcnn_id, $remote_poller_id);
 	ob_end_clean();
 
 	if (!$adopted) {

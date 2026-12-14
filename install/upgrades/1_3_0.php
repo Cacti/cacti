@@ -1674,12 +1674,13 @@ function upgrade_audit_1_3_0() : void {
  * current layout as the main server's are, keeping their rows.  Settings and
  * realms come from the main server, so they are left to it.
  *
- * @param mixed $connection The collector's own database connection.
+ * @param mixed    $connection The collector's own database connection.
+ * @param int|null $poller_id  The collector, when this process is not it.
  *
  * @return bool False when a rename or a schema step failed, or the event time
  *              was not converted, leaving the tables for the next attempt.
  */
-function upgrade_audit_collector_1_3_0(mixed $connection) : bool {
+function upgrade_audit_collector_1_3_0(mixed $connection, ?int $poller_id = null) : bool {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
 	$key     = "$database_hostname:$database_port:$database_default";
@@ -1694,7 +1695,7 @@ function upgrade_audit_collector_1_3_0(mixed $connection) : bool {
 
 		$errors = upgrade_audit_error_count_1_3_0();
 
-		upgrade_audit_schema_1_3_0();
+		upgrade_audit_schema_1_3_0($poller_id);
 
 		// A step that failed, or an event time conversion left for later, is finished by the next attempt
 		return upgrade_audit_error_count_1_3_0()  === $errors
@@ -1845,8 +1846,11 @@ function upgrade_audit_row_count_1_3_0(string $table) : ?int {
 /**
  * Create the Audit tables, or bring the ones an older plugin release created
  * up to the current layout, and add the user_log indexes Audit reads through.
+ *
+ * @param int|null $poller_id The collector whose time zone wrote the events, when
+ *                            this process is not it.
  */
-function upgrade_audit_schema_1_3_0() : void {
+function upgrade_audit_schema_1_3_0(?int $poller_id = null) : void {
 	db_install_execute("CREATE TABLE IF NOT EXISTS `audit_log` (
 		`id` bigint(20) unsigned NOT NULL auto_increment,
 		`page` varchar(40) default NULL,
@@ -1969,7 +1973,7 @@ function upgrade_audit_schema_1_3_0() : void {
 		AND user_id = 0
 		AND event_type = 'cacti.request'");
 
-	upgrade_audit_event_time_1_3_0();
+	upgrade_audit_event_time_1_3_0($poller_id);
 
 	db_install_add_key('audit_log', 'UNIQUE INDEX', 'event_uuid', ['event_uuid']);
 
@@ -2073,8 +2077,11 @@ function upgrade_audit_schema_1_3_0() : void {
  * out, so the hashes stored with them still verify.  An event a remote
  * collector's web request wrote through its own zone is found by the zone its
  * hash verifies in and given that time.
+ *
+ * @param int|null $poller_id The collector whose time zone wrote the events, when
+ *                            this process is not it.
  */
-function upgrade_audit_event_time_1_3_0() : void {
+function upgrade_audit_event_time_1_3_0(?int $poller_id = null) : void {
 	$type = upgrade_audit_event_time_type_1_3_0();
 
 	if ($type === null) {
@@ -2082,7 +2089,7 @@ function upgrade_audit_event_time_1_3_0() : void {
 	}
 
 	if ($type === 'timestamp') {
-		upgrade_audit_convert_event_time_1_3_0();
+		upgrade_audit_convert_event_time_1_3_0($poller_id);
 	}
 
 	// Repairs staged by an attempt that stopped after the conversion are finished here
@@ -2114,8 +2121,11 @@ function upgrade_audit_event_time_type_1_3_0() : ?string {
  * Convert the plugin's TIMESTAMP event_time to DATETIME, first staging in
  * audit_log_time_repair the times of events another collector wrote, so
  * they survive an attempt that stops once the column is converted.
+ *
+ * @param int|null $poller_id The collector whose time zone wrote the events, when
+ *                            this process is not it.
  */
-function upgrade_audit_convert_event_time_1_3_0() : void {
+function upgrade_audit_convert_event_time_1_3_0(?int $poller_id = null) : void {
 	$zone = db_fetch_cell('SELECT @@session.time_zone');
 
 	// Every connection of this collector wrote in its poller's time zone, when
@@ -2127,7 +2137,7 @@ function upgrade_audit_convert_event_time_1_3_0() : void {
 		$lookup = db_install_fetch_cell('SELECT timezone
 			FROM poller
 			WHERE id = ?',
-			[defined('POLLER_ID') ? POLLER_ID : 1], false);
+			[$poller_id ?? (defined('POLLER_ID') ? POLLER_ID : 1)], false);
 
 		if ($lookup['status'] !== DB_STATUS_SUCCESS) {
 			cacti_log('ERROR: Unable to read the poller time zone.  audit_log.event_time was left for the next upgrade attempt.', false, 'INSTALL');

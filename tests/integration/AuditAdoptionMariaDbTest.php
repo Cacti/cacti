@@ -404,7 +404,11 @@ function audit_adoption_collector(object $test, string $version) : PDO {
 		outcome varchar(20) NOT NULL DEFAULT 'unknown',
 		PRIMARY KEY (id)
 	) ENGINE=InnoDB COMMENT='Audit Log for all GUI activities'");
-	$local->exec("INSERT INTO plugin_audit_log (page, outcome) VALUES ('cmd.php', 'request_completed')");
+	// The plugin wrote 10:00 UTC on collector 2, whose zone is UTC; the main server's is five hours ahead
+	$local->exec("SET time_zone = '+00:00'");
+	$local->exec("INSERT INTO plugin_audit_log (page, outcome, event_time) VALUES ('cmd.php', 'request_completed', '2026-01-01 10:00:00')");
+	$local->exec("UPDATE poller SET timezone = '+05:00' WHERE id = 1");
+	$local->exec("INSERT INTO poller (id, name, timezone) VALUES (2, 'collector', 'UTC')");
 	$local->prepare('UPDATE version SET cacti = ?')->execute([$version]);
 
 	return $local;
@@ -421,7 +425,9 @@ test('a full sync upgrades the Audit tables of a collector older than 1.3.0, and
 			->and($local->query("SHOW TABLES LIKE 'plugin_audit_log'")->fetchAll())->toHaveCount($adopted ? 0 : 1);
 
 		if ($adopted) {
-			expect($local->query('SELECT page, request_status FROM audit_log')->fetchAll(PDO::FETCH_ASSOC))->toBe([['page' => 'cmd.php', 'request_status' => 'completed']]);
+			// Converted in the collector's zone, not in the main server's
+			expect($local->query('SELECT page, request_status, event_time FROM audit_log')->fetchAll(PDO::FETCH_ASSOC))
+				->toBe([['page' => 'cmd.php', 'request_status' => 'completed', 'event_time' => '2026-01-01 10:00:00.000000']]);
 		}
 	} finally {
 		$this->admin->exec('DROP DATABASE IF EXISTS `' . $this->database . '_collector`');
