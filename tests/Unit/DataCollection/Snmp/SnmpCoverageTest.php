@@ -695,6 +695,33 @@ test('multi-OID get batches, falls back, and maps results', function () : void {
 	expect($fail['.1.3.6.1.2.1.1.1.0'])->toBe('U');
 });
 
+test('an SNMPv3 session that cannot be secured returns false with a fixed message', function () : void {
+	global $snmp_error;
+
+	// the extension's warning must be captured, so only the fixed message is reported
+	foreach (['aShort7' => ['aShort7', 'privpass1'], 'pShort7' => ['authpass1', 'pShort7']] as $input => [$auth_pass, $priv_pass]) {
+		$seen       = [];
+		$snmp_error = '';
+
+		set_error_handler(function (int $level, string $message) use (&$seen) : bool {
+			$seen[] = $message;
+
+			return true;
+		});
+
+		try {
+			$session = cacti_snmp_session('127.0.0.1', '', '3', 'user', $auth_pass, 'SHA', $priv_pass, 'AES');
+		} finally {
+			restore_error_handler();
+		}
+
+		expect($session)->toBeFalse()
+			->and(implode("\n", $seen))->not->toContain($input)
+			->and($snmp_error)->not->toContain($input)
+			->and($snmp_error)->toContain('were rejected');
+	}
+});
+
 test('v3 authNoPriv and authPriv exercise every security-level branch', function () : void {
 	$host = getenv('CACTI_SNMP_COVERAGE_HOST') ?: '127.0.0.1';
 	$port = (int) (getenv('CACTI_SNMP_COVERAGE_PORT') ?: 21161);
