@@ -2958,6 +2958,19 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""
 
 #: data_input.php
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr ""
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, php-format
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr ""
+
+#: data_input.php
 msgid "Click 'Continue' to delete the following Data Input Method"
 msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] ""
