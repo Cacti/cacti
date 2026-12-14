@@ -296,26 +296,18 @@ function set_user_setting($config_name, $value, $user = -1) {
  * @return bool True if a value exists, false if a value does not exist.
  */
 function user_setting_exists($config_name, $user_id) {
-	static $user_setting_values = array();
-
-	if (!isset($user_setting_values[$config_name])) {
-		$value = 0;
-		if (db_table_exists('settings_user')) {
-			$value = db_fetch_cell_prepared('SELECT COUNT(*)
-				FROM settings_user
-				WHERE name = ?
-				AND user_id = ?',
-				array($config_name, $user_id));
-		}
-
-		if ($value !== false && $value > 0) {
-			$user_setting_values[$config_name] = true;
-		} else {
-			$user_setting_values[$config_name] = false;
-		}
+	if (!db_table_exists('settings_user')) {
+		return false;
 	}
 
-	return $user_setting_values[$config_name];
+	/* not cached: the answer depends on the user as well as the name, and a setting can be saved or cleared later in the request */
+	$value = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM settings_user
+		WHERE name = ?
+		AND user_id = ?',
+		array($config_name, $user_id));
+
+	return ($value !== false && $value > 0);
 }
 
 /**
@@ -595,7 +587,7 @@ function set_config_option($config_name, $value, $remote = false) {
 		array($config_name, $value));
 
 	if ($remote && !is_remote_path_setting($config_name)) {
-		$gone_time = read_config_option('poller_interval') * 2;
+		$gone_time = 2 * read_poller_interval();
 
 		$pollers = array_rekey(
 			db_fetch_assoc('SELECT id,
@@ -630,18 +622,11 @@ function set_config_option($config_name, $value, $remote = false) {
 		}
 	}
 
-	$config_array = array();
+	// Empty the cache, as long-running processes read changes of other processes after a write
 	if ($config['is_web']) {
-		$sess = true;
+		$_SESSION['sess_config_array']  = array();
 	} else {
-		$sess = false;
-	}
-
-	// Store the array back for later retrieval
-	if ($sess) {
-		$_SESSION['sess_config_array']  = $value;
-	} else {
-		$config['config_options_array'] = $value;
+		$config['config_options_array'] = array();
 	}
 
 	if (!empty($config['DEBUG_SET_CONFIG_OPTION'])) {
@@ -985,6 +970,22 @@ function read_config_option($config_name, $force = false) {
 }
 
 /**
+ * Finds the Poller Interval in seconds. The stored value can be empty, text,
+ * zero or negative, for example after a hand edit of the settings table. None
+ * of those is an interval, so the default of the setting applies, which keeps
+ * arithmetic and SQL built from the interval valid.
+ *
+ * @param bool $force Pull the data from the database, as read_config_option() does.
+ *
+ * @return int The Poller Interval, always greater than zero.
+ */
+function read_poller_interval($force = false) {
+	$interval = (int) read_config_option('poller_interval', $force);
+
+	return $interval > 0 ? $interval : 300;
+}
+
+/**
  * Checks the user settings and if the user selected theme is set, returns it otherwise returns
  * the system default. Used as part of Cacti's lib functionality.
  *
@@ -1138,6 +1139,63 @@ function form_input_validate($field_value, $field_name, $regexp_match, $allow_nu
 	}
 
 	return $field_value;
+}
+
+/**
+ * The check of the dashes of a graph item: a list of numbers as RRDtool reads them, also .5 and 5.
+ *
+ * @param mixed $graph_type_id The type of the graph item.
+ *
+ * @return string The expression for form_input_validate(). It is empty for types without dashes, as
+ *   their form hides the field but still sends it.
+ */
+function graph_item_dashes_regexp($graph_type_id) {
+	$types = array(
+		GRAPH_ITEM_TYPE_HRULE,
+		GRAPH_ITEM_TYPE_VRULE,
+		GRAPH_ITEM_TYPE_LINE1,
+		GRAPH_ITEM_TYPE_LINE2,
+		GRAPH_ITEM_TYPE_LINE3,
+		GRAPH_ITEM_TYPE_LINESTACK
+	);
+
+	if (!in_array((int) $graph_type_id, $types, true)) {
+		return '';
+	}
+
+	$decimal = '([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?';
+
+	return '^ *' . $decimal . '(, *' . $decimal . ')*\z';
+}
+
+/**
+ * The check of the value of a graph item: a TICK takes a fraction and the shift of a line or an area
+ * takes whole seconds. The value of a rule can hold a variable, and other types do not use it.
+ *
+ * @param mixed $graph_type_id The type of the graph item.
+ * @param mixed $shift The shift checkbox, 'on' when it is set.
+ *
+ * @return string The expression for form_input_validate(), empty when any value is accepted.
+ */
+function graph_item_value_regexp($graph_type_id, $shift) {
+	$types = array(
+		GRAPH_ITEM_TYPE_LINE1,
+		GRAPH_ITEM_TYPE_LINE2,
+		GRAPH_ITEM_TYPE_LINE3,
+		GRAPH_ITEM_TYPE_LINESTACK,
+		GRAPH_ITEM_TYPE_AREA,
+		GRAPH_ITEM_TYPE_STACK
+	);
+
+	if ($graph_type_id == GRAPH_ITEM_TYPE_TIC) {
+		return '^ *[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)? *\z';
+	}
+
+	if ($shift == 'on' && in_array((int) $graph_type_id, $types, true)) {
+		return '^ *[-+]?[0-9]+ *\z';
+	}
+
+	return '';
 }
 
 /**
@@ -1357,6 +1415,11 @@ function raise_message_html($message_id, $message = '', $message_level = MESSAGE
 
 	if ($need_session) {
 		cacti_session_start();
+	}
+
+	/* text stored in place of the list is shown as one error, so keep it as an entry */
+	if (isset($_SESSION['sess_messages']) && !is_array($_SESSION['sess_messages'])) {
+		$_SESSION['sess_messages'] = empty($_SESSION['sess_messages']) ? array() : array('custom_error' => array('level' => MESSAGE_LEVEL_ERROR, 'message' => $_SESSION['sess_messages']));
 	}
 
 	if (!isset($_SESSION['sess_messages'])) {
@@ -3543,8 +3606,11 @@ function get_data_source_path($local_data_id, $expand_paths) {
 		return '';
 	}
 
-	if (isset($data_source_path_cache[$local_data_id])) {
-		return $data_source_path_cache[$local_data_id];
+	/* the path with the <path_rra> variable and the expanded path are different values */
+	$cache_key = $local_data_id . ($expand_paths ? ':expanded' : ':variable');
+
+	if (isset($data_source_path_cache[$cache_key])) {
+		return $data_source_path_cache[$cache_key];
 	}
 
 	$data_source = db_fetch_row_prepared('SELECT name, data_source_path
@@ -3578,7 +3644,7 @@ function get_data_source_path($local_data_id, $expand_paths) {
 			}
 		}
 
-		$data_source_path_cache[$local_data_id] = $data_source_path;
+		$data_source_path_cache[$cache_key] = $data_source_path;
 
 		return $data_source_path;
 	}
@@ -4806,6 +4872,75 @@ function move_item_up($table_name, $current_id, $group_query = '') {
 }
 
 /**
+ * Read one answer from an RRDtool process that takes its commands from a pipe.
+ *
+ * Each answer ends with a status line: 'OK u:...', or a bare 'OK' from an RRDtool built without
+ * getrusage(), or 'ERROR:'. Output such as 'ds[LOOKUPS].index' also contains 'OK', so only a
+ * complete line may end the read. Stopping early leaves the rest of the answer for the next command
+ * to read.
+ *
+ * @param resource $pipe The non-blocking output pipe of RRDtool. It is closed when RRDtool does not
+ *   answer, because a late answer would be read by the next command.
+ * @param int $timeout The number of seconds to wait for more output.
+ * @param string $consequence The sentence that is added to the log message when RRDtool does not answer.
+ * @param string $environ The log environment of the caller.
+ *
+ * @return string|null The answer, or null when RRDtool did not answer in time.
+ */
+function cacti_rrdtool_read_answer($pipe, $timeout, $consequence, $environ) {
+	$stdout   = '';
+	$line     = '';
+	$deadline = microtime(true) + $timeout;
+
+	while (!feof($pipe)) {
+		$wait = $deadline - microtime(true);
+
+		if ($wait <= 0) {
+			cacti_log(sprintf('ERROR: RRDtool did not respond within %d seconds.  %s', $timeout, $consequence), false, $environ);
+
+			fclose($pipe);
+
+			return null;
+		}
+
+		/* the pipe is non-blocking, so sleep until RRDtool writes */
+		$read   = array($pipe);
+		$write  = null;
+		$except = null;
+
+		if (stream_select($read, $write, $except, (int) $wait, (int) (fmod($wait, 1) * 1000000)) === false) {
+			break;
+		}
+
+		if (!count($read)) {
+			continue;
+		}
+
+		$chunk = fgets($pipe, 4096);
+
+		if ($chunk === false || $chunk === '') {
+			continue;
+		}
+
+		$deadline = microtime(true) + $timeout;
+		$stdout  .= $chunk;
+		$line    .= $chunk;
+
+		if (substr($line, -1) != "\n") {
+			continue;
+		}
+
+		if (rtrim($line, "\r\n") === 'OK' || strpos($line, 'OK u:') === 0 || strpos($line, 'ERROR:') === 0) {
+			break;
+		}
+
+		$line = '';
+	}
+
+	return $stdout;
+}
+
+/**
  * Executes a command and puts each line of its output into an array. Used as part of Cacti's lib
  * functionality.
  *
@@ -5709,7 +5844,8 @@ function sanitize_uri($uri) {
 
 	if (strpos($uri, 'graph_view.php')) {
 		if (!strpos($uri, 'action=')) {
-			$uri = $uri . (strpos($uri, '?') ? '&':'?') . 'action=' . get_nfilter_request_var('action');
+			$action = get_nfilter_request_var('action');
+			$uri    = $uri . (strpos($uri, '?') ? '&':'?') . 'action=' . (is_array($action) ? '' : $action);
 		}
 	}
 
@@ -7198,6 +7334,8 @@ function get_dns_parse_ptr_response($response, $requestsize) {
 		return '';
 	}
 
+	$segment = $position;
+
 	while ($position < $end) {
 		$len = ord($response[$position]);
 
@@ -7206,8 +7344,24 @@ function get_dns_parse_ptr_response($response, $requestsize) {
 			return strtoupper(substr($host, 0, -1));
 		}
 
-		/* labels are at most 63 bytes, larger values are compression
-		 * pointers, which this parser does not follow */
+		/* the two top bits mark a compression pointer: the rest of the name
+		 * stands earlier in the reply. A pointer must lead back before the
+		 * part that holds it, so the loop always ends */
+		if ($len >= 0xC0 && $position + 1 < $end) {
+			$pointer = (($len & 0x3F) << 8) | ord($response[$position + 1]);
+
+			if ($pointer >= $segment) {
+				return '';
+			}
+
+			$segment  = $pointer;
+			$position = $pointer;
+			$end      = $length;
+
+			continue;
+		}
+
+		/* labels are at most 63 bytes */
 		if ($len > 63 || $position + 1 + $len > $end) {
 			return '';
 		}
@@ -7367,9 +7521,15 @@ function cacti_debug_backtrace($entry = '', $html = false, $record = true, $limi
 function calculate_percentiles($data, $percentile = 95, $whisker = false) {
 	if ($percentile > 0 && $percentile < 1) {
 		$p = $percentile;
-	} elseif ($percentile > 1 && $percentile <= 100) {
+	} elseif ($percentile >= 1 && $percentile <= 100) {
 		$p = $percentile * .01;
 	} else {
+		return false;
+	}
+
+	$elements = cacti_sizeof($data);
+
+	if (!$elements) {
 		return false;
 	}
 
@@ -7387,8 +7547,7 @@ function calculate_percentiles($data, $percentile = 95, $whisker = false) {
 		);
 	}
 
-	$results  = array();
-	$elements = cacti_sizeof($data);
+	$results = array();
 
 	/* sort the array to return */
 	sort($data);
@@ -7427,7 +7586,7 @@ function calculate_percentiles($data, $percentile = 95, $whisker = false) {
  * @return string The resulting string.
  */
 function get_timeinstate($host) {
-	$interval = read_config_option('poller_interval');
+	$interval = read_poller_interval();
 	if ($host['availability_method'] == 0) {
 		$time = 0;
 	} elseif (isset($host['instate'])) {
@@ -7524,11 +7683,7 @@ function get_daysfromtime($time, $secs = false, $pad = '', $format = DAYS_FORMAT
 function padleft($pad = '', $value = '', $min = 2) {
 	$result = "$value";
 	if (strlen($result) < $min && $pad != '') {
-		$padded = $pad . $result;
-		while ($padded != $result && strlen($result) < $min) {
-			$padded = $pad . $result;
-		}
-		$result = $padded;
+		$result = str_pad($result, $min, $pad, STR_PAD_LEFT);
 	}
 	return $result;
 }
@@ -8919,28 +9074,36 @@ function is_resource_writable($path) {
  * @return bool Bool.
  */
 function recursive_chown($path, $uid, $gid) {
-    $d = opendir($path);
+	$d = opendir($path);
 
-	while(($file = readdir($d)) !== false) {
-		if ($file != '.' && $file != '..') {
-			$fullpath = $path . '/' . $file ;
+	if ($d === false) {
+		return false;
+	}
 
-			if (filetype($fullpath) == 'dir') {
-				return recursive_chown($fullpath, $uid, $gid);
-			}
+	while (($file = readdir($d)) !== false) {
+		$fullpath = $path . '/' . $file;
 
-			$success = chown($fullpath, $uid);
-			if ($success) {
-				$success = chgrp($fullpath, $gid);
-			}
-        }
+		/* a link can lead to a file outside of the path */
+		if ($file == '.' || $file == '..' || is_link($fullpath)) {
+			continue;
+		}
+
+		if (is_dir($fullpath)) {
+			$success = recursive_chown($fullpath, $uid, $gid);
+		} else {
+			$success = chown($fullpath, $uid) && chgrp($fullpath, $gid);
+		}
 
 		if (!$success) {
+			closedir($d);
+
 			return false;
 		}
-    }
+	}
 
-	return true;
+	closedir($d);
+
+	return chown($path, $uid) && chgrp($path, $gid);
 }
 
 /**

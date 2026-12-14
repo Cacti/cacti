@@ -953,7 +953,7 @@ function html_validate_tree_vars() {
 			),
 		'node' => array(
 			'filter' => FILTER_VALIDATE_REGEXP,
-			'options' => array('options' => array('regexp' => '/([_\-a-z:0-9#]+)/')),
+			'options' => array('options' => array('regexp' => '/^[_\-a-z:0-9#]+$/D')),
 			'pageset' => true,
 			'default' => ''
 			),
@@ -983,13 +983,14 @@ function html_validate_tree_vars() {
 			),
 		'thumbnails' => array(
 			'filter' => FILTER_VALIDATE_REGEXP,
-			'options' => array('options' => array('regexp' => '(true|false)')),
+			'options' => array('options' => array('regexp' => '/^(true|false)$/')),
 			'pageset' => true,
 			'default' => read_user_setting('thumbnail_section_tree_2') == 'on' ? 'true':'false'
 			)
 	);
 
 	validate_store_request_vars($filters, 'sess_grt');
+	html_graph_normalize_filters('sess_grt', 10);
 	/* ================= input validation ================= */
 
 	$count = true;
