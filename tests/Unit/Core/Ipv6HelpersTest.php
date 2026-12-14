@@ -222,29 +222,27 @@ test('get_client_addr reads forwarded headers only from a listed proxy', functio
 	'peer address missing'                => array('', '203.0.113.9', false),
 ));
 
-test('get_client_addr returns a listed proxy that names no other client', function () {
+test('get_client_addr returns the listed proxy itself', function ($proxy_headers, string $header) {
 	global $config, $allowed_proxy_headers;
 
 	$allowed_proxy_headers     = array('HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR');
+	$config['proxy_headers']   = $proxy_headers;
 	$config['trusted_proxies'] = array('192.0.2.200', '10.0.0.0/8');
 
 	$saved = $_SERVER;
 	$_SERVER['REMOTE_ADDR']          = '192.0.2.200';
-	$_SERVER['HTTP_X_FORWARDED_FOR'] = '10.0.0.4';
+	$_SERVER['HTTP_X_FORWARDED_FOR'] = $header;
 
 	try {
-		$config['proxy_headers'] = true;
-		expect(get_client_addr())->toBe('192.0.2.200');
-
-		/* the list does not enable the headers */
-		$_SERVER['HTTP_X_FORWARDED_FOR'] = '203.0.113.9';
-		$config['proxy_headers']         = null;
 		expect(get_client_addr())->toBe('192.0.2.200');
 	} finally {
 		$_SERVER = $saved;
 		unset($config['proxy_headers'], $config['trusted_proxies']);
 	}
-});
+})->with(array(
+	'header names only listed proxies' => array(true, '10.0.0.4'),
+	'proxy headers are not enabled'    => array(null, '203.0.113.9'),
+));
 
 test('__rrd_proxy_init connects to an RRDtool proxy given as an IPv6 address', function (string $form) {
 	$proxy = ipv6_helpers_rrdp_server();
