@@ -39,6 +39,7 @@ get_filter_request_var('local_graph_id');
 get_filter_request_var('graph_end');
 get_filter_request_var('graph_start');
 get_filter_request_var('view_type', FILTER_VALIDATE_REGEXP, array('options' => array('regexp' => '/^([a-zA-Z0-9]+)$/')));
+get_filter_request_var('thumbnails', FILTER_DEFAULT);
 /* ==================================================== */
 
 api_plugin_hook_function('graph');

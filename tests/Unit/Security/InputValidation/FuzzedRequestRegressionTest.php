@@ -17,7 +17,8 @@ $root = dirname(__DIR__, 4);
 test('graph zoom treats an empty graph_start or graph_end as not given', function () use ($root) {
 	$source = file_get_contents($root . '/graph.php');
 
-	expect($source)->toContain("if (!isempty_request_var('graph_end') && (get_request_var('graph_end') <= \$now - \$seconds_between_graph_updates)) {")
+	expect($source)->toContain("get_filter_request_var('thumbnails', FILTER_DEFAULT);")
+		->and($source)->toContain("if (!isempty_request_var('graph_end') && (get_request_var('graph_end') <= \$now - \$seconds_between_graph_updates)) {")
 		->and($source)->toContain("\tif (!isempty_request_var('graph_start')) {\n\t\tif ((\$graph_end - get_request_var('graph_start'))>\$max_timespan) {")
 		->and($source)->not->toContain("if (isset_request_var('graph_end') && (get_request_var('graph_end') <=");
 });
@@ -67,7 +68,16 @@ test('the graph image endpoints validate image_format before strtolower()', func
 
 	expect($source)->toContain("switch(strtolower(get_filter_request_var('image_format', FILTER_DEFAULT))) {")
 		->and($source)->not->toContain("strtolower(get_nfilter_request_var('image_format'))");
-})->with(array('graph_image.php', 'graph_json.php', 'graph_realtime.php'));
+})->with(array('graph_image.php', 'graph_json.php'));
+
+test('the realtime graph validates image_format with its other request variables', function () use ($root) {
+	$source = file_get_contents($root . '/graph_realtime.php');
+
+	$check = strpos($source, "get_filter_request_var('image_format', FILTER_DEFAULT);");
+
+	expect($check)->not->toBeFalse()
+		->and($check)->toBeLessThan(strpos($source, "switch(strtolower(get_nfilter_request_var('image_format'))) {"));
+});
 
 test('the save forms do not hand an array field to strlen() or isset()', function () use ($root) {
 	$templates = file_get_contents($root . '/graph_templates.php');
