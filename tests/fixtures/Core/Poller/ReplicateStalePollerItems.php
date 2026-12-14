@@ -31,24 +31,32 @@ cacti_fixture_source_function($root . '/lib/poller.php', 'replicate_out_stale_po
 $config                 = array('is_web' => false);
 $database_hostname      = getenv('PROCESS_DB_HOST');
 $database_port          = getenv('PROCESS_DB_PORT') ?: '3306';
-$database_default       = 'cacti_replicate_' . bin2hex(random_bytes(8));
+$database_default       = 'cacti_replicate_collector';
 $database_total_queries = 0;
 
 $pdo = new PDO("mysql:host=$database_hostname;port=$database_port;charset=utf8mb4", getenv('PROCESS_DB_USER') ?: 'root', getenv('PROCESS_DB_PASSWORD') ?: '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
-$pdo->exec("CREATE DATABASE `$database_default`");
-$pdo->exec("CREATE DATABASE `{$database_default}_main`");
+
+/* the databases have fixed names, so one run waits for another one and replaces what a stopped run left */
+if ($pdo->query("SELECT GET_LOCK('cacti_replicate_stale', 60)")->fetchColumn() != 1) {
+	throw new RuntimeException('Another run uses the test databases.');
+}
+
+$pdo->exec('DROP DATABASE IF EXISTS cacti_replicate_collector');
+$pdo->exec('DROP DATABASE IF EXISTS cacti_replicate_main');
+$pdo->exec('CREATE DATABASE cacti_replicate_collector');
+$pdo->exec('CREATE DATABASE cacti_replicate_main');
 
 try {
 	$table = "CREATE TABLE poller_item (local_data_id int unsigned NOT NULL, poller_id int unsigned NOT NULL DEFAULT 2, rrd_name varchar(19) NOT NULL DEFAULT '', last_updated timestamp NOT NULL DEFAULT current_timestamp(), PRIMARY KEY (local_data_id, rrd_name))";
 
 	/* the default connection is the main server, $pdo is the collector */
-	$main = new PDO("mysql:host=$database_hostname;port=$database_port;dbname={$database_default}_main;charset=utf8mb4", getenv('PROCESS_DB_USER') ?: 'root', getenv('PROCESS_DB_PASSWORD') ?: '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
+	$main = new PDO("mysql:host=$database_hostname;port=$database_port;dbname=cacti_replicate_main;charset=utf8mb4", getenv('PROCESS_DB_USER') ?: 'root', getenv('PROCESS_DB_PASSWORD') ?: '', array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
 	$main->exec($table);
 	$main->exec("INSERT INTO poller_item (local_data_id, rrd_name) VALUES (1, 'in'), (2, 'value'), (4, '')");
 
 	$database_sessions = array("$database_hostname:$database_port:$database_default" => $main);
 
-	$pdo->exec("USE `$database_default`");
+	$pdo->exec('USE cacti_replicate_collector');
 	$pdo->exec($table);
 	$pdo->exec("INSERT INTO poller_item (local_data_id, rrd_name, last_updated) VALUES (1, 'in', '2026-01-01'), (1, 'out', '2026-01-01'), (2, 'Value', '2026-01-02'), (3, 'value', NOW()), (4, '', '2026-01-01')");
 	$pdo->exec("INSERT INTO poller_item (local_data_id, rrd_name) SELECT 1000 + seq, 'old' FROM seq_1_to_1200");
@@ -85,6 +93,6 @@ try {
 
 	print json_encode($results) . PHP_EOL;
 } finally {
-	$pdo->exec("DROP DATABASE `$database_default`");
-	$pdo->exec("DROP DATABASE `{$database_default}_main`");
+	$pdo->exec('DROP DATABASE cacti_replicate_collector');
+	$pdo->exec('DROP DATABASE cacti_replicate_main');
 }
