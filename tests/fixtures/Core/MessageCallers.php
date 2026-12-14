@@ -50,6 +50,14 @@ function db_execute($sql, $log = true, $db_conn = false) {
 function db_fetch_cell($sql, $col_name = '', $log = true, $db_conn = false) {
 	return db_fetch_cell_prepared($sql, [], $col_name, $log, $db_conn);
 }
+function db_get_table_column_types($table, $db_conn = false) {
+	$columns = [];
+	foreach (query('SHOW COLUMNS FROM `' . str_replace('`', '``', $table) . '`', [], $db_conn)->fetchAll(\PDO::FETCH_ASSOC) as $column) {
+		$columns[$column['Field']] = ['type' => $column['Type'], 'null' => $column['Null'], 'default' => $column['Default'], 'extra' => $column['Extra']];
+	}
+
+	return $columns;
+}
 function remote_poller_up($id) {
 	return array_shift($GLOBALS['heartbeats']) ?? false;
 }
@@ -287,6 +295,7 @@ try {
 				check(db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', ['time_last_change_poller_item']) !== false, 'Failed collector flush must still invalidate the local cache');
 			}
 		}
+		cacti_fixture_source_function($root . '/lib/plugins.php', 'api_plugin_include_setup', __NAMESPACE__);
 		cacti_fixture_source_function($root . '/lib/plugins.php', 'api_plugin_install', __NAMESPACE__);
 		try {
 			api_plugin_install('message_dependency');
