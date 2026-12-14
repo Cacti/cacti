@@ -10639,8 +10639,8 @@ msgid "Expire Inactive Accounts"
 msgstr "Kwụsị Ọrụ Akaụntụ Ndị Anaghị Arụ Ọrụ"
 
 #: include/global_settings.php
-msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
-msgstr "Nke a bụ ọnụọgụgụ ụbọchị kachasị tupu agbanyụọ akaụntụ ndị anaghị arụ ọrụ. Ewepụrụ akaụntụ Admin n'iwu a."
+msgid "This is maximum number of days a local account may go without signing in before it is disabled.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
+msgstr ""
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -15267,6 +15267,15 @@ msgstr "E kwesịrị ịtụgharị tebụl ndị a ka ha bụrụ UTF8 na Inno
 #: lib/installer.php
 msgid "All your tables appear to be UTF8 and Dynamic row format compliant"
 msgstr "Ọ dị ka tebụl gị niile kwekọrọ na UTF8 na ụdị ahịrị Dynamic"
+
+#: lib/installer.php
+msgid "Important Upgrade Notice"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
+msgstr ""
 
 #: lib/installer.php
 msgid "Confirm Upgrade"
@@ -20451,6 +20460,15 @@ msgstr ""
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more VDEFs are in use and cannot be deleted."
 msgstr "Otu ma ọ bụ karịa CDEF nọ n'ọrụ ma enweghị ike ihichapụ ha."
+
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr "E Kweghị Nbanye!  Ahazibeghị ndebiri ngalaba.  Biko kpọtụrụ Onye Nchịkwa gị."
+
+#~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
+#~ msgstr "Nke a bụ ọnụọgụgụ ụbọchị kachasị tupu agbanyụọ akaụntụ ndị anaghị arụ ọrụ. Ewepụrụ akaụntụ Admin n'iwu a."
 
 #~ msgid "rule_name"
 #~ msgstr "aha_iwu"

@@ -34,3 +34,15 @@ test('update_policy requires a POST before mutating the policy', function () use
 			->and($pre)->toContain('exit;');
 	}
 });
+
+test('a page reload of the refused request goes back to the list', function () use ($root) {
+	foreach (array('/user_admin.php', '/user_group_admin.php') as $file) {
+		$source   = file_get_contents($root . $file);
+		$branch   = strpos($source, "if (isset_request_var('update_policy')) {");
+		$redirect = strpos($source, 'csrf_redirect_refused_get();', $branch);
+		$refusal  = strpos($source, 'http_response_code(405);', $branch);
+
+		expect($redirect)->not->toBeFalse()
+			->and($redirect)->toBeLessThan($refusal);
+	}
+});

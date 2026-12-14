@@ -10678,8 +10678,8 @@ msgid "Expire Inactive Accounts"
 msgstr "Fahataperan'ny fe-potoanan'ny kaonty tsy miasa"
 
 #: include/global_settings.php
-msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
-msgstr "Ity no isa fara fahabetsan'ny andro alohan'ny hanakatonana ny kaonty tsy miasa. Ny kaonty Admin dia tsy tafiditra ao anatin'ity fitsipika ity."
+msgid "This is maximum number of days a local account may go without signing in before it is disabled.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
+msgstr ""
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -15306,6 +15306,15 @@ msgstr "Tokony hovaina ho UTF8 sy InnoDB miaraka amin'ny endriky ny andalana Dyn
 #: lib/installer.php
 msgid "All your tables appear to be UTF8 and Dynamic row format compliant"
 msgstr "Toa mifanaraka amin'ny UTF8 sy ny endriky ny andalana Dynamic daholo ny tabilao rehetra"
+
+#: lib/installer.php
+msgid "Important Upgrade Notice"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
+msgstr ""
 
 #: lib/installer.php
 msgid "Confirm Upgrade"
@@ -20532,6 +20541,15 @@ msgstr ""
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more VDEFs are in use and cannot be deleted."
 msgstr "Misy CDEF iray na maromaro ampiasaina amin'izao fotoana izao ka tsy azo fafana."
+
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr "Tsy nahazo alalana! Tsy voalamina ny môdelin'ny sehatra. Azafady mba mifandraisa amin'ny Mpitantana anao."
+
+#~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
+#~ msgstr "Ity no isa fara fahabetsan'ny andro alohan'ny hanakatonana ny kaonty tsy miasa. Ny kaonty Admin dia tsy tafiditra ao anatin'ity fitsipika ity."
 
 #~ msgid "rule_name"
 #~ msgstr "anaran_fitsipika"

@@ -738,9 +738,9 @@ function cacti_snmp_getnext($hostname, $community, $oid, $version, $auth_user = 
 
 		try {
 			if ($version == '1') {
-				$snmp_value = @snmpgetnext($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmpgetnext(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} elseif ($version == '2') {
-				$snmp_value = @snmp2_getnext($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp2_getnext(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} else {
 				if ($priv_proto == '[None]' || $priv_pass == '') {
 					if ($auth_pass == '' || $auth_proto == '[None]') {
@@ -1598,9 +1598,9 @@ function cacti_snmp_walk($hostname, $community, $oid, $version, $auth_user = '',
 		snmp_set_quick_print(0);
 
 		if ($version == '1') {
-			$temp_array = snmprealwalk($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+			$temp_array = snmprealwalk(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 		} elseif ($version == 2) {
-			$temp_array = snmp2_real_walk($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+			$temp_array = snmp2_real_walk(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 		} else {
 			if ($priv_proto == '[None]' || $priv_pass == '') {
 				if ($auth_pass == '') {
@@ -1613,7 +1613,7 @@ function cacti_snmp_walk($hostname, $community, $oid, $version, $auth_user = '',
 				$sec_level = 'authPriv';
 			}
 
-			$temp_array = @snmp3_real_walk($hostname . ':' . $port, $auth_user, $sec_level, $auth_proto, $auth_pass, $priv_proto, $priv_pass, $oid, $timeout_us, $retries);
+			$temp_array = @snmp3_real_walk(snmp_format_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
 		}
 
 		/* check for bad entries */
@@ -1969,6 +1969,11 @@ function snmp_format_target($hostname, $port) {
 		$hostname = str_replace('%', '', $hostname);
 	}
 
+	/* an explicit transport is kept as configured */
+	if (preg_match('/^(udp6?|tcp6?|unix):/i', $hostname)) {
+		return cacti_escapeshellarg(snmp_format_target_arg($hostname, $port));
+	}
+
 	if (strpos($hostname, ':') !== false) {
 		/* IPv6: force udp6: transport and bracket-encapsulate */
 		$clean = str_replace(array('[', ']'), '', $hostname);
@@ -1989,6 +1994,17 @@ function snmp_format_target($hostname, $port) {
  * @return string The resulting string.
  */
 function snmp_format_target_arg($hostname, $port) {
+	if (preg_match('/^(udp6?|tcp6?|unix):(.+)$/i', $hostname, $matches)) {
+		/* a socket path has no port, and a port in the hostname is kept */
+		if (strtolower($matches[1]) == 'unix' || preg_match('/^(\[.+\]|[^:]+):[0-9]+$/', $matches[2])) {
+			return $hostname;
+		}
+
+		$clean = trim($matches[2], '[]');
+
+		return $matches[1] . ':' . (strpos($clean, ':') !== false ? '[' . $clean . ']' : $clean) . ':' . $port;
+	}
+
 	if (strpos($hostname, ':') !== false) {
 		$clean = str_replace(array('[', ']'), '', $hostname);
 
@@ -2046,7 +2062,8 @@ function snmp_format_agent($hostname, $port) {
 		return preg_match('/\]:\d+$/', $hostname) ? $hostname : $hostname . ':' . $port;
 	}
 
-	if (filter_var($hostname, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	/* FILTER_VALIDATE_IP rejects a zone ID, as in fe80::1%eth0, so test the address alone */
+	if (filter_var(explode('%', $hostname, 2)[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return '[' . $hostname . ']:' . $port;
 	}
 
