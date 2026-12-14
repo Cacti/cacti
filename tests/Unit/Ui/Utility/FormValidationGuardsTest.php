@@ -138,6 +138,10 @@ test('a tree rule needs a name', function () {
 	expect(form_validation_probe('tree_rule')['out'])->toBe(array('blank' => 0, 'named' => 1));
 });
 
+test('a new tree rule keeps its name as typed on the second step', function () {
+	expect(form_validation_probe('tree_rule_edit')['out']['name'])->toBe('Linux <b>&"Hosts"');
+});
+
 test('a discovery network needs a readable start time and real DNS servers', function () {
 	$out = form_validation_probe('network')['out'];
 

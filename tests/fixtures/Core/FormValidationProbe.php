@@ -177,6 +177,8 @@ function html_start_box($label, ...$args) {
 }
 
 function inject_form_variables($fields, ...$args) {
+	$GLOBALS['probe']['out']['injected'] = $args[0] ?? array();
+
 	return $fields;
 }
 
@@ -484,6 +486,29 @@ try {
 				\FormProbe\automation_tree_rules_form_save();
 				$GLOBALS['probe']['out'][$name] = cacti_sizeof($GLOBALS['probe']['saves']);
 			}
+
+			break;
+		case 'tree_rule_edit':
+			function load_current_session_value($name, $session, $default) {
+			}
+
+			function cacti_count($value) {
+				return cacti_sizeof($value);
+			}
+
+			$fields_automation_tree_rules_edit1 = array();
+
+			cacti_fixture_source_function($root . '/lib/functions.php', 'sanitize_search_string', '');
+			probe_load('automation_tree_rules.php', 'automation_tree_rules_edit');
+
+			probe_request(array('id' => '', 'name' => 'Linux <b>&"Hosts"', 'tree_id' => '1'));
+
+			try {
+				\FormProbe\automation_tree_rules_edit();
+			} catch (ProbeStop $e) {
+			}
+
+			$GLOBALS['probe']['out'] = array('name' => $GLOBALS['probe']['out']['injected']['name']);
 
 			break;
 		case 'network':
