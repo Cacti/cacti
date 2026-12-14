@@ -110,7 +110,7 @@ switch ($scenario) {
 		audit_test_set_config_option('audit_syslog_enabled', 'on');
 		audit_test_mock_db('db_fetch_row', 'FROM audit_syslog_delivery', ['pending' => 2, 'dead_letter' => 1, 'oldest_pending_seconds' => 9999]);
 		audit_test_mock_db('db_fetch_assoc', 'DISTINCT page', [['page' => 'host.php'], ['page' => 'add_device.php']]);
-		audit_test_mock_db('db_fetch_assoc', 'DISTINCT user_id', [['user_id' => 0], ['user_id' => 3]]);
+		audit_test_mock_db('db_fetch_assoc', 'DISTINCT audit_log.user_id', [['user_id' => 0, 'username' => null], ['user_id' => 3, 'username' => 'operator']]);
 		audit_test_mock_db('db_fetch_cell_prepared', 'COUNT(*)', 2);
 		audit_test_mock_db('db_fetch_assoc_prepared', 'SELECT audit_log.id', [audit_page_event(), audit_page_event(['id' => 7, 'username' => null]), audit_page_cli_event()]);
 
@@ -248,7 +248,7 @@ switch ($scenario) {
 		audit_test_set_config_option('audit_syslog_receiver', '127.0.0.1');
 		audit_test_mock_db('db_fetch_cell', 'last_error', 'refused');
 		audit_test_mock_db('db_fetch_assoc', 'DISTINCT page', [['page' => 'host.php'], ['page' => 'tree.php']]);
-		audit_test_mock_db('db_fetch_assoc', 'DISTINCT user_id', [['user_id' => 3], ['user_id' => 4]]);
+		audit_test_mock_db('db_fetch_assoc', 'DISTINCT audit_log.user_id', [['user_id' => 3, 'username' => 'operator'], ['user_id' => 4, 'username' => null]]);
 		audit_test_mock_db('db_fetch_assoc_prepared', 'SELECT audit_log.id', []);
 
 		break;

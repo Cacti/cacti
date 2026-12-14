@@ -143,7 +143,10 @@ it('keeps the selected page and user, and shows the last Syslog delivery error',
 	$page = audit_page_probe('search_selected');
 
 	expect($page['output'])->toContain("<option value='host.php' selected>host.php</option>")
-		->toContain("<option value='3' selected>")
+		// The user names come with the filter's query, not from a lookup per user
+		->toContain("<option value='3' selected>operator</option>")
+		->toContain("<option value='4'></option>")
+		->not->toContain('user3')
 		->toContain('Last Error:')
 		->toContain('refused');
 });

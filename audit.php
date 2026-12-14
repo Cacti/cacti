@@ -701,10 +701,15 @@ function audit_log(): void {
 							<option value='-1'<?php print (get_request_var('user_id') == '-1' ? ' selected>' : '>') . __('All'); ?></option>
 							<option value='0'<?php print (get_request_var('user_id') == '0' ? ' selected>' : '>') . __('cli'); ?></option>
 							<?php
-	$users = array_rekey(db_fetch_assoc('SELECT DISTINCT user_id FROM audit_log ORDER BY user_id'), 'user_id', 'user_id');
+	// The user names are joined, so no user needs a lookup of its own
+	$users = array_rekey(db_fetch_assoc('SELECT DISTINCT audit_log.user_id, user_auth.username
+		FROM audit_log
+		LEFT JOIN user_auth
+		ON user_auth.id = audit_log.user_id
+		ORDER BY audit_log.user_id'), 'user_id', 'username');
 
 	if (cacti_sizeof($users)) {
-		foreach ($users as $user) {
+		foreach ($users as $user => $username) {
 			if ($user == 0) {
 				continue;
 			}
@@ -712,7 +717,7 @@ function audit_log(): void {
 
 			if (get_request_var('user_id') == $user) {
 				print ' selected';
-			} print '>' . html_escape(get_username($user)) . "</option>\n";
+			} print '>' . html_escape((string) $username) . "</option>\n";
 		}
 	}
 	?>
