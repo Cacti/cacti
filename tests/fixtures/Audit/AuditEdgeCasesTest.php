@@ -20,7 +20,7 @@
 /**
  * A session store that keeps nothing on disk.
  */
-final class AuditTestMemorySession implements SessionHandlerInterface {
+final class AuditTestMemorySession implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface {
 	/** @var array<string,string> */
 	private array $data = [];
 
@@ -50,6 +50,18 @@ final class AuditTestMemorySession implements SessionHandlerInterface {
 
 	public function gc(int $max_lifetime): int|false {
 		return 0;
+	}
+
+	public function create_sid(): string {
+		return bin2hex(random_bytes(16));
+	}
+
+	public function validateId(string $id): bool {
+		return isset($this->data[$id]);
+	}
+
+	public function updateTimestamp(string $id, string $data): bool {
+		return true;
 	}
 }
 
