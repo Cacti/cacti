@@ -134,12 +134,15 @@ deptrac:
       - Presentation
       - Poller
       - Install
+    # The poller entry points are command-line scripts, so they may use the
+    # console's argument parsing and output helpers.
     Poller:
       - Core
       - Domain
       - Database
       - Infrastructure
       - Install
+      - Console
     Core:
       - Domain
       - Database
