@@ -512,13 +512,13 @@ function credentials_list(): void {
 	<tr class='even noprint'>
 		<td>
 		<form id='form_credentials' action='credentials.php' method='get'>
-			<table class='filterTable'>
+			<table class='filterTable' role='presentation'>
 				<tr>
-					<td><?php print __('Search'); ?></td>
+					<td><label for='filter'><?php print __('Search'); ?></label></td>
 					<td>
 						<input type='text' class='ui-state-default ui-corner-all' id='filter' size='30' value='<?php print html_escape_attr(get_request_var('filter')); ?>'>
 					</td>
-					<td><?php print __('Type'); ?></td>
+					<td><label for='type'><?php print __('Type'); ?></label></td>
 					<td>
 						<select id='type'>
 							<option value=''<?php if (get_request_var('type') == '') {
@@ -531,7 +531,7 @@ function credentials_list(): void {
 	?>
 						</select>
 					</td>
-					<td><?php print __('Credentials'); ?></td>
+					<td><label for='rows'><?php print __('Credentials'); ?></label></td>
 					<td>
 						<select id='rows'>
 							<option value='-1'<?php if (get_request_var('rows') == '-1') {
