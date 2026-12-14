@@ -133,6 +133,7 @@
             <file>Unit/Installer/UpgradeDatabaseCliTest.php</file>
             <file>Unit/Installer/Upgrade1232SchemaAlignmentTest.php</file>
             <file>Unit/Installer/InstallerToolPathTest.php</file>
+            <file>Unit/Plugin/PluginLifecycleGuardsTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>
