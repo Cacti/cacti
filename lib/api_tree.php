@@ -871,6 +871,9 @@ function api_tree_rename_node($tree_id, $node_id = '', $title = '') {
 				SET title = ?
 				WHERE graph_tree_id = ?
 				AND id = ?', array($title, $tree_id, $leaf_id));
+
+			/* a sorted branch places the renamed item by its new title */
+			api_tree_sort_branch($leaf_id, $tree_id, true, false);
 		}
 	}
 

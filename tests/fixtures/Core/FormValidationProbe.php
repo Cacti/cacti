@@ -316,6 +316,9 @@ try {
 
 			break;
 		case 'tree_rename':
+			function api_tree_sort_branch(...$args) {
+			}
+
 			$pdo->exec('CREATE TABLE graph_tree_items (id INTEGER, graph_tree_id INTEGER, parent INTEGER, title TEXT)');
 			$pdo->exec("INSERT INTO graph_tree_items VALUES (10, 1, 0, 'Servers'), (11, 1, 0, 'Network'), (12, 1, 10, 'Network')");
 
