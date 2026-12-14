@@ -1075,6 +1075,12 @@ msgstr "Alefa"
 msgid "Disable"
 msgstr "Ajanony"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "Ny anaran'ity Môdely grafika ity."
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Nisy fikasana hanao tsindrona SQL tao amin'ny fanaovana ho azy ny kisary"
@@ -1812,6 +1818,10 @@ msgid "Clear Filtered"
 msgstr "Fafao ny voasivana"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "Tsindrio ny 'Tohizo' raha hamafa ireto Safidy SNMP manaraka ireto."
 
@@ -2206,6 +2216,10 @@ msgid "Invalid CDEF"
 msgstr "CDEF tsy manan-kery"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr "Misy CDEF iray na maromaro ampiasaina amin'izao fotoana izao ka tsy azo fafana."
 
@@ -2586,6 +2600,12 @@ msgid "No Color Templates Found"
 msgstr "Tsy nahitana Lasitra Loko"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "Ny anaran'ity Môdely grafika ity."
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "Tsy hita ny Môdely loko na ny singa."
 
@@ -2949,6 +2969,12 @@ msgid "Input Whitelisting is in effect.  Changes in this Data Input Method requi
 msgstr "Mandeha ny lisitra fotsy ho an'ny fampidirana. Ny fanovana amin'ity Fomba fampidirana tahiry ity dia mitaky fampandehanana indray ny skripta CLI momba ny lisitra fotsy ho an'ny fampidirana (cli/input_whitelist.php) amin'ny alalan'ny safidy --audit sy --update alohan'ny hanontaniana indray ny Loharanon-tahiry."
 
 #: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "Ny fomba ampiasaina hanangonana vaovao ho an'ity Fomba fampidirana angona ity."
+
+#: data_input.php
 #, php-format
 msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Ny saha fampidirana <%1$s> dia mitaky Kaody karazana manokana \"%2$s\"."
@@ -3163,6 +3189,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "Ny isan'ny Môdelin'ny grafika mampiasa ity Fangatahana angona ity."
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Tsindrio ny 'Tohizo' mba hamafana ity Fangatahana Angona manaraka ity."
@@ -3189,6 +3221,12 @@ msgid "Duplicate Data Query"
 msgid_plural "Duplicate Data Queries"
 msgstr[0] "Ataovy dika mitovy ny Fangatahana Angona"
 msgstr[1] "Ataovy dika mitovy ireo Fangatahana Angona"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "Ny anaran'ity Môdely grafika ity."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3357,6 +3395,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Ny fanovana ny fitepona eto amin'ity pejy ity dia tsy manova ny fitepona ho an'ny loharanon'angona efa misy. Ampiasao ny fiasan'ny RRDtool 'tune' mba hanovana ny fitepon'ny rakitra RRD efa misy, na alefaso ny fitaovana CLI update_heartbeat.php hanitsiana izany.<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "Ny anaran'ity Môdely grafika ity."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3585,6 +3629,12 @@ msgid "Reapply Suggested Names"
 msgstr "Ampiharo indray ny Anarana Soso-kevitra"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "Ny Fomba fampidirana angona ampiasaina hanangonana angona ho an'ireo Loharanon'angona mifandray amin'ity Fangatahana angona ity."
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "Tsindrio ny 'Tohizo' mba hamafana ity Loharanon'angona manaraka ity"
@@ -3687,6 +3737,12 @@ msgstr "Tsy nisy Nampidirina"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "Tsy misy Saha Fampidirana ho an'ny Loharano Fampidirana Angona Voafidy"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "Tsy misy ny Loharanon'angona."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3894,6 +3950,12 @@ msgstr "Tsy misy Fitambarana"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Hanova Profil"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "Ny anaran'ity Môdely grafika ity."
 
 #: data_templates.php
 #, php-format
@@ -4228,6 +4290,10 @@ msgid "Quick Sync Graphs"
 msgstr "Fampifanarahana haingana ny grafika"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "Ny fampifanarahana ny Môdely grafika '%1$s' dia nahitana fanamboarana %2$s!"
@@ -4365,6 +4431,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr "Tsy manan-kery ny fifandraisana fampidirana singa grafika."
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "Ny anaran'ity Môdely grafika ity."
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "Fidirana singan-kisary [hanova kisary: %s]"
@@ -4393,6 +4465,12 @@ msgstr "Max:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "Min:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "Ny anaran'ity Môdely grafika ity."
 
 #: graph_templates_items.php
 #, php-format
@@ -4602,6 +4680,12 @@ msgstr "Kisary noforonina: %s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "HADISOANA: Tsy misy loharanon-drakitra mifandray. Jereo ny lasitra"
+
+#: graphs.php
+#, fuzzy
+#| msgid "The Graph you requested does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "Tsy misy ny Kisary nangatahinao."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4825,6 +4909,12 @@ msgstr "Ny famantarana (ID) anatiny ao amin'ny angon-drakitra ho an'ity Kisary i
 #: graphs.php
 msgid "Empty Graph"
 msgstr "Kisary foana"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "Ny anaran'ity Môdely grafika ity."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20299,6 +20389,10 @@ msgid "Severity Level: %s"
 msgstr "Haavon'ny hamafiny: %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "Tsy hita ny VDEF."
 
@@ -20489,12 +20583,6 @@ msgstr "Misy CDEF iray na maromaro ampiasaina amin'izao fotoana izao ka tsy azo 
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr "Misy CDEF iray na maromaro ampiasaina amin'izao fotoana izao ka tsy azo fafana."
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "Ny anaran'ity Môdely grafika ity."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."
