@@ -38,8 +38,12 @@ case 'save':
 	$errors = array();
 	$inserts = array();
 
-	/* the primary admin and the signed in user may not become the guest or template user */
-	$reserved_accounts = array_diff(array(intval(read_config_option('admin_user')), intval($_SESSION['sess_user_id'] ?? 0)), array(0));
+	/* the primary admin, also one chosen in this save, and the signed in user may not become the guest or template user */
+	$reserved_accounts = array_diff(array(
+		intval(read_config_option('admin_user')),
+		intval(isset_request_var('admin_user') ? get_nfilter_request_var('admin_user') : 0),
+		intval($_SESSION['sess_user_id'] ?? 0)
+	), array(0));
 
 	foreach ($settings[get_request_var('tab')] as $field_name => $field_array) {
 		if (($field_array['method'] == 'header') || ($field_array['method'] == 'spacer' )){

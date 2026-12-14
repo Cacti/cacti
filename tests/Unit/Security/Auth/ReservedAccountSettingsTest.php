@@ -34,8 +34,10 @@ test('the primary admin or the signed in user cannot be saved as the Guest User 
 	$admin = reserved_account_probe(array('mode' => 'save', 'request' => array('guest_user' => '0', 'user_template' => '1')));
 	$self  = reserved_account_probe(array('mode' => 'save', 'request' => array('guest_user' => '5', 'user_template' => '0')));
 	$other = reserved_account_probe(array('mode' => 'save', 'request' => array('guest_user' => '3', 'user_template' => '4')));
+	$moved = reserved_account_probe(array('mode' => 'save', 'request' => array('admin_user' => '4', 'guest_user' => '0', 'user_template' => '4')));
 
 	expect($admin['errors'])->toBe(array('user_template'))
+		->and($moved['errors'])->toBe(array('user_template'))
 		->and($admin['queries'])->toBe(array(array('REPLACE INTO settings (name, value) VALUES (?, ?)', array('guest_user', '0'))))
 		->and($self['errors'])->toBe(array('guest_user'))
 		->and($other['errors'])->toBe(array())
