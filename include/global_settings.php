@@ -3146,6 +3146,15 @@ $settings['data'] = [
 			__('RRDtool Proxy Server')
 		]
 	],
+	'rrd_additional_paths' => [
+		'friendly_name' => __('Additional RRDfile Folders'),
+		'description'   => __('Cacti creates and updates RRDfiles only in its RRA folder.  If some of your RRDfiles are stored elsewhere, for example through a symbolic link to another disk, enter each of those folders here as an absolute path, one per line.'),
+		'method'        => 'textarea',
+		'default'       => '',
+		'textarea_rows' => '4',
+		'textarea_cols' => '80',
+		'max_length'    => 2048
+	],
 	'extended_paths_header' => [
 		'friendly_name' => __('Structure RRDfile Paths'),
 		'method'        => 'spacer',
