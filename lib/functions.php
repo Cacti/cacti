@@ -296,26 +296,18 @@ function set_user_setting($config_name, $value, $user = -1) {
  * @return bool True if a value exists, false if a value does not exist.
  */
 function user_setting_exists($config_name, $user_id) {
-	static $user_setting_values = array();
-
-	if (!isset($user_setting_values[$config_name])) {
-		$value = 0;
-		if (db_table_exists('settings_user')) {
-			$value = db_fetch_cell_prepared('SELECT COUNT(*)
-				FROM settings_user
-				WHERE name = ?
-				AND user_id = ?',
-				array($config_name, $user_id));
-		}
-
-		if ($value !== false && $value > 0) {
-			$user_setting_values[$config_name] = true;
-		} else {
-			$user_setting_values[$config_name] = false;
-		}
+	if (!db_table_exists('settings_user')) {
+		return false;
 	}
 
-	return $user_setting_values[$config_name];
+	/* not cached: the answer depends on the user as well as the name, and a setting can be saved or cleared later in the request */
+	$value = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM settings_user
+		WHERE name = ?
+		AND user_id = ?',
+		array($config_name, $user_id));
+
+	return ($value !== false && $value > 0);
 }
 
 /**
@@ -976,6 +968,14 @@ function read_config_option($config_name, $force = false) {
 		// version
 		if ($sess) {
 			$value = $_SESSION['sess_config_array'][$config_name];
+		} else {
+			$value = $config['config_options_array'][$config_name];
+		}
+	}
+
+	return $value;
+}
+
 /**
  * Finds the Poller Interval in seconds. The stored value can be empty, text,
  * zero or negative, for example after a hand edit of the settings table. None
@@ -990,14 +990,6 @@ function read_poller_interval($force = false) {
 	$interval = (int) read_config_option('poller_interval', $force);
 
 	return $interval > 0 ? $interval : 300;
-}
-
-		} else {
-			$value = $config['config_options_array'][$config_name];
-		}
-	}
-
-	return $value;
 }
 
 /**
@@ -1373,6 +1365,11 @@ function raise_message_html($message_id, $message = '', $message_level = MESSAGE
 
 	if ($need_session) {
 		cacti_session_start();
+	}
+
+	/* text stored in place of the list is shown as one error, so keep it as an entry */
+	if (isset($_SESSION['sess_messages']) && !is_array($_SESSION['sess_messages'])) {
+		$_SESSION['sess_messages'] = empty($_SESSION['sess_messages']) ? array() : array('custom_error' => array('level' => MESSAGE_LEVEL_ERROR, 'message' => $_SESSION['sess_messages']));
 	}
 
 	if (!isset($_SESSION['sess_messages'])) {
@@ -5641,7 +5638,8 @@ function sanitize_uri($uri) {
 
 	if (strpos($uri, 'graph_view.php')) {
 		if (!strpos($uri, 'action=')) {
-			$uri = $uri . (strpos($uri, '?') ? '&':'?') . 'action=' . get_nfilter_request_var('action');
+			$action = get_nfilter_request_var('action');
+			$uri    = $uri . (strpos($uri, '?') ? '&':'?') . 'action=' . (is_array($action) ? '' : $action);
 		}
 	}
 
