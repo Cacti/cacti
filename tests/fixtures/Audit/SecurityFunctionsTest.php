@@ -571,7 +571,7 @@ it('delivers a complete external log write and reports delivery', function () {
 	}
 });
 
-it('marks a finished event failed rather than writing to a refused or missing external log', function () {
+it('marks a finished event failed rather than writing to a refused or linked external log, and creates a missing one', function () {
 	audit_test_reset_db_mocks();
 	audit_test_set_config_option('audit_log_external', 'on');
 	audit_test_mock_db('db_fetch_row_prepared', 'FROM audit_log', ['request_status' => 'completed', 'external_status' => 'pending']);
@@ -587,13 +587,28 @@ it('marks a finished event failed rather than writing to a refused or missing ex
 	audit_test_set_config_option('audit_log_external_path', $refused);
 	audit_deliver_external_event(5);
 
-	audit_test_set_config_option('audit_log_external_path', sys_get_temp_dir() . '/audit-missing-' . bin2hex(random_bytes(6)) . '.log');
+	// A CLI or authentication event may be the first to reach a new destination
+	$missing = sys_get_temp_dir() . '/audit-missing-' . bin2hex(random_bytes(6)) . '.log';
+	audit_test_set_config_option('audit_log_external_path', $missing);
 	audit_deliver_external_event(5);
 
-	expect($updates)->toBe([
-		audit_external_log_path_error($refused),
-		'Destination is not a regular file or is a symbolic link.',
-	])->and(file_exists($refused))->toBeFalse();
+	$linked = sys_get_temp_dir() . '/audit-linked-' . bin2hex(random_bytes(6)) . '.log';
+	symlink($missing, $linked);
+	audit_test_set_config_option('audit_log_external_path', $linked);
+	audit_deliver_external_event(5);
+
+	try {
+		expect($updates)->toBe([
+			audit_external_log_path_error($refused),
+			'',
+			'Destination is not a regular file or is a symbolic link.',
+		])->and(file_exists($refused))->toBeFalse()
+			->and(is_file($missing))->toBeTrue()
+			->and(fileperms($missing) & 0777)->toBe(0600);
+	} finally {
+		unlink($linked);
+		unlink($missing);
+	}
 });
 
 it('does not retry external delivery to a refused path', function () {

@@ -1089,6 +1089,30 @@ function audit_set_external_status(int $id, string $status, string $error = ''):
 }
 
 /**
+ * Whether the validated external log path is a regular file to append to,
+ * creating it, readable by its owner only, when it does not exist yet.  The
+ * file is created exclusively, so neither a file nor a symbolic link that
+ * appears in its place is followed or overwritten.  CLI, authentication and
+ * retried events reach the file through here, not only page requests.
+ *
+ * @param string $path A path audit_external_log_path_error() accepted.
+ *
+ * @return bool
+ */
+function audit_external_log_ready(string $path): bool {
+	if (!file_exists($path) && !is_link($path) && is_writable(dirname($path))) {
+		$file = @fopen($path, 'x');
+
+		if ($file !== false) {
+			fclose($file);
+			@chmod($path, 0600);
+		}
+	}
+
+	return is_file($path) && !is_link($path);
+}
+
+/**
  * Delivers a single audit event to its configured external log file, when
  * external logging is enabled, the event has finished processing, and it
  * hasn't already been delivered. Called from audit_record_event() and
@@ -1120,7 +1144,7 @@ function audit_deliver_external_event(int $id): void {
 		return;
 	}
 
-	if (!is_file($path) || is_link($path)) {
+	if (!audit_external_log_ready($path)) {
 		audit_set_external_status($id, 'failed', 'Destination is not a regular file or is a symbolic link.');
 
 		return;
@@ -1148,7 +1172,7 @@ function audit_retry_external_logs(): void {
 
 	$path = (string) read_config_option('audit_log_external_path');
 
-	if (audit_external_log_path_error($path) !== '' || !is_file($path) || is_link($path)) {
+	if (audit_external_log_path_error($path) !== '' || !audit_external_log_ready($path)) {
 		return;
 	}
 
@@ -3242,10 +3266,8 @@ function audit_capture_request(): void {
 			if (is_writable(dirname($audit_log))) {
 				cacti_log(sprintf('NOTE: The Audit Log file \'%s\' does not exist.  Creating it.', $audit_log), false, 'AUDIT');
 
-				if (!touch($audit_log)) {
+				if (!audit_external_log_ready($audit_log)) {
 					cacti_log(sprintf('ERROR: Unable to create Audit Log file \'%s\'.', $audit_log), false, 'AUDIT');
-				} else {
-					@chmod($audit_log, 0600);
 				}
 			} else {
 				cacti_log(sprintf('ERROR: Audit Log file path \'%s\' does not exist and the path is not writeable.', $audit_log), false, 'AUDIT');
