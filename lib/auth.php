@@ -1388,42 +1388,22 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 		return true;
 	}
 
-	// check for group perms
-	$groups = db_fetch_assoc_prepared("SELECT uag.policy_trees
+	// each group's policy is judged against that group's own Tree exceptions
+	$groups = db_fetch_assoc_prepared("SELECT uag.policy_trees, uagp.item_id
 		FROM user_auth_group AS uag
 		INNER JOIN user_auth_group_members AS uagm
 		ON uag.id = uagm.group_id
+		LEFT JOIN user_auth_group_perms AS uagp
+		ON uagp.group_id = uag.id
+		AND uagp.type = 2
+		AND uagp.item_id = ?
 		WHERE uag.enabled = 'on'
 		AND uagm.user_id = ?",
-		[$user_id]);
-
-	if (!cacti_sizeof($groups)) {
-		$_SESSION[SESS_TREE_PERMS][$tree_id] = false;
-
-		return false;
-	}
+		[$tree_id, $user_id]);
 
 	foreach ($groups as $g) {
-		if (auth_check_perms($trees, $g['policy_trees'])) {
-			$_SESSION[SESS_TREE_PERMS][$tree_id] = true;
+		$gtrees = $g['item_id'] === null ? [] : [$g['item_id']];
 
-			return true;
-		}
-	}
-
-	// check for group trees
-	$gtrees = db_fetch_assoc_prepared("SELECT uagm.user_id
-		FROM user_auth_group AS uag
-		INNER JOIN user_auth_group_members AS uagm
-		ON uag.id = uagm.group_id
-		INNER JOIN user_auth_group_perms as uagp
-		ON uagp.group_id = uag.id
-		WHERE uag.enabled = 'on'
-		AND uagm.user_id = ?
-		AND uagp.item_id = ?",
-		[$user_id, $tree_id]);
-
-	foreach ($groups as $g) {
 		if (auth_check_perms($gtrees, $g['policy_trees'])) {
 			$_SESSION[SESS_TREE_PERMS][$tree_id] = true;
 
