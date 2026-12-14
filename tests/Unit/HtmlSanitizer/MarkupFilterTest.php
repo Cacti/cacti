@@ -344,6 +344,42 @@ describe('contexts', function (): void {
 });
 
 describe('input handling', function (): void {
+	it('keeps a less-than sign that opens no markup as text', function (string $input, string $expected): void {
+		$filter = safe_filter();
+		$output = $filter->clean($input);
+
+		expect($output)->toBe($expected)
+			->and($filter->clean($output))->toBe($output);
+	})->with([
+		'before a space'      => ['Access denied. Users < 5 years old.', 'Access denied. Users &lt; 5 years old.'],
+		'before a digit'      => ['1 <2', '1 &lt;2'],
+		'before an operator'  => ['a <= b <- c', 'a &lt;= b &lt;- c'],
+		'at the end of input' => ['x <', 'x &lt;'],
+		'before non-ASCII'    => ["a <\u{00E9} b", "a &lt;\u{00E9} b"],
+	]);
+
+	it('sanitises tags, attributes and comments beside a less-than sign as before', function (): void {
+		$input = 'a <= b <b title="x < y" onclick="alert(1)">bold</b><!-- <i>hidden</i> --> <script>alert(1)</script>c';
+
+		expect(safe_filter()->clean($input))->toBe('a &lt;= b <b title="x &lt; y">bold</b> c');
+	});
+
+	it('never turns an escaped less-than sign into markup', function (string $input, string $expected): void {
+		$filter = safe_filter();
+		$output = $filter->clean($input);
+
+		expect($output)->toBe($expected)
+			->and($output)->not->toMatch('/<(?!\/?(?:img|b)>)/')
+			->and($filter->clean($output))->toBe($output);
+	})->with([
+		'space before the name'        => ['< img src=x onerror=alert(1)>', '&lt; img src=x onerror=alert(1)&gt;'],
+		'doubled before a tag'         => ['<<img src=x onerror=alert(1)>', '&lt;<img>'],
+		'doubled before a space'       => ['<< script>alert(1)</script>', '&lt;&lt; script&gt;alert(1)'],
+		'space before an end tag'      => ['< /b>x', '&lt; /b&gt;x'],
+		'percent-encoded name'         => ['<%73cript>alert(1)</script>', '&lt;%73cript&gt;alert(1)'],
+		'character reference for name' => ['<&#115;cript>alert(1)</script>', '&lt;script&gt;alert(1)'],
+	]);
+
 	it('truncates input to the maximum length', function (): void {
 		$policy = SanitizerPolicy::safeDefaults()->limitInputBytes(10);
 

@@ -81,6 +81,15 @@ final readonly class MarkupFilter {
 	 */
 	private const string CHARACTER_REFERENCE = '/&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));?/';
 
+	/**
+	 * A '<' that cannot start a tag, end tag, comment, doctype or processing
+	 * instruction. The WHATWG parser reads it as text, but libxml's HTML
+	 * parser drops it and everything after it up to the next '<', so such a
+	 * '<' becomes '&lt;' before parsing. A reference is always text, so this
+	 * cannot make the parser see markup that it did not see before.
+	 */
+	private const string BARE_LESS_THAN = '/<(?![A-Za-z\/!?])/';
+
 	/** Attribute and element names the filter is prepared to emit. */
 	private const string NAME_PATTERN = '/^[a-z][a-z0-9_:-]*$/';
 
@@ -131,8 +140,8 @@ final readonly class MarkupFilter {
 	 * Steps, in this order:
 	 * 1. Cut the input at the policy's byte limit, on a UTF-8 character
 	 *    boundary. This comes first so that every later step, including the
-	 *    encoding check, works on bounded input (step 4 can at most triple it,
-	 *    replacing a 1 byte NUL with the 3 byte U+FFFD).
+	 *    encoding check, works on bounded input (step 4 can at most quadruple
+	 *    it, replacing a 1 byte '<' with the 4 byte '&lt;').
 	 * 2. Return '' for input that is not valid UTF-8, in every context. Cacti
 	 *    stores text as UTF-8, so invalid bytes mean the value is not what was
 	 *    written; guessing what was meant could change what the browser parses.
@@ -140,7 +149,9 @@ final readonly class MarkupFilter {
 	 * 4. Body and head: replace NUL and numeric references libxml cannot hold
 	 *    with U+FFFD (the WHATWG parser does the same for NUL, surrogates and
 	 *    code points beyond U+10FFFF), so libxml does not cut a value short at
-	 *    them; then parse and rebuild until the output is a fixed point.
+	 *    them; write each '<' that cannot open markup as '&lt;', so libxml
+	 *    keeps it as text (see BARE_LESS_THAN); then parse and rebuild until
+	 *    the output is a fixed point.
 	 * 5. Output longer than the limit (encoding lengthens it) is replaced by the
 	 *    output of a shorter input prefix that fits (see fittingPrefix() for
 	 *    its cost; fragments within the setting forms' caps of 512 and 1024
@@ -164,6 +175,8 @@ final readonly class MarkupFilter {
 			// preg_replace_callback() returns null only on a PCRE failure, impossible
 			// for this constant non-UTF-8-mode pattern; the coalesce satisfies the type.
 			$html = preg_replace_callback(self::CHARACTER_REFERENCE, self::characterReference(...), str_replace("\0", "\u{FFFD}", $html)) ?? ''; // @pest-mutate-ignore: EmptyStringToNotEmpty
+			// As above, a PCRE failure is impossible for this constant pattern.
+			$html = preg_replace(self::BARE_LESS_THAN, '&lt;', $html) ?? ''; // @pest-mutate-ignore: EmptyStringToNotEmpty
 		}
 
 		$output = $this->render($html, $context);
