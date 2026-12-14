@@ -59,12 +59,33 @@ test('a session that signed in before Logout Everywhere ends when its permission
 	$after  = session_revoke_probe(array('mode' => 'realm', 'revoked' => '1700000000500000', 'auth_time' => 1700000000500000));
 	$never  = session_revoke_probe(array('mode' => 'realm', 'revoked' => ''));
 
-	expect($before['output'])->toContain('cactiLoginSuspend')
+	expect($before['output'])->toContain('cactiRedirect')
 		->and($before['session'])->not->toHaveKey('sess_user_id')
-		->and($legacy['output'])->toContain('cactiLoginSuspend')
+		->and($legacy['output'])->toContain('cactiRedirect')
+		->and($legacy['session'])->not->toHaveKey('sess_user_id')
 		->and($after['output'])->toContain('cactiRedirect')
 		->and($after['session']['sess_user_id'])->toBe(7)
 		->and($never['output'])->toContain('cactiRedirect');
+});
+
+test('a page load after the session ended is sent to the login or logout page, not left blank', function () {
+	$revoked  = session_revoke_probe(array('mode' => 'realm', 'ajax' => false, 'revoked' => '1700000000500000', 'auth_time' => 1600000000000000));
+	$disabled = session_revoke_probe(array('mode' => 'realm', 'ajax' => false, 'enabled' => ''));
+	$ajax     = session_revoke_probe(array('mode' => 'realm', 'enabled' => ''));
+
+	expect($revoked)->toMatchArray(array('output' => '', 'headers' => array('Location: /cacti/index.php')))
+		->and($revoked['session'])->not->toHaveKey('sess_user_id')
+		->and($disabled)->toMatchArray(array('output' => '', 'headers' => array('Location: /cacti/logout.php?action=disabled')))
+		->and($disabled['session'])->not->toHaveKey('sess_user_id')
+		->and($ajax['output'])->toContain('cactiLoginSuspend')
+		->and($ajax['session'])->not->toHaveKey('sess_user_id');
+});
+
+test('a page load after an admin changed the permissions renders with the permissions read again', function () {
+	$result = session_revoke_probe(array('mode' => 'realm', 'ajax' => false, 'revoked' => ''));
+
+	expect($result)->toMatchArray(array('output' => '', 'headers' => array(), 'result' => true))
+		->and($result['session']['sess_user_id'])->toBe(7);
 });
 
 test('ending the sessions of another user keeps the current session and its sign in time', function () {

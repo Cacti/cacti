@@ -1240,7 +1240,9 @@ function is_realm_allowed($realm, $check_user = false) {
 						WHERE id = ?',
 						array($_SESSION['sess_user_id']));
 
-					if (($enabled == '' && get_guest_account() !== $_SESSION['sess_user_id']) || auth_session_revoked($_SESSION['sess_user_id'])) {
+					$disabled = ($enabled == '' && get_guest_account() !== $_SESSION['sess_user_id']);
+
+					if ($disabled || auth_session_revoked($_SESSION['sess_user_id'])) {
 						db_execute_prepared('DELETE FROM user_auth_cache
 							WHERE user_id = ?',
 							array($_SESSION['sess_user_id']));
@@ -1248,14 +1250,25 @@ function is_realm_allowed($realm, $check_user = false) {
 						kill_session_var('sess_user_id');
 						auth_clear_session_caches();
 
-						print '<span style="display:none;">cactiLoginSuspend</span>';
+						/* a page load is sent on, an AJAX call tells the page; only a disabled account is told why */
+						if (!is_page_ajax()) {
+							header('Location: ' . $config['url_path'] . ($disabled ? 'logout.php?action=disabled' : 'index.php'));
+						} elseif ($disabled) {
+							print '<span style="display:none;">cactiLoginSuspend</span>';
+						} else {
+							print '<span style="display:none;">cactiRedirect</span>';
+						}
+
 						exit;
 					} else {
 						auth_clear_session_caches();
 					}
 
-					print '<span style="display:none;">cactiRedirect</span>';
-					exit;
+					/* a page load renders with the permissions read again below */
+					if (is_page_ajax()) {
+						print '<span style="display:none;">cactiRedirect</span>';
+						exit;
+					}
 				} else {
 					auth_clear_session_caches();
 				}
