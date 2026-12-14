@@ -267,7 +267,8 @@ function audit_is_sensitive_key(mixed $key): int|false {
  * @return int|false 1 when sensitive, 0 when not, false on a regex error.
  */
 function audit_is_sensitive_name(string $name): int|false {
-	return preg_match('/(?:pass(?:word)?|phrase|pwd|pw$|token|secret|api[_-]?key|priv(?:ate)?[_-]?key|community|(?:read|write)string|credential|authorization|authentication)/i', $name);
+	// SAMLResponse and SAMLRequest carry the signed authentication assertion
+	return preg_match('/(?:pass(?:word)?|phrase|pwd|pw$|token|secret|api[_-]?key|priv(?:ate)?[_-]?key|community|(?:read|write)string|credential|authorization|authentication|saml(?:response|request)|^(?:key|psk|pin|otp|totp)$)/i', $name);
 }
 
 /**
@@ -2600,7 +2601,14 @@ function audit_enforce_syslog_settings_request(?array $post = null, ?array $quer
 	$query ??= filter_input_array(INPUT_GET, FILTER_UNSAFE_RAW);
 	$post  = array_merge(is_array($query) ? $query : [], $post);
 
-	if (($post['action'] ?? '') !== 'save' || ($post['tab'] ?? '') !== 'audit') {
+	// settings.php takes the first element of an array action and passes the
+	// tab through sanitize_search_string(), so compare what it will act on
+	$action = $post['action'] ?? '';
+	$action = is_array($action) ? reset($action) : $action;
+	$tab    = $post['tab'] ?? '';
+	$tab    = is_scalar($tab) ? sanitize_search_string((string) $tab) : '';
+
+	if ($action !== 'save' || $tab !== 'audit') {
 		return;
 	}
 
@@ -2969,15 +2977,54 @@ function audit_cli_request_excluded(): bool {
 		return false;
 	}
 
-	$script = (string) $_SERVER['argv'][0];
+	$base   = realpath(CACTI_PATH_BASE);
+	$script = realpath((string) $_SERVER['argv'][0]);
 
-	foreach (['poller', 'cmd.php', '/scripts/', 'script_server.php', '_process.php'] as $needle) {
-		if (str_contains($script, $needle)) {
-			return true;
-		}
+	if ($base === false || $script === false || !str_starts_with($script, $base . DIRECTORY_SEPARATOR)) {
+		return false;
 	}
 
-	return false;
+	$script = str_replace(DIRECTORY_SEPARATOR, '/', substr($script, strlen($base) + 1));
+
+	// Data input scripts run once per poll
+	if (str_starts_with($script, 'scripts/')) {
+		return true;
+	}
+
+	return in_array($script, audit_collection_scripts(), true);
+}
+
+/**
+ * The scripts, relative to the Cacti directory, that the data collectors
+ * run on every polling cycle or in the background.  Administrative scripts,
+ * such as those in cli/, are audited.
+ *
+ * @return list<string>
+ */
+function audit_collection_scripts(): array {
+	return [
+		'cactid.php',
+		'cmd.php',
+		'cmd_realtime.php',
+		'poller.php',
+		'poller_automation.php',
+		'poller_boost.php',
+		'poller_commands.php',
+		'poller_dsstats.php',
+		'poller_maintenance.php',
+		'poller_realtime.php',
+		'poller_recovery.php',
+		'poller_reports.php',
+		'poller_rrdcheck.php',
+		'poller_spikekill.php',
+		'script_server.php',
+		'service_check.php',
+		'snmpagent_mibcache.php',
+		'snmpagent_mibcachechild.php',
+		'snmpagent_persist.php',
+		'install/background.php',
+		'install/log_retention_copy.php',
+	];
 }
 
 /**

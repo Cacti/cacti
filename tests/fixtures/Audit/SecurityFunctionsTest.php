@@ -203,7 +203,11 @@ it('accepts a .log file in the Cacti log directory or outside the Cacti director
 
 it('redacts credential-like field names the keyword list used to miss', function (string $name) {
 	expect(audit_redact_sensitive_data([$name => 'hunter2']))->toBe([$name => '[REDACTED]']);
-})->with(['pwd', 'dbpw', 'db_pw', 'snmp_readstring', 'snmp_writestring', 'privkey', 'ssh_priv_key']);
+})->with(['pwd', 'dbpw', 'db_pw', 'snmp_readstring', 'snmp_writestring', 'privkey', 'ssh_priv_key', 'SAMLResponse', 'SAMLRequest', 'key', 'psk', 'pin', 'otp', 'totp']);
+
+it('keeps fields whose names only contain a short credential word', function (string $name) {
+	expect(audit_redact_sensitive_data([$name => 'value']))->toBe([$name => 'value']);
+})->with(['monkey', 'keyword', 'pinned', 'description']);
 
 // An unauthenticated POST can carry many value_<id> fields; they must not each cost a query.
 it('looks up every custom data input value in one bounded query', function () {

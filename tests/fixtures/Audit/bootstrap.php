@@ -707,6 +707,33 @@ if (!function_exists('sanitize_unserialize_selected_items')) {
 	}
 }
 
+// settings.php sanitizes the tab with the core function, so the guard is
+// tested against the same code rather than a copy of it
+require_once CACTI_PATH_BASE . '/tests/Helpers/SourceSlice.php';
+cacti_fixture_source_function(CACTI_PATH_BASE . '/lib/functions.php', 'sanitize_search_string', 'AuditTestCore');
+
+if (!function_exists('cacti_count')) {
+	/**
+	 * @param mixed $array
+	 *
+	 * @return int
+	 */
+	function cacti_count($array) {
+		return is_countable($array) ? count($array) : 0;
+	}
+}
+
+if (!function_exists('sanitize_search_string')) {
+	/**
+	 * @param string $string
+	 *
+	 * @return string
+	 */
+	function sanitize_search_string(string $string): string {
+		return AuditTestCore\sanitize_search_string($string);
+	}
+}
+
 /**
  * Thrown by the cacti_redirect() stand-in, which must not return.
  */

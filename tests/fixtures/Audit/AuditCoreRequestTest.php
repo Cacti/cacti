@@ -41,6 +41,10 @@ function audit_core_test_called(string $fn): array {
 test('a data collection process is never audited and costs no schema lookup', function (string $script) {
 	audit_test_set_config_option('audit_enabled', 'on');
 
+	if (!str_starts_with($script, '/')) {
+		chdir(CACTI_PATH_BASE);
+	}
+
 	unset($_SERVER['REQUEST_METHOD']);
 	$_SERVER['SCRIPT_NAME'] = $script;
 	$_SERVER['argv']        = [$script, '--poller=1'];
@@ -49,11 +53,27 @@ test('a data collection process is never audited and costs no schema lookup', fu
 
 	expect($GLOBALS['__test_db_calls'])->toBe([]);
 })->with([
-	'poller'        => ['/var/www/html/cacti/poller.php'],
-	'cmd.php'       => ['/var/www/html/cacti/cmd.php'],
-	'script server' => ['/var/www/html/cacti/script_server.php'],
-	'input script'  => ['/var/www/html/cacti/scripts/ss_host_cpu.php'],
-	'background'    => ['/var/www/html/cacti/cli/poller_reindex_process.php'],
+	'poller'          => [CACTI_PATH_BASE . '/poller.php'],
+	'cmd.php'         => [CACTI_PATH_BASE . '/cmd.php'],
+	'realtime'        => [CACTI_PATH_BASE . '/cmd_realtime.php'],
+	'script server'   => [CACTI_PATH_BASE . '/script_server.php'],
+	'input script'    => [CACTI_PATH_BASE . '/scripts/ss_fping.php'],
+	'service check'   => [CACTI_PATH_BASE . '/service_check.php'],
+	'MIB cache'       => [CACTI_PATH_BASE . '/snmpagent_mibcache.php'],
+	'relative path'   => ['./poller.php'],
+	'installer child' => [CACTI_PATH_BASE . '/install/background.php'],
+]);
+
+test('administrative scripts are audited even when their name mentions the poller', function (string $script) {
+	expect(audit_cli_request_excluded())->toBeFalse();
+
+	$_SERVER['argv'] = [$script];
+
+	expect(audit_cli_request_excluded())->toBeFalse();
+})->with([
+	'migrate_poller' => [CACTI_PATH_BASE . '/cli/migrate_poller.php'],
+	'reindex'        => [CACTI_PATH_BASE . '/cli/poller_reindex_hosts.php'],
+	'outside Cacti'  => ['/usr/local/bin/poller.php'],
 ]);
 
 test('a CLI script is not audited while the Audit Log is disabled', function () {
@@ -101,6 +121,10 @@ test('a save of the Audit settings tab routed through the query string still nee
 	'action and tab in the query' => [[], ['action' => 'save', 'tab' => 'audit']],
 	'tab in the query'            => [['action' => 'save'], ['tab' => 'audit']],
 	'fields in the query'         => [['action' => 'save', 'tab' => 'audit'], ['audit_enabled' => '']],
+	// settings.php sanitizes the tab and takes the first array action
+	'tab that sanitizes to audit' => [['action' => 'save', 'tab' => '(audit)'], []],
+	'quoted tab'                  => [['action' => 'save', 'tab' => "'audit'"], []],
+	'array action'                => [['action' => ['save'], 'tab' => 'audit'], []],
 ]);
 
 test('the user_log identity is found as the 1.3.0 index or the earlier primary key', function (array $rows, bool $supported) {
