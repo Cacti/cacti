@@ -167,13 +167,13 @@ function graph_template_request(array $values): array {
 }
 
 test('a graph template needs a drawable size and a unit exponent rrdtool accepts', function () {
-	foreach ([['height' => '0'], ['width' => '0'], ['width' => '99999999'], ['unit_exponent_value' => '99'], ['unit_exponent_value' => '2']] as $values) {
+	foreach ([['height' => '0'], ['width' => '0'], ['width' => '99999999'], ['unit_exponent_value' => '100'], ['unit_exponent_value' => '3.5']] as $values) {
 		$field = array_key_first($values);
 
 		expect(template_form_probe('graph_template', graph_template_request($values))['errors'])->toBe([$field]);
 	}
 
-	foreach (['-18', '-3', '0', '6', '18'] as $exponent) {
+	foreach (['-18', '-3', '0', '2', '7', '99'] as $exponent) {
 		expect(template_form_probe('graph_template', graph_template_request(['unit_exponent_value' => $exponent]))['calls'])
 			->toContain('sql_save:graph_templates_graph');
 	}
