@@ -460,9 +460,10 @@ function audit_process_request_vars(): void {
 			'default' => '1'
 			],
 		'filter' => [
-			'filter'  => FILTER_DEFAULT,
+			'filter'  => FILTER_CALLBACK,
 			'pageset' => true,
-			'default' => ''
+			'default' => '',
+			'options' => ['options' => 'sanitize_search_string']
 			],
 		'sort_column' => [
 			'filter'  => FILTER_CALLBACK,
@@ -543,7 +544,7 @@ function audit_log(): void {
 						<?php print __('Search'); ?>
 					</td>
 					<td>
-						<input id='filter' type='text' size='25' value='<?php print html_escape_request_var('filter'); ?>'>
+						<input id='filter' type='text' size='25' value='<?php print html_escape_attr(get_request_var('filter')); ?>'>
 					</td>
 					<td>
 						<?php print __('Page'); ?>
@@ -556,7 +557,7 @@ function audit_log(): void {
 
 	if (cacti_sizeof($pages)) {
 		foreach ($pages as $page) {
-			print "<option value='" . html_escape($page) . "'";
+			print "<option value='" . html_escape_attr($page) . "'";
 
 			if (get_request_var('event_page') == $page) {
 				print ' selected';
@@ -612,11 +613,11 @@ function audit_log(): void {
 					</td>
 					<td>
 						<span>
-							<button type='submit' id='refresh' class='ui-button ui-corner-all ui-widget ui-state-active' title='<?php print __esc('Set/Refresh Filters'); ?>'><?php print __esc('Go'); ?></button>
-							<button type='button' id='clear' class='ui-button ui-corner-all ui-widget' title='<?php print __esc('Clear Filters'); ?>'><?php print __esc('Clear'); ?></button>
-							<button type='button' id='export' class='ui-button ui-corner-all ui-widget' title='<?php print __esc('Export Log Events'); ?>'><?php print __esc('Export'); ?></button>
+							<button type='submit' id='refresh' class='ui-button ui-corner-all ui-widget ui-state-active' title='<?php print html_escape_attr(__('Set/Refresh Filters')); ?>'><?php print __esc('Go'); ?></button>
+							<button type='button' id='clear' class='ui-button ui-corner-all ui-widget' title='<?php print html_escape_attr(__('Clear Filters')); ?>'><?php print __esc('Clear'); ?></button>
+							<button type='button' id='export' class='ui-button ui-corner-all ui-widget' title='<?php print html_escape_attr(__('Export Log Events')); ?>'><?php print __esc('Export'); ?></button>
 							<?php if (audit_user_is_admin()) {?>
-							<button type='button' id='purge' class='ui-button ui-corner-all ui-widget' data-confirm='<?php print __esc('Permanently purge all audit log events?'); ?>' title='<?php print __esc('Purge Log Events'); ?>'><?php print __esc('Purge'); ?></button>
+							<button type='button' id='purge' class='ui-button ui-corner-all ui-widget' data-confirm='<?php print html_escape_attr(__('Permanently purge all audit log events?')); ?>' title='<?php print html_escape_attr(__('Purge Log Events')); ?>'><?php print __esc('Purge'); ?></button>
 							<?php }?>
 						</span>
 					</td>
@@ -814,7 +815,7 @@ function audit_render_syslog_health(): void {
 
 	if ($health['dead_letter'] > 0) {
 		print "<button type='button' id='syslog_retry' class='ui-button ui-corner-all ui-widget' data-confirm='" .
-			__esc('Retry all dead-letter Syslog events?') . "'>" . __esc('Retry Dead-letter') . '</button>';
+			html_escape_attr(__('Retry all dead-letter Syslog events?')) . "'>" . __esc('Retry Dead-letter') . '</button>';
 	}
 	print '</td></tr>';
 

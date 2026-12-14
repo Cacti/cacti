@@ -2624,8 +2624,7 @@ function audit_enforce_syslog_settings_request(?array $post = null): void {
 			__('Audit administration permission is required to save these settings.'),
 			MESSAGE_LEVEL_ERROR
 		);
-		header('Location: settings.php?tab=audit');
-		exit;
+		cacti_redirect('settings.php', ['tab' => 'audit']);
 	}
 
 	if (!$has_syslog_fields && !$has_auth_fields) {
@@ -2640,8 +2639,7 @@ function audit_enforce_syslog_settings_request(?array $post = null): void {
 			__('Authentication auditing was not enabled because the user_log table is missing the indexes it requires.  Run the Cacti database upgrade to restore them.'),
 			MESSAGE_LEVEL_ERROR
 		);
-		header('Location: settings.php?tab=audit');
-		exit;
+		cacti_redirect('settings.php', ['tab' => 'audit']);
 	}
 
 	// Validated exactly as Cacti will store it, so a value accepted here is one later writes accept.
@@ -2657,8 +2655,7 @@ function audit_enforce_syslog_settings_request(?array $post = null): void {
 			__('The External Audit Log File Path was not saved: %s', $path_error),
 			MESSAGE_LEVEL_ERROR
 		);
-		header('Location: settings.php?tab=audit');
-		exit;
+		cacti_redirect('settings.php', ['tab' => 'audit']);
 		// @codeCoverageIgnoreEnd
 	}
 
@@ -2698,8 +2695,7 @@ function audit_enforce_syslog_settings_request(?array $post = null): void {
 			__('Remote Syslog settings were not saved: %s', implode(', ', $config['errors'])),
 			MESSAGE_LEVEL_ERROR
 		);
-		header('Location: settings.php?tab=audit');
-		exit;
+		cacti_redirect('settings.php', ['tab' => 'audit']);
 	}
 }
 

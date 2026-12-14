@@ -520,10 +520,6 @@ header_redirect	./lib/Auth/OpenIdLoginProvider.php			header('Location: ' . $disc
 header_redirect	./lib/Auth/SamlLoginProvider.php				header('Location: ' . $responseUrl);
 header_redirect	./lib/Auth/SamlLoginProvider.php			header('Location: ' . $redirectUrl);
 header_redirect	./lib/Auth/SamlLoginProvider.php			header('Location: ' . rtrim((string) read_config_option('base_url'), '/') . '/logout.php');
-header_redirect	./lib/audit.php			header('Location: settings.php?tab=audit');
-header_redirect	./lib/audit.php			header('Location: settings.php?tab=audit');
-header_redirect	./lib/audit.php			header('Location: settings.php?tab=audit');
-header_redirect	./lib/audit.php			header('Location: settings.php?tab=audit');
 header_redirect	./lib/auth.php					header('Location: ' . $referer);
 header_redirect	./lib/auth.php					header('Location: ' . CACTI_PATH_URL . 'graph_view.php' . ($newtheme ? '?newtheme=1' : ''));
 header_redirect	./lib/auth.php					header('Location: ' . CACTI_PATH_URL . 'index.php' . ($newtheme ? '?newtheme=1' : ''));

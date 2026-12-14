@@ -57,6 +57,18 @@ test('audit.php is a core page that loads its script from include/js', function 
 		->not->toContain("chdir('../../')");
 });
 
+test('audit.php sanitizes the filter and escapes values written into attributes', function () use ($controller, $functions) {
+	expect($controller)->toContain("'filter'  => FILTER_CALLBACK,\n\t\t\t'pageset' => true,\n\t\t\t'default' => '',\n\t\t\t'options' => ['options' => 'sanitize_search_string']")
+		->toContain("value='<?php print html_escape_attr(get_request_var('filter')); ?>'")
+		->toContain("print \"<option value='\" . html_escape_attr(\$page) . \"'\";")
+		->not->toMatch("/(value|title|data-confirm)='[^']*\\b(html_escape|__esc)\\(/")
+		->not->toContain('html_escape_request_var(');
+
+	// Redirects go through cacti_redirect(), which only allows local paths
+	expect($functions)->toContain("cacti_redirect('settings.php', ['tab' => 'audit']);")
+		->not->toContain("header('Location");
+});
+
 test('Audit Log Admin is core realm 32', function () use ($functions) {
 	expect($functions)->toContain("function audit_user_is_admin(): bool {\n\treturn is_realm_allowed(32);\n}")
 		->not->toContain('api_plugin_user_realm_auth(')
