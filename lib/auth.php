@@ -561,7 +561,8 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 	if (cacti_sizeof($user_exist) && $overwrite) {
 		db_execute_prepared('DELETE FROM user_auth_perms WHERE user_id = ?', array($user_exist['id']));
 		db_execute_prepared('DELETE FROM user_auth_realm WHERE user_id = ?', array($user_exist['id']));
-		db_execute_prepared('DELETE FROM settings_user WHERE user_id = ?', array($user_exist['id']));
+		/* the destination's Logout Everywhere mark still applies to its own sessions */
+		db_execute_prepared('DELETE FROM settings_user WHERE user_id = ? AND name != ?', array($user_exist['id'], 'logout_everywhere'));
 		db_execute_prepared('DELETE FROM settings_tree WHERE user_id = ?', array($user_exist['id']));
 	}
 
@@ -589,10 +590,12 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 		}
 	}
 
+	/* the template's Logout Everywhere mark belongs to the template's sessions only */
 	$settings_user = db_fetch_assoc_prepared('SELECT *
 		FROM settings_user
-		WHERE user_id = ?',
-		array($template_id));
+		WHERE user_id = ?
+		AND name != ?',
+		array($template_id, 'logout_everywhere'));
 
 	if (cacti_sizeof($settings_user)) {
 		foreach ($settings_user as $row) {

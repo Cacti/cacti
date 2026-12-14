@@ -95,6 +95,14 @@ test('resetting a single setting can not remove the Logout Everywhere mark', fun
 	expect(session_revoke_probe(array('mode' => 'reset_one', 'name' => 'logout_everywhere'))['queries'])->toBe(array());
 });
 
+test('copying a user over an existing one keeps its Logout Everywhere mark and copies none from the template', function () {
+	$queries = session_revoke_probe(array('mode' => 'copy'))['queries'];
+
+	expect($queries)->toContain(array('DELETE FROM settings_user WHERE user_id = ? AND name != ?', array(9, 'logout_everywhere')))
+		->and($queries)->toContain(array('sql_save settings_user', array(9, 'selected_theme')))
+		->and($queries)->not->toContain(array('sql_save settings_user', array(9, 'logout_everywhere')));
+});
+
 test('a sign in records the time Logout Everywhere is compared with', function () {
 	$result = session_revoke_probe(array('mode' => 'transition'));
 

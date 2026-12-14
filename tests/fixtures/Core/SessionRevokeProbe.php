@@ -39,7 +39,7 @@ $scenario = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
 
 $GLOBALS['probe'] = array('scenario' => $scenario, 'queries' => array());
 
-foreach (array('auth_session_revoked', 'is_realm_allowed', 'cacti_auth_transition') as $function) {
+foreach (array('auth_session_revoked', 'is_realm_allowed', 'cacti_auth_transition', 'user_copy') as $function) {
 	\cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -109,6 +109,51 @@ function kill_session_var($name) {
 	unset($_SESSION[$name]);
 }
 
+function cacti_sizeof($value) {
+	return is_array($value) ? count($value) : 0;
+}
+
+function input_validate_input_number($value) {
+}
+
+/* user_copy(): user 3 is the template, user 9 the existing destination */
+function db_fetch_row_prepared($sql, $params = array()) {
+	$users = array('template' => array('id' => 3, 'username' => 'template'), 'existing' => array('id' => 9, 'username' => 'existing',
+		'password' => 'x', 'realm' => 0, 'full_name' => '', 'email_address' => '', 'must_change_password' => '', 'enabled' => 'on'));
+
+	return $users[$params[0]] ?? array();
+}
+
+function db_fetch_assoc_prepared($sql, $params = array()) {
+	if (strpos($sql, 'FROM settings_user') === false) {
+		return array();
+	}
+
+	$rows = array(
+		array('user_id' => 3, 'name' => 'selected_theme', 'value' => 'dark'),
+		array('user_id' => 3, 'name' => 'logout_everywhere', 'value' => '1700000000500000'),
+	);
+
+	return array_values(array_filter($rows, function ($row) use ($sql, $params) {
+		return strpos($sql, 'name != ?') === false || $row['name'] != $params[1];
+	}));
+}
+
+function sql_save($row, $table, $key = 'id', $autoinc = true) {
+	if ($table == 'settings_user') {
+		$GLOBALS['probe']['queries'][] = array('sql_save settings_user', array($row['user_id'], $row['name']));
+	}
+
+	return $table == 'user_auth' ? $row['id'] : 1;
+}
+
+function db_execute($sql) {
+}
+
+function api_plugin_hook_function($name, $data = array()) {
+	return $data;
+}
+
 function auth_clear_session_caches() {
 }
 
@@ -163,6 +208,10 @@ switch ($scenario['mode']) {
 		$GLOBALS['settings_user'] = array('general' => array('logout_everywhere' => array('default' => '')));
 
 		api_auth_clear_user_setting($scenario['name']);
+
+		break;
+	case 'copy':
+		user_copy('template', 'existing', 0, 0, true);
 
 		break;
 }
