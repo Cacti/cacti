@@ -35,7 +35,7 @@ require_once dirname(__DIR__, 3) . '/lib/database.php';
 require_once dirname(__DIR__, 3) . '/lib/functions.php';
 
 function db_table_exists(string $table) : bool {
-	return $table === 'settings_user';
+	return $table === 'settings_user' && empty($GLOBALS['user_setting_scope_no_table']);
 }
 
 beforeAll(function () : void {
@@ -139,4 +139,14 @@ test('user_setting_exists answers for the user and setting it was asked about', 
 	expect(user_setting_exists('num_columns', 9))->toBeTrue()
 		->and(user_setting_exists('num_columns', 7))->toBeFalse()
 		->and(user_setting_exists('num_columns', 8))->toBeTrue();
+});
+
+test('user_setting_exists is false while the settings table does not exist', function () : void {
+	$GLOBALS['user_setting_scope_no_table'] = true;
+
+	try {
+		expect(user_setting_exists('num_columns', 7))->toBeFalse();
+	} finally {
+		unset($GLOBALS['user_setting_scope_no_table']);
+	}
 });
