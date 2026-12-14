@@ -2818,7 +2818,8 @@ function calculate_or_set_index_order(array &$raw_xml) : void {
 	if (!isset($raw_xml['index_order']) && isset($raw_xml['fields']) && is_array($raw_xml['fields'])) {
 		foreach ($raw_xml['fields'] as $name => $attribs) {
 			if (isset($attribs['source']) && $attribs['source'] == 'index') {
-				$raw_xml['index_order'] = $name;
+				$raw_xml['index_order']         = $name;
+				$raw_xml['index_order_derived'] = true;
 
 				break;
 			}
@@ -3021,6 +3022,21 @@ function update_data_query_sort_cache(int $host_id, int $data_query_id) : string
 	} else {
 		// grab the first field off the list
 		$sort_field = $valid_index_types[0];
+	}
+
+	/* An index_order that the XML file does not name is only a first choice.
+	 * The data sources of a device are tied to the field that it already uses,
+	 * and they follow another object after a renumbering when it changes. */
+	if (!empty($raw_xml['index_order_derived'])) {
+		$stored_field = (string) db_fetch_cell_prepared('SELECT sort_field
+			FROM host_snmp_query
+			WHERE host_id = ?
+			AND snmp_query_id = ?',
+			[$host_id, $data_query_id]);
+
+		if (isset($raw_xml['fields'][$stored_field])) {
+			$sort_field = $stored_field;
+		}
 	}
 
 	// substitute variables

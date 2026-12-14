@@ -961,3 +961,36 @@ test('concurrent refreshes serialize and readers never see the mark phase', func
 		}
 	}
 })->repeat(10);
+
+test('an index_order that the XML file does not name keeps the sort field in use', function (string $stored, string $expected) {
+	if (!function_exists(__NAMESPACE__ . '\\calculate_or_set_index_order')) {
+		load_functions(dirname(__DIR__, 2) . '/lib/data_query.php', ['calculate_or_set_index_order']);
+	}
+
+	unset($GLOBALS['xml']['index_order']);
+	$GLOBALS['xml']['index_order_type']           = 'alphanumeric';
+	$GLOBALS['xml']['fields']['ifIndex']          = ['name' => 'Index', 'direction' => 'input', 'source' => 'index', 'query_name' => 'ifIndex'];
+	$GLOBALS['script']['query ifIndex']           = ['1!1', '2!2'];
+	calculate_or_set_index_order($GLOBALS['xml']);
+
+	sql('UPDATE host_snmp_query SET sort_field=?', [$stored]);
+
+	expect($GLOBALS['xml']['index_order'])->toBe('ifIndex')
+		->and(run_data_query(1, 1))->toBeTrue()
+		->and(sql('SELECT sort_field FROM host_snmp_query')->fetchColumn())->toBe($expected);
+
+	if ($stored !== 'ifName') {
+		return;
+	}
+
+	// the device gives the same interfaces other indexes
+	$GLOBALS['script']['query ifName']  = ['1!port2', '2!port1'];
+	$GLOBALS['script']['query ifDescr'] = ['1!description2', '2!description1'];
+
+	expect(run_data_query(1, 1))->toBeTrue()
+		->and(sql('SELECT id,snmp_index FROM data_local ORDER BY id')->fetchAll(\PDO::FETCH_NUM))->toBe([[1, '2'], [2, '1']]);
+})->with([
+	'in use'     => ['ifName', 'ifName'],
+	'new device' => ['', 'ifIndex'],
+	'not in XML' => ['ifGone', 'ifIndex'],
+]);
