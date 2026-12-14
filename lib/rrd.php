@@ -5007,11 +5007,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 	// create an empty diff array to hold the differences
 	$diff = [];
 
-	// initialize some additional variables
-	$cacti_rra_id = -1;
-	$cacti_rra    = -1;
-
-	if ($cacti_info['step'] != $info['step']) {
+	if (isset($cacti_info['step'], $info['step']) && $cacti_info['step'] != $info['step']) {
 		$diff['step'] = __("The required RRDfile step size is '%s' but observed step is '%s'", $cacti_info['step'], $info['step']);
 	}
 
@@ -5173,16 +5169,17 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 						}
 					}
 				}
-			}
 
-			// if cacti knows an rra that has no match, consider this as an error
-			if ($cacti_rra_id >= 0 && $cacti_rra >= 0 && !isset($cacti_info['rra'][$cacti_rra_id]['seen'])) {
-				// add to info array for printing, the index $cacti_rra_id has no real meaning
-				$info['rra']['cacti_' . $cacti_rra_id]['cf']    = $cacti_rra['cf'];
-				$info['rra']['cacti_' . $cacti_rra_id]['steps'] = $cacti_rra['steps'];
-				$info['rra']['cacti_' . $cacti_rra_id]['xff']   = $cacti_rra['xff'];
-				$info['rra']['cacti_' . $cacti_rra_id]['rows']  = $cacti_rra['rows'];
-				$diff['rra']['cacti_' . $cacti_rra_id]['error'] = __("The RRA '%s' missing in the existing Cacti RRDfile", $cacti_rra_id);
+				// if cacti knows an rra that has no match, consider this as an error
+				if (!isset($cacti_info['rra'][$cacti_rra_id]['seen'])) {
+					// add to info array for printing, the index $cacti_rra_id has no real meaning
+					$info['rra']['cacti_' . $cacti_rra_id]['cf']    = $cacti_rra['cf'];
+					$info['rra']['cacti_' . $cacti_rra_id]['steps'] = $cacti_rra['steps'];
+					$info['rra']['cacti_' . $cacti_rra_id]['xff']   = $cacti_rra['xff'];
+					$info['rra']['cacti_' . $cacti_rra_id]['rows']  = $cacti_rra['rows'];
+					$info['rra']['cacti_' . $cacti_rra_id]['seen']  = true;
+					$diff['rra']['cacti_' . $cacti_rra_id]['error'] = __("The RRA '%s' missing in the existing Cacti RRDfile", $cacti_rra_id);
+				}
 			}
 		}
 
