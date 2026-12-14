@@ -205,3 +205,20 @@ test('a stored forced change or disabled account removes the sessions and tokens
 	'must change password' => array(array('must_change_password' => 'on')),
 	'disabled'             => array(array('enabled' => '')),
 ));
+
+test('a user of another realm can be saved without the disabled Change Password box', function () {
+	save_user(array('realm' => '3', 'must_change_password' => 'on', 'password_change' => ''));
+
+	expect($GLOBALS['revocation']['messages'])->toBe(array(1))
+		->and($GLOBALS['revocation']['saved']['realm'])->toBe('3')
+		->and($GLOBALS['revocation']['saved']['must_change_password'])->toBe('')
+		->and(session_deletes())->toBe(array());
+});
+
+test('a refused save keeps the chosen realm for the form', function () {
+	$GLOBALS['revocation']['duplicate'] = array('id' => 9);
+
+	save_user(array('realm' => '3'));
+
+	expect($_SESSION['sess_field_values']['realm'])->toBe('3');
+});

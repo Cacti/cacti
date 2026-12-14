@@ -614,7 +614,14 @@ function form_save() {
 			}
 		}
 
-		if (get_nfilter_request_var('must_change_password') == 'on' && get_nfilter_request_var('password_change') != 'on') {
+		/* only a local account has a password to change here, and the form does
+		   not submit the Change Password box for any other realm */
+		$must_change_password = get_nfilter_request_var('realm', 0) == 0 ? get_nfilter_request_var('must_change_password', '') : '';
+
+		/* keep the chosen realm when the save is refused */
+		$_SESSION['sess_field_values']['realm'] = get_nfilter_request_var('realm', 0);
+
+		if ($must_change_password == 'on' && get_nfilter_request_var('password_change') != 'on') {
 			raise_message('password_change');
 			$_SESSION['sess_error_fields']['must_change_password'] = 'must_change_password';
 		}
@@ -629,7 +636,7 @@ function form_save() {
 		}
 
 		$save['password']             = $password;
-		$save['must_change_password'] = form_input_validate(get_nfilter_request_var('must_change_password', ''), 'must_change_password', '', true, 3);
+		$save['must_change_password'] = form_input_validate($must_change_password, 'must_change_password', '', true, 3);
 		$save['password_change']      = form_input_validate(get_nfilter_request_var('password_change', ''), 'password_change', '', true, 3);
 		$save['show_tree']            = form_input_validate(get_nfilter_request_var('show_tree', ''), 'show_tree', '', true, 3);
 		$save['show_list']            = form_input_validate(get_nfilter_request_var('show_list', ''), 'show_list', '', true, 3);
