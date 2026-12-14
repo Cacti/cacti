@@ -5323,7 +5323,9 @@ function rrd_rra_delete($file_array, $rra_array, $debug) {
 		// create a DOM document from an rrdtool dump
 		$dom = new domDocument;
 
-		if ($dom->loadXML(rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL')) === false) {
+		$xml = rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL');
+
+		if (!$xml || !$dom->loadXML($xml)) {
 			$check['err_msg'] = __('Error while parsing the XML of RRDtool dump');
 
 			return $check;
@@ -5390,7 +5392,9 @@ function rrd_rra_clone($file_array, $cf, $rra_array, $debug) {
 		// create a DOM document from an rrdtool dump
 		$dom = new domDocument;
 
-		if ($dom->loadXML(rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL')) === false) {
+		$xml = rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL');
+
+		if (!$xml || !$dom->loadXML($xml)) {
 			$check['err_msg'] = __('Error while parsing the XML of RRDtool dump');
 
 			return $check;
@@ -5446,48 +5450,17 @@ function rrd_rra_clone($file_array, $cf, $rra_array, $debug) {
  * @return object Modified DOM.
  */
 function rrd_append_ds($dom, $version, $name, $type, $min_hb, $min, $max) {
-	/* rrdtool version dependencies */
-	if ($version === RRD_FILE_VERSION1) {
-		$last_ds = 'U';
-	}
-	elseif ($version === RRD_FILE_VERSION3) {
-		$last_ds = 'UNKN';
-	}
-
-	/* create <DS> subtree */
-	$new_dom = new DOMDocument;
-	/* pretty print */
-	$new_dom->formatOutput = true;
-	/* this defines the new node structure */
-	$new_dom->loadXML("
-			<ds>
-				<name> $name </name>
-				<type> $type </type>
-				<minimal_heartbeat> $min_hb </minimal_heartbeat>
-				<min> $min </min>
-				<max> $max </max>
-
-				<!-- PDP Status -->
-				<last_ds> $last_ds </last_ds>
-				<value> 0.0000000000e+00 </value>
-				<unknown_sec> 0 </unknown_sec>
-			</ds>");
-
-	/* create a node element from new document */
-	$new_node = $new_dom->getElementsByTagName('ds')->item(0);
-	#print $new_dom->saveXML();	# print new node
-
-	/* get XPATH notation required for positioning */
-	#$xpath = new DOMXPath($dom);
-	/* get XPATH for entry where new node will be inserted
-	 * which is the <rra> entry */
-	#$insert = $xpath->query('/rrd/rra')->item(0);
-	$insert = $dom->getElementsByTagName('rra')->item(0);
-
-	/* import the new node */
-	$new_node = $dom->importNode($new_node, true);
-	/* and insert it at the correct place */
-	$insert->parentNode->insertBefore($new_node, $insert);
+	/* RRDtool does not restore U, an unknown limit is NaN in the XML */
+	rrd_insert_ds($dom, array(
+		'name'              => $name,
+		'type'              => $type,
+		'minimal_heartbeat' => $min_hb,
+		'min'               => $min === 'U' ? 'NaN' : $min,
+		'max'               => $max === 'U' ? 'NaN' : $max,
+		'last_ds'           => $version === RRD_FILE_VERSION1 ? 'U' : 'UNKN',
+		'value'             => '0.0000000000e+00',
+		'unknown_sec'       => '0'
+	));
 }
 
 /**
@@ -5503,45 +5476,35 @@ function rrd_append_ds($dom, $version, $name, $type, $min_hb, $min, $max) {
  * @return object Modified DOM.
  */
 function rrd_append_compute_ds($dom, $version, $name, $type, $cdef) {
-	/* rrdtool version dependencies */
-	if ($version === RRD_FILE_VERSION1) {
-		$last_ds = 'U';
+	rrd_insert_ds($dom, array(
+		'name'        => $name,
+		'type'        => $type,
+		'cdef'        => $cdef,
+		'last_ds'     => $version === RRD_FILE_VERSION1 ? 'U' : 'UNKN',
+		'value'       => '0.0000000000e+00',
+		'unknown_sec' => '0'
+	));
+}
+
+/**
+ * Inserts a <DS> definition before the first archive. Values are stored as text.
+ *
+ * @param object $dom The DOM object, where the RRD XML is stored.
+ * @param array $fields The element values keyed by element name.
+ *
+ * @return void
+ */
+function rrd_insert_ds($dom, $fields) {
+	$ds = $dom->createElement('ds');
+
+	foreach ($fields as $element => $value) {
+		$node = $dom->createElement($element);
+		$node->appendChild($dom->createTextNode(' ' . $value . ' '));
+		$ds->appendChild($node);
 	}
-	elseif ($version === RRD_FILE_VERSION3) {
-		$last_ds = 'UNKN';
-	}
 
-	/* create <DS> subtree */
-	$new_dom = new DOMDocument;
-	/* pretty print */
-	$new_dom->formatOutput = true;
-	/* this defines the new node structure */
-	$new_dom->loadXML("
-			<ds>
-				<name> $name </name>
-				<type> $type </type>
-				<cdef> $cdef </cdef>
-
-				<!-- PDP Status -->
-				<last_ds> $last_ds </last_ds>
-				<value> 0.0000000000e+00 </value>
-				<unknown_sec> 0 </unknown_sec>
-			</ds>");
-
-	/* create a node element from new document */
-	$new_node = $new_dom->getElementsByTagName('ds')->item(0);
-
-	/* get XPATH notation required for positioning */
-	#$xpath = new DOMXPath($dom);
-	/* get XPATH for entry where new node will be inserted
-	 * which is the <rra> entry */
-	#$insert = $xpath->query('/rrd/rra')->item(0);
 	$insert = $dom->getElementsByTagName('rra')->item(0);
-
-	/* import the new node */
-	$new_node = $dom->importNode($new_node, true);
-	/* and insert it at the correct place */
-	$insert->parentNode->insertBefore($new_node, $insert);
+	$insert->parentNode->insertBefore($ds, $insert);
 }
 
 /**
