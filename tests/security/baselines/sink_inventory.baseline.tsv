@@ -836,7 +836,6 @@ header_redirect	./host_templates.php:74			header('Location: host_templates.php?h
 header_redirect	./host_templates.php:84			header('Location: host_templates.php?header=false&action=edit&id=' . get_filter_request_var('host_template_id'));
 header_redirect	./images/index.php:25	header("Location:../index.php");
 header_redirect	./include/auth.php:55		header ('Location: ' . $config['url_path'] . 'install/');
-header_redirect	./include/auth.php:76				header ('Location: ' . $config['url_path'] . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
 header_redirect	./include/content/index.php:25	header("Location:../index.php");
 header_redirect	./include/csrf.php:252		header('Location: ' . $url);
 header_redirect	./include/csrf_refused_get.php:108		header('Location: ' . $target, true, 303);
@@ -908,6 +907,7 @@ header_redirect	./include/themes/sunrise/index.php:25	header("Location:../index.
 header_redirect	./include/vendor/index.php:25	header("Location:../index.php");
 header_redirect	./install/upgrades/index.php:25	header("Location:../../index.php");
 header_redirect	./lib/auth.php:1309								header('Location: ' . $config['url_path'] . ($disabled ? 'logout.php?action=disabled' : 'index.php'));
+header_redirect	./lib/auth.php:5105			header('Location: ' . $config['url_path'] . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
 header_redirect	./lib/auth.php:5132					header('Location: ' . $referer);
 header_redirect	./lib/auth.php:5136					header('Location: graph_view.php');
 header_redirect	./lib/auth.php:5140					header('Location: index.php');

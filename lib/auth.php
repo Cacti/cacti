@@ -4830,6 +4830,11 @@ function secpass_login_process($username) {
 				$error     = true;
 				$error_msg = __('Access Denied!  Your password does not meet the password requirements and you are not allowed to change it.  Contact your Cacti administrator.');
 
+				/* an account that is refused here keeps no stored sign in */
+				db_execute_prepared('DELETE FROM user_auth_cache
+					WHERE user_id = ?',
+					array($user['id']));
+
 				cacti_log(sprintf('LOGIN FAILED: User %s password does not meet the forced password rules and the account may not change it', $username), false, 'AUTH');
 
 				return array();
@@ -5093,6 +5098,49 @@ function auth_password_change_pending($user_id) {
 		array($user_id));
 
 	return intval($pending) > 0;
+}
+
+/**
+ * Ends a request of a user who must change the password first. A page is
+ * redirected to the change password form. A request for data is refused in
+ * the format its caller reads, so it never receives the HTML of the form.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param bool $json The page answers with JSON, as graph_json.php does.
+ * @param bool $text The page answers with text, as graph_image.php does.
+ *
+ * @return void Ends the request.
+ */
+function auth_demand_password_change($json, $text) {
+	global $config;
+
+	$message   = __('You must change your password to access this area of Cacti.');
+	$ajax      = is_page_ajax();
+	$ajax_json = $ajax && strpos(strtolower($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false;
+
+	if ($json || $ajax_json) {
+		/* graph_json.php callers read the status from the reply, others need an HTTP error */
+		if (!$json) {
+			http_response_code(403);
+		}
+
+		print json_encode(
+			array(
+				'status'       => '403',
+				'statusText'   => __('Password Change Required'),
+				'responseText' => $message
+			)
+		);
+	} elseif ($text) {
+		print $message;
+	} elseif ($ajax) {
+		/* the page loader reloads the page on this marker, which leads to the form */
+		print '<span style="display:none;">cactiRedirect</span>';
+	} else {
+		header('Location: ' . $config['url_path'] . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
+	}
+
+	exit;
 }
 
 /**
