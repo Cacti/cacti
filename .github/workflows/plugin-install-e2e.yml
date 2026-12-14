@@ -1,0 +1,48 @@
+name: Plugin install end-to-end
+
+# Loads, installs, upgrades and restores a fixture plugin in a disposable
+# Cacti container through the plugin service.
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'lib/Plugin/**'
+      - 'lib/plugins.php'
+      - 'plugins.php'
+      - 'cli/plugin_manage.php'
+      - 'tests/integration/plugin_install_e2e.sh'
+      - 'tests/integration/fixtures/plugin_install_e2e.php'
+      - 'tests/integration/fixtures/plugin_install/**'
+      - 'docker/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/plugin-install-e2e.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plugin-install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup PHP and install locked dependencies
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring, gd, intl, gmp, ldap, sockets, xml
+          dependency-mode: locked
+          install-args: --no-interaction --prefer-dist --no-progress
+      - name: Run the plugin install end-to-end test
+        run: |
+          set -euo pipefail
+          sudo chown -R 33:33 .
+          sudo bash tests/integration/plugin_install_e2e.sh

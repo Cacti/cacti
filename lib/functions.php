@@ -2514,7 +2514,10 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 	$ping_failure_count  = read_config_option('ping_failure_count');
 	$ping_recovery_count = read_config_option('ping_recovery_count');
 
-	$host = db_fetch_row_prepared('SELECT * FROM host WHERE id = ?', [$host_id]);
+	// find() runs the same prepared query, but returns null rather than an
+	// empty row when the device no longer exists, so a device deleted during
+	// the poll is skipped instead of being updated from an empty row.
+	$host = \Cacti\Repository\DeviceRepository::instance()->find($host_id);
 
 	if (!is_array($host)) {
 		return $status;
@@ -2956,7 +2959,7 @@ function prepare_validate_result(string &$result) : mixed {
  */
 function strip_alpha(mixed $string) : mixed {
 	// strip all non numeric data
-	$string = trim(preg_replace('/[^0-9,.+-]/', '', $string));
+	$string = trim((string) preg_replace('/[^0-9,.+-]/', '', $string ?? ''));
 
 	// check the easy cases first
 	// it has no delimiters, and no space, therefore, must be numeric
@@ -4112,8 +4115,10 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
 			 * value can hold a traversal or an absolute path and steer the RRD
 			 * write outside the RRA directory (into the web root, for example).
 			 * Contain it here, where every consumer resolves the path, and fall
-			 * back to the generated location when it escapes. */
-			if (!data_source_path_within_rra($data_source_path) || !data_source_path_is_clean($data_source_path)) {
+			 * back to the generated location when it escapes.  Folders listed in
+			 * Additional RRDfile Folders are allowed, and a path into one that
+			 * cannot be reached now is kept, because the replacement is saved. */
+			if ((!data_source_path_is_allowed($data_source_path) && !data_source_path_in_unavailable_folder($data_source_path)) || !data_source_path_is_clean($data_source_path)) {
 				cacti_log(sprintf('SECURITY: Data source %d has a data_source_path that escapes the RRA directory or contains whitespace or quotes (%s).  Using the generated path instead.', $local_data_id, $data_source['data_source_path']), false, 'POLLER');
 
 				$data_source_path = str_replace('<path_rra>/', CACTI_PATH_RRA . '/', generate_data_source_path($local_data_id));
@@ -4212,6 +4217,205 @@ function data_source_path_within_rra(string $path) : bool {
 	$resolved = realpath($deepest_existing);
 
 	return $resolved !== false && cacti_path_is_within($resolved, $base_real);
+}
+
+/**
+ * The folders an administrator listed in the Additional RRDfile Folders setting, one on each line.
+ * A folder that is not absolute, and the root of a file system, are left out.
+ *
+ * @param string|null $setting The folders; defaults to the setting
+ *
+ * @return list<string> The folders as entered, without a trailing slash
+ */
+function rrd_listed_folders(?string $setting = null) : array {
+	$setting ??= (string) read_config_option('rrd_additional_paths');
+
+	$folders = [];
+
+	foreach (preg_split('/\R/', $setting) ?: [] as $folder) {
+		$folder = rtrim(trim($folder), '/\\');
+
+		if (preg_match('#^([A-Za-z]:[\\\\/]|/)[^\\\\/]#', $folder) === 1) {
+			$folders[] = $folder;
+		}
+	}
+
+	return $folders;
+}
+
+/**
+ * The listed folders that can be reached now, with links followed.
+ *
+ * @param string|null $setting The folders; defaults to the setting
+ *
+ * @return list<string> The resolved folders
+ */
+function rrd_additional_folders(?string $setting = null) : array {
+	$folders = [];
+
+	foreach (rrd_listed_folders($setting) as $folder) {
+		$real = realpath($folder);
+
+		if ($real !== false && is_dir($real) && dirname($real) !== $real) {
+			$folders[] = $real;
+		}
+	}
+
+	return $folders;
+}
+
+/**
+ * Tell whether a path is absolute and has no parent reference or NUL byte.
+ *
+ * @param string $path The expanded RRDfile path
+ *
+ * @return bool True when the path can be compared with a folder
+ */
+function data_source_path_is_plain(string $path) : bool {
+	return !str_contains($path, "\0") && preg_match('#^([A-Za-z]:[\\\\/]|/)#', $path) === 1 && preg_match('#(^|[\\\\/])\.\.([\\\\/]|$)#', $path) !== 1;
+}
+
+/**
+ * Tell whether a file is in one of the additional RRDfile folders.  Links are followed first.  The
+ * file and its folder may be missing, but the listed folder must exist.  With an RRDtool proxy the
+ * folders are on its server, so only the names are compared.
+ *
+ * @param string $path The expanded RRDfile path
+ *
+ * @return bool True when the path resolves inside an additional folder
+ */
+function data_source_path_in_additional_folder(string $path) : bool {
+	if (!data_source_path_is_plain($path)) {
+		return false;
+	}
+
+	if (read_config_option('storage_location') > 0) {
+		foreach (rrd_listed_folders() as $folder) {
+			if (str_starts_with($path, $folder . '/')) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	$folders = rrd_additional_folders();
+
+	if ($folders === []) {
+		return false;
+	}
+
+	$existing = $path;
+
+	while (!file_exists($existing)) {
+		// a link without a target could lead anywhere once the target is created
+		if (is_link($existing) || dirname($existing) === $existing) {
+			return false;
+		}
+
+		$existing = dirname($existing);
+	}
+
+	$real = (string) realpath($existing);
+
+	foreach ($folders as $folder) {
+		if (cacti_path_is_within($real, $folder)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * List the names a path has when the links in it are followed one at a time, the path itself first.
+ * Unlike realpath() this works when the target is missing.
+ *
+ * @param string $path An absolute path
+ *
+ * @return list<string> The names
+ */
+function data_source_path_link_names(string $path) : array {
+	$names = [];
+
+	// a path goes through one or two links in practice; the limit ends a link that points into itself
+	while (data_source_path_is_plain($path) && !in_array($path, $names, true) && cacti_sizeof($names) < 10) {
+		$names[] = $path;
+		$link    = $path;
+
+		while (!is_link($link)) {
+			if (dirname($link) === $link) {
+				return $names;
+			}
+
+			$link = dirname($link);
+		}
+
+		$target = (string) readlink($link);
+
+		if (preg_match('#^([A-Za-z]:[\\\\/]|/)#', $target) !== 1) {
+			$target = realpath(dirname($link)) . '/' . $target;
+		}
+
+		// take out each "." and "name/.." pair, because the folders may be missing
+		$target = (string) preg_replace('#/\.(?=/|$)#', '', $target);
+
+		do {
+			$target = (string) preg_replace('#/(?!\.\./)[^/]+/\.\.(?=/|$)#', '', $target, 1, $pairs);
+		} while ($pairs > 0);
+
+		$path   = rtrim($target, '/') . substr($path, strlen($link));
+	}
+
+	return $names;
+}
+
+/**
+ * Tell whether a file belongs to a listed folder that cannot be reached now, such as a disk that is
+ * not mounted or a folder this user may not enter.  The file may not be written, but its path and
+ * its samples must be kept.
+ *
+ * @param string $path The expanded RRDfile path
+ *
+ * @return bool True when the path, or a link it goes through, leads into such a folder
+ */
+function data_source_path_in_unavailable_folder(string $path) : bool {
+	if (read_config_option('storage_location') > 0) {
+		return false;
+	}
+
+	foreach (rrd_listed_folders() as $listed) {
+		if (realpath($listed) !== false) {
+			continue;
+		}
+
+		foreach (data_source_path_link_names($listed) as $folder) {
+			// a name that does resolve is not the folder that is away
+			if (realpath($folder) !== false) {
+				continue;
+			}
+
+			foreach (data_source_path_link_names($path) as $name) {
+				if (str_starts_with($name, $folder . '/')) {
+					return true;
+				}
+			}
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Tell whether an expanded RRDfile path may be used: it is in the RRA folder, or in a folder an
+ * administrator listed.
+ *
+ * @param string $path The expanded RRDfile path
+ *
+ * @return bool True when the path may be used
+ */
+function data_source_path_is_allowed(string $path) : bool {
+	return data_source_path_within_rra($path) || data_source_path_in_additional_folder($path);
 }
 
 /**

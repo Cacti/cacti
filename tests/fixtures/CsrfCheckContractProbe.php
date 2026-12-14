@@ -45,8 +45,7 @@ if (!defined('CACTI_PATH_URL')) {
 
 if (!defined('CACTI_WEB')) {
 	// Disabled-guard branch: csrf_guard() short-circuits on !CACTI_WEB before
-	// touching Symfony, so validate() always fails without a real token
-	// manager. That is exactly what a probe of the bad-token paths needs.
+	// building a token manager, so validate() always fails. That is exactly what a probe of the bad-token paths needs.
 	define('CACTI_WEB', false);
 }
 
@@ -57,8 +56,6 @@ if (!defined('CACTI_CSRF_SECRET')) {
 if (!defined('POLLER_VERBOSITY_DEBUG')) {
 	define('POLLER_VERBOSITY_DEBUG', 5);
 }
-
-require_once CACTI_PATH_INCLUDE . '/vendor/autoload.php';
 
 if (!function_exists('__')) {
 	function __($text, ...$args) : string {

@@ -22,6 +22,13 @@
  +-------------------------------------------------------------------------+
 */
 
+use Cacti\Plugin\PluginFetcher;
+use Cacti\Plugin\PluginInstaller;
+use Cacti\Plugin\PluginResult;
+
+require_once __DIR__ . '/Plugin/PluginInstaller.php';
+require_once __DIR__ . '/Plugin/PluginFetcher.php';
+
 function do_hook(string $name) : array {
 	$data = func_get_args();
 
@@ -1722,327 +1729,136 @@ function api_plugin_archive_remove(string $plugin, string $id) : void {
 		MESSAGE_LEVEL_INFO);
 }
 
+/**
+ * Places a plugin from an archive or from a downloaded release.
+ *
+ * Kept for plugins and scripts that call it; the work is done by
+ * PluginInstaller, which stages, checks and swaps the files under a lock.
+ *
+ * @param string $plugin The plugin directory name.
+ * @param string $id     The archive id, or the release tag when $type is not 'archive'.
+ * @param string $type   'archive' to restore from plugin_archive, anything else to load from plugin_available.
+ *
+ * @return bool True when the files were replaced.
+ */
 function api_plugin_archive_restore(string $plugin, string $id, string $type = 'archive') : bool {
-	if ($type === 'archive') {
-		$archive = db_fetch_cell_prepared('SELECT archive
-			FROM plugin_archive
-			WHERE plugin = ?
-			AND id = ?',
-			[$plugin, $id]);
+	$installer = plugin_installer();
+	$result    = $type === 'archive' ? $installer->restore($plugin, (int) $id) : $installer->load($plugin, $id);
 
-		$new_updated = db_fetch_cell_prepared('SELECT last_updated
-			FROM plugin_archive
-			WHERE plugin = ?
-			AND id = ?',
-			[$plugin, $id]);
-	} else {
-		$archive = db_fetch_cell_prepared('SELECT archive
-			FROM plugin_available
-			WHERE plugin = ?
-			AND tag_name = ?',
-			[$plugin, $id]);
+	plugin_raise_result($result, 'plugin_archive_restore');
 
-		$new_updated = db_fetch_cell_prepared('SELECT published_at
-			FROM plugin_available
-			WHERE plugin = ?
-			AND tag_name = ?',
-			[$plugin, $id]);
-	}
-
-	if ($archive != '') {
-		$tmpfile = sys_get_temp_dir() . '/' . $plugin . '_' . random_int(0, mt_getrandmax()) . '.tar.gz';
-
-		$file_data = base64_decode($archive, true);
-
-		if ($file_data != '') {
-			// set the restore path to the plugin directory
-			$restore_path = CACTI_PATH_BASE . "/plugins/$plugin";
-
-			// write the archive to the temporary directory
-			file_put_contents($tmpfile, $file_data);
-
-			// open the archive
-			$archive  = new PharData($tmpfile);
-			$pharfile = 'phar://' . $archive->getPath();
-
-			// create directory if required
-			if (!is_dir($restore_path)) {
-				if (!mkdir($restore_path, 0755, true)) {
-					if ($type === 'archive') {
-						raise_message('restore_failed',
-							__('Restore failed!  The Plugin \'%s\' archive Restore failed.  Unable to create directory \'%s\'.',
-								$plugin, $restore_path),
-							MESSAGE_LEVEL_ERROR);
-					} else {
-						raise_message('restore_failed',
-							__('Restore failed!  The available Plugin \'%s\' Load failed.  Unable to create directory \'%s\'.',
-								$plugin, $restore_path),
-							MESSAGE_LEVEL_ERROR);
-					}
-
-					$archive->__destruct();
-					unlink($tmpfile);
-
-					return false;
-				}
-			}
-
-			// get the list of files and directories from inside the archive file
-			$archive_files = [];
-
-			foreach (new RecursiveIteratorIterator($archive) as $file) {
-				/**
-				 * archives from github have an extra directory
-				 * remove it.
-				 *
-				 * an example from the resulting array:
-				 * [CHANGELOG.md] => /Cacti-plugin_cycle-e941f17/CHANGELOG.md
-				 */
-				if ($type !== 'archive') {
-					$pfile    = str_replace($pharfile, '', $file->getPathname());
-					$tfile    = ltrim($pfile, '/');
-					$paths    = explode('/', $tfile);
-					$bad_path = array_shift($paths);
-					$tfile    = implode('/', $paths);
-
-					// skip hidden files like .github
-					if (str_starts_with($tfile, '.') && $tfile != '.htaccess') {
-						continue;
-					}
-
-					$archive_files[$tfile] = $pfile;
-				} else {
-					$tfile = str_replace($pharfile, '', $file->getPathname());
-
-					$archive_files[$tfile] = $tfile;
-				}
-			}
-
-			// get the list of files in the current plugin directory
-			$dir_iterator = new RecursiveDirectoryIterator($restore_path);
-			$iterator     = new RecursiveIteratorIterator($dir_iterator, RecursiveIteratorIterator::SELF_FIRST);
-
-			$current_files = [];
-
-			foreach ($iterator as $file) {
-				$file = str_replace($restore_path, '', $file);
-
-				if (str_ends_with($file, '.')) {
-					continue;
-				}
-
-				$current_files[$file] = $file;
-			}
-
-			// relative plugin data locations that should not be remove
-			$info_file = CACTI_PATH_PLUGINS . '/' . $plugin . '/INFO';
-			$noremove  = [];
-
-			if (file_exists($info_file)) {
-				$info = plugin_load_info_file($info_file);
-
-				if (isset($info['noremove'])) {
-					$noremove = explode(' ', $info['noremove']);
-				}
-			}
-
-			// remove files that are not in the archive
-			foreach ($current_files as $file) {
-				if (!is_dir("$restore_path/$file") && !isset($archive_files[$file])) {
-					if (basename($file) !== 'config.php' && basename($file) != 'config_local.php') {
-						if (!in_array(dirname($file), $noremove, true)) {
-							// Let's not do that until we figure out weathermap.
-							// We need a discussion by the cactigroup as well
-							// unlink("$restore_path/$file");
-						}
-					}
-				}
-			}
-
-			/**
-			 * put yourself into the base directory in order to
-			 * be able to use basenames to create things like
-			 * directories.
-			 */
-			chdir($restore_path);
-
-			foreach ($archive_files as $basefile => $pharpath) {
-				// read through this archive's own path; a fixed alias stays bound to the first archive loaded
-				$output = file_get_contents("{$pharfile}{$pharpath}");
-
-				if (strlen((string) $output)) {
-					$rfile = ltrim($basefile, '/');
-
-					/**
-					 * Archive entry names are attacker controlled once the
-					 * repository URL is.  An entry that climbs out of the
-					 * plugin directory is skipped rather than written.
-					 */
-					if (validate_relative_path_within($rfile, $restore_path) === false) {
-						cacti_log(sprintf('WARNING: Plugin \'%s\' archive entry \'%s\' escapes the plugin directory and was skipped.',
-							$plugin, $basefile), false, 'PLUGIN');
-
-						continue;
-					}
-
-					if (basename($rfile) != $rfile) {
-						if (!is_dir(dirname($rfile)) && !mkdir(dirname($rfile), 0755, true)) {
-							if ($type === 'archive') {
-								raise_message('restore_failed',
-									__('Restore failed!  The archived Plugin \'%s\' Restore failed. Unable to create directory %s',
-										$plugin, dirname($basefile)),
-									MESSAGE_LEVEL_INFO);
-							} else {
-								raise_message('restore_failed',
-									__('Load failed!  The available Plugin \'%s\' Load failed. Unable to create directory %s',
-										$plugin, dirname($basefile)),
-									MESSAGE_LEVEL_INFO);
-							}
-
-							$archive->__destruct();
-							unlink($tmpfile);
-
-							return false;
-						}
-					}
-
-					file_put_contents($restore_path . '/' . $basefile, $output);
-				}
-			}
-
-			$archive->__destruct();
-
-			// remove the archive file
-			unlink($tmpfile);
-
-			if ($type === 'archive') {
-				raise_message('archive_restored', __('Restore succeeded!  The archived Plugin \'%s\' Restore succeeded.', $plugin),
-					MESSAGE_LEVEL_INFO);
-
-				db_execute_prepared('UPDATE plugin_config
-					SET last_updated = ?
-					WHERE directory = ?',
-					[$new_updated, $plugin]);
-			} else {
-				raise_message('archive_restored', __('Load succeeded!  The available Plugin \'%s\' Load succeeded.', $plugin),
-					MESSAGE_LEVEL_INFO);
-
-				if ($id === 'develop') {
-					db_execute_prepared('UPDATE plugin_config
-						SET last_updated = NOW()
-						WHERE directory = ?',
-						[$plugin]);
-				} else {
-					db_execute_prepared('UPDATE plugin_config
-						SET last_updated = ?
-						WHERE directory = ?',
-						[$new_updated, $plugin]);
-				}
-			}
-
-			return true;
-		} else {
-			if ($type === 'archive') {
-				raise_message('archive_failed',
-					__('Restore failed!  The archived Plugin \'%s\' Restore failed.  Check the cacti.log for warnings.', $plugin),
-					MESSAGE_LEVEL_ERROR);
-			} else {
-				raise_message('archive_failed',
-					__('Load failed!  The available Plugin \'%s\' Load failed.  Check the cacti.log for warnings.', $plugin),
-					MESSAGE_LEVEL_ERROR);
-			}
-
-			return false;
-		}
-	} else {
-		if ($type === 'archive') {
-			raise_message('plugin_archive_not_found',
-				__('Restore failed!  Unable to locate the archive record for Plugin \'%s\' in the database.', $plugin),
-				MESSAGE_LEVEL_ERROR);
-		} else {
-			raise_message('plugin_archive_not_found',
-				__('Load failed!  Unable to locate the available record for Plugin \'%s\' in the database.', $plugin),
-				MESSAGE_LEVEL_ERROR);
-		}
-
-		return false;
-	}
+	return $result->ok;
 }
 
+/**
+ * Saves a copy of a plugin directory in plugin_archive.
+ *
+ * Kept for plugins and scripts that call it; PluginInstaller does the work.
+ *
+ * @param string $plugin The plugin directory name.
+ * @param string $note   The administrator's note.
+ */
 function api_plugin_archive(string $plugin, string $note = '') : void {
-	$plugin_data = db_fetch_row_prepared('SELECT *
-		FROM plugin_config
-		WHERE directory = ?',
-		[$plugin]);
+	plugin_raise_result(plugin_installer()->archive($plugin, $note), 'plugin_archive');
+}
 
-	if (cacti_sizeof($plugin_data)) {
-		$tmpfile  = sys_get_temp_dir() . '/' . $plugin . '_' . random_int(0, mt_getrandmax()) . '.tar';
-		$tmpafile = "$tmpfile.gz";
-		$path     = CACTI_PATH_BASE . "/plugins/$plugin";
-		$md5sum   = md5sum_path($path);
-		$pi_path  = CACTI_PATH_PLUGINS;
+/**
+ * Returns the plugin service used by the plugin page and command line tools.
+ *
+ * @return PluginInstaller The installer for the plugins directory.
+ */
+function plugin_installer() : PluginInstaller {
+	return new PluginInstaller(CACTI_PATH_PLUGINS);
+}
 
-		// create the tar file
-		$archive = new PharData($tmpfile);
-		$archive->buildFromDirectory($path);
+/**
+ * Reports a plugin operation to the administrator.
+ *
+ * @param PluginResult $result The outcome.
+ * @param string       $id     The message id.
+ */
+function plugin_raise_result(PluginResult $result, string $id) : void {
+	raise_message($id, $result->message, $result->ok ? MESSAGE_LEVEL_INFO : MESSAGE_LEVEL_ERROR);
+}
 
-		// create the tar.gz file
-		$archive->compress(Phar::GZ);
-		$archive->__destruct();
+// Seconds a plugin operation holds its lock.
+const PLUGIN_OPERATION_LOCK_TTL = 3600;
 
-		// delete the tar file
-		unlink($tmpfile);
+/**
+ * Creates the lock held while a plugin's files or installation change.
+ *
+ * @param string $plugin The plugin directory name.
+ *
+ * @return CactiProcessLock|false The lock, or false when no database connection is available.
+ */
+function plugin_operation_lock(string $plugin) : CactiProcessLock|false {
+	require_once CACTI_PATH_LIBRARY . '/poller.php';
 
-		$info_file = CACTI_PATH_PLUGINS . '/' . $plugin . '/INFO';
-		$compat    = '';
-		$requires  = '';
+	// Archiving and staging a large plugin can take minutes, so the lock
+	// outlasts any one operation rather than expiring partway through it.
+	return cacti_process_registry_lock('plugin', $plugin, 0, PLUGIN_OPERATION_LOCK_TTL);
+}
 
-		if (file_exists($info_file)) {
-			$info = plugin_load_info_file($info_file);
-
-			if (isset($info['compat'])) {
-				$compat = $info['compat'];
-			}
-
-			if (isset($info['requires'])) {
-				$requires = $info['requires'];
-			}
-		}
-
-		if (file_exists($tmpafile)) {
-			db_execute_prepared('INSERT INTO plugin_archive
-				(plugin, description, author, webpage, version, requires, compat, user_id, dir_md5sum, last_updated, archive_note, archive)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-				[
-					$plugin,
-					$plugin_data['name'],
-					$plugin_data['author'],
-					$plugin_data['webpage'],
-					$plugin_data['version'],
-					$requires,
-					$compat,
-					SESS_USER_ID,
-					$md5sum,
-					date('Y-m-d H:i:s'),
-					$note,
-					base64_encode((string) file_get_contents($tmpafile))
-				]
-			);
-
-			unlink($tmpafile);
-
-			raise_message('plugin_archived', __('The Plugin \'%s\' has been archived successfully.', $plugin),
-				MESSAGE_LEVEL_INFO);
-		} else {
-			raise_message('plugin_archive_failed',
-				__('The Plugin \'%s\' archiving process has failed.  Check the Cacti log for errors.', $plugin),
-				MESSAGE_LEVEL_ERROR);
-		}
-	} else {
-		raise_message('plugin_archive_failed',
-			__('The Plugin \'%s\' archiving process has failed due to the plugin directory being missing.', $plugin),
-			MESSAGE_LEVEL_ERROR);
+/**
+ * Names who started a plugin operation, for the audit log.
+ *
+ * @return string The web user name, or the system account for the command line.
+ */
+function plugin_operation_actor() : string {
+	if (isset($_SESSION[SESS_USER_ID]) && $_SESSION[SESS_USER_ID] > 0) {
+		return (string) get_username($_SESSION[SESS_USER_ID]);
 	}
+
+	return 'cli:' . get_execution_user();
+}
+
+/**
+ * Whether a string can be a plugin directory name.
+ *
+ * @param string $plugin The name.
+ *
+ * @return bool True for letters, digits and underscores.
+ */
+function plugin_valid_directory_name(string $plugin) : bool {
+	return preg_match('/^[A-Za-z0-9_]{1,64}$/D', $plugin) === 1;
+}
+
+/**
+ * Whether a release tag names the version in a plugin's INFO file.
+ *
+ * Tags may carry a leading 'v'; versions compare the way Cacti compares them.
+ *
+ * @param string $tag     The release tag, such as 'v1.8.2'.
+ * @param string $version The INFO version.
+ *
+ * @return bool True when they name the same version.
+ */
+function plugin_release_matches_version(string $tag, string $version) : bool {
+	$tag = preg_replace('/^v(?=[0-9])/i', '', $tag) ?? $tag;
+
+	if ($version === '' || !preg_match('/^[0-9][0-9A-Za-z.-]*$/D', $tag)) {
+		return false;
+	}
+
+	return $tag === $version || cacti_version_compare($tag, $version, '=');
+}
+
+/**
+ * Refuses to write a plugin file through a symbolic link.
+ *
+ * @param string $filename The file about to be written.
+ * @param string $name     The archive entry name, for the log.
+ *
+ * @return bool True when the write must not happen.
+ */
+function plugin_write_blocked_by_symlink(string $filename, string $name) : bool {
+	if (is_link($filename)) {
+		cacti_log('ERROR: Refusing to write plugin file through a symbolic link: ' . $name, false, 'PLUGIN');
+
+		return true;
+	}
+
+	return false;
 }
 
 function plugin_config_arrays() : void {
@@ -2066,15 +1882,41 @@ function plugin_draw_navigation_text(array $nav) : array {
 function plugin_is_compatible(string $plugin) : array {
 	$info = plugin_load_info_file(CACTI_PATH_PLUGINS . '/' . $plugin . '/INFO');
 
-	if ($info !== false) {
-		if (!isset($info['compat']) || !plugin_valid_version_range($info['compat'], CACTI_VERSION)) {
-			return ['compat' => false, 'requires' => __('Requires: Cacti >= %s', $info['compat'])];
-		}
-	} else {
+	if ($info === false) {
 		return ['compat' => false, 'requires' => __('Legacy Plugin')];
 	}
 
-	return ['compat' => true, 'requires' => __('Requires: Cacti >= %s', $info['compat'])];
+	$compat = (string) ($info['compat'] ?? '');
+
+	return [
+		'compat'   => $compat !== '' && plugin_valid_version_range($compat, CACTI_VERSION),
+		'requires' => __('Requires: Cacti %s', plugin_compat_requirement($compat)),
+	];
+}
+
+/**
+ * Describes a version range from an INFO file for display.
+ *
+ * A bare version keeps its legacy meaning of a minimum version.
+ *
+ * @param string $range The range, such as '1.3.0' or '>=1.3.0 <1.4.0'.
+ *
+ * @return string The range with each bound shown, such as '>= 1.3.0, < 1.4.0'.
+ */
+function plugin_compat_requirement(string $range) : string {
+	$bounds = [];
+
+	foreach (preg_split('/\s+/', trim($range)) ?: [] as $constraint) {
+		if ($constraint === '') {
+			continue;
+		}
+
+		if (preg_match('/^(<=|>=|<|>|=)?(.+)$/D', $constraint, $parts)) {
+			$bounds[] = ($parts[1] !== '' ? $parts[1] : '>=') . ' ' . $parts[2];
+		}
+	}
+
+	return $bounds === [] ? __('(no version declared)') : implode(', ', $bounds);
 }
 
 /**
@@ -2117,9 +1959,14 @@ function plugin_valid_dependencies(string $required) : bool {
 	}
 
 	foreach ($requires as $r) {
-		$parts    = explode(':', $r);
+		if ($r === '') {
+			continue;
+		}
+
+		// A bare name only requires the plugin to be installed.
+		$parts    = explode(':', $r, 2);
 		$dplugin  = $parts[0];
-		$compares = $parts[1];
+		$compares = $parts[1] ?? '';
 
 		$version  = db_fetch_cell_prepared('SELECT version
 			FROM plugin_config
@@ -2130,7 +1977,7 @@ function plugin_valid_dependencies(string $required) : bool {
 			return false;
 		}
 
-		if (!plugin_valid_version_range($compares, $version)) {
+		if ($compares !== '' && !plugin_valid_version_range($compares, $version)) {
 			return false;
 		}
 	}
@@ -2322,7 +2169,50 @@ function plugin_info_remote_fields(string $content) : array {
 	];
 }
 
-function plugin_fetch_latest_plugins() : mixed {
+/**
+ * Builds the repository API URLs for one release or branch.
+ *
+ * The ref is fully qualified (refs/tags/... or refs/heads/...), so a branch
+ * that shares a release's name can never be served in its place.
+ *
+ * @param string $repository The repository API URL.
+ * @param string $ref        The fully qualified ref.
+ *
+ * @return array{changelog: string, readme: string, info: string, archive: string} The URLs.
+ */
+function plugin_repository_ref_urls(string $repository, string $ref) : array {
+	$ref = rawurlencode($ref);
+
+	return [
+		'changelog' => "$repository/contents/CHANGELOG.md?ref=$ref",
+		'readme'    => "$repository/contents/README.md?ref=$ref",
+		'info'      => "$repository/contents/INFO?ref=$ref",
+		'archive'   => "$repository/tarball/$ref",
+	];
+}
+
+/**
+ * Prints a fetch progress message when cli/fetch_plugins.php runs with --debug.
+ *
+ * The library is also loaded where that script's debug() does not exist.
+ *
+ * @param string $message The message.
+ */
+function plugin_fetch_debug(string $message) : void {
+	if (function_exists('debug')) {
+		debug($message);
+	}
+}
+
+/**
+ * Fetches the latest release and default branch of each plugin repository
+ * into plugin_available, recording which rows are branches.
+ *
+ * @param PluginFetcher|null $fetcher The fetcher, null for one using the configured settings.
+ *
+ * @return mixed The plugins found, or false on failure.
+ */
+function plugin_fetch_latest_plugins(?PluginFetcher $fetcher = null) : mixed {
 	global $debug;
 
 	$start = microtime(true);
@@ -2339,12 +2229,12 @@ function plugin_fetch_latest_plugins() : mixed {
 
 		return false;
 	} else {
-		debug("Fetched User $user with key");
+		plugin_fetch_debug("Fetched User $user with key");
 	}
 
 	$avail_plugins = [];
 
-	$plugins = plugin_make_github_request("$repo/users/$user/repos", 'json');
+	$plugins = plugin_make_github_request("$repo/users/$user/repos", 'json', $fetcher);
 
 	if ($plugins === false) {
 		if (CACTI_WEB) {
@@ -2361,7 +2251,7 @@ function plugin_fetch_latest_plugins() : mixed {
 
 	if (cacti_sizeof($plugins)) {
 		foreach ($plugins as $pi) {
-			debug("Queueing Plugin {$pi['full_name']}");
+			plugin_fetch_debug("Queueing Plugin {$pi['full_name']}");
 
 			if (isset($pi['full_name'])) {
 				if (str_contains($pi['full_name'], 'plugin_')) {
@@ -2377,7 +2267,7 @@ function plugin_fetch_latest_plugins() : mixed {
 
 	if (cacti_sizeof($avail_plugins)) {
 		foreach ($avail_plugins as $plugin_name => $pi_details) {
-			$details = plugin_make_github_request("$repo/repos/$user/plugin_{$plugin_name}/releases", 'json');
+			$details = plugin_make_github_request("$repo/repos/$user/plugin_{$plugin_name}/releases", 'json', $fetcher);
 
 			if ($details === false) {
 				if (CACTI_WEB) {
@@ -2425,18 +2315,13 @@ function plugin_fetch_latest_plugins() : mixed {
 
 						$pstart = microtime(true);
 
-						$files = [
-							'changelog' => "$repo/repos/$user/plugin_{$plugin_name}/contents/CHANGELOG.md?ref=$tag_name",
-							'readme'    => "$repo/repos/$user/plugin_{$plugin_name}/contents/README.md?ref=$tag_name",
-							'info'      => "$repo/repos/$user/plugin_{$plugin_name}/contents/INFO?ref=$tag_name",
-							'archive'   => "$repo/repos/$user/plugin_{$plugin_name}/tarball?ref=$tag_name"
-						];
+						$files = plugin_repository_ref_urls("$repo/repos/$user/plugin_{$plugin_name}", 'refs/tags/' . $tag_name);
 
 						$ofiles = [];
 
 						foreach ($files as $file => $url) {
 							if ($file != 'archive') {
-								$file_details = plugin_make_github_request($url, 'json');
+								$file_details = plugin_make_github_request($url, 'json', $fetcher);
 
 								if ($file_details === false) {
 									if (CACTI_WEB) {
@@ -2457,7 +2342,7 @@ function plugin_fetch_latest_plugins() : mixed {
 									$ofiles[$file] = '';
 								}
 							} else {
-								$file_details = plugin_make_github_request($url, 'file');
+								$file_details = plugin_make_github_request($url, 'file', $fetcher);
 
 								if ($file_details === false) {
 									if (CACTI_WEB) {
@@ -2479,8 +2364,8 @@ function plugin_fetch_latest_plugins() : mixed {
 						['compat' => $compat, 'requires' => $requires, 'description' => $description, 'webpage' => $webpage, 'author' => $author] = plugin_info_remote_fields((string) $ofiles['info']);
 
 						db_execute_prepared('REPLACE INTO plugin_available
-							(plugin, description, author, webpage, tag_name, compat, requires, published_at, body, info, readme, changelog, archive)
-							VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+							(plugin, description, author, webpage, tag_name, compat, requires, published_at, body, info, readme, changelog, archive, is_branch)
+							VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)',
 							[
 								$plugin_name,
 								$description,
@@ -2505,7 +2390,7 @@ function plugin_fetch_latest_plugins() : mixed {
 				}
 			}
 
-			$develop = plugin_make_github_request("$repo/repos/$user/plugin_{$plugin_name}?rel=develop", 'json');
+			$develop = plugin_make_github_request("$repo/repos/$user/plugin_{$plugin_name}?rel=develop", 'json', $fetcher);
 
 			if ($develop === false) {
 				if (CACTI_WEB) {
@@ -2548,18 +2433,13 @@ function plugin_fetch_latest_plugins() : mixed {
 					$avail_plugins[$plugin_name][$tag_name]['published_at'] = $published_at;
 
 					// insert default branch
-					$files = [
-						'changelog' => "$repo/repos/$user/plugin_{$plugin_name}/contents/CHANGELOG.md?ref=$tag_name",
-						'readme'    => "$repo/repos/$user/plugin_{$plugin_name}/contents/README.md?ref=$tag_name",
-						'info'      => "$repo/repos/$user/plugin_{$plugin_name}/contents/INFO?ref=$tag_name",
-						'archive'   => "$repo/repos/$user/plugin_{$plugin_name}/tarball?ref=$tag_name"
-					];
+					$files = plugin_repository_ref_urls("$repo/repos/$user/plugin_{$plugin_name}", 'refs/heads/' . $tag_name);
 
 					$ofiles = [];
 
 					foreach ($files as $file => $url) {
 						if ($file != 'archive') {
-							$file_details = plugin_make_github_request($url, 'json');
+							$file_details = plugin_make_github_request($url, 'json', $fetcher);
 
 							if ($file_details === false) {
 								if (CACTI_WEB) {
@@ -2580,7 +2460,7 @@ function plugin_fetch_latest_plugins() : mixed {
 								$ofiles[$file] = '';
 							}
 						} else {
-							$file_details = plugin_make_github_request($url, 'file');
+							$file_details = plugin_make_github_request($url, 'file', $fetcher);
 
 							if ($file_details === false) {
 								if (CACTI_WEB) {
@@ -2602,8 +2482,8 @@ function plugin_fetch_latest_plugins() : mixed {
 					['compat' => $compat, 'requires' => $requires, 'description' => $description, 'webpage' => $webpage, 'author' => $author] = plugin_info_remote_fields((string) $ofiles['info']);
 
 					db_execute_prepared('REPLACE INTO plugin_available
-						(plugin, description, author, webpage, tag_name, compat, requires, published_at, body, info, readme, changelog, archive)
-						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+						(plugin, description, author, webpage, tag_name, compat, requires, published_at, body, info, readme, changelog, archive, is_branch)
+						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
 						[
 							$plugin_name,
 							$description,
@@ -2645,90 +2525,42 @@ function plugin_fetch_latest_plugins() : mixed {
 	return $avail_plugins;
 }
 
-function plugin_make_github_request(string $url, string $type = 'json') : mixed {
-	$pat  = read_config_option('github_access_token');
+/**
+ * Fetches from the plugin repository API.
+ *
+ * @param string             $url     The API URL.
+ * @param string             $type    'json' to decode the response, 'raw' for the body, 'file' to download an archive.
+ * @param PluginFetcher|null $fetcher The fetcher, null for one using the configured settings.
+ *
+ * @return mixed The decoded response or body, or false on failure.
+ */
+function plugin_make_github_request(string $url, string $type = 'json', ?PluginFetcher $fetcher = null) : mixed {
+	$fetcher ??= new PluginFetcher();
+	$response = $type === 'file' ? $fetcher->download($url) : $fetcher->request($url);
 
-	$use_pat = false;
+	if ($response['status'] == 403 || $response['status'] == 429) {
+		$json = json_decode($response['body'], true);
 
-	if ($pat != '') {
-		$use_pat = true;
-	}
-
-	$ch   = curl_init();
-	$file = '';
-	$fh   = false;
-
-	if ($ch) {
-		curl_setopt($ch, CURLOPT_URL, $url);
-		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($ch, CURLOPT_USERAGENT, 'CactiServer ' . CACTI_VERSION);
-
-		$headers  = [];
-		$header[] = 'X-GitHub-Api-Version: 2022-11-28';
-
-		if ($type === 'json') {
-			$headers[] = 'Content-Type: application/json';
-		} elseif ($type === 'file') {
-			$file = sys_get_temp_dir() . '/curlfile.output.' . random_int(0, mt_getrandmax()) . '.tgz';
-
-			$fh = fopen($file, 'w');
-
-			curl_setopt($ch, CURLOPT_FILE, $fh);
-			curl_setopt($ch, CURLOPT_AUTOREFERER, true);
-			curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-		}
-
-		if ($use_pat) {
-			$headers[] = "Authorization: Bearer $pat";
-		}
-
-		if (cacti_sizeof($headers)) {
-			curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-		}
-
-		$data  = curl_exec($ch);
-		$info  = curl_getinfo($ch);
-		$errno = curl_errno($ch);
-		$error = curl_error($ch);
-
-		if ($info['http_code'] == 403 || $info['http_code'] == 429) {
-			$json_data = json_decode((string) $data, true);
-
-			if (isset($json_data['message'])) {
-				raise_message('rate_limited', $json_data['message'], MESSAGE_LEVEL_ERROR);
-			} else {
-				raise_message('rate_limited', __('You have been rate limited by Google.  Please create yourself a personal access token before trying this again'), MESSAGE_LEVEL_ERROR);
-			}
-
-			return false;
-		}
-
-		if ($errno == 0) {
-			if ($type === 'json') {
-				return json_decode((string) $data, true);
-			}
-
-			if ($type === 'raw') {
-				return $data;
-			}
-
-			if ($type === 'file' && $file != '' && $fh !== false) {
-				fclose($fh);
-
-				$data = file_get_contents($file);
-
-				unlink($file);
-
-				return $data;
-			}
+		if (is_array($json) && isset($json['message']) && is_string($json['message'])) {
+			raise_message('rate_limited', $json['message'], MESSAGE_LEVEL_ERROR);
 		} else {
-			raise_message('curl_error', "Curl Experienced an error with url:$url, error:$error", MESSAGE_LEVEL_ERROR);
-
-			return false;
+			raise_message('rate_limited', __('You have been rate limited by GitHub.  Please create yourself a personal access token before trying this again'), MESSAGE_LEVEL_ERROR);
 		}
+
+		return false;
 	}
 
-	return false;
+	if ($response['error'] !== '') {
+		raise_message('curl_error', __('The plugin repository request failed: %s', $response['error']), MESSAGE_LEVEL_ERROR);
+
+		return false;
+	}
+
+	if ($type === 'json') {
+		return json_decode($response['body'], true);
+	}
+
+	return $response['body'];
 }
 
 /**
@@ -2737,11 +2569,15 @@ function plugin_make_github_request(string $url, string $type = 'json') : mixed 
  * The repository URL drives every plugin fetch, so an arbitrary value lets an
  * administrator point plugin distribution at attacker controlled infrastructure.
  *
- * @param mixed $url The configured repository URL
+ * HTTPS is required. Plain HTTP is accepted only when an administrator has
+ * enabled Allow HTTP Plugin Repository for a lab mirror.
+ *
+ * @param mixed     $url        The configured repository URL
+ * @param bool|null $allow_http Accept HTTP, null to read the github_allow_http setting
  *
  * @return string The trimmed URL, or an empty string when unusable
  */
-function plugin_validate_repository_url(mixed $url) : string {
+function plugin_validate_repository_url(mixed $url, ?bool $allow_http = null) : string {
 	$url = trim((string) $url, "/\n\r ");
 
 	if ($url === '') {
@@ -2754,7 +2590,10 @@ function plugin_validate_repository_url(mixed $url) : string {
 		return '';
 	}
 
-	if (!in_array(strtolower($parts['scheme']), ['http', 'https'], true)) {
+	$allow_http ??= read_config_option('github_allow_http') === 'on';
+	$schemes      = $allow_http ? ['http', 'https'] : ['https'];
+
+	if (!in_array(strtolower($parts['scheme']), $schemes, true)) {
 		return '';
 	}
 

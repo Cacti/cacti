@@ -216,7 +216,15 @@ function substitute_snmp_query_data(string $string, int $host_id, int $snmp_quer
 	return $string === '|query_ifMaxValue|' ? '5000' : ($string === '|query_ifZero|' ? '0' : $string);
 }
 
-foreach (['rrdtool_function_update', 'rrdtool_file_ds_names', 'rrdtool_missing_ds_spec', 'rrdtool_restore_file_ownership', 'rrdtool_add_missing_ds', 'rrdtool_tune_ds_add_spec', 'rrdtool_function_interface_speed'] as $function) {
+function rrd_is_realtime_cache_file(string $path) : bool {
+	return false;
+}
+
+function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') : bool {
+	return true;
+}
+
+foreach (['rrdtool_valid_ds_name', 'rrdtool_function_update', 'rrdtool_file_ds_names', 'rrdtool_missing_ds_spec', 'rrdtool_restore_file_ownership', 'rrdtool_add_missing_ds', 'rrdtool_tune_ds_add_spec', 'rrdtool_function_interface_speed'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/rrd.php', $function, __NAMESPACE__);
 }
 

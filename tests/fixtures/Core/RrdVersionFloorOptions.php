@@ -57,6 +57,8 @@ $options = [
 	'default_datechar'          => 1,
 	'graph_watermark'           => '',
 	'graph_watermark_rrd'       => '',
+	// the probe's RRDfile is outside the RRA folder
+	'rrd_additional_paths'      => $directory,
 ];
 
 $config[OPTIONS_CLI]    = array_replace($config[OPTIONS_CLI] ?? [], $options);

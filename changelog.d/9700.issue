@@ -1,0 +1,1 @@
+Stop a failed user copy before permissions are replaced, and always keep the template and guest accounts

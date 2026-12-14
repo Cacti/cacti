@@ -32,7 +32,7 @@ export CACTI_LIBRARY_COVERAGE=1
 	tests/Unit/DataCollection/Poller/ReplicateTableExcludedColumnsTest.php \
 	tests/Unit/Core/Dsstats/DsstatsStreamDataSourceTest.php \
 	tests/Unit/Installer/Upgrade130InputDataTest.php \
-	tests/Unit/Plugin/PluginArchiveRestoreSequenceTest.php \
+	tests/Unit/Plugin/PluginInstallerTest.php \
 	tests/Unit/Security/Ldap/LdapPropertyDefaultsTest.php \
 	tests/Unit/Security/Session/CookieRuntimeTest.php \
 	tests/Unit/Ui/Html/FormColorDropdownEscapeTest.php \

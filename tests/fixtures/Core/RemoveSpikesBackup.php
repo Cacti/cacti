@@ -63,6 +63,9 @@ if (($argv[1] ?? '') === '--run') {
 	$cacti_locale  = 'en';
 	$cacti_country = 'US';
 
+	// include/global.php loads the typed settings that lib/spikekill.php reads.
+	require_once $root . '/lib/config_api.php';
+
 	$script = file_get_contents($root . '/cli/removespikes.php');
 	$source = str_replace("require(__DIR__ . '/../include/cli_check.php');", '', $script, $replaced);
 

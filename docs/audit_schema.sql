@@ -853,6 +853,7 @@ INSERT INTO `table_columns` VALUES ('plugin_available',11,'readme','blob','YES',
 INSERT INTO `table_columns` VALUES ('plugin_available',12,'changelog','blob','YES','',NULL,'');
 INSERT INTO `table_columns` VALUES ('plugin_available',13,'archive','longblob','YES','',NULL,'');
 INSERT INTO `table_columns` VALUES ('plugin_available',14,'last_updated','timestamp','YES','','current_timestamp()','on update current_timestamp()');
+INSERT INTO `table_columns` VALUES ('plugin_available',15,'is_branch','tinyint(1) unsigned','NO','','0','');
 INSERT INTO `table_columns` VALUES ('plugin_config',1,'id','mediumint(8) unsigned','NO','PRI',NULL,'auto_increment');
 INSERT INTO `table_columns` VALUES ('plugin_config',2,'directory','varchar(32)','NO','MUL','','');
 INSERT INTO `table_columns` VALUES ('plugin_config',3,'name','varchar(64)','NO','','','');
