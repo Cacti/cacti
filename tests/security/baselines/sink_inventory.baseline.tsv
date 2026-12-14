@@ -156,6 +156,8 @@ fs_write	./install/functions.php			file_put_contents(CACTI_PATH_LOG . '/' . $log
 fs_write	./install/functions.php			file_put_contents(CACTI_PATH_LOG . '/install-complete.log', sprintf($format_log2, $day, $time, $sectionname, $levelname, $data, PHP_EOL), $flags);
 fs_write	./lib/CactiFilesystem.php			$this->filesystem->dumpFile($filename, $content);
 fs_write	./lib/CactiFilesystem.php			self::default()->writeFile($filename, $content);
+fs_write	./lib/Logging/JsonFile.php					$stream = fopen($path, 'x+b');
+fs_write	./lib/Logging/JsonFile.php				$stream = fopen($path, 'r+b');
 fs_write	./lib/SnmpStateStore.php			$written = file_put_contents($temp, $data, LOCK_EX);
 fs_write	./lib/api_device.php							if (file_put_contents($new_xmlfile, $data) === false) {
 fs_write	./lib/boost.php								if ($fileptr = fopen($cache_file, 'rb')) {
@@ -452,6 +454,7 @@ header_redirect	./include/auth.php			header('Location: ' . CACTI_PATH_URL . 'aut
 header_redirect	./include/auth.php		header('Location: ' . CACTI_PATH_URL . 'install/');
 header_redirect	./include/content/index.php	header('Location:../index.php');
 header_redirect	./include/csrf.php		header('Location: ' . $redirect_target);
+header_redirect	./include/csrf_refused_get.php		header('Location: ' . $target, true, 303);
 header_redirect	./include/fa/css/index.php	header('Location:../index.php');
 header_redirect	./include/fa/index.php	header('Location:../index.php');
 header_redirect	./include/fa/js/index.php	header('Location:../index.php');
