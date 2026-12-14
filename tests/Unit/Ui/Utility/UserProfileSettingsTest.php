@@ -65,3 +65,20 @@ test('resetting a top level setting still restores its default', function () {
 	expect($result['output'])->toBe('2')
 		->and($result['queries'][1])->toBe(array('INSERT INTO settings_user (name, value, user_id) VALUES (?, ?, ?)', array('num_columns', '2', 7)));
 });
+
+test('the profile hides the TimeZone and Language choices the administrator turned off', function () {
+	$off = profile_settings_probe(array('mode' => 'hide', 'config' => array('client_timezone_support' => '0', 'i18n_language_support' => '0')));
+	$on  = profile_settings_probe(array('mode' => 'hide', 'config' => array('client_timezone_support' => '1', 'i18n_language_support' => '1')));
+
+	expect($off['general'])->toBe(array())
+		->and($on['general'])->toBe(array('client_timezone_support', 'user_language'));
+});
+
+test('resetting the TimeZone choice while it is turned off stores no value for it', function () {
+	$result = profile_settings_probe(array('mode' => 'reset', 'name' => 'client_timezone_support', 'config' => array('client_timezone_support' => '0')));
+
+	expect($result['output'])->toBe('')
+		->and($result['queries'])->toBe(array(
+			array('DELETE FROM settings_user WHERE user_id = ? AND name = ?', array(7, 'client_timezone_support')),
+		));
+});

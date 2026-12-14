@@ -219,9 +219,7 @@ function api_auth_clear_user_setting($name) {
 		return;
 	}
 
-	if (read_config_option('client_timezone_support') == '0') {
-		unset($settings_user['client_timezone_support']);
-	}
+	auth_profile_hide_disabled_settings();
 
 	if (isset_request_var('tab') && get_nfilter_request_var('tab') == 'general') {
 		db_execute_prepared('DELETE FROM settings_user
@@ -337,6 +335,24 @@ function api_auth_update_user_setting($name, $value) {
 }
 
 /**
+ * Removes the user settings that the administrator has turned off for every user, so that the
+ * profile does not offer a choice that has no effect.
+ *
+ * @return void No value is returned.
+ */
+function auth_profile_hide_disabled_settings() {
+	global $settings_user;
+
+	if (empty(read_config_option('client_timezone_support'))) {
+		unset($settings_user['general']['client_timezone_support']);
+	}
+
+	if ((string) read_config_option('i18n_language_support') === '0') {
+		unset($settings_user['general']['user_language']);
+	}
+}
+
+/**
  * Handles the form save. Used as part of Cacti's auth profile functionality.
  *
  * @return void No value is returned.
@@ -371,6 +387,8 @@ function form_save() {
 
 	// Save the users graph settings if they have permission
 	if (is_view_allowed('graph_settings') == true && isset_request_var('tab') && get_nfilter_request_var('tab') == 'general') {
+		auth_profile_hide_disabled_settings();
+
 		save_user_settings($_SESSION['sess_user_id']);
 	} elseif (isset_request_var('tab')) {
 		api_plugin_hook('auth_profile_save');
@@ -410,6 +428,8 @@ function settings() {
 		raise_message(6);
 		return;
 	}
+
+	auth_profile_hide_disabled_settings();
 
 	$referer = validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'graph_view.php');
 

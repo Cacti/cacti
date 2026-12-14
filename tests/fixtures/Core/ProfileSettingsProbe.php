@@ -39,7 +39,7 @@ require $root . '/lib/user_setting_validation.php';
 
 \cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_user_setting_value_allowed', __NAMESPACE__);
 
-foreach (array('api_auth_user_setting_allowed', 'api_auth_update_user_setting', 'api_auth_clear_user_setting') as $function) {
+foreach (array('api_auth_user_setting_allowed', 'api_auth_update_user_setting', 'api_auth_clear_user_setting', 'auth_profile_hide_disabled_settings') as $function) {
 	\cacti_fixture_source_function($root . '/auth_profile.php', $function, __NAMESPACE__);
 }
 
@@ -119,6 +119,7 @@ register_shutdown_function(static function () : void {
 		'output'  => $output,
 		'queries' => $GLOBALS['probe']['queries'],
 		'cache'   => isset($_SESSION['sess_user_config_array']),
+		'general' => array_keys($GLOBALS['settings_user']['general']),
 	));
 });
 
@@ -129,6 +130,10 @@ switch ($scenario['mode']) {
 		break;
 	case 'reset':
 		api_auth_clear_user_setting($scenario['name']);
+
+		break;
+	case 'hide':
+		auth_profile_hide_disabled_settings();
 
 		break;
 }
