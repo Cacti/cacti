@@ -508,11 +508,8 @@ function import_upload_error($file) {
 function import_package_get_public_key($xmlfile) {
 	$data = import_package_get_details($xmlfile);
 
-	if (isset($data['public_key'])) {
-		return $data['public_key'];
-	} else {
-		return get_public_key();
-	}
+	/* a file that names no key has no signer, so it is never given the Cacti key */
+	return $data['public_key'] ?? '';
 }
 
 /**
